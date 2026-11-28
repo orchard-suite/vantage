@@ -284,7 +284,8 @@ ingress:
 # DNS, Postgres, and the addresses listed (sources, OIDC, OTLP).
 # The slide renderer: headless Chromium in a pod of its own that draws a
 # deck's HTML slides for the hub. It reaches no network and only the hub may
-# call it. Off, an HTML slide shows as an empty frame; every other slide draws.
+# call it, whether or not networkPolicy is on. Off, an HTML slide shows as an
+# empty frame; every other slide draws.
 renderer:
   enabled: false
   replicas: 1
@@ -296,6 +297,8 @@ renderer:
   resources:
     requests: { cpu: 250m, memory: 512Mi }
     limits: { memory: 1536Mi }
+  nodeSelector: {}
+  tolerations: []
 
 networkPolicy:
   enabled: false

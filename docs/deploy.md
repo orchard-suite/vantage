@@ -466,9 +466,9 @@ then points the hub at it (`SLIDE_RENDERER_URL`).
 
 It runs apart from the hub because it draws HTML an agent wrote. It mounts
 no secret and no service account token, runs as a non-root user on a
-read-only root with a memory-backed scratch folder, and with
-`networkPolicy.enabled` it takes calls only from the hub's web and worker
-pods and reaches nothing at all. Each slide also loads under a policy that
+read-only root with a memory-backed scratch folder, and its own network
+policy, made whether or not `networkPolicy.enabled` is set, lets it take
+calls only from the hub's web and worker pods and reach nothing at all. Each slide also loads under a policy that
 lets it read only its own files and run no script.
 
 | Value | Default | What it does |
