@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.26.0](https://github.com/orchard-suite/vantage/compare/v4.25.0...v4.26.0) (2026-11-28)
+
+### Features
+
+* **vantage:** automation tokens sign in an agent ([186ad21](https://github.com/orchard-suite/vantage/commit/186ad21a63c7b093c7cc11557765cb300d8137ca))
+
 ## [4.25.0](https://github.com/orchard-suite/vantage/compare/v4.24.0...v4.25.0) (2026-11-28)
 
 ### Features
