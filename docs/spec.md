@@ -617,7 +617,11 @@ diagrams, points an embed at a storage account static site or at the hub.
   access, a missing diagram, or a fault shows a short page that says so.
   Scripts, API and MCP clients keep the JSON error.
 - Tokens: personal access tokens (act as the person) and automation tokens
-  (scoped to a workspace, author or viewer). A connector has no hub token;
+  (scoped to a workspace, author or viewer). An automation token made with
+  `agent` signs in a new agent acting for the person who made it, so a
+  service that works items (claims them, notes them, asks on them) reads as
+  that agent and reaches only its one workspace; disconnecting the agent
+  ends the token. A connector has no hub token;
   it signs in with its own OAuth client (Connectors, above). Agents obtain a personal token through device code flow, by
   signing in through the hub (below), or by pasting one. All tokens are hashed at rest, named, listed, revocable. A person
   makes, sees, and revokes their own on the Account page (`/account`),
