@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.18.0](https://github.com/orchard-suite/vantage/compare/v4.17.1...v4.18.0) (2026-11-28)
+
+### Features
+
+* **vantage:** tell the people an item names ([514edd2](https://github.com/orchard-suite/vantage/commit/514edd239ded0a1ae03fd1ef7c6aca1269a47a86))
+* **vantage:** show my work and act on many items ([fec452b](https://github.com/orchard-suite/vantage/commit/fec452bb9b5ff85a05007d528e04964a535fc4cd))
+
 ## [4.17.1](https://github.com/orchard-suite/vantage/compare/v4.17.0...v4.17.1) (2026-11-28)
 
 ### Bug Fixes
