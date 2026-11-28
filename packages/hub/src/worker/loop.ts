@@ -23,6 +23,7 @@ import { createScheduler } from './schedule.ts';
 import { randomId } from '../crypto.ts';
 import { RENDERER } from '../render/renderer.ts';
 import { endException } from '../standards/exception-write.ts';
+import { duePass, lapsePass, lastDuePass } from '../tracking/notify-items.ts';
 
 export interface Worker {
   readonly id: string;
@@ -63,6 +64,8 @@ export function createWorker(ctx: AppContext): Worker {
     if (job.kind === 'drop-files') return dropFiles(ctx, job, jlog);
     if (job.kind === 'revise') return runRevise(ctx, job, jlog);
     if (job.kind === 'generate') return runGenerate(ctx, job, jlog);
+    if (job.kind === 'due-notices') return lastDuePass(ctx.db, job.org_id, String(job.payload['day'])).then((since) => duePass(ctx, job.org_id, since, String(job.payload['day'])));
+    if (job.kind === 'lapse-notices') return lapsePass(ctx, job.org_id);
     if (job.kind === 'exception-end') return endException(ctx, job.org_id, Number(job.payload['number']), String(job.payload['ends']));
     return Promise.reject(new Error(`unknown job kind ${String(job.kind)}`));
   };

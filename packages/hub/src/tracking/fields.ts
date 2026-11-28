@@ -6,7 +6,7 @@ import { badRequest } from '../http.ts';
 import type { Card, Row } from './read.ts';
 
 /** The fields a card answers; `body` rides beside the card on a get. */
-export const CARD_FIELDS: readonly (keyof Card)[] = ['key', 'kind', 'kindName', 'title', 'state', 'stateText', 'class', 'since', 'asker', 'owner', 'scope', 'delegated', 'holders', 'labels', 'ref', 'revision', 'parent', 'counts', 'moves', 'version', 'hasBody', 'proof', 'claim', 'runs', 'span', 'milestone', 'due'];
+export const CARD_FIELDS: readonly (keyof Card)[] = ['key', 'kind', 'kindName', 'title', 'state', 'stateText', 'class', 'since', 'asker', 'owner', 'scope', 'delegated', 'holders', 'watchers', 'watching', 'labels', 'ref', 'revision', 'parent', 'counts', 'moves', 'version', 'hasBody', 'proof', 'claim', 'runs', 'span', 'milestone', 'due'];
 
 /** The fields a row of a list answers. */
 export const ROW_FIELDS: readonly (keyof Row)[] = ['key', 'title', 'state', 'class', 'holders', 'owner', 'run', 'labels', 'updated', 'proofAt', 'span', 'due'];

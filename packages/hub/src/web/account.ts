@@ -16,6 +16,7 @@ import { frameWorkspaces, type HomeUser } from './home.ts';
 import { escapeHtml } from './html.ts';
 import { ico } from './icons.ts';
 import { dayOf } from '../day.ts';
+import { KIND_WORDS, NOTIFICATION_KINDS, type NotificationKind } from '../notify/notify.ts';
 
 export interface AccountModel {
   readonly nonce: string;
@@ -32,6 +33,8 @@ export interface AccountModel {
   readonly connections: readonly GrantRow[];
   /** The agents acting for the reader (VAN-2009), newest first. */
   readonly actors: readonly AgentListed[];
+  /** The kinds of notification the reader hears. */
+  readonly heard: readonly NotificationKind[];
   readonly now?: number;
 }
 
@@ -58,6 +61,8 @@ function agentRow(a: AgentListed): string {
 const SCRIPT = `(function(){var m=document.querySelector('meta[name=csrf]'),h={'content-type':'application/json'};if(m)h['x-csrf-token']=m.content;
 var f=document.querySelector('form[data-make-token]');if(f)f.addEventListener('submit',function(e){e.preventDefault();var go=f.querySelector('button'),say=f.querySelector('[role=alert]'),days=Number(f.querySelector('select').value),b={name:f.querySelector('input[name=name]').value.trim(),kind:'personal'};if(days)b.expiresInDays=days;go.disabled=true;say.hidden=true;
 fetch('/api/v1/tokens',{method:'POST',headers:h,credentials:'same-origin',body:JSON.stringify(b)}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||'That did not work.');var o=document.getElementById('tk-new');o.querySelector('code').textContent=j.token;o.querySelector('[data-copy]').setAttribute('data-copy',j.token);o.hidden=false;var li=document.createElement('li'),nm=document.createElement('span'),w=document.createElement('span'),x=document.createElement('b');nm.className='tk-name';x.textContent=j.name;nm.appendChild(x);w.className='tk-when';w.textContent='Made just now · Never used';li.appendChild(nm);li.appendChild(w);document.querySelector('.tk-list').prepend(li);f.reset();go.disabled=false;var n=document.getElementById('tk-none');if(n)n.hidden=true})}).catch(function(x){say.textContent=x.message;say.hidden=false;go.disabled=false})});
+var hf=document.querySelector('form[data-heard]');if(hf)hf.addEventListener('change',function(){var say=hf.querySelector('[role=status]'),k=[].map.call(hf.querySelectorAll('input:checked'),function(x){return x.value});say.textContent='Saving...';
+fetch('/api/v1/me/notifications',{method:'PUT',headers:h,credentials:'same-origin',body:JSON.stringify({kinds:k})}).then(function(r){if(!r.ok)throw 0;say.textContent='Saved.'}).catch(function(){say.textContent='That did not save. Try again.'})});
 document.addEventListener('click',function(e){var b=e.target.closest('[data-revoke]');if(!b)return;if(!b.classList.contains('bad')){b.classList.add('bad');b.textContent=b.textContent==='Disconnect'?'Disconnect it':'Revoke it';return}b.disabled=true;
 fetch('/api/v1/'+(b.getAttribute('data-what')||'tokens')+'/'+encodeURIComponent(b.getAttribute('data-revoke')),{method:'DELETE',headers:h,credentials:'same-origin'}).then(function(r){if(!r.ok)throw 0;b.closest('li').remove()}).catch(function(){b.disabled=false;b.textContent='Try again'})})})();`;
 
@@ -80,6 +85,8 @@ ${agents}${apps}
 <form class="tk-make" data-make-token><label class="sr-only" for="tk-name">Token name</label><input class="field" id="tk-name" name="name" maxlength="100" placeholder="What it is for, like Claude Code on my laptop" autocomplete="off" required><label class="sr-only" for="tk-days">How long it lasts</label><select class="field" id="tk-days"><option value="90">90 days</option><option value="365">1 year</option><option value="30">30 days</option><option value="0">Never ends</option></select><button class="btn primary sm">${ico('plus', 15)}Make a token</button><p class="f-hint bad" role="alert" hidden></p></form>
 <div class="tk-new" id="tk-new" role="status" hidden><b>${ico('check', 15)}Your new token. Copy it now: this is the only time it shows.</b><div class="url"><code></code><button class="btn ghost sm icon" type="button" data-copy="" aria-label="Copy the token">${ico('copy', 14)}</button></div></div>
 <ul class="tk-list">${list}</ul>${live.length ? '' : '<p class="f-hint" id="tk-none">No tokens yet.</p>'}</section>
+<section class="acct-sec" aria-labelledby="hear-h"><header><h2 id="hear-h">What you hear</h2><p>The hub tells you about your work through the estate's Dispatch, by email or Teams: each notice goes to you alone, with a link to the item. Pick the kinds you want.</p></header>
+<form class="hear" data-heard>${NOTIFICATION_KINDS.map((k) => `<label class="hear-k"><input type="checkbox" name="kind" value="${k}"${m.heard.includes(k) ? ' checked' : ''}> ${escapeHtml(KIND_WORDS[k])}</label>`).join('')}<p class="f-hint" role="status"></p></form></section>
 <section class="acct-sec" aria-labelledby="sub-h"><header><h2 id="sub-h">Sign-in ID</h2><p>The ID your sign-in service gave you. You will not need it day to day. An admin may ask for it to find your account.</p></header><div class="url"><code>${escapeHtml(m.subject)}</code><button class="btn ghost sm icon" type="button" data-copy="${escapeHtml(m.subject)}" aria-label="Copy your sign-in ID">${ico('copy', 14)}</button></div></section>`;
   const { spaces, shared, starred } = frameWorkspaces(m.workspaces, m.documents, m.user.id);
   return appPage({ title: 'Account', nonce: m.nonce, ...(m.csrf ? { csrf: m.csrf } : {}), user: m.user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'account' }, agents: m.agents, body }, SCRIPT);

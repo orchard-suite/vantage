@@ -79,7 +79,8 @@
     "body": [
       "person",
       "claim",
-      "renew"
+      "renew",
+      "watch"
     ]
   },
   {
@@ -92,7 +93,8 @@
     "body": [
       "person",
       "run",
-      "move"
+      "move",
+      "watch"
     ]
   },
   {

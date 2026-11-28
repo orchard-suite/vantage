@@ -1,0 +1,162 @@
+/** Item events reach the people an item names, through Dispatch, and people watch items (VAN-6001). */
+import { describe, expect, test } from 'bun:test';
+import { testApp } from '../testing.ts';
+import { createAgent } from '../auth/agents.ts';
+import type { Principal } from '../auth/principal.ts';
+import { dayOf } from '../day.ts';
+import { setHeardKinds } from '../notify/notify.ts';
+import { findItem } from './access.ts';
+import { addDays } from './due.ts';
+import { rebuild } from './store.ts';
+import { hold, move, note, put, watch } from './write.ts';
+import { ask, claim } from './work.ts';
+import { duePass, lapsePass } from './notify-items.ts';
+import { get } from './read.ts';
+
+const WORK = `title: Shop work
+kind: { prefix: SW, name: Shop work, base: work-item }
+views: []
+`;
+
+async function seeded() {
+  const t = await testApp();
+  const ada = await t.bearer('ada');
+  const bob = await t.bearer('bob');
+  const carol = await t.bearer('carol');
+  const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
+  expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: WORK }) })).status).toBe(201);
+  const wsId = (await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [ws.slug]))[0]!.id;
+  for (const [i, who] of [bob, carol].entries()) await t.ctx.db.query(`insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) values ('g${i}', $1, $2, 'user', $3, 'author')`, [ada.principal.orgId, wsId, who.principal.userId]);
+  const told = async (who: { principal: Principal }) => (await t.ctx.db.query<{ kind: string; title: string; body: string }>('select kind, title, body from notifications where user_id = $1 order by created_at, id', [who.principal.userId]));
+  const kinds = async (who: { principal: Principal }) => (await told(who)).map((n) => n.kind);
+  return { t, ada, bob, carol, ws, told, kinds };
+}
+
+describe('item notices', () => {
+  test('assigning tells the new owner, never the person who assigned', async () => {
+    const { t, ada, bob, kinds, told, ws } = await seeded();
+    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Cache the prices', owner: 'bob@example.com' }, 'p1');
+    expect(await kinds(bob)).toEqual(['assigned']);
+    const [n] = await told(bob);
+    expect(n!.title).toBe('ada@example.com gave you SW-1: Cache the prices');
+    expect(n!.body).toContain(`/w/${ws.slug}/work/SW-1`);
+    await put(t.ctx, ada.principal, { item: 'SW-1', owner: 'me' }, 'p2');
+    expect(await kinds(ada)).toEqual([]);
+  });
+
+  test("an agent's question reaches the owner and the watchers, its answer reaches the agent's person, and the review waits on the owner", async () => {
+    const { t, ada, bob, carol, kinds, told } = await seeded();
+    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Read through the cache', owner: 'bob@example.com' }, 'p1');
+    await watch(t.ctx, carol.principal, 'SW-1', true, 'w1');
+    await hold(t.ctx, ada.principal, 'SW-1', 'me', 'h1');
+    await move(t.ctx, ada.principal, 'SW-1', { to: 'doing' }, 'm1');
+    const laptop = await createAgent(t.ctx.db, { orgId: ada.principal.orgId, userId: ada.principal.userId, name: 'claude-code', client: 'claude-code', host: 'laptop-1' });
+    const agent: Principal = { ...ada.principal, agent: { id: laptop.id, label: 'claude-code on laptop-1' }, surface: 'mcp' };
+    await ask(t.ctx, agent, 'SW-1', 'Which cache, the old one or the new one?', 'q1');
+    expect(await kinds(bob)).toEqual(['assigned', 'question']);
+    expect((await told(bob))[1]!.title).toBe('claude-code on laptop-1 for ada@example.com asks you on SW-1: Read through the cache');
+    expect(await kinds(carol)).toEqual(['question']);
+    await move(t.ctx, bob.principal, 'SW-1', { to: 'doing', note: 'The new one.' }, 'a1');
+    // The agent asked for ada, and bob answered, so ada hears it; bob made the answer and hears nothing of it.
+    expect(await kinds(ada)).toEqual(['answered']);
+    expect((await told(ada))[0]!.body).toStartWith('The new one.');
+    expect(await kinds(carol)).toEqual(['question', 'answered']);
+    await move(t.ctx, ada.principal, 'SW-1', { to: 'review', note: 'Done, please look.' }, 'r1');
+    expect(await kinds(bob)).toEqual(['assigned', 'question', 'waiting']);
+    expect((await told(bob))[2]!.title).toBe('SW-1 waits for you to approve: Read through the cache');
+  });
+
+  test("an agent's own event reaches its person, who did not make it", async () => {
+    const { t, ada, kinds } = await seeded();
+    const laptop = await createAgent(t.ctx.db, { orgId: ada.principal.orgId, userId: ada.principal.userId, name: 'claude-code', client: 'claude-code', host: 'laptop-1' });
+    const agent: Principal = { ...ada.principal, agent: { id: laptop.id, label: 'claude-code on laptop-1' }, surface: 'mcp' };
+    await put(t.ctx, agent, { kind: 'SW', title: 'Draft the plan', owner: 'me' }, 'p1');
+    expect(await kinds(ada)).toEqual(['assigned']);
+  });
+
+  test('a note that names a person who may read the workspace tells them', async () => {
+    const { t, ada, bob, kinds, told } = await seeded();
+    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Price the basket' }, 'p1');
+    await note(t.ctx, ada.principal, 'SW-1', 'Asking @bob@example.com and <@nobody@example.com> to look.', 'n1');
+    expect(await kinds(bob)).toEqual(['mention']);
+    expect((await told(bob))[0]!.title).toBe('ada@example.com mentioned you on SW-1: Price the basket');
+  });
+
+  test('due soon and overdue go once per item and date: on a change to due, and from the daily pass', async () => {
+    const { t, ada, bob, carol, kinds } = await seeded();
+    const today = dayOf();
+    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Ship the fix', owner: 'bob@example.com', labels: { due: addDays(today, 1) } }, 'p1');
+    expect(await kinds(bob)).toEqual(['assigned', 'due-soon']);
+    await watch(t.ctx, carol.principal, 'SW-1', true, 'w1');
+    await put(t.ctx, ada.principal, { item: 'SW-1', labels: { due: addDays(today, 1), size: 'small' } }, 'p2');
+    expect(await kinds(bob)).toEqual(['assigned', 'due-soon']);
+    // The daily pass finds it due soon again, the same date: it was told once already.
+    expect(await duePass(t.ctx, ada.principal.orgId, addDays(today, -5), addDays(today, -1))).toBe(1);
+    expect(await kinds(bob)).toEqual(['assigned', 'due-soon']);
+    expect(await kinds(carol)).toEqual(['due-soon']);
+    // A day after it is due, the pass finds it overdue, and a second run of the same day tells nobody again.
+    expect(await duePass(t.ctx, ada.principal.orgId, addDays(today, 1), addDays(today, 2))).toBe(1);
+    expect(await duePass(t.ctx, ada.principal.orgId, addDays(today, 1), addDays(today, 2))).toBe(1);
+    expect(await kinds(bob)).toEqual(['assigned', 'due-soon', 'overdue']);
+    expect(await kinds(ada)).toEqual([]);
+  });
+
+  test('a run whose claim lapsed before it finished tells its person and the owner, once', async () => {
+    const { t, ada, bob, kinds, told } = await seeded();
+    await put(t.ctx, bob.principal, { kind: 'SW', title: 'Retire the reports', owner: 'me', delegate: true }, 'p1');
+    const laptop = await createAgent(t.ctx.db, { orgId: ada.principal.orgId, userId: ada.principal.userId, name: 'claude-code', client: 'claude-code', host: 'laptop-1' });
+    const agent: Principal = { ...ada.principal, agent: { id: laptop.id, label: 'claude-code on laptop-1' }, surface: 'mcp', run: 'run-1' };
+    await put(t.ctx, bob.principal, { item: 'SW-1', owner: 'ada@example.com' }, 'p2');
+    await put(t.ctx, ada.principal, { item: 'SW-1', delegate: true }, 'd1');
+    await claim(t.ctx, agent, 'SW-1', 20, 'c1');
+    await t.ctx.db.query("update items set claim_until = now() - interval '1 minute' where key = 'SW-1'");
+    expect(await lapsePass(t.ctx, ada.principal.orgId)).toBe(1);
+    expect(await lapsePass(t.ctx, ada.principal.orgId)).toBe(1);
+    expect((await kinds(ada)).filter((k) => k === 'lapsed')).toEqual(['lapsed']);
+    expect((await told(ada)).find((n) => n.kind === 'lapsed')!.body).toContain('claude-code on laptop-1 held lapsed');
+    // Bob made the item and gave it away; he no longer answers for it and hears nothing of the lapse.
+    expect(await kinds(bob)).toEqual([]);
+  });
+
+  test('a person hears only the kinds they picked', async () => {
+    const { t, ada, bob, kinds } = await seeded();
+    await setHeardKinds(t.ctx, bob.principal.userId, ['question']);
+    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Cache the prices', owner: 'bob@example.com' }, 'p1');
+    expect(await kinds(bob)).toEqual([]);
+    expect((await t.json('/api/v1/me/notifications', { method: 'PUT', headers: bob.headers, body: JSON.stringify({ kinds: ['assigned', 'question'] }) })).body).toEqual({ kinds: ['assigned', 'question'] });
+    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Read the cache', owner: 'bob@example.com' }, 'p2');
+    expect(await kinds(bob)).toEqual(['assigned']);
+  });
+
+  test('a notice goes to Dispatch addressed to its one person, with the link and the item', async () => {
+    const calls: { url: string; body: string | undefined }[] = [];
+    const fetch = Object.assign(async (input: string | URL | Request, init?: RequestInit) => {
+      calls.push({ url: String(input), body: typeof init?.body === 'string' ? init.body : undefined });
+      return new Response(JSON.stringify({ queued: 1, messages: 1 }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }, { preconnect: () => undefined });
+    const t = await testApp({ fetch, env: { DISPATCH_URL: 'https://dispatch.example.com', DISPATCH_TOKEN: 'tok' } });
+    const ada = await t.bearer('ada');
+    const bob = await t.bearer('bob');
+    const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
+    await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: WORK }) });
+    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Cache the prices', owner: 'bob@example.com' }, 'p1');
+    await new Promise((r) => setTimeout(r, 50));
+    const sent = calls.filter((c) => c.url.endsWith('/v1/events')).map((c) => JSON.parse(c.body!) as Record<string, unknown>);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ kind: 'vantage.item.assigned', to: [{ person: 'bob@example.com' }], labels: { workspace: ws.slug, item: 'SW-1' }, links: [{ title: 'Open in Vantage', url: expect.stringContaining('/work/SW-1') }] });
+    expect(String(sent[0]!['text']).length).toBeLessThanOrEqual(280);
+  });
+
+  test('a watch is an event the rebuild folds the same, made and ended through hold and release', async () => {
+    const { t, ada, carol } = await seeded();
+    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Cache the prices' }, 'p1');
+    expect((await t.json('/api/v1/items/SW-1/hold', { method: 'POST', headers: { ...carol.headers, 'idempotency-key': 'w1' }, body: JSON.stringify({ watch: true }) })).body['line']).toBe('you watch SW-1; you hear what the people it names hear');
+    const [c] = await get(t.ctx, carol.principal, ['SW-1']);
+    expect(c && 'card' in c && c.card).toMatchObject({ watchers: ['carol@example.com'], watching: true, holders: [] });
+    const id = (await findItem(t.ctx, ada.principal, 'SW-1')).item.id;
+    const { folded, stored } = await rebuild(t.ctx.db, id);
+    expect(folded).toEqual(stored);
+    expect((await t.json('/api/v1/items/SW-1/release', { method: 'POST', headers: { ...carol.headers, 'idempotency-key': 'w2' }, body: JSON.stringify({ watch: true }) })).body['line']).toBe('you no longer watch SW-1');
+    expect((await findItem(t.ctx, ada.principal, 'SW-1')).item.watchers).toEqual([]);
+  });
+});

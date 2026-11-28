@@ -77,6 +77,7 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
       files,
       author: f.caller.role === 'author',
       held: f.item.holders.includes(p.userId),
+      watching: f.item.watchers.includes(p.userId),
       lifecycleUrl,
       shipped: f.kind.definition.drawnIn.shipped,
     });

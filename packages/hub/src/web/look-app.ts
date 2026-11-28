@@ -50,6 +50,9 @@ export const APP_CSS = `
 .acct-sec>header h2{margin:0;font-size:16px;line-height:22px;font-weight:600;letter-spacing:var(--tight)}
 .acct-sec>header p{margin:4px 0 0;font-size:var(--fs-m);line-height:20px;color:var(--muted)}
 .acct-sec>.url code{font-size:12px}
+.hear{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:6px 16px}
+.hear-k{display:flex;gap:8px;align-items:center;font-size:var(--fs-m)}
+.hear .f-hint{grid-column:1/-1;margin:0;min-height:18px}
 .tk-make{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .tk-make input{flex:1 1 260px;width:auto;height:32px}
 .tk-make select{flex:none;width:auto;height:32px}

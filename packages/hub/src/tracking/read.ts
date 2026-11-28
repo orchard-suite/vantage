@@ -39,6 +39,10 @@ export interface Card {
   /** Who it is delegated to, and by whom. */
   readonly delegated?: string;
   readonly holders: readonly string[];
+  /** The people who watch it (VAN-6001). */
+  readonly watchers: readonly string[];
+  /** Whether the caller watches it. */
+  readonly watching: boolean;
   readonly labels: Readonly<Record<string, LabelValue>>;
   readonly ref: string | null;
   readonly revision: string | null;
@@ -94,7 +98,7 @@ async function claimText(ctx: AppContext, c: NonNullable<ItemState['claim']>): P
 export async function cardOf(ctx: AppContext, f: Found): Promise<Card> {
   const { item, kind } = f;
   const def = kind.definition;
-  const who = await people(ctx, [item.askerId, ...item.holders]);
+  const who = await people(ctx, [item.askerId, ...item.holders, ...item.watchers]);
   const parentId = item.links.find((l) => l.rel === 'part-of')?.target;
   const members = await membersOf(ctx.db, item.orgId, def);
   const span = await spanOf(ctx.db, item.id);
@@ -115,6 +119,8 @@ export async function cardOf(ctx: AppContext, f: Found): Promise<Card> {
     scope,
     ...(delegated ? { delegated } : {}),
     holders: item.holders.map((h) => who.get(h) ?? 'a person'),
+    watchers: item.watchers.map((w) => who.get(w) ?? 'a person'),
+    watching: item.watchers.includes(f.caller.userId),
     labels: item.labels,
     ref: item.ref,
     revision: item.revision,
@@ -354,6 +360,10 @@ export function eventLine(c: Pick<Change, 'type' | 'data' | 'actor' | 'agent' | 
         return 'held';
       case 'released':
         return 'released';
+      case 'watched':
+        return 'watched it';
+      case 'unwatched':
+        return 'stopped watching it';
       case 'noted':
         return `noted: ${d.text.split('\n')[0]!.slice(0, 160)}`;
       case 'attached':

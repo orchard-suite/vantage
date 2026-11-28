@@ -99,6 +99,8 @@ export interface ItemPageModel {
   /** Whether the reader writes the workspace: notes and holds are theirs to make. */
   readonly author: boolean;
   readonly held: boolean;
+  /** Whether the reader watches it, to hear about it without holding it. */
+  readonly watching: boolean;
   /** Where the kind's lifecycle is drawn; absent for one that follows the hub's shipped lifecycle. */
   readonly lifecycleUrl?: string | undefined;
   /** The shipped kind whose lifecycle it follows, when it draws none of its own. */
@@ -119,6 +121,7 @@ export function itemBody(ws: AccessibleWorkspace | undefined, wsName: string, m:
     cell('Owner', escapeHtml(c.owner ?? 'Nobody')),
     ...(c.delegated ? [cell('Delegated', escapeHtml(c.delegated))] : []),
     cell('Held by', escapeHtml(c.holders.join(', ') || 'Nobody')),
+    ...(c.watchers.length ? [cell('Watched by', escapeHtml(c.watchers.join(', ')))] : []),
     ...(c.claim ? [cell('Working now', escapeHtml(c.claim))] : []),
     ...(c.scope ? [cell('Scope', escapeHtml(c.scope))] : []),
     ...(c.due ? [cell('Due', `${escapeHtml(dueText(c.due))}${c.due.overdue ? ' <span class="pill bad">Overdue</span>' : ''}`)] : []),
@@ -134,7 +137,8 @@ export function itemBody(ws: AccessibleWorkspace | undefined, wsName: string, m:
     return `<form class="work-move" data-api="${escapeHtml(api)}/move" data-to="${escapeHtml(o.to)}">${needsNote ? `<input class="field" name="note" maxlength="4000" placeholder="Why: ${escapeHtml(o.label)}" aria-label="Note for ${escapeHtml(o.label)}" required>` : ''}<button class="btn sm${o.to === 'done' ? ' primary' : ''}">${escapeHtml(o.label)} → ${escapeHtml(o.toText)}</button></form>`;
   });
   const holdBtn = m.author ? `<button class="btn ghost sm" type="button" data-work="${escapeHtml(api)}/${m.held ? 'release' : 'hold'}">${m.held ? 'Let go of it' : 'Hold it'}</button>` : '';
-  const actions = `<div class="work-actions" aria-label="Moves open to you">${moveButtons.join('') || '<span class="none">No move is open to you from here.</span>'}${holdBtn}<p class="work-error" role="alert" hidden></p></div>`;
+  const watchBtn = `<button class="btn ghost sm" type="button" data-work="${escapeHtml(api)}/${m.watching ? 'release' : 'hold'}" data-body='{"watch":true}' title="${m.watching ? 'Stop hearing about it' : 'Hear about its questions, answers, due dates, and lapsed runs without holding it'}">${m.watching ? 'Stop watching' : 'Watch'}</button>`;
+  const actions = `<div class="work-actions" aria-label="Moves open to you">${moveButtons.join('') || '<span class="none">No move is open to you from here.</span>'}${holdBtn}${watchBtn}<p class="work-error" role="alert" hidden></p></div>`;
   const noteForm = m.author ? `<form class="work-note" data-api="${escapeHtml(api)}/notes"><label class="sr-only" for="work-note">Add a note</label><textarea class="field" id="work-note" name="text" rows="3" maxlength="4000" placeholder="Add a note" required></textarea><button class="btn sm">Add note</button></form>` : '';
   const list = (items: readonly string[], none: string): string => (items.length ? `<ul class="dec-links">${items.map((x) => `<li>${escapeHtml(x)}</li>`).join('')}</ul>` : `<p class="none">${none}</p>`);
   const notes = m.notes.length ? m.notes.map((n) => `<div class="dec-alt">${bodyHtml(`${c.key}-n`, n, new Map())}</div>`).join('') : '<p class="none">No notes yet.</p>';
@@ -159,7 +163,7 @@ export const WORK_SCRIPT = `
   };
   for (const f of document.querySelectorAll('form.work-move')) f.addEventListener('submit', (e) => { e.preventDefault(); const note = f.querySelector('[name=note]')?.value; call(f, f.dataset.api, { to: f.dataset.to, ...(note ? { note } : {}) }); });
   for (const f of document.querySelectorAll('form.work-note')) f.addEventListener('submit', (e) => { e.preventDefault(); call(f, f.dataset.api, { text: f.querySelector('[name=text]').value }); });
-  for (const b of document.querySelectorAll('button[data-work]')) b.addEventListener('click', () => call(b, b.dataset.work, { person: 'me' }));
+  for (const b of document.querySelectorAll('button[data-work]')) b.addEventListener('click', () => call(b, b.dataset.work, b.dataset.body ? JSON.parse(b.dataset.body) : { person: 'me' }));
 })();
 `;
 

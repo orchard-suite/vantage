@@ -109,10 +109,12 @@ These are built in the first phase they can apply to and never deferred.
 7. **Search.** Full-text across names, subtitles, facts, descriptions,
    questions, and view titles, scoped to what the reader may see.
 8. **Notifications.** Drift found, review changed something, publication
-   failed, comment addressed to you. Stored by the hub and delivered by
-   Dispatch as events: a workspace addresses its own to people, Dispatch
-   groups, or escalation chains, and every event carries the workspace's
-   label for Dispatch subscriptions.
+   failed, comment addressed to you, and what an item tells the people it
+   names. Stored by the hub and delivered by Dispatch as events: a
+   workspace addresses its own to people, Dispatch groups, or escalation
+   chains, and every event carries the workspace's label for Dispatch
+   subscriptions. A mention and an item's notice are addressed to one
+   person each, in the kinds that person picked.
 9. **Layout regression tests.** Golden renders of every example set compared
    in CI. A layout change that alters a golden fails the build unless the
    golden is updated in the same commit.
@@ -1064,6 +1066,29 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   by them; a kind's outline counts them. One function names the items
   that became due soon or overdue since a given day, for the daily
   notices. A module's own labels stay unread (VAN-3025, VAN-3005).
+- **Item notices.** An item event becomes a notification for the people
+  the item names for it, stored on the workspace and sent to Dispatch
+  addressed to each person (VAN-6001): assigned to you (the owner),
+  delegated to your agents (the delegate's person), a move that waits
+  for you (the owner, the asker, or a role a move out of the new state
+  names; an approval skips the asker and an independent review the
+  workers), a question asked of you (the owner, or the asker when it has
+  none, and the watchers), a question answered (the person whose run
+  asked it, and the watchers), a mention in a note (`@email` or
+  `<@email>`, a person who may read the workspace), due soon and overdue
+  (the owner, the holders, and the watchers), and a run whose claim
+  lapsed before it finished (the claim's person, the owner, and the
+  watchers). None goes to the person who made the event; an agent's event
+  goes to its person. A watch is an event like a hold: `watched` and
+  `unwatched`, through hold and release. Due soon and overdue are found
+  by a daily job at `DUE_NOTICE_CRON` (default 07:00) in the hub's time
+  zone, from the day it last ran, and on any change to `due`; a sweep
+  every five minutes finds lapsed claims. Each is sent once per person
+  and per item and date, or per run and claim end. A person picks the
+  kinds they hear on the Account page (`PUT /me/notifications`); a
+  workspace's settings still choose its kinds and routes. A notice
+  carries a title, a text of at most 280 characters a Teams card shows
+  whole, a link to the item, and the item's key as a label.
 - **Roadmaps.** A roadmap item names its outcome, who owes it, a horizon
   (now, next, later), its place in that horizon, a start and an end, what
   it waits on, the milestone it works toward, the decision it came from,

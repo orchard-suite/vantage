@@ -1441,6 +1441,17 @@ views: []
   neither. Other date labels are shown and sorted, never read.
 - `owner: forms` says another system keeps the content: its items have
   no body, and the system puts them by its own key.
+- The hub tells the people an item names about it, through the estate's
+  Dispatch, each person on their own: given an item to own, an item
+  handed to their agents, a move that waits for them (a review, an
+  approval, a role), a question asked of them, a question they asked
+  answered, a mention in a note, due soon, overdue, and a run whose
+  claim lapsed before it finished. Each notice carries a short text and a
+  link to the item. It never goes to the person who made the event; an
+  agent's event goes to its person, who did not make it. Due soon and
+  overdue are found once a day in the hub's time zone and on any change
+  to `due`, and each is sent once per item and date. A person picks the
+  kinds they hear on the Account page.
 - A kind with items keeps its prefix and every state an item is in. It
   lives in its document's workspace, and moves with it (`vantage_move`).
 
@@ -1522,7 +1533,7 @@ views:
   ```
 
 - An item has one owner, who answers for it: they approve it, answer its
-  questions, and are told when it moves. In the text it is `owner:
+  questions, and are told when it waits for them or slips. In the text it is `owner:
   ada@example.com` (or `team:platform`, or `none`). It serves a scope from
   the scope tree, `scope: payments`; with none it serves its workspace's.
   A new item with no owner takes its scope's steward. A scope the tree
@@ -1549,6 +1560,14 @@ views:
   and `place` moves it there in one write. A horizon changed alone puts
   the item after the placed ones there. On the board a person drags a
   card, or uses its Up and Down buttons, which call the same put.
+- `{"item": "SW-12", "watch": true}` watches the item for your person:
+  they hear its questions, its answers, its due dates, and a lapsed run
+  without holding it. `"watch": false` stops. A watch is an event on the
+  item, like a hold, and anyone who may see the item may watch it. The
+  card lists its `watchers`. Over HTTP it is `POST /items/SW-12/hold`
+  with `{"watch": true}`, and `release` with the same to stop.
+- To name a person in a note, write `@ada@example.com` or
+  `<@ada@example.com>`; a person who may read the workspace is told.
 - People see an item when they can open its workspace, or when it names
   them: who asked, its owner, who holds it, the person whose agent it is
   delegated to, or a role a move out of its state waits for. Being named

@@ -81,6 +81,7 @@ export interface DueNotice {
   /** Who answers for it, as the item names them. */
   readonly owner: { readonly kind: 'user' | 'team'; readonly id: string } | null;
   readonly holders: readonly string[];
+  readonly watchers: readonly string[];
 }
 
 /** The most notices one call answers; a caller that gets this many asks again from a later day. */
@@ -99,8 +100,8 @@ export async function newlyDue(db: Db, orgId: string, since: string, opts: { tod
   const today = opts.today ?? dayOf();
   if (!DAY.test(since) || !DAY.test(today)) throw new Error('since and today are days, YYYY-MM-DD');
   if (since >= today) return [];
-  const rows = await db.query<{ id: string; key: string; title: string; workspace_id: string; due: string; owner_kind: 'user' | 'team' | null; owner_id: string | null; holders: string[] }>(
-    `select i.id, i.key, i.title, i.workspace_id, i.labels ->> 'due' as due, i.owner_kind, i.owner_id, i.holders
+  const rows = await db.query<{ id: string; key: string; title: string; workspace_id: string; due: string; owner_kind: 'user' | 'team' | null; owner_id: string | null; holders: string[]; watchers: string[] }>(
+    `select i.id, i.key, i.title, i.workspace_id, i.labels ->> 'due' as due, i.owner_kind, i.owner_id, i.holders, i.watchers
        from items i join item_kinds k on k.id = i.kind_id
       where i.org_id = $1 and coalesce(k.definition ->> 'root', k.definition ->> 'base') = any($2::text[]) and i.class not in ('done', 'parked') and i.labels ->> 'due' ~ ${DAY_SQL}
         and ((i.labels ->> 'due' >= $3 and i.labels ->> 'due' < $4) or (i.labels ->> 'due' > $5 and i.labels ->> 'due' between $4 and $6))
@@ -116,5 +117,6 @@ export async function newlyDue(db: Db, orgId: string, since: string, opts: { tod
     status: r.due < today ? 'overdue' : 'soon',
     owner: r.owner_kind && r.owner_id ? { kind: r.owner_kind, id: r.owner_id } : null,
     holders: r.holders,
+    watchers: r.watchers,
   }));
 }

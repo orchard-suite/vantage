@@ -52,6 +52,7 @@ import { open, seal } from '../crypto.ts';
 import { readerTheme } from '../theme.ts';
 import { agentSetup } from '../agents.ts';
 import { accountHtml } from './account.ts';
+import { heardKinds } from '../notify/notify.ts';
 import { listTokens } from '../auth/tokens.ts';
 import { listGrants } from '../auth/oauth.ts';
 import { listAgents } from '../auth/agents.ts';
@@ -316,6 +317,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
       tokens: await listTokens(ctx.db, p.orgId, p.userId),
       connections: await listGrants(ctx.db, p.userId),
       actors: await listAgents(ctx.db, p.userId),
+      heard: await heardKinds(ctx, p.userId),
     }));
   });
 

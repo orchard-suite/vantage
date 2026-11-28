@@ -1,0 +1,166 @@
+/**
+ * Who an item event tells, and what (VAN-6001). One pure function reads an
+ * event with the item before and after it and answers the notices it makes:
+ * each a kind, the people it goes to, a title, and a short text a Teams card
+ * can show. A notice goes to the people the item names for its kind, never
+ * to the person who made the event, and never to an agent: an agent's
+ * events reach its person, who did not make them.
+ */
+import { BUILT_IN_ROLES } from '@vantage/model';
+import { rootOf, stateOf, type KindDef } from './kinds.ts';
+import type { Members } from './gate.ts';
+import { dueOf } from './due.ts';
+import type { EventData, ItemState, Owner } from './state.ts';
+
+/** The kinds of notification an item event makes. A mention in a note shares its kind with a mention in a comment. */
+export const ITEM_NOTICE_KINDS = ['assigned', 'delegated', 'waiting', 'question', 'answered', 'mention', 'due-soon', 'overdue', 'lapsed'] as const;
+export type ItemNoticeKind = (typeof ITEM_NOTICE_KINDS)[number];
+
+export interface Notice {
+  readonly kind: ItemNoticeKind;
+  /** The people told, by user id. */
+  readonly to: readonly string[];
+  readonly title: string;
+  /** A sentence or two; the link to the item goes beside it. */
+  readonly text: string;
+  /** Set on a notice sent once per thing it is about: the second one with the same key is not stored. */
+  readonly once?: string;
+}
+
+/** What the rules need besides the event: who the kind's roles and the item's teams resolve to, and what the event's words name. */
+export interface NoticeInput {
+  readonly def: KindDef;
+  readonly before: ItemState | undefined;
+  readonly after: ItemState;
+  readonly data: EventData;
+  readonly members: Members;
+  /** The people in each team the item or its roles name, by team id. */
+  readonly teams: ReadonlyMap<string, readonly string[]>;
+  /** Who made the event: their person, and whether they made it themselves or an agent did for them. */
+  readonly actor: { readonly userId: string | null; readonly person: boolean; readonly label: string };
+  /** For a move out of a state that waits: the person whose run asked the question it answers. */
+  readonly askedBy?: string | null;
+  /** The people the event's note mentions, by user id. */
+  readonly mentioned?: readonly string[];
+  readonly today: string;
+  readonly soonDays: number;
+}
+
+/** The longest text a notice carries, so a card shows it whole. */
+export const NOTICE_TEXT_MAX = 280;
+
+export const clip = (s: string, max = NOTICE_TEXT_MAX): string => {
+  const one = s.replace(/\s+/g, ' ').trim();
+  return one.length > max ? `${one.slice(0, max - 3).trimEnd()}...` : one;
+};
+
+/** The people an owner stands for: the person, or the team's members. */
+export function ownerPeople(owner: Owner | null, teams: ReadonlyMap<string, readonly string[]>): string[] {
+  if (!owner) return [];
+  return owner.kind === 'user' ? [owner.id] : [...(teams.get(owner.id) ?? [])];
+}
+
+/** The teams the rules may need: the owner's, and those a kind's roles name. */
+export function teamsNamed(after: Pick<ItemState, 'owner'>, members: Members): string[] {
+  const out = new Set<string>();
+  if (after.owner?.kind === 'team') out.add(after.owner.id);
+  for (const m of members.values()) m.teams.forEach((t) => out.add(t));
+  return [...out];
+}
+
+/** A due-soon or overdue notice for an item, to its owner, holders, and watchers. */
+export function dueNotice(item: Pick<ItemState, 'id' | 'key' | 'title' | 'owner' | 'holders' | 'watchers'>, status: 'soon' | 'overdue', date: string, teams: ReadonlyMap<string, readonly string[]>): Notice {
+  const kind = status === 'overdue' ? 'overdue' : 'due-soon';
+  return {
+    kind,
+    to: [...ownerPeople(item.owner, teams), ...item.holders, ...item.watchers],
+    title: status === 'overdue' ? `${item.key} is overdue: ${clip(item.title, 120)}` : `${item.key} is due soon: ${clip(item.title, 120)}`,
+    text: status === 'overdue' ? `It was due ${date} and is not done.` : `It is due ${date}.`,
+    once: `${kind}:${item.id}:${date}`,
+  };
+}
+
+/** The people each move out of the item's state waits for, by the roles it names: the owner, the asker, and the kind's own roles. */
+function waitingFor(input: NoticeInput): Map<string, string[]> {
+  const { def, after, members, teams } = input;
+  const out = new Map<string, string[]>();
+  for (const m of def.moves.filter((x) => x.from === after.state)) {
+    const who = new Set<string>();
+    for (const role of m.who ?? []) {
+      if (role === 'owner') ownerPeople(after.owner, teams).forEach((u) => who.add(u));
+      else if (role === 'asker' && after.askerId) who.add(after.askerId);
+      else if (!BUILT_IN_ROLES.includes(role)) {
+        const r = members.get(role);
+        r?.users.forEach((u) => who.add(u));
+        r?.teams.forEach((t) => (teams.get(t) ?? []).forEach((u) => who.add(u)));
+      }
+    }
+    for (const u of who) {
+      if (m.approval && after.askerId === u) continue;
+      if (m.independent && after.workedBy.includes(u)) continue;
+      out.set(u, [...(out.get(u) ?? []), m.label ?? `move it to ${stateOf(def, m.to)?.text ?? m.to}`]);
+    }
+  }
+  return out;
+}
+
+function eventNotices(input: NoticeInput): Notice[] {
+  const { def, before, after, data, teams, actor } = input;
+  const k = after.key;
+  const title = clip(after.title, 120);
+  const by = actor.label;
+  const out: Notice[] = [];
+  const due = (): void => {
+    const d = dueOf(rootOf(def), after.labels, after.class, input.today, input.soonDays);
+    if (d?.overdue || d?.soon) out.push(dueNotice(after, d.overdue ? 'overdue' : 'soon', d.date, teams));
+  };
+  const mention = (note: string): void => {
+    if (input.mentioned?.length) out.push({ kind: 'mention', to: input.mentioned, title: `${by} mentioned you on ${k}: ${title}`, text: clip(note) });
+  };
+  switch (data.type) {
+    case 'created':
+      if (after.owner) out.push({ kind: 'assigned', to: ownerPeople(after.owner, teams), title: `${by} gave you ${k}: ${title}`, text: `You own ${k} now: you approve it, answer its questions, and hear when it slips.` });
+      if (typeof after.labels['due'] === 'string') due();
+      break;
+    case 'assigned':
+      if (data.owner) out.push({ kind: 'assigned', to: ownerPeople(data.owner, teams), title: `${by} gave you ${k}: ${title}`, text: `You own ${k} now: you approve it, answer its questions, and hear when it slips.` });
+      break;
+    case 'delegated':
+      if (data.to) out.push({ kind: 'delegated', to: data.to.userId ? [data.to.userId] : ownerPeople(after.owner, teams), title: `${by} handed ${k} to your agents: ${title}`, text: data.to.agentId ? `One of your agents may take ${k} from its queue now.` : `Any agent acting for you may take ${k} from its queue now.` });
+      break;
+    case 'changed':
+      if (data.labels && typeof data.labels['due'] === 'string') due();
+      break;
+    case 'noted':
+      mention(data.text);
+      break;
+    case 'moved': {
+      const waits = (id: string): boolean => !!stateOf(def, id)?.waits;
+      if (waits(data.to)) {
+        const answerer = ownerPeople(after.owner, teams);
+        out.push({ kind: 'question', to: [...(answerer.length ? answerer : after.askerId ? [after.askerId] : []), ...after.watchers], title: `${by} asks you on ${k}: ${title}`, text: clip(data.note ?? 'A question waits for your answer on the item.') });
+      } else if (before && waits(data.from)) {
+        if (input.askedBy) out.push({ kind: 'answered', to: [input.askedBy, ...after.watchers], title: `${by} answered on ${k}: ${title}`, text: clip(data.note ?? `${k} moved on to ${stateOf(def, data.to)?.text ?? data.to}.`) });
+      } else {
+        const groups = new Map<string, string[]>();
+        for (const [u, labels] of waitingFor(input)) groups.set(labels.join(' or '), [...(groups.get(labels.join(' or ')) ?? []), u]);
+        for (const [labels, to] of groups) out.push({ kind: 'waiting', to, title: `${k} waits for you to ${labels}: ${title}`, text: clip(`${by} moved it to ${stateOf(def, data.to)?.text ?? data.to}.${data.note ? ` ${data.note}` : ''}`) });
+      }
+      if (data.note) mention(data.note);
+      break;
+    }
+  }
+  return out;
+}
+
+/**
+ * The notices one event makes. Each goes to its people once, never to the
+ * person who made the event themselves; an agent's event still reaches
+ * its person.
+ */
+export function noticesOf(input: NoticeInput): Notice[] {
+  const self = input.actor.person ? input.actor.userId : null;
+  return eventNotices(input)
+    .map((n) => ({ ...n, to: [...new Set(n.to)].filter((u) => u !== self && !u.startsWith('app:')) }))
+    .filter((n) => n.to.length > 0);
+}

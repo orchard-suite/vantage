@@ -39,6 +39,8 @@ export interface ItemState {
   readonly scope: string | null;
   /** Everyone who held or claimed it, in the order they first did; a review is never theirs. */
   readonly workedBy: readonly string[];
+  /** The people who watch it to hear about it without holding it (VAN-6001). */
+  readonly watchers: readonly string[];
   /** Its place among the items of its kind: a fractional rank, compared byte by byte; null sorts after every ranked item. */
   readonly rank: string | null;
   readonly position: number;
@@ -91,6 +93,8 @@ export type EventData =
   | { readonly type: 'erased'; readonly reason: string }
   | { readonly type: 'held'; readonly userId: string }
   | { readonly type: 'released'; readonly userId: string }
+  | { readonly type: 'watched'; readonly userId: string }
+  | { readonly type: 'unwatched'; readonly userId: string }
   | { readonly type: 'noted'; readonly text: string }
   | { readonly type: 'attached'; readonly fileId: string; readonly name: string; readonly size: number; readonly contentType: string }
   | { readonly type: 'placed'; readonly rank: string | null }
@@ -156,6 +160,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       delegate: null,
       scope: d.scope ?? null,
       workedBy: [],
+      watchers: [],
       rank: null,
       labels: d.labels,
       revision: d.revision,
@@ -189,6 +194,10 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       return before.holders.includes(d.userId) ? s : { ...s, holders: [...before.holders, d.userId], workedBy: worked(d.userId) };
     case 'released':
       return { ...s, holders: before.holders.filter((h) => h !== d.userId), claim: before.claim?.userId === d.userId ? null : before.claim };
+    case 'watched':
+      return before.watchers.includes(d.userId) ? s : { ...s, watchers: [...before.watchers, d.userId] };
+    case 'unwatched':
+      return { ...s, watchers: before.watchers.filter((w) => w !== d.userId) };
     case 'claimed':
       return { ...s, holders: before.holders.includes(d.userId) ? before.holders : [...before.holders, d.userId], workedBy: worked(d.userId), claim: { userId: d.userId, agentId: d.agentId ?? null, run: d.run ?? `user:${d.userId}`, until: d.until } };
     case 'renewed':

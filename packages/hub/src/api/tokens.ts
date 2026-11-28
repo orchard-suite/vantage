@@ -12,6 +12,7 @@ import { listGrants, revokeGrant } from '../auth/oauth.ts';
 import { agentLabel, listAgents, revokeAgent } from '../auth/agents.ts';
 import { forbidden, notFound } from '../http.ts';
 import { READER_THEMES, readerTheme, setReaderTheme } from '../theme.ts';
+import { NOTIFICATION_KINDS, heardKinds, setHeardKinds } from '../notify/notify.ts';
 
 export function tokenRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
@@ -30,6 +31,19 @@ export function tokenRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     await setReaderTheme(ctx.db, p.userId, theme);
     ctx.log.info('me.theme', { userId: p.userId, theme });
     return c.json({ theme });
+  });
+
+  reg.add({ method: 'get', path: '/me/notifications', summary: 'The kinds of notification the caller hears, each told to them alone through Dispatch: every kind until they choose', tag: 'auth' });
+  app.get('/me/notifications', async (c) => c.json({ kinds: await heardKinds(ctx, principal(c).userId), all: NOTIFICATION_KINDS }));
+
+  reg.add({ method: 'put', path: '/me/notifications', summary: 'Pick the kinds of notification the caller hears (VAN-6001); a workspace still chooses its own kinds and routes', tag: 'auth', body: { kinds: `some of ${NOTIFICATION_KINDS.join(', ')}` } });
+  app.put('/me/notifications', async (c) => {
+    const p = principal(c);
+    if (p.connector || p.token?.kind === 'automation' || p.module) throw forbidden('only a person picks what they hear');
+    const { kinds } = await body(c, z.object({ kinds: z.array(z.enum(NOTIFICATION_KINDS)).max(NOTIFICATION_KINDS.length) }));
+    const set = await setHeardKinds(ctx, p.userId, kinds);
+    ctx.log.info('me.notifications', { userId: p.userId, kinds: set.length });
+    return c.json({ kinds: set });
   });
 
   reg.add({ method: 'get', path: '/tokens', summary: 'Tokens the caller owns (admins: every token in the org with ?all=true)', tag: 'tokens', query: ['all'] });

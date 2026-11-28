@@ -1,6 +1,8 @@
 /**
  * The cron matcher: once per minute, every worker asks which publications,
- * workspace reviews, and pool connectors are due and enqueues them; the
+ * workspace reviews, and pool connectors are due and enqueues them, with the
+ * daily due pass and the sweep for lapsed claims that tell people about
+ * their items (VAN-6001); the
  * shared runner pool, outside the hub, runs the connectors. The job
  * table's schedule key makes the second worker's enqueue a no-op, so one
  * due minute is one job however many pods are running.
@@ -11,12 +13,18 @@ import { enqueue } from './jobs.ts';
 import { scheduledPublications } from '../publishing/repo.ts';
 import { scheduledConnectors } from '../sources/repo.ts';
 import { dueAt, queueConnectorRun, runRefusal } from '../sources/runs.ts';
+import { dayOf } from '../day.ts';
+
+/** How often the sweep looks for runs whose claim lapsed before they finished. */
+const LAPSE_CRON = parseCron('*/5 * * * *');
 
 export interface ScheduleOutcome {
   readonly minute: string;
   readonly publications: number;
   readonly reviews: number;
   readonly connectors: number;
+  /** Organizations whose item notices were enqueued this minute: the due pass, the lapse sweep, or both. */
+  readonly notices: number;
   /** Due jobs another worker had already enqueued for this minute. */
   readonly duplicates: number;
   readonly invalid: number;
@@ -27,7 +35,7 @@ export async function scheduleDue(ctx: AppContext, at: Date): Promise<ScheduleOu
   const minute = minuteKey(at);
   const log = ctx.log.child({ task: 'schedule', minute });
   log.debug('schedule.start', {});
-  let publications = 0, reviews = 0, connectors = 0, duplicates = 0, invalid = 0;
+  let publications = 0, reviews = 0, connectors = 0, notices = 0, duplicates = 0, invalid = 0;
   for (const p of await scheduledPublications(ctx.db, ctx.config.PUBLICATION_APPROVAL)) {
     const cron = p.trigger.kind === 'schedule' ? p.trigger.cron : '';
     const problem = cronProblem(cron);
@@ -51,6 +59,19 @@ export async function scheduleDue(ctx: AppContext, at: Date): Promise<ScheduleOu
     }
     log.info('schedule.reviews', { workspaces: workspaces.length, enqueued: reviews });
   }
+  const due = cronMatches(parseCron(ctx.config.DUE_NOTICE_CRON), at);
+  const lapse = cronMatches(LAPSE_CRON, at);
+  if (due || lapse) {
+    const day = dayOf(at);
+    for (const o of await ctx.db.query<{ id: string }>('select id from orgs')) {
+      const ids = [
+        ...(due ? [await enqueue(ctx.db, { orgId: o.id, kind: 'due-notices', payload: { day }, scheduleKey: `due-notices:${o.id}:${day}` })] : []),
+        ...(lapse ? [await enqueue(ctx.db, { orgId: o.id, kind: 'lapse-notices', payload: {}, scheduleKey: `lapse-notices:${o.id}:${minute}` })] : []),
+      ];
+      // A second worker's enqueue of the same minute or day is a no-op, and is not counted.
+      if (ids.some(Boolean)) notices++;
+    }
+  }
   for (const s of await scheduledConnectors(ctx.db)) {
     if (!dueAt(s, at)) continue;
     const refused = runRefusal(s, ctx);
@@ -62,8 +83,8 @@ export async function scheduleDue(ctx: AppContext, at: Date): Promise<ScheduleOu
     if (queued?.queued) connectors++;
     else duplicates++;
   }
-  const outcome = { minute, publications, reviews, connectors, duplicates, invalid };
-  if (publications || reviews || connectors || duplicates || invalid) log.info('schedule.end', outcome);
+  const outcome = { minute, publications, reviews, connectors, notices, duplicates, invalid };
+  if (publications || reviews || connectors || notices || duplicates || invalid) log.info('schedule.end', outcome);
   else log.debug('schedule.end', outcome);
   return outcome;
 }

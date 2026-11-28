@@ -72,7 +72,15 @@ tracked before its first change, not after it lands.
 - Note what the next person would want to know: `{"item": "SW-12", "note": "..."}`.
 - Stuck on a decision only a person can make? Ask on the item:
   `{"item": "SW-12", "ask": "Which region holds the cache?"}`. The item
-  waits for an answer and leaves the queue. Stop; do not guess.
+  waits for an answer and leaves the queue. Stop; do not guess. The hub
+  tells the item's owner through Dispatch, and tells your person when it
+  is answered; you never send the notice yourself.
+- Name a person in a note to tell them: `@ada@example.com`.
+- Your person wants to follow an item they do not hold? Watch it for them:
+  `{"item": "SW-12", "watch": true}`.
+- A claim that lapses before you finish tells your person and the owner.
+  Keep working through calls on the item, or finish; never leave a claim
+  to run out.
 
 ## Finish
 

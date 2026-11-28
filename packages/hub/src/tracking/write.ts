@@ -23,6 +23,7 @@ import { dependents, rework } from './worked.ts';
 import { placement, type Place, type Placement } from './rank.ts';
 import { checkDates } from './dates.ts';
 import { checkScope, defaultsFor, delegationOf, isOwner, ownerOf } from './owner.ts';
+import { noticeWrite, type Appended } from './notify-items.ts';
 
 /** What a write answers: one line, and the item as it stands after. */
 export interface WriteAnswer {
@@ -93,6 +94,14 @@ export interface Commit {
  * answers no events when nothing would change.
  */
 export async function commit(c: Commit, itemId: string | undefined, act: (tx: Db, before: ItemState | undefined) => Promise<{ events: { id: string; data: EventData }[]; line: string; key: string; named: (s: ItemState) => ReturnType<typeof namedBy> }>): Promise<WriteAnswer> {
+  const appended: Appended[] = [];
+  const answer = await written(c, itemId, act, appended);
+  // Once the write is in, the people its events name are told (VAN-6001); telling them never fails the write.
+  if (appended.length) await noticeWrite(c.ctx, actorOf(c.p), appended);
+  return answer;
+}
+
+async function written(c: Commit, itemId: string | undefined, act: Parameters<typeof commit>[2], appended: Appended[]): Promise<WriteAnswer> {
   return c.ctx.db.transaction(async (tx) => {
     await lockFeed(tx, c.p.orgId);
     const prior = await answered(tx, c.p.orgId, c.key, c.p.userId);
@@ -111,7 +120,9 @@ export async function commit(c: Commit, itemId: string | undefined, act: (tx: Db
     for (const [i, e] of out.events.entries()) {
       const prior = states.has(e.id) ? states.get(e.id) : await stateById(tx, e.id, true);
       // The key rides on the first event: a repeat finds it and answers the line, and the rest of the write is already in.
-      states.set(e.id, await append(tx, { orgId: c.p.orgId, itemId: e.id, before: prior, data: e.data, actor: actorOf(c.p), key: i === 0 ? c.key : undefined, answer: out.line, named: out.named }));
+      const after = await append(tx, { orgId: c.p.orgId, itemId: e.id, before: prior, data: e.data, actor: actorOf(c.p), key: i === 0 ? c.key : undefined, answer: out.line, named: out.named });
+      states.set(e.id, after);
+      appended.push({ before: prior, after, data: e.data });
       touched.add(e.id);
       if ((e.data.type === 'linked' || e.data.type === 'unlinked') && (e.data.rel === 'part-of' || e.data.rel === 'toward')) touched.add(e.data.target);
     }
@@ -363,6 +374,26 @@ export async function release(ctx: AppContext, p: Principal, ref: string, person
     const name = userId === p.userId ? 'you' : person!;
     if (!s.holders.includes(userId)) return { events: [], line: `unchanged: ${name} do not hold ${s.key}`, key: s.key, named: (x) => namedBy(f.kind.definition, x, members) };
     return { events: [{ id: s.id, data: { type: 'released', userId } }], line: `${s.key} is released by ${name}`, key: s.key, named: (x) => namedBy(f.kind.definition, x, members) };
+  });
+}
+
+/**
+ * Watches an item to hear about it without holding it (VAN-6001), or stops:
+ * a person watches for themselves, and an agent watches for its person.
+ * Anyone who may see the item may watch it.
+ */
+export async function watch(ctx: AppContext, p: Principal, ref: string, on: boolean, key: string | undefined): Promise<WriteAnswer> {
+  requirePerson(p, 'watching an item');
+  const again = await repeat(ctx, p, key);
+  if (again) return again;
+  const f = await findItem(ctx, p, ref);
+  const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
+  return commit({ ctx, p, key }, f.item.id, async (_tx, before) => {
+    const s = before!;
+    const named = (x: ItemState): ReturnType<typeof namedBy> => namedBy(f.kind.definition, x, members);
+    const watching = s.watchers.includes(p.userId);
+    if (watching === on) return { events: [], line: `unchanged: you ${on ? 'already watch' : 'do not watch'} ${s.key}`, key: s.key, named };
+    return { events: [{ id: s.id, data: { type: on ? 'watched' : 'unwatched', userId: p.userId } }], line: on ? `you watch ${s.key}; you hear what the people it names hear` : `you no longer watch ${s.key}`, key: s.key, named };
   });
 }
 
