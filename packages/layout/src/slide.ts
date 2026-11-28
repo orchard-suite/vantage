@@ -239,7 +239,7 @@ function section(c: SlideContent, area: Region, p: Placer): void {
 
 function statement(c: SlideContent, area: Region, p: Placer): void {
   const eyebrow = p.fit(c.title, S.caption, 'semibold', area.w, S.titleLines, S.captionLine);
-  p.text(area.x, area.y, eyebrow, S.caption, 'semibold', 'accent');
+  p.text(area.x, area.y, eyebrow, S.caption, 'semibold', 'accent', 'start', 'title');
   const room: Region = { x: area.x, y: area.y + eyebrow.height + S.titleGap, w: area.w, h: area.h - eyebrow.height - S.titleGap };
   const said = c.paragraphs.join(' ');
   const t = p.wrap('statement', said, S.statement, 'semibold', room.w, S.statementLine, linesIn(room.h, S.statement, S.statementLine));

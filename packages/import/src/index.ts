@@ -12,18 +12,20 @@ import type { Drawing } from './drawing.ts';
 import { isDrawio, readDrawio } from './drawio.ts';
 import { mergePages, type PageParts } from './merge.ts';
 import { isVsdx, readVsdx } from './vsdx.ts';
+import { readPowerPointDeck, readPowerPointStyle, unzipPowerPoint } from './pptx.ts';
+import type { Unzipped } from 'fflate';
 import { importIlograph } from './ilograph.ts';
 import { Pictures } from './pictures.ts';
 import { applyTypes, type Guess } from './guess.ts';
 import { importTextDiagrams, type TextFormat } from './text-import.ts';
 
-export type ImportFormat = 'drawio' | 'vsdx' | 'ilograph' | TextFormat;
+export type ImportFormat = 'drawio' | 'vsdx' | 'ilograph' | 'pptx' | 'potx' | TextFormat;
 
 /** Extensions of the text formats, by format. */
 const TEXT_EXTENSIONS: Readonly<Record<string, TextFormat>> = { mmd: 'mermaid', mermaid: 'mermaid', puml: 'plantuml', plantuml: 'plantuml', pu: 'plantuml', iuml: 'plantuml', md: 'markdown', markdown: 'markdown' };
 
 /** Every extension `importDiagram` reads. */
-export const IMPORT_EXTENSIONS: readonly string[] = ['drawio', 'xml', 'vsdx', 'ilograph', ...Object.keys(TEXT_EXTENSIONS)];
+export const IMPORT_EXTENSIONS: readonly string[] = ['drawio', 'xml', 'vsdx', 'pptx', 'potx', 'ilograph', ...Object.keys(TEXT_EXTENSIONS)];
 
 export interface ImportOptions {
   readonly filename: string;
@@ -129,6 +131,9 @@ function toYaml(doc: DocumentInput): string {
 }
 
 export function importDiagram(bytes: Uint8Array, opts: ImportOptions): ImportResult {
+  // A PowerPoint file is a zip like Visio's: its presentation part says which it is (VAN-5009).
+  const ppt = isVsdx(bytes) ? unzipPowerPoint(bytes) : undefined;
+  if (ppt) return importPowerPoint(ppt, opts, /\.potx$/i.test(opts.filename) ? 'potx' : 'pptx');
   const detected = detectFormat(bytes, opts.filename);
   if (detected === 'ilograph') return importIlographFile(bytes, opts);
   if (detected === 'mermaid' || detected === 'plantuml' || detected === 'markdown') return importTextFile(bytes, opts, detected);
@@ -207,6 +212,47 @@ function importIlographFile(bytes: Uint8Array, opts: ImportOptions): ImportResul
     layout: 'auto',
   };
   return { document, yaml, report, assets: {} };
+}
+
+/** A presentation becomes a document holding one deck, its slides a page beside it; a template becomes a style. */
+function importPowerPoint(files: Unzipped, opts: ImportOptions, format: 'pptx' | 'potx'): ImportResult {
+  const base = baseName(opts.filename);
+  let input: DocumentInput;
+  let assets: Record<string, Uint8Array>;
+  let hints: readonly string[] = [];
+  let pages: readonly PageReport[] = [];
+  if (format === 'potx') {
+    const s = readPowerPointStyle(files, base);
+    input = { title: s.title, style: s.style as DocumentInput['style'] };
+    assets = { ...s.files };
+    hints = s.hints;
+  } else {
+    const d = readPowerPointDeck(files, base);
+    const slug = d.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'deck';
+    input = { title: d.title, views: [{ id: slug, kind: 'deck', title: d.title, file: `pages/${slug}.md` }] };
+    assets = { ...d.files, [`pages/${slug}.md`]: new TextEncoder().encode(d.markdown) };
+    pages = d.pages;
+    hints = ['every slide is checked for fit when the deck is saved or validated; cut what does not fit, or split the slide'];
+  }
+  const yaml = toYaml(input);
+  const loaded = loadModelFromText(yaml, `${input.title ?? 'imported'}.vantage.yaml`);
+  const dropped = pages.reduce((n, p) => n + p.dropped.length, 0);
+  const report: ImportReport = {
+    filename: opts.filename,
+    format,
+    pages,
+    counts: { shapes: pages.reduce((n, p) => n + p.shapes, 0), edges: 0, nodes: 0, containers: 0, relations: 0, dropped, merged: 0 },
+    hints,
+    merged: [],
+    unmappedStyles: [],
+    warnings: [],
+    pictures: { matched: [], kept: Object.keys(assets).filter((a) => !a.endsWith('.md')), missed: [] },
+    diagnostics: loaded.diagnostics,
+    originalName: `${input.title ?? 'imported'}.original.${format}`,
+    typed: [],
+    layout: 'auto',
+  };
+  return { document: DocumentSchema.parse(input), yaml, report, assets };
 }
 
 /** Mermaid and PlantUML have no geometry either: nodes and views, laid out by the engine. */

@@ -96,18 +96,19 @@ export function titlePlaceholder(id: number, cover: boolean, box: TitleBox, body
   return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="Title ${id}"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="${cover ? 'ctrTitle' : 'title'}"/></p:nvPr></p:nvSpPr><p:spPr><a:xfrm><a:off x="${Math.round(box.x * EMU)}" y="${Math.round(box.y * EMU)}"/><a:ext cx="${Math.round(box.w * EMU)}" cy="${Math.round(box.h * EMU)}"/></a:xfrm>${props}</p:spPr><p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" anchor="t"><a:noAutofit/></a:bodyPr><a:lstStyle/>${body}</p:txBody></p:sp>`;
 }
 
-export function slideMaster(face: string, title: TitleBox): string {
-  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sldMaster ${NS}><p:cSld><p:bg><p:bgRef idx="1001"><a:schemeClr val="bg1"/></p:bgRef></p:bg><p:spTree>${GROUP}${titlePlaceholder(2, false, title)}</p:spTree></p:cSld><p:clrMap ${CLR_MAP}/><p:sldLayoutIdLst>${SLIDE_LAYOUTS.map((_l, i) => `<p:sldLayoutId id="${2147483649 + i}" r:id="rId${i + 1}"/>`).join('')}</p:sldLayoutIdLst><p:txStyles><p:titleStyle><a:lvl1pPr><a:defRPr sz="3200" b="1"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="${xmlEsc(face)}"/></a:defRPr></a:lvl1pPr></p:titleStyle><p:bodyStyle><a:lvl1pPr><a:defRPr sz="1800"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="${xmlEsc(face)}"/></a:defRPr></a:lvl1pPr></p:bodyStyle><p:otherStyle><a:lvl1pPr><a:defRPr><a:latin typeface="${xmlEsc(face)}"/></a:defRPr></a:lvl1pPr></p:otherStyle></p:txStyles></p:sldMaster>`;
+/** The master: its title placeholder, and the style's logo, which every slide shows. */
+export function slideMaster(face: string, title: TitleBox, logo = ''): string {
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sldMaster ${NS}><p:cSld><p:bg><p:bgRef idx="1001"><a:schemeClr val="bg1"/></p:bgRef></p:bg><p:spTree>${GROUP}${titlePlaceholder(2, false, title)}${logo}</p:spTree></p:cSld><p:clrMap ${CLR_MAP}/><p:sldLayoutIdLst>${SLIDE_LAYOUTS.map((_l, i) => `<p:sldLayoutId id="${2147483649 + i}" r:id="rId${i + 1}"/>`).join('')}</p:sldLayoutIdLst><p:txStyles><p:titleStyle><a:lvl1pPr><a:defRPr sz="3200" b="1"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="${xmlEsc(face)}"/></a:defRPr></a:lvl1pPr></p:titleStyle><p:bodyStyle><a:lvl1pPr><a:defRPr sz="1800"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="${xmlEsc(face)}"/></a:defRPr></a:lvl1pPr></p:bodyStyle><p:otherStyle><a:lvl1pPr><a:defRPr><a:latin typeface="${xmlEsc(face)}"/></a:defRPr></a:lvl1pPr></p:otherStyle></p:txStyles></p:sldMaster>`;
 }
 
-export function slideMasterRels(): string {
-  return rels([...SLIDE_LAYOUTS.map((_l, i) => ({ id: `rId${i + 1}`, type: REL_TYPE.layout, target: `../slideLayouts/slideLayout${i + 1}.xml` })), { id: `rId${SLIDE_LAYOUTS.length + 1}`, type: REL_TYPE.theme, target: '../theme/theme1.xml' }]);
+export function slideMasterRels(logo?: string): string {
+  return rels([...SLIDE_LAYOUTS.map((_l, i) => ({ id: `rId${i + 1}`, type: REL_TYPE.layout, target: `../slideLayouts/slideLayout${i + 1}.xml` })), { id: `rId${SLIDE_LAYOUTS.length + 1}`, type: REL_TYPE.theme, target: '../theme/theme1.xml' }, ...(logo ? [{ id: `rId${SLIDE_LAYOUTS.length + 2}`, type: REL_TYPE.image, target: `../media/${logo}` }] : [])]);
 }
 
 /** One layout per deck layout, named for it, so a slide in PowerPoint says which layout it is. */
-export function slideLayout(name: SlideLayoutName, title: TitleBox): string {
+export function slideLayout(name: SlideLayoutName, title: TitleBox, hideMaster = false): string {
   const kind = name === 'cover' ? 'title' : name === 'section' ? 'secHead' : 'titleOnly';
-  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sldLayout ${NS} type="${kind}" preserve="1"><p:cSld name="${name}"><p:spTree>${GROUP}${titlePlaceholder(2, name === 'cover', title)}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>`;
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sldLayout ${NS} type="${kind}" preserve="1"${hideMaster ? ' showMasterSp="0"' : ''}><p:cSld name="${name}"><p:spTree>${GROUP}${titlePlaceholder(2, name === 'cover', title)}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>`;
 }
 
 export function slideLayoutRels(): string {

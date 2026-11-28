@@ -205,7 +205,7 @@ export function registerLocalTools(server: McpServer, opts: LocalToolOptions): v
     server.registerTool(
       'vantage_import',
       {
-        description: 'Turn a drawing or diagram source into a Vantage document: draw.io (.drawio, .xml), Visio (.vsdx; Lucidchart exports it), Ilograph, Mermaid (.mmd, .mermaid), PlantUML (.puml, .plantuml, .pu, .iuml), or Markdown with mermaid or plantuml blocks. Drawings keep their layout as pins; text formats are laid out by the engine. The report lists hints, unlabelled relations, and what was dropped. Read the guide section on importing first.',
+        description: 'Turn a drawing or diagram source into a Vantage document: draw.io (.drawio, .xml), Visio (.vsdx; Lucidchart exports it), Ilograph, Mermaid (.mmd, .mermaid), PlantUML (.puml, .plantuml, .pu, .iuml), or Markdown with mermaid or plantuml blocks; PowerPoint (.pptx) into a deck, and a template (.potx) into a style. Drawings keep their layout as pins; text formats are laid out by the engine. The report lists hints, unlabelled relations, and what was dropped. Read the guide section on importing first.',
         inputSchema: {
           file: z.string().describe('Absolute path of the file'),
           page: z.number().int().min(0).optional().describe('Import one page, counting from 0; default every page'),

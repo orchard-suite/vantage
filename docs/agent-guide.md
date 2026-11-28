@@ -622,6 +622,15 @@ and lines goes in as shapes you can edit; one with lifelines, lanes, or
 notes goes in as a picture. `format: pdf` with the deck in `views` writes
 one page per slide.
 
+A PowerPoint file comes in with `vantage_import`. A `.pptx` becomes a
+document with one deck: each slide's title, its body text as bullets at
+their levels, other text as paragraphs, its first picture, a table, and
+its notes. A `.potx` becomes a style: the theme's colors, the master's
+picture as the logo, and the footer words; add the face's `.ttf` files
+yourself. The report lists what did not come across, slide by slide:
+charts, groups of shapes, a second picture. Validate the deck after an
+import; slides written for PowerPoint often hold more than a layout fits.
+
 ### Styles
 
 A style is the look decks are drawn in: colors, a face, a logo, and the

@@ -26,7 +26,7 @@ export interface Para {
   readonly runs: readonly Run[];
   readonly align?: 'l' | 'ctr' | 'r';
   /** A bullet at this indent, in slide pixels; none for plain text. */
-  readonly bullet?: { readonly indent: number; readonly color: string };
+  readonly bullet?: { readonly indent: number; readonly color: string; readonly level?: number };
   /** Line height as a share of the type size. */
   readonly line?: number;
 }
@@ -39,7 +39,7 @@ export class Ids {
 }
 
 function paragraph(p: Para, face: string): string {
-  const pPr = `<a:pPr algn="${p.align ?? 'l'}"${p.bullet ? ` marL="${emu(p.bullet.indent)}" indent="${-emu(p.bullet.indent * 0.6)}"` : ''}>${p.line ? `<a:lnSpc><a:spcPct val="${Math.round(p.line * 100000)}"/></a:lnSpc>` : ''}${p.bullet ? `<a:buClr><a:srgbClr val="${hex(p.bullet.color)}"/></a:buClr><a:buFont typeface="Arial"/><a:buChar char="•"/>` : '<a:buNone/>'}</a:pPr>`;
+  const pPr = `<a:pPr algn="${p.align ?? 'l'}"${p.bullet?.level ? ` lvl="${p.bullet.level}"` : ''}${p.bullet ? ` marL="${emu(p.bullet.indent)}" indent="${-emu(p.bullet.indent * 0.6)}"` : ''}>${p.line ? `<a:lnSpc><a:spcPct val="${Math.round(p.line * 100000)}"/></a:lnSpc>` : ''}${p.bullet ? `<a:buClr><a:srgbClr val="${hex(p.bullet.color)}"/></a:buClr><a:buFont typeface="Arial"/><a:buChar char="•"/>` : '<a:buNone/>'}</a:pPr>`;
   const runs = p.runs.map((r) => `<a:r><a:rPr lang="en-US" sz="${sz(r.size)}"${r.bold ? ' b="1"' : ''} dirty="0"><a:solidFill><a:srgbClr val="${hex(r.color)}"/></a:solidFill><a:latin typeface="${xmlEsc(face)}"/></a:rPr><a:t>${xmlEsc(r.text)}</a:t></a:r>`).join('');
   return `<a:p>${pPr}${runs}</a:p>`;
 }
@@ -50,9 +50,10 @@ export function txBody(paras: readonly Para[], face: string, anchor: 't' | 'ctr'
 
 const xfrm = (x: number, y: number, w: number, h: number): string => `<a:xfrm><a:off x="${emu(x)}" y="${emu(y)}"/><a:ext cx="${emu(Math.max(1, w))}" cy="${emu(Math.max(1, h))}"/></a:xfrm>`;
 
-export function textBox(ids: Ids, x: number, y: number, w: number, h: number, paras: readonly Para[], face: string, name = 'Text'): string {
+/** A text box; with `ph`, a footer, number, or date placeholder, so an editor knows it as the slide's frame. */
+export function textBox(ids: Ids, x: number, y: number, w: number, h: number, paras: readonly Para[], face: string, name = 'Text', ph?: { type: 'ftr' | 'sldNum'; idx: number }): string {
   const id = ids.next();
-  return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${name} ${id}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>${xfrm(x, y, w, h)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>${txBody(paras, face)}</p:sp>`;
+  return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${name} ${id}"/><p:cNvSpPr${ph ? '><a:spLocks noGrp="1"/></p:cNvSpPr' : ' txBox="1"/'}><p:nvPr>${ph ? `<p:ph type="${ph.type}" sz="quarter" idx="${ph.idx}"/>` : ''}</p:nvPr></p:nvSpPr><p:spPr>${xfrm(x, y, w, h)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>${txBody(paras, face)}</p:sp>`;
 }
 
 export function rect(ids: Ids, x: number, y: number, w: number, h: number, fill: string | undefined, line?: { color: string; width: number; dash?: boolean }, geom = 'rect', adj?: number, text?: string): string {
@@ -119,4 +120,14 @@ export function viewShapes(ids: Ids, layout: Layout, theme: Theme, face: string,
   }
   const id = ids.next();
   return `<p:grpSp><p:nvGrpSpPr><p:cNvPr id="${id}" name="${xmlEsc(layout.title)}"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="${emu(box.x)}" y="${emu(box.y)}"/><a:ext cx="${emu(box.w)}" cy="${emu(box.h)}"/><a:chOff x="${emu(box.x)}" y="${emu(box.y)}"/><a:chExt cx="${emu(box.w)}" cy="${emu(box.h)}"/></a:xfrm></p:grpSpPr>${out.join('')}</p:grpSp>`;
+}
+
+/** A table PowerPoint edits as a table: the head row on its fill, every cell ruled, at the slide's type sizes. */
+export function table(ids: Ids, x: number, y: number, widths: readonly number[], heights: readonly number[], rows: readonly (readonly string[])[], face: string, t: { ink: string; muted: string; rule: string; fill: string; size: number; headSize: number }): string {
+  const id = ids.next();
+  const line = (side: string): string => `<a:${side} w="${emu(1)}"><a:solidFill><a:srgbClr val="${hex(t.rule)}"/></a:solidFill></a:${side}>`;
+  const cell = (text: string, head: boolean): string => `<a:tc><a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US" sz="${sz(head ? t.headSize : t.size)}"${head ? ' b="1"' : ''} dirty="0"><a:solidFill><a:srgbClr val="${hex(head ? t.muted : t.ink)}"/></a:solidFill><a:latin typeface="${xmlEsc(face)}"/></a:rPr><a:t>${xmlEsc(text)}</a:t></a:r></a:p></a:txBody><a:tcPr marL="${emu(24)}" marR="${emu(24)}" marT="${emu(16)}" marB="${emu(16)}">${line('lnL')}${line('lnR')}${line('lnT')}${line('lnB')}${head ? `<a:solidFill><a:srgbClr val="${hex(t.fill)}"/></a:solidFill>` : '<a:noFill/>'}</a:tcPr></a:tc>`;
+  const w = widths.reduce((a, b) => a + b, 0), h = heights.reduce((a, b) => a + b, 0);
+  const body = rows.map((r, ri) => `<a:tr h="${emu(heights[ri] ?? heights[heights.length - 1]!)}">${widths.map((_w, ci) => cell(r[ci] ?? '', ri === 0)).join('')}</a:tr>`).join('');
+  return `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="${id}" name="Table ${id}"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="${emu(x)}" y="${emu(y)}"/><a:ext cx="${emu(w)}" cy="${emu(h)}"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr firstRow="1"/><a:tblGrid>${widths.map((cw) => `<a:gridCol w="${emu(cw)}"/>`).join('')}</a:tblGrid>${body}</a:tbl></a:graphicData></a:graphic></p:graphicFrame>`;
 }

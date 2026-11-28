@@ -236,15 +236,19 @@ Required additions:
   tree. A variant extends a style and changes only the parts it opens.
   Every save refuses colors that do not read, a missing face or logo, and a
   style that does not exist or was never published. The picker and the
-  builder (VANR-47), PowerPoint import and `.potx` styles, and blocks
-  bound to a source (VAN-3035) are planned.
+  builder (VANR-47) and blocks bound to a source (VAN-3035) are planned.
 - **Decks leave as PowerPoint and PDF (VAN-5009).** `pptx` writes a slide
   per slide on a layout of its name, the title in the title placeholder,
   bullets as bulleted paragraphs, other words as text boxes, notes in the
   notes, and the style as the theme; a view of boxes and lines is native
   shapes, any other view a picture. A deck's `pdf` is one 960 by 540 point
   page per slide, its words selectable, in the style's face where its
-  licence is `web-and-embed`.
+  licence is `web-and-embed`. The style's logo sits on the slide master
+  and the footer words, the fixed line, and the number in footer
+  placeholders; a table is a PowerPoint table. Import reads a `.pptx` into
+  a deck (titles, bullets at their levels, text, the first picture, a
+  table, notes) and a `.potx` into a style (theme colors, the master's
+  picture as the logo, footer words), and reports what it dropped.
 - **Exports.** PDF (page size, orientation, multi view, title block);
   draw.io XML and VSDX from the layout geometry; clipboard-ready PNG and SVG.
   A PNG holds at most 32 million pixels, so a render never takes more

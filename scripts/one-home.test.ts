@@ -17,6 +17,7 @@ const HOMES = new Set(['packages/render/src/tokens.ts', 'packages/render/src/the
 const FOREIGN = new Map([
   // CSS's named colors, as hex, for reading another tool's files.
   ['packages/import/src/css-colors.ts', 'the CSS named color table an import reads'],
+  ['packages/import/src/pptx.ts', "PowerPoint's own colors for a theme slot a template leaves out"],
 ]);
 
 /** Top-level numbers in the layout and the renderer that are not sizes: counts, ratios, times, and budgets. */

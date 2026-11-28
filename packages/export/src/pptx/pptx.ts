@@ -11,7 +11,7 @@ import { layoutView, RULES, SLIDE_LAYOUTS, type Layout, type LayoutBox, type Sli
 import type { Model, ResolvedDeckView } from '@vantage/model';
 import { assetHref, drawDeck, renderPng, renderSvg, type DeckResources, type DrawnSlide, type Theme, type ThemeName } from '@vantage/render';
 import * as P from './parts.ts';
-import { drawsAsShapes, Ids, picture, rect, textBox, txBody, viewShapes, type Para } from './shapes.ts';
+import { drawsAsShapes, Ids, picture, rect, table, textBox, txBody, viewShapes, type Para } from './shapes.ts';
 
 const S = RULES.slide;
 
@@ -77,8 +77,9 @@ export function renderPptx(model: Model, view: ResolvedDeckView, opts: PptxOptio
       rels.push({ id, type: P.REL_TYPE.image, target });
       return id;
     };
-    const ctx: SlideWrite = { theme, face, ids: new Ids(), cover: slide.layout === 'cover', media, relFor, layoutOf, view, model, opts, logo: deck.style?.logo?.href };
-    put(`ppt/slides/slide${i + 1}.xml`, slideXml(slide, ctx));
+    const ctx: SlideWrite = { theme, face, ids: new Ids(), cover: slide.layout === 'cover', media, relFor, layoutOf, view, model, opts };
+    const content = deck.parsed.slides[i];
+    put(`ppt/slides/slide${i + 1}.xml`, slideXml(slide, ctx, content?.table ? [content.table.header, ...content.table.rows] : undefined));
     put(`ppt/slides/_rels/slide${i + 1}.xml.rels`, P.rels(rels));
     put(`ppt/notesSlides/notesSlide${i + 1}.xml`, P.notesSlide(slide.notes ?? ''));
     put(`ppt/notesSlides/_rels/notesSlide${i + 1}.xml.rels`, P.notesSlideRels(i + 1));
@@ -86,7 +87,6 @@ export function renderPptx(model: Model, view: ResolvedDeckView, opts: PptxOptio
   const n = deck.slides.length;
   const title = { x: S.padX, y: S.padTop, w: S.width - S.padX * 2, h: S.title * S.titleLine * S.titleLines };
   const colors: P.ThemeColors = { ink: theme.ink, canvas: theme.canvas, muted: theme.muted, fill: theme.headFill, accents: [theme.accent, theme.families.blue.stroke, theme.families.emerald.stroke, theme.families.amber.stroke, theme.families.violet.stroke, theme.families.teal.stroke] };
-  put('[Content_Types].xml', P.contentTypes(n, Object.keys(media.files)));
   put('_rels/.rels', P.rootRels());
   put('docProps/core.xml', P.coreProps(view.title));
   put('docProps/app.xml', P.appProps(n));
@@ -95,10 +95,16 @@ export function renderPptx(model: Model, view: ResolvedDeckView, opts: PptxOptio
   put('ppt/presProps.xml', P.PRES_PROPS);
   put('ppt/viewProps.xml', P.VIEW_PROPS);
   put('ppt/tableStyles.xml', P.TABLE_STYLES);
-  put('ppt/slideMasters/slideMaster1.xml', P.slideMaster(face, title));
-  put('ppt/slideMasters/_rels/slideMaster1.xml.rels', P.slideMasterRels());
+  // The style's logo sits on the master, where an editor keeps a brand; a cover that leaves it off hides the master's shapes.
+  const placed = deck.slides.flatMap((sl) => sl.frame.items.filter((it) => it.kind === 'logo' && sl.layout !== 'cover'))[0] ?? deck.slides.flatMap((sl) => sl.frame.items.filter((it) => it.kind === 'logo'))[0];
+  const logoFile = placed && placed.kind === 'logo' && deck.style?.logo ? media.add('logo', () => fromHref(deck.style!.logo!.href, placed.w)) : undefined;
+  const logoXml = placed && placed.kind === 'logo' && logoFile ? picture(new Ids(), `rId${SLIDE_LAYOUTS.length + 2}`, placed.x, placed.y, placed.w, placed.h, 'Logo') : '';
+  put('ppt/slideMasters/slideMaster1.xml', P.slideMaster(face, title, logoXml));
+  put('[Content_Types].xml', P.contentTypes(n, Object.keys(media.files)));
+  put('ppt/slideMasters/_rels/slideMaster1.xml.rels', P.slideMasterRels(logoFile));
+  const coverBare = deck.style?.style.logo?.cover === false;
   SLIDE_LAYOUTS.forEach((name, i) => {
-    put(`ppt/slideLayouts/slideLayout${i + 1}.xml`, P.slideLayout(name, title));
+    put(`ppt/slideLayouts/slideLayout${i + 1}.xml`, P.slideLayout(name, title, name === 'cover' && coverBare));
     put(`ppt/slideLayouts/_rels/slideLayout${i + 1}.xml.rels`, P.slideLayoutRels());
   });
   put('ppt/theme/theme1.xml', P.theme(deck.style?.ref ?? 'Vantage', colors, face));
@@ -120,16 +126,27 @@ interface SlideWrite {
   readonly view: ResolvedDeckView;
   readonly model: Model;
   readonly opts: PptxOptions;
-  readonly logo: string | undefined;
 }
 
 function tone(theme: Theme, t: 'ink' | 'muted' | 'accent'): string {
   return t === 'accent' ? theme.accent : t === 'muted' ? theme.muted : theme.ink;
 }
 
-function slideXml(slide: DrawnSlide, c: SlideWrite): string {
-  const shapes = slide.frame.items.map((it) => itemXml(it, c)).join('');
+function slideXml(slide: DrawnSlide, c: SlideWrite, rows: readonly (readonly string[])[] | undefined): string {
+  // A table's cells and their words go in as one table PowerPoint can edit.
+  const cells = slide.frame.items.filter((it): it is Extract<SlideItem, { kind: 'cell' }> => it.kind === 'cell');
+  const inCell = (it: SlideItem): boolean => it.kind === 'cell' || (it.kind === 'text' && cells.some((cl) => it.x >= cl.x && it.x < cl.x + cl.w && it.y >= cl.y && it.y < cl.y + cl.h));
+  const tableXml = rows && cells.length ? tableOf(cells, rows, c) : '';
+  const shapes = slide.frame.items.filter((it) => !(tableXml && inCell(it))).map((it) => itemXml(it, c)).join('') + tableXml;
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sld ${P.NS}><p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="${c.theme.canvas.replace('#', '').toUpperCase()}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>${shapes}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`;
+}
+
+function tableOf(cells: readonly Extract<SlideItem, { kind: 'cell' }>[], rows: readonly (readonly string[])[], c: SlideWrite): string {
+  const xs = [...new Set(cells.map((cl) => cl.x))].sort((a, b) => a - b);
+  const ys = [...new Set(cells.map((cl) => cl.y))].sort((a, b) => a - b);
+  const widths = xs.map((x) => cells.find((cl) => cl.x === x)!.w);
+  const heights = ys.map((y) => cells.find((cl) => cl.y === y)!.h);
+  return table(c.ids, xs[0]!, ys[0]!, widths, heights, rows.slice(0, ys.length), c.face, { ink: c.theme.ink, muted: c.theme.muted, rule: c.theme.rule, fill: c.theme.headFill, size: S.cell, headSize: S.headCell });
 }
 
 function itemXml(it: SlideItem, c: SlideWrite): string {
@@ -140,9 +157,10 @@ function itemXml(it: SlideItem, c: SlideWrite): string {
       const x = it.anchor === 'end' ? it.x - w : it.anchor === 'middle' ? it.x - w / 2 : it.x;
       const para: Para = { runs: [{ text: it.text.lines.join(' '), size: it.size, color: tone(c.theme, it.tone), bold: it.weight !== 'regular' }], align: it.anchor === 'end' ? 'r' : it.anchor === 'middle' ? 'ctr' : 'l', line: it.text.lineHeight / it.size };
       if (it.role === 'title') return P.titlePlaceholder(c.ids.next(), c.cover, { x, y: it.y, w, h: it.text.height }, txBody([para], c.face).replace(/^<p:txBody><a:bodyPr[^>]*>(?:<a:noAutofit\/>)?<\/a:bodyPr><a:lstStyle\/>/, '').replace(/<\/p:txBody>$/, ''));
+      if (it.role === 'footer') return textBox(c.ids, x, it.y, w, it.text.height, [para], c.face, 'Footer', it.anchor === 'end' ? { type: 'sldNum', idx: 12 } : { type: 'ftr', idx: it.anchor === 'middle' ? 13 : 11 });
       if (it.role === 'bullet' || it.role === 'sub-bullet') {
         const indent = S.bulletIndent;
-        return textBox(c.ids, it.x - indent, it.y, w + indent, it.text.height, [{ ...para, bullet: { indent, color: it.role === 'bullet' ? c.theme.accent : c.theme.muted } }], c.face, 'Bullet');
+        return textBox(c.ids, it.x - indent, it.y, w + indent, it.text.height, [{ ...para, bullet: { indent, color: it.role === 'bullet' ? c.theme.accent : c.theme.muted, level: it.role === 'sub-bullet' ? 1 : 0 } }], c.face, 'Bullet');
       }
       return textBox(c.ids, x, it.y, w, it.text.height, [para], c.face);
     }
@@ -152,10 +170,9 @@ function itemXml(it: SlideItem, c: SlideWrite): string {
       return rect(c.ids, it.x, it.y, it.w, it.h, tone(c.theme, it.tone));
     case 'cell':
       return rect(c.ids, it.x, it.y, it.w, it.h, it.head ? c.theme.headFill : undefined, { color: c.theme.rule, width: 1 });
-    case 'logo': {
-      const rel = c.logo ? c.relFor(c.media.add('logo', () => fromHref(c.logo!, it.w))) : undefined;
-      return rel ? picture(c.ids, rel, it.x, it.y, it.w, it.h, 'Logo') : '';
-    }
+    case 'logo':
+      // The logo is the master's, drawn once for every slide.
+      return '';
     case 'figure':
       return figureXml(it.figure, { x: it.x, y: it.y, w: it.w, h: it.h }, c);
   }
