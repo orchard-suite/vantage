@@ -429,9 +429,12 @@ export async function notes(ctx: AppContext, f: Found, opts: { before?: number; 
   );
   const who = await people(ctx, rows.map((x) => x.actor_id));
   const agents = await agentLabels(ctx.db, rows.map((x) => x.agent_id));
+  const said = await people(ctx, rows.map((x) => (x.data.type === 'noted' ? (x.data.said?.by ?? null) : null)));
   const lines = rows.map((x) => {
     const d = x.data;
     const text = d.type === 'noted' ? d.text : d.type === 'moved' ? `(moving ${d.from} → ${d.to}) ${d.note ?? ''}` : '';
+    // A note an import brought across says who wrote it and when, there; the importer is only who carried it.
+    if (d.type === 'noted' && d.said) return `### ${clockOf(new Date(d.said.at))} ${d.said.by ? (said.get(d.said.by) ?? d.said.name) : d.said.name}\n\n${text}`;
     return `### ${clockOf(x.at)} ${x.actor_id ? actingText(who.get(x.actor_id) ?? 'a person', x.agent_id ? (agents.get(x.agent_id) ?? 'an agent') : undefined) : 'the hub'}\n\n${text}`;
   });
   const last = rows[rows.length - 1];

@@ -21,6 +21,7 @@ import { ask, claim, finish, renew } from '../tracking/work.ts';
 import { queue } from '../tracking/queue.ts';
 import { MINE_PAGE, mine } from '../tracking/mine.ts';
 import { importRoadmap } from '../tracking/import.ts';
+import { ImportBody, runImport } from '../tracking/import-verb.ts';
 import { pick, CARD_FIELDS, ROW_FIELDS } from '../tracking/fields.ts';
 import { STATE_CLASSES } from '@vantage/model';
 import { listApps, registerApp } from '../tracking/apps.ts';
@@ -160,6 +161,9 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     if (!kind) throw badRequest('name the kind: ?kind=PLAN');
     return c.json({ lines: await importRoadmap(ctx, principal(c), kind, await c.req.text(), c.req.query('dryRun') === 'true') });
   });
+
+  reg.add({ method: 'put', path: '/items/import', summary: "put many: an import (VAN-3027). reader markdown takes a roadmap as text; a tracker reader's tickets come in batches, placed by the mapping file, items first and then their links. Matched by ref, sent twice it makes nothing twice; dryRun answers the same counts and writes nothing", tag: 'items', body: { kind: 'the kind a ticket goes to when the mapping picks no other', reader: 'markdown, youtrack, github, or jira', text: 'for markdown: the roadmap', from: 'where the tickets came from', mapping: 'the mapping file as YAML', tickets: 'a batch of tickets in the ticket shape', known: 'every ticket key the whole import brings', phase: 'items or links', dryRun: 'true answers and writes nothing' }, auth: 'author' });
+  app.put('/items/import', async (c) => c.json(await runImport(ctx, principal(c), await body(c, ImportBody))));
 
   reg.add({ method: 'post', path: '/items/:item/move', summary: 'move: change state through the lifecycle; a refusal (409) names the moves open. ask: a question for a person moves the item to the state its lifecycle waits in', tag: 'items', params: ['item'], body: { to: 'a state id', note: 'optional; some moves need one', revision: 'optional; some moves pin one', ask: 'optional, in place of to: a question for a person' }, auth: 'viewer', responses: { '409': 'the lifecycle refuses it; details.open lists the moves open' } });
   app.post('/items/:item/move', async (c) => answer(c, await moveVerb(ctx, principal(c), item(c), await body(c, MoveBody), idempotencyKey(c))));

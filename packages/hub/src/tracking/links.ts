@@ -15,6 +15,7 @@ import { ITEM_KEY, OWNER_KEY, findItem, type Found } from './access.ts';
 import type { LinkRel } from './state.ts';
 import { isMilestone } from './milestone.ts';
 import { commitText, isCommitTarget } from './commit-target.ts';
+import { isTicketTarget, ticketTarget } from './tickets.ts';
 
 /** The relations that name another item: where it came from, what it is part of or waits on, the milestone it works toward, and an item it relates to or duplicates. */
 export const ITEM_RELS: readonly LinkRel[] = ['came-from', 'part-of', 'waits-on', 'toward', 'relates', 'duplicates'];
@@ -22,6 +23,7 @@ export const ITEM_RELS: readonly LinkRel[] = ['came-from', 'part-of', 'waits-on'
 /** The form a link target is kept in, from the words a caller gave. */
 export async function linkTarget(ctx: AppContext, p: Principal, f: Found, rel: LinkRel, target: string): Promise<string> {
   const t = target.trim();
+  if (isTicketTarget(t) && rel !== 'proof') return ticketTarget(ctx, p, f.item.workspaceId, rel, t);
   if (ITEM_RELS.includes(rel)) {
     const other = await findItem(ctx, p, t);
     if (other.item.id === f.item.id) throw badRequest(`${f.item.key} cannot link to itself`);

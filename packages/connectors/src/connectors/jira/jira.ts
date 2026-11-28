@@ -9,7 +9,8 @@
 import { z } from 'zod';
 import { OPEN_ITEM_KINDS, type ItemSeverity } from '@vantage/model';
 import type { Batch, BatchItem, ItemTarget } from '../../batch.ts';
-import { fetchJson, type Connector, type ConnectorContext } from '../../connector.ts';
+import type { Connector, ConnectorContext } from '../../connector.ts';
+import { jiraHeaders, searchJql, type JiraIssue } from './client.ts';
 import { getPath } from '../../template.ts';
 
 const SeveritySchema = z.enum(['critical', 'high', 'medium', 'low', 'info']);
@@ -40,23 +41,6 @@ export const JiraConfigSchema = z
 
 export type JiraConfig = z.output<typeof JiraConfigSchema>;
 export type JiraMapping = z.output<typeof JiraMappingSchema>;
-
-interface JiraIssue {
-  key: string;
-  fields: Record<string, unknown> & {
-    summary?: string;
-    status?: { name?: string };
-    priority?: { name?: string } | null;
-    updated?: string;
-    labels?: string[];
-  };
-}
-
-interface SearchResponse {
-  issues: JiraIssue[];
-  nextPageToken?: string;
-  isLast?: boolean;
-}
 
 const PRIORITIES: Readonly<Record<string, ItemSeverity>> = {
   blocker: 'critical',
@@ -122,30 +106,23 @@ export const jiraConnector: Connector<JiraConfig> = {
   configSchema: JiraConfigSchema,
   async *discover(ctx: ConnectorContext<JiraConfig>): AsyncIterable<Batch> {
     const { config, log } = ctx;
-    const base = config.url.replace(/\/$/, '');
-    const token = await ctx.secrets(config.token);
-    const authorization = config.email !== undefined ? `Basic ${btoa(`${config.email}:${token}`)}` : `Bearer ${token}`;
-    const headers = { authorization, accept: 'application/json', 'content-type': 'application/json' };
+    const headers = await jiraHeaders(ctx, config);
     for (const [index, m] of config.mappings.entries()) {
       const fields = ['summary', 'status', 'priority', 'updated', 'labels', ...(m.field !== undefined ? [m.field.split('.')[0]!] : [])];
       const items: BatchItem[] = [];
-      let nextPageToken: string | undefined;
       let issues = 0;
       let unnamed = 0;
       let pages = 0;
-      do {
-        const body = { jql: m.jql, fields: [...new Set(fields)], maxResults: config.pageSize, ...(nextPageToken !== undefined ? { nextPageToken } : {}) };
-        const page = await fetchJson<SearchResponse>(ctx, `${base}/rest/api/3/search/jql`, { method: 'POST', headers, body: JSON.stringify(body) });
+      for await (const page of searchJql(ctx, config.url, headers, { jql: m.jql, fields, pageSize: config.pageSize })) {
         pages++;
-        for (const issue of page.issues) {
+        for (const issue of page) {
           const found = issueItems(config, m, issue);
           if (!found.length) unnamed++;
           items.push(...found);
         }
-        issues += page.issues.length;
-        log.debug('jira page', { mapping: index, page: pages, got: page.issues.length });
-        nextPageToken = page.isLast === true ? undefined : page.nextPageToken;
-      } while (nextPageToken !== undefined);
+        issues += page.length;
+        log.debug('jira page', { mapping: index, page: pages, got: page.length });
+      }
       if (unnamed) log.warn('jira issues name nothing', { mapping: index, issues: unnamed, by: m.label !== undefined ? `label ${m.label}` : `field ${m.field}` });
       log.info('jira mapping read', { mapping: index, pages, issues, items: items.length });
       yield { source: 'jira', observed: ctx.now().toISOString(), partial: true, entities: [], relations: [], items };

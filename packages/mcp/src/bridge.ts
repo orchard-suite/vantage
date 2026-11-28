@@ -8,7 +8,8 @@
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
-import { ITEM, ROADMAP_IMPORT } from './item-tool.ts';
+import { ITEM, WORK_IMPORT } from './item-tool.ts';
+import { importFromTracker } from './tracker-import.ts';
 import { WORKSPACE_ICONS, iconFormatOf } from './icon-tool.ts';
 import { basename, join, resolve } from 'node:path';
 import type { Server } from '@modelcontextprotocol/sdk/server/index.js';
@@ -193,8 +194,25 @@ export async function createBridge(link: HubLink, opts: BridgeOptions = {}): Pro
     }),
   );
 
-  laptop.registerTool(ROADMAP_IMPORT.name, { description: ROADMAP_IMPORT.description, inputSchema: ROADMAP_IMPORT.laptopShape }, ({ kind, file, dryRun }) =>
-    guarded(async () => callHub(ROADMAP_IMPORT.name, { kind, text: readFileSync(resolve(file), 'utf8'), ...(dryRun ? { dryRun } : {}) })),
+  laptop.registerTool(WORK_IMPORT.name, { description: WORK_IMPORT.description, inputSchema: WORK_IMPORT.laptopShape }, ({ reader, kind, file, dryRun, ...args }) =>
+    guarded(async () => {
+      if (reader === 'markdown') {
+        if (!file) return answer('give file: the path of the Markdown roadmap', true);
+        return callHub(WORK_IMPORT.name, { reader, kind, text: readFileSync(resolve(file), 'utf8'), ...(dryRun ? { dryRun } : {}) });
+      }
+      const done = await importFromTracker(
+        {
+          importBatch: async (body) => (await rest('PUT', '/items/import', body)).json(),
+          attach: async (item, name, contentType, bytes, key) => {
+            const res = await fetchHub(`${link.url}/api/v1/items/${encodeURIComponent(item)}/files?name=${encodeURIComponent(name)}`, { method: 'POST', headers: { authorization: `Bearer ${link.token}`, ...sent, 'content-type': contentType, 'idempotency-key': key }, body: Buffer.from(bytes) });
+            if (!res.ok) throw new Error(`${res.status}: the hub refused the file`);
+          },
+        },
+        { reader, kind, ...args, dryRun },
+        { log },
+      );
+      return answer(done.text, done.isError);
+    }),
   );
 
   laptop.registerTool(

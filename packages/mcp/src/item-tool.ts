@@ -64,12 +64,33 @@ export const ITEM = {
   },
 };
 
-export const ROADMAP_IMPORT = {
-  name: 'vantage_roadmap_import',
+const READERS = ['markdown', 'youtrack', 'github', 'jira'] as const;
+
+export const WORK_IMPORT = {
+  name: 'vantage_work_import',
   description:
-    'Bring a roadmap kept in Markdown into a kind: a table with an outcome column (and horizon, owner, status), or bullets under Now, Next, and Later headings. Each row becomes an item; a row marked done comes in reported done. On a machine with a disk give file, the path; the text never passes through you. Running it again makes nothing twice. dryRun: true says what it would make.',
-  shape: { kind: z.string().describe('The kind\'s prefix'), text: z.string().max(500_000).describe('The Markdown'), dryRun: z.boolean().optional() },
-  laptopShape: { kind: z.string().describe('The kind\'s prefix'), file: z.string().describe('Absolute path of the Markdown file'), dryRun: z.boolean().optional() },
+    'Bring work in once, item by item: tickets from another tracker (reader youtrack, github, or jira), or a Markdown roadmap (reader markdown). A ticket becomes an item with its state, owner, labels, body, comments as notes, files, and a link back; its key is the ref, so a second run makes nothing twice. A mapping file (YAML) says what each field becomes: epics to a roadmap kind, their subtasks to parts. A tracker import is a dry run unless dryRun is false: it counts by kind, state, and owner and lists every value not mapped.',
+  shape: {
+    reader: z.enum(READERS),
+    kind: z.string().describe('The kind\'s prefix a ticket goes to when the mapping picks no other'),
+    text: z.string().max(500_000).optional().describe('For markdown: the roadmap'),
+    mapping: z.string().max(200_000).optional().describe('The mapping file\'s YAML'),
+    dryRun: z.boolean().optional(),
+  },
+  /** On a laptop the bridge reads the tracker itself, with a token from a file, and sends the tickets in batches. */
+  laptopShape: {
+    reader: z.enum(READERS),
+    kind: z.string().describe('The kind\'s prefix a ticket goes to when the mapping picks no other'),
+    source: z
+      .object({ url: z.string().optional(), project: z.string().optional(), repo: z.string().optional(), email: z.string().optional() })
+      .strict()
+      .optional()
+      .describe('The tracker: youtrack { url, project }, github { repo: owner/name, url for a GitHub Enterprise server }, jira { url, project, email }'),
+    tokenFile: z.string().optional().describe('Absolute path of a file that holds the tracker\'s token; it is read here and never passes through you'),
+    mapping: z.string().optional().describe('Absolute path of the mapping file; a dry run writes a starter there when it is missing'),
+    file: z.string().optional().describe('For markdown: absolute path of the roadmap'),
+    dryRun: z.boolean().optional(),
+  },
 };
 
 export const QUEUE = {

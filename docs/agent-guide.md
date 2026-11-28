@@ -1697,9 +1697,11 @@ views: []
 - The timeline draws an item with a start and an end as a bar, a parent
   as a bar over its parts' span, an item with one date as a point, and
   each milestone its items link toward as a marker at its date.
-- A roadmap kept in Markdown comes in with `vantage_roadmap_import`: a
-  table with an outcome column, or bullets under Now, Next, and Later. On a
-  machine with a disk give `file`. Running it again makes nothing twice.
+- A roadmap kept in Markdown comes in with `vantage_work_import`, reader
+  `markdown`: a table with an outcome column, or bullets under Now, Next,
+  and Later. On a machine with a disk give `file`. Running it again makes
+  nothing twice. A team's tickets come in the same way; see Moving in from
+  another tracker.
 - An item that cannot start before another says so with a `waits-on`
   link to it. The build order is these links, never prose.
 - A milestone is a dated point items gather to, a kind built on the
@@ -1723,6 +1725,80 @@ views: []
   so a planner in one program climbs to the roadmap above it.
 - A page names an item with `[[item:PLAN-3]]`; readers who may see the item
   see its live state there.
+
+### Moving in from another tracker
+
+A team moves its work into the hub once, item by item. The old tracker
+keeps its closed history and stays the archive; each item links back to
+its ticket. Reading the old tracker on a schedule is only a bridge while a
+team waits to move.
+
+- `vantage_work_import` with a reader, a kind, the tracker, and a mapping
+  file. The readers are `youtrack`, `github` (issues), and `jira`. On a
+  laptop the bridge reads the tracker itself with a token from a file, so
+  the token never passes through you, and sends the tickets in batches:
+
+  ```json
+  {"reader": "youtrack", "kind": "SW",
+   "source": {"url": "https://tracker.example.com", "project": "BCN"},
+   "tokenFile": "/home/ada/.config/youtrack.token",
+   "mapping": "/home/ada/work/beacon-import.yaml"}
+  ```
+
+- It is a dry run unless `dryRun` is `false`. A dry run counts the
+  tickets by kind, state, and owner, the links, notes, and files, and
+  lists every value the mapping does not place. It writes nothing. The
+  real run answers the same counts.
+- The first dry run, with no mapping file at that path, writes a starter
+  there: every field and value it found, each kind's states beside it,
+  and `~` where a choice is yours. Fill it in and dry-run until nothing
+  must still be mapped. Kinds, states, and the connector must be mapped;
+  a person, a label, or a field left out is reported and left off.
+- The mapping file:
+
+  ```yaml
+  connector: youtrack          # ticket links back name ticket:youtrack#<key>
+  type: Type                   # the field that picks the kind
+  kinds: { Epic: PLAN, Initiative: PLAN, Program: PLAN, Task: SW, Bug: SW, Feature: SW }
+  state: State
+  states:
+    SW: { New: open, Planned: open, In Progress: doing, Testing: review, Done: done }
+    PLAN: { New: planned, In Progress: planned, Done: reported }
+  owner: Assignee
+  people: { ada: ada@example.com, bob: team:payments, eve: ~ }
+  labels:
+    Priority: { label: priority, values: { Critical: high, Major: high, Normal: medium, Minor: low } }
+    Estimation: { label: size, sizes: { small: 4h, medium: 2d, large: 2w } }
+    Spent time: { label: spent, unit: hours }
+    Due Date: { label: due }
+    Domain: { scope: { Payments: payments } }
+    Story points: ~
+  dates: { created: opened, closed: closed }
+  ```
+
+  A period counts a day as 8 hours and a week as 5 days. `sizes` gives
+  each choice the most it holds. People map by login, then by email; an
+  account the tracker uses for its own changes is the system.
+- Each ticket becomes an item in the state the mapping names, made there
+  by the import and never moved through the lifecycle to get there. Its
+  key is the item's `ref` (`SW:BCN-12` finds it); its body is the
+  ticket's text and a line saying where it came from; its comments are
+  notes, each under its author and time there, by name when the author
+  has no hub person; its files come across; and it links `came-from` the
+  ticket. The dates it was opened and closed are kept in the date labels
+  `dates` names, and in the import's own record of the item; the item's
+  history starts when the hub made it.
+- Links come in once every item is there. A subtask becomes a part of its
+  epic's item, so an epic's roadmap item moves by its parts. Depends on
+  becomes `waits-on`; relates and duplicates stay what they are. A link to
+  a ticket that is not coming in links back to it,
+  `ticket:<connector>#<key>`, and a parent that stays behind is never a
+  parent: the item relates to it.
+- A kind whose items are done only by proof (a roadmap item) never comes
+  in shipped: map its done to `reported`, and its parts ship it.
+- Running it again makes nothing twice: a ticket an item already came
+  from, by its key or a key it had before it moved, is kept as it is, and
+  a second dry run answers nothing to create.
 
 ## Scopes and owners
 

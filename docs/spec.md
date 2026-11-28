@@ -1104,7 +1104,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   item's state from its proof and shows the proof's age; no surface takes
   a typed status. Planned boxes draw on the real views, and a view can
   show today or after a horizon. Outside trackers are read through
-  connectors and never written (VAN-3009).
+  connectors and never written (VAN-3009). A team moves its work in from
+  another tracker once, item by item, with one import verb: a reader
+  plugin per tracker (YouTrack, GitHub issues, Jira) yields tickets, a
+  mapping file the importer writes places each, a dry run answers the
+  counts and every value not mapped, and the ticket's key is the item's
+  ref, so a second run makes nothing twice (VAN-3027).
 - **Agents.** A queue an agent asks for what it may pick up; a claim that
   expires and is renewed while the run works; one run record per run on
   the item, with proof and reported cost; a handoff note; a question that

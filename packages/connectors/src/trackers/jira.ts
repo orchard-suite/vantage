@@ -1,0 +1,171 @@
+/**
+ * Reads a Jira Cloud project for an import, with the jira connector's own
+ * client: every issue by JQL, with its fields, links, parent, comments,
+ * and attachments. Jira writes rich text as a document tree (ADF); the
+ * reader turns it into Markdown.
+ */
+import { z } from 'zod';
+import { fetchJson, HttpError, type ConnectorContext } from '../connector.ts';
+import { jiraHeaders, searchJql, type JiraIssue } from '../connectors/jira/client.ts';
+import { isoOf, linkTypeOf, withInverses, type Ticket, type TicketLink, type TicketPerson, type TicketValue, type TrackerReader } from './ticket.ts';
+
+export const JiraSourceSchema = z
+  .object({
+    url: z.string().url().describe('Site base URL, for example https://example.atlassian.net'),
+    project: z.string().min(1).describe('The project key, for example SHOP'),
+    email: z.string().min(1).optional().describe('Account the API token belongs to; with it the token goes as basic auth'),
+    token: z.string().min(1).describe('Secret reference for the API token; on a laptop, the path of the file that holds it'),
+    pageSize: z.number().int().min(1).max(100).default(50),
+  })
+  .strict();
+
+export type JiraSource = z.output<typeof JiraSourceSchema>;
+
+interface AdfNode {
+  type: string;
+  text?: string;
+  attrs?: Record<string, unknown>;
+  content?: AdfNode[];
+}
+
+/** Markdown for a Jira rich-text document: paragraphs, headings, lists, code, mentions, and pictures by name. */
+export function adfText(doc: unknown): string {
+  if (typeof doc === 'string') return doc;
+  const walk = (n: AdfNode, depth = 0): string => {
+    const inner = (sep = ''): string => (n.content ?? []).map((c) => walk(c, depth)).join(sep);
+    switch (n.type) {
+      case 'text':
+        return n.text ?? '';
+      case 'hardBreak':
+        return '\n';
+      case 'mention':
+        return String(n.attrs?.['text'] ?? '@someone');
+      case 'paragraph':
+        return `${inner()}\n\n`;
+      case 'heading':
+        return `${'#'.repeat(Number(n.attrs?.['level'] ?? 1))} ${inner()}\n\n`;
+      case 'bulletList':
+      case 'orderedList':
+        return `${(n.content ?? []).map((li, i) => `${'  '.repeat(depth)}${n.type === 'orderedList' ? `${i + 1}.` : '-'} ${(li.content ?? []).map((c) => walk(c, depth + 1)).join('').trim()}`).join('\n')}\n\n`;
+      case 'codeBlock':
+        return `\`\`\`\n${inner()}\n\`\`\`\n\n`;
+      case 'media':
+        return `![](${String(n.attrs?.['alt'] ?? n.attrs?.['id'] ?? '')})`;
+      default:
+        return inner();
+    }
+  };
+  return doc && typeof doc === 'object' ? walk(doc as AdfNode).trim() : '';
+}
+
+interface JiraUser {
+  accountId?: string;
+  emailAddress?: string;
+  displayName?: string;
+}
+
+const person = (u: JiraUser | null | undefined): TicketPerson | undefined =>
+  u ? { ...(u.accountId ? { login: u.accountId } : {}), ...(u.emailAddress ? { email: u.emailAddress } : {}), ...(u.displayName ? { name: u.displayName } : {}) } : undefined;
+
+const FIELDS = ['summary', 'description', 'status', 'issuetype', 'priority', 'assignee', 'reporter', 'created', 'updated', 'resolutiondate', 'labels', 'components', 'duedate', 'parent', 'issuelinks', 'comment', 'attachment', 'timeoriginalestimate'];
+
+interface IssueLink {
+  type: { inward: string; outward: string; name: string };
+  inwardIssue?: { key: string };
+  outwardIssue?: { key: string };
+}
+
+interface JiraComment {
+  id: string;
+  author?: JiraUser;
+  body?: unknown;
+  created: string;
+}
+
+function fieldsOf(f: JiraIssue['fields']): Record<string, TicketValue> {
+  const out: Record<string, TicketValue> = {};
+  const name = (v: unknown): string | undefined => (v && typeof v === 'object' && typeof (v as { name?: unknown }).name === 'string' ? (v as { name: string }).name : undefined);
+  const status = name(f['status']);
+  if (status) out['Status'] = { type: 'choice', values: [status] };
+  const type = name(f['issuetype']);
+  if (type) out['Issue Type'] = { type: 'choice', values: [type] };
+  const priority = name(f['priority']);
+  if (priority) out['Priority'] = { type: 'choice', values: [priority] };
+  const assignee = person(f['assignee'] as JiraUser | null);
+  if (assignee) out['Assignee'] = { type: 'people', people: [assignee] };
+  if (f.labels?.length) out['Labels'] = { type: 'choice', values: f.labels };
+  const components = ((f['components'] as { name?: string }[] | undefined) ?? []).flatMap((c) => (c.name ? [c.name] : []));
+  if (components.length) out['Components'] = { type: 'choice', values: components };
+  if (typeof f['duedate'] === 'string') out['Due Date'] = { type: 'date', date: f['duedate'] };
+  if (typeof f['timeoriginalestimate'] === 'number') out['Original Estimate'] = { type: 'period', minutes: Math.round(f['timeoriginalestimate'] / 60) };
+  return out;
+}
+
+function linksOf(f: JiraIssue['fields']): TicketLink[] {
+  const out: TicketLink[] = [];
+  const parent = (f['parent'] as { key?: string } | undefined)?.key;
+  if (parent) out.push({ type: 'subtask-of', key: parent });
+  for (const l of (f['issuelinks'] as IssueLink[] | undefined) ?? []) {
+    const other = l.outwardIssue ?? l.inwardIssue;
+    const type = linkTypeOf(l.outwardIssue ? l.type.outward : l.type.inward) ?? (/relate/i.test(l.type.name) ? 'relates' : undefined);
+    if (other && type) out.push({ type, key: other.key });
+  }
+  return out;
+}
+
+type Ctx = ConnectorContext<JiraSource>;
+
+async function commentsOf(ctx: Ctx, h: Record<string, string>, i: JiraIssue): Promise<JiraComment[]> {
+  const c = i.fields['comment'] as { comments?: JiraComment[]; total?: number } | undefined;
+  const got = [...(c?.comments ?? [])];
+  while (got.length < (c?.total ?? 0)) {
+    const page = await fetchJson<{ comments: JiraComment[] }>(ctx, `${ctx.config.url.replace(/\/$/, '')}/rest/api/3/issue/${encodeURIComponent(i.key)}/comment?startAt=${got.length}&maxResults=100`, { headers: h });
+    if (!page.comments.length) break;
+    got.push(...page.comments);
+  }
+  return got;
+}
+
+async function ticketOf(ctx: Ctx, h: Record<string, string>, i: JiraIssue): Promise<Ticket> {
+  const f = i.fields;
+  const reporter = person(f['reporter'] as JiraUser | null);
+  const resolved = f['resolutiondate'];
+  return {
+    key: i.key,
+    url: `${ctx.config.url.replace(/\/$/, '')}/browse/${i.key}`,
+    title: f.summary ?? i.key,
+    body: adfText(f['description']),
+    created: isoOf(String(f['created'])),
+    ...(f.updated ? { updated: isoOf(f.updated) } : {}),
+    ...(typeof resolved === 'string' ? { resolved: isoOf(resolved) } : {}),
+    ...(reporter ? { reporter } : {}),
+    fields: fieldsOf(f),
+    links: linksOf(f),
+    comments: (await commentsOf(ctx, h, i)).map((c) => {
+      const author = person(c.author);
+      return { id: c.id, ...(author ? { author } : {}), at: isoOf(c.created), text: adfText(c.body) };
+    }).filter((c) => c.text.trim()),
+    attachments: ((f['attachment'] as { id: string; filename: string; content: string; size?: number; mimeType?: string }[] | undefined) ?? []).map((a) => ({ id: a.id, name: a.filename, url: a.content, ...(a.size !== undefined ? { size: a.size } : {}), ...(a.mimeType ? { contentType: a.mimeType } : {}) })),
+  };
+}
+
+export const jiraReader: TrackerReader<JiraSource> = {
+  id: 'jira',
+  sourceSchema: JiraSourceSchema,
+  fields: { state: 'Status', type: 'Issue Type', owner: 'Assignee' },
+  describe: (s) => `Jira ${s.url.replace(/\/$/, '')} project ${s.project}`,
+  async *read(ctx) {
+    const h = await jiraHeaders(ctx, ctx.config);
+    const read: Ticket[] = [];
+    for await (const page of searchJql(ctx, ctx.config.url, h, { jql: `project = "${ctx.config.project}" ORDER BY key ASC`, fields: FIELDS, pageSize: ctx.config.pageSize })) {
+      for (const i of page) read.push(await ticketOf(ctx, h, i));
+    }
+    ctx.log.info('jira project read', { project: ctx.config.project, issues: read.length });
+    yield* withInverses(read);
+  },
+  async download(ctx, a) {
+    const res = await ctx.fetch(a.url, { headers: await jiraHeaders(ctx, ctx.config), signal: ctx.signal });
+    if (!res.ok) throw new HttpError(res.status, a.url, await res.text());
+    return new Uint8Array(await res.arrayBuffer());
+  },
+};

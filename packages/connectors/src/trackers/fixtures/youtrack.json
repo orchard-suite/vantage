@@ -1,0 +1,72 @@
+{
+  "/api/admin/projects?$top=2&$skip=0": [{ "id": "0-7", "shortName": "CMT" }, { "id": "0-9", "shortName": "BCN" }],
+  "/api/admin/projects?$top=2&$skip=2": [],
+  "/api/admin/projects/0-9/issues?$top=2&$skip=0": [
+    {
+      "id": "2-101", "idReadable": "BCN-1", "summary": "Beacon checkout", "description": "Checkout for Beacon.", "created": 1767225600000, "updated": 1769904000000, "resolved": null,
+      "reporter": { "login": "ada", "email": "ada@example.com", "fullName": "Ada Example" },
+      "customFields": [
+        { "name": "Type", "$type": "SingleEnumIssueCustomField", "value": { "name": "Epic" } },
+        { "name": "State", "$type": "StateIssueCustomField", "value": { "name": "In Progress" } },
+        { "name": "Priority", "$type": "SingleEnumIssueCustomField", "value": { "name": "Major" } },
+        { "name": "Assignee", "$type": "MultiUserIssueCustomField", "value": [{ "login": "ada", "email": "ada@example.com", "fullName": "Ada Example" }] },
+        { "name": "Estimation", "$type": "PeriodIssueCustomField", "value": null },
+        { "name": "Start Date", "$type": "DateIssueCustomField", "value": 1767225600000 }
+      ]
+    },
+    {
+      "id": "2-102", "idReadable": "BCN-2", "summary": "Card form", "description": "The card form.\n\n![](form.png)", "created": 1767312000000, "updated": 1769904000000, "resolved": 1769904000000,
+      "reporter": { "login": "bob", "fullName": "Bob" },
+      "customFields": [
+        { "name": "Type", "$type": "SingleEnumIssueCustomField", "value": { "name": "Task" } },
+        { "name": "State", "$type": "StateIssueCustomField", "value": { "name": "Done" } },
+        { "name": "Priority", "$type": "SingleEnumIssueCustomField", "value": { "name": "Normal" } },
+        { "name": "Assignee", "$type": "MultiUserIssueCustomField", "value": [{ "login": "bob", "fullName": "Bob" }] },
+        { "name": "Estimation", "$type": "PeriodIssueCustomField", "value": { "minutes": 960, "presentation": "2d" } },
+        { "name": "Spent time", "$type": "PeriodIssueCustomField", "value": { "minutes": 1440, "presentation": "3d" } },
+        { "name": "Due Date", "$type": "DateIssueCustomField", "value": 1769904000000 },
+        { "name": "Domain", "$type": "SingleEnumIssueCustomField", "value": { "name": "Payments" } },
+        { "name": "Story points", "$type": "SimpleIssueCustomField", "value": 3 }
+      ]
+    }
+  ],
+  "/api/admin/projects/0-9/issues?$top=2&$skip=2": [
+    {
+      "id": "2-103", "idReadable": "BCN-3", "summary": "Retry charges a card twice", "description": null, "created": 1767398400000, "resolved": null,
+      "reporter": { "login": "custom_fields_user_4242", "fullName": "Custom fields" },
+      "customFields": [
+        { "name": "Type", "$type": "SingleEnumIssueCustomField", "value": { "name": "Bug" } },
+        { "name": "State", "$type": "StateIssueCustomField", "value": { "name": "Rollout" } },
+        { "name": "Priority", "$type": "SingleEnumIssueCustomField", "value": { "name": "Critical" } },
+        { "name": "Assignee", "$type": "MultiUserIssueCustomField", "value": [] }
+      ]
+    }
+  ],
+  "/api/issues/2-101/links?$top=2&$skip=0": [
+    { "direction": "OUTWARD", "linkType": { "name": "Subtask", "sourceToTarget": "parent for", "targetToSource": "subtask of" }, "issues": [{ "idReadable": "BCN-2" }] }
+  ],
+  "/api/issues/2-102/links?$top=2&$skip=0": [
+    { "direction": "INWARD", "linkType": { "name": "Subtask", "sourceToTarget": "parent for", "targetToSource": "subtask of" }, "issues": [{ "idReadable": "BCN-1" }] },
+    { "direction": "INWARD", "linkType": { "name": "Depend", "sourceToTarget": "is required for", "targetToSource": "depends on" }, "issues": [{ "idReadable": "CMT-7" }] }
+  ],
+  "/api/issues/2-102/links?$top=2&$skip=2": [],
+  "/api/issues/2-103/links?$top=2&$skip=0": [
+    { "direction": "INWARD", "linkType": { "name": "Subtask", "sourceToTarget": "parent for", "targetToSource": "subtask of" }, "issues": [{ "idReadable": "CMT-9" }] },
+    { "direction": "BOTH", "linkType": { "name": "Relates", "sourceToTarget": "relates to", "targetToSource": "relates to" }, "issues": [{ "idReadable": "BCN-2" }] }
+  ],
+  "/api/issues/2-103/links?$top=2&$skip=2": [],
+  "/api/issues/2-102/comments?$top=2&$skip=0": [
+    { "id": "4-1", "text": "Looks good.", "created": 1767398400000, "author": { "login": "ada", "email": "ada@example.com", "fullName": "Ada Example" } },
+    { "id": "4-2", "text": "Moved from CMT.", "created": 1767484800000, "author": { "login": "login_change_handler_1001", "fullName": "Login change" } }
+  ],
+  "/api/issues/2-102/comments?$top=2&$skip=2": [
+    { "id": "4-3", "text": "", "created": 1767571200000, "deleted": true, "author": { "login": "bob" } }
+  ],
+  "/api/issues/2-102/attachments?$top=2&$skip=0": [
+    { "id": "5-1", "name": "form.png", "url": "/api/files/5-1?sign=test", "size": 4, "mimeType": "image/png" }
+  ],
+  "/api/issues/2-102/activities?$top=2&$skip=0": [
+    { "removed": [{ "idReadable": "CMT-3" }] }
+  ],
+  "/api/files/5-1": "PNG!"
+}
