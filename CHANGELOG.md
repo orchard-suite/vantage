@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.31.1](https://github.com/orchard-suite/vantage/compare/v4.31.0...v4.31.1) (2026-11-28)
+
+### Bug Fixes
+
+* **vantage:** say why the slide renderer failed ([2eb676c](https://github.com/orchard-suite/vantage/commit/2eb676cc15774883ef536998e8299c01eda2d6c6))
+
 ## [4.31.0](https://github.com/orchard-suite/vantage/compare/v4.30.0...v4.31.0) (2026-11-28)
 
 ### Features
