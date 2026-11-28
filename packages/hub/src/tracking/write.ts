@@ -85,7 +85,8 @@ export function checkLabels(def: KindDef, labels: Readonly<Record<string, unknow
 
 /** A write sent again answers what it answered the first time, before any read: the item may have moved out of the caller's sight since. */
 export async function repeat(ctx: AppContext, p: Principal, key: string | undefined): Promise<WriteAnswer | undefined> {
-  const prior = await answered(ctx.db, p.orgId, key, p.userId);
+  // A key is the actor's own, and a module acts as its app.
+  const prior = await answered(ctx.db, p.orgId, key, actorOf(p).userId);
   return prior ? { status: 'repeat', line: prior.answer, key: prior.key } : undefined;
 }
 
@@ -129,7 +130,7 @@ export async function commit(c: Commit, itemId: string | undefined, act: (tx: Db
 async function written(c: Commit, itemId: string | undefined, act: Parameters<typeof commit>[2], appended: Appended[]): Promise<WriteAnswer> {
   return c.ctx.db.transaction(async (tx) => {
     await lockFeed(tx, c.p.orgId);
-    const prior = await answered(tx, c.p.orgId, c.key, c.p.userId);
+    const prior = await answered(tx, c.p.orgId, c.key, actorOf(c.p).userId);
     if (prior) return { status: 'repeat' as const, line: prior.answer, key: prior.key };
     const before = itemId ? await stateById(tx, itemId, true) : undefined;
     const out = await act(tx, before);
@@ -186,6 +187,8 @@ export interface PutInput {
   readonly scope?: string | null | undefined;
   /** The owner hands it to agents: true for any agent acting for the owner, an agent by id or name for that one, false to take it back. */
   readonly delegate?: boolean | string | undefined;
+  /** For a new item a module files for a person, as the event door does: that person, by id. A person's own put asks for themselves. */
+  readonly asker?: string | undefined;
 }
 
 /** A put that only delegates: the owner may send it without writing the workspace. */
@@ -236,7 +239,7 @@ export async function put(ctx: AppContext, p: Principal, input: PutInput, key: s
     const start = startState(def);
     const placed = input.place ? await placement(tx, kind, { id, key: itemKey }, labels, input.place) : undefined;
     const events: { id: string; data: EventData }[] = [
-      { id, data: { type: 'created', key: itemKey, number, kindId: kind.id, workspaceId: kind.workspace_id, ref: input.ref ?? null, title: input.title!.trim(), state: start.id, class: start.class, askerId: p.module ? null : p.userId, labels, revision: input.revision ?? null, bodyId, owner, scope: at.scope } },
+      { id, data: { type: 'created', key: itemKey, number, kindId: kind.id, workspaceId: kind.workspace_id, ref: input.ref ?? null, title: input.title!.trim(), state: start.id, class: start.class, askerId: p.module ? (input.asker ?? null) : p.userId, labels, revision: input.revision ?? null, bodyId, owner, scope: at.scope } },
       ...(delegation ? [{ id, data: { type: 'delegated' as const, to: delegation } }] : []),
       ...(parent ? [{ id, data: { type: 'linked' as const, rel: 'part-of' as const, target: parent } }] : []),
       ...(placed ? placedEvents(id, placed) : []),

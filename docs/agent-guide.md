@@ -2215,6 +2215,15 @@ program's agent on the event that needs it, not on a clock.
 - **The change feed stays the net**: `GET /api/v1/changes` from your own
   bookmark catches what an event missed. With no broker set, the feed and
   the notices are all there is.
+- **Requests come in through the event door.** A module, or the estate's
+  forwarder from its broker, files a request by POSTing one CloudEvent to
+  `/api/v1/events`, signed in as a module app an admin registered for a
+  request kind. Its `source` is `app:<client id>` of the app that sends
+  it, and nothing else is taken. `type` is `vantage.request.filed`, and
+  `data` is `{ title, body, scope, asker, kind }`: the asker is a person of
+  the hub by email, and `kind` is needed only when the app works more than
+  one request kind. The request is filed by the app, for the asker; the
+  same event sent twice files one.
 
 ### Moving in from another tracker
 

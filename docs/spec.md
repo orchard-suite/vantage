@@ -1216,8 +1216,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   duplicates, asks the asker when it is unclear, and the work it became
   links `came-from` it. Its lifecycle is new, waiting, triaged,
   accepted, declined, duplicate. Under a delegation, changing a request
-  is triage and accepting one is filing. The program read lists a
-  scope's open risks by exposure and its untriaged requests (VAN-3029).
+  is triage and accepting one is filing. A module or the estate's
+  forwarder may file one through the event door. The program read lists
+  a scope's open risks by exposure and its untriaged requests (VAN-3029).
 - **Forecasts.** Flow is measured from item events: cycle time (first
   in progress to done) and weekly throughput per kind, owner, and agent
   over 90 days, with the 50th and 85th percentiles. Each open work item
@@ -1272,6 +1273,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   plugin files in `packages/hub/src/events/brokers/`: an Azure Service
   Bus topic (workload identity or a connection string from a secret) and
   any CloudEvents HTTP endpoint. With no broker set, nothing is kept.
+- **The event door.** `POST /api/v1/events` takes one CloudEvent from a
+  module app an admin registered: its `source` must be `app:<client
+  id>` of the app that signs it, and the app must work the request kind
+  it files into, or nothing is filed (Orchard decision 1008, point 4).
+  `vantage.request.filed` files a request for the asker it names, a
+  person of the hub, in the scope it names; one source and id files once
+  (VAN-3029).
 - **My work.** A person's own page at `/work`, in the sidebar of every
   page: what waits on them (a review, a question for the owner, a move a
   role of theirs names, less an approval of their own ask and a review of
