@@ -70,7 +70,10 @@ function mark(m: Mark, theme: Theme): string {
     case 'band': {
       const f = theme.families[FAMILY[m.tone]];
       const near = Math.max(0, m.mid - m.x);
-      return `<g class="v-rm-band" data-id="${esc(m.key)}"><rect x="${n(m.x)}" y="${n(m.y)}" width="${n(near)}" height="${n(m.h)}" rx="3" fill="${f.stroke}" opacity="0.35"/><rect x="${n(m.mid)}" y="${n(m.y)}" width="${n(Math.max(0, m.x + m.w - m.mid))}" height="${n(m.h)}" rx="3" fill="${f.soft}" stroke="${f.softStroke}" stroke-dasharray="2 2"/><line x1="${n(m.mid)}" x2="${n(m.mid)}" y1="${n(m.y - 3)}" y2="${n(m.y + m.h + 3)}" stroke="${f.stroke}" stroke-width="1.5"/></g>`;
+      const lead = m.lead
+        ? `<line x1="${n(m.x)}" x2="${n(m.x + near)}" y1="${n(m.y + m.h / 2)}" y2="${n(m.y + m.h / 2)}" stroke="${f.softStroke}" stroke-width="1" stroke-dasharray="2 3"/>`
+        : `<rect x="${n(m.x)}" y="${n(m.y)}" width="${n(near)}" height="${n(m.h)}" rx="3" fill="${f.stroke}" opacity="0.35"/>`;
+      return `<g class="v-rm-band" data-id="${esc(m.key)}">${lead}<rect x="${n(m.mid)}" y="${n(m.y)}" width="${n(Math.max(0, m.x + m.w - m.mid))}" height="${n(m.h)}" rx="3" fill="${f.soft}" stroke="${f.softStroke}" stroke-dasharray="2 2"/><line x1="${n(m.mid)}" x2="${n(m.mid)}" y1="${n(m.y - 3)}" y2="${n(m.y + m.h + 3)}" stroke="${f.stroke}" stroke-width="1.5"/></g>`;
     }
     case 'plan':
       return `<rect class="v-rm-plan" data-id="${esc(m.key)}" x="${n(m.x)}" y="${n(m.y)}" width="${n(m.w)}" height="${n(m.h)}" rx="${n(m.h / 2)}" fill="${theme.edgeMuted}"/>`;

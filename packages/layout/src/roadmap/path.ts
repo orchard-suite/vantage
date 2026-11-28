@@ -50,17 +50,21 @@ function depths(keys: readonly string[], open: ReadonlyMap<string, RoadmapItem>)
 export function layoutPath(data: RoadmapData): RoadmapLayout {
   const open = new Map(data.items.filter(isOpen).map((i) => [i.key, i]));
   const keep = reaching(data, open);
-  const keys = data.items.filter((i) => keep.has(i.key)).map((i) => i.key);
+  const all = data.items.filter((i) => keep.has(i.key)).map((i) => i.key);
+  // The chain is every item an arrow touches; with a milestone, everything that reaches it. The rest stand loose under it.
+  const touched = new Set(all.flatMap((k) => { const w = open.get(k)!.waitsOn.filter((x) => keep.has(x)); return w.length ? [k, ...w] : []; }));
+  const keys = data.milestone ? all : all.filter((k) => touched.has(k));
+  const loose = all.filter((k) => !keys.includes(k));
   const depth = depths(keys, open);
-  const cols = Math.max(0, ...depth.values()) + 1;
-  const linked = keys.some((k) => open.get(k)!.waitsOn.some((w) => keep.has(w)));
+  const cols = keys.length ? Math.max(0, ...depth.values()) + 1 : 0;
+  const linked = keys.length > 0;
   const marks: Mark[] = [];
   const boxes: RoadmapLayout['boxes'][number][] = [];
   const at = new Map<string, Rect>();
   const m = data.milestone;
   const critical = new Set(m?.path ?? []);
   const top = R.pad + (linked ? 0 : P.hint);
-  if (!linked) marks.push({ t: 'note', label: { x: R.pad, y: R.pad + T.body, text: keys.length ? 'No open item says what it waits on yet; link items with waits-on and the path draws them in order.' : 'No open item to draw.' }, tone: 'muted' });
+  if (!linked) marks.push({ t: 'note', label: { x: R.pad, y: R.pad + T.body, text: all.length ? 'No open item says what it waits on yet; link items with waits-on and the path draws them in order.' : 'No open item to draw.' }, tone: 'muted' });
   let bottom = top;
   // Each column sits in the order of what it waits on, so a chain runs level and arrows cross least.
   const row = new Map<string, number>();
@@ -89,7 +93,21 @@ export function layoutPath(data: RoadmapData): RoadmapLayout {
       if (from) marks.push({ t: 'edge', d: curve(from, to, top), critical: critical.has(w) && critical.has(k) });
     }
   }
-  let width = R.pad * 2 + cols * P.width + (cols - 1) * P.colGap;
+  if (loose.length) {
+    // Items no arrow touches sit in a grid under the chain, so the chain reads as a chain.
+    let y = bottom + (linked ? P.hint : 0);
+    if (linked) marks.push({ t: 'note', label: { x: R.pad, y: y - P.rowGap, text: `${loose.length} more wait on nothing, and nothing waits on them` }, tone: 'muted' });
+    loose.forEach((k, n) => {
+      const i = open.get(k)!;
+      const r = { x: R.pad + (n % P.grid) * (P.width + P.rowGap), y: y + Math.floor(n / P.grid) * (P.height + P.rowGap), w: P.width, h: P.height };
+      marks.push(node(i, r, data, false, m?.slack[k]));
+      boxes.push({ id: k, name: `${k} ${i.title}`, ...r });
+    });
+    y += Math.ceil(loose.length / P.grid) * (P.height + P.rowGap);
+    bottom = y;
+  }
+  const gridWidth = loose.length ? R.pad * 2 + Math.min(loose.length, P.grid) * (P.width + P.rowGap) - P.rowGap : 0;
+  let width = Math.max(gridWidth, R.pad * 2 + cols * P.width + Math.max(0, cols - 1) * P.colGap);
   if (m) {
     const mx = R.pad + cols * (P.width + P.colGap) + P.milestone;
     // The milestone's arrows come from the items that work toward it; with none named, from every item nothing waits on.

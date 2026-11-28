@@ -104,7 +104,8 @@ export type Mark =
   | { readonly t: 'group'; readonly label: Label; readonly y: number; readonly w: number }
   | { readonly t: 'row'; readonly key: string; readonly url?: string; readonly keyLabel: Label; readonly title: Label; readonly strong: boolean; readonly y: number; readonly h: number }
   | ({ readonly t: 'bar'; readonly key: string; readonly tone: Tone; readonly attested: boolean } & Rect)
-  | ({ readonly t: 'band'; readonly key: string; readonly tone: Tone; readonly mid: number } & Rect)
+  /** A forecast: from today to its median, then on to its 85th percentile. Work not yet begun leads in with a hairline, since its start is unknown. */
+  | ({ readonly t: 'band'; readonly key: string; readonly tone: Tone; readonly mid: number; readonly lead: boolean } & Rect)
   | ({ readonly t: 'ring'; readonly critical: boolean } & Rect)
   | ({ readonly t: 'plan'; readonly key: string } & Rect)
   | { readonly t: 'tick'; readonly x: number; readonly y1: number; readonly y2: number; readonly label: Label }
