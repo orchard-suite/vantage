@@ -4,8 +4,7 @@ import { testApp } from '../testing.ts';
 import { HttpError } from '../http.ts';
 import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
 import { createAgent } from '../auth/agents.ts';
-import { board } from '../web/work-views.ts';
-import { kindByPrefix } from './kinds.ts';
+import { roadmapOf } from './roadmap-view.ts';
 import { find, get } from './read.ts';
 import { queue } from './queue.ts';
 import { rebuild } from './store.ts';
@@ -110,7 +109,7 @@ describe('owner, delegation, and scope', () => {
     expect((await t.json('/api/v1/items?kind=SW&scope=marketing', { headers: bob.headers })).status).toBe(400);
   });
 
-  test('the card and the board show the owner, the delegation, and the live run', async () => {
+  test('the card and the roadmap show the owner, the delegation, and the live run', async () => {
     const { t, ada, ws } = await seeded();
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Cache the prices', owner: 'me', delegate: true }, 'p1');
     const laptop = await createAgent(t.ctx.db, { orgId: ada.principal.orgId, userId: ada.principal.userId, name: 'claude-code', client: 'claude-code', host: 'laptop-1' });
@@ -122,10 +121,8 @@ describe('owner, delegation, and scope', () => {
     const rows = (await find(t.ctx, ada.principal, { kinds: ['SW'] })).rows;
     expect(rows[0]).toMatchObject({ owner: 'ada@example.com' });
     expect(rows[0]!.run).toMatch(/^claude-code on laptop-1 for ada@example.com until /);
-    const kind = (await kindByPrefix(t.ctx.db, ada.principal.orgId, 'SW'))!;
-    const html = board({ slug: ws.slug } as Parameters<typeof board>[0], kind, rows, new Map(), false);
-    expect(html).toContain('owner ada@example.com');
-    expect(html).toContain('Live run');
+    const roadmap = await roadmapOf(t.ctx, ada.principal, 'SW');
+    expect(roadmap.items[0]).toMatchObject({ owner: 'ada@example.com', run: 'claude-code on laptop-1' });
     const page = await (await t.app.request(`/w/${ws.slug}/work/SW-1`, { headers: ada.headers })).text();
     expect(page).toContain('Delegated');
     expect(page).toContain('Working now');

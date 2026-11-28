@@ -5,9 +5,9 @@
  */
 import { CONTENT_TYPES, filenameFor, type Artifact, type Stamp } from '@vantage/publish';
 import { renderDrawio, renderPdf, renderVsdx } from '@vantage/export';
-import { layoutView, type Layout } from '@vantage/layout';
-import { pictureViews } from '@vantage/model';
-import { declaredSize, PictureTooLargeError, pngSize, renderPng, renderSvg, standaloneHtml, type Png, type ThemeName, type TitleBlock } from '@vantage/render';
+import { layoutRoadmap, layoutView, type Layout, type RoadmapData } from '@vantage/layout';
+import { pictureViews, type ResolvedRoadmapView } from '@vantage/model';
+import { declaredSize, drawRoadmap, PictureTooLargeError, pngSize, renderPng, renderSvg, standaloneHtml, type Png, type ThemeName, type TitleBlock } from '@vantage/render';
 import type { ObservedModel } from '@vantage/connectors';
 import { bundleFor, loadOverlaid, type ImportMap } from '../documents/model.ts';
 import { resourcesFrom, type ResourceData } from './resources.ts';
@@ -34,6 +34,8 @@ export interface ProduceInput {
   readonly refreshUrl: string;
   /** Stored pictures by `<view>.<svg|png>`, reused when there is no title block; a stored PNG's SVG says how far the budget scaled it down. */
   readonly stored: Readonly<Record<string, Uint8Array>>;
+  /** Each roadmap view's items, read by the hub for the copy's reader (VAN-3036); a roadmap view with none is left out. */
+  readonly roadmaps?: Readonly<Record<string, RoadmapData>> | undefined;
 }
 
 export interface ProducedFile {
@@ -58,6 +60,11 @@ export async function produce(input: ProduceInput): Promise<ProduceOutput> {
   if (!model) return { files: [], warnings, reused: 0, rendered: 0, error: `document does not parse: ${diagnostics.map((d) => d.message).join('; ')}` };
   const theme = input.theme ?? (model.theme === 'dark' ? 'dark' : 'light');
   const views = pictureViews(input.views?.length ? model.views.filter((v) => input.views!.includes(v.id)) : model.views);
+  // A roadmap is a picture of its items, never of the document: an SVG or a PNG of the rows the hub read, and nothing in a PDF, draw.io, or Visio file.
+  const roadmapSvg = (view: ResolvedRoadmapView): string | undefined => {
+    const data = input.roadmaps?.[view.id];
+    return data ? drawRoadmap(layoutRoadmap(data, { look: view.look }), theme) : undefined;
+  };
   for (const id of input.views ?? []) if (!views.some((v) => v.id === id)) warnings.push(`view ${id} is not in the document`);
   const { stamp } = input;
   const block: TitleBlock | undefined = input.titleBlock ? { title: model.title, ...(model.author ? { author: model.author } : {}), ...(model.updated ? { updated: model.updated } : {}), version: stamp.version, published: input.publishedOn, ...(stamp.liveUrl ? { link: stamp.liveUrl } : {}) } : undefined;
@@ -91,7 +98,9 @@ export async function produce(input: ProduceInput): Promise<ProduceOutput> {
         warnings.push(`${format} skipped: the document has no views`);
         continue;
       }
-      const all = views.map((v) => layoutOf(v.id));
+      for (const v of views) if (v.kind === 'roadmap') warnings.push(`roadmap ${v.id} left out of the ${format}: export it as an svg or a png`);
+      const all = views.filter((v) => v.kind !== 'roadmap').map((v) => layoutOf(v.id));
+      if (!all.length) continue;
       let bytes: Uint8Array;
       if (format === 'pdf') bytes = await renderPdf(all.map((layout) => ({ layout, ...(block ? { titleBlock: { ...block, subtitle: layout.title } } : {}) })), { theme, ...res, title: model.title, ...(model.author ? { author: model.author } : {}) });
       else if (format === 'drawio') bytes = enc.encode(renderDrawio(all, { theme, ...res }));
@@ -101,7 +110,9 @@ export async function produce(input: ProduceInput): Promise<ProduceOutput> {
       continue;
     }
     for (const view of views) {
-      const stored = block ? undefined : input.stored[`${view.id}.${format}`];
+      const drawn = view.kind === 'roadmap' ? roadmapSvg(view) : undefined;
+      if (view.kind === 'roadmap' && !drawn) continue;
+      const stored = block || view.kind === 'roadmap' ? undefined : input.stored[`${view.id}.${format}`];
       if (stored) {
         files.push(make(format, view.id, stored));
         const svg = input.stored[`${view.id}.svg`];
@@ -111,7 +122,7 @@ export async function produce(input: ProduceInput): Promise<ProduceOutput> {
         reused++;
         continue;
       }
-      const svg = renderSvg(layoutOf(view.id), { theme, ...res, freshness: { thresholdDays: input.thresholdDays }, ...(block ? { titleBlock: { ...block, subtitle: view.title } } : {}) });
+      const svg = drawn ?? renderSvg(layoutOf(view.id), { theme, ...res, freshness: { thresholdDays: input.thresholdDays }, ...(block ? { titleBlock: { ...block, subtitle: view.title } } : {}) });
       if (format === 'svg') files.push(make(format, view.id, enc.encode(svg)));
       else {
         let png: Png;

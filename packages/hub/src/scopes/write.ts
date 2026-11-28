@@ -11,7 +11,7 @@ import { audit, type Surface } from '../audit.ts';
 import { whoOf } from '../decisions/write.ts';
 import { isWorkspaceOwner, requireWorkspace } from '../authz.ts';
 import { badRequest, forbidden } from '../http.ts';
-import { workspaceAt } from '../text/things.ts';
+import { workspaceAt } from '../text/workspace-at.ts';
 import { fillFromCatalog } from './catalog.ts';
 import { adoptScopes, listScopes, replaceScopes, setWorkspaceProgram, setWorkspaceScope, type Scope } from './repo.ts';
 import { setScopeSetting } from './setting.ts';

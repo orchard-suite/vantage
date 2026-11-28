@@ -1,4 +1,5 @@
 /** Forecasts in the hub (VAN-3030): flow from the events, a range on each open item and milestone, a milestone at risk when its 85th percentile passes its date, the critical path at an address, the proposal diff before and after, and an item's own dates never written. */
+import { roadmapOf } from '../tracking/roadmap-view.ts';
 import { describe, expect, test } from 'bun:test';
 import { testApp } from '../testing.ts';
 import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
@@ -80,11 +81,11 @@ describe('forecasts in the hub', () => {
     expect(part).toContain(`critical path, first to last (finish on median durations, slack in days):\n  PLAN-1  ${addDays(today, 4)}  slack 0\n  PLAN-2  ${addDays(today, 8)}  slack 0`);
     expect(part).toContain(`off the path:\n  PLAN-3  ${addDays(today, 4)}  slack 4`);
     expect(await outline(t.ctx, a, parseAddress('PLAN#critical-path'))).toContain('PLANM-1 Checkout ready forecast');
-    // People see the range on the item's page and as a band on the timeline.
+    // People see the range on the item's page and as a band on the roadmap's timeline, which ends at the milestone at risk.
     expect(await (await t.app.request(`/w/${ws.slug}/work/PLAN-2`, { headers: ada.headers })).text()).toContain(`Forecast</span><b>50% by ${addDays(today, 8)}`);
-    const timeline = await (await t.app.request(`/w/${ws.slug}?tab=work&kind=PLAN&look=timeline`, { headers: ada.headers })).text();
-    expect(timeline).toContain(`title="Forecast: 50% by ${addDays(today, 8)}, 85% by ${addDays(today, 8)}"`);
-    expect(timeline).toContain('work-fc ms');
+    const roadmap = await roadmapOf(t.ctx, a, 'PLAN');
+    expect(roadmap.items.find((i) => i.key === 'PLAN-2')?.forecast).toEqual({ p50: addDays(today, 8), p85: addDays(today, 8) });
+    expect(roadmap.milestone).toMatchObject({ key: 'PLANM-1', atRisk: true, path: ['PLAN-1', 'PLAN-2'] });
     // A later date puts it back on track, and nothing wrote the items' own dates.
     await put(t.ctx, a, { item: 'PLANM-1', labels: { date: addDays(today, 40) } }, 'm2');
     const [later] = await get(t.ctx, a, ['PLANM-1']);

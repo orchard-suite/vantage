@@ -6,24 +6,23 @@
  * makes so a double click lands once.
  */
 import type { AccessibleWorkspace } from '../authz.ts';
-import type { BaseKind } from '@vantage/model';
+import type { BaseKind, RoadmapLook } from '@vantage/model';
 import { escapeHtml } from './html.ts';
 import { ico } from './icons.ts';
 import { bodyHtml } from './decisions-page.ts';
 import type { KindRow } from '../tracking/kinds.ts';
 import { attestedText, type Card, type Row } from '../tracking/read.ts';
 import type { MoveOption } from '../tracking/gate.ts';
-import type { Marker } from '../tracking/milestone.ts';
 import { spanText } from '../tracking/dates.ts';
 import { rollupText } from '../tracking/milestone.ts';
-import { board, duePill, itemUrl, timeline, WORK_VIEWS_CSS, type Range } from './work-views.ts';
+import { duePill, itemUrl, roadmapMount, WORK_VIEWS_CSS } from './work-views.ts';
 import { dueText, type DueFilter } from '../tracking/due.ts';
 import { bulkBar, filterForm, pickBox, WORK_BULK_CSS, type WorkFilters } from './work-bulk.ts';
 import { proposalSection } from './proposal-view.ts';
 import { isRequest } from '../tracking/risk.ts';
 
-/** How the tab shows the same items: a list, a board by horizon, or a timeline by promised date. */
-export type WorkLook = 'list' | 'board' | 'timeline';
+/** How the tab shows the same items: the server's list, or the roadmap surface (lanes, timeline, path) the documents show too (VAN-3036). */
+export type WorkLook = 'list' | 'roadmap';
 
 export interface WorkTabModel {
   readonly kinds: readonly KindRow[];
@@ -39,23 +38,19 @@ export interface WorkTabModel {
   readonly look: WorkLook;
   /** Whether the reader writes the workspace, and so may put items in order. */
   readonly author: boolean;
-  /** The milestones the kind's items work toward, for the timeline. */
-  readonly milestones: readonly Marker[];
-  /** For the timeline: each open item's and milestone's forecast range by key, drawn beside its plan (VAN-3030). */
-  readonly forecasts: Readonly<Record<string, Range>>;
+  /** The roadmap's look when the tab shows it. */
+  readonly roadmapLook: RoadmapLook;
+  /** The live stream of the kind's document, so an open roadmap hears its items move. */
+  readonly events?: string | undefined;
   /** What the list is narrowed by: owner, holder, scope, a label. */
   readonly filters: WorkFilters;
   /** The scope tree's ids, for the scope filter. */
   readonly scopes: readonly string[];
 }
 
-/** A kind with a horizon label reads as a roadmap: a board by horizon, and a timeline when it has a date label. */
-export function looksOf(k: KindRow): WorkLook[] {
-  const labels = k.definition.labels;
-  const out: WorkLook[] = ['list'];
-  if (labels.some((l) => l.name === 'horizon' && l.type === 'choice')) out.push('board');
-  if (labels.some((l) => l.type === 'date')) out.push('timeline');
-  return out;
+/** Every kind reads as a list and as a roadmap; one with a horizon opens on its roadmap, any other on its list. */
+export function defaultLook(k: KindRow): WorkLook {
+  return k.definition.labels.some((l) => l.name === 'horizon' && l.type === 'choice') ? 'roadmap' : 'list';
 }
 
 const PILL: Record<Row['class'], string> = { 'not-started': '', 'in-progress': 'warn', done: 'ok', parked: '' };
@@ -67,7 +62,7 @@ function tabHref(ws: AccessibleWorkspace, kind: string | undefined, state?: stri
   if (kind) p.set('kind', kind);
   if (state) p.set('state', state);
   if (due) p.set('due', due);
-  // Always named: a roadmap opens on its board, so a list must be asked for.
+  // Always named: a roadmap kind opens on its roadmap, so a list must be asked for.
   if (look) p.set('look', look);
   return `/w/${encodeURIComponent(ws.slug)}?${p.toString()}`;
 }
@@ -90,15 +85,18 @@ export function workTab(ws: AccessibleWorkspace, m: WorkTabModel): string {
   const states = cur.definition.states.map((s) => chip(tabHref(ws, cur.prefix, m.state === s.id ? undefined : s.id, m.look, m.due), escapeHtml(s.text), m.counts[s.id] ?? 0, m.state === s.id));
   const dc = m.dueCounts;
   const dueBar = dc ? `<div class="reg-filters" role="group" aria-label="Filter by due date">${chip(tabHref(ws, cur.prefix, m.state, m.look, m.due === 'overdue' ? undefined : 'overdue'), 'Overdue', dc.overdue, m.due === 'overdue')}${chip(tabHref(ws, cur.prefix, m.state, m.look, m.due === 'soon' ? undefined : 'soon'), 'Due soon', dc.soon, m.due === 'soon')}</div>` : '';
-  const looks = looksOf(cur);
-  const lookNames: Record<WorkLook, string> = { list: 'List', board: 'Board', timeline: 'Timeline' };
-  const lookBar = looks.length > 1 ? `<div class="reg-filters" role="group" aria-label="Show as">${looks.map((l) => chip(tabHref(ws, cur.prefix, m.state, l, m.due), lookNames[l], undefined, m.look === l)).join('')}</div>` : '';
+  const lookNames: Record<WorkLook, string> = { list: 'List', roadmap: 'Roadmap' };
+  const lookBar = `<div class="reg-filters" role="group" aria-label="Show as">${(['list', 'roadmap'] as const).map((l) => chip(tabHref(ws, cur.prefix, m.state, l, m.due), lookNames[l], undefined, m.look === l)).join('')}</div>`;
   const narrow = filterForm(ws, cur, m.filters, { state: m.state, look: m.look, due: m.due }, m.scopes);
   const bar = `<div class="reg-bar">${kinds}<div class="reg-filters" role="group" aria-label="Filter by state">${chip(tabHref(ws, cur.prefix, undefined, m.look, m.due), 'All', all, !m.state)}${states.join('')}</div>${dueBar}${lookBar}</div>${narrow}${m.author ? bulkBar(cur) : ''}`;
   const stateText = new Map(cur.definition.states.map((s) => [s.id, s.text]));
   const more = m.total > m.rows.length ? `<p class="none-here">${m.total - m.rows.length} more; pick a state to narrow the list.</p>` : '';
   if (!m.rows.length) return `<section aria-labelledby="t-head">${intro}${bar}<p class="none-here">${all ? (m.due ? `No item here is ${m.due === 'overdue' ? 'overdue' : 'due soon'}.` : 'No item is in this state.') : `<b>${escapeHtml(cur.prefix)} has no items yet.</b> Agents make one with <code>vantage_write</code> to <code>${escapeHtml(cur.prefix)}</code>.`}</p></section>`;
-  const body = m.look === 'board' && looks.includes('board') ? board(ws, cur, m.rows, stateText, m.author) : m.look === 'timeline' && looks.includes('timeline') ? timeline(ws, cur, m.rows, stateText, m.milestones, m.forecasts) : `<div class="rows">${m.rows.map((r) => rowLink(ws, r, stateText, m.author)).join('')}</div>`;
+  if (m.look === 'roadmap') {
+    const query = { ...(m.state ? { state: m.state } : {}), ...(m.due ? { due: m.due } : {}), ...(m.filters.owner ? { owner: m.filters.owner } : {}), ...(m.filters.holder ? { holder: m.filters.holder } : {}), ...(m.filters.scope ? { scope: m.filters.scope } : {}), ...(m.filters.label ? { label: m.filters.label } : {}) };
+    return `<section aria-labelledby="t-head">${intro}${door}${bar}${roadmapMount(ws, cur, m.roadmapLook, query, m.events, m.author)}</section>`;
+  }
+  const body = `<div class="rows">${m.rows.map((r) => rowLink(ws, r, stateText, m.author)).join('')}</div>`;
   return `<section aria-labelledby="t-head">${intro}${door}${bar}${body}${more}</section>`;
 }
 

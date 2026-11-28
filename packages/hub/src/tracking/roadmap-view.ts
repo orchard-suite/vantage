@@ -18,6 +18,10 @@ import { forecastOf } from '../forecast/plan.ts';
 import { forecastsWork } from '../forecast/read.ts';
 import { reachOf, visibleWhere } from './access.ts';
 import { kindByPrefix, type KindDef, type KindRow } from './kinds.ts';
+import { itemWhere, type FindQuery } from './where.ts';
+import { ownerLabels } from './owner.ts';
+import { dueOf } from './due.ts';
+import { spanFrom, spanSql, type Span } from './dates.ts';
 import { horizonOf, orderSql } from './rank.ts';
 import type { LabelValue } from './state.ts';
 
@@ -45,6 +49,10 @@ interface ItemRow {
   readonly claim_agent: string | null;
   readonly proof_at: Date | null;
   readonly ticket: boolean;
+  readonly owner_kind: 'user' | 'team' | null;
+  readonly owner_id: string | null;
+  readonly root: string | null;
+  readonly span: Span | null;
 }
 
 const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
@@ -64,15 +72,17 @@ function endedOf(r: ItemRow): { ended?: string; endedBy?: EndedBy } {
   return { ended: dayOf(r.state_since), endedBy: r.ticket ? 'ticket' : 'proof' };
 }
 
-export async function roadmapOf(ctx: AppContext, p: Principal, prefix: string, opts: { toward?: string | undefined } = {}): Promise<RoadmapData & { more: number }> {
+/** What a roadmap is narrowed by: the same filters a list takes, and a milestone to end at. */
+export type RoadmapQuery = Pick<FindQuery, 'state' | 'owner' | 'holder' | 'scope' | 'labels' | 'due'> & { readonly toward?: string | undefined };
+
+export async function roadmapOf(ctx: AppContext, p: Principal, prefix: string, opts: RoadmapQuery = {}): Promise<RoadmapData & { more: number }> {
   const kind = await kindByPrefix(ctx.dbRead, p.orgId, prefix);
   const reach = await reachOf(ctx, p);
   if (!kind) throw notFound(`kind ${prefix}`);
   const def = kind.definition;
   const horizons = horizonOf(def);
-  const params: unknown[] = [p.orgId, kind.id];
-  const vis = visibleWhere(reach, params.length + 1);
-  params.push(...vis.params);
+  const { toward, ...filters } = opts;
+  const { where, params } = await itemWhere(ctx, p, { ...filters, kinds: [kind.prefix] }, reach);
   if (horizons) params.push([...horizons]);
   const order = orderSql(horizons ? params.length : undefined);
   const rows = await ctx.dbRead.query<ItemRow>(
@@ -83,8 +93,9 @@ export async function roadmapOf(ctx: AppContext, p: Principal, prefix: string, o
               (select max(c.state_since) from items c where c.parent_id = i.id or c.id in (select l.target from item_links l where l.item_id = i.id and l.rel = 'proof')),
               (select max(substring(l.target from '@([^@]+)$'))::timestamptz from item_links l where l.item_id = i.id and l.rel = 'proof' and l.target like 'commit:%')
             ) as proof_at,
-            exists (select 1 from item_links l where l.item_id = i.id and l.rel = 'came-from' and l.target like 'ticket:%') as ticket
-       from items i where i.org_id = $1 and i.kind_id = $2 and ${vis.sql}
+            exists (select 1 from item_links l where l.item_id = i.id and l.rel = 'came-from' and l.target like 'ticket:%') as ticket,
+            i.owner_kind, i.owner_id, coalesce(k.definition ->> 'root', k.definition ->> 'base') as root, ${spanSql('i.id')} as span
+       from items i join item_kinds k on k.id = i.kind_id where ${where.join(' and ')}
        order by ${order} limit ${ROADMAP_MAX + 1}`,
     params,
   );
@@ -95,6 +106,7 @@ export async function roadmapOf(ctx: AppContext, p: Principal, prefix: string, o
   const parts = await partsOf(ctx, reach, p.orgId, ids);
   const waits = await waitsOf(ctx, reach, p.orgId, ids);
   const agents = await agentLabels(ctx.dbRead, shown.map((r) => r.claim_agent));
+  const owners = await ownerLabels(ctx.dbRead, shown.map((r) => (r.owner_kind && r.owner_id ? { kind: r.owner_kind, id: r.owner_id } : null)));
   const fc = await forecastOf(ctx.db, p.orgId);
   const work = forecastsWork(def);
   const today = dayOf();
@@ -103,8 +115,12 @@ export async function roadmapOf(ctx: AppContext, p: Principal, prefix: string, o
     const list = parts.get(r.id) ?? [];
     const note = noteOf(def, r.labels);
     const promised = r.labels['promised'];
-    const [start, end] = [r.labels['start'], r.labels['end']].map((v) => (typeof v === 'string' ? v : undefined));
+    // The plan is the item's own start and end, or for a parent the span its parts give it.
+    const span = spanFrom(r.span);
+    const [start, end] = [r.labels['start'] ?? span?.start, r.labels['end'] ?? span?.end].map((v) => (typeof v === 'string' ? v : undefined));
     const state = def.states.find((s) => s.id === r.state);
+    const owner = r.owner_kind && r.owner_id ? owners.get(`${r.owner_kind}:${r.owner_id}`) : undefined;
+    const due = dueOf(r.root ?? undefined, r.labels, r.class, today, ctx.config.DUE_SOON_DAYS);
     return {
       key: r.key,
       title: r.title,
@@ -125,11 +141,15 @@ export async function roadmapOf(ctx: AppContext, p: Principal, prefix: string, o
       ...(typeof promised === 'string' ? { promised } : {}),
       ...(r.claim_agent && agents.get(r.claim_agent) ? { run: agents.get(r.claim_agent)! } : {}),
       ...(state?.waits ? { asking: true } : {}),
+      ...(owner ? { owner } : {}),
+      ...(due ? { due: { date: due.date, overdue: due.overdue, soon: due.soon } } : {}),
     };
   });
-  const milestone = await milestoneOf(ctx, reach, p.orgId, kind, keyOf, opts.toward);
+  const milestone = await milestoneOf(ctx, reach, p.orgId, kind, keyOf, toward);
   return {
     kind: { prefix: kind.prefix, name: kind.name },
+    author: reach.roles.get(kind.workspace_id) === 'author',
+    byHorizon: horizons !== undefined,
     lanes: horizons ? horizons.map((h) => ({ id: h, text: capital(h) })) : CLASS_LANES,
     items,
     today,

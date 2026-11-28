@@ -47,15 +47,29 @@ function depths(keys: readonly string[], open: ReadonlyMap<string, RoadmapItem>)
   return depth;
 }
 
-export function layoutPath(data: RoadmapData): RoadmapLayout {
+/** The path's order: the chain's items with each one's step, and the open items no arrow touches. */
+export interface PathOrder {
+  readonly open: ReadonlyMap<string, RoadmapItem>;
+  /** Everything drawn, chain and loose, in the kind's order. */
+  readonly all: readonly string[];
+  readonly keys: readonly string[];
+  readonly depth: ReadonlyMap<string, number>;
+  readonly loose: readonly string[];
+}
+
+export function pathOrder(data: RoadmapData): PathOrder {
   const open = new Map(data.items.filter(isOpen).map((i) => [i.key, i]));
   const keep = reaching(data, open);
   const all = data.items.filter((i) => keep.has(i.key)).map((i) => i.key);
   // The chain is every item an arrow touches; with a milestone, everything that reaches it. The rest stand loose under it.
   const touched = new Set(all.flatMap((k) => { const w = open.get(k)!.waitsOn.filter((x) => keep.has(x)); return w.length ? [k, ...w] : []; }));
   const keys = data.milestone ? all : all.filter((k) => touched.has(k));
-  const loose = all.filter((k) => !keys.includes(k));
-  const depth = depths(keys, open);
+  return { open, all, keys, depth: depths(keys, open), loose: all.filter((k) => !keys.includes(k)) };
+}
+
+export function layoutPath(data: RoadmapData): RoadmapLayout {
+  const { open, all, keys, loose, depth } = pathOrder(data);
+  const keep = new Set(all);
   const cols = keys.length ? Math.max(0, ...depth.values()) + 1 : 0;
   const linked = keys.length > 0;
   const marks: Mark[] = [];

@@ -1,0 +1,34 @@
+/**
+ * Where a roadmap surface reads its items and puts one in order. On a
+ * document the viewer's hub client answers; on the Work tab the page's own
+ * session does. Both call the same hub routes (VAN-3036).
+ */
+import type { RoadmapData } from '@vantage/layout/core';
+
+/** An item's place among its kind in its lane, as the put verb takes it. */
+export type Place = 'first' | 'last' | { readonly before: string } | { readonly after: string };
+
+export interface RoadmapSource {
+  read(): Promise<RoadmapData>;
+  /** Puts an item in its place, in another horizon when `horizon` is given; answers why when the hub refuses. */
+  place(key: string, horizon: string | undefined, place: Place): Promise<string | undefined>;
+}
+
+/** A source over the hub's routes from a page with a session: the roadmap read, narrowed by the query, and the put verb. */
+export function hubSource(api: string, prefix: string, query: Readonly<Record<string, string>>, csrf: string | undefined): RoadmapSource {
+  return {
+    async read() {
+      const q = new URLSearchParams(Object.entries(query).filter(([, v]) => v !== ''));
+      const res = await fetch(`${api}/kinds/${encodeURIComponent(prefix)}/roadmap${q.size ? `?${q.toString()}` : ''}`, { headers: { accept: 'application/json' }, credentials: 'same-origin' });
+      if (!res.ok) throw new Error(res.status === 404 ? `There is no kind ${prefix} you may read.` : `The items could not be read (${res.status}).`);
+      return (await res.json()) as RoadmapData;
+    },
+    async place(key, horizon, place) {
+      const body = { item: key, place, ...(horizon === undefined ? {} : { labels: { horizon: horizon || null } }) };
+      const res = await fetch(`${api}/items`, { method: 'PUT', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID(), ...(csrf ? { 'x-csrf-token': csrf } : {}) }, body: JSON.stringify(body) });
+      if (res.ok) return undefined;
+      const j = (await res.json().catch(() => ({}))) as { message?: string; error?: string };
+      return j.message ?? j.error ?? 'That did not land; try again.';
+    },
+  };
+}

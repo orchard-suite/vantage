@@ -5,7 +5,9 @@ import { layoutTimeline } from './timeline.ts';
 import type { RoadmapData, RoadmapLayout, RoadmapOptions } from './types.ts';
 
 export * from './types.ts';
-export { dayNumber, isLate, isOpen, isQuiet, shortDay } from './common.ts';
+export { dayNumber, dayText, finishWords, fit, isLate, isOpen, isQuiet, proofWords, quietFor, shortDay, toneOf } from './common.ts';
+export { pathOrder, layoutPath, type PathOrder } from './path.ts';
+export { onScale, roadmapWindow } from './timeline.ts';
 
 export function layoutRoadmap(data: RoadmapData, opts: RoadmapOptions): RoadmapLayout {
   switch (opts.look) {

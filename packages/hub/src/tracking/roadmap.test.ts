@@ -7,6 +7,7 @@ import { hold, link, move, put } from './write.ts';
 import { reworkDocument, reworkSource } from './worked.ts';
 import { importRoadmap, parseRoadmap } from './import.ts';
 import { kindOutline } from '../text/items.ts';
+import { roadmapOf } from './roadmap-view.ts';
 
 const WORK = `title: Shop work
 kind: { prefix: SW, name: Shop work, base: work-item }
@@ -139,7 +140,7 @@ describe('roadmap items work out their state from proof', () => {
     expect(card.card.proof).toContain('bound to nothing a connector reads');
   });
 
-  test('a Markdown roadmap comes in once, a done row comes in reported, and the Work tab shows it as a board', async () => {
+  test('a Markdown roadmap comes in once, a done row comes in reported, and the Work tab shows it as a roadmap', async () => {
     const s = await seeded();
     const { t, p, ws } = s;
     const md = ['# Platform roadmap', '', '| Outcome | Horizon | Owner | Status |', '|---|---|---|---|', '| Prices answer from a cache | Now | platform | in progress |', '| One sign-in for every tool | Next | identity | |', '| Old reports retired | Later | data | Done |'].join('\n');
@@ -153,9 +154,10 @@ describe('roadmap items work out their state from proof', () => {
     expect(bullets.map((r) => `${r.horizon}:${r.done}:${r.title}`)).toEqual(['now:true:Ship the cache', 'now:false:Read through it', 'later:false:Retire the old API']);
     const me = await t.bearer('author');
     const board = await (await t.app.request(`/w/${ws.slug}?tab=work&kind=PLAN`, { headers: me.headers })).text();
-    expect(board).toContain('class="work-board"');
-    expect(board).toMatch(/Now<span class="n">1<\/span>/);
-    expect(board).toContain('Reported done');
+    expect(board).toContain('class="rm-mount"');
+    const roadmap = await roadmapOf(t.ctx, me.principal, 'PLAN');
+    expect(roadmap.items.filter((i) => i.lane === 'now')).toHaveLength(1);
+    expect(roadmap.items.map((i) => i.stateText)).toContain('Reported done');
   });
 
   test('a document\'s plan lists the items a reader may see that add, change, or retire its boxes, and a lifecycle view counts its states', async () => {

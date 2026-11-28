@@ -6,6 +6,7 @@ import { markSvg } from './kit.ts';
 const VIEWER_DIST = join(import.meta.dir, '..', '..', 'viewer', 'dist', 'viewer.js');
 const ENGINE_DIST = join(import.meta.dir, '..', '..', 'viewer', 'dist', 'engine.js');
 const EDITOR_DIST = join(import.meta.dir, '..', '..', 'viewer', 'dist', 'editor.js');
+const ROADMAP_DIST = join(import.meta.dir, '..', '..', 'viewer', 'dist', 'roadmap.js');
 const TELEMETRY_DIST = join(import.meta.dir, '..', '..', 'viewer', 'dist', 'telemetry.js');
 
 /** The color mark as an inline favicon, so no page asks the server for one; it reads down to 16px. */
@@ -26,6 +27,12 @@ export function engineScript(): string {
 export function editorScript(): string {
   if (!existsSync(EDITOR_DIST)) throw new Error(`editor not built: expected ${EDITOR_DIST}; run \`bun run build\``);
   return readFileSync(EDITOR_DIST, 'utf8');
+}
+
+/** The roadmap surface the Work tab mounts (VAN-3036), a bundle of its own so the tab loads no diagram viewer. */
+export function roadmapScript(): string {
+  if (!existsSync(ROADMAP_DIST)) throw new Error(`roadmap not built: expected ${ROADMAP_DIST}; run \`bun run build\``);
+  return readFileSync(ROADMAP_DIST, 'utf8');
 }
 
 /** The hub pages' browser telemetry, a bundle of its own so no exported file carries it. */

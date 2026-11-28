@@ -28,19 +28,18 @@ import { classOf, kindByPrefix, type KindRow } from '../tracking/kinds.ts';
 import { isRequest } from '../tracking/risk.ts';
 import { requestBody, REQUEST_SCRIPT } from './request-page.ts';
 import { DUE_FILTERS, readsDue, type DueFilter } from '../tracking/due.ts';
-import { markersFor } from '../tracking/milestone.ts';
-import { forecastOf } from '../forecast/plan.ts';
 import { mine } from '../tracking/mine.ts';
 import { personNotifications } from '../notify/notify.ts';
 import { mineBody } from './mine-page.ts';
-import { itemBody, itemUrl, looksOf, WORK_SCRIPT, type WorkLook, type WorkTabModel } from './work-page.ts';
+import { defaultLook, itemBody, itemUrl, WORK_SCRIPT, type WorkLook, type WorkTabModel } from './work-page.ts';
+import { ROADMAP_LOOKS, type RoadmapLook } from '@vantage/model';
 import { filtersOf, labelFilter } from './work-bulk.ts';
 import { statusOutline, statusThing } from '../status/write.ts';
 import { statusBody } from './status-page.ts';
 
 export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonly KindRow[], q: Record<string, string>): Promise<WorkTabModel> {
   const current = kinds.find((k) => k.prefix === q['kind']) ?? kinds[0];
-  if (!current) return { kinds, counts: {}, rows: [], total: 0, look: 'list', author: false, milestones: [], forecasts: {}, filters: {}, scopes: [] };
+  if (!current) return { kinds, counts: {}, rows: [], total: 0, look: 'list', roadmapLook: 'lanes', author: false, filters: {}, scopes: [] };
   const state = current.definition.states.some((s) => s.id === q['state']) ? q['state'] : undefined;
   // A kind that reads due dates can be narrowed to the items overdue or due soon, with a count of each.
   const dated = readsDue(current.definition);
@@ -54,23 +53,20 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const narrowed = { ...(filters.owner ? { owner: filters.owner } : {}), ...(filters.holder ? { holder: filters.holder } : {}), ...(filters.scope ? { scope: filters.scope } : {}), labels: labelFilter(filters) };
   const page = await find(ctx, p, { kinds: [current.prefix], ...(state ? { state } : {}), ...(due ? { due } : {}), ...narrowed, limit: 100 });
   const dueCounts = dated ? { overdue: (await find(ctx, p, { kinds: [current.prefix], due: 'overdue', limit: 1 })).total, soon: (await find(ctx, p, { kinds: [current.prefix], due: 'soon', limit: 1 })).total } : undefined;
-  const looks = looksOf(current);
-  const asked = q['look'] as WorkLook | undefined;
-  // A roadmap opens on its board; a kind of work opens as a list.
-  const look: WorkLook = asked && looks.includes(asked) ? asked : looks.includes('board') ? 'board' : 'list';
+  // The roadmap's own looks, and the board and timeline it replaced, open the roadmap on that look; a link made before keeps working.
+  const asked = q['look'] ?? '';
+  const named: RoadmapLook | undefined = asked === 'board' ? 'lanes' : (ROADMAP_LOOKS as readonly string[]).includes(asked) ? (asked as RoadmapLook) : undefined;
+  const look: WorkLook = asked === 'list' ? 'list' : asked === 'roadmap' || named ? 'roadmap' : defaultLook(current);
   const author = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === current.workspace_id)?.role === 'author';
-  const milestones = look === 'timeline' ? await markersFor(ctx, p, current.id) : [];
-  const forecasts = look === 'timeline' ? await forecastRanges(ctx, p.orgId) : {};
-  return { kinds, current, counts, rows: page.rows, total: page.total, state, due, ...(dueCounts ? { dueCounts } : {}), look, author, milestones, forecasts, filters, scopes };
+  const events = await eventsOf(ctx, current);
+  return { kinds, current, counts, rows: page.rows, total: page.total, state, due, ...(dueCounts ? { dueCounts } : {}), look, roadmapLook: named ?? 'lanes', ...(events ? { events } : {}), author, filters, scopes };
 }
 
-/** Each open item's and milestone's forecast range by key, for the timeline; the rows and markers it is drawn on are already the caller's to see. */
-async function forecastRanges(ctx: AppContext, orgId: string): Promise<Record<string, { p50: string; p85: string }>> {
-  const fc = await forecastOf(ctx.db, orgId);
-  const out: Record<string, { p50: string; p85: string }> = {};
-  for (const f of Object.values(fc.items)) out[f.key] = { p50: f.p50, p85: f.p85 };
-  for (const m of Object.values(fc.milestones)) if (m.p50 && m.p85) out[m.key] = { p50: m.p50, p85: m.p85 };
-  return out;
+/** The live stream of the document that defines the kind, told of the kind's items: an open roadmap reads again when they move. */
+async function eventsOf(ctx: AppContext, kind: KindRow): Promise<string | undefined> {
+  const doc = await ctx.dbRead.query<{ ws: string; slug: string }>('select w.slug as ws, d.slug from documents d join workspaces w on w.id = d.workspace_id where d.id = $1', [kind.document_id]);
+  const d = doc[0];
+  return d ? `/w/${encodeURIComponent(d.ws)}/${encodeURIComponent(d.slug)}/api/events?kinds=${encodeURIComponent(kind.prefix)}` : undefined;
 }
 
 export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise<HomeUser>, agents: AgentSetup): Hono<HubEnv> {

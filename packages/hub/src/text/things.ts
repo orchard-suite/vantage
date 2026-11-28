@@ -6,8 +6,8 @@
 import { STALE, staleOf } from './stale.ts';
 import { mine, mineText } from '../tracking/mine.ts';
 import type { AppContext } from '../context.ts';
-import type { Principal } from '../auth/principal.ts';
-import { memberWorkspaces, requireWorkspace, type AccessibleWorkspace } from '../authz.ts';
+import type { Principal, Role } from '../auth/principal.ts';
+import type { AccessibleWorkspace } from '../authz.ts';
 import { documentBySlug, headVersion, movedTo, type DocumentRow, type VersionRow } from '../documents/repo.ts';
 import { readPage } from '../documents/pages.ts';
 import { readDecision, requireDecision } from '../decisions/read.ts';
@@ -16,7 +16,8 @@ import type { Decision } from '../decisions/types.ts';
 import { HttpError, badRequest } from '../http.ts';
 import { HUB_VERSION } from '../version.ts';
 import { guideText, schemaText } from '@vantage/mcp';
-import { MINE, PERSONAL, thingAddress, type Address } from './address.ts';
+import { MINE, thingAddress, type Address } from './address.ts';
+import { workspaceAt } from './workspace-at.ts';
 import { recordText } from './record-text.ts';
 import { itemThing, placeAddress } from './items.ts';
 import { documentLink, recordLink } from './links.ts';
@@ -30,8 +31,6 @@ import { readStanding, standingsOutline } from '../tracking/standing-text.ts';
 import { statusThing } from '../status/write.ts';
 import { programThing } from '../program/thing.ts';
 
-export type Role = 'viewer' | 'author';
-
 /** One thing's text as it stands, and the version to send back with a change to it. */
 export interface TextThing {
   /** The address as the hub writes it, without a part. */
@@ -41,16 +40,6 @@ export interface TextThing {
   readonly kind: 'yaml' | 'markdown' | 'json';
   /** The thing's page in the hub; the guide, the schema, the scope tree, and the standards have none. */
   readonly link?: string;
-}
-
-export async function personalWorkspace(ctx: AppContext, p: Principal, role: Role): Promise<AccessibleWorkspace> {
-  const mine = (await memberWorkspaces(ctx.db, p)).find((w) => w.kind === 'personal' && w.owner_user_id === p.userId);
-  if (!mine) throw new HttpError(404, 'you have no personal workspace; name the workspace (vantage_outline lists them)');
-  return requireWorkspace(ctx.db, p, mine.slug, role);
-}
-
-export async function workspaceAt(ctx: AppContext, p: Principal, slug: string, role: Role): Promise<AccessibleWorkspace> {
-  return slug === PERSONAL ? personalWorkspace(ctx, p, role) : requireWorkspace(ctx.db, p, slug, role);
 }
 
 export interface DocumentAt {

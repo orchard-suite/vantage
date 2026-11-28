@@ -52,6 +52,10 @@ export interface RoadmapItem {
   readonly run?: string;
   /** It waits for a person to answer a question. */
   readonly asking?: boolean;
+  /** Who answers for it, in words. */
+  readonly owner?: string;
+  /** For a kind that reads a due day: the day, and whether it is overdue or due soon. */
+  readonly due?: { readonly date: string; readonly overdue: boolean; readonly soon: boolean };
 }
 
 export interface RoadmapMilestone {
@@ -71,6 +75,10 @@ export interface RoadmapMilestone {
 
 export interface RoadmapData {
   readonly kind: { readonly prefix: string; readonly name: string };
+  /** Whether the reader writes the kind's workspace, and so may put its items in order. */
+  readonly author?: boolean;
+  /** Whether the lanes are the kind's horizons, which a person moves an item between; else they are its state classes, which only its proof moves. */
+  readonly byHorizon?: boolean;
   /** The lanes in order: the horizon's choices, or the state classes. */
   readonly lanes: readonly { readonly id: string; readonly text: string }[];
   /** Every item the reader may see, in the kind's order: lane, then place, then newest. */

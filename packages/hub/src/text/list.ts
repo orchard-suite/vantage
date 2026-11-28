@@ -14,7 +14,8 @@ import { formatNumber } from '@vantage/model';
 import { badRequest } from '../http.ts';
 import { sha256 } from '../crypto.ts';
 import type { Address } from './address.ts';
-import { recordAt, requireDocumentAt, workspaceAt } from './things.ts';
+import { recordAt, requireDocumentAt } from './things.ts';
+import { workspaceAt } from './workspace-at.ts';
 import { itemThing, placeAddress } from './items.ts';
 import { find as findItems } from '../tracking/read.ts';
 

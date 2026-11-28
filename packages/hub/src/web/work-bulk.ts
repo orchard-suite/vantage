@@ -116,5 +116,4 @@ export const WORK_BULK_CSS = `
 .sel-row{display:flex;align-items:center;gap:10px;padding-left:12px;border-top:1px solid var(--line)}
 .sel-row:first-child{border-top:none}
 .sel-row>.dec-row{flex:1;border-top:none;padding-left:4px}
-.work-card .wb-pick{align-self:flex-start}
 `;

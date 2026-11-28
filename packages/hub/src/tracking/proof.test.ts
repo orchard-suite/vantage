@@ -13,7 +13,7 @@ import { connectPostgres } from '../db/postgres.ts';
 import { migrate } from '../db/migrate.ts';
 import { silentLogger } from '../log.ts';
 import { saveDocument } from '../documents/save.ts';
-import { personalWorkspace } from '../text/things.ts';
+import { personalWorkspace } from '../text/workspace-at.ts';
 import { HttpError } from '../http.ts';
 import { changes, get } from './read.ts';
 import { move, note, put } from './write.ts';

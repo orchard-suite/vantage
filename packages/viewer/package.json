@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "bun build src/main.ts --outfile dist/viewer.js --minify --target browser --format iife && bun build src/engine-worker.ts --outfile dist/engine.js --minify --target browser --format iife && bun build src/editor/entry.ts --outfile dist/editor.js --minify --target browser --format iife && bun build src/telemetry.ts --outfile dist/telemetry.js --minify --target browser --format iife"
+    "build": "bun build src/main.ts --outfile dist/viewer.js --minify --target browser --format iife && bun build src/engine-worker.ts --outfile dist/engine.js --minify --target browser --format iife && bun build src/editor/entry.ts --outfile dist/editor.js --minify --target browser --format iife && bun build src/telemetry.ts --outfile dist/telemetry.js --minify --target browser --format iife && bun build src/roadmap/entry.ts --outfile dist/roadmap.js --minify --target browser --format iife"
   },
   "dependencies": {
     "@codemirror/commands": "6.11.1",
