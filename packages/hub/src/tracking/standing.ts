@@ -11,6 +11,7 @@ import { maybe } from '../db/db.ts';
 import { ulid } from '../decisions/ulid.ts';
 import { lineage } from '../scopes/repo.ts';
 import { dayOf } from '../day.ts';
+import { toOutbox } from '../events/outbox.ts';
 
 /** The acts VAN-2010 names, which a policy lists. Every other act an agent may only propose. */
 export const POLICY_ACTS = ['file', 'split', 'link', 'order', 'dates', 'horizon', 'triage', 'risk', 'status', 'ask', 'delegate', 'close'] as const;
@@ -160,6 +161,16 @@ export async function appendStanding(tx: Db, orgId: string, delegationId: string
   const v = [after.id, after.orgId, after.number, after.agentId, after.agentUser, after.grantedBy, 'scope' in after.over ? after.over.scope : null, 'kindId' in after.over ? after.over.kindId : null, JSON.stringify(after.policy), after.quietDays, after.ends, after.note, after.grantedAt, after.revokedAt, after.revokedBy, after.position];
   if (before) await tx.query('update standing_delegations set revoked_at = $2, revoked_by = $3, position = $4 where id = $1', [after.id, after.revokedAt, after.revokedBy, after.position]);
   else await tx.query('insert into standing_delegations (id, org_id, number, agent_id, agent_user, granted_by, scope, kind_id, policy, quiet_days, ends, note, granted_at, revoked_at, revoked_by, position) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)', v);
+  // The estate's broker hears of it once this transaction commits (VAN-6002).
+  const subject = `${DELEGATIONS}/${after.number}`;
+  await toOutbox(tx, orgId, {
+    id,
+    type: `vantage.delegation.${data.type}`,
+    subject,
+    time: new Date(row.at).toISOString(),
+    suite: { actor: actor.agentId ? `agent:${actor.agentId}` : `person:${actor.userId}`, authority: `person:${actor.userId}`, cause: 'request', effects: [subject] },
+    data: { delegation: after.number, agent: `agent:${after.agentId}`, for: `user:${after.agentUser}`, grantedBy: `user:${after.grantedBy}`, ...after.over, policy: after.policy, ends: after.ends, revoked: after.revokedAt !== null },
+  });
   return after;
 }
 

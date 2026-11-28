@@ -1,5 +1,6 @@
 #!/usr/bin/env bun
 /** vantage-hub web|worker|migrate */
+import { syncBroker } from './events/outbox.ts';
 import { ConfigError, loadConfig, type Config } from './config.ts';
 import { setTimeZone } from './day.ts';
 import { createLogger, type Logger } from './log.ts';
@@ -105,6 +106,7 @@ export async function main(argv: string[]): Promise<number> {
       const refreshed = await refreshBindSources(ctx.db, log);
       const cited = await backfillCitations(ctx);
       const relaid = await relayKinds(ctx.db, log);
+      await syncBroker(ctx.db, config);
       process.stdout.write(`applied ${out.applied.length}, skipped ${out.skipped}, refreshed sources of ${refreshed} documents, indexed citations of ${cited.documents} documents and ${cited.records} records, laid ${relaid} kinds over their bases again\n`);
       await ctx.render.close();
       await ctx.db.close();
@@ -112,6 +114,7 @@ export async function main(argv: string[]): Promise<number> {
       return 0;
     }
     case 'worker': {
+      await syncBroker(ctx.db, config);
       const worker = createWorker(ctx);
       await worker.start();
       stops.push(() => worker.stop());
@@ -119,6 +122,9 @@ export async function main(argv: string[]): Promise<number> {
     }
     case 'web': {
       const oidc = config.AUTH_MODE === 'oidc' ? await createOidcProvider(config, log) : undefined;
+      // Each commit keeps its broker event only while a broker is set (VAN-6002).
+      await syncBroker(ctx.db, config);
+      log.info('hub.broker', { broker: config.BROKER ?? null });
       const lifecycle: Lifecycle = { draining: false };
       const live = createLive(ctx.db, log);
       const app = createHubApp(ctx, { oidc, live, lifecycle });

@@ -1,0 +1,59 @@
+/**
+ * The program read at its address (VAN-0003): `program/<scope>` is one
+ * scope's card, outlined and read like any thing, and `#<part>` reads one
+ * part whole; `#since` answers the change since the caller's bookmark and
+ * moves it. At a department or the organization the card rolls up every
+ * scope under it, and lists the scopes directly under it worst first.
+ */
+import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
+import { HttpError, badRequest } from '../http.ts';
+import { sha256 } from '../crypto.ts';
+import { scopesState } from '../scopes/text.ts';
+import { lineage } from '../scopes/repo.ts';
+import { resolveProfile } from '../scopes/profile.ts';
+import { programFacts } from './facts.ts';
+import { healthOf, worstFirst, type ProgramRow } from './rollup.ts';
+import { programCard, programPart, PROGRAM_PARTS, type ProgramPart, type ProgramView } from './card.ts';
+import { readSince, sinceLine } from './since.ts';
+
+/** Where a program is read. */
+export const PROGRAM = 'program';
+/** The most scopes under one a card rolls up by name; the rest are counted in its own facts. */
+export const PROGRAMS_MAX = 30;
+
+export const programLink = (ctx: Pick<AppContext, 'config'>, scope: string): string => `${ctx.config.PUBLIC_URL}/program/${encodeURIComponent(scope)}`;
+
+/** Everything the card and its parts say of one scope. */
+export async function programView(ctx: AppContext, p: Principal, id: string, now = new Date()): Promise<ProgramView> {
+  const state = await scopesState(ctx, p);
+  const scope = state.scopes.find((s) => s.id === id);
+  if (!scope) throw new HttpError(404, `no scope ${id}; vantage_outline scopes lists them, and a program is read at program/<scope>`);
+  const under = state.scopes.filter((s) => s.parent === id).slice(0, PROGRAMS_MAX);
+  const [facts, since, up, rows] = await Promise.all([
+    programFacts(ctx, p, id, now),
+    sinceLine(ctx, p, id),
+    lineage(ctx.db, p.orgId, id),
+    Promise.all(under.map(async (s): Promise<ProgramRow> => ({ scope: s.id, name: s.name, health: healthOf(await programFacts(ctx, p, s.id, now)) }))),
+  ]);
+  return { scope: { id: scope.id, name: scope.name, kind: scope.kind, steward: scope.steward ?? null }, profile: resolveProfile(up, [...new Set([...state.setting.profile, ...up.flatMap((s) => Object.keys(s.profile))])]), facts, health: healthOf(facts), programs: worstFirst(rows), since, link: programLink(ctx, id) };
+}
+
+/** The card as a thing's text, with a version a held read compares. */
+export async function programThing(ctx: AppContext, p: Principal, id: string): Promise<{ address: string; version: string; text: string; link: string }> {
+  const v = await programView(ctx, p, id);
+  const text = programCard(v);
+  return { address: `${PROGRAM}/${id}`, version: (await sha256(text)).slice(0, 12), text, link: v.link };
+}
+
+export const isProgramPart = (part: string): part is ProgramPart => (PROGRAM_PARTS as readonly string[]).includes(part);
+
+/** One part of a program whole, or the change since the caller's bookmark. */
+export async function programPartText(ctx: AppContext, p: Principal, id: string, part: string): Promise<string> {
+  if (!isProgramPart(part)) throw badRequest(`a program's parts are ${PROGRAM_PARTS.map((x) => `#${x}`).join(', ')}`);
+  if (part === 'since') {
+    if (!(await scopesState(ctx, p)).scopes.some((s) => s.id === id)) throw new HttpError(404, `no scope ${id}; vantage_outline scopes lists them`);
+    return readSince(ctx, p, id);
+  }
+  return programPart(await programView(ctx, p, id), part);
+}

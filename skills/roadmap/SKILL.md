@@ -167,7 +167,10 @@ milestone`, and a prefix that is the program's registry prefix plus `M`.
 ## 7. Review
 
 `/roadmap --review` reads the ladder from where you stand and reports, as
-one table per level:
+one table per level. Start each level from its program read,
+`vantage_outline program/<scope>` (`guide#running-a-program`): it holds
+the milestones at risk, the critical path, the waits, overdue and aging
+work, and open insights below, and names the read for each part.
 
 - items with no outcome, or an outcome no one outside could check;
 - `now` items with no size, or with no parts when they are `L` or `XL`;

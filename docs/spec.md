@@ -1113,7 +1113,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   `<@email>`, a person who may read the workspace), due soon and overdue
   (the owner, the holders, and the watchers), and a run whose claim
   lapsed before it finished (the claim's person, the owner, and the
-  watchers). None goes to the person who made the event; an agent's event
+  watchers), and a move the hub made on the item's proof, when it landed
+  or reopened (the owner, the holders, and the watchers, beside anyone a
+  move out of the new state waits for), told once the transaction that
+  moved it commits, from a write, a commit, a connector run, a drift
+  report, or the nightly review alike. None goes to the person who made the event; an agent's event
   goes to its person. A watch is an event like a hold: `watched` and
   `unwatched`, through hold and release. Due soon and overdue are found
   by a daily job at `DUE_NOTICE_CRON` (default 07:00) in the hub's time
@@ -1212,8 +1216,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   duplicates, asks the asker when it is unclear, and the work it became
   links `came-from` it. Its lifecycle is new, waiting, triaged,
   accepted, declined, duplicate. Under a delegation, changing a request
-  is triage and accepting one is filing. The program read lists a
-  scope's open risks by exposure and its untriaged requests (VAN-3029).
+  is triage and accepting one is filing. A module or the estate's
+  forwarder may file one through the event door. The program read lists
+  a scope's open risks by exposure and its untriaged requests (VAN-3029).
 - **Forecasts.** Flow is measured from item events: cycle time (first
   in progress to done) and weekly throughput per kind, owner, and agent
   over 90 days, with the 50th and 85th percentiles. Each open work item
@@ -1252,7 +1257,44 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   words under a delegation that lists `status`; the steward, the owner,
   or an admin edits and publishes. Publishing tells the watchers, the
   owner, the steward, and each serving workspace's notification `to`
-  through the event desk. A published edition is fixed.
+  through the event desk, and every saved edition is an event on the
+  estate's broker, a published one with its words and facts. A published
+  edition is fixed.
+- **The program read.** One scope's card at `program/<scope>`, read with
+  outline and read and never written (VAN-0003, VAN-5002): its outcome
+  and owner, the roadmap by horizon, milestones with forecasts, the
+  critical path and slack, chains held by an open wait, overdue and aging
+  work, questions and reviews waiting on people, open risks by exposure,
+  untriaged requests, proposals waiting, open insights, departures from
+  the scope's standard, and agent load and spend, inside
+  `BUDGET.programChars`. Each part reads whole at `#<part>` and is named
+  on the card with that call. Every part covers the scope and the scopes
+  under it; a scope with scopes under it adds `#programs`, those directly
+  under it graded at risk, watch, or on track and listed worst first. A
+  bookmark per person, agent, and scope keeps the feed position read
+  last: the card counts what changed after it, and `#since` answers it
+  by item and moves the bookmark. People read the same card at
+  `/program/<scope>`. The code is `packages/hub/src/program/`.
+- **Events on the broker.** With `BROKER` set, every item event (items,
+  proposals, insights), every standing delegation's event, and every
+  saved status edition is written, in the same transaction, to an outbox
+  as a CloudEvents 1.0 structured envelope with the suite's extension
+  attributes (actor, authority, cause, effects), and a delivery job is
+  queued with it (VAN-6002, Orchard decision 1008). The worker sends what
+  is due, marks what the broker took, and tries a failure again later,
+  15 seconds and doubling to an hour; nothing is dropped and no write
+  waits on the broker. A sweep every five minutes is the net for a lost
+  job, and the change feed stays the net for a receiver. Brokers are
+  plugin files in `packages/hub/src/events/brokers/`: an Azure Service
+  Bus topic (workload identity or a connection string from a secret) and
+  any CloudEvents HTTP endpoint. With no broker set, nothing is kept.
+- **The event door.** `POST /api/v1/events` takes one CloudEvent from a
+  module app an admin registered: its `source` must be `app:<client
+  id>` of the app that signs it, and the app must work the request kind
+  it files into, or nothing is filed (Orchard decision 1008, point 4).
+  `vantage.request.filed` files a request for the asker it names, a
+  person of the hub, in the scope it names; one source and id files once
+  (VAN-3029).
 - **My work.** A person's own page at `/work`, in the sidebar of every
   page: what waits on them (a review, a question for the owner, a move a
   role of theirs names, less an approval of their own ask and a review of

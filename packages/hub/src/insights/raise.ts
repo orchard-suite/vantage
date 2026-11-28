@@ -15,7 +15,7 @@ import { dayOf } from '../day.ts';
 import { membersOf, namedBy } from '../tracking/gate.ts';
 import { startState, type KindRow } from '../tracking/kinds.ts';
 import { append, lockFeed } from '../tracking/store.ts';
-import { HUB } from './insight.ts';
+import { HUB } from '../tracking/store.ts';
 import { defaultsFor } from '../tracking/owner.ts';
 import { saveBody } from '../tracking/write.ts';
 import { noticeWrite, type Appended } from '../tracking/notify-items.ts';

@@ -25,6 +25,7 @@ import { randomId } from '../crypto.ts';
 import { RENDERER } from '../render/renderer.ts';
 import { endException } from '../standards/exception-write.ts';
 import { duePass, lapsePass, lastDuePass } from '../tracking/notify-items.ts';
+import { deliverOutbox } from '../events/outbox.ts';
 
 export interface Worker {
   readonly id: string;
@@ -68,6 +69,7 @@ export function createWorker(ctx: AppContext): Worker {
     if (job.kind === 'due-notices') return lastDuePass(ctx.db, job.org_id, String(job.payload['day'])).then((since) => duePass(ctx, job.org_id, since, String(job.payload['day'])));
     if (job.kind === 'lapse-notices') return lapsePass(ctx, job.org_id);
     if (job.kind === 'insights') return runDetectors(ctx, job.org_id, job.payload['by'] === 'net' ? 'net' : 'event');
+    if (job.kind === 'broker') return deliverOutbox(ctx, job.org_id);
     if (job.kind === 'exception-end') return endException(ctx, job.org_id, Number(job.payload['number']), String(job.payload['ends']));
     return Promise.reject(new Error(`unknown job kind ${String(job.kind)}`));
   };

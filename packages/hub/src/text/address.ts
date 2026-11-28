@@ -4,7 +4,7 @@
  * estate's standard settings, one scope's built standard, the conflicts
  * between lines and one conflict, the exceptions to lines and one
  * exception, the standing delegations and one delegation, the caller's
- * own work, a scope's status editions, the guide, or the schema.
+ * own work, a scope's status editions, a program, the guide, or the schema.
  * A part after `#` names a piece of it. Prefixes are upper case and
  * workspace slugs lower case, so an address needs no type beside it; a
  * prefix is a registry's or a kind's, never both, and placeAddress asks the
@@ -38,6 +38,8 @@ export type Address =
   | { readonly kind: 'delegation'; readonly number: number; readonly part?: string }
   /** A scope's status update (VAN-3031): the draft or the next edition at `status/<scope>`, edition n at `status/<scope>@<n>`. */
   | { readonly kind: 'status'; readonly at: string; readonly part?: string }
+  /** A program (VAN-0003): one scope's card at `program/<scope>`, with every scope under it rolled up; `#<part>` reads one part, `#since` the change since the caller last read it. */
+  | { readonly kind: 'program'; readonly scope: string; readonly part?: string }
   /** The caller's own work across every workspace: what they own, what their agents work now, what waits on them, what they watch, and what is due. */
   | { readonly kind: 'mine' }
   | { readonly kind: 'workspace'; readonly workspace: string }
@@ -73,6 +75,7 @@ export function parseAddress(text: string | undefined): Address {
   if (head.startsWith('standard/')) return { kind: 'standard', scope: head.slice('standard/'.length), ...withPart };
   if (head === 'conflicts') return { kind: 'conflicts', ...withPart };
   if (head.startsWith('status/') && head.length > 'status/'.length) return { kind: 'status', at: head.slice('status/'.length), ...withPart };
+  if (head.startsWith('program/') && head.length > 'program/'.length) return { kind: 'program', scope: head.slice('program/'.length), ...withPart };
   // No workspace slug starts with @, so the caller's own work never shadows one.
   if (head === MINE) {
     if (part !== undefined) throw badRequest(`${MINE} has no parts; vantage_outline ${MINE} lists your work`);
@@ -140,6 +143,8 @@ export function thingAddress(a: Address): string {
       return MINE;
     case 'status':
       return `status/${a.at}`;
+    case 'program':
+      return `program/${a.scope}`;
     case 'workspace':
       return a.workspace;
     case 'document':

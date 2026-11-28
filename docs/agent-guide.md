@@ -1248,6 +1248,7 @@ Everything the hub holds is text at an address. Five tools reach all of it.
 | `SHOP`, `platform` | a registry, a workspace: they have an outline and no text |
 | `~` | the person's own workspace |
 | `scopes` | the organization's tree of owners, and each workspace's scope (guide#scopes-and-owners) |
+| `program/payments` | how a program is doing and what waits, in one card (guide#running-a-program) |
 | `guide`, `schema` | this guide and the JSON Schema |
 
 A part comes after `#`: a heading (`SHOP-2001#decision`,
@@ -1607,8 +1608,10 @@ views: []
   handed to their agents, a move that waits for them (a review, an
   approval, a role), a question asked of them, a question they asked
   answered, a mention in a note, due soon, overdue, a run whose claim
-  lapsed before it finished, and, to a delegation's grantor, an agent's
-  act its policy refused. Each notice carries a short text and a
+  lapsed before it finished, a move the hub made on the item's proof
+  (it shipped, started, or reopened: to its owner, holders, and
+  watchers), and, to a delegation's grantor, an agent's act its policy
+  refused. Each notice carries a short text and a
   link to the item. It never goes to the person who made the event; an
   agent's event goes to its person, who did not make it. Due soon and
   overdue are found once a day in the hub's time zone and on any change
@@ -1739,8 +1742,8 @@ views:
   the item after the placed ones there. On the board a person drags a
   card, or uses its Up and Down buttons, which call the same put.
 - `{"item": "SW-12", "watch": true}` watches the item for your person:
-  they hear its questions, its answers, its due dates, and a lapsed run
-  without holding it. `"watch": false` stops. A watch is an event on the
+  they hear its questions, its answers, its due dates, a lapsed run, and
+  a move its proof made, without holding it. `"watch": false` stops. A watch is an event on the
   item, like a hold, and anyone who may see the item may watch it. The
   card lists its `watchers`. Over HTTP it is `POST /items/SW-12/hold`
   with `{"watch": true}`, and `release` with the same to stop.
@@ -1955,9 +1958,11 @@ kind: { prefix: PAYR, name: Payments risks, base: risk }
 - Under a standing delegation every change to a request is the `triage`
   act and accepting one is `file`; every change to a risk is the `risk`
   act. Either kind may be a base for an estate's own.
-- A program reads a scope's open risks (open, mitigating, or accepted),
-  the most exposed first, and its requests nobody triaged (new, or
-  waiting on the asker), oldest first.
+- The program read (`program/<scope>#risks` and `#requests`) lists a
+  scope's open risks (open, mitigating, or accepted), the most exposed
+  first, and its requests nobody triaged (new, or waiting on the asker),
+  oldest first. A module or the estate's broker files a request through
+  the event door (guide#events-on-the-broker).
 
 ### Roadmaps
 
@@ -2148,8 +2153,8 @@ views: []
   prefix with a title, `severity`, `subject`, and the evidence by address
   in the body; under a standing delegation that is the `file` act.
 - **The program read** lists a scope's open insights, the most severe
-  first, then the oldest; read them as rows with `vantage_outline
-  PAYI#open`.
+  first, then the oldest, at `program/<scope>#insights`; read them as rows
+  with `vantage_outline PAYI#open`.
 
 ### Status editions
 
@@ -2185,8 +2190,86 @@ the proof shows.
   its own notification `to`. A person watches by adding their own email
   to the header's `watchers`; only the steward changes anyone else's. The
   publishing package carries a document's drawn views to its targets and
-  has no target for an edition, so an edition goes to the event desk only.
+  has no target for an edition, so an edition goes to the event desk, and
+  onto the estate's broker as `vantage.status.published` with its words
+  and facts (guide#events-on-the-broker).
 - People read an edition at `/status/<scope>` on the hub.
+
+### Running a program
+
+A program is a scope in the tree. Start from one read, at
+`program/<scope>`, and spend your turns on judgment.
+
+- **The card.** `vantage_outline program/<scope>` (or `vantage_read`
+  with no part) answers one card inside a fixed size: the outcome and
+  owner; the roadmap by horizon with each item's state; milestones on
+  track or at risk with their forecasts; the critical path and its
+  slack; chains held by an open wait; overdue and aging work (in
+  progress with no move for 14 days); questions and reviews waiting on
+  people; open risks by exposure; requests not triaged; proposals
+  waiting; open insights; departures from the scope's standard (lines
+  refused for a departure, and exceptions in force); and agent load and
+  spend (live claims, items delegated to agents, and what runs cost in
+  30 days). Its header gives the program's health: `at risk`, `watch`,
+  or `on track`.
+- **Each part names the call that reads more.** A part on the card is
+  its counts, its worst few rows, and `more: vantage_read
+  program/<scope>#<part>`, which answers the part whole (up to 20 rows a
+  list, with its total and the call that reads past it). The parts:
+  `#outcome`, `#roadmap`, `#milestones`, `#critical-path`, `#waits`,
+  `#late`, `#asks`, `#risks`, `#requests`, `#proposals`, `#insights`,
+  `#standard`, `#agents`, `#programs`, and `#since`. On a large program
+  the card gives up rows, never a part.
+- **At any level.** A department or the organization is read the same
+  way. Its card rolls up every scope under it, and `#programs` lists the
+  scopes directly under it, worst first: at risk (a milestone at risk,
+  work overdue, a departure with no exception, or a risk exposed 15 or
+  more), then watch (anything else that waits), then on track, the
+  heaviest first within each. Climb down with `program/<child>`.
+- **What changed.** The card's first line counts what changed since you
+  last read the program. `vantage_read program/<scope>#since` answers
+  those changes by item, with the status editions published since, and
+  moves your bookmark, so the next read answers only what changes after
+  it. Each agent keeps its own bookmark for each scope, apart from its
+  person's. A first read looks back 7 days. Reading the card moves
+  nothing.
+- **Then act.** Each row names its item. Triage, replan, ask, and write
+  status through the verbs, under your standing delegation
+  (guide#delegations-and-proposals).
+- People read the same card at `/program/<scope>` on the hub.
+
+### Events on the broker
+
+When the estate sets a broker, every item event (proposals and insights
+are items), every standing delegation's grant and revoke, and every
+status edition saved or published goes onto it as it commits. Start a
+program's agent on the event that needs it, not on a clock.
+
+- **The envelope** is CloudEvents 1.0 in structured JSON. `type` is
+  `vantage.item.<event>` (`vantage.item.moved`), `vantage.delegation.granted`,
+  or `vantage.status.published`; `subject` is the item's key,
+  `delegations/<n>`, or `status/<scope>@<n>`; `source` is the hub and the
+  organization. The suite's attributes ride as extensions, `actor`,
+  `authority`, `cause`, and `effects` (space separated), and whole in
+  `data.suite`. An item event's data names its `item`, `kind`, `scope`,
+  `state`, `class`, `owner`, the people and teams it names, and the agents
+  on it. A published edition carries its words and facts, so an estate can
+  post it to a channel.
+- **An event is a hint.** Read the item again before you act; an event
+  may come late, twice, or out of order. Its `id` is the feed's own, so
+  store each once by it.
+- **The change feed stays the net**: `GET /api/v1/changes` from your own
+  bookmark catches what an event missed. With no broker set, the feed and
+  the notices are all there is.
+- **Requests come in through the event door.** A module, or the estate's
+  forwarder from its broker, files a request by POSTing one CloudEvent to
+  `/api/v1/events`, signed in as a module app an admin registered for a
+  request kind. Its `source` is `app:<client id>` of the app that sends
+  it, and nothing else is taken. `type` is `vantage.request.filed`, and
+  `data` is `{ title, body, scope, asker, kind }`: the asker is a person of
+  the hub by email, and `kind` is needed only when the app works more than
+  one request kind. The request is filed by the app, for the asker; the
+  same event sent twice files one.
 
 ### Moving in from another tracker
 

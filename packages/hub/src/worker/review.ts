@@ -57,7 +57,7 @@ export async function runReview(ctx: AppContext, job: JobRow, jlog: JobLog): Pro
   const started = new Date();
   log.info('review.start', {});
   // The nightly review works out every roadmap item's state again from its proof, as the spec's review job says.
-  const reworked = await reworkWorkspace(ctx.db, ws.org_id, ws.id);
+  const reworked = await reworkWorkspace(ctx, ws.org_id, ws.id);
   if (reworked.length) log.info('review.items.reworked', { items: reworked });
   const previous = await maybe<ReviewRow>(ctx.db, 'select * from reviews where workspace_id = $1 order by started_at desc limit 1', [workspaceId]);
   const docs = await listDocuments(ctx.db, ws.id);

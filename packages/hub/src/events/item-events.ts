@@ -1,0 +1,59 @@
+/**
+ * An item event as the broker carries it (VAN-6002): proposals and
+ * insights are items too, so one shape serves all three. It names the
+ * item's scope, kind, state, and the people, teams, and agents it names,
+ * and is a hint: a receiver reads the item again before it acts.
+ */
+import type { Actor, Named } from '../tracking/store.ts';
+import type { EventData, ItemEvent, ItemState } from '../tracking/state.ts';
+import type { SuiteAttributes } from './envelope.ts';
+import type { OutboxEvent } from './outbox.ts';
+
+/** Who made it, as the suite names an actor. */
+export function actorName(a: Pick<Actor, 'kind' | 'userId' | 'agentId'>): string {
+  if (a.kind === 'agent' && a.agentId) return `agent:${a.agentId}`;
+  if (a.kind === 'app') return a.userId ?? 'app:unknown';
+  if (a.kind === 'system' || !a.userId) return 'system:hub';
+  return `person:${a.userId}`;
+}
+
+export interface ItemEventInput {
+  readonly actor: Actor;
+  readonly data: EventData;
+  readonly key: string | undefined;
+  readonly under?: string | undefined;
+  readonly proposal?: string | undefined;
+}
+
+/** The suite's fields for an item event: an agent acts for its person, or under a delegation; the hub moves an item on its proof. */
+export function itemSuite(input: ItemEventInput, after: Pick<ItemState, 'key'>): SuiteAttributes {
+  const a = input.actor;
+  const hub = a.kind === 'system';
+  const authority = input.under ? `delegation:${input.under}` : input.proposal ? `proposal:${input.proposal}` : hub ? (input.data.type === 'moved' ? 'proof' : 'system:hub') : a.kind === 'app' ? actorName(a) : `person:${a.userId}`;
+  const cause = input.key ? `request:${input.key}` : input.proposal ? `proposal:${input.proposal}` : hub ? 'proof' : 'request';
+  return { actor: actorName(a), authority, cause, effects: [after.key] };
+}
+
+/** The broker's copy of one item event. */
+export function itemOutboxEvent(input: ItemEventInput, event: ItemEvent, after: ItemState, named: readonly Named[]): OutboxEvent {
+  const agents = [...new Set([after.claim?.agentId, after.delegate?.agentId, input.actor.agentId].filter((x): x is string => !!x))];
+  return {
+    id: event.id,
+    type: `vantage.item.${event.data.type}`,
+    subject: after.key,
+    time: event.at,
+    suite: itemSuite(input, after),
+    data: {
+      item: after.key,
+      kind: after.key.slice(0, after.key.lastIndexOf('-')),
+      scope: after.scope,
+      state: after.state,
+      class: after.class,
+      position: event.position,
+      owner: after.owner ? `${after.owner.kind}:${after.owner.id}` : null,
+      named: named.map((n) => ({ who: `${n.kind}:${n.id}`, why: n.why })),
+      agents: agents.map((x) => `agent:${x}`),
+      ...(event.data.type === 'moved' ? { from: event.data.from, to: event.data.to } : {}),
+    },
+  };
+}

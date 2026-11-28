@@ -107,6 +107,25 @@ A steward may give you a scope or a kind with a policy
 - Approving, accepting a proposal, granting an exception, and accepting
   a decision stay with people under any policy.
 
+## Run a program
+
+Under a standing delegation over a scope (`guide#running-a-program`):
+
+1. Start from one read: `vantage_outline program/<scope>`. The card holds
+   every part, its health, and how much changed since you last read it.
+   Never assemble the same view from the roadmap, items, and milestones.
+2. Read what changed: `vantage_read program/<scope>#since`. It moves your
+   own bookmark, so read it once per run and act on what it says.
+3. Read a part whole only when the card says it holds more than it
+   shows: `program/<scope>#risks`, `#late`, `#asks`. At a department,
+   `#programs` lists the programs under it worst first; climb down to the
+   worst with `program/<child>`.
+4. Act through the verbs, under your policy: triage, replan as a
+   proposal, ask, raise a risk, write status.
+5. When the estate sets a broker, you start on its events
+   (`guide#events-on-the-broker`). An event is a hint: read the item
+   again before you act.
+
 ## Write a status update
 
 Under a delegation whose policy lists `status` (`guide#status-editions`):

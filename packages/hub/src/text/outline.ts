@@ -34,6 +34,7 @@ import { scopeOutline } from '../scopes/profile.ts';
 import { dayOf } from '../day.ts';
 import { mine, mineText } from '../tracking/mine.ts';
 import { statusOutline } from '../status/write.ts';
+import { programThing } from '../program/thing.ts';
 
 const n = (x: number): string => x.toLocaleString('en-US');
 const plural = (count: number, word: string): string => `${n(count)} ${word}${count === 1 ? '' : 's'}`;
@@ -84,7 +85,7 @@ async function root(ctx: AppContext, p: Principal): Promise<string> {
   lines.push('', 'kinds of tracked items (outline one for its items):');
   for (const k of kinds) lines.push(`  ${k.prefix}  ${k.name}  (workspace ${workspaces.find((w) => w.id === k.workspace_id)?.slug ?? 'shared'})`);
   if (!kinds.length) lines.push('  none; a kind is a document with a kind block (guide#kinds-and-items)');
-  lines.push('', 'scopes  the owners in the organization, and the workspace each one owns', "standard  the estate's standard settings, and each scope's built standard", 'conflicts  two lines that reach one scope and cannot both hold, and their rulings', "exceptions  departures from a line its steward granted, with their reasons, safeguards, and ends", 'delegations  standing delegations: what an agent may do alone in a scope or a kind, and what it did', 'status/<scope>  a scope\'s status update: numbered editions of facts the hub filled from proof, and the words around them', 'guide  the language and the rules, by topic', 'schema  the JSON Schema of a document, by part');
+  lines.push('', 'scopes  the owners in the organization, and the workspace each one owns', "standard  the estate's standard settings, and each scope's built standard", 'conflicts  two lines that reach one scope and cannot both hold, and their rulings', "exceptions  departures from a line its steward granted, with their reasons, safeguards, and ends", 'delegations  standing delegations: what an agent may do alone in a scope or a kind, and what it did', 'status/<scope>  a scope\'s status update: numbered editions of facts the hub filled from proof, and the words around them', 'program/<scope>  how a program is doing and what waits, in one bounded card; at a department or the organization, the programs under it worst first', 'guide  the language and the rules, by topic', 'schema  the JSON Schema of a document, by part');
   return fit(lines, 'vantage_outline one workspace or registry');
 }
 
@@ -208,6 +209,9 @@ export async function outline(ctx: AppContext, p: Principal, given: Address): Pr
       return fit((await readStanding(ctx, p, a.number)).text.split('\n'), `vantage_read delegations/${a.number}#acts`);
     case 'status':
       return fit((await statusOutline(ctx, p, a.at)).split('\n'), `vantage_read status/${a.at}`);
+    case 'program':
+      // The card is the outline, whatever part is named: every part inside its budget, each naming the read for the rest. Only a read of #since moves the bookmark.
+      return fit((await programThing(ctx, p, a.scope)).text.split('\n'), `vantage_read program/${a.scope}#<part>`);
     case 'mine':
       return fit(mineText(await mine(ctx, p)).split('\n'), 'GET /api/v1/items?list=mine');
     case 'workspace':

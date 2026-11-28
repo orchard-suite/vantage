@@ -7,7 +7,7 @@ import { HttpError } from '../http.ts';
 import type { Address } from './address.ts';
 
 /** The guide's topic for the rules of a kind of thing; its headings are its topics. */
-export type Topic = 'working-in-a-hub' | 'decision-records-in-a-hub' | 'working-with-items' | 'scopes-and-owners' | 'standards' | 'delegations-and-proposals' | 'status-editions';
+export type Topic = 'working-in-a-hub' | 'decision-records-in-a-hub' | 'working-with-items' | 'scopes-and-owners' | 'standards' | 'delegations-and-proposals' | 'status-editions' | 'running-a-program';
 
 /** The topic that explains what an address names. A document, a page, and the rest of the text space are working in a hub. */
 export function topicOf(a: Pick<Address, 'kind'> | undefined): Topic {
@@ -33,6 +33,8 @@ export function topicOf(a: Pick<Address, 'kind'> | undefined): Topic {
       return 'delegations-and-proposals';
     case 'status':
       return 'status-editions';
+    case 'program':
+      return 'running-a-program';
     default:
       return 'working-in-a-hub';
   }

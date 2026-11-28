@@ -1,0 +1,82 @@
+/** The event door files a request from one CloudEvent, after checking its sender (VAN-3029, Orchard decision 1008 point 4). */
+import { describe, expect, test } from 'bun:test';
+import { testApp, TEST_MODULE_ROLE } from '../testing.ts';
+import { replaceScopes } from '../scopes/repo.ts';
+import { findItem } from '../tracking/access.ts';
+import { parseCloudEvent } from './envelope.ts';
+
+const ASKS = `title: Shop requests
+kind: { prefix: ASK, name: Shop requests, base: request }
+views: []
+`;
+const WORK = `title: Shop work
+kind: { prefix: SW, name: Shop work, base: work-item }
+views: []
+`;
+
+async function seeded() {
+  const t = await testApp();
+  const admin = await t.bearer('admin', { admin: true });
+  const bob = await t.bearer('bob');
+  const ws = ((await t.json('/api/v1/workspaces', { headers: admin.headers })).body['workspaces'] as { slug: string }[])[0]!;
+  for (const yaml of [ASKS, WORK]) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: admin.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
+  await replaceScopes(t.ctx.db, admin.principal.orgId, 'hub', [{ id: 'shop', name: 'Shop', kind: 'program', steward: 'admin@example.com', facets: [], profile: {} }]);
+  expect((await t.json('/api/v1/apps', { method: 'POST', headers: admin.headers, body: JSON.stringify({ clientId: 'forms-client', name: 'Forms', workspace: ws.slug, kinds: ['ASK'] }) })).status).toBe(200);
+  const forms = await t.connector('forms-client', { roles: [TEST_MODULE_ROLE] });
+  const send = (headers: Record<string, string>, event: unknown) => t.json('/api/v1/events', { method: 'POST', headers: { ...headers, 'content-type': 'application/cloudevents+json' }, body: JSON.stringify(event) });
+  const event = (over: Record<string, unknown> = {}, data: Record<string, unknown> = {}) => ({ specversion: '1.0', id: 'evt-1', source: 'app:forms-client', type: 'vantage.request.filed', time: '2026-12-01T10:00:00Z', datacontenttype: 'application/json', ...over, data: { title: 'A refund page for card payments', body: 'Shoppers ask for refunds by email today.', scope: 'shop', asker: 'bob@example.com', ...data } });
+  const filed = async () => (await t.ctx.db.query<{ n: number }>("select count(*)::int as n from items where key like 'ASK-%'"))[0]!.n;
+  return { t, admin, bob, forms, send, event, filed };
+}
+
+describe('the event door', () => {
+  test('a registered app files a request for a person of the hub, once per event', async () => {
+    const { t, admin, bob, forms, send, event, filed } = await seeded();
+    const first = await send(forms, event());
+    expect(first.status).toBe(201);
+    expect(first.body['key']).toBe('ASK-1');
+    const f = await findItem(t.ctx, admin.principal, 'ASK-1');
+    expect(f.item).toMatchObject({ title: 'A refund page for card payments', state: 'new', scope: 'shop', askerId: bob.principal.userId });
+    const again = await send(forms, event());
+    expect(again.status).toBe(200);
+    expect(again.body).toMatchObject({ status: 'repeat', key: 'ASK-1' });
+    expect(await filed()).toBe(1);
+  });
+
+  test('the sender is checked before anything is filed: its source, its registration, and its kinds', async () => {
+    const { t, admin, forms, send, event, filed } = await seeded();
+    // An event that names another sender is refused, whoever signs it.
+    const spoofed = await send(forms, event({ source: 'app:billing-client' }));
+    expect(spoofed.status).toBe(403);
+    expect(spoofed.body['error']).toContain('this app sends as app:forms-client');
+    // A person's token carries a person's authority, and a person files with a put.
+    expect((await send(admin.headers, event())).status).toBe(403);
+    // A client no admin registered is no sender at all.
+    const stranger = await t.connector('stranger-client', { roles: [TEST_MODULE_ROLE] });
+    expect((await send(stranger, event({ source: 'app:stranger-client' }))).status).toBe(403);
+    // A kind the app does not work.
+    expect((await send(forms, event({ id: 'evt-2' }, { kind: 'SW' }))).status).toBe(403);
+    expect(await filed()).toBe(0);
+  });
+
+  test('an asker who is not a person of the hub, a scope that is not in the tree, or an event that is not CloudEvents 1.0 files nothing', async () => {
+    const { forms, send, event, filed } = await seeded();
+    expect((await send(forms, event({ id: 'e1' }, { asker: 'nobody@example.com' }))).status).toBe(422);
+    expect((await send(forms, event({ id: 'e2' }, { scope: 'nowhere' }))).status).toBe(400);
+    const old = await send(forms, event({ id: 'e3', specversion: '0.3' }));
+    expect(old.status).toBe(400);
+    expect(old.body['error']).toContain('not a CloudEvents 1.0 event');
+    expect((await send(forms, event({ id: 'e4', type: 'vantage.item.moved' }))).status).toBe(400);
+    expect(await filed()).toBe(0);
+  });
+});
+
+describe('the envelope', () => {
+  test('extension attributes are lower-case letters and digits, and data is JSON', () => {
+    const base = { specversion: '1.0', id: 'x', source: 'app:forms-client', type: 't' };
+    expect(parseCloudEvent({ ...base, actor: 'person:u1' })).toMatchObject({ actor: 'person:u1' });
+    expect(() => parseCloudEvent({ ...base, Actor: 'x' })).toThrow('the extension Actor');
+    expect(() => parseCloudEvent({ ...base, datacontenttype: 'text/xml' })).toThrow('must be JSON');
+    expect(() => parseCloudEvent({ ...base, time: 'yesterday' })).toThrow('time');
+  });
+});

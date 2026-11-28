@@ -53,6 +53,7 @@ malformed value stops the process with the variable named.
 | `DRAIN_SECONDS` | Default 5; a stopping web pod answers 503 on `/readyz` this long before it closes |
 | `FARO_URL`, `FARO_API_KEY` | The Grafana Faro collector the hub pages' browser telemetry is relayed to, as `vantage-web`, through `POST /api/telemetry`; the browser never holds the key. Without both, batches are accepted and dropped, counted in `vantage.browser.batches` by outcome. Exported and embedded copies carry no telemetry |
 | `DISPATCH_URL`, `DISPATCH_TOKEN` | Dispatch's API base and a token its desk issued; together they deliver notifications through Dispatch (see Notifications). Unset, notifications are stored only |
+| `BROKER`, `BROKER_CONFIG` | The estate's broker, `azure-service-bus` or `http`, and its settings as JSON; every item, delegation, and status edition event goes onto it (see Events on the broker). Unset, nothing is kept for one |
 | `AI_BASE_URL` | The model API the organization pays for, ending in its version (`https://gateway.example/v1`). Set, authors may revise a document from its open comments and draw a new diagram from a description on the New page; unset, both are off. Claude models are called on `/messages`, the rest on `/responses`, and `/models` lists the models offered |
 | `AI_API_KEY`, `AI_MODEL` | Required with `AI_BASE_URL`: the organization's one key, and the model a revision or a generation uses unless the author picks another |
 | `AI_KEY_HEADER` | Default `x-api-key`; the header the key goes in. `Authorization` sends it as a bearer token |
@@ -486,6 +487,57 @@ all; `to` addresses them directly. A workspace sets it under
 Dispatch's answer, or its refusal, is stored on the notification
 (`GET /api/v1/workspaces/<ws>/notifications`), so a refused event (a group
 Dispatch does not know) shows where it happened.
+
+## Events on the broker
+
+With `BROKER` set, the hub puts every item event (items, proposals, and
+insights), every standing delegation's grant and revoke, and every status
+edition it saves or publishes onto the estate's broker, as a CloudEvents
+1.0 envelope in structured JSON with the suite's extension attributes
+(`actor`, `authority`, `cause`, `effects`). Each event is written to an
+outbox in the same transaction as the change, and a worker delivers it,
+trying a failure again after 15 seconds, doubling to an hour, until the
+broker takes it; a write never waits on the broker. A worker sweep every
+five minutes is the net for a delivery job that went missing. The
+`migrate` job, web pods, and workers read the setting when they start, so
+set it on all three. Without it nothing is kept, and the change feed
+(`GET /api/v1/changes`) and Dispatch's notices are all there is.
+
+An Azure Service Bus topic:
+
+```json
+{ "namespace": "acme-events", "topic": "vantage", "auth": "workload" }
+```
+
+| Setting | What it holds |
+|---|---|
+| `namespace` | The namespace, or its host `acme-events.servicebus.windows.net` |
+| `topic` | The topic every event goes to; each event is one message whose id is the event's, so the topic's duplicate detection drops a second send |
+| `auth` | `workload` (default): the hub's workload identity, which needs the Azure Service Bus Data Sender role on the topic. `connection`: a connection string with a send rule, signed into a shared access signature for each send |
+| `secret` | With `connection`: the secret reference that holds the connection string, a stored secret's name or `env:NAME` |
+| `endpoint` | Optional; another endpoint, for an emulator |
+
+Any endpoint that takes CloudEvents over HTTP (an estate's own forwarder,
+Event Grid's CloudEvents endpoint):
+
+```json
+{ "url": "https://events.example.com/vantage", "secret": "env:EVENTS_TOKEN" }
+```
+
+`secret` is optional and sent as a bearer token, or in `header` when that
+names another. Each event is POSTed as `application/cloudevents+json`.
+
+A published status edition's event, `vantage.status.published`, carries
+its title, link, words, and facts, so the estate's subscription can post
+it to a Teams channel as it is.
+
+The other way in: `POST /api/v1/events` takes one CloudEvent of type
+`vantage.request.filed` from a module app an admin registered for a
+request kind, and files the request. Its `source` must be `app:<client
+id>` of the app that signs the request; the forwarder that carries
+events from the broker to the hub is such an app, registered like any
+module. Route `/api/v1/events` around the front door with the rest of
+`/api/v1/` (bearer tokens only).
 
 ## Behind a front door
 
