@@ -4,7 +4,8 @@
  * organization's feed lock, so positions commit in the order they were
  * handed out; answers a write sent twice with the line it answered the first
  * time; folds the event into the state; and writes the state, its links, and
- * who it names. Nothing else writes these tables.
+ * who it names, with the event's copy for the estate's broker. Nothing
+ * else writes these tables.
  */
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
@@ -12,6 +13,8 @@ import { HttpError } from '../http.ts';
 import type { Surface } from '../audit.ts';
 import { fold, parentOf, replay, type EventData, type ItemEvent, type ItemState, type LabelValue, type LinkRel } from './state.ts';
 import { ulid } from '../decisions/ulid.ts';
+import { toOutbox } from '../events/outbox.ts';
+import { itemOutboxEvent } from '../events/item-events.ts';
 
 export type ActorKind = 'person' | 'agent' | 'app' | 'system';
 
@@ -163,6 +166,8 @@ export async function append(tx: Db, input: AppendInput): Promise<ItemState> {
   await writeState(tx, after, input.before === undefined);
   const named = input.named(after);
   await writeNamed(tx, after.id, named);
+  // The estate's broker hears of it once this transaction commits (VAN-6002).
+  await toOutbox(tx, input.orgId, itemOutboxEvent(input, event, after, named));
   return after;
 }
 

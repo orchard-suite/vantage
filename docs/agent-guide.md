@@ -2187,8 +2187,34 @@ the proof shows.
   its own notification `to`. A person watches by adding their own email
   to the header's `watchers`; only the steward changes anyone else's. The
   publishing package carries a document's drawn views to its targets and
-  has no target for an edition, so an edition goes to the event desk only.
+  has no target for an edition, so an edition goes to the event desk, and
+  onto the estate's broker as `vantage.status.published` with its words
+  and facts (guide#events-on-the-broker).
 - People read an edition at `/status/<scope>` on the hub.
+
+### Events on the broker
+
+When the estate sets a broker, every item event (proposals and insights
+are items), every standing delegation's grant and revoke, and every
+status edition saved or published goes onto it as it commits. Start a
+program's agent on the event that needs it, not on a clock.
+
+- **The envelope** is CloudEvents 1.0 in structured JSON. `type` is
+  `vantage.item.<event>` (`vantage.item.moved`), `vantage.delegation.granted`,
+  or `vantage.status.published`; `subject` is the item's key,
+  `delegations/<n>`, or `status/<scope>@<n>`; `source` is the hub and the
+  organization. The suite's attributes ride as extensions, `actor`,
+  `authority`, `cause`, and `effects` (space separated), and whole in
+  `data.suite`. An item event's data names its `item`, `kind`, `scope`,
+  `state`, `class`, `owner`, the people and teams it names, and the agents
+  on it. A published edition carries its words and facts, so an estate can
+  post it to a channel.
+- **An event is a hint.** Read the item again before you act; an event
+  may come late, twice, or out of order. Its `id` is the feed's own, so
+  store each once by it.
+- **The change feed stays the net**: `GET /api/v1/changes` from your own
+  bookmark catches what an event missed. With no broker set, the feed and
+  the notices are all there is.
 
 ### Moving in from another tracker
 

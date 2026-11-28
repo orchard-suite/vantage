@@ -7,7 +7,8 @@
  * `state: published`. A write must send the facts as it read them: one
  * that changes a fact, or cites a fact the edition does not have, is
  * refused. Each write fills the facts again; a published edition is
- * fixed, and its readers hear of it.
+ * fixed, and its readers hear of it; every saved edition is an event on
+ * the estate's broker.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -25,6 +26,9 @@ import { agentLabels } from '../auth/agents.ts';
 import { fillFacts } from './facts.ts';
 import { citations, currentOf, editionAt, editionsOf, editionText, factLine, parseEdition, saveEdition, setWatchers, STATUS, statusAt, watchersOf, type StatusEdition } from './edition.ts';
 import { dayOf } from '../day.ts';
+import { toOutbox, type OutboxEvent } from '../events/outbox.ts';
+import { actorName } from '../events/item-events.ts';
+import { ulid } from '../decisions/ulid.ts';
 
 interface ScopeRow {
   readonly id: string;
@@ -163,7 +167,10 @@ export async function commitStatus(ctx: AppContext, p: Principal, at: string, te
     await tx.query("select pg_advisory_xact_lock(hashtext('vantage.status.' || $1 || '.' || $2))", [p.orgId, scope.id]);
     const again = await currentOf(tx, p.orgId, scope.id);
     if (!cur.draft && again.draft) throw new HttpError(409, `a draft of ${STATUS}/${scope.id} was started since you read it; read it again`);
-    if (wordsChanged || publish || !cur.draft) await saveEdition(tx, p.orgId, next);
+    if (wordsChanged || publish || !cur.draft) {
+      await saveEdition(tx, p.orgId, next);
+      await toOutbox(tx, p.orgId, editionEvent(ctx, p, scope, next, publish ? 'published' : !cur.draft ? 'started' : 'saved'));
+    }
     if (watchers) await setWatchers(tx, p.orgId, scope.id, watchers);
   });
   const link = `${ctx.config.PUBLIC_URL}/status/${encodeURIComponent(scope.id)}`;
@@ -174,6 +181,34 @@ export async function commitStatus(ctx: AppContext, p: Principal, at: string, te
   ctx.log.info('status.write', { orgId: p.orgId, scope: scope.id, edition: next.number, publish, words: next.words.length, facts: facts.length });
   const verb = publish ? 'published' : !cur.draft ? 'started' : wordsChanged ? 'saved' : 'saved who watches';
   return { address: `${STATUS}/${scope.id}@${next.number}`, status: !cur.draft ? 'created' : 'saved', version: await versionOf(next, true), message: `${verb} ${STATUS}/${scope.id}@${next.number} (${facts.length} facts). ${link}`, link };
+}
+
+/**
+ * An edition's event for the estate's broker (VAN-6002). A published one
+ * carries its words and facts whole, so an estate can post it where its
+ * people read, a Teams channel among them, with no read back.
+ */
+function editionEvent(ctx: AppContext, p: Principal, scope: ScopeRow, e: StatusEdition, what: 'started' | 'saved' | 'published'): OutboxEvent {
+  const subject = `${STATUS}/${scope.id}@${e.number}`;
+  const actor = actorName({ kind: isAgent(p) ? 'agent' : 'person', userId: p.userId, agentId: p.agent?.id ?? null });
+  const published = what === 'published';
+  return {
+    id: ulid(),
+    type: `vantage.status.${what}`,
+    subject,
+    suite: { actor, authority: `person:${p.userId}`, cause: 'request', effects: [subject] },
+    data: {
+      scope: scope.id,
+      name: scope.name,
+      edition: e.number,
+      state: e.state,
+      title: `${scope.name}: status edition ${e.number}${published ? '' : ` is ${what}`}`,
+      link: `${ctx.config.PUBLIC_URL}/status/${encodeURIComponent(scope.id)}`,
+      since: e.since,
+      until: e.until,
+      ...(published ? { words: e.words, facts: e.facts.map((f) => ({ id: f.id, kind: f.kind, line: f.line })), publishedBy: `user:${p.userId}`, publishedAt: e.publishedAt } : { facts: e.facts.length }),
+    },
+  };
 }
 
 /** The workspace a scope's notices are stored in: one serving it or the nearest scope above, else the organization's first team workspace. */

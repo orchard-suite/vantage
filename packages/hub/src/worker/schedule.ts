@@ -2,7 +2,8 @@
  * The cron matcher: once per minute, every worker asks which publications,
  * workspace reviews, and pool connectors are due and enqueues them, with the
  * daily due pass and the sweep for lapsed claims that tell people about
- * their items (VAN-6001), and the nightly net of the detectors (VAN-3032); the
+ * their items (VAN-6001), the nightly net of the detectors (VAN-3032), and
+ * the net under the broker's outbox every few minutes (VAN-6002); the
  * shared runner pool, outside the hub, runs the connectors. The job
  * table's schedule key makes the second worker's enqueue a no-op, so one
  * due minute is one job however many pods are running.
@@ -14,6 +15,7 @@ import { scheduledPublications } from '../publishing/repo.ts';
 import { scheduledConnectors } from '../sources/repo.ts';
 import { dueAt, queueConnectorRun, runRefusal } from '../sources/runs.ts';
 import { dayOf } from '../day.ts';
+import { waitingOutboxes } from '../events/outbox.ts';
 
 /** How often the sweep looks for runs whose claim lapsed before they finished. */
 const LAPSE_CRON = parseCron('*/5 * * * *');
@@ -76,6 +78,8 @@ export async function scheduleDue(ctx: AppContext, at: Date): Promise<ScheduleOu
       if (ids.some(Boolean)) notices++;
     }
   }
+  // The net under the broker's outbox (VAN-6002): a delivery for any organization whose events wait, should its queued one be gone.
+  if (ctx.config.BROKER && lapse) for (const orgId of await waitingOutboxes(ctx.db, at)) await enqueue(ctx.db, { orgId, kind: 'broker', payload: {}, dedupeKey: `broker:${orgId}` });
   for (const s of await scheduledConnectors(ctx.db)) {
     if (!dueAt(s, at)) continue;
     const refused = runRefusal(s, ctx);

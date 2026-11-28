@@ -1256,7 +1256,22 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   words under a delegation that lists `status`; the steward, the owner,
   or an admin edits and publishes. Publishing tells the watchers, the
   owner, the steward, and each serving workspace's notification `to`
-  through the event desk. A published edition is fixed.
+  through the event desk, and every saved edition is an event on the
+  estate's broker, a published one with its words and facts. A published
+  edition is fixed.
+- **Events on the broker.** With `BROKER` set, every item event (items,
+  proposals, insights), every standing delegation's event, and every
+  saved status edition is written, in the same transaction, to an outbox
+  as a CloudEvents 1.0 structured envelope with the suite's extension
+  attributes (actor, authority, cause, effects), and a delivery job is
+  queued with it (VAN-6002, Orchard decision 1008). The worker sends what
+  is due, marks what the broker took, and tries a failure again later,
+  15 seconds and doubling to an hour; nothing is dropped and no write
+  waits on the broker. A sweep every five minutes is the net for a lost
+  job, and the change feed stays the net for a receiver. Brokers are
+  plugin files in `packages/hub/src/events/brokers/`: an Azure Service
+  Bus topic (workload identity or a connection string from a secret) and
+  any CloudEvents HTTP endpoint. With no broker set, nothing is kept.
 - **My work.** A person's own page at `/work`, in the sidebar of every
   page: what waits on them (a review, a question for the owner, a move a
   role of theirs names, less an approval of their own ask and a review of

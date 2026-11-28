@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { cronProblem } from './worker/cron.ts';
 import { AgentSetupSchema } from './agents.ts';
 import { zoneProblem } from './day.ts';
+import { BROKERS } from './events/brokers/index.ts';
 
 const bool = z
   .enum(['true', 'false', '1', '0'])
@@ -146,6 +147,10 @@ export const ConfigSchema = z
     DISPATCH_URL: z.url().transform((u) => u.replace(/\/$/, '')).optional(),
     /** A token the Dispatch desk issued; its name is the producer Dispatch shows. */
     DISPATCH_TOKEN: z.string().min(1).optional(),
+    /** The estate's broker (VAN-6002): azure-service-bus or http. With it, every item, proposal, insight, delegation, and status edition event goes onto it through the outbox. Unset, nothing is kept for one. */
+    BROKER: z.string().min(1).optional(),
+    /** The broker's settings as JSON, checked against the broker's own schema (docs/deploy.md, Events on the broker). */
+    BROKER_CONFIG: z.string().min(2).default('{}'),
     /** The longest voice walkthrough an author may save, in seconds. */
     RECORDING_MAX_SECONDS: int(10, 900),
     /** The largest voice walkthrough an author may save, in megabytes. */
@@ -174,6 +179,14 @@ export const ConfigSchema = z
     if (Boolean(c.DISPATCH_URL) !== Boolean(c.DISPATCH_TOKEN)) {
       ctx.addIssue({ code: 'custom', path: ['DISPATCH_TOKEN'], message: 'DISPATCH_URL and DISPATCH_TOKEN go together' });
     }
+    if (c.BROKER) {
+      const broker = BROKERS.get(c.BROKER);
+      if (!broker) ctx.addIssue({ code: 'custom', path: ['BROKER'], message: `BROKER is one of ${[...BROKERS.keys()].join(', ')}` });
+      else {
+        const problem = brokerProblem(broker.configSchema, c.BROKER_CONFIG);
+        if (problem) ctx.addIssue({ code: 'custom', path: ['BROKER_CONFIG'], message: `BROKER_CONFIG for ${c.BROKER}: ${problem}` });
+      }
+    }
     if (zoneProblem(c.TIME_ZONE)) ctx.addIssue({ code: 'custom', path: ['TIME_ZONE'], message: `TIME_ZONE: ${zoneProblem(c.TIME_ZONE)}` });
     if (cronProblem(c.REVIEW_CRON)) ctx.addIssue({ code: 'custom', path: ['REVIEW_CRON'], message: `REVIEW_CRON: ${cronProblem(c.REVIEW_CRON)}` });
     if (cronProblem(c.DUE_NOTICE_CRON)) ctx.addIssue({ code: 'custom', path: ['DUE_NOTICE_CRON'], message: `DUE_NOTICE_CRON: ${cronProblem(c.DUE_NOTICE_CRON)}` });
@@ -183,6 +196,18 @@ export const ConfigSchema = z
   });
 
 export type Config = z.output<typeof ConfigSchema>;
+
+/** What is wrong with a broker's settings, or undefined when they parse. */
+function brokerProblem(schema: z.ZodType, text: string): string | undefined {
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    return 'it is not JSON';
+  }
+  const r = schema.safeParse(json);
+  return r.success ? undefined : r.error.issues.map((i) => `${i.path.join('.') || 'config'} ${i.message}`).join('; ');
+}
 
 export class ConfigError extends Error {
   constructor(readonly problems: readonly string[]) {
