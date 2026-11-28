@@ -67,7 +67,8 @@ function tabHref(ws: AccessibleWorkspace, kind: string | undefined, state?: stri
   if (kind) p.set('kind', kind);
   if (state) p.set('state', state);
   if (due) p.set('due', due);
-  if (look && look !== 'list') p.set('look', look);
+  // Always named: a roadmap opens on its board, so a list must be asked for.
+  if (look) p.set('look', look);
   return `/w/${encodeURIComponent(ws.slug)}?${p.toString()}`;
 }
 
@@ -92,7 +93,7 @@ export function workTab(ws: AccessibleWorkspace, m: WorkTabModel): string {
   const looks = looksOf(cur);
   const lookNames: Record<WorkLook, string> = { list: 'List', board: 'Board', timeline: 'Timeline' };
   const lookBar = looks.length > 1 ? `<div class="reg-filters" role="group" aria-label="Show as">${looks.map((l) => chip(tabHref(ws, cur.prefix, m.state, l, m.due), lookNames[l], undefined, m.look === l)).join('')}</div>` : '';
-  const narrow = filterForm(ws, cur, m.filters, { state: m.state, look: m.look === 'list' ? undefined : m.look, due: m.due }, m.scopes);
+  const narrow = filterForm(ws, cur, m.filters, { state: m.state, look: m.look, due: m.due }, m.scopes);
   const bar = `<div class="reg-bar">${kinds}<div class="reg-filters" role="group" aria-label="Filter by state">${chip(tabHref(ws, cur.prefix, undefined, m.look, m.due), 'All', all, !m.state)}${states.join('')}</div>${dueBar}${lookBar}</div>${narrow}${m.author ? bulkBar(cur) : ''}`;
   const stateText = new Map(cur.definition.states.map((s) => [s.id, s.text]));
   const more = m.total > m.rows.length ? `<p class="none-here">${m.total - m.rows.length} more; pick a state to narrow the list.</p>` : '';

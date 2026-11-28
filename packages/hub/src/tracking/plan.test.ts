@@ -123,6 +123,20 @@ describe('items keep an order inside a horizon', () => {
     expect(mine).toContain('aria-label="Move RM-1 down" disabled');
     expect(mine.indexOf('data-key="RM-2"')).toBeLessThan(mine.indexOf('data-key="RM-1"'));
   });
+
+  test('a roadmap opens on its board, and its List chip and filter form keep the list', async () => {
+    const { t, p, ws, me } = await seeded();
+    await put(t.ctx, p, { kind: 'RM', title: 'The cache ships', labels: { horizon: 'now' } }, 'l1');
+    const page = async (q: string): Promise<string> => (await t.app.request(`/w/${ws.slug}?tab=work&kind=RM${q}`, { headers: me.headers })).text();
+    const board = await page('');
+    expect(board).toContain('class="work-board"');
+    const href = board.match(/href="([^"]*look=list[^"]*)"/)?.[1]?.replaceAll('&amp;', '&');
+    expect(href).toBeDefined();
+    const list = await (await t.app.request(href!, { headers: me.headers })).text();
+    expect(list).not.toContain('class="work-board"');
+    expect(list).toContain('class="rows"');
+    expect(list).toContain('<input type="hidden" name="look" value="list">');
+  });
 });
 
 describe('an item has a start and an end', () => {
