@@ -49,8 +49,8 @@ describe('parseDeck', () => {
     expect([...d.nodes].sort()).toEqual(['orders-api', 'web-app']);
   });
 
-  test('text before the first slide and a stats block that reads a source are problems', () => {
-    const d = parseDeck('Intro.\n\n## A\n\n```stats\ndata: open-work\n```', names);
+  test('text before the first slide and a stats block that reads a data set the deck lacks are problems', () => {
+    const d = parseDeck('Intro.\n\n## A\n\n```stats\ndata: open_work\n```', names, { names: new Set(), rows: () => undefined });
     expect(d.problems.map((p) => p.code)).toEqual(['deck-preamble', 'deck-block']);
   });
 });

@@ -6,6 +6,7 @@
  * that repeats a file stores nothing new.
  */
 import { stylesFor } from './styles.ts';
+import { deckDataFor, type DeckDataRead } from './deck-data.ts';
 import { ARTIFACT_DIR, isDocumentPath, type Model } from '@vantage/model';
 import { LayeredIconSource, MapAssetSource, fileTypeOf, modelResources, type Resources } from '@vantage/render';
 import { defaultIcons } from '@vantage/server';
@@ -122,8 +123,8 @@ export async function hubResources(ctx: AppContext, model: Model, scope: { orgId
   return modelResources(model, new LayeredIconSource([pack, defaultIcons()]), new MapAssetSource(files));
 }
 
-/** What a render thread draws a version's icons and pictures from: its files, the workspace pack, and, given the version's text, the styles its decks draw in. */
-export async function resourceInputs(ctx: AppContext, scope: { orgId: string; workspaceId: string; attachments: readonly Attachment[]; yaml?: string }): Promise<ResourceData> {
+/** What a render thread draws a version's icons and pictures from: its files, the workspace pack, and, given the version's text, the styles its decks draw in and the rows their blocks read, now or as kept. */
+export async function resourceInputs(ctx: AppContext, scope: { orgId: string; workspaceId: string; attachments: readonly Attachment[]; yaml?: string; read?: DeckDataRead }): Promise<ResourceData> {
   const files = await filesToDraw(ctx, scope.orgId, scope.attachments);
   const pack = await workspaceIconMap(ctx, scope.orgId, scope.workspaceId);
   // A page belongs to its own doc view, so it stays out of the key every picture shares: a page edit redraws no picture.
@@ -132,5 +133,7 @@ export async function resourceInputs(ctx: AppContext, scope: { orgId: string; wo
   const slug = scope.yaml !== undefined && /kind:\s*deck/.test(scope.yaml) ? (await ctx.db.query<{ slug: string }>('select slug from workspaces where id = $1', [scope.workspaceId]))[0]?.slug : undefined;
   if (slug === undefined) return { files, icons: pack.icons, key };
   const styles = await stylesFor(ctx, scope.orgId, slug, scope.yaml!);
-  return { files, icons: pack.icons, key: `${key}|${styles.key}`, styles: styles.styles, ...(styles.defaultStyle !== undefined ? { defaultStyle: styles.defaultStyle } : {}) };
+  // A deck's rows change its own slides only; the view's digest reads them, not the key every picture shares.
+  const data = await deckDataFor(ctx, scope, scope.yaml!, scope.read ?? 'kept');
+  return { files, icons: pack.icons, key: `${key}|${styles.key}`, styles: styles.styles, ...(styles.defaultStyle !== undefined ? { defaultStyle: styles.defaultStyle } : {}), ...(Object.keys(data).length ? { data } : {}) };
 }

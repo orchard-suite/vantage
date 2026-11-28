@@ -11,13 +11,15 @@ import { INTER, wrapText, type FontMetrics, type FontWeight, type WrappedText } 
 const S = RULES.slide;
 const UNBOUNDED = Number.MAX_SAFE_INTEGER;
 
-export const SLIDE_LAYOUTS = ['cover', 'section', 'statement', 'bullets', 'columns', 'view', 'picture', 'stats', 'table', 'quote'] as const;
+export const SLIDE_LAYOUTS = ['cover', 'section', 'statement', 'bullets', 'columns', 'view', 'picture', 'stats', 'chart', 'table', 'quote'] as const;
 export type SlideLayoutName = (typeof SLIDE_LAYOUTS)[number];
 
 export interface SlideBullet {
   readonly text: string;
   /** 0 for a top bullet, 1 for one under it. */
   readonly level: 0 | 1;
+  /** Its number in a numbered list; absent for a bullet. */
+  readonly number?: number;
 }
 
 export interface SlideColumn {
@@ -43,6 +45,24 @@ export interface SlideTable {
   readonly rows: readonly (readonly string[])[];
 }
 
+/** A chart a slide draws (VAN-3035): bars, one slot a label, or a trend, a line a series along the labels. */
+export interface SlideChart {
+  readonly type: 'bars' | 'trend';
+  readonly title?: string;
+  readonly labels: readonly string[];
+  readonly series: readonly { readonly name: string; readonly values: readonly (number | null)[] }[];
+  /** How each number is said: a unit after it, and its places. */
+  readonly unit?: string;
+  readonly decimals?: number;
+}
+
+/** Where a bound block's rows came from and when, said under the body so a reader knows how old the numbers are (VAN-3035). */
+export interface SlideSource {
+  readonly said: string;
+  /** The source did not answer, and these are the last rows it gave. */
+  readonly stale: boolean;
+}
+
 /** What one slide says, as the parser read it from its `##` section. */
 export interface SlideContent {
   readonly id: string;
@@ -57,24 +77,30 @@ export interface SlideContent {
   readonly columns: readonly SlideColumn[];
   readonly figure?: SlideFigure;
   readonly stats: readonly SlideStat[];
+  readonly chart?: SlideChart;
   readonly table?: SlideTable;
   readonly quote?: string;
   readonly notes?: string;
+  readonly source?: SlideSource;
 }
 
-/** What a piece of text is to an editor such as PowerPoint: the slide's title, or a bullet at its level; other text has no role. */
-export type SlideTextRole = 'title' | 'bullet' | 'sub-bullet' | 'footer';
+/** What a piece of text is to an editor such as PowerPoint: the slide's title, a bullet at its level, the number before a numbered one (which an editor draws itself), or the frame; other text has no role. */
+export type SlideTextRole = 'title' | 'bullet' | 'sub-bullet' | 'marker' | 'footer';
 
 /** Which tone a piece of text is drawn in: the slide's ink, its muted ink, or its accent. */
 export type SlideTone = 'ink' | 'muted' | 'accent';
 
 export type SlideItem =
-  | { readonly kind: 'text'; readonly x: number; readonly y: number; readonly text: WrappedText; readonly size: number; readonly weight: FontWeight; readonly tone: SlideTone; readonly anchor: 'start' | 'middle' | 'end'; readonly role?: SlideTextRole }
+  | { readonly kind: 'text'; readonly x: number; readonly y: number; readonly text: WrappedText; readonly size: number; readonly weight: FontWeight; readonly tone: SlideTone; readonly anchor: 'start' | 'middle' | 'end'; readonly role?: SlideTextRole; readonly number?: number }
   | { readonly kind: 'figure'; readonly figure: SlideFigure; readonly x: number; readonly y: number; readonly w: number; readonly h: number }
   | { readonly kind: 'rule'; readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly tone: SlideTone }
   | { readonly kind: 'dot'; readonly x: number; readonly y: number; readonly r: number; readonly tone: SlideTone }
   | { readonly kind: 'cell'; readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly head: boolean }
-  | { readonly kind: 'logo'; readonly x: number; readonly y: number; readonly w: number; readonly h: number };
+  | { readonly kind: 'logo'; readonly x: number; readonly y: number; readonly w: number; readonly h: number }
+  /** A chart's bar, or a legend's swatch, in its series' tone. */
+  | { readonly kind: 'bar'; readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly tone: SlideTone }
+  /** A trend's line through its points. */
+  | { readonly kind: 'line'; readonly points: readonly { readonly x: number; readonly y: number }[]; readonly tone: SlideTone };
 
 /** The frame a style puts on every slide (VAN-3034); the house frame is the deck's title and the slide's number. */
 export interface SlideChrome {
@@ -132,8 +158,8 @@ class Placer {
     return wrapText(text, size, weight, width, lines, line, this.fonts);
   }
 
-  text(x: number, y: number, text: WrappedText, size: number, weight: FontWeight, tone: SlideTone, anchor: 'start' | 'middle' | 'end' = 'start', role?: SlideTextRole): number {
-    this.items.push({ kind: 'text', x, y, text, size, weight, tone, anchor, ...(role ? { role } : {}) });
+  text(x: number, y: number, text: WrappedText, size: number, weight: FontWeight, tone: SlideTone, anchor: 'start' | 'middle' | 'end' = 'start', role?: SlideTextRole, number?: number): number {
+    this.items.push({ kind: 'text', x, y, text, size, weight, tone, anchor, ...(role ? { role } : {}), ...(number !== undefined ? { number } : {}) });
     return text.height;
   }
 
@@ -184,10 +210,12 @@ export function layoutSlide(content: SlideContent, ctx: SlideContext): SlideFram
       if (content.layout === 'columns') columns(content, body, p);
       else if (content.layout === 'view' || content.layout === 'picture') figure(content, body, p, ctx);
       else if (content.layout === 'stats') stats(content, body, p);
+      else if (content.layout === 'chart') chart(content, body, p);
       else if (content.layout === 'table') table(content, body, p);
       else flow(content.paragraphs, content.bullets, body, p, S.body, S.bullet, S.sub);
     }
   }
+  if (content.source) sourceLine(content.source, area, p);
   footer(content, ctx, p);
   return { id: content.id, width: S.width, height: S.height, items: p.items, problems: p.problems };
 }
@@ -199,6 +227,7 @@ function checkNamed(c: SlideContent, p: Placer): void {
     (c.layout === 'view' && c.figure?.kind !== 'view') ||
     (c.layout === 'picture' && c.figure?.kind !== 'picture') ||
     (c.layout === 'stats' && !c.stats.length) ||
+    (c.layout === 'chart' && !c.chart) ||
     (c.layout === 'table' && !c.table) ||
     (c.layout === 'quote' && c.quote === undefined) ||
     (c.layout === 'columns' && c.columns.length < 2);
@@ -261,12 +290,12 @@ function quote(c: SlideContent, area: Region, p: Placer): void {
 /** Paragraphs then bullets, top down, in a region; past its bottom the slide is told to cut. */
 function flow(paragraphs: readonly string[], bullets: readonly SlideBullet[], r: Region, p: Placer, bodySize: number, bulletSize: number, subSize: number, line = S.bodyLine): number {
   if (bullets.length > S.maxBullets) p.crowded('bullets', bullets.length, S.maxBullets);
-  const blocks: { what: string; text: string; wrapped: WrappedText; x: number; size: number; dot?: { r: number; tone: SlideTone }; gap: number }[] = [];
+  const blocks: { what: string; text: string; wrapped: WrappedText; x: number; size: number; dot?: { r: number; tone: SlideTone }; number?: number; gap: number }[] = [];
   for (const para of paragraphs) blocks.push({ what: 'text', text: para, wrapped: p.fit(para, bodySize, 'regular', r.w, UNBOUNDED, line), x: r.x, size: bodySize, gap: S.paraGap });
   for (const b of bullets) {
     const indent = S.bulletIndent + (b.level ? S.subIndent : 0);
     const size = b.level ? subSize : bulletSize;
-    blocks.push({ what: 'bullet', text: b.text, wrapped: p.fit(b.text, size, 'regular', r.w - indent, UNBOUNDED, S.bulletLine), x: r.x + indent, size, dot: { r: b.level ? S.subMarker : S.marker, tone: b.level ? 'muted' : 'accent' }, gap: S.bulletGap });
+    blocks.push({ what: 'bullet', text: b.text, wrapped: p.fit(b.text, size, 'regular', r.w - indent, UNBOUNDED, S.bulletLine), x: r.x + indent, size, dot: { r: b.level ? S.subMarker : S.marker, tone: b.level ? 'muted' : 'accent' }, ...(b.number !== undefined ? { number: b.number } : {}), gap: S.bulletGap });
   }
   let y = r.y;
   const bottom = r.y + r.h;
@@ -279,8 +308,10 @@ function flow(paragraphs: readonly string[], bullets: readonly SlideBullet[], r:
       p.over(b.what === 'bullet' ? 'list' : 'text', words, Math.min(1, fits / total));
       break;
     }
-    if (b.dot) p.items.push({ kind: 'dot', x: b.x - S.bulletIndent / 2, y: y + b.wrapped.lineHeight / 2, r: b.dot.r, tone: b.dot.tone });
-    p.text(b.x, y, b.wrapped, b.size, 'regular', b.what === 'text' && bullets.length ? 'muted' : 'ink', 'start', b.dot ? (b.dot.r === S.marker ? 'bullet' : 'sub-bullet') : undefined);
+    // A numbered item carries its number where a bullet carries its dot.
+    if (b.number !== undefined) p.text(b.x - S.markerGap, y, p.fit(`${b.number}.`, b.size, 'semibold', S.bulletIndent, 1, S.bulletLine), b.size, 'semibold', b.dot!.tone, 'end', 'marker');
+    else if (b.dot) p.items.push({ kind: 'dot', x: b.x - S.bulletIndent / 2, y: y + b.wrapped.lineHeight / 2, r: b.dot.r, tone: b.dot.tone });
+    p.text(b.x, y, b.wrapped, b.size, 'regular', b.what === 'text' && bullets.length ? 'muted' : 'ink', 'start', b.dot ? (b.dot.r === S.marker ? 'bullet' : 'sub-bullet') : undefined, b.number);
     y += b.wrapped.height + b.gap;
   }
   return y - r.y;
@@ -324,8 +355,11 @@ function stats(c: SlideContent, r: Region, p: Placer): void {
   if (c.stats.length > S.maxStats) p.crowded('numbers', c.stats.length, S.maxStats);
   if (!list.length) return;
   const w = (r.w - S.statGap * (list.length - 1)) / list.length;
+  // The numbers share one size: the largest at which the widest fits its column, down to a floor.
+  const widest = Math.max(...list.map((s) => p.fit(s.value, S.stat, 'semibold', UNBOUNDED, 1, S.statLine).width));
+  const size = Math.max(S.statMin, Math.min(S.stat, Math.floor((S.stat * w) / Math.max(1, widest))));
   const placed = list.map((s, i) => {
-    const value = p.fit(s.value, S.stat, 'semibold', UNBOUNDED, 1, S.statLine);
+    const value = p.fit(s.value, size, 'semibold', UNBOUNDED, 1, S.statLine);
     if (value.width > w) p.over(`number ${i + 1}`, s.value, w / value.width);
     return { value, label: p.wrap(`label of number ${i + 1}`, s.label, S.statLabel, 'regular', w, S.statLabelLine, S.titleLines + 1) };
   });
@@ -334,9 +368,102 @@ function stats(c: SlideContent, r: Region, p: Placer): void {
   placed.forEach((s, i) => {
     const x = r.x + i * (w + S.statGap);
     p.items.push({ kind: 'rule', x, y: y - S.columnRuleGap, w, h: S.columnRule, tone: 'accent' });
-    p.text(x, y, s.value, S.stat, 'semibold', 'ink');
+    p.text(x, y, s.value, size, 'semibold', 'ink');
     p.text(x, y + s.value.height + S.statLabelGap, s.label, S.statLabel, 'regular', 'muted');
   });
+}
+
+/** The tone of each series: the accent first, then the ink, then the muted ink. */
+const SERIES: readonly SlideTone[] = ['accent', 'ink', 'muted'];
+
+/** A number as a chart says it: its places, then its unit. */
+export function chartNumber(v: number, decimals?: number, unit?: string): string {
+  const places = decimals ?? (Number.isInteger(v) ? 0 : Math.abs(v) < 10 ? 1 : 0);
+  return `${v.toLocaleString('en-US', { minimumFractionDigits: places, maximumFractionDigits: places })}${unit ?? ''}`;
+}
+
+function chart(c: SlideContent, r: Region, p: Placer): void {
+  const ch = c.chart;
+  if (!ch) return;
+  let top = r.y;
+  const said = [...(ch.title ? [ch.title] : []), ...c.paragraphs].join(' ');
+  if (said) {
+    const caption = p.wrap('caption', said, S.caption, 'regular', r.w, S.captionLine, S.titleLines);
+    top += p.text(r.x, top, caption, S.caption, 'regular', 'muted') + S.captionGap;
+  }
+  const series = ch.series.slice(0, S.maxSeries);
+  if (ch.series.length > S.maxSeries) p.crowded('series', ch.series.length, S.maxSeries);
+  const max = ch.type === 'bars' ? S.maxBars : S.maxPoints;
+  const labels = ch.labels.slice(0, max);
+  if (ch.labels.length > max) p.crowded(ch.type === 'bars' ? 'bars' : 'points', ch.labels.length, max);
+  if (!labels.length || !series.length) return;
+  const legendH = series.length > 1 ? S.chartLabel * S.chartLabelLine + S.chartGap : 0;
+  const labelH = S.chartLabel * S.chartLabelLine * S.chartLabelLines + S.chartGap;
+  const valueH = S.chartValue * S.chartLabelLine + S.chartGap;
+  const plot: Region = { x: r.x, y: top + valueH, w: r.w, h: r.y + r.h - top - valueH - labelH - legendH };
+  if (plot.h < S.chartMinPlot) {
+    p.over('chart', said, 0);
+    return;
+  }
+  const values = series.flatMap((s) => s.values.slice(0, labels.length)).filter((v): v is number => v !== null && Number.isFinite(v));
+  const hi = Math.max(0, ...values);
+  // A trend whose numbers stand far from zero starts a little under its least, so its shape shows.
+  const least = Math.min(...values);
+  const lo = ch.type === 'trend' && least > 0 && least > hi / 2 ? least - (hi - least) * 0.25 : Math.min(0, least);
+  const span = hi - lo || 1;
+  const yOf = (v: number): number => plot.y + plot.h - ((v - lo) / span) * plot.h;
+  const slot = plot.w / labels.length;
+  const say = (v: number): string => chartNumber(v, ch.decimals, ch.unit);
+  if (ch.type === 'bars') {
+    const w = (slot * S.chartBar) / series.length;
+    labels.forEach((_l, i) => {
+      series.forEach((s, k) => {
+        const v = s.values[i];
+        if (v === null || v === undefined || !Number.isFinite(v)) return;
+        const x = plot.x + i * slot + (slot - w * series.length) / 2 + k * w;
+        const y0 = yOf(Math.max(0, lo)), y1 = yOf(v);
+        p.items.push({ kind: 'bar', x, y: Math.min(y0, y1), w, h: Math.max(1, Math.abs(y0 - y1)), tone: SERIES[k]! });
+        if (series.length === 1) p.text(x + w / 2, Math.min(y0, y1) - valueH + S.chartGap / 2, p.fit(say(v), S.chartValue, 'semibold', slot, 1, S.chartLabelLine), S.chartValue, 'semibold', 'ink', 'middle');
+      });
+    });
+  } else {
+    const step = labels.length > 1 ? plot.w / (labels.length - 1) : 0;
+    series.forEach((s, k) => {
+      const points = s.values.slice(0, labels.length).flatMap((v, i) => (v === null || !Number.isFinite(v) ? [] : [{ x: plot.x + i * step, y: yOf(v) }]));
+      if (!points.length) return;
+      p.items.push({ kind: 'line', points, tone: SERIES[k]! });
+      const last = s.values.slice(0, labels.length).filter((v): v is number => v !== null && Number.isFinite(v)).pop()!;
+      const end = points[points.length - 1]!;
+      p.text(end.x, end.y - valueH, p.fit(say(last), S.chartValue, 'semibold', slot * 2, 1, S.chartLabelLine), S.chartValue, 'semibold', SERIES[k]!, labels.length > 1 ? 'end' : 'start');
+    });
+  }
+  p.items.push({ kind: 'rule', x: plot.x, y: yOf(Math.max(0, lo)), w: plot.w, h: S.chartBase, tone: 'muted' });
+  // A trend with many points names only some, evenly, always the first and the last.
+  const every = ch.type === 'trend' ? Math.max(1, Math.ceil(labels.length / 8)) : 1;
+  const labelY = plot.y + plot.h + S.chartGap;
+  labels.forEach((l, i) => {
+    if (i % every && i !== labels.length - 1) return;
+    const x = ch.type === 'bars' ? plot.x + i * slot + slot / 2 : plot.x + i * (labels.length > 1 ? plot.w / (labels.length - 1) : 0);
+    const anchor = ch.type === 'bars' ? 'middle' : i === 0 ? 'start' : i === labels.length - 1 ? 'end' : 'middle';
+    const width = ch.type === 'bars' ? slot - S.chartGap / 2 : slot * every;
+    p.text(x, labelY, p.fit(l, S.chartLabel, 'regular', width, S.chartLabelLines, S.chartLabelLine), S.chartLabel, 'regular', 'muted', anchor);
+  });
+  if (legendH) {
+    let x = plot.x;
+    const y = r.y + r.h - S.chartLabel * S.chartLabelLine;
+    series.forEach((s, k) => {
+      p.items.push({ kind: 'bar', x, y: y + (S.chartLabel * S.chartLabelLine - S.chartSwatch) / 2, w: S.chartSwatch, h: S.chartSwatch, tone: SERIES[k]! });
+      const name = p.fit(s.name, S.chartLabel, 'regular', r.w / series.length - S.chartSwatch - S.chartGap * 2, 1, S.chartLabelLine);
+      p.text(x + S.chartSwatch + S.chartGap / 2, y, name, S.chartLabel, 'regular', 'muted');
+      x += S.chartSwatch + S.chartGap + name.width + S.chartGap * 2;
+    });
+  }
+}
+
+/** Where a bound block's rows came from, on one line under the body. */
+function sourceLine(s: SlideSource, area: Region, p: Placer): void {
+  const text = p.fit(s.stale ? `Stale. ${s.said}` : s.said, S.line, 'regular', area.w / 2, 1, 1);
+  p.text(area.x, area.y + area.h + S.sourceGap, text, S.line, s.stale ? 'medium' : 'regular', s.stale ? 'accent' : 'muted');
 }
 
 function table(c: SlideContent, r: Region, p: Placer): void {

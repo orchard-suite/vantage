@@ -7,11 +7,11 @@
  * its colors are the color scheme and its face both theme fonts.
  */
 import { strToU8, zipSync } from 'fflate';
-import { layoutView, RULES, SLIDE_LAYOUTS, type Layout, type LayoutBox, type SlideFigure, type SlideItem } from '@vantage/layout';
+import { figureOf, layoutView, RULES, SLIDE_LAYOUTS, type Layout, type LayoutBox, type SlideFigure, type SlideItem } from '@vantage/layout';
 import type { Model, ResolvedDeckView } from '@vantage/model';
 import { assetHref, drawDeck, renderPng, renderSvg, type DeckResources, type DrawnSlide, type Theme, type ThemeName } from '@vantage/render';
 import * as P from './parts.ts';
-import { drawsAsShapes, Ids, picture, rect, table, textBox, txBody, viewShapes, type Para } from './shapes.ts';
+import { drawsAsShapes, Ids, path, picture, rect, table, textBox, txBody, viewShapes, type Para } from './shapes.ts';
 
 const S = RULES.slide;
 
@@ -59,7 +59,7 @@ export function renderPptx(model: Model, view: ResolvedDeckView, opts: PptxOptio
   const layoutOf = (id: string): Layout | undefined => {
     if (!views.has(id)) {
       const v = model.views.find((x) => x.id === id);
-      if (v && v.kind !== 'doc' && v.kind !== 'deck') views.set(id, layoutView(model, v));
+      if (v && v.kind !== 'doc' && v.kind !== 'deck') views.set(id, figureOf(layoutView(model, v)));
     }
     return views.get(id);
   };
@@ -160,8 +160,10 @@ function itemXml(it: SlideItem, c: SlideWrite): string {
       if (it.role === 'footer') return textBox(c.ids, x, it.y, w, it.text.height, [para], c.face, 'Footer', it.anchor === 'end' ? { type: 'sldNum', idx: 12 } : { type: 'ftr', idx: it.anchor === 'middle' ? 13 : 11 });
       if (it.role === 'bullet' || it.role === 'sub-bullet') {
         const indent = S.bulletIndent;
-        return textBox(c.ids, it.x - indent, it.y, w + indent, it.text.height, [{ ...para, bullet: { indent, color: it.role === 'bullet' ? c.theme.accent : c.theme.muted, level: it.role === 'sub-bullet' ? 1 : 0 } }], c.face, 'Bullet');
+        return textBox(c.ids, it.x - indent, it.y, w + indent, it.text.height, [{ ...para, bullet: { indent, color: it.role === 'bullet' ? c.theme.accent : c.theme.muted, level: it.role === 'sub-bullet' ? 1 : 0, ...(it.number !== undefined ? { number: it.number } : {}) } }], c.face, 'Bullet');
       }
+      // PowerPoint numbers a numbered item itself.
+      if (it.role === 'marker') return '';
       return textBox(c.ids, x, it.y, w, it.text.height, [para], c.face);
     }
     case 'dot':
@@ -173,6 +175,10 @@ function itemXml(it: SlideItem, c: SlideWrite): string {
     case 'logo':
       // The logo is the master's, drawn once for every slide.
       return '';
+    case 'bar':
+      return rect(c.ids, it.x, it.y, it.w, it.h, tone(c.theme, it.tone));
+    case 'line':
+      return path(c.ids, it.points, tone(c.theme, it.tone), S.chartStroke);
     case 'figure':
       return figureXml(it.figure, { x: it.x, y: it.y, w: it.w, h: it.h }, c);
   }

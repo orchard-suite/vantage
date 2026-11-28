@@ -109,12 +109,13 @@ export function readPowerPointDeck(files: Unzipped, fallbackTitle: string): Powe
       if (el.name === 'p:sp') {
         const ph = placeholder(el);
         const body = firstChild(el, 'p:txBody');
-        const lines = body ? childElements(body, 'a:p').map((p) => ({ text: words(p), level: Number(firstChild(p, 'a:pPr')?.attrs['lvl'] ?? 0), bullet: !!descendants(p, 'a:buChar').length || !!descendants(p, 'a:buAutoNum').length })) : [];
+        const lines = body ? childElements(body, 'a:p').map((p) => ({ text: words(p), level: Number(firstChild(p, 'a:pPr')?.attrs['lvl'] ?? 0), bullet: !!descendants(p, 'a:buChar').length || !!descendants(p, 'a:buAutoNum').length, number: descendants(p, 'a:buAutoNum')[0]?.attrs['startAt'] })) : [];
+        const item = (l: (typeof lines)[number]): string => `${'  '.repeat(Math.min(1, l.level))}${l.number !== undefined ? `${Number(l.number) || 1}.` : '-'} ${mdEscape(l.text)}`;
         const said = lines.filter((l) => l.text);
         if (ph && (ph.type === 'dt' || ph.type === 'ftr' || ph.type === 'sldNum')) continue;
         if (ph && (ph.type === 'title' || ph.type === 'ctrTitle')) slideTitle = said.map((l) => l.text).join(' ');
-        else if (ph && (ph.type === 'body' || ph.type === 'obj')) for (const l of said) bullets.push(`${'  '.repeat(Math.min(1, l.level))}- ${mdEscape(l.text)}`);
-        else if (said.length) for (const l of said) (l.bullet ? bullets.push(`${'  '.repeat(Math.min(1, l.level))}- ${mdEscape(l.text)}`) : paras.push(mdEscape(l.text)));
+        else if (ph && (ph.type === 'body' || ph.type === 'obj')) for (const l of said) bullets.push(item(l));
+        else if (said.length) for (const l of said) (l.bullet ? bullets.push(item(l)) : paras.push(mdEscape(l.text)));
         else bare++;
       } else if (el.name === 'p:pic') {
         const rel = rels.get(descendants(el, 'a:blip')[0]?.attrs['r:embed'] ?? '');
@@ -180,7 +181,7 @@ export function readPowerPointStyle(files: Unzipped, fallbackTitle: string): Pow
   const footer = masterDoc ? descendants(masterDoc, 'p:sp').find((sp) => placeholder(sp)?.type === 'ftr') : undefined;
   const footerWords = footer ? descendants(footer, 'a:p').map(words).filter(Boolean).join(' ') : '';
   if (footerWords) style['frame'] = { footer: footerWords };
-  hints.push('custom layouts do not come across; every deck uses the hub\'s ten layouts');
+  hints.push('custom layouts do not come across; every deck uses the hub\'s own layouts');
   const name = (theme?.attrs['name'] ?? '').trim();
   return { title: name && name !== 'Office Theme' ? name : fallbackTitle, style, files: out, hints };
 }

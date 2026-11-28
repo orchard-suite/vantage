@@ -28,6 +28,8 @@ export interface DigestContext {
   readonly now: Date;
   /** The bytes of a file the document carries: a doc view's Markdown. The pictures a page embeds are in `shared`. */
   readonly file?: (path: string) => Uint8Array | undefined;
+  /** The rows a deck's data sets read, by `<view>/<set>`. */
+  readonly data?: Readonly<Record<string, unknown>>;
 }
 
 /** One render's digests: each node and relation is written out once, however many views read it. */
@@ -67,9 +69,11 @@ export class ViewDigests {
         if (view.file !== undefined) h.update(this.ctx.file?.(view.file) ?? 'missing');
         return h.digest('hex');
       case 'deck':
-        // A slide draws the views it embeds and the names of the boxes it names, so a deck changes with the whole document and its Markdown.
+        // A slide draws the views it embeds and the names of the boxes it names, so a deck changes with the whole document and its Markdown, and with the rows its blocks read.
         h.update(this.ctx.document);
         if (view.file !== undefined) h.update(this.ctx.file?.(view.file) ?? 'missing');
+        for (const [k, rows] of Object.entries(this.ctx.data ?? {})) if (k.startsWith(`${view.id}/`)) h.update(k).update(JSON.stringify(rows));
+        for (const d of Object.values(view.data ?? {})) if ('file' in d) h.update(this.ctx.file?.(d.file) ?? 'missing');
         return h.digest('hex');
       case 'walkthrough':
         return h.update(this.ctx.document).update(JSON.stringify(anchorList(anchors))).digest('hex');

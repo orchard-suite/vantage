@@ -7,6 +7,7 @@ import { parseDocumentText, resolveModel, type Diagnostic, type Document, type I
 import { buildBundle, type BundleOptions, type Resources } from '@vantage/render';
 import { expandObserved, overlayObserved, type ItemFreshness, type ObservedModel } from '@vantage/connectors';
 import { sanitizeBundle } from '../sanitize.ts';
+import { deckSources } from './deck-data.ts';
 
 export type ImportMap = Readonly<Record<string, string>>;
 
@@ -134,7 +135,10 @@ export function boundSources(docs: readonly Document[]): string[] {
       if (n.children) walk(n.children);
     }
   };
-  for (const d of docs) walk(d.nodes);
+  for (const d of docs) {
+    walk(d.nodes);
+    for (const s of deckSources(d.views ?? [])) out.add(s);
+  }
   return [...out].sort();
 }
 

@@ -24,6 +24,25 @@ Notes: Shoppers buy through the web app. The ops team runs it, and GitHub deploy
   label: of orders paid on the first try
 ```
 
+## Orders this week {#week}
+
+```chart
+type: bars
+data: orders
+x: day
+y: orders
+```
+
+## The week in numbers {#week-numbers}
+
+```stats
+data: orders
+items:
+  - { name: orders, title: orders this week, of: sum, column: orders }
+  - { name: busiest, title: on the busiest day, of: max, column: orders }
+  - { name: paid, title: paid on the first try, of: avg, column: paid }
+```
+
 ## How an order moves {#order}
 
 - A shopper presses Buy on the [[web-app]].

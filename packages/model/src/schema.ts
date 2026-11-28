@@ -312,12 +312,29 @@ export const DocViewSchema = viewBase
   .strict();
 
 /** A deck: slides in Markdown, one per `##` section, each drawn in a layout (VAN-3033). */
+const SLUG = /^[a-z0-9][a-z0-9-]*$/;
+
+/**
+ * A data set a deck's blocks read (VAN-3035), as an Orrery report's front
+ * matter names one: a saved query or a report's data set read through an
+ * Orrery source of the deck's workspace, the entities of one type a source
+ * observed, or rows in a JSON file beside the document.
+ */
+export const DeckDataSchema = z.union([
+  z.object({ source: z.string().regex(SLUG, 'a source slug').describe('An Orrery source of this workspace'), query: z.string().min(1).describe('A saved query id, run as the source reads') }).strict(),
+  z.object({ source: z.string().regex(SLUG, 'a source slug').describe('An Orrery source of this workspace'), report: z.string().min(1).describe("A report's key"), set: z.string().min(1).describe('The data set its newest edition kept') }).strict(),
+  z.object({ source: z.string().regex(SLUG, 'a source slug').describe('Any source of this workspace'), type: z.string().min(1).describe('The type of the entities it observed; one row each'), columns: z.array(z.string().min(1)).optional().describe('The facts kept as columns, after the name; default every fact') }).strict(),
+  z.object({ file: z.string().min(1).describe('A JSON file beside the document: a list of rows, or { columns, rows }') }).strict(),
+]);
+export type DeckData = z.output<typeof DeckDataSchema>;
+
 export const DeckViewSchema = viewBase
   .extend({
     kind: z.literal('deck'),
     file: z.string().optional().describe('The slides as a Markdown file, a path relative to the document; one slide per ## section'),
     text: z.string().optional().describe('The slides as Markdown written here, for a short deck; use file for a long one'),
     style: z.string().optional().describe('The style the slides are drawn in, by name, or name@edition to pin one; none for the plain house look'),
+    data: z.record(z.string().regex(/^[a-z][a-z0-9_]*$/, 'a data set name: lowercase letters, digits, and _'), DeckDataSchema).optional().describe("The data sets the slides' stats, chart, and table blocks read by name (VAN-3035)"),
   })
   .strict();
 

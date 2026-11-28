@@ -1,0 +1,16 @@
+{
+  "columns": [
+    { "id": "day", "title": "Day" },
+    { "id": "orders", "title": "Orders" },
+    { "id": "paid", "title": "Paid on the first try", "unit": "%", "decimals": 1 }
+  ],
+  "rows": [
+    ["Mon", 1240, 99.8],
+    ["Tue", 1310, 99.9],
+    ["Wed", 1190, 99.7],
+    ["Thu", 1420, 99.9],
+    ["Fri", 1680, 99.6],
+    ["Sat", 2010, 99.8],
+    ["Sun", 1870, 99.9]
+  ]
+}

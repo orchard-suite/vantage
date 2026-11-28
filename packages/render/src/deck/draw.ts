@@ -41,6 +41,10 @@ function drawItem(it: SlideItem, theme: Theme, figure: FigureDraw, key: string, 
       return logo ? `<image x="${r(it.x)}" y="${r(it.y)}" width="${r(it.w)}" height="${r(it.h)}" href="${esc(logo)}" preserveAspectRatio="xMidYMid meet"/>` : '';
     case 'cell':
       return `<rect x="${r(it.x)}" y="${r(it.y)}" width="${r(it.w)}" height="${r(it.h)}" fill="${it.head ? theme.headFill : 'none'}" stroke="${theme.rule}"/>`;
+    case 'bar':
+      return `<rect x="${r(it.x)}" y="${r(it.y)}" width="${r(it.w)}" height="${r(it.h)}" fill="${tone(theme, it.tone)}"/>`;
+    case 'line':
+      return `<polyline points="${it.points.map((p) => `${r(p.x)},${r(p.y)}`).join(' ')}" fill="none" stroke="${tone(theme, it.tone)}" stroke-width="${S.chartStroke}" stroke-linejoin="round" stroke-linecap="round"/>`;
     case 'figure': {
       const drawn = figure(it.figure);
       if (!drawn) return `<rect x="${r(it.x)}" y="${r(it.y)}" width="${r(it.w)}" height="${r(it.h)}" fill="none" stroke="${theme.rule}" stroke-dasharray="8 8"/>`;

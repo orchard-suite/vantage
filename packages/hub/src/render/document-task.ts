@@ -151,7 +151,7 @@ function prepare(input: DocumentInput): Prepared {
 function drawing(input: DocumentInput, model: Model, digest: string) {
   const theme = model.theme === 'dark' ? 'dark' : 'light';
   const res = resourcesFrom(model, input.resources);
-  const digests = new ViewDigests(model, { shared: JSON.stringify([RENDERER, theme, input.resources.key, input.thresholdDays]), document: digest, thresholdDays: input.thresholdDays, now: new Date(input.now), file: (path) => input.resources.files[path] });
+  const digests = new ViewDigests(model, { shared: JSON.stringify([RENDERER, theme, input.resources.key, input.thresholdDays]), document: digest, thresholdDays: input.thresholdDays, now: new Date(input.now), file: (path) => input.resources.files[path], ...(input.resources.data ? { data: input.resources.data } : {}) });
   return { theme, res, digests } as const;
 }
 

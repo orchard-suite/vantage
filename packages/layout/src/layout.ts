@@ -6,7 +6,7 @@ import { layoutFlowView } from './flowchart.ts';
 import { layoutPageView } from './page.ts';
 import { layoutTimelineView } from './timeline.ts';
 import { DEFAULT_STYLE, type LayoutStyle } from './style.ts';
-import type { Layout } from './types.ts';
+import type { Extra, Layout } from './types.ts';
 import { measureQuality } from './metrics.ts';
 
 /** Centres of boxes in a view laid out earlier; a later view keeps shared nodes in the same order when nothing else decides. */
@@ -19,6 +19,34 @@ export function anchorsOf(layout: Layout): Anchors {
 /** Carries a view's open item opt-in to the renderer; it moves nothing. */
 function withOpenItems(l: Layout, on: boolean | undefined): Layout {
   return on ? { ...l, openItems: true } : l;
+}
+
+/**
+ * A layout's drawing alone: what is written under it (its annotations, its
+ * step sentences, its legend) left off, as a slide shows a view. A layout
+ * with nothing under it is itself.
+ */
+export function figureOf(layout: Layout): Layout {
+  const foot = layout.figureHeight;
+  if (foot === undefined) return layout;
+  const top = (e: Extra): number => {
+    switch (e.kind) {
+      case 'text':
+        return e.text.y;
+      case 'line':
+        return Math.min(e.from.y, e.to.y);
+      case 'badge':
+        return e.at.y;
+      case 'message':
+        return Math.min(e.from.y, e.to.y);
+      case 'lifeline':
+        return e.y0;
+      default:
+        return e.rect.y;
+    }
+  };
+  const { figureHeight: _f, ...rest } = layout;
+  return { ...rest, height: foot, extras: (layout.extras ?? []).filter((e) => top(e) < foot) };
 }
 
 /** Layouts already made for a view object and a style, with no anchors: layout is pure, so a page and the view it embeds share one. */
