@@ -98,7 +98,7 @@ describe('roadmap items work out their state from proof', () => {
     const doc = (await t.ctx.db.query<{ id: string; org_id: string }>("select id, org_id from documents where slug = 'shop'"))[0]!;
     const report = async (items: unknown[]) => {
       await t.ctx.db.query("insert into drift_reports (org_id, document_id, version_id, report, counts) select $1, $2, head_version_id, $3, '{}' from documents where id = $2 on conflict (document_id) do update set report = excluded.report, updated_at = now()", [doc.org_id, doc.id, JSON.stringify({ items, counts: {} })]);
-      return reworkDocument(t.ctx.db, doc.org_id, doc.id);
+      return reworkDocument(t.ctx, doc.org_id, doc.id);
     };
     expect(await report([{ kind: 'declared-not-observed', nodeId: 'cache', bind: 'kubectl:deployment:shop/cache' }])).toEqual([]);
     expect(await stateOf(s, 'PLAN-1')).toBe('planned');
@@ -161,9 +161,9 @@ describe('roadmap items work out their state from proof', () => {
     expect((await link(t.ctx, p, 'PLAN-1', { rel: 'proof', target: `ticket:${ws.slug}/nojira#OPS-99` }, 'l2').catch((e: Error) => e))).toBeInstanceOf(Error);
     await t.ctx.db.query("delete from observed_items where source_id = 'src1'");
     // Gone from what is open, but not read since the link: nothing says it closed yet.
-    expect(await reworkSource(t.ctx.db, wsId.org_id, 'src1')).toEqual([]);
+    expect(await reworkSource(t.ctx, wsId.org_id, 'src1')).toEqual([]);
     await t.ctx.db.query("insert into source_runs (id, org_id, source_id, trigger, status, started_at, finished_at) values ('run1', $1, 'src1', 'push', 'ok', now(), now() + interval '1 second')", [wsId.org_id]);
-    expect(await reworkSource(t.ctx.db, wsId.org_id, 'src1')).toEqual(['PLAN-1']);
+    expect(await reworkSource(t.ctx, wsId.org_id, 'src1')).toEqual(['PLAN-1']);
     expect(await stateOf(s, 'PLAN-1')).toBe('shipped');
   });
 });

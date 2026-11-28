@@ -1607,8 +1607,10 @@ views: []
   handed to their agents, a move that waits for them (a review, an
   approval, a role), a question asked of them, a question they asked
   answered, a mention in a note, due soon, overdue, a run whose claim
-  lapsed before it finished, and, to a delegation's grantor, an agent's
-  act its policy refused. Each notice carries a short text and a
+  lapsed before it finished, a move the hub made on the item's proof
+  (it shipped, started, or reopened: to its owner, holders, and
+  watchers), and, to a delegation's grantor, an agent's act its policy
+  refused. Each notice carries a short text and a
   link to the item. It never goes to the person who made the event; an
   agent's event goes to its person, who did not make it. Due soon and
   overdue are found once a day in the hub's time zone and on any change
@@ -1739,8 +1741,8 @@ views:
   the item after the placed ones there. On the board a person drags a
   card, or uses its Up and Down buttons, which call the same put.
 - `{"item": "SW-12", "watch": true}` watches the item for your person:
-  they hear its questions, its answers, its due dates, and a lapsed run
-  without holding it. `"watch": false` stops. A watch is an event on the
+  they hear its questions, its answers, its due dates, a lapsed run, and
+  a move its proof made, without holding it. `"watch": false` stops. A watch is an event on the
   item, like a hold, and anyone who may see the item may watch it. The
   card lists its `watchers`. Over HTTP it is `POST /items/SW-12/hold`
   with `{"watch": true}`, and `release` with the same to stop.

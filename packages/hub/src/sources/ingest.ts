@@ -43,7 +43,7 @@ export async function ingestBatch(ctx: AppContext, input: IngestInput): Promise<
   if (input.batch.changes?.length) {
     await keepHistory(ctx, source.org_id, source.slug, input.batch.observed, input.batch.changes);
     // A commit's Work trailers link it to its items as proof (VAN-3026); a key no item has is this run's warning.
-    const commits = await linkCommits(ctx.db, source.org_id, input.batch.changes, input.batch.observed);
+    const commits = await linkCommits(ctx, source.org_id, input.batch.changes, input.batch.observed);
     warnings.push(...commits.unknown);
     if (commits.linked.length || commits.unknown.length) log.info('ingest.commits.linked', { linked: commits.linked.length, unknown: commits.unknown.length, moved: commits.moved });
   }
@@ -94,7 +94,7 @@ export async function ingestBatch(ctx: AppContext, input: IngestInput): Promise<
   // The organization's scope tree may come from this connector: its copy follows what was just stored.
   if (batch.entities.length) await fillFromCatalog(ctx, source.org_id, source).catch((err: unknown) => log.warn('ingest.scopes.failed', { error: (err as Error).message }));
   // A ticket this connector reads may be a roadmap item's proof: the item moves when the ticket opens or closes.
-  const reworked = await reworkSource(ctx.db, source.org_id, source.id);
+  const reworked = await reworkSource(ctx, source.org_id, source.id);
   if (reworked.length) log.info('ingest.items.reworked', { items: reworked });
   log.info('ingest.end', { runId, modelVersion, ...counts, warnings: warnings.length, overlayJobs: overlayJobs.length });
   return { runId, counts, warnings, modelVersion, overlayJobs };

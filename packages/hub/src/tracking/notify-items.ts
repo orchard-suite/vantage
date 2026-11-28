@@ -28,6 +28,8 @@ export interface Appended {
   readonly before: ItemState | undefined;
   readonly after: ItemState;
   readonly data: EventData;
+  /** Who made it when it was not the write's own caller: the hub, moving an item on its proof. */
+  readonly actor?: Actor;
 }
 
 /** The people in each team, by team id. */
@@ -81,8 +83,10 @@ export async function sendNotices(ctx: AppContext, item: Pick<ItemState, 'orgId'
 export async function noticeWrite(ctx: AppContext, actor: Actor, appended: readonly Appended[]): Promise<Promise<void>[]> {
   const deliveries: Promise<void>[] = [];
   try {
-    const label = await actorLabel(ctx.db, actor);
+    const labels = new Map<Actor, string>();
     for (const a of appended) {
+      const by = a.actor ?? actor;
+      const label = labels.get(by) ?? labels.set(by, await actorLabel(ctx.db, by)).get(by)!;
       const kind = await kindById(ctx.db, a.after.kindId);
       if (!kind) continue;
       const def = kind.definition;
@@ -91,7 +95,7 @@ export async function noticeWrite(ctx: AppContext, actor: Actor, appended: reado
       const note = a.data.type === 'noted' ? a.data.text : a.data.type === 'moved' ? (a.data.note ?? '') : '';
       const mentioned = note ? await mentionedIn(ctx.db, a.after.orgId, a.after.workspaceId, note) : [];
       const askedBy = a.data.type === 'moved' && !a.data.question ? (await maybe<{ actor_id: string | null }>(ctx.db, "select actor_id from item_events where item_id = $1 and type = 'moved' and data ? 'question' order by position desc limit 1", [a.after.id]))?.actor_id ?? null : null;
-      const notices = noticesOf({ def, before: a.before, after: a.after, data: a.data, members, teams, actor: { userId: actor.userId, person: actor.kind === 'person', label }, askedBy, mentioned, today: dayOf(), soonDays: ctx.config.DUE_SOON_DAYS });
+      const notices = noticesOf({ def, before: a.before, after: a.after, data: a.data, members, teams, actor: { userId: by.userId, person: by.kind === 'person', hub: by.kind === 'system', label }, askedBy, mentioned, today: dayOf(), soonDays: ctx.config.DUE_SOON_DAYS });
       deliveries.push(...(await sendNotices(ctx, a.after, notices)));
     }
   } catch (err) {

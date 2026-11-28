@@ -12,7 +12,8 @@
  * A render reads the document's last render as a cache: unchanged views are
  * taken as they were, and their rows name the entries already stored.
  */
-import { boxDependents, rework, reworkDocument } from '../tracking/worked.ts';
+import { boxDependents, rework, reworkDocument, tellReworked } from '../tracking/worked.ts';
+import type { Appended } from '../tracking/notify-items.ts';
 import { lockFeed } from '../tracking/store.ts';
 import { bindsOf, freshness, itemsNeeded, observedNeeded, type Drift, type ObservedItem, type ObservedModel } from '@vantage/connectors';
 import { documentsOf, loadStored, searchText } from '../documents/model.ts';
@@ -132,7 +133,7 @@ interface Written {
   readonly contentType: string;
 }
 
-async function storeDrift(ctx: AppContext, doc: DocumentRow, version: VersionRow, report: Drift, tx: Db = ctx.db): Promise<boolean> {
+async function storeDrift(ctx: AppContext, doc: DocumentRow, version: VersionRow, report: Drift, tx: Db = ctx.db, told: Appended[] = []): Promise<boolean> {
   const previous = await maybe<{ items: unknown }>(tx, "select report->'items' as items from drift_reports where document_id = $1", [doc.id]);
   const changed = JSON.stringify(previous?.items ?? []) !== JSON.stringify(report.items);
   await tx.query(
@@ -142,17 +143,18 @@ async function storeDrift(ctx: AppContext, doc: DocumentRow, version: VersionRow
   );
   // What a box saw may be a roadmap item's proof; the hub moves the item in the same transaction as the report.
   if (changed) {
-    const moved = tx === ctx.db ? await reworkDocument(ctx.db, version.org_id, doc.id) : await reworkInTx(tx, version.org_id, doc.id);
+    // A move made in the caller's transaction is told once that commits; one made alone is told at once.
+    const moved = tx === ctx.db ? await reworkDocument(ctx, version.org_id, doc.id) : await reworkInTx(tx, version.org_id, doc.id, told);
     if (moved.length) ctx.log.info('items.reworked', { documentId: doc.id, items: moved });
   }
   return changed;
 }
 
-async function reworkInTx(tx: Db, orgId: string, documentId: string): Promise<string[]> {
+async function reworkInTx(tx: Db, orgId: string, documentId: string, told: Appended[]): Promise<string[]> {
   const ids = await boxDependents(tx, documentId);
   if (!ids.length) return [];
   await lockFeed(tx, orgId);
-  return rework(tx, orgId, ids);
+  return rework(tx, orgId, ids, told);
 }
 
 /** The last render of a document that kept its views, with its files by view and kind: what the next render reuses. */
@@ -300,6 +302,7 @@ async function storeRender(ctx: AppContext, doc: DocumentRow, version: VersionRo
   let old: { blob_key: string }[] = [];
   let driftChanged = false;
   const rowsStarted = Date.now();
+  const told: Appended[] = [];
   await ctx.db.transaction(async (tx) => {
     // Two renders of one version (a save and an overlay) replace its rows one after the other.
     await tx.query('select pg_advisory_xact_lock(hashtext($1))', [`vantage.artifacts.${version.hash}`]);
@@ -317,8 +320,9 @@ async function storeRender(ctx: AppContext, doc: DocumentRow, version: VersionRo
       [version.hash, renderId, out.digest, out.kind === 'rendered' ? JSON.stringify(views) : null, RENDERER],
     );
     await tx.query('update versions set scores = $2 where hash = $1', [version.hash, JSON.stringify(scores)]);
-    driftChanged = await storeDrift(ctx, doc, version, out.drift, tx);
+    driftChanged = await storeDrift(ctx, doc, version, out.drift, tx, told);
   });
+  await tellReworked(ctx, told);
   // Old files go a while after the new rows are in: a reader that found the old rows a moment
   // ago, or on a replica a moment behind, still finds its files.
   const keep = new Set(written.map((w) => w.key));

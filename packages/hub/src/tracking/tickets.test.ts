@@ -32,7 +32,7 @@ async function seeded() {
     for (const [key, status] of Object.entries(open)) await t.ctx.db.query("insert into observed_items (source_id, key, data, observed) values ('yt1', $1, $2, $3)", [`youtrack:${key}@ticket=${key}`, JSON.stringify({ id: key, status }), new Date().toISOString()]);
     run++;
     await t.ctx.db.query("insert into source_runs (id, org_id, source_id, trigger, status, started_at, finished_at) values ($1, $2, 'yt1', 'push', 'ok', now(), now() + interval '1 second')", [`run${run}`, w.org_id]);
-    return reworkSource(t.ctx.db, w.org_id, 'yt1');
+    return reworkSource(t.ctx, w.org_id, 'yt1');
   };
   const queued = async () => (await queue(t.ctx, me.principal)).cards.map((c) => c.key);
   return { t, p: me.principal, ws, read, queued };

@@ -155,7 +155,7 @@ async function written(c: Commit, itemId: string | undefined, act: Parameters<ty
       if ((e.data.type === 'linked' || e.data.type === 'unlinked') && (e.data.rel === 'part-of' || e.data.rel === 'toward')) touched.add(e.data.target);
     }
     // A worked item moves with its proof, in this same transaction: the item itself, its parent, and whatever names it as proof.
-    const moved = await rework(tx, c.p.orgId, [...touched, ...(await dependents(tx, [...touched]))]);
+    const moved = await rework(tx, c.p.orgId, [...touched, ...(await dependents(tx, [...touched]))], appended);
     // An insight that an item came from, or that links what it became, is acted on (VAN-3032).
     const acted = await actOnInsights(tx, c.p.orgId, out.events);
     const line = `${out.line}${moved.length ? `; by its proof, ${moved.join(', ')} moved` : ''}${acted.length ? `; ${acted.join(', ')} acted on` : ''}`;

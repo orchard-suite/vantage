@@ -51,6 +51,7 @@ export const KIND_WORDS: Readonly<Record<NotificationKind, string>> = {
   lapsed: "A run's claim on an item lapsed before it finished",
   refused: 'An agent tried an act your standing delegation does not let it take alone',
   insight: 'The hub found something in a scope you answer for',
+  proof: "An item you own, hold, or watch moved by its proof: it shipped or reopened",
 };
 
 export const NotificationSettingsSchema = z

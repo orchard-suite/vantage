@@ -4,16 +4,19 @@
  * an item is linked to it as proof, once, by a `linked` event the hub
  * makes. A key no item has is answered as a warning for the connector's
  * run, never guessed. The items linked, and what names them as proof or
- * holds them as parts, are worked out again in the same transaction.
+ * holds them as parts, are worked out again in the same transaction, and
+ * the people each move names are told once it commits.
  */
 import type { Changes } from '@vantage/connectors';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { membersOf, namedBy } from './gate.ts';
 import type { KindRow } from './kinds.ts';
-import { append, lockFeed, stateById, type Actor } from './store.ts';
+import { append, HUB, lockFeed, stateById } from './store.ts';
+import type { AppContext } from '../context.ts';
+import type { Appended } from './notify-items.ts';
 import { commitPrefix, commitTarget, type CommitProof } from './commit-target.ts';
-import { dependents, rework } from './worked.ts';
+import { dependents, rework, tellReworked } from './worked.ts';
 
 export interface CommitLinks {
   /** One line per link made: the item and the commit. */
@@ -24,9 +27,8 @@ export interface CommitLinks {
   readonly moved: string[];
 }
 
-const HUB: Actor = { userId: null, kind: 'system', agentId: null, surface: 'system' };
-
-export async function linkCommits(db: Db, orgId: string, changes: readonly Changes[], observed: string): Promise<CommitLinks> {
+export async function linkCommits(ctx: AppContext, orgId: string, changes: readonly Changes[], observed: string): Promise<CommitLinks> {
+  const db = ctx.db;
   const wanted = new Map<string, CommitProof[]>();
   for (const c of changes) {
     for (const commit of c.commits) {
@@ -40,7 +42,8 @@ export async function linkCommits(db: Db, orgId: string, changes: readonly Chang
   if (!wanted.size) return { linked: [], unknown: [], moved: [] };
   const found = new Map((await db.query<{ id: string; key: string }>('select id, key from items where org_id = $1 and key = any($2::text[])', [orgId, [...wanted.keys()]])).map((r) => [r.key, r.id]));
   const unknown = [...wanted].filter(([key]) => !found.has(key)).flatMap(([key, list]) => list.map((c) => `commit ${c.repository}@${c.sha.slice(0, 8)} names ${key}, which no item has`));
-  return db.transaction(async (tx) => {
+  const told: Appended[] = [];
+  const out = await db.transaction(async (tx) => {
     await lockFeed(tx, orgId);
     const linked: string[] = [];
     const touched: string[] = [];
@@ -60,7 +63,9 @@ export async function linkCommits(db: Db, orgId: string, changes: readonly Chang
         if (!touched.includes(id)) touched.push(id);
       }
     }
-    const moved = touched.length ? await rework(tx, orgId, [...touched, ...(await dependents(tx, touched))]) : [];
+    const moved = touched.length ? await rework(tx, orgId, [...touched, ...(await dependents(tx, touched))], told) : [];
     return { linked, unknown, moved };
   });
+  await tellReworked(ctx, told);
+  return out;
 }

@@ -1113,7 +1113,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   `<@email>`, a person who may read the workspace), due soon and overdue
   (the owner, the holders, and the watchers), and a run whose claim
   lapsed before it finished (the claim's person, the owner, and the
-  watchers). None goes to the person who made the event; an agent's event
+  watchers), and a move the hub made on the item's proof, when it landed
+  or reopened (the owner, the holders, and the watchers, beside anyone a
+  move out of the new state waits for), told once the transaction that
+  moved it commits, from a write, a commit, a connector run, a drift
+  report, or the nightly review alike. None goes to the person who made the event; an agent's event
   goes to its person. A watch is an event like a hold: `watched` and
   `unwatched`, through hold and release. Due soon and overdue are found
   by a daily job at `DUE_NOTICE_CRON` (default 07:00) in the hub's time

@@ -13,7 +13,7 @@ import { dueOf } from './due.ts';
 import type { EventData, ItemState, Owner } from './state.ts';
 
 /** The kinds of notification an item event makes. A mention in a note shares its kind with a mention in a comment. */
-export const ITEM_NOTICE_KINDS = ['assigned', 'delegated', 'waiting', 'question', 'answered', 'mention', 'due-soon', 'overdue', 'lapsed', 'refused', 'insight'] as const;
+export const ITEM_NOTICE_KINDS = ['assigned', 'delegated', 'waiting', 'question', 'answered', 'mention', 'due-soon', 'overdue', 'lapsed', 'refused', 'insight', 'proof'] as const;
 export type ItemNoticeKind = (typeof ITEM_NOTICE_KINDS)[number];
 
 export interface Notice {
@@ -36,8 +36,8 @@ export interface NoticeInput {
   readonly members: Members;
   /** The people in each team the item or its roles name, by team id. */
   readonly teams: ReadonlyMap<string, readonly string[]>;
-  /** Who made the event: their person, and whether they made it themselves or an agent did for them. */
-  readonly actor: { readonly userId: string | null; readonly person: boolean; readonly label: string };
+  /** Who made the event: their person, whether they made it themselves or an agent did for them, and whether the hub made it on the item's proof. */
+  readonly actor: { readonly userId: string | null; readonly person: boolean; readonly hub?: boolean; readonly label: string };
   /** For a move out of a state that waits: the person whose run asked the question it answers. */
   readonly askedBy?: string | null;
   /** The people the event's note mentions, by user id. */
@@ -184,8 +184,17 @@ function eventNotices(input: NoticeInput): Notice[] {
         out.push({ kind: 'question', to: [...(answerer.length ? answerer : after.askerId ? [after.askerId] : []), ...after.watchers], title: `${by} asks you on ${k}: ${title}`, text: clip(data.note ?? 'A question waits for your answer on the item.') });
       } else if (before && waits(data.from)) {
         if (input.askedBy) out.push({ kind: 'answered', to: [input.askedBy, ...after.watchers], title: `${by} answered on ${k}: ${title}`, text: clip(data.note ?? `${k} moved on to ${stateOf(def, data.to)?.text ?? data.to}.`) });
+      } else if (actor.hub) {
+        // Nobody made a move the proof made, so the people the item names hear it as news (VAN-3009), beside any move it now waits for.
+        const into = stateOf(def, data.to)?.text ?? data.to;
+        const waits = waiting('moved it to', data.note);
+        const told = new Set(waits.flatMap((w) => w.to));
+        const reopened = before && before.class === 'done' && after.class !== 'done';
+        const proofOf = /\(([^)]*)\)$/.exec(data.note ?? '');
+        out.push({ kind: 'proof', to: [...ownerPeople(after.owner, teams), ...after.holders, ...after.watchers].filter((u) => !told.has(u)), title: reopened ? `${k} reopened by its proof: ${title}` : `${k} moved to ${into} by its proof: ${title}`, text: clip(`Its proof moved it from ${stateOf(def, data.from)?.text ?? data.from} to ${into}${proofOf ? `, on ${proofOf[1]}` : ''}.`) });
+        out.push(...waits);
       } else out.push(...waiting('moved it to', data.note));
-      if (data.note) mention(data.note);
+      if (data.note && !actor.hub) mention(data.note);
       break;
     }
   }

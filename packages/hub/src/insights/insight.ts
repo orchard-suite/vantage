@@ -12,13 +12,10 @@ import type { Principal } from '../auth/principal.ts';
 import { reachOf, visibleWhere } from '../tracking/access.ts';
 import { classOf, kindById, rootOf, type KindDef } from '../tracking/kinds.ts';
 import { membersOf, namedBy } from '../tracking/gate.ts';
-import { append, stateById, type Actor } from '../tracking/store.ts';
+import { append, HUB, stateById } from '../tracking/store.ts';
 import { scopeSql } from '../tracking/owner.ts';
 import type { EventData, ItemState } from '../tracking/state.ts';
 import { dayOf } from '../day.ts';
-
-/** The hub, as the actor of what it does to insights. */
-export const HUB: Actor = { userId: null, kind: 'system', agentId: null, surface: 'system' };
 
 export function isInsight(def: Pick<KindDef, 'base' | 'root'>): boolean {
   return rootOf(def) === 'insight';

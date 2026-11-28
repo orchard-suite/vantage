@@ -7,7 +7,8 @@
  * under way, but never finish it alone.
  * Done lands only on proof a machine read. Every worked move is an event
  * like any other, made by the hub in the same transaction as the change
- * that caused it.
+ * that caused it, and once that commits the people the item names are
+ * told, as they are of any move (VAN-6001).
  */
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
@@ -15,7 +16,9 @@ import { loadStored } from '../documents/model.ts';
 import type { ImportMap } from '../documents/model.ts';
 import { classOf, type KindDef, type KindRow } from './kinds.ts';
 import { membersOf, namedBy } from './gate.ts';
-import { append, lockFeed, stateById } from './store.ts';
+import { append, HUB, lockFeed, stateById } from './store.ts';
+import { noticeWrite, type Appended } from './notify-items.ts';
+import type { AppContext } from '../context.ts';
 import type { ItemState } from './state.ts';
 import { isCommitTarget, parseCommitTarget, type CommitProof } from './commit-target.ts';
 import { parseTicket, ticketState } from './tickets.ts';
@@ -113,10 +116,11 @@ export function provenPath(def: KindDef, from: string, want: ItemState['class'])
 
 /**
  * Moves each worked item the proof has moved, by the hub, inside the
- * caller's transaction. Each step is a `moved` event that names the proof.
+ * caller's transaction. Each step is a `moved` event that names the proof,
+ * kept in `told` for the caller to tell once its transaction commits.
  * Answers the keys it moved.
  */
-export async function rework(tx: Db, orgId: string, itemIds: Iterable<string>): Promise<string[]> {
+export async function rework(tx: Db, orgId: string, itemIds: Iterable<string>, told: Appended[]): Promise<string[]> {
   const moved: string[] = [];
   for (const id of new Set(itemIds)) {
     let s = await stateById(tx, id, true);
@@ -132,7 +136,10 @@ export async function rework(tx: Db, orgId: string, itemIds: Iterable<string>): 
     const members = await membersOf(tx, orgId, def);
     const summary = `${proof.items.length} item${proof.items.length === 1 ? '' : 's'}, ${proof.boxes.length} box${proof.boxes.length === 1 ? '' : 'es'}${proof.commits.length ? `, ${proof.commits.length} commit${proof.commits.length === 1 ? '' : 's'}` : ''}`;
     for (const to of path) {
-      s = await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'moved', from: s.state, to, class: classOf(def, to)!, note: `worked out from its proof (${summary})` }, actor: { userId: null, kind: 'system', agentId: null, surface: 'system' }, key: undefined, answer: `${s.key} moved ${s.state} → ${to} by its proof`, named: (x) => namedBy(def, x, members) });
+      const before = s;
+      const data = { type: 'moved', from: s.state, to, class: classOf(def, to)!, note: `worked out from its proof (${summary})` } as const;
+      s = await append(tx, { orgId, itemId: s.id, before: s, data, actor: HUB, key: undefined, answer: `${s.key} moved ${s.state} → ${to} by its proof`, named: (x) => namedBy(def, x, members) });
+      told.push({ before, after: s, data, actor: HUB });
     }
     moved.push(s.key);
   }
@@ -154,32 +161,35 @@ export async function boxDependents(tx: Db, documentId: string): Promise<string[
   return (await tx.query<{ item_id: string }>("select item_id from item_links where rel = 'proof' and target like $1", [`${documentId}#%`])).map((r) => r.item_id);
 }
 
-/** After a connector run changed what a document's boxes saw: moves the worked items that name one of them as proof. */
-export async function reworkDocument(db: Db, orgId: string, documentId: string): Promise<string[]> {
-  return db.transaction(async (tx) => {
-    const ids = await boxDependents(tx, documentId);
-    if (!ids.length) return [];
+/** Tells the people each worked move names, once the transaction that made it has committed; telling never fails what moved. */
+export async function tellReworked(ctx: AppContext, told: readonly Appended[]): Promise<void> {
+  if (told.length) await noticeWrite(ctx, HUB, told);
+}
+
+/** Works out these items again in a transaction of their own, then tells the people each move names. */
+async function reworkAlone(ctx: AppContext, orgId: string, ids: (tx: Db) => Promise<string[]>): Promise<string[]> {
+  const told: Appended[] = [];
+  const moved = await ctx.db.transaction(async (tx) => {
+    const which = await ids(tx);
+    if (!which.length) return [];
     await lockFeed(tx, orgId);
-    return rework(tx, orgId, ids);
+    return rework(tx, orgId, which, told);
   });
+  await tellReworked(ctx, told);
+  return moved;
+}
+
+/** After a connector run changed what a document's boxes saw: moves the worked items that name one of them as proof. */
+export async function reworkDocument(ctx: AppContext, orgId: string, documentId: string): Promise<string[]> {
+  return reworkAlone(ctx, orgId, (tx) => boxDependents(tx, documentId));
 }
 
 /** The nightly review's pass: every worked item in a workspace, worked out again from its proof. */
-export async function reworkWorkspace(db: Db, orgId: string, workspaceId: string): Promise<string[]> {
-  const ids = (await db.query<{ id: string }>("select i.id from items i where i.workspace_id = $1 and i.class <> 'parked'", [workspaceId])).map((r) => r.id);
-  if (!ids.length) return [];
-  return db.transaction(async (tx) => {
-    await lockFeed(tx, orgId);
-    return rework(tx, orgId, ids);
-  });
+export async function reworkWorkspace(ctx: AppContext, orgId: string, workspaceId: string): Promise<string[]> {
+  return reworkAlone(ctx, orgId, async (tx) => (await tx.query<{ id: string }>("select i.id from items i where i.workspace_id = $1 and i.class <> 'parked'", [workspaceId])).map((r) => r.id));
 }
 
 /** After a connector run: moves the worked items that name one of its tickets as proof. */
-export async function reworkSource(db: Db, orgId: string, sourceId: string): Promise<string[]> {
-  const ids = (await db.query<{ item_id: string }>("select item_id from item_links where rel = 'proof' and target like $1", [`ticket:${sourceId}:%`])).map((r) => r.item_id);
-  if (!ids.length) return [];
-  return db.transaction(async (tx) => {
-    await lockFeed(tx, orgId);
-    return rework(tx, orgId, ids);
-  });
+export async function reworkSource(ctx: AppContext, orgId: string, sourceId: string): Promise<string[]> {
+  return reworkAlone(ctx, orgId, async (tx) => (await tx.query<{ item_id: string }>("select item_id from item_links where rel = 'proof' and target like $1", [`ticket:${sourceId}:%`])).map((r) => r.item_id));
 }

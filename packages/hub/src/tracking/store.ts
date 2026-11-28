@@ -24,6 +24,9 @@ export interface Actor {
   readonly surface: Surface | `${Surface}:${string}` | `app:${string}`;
 }
 
+/** The hub itself, when it moves an item on its proof or acts on what an item became. */
+export const HUB: Actor = { userId: null, kind: 'system', agentId: null, surface: 'system' };
+
 /** Who an item names besides its workspace's members: a person or a team, and why. */
 export interface Named {
   readonly kind: 'user' | 'team';
@@ -158,7 +161,8 @@ export async function append(tx: Db, input: AppendInput): Promise<ItemState> {
   const event: ItemEvent = { position: Number(row.position), id, itemId: input.itemId, at: iso(row.at), data: input.data };
   const after = fold(input.before, event, input.orgId);
   await writeState(tx, after, input.before === undefined);
-  await writeNamed(tx, after.id, input.named(after));
+  const named = input.named(after);
+  await writeNamed(tx, after.id, named);
   return after;
 }
 
