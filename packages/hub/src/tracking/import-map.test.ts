@@ -51,6 +51,25 @@ describe('an import mapping', () => {
     expect(u).toEqual({ 'state PLAN': { Rollout: 1 }, 'Type (went to SW)': { Spike: 1 }, Priority: { Blocker: 1 }, 'fields with no mapping': { Component: 1 } });
   });
 
+  test('reads a number field as its decimal text for a scope map and a values map, and counts an unmatched number by its value', () => {
+    const m = parseMapping(`
+connector: youtrack
+state: State
+states: { SW: { New: open } }
+labels:
+  Program: { scope: { 727: program-727, "411": program-411 } }
+  Tier: { label: tier, values: { 1: gold, "2": silver } }
+  Points: { label: points }
+`);
+    const u: Unmapped = {};
+    const at = (program: number, tier: number) => placeTicket(m, ticket({ State: { type: 'choice', values: ['New'] }, Program: { type: 'number', value: program }, Tier: { type: 'number', value: tier }, Points: { type: 'number', value: 5 } }), 'SW', u);
+    expect(at(727, 1)).toMatchObject({ scope: { id: 'program-727', from: 'Program 727' }, labels: { tier: 'gold', points: 5 } });
+    expect(at(411, 2)).toMatchObject({ scope: { id: 'program-411', from: 'Program 411' }, labels: { tier: 'silver', points: 5 } });
+    expect(u).toEqual({});
+    expect(at(10, 3)).toMatchObject({ scope: undefined, labels: { points: 5 } });
+    expect(u).toEqual({ 'Program (scope)': { '10': 1 }, Tier: { '3': 1 } });
+  });
+
   test('maps people by login, then email, leaves out the system and anyone mapped to ~, and reads periods as trackers count them', () => {
     const m = parseMapping(MAPPING);
     expect(mappedPerson(m, { login: 'ada' })).toBe('ada@example.com');

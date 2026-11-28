@@ -2446,7 +2446,8 @@ team waits to move.
   knows: no assignee, one mapped to `~`, or one not found. `scope` holds
   a ticket whose scope field is empty, missing, or names no scope.
   Without them a ticket takes its kind's workspace scope, and its owner
-  is that scope's steward. A period counts a day as 8 hours and a week as 5 days. `sizes` gives
+  is that scope's steward. A number field matches a `scope` or `values`
+  map by its decimal text, so `727` and `"727"` are the same key. A period counts a day as 8 hours and a week as 5 days. `sizes` gives
   each choice the most it holds. People map by login, then by email; an
   account the tracker uses for its own changes is the system.
 - Each ticket becomes an item in the state the mapping names, made there

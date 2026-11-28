@@ -95,7 +95,17 @@ export interface Placed {
   readonly scope: { readonly id: string; readonly from: string } | undefined;
 }
 
-const first = (v: TicketValue | undefined): string | undefined => (v?.type === 'choice' ? v.values[0] : v?.type === 'text' ? v.value : undefined);
+/**
+ * The text a field's value is looked up by in a map: its first choice, its
+ * text, or a number as its decimal text, since a map's keys are text
+ * (`727` and `"727"` in YAML are the same key).
+ */
+function first(v: TicketValue | undefined): string | undefined {
+  if (v?.type === 'choice') return v.values[0];
+  if (v?.type === 'text') return v.value;
+  if (v?.type === 'number') return String(v.value);
+  return undefined;
+}
 
 /** The label value a field gives, or the reason it gives none. */
 function labelValue(map: z.output<typeof LabelMap>, v: TicketValue): LabelValue | { unmapped: string } {
@@ -107,7 +117,11 @@ function labelValue(map: z.output<typeof LabelMap>, v: TicketValue): LabelValue 
     return v.minutes / { minutes: 1, hours: 60, days: 480 }[map.unit ?? 'hours'];
   }
   if (v.type === 'date') return v.date;
-  if (v.type === 'number') return v.value;
+  if (v.type === 'number') {
+    if (!map.values) return v.value;
+    const text = String(v.value);
+    return map.values[text] ?? { unmapped: text };
+  }
   if (v.type === 'people') return { unmapped: 'a people field; name it as owner or holder' };
   const text = v.type === 'choice' ? v.values.join(', ') : v.value;
   if (!map.values) return text;
