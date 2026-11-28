@@ -1501,8 +1501,8 @@ views: []
   flat values the hub shows, sorts, and filters; a nested value or a
   document is never a label. A kind's labels and roles add to its base's;
   a label it names again takes the base label's place.
-- `base` is a kind the hub ships (`work-item`, `roadmap-item`, or
-  `milestone`), or another kind's prefix in any workspace you can read.
+- `base` is a kind the hub ships (`work-item`, `roadmap-item`,
+  `milestone`, or `proposal`), or another kind's prefix in any workspace you can read.
   An estate keeps one kind for many teams this way, and each team adds
   what it needs: `base: SW` takes SW's labels, roles, parts, and
   lifecycle, unless the file draws its own lifecycle. A chain of bases
@@ -1779,6 +1779,62 @@ policy of the acts it may take there alone.
   its header to `state: revoked` ends it at once; its other terms stay
   as granted, so a change is a new grant. `DELETE
   /api/v1/delegations/3` and the Account page's Revoke do the same.
+
+A change you may not make alone is a proposal: an item of a kind built
+on the shipped `proposal` (`kind: { prefix: PROP, name: Proposals, base:
+proposal }`). Filing and changing one is always open to you, under any
+policy.
+
+- Its body holds the changes in a `proposal` block, with a reason and
+  the addresses of the evidence:
+
+  ````markdown
+  ---
+  title: Move the cache work a week
+  ---
+
+  The cache work slipped, so the checkout milestone is at risk.
+
+  ```proposal
+  reason: The cache work slipped two weeks.
+  evidence: [PLAN-1#history, standard/payments@4]
+  changes:
+    - { id: c1, do: horizon, item: PLAN-2, to: now }
+    - { id: c2, do: label, item: PLAN-1, label: end, to: 2026-12-20 }
+    - { id: c3, do: create, kind: PLAN, title: Warm the cache, labels: { horizon: now }, parent: PLAN-1 }
+    - { id: c4, do: order, item: PLAN-2, place: first }
+    - { id: c5, do: link, item: PLAN-3, rel: waits-on, target: PLAN-1 }
+    - { id: c6, do: drop, item: PLAN-7, note: Nobody reads them. }
+  ```
+  ````
+
+  `do` is `create` (a new item: kind, title, labels, parent, body),
+  `label` (a label or a date; `to: null` takes it away), `horizon`,
+  `order` (`place` as in `vantage_item`), `link` (`remove: true` takes
+  one away), or `drop` (to the parked state its lifecycle's drop
+  reaches). Each change resolves against the plan when it is written,
+  and one that names nothing there, or a value its kind refuses, is
+  refused with its id.
+- It records the plan it was made against: each item it changes, at its
+  last event then. When one of them moves first (a change, a move, a
+  place, a link), the proposal is stale and is refused whole until it is
+  written again against the plan now.
+- `vantage_read PROP-3#diff` is the diff: each change beside the value
+  it replaces (`c2  PLAN-1 end: 2026-12-10 → 2026-12-20`), then each
+  milestone the changes reach whose risk they change, before and after
+  (`PLANM-1 Checkout ready: on track → at risk (PLAN-1: it ends
+  2026-12-20, after 2026-12-15)`), and whether it is stale. Its card
+  counts the changes. The item page shows the same, with a box per
+  change.
+- Its owner (the scope's steward, unless it names another) hears that it
+  waits for them, and answers it in one act: `{"item": "PROP-3",
+  "accept": true}`, or `"accept": ["c1", "c3"]` for some, or a move to
+  `declined` with a note. Over HTTP, `POST /items/PROP-3/move` with
+  `{"accept": true}`. Each accepted change lands as the ordinary event a
+  put, a link, or a move makes, on its own item, naming the proposal: its
+  history reads `ada@example.com accepting PROP-3: changed labels end`.
+  The person must write each item a change touches. An agent never
+  accepts or declines one.
 
 ### Roadmaps
 

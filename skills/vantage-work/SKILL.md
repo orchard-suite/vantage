@@ -94,7 +94,14 @@ A steward may give you a scope or a kind with a policy
   item's history, and your person reads what you did at
   `delegations/<n>#acts`.
 - A refusal that says `you may propose it` is not a dead end: propose
-  the change for the owner to accept. Never retry it another way.
+  the change for the owner to accept. Never retry it another way. A
+  proposal is a `vantage_write` to the workspace's proposal kind, its
+  changes in a `proposal` block with a reason and evidence
+  (`guide#delegations-and-proposals`). Gather a replan into one
+  proposal, so the owner reads it whole. Read `PROP-3#diff` to check it
+  says what you meant, and the milestones it puts at risk.
+- A proposal goes stale when an item it changes moves first. Write it
+  again against the plan now; the owner cannot accept a stale one.
 - Approving, accepting a proposal, granting an exception, and accepting
   a decision stay with people under any policy.
 

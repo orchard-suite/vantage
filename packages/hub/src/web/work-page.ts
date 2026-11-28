@@ -19,6 +19,7 @@ import { rollupText } from '../tracking/milestone.ts';
 import { board, duePill, itemUrl, timeline, WORK_VIEWS_CSS } from './work-views.ts';
 import { dueText, type DueFilter } from '../tracking/due.ts';
 import { bulkBar, filterForm, pickBox, WORK_BULK_CSS, type WorkFilters } from './work-bulk.ts';
+import { proposalSection } from './proposal-view.ts';
 
 /** How the tab shows the same items: a list, a board by horizon, or a timeline by promised date. */
 export type WorkLook = 'list' | 'board' | 'timeline';
@@ -112,6 +113,8 @@ export interface ItemPageModel {
   readonly lifecycleUrl?: string | undefined;
   /** The shipped kind whose lifecycle it follows, when it draws none of its own. */
   readonly shipped?: BaseKind | undefined;
+  /** For a proposal: whether a move to its accepted state is open to the reader. */
+  readonly accepts?: boolean;
 }
 
 /** The page body of one item; the route wraps it in the app frame. */
@@ -151,7 +154,8 @@ export function itemBody(ws: AccessibleWorkspace | undefined, wsName: string, m:
   const notes = m.notes.length ? m.notes.map((n) => `<div class="dec-alt">${bodyHtml(`${c.key}-n`, n, new Map())}</div>`).join('') : '<p class="none">No notes yet.</p>';
   const files = m.files.length ? `<ul class="dec-links">${m.files.map((f) => `<li><a href="${escapeHtml(api)}/files/${encodeURIComponent(f.id)}">${escapeHtml(f.name)}</a> <span class="caps">${f.size.toLocaleString('en-US')} bytes</span></li>`).join('')}</ul>` : '<p class="none">No files.</p>';
   const body = c.hasBody ? `<section class="work-body" aria-label="The work">${m.body.trim() ? bodyHtml(`${c.key}-b`, m.body, new Map()) : '<p class="none">No description yet.</p>'}</section>` : '';
-  return `<div class="dec-page">${head}${actions}<div class="dec-meta">${meta.join('')}</div><article class="dec-body">${body}<h2>Notes</h2>${noteForm}${notes}<h2>Links</h2>${list(m.links, 'No links.')}<h2>Files</h2>${files}<h2>History</h2>${list(m.history, 'Nothing yet.')}</article></div>`;
+  const proposal = c.proposal ? proposalSection(api, c.proposal, !!m.accepts) : '';
+  return `<div class="dec-page">${head}${actions}<div class="dec-meta">${meta.join('')}</div><article class="dec-body">${proposal}${body}<h2>Notes</h2>${noteForm}${notes}<h2>Links</h2>${list(m.links, 'No links.')}<h2>Files</h2>${files}<h2>History</h2>${list(m.history, 'Nothing yet.')}</article></div>`;
 }
 
 /** The page's one script: each move, hold, and note calls the API with one key per control until it fails, so a double click lands once, then shows the item as it stands. */
@@ -169,6 +173,7 @@ export const WORK_SCRIPT = `
     if (err) { err.textContent = j.message || j.error || 'That did not land; try again.'; err.hidden = false; }
   };
   for (const f of document.querySelectorAll('form.work-move')) f.addEventListener('submit', (e) => { e.preventDefault(); const note = f.querySelector('[name=note]')?.value; call(f, f.dataset.api, { to: f.dataset.to, ...(note ? { note } : {}) }); });
+  for (const f of document.querySelectorAll('form.work-accept')) f.addEventListener('submit', (e) => { e.preventDefault(); const ids = [...f.querySelectorAll('[name=change]:checked')].map((x) => x.value); if (!ids.length) return; call(f, f.dataset.api, { accept: ids.length === Number(f.dataset.total) ? true : ids }); });
   for (const f of document.querySelectorAll('form.work-note')) f.addEventListener('submit', (e) => { e.preventDefault(); call(f, f.dataset.api, { text: f.querySelector('[name=text]').value }); });
   for (const b of document.querySelectorAll('button[data-work]')) b.addEventListener('click', () => call(b, b.dataset.work, b.dataset.body ? JSON.parse(b.dataset.body) : { person: 'me' }));
 })();

@@ -7,7 +7,7 @@
 import { BUILT_IN_ROLES, type LifecycleMove } from '@vantage/model';
 import type { Db } from '../db/db.ts';
 import type { Role } from '../auth/principal.ts';
-import { stateOf, type KindDef } from './kinds.ts';
+import { rootOf, stateOf, type KindDef } from './kinds.ts';
 import type { EventData, ItemState } from './state.ts';
 import type { Named } from './store.ts';
 import { isOwner } from './owner.ts';
@@ -151,9 +151,9 @@ export type Act = PolicyAct | 'work' | 'edit' | 'people';
 
 const DAY = 86_400_000;
 
-/** The one act every change to an item of this kind is, for a kind whose items are that act's own; none for the shipped work and plan kinds. */
-function kindAct(_def: KindDef): Act | undefined {
-  return undefined;
+/** The one act every change to an item of this kind is, for a kind whose items are that act's own: a proposal is how an agent asks for the rest, so it is always open (VAN-3028). */
+function kindAct(def: KindDef): Act | undefined {
+  return rootOf(def) === 'proposal' ? 'work' : undefined;
 }
 
 /**
@@ -165,7 +165,7 @@ export function actsOf(def: KindDef, before: ItemState | undefined, d: EventData
   const own = kindAct(def);
   switch (d.type) {
     case 'created':
-      return [own === 'risk' ? 'risk' : caller.splits ? 'split' : 'file'];
+      return [own ?? (caller.splits ? 'split' : 'file')];
     case 'changed': {
       if (own) return [own];
       const out = new Set<Act>();
@@ -214,11 +214,11 @@ export function checkPolicy(acts: readonly Act[], s: Pick<Standing, 'number' | '
   for (const act of acts) {
     if (act === 'work') continue;
     if (act === 'people') return { ok: false, act, why: `that move is for people only: under ${under} an agent never approves, accepts a proposal, grants an exception, or accepts a decision; ask a person to make it` };
-    if (act === 'edit') return { ok: false, act, why: `no policy lets an agent change an item's title, body, owner, scope, or labels other than its dates and horizon alone; under ${under} you may propose it` };
-    if (!s.policy.includes(act)) return { ok: false, act, why: `the policy of ${under} does not let you ${ACT_WORDS[act]} alone (it lists ${s.policy.join(', ') || 'nothing'}); you may propose it` };
+    if (act === 'edit') return { ok: false, act, why: `no policy lets an agent change an item's title, body, owner, scope, or labels other than its dates and horizon alone; under ${under} you may propose it in a proposal (guide#delegations-and-proposals)` };
+    if (!s.policy.includes(act)) return { ok: false, act, why: `the policy of ${under} does not let you ${ACT_WORDS[act]} alone (it lists ${s.policy.join(', ') || 'nothing'}); you may propose it in a proposal (guide#delegations-and-proposals)` };
     if (act === 'close' && before) {
       const quiet = now - Date.parse(before.updatedAt) >= s.quietDays * DAY;
-      if (before.links.some((l) => l.rel === 'proof') || !quiet) return { ok: false, act, why: `under ${under} you close only an item with no proof and no change for ${s.quietDays} days, and ${before.key} ${quiet ? 'has proof' : `changed on ${before.updatedAt.slice(0, 10)}`}; you may propose it` };
+      if (before.links.some((l) => l.rel === 'proof') || !quiet) return { ok: false, act, why: `under ${under} you close only an item with no proof and no change for ${s.quietDays} days, and ${before.key} ${quiet ? 'has proof' : `changed on ${before.updatedAt.slice(0, 10)}`}; you may propose it in a proposal (guide#delegations-and-proposals)` };
     }
   }
   return { ok: true };

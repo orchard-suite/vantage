@@ -33,13 +33,14 @@ interface Action {
   readonly ask?: string | undefined;
   readonly delegate?: boolean | string | undefined;
   readonly watch?: boolean | undefined;
+  readonly accept?: true | string[] | undefined;
   readonly key?: string | undefined;
 }
 
 /** Runs one action: exactly one of move, hold, release, watch, place, delegate, link, unlink, attach, or a note alone. */
 export async function runAction(ctx: AppContext, p: Principal, a: Action): Promise<WriteAnswer> {
   const key = a.key ?? randomId();
-  const verbs = (['move', 'hold', 'release', 'place', 'link', 'unlink', 'attach', 'claim', 'renew', 'finish', 'ask', 'delegate', 'watch'] as const).filter((v) => a[v] !== undefined && (a[v] !== false || v === 'delegate' || v === 'watch'));
+  const verbs = (['move', 'hold', 'release', 'place', 'link', 'unlink', 'attach', 'claim', 'renew', 'finish', 'ask', 'delegate', 'watch', 'accept'] as const).filter((v) => a[v] !== undefined && (a[v] !== false || v === 'delegate' || v === 'watch'));
   if (verbs.length > 1) throw badRequest(`one action does one thing; ${verbs.join(' and ')} go in separate actions`);
   if (a.revision !== undefined && !a.move) throw badRequest('revision goes with a move; to set it alone, the owner puts the item');
   switch (verbs[0]) {
@@ -55,6 +56,8 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
       return put(ctx, p, { item: a.item, delegate: a.delegate! }, key);
     case 'watch':
       return watch(ctx, p, a.item, a.watch!, key);
+    case 'accept':
+      return move(ctx, p, a.item, { to: '', accept: a.accept!, note: a.note }, key);
     case 'link':
       return link(ctx, p, a.item, a.link!, key);
     case 'unlink':

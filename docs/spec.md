@@ -1164,6 +1164,19 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   policy. An item its owner handed to the agent one by one is worked
   under that hand-off. The queue offers an agent every open item a
   delegation in force gives it (VAN-2010).
+- **Proposals.** A change an agent may not make alone is an item of the
+  shipped kind `proposal`: its body's `proposal` block lists changes
+  (create, a label or a date, a horizon, an order, a link, a drop) with
+  a reason and evidence addresses, each resolved against the plan when
+  it is written. It records the plan it was made against, as an event,
+  and goes stale, refusing acceptance, when an item it changes moves
+  first. The hub shows it as a diff against the plan now, on the item
+  page and at `#diff`, through lenses: the milestones its changes reach,
+  before and after, where their risk changes; a forecast joins as
+  another lens. Its owner hears that it waits for them, and accepts all
+  of it or the changes named by id, or declines it with a note, in one
+  act; an agent never does. Accepted changes land as ordinary events on
+  their own items, each naming the proposal (VAN-3028).
 - **My work.** A person's own page at `/work`, in the sidebar of every
   page: what waits on them (a review, a question for the owner, a move a
   role of theirs names, less an approval of their own ask and a review of

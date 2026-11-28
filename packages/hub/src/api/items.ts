@@ -35,7 +35,8 @@ const BodyEdit = z.object({ old: z.string().min(1), new: z.string() }).strict();
 const Place = z.union([z.enum(['first', 'last']), z.object({ before: z.string().min(1) }).strict(), z.object({ after: z.string().min(1) }).strict()]);
 const PutBody = z.object({ kind: z.string().optional(), item: z.string().optional(), ref: z.string().min(1).max(200).optional(), title: z.string().optional(), labels: Labels.optional(), revision: z.string().min(1).max(200).optional(), body: z.string().max(200_000).optional(), edits: z.array(BodyEdit).min(1).max(50).optional(), parent: z.string().optional(), place: Place.optional(), owner: z.string().min(1).max(200).nullable().optional(), scope: z.string().min(1).max(200).nullable().optional(), delegate: z.union([z.boolean(), z.string().min(1).max(200)]).optional() }).strict();
 // ask is a move whose lifecycle picks the state that waits for a person.
-const MoveBody = z.object({ to: z.string().optional(), note: z.string().optional(), revision: z.string().optional(), ask: z.string().optional() }).strict();
+// accept answers a proposal: every change, or the ones named, land with the move to its accepted state.
+const MoveBody = z.object({ to: z.string().optional(), note: z.string().optional(), revision: z.string().optional(), ask: z.string().optional(), accept: z.union([z.literal(true), z.array(z.string().min(1).max(40)).min(1).max(50)]).optional() }).strict();
 // A claim is a hold that runs out; renew keeps one; a watch is a hold that hears about the item and does none of the work.
 const HoldBody = z.object({ person: z.string().optional(), claim: z.union([z.literal(true), z.number().int().min(1).max(240)]).optional(), renew: z.literal(true).optional(), watch: z.literal(true).optional() }).strict();
 const Run = z.object({ summary: z.string(), proof: z.array(z.string()).optional(), handoff: z.string().optional(), seconds: z.number().nonnegative().optional(), cost: z.object({ amount: z.number(), currency: z.string().min(1).max(10), tokens: z.number().int().nonnegative().optional() }).strict().optional() }).strict();
@@ -79,8 +80,8 @@ function moveVerb(ctx: Ctx, p: P, ref: string, b: z.infer<typeof MoveBody>, key:
     if (b.to !== undefined || b.revision !== undefined) throw badRequest('ask moves to the state its lifecycle waits in; leave out to and revision');
     return ask(ctx, p, ref, b.ask, key);
   }
-  if (!b.to) throw badRequest('a move names the state to go to (to), or asks a person a question (ask)');
-  return move(ctx, p, ref, { to: b.to, note: b.note, revision: b.revision }, key);
+  if (!b.to && b.accept === undefined) throw badRequest('a move names the state to go to (to), asks a person a question (ask), or accepts a proposal (accept)');
+  return move(ctx, p, ref, { to: b.to ?? '', note: b.note, revision: b.revision, accept: b.accept }, key);
 }
 
 /** hold, or its claim and renew forms. */
@@ -165,7 +166,7 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   reg.add({ method: 'put', path: '/items/import', summary: "put many: an import (VAN-3027). reader markdown takes a roadmap as text; a tracker reader's tickets come in batches, placed by the mapping file, items first and then their links. Matched by ref, sent twice it makes nothing twice; dryRun answers the same counts and writes nothing", tag: 'items', body: { kind: 'the kind a ticket goes to when the mapping picks no other', reader: 'markdown, youtrack, github, or jira', text: 'for markdown: the roadmap', from: 'where the tickets came from', mapping: 'the mapping file as YAML', tickets: 'a batch of tickets in the ticket shape', known: 'every ticket key the whole import brings', phase: 'items or links', dryRun: 'true answers and writes nothing' }, auth: 'author' });
   app.put('/items/import', async (c) => c.json(await runImport(ctx, principal(c), await body(c, ImportBody))));
 
-  reg.add({ method: 'post', path: '/items/:item/move', summary: 'move: change state through the lifecycle; a refusal (409) names the moves open. ask: a question for a person moves the item to the state its lifecycle waits in', tag: 'items', params: ['item'], body: { to: 'a state id', note: 'optional; some moves need one', revision: 'optional; some moves pin one', ask: 'optional, in place of to: a question for a person' }, auth: 'viewer', responses: { '409': 'the lifecycle refuses it; details.open lists the moves open' } });
+  reg.add({ method: 'post', path: '/items/:item/move', summary: 'move: change state through the lifecycle; a refusal (409) names the moves open. ask: a question for a person moves the item to the state its lifecycle waits in', tag: 'items', params: ['item'], body: { to: 'a state id', note: 'optional; some moves need one', revision: 'optional; some moves pin one', ask: 'optional, in place of to: a question for a person', accept: "for a proposal: true for every change, or the change ids; to may be left out" }, auth: 'viewer', responses: { '409': 'the lifecycle refuses it; details.open lists the moves open' } });
   app.post('/items/:item/move', async (c) => answer(c, await moveVerb(ctx, principal(c), item(c), await body(c, MoveBody), idempotencyKey(c))));
 
   reg.add({ method: 'post', path: '/items/:item/hold', summary: 'hold: who has it now; person is me or an email. claim: hold it for a while (true: 20 minutes, or minutes), offered again when it runs out; renew: keep your claim; watch: hear what the people it names hear, without holding it', tag: 'items', params: ['item'], body: { person: 'optional: me or an email', claim: 'optional: true or minutes', renew: 'optional: true', watch: 'optional: true' }, auth: 'viewer' });
@@ -243,7 +244,7 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     const f = await findItem(ctx, p, item(c));
     if (intParam(c.req.query('held'), 'held') === f.item.position) return c.json({ item: f.item.key, unchanged: f.item.position });
     const fields = fieldsOf(c.req.query('fields'));
-    const card = await cardOf(ctx, f);
+    const card = await cardOf(ctx, p, f);
     const withBody = card.hasBody && (!fields || fields.includes('body'));
     return c.json({ card: pick(card, fields?.filter((x) => x !== 'body'), CARD_FIELDS), ...(withBody ? { body: await bodyOf(ctx, f.item) } : {}) });
   });

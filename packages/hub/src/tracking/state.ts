@@ -86,7 +86,7 @@ export interface Delegation {
 export type EventData =
   | { readonly type: 'created'; readonly key: string; readonly number: number; readonly kindId: string; readonly workspaceId: string; readonly ref: string | null; readonly title: string; readonly state: string; readonly class: StateClass; readonly askerId: string | null; readonly labels: Readonly<Record<string, LabelValue>>; readonly revision: string | null; readonly bodyId: string | null; readonly owner?: Owner | null; readonly scope?: string | null; readonly imported?: Imported }
   | { readonly type: 'changed'; readonly title?: string; readonly labels?: Readonly<Record<string, LabelValue | null>>; readonly revision?: string; readonly bodyId?: string }
-  | { readonly type: 'moved'; readonly from: string; readonly to: string; readonly class: StateClass; readonly note?: string; readonly revision?: string; readonly question?: true }
+  | { readonly type: 'moved'; readonly from: string; readonly to: string; readonly class: StateClass; readonly note?: string; readonly revision?: string; readonly question?: true; readonly accepted?: readonly string[] }
   | { readonly type: 'claimed'; readonly userId: string; readonly until: string; readonly agentId?: string | null; readonly run?: string }
   | { readonly type: 'renewed'; readonly until: string }
   | { readonly type: 'ran'; readonly run: RunRecord }
@@ -102,7 +102,9 @@ export type EventData =
   | { readonly type: 'unlinked'; readonly rel: LinkRel; readonly target: string }
   | { readonly type: 'assigned'; readonly owner: Owner | null }
   | { readonly type: 'delegated'; readonly to: Delegation | null }
-  | { readonly type: 'scoped'; readonly scope: string | null };
+  | { readonly type: 'scoped'; readonly scope: string | null }
+  /** The plan a proposal was made against (VAN-3028): each item it changes, by id, at the position of its last event then. */
+  | { readonly type: 'against'; readonly items: Readonly<Record<string, number>> };
 
 export type EventType = EventData['type'];
 
@@ -241,6 +243,8 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       return { ...s, delegate: d.to };
     case 'scoped':
       return { ...s, scope: d.scope };
+    case 'against':
+      return s;
   }
 }
 

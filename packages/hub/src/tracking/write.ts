@@ -25,6 +25,8 @@ import { checkDates } from './dates.ts';
 import { checkScope, defaultsFor, delegationOf, isOwner, ownerOf } from './owner.ts';
 import { noticeWrite, type Appended } from './notify-items.ts';
 import { noticeRefusal, PolicyRefusal, Underway } from './under.ts';
+import { isProposal, planOfProposal } from './proposal.ts';
+import { acceptProposal } from './proposal-accept.ts';
 
 /** What a write answers: one line, and the item as it stands after. */
 export interface WriteAnswer {
@@ -91,12 +93,22 @@ export interface Commit {
   readonly quiet?: true;
 }
 
+/** One event a write makes: the item it lands on, and for an accepted proposal's change, the proposal it names and who that item names. */
+export interface Pending {
+  readonly id: string;
+  readonly data: EventData;
+  /** The proposal whose accepted change this is (VAN-3028). */
+  readonly proposal?: string;
+  /** Who the item names after it, when it is not of the write's own kind. */
+  readonly named?: (s: ItemState) => ReturnType<typeof namedBy>;
+}
+
 /**
  * Runs one write: the feed lock, a repeat answered as before, the item read
  * again under its row lock, and the events `act` makes appended. `act`
  * answers no events when nothing would change.
  */
-export async function commit(c: Commit, itemId: string | undefined, act: (tx: Db, before: ItemState | undefined) => Promise<{ events: { id: string; data: EventData }[]; line: string; key: string; named: (s: ItemState) => ReturnType<typeof namedBy> }>): Promise<WriteAnswer> {
+export async function commit(c: Commit, itemId: string | undefined, act: (tx: Db, before: ItemState | undefined) => Promise<{ events: Pending[]; line: string; key: string; named: (s: ItemState) => ReturnType<typeof namedBy> }>): Promise<WriteAnswer> {
   const appended: Appended[] = [];
   const answer = await written(c, itemId, act, appended).catch(async (err: unknown) => {
     // A refusal under a standing delegation undoes the write, then tells the grantor (VAN-2010).
@@ -130,7 +142,7 @@ async function written(c: Commit, itemId: string | undefined, act: Parameters<ty
       const prior = states.has(e.id) ? states.get(e.id) : await stateById(tx, e.id, true);
       const under = await underway?.judge(e.id, prior, e.data, out.events);
       // The key rides on the first event: a repeat finds it and answers the line, and the rest of the write is already in.
-      const after = await append(tx, { orgId: c.p.orgId, itemId: e.id, before: prior, data: e.data, actor: actorOf(c.p), key: i === 0 ? c.key : undefined, answer: out.line, named: out.named, under });
+      const after = await append(tx, { orgId: c.p.orgId, itemId: e.id, before: prior, data: e.data, actor: actorOf(c.p), key: i === 0 ? c.key : undefined, answer: out.line, named: e.named ?? out.named, under, proposal: e.proposal });
       states.set(e.id, after);
       appended.push({ before: prior, after, data: e.data });
       touched.add(e.id);
@@ -201,6 +213,8 @@ export async function put(ctx: AppContext, p: Principal, input: PutInput, key: s
   const at = await defaultsFor(ctx.db, p.orgId, kind.workspace_id, input.scope ? await checkScope(ctx.db, p.orgId, input.scope) : null);
   const owner = input.owner ? await ownerOf(ctx.db, p, input.owner) : input.owner === null ? null : at.steward;
   const delegation = input.delegate !== undefined && input.delegate !== false ? await delegationOf(ctx.db, p, { key: `a new ${kind.prefix} item`, owner }, input.delegate) : null;
+  // A proposal's changes resolve against the plan now, or it is refused; it records the plan it was made against.
+  const plan = isProposal(def) ? await planOfProposal(ctx, p, input.body ?? '') : undefined;
   const id = randomId();
   return commit({ ctx, p, key }, undefined, async (tx) => {
     const n = await tx.query<{ number: number }>('update item_kinds set next_number = next_number + 1 where id = $1 returning next_number - 1 as number', [kind.id]);
@@ -214,6 +228,7 @@ export async function put(ctx: AppContext, p: Principal, input: PutInput, key: s
       ...(delegation ? [{ id, data: { type: 'delegated' as const, to: delegation } }] : []),
       ...(parent ? [{ id, data: { type: 'linked' as const, rel: 'part-of' as const, target: parent } }] : []),
       ...(placed ? placedEvents(id, placed) : []),
+      ...(plan ? [{ id, data: await against(tx, plan) }] : []),
     ];
     return { events, line: `created ${itemKey}: ${input.title!.trim()} (${start.text})${placed ? `, placed ${placed.words}` : ''}`, key: itemKey, named: (s) => namedBy(def, s, members) };
   });
@@ -230,6 +245,12 @@ async function change(ctx: AppContext, p: Principal, f: Found, input: PutInput, 
   const members = await membersOf(ctx.db, p.orgId, def);
   const owner = input.owner === undefined ? undefined : input.owner === null ? null : await ownerOf(ctx.db, p, input.owner);
   const scope = input.scope === undefined ? undefined : input.scope === null ? null : await checkScope(ctx.db, p.orgId, input.scope);
+  let plan: string[] | undefined;
+  if (isProposal(def) && (input.body !== undefined || input.edits)) {
+    if (f.item.class !== 'not-started') throw badRequest(`${f.item.key} is ${f.item.state}; a decided proposal keeps its changes, so propose again`);
+    const now = f.item.bodyId ? ((await maybe<{ text: string }>(ctx.db, 'select text from item_bodies where id = $1', [f.item.bodyId]))?.text ?? '') : '';
+    plan = await planOfProposal(ctx, p, input.edits ? editBody(f.item.key, now, input.edits) : input.body!);
+  }
   return commit({ ctx, p, key }, f.item.id, async (tx, before) => {
     const s = before!;
     const set: { title?: string; labels?: Record<string, LabelValue | null>; revision?: string; bodyId?: string } = {};
@@ -242,8 +263,9 @@ async function change(ctx: AppContext, p: Principal, f: Found, input: PutInput, 
       const next = input.edits ? editBody(s.key, current, input.edits) : input.body!;
       if (current !== next) set.bodyId = await saveBody(tx, s.id, next);
     }
-    const events: { id: string; data: EventData }[] = [];
+    const events: Pending[] = [];
     if (Object.keys(set).length) events.push({ id: s.id, data: { type: 'changed', ...set } });
+    if (plan && set.bodyId) events.push({ id: s.id, data: await against(tx, plan) });
     const who = ownership(s, owner, scope, input.delegate === undefined ? undefined : await delegationOf(tx, p, { key: s.key, owner: owner === undefined ? s.owner : owner }, input.delegate));
     events.push(...who.events);
     const oldParent = s.links.find((l) => l.rel === 'part-of')?.target;
@@ -284,6 +306,13 @@ function ownership(s: ItemState, owner: ItemState['owner'] | undefined, scope: s
   return { events, what };
 }
 
+/** The plan a proposal is made against: each item it changes, at the position of its last event now. */
+async function against(tx: Db, ids: readonly string[]): Promise<EventData> {
+  const items: Record<string, number> = {};
+  for (const id of ids) items[id] = (await stateById(tx, id))?.position ?? 0;
+  return { type: 'against', items };
+}
+
 /** Labels as they stand once a change lands: a null takes one away. */
 function mergeLabels(before: Readonly<Record<string, LabelValue>>, change: Readonly<Record<string, LabelValue | null>>): Record<string, LabelValue> {
   const out: Record<string, LabelValue> = { ...before };
@@ -295,7 +324,7 @@ function mergeLabels(before: Readonly<Record<string, LabelValue>>, change: Reado
 }
 
 /** The events a placement makes: a rank for each unranked item shown before it, then the item's own. */
-function placedEvents(id: string, p: Placement): { id: string; data: EventData }[] {
+export function placedEvents(id: string, p: Placement): { id: string; data: EventData }[] {
   return [...p.peers.map((x) => ({ id: x.id, data: { type: 'placed' as const, rank: x.rank } })), { id, data: { type: 'placed', rank: p.rank } }];
 }
 
@@ -328,6 +357,8 @@ export interface MoveInput {
   readonly to: string;
   readonly note?: string | undefined;
   readonly revision?: string | undefined;
+  /** For a proposal: accept every change (true) or the ones named by id; the move to its accepted state carries it (VAN-3028). */
+  readonly accept?: true | readonly string[] | undefined;
 }
 
 /** Moves an item to another state through the gate. A refusal names the moves open instead. */
@@ -337,6 +368,9 @@ export async function move(ctx: AppContext, p: Principal, ref: string, input: Mo
   const f = await findItem(ctx, p, ref);
   if (input.note !== undefined && input.note.length > NOTE_MAX) throw badRequest(`a note is at most ${NOTE_MAX} characters; attach a longer text as a file`);
   const def = f.kind.definition;
+  // A proposal's move to a done state accepts it: its changes land with the move, in one act.
+  if (isProposal(def) && (input.accept !== undefined || (input.to && classOf(def, input.to) === 'done'))) return acceptProposal(ctx, p, f, input, key);
+  if (input.accept !== undefined) throw badRequest(`${f.item.key} is not a proposal; accept answers a proposal`);
   const members = await membersOf(ctx.db, p.orgId, def);
   return commit({ ctx, p, key }, f.item.id, async (_tx, before) => {
     const s = before!;

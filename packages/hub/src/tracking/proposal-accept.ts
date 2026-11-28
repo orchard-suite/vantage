@@ -1,0 +1,161 @@
+/**
+ * Accepting a proposal (VAN-3028): its owner accepts all of it, or the
+ * changes they name by id, in one act. A person does; an agent never
+ * does. Each accepted change lands as the ordinary event a put, a link, or
+ * a move would make, naming the proposal, and the proposal moves to its
+ * accepted state, in one transaction. A proposal whose items moved since
+ * it was made is stale and is refused whole.
+ */
+import type { AppContext } from '../context.ts';
+import type { Db } from '../db/db.ts';
+import { maybe } from '../db/db.ts';
+import { isAgent, type Principal } from '../auth/principal.ts';
+import { accessibleWorkspaces } from '../authz.ts';
+import { badRequest, forbidden, HttpError } from '../http.ts';
+import { randomId } from '../crypto.ts';
+import { requireAuthor, type Found } from './access.ts';
+import { classOf, startState, stateOf, type KindDef } from './kinds.ts';
+import { checkMove, membersOf, namedBy, type Members } from './gate.ts';
+import { checkDates } from './dates.ts';
+import { placement } from './rank.ts';
+import { defaultsFor } from './owner.ts';
+import { bodyOf } from './read.ts';
+import { stateById, type Named } from './store.ts';
+import type { EventData, ItemState, LabelValue } from './state.ts';
+import { againstOf, changedIds, parseProposal, resolveProposal, staleKeys, type Resolved } from './proposal.ts';
+import { commit, placedEvents, saveBody, type Pending, type WriteAnswer } from './write.ts';
+
+/** The state a proposal is accepted to: the move out of where it stands to a done state. */
+export function acceptState(def: KindDef, item: Pick<ItemState, 'state' | 'key'>): string {
+  const to = def.moves.find((m) => m.from === item.state && stateOf(def, m.to)?.class === 'done')?.to;
+  if (!to) throw new HttpError(409, `${item.key} is ${item.state}; nothing accepts it from there`);
+  return to;
+}
+
+/** The people each kind's roles resolve to, once per kind. */
+async function membersByKind(db: Db, orgId: string, defs: readonly KindDef[]): Promise<Map<string, Members>> {
+  const out = new Map<string, Members>();
+  for (const d of defs) if (!out.has(d.prefix)) out.set(d.prefix, await membersOf(db, orgId, d));
+  return out;
+}
+
+/** The events one accepted change makes, from the item as it stands in the transaction. */
+async function eventsOf(tx: Db, r: Resolved, s: ItemState, labels: Record<string, LabelValue>, members: Members, proposal: string): Promise<Pending[]> {
+  const c = r.change;
+  const f = r.target!;
+  const def = f.kind.definition;
+  const named = (x: ItemState): Named[] => namedBy(def, x, members);
+  const e = (data: EventData): Pending => ({ id: s.id, data, proposal, named });
+  switch (c.do) {
+    case 'label':
+    case 'horizon': {
+      const name = c.do === 'horizon' ? 'horizon' : c.label;
+      const to = c.to;
+      if ((labels[name] ?? null) === to) return [];
+      if (to === null) delete labels[name];
+      else labels[name] = to;
+      checkDates(def, labels);
+      const out = [e({ type: 'changed', labels: { [name]: to } })];
+      if (name === 'horizon' && s.rank !== null) out.push(e({ type: 'placed', rank: null }));
+      return out;
+    }
+    case 'order':
+      return placedEvents(s.id, await placement(tx, f.kind, s, labels, c.place)).map((x) => ({ ...x, proposal, named }));
+    case 'link': {
+      const target = r.linked!;
+      const has = s.links.some((l) => l.rel === c.rel && l.target === target);
+      if (c.remove) return has ? [e({ type: 'unlinked', rel: c.rel, target })] : [];
+      if (has) return [];
+      const old = c.rel === 'part-of' ? s.links.find((l) => l.rel === 'part-of') : undefined;
+      return [...(old ? [e({ type: 'unlinked', rel: 'part-of', target: old.target })] : []), e({ type: 'linked', rel: c.rel, target })];
+    }
+    case 'drop': {
+      if (s.state === r.to) return [];
+      const gate = checkMove(def, s, r.to!, f.caller, members, { note: c.note ?? 'dropped by a proposal' });
+      if (!gate.ok) throw new HttpError(409, `change ${c.id}: ${s.key} cannot be dropped: ${gate.why}`, { open: gate.open });
+      return [e({ type: 'moved', from: s.state, to: r.to!, class: classOf(def, r.to!)!, note: c.note?.trim() || `dropped by a proposal` })];
+    }
+    case 'create':
+      return [];
+  }
+}
+
+/** The events a new item from a proposal makes: the next key of its kind, its scope's defaults, and its parent. */
+async function created(tx: Db, p: Principal, r: Resolved, members: Members, proposal: string, parent: string | undefined, at: { scope: string | null; steward: ItemState['owner'] }): Promise<{ events: Pending[]; key: string }> {
+  const c = r.change;
+  if (c.do !== 'create') return { events: [], key: '' };
+  const kind = r.kind!;
+  const def = kind.definition;
+  const n = Number((await tx.query<{ number: number }>('update item_kinds set next_number = next_number + 1 where id = $1 returning next_number - 1 as number', [kind.id]))[0]!.number);
+  const id = randomId();
+  const key = `${kind.prefix}-${n}`;
+  const labels = { ...(c.labels ?? {}) };
+  checkDates(def, labels);
+  const start = startState(def);
+  const bodyId = c.body !== undefined && !def.owner ? await saveBody(tx, id, c.body) : null;
+  const named = (x: ItemState): Named[] => namedBy(def, x, members);
+  return {
+    key,
+    events: [
+      { id, proposal, named, data: { type: 'created', key, number: n, kindId: kind.id, workspaceId: kind.workspace_id, ref: null, title: c.title.trim(), state: start.id, class: start.class, askerId: p.userId, labels, revision: null, bodyId, owner: at.steward, scope: at.scope } },
+      ...(parent ? [{ id, proposal, named, data: { type: 'linked' as const, rel: 'part-of' as const, target: parent } }] : []),
+    ],
+  };
+}
+
+/** Accepts all of a proposal, or the changes `chosen` names, in one act. */
+export async function acceptProposal(ctx: AppContext, p: Principal, f: Found, input: { to?: string | undefined; accept?: true | readonly string[] | undefined; note?: string | undefined }, key: string | undefined): Promise<WriteAnswer> {
+  if (p.module || isAgent(p)) throw forbidden(`accepting ${f.item.key} is a person's act; an agent never accepts a proposal, so its owner accepts it themselves (VAN-3028)`);
+  const def = f.kind.definition;
+  const to = input.to || acceptState(def, f.item);
+  const block = parseProposal(await bodyOf(ctx, f.item));
+  const ids = input.accept === undefined || input.accept === true ? block.changes.map((c) => c.id) : [...new Set(input.accept)];
+  const unknown = ids.filter((id) => !block.changes.some((c) => c.id === id));
+  if (unknown.length) throw badRequest(`${f.item.key} has no change ${unknown.join(', ')}; its changes: ${block.changes.map((c) => c.id).join(', ')}`);
+  if (!ids.length) throw badRequest('accept names at least one change; to accept none, decline it with a note');
+  // The whole proposal goes stale when any item it changes moves, though only some of it is accepted.
+  const all = await resolveProposal(ctx, p, block);
+  const resolved = all.filter((r) => ids.includes(r.change.id));
+  // The person who accepts writes every item a change touches, as the put, link, or move it makes would need.
+  const writes = new Set((await accessibleWorkspaces(ctx.db, p)).filter((w) => w.role === 'author').map((w) => w.id));
+  for (const r of resolved) {
+    if (r.target) requireAuthor(r.target);
+    if (r.kind && !writes.has(r.kind.workspace_id)) throw forbidden(`change ${r.change.id}: a new ${r.kind.prefix} item needs the author role in the workspace that holds the kind`);
+  }
+  const members = await membersByKind(ctx.db, p.orgId, [def, ...resolved.flatMap((r) => [r.target?.kind.definition, r.kind?.definition].filter((d): d is KindDef => !!d))]);
+  const parents = new Map<string, string>();
+  for (const r of resolved) {
+    if (r.change.do !== 'create' || !r.change.parent) continue;
+    const parent = (await maybe<{ id: string; prefix: string; parts: string[] }>(ctx.db, "select i.id, k.prefix, k.definition -> 'parts' as parts from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and i.key = $2", [p.orgId, r.change.parent.trim().toUpperCase()]))!;
+    if (!parent.parts.includes(r.kind!.prefix)) throw badRequest(`change ${r.change.id}: a ${r.kind!.prefix} item cannot be part of ${r.change.parent}`);
+    parents.set(r.change.id, parent.id);
+  }
+  const defaults = new Map<string, { scope: string | null; steward: ItemState['owner'] }>();
+  for (const r of resolved) if (r.kind) defaults.set(r.change.id, await defaultsFor(ctx.db, p.orgId, r.kind.workspace_id, null));
+  return commit({ ctx, p, key }, f.item.id, async (tx, before) => {
+    const s = before!;
+    const gate = checkMove(def, s, to, f.caller, members.get(def.prefix)!, { note: input.note });
+    if (!gate.ok) throw new HttpError(409, `${s.key} was not accepted: ${gate.why}`, { open: gate.open });
+    const stale = await staleKeys(tx, await againstOf(tx, s.id), changedIds(all));
+    if (stale.length) throw new HttpError(409, `${s.key} is stale: ${stale.join(', ')} moved since it was proposed, so it cannot be accepted; it must be proposed again against the plan now`);
+    const events: Pending[] = [];
+    const states = new Map<string, ItemState>();
+    const labels = new Map<string, Record<string, LabelValue>>();
+    const made: string[] = [];
+    for (const r of resolved) {
+      if (r.change.do === 'create') {
+        const c = await created(tx, p, r, members.get(r.kind!.prefix)!, s.id, parents.get(r.change.id), defaults.get(r.change.id)!);
+        events.push(...c.events);
+        made.push(c.key);
+        continue;
+      }
+      const id = r.target!.item.id;
+      if (!states.has(id)) states.set(id, (await stateById(tx, id, true))!);
+      if (!labels.has(id)) labels.set(id, { ...states.get(id)!.labels });
+      events.push(...(await eventsOf(tx, r, states.get(id)!, labels.get(id)!, members.get(r.target!.kind.definition.prefix)!, s.id)));
+    }
+    const words = `accepted ${ids.length} of ${block.changes.length} change${block.changes.length === 1 ? '' : 's'} (${ids.join(', ')})`;
+    events.push({ id: s.id, data: { type: 'moved', from: s.state, to, class: classOf(def, to)!, note: input.note?.trim() || words, accepted: ids } });
+    return { events, line: `${s.key} ${words}; each landed as its own event naming ${s.key}${made.length ? `, and made ${made.join(', ')}` : ''}`, key: s.key, named: (x) => namedBy(def, x, members.get(def.prefix)!) };
+  });
+}

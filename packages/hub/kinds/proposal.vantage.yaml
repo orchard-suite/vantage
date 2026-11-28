@@ -1,0 +1,22 @@
+vantage: 1
+title: Proposal
+description: The kind of plan change the hub ships (VAN-3028). An agent proposes what it may not change alone, and the owner accepts all of it, some of it, or declines it in one act. Its body holds the changes in a proposal block, with a reason and the evidence for it; the hub shows them as a diff against the plan now. A workspace builds on it with a kind block of its own (prefix, name, base proposal).
+kind:
+  prefix: PROPOSAL
+  name: Proposal
+  lifecycle: lifecycle
+views:
+  - id: lifecycle
+    kind: lifecycle
+    title: How a proposal moves
+    question: Who decides a proposal, and what does each answer need?
+    direction: down
+    states:
+      - { id: open, text: Proposed, class: not-started, description: "It waits for its owner to accept or decline it" }
+      - { id: accepted, text: Accepted, class: done, description: "Its owner accepted all of it or the changes they named, and those landed as events naming it" }
+      - { id: declined, text: Declined, class: parked }
+      - { id: withdrawn, text: Withdrawn, class: parked }
+    moves:
+      - { from: open, to: accepted, label: accept, who: [owner], people: true }
+      - { from: open, to: declined, label: decline, who: [owner], people: true, needs: [note] }
+      - { from: open, to: withdrawn, label: withdraw, who: [author], needs: [note] }

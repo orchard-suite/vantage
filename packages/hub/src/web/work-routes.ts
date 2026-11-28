@@ -20,7 +20,7 @@ import { spaceName } from './library.ts';
 import { findItem } from '../tracking/access.ts';
 import { membersOf, openMoves } from '../tracking/gate.ts';
 import { bodyOf, cardOf, filesOf, find, history, linksOf, notes } from '../tracking/read.ts';
-import type { KindRow } from '../tracking/kinds.ts';
+import { classOf, type KindRow } from '../tracking/kinds.ts';
 import { DUE_FILTERS, readsDue, type DueFilter } from '../tracking/due.ts';
 import { markersFor } from '../tracking/milestone.ts';
 import { mine } from '../tracking/mine.ts';
@@ -76,7 +76,7 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const ws = await maybe<{ slug: string }>(ctx.db, 'select slug from workspaces where id = $1', [f.item.workspaceId]);
     // An item is read from the workspace that holds its kind; an old or hand-made link is sent there.
     if (ws && ws.slug !== c.req.param('workspace')) return c.redirect(itemUrl(ws.slug, f.item.key));
-    const card = await cardOf(ctx, f);
+    const card = await cardOf(ctx, p, f);
     const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
     const [n, h, links, files, body] = await Promise.all([notes(ctx, f), history(ctx, f), linksOf(ctx, f), filesOf(ctx, f), bodyOf(ctx, f.item)]);
     // The lifecycle is drawn in the kind's own file, or in the file of the kind it builds on.
@@ -102,6 +102,8 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
       watching: f.item.watchers.includes(p.userId),
       lifecycleUrl,
       shipped: f.kind.definition.drawnIn.shipped,
+      // The owner of a proposal accepts the changes they check: a move open to them to its done state.
+      accepts: openMoves(f.kind.definition, f.item, f.caller, members).some((o) => classOf(f.kind.definition, o.to) === 'done'),
     });
     return c.html(appPage({ title: `${card.key} ${card.title}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: workspace ? { kind: 'workspace', slug: workspace.slug } : { kind: 'home' }, agents, body: html }, WORK_SCRIPT));
   });

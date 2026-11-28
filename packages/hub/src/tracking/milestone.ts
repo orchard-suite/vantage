@@ -29,15 +29,34 @@ export interface Rollup {
 /** The longest list of items at risk a card carries; the rest are counted. */
 export const AT_RISK_MAX = 10;
 
+/** An item toward a milestone, as its rollup reads it. */
+export interface TowardRow {
+  readonly id: string;
+  readonly key: string;
+  readonly class: StateClass;
+  readonly end: string | null;
+}
+
+/** An item a toward item waits on, with its end. */
+export interface WaitRow {
+  readonly item_id: string;
+  readonly key: string;
+  readonly end: string | null;
+}
+
+/** The items toward a milestone, and what each waits on. */
+export async function towardRows(db: Db, milestoneId: string): Promise<{ rows: TowardRow[]; waits: WaitRow[] }> {
+  const rows = await db.query<TowardRow>("select i.id, i.key, i.class, i.labels ->> 'end' as end from item_links l join items i on i.id = l.item_id where l.rel = 'toward' and l.target = $1 order by i.key", [milestoneId]);
+  const waits = rows.length ? await db.query<WaitRow>("select l.item_id, w.key, w.labels ->> 'end' as end from item_links l join items w on w.id = l.target where l.rel = 'waits-on' and l.item_id = any($1::text[]) order by w.key", [rows.map((r) => r.id)]) : [];
+  return { rows, waits };
+}
+
 /**
  * An item toward the milestone is at risk when it is not done and not
  * dropped, and it ends after the milestone's date, has no end, or waits on
  * an item that ends after it. A milestone with no date is at risk.
  */
-export async function rollupOf(db: Db, m: Pick<ItemState, 'id' | 'labels'>): Promise<Rollup> {
-  const date = typeof m.labels['date'] === 'string' ? m.labels['date'] : null;
-  const rows = await db.query<{ id: string; key: string; class: StateClass; end: string | null }>("select i.id, i.key, i.class, i.labels ->> 'end' as end from item_links l join items i on i.id = l.item_id where l.rel = 'toward' and l.target = $1 order by i.key", [m.id]);
-  const waits = rows.length ? await db.query<{ item_id: string; key: string; end: string | null }>("select l.item_id, w.key, w.labels ->> 'end' as end from item_links l join items w on w.id = l.target where l.rel = 'waits-on' and l.item_id = any($1::text[]) order by w.key", [rows.map((r) => r.id)]) : [];
+export function rollupFrom(date: string | null, rows: readonly TowardRow[], waits: readonly WaitRow[]): Rollup {
   const counts: Record<StateClass, number> = { 'not-started': 0, 'in-progress': 0, done: 0, parked: 0 };
   const atRisk: { key: string; why: string }[] = [];
   for (const r of rows) {
@@ -50,6 +69,12 @@ export async function rollupOf(db: Db, m: Pick<ItemState, 'id' | 'labels'>): Pro
   const live = rows.filter((r) => r.class !== 'parked');
   const status: MilestoneStatus = live.length && live.every((r) => r.class === 'done') ? 'done' : date === null || atRisk.length ? 'at risk' : 'on track';
   return { date, status, counts, atRisk };
+}
+
+export async function rollupOf(db: Db, m: Pick<ItemState, 'id' | 'labels'>): Promise<Rollup> {
+  const date = typeof m.labels['date'] === 'string' ? m.labels['date'] : null;
+  const { rows, waits } = await towardRows(db, m.id);
+  return rollupFrom(date, rows, waits);
 }
 
 /** A rollup in one line, for a card and an outline. */
