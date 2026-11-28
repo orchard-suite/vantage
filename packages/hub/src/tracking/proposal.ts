@@ -1,0 +1,199 @@
+/**
+ * A proposal (VAN-3028): an item of the shipped kind `proposal` whose body
+ * holds a set of changes to the plan in a `proposal` block, with a reason
+ * and the evidence for it. The hub resolves each change against the plan
+ * now and shows it as a diff, with what it does to the milestones the
+ * changed items gather toward. A proposal records the plan it was made
+ * against, and goes stale when an item it changes moves first.
+ */
+import { parse } from 'yaml';
+import { z } from 'zod';
+import type { AppContext } from '../context.ts';
+import type { Db } from '../db/db.ts';
+import { maybe } from '../db/db.ts';
+import type { Principal } from '../auth/principal.ts';
+import { badRequest, HttpError } from '../http.ts';
+import { findItem, type Found } from './access.ts';
+import { kindByPrefix, rootOf, stateOf, type KindDef, type KindRow } from './kinds.ts';
+import { linkTarget } from './links.ts';
+import { horizonOf, type Place } from './rank.ts';
+import { checkLabels } from './write.ts';
+import { LINK_RELS, type ItemState, type LabelValue, type LinkRel } from './state.ts';
+import { proposalLenses, type Lens } from './proposal-lens.ts';
+
+export function isProposal(def: KindDef): boolean {
+  return rootOf(def) === 'proposal';
+}
+
+const Label = z.union([z.string(), z.number()]);
+const PlaceSchema = z.union([z.enum(['first', 'last']), z.object({ before: z.string() }).strict(), z.object({ after: z.string() }).strict()]);
+const Id = z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/, 'a change id is short: c1, move-cache');
+const ChangeSchema = z.discriminatedUnion('do', [
+  z.object({ id: Id, do: z.literal('create'), kind: z.string(), title: z.string().min(1).max(200), labels: z.record(z.string(), Label).optional(), parent: z.string().optional(), body: z.string().max(20_000).optional() }).strict(),
+  z.object({ id: Id, do: z.literal('label'), item: z.string(), label: z.string(), to: Label.nullable() }).strict(),
+  z.object({ id: Id, do: z.literal('horizon'), item: z.string(), to: z.string() }).strict(),
+  z.object({ id: Id, do: z.literal('order'), item: z.string(), place: PlaceSchema }).strict(),
+  z.object({ id: Id, do: z.literal('link'), item: z.string(), rel: z.enum(LINK_RELS), target: z.string(), remove: z.boolean().optional() }).strict(),
+  z.object({ id: Id, do: z.literal('drop'), item: z.string(), note: z.string().max(4_000).optional() }).strict(),
+]);
+const BlockSchema = z.object({ reason: z.string().min(1).max(4_000), evidence: z.array(z.string().max(300)).max(20).default([]), changes: z.array(ChangeSchema).min(1).max(50) }).strict();
+
+export type Change = z.infer<typeof ChangeSchema>;
+export type Block = z.infer<typeof BlockSchema>;
+
+/** The changes a proposal's body holds, in its `proposal` block. */
+export function parseProposal(body: string): Block {
+  const m = /```proposal[^\n]*\n([\s\S]*?)\n```/.exec(body);
+  if (!m) throw badRequest('a proposal holds its changes in a ```proposal block: reason, evidence, and changes (guide#delegations-and-proposals)');
+  let raw: unknown;
+  try {
+    raw = parse(m[1]!);
+  } catch (err) {
+    throw badRequest(`the proposal block does not parse: ${(err as Error).message}`);
+  }
+  const r = BlockSchema.safeParse(raw);
+  if (!r.success) throw badRequest(`the proposal block: ${r.error.issues.map((i) => `${i.path.join('.') || 'block'} ${i.message}`).join('; ')}`);
+  const ids = r.data.changes.map((c) => c.id);
+  const twice = ids.find((id, i) => ids.indexOf(id) !== i);
+  if (twice) throw badRequest(`change id ${twice} is used twice; each change has its own`);
+  return r.data;
+}
+
+/** One change resolved against the plan now: the item it changes, or the kind a new item goes to. */
+export interface Resolved {
+  readonly change: Change;
+  readonly target?: Found;
+  readonly kind?: KindRow;
+  /** A link's target, in the form the hub keeps. */
+  readonly linked?: string;
+  /** A drop's move: the state it goes to. */
+  readonly to?: string;
+}
+
+/** The parked state an item is dropped to: a move out of its state to a parked one, the one labelled drop first. */
+export function dropMove(def: KindDef, item: Pick<ItemState, 'state' | 'key'>): string {
+  const out = def.moves.filter((m) => m.from === item.state && stateOf(def, m.to)?.class === 'parked');
+  const to = (out.find((m) => m.label === 'drop') ?? out[0])?.to;
+  if (!to) throw badRequest(`${item.key}'s lifecycle draws no move from ${item.state} to a parked state, so it cannot be dropped`);
+  return to;
+}
+
+/** Resolves each change as the caller sees the plan; a change that names what is not there, or a value its kind refuses, is refused. */
+export async function resolveProposal(ctx: AppContext, p: Principal, block: Block): Promise<Resolved[]> {
+  const out: Resolved[] = [];
+  for (const c of block.changes) {
+    const fail = (why: string): never => {
+      throw badRequest(`change ${c.id}: ${why}`);
+    };
+    if (c.do === 'create') {
+      const kind = (await kindByPrefix(ctx.db, p.orgId, c.kind)) ?? fail(`no kind ${c.kind}`);
+      checkLabels(kind.definition, c.labels ?? {});
+      if (c.parent) await findItem(ctx, p, c.parent);
+      out.push({ change: c, kind });
+      continue;
+    }
+    const target = await findItem(ctx, p, c.item).catch((err: unknown) => (err instanceof HttpError ? fail(err.message) : Promise.reject(err)));
+    const def = target.kind.definition;
+    if (c.do === 'label') checkLabels(def, { [c.label]: c.to });
+    if (c.do === 'horizon' && !horizonOf(def)) fail(`${target.item.key}'s kind has no horizon`);
+    if (c.do === 'horizon') checkLabels(def, { horizon: c.to });
+    if (c.do === 'link') out.push({ change: c, target, linked: await linkTarget(ctx, p, target, c.rel as LinkRel, c.target) });
+    else if (c.do === 'drop') out.push({ change: c, target, to: dropMove(def, target.item) });
+    else out.push({ change: c, target });
+  }
+  return out;
+}
+
+/** The items a proposal's text changes, once each change resolves against the plan now; a text that does not resolve is refused. */
+export async function planOfProposal(ctx: AppContext, p: Principal, body: string): Promise<string[]> {
+  return changedIds(await resolveProposal(ctx, p, parseProposal(body)));
+}
+
+/** The ids of the items a proposal changes. */
+export const changedIds = (r: readonly Resolved[]): string[] => [...new Set(r.flatMap((x) => (x.target ? [x.target.item.id] : [])))];
+
+const value = (v: LabelValue | null | undefined): string => (v === undefined || v === null ? 'none' : String(v));
+const placeText = (p: Place): string => (p === 'first' || p === 'last' ? `${p} in its horizon` : 'before' in p ? `before ${p.before}` : `after ${p.after}`);
+
+/** One change as a line of the diff against the plan now. */
+export function changeLine(r: Resolved): string {
+  const c = r.change;
+  if (c.do === 'create') return `${c.id}  new ${c.kind.toUpperCase()} item: ${c.title}${c.labels && Object.keys(c.labels).length ? ` (${Object.entries(c.labels).map(([k, v]) => `${k} ${v}`).join(', ')})` : ''}${c.parent ? `, part of ${c.parent}` : ''}`;
+  const s = r.target!.item;
+  const same = (a: LabelValue | null | undefined, b: LabelValue | null): string => (value(a) === value(b) ? ' (already so)' : '');
+  switch (c.do) {
+    case 'label':
+      return `${c.id}  ${s.key} ${c.label}: ${value(s.labels[c.label])} → ${value(c.to)}${same(s.labels[c.label], c.to)}`;
+    case 'horizon':
+      return `${c.id}  ${s.key} horizon: ${value(s.labels['horizon'])} → ${c.to}${same(s.labels['horizon'], c.to)}`;
+    case 'order':
+      return `${c.id}  ${s.key} placed ${placeText(c.place)}`;
+    case 'link':
+      return `${c.id}  ${s.key} ${c.remove ? 'no longer ' : ''}${c.rel} ${c.target}`;
+    case 'drop':
+      return `${c.id}  ${s.key} dropped: ${s.state} → ${r.to}${c.note ? ` (${c.note.split('\n')[0]!.slice(0, 120)})` : ''}`;
+  }
+}
+
+/** The event types that change an item's place in the plan; a proposal goes stale when one lands on an item it changes. */
+const PLAN_EVENTS = ['changed', 'moved', 'placed', 'linked', 'unlinked', 'assigned', 'scoped', 'erased'];
+
+/** The plan a proposal was made against: its last `against` event. */
+export async function againstOf(db: Db, proposalId: string): Promise<Readonly<Record<string, number>>> {
+  return (await maybe<{ data: { items: Record<string, number> } }>(db, "select data from item_events where item_id = $1 and type = 'against' order by position desc limit 1", [proposalId]))?.data.items ?? {};
+}
+
+/** The keys of the items, among `ids`, that moved after the plan the proposal was made against. */
+export async function staleKeys(db: Db, against: Readonly<Record<string, number>>, ids: readonly string[]): Promise<string[]> {
+  const out: string[] = [];
+  for (const id of ids) {
+    const at = against[id];
+    const moved = await maybe<{ key: string }>(db, 'select i.key from item_events e join items i on i.id = e.item_id where e.item_id = $1 and e.type = any($2::text[]) and e.position > $3 limit 1', [id, PLAN_EVENTS, at ?? 0]);
+    if (moved || at === undefined) out.push(moved?.key ?? (await maybe<{ key: string }>(db, 'select key from items where id = $1', [id]))?.key ?? 'an item');
+  }
+  return out;
+}
+
+/** A proposal read against the plan now. */
+export interface ProposalView {
+  readonly reason: string;
+  readonly evidence: readonly string[];
+  readonly changes: readonly { readonly id: string; readonly line: string }[];
+  /** The items that moved since it was made; while any has, it cannot be accepted. */
+  readonly stale: readonly string[];
+  /** What each lens reads in it: the milestones before and after, and a forecast once one joins. */
+  readonly lenses: readonly { readonly name: string; readonly lines: readonly string[] }[];
+}
+
+/** A proposal's diff, as the caller sees the plan; a body that no longer resolves says why in place of its changes. */
+export async function proposalView(ctx: AppContext, p: Principal, item: ItemState, body: string, lenses: readonly Lens[] = proposalLenses): Promise<ProposalView> {
+  let block: Block;
+  let resolved: Resolved[];
+  try {
+    block = parseProposal(body);
+    resolved = await resolveProposal(ctx, p, block);
+  } catch (err) {
+    return { reason: '', evidence: [], changes: [{ id: '-', line: `it does not resolve against the plan now: ${(err as Error).message}` }], stale: [], lenses: [] };
+  }
+  const stale = item.class === 'not-started' ? await staleKeys(ctx.db, await againstOf(ctx.db, item.id), changedIds(resolved)) : [];
+  const read: { name: string; lines: string[] }[] = [];
+  for (const l of lenses) {
+    const lines = await l.read(ctx, resolved);
+    if (lines.length) read.push({ name: l.name, lines });
+  }
+  return { reason: block.reason, evidence: block.evidence, changes: resolved.map((r) => ({ id: r.change.id, line: changeLine(r) })), stale, lenses: read };
+}
+
+/** A proposal's diff as text, for an agent: its reason, each change, what the lenses read, and how to answer it. */
+export function proposalText(key: string, v: ProposalView, open: boolean): string {
+  const lines = [`${key} proposes ${v.changes.length} change${v.changes.length === 1 ? '' : 's'} to the plan as it stands now`, ...(v.reason ? [`reason: ${v.reason.split('\n')[0]}`] : []), ...(v.evidence.length ? [`evidence: ${v.evidence.join(', ')}`] : []), ...v.changes.map((c) => `  ${c.line}`)];
+  for (const l of v.lenses) lines.push(`${l.name}:`, ...l.lines.map((x) => `  ${x}`));
+  if (v.stale.length) lines.push(`stale: ${v.stale.join(', ')} moved since it was proposed, so it cannot be accepted; propose it again against the plan now`);
+  else if (open) lines.push(`its owner answers: vantage_item {"actions":[{"item":"${key}","accept":true}]}, or "accept":["${v.changes[0]?.id ?? 'c1'}"] for some, or {"item":"${key}","move":"declined","note":"why"}`);
+  return lines.join('\n');
+}
+
+/** A proposal on its card, in one line. */
+export function proposalSummary(key: string, v: ProposalView): string {
+  return `${v.changes.length} change${v.changes.length === 1 ? '' : 's'}${v.stale.length ? `, stale: ${v.stale.join(', ')} moved since` : ''}; vantage_read ${key}#diff`;
+}

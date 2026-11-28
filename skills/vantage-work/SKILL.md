@@ -22,7 +22,8 @@ lifecycle moves it through, and the people and runs that hold it. Read
    outcome you serve and the decisions that bind you before you change
    anything; a card cut short names the read that goes on. An item
    nobody delegated is not offered; take one only when your person asks
-   you to. `vantage_outline @me` shows your person's own work across
+   you to. A standing delegation over a scope or a kind offers every
+   open item it covers. `vantage_outline @me` shows your person's own work across
    every workspace: what waits on them, what their agents work now, what
    they own and watch, and what is due.
 2. Claim the item and start it in one call:
@@ -83,6 +84,42 @@ tracked before its first change, not after it lands.
 - A claim that lapses before you finish tells your person and the owner.
   Keep working through calls on the item, or finish; never leave a claim
   to run out.
+
+## Under a standing delegation
+
+A steward may give you a scope or a kind with a policy
+(`vantage_outline delegations` lists yours; `guide#delegations-and-proposals`).
+
+- Take the acts it lists alone. Each change names the delegation in the
+  item's history, and your person reads what you did at
+  `delegations/<n>#acts`.
+- A refusal that says `you may propose it` is not a dead end: propose
+  the change for the owner to accept. Never retry it another way. A
+  proposal is a `vantage_write` to the workspace's proposal kind, its
+  changes in a `proposal` block with a reason and evidence
+  (`guide#delegations-and-proposals`). Gather a replan into one
+  proposal, so the owner reads it whole. Read `PROP-3#diff` to check it
+  says what you meant, and the milestones it puts at risk.
+- A proposal goes stale when an item it changes moves first. Write it
+  again against the plan now; the owner cannot accept a stale one.
+- Approving, accepting a proposal, granting an exception, and accepting
+  a decision stay with people under any policy.
+
+## Triage a request
+
+A request is a program's front door (`guide#risks-and-requests`). Under
+a delegation whose policy lists `triage`:
+
+1. Read the new ones: `vantage_outline REQ#new`.
+2. Look for a duplicate first: `vantage_find` its words in the kind. If
+   one covers it, link `duplicates` to it and move it to `duplicate`.
+3. Unclear? Ask the asker on it (`ask`); it waits for them, not the
+   owner. Never guess what they meant.
+4. Otherwise name its `scope`, its `owner`, and its `size` in one
+   `vantage_patch`, then move it to `triaged`.
+5. Accepting it into a roadmap is filing work: with `file` in the
+   policy, write the item with a `came-from` link to the request, then
+   move the request to `accepted`. Without it, propose the item.
 
 ## Finish
 

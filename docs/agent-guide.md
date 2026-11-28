@@ -1497,12 +1497,13 @@ kind:
 views: []
 ```
 
-- A label is `text`, `number`, `money`, `date`, or `choice`. Labels are
+- A label is `text`, `number`, `money`, `date`, or `choice`. A number
+  may name a `min` and a `max`, and a value outside them is refused. Labels are
   flat values the hub shows, sorts, and filters; a nested value or a
   document is never a label. A kind's labels and roles add to its base's;
   a label it names again takes the base label's place.
-- `base` is a kind the hub ships (`work-item`, `roadmap-item`, or
-  `milestone`), or another kind's prefix in any workspace you can read.
+- `base` is a kind the hub ships (`work-item`, `roadmap-item`,
+  `milestone`, `proposal`, `risk`, or `request`), or another kind's prefix in any workspace you can read.
   An estate keeps one kind for many teams this way, and each team adds
   what it needs: `base: SW` takes SW's labels, roles, parts, and
   lifecycle, unless the file draws its own lifecycle. A chain of bases
@@ -1524,8 +1525,9 @@ views: []
   Dispatch, each person on their own: given an item to own, an item
   handed to their agents, a move that waits for them (a review, an
   approval, a role), a question asked of them, a question they asked
-  answered, a mention in a note, due soon, overdue, and a run whose
-  claim lapsed before it finished. Each notice carries a short text and a
+  answered, a mention in a note, due soon, overdue, a run whose claim
+  lapsed before it finished, and, to a delegation's grantor, an agent's
+  act its policy refused. Each notice carries a short text and a
   link to the item. It never goes to the person who made the event; an
   agent's event goes to its person, who did not make it. Due soon and
   overdue are found once a day in the hub's time zone and on any change
@@ -1565,7 +1567,9 @@ views:
   `holder`, `asker`, `owner` (the person or team that answers for the
   item), or a role the kind declares.
 - `needs` is `note`, `revision` (the content revision the move is about),
-  or `label:<name>` (a label that must be set first).
+  `owner` or `scope` (named on the item first), `label:<name>` (a label
+  that must be set first), or `link:<rel>` (a link the item must have,
+  such as `link:duplicates`).
 - `approval: true`: the person who asked never makes the move.
 - `people: true`: a person makes it themselves; an agent acting for them
   is refused.
@@ -1641,7 +1645,9 @@ views:
 
   A refused move names the moves open to you and what each needs.
   `link` takes `came-from`, `part-of`, `waits-on`, `toward` (a
-  milestone), `relates` or `duplicates` (another item), `box` or `view`
+  milestone), `relates` or `duplicates` (another item), from a risk
+  `threatens` (an item or a milestone) or `became` (an item, or
+  `incident:<id>` on the event desk), `box` or `view`
   (`workspace/document#id`), or `decision` (`SHOP-2001`). On a machine with a disk, `attach` takes the file's path.
 - `place` puts an item in order among the items of its kind in its
   horizon: `{"item": "SW-12", "place": "first"}`, `"last"`, `{"before":
@@ -1703,6 +1709,10 @@ views:
   even a run for the same person, and only your run renews or finishes
   it. A move that says `people: true` is refused to you: ask your person
   to make it.
+- A standing delegation gives you a whole scope, or a kind, with a
+  policy of what you may do there alone (see Delegations and proposals).
+  The queue then offers every open item it covers, though nobody handed
+  you one by one, and each change you make there names the delegation.
 - `{"item": "SW-12", "ask": "..."}` moves the item to where it waits for a
   person, carrying the question. It leaves the queue until it is answered.
 - `finish` ends a run in one action: `{"item": "SW-12", "finish": {"move":
@@ -1725,6 +1735,148 @@ views:
   under it), `delegated=true|false`, `due=soon|overdue`, `watcher=me`,
   `working=me` (your agents' live runs), and `open=true`. A row and a
   card carry `due: {date, overdue, soon}` for a kind that reads it.
+
+### Delegations and proposals
+
+A program runs on a standing delegation: a scope's steward, or a kind's
+owner (a person who writes the kind's workspace), gives one agent a
+scope with every scope under it, or a kind, until an end date, with a
+policy of the acts it may take there alone.
+
+- A person grants one with a `vantage_write` to `delegations`, on the
+  Account page, or with `POST /api/v1/delegations`; an agent never
+  grants:
+
+  ```markdown
+  ---
+  agent: agt_...            # an agent's id, or the name of one of your agents
+  scope: payments           # or kind: PLAN
+  policy: [file, split, link, order, dates, horizon, triage, risk, status, ask, delegate, close]
+  quiet: 30                 # days with no change before it may close an item
+  ends: 2027-03-31          # the last day it is in force
+  ---
+
+  Run the payments roadmap.
+  ```
+
+- The acts a policy lists: `file` (a new item), `split` (a new part of
+  an item, or a `part-of` link), `link`, `order` (a place inside a
+  horizon), `dates` (date labels), `horizon`, `triage` (any change to a
+  request), `risk` (filing or changing a risk), `status` (a note), `ask`,
+  `delegate` (hand an item to an agent), and `close` (move an item you do
+  not hold to a done or parked state, only when it has no proof and no
+  change for `quiet` days). Work an item you claimed (start it, finish it,
+  attach to it, record its run) is judged by the lifecycle as always.
+- An act the policy does not list, or a change to an item's title, body,
+  owner, scope, or other labels, is refused: `the policy of
+  delegations/3 from ada@example.com does not let you set dates alone
+  (it lists file, link); you may propose it`. The grantor is told. A
+  move for people, an approval, accepting a proposal, granting an
+  exception, and accepting a decision are refused under any policy;
+  write a decision `status: proposed` for a person to accept.
+- Every event you make under a delegation names it, and an item's
+  history reads `vantage on laptop-1 for ada@example.com under
+  delegations/3 from ada@example.com: linked relates`. An item its owner
+  handed you one by one is worked under that hand-off, not the policy.
+- `vantage_outline delegations` lists the ones you granted or your
+  agents hold; `vantage_read delegations/3` shows one, and
+  `delegations/3#acts` what was done under it, newest first. A patch of
+  its header to `state: revoked` ends it at once; its other terms stay
+  as granted, so a change is a new grant. `DELETE
+  /api/v1/delegations/3` and the Account page's Revoke do the same.
+
+A change you may not make alone is a proposal: an item of a kind built
+on the shipped `proposal` (`kind: { prefix: PROP, name: Proposals, base:
+proposal }`). Filing and changing one is always open to you, under any
+policy.
+
+- Its body holds the changes in a `proposal` block, with a reason and
+  the addresses of the evidence:
+
+  ````markdown
+  ---
+  title: Move the cache work a week
+  ---
+
+  The cache work slipped, so the checkout milestone is at risk.
+
+  ```proposal
+  reason: The cache work slipped two weeks.
+  evidence: [PLAN-1#history, standard/payments@4]
+  changes:
+    - { id: c1, do: horizon, item: PLAN-2, to: now }
+    - { id: c2, do: label, item: PLAN-1, label: end, to: 2026-12-20 }
+    - { id: c3, do: create, kind: PLAN, title: Warm the cache, labels: { horizon: now }, parent: PLAN-1 }
+    - { id: c4, do: order, item: PLAN-2, place: first }
+    - { id: c5, do: link, item: PLAN-3, rel: waits-on, target: PLAN-1 }
+    - { id: c6, do: drop, item: PLAN-7, note: Nobody reads them. }
+  ```
+  ````
+
+  `do` is `create` (a new item: kind, title, labels, parent, body),
+  `label` (a label or a date; `to: null` takes it away), `horizon`,
+  `order` (`place` as in `vantage_item`), `link` (`remove: true` takes
+  one away), or `drop` (to the parked state its lifecycle's drop
+  reaches). Each change resolves against the plan when it is written,
+  and one that names nothing there, or a value its kind refuses, is
+  refused with its id.
+- It records the plan it was made against: each item it changes, at its
+  last event then. When one of them moves first (a change, a move, a
+  place, a link), the proposal is stale and is refused whole until it is
+  written again against the plan now.
+- `vantage_read PROP-3#diff` is the diff: each change beside the value
+  it replaces (`c2  PLAN-1 end: 2026-12-10 → 2026-12-20`), then each
+  milestone the changes reach whose risk they change, before and after
+  (`PLANM-1 Checkout ready: on track → at risk (PLAN-1: it ends
+  2026-12-20, after 2026-12-15)`), and whether it is stale. Its card
+  counts the changes. The item page shows the same, with a box per
+  change.
+- Its owner (the scope's steward, unless it names another) hears that it
+  waits for them, and answers it in one act: `{"item": "PROP-3",
+  "accept": true}`, or `"accept": ["c1", "c3"]` for some, or a move to
+  `declined` with a note. Over HTTP, `POST /items/PROP-3/move` with
+  `{"accept": true}`. Each accepted change lands as the ordinary event a
+  put, a link, or a move makes, on its own item, naming the proposal: its
+  history reads `ada@example.com accepting PROP-3: changed labels end`.
+  The person must write each item a change touches. An agent never
+  accepts or declines one.
+
+### Risks and requests
+
+A program keeps its risks and its front door beside its work, in kinds
+built on the shipped `risk` and `request`:
+
+```yaml
+kind: { prefix: PAYR, name: Payments risks, base: risk }
+```
+
+- A risk's labels are `likelihood` and `impact`, each 1 to 5, and
+  `trigger`, the day to look at it again; its body is the mitigation.
+  The hub works out its exposure, likelihood times impact (1 to 25), and
+  shows it on the card (`exposure: 12 (likelihood 3 × impact 4)`) and
+  each row (`exposure 12`). It links `threatens` to the items and
+  milestones it puts at risk. Its lifecycle: `open`, `mitigating`,
+  `accepted` (its owner carries it, a person's move), `closed`, and
+  `realized`, which needs a `became` link to the item or
+  `incident:<id>` it turned into.
+- A request is a program's front door. Anyone in the organization files
+  one, with a title and a body: at `/request/<PREFIX>` on the hub (the
+  Work tab links it), with a `vantage_write` to the prefix, or a module's
+  put. Only someone who writes the workspace sets its labels, owner, or
+  scope when filing. Its lifecycle: `new`, `waiting` (triage asked the
+  asker; the question goes to the person who filed it), `triaged`,
+  `accepted`, `declined`, and `duplicate`.
+- Triage names the request's scope, its owner, and its `size` (small,
+  medium, large) with a `vantage_patch`, then moves it to `triaged`,
+  which needs all three; or links `duplicates` to the request it repeats
+  and moves it to `duplicate`. The work it becomes links `came-from` it,
+  and then the request is `accepted`.
+- Under a standing delegation every change to a request is the `triage`
+  act and accepting one is `file`; every change to a risk is the `risk`
+  act. Either kind may be a base for an estate's own.
+- A program reads a scope's open risks (open, mitigating, or accepted),
+  the most exposed first, and its requests nobody triaged (new, or
+  waiting on the asker), oldest first.
 
 ### Roadmaps
 

@@ -21,6 +21,9 @@ import { clockOf, dayOf } from '../day.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { checkScope, delegationText, ownerKey, ownerLabels, ownerOf, scopeSql } from './owner.ts';
 import { dueOf, dueWhere, type Due, type DueFilter } from './due.ts';
+import { DELEGATIONS } from './standing.ts';
+import { isProposal, proposalView, type ProposalView } from './proposal.ts';
+import { exposureOf, exposureText, isRisk } from './risk.ts';
 
 export interface Card {
   readonly key: string;
@@ -64,6 +67,10 @@ export interface Card {
   readonly milestone?: Rollup;
   /** For a kind that reads `due`: the day it is owed, and whether it is overdue or due soon today. */
   readonly due?: Due;
+  /** For a proposal: its changes read against the plan now (VAN-3028). */
+  readonly proposal?: ProposalView;
+  /** For a risk: likelihood times impact, in words (VAN-3029). */
+  readonly exposure?: string;
 }
 
 /** A worked item's proof in one line: its pieces by state, and the age of the newest. */
@@ -95,7 +102,7 @@ async function claimText(ctx: AppContext, c: NonNullable<ItemState['claim']>): P
   return `${actingText(person, agent)} until ${clockOf(c.until)}, run ${c.run.replace(/^(user|agent):/, '').slice(0, 8)}`;
 }
 
-export async function cardOf(ctx: AppContext, f: Found): Promise<Card> {
+export async function cardOf(ctx: AppContext, p: Principal, f: Found): Promise<Card> {
   const { item, kind } = f;
   const def = kind.definition;
   const who = await people(ctx, [item.askerId, ...item.holders, ...item.watchers]);
@@ -135,6 +142,8 @@ export async function cardOf(ctx: AppContext, f: Found): Promise<Card> {
     ...(span ? { span } : {}),
     ...(isMilestone(def) ? { milestone: await rollupOf(ctx.db, item) } : {}),
     ...withDue(dueOf(rootOf(def), item.labels, item.class, dayOf(), ctx.config.DUE_SOON_DAYS)),
+    ...(isRisk(def) && exposureText(item.labels) ? { exposure: exposureText(item.labels)! } : {}),
+    ...(isProposal(def) ? { proposal: await proposalView(ctx, p, item, await bodyOf(ctx, item)) } : {}),
   };
 }
 
@@ -154,7 +163,7 @@ export async function get(ctx: AppContext, p: Principal, refs: readonly string[]
     try {
       const f = await findItem(ctx, p, ref, reach);
       if (held[ref] === f.item.position) out.push({ key: f.item.key, unchanged: f.item.position });
-      else out.push({ card: await cardOf(ctx, f) });
+      else out.push({ card: await cardOf(ctx, p, f) });
     } catch (err) {
       out.push({ key: ref, error: (err as Error).message });
     }
@@ -215,6 +224,8 @@ export interface Row {
   readonly span?: Span;
   /** For a kind that reads `due`: the day it is owed, and whether it is overdue or due soon. */
   readonly due?: Due;
+  /** For a risk: likelihood times impact (VAN-3029). */
+  readonly exposure?: number;
 }
 
 export const FIND_LIMIT = 100;
@@ -296,7 +307,7 @@ export async function find(ctx: AppContext, p: Principal, q: FindQuery, r?: Reac
       const span = spanFrom(x.span);
       const owner = x.owner_kind && x.owner_id ? owners.get(`${x.owner_kind}:${x.owner_id}`) : undefined;
       const run = x.claim_user && x.claim_until ? `${actingText(who.get(x.claim_user) ?? 'a person', x.claim_agent ? agents.get(x.claim_agent) : undefined)} until ${clockOf(x.claim_until)}` : undefined;
-      return { key: x.key, title: x.title, state: x.state, class: x.class, workspace: x.workspace, holders: x.holders.map((h) => who.get(h) ?? 'a person'), ...(owner ? { owner } : {}), ...(run ? { run } : {}), labels: x.labels, updated: dayOf(x.updated_at), ...(x.proof_at ? { proofAt: dayOf(x.proof_at) } : {}), ...(span ? { span } : {}), ...withDue(dueOf(x.root ?? undefined, x.labels, x.class, today, ctx.config.DUE_SOON_DAYS)) };
+      return { key: x.key, title: x.title, state: x.state, class: x.class, workspace: x.workspace, holders: x.holders.map((h) => who.get(h) ?? 'a person'), ...(owner ? { owner } : {}), ...(run ? { run } : {}), labels: x.labels, updated: dayOf(x.updated_at), ...(x.proof_at ? { proofAt: dayOf(x.proof_at) } : {}), ...(span ? { span } : {}), ...withDue(dueOf(x.root ?? undefined, x.labels, x.class, today, ctx.config.DUE_SOON_DAYS)), ...(x.root === 'risk' && exposureOf(x.labels) !== undefined ? { exposure: exposureOf(x.labels)! } : {}) };
     }),
     total,
   };
@@ -326,6 +337,10 @@ export interface Change {
   readonly actor: string | null;
   /** The agent that acted for the actor; absent for a person's own act. */
   readonly agent?: string;
+  /** The standing delegation an agent acted under (VAN-2010): `delegations/3 from ada@example.com`. */
+  readonly under?: string;
+  /** The proposal whose accepted change the event is (VAN-3028), by key. */
+  readonly proposal?: string;
   readonly actorKind: string;
   readonly surface: string;
   readonly data: EventData;
@@ -346,18 +361,19 @@ export async function changes(ctx: AppContext, p: Principal, opts: { after?: num
   params.push(...vis.params);
   const limit = Math.min(Math.max(1, opts.limit ?? 100), CHANGES_LIMIT);
   // The feed reads the primary: a reader that saw a position must never miss an event a replica has not caught up to.
-  const rows = await ctx.db.query<{ position: string; key: string; prefix: string; type: EventData['type']; at: Date; actor_id: string | null; agent_id: string | null; actor_kind: string; surface: string; data: EventData }>(
-    `select e.position, i.key, k.prefix, e.type, e.at, e.actor_id, e.agent_id, e.actor_kind, e.surface, e.data from item_events e join items i on i.id = e.item_id join item_kinds k on k.id = i.kind_id where e.org_id = $1 and e.position > $2${kinds} and ${vis.sql} order by e.position limit ${limit}`,
+  const rows = await ctx.db.query<{ position: string; key: string; prefix: string; type: EventData['type']; at: Date; actor_id: string | null; agent_id: string | null; under_delegation: string | null; proposal: string | null; actor_kind: string; surface: string; data: EventData }>(
+    `select e.position, i.key, k.prefix, e.type, e.at, e.actor_id, e.agent_id, e.under_delegation, (select key from items p where p.id = e.proposal) as proposal, e.actor_kind, e.surface, e.data from item_events e join items i on i.id = e.item_id join item_kinds k on k.id = i.kind_id where e.org_id = $1 and e.position > $2${kinds} and ${vis.sql} order by e.position limit ${limit}`,
     params,
   );
   const who = await people(ctx, rows.map((x) => x.actor_id));
   const agents = await agentLabels(ctx.db, rows.map((x) => x.agent_id));
-  const out = rows.map((x) => ({ position: Number(x.position), item: x.key, kind: x.prefix, type: x.type, at: new Date(x.at).toISOString(), actor: x.actor_id ? (who.get(x.actor_id) ?? 'a person') : null, ...(x.agent_id ? { agent: agents.get(x.agent_id) ?? 'an agent' } : {}), actorKind: x.actor_kind, surface: x.surface, data: x.data }));
+  const under = await underLabels(ctx.db, rows.map((x) => x.under_delegation));
+  const out = rows.map((x) => ({ position: Number(x.position), item: x.key, kind: x.prefix, type: x.type, at: new Date(x.at).toISOString(), actor: x.actor_id ? (who.get(x.actor_id) ?? 'a person') : null, ...(x.agent_id ? { agent: agents.get(x.agent_id) ?? 'an agent' } : {}), ...(x.under_delegation ? { under: under.get(x.under_delegation) ?? 'a delegation' } : {}), ...(x.proposal ? { proposal: x.proposal } : {}), actorKind: x.actor_kind, surface: x.surface, data: x.data }));
   return { changes: out, next: out.length ? out[out.length - 1]!.position : Math.max(0, opts.after ?? 0) };
 }
 
 /** One line of an event, for an item's history. */
-export function eventLine(c: Pick<Change, 'type' | 'data' | 'actor' | 'agent' | 'at'>): string {
+export function eventLine(c: Pick<Change, 'type' | 'data' | 'actor' | 'agent' | 'under' | 'proposal' | 'at'>): string {
   const d = c.data;
   const what = (() => {
     switch (d.type) {
@@ -399,9 +415,19 @@ export function eventLine(c: Pick<Change, 'type' | 'data' | 'actor' | 'agent' | 
         return d.to ? (d.to.agentId ? 'delegated it to one agent' : "delegated it to the owner's agents") : 'took the delegation back';
       case 'scoped':
         return d.scope ? `put it in scope ${d.scope}` : "put it back in its workspace's scope";
+      case 'against':
+        return `proposed against the plan as it stood for ${Object.keys(d.items).length} item${Object.keys(d.items).length === 1 ? '' : 's'}`;
     }
   })();
-  return `${clockOf(c.at)} ${c.actor ? actingText(c.actor, c.agent) : 'the hub'}: ${what}`;
+  return `${clockOf(c.at)} ${c.actor ? actingText(c.actor, c.agent) : 'the hub'}${c.under ? ` under ${c.under}` : ''}${c.proposal ? ` accepting ${c.proposal}` : ''}: ${what}`;
+}
+
+/** Each standing delegation by id, as an event names it: `delegations/3 from ada@example.com`. */
+export async function underLabels(db: AppContext['db'], ids: readonly (string | null)[]): Promise<Map<string, string>> {
+  const want = [...new Set(ids.filter((x): x is string => !!x))];
+  if (!want.length) return new Map();
+  const rows = await db.query<{ id: string; number: number; grantor: string }>("select d.id, d.number, coalesce(u.email, u.display_name, u.subject, 'a person') as grantor from standing_delegations d left join users u on u.id = d.granted_by where d.id = any($1::text[])", [want]);
+  return new Map(rows.map((r) => [r.id, `${DELEGATIONS}/${r.number} from ${r.grantor}`]));
 }
 
 export const PART_PAGE = 20;
@@ -409,13 +435,14 @@ export const PART_PAGE = 20;
 /** An item's history, newest first, a page at a time. */
 export async function history(ctx: AppContext, f: Found, opts: { before?: number; limit?: number } = {}): Promise<{ lines: string[]; total: number; next?: number }> {
   const limit = Math.min(Math.max(1, opts.limit ?? PART_PAGE), 100);
-  const rows = await ctx.db.query<{ position: string; type: EventData['type']; at: Date; actor_id: string | null; agent_id: string | null; data: EventData }>(
-    `select position, type, at, actor_id, agent_id, data from item_events where item_id = $1${opts.before ? ' and position < $2' : ''} order by position desc limit ${limit}`,
+  const rows = await ctx.db.query<{ position: string; type: EventData['type']; at: Date; actor_id: string | null; agent_id: string | null; under_delegation: string | null; proposal: string | null; data: EventData }>(
+    `select position, type, at, actor_id, agent_id, under_delegation, (select key from items p where p.id = item_events.proposal) as proposal, data from item_events where item_id = $1${opts.before ? ' and position < $2' : ''} order by position desc limit ${limit}`,
     opts.before ? [f.item.id, opts.before] : [f.item.id],
   );
   const who = await people(ctx, rows.map((x) => x.actor_id));
   const agents = await agentLabels(ctx.db, rows.map((x) => x.agent_id));
-  const lines = rows.map((x) => eventLine({ type: x.type, data: x.data, actor: x.actor_id ? (who.get(x.actor_id) ?? 'a person') : null, ...(x.agent_id ? { agent: agents.get(x.agent_id) ?? 'an agent' } : {}), at: new Date(x.at).toISOString() }));
+  const under = await underLabels(ctx.db, rows.map((x) => x.under_delegation));
+  const lines = rows.map((x) => eventLine({ type: x.type, data: x.data, actor: x.actor_id ? (who.get(x.actor_id) ?? 'a person') : null, ...(x.agent_id ? { agent: agents.get(x.agent_id) ?? 'an agent' } : {}), ...(x.under_delegation ? { under: under.get(x.under_delegation) ?? 'a delegation' } : {}), ...(x.proposal ? { proposal: x.proposal } : {}), at: new Date(x.at).toISOString() }));
   const last = rows[rows.length - 1];
   return { lines, total: f.item.events, ...(rows.length === limit && last ? { next: Number(last.position) } : {}) };
 }

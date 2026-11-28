@@ -19,6 +19,8 @@ import { rollupText } from '../tracking/milestone.ts';
 import { board, duePill, itemUrl, timeline, WORK_VIEWS_CSS } from './work-views.ts';
 import { dueText, type DueFilter } from '../tracking/due.ts';
 import { bulkBar, filterForm, pickBox, WORK_BULK_CSS, type WorkFilters } from './work-bulk.ts';
+import { proposalSection } from './proposal-view.ts';
+import { isRequest } from '../tracking/risk.ts';
 
 /** How the tab shows the same items: a list, a board by horizon, or a timeline by promised date. */
 export type WorkLook = 'list' | 'board' | 'timeline';
@@ -76,6 +78,8 @@ function rowLink(ws: AccessibleWorkspace, r: Row, stateText: ReadonlyMap<string,
 export function workTab(ws: AccessibleWorkspace, m: WorkTabModel): string {
   const intro = `<div class="tab-intro"><h2 id="t-head">Work</h2><p>The work this workspace tracks. Each kind follows its lifecycle: the hub refuses any move the picture does not draw. Agents take and move items through the hub's tools; a business tool calls the same verbs over the API.</p></div>`;
   const cur = m.current;
+  // A kind of request has a front door anyone in the organization files through (VAN-3029).
+  const door = cur && isRequest(cur.definition) ? `<p class="none-here">Anyone in the organization files a request at <a class="link" href="/request/${encodeURIComponent(cur.prefix)}">/request/${escapeHtml(cur.prefix)}</a>; send them that link.</p>` : '';
   if (!cur) return `<section aria-labelledby="t-head">${intro}<p class="none-here"><b>No kind of work here yet.</b> A kind is a diagram with a <code>kind</code> block; save one with <code>base: work-item</code> to start from the hub's own lifecycle.</p></section>`;
   const chip = (href: string, label: string, n: number | undefined, on: boolean): string => `<a class="chip" href="${escapeHtml(href)}"${on ? ' aria-pressed="true"' : ''}>${label}${n !== undefined ? `<span class="n">${n}</span>` : ''}</a>`;
   const kinds = m.kinds.length > 1 ? `<div class="reg-filters" role="group" aria-label="Kinds">${m.kinds.map((k) => chip(tabHref(ws, k.prefix), `${escapeHtml(k.prefix)} ${escapeHtml(k.name)}`, undefined, k.id === cur.id)).join('')}</div>` : '';
@@ -92,7 +96,7 @@ export function workTab(ws: AccessibleWorkspace, m: WorkTabModel): string {
   const more = m.total > m.rows.length ? `<p class="none-here">${m.total - m.rows.length} more; pick a state to narrow the list.</p>` : '';
   if (!m.rows.length) return `<section aria-labelledby="t-head">${intro}${bar}<p class="none-here">${all ? (m.due ? `No item here is ${m.due === 'overdue' ? 'overdue' : 'due soon'}.` : 'No item is in this state.') : `<b>${escapeHtml(cur.prefix)} has no items yet.</b> Agents make one with <code>vantage_write</code> to <code>${escapeHtml(cur.prefix)}</code>.`}</p></section>`;
   const body = m.look === 'board' && looks.includes('board') ? board(ws, cur, m.rows, stateText, m.author) : m.look === 'timeline' && looks.includes('timeline') ? timeline(ws, cur, m.rows, stateText, m.milestones) : `<div class="rows">${m.rows.map((r) => rowLink(ws, r, stateText, m.author)).join('')}</div>`;
-  return `<section aria-labelledby="t-head">${intro}${bar}${body}${more}</section>`;
+  return `<section aria-labelledby="t-head">${intro}${door}${bar}${body}${more}</section>`;
 }
 
 export interface ItemPageModel {
@@ -112,6 +116,8 @@ export interface ItemPageModel {
   readonly lifecycleUrl?: string | undefined;
   /** The shipped kind whose lifecycle it follows, when it draws none of its own. */
   readonly shipped?: BaseKind | undefined;
+  /** For a proposal: whether a move to its accepted state is open to the reader. */
+  readonly accepts?: boolean;
 }
 
 /** The page body of one item; the route wraps it in the app frame. */
@@ -136,6 +142,7 @@ export function itemBody(ws: AccessibleWorkspace | undefined, wsName: string, m:
     ...(c.parent ? [cell('Part of', escapeHtml(c.parent))] : []),
     ...(c.span ? [cell('Span', escapeHtml(spanText(c.span)))] : []),
     ...(c.milestone ? [cell('Milestone', escapeHtml(rollupText(c.milestone)))] : []),
+    ...(c.exposure ? [cell('Exposure', escapeHtml(c.exposure))] : []),
     ...(c.ref ? [cell("Owner's key", `<code>${escapeHtml(c.ref)}</code>`)] : []),
     ...(c.revision ? [cell('Revision', `<code>${escapeHtml(c.revision)}</code>`)] : []),
   ];
@@ -151,7 +158,8 @@ export function itemBody(ws: AccessibleWorkspace | undefined, wsName: string, m:
   const notes = m.notes.length ? m.notes.map((n) => `<div class="dec-alt">${bodyHtml(`${c.key}-n`, n, new Map())}</div>`).join('') : '<p class="none">No notes yet.</p>';
   const files = m.files.length ? `<ul class="dec-links">${m.files.map((f) => `<li><a href="${escapeHtml(api)}/files/${encodeURIComponent(f.id)}">${escapeHtml(f.name)}</a> <span class="caps">${f.size.toLocaleString('en-US')} bytes</span></li>`).join('')}</ul>` : '<p class="none">No files.</p>';
   const body = c.hasBody ? `<section class="work-body" aria-label="The work">${m.body.trim() ? bodyHtml(`${c.key}-b`, m.body, new Map()) : '<p class="none">No description yet.</p>'}</section>` : '';
-  return `<div class="dec-page">${head}${actions}<div class="dec-meta">${meta.join('')}</div><article class="dec-body">${body}<h2>Notes</h2>${noteForm}${notes}<h2>Links</h2>${list(m.links, 'No links.')}<h2>Files</h2>${files}<h2>History</h2>${list(m.history, 'Nothing yet.')}</article></div>`;
+  const proposal = c.proposal ? proposalSection(api, c.proposal, !!m.accepts) : '';
+  return `<div class="dec-page">${head}${actions}<div class="dec-meta">${meta.join('')}</div><article class="dec-body">${proposal}${body}<h2>Notes</h2>${noteForm}${notes}<h2>Links</h2>${list(m.links, 'No links.')}<h2>Files</h2>${files}<h2>History</h2>${list(m.history, 'Nothing yet.')}</article></div>`;
 }
 
 /** The page's one script: each move, hold, and note calls the API with one key per control until it fails, so a double click lands once, then shows the item as it stands. */
@@ -169,6 +177,7 @@ export const WORK_SCRIPT = `
     if (err) { err.textContent = j.message || j.error || 'That did not land; try again.'; err.hidden = false; }
   };
   for (const f of document.querySelectorAll('form.work-move')) f.addEventListener('submit', (e) => { e.preventDefault(); const note = f.querySelector('[name=note]')?.value; call(f, f.dataset.api, { to: f.dataset.to, ...(note ? { note } : {}) }); });
+  for (const f of document.querySelectorAll('form.work-accept')) f.addEventListener('submit', (e) => { e.preventDefault(); const ids = [...f.querySelectorAll('[name=change]:checked')].map((x) => x.value); if (!ids.length) return; call(f, f.dataset.api, { accept: ids.length === Number(f.dataset.total) ? true : ids }); });
   for (const f of document.querySelectorAll('form.work-note')) f.addEventListener('submit', (e) => { e.preventDefault(); call(f, f.dataset.api, { text: f.querySelector('[name=text]').value }); });
   for (const b of document.querySelectorAll('button[data-work]')) b.addEventListener('click', () => call(b, b.dataset.work, b.dataset.body ? JSON.parse(b.dataset.body) : { person: 'me' }));
 })();

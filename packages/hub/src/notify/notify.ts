@@ -48,6 +48,7 @@ export const KIND_WORDS: Readonly<Record<NotificationKind, string>> = {
   'due-soon': 'An item you own, hold, or watch is due soon',
   overdue: 'An item you own, hold, or watch is overdue',
   lapsed: "A run's claim on an item lapsed before it finished",
+  refused: 'An agent tried an act your standing delegation does not let it take alone',
 };
 
 export const NotificationSettingsSchema = z

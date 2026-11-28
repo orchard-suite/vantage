@@ -11,6 +11,7 @@ import { taught, topicOf } from './teach.ts';
 import { partOfThing } from './parts.ts';
 import { readThing } from './things.ts';
 import { itemPart, placeAddress } from './items.ts';
+import { standingActs } from '../tracking/standing-text.ts';
 
 export interface ReadAnswer {
   readonly text: string;
@@ -32,7 +33,7 @@ export async function read(ctx: AppContext, p: Principal, addresses: readonly st
       const a = await placeAddress(ctx, p, parseAddress(raw));
       placed = a;
       const part = partOf(a);
-      const special = a.kind === 'item' && part !== undefined ? await itemPart(ctx, p, a.key, part) : undefined;
+      const special = a.kind === 'item' && part !== undefined ? await itemPart(ctx, p, a.key, part) : a.kind === 'delegation' && part === 'acts' ? (await standingActs(ctx, p, a.number)).join('\n') : undefined;
       if (special !== undefined) {
         const body = special.length > room ? `${special.slice(0, room)}\n--- stopped at the size limit ---` : special;
         out.push(`=== ${raw} ===\n${body}`);

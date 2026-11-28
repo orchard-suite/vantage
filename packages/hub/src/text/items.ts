@@ -15,6 +15,7 @@ import { horizonOf } from '../tracking/rank.ts';
 import { spanText } from '../tracking/dates.ts';
 import { dueText, readsDue, type DueFilter } from '../tracking/due.ts';
 import { rollupText } from '../tracking/milestone.ts';
+import { proposalText } from '../tracking/proposal.ts';
 import { findItem } from '../tracking/access.ts';
 import { bodyOf, cardOf, describeKind, filesOf, kindsFor, find as findItems, history, linksOf, notes, type Row } from '../tracking/read.ts';
 import { put } from '../tracking/write.ts';
@@ -38,15 +39,15 @@ export async function placeAddress(ctx: AppContext, p: Principal, a: Address): P
 /** An item's whole text, with its position as its version. */
 export async function itemThing(ctx: AppContext, p: Principal, key: string): Promise<TextThing> {
   const f = await findItem(ctx, p, key);
-  const card = await cardOf(ctx, f);
+  const card = await cardOf(ctx, p, f);
   return { address: f.item.key, version: String(f.item.position), text: itemText(card, await bodyOf(ctx, f.item)), kind: 'markdown', link: itemLink(ctx, await workspaceSlug(ctx, f.item.workspaceId), f.item.key) };
 }
 
-const PARTS = ['notes', 'history', 'links', 'files'] as const;
+const PARTS = ['notes', 'history', 'links', 'files', 'diff'] as const;
 
 /** A part of an item that is not a run of its text: its notes, history, links, or files, a page at a time. `history<120` reads on before position 120. */
 export async function itemPart(ctx: AppContext, p: Principal, key: string, part: string): Promise<string | undefined> {
-  const m = /^(notes|history|links|files)(?:<(\d+))?$/.exec(part);
+  const m = /^(notes|history|links|files|diff)(?:<(\d+))?$/.exec(part);
   if (!m) return undefined;
   const f = await findItem(ctx, p, key);
   const before = m[2] ? Number(m[2]) : undefined;
@@ -63,6 +64,11 @@ export async function itemPart(ctx: AppContext, p: Principal, key: string, part:
       const lines = await linksOf(ctx, f);
       return [`${f.item.key} links: ${lines.length}`, ...lines].join('\n');
     }
+    case 'diff': {
+      const c = await cardOf(ctx, p, f);
+      if (!c.proposal) throw badRequest(`${f.item.key} is not a proposal; only a proposal has a diff`);
+      return proposalText(f.item.key, c.proposal, c.class === 'not-started');
+    }
     case 'files': {
       const files = await filesOf(ctx, f);
       return [`${f.item.key} files: ${files.length}`, ...files.map((x) => `${x.name}  ${x.contentType}  ${n(x.size)} bytes  ${ctx.config.PUBLIC_URL}/api/v1/items/${f.item.key}/files/${x.id}`)].join('\n');
@@ -70,7 +76,7 @@ export async function itemPart(ctx: AppContext, p: Principal, key: string, part:
   }
 }
 
-const rowLine = (r: Row): string => `  ${r.key}  ${r.state}  ${r.title}${r.owner ? `  owner ${r.owner}` : ''}${r.holders.length ? `  held by ${r.holders.join(', ')}` : ''}${r.run ? `  working: ${r.run}` : ''}${r.proofAt ? `  proof ${r.proofAt}` : ''}${Object.keys(r.labels).length ? `  ${Object.entries(r.labels).map(([k, v]) => `${k}=${v}`).join(' ')}` : ''}${r.span ? `  span ${r.span.start ?? '?'}..${r.span.end ?? '?'}` : ''}${r.due?.overdue ? '  OVERDUE' : r.due?.soon ? '  due soon' : ''}`;
+const rowLine = (r: Row): string => `  ${r.key}  ${r.state}  ${r.title}${r.owner ? `  owner ${r.owner}` : ''}${r.holders.length ? `  held by ${r.holders.join(', ')}` : ''}${r.run ? `  working: ${r.run}` : ''}${r.proofAt ? `  proof ${r.proofAt}` : ''}${Object.keys(r.labels).length ? `  ${Object.entries(r.labels).map(([k, v]) => `${k}=${v}`).join(' ')}` : ''}${r.span ? `  span ${r.span.start ?? '?'}..${r.span.end ?? '?'}` : ''}${r.due?.overdue ? '  OVERDUE' : r.due?.soon ? '  due soon' : ''}${r.exposure !== undefined ? `  exposure ${r.exposure}` : ''}`;
 
 /** The order a kind's rows come in, in words, as `find` sorts one kind. */
 function orderWords(def: KindDef): string {
@@ -117,7 +123,7 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
 /** An item's outline: its card's fields, its body's headings, and the parts with their sizes. */
 export async function itemOutline(ctx: AppContext, p: Principal, key: string): Promise<string> {
   const f = await findItem(ctx, p, key);
-  const c = await cardOf(ctx, f);
+  const c = await cardOf(ctx, p, f);
   const body = await bodyOf(ctx, f.item);
   const hs = c.hasBody ? headingOutline(body) : [];
   return [

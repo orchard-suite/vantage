@@ -26,6 +26,7 @@ import { conflictsThing, conflictThing } from '../standards/conflicts.ts';
 import { exceptionsThing } from '../standards/exception-text.ts';
 import { readException } from '../standards/exception-write.ts';
 import { scopeThing } from '../scopes/profile.ts';
+import { readStanding, standingsOutline } from '../tracking/standing-text.ts';
 
 export type Role = 'viewer' | 'author';
 
@@ -118,6 +119,12 @@ export async function readThing(ctx: AppContext, p: Principal, given: Address): 
       return { ...(await exceptionsThing(ctx, p)), kind: 'markdown' };
     case 'exception':
       return { ...(await readException(ctx, p, a.number)), kind: 'markdown' };
+    case 'delegations':
+      return { address: 'delegations', version: String(Date.now()), text: (await standingsOutline(ctx, p)).join('\n'), kind: 'markdown' };
+    case 'delegation': {
+      const { text, standing } = await readStanding(ctx, p, a.number);
+      return { address: `delegations/${a.number}`, version: String(standing.position), text, kind: 'markdown' };
+    }
     case 'mine':
       return { address: MINE, version: String(Date.now()), text: mineText(await mine(ctx, p)), kind: 'markdown' };
     case 'document': {

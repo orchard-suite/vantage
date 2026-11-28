@@ -31,6 +31,7 @@ import { recordingRoutes } from './recordings.ts';
 import { reviewRoutes } from './review.ts';
 import { decisionRoutes } from './decisions.ts';
 import { itemRoutes } from './items.ts';
+import { delegationRoutes } from './delegations.ts';
 
 export const API_VERSION = '2.5.0';
 
@@ -71,6 +72,7 @@ export function apiRoutes(ctx: AppContext): Api {
   app.route('/', scopeRoutes(ctx, reg));
   app.route('/', standardRoutes(ctx, reg));
   app.route('/', itemRoutes(ctx, reg));
+  app.route('/', delegationRoutes(ctx, reg));
   const doc = reg.document(ctx.config.PUBLIC_URL, API_VERSION);
   ctx.log.info('api.routes', { count: reg.routes.length });
   app.get('/openapi.json', (c) => c.json(doc));

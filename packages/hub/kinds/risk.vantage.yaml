@@ -1,0 +1,35 @@
+vantage: 1
+title: Risk
+description: The kind of risk the hub ships (VAN-3029). A risk is not work. Its likelihood and impact (1 to 5) give its exposure, which the hub works out and sorts by; its trigger is the day to look again; its body is the mitigation. It links threatens to the items and milestones it puts at risk, and a realized risk links became to the item or incident it turned into. A workspace builds on it with a kind block of its own (prefix, name, base risk).
+kind:
+  prefix: RISK
+  name: Risk
+  labels:
+    - { name: likelihood, type: number, title: Likelihood, min: 1, max: 5 }
+    - { name: impact, type: number, title: Impact, min: 1, max: 5 }
+    - { name: trigger, type: date, title: Trigger }
+  lifecycle: lifecycle
+views:
+  - id: lifecycle
+    kind: lifecycle
+    title: How a risk moves
+    question: Who moves a risk, and what does each move need?
+    direction: down
+    states:
+      - { id: open, text: Open, class: not-started, description: "Raised, and nobody works it down yet" }
+      - { id: mitigating, text: Mitigating, class: in-progress, description: "Someone works its likelihood or impact down" }
+      - { id: accepted, text: Accepted, class: in-progress, description: "Its owner carries it as it is, and watches it" }
+      - { id: closed, text: Closed, class: done, description: "It can no longer happen" }
+      - { id: realized, text: Realized, class: parked, description: "It happened, and links to the item or incident it became" }
+    moves:
+      - { from: open, to: mitigating, label: mitigate, who: [author], needs: [note] }
+      - { from: open, to: accepted, label: accept, who: [owner], people: true, needs: [note] }
+      - { from: mitigating, to: accepted, label: accept, who: [owner], people: true, needs: [note] }
+      - { from: accepted, to: mitigating, label: mitigate, who: [author], needs: [note] }
+      - { from: open, to: closed, label: close, who: [author], needs: [note] }
+      - { from: mitigating, to: closed, label: close, who: [author], needs: [note] }
+      - { from: accepted, to: closed, label: close, who: [author], needs: [note] }
+      - { from: open, to: realized, label: realize, who: [author], needs: [link:became] }
+      - { from: mitigating, to: realized, label: realize, who: [author], needs: [link:became] }
+      - { from: accepted, to: realized, label: realize, who: [author], needs: [link:became] }
+      - { from: closed, to: open, label: reopen, who: [author], needs: [note] }

@@ -13,7 +13,7 @@ import { dueOf } from './due.ts';
 import type { EventData, ItemState, Owner } from './state.ts';
 
 /** The kinds of notification an item event makes. A mention in a note shares its kind with a mention in a comment. */
-export const ITEM_NOTICE_KINDS = ['assigned', 'delegated', 'waiting', 'question', 'answered', 'mention', 'due-soon', 'overdue', 'lapsed'] as const;
+export const ITEM_NOTICE_KINDS = ['assigned', 'delegated', 'waiting', 'question', 'answered', 'mention', 'due-soon', 'overdue', 'lapsed', 'refused'] as const;
 export type ItemNoticeKind = (typeof ITEM_NOTICE_KINDS)[number];
 
 export interface Notice {
@@ -114,7 +114,8 @@ function waitingFor(input: NoticeInput): Map<string, string[]> {
 export function waitsOn(def: KindDef, item: ItemState, caller: { readonly userId: string; readonly teamIds: readonly string[] }, members: Members): string[] {
   if (item.class === 'done') return [];
   const mineOwner = item.owner ? (item.owner.kind === 'user' ? item.owner.id === caller.userId : caller.teamIds.includes(item.owner.id)) : false;
-  if (stateOf(def, item.state)?.waits) return mineOwner || (!item.owner && item.askerId === caller.userId) ? ['answer its question'] : [];
+  const answers = rootOf(def) === 'request' ? item.askerId === caller.userId : mineOwner || (!item.owner && item.askerId === caller.userId);
+  if (stateOf(def, item.state)?.waits) return answers ? ['answer its question'] : [];
   const out: string[] = [];
   for (const m of def.moves.filter((x) => x.from === item.state)) {
     const named = (m.who ?? []).some((role) => {
@@ -143,11 +144,21 @@ function eventNotices(input: NoticeInput): Notice[] {
   const mention = (note: string): void => {
     if (input.mentioned?.length) out.push({ kind: 'mention', to: input.mentioned, title: `${by} mentioned you on ${k}: ${title}`, text: clip(note) });
   };
+  const waiting = (verb: string, note: string | undefined): Notice[] => {
+    const groups = new Map<string, string[]>();
+    for (const [u, labels] of waitingFor(input)) groups.set(labels.join(' or '), [...(groups.get(labels.join(' or ')) ?? []), u]);
+    return [...groups].map(([labels, to]) => ({ kind: 'waiting' as const, to, title: `${k} waits for you to ${labels}: ${title}`, text: clip(`${by} ${verb} ${stateOf(def, after.state)?.text ?? after.state}.${note ? ` ${note}` : ''}`) }));
+  };
   switch (data.type) {
-    case 'created':
-      if (after.owner) out.push({ kind: 'assigned', to: ownerPeople(after.owner, teams), title: `${by} gave you ${k}: ${title}`, text: `You own ${k} now: you approve it, answer its questions, and hear when it slips.` });
+    case 'created': {
+      // A new item that already waits on someone, a proposal on its owner, tells them so, and that one notice stands for being given it.
+      const waits = waiting('made it in', undefined);
+      const told = new Set(waits.flatMap((w) => w.to));
+      if (after.owner) out.push({ kind: 'assigned', to: ownerPeople(after.owner, teams).filter((u) => !told.has(u)), title: `${by} gave you ${k}: ${title}`, text: `You own ${k} now: you approve it, answer its questions, and hear when it slips.` });
+      out.push(...waits);
       if (typeof after.labels['due'] === 'string') due();
       break;
+    }
     case 'assigned':
       if (data.owner) out.push({ kind: 'assigned', to: ownerPeople(data.owner, teams), title: `${by} gave you ${k}: ${title}`, text: `You own ${k} now: you approve it, answer its questions, and hear when it slips.` });
       break;
@@ -163,15 +174,12 @@ function eventNotices(input: NoticeInput): Notice[] {
     case 'moved': {
       const waits = (id: string): boolean => !!stateOf(def, id)?.waits;
       if (waits(data.to)) {
-        const answerer = ownerPeople(after.owner, teams);
+        // A request's question is for the person who asked for it (VAN-3029); any other item's for its owner.
+        const answerer = rootOf(def) === 'request' && after.askerId ? [after.askerId] : ownerPeople(after.owner, teams);
         out.push({ kind: 'question', to: [...(answerer.length ? answerer : after.askerId ? [after.askerId] : []), ...after.watchers], title: `${by} asks you on ${k}: ${title}`, text: clip(data.note ?? 'A question waits for your answer on the item.') });
       } else if (before && waits(data.from)) {
         if (input.askedBy) out.push({ kind: 'answered', to: [input.askedBy, ...after.watchers], title: `${by} answered on ${k}: ${title}`, text: clip(data.note ?? `${k} moved on to ${stateOf(def, data.to)?.text ?? data.to}.`) });
-      } else {
-        const groups = new Map<string, string[]>();
-        for (const [u, labels] of waitingFor(input)) groups.set(labels.join(' or '), [...(groups.get(labels.join(' or ')) ?? []), u]);
-        for (const [labels, to] of groups) out.push({ kind: 'waiting', to, title: `${k} waits for you to ${labels}: ${title}`, text: clip(`${by} moved it to ${stateOf(def, data.to)?.text ?? data.to}.${data.note ? ` ${data.note}` : ''}`) });
-      }
+      } else out.push(...waiting('moved it to', data.note));
       if (data.note) mention(data.note);
       break;
     }

@@ -12,7 +12,7 @@ import type { AgentSetup } from '../agents.ts';
 import type { HomeUser } from './home.ts';
 import { memberWorkspaces, accessibleWorkspaces } from '../authz.ts';
 import { maybe } from '../db/db.ts';
-import { unauthorized } from '../http.ts';
+import { HttpError, unauthorized } from '../http.ts';
 import { appPage } from './frame.ts';
 import { frameWorkspaces } from './home.ts';
 import { homeDocuments } from './home-data.ts';
@@ -20,7 +20,9 @@ import { spaceName } from './library.ts';
 import { findItem } from '../tracking/access.ts';
 import { membersOf, openMoves } from '../tracking/gate.ts';
 import { bodyOf, cardOf, filesOf, find, history, linksOf, notes } from '../tracking/read.ts';
-import type { KindRow } from '../tracking/kinds.ts';
+import { classOf, kindByPrefix, type KindRow } from '../tracking/kinds.ts';
+import { isRequest } from '../tracking/risk.ts';
+import { requestBody, REQUEST_SCRIPT } from './request-page.ts';
 import { DUE_FILTERS, readsDue, type DueFilter } from '../tracking/due.ts';
 import { markersFor } from '../tracking/milestone.ts';
 import { mine } from '../tracking/mine.ts';
@@ -69,6 +71,21 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     return c.html(appPage({ title: 'My work', nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'work' }, agents, body }));
   });
 
+  // A program's front door (VAN-3029): anyone in the organization files a request of a kind built on the shipped request.
+  app.get('/request/:prefix', async (c) => {
+    const p = c.get('principal');
+    if (!p) throw unauthorized();
+    const kind = await kindByPrefix(ctx.db, p.orgId, c.req.param('prefix'));
+    if (!kind || !isRequest(kind.definition)) throw new HttpError(404, `no kind of request ${c.req.param('prefix')}`);
+    const at = await maybe<{ slug: string; scope: string | null }>(ctx.db, 'select slug, scope from workspaces where id = $1', [kind.workspace_id]);
+    const workspaces = await memberWorkspaces(ctx.db, p);
+    const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);
+    const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
+    const csrf = c.get('csrf');
+    const body = requestBody(kind, at?.slug ?? '', at?.scope ?? null);
+    return c.html(appPage({ title: kind.name, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'work' }, agents, body }, REQUEST_SCRIPT));
+  });
+
   app.get('/w/:workspace/work/:key', async (c) => {
     const p = c.get('principal');
     if (!p) throw unauthorized();
@@ -76,7 +93,7 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const ws = await maybe<{ slug: string }>(ctx.db, 'select slug from workspaces where id = $1', [f.item.workspaceId]);
     // An item is read from the workspace that holds its kind; an old or hand-made link is sent there.
     if (ws && ws.slug !== c.req.param('workspace')) return c.redirect(itemUrl(ws.slug, f.item.key));
-    const card = await cardOf(ctx, f);
+    const card = await cardOf(ctx, p, f);
     const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
     const [n, h, links, files, body] = await Promise.all([notes(ctx, f), history(ctx, f), linksOf(ctx, f), filesOf(ctx, f), bodyOf(ctx, f.item)]);
     // The lifecycle is drawn in the kind's own file, or in the file of the kind it builds on.
@@ -102,6 +119,8 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
       watching: f.item.watchers.includes(p.userId),
       lifecycleUrl,
       shipped: f.kind.definition.drawnIn.shipped,
+      // The owner of a proposal accepts the changes they check: a move open to them to its done state.
+      accepts: openMoves(f.kind.definition, f.item, f.caller, members).some((o) => classOf(f.kind.definition, o.to) === 'done'),
     });
     return c.html(appPage({ title: `${card.key} ${card.title}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: workspace ? { kind: 'workspace', slug: workspace.slug } : { kind: 'home' }, agents, body: html }, WORK_SCRIPT));
   });

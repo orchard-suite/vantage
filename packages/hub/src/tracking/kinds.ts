@@ -12,6 +12,7 @@ import { BASE_KINDS, BUILT_IN_ROLES, parseDocumentText, type BaseKind, type Docu
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { badRequest } from '../http.ts';
+import { LINK_RELS } from './state.ts';
 
 /** A kind as the hub enforces it: the kind block with its base laid under it and its lifecycle read out of the view. */
 export interface KindDef {
@@ -140,6 +141,7 @@ function checkKind(def: KindDef): void {
   for (const l of def.labels) {
     if (l.type === 'choice' && !l.choices?.length) throw badRequest(`label ${l.name} is a choice and names no choices`);
     if (l.type !== 'choice' && l.choices) throw badRequest(`label ${l.name} is a ${l.type}; only a choice names choices`);
+    if (l.type !== 'number' && (l.min !== undefined || l.max !== undefined)) throw badRequest(`label ${l.name} is a ${l.type}; only a number has a min and a max`);
   }
   if (labels.size !== def.labels.length) throw badRequest(`kind ${def.prefix} names a label twice`);
   for (const m of def.moves) {
@@ -148,6 +150,7 @@ function checkKind(def: KindDef): void {
     }
     for (const n of m.needs ?? []) {
       if (n.startsWith('label:') && !labels.has(n.slice(6))) throw badRequest(`the move from ${m.from} to ${m.to} needs label ${n.slice(6)}, which kind ${def.prefix} does not have`);
+      if (n.startsWith('link:') && !(LINK_RELS as readonly string[]).includes(n.slice(5))) throw badRequest(`the move from ${m.from} to ${m.to} needs a ${n.slice(5)} link, and a link is one of ${LINK_RELS.join(', ')}`);
     }
   }
   for (const [role, who] of Object.entries(def.roles)) {

@@ -1145,6 +1145,53 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   for a live run. A move that says `independent: true` is refused to
   anyone who held or claimed the item and to agents acting for them; the
   shipped approve says it (VAN-3024).
+- **Standing delegations.** A scope's steward, or a kind's owner (a
+  person who writes the kind's workspace), gives one agent a scope with
+  every scope under it, or a kind, until an end date, with a policy that
+  lists the acts it may take there alone: file, split, link, order,
+  dates, horizon, triage, risk, status, ask, delegate, and close (an item
+  with no proof and no change for the delegation's stated days). A
+  delegation is a hub record of its own, its events the truth and its row
+  their fold, like an item. A person grants and revokes one, on the
+  Account page, at `delegations` in the text verbs, or at
+  `/api/v1/delegations`; an agent never grants. Every move and change an
+  agent makes on an item a delegation gives it passes that policy in the
+  one gate, and the event names the delegation; history reads "under
+  delegations/3 from the grantor". An act the policy does not list is
+  refused, saying the agent may propose it, and the grantor is told. A
+  move for people, an approval, accepting a proposal, granting an
+  exception, and accepting a decision are refused to an agent under any
+  policy. An item its owner handed to the agent one by one is worked
+  under that hand-off. The queue offers an agent every open item a
+  delegation in force gives it (VAN-2010).
+- **Proposals.** A change an agent may not make alone is an item of the
+  shipped kind `proposal`: its body's `proposal` block lists changes
+  (create, a label or a date, a horizon, an order, a link, a drop) with
+  a reason and evidence addresses, each resolved against the plan when
+  it is written. It records the plan it was made against, as an event,
+  and goes stale, refusing acceptance, when an item it changes moves
+  first. The hub shows it as a diff against the plan now, on the item
+  page and at `#diff`, through lenses: the milestones its changes reach,
+  before and after, where their risk changes; a forecast joins as
+  another lens. Its owner hears that it waits for them, and accepts all
+  of it or the changes named by id, or declines it with a note, in one
+  act; an agent never does. Accepted changes land as ordinary events on
+  their own items, each naming the proposal (VAN-3028).
+- **Risks and requests.** The hub ships `risk` and `request`, and either
+  may be a base. A risk has likelihood and impact (1 to 5, a number
+  label's `min` and `max`) and a trigger date; its exposure, likelihood
+  times impact, is worked out and shown. It links `threatens` to items
+  and milestones, and a realized risk needs a `became` link to the item
+  or incident it became (a move may need `link:<rel>`). Its lifecycle is
+  open, mitigating, accepted, closed, realized. A request is filed by
+  anyone in the organization, with its title and body, from
+  `/request/<PREFIX>`, the verbs, or a module; triage names its scope,
+  owner, and size (a move may need `owner` and `scope`), or what it
+  duplicates, asks the asker when it is unclear, and the work it became
+  links `came-from` it. Its lifecycle is new, waiting, triaged,
+  accepted, declined, duplicate. Under a delegation, changing a request
+  is triage and accepting one is filing. The program read lists a
+  scope's open risks by exposure and its untriaged requests (VAN-3029).
 - **My work.** A person's own page at `/work`, in the sidebar of every
   page: what waits on them (a review, a question for the owner, a move a
   role of theirs names, less an approval of their own ask and a review of

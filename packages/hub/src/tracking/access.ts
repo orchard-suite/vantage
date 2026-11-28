@@ -14,6 +14,7 @@ import { stateById } from './store.ts';
 import { appOf } from './apps.ts';
 import type { ItemState } from './state.ts';
 import { worksBy, type Caller, type Members } from './gate.ts';
+import { covering } from './standing.ts';
 
 /** `VAN-12`, the hub's key. */
 export const ITEM_KEY = /^([A-Z][A-Z0-9]{1,11})-(\d{1,9})$/;
@@ -75,7 +76,9 @@ export async function findItem(ctx: AppContext, p: Principal, ref: string, r?: R
   if (!app && !role && !(await isNamed(ctx, item.id, reach))) throw missing(ref);
   const kind = await kindById(ctx.db, item.kindId);
   if (!kind) throw missing(ref);
-  return { item, kind, caller: { userId: p.userId, teamIds: p.teamIds, role, agent: isAgent(p) }, ...(app ? { app: true as const } : {}) };
+  // An agent may work what a standing delegation in force gives it, as the queue offers it (VAN-2010).
+  const standing = p.agent && !app ? (await covering(ctx.db, p.agent.id, item))[0]?.id : undefined;
+  return { item, kind, caller: { userId: p.userId, teamIds: p.teamIds, role, agent: isAgent(p), ...(standing ? { standing } : {}) }, ...(app ? { app: true as const } : {}) };
 }
 
 /** Throws 403 unless the caller writes the item's workspace: being named grants moves, and no other write. */
@@ -88,7 +91,8 @@ export function requireAuthor(f: Found): void {
  * Throws 403 unless the caller may work the item (VAN-3010): claim it, renew
  * the claim, and write the run that finishes it. Its workspace's authors and
  * the app that works its kind may; so may a person a role on a move out of
- * its state names, which is how the queue offers it. Being named as asker or
+ * its state names, and an agent a standing delegation gives it, which is
+ * how the queue offers it. Being named as asker or
  * holder grants moves alone.
  */
 export function requireWorker(f: Found, members: Members): void {
