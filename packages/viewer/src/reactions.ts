@@ -6,7 +6,7 @@
  * The stage gets a small count badge on each box, who on hover. Badges
  * sit in a layer beside the picture, never in it, so no export carries them.
  */
-import type { ViewerContext } from './app.ts';
+import type { ViewerContext } from './bundle.ts';
 import type { BundleView } from './bundle.ts';
 import { button, h } from './dom.ts';
 import { icon, type IconName } from './icons.ts';

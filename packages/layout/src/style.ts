@@ -355,6 +355,19 @@ export const RULES = {
   badges: { labelClear: 6, step: 14, discPad: 3, clearance: 6 },
   /** Timeline text and arrows: a lane title's inset, tick marks and labels, an item's label room, and where an arrow leaves and enters. */
   timelineText: { titleInset: 20, titleX: 12, tickRise: 6, tickLabelTop: 10, labelRoom: 20, labelInset: 16, exitMax: 12, entryClear: 6, entryInset: 10, near: 6 },
+  /** Roadmap views (VAN-3036): type sizes, the card in lanes, the timeline's rows and scale, and the path's nodes. Days are spans, not pixels. */
+  roadmap: {
+    pad: 24,
+    /** A label's small step off its line, a ring's room round a bar, and the gap under a marker. */
+    nudge: 4,
+    ring: 3,
+    gap: 8,
+    text: { title: 13, body: 12, small: 11, head: 13, line: 16 },
+    lanes: { width: 288, gap: 20, head: 34, cardGap: 10, inset: 12, stripe: 3, card: 106, partRow: 19, partsHead: 24, partsMax: 8, shelf: 32, bar: 90, barHeight: 5, edgeBow: 16 },
+    timeline: { label: 248, row: 26, group: 26, axis: 30, chart: 920, bar: 14, band: 8, history: 42, ahead: 21, reach: 180, tickRoom: 64, flag: 16, diamond: 8, foot: 40 },
+    path: { width: 220, height: 66, colGap: 72, rowGap: 14, milestone: 18, hint: 40 },
+    quietDays: 7,
+  },
   /** What legibility counts as a trip for the reader. */
   legibility: {
     /** A label farther than this from its own line is adrift. */

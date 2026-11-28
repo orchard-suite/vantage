@@ -24,3 +24,4 @@ export { parseDeck, type ParsedDeck } from './deck/parse.ts';
 export { resolveStyle, styledChrome, styledTheme, type HeldStyle, type SlideStyle, type StyleProblem, type StyleSource } from './style/style.ts';
 export { FileStyleSource } from './style/file-styles.ts';
 export { ttfWidths } from './style/ttf.ts';
+export { drawRoadmap, roadmapPicture, type RoadmapPicture } from './roadmap.ts';

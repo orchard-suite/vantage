@@ -16,3 +16,4 @@ export { shiftLayout } from './shift.ts';
 export { GOLDEN_SETS, goldenPath, signature } from './golden.ts';
 export { diffLayouts, type LayoutDiff, type LayoutChange } from './diff.ts';
 export { driftLayout, type DriftInput, type DriftLayout } from './drift.ts';
+export * from './roadmap/index.ts';

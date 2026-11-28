@@ -21,6 +21,7 @@ import { ask, claim, finish, renew } from '../tracking/work.ts';
 import { queue } from '../tracking/queue.ts';
 import { MINE_PAGE, mine } from '../tracking/mine.ts';
 import { importRoadmap } from '../tracking/import.ts';
+import { roadmapOf } from '../tracking/roadmap-view.ts';
 import { ImportBody, runImport } from '../tracking/import-verb.ts';
 import { pick, CARD_FIELDS, ROW_FIELDS } from '../tracking/fields.ts';
 import { STATE_CLASSES } from '@vantage/model';
@@ -146,6 +147,9 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     const { kind, counts } = await describeKind(ctx, principal(c), c.req.param('prefix'));
     return c.json({ kind: kind.definition, counts });
   });
+
+  reg.add({ method: 'get', path: '/kinds/:prefix/roadmap', summary: "A roadmap view's items as the reader may see them (VAN-3036): lanes, each item's parts, waits, proof age, dates and their source, forecast, and the milestone's critical chain; toward names a milestone", tag: 'items', params: ['prefix'], query: ['toward'], auth: 'viewer' });
+  app.get('/kinds/:prefix/roadmap', async (c) => c.json(await roadmapOf(ctx, principal(c), c.req.param('prefix'), { toward: c.req.query('toward') })));
 
   reg.add({ method: 'get', path: '/items/:item/moves', summary: 'describe: the moves open to the caller on one item now, and what each needs', tag: 'items', params: ['item'], auth: 'viewer' });
   app.get('/items/:item/moves', async (c) => {

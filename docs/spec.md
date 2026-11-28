@@ -1143,7 +1143,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   A milestone is a dated item that items of any kind link toward; it ships
   when they all have, and its card rolls them up with the items at risk
   of its date. Board, timeline, and table views read the same items; the
-  timeline draws bars, points, and milestone markers. The hub works out each
+  timeline draws bars, points, and milestone markers. A `roadmap` view
+  draws a kind's items on a document, live and never stored, in three
+  looks the reader flips between: lanes by horizon, a timeline of proof
+  behind today and forecast bands ahead, and a path by what each item
+  waits on to its milestone; a document that defines a kind and has no
+  views gets one, and an open roadmap redraws when the kind's items move
+  (VAN-3036). The hub works out each
   item's state from its proof and shows the proof's age; no surface takes
   a typed status. Planned boxes draw on the real views, and a view can
   show today or after a horizon. Outside trackers are read through

@@ -1,5 +1,7 @@
 /** Viewer entry: boots from the embedded bundle or from the server, which also streams reloads; hub bundles add the collaboration dock, the Export and Share dialogs, presence, and voice walkthroughs. */
 import { App } from './app.ts';
+import { HubClient } from './hub.ts';
+import { RoadmapStage } from './roadmap.ts';
 import type { Bundle } from './bundle.ts';
 import { Collab } from './collab.ts';
 import { Talk } from './talk.ts';
@@ -119,12 +121,17 @@ async function boot(): Promise<void> {
     ahead(next);
     return next;
   };
+  if (bundle.hub) app.roadmap.connect(new HubClient(bundle.hub));
   if (bundle.hub && app.dock) collab = new Collab(app, { ...bundle, hub: bundle.hub }, refresh);
   if (bundle.hub) wireDocumentActions(app, bundle.hub, bundle.title);
   if (bundle.hub?.canEdit) editor = wireEditor(app, bundle.hub, bundle.theme);
   if (bundle.recordings) talk = new Talk(app, bundle, (leaf) => besideBundle(bundleUrl, leaf));
   if (bundle.live) {
-    const es = new EventSource(`/api/events${file ? `?file=${encodeURIComponent(file)}` : ''}`);
+    // A roadmap on the page hears when the items of the kinds it draws move (VAN-3036).
+    const kinds = RoadmapStage.kinds(bundle.views);
+    const query = new URLSearchParams({ ...(file ? { file } : {}), ...(kinds.length ? { kinds: kinds.join(',') } : {}) }).toString();
+    const es = new EventSource(`/api/events${query ? `?${query}` : ''}`);
+    es.addEventListener('items', () => app.roadmap.refresh());
     es.onmessage = (e: MessageEvent<string>) => {
       if (!collab?.live(e.data)) void refresh();
     };

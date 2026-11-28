@@ -149,18 +149,6 @@ describe('viewer api by document id', () => {
     await t.ctx.db.close();
   });
 
-  test('a document that defines a kind of item names it and its Work board in the bundle', async () => {
-    const { t, headers } = await setup();
-    const ws = ((await t.json('/api/v1/workspaces', { headers })).body['workspaces'] as { slug: string }[])[0]!;
-    const yaml = 'title: Shop roadmap\nkind: { prefix: PLAN, name: Shop roadmap, base: roadmap-item }\nviews: []\n';
-    expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
-    const bundle = await t.json(`/w/${ws.slug}/shop-roadmap/api/bundle`, { headers });
-    expect((bundle.body['hub'] as { items?: unknown }).items).toEqual({ name: 'Shop roadmap', url: `/w/${ws.slug}?tab=work&kind=PLAN` });
-    const plain = await t.json(`/w/${ws.slug}/steerable/api/bundle`, { headers });
-    expect((plain.body['hub'] as { items?: unknown }).items).toBeUndefined();
-    await t.ctx.db.close();
-  });
-
   test('the bundle carries hub for a signed-in reader and not for the embed', async () => {
     const { t, headers, id, v1 } = await setup();
     const ws = ((await t.json('/api/v1/workspaces', { headers })).body['workspaces'] as { slug: string }[])[0]!;

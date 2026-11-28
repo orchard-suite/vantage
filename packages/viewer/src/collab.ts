@@ -6,7 +6,8 @@
  * a panel section, and links on doc pages), and the live refresh that keeps the stage, the
  * selection, and the panels in step with saves and reactions from anywhere.
  */
-import type { App, ViewerContext } from './app.ts';
+import type { App } from './app.ts';
+import type { ViewerContext } from './bundle.ts';
 import type { Bundle, BundleHub } from './bundle.ts';
 import { button, h } from './dom.ts';
 import { HubClient, HubError, type HubPerson, type ReactionKind } from './hub.ts';

@@ -8,7 +8,7 @@
  * else writes these tables.
  */
 import type { Db } from '../db/db.ts';
-import { maybe } from '../db/db.ts';
+import { channelName, maybe } from '../db/db.ts';
 import { HttpError } from '../http.ts';
 import type { Surface } from '../audit.ts';
 import { fold, parentOf, replay, type EventData, type ItemEvent, type ItemState, type LabelValue, type LinkRel } from './state.ts';
@@ -157,13 +157,17 @@ export interface AppendInput {
   readonly proposal?: string | undefined;
 }
 
+/** The live channel of one kind: an open roadmap of the kind hears that its items moved, and reads them again as its reader (VAN-3036). */
+export const KIND_CHANNEL_PREFIX = 'vantage_kind';
+
 /** Appends one event and writes the state it folds to. Call inside a transaction that holds the feed lock. */
 export async function append(tx: Db, input: AppendInput): Promise<ItemState> {
   const id = ulid();
+  const kindId = input.data.type === 'created' ? input.data.kindId : input.before!.kindId;
   const row = (
     await tx.query<{ position: string | number; at: Date }>(
       'insert into item_events (id, org_id, item_id, kind_id, type, actor_id, actor_kind, surface, data, idempotency_key, answer, agent_id, under_delegation, proposal) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) returning position, at',
-      [id, input.orgId, input.itemId, input.data.type === 'created' ? input.data.kindId : input.before!.kindId, input.data.type, input.actor.userId, input.actor.kind, input.actor.surface, JSON.stringify(input.data), input.key ?? null, input.answer, input.actor.agentId, input.under ?? null, input.proposal ?? null],
+      [id, input.orgId, input.itemId, kindId, input.data.type, input.actor.userId, input.actor.kind, input.actor.surface, JSON.stringify(input.data), input.key ?? null, input.answer, input.actor.agentId, input.under ?? null, input.proposal ?? null],
     )
   )[0]!;
   const event: ItemEvent = { position: Number(row.position), id, itemId: input.itemId, at: iso(row.at), data: input.data };
@@ -173,6 +177,8 @@ export async function append(tx: Db, input: AppendInput): Promise<ItemState> {
   await writeNamed(tx, after.id, named);
   // The estate's broker hears of it once this transaction commits (VAN-6002).
   await toOutbox(tx, input.orgId, itemOutboxEvent(input, event, after, named));
+  // Says only that the kind moved, never what: each roadmap reads the items again as its own reader.
+  await tx.notify(channelName(KIND_CHANNEL_PREFIX, kindId), '{"items":true}');
   return after;
 }
 

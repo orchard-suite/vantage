@@ -1,0 +1,199 @@
+/**
+ * A roadmap view's items for one reader (VAN-3036): every item of a kind
+ * the reader may see, in the kind's order, with what each card and bar
+ * draws: its parts, what it waits on, the age of its proof, when it began
+ * and finished and what says so, its forecast, and the milestone it works
+ * toward with that milestone's critical chain. A key the reader may not
+ * see never leaves here. The answer is capped; past the cap it says how
+ * many more there are.
+ */
+import type { RoadmapData, RoadmapItem, RoadmapMilestone, RoadmapPart, EndedBy } from '@vantage/layout';
+import type { StateClass } from '@vantage/model';
+import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
+import { agentLabels } from '../auth/agents.ts';
+import { dayOf } from '../day.ts';
+import { notFound } from '../http.ts';
+import { forecastOf } from '../forecast/plan.ts';
+import { forecastsWork } from '../forecast/read.ts';
+import { reachOf, visibleWhere } from './access.ts';
+import { kindByPrefix, type KindDef, type KindRow } from './kinds.ts';
+import { horizonOf, orderSql } from './rank.ts';
+import type { LabelValue } from './state.ts';
+
+/** The most items one roadmap draws; a kind past it is read as a list. */
+export const ROADMAP_MAX = 400;
+
+const CLASS_LANES: readonly { readonly id: StateClass; readonly text: string }[] = [
+  { id: 'not-started', text: 'To do' },
+  { id: 'in-progress', text: 'Doing' },
+  { id: 'done', text: 'Done' },
+  { id: 'parked', text: 'Parked' },
+];
+
+interface ItemRow {
+  readonly id: string;
+  readonly key: string;
+  readonly title: string;
+  readonly state: string;
+  readonly class: StateClass;
+  readonly labels: Record<string, LabelValue>;
+  readonly state_since: Date;
+  readonly began: Date | null;
+  readonly attested: string | null;
+  readonly workspace: string;
+  readonly claim_agent: string | null;
+  readonly proof_at: Date | null;
+  readonly ticket: boolean;
+}
+
+const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+
+const stateTextOf = (def: KindDef, state: string): string => def.states.find((s) => s.id === state)?.text ?? state;
+
+/** The line under a card's title: the kind's first text label the item fills. */
+function noteOf(def: KindDef, labels: Readonly<Record<string, LabelValue>>): string | undefined {
+  for (const l of def.labels) if (l.type === 'text' && typeof labels[l.name] === 'string' && labels[l.name] !== '') return String(labels[l.name]);
+  return undefined;
+}
+
+/** When a finished item finished, and what says so: a person's word, a ticket the tracker closed, or proof. */
+function endedOf(r: ItemRow): { ended?: string; endedBy?: EndedBy } {
+  if (r.attested) return { ended: r.attested, endedBy: 'attested' };
+  if (r.class !== 'done') return {};
+  return { ended: dayOf(r.state_since), endedBy: r.ticket ? 'ticket' : 'proof' };
+}
+
+export async function roadmapOf(ctx: AppContext, p: Principal, prefix: string, opts: { toward?: string | undefined } = {}): Promise<RoadmapData & { more: number }> {
+  const kind = await kindByPrefix(ctx.dbRead, p.orgId, prefix);
+  const reach = await reachOf(ctx, p);
+  if (!kind) throw notFound(`kind ${prefix}`);
+  const def = kind.definition;
+  const horizons = horizonOf(def);
+  const params: unknown[] = [p.orgId, kind.id];
+  const vis = visibleWhere(reach, params.length + 1);
+  params.push(...vis.params);
+  if (horizons) params.push([...horizons]);
+  const order = orderSql(horizons ? params.length : undefined);
+  const rows = await ctx.dbRead.query<ItemRow>(
+    `select i.id, i.key, i.title, i.state, i.class, i.labels, i.state_since, i.began, i.attested::text as attested,
+            (select w.slug from workspaces w where w.id = i.workspace_id) as workspace,
+            case when i.claim_until > now() then i.claim_agent end as claim_agent,
+            greatest(
+              (select max(c.state_since) from items c where c.parent_id = i.id or c.id in (select l.target from item_links l where l.item_id = i.id and l.rel = 'proof')),
+              (select max(substring(l.target from '@([^@]+)$'))::timestamptz from item_links l where l.item_id = i.id and l.rel = 'proof' and l.target like 'commit:%')
+            ) as proof_at,
+            exists (select 1 from item_links l where l.item_id = i.id and l.rel = 'came-from' and l.target like 'ticket:%') as ticket
+       from items i where i.org_id = $1 and i.kind_id = $2 and ${vis.sql}
+       order by ${order} limit ${ROADMAP_MAX + 1}`,
+    params,
+  );
+  if (!rows.length && !reach.roles.has(kind.workspace_id)) throw notFound(`kind ${prefix}`);
+  const shown = rows.slice(0, ROADMAP_MAX);
+  const ids = shown.map((r) => r.id);
+  const keyOf = new Map(shown.map((r) => [r.id, r.key]));
+  const parts = await partsOf(ctx, reach, p.orgId, ids);
+  const waits = await waitsOf(ctx, reach, p.orgId, ids);
+  const agents = await agentLabels(ctx.dbRead, shown.map((r) => r.claim_agent));
+  const fc = await forecastOf(ctx.db, p.orgId);
+  const work = forecastsWork(def);
+  const today = dayOf();
+  const items: RoadmapItem[] = shown.map((r) => {
+    const f = work && (r.class === 'not-started' || r.class === 'in-progress') ? fc.items[r.id] : undefined;
+    const list = parts.get(r.id) ?? [];
+    const note = noteOf(def, r.labels);
+    const promised = r.labels['promised'];
+    const [start, end] = [r.labels['start'], r.labels['end']].map((v) => (typeof v === 'string' ? v : undefined));
+    const state = def.states.find((s) => s.id === r.state);
+    return {
+      key: r.key,
+      title: r.title,
+      state: r.state,
+      stateText: stateTextOf(def, r.state),
+      class: r.class,
+      lane: horizons ? String(r.labels['horizon'] ?? '') : r.class,
+      url: `/w/${encodeURIComponent(r.workspace)}/work/${encodeURIComponent(r.key)}`,
+      ...(note ? { note } : {}),
+      parts: { done: list.filter((x) => x.class === 'done').length, total: list.length },
+      ...(list.length ? { partList: [...list.filter((x) => x.class !== 'done'), ...list.filter((x) => x.class === 'done')] } : {}),
+      waitsOn: waits.get(r.id) ?? [],
+      ...(r.proof_at ? { proofAt: dayOf(r.proof_at) } : {}),
+      ...(r.began ? { began: dayOf(r.began) } : {}),
+      ...endedOf(r),
+      ...(f ? { forecast: { p50: f.p50, p85: f.p85 } } : {}),
+      ...(start || end ? { planned: { ...(start ? { start } : {}), ...(end ? { end } : {}) } } : {}),
+      ...(typeof promised === 'string' ? { promised } : {}),
+      ...(r.claim_agent && agents.get(r.claim_agent) ? { run: agents.get(r.claim_agent)! } : {}),
+      ...(state?.waits ? { asking: true } : {}),
+    };
+  });
+  const milestone = await milestoneOf(ctx, reach, p.orgId, kind, keyOf, opts.toward);
+  return {
+    kind: { prefix: kind.prefix, name: kind.name },
+    lanes: horizons ? horizons.map((h) => ({ id: h, text: capital(h) })) : CLASS_LANES,
+    items,
+    today,
+    ...(milestone ? { milestone } : {}),
+    more: Math.max(0, rows.length - ROADMAP_MAX),
+  };
+}
+
+type ReachOf = Awaited<ReturnType<typeof reachOf>>;
+
+/** Each item's parts the reader may see, with their state in their own kind's words. */
+async function partsOf(ctx: AppContext, reach: ReachOf, orgId: string, ids: readonly string[]): Promise<Map<string, RoadmapPart[]>> {
+  const out = new Map<string, RoadmapPart[]>();
+  if (!ids.length) return out;
+  const vis = visibleWhere(reach, 3);
+  const rows = await ctx.dbRead.query<{ parent_id: string; key: string; title: string; state: string; class: StateClass; definition: KindDef }>(
+    `select i.parent_id, i.key, i.title, i.state, i.class, k.definition from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and i.parent_id = any($2::text[]) and ${vis.sql} order by i.number`,
+    [orgId, ids, ...vis.params],
+  );
+  for (const r of rows) {
+    const list = out.get(r.parent_id) ?? [];
+    list.push({ key: r.key, title: r.title, class: r.class, stateText: stateTextOf(r.definition, r.state) });
+    out.set(r.parent_id, list);
+  }
+  return out;
+}
+
+/** The open items each item waits on that the reader may see, by key. */
+async function waitsOf(ctx: AppContext, reach: ReachOf, orgId: string, ids: readonly string[]): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  if (!ids.length) return out;
+  const vis = visibleWhere(reach, 3);
+  const rows = await ctx.dbRead.query<{ item_id: string; key: string }>(
+    `select l.item_id, i.key from item_links l join items i on i.id = l.target where l.rel = 'waits-on' and i.org_id = $1 and l.item_id = any($2::text[]) and i.class in ('not-started', 'in-progress') and ${vis.sql} order by i.key`,
+    [orgId, ids, ...vis.params],
+  );
+  for (const r of rows) out.set(r.item_id, [...(out.get(r.item_id) ?? []), r.key]);
+  return out;
+}
+
+/** The milestone named, or else the soonest open one the kind's items work toward, with its chain kept to the keys drawn. */
+async function milestoneOf(ctx: AppContext, reach: ReachOf, orgId: string, kind: KindRow, keyOf: ReadonlyMap<string, string>, toward: string | undefined): Promise<RoadmapMilestone | undefined> {
+  const vis = visibleWhere(reach, 3);
+  const rows = await ctx.dbRead.query<{ id: string; key: string; title: string }>(
+    toward
+      ? `select i.id, i.key, i.title from items i where i.org_id = $1 and i.key = $2 and ${vis.sql}`
+      : `select distinct m.id, m.key, m.title from item_links l join items s on s.id = l.item_id join items m on m.id = l.target join items i on i.id = m.id where l.rel = 'toward' and s.org_id = $1 and s.kind_id = $2 and m.class in ('not-started', 'in-progress') and ${vis.sql}`,
+    [orgId, toward ?? kind.id, ...vis.params],
+  );
+  if (!rows.length) return undefined;
+  const fc = await forecastOf(ctx.db, orgId);
+  const pick = rows.map((r) => ({ r, m: fc.milestones[r.id] })).sort((a, b) => (a.m?.date ?? a.m?.p85 ?? '9999').localeCompare(b.m?.date ?? b.m?.p85 ?? '9999'))[0]!;
+  const drawn = new Set(keyOf.values());
+  const towardRows = await ctx.dbRead.query<{ item_id: string }>(`select l.item_id from item_links l where l.rel = 'toward' and l.target = $1`, [pick.r.id]);
+  const m = pick.m;
+  return {
+    key: pick.r.key,
+    title: pick.r.title,
+    ...(m?.date ? { date: m.date } : {}),
+    ...(m?.p50 ? { p50: m.p50 } : {}),
+    ...(m?.p85 ? { p85: m.p85 } : {}),
+    atRisk: m?.atRisk ?? false,
+    path: (m?.path ?? []).map((s) => s.key).filter((k) => drawn.has(k)),
+    slack: Object.fromEntries((m?.slack ?? []).filter((s) => drawn.has(s.key)).map((s) => [s.key, s.slack])),
+    toward: towardRows.map((t) => keyOf.get(t.item_id)).filter((k): k is string => k !== undefined),
+  };
+}
