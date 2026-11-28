@@ -2,7 +2,9 @@
  * A milestone gathers items to one date. Items of any kind link `toward`
  * it; it is worked out from them like a parent from its parts, and ships
  * when every item toward it has shipped. Its card rolls them up: how many
- * stand in each class, and which are at risk of missing its date.
+ * stand in each class, which are at risk of missing its date, and its
+ * forecast: a milestone whose forecast's 85th percentile passes its date is
+ * at risk too (VAN-3030).
  */
 import type { StateClass } from '@vantage/model';
 import type { Db } from '../db/db.ts';
@@ -24,6 +26,8 @@ export interface Rollup {
   readonly counts: Readonly<Record<StateClass, number>>;
   /** Items not done that may miss the date, each with why. */
   readonly atRisk: readonly { readonly key: string; readonly why: string }[];
+  /** When the forecast says it finishes, at the 50th and 85th percentiles. */
+  readonly forecast?: { readonly p50: string; readonly p85: string };
 }
 
 /** The longest list of items at risk a card carries; the rest are counted. */
@@ -54,9 +58,10 @@ export async function towardRows(db: Db, milestoneId: string): Promise<{ rows: T
 /**
  * An item toward the milestone is at risk when it is not done and not
  * dropped, and it ends after the milestone's date, has no end, or waits on
- * an item that ends after it. A milestone with no date is at risk.
+ * an item that ends after it. A milestone with no date is at risk, and so
+ * is one whose forecast's 85th percentile passes its date.
  */
-export function rollupFrom(date: string | null, rows: readonly TowardRow[], waits: readonly WaitRow[]): Rollup {
+export function rollupFrom(date: string | null, rows: readonly TowardRow[], waits: readonly WaitRow[], forecast?: { readonly p50: string; readonly p85: string }): Rollup {
   const counts: Record<StateClass, number> = { 'not-started': 0, 'in-progress': 0, done: 0, parked: 0 };
   const atRisk: { key: string; why: string }[] = [];
   for (const r of rows) {
@@ -67,14 +72,15 @@ export function rollupFrom(date: string | null, rows: readonly TowardRow[], wait
     if (why) atRisk.push({ key: r.key, why });
   }
   const live = rows.filter((r) => r.class !== 'parked');
-  const status: MilestoneStatus = live.length && live.every((r) => r.class === 'done') ? 'done' : date === null || atRisk.length ? 'at risk' : 'on track';
-  return { date, status, counts, atRisk };
+  const late = !!forecast && date !== null && forecast.p85 > date;
+  const status: MilestoneStatus = live.length && live.every((r) => r.class === 'done') ? 'done' : date === null || atRisk.length || late ? 'at risk' : 'on track';
+  return { date, status, counts, atRisk, ...(forecast ? { forecast } : {}) };
 }
 
-export async function rollupOf(db: Db, m: Pick<ItemState, 'id' | 'labels'>): Promise<Rollup> {
+export async function rollupOf(db: Db, m: Pick<ItemState, 'id' | 'labels'>, forecast?: { readonly p50: string; readonly p85: string }): Promise<Rollup> {
   const date = typeof m.labels['date'] === 'string' ? m.labels['date'] : null;
   const { rows, waits } = await towardRows(db, m.id);
-  return rollupFrom(date, rows, waits);
+  return rollupFrom(date, rows, waits, forecast);
 }
 
 /** A rollup in one line, for a card and an outline. */
@@ -83,7 +89,8 @@ export function rollupText(r: Rollup): string {
   if (!total) return `${r.status}: nothing links toward it yet${r.date ? `; due ${r.date}` : '; it has no date'}`;
   const parts = ([['done', 'done'], ['in-progress', 'under way'], ['not-started', 'not started'], ['parked', 'dropped']] as const).flatMap(([c, w]) => (r.counts[c] ? [`${r.counts[c]} ${w}`] : []));
   const risk = r.date === null ? '; it has no date, so nothing can be on track' : r.atRisk.length ? `; at risk: ${r.atRisk.slice(0, AT_RISK_MAX).map((x) => `${x.key} (${x.why})`).join(', ')}${r.atRisk.length > AT_RISK_MAX ? `, and ${r.atRisk.length - AT_RISK_MAX} more` : ''}` : '';
-  return `${r.status}: ${total} item${total === 1 ? '' : 's'} toward it (${parts.join(', ')})${r.date ? `, due ${r.date}` : ''}${risk}`;
+  const f = r.forecast ? `; forecast 50% by ${r.forecast.p50}, 85% by ${r.forecast.p85}${r.date && r.forecast.p85 > r.date ? `, which passes ${r.date}` : ''}` : '';
+  return `${r.status}: ${total} item${total === 1 ? '' : 's'} toward it (${parts.join(', ')})${r.date ? `, due ${r.date}` : ''}${risk}${f}`;
 }
 
 /** A milestone as a timeline marks it. */

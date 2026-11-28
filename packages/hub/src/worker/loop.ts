@@ -7,6 +7,7 @@
  * the daily gc and purge jobs for every organization, and starts a new
  * release's redraw (release-redraw.ts).
  */
+import { runDetectors } from '../insights/run.ts';
 import type { AppContext } from '../context.ts';
 import { SpanStatusCode } from '@opentelemetry/api';
 import { claim, enqueue, fail, finish, JobLog, JOBS_CHANNEL, reclaimExpired, releaseJobs, renewLeases, type JobRow } from './jobs.ts';
@@ -66,6 +67,7 @@ export function createWorker(ctx: AppContext): Worker {
     if (job.kind === 'generate') return runGenerate(ctx, job, jlog);
     if (job.kind === 'due-notices') return lastDuePass(ctx.db, job.org_id, String(job.payload['day'])).then((since) => duePass(ctx, job.org_id, since, String(job.payload['day'])));
     if (job.kind === 'lapse-notices') return lapsePass(ctx, job.org_id);
+    if (job.kind === 'insights') return runDetectors(ctx, job.org_id, job.payload['by'] === 'net' ? 'net' : 'event');
     if (job.kind === 'exception-end') return endException(ctx, job.org_id, Number(job.payload['number']), String(job.payload['ends']));
     return Promise.reject(new Error(`unknown job kind ${String(job.kind)}`));
   };

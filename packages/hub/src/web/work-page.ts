@@ -16,7 +16,7 @@ import type { MoveOption } from '../tracking/gate.ts';
 import type { Marker } from '../tracking/milestone.ts';
 import { spanText } from '../tracking/dates.ts';
 import { rollupText } from '../tracking/milestone.ts';
-import { board, duePill, itemUrl, timeline, WORK_VIEWS_CSS } from './work-views.ts';
+import { board, duePill, itemUrl, timeline, WORK_VIEWS_CSS, type Range } from './work-views.ts';
 import { dueText, type DueFilter } from '../tracking/due.ts';
 import { bulkBar, filterForm, pickBox, WORK_BULK_CSS, type WorkFilters } from './work-bulk.ts';
 import { proposalSection } from './proposal-view.ts';
@@ -41,6 +41,8 @@ export interface WorkTabModel {
   readonly author: boolean;
   /** The milestones the kind's items work toward, for the timeline. */
   readonly milestones: readonly Marker[];
+  /** For the timeline: each open item's and milestone's forecast range by key, drawn beside its plan (VAN-3030). */
+  readonly forecasts: Readonly<Record<string, Range>>;
   /** What the list is narrowed by: owner, holder, scope, a label. */
   readonly filters: WorkFilters;
   /** The scope tree's ids, for the scope filter. */
@@ -95,7 +97,7 @@ export function workTab(ws: AccessibleWorkspace, m: WorkTabModel): string {
   const stateText = new Map(cur.definition.states.map((s) => [s.id, s.text]));
   const more = m.total > m.rows.length ? `<p class="none-here">${m.total - m.rows.length} more; pick a state to narrow the list.</p>` : '';
   if (!m.rows.length) return `<section aria-labelledby="t-head">${intro}${bar}<p class="none-here">${all ? (m.due ? `No item here is ${m.due === 'overdue' ? 'overdue' : 'due soon'}.` : 'No item is in this state.') : `<b>${escapeHtml(cur.prefix)} has no items yet.</b> Agents make one with <code>vantage_write</code> to <code>${escapeHtml(cur.prefix)}</code>.`}</p></section>`;
-  const body = m.look === 'board' && looks.includes('board') ? board(ws, cur, m.rows, stateText, m.author) : m.look === 'timeline' && looks.includes('timeline') ? timeline(ws, cur, m.rows, stateText, m.milestones) : `<div class="rows">${m.rows.map((r) => rowLink(ws, r, stateText, m.author)).join('')}</div>`;
+  const body = m.look === 'board' && looks.includes('board') ? board(ws, cur, m.rows, stateText, m.author) : m.look === 'timeline' && looks.includes('timeline') ? timeline(ws, cur, m.rows, stateText, m.milestones, m.forecasts) : `<div class="rows">${m.rows.map((r) => rowLink(ws, r, stateText, m.author)).join('')}</div>`;
   return `<section aria-labelledby="t-head">${intro}${door}${bar}${body}${more}</section>`;
 }
 
@@ -143,6 +145,7 @@ export function itemBody(ws: AccessibleWorkspace | undefined, wsName: string, m:
     ...(c.span ? [cell('Span', escapeHtml(spanText(c.span)))] : []),
     ...(c.milestone ? [cell('Milestone', escapeHtml(rollupText(c.milestone)))] : []),
     ...(c.exposure ? [cell('Exposure', escapeHtml(c.exposure))] : []),
+    ...(c.forecast ? [cell('Forecast', escapeHtml(c.forecast))] : []),
     ...(c.ref ? [cell("Owner's key", `<code>${escapeHtml(c.ref)}</code>`)] : []),
     ...(c.revision ? [cell('Revision', `<code>${escapeHtml(c.revision)}</code>`)] : []),
   ];

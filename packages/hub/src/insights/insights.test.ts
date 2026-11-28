@@ -1,0 +1,113 @@
+/** Insights in the hub (VAN-3032): raised to the scope's steward with evidence, told through a notice, never raised twice, not again once dismissed until the facts change, ended by what it became, listed for the program read, filed by an agent, and queued by events with a nightly net. */
+import { describe, expect, test } from 'bun:test';
+import { testApp } from '../testing.ts';
+import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
+import { createAgent } from '../auth/agents.ts';
+import type { Principal } from '../auth/principal.ts';
+import { findItem } from '../tracking/access.ts';
+import { link, move, put } from '../tracking/write.ts';
+import { grantStanding } from '../tracking/standing-write.ts';
+import { bodyOf } from '../tracking/read.ts';
+import type { Detector, Finding } from './detector.ts';
+import { runDetectors } from './run.ts';
+import { openInsights } from './insight.ts';
+import { quietItem } from './detectors/quiet-item.ts';
+
+const KINDS = [
+  'title: Shop insights\nkind: { prefix: INS, name: Shop insights, base: insight }\nviews: []\n',
+  'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n',
+  'title: Shop risks\nkind: { prefix: RSK, name: Shop risks, base: risk }\nviews: []\n',
+];
+const nextYear = `${new Date().getUTCFullYear() + 1}-06-30`;
+
+async function seeded() {
+  const t = await testApp();
+  const ada = await t.bearer('ada');
+  await t.bearer('bob');
+  const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
+  for (const yaml of KINDS) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
+  const wsId = (await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [ws.slug]))[0]!.id;
+  await replaceScopes(t.ctx.db, ada.principal.orgId, 'hub', [{ id: 'payments', name: 'Payments', kind: 'team', steward: 'ada@example.com', facets: [], profile: {} }]);
+  await setWorkspaceScope(t.ctx.db, ada.principal.orgId, wsId, 'payments');
+  return { t, ada, a: ada.principal };
+}
+
+/** A detector whose finding is whatever the test says now. */
+function fixed(found: () => Finding[]): Detector {
+  return { id: 'test-detector', about: 'what the test says is wrong', detect: () => found() };
+}
+const finding = (facts: Record<string, string | number>, severity: Finding['severity'] = 'medium'): Finding => ({ subject: 'SW-1', scope: 'payments', title: 'SW-1 looks stuck', severity, evidence: [{ line: 'no event for 20 days', address: 'SW-1#history' }], facts });
+
+describe('insights', () => {
+  test("a finding is raised to the scope's steward with its evidence, and its owner hears of it", async () => {
+    const { t, a } = await seeded();
+    const r = await runDetectors(t.ctx, a.orgId, 'event', [fixed(() => [finding({ last: '2026-11-01' })])]);
+    expect(r.raised).toEqual(['INS-1']);
+    const f = await findItem(t.ctx, a, 'INS-1');
+    expect(f.item.owner).toEqual({ kind: 'user', id: a.userId });
+    expect(f.item.scope).toBe('payments');
+    expect(f.item.labels).toMatchObject({ detector: 'test-detector', subject: 'SW-1', severity: 'medium' });
+    const body = await bodyOf(t.ctx, f.item);
+    expect(body).toContain('- no event for 20 days (`SW-1#history`)');
+    expect(body).toContain('- last: 2026-11-01');
+    const told = await t.ctx.db.query<{ kind: string; title: string }>("select kind, title from notifications where user_id = $1 and kind = 'insight'", [a.userId]);
+    expect(told.map((n) => n.title)).toEqual(['New insight on payments: SW-1 looks stuck']);
+    // While it is open, the same finding is not raised again.
+    expect((await runDetectors(t.ctx, a.orgId, 'event', [fixed(() => [finding({ last: '2026-11-01' })])])).raised).toEqual([]);
+  });
+
+  test('a dismissed finding is not raised again until its facts change', async () => {
+    const { t, a } = await seeded();
+    let facts: Record<string, string | number> = { last: '2026-11-01' };
+    const d = fixed(() => [finding(facts)]);
+    await runDetectors(t.ctx, a.orgId, 'event', [d]);
+    expect(String(await move(t.ctx, a, 'INS-1', { to: 'dismissed' }, 'x1').catch((e: Error) => e.message))).toContain('needs a note');
+    expect((await move(t.ctx, a, 'INS-1', { to: 'dismissed', note: 'SW-1 waits on a vendor; we know.' }, 'x2')).line).toContain('INS-1 moved open → dismissed');
+    expect((await runDetectors(t.ctx, a.orgId, 'net', [d])).raised).toEqual([]);
+    facts = { last: '2026-11-05' };
+    expect((await runDetectors(t.ctx, a.orgId, 'net', [d])).raised).toEqual(['INS-2']);
+  });
+
+  test('it ends in an act: an item that links came-from it, or what it links became, moves it to acted with both ends linked', async () => {
+    const { t, a } = await seeded();
+    await runDetectors(t.ctx, a.orgId, 'event', [fixed(() => [finding({ n: 1 }), { ...finding({ n: 2 }), subject: 'SW-2' }])]);
+    await put(t.ctx, a, { kind: 'RSK', title: 'The vendor is late', labels: { likelihood: 3, impact: 3 } }, 'r1');
+    expect((await link(t.ctx, a, 'RSK-1', { rel: 'came-from', target: 'INS-1' }, 'l1')).line).toBe('RSK-1 came-from INS-1; INS-1 acted on');
+    const one = await findItem(t.ctx, a, 'INS-1');
+    expect(one.item.state).toBe('acted');
+    expect(one.item.links).toEqual([{ rel: 'became', target: (await findItem(t.ctx, a, 'RSK-1')).item.id }]);
+    await put(t.ctx, a, { kind: 'SW', title: 'Chase the vendor' }, 's1');
+    await link(t.ctx, a, 'INS-2', { rel: 'became', target: 'SW-1' }, 'l2');
+    expect((await findItem(t.ctx, a, 'INS-2')).item.state).toBe('acted');
+    expect((await findItem(t.ctx, a, 'SW-1')).item.links).toEqual([{ rel: 'came-from', target: (await findItem(t.ctx, a, 'INS-2')).item.id }]);
+    // Nobody moves one to acted by hand.
+    await runDetectors(t.ctx, a.orgId, 'event', [fixed(() => [{ ...finding({ n: 3 }), subject: 'SW-3' }])]);
+    expect(String(await move(t.ctx, a, 'INS-3', { to: 'acted' }, 'm1').catch((e: Error) => e.message))).toContain('is for proof');
+  });
+
+  test("the program read lists a scope's open insights, the most severe first; an agent files one under a delegation", async () => {
+    const { t, ada, a } = await seeded();
+    await runDetectors(t.ctx, a.orgId, 'event', [fixed(() => [finding({ n: 1 }, 'low'), { ...finding({ n: 2 }, 'high'), subject: 'SW-2' }])]);
+    const row = await createAgent(t.ctx.db, { orgId: a.orgId, userId: a.userId, name: 'vantage', client: 'vantage', host: 'laptop-1' });
+    const bot: Principal = { ...ada.principal, agent: { id: row.id, label: 'vantage on laptop-1' }, surface: 'mcp' };
+    await grantStanding(t.ctx, a, { agent: row.id, scope: 'payments', policy: ['file'], ends: nextYear });
+    expect((await put(t.ctx, bot, { kind: 'INS', title: 'Three runs failed on SW-9', labels: { severity: 'medium', subject: 'SW-9' }, body: 'Evidence: `SW-9#history`.' }, 'f1')).line).toContain('created INS-3');
+    expect((await findItem(t.ctx, a, 'INS-3')).item.owner).toEqual({ kind: 'user', id: a.userId });
+    const open = await openInsights(t.ctx, a, 'payments');
+    expect(open.total).toBe(3);
+    expect(open.rows.map((r) => [r.key, r.severity, r.detector])).toEqual([['INS-2', 'high', 'test-detector'], ['INS-3', 'medium', 'filed by hand'], ['INS-1', 'low', 'test-detector']]);
+  });
+
+  test('a write queues a run once for a burst; the nightly net raises what only time shows', async () => {
+    const { t, a } = await seeded();
+    await put(t.ctx, a, { kind: 'SW', title: 'Pay page' }, 's1');
+    await put(t.ctx, a, { kind: 'SW', title: 'Receipts' }, 's2');
+    expect((await t.ctx.db.query<{ n: number }>("select count(*)::int as n from jobs where kind = 'insights' and state = 'queued'"))[0]!.n).toBe(1);
+    await move(t.ctx, a, 'SW-1', { to: 'doing' }, 'g1');
+    await t.ctx.db.query("update items set updated_at = now() - interval '20 days' where key = 'SW-1'");
+    const r = await runDetectors(t.ctx, a.orgId, 'net', [quietItem]);
+    expect(r.raised).toEqual(['INS-1']);
+    expect((await findItem(t.ctx, a, 'INS-1')).item.title).toBe('SW-1 has been doing with no event for 20 days');
+    expect((await runDetectors(t.ctx, a.orgId, 'net', [quietItem])).raised).toEqual([]);
+  });
+});

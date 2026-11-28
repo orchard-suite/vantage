@@ -99,11 +99,42 @@ A steward may give you a scope or a kind with a policy
   changes in a `proposal` block with a reason and evidence
   (`guide#delegations-and-proposals`). Gather a replan into one
   proposal, so the owner reads it whole. Read `PROP-3#diff` to check it
-  says what you meant, and the milestones it puts at risk.
+  says what you meant, the milestones it puts at risk, and the forecast
+  before and after. Cite a forecast as evidence by its address
+  (`PLANM-2#forecast`); never type one.
 - A proposal goes stale when an item it changes moves first. Write it
   again against the plan now; the owner cannot accept a stale one.
 - Approving, accepting a proposal, granting an exception, and accepting
   a decision stay with people under any policy.
+
+## Write a status update
+
+Under a delegation whose policy lists `status` (`guide#status-editions`):
+
+1. Read the next edition: `vantage_read status/<scope>`. The hub filled
+   its facts from proof; you never add, change, or drop one.
+2. Write the words under `## Words`: what the facts mean, what is next,
+   and what you need from people. Cite each fact you lean on by its id,
+   `[shipped:SW-12]`. Say nothing the facts do not show.
+3. Send it back with `vantage_write` to `status/<scope>`, the facts as
+   you read them. A refusal names the fact; read the draft again.
+4. Leave publishing to its owner. Tell your person it waits.
+
+## Act on an insight
+
+An insight is what the data shows, addressed to a scope's steward
+(`guide#insights`). Read the open ones: `vantage_outline PAYI#open`.
+
+- Read its evidence by address before you act on it. It is a lead, not a
+  verdict.
+- End it in an act: file the work, the risk, or the proposal it calls for
+  with a `came-from` link to it, or link it `became` the decision record
+  that settles it. The hub moves it to acted. Never move it there
+  yourself.
+- Its owner dismisses one that needs nothing, with the reason. Do not
+  dismiss one your person did not decide on.
+- Found something no detector did? File an insight yourself, with its
+  `severity`, `subject`, and evidence by address.
 
 ## Triage a request
 

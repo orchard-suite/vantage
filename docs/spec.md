@@ -1210,6 +1210,45 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   accepted, declined, duplicate. Under a delegation, changing a request
   is triage and accepting one is filing. The program read lists a
   scope's open risks by exposure and its untriaged requests (VAN-3029).
+- **Forecasts.** Flow is measured from item events: cycle time (first
+  in progress to done) and weekly throughput per kind, owner, and agent
+  over 90 days, with the 50th and 85th percentiles. Each open work item
+  and milestone gets a forecast range by Monte Carlo over those cycle
+  times, with `waits-on` chains, parts, and each owner's lane (stated
+  capacity where the estate gives it, else measured). A milestone whose
+  85th percentile passes its date is at risk. The critical path to each
+  milestone runs through `waits-on` links and parts with each item's
+  slack. Forecasts are cached per organization against the feed's last
+  position and never write an item's dates. Agents read them at
+  `<key>#forecast`, `<KIND>#flow`, and `<KIND>#critical-path`; the
+  proposal diff reads them before and after; the item page and the
+  timeline show the range (VAN-3030).
+- **Insights.** A shipped kind, `insight` (VAN-3032): a finding with its
+  evidence by address, a scope, an owner (the scope's steward), a
+  severity, and a fingerprint of its facts. Detectors are plugin files in
+  `packages/hub/src/insights/detectors/`, each a pure function from the
+  facts the hub gathers (owner load against flow, waits on outside
+  tickets, agents' runs, run spend per scope and week, the forecast's
+  milestones, work under way, refused standard editions) with fixture
+  tests. They run after events, once per burst, and nightly as a net that
+  reports what no event raised. A finding is filed in the insight kind
+  nearest its scope and its owner is told. It ends acted on once an item
+  links `came-from` it or it links `became` to an item or a record (the
+  hub links the other end), or dismissed with a note; the same facts
+  never raise it again. `openInsights` lists a scope's open ones for the
+  program read.
+- **Status editions.** A scope's status update is an edition at
+  `status/<scope>`, numbered from 1 and kept, edition n at
+  `status/<scope>@<n>` (VAN-3031). The hub fills its facts for the scope
+  and the scopes under it since the last published edition: shipped with
+  proof, started, slipped against plan and forecast, milestones at risk,
+  risks raised and realized, decisions accepted, open asks of people, and
+  run spend, each with an id. The words cite facts by id; a write that
+  changes a fact or cites an unknown one is refused. An agent writes the
+  words under a delegation that lists `status`; the steward, the owner,
+  or an admin edits and publishes. Publishing tells the watchers, the
+  owner, the steward, and each serving workspace's notification `to`
+  through the event desk. A published edition is fixed.
 - **My work.** A person's own page at `/work`, in the sidebar of every
   page: what waits on them (a review, a question for the owner, a move a
   role of theirs names, less an approval of their own ask and a review of
@@ -1253,8 +1292,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
 - **Catalog.** The hub pushes an inventory of its workspaces, members,
   documents, and items to the estate's catalog. The catalog lists them;
   the hub stays their home.
-- **Not in the hub.** A module's fields, layouts, and exports; notices to
-  people about work; anything that runs because an item moved.
+- **Not in the hub.** A module's fields, layouts, and exports. What runs
+  because an item moved is the hub's own and nothing else: worked state,
+  notices, forecasts, and detectors.
 
 ### Docs that stay true
 

@@ -114,7 +114,10 @@ Each step is a proposal the person can change, never a silent choice.
 8. **Phases are milestones.** Where a set of items must land together by
    a date, propose a milestone: its `date`, and a body saying what must be
    true by then. Link each item `toward` it, from any kind or program. Its
-   card says on track or at risk, and which items put it at risk. A
+   card says on track or at risk, and which items put it at risk; its
+   forecast says when it will land (`PLANM-2#forecast`, with the critical
+   path and each item's slack). Never copy a forecast into `start` or
+   `end`: it is the hub's reading, not a plan. A
    milestone's date comes from a person, like every date. A program with
    no milestone kind gets one in its workspace (step 6).
 9. **Tie it to the picture and the record.** Link the decision an item
@@ -172,8 +175,12 @@ one table per level:
 - a `waits-on` that loops, or points at something dropped or shipped late;
 - a `now` item waiting on a `later` one, or placed before an item it
   waits on;
-- a milestone at risk, with the items that put it there;
+- a milestone at risk, with the items that put it there, and one whose
+  forecast's 85th percentile passes its date, with its critical path
+  (`<KIND>#critical-path`);
 - items no proof has moved in a long time while `now`;
+- open insights on the scope (`<insight kind>#open`), most severe first,
+  and what each would change in the plan;
 - items with no decision where the level's rule needs one;
 - accepted decision records in the program's registry that owe work and
   that no item links (`decision`), newest first: the work a decision

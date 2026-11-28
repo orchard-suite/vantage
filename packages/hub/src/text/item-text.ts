@@ -45,6 +45,7 @@ const FIXED: Readonly<Record<string, string>> = {
   milestone: 'a milestone rolls up what links toward it; link one with vantage_item {"actions":[{"item":"VAN-12","link":{"rel":"toward","target":"<key>"}}]}',
   exposure: "a risk's exposure is its likelihood times its impact; change labels.likelihood or labels.impact",
   proposal: "a proposal's changes are its body's proposal block; its owner answers it: vantage_item {\"actions\":[{\"item\":\"<key>\",\"accept\":true}]}",
+  forecast: "a forecast is the hub's, from measured flow and the waits; it never sets an item's dates. vantage_read <key>#forecast says why",
   proof: 'proof is read from the parts and the proof links; link one with vantage_item {"actions":[{"item":"<key>","link":{"rel":"proof","target":"VAN-12"}}]}',
 };
 
@@ -72,6 +73,7 @@ export function itemText(c: Card, body: string): string {
     ...(c.milestone ? { milestone: rollupText(c.milestone) } : {}),
     ...(c.proposal ? { proposal: proposalSummary(c.key, c.proposal) } : {}),
     ...(c.exposure ? { exposure: c.exposure } : {}),
+    ...(c.forecast ? { forecast: c.forecast } : {}),
     moves: c.moves.length ? [...c.moves] : 'none open to you',
   };
   const text = `---\n${stringify(header, { lineWidth: 0 })}---\n`;

@@ -26,7 +26,7 @@ export const ACT_WORDS: Readonly<Record<PolicyAct, string>> = {
   horizon: 'move an item to another horizon',
   triage: 'triage a request',
   risk: 'raise or track a risk',
-  status: 'write a status update (a note)',
+  status: 'write a status update (an edition at status/<scope>, or a note)',
   ask: 'ask a person',
   delegate: 'delegate an item to an agent',
   close: 'close an item with no proof and no change for a stated time',

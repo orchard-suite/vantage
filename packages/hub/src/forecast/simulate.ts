@@ -1,0 +1,320 @@
+/**
+ * Forecasts from measured flow (VAN-3030), by Monte Carlo. Each trial
+ * works the open plan through in order: an item starts once everything it
+ * waits on has finished and a slot in its owner's lane is free, and takes
+ * a cycle time drawn from the items like it that finished. An item under
+ * way draws from the cycle times longer than its age, less its age. A
+ * parent finishes with its last part. A milestone finishes with the last
+ * open item toward it. The 50th and 85th percentiles over the trials are
+ * the range. The critical path runs through `waits-on` links and parts,
+ * with each item's slack, on the median durations. Pure: nothing here
+ * writes an item's dates.
+ */
+import { addDays } from '../tracking/due.ts';
+import { percentile, type Flow, type Group } from './flow.ts';
+
+/** How many trials a forecast runs. */
+export const TRIALS = 500;
+/** How many cycle times a group needs before a forecast draws from it alone. */
+export const MIN_SAMPLES = 5;
+
+const DAY = 86_400_000;
+
+/** An open item as a forecast reads it. */
+export interface PlanItem {
+  readonly id: string;
+  readonly key: string;
+  readonly kind: string;
+  /** `user:<id>` or `team:<id>`; null for nobody. */
+  readonly owner: string | null;
+  readonly class: 'not-started' | 'in-progress';
+  /** For an item under way: when it first entered an in-progress state. */
+  readonly started?: string;
+  /** The ids of the items it waits on; one not in the plan is done. */
+  readonly waits: readonly string[];
+  /** The open outside tickets it waits on, as people name them; their finish is not known. */
+  readonly tickets: readonly string[];
+  /** The ids of its parts. */
+  readonly parts: readonly string[];
+}
+
+export interface PlanMilestone {
+  readonly id: string;
+  readonly key: string;
+  readonly date: string | null;
+  /** The ids of the items that link toward it. */
+  readonly toward: readonly string[];
+}
+
+/** The open plan: its items in the order they are worked (their place), and its milestones. */
+export interface Plan {
+  /** Today, in the hub's time zone. */
+  readonly today: string;
+  readonly items: readonly PlanItem[];
+  readonly milestones: readonly PlanMilestone[];
+}
+
+/** Where an item's cycle times come from: its owner's finished items, its kind's, or all of them. */
+export interface Basis {
+  readonly group: 'owner' | 'kind' | 'all' | 'parts';
+  readonly name: string;
+  readonly n: number;
+}
+
+export interface ItemForecast {
+  readonly key: string;
+  readonly p50: string;
+  readonly p85: string;
+  readonly basis: Basis;
+  /** How many items its owner's lane works at once. */
+  readonly lane: number;
+  readonly waits: readonly string[];
+  readonly tickets: readonly string[];
+}
+
+export interface PathStep {
+  readonly key: string;
+  /** When it finishes on the median durations. */
+  readonly finish: string;
+  /** How many days it may slip before the milestone does. */
+  readonly slack: number;
+}
+
+export interface MilestoneForecast {
+  readonly key: string;
+  readonly date: string | null;
+  readonly p50: string | null;
+  readonly p85: string | null;
+  /** Whether its 85th percentile passes its date. */
+  readonly atRisk: boolean;
+  /** Open items toward it with no forecast. */
+  readonly unforecast: readonly string[];
+  /** The chain that sets its finish, first to last. */
+  readonly path: readonly PathStep[];
+  /** Every item that reaches it, by key, with its slack. */
+  readonly slack: readonly PathStep[];
+}
+
+export interface Forecast {
+  readonly today: string;
+  readonly trials: number;
+  /** By item id. */
+  readonly items: Readonly<Record<string, ItemForecast>>;
+  /** By milestone id. */
+  readonly milestones: Readonly<Record<string, MilestoneForecast>>;
+  /** Open items with no forecast, by key: nothing like them finished in the window, or they wait on one that has none. */
+  readonly unforecast: readonly string[];
+}
+
+/** A seeded generator, so one plan on one day forecasts the same each time. */
+export function seeded(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const hash = (s: string): number => [...s].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 7);
+
+/** The cycle times an item draws from, and where they come from. */
+export function basisOf(item: Pick<PlanItem, 'owner' | 'kind'>, flow: Flow): { basis: Basis; samples: readonly number[] } | undefined {
+  const owner = item.owner ? flow.owner.get(item.owner) : undefined;
+  if (owner && owner.samples.length >= MIN_SAMPLES) return { basis: { group: 'owner', name: item.owner!, n: owner.samples.length }, samples: owner.samples };
+  const kind = flow.kind.get(item.kind);
+  if (kind && kind.samples.length >= MIN_SAMPLES) return { basis: { group: 'kind', name: item.kind, n: kind.samples.length }, samples: kind.samples };
+  if (flow.all.samples.length) return { basis: { group: 'all', name: 'all work', n: flow.all.samples.length }, samples: flow.all.samples };
+  return undefined;
+}
+
+/** How many items a lane works at once, measured by Little's law: finished per day times the mean cycle time, at least one. */
+export function measuredLane(g: Group | undefined, days: number): number {
+  if (!g || !g.samples.length) return 1;
+  const mean = g.samples.reduce((s, x) => s + x, 0) / g.samples.length;
+  return Math.max(1, Math.round((g.done / days) * mean));
+}
+
+/** The items in the order a trial works them: each after what it waits on and its parts, then under way first, then in their place. */
+function workOrder(items: readonly PlanItem[], deps: ReadonlyMap<string, readonly string[]>): PlanItem[] {
+  const priority = new Map(items.map((x, i) => [x.id, (x.class === 'in-progress' ? 0 : 1) * items.length + i]));
+  const left = new Map(items.map((x) => [x.id, (deps.get(x.id) ?? []).length]));
+  const after = new Map<string, string[]>();
+  for (const x of items) for (const d of deps.get(x.id) ?? []) after.set(d, [...(after.get(d) ?? []), x.id]);
+  const byId = new Map(items.map((x) => [x.id, x]));
+  const ready = items.filter((x) => left.get(x.id) === 0).map((x) => x.id);
+  const out: PlanItem[] = [];
+  const done = new Set<string>();
+  while (out.length < items.length) {
+    if (!ready.length) {
+      // A loop of waits: the first item left in priority order goes next, as if its waits were not there.
+      ready.push([...left.keys()].filter((id) => !done.has(id)).sort((a, b) => priority.get(a)! - priority.get(b)!)[0]!);
+    }
+    ready.sort((a, b) => priority.get(a)! - priority.get(b)!);
+    const id = ready.shift()!;
+    if (done.has(id)) continue;
+    done.add(id);
+    out.push(byId.get(id)!);
+    for (const n of after.get(id) ?? []) {
+      left.set(n, left.get(n)! - 1);
+      if (left.get(n) === 0 && !done.has(n)) ready.push(n);
+    }
+  }
+  return out;
+}
+
+export interface SimulateOptions {
+  readonly trials?: number;
+  /** How many items each owner's lane works at once, where the estate states it; every other lane is measured. */
+  readonly capacity?: ReadonlyMap<string, number>;
+}
+
+/** Forecasts every open item and milestone of the plan from the measured flow. */
+export function simulate(plan: Plan, flow: Flow, opts: SimulateOptions = {}): Forecast {
+  const trials = opts.trials ?? TRIALS;
+  const inPlan = new Map(plan.items.map((x) => [x.id, x]));
+  const deps = new Map(plan.items.map((x) => [x.id, [...new Set([...x.waits, ...x.parts])].filter((d) => inPlan.has(d) && d !== x.id)]));
+  const order = workOrder(plan.items, deps);
+  const today = Date.parse(plan.today);
+  const bases = new Map<string, { basis: Basis; samples: readonly number[] }>();
+  const unforecast = new Set<string>();
+  for (const x of order) {
+    const openParts = x.parts.filter((p) => inPlan.has(p));
+    if ((deps.get(x.id) ?? []).some((d) => unforecast.has(d))) unforecast.add(x.id);
+    else if (openParts.length) bases.set(x.id, { basis: { group: 'parts', name: `${openParts.length} open part${openParts.length === 1 ? '' : 's'}`, n: openParts.length }, samples: [] });
+    else {
+      const b = basisOf(x, flow);
+      if (b) bases.set(x.id, b);
+      else unforecast.add(x.id);
+    }
+  }
+  const laneOf = (owner: string | null): number => opts.capacity?.get(owner ?? '') ?? (owner ? measuredLane(flow.owner.get(owner), flow.days) : measuredLane(flow.all, flow.days));
+  // Each item draws from its own stream, so a change to one item leaves every other item's draws as they were.
+  const draws = new Map<string, () => number>();
+  const pick = (id: string, xs: readonly number[]): number => {
+    const rand = draws.get(id) ?? draws.set(id, seeded(hash(`${plan.today}:${id}`))).get(id)!;
+    return xs[Math.floor(rand() * xs.length)]!;
+  };
+  const finishes = new Map<string, number[]>();
+  const durations = new Map<string, number[]>();
+  const milestoneFinish = new Map<string, number[]>();
+  for (let t = 0; t < trials; t++) {
+    const finish = new Map<string, number>();
+    const lanes = new Map<string, number[]>();
+    for (const x of order) {
+      if (unforecast.has(x.id)) continue;
+      const earliest = Math.max(0, ...(deps.get(x.id) ?? []).map((d) => finish.get(d) ?? 0));
+      const b = bases.get(x.id)!;
+      let end: number;
+      let took: number;
+      if (b.basis.group === 'parts') {
+        end = earliest;
+        took = 0;
+      } else {
+        const lane = x.owner ?? '';
+        let slots = lanes.get(lane);
+        if (!slots) lanes.set(lane, (slots = Array.from({ length: laneOf(x.owner) }, () => 0)));
+        const slot = slots.indexOf(Math.min(...slots));
+        if (x.class === 'in-progress') {
+          // An item older than every measured cycle is drawn as if it starts again.
+          const age = x.started ? Math.max(0, (today - Date.parse(x.started)) / DAY) : 0;
+          const longer = b.samples.filter((s) => s >= age);
+          took = longer.length ? pick(x.id, longer) - age : pick(x.id, b.samples);
+          end = earliest + took;
+          slots[slot] = Math.max(slots[slot]!, end);
+        } else {
+          took = pick(x.id, b.samples);
+          end = Math.max(earliest, slots[slot]!) + took;
+          slots[slot] = end;
+        }
+      }
+      finish.set(x.id, end);
+      (finishes.get(x.id) ?? finishes.set(x.id, []).get(x.id)!).push(end);
+      (durations.get(x.id) ?? durations.set(x.id, []).get(x.id)!).push(took);
+    }
+    for (const m of plan.milestones) {
+      const open = m.toward.filter((id) => inPlan.has(id) && !unforecast.has(id));
+      if (!open.length) continue;
+      (milestoneFinish.get(m.id) ?? milestoneFinish.set(m.id, []).get(m.id)!).push(Math.max(...open.map((id) => finish.get(id)!)));
+    }
+  }
+  const dayAt = (x: number): string => addDays(plan.today, Math.ceil(x - 1e-9));
+  const range = (xs: readonly number[]): { p50: string; p85: string } => {
+    const sorted = [...xs].sort((a, b) => a - b);
+    return { p50: dayAt(percentile(sorted, 50)), p85: dayAt(percentile(sorted, 85)) };
+  };
+  const items: Record<string, ItemForecast> = {};
+  const keyOf = (id: string): string => inPlan.get(id)?.key ?? id;
+  for (const x of plan.items) {
+    const f = finishes.get(x.id);
+    if (!f) continue;
+    items[x.id] = { key: x.key, ...range(f), basis: bases.get(x.id)!.basis, lane: laneOf(x.owner), waits: x.waits.filter((w) => inPlan.has(w)).map(keyOf), tickets: x.tickets };
+  }
+  const median = (id: string): number => percentile([...(durations.get(id) ?? [0])].sort((a, b) => a - b), 50);
+  const milestones: Record<string, MilestoneForecast> = {};
+  for (const m of plan.milestones) {
+    const f = milestoneFinish.get(m.id);
+    const r = f ? range(f) : undefined;
+    const cpm = criticalPath(m.toward.filter((id) => inPlan.has(id) && !unforecast.has(id)), deps, median, keyOf, dayAt);
+    milestones[m.id] = { key: m.key, date: m.date, p50: r?.p50 ?? null, p85: r?.p85 ?? null, atRisk: !!(r && m.date && r.p85 > m.date), unforecast: m.toward.filter((id) => unforecast.has(id)).map(keyOf), ...cpm };
+  }
+  return { today: plan.today, trials, items, milestones, unforecast: plan.items.filter((x) => unforecast.has(x.id)).map((x) => x.key) };
+}
+
+const round1 = (x: number): number => Math.round(x * 10) / 10;
+
+/**
+ * The critical path to a milestone and every item's slack, by the
+ * critical path method on median durations: each item's earliest finish
+ * comes after everything it waits on, the milestone finishes with the
+ * last, and an item's slack is how far its finish may move before the
+ * milestone's does. Lanes are left out: the path is the chain of waits.
+ */
+export function criticalPath(toward: readonly string[], deps: ReadonlyMap<string, readonly string[]>, duration: (id: string) => number, keyOf: (id: string) => string, dayAt: (x: number) => string): { path: PathStep[]; slack: PathStep[] } {
+  const nodes = new Set<string>();
+  const visit = (id: string): void => {
+    if (nodes.has(id)) return;
+    nodes.add(id);
+    for (const d of deps.get(id) ?? []) visit(d);
+  };
+  toward.forEach(visit);
+  if (!nodes.size) return { path: [], slack: [] };
+  const ef = new Map<string, number>();
+  const finishOf = (id: string, seen = new Set<string>()): number => {
+    const hit = ef.get(id);
+    if (hit !== undefined) return hit;
+    if (seen.has(id)) return 0;
+    seen.add(id);
+    const start = Math.max(0, ...(deps.get(id) ?? []).filter((d) => nodes.has(d)).map((d) => finishOf(d, seen)));
+    const v = start + duration(id);
+    ef.set(id, v);
+    return v;
+  };
+  for (const id of nodes) finishOf(id);
+  const end = Math.max(...toward.map((id) => ef.get(id) ?? 0));
+  const after = new Map<string, string[]>();
+  for (const id of nodes) for (const d of deps.get(id) ?? []) if (nodes.has(d)) after.set(d, [...(after.get(d) ?? []), id]);
+  const lf = new Map<string, number>();
+  const latestOf = (id: string, seen = new Set<string>()): number => {
+    const hit = lf.get(id);
+    if (hit !== undefined) return hit;
+    if (seen.has(id)) return end;
+    seen.add(id);
+    const next = after.get(id) ?? [];
+    const v = next.length ? Math.min(...next.map((n) => latestOf(n, seen) - duration(n)), ...(toward.includes(id) ? [end] : [])) : end;
+    lf.set(id, v);
+    return v;
+  };
+  const step = (id: string): PathStep => ({ key: keyOf(id), finish: dayAt(ef.get(id)!), slack: Math.max(0, round1(latestOf(id) - ef.get(id)!)) });
+  const slack = [...nodes].map(step).sort((a, b) => a.slack - b.slack || a.finish.localeCompare(b.finish) || a.key.localeCompare(b.key));
+  const path: string[] = [];
+  let at = [...toward].sort((a, b) => ef.get(b)! - ef.get(a)!)[0];
+  while (at !== undefined && !path.includes(at)) {
+    path.unshift(at);
+    const start = ef.get(at)! - duration(at);
+    at = (deps.get(at) ?? []).filter((d) => nodes.has(d) && Math.abs(ef.get(d)! - start) < 1e-6 && ef.get(d)! > 0).sort((a, b) => ef.get(b)! - ef.get(a)!)[0];
+  }
+  return { path: path.map(step), slack };
+}

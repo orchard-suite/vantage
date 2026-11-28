@@ -1575,7 +1575,7 @@ views: []
   document is never a label. A kind's labels and roles add to its base's;
   a label it names again takes the base label's place.
 - `base` is a kind the hub ships (`work-item`, `roadmap-item`,
-  `milestone`, `proposal`, `risk`, or `request`), or another kind's prefix in any workspace you can read.
+  `milestone`, `proposal`, `risk`, `request`, or `insight`), or another kind's prefix in any workspace you can read.
   An estate keeps one kind for many teams this way, and each team adds
   what it needs: `base: SW` takes SW's labels, roles, parts, and
   lifecycle, unless the file draws its own lifecycle. A chain of bases
@@ -2032,11 +2032,152 @@ views: []
   risk, and `on track`, `at risk`, or `done`. An item is at risk when it
   is not done and it ends after the milestone's date, has no end, or
   waits on an item that ends after it. A milestone with no date is at
-  risk.
+  risk, and so is one whose forecast's 85th percentile passes its date
+  (see Forecasts).
 - A kind's outline says which kinds take it as a part (`part of: PLAN`),
   so a planner in one program climbs to the roadmap above it.
 - A page names an item with `[[item:PLAN-3]]`; readers who may see the item
   see its live state there.
+
+### Forecasts
+
+The hub says when work will finish, from its own events, and never asks
+anyone for an estimate.
+
+- **Flow.** Cycle time runs from an item's first move into an
+  in-progress state to the move that leaves it done; throughput counts
+  the items done in each week, empty weeks too. Both are measured over
+  the last 90 days per kind, per owner, and per agent (an item counts for
+  every agent that claimed it), with the 50th and 85th percentiles. Read a
+  kind's flow, by owner and agent: `vantage_outline PLAN#flow`.
+  Milestones, risks, requests, proposals, and insights are not work a
+  lane finishes; flow and forecasts leave them out.
+- **An item's forecast.** Every open work item gets a range, `50% by
+  2026-12-04, 85% by 2026-12-18`, from a Monte Carlo over the cycle times
+  of work like it: its owner's when they have five or more, else its
+  kind's, else all work. It starts once everything it `waits-on` has
+  finished and a slot in its owner's lane is free. A lane works as many
+  items at once as the estate states, or as its flow measures (finished
+  per day times the mean cycle time, at least one). An item under way
+  draws only from the cycle times longer than its age. A parent finishes
+  with its last part. An open outside ticket it waits on has no known
+  finish, so it is counted from today and named. The card's `forecast`
+  line says the range and where it came from; `vantage_read SW-12#forecast`
+  says its lane and what it waits on.
+- **A milestone's forecast** is when its last open item finishes. A
+  milestone whose 85th percentile passes its `date` is at risk, beside
+  the older rules (an item that ends late or has no end). Its card says
+  so (`at risk, its 85th percentile passes 2026-12-15`).
+- **The critical path** to a milestone runs through `waits-on` links and
+  parts on the median durations: the chain that sets its finish, and
+  every other item's slack, the days it may slip before the milestone
+  does. Read one milestone with `vantage_read PLANM-2#forecast`, or every
+  milestone a kind's items work toward with `vantage_outline
+  PLAN#critical-path`.
+- **A forecast never writes an item's dates.** It is computed for the
+  whole organization, cached, and computed again after any event lands.
+  `start`, `end`, and `promised` stay what people set.
+- **A proposal's diff** reads the forecast before and after its changes
+  (`forecast before and after:` in `PROP-3#diff`): each milestone and
+  changed item whose range moves, and a milestone that goes at risk or
+  comes off it.
+- People see the range on the item and milestone pages, and on the
+  Work tab's timeline as a dashed band from the 50th to the 85th
+  percentile beside the plan's bar.
+
+### Insights
+
+An insight is a finding from a program's data, with its evidence, that
+ends in an act or a reason. It is an item of a kind built on the shipped
+`insight`, so it has an owner, a scope, notes, a history, and notices
+like any other:
+
+```yaml
+kind: { prefix: PAYI, name: Payments insights, base: insight }
+views: []
+```
+
+- **Detectors raise them.** Each detector is one file in the hub, run
+  after events (once per burst of writes) and again by a nightly net,
+  which reports what it raised that no event did:
+  - `owner-load`: an owner holds more than eight open items and more than
+    eight weeks of work at the rate they finished items;
+  - `ticket-hold`: items have waited more than 14 days on an outside
+    ticket still open;
+  - `run-trouble`: an agent's runs on one item came to nothing three
+    times since it last moved (a claim that lapsed or was let go with no
+    run record, or a run record with no proof);
+  - `spend-rise`: the week under way's run cost on a scope is more than
+    half again the mean of the four weeks before, and more than any of
+    them;
+  - `milestone-late`: a milestone's forecast passes its date (see
+    Forecasts);
+  - `quiet-item`: an item under way has had no event for 14 days;
+  - `standard-departure`: a line departs from another with no exception,
+    so the machine gate refused the scope's edition.
+- **What one holds.** Labels `detector`, `subject` (what it is about),
+  `severity` (high, medium, low), and `fingerprint`, a hash of its
+  facts. Its body lists its evidence by address (`SW-12#history`,
+  `PLANM-2#forecast`, `standard/checkout`) and its facts. Its scope is the
+  finding's, and its owner that scope's steward. A detector files into
+  the insight kind whose workspace serves the scope or the nearest scope
+  above it; with no such kind it raises nothing and says so in its log.
+- **Its owner hears of it** through a notice (`insight`), sent once, when
+  it is raised.
+- **It ends in an act.** Link the item, risk, or proposal it becomes
+  `came-from` it, or link the insight `became` that item or a decision
+  record (`{"rel": "became", "target": "PAY-0012"}`). Either way the hub
+  links the other end and moves it to `acted`, in the same write. Nobody
+  moves it to `acted` by hand. Or its owner dismisses it, with a note that
+  says why: `{"item": "PAYI-4", "move": "dismissed", "note": "..."}`.
+- **Never raised twice.** While one of a detector and subject is open, no
+  second is raised. Once one is dismissed or acted on, the same facts
+  never raise it again; it comes back only when its fingerprint changes.
+  A detector steps a fact that drifts (an open count in fives, a rise as
+  1.5x, 2x, 3x), so a small change does not bring it back.
+- **An agent files one** like any item, `vantage_write` to the kind's
+  prefix with a title, `severity`, `subject`, and the evidence by address
+  in the body; under a standing delegation that is the `file` act.
+- **The program read** lists a scope's open insights, the most severe
+  first, then the oldest; read them as rows with `vantage_outline
+  PAYI#open`.
+
+### Status editions
+
+A program's status update is an edition for one scope, numbered and
+kept, written around facts the hub filled from proof. It says only what
+the proof shows.
+
+- **Read the next one** at `status/<scope>`: the draft that waits, or a
+  new edition (`state: new`) with its facts filled now. Edition n is
+  `status/<scope>@<n>`; `vantage_outline status/<scope>` lists them.
+- **The facts** cover the scope and every scope under it since the last
+  published edition (a first edition looks back 30 days): what shipped,
+  with its proof; what started; what slipped against its plan (an `end`
+  passed or moved) and against its forecast; milestones at risk; risks
+  raised and realized; decisions accepted; asks that wait on people (a
+  question, a proposal); and what runs cost. Each is a line with an id
+  and the address of its proof:
+  `` - [shipped:SW-12] SW-12 Faster checkout shipped 2026-11-20; proof: 2 commits landed (`SW-12`) ``.
+- **The words** go under `## Words` and cite facts by id,
+  `[shipped:SW-12]`. Send the facts back as you read them: a write that
+  changes, adds, or drops one is refused, and so is a citation of a fact
+  the edition does not have. Each write of the words fills the facts
+  again, so read the draft again after a refusal.
+- **Who writes.** An agent writes the words under a standing delegation
+  over the scope whose policy lists `status`. The scope's steward, the
+  edition's owner (the steward, or whoever started it), or an admin edits
+  them. Only a person publishes, by setting `state: published` with a
+  `vantage_patch` of the header. A published edition never changes; the
+  next one starts where it ended.
+- **Who hears.** Publishing tells the edition's readers once: the people
+  who watch the scope's status, its owner, and the steward (never the
+  person who published), and each workspace serving the scope through
+  its own notification `to`. A person watches by adding their own email
+  to the header's `watchers`; only the steward changes anyone else's. The
+  publishing package carries a document's drawn views to its targets and
+  has no target for an edition, so an edition goes to the event desk only.
+- People read an edition at `/status/<scope>` on the hub.
 
 ### Moving in from another tracker
 

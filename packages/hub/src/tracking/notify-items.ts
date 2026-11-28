@@ -51,6 +51,7 @@ async function mentionedIn(db: Db, orgId: string, workspaceId: string, text: str
 
 /** "<agent> for <person>", or the person alone, as a notice names who acted. */
 async function actorLabel(db: Db, actor: Actor): Promise<string> {
+  if (actor.kind === 'system') return 'The hub';
   if (actor.kind === 'app' || !actor.userId) return 'An app';
   const person = (await maybe<{ label: string }>(db, 'select coalesce(email, display_name, subject) as label from users where id = $1', [actor.userId]))?.label ?? 'Someone';
   const agent = actor.agentId ? (await agentLabels(db, [actor.agentId])).get(actor.agentId) : undefined;

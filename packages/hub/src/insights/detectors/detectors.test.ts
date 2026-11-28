@@ -1,0 +1,108 @@
+/** Each detector on fixture facts (VAN-3032): what it finds, what it leaves, and the facts it fingerprints. */
+import { describe, expect, test } from 'bun:test';
+import { fingerprint, type Facts } from '../detector.ts';
+import { ownerLoad } from './owner-load.ts';
+import { ticketHold } from './ticket-hold.ts';
+import { runTrouble, tallyRuns } from './run-trouble.ts';
+import { spendRise } from './spend-rise.ts';
+import { milestoneLate } from './milestone-late.ts';
+import { quietItem } from './quiet-item.ts';
+import { standardDeparture } from './standard-departure.ts';
+import { DETECTORS } from './index.ts';
+
+const NONE: Facts = { today: '2026-12-01', owners: [], ticketWaits: [], runs: [], spend: [], milestones: [], underWay: [], departures: [] };
+const facts = (x: Partial<Facts>): Facts => ({ ...NONE, ...x });
+
+describe('detectors', () => {
+  test('every detector finds nothing in an estate with nothing wrong, and each has its own id', () => {
+    for (const d of DETECTORS) expect(d.detect(NONE)).toEqual([]);
+    expect(new Set(DETECTORS.map((d) => d.id)).size).toBe(7);
+  });
+
+  test('owner-load: an owner with far more open work than their throughput clears', () => {
+    const f = facts({
+      owners: [
+        { owner: 'user:ada', name: 'ada@example.com', scope: 'payments', open: 20, perWeek: 1, items: ['SW-1', 'SW-2'] },
+        { owner: 'user:bob', name: 'bob@example.com', scope: 'payments', open: 12, perWeek: 3, items: ['SW-3'] },
+        { owner: 'user:carol', name: 'carol@example.com', scope: null, open: 9, perWeek: 0, items: ['SW-4'] },
+        { owner: 'user:dan', name: 'dan@example.com', scope: null, open: 5, perWeek: 0, items: [] },
+      ],
+    });
+    const found = ownerLoad.detect(f);
+    expect(found.map((x) => [x.subject, x.severity])).toEqual([['user:ada', 'high'], ['user:carol', 'high']]);
+    expect(found[0]!.title).toBe('ada@example.com holds 20 open items, about 20 weeks of work at their rate');
+    expect(found[0]!.facts).toEqual({ open: 20, perWeek: 1 });
+    expect(found[0]!.evidence[0]!.address).toBe('SW#flow');
+    expect(found[1]!.title).toContain('finished none in the window');
+  });
+
+  test('ticket-hold: one finding per open ticket that held its chain past two weeks', () => {
+    const f = facts({
+      ticketWaits: [
+        { item: 'SW-2', scope: 'payments', ticket: 'OPS-12', since: '2026-11-01' },
+        { item: 'SW-1', scope: 'payments', ticket: 'OPS-12', since: '2026-11-10' },
+        { item: 'SW-3', scope: 'payments', ticket: 'OPS-13', since: '2026-11-25' },
+      ],
+    });
+    const found = ticketHold.detect(f);
+    expect(found.length).toBe(1);
+    expect(found[0]).toMatchObject({ subject: 'OPS-12', severity: 'medium', facts: { since: '2026-11-01', items: 'SW-1,SW-2' } });
+    expect(found[0]!.title).toBe('2 items have waited 30 days on OPS-12, still open');
+  });
+
+  test('run-trouble: lapsed claims and runs with no proof since the item last moved', () => {
+    const e = (type: 'claimed' | 'ran' | 'released' | 'moved', at: string, x: object = {}) => ({ type, at, agent: 'agent:a', ...x });
+    const tally = tallyRuns(
+      [
+        e('claimed', '2026-11-01', { run: 'r0', until: '2026-11-01T00:20' }),
+        e('moved', '2026-11-02'),
+        e('claimed', '2026-11-03', { run: 'r1', until: '2026-11-03T00:20' }),
+        e('claimed', '2026-11-04', { run: 'r2', until: '2026-11-04T00:20' }),
+        e('ran', '2026-11-04T00:10', { proof: 0 }),
+        e('released', '2026-11-04T00:11'),
+        e('claimed', '2026-11-05', { run: 'r3', until: '2026-11-05T00:20' }),
+        e('released', '2026-11-05T00:05'),
+        e('claimed', '2026-11-06', { run: 'r4', until: '2026-11-06T00:20' }),
+        e('ran', '2026-11-06T00:10', { proof: 2 }),
+        e('claimed', '2026-11-07', { run: 'r5', until: '2026-11-07T00:20' }),
+      ],
+      '2026-12-01',
+    );
+    // r1 was taken over, r2 proved nothing, r3 let go with no record, r5 lapsed; r0 came before the move, r4 proved its work.
+    expect(tally.get('agent:a')).toEqual({ lapsed: 3, failed: 1 });
+    const found = runTrouble.detect(facts({ runs: [{ item: 'SW-9', scope: 'payments', agent: 'vantage on laptop-1', lapsed: 3, failed: 1 }, { item: 'SW-8', scope: null, agent: 'x', lapsed: 1, failed: 1 }] }));
+    expect(found.map((x) => [x.subject, x.facts['runs']])).toEqual([['SW-9:vantage on laptop-1', 4]]);
+  });
+
+  test('spend-rise: the week under way past half again the mean of the weeks before it, and past each of them', () => {
+    const spend = (amounts: number[]) => ({ scope: 'payments', currency: 'USD', weeks: amounts.map((_, i) => `2026-11-${String(2 + 7 * i).padStart(2, '0')}`), amounts, top: [{ key: 'SW-4', amount: 30 }] });
+    const found = spendRise.detect(facts({ spend: [spend([10, 12, 8, 10, 31]), spend([10, 12, 8, 10, 14]), spend([0, 0, 0, 0, 5]), spend([10, 40, 10, 10, 30])] }));
+    expect(found.length).toBe(1);
+    expect(found[0]).toMatchObject({ subject: 'payments:USD', severity: 'high', facts: { week: '2026-11-30', rise: '3x', currency: 'USD' } });
+    expect(found[0]!.evidence[1]).toEqual({ line: 'SW-4: 30.00 USD this week', address: 'SW-4#history' });
+  });
+
+  test("milestone-late: a milestone whose forecast's 85th percentile passes its date", () => {
+    const found = milestoneLate.detect(facts({ milestones: [{ key: 'PLANM-1', scope: 'payments', date: '2026-12-10', p85: '2026-12-20' }, { key: 'PLANM-2', scope: null, date: '2026-12-31', p85: '2026-12-20' }] }));
+    expect(found.map((x) => [x.subject, x.facts])).toEqual([['PLANM-1', { date: '2026-12-10', p85: '2026-12-20' }]]);
+    expect(found[0]!.evidence[0]!.address).toBe('PLANM-1#forecast');
+  });
+
+  test('quiet-item: an item under way with no event for two weeks', () => {
+    const found = quietItem.detect(facts({ underWay: [{ key: 'SW-1', scope: null, state: 'doing', last: '2026-11-10' }, { key: 'SW-2', scope: null, state: 'doing', last: '2026-11-25' }, { key: 'SW-3', scope: null, state: 'review', last: '2026-10-01' }] }));
+    expect(found.map((x) => [x.subject, x.severity, x.facts['last']])).toEqual([['SW-1', 'low', '2026-11-10'], ['SW-3', 'medium', '2026-10-01']]);
+  });
+
+  test('standard-departure: a refused edition whose line departs with no exception', () => {
+    const found = standardDeparture.detect(facts({ departures: [{ scope: 'checkout', version: 3, problems: ['CHK-1: departs from PAY-1 with no exception in force (VAN-3020); grant one or change the record'] }] }));
+    expect(found[0]).toMatchObject({ subject: 'standard/checkout', scope: 'checkout', severity: 'high', facts: { version: 3 } });
+  });
+
+  test('a fingerprint changes with the facts and nothing else', async () => {
+    const a = await fingerprint('quiet-item', { subject: 'SW-1', facts: { last: '2026-11-10' } });
+    expect(await fingerprint('quiet-item', { subject: 'SW-1', facts: { last: '2026-11-10' } })).toBe(a);
+    expect(await fingerprint('quiet-item', { subject: 'SW-1', facts: { last: '2026-11-11' } })).not.toBe(a);
+    expect(await fingerprint('quiet-item', { subject: 'SW-2', facts: { last: '2026-11-10' } })).not.toBe(a);
+    expect(a).toMatch(/^[0-9a-f]{16}$/);
+  });
+});

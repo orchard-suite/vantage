@@ -23,6 +23,7 @@ import type { Address } from './address.ts';
 import { itemTemplate, itemText, parseItemText, refuseFixed } from './item-text.ts';
 import type { TextThing } from './things.ts';
 import { itemLink, workspaceSlug } from './links.ts';
+import { forecastPart, kindCriticalPath, kindFlow } from '../forecast/read.ts';
 
 const n = (x: number): string => x.toLocaleString('en-US');
 
@@ -43,11 +44,11 @@ export async function itemThing(ctx: AppContext, p: Principal, key: string): Pro
   return { address: f.item.key, version: String(f.item.position), text: itemText(card, await bodyOf(ctx, f.item)), kind: 'markdown', link: itemLink(ctx, await workspaceSlug(ctx, f.item.workspaceId), f.item.key) };
 }
 
-const PARTS = ['notes', 'history', 'links', 'files', 'diff'] as const;
+const PARTS = ['notes', 'history', 'links', 'files', 'diff', 'forecast'] as const;
 
 /** A part of an item that is not a run of its text: its notes, history, links, or files, a page at a time. `history<120` reads on before position 120. */
 export async function itemPart(ctx: AppContext, p: Principal, key: string, part: string): Promise<string | undefined> {
-  const m = /^(notes|history|links|files|diff)(?:<(\d+))?$/.exec(part);
+  const m = /^(notes|history|links|files|diff|forecast)(?:<(\d+))?$/.exec(part);
   if (!m) return undefined;
   const f = await findItem(ctx, p, key);
   const before = m[2] ? Number(m[2]) : undefined;
@@ -69,6 +70,8 @@ export async function itemPart(ctx: AppContext, p: Principal, key: string, part:
       if (!c.proposal) throw badRequest(`${f.item.key} is not a proposal; only a proposal has a diff`);
       return proposalText(f.item.key, c.proposal, c.class === 'not-started');
     }
+    case 'forecast':
+      return forecastPart(ctx, p, f);
     case 'files': {
       const files = await filesOf(ctx, f);
       return [`${f.item.key} files: ${files.length}`, ...files.map((x) => `${x.name}  ${x.contentType}  ${n(x.size)} bytes  ${ctx.config.PUBLIC_URL}/api/v1/items/${f.item.key}/files/${x.id}`)].join('\n');
@@ -90,6 +93,8 @@ const DUE_PARTS: Readonly<Record<string, DueFilter>> = { overdue: 'overdue', 'du
 export async function kindOutline(ctx: AppContext, p: Principal, prefix: string, part: string | undefined): Promise<string> {
   const { kind, counts } = await describeKind(ctx, p, prefix);
   const def = kind.definition;
+  if (part === 'flow') return kindFlow(ctx, kind);
+  if (part === 'critical-path') return kindCriticalPath(ctx, p, kind);
   const within = (await kindsFor(ctx, p)).filter((k) => k.prefix !== kind.prefix && k.definition.parts.includes(kind.prefix)).map((k) => k.prefix);
   const filter: { state?: string; class?: (typeof def.states)[number]['class']; labels?: Record<string, string>; due?: DueFilter } = {};
   const dated = readsDue(def);
@@ -112,6 +117,7 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
     ...(def.parts.length ? [`parts may be: ${def.parts.join(', ')}`] : []),
     ...(within.length ? [`part of: ${within.join(', ')}`] : []),
     ...(dated ? [`due: ${n((await findItems(ctx, p, { kinds: [kind.prefix], due: 'overdue', limit: 1 })).total)} overdue (${kind.prefix}#overdue), ${n((await findItems(ctx, p, { kinds: [kind.prefix], due: 'soon', limit: 1 })).total)} due within ${ctx.config.DUE_SOON_DAYS} days (${kind.prefix}#due-soon)`] : []),
+    `flow and forecast: ${kind.prefix}#flow (cycle time and throughput, by owner and agent), ${kind.prefix}#critical-path (to each milestone, with slack), <key>#forecast (one item)`,
   ];
   const page = await findItems(ctx, p, { kinds: [kind.prefix], ...filter, limit: 40 });
   lines.push('', `items${part ? ` in ${part}` : ''}, ${orderWords(def)} (${n(page.total)}):`, ...page.rows.map(rowLine));
@@ -135,9 +141,10 @@ export async function itemOutline(ctx: AppContext, p: Principal, key: string): P
     ...(c.span ? [`span: ${spanText(c.span)}`] : []),
     ...(c.due ? [`due: ${dueText(c.due)}`] : []),
     ...(c.milestone ? [`milestone: ${rollupText(c.milestone)}`] : []),
+    ...(c.forecast ? [`forecast: ${c.forecast} (${c.key}#forecast)`] : []),
     `link: ${itemLink(ctx, await workspaceSlug(ctx, f.item.workspaceId), c.key)}`,
     ...(c.hasBody ? [`body: ${n(body.length)} chars${hs.length ? '' : ', no headings'}`, ...hs] : []),
-    `parts: ${c.key}#notes ${c.counts.notes}, #history ${c.counts.events}, #links ${c.counts.links}, #files ${c.counts.files}`,
+    `parts: ${c.key}#notes ${c.counts.notes}, #history ${c.counts.events}, #links ${c.counts.links}, #files ${c.counts.files}${c.forecast ? ', #forecast' : ''}`,
   ].join('\n');
 }
 

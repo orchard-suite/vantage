@@ -1,0 +1,75 @@
+/** Monte Carlo over measured flow (VAN-3030): waits shift a forecast, lanes queue an owner's work, a milestone goes at risk at its 85th percentile, and the critical path runs through waits with each item's slack. */
+import { describe, expect, test } from 'bun:test';
+import type { Flow, Group } from './flow.ts';
+import { criticalPath, simulate, type PlanItem } from './simulate.ts';
+
+const group = (samples: number[], done = samples.length): Group => ({ done, cycle: { n: samples.length, p50: 0, p85: 0 }, throughput: { n: 1, p50: 0, p85: 0 }, samples: [...samples].sort((a, b) => a - b) });
+const flowOf = (all: number[], owners: Record<string, number[]> = {}, days = 90): Flow => ({ from: '', to: '', days, weeks: 12, all: group(all), kind: new Map(), owner: new Map(Object.entries(owners).map(([k, v]) => [k, group(v, 90)])), agent: new Map() });
+const item = (id: string, x: Partial<PlanItem> = {}): PlanItem => ({ id, key: id.toUpperCase(), kind: 'SW', owner: null, class: 'not-started', waits: [], tickets: [], parts: [], ...x });
+const TODAY = '2026-12-01';
+// Five days every time, and a lane per owner wide enough that nothing queues unless a test says so.
+const FIVE = flowOf([5, 5, 5, 5, 5]);
+const wide = new Map([['', 10]]);
+
+describe('forecasts', () => {
+  test('an item that waits on another starts after it finishes, so its forecast moves out by the other one', () => {
+    const alone = simulate({ today: TODAY, items: [item('a'), item('b')], milestones: [] }, FIVE, { capacity: wide });
+    expect(alone.items['b']).toMatchObject({ p50: '2026-12-06', p85: '2026-12-06' });
+    const chained = simulate({ today: TODAY, items: [item('a'), item('b', { waits: ['a'] }), item('c', { waits: ['b'] })], milestones: [] }, FIVE, { capacity: wide });
+    expect(chained.items['b']).toMatchObject({ p50: '2026-12-11', waits: ['A'] });
+    expect(chained.items['c']!.p85).toBe('2026-12-16');
+    // A wait on something no longer open, or on an outside ticket, holds nothing back; the ticket is named.
+    const done = simulate({ today: TODAY, items: [item('b', { waits: ['gone'], tickets: ['ticket:jira#OPS-1'] })], milestones: [] }, FIVE, { capacity: wide });
+    expect(done.items['b']).toMatchObject({ p50: '2026-12-06', tickets: ['ticket:jira#OPS-1'], waits: [] });
+  });
+
+  test("an owner's lane works as many items at once as the estate states, or as Little's law measures", () => {
+    const items = [item('a', { owner: 'user:ada' }), item('b', { owner: 'user:ada' }), item('c', { owner: 'user:ada' })];
+    const one = simulate({ today: TODAY, items, milestones: [] }, FIVE, { capacity: new Map([['user:ada', 1]]) });
+    expect(['a', 'b', 'c'].map((id) => one.items[id]!.p50)).toEqual(['2026-12-06', '2026-12-11', '2026-12-16']);
+    const two = simulate({ today: TODAY, items, milestones: [] }, FIVE, { capacity: new Map([['user:ada', 2]]) });
+    expect(two.items['c']!.p50).toBe('2026-12-11');
+    // Measured: 90 done in 90 days at a mean of 5 days is five at once.
+    const measured = simulate({ today: TODAY, items, milestones: [] }, flowOf([5, 5, 5, 5, 5], { 'user:ada': [5, 5, 5, 5, 5] }));
+    expect(measured.items['c']).toMatchObject({ p50: '2026-12-06', lane: 5, basis: { group: 'owner', name: 'user:ada', n: 5 } });
+  });
+
+  test('an item under way draws from the cycle times longer than its age; with nothing measured, it has no forecast', () => {
+    const f = simulate({ today: TODAY, items: [item('a', { class: 'in-progress', started: '2026-11-28' })], milestones: [] }, flowOf([2, 10, 10, 10, 10]), { capacity: wide });
+    expect(f.items['a']!.p85).toBe('2026-12-08');
+    const none = simulate({ today: TODAY, items: [item('a'), item('b', { waits: ['a'] })], milestones: [] }, flowOf([]));
+    expect(none.items).toEqual({});
+    expect(none.unforecast).toEqual(['A', 'B']);
+  });
+
+  test('a milestone finishes with its last item, and is at risk when its 85th percentile passes its date', () => {
+    const plan = (date: string) => ({ today: TODAY, items: [item('a'), item('b', { waits: ['a'] }), item('p', { parts: ['a', 'b'] })], milestones: [{ id: 'm', key: 'PLANM-1', date, toward: ['p'] }] });
+    const spread = flowOf([2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    const late = simulate(plan('2026-12-10'), spread, { capacity: wide });
+    expect(late.milestones['m']!.atRisk).toBe(true);
+    expect(late.milestones['m']!.p85! > '2026-12-10').toBe(true);
+    const fine = simulate(plan('2027-01-31'), spread, { capacity: wide });
+    expect(fine.milestones['m']).toMatchObject({ atRisk: false, date: '2027-01-31' });
+    expect(fine.milestones['m']!.p50! <= fine.milestones['m']!.p85!).toBe(true);
+    // The parent finishes with its last part.
+    expect(fine.items['p']!.p85).toBe(fine.items['b']!.p85);
+  });
+});
+
+describe('the critical path', () => {
+  test('runs through the chain of waits that sets the finish; items off it have slack', () => {
+    // a (3) then b (4) then d (2); c (1) also feeds d.
+    const deps = new Map<string, string[]>([['a', []], ['b', ['a']], ['c', []], ['d', ['b', 'c']], ['e', []]]);
+    const days: Record<string, number> = { a: 3, b: 4, c: 1, d: 2, e: 2 };
+    const r = criticalPath(['d', 'e'], deps, (id) => days[id]!, (id) => id.toUpperCase(), (x) => `+${x}`);
+    expect(r.path.map((s) => s.key)).toEqual(['A', 'B', 'D']);
+    expect(r.path.map((s) => s.finish)).toEqual(['+3', '+7', '+9']);
+    expect(Object.fromEntries(r.slack.map((s) => [s.key, s.slack]))).toEqual({ A: 0, B: 0, D: 0, C: 6, E: 7 });
+  });
+
+  test('a milestone forecast carries its path and slack', () => {
+    const f = simulate({ today: TODAY, items: [item('a'), item('b', { waits: ['a'] }), item('c')], milestones: [{ id: 'm', key: 'PLANM-1', date: null, toward: ['b', 'c'] }] }, FIVE, { capacity: wide });
+    expect(f.milestones['m']!.path.map((s) => [s.key, s.finish, s.slack])).toEqual([['A', '2026-12-06', 0], ['B', '2026-12-11', 0]]);
+    expect(f.milestones['m']!.slack.find((s) => s.key === 'C')!.slack).toBe(5);
+  });
+});
