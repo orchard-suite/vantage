@@ -1,0 +1,398 @@
+{
+ "tools": [
+  {
+   "name": "vantage_outline",
+   "description": "What is at an address, as names and sizes, never the text: a workspace's documents, a document's views, boxes, and pages, a page's headings, a record's sections, a registry's records, the guide's topics. Start here, then vantage_find a line or vantage_read one part (address#part), then vantage_patch.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "address": {
+      "description": "workspace/document, workspace/document/pages/x.md, SHOP-2001, SHOP (a registry), a workspace, guide, or schema. Leave it out for your workspaces and registries.",
+      "type": "string"
+     }
+    },
+    "$schema": "http://json-schema.org/draft-07/schema#"
+   },
+   "execution": {
+    "taskSupport": "forbidden"
+   }
+  },
+  {
+   "name": "vantage_find",
+   "description": "The lines that match, as address:line: text under each thing's link. Searches the hub outside personal workspaces, or one address.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "query": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Words that must all be on the line, or a pattern with regex: true"
+     },
+     "in": {
+      "description": "Where to look: workspace/document, workspace/document/pages/x.md, SHOP-2001, SHOP (a registry), a workspace, guide, or schema",
+      "type": "string"
+     },
+     "regex": {
+      "type": "boolean"
+     },
+     "count": {
+      "description": "Answer how many lines match in each thing, not the lines",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "query"
+    ],
+    "$schema": "http://json-schema.org/draft-07/schema#"
+   },
+   "execution": {
+    "taskSupport": "forbidden"
+   }
+  },
+  {
+   "name": "vantage_read",
+   "description": "The text of one or many addresses. Name a part after #: a heading (SHOP-2001#decision), a YAML path (workspace/document#views.context, #nodes.orders-api), or lines (#L120-180). An answer past its size limit stops at a line and names the call that reads on.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "addresses": {
+      "minItems": 1,
+      "maxItems": 20,
+      "type": "array",
+      "items": {
+       "type": "string",
+       "minLength": 1
+      }
+     },
+     "held": {
+      "description": "Address to the version you already hold; one that has not changed answers a line",
+      "type": "object",
+      "propertyNames": {
+       "type": "string"
+      },
+      "additionalProperties": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "addresses"
+    ],
+    "$schema": "http://json-schema.org/draft-07/schema#"
+   },
+   "execution": {
+    "taskSupport": "forbidden"
+   }
+  },
+  {
+   "name": "vantage_patch",
+   "description": "Change saved things by sending only what changes. Each edit swaps one exact string in a document's YAML, a page, or a record, with no read first; or sets, adds, or removes by path in YAML. Put every edit in one call: edits to one document and its pages save as one version, and each thing saves whole or not at all.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "edits": {
+      "minItems": 1,
+      "maxItems": 200,
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "address": {
+         "type": "string",
+         "minLength": 1,
+         "description": "The thing, or one part of it, to change"
+        },
+        "old": {
+         "description": "Text to replace, exactly as it stands; it must be there once",
+         "type": "string"
+        },
+        "new": {
+         "description": "The text that takes its place; empty removes it",
+         "type": "string"
+        },
+        "all": {
+         "description": "Replace every occurrence of old",
+         "type": "boolean"
+        },
+        "op": {
+         "description": "For a document's YAML, a change by path in place of old and new",
+         "type": "string",
+         "enum": [
+          "set",
+          "add",
+          "remove"
+         ]
+        },
+        "path": {
+         "description": "nodes.api.subtitle, views.context.title, relations.0: an item is found by its id, a node also by the slug of its name",
+         "type": "string"
+        },
+        "value": {}
+       },
+       "required": [
+        "address"
+       ]
+      }
+     },
+     "message": {
+      "description": "What changed and why, for the history",
+      "type": "string"
+     },
+     "minor": {
+      "description": "A wording fix to a record: its Last updated stays",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "edits"
+    ],
+    "$schema": "http://json-schema.org/draft-07/schema#"
+   },
+   "execution": {
+    "taskSupport": "forbidden"
+   }
+  },
+  {
+   "name": "vantage_write",
+   "description": "Write the whole text of new things, or rewrite one. A document and its pages in one call save as one version. For a change to something saved, use vantage_patch. Text that is on disk is given as its path.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "writes": {
+      "minItems": 1,
+      "maxItems": 100,
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "address": {
+         "type": "string",
+         "minLength": 1
+        },
+        "text": {
+         "type": "string",
+         "description": "The whole text"
+        },
+        "file": {
+         "description": "Absolute path of the file that holds the text; give this, not text, when the text is on disk",
+         "type": "string"
+        }
+       },
+       "required": [
+        "address"
+       ]
+      },
+      "description": "workspace/document takes YAML and makes the document when it is new (~ is your own workspace; ~ alone names it after its title). workspace/document/pages/x.md takes a page a doc view names. SHOP takes a new record and gives it its number; SHOP-2001 rewrites one."
+     },
+     "assets": {
+      "description": "Pictures the YAML or a page names: the path as written there, to the absolute path of the file on disk",
+      "type": "object",
+      "propertyNames": {
+       "type": "string"
+      },
+      "additionalProperties": {
+       "type": "string"
+      }
+     },
+     "message": {
+      "description": "What changed and why, for the history",
+      "type": "string"
+     }
+    },
+    "required": [
+     "writes"
+    ],
+    "$schema": "http://json-schema.org/draft-07/schema#"
+   },
+   "execution": {
+    "taskSupport": "forbidden"
+   }
+  },
+  {
+   "name": "vantage_render",
+   "description": "Draw one view and answer its score and notes. With out, the picture is written to that path and not sent; without it, the PNG comes back to look at. It keeps nothing. svg answers the markup; pdf, drawio, and vsdx a one-page document.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "file": {
+      "description": "Absolute path of a .vantage.yaml file",
+      "type": "string"
+     },
+     "address": {
+      "description": "A saved document, workspace/document; the hub reads its own copy",
+      "type": "string"
+     },
+     "text": {
+      "description": "Document text that is neither saved nor in a file",
+      "type": "string"
+     },
+     "view": {
+      "description": "View id or deck#slide; default the first view",
+      "type": "string"
+     },
+     "format": {
+      "default": "png",
+      "type": "string",
+      "enum": [
+       "png",
+       "svg",
+       "pdf",
+       "drawio",
+       "vsdx"
+      ]
+     },
+     "theme": {
+      "type": "string",
+      "enum": [
+       "light",
+       "dark",
+       "print",
+       "colorblind"
+      ]
+     },
+     "scale": {
+      "description": "PNG pixel scale; 1 is the layout size, default 1.5",
+      "type": "number",
+      "minimum": 0.5,
+      "maximum": 4
+     },
+     "titleBlock": {
+      "type": "object",
+      "properties": {
+       "title": {
+        "type": "string"
+       },
+       "subtitle": {
+        "type": "string"
+       },
+       "author": {
+        "type": "string"
+       },
+       "updated": {
+        "type": "string"
+       },
+       "version": {
+        "type": "string"
+       },
+       "link": {
+        "type": "string"
+       },
+       "published": {
+        "description": "Date for the \"published\" stamp",
+        "type": "string"
+       }
+      },
+      "description": "Header band above the picture"
+     },
+     "transparent": {
+      "description": "Leave the canvas unpainted (png, svg)",
+      "type": "boolean"
+     },
+     "out": {
+      "description": "Also write the result to this absolute path",
+      "type": "string"
+     }
+    },
+    "$schema": "http://json-schema.org/draft-07/schema#"
+   },
+   "execution": {
+    "taskSupport": "forbidden"
+   }
+  },
+  {
+   "name": "vantage_validate",
+   "description": "Check a document and lay out every view: problems with their lines, and a score with notes per view. It keeps nothing.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "file": {
+      "description": "Absolute path of a .vantage.yaml file",
+      "type": "string"
+     },
+     "address": {
+      "description": "A saved document, workspace/document; the hub reads its own copy",
+      "type": "string"
+     },
+     "text": {
+      "description": "Document text that is neither saved nor in a file",
+      "type": "string"
+     }
+    },
+    "$schema": "http://json-schema.org/draft-07/schema#"
+   },
+   "execution": {
+    "taskSupport": "forbidden"
+   }
+  },
+  {
+   "name": "vantage_checkout",
+   "description": "Write a document, a registry, a record, or a workspace from the hub into a folder as files, to edit with your own read, search, and edit tools. Then vantage_sync the folder. Use it for any change of more than a line or two.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "address": {
+      "type": "string",
+      "description": "workspace/document, SHOP, SHOP-2001, or a workspace"
+     },
+     "dir": {
+      "type": "string",
+      "description": "Absolute path of the folder; it is made when missing"
+     }
+    },
+    "required": [
+     "address",
+     "dir"
+    ],
+    "$schema": "http://json-schema.org/draft-07/schema#"
+   },
+   "execution": {
+    "taskSupport": "forbidden"
+   }
+  },
+  {
+   "name": "vantage_sync",
+   "description": "Send what changed in a working copy to the hub and bring back what changed there. One line per thing saved; a conflict is written into the file between markers, to fix and sync again. New pages and pictures in a document folder, and new record files under decisions/<REGISTRY>/, are sent too.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "dir": {
+      "type": "string",
+      "description": "Absolute path of the folder vantage_checkout wrote"
+     },
+     "message": {
+      "description": "What changed and why, for the history",
+      "type": "string"
+     }
+    },
+    "required": [
+     "dir"
+    ],
+    "$schema": "http://json-schema.org/draft-07/schema#"
+   },
+   "execution": {
+    "taskSupport": "forbidden"
+   }
+  },
+  {
+   "name": "vantage_tool",
+   "description": "Every other Vantage tool, by group: documents (versions, delete, move, rename, workspaces, layout candidates, exports, imports, icons, styles); review (comments, mentions, reactions, voice walkthroughs); records (registries, supersede, move, discard, imports, publish editions); live (connectors, drift, publications); work (tracked items: the queue, claims, moves, questions, finishing a run; bring work in from a tracker). With nothing, lists the groups; with group, its tools; with tool, how to call it; with tool and arguments, calls it.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "group": {
+      "type": "string",
+      "description": "List the tools of one group"
+     },
+     "tool": {
+      "type": "string",
+      "description": "A tool name from a group"
+     },
+     "arguments": {
+      "type": "object",
+      "description": "Call the tool with these; {} for a tool that takes none"
+     }
+    }
+   }
+  }
+ ]
+}

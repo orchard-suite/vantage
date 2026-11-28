@@ -1,6 +1,6 @@
 ---
 name: decide
-description: "Write, change, supersede, or migrate decision records (ADRs) in Vantage. Use when a decision about how a system is built or run is made, changed, or reversed, or when a repository's decision records should move into Vantage."
+description: "Write, change, supersede, or migrate decision records (ADRs) in Vantage. Use when a decision about how a system is built or run is made, changed, or reversed, or records should move into Vantage."
 ---
 
 # Decide

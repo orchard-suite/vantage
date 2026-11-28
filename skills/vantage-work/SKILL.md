@@ -1,6 +1,6 @@
 ---
 name: vantage-work
-description: "Work a Vantage hub's tracked items as an agent: find or take one, claim it, do it, ask a person when stuck, and finish with a record and a handoff note. Use when asked to pick up or finish an item, and before building anything in a repository whose vantage.yaml names a work kind."
+description: "Work a Vantage hub's tracked items as an agent: take one, claim it, do it, ask when stuck, finish with a handoff. Use to pick up or finish an item, and before building where vantage.yaml names a work kind."
 ---
 
 # Work an item
@@ -89,87 +89,17 @@ tracked before its first change, not after it lands.
 
 A steward may give you a scope or a kind with a policy
 (`vantage_outline delegations` lists yours; `guide#delegations-and-proposals`).
+The queue then offers every open item it covers.
 
 - Take the acts it lists alone. Each change names the delegation in the
-  item's history, and your person reads what you did at
-  `delegations/<n>#acts`.
+  item's history.
 - A refusal that says `you may propose it` is not a dead end: propose
-  the change for the owner to accept. Never retry it another way. A
-  proposal is a `vantage_write` to the workspace's proposal kind, its
-  changes in a `proposal` block with a reason and evidence
-  (`guide#delegations-and-proposals`). Gather a replan into one
-  proposal, so the owner reads it whole. Read `PROP-3#diff` to check it
-  says what you meant, the milestones it puts at risk, and the forecast
-  before and after. Cite a forecast as evidence by its address
-  (`PLANM-2#forecast`); never type one.
-- A proposal goes stale when an item it changes moves first. Write it
-  again against the plan now; the owner cannot accept a stale one.
+  the change for the owner to accept. Never retry it another way.
 - Approving, accepting a proposal, granting an exception, and accepting
   a decision stay with people under any policy.
-
-## Run a program
-
-Under a standing delegation over a scope (`guide#running-a-program`):
-
-1. Start from one read: `vantage_outline program/<scope>`. The card holds
-   every part, its health, and how much changed since you last read it.
-   Never assemble the same view from the roadmap, items, and milestones.
-2. Read what changed: `vantage_read program/<scope>#since`. It moves your
-   own bookmark, so read it once per run and act on what it says.
-3. Read a part whole only when the card says it holds more than it
-   shows: `program/<scope>#risks`, `#late`, `#asks`. At a department,
-   `#programs` lists the programs under it worst first; climb down to the
-   worst with `program/<child>`.
-4. Act through the verbs, under your policy: triage, replan as a
-   proposal, ask, raise a risk, write status.
-5. When the estate sets a broker, you start on its events
-   (`guide#events-on-the-broker`). An event is a hint: read the item
-   again before you act.
-
-## Write a status update
-
-Under a delegation whose policy lists `status` (`guide#status-editions`):
-
-1. Read the next edition: `vantage_read status/<scope>`. The hub filled
-   its facts from proof; you never add, change, or drop one.
-2. Write the words under `## Words`: what the facts mean, what is next,
-   and what you need from people. Cite each fact you lean on by its id,
-   `[shipped:SW-12]`. Say nothing the facts do not show.
-3. Send it back with `vantage_write` to `status/<scope>`, the facts as
-   you read them. A refusal names the fact; read the draft again.
-4. Leave publishing to its owner. Tell your person it waits.
-
-## Act on an insight
-
-An insight is what the data shows, addressed to a scope's steward
-(`guide#insights`). Read the open ones: `vantage_outline PAYI#open`.
-
-- Read its evidence by address before you act on it. It is a lead, not a
-  verdict.
-- End it in an act: file the work, the risk, or the proposal it calls for
-  with a `came-from` link to it, or link it `became` the decision record
-  that settles it. The hub moves it to acted. Never move it there
-  yourself.
-- Its owner dismisses one that needs nothing, with the reason. Do not
-  dismiss one your person did not decide on.
-- Found something no detector did? File an insight yourself, with its
-  `severity`, `subject`, and evidence by address.
-
-## Triage a request
-
-A request is a program's front door (`guide#risks-and-requests`). Under
-a delegation whose policy lists `triage`:
-
-1. Read the new ones: `vantage_outline REQ#new`.
-2. Look for a duplicate first: `vantage_find` its words in the kind. If
-   one covers it, link `duplicates` to it and move it to `duplicate`.
-3. Unclear? Ask the asker on it (`ask`); it waits for them, not the
-   owner. Never guess what they meant.
-4. Otherwise name its `scope`, its `owner`, and its `size` in one
-   `vantage_patch`, then move it to `triaged`.
-5. Accepting it into a roadmap is filing work: with `file` in the
-   policy, write the item with a `came-from` link to the request, then
-   move the request to `accepted`. Without it, propose the item.
+- When the run turns into program work (triage requests, act on
+  insights, replan, review risks, draft status, feed the queue), use the
+  `vantage-program` skill. It starts from `program/<scope>#since`.
 
 ## Finish
 

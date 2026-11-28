@@ -1,6 +1,6 @@
 ---
 name: vantage-publish
-description: "Publish a diagram set where people already read it, fresh on every change: SharePoint, a storage account, a git repository, Confluence, Teams, or an embed. Use when asked to publish, share, or export on a schedule, or to stop a copy going stale."
+description: "Publish a diagram set where people read it, fresh on every change: SharePoint, storage, a git repository, Confluence, Teams, or an embed. Use to publish, share, or export on a schedule."
 ---
 
 # Vantage publish

@@ -8,7 +8,7 @@
     "docs"
   ],
   "scopes": [],
-  "check": "make check",
+  "check": "make check evals",
   "packages": {
     ".": {
       "component": "vantage",

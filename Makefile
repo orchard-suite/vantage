@@ -1,4 +1,4 @@
-.PHONY: check land proof
+.PHONY: check evals land proof
 
 # The full check: typecheck, tests, sizes. It runs on the machine that lands
 # and in CI before every release.
@@ -7,7 +7,21 @@ check:
 	bun run --filter @vantage/viewer build
 	bun run check
 
-# Lands main: release-damnit land runs the config's check (make check) on
+# The program evals (VAN-0003): each job a program agent does, against a
+# stand-in hub, inside its budget. They call a model with the lander's own
+# Claude credential, so CI cannot run them; the landing check does, and the
+# release verifies that check's proof. Their inputs are the skills, the
+# evals, and the plugin's manifest and server config, so a landing that
+# changes none of them has nothing new to judge.
+EVAL_INPUTS = skills evals .claude-plugin .mcp.json
+evals:
+	@if git diff --quiet origin/main -- $(EVAL_INPUTS); then \
+		echo "evals: no skill or eval changed since origin/main"; \
+	else \
+		claude plugin eval . --tag program --runs 3 --concurrency 8 --judge-model sonnet --threshold 0.8 --ablation none --trust-plugin --no-publish; \
+	fi
+
+# Lands main: release-damnit land runs the config's check (make check evals) on
 # exactly what lands and signs its proof, which the release verifies. From a
 # worktree: make land BRANCH=<branch>.
 land:

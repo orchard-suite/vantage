@@ -54,6 +54,7 @@ malformed value stops the process with the variable named.
 | `FARO_URL`, `FARO_API_KEY` | The Grafana Faro collector the hub pages' browser telemetry is relayed to, as `vantage-web`, through `POST /api/telemetry`; the browser never holds the key. Without both, batches are accepted and dropped, counted in `vantage.browser.batches` by outcome. Exported and embedded copies carry no telemetry |
 | `DISPATCH_URL`, `DISPATCH_TOKEN` | Dispatch's API base and a token its desk issued; together they deliver notifications through Dispatch (see Notifications). Unset, notifications are stored only |
 | `BROKER`, `BROKER_CONFIG` | The estate's broker, `azure-service-bus` or `http`, and its settings as JSON; every item, delegation, and status edition event goes onto it (see Events on the broker). Unset, nothing is kept for one |
+| `CATALOG_PUSH` | Where the hub pushes its inventory and its approvals, as JSON (see The catalog's inventory). Unset, it pushes nothing |
 | `AI_BASE_URL` | The model API the organization pays for, ending in its version (`https://gateway.example/v1`). Set, authors may revise a document from its open comments and draw a new diagram from a description on the New page; unset, both are off. Claude models are called on `/messages`, the rest on `/responses`, and `/models` lists the models offered |
 | `AI_API_KEY`, `AI_MODEL` | Required with `AI_BASE_URL`: the organization's one key, and the model a revision or a generation uses unless the author picks another |
 | `AI_KEY_HEADER` | Default `x-api-key`; the header the key goes in. `Authorization` sends it as a bearer token |
@@ -538,6 +539,46 @@ id>` of the app that signs the request; the forwarder that carries
 events from the broker to the hub is such an app, registered like any
 module. Route `/api/v1/events` around the front door with the rest of
 `/api/v1/` (bearer tokens only).
+
+## The catalog's inventory
+
+With `CATALOG_PUSH` set, the hub offers its own kinds to the estate's
+catalog and pushes what it holds as inventory under them (VAN-3021):
+`vantage_workspace`, `vantage_document`, `vantage_registry`,
+`vantage_decision`, `vantage_standard` (an edition),
+`vantage_standard_line`, `vantage_exception`, `vantage_conflict`,
+`vantage_kind`, `vantage_item` (risks, requests, insights, and proposals
+among them), and `vantage_delegation`, all in the section Vantage. A
+personal workspace and what it holds stay out, and an item carries its
+state and labels, never its text. Every change to one of them queues one
+push per organization a few seconds out, so a burst pushes once; a push
+that would send what the last one sent sends nothing. A push offers the
+kinds, opens a snapshot run under the scope `vantage/<organization>`,
+sends every entity in batches of 1,000, and commits, so a thing the hub
+no longer holds leaves the catalog. A push the catalog refuses is tried
+again three times; one it refuses part of is sent whole on the next
+change.
+
+```json
+{
+  "url": "https://catalog-ingest.example.com",
+  "token": "env:CATALOG_SOURCE_TOKEN",
+  "approvals": { "blueprint": "it_approval", "person": "{email}", "delegate": "vantage" }
+}
+```
+
+| Setting | What it holds |
+|---|---|
+| `url` | The catalog's ingest address |
+| `token` | The secret that holds the token of the catalog source registered for the `vantage_*` kinds (and the approvals kind), a stored secret's name or `env:NAME` |
+| `approvals.blueprint` | Optional; the estate's approvals kind. With it, what waits on a person is pushed there too: a proposal for its owner, an exception asked of a steward, an open conflict for its stewards, an edition waiting for its steward, and an item waiting on a review, each with `source: vantage`, its approvers, and the hub page to decide it on. Each leaves on the push after it is decided |
+| `approvals.person` | How the catalog keys a person, over their email: `{email}` (default) or a template such as `person:{email}` |
+| `approvals.delegate` | Optional; the catalog's delegate for calling the hub as the person who decides. With it, each push declares the row actions `vantage_approve` and `vantage_decline` on the approvals kind, which call `POST /api/v1/approvals/decide` in that person's name. The catalog's admin opens them to approvers, and its source needs the actions grant |
+
+Deciding from the catalog takes the hub's own path, so every rule holds:
+an agent is refused, a person who may not decide it is refused, and a
+conflict is approved with a ruling and a note, never declined. Set
+`CATALOG_PUSH` on the `migrate` job, web pods, and workers.
 
 ## Behind a front door
 

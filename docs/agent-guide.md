@@ -2235,7 +2235,8 @@ A program is a scope in the tree. Start from one read, at
   nothing.
 - **Then act.** Each row names its item. Triage, replan, ask, and write
   status through the verbs, under your standing delegation
-  (guide#delegations-and-proposals).
+  (guide#delegations-and-proposals). The skill `vantage-program` walks
+  through a run.
 - People read the same card at `/program/<scope>` on the hub.
 
 ### Events on the broker

@@ -1,6 +1,6 @@
 ---
 name: vantage-connect
-description: "Connect a source of truth so a document stays true: Orrery, Azure, Kubernetes, Cloudflare, Backstage, Jira, git, or any API. Use to bind boxes to real resources, set up a mapping, watch a repository for stale docs, or explain a dim or stale box."
+description: "Connect a source of truth so a document stays true: Orrery, Azure, Kubernetes, Cloudflare, Backstage, Jira, git, or any API. Use to bind boxes to real things, watch a repository, or explain a stale box."
 ---
 
 # Vantage connect

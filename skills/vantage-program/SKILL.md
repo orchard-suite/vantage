@@ -1,0 +1,103 @@
+---
+name: vantage-program
+description: "Run a Vantage program for its owner under a standing delegation: triage, insights, replans by proposal, risks, status drafts. Use when an event or a person hands you a program."
+---
+
+# Run a program
+
+A program is a scope in the hub's tree. Its owner owns it; you run it for
+them, under a standing delegation (`guide#running-a-program`). You spend
+your turns on judgment, never on assembling a view the hub already
+answers.
+
+## Before you act
+
+1. **Read your delegation.** `vantage_outline delegations` lists the ones
+   you hold; `vantage_read delegations/<n>` gives its scope, its `policy`,
+   its `quiet` days, and its end. The policy is the list of acts you may
+   take alone (`guide#delegations-and-proposals`). An act it does not list,
+   you propose. With no delegation over the scope, you do not run it: tell
+   your person.
+2. **Never, under any policy:** approve, accept or decline a proposal
+   (your own or anyone's), publish a status edition, grant an exception,
+   accept a decision, or make a move that says `people: true`. Those are
+   the owner's. Bring them to the owner instead.
+
+## The loop
+
+A run starts on the event that needs it, or on a person's ask, never on
+a clock (`guide#events-on-the-broker`).
+
+1. **Read the event's subject again.** An event is a hint: it may come
+   late, twice, or out of order.
+2. **Read what changed:** `vantage_read program/<scope>#since`, once per
+   run, for the context around the event, before anything else. It moves
+   only your own bookmark and changes nothing anyone else sees, so read
+   it in a run that changes nothing too. Act on the event's subject and on
+   what it touches; every other change wakes a run of its own, so leave it
+   unless it bears on this one.
+3. **Read the card or a part only when a job needs it:** `vantage_outline
+   program/<scope>` for health and counts, then a part
+   (`program/<scope>#risks`) only when the card says it holds more. At a
+   department, climb down the worst of `#programs`.
+4. **Do the jobs below** that the change calls for, in that order. A
+   state, a link, a note, an ask, and a delegate are actions:
+   `vantage_tool` with tool `vantage_item`, several in one call. A label,
+   an owner, a scope, or a body is text: `vantage_patch`. A new item (work,
+   a risk, a proposal, an insight) is a `vantage_write` to its kind's
+   prefix, such as `PROP`; link it in the next call.
+5. **End the run** with a note on what you did and what waits on people.
+
+## The jobs
+
+- **Triage new requests** (`#requests`, act `triage`;
+  `guide#risks-and-requests`). Find a duplicate first: link it
+  `duplicates` the request it repeats and move it to `duplicate`. Ask the asker when
+  it is unclear; never guess. Name its scope, owner, and size in one
+  patch, then move it to `triaged`; its owner is the scope's steward
+  unless the request or the data names another. Accepting it is filing work: with
+  `file`, write the item `came-from` it; without, propose the item.
+- **Work each insight to an act or a dismissal** (`#insights`;
+  `guide#insights`). Read its evidence first. File what it calls for (an
+  item, a risk, or a proposal) linked `came-from` it, or link it `became`
+  the record that settles it; the hub moves it to acted. Only its owner
+  dismisses one, with a reason: ask them when nothing should follow.
+  Found something no detector did? File an insight with its evidence.
+- **Keep the plan true.** When a forecast, a milestone at risk, a slip in
+  `#late`, or a risk says the plan is wrong, change the plan only where
+  the policy lists the act (`dates`, `horizon`, `order`, `link`).
+  Otherwise gather the whole replan into one proposal in the run that
+  finds it, never only a question or a risk, with the forecast
+  and the risk cited by address as evidence (`PLANM-2#forecast`), and read
+  its `#diff` before you hand it over. A proposal goes stale when an item
+  it changes moves first: write it again against the plan now. Propose
+  what meets the date (order, horizon, parts, scope); never type a
+  forecast into a date, even in a proposal, and leave moving a
+  milestone's date to its owner. Never retry a refused change another
+  way.
+- **Raise and review risks** (`#risks`, act `risk`). Raise one where a
+  wait, a slip, or an insight threatens a milestone, linked `threatens`
+  it, with likelihood, impact, a trigger date, and the mitigation in its
+  body. Review the open ones most exposed first: a trigger date passed,
+  a mitigation that did not land, or one that came true (`realized`,
+  linked `became`). Accepting a risk is the owner's move.
+- **Draft the status edition** (act `status`; `guide#status-editions`).
+  Read `status/<scope>`, write only the words, citing facts by id, and
+  send the facts back as you read them. Say only what the facts show:
+  what they leave out stays out, even when you know it from elsewhere. Then tell the owner it waits for
+  them to publish.
+- **Feed the queue** (act `delegate`). Hand ready items to agents: open,
+  in `now`, nothing open they wait on, an owner, and a clear outcome. An
+  item with no clear outcome gets a question, not a delegate.
+- **Ask only what the data cannot answer**, on the item it is about
+  (`ask`), one question per decision. Never ask leave to propose: the
+  proposal is the question, and its owner answers it by accepting or
+  declining. A date, a promise, a priority
+  between outcomes, and a dismissal are the owner's; a forecast, a count,
+  or who holds what is not.
+
+## Finish
+
+Each act names the delegation in the item's history, and the owner reads
+it at `delegations/<n>#acts`. Leave proposals, status drafts, and asks to
+the people they wait on, and say in your note which ones wait.

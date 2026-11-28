@@ -1335,9 +1335,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   are open. A claim is renewed by the bridge and by the run's own calls,
   never by a turn of the model. Finishing an item is one call. The guard
   on each is in the record that decides it (VAN-0002).
-- **Catalog.** The hub pushes an inventory of its workspaces, members,
-  documents, and items to the estate's catalog. The catalog lists them;
-  the hub stays their home.
+- **Catalog.** The hub pushes an inventory of its workspaces,
+  documents, registries, records, standard editions and lines,
+  exceptions, conflicts, kinds, items, and delegations to the estate's
+  catalog under its own prefix, on every change, and what waits on a
+  steward or an owner as the catalog's approvals (VAN-3021). The catalog
+  lists them; the hub stays their home.
 - **Not in the hub.** A module's fields, layouts, and exports. What runs
   because an item moved is the hub's own and nothing else: worked state,
   notices, forecasts, and detectors.
@@ -1506,10 +1509,13 @@ Required additions, in order:
   of a source), `vantage-publish` (set up a publication), `decide`
   (write and migrate decision records, reading the estate's registries
   from its config), `vantage-work` (take an item from the queue,
-  claim it, ask a person when stuck, and finish the run), and `roadmap`
+  claim it, ask a person when stuck, and finish the run), `vantage-program`
+  (run a program for its owner from `program/<scope>#since`: triage,
+  insights, replans by proposal, risks, and status drafts), and `roadmap`
   (plan a roadmap at its level and the ones above and below it, reading
   the estate's rules from its config).
-- Eval cases per skill under `evals/`.
+- Eval cases per skill under `evals/`. The program evals (VAN-0003), each
+  with a call budget, run against a stand-in hub and gate the landing.
 
 ### Agent cost
 
@@ -1668,8 +1674,7 @@ Known gaps are listed under each phase.
     with the module's client it came through, kinds files loaded from a
     pipeline (`PUT /api/v1/kinds/:prefix`), tickets in an outside tracker
     read as proof through a connector, and a hard delete as an event.
-    Landed, except the pusher to the catalog, which needs the catalog's
-    blueprints for workspaces and items first. A module in production
+    Landed; the pusher to the catalog offers its own kinds (VAN-3021). A module in production
     moves only after the six gates in VAN-0001.
 
 ## Blind spots
