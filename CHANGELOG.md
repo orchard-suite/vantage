@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.20.0](https://github.com/orchard-suite/vantage/compare/v4.19.0...v4.20.0) (2026-11-28)
+
+### Features
+
+* **vantage:** write and present decks of slides ([d106f56](https://github.com/orchard-suite/vantage/commit/d106f565880df6e1fa473e04c28e7aad37ddeae7))
+
 ## [4.19.0](https://github.com/orchard-suite/vantage/compare/v4.18.0...v4.19.0) (2026-11-28)
 
 ### Features
