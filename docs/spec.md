@@ -1237,6 +1237,18 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   hub links the other end), or dismissed with a note; the same facts
   never raise it again. `openInsights` lists a scope's open ones for the
   program read.
+- **Status editions.** A scope's status update is an edition at
+  `status/<scope>`, numbered from 1 and kept, edition n at
+  `status/<scope>@<n>` (VAN-3031). The hub fills its facts for the scope
+  and the scopes under it since the last published edition: shipped with
+  proof, started, slipped against plan and forecast, milestones at risk,
+  risks raised and realized, decisions accepted, open asks of people, and
+  run spend, each with an id. The words cite facts by id; a write that
+  changes a fact or cites an unknown one is refused. An agent writes the
+  words under a delegation that lists `status`; the steward, the owner,
+  or an admin edits and publishes. Publishing tells the watchers, the
+  owner, the steward, and each serving workspace's notification `to`
+  through the event desk. A published edition is fixed.
 - **My work.** A person's own page at `/work`, in the sidebar of every
   page: what waits on them (a review, a question for the owner, a move a
   role of theirs names, less an approval of their own ask and a review of

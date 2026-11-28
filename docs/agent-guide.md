@@ -2142,6 +2142,43 @@ views: []
   first, then the oldest; read them as rows with `vantage_outline
   PAYI#open`.
 
+### Status editions
+
+A program's status update is an edition for one scope, numbered and
+kept, written around facts the hub filled from proof. It says only what
+the proof shows.
+
+- **Read the next one** at `status/<scope>`: the draft that waits, or a
+  new edition (`state: new`) with its facts filled now. Edition n is
+  `status/<scope>@<n>`; `vantage_outline status/<scope>` lists them.
+- **The facts** cover the scope and every scope under it since the last
+  published edition (a first edition looks back 30 days): what shipped,
+  with its proof; what started; what slipped against its plan (an `end`
+  passed or moved) and against its forecast; milestones at risk; risks
+  raised and realized; decisions accepted; asks that wait on people (a
+  question, a proposal); and what runs cost. Each is a line with an id
+  and the address of its proof:
+  `` - [shipped:SW-12] SW-12 Faster checkout shipped 2026-11-20; proof: 2 commits landed (`SW-12`) ``.
+- **The words** go under `## Words` and cite facts by id,
+  `[shipped:SW-12]`. Send the facts back as you read them: a write that
+  changes, adds, or drops one is refused, and so is a citation of a fact
+  the edition does not have. Each write of the words fills the facts
+  again, so read the draft again after a refusal.
+- **Who writes.** An agent writes the words under a standing delegation
+  over the scope whose policy lists `status`. The scope's steward, the
+  edition's owner (the steward, or whoever started it), or an admin edits
+  them. Only a person publishes, by setting `state: published` with a
+  `vantage_patch` of the header. A published edition never changes; the
+  next one starts where it ended.
+- **Who hears.** Publishing tells the edition's readers once: the people
+  who watch the scope's status, its owner, and the steward (never the
+  person who published), and each workspace serving the scope through
+  its own notification `to`. A person watches by adding their own email
+  to the header's `watchers`; only the steward changes anyone else's. The
+  publishing package carries a document's drawn views to its targets and
+  has no target for an edition, so an edition goes to the event desk only.
+- People read an edition at `/status/<scope>` on the hub.
+
 ### Moving in from another tracker
 
 A team moves its work into the hub once, item by item. The old tracker

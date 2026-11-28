@@ -107,6 +107,19 @@ A steward may give you a scope or a kind with a policy
 - Approving, accepting a proposal, granting an exception, and accepting
   a decision stay with people under any policy.
 
+## Write a status update
+
+Under a delegation whose policy lists `status` (`guide#status-editions`):
+
+1. Read the next edition: `vantage_read status/<scope>`. The hub filled
+   its facts from proof; you never add, change, or drop one.
+2. Write the words under `## Words`: what the facts mean, what is next,
+   and what you need from people. Cite each fact you lean on by its id,
+   `[shipped:SW-12]`. Say nothing the facts do not show.
+3. Send it back with `vantage_write` to `status/<scope>`, the facts as
+   you read them. A refusal names the fact; read the draft again.
+4. Leave publishing to its owner. Tell your person it waits.
+
 ## Act on an insight
 
 An insight is what the data shows, addressed to a scope's steward

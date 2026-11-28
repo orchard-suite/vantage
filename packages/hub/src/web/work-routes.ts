@@ -31,6 +31,8 @@ import { personNotifications } from '../notify/notify.ts';
 import { mineBody } from './mine-page.ts';
 import { itemBody, itemUrl, looksOf, WORK_SCRIPT, type WorkLook, type WorkTabModel } from './work-page.ts';
 import { filtersOf, labelFilter } from './work-bulk.ts';
+import { statusOutline, statusThing } from '../status/write.ts';
+import { statusBody } from './status-page.ts';
 
 export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonly KindRow[], q: Record<string, string>): Promise<WorkTabModel> {
   const current = kinds.find((k) => k.prefix === q['kind']) ?? kinds[0];
@@ -95,6 +97,20 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const csrf = c.get('csrf');
     const body = requestBody(kind, at?.slug ?? '', at?.scope ?? null);
     return c.html(appPage({ title: kind.name, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'work' }, agents, body }, REQUEST_SCRIPT));
+  });
+
+  // A scope's status update (VAN-3031), as the text space answers it.
+  app.get('/status/:scope', async (c) => {
+    const p = c.get('principal');
+    if (!p) throw unauthorized();
+    const at = c.req.param('scope');
+    const thing = await statusThing(ctx, p, at);
+    const editions = (await statusOutline(ctx, p, at)).split('\n').slice(1).map((l) => l.trim());
+    const workspaces = await memberWorkspaces(ctx.db, p);
+    const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);
+    const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
+    const csrf = c.get('csrf');
+    return c.html(appPage({ title: thing.address, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'work' }, agents, body: statusBody(thing.address, thing.text, editions) }));
   });
 
   app.get('/w/:workspace/work/:key', async (c) => {

@@ -31,7 +31,7 @@ export const TargetSchema = z.union([
 export type Target = z.output<typeof TargetSchema>;
 
 /** Every kind of notification: a workspace's own, then an item's. */
-export const NOTIFICATION_KINDS = ['drift', 'review', 'publication-failed', ...ITEM_NOTICE_KINDS] as const;
+export const NOTIFICATION_KINDS = ['drift', 'review', 'publication-failed', 'status', ...ITEM_NOTICE_KINDS] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
 /** Each kind in the words the Account page shows a person choosing what they hear. */
@@ -39,6 +39,7 @@ export const KIND_WORDS: Readonly<Record<NotificationKind, string>> = {
   drift: 'Drift found in a workspace',
   review: 'A workspace review changed something',
   'publication-failed': 'A publication failed',
+  status: 'A status update you read is published',
   mention: 'Someone mentions you in a comment or a note',
   assigned: 'You are given an item to own',
   delegated: 'An item is handed to your agents',

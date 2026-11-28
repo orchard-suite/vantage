@@ -70,7 +70,7 @@ describe('standing delegations', () => {
     expect((await link(t.ctx, bot, 'SW-2', { rel: 'relates', target: 'SW-1' }, 'l1')).line).toBe('SW-2 relates SW-1');
     const refused = await refusal(note(t.ctx, bot, 'SW-1', 'Halfway there.', 'n1'));
     expect(refused.status).toBe(403);
-    expect(refused.message).toContain('the policy of delegations/1 from ada@example.com does not let you write a status update (a note) alone (it lists file, link); you may propose it');
+    expect(refused.message).toContain('the policy of delegations/1 from ada@example.com does not let you write a status update (an edition at status/<scope>, or a note) alone (it lists file, link); you may propose it');
     expect((await refusal(put(t.ctx, bot, { item: 'SW-1', title: 'Settle every payout' }, 'p3'))).message).toContain('you may propose it');
     expect((await findItem(t.ctx, ada.principal, 'SW-1')).item.notes).toBe(0);
     const told = await t.ctx.db.query<{ title: string; body: string }>("select title, body from notifications where user_id = $1 and kind = 'refused' order by created_at", [ada.principal.userId]);
