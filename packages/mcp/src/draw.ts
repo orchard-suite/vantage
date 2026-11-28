@@ -9,7 +9,7 @@ import { pictureViews, type Diagnostic, type Model } from '@vantage/model';
 import { exploreModel, exportModel, renderModel, type DeckResources, type Orientation, type PageSize, type Resources, type Theme, type TitleBlock } from '@vantage/server';
 
 export type ViewFormat = 'png' | 'svg' | 'pdf' | 'drawio' | 'vsdx';
-export type DocumentFormat = 'html' | 'pdf' | 'drawio' | 'vsdx';
+export type DocumentFormat = 'html' | 'pdf' | 'drawio' | 'vsdx' | 'pptx';
 
 /** One view, drawn. pdf, drawio, and vsdx are a one-page document. */
 export interface ViewArgs {

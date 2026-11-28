@@ -41,7 +41,7 @@ export const DeckStyleSchema = z
         medium: z.string().optional().describe('The medium face; defaults to regular'),
         semibold: z.string().optional().describe('The semibold face; defaults to medium'),
         fallback: z.array(z.string()).default([]).describe('Faces to use where the brand face is not installed, best first'),
-        licence: z.enum(['web-and-embed', 'web-only', 'unknown']).default('unknown').describe('What the face may be used for, as the stewards know it; only web-and-embed is embedded in an export'),
+        licence: z.enum(['web-and-embed', 'web-only', 'unknown']).default('unknown').describe('What the face may be used for, as the stewards know it; only web-and-embed is embedded in a PDF'),
       })
       .strict()
       .optional(),

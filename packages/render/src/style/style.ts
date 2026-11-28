@@ -35,6 +35,8 @@ export interface SlideStyle {
   readonly fontCss: string;
   /** The brand face's files, for a renderer that draws from files. */
   readonly fontBytes: readonly Uint8Array[];
+  /** The brand face's file for each weight. */
+  readonly faces?: Readonly<Record<FontWeight, Uint8Array>>;
   readonly fonts?: FontMetrics;
   readonly logo?: { readonly href: string; readonly ratio: number };
 }
@@ -70,7 +72,7 @@ export function resolveStyle(asked: string | undefined, source: StyleSource | un
   const font = style.font ? readFont(style.font, assets, problems) : undefined;
   const logo = style.logo ? readLogo(style.logo.file, assets, problems) : undefined;
   return {
-    style: { ref, ...(held.edition !== undefined ? { edition: held.edition } : {}), style, fontCss: font?.css ?? '', fontBytes: font?.bytes ?? [], ...(font ? { fonts: font.metrics } : {}), ...(logo ? { logo } : {}) },
+    style: { ref, ...(held.edition !== undefined ? { edition: held.edition } : {}), style, fontCss: font?.css ?? '', fontBytes: font?.bytes ?? [], ...(font ? { fonts: font.metrics, faces: font.faces } : {}), ...(logo ? { logo } : {}) },
     problems,
   };
 }
@@ -93,11 +95,12 @@ function layered(first: AssetSource, then: AssetSource): AssetSource {
   return { read: (ref) => first.read(ref) ?? then.read(ref) };
 }
 
-function readFont(font: NonNullable<DeckStyle['font']>, assets: AssetSource, problems: StyleProblem[]): { css: string; bytes: Uint8Array[]; metrics: FontMetrics } | undefined {
+function readFont(font: NonNullable<DeckStyle['font']>, assets: AssetSource, problems: StyleProblem[]): { css: string; bytes: Uint8Array[]; metrics: FontMetrics; faces: Record<FontWeight, Uint8Array> } | undefined {
   const files: Record<FontWeight, string> = { regular: font.regular, medium: font.medium ?? font.regular, semibold: font.semibold ?? font.medium ?? font.regular };
   const tables: Partial<Record<FontWeight, Record<string, number>>> = {};
   const css: string[] = [];
   const bytes: Uint8Array[] = [];
+  const faces: Partial<Record<FontWeight, Uint8Array>> = {};
   for (const w of WEIGHTS) {
     const data = assets.read(files[w]);
     const widths = data ? ttfWidths(data) : undefined;
@@ -106,10 +109,11 @@ function readFont(font: NonNullable<DeckStyle['font']>, assets: AssetSource, pro
       return undefined;
     }
     tables[w] = widths;
+    faces[w] = data;
     if (!bytes.includes(data)) bytes.push(data);
     css.push(`@font-face{font-family:${JSON.stringify(font.family)};font-weight:${CSS_WEIGHT[w]};src:url(${dataUrl('font/ttf', data)}) format("truetype");}`);
   }
-  return { css: css.join(''), bytes, metrics: tables as FontMetrics };
+  return { css: css.join(''), bytes, metrics: tables as FontMetrics, faces: faces as Record<FontWeight, Uint8Array> };
 }
 
 function readLogo(file: string, assets: AssetSource, problems: StyleProblem[]): { href: string; ratio: number } | undefined {

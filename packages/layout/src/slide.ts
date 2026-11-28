@@ -62,11 +62,14 @@ export interface SlideContent {
   readonly notes?: string;
 }
 
+/** What a piece of text is to an editor such as PowerPoint: the slide's title, or a bullet at its level; other text has no role. */
+export type SlideTextRole = 'title' | 'bullet' | 'sub-bullet' | 'footer';
+
 /** Which tone a piece of text is drawn in: the slide's ink, its muted ink, or its accent. */
 export type SlideTone = 'ink' | 'muted' | 'accent';
 
 export type SlideItem =
-  | { readonly kind: 'text'; readonly x: number; readonly y: number; readonly text: WrappedText; readonly size: number; readonly weight: FontWeight; readonly tone: SlideTone; readonly anchor: 'start' | 'middle' | 'end' }
+  | { readonly kind: 'text'; readonly x: number; readonly y: number; readonly text: WrappedText; readonly size: number; readonly weight: FontWeight; readonly tone: SlideTone; readonly anchor: 'start' | 'middle' | 'end'; readonly role?: SlideTextRole }
   | { readonly kind: 'figure'; readonly figure: SlideFigure; readonly x: number; readonly y: number; readonly w: number; readonly h: number }
   | { readonly kind: 'rule'; readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly tone: SlideTone }
   | { readonly kind: 'dot'; readonly x: number; readonly y: number; readonly r: number; readonly tone: SlideTone }
@@ -129,8 +132,8 @@ class Placer {
     return wrapText(text, size, weight, width, lines, line, this.fonts);
   }
 
-  text(x: number, y: number, text: WrappedText, size: number, weight: FontWeight, tone: SlideTone, anchor: 'start' | 'middle' | 'end' = 'start'): number {
-    this.items.push({ kind: 'text', x, y, text, size, weight, tone, anchor });
+  text(x: number, y: number, text: WrappedText, size: number, weight: FontWeight, tone: SlideTone, anchor: 'start' | 'middle' | 'end' = 'start', role?: SlideTextRole): number {
+    this.items.push({ kind: 'text', x, y, text, size, weight, tone, anchor, ...(role ? { role } : {}) });
     return text.height;
   }
 
@@ -205,7 +208,7 @@ function checkNamed(c: SlideContent, p: Placer): void {
 /** The title at the top of a content slide; answers the room under it. */
 function titled(c: SlideContent, area: Region, p: Placer): Region {
   const t = p.wrap('title', c.title, S.title, 'semibold', area.w, S.titleLine, S.titleLines);
-  const h = p.text(area.x, area.y, t, S.title, 'semibold', 'ink') + S.titleGap;
+  const h = p.text(area.x, area.y, t, S.title, 'semibold', 'ink', 'start', 'title') + S.titleGap;
   return { x: area.x, y: area.y + h, w: area.w, h: area.h - h };
 }
 
@@ -218,7 +221,7 @@ function cover(c: SlideContent, area: Region, p: Placer): void {
   let y = area.y + Math.max(0, (area.h - h) / 2);
   p.items.push({ kind: 'rule', x: area.x, y, w: S.coverRuleW, h: S.coverRule, tone: 'accent' });
   y += S.coverRule + S.coverGap;
-  y += p.text(area.x, y, t, S.cover, 'semibold', 'ink') + S.coverGap;
+  y += p.text(area.x, y, t, S.cover, 'semibold', 'ink', 'start', 'title') + S.coverGap;
   for (const s of subs) y += p.text(area.x, y, s, S.coverSub, 'regular', 'muted') + S.paraGap;
 }
 
@@ -230,7 +233,7 @@ function section(c: SlideContent, area: Region, p: Placer): void {
   let y = area.y + Math.max(0, (area.h - h) / 2);
   p.items.push({ kind: 'rule', x: area.x, y, w: S.coverRuleW, h: S.coverRule, tone: 'accent' });
   y += S.coverRule + S.coverGap;
-  y += p.text(area.x, y, t, S.section, 'semibold', 'ink');
+  y += p.text(area.x, y, t, S.section, 'semibold', 'ink', 'start', 'title');
   for (const s of subs) y += S.paraGap + p.text(area.x, y + S.paraGap, s, S.body, 'regular', 'muted');
 }
 
@@ -277,7 +280,7 @@ function flow(paragraphs: readonly string[], bullets: readonly SlideBullet[], r:
       break;
     }
     if (b.dot) p.items.push({ kind: 'dot', x: b.x - S.bulletIndent / 2, y: y + b.wrapped.lineHeight / 2, r: b.dot.r, tone: b.dot.tone });
-    p.text(b.x, y, b.wrapped, b.size, 'regular', b.what === 'text' && bullets.length ? 'muted' : 'ink');
+    p.text(b.x, y, b.wrapped, b.size, 'regular', b.what === 'text' && bullets.length ? 'muted' : 'ink', 'start', b.dot ? (b.dot.r === S.marker ? 'bullet' : 'sub-bullet') : undefined);
     y += b.wrapped.height + b.gap;
   }
   return y - r.y;
@@ -380,7 +383,7 @@ function footer(c: SlideContent, ctx: SlideContext, p: Placer): void {
   const y = S.height - S.footerY;
   // Three columns on one row: the footer words, the fixed line in the middle, the number.
   const third = (S.width - S.padX * 2) / 3;
-  if (chrome.footer) p.text(left, y, p.fit(chrome.footer, S.footer, 'medium', third - (left - S.padX), 1, 1), S.footer, 'medium', 'muted');
-  if (chrome.number) p.text(right, y, p.fit(String(ctx.number), S.footer, 'medium', third, 1, 1), S.footer, 'medium', 'muted', 'end');
-  if (chrome.line) p.text(S.width / 2, y + (S.footer - S.line) / 2, p.fit(chrome.line, S.line, 'regular', third, 1, 1), S.line, 'regular', 'muted', 'middle');
+  if (chrome.footer) p.text(left, y, p.fit(chrome.footer, S.footer, 'medium', third - (left - S.padX), 1, 1), S.footer, 'medium', 'muted', 'start', 'footer');
+  if (chrome.number) p.text(right, y, p.fit(String(ctx.number), S.footer, 'medium', third, 1, 1), S.footer, 'medium', 'muted', 'end', 'footer');
+  if (chrome.line) p.text(S.width / 2, y + (S.footer - S.line) / 2, p.fit(chrome.line, S.line, 'regular', third, 1, 1), S.line, 'regular', 'muted', 'middle', 'footer');
 }

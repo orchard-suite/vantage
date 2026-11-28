@@ -34,7 +34,7 @@ function parse(argv: string[]): Args {
 
 const HELP = `vantage <command> [options]
 
-  render <file>   Render views. --view <id> (--slide <id or number> for one slide of a deck; a deck alone draws every slide on one sheet) --format svg|png|html|json|pdf|drawio|vsdx --out <dir> --theme light|dark|print|colorblind --scale 2
+  render <file>   Render views. --view <id> (--slide <id or number> for one slide of a deck; a deck alone draws every slide on one sheet) --format svg|png|html|json|pdf|drawio|vsdx|pptx (a deck: pptx, or pdf of its slides) --out <dir> --theme light|dark|print|colorblind --scale 2
                   --title-block adds a header from the document; --title-block "title=..;subtitle=..;author=..;updated=..;version=..;link=..;published=.." sets it
                   --transparent (svg, png) leaves the canvas unpainted; --embed-fonts (svg) inlines Inter
                   --page A4|Letter|A3|fit --orientation auto|portrait|landscape (pdf)
@@ -78,7 +78,7 @@ async function main(argv: string[]): Promise<number> {
       if (!v.ok) return 1;
       mkdirSync(out, { recursive: true });
       const views = str('view') ? v.views.filter((x) => x.id === str('view')) : v.views.filter((x) => !x.hidden);
-      if (format === 'pdf' || format === 'drawio' || format === 'vsdx') {
+      if (format === 'pdf' || format === 'drawio' || format === 'vsdx' || format === 'pptx') {
         const r = await exportDocument({ file, transform, format, views: views.map((x) => x.id), theme, titleBlock, page: str('page') as PageSize | undefined, orientation: str('orientation') as Orientation | undefined });
         if (!r.result) {
           for (const d of r.diagnostics) console.error(formatDiagnostic(d));

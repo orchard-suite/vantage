@@ -5,12 +5,12 @@
 import { loadModelFromFile, loadModelFromText, documentJsonSchema, pictureViews, type Diagnostic, type DocumentTransform, type Model, type ResolvedDeckView } from '@vantage/model';
 import { exploreLayouts, layoutView, type Layout, type QualityMetrics } from '@vantage/layout';
 import { contactSheet, deckSheet, drawDeck, renderSvg, renderPng, buildBundle, standaloneHtml, fontCss, FileAssetSource, FileIconSource, modelResources, resourceDiagnostics, type DeckResources, type IconSource, type Resources, type TitleBlock } from '@vantage/render';
-import { renderDrawio, renderPdf, renderVsdx, type Orientation, type PageSize } from '@vantage/export';
+import { renderDrawio, renderPdf, renderPptx, renderSlidesPdf, renderVsdx, type Orientation, type PageSize } from '@vantage/export';
 
 export type Theme = 'light' | 'dark' | 'print' | 'colorblind';
 export type Format = 'svg' | 'png' | 'html' | 'json';
 /** Whole-document formats: every view (or a chosen list) in one file. */
-export type DocumentFormat = 'pdf' | 'drawio' | 'vsdx';
+export type DocumentFormat = 'pdf' | 'drawio' | 'vsdx' | 'pptx';
 export type { TitleBlock, PageSize, Orientation, Resources, DeckResources };
 
 export interface Source {
@@ -158,7 +158,22 @@ const DOCUMENT_TYPES: Record<DocumentFormat, { contentType: string; extension: s
   pdf: { contentType: 'application/pdf', extension: 'pdf' },
   drawio: { contentType: 'application/xml', extension: 'drawio' },
   vsdx: { contentType: 'application/vnd.ms-visio.drawing', extension: 'vsdx' },
+  pptx: { contentType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', extension: 'pptx' },
 };
+
+async function exportDeck(model: Model, res: DeckResources, req: DrawOptions<ExportRequest>, deck: ResolvedDeckView | undefined, diagnostics: readonly Diagnostic[]): Promise<{ result?: ExportResult; diagnostics: readonly Diagnostic[] }> {
+  if (!deck) return { diagnostics: [...diagnostics, { severity: 'error', code: 'unknown-view', message: `${req.format} exports a deck, and the document has none; views: ${model.views.map((v) => v.id).join(', ')}` }] };
+  if (req.format !== 'pptx' && req.format !== 'pdf') return { diagnostics: [...diagnostics, { severity: 'error', code: 'unknown-view', message: `a deck exports as pptx or pdf, not ${req.format}` }] };
+  const theme = req.theme ?? (model.theme === 'dark' ? 'dark' : 'light');
+  let bytes: Uint8Array<ArrayBuffer>;
+  if (req.format === 'pptx') bytes = renderPptx(model, deck, { ...res, theme });
+  else {
+    const drawn = drawDeck(model, deck, { ...res, theme });
+    if (!drawn) return { diagnostics: [...diagnostics, { severity: 'error', code: 'deck-file-missing', message: `deck ${deck.id} reads ${deck.file ?? 'its text'}, which the document does not carry` }] };
+    bytes = await renderSlidesPdf(drawn.slides.map((s) => s.svg.replace('<style>', `<style>${drawn.style?.fontCss ?? ''}`)), { title: deck.title, style: drawn.style });
+  }
+  return { diagnostics, result: { format: req.format, viewIds: [deck.id], bytes, ...DOCUMENT_TYPES[req.format] } };
+}
 
 /** A deck as one slide, or as a contact sheet of every slide, each captioned with its number and id. */
 function renderDeckView(model: Model, view: ResolvedDeckView, res: DeckResources, theme: Theme, req: DrawOptions<RenderRequest>, diagnostics: readonly Diagnostic[]): { result?: RenderResult; diagnostics: readonly Diagnostic[] } {
@@ -203,7 +218,11 @@ export async function exportDocument(req: ExportRequest): Promise<{ result?: Exp
 }
 
 /** Exports a loaded model with the icons and pictures it was given. */
-export async function exportModel(model: Model, res: Resources, req: DrawOptions<ExportRequest>, diagnostics: readonly Diagnostic[] = []): Promise<{ result?: ExportResult; diagnostics: readonly Diagnostic[] }> {
+export async function exportModel(model: Model, res: DeckResources, req: DrawOptions<ExportRequest>, diagnostics: readonly Diagnostic[] = []): Promise<{ result?: ExportResult; diagnostics: readonly Diagnostic[] }> {
+  // A deck leaves as PowerPoint or as a PDF of its slides (VAN-5009): the deck named, or the first one.
+  const decks = model.views.filter((v): v is ResolvedDeckView => v.kind === 'deck');
+  const named = req.views?.length ? decks.find((d) => req.views!.includes(d.id)) : undefined;
+  if (req.format === 'pptx' || named) return exportDeck(model, res, req, named ?? decks[0], diagnostics);
   const pictures = pictureViews(model.views);
   const wanted = req.views?.length ? req.views.filter((id) => !model.views.some((v) => v.id === id && v.kind === 'doc')) : pictures.filter((v) => !v.hidden).map((v) => v.id);
   const missing = wanted.filter((id) => !model.views.some((v) => v.id === id));

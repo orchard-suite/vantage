@@ -34,10 +34,10 @@ const SIZES: Record<Exclude<PageSize, 'fit'>, [number, number]> = {
  * font-family rule beat element attributes, so the stylesheet goes and
  * medium text is tagged by family before conversion.
  */
-const MEDIUM_FAMILY = 'Inter Medium';
+export const MEDIUM_FAMILY = 'Inter Medium';
 
 /** PDFKit draws PNG and JPEG pictures only, so SVG pictures (logos, custom icons) go in as PNG. */
-function rasterizeSvgPictures(svg: string): string {
+export function rasterizeSvgPictures(svg: string): string {
   return svg.replace(/href="data:image\/svg\+xml;base64,([^"]+)"/g, (whole, b64: string) => {
     try {
       const png = renderPng(Buffer.from(b64, 'base64').toString('utf8'), { width: 512 }).bytes;
@@ -48,7 +48,7 @@ function rasterizeSvgPictures(svg: string): string {
   });
 }
 
-function tagMediumText(svg: string): string {
+export function tagMediumText(svg: string): string {
   return svg.replace(/<style>[\s\S]*?<\/style>/, '').replace(/font-weight="500"/g, `font-weight="500" font-family="${MEDIUM_FAMILY}"`);
 }
 

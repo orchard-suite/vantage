@@ -614,6 +614,14 @@ shop-review` draws every slide on one sheet, each captioned with its
 number and id; `view: shop-review#order` (an id or a number after `#`)
 draws one. Its notes list what does not fit.
 
+A deck leaves as PowerPoint with `vantage_export` (`format: pptx`): each
+slide on a layout of its name, its title in the title placeholder, bullets
+as bulleted paragraphs, other words as text boxes, the speaker's notes in
+the notes, and the style as the theme's colors and fonts. A view of boxes
+and lines goes in as shapes you can edit; one with lifelines, lanes, or
+notes goes in as a picture. `format: pdf` with the deck in `views` writes
+one page per slide.
+
 ### Styles
 
 A style is the look decks are drawn in: colors, a face, a logo, and the

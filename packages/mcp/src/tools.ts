@@ -181,12 +181,12 @@ export function registerLocalTools(server: McpServer, opts: LocalToolOptions): v
     'vantage_export',
     {
       description: opts.files
-        ? 'Write the whole document to one file: html (interactive viewer with every view, the picker, hover, focus, and walkthroughs), pdf (one view per page), drawio, or vsdx.'
-        : 'The whole document as one file: html (interactive viewer with every view), pdf (one view per page), drawio, or vsdx.',
+        ? 'Write the whole document to one file: html (interactive viewer with every view, the picker, hover, focus, and walkthroughs), pdf (one view per page), drawio, or vsdx; a deck as pptx, or pdf with the deck in views.'
+        : 'The whole document as one file: html (interactive viewer with every view), pdf (one view per page), drawio, or vsdx; a deck as pptx, or pdf with the deck in views.',
       inputSchema: {
         ...source,
         ...(opts.files ? { out: z.string().describe('Absolute path of the file to write') } : {}),
-        format: z.enum(['html', 'pdf', 'drawio', 'vsdx']).default('html'),
+        format: z.enum(['html', 'pdf', 'drawio', 'vsdx', 'pptx']).default('html'),
         views: z.array(z.string()).optional().describe('View ids to include, in order; default every view (pdf, drawio, vsdx)'),
         theme: themeSchema.optional(),
         titleBlock: z.union([z.literal(true), titleBlockSchema]).optional().describe('Title block on every page; true fills it from the document (pdf)'),
