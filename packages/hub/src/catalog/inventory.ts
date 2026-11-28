@@ -1,0 +1,153 @@
+/**
+ * What one organization offers the catalog as inventory (VAN-3021): every
+ * thing of its team workspaces, as entities of the kinds in `kinds.ts`,
+ * keyed by the organization's slug so two organizations of one hub never
+ * share a key. A personal workspace and everything in it stay out. An
+ * entity carries what the hub knows of the thing (its state, labels, and
+ * links), never its text.
+ */
+import type { Db } from '../db/db.ts';
+import { scopeName, type EditionBody, type Manifest } from '../standards/model.ts';
+import { PREFIX } from './kinds.ts';
+
+/** One entity as the catalog's ingest takes it. */
+export interface Entity {
+  readonly blueprint: string;
+  readonly key: string;
+  readonly title: string;
+  readonly fields: Readonly<Record<string, unknown>>;
+  readonly relations: Readonly<Record<string, string | readonly string[] | null>>;
+}
+
+const TEAM = "w.kind = 'team' and w.disabled_at is null";
+
+/** A record's citation, as people write it. */
+const citation = (prefix: string, n: number): string => `${prefix}-${String(n).padStart(4, '0')}`;
+/** The fields an entity keeps only when they say something. */
+const kept = (fields: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== null && v !== undefined && v !== '' && !(Array.isArray(v) && !v.length)));
+const iso = (d: Date | string | null): string | null => (d === null ? null : new Date(d).toISOString());
+
+/** Every entity one organization offers, in a stable order, so the same holdings hash the same. */
+export async function inventoryOf(db: Db, orgId: string, hub: string): Promise<Entity[]> {
+  const org = (await db.query<{ slug: string }>('select slug from orgs where id = $1', [orgId]))[0]?.slug;
+  if (!org) return [];
+  const k = (...parts: (string | number)[]): string => [org, ...parts].join('/');
+  const at = (path: string): string => `${hub}${path}`;
+  const out: Entity[] = [];
+
+  const workspaces = await db.query<{ id: string; slug: string; name: string; scope: string | null }>(`select w.id, w.slug, w.name, w.scope from workspaces w where w.org_id = $1 and ${TEAM} order by w.slug`, [orgId]);
+  const wsKey = new Map(workspaces.map((w) => [w.id, k(w.slug)]));
+  for (const w of workspaces) out.push({ blueprint: `${PREFIX}workspace`, key: k(w.slug), title: w.name, fields: kept({ slug: w.slug, scope: w.scope, url: at(`/w/${encodeURIComponent(w.slug)}`) }), relations: {} });
+
+  const docs = await db.query<{ id: string; ws: string; wslug: string; slug: string; name: string; updated_at: Date }>(
+    `select d.id, d.workspace_id as ws, w.slug as wslug, d.slug, d.name, d.updated_at from documents d join workspaces w on w.id = d.workspace_id where d.org_id = $1 and ${TEAM} and not exists (select 1 from item_kinds ik where ik.document_id = d.id) order by w.slug, d.slug`,
+    [orgId],
+  );
+  const docKey = new Map(docs.map((d) => [d.id, k(d.wslug, d.slug)]));
+  for (const d of docs) out.push({ blueprint: `${PREFIX}document`, key: k(d.wslug, d.slug), title: d.name, fields: kept({ slug: d.slug, updated_at: iso(d.updated_at), url: at(`/w/${encodeURIComponent(d.wslug)}/${encodeURIComponent(d.slug)}`) }), relations: { workspace: wsKey.get(d.ws) ?? null } });
+
+  const registries = await db.query<{ id: string; ws: string; wslug: string; prefix: string; name: string }>(`select r.id, r.workspace_id as ws, w.slug as wslug, r.prefix, r.name from decision_registries r join workspaces w on w.id = r.workspace_id where r.org_id = $1 and ${TEAM} order by r.prefix`, [orgId]);
+  for (const r of registries) out.push({ blueprint: `${PREFIX}registry`, key: k(r.prefix), title: r.name, fields: kept({ prefix: r.prefix, url: at(`/w/${encodeURIComponent(r.wslug)}/decisions`) }), relations: { workspace: wsKey.get(r.ws) ?? null } });
+
+  const decisions = await db.query<{ id: string; prefix: string; wslug: string; number: number; category: number; title: string; status: string; decided_on: string | null; deciders: string[]; superseded_by_id: string | null }>(
+    `select d.id, r.prefix, w.slug as wslug, d.number, d.category, d.title, d.status, d.decided_on, d.deciders, d.superseded_by_id from decisions d join decision_registries r on r.id = d.registry_id join workspaces w on w.id = r.workspace_id where d.org_id = $1 and ${TEAM} order by r.prefix, d.number`,
+    [orgId],
+  );
+  const recKey = new Map(decisions.map((d) => [d.id, k('decision', d.id)]));
+  for (const d of decisions) {
+    const ref = citation(d.prefix, d.number);
+    out.push({
+      blueprint: `${PREFIX}decision`,
+      key: k('decision', d.id),
+      title: `${ref} ${d.title}`,
+      fields: kept({ status: d.status, category: d.category, decided: d.decided_on, deciders: d.deciders, url: at(`/w/${encodeURIComponent(d.wslug)}/decisions/${encodeURIComponent(ref)}`) }),
+      relations: { registry: k(d.prefix), superseded_by: d.superseded_by_id ? (recKey.get(d.superseded_by_id) ?? null) : null },
+    });
+  }
+
+  // Every edition of every scope, and the lines of each scope's newest one.
+  const editions = await db.query<{ scope: string; version: number; state: string; body: EditionBody; manifest: Manifest; published_at: Date | null }>('select scope, version, state, body, manifest, published_at from standard_editions where org_id = $1 order by scope, version', [orgId]);
+  const newest = new Map<string, number>();
+  for (const e of editions) newest.set(e.scope, Math.max(newest.get(e.scope) ?? 0, e.version));
+  for (const e of editions) {
+    const name = scopeName(e.scope);
+    out.push({
+      blueprint: `${PREFIX}standard`,
+      key: k('standard', `${name}@${e.version}`),
+      title: `${e.manifest.name || name}: edition ${e.version}`,
+      fields: kept({ scope: name, version: e.version, state: e.state, steward: e.manifest.steward, lines: e.body.lines.length, published_at: iso(e.published_at), url: at(`/program/${encodeURIComponent(name)}`) }),
+      relations: { builds_on: e.manifest.builds_on.map((b) => k('standard', `${scopeName(b.scope)}@${b.version}`)) },
+    });
+    if (newest.get(e.scope) !== e.version) continue;
+    for (const l of e.body.lines) {
+      out.push({
+        blueprint: `${PREFIX}standard_line`,
+        key: k('line', name, l.record),
+        title: `${l.ref} ${l.title}`,
+        fields: kept({ scope: name, area: l.area, from: scopeName(l.from), url: at(`/program/${encodeURIComponent(name)}`) }),
+        relations: { edition: k('standard', `${name}@${e.version}`), decision: recKey.get(l.record) ?? null },
+      });
+    }
+  }
+
+  const exceptions = await db.query<{ number: number; line: string; scope: string; state: string; ends: string | null; things: string[]; reason: string; asked_by: string | null; granted_by: string | null }>('select number, line, scope, state, ends::text as ends, things, reason, asked_by, granted_by from standard_exceptions where org_id = $1 order by number', [orgId]);
+  for (const e of exceptions) {
+    const name = scopeName(e.scope);
+    out.push({ blueprint: `${PREFIX}exception`, key: k('exception', e.number), title: `exceptions/${e.number} in ${name}`, fields: kept({ scope: name, state: e.state, ends: e.ends, things: e.things, asked_by: e.asked_by, granted_by: e.granted_by, url: at(`/program/${encodeURIComponent(name)}`) }), relations: { line: recKey.get(e.line) ?? null } });
+  }
+
+  const conflicts = await db.query<{ number: number; scope: string; lines: string[]; stewards: { steward: string | null }[]; state: string; ruling: string | null }>('select number, scope, lines, stewards, state, ruling from standard_conflicts where org_id = $1 order by number', [orgId]);
+  for (const c of conflicts) {
+    const name = scopeName(c.scope);
+    out.push({
+      blueprint: `${PREFIX}conflict`,
+      key: k('conflict', c.number),
+      title: `conflicts/${c.number} in ${name}`,
+      fields: kept({ scope: name, state: c.state, stewards: c.stewards.flatMap((s) => (s.steward ? [s.steward] : [])), ruling: c.ruling, url: at(`/program/${encodeURIComponent(name)}`) }),
+      relations: { lines: c.lines.flatMap((l) => (recKey.has(l) ? [recKey.get(l)!] : [])) },
+    });
+  }
+
+  const kinds = await db.query<{ id: string; ws: string; wslug: string; prefix: string; name: string; root: string | null }>(
+    `select ik.id, ik.workspace_id as ws, w.slug as wslug, ik.prefix, ik.name, coalesce(ik.definition ->> 'root', ik.definition ->> 'base') as root from item_kinds ik join workspaces w on w.id = ik.workspace_id where ik.org_id = $1 and ${TEAM} order by ik.prefix`,
+    [orgId],
+  );
+  const kindKey = new Map(kinds.map((x) => [x.id, k('kind', x.prefix)]));
+  for (const x of kinds) out.push({ blueprint: `${PREFIX}kind`, key: k('kind', x.prefix), title: x.name, fields: kept({ prefix: x.prefix, base: x.root, url: at(`/w/${encodeURIComponent(x.wslug)}?tab=work&kind=${encodeURIComponent(x.prefix)}`) }), relations: { workspace: wsKey.get(x.ws) ?? null } });
+
+  const items = await db.query<{ id: string; key: string; title: string; state: string; class: string; scope: string | null; kind_id: string; wslug: string; parent: string | null; labels: Record<string, unknown>; holders: string[]; owner: string | null; boxes: string[]; records: string[] }>(
+    `select i.id, i.key, i.title, i.state, i.class, i.scope, i.kind_id, w.slug as wslug, p.key as parent, i.labels,
+            coalesce((select array_agg(coalesce(u.email, u.id) order by coalesce(u.email, u.id)) from jsonb_array_elements_text(i.holders) h join users u on u.id = h), '{}') as holders,
+            case i.owner_kind when 'user' then (select coalesce(u.email, u.id) from users u where u.id = i.owner_id) when 'team' then (select 'team:' || t.slug from teams t where t.id = i.owner_id) end as owner,
+            coalesce((select array_agg(distinct split_part(l.target, '#', 1)) from item_links l where l.item_id = i.id and l.rel in ('box', 'view', 'adds', 'changes', 'retires')), '{}') as boxes,
+            coalesce((select array_agg(l.target order by l.target) from item_links l where l.item_id = i.id and l.rel = 'decision'), '{}') as records
+       from items i join workspaces w on w.id = i.workspace_id left join items p on p.id = i.parent_id
+      where i.org_id = $1 and ${TEAM} order by i.key`,
+    [orgId],
+  );
+  for (const i of items) {
+    out.push({
+      blueprint: `${PREFIX}item`,
+      key: k(i.key),
+      title: `${i.key} ${i.title}`,
+      fields: kept({ state: i.state, class: i.class, scope: i.scope, owner: i.owner, holders: i.holders, labels: Object.entries(i.labels).sort(([a], [b]) => a.localeCompare(b)).map(([n, v]) => `${n}=${String(v)}`), url: at(`/w/${encodeURIComponent(i.wslug)}/work/${encodeURIComponent(i.key)}`) }),
+      relations: { kind: kindKey.get(i.kind_id) ?? null, parent: i.parent ? k(i.parent) : null, boxes: i.boxes.flatMap((d) => (docKey.has(d) ? [docKey.get(d)!] : [])), decisions: i.records.flatMap((r) => (recKey.has(r) ? [recKey.get(r)!] : [])) },
+    });
+  }
+
+  const delegations = await db.query<{ number: number; scope: string | null; kind_id: string | null; agent: string; granted_by: string; policy: string[]; ends: string; revoked: boolean; ended: boolean }>(
+    `select d.number, d.scope, d.kind_id, coalesce(a.name, 'an agent') as agent, coalesce((select u.email from users u where u.id = d.granted_by), d.granted_by) as granted_by, d.policy, d.ends::text as ends, d.revoked_at is not null as revoked, d.ends < current_date as ended
+       from standing_delegations d left join agents a on a.id = d.agent_id where d.org_id = $1 order by d.number`,
+    [orgId],
+  );
+  for (const d of delegations) {
+    out.push({
+      blueprint: `${PREFIX}delegation`,
+      key: k('delegation', d.number),
+      title: `delegations/${d.number}: ${d.agent} over ${d.scope ? scopeName(d.scope) : 'a kind'}`,
+      fields: kept({ scope: d.scope ? scopeName(d.scope) : null, agent: d.agent, granted_by: d.granted_by, policy: d.policy, ends: d.ends, state: d.revoked ? 'revoked' : d.ended ? 'ended' : 'in force', url: at('/account') }),
+      relations: { kind: d.kind_id ? (kindKey.get(d.kind_id) ?? null) : null },
+    });
+  }
+  return out;
+}

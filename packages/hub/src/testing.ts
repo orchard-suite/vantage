@@ -1,5 +1,6 @@
 /** Test fixtures: an app context over PGlite and an in-memory blob store. */
 import { syncBroker } from './events/outbox.ts';
+import { syncCatalogPush } from './catalog/push.ts';
 import { trace } from '@opentelemetry/api';
 import { connectPglite } from './db/pglite.ts';
 import { scoped } from './db/test-scope.ts';
@@ -79,6 +80,7 @@ export async function testContext(opts: TestOptions = {}): Promise<AppContext> {
   const db = scoped(connectPglite());
   await migrate(db, silentLogger);
   await syncBroker(db, config);
+  await syncCatalogPush(db, config);
   const fetchImpl: typeof fetch = opts.fetch ?? noNetwork();
   const render = createRenderPool({ threads: config.RENDER_THREADS, timeoutMs: config.RENDER_TIMEOUT_SECONDS * 1000, maxQueue: config.RENDER_QUEUE, log: silentLogger });
   return { config, db, dbRead: db, blob: memoryBlobStore(), log: silentLogger, tracer: trace.getTracer('test'), metrics: createHubMetrics(), connectors: createRegistry(opts.connectors ?? []), targets: defaultTargets(), fetch: fetchImpl, render, ai: providerFromConfig(config, fetchImpl, silentLogger) };

@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 /** vantage-hub web|worker|migrate */
 import { syncBroker } from './events/outbox.ts';
+import { syncCatalogPush } from './catalog/push.ts';
 import { ConfigError, loadConfig, type Config } from './config.ts';
 import { setTimeZone } from './day.ts';
 import { createLogger, type Logger } from './log.ts';
@@ -115,6 +116,7 @@ export async function main(argv: string[]): Promise<number> {
     }
     case 'worker': {
       await syncBroker(ctx.db, config);
+      await syncCatalogPush(ctx.db, config);
       const worker = createWorker(ctx);
       await worker.start();
       stops.push(() => worker.stop());
@@ -125,6 +127,9 @@ export async function main(argv: string[]): Promise<number> {
       // Each commit keeps its broker event only while a broker is set (VAN-6002).
       await syncBroker(ctx.db, config);
       log.info('hub.broker', { broker: config.BROKER ?? null });
+      // Each change queues a catalog push only while the hub pushes to one (VAN-3021).
+      await syncCatalogPush(ctx.db, config);
+      log.info('hub.catalog', { push: Boolean(config.CATALOG_PUSH) });
       const lifecycle: Lifecycle = { draining: false };
       const live = createLive(ctx.db, log);
       const app = createHubApp(ctx, { oidc, live, lifecycle });
