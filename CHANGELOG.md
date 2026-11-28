@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.22.0](https://github.com/orchard-suite/vantage/compare/v4.21.0...v4.22.0) (2026-11-28)
+
+### Features
+
+* **vantage:** export decks as powerpoint and pdf ([06d06a4](https://github.com/orchard-suite/vantage/commit/06d06a49500794ae5771a43fcec8dd50e29b47e6))
+
 ## [4.21.0](https://github.com/orchard-suite/vantage/compare/v4.20.0...v4.21.0) (2026-11-28)
 
 ### Features
