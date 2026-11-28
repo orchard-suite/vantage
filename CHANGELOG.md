@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.21.0](https://github.com/orchard-suite/vantage/compare/v4.20.0...v4.21.0) (2026-11-28)
+
+### Features
+
+* **vantage:** give an agent a standing delegation ([4345e10](https://github.com/orchard-suite/vantage/commit/4345e10159b79bc85431094ec20e12fcd2e61d8f))
+* **vantage:** propose plan changes for the owner ([6dd1398](https://github.com/orchard-suite/vantage/commit/6dd1398ad30e3565198a2547f26d993c6bb7fc80))
+* **vantage:** ship risks and requests as kinds ([b5137cc](https://github.com/orchard-suite/vantage/commit/b5137ccac4a434a54dc67c128049d7113e55c557))
+* **vantage:** draw decks in published styles ([bbbc212](https://github.com/orchard-suite/vantage/commit/bbbc2122960de64876e673f9d88047a990f959a1))
+
 ## [4.20.0](https://github.com/orchard-suite/vantage/compare/v4.19.0...v4.20.0) (2026-11-28)
 
 ### Features
