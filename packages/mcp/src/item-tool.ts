@@ -10,7 +10,7 @@ import { z } from 'zod';
 
 const link = z.object({
   rel: z.enum(['came-from', 'part-of', 'waits-on', 'toward', 'relates', 'duplicates', 'threatens', 'became', 'box', 'view', 'decision', 'proof', 'adds', 'changes', 'retires']),
-  target: z.string().describe('An item (VAN-3), workspace/document#box-or-view, or a record (SHOP-2001). proof: an item, or a box a connector should see. toward: a milestone. relates and duplicates: another item. From a risk, threatens: an item or a milestone; became: the item or incident:<id> it turned into. waits-on, proof, relates, duplicates, came-from: also a ticket in another tracker, ticket:<connector>#<key>'),
+  target: z.string().describe('An item (VAN-3), workspace/document#box-or-view, or a record (SHOP-2001). proof: an item, a box a connector should see, or a commit with no Work trailer, commit:<host/owner/name>@<sha> (the git connector checks it on its next run and links it with its landing time). toward: a milestone. relates and duplicates: another item. From a risk, threatens: an item or a milestone; became: the item or incident:<id> it turned into. waits-on, proof, relates, duplicates, came-from: also a ticket in another tracker, ticket:<connector>#<key>'),
 });
 
 const action = {
@@ -18,6 +18,11 @@ const action = {
   move: z.string().optional().describe('The state to move to. A refusal names the moves open to you'),
   note: z.string().optional().describe('A note; with move, the note the move carries'),
   revision: z.string().optional().describe('With move: the content revision the move is about'),
+  on: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional()
+    .describe('With a report-done move only: the day the work was done, YYYY-MM-DD, no later than today. It is your attestation, shown as attested, and never proof; for work a commit did, link the commit as proof instead'),
   hold: z.string().optional().describe('me, or a person by email'),
   release: z.string().optional().describe('me, or a person by email'),
   link: link.optional(),

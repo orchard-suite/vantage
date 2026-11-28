@@ -4,7 +4,7 @@
  */
 import type { Artifact, DocsContract, EvidenceTie } from './schema-docs.ts';
 import type { NodeRole, NodeShape } from './types.ts';
-import type { Arrangement, DeckView, Direction, DocView, EdgeStyle, FlowView, Head, PageView, Provenance, RelationKind, SequenceView, Style, TimelineView, WalkthroughView } from './schema.ts';
+import type { Arrangement, DeckView, Direction, DocView, EdgeStyle, FlowView, Head, PageView, Provenance, RelationKind, RoadmapLook, RoadmapView, SequenceView, Style, TimelineView, WalkthroughView } from './schema.ts';
 import type { Annotation, Fact, Highlight, NodeSize, Pins, StoryPath } from './schema-story.ts';
 import type { Diagnostic } from './diagnostics.ts';
 import type { DeckStyle } from './schema-style.ts';
@@ -130,6 +130,14 @@ export interface ResolvedTimelineView extends Omit<TimelineView, 'tags'> {
   readonly tags: readonly string[];
 }
 
+/** A roadmap: the kind it draws is always named, and where it opens (VAN-3036). */
+export interface ResolvedRoadmapView extends Omit<RoadmapView, 'tags' | 'look' | 'of'> {
+  readonly tags: readonly string[];
+  /** The kind's prefix; undefined only when the view names none and the document defines none, which the check refuses. */
+  readonly of: string;
+  readonly look: RoadmapLook;
+}
+
 /** A page of prose: Markdown from a file beside the document or written in it, read alone or beside a view. */
 export interface ResolvedDocView extends Omit<DocView, 'tags'> {
   readonly tags: readonly string[];
@@ -147,7 +155,7 @@ export interface ResolvedDeckView extends Omit<DeckView, 'tags'> {
 /** A view whose content is Markdown: a doc view's page or a deck's slides. */
 export type ResolvedProseView = ResolvedDocView | ResolvedDeckView;
 
-export type ResolvedView = ResolvedRelationView | ResolvedSequenceView | ResolvedFlowView | ResolvedWalkthroughView | ResolvedPageView | ResolvedTimelineView | ResolvedDocView | ResolvedDeckView;
+export type ResolvedView = ResolvedRelationView | ResolvedSequenceView | ResolvedFlowView | ResolvedWalkthroughView | ResolvedPageView | ResolvedTimelineView | ResolvedDocView | ResolvedDeckView | ResolvedRoadmapView;
 
 /** Whether a view's content is Markdown the document carries: a doc view or a deck. */
 export function isProseView<V extends { readonly kind: string }>(v: V): v is Extract<V, { readonly kind: 'doc' | 'deck' }> {

@@ -32,6 +32,8 @@ export async function githubForge(ctx: ConnectorContext<{ token?: string | undef
       return {
         defaultBranch: async () => (await get<{ default_branch: string }>('')).default_branch,
         list: async (branch, depth) => (await listed(depth, (n, per) => get<{ sha: string }[]>(`/commits?sha=${encodeURIComponent(branch)}&per_page=${per}&page=${n}`))).map((r) => r.sha),
+        // The compare of branch...sha is behind (or identical) when the branch's history holds the commit.
+        contains: async (branch, sha) => ['identical', 'behind'].includes((await get<{ status: string }>(`/compare/${encodeURIComponent(branch)}...${sha}?per_page=1`)).status),
         async commit(sha) {
           const d = await get<CommitDetail>(`/commits/${sha}`);
           const at = d.commit.committer?.date;

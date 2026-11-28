@@ -21,6 +21,7 @@ import { ask, claim, finish, renew } from '../tracking/work.ts';
 import { queue } from '../tracking/queue.ts';
 import { MINE_PAGE, mine } from '../tracking/mine.ts';
 import { importRoadmap } from '../tracking/import.ts';
+import { roadmapOf } from '../tracking/roadmap-view.ts';
 import { ImportBody, runImport } from '../tracking/import-verb.ts';
 import { pick, CARD_FIELDS, ROW_FIELDS } from '../tracking/fields.ts';
 import { STATE_CLASSES } from '@vantage/model';
@@ -36,7 +37,8 @@ const Place = z.union([z.enum(['first', 'last']), z.object({ before: z.string().
 const PutBody = z.object({ kind: z.string().optional(), item: z.string().optional(), ref: z.string().min(1).max(200).optional(), title: z.string().optional(), labels: Labels.optional(), revision: z.string().min(1).max(200).optional(), body: z.string().max(200_000).optional(), edits: z.array(BodyEdit).min(1).max(50).optional(), parent: z.string().optional(), place: Place.optional(), owner: z.string().min(1).max(200).nullable().optional(), scope: z.string().min(1).max(200).nullable().optional(), delegate: z.union([z.boolean(), z.string().min(1).max(200)]).optional() }).strict();
 // ask is a move whose lifecycle picks the state that waits for a person.
 // accept answers a proposal: every change, or the ones named, land with the move to its accepted state.
-const MoveBody = z.object({ to: z.string().optional(), note: z.string().optional(), revision: z.string().optional(), ask: z.string().optional(), accept: z.union([z.literal(true), z.array(z.string().min(1).max(40)).min(1).max(50)]).optional() }).strict();
+// on is the day the work was done, attested on a report-done move (VAN-3038).
+const MoveBody = z.object({ to: z.string().optional(), note: z.string().optional(), revision: z.string().optional(), on: z.string().max(10).optional(), ask: z.string().optional(), accept: z.union([z.literal(true), z.array(z.string().min(1).max(40)).min(1).max(50)]).optional() }).strict();
 // A claim is a hold that runs out; renew keeps one; a watch is a hold that hears about the item and does none of the work.
 const HoldBody = z.object({ person: z.string().optional(), claim: z.union([z.literal(true), z.number().int().min(1).max(240)]).optional(), renew: z.literal(true).optional(), watch: z.literal(true).optional() }).strict();
 const Run = z.object({ summary: z.string(), proof: z.array(z.string()).optional(), handoff: z.string().optional(), seconds: z.number().nonnegative().optional(), cost: z.object({ amount: z.number(), currency: z.string().min(1).max(10), tokens: z.number().int().nonnegative().optional() }).strict().optional() }).strict();
@@ -77,11 +79,11 @@ type P = ReturnType<typeof principal>;
 /** move, or its ask form. */
 function moveVerb(ctx: Ctx, p: P, ref: string, b: z.infer<typeof MoveBody>, key: string): Promise<WriteAnswer> {
   if (b.ask !== undefined) {
-    if (b.to !== undefined || b.revision !== undefined) throw badRequest('ask moves to the state its lifecycle waits in; leave out to and revision');
+    if (b.to !== undefined || b.revision !== undefined || b.on !== undefined) throw badRequest('ask moves to the state its lifecycle waits in; leave out to, revision, and on');
     return ask(ctx, p, ref, b.ask, key);
   }
   if (!b.to && b.accept === undefined) throw badRequest('a move names the state to go to (to), asks a person a question (ask), or accepts a proposal (accept)');
-  return move(ctx, p, ref, { to: b.to ?? '', note: b.note, revision: b.revision, accept: b.accept }, key);
+  return move(ctx, p, ref, { to: b.to ?? '', note: b.note, revision: b.revision, on: b.on, accept: b.accept }, key);
 }
 
 /** hold, or its claim and renew forms. */
@@ -146,6 +148,9 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     return c.json({ kind: kind.definition, counts });
   });
 
+  reg.add({ method: 'get', path: '/kinds/:prefix/roadmap', summary: "A roadmap view's items as the reader may see them (VAN-3036): lanes, each item's parts, waits, proof age, dates and their source, forecast, and the milestone's critical chain; toward names a milestone", tag: 'items', params: ['prefix'], query: ['toward'], auth: 'viewer' });
+  app.get('/kinds/:prefix/roadmap', async (c) => c.json(await roadmapOf(ctx, principal(c), c.req.param('prefix'), { toward: c.req.query('toward') })));
+
   reg.add({ method: 'get', path: '/items/:item/moves', summary: 'describe: the moves open to the caller on one item now, and what each needs', tag: 'items', params: ['item'], auth: 'viewer' });
   app.get('/items/:item/moves', async (c) => {
     const p = principal(c);
@@ -166,7 +171,7 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   reg.add({ method: 'put', path: '/items/import', summary: "put many: an import (VAN-3027). reader markdown takes a roadmap as text; a tracker reader's tickets come in batches, placed by the mapping file, items first and then their links. Matched by ref, sent twice it makes nothing twice; dryRun answers the same counts and writes nothing", tag: 'items', body: { kind: 'the kind a ticket goes to when the mapping picks no other', reader: 'markdown, youtrack, github, or jira', text: 'for markdown: the roadmap', from: 'where the tickets came from', mapping: 'the mapping file as YAML', tickets: 'a batch of tickets in the ticket shape', known: 'every ticket key the whole import brings', phase: 'items or links', dryRun: 'true answers and writes nothing' }, auth: 'author' });
   app.put('/items/import', async (c) => c.json(await runImport(ctx, principal(c), await body(c, ImportBody))));
 
-  reg.add({ method: 'post', path: '/items/:item/move', summary: 'move: change state through the lifecycle; a refusal (409) names the moves open. ask: a question for a person moves the item to the state its lifecycle waits in', tag: 'items', params: ['item'], body: { to: 'a state id', note: 'optional; some moves need one', revision: 'optional; some moves pin one', ask: 'optional, in place of to: a question for a person', accept: "for a proposal: true for every change, or the change ids; to may be left out" }, auth: 'viewer', responses: { '409': 'the lifecycle refuses it; details.open lists the moves open' } });
+  reg.add({ method: 'post', path: '/items/:item/move', summary: 'move: change state through the lifecycle; a refusal (409) names the moves open. ask: a question for a person moves the item to the state its lifecycle waits in', tag: 'items', params: ['item'], body: { to: 'a state id', note: 'optional; some moves need one', revision: 'optional; some moves pin one', on: 'optional, YYYY-MM-DD, on a report-done move only: the day the work was done, attested and never proof', ask: 'optional, in place of to: a question for a person', accept: "for a proposal: true for every change, or the change ids; to may be left out" }, auth: 'viewer', responses: { '409': 'the lifecycle refuses it; details.open lists the moves open' } });
   app.post('/items/:item/move', async (c) => answer(c, await moveVerb(ctx, principal(c), item(c), await body(c, MoveBody), idempotencyKey(c))));
 
   reg.add({ method: 'post', path: '/items/:item/hold', summary: 'hold: who has it now; person is me or an email. claim: hold it for a while (true: 20 minutes, or minutes), offered again when it runs out; renew: keep your claim; watch: hear what the people it names hear, without holding it', tag: 'items', params: ['item'], body: { person: 'optional: me or an email', claim: 'optional: true or minutes', renew: 'optional: true', watch: 'optional: true' }, auth: 'viewer' });

@@ -1,5 +1,6 @@
 /** The viewer: the view list, the header, the stage with its inspector and story card, present mode. */
-import { drawingNote, firstStepRect, firstView, pickerOrder, withPicture, type Bundle, type BundleBox, type BundleView } from './bundle.ts';
+import { drawingNote, firstStepRect, firstView, pickerOrder, withPicture, type Bundle, type BundleBox, type BundleView, type ViewerContext } from './bundle.ts';
+import { RoadmapStage } from './roadmap.ts';
 import { PanZoom } from './panzoom.ts';
 import { ZOOM_STEP } from './wheel.ts';
 import { Highlighter } from './highlight.ts';
@@ -38,13 +39,6 @@ import { Overview } from './overview.ts';
 const CONTAINER_HEADER = 34;
 /** Room kept between the stage edge and a floating panel or card. */
 const GAP = 16;
-
-/** What the reader is looking at, for the hub panels: the view, the picture on the stage, and the selected box. */
-export interface ViewerContext {
-  readonly view: BundleView | undefined;
-  readonly drawn: BundleView | undefined;
-  readonly node: BundleBox | undefined;
-}
 
 export class App {
   readonly root: HTMLElement;
@@ -96,6 +90,8 @@ export class App {
   onSeat: (() => void) | undefined;
   /** Fires after any walkthrough or path step renders, from a click, a key, or `stepTo`; voice walkthroughs follow it. */
   onStep: (() => void) | undefined;
+  /** Draws a roadmap view from its items; the hub connects it to a reader (VAN-3036). */
+  readonly roadmap: RoadmapStage;
 
   constructor(private bundle: Bundle, mount: HTMLElement, engine: EngineSource | undefined) {
     this.shaper = new Reshaper(bundle, engine);
@@ -150,6 +146,7 @@ export class App {
     area.append(this.header.card, this.header.toolbar);
     this.empty = h('div', 'v-empty');
     area.appendChild(this.empty);
+    this.roadmap = new RoadmapStage({ stage: this.stage, theme: () => this.bundle.theme, current: () => this.current, put: (v, pic, keep) => v === this.current && this.mount(withPicture(v, pic), this.drawn, keep), notice: (t) => this.empty.classList.toggle('show', t !== undefined) && this.empty.replaceChildren(icon('info', 28), h('p', undefined, t)) });
     this.panel = h('aside', 'v-panel');
     this.panel.setAttribute('aria-label', 'Details');
     area.appendChild(this.panel);
@@ -334,6 +331,8 @@ export class App {
     const ready = this.shaper.ready(base, this.zoom);
     this.mount(withPicture(base, ready ?? base), prev, true);
     this.reader.show(view);
+    if (view.kind === 'roadmap') this.roadmap.show(view);
+    else this.roadmap.leave();
     if (view.kind !== 'walkthrough') this.stepper.attach(view.kind === 'doc' ? undefined : this.drawn);
     else this.walk.render(this.current, !keepCamera);
     // The view card's height is a top inset, so it takes its words before the camera frames the picture.

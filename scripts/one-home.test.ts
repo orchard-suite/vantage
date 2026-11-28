@@ -29,6 +29,10 @@ const NOT_SIZES = new Map([
   ['packages/layout/src/timeline.ts:DAILY_TICKS_MAX_DAYS', 'a span in days'],
   ['packages/layout/src/timeline.ts:WEEKLY_TICKS_MAX_DAYS', 'a span in days'],
   ['packages/layout/src/timeline.ts:ORDER_SEARCH_MAX_ITEMS', 'a count of items'],
+  ['packages/layout/src/roadmap/common.ts:MS_PER_DAY', 'milliseconds in a day'],
+  ['packages/layout/src/roadmap/lanes.ts:SHELF_NAMES', 'a count of titles'],
+  ['packages/layout/src/roadmap/timeline.ts:WEEK', 'days in a week'],
+  ['packages/layout/src/roadmap/timeline.ts:WEEKLY_MAX_DAYS', 'a span in days'],
   ['packages/layout/src/text/measure.ts:FALLBACK', 'a width ratio for a glyph the tables lack'],
   ['packages/render/src/doc-coverage.ts:PROSE_WORDS', 'a count of words'],
   ['packages/render/src/doc-coverage.ts:LISTED', 'a count of rows'],
@@ -128,6 +132,8 @@ const NOT_A_SIZE: readonly { readonly file?: string; readonly re: RegExp; readon
   { file: 'timeline.ts', re: /crossings \* #|tangles \* #/, why: "the row order's costs" },
   { file: 'timeline.ts', re: /^(?=.*\b(?:step|setUTCDate|getUTCDay)\b).*#/, why: 'days in a week and a month' },
   { file: 'text/measure.ts', re: /maxLines = #/, why: 'how many lines text may wrap to' },
+  { file: 'roadmap/lanes.ts', re: /\bat\(#\)/, why: "a line's place on a card, counted from its top" },
+  { file: 'roadmap/fixture.ts', re: /#/, why: 'a fixture roadmap: its counts of parts and its days' },
 ];
 
 describe('one home for every look value', () => {

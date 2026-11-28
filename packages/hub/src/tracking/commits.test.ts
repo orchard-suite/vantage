@@ -3,7 +3,7 @@ import { testApp } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 import { findItem } from './access.ts';
 import { get } from './read.ts';
-import { hold, link, move, put } from './write.ts';
+import { hold, move, put } from './write.ts';
 
 const WORK = `title: Shop work
 kind: { prefix: SW, name: Shop work, base: work-item }
@@ -75,13 +75,6 @@ describe('a commit names its item, and the hub links it as proof', () => {
     await hold(t.ctx, p, 'SW-1', 'me', 'h1');
     await move(t.ctx, p, 'SW-1', { to: 'done' }, 'm2');
     expect((await findItem(t.ctx, p, 'PLAN-1')).item.state).toBe('shipped');
-    await t.ctx.db.close();
-  });
-
-  test('a commit is never named by hand', async () => {
-    const { t, p } = await seeded();
-    await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache' }, 'r1');
-    await expect(link(t.ctx, p, 'PLAN-1', { rel: 'proof', target: `commit:github.com/acme/shop@${sha('e')}@2026-11-01T00:00:00Z` }, 'l1')).rejects.toThrow('Work: <KEY> trailer');
     await t.ctx.db.close();
   });
 });

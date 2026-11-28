@@ -64,6 +64,33 @@ describe('git connector', () => {
     expect(reads.every((c) => c.headers.authorization === 'Bearer ghs_shop')).toBe(true);
   });
 
+  test('3037: checks each commit a person named: on the branch with its landing time, refused when it is off the branch or the forge has none', async () => {
+    const on = `ddd4444${'0'.repeat(33)}`;
+    const off = `eee5555${'0'.repeat(33)}`;
+    const base = api();
+    const f = fixtureFetch('', [
+      { match: `compare/main...${on}`, json: { status: 'behind' } },
+      { match: `compare/main...${off}`, json: { status: 'diverged' } },
+      { match: 'commits/ddd4444', json: detail(on, '2025-06-01T10:00:00Z', 'feat: old work', []) },
+      { match: 'commits/eee5555', json: detail(off, '2025-06-02T10:00:00Z', 'wip: a branch', []) },
+    ]);
+    const both = async (input: Parameters<typeof f.fetch>[0], init?: Parameters<typeof f.fetch>[1]) => {
+      const r = await f.fetch(input, init);
+      return r.status === 404 && !String(input).includes('fff6666') ? base.fetch(input, init) : r;
+    };
+    const config = gitConnector.checkCommits!(GitConfigSchema.parse({ repositories: ['acme/shop'] }), ['github.com/acme/shop@ddd4444', 'github.com/acme/shop@eee5555', 'github.com/acme/shop@fff6666', 'github.com/acme/other@aaa1111']);
+    expect(gitConnector.readsRepository!(config, 'github.com/acme/shop')).toBe(true);
+    expect(gitConnector.readsRepository!(config, 'gitlab.com/acme/shop')).toBe(false);
+    const [batch] = await drain(gitConnector.discover(testContext(config, both)));
+    expect(BatchSchema.safeParse(batch).success).toBe(true);
+    expect(batch!.changes![0]!.checked).toEqual([
+      { sha: 'ddd4444', full: on, at: '2025-06-01T10:00:00.000Z' },
+      { sha: 'eee5555', refused: 'commit eee5555 is not on main, the branch github.com/acme/shop lands on' },
+      { sha: 'fff6666', refused: 'github.com/acme/shop has no commit fff6666' },
+    ]);
+    expect(f.calls.some((c) => c.url === `https://api.github.com/repos/acme/shop/compare/main...${on}?per_page=1`)).toBe(true);
+  });
+
   test('paths match as globs, folders, and exact files, the way vantage.yaml watch names them', () => {
     expect(watches(['packages/**/*.ts'], 'packages/hub/src/main.ts')).toBe(true);
     expect(watches(['packages/**/*.ts'], 'packages/hub/README.md')).toBe(false);

@@ -2,9 +2,9 @@
  * The operations every surface shares: CLI, HTTP API, and MCP all call
  * these. Text in, diagnostics and pictures out.
  */
-import { loadModelFromFile, loadModelFromText, documentJsonSchema, pictureViews, type Diagnostic, type DocumentTransform, type Model, type ResolvedDeckView } from '@vantage/model';
-import { exploreLayouts, layoutView, type Layout, type QualityMetrics } from '@vantage/layout';
-import { contactSheet, deckSheet, drawDeck, renderSvg, renderPng, buildBundle, standaloneHtml, fontCss, FileAssetSource, FileIconSource, modelResources, resourceDiagnostics, type DeckResources, type IconSource, type Resources, type TitleBlock } from '@vantage/render';
+import { loadModelFromFile, loadModelFromText, documentJsonSchema, pictureViews, type Diagnostic, type DocumentTransform, type Model, type ResolvedDeckView, type ResolvedRoadmapView, type RoadmapLook } from '@vantage/model';
+import { exploreLayouts, layoutRoadmap, layoutView, type Layout, type QualityMetrics, type RoadmapData } from '@vantage/layout';
+import { contactSheet, deckSheet, drawDeck, drawRoadmap, renderSvg, renderPng, buildBundle, standaloneHtml, fontCss, FileAssetSource, FileIconSource, modelResources, resourceDiagnostics, type DeckResources, type IconSource, type Resources, type TitleBlock } from '@vantage/render';
 import { renderDrawio, renderPdf, renderPptx, renderSlidesPdf, renderVsdx, type Orientation, type PageSize } from '@vantage/export';
 
 export type Theme = 'light' | 'dark' | 'print' | 'colorblind';
@@ -89,6 +89,8 @@ export interface RenderRequest extends Source {
   readonly embedFonts?: boolean | undefined;
   /** A deck's slide by id; a deck rendered without one is a contact sheet of every slide. */
   readonly slide?: string | undefined;
+  /** A roadmap view's items as a hub answers them, and the look to draw; a roadmap holds no item of its own (VAN-3036). */
+  readonly roadmap?: { readonly data: RoadmapData; readonly look?: RoadmapLook | undefined } | undefined;
 }
 
 export interface RenderResult {
@@ -123,6 +125,7 @@ export function renderModel(model: Model, res: DeckResources, req: DrawOptions<R
     return { diagnostics: [...diagnostics, { severity: 'error', code: 'unknown-view', message: `no view ${req.view ?? ''}; views: ${model.views.map((v) => v.id).join(', ')}` }] };
   }
   if (view.kind === 'deck') return renderDeckView(model, view, res, theme, req, diagnostics);
+  if (view.kind === 'roadmap') return renderRoadmapView(model, view, theme, req, diagnostics);
   const layout = layoutView(model, view);
   const svg = renderSvg(layout, {
     theme,
@@ -322,4 +325,14 @@ function hintsYaml(h: { arrange?: readonly Record<string, unknown>[]; collapse?:
     for (const a of h.arrange) lines.push(`  - { ${Object.entries(a).map(([k, v]) => `${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`).join(', ')} }`);
   }
   return lines.length ? lines.join('\n') : '(no hints: the view as written)';
+}
+
+/** A roadmap drawn from the items it is given, in the look asked for or the view's own. */
+function renderRoadmapView(model: Model, view: ResolvedRoadmapView, theme: Theme, req: DrawOptions<RenderRequest>, diagnostics: readonly Diagnostic[]): { result?: RenderResult; diagnostics: readonly Diagnostic[] } {
+  if (!req.roadmap) return { diagnostics: [...diagnostics, { severity: 'error', code: 'roadmap-items', message: `roadmap ${view.id} draws ${view.of}'s items from a hub; pass them as a file with --items`, hint: 'A hub draws a roadmap live in the viewer and in its exports' }] };
+  const placed = layoutRoadmap(req.roadmap.data, { look: req.roadmap.look ?? view.look });
+  const svg = drawRoadmap(placed, theme, { background: !req.transparent });
+  const png = req.format === 'png' ? renderPng(svg, { scale: req.scale ?? 2 }).bytes : undefined;
+  const layout = { ...layoutView(model, view), width: placed.width, height: placed.height };
+  return { result: { viewId: view.id, layout, svg, ...(png ? { png } : {}) }, diagnostics };
 }

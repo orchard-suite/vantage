@@ -1,7 +1,11 @@
 import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { MIGRATIONS_DIR } from '../db/migrate.ts';
 import type { Ticket } from '@vantage/connectors';
 import { testApp, testUser } from '../testing.ts';
 import { findItem } from './access.ts';
+import { rebuild } from './store.ts';
 import { linksOf, notes } from './read.ts';
 import { importTickets, plannedLinks, type TicketImport } from './import-tickets.ts';
 import { parseMapping } from './import-map.ts';
@@ -107,6 +111,12 @@ describe('work comes in from another tracker once, item by item', () => {
     expect(await linksOf(s.t.ctx, found)).toEqual(['came-from: ticket:' + s.ws.slug + '/youtrack#BCN-2']);
     const created = (await s.t.ctx.db.query<{ data: { imported: unknown } }>("select data from item_events where item_id = $1 and type = 'created'", [card.id]))[0]!.data;
     expect(created.imported).toEqual({ ticket: 'BCN-2', url: 'https://tracker.example.com/issue/BCN-2', opened: '2026-01-01T00:00:00.000Z', closed: '2026-02-01T00:00:00.000Z' });
+    // 3038: the item keeps the tracker's dates: done when the ticket closed, begun when it opened; one not started has begun never.
+    expect([card.stateSince, card.began, card.attested]).toEqual(['2026-02-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', null]);
+    const epic = (await findItem(s.t.ctx, s.p, 'PLAN-1')).item;
+    expect([epic.state, epic.stateSince, epic.began]).toEqual(['planned', '2026-01-01T00:00:00.000Z', null]);
+    const { folded, stored } = await rebuild(s.t.ctx.db, card.id);
+    expect(folded).toEqual(stored!);
   });
 
   test('links come in once every item is there: subtasks become parts, a parent that stays becomes a link back, never a parent', async () => {
@@ -122,6 +132,25 @@ describe('work comes in from another tracker once, item by item', () => {
     // The epic's only part is done, so its proof moves it, by the hub.
     expect((await findItem(s.t.ctx, s.p, 'PLAN-1')).item.state).toBe('shipped');
     expect(plannedLinks(TICKETS[2]!, new Set(['BCN-2', 'BCN-3']))).toEqual([{ rel: 'relates', key: 'CMT-9', ticket: true }]);
+  });
+
+  test('3038: the dates migration gives items made before it what the fold answers: the tracker\'s dates, and when work began', async () => {
+    const s = await seeded();
+    const mapping = parseMapping(MAPPING.replace('Done: done }', 'Done: done, Rollout: review }'));
+    await s.run({ mapping, dryRun: false });
+    await s.run({ mapping, dryRun: false, phase: 'links' });
+    // The table as it stood before: no dates of its own, and an item that never moved reached its state when the hub made it.
+    await s.t.ctx.db.exec("alter table items drop column began, drop column attested; update items i set state_since = created_at where not exists (select 1 from item_events m where m.item_id = i.id and m.type = 'moved')");
+    await s.t.ctx.db.exec(readFileSync(join(MIGRATIONS_DIR, '0055_item_dates.sql'), 'utf8'));
+    const ids = await s.t.ctx.db.query<{ id: string; key: string }>('select id, key from items order by key');
+    for (const { id } of ids) {
+      const { folded, stored } = await rebuild(s.t.ctx.db, id);
+      // The table keeps links in its own order; the dates are what this asks.
+      expect({ ...stored!, links: [] }).toEqual({ ...folded!, links: [] });
+    }
+    const began = async (key: string) => (await findItem(s.t.ctx, s.p, key)).item;
+    expect((await began('SW-2')).began).toBe('2026-01-01T00:00:00.000Z');
+    expect((await began('PLAN-1')).began).not.toBeNull();
   });
 
   test('running it again makes nothing twice: a second dry run answers nothing to create, and a second real run writes nothing', async () => {

@@ -1143,7 +1143,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   A milestone is a dated item that items of any kind link toward; it ships
   when they all have, and its card rolls them up with the items at risk
   of its date. Board, timeline, and table views read the same items; the
-  timeline draws bars, points, and milestone markers. The hub works out each
+  timeline draws bars, points, and milestone markers. A `roadmap` view
+  draws a kind's items on a document, live and never stored, in three
+  looks the reader flips between: lanes by horizon, a timeline of proof
+  behind today and forecast bands ahead, and a path by what each item
+  waits on to its milestone; a document that defines a kind and has no
+  views gets one, and an open roadmap redraws when the kind's items move
+  (VAN-3036). The hub works out each
   item's state from its proof and shows the proof's age; no surface takes
   a typed status. Planned boxes draw on the real views, and a view can
   show today or after a horizon. Outside trackers are read through
@@ -1152,7 +1158,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   plugin per tracker (YouTrack, GitHub issues, Jira) yields tickets, a
   mapping file the importer writes places each, a dry run answers the
   counts and every value not mapped, and the ticket's key is the item's
-  ref, so a second run makes nothing twice (VAN-3027).
+  ref, so a second run makes nothing twice (VAN-3027). An imported item
+  keeps the ticket's dates: it reached its state when the ticket closed
+  (or, still open, when it was opened), and began when it was opened.
+  Each item keeps when work on it began, its first move into an
+  in-progress state. Old work with no machine proof is reported done with
+  the day it was done (`on`, no later than today, on the report-done move
+  alone); every surface says that day is attested, it never ships the
+  item, and proof that lands replaces it (VAN-3038).
 - **Agents.** A queue an agent asks for what it may pick up; a claim that
   expires and is renewed while the run works; one run record per run on
   the item, with proof and reported cost; a handoff note; a question that
@@ -1367,7 +1380,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   (VAN-2007), or from GitLab, cloud or self-hosted (API v4), with a token
   held as the connector's secret. Each commit carries the item keys its
   `Work:` trailers name, and the hub links it to each item as proof, once
-  (VAN-3026); the
+  (VAN-3026). A person or agent may name a commit as proof by hand,
+  `commit:<host/owner/name>@<sha>` with no time; the hub holds no forge
+  credential, so it hands the commit to the git connector that reads the
+  repository, whose next run checks the commit exists and is on its
+  branch (GitHub's compare, GitLab's refs). A checked commit is linked
+  with the landing time the forge reports, in a trailer's form; one not
+  found or off the branch comes back as a note on the item, and a
+  repository no connector reads is refused (VAN-3037). The
   hub keeps the latest per repository, and
   `workspace/document/stale` lists every tie a later commit touched, with
   diffs, worked out on read. VAN-3013.

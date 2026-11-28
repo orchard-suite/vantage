@@ -71,6 +71,9 @@ export class ViewDigests {
         h.update(this.ctx.document);
         if (view.file !== undefined) h.update(this.ctx.file?.(view.file) ?? 'missing');
         return h.digest('hex');
+      case 'roadmap':
+        // A roadmap stores no picture: the viewer draws it from the hub's items (VAN-3036).
+        return h.update(JSON.stringify(view)).digest('hex');
       case 'walkthrough':
         return h.update(this.ctx.document).update(JSON.stringify(anchorList(anchors))).digest('hex');
     }

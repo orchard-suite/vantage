@@ -1,0 +1,80 @@
+import { describe, expect, test } from 'bun:test';
+import type { RoadmapData } from '@vantage/layout';
+import { testApp } from '../testing.ts';
+import { channelName } from '../db/db.ts';
+import { createWorker } from '../worker/loop.ts';
+import { kindByPrefix } from './kinds.ts';
+import { KIND_CHANNEL_PREFIX } from './store.ts';
+import { link, move, put } from './write.ts';
+
+const WORK = `title: Shop work
+kind: { prefix: SW, name: Shop work, base: work-item }
+views: []
+`;
+const PLAN = `title: Platform roadmap
+kind: { prefix: PLAN, name: Platform roadmap, base: roadmap-item, parts: [SW] }
+`;
+
+async function seeded() {
+  const t = await testApp();
+  const me = await t.bearer('author');
+  const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
+  for (const yaml of [WORK, PLAN]) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
+  return { t, me, p: me.principal, ws };
+}
+
+describe('a roadmap view reads its items for the reader (VAN-3036)', () => {
+  test('a document that defines a kind draws its items as a roadmap, opening on lanes', async () => {
+    const { t, me, ws } = await seeded();
+    await createWorker(t.ctx).drain();
+    const bundle = await t.json(`/w/${ws.slug}/platform-roadmap/api/bundle`, { headers: me.headers });
+    const listed = bundle.body['views'] as { id: string; digest: string }[];
+    expect(listed.map((v) => v.id)).toEqual(['roadmap']);
+    const entry = await t.json(`/w/${ws.slug}/platform-roadmap/api/bundle/view?view=roadmap&d=${listed[0]!.digest}`, { headers: me.headers });
+    expect([entry.body['kind'], entry.body['roadmap']]).toEqual(['roadmap', { of: 'PLAN', look: 'lanes' }]);
+    await t.ctx.db.close();
+  });
+
+  test('the items come by horizon in place order, with parts, waits, proof, and where their dates come from', async () => {
+    const { t, me, p } = await seeded();
+    await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache', labels: { horizon: 'now', start: '2026-03-01', end: '2026-03-20' } }, 'r1');
+    await put(t.ctx, p, { kind: 'PLAN', title: 'Checkout reads the cache', labels: { horizon: 'next' } }, 'r2');
+    await put(t.ctx, p, { kind: 'PLAN', title: 'Old search, done before the hub', labels: { horizon: 'now' } }, 'r3');
+    await put(t.ctx, p, { kind: 'SW', title: 'Cache the price list', parent: 'PLAN-1' }, 'w1');
+    await move(t.ctx, p, 'SW-1', { to: 'doing' }, 'm1');
+    await link(t.ctx, p, 'PLAN-2', { rel: 'waits-on', target: 'PLAN-1' }, 'l1');
+    await move(t.ctx, p, 'PLAN-3', { to: 'reported', note: 'shipped in March', on: '2026-03-02' }, 'm2');
+    const r = await t.json('/api/v1/kinds/PLAN/roadmap', { headers: me.headers });
+    expect(r.status).toBe(200);
+    const data = r.body as unknown as RoadmapData;
+    expect(data.lanes.map((l) => l.id)).toEqual(['now', 'next', 'later']);
+    // In a horizon, unplaced items read newest first.
+    expect(data.items.map((i) => [i.key, i.lane])).toEqual([['PLAN-3', 'now'], ['PLAN-1', 'now'], ['PLAN-2', 'next']]);
+    const cache = data.items.find((i) => i.key === 'PLAN-1')!;
+    expect(cache).toMatchObject({ state: 'building', parts: { done: 0, total: 1 }, planned: { start: '2026-03-01', end: '2026-03-20' } });
+    expect(cache.partList?.map((x) => x.key)).toEqual(['SW-1']);
+    expect(cache.began).toBeDefined();
+    expect(cache.proofAt).toBeDefined();
+    expect(data.items.find((i) => i.key === 'PLAN-2')!.waitsOn).toEqual(['PLAN-1']);
+    expect(data.items.find((i) => i.key === 'PLAN-3')).toMatchObject({ ended: '2026-03-02', endedBy: 'attested' });
+    await t.ctx.db.close();
+  });
+
+  test('a kind there is none of is not found', async () => {
+    const { t } = await seeded();
+    expect((await t.json('/api/v1/kinds/NOPE/roadmap', { headers: (await t.bearer('author')).headers })).status).toBe(404);
+    await t.ctx.db.close();
+  });
+
+  test('every item event tells the kind channel that its items moved, and nothing more', async () => {
+    const { t, p } = await seeded();
+    const kind = (await kindByPrefix(t.ctx.db, p.orgId, 'PLAN'))!;
+    const heard: string[] = [];
+    const stop = await t.ctx.db.listen(channelName(KIND_CHANNEL_PREFIX, kind.id), (x) => heard.push(x));
+    await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache', labels: { horizon: 'now' } }, 'r1');
+    await new Promise((r) => setTimeout(r, 50));
+    await stop();
+    expect(heard).toEqual(['{"items":true}']);
+    await t.ctx.db.close();
+  });
+});

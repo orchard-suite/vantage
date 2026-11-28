@@ -12,6 +12,7 @@ import { documentsBindingAny, documentsBoundTo } from '../documents/repo.ts';
 import { enqueueDraw } from '../worker/jobs.ts';
 import { reworkSource } from '../tracking/worked.ts';
 import { linkCommits } from '../tracking/commits.ts';
+import { settleChecks } from '../tracking/commit-check.ts';
 import { keepHistory } from './history.ts';
 import { fillFromCatalog } from '../scopes/catalog.ts';
 import { activeMapping, recordRun, updateObservedModel, type RunCounts, type RunTrigger, type SourceRow } from './repo.ts';
@@ -46,6 +47,9 @@ export async function ingestBatch(ctx: AppContext, input: IngestInput): Promise<
     const commits = await linkCommits(ctx, source.org_id, input.batch.changes, input.batch.observed);
     warnings.push(...commits.unknown);
     if (commits.linked.length || commits.unknown.length) log.info('ingest.commits.linked', { linked: commits.linked.length, unknown: commits.unknown.length, moved: commits.moved });
+    // A commit a person named is proof once this run checked it on its branch (VAN-3037).
+    const checked = await settleChecks(ctx, source, input.batch.changes);
+    if (checked.linked.length || checked.refused) log.info('ingest.commits.checked', { linked: checked.linked.length, refused: checked.refused });
   }
   let batch: Batch = input.batch.source === source.slug ? input.batch : { ...input.batch, source: source.slug };
   if (input.batch.source !== source.slug) log.debug('ingest.source.renamed', { from: input.batch.source, to: source.slug });

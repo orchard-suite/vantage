@@ -31,7 +31,6 @@ import { kitForView, type LayoutKit } from '@vantage/render';
 import { enqueueDraw } from '../worker/jobs.ts';
 import { RENDERER } from '../render/renderer.ts';
 import { readerTheme } from '../theme.ts';
-import { kindOfDocument } from '../tracking/kinds.ts';
 
 function pending(resolved: ResolvedDocument, message: string, extra: Record<string, unknown>): Record<string, unknown> {
   return { title: resolved.document.name, theme: 'light', views: [], diagnostics: [{ severity: 'info', message }], live: true, presence: true, ...extra };
@@ -43,10 +42,7 @@ export async function bundleResponse(ctx: AppContext, c: Context<HubEnv>, resolv
   if (!head) return c.json({ ...pending(resolved, 'this document has no versions yet', {}) });
   const p = c.get('principal');
   const ws = resolved.workspace;
-  // A document that defines a kind of item names it and its Work board, so an empty stage can point there.
-  const kind = ws && p ? await kindOfDocument(ctx.dbRead, resolved.document.id) : undefined;
-  const items = ws && kind ? { items: { name: kind.name, url: `/w/${encodeURIComponent(ws.slug)}?tab=work&kind=${encodeURIComponent(kind.prefix)}` } } : {};
-  const hub = ws && p ? { hub: { documentId: resolved.document.id, version: head.id, canEdit: ws.role === 'author', canDelete: mayDeleteDocument(p, ws, resolved.document.created_by), workspaceUrl: `/w/${encodeURIComponent(ws.slug)}`, apiBase: '/api/v1', theme: readerTheme(p), ...items, ...(opts.csrf ? { csrf: opts.csrf } : {}) } } : {};
+  const hub = ws && p ? { hub: { documentId: resolved.document.id, version: head.id, canEdit: ws.role === 'author', canDelete: mayDeleteDocument(p, ws, resolved.document.created_by), workspaceUrl: `/w/${encodeURIComponent(ws.slug)}`, apiBase: '/api/v1', theme: readerTheme(p), ...(opts.csrf ? { csrf: opts.csrf } : {}) } } : {};
   const shown = await shownBundle(ctx, resolved.document.id, head);
   if (!shown) {
     ctx.log.info('bundle.pending', { documentId: resolved.document.id, versionId: head.id });
