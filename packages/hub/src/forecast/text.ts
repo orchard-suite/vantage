@@ -1,0 +1,85 @@
+/**
+ * Forecasts in words, for a card, a part, an outline, and a page
+ * (VAN-3030). A line says the range and where it comes from; a part says
+ * what the item waits on, its lane, and, for a milestone, the critical
+ * path with each item's slack.
+ */
+import type { Db } from '../db/db.ts';
+import { ownerLabels } from '../tracking/owner.ts';
+import { agentLabels } from '../auth/agents.ts';
+import type { Owner } from '../tracking/state.ts';
+import { groupText, type Flow, type Group } from './flow.ts';
+import type { Basis, ItemForecast, MilestoneForecast, PathStep } from './simulate.ts';
+
+/** Owners by their `user:<id>` or `team:<id>`, in the words people use. */
+export async function ownerNames(db: Db, keys: readonly (string | null)[]): Promise<Map<string, string>> {
+  const owners = keys.flatMap((k): Owner[] => {
+    const m = k ? /^(user|team):(.+)$/.exec(k) : null;
+    return m ? [{ kind: m[1] as Owner['kind'], id: m[2]! }] : [];
+  });
+  return ownerLabels(db, owners);
+}
+
+export function basisText(b: Basis, names: ReadonlyMap<string, string>): string {
+  switch (b.group) {
+    case 'parts':
+      return `the last of ${b.name}`;
+    case 'owner':
+      return `${b.n} cycle times of ${names.get(b.name) ?? 'its owner'}`;
+    case 'kind':
+      return `${b.n} cycle times of ${b.name} items`;
+    case 'all':
+      return `${b.n} cycle times of all work`;
+  }
+}
+
+/** An item's forecast in one line. */
+export function itemForecastText(f: ItemForecast, names: ReadonlyMap<string, string>): string {
+  return [`50% by ${f.p50}, 85% by ${f.p85}`, `from ${basisText(f.basis, names)}`, ...(f.waits.length ? [`after ${f.waits.join(', ')}`] : []), ...(f.tickets.length ? [`waits on open ticket ${f.tickets.join(', ')}, counted from today`] : [])].join('; ');
+}
+
+const pathText = (path: readonly PathStep[]): string => path.map((s) => s.key).join(' → ');
+
+/** A milestone's forecast in one line. */
+export function milestoneForecastText(m: MilestoneForecast): string {
+  if (!m.p50 || !m.p85) return m.unforecast.length ? `no forecast: ${m.unforecast.join(', ')} ${m.unforecast.length === 1 ? 'has' : 'have'} none` : 'no forecast: nothing open links toward it';
+  const risk = m.date ? (m.atRisk ? `; at risk, its 85th percentile passes ${m.date}` : `; on track for ${m.date} at the 85th percentile`) : '';
+  return `50% by ${m.p50}, 85% by ${m.p85}${risk}${m.path.length ? `; critical path ${pathText(m.path)}` : ''}${m.unforecast.length ? `; ${m.unforecast.length} item${m.unforecast.length === 1 ? '' : 's'} with no forecast left out` : ''}`;
+}
+
+/** An item's forecast part: the range, where it comes from, its lane, and what it waits on. */
+export function itemForecastPart(key: string, f: ItemForecast | undefined, names: ReadonlyMap<string, string>, why: string): string {
+  if (!f) return `${key} has no forecast: ${why}`;
+  return [
+    `${key} forecast: 50% by ${f.p50}, 85% by ${f.p85}`,
+    `from: ${basisText(f.basis, names)}`,
+    ...(f.basis.group === 'parts' ? [] : [`lane: its owner works ${f.lane} item${f.lane === 1 ? '' : 's'} at once`]),
+    `waits on: ${f.waits.length ? f.waits.join(', ') : 'nothing open'}${f.tickets.length ? `; open ticket ${f.tickets.join(', ')}, whose finish is not known, so it is counted from today` : ''}`,
+    `A forecast never sets ${key}'s own dates; set start and end from a person or stated capacity.`,
+  ].join('\n');
+}
+
+/** A milestone's forecast part: its range against its date, the critical path, and every item's slack. */
+export function milestoneForecastPart(key: string, m: MilestoneForecast | undefined): string {
+  if (!m) return `${key} has no forecast: it is done or dropped`;
+  const lines = [`${key} forecast: ${milestoneForecastText(m)}`, `due: ${m.date ?? 'it has no date'}`];
+  if (m.path.length) lines.push('critical path, first to last (finish on median durations, slack in days):', ...m.path.map((s) => `  ${s.key}  ${s.finish}  slack ${s.slack}`));
+  const off = m.slack.filter((s) => !m.path.some((p) => p.key === s.key));
+  if (off.length) lines.push('off the path:', ...off.slice(0, 30).map((s) => `  ${s.key}  ${s.finish}  slack ${s.slack}`), ...(off.length > 30 ? [`  and ${off.length - 30} more`] : []));
+  if (m.unforecast.length) lines.push(`no forecast: ${m.unforecast.join(', ')}`);
+  return lines.join('\n');
+}
+
+/** A kind's flow, measured on its items alone: all of it, and by owner and agent. */
+export async function flowText(db: Db, prefix: string, flow: Flow): Promise<string> {
+  const { owner: owners, agent: agents } = flow;
+  const names = await ownerNames(db, [...owners.keys()]);
+  const agentNames = await agentLabels(db, [...agents.keys()]);
+  const by = (m: ReadonlyMap<string, Group>, name: (k: string) => string): string[] => [...m].sort((a, b) => b[1].done - a[1].done).slice(0, 20).map(([k, g]) => `  ${name(k)}: ${groupText(g)}`);
+  return [
+    `${prefix} flow over the ${flow.days} days to ${flow.to.slice(0, 10)}: ${flow.all.done ? groupText(flow.all) : 'nothing finished'}`,
+    ...(owners.size ? ['by owner:', ...by(owners, (k) => names.get(k) ?? 'a person')] : []),
+    ...(agents.size ? ['by agent:', ...by(agents, (k) => agentNames.get(k) ?? 'an agent')] : []),
+    'Cycle time runs from the first move under way to done; throughput counts items done each week, empty weeks too.',
+  ].join('\n');
+}

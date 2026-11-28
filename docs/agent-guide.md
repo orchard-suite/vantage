@@ -2032,11 +2032,58 @@ views: []
   risk, and `on track`, `at risk`, or `done`. An item is at risk when it
   is not done and it ends after the milestone's date, has no end, or
   waits on an item that ends after it. A milestone with no date is at
-  risk.
+  risk, and so is one whose forecast's 85th percentile passes its date
+  (see Forecasts).
 - A kind's outline says which kinds take it as a part (`part of: PLAN`),
   so a planner in one program climbs to the roadmap above it.
 - A page names an item with `[[item:PLAN-3]]`; readers who may see the item
   see its live state there.
+
+### Forecasts
+
+The hub says when work will finish, from its own events, and never asks
+anyone for an estimate.
+
+- **Flow.** Cycle time runs from an item's first move into an
+  in-progress state to the move that leaves it done; throughput counts
+  the items done in each week, empty weeks too. Both are measured over
+  the last 90 days per kind, per owner, and per agent (an item counts for
+  every agent that claimed it), with the 50th and 85th percentiles. Read a
+  kind's flow, by owner and agent: `vantage_outline PLAN#flow`.
+  Milestones, risks, requests, proposals, and insights are not work a
+  lane finishes; flow and forecasts leave them out.
+- **An item's forecast.** Every open work item gets a range, `50% by
+  2026-12-04, 85% by 2026-12-18`, from a Monte Carlo over the cycle times
+  of work like it: its owner's when they have five or more, else its
+  kind's, else all work. It starts once everything it `waits-on` has
+  finished and a slot in its owner's lane is free. A lane works as many
+  items at once as the estate states, or as its flow measures (finished
+  per day times the mean cycle time, at least one). An item under way
+  draws only from the cycle times longer than its age. A parent finishes
+  with its last part. An open outside ticket it waits on has no known
+  finish, so it is counted from today and named. The card's `forecast`
+  line says the range and where it came from; `vantage_read SW-12#forecast`
+  says its lane and what it waits on.
+- **A milestone's forecast** is when its last open item finishes. A
+  milestone whose 85th percentile passes its `date` is at risk, beside
+  the older rules (an item that ends late or has no end). Its card says
+  so (`at risk, its 85th percentile passes 2026-12-15`).
+- **The critical path** to a milestone runs through `waits-on` links and
+  parts on the median durations: the chain that sets its finish, and
+  every other item's slack, the days it may slip before the milestone
+  does. Read one milestone with `vantage_read PLANM-2#forecast`, or every
+  milestone a kind's items work toward with `vantage_outline
+  PLAN#critical-path`.
+- **A forecast never writes an item's dates.** It is computed for the
+  whole organization, cached, and computed again after any event lands.
+  `start`, `end`, and `promised` stay what people set.
+- **A proposal's diff** reads the forecast before and after its changes
+  (`forecast before and after:` in `PROP-3#diff`): each milestone and
+  changed item whose range moves, and a milestone that goes at risk or
+  comes off it.
+- People see the range on the item and milestone pages, and on the
+  Work tab's timeline as a dashed band from the 50th to the 85th
+  percentile beside the plan's bar.
 
 ### Moving in from another tracker
 

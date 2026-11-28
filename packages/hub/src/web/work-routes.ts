@@ -25,6 +25,7 @@ import { isRequest } from '../tracking/risk.ts';
 import { requestBody, REQUEST_SCRIPT } from './request-page.ts';
 import { DUE_FILTERS, readsDue, type DueFilter } from '../tracking/due.ts';
 import { markersFor } from '../tracking/milestone.ts';
+import { forecastOf } from '../forecast/plan.ts';
 import { mine } from '../tracking/mine.ts';
 import { personNotifications } from '../notify/notify.ts';
 import { mineBody } from './mine-page.ts';
@@ -33,7 +34,7 @@ import { filtersOf, labelFilter } from './work-bulk.ts';
 
 export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonly KindRow[], q: Record<string, string>): Promise<WorkTabModel> {
   const current = kinds.find((k) => k.prefix === q['kind']) ?? kinds[0];
-  if (!current) return { kinds, counts: {}, rows: [], total: 0, look: 'list', author: false, milestones: [], filters: {}, scopes: [] };
+  if (!current) return { kinds, counts: {}, rows: [], total: 0, look: 'list', author: false, milestones: [], forecasts: {}, filters: {}, scopes: [] };
   const state = current.definition.states.some((s) => s.id === q['state']) ? q['state'] : undefined;
   // A kind that reads due dates can be narrowed to the items overdue or due soon, with a count of each.
   const dated = readsDue(current.definition);
@@ -53,7 +54,17 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const look: WorkLook = asked && looks.includes(asked) ? asked : looks.includes('board') ? 'board' : 'list';
   const author = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === current.workspace_id)?.role === 'author';
   const milestones = look === 'timeline' ? await markersFor(ctx, p, current.id) : [];
-  return { kinds, current, counts, rows: page.rows, total: page.total, state, due, ...(dueCounts ? { dueCounts } : {}), look, author, milestones, filters, scopes };
+  const forecasts = look === 'timeline' ? await forecastRanges(ctx, p.orgId) : {};
+  return { kinds, current, counts, rows: page.rows, total: page.total, state, due, ...(dueCounts ? { dueCounts } : {}), look, author, milestones, forecasts, filters, scopes };
+}
+
+/** Each open item's and milestone's forecast range by key, for the timeline; the rows and markers it is drawn on are already the caller's to see. */
+async function forecastRanges(ctx: AppContext, orgId: string): Promise<Record<string, { p50: string; p85: string }>> {
+  const fc = await forecastOf(ctx.db, orgId);
+  const out: Record<string, { p50: string; p85: string }> = {};
+  for (const f of Object.values(fc.items)) out[f.key] = { p50: f.p50, p85: f.p85 };
+  for (const m of Object.values(fc.milestones)) if (m.p50 && m.p85) out[m.key] = { p50: m.p50, p85: m.p85 };
+  return out;
 }
 
 export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise<HomeUser>, agents: AgentSetup): Hono<HubEnv> {

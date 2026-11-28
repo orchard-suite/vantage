@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { dayOf } from '../day.ts';
 import { testApp } from '../testing.ts';
 import { DEFAULT_ORG } from '../auth/authenticate.ts';
 import { agent } from '../mcp/testing.ts';
@@ -217,6 +218,8 @@ describe('a milestone gathers items to one date', () => {
     await link(t.ctx, p, 'RM-1', { rel: 'toward', target: 'RMM-1' }, 'l3');
     const tl = await (await t.app.request(`/w/${ws.slug}?tab=work&kind=RM&look=timeline`, { headers: me.headers })).text();
     expect(tl).toContain('title="RMM-1 Checkout is live, due 2026-03-01"');
-    expect(tl).toContain('class="work-ms-line" style="--at:100.00%"');
+    // The milestone's date is the last plan date; RM-1's forecast, from the work done today, runs the scale on to today.
+    expect(tl).toMatch(/class="work-ms-line" style="--at:\d+\.\d{2}%"/);
+    expect(tl).toContain(`title="Forecast: 50% by ${dayOf()}`);
   });
 });

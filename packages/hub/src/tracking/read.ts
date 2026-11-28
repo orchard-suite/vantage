@@ -24,6 +24,7 @@ import { dueOf, dueWhere, type Due, type DueFilter } from './due.ts';
 import { DELEGATIONS } from './standing.ts';
 import { isProposal, proposalView, type ProposalView } from './proposal.ts';
 import { exposureOf, exposureText, isRisk } from './risk.ts';
+import { cardForecast } from '../forecast/read.ts';
 
 export interface Card {
   readonly key: string;
@@ -71,6 +72,8 @@ export interface Card {
   readonly proposal?: ProposalView;
   /** For a risk: likelihood times impact, in words (VAN-3029). */
   readonly exposure?: string;
+  /** For open work and an open milestone: when it will finish, as a range from measured flow (VAN-3030). */
+  readonly forecast?: string;
 }
 
 /** A worked item's proof in one line: its pieces by state, and the age of the newest. */
@@ -112,6 +115,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found): Promise<C
   const owner = item.owner ? ((await ownerLabels(ctx.db, [item.owner])).get(ownerKey(item.owner)) ?? 'a person') : null;
   const delegated = await delegationText(ctx.db, item);
   const scope = item.scope ?? (await maybe<{ scope: string | null }>(ctx.db, 'select scope from workspaces where id = $1', [item.workspaceId]))?.scope ?? null;
+  const forecast = await cardForecast(ctx, p, item, def);
   return {
     key: item.key,
     kind: kind.prefix,
@@ -140,7 +144,8 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found): Promise<C
     ...(item.claim && Date.parse(item.claim.until) > Date.now() ? { claim: await claimText(ctx, item.claim) } : {}),
     runs: item.runs,
     ...(span ? { span } : {}),
-    ...(isMilestone(def) ? { milestone: await rollupOf(ctx.db, item) } : {}),
+    ...(isMilestone(def) ? { milestone: await rollupOf(ctx.db, item, forecast.range) } : {}),
+    ...(forecast.line ? { forecast: forecast.line } : {}),
     ...withDue(dueOf(rootOf(def), item.labels, item.class, dayOf(), ctx.config.DUE_SOON_DAYS)),
     ...(isRisk(def) && exposureText(item.labels) ? { exposure: exposureText(item.labels)! } : {}),
     ...(isProposal(def) ? { proposal: await proposalView(ctx, p, item, await bodyOf(ctx, item)) } : {}),

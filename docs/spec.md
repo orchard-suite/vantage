@@ -1210,6 +1210,19 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   accepted, declined, duplicate. Under a delegation, changing a request
   is triage and accepting one is filing. The program read lists a
   scope's open risks by exposure and its untriaged requests (VAN-3029).
+- **Forecasts.** Flow is measured from item events: cycle time (first
+  in progress to done) and weekly throughput per kind, owner, and agent
+  over 90 days, with the 50th and 85th percentiles. Each open work item
+  and milestone gets a forecast range by Monte Carlo over those cycle
+  times, with `waits-on` chains, parts, and each owner's lane (stated
+  capacity where the estate gives it, else measured). A milestone whose
+  85th percentile passes its date is at risk. The critical path to each
+  milestone runs through `waits-on` links and parts with each item's
+  slack. Forecasts are cached per organization against the feed's last
+  position and never write an item's dates. Agents read them at
+  `<key>#forecast`, `<KIND>#flow`, and `<KIND>#critical-path`; the
+  proposal diff reads them before and after; the item page and the
+  timeline show the range (VAN-3030).
 - **My work.** A person's own page at `/work`, in the sidebar of every
   page: what waits on them (a review, a question for the owner, a move a
   role of theirs names, less an approval of their own ask and a review of

@@ -1,0 +1,102 @@
+/**
+ * Forecasts as an agent and a page read them (VAN-3030): a line on an
+ * item's card, the `#forecast` part of an item or a milestone, and a
+ * kind's `#flow` and `#critical-path`. A key the caller may not see is
+ * named only as an item they may not see.
+ */
+import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
+import { reachOf, visibleWhere, type Found } from '../tracking/access.ts';
+import { rootOf, type KindDef, type KindRow } from '../tracking/kinds.ts';
+import type { ItemState } from '../tracking/state.ts';
+import { measureFlow } from './flow.ts';
+import { flowLogs, forecastOf, NOT_WORK } from './plan.ts';
+import type { Forecast, ItemForecast, MilestoneForecast, PathStep } from './simulate.ts';
+import { flowText, itemForecastPart, itemForecastText, milestoneForecastPart, milestoneForecastText, ownerNames } from './text.ts';
+
+const HIDDEN = 'an item you may not see';
+
+/** Whether an item of this kind is work a forecast finishes. */
+export const forecastsWork = (def: Pick<KindDef, 'base' | 'root'>): boolean => !(NOT_WORK as readonly string[]).includes(rootOf(def) ?? '');
+
+/** The keys among these the caller may see. */
+async function visible(ctx: AppContext, p: Principal, keys: readonly string[]): Promise<Set<string>> {
+  const want = [...new Set(keys)];
+  if (!want.length) return new Set();
+  const vis = visibleWhere(await reachOf(ctx, p), 3);
+  const rows = await ctx.dbRead.query<{ key: string }>(`select i.key from items i where i.org_id = $1 and i.key = any($2::text[]) and ${vis.sql}`, [p.orgId, want, ...vis.params]);
+  return new Set(rows.map((r) => r.key));
+}
+
+const hide = (keys: readonly string[], seen: ReadonlySet<string>): string[] => keys.map((k) => (seen.has(k) ? k : HIDDEN));
+const hideSteps = (steps: readonly PathStep[], seen: ReadonlySet<string>): PathStep[] => steps.map((s) => (seen.has(s.key) ? s : { ...s, key: HIDDEN }));
+
+async function seenItem(ctx: AppContext, p: Principal, f: ItemForecast): Promise<ItemForecast> {
+  const seen = await visible(ctx, p, f.waits);
+  return { ...f, waits: hide(f.waits, seen) };
+}
+
+async function seenMilestone(ctx: AppContext, p: Principal, m: MilestoneForecast): Promise<MilestoneForecast> {
+  const seen = await visible(ctx, p, [...m.path, ...m.slack].map((s) => s.key).concat(m.unforecast));
+  return { ...m, path: hideSteps(m.path, seen), slack: hideSteps(m.slack, seen), unforecast: hide(m.unforecast, seen) };
+}
+
+/** What an item's card says of its forecast: a line for open work and for an open milestone, and the range a milestone's rollup weighs. */
+export async function cardForecast(ctx: AppContext, p: Principal, item: ItemState, def: KindDef): Promise<{ line?: string; range?: { p50: string; p85: string } }> {
+  if (item.class === 'done' || item.class === 'parked') return {};
+  const fc = await forecastOf(ctx.db, item.orgId);
+  if (rootOf(def) === 'milestone') {
+    const m = fc.milestones[item.id];
+    if (!m) return {};
+    return { line: milestoneForecastText(await seenMilestone(ctx, p, m)), ...(m.p50 && m.p85 ? { range: { p50: m.p50, p85: m.p85 } } : {}) };
+  }
+  const f = fc.items[item.id];
+  if (!f || !forecastsWork(def)) return {};
+  return { line: itemForecastText(await seenItem(ctx, p, f), await ownerNames(ctx.db, [f.basis.name])) };
+}
+
+/** Why an open item has no forecast. */
+function whyNone(fc: Forecast, item: ItemState, def: KindDef): string {
+  if (item.class === 'done' || item.class === 'parked') return `it is ${item.state}`;
+  if (!forecastsWork(def)) return `a ${rootOf(def)} is not work a lane finishes`;
+  return fc.unforecast.includes(item.key) ? 'nothing like it finished in the window, or it waits on an item that has no forecast' : 'it is not in the open plan';
+}
+
+/** The `#forecast` part of an item or a milestone. */
+export async function forecastPart(ctx: AppContext, p: Principal, f: Found): Promise<string> {
+  const fc = await forecastOf(ctx.db, f.item.orgId);
+  const def = f.kind.definition;
+  if (rootOf(def) === 'milestone') {
+    const m = fc.milestones[f.item.id];
+    return milestoneForecastPart(f.item.key, m ? await seenMilestone(ctx, p, m) : undefined);
+  }
+  const x = fc.items[f.item.id];
+  return itemForecastPart(f.item.key, x ? await seenItem(ctx, p, x) : undefined, await ownerNames(ctx.db, x ? [x.basis.name] : []), whyNone(fc, f.item, def));
+}
+
+/** A kind's flow, measured on its items alone, by owner and agent. */
+export async function kindFlow(ctx: AppContext, kind: KindRow, now = new Date()): Promise<string> {
+  const logs = (await flowLogs(ctx.db, kind.org_id, now)).filter((l) => l.kind === kind.prefix);
+  return flowText(ctx.db, kind.prefix, measureFlow(logs, now.toISOString()));
+}
+
+/** The critical path to each open milestone the caller may see that a kind's items work toward, or each of the kind's own milestones. */
+export async function kindCriticalPath(ctx: AppContext, p: Principal, kind: KindRow): Promise<string> {
+  const vis = visibleWhere(await reachOf(ctx, p), 3);
+  const own = rootOf(kind.definition) === 'milestone';
+  const rows = await ctx.dbRead.query<{ id: string; key: string; title: string }>(
+    own
+      ? `select i.id, i.key, i.title from items i where i.org_id = $1 and i.kind_id = $2 and i.class in ('not-started', 'in-progress') and ${vis.sql} order by i.key`
+      : `select distinct i.id, i.key, i.title from item_links l join items s on s.id = l.item_id join items i on i.id = l.target where l.rel = 'toward' and s.org_id = $1 and s.kind_id = $2 and i.class in ('not-started', 'in-progress') and ${vis.sql} order by i.key`,
+    [p.orgId, kind.id, ...vis.params],
+  );
+  if (!rows.length) return `${kind.prefix}: ${own ? 'no open milestone of this kind' : 'no item of this kind links toward an open milestone'}; a critical path runs to a milestone through waits-on links`;
+  const fc = await forecastOf(ctx.db, p.orgId);
+  const out: string[] = [];
+  for (const r of rows.slice(0, 10)) {
+    const m = fc.milestones[r.id];
+    out.push(m ? milestoneForecastPart(`${r.key} ${r.title}`, await seenMilestone(ctx, p, m)) : `${r.key} ${r.title}: no forecast`);
+  }
+  if (rows.length > 10) out.push(`${rows.length - 10} more milestones. more: vantage_read <milestone key>#forecast`);
+  return out.join('\n\n');
+}

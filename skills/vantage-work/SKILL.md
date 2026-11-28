@@ -99,7 +99,9 @@ A steward may give you a scope or a kind with a policy
   changes in a `proposal` block with a reason and evidence
   (`guide#delegations-and-proposals`). Gather a replan into one
   proposal, so the owner reads it whole. Read `PROP-3#diff` to check it
-  says what you meant, and the milestones it puts at risk.
+  says what you meant, the milestones it puts at risk, and the forecast
+  before and after. Cite a forecast as evidence by its address
+  (`PLANM-2#forecast`); never type one.
 - A proposal goes stale when an item it changes moves first. Write it
   again against the plan now; the owner cannot accept a stale one.
 - Approving, accepting a proposal, granting an exception, and accepting

@@ -3,7 +3,10 @@
  * horizon with the items in their place, and the timeline, a bar for an
  * item planned from a start to an end, a bar over its parts for a parent,
  * a point for an item with one date, and a marker for each milestone its
- * items work toward. Both are static. A person who writes the workspace
+ * items work toward. Beside the plan, the timeline draws each open item's
+ * and milestone's forecast as a band from its 50th to its 85th percentile
+ * (VAN-3030); an open item with no dates shows its forecast alone. Both
+ * are static. A person who writes the workspace
  * drags a card to its place, or moves it with its up and down buttons; each
  * is one put with a place, the same the agents call.
  */
@@ -51,28 +54,37 @@ export function whenOf(k: KindRow, r: Row): { from: string; to: string; bar: boo
   return one ? { from: one, to: one, bar: false } : undefined;
 }
 
-/** The timeline: a row per dated item in date order, on one scale with the milestones its items work toward. */
-export function timeline(ws: AccessibleWorkspace, k: KindRow, rows: readonly Row[], stateText: ReadonlyMap<string, string>, milestones: readonly Marker[]): string {
+/** A forecast's range: the 50th and 85th percentiles of when it finishes. */
+export interface Range {
+  readonly p50: string;
+  readonly p85: string;
+}
+
+/** The timeline: a row per dated or forecast item in date order, on one scale with the milestones its items work toward, each with its forecast band. */
+export function timeline(ws: AccessibleWorkspace, k: KindRow, rows: readonly Row[], stateText: ReadonlyMap<string, string>, milestones: readonly Marker[], forecasts: Readonly<Record<string, Range>> = {}): string {
   const dated = rows.flatMap((r) => {
     const w = whenOf(k, r);
-    return w ? [{ r, w }] : [];
-  }).sort((a, b) => a.w.from.localeCompare(b.w.from) || a.w.to.localeCompare(b.w.to));
+    const f = forecasts[r.key];
+    return w || f ? [{ r, w, f }] : [];
+  }).sort((a, b) => (a.w?.from ?? a.f!.p50).localeCompare(b.w?.from ?? b.f!.p50) || (a.w?.to ?? a.f!.p85).localeCompare(b.w?.to ?? b.f!.p85));
   const undated = rows.length - dated.length;
-  if (!dated.length) return `<p class="none-here">No item has a date yet. A start, an end, or a promise is set only when a person gives one.</p>`;
-  const days = [...dated.flatMap((x) => [x.w.from, x.w.to]), ...milestones.map((m) => m.date)].map((d) => Date.parse(d));
+  if (!dated.length) return `<p class="none-here">No item has a date or a forecast yet. A start, an end, or a promise is set only when a person gives one; a forecast comes once work like it has finished.</p>`;
+  const days = [...dated.flatMap((x) => [...(x.w ? [x.w.from, x.w.to] : []), ...(x.f ? [x.f.p50, x.f.p85] : [])]), ...milestones.flatMap((m) => [m.date, ...(forecasts[m.key] ? [forecasts[m.key]!.p85] : [])])].map((d) => Date.parse(d));
   const first = Math.min(...days), last = Math.max(...days);
   const span = Math.max(1, last - first);
   const at = (d: string): string => `${(((Date.parse(d) - first) / span) * 100).toFixed(2)}%`;
-  const lines = milestones.map((m) => `<span class="work-ms-line" style="--at:${at(m.date)}"></span>`).join('');
+  const band = (f: Range | undefined, cls: string): string => (f ? `<span class="${cls}" style="--at:${at(f.p50)};--w:${(((Date.parse(f.p85) - Date.parse(f.p50)) / span) * 100).toFixed(2)}%" title="${escapeHtml(`Forecast: 50% by ${f.p50}, 85% by ${f.p85}`)}"></span>` : '');
+  const lines = milestones.map((m) => `<span class="work-ms-line" style="--at:${at(m.date)}"></span>${band(forecasts[m.key], 'work-fc ms')}`).join('');
   // A marker past the middle reads to its left, so its words stay on the track.
   const marks = milestones.map((m) => `<a class="work-ms${Date.parse(m.date) - first > span / 2 ? ' left' : ''}" href="${escapeHtml(itemUrl(ws.slug, m.key))}" style="--at:${at(m.date)}" title="${escapeHtml(`${m.key} ${m.title}, due ${m.date}`)}"><span class="work-ms-dot" aria-hidden="true"></span><span>${escapeHtml(m.key)} ${escapeHtml(m.date)}</span></a>`).join('');
   const head = `<div class="work-gantt-row work-gantt-head"><span class="lbl">${milestones.length ? 'Milestones' : ''}</span><span class="track">${lines}${marks}</span><span></span><time>${escapeHtml(new Date(first).toISOString().slice(0, 10))} to ${escapeHtml(new Date(last).toISOString().slice(0, 10))}</time></div>`;
-  const body = dated.map(({ r, w }) => {
-    const mark = w.bar ? `<span class="work-bar${r.labels['start'] === undefined ? ' parts' : ''}" style="--at:${at(w.from)};--w:${(((Date.parse(w.to) - Date.parse(w.from)) / span) * 100).toFixed(2)}%"></span>` : `<span class="work-pt" style="--at:${at(w.from)}"></span>`;
-    const when = w.bar ? `${w.from} to ${w.to}${r.labels['start'] === undefined ? ', from its parts' : ''}` : w.from;
-    return `<a class="work-gantt-row" href="${escapeHtml(itemUrl(ws.slug, r.key))}"><span class="lbl"><span class="ref">${escapeHtml(r.key)}</span><b>${escapeHtml(r.title)}</b></span><span class="track">${lines}${mark}</span>${pill(r, stateText)}<time>${escapeHtml(when)}</time></a>`;
+  const body = dated.map(({ r, w, f }) => {
+    const mark = !w ? '' : w.bar ? `<span class="work-bar${r.labels['start'] === undefined ? ' parts' : ''}" style="--at:${at(w.from)};--w:${(((Date.parse(w.to) - Date.parse(w.from)) / span) * 100).toFixed(2)}%"></span>` : `<span class="work-pt" style="--at:${at(w.from)}"></span>`;
+    const when = !w ? `forecast ${f!.p50} to ${f!.p85}` : w.bar ? `${w.from} to ${w.to}${r.labels['start'] === undefined ? ', from its parts' : ''}` : w.from;
+    return `<a class="work-gantt-row" href="${escapeHtml(itemUrl(ws.slug, r.key))}"><span class="lbl"><span class="ref">${escapeHtml(r.key)}</span><b>${escapeHtml(r.title)}</b></span><span class="track">${lines}${band(f, 'work-fc')}${mark}</span>${pill(r, stateText)}<time>${escapeHtml(when)}</time></a>`;
   });
-  return `<div class="work-gantt">${head}${body.join('')}</div>${undated ? `<p class="none-here">${undated} item${undated === 1 ? ' has' : 's have'} no date.</p>` : ''}`;
+  const key = Object.keys(forecasts).length ? '<p class="none-here">A dashed band is the forecast, from its 50th to its 85th percentile; it never moves the plan.</p>' : '';
+  return `<div class="work-gantt">${head}${body.join('')}</div>${key}${undated ? `<p class="none-here">${undated} item${undated === 1 ? ' has' : 's have'} no date and no forecast.</p>` : ''}`;
 }
 
 /** The board's one script: a drop or an up or down button sends one put with a place, and a horizon when the card changed column. */
@@ -162,6 +174,8 @@ export const WORK_VIEWS_CSS = `
 .work-bar{position:absolute;top:3px;height:12px;left:var(--at);width:max(var(--w),4px);border-radius:var(--r-s);background:var(--accent)}
 .work-bar.parts{background:transparent;border:2px solid var(--accent)}
 .work-pt{position:absolute;top:3px;width:12px;height:12px;margin-left:-6px;left:var(--at);border-radius:50%;background:var(--accent)}
+.work-fc{position:absolute;top:1px;height:16px;left:var(--at);width:max(var(--w),6px);border-radius:var(--r-s);border:1px dashed var(--accent);opacity:.7}
+.work-fc.ms{top:auto;bottom:-6px;height:4px;border:0;background:var(--warn-ink);opacity:.6}
 .work-ms-line{position:absolute;top:-6px;bottom:-6px;left:var(--at);border-left:1px dashed var(--warn-ink)}
 .work-ms{position:absolute;top:0;left:var(--at);display:flex;gap:4px;align-items:center;white-space:nowrap;font:500 var(--fs-xs) var(--mono);color:var(--muted);text-decoration:none}
 .work-ms.left{flex-direction:row-reverse;transform:translateX(-100%)}
