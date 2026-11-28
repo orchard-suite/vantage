@@ -77,6 +77,10 @@ function prepare(slide: HtmlSlide): { dir: string; out: string; args: string[] }
     // Nothing outside the folder: no host resolves; the page's policy stops scripts and any other load.
     '--host-resolver-rules=MAP * ~NOTFOUND',
     '--disable-background-networking',
+    // In a locked-down pod: no zygote to fork from, and no crash reporter, which needs a socket pair the runtime may refuse.
+    '--no-zygote',
+    '--disable-crash-reporter',
+    '--disable-breakpad',
     `--user-data-dir=${join(dir, 'profile')}`,
     `--window-size=${slide.width},${slide.height}`,
     `--force-device-scale-factor=${slide.scale}`,
@@ -86,26 +90,30 @@ function prepare(slide: HtmlSlide): { dir: string; out: string; args: string[] }
   return { dir, out, args };
 }
 
-/** The picture Chromium left, or why there is none. */
-function result(out: string, timedOut: boolean, code: number | null, err: string): Uint8Array<ArrayBuffer> {
+/** The picture Chromium left, or why there is none: how it ended, and the last of what it said. */
+function result(out: string, timedOut: boolean, code: number | null, signal: string | null, err: string): Uint8Array<ArrayBuffer> {
   if (existsSync(out)) return new Uint8Array(readFileSync(out));
-  throw new Error(timedOut ? `the slide took longer than ${DRAW_TIMEOUT_MS / 1000}s to draw` : `chromium exited ${code}: ${err.trim().split('\n').pop() ?? ''}`);
+  if (timedOut) throw new Error(`the slide took longer than ${DRAW_TIMEOUT_MS / 1000}s to draw`);
+  throw new Error(`chromium ${signal ? `was killed by ${signal}` : `exited ${code}`}: ${err.trim().split('\n').slice(-ERR_LINES).join(' | ')}`);
 }
+
+/** How many of Chromium's last lines a failure carries. */
+const ERR_LINES = 12;
 
 /** Draws one slide to a PNG. */
 export async function drawHtml(slide: HtmlSlide, chrome: string): Promise<Uint8Array<ArrayBuffer>> {
   const { dir, out, args } = prepare(slide);
   try {
-    const { code, timedOut, err } = await new Promise<{ code: number | null; timedOut: boolean; err: string }>((resolve, reject) => {
+    const { code, signal, timedOut, err } = await new Promise<{ code: number | null; signal: string | null; timedOut: boolean; err: string }>((resolve, reject) => {
       const child = spawn(chrome, args, { stdio: ['ignore', 'ignore', 'pipe'] });
       let err = '';
       let timedOut = false;
-      child.stderr.on('data', (d: Buffer) => (err = (err + d.toString()).slice(-2000)));
+      child.stderr.on('data', (d: Buffer) => (err = (err + d.toString()).slice(-6000)));
       const timer = setTimeout(() => ((timedOut = true), child.kill('SIGKILL')), DRAW_TIMEOUT_MS);
       child.on('error', (e) => (clearTimeout(timer), reject(e)));
-      child.on('exit', (c) => (clearTimeout(timer), resolve({ code: c, timedOut, err })));
+      child.on('exit', (c, s) => (clearTimeout(timer), resolve({ code: c, signal: s, timedOut, err })));
     });
-    return result(out, timedOut, code, err);
+    return result(out, timedOut, code, signal, err);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -116,7 +124,7 @@ export function drawHtmlSync(slide: HtmlSlide, chrome: string): Uint8Array<Array
   const { dir, out, args } = prepare(slide);
   try {
     const r = spawnSync(chrome, args, { stdio: ['ignore', 'ignore', 'pipe'], timeout: DRAW_TIMEOUT_MS, killSignal: 'SIGKILL' });
-    return result(out, r.signal === 'SIGKILL', r.status, r.stderr?.toString() ?? '');
+    return result(out, r.signal === 'SIGKILL', r.status, r.signal, r.stderr?.toString() ?? '');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

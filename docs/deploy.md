@@ -475,7 +475,7 @@ lets it read only its own files and run no script.
 |---|---|---|
 | `renderer.enabled` | `false` | Off, an HTML slide shows as an empty frame; every other slide draws |
 | `renderer.concurrency` | `2` | Slides one pod draws at once; each Chromium takes about 300 MiB while it draws |
-| `renderer.resources` | 512 MiB request, 1.5 GiB limit | |
+| `renderer.resources` | 512 MiB request; 2 CPU and 1.5 GiB limit | |
 
 The hub keeps each picture by the hash of the slide and its files, so a
 slide is drawn once however often its deck is. A slide takes about one to
