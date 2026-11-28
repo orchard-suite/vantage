@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.30.0](https://github.com/orchard-suite/vantage/compare/v4.29.0...v4.30.0) (2026-11-28)
+
+### Features
+
+* **vantage:** read a roadmap as its own page ([f4f35c1](https://github.com/orchard-suite/vantage/commit/f4f35c14b9b8464a5c718f4d5da2586ae916dd87))
+
+### Bug Fixes
+
+* **vantage:** break the forecast and text import loop ([8dab44b](https://github.com/orchard-suite/vantage/commit/8dab44b1fa03ba82f7cc64c34ca0bc1c5a05e0a4))
+
 ## [4.29.0](https://github.com/orchard-suite/vantage/compare/v4.28.1...v4.29.0) (2026-11-28)
 
 ### Features
