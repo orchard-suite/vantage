@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.29.0](https://github.com/orchard-suite/vantage/compare/v4.28.1...v4.29.0) (2026-11-28)
+
+### Features
+
+* **vantage:** show decks in a slide view and draw slides ([dbc039c](https://github.com/orchard-suite/vantage/commit/dbc039c69ba0147d452ae584095f9d13b62b072e))
+
 ## [4.28.1](https://github.com/orchard-suite/vantage/compare/v4.28.0...v4.28.1) (2026-11-28)
 
 ### Bug Fixes
