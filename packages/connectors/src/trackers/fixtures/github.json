@@ -1,0 +1,28 @@
+{
+  "/repos/acme/beacon/issues?state=all&per_page=100": [
+    {
+      "number": 1, "title": "Beacon checkout", "body": "Checkout for Beacon.", "html_url": "https://github.com/acme/beacon/issues/1", "state": "open", "state_reason": null,
+      "created_at": "2026-01-01T00:00:00Z", "updated_at": "2026-02-01T00:00:00Z", "closed_at": null, "user": { "login": "ada" },
+      "labels": [{ "name": "priority: high" }, "epic"], "assignees": [{ "login": "ada" }], "milestone": { "title": "Spring" }, "type": { "name": "Feature" },
+      "sub_issues_summary": { "total": 1 }, "issue_dependencies_summary": { "blocked_by": 0 }
+    },
+    { "number": 4, "title": "Ship the docs", "html_url": "https://github.com/acme/beacon/pull/4", "state": "open", "created_at": "2026-01-05T00:00:00Z", "labels": [], "pull_request": {} }
+  ],
+  "/repos/acme/beacon/issues?state=all&per_page=100&page=2": [
+    {
+      "number": 2, "title": "Card form", "body": null, "html_url": "https://github.com/acme/beacon/issues/2", "state": "closed", "state_reason": "completed",
+      "created_at": "2026-01-02T00:00:00Z", "closed_at": "2026-02-01T00:00:00Z", "user": { "login": "bob" }, "labels": [], "assignees": [],
+      "issue_dependencies_summary": { "blocked_by": 1 }
+    },
+    {
+      "number": 3, "title": "Old idea", "body": "", "html_url": "https://github.com/acme/beacon/issues/3", "state": "closed", "state_reason": "not_planned",
+      "created_at": "2026-01-03T00:00:00Z", "closed_at": "2026-01-04T00:00:00Z", "user": null, "labels": []
+    }
+  ],
+  "/repos/acme/beacon/issues/2/comments?per_page=100": [
+    { "id": 1001, "body": "Looks good.", "created_at": "2026-01-03T00:00:00Z", "user": { "login": "ada" } },
+    { "id": 1002, "body": "  ", "created_at": "2026-01-03T01:00:00Z", "user": { "login": "bob" } }
+  ],
+  "/repos/acme/beacon/issues/1/sub_issues?per_page=100": [{ "html_url": "https://github.com/acme/beacon/issues/2" }],
+  "/repos/acme/beacon/issues/2/dependencies/blocked_by?per_page=100": [{ "html_url": "https://github.com/acme/comet/issues/7" }]
+}

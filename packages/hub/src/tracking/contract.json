@@ -56,6 +56,23 @@
     "body": []
   },
   {
+    "method": "put",
+    "path": "/items/import",
+    "params": [],
+    "query": [],
+    "body": [
+      "kind",
+      "reader",
+      "text",
+      "from",
+      "mapping",
+      "tickets",
+      "known",
+      "phase",
+      "dryRun"
+    ]
+  },
+  {
     "method": "post",
     "path": "/items/:item/move",
     "params": [

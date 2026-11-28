@@ -1,0 +1,150 @@
+import { describe, expect, test } from 'bun:test';
+import type { Ticket } from '@vantage/connectors';
+import { testApp, testUser } from '../testing.ts';
+import { findItem } from './access.ts';
+import { linksOf, notes } from './read.ts';
+import { importTickets, plannedLinks, type TicketImport } from './import-tickets.ts';
+import { parseMapping } from './import-map.ts';
+
+const SW = `title: Shop work
+kind:
+  prefix: SW
+  name: Shop work
+  base: work-item
+  labels:
+    - { name: priority, type: choice, choices: [high, medium, low] }
+    - { name: opened, type: date }
+    - { name: closed, type: date }
+views: []
+`;
+const PLAN = `title: Platform roadmap
+kind: { prefix: PLAN, name: Platform roadmap, base: roadmap-item, parts: [SW] }
+views: []
+`;
+
+const MAPPING = `
+connector: youtrack
+type: Type
+kinds: { Epic: PLAN, Task: SW, Bug: SW }
+state: State
+states:
+  SW: { New: open, In Progress: doing, Done: done }
+  PLAN: { New: planned, In Progress: planned, Done: reported }
+owner: Assignee
+people: { ada: ada@example.com, bob: bob@example.com }
+labels:
+  Priority: { label: priority, values: { Critical: high, Major: high, Normal: medium } }
+  Estimation: { label: size, sizes: { small: 4h, medium: 2d, large: 2w } }
+dates: { created: opened, closed: closed }
+`;
+
+const f = (v: string) => ({ type: 'choice' as const, values: [v] });
+const who = (login: string) => ({ type: 'people' as const, people: [{ login }] });
+const base = (key: string): Pick<Ticket, 'key' | 'url' | 'body' | 'created' | 'comments' | 'attachments'> => ({ key, url: `https://tracker.example.com/issue/${key}`, body: '', created: '2026-01-01T00:00:00.000Z', comments: [], attachments: [] });
+
+const TICKETS: Ticket[] = [
+  { ...base('BCN-1'), title: 'Beacon checkout', fields: { Type: f('Epic'), State: f('In Progress'), Assignee: who('ada'), Priority: f('Major') }, links: [{ type: 'parent-for', key: 'BCN-2' }] },
+  {
+    ...base('BCN-2'),
+    title: 'Card form',
+    body: 'The card form.\n\n![](form.png)',
+    resolved: '2026-02-01T00:00:00.000Z',
+    formerKeys: ['CMT-3'],
+    fields: { Type: f('Task'), State: f('Done'), Assignee: who('bob'), Priority: f('Normal'), Estimation: { type: 'period', minutes: 960 } },
+    links: [{ type: 'subtask-of', key: 'BCN-1' }, { type: 'depends-on', key: 'CMT-7' }, { type: 'relates', key: 'BCN-3' }],
+    comments: [
+      { id: '4-1', author: { login: 'ada', name: 'Ada Example' }, at: '2026-01-03T00:00:00.000Z', text: 'Looks good.' },
+      { id: '4-2', author: { login: 'cy', name: 'Cy' }, at: '2026-01-04T00:00:00.000Z', text: 'Shipped it.' },
+    ],
+    attachments: [{ id: '5-1', name: 'form.png', url: 'https://tracker.example.com/api/files/5-1' }],
+  },
+  { ...base('BCN-3'), title: 'Retry charges a card twice', fields: { Type: f('Bug'), State: f('Rollout'), Priority: f('Critical') }, links: [{ type: 'subtask-of', key: 'CMT-9' }, { type: 'relates', key: 'BCN-2' }] },
+];
+
+async function seeded() {
+  const t = await testApp();
+  const me = await t.bearer('ada');
+  await testUser(t.ctx, 'bob');
+  const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
+  for (const yaml of [SW, PLAN]) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
+  const w = (await t.ctx.db.query<{ id: string; org_id: string }>('select id, org_id from workspaces where slug = $1', [ws.slug]))[0]!;
+  await t.ctx.db.query("insert into sources (id, org_id, name, connector, workspace_id, slug, client_id) values ('yt1', $1, 'YouTrack', 'youtrack', $2, 'youtrack', 'yt-client')", [w.org_id, w.id]);
+  const run = (over: Partial<TicketImport>) => importTickets(t.ctx, me.principal, { kind: 'SW', from: 'YouTrack https://tracker.example.com project BCN', mapping: parseMapping(MAPPING), tickets: TICKETS, phase: 'items', dryRun: true, ...over });
+  return { t, p: me.principal, ws, run };
+}
+
+const itemCount = async (s: Awaited<ReturnType<typeof seeded>>): Promise<number> => Number((await s.t.ctx.db.query<{ n: number }>('select count(*)::int as n from items'))[0]!.n);
+
+describe('work comes in from another tracker once, item by item', () => {
+  test('a dry run answers the counts by kind, state, and owner and every value it cannot place, and writes nothing', async () => {
+    const s = await seeded();
+    const a = await s.run({});
+    expect(a.counts).toMatchObject({ tickets: 3, create: 2, kept: 0, kinds: { PLAN: 1, SW: 1 }, states: { 'PLAN planned': 1, 'SW done': 1 }, owners: { 'ada@example.com': 1, 'bob@example.com': 1 }, notes: 2, files: 1 });
+    expect(a.counts.links).toEqual({ 'part-of': 1, 'waits-on ticket': 1, relates: 1, 'came-from ticket': 2 });
+    expect(a.unmapped).toEqual({ 'state SW': { Rollout: 1 }, 'PLAN label priority': { high: 1 }, 'PLAN label opened': { '2026-01-01': 1 }, people: { cy: 1 } });
+    expect(await itemCount(s)).toBe(0);
+    expect(await s.run({ dryRun: false }).catch((e: Error) => e.message)).toContain('must place state SW first');
+    expect(await itemCount(s)).toBe(0);
+  });
+
+  test('the real run answers what the dry run did, and makes each item with its ref, state, owner, labels, body, notes, and a link back', async () => {
+    const s = await seeded();
+    const mapping = parseMapping(`${MAPPING.replace('Done: done }', 'Done: done, Rollout: review }')}`);
+    const dry = await s.run({ mapping });
+    const real = await s.run({ mapping, dryRun: false });
+    expect(real.counts).toEqual(dry.counts);
+    expect(real.items.map((i) => [i.ticket, i.item])).toEqual([['BCN-1', 'PLAN-1'], ['BCN-2', 'SW-1'], ['BCN-3', 'SW-2']]);
+    const card = (await findItem(s.t.ctx, s.p, 'SW:BCN-2')).item;
+    expect(card).toMatchObject({ key: 'SW-1', ref: 'BCN-2', state: 'done', labels: { priority: 'medium', size: 'medium', opened: '2026-01-01', closed: '2026-02-01' } });
+    const bob = (await s.t.ctx.db.query<{ id: string }>("select id from users where email = 'bob@example.com'"))[0]!.id;
+    expect(card.owner).toEqual({ kind: 'user', id: bob });
+    const body = (await s.t.ctx.db.query<{ text: string }>('select text from item_bodies where id = $1', [card.bodyId]))[0]!.text;
+    expect(body).toBe('The card form.\n\n![](form.png)\n\n---\nCame from [BCN-2](https://tracker.example.com/issue/BCN-2) in YouTrack https://tracker.example.com project BCN, opened 2026-01-01, closed 2026-02-01. It was CMT-3 before it moved.\n');
+    const found = await findItem(s.t.ctx, s.p, 'SW-1');
+    const said = (await notes(s.t.ctx, found)).lines.reverse();
+    expect(said[0]).toMatch(/^### .* ada@example.com\n\nLooks good\.$/);
+    expect(said[1]).toMatch(/^### .* Cy\n\nShipped it\.$/);
+    expect(await linksOf(s.t.ctx, found)).toEqual(['came-from: ticket:' + s.ws.slug + '/youtrack#BCN-2']);
+    const created = (await s.t.ctx.db.query<{ data: { imported: unknown } }>("select data from item_events where item_id = $1 and type = 'created'", [card.id]))[0]!.data;
+    expect(created.imported).toEqual({ ticket: 'BCN-2', url: 'https://tracker.example.com/issue/BCN-2', opened: '2026-01-01T00:00:00.000Z', closed: '2026-02-01T00:00:00.000Z' });
+  });
+
+  test('links come in once every item is there: subtasks become parts, a parent that stays becomes a link back, never a parent', async () => {
+    const s = await seeded();
+    const mapping = parseMapping(MAPPING.replace('Done: done }', 'Done: done, Rollout: review }'));
+    await s.run({ mapping, dryRun: false });
+    const linked = await s.run({ mapping, dryRun: false, phase: 'links' });
+    expect(linked.linked).toBe(4);
+    const links = async (key: string) => linksOf(s.t.ctx, await findItem(s.t.ctx, s.p, key));
+    expect((await links('SW-1')).sort()).toEqual(['came-from: ticket:' + s.ws.slug + '/youtrack#BCN-2', 'part-of: PLAN-1', 'relates: SW-2', 'waits-on: ticket:' + s.ws.slug + '/youtrack#CMT-7'].sort());
+    expect((await links('SW-2')).sort()).toEqual(['came-from: ticket:' + s.ws.slug + '/youtrack#BCN-3', 'relates: ticket:' + s.ws.slug + '/youtrack#CMT-9'].sort());
+    expect((await findItem(s.t.ctx, s.p, 'SW-2')).item.links.some((l) => l.rel === 'part-of')).toBe(false);
+    // The epic's only part is done, so its proof moves it, by the hub.
+    expect((await findItem(s.t.ctx, s.p, 'PLAN-1')).item.state).toBe('shipped');
+    expect(plannedLinks(TICKETS[2]!, new Set(['BCN-2', 'BCN-3']))).toEqual([{ rel: 'relates', key: 'CMT-9', ticket: true }]);
+  });
+
+  test('running it again makes nothing twice: a second dry run answers nothing to create, and a second real run writes nothing', async () => {
+    const s = await seeded();
+    const mapping = parseMapping(MAPPING.replace('Done: done }', 'Done: done, Rollout: review }'));
+    await s.run({ mapping, dryRun: false });
+    await s.run({ mapping, dryRun: false, phase: 'links' });
+    const events = Number((await s.t.ctx.db.query<{ n: number }>('select count(*)::int as n from item_events'))[0]!.n);
+    const again = await s.run({ mapping });
+    expect(again.counts).toMatchObject({ tickets: 3, create: 0, kept: 3 });
+    expect(again.items.find((i) => i.ticket === 'BCN-2')).toEqual({ ticket: 'BCN-2', item: 'SW-1', files: [] });
+    await s.run({ mapping, dryRun: false });
+    expect((await s.run({ mapping, dryRun: false, phase: 'links' })).linked).toBe(0);
+    expect(await itemCount(s)).toBe(3);
+    expect(Number((await s.t.ctx.db.query<{ n: number }>('select count(*)::int as n from item_events'))[0]!.n)).toBe(events);
+    // A ticket that moved and came in under its old key is the same item.
+    const moved = await s.run({ mapping, tickets: [{ ...TICKETS[1]!, key: 'BCN-20', formerKeys: ['BCN-2'] }] });
+    expect(moved.counts).toMatchObject({ create: 0, kept: 1 });
+  });
+
+  test('an import needs the author role in every kind it writes', async () => {
+    const s = await seeded();
+    const stranger = await s.t.bearer('stranger');
+    expect(await importTickets(s.t.ctx, stranger.principal, { kind: 'SW', from: 'YouTrack', mapping: parseMapping(MAPPING), tickets: TICKETS, phase: 'items', dryRun: true }).catch((e: Error) => e.message)).toMatch(/author role|no kind|kinds/);
+  });
+});

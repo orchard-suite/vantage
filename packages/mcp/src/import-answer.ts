@@ -1,0 +1,120 @@
+/**
+ * What an import answers (VAN-3027), the same for a dry run and a real
+ * one: counts by kind, state, and owner, the links and notes and files it
+ * brings, and every value the mapping could not place. A bridge sends a
+ * big import in batches and adds their answers up here before it tells
+ * the agent.
+ */
+
+export interface ImportCounts {
+  readonly tickets: number;
+  /** Tickets that become new items. */
+  readonly create: number;
+  /** Tickets an item already came from, matched by its ref: nothing is made twice. */
+  readonly kept: number;
+  readonly kinds: Readonly<Record<string, number>>;
+  /** By kind and state, as `SHOP doing`. */
+  readonly states: Readonly<Record<string, number>>;
+  readonly owners: Readonly<Record<string, number>>;
+  /** By relation; one that names a ticket left behind reads `waits-on ticket`. */
+  readonly links: Readonly<Record<string, number>>;
+  readonly notes: number;
+  readonly files: number;
+}
+
+export interface ImportAnswer {
+  readonly dryRun: boolean;
+  readonly phase: 'items' | 'links';
+  readonly counts: ImportCounts;
+  /** What could not be placed, by what it is and its value, with how many tickets. */
+  readonly unmapped: Readonly<Record<string, Readonly<Record<string, number>>>>;
+  /** Each ticket's item, and the files it holds, once it has one. */
+  readonly items: readonly { readonly ticket: string; readonly item: string; readonly files: readonly string[] }[];
+  /** Links the links phase made. */
+  readonly linked: number;
+  /** The states of each kind the import writes, for a starter mapping to show beside its values. */
+  readonly kindStates: Readonly<Record<string, readonly string[]>>;
+}
+
+/** What a mapping must place before a real run writes anything; the rest is reported and left out. */
+export const BLOCKING = (what: string): boolean => what === 'kinds' || what === 'connector' || what.startsWith('state ');
+
+const add = (a: Readonly<Record<string, number>>, b: Readonly<Record<string, number>>): Record<string, number> => {
+  const out: Record<string, number> = { ...a };
+  for (const [k, v] of Object.entries(b)) out[k] = (out[k] ?? 0) + v;
+  return out;
+};
+
+export const EMPTY_COUNTS: ImportCounts = { tickets: 0, create: 0, kept: 0, kinds: {}, states: {}, owners: {}, links: {}, notes: 0, files: 0 };
+
+/** The answers of many batches as one. */
+export function sumAnswers(answers: readonly ImportAnswer[]): ImportAnswer {
+  const first = answers[0];
+  const counts = answers.reduce<ImportCounts>(
+    (c, a) => ({
+      tickets: c.tickets + a.counts.tickets,
+      create: c.create + a.counts.create,
+      kept: c.kept + a.counts.kept,
+      kinds: add(c.kinds, a.counts.kinds),
+      states: add(c.states, a.counts.states),
+      owners: add(c.owners, a.counts.owners),
+      links: add(c.links, a.counts.links),
+      notes: c.notes + a.counts.notes,
+      files: c.files + a.counts.files,
+    }),
+    EMPTY_COUNTS,
+  );
+  const unmapped: Record<string, Record<string, number>> = {};
+  for (const a of answers) for (const [what, values] of Object.entries(a.unmapped)) unmapped[what] = add(unmapped[what] ?? {}, values);
+  return { dryRun: first?.dryRun ?? true, phase: first?.phase ?? 'items', counts, unmapped, items: answers.flatMap((a) => a.items), linked: answers.reduce((n, a) => n + a.linked, 0), kindStates: Object.assign({}, ...answers.map((a) => a.kindStates)) };
+}
+
+const listed = (r: Readonly<Record<string, number>>, most = 12): string => {
+  const e = Object.entries(r).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  return e.length ? `${e.slice(0, most).map(([k, v]) => `${k} ${v}`).join(', ')}${e.length > most ? `, and ${e.length - most} more` : ''}` : 'none';
+};
+
+/** An import's answer as an agent reads it: a few lines of counts, then what the mapping must still place. */
+export function importText(a: ImportAnswer, extra: { readonly from?: string; readonly mapping?: string; readonly files?: number } = {}): string {
+  const c = a.counts;
+  const lines = [`${a.dryRun ? 'dry run, nothing written' : 'imported'}${extra.from ? ` from ${extra.from}` : ''}: ${c.tickets} tickets, ${c.create} ${a.dryRun ? 'to create' : 'created'}, ${c.kept} already here (matched by ref)`];
+  lines.push(`by kind: ${listed(c.kinds)}`, `by state: ${listed(c.states)}`, `by owner: ${listed(c.owners)}`, `links: ${listed(c.links)}`, `notes ${c.notes}, files ${c.files}${extra.files !== undefined ? ` (${extra.files} sent)` : ''}`);
+  if (!a.dryRun) lines.push(`links made: ${a.linked}`);
+  const gaps = Object.entries(a.unmapped);
+  if (gaps.length) {
+    lines.push('', 'not mapped:');
+    for (const [what, values] of gaps.sort((x, y) => Number(BLOCKING(y[0])) - Number(BLOCKING(x[0])) || x[0].localeCompare(y[0]))) lines.push(`  ${what}${BLOCKING(what) ? ' (must be mapped before a real run)' : ''}: ${listed(values, 20)}`);
+  }
+  if (a.dryRun) lines.push('', gaps.some(([w]) => BLOCKING(w)) ? `map what must be mapped${extra.mapping ? ` in ${extra.mapping}` : ''}, then dry-run again` : 'run it again with dryRun: false to write it; the real run answers these same counts');
+  return lines.join('\n');
+}
+
+/** The fields a reader's tickets usually carry: where they stand, what kind of work, and who works it. */
+export interface FieldNames {
+  readonly state: string;
+  readonly type?: string | undefined;
+  readonly owner?: string | undefined;
+}
+
+/** A starter mapping from what a dry run could not place: each value with an empty place to fill in, and each kind's states beside it. */
+export function starterMapping(names: FieldNames, kind: string, u: Readonly<Record<string, Readonly<Record<string, number>>>>, states: Readonly<Record<string, readonly string[]>>, connector: string | undefined): string {
+  const q = (v: string): string => JSON.stringify(v);
+  const lines = ['# What each field of the tickets becomes in the hub. Fill in every ~, then dry-run again.', `connector: ${connector ?? '~  # the connector ticket links back name: save one in the kind\'s workspace first'}`];
+  if (names.type) {
+    const types = Object.keys(u[`${names.type} (went to ${kind.toUpperCase()})`] ?? {});
+    lines.push(`type: ${q(names.type)}`, types.length ? `kinds:  # each value to a kind prefix; one left out goes to ${kind.toUpperCase()}` : 'kinds: {}', ...types.map((t) => `  ${q(t)}: ${kind.toUpperCase()}`));
+  }
+  lines.push(`state: ${q(names.state)}`, 'states:');
+  const kinds = [...new Set([kind.toUpperCase(), ...Object.keys(u).filter((k) => k.startsWith('state ')).map((k) => k.slice(6))])];
+  for (const k of kinds) {
+    lines.push(`  ${k}:  # ${(states[k] ?? []).join(', ') || 'no such kind'}`);
+    for (const v of Object.keys(u[`state ${k}`] ?? {}).filter((v) => v !== '(no value)')) lines.push(`    ${q(v)}: ~`);
+  }
+  if (names.owner) lines.push(`owner: ${q(names.owner)}`);
+  const people = Object.keys(u['people'] ?? {});
+  lines.push(people.length ? 'people:  # each login or email to a person\'s email in the hub, team:<slug>, or ~' : 'people: {}', ...people.map((p) => `  ${q(p)}: ~`));
+  const fields = Object.keys(u['fields with no mapping'] ?? {});
+  lines.push(fields.length ? 'labels:  # each field to { label: <name> }, { scope: { <value>: <scope id> } }, or ~ to leave it out' : 'labels: {}', ...fields.map((f) => `  ${q(f)}: ~`));
+  lines.push('dates: {}  # { created: <date label>, closed: <date label> } keeps when each ticket was opened and closed');
+  return `${lines.join('\n')}\n`;
+}

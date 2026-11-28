@@ -14,6 +14,7 @@ import { replaceScopes, type Scope } from './repo.ts';
 import { scopeSetting, type CatalogSetting } from './setting.ts';
 import { rebuildNow } from '../standards/publish.ts';
 import { FACET_MAX } from '../decisions/types.ts';
+import { namedTickets } from '../tracking/tickets.ts';
 
 /** The kind of an observed entity among the kinds that are scopes: its type, or the tag its connector gave it. */
 function kindOf(tags: readonly string[], type: string, kinds: readonly string[]): string | undefined {
@@ -75,13 +76,20 @@ export async function treeFields(ctx: AppContext, source: SourceRow): Promise<Re
   return Object.fromEntries(setting.catalog.kinds.map((k) => [k, [setting.catalog.facets, ...setting.profile]]));
 }
 
-/** The config a connector runs with: its own, widened to keep the fields the tree reads when it feeds the tree. */
+/**
+ * The config a connector runs with: its own, widened to keep the fields
+ * the tree reads when it feeds the tree, and to read the tickets items
+ * wait on or are proven by when it reads a tracker (VAN-3027).
+ */
 export async function servedConfig(ctx: AppContext, source: SourceRow): Promise<unknown> {
   const connector = ctx.connectors.get(source.connector);
   const fields = connector?.keepFields ? await treeFields(ctx, source) : undefined;
-  if (!connector?.keepFields || !fields) return source.config;
+  const tickets = connector?.readTickets ? await namedTickets(ctx.db, source.id) : [];
+  if (!connector || (!fields && !tickets.length)) return source.config;
   const parsed = connector.configSchema.safeParse(source.config);
-  return parsed.success ? connector.keepFields(parsed.data, fields) : source.config;
+  if (!parsed.success) return source.config;
+  const kept = fields && connector.keepFields ? connector.keepFields(parsed.data, fields) : parsed.data;
+  return tickets.length && connector.readTickets ? connector.readTickets(kept, tickets) : kept;
 }
 
 /** The connector a catalog setting names, when it is there. */

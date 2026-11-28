@@ -4,8 +4,8 @@
  * key the door makes when the caller brings none, and answers one line.
  */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { ITEM, QUEUE, ROADMAP_IMPORT } from '@vantage/mcp';
-import { importRoadmap } from '../tracking/import.ts';
+import { ITEM, QUEUE, WORK_IMPORT, importText } from '@vantage/mcp';
+import { runImport } from '../tracking/import-verb.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { randomId } from '../crypto.ts';
@@ -104,8 +104,12 @@ export function registerItemTools(server: McpServer, ctx: AppContext, p: Princip
     guarded<{ kinds?: string[] | undefined; limit?: number | undefined }>(QUEUE.name, async ({ kinds, limit }) => text(queueText(await queue(ctx, p, { ...(kinds ? { kinds } : {}), ...(limit ? { limit } : {}) })))),
   );
   server.registerTool(
-    ROADMAP_IMPORT.name,
-    { description: ROADMAP_IMPORT.description, inputSchema: ROADMAP_IMPORT.shape },
-    guarded<{ kind: string; text: string; dryRun?: boolean | undefined }>(ROADMAP_IMPORT.name, async ({ kind, text: md, dryRun }) => text((await importRoadmap(ctx, p, kind, md, dryRun ?? false)).join('\n'))),
+    WORK_IMPORT.name,
+    { description: WORK_IMPORT.description, inputSchema: WORK_IMPORT.shape },
+    guarded<{ reader: string; kind: string; text?: string | undefined; mapping?: string | undefined; dryRun?: boolean | undefined }>(WORK_IMPORT.name, async ({ reader, kind, text: md, mapping, dryRun }) => {
+      if (reader !== 'markdown') return text(`a tracker is read where its token is: call ${WORK_IMPORT.name} through the Vantage bridge on a machine that holds a token file, which reads the tracker and sends its tickets here in batches`, true);
+      const r = await runImport(ctx, p, { reader, kind, ...(md !== undefined ? { text: md } : {}), ...(mapping !== undefined ? { mapping } : {}), phase: 'items', dryRun: dryRun ?? false });
+      return text('lines' in r ? r.lines.join('\n') : importText(r));
+    }),
   );
 }

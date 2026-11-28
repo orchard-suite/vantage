@@ -84,7 +84,7 @@ export interface Delegation {
 
 /** What each kind of event sets. An event holds the values it set and never a body's text. */
 export type EventData =
-  | { readonly type: 'created'; readonly key: string; readonly number: number; readonly kindId: string; readonly workspaceId: string; readonly ref: string | null; readonly title: string; readonly state: string; readonly class: StateClass; readonly askerId: string | null; readonly labels: Readonly<Record<string, LabelValue>>; readonly revision: string | null; readonly bodyId: string | null; readonly owner?: Owner | null; readonly scope?: string | null }
+  | { readonly type: 'created'; readonly key: string; readonly number: number; readonly kindId: string; readonly workspaceId: string; readonly ref: string | null; readonly title: string; readonly state: string; readonly class: StateClass; readonly askerId: string | null; readonly labels: Readonly<Record<string, LabelValue>>; readonly revision: string | null; readonly bodyId: string | null; readonly owner?: Owner | null; readonly scope?: string | null; readonly imported?: Imported }
   | { readonly type: 'changed'; readonly title?: string; readonly labels?: Readonly<Record<string, LabelValue | null>>; readonly revision?: string; readonly bodyId?: string }
   | { readonly type: 'moved'; readonly from: string; readonly to: string; readonly class: StateClass; readonly note?: string; readonly revision?: string; readonly question?: true }
   | { readonly type: 'claimed'; readonly userId: string; readonly until: string; readonly agentId?: string | null; readonly run?: string }
@@ -95,7 +95,7 @@ export type EventData =
   | { readonly type: 'released'; readonly userId: string }
   | { readonly type: 'watched'; readonly userId: string }
   | { readonly type: 'unwatched'; readonly userId: string }
-  | { readonly type: 'noted'; readonly text: string }
+  | { readonly type: 'noted'; readonly text: string; readonly said?: Said }
   | { readonly type: 'attached'; readonly fileId: string; readonly name: string; readonly size: number; readonly contentType: string }
   | { readonly type: 'placed'; readonly rank: string | null }
   | { readonly type: 'linked'; readonly rel: LinkRel; readonly target: string }
@@ -105,6 +105,25 @@ export type EventData =
   | { readonly type: 'scoped'; readonly scope: string | null };
 
 export type EventType = EventData['type'];
+
+/**
+ * Where an item came from when an import made it (VAN-3027): the ticket,
+ * where it lives, and when it was opened and closed there. The event's own
+ * time is when the hub made it; the log is never backdated.
+ */
+export interface Imported {
+  readonly ticket: string;
+  readonly url: string;
+  readonly opened: string;
+  readonly closed?: string;
+}
+
+/** Who wrote a note that came from another tracker, and when: a hub person by id, or only their name there. */
+export interface Said {
+  readonly by: string | null;
+  readonly name: string;
+  readonly at: string;
+}
 
 /** What one agent run did on an item, as the run reports it. */
 export interface RunRecord {
@@ -234,8 +253,10 @@ export const ERASED = '(erased)';
  */
 export function blank(d: EventData): EventData {
   switch (d.type) {
-    case 'created':
-      return { ...d, title: ERASED, labels: {}, ref: null, revision: null, bodyId: null };
+    case 'created': {
+      const { imported: _imported, ...rest } = d;
+      return { ...rest, title: ERASED, labels: {}, ref: null, revision: null, bodyId: null };
+    }
     case 'changed':
       return { type: 'changed', ...(d.title !== undefined ? { title: ERASED } : {}), ...(d.labels ? { labels: Object.fromEntries(Object.keys(d.labels).map((k) => [k, null])) } : {}) };
     case 'moved': {

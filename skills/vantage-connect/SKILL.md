@@ -19,7 +19,7 @@ client), and reads exactly what that app may read. Scope the app to the
 smallest set of resources the diagram needs; that is the boundary.
 
 - **Kinds the runner knows** (`orrery`, `kubectl`, `cloudflare`,
-  `azure-resource-graph`, `http`, `jira`, `github`, `git`): an author adds the connector to the
+  `azure-resource-graph`, `http`, `jira`, `github`, `git`, `youtrack`): an author adds the connector to the
   workspace with its kind, settings, the app's client id, and `every`
   (minutes between runs), with `vantage_connector_save` (the connector
   tools are called through `vantage_tool`); the same tool
@@ -64,6 +64,14 @@ of its source; an item it leaves out is closed.
 - `github` reads open pull requests and issues of `repositories`
   (owner/name) and points them at the `repository` fact (`fact` renames it).
   Labels named for a severity, or mapped in `severities`, set it.
+- A tracker connector also reads the tickets items name: an item that
+  `waits-on` or has `proof` in `ticket:<connector>#<key>` makes the hub
+  hand that key to the connector's next run in `tickets`, and the
+  connector reports each ticket still open as an item with the fact
+  `ticket`. One a run no longer reports is closed. `youtrack` (`url`,
+  `token`) reads only these; `jira` and `github` read them beside their
+  mappings or repositories (a GitHub key is `owner/name#12`), and either
+  may have none of its own.
 - `github`, and `git` on GitHub, sign in the same way. Prefer `app`: `{ id, privateKey,
   installation? }`, the GitHub App's id and its private key as a secret
   reference. Each run mints a one-hour token per repository, for that

@@ -9,7 +9,9 @@
 import { z } from 'zod';
 import { OPEN_ITEM_KINDS, type ItemSeverity } from '@vantage/model';
 import type { Batch, BatchItem, ItemTarget } from '../../batch.ts';
-import { fetchJson, type Connector, type ConnectorContext } from '../../connector.ts';
+import { HttpError, type Connector, type ConnectorContext } from '../../connector.ts';
+import { ticketItem } from '../../tickets.ts';
+import { jiraHeaders, searchJql, type JiraIssue } from './client.ts';
 import { getPath } from '../../template.ts';
 
 const SeveritySchema = z.enum(['critical', 'high', 'medium', 'low', 'info']);
@@ -34,29 +36,13 @@ export const JiraConfigSchema = z
     token: z.string().min(1).describe('Secret reference for the API token'),
     pageSize: z.number().int().min(1).max(100).default(100),
     severities: z.record(z.string(), SeveritySchema).default({}).describe('Priority name to severity, on top of the usual names (Highest, High, Medium, Low, Lowest)'),
-    mappings: z.array(JiraMappingSchema).min(1),
+    mappings: z.array(JiraMappingSchema).default([]),
+    tickets: z.array(z.string().min(1)).default([]).describe('Filled by the hub: the tickets items name'),
   })
   .strict();
 
 export type JiraConfig = z.output<typeof JiraConfigSchema>;
 export type JiraMapping = z.output<typeof JiraMappingSchema>;
-
-interface JiraIssue {
-  key: string;
-  fields: Record<string, unknown> & {
-    summary?: string;
-    status?: { name?: string };
-    priority?: { name?: string } | null;
-    updated?: string;
-    labels?: string[];
-  };
-}
-
-interface SearchResponse {
-  issues: JiraIssue[];
-  nextPageToken?: string;
-  isLast?: boolean;
-}
 
 const PRIORITIES: Readonly<Record<string, ItemSeverity>> = {
   blocker: 'critical',
@@ -117,38 +103,64 @@ function issueItems(config: JiraConfig, m: JiraMapping, issue: JiraIssue): Batch
   }));
 }
 
+/** Tickets per JQL query when the hub names them. */
+const TICKET_CHUNK = 50;
+
+/**
+ * The tickets items name that are still open. A key Jira does not have
+ * fails a whole `key in` query, so a refused chunk is asked again a key
+ * at a time, and a key it lacks is a warning.
+ */
+async function openTickets(ctx: ConnectorContext<JiraConfig>, headers: Record<string, string>): Promise<BatchItem[]> {
+  const { config, log } = ctx;
+  const base = config.url.replace(/\/$/, '');
+  const items: BatchItem[] = [];
+  const ask = async (keys: readonly string[]): Promise<void> => {
+    const jql = `key in (${keys.map((k) => `"${k.replace(/"/g, '')}"`).join(', ')}) AND statusCategory != Done`;
+    for await (const page of searchJql(ctx, base, headers, { jql, fields: ['summary', 'status', 'updated'], pageSize: config.pageSize })) {
+      for (const i of page) items.push(ticketItem(i.key, i.fields.summary ?? '', `${base}/browse/${encodeURIComponent(i.key)}`, i.fields.status?.name, i.fields.updated ? new Date(i.fields.updated).toISOString() : undefined));
+    }
+  };
+  for (let n = 0; n < config.tickets.length; n += TICKET_CHUNK) {
+    const chunk = config.tickets.slice(n, n + TICKET_CHUNK);
+    try {
+      await ask(chunk);
+    } catch (err) {
+      if (!(err instanceof HttpError && err.status === 400)) throw err;
+      for (const key of chunk) await ask([key]).catch((e: unknown) => (e instanceof HttpError && e.status === 400 ? log.warn('jira has no ticket', { ticket: key }) : Promise.reject(e)));
+    }
+  }
+  log.info('jira tickets read', { tickets: config.tickets.length, open: items.length });
+  return items;
+}
+
 export const jiraConnector: Connector<JiraConfig> = {
   id: 'jira',
   configSchema: JiraConfigSchema,
+  readTickets: (config, keys) => ({ ...config, tickets: [...new Set([...config.tickets, ...keys])] }),
   async *discover(ctx: ConnectorContext<JiraConfig>): AsyncIterable<Batch> {
     const { config, log } = ctx;
-    const base = config.url.replace(/\/$/, '');
-    const token = await ctx.secrets(config.token);
-    const authorization = config.email !== undefined ? `Basic ${btoa(`${config.email}:${token}`)}` : `Bearer ${token}`;
-    const headers = { authorization, accept: 'application/json', 'content-type': 'application/json' };
+    const headers = await jiraHeaders(ctx, config);
     for (const [index, m] of config.mappings.entries()) {
       const fields = ['summary', 'status', 'priority', 'updated', 'labels', ...(m.field !== undefined ? [m.field.split('.')[0]!] : [])];
       const items: BatchItem[] = [];
-      let nextPageToken: string | undefined;
       let issues = 0;
       let unnamed = 0;
       let pages = 0;
-      do {
-        const body = { jql: m.jql, fields: [...new Set(fields)], maxResults: config.pageSize, ...(nextPageToken !== undefined ? { nextPageToken } : {}) };
-        const page = await fetchJson<SearchResponse>(ctx, `${base}/rest/api/3/search/jql`, { method: 'POST', headers, body: JSON.stringify(body) });
+      for await (const page of searchJql(ctx, config.url, headers, { jql: m.jql, fields, pageSize: config.pageSize })) {
         pages++;
-        for (const issue of page.issues) {
+        for (const issue of page) {
           const found = issueItems(config, m, issue);
           if (!found.length) unnamed++;
           items.push(...found);
         }
-        issues += page.issues.length;
-        log.debug('jira page', { mapping: index, page: pages, got: page.issues.length });
-        nextPageToken = page.isLast === true ? undefined : page.nextPageToken;
-      } while (nextPageToken !== undefined);
+        issues += page.length;
+        log.debug('jira page', { mapping: index, page: pages, got: page.length });
+      }
       if (unnamed) log.warn('jira issues name nothing', { mapping: index, issues: unnamed, by: m.label !== undefined ? `label ${m.label}` : `field ${m.field}` });
       log.info('jira mapping read', { mapping: index, pages, issues, items: items.length });
       yield { source: 'jira', observed: ctx.now().toISOString(), partial: true, entities: [], relations: [], items };
     }
+    if (config.tickets.length) yield { source: 'jira', observed: ctx.now().toISOString(), partial: true, entities: [], relations: [], items: await openTickets(ctx, headers) };
   },
 };

@@ -86,18 +86,19 @@ describe('item notices', () => {
     const { t, ada, bob, carol, kinds } = await seeded();
     const today = dayOf();
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Ship the fix', owner: 'bob@example.com', labels: { due: addDays(today, 1) } }, 'p1');
-    expect(await kinds(bob)).toEqual(['assigned', 'due-soon']);
+    // One write tells bob two things at once, so they come in either order.
+    expect((await kinds(bob)).sort()).toEqual(['assigned', 'due-soon']);
     await watch(t.ctx, carol.principal, 'SW-1', true, 'w1');
     await put(t.ctx, ada.principal, { item: 'SW-1', labels: { due: addDays(today, 1), size: 'small' } }, 'p2');
-    expect(await kinds(bob)).toEqual(['assigned', 'due-soon']);
+    expect((await kinds(bob)).sort()).toEqual(['assigned', 'due-soon']);
     // The daily pass finds it due soon again, the same date: it was told once already.
     expect(await duePass(t.ctx, ada.principal.orgId, addDays(today, -5), addDays(today, -1))).toBe(1);
-    expect(await kinds(bob)).toEqual(['assigned', 'due-soon']);
+    expect((await kinds(bob)).sort()).toEqual(['assigned', 'due-soon']);
     expect(await kinds(carol)).toEqual(['due-soon']);
     // A day after it is due, the pass finds it overdue, and a second run of the same day tells nobody again.
     expect(await duePass(t.ctx, ada.principal.orgId, addDays(today, 1), addDays(today, 2))).toBe(1);
     expect(await duePass(t.ctx, ada.principal.orgId, addDays(today, 1), addDays(today, 2))).toBe(1);
-    expect(await kinds(bob)).toEqual(['assigned', 'due-soon', 'overdue']);
+    expect((await kinds(bob)).sort()).toEqual(['assigned', 'due-soon', 'overdue']);
     expect(await kinds(ada)).toEqual([]);
   });
 

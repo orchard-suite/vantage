@@ -86,6 +86,8 @@ export interface Commit {
   readonly ctx: AppContext;
   readonly p: Principal;
   readonly key: string | undefined;
+  /** An import brings history that already happened across, so nobody is told about it again. */
+  readonly quiet?: true;
 }
 
 /**
@@ -97,7 +99,7 @@ export async function commit(c: Commit, itemId: string | undefined, act: (tx: Db
   const appended: Appended[] = [];
   const answer = await written(c, itemId, act, appended);
   // Once the write is in, the people its events name are told (VAN-6001); telling them never fails the write.
-  if (appended.length) await noticeWrite(c.ctx, actorOf(c.p), appended);
+  if (appended.length && !c.quiet) await noticeWrite(c.ctx, actorOf(c.p), appended);
   return answer;
 }
 
@@ -301,7 +303,7 @@ export function editBody(key: string, text: string, edits: readonly { readonly o
   return out;
 }
 
-async function saveBody(tx: Db, itemId: string, text: string): Promise<string> {
+export async function saveBody(tx: Db, itemId: string, text: string): Promise<string> {
   const id = randomId();
   await tx.query('insert into item_bodies (id, item_id, text) values ($1, $2, $3)', [id, itemId, text]);
   return id;

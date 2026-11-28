@@ -1,0 +1,156 @@
+/**
+ * The mapping file an import runs by (VAN-3027): a small YAML file the
+ * importer writes, which says what each ticket field becomes. One field
+ * picks the kind (epics to a roadmap kind, tasks to the work kind), one
+ * holds the state, one names the owner; people map by login or email to
+ * the hub's, and the other fields map to labels or to a scope. Planning a
+ * ticket here is pure: the hub checks the answer against its kinds,
+ * people, and scopes in `import-tickets.ts`.
+ */
+import { parse } from 'yaml';
+import { z } from 'zod';
+import type { Ticket, TicketPerson, TicketValue } from '@vantage/connectors';
+import { badRequest } from '../http.ts';
+import type { LabelValue } from './state.ts';
+
+const LabelMap = z
+  .object({
+    label: z.string().min(1).describe('The label it fills'),
+    values: z.record(z.string(), z.string()).optional().describe('Its values to the label\'s choices'),
+    sizes: z.record(z.string(), z.string()).optional().describe('For a period: each choice and the most it holds, as 4h, 1d, or 2w (a day is 8 hours, a week 5 days)'),
+    unit: z.enum(['minutes', 'hours', 'days']).optional().describe('For a period into a number label'),
+  })
+  .strict();
+const ScopeMap = z.object({ scope: z.record(z.string(), z.string()).describe('Its values to scopes in the scope tree') }).strict();
+
+export const MappingSchema = z
+  .object({
+    connector: z.string().min(1).optional().describe('The connector, in the kind\'s workspace, that ticket links back name: ticket:<connector>#<key>'),
+    type: z.string().min(1).optional().describe('The field whose value picks the kind'),
+    kinds: z.record(z.string(), z.string()).default({}).describe('That field\'s values to kind prefixes; any other value goes to the import\'s kind'),
+    state: z.string().min(1).describe('The field that says where a ticket stands'),
+    states: z.record(z.string(), z.record(z.string(), z.string())).describe('Per kind prefix, each value of the state field to a state of that kind'),
+    owner: z.string().min(1).optional().describe('The people field whose first person owns the item'),
+    holder: z.string().min(1).optional().describe('A people field whose people hold the item'),
+    people: z.record(z.string(), z.string().nullable()).default({}).describe('A login or an email to a person\'s email in the hub or team:<slug>; ~ leaves them out'),
+    labels: z.record(z.string(), z.union([LabelMap, ScopeMap, z.null()])).default({}).describe('Every other field: to a label, to a scope, or ~ to leave it out'),
+    dates: z.object({ created: z.string().optional(), closed: z.string().optional() }).strict().default({}).describe('Date labels that keep when the ticket was opened and closed'),
+  })
+  .strict();
+
+export type Mapping = z.output<typeof MappingSchema>;
+
+/** A mapping file's text, checked. */
+export function parseMapping(text: string): Mapping {
+  let raw: unknown;
+  try {
+    raw = parse(text) ?? {};
+  } catch (err) {
+    throw badRequest(`the mapping is not YAML: ${(err as Error).message}`);
+  }
+  return checkMapping(raw);
+}
+
+export function checkMapping(raw: unknown): Mapping {
+  const m = MappingSchema.safeParse(raw);
+  if (!m.success) throw badRequest(`the mapping does not read: ${m.error.issues.map((i) => `${i.path.join('.') || 'the file'}: ${i.message}`).join('; ')}`);
+  return m.data;
+}
+
+/** Minutes in a period written as 30m, 4h, 1d, or 2w; a day is 8 hours and a week 5 days, as trackers count them. */
+export function minutesOf(text: string): number {
+  const m = /^\s*(\d+(?:\.\d+)?)\s*([mhdw])\s*$/i.exec(text);
+  if (!m) throw badRequest(`${text} is not a period; write 30m, 4h, 1d, or 2w`);
+  return Number(m[1]) * { m: 1, h: 60, d: 480, w: 2400 }[m[2]!.toLowerCase() as 'm' | 'h' | 'd' | 'w'];
+}
+
+/** What a mapping could not place, counted by what it is and its value: `state SHOP` Rollout 3. */
+export type Unmapped = Record<string, Record<string, number>>;
+
+export function addUnmapped(u: Unmapped, what: string, value: string, n = 1): void {
+  (u[what] ??= {})[value] = (u[what]![value] ?? 0) + n;
+}
+
+/** A ticket as the mapping places it, before the hub checks the kinds, people, and scopes it names. */
+export interface Placed {
+  readonly kind: string;
+  /** The state field's value, and the state it maps to, when it does. */
+  readonly from: string | undefined;
+  readonly state: string | undefined;
+  readonly owner: TicketPerson | undefined;
+  readonly holders: readonly TicketPerson[];
+  readonly labels: Readonly<Record<string, LabelValue>>;
+  /** The scope a field maps to, and the field and value it came from. */
+  readonly scope: { readonly id: string; readonly from: string } | undefined;
+}
+
+const first = (v: TicketValue | undefined): string | undefined => (v?.type === 'choice' ? v.values[0] : v?.type === 'text' ? v.value : undefined);
+
+/** The label value a field gives, or the reason it gives none. */
+function labelValue(map: z.output<typeof LabelMap>, v: TicketValue): LabelValue | { unmapped: string } {
+  if (v.type === 'period') {
+    if (map.sizes) {
+      const sizes = Object.entries(map.sizes).map(([choice, most]) => ({ choice, most: minutesOf(most) })).sort((a, b) => a.most - b.most);
+      return (sizes.find((s) => v.minutes <= s.most) ?? sizes[sizes.length - 1])?.choice ?? { unmapped: `${v.minutes}m` };
+    }
+    return v.minutes / { minutes: 1, hours: 60, days: 480 }[map.unit ?? 'hours'];
+  }
+  if (v.type === 'date') return v.date;
+  if (v.type === 'number') return v.value;
+  if (v.type === 'people') return { unmapped: 'a people field; name it as owner or holder' };
+  const text = v.type === 'choice' ? v.values.join(', ') : v.value;
+  if (!map.values) return text;
+  const choice = v.type === 'choice' ? v.values.map((x) => map.values![x]).find((x) => x !== undefined) : map.values[text];
+  return choice ?? { unmapped: text };
+}
+
+/** Places one ticket by the mapping, counting each value it cannot place in `u`. */
+export function placeTicket(m: Mapping, t: Ticket, kind: string, u: Unmapped): Placed {
+  const type = m.type ? first(t.fields[m.type]) : undefined;
+  const k = type !== undefined && m.kinds[type] !== undefined ? m.kinds[type]!.toUpperCase() : kind.toUpperCase();
+  if (m.type && type !== undefined && m.kinds[type] === undefined) addUnmapped(u, `${m.type} (went to ${kind.toUpperCase()})`, type);
+  const from = first(t.fields[m.state]);
+  const state = from !== undefined ? m.states[k]?.[from] : undefined;
+  if (from === undefined) addUnmapped(u, `state ${k}`, '(no value)');
+  else if (state === undefined) addUnmapped(u, `state ${k}`, from);
+  const people = (field: string | undefined): TicketPerson[] => {
+    const v = field ? t.fields[field] : undefined;
+    return v?.type === 'people' ? v.people : [];
+  };
+  const labels: Record<string, LabelValue> = {};
+  let scope: Placed['scope'];
+  const named = new Set([m.type, m.state, m.owner, m.holder].filter((x): x is string => x !== undefined));
+  for (const [field, v] of Object.entries(t.fields)) {
+    if (named.has(field)) continue;
+    if (!(field in m.labels)) {
+      addUnmapped(u, 'fields with no mapping', field);
+      continue;
+    }
+    const map = m.labels[field];
+    if (map === null || map === undefined) continue;
+    if ('scope' in map) {
+      const value = first(v);
+      const id = value !== undefined ? map.scope[value] : undefined;
+      if (id === undefined) addUnmapped(u, `${field} (scope)`, value ?? v.type);
+      else scope = { id, from: `${field} ${value}` };
+      continue;
+    }
+    const got = labelValue(map, v);
+    if (typeof got === 'object') addUnmapped(u, field, got.unmapped);
+    else labels[map.label] = got;
+  }
+  if (m.dates.created) labels[m.dates.created] = t.created.slice(0, 10);
+  if (m.dates.closed && t.resolved) labels[m.dates.closed] = t.resolved.slice(0, 10);
+  return { kind: k, from, state, owner: people(m.owner)[0], holders: people(m.holder), labels, scope };
+}
+
+/** The name a person goes by in the mapping's people: their login, else their email. */
+export const personKey = (p: TicketPerson): string => p.login ?? p.email ?? p.name ?? 'someone';
+
+/** The hub person or team a ticket person maps to: by login, then by email, then their own email; null when the mapping leaves them out. */
+export function mappedPerson(m: Mapping, p: TicketPerson): string | null | undefined {
+  if (p.system) return null;
+  for (const k of [p.login, p.email]) if (k !== undefined && k in m.people) return m.people[k] ?? null;
+  return p.email;
+}
+

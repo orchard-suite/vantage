@@ -11,6 +11,7 @@ import { z } from 'zod';
 import { ITEM_SEVERITIES, type ItemSeverity } from '@vantage/model';
 import type { Batch, BatchItem } from '../../batch.ts';
 import { HttpError, type Connector, type ConnectorContext } from '../../connector.ts';
+import { ticketItem } from '../../tickets.ts';
 import { githubSigner, githubSignIn, ONE_SIGN_IN, oneSignIn, type GithubPermissions } from './app.ts';
 
 const SeveritySchema = z.enum(ITEM_SEVERITIES);
@@ -19,7 +20,8 @@ export const GithubConfigSchema = z
   .object({
     url: z.string().url().default('https://api.github.com').describe('API base URL; a GitHub Enterprise server is https://host/api/v3'),
     ...githubSignIn,
-    repositories: z.array(z.string().regex(/^[^/\s]+\/[^/\s]+$/, 'owner/name')).min(1).describe('Repositories as owner/name'),
+    repositories: z.array(z.string().regex(/^[^/\s]+\/[^/\s]+$/, 'owner/name')).default([]).describe('Repositories as owner/name'),
+    tickets: z.array(z.string().regex(/^[^/\s]+\/[^/\s#]+#\d+$/, 'owner/name#n')).default([]).describe('Filled by the hub: the issues items name, as owner/name#n'),
     fact: z.string().min(1).default('repository').describe('The fact that names a repository on observed entities, as owner/name or its URL'),
     pulls: z.boolean().default(true).describe('Report open pull requests'),
     issues: z.boolean().default(true).describe('Report open issues'),
@@ -74,9 +76,29 @@ function itemOf(config: GithubConfig, repo: string, i: GithubIssue): BatchItem {
 /** What reading open issues and pull requests needs, and nothing more. */
 export const GITHUB_PERMISSIONS: GithubPermissions = { issues: 'read', pull_requests: 'read', metadata: 'read' };
 
+/** The issues items name that are still open, each read on its own; one GitHub lacks is a warning. */
+async function openTickets(ctx: ConnectorContext<GithubConfig>, base: string, signer: Awaited<ReturnType<typeof githubSigner>>): Promise<BatchItem[]> {
+  const items: BatchItem[] = [];
+  for (const key of ctx.config.tickets) {
+    const [repo, n] = key.split('#') as [string, string];
+    const url = `${base}/repos/${repo}/issues/${n}`;
+    const res = await ctx.fetch(url, { headers: await signer(repo), signal: ctx.signal });
+    if (res.status === 404 || res.status === 410) {
+      ctx.log.warn('github has no ticket', { ticket: key });
+      continue;
+    }
+    if (!res.ok) throw new HttpError(res.status, url, await res.text());
+    const i = (await res.json()) as GithubIssue & { state: string };
+    if (i.state === 'open') items.push(ticketItem(key, i.title, i.html_url, 'open', new Date(i.updated_at).toISOString()));
+  }
+  ctx.log.info('github tickets read', { tickets: ctx.config.tickets.length, open: items.length });
+  return items;
+}
+
 export const githubConnector: Connector<GithubConfig> = {
   id: 'github',
   configSchema: GithubConfigSchema,
+  readTickets: (config, keys) => ({ ...config, tickets: [...new Set([...config.tickets, ...keys.filter((k) => /^[^/\s]+\/[^/\s#]+#\d+$/.test(k))])] }),
   async *discover(ctx: ConnectorContext<GithubConfig>): AsyncIterable<Batch> {
     const { config, log } = ctx;
     const base = config.url.replace(/\/$/, '');
@@ -103,5 +125,6 @@ export const githubConnector: Connector<GithubConfig> = {
       log.info('github repository read', { repository: repo, pages, pulls: items.filter((i) => i.kind === 'pr').length, issues: items.filter((i) => i.kind === 'issue').length });
       yield { source: 'github', observed: ctx.now().toISOString(), partial: true, entities: [], relations: [], items };
     }
+    if (config.tickets.length) yield { source: 'github', observed: ctx.now().toISOString(), partial: true, entities: [], relations: [], items: await openTickets(ctx, base, signer) };
   },
 };

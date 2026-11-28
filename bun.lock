@@ -122,6 +122,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@modelcontextprotocol/sdk": "^1.32.2",
+        "@vantage/connectors": "workspace:*",
         "@vantage/model": "workspace:*",
         "@vantage/server": "workspace:*",
         "zod": "^4.6.7",
