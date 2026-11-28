@@ -8,9 +8,6 @@
  */
 import type { StateClass } from '@vantage/model';
 import type { Db } from '../db/db.ts';
-import type { AppContext } from '../context.ts';
-import type { Principal } from '../auth/principal.ts';
-import { reachOf, visibleWhere } from './access.ts';
 import { rootOf, type KindDef } from './kinds.ts';
 import type { ItemState } from './state.ts';
 
@@ -91,21 +88,4 @@ export function rollupText(r: Rollup): string {
   const risk = r.date === null ? '; it has no date, so nothing can be on track' : r.atRisk.length ? `; at risk: ${r.atRisk.slice(0, AT_RISK_MAX).map((x) => `${x.key} (${x.why})`).join(', ')}${r.atRisk.length > AT_RISK_MAX ? `, and ${r.atRisk.length - AT_RISK_MAX} more` : ''}` : '';
   const f = r.forecast ? `; forecast 50% by ${r.forecast.p50}, 85% by ${r.forecast.p85}${r.date && r.forecast.p85 > r.date ? `, which passes ${r.date}` : ''}` : '';
   return `${r.status}: ${total} item${total === 1 ? '' : 's'} toward it (${parts.join(', ')})${r.date ? `, due ${r.date}` : ''}${risk}${f}`;
-}
-
-/** A milestone as a timeline marks it. */
-export interface Marker {
-  readonly key: string;
-  readonly title: string;
-  readonly date: string;
-}
-
-/** The dated milestones the caller may see that items of this kind link toward. */
-export async function markersFor(ctx: AppContext, p: Principal, kindId: string): Promise<Marker[]> {
-  const vis = visibleWhere(await reachOf(ctx, p), 2);
-  return ctx.dbRead.query<Marker>(
-    `select distinct i.key, i.title, i.labels ->> 'date' as date from item_links l join items s on s.id = l.item_id join items i on i.id = l.target
-      where l.rel = 'toward' and s.kind_id = $1 and i.labels ->> 'date' ~ '^\\d{4}-\\d{2}-\\d{2}$' and ${vis.sql} order by 3, 1`,
-    [kindId, ...vis.params],
-  );
 }

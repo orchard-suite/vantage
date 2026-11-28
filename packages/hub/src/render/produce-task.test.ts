@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { renderPng } from '@vantage/render';
+import { ROADMAP_FIXTURE } from '@vantage/layout';
 import { SAMPLE_YAML } from '../testing.ts';
 import { produce, type ProduceInput } from './produce-task.ts';
 import { NO_RESOURCES } from './resources.ts';
@@ -19,5 +20,19 @@ describe('produce', () => {
     const out = await produce(input({ 'context.svg': enc.encode(box(100)), 'context.png': renderPng(box(100), { scale: 2 }).bytes }));
     expect(out.reused).toBe(1);
     expect(out.warnings).toEqual([]);
+  });
+
+  test('a roadmap exports as a picture of the items the hub read for its reader, and stays out of a pdf', async () => {
+    const yaml = 'title: Comet roadmap\nkind: { prefix: CMT, name: Comet slices, base: roadmap-item }\n';
+    const base = { ...input({}), yaml, views: ['roadmap'], roadmaps: { roadmap: ROADMAP_FIXTURE } };
+    const svg = await produce({ ...base, formats: ['svg'] });
+    expect(svg.files).toHaveLength(1);
+    const text = new TextDecoder().decode(svg.files[0]!.bytes);
+    expect(text).toContain('data-look="lanes"');
+    expect(text).toContain('Slice 9: The lab');
+    const pdf = await produce({ ...base, formats: ['pdf'] });
+    expect(pdf.warnings).toContain('roadmap roadmap left out of the pdf: export it as an svg or a png');
+    const none = await produce({ ...base, formats: ['svg'], roadmaps: {} });
+    expect(none.files).toEqual([]);
   });
 });

@@ -18,8 +18,8 @@ const WEEK = 7;
 /** A span longer than this many days ticks by month, not by week. */
 const WEEKLY_MAX_DAYS = 120;
 
-/** The first and last day on the scale: the recent past the items reach, to the furthest forecast or promise. */
-function window(data: RoadmapData): { start: number; end: number } {
+/** The first and last day on the scale, as day numbers: the recent past the items reach, to the furthest forecast or promise. */
+export function roadmapWindow(data: RoadmapData): { start: number; end: number } {
   const today = dayNumber(data.today);
   const floor = today - TL.reach;
   const recent = today - TL.history;
@@ -31,13 +31,13 @@ function window(data: RoadmapData): { start: number; end: number } {
 }
 
 /** Whether an item has a place on the scale: open, or finished inside it. */
-function onScale(i: RoadmapItem, start: number): boolean {
+export function onScale(i: RoadmapItem, start: number): boolean {
   if (isOpen(i)) return true;
   return i.class === 'done' && i.ended !== undefined && dayNumber(i.ended) >= start;
 }
 
 export function layoutTimeline(data: RoadmapData): RoadmapLayout {
-  const { start, end } = window(data);
+  const { start, end } = roadmapWindow(data);
   const x0 = R.pad + TL.label;
   const perDay = TL.chart / (end - start);
   const X = (day: string | number): number => x0 + ((typeof day === 'number' ? day : dayNumber(day)) - start) * perDay;

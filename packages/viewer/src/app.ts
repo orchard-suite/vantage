@@ -1,6 +1,6 @@
 /** The viewer: the view list, the header, the stage with its inspector and story card, present mode. */
 import { drawingNote, firstStepRect, firstView, pickerOrder, withPicture, type Bundle, type BundleBox, type BundleView, type ViewerContext } from './bundle.ts';
-import { RoadmapStage } from './roadmap.ts';
+import { RoadmapPane } from './roadmap-pane.ts';
 import { PanZoom } from './panzoom.ts';
 import { ZOOM_STEP } from './wheel.ts';
 import { Highlighter } from './highlight.ts';
@@ -91,8 +91,8 @@ export class App {
   onSeat: (() => void) | undefined;
   /** Fires after any walkthrough or path step renders, from a click, a key, or `stepTo`; voice walkthroughs follow it. */
   onStep: (() => void) | undefined;
-  /** Draws a roadmap view from its items; the hub connects it to a reader (VAN-3036). */
-  readonly roadmap: RoadmapStage;
+  /** Shows a roadmap view as its own page in place of the canvas (VAN-3036). */
+  readonly roadmap: RoadmapPane;
 
   constructor(private bundle: Bundle, mount: HTMLElement, engine: EngineSource | undefined) {
     this.shaper = new Reshaper(bundle, engine);
@@ -147,7 +147,8 @@ export class App {
     area.append(this.header.card, this.header.toolbar);
     this.empty = h('div', 'v-empty');
     area.appendChild(this.empty);
-    this.roadmap = new RoadmapStage({ stage: this.stage, theme: () => this.bundle.theme, current: () => this.current, put: (v, pic, keep) => v === this.current && this.mount(withPicture(v, pic), this.drawn, keep), notice: (t) => this.empty.classList.toggle('show', t !== undefined) && this.empty.replaceChildren(icon('info', 28), h('p', undefined, t)) });
+    this.roadmap = new RoadmapPane(this.root, bundle.hub);
+    area.appendChild(this.roadmap.el);
     this.panel = h('aside', 'v-panel');
     this.panel.setAttribute('aria-label', 'Details');
     area.appendChild(this.panel);

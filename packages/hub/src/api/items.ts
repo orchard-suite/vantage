@@ -30,6 +30,9 @@ import { erase, loadKind } from '../tracking/admin.ts';
 import { maybe } from '../db/db.ts';
 import type { KindDef } from '../tracking/kinds.ts';
 
+/** A field set only when it has a value, so a query leaves out what it was not asked. */
+const opt = <T,>(v: T | undefined, k: string): Record<string, T> => (v === undefined || v === '' ? {} : { [k]: v });
+
 const Labels = z.record(z.string(), z.union([z.string(), z.number(), z.null()]));
 const BodyEdit = z.object({ old: z.string().min(1), new: z.string() }).strict();
 // A place puts an item in order among its kind in its horizon; with labels.horizon in the same put it moves to another.
@@ -148,8 +151,13 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     return c.json({ kind: kind.definition, counts });
   });
 
-  reg.add({ method: 'get', path: '/kinds/:prefix/roadmap', summary: "A roadmap view's items as the reader may see them (VAN-3036): lanes, each item's parts, waits, proof age, dates and their source, forecast, and the milestone's critical chain; toward names a milestone", tag: 'items', params: ['prefix'], query: ['toward'], auth: 'viewer' });
-  app.get('/kinds/:prefix/roadmap', async (c) => c.json(await roadmapOf(ctx, principal(c), c.req.param('prefix'), { toward: c.req.query('toward') })));
+  reg.add({ method: 'get', path: '/kinds/:prefix/roadmap', summary: "A roadmap view's items as the reader may see them (VAN-3036): lanes, each item's parts, waits, proof age, dates and their source, forecast, and the milestone's critical chain; toward names a milestone", tag: 'items', params: ['prefix'], query: ['toward', 'state', 'owner', 'holder', 'scope', 'label', 'due'], auth: 'viewer' });
+  app.get('/kinds/:prefix/roadmap', async (c) => {
+    const q = c.req.query();
+    const label = q['label'] && /^[a-z][a-z0-9_]*:.+$/.test(q['label']) ? q['label'] : undefined;
+    const due = q['due'] && (DUE_FILTERS as readonly string[]).includes(q['due']) ? (q['due'] as DueFilter) : undefined;
+    return c.json(await roadmapOf(ctx, principal(c), c.req.param('prefix'), { ...opt(q['toward'], 'toward'), ...opt(q['state'], 'state'), ...opt(q['owner'], 'owner'), ...opt(q['holder'], 'holder'), ...opt(q['scope'], 'scope'), ...(label ? { labels: { [label.slice(0, label.indexOf(':'))]: label.slice(label.indexOf(':') + 1) } } : {}), ...(due ? { due } : {}) }));
+  });
 
   reg.add({ method: 'get', path: '/items/:item/moves', summary: 'describe: the moves open to the caller on one item now, and what each needs', tag: 'items', params: ['item'], auth: 'viewer' });
   app.get('/items/:item/moves', async (c) => {
@@ -287,7 +295,6 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     const due = c.req.query('due');
     if (due !== undefined && !(DUE_FILTERS as readonly string[]).includes(due)) throw badRequest(`due is ${DUE_FILTERS.join(' or ')}`);
     const kind = c.req.query('kind');
-    const opt = <T,>(v: T | undefined, k: string) => (v === undefined || v === '' ? {} : { [k]: v });
     const r = await find(ctx, p, {
       ...(kind ? { kinds: kind.split(',') } : {}),
       ...opt(c.req.query('state'), 'state'),

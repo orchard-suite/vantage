@@ -1065,21 +1065,32 @@ every month beyond.
 
 ### Roadmap view
 
-A kind's items drawn live, for people (VAN-3036). The view holds no item:
-each time it is read, the hub answers the items the reader may see, and the
-viewer draws them. A reader flips between three looks of the same items:
+A kind's items, live, for people (VAN-3036). The view holds no item: each
+time it is read, the hub answers the items the reader may see. On screen a
+roadmap is a page of its own, not a picture on the diagram canvas: it
+scrolls, its text keeps its size, and its bar (the look, the timeline's
+scale, how fresh it is) stays pinned. The same surface is the Work tab's
+Roadmap, narrowed by the tab's filters. A reader flips between three looks
+of the same items:
 
 - `lanes`: a column per horizon (or per state class when the kind has no
   horizon), open items as cards in their place, done and parked folded
-  into a shelf. A card shows its state, parts done, proof age, and
-  forecast; clicking it lists its parts.
-- `timeline`: a row per item. Before today a bar runs from when it began
-  to when its proof landed (a closed ticket counts; an attested day is
-  drawn hollow). After today a band runs from its 50% to its 85% forecast.
-  `start` and `end`, when a person set them, draw as a thin plan track.
-  The milestone stands at its date, red when its chain's 85% passes it.
+  into a shelf. A card shows its state, parts done, proof age, owner, due,
+  and forecast. On a phone one lane shows at a time, swiped between. A
+  person who writes the workspace drags a card to its place or horizon.
+- `timeline`: a row per item, its name pinned at the left and the dates on
+  top, at a week, month, or quarter scale. Before today a bar runs from
+  when it began to when its proof landed (a closed ticket counts; an
+  attested day is drawn hollow). After today a band runs from its 50% to
+  its 85% forecast. The plan, `start` and `end` or a parent's span over
+  its parts, draws as a thin track. The milestone stands at its date, red
+  when its chain's 85% passes it.
 - `path`: the open items by what they wait on, left to right, to the
-  milestone, with the critical chain bright and every other item's slack.
+  milestone, with the critical chain bright and every other item's slack;
+  on a phone, numbered steps.
+
+Tapping an item opens a sheet with its parts, proof, dates, forecast, and
+what it waits on; a writer moves it up, down, or to another horizon there.
 
 ```yaml
   - id: plan
@@ -1095,8 +1106,11 @@ A document that defines a kind and has no views gets one roadmap view,
 way, or in the first lane, with no proof for seven days fades and says how
 long it has been quiet; an item that waits on an answer says so; an item
 whose 85% forecast passes its `promised` day reads late. An agent never
-reads the picture: read the kind as rows. The CLI draws one from a file of
-items as the hub answers them (`GET /api/v1/kinds/<PREFIX>/roadmap`):
+reads the roadmap: read the kind as rows. An export draws a roadmap view as
+an SVG or a PNG of the items its reader may see; a PDF, draw.io, or Visio
+file leaves it out, and so does a scheduled publication, which has no
+reader. The CLI draws one from a file of items as the hub answers them
+(`GET /api/v1/kinds/<PREFIX>/roadmap`, which takes the list's filters):
 `vantage render plan.yaml --view plan --items items.json --look path`.
 
 ### Entity and class diagrams
@@ -2141,9 +2155,9 @@ views: []
   `retires` with `workspace/document#box-id`. The viewer draws a box still
   to be added as a dashed ghost and one still to be retired hatched, and a
   switch shows the system today or after a horizon.
-- People see a kind's items on its document, drawn live as a roadmap in
-  lanes, a timeline, or a path (see Roadmap view), and as a board on the
-  workspace's Work tab, `/w/<workspace>?tab=work&kind=PLAN`.
+- People see a kind's items on its document as a roadmap in lanes, a
+  timeline, or a path (see Roadmap view), and on the workspace's Work tab,
+  `/w/<workspace>?tab=work&kind=PLAN`, as the same roadmap or a list.
 - Read a roadmap as rows: `vantage_outline PLAN#now` (a state, a class, or
   a label choice narrows it). Move one item's horizon with a patch of
   `horizon: now`, and its order inside the horizon with `place`.

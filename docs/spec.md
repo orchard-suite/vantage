@@ -1165,14 +1165,16 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   refused. A parent's span is worked out from its parts and never stored.
   A milestone is a dated item that items of any kind link toward; it ships
   when they all have, and its card rolls them up with the items at risk
-  of its date. Board, timeline, and table views read the same items; the
-  timeline draws bars, points, and milestone markers. A `roadmap` view
-  draws a kind's items on a document, live and never stored, in three
-  looks the reader flips between: lanes by horizon, a timeline of proof
-  behind today and forecast bands ahead, and a path by what each item
-  waits on to its milestone; a document that defines a kind and has no
-  views gets one, and an open roadmap redraws when the kind's items move
-  (VAN-3036). The hub works out each
+  of its date. The roadmap and the list read the same items. A `roadmap` view
+  shows a kind's items, live and never stored, as a page of its own, not
+  a picture on the diagram canvas: a pinned bar, native scrolling, and
+  three looks the reader flips between, lanes by horizon, a timeline of
+  proof behind today and forecast bands ahead with names and dates
+  pinned, and a path by what each item waits on to its milestone. The
+  Work tab's roadmap is the same surface, so a kind reads the same
+  everywhere, and the tab keeps its list. A document that defines a kind
+  and has no views gets one, an open roadmap redraws when the kind's
+  items move, and an export draws it as a picture (VAN-3036). The hub works out each
   item's state from its proof and shows the proof's age; no surface takes
   a typed status. Planned boxes draw on the real views, and a view can
   show today or after a horizon. Outside trackers are read through

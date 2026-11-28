@@ -22,7 +22,13 @@
       "prefix"
     ],
     "query": [
-      "toward"
+      "toward",
+      "state",
+      "owner",
+      "holder",
+      "scope",
+      "label",
+      "due"
     ],
     "body": []
   },

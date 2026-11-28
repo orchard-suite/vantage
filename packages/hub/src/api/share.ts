@@ -71,7 +71,7 @@ export function shareRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     const stamp = { title: document.name, version: version.id, publishedAt: new Date().toISOString() };
     let artifacts: readonly Artifact[];
     try {
-      artifacts = await hubProducer(ctx, { document, version, stamp, onWarning: (m) => warnings.push(m) })({ publication, stamp });
+      artifacts = await hubProducer(ctx, { document, version, stamp, reader: p, onWarning: (m) => warnings.push(m) })({ publication, stamp });
     } catch (err) {
       throw new HttpError(422, (err as Error).message);
     }

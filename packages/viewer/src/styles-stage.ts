@@ -8,6 +8,10 @@ export const STAGE_STYLES = `
 @keyframes v-fade{from{opacity:0}}
 
 .v-area{flex:1;position:relative;overflow:clip;min-height:0}
+.v-rm-pane{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;background:var(--bg)}
+.v-rm-pane[hidden]{display:none}
+.v-roadmap .v-canvas,.v-roadmap .v-viewcard,.v-roadmap .v-toolbar,.v-roadmap .v-minimap{display:none}
+.v-rm-guest{margin:auto;color:var(--muted)}
 .v-canvas{position:absolute;inset:0;cursor:grab;touch-action:none;overflow:clip;overscroll-behavior:none}
 /* The head and foot bands: the drawing and its prose pass under the view card and end above the story card and toolbar, instead of showing through round them. */
 .v-area::before{content:'';position:absolute;left:0;right:0;top:0;height:var(--head,0px);background:linear-gradient(to top,transparent,var(--bg) 20px);pointer-events:none;z-index:2}

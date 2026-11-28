@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { dayOf } from '../day.ts';
+import { roadmapOf } from './roadmap-view.ts';
 import { testApp } from '../testing.ts';
 import { DEFAULT_ORG } from '../auth/authenticate.ts';
 import { agent } from '../mcp/testing.ts';
@@ -115,25 +115,31 @@ describe('items keep an order inside a horizon', () => {
     const wsId = (await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [ws.slug]))[0]!.id;
     await t.ctx.db.query("insert into grants (id, org_id, workspace_id, role, subject_kind, subject_id) values ('g1', $1, $2, 'viewer', 'user', $3)", [DEFAULT_ORG, wsId, viewer.principal.userId]);
     expect((await refused(put(t.ctx, viewer.principal, { item: 'RM-1', place: 'first' }, 'v1'))).status).toBe(403);
+    // The roadmap answers the items in their place, and says who may move them; only a writer's cards are picked.
     const seen = await (await t.app.request(`/w/${ws.slug}?tab=work&kind=RM`, { headers: viewer.headers })).text();
-    expect(seen).not.toContain('draggable="true"');
+    expect(seen).toContain('class="rm-mount"');
+    expect(seen).not.toContain('data-pick');
+    expect((await roadmapOf(t.ctx, viewer.principal, 'RM')).author).toBe(false);
     const mine = await (await t.app.request(`/w/${ws.slug}?tab=work&kind=RM`, { headers: me.headers })).text();
-    expect(mine).toContain('<div class="work-board" data-api="/api/v1/items">');
-    expect(mine).toContain('data-key="RM-2" draggable="true"');
-    expect(mine).toContain('aria-label="Move RM-1 down" disabled');
-    expect(mine.indexOf('data-key="RM-2"')).toBeLessThan(mine.indexOf('data-key="RM-1"'));
+    expect(mine).toContain('data-pick="1"');
+    const read = await roadmapOf(t.ctx, me.principal, 'RM');
+    expect(read.author).toBe(true);
+    expect(read.items.map((i) => i.key)).toEqual(['RM-2', 'RM-1']);
   });
 
-  test('a roadmap opens on its board, and its List chip and filter form keep the list', async () => {
+  test('a roadmap opens on its roadmap, and its List chip and filter form keep the list', async () => {
     const { t, p, ws, me } = await seeded();
     await put(t.ctx, p, { kind: 'RM', title: 'The cache ships', labels: { horizon: 'now' } }, 'l1');
     const page = async (q: string): Promise<string> => (await t.app.request(`/w/${ws.slug}?tab=work&kind=RM${q}`, { headers: me.headers })).text();
     const board = await page('');
-    expect(board).toContain('class="work-board"');
+    expect(board).toContain('class="rm-mount"');
+    // A link made to the old board or timeline opens the roadmap on that look.
+    expect(await page('&look=board')).toContain('data-look="lanes"');
+    expect(await page('&look=timeline')).toContain('data-look="timeline"');
     const href = board.match(/href="([^"]*look=list[^"]*)"/)?.[1]?.replaceAll('&amp;', '&');
     expect(href).toBeDefined();
     const list = await (await t.app.request(href!, { headers: me.headers })).text();
-    expect(list).not.toContain('class="work-board"');
+    expect(list).not.toContain('class="rm-mount"');
     expect(list).toContain('class="rows"');
     expect(list).toContain('<input type="hidden" name="look" value="list">');
   });
@@ -150,7 +156,7 @@ describe('an item has a start and an end', () => {
 
   test('a parent spans its parts, earliest start to latest end, and its own labels stay its own', async () => {
     const s = await seeded();
-    const { t, p, ws, me } = s;
+    const { t, p, me } = s;
     await put(t.ctx, p, { kind: 'RM', title: 'The cache ships' }, 'r1');
     await put(t.ctx, p, { kind: 'RM', title: 'Build it', parent: 'RM-1', labels: { start: '2026-01-05', end: '2026-02-01' } }, 'r2');
     await put(t.ctx, p, { kind: 'RM', title: 'Roll it out', parent: 'RM-1', labels: { start: '2026-01-20', end: '2026-02-20' } }, 'r3');
@@ -166,11 +172,11 @@ describe('an item has a start and an end', () => {
     expect(text).toContain('span: 2026-01-05 to 2026-03-01, from 3 parts');
     // The text read back writes nothing: the span is the hub's, not a field the item holds.
     expect(await hub.call('vantage_write', { writes: [{ address: 'RM-1', text: text.slice(text.indexOf('---')) }] })).toContain('unchanged');
-    const tl = await (await t.app.request(`/w/${ws.slug}?tab=work&kind=RM&look=timeline`, { headers: me.headers })).text();
-    expect(tl).toContain('class="work-bar parts"');
-    expect(tl).toContain('2026-01-05 to 2026-03-01, from its parts');
-    expect(tl).toContain('2026-01-05 to 2026-02-01</time>');
-    expect(tl).toMatch(/<span class="work-pt" style="--at:[\d.]+%"><\/span><\/span><span class="pill ">Planned<\/span><time>2026-02-10<\/time>/);
+    // The roadmap's timeline draws the plan: a parent over its parts' span, a part on its own dates, a promise on its day.
+    const items = new Map((await roadmapOf(t.ctx, p, 'RM')).items.map((i) => [i.key, i]));
+    expect(items.get('RM-1')?.planned).toEqual({ start: '2026-01-05', end: '2026-03-01' });
+    expect(items.get('RM-2')?.planned).toEqual({ start: '2026-01-05', end: '2026-02-01' });
+    expect(items.get('RM-5')?.promised).toBe('2026-02-10');
   });
 
   test('a kind registered before its base gained start and end is laid over the base again after the migrations', async () => {
@@ -211,9 +217,9 @@ describe('a milestone gathers items to one date', () => {
     expect((await card(s, 'RMM-1')).milestone?.status).toBe('on track');
   });
 
-  test('a milestone ships when every item toward it has shipped, and the timeline marks it at its date', async () => {
+  test('a milestone ships when every item toward it has shipped, and the roadmap ends at it', async () => {
     const s = await seeded();
-    const { t, p, ws, me } = s;
+    const { t, p } = s;
     await put(t.ctx, p, { kind: 'RMM', title: 'Checkout is live', labels: { date: '2026-03-01' } }, 'm1');
     await put(t.ctx, p, { kind: 'SW', title: 'Pay page' }, 'w1');
     await put(t.ctx, p, { kind: 'SW', title: 'Receipts' }, 'w2');
@@ -230,10 +236,8 @@ describe('a milestone gathers items to one date', () => {
     expect((await card(s, 'RMM-1')).milestone?.status).toBe('done');
     await put(t.ctx, p, { kind: 'RM', title: 'Checkout outcome', labels: { start: '2026-01-10', end: '2026-02-20' } }, 'r1');
     await link(t.ctx, p, 'RM-1', { rel: 'toward', target: 'RMM-1' }, 'l3');
-    const tl = await (await t.app.request(`/w/${ws.slug}?tab=work&kind=RM&look=timeline`, { headers: me.headers })).text();
-    expect(tl).toContain('title="RMM-1 Checkout is live, due 2026-03-01"');
-    // The milestone's date is the last plan date; RM-1's forecast, from the work done today, runs the scale on to today.
-    expect(tl).toMatch(/class="work-ms-line" style="--at:\d+\.\d{2}%"/);
-    expect(tl).toContain(`title="Forecast: 50% by ${dayOf()}`);
+    // New work toward it opens the milestone again, and the roadmap ends at it, at its date.
+    expect(await state()).toBe('building');
+    expect((await roadmapOf(t.ctx, p, 'RM')).milestone).toMatchObject({ key: 'RMM-1', title: 'Checkout is live', date: '2026-03-01', toward: ['RM-1'] });
   });
 });
