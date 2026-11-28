@@ -50,7 +50,7 @@ export function withPolicy(html: string): string {
 }
 
 /** The slide and its files in a fresh folder, and the Chromium arguments that draw it to `out` there. */
-function prepare(slide: HtmlSlide): { dir: string; out: string; args: string[] } {
+function prepare(slide: HtmlSlide): { dir: string; out: string; args: string[]; env: NodeJS.ProcessEnv } {
   const dir = mkdtempSync(join(tmpdir(), 'vantage-slide-'));
   const page = join(dir, 'page');
   mkdirSync(page);
@@ -82,12 +82,16 @@ function prepare(slide: HtmlSlide): { dir: string; out: string; args: string[] }
     '--disable-crash-reporter',
     '--disable-breakpad',
     `--user-data-dir=${join(dir, 'profile')}`,
+    // Its crash folder named outright: without one Chromium's crash handler starts with no database and takes the browser down.
+    `--crash-dumps-dir=${join(dir, 'crash')}`,
     `--window-size=${slide.width},${slide.height}`,
     `--force-device-scale-factor=${slide.scale}`,
     `--screenshot=${out}`,
     `file://${join(page, at)}`,
   ];
-  return { dir, out, args };
+  // Everything Chromium writes goes in the draw's own folder: a pod's home may be read-only or not a folder at all.
+  const env = { ...process.env, HOME: dir, XDG_CONFIG_HOME: join(dir, 'config'), XDG_CACHE_HOME: join(dir, 'cache') };
+  return { dir, out, args, env };
 }
 
 /** The picture Chromium left, or why there is none: how it ended, and the last of what it said. */
@@ -102,10 +106,10 @@ const ERR_LINES = 12;
 
 /** Draws one slide to a PNG. */
 export async function drawHtml(slide: HtmlSlide, chrome: string): Promise<Uint8Array<ArrayBuffer>> {
-  const { dir, out, args } = prepare(slide);
+  const { dir, out, args, env } = prepare(slide);
   try {
     const { code, signal, timedOut, err } = await new Promise<{ code: number | null; signal: string | null; timedOut: boolean; err: string }>((resolve, reject) => {
-      const child = spawn(chrome, args, { stdio: ['ignore', 'ignore', 'pipe'] });
+      const child = spawn(chrome, args, { stdio: ['ignore', 'ignore', 'pipe'], env });
       let err = '';
       let timedOut = false;
       child.stderr.on('data', (d: Buffer) => (err = (err + d.toString()).slice(-6000)));
@@ -121,9 +125,9 @@ export async function drawHtml(slide: HtmlSlide, chrome: string): Promise<Uint8A
 
 /** Draws one slide to a PNG and waits for it: for a command line that draws as it goes. */
 export function drawHtmlSync(slide: HtmlSlide, chrome: string): Uint8Array<ArrayBuffer> {
-  const { dir, out, args } = prepare(slide);
+  const { dir, out, args, env } = prepare(slide);
   try {
-    const r = spawnSync(chrome, args, { stdio: ['ignore', 'ignore', 'pipe'], timeout: DRAW_TIMEOUT_MS, killSignal: 'SIGKILL' });
+    const r = spawnSync(chrome, args, { stdio: ['ignore', 'ignore', 'pipe'], env, timeout: DRAW_TIMEOUT_MS, killSignal: 'SIGKILL' });
     return result(out, r.signal === 'SIGKILL', r.status, r.signal, r.stderr?.toString() ?? '');
   } finally {
     rmSync(dir, { recursive: true, force: true });
