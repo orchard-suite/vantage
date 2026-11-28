@@ -338,6 +338,20 @@ export const DeckViewSchema = viewBase
   })
   .strict();
 
+/** How a roadmap view draws its items: by horizon, on dates, or by what each waits on (VAN-3036). */
+export const ROADMAP_LOOKS = ['lanes', 'timeline', 'path'] as const;
+export type RoadmapLook = (typeof ROADMAP_LOOKS)[number];
+
+/** A roadmap: a kind's items, drawn from the hub each time it is read, never held in the file (VAN-3036). */
+export const RoadmapViewSchema = viewBase
+  .extend({
+    kind: z.literal('roadmap'),
+    of: z.string().regex(/^[A-Z][A-Z0-9]{1,11}$/, 'a kind prefix').optional().describe("The kind whose items it draws, by prefix; by default the kind this document defines"),
+    look: z.enum(ROADMAP_LOOKS).optional().describe('Where the view opens: lanes (by horizon), timeline (on dates from proof and forecast), or path (by what each item waits on); the reader flips between them. Default lanes'),
+    toward: z.string().regex(/^[A-Z][A-Z0-9]{1,11}-[0-9]+$/, 'an item key').optional().describe('A milestone, by key: the path look ends at it and the timeline marks it'),
+  })
+  .strict();
+
 /** The four classes every state falls in, so a roadmap, a list, or a report reads any kind the same way. */
 export const STATE_CLASSES = ['not-started', 'in-progress', 'done', 'parked'] as const;
 export type StateClass = (typeof STATE_CLASSES)[number];
@@ -388,6 +402,7 @@ export const ViewSchema = z.discriminatedUnion('kind', [
   DocViewSchema,
   DeckViewSchema,
   LifecycleViewSchema,
+  RoadmapViewSchema,
 ]);
 
 export const LABEL_TYPES = ['text', 'number', 'money', 'date', 'choice'] as const;
@@ -490,6 +505,7 @@ export type PageView = z.output<typeof PageViewSchema>;
 export type TimelineView = z.output<typeof TimelineViewSchema>;
 export type DocView = z.output<typeof DocViewSchema>;
 export type DeckView = z.output<typeof DeckViewSchema>;
+export type RoadmapView = z.output<typeof RoadmapViewSchema>;
 export type TimelineItem = z.output<typeof TimelineItemSchema>;
 export type SequenceStep = SequenceStepOutput;
 export type Arrangement = z.output<typeof ArrangementSchema>;

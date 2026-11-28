@@ -90,6 +90,32 @@ describe('roadmap items work out their state from proof', () => {
     expect(await stateOf(s, 'PLAN-1')).toBe('shipped');
   });
 
+  test('3038: report done may carry the day the work was done, never later than today; it reads as attested until proof moves the item', async () => {
+    const s = await seeded();
+    const { t, p } = s;
+    await put(t.ctx, p, { kind: 'PLAN', title: 'Done before the hub' }, 'r1');
+    await put(t.ctx, p, { kind: 'PLAN', title: 'Dropped' }, 'r2');
+    const refused = (to: string, on: string, key: string, item = 'PLAN-1') => move(t.ctx, p, item, { to, note: 'a note', on }, key).then(() => '', (e: Error) => e.message);
+    expect(await refused('reported', '2999-01-01', 'm1')).toContain('is after today');
+    expect(await refused('reported', '2026-02-30', 'm2')).toContain('is not a day');
+    expect(await refused('dropped', '2026-01-05', 'm3', 'PLAN-2')).toContain('drop takes no day (on)');
+    const line = await move(t.ctx, p, 'PLAN-1', { to: 'reported', note: 'shipped in March', on: '2026-03-02' }, 'm4');
+    expect(line.line).toContain('done on 2026-03-02, attested');
+    const item = (await findItem(t.ctx, p, 'PLAN-1')).item;
+    expect([item.state, item.attested, item.began]).toEqual(['reported', '2026-03-02', item.stateSince]);
+    const [card] = await get(t.ctx, p, ['PLAN-1']);
+    expect(card && 'card' in card ? [card.card.attested, card.card.proof] : []).toEqual(['2026-03-02', expect.stringContaining('; done on 2026-03-02, attested')]);
+    expect(await kindOutline(t.ctx, p, 'PLAN', undefined)).toContain('PLAN-1  reported  Done before the hub  done on 2026-03-02, attested');
+    // Proof that lands moves it on, and the attested day goes with the state it came with.
+    await put(t.ctx, p, { kind: 'SW', title: 'The work after all' }, 'w1');
+    await link(t.ctx, p, 'PLAN-1', { rel: 'proof', target: 'SW-1' }, 'l1');
+    await hold(t.ctx, p, 'SW-1', 'me', 'h1');
+    await move(t.ctx, p, 'SW-1', { to: 'doing' }, 'm5');
+    await move(t.ctx, p, 'SW-1', { to: 'done' }, 'm6');
+    const shipped = (await findItem(t.ctx, p, 'PLAN-1')).item;
+    expect([shipped.state, shipped.attested]).toEqual(['shipped', null]);
+  });
+
   test('a box named as proof ships the item when a connector sees its real thing, and a box bound to nothing is never proof', async () => {
     const s = await seeded();
     const { t, p, ws } = s;

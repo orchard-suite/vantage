@@ -8,7 +8,7 @@
  * in the composer mentions a person; reactions on the selected box and the
  * view's most flagged boxes sit under the composer.
  */
-import type { ViewerContext } from './app.ts';
+import type { ViewerContext } from './bundle.ts';
 import { button, h } from './dom.ts';
 import { ago, type HubComment, type HubPerson } from './hub.ts';
 import type { Picker } from './pick.ts';

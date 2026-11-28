@@ -17,6 +17,17 @@
   },
   {
     "method": "get",
+    "path": "/kinds/:prefix/roadmap",
+    "params": [
+      "prefix"
+    ],
+    "query": [
+      "toward"
+    ],
+    "body": []
+  },
+  {
+    "method": "get",
     "path": "/items/:item/moves",
     "params": [
       "item"
@@ -83,6 +94,7 @@
       "to",
       "note",
       "revision",
+      "on",
       "ask",
       "accept"
     ]

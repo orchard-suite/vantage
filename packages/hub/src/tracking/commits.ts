@@ -8,11 +8,11 @@
  * the people each move names are told once it commits.
  */
 import type { Changes } from '@vantage/connectors';
-import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { membersOf, namedBy } from './gate.ts';
 import type { KindRow } from './kinds.ts';
 import { append, HUB, lockFeed, stateById } from './store.ts';
+import type { ItemState } from './state.ts';
 import type { AppContext } from '../context.ts';
 import type { Appended } from './notify-items.ts';
 import { commitPrefix, commitTarget, type CommitProof } from './commit-target.ts';
@@ -28,7 +28,6 @@ export interface CommitLinks {
 }
 
 export async function linkCommits(ctx: AppContext, orgId: string, changes: readonly Changes[], observed: string): Promise<CommitLinks> {
-  const db = ctx.db;
   const wanted = new Map<string, CommitProof[]>();
   for (const c of changes) {
     for (const commit of c.commits) {
@@ -40,31 +39,52 @@ export async function linkCommits(ctx: AppContext, orgId: string, changes: reado
     }
   }
   if (!wanted.size) return { linked: [], unknown: [], moved: [] };
-  const found = new Map((await db.query<{ id: string; key: string }>('select id, key from items where org_id = $1 and key = any($2::text[])', [orgId, [...wanted.keys()]])).map((r) => [r.key, r.id]));
+  const found = new Map((await ctx.db.query<{ id: string; key: string }>('select id, key from items where org_id = $1 and key = any($2::text[])', [orgId, [...wanted.keys()]])).map((r) => [r.key, r.id]));
   const unknown = [...wanted].filter(([key]) => !found.has(key)).flatMap(([key, list]) => list.map((c) => `commit ${c.repository}@${c.sha.slice(0, 8)} names ${key}, which no item has`));
+  const proofs = new Map([...found].map(([key, id]) => [id, wanted.get(key)!]));
+  const out = await proveItems(ctx, orgId, proofs);
+  return { ...out, unknown };
+}
+
+/** A line the hub notes on an item, by its id. */
+export interface HubNote {
+  readonly itemId: string;
+  readonly text: string;
+}
+
+/**
+ * Links each item to its commits as proof, once, and notes on items what
+ * the hub has to say about a commit it would not link, in one transaction.
+ * A commit read again is linked already: its target starts the same
+ * whatever time it carries. What the new proof moves is worked out again
+ * in the same transaction, and the people each move names are told.
+ */
+export async function proveItems(ctx: AppContext, orgId: string, proofs: ReadonlyMap<string, readonly CommitProof[]>, notes: readonly HubNote[] = []): Promise<{ linked: string[]; moved: string[] }> {
   const told: Appended[] = [];
-  const out = await db.transaction(async (tx) => {
+  const out = await ctx.db.transaction(async (tx) => {
     await lockFeed(tx, orgId);
     const linked: string[] = [];
     const touched: string[] = [];
-    for (const [key, id] of found) {
+    const ids = [...new Set([...proofs.keys(), ...notes.map((n) => n.itemId)])];
+    for (const id of ids) {
       let s = await stateById(tx, id, true);
       if (!s) continue;
       const kind = await maybe<KindRow>(tx, 'select * from item_kinds where id = $1', [s.kindId]);
       if (!kind) continue;
       const members = await membersOf(tx, orgId, kind.definition);
-      for (const c of wanted.get(key)!) {
-        // A commit the connector reads again is linked already: its target starts the same whatever time it carries.
+      const named = (x: ItemState): ReturnType<typeof namedBy> => namedBy(kind.definition, x, members);
+      for (const c of proofs.get(id) ?? []) {
         const prefix = commitPrefix(c.repository, c.sha);
         if (s.links.some((l) => l.rel === 'proof' && l.target.startsWith(prefix))) continue;
         const line = `${s.key} has commit ${c.repository}@${c.sha.slice(0, 8)} as proof`;
-        s = await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'linked', rel: 'proof', target: commitTarget(c) }, actor: HUB, key: undefined, answer: line, named: (x) => namedBy(kind.definition, x, members) });
+        s = await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'linked', rel: 'proof', target: commitTarget(c) }, actor: HUB, key: undefined, answer: line, named });
         linked.push(line);
         if (!touched.includes(id)) touched.push(id);
       }
+      for (const n of notes.filter((x) => x.itemId === id)) s = await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'noted', text: n.text }, actor: HUB, key: undefined, answer: `noted on ${s.key}`, named });
     }
     const moved = touched.length ? await rework(tx, orgId, [...touched, ...(await dependents(tx, touched))], told) : [];
-    return { linked, unknown, moved };
+    return { linked, moved };
   });
   await tellReworked(ctx, told);
   return out;

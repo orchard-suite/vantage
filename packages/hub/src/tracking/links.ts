@@ -54,7 +54,7 @@ export async function linkTarget(ctx: AppContext, p: Principal, f: Found, rel: L
     const { row } = await requireDecision(ctx, p, t, 'viewer');
     return row.id;
   }
-  if (rel === 'proof' && isCommitTarget(t)) throw badRequest('a commit is linked by the git connector when it reads a Work: <KEY> trailer on the commit; it is never named by hand');
+  if (isCommitTarget(t)) throw badRequest(rel === 'proof' ? 'a commit is named as commit:<host/owner/name>@<sha>, with no time: the git connector that reads the repository checks it and gives the time it landed' : `a commit is only ever proof; a ${rel} link names something else`);
   if (rel === 'proof' && (ITEM_KEY.test(t) || OWNER_KEY.test(t))) {
     const other = await findItem(ctx, p, t);
     if (other.item.id === f.item.id) throw badRequest(`${f.item.key} cannot be its own proof`);

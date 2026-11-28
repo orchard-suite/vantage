@@ -75,6 +75,9 @@ export class ViewDigests {
         for (const [k, rows] of Object.entries(this.ctx.data ?? {})) if (k.startsWith(`${view.id}/`)) h.update(k).update(JSON.stringify(rows));
         for (const d of Object.values(view.data ?? {})) if ('file' in d) h.update(this.ctx.file?.(d.file) ?? 'missing');
         return h.digest('hex');
+      case 'roadmap':
+        // A roadmap stores no picture: the viewer draws it from the hub's items (VAN-3036).
+        return h.update(JSON.stringify(view)).digest('hex');
       case 'walkthrough':
         return h.update(this.ctx.document).update(JSON.stringify(anchorList(anchors))).digest('hex');
     }

@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.26.0](https://github.com/orchard-suite/vantage/compare/v4.25.0...v4.26.0) (2026-11-28)
+
+### Features
+
+* **vantage:** automation tokens sign in an agent ([186ad21](https://github.com/orchard-suite/vantage/commit/186ad21a63c7b093c7cc11557765cb300d8137ca))
+
+## [4.25.0](https://github.com/orchard-suite/vantage/compare/v4.24.0...v4.25.0) (2026-11-28)
+
+### Features
+
+* **vantage:** teach agents to run a program ([4fd773e](https://github.com/orchard-suite/vantage/commit/4fd773e94c996d97758cfd7a52764c91e14e0072))
+* **vantage:** offer kinds and approvals to catalog ([eab97bb](https://github.com/orchard-suite/vantage/commit/eab97bb8c78ce74d22d91a68739627cfc9337f2e))
+
 ## [4.24.0](https://github.com/orchard-suite/vantage/compare/v4.23.1...v4.24.0) (2026-11-28)
 
 ### Features

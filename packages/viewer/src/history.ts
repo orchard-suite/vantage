@@ -4,7 +4,7 @@
  * the head; picking another compares the two. The visual diff is drawn over
  * the stage with its narrative; an older version can be restored as a new one.
  */
-import type { ViewerContext } from './app.ts';
+import type { ViewerContext } from './bundle.ts';
 import { button, h } from './dom.ts';
 import { ago, type DiffChange, type HubVersion } from './hub.ts';
 

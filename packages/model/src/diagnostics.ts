@@ -70,6 +70,8 @@ export const DIAGNOSTIC_TOPICS: Readonly<Record<string, string>> = {
   'unknown-lane': 'flow-view-flowchart-optional-swimlanes',
   'timeline-date': 'timeline',
   'unknown-item': 'timeline',
+  'roadmap-kind': 'roadmap-view',
+  'roadmap-items': 'roadmap-view',
   'doc-file-missing': 'doc-a-page-of-prose',
   'doc-file-outside': 'doc-a-page-of-prose',
   'doc-source': 'doc-a-page-of-prose',

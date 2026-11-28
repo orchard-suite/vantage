@@ -1041,6 +1041,42 @@ dates unless another order keeps arrows off bars and labels. The axis ticks
 every day for spans up to two weeks, every Monday up to four months, and
 every month beyond.
 
+### Roadmap view
+
+A kind's items drawn live, for people (VAN-3036). The view holds no item:
+each time it is read, the hub answers the items the reader may see, and the
+viewer draws them. A reader flips between three looks of the same items:
+
+- `lanes`: a column per horizon (or per state class when the kind has no
+  horizon), open items as cards in their place, done and parked folded
+  into a shelf. A card shows its state, parts done, proof age, and
+  forecast; clicking it lists its parts.
+- `timeline`: a row per item. Before today a bar runs from when it began
+  to when its proof landed (a closed ticket counts; an attested day is
+  drawn hollow). After today a band runs from its 50% to its 85% forecast.
+  `start` and `end`, when a person set them, draw as a thin plan track.
+  The milestone stands at its date, red when its chain's 85% passes it.
+- `path`: the open items by what they wait on, left to right, to the
+  milestone, with the critical chain bright and every other item's slack.
+
+```yaml
+  - id: plan
+    kind: roadmap
+    title: Platform plan
+    of: PLAN          # the kind; by default the one this document defines
+    look: timeline    # where it opens: lanes (default), timeline, or path
+    toward: PLAN-30   # optional: the milestone; else the soonest one the items work toward
+```
+
+A document that defines a kind and has no views gets one roadmap view,
+`look: lanes`, so it never opens empty. Staleness is drawn: an item under
+way, or in the first lane, with no proof for seven days fades and says how
+long it has been quiet; an item that waits on an answer says so; an item
+whose 85% forecast passes its `promised` day reads late. An agent never
+reads the picture: read the kind as rows. The CLI draws one from a file of
+items as the hub answers them (`GET /api/v1/kinds/<PREFIX>/roadmap`):
+`vantage render plan.yaml --view plan --items items.json --look path`.
+
 ### Entity and class diagrams
 
 Use `profiles: [uml]` and `type: class` (facts are attributes, bullets are
@@ -2053,22 +2089,37 @@ views: []
   once, with the repository, the hash, and when it landed. A commit says
   work landed: it puts an item under way, and a parent whose part has
   one is under way too, but a commit never ships an item by itself. A key
-  no item has is a warning on the connector's run, never guessed. A
-  commit is never linked by hand.
+  no item has is a warning on the connector's run, never guessed.
+- A commit with no trailer (work landed before trailers, or one that
+  forgot it) is named by hand: `{"rel": "proof", "target":
+  "commit:gitlab.com/acme/platform/shop@a1b2c3d"}`, the repository as
+  host/owner/name and the hash, never a time. The hub never trusts the
+  name: the git connector that reads the repository checks it on its next
+  run (queued at once when the hub schedules it). A commit on the branch
+  the connector reads is linked then, with the time the forge says it
+  landed, and counts like a trailer's: under way, never shipped by itself.
+  A commit the forge does not have, or has only on another branch, comes
+  back as a note on the item saying why. A repository no git connector
+  reads is refused at once: connect it first.
 - A ticket in another tracker that a connector reads is proof too:
   `{"rel": "proof", "target": "ticket:jira#OPS-12"}`. It counts as under
   way while the connector reports it open, and done once a read made
   after the link no longer does. A ticket is never a parent or a
   milestone.
 - With no machine proof, an item can only be reported done (`move` to
-  `reported` with a note). It ships when proof lands.
+  `reported` with a note). It ships when proof lands. Work done before
+  the hub knew of it may carry the day it was done: `"on": "2026-03-02"`
+  beside the report-done move, no later than today; any other move with
+  `on` is refused. The day is your word and never proof: the card's
+  `proof:` line and the Work list row say `done on 2026-03-02, attested`,
+  the item stays reported done, and the day goes once proof moves it on.
 - Link what the plan changes on the picture: `adds`, `changes`, or
   `retires` with `workspace/document#box-id`. The viewer draws a box still
   to be added as a dashed ghost and one still to be retired hatched, and a
   switch shows the system today or after a horizon.
-- People see a kind's items as a board on the workspace's Work tab,
-  `/w/<workspace>?tab=work&kind=PLAN`: give them that link. The kind's own
-  document draws no items; opened, it points at the board.
+- People see a kind's items on its document, drawn live as a roadmap in
+  lanes, a timeline, or a path (see Roadmap view), and as a board on the
+  workspace's Work tab, `/w/<workspace>?tab=work&kind=PLAN`.
 - Read a roadmap as rows: `vantage_outline PLAN#now` (a state, a class, or
   a label choice narrows it). Move one item's horizon with a patch of
   `horizon: now`, and its order inside the horizon with `place`.
@@ -2391,8 +2442,10 @@ team waits to move.
   notes, each under its author and time there, by name when the author
   has no hub person; its files come across; and it links `came-from` the
   ticket. The dates it was opened and closed are kept in the date labels
-  `dates` names, and in the import's own record of the item; the item's
-  history starts when the hub made it.
+  `dates` names, and the item keeps them too: its card's `since` is the
+  day the ticket closed, or the day it opened when it is still open, and
+  an item that came in under way or done began when the ticket opened.
+  Its history of events starts when the hub made it.
 - Links come in once every item is there. A subtask becomes a part of its
   epic's item, so an epic's roadmap item moves by its parts. Depends on
   becomes `waits-on`; relates and duplicates stay what they are. A link to

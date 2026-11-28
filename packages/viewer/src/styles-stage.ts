@@ -90,7 +90,6 @@ export const STAGE_STYLES = `
 .v-empty.show{display:flex;animation:v-fade var(--d-3) var(--ease)}
 .v-empty .v-ico{color:var(--faint);width:36px;height:36px;padding:8px;border:1px dashed var(--line2);border-radius:var(--r-m);box-sizing:content-box}
 .v-empty p{margin:0;max-width:340px;line-height:1.5}
-.v-empty-link{pointer-events:auto;color:var(--accent);font-size:var(--fs-m);text-decoration:none;border-bottom:1px solid currentColor}
 .v-diag{position:absolute;right:16px;top:16px;max-width:min(560px,calc(100% - 24px));display:flex;gap:10px;align-items:flex-start;background:var(--bad-bg);color:var(--bad-ink);border:1px solid var(--bad-line);border-radius:var(--r-l);padding:10px 6px 10px 12px;z-index:5;box-shadow:var(--shadow2);animation:v-in var(--d-2) var(--ease)}
 .v-diag>.v-ico{margin-top:2px}
 .v-diag-words{flex:1;min-width:0;font-size:var(--fs-m)}

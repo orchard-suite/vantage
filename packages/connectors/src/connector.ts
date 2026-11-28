@@ -70,6 +70,14 @@ export interface Connector<C = unknown> {
    * the fact `ticket`. A ticket a run no longer reports is closed.
    */
   readTickets?(config: C, keys: readonly string[]): C;
+  /** For a kind that reads code (VAN-3037): whether this config reads the repository, named host/owner/name. */
+  readsRepository?(config: C, repository: string): boolean;
+  /**
+   * The config with commits people named as proof added, each as
+   * host/owner/name@sha: the run checks each is on the branch it reads and
+   * reports it in `checked` on that repository's changes.
+   */
+  checkCommits?(config: C, commits: readonly string[]): C;
   discover(ctx: ConnectorContext<C>): AsyncIterable<Batch>;
 }
 

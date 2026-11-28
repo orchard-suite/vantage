@@ -46,6 +46,14 @@ export async function gitlabForge(ctx: ConnectorContext<{ token?: string | undef
           for (const r of rows) seen.set(r.id, r);
           return rows.map((r) => r.id);
         },
+        async contains(branch, sha) {
+          // The branches that hold a commit, a page at a time, until the branch is among them.
+          for (let n = 1; ; n++) {
+            const refs = await get<{ type: string; name: string }[]>(`/repository/commits/${sha}/refs?type=branch&per_page=${PAGE}&page=${n}`);
+            if (refs.some((r) => r.name === branch)) return true;
+            if (refs.length < PAGE) return false;
+          }
+        },
         async commit(sha) {
           const c = seen.get(sha) ?? (await get<ListedCommit>(`/repository/commits/${sha}`));
           const files = await listed(FILES_MAX, (n) => get<FileDiff[]>(`/repository/commits/${sha}/diff?per_page=${PAGE}&page=${n}`));

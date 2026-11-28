@@ -48,7 +48,12 @@ export interface ItemState {
   readonly notes: number;
   readonly files: number;
   readonly runs: number;
+  /** When it reached its state: the move's time, or for an imported ticket its closed time, else its opened time (VAN-3038). */
   readonly stateSince: string;
+  /** When work on it began: the first move into an in-progress state, or an imported ticket's opened time when it came in under way or done; null before either. */
+  readonly began: string | null;
+  /** The day a person attested the work was done, YYYY-MM-DD, carried by the move into its current state; null when that move carried none (VAN-3038). */
+  readonly attested: string | null;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -86,7 +91,8 @@ export interface Delegation {
 export type EventData =
   | { readonly type: 'created'; readonly key: string; readonly number: number; readonly kindId: string; readonly workspaceId: string; readonly ref: string | null; readonly title: string; readonly state: string; readonly class: StateClass; readonly askerId: string | null; readonly labels: Readonly<Record<string, LabelValue>>; readonly revision: string | null; readonly bodyId: string | null; readonly owner?: Owner | null; readonly scope?: string | null; readonly imported?: Imported }
   | { readonly type: 'changed'; readonly title?: string; readonly labels?: Readonly<Record<string, LabelValue | null>>; readonly revision?: string; readonly bodyId?: string }
-  | { readonly type: 'moved'; readonly from: string; readonly to: string; readonly class: StateClass; readonly note?: string; readonly revision?: string; readonly question?: true; readonly accepted?: readonly string[] }
+  /** `on` is the day the mover attests the work was done, on a report-done move only (VAN-3038). */
+  | { readonly type: 'moved'; readonly from: string; readonly to: string; readonly class: StateClass; readonly note?: string; readonly revision?: string; readonly question?: true; readonly accepted?: readonly string[]; readonly on?: string }
   | { readonly type: 'claimed'; readonly userId: string; readonly until: string; readonly agentId?: string | null; readonly run?: string }
   | { readonly type: 'renewed'; readonly until: string }
   | { readonly type: 'ran'; readonly run: RunRecord }
@@ -192,7 +198,10 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       notes: 0,
       files: 0,
       runs: 0,
-      stateSince: e.at,
+      // An imported ticket keeps the tracker's own dates; the log itself is never backdated.
+      stateSince: d.imported?.closed ?? d.imported?.opened ?? e.at,
+      began: d.imported && (d.class === 'in-progress' || d.class === 'done') ? d.imported.opened : null,
+      attested: null,
       createdAt: e.at,
       updatedAt: e.at,
     };
@@ -210,7 +219,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       return { ...s, ...(d.title !== undefined ? { title: d.title } : {}), labels, ...(d.revision !== undefined ? { revision: d.revision } : {}), ...(d.bodyId !== undefined ? { bodyId: d.bodyId } : {}) };
     }
     case 'moved':
-      return { ...s, state: d.to, class: d.class, stateSince: e.at, ...(d.revision !== undefined ? { revision: d.revision } : {}), notes: before.notes + (d.note ? 1 : 0) };
+      return { ...s, state: d.to, class: d.class, stateSince: e.at, began: before.began ?? (d.class === 'in-progress' ? e.at : null), attested: d.on ?? null, ...(d.revision !== undefined ? { revision: d.revision } : {}), notes: before.notes + (d.note ? 1 : 0) };
     case 'held':
       return before.holders.includes(d.userId) ? s : { ...s, holders: [...before.holders, d.userId], workedBy: worked(d.userId) };
     case 'released':

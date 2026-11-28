@@ -1,4 +1,5 @@
 /** The viewer's client for the hub: every call carries the session's CSRF token and the expected version. */
+import type { RoadmapData } from '@vantage/layout/core';
 import type { BundleHub, BundleView } from './bundle.ts';
 import type { SteerAction } from './steer-actions.ts';
 import type { DraftDiagnostic } from './editor/marks.ts';
@@ -261,6 +262,13 @@ export class HubClient {
   /** The items the reader may see that add, change, or retire this document's boxes and views. */
   plan(): Promise<{ items: HubPlanItem[]; lifecycle?: { view: string; prefix: string; counts: Record<string, number> } }> {
     return this.call('/plan');
+  }
+
+  /** A roadmap's items as this reader may see them (VAN-3036). */
+  async roadmap(prefix: string, toward: string | undefined): Promise<RoadmapData> {
+    const res = await fetch(`${this.api}/kinds/${encodeURIComponent(prefix)}/roadmap${toward ? `?toward=${encodeURIComponent(toward)}` : ''}`, { headers: { accept: 'application/json' }, credentials: 'same-origin' });
+    if (!res.ok) throw new HubError(res.status, `request failed (${res.status})`, undefined);
+    return (await res.json()) as RoadmapData;
   }
 
   /** Items by key, as cards, for a page that names them; one the reader may not see answers an error in its place. */

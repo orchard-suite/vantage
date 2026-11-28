@@ -92,6 +92,16 @@ export const CommitSchema = z
   })
   .strict();
 
+/** One commit a person named as proof, as the run checked it: `full` and `at` when it is on the branch, `refused` when it is not or the forge has no such commit. */
+export const CheckedSchema = z
+  .object({
+    sha: z.string().regex(/^[0-9a-f]{7,64}$/).describe('The hash as the person named it'),
+    full: z.string().regex(/^[0-9a-f]{40,64}$/).optional(),
+    at: z.string().datetime({ offset: true }).optional().describe('When it landed, as the forge reports it'),
+    refused: z.string().max(300).optional(),
+  })
+  .strict();
+
 /** A repository's recent history on one branch, oldest first, for the hub to read which docs a change may have made stale. */
 export const ChangesSchema = z
   .object({
@@ -99,6 +109,7 @@ export const ChangesSchema = z
     branch: z.string().min(1),
     head: z.string().regex(/^[0-9a-f]{7,64}$/),
     commits: z.array(CommitSchema).max(1000).describe('Oldest first; the head is last'),
+    checked: z.array(CheckedSchema).max(200).optional().describe('The commits the hub asked the run to check (VAN-3037), each as asked: on the branch with its full hash and landing time, or why not'),
   })
   .strict();
 
@@ -122,6 +133,7 @@ export type ItemTarget = z.output<typeof ItemTargetSchema>;
 export type BatchItem = z.output<typeof BatchItemSchema>;
 export type Batch = z.output<typeof BatchSchema>;
 export type Changes = z.output<typeof ChangesSchema>;
+export type CheckedCommit = z.output<typeof CheckedSchema>;
 export type BatchInput = z.input<typeof BatchSchema>;
 export type RelationKind = (typeof RELATION_KINDS)[number];
 

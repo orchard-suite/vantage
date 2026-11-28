@@ -18,6 +18,7 @@ import { answered, append, lockFeed, stateById, type Actor } from './store.ts';
 import { CLAIM_MINUTES, LABEL_TEXT_MAX, LINK_RELS, NOTE_MAX, TITLE_MAX, type Claim, type EventData, type ItemState, type LabelValue, type LinkRel } from './state.ts';
 import { findItem, requireAuthor, type Found } from './access.ts';
 import { linkTarget } from './links.ts';
+import { askCommitCheck, namedCommit } from './commit-check.ts';
 import { requireApp, requirePerson } from './apps.ts';
 import { dependents, rework } from './worked.ts';
 import { placement, type Place, type Placement } from './rank.ts';
@@ -372,6 +373,8 @@ export interface MoveInput {
   readonly to: string;
   readonly note?: string | undefined;
   readonly revision?: string | undefined;
+  /** The day the work was done, YYYY-MM-DD, on a report-done move only: an attestation, never proof (VAN-3038). */
+  readonly on?: string | undefined;
   /** For a proposal: accept every change (true) or the ones named by id; the move to its accepted state carries it (VAN-3028). */
   readonly accept?: true | readonly string[] | undefined;
 }
@@ -384,7 +387,10 @@ export async function move(ctx: AppContext, p: Principal, ref: string, input: Mo
   if (input.note !== undefined && input.note.length > NOTE_MAX) throw badRequest(`a note is at most ${NOTE_MAX} characters; attach a longer text as a file`);
   const def = f.kind.definition;
   // A proposal's move to a done state accepts it: its changes land with the move, in one act.
-  if (isProposal(def) && (input.accept !== undefined || (input.to && classOf(def, input.to) === 'done'))) return acceptProposal(ctx, p, f, input, key);
+  if (isProposal(def) && (input.accept !== undefined || (input.to && classOf(def, input.to) === 'done'))) {
+    if (input.on !== undefined) throw badRequest('accepting a proposal takes no day (on); only a report-done move says when the work was done');
+    return acceptProposal(ctx, p, f, input, key);
+  }
   if (input.accept !== undefined) throw badRequest(`${f.item.key} is not a proposal; accept answers a proposal`);
   const members = await membersOf(ctx.db, p.orgId, def);
   return commit({ ctx, p, key }, f.item.id, async (_tx, before) => {
@@ -392,8 +398,8 @@ export async function move(ctx: AppContext, p: Principal, ref: string, input: Mo
     if (s.state === input.to) return { events: [], line: `unchanged: ${s.key} is already ${input.to}`, key: s.key, named: (x) => namedBy(def, x, members) };
     const gate = checkMove(def, s, input.to, f.caller, members, input);
     if (!gate.ok) throw new HttpError(409, `${s.key} did not move: ${gate.why}`, { open: gate.open });
-    const data: EventData = { type: 'moved', from: s.state, to: input.to, class: classOf(def, input.to)!, ...(input.note?.trim() ? { note: input.note.trim() } : {}), ...(input.revision ? { revision: input.revision } : {}) };
-    return { events: [{ id: s.id, data }], line: `${s.key} moved ${s.state} → ${input.to} (${gate.move.label ?? 'move'})`, key: s.key, named: (x) => namedBy(def, x, members) };
+    const data: EventData = { type: 'moved', from: s.state, to: input.to, class: classOf(def, input.to)!, ...(input.note?.trim() ? { note: input.note.trim() } : {}), ...(input.revision ? { revision: input.revision } : {}), ...(input.on !== undefined ? { on: input.on } : {}) };
+    return { events: [{ id: s.id, data }], line: `${s.key} moved ${s.state} → ${input.to} (${gate.move.label ?? 'move'})${input.on !== undefined ? `, done on ${input.on}, attested` : ''}`, key: s.key, named: (x) => namedBy(def, x, members) };
   });
 }
 
@@ -498,6 +504,9 @@ export async function link(ctx: AppContext, p: Principal, ref: string, input: { 
   requireAuthor(f);
   if (!(LINK_RELS as readonly string[]).includes(input.rel)) throw badRequest(`a link is one of ${LINK_RELS.join(', ')}`);
   const rel = input.rel as LinkRel;
+  // A commit named by hand is checked by the git connector that reads it before it is proof (VAN-3037).
+  const named = rel === 'proof' && !input.remove ? namedCommit(input.target) : undefined;
+  if (named) return askCommitCheck(ctx, p, f, named);
   const target = await linkTarget(ctx, p, f, rel, input.target);
   const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
   return commit({ ctx, p, key }, f.item.id, async (_tx, before) => {

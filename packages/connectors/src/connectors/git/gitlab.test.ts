@@ -61,6 +61,28 @@ describe('git connector on GitLab', () => {
     expect(second!.changes![0]!.commits[2]!.work).toEqual(['SW-12', 'PLAN-3']);
   });
 
+  test('3037: a named commit is checked against the branches that hold it; one only on another branch is refused', async () => {
+    const c3 = 'c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3';
+    const a1 = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1';
+    const f = fixtureFetch(dir, [
+      { match: /commits\/c3c3[0-9a-f]+\/refs\?type=branch/, file: 'gitlab-refs-c3.json' },
+      { match: /commits\/a1a1[0-9a-f]+\/refs\?type=branch/, file: 'gitlab-refs-a1.json' },
+      { match: `https://gitlab.com/api/v4/${project}/repository/commits?ref_name=main`, file: 'gitlab-commits.json' },
+      { match: /commits\/a1a1[0-9a-f]+\/diff/, file: 'gitlab-diff-a1.json' },
+      { match: /commits\/b2b2[0-9a-f]+\/diff/, file: 'gitlab-diff-b2.json' },
+      { match: /commits\/c3c3[0-9a-f]+\/diff/, file: 'gitlab-diff-c3.json' },
+      { match: /gitlab\.com\/api\/v4\/projects\/acme%2Fplatform%2Frelay$/, file: 'gitlab-project.json' },
+    ]);
+    const config = gitConnector.checkCommits!(GitConfigSchema.parse({ forge: 'gitlab', repositories: ['acme/platform/relay'] }), [`gitlab.com/acme/platform/relay@${c3}`, `gitlab.com/acme/platform/relay@${a1}`]);
+    expect(gitConnector.readsRepository!(config, 'gitlab.com/acme/platform/relay')).toBe(true);
+    const [batch] = await drain(gitConnector.discover(testContext(config, f.fetch)));
+    expect(batch!.changes![0]!.checked).toEqual([
+      { sha: c3, full: c3, at: '2026-11-03T10:00:00.000Z' },
+      { sha: a1, refused: 'commit a1a1a1a1 is not on main, the branch gitlab.com/acme/platform/relay lands on' },
+    ]);
+    expect(f.calls.some((c) => c.url.endsWith(`${project}/repository/commits/${c3}/refs?type=branch&per_page=100&page=1`))).toBe(true);
+  });
+
   test('GitLab signs in with a token only, and names a host with its port', () => {
     expect(GitConfigSchema.safeParse({ forge: 'gitlab', app: { id: '1', privateKey: 'K' }, repositories: ['acme/relay'] }).success).toBe(false);
     expect(GitConfigSchema.safeParse({ repositories: ['acme/platform/relay'] }).success).toBe(false);

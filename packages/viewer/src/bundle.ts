@@ -106,7 +106,7 @@ export interface BundlePicture {
 export interface BundleView extends BundlePicture {
   readonly id: string;
   readonly title: string;
-  readonly kind: 'relation' | 'sequence' | 'flow' | 'walkthrough' | 'page' | 'timeline' | 'doc' | 'deck';
+  readonly kind: 'relation' | 'sequence' | 'flow' | 'walkthrough' | 'page' | 'timeline' | 'doc' | 'deck' | 'roadmap';
   readonly group?: string;
   /** A part other views extend; out of the picker until the reader turns on Show parts. */
   readonly hidden?: boolean;
@@ -128,6 +128,15 @@ export interface BundleView extends BundlePicture {
   /** Decks: each slide's place in the stacked picture, its title, and its speaker notes. */
   readonly deck?: BundleDeck;
   readonly beside?: string;
+  /** Roadmaps: the kind it draws, the look it opens on, and the milestone it ends at; the items come from the hub (VAN-3036). */
+  readonly roadmap?: { readonly of: string; readonly look: 'lanes' | 'timeline' | 'path'; readonly toward?: string };
+}
+
+/** What the reader is looking at, for the hub panels: the view, the picture on the stage, and the selected box. */
+export interface ViewerContext {
+  readonly view: BundleView | undefined;
+  readonly drawn: BundleView | undefined;
+  readonly node: BundleBox | undefined;
 }
 
 /** A deck drawn as its slides stacked top to bottom; each slide is `width` wide and `slideHeight` tall at `top`. */
@@ -162,8 +171,6 @@ export interface BundleHub {
   readonly csrf?: string;
   /** The look the reader picked on their account: it wins over this browser's memory, and system follows the system setting. */
   readonly theme?: 'system' | 'light' | 'dark';
-  /** The kind of item this document defines, when it defines one: its name and its Work board. */
-  readonly items?: { readonly name: string; readonly url: string };
 }
 
 export interface Bundle {

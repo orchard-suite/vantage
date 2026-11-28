@@ -15,6 +15,8 @@ import { HttpError } from '../http.ts';
 import { body } from '../api/common.ts';
 import { BeatSchema, forReader, nameCache, PRESENCE_CHANNEL_PREFIX, publishBeat, stamp, type Reader, type Speaker } from '../presence.ts';
 import { GUEST_LIMIT } from './pages.ts';
+import { reachOf } from '../tracking/access.ts';
+import { kindByPrefix } from '../tracking/kinds.ts';
 
 /** Beats per session per minute: a presenter sends at most five a second, with room for bursts. */
 export const BEAT_LIMIT = { requests: 600, windowMs: 60_000 };
@@ -22,7 +24,7 @@ export const BEAT_LIMIT = { requests: 600, windowMs: 60_000 };
 const GUEST_BEAT_LIMIT = { requests: 3_000, windowMs: 60_000 };
 const PING_MS = 25_000;
 
-export function liveRoutes(ctx: AppContext, live: Live, presence: Live): Hono<HubEnv> {
+export function liveRoutes(ctx: AppContext, live: Live, presence: Live, kinds: Live): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
   const guestLimiter = createRateLimiter(GUEST_LIMIT.requests, GUEST_LIMIT.windowMs);
   const guestBeats = createRateLimiter(GUEST_BEAT_LIMIT.requests, GUEST_BEAT_LIMIT.windowMs);
@@ -36,6 +38,9 @@ export function liveRoutes(ctx: AppContext, live: Live, presence: Live): Hono<Hu
     const enc = new TextEncoder();
     let unsubscribe: (() => Promise<void>) | undefined;
     let unpresence: (() => Promise<void>) | undefined;
+    let unkinds: (() => Promise<void>)[] = [];
+    // A roadmap on the page names the kinds it draws; it hears when their items move, never what moved.
+    const watched = resolved.guest ? [] : await kindsToWatch(ctx, c, c.req.query('kinds'));
     let ping: ReturnType<typeof setInterval> | undefined;
     const stop = (): void => {
       clearInterval(ping);
@@ -43,7 +48,9 @@ export function liveRoutes(ctx: AppContext, live: Live, presence: Live): Hono<Hu
       const quiet = (err: unknown): void => ctx.log.debug('live.unsubscribe.failed', { documentId: document.id, error: err });
       unsubscribe?.().catch(quiet);
       unpresence?.().catch(quiet);
+      for (const u of unkinds) u().catch(quiet);
       unsubscribe = unpresence = undefined;
+      unkinds = [];
     };
     const stream = new ReadableStream({
       async start(controller) {
@@ -69,6 +76,7 @@ export function liveRoutes(ctx: AppContext, live: Live, presence: Live): Hono<Hu
           const seen = forReader(payload, reader);
           if (seen) write(`event: presence\ndata: ${seen}\n\n`);
         });
+        for (const k of watched) unkinds.push(await kinds.subscribe(k, () => write('event: items\ndata: {}\n\n')));
         ping = setInterval(() => write(': ping\n\n'), PING_MS);
         c.req.raw.signal.addEventListener('abort', end);
       },
@@ -120,4 +128,25 @@ async function speaker(c: Context<HubEnv>, resolved: ResolvedDocument, names: Re
   if (resolved.guest || !p) return { userId: null, name: 'Guest', named: true, guest: true };
   const { name, named } = await names(p.userId, p.subject);
   return { userId: p.userId, name, named, guest: false };
+}
+
+/** Most kinds one page's roadmaps may watch. */
+const KINDS_WATCHED = 12;
+
+/** The kinds a page's roadmaps draw and their parts, as ids, kept to those the reader may open. */
+async function kindsToWatch(ctx: AppContext, c: Context<HubEnv>, list: string | undefined): Promise<string[]> {
+  const p = c.get('principal');
+  if (!p || !list) return [];
+  const reach = await reachOf(ctx, p);
+  const out = new Set<string>();
+  for (const prefix of list.split(',').slice(0, KINDS_WATCHED)) {
+    const kind = await kindByPrefix(ctx.dbRead, p.orgId, prefix.trim());
+    if (!kind || !reach.roles.has(kind.workspace_id)) continue;
+    out.add(kind.id);
+    for (const part of kind.definition.parts.slice(0, KINDS_WATCHED)) {
+      const k = await kindByPrefix(ctx.dbRead, p.orgId, part);
+      if (k && reach.roles.has(k.workspace_id)) out.add(k.id);
+    }
+  }
+  return [...out];
 }

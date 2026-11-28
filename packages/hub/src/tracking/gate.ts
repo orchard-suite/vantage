@@ -7,7 +7,8 @@
 import { BUILT_IN_ROLES, type LifecycleMove } from '@vantage/model';
 import type { Db } from '../db/db.ts';
 import type { Role } from '../auth/principal.ts';
-import { rootOf, stateOf, type KindDef } from './kinds.ts';
+import { dayOf } from '../day.ts';
+import { classOf, rootOf, stateOf, type KindDef } from './kinds.ts';
 import type { EventData, ItemState } from './state.ts';
 import type { Named } from './store.ts';
 import { isOwner } from './owner.ts';
@@ -41,7 +42,22 @@ export interface MoveOption {
 export interface Given {
   readonly note?: string | undefined;
   readonly revision?: string | undefined;
+  /** The day the mover attests the work was done, YYYY-MM-DD (VAN-3038). */
+  readonly on?: string | undefined;
 }
+
+/**
+ * Whether a move is a report of work done that may carry the day it was
+ * done (VAN-3038): an author's move that needs a note, into a state only
+ * proof leaves for a done state. Report done is one; a drop or a restore
+ * is not.
+ */
+export function attests(def: KindDef, move: LifecycleMove): boolean {
+  if (!move.needs?.includes('note') || !(move.who ?? ['author']).includes('author')) return false;
+  return def.moves.some((m) => m.from === move.to && (m.who ?? []).includes('proof') && classOf(def, m.to) === 'done');
+}
+
+const DAY_TEXT = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Resolves the roles a kind declares to the people (by email) and teams (by slug) the organization has. */
 export async function membersOf(db: Db, orgId: string, def: KindDef): Promise<Members> {
@@ -123,6 +139,13 @@ export function checkMove(def: KindDef, item: ItemState, to: string, caller: Cal
     if (n === 'owner' && !item.owner) return refuse(`${move.label ?? `the move to ${to}`} needs an owner named first (owner: me, an email, or team:<slug>)`);
     if (n === 'scope' && !item.scope) return refuse(`${move.label ?? `the move to ${to}`} needs a scope named first (scope: <id> from the scope tree)`);
     if (n.startsWith('link:') && !item.links.some((l) => l.rel === n.slice(5))) return refuse(`${move.label ?? `the move to ${to}`} needs a ${n.slice(5)} link first`);
+  }
+  if (given.on !== undefined) {
+    if (!attests(def, move)) return refuse(`${move.label ?? `the move to ${to}`} takes no day (on); only a report-done move says when the work was done`);
+    const today = dayOf();
+    const t = Date.parse(`${given.on}T00:00:00Z`);
+    if (!DAY_TEXT.test(given.on) || Number.isNaN(t) || new Date(t).toISOString().slice(0, 10) !== given.on) return refuse(`on ${given.on} is not a day; give it as YYYY-MM-DD`);
+    if (given.on > today) return refuse(`on ${given.on} is after today, ${today}; the work was done on a day that has come`);
   }
   return { ok: true, move };
 }

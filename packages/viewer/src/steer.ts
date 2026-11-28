@@ -3,7 +3,7 @@
  * the view itself. Every control builds one action and hands it to the
  * hub; the server writes the YAML hint and saves a version.
  */
-import type { ViewerContext } from './app.ts';
+import type { ViewerContext } from './bundle.ts';
 import type { BundleBox } from './bundle.ts';
 import { button, h } from './dom.ts';
 import type { StyleChoices } from './hub.ts';

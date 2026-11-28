@@ -88,6 +88,8 @@ function layoutFresh(model: Model, view: ResolvedView, style: LayoutStyle, ancho
       return layoutTimelineView(model, view, style);
     case 'doc':
     case 'deck':
+    // A roadmap's picture is drawn from live items by layoutRoadmap, never from the document (VAN-3036).
+    case 'roadmap':
       return emptyLayout(view.id, view.title);
   }
 }

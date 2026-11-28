@@ -8,7 +8,7 @@
  * else writes these tables.
  */
 import type { Db } from '../db/db.ts';
-import { maybe } from '../db/db.ts';
+import { channelName, maybe } from '../db/db.ts';
 import { HttpError } from '../http.ts';
 import type { Surface } from '../audit.ts';
 import { fold, parentOf, replay, type EventData, type ItemEvent, type ItemState, type LabelValue, type LinkRel } from './state.ts';
@@ -72,6 +72,9 @@ interface ItemRow {
   readonly notes: number;
   readonly files: number;
   readonly state_since: Date;
+  readonly began: Date | null;
+  /** The attested day, read as text so no time zone touches it. */
+  readonly attested_day: string | null;
   readonly created_at: Date;
   readonly updated_at: Date;
 }
@@ -97,7 +100,7 @@ export async function answered(tx: Db, orgId: string, key: string | undefined, a
 }
 
 export async function stateById(db: Db, id: string, lock = false): Promise<ItemState | undefined> {
-  const row = await maybe<ItemRow>(db, `select * from items where id = $1${lock ? ' for update' : ''}`, [id]);
+  const row = await maybe<ItemRow>(db, `select *, to_char(attested, 'YYYY-MM-DD') as attested_day from items where id = $1${lock ? ' for update' : ''}`, [id]);
   if (!row) return undefined;
   const links = await db.query<{ rel: LinkRel; target: string }>('select rel, target from item_links where item_id = $1 order by rel, target', [id]);
   return {
@@ -130,6 +133,8 @@ export async function stateById(db: Db, id: string, lock = false): Promise<ItemS
     notes: Number(row.notes),
     files: Number(row.files),
     stateSince: iso(row.state_since),
+    began: row.began ? iso(row.began) : null,
+    attested: row.attested_day,
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at),
   };
@@ -152,13 +157,17 @@ export interface AppendInput {
   readonly proposal?: string | undefined;
 }
 
+/** The live channel of one kind: an open roadmap of the kind hears that its items moved, and reads them again as its reader (VAN-3036). */
+export const KIND_CHANNEL_PREFIX = 'vantage_kind';
+
 /** Appends one event and writes the state it folds to. Call inside a transaction that holds the feed lock. */
 export async function append(tx: Db, input: AppendInput): Promise<ItemState> {
   const id = ulid();
+  const kindId = input.data.type === 'created' ? input.data.kindId : input.before!.kindId;
   const row = (
     await tx.query<{ position: string | number; at: Date }>(
       'insert into item_events (id, org_id, item_id, kind_id, type, actor_id, actor_kind, surface, data, idempotency_key, answer, agent_id, under_delegation, proposal) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) returning position, at',
-      [id, input.orgId, input.itemId, input.data.type === 'created' ? input.data.kindId : input.before!.kindId, input.data.type, input.actor.userId, input.actor.kind, input.actor.surface, JSON.stringify(input.data), input.key ?? null, input.answer, input.actor.agentId, input.under ?? null, input.proposal ?? null],
+      [id, input.orgId, input.itemId, kindId, input.data.type, input.actor.userId, input.actor.kind, input.actor.surface, JSON.stringify(input.data), input.key ?? null, input.answer, input.actor.agentId, input.under ?? null, input.proposal ?? null],
     )
   )[0]!;
   const event: ItemEvent = { position: Number(row.position), id, itemId: input.itemId, at: iso(row.at), data: input.data };
@@ -168,17 +177,19 @@ export async function append(tx: Db, input: AppendInput): Promise<ItemState> {
   await writeNamed(tx, after.id, named);
   // The estate's broker hears of it once this transaction commits (VAN-6002).
   await toOutbox(tx, input.orgId, itemOutboxEvent(input, event, after, named));
+  // Says only that the kind moved, never what: each roadmap reads the items again as its own reader.
+  await tx.notify(channelName(KIND_CHANNEL_PREFIX, kindId), '{"items":true}');
   return after;
 }
 
 async function writeState(tx: Db, s: ItemState, fresh: boolean): Promise<void> {
-  const values = [s.id, s.orgId, s.kindId, s.workspaceId, s.number, s.key, s.ref, s.title, s.state, s.class, s.askerId, JSON.stringify(s.holders), JSON.stringify(s.labels), s.revision, s.bodyId, parentOf(s), s.position, s.events, s.notes, s.files, s.stateSince, s.createdAt, s.updatedAt, s.claim?.userId ?? null, s.claim?.until ?? null, s.runs, s.rank, s.claim?.agentId ?? null, s.claim?.run ?? null, s.owner?.kind ?? null, s.owner?.id ?? null, s.delegate?.agentId ?? null, s.delegate?.userId ?? null, s.delegate?.by ?? null, s.scope, JSON.stringify(s.workedBy), JSON.stringify(s.watchers)];
+  const values = [s.id, s.orgId, s.kindId, s.workspaceId, s.number, s.key, s.ref, s.title, s.state, s.class, s.askerId, JSON.stringify(s.holders), JSON.stringify(s.labels), s.revision, s.bodyId, parentOf(s), s.position, s.events, s.notes, s.files, s.stateSince, s.createdAt, s.updatedAt, s.claim?.userId ?? null, s.claim?.until ?? null, s.runs, s.rank, s.claim?.agentId ?? null, s.claim?.run ?? null, s.owner?.kind ?? null, s.owner?.id ?? null, s.delegate?.agentId ?? null, s.delegate?.userId ?? null, s.delegate?.by ?? null, s.scope, JSON.stringify(s.workedBy), JSON.stringify(s.watchers), s.began, s.attested];
   const search = "to_tsvector('english', $8 || ' ' || $6 || ' ' || coalesce((select string_agg(value::text, ' ') from jsonb_each_text($13::jsonb)), '') || ' ' || coalesce((select text from item_bodies where id = $15), ''))";
   if (fresh) {
-    await tx.query(`insert into items (id, org_id, kind_id, workspace_id, number, key, ref, title, state, class, asker_id, holders, labels, revision, body_id, parent_id, position, events, notes, files, state_since, created_at, updated_at, claim_user, claim_until, runs, rank, claim_agent, claim_run, owner_kind, owner_id, delegated_agent, delegated_user, delegated_by, scope, worked_by, watchers, search) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, ${search})`, values);
+    await tx.query(`insert into items (id, org_id, kind_id, workspace_id, number, key, ref, title, state, class, asker_id, holders, labels, revision, body_id, parent_id, position, events, notes, files, state_since, created_at, updated_at, claim_user, claim_until, runs, rank, claim_agent, claim_run, owner_kind, owner_id, delegated_agent, delegated_user, delegated_by, scope, worked_by, watchers, began, attested, search) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, $38, $39, ${search})`, values);
   } else {
     await tx.query(
-      `update items set kind_id = $3, workspace_id = $4, number = $5, key = $6, ref = $7, title = $8, state = $9, class = $10, asker_id = $11, holders = $12, labels = $13, revision = $14, body_id = $15, parent_id = $16, position = $17, events = $18, notes = $19, files = $20, state_since = $21, created_at = $22, updated_at = $23, claim_user = $24, claim_until = $25, runs = $26, rank = $27, claim_agent = $28, claim_run = $29, owner_kind = $30, owner_id = $31, delegated_agent = $32, delegated_user = $33, delegated_by = $34, scope = $35, worked_by = $36, watchers = $37, search = ${search} where id = $1 and org_id = $2`,
+      `update items set kind_id = $3, workspace_id = $4, number = $5, key = $6, ref = $7, title = $8, state = $9, class = $10, asker_id = $11, holders = $12, labels = $13, revision = $14, body_id = $15, parent_id = $16, position = $17, events = $18, notes = $19, files = $20, state_since = $21, created_at = $22, updated_at = $23, claim_user = $24, claim_until = $25, runs = $26, rank = $27, claim_agent = $28, claim_run = $29, owner_kind = $30, owner_id = $31, delegated_agent = $32, delegated_user = $33, delegated_by = $34, scope = $35, worked_by = $36, watchers = $37, began = $38, attested = $39, search = ${search} where id = $1 and org_id = $2`,
       values,
     );
   }

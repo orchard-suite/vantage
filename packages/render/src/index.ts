@@ -26,3 +26,4 @@ export { resolveStyle, styledChrome, styledTheme, type HeldStyle, type SlideStyl
 export { FileStyleSource } from './style/file-styles.ts';
 export { draftSource, previewStyle, PREVIEW_SLIDES, type ContrastLine, type FollowingDeck, type StylePreview } from './style/preview.ts';
 export { ttfWidths } from './style/ttf.ts';
+export { drawRoadmap, roadmapPicture, type RoadmapPicture } from './roadmap.ts';

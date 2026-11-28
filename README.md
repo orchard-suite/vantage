@@ -20,8 +20,9 @@ One YAML file holds a model (what exists, as a tree of boundaries), the
 relations (what talks to what, tagged), and any number of views. Each view
 answers one question with arrows: a relation view, a sequence, a flowchart
 with swimlanes, a lifecycle, a timeline, a page of panels, a walkthrough over another
-view, or a doc: a page of prose that names the model's boxes and embeds its
-pictures instead of copying them. Vantage lays the views
+view, a doc: a page of prose that names the model's boxes and embeds its
+pictures instead of copying them, or a roadmap: a kind's tracked items drawn
+live in lanes, on a timeline, or by what each waits on. Vantage lays the views
 out, scores them, and renders SVG, PNG, or a self-contained interactive HTML
 with a view picker, hover and focus, and guided walkthroughs.
 

@@ -62,6 +62,26 @@ describe('auth and grants', () => {
     await t.ctx.db.close();
   });
 
+  test('an automation token may sign in an agent of its maker: it acts as that agent, pinned to its workspace and role', async () => {
+    const t = await testApp();
+    const me = await t.bearer('author');
+    const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
+    expect((await t.json('/api/v1/tokens', { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'desk', kind: 'personal', agent: 'Desk' }) })).status).toBe(403);
+    const made = await t.json('/api/v1/tokens', { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'desk', kind: 'automation', workspace: ws.slug, role: 'author', agent: 'Desk' }) });
+    expect(made.status).toBe(201);
+    expect(made.body['agent']).toMatch(/^agt_/);
+    const headers = { authorization: `Bearer ${made.body['token'] as string}` };
+    const who = (await t.json('/api/v1/me', { headers })).body;
+    expect((who['agent'] as { label: string }).label).toBe('Desk');
+    expect((who['token'] as { kind: string }).kind).toBe('automation');
+    expect(((await t.json('/api/v1/workspaces', { headers })).body['workspaces'] as { slug: string }[]).map((w) => w.slug)).toEqual([ws.slug]);
+    const agents = (await t.json('/api/v1/agents', { headers: me.headers })).body['agents'] as { id: string; name: string }[];
+    expect(agents.find((a) => a.id === made.body['agent'])?.name).toBe('Desk');
+    expect((await t.json(`/api/v1/agents/${made.body['agent'] as string}`, { method: 'DELETE', headers: me.headers })).status).toBe(204);
+    expect((await t.json('/api/v1/me', { headers })).status).toBe(401);
+    await t.ctx.db.close();
+  });
+
   test('grants: strangers get 404, viewers read but cannot write, team grants work, org grant opens to all', async () => {
     const t = await testApp();
     const owner = await t.bearer('owner');

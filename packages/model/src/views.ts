@@ -243,6 +243,15 @@ function checkSequenceSteps(steps: readonly SequenceStep[], path: string, resolv
   });
 }
 
+/**
+ * A document that defines a kind and draws nothing gets one roadmap view of
+ * its items, so it never opens on an empty canvas (VAN-3036).
+ */
+export function roadmapByDefault(doc: Pick<Document, 'kind' | 'views'>): Views {
+  if (doc.views.length || !doc.kind) return doc.views;
+  return [{ id: 'roadmap', title: doc.kind.name, kind: 'roadmap', of: doc.kind.prefix, look: 'lanes' }];
+}
+
 export function resolveViews(
   doc: Document,
   nodes: ReadonlyMap<string, ModelNode>,
@@ -250,7 +259,7 @@ export function resolveViews(
   resolve: RefResolver,
   bag: DiagnosticBag,
 ): ResolvedView[] {
-  const all = doc.views;
+  const all = roadmapByDefault(doc);
   const ids = new Set<string>();
   const cache = new Map<string, ResolvedRelationView>();
   const out: ResolvedView[] = [];
@@ -334,6 +343,15 @@ export function resolveViews(
           bag.error('unknown-view', `doc view ${view.id} sits beside unknown view ${view.beside}`, { path: `${path}.beside`, hint: 'Name a relation, sequence, flow, timeline, or page view' });
         }
         out.push({ ...view, tags: view.tags ?? [] });
+        break;
+      }
+      case 'roadmap': {
+        const of = view.of ?? doc.kind?.prefix;
+        if (of === undefined) {
+          bag.error('roadmap-kind', `roadmap ${view.id} names no kind`, { path, hint: 'Name the kind with of: PREFIX, or draw it in the document that defines the kind' });
+          return;
+        }
+        out.push({ ...view, of, look: view.look ?? 'lanes', tags: view.tags ?? [] });
         break;
       }
       case 'deck': {

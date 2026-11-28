@@ -57,3 +57,4 @@ export class Engine {
     return picture(layout, drawSvg(layout, { theme: this.kit.theme, icons: this.icons, background: false, openItems: true }));
   }
 }
+export { drawRoadmap, roadmapPicture, type RoadmapPicture } from './roadmap.ts';

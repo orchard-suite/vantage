@@ -1,8 +1,9 @@
 #!/usr/bin/env bun
 /** The vantage command: render, import, lint, serve, schema, icons, mcp, login, logout, init, connector run, connector pool. */
-import { mkdirSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { formatDiagnostic } from '@vantage/model';
+import { formatDiagnostic, type RoadmapLook } from '@vantage/model';
+import type { RoadmapData } from '@vantage/layout';
 import { createApp, documentTitleBlock, explore, exportDocument, fileProducer, formatReport, importableFiles, importFile, load, render, schema, searchIcons, validate, type DocumentFormat, type Format, type Orientation, type PageSize, type Theme, type TitleBlock } from '@vantage/server';
 import { loginToHub, removeHubLink, startMcp, writeHubLink } from '@vantage/mcp';
 import { defaultTargets, runPublication, PublicationSchema } from '@vantage/publish';
@@ -34,7 +35,7 @@ function parse(argv: string[]): Args {
 
 const HELP = `vantage <command> [options]
 
-  render <file>   Render views. --view <id> (--slide <id or number> for one slide of a deck; a deck alone draws every slide on one sheet) --format svg|png|html|json|pdf|drawio|vsdx|pptx (a deck: pptx, or pdf of its slides) --out <dir> --theme light|dark|print|colorblind --scale 2
+  render <file>   Render views. --view <id> (--slide <id or number> for one slide of a deck; a deck alone draws every slide on one sheet) --format svg|png|html|json|pdf|drawio|vsdx|pptx (a deck: pptx, or pdf of its slides) --out <dir> --theme light|dark|print|colorblind --scale 2 (a roadmap: --items <file> holds the items as a hub answers them, --look lanes|timeline|path)
                   --title-block adds a header from the document; --title-block "title=..;subtitle=..;author=..;updated=..;version=..;link=..;published=.." sets it
                   --transparent (svg, png) leaves the canvas unpainted; --embed-fonts (svg) inlines Inter
                   --page A4|Letter|A3|fit --orientation auto|portrait|landscape (pdf)
@@ -103,7 +104,7 @@ async function main(argv: string[]): Promise<number> {
       const model = load({ file, transform }).model;
       const block = model ? documentTitleBlock(model, titleBlock) : undefined;
       for (const view of views) {
-        const r = render({ file, transform, view: view.id, format, theme, titleBlock: block ? { ...block, subtitle: block.subtitle ?? view.title } : undefined, transparent: flags['transparent'] === true, embedFonts: flags['embed-fonts'] === true, ...(str('scale') ? { scale: Number(str('scale')) } : {}), ...(str('slide') ? { slide: str('slide') } : {}) });
+        const r = render({ file, transform, view: view.id, format, theme, titleBlock: block ? { ...block, subtitle: block.subtitle ?? view.title } : undefined, transparent: flags['transparent'] === true, embedFonts: flags['embed-fonts'] === true, ...(str('scale') ? { scale: Number(str('scale')) } : {}), ...(str('slide') ? { slide: str('slide') } : {}), ...(str('items') ? { roadmap: { data: JSON.parse(readFileSync(str('items')!, 'utf8')) as RoadmapData, look: str('look') as RoadmapLook | undefined } } : {}) });
         if (!r.result) {
           for (const d of r.diagnostics.filter((x) => x.severity === 'error')) console.error(formatDiagnostic(d));
           return fail(`view ${view.id} failed`);

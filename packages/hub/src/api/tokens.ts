@@ -9,7 +9,7 @@ import { createToken, listTokens, publicToken, revokeToken } from '../auth/token
 import { mayCreateTeamWorkspace, requireWorkspace } from '../authz.ts';
 import { audit } from '../audit.ts';
 import { listGrants, revokeGrant } from '../auth/oauth.ts';
-import { agentLabel, listAgents, revokeAgent } from '../auth/agents.ts';
+import { agentLabel, createAgent, listAgents, revokeAgent } from '../auth/agents.ts';
 import { forbidden, notFound } from '../http.ts';
 import { READER_THEMES, readerTheme, setReaderTheme } from '../theme.ts';
 import { NOTIFICATION_KINDS, heardKinds, setHeardKinds } from '../notify/notify.ts';
@@ -53,11 +53,11 @@ export function tokenRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     return c.json({ tokens: (await listTokens(ctx.db, p.orgId, all ? null : p.userId)).map(publicToken) });
   });
 
-  reg.add({ method: 'post', path: '/tokens', summary: 'Create a personal token, or an automation token scoped to one workspace; the secret is returned once', tag: 'tokens', body: { name: 'label', kind: 'personal|automation', workspace: 'slug (automation)', role: 'viewer|author (automation)', expiresInDays: 'optional' }, responses: { '201': 'created with token' } });
+  reg.add({ method: 'post', path: '/tokens', summary: 'Create a personal token, or an automation token scoped to one workspace; with agent, the automation token signs in a new agent acting for the caller (VAN-2009), so what it does reads as that agent; the secret is returned once', tag: 'tokens', body: { name: 'label', kind: 'personal|automation', workspace: 'slug (automation)', role: 'viewer|author (automation)', agent: "optional (automation): the name of the agent it signs in, such as a service's own name", expiresInDays: 'optional' }, responses: { '201': 'created with token' } });
   app.post('/tokens', async (c) => {
     const p = principal(c);
     if (p.via === 'token' && p.token?.kind !== 'personal') throw forbidden('only a person or a personal token may mint tokens');
-    const input = await body(c, z.object({ name: z.string().min(1).max(100), kind: z.enum(['personal', 'automation']).default('personal'), workspace: z.string().optional(), role: z.enum(['viewer', 'author']).optional(), expiresInDays: z.number().int().min(1).max(3650).optional() }));
+    const input = await body(c, z.object({ name: z.string().min(1).max(100), kind: z.enum(['personal', 'automation']).default('personal'), workspace: z.string().optional(), role: z.enum(['viewer', 'author']).optional(), agent: z.string().min(1).max(120).optional(), expiresInDays: z.number().int().min(1).max(3650).optional() }));
     const expiresAt = input.expiresInDays ? new Date(Date.now() + input.expiresInDays * 86_400_000) : null;
     let scope = {};
     if (input.kind === 'automation') {
@@ -65,8 +65,11 @@ export function tokenRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
       const ws = await requireWorkspace(ctx.db, p, input.workspace, input.role);
       scope = { workspaceId: ws.id, role: input.role };
     }
-    const { row, plaintext } = await createToken(ctx.db, { orgId: p.orgId, userId: p.userId, kind: input.kind, scope, name: input.name, expiresAt });
-    await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'token.create', surface: p.surface, target: `user:${p.userId}`, details: { tokenId: row.id, kind: input.kind, scope } });
+    // An agent is signed in only by a token pinned to one workspace: a service's own agent reaches no further than its job.
+    if (input.agent !== undefined && input.kind !== 'automation') throw forbidden('only an automation token signs in an agent; name its workspace and role');
+    const agent = input.agent !== undefined ? await createAgent(ctx.db, { orgId: p.orgId, userId: p.userId, name: input.agent, client: 'token' }) : undefined;
+    const { row, plaintext } = await createToken(ctx.db, { orgId: p.orgId, userId: p.userId, kind: input.kind, scope, name: input.name, expiresAt, agentId: agent?.id ?? null });
+    await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'token.create', surface: p.surface, target: `user:${p.userId}`, details: { tokenId: row.id, kind: input.kind, scope, ...(agent ? { agentId: agent.id } : {}) } });
     return c.json({ ...publicToken(row), token: plaintext }, 201);
   });
 

@@ -60,6 +60,8 @@ export interface Card {
   readonly hasBody: boolean;
   /** For a kind the hub moves from its proof: what the proof says, and how old it is. */
   readonly proof?: string;
+  /** The day a person attested the work was done, on the move into its state (VAN-3038); never proof. */
+  readonly attested?: string;
   /** The live run: which agent works it, for whom, until when, while the claim holds. */
   readonly claim?: string;
   readonly runs: number;
@@ -88,6 +90,9 @@ export function proofText(p: Proof): string {
   const commits = p.commits.length ? `${p.commits.length} commit${p.commits.length === 1 ? '' : 's'} landed` : '';
   return `${[parts, boxes, commits].filter(Boolean).join(', ')}; newest ${p.at ? dayOf(p.at) : 'never'}`;
 }
+
+/** An attested day in the words every surface uses for it (VAN-3038). */
+export const attestedText = (day: string): string => `done on ${day}, attested`;
 
 async function people(ctx: AppContext, ids: readonly (string | null)[]): Promise<Map<string, string>> {
   const want = [...new Set(ids.filter((x): x is string => !!x))];
@@ -141,7 +146,8 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found): Promise<C
     moves: openMoves(def, item, f.caller, members).map(moveText),
     version: item.position,
     hasBody: !def.owner,
-    ...(isWorked(def) && !isInsight(def) ? { proof: proofText(await readProof(ctx.db, item)) } : {}),
+    ...(isWorked(def) && !isInsight(def) ? { proof: `${proofText(await readProof(ctx.db, item))}${item.attested ? `; ${attestedText(item.attested)}` : ''}` } : {}),
+    ...(item.attested ? { attested: item.attested } : {}),
     ...(item.claim && Date.parse(item.claim.until) > Date.now() ? { claim: await claimText(ctx, item.claim) } : {}),
     runs: item.runs,
     ...(span ? { span } : {}),
@@ -226,6 +232,8 @@ export interface Row {
   readonly updated: string;
   /** When the newest of its parts and the items it names as proof last moved; absent when it has none. */
   readonly proofAt?: string;
+  /** The day a person attested the work was done (VAN-3038). */
+  readonly attested?: string;
   /** For a parent: the span its parts give it. */
   readonly span?: Span;
   /** For a kind that reads `due`: the day it is owed, and whether it is overdue or due soon. */
@@ -297,8 +305,8 @@ export async function find(ctx: AppContext, p: Principal, q: FindQuery, r?: Reac
   }
   const limit = Math.min(Math.max(1, q.limit ?? 20), FIND_LIMIT);
   const order = await orderOf(ctx, p, q, params);
-  const rows = await ctx.dbRead.query<{ key: string; title: string; state: string; class: ItemState['class']; holders: string[]; owner_kind: 'user' | 'team' | null; owner_id: string | null; claim_user: string | null; claim_agent: string | null; claim_until: Date | null; labels: Record<string, LabelValue>; updated_at: Date; proof_at: Date | null; span: Span | null; root: string | null; workspace: string }>(
-    `select i.key, i.title, i.state, i.class, i.holders, (select w.slug from workspaces w where w.id = i.workspace_id) as workspace, i.owner_kind, i.owner_id, i.labels, i.updated_at, coalesce(k.definition ->> 'root', k.definition ->> 'base') as root,
+  const rows = await ctx.dbRead.query<{ key: string; title: string; state: string; class: ItemState['class']; holders: string[]; owner_kind: 'user' | 'team' | null; owner_id: string | null; claim_user: string | null; claim_agent: string | null; claim_until: Date | null; labels: Record<string, LabelValue>; updated_at: Date; proof_at: Date | null; attested: string | null; span: Span | null; root: string | null; workspace: string }>(
+    `select i.key, i.title, i.state, i.class, i.holders, (select w.slug from workspaces w where w.id = i.workspace_id) as workspace, i.owner_kind, i.owner_id, i.labels, i.updated_at, to_char(i.attested, 'YYYY-MM-DD') as attested, coalesce(k.definition ->> 'root', k.definition ->> 'base') as root,
             case when i.claim_until > now() then i.claim_user end as claim_user, case when i.claim_until > now() then i.claim_agent end as claim_agent, i.claim_until,
             (select max(c.state_since) from items c where c.parent_id = i.id or c.id in (select l.target from item_links l where l.item_id = i.id and l.rel = 'proof') or c.id in (select l.item_id from item_links l where l.target = i.id and l.rel = 'toward')) as proof_at,
             ${spanSql('i.id')} as span
@@ -313,7 +321,7 @@ export async function find(ctx: AppContext, p: Principal, q: FindQuery, r?: Reac
       const span = spanFrom(x.span);
       const owner = x.owner_kind && x.owner_id ? owners.get(`${x.owner_kind}:${x.owner_id}`) : undefined;
       const run = x.claim_user && x.claim_until ? `${actingText(who.get(x.claim_user) ?? 'a person', x.claim_agent ? agents.get(x.claim_agent) : undefined)} until ${clockOf(x.claim_until)}` : undefined;
-      return { key: x.key, title: x.title, state: x.state, class: x.class, workspace: x.workspace, holders: x.holders.map((h) => who.get(h) ?? 'a person'), ...(owner ? { owner } : {}), ...(run ? { run } : {}), labels: x.labels, updated: dayOf(x.updated_at), ...(x.proof_at ? { proofAt: dayOf(x.proof_at) } : {}), ...(span ? { span } : {}), ...withDue(dueOf(x.root ?? undefined, x.labels, x.class, today, ctx.config.DUE_SOON_DAYS)), ...(x.root === 'risk' && exposureOf(x.labels) !== undefined ? { exposure: exposureOf(x.labels)! } : {}) };
+      return { key: x.key, title: x.title, state: x.state, class: x.class, workspace: x.workspace, holders: x.holders.map((h) => who.get(h) ?? 'a person'), ...(owner ? { owner } : {}), ...(run ? { run } : {}), labels: x.labels, updated: dayOf(x.updated_at), ...(x.proof_at ? { proofAt: dayOf(x.proof_at) } : {}), ...(x.attested ? { attested: x.attested } : {}), ...(span ? { span } : {}), ...withDue(dueOf(x.root ?? undefined, x.labels, x.class, today, ctx.config.DUE_SOON_DAYS)), ...(x.root === 'risk' && exposureOf(x.labels) !== undefined ? { exposure: exposureOf(x.labels)! } : {}) };
     }),
     total,
   };
