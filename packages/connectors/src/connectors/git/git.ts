@@ -12,13 +12,13 @@
  * (`./github.ts`), GitLab with a token (`./gitlab.ts`).
  */
 import { z } from 'zod';
-import type { Batch, Changes } from '../../batch.ts';
+import type { Batch, Changes, CheckedCommit } from '../../batch.ts';
 import { PATCH_MAX } from '../../batch.ts';
-import type { Connector, ConnectorContext } from '../../connector.ts';
+import { HttpError, type Connector, type ConnectorContext } from '../../connector.ts';
 import { githubSignIn, ONE_SIGN_IN, oneSignIn } from '../github/app.ts';
-import type { Forge } from './forge.ts';
-import { githubForge } from './github.ts';
-import { gitlabForge } from './gitlab.ts';
+import type { Forge, ForgeCommit, RepositoryReader } from './forge.ts';
+import { githubForge, repositoryHost } from './github.ts';
+import { gitlabForge, gitlabHost } from './gitlab.ts';
 import { workTrailers } from './trailers.ts';
 
 export { GIT_PERMISSIONS, repositoryHost } from './github.ts';
@@ -40,6 +40,11 @@ export const GitConfigSchema = z
     branch: z.string().min(1).optional().describe("The branch merges land on; default each repository's own default branch"),
     depth: z.number().int().min(1).max(1000).default(200).describe('How many commits back to read; a tie checked at an older commit is reported as unknown'),
     paths: z.array(z.string().min(1)).optional().describe('Keep only files these paths watch: globs (packages/**, *.md), folders (src/), or exact files, the way vantage.yaml watch names them'),
+    check: z
+      .array(z.string().regex(/^[^@\s]+@[0-9a-f]{7,64}$/, 'host/owner/name@sha'))
+      .max(200)
+      .optional()
+      .describe('Commits people named as proof, as host/owner/name@sha; the hub adds them (VAN-3037), and the run reports each as checked'),
   })
   .strict()
   .refine(oneSignIn, ONE_SIGN_IN)
@@ -74,14 +79,34 @@ export function watches(paths: readonly string[] | undefined, file: string): boo
   return paths.some((p) => (GLOB.test(p) ? new Bun.Glob(p).match(file) : file === p || file.startsWith(p.endsWith('/') ? p : `${p}/`)));
 }
 
+const baseOf = (config: Pick<GitConfig, 'url' | 'forge'>): string => (config.url ?? FORGE_URLS[config.forge]).replace(/\/$/, '');
+
 function forgeOf(ctx: ConnectorContext<GitConfig>): Promise<Forge> {
-  const base = (ctx.config.url ?? FORGE_URLS[ctx.config.forge]).replace(/\/$/, '');
+  const base = baseOf(ctx.config);
   return ctx.config.forge === 'gitlab' ? gitlabForge(ctx, base) : githubForge(ctx, base);
+}
+
+/** The host the config's repositories are named under, as a batch names them. */
+export const gitHost = (config: Pick<GitConfig, 'url' | 'forge'>): string => (config.forge === 'gitlab' ? gitlabHost(baseOf(config)) : repositoryHost(baseOf(config)));
+
+/** One commit a person named, checked: the forge has it, and the branch holds it (VAN-3037). */
+async function checkCommit(reader: RepositoryReader, repository: string, branch: string, sha: string, now: Date): Promise<CheckedCommit> {
+  let d: ForgeCommit;
+  try {
+    d = await reader.commit(sha);
+  } catch (err) {
+    if (err instanceof HttpError && (err.status === 404 || err.status === 422)) return { sha, refused: `${repository} has no commit ${sha}` };
+    throw err;
+  }
+  if (!(await reader.contains(branch, d.sha))) return { sha, refused: `commit ${sha.slice(0, 8)} is not on ${branch}, the branch ${repository} lands on` };
+  return { sha, full: d.sha, at: new Date(d.at ?? now).toISOString() };
 }
 
 export const gitConnector: Connector<GitConfig> = {
   id: 'git',
   configSchema: GitConfigSchema,
+  readsRepository: (config, repository) => config.repositories.some((r) => `${gitHost(config)}/${r}` === repository),
+  checkCommits: (config, commits) => ({ ...config, check: [...new Set([...(config.check ?? []), ...commits])].slice(0, 200) }),
   async *discover(ctx: ConnectorContext<GitConfig>): AsyncIterable<Batch> {
     const { config, log } = ctx;
     const forge = await forgeOf(ctx);
@@ -108,10 +133,16 @@ export const gitConnector: Connector<GitConfig> = {
         if (work.length) named++;
         commits.push({ ...rest, ...(work.length ? { work } : {}), files: c.files.filter((f) => watches(config.paths, f.path)) });
       }
+      const repository = `${forge.host}/${repo}`;
+      const checked: CheckedCommit[] = [];
+      for (const c of config.check ?? []) {
+        const at = c.lastIndexOf('@');
+        if (c.slice(0, at) === repository) checked.push(await checkCommit(reader, repository, branch, c.slice(at + 1), ctx.now()));
+      }
       const head = commits[commits.length - 1]?.sha;
-      log.info('git history read', { forge: config.forge, repository: repo, branch, commits: commits.length, read, naming: named });
+      log.info('git history read', { forge: config.forge, repository: repo, branch, commits: commits.length, read, naming: named, checked: checked.length });
       if (head === undefined) continue;
-      yield { source: 'git', observed: ctx.now().toISOString(), partial: true, entities: [], relations: [], changes: [{ repository: `${forge.host}/${repo}`, branch, head, commits }] };
+      yield { source: 'git', observed: ctx.now().toISOString(), partial: true, entities: [], relations: [], changes: [{ repository, branch, head, commits, ...(checked.length ? { checked } : {}) }] };
     }
   },
 };

@@ -21,6 +21,7 @@ interface Action {
   readonly move?: string | undefined;
   readonly note?: string | undefined;
   readonly revision?: string | undefined;
+  readonly on?: string | undefined;
   readonly hold?: string | undefined;
   readonly release?: string | undefined;
   readonly link?: { rel: string; target: string } | undefined;
@@ -43,9 +44,10 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
   const verbs = (['move', 'hold', 'release', 'place', 'link', 'unlink', 'attach', 'claim', 'renew', 'finish', 'ask', 'delegate', 'watch', 'accept'] as const).filter((v) => a[v] !== undefined && (a[v] !== false || v === 'delegate' || v === 'watch'));
   if (verbs.length > 1) throw badRequest(`one action does one thing; ${verbs.join(' and ')} go in separate actions`);
   if (a.revision !== undefined && !a.move) throw badRequest('revision goes with a move; to set it alone, the owner puts the item');
+  if (a.on !== undefined && !a.move) throw badRequest('on goes with a report-done move: the day the work was done');
   switch (verbs[0]) {
     case 'move':
-      return move(ctx, p, a.item, { to: a.move!, note: a.note, revision: a.revision }, key);
+      return move(ctx, p, a.item, { to: a.move!, note: a.note, revision: a.revision, on: a.on }, key);
     case 'hold':
       return hold(ctx, p, a.item, a.hold, key);
     case 'release':

@@ -1,7 +1,7 @@
 /**
  * What the git connector needs from a forge, and nothing more: a
- * repository's default branch, the commits on a branch newest first, and
- * one commit's message, time, and files. Each forge signs in its own way
+ * repository's default branch, the commits on a branch newest first, one
+ * commit's message, time, and files, and whether a commit is on a branch. Each forge signs in its own way
  * and answers in its own shape; the connector reads them all the same.
  */
 
@@ -19,7 +19,10 @@ export interface RepositoryReader {
   defaultBranch(): Promise<string>;
   /** The newest commits on the branch, newest first, at most `depth`. */
   list(branch: string, depth: number): Promise<string[]>;
+  /** Throws the forge's 404 (or GitLab's 422 for a hash it cannot read) when it has no such commit. */
   commit(sha: string): Promise<ForgeCommit>;
+  /** Whether the commit is on the branch: the branch's history holds it. */
+  contains(branch: string, sha: string): Promise<boolean>;
 }
 
 /** A forge for one run: the host its repositories are named under, and a reader per repository. */
