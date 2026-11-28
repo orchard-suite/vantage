@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.28.1](https://github.com/orchard-suite/vantage/compare/v4.28.0...v4.28.1) (2026-11-28)
+
+### Bug Fixes
+
+* **vantage:** map number fields to scopes and values ([935846e](https://github.com/orchard-suite/vantage/commit/935846e78bfb5fb3a999e0afbd8d06850874c7ba))
+
 ## [4.28.0](https://github.com/orchard-suite/vantage/compare/v4.27.0...v4.28.0) (2026-11-28)
 
 ### Features
