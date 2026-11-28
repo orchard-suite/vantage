@@ -1506,10 +1506,13 @@ Required additions, in order:
   of a source), `vantage-publish` (set up a publication), `decide`
   (write and migrate decision records, reading the estate's registries
   from its config), `vantage-work` (take an item from the queue,
-  claim it, ask a person when stuck, and finish the run), and `roadmap`
+  claim it, ask a person when stuck, and finish the run), `vantage-program`
+  (run a program for its owner from `program/<scope>#since`: triage,
+  insights, replans by proposal, risks, and status drafts), and `roadmap`
   (plan a roadmap at its level and the ones above and below it, reading
   the estate's rules from its config).
-- Eval cases per skill under `evals/`.
+- Eval cases per skill under `evals/`. The program evals (VAN-0003), each
+  with a call budget, run against a stand-in hub and gate the landing.
 
 ### Agent cost
 

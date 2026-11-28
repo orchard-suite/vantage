@@ -18,6 +18,10 @@ Two modes, never mixed in one pass:
 - **Review** (`/roadmap --review`): read only. Report what is unhealthy and
   write nothing.
 
+An agent that runs a program for its owner under a standing delegation,
+started by an event, keeps its plan true with the `vantage-program`
+skill instead: it replans by proposal from `program/<scope>#since`.
+
 ## 1. Read the estate's rules
 
 Read the file named by `VANTAGE_ROADMAP_CONFIG`, else
@@ -194,6 +198,8 @@ work, and open insights below, and names the read for each part.
   the program that owes them.
 
 End with what you would change, as a plan the person can say yes to.
+When you run the program under a delegation, that plan is a proposal:
+see `vantage-program`.
 
 ## 8. Report
 

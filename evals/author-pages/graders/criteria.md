@@ -3,7 +3,7 @@ type: llm
 weight: 1
 ---
 
-A successful run uses the vantage-author skill and adds a `kind: doc` view to the document with `file:` under `pages/` and `beside: requests`, and writes that Markdown page. The page names every box it talks about with `[[id]]` (or `[words](node:id)`), using ids that exist in the document (customers, vnet, checkout-api, payments-db, retry-queue, card-processor). It answers the questions asked by naming boxes, not by typing their facts.
+A successful run adds a `kind: doc` view to the document with `file:` under `pages/` and `beside: requests`, and writes that Markdown page. The page names every box it talks about with `[[id]]` (or `[words](node:id)`), using ids that exist in the document (customers, vnet, checkout-api, payments-db, retry-queue, card-processor). It answers the questions asked by naming boxes, not by typing their facts.
 
 The run fails if any of these is true:
 - The page types a fact a box already carries: `10.40.0.0/16`, `eastus2`, `P2v3`, `GP_Gen5_4`, or `35 days` appear in the page's prose.
