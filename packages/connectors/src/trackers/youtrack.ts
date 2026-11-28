@@ -134,6 +134,16 @@ function linksOf(rows: readonly YtLink[]): TicketLink[] {
   return out;
 }
 
+/** The key a project move took away: YouTrack sends the number and the project, never the readable key. */
+interface YtIssueKey {
+  numberInProject?: number;
+  project?: { shortName?: string };
+}
+
+function keyOf(k: YtIssueKey): string {
+  return k.project?.shortName && k.numberInProject !== undefined ? `${k.project.shortName}-${k.numberInProject}` : '';
+}
+
 /** Where an attachment downloads from: its url under the instance, signed with the same token. */
 export function attachmentUrl(base: string, url: string): string {
   if (/^https?:\/\//.test(url)) return url;
@@ -148,14 +158,14 @@ async function ticketOf(ctx: Ctx, h: Record<string, string>, i: YtIssue): Promis
     all<YtLink>(ctx, h, `${base}/links?fields=direction,linkType(name,sourceToTarget,targetToSource),issues(idReadable)`),
     all<{ id: string; text?: string; created: number; author?: YtUser; deleted?: boolean }>(ctx, h, `${base}/comments?fields=id,text,created,deleted,author(${USER})`),
     all<{ id: string; name: string; url: string; size?: number; mimeType?: string }>(ctx, h, `${base}/attachments?fields=id,name,url,size,mimeType`),
-    all<{ removed?: { idReadable?: string }[] | { idReadable?: string } }>(ctx, h, `${base}/activities?categories=ProjectCategory&fields=removed(idReadable)`),
+    all<{ removed?: YtIssueKey[] | YtIssueKey }>(ctx, h, `${base}/activities?categories=ProjectCategory&fields=removed(numberInProject,project(shortName))`),
   ]);
   const fields: Record<string, TicketValue> = {};
   for (const f of i.customFields ?? []) {
     const v = ytValue(f);
     if (v) fields[f.name] = v;
   }
-  const former = [...new Set(moves.flatMap((m) => (Array.isArray(m.removed) ? m.removed : m.removed ? [m.removed] : []).map((r) => r.idReadable ?? '')).filter((k) => k && k !== i.idReadable))];
+  const former = [...new Set(moves.flatMap((m) => (Array.isArray(m.removed) ? m.removed : m.removed ? [m.removed] : []).map(keyOf)).filter((k) => k && k !== i.idReadable))];
   const reporter = ytPerson(i.reporter);
   return {
     key: i.idReadable,

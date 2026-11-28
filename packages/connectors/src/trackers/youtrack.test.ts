@@ -59,7 +59,7 @@ describe('youtrack reader', () => {
       { id: '4-2', author: { login: 'login_change_handler_1001', name: 'system', system: true }, at: '2026-01-04T00:00:00.000Z', text: 'Moved from CMT.' },
     ]);
     expect(task!.attachments).toEqual([{ id: '5-1', name: 'form.png', url: 'https://tracker.example.com/api/files/5-1?sign=test', size: 4, contentType: 'image/png' }]);
-    expect(task!.formerKeys).toEqual(['CMT-3']);
+    expect(task!.formerKeys).toEqual(['CMT-3', 'OPS-5']);
     expect(task!.url).toBe('https://tracker.example.com/issue/BCN-2');
   });
 

@@ -66,7 +66,8 @@
     { "id": "5-1", "name": "form.png", "url": "/api/files/5-1?sign=test", "size": 4, "mimeType": "image/png" }
   ],
   "/api/issues/2-102/activities?$top=2&$skip=0": [
-    { "removed": [{ "idReadable": "CMT-3" }] }
+    { "$type": "IssueProjectActivityItem", "removed": { "$type": "IssueKey", "numberInProject": 3, "project": { "$type": "Project", "shortName": "CMT" } }, "added": { "$type": "IssueKey", "numberInProject": 5, "project": { "$type": "Project", "shortName": "OPS" } } },
+    { "$type": "IssueProjectActivityItem", "removed": { "$type": "IssueKey", "numberInProject": 5, "project": { "$type": "Project", "shortName": "OPS" } }, "added": { "$type": "IssueKey", "numberInProject": 2, "project": { "$type": "Project", "shortName": "BCN" } } }
   ],
   "/api/files/5-1": "PNG!"
 }
