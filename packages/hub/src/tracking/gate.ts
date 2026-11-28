@@ -8,9 +8,10 @@ import { BUILT_IN_ROLES, type LifecycleMove } from '@vantage/model';
 import type { Db } from '../db/db.ts';
 import type { Role } from '../auth/principal.ts';
 import { stateOf, type KindDef } from './kinds.ts';
-import type { ItemState } from './state.ts';
+import type { EventData, ItemState } from './state.ts';
 import type { Named } from './store.ts';
 import { isOwner } from './owner.ts';
+import { ACT_WORDS, DELEGATIONS, type PolicyAct, type Standing } from './standing.ts';
 
 /** What the gate knows of the caller. */
 export interface Caller {
@@ -20,6 +21,8 @@ export interface Caller {
   readonly role: Role | undefined;
   /** An agent acting for the person (VAN-2009): it holds the person's roles, and never makes a move for people only. */
   readonly agent: boolean;
+  /** For an agent: the standing delegation in force that gives it the item (VAN-2010), when one does. */
+  readonly standing?: string;
 }
 
 /** The people and teams each role the kind declares resolves to. */
@@ -83,7 +86,7 @@ export function mayMake(move: LifecycleMove, item: ItemState, caller: Caller, me
 
 /** Whether the caller may work the item though it names them only: its owner, the person whose agent it is delegated to, or a role the kind declares on a move out of its state. */
 export function worksBy(def: KindDef, item: ItemState, caller: Caller, members: Members): boolean {
-  if (isOwner(item.owner, caller) || (item.delegate?.userId !== null && item.delegate?.userId === caller.userId)) return true;
+  if (isOwner(item.owner, caller) || (item.delegate?.userId !== null && item.delegate?.userId === caller.userId) || caller.standing !== undefined) return true;
   return def.moves.some((m) => m.from === item.state && (m.who ?? []).some((w) => !BUILT_IN_ROLES.includes(w) && holds(w, item, caller, members)));
 }
 
@@ -136,4 +139,87 @@ export function namedBy(def: KindDef, item: ItemState, members: Members): Named[
     }
   }
   return out;
+}
+
+/**
+ * What an act is to a standing delegation's policy (VAN-2010): an act a
+ * policy may list, work the lifecycle and the claim already judge, a
+ * change no policy lists (the agent may only propose it), or a move that
+ * stays with people.
+ */
+export type Act = PolicyAct | 'work' | 'edit' | 'people';
+
+const DAY = 86_400_000;
+
+/** The one act every change to an item of this kind is, for a kind whose items are that act's own; none for the shipped work and plan kinds. */
+function kindAct(_def: KindDef): Act | undefined {
+  return undefined;
+}
+
+/**
+ * The acts one event is. `splits` says the same write makes the new item a
+ * part of another, so filing it is a split. A move the lifecycle keeps for
+ * people, or an approval, is always for people.
+ */
+export function actsOf(def: KindDef, before: ItemState | undefined, d: EventData, caller: { readonly userId: string; readonly splits?: boolean }): Act[] {
+  const own = kindAct(def);
+  switch (d.type) {
+    case 'created':
+      return [own === 'risk' ? 'risk' : caller.splits ? 'split' : 'file'];
+    case 'changed': {
+      if (own) return [own];
+      const out = new Set<Act>();
+      if (d.title !== undefined || d.bodyId !== undefined || d.revision !== undefined) out.add('edit');
+      for (const k of Object.keys(d.labels ?? {})) out.add(k === 'horizon' ? 'horizon' : def.labels.find((l) => l.name === k)?.type === 'date' ? 'dates' : 'edit');
+      return [...out];
+    }
+    case 'moved': {
+      const move = def.moves.find((m) => m.from === d.from && m.to === d.to);
+      if (move?.people || move?.approval) return ['people'];
+      if (stateOf(def, d.to)?.waits) return ['ask'];
+      if (own) return [own];
+      return (d.class === 'done' || d.class === 'parked') && !before?.holders.includes(caller.userId) ? ['close'] : ['work'];
+    }
+    case 'linked':
+    case 'unlinked':
+      return [d.rel === 'part-of' ? 'split' : (own ?? 'link')];
+    case 'noted':
+      return [own ?? 'status'];
+    case 'placed':
+      return ['order'];
+    case 'delegated':
+      return ['delegate'];
+    case 'assigned':
+    case 'scoped':
+    case 'erased':
+      return [own && d.type !== 'erased' ? own : 'edit'];
+    default:
+      return ['work'];
+  }
+}
+
+/** How a policy refusal names the delegation: `delegations/3 from ada@example.com`. */
+export const underText = (s: Pick<Standing, 'number'>, grantor: string): string => `${DELEGATIONS}/${s.number} from ${grantor}`;
+
+export type PolicyAnswer = { readonly ok: true } | { readonly ok: false; readonly act: Act; readonly why: string };
+
+/**
+ * Lets an agent's act under a standing delegation through, or refuses it
+ * (VAN-2010): a listed act passes, and a close only on an item with no
+ * proof and no change for the delegation's stated time. Anything else the
+ * agent may propose, and a move for people never passes.
+ */
+export function checkPolicy(acts: readonly Act[], s: Pick<Standing, 'number' | 'policy' | 'quietDays'>, grantor: string, before: ItemState | undefined, now = Date.now()): PolicyAnswer {
+  const under = underText(s, grantor);
+  for (const act of acts) {
+    if (act === 'work') continue;
+    if (act === 'people') return { ok: false, act, why: `that move is for people only: under ${under} an agent never approves, accepts a proposal, grants an exception, or accepts a decision; ask a person to make it` };
+    if (act === 'edit') return { ok: false, act, why: `no policy lets an agent change an item's title, body, owner, scope, or labels other than its dates and horizon alone; under ${under} you may propose it` };
+    if (!s.policy.includes(act)) return { ok: false, act, why: `the policy of ${under} does not let you ${ACT_WORDS[act]} alone (it lists ${s.policy.join(', ') || 'nothing'}); you may propose it` };
+    if (act === 'close' && before) {
+      const quiet = now - Date.parse(before.updatedAt) >= s.quietDays * DAY;
+      if (before.links.some((l) => l.rel === 'proof') || !quiet) return { ok: false, act, why: `under ${under} you close only an item with no proof and no change for ${s.quietDays} days, and ${before.key} ${quiet ? 'has proof' : `changed on ${before.updatedAt.slice(0, 10)}`}; you may propose it` };
+    }
+  }
+  return { ok: true };
 }

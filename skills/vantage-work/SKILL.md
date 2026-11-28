@@ -22,7 +22,8 @@ lifecycle moves it through, and the people and runs that hold it. Read
    outcome you serve and the decisions that bind you before you change
    anything; a card cut short names the read that goes on. An item
    nobody delegated is not offered; take one only when your person asks
-   you to. `vantage_outline @me` shows your person's own work across
+   you to. A standing delegation over a scope or a kind offers every
+   open item it covers. `vantage_outline @me` shows your person's own work across
    every workspace: what waits on them, what their agents work now, what
    they own and watch, and what is due.
 2. Claim the item and start it in one call:
@@ -83,6 +84,19 @@ tracked before its first change, not after it lands.
 - A claim that lapses before you finish tells your person and the owner.
   Keep working through calls on the item, or finish; never leave a claim
   to run out.
+
+## Under a standing delegation
+
+A steward may give you a scope or a kind with a policy
+(`vantage_outline delegations` lists yours; `guide#delegations-and-proposals`).
+
+- Take the acts it lists alone. Each change names the delegation in the
+  item's history, and your person reads what you did at
+  `delegations/<n>#acts`.
+- A refusal that says `you may propose it` is not a dead end: propose
+  the change for the owner to accept. Never retry it another way.
+- Approving, accepting a proposal, granting an exception, and accepting
+  a decision stay with people under any policy.
 
 ## Finish
 

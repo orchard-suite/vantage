@@ -21,6 +21,7 @@ import { clockOf, dayOf } from '../day.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { checkScope, delegationText, ownerKey, ownerLabels, ownerOf, scopeSql } from './owner.ts';
 import { dueOf, dueWhere, type Due, type DueFilter } from './due.ts';
+import { DELEGATIONS } from './standing.ts';
 
 export interface Card {
   readonly key: string;
@@ -326,6 +327,8 @@ export interface Change {
   readonly actor: string | null;
   /** The agent that acted for the actor; absent for a person's own act. */
   readonly agent?: string;
+  /** The standing delegation an agent acted under (VAN-2010): `delegations/3 from ada@example.com`. */
+  readonly under?: string;
   readonly actorKind: string;
   readonly surface: string;
   readonly data: EventData;
@@ -346,18 +349,19 @@ export async function changes(ctx: AppContext, p: Principal, opts: { after?: num
   params.push(...vis.params);
   const limit = Math.min(Math.max(1, opts.limit ?? 100), CHANGES_LIMIT);
   // The feed reads the primary: a reader that saw a position must never miss an event a replica has not caught up to.
-  const rows = await ctx.db.query<{ position: string; key: string; prefix: string; type: EventData['type']; at: Date; actor_id: string | null; agent_id: string | null; actor_kind: string; surface: string; data: EventData }>(
-    `select e.position, i.key, k.prefix, e.type, e.at, e.actor_id, e.agent_id, e.actor_kind, e.surface, e.data from item_events e join items i on i.id = e.item_id join item_kinds k on k.id = i.kind_id where e.org_id = $1 and e.position > $2${kinds} and ${vis.sql} order by e.position limit ${limit}`,
+  const rows = await ctx.db.query<{ position: string; key: string; prefix: string; type: EventData['type']; at: Date; actor_id: string | null; agent_id: string | null; under_delegation: string | null; actor_kind: string; surface: string; data: EventData }>(
+    `select e.position, i.key, k.prefix, e.type, e.at, e.actor_id, e.agent_id, e.under_delegation, e.actor_kind, e.surface, e.data from item_events e join items i on i.id = e.item_id join item_kinds k on k.id = i.kind_id where e.org_id = $1 and e.position > $2${kinds} and ${vis.sql} order by e.position limit ${limit}`,
     params,
   );
   const who = await people(ctx, rows.map((x) => x.actor_id));
   const agents = await agentLabels(ctx.db, rows.map((x) => x.agent_id));
-  const out = rows.map((x) => ({ position: Number(x.position), item: x.key, kind: x.prefix, type: x.type, at: new Date(x.at).toISOString(), actor: x.actor_id ? (who.get(x.actor_id) ?? 'a person') : null, ...(x.agent_id ? { agent: agents.get(x.agent_id) ?? 'an agent' } : {}), actorKind: x.actor_kind, surface: x.surface, data: x.data }));
+  const under = await underLabels(ctx.db, rows.map((x) => x.under_delegation));
+  const out = rows.map((x) => ({ position: Number(x.position), item: x.key, kind: x.prefix, type: x.type, at: new Date(x.at).toISOString(), actor: x.actor_id ? (who.get(x.actor_id) ?? 'a person') : null, ...(x.agent_id ? { agent: agents.get(x.agent_id) ?? 'an agent' } : {}), ...(x.under_delegation ? { under: under.get(x.under_delegation) ?? 'a delegation' } : {}), actorKind: x.actor_kind, surface: x.surface, data: x.data }));
   return { changes: out, next: out.length ? out[out.length - 1]!.position : Math.max(0, opts.after ?? 0) };
 }
 
 /** One line of an event, for an item's history. */
-export function eventLine(c: Pick<Change, 'type' | 'data' | 'actor' | 'agent' | 'at'>): string {
+export function eventLine(c: Pick<Change, 'type' | 'data' | 'actor' | 'agent' | 'under' | 'at'>): string {
   const d = c.data;
   const what = (() => {
     switch (d.type) {
@@ -401,7 +405,15 @@ export function eventLine(c: Pick<Change, 'type' | 'data' | 'actor' | 'agent' | 
         return d.scope ? `put it in scope ${d.scope}` : "put it back in its workspace's scope";
     }
   })();
-  return `${clockOf(c.at)} ${c.actor ? actingText(c.actor, c.agent) : 'the hub'}: ${what}`;
+  return `${clockOf(c.at)} ${c.actor ? actingText(c.actor, c.agent) : 'the hub'}${c.under ? ` under ${c.under}` : ''}: ${what}`;
+}
+
+/** Each standing delegation by id, as an event names it: `delegations/3 from ada@example.com`. */
+export async function underLabels(db: AppContext['db'], ids: readonly (string | null)[]): Promise<Map<string, string>> {
+  const want = [...new Set(ids.filter((x): x is string => !!x))];
+  if (!want.length) return new Map();
+  const rows = await db.query<{ id: string; number: number; grantor: string }>("select d.id, d.number, coalesce(u.email, u.display_name, u.subject, 'a person') as grantor from standing_delegations d left join users u on u.id = d.granted_by where d.id = any($1::text[])", [want]);
+  return new Map(rows.map((r) => [r.id, `${DELEGATIONS}/${r.number} from ${r.grantor}`]));
 }
 
 export const PART_PAGE = 20;
@@ -409,13 +421,14 @@ export const PART_PAGE = 20;
 /** An item's history, newest first, a page at a time. */
 export async function history(ctx: AppContext, f: Found, opts: { before?: number; limit?: number } = {}): Promise<{ lines: string[]; total: number; next?: number }> {
   const limit = Math.min(Math.max(1, opts.limit ?? PART_PAGE), 100);
-  const rows = await ctx.db.query<{ position: string; type: EventData['type']; at: Date; actor_id: string | null; agent_id: string | null; data: EventData }>(
-    `select position, type, at, actor_id, agent_id, data from item_events where item_id = $1${opts.before ? ' and position < $2' : ''} order by position desc limit ${limit}`,
+  const rows = await ctx.db.query<{ position: string; type: EventData['type']; at: Date; actor_id: string | null; agent_id: string | null; under_delegation: string | null; data: EventData }>(
+    `select position, type, at, actor_id, agent_id, under_delegation, data from item_events where item_id = $1${opts.before ? ' and position < $2' : ''} order by position desc limit ${limit}`,
     opts.before ? [f.item.id, opts.before] : [f.item.id],
   );
   const who = await people(ctx, rows.map((x) => x.actor_id));
   const agents = await agentLabels(ctx.db, rows.map((x) => x.agent_id));
-  const lines = rows.map((x) => eventLine({ type: x.type, data: x.data, actor: x.actor_id ? (who.get(x.actor_id) ?? 'a person') : null, ...(x.agent_id ? { agent: agents.get(x.agent_id) ?? 'an agent' } : {}), at: new Date(x.at).toISOString() }));
+  const under = await underLabels(ctx.db, rows.map((x) => x.under_delegation));
+  const lines = rows.map((x) => eventLine({ type: x.type, data: x.data, actor: x.actor_id ? (who.get(x.actor_id) ?? 'a person') : null, ...(x.agent_id ? { agent: agents.get(x.agent_id) ?? 'an agent' } : {}), ...(x.under_delegation ? { under: under.get(x.under_delegation) ?? 'a delegation' } : {}), at: new Date(x.at).toISOString() }));
   const last = rows[rows.length - 1];
   return { lines, total: f.item.events, ...(rows.length === limit && last ? { next: Number(last.position) } : {}) };
 }

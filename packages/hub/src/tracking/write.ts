@@ -24,6 +24,7 @@ import { placement, type Place, type Placement } from './rank.ts';
 import { checkDates } from './dates.ts';
 import { checkScope, defaultsFor, delegationOf, isOwner, ownerOf } from './owner.ts';
 import { noticeWrite, type Appended } from './notify-items.ts';
+import { noticeRefusal, PolicyRefusal, Underway } from './under.ts';
 
 /** What a write answers: one line, and the item as it stands after. */
 export interface WriteAnswer {
@@ -97,7 +98,11 @@ export interface Commit {
  */
 export async function commit(c: Commit, itemId: string | undefined, act: (tx: Db, before: ItemState | undefined) => Promise<{ events: { id: string; data: EventData }[]; line: string; key: string; named: (s: ItemState) => ReturnType<typeof namedBy> }>): Promise<WriteAnswer> {
   const appended: Appended[] = [];
-  const answer = await written(c, itemId, act, appended);
+  const answer = await written(c, itemId, act, appended).catch(async (err: unknown) => {
+    // A refusal under a standing delegation undoes the write, then tells the grantor (VAN-2010).
+    if (err instanceof PolicyRefusal) await noticeRefusal(c.ctx, err);
+    throw err;
+  });
   // Once the write is in, the people its events name are told (VAN-6001); telling them never fails the write.
   if (appended.length && !c.quiet) await noticeWrite(c.ctx, actorOf(c.p), appended);
   return answer;
@@ -119,10 +124,13 @@ async function written(c: Commit, itemId: string | undefined, act: Parameters<ty
     // A write changes its own item, and sometimes others beside it (a placement ranks the items shown before it): each folds from its own state.
     const states = new Map<string, ItemState | undefined>(before ? [[before.id, before]] : []);
     const touched = new Set<string>();
+    // An agent's events pass the policy of the standing delegation that gives it the item, and name it (VAN-2010).
+    const underway = isAgent(c.p) && !c.p.module ? new Underway(tx, c.p) : undefined;
     for (const [i, e] of out.events.entries()) {
       const prior = states.has(e.id) ? states.get(e.id) : await stateById(tx, e.id, true);
+      const under = await underway?.judge(e.id, prior, e.data, out.events);
       // The key rides on the first event: a repeat finds it and answers the line, and the rest of the write is already in.
-      const after = await append(tx, { orgId: c.p.orgId, itemId: e.id, before: prior, data: e.data, actor: actorOf(c.p), key: i === 0 ? c.key : undefined, answer: out.line, named: out.named });
+      const after = await append(tx, { orgId: c.p.orgId, itemId: e.id, before: prior, data: e.data, actor: actorOf(c.p), key: i === 0 ? c.key : undefined, answer: out.line, named: out.named, under });
       states.set(e.id, after);
       appended.push({ before: prior, after, data: e.data });
       touched.add(e.id);

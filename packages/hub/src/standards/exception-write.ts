@@ -189,6 +189,7 @@ export async function changeException(ctx: AppContext, p: Principal, n: number, 
   let state: ExceptionState = e.state;
   if (stateMoved) {
     if (next.state === 'granted') {
+      if (p.agent || p.module) throw forbidden(`granting ${EXCEPTIONS}/${n} is a person's act; an agent never grants an exception, so ask the steward to grant it themselves (VAN-2010)`);
       if (!grantor) throw forbidden(facts.locked ? `${refOf(line)} is locked; only the steward of the scope locked_by names grants on it` : `only the steward of ${scopeName(facts.scope)}${facts.steward ? ` (${facts.steward})` : ''}, a grantor the setting names, or an admin grants ${EXCEPTIONS}/${n}`);
       if (e.state === 'revoked') throw badRequest(`${EXCEPTIONS}/${n} is revoked; ask for a new one`);
       if (facts.rule.separate && e.asked_by_user === p.userId) throw forbidden(`the estate's rule for this line keeps who grants apart from who asked (standard#exceptions.rules.separate); another steward or grantor grants ${EXCEPTIONS}/${n}`);

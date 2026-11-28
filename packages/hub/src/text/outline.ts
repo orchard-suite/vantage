@@ -29,6 +29,7 @@ import { standardOutline, standardsOutline } from '../standards/outline.ts';
 import { conflictsOutline, conflictThing } from '../standards/conflicts.ts';
 import { exceptionsOutline } from '../standards/exception-text.ts';
 import { readException } from '../standards/exception-write.ts';
+import { readStanding, standingsOutline } from '../tracking/standing-text.ts';
 import { scopeOutline } from '../scopes/profile.ts';
 import { dayOf } from '../day.ts';
 import { mine, mineText } from '../tracking/mine.ts';
@@ -82,7 +83,7 @@ async function root(ctx: AppContext, p: Principal): Promise<string> {
   lines.push('', 'kinds of tracked items (outline one for its items):');
   for (const k of kinds) lines.push(`  ${k.prefix}  ${k.name}  (workspace ${workspaces.find((w) => w.id === k.workspace_id)?.slug ?? 'shared'})`);
   if (!kinds.length) lines.push('  none; a kind is a document with a kind block (guide#kinds-and-items)');
-  lines.push('', 'scopes  the owners in the organization, and the workspace each one owns', "standard  the estate's standard settings, and each scope's built standard", 'conflicts  two lines that reach one scope and cannot both hold, and their rulings', 'exceptions  departures from a line its steward granted, with their reasons, safeguards, and ends', 'guide  the language and the rules, by topic', 'schema  the JSON Schema of a document, by part');
+  lines.push('', 'scopes  the owners in the organization, and the workspace each one owns', "standard  the estate's standard settings, and each scope's built standard", 'conflicts  two lines that reach one scope and cannot both hold, and their rulings', "exceptions  departures from a line its steward granted, with their reasons, safeguards, and ends", 'delegations  standing delegations: what an agent may do alone in a scope or a kind, and what it did', 'guide  the language and the rules, by topic', 'schema  the JSON Schema of a document, by part');
   return fit(lines, 'vantage_outline one workspace or registry');
 }
 
@@ -200,6 +201,10 @@ export async function outline(ctx: AppContext, p: Principal, given: Address): Pr
       return fit(await exceptionsOutline(ctx, p), 'vantage_read exceptions/<n>');
     case 'exception':
       return fit((await readException(ctx, p, a.number)).text.split('\n'), `vantage_read exceptions/${a.number}`);
+    case 'delegations':
+      return fit(await standingsOutline(ctx, p), 'vantage_read delegations/<n>');
+    case 'delegation':
+      return fit((await readStanding(ctx, p, a.number)).text.split('\n'), `vantage_read delegations/${a.number}#acts`);
     case 'mine':
       return fit(mineText(await mine(ctx, p)).split('\n'), 'GET /api/v1/items?list=mine');
     case 'workspace':

@@ -1,0 +1,203 @@
+/**
+ * Standing delegations (VAN-2010). A scope's steward or a kind's owner
+ * gives one agent a scope, with every scope under it, or a kind, and a
+ * policy of the acts it may take there alone, until an end date. Like an
+ * item (VAN-3006), a delegation is its events: one pure fold turns them
+ * into the row, which is written in the same transaction and can be
+ * rebuilt from them. Revoking one is an event that ends it at once.
+ */
+import type { Db } from '../db/db.ts';
+import { maybe } from '../db/db.ts';
+import { ulid } from '../decisions/ulid.ts';
+import { lineage } from '../scopes/repo.ts';
+import { dayOf } from '../day.ts';
+
+/** The acts VAN-2010 names, which a policy lists. Every other act an agent may only propose. */
+export const POLICY_ACTS = ['file', 'split', 'link', 'order', 'dates', 'horizon', 'triage', 'risk', 'status', 'ask', 'delegate', 'close'] as const;
+export type PolicyAct = (typeof POLICY_ACTS)[number];
+
+/** Each act in the words a refusal and the Account page use. */
+export const ACT_WORDS: Readonly<Record<PolicyAct, string>> = {
+  file: 'file an item',
+  split: 'split an item into parts',
+  link: 'link items',
+  order: 'order items inside a horizon',
+  dates: 'set dates',
+  horizon: 'move an item to another horizon',
+  triage: 'triage a request',
+  risk: 'raise or track a risk',
+  status: 'write a status update (a note)',
+  ask: 'ask a person',
+  delegate: 'delegate an item to an agent',
+  close: 'close an item with no proof and no change for a stated time',
+};
+
+/** Where text and links name the delegations, and one by number. */
+export const DELEGATIONS = 'delegations';
+
+/** How long an item has had no change before an agent may close it, when the grant names none. */
+export const QUIET_DAYS = 30;
+
+/** What a delegation covers: a scope and every scope under it, or a kind. */
+export type Over = { readonly scope: string } | { readonly kindId: string };
+
+export interface Standing {
+  readonly id: string;
+  readonly orgId: string;
+  readonly number: number;
+  readonly agentId: string;
+  /** The person the agent acts for. */
+  readonly agentUser: string;
+  readonly grantedBy: string;
+  readonly over: Over;
+  readonly policy: readonly PolicyAct[];
+  readonly quietDays: number;
+  /** The last day it is in force, in the estate's time zone. */
+  readonly ends: string;
+  readonly note: string;
+  readonly grantedAt: string;
+  readonly revokedAt: string | null;
+  readonly revokedBy: string | null;
+  readonly position: number;
+}
+
+export type StandingData =
+  | { readonly type: 'granted'; readonly number: number; readonly agentId: string; readonly agentUser: string; readonly over: Over; readonly policy: readonly PolicyAct[]; readonly quietDays: number; readonly ends: string; readonly note: string }
+  | { readonly type: 'revoked'; readonly reason?: string };
+
+export interface StandingEvent {
+  readonly position: number;
+  readonly id: string;
+  readonly delegationId: string;
+  readonly actorId: string | null;
+  readonly at: string;
+  readonly data: StandingData;
+}
+
+/** Folds one event into the delegation before it; `undefined` before the first. */
+export function foldStanding(before: Standing | undefined, e: StandingEvent, orgId: string): Standing {
+  const d = e.data;
+  if (d.type === 'granted') {
+    if (before) throw new Error(`delegation ${e.delegationId} is granted twice`);
+    return { id: e.delegationId, orgId, number: d.number, agentId: d.agentId, agentUser: d.agentUser, grantedBy: e.actorId ?? '', over: d.over, policy: d.policy, quietDays: d.quietDays, ends: d.ends, note: d.note, grantedAt: e.at, revokedAt: null, revokedBy: null, position: e.position };
+  }
+  if (!before) throw new Error(`event ${e.id} comes before delegation ${e.delegationId} was granted`);
+  return { ...before, revokedAt: before.revokedAt ?? e.at, revokedBy: before.revokedBy ?? e.actorId, position: e.position };
+}
+
+/** Whether a delegation holds today: not revoked, and not past its last day. */
+export function inForce(s: Pick<Standing, 'revokedAt' | 'ends'>, today = dayOf()): boolean {
+  return s.revokedAt === null && s.ends >= today;
+}
+
+export function standingState(s: Pick<Standing, 'revokedAt' | 'ends'>, today = dayOf()): 'in force' | 'revoked' | 'ended' {
+  return s.revokedAt !== null ? 'revoked' : s.ends < today ? 'ended' : 'in force';
+}
+
+interface Row {
+  readonly id: string;
+  readonly org_id: string;
+  readonly number: number;
+  readonly agent_id: string;
+  readonly agent_user: string;
+  readonly granted_by: string;
+  readonly scope: string | null;
+  readonly kind_id: string | null;
+  readonly policy: PolicyAct[];
+  readonly quiet_days: number;
+  readonly ends: string | Date;
+  readonly note: string;
+  readonly granted_at: Date;
+  readonly revoked_at: Date | null;
+  readonly revoked_by: string | null;
+  readonly position: string | number;
+}
+
+const dateText = (d: string | Date): string => (d instanceof Date ? d.toISOString().slice(0, 10) : String(d).slice(0, 10));
+
+const fromRow = (r: Row): Standing => ({
+  id: r.id,
+  orgId: r.org_id,
+  number: Number(r.number),
+  agentId: r.agent_id,
+  agentUser: r.agent_user,
+  grantedBy: r.granted_by,
+  over: r.scope !== null ? { scope: r.scope } : { kindId: r.kind_id! },
+  policy: r.policy,
+  quietDays: Number(r.quiet_days),
+  ends: dateText(r.ends),
+  note: r.note,
+  grantedAt: new Date(r.granted_at).toISOString(),
+  revokedAt: r.revoked_at ? new Date(r.revoked_at).toISOString() : null,
+  revokedBy: r.revoked_by,
+  position: Number(r.position),
+});
+
+export async function standingByNumber(db: Db, orgId: string, n: number): Promise<Standing | undefined> {
+  const r = await maybe<Row>(db, 'select * from standing_delegations where org_id = $1 and number = $2', [orgId, n]);
+  return r ? fromRow(r) : undefined;
+}
+
+export async function standingById(db: Db, id: string, lock = false): Promise<Standing | undefined> {
+  const r = await maybe<Row>(db, `select * from standing_delegations where id = $1${lock ? ' for update' : ''}`, [id]);
+  return r ? fromRow(r) : undefined;
+}
+
+/** The delegations a person may read: those they granted, those to their own agents, and every one for an admin; newest first. */
+export async function standingsFor(db: Db, orgId: string, userId: string, admin: boolean, limit = 50): Promise<{ rows: Standing[]; total: number }> {
+  const where = admin ? 'org_id = $1' : 'org_id = $1 and (granted_by = $2 or agent_user = $2)';
+  const params = admin ? [orgId] : [orgId, userId];
+  const total = Number((await db.query<{ n: number }>(`select count(*)::int as n from standing_delegations where ${where}`, params))[0]?.n ?? 0);
+  const rows = await db.query<Row>(`select * from standing_delegations where ${where} order by number desc limit ${Math.min(Math.max(1, limit), 200)}`, params);
+  return { rows: rows.map(fromRow), total };
+}
+
+/** Appends one event and writes the row it folds to. Call inside a transaction. */
+export async function appendStanding(tx: Db, orgId: string, delegationId: string, before: Standing | undefined, data: StandingData, actor: { readonly userId: string; readonly agentId: string | null }): Promise<Standing> {
+  const id = ulid();
+  const row = (await tx.query<{ position: string | number; at: Date }>('insert into standing_delegation_events (id, org_id, delegation_id, type, actor_id, agent_id, data) values ($1, $2, $3, $4, $5, $6, $7) returning position, at', [id, orgId, delegationId, data.type, actor.userId, actor.agentId, JSON.stringify(data)]))[0]!;
+  const after = foldStanding(before, { position: Number(row.position), id, delegationId, actorId: actor.userId, at: new Date(row.at).toISOString(), data }, orgId);
+  const v = [after.id, after.orgId, after.number, after.agentId, after.agentUser, after.grantedBy, 'scope' in after.over ? after.over.scope : null, 'kindId' in after.over ? after.over.kindId : null, JSON.stringify(after.policy), after.quietDays, after.ends, after.note, after.grantedAt, after.revokedAt, after.revokedBy, after.position];
+  if (before) await tx.query('update standing_delegations set revoked_at = $2, revoked_by = $3, position = $4 where id = $1', [after.id, after.revokedAt, after.revokedBy, after.position]);
+  else await tx.query('insert into standing_delegations (id, org_id, number, agent_id, agent_user, granted_by, scope, kind_id, policy, quiet_days, ends, note, granted_at, revoked_at, revoked_by, position) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)', v);
+  return after;
+}
+
+/** A delegation's events folded from the start, beside the row; equal when the row comes from the events. */
+export async function rebuildStanding(db: Db, id: string): Promise<{ folded: Standing | undefined; stored: Standing | undefined }> {
+  const stored = await standingById(db, id);
+  const rows = await db.query<{ position: string; id: string; delegation_id: string; actor_id: string | null; at: Date; data: StandingData }>('select position, id, delegation_id, actor_id, at, data from standing_delegation_events where delegation_id = $1 order by position', [id]);
+  const folded = rows.reduce<Standing | undefined>((s, r) => foldStanding(s, { position: Number(r.position), id: r.id, delegationId: r.delegation_id, actorId: r.actor_id, at: new Date(r.at).toISOString(), data: r.data }, stored?.orgId ?? ''), undefined);
+  return { folded, stored };
+}
+
+/** Where an item stands for a delegation: its kind, and the scope it serves (its own, or its workspace's). */
+export interface Reached {
+  readonly orgId: string;
+  readonly kindId: string;
+  readonly scope: string | null;
+  readonly workspaceId: string;
+}
+
+/**
+ * The delegations in force that give this agent the item: over its kind,
+ * or over its scope or a scope above it. Oldest first, so the event names
+ * the same one each time.
+ */
+export async function covering(db: Db, agentId: string, at: Reached, today = dayOf()): Promise<Standing[]> {
+  const scope = at.scope ?? (await maybe<{ scope: string | null }>(db, 'select scope from workspaces where id = $1', [at.workspaceId]))?.scope ?? null;
+  const above = scope ? (await lineage(db, at.orgId, scope)).map((s) => s.id) : [];
+  const rows = await db.query<Row>('select * from standing_delegations where org_id = $1 and agent_id = $2 and revoked_at is null and ends >= $3::date and (kind_id = $4 or scope = any($5::text[])) order by number', [at.orgId, agentId, today, at.kindId, above]);
+  return rows.map(fromRow);
+}
+
+/**
+ * The condition a list of items (aliased `i`) adds to hold the items a
+ * delegation in force gives this agent. `org`, `agent`, and `day` are the
+ * parameters that hold the organization, the agent's id, and today.
+ */
+export function coveredSql(org: number, agent: number, day: number): string {
+  const scopeOf = 'coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id))';
+  return `exists (select 1 from standing_delegations sd where sd.org_id = $${org} and sd.agent_id = $${agent} and sd.revoked_at is null and sd.ends >= $${day}::date
+    and (sd.kind_id = i.kind_id or sd.scope in (with recursive up(id, parent) as (select id, parent from scopes where org_id = $${org} and id = ${scopeOf} union select s.id, s.parent from scopes s join up u on s.id = u.parent where s.org_id = $${org}) select id from up)))`;
+}

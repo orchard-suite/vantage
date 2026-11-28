@@ -3,7 +3,8 @@
  * a registry, a decision record, a kind, an item, the scope tree, the
  * estate's standard settings, one scope's built standard, the conflicts
  * between lines and one conflict, the exceptions to lines and one
- * exception, the caller's own work, the guide, or the schema.
+ * exception, the standing delegations and one delegation, the caller's
+ * own work, the guide, or the schema.
  * A part after `#` names a piece of it. Prefixes are upper case and
  * workspace slugs lower case, so an address needs no type beside it; a
  * prefix is a registry's or a kind's, never both, and placeAddress asks the
@@ -31,6 +32,10 @@ export type Address =
   | { readonly kind: 'exceptions'; readonly part?: string }
   /** One exception, by its number; a patch of its header grants, revokes, or renews it. */
   | { readonly kind: 'exception'; readonly number: number; readonly part?: string }
+  /** The standing delegations the caller granted or their agents hold; a write here grants one. */
+  | { readonly kind: 'delegations'; readonly part?: string }
+  /** One standing delegation, by its number; a patch of its header revokes it. */
+  | { readonly kind: 'delegation'; readonly number: number; readonly part?: string }
   /** The caller's own work across every workspace: what they own, what their agents work now, what waits on them, what they watch, and what is due. */
   | { readonly kind: 'mine' }
   | { readonly kind: 'workspace'; readonly workspace: string }
@@ -76,6 +81,12 @@ export function parseAddress(text: string | undefined): Address {
     if (!Number.isInteger(n) || n < 1) throw badRequest(`${raw} is not an address; an exception is exceptions/<number>`);
     return { kind: 'exception', number: n, ...withPart };
   }
+  if (head === 'delegations') return { kind: 'delegations', ...withPart };
+  if (head.startsWith('delegations/')) {
+    const n = Number(head.slice('delegations/'.length));
+    if (!Number.isInteger(n) || n < 1) throw badRequest(`${raw} is not an address; a standing delegation is delegations/<number>`);
+    return { kind: 'delegation', number: n, ...withPart };
+  }
   if (head.startsWith('conflicts/')) {
     const n = Number(head.slice('conflicts/'.length));
     if (!Number.isInteger(n) || n < 1) throw badRequest(`${raw} is not an address; a conflict is conflicts/<number>`);
@@ -118,6 +129,10 @@ export function thingAddress(a: Address): string {
       return 'exceptions';
     case 'exception':
       return `exceptions/${a.number}`;
+    case 'delegations':
+      return 'delegations';
+    case 'delegation':
+      return `delegations/${a.number}`;
     case 'mine':
       return MINE;
     case 'workspace':

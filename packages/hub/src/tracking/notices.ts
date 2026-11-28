@@ -13,7 +13,7 @@ import { dueOf } from './due.ts';
 import type { EventData, ItemState, Owner } from './state.ts';
 
 /** The kinds of notification an item event makes. A mention in a note shares its kind with a mention in a comment. */
-export const ITEM_NOTICE_KINDS = ['assigned', 'delegated', 'waiting', 'question', 'answered', 'mention', 'due-soon', 'overdue', 'lapsed'] as const;
+export const ITEM_NOTICE_KINDS = ['assigned', 'delegated', 'waiting', 'question', 'answered', 'mention', 'due-soon', 'overdue', 'lapsed', 'refused'] as const;
 export type ItemNoticeKind = (typeof ITEM_NOTICE_KINDS)[number];
 
 export interface Notice {

@@ -25,6 +25,7 @@ import { rebuildNow, rebuildStandards } from '../standards/publish.ts';
 import { standardSetting } from '../standards/setting.ts';
 import { checkStanding, inheritInputs, resolveInherits, bindingOf } from '../standards/inherit.ts';
 import { dayOf } from '../day.ts';
+import { peopleOnlyUnder } from '../tracking/under.ts';
 import {
   DecisionCreateSchema,
   DecisionPatchSchema,
@@ -151,6 +152,7 @@ async function prepare(ctx: AppContext, p: Principal, registry: RegistryRow, wor
   const scope = await bindingOf(ctx.db, p.orgId, registry.workspace_id);
   const inherits = await resolveInherits(ctx.db, p.orgId, { registryId: registry.id, scope, position: v.position ?? null }, v.inherits);
   await checkStanding(ctx.db, p.orgId, { ref: `the new ${registry.prefix} record`, status: v.status, scope, inherits });
+  if (v.status === 'accepted') await peopleOnlyUnder(ctx.db, p, registry.workspace_id, `accepting the new ${registry.prefix} record`);
   return {
     row: {
       org_id: p.orgId,
@@ -213,6 +215,7 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
   const inherits = map ? await resolveInherits(ctx.db, p.orgId, { id: row.id, registryId: registry.id, scope, position }, map) : row.inherits;
   const status = old ? 'superseded' : (v.status ?? row.status);
   if (status !== row.status || v.inherits) await checkStanding(ctx.db, p.orgId, { id: row.id, ref: refOf(row), status, scope, inherits });
+  if (status === 'accepted' && row.status !== 'accepted') await peopleOnlyUnder(ctx.db, p, row.workspace_id, `accepting ${refOf(row)}`);
   const fields: DecisionFields = {
     title: v.title ?? row.title,
     status,

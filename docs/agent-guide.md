@@ -1524,8 +1524,9 @@ views: []
   Dispatch, each person on their own: given an item to own, an item
   handed to their agents, a move that waits for them (a review, an
   approval, a role), a question asked of them, a question they asked
-  answered, a mention in a note, due soon, overdue, and a run whose
-  claim lapsed before it finished. Each notice carries a short text and a
+  answered, a mention in a note, due soon, overdue, a run whose claim
+  lapsed before it finished, and, to a delegation's grantor, an agent's
+  act its policy refused. Each notice carries a short text and a
   link to the item. It never goes to the person who made the event; an
   agent's event goes to its person, who did not make it. Due soon and
   overdue are found once a day in the hub's time zone and on any change
@@ -1703,6 +1704,10 @@ views:
   even a run for the same person, and only your run renews or finishes
   it. A move that says `people: true` is refused to you: ask your person
   to make it.
+- A standing delegation gives you a whole scope, or a kind, with a
+  policy of what you may do there alone (see Delegations and proposals).
+  The queue then offers every open item it covers, though nobody handed
+  you one by one, and each change you make there names the delegation.
 - `{"item": "SW-12", "ask": "..."}` moves the item to where it waits for a
   person, carrying the question. It leaves the queue until it is answered.
 - `finish` ends a run in one action: `{"item": "SW-12", "finish": {"move":
@@ -1725,6 +1730,55 @@ views:
   under it), `delegated=true|false`, `due=soon|overdue`, `watcher=me`,
   `working=me` (your agents' live runs), and `open=true`. A row and a
   card carry `due: {date, overdue, soon}` for a kind that reads it.
+
+### Delegations and proposals
+
+A program runs on a standing delegation: a scope's steward, or a kind's
+owner (a person who writes the kind's workspace), gives one agent a
+scope with every scope under it, or a kind, until an end date, with a
+policy of the acts it may take there alone.
+
+- A person grants one with a `vantage_write` to `delegations`, on the
+  Account page, or with `POST /api/v1/delegations`; an agent never
+  grants:
+
+  ```markdown
+  ---
+  agent: agt_...            # an agent's id, or the name of one of your agents
+  scope: payments           # or kind: PLAN
+  policy: [file, split, link, order, dates, horizon, triage, risk, status, ask, delegate, close]
+  quiet: 30                 # days with no change before it may close an item
+  ends: 2027-03-31          # the last day it is in force
+  ---
+
+  Run the payments roadmap.
+  ```
+
+- The acts a policy lists: `file` (a new item), `split` (a new part of
+  an item, or a `part-of` link), `link`, `order` (a place inside a
+  horizon), `dates` (date labels), `horizon`, `triage` (any change to a
+  request), `risk` (filing or changing a risk), `status` (a note), `ask`,
+  `delegate` (hand an item to an agent), and `close` (move an item you do
+  not hold to a done or parked state, only when it has no proof and no
+  change for `quiet` days). Work an item you claimed (start it, finish it,
+  attach to it, record its run) is judged by the lifecycle as always.
+- An act the policy does not list, or a change to an item's title, body,
+  owner, scope, or other labels, is refused: `the policy of
+  delegations/3 from ada@example.com does not let you set dates alone
+  (it lists file, link); you may propose it`. The grantor is told. A
+  move for people, an approval, accepting a proposal, granting an
+  exception, and accepting a decision are refused under any policy;
+  write a decision `status: proposed` for a person to accept.
+- Every event you make under a delegation names it, and an item's
+  history reads `vantage on laptop-1 for ada@example.com under
+  delegations/3 from ada@example.com: linked relates`. An item its owner
+  handed you one by one is worked under that hand-off, not the policy.
+- `vantage_outline delegations` lists the ones you granted or your
+  agents hold; `vantage_read delegations/3` shows one, and
+  `delegations/3#acts` what was done under it, newest first. A patch of
+  its header to `state: revoked` ends it at once; its other terms stay
+  as granted, so a change is a new grant. `DELETE
+  /api/v1/delegations/3` and the Account page's Revoke do the same.
 
 ### Roadmaps
 

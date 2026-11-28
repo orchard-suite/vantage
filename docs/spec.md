@@ -1145,6 +1145,25 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   for a live run. A move that says `independent: true` is refused to
   anyone who held or claimed the item and to agents acting for them; the
   shipped approve says it (VAN-3024).
+- **Standing delegations.** A scope's steward, or a kind's owner (a
+  person who writes the kind's workspace), gives one agent a scope with
+  every scope under it, or a kind, until an end date, with a policy that
+  lists the acts it may take there alone: file, split, link, order,
+  dates, horizon, triage, risk, status, ask, delegate, and close (an item
+  with no proof and no change for the delegation's stated days). A
+  delegation is a hub record of its own, its events the truth and its row
+  their fold, like an item. A person grants and revokes one, on the
+  Account page, at `delegations` in the text verbs, or at
+  `/api/v1/delegations`; an agent never grants. Every move and change an
+  agent makes on an item a delegation gives it passes that policy in the
+  one gate, and the event names the delegation; history reads "under
+  delegations/3 from the grantor". An act the policy does not list is
+  refused, saying the agent may propose it, and the grantor is told. A
+  move for people, an approval, accepting a proposal, granting an
+  exception, and accepting a decision are refused to an agent under any
+  policy. An item its owner handed to the agent one by one is worked
+  under that hand-off. The queue offers an agent every open item a
+  delegation in force gives it (VAN-2010).
 - **My work.** A person's own page at `/work`, in the sidebar of every
   page: what waits on them (a review, a question for the owner, a move a
   role of theirs names, less an approval of their own ask and a review of

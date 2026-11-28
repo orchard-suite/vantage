@@ -140,6 +140,8 @@ export interface AppendInput {
   readonly answer: string;
   /** Who the item names once the event is folded in. */
   readonly named: (after: ItemState) => readonly Named[];
+  /** The standing delegation an agent made the event under (VAN-2010), when one gave it the item. */
+  readonly under?: string | undefined;
 }
 
 /** Appends one event and writes the state it folds to. Call inside a transaction that holds the feed lock. */
@@ -147,8 +149,8 @@ export async function append(tx: Db, input: AppendInput): Promise<ItemState> {
   const id = ulid();
   const row = (
     await tx.query<{ position: string | number; at: Date }>(
-      'insert into item_events (id, org_id, item_id, kind_id, type, actor_id, actor_kind, surface, data, idempotency_key, answer, agent_id) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) returning position, at',
-      [id, input.orgId, input.itemId, input.data.type === 'created' ? input.data.kindId : input.before!.kindId, input.data.type, input.actor.userId, input.actor.kind, input.actor.surface, JSON.stringify(input.data), input.key ?? null, input.answer, input.actor.agentId],
+      'insert into item_events (id, org_id, item_id, kind_id, type, actor_id, actor_kind, surface, data, idempotency_key, answer, agent_id, under_delegation) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) returning position, at',
+      [id, input.orgId, input.itemId, input.data.type === 'created' ? input.data.kindId : input.before!.kindId, input.data.type, input.actor.userId, input.actor.kind, input.actor.surface, JSON.stringify(input.data), input.key ?? null, input.answer, input.actor.agentId, input.under ?? null],
     )
   )[0]!;
   const event: ItemEvent = { position: Number(row.position), id, itemId: input.itemId, at: iso(row.at), data: input.data };

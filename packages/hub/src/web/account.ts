@@ -1,7 +1,8 @@
 /**
  * The reader's account page at /account, opened from their menu at the foot
  * of the sidebar: who the hub knows them as, the apps they connected by
- * signing in and the agents acting for them (disconnect one), the tokens that let an agent or a script act
+ * signing in and the agents acting for them (disconnect one), the standing
+ * delegations they granted or their agents hold, the tokens that let an agent or a script act
  * as them (make one, see it once, revoke it), and the ID
  * their sign-in service gave them, for an admin who asks.
  */
@@ -17,6 +18,7 @@ import { escapeHtml } from './html.ts';
 import { ico } from './icons.ts';
 import { dayOf } from '../day.ts';
 import { KIND_WORDS, NOTIFICATION_KINDS, type NotificationKind } from '../notify/notify.ts';
+import { DELEGATION_SCRIPT, delegationsSection, type DelegationRow } from './account-delegations.ts';
 
 export interface AccountModel {
   readonly nonce: string;
@@ -33,6 +35,8 @@ export interface AccountModel {
   readonly connections: readonly GrantRow[];
   /** The agents acting for the reader (VAN-2009), newest first. */
   readonly actors: readonly AgentListed[];
+  /** The standing delegations the reader granted or their agents hold (VAN-2010). */
+  readonly delegations: readonly DelegationRow[];
   /** The kinds of notification the reader hears. */
   readonly heard: readonly NotificationKind[];
   readonly now?: number;
@@ -80,7 +84,7 @@ export function accountHtml(m: AccountModel): string {
   const list = live.length ? live.map((t) => tokenRow(t, now)).join('') : '';
   const body = `<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a>${ico('right', 12)}<span aria-current="page">Account</span></nav>
 <header class="acct-head">${avatar(m.user.name, 'lg')}<div><h1>${escapeHtml(m.user.name)}</h1>${m.user.email ? `<p>${escapeHtml(m.user.email)}</p>` : ''}</div></header>
-${agents}${apps}
+${agents}${delegationsSection(m.delegations, m.actors)}${apps}
 <section class="acct-sec" aria-labelledby="tk-h"><header><h2 id="tk-h">Tokens</h2><p>A token lets an agent or a script act as you on this hub. Claude Code asks for one when you add the Vantage plugin. Anyone who holds it can do what you can, so keep it like a password.</p></header>
 <form class="tk-make" data-make-token><label class="sr-only" for="tk-name">Token name</label><input class="field" id="tk-name" name="name" maxlength="100" placeholder="What it is for, like Claude Code on my laptop" autocomplete="off" required><label class="sr-only" for="tk-days">How long it lasts</label><select class="field" id="tk-days"><option value="90">90 days</option><option value="365">1 year</option><option value="30">30 days</option><option value="0">Never ends</option></select><button class="btn primary sm">${ico('plus', 15)}Make a token</button><p class="f-hint bad" role="alert" hidden></p></form>
 <div class="tk-new" id="tk-new" role="status" hidden><b>${ico('check', 15)}Your new token. Copy it now: this is the only time it shows.</b><div class="url"><code></code><button class="btn ghost sm icon" type="button" data-copy="" aria-label="Copy the token">${ico('copy', 14)}</button></div></div>
@@ -89,5 +93,5 @@ ${agents}${apps}
 <form class="hear" data-heard>${NOTIFICATION_KINDS.map((k) => `<label class="hear-k"><input type="checkbox" name="kind" value="${k}"${m.heard.includes(k) ? ' checked' : ''}> ${escapeHtml(KIND_WORDS[k])}</label>`).join('')}<p class="f-hint" role="status"></p></form></section>
 <section class="acct-sec" aria-labelledby="sub-h"><header><h2 id="sub-h">Sign-in ID</h2><p>The ID your sign-in service gave you. You will not need it day to day. An admin may ask for it to find your account.</p></header><div class="url"><code>${escapeHtml(m.subject)}</code><button class="btn ghost sm icon" type="button" data-copy="${escapeHtml(m.subject)}" aria-label="Copy your sign-in ID">${ico('copy', 14)}</button></div></section>`;
   const { spaces, shared, starred } = frameWorkspaces(m.workspaces, m.documents, m.user.id);
-  return appPage({ title: 'Account', nonce: m.nonce, ...(m.csrf ? { csrf: m.csrf } : {}), user: m.user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'account' }, agents: m.agents, body }, SCRIPT);
+  return appPage({ title: 'Account', nonce: m.nonce, ...(m.csrf ? { csrf: m.csrf } : {}), user: m.user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'account' }, agents: m.agents, body }, SCRIPT + DELEGATION_SCRIPT);
 }
