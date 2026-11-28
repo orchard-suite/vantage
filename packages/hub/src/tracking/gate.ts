@@ -120,6 +120,9 @@ export function checkMove(def: KindDef, item: ItemState, to: string, caller: Cal
     if (n === 'note' && !given.note?.trim()) return refuse(`${move.label ?? `the move to ${to}`} needs a note`);
     if (n === 'revision' && !given.revision?.trim()) return refuse(`${move.label ?? `the move to ${to}`} needs the content revision it is about`);
     if (n.startsWith('label:') && item.labels[n.slice(6)] === undefined) return refuse(`${move.label ?? `the move to ${to}`} needs label ${n.slice(6)} set first`);
+    if (n === 'owner' && !item.owner) return refuse(`${move.label ?? `the move to ${to}`} needs an owner named first (owner: me, an email, or team:<slug>)`);
+    if (n === 'scope' && !item.scope) return refuse(`${move.label ?? `the move to ${to}`} needs a scope named first (scope: <id> from the scope tree)`);
+    if (n.startsWith('link:') && !item.links.some((l) => l.rel === n.slice(5))) return refuse(`${move.label ?? `the move to ${to}`} needs a ${n.slice(5)} link first`);
   }
   return { ok: true, move };
 }
@@ -151,9 +154,23 @@ export type Act = PolicyAct | 'work' | 'edit' | 'people';
 
 const DAY = 86_400_000;
 
-/** The one act every change to an item of this kind is, for a kind whose items are that act's own: a proposal is how an agent asks for the rest, so it is always open (VAN-3028). */
+/**
+ * The one act every change to an item of this kind is, for a kind whose
+ * items are that act's own: a proposal is how an agent asks for the rest,
+ * so it is always open (VAN-3028); every change to a risk is tracking it,
+ * and every change to a request is triage (VAN-3029).
+ */
 function kindAct(def: KindDef): Act | undefined {
-  return rootOf(def) === 'proposal' ? 'work' : undefined;
+  switch (rootOf(def)) {
+    case 'proposal':
+      return 'work';
+    case 'risk':
+      return 'risk';
+    case 'request':
+      return 'triage';
+    default:
+      return undefined;
+  }
 }
 
 /**
@@ -165,7 +182,8 @@ export function actsOf(def: KindDef, before: ItemState | undefined, d: EventData
   const own = kindAct(def);
   switch (d.type) {
     case 'created':
-      return [own ?? (caller.splits ? 'split' : 'file')];
+      // Filing a request is filing; raising a risk is the risk act.
+      return [own && own !== 'triage' ? own : caller.splits ? 'split' : 'file'];
     case 'changed': {
       if (own) return [own];
       const out = new Set<Act>();
@@ -177,6 +195,8 @@ export function actsOf(def: KindDef, before: ItemState | undefined, d: EventData
       const move = def.moves.find((m) => m.from === d.from && m.to === d.to);
       if (move?.people || move?.approval) return ['people'];
       if (stateOf(def, d.to)?.waits) return ['ask'];
+      // Accepting a request makes it work in a roadmap, which is filing.
+      if (own === 'triage' && d.class === 'done') return ['file'];
       if (own) return [own];
       return (d.class === 'done' || d.class === 'parked') && !before?.holders.includes(caller.userId) ? ['close'] : ['work'];
     }

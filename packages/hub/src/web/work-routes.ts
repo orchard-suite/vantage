@@ -12,7 +12,7 @@ import type { AgentSetup } from '../agents.ts';
 import type { HomeUser } from './home.ts';
 import { memberWorkspaces, accessibleWorkspaces } from '../authz.ts';
 import { maybe } from '../db/db.ts';
-import { unauthorized } from '../http.ts';
+import { HttpError, unauthorized } from '../http.ts';
 import { appPage } from './frame.ts';
 import { frameWorkspaces } from './home.ts';
 import { homeDocuments } from './home-data.ts';
@@ -20,7 +20,9 @@ import { spaceName } from './library.ts';
 import { findItem } from '../tracking/access.ts';
 import { membersOf, openMoves } from '../tracking/gate.ts';
 import { bodyOf, cardOf, filesOf, find, history, linksOf, notes } from '../tracking/read.ts';
-import { classOf, type KindRow } from '../tracking/kinds.ts';
+import { classOf, kindByPrefix, type KindRow } from '../tracking/kinds.ts';
+import { isRequest } from '../tracking/risk.ts';
+import { requestBody, REQUEST_SCRIPT } from './request-page.ts';
 import { DUE_FILTERS, readsDue, type DueFilter } from '../tracking/due.ts';
 import { markersFor } from '../tracking/milestone.ts';
 import { mine } from '../tracking/mine.ts';
@@ -67,6 +69,21 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const csrf = c.get('csrf');
     const body = mineBody(await mine(ctx, p), await personNotifications(ctx, p.userId, 20));
     return c.html(appPage({ title: 'My work', nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'work' }, agents, body }));
+  });
+
+  // A program's front door (VAN-3029): anyone in the organization files a request of a kind built on the shipped request.
+  app.get('/request/:prefix', async (c) => {
+    const p = c.get('principal');
+    if (!p) throw unauthorized();
+    const kind = await kindByPrefix(ctx.db, p.orgId, c.req.param('prefix'));
+    if (!kind || !isRequest(kind.definition)) throw new HttpError(404, `no kind of request ${c.req.param('prefix')}`);
+    const at = await maybe<{ slug: string; scope: string | null }>(ctx.db, 'select slug, scope from workspaces where id = $1', [kind.workspace_id]);
+    const workspaces = await memberWorkspaces(ctx.db, p);
+    const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);
+    const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
+    const csrf = c.get('csrf');
+    const body = requestBody(kind, at?.slug ?? '', at?.scope ?? null);
+    return c.html(appPage({ title: kind.name, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'work' }, agents, body }, REQUEST_SCRIPT));
   });
 
   app.get('/w/:workspace/work/:key', async (c) => {

@@ -9,8 +9,8 @@
 import { z } from 'zod';
 
 const link = z.object({
-  rel: z.enum(['came-from', 'part-of', 'waits-on', 'toward', 'relates', 'duplicates', 'box', 'view', 'decision', 'proof', 'adds', 'changes', 'retires']),
-  target: z.string().describe('An item (VAN-3), workspace/document#box-or-view, or a record (SHOP-2001). proof: an item, or a box a connector should see. toward: a milestone. relates and duplicates: another item. waits-on, proof, relates, duplicates, came-from: also a ticket in another tracker, ticket:<connector>#<key>'),
+  rel: z.enum(['came-from', 'part-of', 'waits-on', 'toward', 'relates', 'duplicates', 'threatens', 'became', 'box', 'view', 'decision', 'proof', 'adds', 'changes', 'retires']),
+  target: z.string().describe('An item (VAN-3), workspace/document#box-or-view, or a record (SHOP-2001). proof: an item, or a box a connector should see. toward: a milestone. relates and duplicates: another item. From a risk, threatens: an item or a milestone; became: the item or incident:<id> it turned into. waits-on, proof, relates, duplicates, came-from: also a ticket in another tracker, ticket:<connector>#<key>'),
 });
 
 const action = {

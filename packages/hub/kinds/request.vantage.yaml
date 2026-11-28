@@ -1,0 +1,31 @@
+vantage: 1
+title: Request
+description: The kind of request the hub ships (VAN-3029), a program's front door. Anyone who can see the scope files one, from the hub, a module, or the verbs. Triage names its scope, its owner, and its size, or the request it duplicates, and the work it became links came-from it. A workspace builds on it with a kind block of its own (prefix, name, base request).
+kind:
+  prefix: REQUEST
+  name: Request
+  labels:
+    - { name: size, type: choice, title: Size, choices: [small, medium, large] }
+  lifecycle: lifecycle
+views:
+  - id: lifecycle
+    kind: lifecycle
+    title: How a request moves
+    question: Who triages a request, and what does each answer need?
+    direction: down
+    states:
+      - { id: new, text: New, class: not-started, description: "Filed, and not yet triaged" }
+      - { id: waiting, text: Waiting on the asker, class: parked, waits: true, description: "Triage asked the asker what it means" }
+      - { id: triaged, text: Triaged, class: in-progress, description: "Its scope, owner, and size are named" }
+      - { id: accepted, text: Accepted, class: done, description: "It became work, which links came-from it" }
+      - { id: declined, text: Declined, class: parked }
+      - { id: duplicate, text: Duplicate, class: parked, description: "It links to the request it duplicates" }
+    moves:
+      - { from: new, to: triaged, label: triage, who: [author, owner], needs: [owner, scope, label:size] }
+      - { from: new, to: waiting, label: ask, who: [author, owner], needs: [note] }
+      - { from: waiting, to: new, label: answer, who: [asker, owner, author], needs: [note] }
+      - { from: new, to: duplicate, label: duplicate, who: [author, owner], needs: [link:duplicates] }
+      - { from: triaged, to: duplicate, label: duplicate, who: [author, owner], needs: [link:duplicates] }
+      - { from: new, to: declined, label: decline, who: [author, owner], needs: [note] }
+      - { from: triaged, to: declined, label: decline, who: [author, owner], needs: [note] }
+      - { from: triaged, to: accepted, label: accept, who: [author, owner], needs: [note] }

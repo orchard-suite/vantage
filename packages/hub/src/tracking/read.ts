@@ -23,6 +23,7 @@ import { checkScope, delegationText, ownerKey, ownerLabels, ownerOf, scopeSql } 
 import { dueOf, dueWhere, type Due, type DueFilter } from './due.ts';
 import { DELEGATIONS } from './standing.ts';
 import { isProposal, proposalView, type ProposalView } from './proposal.ts';
+import { exposureOf, exposureText, isRisk } from './risk.ts';
 
 export interface Card {
   readonly key: string;
@@ -68,6 +69,8 @@ export interface Card {
   readonly due?: Due;
   /** For a proposal: its changes read against the plan now (VAN-3028). */
   readonly proposal?: ProposalView;
+  /** For a risk: likelihood times impact, in words (VAN-3029). */
+  readonly exposure?: string;
 }
 
 /** A worked item's proof in one line: its pieces by state, and the age of the newest. */
@@ -139,6 +142,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found): Promise<C
     ...(span ? { span } : {}),
     ...(isMilestone(def) ? { milestone: await rollupOf(ctx.db, item) } : {}),
     ...withDue(dueOf(rootOf(def), item.labels, item.class, dayOf(), ctx.config.DUE_SOON_DAYS)),
+    ...(isRisk(def) && exposureText(item.labels) ? { exposure: exposureText(item.labels)! } : {}),
     ...(isProposal(def) ? { proposal: await proposalView(ctx, p, item, await bodyOf(ctx, item)) } : {}),
   };
 }
@@ -220,6 +224,8 @@ export interface Row {
   readonly span?: Span;
   /** For a kind that reads `due`: the day it is owed, and whether it is overdue or due soon. */
   readonly due?: Due;
+  /** For a risk: likelihood times impact (VAN-3029). */
+  readonly exposure?: number;
 }
 
 export const FIND_LIMIT = 100;
@@ -301,7 +307,7 @@ export async function find(ctx: AppContext, p: Principal, q: FindQuery, r?: Reac
       const span = spanFrom(x.span);
       const owner = x.owner_kind && x.owner_id ? owners.get(`${x.owner_kind}:${x.owner_id}`) : undefined;
       const run = x.claim_user && x.claim_until ? `${actingText(who.get(x.claim_user) ?? 'a person', x.claim_agent ? agents.get(x.claim_agent) : undefined)} until ${clockOf(x.claim_until)}` : undefined;
-      return { key: x.key, title: x.title, state: x.state, class: x.class, workspace: x.workspace, holders: x.holders.map((h) => who.get(h) ?? 'a person'), ...(owner ? { owner } : {}), ...(run ? { run } : {}), labels: x.labels, updated: dayOf(x.updated_at), ...(x.proof_at ? { proofAt: dayOf(x.proof_at) } : {}), ...(span ? { span } : {}), ...withDue(dueOf(x.root ?? undefined, x.labels, x.class, today, ctx.config.DUE_SOON_DAYS)) };
+      return { key: x.key, title: x.title, state: x.state, class: x.class, workspace: x.workspace, holders: x.holders.map((h) => who.get(h) ?? 'a person'), ...(owner ? { owner } : {}), ...(run ? { run } : {}), labels: x.labels, updated: dayOf(x.updated_at), ...(x.proof_at ? { proofAt: dayOf(x.proof_at) } : {}), ...(span ? { span } : {}), ...withDue(dueOf(x.root ?? undefined, x.labels, x.class, today, ctx.config.DUE_SOON_DAYS)), ...(x.root === 'risk' && exposureOf(x.labels) !== undefined ? { exposure: exposureOf(x.labels)! } : {}) };
     }),
     total,
   };

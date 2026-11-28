@@ -1177,6 +1177,21 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   of it or the changes named by id, or declines it with a note, in one
   act; an agent never does. Accepted changes land as ordinary events on
   their own items, each naming the proposal (VAN-3028).
+- **Risks and requests.** The hub ships `risk` and `request`, and either
+  may be a base. A risk has likelihood and impact (1 to 5, a number
+  label's `min` and `max`) and a trigger date; its exposure, likelihood
+  times impact, is worked out and shown. It links `threatens` to items
+  and milestones, and a realized risk needs a `became` link to the item
+  or incident it became (a move may need `link:<rel>`). Its lifecycle is
+  open, mitigating, accepted, closed, realized. A request is filed by
+  anyone in the organization, with its title and body, from
+  `/request/<PREFIX>`, the verbs, or a module; triage names its scope,
+  owner, and size (a move may need `owner` and `scope`), or what it
+  duplicates, asks the asker when it is unclear, and the work it became
+  links `came-from` it. Its lifecycle is new, waiting, triaged,
+  accepted, declined, duplicate. Under a delegation, changing a request
+  is triage and accepting one is filing. The program read lists a
+  scope's open risks by exposure and its untriaged requests (VAN-3029).
 - **My work.** A person's own page at `/work`, in the sidebar of every
   page: what waits on them (a review, a question for the owner, a move a
   role of theirs names, less an approval of their own ask and a review of

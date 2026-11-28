@@ -344,7 +344,7 @@ export const LifecycleMoveSchema = z
     to: z.string(),
     label: text.optional().describe('The move as people say it: approve, send back'),
     who: z.array(z.string()).optional().describe('Who may make it: author (anyone who writes the workspace), holder, asker, owner (the person or team that answers for the item), proof (the hub, when the item\'s proof says so), or a role the kind names. Default author'),
-    needs: z.array(z.string().regex(/^(note|revision|label:[a-z][a-z0-9_]*)$/, 'note, revision, or label:<name>')).optional().describe('What the move needs: a note, a content revision to pin, or a label that must be set'),
+    needs: z.array(z.string().regex(/^(note|revision|owner|scope|label:[a-z][a-z0-9_]*|link:[a-z][a-z-]*)$/, 'note, revision, owner, scope, label:<name>, or link:<rel>')).optional().describe('What the move needs: a note, a content revision to pin, an owner or a scope named on the item, a label that must be set, or a link the item must have'),
     approval: z.boolean().optional().describe('An approval: the person who asked for the item never makes it'),
     people: z.boolean().optional().describe('For people only: an agent never makes it, so a person makes it themselves'),
     independent: z.boolean().optional().describe('A review by someone other than the worker: refused to anyone who held or claimed the item, and to agents acting for them'),
@@ -381,11 +381,13 @@ export const KindLabelSchema = z
     type: z.enum(LABEL_TYPES),
     title: z.string().optional(),
     choices: z.array(z.string().min(1)).optional().describe('For a choice: the values it may take'),
+    min: z.number().optional().describe('For a number: the least it may be'),
+    max: z.number().optional().describe('For a number: the most it may be'),
   })
   .strict();
 
 /** The kinds the hub ships, which a kind may build on. */
-export const BASE_KINDS = ['work-item', 'roadmap-item', 'milestone', 'proposal'] as const;
+export const BASE_KINDS = ['work-item', 'roadmap-item', 'milestone', 'proposal', 'risk', 'request'] as const;
 export type BaseKind = (typeof BASE_KINDS)[number];
 
 export const KindSchema = z
@@ -393,9 +395,9 @@ export const KindSchema = z
     prefix: z.string().regex(/^[A-Z][A-Z0-9]{1,11}$/, 'a letter, then upper-case letters and digits, two to twelve long').describe('The key prefix: VAN makes VAN-1, VAN-2'),
     name: z.string().min(1).describe('The kind as people say it: Vantage work'),
     base: z
-      .union([z.enum(BASE_KINDS), z.string().regex(/^[A-Z][A-Z0-9]{1,11}$/, 'a shipped kind (work-item, roadmap-item, milestone, proposal) or another kind\'s prefix')])
+      .union([z.enum(BASE_KINDS), z.string().regex(/^[A-Z][A-Z0-9]{1,11}$/, 'a shipped kind (work-item, roadmap-item, milestone, proposal, risk, request) or another kind\'s prefix')])
       .optional()
-      .describe("The kind to build on: a kind the hub ships (work-item, roadmap-item, milestone, proposal), or another kind's prefix in any workspace you can read, whose own chain of bases ends at a shipped kind. This kind takes its labels, roles, parts, and lifecycle, unless this file names its own lifecycle"),
+      .describe("The kind to build on: a kind the hub ships (work-item, roadmap-item, milestone, proposal, risk, request), or another kind's prefix in any workspace you can read, whose own chain of bases ends at a shipped kind. This kind takes its labels, roles, parts, and lifecycle, unless this file names its own lifecycle"),
     owner: z.string().regex(/^[a-z][a-z0-9-]*$/).optional().describe('The system that keeps the content; absent when the hub does, and then an item has a Markdown body'),
     labels: z.array(KindLabelSchema).optional().describe('A few flat values the owner publishes; the hub shows, sorts, and filters them and never reads their meaning'),
     roles: z.record(z.string().regex(/^[a-z][a-z0-9-]*$/), z.array(z.string().min(1))).optional().describe('Roles a move may name, each to the people (by email) and teams (team:<name>) who hold it'),

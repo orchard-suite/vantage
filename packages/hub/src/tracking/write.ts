@@ -27,6 +27,7 @@ import { noticeWrite, type Appended } from './notify-items.ts';
 import { noticeRefusal, PolicyRefusal, Underway } from './under.ts';
 import { isProposal, planOfProposal } from './proposal.ts';
 import { acceptProposal } from './proposal-accept.ts';
+import { isRequest } from './risk.ts';
 
 /** What a write answers: one line, and the item as it stands after. */
 export interface WriteAnswer {
@@ -60,6 +61,7 @@ export function checkLabels(def: KindDef, labels: Readonly<Record<string, unknow
       case 'number':
       case 'money':
         if (typeof value !== 'number' || !Number.isFinite(value)) throw badRequest(`label ${name} is a ${l.type}; give a number`);
+        if ((l.min !== undefined && value < l.min) || (l.max !== undefined && value > l.max)) throw badRequest(`label ${name} is a number from ${l.min ?? 'any'} to ${l.max ?? 'any'}`);
         out[name] = value;
         break;
       case 'date':
@@ -199,7 +201,10 @@ export async function put(ctx: AppContext, p: Principal, input: PutInput, key: s
     if (!app.kinds.includes(kind.prefix)) throw forbidden(`app ${app.name} works ${app.kinds.join(', ') || 'no kinds'}, not ${kind.prefix}`);
   } else {
     const ws = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === kind.workspace_id);
-    if (ws?.role !== 'author') throw forbidden(`a new ${kind.prefix} item needs the author role in the workspace that holds the kind`);
+    // A request is a program's front door (VAN-3029): anyone in the organization files one, with its title and body; triage sets the rest.
+    if (ws?.role !== 'author' && !isRequest(kind.definition)) throw forbidden(`a new ${kind.prefix} item needs the author role in the workspace that holds the kind`);
+    const set = (['labels', 'parent', 'place', 'owner', 'scope', 'delegate', 'revision'] as const).filter((k) => input[k] !== undefined);
+    if (ws?.role !== 'author' && set.length) throw forbidden(`anyone files a ${kind.prefix} request with its title and body; its ${set.join(', ')} are set in triage`);
   }
   if (!input.title?.trim()) throw badRequest('a new item needs a title');
   const def = kind.definition;

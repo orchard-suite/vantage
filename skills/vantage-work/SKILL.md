@@ -105,6 +105,22 @@ A steward may give you a scope or a kind with a policy
 - Approving, accepting a proposal, granting an exception, and accepting
   a decision stay with people under any policy.
 
+## Triage a request
+
+A request is a program's front door (`guide#risks-and-requests`). Under
+a delegation whose policy lists `triage`:
+
+1. Read the new ones: `vantage_outline REQ#new`.
+2. Look for a duplicate first: `vantage_find` its words in the kind. If
+   one covers it, link `duplicates` to it and move it to `duplicate`.
+3. Unclear? Ask the asker on it (`ask`); it waits for them, not the
+   owner. Never guess what they meant.
+4. Otherwise name its `scope`, its `owner`, and its `size` in one
+   `vantage_patch`, then move it to `triaged`.
+5. Accepting it into a roadmap is filing work: with `file` in the
+   policy, write the item with a `came-from` link to the request, then
+   move the request to `accepted`. Without it, propose the item.
+
 ## Finish
 
 One action ends the run: the run record, the move, and the release.

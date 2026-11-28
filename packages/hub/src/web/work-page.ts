@@ -20,6 +20,7 @@ import { board, duePill, itemUrl, timeline, WORK_VIEWS_CSS } from './work-views.
 import { dueText, type DueFilter } from '../tracking/due.ts';
 import { bulkBar, filterForm, pickBox, WORK_BULK_CSS, type WorkFilters } from './work-bulk.ts';
 import { proposalSection } from './proposal-view.ts';
+import { isRequest } from '../tracking/risk.ts';
 
 /** How the tab shows the same items: a list, a board by horizon, or a timeline by promised date. */
 export type WorkLook = 'list' | 'board' | 'timeline';
@@ -77,6 +78,8 @@ function rowLink(ws: AccessibleWorkspace, r: Row, stateText: ReadonlyMap<string,
 export function workTab(ws: AccessibleWorkspace, m: WorkTabModel): string {
   const intro = `<div class="tab-intro"><h2 id="t-head">Work</h2><p>The work this workspace tracks. Each kind follows its lifecycle: the hub refuses any move the picture does not draw. Agents take and move items through the hub's tools; a business tool calls the same verbs over the API.</p></div>`;
   const cur = m.current;
+  // A kind of request has a front door anyone in the organization files through (VAN-3029).
+  const door = cur && isRequest(cur.definition) ? `<p class="none-here">Anyone in the organization files a request at <a class="link" href="/request/${encodeURIComponent(cur.prefix)}">/request/${escapeHtml(cur.prefix)}</a>; send them that link.</p>` : '';
   if (!cur) return `<section aria-labelledby="t-head">${intro}<p class="none-here"><b>No kind of work here yet.</b> A kind is a diagram with a <code>kind</code> block; save one with <code>base: work-item</code> to start from the hub's own lifecycle.</p></section>`;
   const chip = (href: string, label: string, n: number | undefined, on: boolean): string => `<a class="chip" href="${escapeHtml(href)}"${on ? ' aria-pressed="true"' : ''}>${label}${n !== undefined ? `<span class="n">${n}</span>` : ''}</a>`;
   const kinds = m.kinds.length > 1 ? `<div class="reg-filters" role="group" aria-label="Kinds">${m.kinds.map((k) => chip(tabHref(ws, k.prefix), `${escapeHtml(k.prefix)} ${escapeHtml(k.name)}`, undefined, k.id === cur.id)).join('')}</div>` : '';
@@ -93,7 +96,7 @@ export function workTab(ws: AccessibleWorkspace, m: WorkTabModel): string {
   const more = m.total > m.rows.length ? `<p class="none-here">${m.total - m.rows.length} more; pick a state to narrow the list.</p>` : '';
   if (!m.rows.length) return `<section aria-labelledby="t-head">${intro}${bar}<p class="none-here">${all ? (m.due ? `No item here is ${m.due === 'overdue' ? 'overdue' : 'due soon'}.` : 'No item is in this state.') : `<b>${escapeHtml(cur.prefix)} has no items yet.</b> Agents make one with <code>vantage_write</code> to <code>${escapeHtml(cur.prefix)}</code>.`}</p></section>`;
   const body = m.look === 'board' && looks.includes('board') ? board(ws, cur, m.rows, stateText, m.author) : m.look === 'timeline' && looks.includes('timeline') ? timeline(ws, cur, m.rows, stateText, m.milestones) : `<div class="rows">${m.rows.map((r) => rowLink(ws, r, stateText, m.author)).join('')}</div>`;
-  return `<section aria-labelledby="t-head">${intro}${bar}${body}${more}</section>`;
+  return `<section aria-labelledby="t-head">${intro}${door}${bar}${body}${more}</section>`;
 }
 
 export interface ItemPageModel {
@@ -139,6 +142,7 @@ export function itemBody(ws: AccessibleWorkspace | undefined, wsName: string, m:
     ...(c.parent ? [cell('Part of', escapeHtml(c.parent))] : []),
     ...(c.span ? [cell('Span', escapeHtml(spanText(c.span)))] : []),
     ...(c.milestone ? [cell('Milestone', escapeHtml(rollupText(c.milestone)))] : []),
+    ...(c.exposure ? [cell('Exposure', escapeHtml(c.exposure))] : []),
     ...(c.ref ? [cell("Owner's key", `<code>${escapeHtml(c.ref)}</code>`)] : []),
     ...(c.revision ? [cell('Revision', `<code>${escapeHtml(c.revision)}</code>`)] : []),
   ];

@@ -1497,12 +1497,13 @@ kind:
 views: []
 ```
 
-- A label is `text`, `number`, `money`, `date`, or `choice`. Labels are
+- A label is `text`, `number`, `money`, `date`, or `choice`. A number
+  may name a `min` and a `max`, and a value outside them is refused. Labels are
   flat values the hub shows, sorts, and filters; a nested value or a
   document is never a label. A kind's labels and roles add to its base's;
   a label it names again takes the base label's place.
 - `base` is a kind the hub ships (`work-item`, `roadmap-item`,
-  `milestone`, or `proposal`), or another kind's prefix in any workspace you can read.
+  `milestone`, `proposal`, `risk`, or `request`), or another kind's prefix in any workspace you can read.
   An estate keeps one kind for many teams this way, and each team adds
   what it needs: `base: SW` takes SW's labels, roles, parts, and
   lifecycle, unless the file draws its own lifecycle. A chain of bases
@@ -1566,7 +1567,9 @@ views:
   `holder`, `asker`, `owner` (the person or team that answers for the
   item), or a role the kind declares.
 - `needs` is `note`, `revision` (the content revision the move is about),
-  or `label:<name>` (a label that must be set first).
+  `owner` or `scope` (named on the item first), `label:<name>` (a label
+  that must be set first), or `link:<rel>` (a link the item must have,
+  such as `link:duplicates`).
 - `approval: true`: the person who asked never makes the move.
 - `people: true`: a person makes it themselves; an agent acting for them
   is refused.
@@ -1642,7 +1645,9 @@ views:
 
   A refused move names the moves open to you and what each needs.
   `link` takes `came-from`, `part-of`, `waits-on`, `toward` (a
-  milestone), `relates` or `duplicates` (another item), `box` or `view`
+  milestone), `relates` or `duplicates` (another item), from a risk
+  `threatens` (an item or a milestone) or `became` (an item, or
+  `incident:<id>` on the event desk), `box` or `view`
   (`workspace/document#id`), or `decision` (`SHOP-2001`). On a machine with a disk, `attach` takes the file's path.
 - `place` puts an item in order among the items of its kind in its
   horizon: `{"item": "SW-12", "place": "first"}`, `"last"`, `{"before":
@@ -1835,6 +1840,43 @@ policy.
   history reads `ada@example.com accepting PROP-3: changed labels end`.
   The person must write each item a change touches. An agent never
   accepts or declines one.
+
+### Risks and requests
+
+A program keeps its risks and its front door beside its work, in kinds
+built on the shipped `risk` and `request`:
+
+```yaml
+kind: { prefix: PAYR, name: Payments risks, base: risk }
+```
+
+- A risk's labels are `likelihood` and `impact`, each 1 to 5, and
+  `trigger`, the day to look at it again; its body is the mitigation.
+  The hub works out its exposure, likelihood times impact (1 to 25), and
+  shows it on the card (`exposure: 12 (likelihood 3 × impact 4)`) and
+  each row (`exposure 12`). It links `threatens` to the items and
+  milestones it puts at risk. Its lifecycle: `open`, `mitigating`,
+  `accepted` (its owner carries it, a person's move), `closed`, and
+  `realized`, which needs a `became` link to the item or
+  `incident:<id>` it turned into.
+- A request is a program's front door. Anyone in the organization files
+  one, with a title and a body: at `/request/<PREFIX>` on the hub (the
+  Work tab links it), with a `vantage_write` to the prefix, or a module's
+  put. Only someone who writes the workspace sets its labels, owner, or
+  scope when filing. Its lifecycle: `new`, `waiting` (triage asked the
+  asker; the question goes to the person who filed it), `triaged`,
+  `accepted`, `declined`, and `duplicate`.
+- Triage names the request's scope, its owner, and its `size` (small,
+  medium, large) with a `vantage_patch`, then moves it to `triaged`,
+  which needs all three; or links `duplicates` to the request it repeats
+  and moves it to `duplicate`. The work it becomes links `came-from` it,
+  and then the request is `accepted`.
+- Under a standing delegation every change to a request is the `triage`
+  act and accepting one is `file`; every change to a risk is the `risk`
+  act. Either kind may be a base for an estate's own.
+- A program reads a scope's open risks (open, mitigating, or accepted),
+  the most exposed first, and its requests nobody triaged (new, or
+  waiting on the asker), oldest first.
 
 ### Roadmaps
 
