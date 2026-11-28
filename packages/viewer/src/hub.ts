@@ -191,6 +191,12 @@ export class HubError extends Error {
   }
 }
 
+/** What a deck's style picker offers: each published style at its newest edition, and the default the deck's scope carries. */
+export interface StyleChoices {
+  readonly styles: readonly { readonly address: string; readonly title: string; readonly edition: number }[];
+  readonly scopeDefault?: string;
+}
+
 export class HubClient {
   /** The head version the stage shows; writes name it so a stale panel gets a 409 instead of clobbering. */
   version: string;
@@ -205,6 +211,11 @@ export class HubClient {
     this.base = `${hub.apiBase}/documents/${encodeURIComponent(hub.documentId)}`;
     this.api = hub.apiBase;
     this.csrf = hub.csrf;
+  }
+
+  /** The published styles a deck may name, and its scope's default. */
+  styles(): Promise<StyleChoices> {
+    return this.call<StyleChoices>('/styles');
   }
 
   steer(action: SteerAction): Promise<SaveResponse> {

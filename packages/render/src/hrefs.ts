@@ -5,6 +5,7 @@
  */
 import type { StyleSource } from './style/style.ts';
 import type { IconSource } from './icons/source.ts';
+import type { DeckRows } from './deck/blocks.ts';
 
 export interface AssetSource {
   read(ref: string): Uint8Array | undefined;
@@ -23,9 +24,15 @@ export interface Resources {
   readonly assets?: AssetSource;
 }
 
-/** What a deck draws with beside icons and pictures: the styles it may name (VAN-3034). */
+/** The rows a deck's data sets hold where a source was read for them (VAN-3035), by the deck's view and the set's name. */
+export interface DeckDataSource {
+  get(view: string, set: string): DeckRows | undefined;
+}
+
+/** What a deck draws with beside icons and pictures: the styles it may name (VAN-3034), and the rows its blocks read. */
 export interface DeckResources extends Resources {
   readonly styles?: StyleSource;
+  readonly data?: DeckDataSource;
 }
 
 const MIME: Record<string, string> = { svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
@@ -37,8 +44,8 @@ export function mimeOf(ref: string): string | undefined {
 
 /** Content type of any file a document may carry: a picture, or the Markdown of a doc view. */
 export function fileTypeOf(ref: string): string | undefined {
-  // A style's face is a TrueType file the hub measures and draws with (VAN-3034).
-  return /\.md$/i.test(ref) ? 'text/markdown; charset=utf-8' : /\.ttf$/i.test(ref) ? 'font/ttf' : mimeOf(ref);
+  // A style's face is a TrueType file the hub measures and draws with (VAN-3034); a deck's rows may sit in a JSON file (VAN-3035).
+  return /\.md$/i.test(ref) ? 'text/markdown; charset=utf-8' : /\.ttf$/i.test(ref) ? 'font/ttf' : /\.json$/i.test(ref) ? 'application/json' : mimeOf(ref);
 }
 
 export const REMOTE = /^(https?:|data:)/;

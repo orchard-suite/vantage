@@ -1,6 +1,6 @@
 /** Icons and pictures as plain data that crosses to a render thread, and the sources a render draws them from there. */
 import type { Model } from '@vantage/model';
-import { LayeredIconSource, MapAssetSource, MapIconSource, modelResources, type HeldStyle, type Resources, type StyleSource } from '@vantage/render';
+import { LayeredIconSource, MapAssetSource, MapIconSource, modelResources, type DeckDataSource, type DeckRows, type HeldStyle, type Resources, type StyleSource } from '@vantage/render';
 import { defaultIcons } from '@vantage/server';
 import { loadStored } from '../documents/model.ts';
 
@@ -15,6 +15,8 @@ export interface ResourceData {
   readonly styles?: Readonly<Record<string, ShippedStyle>>;
   /** The style a deck that names none takes: its workspace's scope's default. */
   readonly defaultStyle?: string;
+  /** The rows each deck data set read, by `<view>/<set>` (VAN-3035). */
+  readonly data?: Readonly<Record<string, DeckRows>>;
 }
 
 /** A style's edition as it crosses to a render thread: its text and its files. */
@@ -43,6 +45,7 @@ export function styleSource(data: ResourceData): StyleSource {
 export const NO_RESOURCES: ResourceData = { files: {}, icons: {}, key: '' };
 
 /** The document's own icons, the workspace pack, then the shipped packs; pictures from the version's files. */
-export function resourcesFrom(model: Model, data: ResourceData): Required<Resources> & { readonly styles: StyleSource } {
-  return { ...modelResources(model, new LayeredIconSource([new MapIconSource({ ...data.icons }), defaultIcons()]), new MapAssetSource({ ...data.files })), styles: styleSource(data) };
+export function resourcesFrom(model: Model, data: ResourceData): Required<Resources> & { readonly styles: StyleSource; readonly data: DeckDataSource } {
+  const rows = data.data ?? {};
+  return { ...modelResources(model, new LayeredIconSource([new MapIconSource({ ...data.icons }), defaultIcons()]), new MapAssetSource({ ...data.files })), styles: styleSource(data), data: { get: (view, set) => rows[`${view}/${set}`] } };
 }

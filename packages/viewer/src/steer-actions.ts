@@ -17,7 +17,9 @@ export type SteerAction =
   | { kind: 'arrange'; view: string; node: string; as?: Gesture; direction?: Direction }
   | { kind: 'note'; view: string; text: string; at?: string }
   | { kind: 'question'; view: string; text: string }
-  | { kind: 'bind'; node: string; bind: string };
+  | { kind: 'bind'; node: string; bind: string }
+  /** A deck's style: an address, `none` for the house look, or empty for its scope's default. */
+  | { kind: 'style'; view: string; style: string };
 
 /** The canvas itself, the container every top-level node sits in. */
 export const ROOT = 'root';

@@ -3,7 +3,7 @@
  * its layout and drawn, the views it embeds drawn from the model, and what
  * does not fit reported as an error the save refuses, with its line.
  */
-import { layoutSlide, layoutView, RULES, type SlideFigure, type SlideFrame } from '@vantage/layout';
+import { figureOf, layoutSlide, layoutView, RULES, type SlideFigure, type SlideFrame } from '@vantage/layout';
 import type { Diagnostic, Model, ResolvedDeckView } from '@vantage/model';
 import { renderSvg } from '../render-svg.ts';
 import { assetHref, mimeOf, type DeckResources } from '../hrefs.ts';
@@ -14,6 +14,7 @@ import { FileStyleSource } from '../style/file-styles.ts';
 import { resolveStyle, styledChrome, styledTheme, type SlideStyle, type StyleProblem } from '../style/style.ts';
 import { drawSlide, type FigureDraw } from './draw.ts';
 import { parseDeck, type ParsedDeck } from './parse.ts';
+import { objectRows, type DeckColumn, type DeckRows, type DeckSets } from './blocks.ts';
 
 export interface DrawnSlide {
   readonly id: string;
@@ -51,13 +52,14 @@ export function drawDeck(model: Model, view: ResolvedDeckView, res: DeckResource
   const style = resolved.style;
   const theme = styledTheme(res.theme ?? (model.theme === 'dark' ? 'dark' : 'light'), style);
   const chrome = styledChrome(style, view.title);
-  const parsed = parseDeck(text, (id) => model.nodes.get(id)?.name);
+  const parsed = parseDeck(text, (id) => model.nodes.get(id)?.name, deckSets(view, res));
   const pictures = new Map<string, { svg: string; w: number; h: number } | undefined>();
   const viewPicture = (id: string): { svg: string; w: number; h: number } | undefined => {
     if (!pictures.has(id)) {
       const v = model.views.find((x) => x.id === id);
       const drawable = v && v.kind !== 'doc' && v.kind !== 'deck';
-      const layout = drawable ? layoutView(model, v) : undefined;
+      // A slide shows the drawing alone; what a view writes under it is the page's, not the slide's.
+      const layout = drawable ? figureOf(layoutView(model, v)) : undefined;
       pictures.set(id, layout ? { svg: renderSvg(layout, { theme: theme.name, ...res, background: false }), w: layout.width, h: layout.height } : undefined);
     }
     return pictures.get(id);
@@ -92,6 +94,41 @@ export function drawDeck(model: Model, view: ResolvedDeckView, res: DeckResource
   return { view: view.id, parsed, slides, ...(style ? { style } : {}), styleProblems: resolved.problems, theme };
 }
 
+/** The data sets a deck's blocks read: a file beside the document is read here, every other kind from what the hub read for it. */
+export function deckSets(view: ResolvedDeckView, res: DeckResources): DeckSets {
+  const data = view.data ?? {};
+  const held = new Map<string, DeckRows | undefined>();
+  return {
+    names: new Set(Object.keys(data)),
+    rows(set) {
+      if (!held.has(set)) {
+        const spec = data[set];
+        held.set(set, spec && 'file' in spec ? fileRows(docFileRef(view, spec.file), spec.file, res) : res.data?.get(view.id, set));
+      }
+      return held.get(set);
+    },
+  };
+}
+
+/** Rows in a JSON file: a list of maps, or `{ columns, rows }` as an Orrery tool answers. */
+function fileRows(path: string, from: string, res: DeckResources): DeckRows {
+  const bytes = res.assets?.read(path);
+  if (!bytes) return { columns: [], rows: [], error: `the document carries no ${from}`, from };
+  let doc: unknown;
+  try {
+    doc = JSON.parse(new TextDecoder().decode(bytes));
+  } catch (e) {
+    return { columns: [], rows: [], error: `${from} is not JSON: ${(e as Error).message}`, from };
+  }
+  if (Array.isArray(doc) && doc.every((r) => r && typeof r === 'object' && !Array.isArray(r))) return { ...objectRows(doc as Record<string, unknown>[]), from };
+  const t = doc && typeof doc === 'object' ? (doc as { columns?: unknown; rows?: unknown }) : {};
+  if (Array.isArray(t.columns) && Array.isArray(t.rows) && t.rows.every(Array.isArray)) {
+    const columns = t.columns.map((c) => (typeof c === 'string' ? { id: c } : (c as DeckColumn)));
+    return { columns, rows: t.rows as unknown[][], from };
+  }
+  return { columns: [], rows: [], error: `${from} holds neither a list of rows nor { columns, rows }`, from };
+}
+
 /** A picture's own size, read from its PNG header or its SVG's root; undefined fills the room. */
 function pictureSize(href: string | undefined): { w: number; h: number } | undefined {
   const m = href ? /^data:([^;,]+);base64,(.*)$/.exec(href) : null;
@@ -108,6 +145,7 @@ export function deckFiles(model: Model, res: DeckResources): string[] {
     const text = docText(v, res.assets);
     if (text === undefined) continue;
     for (const f of parseDeck(text, () => undefined).files) out.push(docFileRef(v, f));
+    for (const d of Object.values(v.data ?? {})) if ('file' in d) out.push(docFileRef(v, d.file));
   }
   return out;
 }

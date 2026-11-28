@@ -7,15 +7,15 @@
  *
  * In a slide: paragraphs, bullet lists (two levels), `###` sections as
  * columns, one embedded view (`![](view:context)`) or picture, a block
- * quote and its source, a pipe table, and a `stats` block of numbers in
- * the shape of an Orrery report layout's block. Box names (`[[orders-api]]`)
+ * quote and its source, a pipe table, and `stats`, `chart`, and `table`
+ * blocks in the grammar of an Orrery report layout (`blocks.ts`). Box names (`[[orders-api]]`)
  * read as the box's name. A slide never carries a look of its own.
  */
 import MarkdownIt from 'markdown-it';
 import type Token from 'markdown-it/lib/token.mjs';
-import { parse as parseYaml } from 'yaml';
-import { SLIDE_LAYOUTS, type SlideBullet, type SlideColumn, type SlideContent, type SlideFigure, type SlideLayoutName, type SlideStat, type SlideTable } from '@vantage/layout';
+import { SLIDE_LAYOUTS, type SlideBullet, type SlideChart, type SlideColumn, type SlideContent, type SlideFigure, type SlideLayoutName, type SlideStat, type SlideTable } from '@vantage/layout';
 import { anchorSlug } from '../doc.ts';
+import { BLOCKS, fillBlock, type BlockKind, type DeckSets, type FilledBlocks } from './blocks.ts';
 
 /** A problem with the deck's text itself, before any slide is placed. */
 export interface DeckTextProblem {
@@ -42,8 +42,8 @@ const REF = /\[\[([^\]|\n]+)(?:\|([^\]\n]+))?\]\]/g;
 
 const md = new MarkdownIt({ html: false, linkify: false, typographer: false });
 
-/** Reads a deck. `nameOf` gives a box's name for `[[id]]`; an unknown box reads as its id and is listed in `nodes` for the save to refuse. */
-export function parseDeck(markdown: string, nameOf: (id: string) => string | undefined): ParsedDeck {
+/** Reads a deck. `nameOf` gives a box's name for `[[id]]`; an unknown box reads as its id and is listed in `nodes` for the save to refuse. `sets` are the data sets its blocks may read. */
+export function parseDeck(markdown: string, nameOf: (id: string) => string | undefined, sets?: DeckSets): ParsedDeck {
   const lines = markdown.replace(/\r\n?/g, '\n').split('\n');
   const problems: DeckTextProblem[] = [];
   const refs = { nodes: new Set<string>(), figures: new Set<string>(), files: new Set<string>() };
@@ -59,7 +59,7 @@ export function parseDeck(markdown: string, nameOf: (id: string) => string | und
   if (!sections.length) problems.push({ line: 1, code: 'deck-empty', message: 'the deck has no slides; start each slide with a ## heading' });
   const seen = new Set<string>();
   const slides = sections.map((s, index) => {
-    const slide = readSlide(s.title, s.line, index, s.body, nameOf, refs, problems);
+    const slide = readSlide(s.title, s.line, index, s.body, nameOf, refs, problems, sets);
     if (seen.has(slide.id)) problems.push({ line: s.line, code: 'deck-duplicate', message: `two slides have the id ${slide.id}; give one its own {#id}` });
     seen.add(slide.id);
     return slide;
@@ -69,7 +69,7 @@ export function parseDeck(markdown: string, nameOf: (id: string) => string | und
 
 type Refs = { nodes: Set<string>; figures: Set<string>; files: Set<string> };
 
-function readSlide(heading: string, line: number, index: number, body: string[], nameOf: (id: string) => string | undefined, refs: Refs, problems: DeckTextProblem[]): SlideContent {
+function readSlide(heading: string, line: number, index: number, body: string[], nameOf: (id: string) => string | undefined, refs: Refs, problems: DeckTextProblem[], sets: DeckSets | undefined): SlideContent {
   const anchor = ANCHOR.exec(heading);
   const titleSrc = anchor ? heading.slice(0, anchor.index) : heading;
   const title = plain(titleSrc, nameOf, refs);
@@ -94,9 +94,10 @@ function readSlide(heading: string, line: number, index: number, body: string[],
     notes = [head, ...rest.slice(cut + 1)].join('\n').trim() || undefined;
     rest = rest.slice(0, cut);
   }
-  const content = readBody(md.parse(rest.join('\n'), {}), nameOf, refs, problems, line + 1 + (lm ? first + 1 : 0));
+  const { sources, ...content } = readBody(md.parse(rest.join('\n'), {}), nameOf, refs, problems, line + 1 + (lm ? first + 1 : 0), sets);
   const layout = named ?? infer(content, index);
-  return { id, title, line, layout, named: named !== undefined, ...content, ...(notes !== undefined ? { notes } : {}) };
+  const source = sources.length ? { said: sources.map((x) => x.said).join('. '), stale: sources.some((x) => x.stale) } : undefined;
+  return { id, title, line, layout, named: named !== undefined, ...content, ...(notes !== undefined ? { notes } : {}), ...(source ? { source } : {}) };
 }
 
 interface Body {
@@ -105,15 +106,20 @@ interface Body {
   columns: SlideColumn[];
   figure?: SlideFigure;
   stats: SlideStat[];
+  chart?: SlideChart;
   table?: SlideTable;
   quote?: string;
+  sources: FilledBlocks['sources'];
 }
 
 /** The slide's body from its tokens: text before any `###` is the slide's own, each `###` opens a column. */
-function readBody(tokens: readonly Token[], nameOf: (id: string) => string | undefined, refs: Refs, problems: DeckTextProblem[], firstLine: number): Body {
-  const out: Body = { paragraphs: [], bullets: [], columns: [], stats: [] };
+function readBody(tokens: readonly Token[], nameOf: (id: string) => string | undefined, refs: Refs, problems: DeckTextProblem[], firstLine: number, sets: DeckSets | undefined): Body {
+  const out: Body = { paragraphs: [], bullets: [], columns: [], stats: [], sources: [] };
+  const drawn = new Set<BlockKind>();
   let column: { heading: string; paragraphs: string[]; bullets: SlideBullet[] } | undefined;
   let depth = -1;
+  // Each open list: whether it is numbered, and the number of its next item.
+  const lists: { numbered: boolean; next: number }[] = [];
   let inQuote = false;
   const quote: string[] = [];
   for (let i = 0; i < tokens.length; i++) {
@@ -123,8 +129,13 @@ function readBody(tokens: readonly Token[], nameOf: (id: string) => string | und
       column = { heading: plain(tokens[i + 1]?.content ?? '', nameOf, refs), paragraphs: [], bullets: [] };
       out.columns.push(column);
       i += 2;
-    } else if (t.type === 'bullet_list_open' || t.type === 'ordered_list_open') depth++;
-    else if (t.type === 'bullet_list_close' || t.type === 'ordered_list_close') depth--;
+    } else if (t.type === 'bullet_list_open' || t.type === 'ordered_list_open') {
+      depth++;
+      lists.push({ numbered: t.type === 'ordered_list_open', next: Number(t.attrGet('start') ?? 1) });
+    } else if (t.type === 'bullet_list_close' || t.type === 'ordered_list_close') {
+      depth--;
+      lists.pop();
+    }
     else if (t.type === 'blockquote_open') inQuote = true;
     else if (t.type === 'blockquote_close') inQuote = false;
     else if (t.type === 'inline' && tokens[i - 1]?.type === 'paragraph_open') {
@@ -138,14 +149,26 @@ function readBody(tokens: readonly Token[], nameOf: (id: string) => string | und
       }
       const text = plain(t.content, nameOf, refs);
       if (inQuote) quote.push(text);
-      else if (depth >= 0) (column ?? out).bullets.push({ text, level: depth > 0 ? 1 : 0 });
+      else if (depth >= 0) {
+        const list = lists[lists.length - 1]!;
+        // Only an item's first paragraph is numbered; a second one under it reads as a bullet of its own.
+        const number = list.numbered && tokens[i - 2]?.type === 'list_item_open' ? list.next++ : undefined;
+        (column ?? out).bullets.push({ text, level: depth > 0 ? 1 : 0, ...(number !== undefined ? { number } : {}) });
+      }
       else (column ?? out).paragraphs.push(text);
     } else if (t.type === 'fence') {
       const info = t.info.trim();
-      if (info === 'stats') out.stats.push(...readStats(t.content, at, problems));
-      else problems.push({ line: at, code: 'deck-block', message: `a slide draws no ${info || 'plain'} code block; blocks a slide draws: stats` });
+      const kind = BLOCKS.find((b) => b === info);
+      if (!kind) problems.push({ line: at, code: 'deck-block', message: `a slide draws no ${info || 'plain'} code block; blocks a slide draws: ${BLOCKS.join(', ')}` });
+      else if (drawn.has(kind) && kind !== 'stats') problems.push({ line: at, code: 'deck-block', message: `a slide shows one ${kind}; move the next one to a slide of its own` });
+      else {
+        drawn.add(kind);
+        if (kind === 'table' && out.table) problems.push({ line: at, code: 'deck-block', message: 'a slide shows one table; move the next one to a slide of its own' });
+        fillBlock(kind, t.content, sets, out, (message) => problems.push({ line: at, code: 'deck-block', message }));
+      }
     } else if (t.type === 'table_open') {
       const { table, end } = readTable(tokens, i, nameOf, refs);
+      if (out.table) problems.push({ line: at, code: 'deck-block', message: 'a slide shows one table; move the next one to a slide of its own' });
       out.table = table;
       i = end;
     }
@@ -168,40 +191,6 @@ function onlyImage(t: Token): SlideFigure | undefined {
   const src = img.attrGet('src') ?? '';
   const alt = img.children?.map((c) => c.content).join('') ?? img.content;
   return /^view:/i.test(src) ? { kind: 'view', ref: src.slice(5), alt } : { kind: 'picture', ref: src.replace(/^\.\//, ''), alt };
-}
-
-/** Rows of `stats`: a list of `{ value, label }`, or `items:` of them; `data:` names a source a bound block reads (VAN-3035). */
-function readStats(src: string, line: number, problems: DeckTextProblem[]): SlideStat[] {
-  let doc: unknown;
-  try {
-    doc = parseYaml(src);
-  } catch (e) {
-    problems.push({ line, code: 'deck-block', message: `the stats block is not YAML: ${(e as Error).message.split('\n')[0]}` });
-    return [];
-  }
-  const map = doc && typeof doc === 'object' && !Array.isArray(doc) ? (doc as Record<string, unknown>) : undefined;
-  if (map && map.data !== undefined) {
-    problems.push({ line, code: 'deck-block', message: 'a stats block reads its numbers from its own items; data: is not read on slides yet' });
-    return [];
-  }
-  const items = Array.isArray(doc) ? doc : Array.isArray(map?.items) ? (map!.items as unknown[]) : undefined;
-  if (!items) {
-    problems.push({ line, code: 'deck-block', message: 'a stats block is a list of items, each with value and label' });
-    return [];
-  }
-  const out: SlideStat[] = [];
-  items.forEach((it, k) => {
-    const e = it && typeof it === 'object' ? (it as Record<string, unknown>) : {};
-    const value = scalar(e.value);
-    const label = scalar(e.label) ?? scalar(e.title) ?? '';
-    if (value === undefined) problems.push({ line, code: 'deck-block', message: `stats item ${k + 1} has no value` });
-    else out.push({ value: `${value}${scalar(e.unit) ?? ''}`, label });
-  });
-  return out;
-}
-
-function scalar(v: unknown): string | undefined {
-  return typeof v === 'string' ? v : typeof v === 'number' ? String(v) : undefined;
 }
 
 function readTable(tokens: readonly Token[], start: number, nameOf: (id: string) => string | undefined, refs: Refs): { table: SlideTable; end: number } {
@@ -250,8 +239,9 @@ function plain(src: string, nameOf: (id: string) => string | undefined, refs: Re
 const STATEMENT_WORDS = 24;
 
 /** The layout a slide's content asks for, when its author named none. The first slide with only words is the cover. */
-function infer(c: Body, index: number): SlideLayoutName {
+function infer(c: Omit<Body, 'sources'>, index: number): SlideLayoutName {
   if (c.figure) return c.figure.kind;
+  if (c.chart) return 'chart';
   if (c.stats.length) return 'stats';
   if (c.table) return 'table';
   if (c.quote !== undefined) return 'quote';

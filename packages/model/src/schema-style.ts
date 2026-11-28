@@ -69,15 +69,14 @@ export const DeckStyleSchema = z
 export type DeckStyle = z.output<typeof DeckStyleSchema>;
 export type StyleColors = z.output<typeof StyleColorsSchema>;
 
-/** The least contrast text keeps against the slide: 4.5 for body text and 3 for the accent, as WCAG asks. */
-const TEXT_CONTRAST = 4.5;
-const MARK_CONTRAST = 3;
+/** The least contrast each color keeps against the canvas: 4.5 for text and 3 for the accent, as WCAG asks. */
+export const STYLE_CONTRAST = { ink: 4.5, muted: 4.5, accent: 3 } as const;
 
 /** Colors a reader cannot read, files outside the style's folder, and an `open` list on a variant. */
 export function checkStyle(style: DeckStyle, bag: DiagnosticBag): void {
   for (const [key, c] of [['colors', style.colors], ['dark', style.dark]] as const) {
     if (!c) continue;
-    for (const [part, least] of [['ink', TEXT_CONTRAST], ['muted', TEXT_CONTRAST], ['accent', MARK_CONTRAST]] as const) {
+    for (const [part, least] of Object.entries(STYLE_CONTRAST) as [keyof typeof STYLE_CONTRAST, number][]) {
       const ratio = contrast(c[part], c.canvas);
       if (ratio < least) bag.error('style-contrast', `${key}.${part} reads at ${ratio.toFixed(2)}:1 on the canvas, and needs ${least}:1`, { path: `style.${key}.${part}`, hint: 'Darken or lighten the color, or change the canvas, until it reads' });
     }

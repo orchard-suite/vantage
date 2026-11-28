@@ -26,7 +26,7 @@ export interface Para {
   readonly runs: readonly Run[];
   readonly align?: 'l' | 'ctr' | 'r';
   /** A bullet at this indent, in slide pixels; none for plain text. */
-  readonly bullet?: { readonly indent: number; readonly color: string; readonly level?: number };
+  readonly bullet?: { readonly indent: number; readonly color: string; readonly level?: number; readonly number?: number };
   /** Line height as a share of the type size. */
   readonly line?: number;
 }
@@ -39,7 +39,7 @@ export class Ids {
 }
 
 function paragraph(p: Para, face: string): string {
-  const pPr = `<a:pPr algn="${p.align ?? 'l'}"${p.bullet?.level ? ` lvl="${p.bullet.level}"` : ''}${p.bullet ? ` marL="${emu(p.bullet.indent)}" indent="${-emu(p.bullet.indent * 0.6)}"` : ''}>${p.line ? `<a:lnSpc><a:spcPct val="${Math.round(p.line * 100000)}"/></a:lnSpc>` : ''}${p.bullet ? `<a:buClr><a:srgbClr val="${hex(p.bullet.color)}"/></a:buClr><a:buFont typeface="Arial"/><a:buChar char="•"/>` : '<a:buNone/>'}</a:pPr>`;
+  const pPr = `<a:pPr algn="${p.align ?? 'l'}"${p.bullet?.level ? ` lvl="${p.bullet.level}"` : ''}${p.bullet ? ` marL="${emu(p.bullet.indent)}" indent="${-emu(p.bullet.indent * 0.6)}"` : ''}>${p.line ? `<a:lnSpc><a:spcPct val="${Math.round(p.line * 100000)}"/></a:lnSpc>` : ''}${p.bullet ? `<a:buClr><a:srgbClr val="${hex(p.bullet.color)}"/></a:buClr>${p.bullet.number !== undefined ? `<a:buFont typeface="+mj-lt"/><a:buAutoNum type="arabicPeriod" startAt="${p.bullet.number}"/>` : '<a:buFont typeface="Arial"/><a:buChar char="•"/>'}` : '<a:buNone/>'}</a:pPr>`;
   const runs = p.runs.map((r) => `<a:r><a:rPr lang="en-US" sz="${sz(r.size)}"${r.bold ? ' b="1"' : ''} dirty="0"><a:solidFill><a:srgbClr val="${hex(r.color)}"/></a:solidFill><a:latin typeface="${xmlEsc(face)}"/></a:rPr><a:t>${xmlEsc(r.text)}</a:t></a:r>`).join('');
   return `<a:p>${pPr}${runs}</a:p>`;
 }
@@ -69,15 +69,18 @@ export function picture(ids: Ids, relId: string, x: number, y: number, w: number
   return `<p:pic><p:nvPicPr><p:cNvPr id="${id}" name="Picture ${id}" descr="${xmlEsc(alt)}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="${relId}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>${xfrm(x, y, w, h)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`;
 }
 
-/** A line along points, with an arrow at its end, and at both ends for a two-way relation. */
-function polyline(ids: Ids, e: LayoutEdge, s: number, ox: number, oy: number, color: string): string {
-  const pts = e.points.map((p) => ({ x: ox + p.x * s, y: oy + p.y * s }));
+/** A line along points, in slide pixels: a relation's arrow, or a chart's trend. */
+export function path(ids: Ids, pts: readonly { x: number; y: number }[], color: string, width: number, ends: { dash?: boolean; head?: boolean; tail?: boolean } = {}): string {
   const minX = Math.min(...pts.map((p) => p.x)), minY = Math.min(...pts.map((p) => p.y));
   const w = Math.max(1, Math.max(...pts.map((p) => p.x)) - minX), h = Math.max(1, Math.max(...pts.map((p) => p.y)) - minY);
-  const path = pts.map((p, i) => `<a:${i ? 'lnTo' : 'moveTo'}><a:pt x="${emu(p.x - minX)}" y="${emu(p.y - minY)}"/></a:${i ? 'lnTo' : 'moveTo'}>`).join('');
-  const dash = e.kind === 'async' || e.kind === 'observe' ? '<a:prstDash val="dash"/>' : '';
+  const d = pts.map((p, i) => `<a:${i ? 'lnTo' : 'moveTo'}><a:pt x="${emu(p.x - minX)}" y="${emu(p.y - minY)}"/></a:${i ? 'lnTo' : 'moveTo'}>`).join('');
   const id = ids.next();
-  return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="Line ${id}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>${xfrm(minX, minY, w, h)}<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l="0" t="0" r="r" b="b"/><a:pathLst><a:path w="${emu(w)}" h="${emu(h)}" fill="none">${path}</a:path></a:pathLst></a:custGeom><a:noFill/><a:ln w="${emu(Math.max(1, 1.5 * s))}"><a:solidFill><a:srgbClr val="${hex(color)}"/></a:solidFill>${dash}${e.both ? '<a:headEnd type="triangle"/>' : ''}<a:tailEnd type="triangle"/></a:ln></p:spPr></p:sp>`;
+  return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="Line ${id}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>${xfrm(minX, minY, w, h)}<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l="0" t="0" r="r" b="b"/><a:pathLst><a:path w="${emu(w)}" h="${emu(h)}" fill="none">${d}</a:path></a:pathLst></a:custGeom><a:noFill/><a:ln w="${emu(width)}"${ends.tail || ends.head ? '' : ' cap="rnd"'}><a:solidFill><a:srgbClr val="${hex(color)}"/></a:solidFill>${ends.dash ? '<a:prstDash val="dash"/>' : ''}${ends.tail || ends.head ? '' : '<a:round/>'}${ends.head ? '<a:headEnd type="triangle"/>' : ''}${ends.tail ? '<a:tailEnd type="triangle"/>' : ''}</a:ln></p:spPr></p:sp>`;
+}
+
+/** A relation's line, with an arrow at its end, and at both ends for a two-way relation. */
+function polyline(ids: Ids, e: LayoutEdge, s: number, ox: number, oy: number, color: string): string {
+  return path(ids, e.points.map((p) => ({ x: ox + p.x * s, y: oy + p.y * s })), color, Math.max(1, 1.5 * s), { dash: e.kind === 'async' || e.kind === 'observe', head: e.both === true, tail: true });
 }
 
 function blockParas(t: TextBlock, color: string, s: number, bold: boolean): Para[] {

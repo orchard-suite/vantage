@@ -342,6 +342,9 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     }
     const file = `${c.req.param('workspace')}/${c.req.param('doc')}`;
     const { document } = await resolveFile(ctx, c, file, guestLimiter, { recordGuestOpen: false });
+    // A style with no views of its own opens in its builder (VAN-3034).
+    const head = p && here ? await headVersion(ctx.db, document) : undefined;
+    if (head && /^style:/m.test(head.yaml) && !/^views:/m.test(head.yaml)) return c.redirect(`/styles/${file.split('/').map(encodeURIComponent).join('/')}`, 302);
     return c.html(viewerHtml(file, document.name, c.get('nonce')));
   });
 

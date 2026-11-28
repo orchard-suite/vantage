@@ -118,7 +118,7 @@ export async function observedForDocument(ctx: AppContext, doc: DocumentRow, ver
 /** The render pool's input for a version: its text, the observed layer, and its icons and pictures. */
 export async function renderInput(ctx: AppContext, doc: DocumentRow, version: VersionRow) {
   const observed = await observedForDocument(ctx, doc, version);
-  const resources = await resourceInputs(ctx, { orgId: version.org_id, workspaceId: doc.workspace_id, attachments: version.attachments, yaml: version.yaml });
+  const resources = await resourceInputs(ctx, { orgId: version.org_id, workspaceId: doc.workspace_id, attachments: version.attachments, yaml: version.yaml, read: 'live' });
   const thresholdDays = await freshnessDays(ctx, doc.workspace_id);
   return { observed, input: { yaml: version.yaml, imports: version.imports, hash: version.hash, observed: observed.model, resources, thresholdDays, now: new Date().toISOString() } };
 }

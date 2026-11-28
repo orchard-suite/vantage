@@ -22,6 +22,8 @@ const FOREIGN = new Map([
 
 /** Top-level numbers in the layout and the renderer that are not sizes: counts, ratios, times, and budgets. */
 const NOT_SIZES = new Map([
+  ['packages/render/src/style/preview.ts:PREVIEW_SLIDES', 'how many slides of each deck the builder draws'],
+  ['packages/render/src/deck/blocks.ts:TABLE_LIMIT', 'the most rows a table block reads, as an Orrery table'],
   ['packages/layout/src/scope.ts:DEPTH_CAP', 'how many levels deep a scope opens'],
   ['packages/layout/src/loop.ts:LOOP_MIN', 'how many boxes a path goes round'],
   ['packages/layout/src/legibility.ts:DETOUR', 'a ratio of route length to distance'],
@@ -124,6 +126,7 @@ const NOT_A_SIZE: readonly { readonly file?: string; readonly re: RegExp; readon
   { re: /\/ #/, why: 'a fraction' },
   { file: 'arrange/flow.ts', re: /ROLE_RANK|rank >= #/, why: 'the rank of a role' },
   { file: 'explore.ts', re: /limit = #|internal >= #/, why: 'how many candidates, and how many inside' },
+  { file: 'slide.ts', re: /Math\.abs\(v\) < # \?/, why: 'a number under ten keeps one place' },
   { file: 'labels.ts', re: /far = k >= 2 \? #/, why: 'the penalty for a far spot' },
   { file: 'relation.ts', re: /n \+= #/, why: 'how many conflicts a touch counts as' },
   { file: 'route.ts', re: /\b\w+(?:Cost|Factor|Weight): #/, why: "the router's costs and factors" },

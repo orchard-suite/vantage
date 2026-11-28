@@ -216,10 +216,11 @@ Required additions:
   without listing the profile, for diagrams that mix vendors.
 - **Decks (VAN-3033).** A `kind: deck` view holds slides in Markdown, one
   per `##` section, its anchor the slide's id. Each slide is drawn in one
-  of ten layouts on a 1920 by 1080 canvas, inferred from what it holds or
+  of eleven layouts on a 1920 by 1080 canvas, inferred from what it holds or
   named on its first line (`layout: columns`). A slide embeds a view of its
-  own document, drawn live, a picture, a `stats` block, a table, or a
-  quote; `Notes:` starts its speaker notes. Every save measures every
+  own document, drawn live without the prose under it, a picture, a list
+  (numbered or not), a table, a quote, or a `stats`, `chart`, or `table`
+  block; `Notes:` starts its speaker notes. Every save measures every
   slide and refuses one that does not fit, with its line and how many
   words to cut. A render draws one slide (`deck#slide`) or every slide on
   one sheet. The viewer stacks the slides as one picture, and present mode
@@ -235,11 +236,30 @@ Required additions:
   it takes the `style` of its workspace's scope profile, the nearest up the
   tree. A variant extends a style and changes only the parts it opens.
   Every save refuses colors that do not read, a missing face or logo, and a
-  style that does not exist or was never published. The picker and the
-  builder (VANR-47) and blocks bound to a source (VAN-3035) are planned.
+  style that does not exist or was never published. Stewards edit a style
+  in the hub's builder (`/styles/<workspace>/<document>`): colors with how
+  each reads, the face with its fallbacks and licence, the logo, the frame,
+  and the rules, drawn on a sample of every layout and on the decks that
+  follow it, with the slides that would not fit, before a publish. It
+  saves the same `style:` block an agent patches. A reader picks a deck's
+  style, or none, from the published styles in the viewer's Steer panel.
+- **Blocks bound to a source (VAN-3035).** A slide's `stats`, `chart`
+  (bars or trend), and `table` blocks take an Orrery report layout's names
+  and fields. A block holds its rows (`rows:`) and stays static, or names a
+  data set the deck view declares under `data:`: an Orrery saved query or a
+  report's data set read through an Orrery source of the deck's workspace,
+  the entities of one type any source of the workspace observed, or a JSON
+  file beside the document. The hub reads them each time it draws the deck
+  (a run of the source redraws it), keeps the last rows, and draws those
+  marked stale when the source does not answer; a save's check measures
+  with the kept rows. A bound block says on its slide where its rows came
+  from and when, and an export carries the rows as drawn. `vantage_deck_from`
+  writes a deck from an Orrery report (its blocks bound to the report's
+  data sets in its newest edition) or from a status edition (static).
 - **Decks leave as PowerPoint and PDF (VAN-5009).** `pptx` writes a slide
   per slide on a layout of its name, the title in the title placeholder,
-  bullets as bulleted paragraphs, other words as text boxes, notes in the
+  bullets as bulleted or numbered paragraphs, a chart as native bars and
+  lines, other words as text boxes, notes in the
   notes, and the style as the theme; a view of boxes and lines is native
   shapes, any other view a picture. A deck's `pdf` is one 960 by 540 point
   page per slide, its words selectable, in the style's face where its

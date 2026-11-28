@@ -143,6 +143,8 @@ export interface ViewerContext {
 export interface BundleDeck {
   readonly slideHeight: number;
   readonly slides: readonly { readonly id: string; readonly title: string; readonly top: number; readonly notes?: string }[];
+  /** The style the deck names, as written; absent, it takes its scope's default. */
+  readonly style?: string;
 }
 
 /** A doc view's page: its HTML, its headings, and the boxes and views it names by id. */

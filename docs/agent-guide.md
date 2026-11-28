@@ -580,11 +580,19 @@ holds; a first line `layout: <name>` names it instead.
 | `view` | one embedded view: `![](view:requests)` | one view |
 | `picture` | one embedded picture: `![](assets/screen.png)` | one picture |
 | `stats` | a `stats` block of numbers | 4 numbers |
-| `table` | a pipe table | 10 rows |
+| `chart` | a `chart` block: bars or a trend | 12 bars, 24 points, 3 series |
+| `table` | a pipe table, or a `table` block | 10 rows |
 | `quote` | a `>` quote, and the line under it as its source | what fits |
 
-A paragraph above a view or a picture is its caption. A `stats` block is
-a list in the shape of an Orrery report's block:
+A paragraph above a view, a picture, or a chart is its caption. A view on
+a slide is its drawing alone; what the view writes under itself (its
+notes, its numbered steps, its legend) stays on its page. A numbered list
+(`1.`) stays numbered. The numbers of a `stats` slide shrink together to
+fit before a long one is called too long.
+
+`stats`, `chart`, and `table` blocks use an Orrery report layout's names
+and fields, so one grammar writes both. A block holds its own rows and is
+static, or reads a data set by name with `data:`:
 
 ````markdown
 ```stats
@@ -594,7 +602,53 @@ a list in the shape of an Orrery report's block:
   unit: "%"
   label: of orders paid on the first try
 ```
+
+```chart
+type: bars                 # or trend: a line a y column, along x
+data: orders
+x: day                     # left out, the first column
+y: orders                  # left out, the first column of numbers; a trend takes a list
+```
+
+```stats
+data: orders
+items:
+  - { name: week, title: orders this week, of: sum, column: orders }   # of: count, sum, avg, min, max, first, last
+```
+
+```table
+columns: [step, when]      # left out, every column
+rows:                      # rows held here keep the block static
+  - { step: Cut over, when: May }
+```
 ````
+
+A deck view names its data sets under `data:`, each read from a source
+of the deck's own workspace (guide#drawn-from-a-source-observe), so
+whoever may read the deck may read its rows:
+
+```yaml
+    data:
+      open: { source: catalog, query: q_8f2c }               # an Orrery saved query, as its view shapes it
+      week: { source: catalog, report: weekly, set: suites }  # a data set an Orrery report's newest edition kept
+      pods: { source: fleet, type: k8s_pod, columns: [image] } # what a source observed: a row an entity
+      orders: { file: data/orders.json }                     # rows beside the document: a list of maps, or { columns, rows }
+```
+
+The hub reads a bound block each time it draws the deck, and a run of
+its source redraws it. Under the slide's body it says where the rows came
+from and when. A source that does not answer leaves the last rows, marked
+stale. An export carries the rows as they were drawn. A save measures
+with the rows last read, so a slide that fits today may not fit when the
+rows grow: keep a bound table under its `limit`.
+
+`vantage_deck_from` (`from`, `to`, and an optional `view`) writes a deck
+into a document: from an Orrery report, `report:<source>/<key>`, a cover,
+a slide a heading, and a slide a block, bound to the report's data sets;
+or from a status edition, `status/<scope>` or `status/<scope>@<n>`, its
+words and its facts by kind, each proof in the notes. Edit it like any
+deck. When a slide it made does not fit, the answer carries the deck's
+text to mend and write.
 
 Rules that make a deck good:
 
@@ -685,7 +739,12 @@ refuses a style that does not exist or was never published
 
 A steward publishes the style's head as its next edition with
 `vantage_styles` (`address`, `publish: "<note>"`); without `publish` it
-lists the editions. The answer names every deck that follows the style
+lists the editions. People do the same in the hub's style builder at
+`/styles/<workspace>/<document>` (a style document opens there): it draws
+the draft on every layout and on each deck that follows the style, says
+how each color reads and which slides would not fit, and saves the same
+`style:` block you patch. A reader picks a deck's style, or none, in the
+viewer's Steer panel; that writes the deck view's `style:`. The answer names every deck that follows the style
 and each slide that no longer fits it. A variant (`extends: brand/acme`)
 changes only the parts the style it extends lists in `open`
 (`style-closed`).

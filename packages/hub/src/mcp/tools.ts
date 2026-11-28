@@ -29,6 +29,7 @@ import { guardFor, text } from './run.ts';
 import { WORKSPACE_ICONS, type IconFormat } from '@vantage/mcp';
 import { clockOf } from '../day.ts';
 import { publishStyle, styleAddress, styleEditions, styleImpact } from '../documents/styles.ts';
+import { writeDeckFrom } from '../documents/deck-from.ts';
 
 
 interface Ref {
@@ -174,6 +175,18 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
       const impact = await styleImpact(ctx, p.orgId, address);
       const lines = impact.decks.map((dk) => (dk.problems.length ? `${dk.address}: ${dk.problems.length} problem(s)\n  ${dk.problems.join('\n  ')}` : `${dk.address}: fits`));
       return text([`published ${address}@${e.edition}`, impact.decks.length ? 'decks that follow it:' : 'no deck follows it yet', ...lines, ...(impact.more ? [`and ${impact.more} more decks not rechecked`] : [])].join('\n'));
+    }),
+  );
+
+  server.registerTool(
+    'vantage_deck_from',
+    {
+      description: 'Write a deck from what was published (guide#deck-slides): a status edition, status/<scope> or status/<scope>@<n>, or an Orrery report, report:<source>/<key>, read through an Orrery source of the workspace. A report\'s blocks stay bound to its data sets. Writes the deck view and its page into the document; edit it like any deck.',
+      inputSchema: { from: z.string(), to: z.string().describe('The document, workspace/document; made when missing'), view: z.string().optional().describe('The deck view id; default from its title') },
+    },
+    guarded<{ from: string; to: string; view?: string | undefined }>('vantage_deck_from', async ({ from, to, view }) => {
+      const r = await writeDeckFrom(ctx, p, from, to, view);
+      return text(r.text, r.isError);
     }),
   );
 

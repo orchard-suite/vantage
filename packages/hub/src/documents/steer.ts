@@ -25,6 +25,8 @@ export const SteerActionSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('note'), view: Id, text: Text, at: Id.optional() }),
   z.object({ kind: z.literal('question'), view: Id, text: z.string().max(5000) }),
   z.object({ kind: z.literal('bind'), node: Id, bind: z.string().max(500) }),
+  /** A deck's style (VAN-3034): an address, `none` for the house look, or empty for its scope's default. */
+  z.object({ kind: z.literal('style'), view: Id, style: z.string().max(200) }),
 ]);
 
 export type SteerAction = z.infer<typeof SteerActionSchema>;
@@ -105,6 +107,13 @@ function edit(doc: Document, target: YAMLMap, action: SteerAction): string {
       if (action.text.trim()) view.set('question', action.text.trim());
       else view.delete('question');
       return `question for ${action.view}`;
+    }
+    case 'style': {
+      const ref = action.style.trim();
+      if (view.get('kind') !== 'deck') throw badRequest(`${action.view} is not a deck; only a deck names a style`);
+      if (ref) view.set('style', ref);
+      else view.delete('style');
+      return `style of ${action.view}: ${ref || "its scope's default"}`;
     }
   }
 }

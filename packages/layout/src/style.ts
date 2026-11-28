@@ -296,16 +296,20 @@ export const RULES = {
     section: 88, sectionLine: 1.1, sectionLines: 3,
     statement: 72, statementLine: 1.22,
     body: 36, bodyLine: 1.4, paraGap: 24,
-    bullet: 36, bulletLine: 1.35, bulletGap: 22, bulletIndent: 44, subIndent: 48, sub: 30, marker: 7, subMarker: 5,
+    bullet: 36, bulletLine: 1.35, bulletGap: 22, bulletIndent: 44, subIndent: 48, sub: 30, marker: 7, subMarker: 5, markerGap: 12,
     columnGap: 72, columnHead: 40, columnHeadLine: 1.2, columnHeadGap: 20, column: 30, columnLine: 1.4, columnRule: 6, columnRuleGap: 28,
-    stat: 128, statLine: 1.05, statLabel: 30, statLabelLine: 1.3, statGap: 64, statLabelGap: 16,
+    stat: 128, statMin: 72, statLine: 1.05, statLabel: 30, statLabelLine: 1.3, statGap: 64, statLabelGap: 16,
     cell: 28, cellLine: 1.3, cellPadX: 24, cellPadY: 16, headCell: 24,
     quote: 60, quoteLine: 1.3, quoteMark: 200, quoteBy: 32, quoteGap: 40,
     caption: 26, captionLine: 1.35, captionGap: 24,
     footer: 22, footerY: 56, line: 18, logoGap: 24,
+    /** A chart: its labels and numbers, the gap between its parts, a bar's share of its slot, a trend's stroke, the base line, and the legend's swatch. */
+    chartLabel: 24, chartLabelLine: 1.25, chartLabelLines: 2, chartValue: 24, chartGap: 16, chartBar: 0.72, chartStroke: 5, chartBase: 2, chartSwatch: 18, chartMinPlot: 96,
+    /** Where a bound block's rows came from, under the body: its gap below the body's floor. */
+    sourceGap: 10,
     /** A deck drawn whole: slides stacked with a gap, or a contact sheet of small slides in columns, each captioned. */
     stackGap: 64, sheetW: 640, sheetColumns: 3, sheetGap: 40, sheetCaption: 18, sheetCaptionH: 34, sheetPad: 40,
-    maxBullets: 8, maxColumns: 4, maxStats: 4, maxRows: 10,
+    maxBullets: 8, maxColumns: 4, maxStats: 4, maxRows: 10, maxSeries: 3, maxBars: 12, maxPoints: 24,
   },
   /** Ports: the slack a side keeps before it spreads them, and the room kept clear of a header's count chip. */
   ports: { slack: 8, chipClear: 8 },
