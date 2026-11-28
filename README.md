@@ -178,6 +178,15 @@ publishing, and the record tools are listed and called through
 forgets the hub. `VANTAGE_HUB_URL` and `VANTAGE_HUB_TOKEN` override the
 file.
 
+The bridge names its session's run (`X-Vantage-Run`) by the agent
+runtime's own session id when it has one (`CLAUDE_CODE_SESSION_ID`), so an
+estate's cost meter knows the run by the id it already counts. With
+`VANTAGE_RUN_COST` set to a command, a run that finishes with no cost
+carries what that command prints: it runs with the run id last and prints
+one JSON line, `{"amount": 1.25, "currency": "USD", "tokens": 4200}`. A
+command that fails, takes more than ten seconds, or prints no cost leaves
+the cost out and never holds the finish.
+
 `bun scripts/bench/agent-cost.ts` prints what each task costs an agent on
 the hub beside the same task on a disk, and what an agent holds before it
 works. The check gate fails on a number over its budget

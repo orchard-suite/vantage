@@ -1,8 +1,9 @@
 /** An MCP client over the test app's own /mcp route, with what it sent and received counted. */
+import { randomUUID } from 'node:crypto';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { createBridge, type CallMeasure, type HubLink } from '@vantage/mcp';
+import { createBridge, type BridgeOptions, type CallMeasure, type HubLink } from '@vantage/mcp';
 import type { TestApp } from '../testing.ts';
 
 export interface Agent {
@@ -51,7 +52,7 @@ export interface Laptop {
 }
 
 /** The laptop's bridge wired to the in-process hub, as an agent on a machine with a disk sees it. With no app, the hub cannot be reached. */
-export async function laptop(t: TestApp | undefined, link: HubLink, opts: { renewEveryMs?: number } = {}): Promise<Laptop> {
+export async function laptop(t: TestApp | undefined, link: HubLink, opts: Pick<BridgeOptions, 'renewEveryMs' | 'run' | 'costOf'> = {}): Promise<Laptop> {
   const logs: string[] = [];
   const calls: CallMeasure[] = [];
   const fetchViaApp = (input: string | URL, init?: RequestInit): Promise<Response> => {
@@ -65,7 +66,8 @@ export async function laptop(t: TestApp | undefined, link: HubLink, opts: { rene
     await client.connect(transport);
     return client;
   };
-  const bridge = await createBridge(link, { connectHub, fetch: fetchViaApp, log: (line) => logs.push(line), onCall: (m) => calls.push(m), ...opts });
+  // Each test laptop is its own session unless the test names one; the machine running the tests may be an agent session itself.
+  const bridge = await createBridge(link, { connectHub, fetch: fetchViaApp, log: (line) => logs.push(line), onCall: (m) => calls.push(m), run: randomUUID(), ...opts });
   const [a, b] = InMemoryTransport.createLinkedPair();
   await bridge.connect(a);
   const client = new Client({ name: 'agent', version: '0' });

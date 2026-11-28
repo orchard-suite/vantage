@@ -105,6 +105,24 @@ describe('agents on items', () => {
     expect(await one.call('vantage_item', { actions: [{ item: 'SW-3', renew: true }] })).toContain('more minutes');
   });
 
+  test("a laptop's run is its runtime's session, and a finish with no cost carries the estate's meter's", async () => {
+    const { t, me } = await seeded();
+    const asked: string[] = [];
+    const lap = await laptop(t, { url: 'http://hub.test', token: me.token }, { run: 'session-7', costOf: async (run) => (asked.push(run), { amount: 1.5, currency: 'USD', tokens: 9000 }) });
+    expect(await lap.call('vantage_item', { actions: [{ item: 'SW-3', claim: true }] })).toContain('is claimed by you');
+    expect((await findItem(t.ctx, me.principal, 'SW-3')).item.claim).toMatchObject({ run: 'session-7' });
+    expect(await lap.call('vantage_item', { actions: [{ item: 'SW-3', finish: { summary: 'Priced it.' } }] })).toContain('run recorded');
+    expect(asked).toEqual(['session-7']);
+    await lap.call('vantage_item', { actions: [{ item: 'SW-2', claim: true }] });
+    await lap.call('vantage_item', { actions: [{ item: 'SW-2', finish: { summary: 'Mine.', cost: { amount: 0.2, currency: 'USD' } } }] });
+    expect(asked).toEqual(['session-7']);
+    const costs = await t.ctx.db.query<{ key: string; cost: unknown }>("select i.key, e.data -> 'run' -> 'cost' as cost from item_events e join items i on i.id = e.item_id where e.type = 'ran' and i.key in ('SW-2', 'SW-3') order by i.key");
+    expect(costs).toEqual([
+      { key: 'SW-2', cost: { amount: 0.2, currency: 'USD' } },
+      { key: 'SW-3', cost: { amount: 1.5, currency: 'USD', tokens: 9000 } },
+    ]);
+  });
+
   test('a claimant\'s own call renews a claim past its half, with no heartbeat from the model', async () => {
     const { t, me } = await seeded();
     await claim(t.ctx, me.principal, 'SW-1', undefined, 'c1');
