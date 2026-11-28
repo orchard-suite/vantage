@@ -4,18 +4,19 @@
  * kit the viewer lays out with when a reader opens, shuts, or zooms into a
  * group or changes the detail depth.
  */
-import { layoutView, anchorsOf, depthStops, type Anchors, type Layout, type LayoutEdge } from '@vantage/layout';
-import type { Model, ResolvedView, ResolvedRelationView, ResolvedPath, Diagnostic } from '@vantage/model';
+import { layoutView, anchorsOf, depthStops, RULES, type Anchors, type Layout, type LayoutEdge } from '@vantage/layout';
+import type { Model, ResolvedDeckView, ResolvedView, ResolvedRelationView, ResolvedPath, Diagnostic } from '@vantage/model';
+import { drawDeck } from './deck/deck.ts';
+import { stackSlides } from './deck/draw.ts';
+import { THEMES, type ThemeName } from './theme.ts';
 import { renderSvg } from './render-svg.ts';
 import { FileAssetSource } from './assets.ts';
 import { assetHref, type Resources } from './hrefs.ts';
 import { fontCss } from './fonts.ts';
-import type { ThemeName } from './theme.ts';
 import type { LayoutKit } from './engine.ts';
 import { picture, type Json } from './picture.ts';
 import { docEntry } from './doc-pages.ts';
 import { renderDoc } from './doc.ts';
-import type { AssetSource } from './hrefs.ts';
 
 export type { Json } from './picture.ts';
 
@@ -60,8 +61,9 @@ function depthsOf(model: Model, view: ResolvedRelationView | undefined): Json {
   return stops.length > 1 ? { depths: stops } : {};
 }
 
-/** One view's entry. A doc view's page is read from `assets`, the document's files. */
-export function viewBundle(model: Model, view: ResolvedView, layout: Layout, svg: string, assets?: AssetSource): Json {
+/** One view's entry. A doc view's page is read from the document's files; a deck draws its slides with the theme and resources. */
+export function viewBundle(model: Model, view: ResolvedView, layout: Layout, svg: string, opts: BundleOptions = {}): Json {
+  const assets = opts.assets;
   const base = view.kind === 'walkthrough' ? view.view : undefined;
   const relation = view.kind === 'relation' ? view : undefined;
   return {
@@ -82,6 +84,20 @@ export function viewBundle(model: Model, view: ResolvedView, layout: Layout, svg
     ...(relation && relation.paths.length ? { paths: pathsOf(relation, layout) } : {}),
     ...(relation && relation.annotations.length ? { annotations: relation.annotations } : {}),
     ...(view.kind === 'doc' ? docEntry(view, assets) : {}),
+    ...(view.kind === 'deck' ? deckEntry(model, view, opts) : {}),
+  };
+}
+
+/** A deck's entry: its slides stacked as one picture, and where each slide begins, with its notes. */
+export function deckEntry(model: Model, view: ResolvedDeckView, opts: BundleOptions): Json {
+  const deck = drawDeck(model, view, { ...opts, theme: bundleTheme(model, opts) });
+  if (!deck) return {};
+  const stack = stackSlides(deck.slides.map((s) => s.svg), THEMES[bundleTheme(model, opts)]);
+  return {
+    svg: stack.svg,
+    width: stack.width,
+    height: stack.height,
+    deck: { slideHeight: RULES.slide.height, slides: deck.slides.map((s, i) => ({ id: s.id, title: s.title, top: stack.tops[i]!, ...(s.notes !== undefined ? { notes: s.notes } : {}) })) },
   };
 }
 
@@ -163,7 +179,7 @@ export function buildBundle(model: Model, opts: BundleOptions = {}): Json {
   const views = model.views.map((view) => {
     const layout = layoutView(model, view, undefined, previous);
     if (view.kind === 'relation') previous = anchorsOf(layout);
-    return viewBundle(model, view, layout, draw(layout), opts.assets ?? new FileAssetSource());
+    return viewBundle(model, view, layout, draw(layout), { ...opts, theme: bundleTheme(model, opts), assets: opts.assets ?? new FileAssetSource() });
   });
   return bundleOf(model, views, opts);
 }

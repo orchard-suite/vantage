@@ -34,7 +34,7 @@ function parse(argv: string[]): Args {
 
 const HELP = `vantage <command> [options]
 
-  render <file>   Render views. --view <id> --format svg|png|html|json|pdf|drawio|vsdx --out <dir> --theme light|dark|print|colorblind --scale 2
+  render <file>   Render views. --view <id> (--slide <id or number> for one slide of a deck; a deck alone draws every slide on one sheet) --format svg|png|html|json|pdf|drawio|vsdx --out <dir> --theme light|dark|print|colorblind --scale 2
                   --title-block adds a header from the document; --title-block "title=..;subtitle=..;author=..;updated=..;version=..;link=..;published=.." sets it
                   --transparent (svg, png) leaves the canvas unpainted; --embed-fonts (svg) inlines Inter
                   --page A4|Letter|A3|fit --orientation auto|portrait|landscape (pdf)
@@ -103,9 +103,12 @@ async function main(argv: string[]): Promise<number> {
       const model = load({ file, transform }).model;
       const block = model ? documentTitleBlock(model, titleBlock) : undefined;
       for (const view of views) {
-        const r = render({ file, transform, view: view.id, format, theme, titleBlock: block ? { ...block, subtitle: block.subtitle ?? view.title } : undefined, transparent: flags['transparent'] === true, embedFonts: flags['embed-fonts'] === true, ...(str('scale') ? { scale: Number(str('scale')) } : {}) });
-        if (!r.result) return fail(`view ${view.id} failed`);
-        const target = join(out, `${view.id}.${format}`);
+        const r = render({ file, transform, view: view.id, format, theme, titleBlock: block ? { ...block, subtitle: block.subtitle ?? view.title } : undefined, transparent: flags['transparent'] === true, embedFonts: flags['embed-fonts'] === true, ...(str('scale') ? { scale: Number(str('scale')) } : {}), ...(str('slide') ? { slide: str('slide') } : {}) });
+        if (!r.result) {
+          for (const d of r.diagnostics.filter((x) => x.severity === 'error')) console.error(formatDiagnostic(d));
+          return fail(`view ${view.id} failed`);
+        }
+        const target = join(out, `${view.id}${str('slide') ? `-${str('slide')}` : ''}.${format}`);
         if (format === 'png') writeFileSync(target, r.result.png!);
         else if (format === 'json') writeFileSync(target, JSON.stringify(r.result.layout, null, 2));
         else writeFileSync(target, r.result.svg);

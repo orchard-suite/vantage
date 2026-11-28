@@ -59,6 +59,7 @@ function layoutFresh(model: Model, view: ResolvedView, style: LayoutStyle, ancho
     case 'timeline':
       return layoutTimelineView(model, view, style);
     case 'doc':
+    case 'deck':
       return emptyLayout(view.id, view.title);
   }
 }

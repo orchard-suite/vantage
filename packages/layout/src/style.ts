@@ -285,6 +285,28 @@ export const RULES = {
   flow: { labelWrap: 120, roomX: 24, roomY: 16, layerTrim: 8, laneTitle: 36, laneMin: 80, lanePad: 48, laneLead: 24, laneTail: 12, laneTitleX: 14, laneTitleY: 10 },
   /** Pages of views: the text column's floor and fallback width, and the gaps under a heading and a paragraph. */
   page: { textMin: 320, textFallback: 480, headingGap: 8, textGap: 12 },
+  /**
+   * Slides (VAN-3033): a 16:9 canvas, its margins, and each layout's type sizes, gaps, and limits.
+   * A size is a pixel on the 1920 by 1080 slide; a `*Line` is a line height as a multiple of its size; a `max*` is a count.
+   */
+  slide: {
+    width: 1920, height: 1080, padX: 120, padTop: 104, padBottom: 120,
+    title: 64, titleLine: 1.15, titleLines: 2, titleGap: 56,
+    cover: 104, coverLine: 1.08, coverLines: 3, coverSub: 40, coverGap: 40, coverRule: 8, coverRuleW: 120,
+    section: 88, sectionLine: 1.1, sectionLines: 3,
+    statement: 72, statementLine: 1.22,
+    body: 36, bodyLine: 1.4, paraGap: 24,
+    bullet: 36, bulletLine: 1.35, bulletGap: 22, bulletIndent: 44, subIndent: 48, sub: 30, marker: 7, subMarker: 5,
+    columnGap: 72, columnHead: 40, columnHeadLine: 1.2, columnHeadGap: 20, column: 30, columnLine: 1.4, columnRule: 6, columnRuleGap: 28,
+    stat: 128, statLine: 1.05, statLabel: 30, statLabelLine: 1.3, statGap: 64, statLabelGap: 16,
+    cell: 28, cellLine: 1.3, cellPadX: 24, cellPadY: 16, headCell: 24,
+    quote: 60, quoteLine: 1.3, quoteMark: 200, quoteBy: 32, quoteGap: 40,
+    caption: 26, captionLine: 1.35, captionGap: 24,
+    footer: 22, footerY: 56,
+    /** A deck drawn whole: slides stacked with a gap, or a contact sheet of small slides in columns, each captioned. */
+    stackGap: 64, sheetW: 640, sheetColumns: 3, sheetGap: 40, sheetCaption: 18, sheetCaptionH: 34, sheetPad: 40,
+    maxBullets: 8, maxColumns: 4, maxStats: 4, maxRows: 10,
+  },
   /** Ports: the slack a side keeps before it spreads them, and the room kept clear of a header's count chip. */
   ports: { slack: 8, chipClear: 8 },
   /** A leaf's count chip ("+3 more"): its height, how far it rises above the top edge, and how far it overhangs the right one. */

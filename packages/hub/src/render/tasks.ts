@@ -146,7 +146,7 @@ function preview(input: PreviewInput): PreviewOutput {
     const res = resourcesFrom(model, input.resources ?? NO_RESOURCES);
     const svg = renderSvg(layout, { theme: input.theme, ...res, ...(input.entry ? { background: false } : {}) });
     const metrics = { score: layout.metrics.score, notes: layout.metrics.notes };
-    return { svg, view: view.id, views, diagnostics, metrics, entry: input.entry ? viewBundle(model, view, layout, svg, res.assets) : null };
+    return { svg, view: view.id, views, diagnostics, metrics, entry: input.entry ? viewBundle(model, view, layout, svg, { theme: input.theme, ...res }) : null };
   } catch (err) {
     return { ...none, diagnostics: [...diagnostics, { severity: 'error', message: `view ${view.id} could not be laid out: ${(err as Error).message}` }] };
   }

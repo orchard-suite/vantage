@@ -224,7 +224,7 @@ export function drawRange(input: RangeInput): RangeView[] {
     }
     const layout = layoutView(model, view, undefined, previous);
     const anchors = view.kind === 'relation' ? anchorsOf(layout) : undefined;
-    const entry: Json = sanitizeBundle(viewBundle(model, view, layout, draw(layout), res.assets));
+    const entry: Json = sanitizeBundle(viewBundle(model, view, layout, draw(layout), { theme, ...res }));
     out.push({
       id: view.id,
       digest: d,

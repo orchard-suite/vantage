@@ -106,7 +106,7 @@ export interface BundlePicture {
 export interface BundleView extends BundlePicture {
   readonly id: string;
   readonly title: string;
-  readonly kind: 'relation' | 'sequence' | 'flow' | 'walkthrough' | 'page' | 'timeline' | 'doc';
+  readonly kind: 'relation' | 'sequence' | 'flow' | 'walkthrough' | 'page' | 'timeline' | 'doc' | 'deck';
   readonly group?: string;
   /** A part other views extend; out of the picker until the reader turns on Show parts. */
   readonly hidden?: boolean;
@@ -125,7 +125,15 @@ export interface BundleView extends BundlePicture {
   readonly openItems?: boolean;
   /** Doc views: the page, and the view it is read beside. */
   readonly doc?: BundleDoc;
+  /** Decks: each slide's place in the stacked picture, its title, and its speaker notes. */
+  readonly deck?: BundleDeck;
   readonly beside?: string;
+}
+
+/** A deck drawn as its slides stacked top to bottom; each slide is `width` wide and `slideHeight` tall at `top`. */
+export interface BundleDeck {
+  readonly slideHeight: number;
+  readonly slides: readonly { readonly id: string; readonly title: string; readonly top: number; readonly notes?: string }[];
 }
 
 /** A doc view's page: its HTML, its headings, and the boxes and views it names by id. */
@@ -267,6 +275,9 @@ declare global {
 
 /** The boxes of a view's first story step, as one rect: where a picture too wide to read whole opens. */
 export function firstStepRect(view: BundleView | undefined): { x: number; y: number; w: number; h: number } | undefined {
+  // A deck opens on its first slide, whole.
+  const slide = view?.deck?.slides[0];
+  if (view && slide) return { x: 0, y: slide.top, w: view.width, h: view.deck!.slideHeight };
   const step = view?.paths?.[0]?.steps[0];
   if (!view || !step) return undefined;
   // The drawn edge names the boxes on screen: a step into a box folded inside another lands on the one drawn.

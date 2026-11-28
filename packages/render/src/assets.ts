@@ -9,6 +9,7 @@ import { assetRefs, docRefs, type Diagnostic, type Model } from '@vantage/model'
 import { LayeredIconSource, MapIconSource, type IconSource } from './icons/source.ts';
 import { assetHref, type AssetSource, type Resources } from './hrefs.ts';
 import { docDiagnostics } from './doc-pages.ts';
+import { deckDiagnostics } from './deck/deck.ts';
 
 export class FileAssetSource implements AssetSource {
   read(ref: string): Uint8Array | undefined {
@@ -68,5 +69,5 @@ export function resourceDiagnostics(model: Model, res: Required<Resources>): Dia
     }
     if (res.assets.read(ref) === undefined) out.push({ severity: 'warning', code: 'missing-asset', message: `file ${ref} is missing`, hint: 'Pictures and icon files are paths relative to the document; check the path or attach the file' });
   }
-  return [...out, ...docDiagnostics(model, res.assets)];
+  return [...out, ...docDiagnostics(model, res.assets), ...deckDiagnostics(model, res)];
 }

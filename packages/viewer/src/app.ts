@@ -27,6 +27,7 @@ import { Header } from './header.ts';
 import { Walk } from './walk.ts';
 import { makeSeat, type Seat } from './seat.ts';
 import { union } from './camera.ts';
+import { reframeSlide, slideNotes, stepSlide } from './deck.ts';
 import { showDiagnostics } from './diag.ts';
 import type { StagePick } from './pick.ts';
 import { Reader } from './reader.ts';
@@ -354,7 +355,7 @@ export class App {
     this.header.set({
       title: view.title,
       question: view.question,
-      notes: view.notes,
+      notes: view.deck ? slideNotes(view, this.panzoom) : view.notes,
       crumb: name !== undefined ? { back: this.base?.title ?? view.title, href: formatRoute({ view: view.id }), name } : undefined,
       score: this.base?.metrics ? { score: this.base.metrics.score, notes: this.base.metrics.notes } : undefined,
     });
@@ -379,7 +380,7 @@ export class App {
   private relayout(): void {
     this.updateInsets();
     if (this.current?.kind === 'walkthrough') return this.walk.render(this.current, true);
-    if (!this.stepper.reframe()) this.panzoom.fit();
+    if (!this.stepper.reframe() && !reframeSlide(this.current, this.panzoom)) this.panzoom.fit();
   }
 
   /** Tells the camera what the panel and the story card cover, so frames and fits stay in the clear. */
@@ -521,9 +522,8 @@ export class App {
   /** One step on or back; false when the story has nowhere to go, so present mode turns the slide. */
   private stepBy(d: 1 | -1): boolean {
     if (this.current?.kind === 'walkthrough') return d > 0 ? this.walk.forward(this.current) : this.walk.back(this.current);
-    if (!this.stepper.active || !(d > 0 ? this.stepper.hasNext : this.stepper.hasPrev)) return false;
-    this.stepper.move(d);
-    return true;
+    if (this.current?.deck) return stepSlide(this.current, this.panzoom, d) && (this.renderHeader(), true);
+    return this.stepper.active && (d > 0 ? this.stepper.hasNext : this.stepper.hasPrev) && (this.stepper.move(d), true);
   }
 
   /** Escape closes the nearest open thing, one per press. */

@@ -64,6 +64,8 @@ export interface Fixture {
   readonly ws: string;
   readonly yaml: string;
   readonly page: string;
+  /** A deck of twenty slides, as its Markdown would sit on a disk. */
+  readonly deck: string;
   readonly record: string;
   readonly item: string;
   /** The whole estate's built standard, as the same file would sit on a disk. */
@@ -91,6 +93,19 @@ function bigPage(): string {
   for (let i = 1; i <= 60; i++) out.push(`## Step ${i}: check lane ${i}`, '', `Lane ${i} carries orders from the storefront to the warehouse. `.repeat(5).trim(), '', `- Owner: team ${i % 7}`, `- Window: ${i % 24}:00 to ${(i + 2) % 24}:00`, `- Rollback for lane ${i}: switch the route back and tell the channel.`, '');
   return out.join('\n');
 }
+
+/** A deck the size of a real review: twenty slides of five bullets each. */
+function bigDeck(): string {
+  const out: string[] = [];
+  for (let i = 1; i <= 20; i++) {
+    out.push(`## Lane ${i} this quarter {#lane-${i}}`, '');
+    for (let b = 1; b <= 5; b++) out.push(`- Lane ${i} point ${b}: orders move on time.`);
+    out.push('', `Notes: Lane ${i} is owned by team ${i % 7}.`, '');
+  }
+  return out.join('\n');
+}
+
+const DECK_DOC = `title: Review\nviews:\n  - id: review\n    kind: deck\n    title: Lane Review\n    file: pages/review.md\n`;
 
 const RECORD = `---
 title: Orders go through one API
@@ -199,6 +214,8 @@ export async function fixture(): Promise<Fixture> {
   const page = bigPage();
   const saved = await hub.call('vantage_write', { writes: [{ address: '~/harbor', text: yaml }, { address: '~/harbor/pages/runbook.md', text: page }] });
   const ws = /saved (\S+)\/harbor version/.exec(saved)![1]!;
+  const deck = bigDeck();
+  await hub.call('vantage_write', { writes: [{ address: '~/review', text: DECK_DOC }, { address: '~/review/pages/review.md', text: deck }] });
   await hub.call('vantage_tool', { tool: 'vantage_registries', arguments: { action: 'create', workspace: ws, prefix: 'SHOP', name: 'Shop decisions' } });
   await hub.call('vantage_write', { writes: [{ address: 'SHOP', text: RECORD }] });
   const record = /=== SHOP-2001[^\n]*\n([\s\S]*)$/.exec(await hub.call('vantage_read', { addresses: ['SHOP-2001'] }))![1]!;
@@ -227,12 +244,12 @@ export async function fixture(): Promise<Fixture> {
     const ref = `PLAT-${2000 + i}`;
     shared.push({ path: `decisions/${ref}.md`, text: new RegExp(`=== ${ref}[^\\n]*\\n([\\s\\S]*)$`).exec(await hub.call('vantage_read', { addresses: [ref] }))![1]! });
   }
-  return { t, hub, hubHeaders: me.headers, laptop: lap, ws, yaml, page, record, item, standard: built[2]!, standardVersion: built[1]!, scope, conflict, conflicts, exception, exceptions, shared, dir: mkdtempSync(join(tmpdir(), 'vantage-cost-')) };
+  return { t, hub, hubHeaders: me.headers, laptop: lap, ws, yaml, page, deck, record, item, standard: built[2]!, standardVersion: built[1]!, scope, conflict, conflicts, exception, exceptions, shared, dir: mkdtempSync(join(tmpdir(), 'vantage-cost-')) };
 }
 
 export interface Task {
   readonly name: string;
-  readonly kind: 'box' | 'view' | 'page' | 'record' | 'item' | 'roadmap' | 'search' | 'standard' | 'scope';
+  readonly kind: 'box' | 'view' | 'page' | 'deck' | 'record' | 'item' | 'roadmap' | 'search' | 'standard' | 'scope';
   /** Does the task through the hub's door. */
   run(f: Fixture): Promise<unknown>;
   /** What the same task costs on a disk. */
@@ -288,6 +305,21 @@ export const TASKS: readonly Task[] = [
     disk: (f) => {
       const r = section(f.page, 'step-12-check-lane-12');
       return sum(disk.search(`${DISK}/pages/runbook.md`, '## Step 12:', f.page), disk.read(`${DISK}/pages/runbook.md`, f.page, r.from, r.to));
+    },
+  },
+  {
+    name: 'change one bullet on a slide',
+    kind: 'deck',
+    run: (f) => f.hub.call('vantage_patch', { edits: [{ address: `${f.ws}/review/pages/review.md`, old: 'Lane 12 point 3: orders move on time.', new: 'Lane 12 point 3: orders move a day early.' }] }),
+    disk: () => disk.edit(`${DISK}/pages/review.md`, 'Lane 12 point 3: orders move on time.', 'Lane 12 point 3: orders move a day early.'),
+  },
+  {
+    name: 'read one slide of a deck',
+    kind: 'deck',
+    run: (f) => f.hub.call('vantage_read', { addresses: [`${f.ws}/review/pages/review.md#lane-12`] }),
+    disk: (f) => {
+      const r = section(f.deck, 'lane-12');
+      return sum(disk.search(`${DISK}/pages/review.md`, '## Lane 12 ', f.deck), disk.read(`${DISK}/pages/review.md`, f.deck, r.from, r.to));
     },
   },
   {

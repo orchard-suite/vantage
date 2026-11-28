@@ -18,3 +18,6 @@ export { brandAsset } from './brand.ts';
 export { renderDoc, anchorSlug, type DocPage, type DocHeading, type DocLink, type DocSection } from './doc.ts';
 export { docCoverage, COVERAGE_CHECKS, type CoverageCheck } from './doc-coverage.ts';
 export { docDiagnostics, docEntry, docFileRef, docPage, docPages, docText, documentFiles } from './doc-pages.ts';
+export { deckDiagnostics, deckFiles, deckViews, drawDeck, type DrawnDeck, type DrawnSlide } from './deck/deck.ts';
+export { deckSheet, stackSlides } from './deck/draw.ts';
+export { parseDeck, type ParsedDeck } from './deck/parse.ts';

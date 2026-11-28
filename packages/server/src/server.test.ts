@@ -51,7 +51,7 @@ describe('core', () => {
     expect(pdf.contentType).toBe('application/pdf');
     expect(Buffer.from(pdf.bytes).toString('latin1').match(/\/Type \/Page\n/g)?.length).toBe(2);
     const drawio = (await exportDocument({ file: shop, format: 'drawio' })).result!;
-    expect(Buffer.from(drawio.bytes).toString('utf8').match(/<diagram /g)?.length).toBe(validate({ file: shop }).views.filter((v) => v.kind !== 'doc').length);
+    expect(Buffer.from(drawio.bytes).toString('utf8').match(/<diagram /g)?.length).toBe(validate({ file: shop }).views.filter((v) => v.kind !== 'doc' && v.kind !== 'deck').length);
     const vsdx = (await exportDocument({ file: shop, format: 'vsdx', views: ['data'] })).result!;
     expect(vsdx.bytes[0]).toBe(0x50);
     expect(vsdx.extension).toBe('vsdx');
@@ -72,7 +72,7 @@ describe('http api', () => {
     expect((await app.request('/')).status).toBe(200);
     const res = await app.request('/api/bundle');
     const bundle = (await res.json()) as { views: unknown[]; live: boolean };
-    expect(bundle.views.length).toBe(11);
+    expect(bundle.views.length).toBe(12);
     expect(bundle.live).toBe(true);
   });
 

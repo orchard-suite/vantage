@@ -6,10 +6,11 @@
  * would point at nothing. So is a picture path that leaves the document's
  * folder: a page reads only its own document's files.
  */
-import { assetRefs, citableRef, type Diagnostic, type Model, type ResolvedView } from '@vantage/model';
+import { assetRefs, citableRef, type Diagnostic, type Model, type ResolvedProseView, type ResolvedView } from '@vantage/model';
 import { assetHref, mimeOf, type AssetSource } from './hrefs.ts';
 import { renderDoc, type DocPage } from './doc.ts';
 import { docCoverage } from './doc-coverage.ts';
+import { deckFiles } from './deck/deck.ts';
 import type { Json } from './picture.ts';
 
 type DocView = Extract<ResolvedView, { kind: 'doc' }>;
@@ -17,15 +18,15 @@ type DocView = Extract<ResolvedView, { kind: 'doc' }>;
 /** At most this many problems are listed per page; the rest are counted. */
 const LISTED = 12;
 
-/** A doc view's Markdown: its own text, or its file. Undefined when the file is missing. */
-export function docText(view: DocView, assets: AssetSource | undefined): string | undefined {
+/** A doc view's or a deck's Markdown: its own text, or its file. Undefined when the file is missing. */
+export function docText(view: ResolvedProseView, assets: AssetSource | undefined): string | undefined {
   if (view.text !== undefined) return view.text;
   const bytes = view.file !== undefined ? assets?.read(view.file) : undefined;
   return bytes ? new TextDecoder().decode(bytes) : undefined;
 }
 
 /** Where a file the page embeds is read: beside the document file on disk, or the attachment's own path. */
-export function docFileRef(view: DocView, path: string): string {
+export function docFileRef(view: ResolvedProseView, path: string): string {
   return view.dir !== undefined ? `${view.dir.replace(/\/$/, '')}/${path}` : path;
 }
 
@@ -62,6 +63,7 @@ export function documentFiles(model: Model, assets: AssetSource | undefined): st
     if (v.kind !== 'doc') continue;
     for (const path of docPage(v, assets)?.files ?? []) refs.add(docFileRef(v, path));
   }
+  for (const path of deckFiles(model, { ...(assets ? { assets } : {}) })) refs.add(path);
   return [...refs].sort();
 }
 

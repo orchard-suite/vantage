@@ -135,7 +135,7 @@ These are built in the first phase they can apply to and never deferred.
 ## The engine (packages model, layout, render)
 
 Present: model with types, relations, views (relation, sequence, flow,
-walkthrough, page, timeline, doc), story layer (facts, value, bullets, size, note, frames,
+walkthrough, page, timeline, doc, deck), story layer (facts, value, bullets, size, note, frames,
 gestures, layers, paths, annotations, highlights, legend), compositor,
 orthogonal router, labels, metrics, explore, SVG, PNG, standalone HTML.
 
@@ -214,6 +214,19 @@ Required additions:
   types, Kubernetes kinds) so mappings and bound nodes find it without a
   table. A qualified name (`azure.keyvault`) reaches any profile type
   without listing the profile, for diagrams that mix vendors.
+- **Decks (VAN-3033).** A `kind: deck` view holds slides in Markdown, one
+  per `##` section, its anchor the slide's id. Each slide is drawn in one
+  of ten layouts on a 1920 by 1080 canvas, inferred from what it holds or
+  named on its first line (`layout: columns`). A slide embeds a view of its
+  own document, drawn live, a picture, a `stats` block, a table, or a
+  quote; `Notes:` starts its speaker notes. Every save measures every
+  slide and refuses one that does not fit, with its line and how many
+  words to cut. A render draws one slide (`deck#slide`) or every slide on
+  one sheet. The viewer stacks the slides as one picture, and present mode
+  and the arrow keys frame them one at a time with each slide's notes in
+  the view card. A deck holds no look: styles owned by stewards
+  (VAN-3034), PowerPoint export and import (VAN-5009), and blocks bound to
+  a source (VAN-3035) are planned.
 - **Exports.** PDF (page size, orientation, multi view, title block);
   draw.io XML and VSDX from the layout geometry; clipboard-ready PNG and SVG.
   A PNG holds at most 32 million pixels, so a render never takes more

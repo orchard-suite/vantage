@@ -319,7 +319,7 @@ export function resolveViews(
       }
       case 'page': {
         view.panels.forEach((p, j) => {
-          if (p.view !== undefined && !all.some((v) => v.id === p.view && v.kind !== 'page' && v.kind !== 'doc')) {
+          if (p.view !== undefined && !all.some((v) => v.id === p.view && v.kind !== 'page' && v.kind !== 'doc' && v.kind !== 'deck')) {
             bag.error('unknown-view', `panel ${j} embeds unknown view ${p.view}`, { path: `${path}.panels[${j}].view`, hint: 'Pages embed relation, sequence, and flow views, not other pages' });
           }
         });
@@ -330,8 +330,15 @@ export function resolveViews(
         if ((view.file === undefined) === (view.text === undefined)) {
           bag.error('doc-source', `doc view ${view.id} needs one of file or text`, { path, hint: 'Name a Markdown file with `file:`, or write a short page in `text:`' });
         }
-        if (view.beside !== undefined && !all.some((v) => v.id === view.beside && v.kind !== 'doc' && v.kind !== 'walkthrough')) {
+        if (view.beside !== undefined && !all.some((v) => v.id === view.beside && v.kind !== 'doc' && v.kind !== 'deck' && v.kind !== 'walkthrough')) {
           bag.error('unknown-view', `doc view ${view.id} sits beside unknown view ${view.beside}`, { path: `${path}.beside`, hint: 'Name a relation, sequence, flow, timeline, or page view' });
+        }
+        out.push({ ...view, tags: view.tags ?? [] });
+        break;
+      }
+      case 'deck': {
+        if ((view.file === undefined) === (view.text === undefined)) {
+          bag.error('deck-source', `deck ${view.id} needs one of file or text`, { path, hint: 'Name a Markdown file with `file:`, or write a short deck in `text:`' });
         }
         out.push({ ...view, tags: view.tags ?? [] });
         break;

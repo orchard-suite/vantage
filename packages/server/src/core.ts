@@ -2,9 +2,9 @@
  * The operations every surface shares: CLI, HTTP API, and MCP all call
  * these. Text in, diagnostics and pictures out.
  */
-import { loadModelFromFile, loadModelFromText, documentJsonSchema, pictureViews, type Diagnostic, type DocumentTransform, type Model } from '@vantage/model';
+import { loadModelFromFile, loadModelFromText, documentJsonSchema, pictureViews, type Diagnostic, type DocumentTransform, type Model, type ResolvedDeckView } from '@vantage/model';
 import { exploreLayouts, layoutView, type Layout, type QualityMetrics } from '@vantage/layout';
-import { contactSheet, renderSvg, renderPng, buildBundle, standaloneHtml, fontCss, FileAssetSource, FileIconSource, modelResources, resourceDiagnostics, type IconSource, type Resources, type TitleBlock } from '@vantage/render';
+import { contactSheet, deckSheet, drawDeck, THEMES, renderSvg, renderPng, buildBundle, standaloneHtml, fontCss, FileAssetSource, FileIconSource, modelResources, resourceDiagnostics, type IconSource, type Resources, type TitleBlock } from '@vantage/render';
 import { renderDrawio, renderPdf, renderVsdx, type Orientation, type PageSize } from '@vantage/export';
 
 export type Theme = 'light' | 'dark' | 'print' | 'colorblind';
@@ -87,6 +87,8 @@ export interface RenderRequest extends Source {
   readonly transparent?: boolean | undefined;
   /** Inline the Inter faces so the svg looks the same everywhere. */
   readonly embedFonts?: boolean | undefined;
+  /** A deck's slide by id; a deck rendered without one is a contact sheet of every slide. */
+  readonly slide?: string | undefined;
 }
 
 export interface RenderResult {
@@ -120,6 +122,7 @@ export function renderModel(model: Model, res: Resources, req: DrawOptions<Rende
   if (!view) {
     return { diagnostics: [...diagnostics, { severity: 'error', code: 'unknown-view', message: `no view ${req.view ?? ''}; views: ${model.views.map((v) => v.id).join(', ')}` }] };
   }
+  if (view.kind === 'deck') return renderDeckView(model, view, res, theme, req, diagnostics);
   const layout = layoutView(model, view);
   const svg = renderSvg(layout, {
     theme,
@@ -156,6 +159,28 @@ const DOCUMENT_TYPES: Record<DocumentFormat, { contentType: string; extension: s
   drawio: { contentType: 'application/xml', extension: 'drawio' },
   vsdx: { contentType: 'application/vnd.ms-visio.drawing', extension: 'vsdx' },
 };
+
+/** A deck as one slide, or as a contact sheet of every slide, each captioned with its number and id. */
+function renderDeckView(model: Model, view: ResolvedDeckView, res: Resources, theme: Theme, req: DrawOptions<RenderRequest>, diagnostics: readonly Diagnostic[]): { result?: RenderResult; diagnostics: readonly Diagnostic[] } {
+  const deck = drawDeck(model, view, { ...res, theme });
+  if (!deck) return { diagnostics: [...diagnostics, { severity: 'error', code: 'deck-file-missing', message: `deck ${view.id} reads ${view.file ?? 'its text'}, which the document does not carry` }] };
+  const fonts = req.embedFonts ? fontCss() : '';
+  let svg: string;
+  if (req.slide !== undefined) {
+    const one = deck.slides.find((s) => s.id === req.slide || String(deck.slides.indexOf(s) + 1) === req.slide);
+    if (!one) return { diagnostics: [...diagnostics, { severity: 'error', code: 'unknown-slide', message: `deck ${view.id} has no slide ${req.slide}; slides: ${deck.slides.map((s) => s.id).join(', ')}` }] };
+    svg = fonts ? one.svg.replace('<style>', `<style>${fonts}`) : one.svg;
+  } else {
+    svg = deckSheet(deck.slides.map((s, i) => ({ svg: s.svg, caption: `${i + 1}  ${s.id}${s.frame.problems.length ? '  (does not fit)' : ''}` })), THEMES[theme], fonts).svg;
+  }
+  // A deck's notes are what does not fit, slide by slide, so an agent reads what to cut beside the picture.
+  const empty = layoutView(model, view);
+  const notes = deck.slides.flatMap((s) => s.frame.problems.map((p) => `slide ${s.id} (${s.layout}): ${p.message}`));
+  const size = /width="([\d.]+)" height="([\d.]+)"/.exec(svg);
+  const layout = { ...empty, width: Number(size?.[1] ?? 1), height: Number(size?.[2] ?? 1), metrics: { ...empty.metrics, notes } };
+  const png = req.format === 'png' ? renderPng(svg, { scale: req.scale ?? 1 }).bytes : undefined;
+  return { result: { viewId: view.id, layout, svg, ...(png ? { png } : {}) }, diagnostics };
+}
 
 /** The title block for a document, from the request or the document's own metadata. */
 export function documentTitleBlock(model: Model, tb: TitleBlock | true | undefined): TitleBlock | undefined {

@@ -310,6 +310,16 @@ export const DocViewSchema = viewBase
   })
   .strict();
 
+/** A deck: slides in Markdown, one per `##` section, each drawn in a layout (VAN-3033). */
+export const DeckViewSchema = viewBase
+  .extend({
+    kind: z.literal('deck'),
+    file: z.string().optional().describe('The slides as a Markdown file, a path relative to the document; one slide per ## section'),
+    text: z.string().optional().describe('The slides as Markdown written here, for a short deck; use file for a long one'),
+    style: z.string().optional().describe('The style the slides are drawn in, by name, or name@edition to pin one; none for the plain house look'),
+  })
+  .strict();
+
 /** The four classes every state falls in, so a roadmap, a list, or a report reads any kind the same way. */
 export const STATE_CLASSES = ['not-started', 'in-progress', 'done', 'parked'] as const;
 export type StateClass = (typeof STATE_CLASSES)[number];
@@ -358,6 +368,7 @@ export const ViewSchema = z.discriminatedUnion('kind', [
   PageViewSchema,
   TimelineViewSchema,
   DocViewSchema,
+  DeckViewSchema,
   LifecycleViewSchema,
 ]);
 
@@ -457,6 +468,7 @@ export type WalkthroughStep = z.output<typeof WalkthroughStepSchema>;
 export type PageView = z.output<typeof PageViewSchema>;
 export type TimelineView = z.output<typeof TimelineViewSchema>;
 export type DocView = z.output<typeof DocViewSchema>;
+export type DeckView = z.output<typeof DeckViewSchema>;
 export type TimelineItem = z.output<typeof TimelineItemSchema>;
 export type SequenceStep = SequenceStepOutput;
 export type Arrangement = z.output<typeof ArrangementSchema>;

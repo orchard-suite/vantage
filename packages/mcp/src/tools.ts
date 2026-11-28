@@ -142,7 +142,7 @@ export function registerLocalTools(server: McpServer, opts: LocalToolOptions): v
         : 'Draw one view to a PNG you can look at, with its score and notes. It keeps nothing. svg answers the markup; pdf, drawio, and vsdx a one-page document.',
       inputSchema: {
         ...source,
-        view: z.string().optional().describe('View id; defaults to the first view'),
+        view: z.string().optional().describe('View id or deck#slide; default the first view'),
         format: z.enum(['png', 'svg', 'pdf', 'drawio', 'vsdx']).default('png'),
         theme: themeSchema.optional(),
         scale: z.number().min(0.5).max(4).optional().describe('PNG pixel scale; 1 is the layout size, default 1.5'),

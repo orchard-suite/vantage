@@ -533,6 +533,85 @@ that stops naming it. A page someone else changed since you read it is
 merged line by line; when both changed the same lines the conflict comes
 back and nothing is saved.
 
+### Deck: slides
+
+A deck is a presentation: slides a person reads, reviews, and presents.
+It is Markdown in a file beside the document, like a doc view's page, and
+it sits in the picker with the pictures. A deck holds words and choices of
+layout, never a look: no colors, fonts, or sizes. The hub draws every
+slide the same way in the viewer, in present mode, and in every export.
+
+```yaml
+  - id: shop-review
+    kind: deck
+    title: The Shop in Five Minutes
+    group: Decks
+    file: pages/shop-review.md   # or `text:` for a short deck
+```
+
+Each `##` section is one slide. The heading is its title, and its
+`{#id}` anchor (else a slug of the title) is its id, so
+`workspace/document/pages/shop-review.md#order` reads or patches one
+slide. Write a whole deck with one `vantage_write`; change one slide with
+`vantage_patch`.
+
+```markdown
+## How an order moves {#order}
+
+- A shopper presses Buy on the [[web-app]].
+- The [[orders-api]] writes the order.
+  - A failed payment retries three times.
+
+Notes: Walk it slowly. Everything after this line is the speaker's.
+```
+
+Every slide is drawn in a layout. The hub picks it from what the slide
+holds; a first line `layout: <name>` names it instead.
+
+| Layout | A slide that holds | Holds at most |
+|---|---|---|
+| `cover` | the first slide, a title and a line or two | 3 title lines |
+| `section` | a title alone | 3 title lines |
+| `statement` | one short paragraph (24 words or fewer) | what fits, very large |
+| `bullets` | a list, or several paragraphs | 8 bullets, two levels |
+| `columns` | two to four `###` sections, each a column | 4 columns |
+| `view` | one embedded view: `![](view:requests)` | one view |
+| `picture` | one embedded picture: `![](assets/screen.png)` | one picture |
+| `stats` | a `stats` block of numbers | 4 numbers |
+| `table` | a pipe table | 10 rows |
+| `quote` | a `>` quote, and the line under it as its source | what fits |
+
+A paragraph above a view or a picture is its caption. A `stats` block is
+a list in the shape of an Orrery report's block:
+
+````markdown
+```stats
+- value: 4
+  label: services an order passes through
+- value: 99.9
+  unit: "%"
+  label: of orders paid on the first try
+```
+````
+
+Rules that make a deck good:
+
+- One idea per slide. A slide that needs more is two slides.
+- Put a diagram on a slide by embedding the view. Never draw one with
+  bullets or a table: the view stays true when the model changes.
+- Name boxes with `[[id]]`; a slide shows the box's name.
+- Speaker notes carry what you would say. The slide carries what the room
+  must read.
+
+Every save measures every slide. Text that does not fit its layout is an
+error that names the slide, its line, and about how many words to cut
+(`slide-overflow`), and so is a slide with more than its layout holds
+(`slide-crowded`) or a named layout with nothing it shows
+(`slide-layout`). Look at the deck with `vantage_render`: `view:
+shop-review` draws every slide on one sheet, each captioned with its
+number and id; `view: shop-review#order` (an id or a number after `#`)
+draws one. Its notes list what does not fit.
+
 ### A second tree over the same resources
 
 `reparent` moves nodes under other containers for one view only. The

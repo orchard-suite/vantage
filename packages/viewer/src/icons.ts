@@ -31,6 +31,7 @@ const PATHS = {
   gallery: '<rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/>',
   page: '<rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/><path d="M2.5 7h11M7 7v6.5"/>',
   doc: '<path d="M4 2.5h5.5L12.5 5.5v8H4Z"/><path d="M9.5 2.5v3h3M6.25 8.5h4M6.25 11h4"/>',
+  deck: '<rect x="2" y="3" width="12" height="8" rx="1"/><path d="M8 11v2.5M5.5 13.5h5M4.5 6h4M4.5 8.5h7"/>',
   timeline: '<path d="M2 8h12"/><circle cx="4.5" cy="8" r="1.5"/><circle cx="11" cy="8" r="1.5"/><path d="M7.5 4.5v7"/>',
   walkthrough: '<circle cx="4" cy="12" r="1.5"/><circle cx="12" cy="4" r="1.5"/><path d="M5.5 12H9a2 2 0 0 0 0-4H7a2 2 0 0 1 0-4h3.5"/>',
   part: '<path d="M8 2 13.5 5v6L8 14l-5.5-3V5Z" stroke-dasharray="2 1.6"/>',

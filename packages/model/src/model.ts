@@ -4,7 +4,7 @@
  */
 import type { Artifact, DocsContract, EvidenceTie } from './schema-docs.ts';
 import type { NodeRole, NodeShape } from './types.ts';
-import type { Arrangement, Direction, DocView, EdgeStyle, FlowView, Head, PageView, Provenance, RelationKind, SequenceView, Style, TimelineView, WalkthroughView } from './schema.ts';
+import type { Arrangement, DeckView, Direction, DocView, EdgeStyle, FlowView, Head, PageView, Provenance, RelationKind, SequenceView, Style, TimelineView, WalkthroughView } from './schema.ts';
 import type { Annotation, Fact, Highlight, NodeSize, Pins, StoryPath } from './schema-story.ts';
 import type { Diagnostic } from './diagnostics.ts';
 import type { NodeOpenItem } from './schema-open.ts';
@@ -136,7 +136,22 @@ export interface ResolvedDocView extends Omit<DocView, 'tags'> {
   readonly dir?: string;
 }
 
-export type ResolvedView = ResolvedRelationView | ResolvedSequenceView | ResolvedFlowView | ResolvedWalkthroughView | ResolvedPageView | ResolvedTimelineView | ResolvedDocView;
+/** A deck of slides: Markdown from a file beside the document or written in it, one slide per `##` section (VAN-3033). */
+export interface ResolvedDeckView extends Omit<DeckView, 'tags'> {
+  readonly tags: readonly string[];
+  /** The folder of the document file on disk, where the pictures the slides embed are read. */
+  readonly dir?: string;
+}
+
+/** A view whose content is Markdown: a doc view's page or a deck's slides. */
+export type ResolvedProseView = ResolvedDocView | ResolvedDeckView;
+
+export type ResolvedView = ResolvedRelationView | ResolvedSequenceView | ResolvedFlowView | ResolvedWalkthroughView | ResolvedPageView | ResolvedTimelineView | ResolvedDocView | ResolvedDeckView;
+
+/** Whether a view's content is Markdown the document carries: a doc view or a deck. */
+export function isProseView<V extends { readonly kind: string }>(v: V): v is Extract<V, { readonly kind: 'doc' | 'deck' }> {
+  return v.kind === 'doc' || v.kind === 'deck';
+}
 
 export interface Model {
   readonly title: string;
@@ -167,14 +182,14 @@ export function isDocumentPath(path: string): boolean {
   return DOCUMENT_PATH.test(path);
 }
 
-/** The views that are pictures: every view but the doc views, which are prose. Exports and publications of pictures walk these. */
+/** The views that are pictures: every view but the doc views and decks, which are Markdown. Exports and publications of pictures walk these. */
 export function pictureViews<V extends { readonly kind: string }>(views: readonly V[]): V[] {
-  return views.filter((v) => v.kind !== 'doc');
+  return views.filter((v) => !isProseView(v));
 }
 
-/** The Markdown files the model's doc views read. */
+/** The Markdown files the model's doc views and decks read. */
 export function docRefs(model: Pick<Model, 'views'>): string[] {
-  return [...new Set(model.views.flatMap((v) => (v.kind === 'doc' && v.file !== undefined ? [v.file] : [])))].sort();
+  return [...new Set(model.views.flatMap((v) => (isProseView(v) && v.file !== undefined ? [v.file] : [])))].sort();
 }
 
 /** The files a model reads: custom icon files, pictures, the Markdown of its doc views, and its artifacts. URLs and data URLs are not files. */

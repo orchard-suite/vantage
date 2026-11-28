@@ -1,0 +1,348 @@
+/**
+ * Slide layout (VAN-3033): one slide's content placed on a fixed 16:9
+ * canvas in one of the deck layouts, with every piece of text measured, so
+ * a slide that does not fit is found here, the same way in every render
+ * and export. A slide is never a free canvas: the layout decides where
+ * everything goes, and the author decides only what is said.
+ */
+import { RULES } from './style.ts';
+import { wrapText, type FontWeight, type WrappedText } from './text/measure.ts';
+
+const S = RULES.slide;
+const UNBOUNDED = Number.MAX_SAFE_INTEGER;
+
+export const SLIDE_LAYOUTS = ['cover', 'section', 'statement', 'bullets', 'columns', 'view', 'picture', 'stats', 'table', 'quote'] as const;
+export type SlideLayoutName = (typeof SLIDE_LAYOUTS)[number];
+
+export interface SlideBullet {
+  readonly text: string;
+  /** 0 for a top bullet, 1 for one under it. */
+  readonly level: 0 | 1;
+}
+
+export interface SlideColumn {
+  readonly heading: string;
+  readonly paragraphs: readonly string[];
+  readonly bullets: readonly SlideBullet[];
+}
+
+export interface SlideFigure {
+  /** A view of the document, or a picture file or web address. */
+  readonly kind: 'view' | 'picture';
+  readonly ref: string;
+  readonly alt: string;
+}
+
+export interface SlideStat {
+  readonly value: string;
+  readonly label: string;
+}
+
+export interface SlideTable {
+  readonly header: readonly string[];
+  readonly rows: readonly (readonly string[])[];
+}
+
+/** What one slide says, as the parser read it from its `##` section. */
+export interface SlideContent {
+  readonly id: string;
+  readonly title: string;
+  /** The line of the slide's heading in the deck's Markdown, counting from 1. */
+  readonly line: number;
+  readonly layout: SlideLayoutName;
+  /** Whether the author named the layout; otherwise it was inferred from what the slide holds. */
+  readonly named: boolean;
+  readonly paragraphs: readonly string[];
+  readonly bullets: readonly SlideBullet[];
+  readonly columns: readonly SlideColumn[];
+  readonly figure?: SlideFigure;
+  readonly stats: readonly SlideStat[];
+  readonly table?: SlideTable;
+  readonly quote?: string;
+  readonly notes?: string;
+}
+
+/** Which tone a piece of text is drawn in: the slide's ink, its muted ink, or its accent. */
+export type SlideTone = 'ink' | 'muted' | 'accent';
+
+export type SlideItem =
+  | { readonly kind: 'text'; readonly x: number; readonly y: number; readonly text: WrappedText; readonly size: number; readonly weight: FontWeight; readonly tone: SlideTone; readonly anchor: 'start' | 'middle' | 'end' }
+  | { readonly kind: 'figure'; readonly figure: SlideFigure; readonly x: number; readonly y: number; readonly w: number; readonly h: number }
+  | { readonly kind: 'rule'; readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly tone: SlideTone }
+  | { readonly kind: 'dot'; readonly x: number; readonly y: number; readonly r: number; readonly tone: SlideTone }
+  | { readonly kind: 'cell'; readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly head: boolean };
+
+/** A slide that does not fit its layout: too much text for its room, more of something than the layout holds, or the wrong content for a named layout. */
+export interface SlideProblem {
+  readonly code: 'slide-overflow' | 'slide-crowded' | 'slide-layout';
+  readonly message: string;
+  /** About how many words to cut for the text to fit, when the problem is overflow. */
+  readonly cut?: number;
+}
+
+export interface SlideFrame {
+  readonly id: string;
+  readonly width: number;
+  readonly height: number;
+  readonly items: readonly SlideItem[];
+  readonly problems: readonly SlideProblem[];
+}
+
+/** What a slide is placed with: its number in the deck, the deck's title for the footer, and the drawn size of each figure it embeds. */
+export interface SlideContext {
+  readonly number: number;
+  readonly deckTitle: string;
+  /** The drawn width and height of a view or picture, to keep its shape; undefined fills the room. */
+  readonly figureSize: (figure: SlideFigure) => { readonly w: number; readonly h: number } | undefined;
+}
+
+interface Region {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+}
+
+class Placer {
+  readonly items: SlideItem[] = [];
+  readonly problems: SlideProblem[] = [];
+
+  text(x: number, y: number, text: WrappedText, size: number, weight: FontWeight, tone: SlideTone, anchor: 'start' | 'middle' | 'end' = 'start'): number {
+    this.items.push({ kind: 'text', x, y, text, size, weight, tone, anchor });
+    return text.height;
+  }
+
+  /** Text wrapped to a width; past `lines`, the slide is told what to cut. */
+  wrap(what: string, text: string, size: number, weight: FontWeight, width: number, line: number, lines: number): WrappedText {
+    const full = wrapText(text, size, weight, width, UNBOUNDED, line);
+    if (full.lines.length > lines) this.over(what, text, lines / full.lines.length);
+    return full.lines.length > lines ? wrapText(text, size, weight, width, lines, line) : full;
+  }
+
+  /** Text that takes more room than it has. `kept` is the share that fits. */
+  over(what: string, text: string, kept: number): void {
+    const words = text.split(/\s+/).filter(Boolean).length;
+    const cut = Math.max(1, Math.ceil(words * (1 - kept)));
+    this.problems.push({ code: 'slide-overflow', message: `the ${what} does not fit; cut about ${cut} of its ${words} words`, cut });
+  }
+
+  crowded(what: string, has: number, max: number): void {
+    this.problems.push({ code: 'slide-crowded', message: `the slide has ${has} ${what}, and its layout holds ${max}; split it into two slides` });
+  }
+}
+
+/** Lines that fit a height, at a line height. */
+function linesIn(height: number, size: number, line: number): number {
+  return Math.max(1, Math.floor(height / (size * line)));
+}
+
+/** Places one slide. Problems say what to cut; the frame still draws, clipped to its room. */
+export function layoutSlide(content: SlideContent, ctx: SlideContext): SlideFrame {
+  const p = new Placer();
+  const area: Region = { x: S.padX, y: S.padTop, w: S.width - S.padX * 2, h: S.height - S.padTop - S.padBottom };
+  checkNamed(content, p);
+  switch (content.layout) {
+    case 'cover':
+      cover(content, area, p);
+      break;
+    case 'section':
+      section(content, area, p);
+      break;
+    case 'statement':
+      statement(content, area, p);
+      break;
+    case 'quote':
+      quote(content, area, p);
+      break;
+    default: {
+      const body = titled(content, area, p);
+      if (content.layout === 'columns') columns(content, body, p);
+      else if (content.layout === 'view' || content.layout === 'picture') figure(content, body, p, ctx);
+      else if (content.layout === 'stats') stats(content, body, p);
+      else if (content.layout === 'table') table(content, body, p);
+      else flow(content.paragraphs, content.bullets, body, p, S.body, S.bullet, S.sub);
+    }
+  }
+  footer(content, ctx, p);
+  return { id: content.id, width: S.width, height: S.height, items: p.items, problems: p.problems };
+}
+
+/** A named layout that has nothing of what it shows. */
+function checkNamed(c: SlideContent, p: Placer): void {
+  if (!c.named) return;
+  const missing =
+    (c.layout === 'view' && c.figure?.kind !== 'view') ||
+    (c.layout === 'picture' && c.figure?.kind !== 'picture') ||
+    (c.layout === 'stats' && !c.stats.length) ||
+    (c.layout === 'table' && !c.table) ||
+    (c.layout === 'quote' && c.quote === undefined) ||
+    (c.layout === 'columns' && c.columns.length < 2);
+  if (missing) p.problems.push({ code: 'slide-layout', message: `the slide names layout ${c.layout} and holds nothing it shows` });
+}
+
+/** The title at the top of a content slide; answers the room under it. */
+function titled(c: SlideContent, area: Region, p: Placer): Region {
+  const t = p.wrap('title', c.title, S.title, 'semibold', area.w, S.titleLine, S.titleLines);
+  const h = p.text(area.x, area.y, t, S.title, 'semibold', 'ink') + S.titleGap;
+  return { x: area.x, y: area.y + h, w: area.w, h: area.h - h };
+}
+
+function cover(c: SlideContent, area: Region, p: Placer): void {
+  const t = p.wrap('title', c.title, S.cover, 'semibold', area.w, S.coverLine, S.coverLines);
+  const subs = c.paragraphs.map((s) => wrapText(s, S.coverSub, 'regular', area.w, UNBOUNDED, S.bodyLine));
+  const subH = subs.reduce((a, s) => a + s.height + S.paraGap, 0);
+  const h = S.coverRule + S.coverGap + t.height + (subs.length ? S.coverGap + subH - S.paraGap : 0);
+  if (h > area.h) p.over('subtitle', c.paragraphs.join(' '), Math.max(0, (area.h - (h - subH)) / subH));
+  let y = area.y + Math.max(0, (area.h - h) / 2);
+  p.items.push({ kind: 'rule', x: area.x, y, w: S.coverRuleW, h: S.coverRule, tone: 'accent' });
+  y += S.coverRule + S.coverGap;
+  y += p.text(area.x, y, t, S.cover, 'semibold', 'ink') + S.coverGap;
+  for (const s of subs) y += p.text(area.x, y, s, S.coverSub, 'regular', 'muted') + S.paraGap;
+}
+
+function section(c: SlideContent, area: Region, p: Placer): void {
+  const t = p.wrap('title', c.title, S.section, 'semibold', area.w, S.sectionLine, S.sectionLines);
+  const subs = c.paragraphs.map((s) => wrapText(s, S.body, 'regular', area.w, UNBOUNDED, S.bodyLine));
+  const h = S.coverRule + S.coverGap + t.height + subs.reduce((a, s) => a + S.paraGap + s.height, 0);
+  if (h > area.h) p.over('text', c.paragraphs.join(' '), area.h / h);
+  let y = area.y + Math.max(0, (area.h - h) / 2);
+  p.items.push({ kind: 'rule', x: area.x, y, w: S.coverRuleW, h: S.coverRule, tone: 'accent' });
+  y += S.coverRule + S.coverGap;
+  y += p.text(area.x, y, t, S.section, 'semibold', 'ink');
+  for (const s of subs) y += S.paraGap + p.text(area.x, y + S.paraGap, s, S.body, 'regular', 'muted');
+}
+
+function statement(c: SlideContent, area: Region, p: Placer): void {
+  const eyebrow = wrapText(c.title, S.caption, 'semibold', area.w, S.titleLines, S.captionLine);
+  p.text(area.x, area.y, eyebrow, S.caption, 'semibold', 'accent');
+  const room: Region = { x: area.x, y: area.y + eyebrow.height + S.titleGap, w: area.w, h: area.h - eyebrow.height - S.titleGap };
+  const said = c.paragraphs.join(' ');
+  const t = p.wrap('statement', said, S.statement, 'semibold', room.w, S.statementLine, linesIn(room.h, S.statement, S.statementLine));
+  p.text(room.x, room.y + Math.max(0, (room.h - t.height) / 2), t, S.statement, 'semibold', 'ink');
+}
+
+function quote(c: SlideContent, area: Region, p: Placer): void {
+  const mark = wrapText('“', S.quoteMark, 'semibold', area.w, 1, 1);
+  p.text(area.x, area.y, mark, S.quoteMark, 'semibold', 'accent');
+  const by = c.paragraphs.join(' ');
+  const byText = by ? wrapText(by, S.quoteBy, 'regular', area.w, S.titleLines, S.bodyLine) : undefined;
+  const top = area.y + mark.lineHeight / 2;
+  const room = area.h - (top - area.y) - (byText ? byText.height + S.quoteGap : 0);
+  const t = p.wrap('quote', c.quote ?? '', S.quote, 'medium', area.w, S.quoteLine, linesIn(room, S.quote, S.quoteLine));
+  const y = p.text(area.x, top, t, S.quote, 'medium', 'ink') + top + S.quoteGap;
+  if (byText) p.text(area.x, y, byText, S.quoteBy, 'regular', 'muted');
+}
+
+/** Paragraphs then bullets, top down, in a region; past its bottom the slide is told to cut. */
+function flow(paragraphs: readonly string[], bullets: readonly SlideBullet[], r: Region, p: Placer, bodySize: number, bulletSize: number, subSize: number, line = S.bodyLine): number {
+  if (bullets.length > S.maxBullets) p.crowded('bullets', bullets.length, S.maxBullets);
+  const blocks: { what: string; text: string; wrapped: WrappedText; x: number; size: number; dot?: { r: number; tone: SlideTone }; gap: number }[] = [];
+  for (const para of paragraphs) blocks.push({ what: 'text', text: para, wrapped: wrapText(para, bodySize, 'regular', r.w, UNBOUNDED, line), x: r.x, size: bodySize, gap: S.paraGap });
+  for (const b of bullets) {
+    const indent = S.bulletIndent + (b.level ? S.subIndent : 0);
+    const size = b.level ? subSize : bulletSize;
+    blocks.push({ what: 'bullet', text: b.text, wrapped: wrapText(b.text, size, 'regular', r.w - indent, UNBOUNDED, S.bulletLine), x: r.x + indent, size, dot: { r: b.level ? S.subMarker : S.marker, tone: b.level ? 'muted' : 'accent' }, gap: S.bulletGap });
+  }
+  let y = r.y;
+  const bottom = r.y + r.h;
+  for (const b of blocks) {
+    if (y + b.wrapped.height > bottom) {
+      const fits = Math.floor(Math.max(0, bottom - y) / b.wrapped.lineHeight);
+      const rest = blocks.slice(blocks.indexOf(b));
+      const words = rest.map((x) => x.text).join(' ');
+      const total = rest.reduce((a, x) => a + x.wrapped.lines.length, 0);
+      p.over(b.what === 'bullet' ? 'list' : 'text', words, Math.min(1, fits / total));
+      break;
+    }
+    if (b.dot) p.items.push({ kind: 'dot', x: b.x - S.bulletIndent / 2, y: y + b.wrapped.lineHeight / 2, r: b.dot.r, tone: b.dot.tone });
+    p.text(b.x, y, b.wrapped, b.size, 'regular', b.what === 'text' && bullets.length ? 'muted' : 'ink');
+    y += b.wrapped.height + b.gap;
+  }
+  return y - r.y;
+}
+
+function columns(c: SlideContent, r: Region, p: Placer): void {
+  const cols = c.columns.slice(0, S.maxColumns);
+  if (c.columns.length > S.maxColumns) p.crowded('columns', c.columns.length, S.maxColumns);
+  let top = r.y;
+  if (c.paragraphs.length) top += flow(c.paragraphs, [], r, p, S.body, S.bullet, S.sub) + S.paraGap;
+  const w = (r.w - S.columnGap * (cols.length - 1)) / Math.max(1, cols.length);
+  cols.forEach((col, i) => {
+    const x = r.x + i * (w + S.columnGap);
+    p.items.push({ kind: 'rule', x, y: top, w, h: S.columnRule, tone: 'accent' });
+    let y = top + S.columnRule + S.columnRuleGap;
+    if (col.heading) {
+      const head = p.wrap(`heading of column ${i + 1}`, col.heading, S.columnHead, 'semibold', w, S.columnHeadLine, S.titleLines);
+      y += p.text(x, y, head, S.columnHead, 'semibold', 'ink') + S.columnHeadGap;
+    }
+    flow(col.paragraphs, col.bullets, { x, y, w, h: r.y + r.h - y }, p, S.column, S.column, S.column, S.columnLine);
+  });
+}
+
+function figure(c: SlideContent, r: Region, p: Placer, ctx: SlideContext): void {
+  let room = r;
+  if (c.paragraphs.length) {
+    const caption = p.wrap('caption', c.paragraphs.join(' '), S.caption, 'regular', r.w, S.captionLine, S.titleLines);
+    const h = p.text(r.x, r.y, caption, S.caption, 'regular', 'muted') + S.captionGap;
+    room = { x: r.x, y: r.y + h, w: r.w, h: r.h - h };
+  }
+  if (!c.figure) return;
+  const size = ctx.figureSize(c.figure);
+  const scale = size ? Math.min(room.w / size.w, room.h / size.h) : 1;
+  const w = size ? size.w * scale : room.w;
+  const h = size ? size.h * scale : room.h;
+  p.items.push({ kind: 'figure', figure: c.figure, x: room.x + (room.w - w) / 2, y: room.y + (room.h - h) / 2, w, h });
+}
+
+function stats(c: SlideContent, r: Region, p: Placer): void {
+  const list = c.stats.slice(0, S.maxStats);
+  if (c.stats.length > S.maxStats) p.crowded('numbers', c.stats.length, S.maxStats);
+  if (!list.length) return;
+  const w = (r.w - S.statGap * (list.length - 1)) / list.length;
+  const placed = list.map((s, i) => {
+    const value = wrapText(s.value, S.stat, 'semibold', UNBOUNDED, 1, S.statLine);
+    if (value.width > w) p.over(`number ${i + 1}`, s.value, w / value.width);
+    return { value, label: p.wrap(`label of number ${i + 1}`, s.label, S.statLabel, 'regular', w, S.statLabelLine, S.titleLines + 1) };
+  });
+  const h = Math.max(...placed.map((s) => s.value.height + S.statLabelGap + s.label.height));
+  const y = r.y + Math.max(0, (r.h - h) / 2);
+  placed.forEach((s, i) => {
+    const x = r.x + i * (w + S.statGap);
+    p.items.push({ kind: 'rule', x, y: y - S.columnRuleGap, w, h: S.columnRule, tone: 'accent' });
+    p.text(x, y, s.value, S.stat, 'semibold', 'ink');
+    p.text(x, y + s.value.height + S.statLabelGap, s.label, S.statLabel, 'regular', 'muted');
+  });
+}
+
+function table(c: SlideContent, r: Region, p: Placer): void {
+  if (!c.table) return;
+  const rows = c.table.rows.slice(0, S.maxRows);
+  if (c.table.rows.length > S.maxRows) p.crowded('table rows', c.table.rows.length, S.maxRows);
+  const n = Math.max(c.table.header.length, ...rows.map((row) => row.length));
+  const w = r.w / Math.max(1, n);
+  const all = [c.table.header, ...rows];
+  let y = r.y;
+  all.forEach((row, ri) => {
+    const head = ri === 0;
+    const size = head ? S.headCell : S.cell;
+    const cells = Array.from({ length: n }, (_, ci) => wrapText(row[ci] ?? '', size, head ? 'semibold' : 'regular', w - S.cellPadX * 2, UNBOUNDED, S.cellLine));
+    const h = Math.max(...cells.map((t) => t.height)) + S.cellPadY * 2;
+    if (y + h > r.y + r.h) {
+      p.over('table', all.slice(ri).flat().join(' '), 0);
+      return;
+    }
+    cells.forEach((t, ci) => {
+      p.items.push({ kind: 'cell', x: r.x + ci * w, y, w, h, head });
+      p.text(r.x + ci * w + S.cellPadX, y + S.cellPadY, t, size, head ? 'semibold' : 'regular', head ? 'muted' : 'ink');
+    });
+    y += h;
+  });
+}
+
+/** The house frame: the deck's title at the bottom left and the slide's number at the bottom right. The cover carries neither. */
+function footer(c: SlideContent, ctx: SlideContext, p: Placer): void {
+  if (c.layout === 'cover') return;
+  const y = S.height - S.footerY;
+  p.text(S.padX, y, wrapText(ctx.deckTitle, S.footer, 'medium', S.width / 2, 1, 1), S.footer, 'medium', 'muted');
+  p.text(S.width - S.padX, y, wrapText(String(ctx.number), S.footer, 'medium', S.width / 2, 1, 1), S.footer, 'medium', 'muted', 'end');
+}

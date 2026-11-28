@@ -32,6 +32,7 @@ const NOT_SIZES = new Map([
   ['packages/render/src/doc-coverage.ts:PROSE_WORDS', 'a count of words'],
   ['packages/render/src/doc-coverage.ts:LISTED', 'a count of rows'],
   ['packages/render/src/doc-pages.ts:LISTED', 'a count of rows'],
+  ['packages/render/src/deck/parse.ts:STATEMENT_WORDS', 'a count of words'],
   ['packages/render/src/png.ts:PNG_PIXEL_BUDGET', 'a memory budget in pixels'],
   ['packages/render/src/png.ts:PNG_MIN_SCALE', 'a ratio'],
 ]);

@@ -66,6 +66,11 @@ export class ViewDigests {
         h.update(JSON.stringify(view));
         if (view.file !== undefined) h.update(this.ctx.file?.(view.file) ?? 'missing');
         return h.digest('hex');
+      case 'deck':
+        // A slide draws the views it embeds and the names of the boxes it names, so a deck changes with the whole document and its Markdown.
+        h.update(this.ctx.document);
+        if (view.file !== undefined) h.update(this.ctx.file?.(view.file) ?? 'missing');
+        return h.digest('hex');
       case 'walkthrough':
         return h.update(this.ctx.document).update(JSON.stringify(anchorList(anchors))).digest('hex');
     }

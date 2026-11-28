@@ -1,6 +1,6 @@
 ---
 name: vantage-author
-description: "Write or change a Vantage document, its views and pages (docs, a runbook, a wiki): render, look, iterate until each view tells its story, then save. Use to create or update diagrams or docs."
+description: "Write or change a Vantage document: its views, pages, decks (docs, runbooks, slides). Render, look, iterate until each view tells its story, then save. Use to make or change diagrams, docs, or decks."
 ---
 
 # Vantage author
@@ -8,7 +8,9 @@ description: "Write or change a Vantage document, its views and pages (docs, a r
 A document holds a model, its views, and its pages. A page is a doc view:
 Markdown beside the YAML that names the boxes instead of copying them. A
 request for docs, a runbook, or a guide is a request for pages, and pages
-are best beside the views they explain.
+are best beside the views they explain. A request for slides or a
+presentation is a request for a deck: a `kind: deck` view whose slides
+embed the views they talk about.
 
 ## Loop
 
@@ -45,7 +47,10 @@ are best beside the views they explain.
    every box you mention with `[[id]]`, embed a view where a picture
    answers faster than a paragraph, give `beside` to a page that walks one
    picture, and anchor every heading a reader may be sent to. Never type a
-   fact a box carries (a SKU, an address, an owner): name the box.
+   fact a box carries (a SKU, an address, an owner): name the box. Write a
+   deck the same way, one `##` slide per idea, after reading
+   `guide#deck-slides`; render it whole (`view: <deck>`) and fix every
+   slide its notes say does not fit.
 6. Validate after every change: `vantage_validate` by `file` before you
    save, by `address` after. It checks the whole document, pages
    included, and every save refuses a document with errors, so fix each

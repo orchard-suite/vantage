@@ -59,7 +59,9 @@ export async function drawView(model: Model, res: Resources, a: ViewArgs, diagno
     const first = a.view ?? (pictureViews(model.views).find((v) => !v.hidden) ?? model.views[0])?.id;
     return drawDocument(model, res, { format: a.format, ...(first ? { views: [first] } : {}), theme: a.theme, titleBlock: a.titleBlock }, diagnostics);
   }
-  const r = renderModel(model, res, { view: a.view, format: a.format, theme: a.theme, scale: a.scale ?? 1.5, titleBlock: a.titleBlock, transparent: a.transparent, embedFonts: a.format === 'svg' }, diagnostics);
+  // `deck#slide` draws one slide of a deck; a deck alone draws every slide on one sheet.
+  const [view, slide] = (a.view ?? '').split('#');
+  const r = renderModel(model, res, { view: view || undefined, format: a.format, theme: a.theme, scale: a.scale ?? 1.5, titleBlock: a.titleBlock, transparent: a.transparent, embedFonts: a.format === 'svg', slide }, diagnostics);
   if (!r.result) return { diagnostics: r.diagnostics };
   const { viewId, layout, svg, png } = r.result;
   const m = layout.metrics;

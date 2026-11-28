@@ -37,6 +37,11 @@ export interface Theme {
   /** The open item badge per worst severity, and the figure on it. */
   readonly open: Readonly<Record<ItemSeverity, string>>;
   readonly openText: string;
+  /** The one accent: a slide's rules, markers, and eyebrows (VAN-3033). */
+  readonly accent: string;
+  /** A table's ruled lines and its head row's fill on a slide. */
+  readonly rule: string;
+  readonly headFill: string;
   readonly fontFamily: string;
 }
 
@@ -56,6 +61,9 @@ const light: Theme = {
   hi: LIGHT.hi,
   open: LIGHT.severity,
   openText: '#ffffff',
+  accent: LIGHT.accent,
+  rule: LIGHT.line,
+  headFill: LIGHT.sunken,
   fontFamily: FONT,
   families: {
     slate: { fill: '#eeedea', stroke: '#8a8982', text: '#2a2925', soft: '#f4f3f0', softStroke: '#c7c4bc' },
@@ -85,6 +93,9 @@ const dark: Theme = {
   hi: DARK.hi,
   open: DARK.severity,
   openText: '#121211',
+  accent: DARK.accent,
+  rule: DARK.line,
+  headFill: DARK.sunken,
   fontFamily: FONT,
   families: {
     slate: { fill: '#2a2a28', stroke: '#8f8e86', text: '#ecebe6', soft: '#232322', softStroke: '#4c4b47' },

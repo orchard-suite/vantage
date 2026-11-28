@@ -303,3 +303,9 @@ views:
     group: Guides
     question: What runs, and how does a change reach production?
     file: pages/runbook.md
+  - id: shop-review
+    kind: deck
+    title: The Shop in Five Minutes
+    group: Decks
+    question: What is the shop, how does an order move, and what is next?
+    file: pages/shop-review.md

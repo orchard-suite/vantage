@@ -8,7 +8,7 @@ import { PROFILES, profileTypes } from './profiles.ts';
 import type { Document, NodeOutput, RelationKind, TypeDef } from './schema.ts';
 import type { Model, ModelNode, ModelRelation } from './model.ts';
 import { DiagnosticBag } from './diagnostics.ts';
-import { isDocumentPath } from './model.ts';
+import { isDocumentPath, isProseView } from './model.ts';
 import { citableRef } from './decision-ref.ts';
 import { resolveViews } from './views.ts';
 
@@ -251,10 +251,10 @@ export function resolveModel(doc: Document, imports: readonly ImportedDocument[]
   };
   addModelRelations(doc, '', imports);
 
-  // A doc view's file, and the files its page embeds, resolve from the document's folder, as a picture does.
+  // A doc view's or a deck's file, and the files its Markdown embeds, resolve from the document's folder, as a picture does.
   const dir = baseDir;
   checkKind(doc, bag);
-  const views = resolveViews(doc, out.nodes, out.relations, resolve, bag).map((v) => (v.kind === 'doc' ? { ...v, ...(v.file !== undefined ? { file: locateImage(v.file, dir) } : {}), ...(dir !== undefined ? { dir } : {}) } : v));
+  const views = resolveViews(doc, out.nodes, out.relations, resolve, bag).map((v) => (isProseView(v) ? { ...v, ...(v.file !== undefined ? { file: locateImage(v.file, dir) } : {}), ...(dir !== undefined ? { dir } : {}) } : v));
   checkDocs(doc, out.nodes, views, bag);
 
   return {
@@ -291,7 +291,7 @@ function checkDocs(doc: Document, nodes: ReadonlyMap<string, ModelNode>, views: 
   (doc.evidence ?? []).forEach((e, i) => {
     const hash = e.to.indexOf('#');
     const view = hash >= 0 ? e.to.slice(0, hash) : e.to;
-    const known = hash >= 0 ? kinds.get(view) === 'doc' : nodes.has(e.to) || kinds.has(e.to);
+    const known = hash >= 0 ? kinds.get(view) === 'doc' || kinds.get(view) === 'deck' : nodes.has(e.to) || kinds.has(e.to);
     if (!known) bag.error('evidence-unknown-target', `evidence ${i} points at ${e.to}, which is not a box, a view, or a section of a page`, { path: `evidence[${i}].to`, hint: 'Give a box id, a view id, or a page section as page#anchor' });
     e.files.forEach((f, j) => {
       if (f.startsWith('/') || f.split('/').some((p) => p === '..')) bag.error('evidence-path', `evidence ${i} names ${f}, which is not a path inside the repository`, { path: `evidence[${i}].files[${j}]`, hint: 'Write repository paths from its root, such as src/orders/ or src/api.ts' });
