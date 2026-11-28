@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.23.1](https://github.com/orchard-suite/vantage/compare/v4.23.0...v4.23.1) (2026-11-28)
+
+### Bug Fixes
+
+* **vantage:** open the list when list is picked ([9c67a41](https://github.com/orchard-suite/vantage/commit/9c67a41b0f963faadf9bb857a63458a0b8878ed9))
+
 ## [4.23.0](https://github.com/orchard-suite/vantage/compare/v4.22.0...v4.23.0) (2026-11-28)
 
 ### Features
