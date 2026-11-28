@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.27.0](https://github.com/orchard-suite/vantage/compare/v4.26.0...v4.27.0) (2026-11-28)
+
+### Features
+
+* **vantage:** give old work real dates and proof ([3d6bd4d](https://github.com/orchard-suite/vantage/commit/3d6bd4d856825e97de567c3f4c1092d384f59bee))
+* **vantage:** draw roadmaps live in three looks ([e36704d](https://github.com/orchard-suite/vantage/commit/e36704d8e17a75ef8b395471608c250dc71808bb))
+* **vantage:** import only open work, with defaults ([50ee163](https://github.com/orchard-suite/vantage/commit/50ee163898f430134ad074a3d58cfeabd7eb69a9))
+* **vantage:** price a run's record from the meter ([4fea3fb](https://github.com/orchard-suite/vantage/commit/4fea3fbd22ca4187625c88dc84853b7796165f09))
+
+### Bug Fixes
+
+* **vantage:** find youtrack keys from project moves ([70d9902](https://github.com/orchard-suite/vantage/commit/70d9902fd72a73e5cedc73f753d7f0c3569ca9c3))
+
 ## [4.26.0](https://github.com/orchard-suite/vantage/compare/v4.25.0...v4.26.0) (2026-11-28)
 
 ### Features
