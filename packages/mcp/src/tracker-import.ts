@@ -4,8 +4,10 @@
  * the model and the hub never calls the tracker. It sends the tickets to
  * the hub's import in batches: a dry run over all of them first, then,
  * when nothing must still be mapped, the items, their links, and each file
- * an item does not have yet. A missing mapping file gets a starter, written
- * from what the dry run could not place.
+ * an item does not have yet. Tickets the mapping leaves out by their state
+ * are dropped from the keys the import brings, so a link to one links back
+ * to the ticket. A missing mapping file gets a starter, written from what
+ * the dry run could not place.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -34,6 +36,8 @@ export interface TrackerImportArgs {
 export interface TrackerImportOptions {
   readonly fetch?: ConnectorContext['fetch'];
   readonly log?: (line: string) => void;
+  /** Tickets per request; SEND_BATCH unless a caller sends smaller ones. */
+  readonly batch?: number;
 }
 
 /** Reads the tracker and runs the import; answers what the agent is told. */
@@ -59,18 +63,25 @@ export async function importFromTracker(hub: ImportHub, args: TrackerImportArgs,
   const mappingPath = resolve(args.mapping);
   const mapping = existsSync(mappingPath) ? readFileSync(mappingPath, 'utf8') : undefined;
   const from = reader.describe(parsed.data);
-  const known = tickets.map((t) => t.key);
+  let known = tickets.map((t) => t.key);
   const batches: Ticket[][] = [];
-  for (let i = 0; i < tickets.length; i += SEND_BATCH) batches.push(tickets.slice(i, i + SEND_BATCH));
+  const size = opts.batch ?? SEND_BATCH;
+  for (let i = 0; i < tickets.length; i += size) batches.push(tickets.slice(i, i + size));
   const pass = async (phase: 'items' | 'links', dryRun: boolean): Promise<ImportAnswer> => {
     const answers: ImportAnswer[] = [];
     for (const b of batches) answers.push((await hub.importBatch({ kind: args.kind, reader: reader.id, from, ...(mapping !== undefined ? { mapping } : {}), tickets: b, known, phase, dryRun })) as ImportAnswer);
     return sumAnswers(answers);
   };
-  const dry = await pass('items', true);
+  let dry = await pass('items', true);
+  if (dry.leftOut.length) {
+    // Each batch knows only its own tickets left out; counted again without them, every link to one is a link back to its ticket.
+    const out = new Set(dry.leftOut);
+    known = known.filter((k) => !out.has(k));
+    dry = await pass('items', true);
+  }
   if (mapping === undefined) {
-    writeFileSync(mappingPath, starterMapping(reader.fields, args.kind, dry.unmapped, dry.kindStates, undefined));
-    return { text: `${importText(dry, { from, mapping: mappingPath })}\n\nwrote a starter mapping to ${mappingPath}: fill in every ~, then dry-run again` };
+    writeFileSync(mappingPath, starterMapping(reader.fields, args.kind, dry.unmapped, dry.kindStates, undefined, dry.resolved));
+    return { text: `${importText(dry, { from, mapping: mappingPath })}\n\nwrote a starter mapping to ${mappingPath}: fill in every "", check every ~ (it leaves out a state's closed tickets), then dry-run again` };
   }
   if (args.dryRun !== false) return { text: importText(dry, { from, mapping: mappingPath }) };
   if (Object.keys(dry.unmapped).some(BLOCKING)) return { text: `nothing was written.\n${importText(dry, { from, mapping: mappingPath })}`, isError: true };

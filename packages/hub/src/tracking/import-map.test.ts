@@ -65,13 +65,30 @@ describe('an import mapping', () => {
     expect(() => parseMapping(': :')).toThrow(/not YAML|does not read/);
   });
 
-  test('writes a starter from what a dry run could not place, with each kind\'s states beside it', () => {
-    const text = starterMapping({ state: 'State', type: 'Type', owner: 'Assignee' }, 'SW', { 'Type (went to SW)': { Epic: 2 }, 'state SW': { New: 3 }, people: { ada: 1 }, 'fields with no mapping': { Priority: 4 } }, { SW: ['open', 'doing', 'done'] }, undefined);
+  test('leaves out a ticket whose state maps to ~, placing nothing else on it, and counts the states closed tickets hold', () => {
+    const m = parseMapping(MAPPING.replace('Done: done }', 'Done: ~, Rejected: "" }'));
+    const u: Unmapped = {};
+    const resolved: Unmapped = {};
+    const placed = placeTicket(m, ticket({ Type: { type: 'choice', values: ['Task'] }, State: { type: 'choice', values: ['Done'] }, Component: { type: 'choice', values: ['Web'] } }), 'SW', u, resolved);
+    expect([placed.kind, placed.from, placed.state]).toEqual(['SW', 'Done', null]);
+    expect(u).toEqual({});
+    placeTicket(m, ticket({ Type: { type: 'choice', values: ['Task'] }, State: { type: 'choice', values: ['Rejected'] } }, { resolved: '2026-02-01T00:00:00.000Z' }), 'SW', u, resolved);
+    placeTicket(m, ticket({ Type: { type: 'choice', values: ['Task'] }, State: { type: 'choice', values: ['Paused'] } }), 'SW', u, resolved);
+    expect(u).toEqual({ 'state SW': { Rejected: 1, Paused: 1 } });
+    expect(resolved).toEqual({ SW: { Rejected: 1 } });
+    expect(parseMapping(`${MAPPING}defaults: { owner: team:payments, scope: payments }`).defaults).toEqual({ owner: 'team:payments', scope: 'payments' });
+    expect(() => parseMapping(`${MAPPING}defaults: { steward: ada }`)).toThrow(/defaults/);
+  });
+
+  test('writes a starter from what a dry run could not place, with each kind\'s states beside it and ~ for a state the tracker marks resolved', () => {
+    const text = starterMapping({ state: 'State', type: 'Type', owner: 'Assignee' }, 'SW', { 'Type (went to SW)': { Epic: 2 }, 'state SW': { New: 3, Fixed: 5, Reopened: 2 }, people: { ada: 1 }, 'fields with no mapping': { Priority: 4 } }, { SW: ['open', 'doing', 'done'] }, undefined, { SW: { Fixed: 5, Reopened: 1 } });
     expect(text).toContain('kinds:  # each value to a kind prefix');
     expect(text).toContain('  "Epic": SW');
-    expect(text).toContain('  SW:  # open, doing, done\n    "New": ~');
+    expect(text).toContain('  SW:  # open, doing, done; ~ leaves a state\'s tickets out\n    "New": ""\n    "Fixed": ~  # resolved');
+    expect(text).toContain('    "Reopened": ""');
     expect(text).toContain('  "ada": ~');
     expect(text).toContain('  "Priority": ~');
-    expect(() => parseMapping(text.replaceAll(': ~', ': open').replace('"ada": open', '"ada": ~').replace('"Priority": open', '"Priority": ~').replace(/connector: .*\n/, ''))).not.toThrow();
+    expect(text).toContain('defaults: {}');
+    expect(() => parseMapping(text.replaceAll(': ""', ': open').replace(/connector: .*\n/, ''))).not.toThrow();
   });
 });

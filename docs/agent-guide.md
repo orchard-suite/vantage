@@ -2343,14 +2343,20 @@ team waits to move.
   ```
 
 - It is a dry run unless `dryRun` is `false`. A dry run counts the
-  tickets by kind, state, and owner, the links, notes, and files, and
-  lists every value the mapping does not place. It writes nothing. The
-  real run answers the same counts.
+  tickets by kind, state, and owner, the tickets left out by state, the
+  links, notes, and files, and lists every value the mapping does not
+  place. It writes nothing. The real run answers the same counts.
 - The first dry run, with no mapping file at that path, writes a starter
   there: every field and value it found, each kind's states beside it,
-  and `~` where a choice is yours. Fill it in and dry-run until nothing
-  must still be mapped. Kinds, states, and the connector must be mapped;
-  a person, a label, or a field left out is reported and left off.
+  `""` where a state is yours to choose, and `~` for a state whose
+  tickets the tracker marks resolved. Fill it in and dry-run until
+  nothing must still be mapped. Kinds, states, defaults, and the
+  connector must be mapped; a person, a label, or a field left out is
+  reported and left off.
+- Bring only open work. A state mapped to `~` leaves its tickets in the
+  old tracker: they make no item, the answer counts them as left out by
+  state, and a link from an item to one of them links back to the
+  ticket, as to any ticket that stays.
 - The mapping file:
 
   ```yaml
@@ -2359,8 +2365,8 @@ team waits to move.
   kinds: { Epic: PLAN, Initiative: PLAN, Program: PLAN, Task: SW, Bug: SW, Feature: SW }
   state: State
   states:
-    SW: { New: open, Planned: open, In Progress: doing, Testing: review, Done: done }
-    PLAN: { New: planned, In Progress: planned, Done: reported }
+    SW: { New: open, Planned: open, In Progress: doing, Testing: review, Done: ~, Won't fix: ~ }
+    PLAN: { New: planned, In Progress: planned, Done: ~ }
   owner: Assignee
   people: { ada: ada@example.com, bob: team:payments, eve: ~ }
   labels:
@@ -2371,9 +2377,15 @@ team waits to move.
     Domain: { scope: { Payments: payments } }
     Story points: ~
   dates: { created: opened, closed: closed }
+  defaults: { owner: team:payments, scope: payments }
   ```
 
-  A period counts a day as 8 hours and a week as 5 days. `sizes` gives
+  `defaults` places what a ticket leaves unplaced. `owner` (an email or
+  `team:<slug>`) owns a ticket whose owner field names no one the hub
+  knows: no assignee, one mapped to `~`, or one not found. `scope` holds
+  a ticket whose scope field is empty, missing, or names no scope.
+  Without them a ticket takes its kind's workspace scope, and its owner
+  is that scope's steward. A period counts a day as 8 hours and a week as 5 days. `sizes` gives
   each choice the most it holds. People map by login, then by email; an
   account the tracker uses for its own changes is the system.
 - Each ticket becomes an item in the state the mapping names, made there
@@ -2394,10 +2406,12 @@ team waits to move.
   `ticket:<connector>#<key>`, and a parent that stays behind is never a
   parent: the item relates to it.
 - A kind whose items are done only by proof (a roadmap item) never comes
-  in shipped: map its done to `reported`, and its parts ship it.
+  in shipped: map its done to `reported`, and its parts ship it, or to
+  `~` to leave it in the old tracker.
 - Running it again makes nothing twice: a ticket an item already came
-  from, by its key or a key it had before it moved, is kept as it is, and
-  a second dry run answers nothing to create.
+  from, by its key or a key it had before it moved, is kept as it is, a
+  ticket left out stays out, and a second dry run answers nothing to
+  create.
 
 ## Scopes and owners
 

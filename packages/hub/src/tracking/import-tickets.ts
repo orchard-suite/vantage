@@ -4,7 +4,9 @@
  * each; this checks the places against the hub's kinds, people, and
  * scopes, and on a real run makes each ticket an item in one write: its
  * state, owner, labels, body, comments as notes, and a link back to the
- * ticket. Links between tickets come in a second pass, once every item of
+ * ticket. A ticket whose state the mapping leaves out makes no item, and a
+ * link to it links back to the ticket, as to any ticket that stays. Links
+ * between tickets come in a second pass, once every item of
  * the import is there. The ticket's key is the item's ref, so a second run
  * finds what the first made and makes nothing twice. A dry run answers the
  * same counts and writes nothing.
@@ -46,6 +48,8 @@ interface Hub {
   readonly connector: string | undefined;
   readonly owners: Map<string, Owner | undefined>;
   readonly scopes: Map<string, string | undefined>;
+  /** The mapping's defaults, checked: the owner and the scope a ticket takes when it places neither. */
+  readonly defaults: { readonly owner: (Owner & { readonly name: string }) | undefined; readonly scope: string | undefined };
 }
 
 async function hubFor(ctx: AppContext, p: Principal, input: TicketImport, u: Unmapped): Promise<Hub> {
@@ -60,7 +64,18 @@ async function hubFor(ctx: AppContext, p: Principal, input: TicketImport, u: Unm
   }
   const home = kinds.get(input.kind.toUpperCase());
   const connector = input.mapping.connector && home ? (await connectorBySlug(ctx.db, home.workspace_id, input.mapping.connector))?.id : undefined;
-  return { kinds, connector, owners: new Map(), scopes: new Map() };
+  const hub: Hub = { kinds, connector, owners: new Map(), scopes: new Map(), defaults: { owner: undefined, scope: undefined } };
+  const d = input.mapping.defaults;
+  const owner = d.owner !== undefined ? await ownerFor(ctx, p, hub, d.owner) : undefined;
+  if (d.owner !== undefined && !owner) addUnmapped(u, 'defaults', `owner → ${d.owner} (no such person or team)`);
+  const scope = d.scope !== undefined ? await scopeFor(ctx, p, hub, d.scope) : undefined;
+  if (d.scope !== undefined && !scope) addUnmapped(u, 'defaults', `scope → ${d.scope} (no such scope)`);
+  return { ...hub, defaults: { owner: owner && d.owner !== undefined ? { ...owner, name: d.owner } : undefined, scope } };
+}
+
+async function scopeFor(ctx: AppContext, p: Principal, hub: Hub, id: string): Promise<string | undefined> {
+  if (!hub.scopes.has(id)) hub.scopes.set(id, await checkScope(ctx.db, p.orgId, id).catch(() => undefined));
+  return hub.scopes.get(id);
 }
 
 async function ownerFor(ctx: AppContext, p: Principal, hub: Hub, name: string): Promise<Owner | undefined> {
@@ -126,9 +141,14 @@ export async function importTickets(ctx: AppContext, p: Principal, input: Ticket
   if (!input.tickets.length) throw badRequest('an import needs tickets; a reader yields them');
   const u: Unmapped = {};
   const hub = await hubFor(ctx, p, input, u);
+  // A ticket left out by its state never comes in, so a link to it is a link back to the ticket.
+  const leftOut = input.tickets.filter((t) => placeTicket(input.mapping, t, input.kind, {}).state === null).map((t) => t.key);
   const known = new Set(input.known ?? input.tickets.map((t) => t.key));
-  if (input.phase === 'links') return linkPass(ctx, p, input, hub, known, u);
-  const counts = { ...EMPTY_COUNTS, kinds: {}, states: {}, owners: {}, links: {} } as { -readonly [K in keyof ImportCounts]: ImportCounts[K] };
+  for (const k of leftOut) known.delete(k);
+  if (input.phase === 'links') return linkPass(ctx, p, input, hub, known, u, leftOut);
+  const resolved: Unmapped = {};
+  const counts = { ...EMPTY_COUNTS, left: {}, kinds: {}, states: {}, owners: {}, links: {} } as { -readonly [K in keyof ImportCounts]: ImportCounts[K] };
+  const left = counts.left as Record<string, number>;
   const kinds = counts.kinds as Record<string, number>;
   const states = counts.states as Record<string, number>;
   const owners = counts.owners as Record<string, number>;
@@ -141,7 +161,11 @@ export async function importTickets(ctx: AppContext, p: Principal, input: Ticket
       counts.kept++;
       continue;
     }
-    const placed = placeTicket(input.mapping, t, input.kind, u);
+    const placed = placeTicket(input.mapping, t, input.kind, u, resolved);
+    if (placed.state === null) {
+      count(left, `${placed.kind} ${placed.from}`);
+      continue;
+    }
     const kind = hub.kinds.get(placed.kind);
     if (!kind) {
       if (!hub.kinds.has(placed.kind)) addUnmapped(u, 'kinds', placed.kind);
@@ -166,11 +190,11 @@ export async function importTickets(ctx: AppContext, p: Principal, input: Ticket
     }
     let scope: string | null = null;
     if (placed.scope) {
-      if (!hub.scopes.has(placed.scope.id)) hub.scopes.set(placed.scope.id, await checkScope(ctx.db, p.orgId, placed.scope.id).catch(() => undefined));
-      scope = hub.scopes.get(placed.scope.id) ?? null;
+      scope = (await scopeFor(ctx, p, hub, placed.scope.id)) ?? null;
       if (!scope) addUnmapped(u, 'scopes', `${placed.scope.from} → ${placed.scope.id}`);
     }
-    const owner = await personFor(ctx, p, hub, input.mapping, placed.owner, u);
+    scope ??= hub.defaults.scope ?? null;
+    const owner = (await personFor(ctx, p, hub, input.mapping, placed.owner, u)) ?? hub.defaults.owner;
     const holders: string[] = [];
     for (const h of placed.holders) {
       const o = await personFor(ctx, p, hub, input.mapping, h, u);
@@ -223,7 +247,7 @@ export async function importTickets(ctx: AppContext, p: Principal, input: Ticket
   const items: ImportAnswer['items'][number][] = [];
   for (const [ticket, item] of here) items.push({ ticket, item: item.key, files: await filesOn(ctx, item.id) });
   if (!input.dryRun) for (const r of ready) items.push({ ticket: r.t.key, item: (await r.write()).key, files: [] });
-  return { dryRun: input.dryRun, phase: 'items', counts, unmapped: u, items, linked: 0, kindStates: statesOf(hub) };
+  return { dryRun: input.dryRun, phase: 'items', counts, unmapped: u, items, linked: 0, kindStates: statesOf(hub), resolved, leftOut };
 }
 
 const statesOf = (hub: Hub): Record<string, string[]> => Object.fromEntries([...hub.kinds].flatMap(([k, row]) => (row ? [[k, row.definition.states.map((x) => x.id)]] : [])));
@@ -233,7 +257,7 @@ async function filesOn(ctx: AppContext, itemId: string): Promise<string[]> {
 }
 
 /** The second pass: each item's links to the items of the tickets it names, or back to the tickets that stay. */
-async function linkPass(ctx: AppContext, p: Principal, input: TicketImport, hub: Hub, known: ReadonlySet<string>, u: Unmapped): Promise<ImportAnswer> {
+async function linkPass(ctx: AppContext, p: Principal, input: TicketImport, hub: Hub, known: ReadonlySet<string>, u: Unmapped, leftOut: readonly string[]): Promise<ImportAnswer> {
   const wanted = input.tickets.flatMap((t) => plannedLinks(t, known).filter((l) => !l.ticket).map((l) => l.key));
   const here = await existing(ctx, hub, input.tickets, wanted);
   const links: Record<string, number> = {};
@@ -275,5 +299,5 @@ async function linkPass(ctx: AppContext, p: Principal, input: TicketImport, hub:
     await commit({ ctx, p, key: undefined, quiet: true }, s.id, async () => ({ events, line: `linked ${s.key}`, key: s.key, named: (x) => namedBy(kind.definition, x, members) }));
     linked += events.length;
   }
-  return { dryRun: input.dryRun, phase: 'links', counts: { ...EMPTY_COUNTS, tickets: input.tickets.length, links }, unmapped: u, items: [], linked, kindStates: statesOf(hub) };
+  return { dryRun: input.dryRun, phase: 'links', counts: { ...EMPTY_COUNTS, tickets: input.tickets.length, links }, unmapped: u, items: [], linked, kindStates: statesOf(hub), resolved: {}, leftOut };
 }

@@ -9,6 +9,7 @@ import { rebuild } from './store.ts';
 import { linksOf, notes } from './read.ts';
 import { importTickets, plannedLinks, type TicketImport } from './import-tickets.ts';
 import { parseMapping } from './import-map.ts';
+import { replaceScopes } from '../scopes/repo.ts';
 
 const SW = `title: Shop work
 kind:
@@ -169,6 +170,54 @@ describe('work comes in from another tracker once, item by item', () => {
     // A ticket that moved and came in under its old key is the same item.
     const moved = await s.run({ mapping, tickets: [{ ...TICKETS[1]!, key: 'BCN-20', formerKeys: ['BCN-2'] }] });
     expect(moved.counts).toMatchObject({ create: 0, kept: 1 });
+  });
+
+  test('a state mapped to ~ leaves its tickets out: counted by state, no item, and a link to one links back to the ticket, run after run', async () => {
+    const s = await seeded();
+    const mapping = parseMapping(MAPPING.replace('Done: done }', 'Done: ~, Rollout: review }'));
+    const dry = await s.run({ mapping });
+    expect(dry.counts).toMatchObject({ tickets: 3, create: 2, kept: 0, left: { 'SW Done': 1 }, kinds: { PLAN: 1, SW: 1 } });
+    expect(dry.leftOut).toEqual(['BCN-2']);
+    expect(dry.counts.links).toEqual({ 'relates ticket': 3, 'came-from ticket': 2 });
+    // Nothing on a ticket left out is asked to be mapped: its commenter is no gap.
+    expect(dry.unmapped['people']).toBeUndefined();
+    const real = await s.run({ mapping, dryRun: false });
+    expect(real.counts).toEqual(dry.counts);
+    expect(real.items.map((i) => [i.ticket, i.item])).toEqual([['BCN-1', 'PLAN-1'], ['BCN-3', 'SW-1']]);
+    await s.run({ mapping, dryRun: false, phase: 'links' });
+    const links = (await linksOf(s.t.ctx, await findItem(s.t.ctx, s.p, 'SW-1'))).sort();
+    expect(links).toContain('relates: ticket:' + s.ws.slug + '/youtrack#BCN-2');
+    expect((await linksOf(s.t.ctx, await findItem(s.t.ctx, s.p, 'PLAN-1')))).toContain('relates: ticket:' + s.ws.slug + '/youtrack#BCN-2');
+    const again = await s.run({ mapping });
+    expect(again.counts).toMatchObject({ create: 0, kept: 2, left: { 'SW Done': 1 } });
+    await s.run({ mapping, dryRun: false });
+    expect(await itemCount(s)).toBe(2);
+  });
+
+  test('defaults place a ticket with no owner and no scope; a default that names nothing must be mapped first', async () => {
+    const s = await seeded();
+    await replaceScopes(s.t.ctx.db, s.p.orgId, 'hub', [{ id: 'payments', name: 'payments', kind: 'team', steward: 'bob@example.com', facets: [], profile: {} }, { id: 'ledger', name: 'ledger', kind: 'team', facets: [], profile: {} }]);
+    const base = MAPPING.replace('Done: done }', 'Done: done, Rollout: review }').replace('dates:', 'labels_:').replace(/labels:\n/, 'labels:\n  Domain: { scope: { Payments: payments, Ledger: ledger } }\n').replace('labels_:', 'dates:');
+    const tickets = TICKETS.map((t) => (t.key === 'BCN-2' ? { ...t, fields: { ...t.fields, Domain: f('Payments') } } : t));
+    const both = parseMapping(`${base}defaults: { owner: ada@example.com, scope: ledger }\n`);
+    const dry = await s.run({ mapping: both, tickets });
+    expect(dry.counts.owners).toEqual({ 'ada@example.com': 2, 'bob@example.com': 1 });
+    await s.run({ mapping: both, tickets, dryRun: false });
+    const ada = (await s.t.ctx.db.query<{ id: string }>("select id from users where email = 'ada@example.com'"))[0]!.id;
+    const bug = (await findItem(s.t.ctx, s.p, 'SW:BCN-3')).item;
+    expect([bug.scope, bug.owner]).toEqual(['ledger', { kind: 'user', id: ada }]);
+    expect((await findItem(s.t.ctx, s.p, 'SW:BCN-2')).item.scope).toBe('payments');
+
+    // With a default scope and no default owner, the ticket takes that scope's steward.
+    const s2 = await seeded();
+    await replaceScopes(s2.t.ctx.db, s2.p.orgId, 'hub', [{ id: 'payments', name: 'payments', kind: 'team', steward: 'bob@example.com', facets: [], profile: {} }]);
+    await s2.run({ mapping: parseMapping(`${base}defaults: { scope: payments }\n`), tickets, dryRun: false });
+    const bob = (await s2.t.ctx.db.query<{ id: string }>("select id from users where email = 'bob@example.com'"))[0]!.id;
+    expect((await findItem(s2.t.ctx, s2.p, 'SW:BCN-3')).item).toMatchObject({ scope: 'payments', owner: { kind: 'user', id: bob } });
+
+    const wrong = await s2.run({ mapping: parseMapping(`${base}defaults: { owner: nobody@example.com, scope: nowhere }\n`), tickets });
+    expect(wrong.unmapped['defaults']).toEqual({ 'owner → nobody@example.com (no such person or team)': 1, 'scope → nowhere (no such scope)': 1 });
+    expect(await s2.run({ mapping: parseMapping(`${base}defaults: { scope: nowhere }\n`), tickets: [{ ...TICKETS[2]!, key: 'BCN-30' }], dryRun: false }).catch((e: Error) => e.message)).toContain('must place defaults first');
   });
 
   test('an import needs the author role in every kind it writes', async () => {

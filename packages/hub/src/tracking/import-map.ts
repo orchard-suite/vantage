@@ -3,8 +3,11 @@
  * importer writes, which says what each ticket field becomes. One field
  * picks the kind (epics to a roadmap kind, tasks to the work kind), one
  * holds the state, one names the owner; people map by login or email to
- * the hub's, and the other fields map to labels or to a scope. Planning a
- * ticket here is pure: the hub checks the answer against its kinds,
+ * the hub's, and the other fields map to labels or to a scope. A state
+ * mapped to ~ leaves its tickets out: closed work stays in the old
+ * tracker, its archive. `defaults` places what a ticket leaves unplaced:
+ * an owner when its owner field names no one the hub knows, a scope when
+ * its scope field is empty. Planning a ticket here is pure: the hub checks the answer against its kinds,
  * people, and scopes in `import-tickets.ts`.
  */
 import { parse } from 'yaml';
@@ -29,12 +32,20 @@ export const MappingSchema = z
     type: z.string().min(1).optional().describe('The field whose value picks the kind'),
     kinds: z.record(z.string(), z.string()).default({}).describe('That field\'s values to kind prefixes; any other value goes to the import\'s kind'),
     state: z.string().min(1).describe('The field that says where a ticket stands'),
-    states: z.record(z.string(), z.record(z.string(), z.string())).describe('Per kind prefix, each value of the state field to a state of that kind'),
+    states: z.record(z.string(), z.record(z.string(), z.string().nullable())).describe('Per kind prefix, each value of the state field to a state of that kind, or ~ to leave those tickets out'),
     owner: z.string().min(1).optional().describe('The people field whose first person owns the item'),
     holder: z.string().min(1).optional().describe('A people field whose people hold the item'),
     people: z.record(z.string(), z.string().nullable()).default({}).describe('A login or an email to a person\'s email in the hub or team:<slug>; ~ leaves them out'),
     labels: z.record(z.string(), z.union([LabelMap, ScopeMap, z.null()])).default({}).describe('Every other field: to a label, to a scope, or ~ to leave it out'),
     dates: z.object({ created: z.string().optional(), closed: z.string().optional() }).strict().default({}).describe('Date labels that keep when the ticket was opened and closed'),
+    defaults: z
+      .object({
+        owner: z.string().min(1).optional().describe('A person\'s email in the hub or team:<slug>, for a ticket whose owner field places no one'),
+        scope: z.string().min(1).optional().describe('A scope id, for a ticket whose scope field is empty or places nowhere'),
+      })
+      .strict()
+      .default({})
+      .describe('What places a ticket the mapping leaves unplaced; without it, the kind\'s workspace scope and its steward'),
   })
   .strict();
 
@@ -74,9 +85,9 @@ export function addUnmapped(u: Unmapped, what: string, value: string, n = 1): vo
 /** A ticket as the mapping places it, before the hub checks the kinds, people, and scopes it names. */
 export interface Placed {
   readonly kind: string;
-  /** The state field's value, and the state it maps to, when it does. */
+  /** The state field's value, and the state it maps to: null when the mapping leaves the ticket out, undefined when it places it nowhere. */
   readonly from: string | undefined;
-  readonly state: string | undefined;
+  readonly state: string | null | undefined;
   readonly owner: TicketPerson | undefined;
   readonly holders: readonly TicketPerson[];
   readonly labels: Readonly<Record<string, LabelValue>>;
@@ -104,15 +115,26 @@ function labelValue(map: z.output<typeof LabelMap>, v: TicketValue): LabelValue 
   return choice ?? { unmapped: text };
 }
 
-/** Places one ticket by the mapping, counting each value it cannot place in `u`. */
-export function placeTicket(m: Mapping, t: Ticket, kind: string, u: Unmapped): Placed {
+/**
+ * Places one ticket by the mapping, counting each value it cannot place in
+ * `u`, and in `resolved` each unplaced state a closed ticket holds, so a
+ * starter can suggest ~ for it. A ticket left out by its state is placed
+ * no further.
+ */
+export function placeTicket(m: Mapping, t: Ticket, kind: string, u: Unmapped, resolved: Unmapped = {}): Placed {
   const type = m.type ? first(t.fields[m.type]) : undefined;
   const k = type !== undefined && m.kinds[type] !== undefined ? m.kinds[type]!.toUpperCase() : kind.toUpperCase();
   if (m.type && type !== undefined && m.kinds[type] === undefined) addUnmapped(u, `${m.type} (went to ${kind.toUpperCase()})`, type);
   const from = first(t.fields[m.state]);
-  const state = from !== undefined ? m.states[k]?.[from] : undefined;
+  const mapped = from !== undefined ? m.states[k]?.[from] : undefined;
+  // A starter leaves "" where a state is still to choose: it places nothing yet.
+  const state = mapped === '' ? undefined : mapped;
+  if (state === null) return { kind: k, from, state, owner: undefined, holders: [], labels: {}, scope: undefined };
   if (from === undefined) addUnmapped(u, `state ${k}`, '(no value)');
-  else if (state === undefined) addUnmapped(u, `state ${k}`, from);
+  else if (state === undefined) {
+    addUnmapped(u, `state ${k}`, from);
+    if (t.resolved) addUnmapped(resolved, k, from);
+  }
   const people = (field: string | undefined): TicketPerson[] => {
     const v = field ? t.fields[field] : undefined;
     return v?.type === 'people' ? v.people : [];

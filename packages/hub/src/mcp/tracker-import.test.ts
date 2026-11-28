@@ -65,7 +65,8 @@ describe('the bridge imports a tracker from a laptop', () => {
     const starter = readFileSync(s.args.mapping, 'utf8');
     expect(starter).toContain('type: "Type"');
     expect(starter).toContain('"Epic": SW');
-    expect(starter).toContain('"In Progress": ~');
+    expect(starter).toContain('"In Progress": ""');
+    expect(starter).toContain('"Done": ~  # resolved in the tracker');
     expect(starter).toContain('"Priority": ~');
     writeFileSync(s.args.mapping, `connector: youtrack
 type: Type
@@ -95,5 +96,30 @@ labels: { Priority: ~, Estimation: ~, Spent time: ~, Due Date: { label: due }, D
     const twice = await importFromTracker(s.hub, { ...s.args, dryRun: false }, { fetch: tracker });
     expect(twice.text).toContain('0 created, 3 already here');
     expect(twice.text).toContain('files 0 (0 sent)');
+  });
+
+  test('a state mapped to ~ leaves its closed tickets in the tracker, even when another batch links to them', async () => {
+    const s = await seeded();
+    writeFileSync(s.args.mapping, `connector: youtrack
+type: Type
+kinds: { Epic: PLAN }
+state: State
+states:
+  SW: { Done: ~, Rollout: review }
+  PLAN: { In Progress: planned }
+owner: Assignee
+people: { ada: ada@example.com, bob: ~ }
+labels: { Priority: ~, Estimation: ~, Spent time: ~, Due Date: { label: due }, Domain: ~, Story points: ~, Start Date: ~ }
+`);
+    const dry = await importFromTracker(s.hub, s.args, { fetch: tracker, batch: 1 });
+    expect(dry.text).toContain('3 tickets, 2 to create, 0 already here (matched by ref), 1 left out');
+    expect(dry.text).toContain('left out by state: SW Done 1');
+    const real = await importFromTracker(s.hub, { ...s.args, dryRun: false }, { fetch: tracker, batch: 1 });
+    expect(real.text).toContain('2 created');
+    await expect(findItem(s.t.ctx, s.p, 'SW:BCN-2')).rejects.toThrow();
+    const epic = await findItem(s.t.ctx, s.p, 'PLAN:BCN-1');
+    expect(epic.item.links).toContainEqual({ rel: 'relates', target: 'ticket:yt1:BCN-2' });
+    const again = await importFromTracker(s.hub, s.args, { fetch: tracker, batch: 1 });
+    expect(again.text).toContain('3 tickets, 0 to create, 2 already here (matched by ref), 1 left out');
   });
 });

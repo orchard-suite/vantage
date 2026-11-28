@@ -125,7 +125,9 @@ One action ends the run: the run record, the move, and the release.
   `vantage_work_import` (group work), reader `youtrack`, `github`, or
   `jira`, the tracker, a token file, and the path of a mapping file. It
   is a dry run until `dryRun: false`; the first one writes a starter
-  mapping. `guide#moving-in-from-another-tracker` has the mapping.
+  mapping. A state mapped to `~` leaves its closed tickets in the old
+  tracker, and `defaults` gives an owner and a scope to a ticket that
+  names none. `guide#moving-in-from-another-tracker` has the mapping.
 - Work that waits on a team still in another tracker links
   `waits-on` `ticket:<connector>#<key>`. It stays out of the queue until
   the connector reads the ticket closed.

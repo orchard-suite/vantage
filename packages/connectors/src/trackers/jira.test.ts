@@ -40,6 +40,15 @@ describe('jira reader', () => {
     expect(epic!.attachments).toEqual([{ id: '20', name: 'flow.png', url: 'https://example.atlassian.net/rest/api/3/attachment/content/20', size: 4, contentType: 'image/png' }]);
   });
 
+  test('reads a status in the done category as resolved, even when the workflow sets no resolution', async () => {
+    const search = JSON.parse(await Bun.file(`${dir}/jira-search.json`).text()) as { issues: { fields: Record<string, unknown> }[] };
+    search.issues[1]!.fields = { ...search.issues[1]!.fields, resolutiondate: null, status: { name: 'Closed', statusCategory: { key: 'done' } }, statuscategorychangedate: '2026-02-03T09:00:00.000+0000' };
+    const f = fixtureFetch(dir, [{ match: /\/search\/jql$/, json: search }, { match: /\/comment\?startAt=1/, json: { comments: [] } }]);
+    const [epic, story] = await drain(jiraReader.read(testContext(source, f.fetch, { '/home/ada/jira.token': 't' })));
+    expect(epic!.resolved).toBeUndefined();
+    expect(story!.resolved).toBe('2026-02-03T09:00:00.000Z');
+  });
+
   test('writes rich text as Markdown', () => {
     expect(adfText({ type: 'doc', content: [{ type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Why' }] }, { type: 'paragraph', content: [{ type: 'text', text: 'a' }, { type: 'hardBreak' }, { type: 'text', text: 'b' }] }, { type: 'codeBlock', content: [{ type: 'text', text: 'x = 1' }] }] })).toBe('## Why\n\na\nb\n\n```\nx = 1\n```');
     expect(adfText(null)).toBe('');

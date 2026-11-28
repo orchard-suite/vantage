@@ -67,7 +67,7 @@ interface JiraUser {
 const person = (u: JiraUser | null | undefined): TicketPerson | undefined =>
   u ? { ...(u.accountId ? { login: u.accountId } : {}), ...(u.emailAddress ? { email: u.emailAddress } : {}), ...(u.displayName ? { name: u.displayName } : {}) } : undefined;
 
-const FIELDS = ['summary', 'description', 'status', 'issuetype', 'priority', 'assignee', 'reporter', 'created', 'updated', 'resolutiondate', 'labels', 'components', 'duedate', 'parent', 'issuelinks', 'comment', 'attachment', 'timeoriginalestimate'];
+const FIELDS = ['summary', 'description', 'status', 'issuetype', 'priority', 'assignee', 'reporter', 'created', 'updated', 'resolutiondate', 'statuscategorychangedate', 'labels', 'components', 'duedate', 'parent', 'issuelinks', 'comment', 'attachment', 'timeoriginalestimate'];
 
 interface IssueLink {
   type: { inward: string; outward: string; name: string };
@@ -129,7 +129,8 @@ async function commentsOf(ctx: Ctx, h: Record<string, string>, i: JiraIssue): Pr
 async function ticketOf(ctx: Ctx, h: Record<string, string>, i: JiraIssue): Promise<Ticket> {
   const f = i.fields;
   const reporter = person(f['reporter'] as JiraUser | null);
-  const resolved = f['resolutiondate'];
+  // A status in the done category is closed even when the workflow sets no resolution.
+  const resolved = [f['resolutiondate'], ...(f.status?.statusCategory?.key === 'done' ? [f['statuscategorychangedate'], f.updated] : [])].find((v) => typeof v === 'string');
   return {
     key: i.key,
     url: `${ctx.config.url.replace(/\/$/, '')}/browse/${i.key}`,
