@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.19.0](https://github.com/orchard-suite/vantage/compare/v4.18.0...v4.19.0) (2026-11-28)
+
+### Features
+
+* **vantage:** import work from another tracker ([8dd5063](https://github.com/orchard-suite/vantage/commit/8dd5063bc4805473445687bab96073c9a1503f63))
+* **vantage:** read tickets items wait on or prove ([0f3bd41](https://github.com/orchard-suite/vantage/commit/0f3bd41d233c1b13c072189b41a55545f9899639))
+
 ## [4.18.0](https://github.com/orchard-suite/vantage/compare/v4.17.1...v4.18.0) (2026-11-28)
 
 ### Features
