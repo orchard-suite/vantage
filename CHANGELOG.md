@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.31.0](https://github.com/orchard-suite/vantage/compare/v4.30.0...v4.31.0) (2026-11-28)
+
+### Features
+
+* **vantage:** draw designed HTML slides exactly ([f987822](https://github.com/orchard-suite/vantage/commit/f987822fdaddcdaa1b8398e00ab3e3f3a6473515))
+
+### Bug Fixes
+
+* **vantage:** lock the slide renderer down in every install ([70cfd36](https://github.com/orchard-suite/vantage/commit/70cfd36e1afd36039ce98fd2a766a66c7b059d03))
+
 ## [4.30.0](https://github.com/orchard-suite/vantage/compare/v4.29.0...v4.30.0) (2026-11-28)
 
 ### Features
