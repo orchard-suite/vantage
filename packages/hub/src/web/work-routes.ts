@@ -4,6 +4,8 @@
  * person named on an item sees the same item an agent or a module would,
  * and a person who may not see it is answered as if it did not exist.
  */
+import { programPartText, programThing } from '../program/thing.ts';
+import { programBody } from './program-page.ts';
 import { Hono } from 'hono';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
@@ -111,6 +113,20 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
     const csrf = c.get('csrf');
     return c.html(appPage({ title: thing.address, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'work' }, agents, body: statusBody(thing.address, thing.text, editions) }));
+  });
+
+  // A program's card (VAN-0003), as the text space answers it, and one part whole with ?part=.
+  app.get('/program/:scope', async (c) => {
+    const p = c.get('principal');
+    if (!p) throw unauthorized();
+    const id = c.req.param('scope');
+    const part = c.req.query('part') || undefined;
+    const text = part ? await programPartText(ctx, p, id, part) : (await programThing(ctx, p, id)).text;
+    const workspaces = await memberWorkspaces(ctx.db, p);
+    const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);
+    const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
+    const csrf = c.get('csrf');
+    return c.html(appPage({ title: `program/${id}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'work' }, agents, body: programBody(id, text, part) }));
   });
 
   app.get('/w/:workspace/work/:key', async (c) => {

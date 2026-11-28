@@ -9,6 +9,8 @@ export const BUDGET = {
   readChars: 24_000,
   /** The most characters one outline answers. */
   outlineChars: 8_000,
+  /** The most characters a program's card answers (VAN-0003): every part, with as many rows as fit. Set inside the outline's limit, so the card is one outline. */
+  programChars: 6_000,
   /** The most lines one find answers, and the most characters of one of them. */
   findLines: 40,
   findLineChars: 240,

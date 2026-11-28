@@ -1260,6 +1260,21 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   through the event desk, and every saved edition is an event on the
   estate's broker, a published one with its words and facts. A published
   edition is fixed.
+- **The program read.** One scope's card at `program/<scope>`, read with
+  outline and read and never written (VAN-0003, VAN-5002): its outcome
+  and owner, the roadmap by horizon, milestones with forecasts, the
+  critical path and slack, chains held by an open wait, overdue and aging
+  work, questions and reviews waiting on people, open risks by exposure,
+  untriaged requests, proposals waiting, open insights, departures from
+  the scope's standard, and agent load and spend, inside
+  `BUDGET.programChars`. Each part reads whole at `#<part>` and is named
+  on the card with that call. Every part covers the scope and the scopes
+  under it; a scope with scopes under it adds `#programs`, those directly
+  under it graded at risk, watch, or on track and listed worst first. A
+  bookmark per person, agent, and scope keeps the feed position read
+  last: the card counts what changed after it, and `#since` answers it
+  by item and moves the bookmark. People read the same card at
+  `/program/<scope>`. The code is `packages/hub/src/program/`.
 - **Events on the broker.** With `BROKER` set, every item event (items,
   proposals, insights), every standing delegation's event, and every
   saved status edition is written, in the same transaction, to an outbox

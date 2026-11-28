@@ -1,0 +1,234 @@
+/**
+ * What the program read (VAN-0003) knows about one scope and every scope
+ * under it, as the caller may see it: each part a page of rows and its
+ * total, so the card and each part answer inside their size. Every query
+ * reads the hub's own facts; nothing here is typed by a person.
+ */
+import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
+import { agentLabels } from '../auth/agents.ts';
+import { dayOf } from '../day.ts';
+import { reachOf, visibleWhere, type Reach } from '../tracking/access.ts';
+import { scopeSql } from '../tracking/owner.ts';
+import { TICKET_NOT_CLOSED, parseTicket } from '../tracking/tickets.ts';
+import { rollupOf } from '../tracking/milestone.ts';
+import { openRisks, untriagedRequests, type RequestRow, type RiskRow } from '../tracking/risk.ts';
+import { openInsights, type InsightRow } from '../insights/insight.ts';
+import { forecastOf, NOT_WORK } from '../forecast/plan.ts';
+import type { PathStep } from '../forecast/simulate.ts';
+import { scopeName } from '../standards/model.ts';
+
+/** The most rows a part gathers; its total counts the rest. */
+export const PART_ROWS = 20;
+/** Work under way with no move for this many days is aging. */
+export const AGING_DAYS = 14;
+/** How far back a program reads what its agents' runs cost. */
+export const SPEND_DAYS = 30;
+/** A risk this exposed or more (of 25) counts against a program's health. */
+export const HIGH_EXPOSURE = 15;
+
+export interface Page<T> {
+  readonly rows: readonly T[];
+  readonly total: number;
+}
+
+export interface ItemLine {
+  readonly key: string;
+  readonly title: string;
+  readonly state: string;
+  /** What the part says of it: a date, a wait, how long. */
+  readonly note?: string;
+}
+
+export interface RoadmapHorizon {
+  readonly horizon: string;
+  /** Items by state, every one in the horizon. */
+  readonly states: Readonly<Record<string, number>>;
+  /** Its open items, in the order they are worked. */
+  readonly open: readonly ItemLine[];
+  readonly total: number;
+}
+
+export interface MilestoneLine extends ItemLine {
+  readonly status: string;
+  readonly date: string | null;
+  readonly p50: string | null;
+  readonly p85: string | null;
+  readonly atRisk: boolean;
+  readonly path: readonly PathStep[];
+}
+
+export interface AgentLoad {
+  readonly agent: string;
+  readonly items: readonly string[];
+}
+
+export interface Spend {
+  readonly currency: string;
+  readonly amount: number;
+  readonly runs: number;
+}
+
+export interface Departure {
+  /** `exceptions/<n>` or `standard/<scope>`. */
+  readonly address: string;
+  readonly line: string;
+}
+
+export interface ProgramFacts {
+  readonly today: string;
+  readonly roadmap: readonly RoadmapHorizon[];
+  readonly milestones: Page<MilestoneLine>;
+  readonly waits: Page<ItemLine>;
+  readonly overdue: Page<ItemLine>;
+  readonly aging: Page<ItemLine>;
+  readonly asks: Page<ItemLine>;
+  readonly risks: Page<RiskRow>;
+  readonly requests: Page<RequestRow>;
+  readonly proposals: Page<ItemLine>;
+  readonly insights: Page<InsightRow>;
+  readonly departures: Page<Departure>;
+  readonly agents: { readonly load: readonly AgentLoad[]; readonly delegated: number; readonly spend: readonly Spend[] };
+}
+
+const ROOT = "coalesce(k.definition ->> 'root', k.definition ->> 'base', '')";
+const WORK = `${ROOT} <> all(array[${NOT_WORK.map((r) => `'${r}'`).join(', ')}])`;
+const OPEN = "i.class in ('not-started', 'in-progress')";
+const UNDER = 'with recursive under(id) as (select id from scopes where org_id = $1 and id = $2 union select s.id from scopes s join under u on s.parent = u.id where s.org_id = $1) select id from under';
+
+interface Where {
+  readonly reach: Reach;
+  readonly sql: string;
+  readonly params: readonly unknown[];
+  /** The next free parameter. */
+  readonly next: number;
+}
+
+/** The items in the scope's tree the caller may see, as SQL over `i`. */
+async function inScope(ctx: AppContext, p: Principal, scope: string): Promise<Where> {
+  const reach = await reachOf(ctx, p);
+  const vis = visibleWhere(reach, 3);
+  return { reach, sql: `i.org_id = $1 and ${scopeSql(1, 2)} and ${vis.sql}`, params: [p.orgId, scope, ...vis.params], next: 3 + vis.params.length };
+}
+
+async function page(ctx: AppContext, w: Where, from: string, cond: string, order: string, select: string, extra: readonly unknown[] = []): Promise<{ rows: Record<string, unknown>[]; total: number }> {
+  const where = `${w.sql} and ${cond}`;
+  const params = [...w.params, ...extra];
+  const total = Number((await ctx.dbRead.query<{ n: number }>(`select count(*)::int as n from ${from} where ${where}`, params))[0]?.n ?? 0);
+  const rows = total ? await ctx.dbRead.query<Record<string, unknown>>(`select ${select} from ${from} where ${where} order by ${order} limit ${PART_ROWS}`, params) : [];
+  return { rows, total };
+}
+
+const line = (r: Record<string, unknown>, note?: string): ItemLine => ({ key: String(r['key']), title: String(r['title']), state: String(r['state']), ...(note ? { note } : {}) });
+/** Whole days from a time or a day to today. */
+const days = (from: unknown, today: string): number => Math.max(0, Math.floor((Date.parse(`${today}T23:59:59Z`) - new Date(from as string | Date).getTime()) / 86_400_000));
+const ITEMS = 'items i join item_kinds k on k.id = i.kind_id';
+const BASIC = 'i.key, i.title, i.state';
+
+async function roadmap(ctx: AppContext, w: Where): Promise<RoadmapHorizon[]> {
+  const counts = await ctx.dbRead.query<{ horizon: string | null; state: string; n: number }>(`select i.labels ->> 'horizon' as horizon, i.state, count(*)::int as n from ${ITEMS} where ${w.sql} and ${ROOT} = 'roadmap-item' group by 1, 2`, w.params);
+  const open = await ctx.dbRead.query<{ horizon: string | null; key: string; title: string; state: string }>(
+    `select * from (select i.labels ->> 'horizon' as horizon, ${BASIC}, row_number() over (partition by i.labels ->> 'horizon' order by i.rank nulls last, i.created_at, i.key) as n from ${ITEMS} where ${w.sql} and ${ROOT} = 'roadmap-item' and ${OPEN}) x where n <= ${PART_ROWS}`,
+    w.params,
+  );
+  const order = ['now', 'next', 'later', ''];
+  const horizons = [...new Set(counts.map((c) => c.horizon ?? ''))].sort((a, b) => (order.indexOf(a) < 0 ? 9 : order.indexOf(a)) - (order.indexOf(b) < 0 ? 9 : order.indexOf(b)));
+  return horizons.map((h) => {
+    const mine = counts.filter((c) => (c.horizon ?? '') === h);
+    return { horizon: h || 'none', states: Object.fromEntries(mine.map((c) => [c.state, Number(c.n)])), open: open.filter((o) => (o.horizon ?? '') === h).map((o) => line(o)), total: mine.reduce((s, c) => s + Number(c.n), 0) };
+  });
+}
+
+async function milestones(ctx: AppContext, p: Principal, w: Where, today: string): Promise<Page<MilestoneLine>> {
+  const r = await page(ctx, w, ITEMS, `${ROOT} = 'milestone' and ${OPEN}`, "i.labels ->> 'date' nulls last, i.key", `i.id, ${BASIC}, i.labels`);
+  if (!r.rows.length) return { rows: [], total: r.total };
+  const fc = await forecastOf(ctx.db, p.orgId);
+  const out: MilestoneLine[] = [];
+  for (const m of r.rows) {
+    const f = fc.milestones[String(m['id'])];
+    const roll = await rollupOf(ctx.db, { id: String(m['id']), labels: m['labels'] as Record<string, string> }, f?.p50 && f.p85 ? { p50: f.p50, p85: f.p85 } : undefined);
+    out.push({ ...line(m), status: roll.status, date: roll.date, p50: f?.p50 ?? null, p85: f?.p85 ?? null, atRisk: roll.status === 'at risk' || !!f?.atRisk, path: f?.path ?? [] });
+  }
+  // A key on a path the caller may not see is named only as that.
+  const keys = [...new Set(out.flatMap((m) => m.path.map((s) => s.key)))];
+  const vis = visibleWhere(w.reach, 3);
+  const seen = keys.length ? new Set((await ctx.dbRead.query<{ key: string }>(`select i.key from items i where i.org_id = $1 and i.key = any($2::text[]) and ${vis.sql}`, [p.orgId, keys, ...vis.params])).map((x) => x.key)) : new Set<string>();
+  const rows = out.map((m) => ({ ...m, path: m.path.map((s) => (seen.has(s.key) ? s : { ...s, key: 'an item you may not see' })) }));
+  return { rows: rows.sort((a, b) => Number(b.atRisk) - Number(a.atRisk) || (a.date ?? '9999').localeCompare(b.date ?? '9999') || a.key.localeCompare(b.key)), total: r.total };
+}
+
+async function waits(ctx: AppContext, w: Where): Promise<Page<ItemLine>> {
+  const held = `exists (select 1 from item_links l where l.item_id = i.id and l.rel = 'waits-on' and ((l.target like 'ticket:%' and ${TICKET_NOT_CLOSED}) or exists (select 1 from items t where t.id = l.target and t.class in ('not-started', 'in-progress'))))`;
+  const on = `(select string_agg(case when l.target like 'ticket:%' then l.target else (select t.key from items t where t.id = l.target) end, ', ') from item_links l where l.item_id = i.id and l.rel = 'waits-on' and ((l.target like 'ticket:%' and ${TICKET_NOT_CLOSED}) or exists (select 1 from items t where t.id = l.target and t.class in ('not-started', 'in-progress'))))`;
+  const r = await page(ctx, w, ITEMS, `${OPEN} and ${held}`, 'i.state_since, i.key', `${BASIC}, ${on} as on_`);
+  return { rows: r.rows.map((x) => line(x, `waits on ${String(x['on_'] ?? '').split(', ').map((t) => (t.startsWith('ticket:') ? (parseTicket(t)?.key ?? t) : t)).join(', ')}`)), total: r.total };
+}
+
+async function late(ctx: AppContext, w: Where, today: string): Promise<{ overdue: Page<ItemLine>; aging: Page<ItemLine> }> {
+  const due = "coalesce(i.labels ->> 'due', i.labels ->> 'end')";
+  const n = w.next;
+  const overdue = await page(ctx, w, ITEMS, `${OPEN} and ${WORK} and ${due} ~ '^\\d{4}-\\d{2}-\\d{2}$' and ${due} < $${n}`, `${due}, i.key`, `${BASIC}, ${due} as due`, [today]);
+  const aging = await page(ctx, w, ITEMS, `i.class = 'in-progress' and ${WORK} and i.state_since < $${n}::date - ${AGING_DAYS}`, 'i.state_since, i.key', `${BASIC}, i.state_since`, [today]);
+  return {
+    overdue: { rows: overdue.rows.map((r) => line(r, `due ${String(r['due'])}, ${days(r['due'], today)} days late`)), total: overdue.total },
+    aging: { rows: aging.rows.map((r) => line(r, `${days(r['state_since'], today)} days in ${String(r['state'])}`)), total: aging.total },
+  };
+}
+
+async function asks(ctx: AppContext, w: Where, today: string): Promise<Page<ItemLine>> {
+  const question = "exists (select 1 from jsonb_array_elements(k.definition -> 'states') st where st ->> 'id' = i.state and coalesce((st ->> 'waits')::boolean, false))";
+  const review = "exists (select 1 from jsonb_array_elements(k.definition -> 'moves') m where m ->> 'from' = i.state and (coalesce((m ->> 'approval')::boolean, false) or coalesce((m ->> 'independent')::boolean, false)))";
+  const r = await page(ctx, w, ITEMS, `${ROOT} not in ('proposal', 'request') and i.class <> 'done' and (${question} or ${review})`, 'i.state_since, i.key', `${BASIC}, i.state_since, ${question} as question`);
+  return { rows: r.rows.map((x) => line(x, `${x['question'] ? 'a question' : 'a review'} waiting ${days(x['state_since'], today)} days`)), total: r.total };
+}
+
+async function proposals(ctx: AppContext, w: Where, today: string): Promise<Page<ItemLine>> {
+  const r = await page(ctx, w, ITEMS, `${ROOT} = 'proposal' and i.class = 'not-started'`, 'i.created_at, i.key', `${BASIC}, i.created_at`);
+  return { rows: r.rows.map((x) => line(x, `waiting ${days(x['created_at'], today)} days`)), total: r.total };
+}
+
+async function departures(ctx: AppContext, orgId: string, scope: string, today: string): Promise<Page<Departure>> {
+  const underKey = `(e.scope in (${UNDER}) or split_part(e.scope, '+', 1) in (${UNDER}) or split_part(e.scope, '+', 2) in (${UNDER}))`;
+  const granted = await ctx.dbRead.query<{ number: number; line: string; ends: string; reason: string; scope: string }>(`select e.number, e.line, e.ends::text as ends, e.reason, e.scope from standard_exceptions e where e.org_id = $1 and e.state = 'granted' and e.ends >= $3::date and ${underKey} order by e.ends, e.number`, [orgId, scope, today]);
+  const refused = await ctx.dbRead.query<{ scope: string; version: number; problems: string[] }>(
+    `select e.scope, e.version, e.problems from standard_editions e where e.org_id = $1 and e.state = 'refused' and ${underKey} and e.version = (select max(x.version) from standard_editions x where x.org_id = e.org_id and x.scope = e.scope)`,
+    [orgId, scope],
+  );
+  const rows: Departure[] = [
+    ...refused.flatMap((r) => (r.problems ?? []).filter((x) => x.includes('departs from')).map((x) => ({ address: `standard/${scopeName(r.scope)}`, line: `edition ${r.version} refused: ${x}` }))),
+    ...granted.map((g) => ({ address: `exceptions/${g.number}`, line: `excepted from ${g.line} at ${scopeName(g.scope)} until ${g.ends}: ${g.reason}` })),
+  ];
+  return { rows: rows.slice(0, PART_ROWS), total: rows.length };
+}
+
+async function agents(ctx: AppContext, w: Where): Promise<ProgramFacts['agents']> {
+  const live = await ctx.dbRead.query<{ agent: string; keys: string[] }>(`select i.claim_agent as agent, array_agg(i.key order by i.key) as keys from ${ITEMS} where ${w.sql} and ${OPEN} and i.claim_agent is not null and i.claim_until > now() group by 1 order by count(*) desc, 1 limit ${PART_ROWS}`, w.params);
+  const delegated = Number((await ctx.dbRead.query<{ n: number }>(`select count(*)::int as n from ${ITEMS} where ${w.sql} and ${OPEN} and i.delegated_by is not null`, w.params))[0]?.n ?? 0);
+  const spend = await ctx.dbRead.query<{ currency: string; amount: string; runs: number }>(
+    `select e.data -> 'run' -> 'cost' ->> 'currency' as currency, sum((e.data -> 'run' -> 'cost' ->> 'amount')::numeric)::text as amount, count(*)::int as runs
+       from item_events e join items i on i.id = e.item_id join item_kinds k on k.id = i.kind_id where ${w.sql} and e.type = 'ran' and e.data -> 'run' ? 'cost' and e.at > now() - make_interval(days => ${SPEND_DAYS}) group by 1 order by 1`,
+    w.params,
+  );
+  const names = await agentLabels(ctx.db, live.map((l) => l.agent));
+  return { load: live.map((l) => ({ agent: names.get(l.agent) ?? 'an agent', items: l.keys })), delegated, spend: spend.map((s) => ({ currency: s.currency, amount: Number(s.amount), runs: Number(s.runs) })) };
+}
+
+/** Everything the program read says of one scope and the scopes under it. */
+export async function programFacts(ctx: AppContext, p: Principal, scope: string, now = new Date()): Promise<ProgramFacts> {
+  const today = dayOf(now);
+  const w = await inScope(ctx, p, scope);
+  const [road, ms, wait, lateWork, ask, props, risks, requests, insights, dep, load] = await Promise.all([
+    roadmap(ctx, w),
+    milestones(ctx, p, w, today),
+    waits(ctx, w),
+    late(ctx, w, today),
+    asks(ctx, w, today),
+    proposals(ctx, w, today),
+    openRisks(ctx, p, scope, PART_ROWS),
+    untriagedRequests(ctx, p, scope, PART_ROWS),
+    openInsights(ctx, p, scope, PART_ROWS),
+    departures(ctx, p.orgId, scope, today),
+    agents(ctx, w),
+  ]);
+  return { today, roadmap: road, milestones: ms, waits: wait, overdue: lateWork.overdue, aging: lateWork.aging, asks: ask, proposals: props, risks, requests, insights, departures: dep, agents: load };
+}

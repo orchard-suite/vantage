@@ -28,6 +28,7 @@ import { readException } from '../standards/exception-write.ts';
 import { scopeThing } from '../scopes/profile.ts';
 import { readStanding, standingsOutline } from '../tracking/standing-text.ts';
 import { statusThing } from '../status/write.ts';
+import { programThing } from '../program/thing.ts';
 
 export type Role = 'viewer' | 'author';
 
@@ -128,6 +129,8 @@ export async function readThing(ctx: AppContext, p: Principal, given: Address): 
     }
     case 'status':
       return { ...(await statusThing(ctx, p, a.at)), kind: 'markdown' };
+    case 'program':
+      return { ...(await programThing(ctx, p, a.scope)), kind: 'markdown' };
     case 'mine':
       return { address: MINE, version: String(Date.now()), text: mineText(await mine(ctx, p)), kind: 'markdown' };
     case 'document': {

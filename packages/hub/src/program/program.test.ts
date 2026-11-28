@@ -1,0 +1,135 @@
+/** The program read (VAN-0003): one bounded card at program/<scope>, each part by #part, a rollup worst first, and the change since the caller's bookmark. */
+import { describe, expect, test } from 'bun:test';
+import { BUDGET } from '@vantage/mcp';
+import { testApp } from '../testing.ts';
+import { replaceScopes } from '../scopes/repo.ts';
+import { createAgent } from '../auth/agents.ts';
+import type { Principal } from '../auth/principal.ts';
+import { move, put } from '../tracking/write.ts';
+import { read } from '../text/read.ts';
+import { outline } from '../text/outline.ts';
+import { parseAddress } from '../text/address.ts';
+import { write } from '../text/change.ts';
+import { PROGRAM_PARTS } from './card.ts';
+import { worstFirst, type Health, type ProgramRow } from './rollup.ts';
+
+const KINDS = [
+  'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n',
+  'title: Shop roadmap\nkind: { prefix: PLAN, name: Shop roadmap, base: roadmap-item, parts: [SW] }\nviews: []\n',
+  'title: Shop milestones\nkind: { prefix: PLANM, name: Shop milestones, base: milestone }\nviews: []\n',
+  'title: Shop risks\nkind: { prefix: RSK, name: Shop risks, base: risk }\nviews: []\n',
+  'title: Shop requests\nkind: { prefix: ASK, name: Shop requests, base: request }\nviews: []\n',
+];
+const PROGRAMS = ['checkout', 'payments', 'search'];
+
+async function seeded(extra: readonly string[] = []) {
+  const t = await testApp();
+  const ada = await t.bearer('ada');
+  const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
+  for (const yaml of KINDS) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
+  const children = [...PROGRAMS, ...extra];
+  await replaceScopes(t.ctx.db, ada.principal.orgId, 'hub', [
+    { id: 'shop', name: 'Shop', kind: 'department', steward: 'ada@example.com', facets: [], profile: { outcome: 'Shoppers pay in one step' } },
+    ...children.map((id) => ({ id, name: id[0]!.toUpperCase() + id.slice(1), kind: 'program', parent: 'shop', steward: 'ada@example.com', facets: [], profile: {} })),
+  ]);
+  return { t, a: ada.principal };
+}
+
+const text = async (t: Awaited<ReturnType<typeof seeded>>['t'], p: Principal, address: string) => (await read(t.ctx, p, [address])).text;
+
+describe('the program read', () => {
+  test('the card holds every part inside its budget on a large program, and each part names the call that reads more', async () => {
+    const { t, a } = await seeded(Array.from({ length: 27 }, (_, i) => `team-${String(i).padStart(2, '0')}`));
+    const long = (s: string) => `${s} that carries a long title, the way a real roadmap item is written by people who want to be sure every reader knows what it means`;
+    let n = 0;
+    const key = () => `k${n++}`;
+    for (let i = 0; i < 40; i++) await put(t.ctx, a, { kind: 'SW', title: long(`Overdue work ${i}`), labels: { due: '2026-01-05' }, scope: PROGRAMS[i % 3]! }, key());
+    for (let i = 0; i < 30; i++) await put(t.ctx, a, { kind: 'PLAN', title: long(`Roadmap item ${i}`), labels: { horizon: (['now', 'next', 'later'] as const)[i % 3]! }, scope: PROGRAMS[i % 3]! }, key());
+    for (let i = 0; i < 12; i++) await put(t.ctx, a, { kind: 'PLANM', title: long(`Milestone ${i}`), labels: { date: '2026-02-01' }, scope: 'payments' }, key());
+    for (let i = 0; i < 25; i++) await put(t.ctx, a, { kind: 'RSK', title: long(`Risk ${i}`), labels: { likelihood: 1 + (i % 5), impact: 5 }, scope: 'checkout' }, key());
+    for (let i = 0; i < 25; i++) await put(t.ctx, a, { kind: 'ASK', title: long(`Request ${i}`), scope: 'search' }, key());
+    const card = (await read(t.ctx, a, ['program/shop'])).text;
+    const body = card.slice(card.indexOf('\n') + 1);
+    expect(body.length).toBeLessThanOrEqual(BUDGET.programChars);
+    for (const h of ['## Outcome and owner', '## Roadmap by horizon', '## Milestones', '## Critical path and slack', '## Chains held by an open wait', '## Overdue and aging', '## Questions and reviews waiting on people', '## Open risks by exposure', '## Requests not triaged', '## Proposals waiting', '## Open insights', "## Departures from the scope's standard", '## Agent load and spend', '## Programs under it, worst first']) expect(body).toContain(h);
+    for (const part of ['roadmap', 'milestones', 'late', 'risks', 'requests', 'programs', 'since']) expect(body).toContain(`more: vantage_read program/shop#${part}`);
+    expect(body).toContain('Outcome: Shoppers pay in one step');
+    // The outline answers the same card, and a part reads whole.
+    expect((await outline(t.ctx, a, parseAddress('program/shop'))).length).toBeLessThanOrEqual(BUDGET.outlineChars);
+    const risks = await text(t, a, 'program/shop#risks');
+    expect(risks).toContain('25 open risks');
+    const exposures = [...risks.matchAll(/exposure (\d+)/g)].map((m) => Number(m[1]));
+    expect(exposures).toHaveLength(20);
+    expect(exposures).toEqual([...exposures].sort((x, y) => y - x));
+    expect(risks).toContain('5 more not shown');
+  }, 120_000);
+
+  test('a department lists the programs under it worst first, and its own card rolls them up', async () => {
+    const { t, a } = await seeded();
+    await put(t.ctx, a, { kind: 'SW', title: 'Settle refunds', labels: { due: '2026-01-05' }, scope: 'payments' }, 'p1');
+    await put(t.ctx, a, { kind: 'ASK', title: 'A guest checkout', scope: 'checkout' }, 'c1');
+    const programs = await text(t, a, 'program/shop#programs');
+    const order = ['payments', 'checkout', 'search'].map((s) => programs.indexOf(`- ${s} `));
+    expect(order.every((x) => x > 0)).toBe(true);
+    expect(order).toEqual([...order].sort((x, y) => x - y));
+    expect(programs).toContain('payments Payments: at risk (1 item overdue)');
+    expect(programs).toContain('checkout Checkout: watch (1 request not triaged)');
+    expect(programs).toContain('search Search: on track');
+    const card = await text(t, a, 'program/shop');
+    expect(card).toContain('health: at risk');
+    expect(card).toContain('1 overdue');
+    // People read the same card at /program/<scope>, where each call to read more is a link.
+    const page = await (await t.app.request('/program/shop', { headers: (await t.bearer('ada')).headers })).text();
+    expect(page).toContain('Programs under it, worst first');
+    expect(page).toContain('href="/program/payments"');
+    expect(page).toContain('href="/program/shop?part=programs"');
+    const one = await (await t.app.request('/program/shop?part=late', { headers: (await t.bearer('ada')).headers })).text();
+    expect(one).toContain('Settle refunds');
+    // A program with nothing under it has no programs part to read.
+    expect(await text(t, a, 'program/search#programs')).toContain('search has no scopes under it');
+  });
+
+  test('worst first orders by grade, then weight, then name', () => {
+    const h = (grade: Health['grade'], weight: number): Health => ({ grade, weight, why: [] });
+    const rows: ProgramRow[] = [
+      { scope: 'a', name: 'Alpha', health: h('on track', 0) },
+      { scope: 'b', name: 'Bravo', health: h('watch', 4) },
+      { scope: 'c', name: 'Charlie', health: h('at risk', 3) },
+      { scope: 'd', name: 'Delta', health: h('at risk', 9) },
+      { scope: 'e', name: 'Echo', health: h('watch', 4) },
+    ];
+    expect(worstFirst(rows).map((r) => r.scope)).toEqual(['d', 'c', 'b', 'e', 'a']);
+  });
+
+  test('#since answers only what changed since the caller last read it, and each agent keeps its own bookmark', async () => {
+    const { t, a } = await seeded();
+    const row = await createAgent(t.ctx.db, { orgId: a.orgId, userId: a.userId, name: 'vantage', client: 'vantage', host: 'laptop-1' });
+    const bot: Principal = { ...a, agent: { id: row.id, label: 'vantage on laptop-1' }, surface: 'mcp' };
+    await put(t.ctx, a, { kind: 'SW', title: 'Cache the prices', scope: 'checkout' }, 's1');
+    await put(t.ctx, a, { kind: 'SW', title: 'Search by size', scope: 'search' }, 's2');
+    expect(await text(t, a, 'program/checkout')).toContain('1 change on 1 item in the last 7 days (you have not read it yet)');
+    const first = await text(t, a, 'program/checkout#since');
+    expect(first).toContain('SW-1 Cache the prices (now open): created');
+    expect(first).not.toContain('SW-2');
+    // The card counts; only #since moves the bookmark.
+    expect(await text(t, a, 'program/checkout#since')).toContain('Nothing changed.');
+    await move(t.ctx, a, 'SW-1', { to: 'doing' }, 'm1');
+    await move(t.ctx, a, 'SW-2', { to: 'doing' }, 'm2');
+    expect(await text(t, a, 'program/checkout')).toContain('1 change on 1 item since you last read it');
+    const next = await text(t, a, 'program/checkout#since');
+    expect(next).toContain('SW-1 Cache the prices (now doing): moved to doing');
+    expect(next).not.toContain('created');
+    // The agent acting for the same person has a bookmark of its own, so its first read still sees everything.
+    expect(await text(t, bot, 'program/checkout#since')).toContain('SW-1 Cache the prices (now doing): created, moved to doing');
+    // A department's bookmark is its own, and covers its programs.
+    expect(await text(t, a, 'program/shop#since')).toContain('2 items');
+  });
+
+  test('a program is read, never written, and a part it does not have is refused with the parts it has', async () => {
+    const { t, a } = await seeded();
+    const [refused] = await write(t.ctx, a, [{ address: 'program/shop', text: 'x' }], undefined, { surface: 'mcp' });
+    expect(refused!.status).toBe('refused');
+    expect((await read(t.ctx, a, ['program/shop#nope'])).text).toContain(`#${PROGRAM_PARTS[0]}`);
+    expect((await read(t.ctx, a, ['program/nowhere'])).text).toContain('no scope nowhere');
+  });
+});
