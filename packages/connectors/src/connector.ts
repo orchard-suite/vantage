@@ -63,6 +63,13 @@ export interface Connector<C = unknown> {
    * needs none.
    */
   keepFields?(config: C, fields: Readonly<Record<string, readonly string[]>>): C;
+  /**
+   * The config with the tickets items name added, for a kind that reads a
+   * tracker (VAN-3027): the hub hands it the keys items wait on or are
+   * proven by, and the kind reports each one still open as an item with
+   * the fact `ticket`. A ticket a run no longer reports is closed.
+   */
+  readTickets?(config: C, keys: readonly string[]): C;
   discover(ctx: ConnectorContext<C>): AsyncIterable<Batch>;
 }
 

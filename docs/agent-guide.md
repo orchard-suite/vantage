@@ -1595,7 +1595,8 @@ views:
   the items an owner delegated to agents acting for your person or to you
   by name, and the items a role you hold waits on. An item nobody
   delegated is never offered; you take work a person kept only when they
-  ask you to.
+  ask you to. An item that waits on a ticket in another tracker is not
+  offered until that ticket is closed.
 - What to read first is addresses with their sizes, never text: the item,
   its state's page, then a climb to the item's parent and each roadmap
   item above it (up to four), every decision the item and that chain link
@@ -1678,10 +1679,11 @@ views: []
   one is under way too, but a commit never ships an item by itself. A key
   no item has is a warning on the connector's run, never guessed. A
   commit is never linked by hand.
-- A ticket in an outside tracker that a connector reads is proof too:
-  `{"rel": "proof", "target": "ticket:ops/jira#OPS-12"}`. It counts as
-  under way while the connector reports it open, and done once it drops
-  out.
+- A ticket in another tracker that a connector reads is proof too:
+  `{"rel": "proof", "target": "ticket:jira#OPS-12"}`. It counts as under
+  way while the connector reports it open, and done once a read made
+  after the link no longer does. A ticket is never a parent or a
+  milestone.
 - With no machine proof, an item can only be reported done (`move` to
   `reported` with a note). It ships when proof lands.
 - Link what the plan changes on the picture: `adds`, `changes`, or
@@ -1704,6 +1706,13 @@ views: []
   another tracker.
 - An item that cannot start before another says so with a `waits-on`
   link to it. The build order is these links, never prose.
+- Work that waits on another team that keeps another tracker waits on
+  its ticket: `{"rel": "waits-on", "target": "ticket:jira#OPS-12"}`, a
+  connector in the item's workspace (or `ticket:ops/jira#OPS-12` for
+  another workspace's). The `youtrack`, `github`, and `jira` connectors
+  read only the tickets items wait on or are proven by. A ticket is
+  closed once a read made after the link no longer reports it; until
+  then, open or not read yet, the item waits and is not in the queue.
 - A milestone is a dated point items gather to, a kind built on the
   shipped milestone:
 

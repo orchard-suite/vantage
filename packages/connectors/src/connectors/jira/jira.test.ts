@@ -91,4 +91,20 @@ describe('jira connector', () => {
     expect(JiraConfigSchema.safeParse({ ...base, mappings: [{ jql: 'x', label: 'a:' }] }).success).toBe(false);
     expect(JiraConfigSchema.safeParse({ ...base, mappings: [{ jql: 'x', label: 'a:', fact: 'c' }] }).success).toBe(true);
   });
+
+  test('reads the tickets the hub names that are still open, a refused chunk again a key at a time', async () => {
+    const asked: string[] = [];
+    const fetch = async (_input: string | URL | Request, init?: RequestInit) => {
+      const jql = (JSON.parse(String(init?.body)) as { jql: string }).jql;
+      asked.push(jql);
+      if (jql.includes('"OPS-404"')) return Response.json({ errorMessages: ["An issue with key 'OPS-404' does not exist"] }, { status: 400 });
+      const issues = jql.includes('"OPS-7"') ? [{ key: 'OPS-7', fields: { summary: 'Vault keys', status: { name: 'In Progress' }, updated: '2026-10-28T08:15:00.000+0000' } }] : [];
+      return Response.json({ issues, isLast: true });
+    };
+    const ctx = testContext(jiraConnector.readTickets!(JiraConfigSchema.parse({ url: 'https://example.atlassian.net', token: 'JIRA_TOKEN' }), ['OPS-7', 'OPS-8', 'OPS-404']), fetch, { JIRA_TOKEN: 's' });
+    const { batch } = await runConnector(jiraConnector, ctx, 'ops-jira');
+    expect(asked).toEqual(['key in ("OPS-7", "OPS-8", "OPS-404") AND statusCategory != Done', 'key in ("OPS-7") AND statusCategory != Done', 'key in ("OPS-8") AND statusCategory != Done', 'key in ("OPS-404") AND statusCategory != Done']);
+    expect(batch.items).toEqual([{ id: 'OPS-7', kind: 'issue', title: 'OPS-7 Vault keys', url: 'https://example.atlassian.net/browse/OPS-7', status: 'In Progress', updated: '2026-10-28T08:15:00.000Z', target: { fact: 'ticket', value: 'OPS-7' } }]);
+    expect(ctx.log.records.find((r) => r.message === 'jira has no ticket')?.fields).toEqual({ ticket: 'OPS-404' });
+  });
 });

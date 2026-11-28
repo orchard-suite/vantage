@@ -8,6 +8,7 @@ import { httpConnector } from './http/http.ts';
 import { jiraConnector } from './jira/jira.ts';
 import { githubConnector } from './github/github.ts';
 import { gitConnector } from './git/git.ts';
+import { youtrackConnector } from './youtrack/youtrack.ts';
 
 export * from './orrery/orrery.ts';
 export * from './kubectl/kubectl.ts';
@@ -18,10 +19,11 @@ export * from './jira/jira.ts';
 export * from './github/app.ts';
 export * from './github/github.ts';
 export * from './git/git.ts';
+export * from './youtrack/youtrack.ts';
 
 /** Every built-in connector with its default dependencies. */
 export function builtinConnectors(): Connector[] {
-  return [orreryConnector, kubectlConnector, cloudflareConnector, azureResourceGraphConnector, httpConnector, jiraConnector, githubConnector, gitConnector] as Connector[];
+  return [orreryConnector, kubectlConnector, cloudflareConnector, azureResourceGraphConnector, httpConnector, jiraConnector, githubConnector, gitConnector, youtrackConnector] as Connector[];
 }
 
 export function defaultRegistry(): ConnectorRegistry {

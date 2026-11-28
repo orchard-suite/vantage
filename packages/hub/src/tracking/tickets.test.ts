@@ -1,0 +1,86 @@
+import { describe, expect, test } from 'bun:test';
+import { youtrackConnector, type Connector } from '@vantage/connectors';
+import { testApp } from '../testing.ts';
+import { servedConfig } from '../scopes/catalog.ts';
+import { sourceById } from '../sources/repo.ts';
+import { findItem } from './access.ts';
+import { link, put } from './write.ts';
+import { queue } from './queue.ts';
+import { reworkSource } from './worked.ts';
+import { linksOf } from './read.ts';
+import { namedTickets, ticketState } from './tickets.ts';
+
+const SW = `title: Shop work
+kind: { prefix: SW, name: Shop work, base: work-item }
+views: []
+`;
+const PLAN = `title: Platform roadmap
+kind: { prefix: PLAN, name: Platform roadmap, base: roadmap-item, parts: [SW] }
+views: []
+`;
+
+async function seeded() {
+  const t = await testApp({ connectors: [youtrackConnector as Connector] });
+  const me = await t.bearer('ada');
+  const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
+  for (const yaml of [SW, PLAN]) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
+  const w = (await t.ctx.db.query<{ id: string; org_id: string }>('select id, org_id from workspaces where slug = $1', [ws.slug]))[0]!;
+  await t.ctx.db.query("insert into sources (id, org_id, name, connector, workspace_id, slug, client_id, config) values ('yt1', $1, 'YouTrack', 'youtrack', $2, 'youtrack', 'yt-client', $3)", [w.org_id, w.id, JSON.stringify({ url: 'https://tracker.example.com', token: 'YT_TOKEN' })]);
+  let run = 0;
+  const read = async (open: Record<string, string>) => {
+    await t.ctx.db.query("delete from observed_items where source_id = 'yt1'");
+    for (const [key, status] of Object.entries(open)) await t.ctx.db.query("insert into observed_items (source_id, key, data, observed) values ('yt1', $1, $2, $3)", [`youtrack:${key}@ticket=${key}`, JSON.stringify({ id: key, status }), new Date().toISOString()]);
+    run++;
+    await t.ctx.db.query("insert into source_runs (id, org_id, source_id, trigger, status, started_at, finished_at) values ($1, $2, 'yt1', 'push', 'ok', now(), now() + interval '1 second')", [`run${run}`, w.org_id]);
+    return reworkSource(t.ctx.db, w.org_id, 'yt1');
+  };
+  const queued = async () => (await queue(t.ctx, me.principal)).cards.map((c) => c.key);
+  return { t, p: me.principal, ws, read, queued };
+}
+
+describe('a ticket in another tracker can hold an item or prove it', () => {
+  test('an item that waits on a ticket leaves the queue until a read since the link says the ticket closed', async () => {
+    const s = await seeded();
+    await put(s.t.ctx, s.p, { kind: 'SW', title: 'Store cards in the vault', owner: 'me', delegate: true }, 'p1');
+    expect(await s.queued()).toEqual(['SW-1']);
+    await link(s.t.ctx, s.p, 'SW-1', { rel: 'waits-on', target: 'ticket:youtrack#CMT-7' }, 'l1');
+    // Named and not read yet: the hub does not know it closed, so the item still waits.
+    expect(await s.queued()).toEqual([]);
+    expect((await ticketState(s.t.ctx.db, (await findItem(s.t.ctx, s.p, 'SW-1')).item.id, 'waits-on', 'ticket:yt1:CMT-7')).state).toBe('unread');
+    await s.read({ 'CMT-7': 'In Progress' });
+    expect(await s.queued()).toEqual([]);
+    await s.read({});
+    expect(await s.queued()).toEqual(['SW-1']);
+    expect(await linksOf(s.t.ctx, await findItem(s.t.ctx, s.p, 'SW-1'))).toEqual([`waits-on: ticket:${s.ws.slug}/youtrack#CMT-7`]);
+  });
+
+  test('a proof ticket puts a roadmap item under way while it is open and ships it once it closes', async () => {
+    const s = await seeded();
+    await put(s.t.ctx, s.p, { kind: 'PLAN', title: 'Cards live in the vault' }, 'p1');
+    await link(s.t.ctx, s.p, 'PLAN-1', { rel: 'proof', target: 'ticket:youtrack#CMT-7' }, 'l1');
+    expect((await findItem(s.t.ctx, s.p, 'PLAN-1')).item.state).toBe('planned');
+    expect(await s.read({ 'CMT-7': 'New' })).toEqual(['PLAN-1']);
+    expect((await findItem(s.t.ctx, s.p, 'PLAN-1')).item.state).toBe('building');
+    expect(await s.read({})).toEqual(['PLAN-1']);
+    expect((await findItem(s.t.ctx, s.p, 'PLAN-1')).item.state).toBe('shipped');
+  });
+
+  test('the connector is handed only the tickets items wait on or are proven by', async () => {
+    const s = await seeded();
+    await put(s.t.ctx, s.p, { kind: 'SW', title: 'One' }, 'p1');
+    await put(s.t.ctx, s.p, { kind: 'PLAN', title: 'Two' }, 'p2');
+    await link(s.t.ctx, s.p, 'SW-1', { rel: 'waits-on', target: 'ticket:youtrack#CMT-7' }, 'l1');
+    await link(s.t.ctx, s.p, 'SW-1', { rel: 'relates', target: 'ticket:youtrack#CMT-8' }, 'l2');
+    await link(s.t.ctx, s.p, 'PLAN-1', { rel: 'proof', target: `ticket:${s.ws.slug}/youtrack#CMT-9` }, 'l3');
+    expect(await namedTickets(s.t.ctx.db, 'yt1')).toEqual(['CMT-7', 'CMT-9']);
+    expect(await servedConfig(s.t.ctx, (await sourceById(s.t.ctx.db, 'yt1'))!)).toEqual({ url: 'https://tracker.example.com', token: 'YT_TOKEN', tickets: ['CMT-7', 'CMT-9'] });
+  });
+
+  test('a ticket names a connector the workspace has, and is never a parent or a milestone', async () => {
+    const s = await seeded();
+    await put(s.t.ctx, s.p, { kind: 'SW', title: 'One' }, 'p1');
+    expect(await link(s.t.ctx, s.p, 'SW-1', { rel: 'waits-on', target: 'ticket:jira#OPS-1' }, 'l1').catch((e: Error) => e.message)).toContain('has no connector jira');
+    expect(await link(s.t.ctx, s.p, 'SW-1', { rel: 'part-of', target: 'ticket:youtrack#CMT-1' }, 'l2').catch((e: Error) => e.message)).toContain('a part-of link names an item of the hub');
+    expect(await link(s.t.ctx, s.p, 'SW-1', { rel: 'waits-on', target: 'ticket:CMT-1' }, 'l3').catch((e: Error) => e.message)).toContain('a ticket is ticket:<connector>#<key>');
+  });
+});

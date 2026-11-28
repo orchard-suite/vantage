@@ -23,7 +23,7 @@ export const ITEM_RELS: readonly LinkRel[] = ['came-from', 'part-of', 'waits-on'
 /** The form a link target is kept in, from the words a caller gave. */
 export async function linkTarget(ctx: AppContext, p: Principal, f: Found, rel: LinkRel, target: string): Promise<string> {
   const t = target.trim();
-  if (isTicketTarget(t) && rel !== 'proof') return ticketTarget(ctx, p, f.item.workspaceId, rel, t);
+  if (isTicketTarget(t)) return ticketTarget(ctx, p, f.item.workspaceId, rel, t);
   if (ITEM_RELS.includes(rel)) {
     const other = await findItem(ctx, p, t);
     if (other.item.id === f.item.id) throw badRequest(`${f.item.key} cannot link to itself`);
@@ -36,17 +36,6 @@ export async function linkTarget(ctx: AppContext, p: Principal, f: Found, rel: L
     return row.id;
   }
   if (rel === 'proof' && isCommitTarget(t)) throw badRequest('a commit is linked by the git connector when it reads a Work: <KEY> trailer on the commit; it is never named by hand');
-  if (rel === 'proof' && t.startsWith('ticket:')) {
-    // A ticket in an outside tracker, read through a connector and never written: it must be open now, so the hub has seen it.
-    const m = /^ticket:([^/#]+)\/([^/#]+)#(.+)$/.exec(t);
-    if (!m) throw badRequest('a ticket is ticket:workspace/connector#ID, as the connector reports it: ticket:ops/jira#OPS-12');
-    const ws = await workspaceAt(ctx, p, m[1]!, 'viewer');
-    const source = await maybe<{ id: string }>(ctx.db, 'select id from sources where workspace_id = $1 and slug = $2', [ws.id, m[2]!]);
-    if (!source) throw badRequest(`${m[1]} has no connector ${m[2]}`);
-    const open = await maybe(ctx.db, "select 1 as x from observed_items where source_id = $1 and key like $2 limit 1", [source.id, `%:${m[3]!}@%`]);
-    if (!open) throw badRequest(`connector ${m[2]} reports no open ticket ${m[3]}; name one it has read, so its closing can be seen`);
-    return `ticket:${source.id}:${m[3]!}`;
-  }
   if (rel === 'proof' && (ITEM_KEY.test(t) || OWNER_KEY.test(t))) {
     const other = await findItem(ctx, p, t);
     if (other.item.id === f.item.id) throw badRequest(`${f.item.key} cannot be its own proof`);

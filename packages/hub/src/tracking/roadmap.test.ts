@@ -149,7 +149,7 @@ describe('roadmap items work out their state from proof', () => {
     expect(((await t.json(`/api/v1/documents/${roadmapDoc}/plan`, { headers: me.headers })).body as { lifecycle?: unknown }).lifecycle).toBeUndefined();
   });
 
-  test('a ticket an outside tracker holds is proof: open while the connector reports it, done once it drops out', async () => {
+  test('a ticket an outside tracker holds is proof: under way while the connector reports it, done once a read since the link drops it', async () => {
     const s = await seeded();
     const { t, p, ws } = s;
     const wsId = (await t.ctx.db.query<{ id: string; org_id: string }>('select id, org_id from workspaces where slug = $1', [ws.slug]))[0]!;
@@ -158,8 +158,11 @@ describe('roadmap items work out their state from proof', () => {
     await put(t.ctx, p, { kind: 'PLAN', title: 'Tracked in Jira' }, 'r1');
     expect((await link(t.ctx, p, 'PLAN-1', { rel: 'proof', target: `ticket:${ws.slug}/jira#OPS-12` }, 'l1')).line).toContain('by its proof, PLAN-1 moved');
     expect(await stateOf(s, 'PLAN-1')).toBe('building');
-    expect((await link(t.ctx, p, 'PLAN-1', { rel: 'proof', target: `ticket:${ws.slug}/jira#OPS-99` }, 'l2').catch((e: Error) => e))).toBeInstanceOf(Error);
+    expect((await link(t.ctx, p, 'PLAN-1', { rel: 'proof', target: `ticket:${ws.slug}/nojira#OPS-99` }, 'l2').catch((e: Error) => e))).toBeInstanceOf(Error);
     await t.ctx.db.query("delete from observed_items where source_id = 'src1'");
+    // Gone from what is open, but not read since the link: nothing says it closed yet.
+    expect(await reworkSource(t.ctx.db, wsId.org_id, 'src1')).toEqual([]);
+    await t.ctx.db.query("insert into source_runs (id, org_id, source_id, trigger, status, started_at, finished_at) values ('run1', $1, 'src1', 'push', 'ok', now(), now() + interval '1 second')", [wsId.org_id]);
     expect(await reworkSource(t.ctx.db, wsId.org_id, 'src1')).toEqual(['PLAN-1']);
     expect(await stateOf(s, 'PLAN-1')).toBe('shipped');
   });

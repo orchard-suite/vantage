@@ -109,3 +109,6 @@ One action ends the run: the run record, the move, and the release.
   `jira`, the tracker, a token file, and the path of a mapping file. It
   is a dry run until `dryRun: false`; the first one writes a starter
   mapping. `guide#moving-in-from-another-tracker` has the mapping.
+- Work that waits on a team still in another tracker links
+  `waits-on` `ticket:<connector>#<key>`. It stays out of the queue until
+  the connector reads the ticket closed.

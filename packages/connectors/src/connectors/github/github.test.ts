@@ -85,4 +85,17 @@ describe('github connector', () => {
     expect(nextLink('<https://x/a?page=1>; rel="prev"')).toBeUndefined();
     expect(nextLink(null)).toBeUndefined();
   });
+
+  test('reads the issues the hub names, in any repository, and reports the ones still open with the fact ticket', async () => {
+    const f = fixtureFetch(dir, [
+      { match: 'repos/acme/comet/issues/7', json: { number: 7, title: 'Vault keys', html_url: 'https://github.com/acme/comet/issues/7', state: 'open', updated_at: '2026-10-28T07:00:00Z', labels: [] } },
+      { match: 'repos/acme/comet/issues/9', json: { number: 9, title: 'Old', html_url: 'https://github.com/acme/comet/issues/9', state: 'closed', updated_at: '2026-10-28T07:00:00Z', labels: [] } },
+    ]);
+    const only = githubConnector.readTickets!(GithubConfigSchema.parse({ token: 'GITHUB_TOKEN' }), ['acme/comet#7', 'acme/comet#9', 'acme/comet#404', 'OPS-1']);
+    expect(only.tickets).toEqual(['acme/comet#7', 'acme/comet#9', 'acme/comet#404']);
+    const ctx = testContext(only, f.fetch, { GITHUB_TOKEN: 'ghs' });
+    const { batch } = await runConnector(githubConnector, ctx, 'gh');
+    expect(batch.items).toEqual([{ id: 'acme/comet#7', kind: 'issue', title: 'acme/comet#7 Vault keys', url: 'https://github.com/acme/comet/issues/7', status: 'open', updated: '2026-10-28T07:00:00.000Z', target: { fact: 'ticket', value: 'acme/comet#7' } }]);
+    expect(ctx.log.records.find((r) => r.message === 'github has no ticket')?.fields).toEqual({ ticket: 'acme/comet#404' });
+  });
 });

@@ -1,0 +1,4 @@
+{
+  "CMT-7": { "idReadable": "CMT-7", "summary": "Card vault keys", "updated": 1769904000000, "resolved": null, "customFields": [{ "name": "State", "$type": "StateIssueCustomField", "value": { "name": "In Progress" } }, { "name": "Priority", "$type": "SingleEnumIssueCustomField", "value": { "name": "Major" } }] },
+  "CMT-9": { "idReadable": "CMT-9", "summary": "Payments epic", "updated": 1769904000000, "resolved": 1769990400000, "customFields": [{ "name": "State", "$type": "StateIssueCustomField", "value": { "name": "Done" } }] }
+}

@@ -10,6 +10,7 @@ export * from './template.ts';
 export * from './mapping.ts';
 export * from './observed.ts';
 export * from './open-items.ts';
+export * from './tickets.ts';
 export * from './overlay.ts';
 export * from './observe.ts';
 export * from './observe-boundary.ts';

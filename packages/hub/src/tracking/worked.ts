@@ -18,6 +18,7 @@ import { membersOf, namedBy } from './gate.ts';
 import { append, lockFeed, stateById } from './store.ts';
 import type { ItemState } from './state.ts';
 import { isCommitTarget, parseCommitTarget, type CommitProof } from './commit-target.ts';
+import { parseTicket, ticketState } from './tickets.ts';
 
 /** Whether the hub moves items of this kind from their proof. */
 export function isWorked(def: KindDef): boolean {
@@ -48,13 +49,10 @@ export async function readProof(db: Db, item: Pick<ItemState, 'id' | 'links'>): 
     [item.id, itemIds],
   );
   const items: { key: string; class: ItemState['class']; since: string }[] = rows.map((r) => (r.class === 'not-started' && r.landed ? { key: r.key, class: 'in-progress', since: iso(r.landed) } : { key: r.key, class: r.class, since: iso(r.state_since) }));
-  // A ticket a connector reads: open while the connector still reports it, done once it has dropped out of what is open.
+  // A ticket a connector reads (VAN-3027): under way while it is open or not read yet, done once a read since the link no longer reports it.
   for (const l of named.filter((x) => x.target.startsWith('ticket:'))) {
-    const [, sourceId, id] = l.target.split(':') as [string, string, string];
-    const open = await maybe<{ data: { status?: string }; observed: string }>(db, 'select data, observed from observed_items where source_id = $1 and key like $2 limit 1', [sourceId, `%:${id}@%`]);
-    const ran = await maybe<{ at: Date }>(db, "select coalesce(max(finished_at), max(started_at)) as at from source_runs where source_id = $1", [sourceId]).catch(() => undefined);
-    const waiting = /^(to ?do|backlog|open|new|selected)/i.test(open?.data.status ?? '');
-    items.push({ key: id, class: open ? (waiting ? 'not-started' : 'in-progress') : 'done', since: open ? open.observed : ran?.at ? iso(ran.at) : new Date(0).toISOString() });
+    const t = await ticketState(db, item.id, 'proof', l.target);
+    items.push({ key: parseTicket(l.target)?.key ?? l.target, class: t.state === 'closed' ? 'done' : t.state === 'open' ? 'in-progress' : 'not-started', since: t.at });
   }
   const boxes: { target: string; seen: boolean | 'unread'; at: string | null }[] = [];
   for (const l of named.filter((x) => x.target.includes('#'))) {
