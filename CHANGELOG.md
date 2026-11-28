@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.23.0](https://github.com/orchard-suite/vantage/compare/v4.22.0...v4.23.0) (2026-11-28)
+
+### Features
+
+* **vantage:** forecast work and critical paths ([a459db7](https://github.com/orchard-suite/vantage/commit/a459db74460a1bb2315011776e4d1e177202c4c6))
+* **vantage:** raise insights that end in an act ([cfde9f4](https://github.com/orchard-suite/vantage/commit/cfde9f4e3642a29176d68fa729d24b67ebba3339))
+* **vantage:** write status editions from proof ([05807fa](https://github.com/orchard-suite/vantage/commit/05807fa9fc8ce104187838d6e3d3236e4afdb734))
+* **vantage:** import powerpoint decks and templates ([f2847c1](https://github.com/orchard-suite/vantage/commit/f2847c1e0e1535480d83ec362c0a1cbb8db10d02))
+
 ## [4.22.0](https://github.com/orchard-suite/vantage/compare/v4.21.0...v4.22.0) (2026-11-28)
 
 ### Features
