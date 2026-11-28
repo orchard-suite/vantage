@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.24.0](https://github.com/orchard-suite/vantage/compare/v4.23.1...v4.24.0) (2026-11-28)
+
+### Features
+
+* **vantage:** tell people when proof moves an item ([53d037d](https://github.com/orchard-suite/vantage/commit/53d037dfc5c29acf95eb82ff34838b8c5fa6450d))
+* **vantage:** put hub events on the estate's broker ([a168ae6](https://github.com/orchard-suite/vantage/commit/a168ae6a5935d3b0208942d479ef3e7ac8e644a8))
+* **vantage:** file requests through the event door ([5c99b1c](https://github.com/orchard-suite/vantage/commit/5c99b1c0bfdd322f4eb6924805c158f23b50b68d))
+* **vantage:** read a program in one bounded card ([4558620](https://github.com/orchard-suite/vantage/commit/455862077e326888a2c4725cd70719783f111e95))
+
 ## [4.23.1](https://github.com/orchard-suite/vantage/compare/v4.23.0...v4.23.1) (2026-11-28)
 
 ### Bug Fixes
