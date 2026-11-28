@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.28.0](https://github.com/orchard-suite/vantage/compare/v4.27.0...v4.28.0) (2026-11-28)
+
+### Features
+
+* **vantage:** bind slide blocks to sources ([3e825b2](https://github.com/orchard-suite/vantage/commit/3e825b262e22f1edbeca2b3f373c349e3457e322))
+* **vantage:** build and pick deck styles in the hub ([5a263e4](https://github.com/orchard-suite/vantage/commit/5a263e4a70856facbf6fbd22bfae154dacd36407))
+
+### Bug Fixes
+
+* **vantage:** read roadmaps clearly on real items ([53e82e0](https://github.com/orchard-suite/vantage/commit/53e82e04c3e410149213b5dc761a6ffd486f7d38))
+
 ## [4.27.0](https://github.com/orchard-suite/vantage/compare/v4.26.0...v4.27.0) (2026-11-28)
 
 ### Features
