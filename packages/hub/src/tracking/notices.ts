@@ -13,7 +13,7 @@ import { dueOf } from './due.ts';
 import type { EventData, ItemState, Owner } from './state.ts';
 
 /** The kinds of notification an item event makes. A mention in a note shares its kind with a mention in a comment. */
-export const ITEM_NOTICE_KINDS = ['assigned', 'delegated', 'waiting', 'question', 'answered', 'mention', 'due-soon', 'overdue', 'lapsed', 'refused'] as const;
+export const ITEM_NOTICE_KINDS = ['assigned', 'delegated', 'waiting', 'question', 'answered', 'mention', 'due-soon', 'overdue', 'lapsed', 'refused', 'insight'] as const;
 export type ItemNoticeKind = (typeof ITEM_NOTICE_KINDS)[number];
 
 export interface Notice {
@@ -151,6 +151,11 @@ function eventNotices(input: NoticeInput): Notice[] {
   };
   switch (data.type) {
     case 'created': {
+      // A new insight goes to its owner, the scope's steward, as what the data shows (VAN-3032); that one notice stands for being given it.
+      if (rootOf(def) === 'insight') {
+        out.push({ kind: 'insight', to: ownerPeople(after.owner, teams), title: `New insight${after.scope ? ` on ${after.scope}` : ''}: ${title}`, text: clip(`${by} raised ${k}${typeof after.labels['severity'] === 'string' ? `, ${after.labels['severity']} severity` : ''}. It ends when an item, a risk, a proposal, or a decision comes from it, or when you dismiss it with a reason.`) });
+        break;
+      }
       // A new item that already waits on someone, a proposal on its owner, tells them so, and that one notice stands for being given it.
       const waits = waiting('made it in', undefined);
       const told = new Set(waits.flatMap((w) => w.to));

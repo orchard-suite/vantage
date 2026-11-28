@@ -28,6 +28,8 @@ import { noticeRefusal, PolicyRefusal, Underway } from './under.ts';
 import { isProposal, planOfProposal } from './proposal.ts';
 import { acceptProposal } from './proposal-accept.ts';
 import { isRequest } from './risk.ts';
+import { actOnInsights } from '../insights/insight.ts';
+import { queueDetectors } from '../insights/queue.ts';
 
 /** What a write answers: one line, and the item as it stands after. */
 export interface WriteAnswer {
@@ -119,6 +121,8 @@ export async function commit(c: Commit, itemId: string | undefined, act: (tx: Db
   });
   // Once the write is in, the people its events name are told (VAN-6001); telling them never fails the write.
   if (appended.length && !c.quiet) await noticeWrite(c.ctx, actorOf(c.p), appended);
+  // The detectors look again at what the data shows once the burst of writes settles (VAN-3032).
+  if (appended.length) await queueDetectors(c.ctx, c.p.orgId);
   return answer;
 }
 
@@ -152,7 +156,10 @@ async function written(c: Commit, itemId: string | undefined, act: Parameters<ty
     }
     // A worked item moves with its proof, in this same transaction: the item itself, its parent, and whatever names it as proof.
     const moved = await rework(tx, c.p.orgId, [...touched, ...(await dependents(tx, [...touched]))]);
-    return { status: 'done' as const, line: moved.length ? `${out.line}; by its proof, ${moved.join(', ')} moved` : out.line, key: out.key };
+    // An insight that an item came from, or that links what it became, is acted on (VAN-3032).
+    const acted = await actOnInsights(tx, c.p.orgId, out.events);
+    const line = `${out.line}${moved.length ? `; by its proof, ${moved.join(', ')} moved` : ''}${acted.length ? `; ${acted.join(', ')} acted on` : ''}`;
+    return { status: 'done' as const, line, key: out.key };
   });
 }
 

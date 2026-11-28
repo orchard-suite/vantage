@@ -1,0 +1,25 @@
+vantage: 1
+title: Insight
+description: The kind of finding the hub ships (VAN-3032). A detector raises one from a program's data, or an agent files one, with its evidence by address, a scope, an owner (the scope's steward), and a severity. It ends in an act or a reason. The hub moves it to acted once an item, a risk, or a proposal links came-from it, or it links became to what it turned into, an item or a decision record; its owner dismisses it with a reason. A dismissed finding of the same detector and subject is not raised again until its facts change. A workspace builds on it with a kind block of its own (prefix, name, base insight), and detectors file into the one nearest the finding's scope.
+kind:
+  prefix: INSIGHT
+  name: Insight
+  labels:
+    - { name: detector, type: text, title: Detector }
+    - { name: subject, type: text, title: About }
+    - { name: severity, type: choice, title: Severity, choices: [high, medium, low] }
+    - { name: fingerprint, type: text, title: Facts }
+  lifecycle: lifecycle
+views:
+  - id: lifecycle
+    kind: lifecycle
+    title: How an insight moves
+    question: How does an insight end?
+    direction: down
+    states:
+      - { id: open, text: Open, class: not-started, description: "Raised, and nothing is done about it yet" }
+      - { id: acted, text: Acted on, class: done, description: "It became an item, a risk, a proposal, or a decision, which it links" }
+      - { id: dismissed, text: Dismissed, class: parked, description: "Its owner gave a reason to do nothing; the same facts never raise it again" }
+    moves:
+      - { from: open, to: acted, label: act, who: [proof] }
+      - { from: open, to: dismissed, label: dismiss, who: [owner], needs: [note] }

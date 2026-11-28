@@ -1,0 +1,127 @@
+/**
+ * Detectors (VAN-3032). A detector is one file under `detectors/`: a pure
+ * function from the facts the hub gathered to the findings it shows, each
+ * about one subject, with its evidence by address, a scope, a severity,
+ * and the facts that make it true. The hub files each finding as an
+ * insight; a dismissed finding of the same detector and subject comes back
+ * only once its fingerprint, a hash of its facts, changes. A detector buckets
+ * a fact that drifts (a count, a ratio) so that only a real change shows.
+ */
+import { sha256 } from '../crypto.ts';
+
+export type Severity = 'high' | 'medium' | 'low';
+
+/** One piece of evidence: what it says, and where to read it. */
+export interface Evidence {
+  readonly line: string;
+  readonly address: string;
+}
+
+export interface Finding {
+  /** What it is about, the same each time for the same thing: an item's key, an owner, a ticket, a scope. */
+  readonly subject: string;
+  /** The scope it serves, whose steward owns it; null for the whole estate. */
+  readonly scope: string | null;
+  readonly title: string;
+  readonly severity: Severity;
+  readonly evidence: readonly Evidence[];
+  /** The facts that make it true; a change to any raises a dismissed finding again. */
+  readonly facts: Readonly<Record<string, string | number>>;
+}
+
+/** An owner's open work against their measured throughput. */
+export interface OwnerLoad {
+  /** `user:<id>` or `team:<id>`. */
+  readonly owner: string;
+  readonly name: string;
+  /** The scope most of their open work serves. */
+  readonly scope: string | null;
+  readonly open: number;
+  /** Items they finished per week, on average over the window. */
+  readonly perWeek: number;
+  /** A few of the open items, by key. */
+  readonly items: readonly string[];
+}
+
+/** An open item that waits on an outside ticket not read closed. */
+export interface TicketWait {
+  readonly item: string;
+  readonly scope: string | null;
+  readonly ticket: string;
+  /** The day the item started waiting on it. */
+  readonly since: string;
+}
+
+/** An agent's runs on one open item that did not end in work: lapsed claims and runs that proved nothing. */
+export interface RunTrouble {
+  readonly item: string;
+  readonly scope: string | null;
+  readonly agent: string;
+  readonly lapsed: number;
+  readonly failed: number;
+}
+
+/** What runs cost in one scope, per week, oldest first; the last week is the one under way. */
+export interface ScopeSpend {
+  readonly scope: string | null;
+  readonly currency: string;
+  /** The day each week starts. */
+  readonly weeks: readonly string[];
+  readonly amounts: readonly number[];
+  /** The items whose runs cost the most in the week under way, most first. */
+  readonly top: readonly { readonly key: string; readonly amount: number }[];
+}
+
+/** A milestone whose forecast says when it lands. */
+export interface MilestoneLate {
+  readonly key: string;
+  readonly scope: string | null;
+  readonly date: string;
+  readonly p85: string;
+}
+
+/** An item under way. */
+export interface QuietItem {
+  readonly key: string;
+  readonly scope: string | null;
+  readonly state: string;
+  /** The day of its last event. */
+  readonly last: string;
+}
+
+/** An edition of a scope's standard the machine gate refused because a line departs with no exception. */
+export interface Departure {
+  /** The scope as `standard/<scope>` names it. */
+  readonly scope: string;
+  readonly version: number;
+  readonly problems: readonly string[];
+}
+
+/** What the detectors read, gathered once per run for one organization. */
+export interface Facts {
+  readonly today: string;
+  readonly owners: readonly OwnerLoad[];
+  readonly ticketWaits: readonly TicketWait[];
+  readonly runs: readonly RunTrouble[];
+  readonly spend: readonly ScopeSpend[];
+  readonly milestones: readonly MilestoneLate[];
+  readonly underWay: readonly QuietItem[];
+  readonly departures: readonly Departure[];
+}
+
+export interface Detector {
+  /** Its name on every insight it raises. */
+  readonly id: string;
+  /** What it finds, in one line. */
+  readonly about: string;
+  detect(facts: Facts): Finding[];
+}
+
+/** A finding's fingerprint: its detector, its subject, and its facts in a fixed order. */
+export async function fingerprint(detector: string, f: Pick<Finding, 'subject' | 'facts'>): Promise<string> {
+  const facts = Object.keys(f.facts).sort().map((k) => `${k}=${f.facts[k]}`).join('\n');
+  return (await sha256(`${detector}\n${f.subject}\n${facts}`)).slice(0, 16);
+}
+
+/** Days from one day to another. */
+export const daysBetween = (from: string, to: string): number => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);

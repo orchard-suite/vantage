@@ -179,6 +179,8 @@ one table per level:
   forecast's 85th percentile passes its date, with its critical path
   (`<KIND>#critical-path`);
 - items no proof has moved in a long time while `now`;
+- open insights on the scope (`<insight kind>#open`), most severe first,
+  and what each would change in the plan;
 - items with no decision where the level's rule needs one;
 - accepted decision records in the program's registry that owe work and
   that no item links (`decision`), newest first: the work a decision

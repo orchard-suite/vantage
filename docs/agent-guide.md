@@ -1575,7 +1575,7 @@ views: []
   document is never a label. A kind's labels and roles add to its base's;
   a label it names again takes the base label's place.
 - `base` is a kind the hub ships (`work-item`, `roadmap-item`,
-  `milestone`, `proposal`, `risk`, or `request`), or another kind's prefix in any workspace you can read.
+  `milestone`, `proposal`, `risk`, `request`, or `insight`), or another kind's prefix in any workspace you can read.
   An estate keeps one kind for many teams this way, and each team adds
   what it needs: `base: SW` takes SW's labels, roles, parts, and
   lifecycle, unless the file draws its own lifecycle. A chain of bases
@@ -2084,6 +2084,63 @@ anyone for an estimate.
 - People see the range on the item and milestone pages, and on the
   Work tab's timeline as a dashed band from the 50th to the 85th
   percentile beside the plan's bar.
+
+### Insights
+
+An insight is a finding from a program's data, with its evidence, that
+ends in an act or a reason. It is an item of a kind built on the shipped
+`insight`, so it has an owner, a scope, notes, a history, and notices
+like any other:
+
+```yaml
+kind: { prefix: PAYI, name: Payments insights, base: insight }
+views: []
+```
+
+- **Detectors raise them.** Each detector is one file in the hub, run
+  after events (once per burst of writes) and again by a nightly net,
+  which reports what it raised that no event did:
+  - `owner-load`: an owner holds more than eight open items and more than
+    eight weeks of work at the rate they finished items;
+  - `ticket-hold`: items have waited more than 14 days on an outside
+    ticket still open;
+  - `run-trouble`: an agent's runs on one item came to nothing three
+    times since it last moved (a claim that lapsed or was let go with no
+    run record, or a run record with no proof);
+  - `spend-rise`: the week under way's run cost on a scope is more than
+    half again the mean of the four weeks before, and more than any of
+    them;
+  - `milestone-late`: a milestone's forecast passes its date (see
+    Forecasts);
+  - `quiet-item`: an item under way has had no event for 14 days;
+  - `standard-departure`: a line departs from another with no exception,
+    so the machine gate refused the scope's edition.
+- **What one holds.** Labels `detector`, `subject` (what it is about),
+  `severity` (high, medium, low), and `fingerprint`, a hash of its
+  facts. Its body lists its evidence by address (`SW-12#history`,
+  `PLANM-2#forecast`, `standard/checkout`) and its facts. Its scope is the
+  finding's, and its owner that scope's steward. A detector files into
+  the insight kind whose workspace serves the scope or the nearest scope
+  above it; with no such kind it raises nothing and says so in its log.
+- **Its owner hears of it** through a notice (`insight`), sent once, when
+  it is raised.
+- **It ends in an act.** Link the item, risk, or proposal it becomes
+  `came-from` it, or link the insight `became` that item or a decision
+  record (`{"rel": "became", "target": "PAY-0012"}`). Either way the hub
+  links the other end and moves it to `acted`, in the same write. Nobody
+  moves it to `acted` by hand. Or its owner dismisses it, with a note that
+  says why: `{"item": "PAYI-4", "move": "dismissed", "note": "..."}`.
+- **Never raised twice.** While one of a detector and subject is open, no
+  second is raised. Once one is dismissed or acted on, the same facts
+  never raise it again; it comes back only when its fingerprint changes.
+  A detector steps a fact that drifts (an open count in fives, a rise as
+  1.5x, 2x, 3x), so a small change does not bring it back.
+- **An agent files one** like any item, `vantage_write` to the kind's
+  prefix with a title, `severity`, `subject`, and the evidence by address
+  in the body; under a standing delegation that is the `file` act.
+- **The program read** lists a scope's open insights, the most severe
+  first, then the oldest; read them as rows with `vantage_outline
+  PAYI#open`.
 
 ### Moving in from another tracker
 

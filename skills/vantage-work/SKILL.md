@@ -107,6 +107,22 @@ A steward may give you a scope or a kind with a policy
 - Approving, accepting a proposal, granting an exception, and accepting
   a decision stay with people under any policy.
 
+## Act on an insight
+
+An insight is what the data shows, addressed to a scope's steward
+(`guide#insights`). Read the open ones: `vantage_outline PAYI#open`.
+
+- Read its evidence by address before you act on it. It is a lead, not a
+  verdict.
+- End it in an act: file the work, the risk, or the proposal it calls for
+  with a `came-from` link to it, or link it `became` the decision record
+  that settles it. The hub moves it to acted. Never move it there
+  yourself.
+- Its owner dismisses one that needs nothing, with the reason. Do not
+  dismiss one your person did not decide on.
+- Found something no detector did? File an insight yourself, with its
+  `severity`, `subject`, and evidence by address.
+
 ## Triage a request
 
 A request is a program's front door (`guide#risks-and-requests`). Under

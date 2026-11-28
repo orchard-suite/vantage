@@ -1,0 +1,106 @@
+/**
+ * The facts the detectors read (VAN-3032), gathered once per run for one
+ * organization: open work per owner against their flow, waits on outside
+ * tickets, agents' runs on open items, run spend per scope and week, the
+ * forecast's milestones, work under way and its last event, and the
+ * editions of standards the machine gate refused for a departure.
+ */
+import type { Db } from '../db/db.ts';
+import { addDays } from '../tracking/due.ts';
+import { dayOf } from '../day.ts';
+import { agentLabels } from '../auth/agents.ts';
+import { TICKET_NOT_CLOSED, parseTicket } from '../tracking/tickets.ts';
+import { flowNow, forecastOf, NOT_WORK } from '../forecast/plan.ts';
+import { ownerNames } from '../forecast/text.ts';
+import { scopeName } from '../standards/model.ts';
+import type { Facts, OwnerLoad, RunTrouble, ScopeSpend } from './detector.ts';
+import { tallyRuns, type RunEvent } from './detectors/run-trouble.ts';
+
+const WORK = `coalesce(k.definition ->> 'root', k.definition ->> 'base', '') <> all(array[${NOT_WORK.map((r) => `'${r}'`).join(', ')}])`;
+const SCOPE = 'coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id))';
+/** How many weeks of spend a detector compares, the week under way last. */
+export const SPEND_WEEKS = 5;
+
+/** The Monday a day's week starts on. */
+export function weekStart(day: string): string {
+  const d = new Date(`${day}T00:00:00Z`).getUTCDay();
+  return addDays(day, -((d + 6) % 7));
+}
+
+async function owners(db: Db, orgId: string, now: Date): Promise<OwnerLoad[]> {
+  const rows = await db.query<{ owner_kind: string; owner_id: string; open: number; scope: string | null; items: string[] }>(
+    `select i.owner_kind, i.owner_id, count(*)::int as open, mode() within group (order by ${SCOPE}) as scope, (array_agg(i.key order by i.created_at))[1:5] as items
+       from items i join item_kinds k on k.id = i.kind_id
+      where i.org_id = $1 and i.class in ('not-started', 'in-progress') and i.owner_id is not null and ${WORK} group by 1, 2`,
+    [orgId],
+  );
+  if (!rows.length) return [];
+  const flow = await flowNow(db, orgId, now);
+  const names = await ownerNames(db, rows.map((r) => `${r.owner_kind}:${r.owner_id}`));
+  return rows.map((r) => {
+    const owner = `${r.owner_kind}:${r.owner_id}`;
+    return { owner, name: names.get(owner) ?? 'a person', scope: r.scope, open: Number(r.open), perWeek: (flow.owner.get(owner)?.done ?? 0) / flow.weeks, items: r.items };
+  });
+}
+
+async function runs(db: Db, orgId: string, now: Date): Promise<RunTrouble[]> {
+  const rows = await db.query<{ item_id: string; key: string; scope: string | null; type: RunEvent['type']; at: Date; agent: string | null; claim_agent: string | null; run: string | null; until: string | null; proof: number | null }>(
+    `select i.id as item_id, i.key, ${SCOPE} as scope, e.type, e.at, e.agent_id as agent, e.data ->> 'agentId' as claim_agent, e.data ->> 'run' as run, e.data ->> 'until' as until, jsonb_array_length(e.data -> 'run' -> 'proof') as proof
+       from item_events e join items i on i.id = e.item_id
+      where e.org_id = $1 and i.class in ('not-started', 'in-progress') and e.type in ('claimed', 'ran', 'released', 'moved') and e.at > $2
+        and exists (select 1 from item_events c where c.item_id = i.id and c.type = 'claimed' and c.data ->> 'agentId' is not null)
+      order by i.id, e.position`,
+    [orgId, new Date(now.getTime() - 30 * 86_400_000)],
+  );
+  const byItem = new Map<string, { key: string; scope: string | null; events: RunEvent[] }>();
+  for (const r of rows) {
+    const x = byItem.get(r.item_id) ?? byItem.set(r.item_id, { key: r.key, scope: r.scope, events: [] }).get(r.item_id)!;
+    x.events.push({ type: r.type, at: new Date(r.at).toISOString(), agent: r.type === 'claimed' ? r.claim_agent : r.agent, ...(r.run && r.type === 'claimed' ? { run: r.run } : {}), ...(r.until ? { until: r.until } : {}), ...(r.type === 'ran' ? { proof: Number(r.proof ?? 0) } : {}) });
+  }
+  const out: { item: string; scope: string | null; agentId: string; lapsed: number; failed: number }[] = [];
+  for (const x of byItem.values()) for (const [agentId, t] of tallyRuns(x.events, now.toISOString())) out.push({ item: x.key, scope: x.scope, agentId, ...t });
+  const labels = await agentLabels(db, out.map((o) => o.agentId));
+  return out.map(({ agentId, ...o }) => ({ ...o, agent: labels.get(agentId) ?? 'an agent' }));
+}
+
+async function spend(db: Db, orgId: string, today: string): Promise<ScopeSpend[]> {
+  const weeks = Array.from({ length: SPEND_WEEKS }, (_, i) => addDays(weekStart(today), -7 * (SPEND_WEEKS - 1 - i)));
+  const rows = await db.query<{ key: string; scope: string | null; at: Date; amount: string; currency: string }>(
+    `select i.key, ${SCOPE} as scope, e.at, e.data -> 'run' -> 'cost' ->> 'amount' as amount, e.data -> 'run' -> 'cost' ->> 'currency' as currency
+       from item_events e join items i on i.id = e.item_id where e.org_id = $1 and e.type = 'ran' and e.data -> 'run' ? 'cost' and e.at >= $2`,
+    [orgId, new Date(`${weeks[0]}T00:00:00Z`)],
+  );
+  const out = new Map<string, { scope: string | null; currency: string; amounts: number[]; top: Map<string, number> }>();
+  for (const r of rows) {
+    const week = weeks.indexOf(weekStart(dayOf(r.at)));
+    if (week < 0) continue;
+    const k = `${r.scope ?? ''}\n${r.currency}`;
+    const s = out.get(k) ?? out.set(k, { scope: r.scope, currency: r.currency, amounts: weeks.map(() => 0), top: new Map() }).get(k)!;
+    s.amounts[week]! += Number(r.amount);
+    if (week === weeks.length - 1) s.top.set(r.key, (s.top.get(r.key) ?? 0) + Number(r.amount));
+  }
+  return [...out.values()].map((s) => ({ scope: s.scope, currency: s.currency, weeks, amounts: s.amounts, top: [...s.top].sort((a, b) => b[1] - a[1]).map(([key, amount]) => ({ key, amount })) }));
+}
+
+/** Everything the detectors read, for one organization now. */
+export async function gatherFacts(db: Db, orgId: string, now = new Date()): Promise<Facts> {
+  const today = dayOf(now);
+  const forecast = await forecastOf(db, orgId, now);
+  const ids = Object.keys(forecast.milestones);
+  const scopes = ids.length ? new Map((await db.query<{ id: string; scope: string | null }>(`select i.id, ${SCOPE} as scope from items i where i.id = any($1::text[])`, [ids])).map((r) => [r.id, r.scope])) : new Map<string, string | null>();
+  const milestones = Object.entries(forecast.milestones).flatMap(([id, m]) => (m.date && m.p85 ? [{ key: m.key, scope: scopes.get(id) ?? null, date: m.date, p85: m.p85 }] : []));
+  const ticketWaits = (
+    await db.query<{ key: string; scope: string | null; target: string; since: Date }>(
+      `select i.key, ${SCOPE} as scope, l.target, (select max(e.at) from item_events e where e.item_id = l.item_id and e.type = 'linked' and e.data ->> 'rel' = l.rel and e.data ->> 'target' = l.target) as since
+         from item_links l join items i on i.id = l.item_id where i.org_id = $1 and l.rel = 'waits-on' and l.target like 'ticket:%' and i.class in ('not-started', 'in-progress') and ${TICKET_NOT_CLOSED}`,
+      [orgId],
+    )
+  ).map((r) => ({ item: r.key, scope: r.scope, ticket: parseTicket(r.target)?.key ?? r.target, since: dayOf(r.since ?? now) }));
+  const underWay = (
+    await db.query<{ key: string; scope: string | null; state: string; updated_at: Date }>(`select i.key, ${SCOPE} as scope, i.state, i.updated_at from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and i.class = 'in-progress' and ${WORK} order by i.key`, [orgId])
+  ).map((r) => ({ key: r.key, scope: r.scope, state: r.state, last: dayOf(r.updated_at) }));
+  const departures = (await db.query<{ scope: string; version: number; problems: string[] }>("select scope, version, problems from standard_editions where org_id = $1 and state = 'refused'", [orgId]))
+    .map((r) => ({ scope: scopeName(r.scope), version: Number(r.version), problems: r.problems.filter((x) => x.includes('departs from')) }))
+    .filter((d) => d.problems.length);
+  return { today, owners: await owners(db, orgId, now), ticketWaits, runs: await runs(db, orgId, now), spend: await spend(db, orgId, today), milestones, underWay, departures };
+}

@@ -14,9 +14,11 @@ import { documentAt, workspaceAt } from '../text/things.ts';
 import { ITEM_KEY, OWNER_KEY, findItem, type Found } from './access.ts';
 import type { LinkRel } from './state.ts';
 import { isMilestone } from './milestone.ts';
+import { prefixTaken } from './kinds.ts';
 import { isRisk } from './risk.ts';
 import { commitText, isCommitTarget } from './commit-target.ts';
 import { isTicketTarget, ticketTarget } from './tickets.ts';
+import { isInsight, RECORD_TARGET } from '../insights/insight.ts';
 
 /** The relations that name another item: where it came from, what it is part of or waits on, the milestone it works toward, an item it relates to or duplicates, and for a risk, what it threatens. */
 export const ITEM_RELS: readonly LinkRel[] = ['came-from', 'part-of', 'waits-on', 'toward', 'relates', 'duplicates', 'threatens'];
@@ -27,9 +29,15 @@ const INCIDENT = /^incident:[\w.-]{1,100}$/;
 /** The form a link target is kept in, from the words a caller gave. */
 export async function linkTarget(ctx: AppContext, p: Principal, f: Found, rel: LinkRel, target: string): Promise<string> {
   const t = target.trim();
-  if ((rel === 'threatens' || rel === 'became') && !isRisk(f.kind.definition)) throw badRequest(`${rel} links a risk to what it ${rel === 'threatens' ? 'threatens' : 'became'}; ${f.item.key} is not a risk (a kind built on base: risk)`);
+  if (rel === 'threatens' && !isRisk(f.kind.definition)) throw badRequest(`threatens links a risk to what it threatens; ${f.item.key} is not a risk (a kind built on base: risk)`);
+  if (rel === 'became' && !isRisk(f.kind.definition) && !isInsight(f.kind.definition)) throw badRequest(`became links a risk or an insight to what it became; ${f.item.key} is neither (a kind built on base: risk or base: insight)`);
   if (rel === 'became') {
-    if (INCIDENT.test(t)) return t;
+    if (INCIDENT.test(t) && isRisk(f.kind.definition)) return t;
+    // An insight may become a decision (VAN-3032), kept by the record's id.
+    if (isInsight(f.kind.definition) && (await prefixTaken(ctx.db, p.orgId, t.slice(0, Math.max(0, t.lastIndexOf('-'))))) === 'registry') {
+      const { row } = await requireDecision(ctx, p, t, 'viewer');
+      return `record:${row.id}`;
+    }
     const other = await findItem(ctx, p, t);
     if (other.item.id === f.item.id) throw badRequest(`${f.item.key} cannot become itself`);
     return other.item.id;
@@ -67,6 +75,8 @@ export async function linkTarget(ctx: AppContext, p: Principal, f: Found, rel: L
 export async function linkText(ctx: AppContext, rel: LinkRel, target: string): Promise<string> {
   if (isCommitTarget(target)) return commitText(target);
   if (INCIDENT.test(target)) return target;
+  const record = RECORD_TARGET.exec(target);
+  if (record) return linkText(ctx, 'decision', record[1]!);
   if (target.startsWith('ticket:')) {
     const [, sourceId, id] = target.split(':');
     const s = await maybe<{ ws: string; slug: string }>(ctx.db, 'select w.slug as ws, s.slug from sources s join workspaces w on w.id = s.workspace_id where s.id = $1', [sourceId]);

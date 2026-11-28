@@ -25,6 +25,7 @@ import { DELEGATIONS } from './standing.ts';
 import { isProposal, proposalView, type ProposalView } from './proposal.ts';
 import { exposureOf, exposureText, isRisk } from './risk.ts';
 import { cardForecast } from '../forecast/read.ts';
+import { isInsight } from '../insights/insight.ts';
 
 export interface Card {
   readonly key: string;
@@ -140,7 +141,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found): Promise<C
     moves: openMoves(def, item, f.caller, members).map(moveText),
     version: item.position,
     hasBody: !def.owner,
-    ...(isWorked(def) ? { proof: proofText(await readProof(ctx.db, item)) } : {}),
+    ...(isWorked(def) && !isInsight(def) ? { proof: proofText(await readProof(ctx.db, item)) } : {}),
     ...(item.claim && Date.parse(item.claim.until) > Date.now() ? { claim: await claimText(ctx, item.claim) } : {}),
     runs: item.runs,
     ...(span ? { span } : {}),

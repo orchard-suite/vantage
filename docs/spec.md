@@ -1223,6 +1223,20 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   `<key>#forecast`, `<KIND>#flow`, and `<KIND>#critical-path`; the
   proposal diff reads them before and after; the item page and the
   timeline show the range (VAN-3030).
+- **Insights.** A shipped kind, `insight` (VAN-3032): a finding with its
+  evidence by address, a scope, an owner (the scope's steward), a
+  severity, and a fingerprint of its facts. Detectors are plugin files in
+  `packages/hub/src/insights/detectors/`, each a pure function from the
+  facts the hub gathers (owner load against flow, waits on outside
+  tickets, agents' runs, run spend per scope and week, the forecast's
+  milestones, work under way, refused standard editions) with fixture
+  tests. They run after events, once per burst, and nightly as a net that
+  reports what no event raised. A finding is filed in the insight kind
+  nearest its scope and its owner is told. It ends acted on once an item
+  links `came-from` it or it links `became` to an item or a record (the
+  hub links the other end), or dismissed with a note; the same facts
+  never raise it again. `openInsights` lists a scope's open ones for the
+  program read.
 - **My work.** A person's own page at `/work`, in the sidebar of every
   page: what waits on them (a review, a question for the owner, a move a
   role of theirs names, less an approval of their own ask and a review of
@@ -1266,8 +1280,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
 - **Catalog.** The hub pushes an inventory of its workspaces, members,
   documents, and items to the estate's catalog. The catalog lists them;
   the hub stays their home.
-- **Not in the hub.** A module's fields, layouts, and exports; notices to
-  people about work; anything that runs because an item moved.
+- **Not in the hub.** A module's fields, layouts, and exports. What runs
+  because an item moved is the hub's own and nothing else: worked state,
+  notices, forecasts, and detectors.
 
 ### Docs that stay true
 

@@ -1,0 +1,28 @@
+/**
+ * Running the detectors (VAN-3032). A write that lands an event queues a
+ * run for its organization (queue.ts); the nightly net runs them again and reports what it raised that no
+ * event did, which is what only time can show (a quiet item, a ticket held
+ * too long) or a run the events missed.
+ */
+import type { AppContext } from '../context.ts';
+import { DETECTORS } from './detectors/index.ts';
+import type { Detector } from './detector.ts';
+import { gatherFacts } from './facts.ts';
+import { raiseFindings } from './raise.ts';
+
+export type RunBy = 'event' | 'net';
+
+/** Runs every detector over the organization's facts now and raises what they find. */
+export async function runDetectors(ctx: AppContext, orgId: string, by: RunBy, detectors: readonly Detector[] = DETECTORS, now = new Date()): Promise<{ findings: number; raised: string[] }> {
+  const facts = await gatherFacts(ctx.db, orgId, now);
+  let findings = 0;
+  const raised: string[] = [];
+  for (const d of detectors) {
+    const found = d.detect(facts);
+    findings += found.length;
+    raised.push(...(await raiseFindings(ctx, orgId, d, found, by, now)));
+  }
+  if (by === 'net' && raised.length) ctx.log.warn('insights.net.found', { orgId, raised, note: 'raised by the nightly net, not after an event' });
+  ctx.log.info('insights.run', { orgId, by, findings, raised: raised.length });
+  return { findings, raised };
+}

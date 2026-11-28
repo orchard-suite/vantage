@@ -2,7 +2,7 @@
  * The cron matcher: once per minute, every worker asks which publications,
  * workspace reviews, and pool connectors are due and enqueues them, with the
  * daily due pass and the sweep for lapsed claims that tell people about
- * their items (VAN-6001); the
+ * their items (VAN-6001), and the nightly net of the detectors (VAN-3032); the
  * shared runner pool, outside the hub, runs the connectors. The job
  * table's schedule key makes the second worker's enqueue a no-op, so one
  * due minute is one job however many pods are running.
@@ -51,6 +51,10 @@ export async function scheduleDue(ctx: AppContext, at: Date): Promise<ScheduleOu
     log.info('schedule.publication', { publicationId: p.id, jobId: id ?? null, duplicate: !id });
   }
   if (cronMatches(parseCron(ctx.config.REVIEW_CRON), at)) {
+    // The nightly net runs the detectors for each organization (VAN-3032) and reports what no event raised.
+    for (const o of await ctx.db.query<{ id: string }>('select id from orgs')) {
+      if (await enqueue(ctx.db, { orgId: o.id, kind: 'insights', payload: { by: 'net' }, scheduleKey: `insights-net:${o.id}:${dayOf(at)}` })) notices++;
+    }
     const workspaces = await ctx.db.query<{ id: string; org_id: string }>('select id, org_id from workspaces where disabled_at is null');
     for (const w of workspaces) {
       const id = await enqueue(ctx.db, { orgId: w.org_id, kind: 'review', payload: { workspaceId: w.id }, scheduleKey: `review:${w.id}:${minute}` });
