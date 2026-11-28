@@ -4,7 +4,8 @@
  */
 import { loadModelFromFile, loadModelFromText, documentJsonSchema, pictureViews, type Diagnostic, type DocumentTransform, type Model, type ResolvedDeckView, type ResolvedRoadmapView, type RoadmapLook } from '@vantage/model';
 import { exploreLayouts, layoutRoadmap, layoutView, type Layout, type QualityMetrics, type RoadmapData } from '@vantage/layout';
-import { contactSheet, deckSheet, drawDeck, drawRoadmap, renderSvg, renderPng, buildBundle, standaloneHtml, fontCss, FileAssetSource, FileIconSource, modelResources, resourceDiagnostics, type DeckResources, type IconSource, type Resources, type TitleBlock } from '@vantage/render';
+import { contactSheet, deckSheet, drawDeck, drawRoadmap, renderSvg, renderPng, buildBundle, standaloneHtml, fontCss, FileAssetSource, FileIconSource, modelResources, resourceDiagnostics, slideFiles, type DeckResources, type IconSource, type Resources, type SlideSource, type TitleBlock } from '@vantage/render';
+import { drawHtmlSync, findChrome } from '@vantage/renderer';
 import { renderDrawio, renderPdf, renderPptx, renderSlidesPdf, renderVsdx, type Orientation, type PageSize } from '@vantage/export';
 
 export type Theme = 'light' | 'dark' | 'print' | 'colorblind';
@@ -48,8 +49,37 @@ export function defaultIcons(): IconSource {
 }
 
 /** Icons and pictures for a model on this machine: its own icons and files from disk, then the shipped packs. */
-export function resourcesFor(model: Model): Required<Resources> {
-  return modelResources(model, defaultIcons(), new FileAssetSource());
+export function resourcesFor(model: Model): Required<Resources> & DeckResources {
+  return { ...modelResources(model, defaultIcons(), new FileAssetSource()), slides: localSlides() };
+}
+
+/**
+ * HTML slides on a disk, drawn by the Chromium on this machine as they are
+ * needed (VAN-3033). With none, an HTML slide shows as an empty frame, as
+ * it does in a hub with no renderer.
+ */
+function localSlides(): SlideSource {
+  const chrome = findChrome();
+  const drawn = new Map<string, Uint8Array | undefined>();
+  const disk = new FileAssetSource();
+  return {
+    get(path) {
+      if (!chrome) return undefined;
+      if (!drawn.has(path)) {
+        const html = disk.read(path);
+        // Paths go to the renderer from the root, so a slide's ../style/deck.css resolves as it does on the disk.
+        const at = path.replace(/^\/+/, '');
+        const read = (p: string): Uint8Array | undefined => disk.read(`/${p}`);
+        try {
+          const files = Object.fromEntries(html ? slideFiles(at, read).flatMap((p) => { const b = read(p); return b ? [[p, b] as const] : []; }) : []);
+          drawn.set(path, html ? drawHtmlSync({ html: new TextDecoder().decode(html), path: at, files, width: 1920, height: 1080, scale: 2 }, chrome) : undefined);
+        } catch {
+          drawn.set(path, undefined);
+        }
+      }
+      return drawn.get(path);
+    },
+  };
 }
 
 export function load(src: Source): { model?: Model; diagnostics: readonly Diagnostic[] } {

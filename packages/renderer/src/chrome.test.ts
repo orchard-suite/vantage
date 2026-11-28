@@ -1,0 +1,27 @@
+import { describe, expect, test } from 'bun:test';
+import { drawHtml, findChrome } from './chrome.ts';
+import { slideOf } from './server.ts';
+
+const chrome = findChrome();
+
+/** A PNG's width and height from its header. */
+function size(png: Uint8Array): [number, number] {
+  const v = new DataView(png.buffer, png.byteOffset);
+  return [v.getUint32(16), v.getUint32(20)];
+}
+
+describe('the slide renderer', () => {
+  test('a request names its slide, its files as base64, and its size, within bounds', () => {
+    expect(slideOf({})).toBe('html is required');
+    const s = slideOf({ html: '<p>x</p>', files: { 'a.css': Buffer.from('p{}').toString('base64') }, width: 99999 });
+    expect(typeof s).toBe('object');
+    if (typeof s === 'object') expect([s.width, s.height, s.scale, new TextDecoder().decode(s.files['a.css'])]).toEqual([1920, 1080, 2, 'p{}']);
+  });
+
+  test.skipIf(!chrome)('draws a slide and the files it names at twice its size, reaching nothing outside its folder', async () => {
+    const dot = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="red"/></svg>');
+    const html = '<!doctype html><link rel="stylesheet" href="../style/slide.css"><body><h1>A garden</h1><img src="../art/dot.svg" width="200"><img src="https://example.com/x.png"><script>document.body.innerHTML = "scripted"</script></body>';
+    const png = await drawHtml({ html, path: 'slides/garden.html', files: { 'style/slide.css': new TextEncoder().encode('body{margin:0;background:#123}h1{color:#fff;font:96px serif}'), 'art/dot.svg': new Uint8Array(dot), '../escape.txt': new Uint8Array([1]) }, width: 1920, height: 1080, scale: 2 }, chrome!);
+    expect(size(png)).toEqual([3840, 2160]);
+  }, 30_000);
+});

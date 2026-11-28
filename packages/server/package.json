@@ -15,6 +15,7 @@
     "@vantage/model": "workspace:*",
     "@vantage/publish": "workspace:*",
     "@vantage/render": "workspace:*",
+    "@vantage/renderer": "workspace:*",
     "hono": "^4.13.14"
   }
 }

@@ -19,7 +19,7 @@ describe('a style draft in the builder', () => {
     // Eleven layouts, each captioned, on one sheet in the draft's face.
     expect([...p.sample.matchAll(/>\d+\. ([a-z]+)</g)].map((m) => m[1])).toEqual(['cover', 'section', 'statement', 'bullets', 'columns', 'view', 'picture', 'stats', 'chart', 'table', 'quote']);
     expect(p.sample.includes('font-family:"Lato"')).toBe(true);
-    expect(p.decks[0]).toMatchObject({ address: 'shop', slides: 12, problems: [] });
+    expect(p.decks[0]).toMatchObject({ address: 'shop', slides: 13, problems: [] });
     expect(p.decks[0]!.sheet.startsWith('<svg')).toBe(true);
   });
 

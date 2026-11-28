@@ -146,6 +146,8 @@ export const ConfigSchema = z
     AI_DAILY_TOKENS: int(1, 1_000_000),
     /** Dispatch's API base (https://dispatch-api.example.org); with DISPATCH_TOKEN, notifications are delivered through it. Without both they are stored only. */
     DISPATCH_URL: z.url().transform((u) => u.replace(/\/$/, '')).optional(),
+    /** The slide renderer beside the hub, which draws a deck's HTML slides (VAN-3033); absent, an HTML slide shows as an empty frame. */
+    SLIDE_RENDERER_URL: z.url().transform((u) => u.replace(/\/$/, '')).optional(),
     /** A token the Dispatch desk issued; its name is the producer Dispatch shows. */
     DISPATCH_TOKEN: z.string().min(1).optional(),
     /** The estate's broker (VAN-6002): azure-service-bus or http. With it, every item, proposal, insight, delegation, and status edition event goes onto it through the outbox. Unset, nothing is kept for one. */

@@ -9,6 +9,7 @@ const LEAD =
 const REST = [
   'The language and the rules are at the address guide: outline it, read the topic the task needs. A refusal names its topic.',
   'Before you say how a system or standard works, vantage_find it here. When a decision changes it, patch the smallest part now wrong.',
+  'Make slides and presentations here as decks, in place of PowerPoint (guide#deck-slides).',
   'Save what a person asked for before you answer (vantage_write to ~ is their own workspace) and answer with the link, as [Name](url).',
   'Comments, history, connectors, publishing, and record moves are listed by vantage_tool.',
 ];

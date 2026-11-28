@@ -1,5 +1,6 @@
 /**
- * The pages of a document: the Markdown files its doc views read. A save
+ * The pages of a document: the Markdown files its doc views and decks
+ * read, and the HTML and CSS of a deck's drawn slides (VAN-3033). A save
  * brings pages as text. When the head moved since the version the caller
  * read, a page both sides changed is merged line by line, the way the YAML
  * is, so a person's edit and an agent's rewrite of other lines both land;
@@ -12,7 +13,8 @@ import { assetKey, storeAssets, type Attachment } from './assets.ts';
 import { mergeText, unifiedDiff } from './merge.ts';
 import type { VersionRow } from './repo.ts';
 
-const PAGE = /\.md$/i;
+/** A text file an author edits a line at a time: Markdown, or a slide's HTML or stylesheet. */
+const PAGE = /\.(md|html?|css)$/i;
 
 /** The line a page read starts with, naming the version it came from; never part of the page. */
 const PAGE_HEADER = /^<!-- version: \S+ page: \S+ -->\r?\n/;
@@ -39,7 +41,7 @@ export type FileMerge = (state: { readonly base: VersionRow | undefined; readonl
 export function pageFiles(pages: Readonly<Record<string, string>> | undefined): Record<string, Uint8Array> {
   const out: Record<string, Uint8Array> = {};
   for (const [path, text] of Object.entries(pages ?? {})) {
-    if (!PAGE.test(path)) throw badRequest(`${path} is not a page; a page is a .md file`);
+    if (!PAGE.test(path)) throw badRequest(`${path} is not a page; a page is a .md file, or a slide's .html or .css`);
     out[path] = new TextEncoder().encode(withoutPageHeader(text));
   }
   return out;

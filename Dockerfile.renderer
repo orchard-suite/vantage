@@ -1,0 +1,16 @@
+# ghcr.io/orchard-suite/vantage:renderer-<version>: the slide renderer (VAN-3033).
+# Headless Chromium behind a small server that draws a deck's HTML slides to
+# pictures for the hub. It runs apart from the hub because it draws HTML an
+# agent wrote: no secret, no network, and only the hub may call it.
+# Build: docker build --platform linux/amd64 -f Dockerfile.renderer -t ghcr.io/orchard-suite/vantage:renderer .
+FROM --platform=linux/amd64 oven/bun:1.4.4
+# The faces a slide may lean on without shipping its own: metric twins of Arial, Times, and Courier, DejaVu, and Noto for most scripts and emoji.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends chromium fonts-liberation2 fonts-dejavu-core fonts-noto-core fonts-noto-color-emoji \
+ && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY packages/renderer ./packages/renderer
+ENV CHROME_PATH=/usr/bin/chromium PORT=8080 CONCURRENCY=2
+USER bun
+EXPOSE 8080
+CMD ["bun", "packages/renderer/src/server.ts"]

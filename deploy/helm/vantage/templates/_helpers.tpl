@@ -74,6 +74,10 @@ app.kubernetes.io/component: {{ .component }}
   value: {{ . | quote }}
 {{- end }}
 {{- end }}
+{{- if .Values.renderer.enabled }}
+- name: SLIDE_RENDERER_URL
+  value: {{ printf "http://%s-renderer:8080" (include "vantage.fullname" .) | quote }}
+{{- end }}
 {{- with .Values.dispatch.url }}
 - name: DISPATCH_URL
   value: {{ . | quote }}

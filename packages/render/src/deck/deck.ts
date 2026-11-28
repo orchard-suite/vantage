@@ -6,7 +6,8 @@
 import { figureOf, layoutSlide, layoutView, RULES, type SlideFigure, type SlideFrame } from '@vantage/layout';
 import type { Diagnostic, Model, ResolvedDeckView } from '@vantage/model';
 import { renderSvg } from '../render-svg.ts';
-import { assetHref, mimeOf, type DeckResources } from '../hrefs.ts';
+import { assetHref, dataUrl, mimeOf, type DeckResources } from '../hrefs.ts';
+import { isHtmlSlide, slideFiles } from './html.ts';
 import { declaredSize, pngSize } from '../png.ts';
 import { docFileRef, docText } from '../doc-pages.ts';
 import type { Theme, ThemeName } from '../theme.ts';
@@ -64,7 +65,13 @@ export function drawDeck(model: Model, view: ResolvedDeckView, res: DeckResource
     }
     return pictures.get(id);
   };
-  const href = (f: SlideFigure): string | undefined => assetHref(/^https?:/i.test(f.ref) ? f.ref : docFileRef(view, f.ref), res.assets);
+  const href = (f: SlideFigure): string | undefined => {
+    if (isHtmlSlide(f.ref)) {
+      const png = res.slides?.get(docFileRef(view, f.ref));
+      return png ? dataUrl('image/png', png) : undefined;
+    }
+    return assetHref(/^https?:/i.test(f.ref) ? f.ref : docFileRef(view, f.ref), res.assets);
+  };
   const figure: FigureDraw = (f) => {
     if (f.kind === 'view') {
       const p = viewPicture(f.ref);
@@ -144,7 +151,11 @@ export function deckFiles(model: Model, res: DeckResources): string[] {
   for (const v of deckViews(model)) {
     const text = docText(v, res.assets);
     if (text === undefined) continue;
-    for (const f of parseDeck(text, () => undefined).files) out.push(docFileRef(v, f));
+    for (const f of parseDeck(text, () => undefined).files) {
+      out.push(docFileRef(v, f));
+      // An HTML slide keeps the stylesheets, faces, and pictures it names.
+      if (isHtmlSlide(f) && res.assets) out.push(...slideFiles(docFileRef(v, f), (p) => res.assets!.read(p)));
+    }
     for (const d of Object.values(v.data ?? {})) if ('file' in d) out.push(docFileRef(v, d.file));
   }
   return out;
@@ -170,7 +181,7 @@ export function deckDiagnostics(model: Model, res: DeckResources): Diagnostic[] 
     const unknown = [
       ...deck.parsed.nodes.filter((n) => !model.nodes.has(n)).map((n) => `box ${n}`),
       ...deck.parsed.figures.filter((f) => { const k = views.get(f); return k === undefined || k === 'doc' || k === 'deck'; }).map((f) => `view ${f}`),
-      ...deck.parsed.files.filter((f) => !/^https?:/i.test(f) && (!mimeOf(f) || res.assets?.read(docFileRef(v, f)) === undefined)).map((f) => `file ${f}`),
+      ...deck.parsed.files.filter((f) => !/^https?:/i.test(f) && ((!mimeOf(f) && !isHtmlSlide(f)) || res.assets?.read(docFileRef(v, f)) === undefined)).map((f) => `file ${f}`),
     ];
     if (unknown.length) out.push({ severity: 'error', code: 'deck-unknown-target', message: `deck ${v.id} points at what does not exist: ${unknown.join(', ')}`, hint: 'Name a box id, a picture view of this document, or an attached picture (svg, png, jpg, gif, webp)' });
   }

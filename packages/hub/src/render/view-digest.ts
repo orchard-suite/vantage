@@ -30,6 +30,8 @@ export interface DigestContext {
   readonly file?: (path: string) => Uint8Array | undefined;
   /** The rows a deck's data sets read, by `<view>/<set>`. */
   readonly data?: Readonly<Record<string, unknown>>;
+  /** The pictures drawn of the document's HTML slides, by path. */
+  readonly slides?: Readonly<Record<string, Uint8Array>>;
 }
 
 /** One render's digests: each node and relation is written out once, however many views read it. */
@@ -74,6 +76,8 @@ export class ViewDigests {
         if (view.file !== undefined) h.update(this.ctx.file?.(view.file) ?? 'missing');
         for (const [k, rows] of Object.entries(this.ctx.data ?? {})) if (k.startsWith(`${view.id}/`)) h.update(k).update(JSON.stringify(rows));
         for (const d of Object.values(view.data ?? {})) if ('file' in d) h.update(this.ctx.file?.(d.file) ?? 'missing');
+        // An HTML slide's picture arrives from the renderer after its markup: the deck draws again when it does.
+        for (const [path, png] of Object.entries(this.ctx.slides ?? {})) h.update(`${path}:${png.byteLength}`);
         return h.digest('hex');
       case 'roadmap':
         // A roadmap stores no picture: the viewer draws it from the hub's items (VAN-3036).

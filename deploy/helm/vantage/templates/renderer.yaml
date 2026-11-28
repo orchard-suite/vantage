@@ -1,0 +1,71 @@
+{{- if .Values.renderer.enabled }}
+{{- $sel := dict "root" . "component" "renderer" }}
+# The slide renderer (VAN-3033): headless Chromium that draws a deck's HTML
+# slides for the hub. It runs apart from the hub because it draws HTML an
+# agent wrote: it mounts no secret, holds no service account token, reaches
+# no network, and answers only the hub's pods.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "vantage.fullname" . }}-renderer
+  labels:
+    {{- include "vantage.labels" . | nindent 4 }}
+    app.kubernetes.io/component: renderer
+spec:
+  replicas: {{ .Values.renderer.replicas }}
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      {{- include "vantage.selector" $sel | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "vantage.selector" $sel | nindent 8 }}
+        app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
+    spec:
+      automountServiceAccountToken: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: renderer
+          image: {{ printf "%s:%s" .Values.image.repository (default (printf "renderer-v%s" .Chart.AppVersion) .Values.renderer.tag) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - { name: CONCURRENCY, value: {{ .Values.renderer.concurrency | quote }} }
+          ports:
+            - { name: http, containerPort: 8080, protocol: TCP }
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 30
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+            readOnlyRootFilesystem: true
+          resources:
+            {{- toYaml .Values.renderer.resources | nindent 12 }}
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        # Each draw writes its slide and Chromium's profile here, and removes them after.
+        - name: tmp
+          emptyDir: { medium: Memory, sizeLimit: {{ .Values.renderer.scratch }} }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "vantage.fullname" . }}-renderer
+  labels:
+    {{- include "vantage.labels" . | nindent 4 }}
+    app.kubernetes.io/component: renderer
+spec:
+  selector:
+    {{- include "vantage.selector" $sel | nindent 4 }}
+  ports:
+    - { name: http, port: 8080, targetPort: http, protocol: TCP }
+{{- end }}

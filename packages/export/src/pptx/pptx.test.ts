@@ -21,18 +21,18 @@ describe('a deck as PowerPoint', () => {
     const files = unzipSync(renderPptx(model, deck, { assets: new FileAssetSource() }));
     const text = (p: string): string => strFromU8(files[p]!);
     const slides = Object.keys(files).filter((f) => /^ppt\/slides\/slide\d+\.xml$/.test(f));
-    expect(slides.length).toBe(12);
+    expect(slides.length).toBe(13);
     expect(text('ppt/slides/slide1.xml')).toContain('<p:ph type="ctrTitle"/>');
-    expect(text('ppt/slides/slide7.xml')).toContain('<p:ph type="title"/>');
-    expect(text('ppt/slides/slide7.xml')).toContain('<a:buChar char="•"/>');
-    expect(text('ppt/slides/_rels/slide7.xml.rels')).toContain('slideLayout4.xml');
+    expect(text('ppt/slides/slide8.xml')).toContain('<p:ph type="title"/>');
+    expect(text('ppt/slides/slide8.xml')).toContain('<a:buChar char="•"/>');
+    expect(text('ppt/slides/_rels/slide8.xml.rels')).toContain('slideLayout4.xml');
     // A chart is native bars, each a shape, and says where its rows came from.
-    expect(text('ppt/slides/slide5.xml').match(/prst="rect"/g)!.length).toBeGreaterThanOrEqual(7);
-    expect(text('ppt/slides/slide5.xml')).toContain('From data/orders-by-day.json');
-    expect(text('ppt/notesSlides/notesSlide3.xml')).toContain('Shoppers buy through the web app.');
-    // The diagram on slide 3 is native shapes, its boxes named.
-    expect(text('ppt/slides/slide3.xml')).toContain('<p:grpSp>');
-    expect(text('ppt/slides/slide3.xml')).toContain('Shoppers');
+    expect(text('ppt/slides/slide6.xml').match(/prst="rect"/g)!.length).toBeGreaterThanOrEqual(7);
+    expect(text('ppt/slides/slide6.xml')).toContain('From data/orders-by-day.json');
+    expect(text('ppt/notesSlides/notesSlide4.xml')).toContain('Shoppers buy through the web app.');
+    // The diagram on slide 4 is native shapes, its boxes named.
+    expect(text('ppt/slides/slide4.xml')).toContain('<p:grpSp>');
+    expect(text('ppt/slides/slide4.xml')).toContain('Shoppers');
   });
 
   test('a numbered list stays numbered: PowerPoint numbers each item from where it starts', () => {
@@ -58,6 +58,6 @@ describe('a deck as PowerPoint', () => {
     const { model, deck } = shop();
     const drawn = drawDeck(model, deck, { assets: new FileAssetSource() })!;
     const pdf = await renderSlidesPdf(drawn.slides.map((s) => s.svg), { title: deck.title, style: drawn.style });
-    expect(pdfPageCount(pdf)).toBe(12);
+    expect(pdfPageCount(pdf)).toBe(13);
   });
 });

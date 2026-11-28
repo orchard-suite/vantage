@@ -583,27 +583,46 @@ holds; a first line `layout: <name>` names it instead.
 | `chart` | a `chart` block: bars or a trend | 12 bars, 24 points, 3 series |
 | `table` | a pipe table, or a `table` block | 10 rows |
 | `quote` | a `>` quote, and the line under it as its source | what fits |
-| `drawn` | one picture you made of the whole slide, named only | one picture, nothing else |
+| `drawn` | one finished slide you made: an HTML file, or a picture; named only | one, nothing else |
 
-A slide you drew yourself, a finished 16:9 picture (svg or png) with its
-own art, type, and words, is `layout: drawn` and that one picture:
+Design a slide the way you would for PowerPoint, with full art and type,
+as **HTML**: one file a slide, 1920 by 1080 CSS pixels, with its
+stylesheets, faces, and pictures beside it. Name it as a `drawn` slide:
 
 ```markdown
 ## A platform is a garden {#garden}
 
 layout: drawn
 
-![A platform is a garden](assets/slides/02-garden.png)
+![A platform is a garden](slides/garden.html)
 
 Notes: What you would say.
 ```
 
-The hub shows it edge to edge exactly as you made it, in the viewer, in
-present mode, and in every export, with no title, frame, logo, or style
-added. It cannot check that its words fit, and a style does not change it.
-Keep its words in the picture and in its notes. Use layouts when the words
-should stay editable and follow a brand style; draw a slide when its
-design is the point.
+The hub draws it in headless Chromium and shows it edge to edge exactly as
+written, in the viewer, in present mode, and in every export, with no
+title, frame, logo, or style added. Change it by patching its HTML like
+any page (`workspace/document/slides/garden.html`), and send its files
+with the write as assets.
+
+- Size the page: `html, body { width: 1920px; height: 1080px; margin: 0 }`.
+- Ship every face as a `.woff2`, `.woff`, `.ttf`, or `.otf` beside the
+  slide and name it in `@font-face`. The renderer has no fonts of your
+  machine, only Liberation, DejaVu, and Noto.
+- A slide loads only its own files: no web address, no font service, no
+  script. Lay it out with CSS alone.
+- A slide may name files anywhere in the document's folder
+  (`../style/deck.css`); share one stylesheet across a deck.
+
+A slide that only exists as a picture (one an image model made, a
+screenshot) is the same `drawn` slide naming the png or svg:
+`![The garden](assets/slides/garden.png)`. Prefer HTML: a picture cannot
+be edited a word at a time.
+
+The hub cannot check a drawn slide's words for fit, and a style does not
+change it. Use layouts when the words should follow a brand style and an
+agent should never think about the look; draw a slide when its design is
+the point.
 
 A paragraph above a view, a picture, or a chart is its caption. A view on
 a slide is its drawing alone; what the view writes under itself (its

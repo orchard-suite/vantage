@@ -52,6 +52,7 @@ malformed value stops the process with the variable named.
 | `DB_POOL` | Default 10 database connections per process, to each of the primary and the read URL |
 | `DRAIN_SECONDS` | Default 5; a stopping web pod answers 503 on `/readyz` this long before it closes |
 | `FARO_URL`, `FARO_API_KEY` | The Grafana Faro collector the hub pages' browser telemetry is relayed to, as `vantage-web`, through `POST /api/telemetry`; the browser never holds the key. Without both, batches are accepted and dropped, counted in `vantage.browser.batches` by outcome. Exported and embedded copies carry no telemetry |
+| `SLIDE_RENDERER_URL` | The slide renderer that draws a deck's HTML slides (see The slide renderer). Unset, an HTML slide shows as an empty frame |
 | `DISPATCH_URL`, `DISPATCH_TOKEN` | Dispatch's API base and a token its desk issued; together they deliver notifications through Dispatch (see Notifications). Unset, notifications are stored only |
 | `BROKER`, `BROKER_CONFIG` | The estate's broker, `azure-service-bus` or `http`, and its settings as JSON; every item, delegation, and status edition event goes onto it (see Events on the broker). Unset, nothing is kept for one |
 | `CATALOG_PUSH` | Where the hub pushes its inventory and its approvals, as JSON (see The catalog's inventory). Unset, it pushes nothing |
@@ -453,6 +454,33 @@ Another workspace that wants the same data adds its own connector, with the
 same name and the same app if it likes; the two never share what they
 observed. A run that fails before it pushes shows on the workspace's
 Connectors tab with its error.
+
+## The slide renderer
+
+A deck's slide may be HTML its author wrote, drawn exactly as written
+(VAN-3033). The hub sends each such slide, with the files it names, to the
+slide renderer: headless Chromium in a pod of its own, from the same image
+package as the hub (`ghcr.io/orchard-suite/vantage:renderer-v<version>`),
+signed the same way. Turn it on with `renderer.enabled: true`; the chart
+then points the hub at it (`SLIDE_RENDERER_URL`).
+
+It runs apart from the hub because it draws HTML an agent wrote. It mounts
+no secret and no service account token, runs as a non-root user on a
+read-only root with a memory-backed scratch folder, and with
+`networkPolicy.enabled` it takes calls only from the hub's web and worker
+pods and reaches nothing at all. Each slide also loads under a policy that
+lets it read only its own files and run no script.
+
+| Value | Default | What it does |
+|---|---|---|
+| `renderer.enabled` | `false` | Off, an HTML slide shows as an empty frame; every other slide draws |
+| `renderer.concurrency` | `2` | Slides one pod draws at once; each Chromium takes about 300 MiB while it draws |
+| `renderer.resources` | 512 MiB request, 1.5 GiB limit | |
+
+The hub keeps each picture by the hash of the slide and its files, so a
+slide is drawn once however often its deck is. A slide takes about one to
+four seconds to draw. The image carries Liberation, DejaVu, and Noto
+faces; a slide that wants its own face ships it beside it.
 
 ## Notifications
 
