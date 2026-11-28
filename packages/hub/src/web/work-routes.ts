@@ -23,17 +23,27 @@ import { bodyOf, cardOf, filesOf, find, history, linksOf, notes } from '../track
 import type { KindRow } from '../tracking/kinds.ts';
 import { DUE_FILTERS, readsDue, type DueFilter } from '../tracking/due.ts';
 import { markersFor } from '../tracking/milestone.ts';
+import { mine } from '../tracking/mine.ts';
+import { personNotifications } from '../notify/notify.ts';
+import { mineBody } from './mine-page.ts';
 import { itemBody, itemUrl, looksOf, WORK_SCRIPT, type WorkLook, type WorkTabModel } from './work-page.ts';
+import { filtersOf, labelFilter } from './work-bulk.ts';
 
 export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonly KindRow[], q: Record<string, string>): Promise<WorkTabModel> {
   const current = kinds.find((k) => k.prefix === q['kind']) ?? kinds[0];
-  if (!current) return { kinds, counts: {}, rows: [], total: 0, look: 'list', author: false, milestones: [] };
+  if (!current) return { kinds, counts: {}, rows: [], total: 0, look: 'list', author: false, milestones: [], filters: {}, scopes: [] };
   const state = current.definition.states.some((s) => s.id === q['state']) ? q['state'] : undefined;
   // A kind that reads due dates can be narrowed to the items overdue or due soon, with a count of each.
   const dated = readsDue(current.definition);
   const due = dated && (DUE_FILTERS as readonly string[]).includes(q['due'] ?? '') ? (q['due'] as DueFilter) : undefined;
   const counts = (await find(ctx, p, { kinds: [current.prefix], countBy: 'state' })).counts ?? {};
-  const page = await find(ctx, p, { kinds: [current.prefix], ...(state ? { state } : {}), ...(due ? { due } : {}), limit: 100 });
+  // Owner, holder, scope, and a label narrow the list as the find verb does for an agent (VAN-3024).
+  // A scope the tree does not have narrows nothing, as a hand-made link may name one.
+  const scopes = (await ctx.dbRead.query<{ id: string }>('select id from scopes where org_id = $1 order by id', [p.orgId])).map((s) => s.id);
+  const wanted = filtersOf(q);
+  const filters = { ...wanted, scope: wanted.scope && scopes.includes(wanted.scope) ? wanted.scope : undefined };
+  const narrowed = { ...(filters.owner ? { owner: filters.owner } : {}), ...(filters.holder ? { holder: filters.holder } : {}), ...(filters.scope ? { scope: filters.scope } : {}), labels: labelFilter(filters) };
+  const page = await find(ctx, p, { kinds: [current.prefix], ...(state ? { state } : {}), ...(due ? { due } : {}), ...narrowed, limit: 100 });
   const dueCounts = dated ? { overdue: (await find(ctx, p, { kinds: [current.prefix], due: 'overdue', limit: 1 })).total, soon: (await find(ctx, p, { kinds: [current.prefix], due: 'soon', limit: 1 })).total } : undefined;
   const looks = looksOf(current);
   const asked = q['look'] as WorkLook | undefined;
@@ -41,11 +51,23 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const look: WorkLook = asked && looks.includes(asked) ? asked : looks.includes('board') ? 'board' : 'list';
   const author = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === current.workspace_id)?.role === 'author';
   const milestones = look === 'timeline' ? await markersFor(ctx, p, current.id) : [];
-  return { kinds, current, counts, rows: page.rows, total: page.total, state, due, ...(dueCounts ? { dueCounts } : {}), look, author, milestones };
+  return { kinds, current, counts, rows: page.rows, total: page.total, state, due, ...(dueCounts ? { dueCounts } : {}), look, author, milestones, filters, scopes };
 }
 
 export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise<HomeUser>, agents: AgentSetup): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
+
+  // A person's own work across every workspace (VAN-3024), and what the hub told them (VAN-6001).
+  app.get('/work', async (c) => {
+    const p = c.get('principal');
+    if (!p) throw unauthorized();
+    const workspaces = await memberWorkspaces(ctx.db, p);
+    const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);
+    const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
+    const csrf = c.get('csrf');
+    const body = mineBody(await mine(ctx, p), await personNotifications(ctx, p.userId, 20));
+    return c.html(appPage({ title: 'My work', nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'work' }, agents, body }));
+  });
 
   app.get('/w/:workspace/work/:key', async (c) => {
     const p = c.get('principal');

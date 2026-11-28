@@ -31,6 +31,7 @@ import { exceptionsOutline } from '../standards/exception-text.ts';
 import { readException } from '../standards/exception-write.ts';
 import { scopeOutline } from '../scopes/profile.ts';
 import { dayOf } from '../day.ts';
+import { mine, mineText } from '../tracking/mine.ts';
 
 const n = (x: number): string => x.toLocaleString('en-US');
 const plural = (count: number, word: string): string => `${n(count)} ${word}${count === 1 ? '' : 's'}`;
@@ -199,6 +200,8 @@ export async function outline(ctx: AppContext, p: Principal, given: Address): Pr
       return fit(await exceptionsOutline(ctx, p), 'vantage_read exceptions/<n>');
     case 'exception':
       return fit((await readException(ctx, p, a.number)).text.split('\n'), `vantage_read exceptions/${a.number}`);
+    case 'mine':
+      return fit(mineText(await mine(ctx, p)).split('\n'), 'GET /api/v1/items?list=mine');
     case 'workspace':
       return workspace(ctx, p, a.workspace);
     case 'document':

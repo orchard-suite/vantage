@@ -18,6 +18,7 @@ import { spanText } from '../tracking/dates.ts';
 import { rollupText } from '../tracking/milestone.ts';
 import { board, duePill, itemUrl, timeline, WORK_VIEWS_CSS } from './work-views.ts';
 import { dueText, type DueFilter } from '../tracking/due.ts';
+import { bulkBar, filterForm, pickBox, WORK_BULK_CSS, type WorkFilters } from './work-bulk.ts';
 
 /** How the tab shows the same items: a list, a board by horizon, or a timeline by promised date. */
 export type WorkLook = 'list' | 'board' | 'timeline';
@@ -38,6 +39,10 @@ export interface WorkTabModel {
   readonly author: boolean;
   /** The milestones the kind's items work toward, for the timeline. */
   readonly milestones: readonly Marker[];
+  /** What the list is narrowed by: owner, holder, scope, a label. */
+  readonly filters: WorkFilters;
+  /** The scope tree's ids, for the scope filter. */
+  readonly scopes: readonly string[];
 }
 
 /** A kind with a horizon label reads as a roadmap: a board by horizon, and a timeline when it has a date label. */
@@ -62,9 +67,10 @@ function tabHref(ws: AccessibleWorkspace, kind: string | undefined, state?: stri
   return `/w/${encodeURIComponent(ws.slug)}?${p.toString()}`;
 }
 
-function rowLink(ws: AccessibleWorkspace, r: Row, stateText: ReadonlyMap<string, string>): string {
+function rowLink(ws: AccessibleWorkspace, r: Row, stateText: ReadonlyMap<string, string>, pick: boolean): string {
   const sub = [r.owner ? `owner ${r.owner}` : 'no owner', r.holders.length ? `held by ${r.holders.join(', ')}` : 'nobody holds it', ...(r.run ? [`working now: ${r.run}`] : []), ...Object.entries(r.labels).filter(([k]) => k !== 'horizon').map(([k, v]) => `${k} ${v}`), ...(r.proofAt ? [`proof ${r.proofAt}`] : [])].join(' · ');
-  return `<a class="dec-row${r.due?.overdue ? ' overdue' : ''}" href="${escapeHtml(itemUrl(ws.slug, r.key))}"><span class="ref">${escapeHtml(r.key)}</span><span class="t"><b>${escapeHtml(r.title)}</b><span>${escapeHtml(sub)}</span></span>${duePill(r)}<span class="pill ${PILL[r.class]}">${escapeHtml(stateText.get(r.state) ?? r.state)}</span><time datetime="${escapeHtml(r.updated)}" title="Last changed">${escapeHtml(r.updated)}</time></a>`;
+  const link = `<a class="dec-row${r.due?.overdue ? ' overdue' : ''}" href="${escapeHtml(itemUrl(ws.slug, r.key))}"><span class="ref">${escapeHtml(r.key)}</span><span class="t"><b>${escapeHtml(r.title)}</b><span>${escapeHtml(sub)}</span></span>${duePill(r)}<span class="pill ${PILL[r.class]}">${escapeHtml(stateText.get(r.state) ?? r.state)}</span><time datetime="${escapeHtml(r.updated)}" title="Last changed">${escapeHtml(r.updated)}</time></a>`;
+  return pick ? `<div class="sel-row">${pickBox(r.key)}${link}</div>` : link;
 }
 
 export function workTab(ws: AccessibleWorkspace, m: WorkTabModel): string {
@@ -80,11 +86,12 @@ export function workTab(ws: AccessibleWorkspace, m: WorkTabModel): string {
   const looks = looksOf(cur);
   const lookNames: Record<WorkLook, string> = { list: 'List', board: 'Board', timeline: 'Timeline' };
   const lookBar = looks.length > 1 ? `<div class="reg-filters" role="group" aria-label="Show as">${looks.map((l) => chip(tabHref(ws, cur.prefix, m.state, l, m.due), lookNames[l], undefined, m.look === l)).join('')}</div>` : '';
-  const bar = `<div class="reg-bar">${kinds}<div class="reg-filters" role="group" aria-label="Filter by state">${chip(tabHref(ws, cur.prefix, undefined, m.look, m.due), 'All', all, !m.state)}${states.join('')}</div>${dueBar}${lookBar}</div>`;
+  const narrow = filterForm(ws, cur, m.filters, { state: m.state, look: m.look === 'list' ? undefined : m.look, due: m.due }, m.scopes);
+  const bar = `<div class="reg-bar">${kinds}<div class="reg-filters" role="group" aria-label="Filter by state">${chip(tabHref(ws, cur.prefix, undefined, m.look, m.due), 'All', all, !m.state)}${states.join('')}</div>${dueBar}${lookBar}</div>${narrow}${m.author ? bulkBar(cur) : ''}`;
   const stateText = new Map(cur.definition.states.map((s) => [s.id, s.text]));
   const more = m.total > m.rows.length ? `<p class="none-here">${m.total - m.rows.length} more; pick a state to narrow the list.</p>` : '';
   if (!m.rows.length) return `<section aria-labelledby="t-head">${intro}${bar}<p class="none-here">${all ? (m.due ? `No item here is ${m.due === 'overdue' ? 'overdue' : 'due soon'}.` : 'No item is in this state.') : `<b>${escapeHtml(cur.prefix)} has no items yet.</b> Agents make one with <code>vantage_write</code> to <code>${escapeHtml(cur.prefix)}</code>.`}</p></section>`;
-  const body = m.look === 'board' && looks.includes('board') ? board(ws, cur, m.rows, stateText, m.author) : m.look === 'timeline' && looks.includes('timeline') ? timeline(ws, cur, m.rows, stateText, m.milestones) : `<div class="rows">${m.rows.map((r) => rowLink(ws, r, stateText)).join('')}</div>`;
+  const body = m.look === 'board' && looks.includes('board') ? board(ws, cur, m.rows, stateText, m.author) : m.look === 'timeline' && looks.includes('timeline') ? timeline(ws, cur, m.rows, stateText, m.milestones) : `<div class="rows">${m.rows.map((r) => rowLink(ws, r, stateText, m.author)).join('')}</div>`;
   return `<section aria-labelledby="t-head">${intro}${bar}${body}${more}</section>`;
 }
 
@@ -167,7 +174,7 @@ export const WORK_SCRIPT = `
 })();
 `;
 
-export const WORK_CSS = `${WORK_VIEWS_CSS}
+export const WORK_CSS = `${WORK_VIEWS_CSS}${WORK_BULK_CSS}
 .work-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .work-move{display:flex;gap:6px;align-items:center}
 .work-move .field{height:30px;min-width:220px}

@@ -175,6 +175,14 @@ export interface FindQuery {
   readonly scope?: string;
   /** Only items delegated to agents, or only items nobody delegated. */
   readonly delegated?: boolean;
+  /** `me`, or a person's email: the items they watch. */
+  readonly watcher?: string;
+  /** `me`, or a person's email: the items an agent of theirs works now, under a live claim. */
+  readonly working?: string;
+  /** Only items not done and not parked. */
+  readonly open?: boolean;
+  /** Only these items, by key. */
+  readonly keys?: readonly string[];
   readonly labels?: Readonly<Record<string, string>>;
   readonly parent?: string;
   /** Words in the title, the labels, or the body. */
@@ -192,6 +200,8 @@ export interface Row {
   readonly title: string;
   readonly state: string;
   readonly class: ItemState['class'];
+  /** The slug of the workspace that holds it, for a link to its page. */
+  readonly workspace: string;
   readonly holders: readonly string[];
   /** Who answers for it. */
   readonly owner?: string;
@@ -221,12 +231,13 @@ export async function find(ctx: AppContext, p: Principal, q: FindQuery, r?: Reac
   if (q.kinds?.length) add((n) => `k.prefix = any($${n}::text[])`, q.kinds.map((k) => k.toUpperCase()));
   if (q.state) add((n) => `i.state = $${n}`, q.state);
   if (q.class) add((n) => `i.class = $${n}`, q.class);
-  for (const [field, who] of [['holders', q.holder], ['asker_id', q.asker]] as const) {
-    if (!who) continue;
-    const id = who === 'me' ? p.userId : (await maybe<{ id: string }>(ctx.db, 'select id from users where org_id = $1 and lower(email) = lower($2)', [p.orgId, who]))?.id ?? '-';
-    if (field === 'holders') add((n) => `i.holders ? $${n}`, id);
-    else add((n) => `i.asker_id = $${n}`, id);
-  }
+  const person = async (who: string): Promise<string> => (who === 'me' ? p.userId : (await maybe<{ id: string }>(ctx.db, 'select id from users where org_id = $1 and lower(email) = lower($2)', [p.orgId, who]))?.id ?? '-');
+  if (q.holder) add((n) => `i.holders ? $${n}`, await person(q.holder));
+  if (q.asker) add((n) => `i.asker_id = $${n}`, await person(q.asker));
+  if (q.watcher) add((n) => `i.watchers ? $${n}`, await person(q.watcher));
+  if (q.working) add((n) => `(i.claim_user = $${n} and i.claim_agent is not null and i.claim_until > now())`, await person(q.working));
+  if (q.open) where.push("i.class not in ('done', 'parked')");
+  if (q.keys) add((n) => `i.key = any($${n}::text[])`, [...q.keys]);
   if (q.owner) {
     const o = await ownerOf(ctx.db, p, q.owner).catch(() => undefined);
     add((n) => `i.owner_kind = $${n}`, o?.kind ?? '-');
@@ -269,8 +280,8 @@ export async function find(ctx: AppContext, p: Principal, q: FindQuery, r?: Reac
   }
   const limit = Math.min(Math.max(1, q.limit ?? 20), FIND_LIMIT);
   const order = await orderOf(ctx, p, q, params);
-  const rows = await ctx.dbRead.query<{ key: string; title: string; state: string; class: ItemState['class']; holders: string[]; owner_kind: 'user' | 'team' | null; owner_id: string | null; claim_user: string | null; claim_agent: string | null; claim_until: Date | null; labels: Record<string, LabelValue>; updated_at: Date; proof_at: Date | null; span: Span | null; root: string | null }>(
-    `select i.key, i.title, i.state, i.class, i.holders, i.owner_kind, i.owner_id, i.labels, i.updated_at, coalesce(k.definition ->> 'root', k.definition ->> 'base') as root,
+  const rows = await ctx.dbRead.query<{ key: string; title: string; state: string; class: ItemState['class']; holders: string[]; owner_kind: 'user' | 'team' | null; owner_id: string | null; claim_user: string | null; claim_agent: string | null; claim_until: Date | null; labels: Record<string, LabelValue>; updated_at: Date; proof_at: Date | null; span: Span | null; root: string | null; workspace: string }>(
+    `select i.key, i.title, i.state, i.class, i.holders, (select w.slug from workspaces w where w.id = i.workspace_id) as workspace, i.owner_kind, i.owner_id, i.labels, i.updated_at, coalesce(k.definition ->> 'root', k.definition ->> 'base') as root,
             case when i.claim_until > now() then i.claim_user end as claim_user, case when i.claim_until > now() then i.claim_agent end as claim_agent, i.claim_until,
             (select max(c.state_since) from items c where c.parent_id = i.id or c.id in (select l.target from item_links l where l.item_id = i.id and l.rel = 'proof') or c.id in (select l.item_id from item_links l where l.target = i.id and l.rel = 'toward')) as proof_at,
             ${spanSql('i.id')} as span
@@ -285,7 +296,7 @@ export async function find(ctx: AppContext, p: Principal, q: FindQuery, r?: Reac
       const span = spanFrom(x.span);
       const owner = x.owner_kind && x.owner_id ? owners.get(`${x.owner_kind}:${x.owner_id}`) : undefined;
       const run = x.claim_user && x.claim_until ? `${actingText(who.get(x.claim_user) ?? 'a person', x.claim_agent ? agents.get(x.claim_agent) : undefined)} until ${clockOf(x.claim_until)}` : undefined;
-      return { key: x.key, title: x.title, state: x.state, class: x.class, holders: x.holders.map((h) => who.get(h) ?? 'a person'), ...(owner ? { owner } : {}), ...(run ? { run } : {}), labels: x.labels, updated: dayOf(x.updated_at), ...(x.proof_at ? { proofAt: dayOf(x.proof_at) } : {}), ...(span ? { span } : {}), ...withDue(dueOf(x.root ?? undefined, x.labels, x.class, today, ctx.config.DUE_SOON_DAYS)) };
+      return { key: x.key, title: x.title, state: x.state, class: x.class, workspace: x.workspace, holders: x.holders.map((h) => who.get(h) ?? 'a person'), ...(owner ? { owner } : {}), ...(run ? { run } : {}), labels: x.labels, updated: dayOf(x.updated_at), ...(x.proof_at ? { proofAt: dayOf(x.proof_at) } : {}), ...(span ? { span } : {}), ...withDue(dueOf(x.root ?? undefined, x.labels, x.class, today, ctx.config.DUE_SOON_DAYS)) };
     }),
     total,
   };

@@ -4,6 +4,7 @@
  * working copy all read through here, so every door answers the same text.
  */
 import { STALE, staleOf } from './stale.ts';
+import { mine, mineText } from '../tracking/mine.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { memberWorkspaces, requireWorkspace, type AccessibleWorkspace } from '../authz.ts';
@@ -15,7 +16,7 @@ import type { Decision } from '../decisions/types.ts';
 import { HttpError, badRequest } from '../http.ts';
 import { HUB_VERSION } from '../version.ts';
 import { guideText, schemaText } from '@vantage/mcp';
-import { PERSONAL, thingAddress, type Address } from './address.ts';
+import { MINE, PERSONAL, thingAddress, type Address } from './address.ts';
 import { recordText } from './record-text.ts';
 import { itemThing, placeAddress } from './items.ts';
 import { documentLink, recordLink } from './links.ts';
@@ -117,6 +118,8 @@ export async function readThing(ctx: AppContext, p: Principal, given: Address): 
       return { ...(await exceptionsThing(ctx, p)), kind: 'markdown' };
     case 'exception':
       return { ...(await readException(ctx, p, a.number)), kind: 'markdown' };
+    case 'mine':
+      return { address: MINE, version: String(Date.now()), text: mineText(await mine(ctx, p)), kind: 'markdown' };
     case 'document': {
       const { ws, doc, head } = await requireDocumentAt(ctx, p, a, 'viewer');
       return { address: `${ws.slug}/${doc.slug}`, version: head.id, text: head.yaml, kind: 'yaml', link: documentLink(ctx, ws.slug, doc.slug) };

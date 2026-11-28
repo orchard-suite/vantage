@@ -1514,6 +1514,18 @@ views:
   `due soon`. The card has `due: 2026-11-30, overdue`; set the date in
   `labels.due`. The Work tab marks overdue cards and rows and filters by
   Overdue and Due soon.
+- The Work tab narrows a kind by owner, holder, scope, and a choice
+  label, as `find` does. A person who writes the workspace selects many
+  cards and assigns, delegates, moves, or labels them at once: each card
+  is its own call through the same gate, and a refusal stays with its
+  card.
+- `vantage_outline @me` is your person's own work across every
+  workspace: what waits on them (a review, a question, a move a role of
+  theirs makes, each with what it waits for), what their agents work now
+  under a live claim, what they own and is not done, what of theirs is
+  overdue or due soon, and what they watch. Each list gives its total.
+  Over HTTP it is `GET /items?list=mine`; people read the same at `/work`,
+  with the notices the hub sent them.
 - `vantage_read SW-12` is the item's card, then its body. The card names
   the moves open to you now. Its parts are read a page at a time:
   `SW-12#notes`, `SW-12#history`, `SW-12#links`, `SW-12#files`.
@@ -1550,8 +1562,8 @@ views:
 
   A refused move names the moves open to you and what each needs.
   `link` takes `came-from`, `part-of`, `waits-on`, `toward` (a
-  milestone), `box` or `view` (`workspace/document#id`), or `decision`
-  (`SHOP-2001`). On a machine with a disk, `attach` takes the file's path.
+  milestone), `relates` or `duplicates` (another item), `box` or `view`
+  (`workspace/document#id`), or `decision` (`SHOP-2001`). On a machine with a disk, `attach` takes the file's path.
 - `place` puts an item in order among the items of its kind in its
   horizon: `{"item": "SW-12", "place": "first"}`, `"last"`, `{"before":
   "SW-9"}`, or `{"after": "SW-9"}`. It is an event on the item, and it
@@ -1630,7 +1642,8 @@ views:
   `put` changes a body by `edits: [{"old", "new"}]`, never the whole body.
   A `put` takes `owner`, `scope`, and `delegate`; `find` takes
   `owner=me|<email>|team:<slug>`, `scope=<id>` (the scope and every scope
-  under it), `delegated=true|false`, and `due=soon|overdue`. A row and a
+  under it), `delegated=true|false`, `due=soon|overdue`, `watcher=me`,
+  `working=me` (your agents' live runs), and `open=true`. A row and a
   card carry `due: {date, overdue, soon}` for a kind that reads it.
 
 ### Roadmaps

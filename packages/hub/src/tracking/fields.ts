@@ -9,7 +9,7 @@ import type { Card, Row } from './read.ts';
 export const CARD_FIELDS: readonly (keyof Card)[] = ['key', 'kind', 'kindName', 'title', 'state', 'stateText', 'class', 'since', 'asker', 'owner', 'scope', 'delegated', 'holders', 'watchers', 'watching', 'labels', 'ref', 'revision', 'parent', 'counts', 'moves', 'version', 'hasBody', 'proof', 'claim', 'runs', 'span', 'milestone', 'due'];
 
 /** The fields a row of a list answers. */
-export const ROW_FIELDS: readonly (keyof Row)[] = ['key', 'title', 'state', 'class', 'holders', 'owner', 'run', 'labels', 'updated', 'proofAt', 'span', 'due'];
+export const ROW_FIELDS: readonly (keyof Row)[] = ['key', 'title', 'state', 'class', 'workspace', 'holders', 'owner', 'run', 'labels', 'updated', 'proofAt', 'span', 'due'];
 
 /** The named fields of a card or a row, and its key; every field when none are named. A field it does not have is refused by name. */
 export function pick<T extends { readonly key: string }>(from: T, fields: readonly string[] | undefined, known: readonly (keyof T)[]): Partial<T> & { key: string } {

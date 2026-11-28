@@ -19,6 +19,7 @@ import { DUE_FILTERS, type DueFilter } from '../tracking/due.ts';
 import { attach, hold, link, move, note, put, release, watch, type WriteAnswer } from '../tracking/write.ts';
 import { ask, claim, finish, renew } from '../tracking/work.ts';
 import { queue } from '../tracking/queue.ts';
+import { MINE_PAGE, mine } from '../tracking/mine.ts';
 import { importRoadmap } from '../tracking/import.ts';
 import { pick, CARD_FIELDS, ROW_FIELDS } from '../tracking/fields.ts';
 import { STATE_CLASSES } from '@vantage/model';
@@ -190,7 +191,7 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     return new Response(Buffer.from(bytes), { headers: { 'content-type': row.content_type, 'content-disposition': `attachment; filename="${row.name.replace(/"/g, '')}"` } });
   });
 
-  reg.add({ method: 'post', path: '/items/:item/links', summary: 'link: came-from, part-of, or waits-on an item, toward a milestone, a box or a view (workspace/document#id), or a decision record; remove: true takes one away', tag: 'items', params: ['item'], body: { rel: 'came-from, part-of, waits-on, toward, box, view, or decision', target: 'what it links to', remove: 'optional' }, auth: 'author' });
+  reg.add({ method: 'post', path: '/items/:item/links', summary: 'link: came-from, part-of, waits-on, relates to, or duplicates an item, toward a milestone, a box or a view (workspace/document#id), or a decision record; remove: true takes one away', tag: 'items', params: ['item'], body: { rel: 'came-from, part-of, waits-on, toward, relates, duplicates, box, view, or decision', target: 'what it links to', remove: 'optional' }, auth: 'author' });
   app.post('/items/:item/links', async (c) => answer(c, await link(ctx, principal(c), item(c), await body(c, LinkBody), idempotencyKey(c))));
 
   reg.add({ method: 'post', path: '/items/batch', summary: 'Several writes in one request; each commits alone with its own key, and the answer says in a line each which landed', tag: 'items', body: { actions: '[{verb: put | move | hold | release | note | link, key, ...that verb\'s body, item}]' }, auth: 'user' });
@@ -249,14 +250,18 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   reg.add({ method: 'get', path: '/items/:item/notes', summary: "An item's notes, newest first, a page at a time", tag: 'items', params: ['item'], query: ['before', 'limit'], auth: 'viewer' });
   app.get('/items/:item/notes', async (c) => c.json(await notes(ctx, await findItem(ctx, principal(c), item(c)), { ...(intParam(c.req.query('before'), 'before') ? { before: intParam(c.req.query('before'), 'before')! } : {}), ...(intParam(c.req.query('limit'), 'limit') ? { limit: intParam(c.req.query('limit'), 'limit')! } : {}) })));
 
-  reg.add({ method: 'get', path: '/items', summary: 'get many by key (keys=VAN-1,VAN-2, held=VAN-1@5), or find: a page of items the caller may see, filtered, with the total; owner=me|email|team:<slug>, scope=<id> (and the scopes under it), delegated=true|false, due=soon|overdue (a work item due date: within DUE_SOON_DAYS of today, or before today and not done or parked, in the hub time zone); count=state|class|kind|holder answers counts; list=queue answers what the caller may pick up (the items delegated to its agents, and those a role it holds waits on); fields=title,state answers only those', tag: 'items', query: ['keys', 'held', 'kind', 'state', 'class', 'holder', 'asker', 'owner', 'scope', 'delegated', 'due', 'parent', 'q', 'label.<name>', 'limit', 'offset', 'count', 'list', 'fields'], auth: 'user' });
+  reg.add({ method: 'get', path: '/items', summary: 'get many by key (keys=VAN-1,VAN-2, held=VAN-1@5), or find: a page of items the caller may see, filtered, with the total; owner=me|email|team:<slug>, scope=<id> (and the scopes under it), delegated=true|false, due=soon|overdue (a work item due date: within DUE_SOON_DAYS of today, or before today and not done or parked, in the hub time zone); count=state|class|kind|holder answers counts; watcher=me|email (the items they watch), working=me|email (the items their agents work now, under a live claim), open=true (not done and not parked); list=queue answers what the caller may pick up (the items delegated to its agents, and those a role it holds waits on); list=mine answers the work of the caller across every workspace: owned, running (live runs of their agents), waiting (reviews, questions, and role moves that wait on them, each with why), watched, and due, each a page of rows with its total; fields=title,state answers only those', tag: 'items', query: ['keys', 'held', 'kind', 'state', 'class', 'holder', 'asker', 'owner', 'watcher', 'working', 'open', 'scope', 'delegated', 'due', 'parent', 'q', 'label.<name>', 'limit', 'offset', 'count', 'list', 'fields'], auth: 'user' });
   app.get('/items', async (c) => {
     const p = principal(c);
     const fields = fieldsOf(c.req.query('fields'));
     const keys = c.req.query('keys');
     if (keys) return c.json({ items: (await get(ctx, p, keys.split(',').map((k) => k.trim()).filter(Boolean), heldOf(c.req.query('held')))).map((x) => ('card' in x ? { card: pick(x.card, fields, CARD_FIELDS) } : x)) });
     const list = c.req.query('list');
-    if (list !== undefined && list !== 'queue') throw badRequest('list is queue: what you may pick up');
+    if (list !== undefined && list !== 'queue' && list !== 'mine') throw badRequest('list is queue (what you may pick up) or mine (your own work across every workspace)');
+    if (list === 'mine') {
+      const limit = intParam(c.req.query('limit'), 'limit');
+      return c.json(await mine(ctx, p, Math.min(limit ?? MINE_PAGE, 50)));
+    }
     if (list === 'queue') {
       const kind = c.req.query('kind');
       const limit = intParam(c.req.query('limit'), 'limit');
@@ -280,6 +285,9 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
       ...opt(c.req.query('holder'), 'holder'),
       ...opt(c.req.query('asker'), 'asker'),
       ...opt(c.req.query('owner'), 'owner'),
+      ...opt(c.req.query('watcher'), 'watcher'),
+      ...opt(c.req.query('working'), 'working'),
+      ...(c.req.query('open') === 'true' ? { open: true } : {}),
       ...opt(c.req.query('scope'), 'scope'),
       ...(delegated !== undefined ? { delegated: delegated === 'true' } : {}),
       ...(due !== undefined ? { due: due as DueFilter } : {}),

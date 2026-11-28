@@ -22,7 +22,7 @@ export interface FrameWorkspace {
   readonly count: number;
 }
 
-export type FramePlace = { readonly kind: 'home' } | { readonly kind: 'shared' } | { readonly kind: 'starred' } | { readonly kind: 'mentions' } | { readonly kind: 'workspace'; readonly slug: string } | { readonly kind: 'admin' } | { readonly kind: 'account' } | { readonly kind: 'other' };
+export type FramePlace = { readonly kind: 'home' } | { readonly kind: 'shared' } | { readonly kind: 'starred' } | { readonly kind: 'mentions' } | { readonly kind: 'work' } | { readonly kind: 'workspace'; readonly slug: string } | { readonly kind: 'admin' } | { readonly kind: 'account' } | { readonly kind: 'other' };
 
 export interface FrameOptions {
   readonly title: string;
@@ -95,7 +95,7 @@ function sidebar(o: FrameOptions): string {
     : '';
   return `<aside class="side" id="side" aria-label="Main">
 <div class="side-top"><a class="brand" href="/">${LOCKUP}</a><button class="btn ghost sm icon side-close" type="button" data-nav="close" aria-label="Close the menu">${ico('close', 15)}</button></div>
-<nav class="nav" aria-label="Library"><a href="/"${cur(o.place.kind === 'home')}>${ico('home')}<span class="label">Home</span></a><a href="/?show=starred"${cur(o.place.kind === 'starred')}>${ico('star')}<span class="label">Starred</span><span class="n" data-starred-count>${o.starredCount ?? 0}</span></a><a href="/?show=shared"${cur(o.place.kind === 'shared')}>${ico('users')}<span class="label">Shared with you</span><span class="n">${o.sharedCount}</span></a><a href="/?show=mentions"${cur(o.place.kind === 'mentions')}>${ico('at')}<span class="label">Mentions</span></a>${o.user.admin ? `<a href="/admin"${cur(o.place.kind === 'admin')}>${ico('layers')}<span class="label">Admin</span></a>` : ''}</nav>
+<nav class="nav" aria-label="Library"><a href="/"${cur(o.place.kind === 'home')}>${ico('home')}<span class="label">Home</span></a><a href="/?show=starred"${cur(o.place.kind === 'starred')}>${ico('star')}<span class="label">Starred</span><span class="n" data-starred-count>${o.starredCount ?? 0}</span></a><a href="/?show=shared"${cur(o.place.kind === 'shared')}>${ico('users')}<span class="label">Shared with you</span><span class="n">${o.sharedCount}</span></a><a href="/work"${cur(o.place.kind === 'work')}>${ico('check')}<span class="label">My work</span></a><a href="/?show=mentions"${cur(o.place.kind === 'mentions')}>${ico('at')}<span class="label">Mentions</span></a>${o.user.admin ? `<a href="/admin"${cur(o.place.kind === 'admin')}>${ico('layers')}<span class="label">Admin</span></a>` : ''}</nav>
 ${spaces || make ? `<div class="side-sec"><span class="caps">Workspaces</span>${spaces ? `<nav class="nav" aria-label="Workspaces">${spaces}</nav>` : ''}${make}</div>` : ''}
 ${agentBox(o.agents)}
 ${meMenu(o)}

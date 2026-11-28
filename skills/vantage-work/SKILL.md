@@ -22,7 +22,9 @@ lifecycle moves it through, and the people and runs that hold it. Read
    outcome you serve and the decisions that bind you before you change
    anything; a card cut short names the read that goes on. An item
    nobody delegated is not offered; take one only when your person asks
-   you to.
+   you to. `vantage_outline @me` shows your person's own work across
+   every workspace: what waits on them, what their agents work now, what
+   they own and watch, and what is due.
 2. Claim the item and start it in one call:
 
    ```json

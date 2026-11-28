@@ -1,0 +1,47 @@
+/**
+ * A person's own work page at /work, linked from the sidebar on every page:
+ * what waits on them, what their agents work now, what they own, what of
+ * theirs is overdue or due soon, what they watch, and the notices the hub
+ * sent them. Every row opens the item in its own workspace.
+ */
+import type { Mine, MineList } from '../tracking/mine.ts';
+import type { Row } from '../tracking/read.ts';
+import type { NotificationRow } from '../notify/notify.ts';
+import { escapeHtml } from './html.ts';
+import { ico } from './icons.ts';
+import { plural, when } from './library.ts';
+import { duePill, itemUrl } from './work-views.ts';
+import { clockOf } from '../day.ts';
+
+const PILL: Record<Row['class'], string> = { 'not-started': '', 'in-progress': 'warn', done: 'ok', parked: '' };
+
+function row(r: Row, why?: readonly string[]): string {
+  const sub = [`in ${r.workspace}`, r.owner ? `owner ${r.owner}` : 'no owner', ...(r.run ? [`working now: ${r.run}`] : []), ...(why?.length ? [`waits for you to ${why.join(' or ')}`] : [])].join(' · ');
+  return `<a class="dec-row${r.due?.overdue ? ' overdue' : ''}" href="${escapeHtml(itemUrl(r.workspace, r.key))}"><span class="ref">${escapeHtml(r.key)}</span><span class="t"><b>${escapeHtml(r.title)}</b><span>${escapeHtml(sub)}</span></span>${duePill(r)}<span class="pill ${PILL[r.class]}">${escapeHtml(r.state)}</span><time datetime="${escapeHtml(r.updated)}" title="Last changed">${escapeHtml(r.updated)}</time></a>`;
+}
+
+function section(id: string, title: string, blurb: string, l: MineList, none: string, why?: Readonly<Record<string, readonly string[]>>): string {
+  const more = l.total > l.rows.length ? `<p class="none-here">${l.total - l.rows.length} more.</p>` : '';
+  const body = l.rows.length ? `<div class="rows">${l.rows.map((r) => row(r, why?.[r.key])).join('')}</div>${more}` : `<p class="none-here">${none}</p>`;
+  return `<section class="lib mine-sec" aria-labelledby="${id}"><div class="lib-head"><h2 id="${id}">${title}</h2><span>${escapeHtml(blurb)}${l.total ? ` · ${l.total}` : ''}</span></div>${body}</section>`;
+}
+
+function notices(rows: readonly NotificationRow[], now: number): string {
+  if (!rows.length) return '';
+  const items = rows.map((n) => `<li><span class="name">${escapeHtml(n.title)}</span><span class="where" title="${escapeHtml(clockOf(n.created_at))}">${escapeHtml(when(n.created_at, now))}</span></li>`).join('');
+  return `<section class="lib mine-sec" aria-labelledby="mine-told"><div class="lib-head"><h2 id="mine-told">What the hub told you</h2><span>${plural(rows.length, 'notice')} · pick the kinds on your <a class="link" href="/account">account</a></span></div><ul class="results">${items}</ul></section>`;
+}
+
+/** The page body; the route wraps it in the app frame. */
+export function mineBody(m: Mine, told: readonly NotificationRow[], now = Date.now()): string {
+  const head = `<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a>${ico('right', 12)}<span aria-current="page">My work</span></nav><section class="hello"><h1>My work</h1><p>Your items across every workspace. An agent reads the same list with <code>vantage_outline @me</code>.</p></section>`;
+  return [
+    head,
+    section('mine-wait', 'Waits on you', 'reviews, questions, and moves a role of yours makes', m.waiting, 'Nothing waits on you.', m.waiting.why),
+    section('mine-run', 'Your agents work now', 'live runs under a claim', m.running, 'No agent of yours holds a claim now.'),
+    section('mine-own', 'You own', 'not done', m.owned, 'You own no open item.'),
+    section('mine-due', 'Overdue or due soon', 'of the items you own, hold, or watch', m.due, 'Nothing of yours is overdue or due soon.'),
+    section('mine-watch', 'You watch', 'heard about without holding', m.watched, 'You watch no item. Watch one from its page.'),
+    notices(told, now),
+  ].join('');
+}

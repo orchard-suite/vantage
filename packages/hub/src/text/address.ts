@@ -3,7 +3,7 @@
  * a registry, a decision record, a kind, an item, the scope tree, the
  * estate's standard settings, one scope's built standard, the conflicts
  * between lines and one conflict, the exceptions to lines and one
- * exception, the guide, or the schema.
+ * exception, the caller's own work, the guide, or the schema.
  * A part after `#` names a piece of it. Prefixes are upper case and
  * workspace slugs lower case, so an address needs no type beside it; a
  * prefix is a registry's or a kind's, never both, and placeAddress asks the
@@ -31,6 +31,8 @@ export type Address =
   | { readonly kind: 'exceptions'; readonly part?: string }
   /** One exception, by its number; a patch of its header grants, revokes, or renews it. */
   | { readonly kind: 'exception'; readonly number: number; readonly part?: string }
+  /** The caller's own work across every workspace: what they own, what their agents work now, what waits on them, what they watch, and what is due. */
+  | { readonly kind: 'mine' }
   | { readonly kind: 'workspace'; readonly workspace: string }
   | { readonly kind: 'document'; readonly workspace: string; readonly document: string; readonly part?: string }
   | { readonly kind: 'page'; readonly workspace: string; readonly document: string; readonly page: string; readonly part?: string }
@@ -40,6 +42,9 @@ export type Address =
   | { readonly kind: 'kind'; readonly prefix: string; readonly part?: string }
   /** An item's key, once the hub knows its prefix names a kind. */
   | { readonly kind: 'item'; readonly key: string; readonly part?: string };
+
+/** The caller's own work across every workspace, in an address. */
+export const MINE = '@me';
 
 /** The person's own workspace, in an address. */
 export const PERSONAL = '~';
@@ -60,6 +65,11 @@ export function parseAddress(text: string | undefined): Address {
   if (head === 'standard') return { kind: 'standards', ...withPart };
   if (head.startsWith('standard/')) return { kind: 'standard', scope: head.slice('standard/'.length), ...withPart };
   if (head === 'conflicts') return { kind: 'conflicts', ...withPart };
+  // No workspace slug starts with @, so the caller's own work never shadows one.
+  if (head === MINE) {
+    if (part !== undefined) throw badRequest(`${MINE} has no parts; vantage_outline ${MINE} lists your work`);
+    return { kind: 'mine' };
+  }
   if (head === 'exceptions') return { kind: 'exceptions', ...withPart };
   if (head.startsWith('exceptions/')) {
     const n = Number(head.slice('exceptions/'.length));
@@ -108,6 +118,8 @@ export function thingAddress(a: Address): string {
       return 'exceptions';
     case 'exception':
       return `exceptions/${a.number}`;
+    case 'mine':
+      return MINE;
     case 'workspace':
       return a.workspace;
     case 'document':

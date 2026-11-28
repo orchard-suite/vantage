@@ -1127,6 +1127,20 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   for a live run. A move that says `independent: true` is refused to
   anyone who held or claimed the item and to agents acting for them; the
   shipped approve says it (VAN-3024).
+- **My work.** A person's own page at `/work`, in the sidebar of every
+  page: what waits on them (a review, a question for the owner, a move a
+  role of theirs names, less an approval of their own ask and a review of
+  their own work), their agents' live runs, what they own and is not
+  done, what of theirs (owned, held, or watched) is overdue or due soon,
+  what they watch, and the notices the hub sent them. An agent reads the
+  same as `vantage_outline @me`, and HTTP as `GET /items?list=mine`; the
+  lists also filter by `watcher`, `working` (live runs of a person's
+  agents), and `open`. The Work tab filters by owner, holder, scope,
+  label, and due, and a person who writes the workspace selects many
+  cards to assign, delegate, move, or label: one call per card, each its
+  own event through the same gate. Links between items take `relates`
+  and `duplicates` beside `came-from`, `part-of`, `waits-on`, and
+  `toward`.
 - **Access.** A workspace grant, or being named on the item: the person
   who asked, a holder, or a person a waiting move's role resolves to.
   Being named shows that item only, and a role's person may also claim

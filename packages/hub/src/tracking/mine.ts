@@ -1,0 +1,111 @@
+/**
+ * A person's own work across every workspace (VAN-3024): what they own,
+ * what their agents work now, what waits on them (a review, a question, a
+ * role's move), what they watch, and what of theirs is overdue or due soon.
+ * Each list reads through find, so it holds only items the person may see,
+ * and answers its total beside a page of rows.
+ */
+import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
+import { find, type Row } from './read.ts';
+import { membersOf, type Members } from './gate.ts';
+import { kindById, type KindRow } from './kinds.ts';
+import { stateById } from './store.ts';
+import { waitsOn } from './notices.ts';
+
+export interface MineList {
+  readonly rows: readonly Row[];
+  readonly total: number;
+}
+
+export interface Mine {
+  /** Open items the person owns, newest first. */
+  readonly owned: MineList;
+  /** Items an agent acting for the person works now, under a live claim. */
+  readonly running: MineList;
+  /** Items that wait on the person, each with what it waits for. */
+  readonly waiting: MineList & { readonly why: Readonly<Record<string, readonly string[]>> };
+  /** Items the person watches. */
+  readonly watched: MineList;
+  /** Items the person owns, holds, or watches that are overdue, then those due soon. */
+  readonly due: MineList;
+}
+
+/** The most rows each list answers; its total says how many more there are. */
+export const MINE_PAGE = 20;
+
+/** The most items read to find what waits on a person; past it the oldest go unread. */
+const WAIT_SCAN = 200;
+
+async function waitingOnMe(ctx: AppContext, p: Principal, limit: number): Promise<{ keys: string[]; why: Record<string, string[]> }> {
+  // Candidates are the open items that name the person or a team of theirs as owner, asker, or a role; the rules then say which wait on them.
+  const ids = await ctx.dbRead.query<{ id: string }>(
+    `select i.id from items i where i.org_id = $1 and i.class <> 'done' and (
+        (i.owner_kind = 'user' and i.owner_id = $2) or (i.owner_kind = 'team' and i.owner_id = any($3::text[])) or i.asker_id = $2
+        or exists (select 1 from item_named n where n.item_id = i.id and n.why like 'role:%' and ((n.subject_kind = 'user' and n.subject_id = $2) or (n.subject_kind = 'team' and n.subject_id = any($3::text[])))))
+      order by i.updated_at desc limit ${WAIT_SCAN}`,
+    [p.orgId, p.userId, [...p.teamIds]],
+  );
+  const kinds = new Map<string, { kind: KindRow; members: Members } | undefined>();
+  const keys: string[] = [];
+  const why: Record<string, string[]> = {};
+  for (const { id } of ids) {
+    const item = await stateById(ctx.dbRead, id);
+    if (!item) continue;
+    if (!kinds.has(item.kindId)) {
+      const kind = await kindById(ctx.dbRead, item.kindId);
+      kinds.set(item.kindId, kind ? { kind, members: await membersOf(ctx.dbRead, p.orgId, kind.definition) } : undefined);
+    }
+    const k = kinds.get(item.kindId);
+    const labels = k ? waitsOn(k.kind.definition, item, p, k.members) : [];
+    if (!labels.length) continue;
+    keys.push(item.key);
+    why[item.key] = labels;
+    if (keys.length >= limit) break;
+  }
+  return { keys, why };
+}
+
+/** The person's own work, each list a page of rows and its total. */
+export async function mine(ctx: AppContext, p: Principal, limit = MINE_PAGE): Promise<Mine> {
+  const page = { limit };
+  const list = async (rows: { rows: Row[]; total: number }): Promise<MineList> => ({ rows: rows.rows, total: rows.total });
+  const owned = await list(await find(ctx, p, { owner: 'me', open: true, ...page }));
+  const running = await list(await find(ctx, p, { working: 'me', ...page }));
+  const w = await waitingOnMe(ctx, p, WAIT_SCAN);
+  // A key it waits on that the person may not see is left out by find, as every list leaves it out.
+  const waitRows = w.keys.length ? await find(ctx, p, { keys: w.keys, limit: Math.min(w.keys.length, 100) }) : { rows: [], total: 0 };
+  const order = new Map(w.keys.map((k, i) => [k, i]));
+  const waiting = { rows: [...waitRows.rows].sort((a, b) => order.get(a.key)! - order.get(b.key)!).slice(0, limit), total: waitRows.total, why: w.why };
+  const watched = await list(await find(ctx, p, { watcher: 'me', ...page }));
+  // What is due among the person's own: owned, held, or watched, overdue first.
+  const theirs = [...new Set([...owned.rows, ...(await find(ctx, p, { holder: 'me', open: true, limit: 100 })).rows, ...watched.rows].map((r) => r.key))];
+  const overdue = theirs.length ? await find(ctx, p, { keys: theirs, due: 'overdue', limit }) : { rows: [], total: 0 };
+  const soon = theirs.length ? await find(ctx, p, { keys: theirs, due: 'soon', limit }) : { rows: [], total: 0 };
+  const due = { rows: [...overdue.rows, ...soon.rows].slice(0, limit), total: overdue.total + soon.total };
+  return { owned, running, waiting, watched, due };
+}
+
+const rowLine = (r: Row, why?: readonly string[]): string => `  ${r.key}  ${r.state}  ${r.title}  in ${r.workspace}${r.owner ? `  owner ${r.owner}` : ''}${r.run ? `  working: ${r.run}` : ''}${why?.length ? `  waits for you to ${why.join(' or ')}` : ''}${r.due?.overdue ? `  OVERDUE ${r.due.date}` : r.due?.soon ? `  due soon ${r.due.date}` : ''}`;
+
+/** The person's own work as text, for an agent: each list with its total, and the read that goes on. */
+export function mineText(m: Mine): string {
+  const section = (title: string, l: MineList, more: string, why?: Readonly<Record<string, readonly string[]>>): string[] => [
+    `${title} (${l.total}):`,
+    ...(l.rows.length ? l.rows.map((r) => rowLine(r, why?.[r.key])) : ['  none']),
+    ...(l.total > l.rows.length ? [`  ${l.total - l.rows.length} more. more: ${more}`] : []),
+  ];
+  return [
+    'Your work across every workspace. Act with vantage_item; read one with vantage_read <key>.',
+    '',
+    ...section('Waits on you: reviews, questions, and moves a role of yours makes', m.waiting, 'GET /api/v1/items?list=mine', m.waiting.why),
+    '',
+    ...section('Your agents work now', m.running, 'GET /api/v1/items?working=me'),
+    '',
+    ...section('You own, not done', m.owned, 'GET /api/v1/items?owner=me'),
+    '',
+    ...section('Overdue or due soon, of yours', m.due, 'GET /api/v1/items?owner=me&due=overdue'),
+    '',
+    ...section('You watch', m.watched, 'GET /api/v1/items?watcher=me'),
+  ].join('\n');
+}

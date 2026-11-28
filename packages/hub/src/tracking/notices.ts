@@ -104,6 +104,32 @@ function waitingFor(input: NoticeInput): Map<string, string[]> {
   return out;
 }
 
+/**
+ * What an item waits on one person to do, by the same rules a waiting
+ * notice follows: answer its question when it waits and they answer for
+ * it, or each move out of its state a role of theirs names (the owner, the
+ * asker, or a role the kind declares), less an approval of their own ask
+ * and a review of their own work. Empty when it waits on them for nothing.
+ */
+export function waitsOn(def: KindDef, item: ItemState, caller: { readonly userId: string; readonly teamIds: readonly string[] }, members: Members): string[] {
+  if (item.class === 'done') return [];
+  const mineOwner = item.owner ? (item.owner.kind === 'user' ? item.owner.id === caller.userId : caller.teamIds.includes(item.owner.id)) : false;
+  if (stateOf(def, item.state)?.waits) return mineOwner || (!item.owner && item.askerId === caller.userId) ? ['answer its question'] : [];
+  const out: string[] = [];
+  for (const m of def.moves.filter((x) => x.from === item.state)) {
+    const named = (m.who ?? []).some((role) => {
+      if (role === 'owner') return mineOwner;
+      if (role === 'asker') return item.askerId === caller.userId;
+      if (BUILT_IN_ROLES.includes(role)) return false;
+      const r = members.get(role);
+      return !!r && (r.users.has(caller.userId) || caller.teamIds.some((t) => r.teams.has(t)));
+    });
+    if (!named || (m.approval && item.askerId === caller.userId) || (m.independent && item.workedBy.includes(caller.userId))) continue;
+    out.push(m.label ?? `move it to ${stateOf(def, m.to)?.text ?? m.to}`);
+  }
+  return out;
+}
+
 function eventNotices(input: NoticeInput): Notice[] {
   const { def, before, after, data, teams, actor } = input;
   const k = after.key;

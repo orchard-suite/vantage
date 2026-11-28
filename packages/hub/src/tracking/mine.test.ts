@@ -1,0 +1,134 @@
+/** A person sees their own work across workspaces, and the Work tab narrows and acts on many items (VAN-3024). */
+import { describe, expect, test } from 'bun:test';
+import { testApp } from '../testing.ts';
+import { createAgent } from '../auth/agents.ts';
+import type { Principal } from '../auth/principal.ts';
+import { dayOf } from '../day.ts';
+import { outline } from '../text/outline.ts';
+import { parseAddress } from '../text/address.ts';
+import { addDays } from './due.ts';
+import { hold, link, move, put, watch } from './write.ts';
+import { claim } from './work.ts';
+import { mine } from './mine.ts';
+import { find } from './read.ts';
+
+const WORK = `title: Shop work
+kind: { prefix: SW, name: Shop work, base: work-item }
+views: []
+`;
+
+async function seeded() {
+  const t = await testApp();
+  const ada = await t.bearer('ada');
+  const bob = await t.bearer('bob');
+  const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
+  expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: WORK }) })).status).toBe(201);
+  const wsId = (await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [ws.slug]))[0]!.id;
+  await t.ctx.db.query("insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) values ('g1', $1, $2, 'user', $3, 'author')", [ada.principal.orgId, wsId, bob.principal.userId]);
+  return { t, ada, bob, ws };
+}
+
+const keys = (l: { rows: readonly { key: string }[] }): string[] => l.rows.map((r) => r.key).sort();
+
+describe('my work', () => {
+  test('lists what I own, what my agents work now, what waits on me, what I watch, and what of mine is due', async () => {
+    const { t, ada, bob } = await seeded();
+    const today = dayOf();
+    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Mine, due soon', owner: 'me', labels: { due: addDays(today, 1) } }, 'p1');
+    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Mine, overdue', owner: 'me', labels: { due: addDays(today, -2) } }, 'p2');
+    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Bob reviews it', owner: 'bob@example.com' }, 'p3');
+    await put(t.ctx, bob.principal, { kind: 'SW', title: 'Bob asks me', owner: 'ada@example.com' }, 'p4');
+    await put(t.ctx, bob.principal, { kind: 'SW', title: 'Bob keeps it', owner: 'me' }, 'p5');
+    // SW-3 waits on its owner bob to approve: ada worked it and asks for review.
+    await hold(t.ctx, ada.principal, 'SW-3', 'me', 'h3');
+    await move(t.ctx, ada.principal, 'SW-3', { to: 'doing' }, 'm3');
+    await move(t.ctx, ada.principal, 'SW-3', { to: 'review', note: 'Please look.' }, 'r3');
+    // SW-4 waits on ada, its owner, for an answer.
+    await hold(t.ctx, bob.principal, 'SW-4', 'me', 'h4');
+    await move(t.ctx, bob.principal, 'SW-4', { to: 'doing' }, 'm4');
+    await move(t.ctx, bob.principal, 'SW-4', { to: 'waiting', note: 'Which cache?' }, 'q4');
+    await watch(t.ctx, ada.principal, 'SW-5', true, 'w5');
+    const laptop = await createAgent(t.ctx.db, { orgId: ada.principal.orgId, userId: ada.principal.userId, name: 'claude-code', client: 'claude-code', host: 'laptop-1' });
+    const agent: Principal = { ...ada.principal, agent: { id: laptop.id, label: 'claude-code on laptop-1' }, surface: 'mcp', run: 'run-1' };
+    await put(t.ctx, ada.principal, { item: 'SW-1', delegate: true }, 'd1');
+    await claim(t.ctx, agent, 'SW-1', 20, 'c1');
+
+    const a = await mine(t.ctx, ada.principal);
+    expect(keys(a.owned)).toEqual(['SW-1', 'SW-2']);
+    expect(keys(a.running)).toEqual(['SW-1']);
+    expect(a.running.rows[0]!.run).toContain('claude-code on laptop-1 for ada@example.com');
+    expect(keys(a.waiting)).toEqual(['SW-4']);
+    expect(a.waiting.why['SW-4']).toEqual(['answer its question']);
+    expect(keys(a.watched)).toEqual(['SW-5']);
+    expect(a.due.rows.map((r) => r.key)).toEqual(['SW-2', 'SW-1']);
+    expect(a.owned.rows[0]!.workspace).toBeTruthy();
+
+    const b = await mine(t.ctx, bob.principal);
+    expect(keys(b.waiting)).toEqual(['SW-3']);
+    expect(b.waiting.why['SW-3']).toEqual(['approve']);
+
+    // An agent reads the same as text, and over HTTP as list=mine.
+    const text = await outline(t.ctx, ada.principal, parseAddress('@me'));
+    expect(text).toContain('Waits on you: reviews, questions, and moves a role of yours makes (1):');
+    expect(text).toContain('SW-4  waiting  Bob asks me');
+    expect(text).toContain('waits for you to answer its question');
+    const r = await t.json('/api/v1/items?list=mine', { headers: bob.headers });
+    expect((r.body['waiting'] as { rows: { key: string }[] }).rows.map((x) => x.key)).toEqual(['SW-3']);
+    expect((await t.json('/api/v1/items?watcher=me', { headers: ada.headers })).body['total']).toBe(1);
+
+    const page = await (await t.app.request('/work', { headers: ada.headers })).text();
+    expect(page).toContain('<h1>My work</h1>');
+    expect(page).toContain('Bob asks me');
+    expect(page).toContain('waits for you to answer its question');
+    expect(page).toContain('href="/work"');
+  });
+
+  test('an item relates to or duplicates another item', async () => {
+    const { t, ada } = await seeded();
+    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Cache the prices' }, 'p1');
+    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Cache the price list' }, 'p2');
+    expect((await link(t.ctx, ada.principal, 'SW-2', { rel: 'duplicates', target: 'SW-1' }, 'l1')).line).toBe('SW-2 duplicates SW-1');
+    expect((await link(t.ctx, ada.principal, 'SW-1', { rel: 'relates', target: 'SW-2' }, 'l2')).line).toBe('SW-1 relates SW-2');
+    const links = await t.json('/api/v1/items/SW-2', { headers: ada.headers });
+    expect((links.body['card'] as { counts: { links: number } }).counts.links).toBe(1);
+  });
+});
+
+describe('the Work tab narrows and acts on many', () => {
+  test('filters by owner, holder, scope, and label, as the find verb does', async () => {
+    const { t, ada, ws } = await seeded();
+    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Ada owns', owner: 'me', labels: { size: 'small' } }, 'p1');
+    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Bob owns', owner: 'bob@example.com', labels: { size: 'large' } }, 'p2');
+    await hold(t.ctx, ada.principal, 'SW-2', 'me', 'h2');
+    const tab = async (q: string) => (await t.app.request(`/w/${ws.slug}?tab=work&kind=SW${q}`, { headers: ada.headers })).text();
+    const byOwner = await tab('&owner=bob%40example.com');
+    expect(byOwner).toContain('Bob owns');
+    expect(byOwner).not.toContain('Ada owns');
+    expect(await tab('&holder=me')).not.toContain('Ada owns');
+    const byLabel = await tab('&label=size%3Asmall');
+    expect(byLabel).toContain('Ada owns');
+    expect(byLabel).not.toContain('Bob owns');
+    expect(await tab('&scope=nowhere')).toContain('Bob owns');
+    // A reader who writes the workspace gets the select boxes and the bar of acts.
+    expect(byLabel).toContain('data-bulk');
+    expect(byLabel).toContain('class="wb-pick"');
+  });
+
+  test('each act on many lands as its own event through the same gate, and a refusal stays the one card', async () => {
+    const { t, ada, bob } = await seeded();
+    for (const [i, title] of ['One', 'Two', 'Three'].entries()) await put(t.ctx, ada.principal, { kind: 'SW', title }, `p${i}`);
+    await hold(t.ctx, ada.principal, 'SW-3', 'me', 'h3');
+    await move(t.ctx, ada.principal, 'SW-3', { to: 'doing' }, 'm3');
+    // What the bar sends: one put or one move per card, each with its own key.
+    const sent = async (method: string, path: string, body: unknown, key: string) => t.app.request(path, { method, headers: { ...ada.headers, 'content-type': 'application/json', 'idempotency-key': key }, body: JSON.stringify(body) });
+    for (const k of ['SW-1', 'SW-2', 'SW-3']) expect((await sent('PUT', '/api/v1/items', { item: k, owner: 'bob@example.com' }, `a-${k}`)).ok).toBe(true);
+    for (const k of ['SW-1', 'SW-2']) expect((await sent('POST', `/api/v1/items/${k}/move`, { to: 'doing' }, `m-${k}`)).ok).toBe(true);
+    // Finish is the holder's move: it lands on the one card ada holds and is refused on the others, each alone.
+    const finished = [];
+    for (const k of ['SW-1', 'SW-2', 'SW-3']) finished.push((await sent('POST', `/api/v1/items/${k}/move`, { to: 'done' }, `f-${k}`)).status);
+    expect(finished).toEqual([409, 409, 200]);
+    const types = await t.ctx.db.query<{ key: string; n: number }>("select i.key, count(*)::int as n from item_events e join items i on i.id = e.item_id where e.type in ('assigned', 'moved') group by i.key order by i.key");
+    expect(types).toEqual([{ key: 'SW-1', n: 2 }, { key: 'SW-2', n: 2 }, { key: 'SW-3', n: 3 }]);
+    expect((await find(t.ctx, bob.principal, { owner: 'me' })).total).toBe(3);
+  });
+});
