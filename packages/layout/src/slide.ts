@@ -6,7 +6,7 @@
  * everything goes, and the author decides only what is said.
  */
 import { RULES } from './style.ts';
-import { wrapText, type FontWeight, type WrappedText } from './text/measure.ts';
+import { INTER, wrapText, type FontMetrics, type FontWeight, type WrappedText } from './text/measure.ts';
 
 const S = RULES.slide;
 const UNBOUNDED = Number.MAX_SAFE_INTEGER;
@@ -70,7 +70,18 @@ export type SlideItem =
   | { readonly kind: 'figure'; readonly figure: SlideFigure; readonly x: number; readonly y: number; readonly w: number; readonly h: number }
   | { readonly kind: 'rule'; readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly tone: SlideTone }
   | { readonly kind: 'dot'; readonly x: number; readonly y: number; readonly r: number; readonly tone: SlideTone }
-  | { readonly kind: 'cell'; readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly head: boolean };
+  | { readonly kind: 'cell'; readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly head: boolean }
+  | { readonly kind: 'logo'; readonly x: number; readonly y: number; readonly w: number; readonly h: number };
+
+/** The frame a style puts on every slide (VAN-3034); the house frame is the deck's title and the slide's number. */
+export interface SlideChrome {
+  /** The words at the bottom left; empty hides them. */
+  readonly footer: string;
+  readonly number: boolean;
+  /** A line every slide carries, such as a confidentiality notice. */
+  readonly line?: string;
+  readonly logo?: { readonly w: number; readonly h: number; readonly place: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'; readonly cover: boolean };
+}
 
 /** A slide that does not fit its layout: too much text for its room, more of something than the layout holds, or the wrong content for a named layout. */
 export interface SlideProblem {
@@ -94,6 +105,10 @@ export interface SlideContext {
   readonly deckTitle: string;
   /** The drawn width and height of a view or picture, to keep its shape; undefined fills the room. */
   readonly figureSize: (figure: SlideFigure) => { readonly w: number; readonly h: number } | undefined;
+  /** The face text is measured in; the house face when absent. */
+  readonly fonts?: FontMetrics;
+  /** The style's frame; the house frame when absent. */
+  readonly chrome?: SlideChrome;
 }
 
 interface Region {
@@ -107,6 +122,13 @@ class Placer {
   readonly items: SlideItem[] = [];
   readonly problems: SlideProblem[] = [];
 
+  constructor(private readonly fonts: FontMetrics) {}
+
+  /** Text wrapped in the slide's face. */
+  fit(text: string, size: number, weight: FontWeight, width: number, lines: number, line: number): WrappedText {
+    return wrapText(text, size, weight, width, lines, line, this.fonts);
+  }
+
   text(x: number, y: number, text: WrappedText, size: number, weight: FontWeight, tone: SlideTone, anchor: 'start' | 'middle' | 'end' = 'start'): number {
     this.items.push({ kind: 'text', x, y, text, size, weight, tone, anchor });
     return text.height;
@@ -114,9 +136,9 @@ class Placer {
 
   /** Text wrapped to a width; past `lines`, the slide is told what to cut. */
   wrap(what: string, text: string, size: number, weight: FontWeight, width: number, line: number, lines: number): WrappedText {
-    const full = wrapText(text, size, weight, width, UNBOUNDED, line);
+    const full = this.fit(text, size, weight, width, UNBOUNDED, line);
     if (full.lines.length > lines) this.over(what, text, lines / full.lines.length);
-    return full.lines.length > lines ? wrapText(text, size, weight, width, lines, line) : full;
+    return full.lines.length > lines ? this.fit(text, size, weight, width, lines, line) : full;
   }
 
   /** Text that takes more room than it has. `kept` is the share that fits. */
@@ -138,7 +160,7 @@ function linesIn(height: number, size: number, line: number): number {
 
 /** Places one slide. Problems say what to cut; the frame still draws, clipped to its room. */
 export function layoutSlide(content: SlideContent, ctx: SlideContext): SlideFrame {
-  const p = new Placer();
+  const p = new Placer(ctx.fonts ?? INTER);
   const area: Region = { x: S.padX, y: S.padTop, w: S.width - S.padX * 2, h: S.height - S.padTop - S.padBottom };
   checkNamed(content, p);
   switch (content.layout) {
@@ -189,7 +211,7 @@ function titled(c: SlideContent, area: Region, p: Placer): Region {
 
 function cover(c: SlideContent, area: Region, p: Placer): void {
   const t = p.wrap('title', c.title, S.cover, 'semibold', area.w, S.coverLine, S.coverLines);
-  const subs = c.paragraphs.map((s) => wrapText(s, S.coverSub, 'regular', area.w, UNBOUNDED, S.bodyLine));
+  const subs = c.paragraphs.map((s) => p.fit(s, S.coverSub, 'regular', area.w, UNBOUNDED, S.bodyLine));
   const subH = subs.reduce((a, s) => a + s.height + S.paraGap, 0);
   const h = S.coverRule + S.coverGap + t.height + (subs.length ? S.coverGap + subH - S.paraGap : 0);
   if (h > area.h) p.over('subtitle', c.paragraphs.join(' '), Math.max(0, (area.h - (h - subH)) / subH));
@@ -202,7 +224,7 @@ function cover(c: SlideContent, area: Region, p: Placer): void {
 
 function section(c: SlideContent, area: Region, p: Placer): void {
   const t = p.wrap('title', c.title, S.section, 'semibold', area.w, S.sectionLine, S.sectionLines);
-  const subs = c.paragraphs.map((s) => wrapText(s, S.body, 'regular', area.w, UNBOUNDED, S.bodyLine));
+  const subs = c.paragraphs.map((s) => p.fit(s, S.body, 'regular', area.w, UNBOUNDED, S.bodyLine));
   const h = S.coverRule + S.coverGap + t.height + subs.reduce((a, s) => a + S.paraGap + s.height, 0);
   if (h > area.h) p.over('text', c.paragraphs.join(' '), area.h / h);
   let y = area.y + Math.max(0, (area.h - h) / 2);
@@ -213,7 +235,7 @@ function section(c: SlideContent, area: Region, p: Placer): void {
 }
 
 function statement(c: SlideContent, area: Region, p: Placer): void {
-  const eyebrow = wrapText(c.title, S.caption, 'semibold', area.w, S.titleLines, S.captionLine);
+  const eyebrow = p.fit(c.title, S.caption, 'semibold', area.w, S.titleLines, S.captionLine);
   p.text(area.x, area.y, eyebrow, S.caption, 'semibold', 'accent');
   const room: Region = { x: area.x, y: area.y + eyebrow.height + S.titleGap, w: area.w, h: area.h - eyebrow.height - S.titleGap };
   const said = c.paragraphs.join(' ');
@@ -222,10 +244,10 @@ function statement(c: SlideContent, area: Region, p: Placer): void {
 }
 
 function quote(c: SlideContent, area: Region, p: Placer): void {
-  const mark = wrapText('“', S.quoteMark, 'semibold', area.w, 1, 1);
+  const mark = p.fit('“', S.quoteMark, 'semibold', area.w, 1, 1);
   p.text(area.x, area.y, mark, S.quoteMark, 'semibold', 'accent');
   const by = c.paragraphs.join(' ');
-  const byText = by ? wrapText(by, S.quoteBy, 'regular', area.w, S.titleLines, S.bodyLine) : undefined;
+  const byText = by ? p.fit(by, S.quoteBy, 'regular', area.w, S.titleLines, S.bodyLine) : undefined;
   const top = area.y + mark.lineHeight / 2;
   const room = area.h - (top - area.y) - (byText ? byText.height + S.quoteGap : 0);
   const t = p.wrap('quote', c.quote ?? '', S.quote, 'medium', area.w, S.quoteLine, linesIn(room, S.quote, S.quoteLine));
@@ -237,11 +259,11 @@ function quote(c: SlideContent, area: Region, p: Placer): void {
 function flow(paragraphs: readonly string[], bullets: readonly SlideBullet[], r: Region, p: Placer, bodySize: number, bulletSize: number, subSize: number, line = S.bodyLine): number {
   if (bullets.length > S.maxBullets) p.crowded('bullets', bullets.length, S.maxBullets);
   const blocks: { what: string; text: string; wrapped: WrappedText; x: number; size: number; dot?: { r: number; tone: SlideTone }; gap: number }[] = [];
-  for (const para of paragraphs) blocks.push({ what: 'text', text: para, wrapped: wrapText(para, bodySize, 'regular', r.w, UNBOUNDED, line), x: r.x, size: bodySize, gap: S.paraGap });
+  for (const para of paragraphs) blocks.push({ what: 'text', text: para, wrapped: p.fit(para, bodySize, 'regular', r.w, UNBOUNDED, line), x: r.x, size: bodySize, gap: S.paraGap });
   for (const b of bullets) {
     const indent = S.bulletIndent + (b.level ? S.subIndent : 0);
     const size = b.level ? subSize : bulletSize;
-    blocks.push({ what: 'bullet', text: b.text, wrapped: wrapText(b.text, size, 'regular', r.w - indent, UNBOUNDED, S.bulletLine), x: r.x + indent, size, dot: { r: b.level ? S.subMarker : S.marker, tone: b.level ? 'muted' : 'accent' }, gap: S.bulletGap });
+    blocks.push({ what: 'bullet', text: b.text, wrapped: p.fit(b.text, size, 'regular', r.w - indent, UNBOUNDED, S.bulletLine), x: r.x + indent, size, dot: { r: b.level ? S.subMarker : S.marker, tone: b.level ? 'muted' : 'accent' }, gap: S.bulletGap });
   }
   let y = r.y;
   const bottom = r.y + r.h;
@@ -300,7 +322,7 @@ function stats(c: SlideContent, r: Region, p: Placer): void {
   if (!list.length) return;
   const w = (r.w - S.statGap * (list.length - 1)) / list.length;
   const placed = list.map((s, i) => {
-    const value = wrapText(s.value, S.stat, 'semibold', UNBOUNDED, 1, S.statLine);
+    const value = p.fit(s.value, S.stat, 'semibold', UNBOUNDED, 1, S.statLine);
     if (value.width > w) p.over(`number ${i + 1}`, s.value, w / value.width);
     return { value, label: p.wrap(`label of number ${i + 1}`, s.label, S.statLabel, 'regular', w, S.statLabelLine, S.titleLines + 1) };
   });
@@ -325,7 +347,7 @@ function table(c: SlideContent, r: Region, p: Placer): void {
   all.forEach((row, ri) => {
     const head = ri === 0;
     const size = head ? S.headCell : S.cell;
-    const cells = Array.from({ length: n }, (_, ci) => wrapText(row[ci] ?? '', size, head ? 'semibold' : 'regular', w - S.cellPadX * 2, UNBOUNDED, S.cellLine));
+    const cells = Array.from({ length: n }, (_, ci) => p.fit(row[ci] ?? '', size, head ? 'semibold' : 'regular', w - S.cellPadX * 2, UNBOUNDED, S.cellLine));
     const h = Math.max(...cells.map((t) => t.height)) + S.cellPadY * 2;
     if (y + h > r.y + r.h) {
       p.over('table', all.slice(ri).flat().join(' '), 0);
@@ -339,10 +361,26 @@ function table(c: SlideContent, r: Region, p: Placer): void {
   });
 }
 
-/** The house frame: the deck's title at the bottom left and the slide's number at the bottom right. The cover carries neither. */
+/** The frame: the footer words at the bottom left, the number at the bottom right, a fixed line between, and the logo in its corner. The cover carries only the logo, when the style asks. */
 function footer(c: SlideContent, ctx: SlideContext, p: Placer): void {
-  if (c.layout === 'cover') return;
+  const chrome = ctx.chrome ?? { footer: ctx.deckTitle, number: true };
+  const cover = c.layout === 'cover';
+  const logo = chrome.logo && (!cover || chrome.logo.cover) ? chrome.logo : undefined;
+  let left = S.padX;
+  let right = S.width - S.padX;
+  if (logo) {
+    const top = logo.place.startsWith('top');
+    const x = logo.place.endsWith('left') ? S.padX : S.width - S.padX - logo.w;
+    const y = top ? (S.padTop - logo.h) / 2 : S.height - S.footerY + S.footer / 2 - logo.h / 2;
+    p.items.push({ kind: 'logo', x, y, w: logo.w, h: logo.h });
+    if (!top && logo.place.endsWith('left')) left += logo.w + S.logoGap;
+    if (!top && logo.place.endsWith('right')) right -= logo.w + S.logoGap;
+  }
+  if (cover) return;
   const y = S.height - S.footerY;
-  p.text(S.padX, y, wrapText(ctx.deckTitle, S.footer, 'medium', S.width / 2, 1, 1), S.footer, 'medium', 'muted');
-  p.text(S.width - S.padX, y, wrapText(String(ctx.number), S.footer, 'medium', S.width / 2, 1, 1), S.footer, 'medium', 'muted', 'end');
+  // Three columns on one row: the footer words, the fixed line in the middle, the number.
+  const third = (S.width - S.padX * 2) / 3;
+  if (chrome.footer) p.text(left, y, p.fit(chrome.footer, S.footer, 'medium', third - (left - S.padX), 1, 1), S.footer, 'medium', 'muted');
+  if (chrome.number) p.text(right, y, p.fit(String(ctx.number), S.footer, 'medium', third, 1, 1), S.footer, 'medium', 'muted', 'end');
+  if (chrome.line) p.text(S.width / 2, y + (S.footer - S.line) / 2, p.fit(chrome.line, S.line, 'regular', third, 1, 1), S.line, 'regular', 'muted', 'middle');
 }

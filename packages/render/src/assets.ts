@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs';
 import { assetRefs, docRefs, type Diagnostic, type Model } from '@vantage/model';
 import { LayeredIconSource, MapIconSource, type IconSource } from './icons/source.ts';
-import { assetHref, type AssetSource, type Resources } from './hrefs.ts';
+import { assetHref, type AssetSource, type DeckResources, type Resources } from './hrefs.ts';
 import { docDiagnostics } from './doc-pages.ts';
 import { deckDiagnostics } from './deck/deck.ts';
 
@@ -48,7 +48,7 @@ export function modelResources(model: Model, base: IconSource, assets: AssetSour
 }
 
 /** Icons no source draws and files no source holds: the picture renders without them, so say so. */
-export function resourceDiagnostics(model: Model, res: Required<Resources>): Diagnostic[] {
+export function resourceDiagnostics(model: Model, res: Required<Resources> & DeckResources): Diagnostic[] {
   const out: Diagnostic[] = [];
   const unknown = new Map<string, string[]>();
   for (const n of model.nodes.values()) {

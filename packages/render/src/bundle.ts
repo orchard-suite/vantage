@@ -8,10 +8,10 @@ import { layoutView, anchorsOf, depthStops, RULES, type Anchors, type Layout, ty
 import type { Model, ResolvedDeckView, ResolvedView, ResolvedRelationView, ResolvedPath, Diagnostic } from '@vantage/model';
 import { drawDeck } from './deck/deck.ts';
 import { stackSlides } from './deck/draw.ts';
-import { THEMES, type ThemeName } from './theme.ts';
+import type { ThemeName } from './theme.ts';
 import { renderSvg } from './render-svg.ts';
 import { FileAssetSource } from './assets.ts';
-import { assetHref, type Resources } from './hrefs.ts';
+import { assetHref, type DeckResources } from './hrefs.ts';
 import { fontCss } from './fonts.ts';
 import type { LayoutKit } from './engine.ts';
 import { picture, type Json } from './picture.ts';
@@ -20,7 +20,7 @@ import { renderDoc } from './doc.ts';
 
 export type { Json } from './picture.ts';
 
-export interface BundleOptions extends Resources {
+export interface BundleOptions extends DeckResources {
   readonly theme?: ThemeName;
   readonly live?: boolean;
   readonly embedFonts?: boolean;
@@ -92,7 +92,7 @@ export function viewBundle(model: Model, view: ResolvedView, layout: Layout, svg
 export function deckEntry(model: Model, view: ResolvedDeckView, opts: BundleOptions): Json {
   const deck = drawDeck(model, view, { ...opts, theme: bundleTheme(model, opts) });
   if (!deck) return {};
-  const stack = stackSlides(deck.slides.map((s) => s.svg), THEMES[bundleTheme(model, opts)]);
+  const stack = stackSlides(deck.slides.map((s) => s.svg), deck.theme, deck.style?.fontCss ?? '');
   return {
     svg: stack.svg,
     width: stack.width,

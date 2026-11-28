@@ -11,6 +11,7 @@ import { DiagnosticBag } from './diagnostics.ts';
 import { isDocumentPath, isProseView } from './model.ts';
 import { citableRef } from './decision-ref.ts';
 import { resolveViews } from './views.ts';
+import { checkStyle } from './schema-style.ts';
 
 export interface ImportedDocument {
   readonly prefix: string;
@@ -254,6 +255,7 @@ export function resolveModel(doc: Document, imports: readonly ImportedDocument[]
   // A doc view's or a deck's file, and the files its Markdown embeds, resolve from the document's folder, as a picture does.
   const dir = baseDir;
   checkKind(doc, bag);
+  if (doc.style) checkStyle(doc.style, bag);
   const views = resolveViews(doc, out.nodes, out.relations, resolve, bag).map((v) => (isProseView(v) ? { ...v, ...(v.file !== undefined ? { file: locateImage(v.file, dir) } : {}), ...(dir !== undefined ? { dir } : {}) } : v));
   checkDocs(doc, out.nodes, views, bag);
 
@@ -269,6 +271,7 @@ export function resolveModel(doc: Document, imports: readonly ImportedDocument[]
     views,
     icons: out.icons,
     ...(doc.docs !== undefined ? { docs: doc.docs } : {}),
+    ...(doc.style !== undefined ? { style: doc.style } : {}),
     artifacts: (doc.artifacts ?? []).filter((a) => artifactPath(a.file)).map((a) => ({ ...a, file: locateImage(a.file, dir) })),
     evidence: doc.evidence ?? [],
     diagnostics: bag.items,

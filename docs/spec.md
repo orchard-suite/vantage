@@ -224,9 +224,20 @@ Required additions:
   words to cut. A render draws one slide (`deck#slide`) or every slide on
   one sheet. The viewer stacks the slides as one picture, and present mode
   and the arrow keys frame them one at a time with each slide's notes in
-  the view card. A deck holds no look: styles owned by stewards
-  (VAN-3034), PowerPoint export and import (VAN-5009), and blocks bound to
-  a source (VAN-3035) are planned.
+  the view card.
+- **Styles (VAN-3034).** A deck holds no look. A style is a document with
+  a `style:` block (colors for light and dark, a TrueType face the hub
+  measures and draws with, a logo, a frame, and rules for authors), and the
+  authors of its workspace are its stewards. They publish it in editions
+  with `vantage_styles`; a publish rechecks every deck that follows the
+  style and names each slide that no longer fits. A deck names a style by
+  address and draws in its newest edition or one it pins (`@N`); with none,
+  it takes the `style` of its workspace's scope profile, the nearest up the
+  tree. A variant extends a style and changes only the parts it opens.
+  Every save refuses colors that do not read, a missing face or logo, and a
+  style that does not exist or was never published. The picker and the
+  builder (VANR-47), PowerPoint export and import (VAN-5009), and blocks
+  bound to a source (VAN-3035) are planned.
 - **Exports.** PDF (page size, orientation, multi view, title block);
   draw.io XML and VSDX from the layout geometry; clipboard-ready PNG and SVG.
   A PNG holds at most 32 million pixels, so a render never takes more

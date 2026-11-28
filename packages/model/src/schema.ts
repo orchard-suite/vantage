@@ -6,6 +6,7 @@
  * Everything an author can write is defined here, once, with zod. The JSON
  * Schema shipped to agents is generated from these definitions.
  */
+import { DeckStyleSchema } from './schema-style.ts';
 import { ArtifactSchema, DocsSchema, EvidenceSchema } from './schema-docs.ts';
 import { z } from 'zod';
 import { AnnotationSchema, FactSchema, FrameSchema, HighlightSchema, MatrixSchema, PanelSchema, PathSchema, PinsSchema, SizeSchema } from './schema-story.ts';
@@ -440,6 +441,7 @@ export const DocumentSchema = z
       .describe('Custom icons: an id (pack/name) to an SVG or picture file relative to the document, or a URL. Any node or type uses the id as its icon'),
     imports: z.array(ImportSchema).optional(),
     kind: KindSchema.optional().describe('This file defines a kind of tracked item: its key prefix, labels, roles, and the lifecycle view it follows'),
+    style: DeckStyleSchema.optional().describe('This file is a style decks are drawn in: colors, a font, a logo, and the frame every slide carries (VAN-3034)'),
     types: z.record(z.string(), TypeDefSchema).optional(),
     nodes: z.array(NodeSchema).default([]),
     relations: z.array(RelationSchema).optional(),

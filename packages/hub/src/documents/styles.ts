@@ -1,0 +1,157 @@
+/**
+ * Styles in the hub (VAN-3034). A style is a document with a `style:` block.
+ * The authors of its workspace are its stewards: an admin makes a designer
+ * an author there once, and from then on the stewards draft the style as any
+ * document is drafted and publish it in editions. A deck names a style by its
+ * document's address, `workspace/document`, and draws in its newest edition,
+ * or the one it pins with `@N`. A deck that names none takes the default its
+ * workspace's scope carries in its profile, the nearest one up the tree.
+ */
+import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
+import type { Db } from '../db/db.ts';
+import { requireWorkspace, workspaceBySlug } from '../authz.ts';
+import { badRequest, notFound } from '../http.ts';
+import { documentBySlug, headVersion, versionById } from './repo.ts';
+import { loadStored, type ImportMap } from './model.ts';
+import { checkDocument } from './check.ts';
+import type { Attachment } from './assets.ts';
+import { readAttachments } from './assets.ts';
+import type { ShippedStyle } from '../render/resources.ts';
+import { listScopes, workspaceScopes } from '../scopes/repo.ts';
+import { scopeSetting } from '../scopes/setting.ts';
+
+export interface StyleEdition {
+  readonly edition: number;
+  readonly versionId: string;
+  readonly note: string;
+  readonly publishedBy: string | null;
+  readonly publishedAt: string;
+}
+
+interface EditionRow {
+  readonly edition: number;
+  readonly version_id: string;
+  readonly note: string;
+  readonly published_by: string | null;
+  readonly published_at: Date;
+}
+
+const ADDRESS = /^([a-z0-9][a-z0-9-]*)\/([a-z0-9][a-z0-9-]*)(?:@(\d+))?$/;
+
+/** A style's address as a deck names it: the document, and the edition it pins. */
+export function styleAddress(ref: string): { workspace: string; document: string; edition?: number } | undefined {
+  const m = ADDRESS.exec(ref.trim());
+  return m ? { workspace: m[1]!, document: m[2]!, ...(m[3] !== undefined ? { edition: Number(m[3]) } : {}) } : undefined;
+}
+
+export async function styleEditions(db: Db, documentId: string): Promise<StyleEdition[]> {
+  const rows = await db.query<EditionRow>('select edition, version_id, note, published_by, published_at from style_editions where document_id = $1 order by edition desc', [documentId]);
+  return rows.map((r) => ({ edition: r.edition, versionId: r.version_id, note: r.note, publishedBy: r.published_by, publishedAt: new Date(r.published_at).toISOString() }));
+}
+
+/** Publishes the style's head as its next edition. Only its stewards, the authors of its workspace, may; the head must be a style that saves clean. */
+export async function publishStyle(ctx: AppContext, p: Principal, ref: string, note: string): Promise<StyleEdition> {
+  const at = styleAddress(ref);
+  if (!at || at.edition !== undefined) throw badRequest(`a style is published by its document's address, workspace/document; ${ref} is not one`);
+  const ws = await requireWorkspace(ctx.db, p, at.workspace, 'author');
+  const doc = await documentBySlug(ctx.db, ws.id, at.document);
+  if (!doc) throw notFound('document');
+  const head = await headVersion(ctx.db, doc);
+  if (!head) throw notFound('version');
+  const loaded = loadStored(head.yaml, head.imports);
+  if (!loaded.model?.style) throw badRequest(`${ref} has no style block; a style is a document with style: (guide#styles)`);
+  const errors = loaded.diagnostics.filter((d) => d.severity === 'error');
+  if (errors.length) throw badRequest(`${ref} has errors and cannot be published: ${errors.map((e) => e.message).join('; ')}`);
+  const rows = await ctx.db.query<EditionRow>(
+    `insert into style_editions (org_id, document_id, edition, version_id, note, published_by)
+     values ($1, $2, coalesce((select max(edition) from style_editions where document_id = $2), 0) + 1, $3, $4, $5)
+     returning edition, version_id, note, published_by, published_at`,
+    [p.orgId, doc.id, head.id, note, p.userId],
+  );
+  const r = rows[0]!;
+  return { edition: r.edition, versionId: r.version_id, note: r.note, publishedBy: r.published_by, publishedAt: new Date(r.published_at).toISOString() };
+}
+
+/** The style a deck names, at the edition it pins or the newest one; undefined when there is no such style or it was never published. */
+async function shipped(ctx: AppContext, orgId: string, ref: string): Promise<ShippedStyle | undefined> {
+  const at = styleAddress(ref);
+  if (!at) return undefined;
+  const ws = await workspaceBySlug(ctx.db, orgId, at.workspace);
+  const doc = ws ? await documentBySlug(ctx.db, ws.id, at.document) : undefined;
+  if (!doc) return undefined;
+  const rows = await ctx.db.query<{ edition: number; version_id: string }>(
+    at.edition !== undefined ? 'select edition, version_id from style_editions where document_id = $1 and edition = $2' : 'select edition, version_id from style_editions where document_id = $1 order by edition desc limit 1',
+    at.edition !== undefined ? [doc.id, at.edition] : [doc.id],
+  );
+  const row = rows[0];
+  const version = row ? await versionById(ctx.db, row.version_id) : undefined;
+  if (!row || !version) return undefined;
+  return { yaml: version.yaml, files: await readAttachments(ctx, orgId, version.attachments), edition: row.edition };
+}
+
+/** The style refs a document's decks name: each deck view's `style:` value. */
+function namedStyles(yaml: string): string[] {
+  const model = loadStored(yaml).model;
+  return [...new Set((model?.views ?? []).flatMap((v) => (v.kind === 'deck' && v.style !== undefined && v.style !== 'none' ? [v.style] : [])))];
+}
+
+/** The default style of a workspace: the `style` its scope's profile carries, or the nearest scope's above it. */
+export async function defaultStyle(ctx: AppContext, orgId: string, workspaceSlug: string): Promise<string | undefined> {
+  const owners = await workspaceScopes(ctx.db, orgId);
+  let id = owners.get(workspaceSlug);
+  if (id === undefined) return undefined;
+  const setting = await scopeSetting(ctx.db, orgId);
+  const scopes = new Map((await listScopes(ctx.db, orgId, setting.source)).map((s) => [s.id, s]));
+  const seen = new Set<string>();
+  while (id !== undefined && !seen.has(id)) {
+    seen.add(id);
+    const s = scopes.get(id);
+    if (s?.profile['style']) return s.profile['style'];
+    id = s?.parent;
+  }
+  return undefined;
+}
+
+/** Every style a render of this document may draw its decks in, each at its edition, with the styles they extend; and the workspace's default. */
+export async function stylesFor(ctx: AppContext, orgId: string, workspaceSlug: string, yaml: string): Promise<{ styles: Record<string, ShippedStyle>; defaultStyle?: string; key: string }> {
+  const fallback = namedStyles(yaml).length || /kind:\s*deck/.test(yaml) ? await defaultStyle(ctx, orgId, workspaceSlug) : undefined;
+  const wanted = [...namedStyles(yaml), ...(fallback !== undefined ? [fallback] : [])];
+  const styles: Record<string, ShippedStyle> = {};
+  for (let i = 0; i < wanted.length; i++) {
+    const ref = wanted[i]!;
+    if (styles[ref]) continue;
+    const s = await shipped(ctx, orgId, ref);
+    if (!s) continue;
+    styles[ref] = s;
+    const base = loadStored(s.yaml).model?.style?.extends;
+    if (base !== undefined && !wanted.includes(base)) wanted.push(base);
+  }
+  const key = Object.entries(styles).map(([ref, s]) => `${ref}@${s.edition}`).sort().join(',');
+  return { styles, ...(fallback !== undefined ? { defaultStyle: fallback } : {}), key };
+}
+
+/** The most decks a publish rechecks; past it, the answer says how many more follow. */
+const RECHECK_MAX = 25;
+
+/** The decks that draw in a style's newest edition, each with the slides that no longer fit it; a deck pinned to an edition does not follow. */
+export async function styleImpact(ctx: AppContext, orgId: string, ref: string): Promise<{ decks: { address: string; problems: string[] }[]; more: number }> {
+  const rows = await ctx.db.query<{ workspace_id: string; ws: string; slug: string; yaml: string; imports: ImportMap; attachments: Attachment[] }>(
+    `select d.workspace_id, w.slug as ws, d.slug, v.yaml, v.imports, v.attachments from documents d
+       join versions v on v.id = d.head_version_id join workspaces w on w.id = d.workspace_id
+      where d.org_id = $1 and v.yaml like '%kind: deck%' order by w.slug, d.slug`,
+    [orgId],
+  );
+  const following: typeof rows = [];
+  for (const r of rows) {
+    const named = namedStyles(r.yaml);
+    if (named.includes(ref) || (named.length === 0 && (await defaultStyle(ctx, orgId, r.ws)) === ref)) following.push(r);
+  }
+  const decks: { address: string; problems: string[] }[] = [];
+  for (const r of following.slice(0, RECHECK_MAX)) {
+    const out = await checkDocument(ctx, { orgId, workspaceId: r.workspace_id, attachments: r.attachments }, { yaml: r.yaml, imports: r.imports });
+    const problems = out.errors.filter((e) => /^(slide|deck|style)-/.test(e.code)).map((e) => e.message);
+    decks.push({ address: `${r.ws}/${r.slug}`, problems });
+  }
+  return { decks, more: Math.max(0, following.length - RECHECK_MAX) };
+}

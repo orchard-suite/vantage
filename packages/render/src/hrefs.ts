@@ -3,6 +3,7 @@
  * URLs from an asset source. Nothing here touches a disk, so it runs in a
  * browser too.
  */
+import type { StyleSource } from './style/style.ts';
 import type { IconSource } from './icons/source.ts';
 
 export interface AssetSource {
@@ -22,6 +23,11 @@ export interface Resources {
   readonly assets?: AssetSource;
 }
 
+/** What a deck draws with beside icons and pictures: the styles it may name (VAN-3034). */
+export interface DeckResources extends Resources {
+  readonly styles?: StyleSource;
+}
+
 const MIME: Record<string, string> = { svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
 
 /** Content type from the file name; the picture formats a browser and the PNG renderer both draw. */
@@ -31,7 +37,8 @@ export function mimeOf(ref: string): string | undefined {
 
 /** Content type of any file a document may carry: a picture, or the Markdown of a doc view. */
 export function fileTypeOf(ref: string): string | undefined {
-  return /\.md$/i.test(ref) ? 'text/markdown; charset=utf-8' : mimeOf(ref);
+  // A style's face is a TrueType file the hub measures and draws with (VAN-3034).
+  return /\.md$/i.test(ref) ? 'text/markdown; charset=utf-8' : /\.ttf$/i.test(ref) ? 'font/ttf' : mimeOf(ref);
 }
 
 export const REMOTE = /^(https?:|data:)/;

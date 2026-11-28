@@ -5,6 +5,7 @@
  * the blob store under `assets/<org>/<hash>`. Content addressed, so a save
  * that repeats a file stores nothing new.
  */
+import { stylesFor } from './styles.ts';
 import { ARTIFACT_DIR, isDocumentPath, type Model } from '@vantage/model';
 import { LayeredIconSource, MapAssetSource, fileTypeOf, modelResources, type Resources } from '@vantage/render';
 import { defaultIcons } from '@vantage/server';
@@ -27,7 +28,7 @@ export const ASSET_LIMITS = { fileBytes: 2_000_000, versionBytes: 20_000_000 } a
 /** A relative path inside the document's folder to a picture, a Markdown page, or any file under artifacts/, or the reason it is not. */
 export function assetPathProblem(path: string): string | undefined {
   if (!isDocumentPath(path)) return `${path} is not a relative path of letters, digits, dots, dashes, and slashes`;
-  if (!attachmentType(path)) return `${path} is not a picture or a page; use svg, png, jpg, gif, webp, or md, or keep it under ${ARTIFACT_DIR} as an artifact`;
+  if (!attachmentType(path)) return `${path} is not a picture, a page, or a style's face; use svg, png, jpg, gif, webp, md, or ttf, or keep it under ${ARTIFACT_DIR} as an artifact`;
   return undefined;
 }
 
@@ -121,11 +122,15 @@ export async function hubResources(ctx: AppContext, model: Model, scope: { orgId
   return modelResources(model, new LayeredIconSource([pack, defaultIcons()]), new MapAssetSource(files));
 }
 
-/** What a render thread draws a version's icons and pictures from: its files and the workspace pack. */
-export async function resourceInputs(ctx: AppContext, scope: { orgId: string; workspaceId: string; attachments: readonly Attachment[] }): Promise<ResourceData> {
+/** What a render thread draws a version's icons and pictures from: its files, the workspace pack, and, given the version's text, the styles its decks draw in. */
+export async function resourceInputs(ctx: AppContext, scope: { orgId: string; workspaceId: string; attachments: readonly Attachment[]; yaml?: string }): Promise<ResourceData> {
   const files = await filesToDraw(ctx, scope.orgId, scope.attachments);
   const pack = await workspaceIconMap(ctx, scope.orgId, scope.workspaceId);
   // A page belongs to its own doc view, so it stays out of the key every picture shares: a page edit redraws no picture.
   const drawn = drawnFrom(scope.attachments).filter((a) => !/\.md$/i.test(a.path));
-  return { files, icons: pack.icons, key: `${drawn.map((a) => `${a.path}=${a.hash}`).join(',')}|${pack.key}` };
+  const key = `${drawn.map((a) => `${a.path}=${a.hash}`).join(',')}|${pack.key}`;
+  const slug = scope.yaml !== undefined && /kind:\s*deck/.test(scope.yaml) ? (await ctx.db.query<{ slug: string }>('select slug from workspaces where id = $1', [scope.workspaceId]))[0]?.slug : undefined;
+  if (slug === undefined) return { files, icons: pack.icons, key };
+  const styles = await stylesFor(ctx, scope.orgId, slug, scope.yaml!);
+  return { files, icons: pack.icons, key: `${key}|${styles.key}`, styles: styles.styles, ...(styles.defaultStyle !== undefined ? { defaultStyle: styles.defaultStyle } : {}) };
 }

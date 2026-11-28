@@ -28,6 +28,7 @@ import { parseAddress } from '../text/address.ts';
 import { guardFor, text } from './run.ts';
 import { WORKSPACE_ICONS, type IconFormat } from '@vantage/mcp';
 import { clockOf } from '../day.ts';
+import { publishStyle, styleAddress, styleEditions, styleImpact } from '../documents/styles.ts';
 
 
 interface Ref {
@@ -152,6 +153,27 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
       const { d } = await doc(a.workspace, a.document, 'viewer');
       const versions = await listVersions(ctx.db, d.id, limit ?? 20);
       return text(versions.map((v) => `${v.id}  ${clockOf(v.created_at)}  ${v.surface}  ${v.author_user_id ?? '-'}  ${v.message || '(no message)'}${v.parent_id ? '' : '  [root]'}`).join('\n') || 'no versions');
+    }),
+  );
+
+  server.registerTool(
+    'vantage_styles',
+    {
+      description: 'A style decks are drawn in (guide#styles): its editions, or publish its head as the next edition. Only its stewards, the authors of its workspace, publish; the answer lists the decks that follow it and the slides that no longer fit.',
+      inputSchema: { address: z.string().describe('The style document, workspace/document'), publish: z.string().optional().describe('Publish the head as the next edition, with this note') },
+    },
+    guarded<{ address: string; publish?: string | undefined }>('vantage_styles', async ({ address, publish }) => {
+      if (publish === undefined) {
+        const at = styleAddress(address);
+        if (!at) return text('a style is named by its document, workspace/document', true);
+        const { d } = await doc(at.workspace, at.document, 'viewer');
+        const eds = await styleEditions(ctx.db, d.id);
+        return text(eds.map((e) => `${address}@${e.edition}  ${e.publishedAt}  ${e.note || '(no note)'}`).join('\n') || `${address} has no edition yet; publish its head with publish: "<note>"`);
+      }
+      const e = await publishStyle(ctx, p, address, publish);
+      const impact = await styleImpact(ctx, p.orgId, address);
+      const lines = impact.decks.map((dk) => (dk.problems.length ? `${dk.address}: ${dk.problems.length} problem(s)\n  ${dk.problems.join('\n  ')}` : `${dk.address}: fits`));
+      return text([`published ${address}@${e.edition}`, impact.decks.length ? 'decks that follow it:' : 'no deck follows it yet', ...lines, ...(impact.more ? [`and ${impact.more} more decks not rechecked`] : [])].join('\n'));
     }),
   );
 

@@ -64,6 +64,9 @@ export function documentFiles(model: Model, assets: AssetSource | undefined): st
     for (const path of docPage(v, assets)?.files ?? []) refs.add(docFileRef(v, path));
   }
   for (const path of deckFiles(model, { ...(assets ? { assets } : {}) })) refs.add(path);
+  // A style keeps its faces and its logo.
+  const st = model.style;
+  for (const path of [st?.font?.regular, st?.font?.medium, st?.font?.semibold, st?.logo?.file]) if (path !== undefined) refs.add(path);
   return [...refs].sort();
 }
 

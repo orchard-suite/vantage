@@ -26,7 +26,7 @@ export function hubProducer(ctx: AppContext, input: ProducerInput): Producer {
     const { document, version, stamp } = input;
     const log = ctx.log.child({ publicationId: publication.id, documentId: document.id, versionId: version.id });
     const observed = await observedForDocument(ctx, document, version);
-    const resources = await resourceInputs(ctx, { orgId: version.org_id, workspaceId: document.workspace_id, attachments: version.attachments });
+    const resources = await resourceInputs(ctx, { orgId: version.org_id, workspaceId: document.workspace_id, attachments: version.attachments, yaml: version.yaml });
     const thresholdDays = await freshnessDays(ctx, document.workspace_id);
     const stored: Record<string, Uint8Array> = {};
     if (!publication.titleBlock) {

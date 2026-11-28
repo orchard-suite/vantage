@@ -6,7 +6,7 @@
  */
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { pictureViews, type Diagnostic, type Model } from '@vantage/model';
-import { exploreModel, exportModel, renderModel, type Orientation, type PageSize, type Resources, type Theme, type TitleBlock } from '@vantage/server';
+import { exploreModel, exportModel, renderModel, type DeckResources, type Orientation, type PageSize, type Resources, type Theme, type TitleBlock } from '@vantage/server';
 
 export type ViewFormat = 'png' | 'svg' | 'pdf' | 'drawio' | 'vsdx';
 export type DocumentFormat = 'html' | 'pdf' | 'drawio' | 'vsdx';
@@ -54,7 +54,7 @@ export type DrawOutcome = { readonly drawn?: Drawn; readonly diagnostics: readon
 const TEXT_TYPES: Readonly<Record<string, string>> = { svg: 'image/svg+xml', drawio: 'application/xml', html: 'text/html' };
 const enc = new TextEncoder();
 
-export async function drawView(model: Model, res: Resources, a: ViewArgs, diagnostics: readonly Diagnostic[] = []): Promise<DrawOutcome> {
+export async function drawView(model: Model, res: DeckResources, a: ViewArgs, diagnostics: readonly Diagnostic[] = []): Promise<DrawOutcome> {
   if (a.format === 'pdf' || a.format === 'drawio' || a.format === 'vsdx') {
     const first = a.view ?? (pictureViews(model.views).find((v) => !v.hidden) ?? model.views[0])?.id;
     return drawDocument(model, res, { format: a.format, ...(first ? { views: [first] } : {}), theme: a.theme, titleBlock: a.titleBlock }, diagnostics);

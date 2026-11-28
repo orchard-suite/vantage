@@ -538,8 +538,9 @@ back and nothing is saved.
 A deck is a presentation: slides a person reads, reviews, and presents.
 It is Markdown in a file beside the document, like a doc view's page, and
 it sits in the picker with the pictures. A deck holds words and choices of
-layout, never a look: no colors, fonts, or sizes. The hub draws every
-slide the same way in the viewer, in present mode, and in every export.
+layout, never a look: no colors, fonts, or sizes. Its look is a style it
+names (`style:`, guide#styles), and the hub draws every slide in it the
+same way in the viewer, in present mode, and in every export.
 
 ```yaml
   - id: shop-review
@@ -547,6 +548,7 @@ slide the same way in the viewer, in present mode, and in every export.
     title: The Shop in Five Minutes
     group: Decks
     file: pages/shop-review.md   # or `text:` for a short deck
+    style: brand/acme            # optional; its scope's default, else the house look
 ```
 
 Each `##` section is one slide. The heading is its title, and its
@@ -611,6 +613,68 @@ error that names the slide, its line, and about how many words to cut
 shop-review` draws every slide on one sheet, each captioned with its
 number and id; `view: shop-review#order` (an id or a number after `#`)
 draws one. Its notes list what does not fit.
+
+### Styles
+
+A style is the look decks are drawn in: colors, a face, a logo, and the
+frame every slide carries. It is a document of its own with a `style:`
+block, and the authors of the workspace that holds it are its stewards.
+An organization's designers keep its styles; nobody writes a look into a
+deck.
+
+```yaml
+title: Acme
+style:
+  open: [frame, logo]          # what a variant of this style may change
+  colors:                      # each text color must read on the canvas
+    canvas: "#ffffff"
+    ink: "#14213d"
+    muted: "#4a5568"
+    accent: "#d1461f"
+    rule: "#d8dee9"            # a table's lines; default muted
+    fill: "#f4f6fa"            # a table's head row; default canvas
+  dark: { canvas: "#0f1626", ink: "#f2f4f8", muted: "#b4bccb", accent: "#ff7a50" }
+  font:
+    family: Lato               # the name PowerPoint and a browser know
+    regular: fonts/Lato-Regular.ttf
+    semibold: fonts/Lato-Bold.ttf   # medium defaults to regular
+    fallback: [Helvetica Neue, Arial]
+    licence: web-and-embed     # or web-only, unknown
+  logo: { file: assets/logo.svg, place: top-right, height: 40, cover: true }
+  frame:
+    footer: "Acme: {deck}"     # "" hides it
+    number: true
+    line: Internal. Do not share outside Acme.
+  rules:
+    - Every deck ends with a slide that names who to ask.
+```
+
+- The faces are TrueType files beside the style. The hub measures every
+  slide with them, so a slide that fits in the style fits when drawn.
+- A logo is an svg or a png made of shapes; text inside a logo picture is
+  not drawn in every export.
+- Ink and muted must read at 4.5:1 on the canvas and the accent at 3:1;
+  a save refuses colors that do not (`style-contrast`).
+- `rules` are what every deck in the style must do. Read them before you
+  write a deck in it.
+
+A deck names a style by its document's address, `style: brand/acme`, and
+draws in its newest edition; `brand/acme@3` pins one, so a deck already
+delivered never changes. A deck that names none takes the `style` its
+workspace's scope carries in its profile, the nearest one up the tree
+(guide#scopes-and-owners); `style: none` keeps the house look. A save
+refuses a style that does not exist or was never published
+(`style-unknown`).
+
+A steward publishes the style's head as its next edition with
+`vantage_styles` (`address`, `publish: "<note>"`); without `publish` it
+lists the editions. The answer names every deck that follows the style
+and each slide that no longer fits it. A variant (`extends: brand/acme`)
+changes only the parts the style it extends lists in `open`
+(`style-closed`).
+
+On a disk, a deck names a style file by its path from the deck's own
+folder: `style: ../styles/acme/acme`.
 
 ### A second tree over the same resources
 

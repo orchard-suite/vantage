@@ -302,7 +302,7 @@ export const RULES = {
     cell: 28, cellLine: 1.3, cellPadX: 24, cellPadY: 16, headCell: 24,
     quote: 60, quoteLine: 1.3, quoteMark: 200, quoteBy: 32, quoteGap: 40,
     caption: 26, captionLine: 1.35, captionGap: 24,
-    footer: 22, footerY: 56,
+    footer: 22, footerY: 56, line: 18, logoGap: 24,
     /** A deck drawn whole: slides stacked with a gap, or a contact sheet of small slides in columns, each captioned. */
     stackGap: 64, sheetW: 640, sheetColumns: 3, sheetGap: 40, sheetCaption: 18, sheetCaptionH: 34, sheetPad: 40,
     maxBullets: 8, maxColumns: 4, maxStats: 4, maxRows: 10,

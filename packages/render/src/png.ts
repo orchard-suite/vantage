@@ -7,6 +7,10 @@
  */
 import { Resvg, type ResvgRenderOptions } from '@resvg/resvg-js';
 import { fontFiles } from './fonts.ts';
+import { createHash } from 'node:crypto';
+import { existsSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 /** Pixels one PNG may hold. resvg needs about eight bytes a pixel at its peak, so this is about 256 MB. */
 export const PNG_PIXEL_BUDGET = 32_000_000;
@@ -18,6 +22,8 @@ export interface PngOptions {
   /** Fit to this many pixels wide instead of scaling. */
   readonly width?: number;
   readonly background?: string;
+  /** Faces beside the house face: a style's brand face, as TrueType bytes (VAN-3034). */
+  readonly fonts?: readonly Uint8Array[];
 }
 
 export interface Png {
@@ -63,9 +69,16 @@ type Fit = NonNullable<ResvgRenderOptions['fitTo']>;
 function parse(svg: string, fitTo: Fit, opts: PngOptions): Resvg {
   return new Resvg(svg, {
     fitTo,
-    font: { fontFiles: fontFiles(), loadSystemFonts: false, defaultFontFamily: 'Inter' },
+    font: { fontFiles: [...fontFiles(), ...(opts.fonts ?? []).map(faceFile)], loadSystemFonts: false, defaultFontFamily: 'Inter' },
     ...(opts.background ? { background: opts.background } : {}),
   });
+}
+
+/** resvg reads faces only from files: a face given as bytes is written once to the temporary folder, named by its hash. */
+function faceFile(bytes: Uint8Array): string {
+  const path = join(tmpdir(), `vantage-face-${createHash('sha256').update(bytes).digest('hex').slice(0, 24)}.ttf`);
+  if (!existsSync(path)) writeFileSync(path, bytes);
+  return path;
 }
 
 function wantedScale(size: Size, opts: PngOptions): number {

@@ -43,7 +43,7 @@ export interface CheckText {
 export type Lap = (phase: string) => void;
 
 export async function checkDocument(ctx: AppContext, scope: CheckScope, text: CheckText, lap: Lap = () => undefined): Promise<CheckOutput> {
-  const held = await resourceInputs(ctx, { orgId: scope.orgId, workspaceId: scope.workspaceId, attachments: scope.attachments ?? [] });
+  const held = await resourceInputs(ctx, { orgId: scope.orgId, workspaceId: scope.workspaceId, attachments: scope.attachments ?? [], yaml: text.yaml });
   const resources = { ...held, files: { ...held.files, ...(text.files ?? {}) } };
   lap('check.resources');
   const out = await ctx.render.run('check', { yaml: text.yaml, imports: text.imports, resources, scores: text.scores, save: text.save });

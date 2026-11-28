@@ -7,6 +7,7 @@ import type { NodeRole, NodeShape } from './types.ts';
 import type { Arrangement, DeckView, Direction, DocView, EdgeStyle, FlowView, Head, PageView, Provenance, RelationKind, SequenceView, Style, TimelineView, WalkthroughView } from './schema.ts';
 import type { Annotation, Fact, Highlight, NodeSize, Pins, StoryPath } from './schema-story.ts';
 import type { Diagnostic } from './diagnostics.ts';
+import type { DeckStyle } from './schema-style.ts';
 import type { NodeOpenItem } from './schema-open.ts';
 
 export interface ModelNode {
@@ -167,6 +168,8 @@ export interface Model {
   readonly icons: ReadonlyMap<string, string>;
   /** The docs contract, when the document has one. */
   readonly docs?: DocsContract;
+  /** The style this document defines, when it is a style (VAN-3034). */
+  readonly style?: DeckStyle;
   /** Files kept and never drawn; `file` is resolved as a picture's is. */
   readonly artifacts: readonly Artifact[];
   readonly evidence: readonly EvidenceTie[];

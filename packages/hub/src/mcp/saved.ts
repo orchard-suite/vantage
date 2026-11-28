@@ -31,7 +31,7 @@ export function savedDocuments(ctx: AppContext, p: Principal): SavedDocuments {
   const draw = async (address: string, what: SavedDrawInput['draw']): Promise<SavedDrawing> => {
     try {
       const { doc, head } = await at(address);
-      const resources = await resourceInputs(ctx, { orgId: doc.org_id, workspaceId: doc.workspace_id, attachments: head.attachments });
+      const resources = await resourceInputs(ctx, { orgId: doc.org_id, workspaceId: doc.workspace_id, attachments: head.attachments, yaml: head.yaml });
       const out = await ctx.render.run('savedDraw', { yaml: head.yaml, imports: head.imports, resources, draw: what });
       return out.drawn ? { drawn: out.drawn } : { refused: text(out.diagnostics.map(formatDiagnostic).join('\n') || `${address} drew nothing`, true) };
     } catch (err) {

@@ -17,13 +17,13 @@ function tone(theme: Theme, t: SlideTone): string {
   return t === 'accent' ? theme.accent : t === 'muted' ? theme.muted : theme.ink;
 }
 
-/** One slide's SVG, its ids kept apart from any other slide's by `key`. */
-export function drawSlide(frame: SlideFrame, theme: Theme, figure: FigureDraw, key: string): string {
-  const parts = frame.items.map((it) => drawItem(it, theme, figure, key));
-  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${frame.width}" height="${frame.height}" viewBox="0 0 ${frame.width} ${frame.height}" data-slide="${esc(frame.id)}"><style>text{font-family:${theme.fontFamily};}</style><rect width="${frame.width}" height="${frame.height}" fill="${theme.canvas}"/>${parts.join('')}</svg>`;
+/** One slide's SVG, its ids kept apart from any other slide's by `key`; `logo` is the style's logo as an address a picture draws from. A brand face's rules go in once, where the slide is shown alone or the deck whole. */
+export function drawSlide(frame: SlideFrame, theme: Theme, figure: FigureDraw, key: string, logo?: string, fontCss = ''): string {
+  const parts = frame.items.map((it) => drawItem(it, theme, figure, key, logo));
+  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${frame.width}" height="${frame.height}" viewBox="0 0 ${frame.width} ${frame.height}" data-slide="${esc(frame.id)}"><style>${fontCss}text{font-family:${theme.fontFamily};}</style><rect width="${frame.width}" height="${frame.height}" fill="${theme.canvas}"/>${parts.join('')}</svg>`;
 }
 
-function drawItem(it: SlideItem, theme: Theme, figure: FigureDraw, key: string): string {
+function drawItem(it: SlideItem, theme: Theme, figure: FigureDraw, key: string, logo: string | undefined): string {
   switch (it.kind) {
     case 'text': {
       const lh = it.text.lineHeight;
@@ -37,6 +37,8 @@ function drawItem(it: SlideItem, theme: Theme, figure: FigureDraw, key: string):
       return `<rect x="${r(it.x)}" y="${r(it.y)}" width="${r(it.w)}" height="${r(it.h)}" fill="${tone(theme, it.tone)}"/>`;
     case 'dot':
       return `<circle cx="${r(it.x)}" cy="${r(it.y)}" r="${it.r}" fill="${tone(theme, it.tone)}"/>`;
+    case 'logo':
+      return logo ? `<image x="${r(it.x)}" y="${r(it.y)}" width="${r(it.w)}" height="${r(it.h)}" href="${esc(logo)}" preserveAspectRatio="xMidYMid meet"/>` : '';
     case 'cell':
       return `<rect x="${r(it.x)}" y="${r(it.y)}" width="${r(it.w)}" height="${r(it.h)}" fill="${it.head ? theme.headFill : 'none'}" stroke="${theme.rule}"/>`;
     case 'figure': {

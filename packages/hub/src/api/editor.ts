@@ -49,7 +49,7 @@ export function editorRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
     const input = await body(c, DraftBody);
     const v = await head(scope);
     const started = performance.now();
-    const resources = await resourceInputs(ctx, { orgId: scope.document.org_id, workspaceId: scope.document.workspace_id, attachments: v.attachments });
+    const resources = await resourceInputs(ctx, { orgId: scope.document.org_id, workspaceId: scope.document.workspace_id, attachments: v.attachments, yaml: v.yaml });
     const out = await ctx.render.run('preview', { yaml: input.yaml, imports: v.imports, resources, view: input.view, theme: input.theme ?? 'light', entry: true });
     ctx.log.debug('source.preview', { documentId: scope.document.id, userId: scope.p.userId, chars: input.yaml.length, ms: Math.round(performance.now() - started), ok: out.svg !== null, errors: out.diagnostics.filter((d) => d.severity === 'error').length });
     return c.json(out);

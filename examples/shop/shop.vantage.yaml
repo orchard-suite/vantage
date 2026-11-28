@@ -309,3 +309,4 @@ views:
     group: Decks
     question: What is the shop, how does an order move, and what is next?
     file: pages/shop-review.md
+    style: ../styles/acme/acme

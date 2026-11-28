@@ -4,14 +4,14 @@
  */
 import { loadModelFromFile, loadModelFromText, documentJsonSchema, pictureViews, type Diagnostic, type DocumentTransform, type Model, type ResolvedDeckView } from '@vantage/model';
 import { exploreLayouts, layoutView, type Layout, type QualityMetrics } from '@vantage/layout';
-import { contactSheet, deckSheet, drawDeck, THEMES, renderSvg, renderPng, buildBundle, standaloneHtml, fontCss, FileAssetSource, FileIconSource, modelResources, resourceDiagnostics, type IconSource, type Resources, type TitleBlock } from '@vantage/render';
+import { contactSheet, deckSheet, drawDeck, renderSvg, renderPng, buildBundle, standaloneHtml, fontCss, FileAssetSource, FileIconSource, modelResources, resourceDiagnostics, type DeckResources, type IconSource, type Resources, type TitleBlock } from '@vantage/render';
 import { renderDrawio, renderPdf, renderVsdx, type Orientation, type PageSize } from '@vantage/export';
 
 export type Theme = 'light' | 'dark' | 'print' | 'colorblind';
 export type Format = 'svg' | 'png' | 'html' | 'json';
 /** Whole-document formats: every view (or a chosen list) in one file. */
 export type DocumentFormat = 'pdf' | 'drawio' | 'vsdx';
-export type { TitleBlock, PageSize, Orientation, Resources };
+export type { TitleBlock, PageSize, Orientation, Resources, DeckResources };
 
 export interface Source {
   readonly text?: string | undefined;
@@ -109,7 +109,7 @@ export function render(req: RenderRequest): { result?: RenderResult; diagnostics
 export type DrawOptions<R> = Omit<R, keyof Source>;
 
 /** Draws a loaded model with the icons and pictures it was given: a file's from disk, a saved document's from its hub. */
-export function renderModel(model: Model, res: Resources, req: DrawOptions<RenderRequest>, diagnostics: readonly Diagnostic[] = []): { result?: RenderResult; diagnostics: readonly Diagnostic[] } {
+export function renderModel(model: Model, res: DeckResources, req: DrawOptions<RenderRequest>, diagnostics: readonly Diagnostic[] = []): { result?: RenderResult; diagnostics: readonly Diagnostic[] } {
   const theme = req.theme ?? (model.theme === 'auto' ? 'light' : model.theme);
   if (req.format === 'html') {
     const bundle = buildBundle(model, { theme, ...res, diagnostics });
@@ -161,24 +161,25 @@ const DOCUMENT_TYPES: Record<DocumentFormat, { contentType: string; extension: s
 };
 
 /** A deck as one slide, or as a contact sheet of every slide, each captioned with its number and id. */
-function renderDeckView(model: Model, view: ResolvedDeckView, res: Resources, theme: Theme, req: DrawOptions<RenderRequest>, diagnostics: readonly Diagnostic[]): { result?: RenderResult; diagnostics: readonly Diagnostic[] } {
+function renderDeckView(model: Model, view: ResolvedDeckView, res: DeckResources, theme: Theme, req: DrawOptions<RenderRequest>, diagnostics: readonly Diagnostic[]): { result?: RenderResult; diagnostics: readonly Diagnostic[] } {
   const deck = drawDeck(model, view, { ...res, theme });
   if (!deck) return { diagnostics: [...diagnostics, { severity: 'error', code: 'deck-file-missing', message: `deck ${view.id} reads ${view.file ?? 'its text'}, which the document does not carry` }] };
-  const fonts = req.embedFonts ? fontCss() : '';
+  // The brand face travels with the picture once; the house face only when asked.
+  const fonts = (req.embedFonts ? fontCss() : '') + (deck.style?.fontCss ?? '');
   let svg: string;
   if (req.slide !== undefined) {
     const one = deck.slides.find((s) => s.id === req.slide || String(deck.slides.indexOf(s) + 1) === req.slide);
     if (!one) return { diagnostics: [...diagnostics, { severity: 'error', code: 'unknown-slide', message: `deck ${view.id} has no slide ${req.slide}; slides: ${deck.slides.map((s) => s.id).join(', ')}` }] };
     svg = fonts ? one.svg.replace('<style>', `<style>${fonts}`) : one.svg;
   } else {
-    svg = deckSheet(deck.slides.map((s, i) => ({ svg: s.svg, caption: `${i + 1}  ${s.id}${s.frame.problems.length ? '  (does not fit)' : ''}` })), THEMES[theme], fonts).svg;
+    svg = deckSheet(deck.slides.map((s, i) => ({ svg: s.svg, caption: `${i + 1}  ${s.id}${s.frame.problems.length ? '  (does not fit)' : ''}` })), deck.theme, fonts).svg;
   }
   // A deck's notes are what does not fit, slide by slide, so an agent reads what to cut beside the picture.
   const empty = layoutView(model, view);
   const notes = deck.slides.flatMap((s) => s.frame.problems.map((p) => `slide ${s.id} (${s.layout}): ${p.message}`));
   const size = /width="([\d.]+)" height="([\d.]+)"/.exec(svg);
   const layout = { ...empty, width: Number(size?.[1] ?? 1), height: Number(size?.[2] ?? 1), metrics: { ...empty.metrics, notes } };
-  const png = req.format === 'png' ? renderPng(svg, { scale: req.scale ?? 1 }).bytes : undefined;
+  const png = req.format === 'png' ? renderPng(svg, { scale: req.scale ?? 1, fonts: deck.style?.fontBytes ?? [] }).bytes : undefined;
   return { result: { viewId: view.id, layout, svg, ...(png ? { png } : {}) }, diagnostics };
 }
 

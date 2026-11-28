@@ -1,0 +1,32 @@
+title: Acme
+description: The look every Acme deck is drawn in. Its stewards are the authors of the workspace that holds it.
+style:
+  open: [frame, logo]
+  colors:
+    canvas: "#ffffff"
+    ink: "#14213d"
+    muted: "#4a5568"
+    accent: "#d1461f"
+    rule: "#d8dee9"
+    fill: "#f4f6fa"
+  dark:
+    canvas: "#0f1626"
+    ink: "#f2f4f8"
+    muted: "#b4bccb"
+    accent: "#ff7a50"
+  font:
+    family: Lato
+    regular: fonts/Lato-Regular.ttf
+    semibold: fonts/Lato-Bold.ttf
+    fallback: [Helvetica Neue, Arial]
+    licence: web-and-embed
+  logo:
+    file: assets/logo.svg
+    place: top-right
+    height: 40
+  frame:
+    footer: "Acme: {deck}"
+    number: true
+    line: Internal. Do not share outside Acme.
+  rules:
+    - Every deck ends with a slide that names who to ask.

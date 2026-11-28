@@ -27,7 +27,7 @@ export interface DriftView {
 /** The drift view of one view of a document: the laid-out picture with disagreements drawn on it, drawn on the render pool. */
 export async function renderDriftView(ctx: AppContext, doc: DocumentRow, head: VersionRow, viewId: string | undefined): Promise<DriftView> {
   const observed = await observedForDocument(ctx, doc, head);
-  const resources = await resourceInputs(ctx, { orgId: doc.org_id, workspaceId: doc.workspace_id, attachments: head.attachments });
+  const resources = await resourceInputs(ctx, { orgId: doc.org_id, workspaceId: doc.workspace_id, attachments: head.attachments, yaml: head.yaml });
   const report = await driftReport(ctx, doc.id);
   const items: DriftInput[] = (report?.report.items ?? []).map((i) => (i.kind === 'observed-not-declared' ? { kind: i.kind, containerId: i.containerId, key: i.key, name: i.name, type: i.type } : i.kind === 'fact-mismatch' ? { kind: i.kind, nodeId: i.nodeId, label: i.label, declared: i.declared, observed: i.observed } : { kind: i.kind, nodeId: i.nodeId, bind: i.bind, ...(i.missingSince !== undefined ? { missingSince: i.missingSince } : {}) }));
   const out = await ctx.render.run('driftView', { yaml: head.yaml, imports: head.imports, observed: observed.model, resources, viewId, items });

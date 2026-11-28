@@ -15,7 +15,7 @@ export interface VisualDiff {
 }
 
 export async function visualDiff(ctx: AppContext, doc: DocumentRow, from: VersionRow, to: VersionRow, viewId: string, theme: 'light' | 'dark' = 'light'): Promise<VisualDiff> {
-  const resources = await resourceInputs(ctx, { orgId: doc.org_id, workspaceId: doc.workspace_id, attachments: to.attachments });
+  const resources = await resourceInputs(ctx, { orgId: doc.org_id, workspaceId: doc.workspace_id, attachments: to.attachments, yaml: to.yaml });
   const out = await ctx.render.run('diff', { from: { yaml: from.yaml, imports: from.imports }, to: { yaml: to.yaml, imports: to.imports }, resources, viewId, theme });
   if (!out.ok && out.reason === 'unparsable') throw badRequest('one of the versions does not parse');
   if (!out.ok) throw notFound(`view ${viewId} in both versions`);
