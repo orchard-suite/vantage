@@ -79,6 +79,15 @@ const placeholder = (sp: XmlElement): { type: string } | undefined => {
 
 const mdEscape = (s: string): string => s.replace(/([\\`*_[\]#|])/g, '\\$1');
 
+/** How much of the slide one picture must cover for the slide to be a drawn one. */
+const DRAWN_SHARE = 0.9;
+
+/** A picture's file name as a slide title: `02-the-garden.png` reads as `The garden`. */
+function nameOfPicture(name: string): string {
+  const words = name.replace(/\.[a-z0-9]+$/i, '').replace(/^[\d\s._-]+/, '').replace(/[-_]+/g, ' ').trim();
+  return words ? words[0]!.toUpperCase() + words.slice(1) : '';
+}
+
 /** Every slide of a presentation as deck Markdown, with its pictures and what was left out. */
 export function readPowerPointDeck(files: Unzipped, fallbackTitle: string): PowerPointDeck {
   const pres = xml(files, 'ppt/presentation.xml')!;
@@ -89,6 +98,8 @@ export function readPowerPointDeck(files: Unzipped, fallbackTitle: string): Powe
   const pictures: Record<string, Uint8Array> = {};
   const pages: PageReport[] = [];
   const ids = new Set<string>();
+  const size = descendants(pres, 'p:sldSz')[0];
+  const slideArea = Number(size?.attrs['cx'] ?? 0) * Number(size?.attrs['cy'] ?? 0);
   descendants(pres, 'p:sldId').forEach((sld, i) => {
     const part = presRels.get(sld.attrs['r:id'] ?? '')?.target;
     const doc = part ? xml(files, part) : undefined;
@@ -99,6 +110,8 @@ export function readPowerPointDeck(files: Unzipped, fallbackTitle: string): Powe
     const paras: string[] = [];
     const bullets: string[] = [];
     let figure: string | undefined;
+    let figureName = '';
+    let figureArea = 0;
     let table: string | undefined;
     let shapes = 0;
     let bare = 0;
@@ -125,7 +138,10 @@ export function readPowerPointDeck(files: Unzipped, fallbackTitle: string): Powe
         else {
           const path = `assets/slide${i + 1}.${ext === 'jpeg' ? 'jpg' : ext}`;
           pictures[path] = files[rel.target]!;
-          figure = `![${mdEscape(descendants(el, 'p:cNvPr')[0]?.attrs['descr'] ?? '')}](${path})`;
+          figureName = descendants(el, 'p:cNvPr')[0]?.attrs['descr'] ?? '';
+          figure = `![${mdEscape(figureName)}](${path})`;
+          const box = descendants(el, 'a:ext')[0];
+          figureArea = Number(box?.attrs['cx'] ?? 0) * Number(box?.attrs['cy'] ?? 0);
         }
       } else if (el.name === 'p:graphicFrame' && descendants(el, 'a:tbl').length) {
         const rows = descendants(el, 'a:tr').map((tr) => childElements(tr, 'a:tc').map((tc) => descendants(tc, 'a:p').map(words).join(' ').replace(/\|/g, '\\|')));
@@ -135,14 +151,16 @@ export function readPowerPointDeck(files: Unzipped, fallbackTitle: string): Powe
       else if (el.name === 'p:cxnSp') dropped.push('a connector');
     }
     if (bare) dropped.push(`${bare} shape${bare === 1 ? '' : 's'} with no words (rules, fills, frames)`);
-    const heading = slideTitle || `Slide ${i + 1}`;
+    // A slide that is one picture over the whole slide is a finished slide someone drew: it comes in as drawn, exactly as made.
+    const drawn = figure !== undefined && !slideTitle && !paras.length && !bullets.length && !table && slideArea > 0 && figureArea >= slideArea * DRAWN_SHARE;
+    const heading = slideTitle || (drawn ? nameOfPicture(figureName) : '') || `Slide ${i + 1}`;
     let id = (heading.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || `slide-${i + 1}`).slice(0, 48);
     while (ids.has(id)) id = `${id}-${i + 1}`;
     ids.add(id);
     const notesPart = [...rels.values()].find((r) => r.type === 'notesSlide')?.target;
     const notesDoc = notesPart ? xml(files, notesPart) : undefined;
     const notes = notesDoc ? descendants(notesDoc, 'p:sp').filter((sp) => placeholder(sp)?.type === 'body').flatMap((sp) => descendants(sp, 'a:p').map(words)).filter(Boolean).join('\n') : '';
-    out.push(`## ${mdEscape(heading)} {#${id}}`, '');
+    out.push(`## ${mdEscape(heading)} {#${id}}`, '', ...(drawn ? ['layout: drawn', ''] : []));
     for (const block of [paras.join('\n\n'), bullets.join('\n'), table, figure]) if (block) out.push(block, '');
     if (notes) out.push(`Notes: ${notes}`, '');
     pages.push({ name: heading, index: i, shapes, edges: 0, nodes: 0, containers: 0, relations: 0, dropped, hints: [], unmappedStyles: [], warnings: [] });

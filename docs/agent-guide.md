@@ -583,6 +583,27 @@ holds; a first line `layout: <name>` names it instead.
 | `chart` | a `chart` block: bars or a trend | 12 bars, 24 points, 3 series |
 | `table` | a pipe table, or a `table` block | 10 rows |
 | `quote` | a `>` quote, and the line under it as its source | what fits |
+| `drawn` | one picture you made of the whole slide, named only | one picture, nothing else |
+
+A slide you drew yourself, a finished 16:9 picture (svg or png) with its
+own art, type, and words, is `layout: drawn` and that one picture:
+
+```markdown
+## A platform is a garden {#garden}
+
+layout: drawn
+
+![A platform is a garden](assets/slides/02-garden.png)
+
+Notes: What you would say.
+```
+
+The hub shows it edge to edge exactly as you made it, in the viewer, in
+present mode, and in every export, with no title, frame, logo, or style
+added. It cannot check that its words fit, and a style does not change it.
+Keep its words in the picture and in its notes. Use layouts when the words
+should stay editable and follow a brand style; draw a slide when its
+design is the point.
 
 A paragraph above a view, a picture, or a chart is its caption. A view on
 a slide is its drawing alone; what the view writes under itself (its
@@ -679,7 +700,8 @@ one page per slide.
 A PowerPoint file comes in with `vantage_import`. A `.pptx` becomes a
 document with one deck: each slide's title, its body text as bullets at
 their levels, other text as paragraphs, its first picture, a table, and
-its notes. A `.potx` becomes a style: the theme's colors, the master's
+its notes. A slide that is one picture over the whole slide comes in as a
+`drawn` slide, exactly as made. A `.potx` becomes a style: the theme's colors, the master's
 picture as the logo, and the footer words; add the face's `.ttf` files
 yourself. The report lists what did not come across, slide by slide:
 charts, groups of shapes, a second picture. Validate the deck after an

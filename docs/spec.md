@@ -217,15 +217,18 @@ Required additions:
 - **Decks (VAN-3033).** A `kind: deck` view holds slides in Markdown, one
   per `##` section, its anchor the slide's id. Each slide is drawn in one
   of eleven layouts on a 1920 by 1080 canvas, inferred from what it holds or
-  named on its first line (`layout: columns`). A slide embeds a view of its
+  named on its first line (`layout: columns`), or is `drawn`: one finished
+  picture its author made, shown edge to edge exactly as made, with
+  nothing added. A slide embeds a view of its
   own document, drawn live without the prose under it, a picture, a list
   (numbered or not), a table, a quote, or a `stats`, `chart`, or `table`
   block; `Notes:` starts its speaker notes. Every save measures every
   slide and refuses one that does not fit, with its line and how many
   words to cut. A render draws one slide (`deck#slide`) or every slide on
-  one sheet. The viewer stacks the slides as one picture, and present mode
-  and the arrow keys frame them one at a time with each slide's notes in
-  the view card.
+  one sheet. The viewer shows a deck in its own slide view, never on the
+  diagram canvas: one slide fitted whole, a strip of every slide beside it
+  (under it on a phone), its number, buttons, arrow keys, and a swipe to
+  move, and each slide's notes in the view card.
 - **Styles (VAN-3034).** A deck holds no look. A style is a document with
   a `style:` block (colors for light and dark, a TrueType face the hub
   measures and draws with, a logo, a frame, and rules for authors), and the

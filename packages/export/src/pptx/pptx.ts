@@ -37,13 +37,13 @@ class Media {
 }
 
 /** A picture from an address a picture draws from: a png or jpg as it is, anything else drawn to png. */
-function fromHref(href: string, w: number): { bytes: Uint8Array; ext: string } | undefined {
+function fromHref(href: string, w: number, h = w): { bytes: Uint8Array; ext: string } | undefined {
   const m = /^data:([^;,]+);base64,(.*)$/.exec(href);
   if (!m) return undefined;
   const bytes = new Uint8Array(Buffer.from(m[2]!, 'base64'));
   if (m[1] === 'image/png') return { bytes, ext: 'png' };
   if (m[1] === 'image/jpeg') return { bytes, ext: 'jpeg' };
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${w}"><image href="${href}" width="${w}" height="${w}" preserveAspectRatio="xMidYMid meet"/></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><image href="${href}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet"/></svg>`;
   return m[1] === 'image/svg+xml' ? { bytes: renderPng(svg, { width: Math.round(w * 2) }).bytes, ext: 'png' } : undefined;
 }
 
@@ -194,7 +194,7 @@ function figureXml(f: SlideFigure, box: { x: number; y: number; w: number; h: nu
   }
   const ref = /^https?:/i.test(f.ref) ? f.ref : c.view.dir !== undefined ? `${c.view.dir.replace(/\/$/, '')}/${f.ref}` : f.ref;
   const href = assetHref(ref, c.opts.assets);
-  const rel = href ? c.relFor(c.media.add(`pic:${ref}`, () => fromHref(href, box.w))) : undefined;
+  const rel = href ? c.relFor(c.media.add(`pic:${ref}`, () => fromHref(href, box.w, box.h))) : undefined;
   return rel ? picture(c.ids, rel, box.x, box.y, box.w, box.h, f.alt) : '';
 }
 

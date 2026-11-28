@@ -28,7 +28,7 @@ import { Header } from './header.ts';
 import { Walk } from './walk.ts';
 import { makeSeat, type Seat } from './seat.ts';
 import { union } from './camera.ts';
-import { reframeSlide, slideNotes, stepSlide } from './deck.ts';
+import { SlideShow } from './deck.ts';
 import { showDiagnostics } from './diag.ts';
 import type { StagePick } from './pick.ts';
 import { Reader } from './reader.ts';
@@ -73,6 +73,7 @@ export class App {
   private svg: SVGSVGElement | undefined;
   private readonly walk: Walk;
   private readonly reader: Reader;
+  private readonly slides: SlideShow;
   private readonly overview: Overview;
   /** The stage area; overlays such as the visual diff mount here. */
   readonly main: HTMLElement;
@@ -162,6 +163,7 @@ export class App {
     area.appendChild(this.story);
     this.tip = new Tip(area);
     this.reader = new Reader({ area, root: this.root, views: () => this.bundle.views, name: (id) => this.bundle.kit?.nodes.find((n) => n.id === id)?.name, drawn: () => this.drawn, select: (id) => this.select(id), light: (ids) => (this.hl.pin(ids), ids && this.frameBoxes(ids)), narrow: () => this.shell.narrow, resized: () => this.relayout() });
+    this.slides = new SlideShow({ area, root: this.root, changed: () => this.renderHeader() });
     this.overview = new Overview({ area, root: this.root, bundle: () => this.bundle, name: (id) => this.bundle.kit?.nodes.find((n) => n.id === id)?.name, marked: (has, open) => this.side.setHome(has, open, this.current?.id) });
     showDiagnostics(bundle.diagnostics, area);
     this.root.append(this.header.el, side, main);
@@ -310,6 +312,7 @@ export class App {
     if (view && (view !== this.current || route.open !== this.zoom)) this.show(view, route.open);
     // A page's second route part is a heading or a box it names; a picture's is a box to select.
     if (view?.kind === 'doc') this.reader.goTo(route.node);
+    else if (view?.kind === 'deck') this.slides.goTo(route.node);
     else if (route.node) this.select(route.node, false);
     this.overview.follow(route.view === undefined);
   }
@@ -354,7 +357,7 @@ export class App {
     this.header.set({
       title: view.title,
       question: view.question,
-      notes: view.deck ? slideNotes(view, this.panzoom) : view.notes,
+      notes: view.deck ? this.slides.notes() : view.notes,
       crumb: name !== undefined ? { back: this.base?.title ?? view.title, href: formatRoute({ view: view.id }), name } : undefined,
       score: this.base?.metrics ? { score: this.base.metrics.score, notes: this.base.metrics.notes } : undefined,
     });
@@ -372,6 +375,7 @@ export class App {
     this.panzoom.setContent(drawn.width, drawn.height, drawn.figureHeight);
     if (!keepCamera) this.panzoom.open(firstStepRect(this.drawn));
     this.minimap.attach(drawn);
+    this.slides.show(drawn);
     this.onSeat?.();
   }
 
@@ -379,7 +383,7 @@ export class App {
   private relayout(): void {
     this.updateInsets();
     if (this.current?.kind === 'walkthrough') return this.walk.render(this.current, true);
-    if (!this.stepper.reframe() && !reframeSlide(this.current, this.panzoom)) this.panzoom.fit();
+    if (!this.stepper.reframe()) this.panzoom.fit();
   }
 
   /** Tells the camera what the panel and the story card cover, so frames and fits stay in the clear. */
@@ -521,7 +525,7 @@ export class App {
   /** One step on or back; false when the story has nowhere to go, so present mode turns the slide. */
   private stepBy(d: 1 | -1): boolean {
     if (this.current?.kind === 'walkthrough') return d > 0 ? this.walk.forward(this.current) : this.walk.back(this.current);
-    if (this.current?.deck) return stepSlide(this.current, this.panzoom, d) && (this.renderHeader(), true);
+    if (this.current?.deck) return this.slides.step(d);
     return this.stepper.active && (d > 0 ? this.stepper.hasNext : this.stepper.hasPrev) && (this.stepper.move(d), true);
   }
 
@@ -567,13 +571,9 @@ export class App {
       case '?':
         return this.help.toggle();
       case 'ArrowRight':
-        if (this.presenter.active) this.presenter.next();
-        else this.stepBy(1);
-        return;
+        return void (this.presenter.active ? this.presenter.next() : this.stepBy(1));
       case 'ArrowLeft':
-        if (this.presenter.active) this.presenter.prev();
-        else this.stepBy(-1);
-        return;
+        return void (this.presenter.active ? this.presenter.prev() : this.stepBy(-1));
       case 'ArrowDown':
       case 'ArrowUp': {
         e.preventDefault();
