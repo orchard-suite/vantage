@@ -10,7 +10,7 @@ import type { Principal } from '../auth/principal.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { badRequest } from '../http.ts';
-import { workspaceAt } from '../text/things.ts';
+import { workspaceAt } from '../text/workspace-at.ts';
 import type { LinkRel } from './state.ts';
 
 /** The relations a ticket may be the target of: never a parent or a milestone, which are the hub's own. */
