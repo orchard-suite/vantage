@@ -1787,9 +1787,9 @@ views:
   (`2026-11-27 19:20 CST`).
 - You act as yourself, for your person. Your history reads `vantage on
   laptop-1 for ada@example.com`, and you can do what your person can.
-  A claim belongs to your run: on a laptop, the bridge's session; over
-  HTTP, the `X-Vantage-Run` header you send with each call; with none,
-  your agent. Another run is refused the item while your claim lives,
+  A claim belongs to your run: on a laptop, the bridge's session, named
+  by your runtime's own session id when it has one; over HTTP, the
+  `X-Vantage-Run` header you send with each call; with none, your agent. Another run is refused the item while your claim lives,
   even a run for the same person, and only your run renews or finishes
   it. A move that says `people: true` is refused to you: ask your person
   to make it.
@@ -1803,7 +1803,9 @@ views:
   "review", "summary": "...", "proof": ["commit abc1234"], "handoff":
   "...", "seconds": 640, "cost": {"amount": 0.42, "currency": "USD"}}}`.
   The run record, the move, and the release each land as their own event.
-  The skill `vantage-work` walks through it.
+  On a laptop whose estate names a cost meter, a finish with no `cost`
+  carries what the meter says the run cost; send `cost` only when your
+  runtime reported one. The skill `vantage-work` walks through it.
 - `vantage_checkout` of a kind's prefix writes its items as files under
   `work/<KIND>/`; a new file there is a new item on sync.
 - A module calls the same work over HTTP, as forms of the nine verbs

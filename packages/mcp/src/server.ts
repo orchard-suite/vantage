@@ -10,6 +10,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { registerGuideDoor, registerLocalTools } from './tools.ts';
 import { readHubLink } from './hub.ts';
 import { createBridge, createLocalDoor } from './bridge.ts';
+import { costCommand } from './run-cost.ts';
 
 export interface McpOptions {
   /** Allow file path arguments; the stdio server on a laptop says yes, the hub says no. */
@@ -32,5 +33,6 @@ export async function startMcp(env: Record<string, string | undefined> = process
     return;
   }
   process.stderr.write(`vantage: local tools plus the hub at ${link.url}\n`);
-  await (await createBridge(link, { all })).connect(new StdioServerTransport());
+  const costOf = costCommand(process.env.VANTAGE_RUN_COST, (line) => process.stderr.write(`${line}\n`));
+  await (await createBridge(link, { all, ...(costOf ? { costOf } : {}) })).connect(new StdioServerTransport());
 }

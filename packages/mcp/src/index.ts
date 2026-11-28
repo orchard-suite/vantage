@@ -3,6 +3,7 @@ export { registerGuideDoor, registerLocalTools, validationSummary, type LocalToo
 export { inlineEngine, type LocalEngine } from './engine.ts';
 export { drawDocument, drawExplore, drawView, drawnContent, drawnFrom, type DocumentArgs, type ExploreArgs, type DocumentFormat, type Drawn, type DrawOutcome, type ViewArgs, type ViewFormat } from './draw.ts';
 export { createBridge, createLocalDoor, RUN_HEADER, type BridgeOptions } from './bridge.ts';
+export { costCommand, parseCost, sessionRun, type CostOf, type RunCost } from './run-cost.ts';
 export { checkout, sync, type TextApi } from './workcopy.ts';
 export { hubConfigPath, loginToHub, readHubLink, removeHubLink, writeHubLink, type DeviceStart, type HubLink, type LoginOptions } from './hub.ts';
 export { BUDGET } from './budget.ts';

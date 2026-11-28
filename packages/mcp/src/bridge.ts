@@ -26,6 +26,7 @@ import { registerGuideDoor, registerLocalTools, type SavedDocuments, type SavedD
 import { drawnFrom } from './draw.ts';
 import { WRITE, WRITE_SHAPE_FILES } from './verbs.ts';
 import { checkout, sync, type Listed, type Result, type TextApi } from './workcopy.ts';
+import { sessionRun, type CostOf } from './run-cost.ts';
 
 export interface BridgeOptions {
   /** Where bridge events go; stdout belongs to the protocol, so the CLI passes stderr. */
@@ -39,6 +40,10 @@ export interface BridgeOptions {
   readonly onCall?: (m: CallMeasure) => void;
   /** How often the bridge renews the claims its session holds; tests shorten it. Default every five minutes. */
   readonly renewEveryMs?: number;
+  /** This session's run; the agent runtime's own session id by default (sessionRun), else a new one. */
+  readonly run?: string;
+  /** Asks the estate's meter what the run cost, for a finish that names no cost; the CLI passes VANTAGE_RUN_COST's command. */
+  readonly costOf?: CostOf;
 }
 
 const BRIDGE_VERSION = '1.0.0';
@@ -70,7 +75,8 @@ export async function createBridge(link: HubLink, opts: BridgeOptions = {}): Pro
   const connectHub = opts.connectHub ?? connectHttpHub;
   const fetchHub = opts.fetch ?? fetch;
   // One run per session: the claims it takes are its own, and another session for the same person is refused them.
-  const run = randomUUID();
+  // The runtime's own session id is the run, so the estate's cost meter knows the run by the id it already holds.
+  const run = opts.run ?? sessionRun() ?? randomUUID();
   const sent = { [RUN_HEADER]: run };
   let hub: Client | undefined;
 
@@ -168,8 +174,16 @@ export async function createBridge(link: HubLink, opts: BridgeOptions = {}): Pro
   renewTimer.unref?.();
   laptop.registerTool(ITEM.name, { description: `${ITEM.description} A file to attach is given by its path.`, inputSchema: ITEM.laptopShape }, (args) =>
     guarded(async () => {
+      // A finish that names no cost carries what the estate's meter says the run cost, when it can say.
+      const priced = await Promise.all(
+        args.actions.map(async (a) => {
+          if (!a.finish || a.finish.cost || !opts.costOf) return a;
+          const cost = await opts.costOf(run);
+          return cost ? { ...a, finish: { ...a.finish, cost } } : a;
+        }),
+      );
       // The bridge makes each action's key, so a call it sends again lands once.
-      const actions = args.actions.map(({ attach, ...a }) => ({
+      const actions = priced.map(({ attach, ...a }) => ({
         ...a,
         key: a.key ?? randomUUID(),
         ...(attach ? { attach: { name: basename(attach.file), data: readFileSync(resolve(attach.file)).toString('base64'), ...(attach.contentType ? { contentType: attach.contentType } : {}) } } : {}),
