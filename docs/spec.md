@@ -218,8 +218,11 @@ Required additions:
   per `##` section, its anchor the slide's id. Each slide is drawn in one
   of eleven layouts on a 1920 by 1080 canvas, inferred from what it holds or
   named on its first line (`layout: columns`), or is `drawn`: one finished
-  picture its author made, shown edge to edge exactly as made, with
-  nothing added. A slide embeds a view of its
+  slide its author made, as HTML with its own styles, faces, and pictures,
+  or as a picture, shown edge to edge exactly as made, with nothing added.
+  A slide renderer beside the hub (headless Chromium, no network, no
+  script) draws HTML slides; the hub keeps each picture by its content's
+  hash. A slide embeds a view of its
   own document, drawn live without the prose under it, a picture, a list
   (numbered or not), a table, a quote, or a `stats`, `chart`, or `table`
   block; `Notes:` starts its speaker notes. Every save measures every

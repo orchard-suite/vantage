@@ -38,7 +38,7 @@ async function documentThings(ctx: AppContext, p: Principal, a: { workspace: str
   const { ws, doc, head } = await requireDocumentAt(ctx, p, a, 'viewer');
   const base = `${ws.slug}/${doc.slug}`;
   const out: Listed[] = [{ address: base, path: `${base}/${doc.slug}.vantage.yaml`, version: head.id, hash: await sha256(head.yaml) }];
-  for (const f of head.attachments) out.push({ address: `${base}/${f.path}`, path: `${base}/${f.path}`, version: head.id, hash: f.hash, ...(/\.md$/i.test(f.path) ? {} : { binary: true as const }) });
+  for (const f of head.attachments) out.push({ address: `${base}/${f.path}`, path: `${base}/${f.path}`, version: head.id, hash: f.hash, ...(/\.(md|html?|css)$/i.test(f.path) ? {} : { binary: true as const }) });
   for (const path of Object.keys(head.imports ?? {})) out.push({ address: `${base}/${path}`, path: `${base}/${path.replace(/^\.\//, '')}`, version: head.id, readonly: true });
   return out;
 }

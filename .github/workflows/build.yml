@@ -41,12 +41,18 @@ jobs:
           done
           exit 1
 
-  # The hub image is signed with cosign keyless as this workflow's GitHub
-  # identity, with a syft SBOM attested, so the cluster's image policy
-  # admits it. Its tags are published last: the image is pushed by digest
-  # alone, signed, attested, and verified, and only then tagged, so nothing
-  # that follows a tag ever sees one it cannot run.
+  # The hub image, and the slide renderer's beside it in the same package
+  # (tagged renderer-<version>), are each signed with cosign keyless as this
+  # workflow's GitHub identity, with a syft SBOM attested, so the cluster's
+  # image policy admits them. Their tags are published last: each image is
+  # pushed by digest alone, signed, attested, and verified, and only then
+  # tagged, so nothing that follows a tag ever sees one it cannot run.
   image:
+    strategy:
+      matrix:
+        include:
+          - { name: hub, file: Dockerfile, prefix: '' }
+          - { name: renderer, file: Dockerfile.renderer, prefix: 'renderer-' }
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -65,16 +71,17 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Build and push the hub image
+      - name: Build and push the ${{ matrix.name }} image
         id: push
         uses: docker/build-push-action@v6
         with:
           context: .
+          file: ${{ matrix.file }}
           platforms: linux/amd64
           # By digest only: the tags come last, once the image is signed.
           outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
       - uses: sigstore/cosign-installer@v3
       - uses: anchore/sbom-action/download-syft@v0
       # Sign and attest by digest, never by tag: a tag can move.
@@ -101,9 +108,10 @@ jobs:
       - name: Tag the release
         env:
           DIGEST: ${{ steps.push.outputs.digest }}
-          TAG: ${{ inputs.tag }}
+          TAG: ${{ matrix.prefix }}${{ inputs.tag }}
+          LATEST: ${{ matrix.prefix }}latest
         run: |
-          docker buildx imagetools create --tag "${IMAGE}:${TAG}" --tag "${IMAGE}:latest" "${IMAGE}@${DIGEST}"
+          docker buildx imagetools create --tag "${IMAGE}:${TAG}" --tag "${IMAGE}:${LATEST}" "${IMAGE}@${DIGEST}"
           tagged=$(docker buildx imagetools inspect "${IMAGE}:${TAG}" --format '{{json .Manifest.Digest}}' | tr -d '"')
           if [ "$tagged" != "$DIGEST" ]; then
             echo "${IMAGE}:${TAG} is $tagged, not the signed $DIGEST" >&2

@@ -1,6 +1,6 @@
 ---
 name: vantage-author
-description: "Write or change a Vantage document: its views, pages, decks (docs, runbooks, slides). Render, look, iterate until each view tells its story, then save. Use to make or change diagrams, docs, or decks."
+description: "Make slides, decks, and presentations (in place of PowerPoint; exports .pptx and .pdf), diagrams, docs, and runbooks in Vantage. Use for any deck, slides, presentation, or PowerPoint, and for diagrams or docs."
 ---
 
 # Vantage author
@@ -8,9 +8,15 @@ description: "Write or change a Vantage document: its views, pages, decks (docs,
 A document holds a model, its views, and its pages. A page is a doc view:
 Markdown beside the YAML that names the boxes instead of copying them. A
 request for docs, a runbook, or a guide is a request for pages, and pages
-are best beside the views they explain. A request for slides or a
-presentation is a request for a deck: a `kind: deck` view whose slides
-embed the views they talk about.
+are best beside the views they explain.
+
+A request for slides, a deck, a presentation, or a PowerPoint file is a
+request for a Vantage deck, never a .pptx built by hand or a slide tool
+of the host: a `kind: deck` view people review and present in the hub,
+which exports PowerPoint or PDF when someone needs the file. Design each
+slide as fully as you would for PowerPoint. A designed slide is an HTML
+file drawn exactly as written (`layout: drawn`); a slide of words, a view,
+or numbers may take a layout and the organization's style.
 
 ## Loop
 
@@ -49,8 +55,11 @@ embed the views they talk about.
    picture, and anchor every heading a reader may be sent to. Never type a
    fact a box carries (a SKU, an address, an owner): name the box. Write a
    deck the same way, one `##` slide per idea, after reading
-   `guide#deck-slides`; render it whole (`view: <deck>`) and fix every
-   slide its notes say does not fit.
+   `guide#deck-slides`: each designed slide an HTML file beside the
+   document with its stylesheets and faces, sent with the write as
+   assets. Render it whole (`view: <deck>`), look at every slide, and fix
+   every slide its notes say does not fit. Answer with the deck's link,
+   and export `pptx` only when someone asks for the file.
 6. Validate after every change: `vantage_validate` by `file` before you
    save, by `address` after. It checks the whole document, pages
    included, and every save refuses a document with errors, so fix each

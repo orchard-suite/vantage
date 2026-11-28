@@ -158,6 +158,10 @@
         "@types/markdown-it": "^14.2.0",
       },
     },
+    "packages/renderer": {
+      "name": "@vantage/renderer",
+      "version": "0.0.0",
+    },
     "packages/server": {
       "name": "@vantage/server",
       "version": "0.0.0",
@@ -168,6 +172,7 @@
         "@vantage/model": "workspace:*",
         "@vantage/publish": "workspace:*",
         "@vantage/render": "workspace:*",
+        "@vantage/renderer": "workspace:*",
         "hono": "^4.13.14",
       },
     },
@@ -375,6 +380,8 @@
     "@vantage/publish": ["@vantage/publish@workspace:packages/publish"],
 
     "@vantage/render": ["@vantage/render@workspace:packages/render"],
+
+    "@vantage/renderer": ["@vantage/renderer@workspace:packages/renderer"],
 
     "@vantage/server": ["@vantage/server@workspace:packages/server"],
 

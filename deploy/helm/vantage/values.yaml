@@ -282,6 +282,21 @@ ingress:
 
 # Lets in only the ingress controller's namespace, and lets pods reach only
 # DNS, Postgres, and the addresses listed (sources, OIDC, OTLP).
+# The slide renderer: headless Chromium in a pod of its own that draws a
+# deck's HTML slides for the hub. It reaches no network and only the hub may
+# call it. Off, an HTML slide shows as an empty frame; every other slide draws.
+renderer:
+  enabled: false
+  replicas: 1
+  # Defaults to renderer-v<appVersion>, from the same repository as the hub.
+  tag: ""
+  # Draws at once in one pod; each Chromium takes about 300 MiB while it draws.
+  concurrency: 2
+  scratch: 512Mi
+  resources:
+    requests: { cpu: 250m, memory: 512Mi }
+    limits: { memory: 1536Mi }
+
 networkPolicy:
   enabled: false
   ingressNamespace: ""

@@ -1,8 +1,8 @@
 name: Released
 
-# Moves the branch `released` to a release's commit once the hub image its
-# chart names is published and signed. An estate's deploy tool follows that
-# branch, so a release reaches a cluster only after its image exists. The
+# Moves the branch `released` to a release's commit once the images its
+# chart names are published and signed. An estate's deploy tool follows that
+# branch, so a release reaches a cluster only after its images exist. The
 # release workflow calls this last. It can also be run by hand, to move the
 # branch to any later commit whose chart still names a published image.
 on:
@@ -47,13 +47,15 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       # The image must exist and carry this repository's signature, or the
       # branch stays where it is.
-      - name: Check the image is published and signed
+      - name: Check the images are published and signed
         env:
           VERSION: ${{ steps.pin.outputs.version }}
         run: |
-          cosign verify "${IMAGE}:v${VERSION}" \
-            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-            --certificate-identity-regexp '^https://github.com/${{ github.repository }}/' > /dev/null
+          for tag in "v${VERSION}" "renderer-v${VERSION}"; do
+            cosign verify "${IMAGE}:${tag}" \
+              --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+              --certificate-identity-regexp '^https://github.com/${{ github.repository }}/' > /dev/null
+          done
       # A plain push: the branch only ever moves forward.
       - name: Move the branch
         env:

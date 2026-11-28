@@ -7,6 +7,7 @@
  */
 import { stylesFor } from './styles.ts';
 import { deckDataFor, type DeckDataRead } from './deck-data.ts';
+import { htmlSlidesFor } from './html-slides.ts';
 import { ARTIFACT_DIR, isDocumentPath, type Model } from '@vantage/model';
 import { LayeredIconSource, MapAssetSource, fileTypeOf, modelResources, type Resources } from '@vantage/render';
 import { defaultIcons } from '@vantage/server';
@@ -135,5 +136,6 @@ export async function resourceInputs(ctx: AppContext, scope: { orgId: string; wo
   const styles = await stylesFor(ctx, scope.orgId, slug, scope.yaml!);
   // A deck's rows change its own slides only; the view's digest reads them, not the key every picture shares.
   const data = await deckDataFor(ctx, scope, scope.yaml!, scope.read ?? 'kept');
-  return { files, icons: pack.icons, key: `${key}|${styles.key}`, styles: styles.styles, ...(styles.defaultStyle !== undefined ? { defaultStyle: styles.defaultStyle } : {}), ...(Object.keys(data).length ? { data } : {}) };
+  const slides = await htmlSlidesFor(ctx, scope.yaml!, files, scope.read ?? 'kept');
+  return { files, icons: pack.icons, key: `${key}|${styles.key}`, styles: styles.styles, ...(styles.defaultStyle !== undefined ? { defaultStyle: styles.defaultStyle } : {}), ...(Object.keys(data).length ? { data } : {}), ...(Object.keys(slides).length ? { slides } : {}) };
 }

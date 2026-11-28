@@ -2,6 +2,14 @@
 
 How a purchase moves, what it runs on, and what we change next quarter.
 
+## The shop at a glance {#glance}
+
+layout: drawn
+
+![Four services carry every order](slides/glance.html)
+
+Notes: The one picture to remember. Each service is one step of an order.
+
 ## Why it matters {#why}
 
 Every order touches four services and two stores. When one slows down, shoppers notice first.

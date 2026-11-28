@@ -29,10 +29,16 @@ export interface DeckDataSource {
   get(view: string, set: string): DeckRows | undefined;
 }
 
-/** What a deck draws with beside icons and pictures: the styles it may name (VAN-3034), and the rows its blocks read. */
+/** The pictures a renderer drew of a deck's HTML slides, as PNG bytes by the slide's path from the document's folder. */
+export interface SlideSource {
+  get(path: string): Uint8Array | undefined;
+}
+
+/** What a deck draws with beside icons and pictures: the styles it may name (VAN-3034), the rows its blocks read, and its drawn HTML slides. */
 export interface DeckResources extends Resources {
   readonly styles?: StyleSource;
   readonly data?: DeckDataSource;
+  readonly slides?: SlideSource;
 }
 
 const MIME: Record<string, string> = { svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
@@ -45,7 +51,9 @@ export function mimeOf(ref: string): string | undefined {
 /** Content type of any file a document may carry: a picture, or the Markdown of a doc view. */
 export function fileTypeOf(ref: string): string | undefined {
   // A style's face is a TrueType file the hub measures and draws with (VAN-3034); a deck's rows may sit in a JSON file (VAN-3035).
-  return /\.md$/i.test(ref) ? 'text/markdown; charset=utf-8' : /\.ttf$/i.test(ref) ? 'font/ttf' : /\.json$/i.test(ref) ? 'application/json' : mimeOf(ref);
+  // An HTML slide and its stylesheets are kept as plain text: the hub never serves an author's markup as a page (VAN-3033).
+  if (/\.(html?|css)$/i.test(ref)) return 'text/plain; charset=utf-8';
+  return /\.md$/i.test(ref) ? 'text/markdown; charset=utf-8' : /\.ttf$/i.test(ref) ? 'font/ttf' : /\.otf$/i.test(ref) ? 'font/otf' : /\.woff2$/i.test(ref) ? 'font/woff2' : /\.woff$/i.test(ref) ? 'font/woff' : /\.json$/i.test(ref) ? 'application/json' : mimeOf(ref);
 }
 
 export const REMOTE = /^(https?:|data:)/;
