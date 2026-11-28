@@ -369,7 +369,7 @@ export const RULES = {
     text: { title: 13, body: 12, small: 11, head: 13, line: 16 },
     lanes: { width: 288, gap: 20, head: 34, cardGap: 10, inset: 12, stripe: 3, card: 106, partRow: 19, partsHead: 24, partsMax: 8, shelf: 32, bar: 90, barHeight: 5, edgeBow: 16 },
     timeline: { label: 248, row: 26, group: 26, axis: 30, chart: 920, bar: 14, band: 8, history: 42, ahead: 21, reach: 180, tickRoom: 64, flag: 16, diamond: 8, foot: 40 },
-    path: { width: 220, height: 66, colGap: 72, rowGap: 14, milestone: 18, hint: 40 },
+    path: { width: 220, height: 66, colGap: 72, rowGap: 14, milestone: 18, hint: 40, grid: 4 },
     quietDays: 7,
   },
   /** What legibility counts as a trip for the reader. */

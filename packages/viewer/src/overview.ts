@@ -26,10 +26,10 @@ function sections(groups: readonly PickerGroup[]): { name: string; views: Bundle
   return groups.flatMap((g) => [...(g.views.length ? [{ name: g.path, views: g.views }] : []), ...sections(g.groups)]);
 }
 
-/** The picture a card shows: the view's own, or the one a page is read beside. Pages without one show a glyph. */
+/** The picture a card shows: the view's own, or the one a page is read beside. Pages, and roadmaps, which draw from live items, show a glyph. */
 function pictureOf(view: BundleView, views: readonly BundleView[]): BundleView | undefined {
   const pic = view.kind === 'doc' && view.beside !== undefined ? views.find((v) => v.id === view.beside) : view;
-  return pic && pic.kind !== 'doc' && pic.svg ? pic : undefined;
+  return pic && pic.kind !== 'doc' && pic.kind !== 'roadmap' && pic.svg ? pic : undefined;
 }
 
 export class Overview {
@@ -122,7 +122,7 @@ export class Overview {
       img.loading = 'lazy';
       img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(pic.svg)}`;
       thumb.appendChild(img);
-    } else thumb.appendChild(icon('doc', 28));
+    } else thumb.appendChild(icon(view.kind === 'roadmap' ? 'roadmap' : 'doc', 28));
     const words = h('div', 'v-ov-words');
     const title = h('div', 'v-ov-name');
     title.appendChild(h('span', undefined, view.title));

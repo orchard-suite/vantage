@@ -79,7 +79,7 @@ export function layoutTimeline(data: RoadmapData): RoadmapLayout {
     if (isOpen(i) && !i.ended && i.forecast) {
       const a = clamp(Math.max(X(today), i.began ? X(i.began) : -Infinity));
       const b = clamp(X(dayNumber(i.forecast.p85) + 1));
-      marks.push({ t: 'band', key: i.key, tone, x: a, y: mid - TL.band / 2, w: Math.max(b - a, perDay), h: TL.band, mid: clamp(X(dayNumber(i.forecast.p50) + 1)) });
+      marks.push({ t: 'band', key: i.key, tone, x: a, y: mid - TL.band / 2, w: Math.max(b - a, perDay), h: TL.band, mid: clamp(X(dayNumber(i.forecast.p50) + 1)), lead: i.began === undefined });
       left = Math.min(left, a);
       right = Math.max(right, b);
       if (dayNumber(i.forecast.p85) >= end) marks.push({ t: 'note', label: { x: xEnd, y: mid - TL.band, text: `85% ${shortDay(i.forecast.p85)} →`, anchor: 'end' }, tone: 'muted' });
@@ -124,7 +124,7 @@ function ticks(marks: Mark[], start: number, end: number, X: (d: number) => numb
     if (X(d) - last < TL.tickRoom) continue;
     last = X(d);
     // A day under the Today flag keeps its line and gives up its words.
-    const word = Math.abs(X(d) - now) < TL.tickRoom / 2 ? '' : monthly ? shortDay(text).split(' ')[0]! : shortDay(text);
+    const word = X(d) > now - TL.tickRoom && X(d) < now + TL.tickRoom / 2 ? '' : monthly ? shortDay(text).split(' ')[0]! : shortDay(text);
     marks.push({ t: 'tick', x: X(d), y1: top, y2: bottom, label: { x: X(d) + R.nudge, y: top - R.gap, text: word } });
   }
 }

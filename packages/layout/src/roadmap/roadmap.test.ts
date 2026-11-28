@@ -85,6 +85,16 @@ describe('path', () => {
     expect(of(l.marks, 'card').find((c) => c.key === 'CMT-11')!.lines.some((x) => x.text === 'slack 4d')).toBe(true);
   });
 
+  test('with no milestone, the chain stands apart and items no arrow touches sit in a grid under it', () => {
+    const { milestone: _m, ...rest } = DATA;
+    const l = layoutRoadmap(rest, { look: 'path' });
+    const cards = new Map(of(l.marks, 'card').map((c) => [c.key, c]));
+    const chainBottom = Math.max(...['CMT-9', 'CMT-26', 'CMT-14', 'CMT-16', 'CMT-20', 'CMT-23', 'CMT-24', 'CMT-10', 'CMT-11'].map((k) => cards.get(k)!.y + cards.get(k)!.h));
+    expect(cards.get('CMT-22')!.y).toBeGreaterThan(chainBottom);
+    expect(cards.get('CMT-12')!.y).toBeGreaterThan(chainBottom);
+    expect(of(l.marks, 'note').some((n) => n.label.text.startsWith('2 more wait on nothing'))).toBe(true);
+  });
+
   test('with no links it says how to draw the path', () => {
     const { milestone: _m, ...rest } = DATA;
     const bare: RoadmapData = { ...rest, items: DATA.items.map((i) => ({ ...i, waitsOn: [] })) };
