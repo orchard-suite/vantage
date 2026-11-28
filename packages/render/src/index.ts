@@ -24,4 +24,5 @@ export { parseDeck, type ParsedDeck } from './deck/parse.ts';
 export { objectRows, type DeckColumn, type DeckRows, type DeckSets } from './deck/blocks.ts';
 export { resolveStyle, styledChrome, styledTheme, type HeldStyle, type SlideStyle, type StyleProblem, type StyleSource } from './style/style.ts';
 export { FileStyleSource } from './style/file-styles.ts';
+export { draftSource, previewStyle, PREVIEW_SLIDES, type ContrastLine, type FollowingDeck, type StylePreview } from './style/preview.ts';
 export { ttfWidths } from './style/ttf.ts';

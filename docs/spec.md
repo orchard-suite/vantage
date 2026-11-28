@@ -236,8 +236,13 @@ Required additions:
   it takes the `style` of its workspace's scope profile, the nearest up the
   tree. A variant extends a style and changes only the parts it opens.
   Every save refuses colors that do not read, a missing face or logo, and a
-  style that does not exist or was never published. The picker and the
-  builder (VANR-47) are planned.
+  style that does not exist or was never published. Stewards edit a style
+  in the hub's builder (`/styles/<workspace>/<document>`): colors with how
+  each reads, the face with its fallbacks and licence, the logo, the frame,
+  and the rules, drawn on a sample of every layout and on the decks that
+  follow it, with the slides that would not fit, before a publish. It
+  saves the same `style:` block an agent patches. A reader picks a deck's
+  style, or none, from the published styles in the viewer's Steer panel.
 - **Blocks bound to a source (VAN-3035).** A slide's `stats`, `chart`
   (bars or trend), and `table` blocks take an Orrery report layout's names
   and fields. A block holds its rows (`rows:`) and stays static, or names a

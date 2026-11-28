@@ -12,7 +12,9 @@ import type { HubEnv } from './env.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { AgentSetup } from '../agents.ts';
 import type { HomeUser } from './home.ts';
-import { memberWorkspaces, accessibleWorkspaces } from '../authz.ts';
+import { memberWorkspaces, accessibleWorkspaces, requireWorkspace } from '../authz.ts';
+import { documentBySlug } from '../documents/repo.ts';
+import { styleBuilderBody, STYLE_BUILDER_SCRIPT } from './style-builder.ts';
 import { maybe } from '../db/db.ts';
 import { HttpError, unauthorized } from '../http.ts';
 import { appPage } from './frame.ts';
@@ -113,6 +115,20 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
     const csrf = c.get('csrf');
     return c.html(appPage({ title: thing.address, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'work' }, agents, body: statusBody(thing.address, thing.text, editions) }));
+  });
+
+  // A style's builder (VAN-3034): its stewards edit and publish it; anyone who reads its workspace sees it read only.
+  app.get('/styles/:workspace/:doc', async (c) => {
+    const p = c.get('principal');
+    if (!p) throw unauthorized();
+    const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'viewer');
+    const d = await documentBySlug(ctx.db, ws.id, c.req.param('doc'));
+    if (!d) throw new HttpError(404, 'document not found');
+    const workspaces = await memberWorkspaces(ctx.db, p);
+    const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);
+    const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
+    const csrf = c.get('csrf');
+    return c.html(appPage({ title: `${d.name}: style`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'workspace', slug: ws.slug }, agents, body: styleBuilderBody(`${ws.slug}/${d.slug}`, d.name) }, STYLE_BUILDER_SCRIPT));
   });
 
   // A program's card (VAN-0003), as the text space answers it, and one part whole with ?part=.

@@ -50,7 +50,7 @@ export class Collab {
     const hub = bundle.hub;
     const dock = app.dock!;
     this.client = new HubClient(hub);
-    this.steer = new SteerPanel({ canEdit: hub.canEdit, send: (a) => this.send(a) });
+    this.steer = new SteerPanel({ canEdit: hub.canEdit, send: (a) => this.send(a), styles: () => this.client.styles() });
     this.picker = new Picker({ stage: () => ({ svg: app.main.querySelector<SVGSVGElement>('.v-stage > svg') ?? undefined, view: app.context.drawn }), highlight: (ids) => app.highlight(ids), changed: () => this.comments.render(app.context) });
     app.picker = this.picker;
     this.reactions = new Reactions({ toggle: (v, b, k, on, text) => this.react(v, b, k, on, text), select: (box) => this.select(box) });

@@ -12,6 +12,7 @@ import { NEW_CSS } from './look-new.ts';
 import { DECISIONS_CSS } from './look-decisions.ts';
 import { WORK_CSS } from './work-page.ts';
 import { ADMIN_CSS } from './look-admin.ts';
+import { STYLE_BUILDER_CSS } from './style-builder.ts';
 
 /** Where the hub serves the font and brand files (see pages.ts). */
 export const FONT_BASE = '/assets/fonts/';
@@ -36,7 +37,7 @@ a{color:inherit}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .lockup-ink{display:none!important}:root:not([data-theme=light]) .lockup-paper{display:block!important}}
 :root[data-theme=dark] .lockup-ink{display:none!important}:root[data-theme=dark] .lockup-paper{display:block!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-${APP_CSS}${ADMIN_CSS}${API_CSS}${NEW_CSS}${DECISIONS_CSS}${WORK_CSS}${BRAND_CSS}
+${APP_CSS}${ADMIN_CSS}${API_CSS}${NEW_CSS}${DECISIONS_CSS}${WORK_CSS}${BRAND_CSS}${STYLE_BUILDER_CSS}
 `;
 
 /** The color mark, for places too small for the lockup. */

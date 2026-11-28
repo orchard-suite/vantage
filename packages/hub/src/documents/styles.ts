@@ -113,10 +113,9 @@ export async function defaultStyle(ctx: AppContext, orgId: string, workspaceSlug
   return undefined;
 }
 
-/** Every style a render of this document may draw its decks in, each at its edition, with the styles they extend; and the workspace's default. */
-export async function stylesFor(ctx: AppContext, orgId: string, workspaceSlug: string, yaml: string): Promise<{ styles: Record<string, ShippedStyle>; defaultStyle?: string; key: string }> {
-  const fallback = namedStyles(yaml).length || /kind:\s*deck/.test(yaml) ? await defaultStyle(ctx, orgId, workspaceSlug) : undefined;
-  const wanted = [...namedStyles(yaml), ...(fallback !== undefined ? [fallback] : [])];
+/** The styles named, each at its edition, with the styles they extend. */
+export async function shipStyles(ctx: AppContext, orgId: string, refs: readonly string[]): Promise<Record<string, ShippedStyle>> {
+  const wanted = [...refs];
   const styles: Record<string, ShippedStyle> = {};
   for (let i = 0; i < wanted.length; i++) {
     const ref = wanted[i]!;
@@ -127,26 +126,60 @@ export async function stylesFor(ctx: AppContext, orgId: string, workspaceSlug: s
     const base = loadStored(s.yaml).model?.style?.extends;
     if (base !== undefined && !wanted.includes(base)) wanted.push(base);
   }
+  return styles;
+}
+
+/** Every style a render of this document may draw its decks in, each at its edition, with the styles they extend; and the workspace's default. */
+export async function stylesFor(ctx: AppContext, orgId: string, workspaceSlug: string, yaml: string): Promise<{ styles: Record<string, ShippedStyle>; defaultStyle?: string; key: string }> {
+  const fallback = namedStyles(yaml).length || /kind:\s*deck/.test(yaml) ? await defaultStyle(ctx, orgId, workspaceSlug) : undefined;
+  const styles = await shipStyles(ctx, orgId, [...namedStyles(yaml), ...(fallback !== undefined ? [fallback] : [])]);
   const key = Object.entries(styles).map(([ref, s]) => `${ref}@${s.edition}`).sort().join(',');
   return { styles, ...(fallback !== undefined ? { defaultStyle: fallback } : {}), key };
 }
 
 /** The most decks a publish rechecks; past it, the answer says how many more follow. */
-const RECHECK_MAX = 25;
+export const RECHECK_MAX = 25;
 
-/** The decks that draw in a style's newest edition, each with the slides that no longer fit it; a deck pinned to an edition does not follow. */
-export async function styleImpact(ctx: AppContext, orgId: string, ref: string): Promise<{ decks: { address: string; problems: string[] }[]; more: number }> {
-  const rows = await ctx.db.query<{ workspace_id: string; ws: string; slug: string; yaml: string; imports: ImportMap; attachments: Attachment[] }>(
+/** A document whose decks follow a style: its head's text and files. */
+export interface FollowingRow {
+  readonly workspace_id: string;
+  readonly ws: string;
+  readonly slug: string;
+  readonly yaml: string;
+  readonly imports: ImportMap;
+  readonly attachments: Attachment[];
+}
+
+/** The documents whose decks draw in a style's newest edition, by name or by their scope's default; a deck pinned to an edition does not follow. */
+export async function followingDecks(ctx: AppContext, orgId: string, ref: string): Promise<FollowingRow[]> {
+  const rows = await ctx.db.query<FollowingRow>(
     `select d.workspace_id, w.slug as ws, d.slug, v.yaml, v.imports, v.attachments from documents d
        join versions v on v.id = d.head_version_id join workspaces w on w.id = d.workspace_id
       where d.org_id = $1 and v.yaml like '%kind: deck%' order by w.slug, d.slug`,
     [orgId],
   );
-  const following: typeof rows = [];
+  const following: FollowingRow[] = [];
   for (const r of rows) {
     const named = namedStyles(r.yaml);
     if (named.includes(ref) || (named.length === 0 && (await defaultStyle(ctx, orgId, r.ws)) === ref)) following.push(r);
   }
+  return following;
+}
+
+/** The published styles of an organization, newest edition each, for a deck's style picker. */
+export async function publishedStyles(ctx: AppContext, orgId: string): Promise<{ address: string; title: string; edition: number; note: string }[]> {
+  const rows = await ctx.db.query<{ ws: string; slug: string; name: string; edition: number; note: string }>(
+    `select distinct on (e.document_id) w.slug as ws, d.slug, d.name, e.edition, e.note from style_editions e
+       join documents d on d.id = e.document_id join workspaces w on w.id = d.workspace_id
+      where e.org_id = $1 order by e.document_id, e.edition desc`,
+    [orgId],
+  );
+  return rows.map((r) => ({ address: `${r.ws}/${r.slug}`, title: r.name, edition: Number(r.edition), note: r.note })).sort((a, b) => a.title.localeCompare(b.title));
+}
+
+/** The decks that draw in a style's newest edition, each with the slides that no longer fit it; a deck pinned to an edition does not follow. */
+export async function styleImpact(ctx: AppContext, orgId: string, ref: string): Promise<{ decks: { address: string; problems: string[] }[]; more: number }> {
+  const following = await followingDecks(ctx, orgId, ref);
   const decks: { address: string; problems: string[] }[] = [];
   for (const r of following.slice(0, RECHECK_MAX)) {
     const out = await checkDocument(ctx, { orgId, workspaceId: r.workspace_id, attachments: r.attachments }, { yaml: r.yaml, imports: r.imports });

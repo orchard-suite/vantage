@@ -97,7 +97,7 @@ export function deckEntry(model: Model, view: ResolvedDeckView, opts: BundleOpti
     svg: stack.svg,
     width: stack.width,
     height: stack.height,
-    deck: { slideHeight: RULES.slide.height, slides: deck.slides.map((s, i) => ({ id: s.id, title: s.title, top: stack.tops[i]!, ...(s.notes !== undefined ? { notes: s.notes } : {}) })) },
+    deck: { slideHeight: RULES.slide.height, slides: deck.slides.map((s, i) => ({ id: s.id, title: s.title, top: stack.tops[i]!, ...(s.notes !== undefined ? { notes: s.notes } : {}) })), ...(view.style !== undefined ? { style: view.style } : {}) },
   };
 }
 

@@ -6,12 +6,15 @@
 import type { ViewerContext } from './app.ts';
 import type { BundleBox } from './bundle.ts';
 import { button, h } from './dom.ts';
+import type { StyleChoices } from './hub.ts';
 import { arrange, bind, childrenOf, collapse, DIRECTIONS, expand, GESTURES, hide, isDirection, isGesture, moveInOrder, note, question, reorder, ROOT, type SteerAction } from './steer-actions.ts';
 
 export interface SteerHost {
   readonly canEdit: boolean;
   /** Sends one action; resolves when the hub accepted it. The host reports success and failure. */
   readonly send: (action: SteerAction) => Promise<void>;
+  /** The styles a deck may pick from, read once when a deck is first steered. */
+  readonly styles?: () => Promise<StyleChoices>;
 }
 
 function field(host: HTMLElement, label: string): HTMLElement {
@@ -47,6 +50,8 @@ export class SteerPanel {
   readonly el = h('div', 'v-steer');
   /** The child order being edited, kept across re-renders until it is saved or the selection changes. */
   private order: { node: string; ids: string[] } | undefined;
+  /** The styles a deck may pick from, read once. */
+  private choices: Promise<StyleChoices> | undefined;
 
   constructor(private readonly host: SteerHost) {}
 
@@ -58,6 +63,10 @@ export class SteerPanel {
       return;
     }
     if (!view || !ctx.drawn) return;
+    if (view.deck) {
+      this.renderDeck(view.id, view.deck.style);
+      return;
+    }
     if (view.kind !== 'relation') {
       this.el.appendChild(h('p', 'v-muted', `Steering applies to relation views. This is a ${view.kind} view.`));
       return;
@@ -130,6 +139,33 @@ export class SteerPanel {
     const noteText = textarea('A paragraph shown under the diagram');
     n.append(noteText, button('Add note', () => this.sendText(note(view.id, noteText.value)), 'Add a paragraph under the diagram'));
     this.renderArrange(view.id, ROOT, 'Arrange the canvas');
+  }
+
+  /** A deck's style: one of the published styles, none for the house look, or its scope's default. */
+  private renderDeck(view: string, named: string | undefined): void {
+    const f = field(this.el, 'Style');
+    const s = h('select', 'v-select');
+    s.setAttribute('aria-label', 'Style');
+    s.disabled = true;
+    f.appendChild(s);
+    f.appendChild(h('p', 'v-muted', 'The look every slide is drawn in, in the viewer and in every export. Stewards publish styles; a deck only picks one.'));
+    const fill = (choices: StyleChoices): void => {
+      const option = (value: string, label: string): void => {
+        const o = h('option', undefined, label);
+        o.value = value;
+        s.appendChild(o);
+      };
+      option('', choices.scopeDefault ? `Its scope's default (${choices.scopeDefault})` : "Its scope's default (none set)");
+      option('none', 'None: the house look');
+      for (const c of choices.styles) option(c.address, `${c.title} (${c.address}, edition ${c.edition})`);
+      // A pinned edition or a style no longer published still shows as written.
+      if (named && named !== 'none' && !choices.styles.some((c) => c.address === named)) option(named, named);
+      s.value = named ?? '';
+      s.disabled = false;
+    };
+    this.choices ??= this.host.styles?.();
+    void this.choices?.then(fill, () => f.appendChild(h('p', 'v-muted', 'The styles could not be read. Reload to try again.')));
+    s.addEventListener('change', () => void this.host.send({ kind: 'style', view, style: s.value }));
   }
 
   private renderArrange(view: string, node: string, label: string): void {

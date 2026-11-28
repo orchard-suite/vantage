@@ -16,6 +16,8 @@ import { produce, type ProduceInput, type ProduceOutput } from './produce-task.t
 import { reviewDocument, type ReviewInput, type ReviewOutput } from './review-task.ts';
 import { checkPush, type PushInput, type PushOutput } from './push-task.ts';
 import { saveFacts, type SaveFacts } from './save-facts.ts';
+import { stylePreview, type StylePreviewInput } from './style-preview-task.ts';
+import type { StylePreview } from '@vantage/render';
 
 export interface StoredText {
   readonly yaml: string;
@@ -95,6 +97,7 @@ export interface Tasks {
   produce: [ProduceInput, ProduceOutput];
   review: [ReviewInput, ReviewOutput];
   push: [PushInput, PushOutput];
+  stylePreview: [StylePreviewInput, StylePreview];
 }
 
 export type TaskKind = keyof Tasks;
@@ -242,6 +245,7 @@ const RUNNERS: { [K in TaskKind]: (input: TaskInput<K>) => TaskOutput<K> | Promi
   produce,
   review: reviewDocument,
   push: checkPush,
+  stylePreview,
 };
 
 export async function runTask<K extends TaskKind>(kind: K, input: TaskInput<K>): Promise<TaskOutput<K>> {

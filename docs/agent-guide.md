@@ -739,7 +739,12 @@ refuses a style that does not exist or was never published
 
 A steward publishes the style's head as its next edition with
 `vantage_styles` (`address`, `publish: "<note>"`); without `publish` it
-lists the editions. The answer names every deck that follows the style
+lists the editions. People do the same in the hub's style builder at
+`/styles/<workspace>/<document>` (a style document opens there): it draws
+the draft on every layout and on each deck that follows the style, says
+how each color reads and which slides would not fit, and saves the same
+`style:` block you patch. A reader picks a deck's style, or none, in the
+viewer's Steer panel; that writes the deck view's `style:`. The answer names every deck that follows the style
 and each slide that no longer fits it. A variant (`extends: brand/acme`)
 changes only the parts the style it extends lists in `open`
 (`style-closed`).

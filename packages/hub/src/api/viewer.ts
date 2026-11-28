@@ -45,7 +45,7 @@ export function openCounts(rows: readonly CommentRow[]): OpenCounts {
 export function viewerRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
 
-  reg.add({ method: 'post', path: `${DOC}/steer`, summary: `Apply one steering action to the head YAML and save it as a version; 409 when expectedVersion is not the head. ${REFUSES}`, tag: 'steer', params: ['id'], body: { action: 'one of order, collapse, expand, hide, arrange, note, question, bind', expectedVersion: 'the version the viewer shows' }, auth: 'author', responses: { '200': 'saved', '409': 'the document moved; reload', ...REFUSED } });
+  reg.add({ method: 'post', path: `${DOC}/steer`, summary: `Apply one steering action to the head YAML and save it as a version; 409 when expectedVersion is not the head. ${REFUSES}`, tag: 'steer', params: ['id'], body: { action: 'one of order, collapse, expand, hide, arrange, note, question, bind, style', expectedVersion: 'the version the viewer shows' }, auth: 'author', responses: { '200': 'saved', '409': 'the document moved; reload', ...REFUSED } });
   app.post(`${DOC}/steer`, async (c) => {
     const { p, workspace, document } = await scopedDocumentById(ctx, c, 'author');
     const input = await body(c, z.object({ action: SteerActionSchema, expectedVersion: z.string().min(1) }));

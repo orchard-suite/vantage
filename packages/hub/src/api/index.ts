@@ -7,6 +7,7 @@ import { workspaceRoutes } from './workspaces.ts';
 import { documentRoutes } from './documents.ts';
 import { collabRoutes } from './collab.ts';
 import { viewerRoutes } from './viewer.ts';
+import { styleRoutes } from './styles.ts';
 import { tokenRoutes } from './tokens.ts';
 import { adminRoutes } from './admin.ts';
 import { sourceRoutes } from './sources.ts';
@@ -50,6 +51,7 @@ export function apiRoutes(ctx: AppContext): Api {
   app.route('/', documentRoutes(ctx, reg));
   app.route('/', collabRoutes(ctx, reg));
   app.route('/', viewerRoutes(ctx, reg));
+  app.route('/', styleRoutes(ctx, reg));
   app.route('/', tokenRoutes(ctx, reg));
   app.route('/', adminRoutes(ctx, reg));
   app.route('/', sourceRoutes(ctx, reg));
