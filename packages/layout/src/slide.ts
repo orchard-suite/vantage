@@ -11,7 +11,7 @@ import { INTER, wrapText, type FontMetrics, type FontWeight, type WrappedText } 
 const S = RULES.slide;
 const UNBOUNDED = Number.MAX_SAFE_INTEGER;
 
-export const SLIDE_LAYOUTS = ['cover', 'section', 'statement', 'bullets', 'columns', 'view', 'picture', 'stats', 'chart', 'table', 'quote'] as const;
+export const SLIDE_LAYOUTS = ['cover', 'section', 'statement', 'bullets', 'columns', 'view', 'picture', 'stats', 'chart', 'table', 'quote', 'drawn'] as const;
 export type SlideLayoutName = (typeof SLIDE_LAYOUTS)[number];
 
 export interface SlideBullet {
@@ -192,6 +192,12 @@ export function layoutSlide(content: SlideContent, ctx: SlideContext): SlideFram
   const p = new Placer(ctx.fonts ?? INTER);
   const area: Region = { x: S.padX, y: S.padTop, w: S.width - S.padX * 2, h: S.height - S.padTop - S.padBottom };
   checkNamed(content, p);
+  // A drawn slide is the picture its author made, edge to edge, with nothing of the deck's added: no title, no frame.
+  if (content.layout === 'drawn') {
+    if (content.figure) figure({ ...content, paragraphs: [] }, { x: 0, y: 0, w: S.width, h: S.height }, p, ctx);
+    if (content.paragraphs.length || content.bullets.length || content.columns.length || content.stats.length || content.table || content.chart || content.quote !== undefined) p.problems.push({ code: 'slide-layout', message: 'a drawn slide shows its picture alone; move its words into the picture, or to Notes:' });
+    return { id: content.id, width: S.width, height: S.height, items: p.items, problems: p.problems };
+  }
   switch (content.layout) {
     case 'cover':
       cover(content, area, p);
@@ -226,6 +232,7 @@ function checkNamed(c: SlideContent, p: Placer): void {
   const missing =
     (c.layout === 'view' && c.figure?.kind !== 'view') ||
     (c.layout === 'picture' && c.figure?.kind !== 'picture') ||
+    (c.layout === 'drawn' && !c.figure) ||
     (c.layout === 'stats' && !c.stats.length) ||
     (c.layout === 'chart' && !c.chart) ||
     (c.layout === 'table' && !c.table) ||

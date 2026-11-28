@@ -16,6 +16,7 @@ import { EDIT_STYLES } from './styles-edit.ts';
 import { TALK_STYLES } from './styles-talk.ts';
 import { REVIEW_STYLES } from './styles-review.ts';
 import { READ_STYLES } from './styles-read.ts';
+import { SLIDE_STYLES } from './styles-slides.ts';
 import { OVERVIEW_STYLES } from './styles-overview.ts';
 
 const BASE = `
@@ -163,4 +164,4 @@ a.v-brand:hover{background:var(--hover)}
 `;
 
 /** The kit comes before the viewer's own rules, so a v- class always wins where the two meet. */
-export const STYLES = tokenCss('attribute') + kitCss('attribute') + BASE + SIDEBAR + HEADER + STAGE_STYLES + OPEN_STYLES + DOCK_STYLES + DIALOG_STYLES + PRESENCE_STYLES + EDIT_STYLES + TALK_STYLES + REVIEW_STYLES + READ_STYLES + OVERVIEW_STYLES;
+export const STYLES = tokenCss('attribute') + kitCss('attribute') + BASE + SIDEBAR + HEADER + STAGE_STYLES + OPEN_STYLES + DOCK_STYLES + DIALOG_STYLES + PRESENCE_STYLES + EDIT_STYLES + TALK_STYLES + REVIEW_STYLES + READ_STYLES + SLIDE_STYLES + OVERVIEW_STYLES;

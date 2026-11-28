@@ -1,3 +1,4 @@
+import { layoutSlide } from '@vantage/layout';
 import { describe, expect, test } from 'bun:test';
 import { loadModelFromText, type ResolvedDeckView } from '@vantage/model';
 import { MapAssetSource } from '../hrefs.ts';
@@ -103,5 +104,16 @@ describe('drawDeck', () => {
   test('a deck whose file the document does not carry is an error', () => {
     const model = loadModelFromText(YAML).model!;
     expect(deckDiagnostics(model, { assets: new MapAssetSource({}) }).map((e) => e.code)).toEqual(['deck-file-missing']);
+  });
+});
+
+describe('a drawn slide', () => {
+  test('is its picture over the whole slide, with no title and no frame, and refuses words beside it', () => {
+    const d = parseDeck('## Garden\n\nlayout: drawn\n\n![The garden](assets/garden.png)\n\nA word.', names);
+    const slide = d.slides[0]!;
+    expect(slide.layout).toBe('drawn');
+    const frame = layoutSlide(slide, { number: 2, deckTitle: 'D', figureSize: () => ({ w: 3840, h: 2160 }) });
+    expect(frame.items).toEqual([{ kind: 'figure', figure: slide.figure!, x: 0, y: 0, w: 1920, h: 1080 }]);
+    expect(frame.problems.map((p) => p.code)).toEqual(['slide-layout']);
   });
 });

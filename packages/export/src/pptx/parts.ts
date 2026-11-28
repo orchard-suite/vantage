@@ -107,8 +107,10 @@ export function slideMasterRels(logo?: string): string {
 
 /** One layout per deck layout, named for it, so a slide in PowerPoint says which layout it is. */
 export function slideLayout(name: SlideLayoutName, title: TitleBox, hideMaster = false): string {
-  const kind = name === 'cover' ? 'title' : name === 'section' ? 'secHead' : 'titleOnly';
-  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sldLayout ${NS} type="${kind}" preserve="1"${hideMaster ? ' showMasterSp="0"' : ''}><p:cSld name="${name}"><p:spTree>${GROUP}${titlePlaceholder(2, name === 'cover', title)}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>`;
+  // A drawn slide is its picture alone: a blank layout with no title and nothing from the master.
+  const drawn = name === 'drawn';
+  const kind = name === 'cover' ? 'title' : name === 'section' ? 'secHead' : drawn ? 'blank' : 'titleOnly';
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sldLayout ${NS} type="${kind}" preserve="1"${hideMaster || drawn ? ' showMasterSp="0"' : ''}><p:cSld name="${name}"><p:spTree>${GROUP}${drawn ? '' : titlePlaceholder(2, name === 'cover', title)}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>`;
 }
 
 export function slideLayoutRels(): string {
