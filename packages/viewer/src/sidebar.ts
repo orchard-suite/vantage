@@ -1,4 +1,4 @@
-/** The sidebar: the search box, the overview link, the view list, and the parts switch. The document's name lives in the app bar; its description, on the overview. */
+/** The sidebar: on a phone, the way back to the document's workspace; the search box, the overview link, the view list, and the parts switch. The document's name lives in the app bar; its description, on the overview. */
 import type { Bundle, BundleView } from './bundle.ts';
 import { Picker, type PickerState } from './picker.ts';
 import { h } from './dom.ts';
@@ -77,6 +77,15 @@ export class Sidebar {
       e.preventDefault();
       onHome();
     });
+    const ws = bundle.hub?.workspace;
+    if (ws) {
+      // The phone's drawer replaces the hub's, so it keeps the way back to the workspace the reader came from.
+      const up = h('a', 'v-up');
+      up.href = ws.url;
+      up.title = `Back to ${ws.name}`;
+      up.append(icon('back', 16), h('span', 'v-up-name', ws.name));
+      this.el.append(up);
+    }
     this.el.append(box, this.home, list, this.partsRow);
   }
 

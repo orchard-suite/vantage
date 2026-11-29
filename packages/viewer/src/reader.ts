@@ -9,7 +9,7 @@
 import type { BundleBox, BundleView } from './bundle.ts';
 import { button, h } from './dom.ts';
 import { icon } from './icons.ts';
-import { formatRoute } from './router.ts';
+import { formatRoute, go } from './router.ts';
 import { Tip } from './tip.ts';
 
 export interface ReaderHost {
@@ -214,7 +214,7 @@ export class Reader {
       const id = ref.dataset['node']!;
       if (this.beside && this.host.drawn()?.boxes.some((b) => b.id === id)) return this.host.select(id);
       const where = this.home(id);
-      if (where) location.hash = formatRoute({ view: where.view.id, node: id });
+      if (where) go({ view: where.view.id, node: id });
     });
     prose.addEventListener('mouseover', (e) => {
       const ref = (e.target as Element).closest<HTMLElement>('a.v-ref');

@@ -157,6 +157,12 @@ export interface BundleDoc {
   readonly decisions?: readonly string[];
 }
 
+/** A workspace by the name this reader knows it by ("Your space" for their own) and its page. */
+export interface WorkspaceLink {
+  readonly name: string;
+  readonly url: string;
+}
+
 /** Present when the hub serves the bundle to a signed-in reader; turns on steer, comments, and history. */
 export interface BundleHub {
   readonly documentId: string;
@@ -165,8 +171,8 @@ export interface BundleHub {
   readonly canEdit: boolean;
   /** The workspace's delete rule lets this reader delete the document. */
   readonly canDelete?: boolean;
-  /** The workspace page, where the reader lands after a delete. */
-  readonly workspaceUrl?: string;
+  /** The document's workspace: the way back from the diagram, and where the reader lands after a delete. */
+  readonly workspace?: WorkspaceLink;
   readonly apiBase: string;
   readonly csrf?: string;
   /** The look the reader picked on their account: it wins over this browser's memory, and system follows the system setting. */

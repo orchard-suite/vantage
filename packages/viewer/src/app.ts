@@ -12,7 +12,7 @@ import { aheadRequest, Reshaper } from './reshape.ts';
 import type { EngineSource, LayoutEngine } from './engine.ts';
 import { icon } from './icons.ts';
 import { fillEmpty } from './empty.ts';
-import { formatRoute, parseRoute } from './router.ts';
+import { formatRoute, go, moveInPlace, parseRoute } from './router.ts';
 import { renderPanel } from './panel.ts';
 import { Sheet } from './sheet.ts';
 import { PathStepper, type StepPosition } from './stepper.ts';
@@ -109,9 +109,9 @@ export class App {
       this.parts = parts;
       this.buildPicker();
     }, (v, node) => {
-      location.hash = formatRoute({ view: v.id, ...(node ? { node } : {}) });
+      go({ view: v.id, ...(node ? { node } : {}) });
       this.shell.afterPick();
-    }, () => ((location.hash = formatRoute({})), this.shell.afterPick()));
+    }, () => (go({}), this.shell.afterPick()));
     const side = this.side.el;
 
     const main = h('main', 'v-main');
@@ -140,7 +140,7 @@ export class App {
       help: () => this.help.toggle(),
     });
     this.header.setTheme(document.documentElement.dataset['theme'] === 'dark');
-    this.header.setDoc(bundle.title, docMeta(bundle), bundle.hub ? '/' : undefined);
+    this.header.setDoc(bundle.title, docMeta(bundle), bundle.hub ? '/' : undefined, bundle.hub?.workspace);
     this.header.setStatus(drawingNote(bundle));
     if (this.dock) this.header.tools.insertBefore(this.shell.dockBtn, this.header.tools.firstElementChild);
     main.append(area);
@@ -184,7 +184,7 @@ export class App {
       root: this.root,
       slides: () => pickerOrder(this.bundle.views, this.parts).filter((v) => v.kind !== 'doc'),
       currentId: () => this.current?.id,
-      goTo: (v) => (location.hash = formatRoute({ view: v.id })),
+      goTo: (v) => go({ view: v.id }),
       stepForward: () => this.stepBy(1),
       stepBack: () => this.stepBy(-1),
       onToggle: (on) => {
@@ -210,6 +210,7 @@ export class App {
     }
     window.addEventListener('keydown', (e) => this.onKey(e));
     window.addEventListener('hashchange', () => this.fromHash());
+    moveInPlace(this.root);
     window.addEventListener('resize', () => this.updateInsets());
     this.buildPicker();
     this.fromHash();
@@ -427,7 +428,7 @@ export class App {
   }
 
   private zoomInto(id: string): void {
-    if (this.current && this.shaper.canOpen(id)) location.hash = formatRoute({ view: this.current.id, open: id });
+    if (this.current && this.shaper.canOpen(id)) go({ view: this.current.id, open: id });
   }
 
   /**
@@ -537,7 +538,7 @@ export class App {
     if (this.shell.narrow && this.root.querySelector('.v-side.open, .v-dock.open')) return this.shell.closeAll();
     if (this.hl.focusedId) return this.select(undefined);
     if (this.presenter.active) return this.presenter.exit();
-    if (this.zoom && this.current) location.hash = formatRoute({ view: this.current.id });
+    if (this.zoom && this.current) go({ view: this.current.id });
   }
 
   private onKey(e: KeyboardEvent): void {
@@ -582,7 +583,7 @@ export class App {
         const views = pickerOrder(this.bundle.views, this.parts);
         const i = views.findIndex((v) => v.id === this.current?.id);
         const n = views[Math.max(0, Math.min(views.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))];
-        if (n) location.hash = formatRoute({ view: n.id });
+        if (n) go({ view: n.id });
         return;
       }
     }

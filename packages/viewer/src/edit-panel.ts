@@ -16,7 +16,7 @@ import { EditState } from './edit-state.ts';
 import { conflictCount, conflictMarks, errorCount, placeDiagnostics, type DraftDiagnostic } from './editor/marks.ts';
 import type { CodeEditor } from './editor/code.ts';
 import { reportError } from './report.ts';
-import { formatRoute } from './router.ts';
+import { go } from './router.ts';
 
 /** Quiet time after the last keystroke before the picture redraws. */
 const DRAW_DELAY_MS = 450;
@@ -131,7 +131,7 @@ export class EditPanel {
 
   private pickView(id: string): void {
     this.viewId = id;
-    if (this.app.views.some((v) => v.id === id)) location.hash = formatRoute({ view: id });
+    if (this.app.views.some((v) => v.id === id)) go({ view: id });
     this.draw();
   }
 

@@ -105,6 +105,10 @@ a.v-brand:hover{background:var(--hover)}
 .v-view-line{display:none}
 .v-doc-title{margin:0;font-size:15px;line-height:20px;font-weight:600;letter-spacing:var(--tight);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .v-doc-meta{flex:none;color:var(--muted);font-size:var(--fs-s);white-space:nowrap}
+.v-doc-path{display:flex;align-items:baseline;gap:6px;min-width:0}
+.v-doc-ws{flex:none;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;line-height:20px;font-weight:500;color:var(--muted);text-decoration:none;border-radius:var(--r-xs)}
+.v-doc-ws:hover{color:var(--accent-ink);text-decoration:underline;text-underline-offset:2px}
+.v-up{display:none}
 .v-doc-status{flex:none;align-self:center;color:var(--muted);font-size:var(--fs-s);line-height:18px;white-space:nowrap;padding:0 8px;border:1px solid var(--line);border-radius:var(--r-pill)}
 .v-doc-status[hidden]{display:none}
 .v-main{grid-column:2;grid-row:2;display:flex;flex-direction:column;min-width:0;min-height:0}

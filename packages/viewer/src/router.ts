@@ -26,3 +26,29 @@ export function formatRoute(r: Route): string {
   if (r.open) out += `?open=${encodeURIComponent(r.open)}`;
   return out;
 }
+
+/**
+ * Moves within the document in place, so Back leaves the document in one
+ * press instead of retracing every view. The move still fires hashchange,
+ * so everything that listens for the reader's own moves hears it.
+ */
+export function go(r: Route): void {
+  moveTo(formatRoute(r));
+}
+
+function moveTo(hash: string): void {
+  const before = location.href;
+  history.replaceState(history.state, '', hash);
+  if (location.href !== before) dispatchEvent(new HashChangeEvent('hashchange', { oldURL: before, newURL: location.href }));
+}
+
+/** Same-page links (`#view/box`) inside the viewer move in place too, unless the reader asked for a new tab or window. */
+export function moveInPlace(root: HTMLElement): void {
+  root.addEventListener('click', (e) => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const href = e.target instanceof Element ? e.target.closest('a')?.getAttribute('href') : undefined;
+    if (!href?.startsWith('#')) return;
+    e.preventDefault();
+    moveTo(href);
+  });
+}

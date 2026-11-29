@@ -14,7 +14,7 @@ import { HubClient, HubError, type HubPerson, type ReactionKind } from './hub.ts
 import { Reactions } from './reactions.ts';
 import { Decisions } from './decisions.ts';
 import { Plan } from './plan.ts';
-import { formatRoute } from './router.ts';
+import { go } from './router.ts';
 import { SteerPanel } from './steer.ts';
 import { CommentsPanel } from './comments.ts';
 import { HistoryPanel } from './history.ts';
@@ -144,7 +144,7 @@ export class Collab {
 
   private select(box: string): void {
     const view = this.app.context.view?.id;
-    if (view) location.hash = formatRoute({ view, node: box });
+    if (view) go({ view, node: box });
   }
 
   private stage(): HTMLElement | null {

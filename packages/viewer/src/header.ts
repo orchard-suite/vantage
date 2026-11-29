@@ -14,6 +14,7 @@ import { button, h, iconButton } from './dom.ts';
 import { icon, type IconName } from './icons.ts';
 import { markSvg } from '../../render/src/kit.ts';
 import { ZOOM_STEP } from './wheel.ts';
+import type { WorkspaceLink } from './bundle.ts';
 
 export interface HeaderActions {
   readonly fit: () => void;
@@ -39,6 +40,7 @@ export class Header {
   readonly tools: HTMLElement;
   readonly card: HTMLElement;
   readonly toolbar: HTMLElement;
+  private readonly docPath: HTMLElement;
   private readonly docTitle: HTMLElement;
   private readonly docMeta: HTMLElement;
   private readonly docStatus: HTMLElement;
@@ -70,7 +72,10 @@ export class Header {
     this.docStatus.setAttribute('role', 'status');
     this.docStatus.hidden = true;
     this.viewLine = h('div', 'v-view-line');
-    doc.append(this.docTitle, this.docStatus, this.docMeta, this.viewLine);
+    this.docPath = h('nav', 'v-doc-path');
+    this.docPath.setAttribute('aria-label', 'Where this document lives');
+    this.docPath.append(this.docTitle);
+    doc.append(this.docPath, this.docStatus, this.docMeta, this.viewLine);
     this.card = h('section', 'v-viewcard');
     this.card.setAttribute('aria-labelledby', 'v-view-title');
     const titles = h('div', 'v-titles');
@@ -208,12 +213,22 @@ export class Header {
     this.docStatus.hidden = !text;
   }
 
-  /** The document's name and who and when, in the app bar; `home` makes the mark a way back to the hub. */
-  setDoc(title: string, meta: string, home?: string): void {
+  /**
+   * The document's name and who and when, in the app bar. `home` makes the
+   * mark a way back to the hub; `workspace` puts the document's workspace
+   * before its name, the way back to where the reader found it.
+   */
+  setDoc(title: string, meta: string, home?: string, workspace?: WorkspaceLink): void {
     this.docTitle.textContent = title;
     this.docTitle.title = title;
     this.docMeta.textContent = meta;
     this.docMeta.hidden = !meta;
+    if (workspace) {
+      const a = h('a', 'v-doc-ws', workspace.name);
+      a.href = workspace.url;
+      a.title = `Back to ${workspace.name}`;
+      this.docPath.replaceChildren(a, h('span', 'v-crumb-sep', '/'), this.docTitle);
+    }
     if (home) {
       const a = h('a', 'v-brand');
       a.href = home;

@@ -25,7 +25,7 @@ export function wireDocumentActions(app: App, hub: BundleHub, title: string): vo
   app.bar.addAction(shareBtn, 'after-present');
   if (hub.canDelete) {
     app.bar.addMenuItem('trash', 'Delete diagram', () => {
-      deleter ??= new DeleteDialog(client, title, hub.workspaceUrl ?? '/');
+      deleter ??= new DeleteDialog(client, title, hub.workspace?.url ?? '/');
       deleter.open();
     }, true);
   }

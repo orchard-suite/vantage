@@ -158,7 +158,7 @@ describe('viewer api by document id', () => {
     await createWorker(t.ctx).drain();
     const bundle = await t.json(`/w/${ws.slug}/steerable/api/bundle`, { headers });
     expect(bundle.body['pending']).toBeUndefined();
-    expect(bundle.body['hub']).toEqual({ documentId: id, version: v1, canEdit: true, canDelete: true, workspaceUrl: `/w/${ws.slug}`, apiBase: '/api/v1', theme: 'system' });
+    expect(bundle.body['hub']).toEqual({ documentId: id, version: v1, canEdit: true, canDelete: true, workspace: { name: 'Your space', url: `/w/${ws.slug}` }, apiBase: '/api/v1', theme: 'system' });
     const embed = await t.app.request(`/embed/${ws.slug}/steerable/context`, { headers });
     expect(embed.status).toBe(200);
     expect(await embed.text()).not.toContain('"hub"');
