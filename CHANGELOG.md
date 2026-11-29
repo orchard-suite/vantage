@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.38.2](https://github.com/orchard-suite/vantage/compare/v4.38.1...v4.38.2) (2026-11-29)
+
+### Bug Fixes
+
+* **vantage:** read a deployment from its app's source ([52e3ada](https://github.com/orchard-suite/vantage/commit/52e3adacbe846a3f7bf3680a87eaf1195d9ceea3))
+
 ## [4.38.1](https://github.com/orchard-suite/vantage/compare/v4.38.0...v4.38.1) (2026-11-29)
 
 ### Bug Fixes
