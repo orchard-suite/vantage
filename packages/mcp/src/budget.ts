@@ -18,8 +18,8 @@ export const BUDGET = {
   listRows: 30,
   /** The most characters any answer holds. A tool that lists keeps under it by its own paging; the door stops any answer past it at a line, as a last guard. */
   answerChars: 32_000,
-  /** What one hub call may cost above the same task on a disk: the address and the answer line. */
-  addressAllowance: 100,
+  /** What one hub call may cost above the same task on a disk: the address, the answer line, and the URL of the thing it names (VAN-0005). */
+  addressAllowance: 160,
   /** What an agent holds before it works. */
   standing: {
     /** The tool list a hub sends by default, as JSON. Measured 7,351 at the first release of the small core. */
