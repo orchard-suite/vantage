@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.31.2](https://github.com/orchard-suite/vantage/compare/v4.31.1...v4.31.2) (2026-11-29)
+
+### Bug Fixes
+
+* **vantage:** give the slide renderer's chromium a crash folder ([61f67aa](https://github.com/orchard-suite/vantage/commit/61f67aa3ab361dad21f652cb0889ea65329f41fb))
+
 ## [4.31.1](https://github.com/orchard-suite/vantage/compare/v4.31.0...v4.31.1) (2026-11-28)
 
 ### Bug Fixes
