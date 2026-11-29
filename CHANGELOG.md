@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.35.1](https://github.com/orchard-suite/vantage/compare/v4.35.0...v4.35.1) (2026-11-29)
+
+### Bug Fixes
+
+* **vantage:** push git runs of any size ([3a616e0](https://github.com/orchard-suite/vantage/commit/3a616e05b66b1bfd1105189a27cc0ba9f2f8776d))
+
 ## [4.35.0](https://github.com/orchard-suite/vantage/compare/v4.34.1...v4.35.0) (2026-11-29)
 
 ### Features
