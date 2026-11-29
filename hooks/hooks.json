@@ -5,6 +5,12 @@
         "matcher": "startup",
         "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/onboard-check.sh\"", "timeout": 5 }]
       }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Artifact|Skill",
+        "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/deck-route.sh\"", "timeout": 5 }]
+      }
     ]
   }
 }
