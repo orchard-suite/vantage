@@ -104,7 +104,10 @@ describe('jira connector', () => {
     const ctx = testContext(jiraConnector.readTickets!(JiraConfigSchema.parse({ url: 'https://example.atlassian.net', token: 'JIRA_TOKEN' }), ['OPS-7', 'OPS-8', 'OPS-404']), fetch, { JIRA_TOKEN: 's' });
     const { batch } = await runConnector(jiraConnector, ctx, 'ops-jira');
     expect(asked).toEqual(['key in ("OPS-7", "OPS-8", "OPS-404") AND statusCategory != Done', 'key in ("OPS-7") AND statusCategory != Done', 'key in ("OPS-8") AND statusCategory != Done', 'key in ("OPS-404") AND statusCategory != Done']);
-    expect(batch.items).toEqual([{ id: 'OPS-7', kind: 'issue', title: 'OPS-7 Vault keys', url: 'https://example.atlassian.net/browse/OPS-7', status: 'In Progress', updated: '2026-10-28T08:15:00.000Z', target: { fact: 'ticket', value: 'OPS-7' } }]);
-    expect(ctx.log.records.find((r) => r.message === 'jira has no ticket')?.fields).toEqual({ ticket: 'OPS-404' });
+    expect(batch.items).toEqual([
+      { id: 'OPS-7', kind: 'issue', title: 'OPS-7 Vault keys', url: 'https://example.atlassian.net/browse/OPS-7', status: 'In Progress', updated: '2026-10-28T08:15:00.000Z', target: { fact: 'ticket', value: 'OPS-7' } },
+      { id: 'OPS-404', kind: 'issue', title: 'OPS-404 cannot be read', url: 'https://example.atlassian.net/browse/OPS-404', status: 'unreadable: not found', target: { fact: 'ticket-unreadable', value: 'OPS-404' } },
+    ]);
+    expect(ctx.log.records.find((r) => r.message === 'jira cannot read ticket')?.fields).toEqual({ ticket: 'OPS-404' });
   });
 });

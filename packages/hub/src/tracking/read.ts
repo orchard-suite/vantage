@@ -29,6 +29,7 @@ import { isProposal, proposalView, type ProposalView } from './proposal.ts';
 import { exposureOf, exposureText, isRisk } from './risk.ts';
 import { cardForecast } from '../forecast/read.ts';
 import { isInsight } from '../insights/insight.ts';
+import { unreadableLines } from './tickets.ts';
 
 export interface Card {
   readonly key: string;
@@ -80,6 +81,8 @@ export interface Card {
   readonly exposure?: string;
   /** For open work and an open milestone: when it will finish, as a range from measured flow (VAN-3030). */
   readonly forecast?: string;
+  /** The outside tickets it waits on or is proven by that their connector cannot read, one line each; such a wait stays held. */
+  readonly unreadable?: readonly string[];
 }
 
 /** A worked item's proof in one line: its pieces by state, and the age of the newest. */
@@ -125,6 +128,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found): Promise<C
   const delegated = await delegationText(ctx.db, item);
   const scope = item.scope ?? (await maybe<{ scope: string | null }>(ctx.db, 'select scope from workspaces where id = $1', [item.workspaceId]))?.scope ?? null;
   const forecast = await cardForecast(ctx, p, item, def);
+  const unreadable = await unreadableLines(ctx.db, item);
   return {
     key: item.key,
     kind: kind.prefix,
@@ -156,6 +160,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found): Promise<C
     ...(span ? { span } : {}),
     ...(isMilestone(def) ? { milestone: await rollupOf(ctx.db, item, forecast.range) } : {}),
     ...(forecast.line ? { forecast: forecast.line } : {}),
+    ...(unreadable.length ? { unreadable } : {}),
     ...withDue(dueOf(rootOf(def), item.labels, item.class, dayOf(), ctx.config.DUE_SOON_DAYS)),
     ...(isRisk(def) && exposureText(item.labels) ? { exposure: exposureText(item.labels)! } : {}),
     ...(isProposal(def) ? { proposal: await proposalView(ctx, p, item, await bodyOf(ctx, item)) } : {}),

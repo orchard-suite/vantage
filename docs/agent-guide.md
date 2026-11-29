@@ -2224,9 +2224,9 @@ views: []
   reads is refused at once: connect it first.
 - A ticket in another tracker that a connector reads is proof too:
   `{"rel": "proof", "target": "ticket:jira#OPS-12"}`. It counts as under
-  way while the connector reports it open, and done once a read made
-  after the link no longer does. A ticket is never a parent or a
-  milestone.
+  way while the connector reports it open or cannot read it, and done
+  once a read made after the link no longer reports it. A ticket is
+  never a parent or a milestone.
 - With no machine proof, an item can only be reported done (`move` to
   `reported` with a note). It ships when proof lands. Work done before
   the hub knew of it may carry the day it was done: `"on": "2026-03-02"`
@@ -2261,6 +2261,12 @@ views: []
   read only the tickets items wait on or are proven by. A ticket is
   closed once a read made after the link no longer reports it; until
   then, open or not read yet, the item waits and is not in the queue.
+  A ticket the tracker will not show (not found, its project archived,
+  or the connector's user without access) is never closed: the
+  connector reports it unreadable, the wait stays held, and the item's
+  card (`unreadable`) and the program's waits name it, "waits on
+  OPS-12, which the connector cannot read". Restore the access, or
+  unlink the ticket once the work is truly done.
 - A milestone is a dated point items gather to, a kind built on the
   shipped milestone:
 
@@ -2348,7 +2354,7 @@ views: []
   - `owner-load`: an owner holds more than eight open items and more than
     eight weeks of work at the rate they finished items;
   - `ticket-hold`: items have waited more than 14 days on an outside
-    ticket still open;
+    ticket still open, or one the connector cannot read;
   - `run-trouble`: an agent's runs on one item came to nothing three
     times since it last moved (a claim that lapsed or was let go with no
     run record, or a run record with no proof);

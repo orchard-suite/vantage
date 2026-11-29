@@ -145,6 +145,7 @@ export function itemBody(ws: AccessibleWorkspace | undefined, wsName: string, m:
     ...(c.milestone ? [cell('Milestone', escapeHtml(rollupText(c.milestone)))] : []),
     ...(c.exposure ? [cell('Exposure', escapeHtml(c.exposure))] : []),
     ...(c.forecast ? [cell('Forecast', escapeHtml(c.forecast))] : []),
+    ...(c.unreadable ? [cell('Cannot read', escapeHtml(c.unreadable.join('; ')))] : []),
     ...(c.ref ? [cell("Owner's key", `<code>${escapeHtml(c.ref)}</code>`)] : []),
     ...(c.revision ? [cell('Revision', `<code>${escapeHtml(c.revision)}</code>`)] : []),
   ];

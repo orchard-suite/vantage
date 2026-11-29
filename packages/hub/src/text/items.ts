@@ -142,6 +142,7 @@ export async function itemOutline(ctx: AppContext, p: Principal, key: string): P
     ...(c.due ? [`due: ${dueText(c.due)}`] : []),
     ...(c.milestone ? [`milestone: ${rollupText(c.milestone)}`] : []),
     ...(c.forecast ? [`forecast: ${c.forecast} (${c.key}#forecast)`] : []),
+    ...(c.unreadable ?? []).map((u) => `held: ${u}`),
     `link: ${itemLink(ctx, await workspaceSlug(ctx, f.item.workspaceId), c.key)}`,
     ...(c.hasBody ? [`body: ${n(body.length)} chars${hs.length ? '' : ', no headings'}`, ...hs] : []),
     `parts: ${c.key}#notes ${c.counts.notes}, #history ${c.counts.events}, #links ${c.counts.links}, #files ${c.counts.files}${c.forecast ? ', #forecast' : ''}`,

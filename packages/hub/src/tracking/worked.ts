@@ -52,10 +52,10 @@ export async function readProof(db: Db, item: Pick<ItemState, 'id' | 'links'>): 
     [item.id, itemIds],
   );
   const items: { key: string; class: ItemState['class']; since: string }[] = rows.map((r) => (r.class === 'not-started' && r.landed ? { key: r.key, class: 'in-progress', since: iso(r.landed) } : { key: r.key, class: r.class, since: iso(r.state_since) }));
-  // A ticket a connector reads (VAN-3027): under way while it is open or not read yet, done once a read since the link no longer reports it.
+  // A ticket a connector reads (VAN-3027): under way while it is open or unreadable, not started before its first read, done once a read since the link no longer reports it.
   for (const l of named.filter((x) => x.target.startsWith('ticket:'))) {
     const t = await ticketState(db, item.id, 'proof', l.target);
-    items.push({ key: parseTicket(l.target)?.key ?? l.target, class: t.state === 'closed' ? 'done' : t.state === 'open' ? 'in-progress' : 'not-started', since: t.at });
+    items.push({ key: parseTicket(l.target)?.key ?? l.target, class: t.state === 'closed' ? 'done' : t.state === 'unread' ? 'not-started' : 'in-progress', since: t.at });
   }
   const boxes: { target: string; seen: boolean | 'unread'; at: string | null }[] = [];
   for (const l of named.filter((x) => x.target.includes('#'))) {

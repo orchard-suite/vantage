@@ -10,7 +10,7 @@ import { z } from 'zod';
 import { OPEN_ITEM_KINDS, type ItemSeverity } from '@vantage/model';
 import type { Batch, BatchItem, ItemTarget } from '../../batch.ts';
 import { HttpError, type Connector, type ConnectorContext } from '../../connector.ts';
-import { ticketItem } from '../../tickets.ts';
+import { ticketItem, unreadableTicketItem } from '../../tickets.ts';
 import { jiraHeaders, searchJql, type JiraIssue } from './client.ts';
 import { getPath } from '../../template.ts';
 
@@ -109,12 +109,14 @@ const TICKET_CHUNK = 50;
 /**
  * The tickets items name that are still open. A key Jira does not have
  * fails a whole `key in` query, so a refused chunk is asked again a key
- * at a time, and a key it lacks is a warning.
+ * at a time. A key Jira refuses on its own (gone, or out of the user's
+ * reach) is reported as unreadable, never as closed.
  */
 async function openTickets(ctx: ConnectorContext<JiraConfig>, headers: Record<string, string>): Promise<BatchItem[]> {
   const { config, log } = ctx;
   const base = config.url.replace(/\/$/, '');
   const items: BatchItem[] = [];
+  let unreadable = 0;
   const ask = async (keys: readonly string[]): Promise<void> => {
     const jql = `key in (${keys.map((k) => `"${k.replace(/"/g, '')}"`).join(', ')}) AND statusCategory != Done`;
     for await (const page of searchJql(ctx, base, headers, { jql, fields: ['summary', 'status', 'updated'], pageSize: config.pageSize })) {
@@ -127,10 +129,17 @@ async function openTickets(ctx: ConnectorContext<JiraConfig>, headers: Record<st
       await ask(chunk);
     } catch (err) {
       if (!(err instanceof HttpError && err.status === 400)) throw err;
-      for (const key of chunk) await ask([key]).catch((e: unknown) => (e instanceof HttpError && e.status === 400 ? log.warn('jira has no ticket', { ticket: key }) : Promise.reject(e)));
+      for (const key of chunk) {
+        await ask([key]).catch((e: unknown) => {
+          if (!(e instanceof HttpError && e.status === 400)) return Promise.reject(e);
+          log.warn('jira cannot read ticket', { ticket: key });
+          unreadable++;
+          items.push(unreadableTicketItem(key, `${base}/browse/${encodeURIComponent(key)}`, 'not found'));
+        });
+      }
     }
   }
-  log.info('jira tickets read', { tickets: config.tickets.length, open: items.length });
+  log.info('jira tickets read', { tickets: config.tickets.length, open: items.length - unreadable, unreadable });
   return items;
 }
 

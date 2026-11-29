@@ -39,15 +39,21 @@ describe('detectors', () => {
   test('ticket-hold: one finding per open ticket that held its chain past two weeks', () => {
     const f = facts({
       ticketWaits: [
-        { item: 'SW-2', scope: 'payments', ticket: 'OPS-12', since: '2026-11-01' },
-        { item: 'SW-1', scope: 'payments', ticket: 'OPS-12', since: '2026-11-10' },
-        { item: 'SW-3', scope: 'payments', ticket: 'OPS-13', since: '2026-11-25' },
+        { item: 'SW-2', scope: 'payments', ticket: 'OPS-12', unreadable: false, since: '2026-11-01' },
+        { item: 'SW-1', scope: 'payments', ticket: 'OPS-12', unreadable: false, since: '2026-11-10' },
+        { item: 'SW-3', scope: 'payments', ticket: 'OPS-13', unreadable: false, since: '2026-11-25' },
       ],
     });
     const found = ticketHold.detect(f);
     expect(found.length).toBe(1);
     expect(found[0]).toMatchObject({ subject: 'OPS-12', severity: 'medium', facts: { since: '2026-11-01', items: 'SW-1,SW-2' } });
     expect(found[0]!.title).toBe('2 items have waited 30 days on OPS-12, still open');
+  });
+
+  test('ticket-hold: a ticket the connector cannot read is named as such, never as open', () => {
+    const found = ticketHold.detect(facts({ ticketWaits: [{ item: 'SW-4', scope: 'payments', ticket: 'OPS-40', unreadable: true, since: '2026-11-01' }] }));
+    expect(found[0]!.title).toBe('1 item has waited 30 days on OPS-40, which the connector cannot read');
+    expect(found[0]!.evidence[0]!.line).toBe('the connector cannot read OPS-40, so it is not read closed');
   });
 
   test('run-trouble: lapsed claims and runs with no proof since the item last moved', () => {

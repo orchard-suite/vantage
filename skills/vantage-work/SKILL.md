@@ -135,4 +135,8 @@ One action ends the run: the run record, the move, and the release.
   `resolved to items`). A `relates` pair stays one link.
 - Work that waits on a team still in another tracker links
   `waits-on` `ticket:<connector>#<key>`. It stays out of the queue until
-  the connector reads the ticket closed.
+  the connector reads the ticket closed. A ticket the connector cannot
+  read (not found, or no access) is not closed: the wait stays held,
+  and the card names it ("waits on OPS-12, which the connector cannot
+  read"). Give the connector's user access again, or unlink the ticket
+  once its work is truly done.

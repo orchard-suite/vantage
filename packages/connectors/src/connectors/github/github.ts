@@ -11,7 +11,7 @@ import { z } from 'zod';
 import { ITEM_SEVERITIES, type ItemSeverity } from '@vantage/model';
 import type { Batch, BatchItem } from '../../batch.ts';
 import { HttpError, type Connector, type ConnectorContext } from '../../connector.ts';
-import { ticketItem } from '../../tickets.ts';
+import { ticketItem, unreadableTicketItem } from '../../tickets.ts';
 import { githubSigner, githubSignIn, ONE_SIGN_IN, oneSignIn, type GithubPermissions } from './app.ts';
 
 const SeveritySchema = z.enum(ITEM_SEVERITIES);
@@ -76,22 +76,25 @@ function itemOf(config: GithubConfig, repo: string, i: GithubIssue): BatchItem {
 /** What reading open issues and pull requests needs, and nothing more. */
 export const GITHUB_PERMISSIONS: GithubPermissions = { issues: 'read', pull_requests: 'read', metadata: 'read' };
 
-/** The issues items name that are still open, each read on its own; one GitHub lacks is a warning. */
+/** The issues items name that are still open, each read on its own; one GitHub will not show (gone, or out of the app's reach) is reported as unreadable, never as closed. */
 async function openTickets(ctx: ConnectorContext<GithubConfig>, base: string, signer: Awaited<ReturnType<typeof githubSigner>>): Promise<BatchItem[]> {
   const items: BatchItem[] = [];
+  let unreadable = 0;
   for (const key of ctx.config.tickets) {
     const [repo, n] = key.split('#') as [string, string];
     const url = `${base}/repos/${repo}/issues/${n}`;
     const res = await ctx.fetch(url, { headers: await signer(repo), signal: ctx.signal });
     if (res.status === 404 || res.status === 410) {
-      ctx.log.warn('github has no ticket', { ticket: key });
+      ctx.log.warn('github cannot read ticket', { ticket: key, status: res.status });
+      unreadable++;
+      items.push(unreadableTicketItem(key, undefined, String(res.status)));
       continue;
     }
     if (!res.ok) throw new HttpError(res.status, url, await res.text());
     const i = (await res.json()) as GithubIssue & { state: string };
     if (i.state === 'open') items.push(ticketItem(key, i.title, i.html_url, 'open', new Date(i.updated_at).toISOString()));
   }
-  ctx.log.info('github tickets read', { tickets: ctx.config.tickets.length, open: items.length });
+  ctx.log.info('github tickets read', { tickets: ctx.config.tickets.length, open: items.length - unreadable, unreadable });
   return items;
 }
 

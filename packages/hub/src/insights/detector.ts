@@ -48,6 +48,8 @@ export interface TicketWait {
   readonly item: string;
   readonly scope: string | null;
   readonly ticket: string;
+  /** Whether its connector last reported it cannot read the ticket (not found, or no access). */
+  readonly unreadable: boolean;
   /** The day the item started waiting on it. */
   readonly since: string;
 }

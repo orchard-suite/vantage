@@ -68,7 +68,11 @@ of its source; an item it leaves out is closed.
   `waits-on` or has `proof` in `ticket:<connector>#<key>` makes the hub
   hand that key to the connector's next run in `tickets`, and the
   connector reports each ticket still open as an item with the fact
-  `ticket`. One a run no longer reports is closed. `youtrack` (`url`,
+  `ticket`. One a run no longer reports is closed. One the tracker will
+  not show (not found, its project archived, or the user without access)
+  is reported with the fact `ticket-unreadable`: never closed, so a wait
+  on it stays held, and the hub names it as one the connector cannot
+  read. Give the connector's user access again. `youtrack` (`url`,
   `token`) reads only these; `jira` and `github` read them beside their
   mappings or repositories (a GitHub key is `owner/name#12`), and either
   may have none of its own.

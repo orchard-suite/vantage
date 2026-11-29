@@ -74,6 +74,7 @@ export function itemText(c: Card, body: string): string {
     ...(c.proposal ? { proposal: proposalSummary(c.key, c.proposal) } : {}),
     ...(c.exposure ? { exposure: c.exposure } : {}),
     ...(c.forecast ? { forecast: c.forecast } : {}),
+    ...(c.unreadable ? { unreadable: [...c.unreadable] } : {}),
     moves: c.moves.length ? [...c.moves] : 'none open to you',
   };
   const text = `---\n${stringify(header, { lineWidth: 0 })}---\n`;

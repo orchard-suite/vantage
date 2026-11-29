@@ -95,7 +95,10 @@ describe('github connector', () => {
     expect(only.tickets).toEqual(['acme/comet#7', 'acme/comet#9', 'acme/comet#404']);
     const ctx = testContext(only, f.fetch, { GITHUB_TOKEN: 'ghs' });
     const { batch } = await runConnector(githubConnector, ctx, 'gh');
-    expect(batch.items).toEqual([{ id: 'acme/comet#7', kind: 'issue', title: 'acme/comet#7 Vault keys', url: 'https://github.com/acme/comet/issues/7', status: 'open', updated: '2026-10-28T07:00:00.000Z', target: { fact: 'ticket', value: 'acme/comet#7' } }]);
-    expect(ctx.log.records.find((r) => r.message === 'github has no ticket')?.fields).toEqual({ ticket: 'acme/comet#404' });
+    expect(batch.items).toEqual([
+      { id: 'acme/comet#7', kind: 'issue', title: 'acme/comet#7 Vault keys', url: 'https://github.com/acme/comet/issues/7', status: 'open', updated: '2026-10-28T07:00:00.000Z', target: { fact: 'ticket', value: 'acme/comet#7' } },
+      { id: 'acme/comet#404', kind: 'issue', title: 'acme/comet#404 cannot be read', status: 'unreadable: 404', target: { fact: 'ticket-unreadable', value: 'acme/comet#404' } },
+    ]);
+    expect(ctx.log.records.find((r) => r.message === 'github cannot read ticket')?.fields).toEqual({ ticket: 'acme/comet#404', status: 404 });
   });
 });

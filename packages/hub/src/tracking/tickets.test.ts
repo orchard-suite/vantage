@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { youtrackConnector, type Connector } from '@vantage/connectors';
+import { batchItemKey, unreadableTicketItem, youtrackConnector, type Connector } from '@vantage/connectors';
 import { testApp } from '../testing.ts';
 import { servedConfig } from '../scopes/catalog.ts';
 import { sourceById } from '../sources/repo.ts';
@@ -9,6 +9,8 @@ import { queue } from './queue.ts';
 import { reworkSource } from './worked.ts';
 import { linksOf } from './read.ts';
 import { namedTickets, ticketState } from './tickets.ts';
+import { read as readText } from '../text/read.ts';
+import { replaceScopes } from '../scopes/repo.ts';
 
 const SW = `title: Shop work
 kind: { prefix: SW, name: Shop work, base: work-item }
@@ -27,9 +29,14 @@ async function seeded() {
   const w = (await t.ctx.db.query<{ id: string; org_id: string }>('select id, org_id from workspaces where slug = $1', [ws.slug]))[0]!;
   await t.ctx.db.query("insert into sources (id, org_id, name, connector, workspace_id, slug, client_id, config) values ('yt1', $1, 'YouTrack', 'youtrack', $2, 'youtrack', 'yt-client', $3)", [w.org_id, w.id, JSON.stringify({ url: 'https://tracker.example.com', token: 'YT_TOKEN' })]);
   let run = 0;
-  const read = async (open: Record<string, string>) => {
+  // One connector run: the tickets it reports open, and those it reports it cannot read, keyed as a run stores them.
+  const read = async (open: Record<string, string>, unreadable: readonly string[] = []) => {
     await t.ctx.db.query("delete from observed_items where source_id = 'yt1'");
     for (const [key, status] of Object.entries(open)) await t.ctx.db.query("insert into observed_items (source_id, key, data, observed) values ('yt1', $1, $2, $3)", [`youtrack:${key}@ticket=${key}`, JSON.stringify({ id: key, status }), new Date().toISOString()]);
+    for (const key of unreadable) {
+      const item = unreadableTicketItem(key, undefined, '404');
+      await t.ctx.db.query("insert into observed_items (source_id, key, data, observed) values ('yt1', $1, $2, $3)", [batchItemKey('youtrack', item), JSON.stringify(item), new Date().toISOString()]);
+    }
     run++;
     await t.ctx.db.query("insert into source_runs (id, org_id, source_id, trigger, status, started_at, finished_at) values ($1, $2, 'yt1', 'push', 'ok', now(), now() + interval '1 second')", [`run${run}`, w.org_id]);
     return reworkSource(t.ctx, w.org_id, 'yt1');
@@ -52,6 +59,24 @@ describe('a ticket in another tracker can hold an item or prove it', () => {
     await s.read({});
     expect(await s.queued()).toEqual(['SW-1']);
     expect(await linksOf(s.t.ctx, await findItem(s.t.ctx, s.p, 'SW-1'))).toEqual([`waits-on: ticket:${s.ws.slug}/youtrack#CMT-7`]);
+  });
+
+  test('a ticket the connector cannot read holds its wait, is named on the card and in the program, and a resolved one still reads closed', async () => {
+    const s = await seeded();
+    await replaceScopes(s.t.ctx.db, s.p.orgId, 'hub', [{ id: 'payments', name: 'Payments', kind: 'program', steward: 'ada@example.com', facets: [], profile: {} }]);
+    await put(s.t.ctx, s.p, { kind: 'SW', title: 'Store cards in the vault', owner: 'me', delegate: true, scope: 'payments' }, 'p1');
+    await link(s.t.ctx, s.p, 'SW-1', { rel: 'waits-on', target: 'ticket:youtrack#CMT-7' }, 'l1');
+    const id = (await findItem(s.t.ctx, s.p, 'SW-1')).item.id;
+    await s.read({}, ['CMT-7']);
+    expect((await ticketState(s.t.ctx.db, id, 'waits-on', 'ticket:yt1:CMT-7')).state).toBe('unreadable');
+    expect(await s.queued()).toEqual([]);
+    expect((await readText(s.t.ctx, s.p, ['SW-1'])).text).toContain('unreadable:\n  - waits on CMT-7, which the connector cannot read');
+    expect((await readText(s.t.ctx, s.p, ['program/payments#waits'])).text).toContain('waits on CMT-7, which the connector cannot read');
+    // Resolved in the tracker, the connector leaves it out: the wait is met.
+    await s.read({});
+    expect((await ticketState(s.t.ctx.db, id, 'waits-on', 'ticket:yt1:CMT-7')).state).toBe('closed');
+    expect(await s.queued()).toEqual(['SW-1']);
+    expect((await readText(s.t.ctx, s.p, ['SW-1'])).text).not.toContain('cannot read');
   });
 
   test('a proof ticket puts a roadmap item under way while it is open and ships it once it closes', async () => {

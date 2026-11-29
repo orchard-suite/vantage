@@ -10,7 +10,7 @@ import { agentLabels } from '../auth/agents.ts';
 import { dayOf } from '../day.ts';
 import { reachOf, visibleWhere, type Reach } from '../tracking/access.ts';
 import { scopeSql } from '../tracking/owner.ts';
-import { TICKET_NOT_CLOSED, parseTicket } from '../tracking/tickets.ts';
+import { TICKET_NOT_CLOSED, TICKET_UNREADABLE, parseTicket, waitsText } from '../tracking/tickets.ts';
 import { rollupOf } from '../tracking/milestone.ts';
 import { openRisks, untriagedRequests, type RequestRow, type RiskRow } from '../tracking/risk.ts';
 import { openInsights, type InsightRow } from '../insights/insight.ts';
@@ -159,9 +159,20 @@ async function milestones(ctx: AppContext, p: Principal, w: Where, today: string
 
 async function waits(ctx: AppContext, w: Where): Promise<Page<ItemLine>> {
   const held = `exists (select 1 from item_links l where l.item_id = i.id and l.rel = 'waits-on' and ((l.target like 'ticket:%' and ${TICKET_NOT_CLOSED}) or exists (select 1 from items t where t.id = l.target and t.class in ('not-started', 'in-progress'))))`;
-  const on = `(select string_agg(case when l.target like 'ticket:%' then l.target else (select t.key from items t where t.id = l.target) end, ', ') from item_links l where l.item_id = i.id and l.rel = 'waits-on' and ((l.target like 'ticket:%' and ${TICKET_NOT_CLOSED}) or exists (select 1 from items t where t.id = l.target and t.class in ('not-started', 'in-progress'))))`;
+  const on = `(select json_agg(json_build_object('on', case when l.target like 'ticket:%' then l.target else (select t.key from items t where t.id = l.target) end, 'unreadable', l.target like 'ticket:%' and ${TICKET_UNREADABLE}) order by l.target) from item_links l where l.item_id = i.id and l.rel = 'waits-on' and ((l.target like 'ticket:%' and ${TICKET_NOT_CLOSED}) or exists (select 1 from items t where t.id = l.target and t.class in ('not-started', 'in-progress'))))`;
   const r = await page(ctx, w, ITEMS, `${OPEN} and ${held}`, 'i.state_since, i.key', `${BASIC}, ${on} as on_`);
-  return { rows: r.rows.map((x) => line(x, `waits on ${String(x['on_'] ?? '').split(', ').map((t) => (t.startsWith('ticket:') ? (parseTicket(t)?.key ?? t) : t)).join(', ')}`)), total: r.total };
+  const named = (t: string | null): string => (t === null ? 'an item' : t.startsWith('ticket:') ? (parseTicket(t)?.key ?? t) : t);
+  const lineOf = (x: (typeof r.rows)[number]): ItemLine => {
+    const on = (x['on_'] ?? []) as readonly WaitOn[];
+    return line(x, waitsText(on.map((o) => ({ key: named(o.on), unreadable: o.unreadable }))));
+  };
+  return { rows: r.rows.map(lineOf), total: r.total };
+}
+
+/** One thing an item waits on, as the waits query answers it. */
+interface WaitOn {
+  readonly on: string | null;
+  readonly unreadable: boolean;
 }
 
 async function late(ctx: AppContext, w: Where, today: string): Promise<{ overdue: Page<ItemLine>; aging: Page<ItemLine> }> {

@@ -9,7 +9,7 @@ import type { Db } from '../db/db.ts';
 import { addDays } from '../tracking/due.ts';
 import { dayOf } from '../day.ts';
 import { agentLabels } from '../auth/agents.ts';
-import { TICKET_NOT_CLOSED, parseTicket } from '../tracking/tickets.ts';
+import { TICKET_NOT_CLOSED, TICKET_UNREADABLE, parseTicket } from '../tracking/tickets.ts';
 import { flowNow, forecastOf, NOT_WORK } from '../forecast/plan.ts';
 import { ownerNames } from '../forecast/text.ts';
 import { scopeName } from '../standards/model.ts';
@@ -90,12 +90,12 @@ export async function gatherFacts(db: Db, orgId: string, now = new Date()): Prom
   const scopes = ids.length ? new Map((await db.query<{ id: string; scope: string | null }>(`select i.id, ${SCOPE} as scope from items i where i.id = any($1::text[])`, [ids])).map((r) => [r.id, r.scope])) : new Map<string, string | null>();
   const milestones = Object.entries(forecast.milestones).flatMap(([id, m]) => (m.date && m.p85 ? [{ key: m.key, scope: scopes.get(id) ?? null, date: m.date, p85: m.p85 }] : []));
   const ticketWaits = (
-    await db.query<{ key: string; scope: string | null; target: string; since: Date }>(
-      `select i.key, ${SCOPE} as scope, l.target, (select max(e.at) from item_events e where e.item_id = l.item_id and e.type = 'linked' and e.data ->> 'rel' = l.rel and e.data ->> 'target' = l.target) as since
+    await db.query<{ key: string; scope: string | null; target: string; since: Date; unreadable: boolean }>(
+      `select i.key, ${SCOPE} as scope, l.target, ${TICKET_UNREADABLE} as unreadable, (select max(e.at) from item_events e where e.item_id = l.item_id and e.type = 'linked' and e.data ->> 'rel' = l.rel and e.data ->> 'target' = l.target) as since
          from item_links l join items i on i.id = l.item_id where i.org_id = $1 and l.rel = 'waits-on' and l.target like 'ticket:%' and i.class in ('not-started', 'in-progress') and ${TICKET_NOT_CLOSED}`,
       [orgId],
     )
-  ).map((r) => ({ item: r.key, scope: r.scope, ticket: parseTicket(r.target)?.key ?? r.target, since: dayOf(r.since ?? now) }));
+  ).map((r) => ({ item: r.key, scope: r.scope, ticket: parseTicket(r.target)?.key ?? r.target, unreadable: r.unreadable, since: dayOf(r.since ?? now) }));
   const underWay = (
     await db.query<{ key: string; scope: string | null; state: string; updated_at: Date }>(`select i.key, ${SCOPE} as scope, i.state, i.updated_at from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and i.class = 'in-progress' and ${WORK} order by i.key`, [orgId])
   ).map((r) => ({ key: r.key, scope: r.scope, state: r.state, last: dayOf(r.updated_at) }));
