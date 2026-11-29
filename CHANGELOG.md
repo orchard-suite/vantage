@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.34.0](https://github.com/orchard-suite/vantage/compare/v4.33.0...v4.34.0) (2026-11-29)
+
+### Features
+
+* **vantage:** link pages and decks across documents ([af19b8c](https://github.com/orchard-suite/vantage/commit/af19b8c6da0690f15533c626ae2c46456a6fec3a))
+* **vantage:** show workspace documents by form ([0719fe8](https://github.com/orchard-suite/vantage/commit/0719fe83d3a3a2f15310815589f1880ed52bbbd5))
+
 ## [4.33.0](https://github.com/orchard-suite/vantage/compare/v4.32.0...v4.33.0) (2026-11-29)
 
 ### Features
