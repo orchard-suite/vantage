@@ -169,8 +169,14 @@ export interface ItemChange {
   readonly message: string;
 }
 
-/** Writes an item's text: a new one at a kind's prefix, or a change to one, compared with the item as it stands. */
-export async function commitItem(ctx: AppContext, p: Principal, target: { create: true; prefix: string } | { create: false; key: string }, text: string, base: string | undefined): Promise<ItemChange> {
+/**
+ * Writes an item's text: a new one at a kind's prefix, or a change to one,
+ * compared with the item as it stands. A patch passes the text it read:
+ * the lines only the hub sets are judged against that copy, since a line
+ * read from elsewhere (a forecast, a span, proof) may move between the read
+ * and the write without the caller touching it.
+ */
+export async function commitItem(ctx: AppContext, p: Principal, target: { create: true; prefix: string } | { create: false; key: string }, text: string, base: string | undefined, read?: string): Promise<ItemChange> {
   const key = randomId();
   const next = parseItemText(text);
   if (target.create) {
@@ -184,7 +190,7 @@ export async function commitItem(ctx: AppContext, p: Principal, target: { create
   if (base !== undefined && base !== current.version) return { address: current.address, status: 'conflict', version: current.version, message: `conflict: ${current.address} changed since version ${base}; it is version ${current.version} now. Read it again and patch the text as it stands` };
   if (text === current.text) return { address: current.address, status: 'unchanged', version: current.version, message: `unchanged: ${current.address}` };
   const before = parseItemText(current.text);
-  refuseFixed(before, next, current.address);
+  refuseFixed(read !== undefined ? parseItemText(read) : before, next, current.address);
   const labels: Record<string, string | number | null> = { ...next.labels };
   for (const k of Object.keys(before.labels)) if (!(k in next.labels)) labels[k] = null;
   const f = await findItem(ctx, p, current.address);

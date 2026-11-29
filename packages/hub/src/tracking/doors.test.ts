@@ -144,4 +144,18 @@ describe('items through the doors', () => {
     const stranger = await t.bearer('stranger');
     expect((await t.app.request(`/w/${ws}/work/SW-1`, { headers: stranger.headers })).status).toBe(404);
   });
+  test('a patch judges the lines only the hub sets against the copy it read, so a forecast that moved since does not refuse it', async () => {
+    const { t: app, hub } = await seeded();
+    await hub.call('vantage_write', { writes: [{ address: 'SW', text: ITEM }] });
+    const { commitItem, itemThing } = await import('../text/items.ts');
+    const p = (await app.bearer('author')).principal;
+    const now = (await itemThing(app.ctx, p, 'SW-1')).text;
+    // The copy read carried a forecast that has moved since; the edit touches only the title.
+    const read = now.replace('\nmoves:', '\nforecast: 50% by 2026-12-04, 85% by 2026-12-09; from 9 cycle times of all work\nmoves:');
+    const edited = read.replace('title: Cache the price list', 'title: Cache the price list for a day');
+    expect((await commitItem(app.ctx, p, { create: false, key: 'SW-1' }, edited, undefined, read)).status).toBe('saved');
+    // A line the caller changed is still refused.
+    const forged = edited.replace('85% by 2026-12-09', '85% by 2026-12-05');
+    await expect(commitItem(app.ctx, p, { create: false, key: 'SW-1' }, forged, undefined, edited)).rejects.toThrow('forecast is not written');
+  });
 });
