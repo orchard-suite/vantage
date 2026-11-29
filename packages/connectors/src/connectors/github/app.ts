@@ -101,6 +101,8 @@ export async function githubSigner(
       method: 'POST',
       headers: { ...jwt, 'content-type': 'application/json' },
       body: JSON.stringify({ repositories: [repo.split('/')[1]!], permissions: asked }),
+      // A refusal of the optional permissions is handled below.
+      ...(asked === permissions ? {} : { expected: [422] }),
     });
   return async (repo) => {
     const installation = await installationOf(repo);

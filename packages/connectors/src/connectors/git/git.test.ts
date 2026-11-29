@@ -82,6 +82,8 @@ describe('git connector', () => {
     const asked = f.calls.filter((c) => c.url.includes('access_tokens')).map((c) => JSON.parse(c.body!).permissions);
     expect(asked).toEqual([{ contents: 'read', metadata: 'read', pull_requests: 'read' }, { contents: 'read', metadata: 'read' }, { contents: 'read', metadata: 'read' }]);
     expect(ctx.log.records.filter((r) => r.message === 'git pull requests not granted').length).toBe(1);
+    // The refusal is handled, so it never logs as a failed request.
+    expect(ctx.log.records.some((r) => r.message === 'http request failed')).toBe(false);
   });
 
   test('3037: checks each commit a person named: on the branch with its landing time, refused when it is off the branch or the forge has none', async () => {
@@ -181,6 +183,24 @@ describe('git connector', () => {
     const [second] = await drain(gitConnector.discover({ ...testContext(config, again.fetch), kept: keptStore(kept.entries()) }));
     expect(second!.changes![0]!.commits[2]!.release?.tag).toBe('v1.0.0');
     expect(again.calls.some((c) => c.url.includes('compare'))).toBe(false);
+  });
+
+  test('3059: a key of no kind the hub has names nothing, and the run spends no forge call on it', async () => {
+    const own = fixtureFetch('', [{ match: '/tags?per_page', json: [{ name: 'v1.0.0', commit: { sha: 'ccc3333' } }] }, { match: 'compare/v1.0.0...ccc3333', json: { status: 'identical' } }]);
+    const base = api();
+    const both = async (input: Parameters<typeof own.fetch>[0], init?: Parameters<typeof own.fetch>[1]) => {
+      const r = await own.fetch(input, init);
+      return r.status === 404 ? base.fetch(input, init) : r;
+    };
+    // The hub has PLAN and not SW: the commit's SW-12 is a citation, not an item.
+    const only = GitConfigSchema.parse({ repositories: ['acme/shop'], branch: 'main', delivery: { kinds: ['PLAN'] } });
+    const [batch] = await drain(gitConnector.discover({ ...testContext(only, both), kept: keptStore() }));
+    expect(batch!.changes![0]!.commits[2]!.work).toEqual(['PLAN-3']);
+    const none = GitConfigSchema.parse({ repositories: ['acme/shop'], branch: 'main', delivery: { kinds: ['RISK'] } });
+    const quiet = api();
+    const [nothing] = await drain(gitConnector.discover({ ...testContext(none, quiet.fetch), kept: keptStore() }));
+    expect(nothing!.changes![0]!.commits.every((c) => c.work === undefined)).toBe(true);
+    expect(quiet.calls.some((c) => c.url.includes('/compare/'))).toBe(false);
   });
 
   test('3057: releases false reads no tags', async () => {

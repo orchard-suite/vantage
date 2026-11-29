@@ -32,7 +32,9 @@ export async function githubForge(ctx: ConnectorContext<{ token?: string | undef
     host: repositoryHost(base),
     async repository(repo) {
       const headers = await signer(repo);
-      const get = <T>(path: string): Promise<T> => fetchJson<T>(ctx, `${base}/repos/${repo}${path}`, { headers });
+      const get = <T>(path: string, expected?: readonly number[]): Promise<T> => fetchJson<T>(ctx, `${base}/repos/${repo}${path}`, { headers, ...(expected ? { expected } : {}) });
+      // Once the forge hides pull requests from this token, the run stops asking.
+      let pullsHidden = false;
       const holds = async (ref: string, sha: string): Promise<boolean> => ['identical', 'behind'].includes((await get<{ status: string }>(`/compare/${encodeURIComponent(ref)}...${sha}?per_page=1`)).status);
       return {
         defaultBranch: async () => (await get<{ default_branch: string }>('')).default_branch,
@@ -44,12 +46,16 @@ export async function githubForge(ctx: ConnectorContext<{ token?: string | undef
         isAncestor: async (sha, of) => holds(of, sha),
         branches: async (max) => (await listed(max, (n, per) => get<{ name: string }[]>(`/branches?per_page=${per}&page=${n}`))).map((b) => b.name),
         async pulls(sha) {
+          if (pullsHidden) return [];
           try {
-            const rows = await get<{ title: string; body: string | null; head: { ref: string } }[]>(`/commits/${sha}/pulls?per_page=10`);
+            const rows = await get<{ title: string; body: string | null; head: { ref: string } }[]>(`/commits/${sha}/pulls?per_page=10`, [403, 404]);
             return rows.map((r) => ({ title: r.title, body: r.body ?? '', branch: r.head.ref }));
           } catch (err) {
             // An app token without pull request read, or a forge that hides them: the commit's own message still names its items.
-            if (err instanceof HttpError && (err.status === 403 || err.status === 404)) return [];
+            if (err instanceof HttpError && (err.status === 403 || err.status === 404)) {
+              pullsHidden = true;
+              return [];
+            }
             throw err;
           }
         },

@@ -21,6 +21,8 @@ export interface Logger {
 /** Request options plus the TLS override Bun accepts, which the in-cluster kubectl path uses for the API server CA. */
 export interface FetchInit extends RequestInit {
   tls?: { ca?: string; rejectUnauthorized?: boolean };
+  /** Statuses the caller handles: they still throw, but log at debug, not as a failure. */
+  expected?: readonly number[];
 }
 
 /** The shape of fetch a connector needs; the global fetch satisfies it, and a test hands in a recorded one. */
@@ -155,10 +157,12 @@ export class HttpError extends Error {
 /** GET or POST JSON and parse the body; a non-2xx status throws with the body text for the log. */
 export async function fetchJson<T = unknown>(ctx: Pick<ConnectorContext, 'fetch' | 'signal' | 'log'>, url: string, init: FetchInit = {}): Promise<T> {
   ctx.log.debug('http request', { url, method: init.method ?? 'GET' });
-  const res = await ctx.fetch(url, { ...init, signal: ctx.signal });
+  const { expected, ...rest } = init;
+  const res = await ctx.fetch(url, { ...rest, signal: ctx.signal });
   if (!res.ok) {
     const text = await res.text();
-    ctx.log.error('http request failed', { url, status: res.status });
+    if (expected?.includes(res.status)) ctx.log.debug('http request answered as expected', { url, status: res.status });
+    else ctx.log.error('http request failed', { url, status: res.status });
     throw new HttpError(res.status, url, text);
   }
   return (await res.json()) as T;
