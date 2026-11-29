@@ -2586,6 +2586,13 @@ team waits to move.
   a ticket that is not coming in links back to it,
   `ticket:<connector>#<key>`, and a parent that stays behind is never a
   parent: the item relates to it.
+- A link to a ticket an earlier import already made an item of, in a kind
+  this mapping imports into, is a link to that item. Projects moved one
+  call at a time link to each other: the later project's run links to the
+  earlier one's items, and the earlier project's own links back to those
+  tickets turn into item links when its import runs again. A `relates`
+  pair is one link, whichever end made it, and its links back to the
+  tickets go. The dry run counts these as `resolved to items`.
 - A kind whose items are done only by proof (a roadmap item) never comes
   in shipped: map its done to `reported`, and its parts ship it, or to
   `~` to leave it in the old tracker.

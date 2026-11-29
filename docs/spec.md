@@ -1202,7 +1202,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   plugin per tracker (YouTrack, GitHub issues, Jira) yields tickets, a
   mapping file the importer writes places each, a dry run answers the
   counts and every value not mapped, and the ticket's key is the item's
-  ref, so a second run makes nothing twice (VAN-3027). An imported item
+  ref, so a second run makes nothing twice (VAN-3027). A link to a
+  ticket the hub already holds as an item is a link to that item, so
+  projects moved one call at a time link to each other, and a re-run
+  turns an earlier link back to such a ticket into the item link. An imported item
   keeps the ticket's dates: it reached its state when the ticket closed
   (or, still open, when it was opened), and began when it was opened.
   Each item keeps when work on it began, its first move into an

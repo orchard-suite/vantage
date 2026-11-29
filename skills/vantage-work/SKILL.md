@@ -128,6 +128,11 @@ One action ends the run: the run record, the move, and the release.
   mapping. A state mapped to `~` leaves its closed tickets in the old
   tracker, and `defaults` gives an owner and a scope to a ticket that
   names none. `guide#moving-in-from-another-tracker` has the mapping.
+- Move projects one call each, in any order, then run the earlier ones
+  again: a link to a ticket the hub already holds as an item becomes a
+  link to that item, and the re-run turns the earlier project's links
+  back to those tickets into item links (the dry run counts them as
+  `resolved to items`). A `relates` pair stays one link.
 - Work that waits on a team still in another tracker links
   `waits-on` `ticket:<connector>#<key>`. It stays out of the queue until
   the connector reads the ticket closed.

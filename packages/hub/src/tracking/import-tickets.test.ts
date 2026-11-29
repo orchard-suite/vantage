@@ -7,6 +7,7 @@ import { testApp, testUser } from '../testing.ts';
 import { findItem } from './access.ts';
 import { rebuild } from './store.ts';
 import { linksOf, notes } from './read.ts';
+import { link } from './write.ts';
 import { importTickets, plannedLinks, type TicketImport } from './import-tickets.ts';
 import { parseMapping } from './import-map.ts';
 import { replaceScopes } from '../scopes/repo.ts';
@@ -224,5 +225,47 @@ describe('work comes in from another tracker once, item by item', () => {
     const s = await seeded();
     const stranger = await s.t.bearer('stranger');
     expect(await importTickets(s.t.ctx, stranger.principal, { kind: 'SW', from: 'YouTrack', mapping: parseMapping(MAPPING), tickets: TICKETS, phase: 'items', dryRun: true }).catch((e: Error) => e.message)).toMatch(/author role|no kind|kinds/);
+  });
+
+  describe('projects moved one call at a time link to each other', () => {
+    // Two projects of one tracker, each its own import: BCN-5 waits on and relates to CMT-12, and CMT-12 records the pair from its end.
+    const BCN: Ticket[] = [{ ...base('BCN-5'), title: 'Pay by card', fields: { Type: f('Task'), State: f('New') }, links: [{ type: 'depends-on', key: 'CMT-12' }, { type: 'relates', key: 'CMT-12' }] }];
+    const CMT: Ticket[] = [{ ...base('CMT-12'), title: 'Card vault', fields: { Type: f('Task'), State: f('New') }, links: [{ type: 'relates', key: 'BCN-5' }] }];
+    const both = async (s: Awaited<ReturnType<typeof seeded>>, tickets: Ticket[], dryRun = false) => [await s.run({ tickets, dryRun }), await s.run({ tickets, dryRun, phase: 'links' })] as const;
+    const linksAt = async (s: Awaited<ReturnType<typeof seeded>>, ref: string) => (await linksOf(s.t.ctx, await findItem(s.t.ctx, s.p, `SW:${ref}`))).filter((l) => !l.startsWith('came-from')).sort();
+
+    test('the later project links to the earlier one\'s items on its own run, and a re-run of the earlier one turns its links back into item links', async () => {
+      const s = await seeded();
+      await both(s, BCN);
+      const ticket = (key: string) => `ticket:${s.ws.slug}/youtrack#${key}`;
+      expect(await linksAt(s, 'BCN-5')).toEqual([`relates: ${ticket('CMT-12')}`, `waits-on: ${ticket('CMT-12')}`]);
+      // CMT-12 comes in a call later: its end of the pair links to BCN-5's item, and BCN-5 drops its link back to the ticket.
+      const [dry] = await both(s, CMT, true);
+      expect(dry.counts.links).toMatchObject({ relates: 1, [`resolved to items`]: 1 });
+      expect(dry.counts.links['relates ticket']).toBeUndefined();
+      await both(s, CMT);
+      expect(await linksAt(s, 'CMT-12')).toEqual(['relates: SW-1']);
+      expect(await linksAt(s, 'BCN-5')).toEqual([`waits-on: ${ticket('CMT-12')}`]);
+      // The earlier project again: its dry run counts the link it turns, and the real run makes the wait a link to the item, the pair still once.
+      expect((await s.run({ tickets: BCN })).counts).toMatchObject({ kept: 1, create: 0, links: { 'resolved to items': 1 } });
+      const [, linked] = await both(s, BCN);
+      expect(linked.linked).toBe(1);
+      expect(await linksAt(s, 'BCN-5')).toEqual(['waits-on: SW-2']);
+      expect(await linksAt(s, 'CMT-12')).toEqual(['relates: SW-1']);
+      // Once turned, another run turns nothing.
+      expect((await s.run({ tickets: BCN })).counts.links['resolved to items']).toBeUndefined();
+    });
+
+    test('a re-run turns links back to a ticket on both ends of a pair into one link between the items', async () => {
+      const s = await seeded();
+      await both(s, BCN);
+      await s.run({ tickets: CMT, dryRun: false });
+      // As an import before this rule left it: CMT-12's item links back to BCN-5's ticket too.
+      await link(s.t.ctx, s.p, 'SW-2', { rel: 'relates', target: 'ticket:youtrack#BCN-5' }, 'old');
+      expect((await s.run({ tickets: BCN })).counts.links['resolved to items']).toBe(2);
+      await both(s, BCN);
+      expect(await linksAt(s, 'BCN-5')).toEqual(['relates: SW-2', 'waits-on: SW-2']);
+      expect(await linksAt(s, 'CMT-12')).toEqual([]);
+    });
   });
 });

@@ -8,8 +8,11 @@
  * link to it links back to the ticket, as to any ticket that stays. Links
  * between tickets come in a second pass, once every item of
  * the import is there. The ticket's key is the item's ref, so a second run
- * finds what the first made and makes nothing twice. A dry run answers the
- * same counts and writes nothing.
+ * finds what the first made and makes nothing twice. A link to a ticket an
+ * earlier import already made an item of, in a kind this mapping imports
+ * into, is a link between items too, so projects moved one call at a time
+ * link to each other; a re-run turns a link back to such a ticket into the
+ * link to its item. A dry run answers the same counts and writes nothing.
  */
 import type { Ticket, TicketPerson } from '@vantage/connectors';
 import { EMPTY_COUNTS, type ImportAnswer, type ImportCounts } from '@vantage/mcp';
@@ -25,7 +28,7 @@ import { checkScope, defaultsFor, ownerOf } from './owner.ts';
 import { connectorBySlug, keptTicket } from './tickets.ts';
 import { isWorked } from './worked.ts';
 import { stateById } from './store.ts';
-import { NOTE_MAX, TITLE_MAX, type EventData, type LabelValue, type LinkRel, type Owner } from './state.ts';
+import { NOTE_MAX, TITLE_MAX, type EventData, type ItemState, type LabelValue, type LinkRel, type Owner } from './state.ts';
 import { addUnmapped, mappedPerson, personKey, placeTicket, type Mapping, type Unmapped } from './import-map.ts';
 import { BLOCKING } from '@vantage/mcp';
 
@@ -93,20 +96,50 @@ async function personFor(ctx: AppContext, p: Principal, hub: Hub, m: Mapping, wh
   return found && name !== undefined ? { ...found, name } : undefined;
 }
 
-/** How a ticket's links come into the hub: between items when both tickets come in, as a link back to the ticket when the other stays. */
-export function plannedLinks(t: Ticket, known: ReadonlySet<string>): { rel: LinkRel; key: string; ticket: boolean }[] {
-  const out: { rel: LinkRel; key: string; ticket: boolean }[] = [];
+/** A ticket's link as it comes into the hub; `held` marks one to a ticket outside this import that the hub already holds as an item. */
+export interface PlannedLink {
+  readonly rel: LinkRel;
+  readonly key: string;
+  readonly ticket: boolean;
+  readonly held?: true;
+}
+
+/**
+ * How a ticket's links come into the hub: between items when the other
+ * ticket comes in with this import or the hub already holds its item
+ * (`held`), as a link back to the ticket when it stays. A `relates` pair
+ * inside one import is made once, from its lower key; one to a held item
+ * is made from this side, and the link pass skips it when the other side
+ * already made it.
+ */
+export function plannedLinks(t: Ticket, known: ReadonlySet<string>, held: ReadonlySet<string> = new Set()): PlannedLink[] {
+  const out: PlannedLink[] = [];
   for (const l of t.links) {
-    const here = known.has(l.key);
+    const inside = known.has(l.key);
+    const elsewhere = !inside && held.has(l.key);
+    const here = inside || elsewhere;
+    const mark = elsewhere ? { held: true as const } : {};
     // A parent in a tracker that stays is never a Vantage parent: the item links back to it.
-    if (l.type === 'subtask-of') out.push(here ? { rel: 'part-of', key: l.key, ticket: false } : { rel: 'relates', key: l.key, ticket: true });
-    else if (l.type === 'depends-on') out.push({ rel: 'waits-on', key: l.key, ticket: !here });
-    else if (l.type === 'duplicates') out.push({ rel: 'duplicates', key: l.key, ticket: !here });
+    if (l.type === 'subtask-of') out.push(here ? { rel: 'part-of', key: l.key, ticket: false, ...mark } : { rel: 'relates', key: l.key, ticket: true });
+    else if (l.type === 'depends-on') out.push({ rel: 'waits-on', key: l.key, ticket: !here, ...mark });
+    else if (l.type === 'duplicates') out.push({ rel: 'duplicates', key: l.key, ticket: !here, ...mark });
     else if (l.type === 'relates') {
-      if (!here || t.key < l.key) out.push({ rel: 'relates', key: l.key, ticket: !here });
+      if (!inside || t.key < l.key) out.push({ rel: 'relates', key: l.key, ticket: !here, ...mark });
     } else if (!here) out.push({ rel: 'relates', key: l.key, ticket: true });
   }
   return out;
+}
+
+/** The relations an import links a ticket by; one of them to a ticket the hub now holds as an item is stale once the item link is made. */
+const TICKET_LINK_RELS: readonly LinkRel[] = ['waits-on', 'relates', 'duplicates'];
+
+/** What the counts call a link to a ticket outside the import that resolved to the hub's item of it. */
+const RESOLVED = 'resolved to items';
+
+/** The tickets this batch links to that are not in the import but are items of the kinds the mapping imports into, by key. */
+async function heldElsewhere(ctx: AppContext, hub: Hub, tickets: readonly Ticket[], known: ReadonlySet<string>): Promise<Map<string, { id: string; key: string }>> {
+  const outside = [...new Set(tickets.flatMap((t) => t.links.map((l) => l.key)).filter((k) => !known.has(k)))];
+  return outside.length ? existing(ctx, hub, [], outside) : new Map();
 }
 
 const count = (r: Record<string, number>, k: string, n = 1): void => {
@@ -145,7 +178,8 @@ export async function importTickets(ctx: AppContext, p: Principal, input: Ticket
   const leftOut = input.tickets.filter((t) => placeTicket(input.mapping, t, input.kind, {}).state === null).map((t) => t.key);
   const known = new Set(input.known ?? input.tickets.map((t) => t.key));
   for (const k of leftOut) known.delete(k);
-  if (input.phase === 'links') return linkPass(ctx, p, input, hub, known, u, leftOut);
+  const held = new Set((await heldElsewhere(ctx, hub, input.tickets, known)).keys());
+  if (input.phase === 'links') return linkPass(ctx, p, input, hub, known, held, u, leftOut);
   const resolved: Unmapped = {};
   const counts = { ...EMPTY_COUNTS, left: {}, kinds: {}, states: {}, owners: {}, links: {} } as { -readonly [K in keyof ImportCounts]: ImportCounts[K] };
   const left = counts.left as Record<string, number>;
@@ -154,6 +188,9 @@ export async function importTickets(ctx: AppContext, p: Principal, input: Ticket
   const owners = counts.owners as Record<string, number>;
   const links = counts.links as Record<string, number>;
   const here = await existing(ctx, hub, input.tickets);
+  // A ticket already here may link to a held item by a link back to its ticket: the links pass turns it, and the count says so.
+  const turned = (await planLinks(ctx, hub, known, held, input.tickets.filter((t) => here.has(t.key) && t.links.some((l) => held.has(l.key))), {})).links[RESOLVED];
+  if (turned) count(links, RESOLVED, turned);
   const ready: { t: Ticket; write: () => Promise<{ id: string; key: string }> }[] = [];
   for (const t of input.tickets) {
     counts.tickets++;
@@ -206,7 +243,7 @@ export async function importTickets(ctx: AppContext, p: Principal, input: Ticket
       const by = c.author && !c.author.system ? await personFor(ctx, p, hub, input.mapping, c.author, u) : undefined;
       said.push({ by: by?.kind === 'user' ? by.id : null, name: c.author?.name ?? (c.author ? personKey(c.author) : 'someone'), at: c.at, text: c.text.length > NOTE_MAX ? `${c.text.slice(0, NOTE_MAX - 80)}\n\n(cut here; the whole comment is on ${t.url})` : c.text });
     }
-    const planned = plannedLinks(t, known);
+    const planned = plannedLinks(t, known, held);
     if (!hub.connector && (planned.some((l) => l.ticket) || input.mapping.connector)) addUnmapped(u, 'connector', input.mapping.connector ?? '(none named; a link back to each ticket needs one)');
     if (state === undefined) continue;
     counts.create++;
@@ -214,6 +251,7 @@ export async function importTickets(ctx: AppContext, p: Principal, input: Ticket
     count(states, `${placed.kind} ${state}`);
     count(owners, owner?.name ?? 'nobody');
     for (const l of planned) count(links, l.ticket ? `${l.rel} ticket` : l.rel);
+    for (const l of planned) if (l.held) count(links, RESOLVED);
     if (hub.connector) count(links, 'came-from ticket');
     counts.notes += said.length;
     counts.files += t.attachments.length;
@@ -256,48 +294,98 @@ async function filesOn(ctx: AppContext, itemId: string): Promise<string[]> {
   return (await ctx.db.query<{ name: string }>('select name from item_files where item_id = $1 order by name', [itemId])).map((r) => r.name);
 }
 
-/** The second pass: each item's links to the items of the tickets it names, or back to the tickets that stay. */
-async function linkPass(ctx: AppContext, p: Principal, input: TicketImport, hub: Hub, known: ReadonlySet<string>, u: Unmapped, leftOut: readonly string[]): Promise<ImportAnswer> {
-  const wanted = input.tickets.flatMap((t) => plannedLinks(t, known).filter((l) => !l.ticket).map((l) => l.key));
-  const here = await existing(ctx, hub, input.tickets, wanted);
+/** An item the link pass changes: its state as read, its kind, and the events it gets. */
+interface LinkWrite {
+  readonly s: ItemState;
+  readonly kind: KindRow;
+  readonly events: { id: string; data: EventData }[];
+}
+
+const hasLink = (w: LinkWrite, rel: LinkRel, target: string): boolean => w.s.links.some((x) => x.rel === rel && x.target === target) || w.events.some((e) => e.data.type === 'linked' && e.data.rel === rel && e.data.target === target);
+
+/** Drops one of the item's links, once; whether it did. */
+function unlink(w: LinkWrite, rel: LinkRel, target: string): boolean {
+  if (!w.s.links.some((x) => x.rel === rel && x.target === target) || w.events.some((e) => e.data.type === 'unlinked' && e.data.rel === rel && e.data.target === target)) return false;
+  w.events.push({ id: w.s.id, data: { type: 'unlinked', rel, target } });
+  return true;
+}
+
+/**
+ * The links of the tickets' items, as events per item: each to the item of
+ * the ticket it names, or back to the ticket that stays. Making a link to
+ * an item drops the item's link back to that ticket, and for a `relates`
+ * pair to a held item, the other item's link back to this one's ticket;
+ * the pair is made once.
+ */
+async function planLinks(ctx: AppContext, hub: Hub, known: ReadonlySet<string>, held: ReadonlySet<string>, tickets: readonly Ticket[], u: Unmapped): Promise<{ writes: Map<string, LinkWrite>; links: Record<string, number> }> {
+  const wanted = tickets.flatMap((t) => plannedLinks(t, known, held).filter((l) => !l.ticket).map((l) => l.key));
+  const here = await existing(ctx, hub, tickets, wanted);
   const links: Record<string, number> = {};
-  let linked = 0;
   const kindOf = new Map([...hub.kinds.values()].flatMap((k) => (k ? [[k.id, k] as const] : [])));
-  for (const t of input.tickets) {
+  const writes = new Map<string, LinkWrite>();
+  const seen = new Set<string>();
+  const load = async (id: string): Promise<LinkWrite | undefined> => {
+    if (!seen.has(id)) {
+      seen.add(id);
+      const s = await stateById(ctx.db, id);
+      const kind = s ? kindOf.get(s.kindId) : undefined;
+      if (s && kind) writes.set(id, { s, kind, events: [] });
+    }
+    return writes.get(id);
+  };
+  for (const t of tickets) {
     const mine = here.get(t.key);
-    if (!mine) continue;
-    const s = await stateById(ctx.db, mine.id);
-    const kind = s ? kindOf.get(s.kindId) : undefined;
-    if (!s || !kind) continue;
-    const events: { id: string; data: EventData }[] = [];
-    for (const l of plannedLinks(t, known)) {
+    const w = mine ? await load(mine.id) : undefined;
+    if (!w) continue;
+    for (const l of plannedLinks(t, known, held)) {
       let rel = l.rel;
       let target: string | undefined;
+      let other: LinkWrite | undefined;
+      let turned = false;
       if (l.ticket) target = hub.connector ? keptTicket(hub.connector, l.key) : undefined;
       else {
-        const other = here.get(l.key);
-        if (!other) {
+        const found = here.get(l.key);
+        if (!found) {
           addUnmapped(u, 'links to tickets that did not come in', `${t.key} → ${l.key}`);
           continue;
         }
-        target = other.id;
+        target = found.id;
+        other = await load(found.id);
         if (rel === 'part-of') {
-          const parent = await stateById(ctx.db, other.id);
-          const parentKind = parent ? kindOf.get(parent.kindId) : undefined;
-          if (!parentKind?.definition.parts.includes(kind.prefix)) {
-            addUnmapped(u, 'parts', `${parentKind?.prefix ?? 'its parent\'s kind'} takes no ${kind.prefix} parts, so ${t.key} relates to ${l.key}`);
+          if (!other?.kind.definition.parts.includes(w.kind.prefix)) {
+            addUnmapped(u, 'parts', `${other?.kind.prefix ?? 'its parent\'s kind'} takes no ${w.kind.prefix} parts, so ${t.key} relates to ${l.key}`);
             rel = 'relates';
-          } else if (s.links.some((x) => x.rel === 'part-of')) continue;
+          } else if (w.s.links.some((x) => x.rel === 'part-of')) target = undefined;
+        }
+        if (hub.connector) for (const r of TICKET_LINK_RELS) turned = unlink(w, r, keptTicket(hub.connector, l.key)) || turned;
+        // A pair recorded from both ends: the other item drops its link back to this ticket, and one of the two holds the pair.
+        if (l.held && rel === 'relates' && other) {
+          if (hub.connector) turned = unlink(other, 'relates', keptTicket(hub.connector, t.key)) || turned;
+          if (hasLink(other, 'relates', w.s.id)) target = undefined;
         }
       }
-      if (!target) continue;
-      count(links, l.ticket ? `${rel} ticket` : rel);
-      if (!s.links.some((x) => x.rel === rel && x.target === target) && !events.some((e) => e.data.type === 'linked' && e.data.rel === rel && e.data.target === target)) events.push({ id: s.id, data: { type: 'linked', rel, target } });
+      if (target) {
+        count(links, l.ticket ? `${rel} ticket` : rel);
+        if (!hasLink(w, rel, target)) {
+          w.events.push({ id: w.s.id, data: { type: 'linked', rel, target } });
+          turned = true;
+        }
+      }
+      if (l.held && turned) count(links, RESOLVED);
     }
-    if (input.dryRun || !events.length) continue;
-    const members = await membersOf(ctx.db, p.orgId, kind.definition);
-    await commit({ ctx, p, key: undefined, quiet: true }, s.id, async () => ({ events, line: `linked ${s.key}`, key: s.key, named: (x) => namedBy(kind.definition, x, members) }));
-    linked += events.length;
+  }
+  return { writes, links };
+}
+
+/** The second pass: each item's links to the items of the tickets it names, or back to the tickets that stay. */
+async function linkPass(ctx: AppContext, p: Principal, input: TicketImport, hub: Hub, known: ReadonlySet<string>, held: ReadonlySet<string>, u: Unmapped, leftOut: readonly string[]): Promise<ImportAnswer> {
+  const { writes, links } = await planLinks(ctx, hub, known, held, input.tickets, u);
+  let linked = 0;
+  for (const w of writes.values()) {
+    if (input.dryRun || !w.events.length) continue;
+    const members = await membersOf(ctx.db, p.orgId, w.kind.definition);
+    await commit({ ctx, p, key: undefined, quiet: true }, w.s.id, async () => ({ events: w.events, line: `linked ${w.s.key}`, key: w.s.key, named: (x) => namedBy(w.kind.definition, x, members) }));
+    linked += w.events.filter((e) => e.data.type === 'linked').length;
   }
   return { dryRun: input.dryRun, phase: 'links', counts: { ...EMPTY_COUNTS, tickets: input.tickets.length, links }, unmapped: u, items: [], linked, kindStates: statesOf(hub), resolved: {}, leftOut };
 }
