@@ -2,6 +2,7 @@
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import type { ImportMap } from './model.ts';
+import type { DocumentForm } from './form.ts';
 import type { Attachment } from './assets.ts';
 
 export interface DocumentRow {
@@ -15,6 +16,8 @@ export interface DocumentRow {
   readonly bind_sources: readonly string[];
   /** The person who made it; null for a source, or when they are gone. */
   readonly created_by: string | null;
+  /** What it holds (VAN-3041); null until a save or a draw reads it. */
+  readonly form: DocumentForm | null;
   readonly created_at: Date;
   readonly updated_at: Date;
 }
@@ -61,7 +64,7 @@ export interface ArtifactRow {
   readonly created_at: Date;
 }
 
-const DOC = 'select id, org_id, workspace_id, name, slug, head_version_id, bind_sources, created_by, created_at, updated_at from documents';
+const DOC = 'select id, org_id, workspace_id, name, slug, head_version_id, bind_sources, created_by, form, created_at, updated_at from documents';
 const VER_SUMMARY = 'select id, org_id, document_id, hash, author_user_id, surface, message, parent_id, scores, created_at from versions';
 
 export async function listDocuments(db: Db, workspaceId: string): Promise<DocumentRow[]> {

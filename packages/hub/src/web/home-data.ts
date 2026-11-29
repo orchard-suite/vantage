@@ -8,7 +8,9 @@
 import type { Db } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { AccessibleWorkspace } from '../authz.ts';
-import type { ArtifactRow } from '../documents/repo.ts';
+import { versionById, type ArtifactRow } from '../documents/repo.ts';
+import { documentForm, type DocumentForm } from '../documents/form.ts';
+import { loadStored } from '../documents/model.ts';
 
 export interface HomeDocument {
   readonly id: string;
@@ -33,6 +35,8 @@ export interface HomeDocument {
   readonly drift: number;
   /** The person who made it, for the workspace's delete rule. */
   readonly createdBy: string | null;
+  /** What it holds, which decides its section in the workspace (VAN-3041). */
+  readonly form: DocumentForm;
 }
 
 interface Row {
@@ -50,6 +54,8 @@ interface Row {
   rendered: boolean;
   has_thumb: boolean;
   drift: { missing?: number; undeclared?: number; mismatched?: number } | null;
+  form: DocumentForm | null;
+  head_version_id: string | null;
 }
 
 /** Every document in these workspaces, most recently changed first, with the reader's stars. */
@@ -57,7 +63,7 @@ export async function homeDocuments(db: Db, workspaces: readonly AccessibleWorks
   const ids = workspaces.map((w) => w.id);
   if (!ids.length) return [];
   const rows = await db.query<Row>(
-    `select d.id, d.folder_id, exists (select 1 from stars s where s.document_id = d.id and s.user_id = $3) as starred, d.workspace_id, d.created_by, d.slug, d.name, d.updated_at, d.bind_sources, v.scores,
+    `select d.id, d.folder_id, exists (select 1 from stars s where s.document_id = d.id and s.user_id = $3) as starred, d.workspace_id, d.created_by, d.slug, d.name, d.updated_at, d.bind_sources, d.form, d.head_version_id, v.scores,
             coalesce(u.display_name, u.subject) as author,
             exists (select 1 from artifacts a where a.version_hash = v.hash and a.kind = 'bundle') as rendered,
             exists (select 1 from artifacts a where a.version_hash = v.hash and a.kind in ('view', 'svg') and a.view_id <> '') as has_thumb,
@@ -71,8 +77,10 @@ export async function homeDocuments(db: Db, workspaces: readonly AccessibleWorks
       limit $2`,
     [ids, limit, userId],
   );
+  const forms = await formsOf(db, rows);
   return rows.map((r) => ({
     id: r.id,
+    form: forms.get(r.id) ?? 'diagram',
     folderId: r.folder_id,
     starred: Boolean(r.starred),
     workspaceId: r.workspace_id,
@@ -87,6 +95,22 @@ export async function homeDocuments(db: Db, workspaces: readonly AccessibleWorks
     sources: r.bind_sources ?? [],
     drift: r.drift ? (r.drift.missing ?? 0) + (r.drift.undeclared ?? 0) + (r.drift.mismatched ?? 0) : 0,
   }));
+}
+
+/** Each document's form; one the worker has not yet drawn since forms were kept is read from its head. */
+async function formsOf(db: Db, rows: readonly Row[]): Promise<Map<string, DocumentForm>> {
+  const out = new Map<string, DocumentForm>();
+  for (const r of rows) {
+    if (r.form) {
+      out.set(r.id, r.form);
+      continue;
+    }
+    const head = r.head_version_id ? await versionById(db, r.head_version_id) : undefined;
+    if (!head) continue;
+    const loaded = loadStored(head.yaml, head.imports);
+    out.set(r.id, documentForm(loaded.model, loaded.document));
+  }
+  return out;
 }
 
 /** The reader as the hub knows them: their display name (else the subject the identity provider sent) and their email, unless it is the name already. */

@@ -25,6 +25,7 @@ import { documentById, type DocumentRow, type RenderedKind, type VersionRow } fr
 import { observedModel, workspaceConnectors } from '../sources/repo.ts';
 import { resourceInputs } from '../documents/assets.ts';
 import { fileAddresses } from '../documents/files.ts';
+import { documentForm } from '../documents/form.ts';
 import type { ResourceData } from '../render/resources.ts';
 import { shellBundle, type CachedView, type RangeView } from '../render/document-task.ts';
 import { drawDocument, poolRunner, type DrawResult } from './draw.ts';
@@ -129,6 +130,17 @@ export async function renderInput(ctx: AppContext, doc: DocumentRow, version: Ve
   return { observed, input: { yaml: version.yaml, imports: version.imports, hash: version.hash, observed: observed.model, resources, thresholdDays, now: new Date().toISOString() } };
 }
 
+/**
+ * A document saved before forms were kept takes its form from its head the
+ * first time it is drawn; a new release redraws every document, so every
+ * one has its form after the first (VAN-3041).
+ */
+async function keepForm(ctx: AppContext, doc: DocumentRow, version: VersionRow): Promise<void> {
+  if (doc.form || doc.head_version_id !== version.id) return;
+  const loaded = loadStored(version.yaml, version.imports);
+  await ctx.db.query('update documents set form = $2 where id = $1 and form is null', [doc.id, documentForm(loaded.model, loaded.document)]);
+}
+
 /** A render's resources with every picture named by address, its own and those of the documents its pages name, each recorded under this document (VAN-3039). */
 async function addressed(ctx: AppContext, documentId: string, version: VersionRow, read: ResourceData): Promise<ResourceData> {
   const addresses = await fileAddresses(ctx, { orgId: version.org_id, documentId, attachments: version.attachments, yaml: version.yaml, files: read.files });
@@ -209,6 +221,7 @@ export async function renderVersion(ctx: AppContext, version: VersionRow, opts: 
   const doc = await documentById(ctx.db, version.document_id);
   if (!doc) throw new Error(`document ${version.document_id} not found`);
   const started = Date.now();
+  await keepForm(ctx, doc, version);
   const { observed, input } = await renderInput(ctx, doc, version, { forReaders: true });
   const previous = await renderState(ctx.db, version.hash);
   const source = await cacheSource(ctx, doc.id);

@@ -91,7 +91,7 @@ describe('drawDeck', () => {
   test('a slide that does not fit is an error the save refuses, with its line and what to cut', () => {
     const long = Array.from({ length: 12 }, (_v, i) => `- Point ${i} says a great deal more than one slide can hold in a single breath.`).join('\n');
     const { model, assets } = deckOf(`## Cover\n\nHi.\n\n## Too Much\n\n${long}`);
-    const errors = deckDiagnostics(model, { assets });
+    const errors = deckDiagnostics(model, { assets }).filter((d) => d.severity === 'error');
     expect(errors.map((e) => e.code)).toEqual(['slide-crowded', 'slide-overflow']);
     expect(errors[1]!.line).toBe(5);
     expect(errors[1]!.message).toMatch(/cut about \d+ of its \d+ words/);
@@ -99,7 +99,14 @@ describe('drawDeck', () => {
 
   test('a box, a view, or a file the deck names that does not exist is an error', () => {
     const { model, assets } = deckOf('## Cover\n\nThe [[nope]].\n\n## A\n\n![](view:missing)');
-    expect(deckDiagnostics(model, { assets }).map((e) => e.message)).toEqual(['deck review points at what does not exist: box nope, view missing']);
+    expect(deckDiagnostics(model, { assets }).filter((d) => d.severity === 'error').map((e) => e.message)).toEqual(['deck review points at what does not exist: box nope, view missing']);
+  });
+
+  test('a deck in a diagram that names none of its boxes or pictures is told to move to a document of its own (VAN-3041)', () => {
+    const { model, assets } = deckOf('## Cover\n\nHello.');
+    expect(deckDiagnostics(model, { assets }).map((d) => [d.severity, d.code])).toEqual([['warning', 'deck-elsewhere']]);
+    const named = deckOf('## Cover\n\nThe [[orders-api]].');
+    expect(deckDiagnostics(named.model, { assets: named.assets })).toEqual([]);
   });
 
   test('a picture served by address is drawn by its address, sized from its own bytes', () => {

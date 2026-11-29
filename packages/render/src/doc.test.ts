@@ -98,6 +98,14 @@ describe('doc pages', () => {
     for (const word of ['box gone', 'view nope as a figure', 'heading missing of notes', 'box ghost in view requests', 'view notes as a figure']) expect(bad[0]!.message).toContain(word);
   });
 
+  test('a page in a diagram that names none of its boxes or pictures is told to move to a document of its own (VAN-3041)', () => {
+    const model = loadModelFromText(YAML.replace('    beside: requests\n', '')).model!;
+    const codes = (md: string): string[] => docDiagnostics(model, { assets: files(md) }).filter((d) => d.severity === 'warning').map((d) => d.code);
+    expect(codes('Our strategy, in words.')).toContain('doc-elsewhere');
+    expect(codes('The [[web-app]] answers.')).not.toContain('doc-elsewhere');
+    expect(codes('See [the path](view:requests).')).not.toContain('doc-elsewhere');
+  });
+
   test('a doc view needs one source and a real view beside it', () => {
     const d = loadModelFromText(YAML.replace('file: pages/guide.md', 'text: hi\n    file: pages/guide.md').replace('beside: requests', 'beside: notes')).diagnostics.map((x) => x.code);
     expect(d).toContain('doc-source');

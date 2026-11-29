@@ -1,5 +1,5 @@
 /**
- * The workspace page at /w/:workspace: its diagrams, its decision records, the connectors its readers
+ * The workspace page at /w/:workspace: its documents by form, its decision records, the connectors its readers
  * see, its publications, who holds a role (authors only, as in the API),
  * and recent activity. Tabs are links (?tab=); every write goes through the
  * same API routes and checks as any client.
@@ -21,8 +21,9 @@ import { workTab, type WorkTabModel } from './work-page.ts';
 import { ROADMAP_LOADER } from './work-views.ts';
 import { BULK_SCRIPT } from './work-bulk.ts';
 import { LIBRARY_SCRIPT, libraryItems, libraryTools, plural, spaceName, when, type Layout, type LibraryOptions, type Sort } from './library.ts';
+import { FORMS } from '../documents/form.ts';
 
-export type WorkspaceTab = 'diagrams' | 'decisions' | 'work' | 'connectors' | 'publications' | 'members' | 'activity';
+export type WorkspaceTab = 'documents' | 'decisions' | 'work' | 'connectors' | 'publications' | 'members' | 'activity';
 
 export interface WorkspaceModel {
   readonly nonce: string;
@@ -64,7 +65,7 @@ export interface WorkspaceModel {
 
 
 function tabUrl(ws: AccessibleWorkspace, tab: WorkspaceTab): string {
-  return `/w/${encodeURIComponent(ws.slug)}${tab === 'diagrams' ? '' : `?tab=${tab}`}`;
+  return `/w/${encodeURIComponent(ws.slug)}${tab === 'documents' ? '' : `?tab=${tab}`}`;
 }
 
 /** The folder chips over the list: every diagram, each folder, and (for authors) a new one. */
@@ -72,16 +73,17 @@ function folderBar(m: WorkspaceModel, all: number): string {
   const folders = m.folders ?? [];
   const author = m.workspace.role === 'author';
   if (!folders.length && !author) return '';
-  const base = tabUrl(m.workspace, 'diagrams');
+  const base = tabUrl(m.workspace, 'documents');
   const chip = (href: string, label: string, n: number, on: boolean): string => `<a class="chip" href="${href}"${on ? ' aria-pressed="true" aria-current="page"' : ''}>${label}<span class="n">${n}</span></a>`;
   const api = `/api/v1/workspaces/${encodeURIComponent(m.workspace.slug)}/folders`;
   const make = author ? `<details class="new-folder"><summary class="chip">${ico('plus', 13)}New folder</summary><form class="inline-form" data-api="${api}" data-next="folder"><input class="field" name="name" maxlength="80" placeholder="Folder name" aria-label="Folder name" required><button class="btn primary sm">Make it</button></form></details>` : '';
   const current = folders.find((f) => f.id === m.folder);
   const manage = author && current ? `<div class="folder-manage"><form class="inline-form" data-api="${api}/${encodeURIComponent(current.id)}" data-method="PATCH"><input class="field" name="name" maxlength="80" value="${escapeHtml(current.name)}" aria-label="Folder name" required><button class="btn sm">Rename</button></form><button class="btn ghost sm" type="button" data-delete="${api}/${encodeURIComponent(current.id)}" data-next="${base}">${ico('trash', 14)}Remove folder</button><span class="f-hint">Removing a folder keeps its diagrams in the workspace.</span></div>` : '';
-  return `<div class="folders"><div class="folder-chips" role="group" aria-label="Folders">${chip(base, `${ico('grid', 13)}All diagrams`, all, !m.folder)}${folders.map((f) => chip(`${base}?folder=${encodeURIComponent(f.id)}`, `${ico('layers', 13)}${escapeHtml(f.name)}`, f.count, f.id === m.folder)).join('')}${make}</div>${manage}</div>`;
+  return `<div class="folders"><div class="folder-chips" role="group" aria-label="Folders">${chip(base, `${ico('grid', 13)}All documents`, all, !m.folder)}${folders.map((f) => chip(`${base}?folder=${encodeURIComponent(f.id)}`, `${ico('layers', 13)}${escapeHtml(f.name)}`, f.count, f.id === m.folder)).join('')}${make}</div>${manage}</div>`;
 }
 
-function diagrams(m: WorkspaceModel, mine: readonly HomeDocument[], now: number): string {
+/** The workspace's documents, a section per form, or one folder's. */
+function documentsTab(m: WorkspaceModel, mine: readonly HomeDocument[], now: number): string {
   const shown = m.folder ? mine.filter((d) => d.folderId === m.folder) : mine;
   const folder = m.folders?.find((f) => f.id === m.folder);
   const lib: LibraryOptions = {
@@ -99,13 +101,17 @@ function diagrams(m: WorkspaceModel, mine: readonly HomeDocument[], now: number)
       if (sort !== 'recent') p.set('sort', sort);
       if (layout !== 'grid') p.set('layout', layout);
       const q = p.toString();
-      return `${tabUrl(m.workspace, 'diagrams')}${q ? `?${q}` : ''}`;
+      return `${tabUrl(m.workspace, 'documents')}${q ? `?${q}` : ''}`;
     },
-    empty: folder ? '<b>This folder is empty.</b> Move a diagram here from the menu on its card.' : m.workspace.role === 'author' ? '<b>No diagrams here yet.</b> Start one with New diagram, import a drawing, or let an agent save one.' : '<b>No diagrams here yet.</b> They appear when an author saves one.',
+    empty: folder ? '<b>This folder is empty.</b> Move a diagram here from the menu on its card.' : m.workspace.role === 'author' ? '<b>Nothing here yet.</b> Start a diagram with New diagram, import a drawing, or let an agent save a diagram, pages, or a deck.' : '<b>Nothing here yet.</b> Diagrams, pages, and decks appear when an author saves one.',
     now,
     ...(m.workspace.role === 'author' ? { folders: m.folders ?? [] } : {}),
   };
-  return `${folderBar(m, mine.length)}<section class="lib" aria-labelledby="t-head"><div class="lib-head"><h2 id="t-head">${folder ? escapeHtml(folder.name) : plural(mine.length, 'diagram')}</h2>${libraryTools(lib)}</div>${libraryItems(lib)}</section>`;
+  if (folder || !shown.length) return `${folderBar(m, mine.length)}<section class="lib" aria-labelledby="t-head"><div class="lib-head"><h2 id="t-head">${folder ? escapeHtml(folder.name) : plural(mine.length, 'document')}</h2>${libraryTools(lib)}</div>${libraryItems(lib)}</section>`;
+  // A section per form the workspace holds, in one order: diagrams, pages, decks, roadmaps, styles (VAN-3041).
+  const sections = FORMS.map(([form, heading]) => ({ form, heading, docs: shown.filter((d) => d.form === form) })).filter((x) => x.docs.length);
+  const body = sections.map((x, i) => `<section class="lib" aria-labelledby="t-${x.form}"><div class="lib-head"><h2 id="t-${x.form}">${x.heading} <span class="tally">${x.docs.length}</span></h2>${i === 0 ? libraryTools(lib) : ''}</div>${libraryItems({ ...lib, documents: x.docs })}</section>`).join('');
+  return `${folderBar(m, mine.length)}${body}`;
 }
 
 function stat(label: string, value: string): string {
@@ -254,7 +260,7 @@ export function workspaceHtml(m: WorkspaceModel): string {
   const mine = m.documents.filter((d) => d.workspaceId === ws.id);
   const name = spaceName(ws, m.user.id);
   const tabs: [WorkspaceTab, string, string][] = [
-    ['diagrams', 'Diagrams', String(mine.length)],
+    ['documents', 'Documents', String(mine.length)],
     ...(m.decisionCount !== undefined ? [['decisions', 'Decisions', String(m.decisionCount)] as [WorkspaceTab, string, string]] : []),
     ...(m.workCount !== undefined ? [['work', 'Work', String(m.workCount)] as [WorkspaceTab, string, string]] : []),
     ['connectors', 'Connectors', m.sources ? String(m.sources.length) : ''],
@@ -268,7 +274,7 @@ export function workspaceHtml(m: WorkspaceModel): string {
   const head = `<header class="ws-head"><nav class="crumbs" aria-label="Breadcrumb">${crumbs}<span aria-current="page">${escapeHtml(name)}</span></nav>${visit}
 <div class="ws-title"><span class="ws-mark fam-${familyFor(ws.slug)}" aria-hidden="true">${escapeHtml(initials(ws.name).slice(0, 1))}</span><div><h1>${escapeHtml(name)}</h1><div class="ws-meta"><span>${ws.kind === 'team' ? 'Team workspace' : 'Personal workspace'}</span><span class="pill ${ws.role === 'author' ? 'info' : ''}">${ws.role === 'author' ? 'You can edit' : 'You can view'}</span></div></div>
 <div class="ws-acts"><a class="btn" href="/api/v1/workspaces/${encodeURIComponent(ws.slug)}/export" download>${ico('export')}Download all</a>${ws.role === 'author' ? `<a class="btn" href="/import/${encodeURIComponent(ws.slug)}">${ico('import')}Import</a><a class="btn primary" href="/new?in=${encodeURIComponent(ws.slug)}">${ico('plus')}New diagram</a>` : ''}</div></div>${scopesHtml(m)}${tabBar}</header>`;
-  const body = m.tab === 'decisions' && m.decisions ? decisionsTab(ws, m.decisions) : m.tab === 'work' && m.work ? workTab(ws, m.work) : m.tab === 'connectors' ? connectors(m, now) : m.tab === 'publications' ? publications(m, now) : m.tab === 'members' && ws.role === 'author' ? members(m) : m.tab === 'activity' ? activity(m, now) : diagrams(m, mine, now);
+  const body = m.tab === 'decisions' && m.decisions ? decisionsTab(ws, m.decisions) : m.tab === 'work' && m.work ? workTab(ws, m.work) : m.tab === 'connectors' ? connectors(m, now) : m.tab === 'publications' ? publications(m, now) : m.tab === 'members' && ws.role === 'author' ? members(m) : m.tab === 'activity' ? activity(m, now) : documentsTab(m, mine, now);
   const toast = '<div class="toast toast-float" id="toast" role="status" hidden><span></span></div>';
   const { spaces, shared, starred } = frameWorkspaces(m.workspaces, m.documents, m.user.id);
   return appPage(

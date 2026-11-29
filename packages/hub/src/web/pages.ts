@@ -137,11 +137,11 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const documents = await homeDocuments(ctx.dbRead, visiting ? [...workspaces, workspace] : workspaces, p.userId);
     const asked = c.req.query('tab');
     const registries = await listRegistries(ctx, p, workspace.slug);
-    const tab: WorkspaceTab = asked === 'decisions' || asked === 'work' || asked === 'connectors' || asked === 'publications' || asked === 'activity' || (asked === 'members' && workspace.role === 'author') ? asked : 'diagrams';
+    const tab: WorkspaceTab = asked === 'decisions' || asked === 'work' || asked === 'connectors' || asked === 'publications' || asked === 'activity' || (asked === 'members' && workspace.role === 'author') ? asked : 'documents';
     // Counts on the tabs come with every tab; the lists are cheap at workspace scale.
     const [sources, publications, members] = await Promise.all([workspaceSources(ctx, workspace), workspacePublications(ctx.db, workspace), workspace.role === 'author' ? workspaceMembers(ctx.db, workspace) : Promise.resolve(undefined)]);
     const activity = tab === 'activity' ? await workspaceActivity(ctx.db, workspace) : undefined;
-    const folders = tab === 'diagrams' ? await workspaceFolders(ctx.db, workspace) : undefined;
+    const folders = tab === 'documents' ? await workspaceFolders(ctx.db, workspace) : undefined;
     const invites = tab === 'members' && workspace.role === 'author' ? await workspaceInvites(ctx.db, workspace) : undefined;
     const folder = c.req.query('folder');
     const decisions = tab === 'decisions' ? await decisionsTabModel(p, registries, c.req.query()) : undefined;

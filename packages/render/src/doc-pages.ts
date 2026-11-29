@@ -155,5 +155,28 @@ export function docDiagnostics(model: Model, res: { readonly assets?: AssetSourc
     const listed = found.slice(0, LISTED).join(', ') + (found.length > LISTED ? ` and ${found.length - LISTED} more` : '');
     out.push({ severity: 'error', code: 'doc-unknown-target', message: `page ${id} points at what does not exist: ${listed}`, hint: 'Name a node id, a view id, a heading anchor, or an attached file that exists, here or as document>id in another document of the workspace, or remove the reference' });
   }
-  return [...out, ...docCoverage(model, pages)];
+  return [...out, ...elsewhere(model, pages), ...docCoverage(model, pages)];
+}
+
+/** A picture of the model: any view but a page, a deck, or a roadmap. */
+export function isPictureView(v: ResolvedView): boolean {
+  return v.kind !== 'doc' && v.kind !== 'deck' && v.kind !== 'roadmap';
+}
+
+/**
+ * A page in a diagram's document that names none of its boxes and none of
+ * its pictures is about something else: a document of its own, linking to
+ * the diagram, reads better and keeps the diagram's document to its
+ * subject (VAN-3041). A page that walks a picture (`beside`) stays.
+ */
+function elsewhere(model: Model, pages: ReadonlyMap<string, DocPage>): Diagnostic[] {
+  const pictures = new Set(model.views.filter(isPictureView).map((v) => v.id));
+  if (!pictures.size) return [];
+  const out: Diagnostic[] = [];
+  for (const v of model.views) {
+    const page = v.kind === 'doc' && v.beside === undefined ? pages.get(v.id) : undefined;
+    if (!page || page.nodes.length || page.figures.some((f) => pictures.has(f)) || page.links.some((l) => pictures.has(l.view))) continue;
+    out.push({ severity: 'warning', code: 'doc-elsewhere', message: `page ${v.id} names none of this document's boxes or pictures`, path: `views.${v.id}`, hint: 'A page about another subject is a document of its own; move it there and link back with [[document>box]] (guide#where-a-page-or-deck-lives)' });
+  }
+  return out;
 }

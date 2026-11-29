@@ -8,6 +8,7 @@ import type { Document, Model } from '@vantage/model';
 import { docPages, docText, documentFiles, MapAssetSource, parseDeck, splitAway, type AssetSource } from '@vantage/render';
 import { documentCites, type Cite } from '../decisions/citations.ts';
 import { loadedSources, loadStored, searchText, type ImportMap } from '../documents/model.ts';
+import { documentForm, type DocumentForm } from '../documents/form.ts';
 
 export interface SaveFacts {
   readonly title: string | undefined;
@@ -25,6 +26,8 @@ export interface SaveFacts {
   readonly away: readonly AwayLink[];
   /** What other documents may name in it: boxes, views, and `view#heading` for each page's headings. */
   readonly holds: readonly string[];
+  /** What it holds, which decides where its workspace shows it (VAN-3041). */
+  readonly form: DocumentForm;
 }
 
 /** One reference into another document, as the link index keeps it. */
@@ -79,5 +82,6 @@ export function saveFacts(yaml: string, imports: ImportMap, files: Readonly<Reco
     diagnostics: loaded.diagnostics.length,
     away: model ? awayLinks(model, assets) : [],
     holds: model ? holdings(model, assets) : [],
+    form: documentForm(model, loaded.document),
   };
 }

@@ -512,7 +512,36 @@ and `![The seam](view:map>seam)` to embed its picture. A reference with no
   `linked from`.
 
 So a page or a deck does not have to live in the diagram it talks about.
-Where each one goes is in guide#where-a-page-or-deck-lives.
+
+### Where a page or deck lives
+
+A document holds one subject in one form (VAN-3041). Its form is read from
+what it holds, and the workspace shows each form in its own section:
+
+| Form | What it holds | Section |
+|---|---|---|
+| diagram | picture views of one system, and the pages that walk them | Diagrams |
+| pages | doc views only: a guide, a strategy, a runbook, a set of topic pages | Pages |
+| deck | deck views only: a talk | Decks |
+| roadmap | a `kind:` block, or roadmap views | Roadmaps and work |
+| style | a `style:` block | Styles |
+
+- A diagram's document holds its model, its pictures, and the pages that
+  explain those pictures: a page with `beside`, or one whose sections
+  name its boxes.
+- A page about a topic (a strategy, a quality bar, a set of rules) is a
+  pages document of its own. It names the diagram's boxes and embeds its
+  pictures with the diagram's slug in front.
+- A deck is a document of its own: one talk, for one audience. It embeds
+  the diagram's views with `![](view:map>seam)`.
+- Split a diagram when its pictures stop sharing boxes: two systems are
+  two diagrams that link to each other.
+
+The check warns on a page (`doc-elsewhere`) or a deck (`deck-elsewhere`)
+in a diagram's document that names none of its boxes and shows none of
+its pictures. Move it to a document of its own: write the new document
+with the page or the deck, then write the old one without it. The link
+index then lists the move's links both ways.
 
 Rules that make a page good:
 

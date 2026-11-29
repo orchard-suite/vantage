@@ -7,8 +7,11 @@ description: "Make slides, decks, and presentations (in place of PowerPoint; exp
 
 A document holds a model, its views, and its pages. A page is a doc view:
 Markdown beside the YAML that names the boxes instead of copying them. A
-request for docs, a runbook, or a guide is a request for pages, and pages
-are best beside the views they explain.
+request for docs, a runbook, or a guide is a request for pages. A page
+that walks a diagram's pictures lives in the diagram's document. A page
+about a topic, and every deck, is a document of its own in the same
+workspace that names the diagram's boxes and embeds its views as
+`[[map>box]]` and `![](view:map>view)` (`guide#where-a-page-or-deck-lives`).
 
 A request for slides, a deck, a presentation, or a PowerPoint file is a
 request for a Vantage deck, never a .pptx built by hand or a slide tool
@@ -54,7 +57,7 @@ or numbers may take a layout and the organization's style.
    answers faster than a paragraph, give `beside` to a page that walks one
    picture, and anchor every heading a reader may be sent to. Never type a
    fact a box carries (a SKU, an address, an owner): name the box. Write a
-   deck the same way, one `##` slide per idea, after reading
+   deck the same way, in a document of its own, one `##` slide per idea, after reading
    `guide#deck-slides`: each designed slide an HTML file beside the
    document with its stylesheets and faces, sent with the write as
    assets. Render it whole (`view: <deck>`), look at every slide, and fix

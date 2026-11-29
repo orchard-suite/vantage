@@ -13,13 +13,34 @@ async function seeded() {
 }
 
 describe('workspace page', () => {
-  test('lists its diagrams under the frame, with the workspace marked in the sidebar', async () => {
+  test('shows its documents a section per form: diagrams, pages, decks (VAN-3041)', async () => {
+    const { t, me, ws } = await seeded();
+    const create = (body: Record<string, unknown>) => t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify(body) });
+    expect((await create({ yaml: 'title: Talk\nviews:\n  - { id: talk, kind: deck, title: Talk, file: pages/talk.md }\n', pages: { 'pages/talk.md': '## Cover\n\nHello.\n' } })).status).toBe(201);
+    expect((await create({ yaml: 'title: Notes\nviews:\n  - { id: notes, kind: doc, title: Notes, file: pages/notes.md }\n', pages: { 'pages/notes.md': '# Notes\n\nHello.\n' } })).status).toBe(201);
+    const html = await (await t.app.request(`/w/${ws.slug}`, { headers: me.headers })).text();
+    const at = (heading: string): number => html.indexOf(`${heading} <span class="tally">1</span>`);
+    expect(at('Diagrams')).toBeGreaterThan(0);
+    expect(at('Pages')).toBeGreaterThan(at('Diagrams'));
+    expect(at('Decks')).toBeGreaterThan(at('Pages'));
+    expect(html).toContain('>Documents<span class="tally">3</span>');
+    // A save keeps each form; one saved before forms were kept gets its form when it is next drawn.
+    const forms = async (): Promise<string[]> => (await t.ctx.db.query<{ form: string | null }>('select form from documents order by slug')).map((r) => r.form ?? 'none');
+    expect(await forms()).toEqual(['pages', 'diagram', 'deck']);
+    await t.ctx.db.query("update documents set form = null where slug = 'talk'");
+    await t.ctx.db.query("insert into jobs (id, org_id, kind, payload) select 'redraw', org_id, 'overlay', jsonb_build_object('documentId', id, 'head', true) from documents where slug = 'talk'");
+    await createWorker(t.ctx).drain();
+    expect(await forms()).toEqual(['pages', 'diagram', 'deck']);
+  });
+
+
+  test('lists its documents under the frame, with the workspace marked in the sidebar', async () => {
     const { t, me, ws } = await seeded();
     const res = await t.app.request(`/w/${ws.slug}`, { headers: me.headers });
     expect(res.status).toBe(200);
     const html = await res.text();
     expect(html).toContain(`href="/w/${ws.slug}" aria-current="page"`);
-    expect(html).toContain('1 diagram');
+    expect(html).toContain('Diagrams <span class="tally">1</span>');
     expect(html).toContain(`href="/w/${ws.slug}/sample"`);
     expect(html).toContain(`/api/v1/workspaces/${ws.slug}/export`);
     expect(html).toContain('You can edit');
@@ -65,7 +86,7 @@ describe('workspace page', () => {
     const html = await (await t.app.request(`/w/${ws.slug}?tab=members`, { headers: viewer.headers })).text();
     expect(html).not.toContain('?tab=members"');
     expect(html).toContain('You can view');
-    expect(html).toContain('1 diagram');
+    expect(html).toContain('Diagrams <span class="tally">1</span>');
     const pubs = await (await t.app.request(`/w/${ws.slug}?tab=publications`, { headers: viewer.headers })).text();
     expect(pubs).not.toContain('data-run=');
   });
