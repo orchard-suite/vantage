@@ -43,7 +43,15 @@ export async function githubForge(ctx: ConnectorContext<{ token?: string | undef
         contains: async (branch, sha) => holds(branch, sha),
         tags: async (max) => (await listed(max, (n, per) => get<{ name: string; commit: { sha: string } }[]>(`/tags?per_page=${per}&page=${n}`))).map((t) => ({ name: t.name, sha: t.commit.sha })),
         carries: async (tag, sha) => holds(tag, sha),
-        isAncestor: async (sha, of) => holds(of, sha),
+        // A deployment whose commit this repository does not have (the catalog tied it here by mistake) carries nothing.
+        isAncestor: async (sha, of) => {
+          try {
+            return ['identical', 'behind'].includes((await get<{ status: string }>(`/compare/${of}...${sha}?per_page=1`, [404, 422])).status);
+          } catch (err) {
+            if (err instanceof HttpError && (err.status === 404 || err.status === 422)) return false;
+            throw err;
+          }
+        },
         branches: async (max) => (await listed(max, (n, per) => get<{ name: string }[]>(`/branches?per_page=${per}&page=${n}`))).map((b) => b.name),
         async pulls(sha) {
           if (pullsHidden) return [];

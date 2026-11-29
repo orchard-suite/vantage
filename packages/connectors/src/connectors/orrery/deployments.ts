@@ -2,10 +2,11 @@
  * Deployments from an Orrery catalog (VAN-3059): each deployment that ended
  * of the blueprint (`sw_deployment` by default) the catalog recorded within
  * the window, as the commit it ran, the repository that commit is in, the
- * environment, and when it finished. The repository is the deployment's
+ * environment, and when it finished. The repository is its `app`
+ * relation's `repo_url`, where the revision lives, else the deployment's
  * own `repository` relation, its key's first segment mapped to a host by
  * `hosts` (`github/acme/shop` is github.com/acme/shop; a segment with a dot
- * is a host already), else its `app` relation's `repo_url`; the
+ * is a host already); the
  * environment is its `environment_name`, else its app's `environment`
  * relation. A repository is named host/owner/name, as the git connector
  * names it. A deployment whose repository or environment
@@ -99,7 +100,8 @@ export async function readDeployments(ctx: ConnectorContext<{ pageSize: number }
     const repo = first(d, 'repository');
     const app = first(d, 'app');
     const appEntity = app ? linked.get(orreryEntityId(app)) : undefined;
-    const repository = (repo && repositoryFromKey(repo.key, opts.hosts)) ?? repositoryOf(appEntity?.fields.repo_url);
+    // The app's source is where a deployment's revision lives; a repository relation can tie it to another by name.
+    const repository = repositoryOf(appEntity?.fields.repo_url) ?? (repo && repositoryFromKey(repo.key, opts.hosts));
     const envRef = appEntity ? first(appEntity, 'environment') : undefined;
     const environment = (typeof d.fields.environment_name === 'string' && d.fields.environment_name) || envRef?.key;
     const sha = d.fields.revision;
