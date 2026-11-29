@@ -412,7 +412,7 @@ export async function patch(ctx: AppContext, p: Principal, edits: readonly Edit[
     }
     if (o.kind === 'item') {
       const r = o.record!;
-      out.push(await settle(() => commitItem(ctx, p, { create: false, key: o.key }, r.text, undefined), o.key, 'working-with-items'));
+      out.push(await settle(() => commitItem(ctx, p, { create: false, key: o.key }, r.text, undefined, r.current), o.key, 'working-with-items'));
       continue;
     }
     const d = o.doc!;
