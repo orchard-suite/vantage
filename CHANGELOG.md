@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.37.0](https://github.com/orchard-suite/vantage/compare/v4.36.0...v4.37.0) (2026-11-29)
+
+### Features
+
+* **vantage:** link every key a reader sees ([5eab4ac](https://github.com/orchard-suite/vantage/commit/5eab4ac72caad26d24eb450cf5a57d6e6e2c033d))
+* **vantage:** give each thing's url in answers ([1facb29](https://github.com/orchard-suite/vantage/commit/1facb293ba6474dc789e56c7403cff4ff414d047))
+* **vantage:** allow each answer its thing's url ([99660d4](https://github.com/orchard-suite/vantage/commit/99660d49a2200648761ef77f714998d01d91e6fa))
+
+### Bug Fixes
+
+* **vantage:** keep released work shipped ([8b386ab](https://github.com/orchard-suite/vantage/commit/8b386ab34e75592839b3950008229e28c64b7f5c))
+
 ## [4.36.0](https://github.com/orchard-suite/vantage/compare/v4.35.2...v4.36.0) (2026-11-29)
 
 ### Features
