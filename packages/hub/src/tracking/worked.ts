@@ -97,16 +97,16 @@ export async function readProof(db: Db, item: Pick<ItemState, 'id' | 'links'>): 
  * of proof is done or seen, in progress when any is, not started when none
  * is. Parked parts do not count. A commit puts an item under way and never
  * finishes it: with commits and nothing else, it is in progress, unless the
- * item waits only on proof and releases carry every one of its commits
- * (VAN-3057). No proof says nothing.
+ * item waits only on proof, or is already done, and releases carry every one
+ * of its commits (VAN-3057). No proof says nothing.
  */
-export function provenClass(p: Proof, waiting = false): ItemState['class'] | undefined {
+export function provenClass(p: Proof, settled = false): ItemState['class'] | undefined {
   const items = p.items.filter((i) => i.class !== 'parked');
   const boxes = p.boxes.filter((b) => b.seen !== 'unread');
   if (!items.length && !boxes.length) {
     if (!p.commits.length) return undefined;
     const released = p.commits.every((c) => p.releases.some((r) => r.repository === c.repository && r.sha === c.sha));
-    return waiting && released ? 'done' : 'in-progress';
+    return settled && released ? 'done' : 'in-progress';
   }
   const done = items.every((i) => i.class === 'done') && boxes.every((b) => b.seen === true);
   if (done) return 'done';
@@ -151,7 +151,8 @@ export async function rework(tx: Db, orgId: string, itemIds: Iterable<string>, t
     if (!kind || !isWorked(kind.definition)) continue;
     const def = kind.definition;
     const proof = await readProof(tx, s);
-    const want = provenClass(proof, waitsOnProof(def, s.state));
+    // An item already done stays done while releases carry every commit; only a new, unreleased commit reopens it.
+    const want = provenClass(proof, waitsOnProof(def, s.state) || s.class === 'done');
     if (!want) continue;
     const path = provenPath(def, s.state, want);
     if (!path.length) continue;
