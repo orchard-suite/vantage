@@ -75,6 +75,11 @@ const READ = 2;
 /** A commit as the connector keeps it: `work` is always set, and `read` says which reader read it. */
 type KeptCommit = Changes['commits'][number] & { work: string[]; read: number };
 
+/** The keys of the hub's kinds among those a commit names; every key when the hub named no kinds. Kept commits keep every key, so a kind made later still counts. */
+function ofKinds(keys: readonly string[], kinds: readonly string[] | undefined): string[] {
+  return kinds ? keys.filter((k) => kinds.includes(k.slice(0, k.lastIndexOf('-')))) : [...keys];
+}
+
 function cut(patch: string | undefined): string | undefined {
   if (patch === undefined) return undefined;
   return patch.length > PATCH_MAX ? `${patch.slice(0, PATCH_MAX)}\n... cut at ${PATCH_MAX} characters` : patch;
@@ -151,7 +156,7 @@ export const gitConnector: Connector<GitConfig> = {
           c = { sha: d.sha, ...(d.at ? { at: new Date(d.at).toISOString() } : {}), title: d.message.split('\n')[0]!.slice(0, 500), files: d.files.slice(0, 300).map((f) => ({ path: f.path, ...(cut(f.patch) !== undefined ? { patch: cut(f.patch)! } : {}) })), work: named.work, ...(named.closes.length ? { closes: named.closes } : {}), read: READ };
           read++;
         }
-        if (c.work.length) named++;
+        if (ofKinds(c.work, config.delivery?.kinds).length) named++;
         seen.push({ key, commit: c, fresh });
       }
       // The releases on the branch, and for each commit that names an item, the first that carries it.
@@ -163,7 +168,7 @@ export const gitConnector: Connector<GitConfig> = {
       };
       const shipped = new Set<string>();
       for (const s of seen) {
-        if (!s.commit.work.length || s.commit.release || fromOf(s.commit.sha) < 0) continue;
+        if (!ofKinds(s.commit.work, config.delivery?.kinds).length || s.commit.release || fromOf(s.commit.sha) < 0) continue;
         const release = await firstRelease(reader, releases, s.commit.sha, fromOf(s.commit.sha));
         if (!release) continue;
         s.commit = { ...s.commit, release };
@@ -176,7 +181,7 @@ export const gitConnector: Connector<GitConfig> = {
       const evidence = { others, delivery: config.delivery, observed: ctx.now().toISOString(), budget };
       let carriedNew = 0;
       for (const s of seen) {
-        if (!s.commit.work.length) continue;
+        if (!ofKinds(s.commit.work, config.delivery?.kinds).length) continue;
         const carried = await evidenceOf(reader, s.commit, { ...evidence, repository, branch });
         const before = JSON.stringify([s.commit.branches ?? [], s.commit.deployed ?? []]);
         if (JSON.stringify([carried.branches ?? [], carried.deployed ?? []]) === before) continue;
@@ -185,7 +190,13 @@ export const gitConnector: Connector<GitConfig> = {
         carriedNew++;
       }
       if (budget.left <= 0) log.warn('git delivery evidence cut short', { repository: repo, calls: EVIDENCE_CALLS });
-      const bounded = boundHistory(seen.map(({ commit: { work, read: _read, ...rest } }) => ({ ...rest, ...(work.length ? { work } : {}), files: rest.files.filter((f) => watches(config.paths, f.path)) })));
+      const bounded = boundHistory(
+        seen.map(({ commit: { work: all, closes: allCloses, read: _read, ...rest } }) => {
+          const work = ofKinds(all, config.delivery?.kinds);
+          const closes = ofKinds(allCloses ?? [], config.delivery?.kinds);
+          return { ...rest, ...(work.length ? { work } : {}), ...(closes.length ? { closes } : {}), files: rest.files.filter((f) => watches(config.paths, f.path)) };
+        }),
+      );
       const commits = bounded.commits;
       // What is kept is bounded the same way: diffs only of watched files in the history's newest commits.
       const withDiff = new Set(commits.flatMap((c) => c.files.filter((f) => f.patch !== undefined).map((f) => `${c.sha}:${f.path}`)));

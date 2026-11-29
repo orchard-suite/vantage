@@ -50,7 +50,9 @@ export async function namedEvidence(db: Db, orgId: string): Promise<{ branches: 
 /** What a code reader is served: the evidence the kinds name, and the deployments of the repositories it reads to those environments. */
 export async function deliveryFor(db: Db, source: SourceRow, reads: (repository: string) => boolean): Promise<Delivery | undefined> {
   const named = await namedEvidence(db, source.org_id);
-  if (!named.branches.length && !named.environments.length) return undefined;
+  // The kinds the hub has, so a code reader spends nothing on a key that names no item (a record's citation, SHA-256).
+  const kinds = (await db.query<{ prefix: string }>('select distinct prefix from item_kinds where org_id = $1 order by prefix', [source.org_id])).map((r) => r.prefix).filter((p) => /^[A-Z][A-Z0-9]{1,11}$/.test(p));
+  if (!kinds.length && !named.branches.length && !named.environments.length) return undefined;
   const rows = named.environments.length
     ? await db.query<{ repository: string; environment: string; sha: string; at: Date }>(
         "select repository, environment, sha, at from (select repository, environment, sha, at, row_number() over (partition by repository, environment order by at desc) as n from deployments where org_id = $1 and environment = any($2::text[]) and status = 'succeeded') d where n <= $3 order by repository, environment, at",
@@ -58,7 +60,7 @@ export async function deliveryFor(db: Db, source: SourceRow, reads: (repository:
       )
     : [];
   const deployments = rows.filter((r) => reads(r.repository)).map((r) => ({ repository: r.repository, environment: r.environment, sha: r.sha, at: new Date(r.at).toISOString() }));
-  return { branches: named.branches, environments: named.environments, deployments };
+  return { branches: named.branches, environments: named.environments, deployments, kinds: kinds.slice(0, 500) };
 }
 
 /** Queues a run of each code reader that reads a repository with a deployment new to the hub, so its evidence is read now. */
