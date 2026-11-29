@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.38.3](https://github.com/orchard-suite/vantage/compare/v4.38.2...v4.38.3) (2026-11-29)
+
+### Bug Fixes
+
+* **vantage:** step a waits-on chain by lane pace ([0ad720f](https://github.com/orchard-suite/vantage/commit/0ad720fb22cb8bbd47e5d6ee7dab2cd282558b32))
+
 ## [4.38.2](https://github.com/orchard-suite/vantage/compare/v4.38.1...v4.38.2) (2026-11-29)
 
 ### Bug Fixes
