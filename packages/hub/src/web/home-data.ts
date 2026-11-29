@@ -37,6 +37,8 @@ export interface HomeDocument {
   readonly createdBy: string | null;
   /** What it holds, which decides its section in the workspace (VAN-3041). */
   readonly form: DocumentForm;
+  /** How much, in its form's word: picture views, pages, or slides; null until it is saved or drawn again. */
+  readonly parts: number | null;
 }
 
 interface Row {
@@ -55,6 +57,7 @@ interface Row {
   has_thumb: boolean;
   drift: { missing?: number; undeclared?: number; mismatched?: number } | null;
   form: DocumentForm | null;
+  parts: number | null;
   head_version_id: string | null;
 }
 
@@ -63,7 +66,7 @@ export async function homeDocuments(db: Db, workspaces: readonly AccessibleWorks
   const ids = workspaces.map((w) => w.id);
   if (!ids.length) return [];
   const rows = await db.query<Row>(
-    `select d.id, d.folder_id, exists (select 1 from stars s where s.document_id = d.id and s.user_id = $3) as starred, d.workspace_id, d.created_by, d.slug, d.name, d.updated_at, d.bind_sources, d.form, d.head_version_id, v.scores,
+    `select d.id, d.folder_id, exists (select 1 from stars s where s.document_id = d.id and s.user_id = $3) as starred, d.workspace_id, d.created_by, d.slug, d.name, d.updated_at, d.bind_sources, d.form, d.parts, d.head_version_id, v.scores,
             coalesce(u.display_name, u.subject) as author,
             exists (select 1 from artifacts a where a.version_hash = v.hash and a.kind = 'bundle') as rendered,
             exists (select 1 from artifacts a where a.version_hash = v.hash and a.kind in ('view', 'svg') and a.view_id <> '') as has_thumb,
@@ -81,6 +84,7 @@ export async function homeDocuments(db: Db, workspaces: readonly AccessibleWorks
   return rows.map((r) => ({
     id: r.id,
     form: forms.get(r.id) ?? 'diagram',
+    parts: r.parts,
     folderId: r.folder_id,
     starred: Boolean(r.starred),
     workspaceId: r.workspace_id,
@@ -125,16 +129,15 @@ export async function readerIdentity(db: Db, p: Principal): Promise<{ name: stri
 export const THUMB_FLOOR_BYTES = 4000;
 
 /**
- * The picture a card shows: the simplest view that still has something in
- * it. A card is small, so the view with the least to draw reads best
- * there, and it is usually the overview; a view under the floor is passed
- * over while another exists.
+ * The pictures a card may show, best first: the simplest view that still
+ * has something in it. A card is small, so the view with the least to draw
+ * reads best there, and it is usually the overview; a view under the
+ * floor comes after every other.
  */
-export async function thumbnailArtifact(db: Db, hash: string): Promise<ArtifactRow | undefined> {
-  const rows = await db.query<ArtifactRow>(
+export async function thumbnailArtifacts(db: Db, hash: string): Promise<ArtifactRow[]> {
+  return db.query<ArtifactRow>(
     `select * from artifacts where version_hash = $1 and kind in ('view', 'svg') and view_id <> ''
-      order by (bytes < $2), bytes, view_id limit 1`,
+      order by (bytes < $2), bytes, view_id`,
     [hash, THUMB_FLOOR_BYTES],
   );
-  return rows[0];
 }

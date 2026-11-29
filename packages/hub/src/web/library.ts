@@ -9,6 +9,7 @@ import { avatar } from './frame.ts';
 import { MARK } from './look.ts';
 import { ico } from './icons.ts';
 import { clockOf } from '../day.ts';
+import { partsLabel } from '../documents/form.ts';
 
 export type Sort = 'recent' | 'name';
 export type Layout = 'grid' | 'list';
@@ -68,7 +69,9 @@ function deletable(w: AccessibleWorkspace, d: HomeDocument, o: LibraryOptions): 
 function card(w: AccessibleWorkspace, d: HomeDocument, userId: string, now: number, o: LibraryOptions): string {
   const url = docUrl(w, d);
   const thumb = d.hasThumb ? `<img src="${url}/thumb.svg" alt="" loading="lazy" decoding="async">` : MARK;
-  const views = d.views ? ` / ${plural(d.views, 'view')}` : '';
+  // What it holds in its form's word: "35 slides", "1 page", "12 views" (VAN-3041).
+  const held = partsLabel(d.form, d.parts) || (d.views ? plural(d.views, 'view') : '');
+  const views = held ? ` / ${held}` : '';
   return `<li class="doc-card"><a class="cover" href="${url}" aria-label="Open ${escapeHtml(d.name)}"></a>
 <div class="thumb${d.hasThumb ? '' : ' none'}">${thumb}${statusPill(d)}</div><div class="card-acts">${moreMenu(d, o.folders, deletable(w, d, o))}${starButton(d)}</div>
 <div class="body"><span class="name" title="${escapeHtml(d.name)}">${escapeHtml(d.name)}</span><span class="meta">${escapeHtml(spaceName(w, userId))}${views}</span><div class="foot">${d.author ? avatar(d.author) : ''}<span class="when" title="${clockOf(d.updatedAt)}">${when(d.updatedAt, now)}</span></div></div></li>`;
@@ -76,7 +79,7 @@ function card(w: AccessibleWorkspace, d: HomeDocument, userId: string, now: numb
 
 function row(w: AccessibleWorkspace, d: HomeDocument, userId: string, now: number, o: LibraryOptions): string {
   const url = docUrl(w, d);
-  return `<div class="lrow-wrap"><a class="lrow" href="${url}"><span class="nm"><span class="mini">${d.hasThumb ? `<img src="${url}/thumb.svg" alt="" loading="lazy">` : ''}</span><span>${escapeHtml(d.name)}</span></span><span class="sub hide-s">${escapeHtml(spaceName(w, userId))}</span><span class="num hide-s">${d.views || ''}</span><span class="hide-s">${statusPill(d)}</span><span class="num" title="${clockOf(d.updatedAt)}">${when(d.updatedAt, now)}</span></a>${moreMenu(d, o.folders, deletable(w, d, o))}${starButton(d)}</div>`;
+  return `<div class="lrow-wrap"><a class="lrow" href="${url}"><span class="nm"><span class="mini">${d.hasThumb ? `<img src="${url}/thumb.svg" alt="" loading="lazy">` : ''}</span><span>${escapeHtml(d.name)}</span></span><span class="sub hide-s">${escapeHtml(spaceName(w, userId))}</span><span class="num hide-s">${escapeHtml(partsLabel(d.form, d.parts) || (d.views ? String(d.views) : ''))}</span><span class="hide-s">${statusPill(d)}</span><span class="num" title="${clockOf(d.updatedAt)}">${when(d.updatedAt, now)}</span></a>${moreMenu(d, o.folders, deletable(w, d, o))}${starButton(d)}</div>`;
 }
 
 export interface LibraryFolder {
@@ -113,7 +116,7 @@ export function libraryItems(o: LibraryOptions): string {
   const docs = o.sort === 'name' ? [...o.documents].sort((a, b) => a.name.localeCompare(b.name)) : o.documents;
   if (!docs.length) return `<p class="none-here">${o.empty}</p>`;
   if (o.layout === 'list') {
-    return `<div class="rows"><div class="lrow head" aria-hidden="true"><span>Name</span><span class="hide-s">Workspace</span><span class="hide-s">Views</span><span class="hide-s">Status</span><span>Updated</span></div>${docs.map((d) => row(o.workspaces.get(d.workspaceId)!, d, o.userId, o.now, o)).join('')}</div>`;
+    return `<div class="rows"><div class="lrow head" aria-hidden="true"><span>Name</span><span class="hide-s">Workspace</span><span class="hide-s">Holds</span><span class="hide-s">Status</span><span>Updated</span></div>${docs.map((d) => row(o.workspaces.get(d.workspaceId)!, d, o.userId, o.now, o)).join('')}</div>`;
   }
   return `<ul class="cards">${docs.map((d) => card(o.workspaces.get(d.workspaceId)!, d, o.userId, o.now, o)).join('')}</ul>`;
 }

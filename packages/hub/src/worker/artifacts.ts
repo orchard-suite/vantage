@@ -23,9 +23,10 @@ import { channelName, maybe, type Db } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 import { documentById, type DocumentRow, type RenderedKind, type VersionRow } from '../documents/repo.ts';
 import { observedModel, workspaceConnectors } from '../sources/repo.ts';
-import { resourceInputs } from '../documents/assets.ts';
+import { readAttachments, resourceInputs } from '../documents/assets.ts';
 import { fileAddresses } from '../documents/files.ts';
-import { documentForm } from '../documents/form.ts';
+import { documentForm, documentParts } from '../documents/form.ts';
+import { MapAssetSource } from '@vantage/render';
 import type { ResourceData } from '../render/resources.ts';
 import { shellBundle, type CachedView, type RangeView } from '../render/document-task.ts';
 import { drawDocument, poolRunner, type DrawResult } from './draw.ts';
@@ -131,14 +132,18 @@ export async function renderInput(ctx: AppContext, doc: DocumentRow, version: Ve
 }
 
 /**
- * A document saved before forms were kept takes its form from its head the
- * first time it is drawn; a new release redraws every document, so every
- * one has its form after the first (VAN-3041).
+ * A document saved before its form and its count were kept takes them from
+ * its head the first time it is drawn; a new release redraws every
+ * document, so every one has both after the first (VAN-3041).
  */
-async function keepForm(ctx: AppContext, doc: DocumentRow, version: VersionRow): Promise<void> {
-  if (doc.form || doc.head_version_id !== version.id) return;
+async function keepShape(ctx: AppContext, doc: DocumentRow, version: VersionRow): Promise<void> {
+  const counted = doc.parts !== null || doc.form === 'roadmap' || doc.form === 'style';
+  if ((doc.form && counted) || doc.head_version_id !== version.id) return;
   const loaded = loadStored(version.yaml, version.imports);
-  await ctx.db.query('update documents set form = $2 where id = $1 and form is null', [doc.id, documentForm(loaded.model, loaded.document)]);
+  const form = documentForm(loaded.model, loaded.document);
+  // A deck's slides are in its Markdown, so a deck reads its pages.
+  const pages = form === 'deck' ? await readAttachments(ctx, version.org_id, version.attachments.filter((a) => /\.md$/i.test(a.path))) : {};
+  await ctx.db.query('update documents set form = $2, parts = $3 where id = $1', [doc.id, form, documentParts(loaded.model, form, new MapAssetSource(pages)) ?? null]);
 }
 
 /** A render's resources with every picture named by address, its own and those of the documents its pages name, each recorded under this document (VAN-3039). */
@@ -221,7 +226,7 @@ export async function renderVersion(ctx: AppContext, version: VersionRow, opts: 
   const doc = await documentById(ctx.db, version.document_id);
   if (!doc) throw new Error(`document ${version.document_id} not found`);
   const started = Date.now();
-  await keepForm(ctx, doc, version);
+  await keepShape(ctx, doc, version);
   const { observed, input } = await renderInput(ctx, doc, version, { forReaders: true });
   const previous = await renderState(ctx.db, version.hash);
   const source = await cacheSource(ctx, doc.id);

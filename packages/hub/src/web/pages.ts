@@ -14,7 +14,7 @@ import { adminRoutes } from './admin-routes.ts';
 import { documentBySlug, headVersion, movedTo } from '../documents/repo.ts';
 import { embedHtml, messageHtml, passcodeHtml, viewerHtml } from './html.ts';
 import { homeHtml } from './home.ts';
-import { readerIdentity, homeDocuments, thumbnailArtifact } from './home-data.ts';
+import { readerIdentity, homeDocuments, thumbnailArtifacts } from './home-data.ts';
 import type { FramePlace } from './frame.ts';
 import type { HomeUser, ShellResult } from './home.ts';
 import { listDecisions, listRegistries, present, recordUrl, requireDecision, searchDecisions } from '../decisions/read.ts';
@@ -57,6 +57,7 @@ import { heardKinds } from '../notify/notify.ts';
 import { listTokens } from '../auth/tokens.ts';
 import { listGrants } from '../auth/oauth.ts';
 import { listAgents } from '../auth/agents.ts';
+import { cardPicture } from './card-picture.ts';
 
 export const GUEST_LIMIT = { requests: 120, windowMs: 60_000 };
 
@@ -262,12 +263,8 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
   app.get('/w/:workspace/:doc/thumb.svg', async (c) => {
     const { document } = await resolveFile(ctx, c, `${c.req.param('workspace')}/${c.req.param('doc')}`, guestLimiter, { recordGuestOpen: false });
     const head = await headVersion(ctx.db, document);
-    const art = head ? await thumbnailArtifact(ctx.db, head.hash) : undefined;
-    if (!art) throw notFound('thumbnail');
-    const bytes = await ctx.blob.get(art.blob_key);
-    if (!bytes) throw notFound('thumbnail');
-    // A view's entry carries its picture; renders from before entries were stored apart kept the SVG itself.
-    const svg = art.kind === 'view' ? (JSON.parse(new TextDecoder().decode(Bun.gunzipSync(new Uint8Array(bytes)))) as { svg: string }).svg : bytes;
+    const svg = head ? await cardPicture(ctx, document, await thumbnailArtifacts(ctx.db, head.hash)) : undefined;
+    if (svg === undefined) throw notFound('thumbnail');
     return c.body(typeof svg === 'string' ? svg : new Uint8Array(svg), 200, { 'content-type': 'image/svg+xml', 'cache-control': 'private, max-age=60' });
   });
 

@@ -160,6 +160,8 @@ export class Header {
   }
 
   set(v: HeaderView): void {
+    // A document named for its one view says the name once: the path keeps only the way back to its workspace.
+    this.docPath.classList.toggle('same', v.title === this.docTitle.textContent);
     // Inside an opened container the title is the container; the crumb leads back to the view.
     this.title.textContent = v.crumb?.name ?? v.title;
     this.crumb.replaceChildren();

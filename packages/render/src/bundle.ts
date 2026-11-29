@@ -7,7 +7,7 @@
 import { layoutView, anchorsOf, depthStops, RULES, type Anchors, type Layout, type LayoutEdge } from '@vantage/layout';
 import type { Model, ResolvedDeckView, ResolvedView, ResolvedRelationView, ResolvedPath, Diagnostic } from '@vantage/model';
 import { drawDeck } from './deck/deck.ts';
-import { stackSlides } from './deck/draw.ts';
+import { coverSlide, stackSlides } from './deck/draw.ts';
 import type { ThemeName } from './theme.ts';
 import { renderSvg } from './render-svg.ts';
 import { FileAssetSource } from './assets.ts';
@@ -94,8 +94,11 @@ export function deckEntry(model: Model, view: ResolvedDeckView, opts: BundleOpti
   const deck = drawDeck(model, view, { ...opts, theme: bundleTheme(model, opts) });
   if (!deck) return {};
   const stack = stackSlides(deck.slides.map((s) => s.svg), deck.theme, deck.style?.fontCss ?? '');
+  const first = deck.slides[0];
   return {
     svg: stack.svg,
+    // The first slide alone, for the card that shows the deck in its workspace (VAN-3041).
+    ...(first ? { cover: coverSlide(first.svg, deck.theme, deck.style?.fontCss ?? '') } : {}),
     width: stack.width,
     height: stack.height,
     deck: { slideHeight: RULES.slide.height, slides: deck.slides.map((s, i) => ({ id: s.id, title: s.title, top: stack.tops[i]!, ...(s.notes !== undefined ? { notes: s.notes } : {}) })), ...(view.style !== undefined ? { style: view.style } : {}) },

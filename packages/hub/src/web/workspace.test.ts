@@ -18,19 +18,27 @@ describe('workspace page', () => {
     const create = (body: Record<string, unknown>) => t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify(body) });
     expect((await create({ yaml: 'title: Talk\nviews:\n  - { id: talk, kind: deck, title: Talk, file: pages/talk.md }\n', pages: { 'pages/talk.md': '## Cover\n\nHello.\n' } })).status).toBe(201);
     expect((await create({ yaml: 'title: Notes\nviews:\n  - { id: notes, kind: doc, title: Notes, file: pages/notes.md }\n', pages: { 'pages/notes.md': '# Notes\n\nHello.\n' } })).status).toBe(201);
+    await createWorker(t.ctx).drain();
     const html = await (await t.app.request(`/w/${ws.slug}`, { headers: me.headers })).text();
     const at = (heading: string): number => html.indexOf(`${heading} <span class="tally">1</span>`);
     expect(at('Diagrams')).toBeGreaterThan(0);
     expect(at('Pages')).toBeGreaterThan(at('Diagrams'));
     expect(at('Decks')).toBeGreaterThan(at('Pages'));
     expect(html).toContain('>Documents<span class="tally">3</span>');
+    // Each card says what it holds in its form's word, and shows it: a page's opening, a deck's first slide.
+    expect(html).toContain('1 page');
+    expect(html).toContain('1 slide');
+    const thumb = async (doc: string): Promise<string> => (await t.app.request(`/w/${ws.slug}/${doc}/thumb.svg`, { headers: me.headers })).text();
+    expect(await thumb('notes')).toContain('>Notes</text>');
+    expect(await thumb('talk')).toContain('Hello.');
     // A save keeps each form; one saved before forms were kept gets its form when it is next drawn.
     const forms = async (): Promise<string[]> => (await t.ctx.db.query<{ form: string | null }>('select form from documents order by slug')).map((r) => r.form ?? 'none');
     expect(await forms()).toEqual(['pages', 'diagram', 'deck']);
-    await t.ctx.db.query("update documents set form = null where slug = 'talk'");
+    await t.ctx.db.query("update documents set form = null, parts = null where slug = 'talk'");
     await t.ctx.db.query("insert into jobs (id, org_id, kind, payload) select 'redraw', org_id, 'overlay', jsonb_build_object('documentId', id, 'head', true) from documents where slug = 'talk'");
     await createWorker(t.ctx).drain();
     expect(await forms()).toEqual(['pages', 'diagram', 'deck']);
+    expect((await t.ctx.db.query<{ parts: number }>("select parts from documents where slug = 'talk'"))[0]!.parts).toBe(1);
   });
 
 

@@ -3,6 +3,7 @@
  * can never disagree with them. A workspace shows its documents by form.
  */
 import type { Document, Model } from '@vantage/model';
+import { docText, parseDeck, type AssetSource } from '@vantage/render';
 
 export type DocumentForm = 'diagram' | 'pages' | 'deck' | 'roadmap' | 'style';
 
@@ -29,4 +30,26 @@ export function documentForm(model: Model | undefined, document: Document | unde
   if (kinds.includes('doc')) return 'pages';
   if (document?.style) return 'style';
   return 'diagram';
+}
+
+/** How much a document holds in its form's own word: picture views, pages, or slides; undefined for a roadmap or a style. */
+export function documentParts(model: Model | undefined, form: DocumentForm, assets: AssetSource): number | undefined {
+  if (!model) return undefined;
+  if (form === 'diagram') return model.views.filter((v) => isPicture(v.kind) && !v.hidden).length;
+  if (form === 'pages') return model.views.filter((v) => v.kind === 'doc').length;
+  if (form !== 'deck') return undefined;
+  let slides = 0;
+  for (const v of model.views) {
+    const text = v.kind === 'deck' ? docText(v, assets) : undefined;
+    if (text !== undefined) slides += parseDeck(text, () => undefined).slides.length;
+  }
+  return slides;
+}
+
+/** What a card says a document holds: "35 slides", "1 page", "12 views". */
+export function partsLabel(form: DocumentForm, parts: number | null | undefined): string {
+  if (form === 'roadmap') return 'Roadmap';
+  if (form === 'style') return 'Style';
+  const word = form === 'deck' ? 'slide' : form === 'pages' ? 'page' : 'view';
+  return parts === null || parts === undefined ? '' : `${parts} ${word}${parts === 1 ? '' : 's'}`;
 }

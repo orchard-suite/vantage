@@ -82,6 +82,11 @@ export function stackSlides(slides: readonly string[], theme: Theme, fontCss = '
   return { svg: wrap(S.width, height, body, theme, fontCss), width: S.width, height, tops };
 }
 
+/** The first slide alone, as a card in the workspace shows a deck (VAN-3041). */
+export function coverSlide(slide: string, theme: Theme, fontCss = ''): string {
+  return wrap(S.width, S.height, nest(slide, 0, 0, S.width, S.height, 's0'), theme, fontCss);
+}
+
 /** Every slide small, in columns, each captioned with its number and id: the whole deck in one look. */
 export function deckSheet(slides: readonly { readonly svg: string; readonly caption: string }[], theme: Theme, fontCss = ''): { svg: string; width: number; height: number } {
   const cols = Math.min(S.sheetColumns, Math.max(1, slides.length));

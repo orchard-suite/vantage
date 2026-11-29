@@ -537,6 +537,14 @@ what it holds, and the workspace shows each form in its own section:
 - Split a diagram when its pictures stop sharing boxes: two systems are
   two diagrams that link to each other.
 
+A reader never opens a container twice. A document with one view opens
+straight on it, with no overview, and its card shows what it holds: a
+picture, a deck's first slide, or a page's opening lines, with "35 slides"
+or "1 page" beneath. So a pages document with one page reads as that page.
+Write its `description` for that reader, in a sentence about the topic;
+notes for agents (where its source lives, who edits it) go in the
+repository's `AGENTS.md`.
+
 The check warns on a page (`doc-elsewhere`) or a deck (`deck-elsewhere`)
 in a diagram's document that names none of its boxes and shows none of
 its pictures, unless the document's docs contract requires the page

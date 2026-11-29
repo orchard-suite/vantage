@@ -285,6 +285,8 @@ export const RULES = {
   flow: { labelWrap: 120, roomX: 24, roomY: 16, layerTrim: 8, laneTitle: 36, laneMin: 80, lanePad: 48, laneLead: 24, laneTail: 12, laneTitleX: 14, laneTitleY: 10 },
   /** Pages of views: the text column's floor and fallback width, and the gaps under a heading and a paragraph. */
   page: { textMin: 320, textFallback: 480, headingGap: 8, textGap: 12 },
+  /** A page as a workspace card shows it (VAN-3041): a 16:10 canvas, its title and the opening of its prose, cut at `chars` a line and `lines` lines. */
+  pageCard: { width: 640, height: 400, pad: 40, title: 30, titleLine: 38, body: 19, bodyLine: 30, gap: 18, chars: 54, lines: 7 },
   /**
    * Slides (VAN-3033): a 16:9 canvas, its margins, and each layout's type sizes, gaps, and limits.
    * A size is a pixel on the 1920 by 1080 slide; a `*Line` is a line height as a multiple of its size; a `max*` is a count.

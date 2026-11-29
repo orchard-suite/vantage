@@ -16,11 +16,11 @@ const view = (id: string, group?: string, hidden = false): BundleView => ({
 });
 
 describe('bundle helpers', () => {
-  test('a document has an overview when it has a description or more than one view to pick', () => {
+  test('a document has an overview only when it has more than one view to pick; one view opens on it', () => {
     const doc = (views: BundleView[], description?: string): Bundle => ({ title: 'T', theme: 'light', views, diagnostics: [], ...(description ? { description } : {}) });
     expect(hasOverview(doc([view('a')]))).toBe(false);
     expect(hasOverview(doc([view('a'), view('b', undefined, true)]))).toBe(false);
-    expect(hasOverview(doc([view('a')], 'About it'))).toBe(true);
+    expect(hasOverview(doc([view('a')], 'About it'))).toBe(false);
     expect(hasOverview(doc([view('a'), view('b')]))).toBe(true);
     expect(hasOverview(doc([], 'Still drawing'))).toBe(false);
   });

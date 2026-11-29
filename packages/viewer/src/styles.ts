@@ -106,6 +106,7 @@ a.v-brand:hover{background:var(--hover)}
 .v-doc-title{margin:0;font-size:15px;line-height:20px;font-weight:600;letter-spacing:var(--tight);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .v-doc-meta{flex:none;color:var(--muted);font-size:var(--fs-s);white-space:nowrap}
 .v-doc-path{display:flex;align-items:baseline;gap:6px;min-width:0}
+.v-doc-path.same .v-doc-title,.v-doc-path.same .v-crumb-sep{display:none}
 .v-doc-ws{flex:none;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;line-height:20px;font-weight:500;color:var(--muted);text-decoration:none;border-radius:var(--r-xs)}
 .v-doc-ws:hover{color:var(--accent-ink);text-decoration:underline;text-underline-offset:2px}
 .v-up{display:none}

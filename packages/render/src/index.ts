@@ -19,7 +19,7 @@ export { renderDoc, anchorSlug, type AwayMention, type DocAway, type DocPage, ty
 export { docCoverage, COVERAGE_CHECKS, type CoverageCheck } from './doc-coverage.ts';
 export { docAway, docDiagnostics, docEntry, docFileRef, docPage, docPages, docText, documentFiles } from './doc-pages.ts';
 export { deckDiagnostics, deckFiles, deckViews, drawDeck, type DrawnDeck, type DrawnSlide } from './deck/deck.ts';
-export { deckSheet, stackSlides } from './deck/draw.ts';
+export { coverSlide, deckSheet, stackSlides } from './deck/draw.ts';
 export { parseDeck, type ParsedDeck } from './deck/parse.ts';
 export { htmlRefs, isHtmlSlide, joinPath, slideFiles } from './deck/html.ts';
 export { objectRows, type DeckColumn, type DeckRows, type DeckSets } from './deck/blocks.ts';
@@ -29,3 +29,4 @@ export { draftSource, previewStyle, PREVIEW_SLIDES, type ContrastLine, type Foll
 export { ttfWidths } from './style/ttf.ts';
 export { drawRoadmap, roadmapPicture, type RoadmapPicture } from './roadmap.ts';
 export { awayBox, awayHref, awayPicture, awayView, splitAway, type AwayRef, type AwaySource } from './away.ts';
+export { pageCard } from './page-card.ts';

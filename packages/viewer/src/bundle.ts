@@ -227,9 +227,9 @@ export function drawingNote(bundle: Bundle): string | undefined {
   return bundle.drawing ? 'Drawing your change' : undefined;
 }
 
-/** A document has an overview page when there is something to say about it as a whole: a description, or more than one view to choose from. */
+/** A document has an overview page only when there is more than one view to choose from; one with a single view opens on it (VAN-3041). */
 export function hasOverview(bundle: Bundle): boolean {
-  return bundle.views.length > 0 && (Boolean(bundle.description) || pickerOrder(bundle.views).length > 1);
+  return pickerOrder(bundle.views).length > 1;
 }
 
 /** The first view a reader should see: the first one that is not a part. */
