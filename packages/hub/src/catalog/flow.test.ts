@@ -23,7 +23,7 @@ describe('the flow the catalog shows', () => {
     expect(f.stages).toEqual(['building (in-progress)', 'delivery (in-progress)', 'test (in-progress)', 'validated (in-progress)', 'shipped (done)']);
     expect(f.lifecycle.split('\n')).toContain('- In test to Validated (approve): approver, an approval');
     expect(f.lifecycle.split('\n')).toContain('- Building to In delivery (report done): author, needs note');
-    expect(f.delivery_path).toBe('- In test: deployment test\n- Shipped: branch release/*, or release v* (no deployments)');
+    expect(f.delivery_path).toBe('- In test: deployment test\n- Shipped: branch release/*, or release v* (for code that never deploys)');
     expect(f.gates).toEqual(['In test to Validated: approver, self approval off', 'In test to Building: approver, self approval allowed']);
   });
 

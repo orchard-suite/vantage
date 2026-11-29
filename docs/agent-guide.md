@@ -2261,7 +2261,9 @@ views: []
   tag) and `delivery-gated` (building, in delivery, in test, validated by
   an approver, shipped on a `release/*` branch or production). A kind
   with no evidence anywhere ships on a release, as above. Pipelines
-  never call the hub.
+  never call the hub. People draw and change a kind's path at
+  `/w/<workspace>/flow/<PREFIX>`, which saves the kind's own document
+  (VAN-3062); write the same YAML yourself.
 - A move the hub makes from proof is placed when the proof landed, never
   when the hub noticed: a release found on a later run still ships the
   item on its release day, and flow measures from it.

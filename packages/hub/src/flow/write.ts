@@ -1,0 +1,44 @@
+/**
+ * A flow written into a kind's own document (VAN-3062): the kind block's
+ * lifecycle and roles, and the lifecycle view, laid into the head's YAML so
+ * every other part of the document stays as its author wrote it. A new
+ * kind from a template is a document of its own that builds on the
+ * template's shipped base. The save path checks and registers both.
+ */
+import { parseDocument, stringify } from 'yaml';
+import { lifecycleOf, TEMPLATE_BASE, type FlowSpec, type Template } from './shape.ts';
+import type { LifecycleState } from '@vantage/model';
+
+/** The YAML of a new kind that follows a template's shipped path until someone gives it its own. */
+export function newKindYaml(o: { readonly prefix: string; readonly name: string; readonly template: Template; readonly approvers: readonly string[] }): string {
+  const kind: Record<string, unknown> = { prefix: o.prefix, name: o.name, base: TEMPLATE_BASE[o.template] };
+  if (o.template === 'gated') kind['roles'] = { approver: [...o.approvers] };
+  return stringify({ vantage: 1, title: o.name, description: `${o.name}: work that ships along the ${o.template} path (VAN-3059).`, kind });
+}
+
+/**
+ * The document's YAML with its kind following this path: its own lifecycle
+ * view (the one `kind.lifecycle` names, else a new `lifecycle` view), and
+ * each gate's role set to the approvers named. Roles no gate names stay.
+ */
+export function withFlow(yaml: string, spec: FlowSpec, opening: readonly LifecycleState[]): string {
+  const doc = parseDocument(yaml);
+  const kind = doc.get('kind') as { get(k: string): unknown; set(k: string, v: unknown): void } | undefined;
+  if (!kind || typeof kind.get !== 'function') throw new Error('this document holds no kind');
+  const written = lifecycleOf(spec, opening);
+  const named = kind.get('lifecycle');
+  const viewId = typeof named === 'string' && named ? named : 'lifecycle';
+  kind.set('lifecycle', viewId);
+  const roles = (kind.get('roles') as { toJSON?: () => unknown } | undefined)?.toJSON?.() as Record<string, string[]> | undefined;
+  kind.set('roles', doc.createNode({ ...(roles ?? {}), ...written.roles }));
+  const name = String(kind.get('name') ?? 'this kind');
+  const views = (doc.get('views') as { items?: unknown[] } | undefined)?.items;
+  const view = { id: viewId, kind: 'lifecycle', title: `How ${name} moves`, question: `What carries ${name} from its commits to the people who use it?`, direction: 'right', states: written.states, moves: written.moves };
+  const at = views?.findIndex((v) => (v as { get?: (k: string) => unknown }).get?.('id') === viewId) ?? -1;
+  if (views && at >= 0) {
+    const old = views[at] as { get(k: string): unknown };
+    doc.setIn(['views', at], doc.createNode({ ...view, title: String(old.get('title') ?? view.title), question: String(old.get('question') ?? view.question) }));
+  } else if (views) doc.addIn(['views'], doc.createNode(view));
+  else doc.set('views', doc.createNode([view]));
+  return doc.toString({ lineWidth: 0 });
+}

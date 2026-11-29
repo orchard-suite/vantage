@@ -33,7 +33,7 @@ export function kindFlow(states: readonly LifecycleState[], moves: readonly Life
       .map((s) => {
         const any = (s.evidence ?? []).map((e) => {
           const { kind, value } = evidenceOf(e);
-          return `${kind} ${value}${e.undeployed ? ' (no deployments)' : ''}`;
+          return `${kind} ${value}${e.undeployed ? ' (for code that never deploys)' : ''}`;
         });
         return `- ${s.text}: ${any.join(', or ')}`;
       })

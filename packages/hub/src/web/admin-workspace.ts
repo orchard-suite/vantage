@@ -5,6 +5,9 @@
  * through its connectors and goes out through its publications, its
  * settings, and its latest versions.
  */
+import { kindsSection } from './admin-work.ts';
+import { selfOf as selfApproves } from '../api/flow.ts';
+import type { KindRow } from '../tracking/kinds.ts';
 import type { AdminDiagram, AdminGrant, AdminWorkspaceDetail } from './admin-data.ts';
 import type { AdminConnector, AdminPublication, FlowPolicy } from './admin-flows.ts';
 import type { DeleteRule } from '../authz.ts';
@@ -25,6 +28,8 @@ export interface AdminWorkspaceModel extends AdminFrame {
   readonly publications: readonly AdminPublication[];
   /** Workspaces a diagram may move to. */
   readonly targets: readonly { readonly slug: string; readonly name: string }[];
+  /** Its kinds of work, each with how it flows (VAN-3062). */
+  readonly kinds?: readonly KindRow[];
 }
 
 type Can = 'yes' | 'no' | 'own';
@@ -73,7 +78,7 @@ function settingsList(m: AdminWorkspaceModel): string {
   const keep = typeof s['retentionVersions'] === 'number' ? `Keeps the last ${s['retentionVersions']} versions of each diagram` : 'Keeps versions as the hub does by default';
   const links = !m.policy.GUEST_LINKS ? 'Off on this hub' : s['guestLinks'] === false ? 'Off in this workspace' : 'Allowed';
   const rule = { authors: 'Every author', makers: 'The person who made it', owner: 'Only the owner' }[m.detail.deleteRule];
-  return `<dl class="rules"><div><dt>Who deletes a diagram</dt><dd>${rule}, and the owner</dd></div><div><dt>Guest links</dt><dd>${links}</dd></div><div><dt>History</dt><dd>${keep}</dd></div></dl>`;
+  return `<dl class="rules"><div><dt>Who deletes a diagram</dt><dd>${rule}, and the owner</dd></div><div><dt>Guest links</dt><dd>${links}</dd></div><div><dt>History</dt><dd>${keep}</dd></div><div><dt>Self approval</dt><dd>${selfApproves(s) ? 'A person may approve their own submission at every gate' : 'Only where a gate allows it'}</dd></div></dl>`;
 }
 
 function recent(m: AdminWorkspaceModel, now: number): string {
@@ -102,6 +107,7 @@ export function adminWorkspaceHtml(m: AdminWorkspaceModel): string {
   const body = `${head}${sum}${disk}${map}
 <section class="adm-sec" aria-labelledby="s-access"><h2 class="sec" id="s-access">Who can do what</h2>${accessGrid(m.detail, w.owner, w.ownerId)}</section>
 <section class="adm-sec" aria-labelledby="s-diagrams"><h2 class="sec" id="s-diagrams">Diagrams <span class="tally">${m.detail.diagrams.length}</span></h2><p class="sec-note">Biggest first. Disk counts every version kept and every picture drawn from them. Reaches is everyone who can open the workspace, plus live guest links.</p>${diagramTable(m, now)}</section>
+${kindsSection(w.slug, m.kinds ?? [], selfApproves(w.settings))}
 ${flows(m.connectors, m.publications, m.policy, now, false, { in: 'No connectors bring data into this workspace.', out: 'Nothing in this workspace is published out of the hub.' })}
 <section class="adm-sec" aria-labelledby="s-set"><h2 class="sec" id="s-set">Settings</h2>${settingsList(m)}</section>
 <section class="adm-sec" aria-labelledby="s-recent"><h2 class="sec" id="s-recent">Latest versions</h2>${recent(m, now)}</section>`;

@@ -23,6 +23,8 @@ import { homeDocuments } from './home-data.ts';
 import { spaceName } from './library.ts';
 import { findItem } from '../tracking/access.ts';
 import { membersOf, openMoves } from '../tracking/gate.ts';
+import { barredApprovals, evidenceRows } from './work-evidence.ts';
+import { flowHref } from './flow-page.ts';
 import { bodyOf, cardOf, filesOf, find, history, linksOf, notes } from '../tracking/read.ts';
 import { classOf, kindByPrefix, type KindRow } from '../tracking/kinds.ts';
 import { isRequest } from '../tracking/risk.ts';
@@ -181,6 +183,9 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
       shipped: f.kind.definition.drawnIn.shipped,
       // The owner of a proposal accepts the changes they check: a move open to them to its done state.
       accepts: openMoves(f.kind.definition, f.item, f.caller, members).some((o) => classOf(f.kind.definition, o.to) === 'done'),
+      evidence: evidenceRows(f.item.links),
+      barred: barredApprovals(f.kind.definition, f.item, f.caller, members),
+      flowUrl: ws ? flowHref(ws.slug, f.kind.prefix) : undefined,
     });
     return c.html(appPage({ title: `${card.key} ${card.title}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: workspace ? { kind: 'workspace', slug: workspace.slug } : { kind: 'home' }, agents, body: html }, WORK_SCRIPT));
   });

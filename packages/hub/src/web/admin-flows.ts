@@ -11,6 +11,7 @@ import { escapeHtml } from './html.ts';
 import { familyFor, initials } from './frame.ts';
 import { plural, when } from './library.ts';
 import { act } from './admin-kit.ts';
+import { deploymentsLine, type ReadDeployments } from './admin-work.ts';
 
 export interface AdminConnector {
   readonly row: SourceRow;
@@ -20,6 +21,8 @@ export interface AdminConnector {
   readonly blocked: string | undefined;
   /** Its workspace is disabled: nothing in it runs, so there is nothing to approve. */
   readonly workspaceOff: boolean;
+  /** The catalog deployments it read for delivery paths (VAN-3059). */
+  readonly deployments?: ReadDeployments | undefined;
 }
 
 export interface AdminPublication {
@@ -84,7 +87,7 @@ export function connectorRow(c: AdminConnector, policy: FlowPolicy, now: number,
   const last = s.last_run ? `${s.last_run.status === 'failed' ? '<b class="bad-ink">Failed</b>' : 'Sent'} ${when(new Date(s.last_run.at), now).toLowerCase()}${counts ? `: ${plural(counts.entities, 'thing')}, ${plural(counts.relations, 'link')}` : ''}` : 'Never sent';
   const into = where ? ` into <a class="link" href="/admin/w/${encodeURIComponent(c.workspaceSlug)}">${escapeHtml(c.workspaceName)}</a>` : '';
   const who = c.createdByName ? `added by ${escapeHtml(c.createdByName)}` : 'added by someone no longer here';
-  return `<li class="flow"><span class="src-badge fam-${familyFor(s.connector)}" aria-hidden="true">${escapeHtml(initials(s.connector).slice(0, 3))}</span><div class="flow-what"><b>${escapeHtml(s.name)}</b><span><code>${escapeHtml(s.connector)}</code>${into}</span>${read ? `<span>Reads ${escapeHtml(read)}</span>` : ''}<span>${last}. Signs in as <code>${escapeHtml(s.client_id)}</code>, ${who}.${s.enabled ? '' : ' Paused by its authors.'}</span>${settings(s.config)}</div><div class="flow-side">${pill(s.approval, policy.CONNECTOR_APPROVAL, c.blocked, 'Sends freely')}<div class="flow-acts">${acts(`/api/v1/admin/connectors/${encodeURIComponent(s.id)}`, s.approval, 'Let it send', c.workspaceOff)}</div></div></li>`;
+  return `<li class="flow"><span class="src-badge fam-${familyFor(s.connector)}" aria-hidden="true">${escapeHtml(initials(s.connector).slice(0, 3))}</span><div class="flow-what"><b>${escapeHtml(s.name)}</b><span><code>${escapeHtml(s.connector)}</code>${into}</span>${read ? `<span>Reads ${escapeHtml(read)}</span>` : ''}${deploymentsLine(c.deployments, now)}<span>${last}. Signs in as <code>${escapeHtml(s.client_id)}</code>, ${who}.${s.enabled ? '' : ' Paused by its authors.'}</span>${settings(s.config)}</div><div class="flow-side">${pill(s.approval, policy.CONNECTOR_APPROVAL, c.blocked, 'Sends freely')}<div class="flow-acts">${acts(`/api/v1/admin/connectors/${encodeURIComponent(s.id)}`, s.approval, 'Let it send', c.workspaceOff)}</div></div></li>`;
 }
 
 export function publicationRow(p: AdminPublication, policy: FlowPolicy, now: number, where = true): string {

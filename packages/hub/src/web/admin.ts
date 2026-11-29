@@ -8,6 +8,7 @@
  * (admin-workspace.ts), a person theirs (admin-person.ts). Every button calls
  * the admin API under the same checks as any client.
  */
+import { APPROVAL_RULE } from './admin-work.ts';
 import type { Config } from '../config.ts';
 import { sumDisk, type AdminPerson, type AdminWorkspace, type FoundDiagram, type Footprint } from './admin-data.ts';
 import type { AdminConnector, AdminPublication } from './admin-flows.ts';
@@ -111,7 +112,7 @@ function reviewRule(p: AdminPolicy, now: number): string {
 
 function rules(p: AdminPolicy, now: number): string {
   const rule = (label: string, value: string): string => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
-  return `<section class="adm-sec" aria-labelledby="s-rules"><h2 class="sec" id="s-rules">How this hub is set</h2><p class="sec-note">The deployment sets these in its settings, not here.</p><dl class="rules">${rule('Team workspaces', p.TEAM_WORKSPACES === 'everyone' ? 'Anyone signed in may make one' : 'Admins and the people you let')}${rule('Publications', p.PUBLICATION_APPROVAL ? 'Run once an admin approves' : 'Run without approval')}${rule('Connectors', p.CONNECTOR_APPROVAL ? 'Send once an admin approves' : 'Send without approval')}${rule('Guest links', p.GUEST_LINKS ? 'Allowed' : 'Off on this hub')}${rule('AI revisions from comments', p.AI_BASE_URL ? `On, with ${escapeHtml(p.AI_MODEL ?? 'the default model')}` : 'Off on this hub')}${rule('Time zone', `${escapeHtml(p.TIME_ZONE)}: days, months, and schedules count in it`)}${rule('Nightly review', reviewRule(p, now))}${rule('Who signs in', p.SIGN_IN_GROUPS.length ? escapeHtml(p.SIGN_IN_GROUPS.join(', ')) : 'Anyone the identity provider signs in')}</dl></section>`;
+  return `<section class="adm-sec" aria-labelledby="s-rules"><h2 class="sec" id="s-rules">How this hub is set</h2><p class="sec-note">The deployment sets these in its settings, not here.</p><dl class="rules">${rule('Team workspaces', p.TEAM_WORKSPACES === 'everyone' ? 'Anyone signed in may make one' : 'Admins and the people you let')}${rule('Publications', p.PUBLICATION_APPROVAL ? 'Run once an admin approves' : 'Run without approval')}${rule('Connectors', p.CONNECTOR_APPROVAL ? 'Send once an admin approves' : 'Send without approval')}${rule('Approving work', escapeHtml(APPROVAL_RULE))}${rule('Guest links', p.GUEST_LINKS ? 'Allowed' : 'Off on this hub')}${rule('AI revisions from comments', p.AI_BASE_URL ? `On, with ${escapeHtml(p.AI_MODEL ?? 'the default model')}` : 'Off on this hub')}${rule('Time zone', `${escapeHtml(p.TIME_ZONE)}: days, months, and schedules count in it`)}${rule('Nightly review', reviewRule(p, now))}${rule('Who signs in', p.SIGN_IN_GROUPS.length ? escapeHtml(p.SIGN_IN_GROUPS.join(', ')) : 'Anyone the identity provider signs in')}</dl></section>`;
 }
 
 /** What needs an admin now: approvals, purges on the way, runs that failed. */
