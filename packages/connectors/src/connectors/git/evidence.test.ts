@@ -86,3 +86,18 @@ describe('delivery evidence (VAN-3059)', () => {
     expect(again.calls.some((x) => x.url.includes('compare') || x.url.includes('/pulls'))).toBe(false);
   });
 });
+
+describe('a deployment the repository cannot read', () => {
+  test('a revision the forge does not have carries nothing, and the run goes on with no failed request', async () => {
+    const { githubForge } = await import('./github.ts');
+    const f = fixtureFetch('https://api.github.com', [
+      { match: `compare/${D1}...${A}`, json: { status: 'behind' } },
+      { match: `compare/${D2}...${A}`, status: 404, json: { message: 'Not Found' } },
+    ]);
+    const ctx = testContext(GitConfigSchema.parse({ token: 'T', repositories: ['acme/shop'] }), f.fetch, { T: 'tok' });
+    const reader = await (await githubForge(ctx, 'https://api.github.com')).repository('acme/shop');
+    expect(await reader.isAncestor(A, D1)).toBe(true);
+    expect(await reader.isAncestor(A, D2)).toBe(false);
+    expect(ctx.log.records.some((r) => r.message === 'http request failed')).toBe(false);
+  });
+});

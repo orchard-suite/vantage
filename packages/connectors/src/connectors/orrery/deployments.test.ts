@@ -12,7 +12,7 @@ const deployments = page([
   // A forge deployment names its repository and environment itself.
   { blueprint: 'sw_deployment', key: 'forge/shop/41', title: 'shop #41', state: 'active', fields: { status: 'succeeded', revision: rev('a'), deployed_at: '2026-11-02T10:00:00Z', environment_name: 'Test' }, relations: { repository: [{ blueprint: 'sw_repository', key: 'github/acme/shop' }] } },
   // A sync names its app, whose repository and environment stand in.
-  { blueprint: 'sw_deployment', key: 'home/argocd/shop/7', title: 'shop #7', state: 'active', fields: { status: 'succeeded', revision: rev('b'), deployed_at: '2026-11-03T10:00:00Z' }, relations: { app: [{ blueprint: 'argocd_app', key: 'home/argocd/shop' }] } },
+  { blueprint: 'sw_deployment', key: 'home/argocd/shop/7', title: 'shop #7', state: 'active', fields: { status: 'succeeded', revision: rev('b'), deployed_at: '2026-11-03T10:00:00Z' }, relations: { app: [{ blueprint: 'argocd_app', key: 'home/argocd/shop' }], repository: [{ blueprint: 'sw_repository', key: 'github/acme/storefront' }] } },
   // A self-hosted forge maps by hosts, and one with a dot is a host already.
   { blueprint: 'sw_deployment', key: 'forge/relay/2', title: 'relay #2', state: 'active', fields: { status: 'failed', revision: rev('c'), deployed_at: '2026-11-03T11:00:00Z', environment_name: 'production' }, relations: { repository: [{ blueprint: 'sw_repository', key: 'git.example.com/acme/relay' }] } },
   // Nothing says where it came from, so it is left out.

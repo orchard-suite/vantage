@@ -36,7 +36,7 @@ export async function gitlabForge(ctx: ConnectorContext<{ token?: string | undef
     host: gitlabHost(base),
     async repository(repo) {
       const project = `${base}/projects/${encodeURIComponent(repo)}`;
-      const get = <T>(path: string): Promise<T> => fetchJson<T>(ctx, `${project}${path}`, { headers });
+      const get = <T>(path: string, expected?: readonly number[]): Promise<T> => fetchJson<T>(ctx, `${project}${path}`, { headers, ...(expected ? { expected } : {}) });
       // The list answers each commit's message and time, so a commit not kept costs one more call, for its diff.
       const seen = new Map<string, ListedCommit>();
       // The tags that hold a commit, read once a commit: GitLab answers them all, where GitHub answers one tag at a time.
@@ -64,7 +64,16 @@ export async function gitlabForge(ctx: ConnectorContext<{ token?: string | undef
         tags: async (max) => (await listed(max, (n, per) => get<{ name: string; commit: { id: string } }[]>(`/repository/tags?per_page=${per}&page=${n}`))).map((t) => ({ name: t.name, sha: t.commit.id })),
         carries: async (tag, sha) => (await holding(sha)).has(tag),
         // The merge base of a commit and a later one is the earlier commit exactly when the later one's history holds it.
-        isAncestor: async (sha, of) => sha === of || (await get<{ id: string }>(`/repository/merge_base?refs[]=${sha}&refs[]=${of}`)).id === sha,
+        // A deployment whose commit this project does not have carries nothing.
+        isAncestor: async (sha, of) => {
+          if (sha === of) return true;
+          try {
+            return (await get<{ id: string }>(`/repository/merge_base?refs[]=${sha}&refs[]=${of}`, [400, 404])).id === sha;
+          } catch (err) {
+            if (err instanceof HttpError && (err.status === 400 || err.status === 404)) return false;
+            throw err;
+          }
+        },
         branches: async (max) => (await listed(max, (n, per) => get<{ name: string }[]>(`/repository/branches?per_page=${per}&page=${n}`))).map((b) => b.name),
         async pulls(sha) {
           try {
