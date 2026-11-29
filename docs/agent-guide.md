@@ -1880,7 +1880,13 @@ views:
   `owner` or `scope` (named on the item first), `label:<name>` (a label
   that must be set first), or `link:<rel>` (a link the item must have,
   such as `link:duplicates`).
-- `approval: true`: the person who asked never makes the move.
+- `approval: true`: an approval (VAN-2013). The agent that asked for the
+  item never makes it. The person who asked may approve an agent's
+  submission. A person approves their own submission (the report-done
+  move into the state, theirs and not an agent's) only where the move says
+  `self_approve: true` or the workspace's settings say
+  `approvals.self_approve: true`; otherwise another person in the role
+  does.
 - `people: true`: a person makes it themselves; an agent acting for them
   is refused.
 - `independent: true`: a review by someone other than the worker. Anyone
@@ -2216,13 +2222,19 @@ views: []
   `proof` link. Building when any proof is under way, shipped when every
   piece is done and every proof box is seen by a connector. A box is proof
   only when it is bound to something a connector reads.
-- A commit names its item with a trailer in the last paragraph of its
-  message, one per item: `Work: SW-12`. The `git` connector reads every
-  commit's trailers, and the hub links each commit to its item as proof,
-  once, with the repository, the hash, and when it landed. A commit says
-  work landed: it puts an item under way, and a parent whose part has
-  one is under way too, but a commit never ships an item by itself. A key
-  no item has is a warning on the connector's run, never guessed.
+- A commit names its item in any common style (VAN-3059): `#SW-12`, a
+  bare `SW-12`, a `Work: SW-12` trailer, a forge's closing words (`Fixes
+  SW-12`, `Closes`, `Resolves`, `Implements`, any form and case), Jira's
+  `SW-12 #done`, or Linear's `Part of SW-12`, in its subject, its body,
+  the branch it came from, or its pull or merge request's title or body.
+  Only a key whose prefix is a kind the hub knows counts, so `SHA-256` is
+  never an item; a known prefix with no item is a warning on the run. The
+  hub links each commit to its item as proof, once, with the repository,
+  the hash, and when it landed. A mention puts an item under way, and a
+  parent whose part has one is under way too. A closing word says your
+  part is done: the hub moves the item to the state its report-done move
+  leads to (`reported`), as your finish call does. A commit never ships
+  an item by itself.
 - A release ships what was reported done. The `git` connector reads the
   tags that match its `releases` pattern (`v*` unless it says otherwise;
   `false` reads none) and finds, for each commit that names an item, the
@@ -2232,17 +2244,35 @@ views: []
   placed on the day the last release was cut; an item still building
   stays building however many releases carry its commits. Its card says
   `2 commits landed, all released`.
+- A kind may draw its delivery path (VAN-3059): a lifecycle state names
+  the `evidence` that puts an item there, a list where any entry is
+  enough: `{branch: main}` or `{branch: release/*}` (a branch that carries
+  the commit), `{release: v*}` (a release tag), `{deployment: production}`
+  (a deployment to that environment, read from the catalog by an `orrery`
+  connector with `deployments` set). `undeployed: true` on a branch or
+  release entry applies it only to a repository with no deployments, so
+  a library ships on its tag. The hub walks an item forward from where
+  it stands, through each evidence state whose evidence carries every
+  commit naming it, and stops at a gate (an approval move). Send back
+  returns it to building; evidence that carries every commit, one of them
+  landed after the send back, moves it forward again on its own. The
+  shipped templates are `delivery-expedited` (building, in delivery,
+  shipped on a production deployment or, with no deploys, the release
+  tag) and `delivery-gated` (building, in delivery, in test, validated by
+  an approver, shipped on a `release/*` branch or production). A kind
+  with no evidence anywhere ships on a release, as above. Pipelines
+  never call the hub.
 - A move the hub makes from proof is placed when the proof landed, never
   when the hub noticed: a release found on a later run still ships the
   item on its release day, and flow measures from it.
-- A commit with no trailer (work landed before trailers, or one that
-  forgot it) is named by hand: `{"rel": "proof", "target":
+- A commit that names no item (work landed before the item existed) is
+  named by hand: `{"rel": "proof", "target":
   "commit:gitlab.com/acme/platform/shop@a1b2c3d"}`, the repository as
   host/owner/name and the hash, never a time. The hub never trusts the
   name: the git connector that reads the repository checks it on its next
   run (queued at once when the hub schedules it). A commit on the branch
   the connector reads is linked then, with the time the forge says it
-  landed, and counts like a trailer's: under way, never shipped by itself.
+  landed, and counts like one that names it: under way, never shipped by itself.
   A commit the forge does not have, or has only on another branch, comes
   back as a note on the item saying why. A repository no git connector
   reads is refused at once: connect it first.

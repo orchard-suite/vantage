@@ -110,9 +110,14 @@ format.
   Metadata on only these repositories. On GitLab, `token` is a secret
   reference to a project, group, or personal access token with
   `read_api`; there is no app.
-- Each commit's `Work: SW-12` trailers link it to those items as proof.
-  A key no item has shows as a warning on the connector's run: read the
-  run, fix the key in the commit rules, never guess it.
+- A commit that names an item in any form (`#SW-12`, `SW-12`, `Work:
+  SW-12`, `Fixes SW-12`), in its message, its branch, or its pull
+  request, links it to that item as proof; a closing word reports the
+  item done. A key of a known kind that no item has shows as a warning on
+  the connector's run: read the run, never guess the key.
+- For delivery paths, an `orrery` connector with `deployments: {}` reads
+  the catalog's `sw_deployment` records, and the git connector checks
+  which deployments carry each commit (VAN-3059).
 
 The boxes show a count and the panel lists the items. When a box should
 show items and does not, check that its entity carries the fact the items
