@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.35.2](https://github.com/orchard-suite/vantage/compare/v4.35.1...v4.35.2) (2026-11-29)
+
+### Bug Fixes
+
+* **vantage:** link imports to items made by earlier ones ([56842e1](https://github.com/orchard-suite/vantage/commit/56842e1d45da34952817217beefeeaf7c14c6bde))
+* **vantage:** never read an unreadable ticket as closed ([78d66cb](https://github.com/orchard-suite/vantage/commit/78d66cbd33afb533c1788741f524718ef70c0d91))
+
 ## [4.35.1](https://github.com/orchard-suite/vantage/compare/v4.35.0...v4.35.1) (2026-11-29)
 
 ### Bug Fixes
