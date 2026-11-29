@@ -1297,10 +1297,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   a scope's open risks by exposure and its untriaged requests (VAN-3029).
 - **Forecasts.** Flow is measured from item events: cycle time (first
   in progress to done) and weekly throughput per kind, owner, and agent
-  over 90 days, with the 50th and 85th percentiles. Each open work item
+  over 90 days, or since the organization first tracked work when that
+  is sooner, with the 50th and 85th percentiles. Each open work item
   and milestone gets a forecast range by Monte Carlo over those cycle
   times, with `waits-on` chains, parts, and each owner's lane (stated
-  capacity where the estate gives it, else measured). A milestone whose
+  capacity where the estate gives it, else measured; a measured lane
+  finishes no faster than its measured pace). A milestone whose
   85th percentile passes its date is at risk. The critical path to each
   milestone runs through `waits-on` links and parts with each item's
   slack. Forecasts are cached per organization against the feed's last
