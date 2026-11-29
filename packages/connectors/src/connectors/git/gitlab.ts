@@ -6,7 +6,7 @@
  * public projects only. A project is named by its full path, groups and
  * subgroups included.
  */
-import { fetchJson, type ConnectorContext } from '../../connector.ts';
+import { fetchJson, HttpError, type ConnectorContext } from '../../connector.ts';
 import { listed, PAGE, type Forge } from './forge.ts';
 
 interface ListedCommit {
@@ -63,6 +63,18 @@ export async function gitlabForge(ctx: ConnectorContext<{ token?: string | undef
         },
         tags: async (max) => (await listed(max, (n, per) => get<{ name: string; commit: { id: string } }[]>(`/repository/tags?per_page=${per}&page=${n}`))).map((t) => ({ name: t.name, sha: t.commit.id })),
         carries: async (tag, sha) => (await holding(sha)).has(tag),
+        // The merge base of a commit and a later one is the earlier commit exactly when the later one's history holds it.
+        isAncestor: async (sha, of) => sha === of || (await get<{ id: string }>(`/repository/merge_base?refs[]=${sha}&refs[]=${of}`)).id === sha,
+        branches: async (max) => (await listed(max, (n, per) => get<{ name: string }[]>(`/repository/branches?per_page=${per}&page=${n}`))).map((b) => b.name),
+        async pulls(sha) {
+          try {
+            const rows = await get<{ title: string; description: string | null; source_branch: string }[]>(`/repository/commits/${sha}/merge_requests`);
+            return rows.map((r) => ({ title: r.title, body: r.description ?? '', branch: r.source_branch }));
+          } catch (err) {
+            if (err instanceof HttpError && (err.status === 403 || err.status === 404)) return [];
+            throw err;
+          }
+        },
         async commit(sha) {
           const c = seen.get(sha) ?? (await get<ListedCommit>(`/repository/commits/${sha}`));
           const files = await listed(FILES_MAX, (n) => get<FileDiff[]>(`/repository/commits/${sha}/diff?per_page=${PAGE}&page=${n}`));

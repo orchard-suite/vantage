@@ -111,7 +111,8 @@ export function kindOf(doc: Document, built?: KindDef): KindDef | undefined {
   const labels = [...(base?.labels ?? []).filter((b) => !ownLabels.some((l) => l.name === b.name)), ...ownLabels];
   const roles = { ...(base?.roles ?? {}), ...(k.roles ?? {}) };
   const parts = [...new Set([...(base?.parts ?? []), ...(k.parts ?? [])])];
-  const root = k.base === undefined ? undefined : isShipped(k.base) ? k.base : base?.root;
+  // A shipped kind may itself build on another, as the delivery paths build on roadmap-item: the root is where the chain ends.
+  const root = k.base === undefined ? undefined : isShipped(k.base) ? (base?.root ?? k.base) : base?.root;
   const drawnIn: KindDef['drawnIn'] = own
     ? { view: k.lifecycle! }
     : isShipped(k.base!)
@@ -152,6 +153,11 @@ function checkKind(def: KindDef): void {
       if (n.startsWith('label:') && !labels.has(n.slice(6))) throw badRequest(`the move from ${m.from} to ${m.to} needs label ${n.slice(6)}, which kind ${def.prefix} does not have`);
       if (n.startsWith('link:') && !(LINK_RELS as readonly string[]).includes(n.slice(5))) throw badRequest(`the move from ${m.from} to ${m.to} needs a ${n.slice(5)} link, and a link is one of ${LINK_RELS.join(', ')}`);
     }
+  }
+  // A stage is reached only by the hub, on its evidence (VAN-3059): a state that names evidence needs a proof move into it.
+  for (const st of def.states) {
+    if (st.evidence?.length && !def.moves.some((m) => m.to === st.id && (m.who ?? []).includes('proof'))) throw badRequest(`state ${st.id} names evidence, and no proof move enters it; draw a move to ${st.id} with who: [proof], or take its evidence off`);
+    if (st.evidence?.length && def.moves.some((m) => m.to === st.id && m.approval)) throw badRequest(`state ${st.id} names evidence and an approval enters it; a stage is reached on evidence, a gate by a person, so draw the gate as a state of its own`);
   }
   for (const [role, who] of Object.entries(def.roles)) {
     if (BUILT_IN_ROLES.includes(role)) throw badRequest(`${role} is a role every kind has; name a role of your own`);

@@ -78,8 +78,12 @@ describe('the catalog push', () => {
     expect(one('workspace', `${org}/${ws.slug}`)).toMatchObject({ fields: { slug: ws.slug, scope: 'payments' } });
     expect(one('document', `${org}/${ws.slug}/checkout`)).toMatchObject({ title: 'Checkout', relations: { workspace: `${org}/${ws.slug}` } });
     expect(one('kind', `${org}/kind/PLAN`)).toMatchObject({ fields: { prefix: 'PLAN', base: 'roadmap-item' }, relations: { workspace: `${org}/${ws.slug}` } });
+    // Its workflow goes with it (VAN-3021): the stages and moves the gate enforces.
+    expect(one('kind', `${org}/kind/PLAN`)!.fields['stages']).toContain('planned (not-started)');
+    expect(String(one('kind', `${org}/kind/PLAN`)!.fields['lifecycle'])).toContain('Planned to Building (work starts): proof');
     // An item carries its state and labels, never its body, and links the boxes it changes.
     expect(one('item', `${org}/PLAN-1`)).toMatchObject({ title: 'PLAN-1 Cache the prices', fields: { state: 'planned', scope: 'payments', owner: 'ada@example.com', labels: ['horizon=now'] }, relations: { kind: `${org}/kind/PLAN`, boxes: [`${org}/${ws.slug}/checkout`] } });
+    expect(typeof one('item', `${org}/PLAN-1`)!.fields['since_at']).toBe('string');
     expect(one('delegation', `${org}/delegation/1`)).toMatchObject({ fields: { scope: 'payments', agent: 'vantage', granted_by: 'ada@example.com', policy: ['file'], state: 'in force' } });
     // A kind's own document is the kind, not a document.
     expect(all.some((e) => e.blueprint === `${PREFIX}document` && e.title === 'Shop plan')).toBe(false);

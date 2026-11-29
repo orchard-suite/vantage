@@ -11,6 +11,7 @@ import { randomId } from '../crypto.ts';
 import { documentsBindingAny, documentsBoundTo } from '../documents/repo.ts';
 import { enqueueDraw } from '../worker/jobs.ts';
 import { reworkSource } from '../tracking/worked.ts';
+import { keepDeployments, readNewDeployments } from '../tracking/deployments.ts';
 import { linkCommits } from '../tracking/commits.ts';
 import { settleChecks } from '../tracking/commit-check.ts';
 import { keepHistory } from './history.ts';
@@ -50,6 +51,12 @@ export async function ingestBatch(ctx: AppContext, input: IngestInput): Promise<
     // A commit a person named is proof once this run checked it on its branch (VAN-3037).
     const checked = await settleChecks(ctx, source, input.batch.changes);
     if (checked.linked.length || checked.refused) log.info('ingest.commits.checked', { linked: checked.linked.length, refused: checked.refused });
+  }
+  if (input.batch.deployments?.length) {
+    // Deployments a catalog recorded are delivery evidence (VAN-3059): kept here, read against commits by the code readers.
+    const fresh = await keepDeployments(ctx.db, source, input.batch.deployments);
+    const queued = await readNewDeployments(ctx, source.org_id, fresh);
+    log.info('ingest.deployments.kept', { deployments: input.batch.deployments.length, repositories: fresh.length, readersQueued: queued });
   }
   let batch: Batch = input.batch.source === source.slug ? input.batch : { ...input.batch, source: source.slug };
   if (input.batch.source !== source.slug) log.debug('ingest.source.renamed', { from: input.batch.source, to: source.slug });

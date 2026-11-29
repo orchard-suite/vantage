@@ -13,7 +13,7 @@ import { randomId } from '../crypto.ts';
 import { HttpError, badRequest, forbidden } from '../http.ts';
 import { accessibleWorkspaces } from '../authz.ts';
 import { classOf, kindByPrefix, startState, type KindDef, type KindRow } from './kinds.ts';
-import { checkMove, membersOf, namedBy, type Members } from './gate.ts';
+import { attests, checkMove, membersOf, namedBy, type Members } from './gate.ts';
 import { answered, append, lockFeed, stateById, type Actor } from './store.ts';
 import { CLAIM_MINUTES, LABEL_TEXT_MAX, LINK_RELS, NOTE_MAX, TITLE_MAX, type Claim, type EventData, type ItemState, type LabelValue, type LinkRel } from './state.ts';
 import { findItem, requireAuthor, type Found } from './access.ts';
@@ -240,7 +240,7 @@ export async function put(ctx: AppContext, p: Principal, input: PutInput, key: s
     const start = startState(def);
     const placed = input.place ? await placement(tx, kind, { id, key: itemKey }, labels, input.place) : undefined;
     const events: { id: string; data: EventData }[] = [
-      { id, data: { type: 'created', key: itemKey, number, kindId: kind.id, workspaceId: kind.workspace_id, ref: input.ref ?? null, title: input.title!.trim(), state: start.id, class: start.class, askerId: p.module ? (input.asker ?? null) : p.userId, labels, revision: input.revision ?? null, bodyId, owner, scope: at.scope } },
+      { id, data: { type: 'created', key: itemKey, number, kindId: kind.id, workspaceId: kind.workspace_id, ref: input.ref ?? null, title: input.title!.trim(), state: start.id, class: start.class, askerId: p.module ? (input.asker ?? null) : p.userId, ...(!p.module && p.agent ? { askerAgent: p.agent.id } : {}), labels, revision: input.revision ?? null, bodyId, owner, scope: at.scope } },
       ...(delegation ? [{ id, data: { type: 'delegated' as const, to: delegation } }] : []),
       ...(parent ? [{ id, data: { type: 'linked' as const, rel: 'part-of' as const, target: parent } }] : []),
       ...(placed ? placedEvents(id, placed) : []),
@@ -398,7 +398,7 @@ export async function move(ctx: AppContext, p: Principal, ref: string, input: Mo
     if (s.state === input.to) return { events: [], line: `unchanged: ${s.key} is already ${input.to}`, key: s.key, named: (x) => namedBy(def, x, members) };
     const gate = checkMove(def, s, input.to, f.caller, members, input);
     if (!gate.ok) throw new HttpError(409, `${s.key} did not move: ${gate.why}`, { open: gate.open });
-    const data: EventData = { type: 'moved', from: s.state, to: input.to, class: classOf(def, input.to)!, ...(input.note?.trim() ? { note: input.note.trim() } : {}), ...(input.revision ? { revision: input.revision } : {}), ...(input.on !== undefined ? { on: input.on } : {}) };
+    const data: EventData = { type: 'moved', from: s.state, to: input.to, class: classOf(def, input.to)!, ...(input.note?.trim() ? { note: input.note.trim() } : {}), ...(input.revision ? { revision: input.revision } : {}), ...(input.on !== undefined ? { on: input.on } : {}), ...(attests(def, gate.move) ? { submits: { userId: p.userId, agentId: p.agent?.id ?? null } } : {}) };
     return { events: [{ id: s.id, data }], line: `${s.key} moved ${s.state} → ${input.to} (${gate.move.label ?? 'move'})${input.on !== undefined ? `, done on ${input.on}, attested` : ''}`, key: s.key, named: (x) => namedBy(def, x, members) };
   });
 }

@@ -24,6 +24,28 @@ export interface Caller {
   readonly agent: boolean;
   /** For an agent: the standing delegation in force that gives it the item (VAN-2010), when one does. */
   readonly standing?: string;
+  /** The agent acting for the person, by id, when one is (VAN-2013): it never approves an item it asked for. */
+  readonly agentId?: string;
+  /** The item's workspace lets a person approve their own submission (`approvals.self_approve`, VAN-2013). */
+  readonly selfApprove?: boolean;
+}
+
+/**
+ * Why an approval is not this caller's to make, or nothing (VAN-2013). The
+ * agent that asked for an item never approves it. A person never approves
+ * their own submission, unless the move or the workspace allows it; the
+ * person who asked may approve what an agent submitted for them. Before
+ * any move submits work, the request is the asker's own submission.
+ */
+export function approvalBar(move: LifecycleMove, item: ItemState, caller: Caller): string | undefined {
+  if (!move.approval) return undefined;
+  if (caller.agentId && item.askerAgent === caller.agentId) return `the agent that asked for ${item.key} never approves it`;
+  // Before any move submitted work, the request itself is the asker's submission.
+  const sub = item.submitted ?? { userId: item.askerId, agentId: item.askerAgent };
+  if (move.self_approve || caller.selfApprove) return undefined;
+  const own = caller.agentId ? sub.agentId === caller.agentId : sub.userId === caller.userId && sub.agentId === null;
+  if (own) return `${caller.agentId ? 'this agent' : 'you'} submitted the work on ${item.key}, and nobody approves their own submission here; someone else in the role approves it, or the lane or the workspace allows self approval`;
+  return undefined;
 }
 
 /** The people and teams each role the kind declares resolves to. */
@@ -48,13 +70,15 @@ export interface Given {
 
 /**
  * Whether a move is a report of work done that may carry the day it was
- * done (VAN-3038): an author's move that needs a note, into a state only
- * proof leaves for a done state. Report done is one; a drop or a restore
- * is not.
+ * done (VAN-3038): an author's move that needs a note, into a state that
+ * waits only on proof, where every move out is the hub's (VAN-3057), or the
+ * first stage of a delivery path is reached on evidence (VAN-3059). Report
+ * done is one; a drop or a restore is not.
  */
 export function attests(def: KindDef, move: LifecycleMove): boolean {
   if (!move.needs?.includes('note') || !(move.who ?? ['author']).includes('author')) return false;
-  return def.moves.some((m) => m.from === move.to && (m.who ?? []).includes('proof') && classOf(def, m.to) === 'done');
+  const out = def.moves.filter((m) => m.from === move.to);
+  return out.length > 0 && out.every((m) => (m.who ?? []).includes('proof'));
 }
 
 const DAY_TEXT = /^\d{4}-\d{2}-\d{2}$/;
@@ -94,7 +118,7 @@ function holds(who: string, item: ItemState, caller: Caller, members: Members): 
 
 /** Whether the caller may make this move on this item, need aside. */
 export function mayMake(move: LifecycleMove, item: ItemState, caller: Caller, members: Members): boolean {
-  if (move.approval && item.askerId === caller.userId) return false;
+  if (approvalBar(move, item, caller)) return false;
   if (move.people && caller.agent) return false;
   if (move.independent && item.workedBy.includes(caller.userId)) return false;
   return (move.who ?? ['author']).some((w) => holds(w, item, caller, members));
@@ -128,7 +152,8 @@ export function checkMove(def: KindDef, item: ItemState, to: string, caller: Cal
   if (!target) return refuse(`${def.prefix} has no state ${to}`);
   const move = def.moves.find((m) => m.from === item.state && m.to === to);
   if (!move) return refuse(`the lifecycle draws no move from ${item.state} to ${to}`);
-  if (move.approval && item.askerId === caller.userId) return refuse(`${move.label ?? 'this move'} is an approval, and the person who asked for ${item.key} never approves it`);
+  const bar = approvalBar(move, item, caller);
+  if (bar) return refuse(`${move.label ?? 'this move'} is an approval, and ${bar}`);
   if (move.independent && item.workedBy.includes(caller.userId)) return refuse(`${move.label ?? 'this move'} is a review by someone other than the worker, and you or an agent acting for you worked ${item.key}`);
   if (move.people && caller.agent) return refuse(`${move.label ?? 'this move'} is for people only; an agent never makes it, so ask your person to make it themselves`);
   if (!mayMake(move, item, caller, members)) return refuse(`${move.label ?? `the move to ${to}`} is for ${(move.who ?? ['author']).join(' or ')}`);

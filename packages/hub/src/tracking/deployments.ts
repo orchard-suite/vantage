@@ -1,0 +1,77 @@
+/**
+ * Deployments as delivery evidence (VAN-3059). A catalog connector reports
+ * the deployments its catalog recorded, and the hub keeps them per source.
+ * Nothing in a pipeline calls the hub. The git connector that reads a
+ * repository is served the branches and environments the organization's
+ * kinds name as evidence, and the deployments of its repositories to those
+ * environments, and answers which deployment first carried each commit; a
+ * deployment that is new to the hub queues that connector's run, so the
+ * evidence is read at once, never on the next schedule.
+ */
+import type { Connector, Delivery, Deployment } from '@vantage/connectors';
+import type { AppContext } from '../context.ts';
+import type { Db } from '../db/db.ts';
+import type { SourceRow } from '../sources/repo.ts';
+import { queueConnectorRun, runRefusal } from '../sources/runs.ts';
+import type { KindDef } from './kinds.ts';
+
+/** The newest deployments served per repository and environment. */
+const SERVED_PER_ENVIRONMENT = 100;
+
+/** Keeps a run's deployments, failed ones too; answers the repositories with a succeeded one the hub had not kept. */
+export async function keepDeployments(db: Db, source: SourceRow, deployments: readonly Deployment[]): Promise<string[]> {
+  const fresh = new Set<string>();
+  for (const d of deployments) {
+    const rows = await db.query<{ inserted: boolean }>(
+      'insert into deployments (org_id, source_id, id, repository, environment, sha, at, url, status) values ($1, $2, $3, $4, $5, $6, $7, $8, $9) on conflict (org_id, source_id, id) do update set repository = excluded.repository, environment = excluded.environment, sha = excluded.sha, at = excluded.at, url = excluded.url, status = excluded.status returning (xmax = 0) as inserted',
+      [source.org_id, source.id, d.id, d.repository, d.environment.toLowerCase(), d.sha, d.at, d.url ?? null, d.status],
+    );
+    if (rows[0]?.inserted && d.status === 'succeeded') fresh.add(d.repository);
+  }
+  return [...fresh];
+}
+
+/** The branch globs and environments the organization's kinds name as evidence. */
+export async function namedEvidence(db: Db, orgId: string): Promise<{ branches: string[]; environments: string[] }> {
+  const kinds = await db.query<{ definition: KindDef }>('select definition from item_kinds where org_id = $1', [orgId]);
+  const branches = new Set<string>();
+  const environments = new Set<string>();
+  for (const k of kinds) {
+    for (const s of k.definition.states) {
+      for (const e of s.evidence ?? []) {
+        if (e.branch !== undefined) branches.add(e.branch);
+        if (e.deployment !== undefined) environments.add(e.deployment.toLowerCase());
+      }
+    }
+  }
+  return { branches: [...branches].sort(), environments: [...environments].sort() };
+}
+
+/** What a code reader is served: the evidence the kinds name, and the deployments of the repositories it reads to those environments. */
+export async function deliveryFor(db: Db, source: SourceRow, reads: (repository: string) => boolean): Promise<Delivery | undefined> {
+  const named = await namedEvidence(db, source.org_id);
+  if (!named.branches.length && !named.environments.length) return undefined;
+  const rows = named.environments.length
+    ? await db.query<{ repository: string; environment: string; sha: string; at: Date }>(
+        "select repository, environment, sha, at from (select repository, environment, sha, at, row_number() over (partition by repository, environment order by at desc) as n from deployments where org_id = $1 and environment = any($2::text[]) and status = 'succeeded') d where n <= $3 order by repository, environment, at",
+        [source.org_id, named.environments, SERVED_PER_ENVIRONMENT],
+      )
+    : [];
+  const deployments = rows.filter((r) => reads(r.repository)).map((r) => ({ repository: r.repository, environment: r.environment, sha: r.sha, at: new Date(r.at).toISOString() }));
+  return { branches: named.branches, environments: named.environments, deployments };
+}
+
+/** Queues a run of each code reader that reads a repository with a deployment new to the hub, so its evidence is read now. */
+export async function readNewDeployments(ctx: AppContext, orgId: string, repositories: readonly string[]): Promise<number> {
+  if (!repositories.length) return 0;
+  let queued = 0;
+  const sources = await ctx.db.query<SourceRow>('select * from sources where org_id = $1 and enabled', [orgId]);
+  for (const s of sources) {
+    const kind: Connector<unknown> | undefined = ctx.connectors.get(s.connector);
+    if (!kind?.withDelivery || !kind.readsRepository) continue;
+    const parsed = kind.configSchema.safeParse(s.config);
+    if (!parsed.success || !repositories.some((r) => kind.readsRepository!(parsed.data, r))) continue;
+    if (runRefusal(s, ctx) === undefined && (await queueConnectorRun(ctx, s, { trigger: 'manual', who: 'hub' }))) queued++;
+  }
+  return queued;
+}

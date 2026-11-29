@@ -23,6 +23,12 @@ export interface ItemState {
   readonly state: string;
   readonly class: StateClass;
   readonly askerId: string | null;
+  /** The agent that asked for it, when an agent did (VAN-2013): it never approves it. */
+  readonly askerAgent: string | null;
+  /** Who submitted the work it waits on: the newest move that submitted it, by a person, their agent, or the hub from a closing commit (VAN-2013). */
+  readonly submitted: Submitted | null;
+  /** The state it came from into the one it stands in; null for one never moved. */
+  readonly enteredFrom: string | null;
   readonly holders: readonly string[];
   readonly labels: Readonly<Record<string, LabelValue>>;
   readonly revision: string | null;
@@ -87,12 +93,23 @@ export interface Delegation {
   readonly by: string;
 }
 
+/** Who submitted work for approval: a person, the agent acting for them, or neither when the hub read it from a commit. */
+export interface Submitter {
+  readonly userId: string | null;
+  readonly agentId: string | null;
+}
+
+export interface Submitted extends Submitter {
+  readonly at: string;
+}
+
 /** What each kind of event sets. An event holds the values it set and never a body's text. */
 export type EventData =
-  | { readonly type: 'created'; readonly key: string; readonly number: number; readonly kindId: string; readonly workspaceId: string; readonly ref: string | null; readonly title: string; readonly state: string; readonly class: StateClass; readonly askerId: string | null; readonly labels: Readonly<Record<string, LabelValue>>; readonly revision: string | null; readonly bodyId: string | null; readonly owner?: Owner | null; readonly scope?: string | null; readonly imported?: Imported }
+  | { readonly type: 'created'; readonly key: string; readonly number: number; readonly kindId: string; readonly workspaceId: string; readonly ref: string | null; readonly title: string; readonly state: string; readonly class: StateClass; readonly askerId: string | null; readonly labels: Readonly<Record<string, LabelValue>>; readonly revision: string | null; readonly bodyId: string | null; readonly owner?: Owner | null; readonly scope?: string | null; readonly imported?: Imported; readonly askerAgent?: string | null }
   | { readonly type: 'changed'; readonly title?: string; readonly labels?: Readonly<Record<string, LabelValue | null>>; readonly revision?: string; readonly bodyId?: string }
   /** `on` is the day the mover attests the work was done, on a report-done move only (VAN-3038). */
-  | { readonly type: 'moved'; readonly from: string; readonly to: string; readonly class: StateClass; readonly note?: string; readonly revision?: string; readonly question?: true; readonly accepted?: readonly string[]; readonly on?: string; readonly proven?: string }
+  /** `submits` names who submitted the work, on a move into the state that waits on proof: a report done, a finish, or a closing commit the hub read (VAN-2013). */
+  | { readonly type: 'moved'; readonly from: string; readonly to: string; readonly class: StateClass; readonly note?: string; readonly revision?: string; readonly question?: true; readonly accepted?: readonly string[]; readonly on?: string; readonly proven?: string; readonly submits?: Submitter }
   | { readonly type: 'claimed'; readonly userId: string; readonly until: string; readonly agentId?: string | null; readonly run?: string }
   | { readonly type: 'renewed'; readonly until: string }
   | { readonly type: 'ran'; readonly run: RunRecord }
@@ -181,6 +198,9 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       state: d.state,
       class: d.class,
       askerId: d.askerId,
+      askerAgent: d.askerAgent ?? null,
+      submitted: null,
+      enteredFrom: null,
       holders: [],
       claim: null,
       owner: d.owner ?? null,
@@ -221,7 +241,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     case 'moved': {
       // A move made from proof is placed when its newest proof landed (VAN-3057), never later than the move itself.
       const at = d.proven && d.proven < e.at ? d.proven : e.at;
-      return { ...s, state: d.to, class: d.class, stateSince: at, began: before.began ?? (d.class === 'in-progress' ? at : null), attested: d.on ?? null, ...(d.revision !== undefined ? { revision: d.revision } : {}), notes: before.notes + (d.note ? 1 : 0) };
+      return { ...s, state: d.to, class: d.class, stateSince: at, enteredFrom: d.from, began: before.began ?? (d.class === 'in-progress' ? at : null), attested: d.on ?? null, ...(d.revision !== undefined ? { revision: d.revision } : {}), ...(d.submits ? { submitted: { ...d.submits, at } } : {}), notes: before.notes + (d.note ? 1 : 0) };
     }
     case 'held':
       return before.holders.includes(d.userId) ? s : { ...s, holders: [...before.holders, d.userId], workedBy: worked(d.userId) };

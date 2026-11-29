@@ -1,0 +1,70 @@
+/**
+ * The readers of a delivery path's evidence (VAN-3059), one per kind of
+ * evidence a lifecycle state may name. Each answers when its kind of proof
+ * first carried one commit, or nothing while none does. A new kind of
+ * evidence is one more name in the model's `EVIDENCE_KINDS`, its link
+ * target, and one more reader here; the walk in `delivery.ts` never changes.
+ */
+import { evidenceOf, type EvidenceEntry, type EvidenceKind } from '@vantage/model';
+import type { CarriedProof, CommitProof, ReleaseProof } from './commit-target.ts';
+
+/** The proof a delivery path reads, beside an item's commits. */
+export interface CarrierProof {
+  readonly releases: readonly ReleaseProof[];
+  readonly branches: readonly CarriedProof[];
+  readonly deployments: readonly CarriedProof[];
+}
+
+/** What the readers know beyond the item: which repositories the catalog shows a deployment for. */
+export interface EvidenceContext {
+  readonly deployed: ReadonlySet<string>;
+}
+
+export interface EvidenceReader {
+  readonly kind: EvidenceKind;
+  /** When this kind of proof, of the one the entry names, first carried the commit. */
+  readonly carried: (value: string, commit: Pick<CommitProof, 'repository' | 'sha'>, proof: CarrierProof) => string | undefined;
+}
+
+const same = (c: Pick<CommitProof, 'repository' | 'sha'>) => (x: { repository: string; sha: string }): boolean => x.repository === c.repository && x.sha === c.sha;
+
+const earliest = (times: readonly string[]): string | undefined => [...times].sort()[0];
+
+const glob = (pattern: string, name: string): boolean => new Bun.Glob(pattern).match(name);
+
+export const EVIDENCE_READERS: Readonly<Record<EvidenceKind, EvidenceReader>> = {
+  branch: { kind: 'branch', carried: (v, c, p) => earliest(p.branches.filter((b) => same(c)(b) && glob(v, b.name)).map((b) => b.at)) },
+  release: { kind: 'release', carried: (v, c, p) => earliest(p.releases.filter((r) => same(c)(r) && glob(v, r.tag)).map((r) => r.at)) },
+  deployment: { kind: 'deployment', carried: (v, c, p) => earliest(p.deployments.filter((d) => same(c)(d) && d.name === v.toLowerCase()).map((d) => d.at)) },
+};
+
+/** Whether an entry applies to a commit's repository: an `undeployed` entry only to one the catalog shows no deployment for. */
+export function applies(entry: EvidenceEntry, repository: string, ctx: EvidenceContext): boolean {
+  return !entry.undeployed || !ctx.deployed.has(repository);
+}
+
+/** When any entry that applies first carried the commit, or nothing while none does. */
+export function carriedAt(entries: readonly EvidenceEntry[], commit: Pick<CommitProof, 'repository' | 'sha'>, proof: CarrierProof, ctx: EvidenceContext): string | undefined {
+  const times = entries.flatMap((e) => {
+    if (!applies(e, commit.repository, ctx)) return [];
+    const { kind, value } = evidenceOf(e);
+    const at = EVIDENCE_READERS[kind].carried(value, commit, proof);
+    return at ? [at] : [];
+  });
+  return earliest(times);
+}
+
+/**
+ * When a stage's evidence carried every commit: the newest of each commit's
+ * first carrier. Nothing while one commit is not carried, or with no commits.
+ */
+export function stageReached(entries: readonly EvidenceEntry[], commits: readonly Pick<CommitProof, 'repository' | 'sha'>[], proof: CarrierProof, ctx: EvidenceContext): string | undefined {
+  if (!commits.length) return undefined;
+  let newest = '';
+  for (const c of commits) {
+    const at = carriedAt(entries, c, proof, ctx);
+    if (!at) return undefined;
+    if (at > newest) newest = at;
+  }
+  return newest;
+}

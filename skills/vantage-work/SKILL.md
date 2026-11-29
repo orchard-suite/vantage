@@ -60,10 +60,10 @@ tracked before its first change, not after it lands.
    decision made in this conversation is recorded first, with `decide`.
 3. **Claim it and start it**, in one call, as in "Take one".
 4. **Name it in every commit.** Where `vantage.yaml` names a `work` kind,
-   each commit message ends with a trailer naming the item, or the
-   roadmap item it is part of: `Work: SW-12`, one trailer per item, in
-   the message's last paragraph. The repository's commit rules may
-   refuse a commit without one. When the `git` connector reads the
+   each commit names the item, or the roadmap item it is part of, in
+   any form the hub reads: `Work: SW-12`, `#SW-12`, a bare `SW-12`, or
+   `Fixes SW-12` once your part is done. The repository's commit rules
+   may refuse a commit that names none. When the `git` connector reads the
    commit, the hub links it to the item as proof, so a commit a person
    lands counts as well as yours.
 

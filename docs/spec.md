@@ -1437,14 +1437,15 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   (`changes` on a batch) from GitHub, signed in the way the `github`
   connector is, with an app token scoped to contents and metadata
   (VAN-2007), or from GitLab, cloud or self-hosted (API v4), with a token
-  held as the connector's secret. Each commit carries the item keys its
-  `Work:` trailers name, and the hub links it to each item as proof, once
-  (VAN-3026). A person or agent may name a commit as proof by hand,
+  held as the connector's secret. Each commit carries the item keys it
+  names in any common form, in its message, branch, or pull request, and
+  the hub links it to each item of a known kind as proof, once (VAN-3026,
+  VAN-3059); a closing word reports the item done. A person or agent may name a commit as proof by hand,
   `commit:<host/owner/name>@<sha>` with no time; the hub holds no forge
   credential, so it hands the commit to the git connector that reads the
   repository, whose next run checks the commit exists and is on its
   branch (GitHub's compare, GitLab's refs). A checked commit is linked
-  with the landing time the forge reports, in a trailer's form; one not
+  with the landing time the forge reports, in the same target form; one not
   found or off the branch comes back as a note on the item, and a
   repository no connector reads is refused (VAN-3037). The
   hub keeps the latest per repository, and

@@ -17,7 +17,7 @@ import type { LinkRel } from './state.ts';
 import { isMilestone } from './milestone.ts';
 import { prefixTaken } from './kinds.ts';
 import { isRisk } from './risk.ts';
-import { commitText, isCommitTarget, isReleaseTarget, releaseText } from './commit-target.ts';
+import { carrierText, commitText, isCarrierTarget, isCommitTarget, isReleaseTarget, releaseText } from './commit-target.ts';
 import { isTicketTarget, ticketTarget } from './tickets.ts';
 import { isInsight, RECORD_TARGET } from '../insights/insight.ts';
 
@@ -56,6 +56,7 @@ export async function linkTarget(ctx: AppContext, p: Principal, f: Found, rel: L
     return row.id;
   }
   if (isReleaseTarget(t)) throw badRequest('a release is never named by hand: the git connector links it when it carries a commit of the item (VAN-3057); name the commit instead');
+  if (isCarrierTarget(t)) throw badRequest('a branch or a deployment is never named by hand: the git connector links it when it carries a commit of the item (VAN-3059); name the commit instead');
   if (isCommitTarget(t)) throw badRequest(rel === 'proof' ? 'a commit is named as commit:<host/owner/name>@<sha>, with no time: the git connector that reads the repository checks it and gives the time it landed' : `a commit is only ever proof; a ${rel} link names something else`);
   if (rel === 'proof' && (ITEM_KEY.test(t) || OWNER_KEY.test(t))) {
     const other = await findItem(ctx, p, t);
@@ -77,6 +78,7 @@ export async function linkTarget(ctx: AppContext, p: Principal, f: Found, rel: L
 export async function linkText(ctx: AppContext, rel: LinkRel, target: string): Promise<string> {
   if (isCommitTarget(target)) return commitText(target);
   if (isReleaseTarget(target)) return releaseText(target);
+  if (isCarrierTarget(target)) return carrierText(target);
   if (INCIDENT.test(target)) return target;
   const record = RECORD_TARGET.exec(target);
   if (record) return linkText(ctx, 'decision', record[1]!);

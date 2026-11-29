@@ -75,7 +75,7 @@ export async function settleChecks(ctx: AppContext, source: SourceRow, changes: 
       if (!asked.length) continue;
       answered.push({ repository: c.repository, sha: k.sha, waiting: !!(k.full && k.at && !k.refused && !k.release) });
       for (const a of asked) {
-        if (k.full && k.at && !k.refused) proofs.set(a.item_id, [...(proofs.get(a.item_id) ?? []), { repository: c.repository, sha: k.full, at: k.at, release: k.release }]);
+        if (k.full && k.at && !k.refused) proofs.set(a.item_id, [...(proofs.get(a.item_id) ?? []), { repository: c.repository, sha: k.full, at: k.at, release: k.release, branches: k.branches, deployed: k.deployed }]);
         else {
           const who = a.asked_by ? (await maybe<{ email: string | null }>(ctx.db, 'select email from users where id = $1', [a.asked_by]))?.email : null;
           notes.push({ itemId: a.item_id, text: `Commit ${c.repository}@${k.sha.slice(0, 8)}${who ? `, named by ${who},` : ''} is not linked as proof: ${k.refused ?? 'the connector did not say when it landed'}.` });

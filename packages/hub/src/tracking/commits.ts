@@ -1,22 +1,26 @@
 /**
- * A commit names its item (VAN-3026). The git connector reads each
- * commit's `Work:` trailers; when its batch lands, every commit that names
- * an item is linked to it as proof, once, by a `linked` event the hub
- * makes. A key no item has is answered as a warning for the connector's
- * run, never guessed. The items linked, and what names them as proof or
+ * A commit names its item (VAN-3026), in any common style (VAN-3059): the
+ * git connector reads every key a commit, its branch, or its pull request
+ * names, and the keys it says are done. When its batch lands, every commit
+ * that names an item is linked to it as proof, once, by a `linked` event
+ * the hub makes. Only a key whose prefix is a kind the organization has
+ * counts; one of a known kind that no item has is answered as a warning for
+ * the connector's run, never guessed. A commit that says an item is done
+ * moves it, once, to the state its report done move leads to. The items linked, and what names them as proof or
  * holds them as parts, are worked out again in the same transaction, and
  * the people each move names are told once it commits.
  */
 import type { Changes } from '@vantage/connectors';
 import { maybe } from '../db/db.ts';
-import { membersOf, namedBy } from './gate.ts';
-import type { KindRow } from './kinds.ts';
+import { attests, membersOf, namedBy } from './gate.ts';
+import { classOf, type KindRow } from './kinds.ts';
 import { append, HUB, lockFeed, stateById } from './store.ts';
 import type { ItemState } from './state.ts';
 import type { AppContext } from '../context.ts';
 import type { Appended } from './notify-items.ts';
-import { commitPrefix, commitTarget, releaseTarget, type CommitProof } from './commit-target.ts';
+import { carrierTarget, commitPrefix, commitTarget, releaseTarget, type CommitProof } from './commit-target.ts';
 import { dependents, rework, tellReworked } from './worked.ts';
+import { hasDeliveryPath } from './delivery.ts';
 
 export interface CommitLinks {
   /** One line per link made: the item and the commit. */
@@ -29,19 +33,25 @@ export interface CommitLinks {
 
 export async function linkCommits(ctx: AppContext, orgId: string, changes: readonly Changes[], observed: string): Promise<CommitLinks> {
   const wanted = new Map<string, CommitProof[]>();
+  const closing = new Set<string>();
   for (const c of changes) {
     for (const commit of c.commits) {
       for (const key of commit.work ?? []) {
         const list = wanted.get(key) ?? [];
-        if (!list.some((x) => x.repository === c.repository && x.sha === commit.sha)) list.push({ repository: c.repository, sha: commit.sha, at: commit.at ?? observed, release: commit.release });
+        if (!list.some((x) => x.repository === c.repository && x.sha === commit.sha)) list.push({ repository: c.repository, sha: commit.sha, at: commit.at ?? observed, release: commit.release, branches: commit.branches, deployed: commit.deployed });
         wanted.set(key, list);
       }
+      for (const key of commit.closes ?? []) closing.add(`${key}|${c.repository}@${commit.sha}`);
     }
   }
   if (!wanted.size) return { linked: [], unknown: [], moved: [] };
+  // A key counts only when its prefix is a kind the organization has: SHA-256 and UTF-8 name nothing.
+  const prefixes = new Set((await ctx.db.query<{ prefix: string }>('select prefix from item_kinds where org_id = $1', [orgId])).map((r) => r.prefix));
+  for (const key of [...wanted.keys()]) if (!prefixes.has(key.slice(0, key.lastIndexOf('-')))) wanted.delete(key);
+  if (!wanted.size) return { linked: [], unknown: [], moved: [] };
   const found = new Map((await ctx.db.query<{ id: string; key: string }>('select id, key from items where org_id = $1 and key = any($2::text[])', [orgId, [...wanted.keys()]])).map((r) => [r.key, r.id]));
   const unknown = [...wanted].filter(([key]) => !found.has(key)).flatMap(([key, list]) => list.map((c) => `commit ${c.repository}@${c.sha.slice(0, 8)} names ${key}, which no item has`));
-  const proofs = new Map([...found].map(([key, id]) => [id, wanted.get(key)!]));
+  const proofs = new Map([...found].map(([key, id]) => [id, wanted.get(key)!.map((c) => (closing.has(`${key}|${c.repository}@${c.sha}`) ? { ...c, closes: true } : c))]));
   const out = await proveItems(ctx, orgId, proofs);
   return { ...out, unknown };
 }
@@ -80,6 +90,26 @@ export async function proveItems(ctx: AppContext, orgId: string, proofs: Readonl
           s = await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'linked', rel: 'proof', target: commitTarget(c) }, actor: HUB, key: undefined, answer: line, named });
           linked.push(line);
           if (!touched.includes(id)) touched.push(id);
+          // A commit that says the item is done submits it, once, when it is first linked (VAN-3059).
+          const done = c.closes ? kind.definition.moves.find((m) => m.from === s!.state && attests(kind.definition, m)) : undefined;
+          if (done) {
+            const before = s;
+            const data = { type: 'moved', from: s.state, to: done.to, class: classOf(kind.definition, done.to)!, note: `done, as commit ${c.repository}@${c.sha.slice(0, 8)} says`, proven: new Date(c.at).toISOString(), submits: { userId: null, agentId: null } } as const;
+            s = await append(tx, { orgId, itemId: s.id, before: s, data, actor: HUB, key: undefined, answer: `${s.key} moved ${s.state} → ${done.to} by a closing commit`, named });
+            told.push({ before, after: s, data, actor: HUB });
+          }
+        }
+        // For a kind that draws a delivery path, the branches and deployments that carry the commit are proof too (VAN-3059), each linked once.
+        const path = hasDeliveryPath(kind.definition);
+        for (const [kindOf, list] of [['branch', path ? (c.branches ?? []) : []], ['deployed', path ? (c.deployed ?? []).map((d) => ({ name: d.environment, at: d.at })) : []]] as const) {
+          for (const b of list) {
+            const target = carrierTarget(kindOf, { repository: c.repository, name: b.name, at: b.at, sha: c.sha });
+            if (s.links.some((l) => l.rel === 'proof' && l.target === target)) continue;
+            const line = `${s.key} has ${kindOf === 'branch' ? `branch ${b.name}` : `a deployment to ${b.name}`} as proof, carrying ${c.sha.slice(0, 8)}`;
+            s = await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'linked', rel: 'proof', target }, actor: HUB, key: undefined, answer: line, named });
+            linked.push(line);
+            if (!touched.includes(id)) touched.push(id);
+          }
         }
         // The release that carried the commit is proof too (VAN-3057), linked once, when it is known.
         if (!c.release) continue;

@@ -22,7 +22,7 @@ let released = false;
 const forge: FetchLike = async (input) => {
   const url = String(input);
   const json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status, headers: { 'content-type': 'application/json' } });
-  const commit = /repository\/commits\/([0-9a-f]+)(\/[a-z]+)?/.exec(url);
+  const commit = /repository\/commits\/([0-9a-f]+)(\/[a-z_]+)?/.exec(url);
   if (url.endsWith('projects/acme%2Fplatform%2Fshop')) return json({ default_branch: 'main' });
   if (url.includes('repository/tags?')) return json(released ? [{ name: 'v1.0.0', commit: { id: OLD } }] : []);
   if (url.includes('repository/commits?ref_name=main')) return json([{ id: OLD, message: 'feat: the old work', committed_date: '2025-06-01T10:00:00.000+00:00' }]);
@@ -31,6 +31,7 @@ const forge: FetchLike = async (input) => {
     if (commit[2] === '/refs' && url.includes('type=tag')) return json(released && full === OLD ? [{ type: 'tag', name: 'v1.0.0' }] : []);
     if (commit[2] === '/refs') return json(full === OLD ? [{ type: 'branch', name: 'main' }] : [{ type: 'branch', name: 'spike' }]);
     if (commit[2] === '/diff') return json([]);
+    if (commit[2] === '/merge_requests') return json([]);
     return json({ id: full, message: 'a change', committed_date: full === OLD ? '2025-06-01T10:00:00.000+00:00' : '2025-07-01T10:00:00.000+00:00' });
   }
   return json({ message: '404 Commit Not Found' }, 404);

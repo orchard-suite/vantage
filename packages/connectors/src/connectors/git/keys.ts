@@ -1,0 +1,76 @@
+/**
+ * The items a commit names, in any common style (VAN-3059): a `Work:`
+ * trailer, `#SW-12`, a bare `SW-12`, a forge's closing words before a key,
+ * Jira's `SW-12 #done`, and Linear's `Part of SW-12`, read from the
+ * commit's message, the pull or merge request that brought it in, and that
+ * request's branch. A key counts only as a whole word: not inside a longer
+ * word, and not followed by `-<digit>` as a version is. In a message keys
+ * are upper case; a branch name is read in any case (`feature/sw-12-login`
+ * names SW-12). The reader knows no kinds: the hub keeps only keys whose
+ * prefix is a kind it has, so `SHA-256` costs nothing.
+ *
+ * Closing words, as each forge documents them for closing issues:
+ * GitHub's "Linking a pull request to an issue" (close, closes, closed,
+ * fix, fixes, fixed, resolve, resolves, resolved) and GitLab's default
+ * closing pattern (those, and implement, implements, implemented, and
+ * closing, fixing, resolving, implementing).
+ */
+import { WORK_KEY } from '../../batch.ts';
+
+/** What a commit names: every key, and the keys it says are done. */
+export interface NamedKeys {
+  /** Every item key named, once each, in the order first named. */
+  readonly work: string[];
+  /** The keys a closing word or a `#done` names, a subset of `work`. */
+  readonly closes: string[];
+}
+
+/** Where a commit's keys may be written. */
+export interface KeySources {
+  readonly message: string;
+  /** The pull or merge requests that brought the commit in. */
+  readonly pulls?: readonly { readonly title: string; readonly body: string; readonly branch: string }[];
+}
+
+const KEY = '[A-Z][A-Z0-9]{1,11}-\\d{1,9}';
+const CLOSING = 'close[sd]?|closing|fix(?:e[sd])?|fixing|resolve[sd]?|resolving|implement(?:s|ed|ing)?';
+// A closing word, an optional colon, then one key or a list of them joined by commas and "and".
+const LIST = `#?${KEY}(?:\\s*(?:,|\\band\\b|,\\s*and\\b)\\s*#?${KEY})*`;
+// Matched in any case so "Fixes" and "FIXES" read alike; only its upper case keys are kept after.
+const CLOSES = new RegExp(`(?<![A-Za-z0-9_])(?:${CLOSING})\\b:?\\s+(${LIST})`, 'gi');
+const DONE = new RegExp(`(${KEY})\\s+#(?:done|close[d]?|resolve[d]?|fix(?:ed)?)\\b`, 'g');
+const WORD = new RegExp(`(?<![A-Za-z0-9_-])${KEY}(?![A-Za-z0-9_]|-\\d)`, 'g');
+// A branch joins words with hyphens, so a key there may follow one: `user-sw-12-login`.
+const IN_BRANCH = new RegExp(`(?<![A-Za-z0-9_])${KEY}(?![A-Za-z0-9_]|-\\d)`, 'gi');
+
+const MAX = 50;
+
+function keysIn(text: string, pattern: RegExp): string[] {
+  return [...text.matchAll(pattern)].map((m) => m[0].toUpperCase()).filter((k) => WORK_KEY.test(k));
+}
+
+/** The keys a commit names, from its message and the requests that brought it in. */
+export function namedKeys(src: KeySources): NamedKeys {
+  const work: string[] = [];
+  const closes: string[] = [];
+  const add = (list: string[], keys: readonly string[]): void => {
+    for (const k of keys) if (!list.includes(k) && list.length < MAX) list.push(k);
+  };
+  const read = (text: string): void => {
+    const t = text.replace(/\r\n/g, '\n');
+    add(work, keysIn(t, WORD));
+    for (const m of t.matchAll(CLOSES)) {
+      const keys = keysIn(m[1]!, WORD);
+      add(work, keys);
+      add(closes, keys);
+    }
+    for (const m of t.matchAll(DONE)) add(closes, [m[1]!]);
+  };
+  read(src.message);
+  for (const p of src.pulls ?? []) {
+    read(p.title);
+    read(p.body);
+    add(work, keysIn(p.branch.replace(/[/_]/g, ' '), IN_BRANCH));
+  }
+  return { work, closes: closes.filter((k) => work.includes(k)) };
+}

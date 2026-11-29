@@ -47,27 +47,37 @@ export function releasesOn(tags: readonly { name: string; sha: string }[], patte
  * costs three, and any other history a short search.
  */
 export async function firstRelease(reader: Pick<RepositoryReader, 'carries'>, releases: readonly Release[], sha: string, from = 0): Promise<Shipped | undefined> {
-  const newest = releases[releases.length - 1];
-  if (!newest || !(await reader.carries(newest.tag, sha))) return undefined;
-  // Releases are cut from the branch in order, so the ones that carry the commit are a run that ends at the newest:
-  // find where it starts. `hi` always carries it; everything below `lo` does not.
+  const r = await firstCarrier(releases, (x) => reader.carries(x.tag, sha), from);
+  return r ? { tag: r.tag, at: r.at } : undefined;
+}
+
+/**
+ * The first of `refs`, oldest first, that carries a commit, or undefined
+ * while none does. Refs cut from one branch in order carry a commit as a
+ * run that ends at the newest, so the newest is asked first (one call
+ * while none carries it), then `from`, the first worth asking about, and
+ * its neighbour; any other history is a short search.
+ */
+export async function firstCarrier<T>(refs: readonly T[], carries: (ref: T) => Promise<boolean>, from = 0): Promise<T | undefined> {
+  const newest = refs[refs.length - 1];
+  if (newest === undefined || !(await carries(newest))) return undefined;
+  // `hi` always carries it; everything below `lo` does not.
   let lo = 0;
-  let hi = releases.length - 1;
+  let hi = refs.length - 1;
   const guess = Math.max(0, Math.min(from, hi));
   if (guess < hi) {
-    if (await reader.carries(releases[guess]!.tag, sha)) hi = guess;
+    if (await carries(refs[guess]!)) hi = guess;
     else lo = guess + 1;
   }
-  // On a straight history the guess is the answer: the release before it does not carry the commit.
+  // On a straight history the guess is the answer: the ref before it does not carry the commit.
   if (hi === guess && guess > lo) {
-    if (await reader.carries(releases[guess - 1]!.tag, sha)) hi = guess - 1;
+    if (await carries(refs[guess - 1]!)) hi = guess - 1;
     else lo = guess;
   }
   while (lo < hi) {
     const mid = Math.floor((lo + hi) / 2);
-    if (await reader.carries(releases[mid]!.tag, sha)) hi = mid;
+    if (await carries(refs[mid]!)) hi = mid;
     else lo = mid + 1;
   }
-  const r = releases[lo]!;
-  return { tag: r.tag, at: r.at };
+  return refs[lo];
 }
