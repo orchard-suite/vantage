@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.33.0](https://github.com/orchard-suite/vantage/compare/v4.32.0...v4.33.0) (2026-11-29)
+
+### Features
+
+* **vantage:** send every deck to vantage by hook ([1d91eee](https://github.com/orchard-suite/vantage/commit/1d91eee612e534eaad5d43c1de4a305cb1dce2c6))
+
+### Bug Fixes
+
+* **vantage:** redraw a deck only when its slides change ([e11c525](https://github.com/orchard-suite/vantage/commit/e11c5253f5ce3855ef35919490e7d3cd23887056))
+* **vantage:** serve pictures by address, not inlined ([4da6d96](https://github.com/orchard-suite/vantage/commit/4da6d9672e05edb82001aa77e1036a7a684d0595))
+
 ## [4.32.0](https://github.com/orchard-suite/vantage/compare/v4.31.2...v4.32.0) (2026-11-29)
 
 ### Features
