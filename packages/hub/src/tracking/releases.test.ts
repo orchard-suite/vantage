@@ -57,10 +57,19 @@ describe('a release ships what was reported done', () => {
     expect(plan.stateSince).toBe('2026-11-03T09:00:00.000Z');
     expect((await findItem(t.ctx, p, 'PLAN-2')).item.state).toBe('building');
 
+
     // Flow reads the cycle from the first commit to the release.
     const logs = await flowLogs(t.ctx.db, p.orgId, new Date('2026-11-10T00:00:00Z'));
     const events = logs.find((l) => l.key === 'PLAN-1')!.events.filter((e) => e.type === 'moved');
     expect(events.at(-1)!.at).toBe('2026-11-03T09:00:00.000Z');
+
+    // A shipped item stays shipped when it is worked out again, as the nightly review and any write do.
+    const { reworkWorkspace } = await import('./worked.ts');
+    await reworkWorkspace(t.ctx, p.orgId, (await findItem(t.ctx, p, 'PLAN-1')).item.workspaceId);
+    expect((await findItem(t.ctx, p, 'PLAN-1')).item.state).toBe('shipped');
+    // A new commit that no release carries yet reopens it.
+    await push([commit('a', '2026-11-01T10:00:00Z', ['PLAN-1'], { tag: 'v1.0.0', at: '2026-11-01T12:00:00Z' }), commit('b', '2026-11-02T10:00:00Z', ['PLAN-1'], v11), commit('d', '2026-11-04T10:00:00Z', ['PLAN-1'])]);
+    expect((await findItem(t.ctx, p, 'PLAN-1')).item.state).toBe('building');
     await t.ctx.db.close();
   });
 
