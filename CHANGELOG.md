@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.32.0](https://github.com/orchard-suite/vantage/compare/v4.31.2...v4.32.0) (2026-11-29)
+
+### Features
+
+* **vantage:** lead back from a diagram to its workspace ([d427b51](https://github.com/orchard-suite/vantage/commit/d427b511a7dbb408e88d8afedf3527285767e608))
+
 ## [4.31.2](https://github.com/orchard-suite/vantage/compare/v4.31.1...v4.31.2) (2026-11-29)
 
 ### Bug Fixes
