@@ -31,6 +31,7 @@ describe('workspace page', () => {
     const thumb = async (doc: string): Promise<string> => (await t.app.request(`/w/${ws.slug}/${doc}/thumb.svg`, { headers: me.headers })).text();
     expect(await thumb('notes')).toContain('>Notes</text>');
     expect(await thumb('talk')).toContain('Hello.');
+    expect(await thumb('talk')).toContain('viewBox="0 0 1920 1080"');
     // A save keeps each form; one saved before forms were kept gets its form when it is next drawn.
     const forms = async (): Promise<string[]> => (await t.ctx.db.query<{ form: string | null }>('select form from documents order by slug')).map((r) => r.form ?? 'none');
     expect(await forms()).toEqual(['pages', 'diagram', 'deck']);

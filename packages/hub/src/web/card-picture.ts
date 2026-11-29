@@ -18,6 +18,8 @@ interface CardEntry {
   readonly cover?: string;
   /** A page's HTML. */
   readonly doc?: { readonly html: string };
+  /** Present on a deck: its stacked slides are never a card. */
+  readonly deck?: unknown;
 }
 
 /** Whether a view's entry shows what a document of this form is about. */
@@ -36,6 +38,8 @@ export async function cardPicture(ctx: AppContext, doc: DocumentRow, rows: reado
     // Renders from before entries were stored apart kept the SVG itself.
     if (row.kind !== 'view') return bytes;
     const entry = JSON.parse(new TextDecoder().decode(Bun.gunzipSync(new Uint8Array(bytes)))) as CardEntry;
+    // A deck drawn before covers were kept has only every slide stacked: never a card.
+    if (entry.deck !== undefined && entry.cover === undefined) continue;
     if (fits(doc.form, entry)) return draw(ctx, doc.id, entry);
     fallback ??= entry;
   }
