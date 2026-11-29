@@ -91,7 +91,9 @@ a set fresh, `decide` writes and migrates decision records,
 `roadmap` plans a roadmap at its level and the levels above and below, and
 `vantage-onboard` gives a repository living docs). A session hook says,
 in one line, when a repository has no `vantage.yaml` or nothing maps it
-to a hub. A repository's `vantage.yaml` names its document; the hub and
+to a hub. Another hook sends every deck to Vantage: it refuses a host's
+slide artifact and a PowerPoint skill, and names `vantage-author` instead.
+A repository's `vantage.yaml` names its document; the hub and
 workspace come from the estate's `~/.config/vantage/repos.yaml`
 (`docs/agent-guide.md`, "A repository's pointer"). Install it:
 

@@ -1426,7 +1426,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   first; a hub and workspace in `vantage.yaml` win, for an estate's own
   repositories. It keeps no records, roadmap, or diagrams of its own. The
   plugin's session-start hook offers onboarding once in every repository
-  that is not wired, and `vantage-onboard` does it; the import package
+  that is not wired, and `vantage-onboard` does it. Its pre-tool hook
+  sends every deck to Vantage, refusing a host's slide artifact and a
+  PowerPoint skill; the import package
   reads Mermaid and PlantUML for brownfield projects. VAN-5005 and
   VAN-5006.
 - A program keeps its documents, registry, and kinds in a workspace of its
