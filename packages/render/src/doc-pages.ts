@@ -7,8 +7,10 @@
  * folder: a page reads only its own document's files.
  */
 import { assetRefs, citableRef, type Diagnostic, type Model, type ResolvedProseView, type ResolvedView } from '@vantage/model';
-import { assetHref, mimeOf, type AssetSource } from './hrefs.ts';
-import { renderDoc, type DocPage } from './doc.ts';
+import { assetHref, mimeOf, type AssetSource, type DeckResources } from './hrefs.ts';
+import { renderDoc, type DocAway, type DocPage } from './doc.ts';
+import { awayBox, awayHref, awayPicture, awayView, type AwaySource } from './away.ts';
+import type { ThemeName } from './theme.ts';
 import { docCoverage } from './doc-coverage.ts';
 import { deckFiles } from './deck/deck.ts';
 import type { Json } from './picture.ts';
@@ -30,16 +32,38 @@ export function docFileRef(view: ResolvedProseView, path: string): string {
   return view.dir !== undefined ? `${view.dir.replace(/\/$/, '')}/${path}` : path;
 }
 
-/** A doc view's page. With `draw`, its attached pictures are inlined from `assets` as data URLs, so the page stands alone. */
-export function docPage(view: DocView, assets: AssetSource | undefined, draw = false): DocPage | undefined {
+/** A doc view's page. With `draw`, its attached pictures are drawn from `assets`, and what it names in other documents from `away`. */
+export function docPage(view: DocView, assets: AssetSource | undefined, draw = false, away?: DocAway): DocPage | undefined {
   const text = docText(view, assets);
   if (text === undefined) return undefined;
-  return renderDoc(view.id, text, draw ? (path) => assetHref(docFileRef(view, path), assets) : undefined);
+  return renderDoc(view.id, text, draw ? (path) => assetHref(docFileRef(view, path), assets) : undefined, away);
+}
+
+/** The headings of another document's page, to check a link to one. */
+function awayHeadings(away: AwaySource, document: string, id: string): readonly { id: string }[] | undefined {
+  const v = awayView(away, document, id);
+  return v?.kind === 'doc' ? docPage(v, away.resources(document).assets)?.headings : undefined;
+}
+
+/** What a page draws its references into the workspace's other documents from (VAN-3040). */
+export function docAway(away: AwaySource, theme: ThemeName): DocAway {
+  return {
+    box: (document, id) => awayBox(away, document, id),
+    link(document, l) {
+      const model = away.model(document);
+      if (!model || !awayView(away, document, l.view)) return undefined;
+      if (l.kind === 'node' && l.target !== undefined && !model.nodes.has(l.target)) return undefined;
+      if (l.kind === 'anchor' && l.target !== undefined && !awayHeadings(away, document, l.view)?.some((h) => h.id === l.target)) return undefined;
+      return awayHref(document, l.view, l.target);
+    },
+    figure: (document, id) => awayPicture(away, document, id, theme)?.svg,
+  };
 }
 
 /** What a doc view's bundle entry carries beside the fields every view has. */
-export function docEntry(view: DocView, assets: AssetSource | undefined): Json {
-  const page = docPage(view, assets, true);
+export function docEntry(view: DocView, res: { readonly assets?: AssetSource | undefined; readonly away?: AwaySource | undefined; readonly theme?: ThemeName }): Json {
+  const assets = res.assets;
+  const page = docPage(view, assets, true, res.away ? docAway(res.away, res.theme ?? 'light') : undefined);
   return {
     doc: { html: page?.html ?? '', headings: page?.headings ?? [], nodes: page?.nodes ?? [], figures: page?.figures ?? [], decisions: page?.decisions ?? [] },
     ...(view.beside !== undefined ? { beside: view.beside } : {}),
@@ -70,8 +94,33 @@ export function documentFiles(model: Model, assets: AssetSource | undefined): st
   return [...refs].sort();
 }
 
-/** Boxes, views, headings, and files the pages point at that do not exist, picture paths that leave the document, and how well the pages cover the model. */
-export function docDiagnostics(model: Model, assets: AssetSource | undefined): Diagnostic[] {
+/** What a page names in another document that is not there; nothing when no source says what the workspace holds. */
+function awayMissing(page: DocPage, away: AwaySource | undefined): string[] {
+  if (!away) return [];
+  const out: string[] = [];
+  for (const m of page.away) {
+    const model = away.model(m.document);
+    if (!model) {
+      out.push(`document ${m.document} (no document of this workspace has that slug)`);
+      continue;
+    }
+    const at = `${m.document}>`;
+    if (m.kind === 'box') {
+      if (!model.nodes.has(m.id)) out.push(`box ${at}${m.id}`);
+      continue;
+    }
+    const view = awayView(away, m.document, m.id);
+    if (!view) out.push(`view ${at}${m.id}`);
+    else if (m.kind === 'figure' && (view.kind === 'doc' || view.kind === 'deck' || view.kind === 'roadmap')) out.push(`view ${at}${m.id} as a figure`);
+    else if (m.targetKind === 'node' && m.target !== undefined && !model.nodes.has(m.target)) out.push(`box ${m.target} in view ${at}${m.id}`);
+    else if (m.targetKind === 'anchor' && m.target !== undefined && !awayHeadings(away, m.document, m.id)?.some((h) => h.id === m.target)) out.push(`heading ${m.target} of ${at}${m.id}`);
+  }
+  return out;
+}
+
+/** Boxes, views, headings, and files the pages point at that do not exist, here or in another document of the workspace, picture paths that leave the document, and how well the pages cover the model. */
+export function docDiagnostics(model: Model, res: { readonly assets?: AssetSource | undefined; readonly away?: AwaySource | undefined }): Diagnostic[] {
+  const assets = res.assets;
   const pages = docPages(model, assets);
   const kinds = new Map(model.views.map((v) => [v.id, v.kind]));
   const out: Diagnostic[] = [];
@@ -101,9 +150,10 @@ export function docDiagnostics(model: Model, assets: AssetSource | undefined): D
       else if (l.kind === 'node' && l.target !== undefined && !model.nodes.has(l.target)) found.push(`box ${l.target} in view ${l.view}`);
       else if (l.kind === 'anchor' && l.target !== undefined && !pages.get(l.view)?.headings.some((h) => h.id === l.target)) found.push(`heading ${l.target} of ${l.view}`);
     }
+    found.push(...awayMissing(page, res.away));
     if (!found.length) continue;
     const listed = found.slice(0, LISTED).join(', ') + (found.length > LISTED ? ` and ${found.length - LISTED} more` : '');
-    out.push({ severity: 'error', code: 'doc-unknown-target', message: `page ${id} points at what does not exist: ${listed}`, hint: 'Name a node id, a view id, a heading anchor, or an attached file that exists, or remove the reference' });
+    out.push({ severity: 'error', code: 'doc-unknown-target', message: `page ${id} points at what does not exist: ${listed}`, hint: 'Name a node id, a view id, a heading anchor, or an attached file that exists, here or as document>id in another document of the workspace, or remove the reference' });
   }
   return [...out, ...docCoverage(model, pages)];
 }

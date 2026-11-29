@@ -489,6 +489,30 @@ In the Markdown:
 | `[above](#arrive)` | link a heading of this page |
 | `## The shopper arrives {#arrive}` | give a heading its anchor; without one it takes a slug of its words |
 | `[[decision:SHOP-2001]]` or `[why](decision:SHOP-2001)` | cite a decision record; on a hub it links to the record |
+| `[[map>orders-api]]`, `[words](view:map>requests)`, `![caption](view:map>requests)` | name a box, link a view or heading, or embed a view of another document of the same workspace: its slug, then `>`, then what you would write in that document |
+
+### Pages and decks across documents
+
+A page or a deck reaches every document of its own workspace, never
+another workspace. Put the other document's slug and `>` in front of any
+reference: `[[map>catalog]]`, `[the seam](view:map>seam)`,
+`[the box on it](view:map>seam/catalog)`, `[a rule](view:map>rules#R-0019)`,
+and `![The seam](view:map>seam)` to embed its picture. A reference with no
+`>` is the page's own document.
+
+- The save checks each one against the other document's head and refuses
+  one that points at nothing, as it does inside a document.
+- A save of the other document that takes a box, a view, or a heading
+  away still saves. Its answer names each page elsewhere that now points
+  at nothing; fix those pages next. The page shows the reference as
+  broken until then.
+- A page that names another document draws again when that document
+  changes what it reads: a box's name, a view's picture.
+- The outline of a document says what it `links to` and what it is
+  `linked from`.
+
+So a page or a deck does not have to live in the diagram it talks about.
+Where each one goes is in guide#where-a-page-or-deck-lives.
 
 Rules that make a page good:
 
@@ -695,7 +719,9 @@ Rules that make a deck good:
 - One idea per slide. A slide that needs more is two slides.
 - Put a diagram on a slide by embedding the view. Never draw one with
   bullets or a table: the view stays true when the model changes.
-- Name boxes with `[[id]]`; a slide shows the box's name.
+- Name boxes with `[[id]]`; a slide shows the box's name. A deck of its
+  own document names the diagram's boxes and embeds its views with the
+  diagram's slug in front: `[[map>catalog]]`, `![](view:map>seam)`.
 - Speaker notes carry what you would say. The slide carries what the room
   must read.
 

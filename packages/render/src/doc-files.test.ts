@@ -7,12 +7,12 @@ import { renderDoc } from './doc.ts';
 import { docDiagnostics, docEntry, documentFiles } from './doc-pages.ts';
 import { FileAssetSource, resourceDiagnostics } from './assets.ts';
 import { MapIconSource } from './icons/source.ts';
-import { MapAssetSource } from './hrefs.ts';
+import { MapAssetSource, type AssetSource } from './hrefs.ts';
 import { buildBundle } from './bundle.ts';
 import { standaloneHtml } from './html.ts';
 
 /** What the page checks find wrong; coverage notes are tested on their own. */
-const problems = (...args: Parameters<typeof docDiagnostics>) => docDiagnostics(...args).filter((d) => d.severity !== 'info');
+const problems = (model: Parameters<typeof docDiagnostics>[0], assets: AssetSource) => docDiagnostics(model, { assets }).filter((d) => d.severity !== 'info');
 
 const YAML = `title: Runbook
 nodes:
@@ -52,14 +52,14 @@ describe('pictures attached to a page', () => {
   });
 
   test('the viewer entry draws an attached picture from the document, as a data URL', () => {
-    const entry = docEntry(guide(model()), files(PAGE)) as { doc: { html: string } };
+    const entry = docEntry(guide(model()), { assets: files(PAGE) }) as { doc: { html: string } };
     expect(entry.doc.html).toContain('<img class="v-file" src="data:image/png;base64,');
     expect(entry.doc.html).toContain('alt="The sign-in screen"');
     expect(entry.doc.html).toContain('data-file="assets/screen.png"');
   });
 
   test('an attached picture that is not there draws as missing', () => {
-    const entry = docEntry(guide(model()), files(PAGE, {})) as { doc: { html: string } };
+    const entry = docEntry(guide(model()), { assets: files(PAGE, {}) }) as { doc: { html: string } };
     expect(entry.doc.html).not.toContain('<img');
     expect(entry.doc.html).toContain('<span class="v-fig-missing">The sign-in screen</span>');
   });
@@ -105,7 +105,7 @@ describe('pictures attached to a page', () => {
     const m = loadModelFromFile(join(dir, 'runbook.vantage.yaml')).model!;
     const assets = new FileAssetSource();
     expect(problems(m, assets)).toEqual([]);
-    expect((docEntry(guide(m), assets) as { doc: { html: string } }).doc.html).toContain('src="data:image/png;base64,');
+    expect((docEntry(guide(m), { assets: assets }) as { doc: { html: string } }).doc.html).toContain('src="data:image/png;base64,');
     expect(documentFiles(m, assets)).toContain(join(dir, 'assets', 'screen.png'));
   });
 });

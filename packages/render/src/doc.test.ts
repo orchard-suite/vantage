@@ -2,11 +2,11 @@ import { describe, expect, test } from 'bun:test';
 import { loadModelFromText } from '@vantage/model';
 import { renderDoc } from './doc.ts';
 import { docDiagnostics, docEntry } from './doc-pages.ts';
-import { MapAssetSource } from './hrefs.ts';
+import { MapAssetSource, type AssetSource } from './hrefs.ts';
 import { bundleOf } from './bundle.ts';
 
 /** What the page checks find wrong; coverage notes are tested on their own. */
-const problems = (...args: Parameters<typeof docDiagnostics>) => docDiagnostics(...args).filter((d) => d.severity !== 'info');
+const problems = (model: Parameters<typeof docDiagnostics>[0], assets: AssetSource) => docDiagnostics(model, { assets }).filter((d) => d.severity !== 'info');
 
 const YAML = `title: Shop
 nodes:
@@ -83,7 +83,7 @@ describe('doc pages', () => {
     const model = loadModelFromText(YAML).model!;
     const guide = model.views.find((v) => v.id === 'guide')!;
     if (guide.kind !== 'doc') throw new Error('expected a doc view');
-    const entry = docEntry(guide, files('Hello [[web-app]].')) as { doc: { html: string; nodes: string[] }; beside: string };
+    const entry = docEntry(guide, { assets: files('Hello [[web-app]].') }) as { doc: { html: string; nodes: string[] }; beside: string };
     expect(entry.beside).toBe('requests');
     expect(entry.doc.nodes).toEqual(['web-app']);
     expect(entry.doc.html).toContain('Hello');

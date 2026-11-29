@@ -36,6 +36,7 @@ import { EXCEPTIONS } from '../standards/exceptions.ts';
 import { askException, rewriteException } from '../standards/exception-write.ts';
 import { writeStanding } from '../tracking/standing-text.ts';
 import { DELEGATIONS } from '../tracking/standing.ts';
+import { describeBroken } from '../documents/links.ts';
 
 export interface ChangeResult {
   /** The thing as the hub names it now; a new record's is the citation it was given. */
@@ -99,7 +100,7 @@ async function commitDocument(ctx: AppContext, p: Principal, w: DocumentWork, as
   });
   const address = `${ws.slug}/${r.document.slug}`;
   if (r.status === 'conflict') return { address, status: 'conflict', version: r.head.id, message: `conflict${r.path ? ` in page ${r.path}` : ''}: ${r.conflicts} region(s) changed on both sides; the head is ${r.head.id}. Read it again and patch the text as it stands`, preview: r.preview, ...(r.path ? { path: r.path } : {}) };
-  const moved = r.moved.length ? ` These records moved; cite them as they are now: ${r.moved.map((m) => `${m.cited} is ${m.ref}`).join(', ')}.` : '';
+  const moved = (r.moved.length ? ` These records moved; cite them as they are now: ${r.moved.map((m) => `${m.cited} is ${m.ref}`).join(', ')}.` : '') + (r.broken.length ? ` Warning: pages in other documents now name what this save took away; fix them: ${r.broken.slice(0, 12).map(describeBroken).join('; ')}${r.broken.length > 12 ? `; and ${r.broken.length - 12} more` : ''}.` : '');
   if (r.status === 'unchanged') return { address, status: 'unchanged', version: r.version.id, link: documentLink(ctx, ws.slug, r.document.slug), message: `unchanged: ${address} is still version ${r.version.id}.${moved}` };
   return { address, status: at ? 'saved' : 'created', version: r.version.id, link: documentLink(ctx, ws.slug, r.document.slug), message: `saved ${address} version ${r.version.id}${r.merged ? ' (merged with a change made since you read it)' : ''}. ${documentLink(ctx, ws.slug, r.document.slug)}${moved}` };
 }

@@ -8,6 +8,7 @@
 import { stylesFor } from './styles.ts';
 import { deckDataFor, type DeckDataRead } from './deck-data.ts';
 import { htmlSlidesFor } from './html-slides.ts';
+import { awayInputs } from './away.ts';
 import { ARTIFACT_DIR, isDocumentPath, type Model } from '@vantage/model';
 import { LayeredIconSource, MapAssetSource, fileTypeOf, modelResources, type Resources } from '@vantage/render';
 import { defaultIcons } from '@vantage/server';
@@ -125,17 +126,20 @@ export async function hubResources(ctx: AppContext, model: Model, scope: { orgId
 }
 
 /** What a render thread draws a version's icons and pictures from: its files, the workspace pack, and, given the version's text, the styles its decks draw in and the rows their blocks read, now or as kept. */
-export async function resourceInputs(ctx: AppContext, scope: { orgId: string; workspaceId: string; attachments: readonly Attachment[]; yaml?: string; read?: DeckDataRead }): Promise<ResourceData> {
-  const files = await filesToDraw(ctx, scope.orgId, scope.attachments);
+export async function resourceInputs(ctx: AppContext, scope: { orgId: string; workspaceId: string; attachments: readonly Attachment[]; yaml?: string; read?: DeckDataRead; self?: string | undefined; files?: Readonly<Record<string, Uint8Array>> }): Promise<ResourceData> {
+  const files = { ...(await filesToDraw(ctx, scope.orgId, scope.attachments)), ...(scope.files ?? {}) };
   const pack = await workspaceIconMap(ctx, scope.orgId, scope.workspaceId);
   // A page belongs to its own doc view, so it stays out of the key every picture shares: a page edit redraws no picture.
   const drawn = drawnFrom(scope.attachments).filter((a) => !/\.md$/i.test(a.path));
   const key = `${drawn.map((a) => `${a.path}=${a.hash}`).join(',')}|${pack.key}`;
+  // The other documents of the workspace its pages and decks name (VAN-3040); each view's digest reads what it takes from them.
+  const others = scope.yaml !== undefined ? await awayInputs(ctx, { orgId: scope.orgId, workspaceId: scope.workspaceId, self: scope.self, yaml: scope.yaml, files }) : {};
+  const away = { ...(Object.keys(others).length ? { others } : {}), ...(scope.self !== undefined ? { self: scope.self } : {}) };
   const slug = scope.yaml !== undefined && /kind:\s*deck/.test(scope.yaml) ? (await ctx.db.query<{ slug: string }>('select slug from workspaces where id = $1', [scope.workspaceId]))[0]?.slug : undefined;
-  if (slug === undefined) return { files, icons: pack.icons, key };
+  if (slug === undefined) return { files, icons: pack.icons, key, ...away };
   const styles = await stylesFor(ctx, scope.orgId, slug, scope.yaml!);
   // A deck's rows change its own slides only; the view's digest reads them, not the key every picture shares.
   const data = await deckDataFor(ctx, scope, scope.yaml!, scope.read ?? 'kept');
   const slides = await htmlSlidesFor(ctx, scope.yaml!, files, scope.read ?? 'kept');
-  return { files, icons: pack.icons, key: `${key}|${styles.key}`, styles: styles.styles, ...(styles.defaultStyle !== undefined ? { defaultStyle: styles.defaultStyle } : {}), ...(Object.keys(data).length ? { data } : {}), ...(Object.keys(slides).length ? { slides } : {}) };
+  return { files, icons: pack.icons, key: `${key}|${styles.key}`, ...away, styles: styles.styles, ...(styles.defaultStyle !== undefined ? { defaultStyle: styles.defaultStyle } : {}), ...(Object.keys(data).length ? { data } : {}), ...(Object.keys(slides).length ? { slides } : {}) };
 }

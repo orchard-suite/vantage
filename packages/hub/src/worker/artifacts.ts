@@ -25,6 +25,7 @@ import { documentById, type DocumentRow, type RenderedKind, type VersionRow } fr
 import { observedModel, workspaceConnectors } from '../sources/repo.ts';
 import { resourceInputs } from '../documents/assets.ts';
 import { fileAddresses } from '../documents/files.ts';
+import type { ResourceData } from '../render/resources.ts';
 import { shellBundle, type CachedView, type RangeView } from '../render/document-task.ts';
 import { drawDocument, poolRunner, type DrawResult } from './draw.ts';
 import type { Lane } from '../render/pool.ts';
@@ -122,10 +123,19 @@ export async function observedForDocument(ctx: AppContext, doc: DocumentRow, ver
  */
 export async function renderInput(ctx: AppContext, doc: DocumentRow, version: VersionRow, opts: { forReaders?: boolean } = {}) {
   const observed = await observedForDocument(ctx, doc, version);
-  const read = await resourceInputs(ctx, { orgId: version.org_id, workspaceId: doc.workspace_id, attachments: version.attachments, yaml: version.yaml, read: 'live' });
-  const resources = opts.forReaders ? { ...read, addresses: await fileAddresses(ctx, { orgId: version.org_id, documentId: doc.id, attachments: version.attachments, yaml: version.yaml, files: read.files }) } : read;
+  const read = await resourceInputs(ctx, { orgId: version.org_id, workspaceId: doc.workspace_id, attachments: version.attachments, yaml: version.yaml, read: 'live', self: doc.slug });
+  const resources = opts.forReaders ? await addressed(ctx, doc.id, version, read) : read;
   const thresholdDays = await freshnessDays(ctx, doc.workspace_id);
   return { observed, input: { yaml: version.yaml, imports: version.imports, hash: version.hash, observed: observed.model, resources, thresholdDays, now: new Date().toISOString() } };
+}
+
+/** A render's resources with every picture named by address, its own and those of the documents its pages name, each recorded under this document (VAN-3039). */
+async function addressed(ctx: AppContext, documentId: string, version: VersionRow, read: ResourceData): Promise<ResourceData> {
+  const addresses = await fileAddresses(ctx, { orgId: version.org_id, documentId, attachments: version.attachments, yaml: version.yaml, files: read.files });
+  if (!read.others) return { ...read, addresses };
+  const others: Record<string, NonNullable<ResourceData['others']>[string]> = {};
+  for (const [slug, d] of Object.entries(read.others)) others[slug] = { ...d, addresses: await fileAddresses(ctx, { orgId: version.org_id, documentId, attachments: d.attachments, yaml: d.yaml, files: d.files }) };
+  return { ...read, addresses, others };
 }
 
 interface Written {

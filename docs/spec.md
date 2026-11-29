@@ -171,6 +171,18 @@ also reads how well the pages cover the model and answers notes no save
 refuses: a section that types a fact a box carries, a section of prose that
 names no box and shows no view, and boxes no page names.
 
+A page or a deck names a box, links a view or a heading, or embeds a view
+of any document of its own workspace, never another, with that document's
+slug and `>` in front (`[[map>catalog]]`, `view:map>seam`) (VAN-3040). A
+save checks each against that document's head and refuses one that points
+at nothing, and writes what its head names into a link index. A save of
+the document named that takes a box, a view, or a heading away saves, and
+answers the pages elsewhere that now point at nothing (`brokenLinks`);
+those pages show the reference as broken. It queues a draw of every
+document that names it, and each view's digest reads what it takes from
+the other document, so only the pages and slides that changed draw again.
+A document's outline lists what it links to and what it is linked from.
+
 Required additions:
 
 - **Provenance.** Every node, relation, and fact may carry `source`,

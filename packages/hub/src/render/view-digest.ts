@@ -17,7 +17,7 @@
 import { createHash } from 'node:crypto';
 import { computeVisible, reparented, type Anchors } from '@vantage/layout';
 import { ancestorsOf, descendantsOf, type Model, type ModelNode, type ResolvedView } from '@vantage/model';
-import { freshnessOf, parseDeck } from '@vantage/render';
+import { awayBox, docAway, freshnessOf, parseDeck, renderDoc, splitAway, type AwayMention, type AwaySource } from '@vantage/render';
 
 export interface DigestContext {
   /** Renderer version, theme, resources key, and threshold: what every view shares. */
@@ -32,6 +32,8 @@ export interface DigestContext {
   readonly data?: Readonly<Record<string, unknown>>;
   /** The pictures drawn of the document's HTML slides, by path. */
   readonly slides?: Readonly<Record<string, Uint8Array>>;
+  /** The other documents of the workspace, and a key that changes with each one's files (VAN-3040). */
+  readonly away?: { readonly source: AwaySource; key(document: string): string };
 }
 
 /** One render's digests: each node and relation is written out once, however many views read it. */
@@ -65,11 +67,15 @@ export class ViewDigests {
       case 'flow':
       case 'timeline':
         return h.update(this.named(view)).digest('hex');
-      case 'doc':
+      case 'doc': {
         // A page's HTML names boxes and views by id and the viewer fills them in, so it reads its own Markdown; its pictures change `shared`.
         h.update(JSON.stringify(view));
+        const text = view.text !== undefined ? view.text : view.file !== undefined ? this.ctx.file?.(view.file) : undefined;
         if (view.file !== undefined) h.update(this.ctx.file?.(view.file) ?? 'missing');
+        // What it draws from other documents is in its HTML, so it reads those too.
+        if (text !== undefined && this.ctx.away) h.update(this.away(renderDoc(view.id, typeof text === 'string' ? text : new TextDecoder().decode(text)).away));
         return h.digest('hex');
+      }
       case 'deck': {
         // A slide draws the views it embeds and the names of the boxes it names, so a deck reads those, its Markdown, and the rows its blocks read (VAN-3039).
         h.update(JSON.stringify([view, this.model.theme ?? null]));
@@ -77,11 +83,22 @@ export class ViewDigests {
         h.update(text ?? 'missing');
         if (text !== undefined) {
           const parsed = parseDeck(typeof text === 'string' ? text : new TextDecoder().decode(text), (id) => this.model.nodes.get(id)?.name);
-          for (const id of [...new Set(parsed.nodes)].sort()) h.update(JSON.stringify(['box', id, this.model.nodes.get(id)?.name ?? null]));
+          const mentions: AwayMention[] = [];
+          for (const id of [...new Set(parsed.nodes)].sort()) {
+            const away = splitAway(id);
+            if (away) mentions.push({ document: away.document, kind: 'box', id: away.ref });
+            else h.update(JSON.stringify(['box', id, this.model.nodes.get(id)?.name ?? null]));
+          }
           for (const id of [...new Set(parsed.figures)].sort()) {
+            const away = splitAway(id);
+            if (away) {
+              mentions.push({ document: away.document, kind: 'figure', id: away.ref });
+              continue;
+            }
             const inner = this.model.views.find((v) => v.id === id);
             h.update(inner && inner.kind !== 'deck' && inner.kind !== 'doc' ? this.digest(inner, undefined) : `missing:${id}`);
           }
+          if (this.ctx.away) h.update(this.away(mentions));
         }
         for (const [k, rows] of Object.entries(this.ctx.data ?? {})) if (k.startsWith(`${view.id}/`)) h.update(k).update(JSON.stringify(rows));
         for (const d of Object.values(view.data ?? {})) if ('file' in d) h.update(this.ctx.file?.(d.file) ?? 'missing');
@@ -114,6 +131,21 @@ export class ViewDigests {
     const seen = new Set<string>();
     for (const id of ids) if (drawn.has(id)) for (const r of byNode.get(id) ?? []) if (!seen.has(r)) (seen.add(r), h.update(r));
     return h.digest('hex');
+  }
+
+  /** What a page or a deck reads of other documents: each box's name and description, each link's target, each embedded view's own digest and files. */
+  private away(mentions: readonly AwayMention[]): string {
+    const away = this.ctx.away!;
+    const links = docAway(away.source, 'light');
+    const parts = mentions.map((m) => {
+      if (m.kind === 'box') return ['box', m.document, m.id, awayBox(away.source, m.document, m.id) ?? null];
+      if (m.kind === 'link') return ['link', m.document, m.id, m.target ?? null, links.link(m.document, { view: m.id, ...(m.target !== undefined ? { target: m.target } : {}), ...(m.targetKind !== undefined ? { kind: m.targetKind } : {}) }) ?? null];
+      const model = away.source.model(m.document);
+      const view = model?.views.find((v) => v.id === m.id);
+      const inner = model && view && view.kind !== 'doc' && view.kind !== 'deck' ? new ViewDigests(model, { shared: this.ctx.shared, document: '', thresholdDays: this.ctx.thresholdDays, now: this.ctx.now }).digest(view, undefined) : null;
+      return ['figure', m.document, m.id, inner, away.key(m.document)];
+    });
+    return JSON.stringify(parts);
   }
 
   /** Where a node the view does not draw sits in the tree: all the picture takes from it. */

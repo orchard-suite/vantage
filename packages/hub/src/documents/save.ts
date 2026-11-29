@@ -24,6 +24,7 @@ import { DOC_CHANNEL_PREFIX } from '../worker/artifacts.ts';
 import { keptAttachments, overlayAttachments, type Attachment } from './assets.ts';
 import type { FileMerge } from './pages.ts';
 import { indexDocument, movedCitationsOf, type MovedCitation } from '../decisions/citations.ts';
+import { brokenLinks, indexLinks, linkingDocuments, type BrokenLink } from './links.ts';
 import { registerKind } from '../tracking/register.ts';
 import { rebuildStandards } from '../standards/publish.ts';
 import { checkDocument, refuseErrors } from './check.ts';
@@ -56,8 +57,8 @@ export interface SaveInput {
 }
 
 export type SaveResult =
-  | { status: 'saved'; document: DocumentRow; version: VersionRow; merged: boolean; /** Decision citations that name a record by a number it held before it moved. */ moved: readonly MovedCitation[] }
-  | { status: 'unchanged'; document: DocumentRow; version: VersionRow; moved: readonly MovedCitation[] }
+  | { status: 'saved'; document: DocumentRow; version: VersionRow; merged: boolean; /** Decision citations that name a record by a number it held before it moved. */ moved: readonly MovedCitation[]; /** Pages in other documents that name what this save took away (VAN-3040). */ broken: readonly BrokenLink[] }
+  | { status: 'unchanged'; document: DocumentRow; version: VersionRow; moved: readonly MovedCitation[]; broken: readonly BrokenLink[] }
   | { status: 'conflict'; document: DocumentRow; head: VersionRow; diff: string; preview: string; conflicts: number; /** The page in conflict; absent when it is the YAML. */ path?: string };
 
 /** Saves one version, or refuses with 422 and every error when the version it would write has any; nothing is saved then. */
@@ -127,7 +128,7 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     }
     const offered = overlayAttachments(head?.attachments ?? [], files.attachments);
     // The text as it would be stored, after any merge, checked and read once on a render thread: a version with errors is never written, whichever way it came. Its reads go through this transaction.
-    const scope = { orgId: input.orgId, workspaceId: input.workspaceId, attachments: offered };
+    const scope = { orgId: input.orgId, workspaceId: input.workspaceId, attachments: offered, self: doc?.slug };
     const checked = await checkDocument({ ...ctx, db: tx }, scope, { yaml, imports, save: true }, (phase) => phases.lap(phase));
     const facts = checked.save!;
     const attachments = keptAttachments(offered, facts.files);
@@ -149,7 +150,7 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     const hash = await sha256(JSON.stringify(attachments.length ? { yaml, imports, attachments: attachments.map((a) => [a.path, a.hash]) } : { yaml, imports }));
     if (head && head.hash === hash && JSON.stringify(input.pins ?? head.pins) === JSON.stringify(head.pins)) {
       log.info('save.unchanged', { documentId: doc.id, head: head.id });
-      return { status: 'unchanged', document: doc, version: head, moved: await movedCitationsOf(tx, doc.id) } satisfies SaveResult;
+      return { status: 'unchanged', document: doc, version: head, moved: await movedCitationsOf(tx, doc.id), broken: [] } satisfies SaveResult;
     }
     const id = randomId();
     await tx.query('insert into versions (id, org_id, document_id, hash, yaml, imports, pins, attachments, author_user_id, surface, message, parent_id) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)', [
@@ -178,14 +179,21 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     // A kind block makes the document a kind the hub enforces; a save that would break one saves nothing.
     await registerKind(tx, { orgId: input.orgId, workspaceId: input.workspaceId, documentId: doc.id, versionId: id, doc: facts.kindDocument, writer: input.writer });
     phases.lap('kind');
+    // What its pages name elsewhere in the workspace, and the pages elsewhere that name what it took away (VAN-3040).
+    await indexLinks(tx, input.workspaceId, doc.id, facts.away);
+    const broken = await brokenLinks(tx, doc.id, facts.holds);
+    if (broken.length) log.info('save.links.broken', { documentId: doc.id, broken: broken.length });
+    phases.lap('links');
     const jobId = await enqueueDraw(tx, { orgId: input.orgId, kind: 'render', documentId: doc.id, payload: { versionId: id } });
+    // A page elsewhere that reads this document draws again; a view whose digest stays the same is taken as it was.
+    for (const other of await linkingDocuments(tx, doc.id)) await enqueueDraw(tx, { orgId: input.orgId, kind: 'overlay', documentId: other, payload: { reason: 'a document it names changed' } });
     // Open viewers hear of the save as it commits, and lay the new version out themselves while the hub draws it.
     await tx.notify(channelName(DOC_CHANNEL_PREFIX, doc.id), JSON.stringify({ versionId: id, saved: true }));
     await audit(tx, log, { orgId: input.orgId, who: input.who, what: 'document.save', surface: input.surface, target: `document:${doc.id}`, details: { versionId: id, merged, message: input.message ?? '', diagnostics: facts.diagnostics } });
     phases.lap('draw');
     const version = (await versionById(tx, id))!;
     log.info('save.version.created', { documentId: doc.id, versionId: id, parent: head?.id ?? null, merged, renderJob: jobId, binds, files: attachments.length, });
-    return { status: 'saved', document: { ...doc, head_version_id: id, name }, version, merged, moved } satisfies SaveResult;
+    return { status: 'saved', document: { ...doc, head_version_id: id, name }, version, merged, moved, broken } satisfies SaveResult;
   });
 }
 

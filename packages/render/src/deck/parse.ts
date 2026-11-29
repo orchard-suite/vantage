@@ -190,7 +190,8 @@ function onlyImage(t: Token): SlideFigure | undefined {
   const img = kids[0]!;
   const src = img.attrGet('src') ?? '';
   const alt = img.children?.map((c) => c.content).join('') ?? img.content;
-  return /^view:/i.test(src) ? { kind: 'view', ref: src.slice(5), alt } : { kind: 'picture', ref: src.replace(/^\.\//, ''), alt };
+  // Markdown escapes `>` in an address; a view of another document is `view:map>seam` (VAN-3040).
+  return /^view:/i.test(src) ? { kind: 'view', ref: safeDecode(src.slice(5)), alt } : { kind: 'picture', ref: src.replace(/^\.\//, ''), alt };
 }
 
 function readTable(tokens: readonly Token[], start: number, nameOf: (id: string) => string | undefined, refs: Refs): { table: SlideTable; end: number } {
@@ -251,4 +252,12 @@ function infer(c: Omit<Body, 'sources'>, index: number): SlideLayoutName {
   if (!c.paragraphs.length) return 'section';
   const words = c.paragraphs.join(' ').split(/\s+/).length;
   return c.paragraphs.length > 1 || words > STATEMENT_WORDS ? 'bullets' : 'statement';
+}
+
+function safeDecode(s: string): string {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
 }

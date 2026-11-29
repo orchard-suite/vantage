@@ -69,5 +69,5 @@ export function resourceDiagnostics(model: Model, res: Required<Resources> & Dec
     }
     if (res.assets.read(ref) === undefined) out.push({ severity: 'warning', code: 'missing-asset', message: `file ${ref} is missing`, hint: 'Pictures and icon files are paths relative to the document; check the path or attach the file' });
   }
-  return [...out, ...docDiagnostics(model, res.assets), ...deckDiagnostics(model, res)];
+  return [...out, ...docDiagnostics(model, res), ...deckDiagnostics(model, res)];
 }

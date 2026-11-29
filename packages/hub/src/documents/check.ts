@@ -28,6 +28,8 @@ export interface CheckScope {
   readonly workspaceId: string;
   /** Files the version holds that are already stored; `files` in the text lay over them by path. */
   readonly attachments?: readonly Attachment[] | undefined;
+  /** The document's slug, when it exists: a page that names it as `slug>` reads the text checked, not the head. */
+  readonly self?: string | undefined;
 }
 
 export interface CheckText {
@@ -43,8 +45,7 @@ export interface CheckText {
 export type Lap = (phase: string) => void;
 
 export async function checkDocument(ctx: AppContext, scope: CheckScope, text: CheckText, lap: Lap = () => undefined): Promise<CheckOutput> {
-  const held = await resourceInputs(ctx, { orgId: scope.orgId, workspaceId: scope.workspaceId, attachments: scope.attachments ?? [], yaml: text.yaml });
-  const resources = { ...held, files: { ...held.files, ...(text.files ?? {}) } };
+  const resources = await resourceInputs(ctx, { orgId: scope.orgId, workspaceId: scope.workspaceId, attachments: scope.attachments ?? [], yaml: text.yaml, self: scope.self, ...(text.files ? { files: text.files } : {}) });
   lap('check.resources');
   const out = await ctx.render.run('check', { yaml: text.yaml, imports: text.imports, resources, scores: text.scores, save: text.save });
   lap('check.document');

@@ -7,6 +7,7 @@ import { figureOf, layoutSlide, layoutView, RULES, type SlideFigure, type SlideF
 import type { Diagnostic, Model, ResolvedDeckView } from '@vantage/model';
 import { renderSvg } from '../render-svg.ts';
 import { assetHref, dataUrl, mimeOf, type DeckResources } from '../hrefs.ts';
+import { awayPicture, awayView, splitAway, type AwaySource } from '../away.ts';
 import { isHtmlSlide, slideFiles } from './html.ts';
 import { declaredSize, pngSize } from '../png.ts';
 import { docFileRef, docText } from '../doc-pages.ts';
@@ -53,9 +54,12 @@ export function drawDeck(model: Model, view: ResolvedDeckView, res: DeckResource
   const style = resolved.style;
   const theme = styledTheme(res.theme ?? (model.theme === 'dark' ? 'dark' : 'light'), style);
   const chrome = styledChrome(style, view.title);
-  const parsed = parseDeck(text, (id) => model.nodes.get(id)?.name, deckSets(view, res));
+  const parsed = parseDeck(text, (id) => boxName(model, id, res.away), deckSets(view, res));
   const pictures = new Map<string, { svg: string; w: number; h: number } | undefined>();
   const viewPicture = (id: string): { svg: string; w: number; h: number } | undefined => {
+    // A view of another document of the workspace is drawn from that document's head (VAN-3040).
+    const away = splitAway(id);
+    if (away) return res.away ? awayPicture(res.away, away.document, away.ref, theme.name) : undefined;
     if (!pictures.has(id)) {
       const v = model.views.find((x) => x.id === id);
       const drawable = v && v.kind !== 'doc' && v.kind !== 'deck';
@@ -116,6 +120,13 @@ export function drawDeck(model: Model, view: ResolvedDeckView, res: DeckResource
     };
   });
   return { view: view.id, parsed, slides, ...(style ? { style } : {}), styleProblems: resolved.problems, theme };
+}
+
+/** A box's name, in this document or, as `document>id`, in another of the workspace; undefined when it is not there. */
+function boxName(model: Model, id: string, away: AwaySource | undefined): string | undefined {
+  const at = splitAway(id);
+  if (!at) return model.nodes.get(id)?.name;
+  return away ? away.model(at.document)?.nodes.get(at.ref)?.name : undefined;
 }
 
 /** The data sets a deck's blocks read: a file beside the document is read here, every other kind from what the hub read for it. */
@@ -198,12 +209,16 @@ export function deckDiagnostics(model: Model, res: DeckResources): Diagnostic[] 
     for (const p of deck.parsed.problems) say(p.line, p.code, p.message, 'guide#deck-slides');
     for (const s of deck.slides) for (const p of s.frame.problems) say(s.line, p.code, `slide ${s.id} (${s.layout}): ${p.message}`, `A slide holds what its layout fits on a ${RULES.slide.width} by ${RULES.slide.height} canvas; cut words, or split the slide (guide#deck-slides)`);
     const views = new Map(model.views.map((x) => [x.id, x.kind]));
+    const kindOf = (f: string): string | undefined => {
+      const away = splitAway(f);
+      return away ? (res.away ? awayView(res.away, away.document, away.ref)?.kind : 'relation') : views.get(f);
+    };
     const unknown = [
-      ...deck.parsed.nodes.filter((n) => !model.nodes.has(n)).map((n) => `box ${n}`),
-      ...deck.parsed.figures.filter((f) => { const k = views.get(f); return k === undefined || k === 'doc' || k === 'deck'; }).map((f) => `view ${f}`),
+      ...deck.parsed.nodes.filter((n) => boxName(model, n, res.away) === undefined && !(splitAway(n) && !res.away)).map((n) => `box ${n}`),
+      ...deck.parsed.figures.filter((f) => { const k = kindOf(f); return k === undefined || k === 'doc' || k === 'deck' || k === 'roadmap'; }).map((f) => `view ${f}`),
       ...deck.parsed.files.filter((f) => !/^https?:/i.test(f) && ((!mimeOf(f) && !isHtmlSlide(f)) || res.assets?.read(docFileRef(v, f)) === undefined)).map((f) => `file ${f}`),
     ];
-    if (unknown.length) out.push({ severity: 'error', code: 'deck-unknown-target', message: `deck ${v.id} points at what does not exist: ${unknown.join(', ')}`, hint: 'Name a box id, a picture view of this document, or an attached picture (svg, png, jpg, gif, webp)' });
+    if (unknown.length) out.push({ severity: 'error', code: 'deck-unknown-target', message: `deck ${v.id} points at what does not exist: ${unknown.join(', ')}`, hint: 'Name a box id or a picture view, of this document or as document>id of another in the workspace, or an attached picture (svg, png, jpg, gif, webp)' });
   }
   return out;
 }

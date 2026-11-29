@@ -6,6 +6,7 @@
 import type { StyleSource } from './style/style.ts';
 import type { IconSource } from './icons/source.ts';
 import type { DeckRows } from './deck/blocks.ts';
+import type { AwaySource } from './away.ts';
 
 export interface AssetSource {
   read(ref: string): Uint8Array | undefined;
@@ -49,6 +50,8 @@ export interface DeckResources extends Resources {
   readonly styles?: StyleSource;
   readonly data?: DeckDataSource;
   readonly slides?: SlideSource;
+  /** The other documents of the workspace a page or a slide may name (VAN-3040). */
+  readonly away?: AwaySource;
 }
 
 const MIME: Record<string, string> = { svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };

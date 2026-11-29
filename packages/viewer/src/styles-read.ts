@@ -51,6 +51,8 @@ export const READ_STYLES = `
 .v-prose a.v-ref{padding:1px 4px;margin:0 -1px;border-radius:var(--r-xs);background:var(--accent-soft);color:var(--accent-ink);font-weight:500;text-decoration:none;cursor:pointer;box-shadow:0 0 0 1px transparent;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 .v-prose a.v-ref:hover,.v-prose a.v-ref.on{box-shadow:0 0 0 1px var(--accent)}
 .v-prose a.v-ref.plain{cursor:default;background:var(--sunken);color:var(--ink2)}
+.v-prose a.v-away{color:var(--accent-ink);font-weight:500;text-decoration:underline;text-decoration-color:var(--accent);text-underline-offset:3px}
+.v-prose a.v-away-broken{color:var(--bad-ink);text-decoration:line-through dotted;cursor:help}
 .v-figure{border:1px solid var(--line);border-radius:var(--r-l);background:var(--panel);overflow:hidden}
 .v-figure-pic{display:block;padding:14px;cursor:zoom-in;text-decoration:none}
 .v-figure-pic svg{display:block;width:100%;height:auto;max-height:70vh}

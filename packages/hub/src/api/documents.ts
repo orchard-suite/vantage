@@ -242,5 +242,5 @@ function artifactJson(a: { view_id: string; kind: string; bytes: number; content
 export function saveJson(r: SaveResult): Record<string, unknown> {
   const document = { id: r.document.id, slug: r.document.slug, name: r.document.name };
   if (r.status === 'conflict') return { status: 'conflict', document, head: summary(r.head), conflicts: r.conflicts, diff: r.diff, preview: r.preview, ...(r.path !== undefined ? { page: r.path } : {}) };
-  return { status: r.status, document, version: summary(r.version), ...(r.status === 'saved' ? { merged: r.merged } : {}), ...(r.moved.length ? { movedDecisions: r.moved } : {}) };
+  return { status: r.status, document, version: summary(r.version), ...(r.status === 'saved' ? { merged: r.merged } : {}), ...(r.moved.length ? { movedDecisions: r.moved } : {}), ...(r.broken.length ? { brokenLinks: r.broken } : {}) };
 }

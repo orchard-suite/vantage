@@ -83,7 +83,7 @@ export function viewBundle(model: Model, view: ResolvedView, layout: Layout, svg
     ...depthsOf(model, relation),
     ...(relation && relation.paths.length ? { paths: pathsOf(relation, layout) } : {}),
     ...(relation && relation.annotations.length ? { annotations: relation.annotations } : {}),
-    ...(view.kind === 'doc' ? docEntry(view, assets) : {}),
+    ...(view.kind === 'doc' ? docEntry(view, { ...opts, assets, theme: bundleTheme(model, opts) }) : {}),
     ...(view.kind === 'deck' ? deckEntry(model, view, opts) : {}),
     ...(view.kind === 'roadmap' ? { roadmap: { of: view.of, look: view.look, ...(view.toward !== undefined ? { toward: view.toward } : {}) } } : {}),
   };

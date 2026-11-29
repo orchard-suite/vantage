@@ -4,8 +4,8 @@
  * the save parses it once, and never on the event loop that answers
  * requests.
  */
-import type { Document } from '@vantage/model';
-import { documentFiles, MapAssetSource } from '@vantage/render';
+import type { Document, Model } from '@vantage/model';
+import { docPages, docText, documentFiles, MapAssetSource, parseDeck, splitAway, type AssetSource } from '@vantage/render';
 import { documentCites, type Cite } from '../decisions/citations.ts';
 import { loadedSources, loadStored, searchText, type ImportMap } from '../documents/model.ts';
 
@@ -21,6 +21,47 @@ export interface SaveFacts {
   /** The document as written, when it defines a kind: registering the kind reads its views. */
   readonly kindDocument?: Document;
   readonly diagnostics: number;
+  /** What its pages and decks name in other documents of the workspace (VAN-3040). */
+  readonly away: readonly AwayLink[];
+  /** What other documents may name in it: boxes, views, and `view#heading` for each page's headings. */
+  readonly holds: readonly string[];
+}
+
+/** One reference into another document, as the link index keeps it. */
+export interface AwayLink {
+  readonly view: string;
+  readonly document: string;
+  readonly kind: 'box' | 'link' | 'figure';
+  /** A box id; a view id, `view/box`, or `view#heading`; an embedded view id. */
+  readonly ref: string;
+}
+
+/** Every reference its pages and decks make into other documents. */
+function awayLinks(model: Model, assets: AssetSource): AwayLink[] {
+  const out: AwayLink[] = [];
+  for (const [view, page] of docPages(model, assets)) {
+    for (const m of page.away) out.push({ view, document: m.document, kind: m.kind, ref: m.target === undefined ? m.id : `${m.id}${m.targetKind === 'anchor' ? '#' : '/'}${m.target}` });
+  }
+  for (const v of model.views) {
+    if (v.kind !== 'deck') continue;
+    const text = docText(v, assets);
+    if (text === undefined) continue;
+    const parsed = parseDeck(text, () => undefined);
+    for (const [kind, ids] of [['box', parsed.nodes], ['figure', parsed.figures]] as const) {
+      for (const id of new Set(ids)) {
+        const at = splitAway(id);
+        if (at) out.push({ view: v.id, document: at.document, kind, ref: at.ref });
+      }
+    }
+  }
+  return out;
+}
+
+/** What another document may name here: every box, every view, and each page's headings as `view#heading`. */
+function holdings(model: Model, assets: AssetSource): string[] {
+  const out = [...model.nodes.keys(), ...model.views.map((v) => v.id)];
+  for (const [view, page] of docPages(model, assets)) for (const h of page.headings) out.push(`${view}#${h.id}`);
+  return out;
 }
 
 export function saveFacts(yaml: string, imports: ImportMap, files: Readonly<Record<string, Uint8Array>>): SaveFacts {
@@ -36,5 +77,7 @@ export function saveFacts(yaml: string, imports: ImportMap, files: Readonly<Reco
     cites: documentCites(model, pages),
     ...(loaded.document?.kind ? { kindDocument: loaded.document } : {}),
     diagnostics: loaded.diagnostics.length,
+    away: model ? awayLinks(model, assets) : [],
+    holds: model ? holdings(model, assets) : [],
   };
 }

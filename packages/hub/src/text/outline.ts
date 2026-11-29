@@ -117,10 +117,28 @@ async function document(ctx: AppContext, p: Principal, a: { workspace: string; d
     }
   }
   if (files.length) tail.push('', `files: ${files.map((f) => f.path).join(', ')}`);
+  tail.push(...(await linkLines(ctx, doc.id)));
   const docs = await docsLine(ctx, doc.org_id, address, head.yaml);
   if (docs) lines.push(docs);
   const room = Math.max(1000, BUDGET.outlineChars - 1200 - tail.join('\n').length);
   return fit([...lines, ...yamlOutline(head.yaml, room), ...tail], `vantage_find with in: ${address}`);
+}
+
+/** The documents of the workspace this one names, and those that name it (VAN-3040), one line each with how many references. */
+async function linkLines(ctx: AppContext, documentId: string): Promise<string[]> {
+  const rows = await ctx.db.query<{ way: string; ws: string; slug: string; n: number }>(
+    `select 'to' as way, w.slug as ws, d.slug, count(*)::int as n from document_links l join documents d on d.id = l.target_document_id join workspaces w on w.id = d.workspace_id where l.document_id = $1 group by w.slug, d.slug
+     union all
+     select 'from', w.slug, d.slug, count(*)::int from document_links l join documents d on d.id = l.document_id join workspaces w on w.id = d.workspace_id where l.target_document_id = $1 group by w.slug, d.slug
+     order by 1, 2, 3`,
+    [documentId],
+  );
+  const line = (way: string, label: string): string[] => {
+    const hits = rows.filter((r) => r.way === way);
+    return hits.length ? [`${label}: ${hits.map((r) => `${r.ws}/${r.slug} (${r.n})`).join(', ')}`] : [];
+  };
+  const out = [...line('to', 'links to'), ...line('from', 'linked from')];
+  return out.length ? ['', ...out] : [];
 }
 
 /** The contract and what may be stale, in one line, when the document keeps docs. */

@@ -117,7 +117,9 @@ function digestOf(input: DocumentInput, drawn: readonly unknown[]): string {
     const p = value as { observed?: string };
     return { ...p, observed: freshnessOf(p.observed, input.thresholdDays, now) };
   });
-  return createHash('sha256').update(JSON.stringify([RENDERER, input.hash, input.resources.key, input.thresholdDays])).update(normalized).digest('hex');
+    // The heads of the other documents its pages and decks read (VAN-3040): a save there draws this again, and each view's digest keeps what did not change.
+  const others = Object.entries(input.resources.others ?? {}).map(([slug, d]) => [slug, d.version]);
+  return createHash('sha256').update(JSON.stringify([RENDERER, input.hash, input.resources.key, input.thresholdDays, others])).update(normalized).digest('hex');
 }
 
 /** How open items are judged stale in this render. */
@@ -151,7 +153,7 @@ function prepare(input: DocumentInput): Prepared {
 function drawing(input: DocumentInput, model: Model, digest: string) {
   const theme = model.theme === 'dark' ? 'dark' : 'light';
   const res = resourcesFrom(model, input.resources);
-  const digests = new ViewDigests(model, { shared: JSON.stringify([RENDERER, theme, input.resources.key, input.thresholdDays]), document: digest, thresholdDays: input.thresholdDays, now: new Date(input.now), file: (path) => input.resources.files[path], ...(input.resources.data ? { data: input.resources.data } : {}), ...(input.resources.slides ? { slides: input.resources.slides } : {}) });
+  const digests = new ViewDigests(model, { shared: JSON.stringify([RENDERER, theme, input.resources.key, input.thresholdDays]), document: digest, thresholdDays: input.thresholdDays, now: new Date(input.now), file: (path) => input.resources.files[path], ...(input.resources.data ? { data: input.resources.data } : {}), ...(input.resources.slides ? { slides: input.resources.slides } : {}), away: { source: res.away, key: (slug) => input.resources.others?.[slug]?.key ?? '' } });
   return { theme, res, digests } as const;
 }
 

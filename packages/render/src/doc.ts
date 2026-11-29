@@ -5,7 +5,9 @@
  * `![caption](view:requests)`), links a heading of any doc view
  * (`[text](view:rules#R-0019)`), and cites a decision record
  * (`[[decision:SHOP-2001]]` or `[text](decision:SHOP-2001)`), which a hub
- * turns into a link to the record. The viewer fills each of those in from the
+ * turns into a link to the record. Any of the first three may name another
+ * document of the workspace with its slug in front (`[[map>catalog]]`,
+ * `view:map>seam`), drawn from what `away` answers (VAN-3040). The viewer fills each of those in from the
  * model on the page. A picture is a web address or a file attached to the
  * document (`![caption](assets/screen.png)`), drawn from what `files` answers
  * for its path; a path that leaves the document's folder draws nothing.
@@ -15,6 +17,7 @@
 import MarkdownIt from 'markdown-it';
 import type Token from 'markdown-it/lib/token.mjs';
 import { isDocumentPath } from '@vantage/model';
+import { awayHref, splitAway } from './away.ts';
 
 export interface DocHeading {
   /** The heading's anchor: its `{#id}`, else a slug of its text. */
@@ -50,6 +53,28 @@ export interface DocPage {
   readonly refused: readonly string[];
   /** The page cut at its headings: what each part names and says, for the checks that read a page's coverage. */
   readonly sections: readonly DocSection[];
+  /** What the page names in other documents of its workspace, in order of first mention. */
+  readonly away: readonly AwayMention[];
+}
+
+/** A reference into another document of the workspace (VAN-3040): a box it names, a view or heading it links, or a view it embeds. */
+export interface AwayMention {
+  readonly document: string;
+  readonly kind: 'box' | 'link' | 'figure';
+  /** The box, or the view. */
+  readonly id: string;
+  /** A link's box or heading in the view. */
+  readonly target?: string;
+  readonly targetKind?: 'anchor' | 'node';
+}
+
+/** What a page draws its references into other documents from; undefined answers mean the thing is not there. */
+export interface DocAway {
+  box(document: string, id: string): { readonly name: string; readonly description?: string; readonly href: string } | undefined;
+  /** A link's address, when its view (and its box or heading) is there. */
+  link(document: string, link: DocLink): string | undefined;
+  /** An embedded view's picture as SVG. */
+  figure(document: string, id: string): string | undefined;
 }
 
 /** One heading and the prose under it, up to the next heading of any level; the part before the first heading has the id `''`. */
@@ -80,6 +105,9 @@ interface Env {
   readonly refused: string[];
   readonly draw: DocFiles | undefined;
   readonly taken: Set<string>;
+  readonly awayRefs: AwayMention[];
+  /** Undefined when nothing says what the workspace holds: a reference into another document is drawn as a plain link and left for the hub to check. */
+  readonly away: DocAway | undefined;
 }
 
 const ANCHOR = /\s*\{#([A-Za-z0-9][A-Za-z0-9_.:-]*)\}\s*$/;
@@ -119,6 +147,10 @@ function note<T>(list: T[], item: T, same: (a: T) => boolean): void {
   if (!list.some(same)) list.push(item);
 }
 
+function sameMention(a: AwayMention): (b: AwayMention) => boolean {
+  return (b) => b.document === a.document && b.kind === a.kind && b.id === a.id && b.target === a.target;
+}
+
 function build(): MarkdownIt {
   const md = new MarkdownIt({ html: false, linkify: true, typographer: false });
   // Only written addresses become links: a file name such as README.md is not a site.
@@ -152,8 +184,26 @@ function build(): MarkdownIt {
     const { node, text } = tokens[i]!.meta as { node: string; text: string };
     if (/^decision:/i.test(node)) return `${decision(env, node.slice(9).trim(), text)}</a>`;
     if (/^item:/i.test(node)) return `${item(env, node.slice(5).trim(), text)}</a>`;
+    const away = splitAway(node);
+    if (away) return `${awayBox(env, away.document, away.ref, text)}</a>`;
     note(env.nodes, node, (n) => n === node);
     return `<a class="v-ref" data-node="${esc(node)}">${esc(text)}</a>`;
+  };
+  // A box of another document: its name and description, opening that document on a picture that draws it. One that is not there reads as broken.
+  const awayBox = (env: Env, document: string, id: string, text: string | undefined): string => {
+    const m: AwayMention = { document, kind: 'box', id };
+    note(env.awayRefs, m, sameMention(m));
+    const words = (fallback: string): string => (text === undefined ? '' : esc(text || fallback));
+    if (!env.away) return `<a class="v-away" data-document="${esc(document)}" href="${esc(awayHref(document))}">${words(id)}`;
+    const box = env.away.box(document, id);
+    if (!box) return `<a class="v-away-broken" data-document="${esc(document)}" title="${esc(`${document} has no box ${id}`)}">${words(id)}`;
+    return `<a class="v-away" data-document="${esc(document)}" href="${esc(box.href)}"${box.description ? ` title="${esc(box.description)}"` : ''}>${words(box.name)}`;
+  };
+  const awayLink = (env: Env, document: string, l: DocLink): string => {
+    const m: AwayMention = { document, kind: 'link', id: l.view, ...(l.target !== undefined ? { target: l.target } : {}), ...(l.kind !== undefined ? { targetKind: l.kind } : {}) };
+    note(env.awayRefs, m, sameMention(m));
+    const href = env.away ? env.away.link(document, l) : awayHref(document, l.view, l.target);
+    return href === undefined ? `<a class="v-away-broken" data-document="${esc(document)}" title="${esc(`${document} has no ${l.view}${l.target ? ` ${l.target}` : ''}`)}">` : `<a class="v-away" data-document="${esc(document)}" href="${esc(href)}">`;
   };
 
   // Headings take their anchor from `{#id}`, else from their words.
@@ -189,9 +239,13 @@ function build(): MarkdownIt {
     if (/^item:/i.test(href)) return item(env, decodeURIComponent(href.slice(5)).trim(), undefined);
     if (/^node:/i.test(href)) {
       const node = decodeURIComponent(href.slice(5));
+      const away = splitAway(node);
+      if (away) return awayBox(env, away.document, away.ref, undefined);
       note(env.nodes, node, (n) => n === node);
       return `<a class="v-ref" data-node="${esc(node)}">`;
     }
+    const awayTo = /^view:/i.test(href) ? splitAway(decodeURIComponent(href.slice(5))) : undefined;
+    if (awayTo) return awayLink(env, awayTo.document, parseViewRef(awayTo.ref));
     if (/^view:/i.test(href) || href.startsWith('#')) {
       const l = href.startsWith('#') ? ({ view: env.viewId, target: decodeURIComponent(href.slice(1)), kind: 'anchor' } as const) : parseViewRef(decodeURIComponent(href.slice(5)));
       note(env.links, l, (a) => a.view === l.view && a.target === l.target);
@@ -207,6 +261,15 @@ function build(): MarkdownIt {
     const t = tokens[i]!;
     const src = t.attrGet('src') ?? '';
     const alt = self.renderInlineAsText(t.children ?? [], md.options, env);
+    const awayFig = /^view:/i.test(src) ? splitAway(decodeURIComponent(src.slice(5))) : undefined;
+    if (awayFig) {
+      const id = parseViewRef(awayFig.ref).view;
+      const m: AwayMention = { document: awayFig.document, kind: 'figure', id };
+      note(env.awayRefs, m, sameMention(m));
+      const svg = env.away?.figure(awayFig.document, id);
+      const caption = alt ? `<figcaption><span>${esc(alt)}</span></figcaption>` : '';
+      return svg === undefined ? `<span class="v-fig-missing">${esc(alt || `${awayFig.document}>${id}`)}</span>` : `<figure class="v-figure v-fig-away" data-document="${esc(awayFig.document)}" data-view="${esc(id)}"><a class="v-figure-pic" href="${esc(awayHref(awayFig.document, id))}">${svg}</a>${caption}</figure>`;
+    }
     if (/^view:/i.test(src)) {
       const l = parseViewRef(decodeURIComponent(src.slice(5)));
       note(env.figures, l.view, (v) => v === l.view);
@@ -236,12 +299,12 @@ let shared: MarkdownIt | undefined;
  * `#heading` links stay on the page. Without `files` an attached picture
  * draws as missing; the page still lists it.
  */
-export function renderDoc(viewId: string, markdown: string, files?: DocFiles): DocPage {
+export function renderDoc(viewId: string, markdown: string, files?: DocFiles, away?: DocAway): DocPage {
   shared ??= build();
-  const env: Env = { viewId, headings: [], nodes: [], figures: [], links: [], decisions: [], items: [], files: [], refused: [], draw: files, taken: new Set() };
+  const env: Env = { viewId, headings: [], nodes: [], figures: [], links: [], decisions: [], items: [], files: [], refused: [], draw: files, taken: new Set(), awayRefs: [], away };
   const tokens: Token[] = shared.parse(markdown, env);
   const html = shared.renderer.render(tokens, shared.options, env);
-  return { html, headings: env.headings, nodes: env.nodes, figures: env.figures, links: env.links, decisions: env.decisions, items: env.items, files: env.files, refused: env.refused, sections: sectionsOf(tokens) };
+  return { html, headings: env.headings, nodes: env.nodes, figures: env.figures, links: env.links, decisions: env.decisions, items: env.items, files: env.files, refused: env.refused, sections: sectionsOf(tokens), away: env.awayRefs };
 }
 
 /** Cuts the parsed page at its headings, after the heading rule gave each its anchor. */
@@ -269,6 +332,7 @@ function sectionsOf(tokens: readonly Token[]): DocSection[] {
       if (k.type === 'text') cur.text.push(k.content);
       else if (k.type === 'noderef') {
         const { node, text } = k.meta as { node: string; text: string };
+        // A box of another document counts as a box the section names (VAN-3040).
         if (!/^(decision|item):/i.test(node)) note(cur.nodes, node, (n) => n === node);
         if (text) cur.text.push(text);
       } else if (k.type === 'link_open' || k.type === 'image') {
