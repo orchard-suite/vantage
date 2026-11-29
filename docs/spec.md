@@ -989,6 +989,15 @@ the systems they decide about (VAN-3001).
   category, status, and words; each record has a page at
   `/w/:workspace/decisions/:ref`, where body citations link their records
   and Cited by lists what cites it.
+- **Keys link (VAN-0005).** One resolver (`linksFor`) turns an item key or
+  a record citation into its thing's absolute URL for a reader, matching
+  only the organization's kinds and registries. Pages, item bodies and
+  notes, records, status editions, decks, and box words link every key
+  that resolves for the reader and leave the rest plain; code and existing
+  links are never touched. The viewer asks `GET /api/v1/links` as the
+  reader; a publication or an export carries absolute links resolved for
+  its reader, or for the organization when it has none. Every agent
+  answer that names a thing gives its URL once.
   The viewer badges each governed box with its count and lists the records
   in the box's panel. Search covers records. REST under
   `/api/v1/registries` and `/api/v1/decisions/:ref` (read, refine,

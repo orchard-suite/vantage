@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { strFromU8, unzipSync } from 'fflate';
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import { renderVsdx, vsdxPage } from './vsdx.ts';
-import { layoutsOf } from './fixture.test-helper.ts';
+import { keyedLayout, keyLinks, layoutsOf } from './fixture.test-helper.ts';
 
 interface Cell { readonly N: string; readonly V: string }
 interface Shape { readonly ID: string; readonly Cell: Cell[]; readonly Text?: unknown; readonly Section?: { N: string }[] }
@@ -53,5 +53,11 @@ describe('vsdx', () => {
     expect(conn.Section?.length).toBeGreaterThan(0);
     expect(doc.PageContents.Connects.Connect.length).toBe(layout!.edges.length * 2);
     expect(doc.PageContents.Connects.Connect.every((c) => c.FromCell === 'BeginX' || c.FromCell === 'EndX')).toBe(true);
+  });
+  test('a key in a box that resolves is a hyperlink of its shape (VAN-0005)', () => {
+    const page = vsdxPage(keyedLayout(), { keys: keyLinks }).xml;
+    expect(page).toContain('<Section N="Hyperlink"><Row N="Row_1"><Cell N="Description" V="SW-12"/><Cell N="Address" V="https://hub.example.com/w/shop/work/SW-12"/></Row></Section>');
+    expect(page).not.toContain('UTF-8"/>');
+    expect(vsdxPage(keyedLayout()).xml).not.toContain('Hyperlink');
   });
 });

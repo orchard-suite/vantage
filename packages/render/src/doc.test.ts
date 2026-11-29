@@ -124,4 +124,19 @@ describe('doc pages', () => {
     expect(b.descriptionHtml).not.toContain('<script>');
     expect(renderDoc('x', 'See README.md and https://example.com.').html).toBe('<p>See README.md and <a href="https://example.com" target="_blank" rel="noopener noreferrer">https://example.com</a>.</p>\n');
   });
+  test('a bare key is marked for the hub, a linked one opens its thing, and code, links, and look-alikes stay as written (VAN-0005)', () => {
+    const md = '## SW-12 first {#first}\n\nShip SW-12 after SHOP-2001, not UTF-8. `SW-12` in code, [SW-12](https://example.com/x) as a link, [[item:SW-13]].\n\n```\nSW-12\n```\n';
+    const marked = renderDoc('p', md);
+    expect(marked.keys).toEqual(['SW-12', 'SHOP-2001', 'UTF-8']);
+    expect(marked.html).toContain('<a class="v-key" data-key="SW-12">SW-12</a> after');
+    expect(marked.headings[0]).toEqual({ id: 'first', text: 'SW-12 first', level: 2 });
+    expect(marked.sections[0]!.text).toStartWith('Ship SW-12 after SHOP-2001, not UTF-8.');
+    const links = { get: (k: string) => (k === 'SW-12' || k === 'SW-13' ? { url: `https://hub.example.com/w/shop/work/${k}`, title: 'Cache the price list' } : undefined) };
+    const html = renderDoc('p', md, undefined, undefined, links).html;
+    expect(html).toContain('Ship <a class="v-key" data-key="SW-12" href="https://hub.example.com/w/shop/work/SW-12" title="SW-12 Cache the price list">SW-12</a> after SHOP-2001, not UTF-8.');
+    expect(html).toContain('<code>SW-12</code>');
+    expect(html).toContain('<a href="https://example.com/x" target="_blank" rel="noopener noreferrer">SW-12</a>');
+    expect(html).toContain('<pre><code>SW-12\n</code></pre>');
+    expect(html).toContain('<a class="v-work-ref" data-item="SW-13" href="https://hub.example.com/w/shop/work/SW-13"');
+  });
 });

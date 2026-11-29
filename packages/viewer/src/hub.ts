@@ -3,6 +3,7 @@ import type { RoadmapData } from '@vantage/layout/core';
 import type { BundleHub, BundleView } from './bundle.ts';
 import type { SteerAction } from './steer-actions.ts';
 import type { DraftDiagnostic } from './editor/marks.ts';
+import type { KeyLink } from '@vantage/model/keys';
 
 export interface HubComment {
   readonly id: string;
@@ -276,6 +277,13 @@ export class HubClient {
     const res = await fetch(`${this.api}/items?keys=${encodeURIComponent(keys.join(','))}`, { headers: { accept: 'application/json' }, credentials: 'same-origin' });
     if (!res.ok) throw new HubError(res.status, `request failed (${res.status})`, undefined);
     return (await res.json()) as { items: ({ card: { key: string; title: string; state: string; stateText: string; class: string } } | { key: string; error: string })[] };
+  }
+
+  /** Where each key opens for this reader (VAN-0005); a key it may not open is left out. */
+  async links(keys: readonly string[]): Promise<{ links: Record<string, KeyLink> }> {
+    const res = await fetch(`${this.api}/links?keys=${encodeURIComponent(keys.join(','))}`, { headers: { accept: 'application/json' }, credentials: 'same-origin' });
+    if (!res.ok) throw new HubError(res.status, `request failed (${res.status})`, undefined);
+    return (await res.json()) as { links: Record<string, KeyLink> };
   }
 
   /** The page of an item on the hub. */

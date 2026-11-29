@@ -8,10 +8,10 @@
  */
 import { strToU8, zipSync } from 'fflate';
 import { figureOf, layoutView, RULES, SLIDE_LAYOUTS, type Layout, type LayoutBox, type SlideFigure, type SlideItem } from '@vantage/layout';
-import type { Model, ResolvedDeckView } from '@vantage/model';
+import { splitKeys, type Model, type ResolvedDeckView } from '@vantage/model';
 import { assetHref, drawDeck, renderPng, renderSvg, type DeckResources, type DrawnSlide, type Theme, type ThemeName } from '@vantage/render';
 import * as P from './parts.ts';
-import { drawsAsShapes, Ids, path, picture, rect, table, textBox, txBody, viewShapes, type Para } from './shapes.ts';
+import { drawsAsShapes, Ids, path, picture, rect, table, textBox, txBody, viewShapes, type Para, type Run } from './shapes.ts';
 
 const S = RULES.slide;
 
@@ -77,7 +77,14 @@ export function renderPptx(model: Model, view: ResolvedDeckView, opts: PptxOptio
       rels.push({ id, type: P.REL_TYPE.image, target });
       return id;
     };
-    const ctx: SlideWrite = { theme, face, ids: new Ids(), cover: slide.layout === 'cover', media, relFor, layoutOf, view, model, opts };
+    const linkFor = (url: string): string => {
+      const known = rels.find((r) => r.external && r.target === url);
+      if (known) return known.id;
+      const id = `rId${rels.length + 1}`;
+      rels.push({ id, type: P.REL_TYPE.hyperlink, target: url, external: true });
+      return id;
+    };
+    const ctx: SlideWrite = { theme, face, ids: new Ids(), cover: slide.layout === 'cover', media, relFor, linkFor, layoutOf, view, model, opts };
     const content = deck.parsed.slides[i];
     put(`ppt/slides/slide${i + 1}.xml`, slideXml(slide, ctx, content?.table ? [content.table.header, ...content.table.rows] : undefined));
     put(`ppt/slides/_rels/slide${i + 1}.xml.rels`, P.rels(rels));
@@ -122,6 +129,8 @@ interface SlideWrite {
   readonly cover: boolean;
   readonly media: Media;
   readonly relFor: (media: string | undefined) => string | undefined;
+  /** The relationship of a web address a run links to. */
+  readonly linkFor: (url: string) => string;
   readonly layoutOf: (view: string) => Layout | undefined;
   readonly view: ResolvedDeckView;
   readonly model: Model;
@@ -149,13 +158,33 @@ function tableOf(cells: readonly Extract<SlideItem, { kind: 'cell' }>[], rows: r
   return table(c.ids, xs[0]!, ys[0]!, widths, heights, rows.slice(0, ys.length), c.face, { ink: c.theme.ink, muted: c.theme.muted, rule: c.theme.rule, fill: c.theme.headFill, size: S.cell, headSize: S.headCell });
 }
 
+/** A run cut at each key the copy links (VAN-0005), the key's own run linking to its thing. */
+function linkedRuns(run: Run, c: SlideWrite): Run[] {
+  const keys = c.opts.keys;
+  if (!keys) return [run];
+  const out: Run[] = [];
+  let words = '';
+  for (const p of splitKeys(run.text)) {
+    const hit = 'key' in p ? keys.get(p.key) : undefined;
+    if (!hit || !('key' in p)) {
+      words += 'key' in p ? p.key : p.text;
+      continue;
+    }
+    if (words) out.push({ ...run, text: words });
+    out.push({ ...run, text: p.key, link: c.linkFor(hit.url) });
+    words = '';
+  }
+  if (words || !out.length) out.push({ ...run, text: words });
+  return out;
+}
+
 function itemXml(it: SlideItem, c: SlideWrite): string {
   switch (it.kind) {
     case 'text': {
       // A box a little wider than the measured words, so a face PowerPoint draws a touch wider wraps where the hub did.
       const w = Math.max(it.text.width * 1.08 + it.size * 0.5, it.size);
       const x = it.anchor === 'end' ? it.x - w : it.anchor === 'middle' ? it.x - w / 2 : it.x;
-      const para: Para = { runs: [{ text: it.text.lines.join(' '), size: it.size, color: tone(c.theme, it.tone), bold: it.weight !== 'regular' }], align: it.anchor === 'end' ? 'r' : it.anchor === 'middle' ? 'ctr' : 'l', line: it.text.lineHeight / it.size };
+      const para: Para = { runs: linkedRuns({ text: it.text.lines.join(' '), size: it.size, color: tone(c.theme, it.tone), bold: it.weight !== 'regular' }, c), align: it.anchor === 'end' ? 'r' : it.anchor === 'middle' ? 'ctr' : 'l', line: it.text.lineHeight / it.size };
       if (it.role === 'title') return P.titlePlaceholder(c.ids.next(), c.cover, { x, y: it.y, w, h: it.text.height }, txBody([para], c.face).replace(/^<p:txBody><a:bodyPr[^>]*>(?:<a:noAutofit\/>)?<\/a:bodyPr><a:lstStyle\/>/, '').replace(/<\/p:txBody>$/, ''));
       if (it.role === 'footer') return textBox(c.ids, x, it.y, w, it.text.height, [para], c.face, 'Footer', it.anchor === 'end' ? { type: 'sldNum', idx: 12 } : { type: 'ftr', idx: it.anchor === 'middle' ? 13 : 11 });
       if (it.role === 'bullet' || it.role === 'sub-bullet') {

@@ -8,7 +8,10 @@
  * turns into a link to the record. Any of the first three may name another
  * document of the workspace with its slug in front (`[[map>catalog]]`,
  * `view:map>seam`), drawn from what `away` answers (VAN-3040). The viewer fills each of those in from the
- * model on the page. A picture is a web address or a file attached to the
+ * model on the page. A key written bare (`VAN-12`, `SHOP-2001`) links to
+ * its thing through `links`, when the page is drawn for one reader, and
+ * stays plain text where it names nothing that reader may open; drawn for
+ * every reader, it is marked for the hub to link (VAN-0005). A picture is a web address or a file attached to the
  * document (`![caption](assets/screen.png)`), drawn from what `files` answers
  * for its path; a path that leaves the document's folder draws nothing.
  *
@@ -16,7 +19,7 @@
  */
 import MarkdownIt from 'markdown-it';
 import type Token from 'markdown-it/lib/token.mjs';
-import { isDocumentPath } from '@vantage/model';
+import { isDocumentPath, KEYS_MAX, splitKeys, type KeyLinks } from '@vantage/model';
 import { awayHref, splitAway } from './away.ts';
 
 export interface DocHeading {
@@ -47,6 +50,8 @@ export interface DocPage {
   readonly decisions: readonly string[];
   /** Item keys the page names (`[[item:VAN-12]]`); a hub fills in their state for each reader. */
   readonly items: readonly string[];
+  /** Text shaped like a key, written bare in the prose (VAN-0005), in order of first mention; a hub links the ones that name a thing. */
+  readonly keys: readonly string[];
   /** Files attached to the document the page embeds, as paths inside its folder, in order of first mention. */
   readonly files: readonly string[];
   /** Picture paths the page writes that leave the document's folder or are not paths, as written. */
@@ -101,6 +106,9 @@ interface Env {
   readonly links: DocLink[];
   readonly decisions: string[];
   readonly items: string[];
+  readonly keys: string[];
+  /** What each key links to for the reader; undefined when the page is drawn for every reader, and a hub links it later. */
+  readonly keyLinks: KeyLinks | undefined;
   readonly files: string[];
   readonly refused: string[];
   readonly draw: DocFiles | undefined;
@@ -159,14 +167,50 @@ function build(): MarkdownIt {
   const allowed = md.validateLink.bind(md);
   md.validateLink = (url) => /^(node|view|decision|item):/i.test(url) || allowed(url);
   // An item a page names: the hub's viewer fills in its live state for a reader who may see it, and leaves the key plain for one who may not.
+  // A key's link when the page is drawn for one reader: its address and its title, or nothing when the reader may not open it.
+  const linked = (env: Env, key: string): string => {
+    const hit = env.keyLinks?.get(key);
+    return hit ? ` href="${esc(hit.url)}"${hit.title ? ` title="${esc(`${key} ${hit.title}`)}"` : ''}` : '';
+  };
   const item = (env: Env, key: string, text: string | undefined): string => {
     note(env.items, key, (k) => k === key);
-    return `<a class="v-work-ref" data-item="${esc(key)}">${text === undefined ? '' : esc(text || key)}`;
+    return `<a class="v-work-ref" data-item="${esc(key)}"${linked(env, key)}>${text === undefined ? '' : esc(text || key)}`;
   };
   const decision = (env: Env, ref: string, text: string | undefined): string => {
     note(env.decisions, ref, (d) => d === ref);
-    return `<a class="v-decision" data-decision="${esc(ref)}">${text === undefined ? '' : esc(text || ref)}`;
+    return `<a class="v-decision" data-decision="${esc(ref)}"${linked(env, ref)}>${text === undefined ? '' : esc(text || ref)}`;
   };
+  // A bare key: a link for a reader who may open it, plain text for one who may not, and a mark the hub fills in when drawn for every reader.
+  md.renderer.rules['keyref'] = (tokens, i, _o, env: Env) => {
+    const key = tokens[i]!.content;
+    if (!env.keyLinks) return `<a class="v-key" data-key="${esc(key)}">${esc(key)}</a>`;
+    const href = linked(env, key);
+    return href ? `<a class="v-key" data-key="${esc(key)}"${href}>${esc(key)}</a>` : esc(key);
+  };
+  // Bare keys in the prose, outside links and code: code is its own token, so only words are read.
+  md.core.ruler.push('doc_keys', (state) => {
+    const env = state.env as Env;
+    for (const block of state.tokens) {
+      if (block.type !== 'inline' || !block.children) continue;
+      const kids: Token[] = [];
+      let depth = 0;
+      for (const k of block.children) {
+        if (k.type === 'link_open') depth++;
+        if (k.type === 'link_close') depth--;
+        if (k.type !== 'text' || depth > 0 || env.keys.length >= KEYS_MAX) {
+          kids.push(k);
+          continue;
+        }
+        for (const piece of splitKeys(k.content)) {
+          const t = new state.Token('key' in piece ? 'keyref' : 'text', '', 0);
+          t.content = 'key' in piece ? piece.key : piece.text;
+          if ('key' in piece) note(env.keys, piece.key, (x) => x === piece.key);
+          kids.push(t);
+        }
+      }
+      block.children = kids;
+    }
+  });
 
   // `[[node]]` and `[[node|words]]`: a box named in the prose.
   md.inline.ruler.before('link', 'noderef', (state, silent) => {
@@ -222,7 +266,7 @@ function build(): MarkdownIt {
           last.content = last.content.slice(0, m.index);
         }
       }
-      const text = kids.filter((k) => k.type === 'text' || k.type === 'code_inline').map((k) => k.content).join('').trim();
+      const text = kids.filter((k) => k.type === 'text' || k.type === 'code_inline' || k.type === 'keyref').map((k) => k.content).join('').trim();
       let anchor = id ?? anchorSlug(text);
       for (let n = 2; env.taken.has(anchor); n++) anchor = `${id ?? anchorSlug(text)}-${n}`;
       env.taken.add(anchor);
@@ -299,12 +343,12 @@ let shared: MarkdownIt | undefined;
  * `#heading` links stay on the page. Without `files` an attached picture
  * draws as missing; the page still lists it.
  */
-export function renderDoc(viewId: string, markdown: string, files?: DocFiles, away?: DocAway): DocPage {
+export function renderDoc(viewId: string, markdown: string, files?: DocFiles, away?: DocAway, links?: KeyLinks): DocPage {
   shared ??= build();
-  const env: Env = { viewId, headings: [], nodes: [], figures: [], links: [], decisions: [], items: [], files: [], refused: [], draw: files, taken: new Set(), awayRefs: [], away };
+  const env: Env = { viewId, headings: [], nodes: [], figures: [], links: [], decisions: [], items: [], keys: [], keyLinks: links, files: [], refused: [], draw: files, taken: new Set(), awayRefs: [], away };
   const tokens: Token[] = shared.parse(markdown, env);
   const html = shared.renderer.render(tokens, shared.options, env);
-  return { html, headings: env.headings, nodes: env.nodes, figures: env.figures, links: env.links, decisions: env.decisions, items: env.items, files: env.files, refused: env.refused, sections: sectionsOf(tokens), away: env.awayRefs };
+  return { html, headings: env.headings, nodes: env.nodes, figures: env.figures, links: env.links, decisions: env.decisions, items: env.items, keys: env.keys, files: env.files, refused: env.refused, sections: sectionsOf(tokens), away: env.awayRefs };
 }
 
 /** Cuts the parsed page at its headings, after the heading rule gave each its anchor. */
@@ -324,12 +368,20 @@ function sectionsOf(tokens: readonly Token[]): DocSection[] {
     }
     if (t.type !== 'inline') continue;
     const cur = out[out.length - 1]!;
+    // A key and the words around it were one run of text before the key was cut out, and read as one again.
+    let run = false;
     for (const k of t.children ?? []) {
-      if (inHeading) {
-        if (k.type === 'text' || k.type === 'code_inline') cur.heading += k.content;
+      const words = k.type === 'text' || k.type === 'keyref';
+      if (words && run && !inHeading) {
+        cur.text[cur.text.length - 1] += k.content;
         continue;
       }
-      if (k.type === 'text') cur.text.push(k.content);
+      run = words;
+      if (inHeading) {
+        if (k.type === 'text' || k.type === 'code_inline' || k.type === 'keyref') cur.heading += k.content;
+        continue;
+      }
+      if (k.type === 'text' || k.type === 'keyref') cur.text.push(k.content);
       else if (k.type === 'noderef') {
         const { node, text } = k.meta as { node: string; text: string };
         // A box of another document counts as a box the section names (VAN-3040).

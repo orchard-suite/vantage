@@ -7,7 +7,7 @@ import { CONTENT_TYPES, filenameFor, type Artifact, type Stamp } from '@vantage/
 import { renderDrawio, renderPdf, renderVsdx } from '@vantage/export';
 import { layoutRoadmap, layoutView, type Layout, type RoadmapData } from '@vantage/layout';
 import { pictureViews, type ResolvedRoadmapView } from '@vantage/model';
-import { declaredSize, drawRoadmap, PictureTooLargeError, pngSize, renderPng, renderSvg, standaloneHtml, type Png, type ThemeName, type TitleBlock } from '@vantage/render';
+import { declaredSize, drawRoadmap, linkSvgText, PictureTooLargeError, pngSize, renderPng, renderSvg, standaloneHtml, type Png, type ThemeName, type TitleBlock } from '@vantage/render';
 import type { ObservedModel } from '@vantage/connectors';
 import { bundleFor, loadOverlaid, type ImportMap } from '../documents/model.ts';
 import { resourcesFrom, type ResourceData } from './resources.ts';
@@ -104,7 +104,7 @@ export async function produce(input: ProduceInput): Promise<ProduceOutput> {
       let bytes: Uint8Array;
       if (format === 'pdf') bytes = await renderPdf(all.map((layout) => ({ layout, ...(block ? { titleBlock: { ...block, subtitle: layout.title } } : {}) })), { theme, ...res, title: model.title, ...(model.author ? { author: model.author } : {}) });
       else if (format === 'drawio') bytes = enc.encode(renderDrawio(all, { theme, ...res }));
-      else bytes = renderVsdx(all, { theme, title: model.title, ...(model.author ? { author: model.author } : {}) });
+      else bytes = renderVsdx(all, { theme, title: model.title, ...(model.author ? { author: model.author } : {}), ...(res.keys ? { keys: res.keys } : {}) });
       files.push(make(format, undefined, bytes));
       rendered++;
       continue;
@@ -114,7 +114,8 @@ export async function produce(input: ProduceInput): Promise<ProduceOutput> {
       if (view.kind === 'roadmap' && !drawn) continue;
       const stored = block || view.kind === 'roadmap' ? undefined : input.stored[`${view.id}.${format}`];
       if (stored) {
-        files.push(make(format, view.id, stored));
+        // A stored picture was drawn for readers in the hub; the copy's keys link as it leaves (VAN-0005).
+        files.push(make(format, view.id, format === 'svg' && res.keys ? enc.encode(linkSvgText(new TextDecoder().decode(stored), res.keys)) : stored));
         const svg = input.stored[`${view.id}.svg`];
         const drawn = format === 'png' ? pngSize(stored) : undefined;
         const natural = svg ? declaredSize(new TextDecoder().decode(svg)) : undefined;

@@ -166,7 +166,7 @@ export function bundleOf(model: Model, views: readonly Json[], opts: BundleOptio
     title: model.title,
     ...(model.author !== undefined ? { author: model.author } : {}),
     ...(model.updated !== undefined ? { updated: model.updated } : {}),
-    ...(model.description !== undefined ? { description: model.description, descriptionHtml: renderDoc('', model.description).html } : {}),
+    ...(model.description !== undefined ? { description: model.description, descriptionHtml: renderDoc('', model.description, undefined, undefined, opts.keys).html } : {}),
     theme: bundleTheme(model, opts),
     views,
     diagnostics: (opts.diagnostics ?? model.diagnostics).map((d) => ({ severity: d.severity, message: d.message, ...(d.line !== undefined ? { line: d.line } : {}) })),

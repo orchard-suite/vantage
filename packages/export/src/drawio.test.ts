@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import { drawioModel, renderDrawio } from './drawio.ts';
-import { icons, layoutsOf } from './fixture.test-helper.ts';
+import { icons, keyedLayout, keyLinks, layoutsOf } from './fixture.test-helper.ts';
 
 interface Cell {
   readonly id: string;
@@ -96,5 +96,12 @@ describe('drawio', () => {
       }
     }
     expect(extras.some((x) => x.kind === 'text' || x.kind === 'note' || x.kind === 'highlight')).toBe(true);
+  });
+  test('a key in a box that resolves links to its thing in the label; one that does not stays plain (VAN-0005)', () => {
+    const model = drawioModel(keyedLayout(), { keys: keyLinks });
+    const label = cellsOf(model).find((c) => c.id.startsWith('n-'))!.value!;
+    expect(label).toContain('Cache <a href="https://hub.example.com/w/shop/work/SW-12">SW-12</a>');
+    expect(label).toContain('after UTF-8');
+    expect(drawioModel(keyedLayout())).not.toContain('<a href');
   });
 });

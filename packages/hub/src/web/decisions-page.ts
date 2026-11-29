@@ -2,10 +2,12 @@
  * Decision records in the browser: the Decisions tab of a workspace (each
  * registry it holds, filtered by category, status, and words) and the
  * page of one record. Record bodies are Markdown rendered with raw HTML
- * shown as text; a citation in a body becomes a link to its record. A
- * record's page ends with what cites it, grouped by document.
+ * shown as text; a citation or a key in a body becomes a link to its
+ * thing (VAN-0005). A record's page ends with what cites it, grouped by
+ * document.
  */
 import { renderDoc } from '@vantage/render';
+import { splitKeys, type KeyLinks } from '@vantage/model';
 import type { AccessibleWorkspace } from '../authz.ts';
 import { escapeHtml } from './html.ts';
 import { ico } from './icons.ts';
@@ -67,26 +69,35 @@ export function decisionsTab(ws: AccessibleWorkspace, m: DecisionsTabModel): str
   return `<section aria-labelledby="t-head">${intro}${bar}${list}</section>`;
 }
 
-/** Where each citation in a body points: its record's link and title, by the citation as written. */
-export type Citations = ReadonlyMap<string, { readonly url: string; readonly title: string }>;
-
-/** Markdown to HTML, with each citation a link to its record, or plain text when it names nothing the reader may open. */
-export function bodyHtml(id: string, markdown: string, cites: Citations): string {
+/** Markdown to HTML, with each citation and key a link to its thing, or plain text when it names nothing the reader may open. */
+export function bodyHtml(id: string, markdown: string, links: KeyLinks): string {
   if (!markdown.trim()) return '<p class="none">None recorded.</p>';
-  return renderDoc(id, markdown).html.replace(/<a class="v-decision" data-decision="([^"]*)">([\s\S]*?)<\/a>/g, (_m, ref: string, words: string) => {
-    const raw = ref.replace(/&amp;/g, '&');
-    const hit = cites.get(raw);
-    const text = words || ref;
-    return hit ? `<a href="${escapeHtml(hit.url)}" title="${escapeHtml(hit.title)}">${text}</a>` : `<span>${text}</span>`;
-  });
+  return renderDoc(id, markdown, undefined, undefined, links).html;
 }
 
-/** The citations written in a record's Markdown, so the page can resolve them first. */
-export function citationsIn(d: Decision): string[] {
+/** Plain words as HTML, with each key that resolves a link to its thing. */
+export function keyedHtml(text: string, links: KeyLinks): string {
+  return splitKeys(text)
+    .map((p) => {
+      if ('text' in p) return escapeHtml(p.text);
+      const hit = links.get(p.key);
+      return hit ? `<a href="${escapeHtml(hit.url)}"${hit.title ? ` title="${escapeHtml(`${p.key} ${hit.title}`)}"` : ''}>${p.key}</a>` : p.key;
+    })
+    .join('');
+}
+
+/** Every citation, item, and key a body's Markdown names, so the page resolves them before it draws. */
+export function keysOf(...markdown: readonly string[]): string[] {
   const out = new Set<string>();
-  for (const md of [d.context, d.decision, d.consequences, ...d.alternatives.map((a) => a.rejected)]) for (const c of renderDoc('x', md).decisions) out.add(c);
+  for (const md of markdown) {
+    const page = renderDoc('x', md);
+    for (const k of [...page.decisions, ...page.items, ...page.keys]) out.add(k);
+  }
   return [...out];
 }
+
+/** The Markdown of a record's body, every part of it. */
+export const recordMarkdown = (d: Decision): string[] => [d.context, d.decision, d.consequences, ...d.alternatives.map((a) => a.rejected)];
 
 function stubLink(ws: string, s: DecisionStub): string {
   return `<a href="${escapeHtml(recordUrl(ws, s.ref))}">${escapeHtml(s.ref)} ${escapeHtml(s.title)}</a>`;
@@ -105,7 +116,7 @@ export function citedByHtml(b: Backlinks): string {
 }
 
 /** The page body of one record; the route wraps it in the app frame. */
-export function decisionBody(d: Decision, ws: AccessibleWorkspace, wsName: string, cites: Citations, cited: Backlinks): string {
+export function decisionBody(d: Decision, ws: AccessibleWorkspace, wsName: string, links: KeyLinks, cited: Backlinks): string {
   const crumbs = `<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a>${ico('right', 12)}<a href="/w/${encodeURIComponent(ws.slug)}">${escapeHtml(wsName)}</a>${ico('right', 12)}<a href="${escapeHtml(tabHref(ws, { registry: d.registry }))}">${escapeHtml(d.registry)} decisions</a>${ico('right', 12)}<span aria-current="page">${escapeHtml(d.ref)}</span></nav>`;
   const head = `<header class="dec-head">${crumbs}<span class="ref">${escapeHtml(d.ref)}</span><h1>${escapeHtml(d.title)}</h1><div class="ws-meta">${statusPill(d.status)}<span>${escapeHtml(`${d.category} ${d.categoryName}`)}</span></div></header>`;
   const banner =
@@ -124,11 +135,11 @@ export function decisionBody(d: Decision, ws: AccessibleWorkspace, wsName: strin
     cell('Cite as', `<code>${escapeHtml(d.ref)}</code> · <code>${escapeHtml(d.machineRef)}</code>`),
     ...(d.aliases.length ? [cell('Formerly', d.aliases.map((a) => `<code>${escapeHtml(a)}</code>`).join(' · '))] : []),
   ];
-  const alts = d.alternatives.length ? d.alternatives.map((a) => `<div class="dec-alt"><h3>${escapeHtml(a.option)}</h3>${bodyHtml(`${d.id}-alt`, a.rejected, cites)}</div>`).join('') : '<p class="none">None recorded.</p>';
+  const alts = d.alternatives.length ? d.alternatives.map((a) => `<div class="dec-alt"><h3>${escapeHtml(a.option)}</h3>${bodyHtml(`${d.id}-alt`, a.rejected, links)}</div>`).join('') : '<p class="none">None recorded.</p>';
   const related = d.related.length ? `<h2>Related</h2><ul class="dec-links">${d.related.map((r) => `<li>${stubLink(ws.slug, r)}</li>`).join('')}</ul>` : '';
   const governs = d.governs.length
     ? `<h2>Governs</h2><ul class="dec-links">${d.governs.map((g) => `<li><a href="/w/${encodeURIComponent(g.workspace)}/${encodeURIComponent(g.document)}${g.view ? `#${encodeURIComponent(g.view)}` : ''}">${escapeHtml(g.documentName)}</a>: ${g.box ? `box <code>${escapeHtml(g.box)}</code>` : `view <code>${escapeHtml(g.view ?? '')}</code>`}</li>`).join('')}</ul>`
     : '';
-  const body = `<article class="dec-body"><h2>Context</h2>${bodyHtml(`${d.id}-c`, d.context, cites)}<h2>Decision</h2>${bodyHtml(`${d.id}-d`, d.decision, cites)}<h2>Consequences</h2>${bodyHtml(`${d.id}-q`, d.consequences, cites)}<h2>Alternatives considered</h2>${alts}${related}${governs}${citedByHtml(cited)}</article>`;
+  const body = `<article class="dec-body"><h2>Context</h2>${bodyHtml(`${d.id}-c`, d.context, links)}<h2>Decision</h2>${bodyHtml(`${d.id}-d`, d.decision, links)}<h2>Consequences</h2>${bodyHtml(`${d.id}-q`, d.consequences, links)}<h2>Alternatives considered</h2>${alts}${related}${governs}${citedByHtml(cited)}</article>`;
   return `<div class="dec-page">${head}${banner}<div class="dec-meta">${meta.join('')}</div>${body}</div>`;
 }

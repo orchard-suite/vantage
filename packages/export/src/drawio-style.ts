@@ -1,8 +1,8 @@
 /** mxGraph style strings and labels for our boxes and edges. */
 import type { LayoutBox, LayoutEdge, TextBlock } from '@vantage/layout';
-import type { NodeShape, RelationKind } from '@vantage/model';
+import type { KeyLinks, NodeShape, RelationKind } from '@vantage/model';
 import { familyOf, type Theme } from '@vantage/render';
-import { mix } from './common.ts';
+import { linkHtmlKeys, mix } from './common.ts';
 
 export type Style = Record<string, string | number>;
 
@@ -52,10 +52,11 @@ function weight(t: TextBlock): number {
 }
 
 /** Name on the first line, subtitle and facts below in the muted color. */
-export function boxLabel(b: LayoutBox, theme: Theme, nameColor: string): string {
-  const lines = [`<font color="${nameColor}" style="font-size:${b.name.size}px">${b.name.lines.map(htmlText).join('<br>')}</font>`];
-  if (b.subtitle) lines.push(`<font color="${theme.muted}" style="font-size:${b.subtitle.size}px">${b.subtitle.lines.map(htmlText).join('<br>')}</font>`);
-  for (const t of b.texts ?? []) lines.push(`<font color="${theme.ink}" style="font-size:${t.size}px">${t.lines.map(htmlText).join('<br>')}</font>`);
+export function boxLabel(b: LayoutBox, theme: Theme, nameColor: string, keys?: KeyLinks): string {
+  const words = (s: string): string => linkHtmlKeys(htmlText(s), keys);
+  const lines = [`<font color="${nameColor}" style="font-size:${b.name.size}px">${b.name.lines.map(words).join('<br>')}</font>`];
+  if (b.subtitle) lines.push(`<font color="${theme.muted}" style="font-size:${b.subtitle.size}px">${b.subtitle.lines.map(words).join('<br>')}</font>`);
+  for (const t of b.texts ?? []) lines.push(`<font color="${theme.ink}" style="font-size:${t.size}px">${t.lines.map(words).join('<br>')}</font>`);
   return lines.join('<br>');
 }
 

@@ -1,5 +1,5 @@
 /** Icons and pictures as plain data that crosses to a render thread, and the sources a render draws them from there. */
-import type { Model } from '@vantage/model';
+import type { KeyLink, KeyLinks, Model } from '@vantage/model';
 import { LayeredIconSource, MapAssetSource, MapIconSource, modelResources, type AwaySource, type DeckDataSource, type DeckRows, type SlideSource, type HeldStyle, type Resources, type StyleSource } from '@vantage/render';
 import { defaultIcons } from '@vantage/server';
 import { loadStored } from '../documents/model.ts';
@@ -27,6 +27,8 @@ export interface ResourceData {
   readonly others?: Readonly<Record<string, AwayData & { readonly addresses?: FileAddresses }>>;
   /** The document's own slug: a page that names it with `self>` reads this version, not the head. */
   readonly self?: string;
+  /** Where each key the document's words name opens, for a copy that leaves the hub (VAN-0005); a render for readers in the hub has none, and the viewer links them for each reader. */
+  readonly keys?: Readonly<Record<string, KeyLink>>;
 }
 
 /** A style's edition as it crosses to a render thread: its text and its files. */
@@ -55,14 +57,16 @@ export function styleSource(data: ResourceData): StyleSource {
 export const NO_RESOURCES: ResourceData = { files: {}, icons: {}, key: '' };
 
 /** The document's own icons, the workspace pack, then the shipped packs; pictures from the version's files. */
-export function resourcesFrom(model: Model, data: ResourceData): Required<Resources> & { readonly styles: StyleSource; readonly data: DeckDataSource; readonly slides: SlideSource; readonly away: AwaySource } {
+export function resourcesFrom(model: Model, data: ResourceData): Required<Resources> & { readonly styles: StyleSource; readonly data: DeckDataSource; readonly slides: SlideSource; readonly away: AwaySource; readonly keys?: KeyLinks } {
   const rows = data.data ?? {};
   const slides = data.slides ?? {};
   const at = data.addresses;
   const pack = new LayeredIconSource([new MapIconSource({ ...data.icons }), defaultIcons()]);
   const own = modelResources(model, pack, new MapAssetSource({ ...data.files }, at?.files));
-  return { ...own, styles: styleSource(data), data: { get: (view, set) => rows[`${view}/${set}`] }, slides: { get: (path) => slides[path], href: (path) => (slides[path] ? at?.slides[path] : undefined) }, away: awaySource(model, own, data, pack) };
+  return { ...own, styles: styleSource(data), data: { get: (view, set) => rows[`${view}/${set}`] }, slides: { get: (path) => slides[path], href: (path) => (slides[path] ? at?.slides[path] : undefined) }, away: awaySource(model, own, data, pack), ...(data.keys ? { keys: keyLinks(data.keys) } : {}) };
 }
+
+const keyLinks = (keys: Readonly<Record<string, KeyLink>>): KeyLinks => ({ get: (key) => keys[key] });
 
 /** The workspace's other documents as a page or a deck reads them, each loaded once; its own slug reads this version. */
 function awaySource(self: Model, own: Required<Resources>, data: ResourceData, pack: LayeredIconSource): AwaySource {

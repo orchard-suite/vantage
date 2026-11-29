@@ -1,20 +1,138 @@
 /**
- * The hub page each kind of thing opens at. Every answer that names a
- * thing links it through here, so a document, a record, and an item link
- * the same way from find, outline, and a save.
+ * The hub page each kind of thing opens at, and the one resolver that
+ * turns a key into it (VAN-0005). Every answer that names a thing links it
+ * through here, so a document, a record, and an item link the same way
+ * from find, outline, and a save; every page, picture, and copy links the
+ * keys in its words through `linksFor`. It sits on today's item and record
+ * lookups, so the resolver of every address (VAN-3045) can take its place
+ * behind the same call.
  */
+import { keyPrefix, parseDecisionRef, splitKeys, type KeyLink, type KeyLinks } from '@vantage/model';
+import { parse as parseYaml } from 'yaml';
 import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
 import { maybe } from '../db/db.ts';
+import { accessibleWorkspaces } from '../authz.ts';
+import { reachOf, visibleWhere } from '../tracking/access.ts';
+import { refOf, resolveRefs } from '../decisions/repo.ts';
 
-const at = (ctx: AppContext, ...parts: string[]): string => `${ctx.config.PUBLIC_URL}/w/${parts.map(encodeURIComponent).join('/')}`;
+const at = (ctx: Pick<AppContext, 'config'>, ...parts: string[]): string => `${ctx.config.PUBLIC_URL}/w/${parts.map(encodeURIComponent).join('/')}`;
 
-export const documentLink = (ctx: AppContext, workspace: string, document: string): string => at(ctx, workspace, document);
+export const documentLink = (ctx: Pick<AppContext, 'config'>, workspace: string, document: string): string => at(ctx, workspace, document);
 
-export const recordLink = (ctx: AppContext, workspace: string, ref: string): string => at(ctx, workspace, 'decisions', ref);
+/** A page opens on the doc view that shows it; one no view shows opens its document. */
+export function pageLink(ctx: Pick<AppContext, 'config'>, workspace: string, document: string, yaml: string, path: string): string {
+  let views: unknown;
+  try {
+    views = (parseYaml(yaml) as { views?: unknown } | null)?.views;
+  } catch {
+    views = undefined;
+  }
+  const view = Array.isArray(views) ? (views as { id?: unknown; file?: unknown }[]).find((v) => v?.file === path && typeof v.id === 'string')?.id : undefined;
+  return `${documentLink(ctx, workspace, document)}${typeof view === 'string' ? `#${encodeURIComponent(view)}` : ''}`;
+}
 
-export const itemLink = (ctx: AppContext, workspace: string, key: string): string => at(ctx, workspace, 'work', key);
+export const recordLink = (ctx: Pick<AppContext, 'config'>, workspace: string, ref: string): string => at(ctx, workspace, 'decisions', ref);
+
+export const itemLink = (ctx: Pick<AppContext, 'config'>, workspace: string, key: string): string => at(ctx, workspace, 'work', key);
+
+/** A kind's board: its items in the Work tab of the workspace that holds it. */
+export const boardLink = (ctx: Pick<AppContext, 'config'>, workspace: string, kind: string): string => `${ctx.config.PUBLIC_URL}/w/${encodeURIComponent(workspace)}?tab=work&kind=${encodeURIComponent(kind)}`;
 
 /** The slug of a workspace by its id, for a thing that knows only the id. */
 export async function workspaceSlug(ctx: AppContext, id: string): Promise<string> {
   return (await maybe<{ slug: string }>(ctx.db, 'select slug from workspaces where id = $1', [id]))?.slug ?? '';
+}
+
+/** A thing a key names, for its reader. */
+export interface ThingLink extends KeyLink {
+  readonly kind: 'item' | 'record';
+  readonly title: string;
+}
+
+/** What each key resolved to; a key that is not in it stays plain. */
+export type Links = ReadonlyMap<string, ThingLink> & KeyLinks;
+
+/** Who the links are for: a reader, who sees only what they may open, or a copy that leaves the hub, which links whatever the organization holds and lets the hub check each reader at the door. */
+export type LinkReader = Principal | { readonly orgId: string; readonly copy: true };
+
+const isCopy = (r: LinkReader): r is { readonly orgId: string; readonly copy: true } => 'copy' in r;
+
+export const NO_LINKS: Links = new Map();
+
+/**
+ * Each key that names a thing the reader may open, to its page on the hub.
+ * Only the org's kinds and registries are matched, so text that only looks
+ * like a key never links; an item's key wins over a record's. `home` is the
+ * registry a record's local citation (ADR-2001) means.
+ */
+export async function linksFor(ctx: AppContext, reader: LinkReader, keys: Iterable<string>, home?: string): Promise<Links> {
+  const wanted = [...new Set(keys)];
+  const out = new Map<string, ThingLink>();
+  if (!wanted.length) return out;
+  const orgId = reader.orgId;
+  const [kinds, registries] = await Promise.all([
+    ctx.dbRead.query<{ prefix: string }>('select prefix from item_kinds where org_id = $1', [orgId]),
+    ctx.dbRead.query<{ prefix: string }>('select prefix from decision_registries where org_id = $1', [orgId]),
+  ]);
+  const kindSet = new Set(kinds.map((k) => k.prefix));
+  const items = wanted.filter((k) => kindSet.has(keyPrefix(k)));
+  if (items.length) {
+    const params: unknown[] = [orgId, items];
+    let where = '';
+    if (!isCopy(reader)) {
+      const v = visibleWhere(await reachOf(ctx, reader), 3);
+      where = ` and ${v.sql}`;
+      params.push(...v.params);
+    }
+    const rows = await ctx.dbRead.query<{ key: string; title: string; slug: string }>(`select i.key, i.title, w.slug from items i join workspaces w on w.id = i.workspace_id where i.org_id = $1 and i.key = any($2::text[])${where}`, params);
+    for (const r of rows) out.set(r.key, { kind: 'item', url: itemLink(ctx, r.slug, r.key), title: r.title });
+  }
+  const regSet = new Set(registries.map((r) => r.prefix));
+  const records = wanted.filter((k) => {
+    if (out.has(k)) return false;
+    const ref = parseDecisionRef(k);
+    return ref !== undefined && (ref.kind !== 'qualified' || regSet.has(ref.prefix)) && (ref.kind !== 'local' || home !== undefined);
+  });
+  if (records.length) {
+    const found = await resolveRefs(ctx.db, orgId, records, home);
+    const open = isCopy(reader) ? undefined : new Map((await accessibleWorkspaces(ctx.db, reader)).map((w) => [w.id, w.slug]));
+    const ids = [...new Set([...found.values()].map((f) => f.row.workspace_id))];
+    const slugs = open ?? new Map((await ctx.dbRead.query<{ id: string; slug: string }>('select id, slug from workspaces where id = any($1::text[])', [ids])).map((w) => [w.id, w.slug]));
+    for (const [text, f] of found) {
+      const slug = slugs.get(f.row.workspace_id);
+      if (slug) out.set(text, { kind: 'record', url: recordLink(ctx, slug, refOf(f.row)), title: f.row.title });
+    }
+  }
+  return out;
+}
+
+/**
+ * Plain answer text with the first mention of each key that resolved as
+ * `[KEY](url)`, so an agent hands a person the link as it reads (VAN-0005).
+ * Code spans and existing links are left as they are; `seen` carries the
+ * keys already linked earlier in the same answer, so no URL repeats.
+ */
+export function linkKeys(text: string, links: KeyLinks, seen: Set<string> = new Set()): string {
+  // Backtick spans, Markdown links, and bare addresses stay whole; the words between them are linked.
+  return text
+    .split(/(`[^`\n]*`|\[[^\]\n]*\]\([^)\s]*\)|https?:\/\/\S+)/)
+    .map((part, i) => {
+      if (i % 2 === 1) return part;
+      return splitKeys(part)
+        .map((p) => {
+          if ('text' in p) return p.text;
+          const hit = links.get(p.key);
+          if (!hit || seen.has(p.key)) return p.key;
+          seen.add(p.key);
+          return `[${p.key}](${hit.url})`;
+        })
+        .join('');
+    })
+    .join('');
+}
+
+/** A Markdown link back to the key it names, so a text the hub linked compares with the text it holds. */
+export function unlinkKeys(text: string): string {
+  return text.replace(/\[([A-Z][A-Z0-9]{1,11}-\d{1,9})\]\(https?:\/\/[^)\s]+\)/g, '$1');
 }

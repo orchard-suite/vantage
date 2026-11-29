@@ -22,6 +22,8 @@ export interface Rel {
   readonly id: string;
   readonly type: string;
   readonly target: string;
+  /** A web address the slide links to, outside the package. */
+  readonly external?: true;
 }
 
 export const REL_TYPE = {
@@ -30,12 +32,13 @@ export const REL_TYPE = {
   master: `${REL}/slideMaster`,
   theme: `${REL}/theme`,
   image: `${REL}/image`,
+  hyperlink: `${REL}/hyperlink`,
   notes: `${REL}/notesSlide`,
   notesMaster: `${REL}/notesMaster`,
 } as const;
 
 export function rels(list: readonly Rel[]): string {
-  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${PKG_REL}">${list.map((r) => `<Relationship Id="${r.id}" Type="${r.type}" Target="${r.target}"/>`).join('')}</Relationships>`;
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${PKG_REL}">${list.map((r) => `<Relationship Id="${r.id}" Type="${r.type}" Target="${r.external ? xmlEsc(r.target) : r.target}"${r.external ? ' TargetMode="External"' : ''}/>`).join('')}</Relationships>`;
 }
 
 export function contentTypes(slides: number, media: readonly string[]): string {
