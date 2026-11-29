@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.34.1](https://github.com/orchard-suite/vantage/compare/v4.34.0...v4.34.1) (2026-11-29)
+
+### Bug Fixes
+
+* **vantage:** keep pages a docs contract requires ([2368486](https://github.com/orchard-suite/vantage/commit/23684862338d7f15c5c196b801f322a630f3c77f))
+
 ## [4.34.0](https://github.com/orchard-suite/vantage/compare/v4.33.0...v4.34.0) (2026-11-29)
 
 ### Features
