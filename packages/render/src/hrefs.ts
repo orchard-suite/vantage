@@ -9,12 +9,20 @@ import type { DeckRows } from './deck/blocks.ts';
 
 export interface AssetSource {
   read(ref: string): Uint8Array | undefined;
+  /** Where a reader fetches the file, in place of its bytes, when a host serves files by address (VAN-3039). */
+  href?(ref: string): string | undefined;
 }
 
 export class MapAssetSource implements AssetSource {
-  constructor(private readonly files: Readonly<Record<string, Uint8Array>>) {}
+  constructor(
+    private readonly files: Readonly<Record<string, Uint8Array>>,
+    private readonly hrefs: Readonly<Record<string, string>> = {},
+  ) {}
   read(ref: string): Uint8Array | undefined {
     return this.files[ref];
+  }
+  href(ref: string): string | undefined {
+    return this.hrefs[ref];
   }
 }
 
@@ -32,6 +40,8 @@ export interface DeckDataSource {
 /** The pictures a renderer drew of a deck's HTML slides, as PNG bytes by the slide's path from the document's folder. */
 export interface SlideSource {
   get(path: string): Uint8Array | undefined;
+  /** Where a reader fetches the slide's picture, in place of its bytes (VAN-3039). */
+  href?(path: string): string | undefined;
 }
 
 /** What a deck draws with beside icons and pictures: the styles it may name (VAN-3034), the rows its blocks read, and its drawn HTML slides. */
@@ -64,10 +74,13 @@ export function dataUrl(mime: string, bytes: Uint8Array): string {
   return `data:${mime};base64,${btoa(bin)}`;
 }
 
-/** A picture reference as an href: URLs and data URLs pass through, files are inlined. Undefined when the file is missing or not a picture. */
+/** A picture reference as an href: URLs and data URLs pass through, a file the source serves by address takes it, and any other file is inlined. Undefined when the file is missing or not a picture. */
 export function assetHref(ref: string, assets: AssetSource | undefined): string | undefined {
   if (REMOTE.test(ref)) return ref;
   const mime = mimeOf(ref);
-  const bytes = mime ? assets?.read(ref) : undefined;
-  return bytes && mime ? dataUrl(mime, bytes) : undefined;
+  if (!mime) return undefined;
+  const at = assets?.href?.(ref);
+  if (at !== undefined) return at;
+  const bytes = assets?.read(ref);
+  return bytes ? dataUrl(mime, bytes) : undefined;
 }

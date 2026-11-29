@@ -67,10 +67,27 @@ export function drawDeck(model: Model, view: ResolvedDeckView, res: DeckResource
   };
   const href = (f: SlideFigure): string | undefined => {
     if (isHtmlSlide(f.ref)) {
-      const png = res.slides?.get(docFileRef(view, f.ref));
+      const path = docFileRef(view, f.ref);
+      const at = res.slides?.href?.(path);
+      if (at !== undefined) return at;
+      const png = res.slides?.get(path);
       return png ? dataUrl('image/png', png) : undefined;
     }
     return assetHref(/^https?:/i.test(f.ref) ? f.ref : docFileRef(view, f.ref), res.assets);
+  };
+  // A picture's bytes, wherever its href points, so its size is read the same whether it is inlined or served by address.
+  const fileOf = (f: SlideFigure): PictureFile | undefined => {
+    const inline = /^data:([^;,]+);base64,(.*)$/.exec(f.ref);
+    if (inline) return { mime: inline[1]!, bytes: new Uint8Array(Buffer.from(inline[2]!, 'base64')) };
+    if (isHtmlSlide(f.ref)) {
+      const png = res.slides?.get(docFileRef(view, f.ref));
+      return png ? { mime: 'image/png', bytes: png } : undefined;
+    }
+    if (/^https?:/i.test(f.ref)) return undefined;
+    const path = docFileRef(view, f.ref);
+    const mime = mimeOf(path);
+    const bytes = mime ? res.assets?.read(path) : undefined;
+    return mime && bytes ? { mime, bytes } : undefined;
   };
   const figure: FigureDraw = (f) => {
     if (f.kind === 'view') {
@@ -84,7 +101,7 @@ export function drawDeck(model: Model, view: ResolvedDeckView, res: DeckResource
     const frame = layoutSlide(content, {
       number: i + 1,
       deckTitle: view.title,
-      figureSize: (f) => (f.kind === 'view' ? viewPicture(f.ref) : pictureSize(href(f))),
+      figureSize: (f) => (f.kind === 'view' ? viewPicture(f.ref) : pictureSize(fileOf(f))),
       ...(style?.fonts ? { fonts: style.fonts } : {}),
       ...(chrome ? { chrome } : {}),
     });
@@ -137,11 +154,14 @@ function fileRows(path: string, from: string, res: DeckResources): DeckRows {
 }
 
 /** A picture's own size, read from its PNG header or its SVG's root; undefined fills the room. */
-function pictureSize(href: string | undefined): { w: number; h: number } | undefined {
-  const m = href ? /^data:([^;,]+);base64,(.*)$/.exec(href) : null;
-  if (!m) return undefined;
-  const bytes = new Uint8Array(Buffer.from(m[2]!, 'base64'));
-  const size = m[1] === 'image/svg+xml' ? declaredSize(new TextDecoder().decode(bytes)) : pngSize(bytes);
+interface PictureFile {
+  readonly mime: string;
+  readonly bytes: Uint8Array;
+}
+
+function pictureSize(file: PictureFile | undefined): { w: number; h: number } | undefined {
+  if (!file) return undefined;
+  const size = file.mime === 'image/svg+xml' ? declaredSize(new TextDecoder().decode(file.bytes)) : pngSize(file.bytes);
   return size ? { w: size.width, h: size.height } : undefined;
 }
 

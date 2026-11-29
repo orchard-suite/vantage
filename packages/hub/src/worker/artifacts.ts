@@ -24,6 +24,7 @@ import { randomId } from '../crypto.ts';
 import { documentById, type DocumentRow, type RenderedKind, type VersionRow } from '../documents/repo.ts';
 import { observedModel, workspaceConnectors } from '../sources/repo.ts';
 import { resourceInputs } from '../documents/assets.ts';
+import { fileAddresses } from '../documents/files.ts';
 import { shellBundle, type CachedView, type RangeView } from '../render/document-task.ts';
 import { drawDocument, poolRunner, type DrawResult } from './draw.ts';
 import type { Lane } from '../render/pool.ts';
@@ -115,10 +116,14 @@ export async function observedForDocument(ctx: AppContext, doc: DocumentRow, ver
   return { model: { entities, relations, ...(Object.keys(items).length ? { items } : {}) }, sources: [...sources.map((s) => s.slug), ...reporting] };
 }
 
-/** The render pool's input for a version: its text, the observed layer, and its icons and pictures. */
-export async function renderInput(ctx: AppContext, doc: DocumentRow, version: VersionRow) {
+/**
+ * The render pool's input for a version: its text, the observed layer, and its icons and pictures.
+ * `forReaders` draws for the hub's own readers: pictures go by address, and only a copy that stands alone inlines them (VAN-3039).
+ */
+export async function renderInput(ctx: AppContext, doc: DocumentRow, version: VersionRow, opts: { forReaders?: boolean } = {}) {
   const observed = await observedForDocument(ctx, doc, version);
-  const resources = await resourceInputs(ctx, { orgId: version.org_id, workspaceId: doc.workspace_id, attachments: version.attachments, yaml: version.yaml, read: 'live' });
+  const read = await resourceInputs(ctx, { orgId: version.org_id, workspaceId: doc.workspace_id, attachments: version.attachments, yaml: version.yaml, read: 'live' });
+  const resources = opts.forReaders ? { ...read, addresses: await fileAddresses(ctx, { orgId: version.org_id, documentId: doc.id, attachments: version.attachments, yaml: version.yaml, files: read.files }) } : read;
   const thresholdDays = await freshnessDays(ctx, doc.workspace_id);
   return { observed, input: { yaml: version.yaml, imports: version.imports, hash: version.hash, observed: observed.model, resources, thresholdDays, now: new Date().toISOString() } };
 }
@@ -194,7 +199,7 @@ export async function renderVersion(ctx: AppContext, version: VersionRow, opts: 
   const doc = await documentById(ctx.db, version.document_id);
   if (!doc) throw new Error(`document ${version.document_id} not found`);
   const started = Date.now();
-  const { observed, input } = await renderInput(ctx, doc, version);
+  const { observed, input } = await renderInput(ctx, doc, version, { forReaders: true });
   const previous = await renderState(ctx.db, version.hash);
   const source = await cacheSource(ctx, doc.id);
   log.info('render.start', { hash: version.hash, replace: opts.replace, binds: doc.bind_sources, visibleSources: observed.sources, observedEntities: Object.keys(observed.model.entities).length, openItems: Object.keys(observed.model.items ?? {}).length, thresholdDays: input.thresholdDays, previous: previous?.render_id ?? null, cached: source ? Object.keys(source.cached).length : 0 });

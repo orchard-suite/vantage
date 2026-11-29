@@ -1,5 +1,6 @@
 import { layoutSlide } from '@vantage/layout';
 import { describe, expect, test } from 'bun:test';
+import { renderPng } from '../png.ts';
 import { loadModelFromText, type ResolvedDeckView } from '@vantage/model';
 import { MapAssetSource } from '../hrefs.ts';
 import { deckDiagnostics, drawDeck } from './deck.ts';
@@ -99,6 +100,19 @@ describe('drawDeck', () => {
   test('a box, a view, or a file the deck names that does not exist is an error', () => {
     const { model, assets } = deckOf('## Cover\n\nThe [[nope]].\n\n## A\n\n![](view:missing)');
     expect(deckDiagnostics(model, { assets }).map((e) => e.message)).toEqual(['deck review points at what does not exist: box nope, view missing']);
+  });
+
+  test('a picture served by address is drawn by its address, sized from its own bytes', () => {
+    const png = renderPng('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="10"><rect width="40" height="10"/></svg>', { scale: 1 }).bytes;
+    const md = '## Shot\n\n![The screen](assets/shot.png)';
+    const model = loadModelFromText(YAML).model!;
+    const view = model.views.find((v) => v.id === 'review') as ResolvedDeckView;
+    const files = { 'pages/review.md': new TextEncoder().encode(md), 'assets/shot.png': png };
+    const inlined = drawDeck(model, view, { assets: new MapAssetSource(files) })!.slides[0]!;
+    const addressed = drawDeck(model, view, { assets: new MapAssetSource(files, { 'assets/shot.png': `vantage-file:${'a'.repeat(64)}` }) })!.slides[0]!;
+    expect(addressed.svg).toContain(`vantage-file:${'a'.repeat(64)}`);
+    expect(addressed.svg).not.toContain('data:image/png');
+    expect(addressed.frame.items).toEqual(inlined.frame.items);
   });
 
   test('a deck whose file the document does not carry is an error', () => {

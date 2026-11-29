@@ -41,7 +41,7 @@ import type { RouteDoc } from '../api/openapi.ts';
 import { csp } from './middleware.ts';
 import { GUEST_COOKIE, resolveFile } from './resolve.ts';
 import { readerAudio, readerRecordings } from '../api/recordings.ts';
-import { bundleResponse, headBundle, viewEntryResponse, viewKitResponse } from './bundle-serve.ts';
+import { bundleResponse, fileResponse, headBundle, viewEntryResponse, viewKitResponse } from './bundle-serve.ts';
 import { createRateLimiter } from '../ratelimit.ts';
 import { HttpError, notFound, unauthorized } from '../http.ts';
 import { searchDocuments } from '../search.ts';
@@ -357,6 +357,9 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
   const kit = async (c: Context<HubEnv>, file: string | undefined): Promise<Response> => viewKitResponse(ctx, c, await resolveFile(ctx, c, file, guestLimiter, { recordGuestOpen: false }));
   app.get('/api/bundle/kit', (c) => kit(c, c.req.query('file')));
   app.get('/w/:workspace/:doc/api/bundle/kit', (c) => kit(c, `${c.req.param('workspace')}/${c.req.param('doc')}`));
+  const file = async (c: Context<HubEnv>, f: string | undefined): Promise<Response> => fileResponse(ctx, c, await resolveFile(ctx, c, f, entryLimiter, { recordGuestOpen: false }), c.req.param('hash') ?? '');
+  app.get('/api/bundle/file/:hash', (c) => file(c, c.req.query('file')));
+  app.get('/w/:workspace/:doc/api/bundle/file/:hash', (c) => file(c, `${c.req.param('workspace')}/${c.req.param('doc')}`));
   app.get('/api/bundle/view', (c) => entry(c, c.req.query('file')));
   app.get('/w/:workspace/:doc/api/bundle/view', (c) => entry(c, `${c.req.param('workspace')}/${c.req.param('doc')}`));
   // Voice walkthroughs a reader of this bundle may play, guests included.

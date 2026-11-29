@@ -155,9 +155,13 @@ version carries, or in the view. A page names boxes, views, and headings by
 id and the viewer fills them in from the bundle, so a page's HTML depends
 on its Markdown and the files it embeds: a save that changes a page redraws
 no picture. A page embeds a picture from the web, or a file attached to its
-own document by a path inside the document folder; the file reaches the
-page as a data URL, so the viewer, the interactive HTML export, and an HTML
-publication show it with nothing more to fetch. A path that leaves the
+own document by a path inside the document folder. In the hub the file
+reaches a reader by its content address (VAN-3039): a view entry names it
+as `vantage-file:<sha256>`, and the viewer reads it beside the bundle
+(`/api/bundle/file/<sha256>`) through the reader's own access, and keeps
+it across saves. A box's picture and a drawn slide go the same way. The
+interactive HTML export, an embed, and an HTML publication carry the file
+as a data URL, with nothing more to fetch. A path that leaves the
 folder is refused. A page that names what does not exist, a file included,
 is an error, and so is a doc view whose `file` the document does not
 carry. Edits bring no files, so an edit that leaves a doc view reading a

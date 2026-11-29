@@ -3,6 +3,7 @@ import type { Model } from '@vantage/model';
 import { LayeredIconSource, MapAssetSource, MapIconSource, modelResources, type DeckDataSource, type DeckRows, type SlideSource, type HeldStyle, type Resources, type StyleSource } from '@vantage/render';
 import { defaultIcons } from '@vantage/server';
 import { loadStored } from '../documents/model.ts';
+import type { FileAddresses } from '../documents/files.ts';
 
 export interface ResourceData {
   /** The version's files by the path the document names. */
@@ -19,6 +20,8 @@ export interface ResourceData {
   readonly data?: Readonly<Record<string, DeckRows>>;
   /** The pictures the renderer drew of the decks' HTML slides, by path (VAN-3033). */
   readonly slides?: Readonly<Record<string, Uint8Array>>;
+  /** What a render for readers in the hub names in place of picture bytes (VAN-3039); a copy that stands alone has none. */
+  readonly addresses?: FileAddresses;
 }
 
 /** A style's edition as it crosses to a render thread: its text and its files. */
@@ -50,5 +53,6 @@ export const NO_RESOURCES: ResourceData = { files: {}, icons: {}, key: '' };
 export function resourcesFrom(model: Model, data: ResourceData): Required<Resources> & { readonly styles: StyleSource; readonly data: DeckDataSource; readonly slides: SlideSource } {
   const rows = data.data ?? {};
   const slides = data.slides ?? {};
-  return { ...modelResources(model, new LayeredIconSource([new MapIconSource({ ...data.icons }), defaultIcons()]), new MapAssetSource({ ...data.files })), styles: styleSource(data), data: { get: (view, set) => rows[`${view}/${set}`] }, slides: { get: (path) => slides[path] } };
+  const at = data.addresses;
+  return { ...modelResources(model, new LayeredIconSource([new MapIconSource({ ...data.icons }), defaultIcons()]), new MapAssetSource({ ...data.files }, at?.files)), styles: styleSource(data), data: { get: (view, set) => rows[`${view}/${set}`] }, slides: { get: (path) => slides[path], href: (path) => (slides[path] ? at?.slides[path] : undefined) } };
 }

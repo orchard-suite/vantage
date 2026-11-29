@@ -14,6 +14,7 @@ import { randomId } from '../crypto.ts';
 import { artifact, artifactsFor, type ArtifactKind, type ArtifactRow, type DerivedKind, type VersionRow } from './repo.ts';
 import { bundleUrl, renderInput, renderViews } from '../worker/artifacts.ts';
 import { documentById } from './repo.ts';
+import { inlineFiles } from './files.ts';
 import type { AnchorList } from '../render/document-task.ts';
 
 export interface StoredFile {
@@ -134,7 +135,8 @@ export async function storedBundle(ctx: AppContext, version: VersionRow): Promis
   if (!row || !file) return undefined;
   const text = fileText(file);
   const shell = JSON.parse(text) as { lazy?: boolean; views: { id: string }[] } & Record<string, unknown>;
-  if (!shell.lazy) return { row, bundle: text };
+  // A copy that stands alone carries its pictures, not their addresses (VAN-3039).
+  if (!shell.lazy) return { row, bundle: await inlineFiles(ctx, version.document_id, text) };
   const rows = new Map((await artifactsFor(ctx.db, version.hash)).filter((r) => r.kind === 'view').map((r) => [r.view_id, r]));
   const views = await Promise.all(
     shell.views.map(async (v) => {
@@ -146,7 +148,7 @@ export async function storedBundle(ctx: AppContext, version: VersionRow): Promis
   );
   // The stored shell names the hub's font files; a copy that stands alone carries the faces.
   const { lazy: _lazy, ...rest } = shell;
-  return { row, bundle: JSON.stringify({ ...rest, fontCss: fontCss(), views }) };
+  return { row, bundle: await inlineFiles(ctx, version.document_id, JSON.stringify({ ...rest, fontCss: fontCss(), views })) };
 }
 
 /** A view's stored entry with the given digest, from any render of the document, gzipped as stored. */

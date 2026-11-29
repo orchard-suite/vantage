@@ -66,7 +66,7 @@ describe('pictures a page embeds', () => {
     expect(escaped.status).toBe(400);
   });
 
-  test('the hub viewer draws the attached picture inside the page', { timeout: 20_000 }, async () => {
+  test('the hub viewer reads the attached picture inside the page by its address', { timeout: 20_000 }, async () => {
     const { t, headers, ws, call } = await setup();
     expect((await call('/documents', { yaml: YAML, pages: { 'pages/guide.md': PAGE }, assets: { 'assets/screen.png': PNG } })).status).toBe(201);
     await createWorker(t.ctx).drain();
@@ -77,6 +77,10 @@ describe('pictures a page embeds', () => {
     const entry = await t.app.request(`/w/${ws}/runbook/api/bundle/view?view=guide&d=${digest}`, { headers });
     expect(entry.status).toBe(200);
     const html = ((await entry.json()) as { doc?: { html: string } }).doc?.html ?? '';
-    expect(html).toContain(`<img class="v-file" src="data:image/png;base64,${PNG}"`);
+    // The entry names the picture by address, and the reader fetches it beside the bundle (VAN-3039).
+    const hash = /<img class="v-file" src="vantage-file:([0-9a-f]{64})"/.exec(html)?.[1];
+    expect(hash).toBeDefined();
+    const file = await t.app.request(`/w/${ws}/runbook/api/bundle/file/${hash}`, { headers });
+    expect(Buffer.from(await file.arrayBuffer()).toString('base64')).toBe(PNG);
   });
 });

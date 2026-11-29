@@ -11,6 +11,7 @@ import { reportError, reportReady } from './report.ts';
 import { LayoutEngine, type EngineSource } from './engine.ts';
 import { LIGHT } from '../../render/src/tokens.ts';
 import type { LayoutKit } from '@vantage/render/engine';
+import { withFiles } from './files.ts';
 
 /** Read while this script first runs: the viewer's own address, beside which the engine bundle sits. */
 const viewerSrc = document.currentScript instanceof HTMLScriptElement ? document.currentScript.src : '';
@@ -34,7 +35,7 @@ function engineSource(): EngineSource | undefined {
  */
 async function fetchBundle(url: string): Promise<Bundle> {
   const res = await fetch(url);
-  const body = (await res.json()) as Bundle;
+  const body = JSON.parse(withFiles(await res.text(), url)) as Bundle;
   const reader = res.headers.get('x-vantage-reader');
   const bytes = reader ? Uint8Array.from(atob(reader.replace(/-/g, '+').replace(/_/g, '/')), (ch) => ch.charCodeAt(0)) : undefined;
   const bundle: Bundle = bytes ? { ...body, ...(JSON.parse(new TextDecoder().decode(bytes)) as Partial<Bundle>) } : body;
@@ -48,7 +49,7 @@ async function fetchBundle(url: string): Promise<Bundle> {
       u.searchParams.set('d', v.digest);
       const r = await fetch(u);
       if (!r.ok) throw new Error(`view ${v.id} answered ${r.status}`);
-      return (await r.json()) as Bundle['views'][number];
+      return JSON.parse(withFiles(await r.text(), url)) as Bundle['views'][number];
     }),
   );
   return { ...bundle, views, lazy: false };
@@ -75,7 +76,7 @@ function drawAhead(app: App, bundleUrl: string, source: EngineSource | undefined
     const u = besideBundle(bundleUrl, 'kit');
     u.searchParams.set('version', head);
     void fetch(u)
-      .then(async (r) => (r.ok ? ((await r.json()) as LayoutKit) : undefined))
+      .then(async (r) => (r.ok ? (JSON.parse(withFiles(await r.text(), bundleUrl)) as LayoutKit) : undefined))
       .then(async (kit) => {
         if (!kit) return;
         const engine = new LayoutEngine(kit, source);

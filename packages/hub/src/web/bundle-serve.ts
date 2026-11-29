@@ -32,6 +32,7 @@ import { enqueueDraw } from '../worker/jobs.ts';
 import { RENDERER } from '../render/renderer.ts';
 import { readerTheme } from '../theme.ts';
 import { spaceName } from './library.ts';
+import { documentFile } from '../documents/files.ts';
 
 function pending(resolved: ResolvedDocument, message: string, extra: Record<string, unknown>): Record<string, unknown> {
   return { title: resolved.document.name, theme: 'light', views: [], diagnostics: [{ severity: 'info', message }], live: true, presence: true, ...extra };
@@ -89,6 +90,19 @@ export async function viewEntryResponse(ctx: AppContext, c: Context<HubEnv>, res
 }
 
 /**
+ * A picture a view entry names by address (VAN-3039), for a reader who may
+ * read the document. Only a hash a render of this document recorded is
+ * answered. The bytes never change for an address, so the reader keeps
+ * them for good; an SVG is answered under a policy that runs nothing.
+ */
+export async function fileResponse(ctx: AppContext, c: Context<HubEnv>, resolved: ResolvedDocument, hash: string): Promise<Response> {
+  const row = (await documentFile(ctx.dbRead, resolved.document.id, hash)) ?? (await documentFile(ctx.db, resolved.document.id, hash));
+  const bytes = row ? await ctx.blob.get(row.blob_key) : undefined;
+  if (!row || !bytes) throw notFound('file');
+  return c.body(new Uint8Array(bytes), 200, { 'content-type': row.content_type, 'cache-control': 'private, max-age=31536000, immutable', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox" });
+}
+
+/**
  * The layout kit of a version still drawing, so the viewer lays the view
  * on its stage out at once; the hub's own picture replaces it when drawn.
  */
@@ -97,7 +111,7 @@ export async function viewKitResponse(ctx: AppContext, c: Context<HubEnv>, resol
   if (!versionId) throw new HttpError(400, 'version is required');
   const version = await versionById(ctx.dbRead, versionId);
   if (!version || version.document_id !== resolved.document.id) throw notFound('version');
-  const { input } = await renderInput(ctx, resolved.document, version);
+  const { input } = await renderInput(ctx, resolved.document, version, { forReaders: true });
   const text = await ctx.render.run('kit', input);
   if (text === undefined) throw notFound('kit');
   const body = resolved.onlyView !== undefined ? JSON.stringify(kitForView(JSON.parse(text) as LayoutKit, resolved.onlyView)) : text;

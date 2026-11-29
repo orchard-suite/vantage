@@ -31,18 +31,30 @@ export function htmlSlidePaths(yaml: string, files: Readonly<Record<string, Uint
   return [...out];
 }
 
+function slideDeps(path: string, files: Readonly<Record<string, Uint8Array>>): string[] {
+  return slideFiles(path, (p) => files[p]).filter((p) => files[p] !== undefined).sort();
+}
+
+/** Where an HTML slide's picture is kept: the hash of the slide and every file it names, so it changes when what it draws from does. Undefined when the slide is not attached. */
+export async function htmlSlideKey(path: string, files: Readonly<Record<string, Uint8Array>>): Promise<string | undefined> {
+  const html = files[path];
+  if (!html) return undefined;
+  const deps = slideDeps(path, files);
+  const parts = [new TextEncoder().encode(`${RENDERER_GENERATION}\n${path}\n`), html, ...deps.flatMap((p) => [new TextEncoder().encode(`\n${p}\n`), files[p]!])];
+  const joined = new Uint8Array(parts.reduce((n, p) => n + p.byteLength, 0));
+  let at = 0;
+  for (const p of parts) (joined.set(p, at), (at += p.byteLength));
+  return `slides/${await sha256Bytes(joined)}`;
+}
+
 /** Each HTML slide's picture as PNG bytes: kept, or drawn now when the render reads live and a renderer is configured. */
 export async function htmlSlidesFor(ctx: AppContext, yaml: string, files: Readonly<Record<string, Uint8Array>>, read: DeckDataRead): Promise<Record<string, Uint8Array>> {
   const out: Record<string, Uint8Array> = {};
   for (const path of htmlSlidePaths(yaml, files)) {
     const html = files[path];
     if (!html) continue;
-    const deps = slideFiles(path, (p) => files[p]).filter((p) => files[p] !== undefined).sort();
-    const parts = [new TextEncoder().encode(`${RENDERER_GENERATION}\n${path}\n`), html, ...deps.flatMap((p) => [new TextEncoder().encode(`\n${p}\n`), files[p]!])];
-    const joined = new Uint8Array(parts.reduce((n, p) => n + p.byteLength, 0));
-    let at = 0;
-    for (const p of parts) (joined.set(p, at), (at += p.byteLength));
-    const key = `slides/${await sha256Bytes(joined)}`;
+    const deps = slideDeps(path, files);
+    const key = (await htmlSlideKey(path, files))!;
     const kept = await ctx.blob.get(key);
     if (kept) {
       out[path] = kept;
