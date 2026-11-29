@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.38.0](https://github.com/orchard-suite/vantage/compare/v4.37.0...v4.38.0) (2026-11-29)
+
+### Features
+
+* **vantage:** read item keys in any common form ([91d3fd0](https://github.com/orchard-suite/vantage/commit/91d3fd00c6f5f5c869f3147bc595b83c90a0a208))
+* **vantage:** walk each kind's delivery path ([5778e86](https://github.com/orchard-suite/vantage/commit/5778e86603df66cb0be987f28cc379d1234eaadf))
+* **vantage:** push each kind's flow to the catalog ([2f5f6e6](https://github.com/orchard-suite/vantage/commit/2f5f6e6402e1f49dc4bf5270692f4ada1d30fc03))
+* **vantage:** set up a kind's flow from its picture ([8f7ff0d](https://github.com/orchard-suite/vantage/commit/8f7ff0da64dffe727f2a17282003d2437bcd7ada))
+
 ## [4.37.0](https://github.com/orchard-suite/vantage/compare/v4.36.0...v4.37.0) (2026-11-29)
 
 ### Features
