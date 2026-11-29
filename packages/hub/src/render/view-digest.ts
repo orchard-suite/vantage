@@ -17,7 +17,7 @@
 import { createHash } from 'node:crypto';
 import { computeVisible, reparented, type Anchors } from '@vantage/layout';
 import { ancestorsOf, descendantsOf, type Model, type ModelNode, type ResolvedView } from '@vantage/model';
-import { freshnessOf } from '@vantage/render';
+import { freshnessOf, parseDeck } from '@vantage/render';
 
 export interface DigestContext {
   /** Renderer version, theme, resources key, and threshold: what every view shares. */
@@ -70,15 +70,25 @@ export class ViewDigests {
         h.update(JSON.stringify(view));
         if (view.file !== undefined) h.update(this.ctx.file?.(view.file) ?? 'missing');
         return h.digest('hex');
-      case 'deck':
-        // A slide draws the views it embeds and the names of the boxes it names, so a deck changes with the whole document and its Markdown, and with the rows its blocks read.
-        h.update(this.ctx.document);
-        if (view.file !== undefined) h.update(this.ctx.file?.(view.file) ?? 'missing');
+      case 'deck': {
+        // A slide draws the views it embeds and the names of the boxes it names, so a deck reads those, its Markdown, and the rows its blocks read (VAN-3039).
+        h.update(JSON.stringify([view, this.model.theme ?? null]));
+        const text = view.text !== undefined ? view.text : view.file !== undefined ? this.ctx.file?.(view.file) : undefined;
+        h.update(text ?? 'missing');
+        if (text !== undefined) {
+          const parsed = parseDeck(typeof text === 'string' ? text : new TextDecoder().decode(text), (id) => this.model.nodes.get(id)?.name);
+          for (const id of [...new Set(parsed.nodes)].sort()) h.update(JSON.stringify(['box', id, this.model.nodes.get(id)?.name ?? null]));
+          for (const id of [...new Set(parsed.figures)].sort()) {
+            const inner = this.model.views.find((v) => v.id === id);
+            h.update(inner && inner.kind !== 'deck' && inner.kind !== 'doc' ? this.digest(inner, undefined) : `missing:${id}`);
+          }
+        }
         for (const [k, rows] of Object.entries(this.ctx.data ?? {})) if (k.startsWith(`${view.id}/`)) h.update(k).update(JSON.stringify(rows));
         for (const d of Object.values(view.data ?? {})) if ('file' in d) h.update(this.ctx.file?.(d.file) ?? 'missing');
         // An HTML slide's picture arrives from the renderer after its markup: the deck draws again when it does.
         for (const [path, png] of Object.entries(this.ctx.slides ?? {})) h.update(`${path}:${png.byteLength}`);
         return h.digest('hex');
+      }
       case 'roadmap':
         // A roadmap stores no picture: the viewer draws it from the hub's items (VAN-3036).
         return h.update(JSON.stringify(view)).digest('hex');

@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { GOLDEN_SETS, layoutView } from '@vantage/layout';
 import { loadModelFromFile, type Model, type ModelNode, type ResolvedView } from '@vantage/model';
@@ -102,6 +103,28 @@ describe('view digests', () => {
       return;
     }
     throw new Error('no relation view holds a box it does not draw');
+  });
+
+  test('a deck reads the boxes its slides name and the views they embed, never the rest of the document', () => {
+    const dir = join(root, 'examples', 'shop');
+    const { model } = loadModelFromFile(join(dir, 'shop.vantage.yaml'));
+    const deck = model!.views.find((v) => v.kind === 'deck')!;
+    const withFiles = { ...ctx, file: (path: string) => new Uint8Array(readFileSync(path.startsWith('/') ? path : join(dir, path))) };
+    const base = new ViewDigests(model!, withFiles).digest(deck, undefined);
+    const renamed = (id: string): string => new ViewDigests(edited(model!, id, (n) => ({ ...n, name: `${n.name} renamed` })), { ...withFiles, document: 'edited' }).digest(deck, undefined);
+    // A box no slide names and no embedded view draws.
+    const embedded = model!.views.filter((v) => v.id === 'context' || v.id === 'requests');
+    const drawnByEmbeds = new Set(embedded.flatMap((v) => (v.kind === 'relation' ? [...nodesDrawn(model!, v)] : [])));
+    const named = new Set(['web-app', 'orders-api', 'order-worker', 'stripe', 'front-door', 'catalog-api']);
+    const elsewhere = [...model!.nodes.keys()].find((id) => !named.has(id) && !drawnByEmbeds.has(id));
+    expect(elsewhere).toBeDefined();
+    expect(renamed(elsewhere!)).toBe(base);
+    expect(renamed('stripe')).not.toBe(base);
+    // Retitling a view the deck does not embed leaves it alone; one it embeds moves it.
+    const retitle = (id: string): string => new ViewDigests({ ...model!, views: model!.views.map((v) => (v.id === id ? { ...v, title: `${v.title} renamed` } : v)) }, { ...withFiles, document: 'edited' }).digest(deck, undefined);
+    const other = model!.views.find((v) => v.kind === 'relation' && !embedded.includes(v))!;
+    expect(retitle(other.id)).toBe(base);
+    expect(retitle('context')).not.toBe(base);
   });
 
   test('anchors count only on the nodes the view reads', () => {
