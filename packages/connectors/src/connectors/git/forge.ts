@@ -1,7 +1,8 @@
 /**
  * What the git connector needs from a forge, and nothing more: a
  * repository's default branch, the commits on a branch newest first, one
- * commit's message, time, and files, and whether a commit is on a branch. Each forge signs in its own way
+ * commit's message, time, and files, whether a commit is on a branch, its
+ * tags, and whether a tag carries a commit. Each forge signs in its own way
  * and answers in its own shape; the connector reads them all the same.
  */
 
@@ -23,6 +24,10 @@ export interface RepositoryReader {
   commit(sha: string): Promise<ForgeCommit>;
   /** Whether the commit is on the branch: the branch's history holds it. */
   contains(branch: string, sha: string): Promise<boolean>;
+  /** The repository's tags, each with the commit it names, at most `max`. */
+  tags(max: number): Promise<{ name: string; sha: string }[]>;
+  /** Whether the tag carries the commit: the tag's history holds it. */
+  carries(tag: string, sha: string): Promise<boolean>;
 }
 
 /** A forge for one run: the host its repositories are named under, and a reader per repository. */

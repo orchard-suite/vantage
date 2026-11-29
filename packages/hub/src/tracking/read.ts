@@ -93,7 +93,8 @@ export function proofText(p: Proof): string {
   const seen = p.boxes.filter((b) => b.seen === true).length;
   const unread = p.boxes.filter((b) => b.seen === 'unread').length;
   const boxes = p.boxes.length ? `${p.boxes.length} box${p.boxes.length === 1 ? '' : 'es'} (${seen} seen${unread ? `, ${unread} bound to nothing a connector reads` : ''})` : '';
-  const commits = p.commits.length ? `${p.commits.length} commit${p.commits.length === 1 ? '' : 's'} landed` : '';
+  const released = p.commits.filter((c) => p.releases.some((r) => r.repository === c.repository && r.sha === c.sha)).length;
+  const commits = p.commits.length ? `${p.commits.length} commit${p.commits.length === 1 ? '' : 's'} landed${released ? `, ${released === p.commits.length ? 'all' : released} released` : ''}` : '';
   return `${[parts, boxes, commits].filter(Boolean).join(', ')}; newest ${p.at ? dayOf(p.at) : 'never'}`;
 }
 

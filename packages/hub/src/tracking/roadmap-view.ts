@@ -91,7 +91,8 @@ export async function roadmapOf(ctx: AppContext, p: Principal, prefix: string, o
             case when i.claim_until > now() then i.claim_agent end as claim_agent,
             greatest(
               (select max(c.state_since) from items c where c.parent_id = i.id or c.id in (select l.target from item_links l where l.item_id = i.id and l.rel = 'proof')),
-              (select max(substring(l.target from '@([^@]+)$'))::timestamptz from item_links l where l.item_id = i.id and l.rel = 'proof' and l.target like 'commit:%')
+              (select max(substring(l.target from '@([^@]+)$'))::timestamptz from item_links l where l.item_id = i.id and l.rel = 'proof' and l.target like 'commit:%'),
+              (select max(substring(l.target from '@([^@]+)@[0-9a-f]+$'))::timestamptz from item_links l where l.item_id = i.id and l.rel = 'proof' and l.target like 'release:%')
             ) as proof_at,
             exists (select 1 from item_links l where l.item_id = i.id and l.rel = 'came-from' and l.target like 'ticket:%') as ticket,
             i.owner_kind, i.owner_id, coalesce(k.definition ->> 'root', k.definition ->> 'base') as root, ${spanSql('i.id')} as span

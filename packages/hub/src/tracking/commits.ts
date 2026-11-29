@@ -15,7 +15,7 @@ import { append, HUB, lockFeed, stateById } from './store.ts';
 import type { ItemState } from './state.ts';
 import type { AppContext } from '../context.ts';
 import type { Appended } from './notify-items.ts';
-import { commitPrefix, commitTarget, type CommitProof } from './commit-target.ts';
+import { commitPrefix, commitTarget, releaseTarget, type CommitProof } from './commit-target.ts';
 import { dependents, rework, tellReworked } from './worked.ts';
 
 export interface CommitLinks {
@@ -33,7 +33,7 @@ export async function linkCommits(ctx: AppContext, orgId: string, changes: reado
     for (const commit of c.commits) {
       for (const key of commit.work ?? []) {
         const list = wanted.get(key) ?? [];
-        if (!list.some((x) => x.repository === c.repository && x.sha === commit.sha)) list.push({ repository: c.repository, sha: commit.sha, at: commit.at ?? observed });
+        if (!list.some((x) => x.repository === c.repository && x.sha === commit.sha)) list.push({ repository: c.repository, sha: commit.sha, at: commit.at ?? observed, release: commit.release });
         wanted.set(key, list);
       }
     }
@@ -75,9 +75,18 @@ export async function proveItems(ctx: AppContext, orgId: string, proofs: Readonl
       const named = (x: ItemState): ReturnType<typeof namedBy> => namedBy(kind.definition, x, members);
       for (const c of proofs.get(id) ?? []) {
         const prefix = commitPrefix(c.repository, c.sha);
-        if (s.links.some((l) => l.rel === 'proof' && l.target.startsWith(prefix))) continue;
-        const line = `${s.key} has commit ${c.repository}@${c.sha.slice(0, 8)} as proof`;
-        s = await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'linked', rel: 'proof', target: commitTarget(c) }, actor: HUB, key: undefined, answer: line, named });
+        if (!s.links.some((l) => l.rel === 'proof' && l.target.startsWith(prefix))) {
+          const line = `${s.key} has commit ${c.repository}@${c.sha.slice(0, 8)} as proof`;
+          s = await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'linked', rel: 'proof', target: commitTarget(c) }, actor: HUB, key: undefined, answer: line, named });
+          linked.push(line);
+          if (!touched.includes(id)) touched.push(id);
+        }
+        // The release that carried the commit is proof too (VAN-3057), linked once, when it is known.
+        if (!c.release) continue;
+        const release = releaseTarget({ repository: c.repository, tag: c.release.tag, at: c.release.at, sha: c.sha });
+        if (s.links.some((l) => l.rel === 'proof' && l.target === release)) continue;
+        const line = `${s.key} has release ${c.repository}@${c.release.tag} as proof, carrying ${c.sha.slice(0, 8)}`;
+        s = await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'linked', rel: 'proof', target: release }, actor: HUB, key: undefined, answer: line, named });
         linked.push(line);
         if (!touched.includes(id)) touched.push(id);
       }

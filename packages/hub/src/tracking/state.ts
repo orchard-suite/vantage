@@ -92,7 +92,7 @@ export type EventData =
   | { readonly type: 'created'; readonly key: string; readonly number: number; readonly kindId: string; readonly workspaceId: string; readonly ref: string | null; readonly title: string; readonly state: string; readonly class: StateClass; readonly askerId: string | null; readonly labels: Readonly<Record<string, LabelValue>>; readonly revision: string | null; readonly bodyId: string | null; readonly owner?: Owner | null; readonly scope?: string | null; readonly imported?: Imported }
   | { readonly type: 'changed'; readonly title?: string; readonly labels?: Readonly<Record<string, LabelValue | null>>; readonly revision?: string; readonly bodyId?: string }
   /** `on` is the day the mover attests the work was done, on a report-done move only (VAN-3038). */
-  | { readonly type: 'moved'; readonly from: string; readonly to: string; readonly class: StateClass; readonly note?: string; readonly revision?: string; readonly question?: true; readonly accepted?: readonly string[]; readonly on?: string }
+  | { readonly type: 'moved'; readonly from: string; readonly to: string; readonly class: StateClass; readonly note?: string; readonly revision?: string; readonly question?: true; readonly accepted?: readonly string[]; readonly on?: string; readonly proven?: string }
   | { readonly type: 'claimed'; readonly userId: string; readonly until: string; readonly agentId?: string | null; readonly run?: string }
   | { readonly type: 'renewed'; readonly until: string }
   | { readonly type: 'ran'; readonly run: RunRecord }
@@ -218,8 +218,11 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       }
       return { ...s, ...(d.title !== undefined ? { title: d.title } : {}), labels, ...(d.revision !== undefined ? { revision: d.revision } : {}), ...(d.bodyId !== undefined ? { bodyId: d.bodyId } : {}) };
     }
-    case 'moved':
-      return { ...s, state: d.to, class: d.class, stateSince: e.at, began: before.began ?? (d.class === 'in-progress' ? e.at : null), attested: d.on ?? null, ...(d.revision !== undefined ? { revision: d.revision } : {}), notes: before.notes + (d.note ? 1 : 0) };
+    case 'moved': {
+      // A move made from proof is placed when its newest proof landed (VAN-3057), never later than the move itself.
+      const at = d.proven && d.proven < e.at ? d.proven : e.at;
+      return { ...s, state: d.to, class: d.class, stateSince: at, began: before.began ?? (d.class === 'in-progress' ? at : null), attested: d.on ?? null, ...(d.revision !== undefined ? { revision: d.revision } : {}), notes: before.notes + (d.note ? 1 : 0) };
+    }
     case 'held':
       return before.holders.includes(d.userId) ? s : { ...s, holders: [...before.holders, d.userId], workedBy: worked(d.userId) };
     case 'released':

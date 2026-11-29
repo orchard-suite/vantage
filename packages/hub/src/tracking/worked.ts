@@ -4,7 +4,10 @@
  * says so: its parts and the items it names as proof, by their state; the
  * boxes it names as proof, by whether a connector saw their real thing; and
  * the commits that name it (VAN-3026), which say work landed and so put it
- * under way, but never finish it alone.
+ * under way, but never finish it alone; and the releases that carried those
+ * commits (VAN-3057), which ship an item reported done once they carry
+ * every one. A move made from proof carries the time the newest proof
+ * landed, so work proven late is placed when it happened.
  * Done lands only on proof a machine read. Every worked move is an event
  * like any other, made by the hub in the same transaction as the change
  * that caused it, and once that commits the people the item names are
@@ -20,12 +23,23 @@ import { append, HUB, lockFeed, stateById } from './store.ts';
 import { noticeWrite, type Appended } from './notify-items.ts';
 import type { AppContext } from '../context.ts';
 import type { ItemState } from './state.ts';
-import { isCommitTarget, parseCommitTarget, type CommitProof } from './commit-target.ts';
+import { isCommitTarget, isReleaseTarget, parseCommitTarget, parseReleaseTarget, type CommitProof, type ReleaseProof } from './commit-target.ts';
 import { parseTicket, ticketState } from './tickets.ts';
 
 /** Whether the hub moves items of this kind from their proof. */
 export function isWorked(def: KindDef): boolean {
   return def.moves.some((m) => (m.who ?? []).includes('proof'));
+}
+
+/**
+ * Whether a state waits only on proof: every move out of it is a proof move
+ * to a done state, as `reported` is. An item there is finished work that
+ * waits for a machine to say so (VAN-3057), and is no work a lane does
+ * (VAN-3058).
+ */
+export function waitsOnProof(def: KindDef, state: string): boolean {
+  const out = def.moves.filter((m) => m.from === state);
+  return out.length > 0 && out.every((m) => (m.who ?? []).includes('proof') && classOf(def, m.to) === 'done');
 }
 
 export interface Proof {
@@ -35,6 +49,8 @@ export interface Proof {
   readonly boxes: readonly { readonly target: string; readonly seen: boolean | 'unread'; readonly at: string | null }[];
   /** Commits that name the item in a Work trailer, oldest first. */
   readonly commits: readonly CommitProof[];
+  /** The releases that carried those commits, one per commit carried. */
+  readonly releases: readonly ReleaseProof[];
   /** When the newest piece of proof changed. */
   readonly at: string | null;
 }
@@ -44,7 +60,7 @@ const iso = (d: Date | string): string => new Date(d).toISOString();
 /** What an item's proof says now. */
 export async function readProof(db: Db, item: Pick<ItemState, 'id' | 'links'>): Promise<Proof> {
   const named = item.links.filter((l) => l.rel === 'proof');
-  const itemIds = named.filter((l) => !l.target.includes('#') && !l.target.startsWith('ticket:') && !isCommitTarget(l.target)).map((l) => l.target);
+  const itemIds = named.filter((l) => !l.target.includes('#') && !l.target.startsWith('ticket:') && !isCommitTarget(l.target) && !isReleaseTarget(l.target)).map((l) => l.target);
   // Its parts, the items it names as proof, and the items that link toward it, as a milestone's are.
   // A part not started whose own commits have landed is under way: a parent reads the work on its parts.
   const rows = await db.query<{ key: string; class: ItemState['class']; state_since: Date; landed: Date | null }>(
@@ -71,21 +87,27 @@ export async function readProof(db: Db, item: Pick<ItemState, 'id' | 'links'>): 
     boxes.push({ target: l.target, seen: !missing, at: report ? iso(report.updated_at) : null });
   }
   const commits = named.flatMap((l) => parseCommitTarget(l.target) ?? []).sort((a, b) => a.at.localeCompare(b.at));
-  const times = [...items.map((i) => i.since), ...boxes.flatMap((b) => (b.at ? [b.at] : [])), ...commits.map((c) => iso(c.at))].sort();
-  return { items, boxes, commits, at: times[times.length - 1] ?? null };
+  const releases = named.flatMap((l) => parseReleaseTarget(l.target) ?? []).sort((a, b) => a.at.localeCompare(b.at));
+  const times = [...items.map((i) => i.since), ...boxes.flatMap((b) => (b.at ? [b.at] : [])), ...commits.map((c) => iso(c.at)), ...releases.map((r) => iso(r.at))].sort();
+  return { items, boxes, commits, releases, at: times[times.length - 1] ?? null };
 }
 
 /**
  * The state the proof says an item is in, by class: done when every piece
  * of proof is done or seen, in progress when any is, not started when none
  * is. Parked parts do not count. A commit puts an item under way and never
- * finishes it: with commits and nothing else, it is in progress. No proof
- * says nothing.
+ * finishes it: with commits and nothing else, it is in progress, unless the
+ * item waits only on proof and releases carry every one of its commits
+ * (VAN-3057). No proof says nothing.
  */
-export function provenClass(p: Proof): ItemState['class'] | undefined {
+export function provenClass(p: Proof, waiting = false): ItemState['class'] | undefined {
   const items = p.items.filter((i) => i.class !== 'parked');
   const boxes = p.boxes.filter((b) => b.seen !== 'unread');
-  if (!items.length && !boxes.length) return p.commits.length ? 'in-progress' : undefined;
+  if (!items.length && !boxes.length) {
+    if (!p.commits.length) return undefined;
+    const released = p.commits.every((c) => p.releases.some((r) => r.repository === c.repository && r.sha === c.sha));
+    return waiting && released ? 'done' : 'in-progress';
+  }
   const done = items.every((i) => i.class === 'done') && boxes.every((b) => b.seen === true);
   if (done) return 'done';
   if (p.commits.length || items.some((i) => i.class !== 'not-started') || boxes.some((b) => b.seen === true)) return 'in-progress';
@@ -129,15 +151,15 @@ export async function rework(tx: Db, orgId: string, itemIds: Iterable<string>, t
     if (!kind || !isWorked(kind.definition)) continue;
     const def = kind.definition;
     const proof = await readProof(tx, s);
-    const want = provenClass(proof);
+    const want = provenClass(proof, waitsOnProof(def, s.state));
     if (!want) continue;
     const path = provenPath(def, s.state, want);
     if (!path.length) continue;
     const members = await membersOf(tx, orgId, def);
-    const summary = `${proof.items.length} item${proof.items.length === 1 ? '' : 's'}, ${proof.boxes.length} box${proof.boxes.length === 1 ? '' : 'es'}${proof.commits.length ? `, ${proof.commits.length} commit${proof.commits.length === 1 ? '' : 's'}` : ''}`;
+    const summary = `${proof.items.length} item${proof.items.length === 1 ? '' : 's'}, ${proof.boxes.length} box${proof.boxes.length === 1 ? '' : 'es'}${proof.commits.length ? `, ${proof.commits.length} commit${proof.commits.length === 1 ? '' : 's'}` : ''}${proof.releases.length ? `, released in ${[...new Set(proof.releases.map((r) => r.tag))].join(', ')}` : ''}`;
     for (const to of path) {
       const before = s;
-      const data = { type: 'moved', from: s.state, to, class: classOf(def, to)!, note: `worked out from its proof (${summary})` } as const;
+      const data = { type: 'moved', from: s.state, to, class: classOf(def, to)!, note: `worked out from its proof (${summary})`, ...(proof.at ? { proven: proof.at } : {}) } as const;
       s = await append(tx, { orgId, itemId: s.id, before: s, data, actor: HUB, key: undefined, answer: `${s.key} moved ${s.state} → ${to} by its proof`, named: (x) => namedBy(def, x, members) });
       told.push({ before, after: s, data, actor: HUB });
     }

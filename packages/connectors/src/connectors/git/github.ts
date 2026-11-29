@@ -29,11 +29,14 @@ export async function githubForge(ctx: ConnectorContext<{ token?: string | undef
     async repository(repo) {
       const headers = await signer(repo);
       const get = <T>(path: string): Promise<T> => fetchJson<T>(ctx, `${base}/repos/${repo}${path}`, { headers });
+      const holds = async (ref: string, sha: string): Promise<boolean> => ['identical', 'behind'].includes((await get<{ status: string }>(`/compare/${encodeURIComponent(ref)}...${sha}?per_page=1`)).status);
       return {
         defaultBranch: async () => (await get<{ default_branch: string }>('')).default_branch,
         list: async (branch, depth) => (await listed(depth, (n, per) => get<{ sha: string }[]>(`/commits?sha=${encodeURIComponent(branch)}&per_page=${per}&page=${n}`))).map((r) => r.sha),
-        // The compare of branch...sha is behind (or identical) when the branch's history holds the commit.
-        contains: async (branch, sha) => ['identical', 'behind'].includes((await get<{ status: string }>(`/compare/${encodeURIComponent(branch)}...${sha}?per_page=1`)).status),
+        // The compare of ref...sha is behind (or identical) when the ref's history holds the commit.
+        contains: async (branch, sha) => holds(branch, sha),
+        tags: async (max) => (await listed(max, (n, per) => get<{ name: string; commit: { sha: string } }[]>(`/tags?per_page=${per}&page=${n}`))).map((t) => ({ name: t.name, sha: t.commit.sha })),
+        carries: async (tag, sha) => holds(tag, sha),
         async commit(sha) {
           const d = await get<CommitDetail>(`/commits/${sha}`);
           const at = d.commit.committer?.date;

@@ -2211,6 +2211,18 @@ views: []
   work landed: it puts an item under way, and a parent whose part has
   one is under way too, but a commit never ships an item by itself. A key
   no item has is a warning on the connector's run, never guessed.
+- A release ships what was reported done. The `git` connector reads the
+  tags that match its `releases` pattern (`v*` unless it says otherwise;
+  `false` reads none) and finds, for each commit that names an item, the
+  first release that carries it. The hub links that release as proof
+  (`release:<repository>@<tag>@<cut>@<sha>`, never named by hand). An
+  item reported done ships once releases carry every commit naming it,
+  placed on the day the last release was cut; an item still building
+  stays building however many releases carry its commits. Its card says
+  `2 commits landed, all released`.
+- A move the hub makes from proof is placed when the proof landed, never
+  when the hub noticed: a release found on a later run still ships the
+  item on its release day, and flow measures from it.
 - A commit with no trailer (work landed before trailers, or one that
   forgot it) is named by hand: `{"rel": "proof", "target":
   "commit:gitlab.com/acme/platform/shop@a1b2c3d"}`, the repository as
@@ -2315,6 +2327,17 @@ anyone for an estimate.
   finish, so it is counted from today and named. The card's `forecast`
   line says the range and where it came from; `vantage_read SW-12#forecast`
   says its lane and what it waits on.
+- **Size weighs the draw.** An item with a `size` (a choice label) draws
+  from finished items of its size when five or more finished, and
+  otherwise from all the cycle times of its basis, each scaled by its
+  size's weight over the weight of the item that took it: a kind's size
+  choices, smallest first, weigh 1, 2, 3, 5, 8, 13. The basis says which
+  (`12 cycle times of size L`, `54 cycle times of all work, scaled to
+  size XL`).
+- **Work reported done is not work.** An item in a state that waits only
+  on its proof (every move out of it is a proof move to done, as
+  `reported` is) takes no lane and has no forecast; an item that waits on
+  it may start now. Its `#forecast` says it waits on its proof.
 - **A milestone's forecast** is when its last open item finishes. A
   milestone whose 85th percentile passes its `date` is at risk, beside
   the older rules (an item that ends late or has no end). Its card says

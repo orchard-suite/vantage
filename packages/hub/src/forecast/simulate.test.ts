@@ -3,7 +3,8 @@ import { describe, expect, test } from 'bun:test';
 import type { Flow, Group } from './flow.ts';
 import { criticalPath, simulate, type PlanItem } from './simulate.ts';
 
-const group = (samples: number[], done = samples.length): Group => ({ done, cycle: { n: samples.length, p50: 0, p85: 0 }, throughput: { n: 1, p50: 0, p85: 0 }, samples: [...samples].sort((a, b) => a - b) });
+const group = (samples: number[], done = samples.length): Group => ({ done, cycle: { n: samples.length, p50: 0, p85: 0 }, throughput: { n: 1, p50: 0, p85: 0 }, samples: [...samples].sort((a, b) => a - b), sized: [...samples].sort((a, b) => a - b).map((cycle) => ({ cycle })) });
+const sizedGroup = (sized: { cycle: number; size: string; weight: number }[]): Group => ({ ...group(sized.map((s) => s.cycle)), sized: [...sized].sort((a, b) => a.cycle - b.cycle) });
 const flowOf = (all: number[], owners: Record<string, number[]> = {}, days = 90): Flow => ({ from: '', to: '', days, weeks: 12, all: group(all), kind: new Map(), owner: new Map(Object.entries(owners).map(([k, v]) => [k, group(v, 90)])), agent: new Map() });
 const item = (id: string, x: Partial<PlanItem> = {}): PlanItem => ({ id, key: id.toUpperCase(), kind: 'SW', owner: null, class: 'not-started', waits: [], tickets: [], parts: [], ...x });
 const TODAY = '2026-12-01';
@@ -71,5 +72,18 @@ describe('the critical path', () => {
     const f = simulate({ today: TODAY, items: [item('a'), item('b', { waits: ['a'] }), item('c')], milestones: [{ id: 'm', key: 'PLANM-1', date: null, toward: ['b', 'c'] }] }, FIVE, { capacity: wide });
     expect(f.milestones['m']!.path.map((s) => [s.key, s.finish, s.slack])).toEqual([['A', '2026-12-06', 0], ['B', '2026-12-11', 0]]);
     expect(f.milestones['m']!.slack.find((s) => s.key === 'C')!.slack).toBe(5);
+  });
+
+  test('3058: an item draws from finished items of its size when five finished, and otherwise from all of them scaled by its size', () => {
+    const m = Array.from({ length: 5 }, () => ({ cycle: 3, size: 'M', weight: 3 }));
+    const l = Array.from({ length: 5 }, () => ({ cycle: 10, size: 'L', weight: 5 }));
+    const flow: Flow = { ...flowOf([]), all: sizedGroup([...m, ...l]) };
+    const large = simulate({ today: TODAY, items: [item('a', { size: 'L', weight: 5 })], milestones: [] }, flow, { capacity: wide });
+    expect(large.items['a']).toMatchObject({ p50: '2026-12-11', basis: { group: 'all', n: 5, size: 'L' } });
+    // No XL finished: each cycle time is scaled from its own size to XL's weight, 8.
+    const xl = simulate({ today: TODAY, items: [item('a', { size: 'XL', weight: 8 })], milestones: [] }, { ...flowOf([]), all: sizedGroup(m) }, { capacity: wide });
+    expect(xl.items['a']).toMatchObject({ p50: '2026-12-09', basis: { group: 'all', scaled: 'XL' } });
+    // An item with no size draws as before.
+    expect(simulate({ today: TODAY, items: [item('a')], milestones: [] }, { ...flowOf([]), all: sizedGroup(m) }, { capacity: wide }).items['a']!.p50).toBe('2026-12-04');
   });
 });

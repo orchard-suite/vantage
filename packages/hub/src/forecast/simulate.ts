@@ -36,6 +36,9 @@ export interface PlanItem {
   readonly tickets: readonly string[];
   /** The ids of its parts. */
   readonly parts: readonly string[];
+  /** Its size label and that size's weight, when its kind sizes items (VAN-3058). */
+  readonly size?: string | undefined;
+  readonly weight?: number | undefined;
 }
 
 export interface PlanMilestone {
@@ -59,6 +62,10 @@ export interface Basis {
   readonly group: 'owner' | 'kind' | 'all' | 'parts';
   readonly name: string;
   readonly n: number;
+  /** The size its samples share, when the item drew only from items of its size. */
+  readonly size?: string | undefined;
+  /** The size its samples were scaled to, when too few items of its size finished. */
+  readonly scaled?: string | undefined;
 }
 
 export interface ItemForecast {
@@ -120,14 +127,32 @@ export function seeded(seed: number): () => number {
 
 const hash = (s: string): number => [...s].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 7);
 
-/** The cycle times an item draws from, and where they come from. */
-export function basisOf(item: Pick<PlanItem, 'owner' | 'kind'>, flow: Flow): { basis: Basis; samples: readonly number[] } | undefined {
+/**
+ * The cycle times an item draws from, and where they come from: its owner's,
+ * its kind's, or all finished work. Within that group, an item with a size
+ * draws from the items of its size when enough finished, and otherwise from
+ * every cycle time scaled by its size's weight over the weight of the item
+ * that took it (VAN-3058).
+ */
+export function basisOf(item: Pick<PlanItem, 'owner' | 'kind' | 'size' | 'weight'>, flow: Flow): { basis: Basis; samples: readonly number[] } | undefined {
   const owner = item.owner ? flow.owner.get(item.owner) : undefined;
-  if (owner && owner.samples.length >= MIN_SAMPLES) return { basis: { group: 'owner', name: item.owner!, n: owner.samples.length }, samples: owner.samples };
   const kind = flow.kind.get(item.kind);
-  if (kind && kind.samples.length >= MIN_SAMPLES) return { basis: { group: 'kind', name: item.kind, n: kind.samples.length }, samples: kind.samples };
-  if (flow.all.samples.length) return { basis: { group: 'all', name: 'all work', n: flow.all.samples.length }, samples: flow.all.samples };
-  return undefined;
+  const picked: [Basis, Group] | undefined =
+    owner && owner.samples.length >= MIN_SAMPLES
+      ? [{ group: 'owner', name: item.owner!, n: owner.samples.length }, owner]
+      : kind && kind.samples.length >= MIN_SAMPLES
+        ? [{ group: 'kind', name: item.kind, n: kind.samples.length }, kind]
+        : flow.all.samples.length
+          ? [{ group: 'all', name: 'all work', n: flow.all.samples.length }, flow.all]
+          : undefined;
+  if (!picked) return undefined;
+  const [basis, g] = picked;
+  if (!item.size) return { basis, samples: g.samples };
+  const same = g.sized.filter((s) => s.size === item.size).map((s) => s.cycle);
+  if (same.length >= MIN_SAMPLES) return { basis: { ...basis, n: same.length, size: item.size }, samples: same };
+  if (!item.weight) return { basis, samples: g.samples };
+  const scaled = g.sized.map((s) => (s.weight ? Math.round(((s.cycle * item.weight!) / s.weight) * 10) / 10 : s.cycle)).sort((a, b) => a - b);
+  return { basis: { ...basis, scaled: item.size }, samples: scaled };
 }
 
 /** How many items a lane works at once, measured by Little's law: finished per day times the mean cycle time, at least one. */

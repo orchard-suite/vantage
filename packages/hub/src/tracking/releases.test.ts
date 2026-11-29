@@ -1,0 +1,87 @@
+/** A release ships what was reported done (VAN-3057), and the forecast leaves out work that waits only on its proof (VAN-3058). */
+import { describe, expect, test } from 'bun:test';
+import { testApp } from '../testing.ts';
+import { createWorker } from '../worker/loop.ts';
+import { computeForecast, flowLogs } from '../forecast/plan.ts';
+import { forecastPart } from '../forecast/read.ts';
+import { findItem } from './access.ts';
+import { get } from './read.ts';
+import { link, move, put } from './write.ts';
+
+const PLAN = `title: Platform roadmap
+kind: { prefix: PLAN, name: Platform roadmap, base: roadmap-item }
+views: []
+`;
+const REPO = 'github.com/acme/shop';
+const sha = (c: string): string => c.repeat(40);
+const commit = (c: string, at: string, work: string[], release?: { tag: string; at: string }) => ({ sha: sha(c), at, title: `change ${c}`, files: [{ path: `src/${c}.ts` }], work, ...(release ? { release } : {}) });
+
+async function seeded() {
+  const t = await testApp();
+  const me = await t.bearer('author', { admin: true });
+  const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
+  expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: PLAN }) })).status).toBe(201);
+  const created = await t.json(`/api/v1/workspaces/${ws.slug}/connectors`, { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Shop code', slug: 'shop-code', connector: 'push', clientId: 'c-git' }) });
+  const sourceId = created.body['id'] as string;
+  const push = async (commits: { sha: string }[]): Promise<void> => {
+    const res = await t.json(`/api/v1/connector/${sourceId}/batches`, { method: 'POST', headers: await t.connector('c-git'), body: JSON.stringify({ partial: true, entities: [], changes: [{ repository: REPO, branch: 'main', head: commits.at(-1)!.sha, commits }] }) });
+    expect(res.status).toBe(202);
+    await createWorker(t.ctx).drain();
+  };
+  return { t, p: me.principal, push };
+}
+
+describe('a release ships what was reported done', () => {
+  test('an item reported done ships when a release carries every commit naming it, placed on the release day; a building one never does', async () => {
+    const { t, p, push } = await seeded();
+    await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache' }, 'r1');
+    await put(t.ctx, p, { kind: 'PLAN', title: 'Orders retry a failed payment' }, 'r2');
+    await push([commit('a', '2026-11-01T10:00:00Z', ['PLAN-1']), commit('b', '2026-11-02T10:00:00Z', ['PLAN-1']), commit('c', '2026-11-02T11:00:00Z', ['PLAN-2'])]);
+    expect((await findItem(t.ctx, p, 'PLAN-1')).item.state).toBe('building');
+    await move(t.ctx, p, 'PLAN-1', { to: 'reported', note: 'the cache answers' }, 'm1');
+
+    // A release carries the first commit only: the item stays reported done.
+    await push([commit('a', '2026-11-01T10:00:00Z', ['PLAN-1'], { tag: 'v1.0.0', at: '2026-11-01T12:00:00Z' }), commit('b', '2026-11-02T10:00:00Z', ['PLAN-1']), commit('c', '2026-11-02T11:00:00Z', ['PLAN-2'])]);
+    let plan = (await findItem(t.ctx, p, 'PLAN-1')).item;
+    expect(plan.state).toBe('reported');
+    expect(plan.links.filter((l) => l.target.startsWith('release:')).map((l) => l.target)).toEqual([`release:${REPO}@v1.0.0@2026-11-01T12:00:00Z@${sha('a')}`]);
+    const [card] = await get(t.ctx, p, ['PLAN-1']);
+    if (!card || !('card' in card)) throw new Error('no card');
+    expect(card.card.proof).toContain('2 commits landed, 1 released');
+
+    // The next release carries both: it ships, on the day the release was cut. The item still building does not ship.
+    const v11 = { tag: 'v1.1.0', at: '2026-11-03T09:00:00Z' };
+    await push([commit('a', '2026-11-01T10:00:00Z', ['PLAN-1'], { tag: 'v1.0.0', at: '2026-11-01T12:00:00Z' }), commit('b', '2026-11-02T10:00:00Z', ['PLAN-1'], v11), commit('c', '2026-11-02T11:00:00Z', ['PLAN-2'], v11)]);
+    plan = (await findItem(t.ctx, p, 'PLAN-1')).item;
+    expect(plan.state).toBe('shipped');
+    expect(plan.stateSince).toBe('2026-11-03T09:00:00.000Z');
+    expect((await findItem(t.ctx, p, 'PLAN-2')).item.state).toBe('building');
+
+    // Flow reads the cycle from the first commit to the release.
+    const logs = await flowLogs(t.ctx.db, p.orgId, new Date('2026-11-10T00:00:00Z'));
+    const events = logs.find((l) => l.key === 'PLAN-1')!.events.filter((e) => e.type === 'moved');
+    expect(events.at(-1)!.at).toBe('2026-11-03T09:00:00.000Z');
+    await t.ctx.db.close();
+  });
+
+  test('a release is never named by hand', async () => {
+    const { t, p } = await seeded();
+    await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache' }, 'r1');
+    await expect(link(t.ctx, p, 'PLAN-1', { rel: 'proof', target: `release:${REPO}@v1.0.0@2026-11-01T12:00:00Z@${sha('a')}` }, 'l1')).rejects.toThrow('never named by hand');
+    await t.ctx.db.close();
+  });
+});
+
+describe('the forecast leaves out work that waits only on its proof', () => {
+  test('an item reported done takes no lane and has no forecast, and the forecast says why', async () => {
+    const { t, p, push } = await seeded();
+    await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache' }, 'r1');
+    await push([commit('a', '2026-11-01T10:00:00Z', ['PLAN-1'])]);
+    await move(t.ctx, p, 'PLAN-1', { to: 'reported', note: 'done' }, 'm1');
+    const fc = await computeForecast(t.ctx.db, p.orgId);
+    const id = (await findItem(t.ctx, p, 'PLAN-1')).item.id;
+    expect(fc.items[id]).toBeUndefined();
+    expect(await forecastPart(t.ctx, p, await findItem(t.ctx, p, 'PLAN-1'))).toContain('waits only on its proof');
+    await t.ctx.db.close();
+  });
+});
