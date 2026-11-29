@@ -39,6 +39,13 @@ export async function gitlabForge(ctx: ConnectorContext<{ token?: string | undef
       const get = <T>(path: string): Promise<T> => fetchJson<T>(ctx, `${project}${path}`, { headers });
       // The list answers each commit's message and time, so a commit not kept costs one more call, for its diff.
       const seen = new Map<string, ListedCommit>();
+      // The tags that hold a commit, read once a commit: GitLab answers them all, where GitHub answers one tag at a time.
+      const tagsOf = new Map<string, Promise<Set<string>>>();
+      const holding = (sha: string): Promise<Set<string>> => {
+        let hit = tagsOf.get(sha);
+        if (!hit) tagsOf.set(sha, (hit = listed(10_000, (n) => get<{ type: string; name: string }[]>(`/repository/commits/${sha}/refs?type=tag&per_page=${PAGE}&page=${n}`)).then((refs) => new Set(refs.map((r) => r.name)))));
+        return hit;
+      };
       return {
         defaultBranch: async () => (await get<{ default_branch: string }>('')).default_branch,
         async list(branch, depth) {
@@ -54,6 +61,8 @@ export async function gitlabForge(ctx: ConnectorContext<{ token?: string | undef
             if (refs.length < PAGE) return false;
           }
         },
+        tags: async (max) => (await listed(max, (n, per) => get<{ name: string; commit: { id: string } }[]>(`/repository/tags?per_page=${per}&page=${n}`))).map((t) => ({ name: t.name, sha: t.commit.id })),
+        carries: async (tag, sha) => (await holding(sha)).has(tag),
         async commit(sha) {
           const c = seen.get(sha) ?? (await get<ListedCommit>(`/repository/commits/${sha}`));
           const files = await listed(FILES_MAX, (n) => get<FileDiff[]>(`/repository/commits/${sha}/diff?per_page=${PAGE}&page=${n}`));

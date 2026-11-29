@@ -12,6 +12,9 @@ import { dayOf } from '../day.ts';
 import { TICKET_NOT_CLOSED, parseTicket } from '../tracking/tickets.ts';
 import { FLOW_WINDOW_DAYS, measureFlow, type Flow, type FlowEvent, type ItemLog } from './flow.ts';
 import { simulate, type Forecast, type Plan, type PlanItem, type PlanMilestone } from './simulate.ts';
+import { sizeWeight } from './flow.ts';
+import { waitsOnProof } from '../tracking/worked.ts';
+import type { KindDef } from '../tracking/kinds.ts';
 
 /** The shipped kinds whose items are not work a lane finishes: a forecast neither measures nor forecasts them. */
 export const NOT_WORK = ['milestone', 'risk', 'request', 'proposal', 'insight'] as const;
@@ -20,13 +23,16 @@ const ROOT = "coalesce(k.definition ->> 'root', k.definition ->> 'base', '')";
 const WORK = `${ROOT} <> all(array[${NOT_WORK.map((r) => `'${r}'`).join(', ')}])`;
 const DAY = 86_400_000;
 
+/** When an event happened: a move made from proof, when its proof landed (VAN-3057). */
+const AT = "least(e.at, coalesce((e.data ->> 'proven')::timestamptz, e.at))";
+
 const ownerKeyOf = (kind: string | null, id: string | null): string | null => (kind && id ? `${kind}:${id}` : null);
 
 /** The logs of the work items that finished in the window, for flow. */
 export async function flowLogs(db: Db, orgId: string, now: Date, days = FLOW_WINDOW_DAYS): Promise<ItemLog[]> {
-  const rows = await db.query<{ item_id: string; key: string; prefix: string; owner_kind: string | null; owner_id: string | null; type: FlowEvent['type']; at: Date; class: FlowEvent['class'] | null; agent: string | null }>(
-    `with fin as (select distinct e.item_id from item_events e where e.org_id = $1 and e.type = 'moved' and e.data ->> 'class' = 'done' and e.at > $2)
-     select e.item_id, i.key, k.prefix, i.owner_kind, i.owner_id, e.type, e.at, e.data ->> 'class' as class, e.data ->> 'agentId' as agent
+  const rows = await db.query<{ item_id: string; key: string; prefix: string; owner_kind: string | null; owner_id: string | null; size: string | null; labels: unknown; type: FlowEvent['type']; at: Date; class: FlowEvent['class'] | null; agent: string | null }>(
+    `with fin as (select distinct e.item_id from item_events e where e.org_id = $1 and e.type = 'moved' and e.data ->> 'class' = 'done' and ${AT} > $2)
+     select e.item_id, i.key, k.prefix, i.owner_kind, i.owner_id, i.labels ->> 'size' as size, k.definition -> 'labels' as labels, e.type, ${AT} as at, e.data ->> 'class' as class, e.data ->> 'agentId' as agent
        from item_events e join fin on fin.item_id = e.item_id join items i on i.id = e.item_id join item_kinds k on k.id = i.kind_id
       where e.type in ('created', 'moved', 'claimed') and ${WORK} order by e.item_id, e.position`,
     [orgId, new Date(now.getTime() - days * DAY)],
@@ -34,7 +40,10 @@ export async function flowLogs(db: Db, orgId: string, now: Date, days = FLOW_WIN
   const out = new Map<string, ItemLog & { events: FlowEvent[] }>();
   for (const r of rows) {
     let log = out.get(r.item_id);
-    if (!log) out.set(r.item_id, (log = { key: r.key, kind: r.prefix, owner: ownerKeyOf(r.owner_kind, r.owner_id), events: [] }));
+    if (!log) {
+      const weight = sizeWeight(r.labels, r.size);
+      out.set(r.item_id, (log = { key: r.key, kind: r.prefix, owner: ownerKeyOf(r.owner_kind, r.owner_id), ...(r.size ? { size: r.size } : {}), ...(weight ? { weight } : {}), events: [] }));
+    }
     log.events.push({ at: new Date(r.at).toISOString(), type: r.type, ...(r.class ? { class: r.class } : {}), ...(r.agent ? { agent: r.agent } : {}) });
   }
   return [...out.values()];
@@ -45,16 +54,22 @@ export async function flowNow(db: Db, orgId: string, now = new Date(), days = FL
   return measureFlow(await flowLogs(db, orgId, now, days), now.toISOString(), days);
 }
 
-/** The open plan: every open work item in the order it is worked (horizon, then place, then age), and every open milestone. */
+/**
+ * The open plan: every open work item in the order it is worked (horizon,
+ * then place, then age), and every open milestone. An item that waits only
+ * on its proof is finished work, not work a lane does, and is left out: an
+ * item that waits on it may start now (VAN-3058).
+ */
 export async function openPlan(db: Db, orgId: string, today = dayOf()): Promise<Plan> {
-  const rows = await db.query<{ id: string; key: string; prefix: string; owner_kind: string | null; owner_id: string | null; class: PlanItem['class']; parent_id: string | null; started: Date | null }>(
-    `select i.id, i.key, k.prefix, i.owner_kind, i.owner_id, i.class, i.parent_id,
+  const all = await db.query<{ id: string; key: string; prefix: string; owner_kind: string | null; owner_id: string | null; class: PlanItem['class']; parent_id: string | null; started: Date | null; state: string; definition: KindDef; size: string | null }>(
+    `select i.id, i.key, k.prefix, i.owner_kind, i.owner_id, i.class, i.parent_id, i.state, k.definition, i.labels ->> 'size' as size,
             (select min(e.at) from item_events e where e.item_id = i.id and e.type in ('created', 'moved') and e.data ->> 'class' = 'in-progress') as started
        from items i join item_kinds k on k.id = i.kind_id
       where i.org_id = $1 and i.class in ('not-started', 'in-progress') and ${WORK}
       order by case i.labels ->> 'horizon' when 'now' then 0 when 'next' then 1 when 'later' then 2 else 3 end, i.rank nulls last, i.created_at, i.key`,
     [orgId],
   );
+  const rows = all.filter((r) => !waitsOnProof(r.definition, r.state));
   const ids = rows.map((r) => r.id);
   const links = ids.length ? await db.query<{ item_id: string; target: string; open: boolean }>(`select l.item_id, l.target, case when l.target like 'ticket:%' then ${TICKET_NOT_CLOSED} else false end as open from item_links l where l.rel = 'waits-on' and l.item_id = any($1::text[])`, [ids]) : [];
   const parts = new Map<string, string[]>();
@@ -71,6 +86,7 @@ export async function openPlan(db: Db, orgId: string, today = dayOf()): Promise<
       waits: mine.filter((l) => !l.target.startsWith('ticket:')).map((l) => l.target),
       tickets: mine.filter((l) => l.target.startsWith('ticket:') && l.open).map((l) => parseTicket(l.target)?.key ?? l.target),
       parts: parts.get(r.id) ?? [],
+      ...(r.size ? { size: r.size, ...(sizeWeight(r.definition.labels, r.size) ? { weight: sizeWeight(r.definition.labels, r.size)! } : {}) } : {}),
     };
   });
   const ms = await db.query<{ id: string; key: string; date: string | null; toward: string[] | null }>(

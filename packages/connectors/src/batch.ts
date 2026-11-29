@@ -81,6 +81,9 @@ export const PATCH_MAX = 4_000;
 /** An item's key as a commit's `Work:` trailer names it, such as SW-12. */
 export const WORK_KEY = /^[A-Z][A-Z0-9]{1,11}-\d{1,9}$/;
 
+/** The release that first carried a commit (VAN-3057): its tag, and when its commit landed on the branch. */
+export const ReleaseSchema = z.object({ tag: z.string().min(1).max(200), at: z.string().datetime({ offset: true }) }).strict();
+
 /** What one commit changed: the files, each with the start of its diff, and the items it names. */
 export const CommitSchema = z
   .object({
@@ -88,6 +91,7 @@ export const CommitSchema = z
     at: z.string().datetime({ offset: true }).optional().describe('When it landed on the branch'),
     title: z.string().max(500).optional().describe('The first line of its message'),
     work: z.array(z.string().regex(WORK_KEY)).max(50).optional().describe('The items its Work trailers name, by key; the hub links the commit to each as proof'),
+    release: ReleaseSchema.optional().describe('The first release that carries it, read for a commit that names an item'),
     files: z.array(z.object({ path: z.string().min(1), patch: z.string().max(PATCH_MAX + 100).optional() }).strict()).max(300),
   })
   .strict();
@@ -99,6 +103,7 @@ export const CheckedSchema = z
     full: z.string().regex(/^[0-9a-f]{40,64}$/).optional(),
     at: z.string().datetime({ offset: true }).optional().describe('When it landed, as the forge reports it'),
     refused: z.string().max(300).optional(),
+    release: ReleaseSchema.optional().describe('The first release that carries it'),
   })
   .strict();
 

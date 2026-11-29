@@ -4,7 +4,7 @@ import { testApp } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 import { findItem } from './access.ts';
 import { notes } from './read.ts';
-import { link, put } from './write.ts';
+import { link, move, put } from './write.ts';
 
 const PLAN = `title: Platform roadmap
 kind: { prefix: PLAN, name: Platform roadmap, base: roadmap-item }
@@ -15,15 +15,20 @@ const REPO = 'gitlab.example.com/acme/platform/shop';
 const OLD = `a0a0a0a${'1'.repeat(33)}`;
 const BRANCHED = `b0b0b0b${'2'.repeat(33)}`;
 
+/** Whether the fake forge has cut a release, v1.0.0, on the commit on main. */
+let released = false;
+
 /** A GitLab that holds two commits: one on main, landed in 2025, and one only on a branch. */
 const forge: FetchLike = async (input) => {
   const url = String(input);
   const json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status, headers: { 'content-type': 'application/json' } });
   const commit = /repository\/commits\/([0-9a-f]+)(\/[a-z]+)?/.exec(url);
   if (url.endsWith('projects/acme%2Fplatform%2Fshop')) return json({ default_branch: 'main' });
+  if (url.includes('repository/tags?')) return json(released ? [{ name: 'v1.0.0', commit: { id: OLD } }] : []);
   if (url.includes('repository/commits?ref_name=main')) return json([{ id: OLD, message: 'feat: the old work', committed_date: '2025-06-01T10:00:00.000+00:00' }]);
   if (commit && [OLD, BRANCHED].some((s) => s.startsWith(commit[1]!))) {
     const full = OLD.startsWith(commit[1]!) ? OLD : BRANCHED;
+    if (commit[2] === '/refs' && url.includes('type=tag')) return json(released && full === OLD ? [{ type: 'tag', name: 'v1.0.0' }] : []);
     if (commit[2] === '/refs') return json(full === OLD ? [{ type: 'branch', name: 'main' }] : [{ type: 'branch', name: 'spike' }]);
     if (commit[2] === '/diff') return json([]);
     return json({ id: full, message: 'a change', committed_date: full === OLD ? '2025-06-01T10:00:00.000+00:00' : '2025-07-01T10:00:00.000+00:00' });
@@ -74,9 +79,22 @@ describe('3037: a person names a commit as proof, and the git connector checks i
     expect(await said('PLAN-2')).toContain('is not on main');
     expect(await said('PLAN-3')).toContain(`${REPO} has no commit c0ffee1`);
     expect((await findItem(t.ctx, p, 'PLAN-2')).item.links).toEqual([]);
-    expect(Number((await t.ctx.db.query<{ n: number }>('select count(*)::int as n from commit_checks'))[0]!.n)).toBe(0);
-    // Named again once linked, it changes nothing; the next run checks nothing more.
+    // The commit on main waits to be checked again until a release carries it (VAN-3057); the others are answered.
+    expect((await t.ctx.db.query<{ sha: string }>('select sha from commit_checks')).map((r) => r.sha)).toEqual([OLD.slice(0, 7)]);
+    // Named again once linked, it changes nothing.
     expect((await link(t.ctx, p, 'PLAN-1', { rel: 'proof', target: `commit:${REPO}@${OLD}` }, 'l4')).status).toBe('unchanged');
+    expect((await run()).changes![0]!.checked!.length).toBe(1);
+
+    // Reported done, it ships when a release carries the commit, and the check is answered for good.
+    await move(t.ctx, p, 'PLAN-1', { to: 'reported', note: 'the old work is done' }, 'm1');
+    released = true;
+    try {
+      expect((await run()).changes![0]!.checked![0]!.release).toEqual({ tag: 'v1.0.0', at: '2025-06-01T10:00:00.000Z' });
+    } finally {
+      released = false;
+    }
+    expect((await findItem(t.ctx, p, 'PLAN-1')).item.state).toBe('shipped');
+    expect(Number((await t.ctx.db.query<{ n: number }>('select count(*)::int as n from commit_checks'))[0]!.n)).toBe(0);
     expect((await run()).changes![0]!.checked).toBeUndefined();
     await t.ctx.db.close();
   });

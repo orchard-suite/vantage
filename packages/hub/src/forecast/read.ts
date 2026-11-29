@@ -8,6 +8,7 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { reachOf, visibleWhere, type Found } from '../tracking/access.ts';
 import { rootOf, type KindDef, type KindRow } from '../tracking/kinds.ts';
+import { waitsOnProof } from '../tracking/worked.ts';
 import type { ItemState } from '../tracking/state.ts';
 import { measureFlow } from './flow.ts';
 import { flowLogs, forecastOf, NOT_WORK } from './plan.ts';
@@ -59,6 +60,7 @@ export async function cardForecast(ctx: AppContext, p: Principal, item: ItemStat
 function whyNone(fc: Forecast, item: ItemState, def: KindDef): string {
   if (item.class === 'done' || item.class === 'parked') return `it is ${item.state}`;
   if (!forecastsWork(def)) return `a ${rootOf(def)} is not work a lane finishes`;
+  if (waitsOnProof(def, item.state)) return `it is ${item.state} and waits only on its proof, which is not work a lane does; a release that carries all its commits ships it`;
   return fc.unforecast.includes(item.key) ? 'nothing like it finished in the window, or it waits on an item that has no forecast' : 'it is not in the open plan';
 }
 

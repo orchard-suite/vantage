@@ -8,7 +8,7 @@ import { gitConnector, GitConfigSchema, repositoryHost, watches } from './git.ts
 const detail = (sha: string, date: string, title: string, files: { filename: string; patch?: string }[], trailers = '') => ({ sha, commit: { message: `${title}\n\nbody${trailers ? `\n\n${trailers}` : ''}`, committer: { date } }, files });
 
 function api() {
-  return fixtureFetch('', [
+  return fixtureFetch('', [{ match: '/tags?per_page', json: [] },
     { match: /repos\/acme\/shop$/, json: { default_branch: 'main' } },
     { match: 'repos/acme/shop/commits?sha=main', json: [{ sha: 'ccc3333' }, { sha: 'bbb2222' }, { sha: 'aaa1111' }] },
     { match: 'commits/aaa1111', json: detail('aaa1111', '2026-11-01T10:00:00Z', 'feat(orders): start', [{ filename: 'src/orders/api.ts', patch: '@@ -0,0 +1 @@\n+start' }]) },
@@ -40,13 +40,13 @@ describe('git connector', () => {
     await drain(gitConnector.discover({ ...testContext(config, api().fetch), kept }));
     const again = api();
     const [batch] = await drain(gitConnector.discover({ ...testContext(config, again.fetch), kept: keptStore(kept.entries()) }));
-    expect(again.calls.map((c) => c.url)).toEqual(['https://api.github.com/repos/acme/shop/commits?sha=main&per_page=100&page=1']);
+    expect(again.calls.map((c) => c.url)).toEqual(['https://api.github.com/repos/acme/shop/commits?sha=main&per_page=100&page=1', 'https://api.github.com/repos/acme/shop/tags?per_page=100&page=1']);
     expect(batch!.changes![0]!.commits.map((c) => c.files.length)).toEqual([1, 0, 1]);
   });
 
   test('as a GitHub App, it finds the owner\'s installation and reads with a token for that one repository, contents and metadata only', async () => {
     const pem = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey.export({ type: 'pkcs1', format: 'pem' }).toString();
-    const f = fixtureFetch('', [
+    const f = fixtureFetch('', [{ match: '/tags?per_page', json: [] },
       { match: 'repos/acme/shop/installation', json: { id: 41 } },
       { match: 'app/installations/41/access_tokens', json: { token: 'ghs_shop', expires_at: '2026-10-28T11:00:00Z' } },
       { match: /repos\/acme\/shop$/, json: { default_branch: 'main' } },
@@ -68,7 +68,7 @@ describe('git connector', () => {
     const on = `ddd4444${'0'.repeat(33)}`;
     const off = `eee5555${'0'.repeat(33)}`;
     const base = api();
-    const f = fixtureFetch('', [
+    const f = fixtureFetch('', [{ match: '/tags?per_page', json: [] },
       { match: `compare/main...${on}`, json: { status: 'behind' } },
       { match: `compare/main...${off}`, json: { status: 'diverged' } },
       { match: 'commits/ddd4444', json: detail(on, '2025-06-01T10:00:00Z', 'feat: old work', []) },
@@ -128,7 +128,7 @@ describe('git connector', () => {
 
   test('a GitHub config written before forges existed parses as GitHub, unchanged', () => {
     const c = GitConfigSchema.parse({ url: 'https://git.example.com/api/v3', app: { id: 'Iv23app', privateKey: 'KEY', installation: 7 }, repositories: ['acme/shop'], branch: 'main', depth: 50, paths: ['src/'] });
-    expect(c).toEqual({ forge: 'github', url: 'https://git.example.com/api/v3', app: { id: 'Iv23app', privateKey: 'KEY', installation: 7 }, repositories: ['acme/shop'], branch: 'main', depth: 50, paths: ['src/'] });
+    expect(c).toEqual({ forge: 'github', url: 'https://git.example.com/api/v3', app: { id: 'Iv23app', privateKey: 'KEY', installation: 7 }, repositories: ['acme/shop'], branch: 'main', depth: 50, paths: ['src/'], releases: 'v*' });
     expect(GitConfigSchema.safeParse({ repositories: ['acme/platform/shop'] }).success).toBe(false);
   });
 
@@ -139,5 +139,34 @@ describe('git connector', () => {
   test('names a repository by the host people use', () => {
     expect(repositoryHost('https://api.github.com')).toBe('github.com');
     expect(repositoryHost('https://git.example.com/api/v3')).toBe('git.example.com');
+  });
+  test('3057: finds the first release that carries a commit naming an item, keeps it, and asks no more once found', async () => {
+    const own = fixtureFetch('', [
+      { match: '/tags?per_page', json: [{ name: 'v1.0.0', commit: { sha: 'ccc3333' } }, { name: 'nightly', commit: { sha: 'ccc3333' } }] },
+      { match: 'compare/v1.0.0...ccc3333', json: { status: 'identical' } },
+    ]);
+    const base = api();
+    const both = async (input: Parameters<typeof own.fetch>[0], init?: Parameters<typeof own.fetch>[1]) => {
+      const r = await own.fetch(input, init);
+      return r.status === 404 ? base.fetch(input, init) : r;
+    };
+    const kept = keptStore();
+    const config = GitConfigSchema.parse({ repositories: ['acme/shop'], branch: 'main' });
+    const [batch] = await drain(gitConnector.discover({ ...testContext(config, both), kept }));
+    const commits = batch!.changes![0]!.commits;
+    expect(commits[2]!.release).toEqual({ tag: 'v1.0.0', at: '2026-11-03T10:00:00.000Z' });
+    expect(commits[0]!.release).toBeUndefined();
+    expect(BatchSchema.safeParse(batch).success).toBe(true);
+    const again = fixtureFetch('', [{ match: '/tags?per_page', json: [{ name: 'v1.0.0', commit: { sha: 'ccc3333' } }] }, { match: 'commits?sha=main', json: [{ sha: 'ccc3333' }, { sha: 'bbb2222' }, { sha: 'aaa1111' }] }]);
+    const [second] = await drain(gitConnector.discover({ ...testContext(config, again.fetch), kept: keptStore(kept.entries()) }));
+    expect(second!.changes![0]!.commits[2]!.release?.tag).toBe('v1.0.0');
+    expect(again.calls.some((c) => c.url.includes('compare'))).toBe(false);
+  });
+
+  test('3057: releases false reads no tags', async () => {
+    const f = api();
+    const config = GitConfigSchema.parse({ repositories: ['acme/shop'], branch: 'main', releases: false });
+    await drain(gitConnector.discover(testContext(config, f.fetch)));
+    expect(f.calls.some((c) => c.url.includes('/tags'))).toBe(false);
   });
 });

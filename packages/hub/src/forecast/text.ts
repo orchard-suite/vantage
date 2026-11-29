@@ -21,15 +21,16 @@ export async function ownerNames(db: Db, keys: readonly (string | null)[]): Prom
 }
 
 export function basisText(b: Basis, names: ReadonlyMap<string, string>): string {
+  const size = b.size ? ` of size ${b.size}` : b.scaled ? `, scaled to size ${b.scaled}` : '';
   switch (b.group) {
     case 'parts':
       return `the last of ${b.name}`;
     case 'owner':
-      return `${b.n} cycle times of ${names.get(b.name) ?? 'its owner'}`;
+      return `${b.n} cycle times of ${names.get(b.name) ?? 'its owner'}${size}`;
     case 'kind':
-      return `${b.n} cycle times of ${b.name} items`;
+      return `${b.n} cycle times of ${b.name} items${size}`;
     case 'all':
-      return `${b.n} cycle times of all work`;
+      return `${b.n} cycle times of all work${size}`;
   }
 }
 

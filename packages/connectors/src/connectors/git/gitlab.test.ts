@@ -8,7 +8,7 @@ const dir = `${import.meta.dir}/fixtures`;
 const project = 'projects/acme%2Fplatform%2Frelay';
 
 function api(base = 'https://gitlab.com/api/v4') {
-  return fixtureFetch(dir, [
+  return fixtureFetch(dir, [{ match: 'repository/tags?per_page', json: [] },
     { match: `${base}/${project}/repository/commits?ref_name=main`, file: 'gitlab-commits.json' },
     { match: /commits\/a1a1[0-9a-f]+\/diff/, file: 'gitlab-diff-a1.json' },
     { match: /commits\/b2b2[0-9a-f]+\/diff/, file: 'gitlab-diff-b2.json' },
@@ -39,6 +39,7 @@ describe('git connector on GitLab', () => {
       `${project}/repository/commits/a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1/diff?per_page=100&page=1`,
       `${project}/repository/commits/b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2/diff?per_page=100&page=1`,
       `${project}/repository/commits/c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3/diff?per_page=100&page=1`,
+      `${project}/repository/tags?per_page=100&page=1`,
     ]);
   });
 
@@ -57,14 +58,14 @@ describe('git connector on GitLab', () => {
     expect(first!.changes![0]!.repository).toBe('git.example.com/acme/platform/relay');
     const again = api(base);
     const [second] = await drain(gitConnector.discover({ ...testContext(config, again.fetch, { T: 'glpat' }), kept: keptStore(kept.entries()) }));
-    expect(again.calls.map((c) => c.url)).toEqual([`${base}/${project}/repository/commits?ref_name=main&per_page=100&page=1`]);
+    expect(again.calls.map((c) => c.url)).toEqual([`${base}/${project}/repository/commits?ref_name=main&per_page=100&page=1`, `${base}/${project}/repository/tags?per_page=100&page=1`]);
     expect(second!.changes![0]!.commits[2]!.work).toEqual(['SW-12', 'PLAN-3']);
   });
 
   test('3037: a named commit is checked against the branches that hold it; one only on another branch is refused', async () => {
     const c3 = 'c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3';
     const a1 = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1';
-    const f = fixtureFetch(dir, [
+    const f = fixtureFetch(dir, [{ match: 'repository/tags?per_page', json: [] },
       { match: /commits\/c3c3[0-9a-f]+\/refs\?type=branch/, file: 'gitlab-refs-c3.json' },
       { match: /commits\/a1a1[0-9a-f]+\/refs\?type=branch/, file: 'gitlab-refs-a1.json' },
       { match: `https://gitlab.com/api/v4/${project}/repository/commits?ref_name=main`, file: 'gitlab-commits.json' },

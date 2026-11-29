@@ -38,7 +38,7 @@ describe('a repository history bound', () => {
   test('a run of big commits stays under the bound in its batch and in what it keeps', async () => {
     const shas = Array.from({ length: 60 }, (_, i) => `${i.toString(16).padStart(7, '0')}`).reverse();
     const files = Array.from({ length: 300 }, (_, i) => ({ filename: `src/f${i}.ts`, patch: `@@ -1 +1 @@\n${'+x'.repeat(2_500)}` }));
-    const f = fixtureFetch('', [
+    const f = fixtureFetch('', [{ match: '/tags?per_page', json: [] },
       { match: 'repos/acme/shop/commits?sha=main', json: shas.map((sha) => ({ sha })) },
       ...shas.map((sha) => ({ match: `commits/${sha}`, json: { sha, commit: { message: `feat: ${sha}\n\nWork: SW-12`, committer: { date: '2026-11-01T10:00:00Z' } }, files } })),
     ]);
@@ -55,9 +55,9 @@ describe('a repository history bound', () => {
     expect(encodeKept(kept.entries()).length).toBeLessThan(HISTORY_MAX_BYTES);
 
     // The next run reads nothing again and keeps the same bound.
-    const again = fixtureFetch('', [{ match: 'repos/acme/shop/commits?sha=main', json: shas.map((sha) => ({ sha })) }]);
+    const again = fixtureFetch('', [{ match: '/tags?per_page', json: [] }, { match: 'repos/acme/shop/commits?sha=main', json: shas.map((sha) => ({ sha })) }]);
     const [next] = await drain(gitConnector.discover({ ...testContext(config, again.fetch, { T: 'ghs' }), kept: keptStore(kept.entries()) }));
-    expect(again.calls).toHaveLength(1);
+    expect(again.calls).toHaveLength(2);
     expect(next!.changes![0]!.commits).toEqual(changes.commits);
   });
 });

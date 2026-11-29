@@ -1,7 +1,9 @@
 /**
  * How the hub keeps a commit an item names as proof (VAN-3026): the
  * repository, the hash, and when it landed, in the one link target. A
- * commit never changes, so its target never does either.
+ * commit never changes, so its target never does either. The release that
+ * first carried it is proof of its own (VAN-3057), one link per commit:
+ * `release:<repository>@<tag>@<at>@<sha>`.
  */
 
 export interface CommitProof {
@@ -10,6 +12,35 @@ export interface CommitProof {
   readonly sha: string;
   /** When it landed on the branch, as an ISO time. */
   readonly at: string;
+  /** The release that first carried it, once one has. */
+  readonly release?: { readonly tag: string; readonly at: string } | undefined;
+}
+
+/** A release that carried one of an item's commits. */
+export interface ReleaseProof {
+  readonly repository: string;
+  readonly tag: string;
+  /** When the release was cut, as an ISO time. */
+  readonly at: string;
+  /** The commit it carried. */
+  readonly sha: string;
+}
+
+const RELEASE = 'release:';
+
+export const isReleaseTarget = (target: string): boolean => target.startsWith(RELEASE);
+
+export const releaseTarget = (r: ReleaseProof): string => `${RELEASE}${r.repository}@${r.tag}@${r.at}@${r.sha}`;
+
+export function parseReleaseTarget(target: string): ReleaseProof | undefined {
+  const m = /^release:([^@]+)@([^@]+)@([^@]+)@([0-9a-f]{7,64})$/.exec(target);
+  return m ? { repository: m[1]!, tag: m[2]!, at: m[3]!, sha: m[4]! } : undefined;
+}
+
+/** A release in the words people use: repository@tag and the day it was cut. */
+export function releaseText(target: string): string {
+  const r = parseReleaseTarget(target);
+  return r ? `release ${r.repository}@${r.tag}, cut ${r.at.slice(0, 10)}` : 'a release';
 }
 
 const PREFIX = 'commit:';

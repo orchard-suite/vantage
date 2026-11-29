@@ -4,7 +4,9 @@
  * left it done; throughput is how many items finished in each week of the
  * window. Both are measured per kind, per owner, and per agent (an item
  * counts for every agent that claimed it), with the 50th and 85th
- * percentiles. Pure: the hub reads the events, this counts them.
+ * percentiles. Each cycle time keeps the size of the item that took it,
+ * so a forecast can weigh size (VAN-3058). Pure: the hub reads the events,
+ * this counts them.
  */
 import type { StateClass } from '@vantage/model';
 
@@ -29,7 +31,29 @@ export interface ItemLog {
   readonly kind: string;
   /** Who answers for it, as `user:<id>` or `team:<id>`; null for nobody. */
   readonly owner: string | null;
+  /** Its size label and that size's weight, when its kind sizes items. */
+  readonly size?: string | undefined;
+  readonly weight?: number | undefined;
   readonly events: readonly FlowEvent[];
+}
+
+/** The weights of a size choice, in order: smallest first. */
+const WEIGHTS = [1, 2, 3, 5, 8, 13, 21, 34];
+
+/** The weight of a size: its place among the kind's `size` choices, on 1, 2, 3, 5, 8, 13; undefined when the kind has no such choice or the item no size. */
+export function sizeWeight(labels: unknown, size: string | null | undefined): number | undefined {
+  if (!size || !Array.isArray(labels)) return undefined;
+  const def = labels.find((l): l is { name: string; type: string; choices?: unknown } => !!l && typeof l === 'object' && (l as { name?: unknown }).name === 'size' && (l as { type?: unknown }).type === 'choice');
+  const choices = Array.isArray(def?.choices) ? def.choices : [];
+  const i = choices.indexOf(size);
+  return i < 0 ? undefined : WEIGHTS[Math.min(i, WEIGHTS.length - 1)];
+}
+
+/** One cycle time with the size of the item that took it. */
+export interface Sample {
+  readonly cycle: number;
+  readonly size?: string | undefined;
+  readonly weight?: number | undefined;
 }
 
 /** A spread of values: how many, and the 50th and 85th percentiles. */
@@ -48,6 +72,8 @@ export interface Group {
   readonly throughput: Spread;
   /** Each cycle time in days, smallest first. */
   readonly samples: readonly number[];
+  /** The same cycle times, each with the size of the item that took it. */
+  readonly sized: readonly Sample[];
 }
 
 export interface Flow {
@@ -92,7 +118,7 @@ const round1 = (x: number): number => Math.round(x * 10) / 10;
 
 interface Tally {
   done: number;
-  cycles: number[];
+  cycles: Sample[];
   weeks: number[];
 }
 
@@ -119,12 +145,13 @@ export function measureFlow(logs: readonly ItemLog[], today: string, days = FLOW
     for (const t of groups) {
       t.done += 1;
       t.weeks[week]! += 1;
-      if (cycle !== undefined) t.cycles.push(cycle);
+      if (cycle !== undefined) t.cycles.push({ cycle, ...(log.size ? { size: log.size } : {}), ...(log.weight ? { weight: log.weight } : {}) });
     }
   }
   const group = (t: Tally | undefined): Group => {
-    const samples = [...(t?.cycles ?? [])].sort((a, b) => a - b);
-    return { done: t?.done ?? 0, cycle: samples.length ? spreadOf(samples) : null, throughput: spreadOf(t?.weeks ?? Array.from({ length: weeks }, () => 0)), samples };
+    const sized = [...(t?.cycles ?? [])].sort((a, b) => a.cycle - b.cycle);
+    const samples = sized.map((s) => s.cycle);
+    return { done: t?.done ?? 0, cycle: samples.length ? spreadOf(samples) : null, throughput: spreadOf(t?.weeks ?? Array.from({ length: weeks }, () => 0)), samples, sized };
   };
   const groups = (m: Map<string, Tally>): Map<string, Group> => new Map([...m].map(([k, t]) => [k, group(t)]));
   return { from: new Date(from).toISOString(), to: new Date(to).toISOString(), days, weeks, all: group(tallies.all.get('')), kind: groups(tallies.kind), owner: groups(tallies.owner), agent: groups(tallies.agent) };

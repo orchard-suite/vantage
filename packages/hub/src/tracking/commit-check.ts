@@ -5,7 +5,9 @@
  * run, and queues that run now when the hub schedules it. The run reports
  * the commit on its branch with the landing time the forge gives, and the
  * hub links it then, in the form a trailer's link takes, so it puts the
- * item under way and never ships it alone. A commit the run cannot find,
+ * item under way and never ships it alone. Until a release carries it,
+ * the connector checks it again on each run, so its release is linked as
+ * proof when it comes (VAN-3057). A commit the run cannot find,
  * or finds off the branch, comes back as a note on the item.
  */
 import type { Changes } from '@vantage/connectors';
@@ -66,14 +68,14 @@ export async function checksFor(db: Db, sourceId: string): Promise<string[]> {
 export async function settleChecks(ctx: AppContext, source: SourceRow, changes: readonly Changes[]): Promise<{ linked: string[]; refused: number }> {
   const proofs = new Map<string, CommitProof[]>();
   const notes: HubNote[] = [];
-  const answered: { repository: string; sha: string }[] = [];
+  const answered: { repository: string; sha: string; waiting: boolean }[] = [];
   for (const c of changes) {
     for (const k of c.checked ?? []) {
       const asked = await ctx.db.query<{ item_id: string; asked_by: string | null }>('select item_id, asked_by from commit_checks where source_id = $1 and repository = $2 and sha = $3', [source.id, c.repository, k.sha]);
       if (!asked.length) continue;
-      answered.push({ repository: c.repository, sha: k.sha });
+      answered.push({ repository: c.repository, sha: k.sha, waiting: !!(k.full && k.at && !k.refused && !k.release) });
       for (const a of asked) {
-        if (k.full && k.at && !k.refused) proofs.set(a.item_id, [...(proofs.get(a.item_id) ?? []), { repository: c.repository, sha: k.full, at: k.at }]);
+        if (k.full && k.at && !k.refused) proofs.set(a.item_id, [...(proofs.get(a.item_id) ?? []), { repository: c.repository, sha: k.full, at: k.at, release: k.release }]);
         else {
           const who = a.asked_by ? (await maybe<{ email: string | null }>(ctx.db, 'select email from users where id = $1', [a.asked_by]))?.email : null;
           notes.push({ itemId: a.item_id, text: `Commit ${c.repository}@${k.sha.slice(0, 8)}${who ? `, named by ${who},` : ''} is not linked as proof: ${k.refused ?? 'the connector did not say when it landed'}.` });
@@ -83,6 +85,7 @@ export async function settleChecks(ctx: AppContext, source: SourceRow, changes: 
   }
   if (!answered.length) return { linked: [], refused: 0 };
   const out = await proveItems(ctx, source.org_id, proofs, notes);
-  for (const a of answered) await ctx.db.query('delete from commit_checks where source_id = $1 and repository = $2 and sha = $3', [source.id, a.repository, a.sha]);
+  // A commit on the branch that no release carries yet is asked about again on each run, until one does (VAN-3057).
+  for (const a of answered.filter((x) => !x.waiting)) await ctx.db.query('delete from commit_checks where source_id = $1 and repository = $2 and sha = $3', [source.id, a.repository, a.sha]);
   return { linked: out.linked, refused: notes.length };
 }
