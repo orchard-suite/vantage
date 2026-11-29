@@ -1,0 +1,47 @@
+vantage: 1
+title: Gated delivery
+description: A roadmap item that a person validates in test before it ships (VAN-3059). Building, in delivery, in test, validated, shipped. A workspace builds on it with a kind block of its own (prefix, name, base delivery-gated) and names who approves under roles.approver.
+kind:
+  prefix: GATD
+  name: Gated delivery
+  base: roadmap-item
+  roles:
+    approver: []
+  lifecycle: lifecycle
+views:
+  - id: lifecycle
+    kind: lifecycle
+    title: How gated work is delivered
+    question: What carries gated work from its commits through test and a person's approval to the people who use it?
+    direction: right
+    states:
+      - { id: planned, text: Planned, class: not-started }
+      - { id: building, text: Building, class: in-progress, description: Its commits show work under way }
+      - { id: delivery, text: In delivery, class: in-progress, description: 'Its part is done, and it waits for its commits to reach the test environment' }
+      - id: test
+        text: In test
+        class: in-progress
+        description: A deployment to the test environment carries every commit, and it waits for an approver
+        evidence:
+          - { deployment: test }
+      - { id: validated, text: Validated, class: in-progress, description: 'An approver passed it in test, and it waits to reach production' }
+      - id: shipped
+        text: Shipped
+        class: done
+        description: A release branch, or a production deployment, carries every commit
+        evidence:
+          - { branch: 'release/*' }
+          - { deployment: production }
+      - { id: dropped, text: Dropped, class: parked }
+    moves:
+      - { from: planned, to: building, label: work starts, who: [proof] }
+      - { from: planned, to: delivery, label: report done, who: [author], needs: [note] }
+      - { from: building, to: delivery, label: report done, who: [author], needs: [note] }
+      - { from: delivery, to: test, label: deployed to test, who: [proof] }
+      - { from: test, to: validated, label: approve, who: [approver], approval: true }
+      - { from: test, to: building, label: send back, who: [approver], approval: true, needs: [note] }
+      - { from: validated, to: shipped, label: shipped, who: [proof] }
+      - { from: shipped, to: building, label: proof reopens, who: [proof] }
+      - { from: planned, to: dropped, label: drop, who: [author], needs: [note] }
+      - { from: building, to: dropped, label: drop, who: [author], needs: [note] }
+      - { from: dropped, to: planned, label: restore, who: [author], needs: [note] }

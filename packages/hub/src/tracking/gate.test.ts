@@ -1,4 +1,4 @@
-/** The gate's rules about who makes a move: an approval never by its asker, a move for people never by an agent (VAN-2009). */
+/** The gate's rules about who makes a move: an approval never by whoever submitted it (VAN-2013), a move for people never by an agent (VAN-2009). */
 import { describe, expect, test } from 'bun:test';
 import { parseDocumentText } from '@vantage/model';
 import { kindOf } from './kinds.ts';
@@ -22,7 +22,7 @@ views:
 
 const item = (over: Partial<ItemState> = {}): ItemState => ({
   id: 'i1', orgId: 'o', kindId: 'k', workspaceId: 'w', number: 1, key: 'PAY-1', ref: null, title: 'Pay the vendor', state: 'asked', class: 'not-started',
-  askerId: 'someone', holders: [], labels: {}, revision: null, bodyId: null, links: [], claim: null, owner: null, delegate: null, scope: null, workedBy: [], watchers: [], rank: null, position: 1, events: 1, notes: 0, files: 0, runs: 0,
+  askerId: 'someone', askerAgent: null, submitted: null, enteredFrom: null, holders: [], labels: {}, revision: null, bodyId: null, links: [], claim: null, owner: null, delegate: null, scope: null, workedBy: [], watchers: [], rank: null, position: 1, events: 1, notes: 0, files: 0, runs: 0,
   stateSince: '2026-01-01T00:00:00.000Z', began: null, attested: null, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z', ...over,
 });
 
@@ -39,5 +39,68 @@ describe('the gate judges the person, and a move for people refuses the agent', 
     expect(refused.open.map((o) => o.to)).toEqual(['held']);
     expect(openMoves(def, item(), agentForAda, new Map()).map((o) => o.to)).toEqual(['held']);
     expect(openMoves(def, item(), person, new Map()).find((o) => o.to === 'paid')?.people).toBe(true);
+  });
+});
+
+/** Who may approve (VAN-2013): never the agent that asked, never a person on their own submission unless it is allowed, and the person who asked on an agent's. */
+const review = (selfApprove: boolean): ReturnType<typeof kindOf> =>
+  kindOf(parseDocumentText(`title: Reviews
+kind: { prefix: REV, name: Reviews, lifecycle: flow }
+views:
+  - id: flow
+    kind: lifecycle
+    title: How a review moves
+    states:
+      - { id: doing, text: Doing, class: in-progress }
+      - { id: review, text: In review, class: in-progress }
+      - { id: done, text: Done, class: done }
+    moves:
+      - { from: doing, to: review, label: submit, who: [author] }
+      - { from: review, to: done, label: approve, who: [author], approval: true${selfApprove ? ', self_approve: true' : ''} }
+      - { from: review, to: doing, label: send back, who: [author], approval: true, needs: [note] }
+`).document!)!;
+
+describe('who may approve (VAN-2013)', () => {
+  const ada: Caller = { userId: 'ada', teamIds: [], role: 'author', agent: false };
+  const adasAgent: Caller = { ...ada, agent: true, agentId: 'agent-1' };
+  const bea: Caller = { userId: 'bea', teamIds: [], role: 'author', agent: false };
+  const waiting = (submitted: ItemState['submitted'], over: Partial<ItemState> = {}): ItemState => item({ key: 'REV-1', state: 'review', class: 'in-progress', askerId: 'ada', submitted, ...over });
+
+  test('the person who asked approves the work an agent submitted for them', () => {
+    expect(checkMove(review(false)!, waiting({ userId: 'ada', agentId: 'agent-1', at: '2026-01-02T00:00:00.000Z' }), 'done', ada, new Map(), {}).ok).toBe(true);
+  });
+
+  test('the agent that asked never approves, even work another agent submitted', () => {
+    const answer = checkMove(review(true)!, waiting({ userId: 'ada', agentId: 'agent-2', at: '2026-01-02T00:00:00.000Z' }, { askerAgent: 'agent-1' }), 'done', adasAgent, new Map(), {});
+    expect(answer.ok).toBe(false);
+    if (!answer.ok) expect(answer.why).toContain('the agent that asked for REV-1 never approves it');
+  });
+
+  test('a person never approves their own submission, unless the lane allows it; someone else always may', () => {
+    const own = waiting({ userId: 'ada', agentId: null, at: '2026-01-02T00:00:00.000Z' });
+    const refused = checkMove(review(false)!, own, 'done', ada, new Map(), {});
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) {
+      expect(refused.why).toContain('nobody approves their own submission here');
+      expect(refused.open.map((o) => o.to)).toEqual([]);
+    }
+    expect(checkMove(review(false)!, own, 'done', bea, new Map(), {}).ok).toBe(true);
+    expect(checkMove(review(true)!, own, 'done', ada, new Map(), {}).ok).toBe(true);
+  });
+
+  test('a workspace that allows self approval lets a person approve their own submission on any lane', () => {
+    const own = waiting({ userId: 'ada', agentId: null, at: '2026-01-02T00:00:00.000Z' });
+    expect(checkMove(review(false)!, own, 'done', { ...ada, selfApprove: true }, new Map(), {}).ok).toBe(true);
+  });
+
+  test('an agent never approves what it submitted, and a send back is an approval too', () => {
+    const byAgent = waiting({ userId: 'ada', agentId: 'agent-1', at: '2026-01-02T00:00:00.000Z' });
+    expect(checkMove(review(false)!, byAgent, 'done', adasAgent, new Map(), {}).ok).toBe(false);
+    expect(checkMove(review(false)!, byAgent, 'doing', adasAgent, new Map(), { note: 'redo it' }).ok).toBe(false);
+    expect(checkMove(review(false)!, byAgent, 'doing', ada, new Map(), { note: 'redo it' }).ok).toBe(true);
+  });
+
+  test('work the hub submitted from a closing commit is no one person\'s own', () => {
+    expect(checkMove(review(false)!, waiting({ userId: null, agentId: null, at: '2026-01-02T00:00:00.000Z' }), 'done', ada, new Map(), {}).ok).toBe(true);
   });
 });

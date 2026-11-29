@@ -1,0 +1,90 @@
+/**
+ * A kind's delivery path (VAN-3059). A state that names evidence is a
+ * stage: an item stands at the furthest stage whose evidence carries every
+ * commit that names it, reached by the kind's proof moves from where it
+ * stands. A state with no proof move out to a stage is a gate, where a
+ * person approves or sends the item back; the walk stops there. A sent
+ * back or reopened item moves again once evidence carries every commit and
+ * one of them landed after it came back. Only the readers in `evidence.ts`
+ * know a kind of evidence.
+ */
+import type { LifecycleState } from '@vantage/model';
+import { attests } from './gate.ts';
+import { classOf, stateOf, type KindDef } from './kinds.ts';
+import type { ItemState } from './state.ts';
+import type { CommitProof } from './commit-target.ts';
+import { stageReached, type CarrierProof, type EvidenceContext } from './evidence.ts';
+
+/** Whether the kind draws a delivery path: a state of it names evidence. */
+export function hasDeliveryPath(def: Pick<KindDef, 'states'>): boolean {
+  return def.states.some((s) => !!s.evidence?.length);
+}
+
+/** The state that waits on proof once the work is reported done: where the kind's report done move leads. */
+export function waitingState(def: KindDef): string | undefined {
+  return def.moves.find((m) => attests(def, m))?.to;
+}
+
+/** One step of the walk: the stage reached, and when its evidence carried the last commit. */
+export interface Step {
+  readonly to: string;
+  readonly at: string;
+}
+
+const isStage = (s: LifecycleState | undefined): s is LifecycleState & { evidence: NonNullable<LifecycleState['evidence']> } => !!s?.evidence?.length;
+
+/** The stages the evidence carries the item through from a state, in order; empty at a gate or where nothing carries it further. */
+export function walk(def: KindDef, from: string, commits: readonly CommitProof[], proof: CarrierProof, ctx: EvidenceContext): Step[] {
+  const steps: Step[] = [];
+  const seen = new Set([from]);
+  let at = from;
+  for (;;) {
+    const next = def.moves
+      .filter((m) => m.from === at && (m.who ?? []).includes('proof') && !seen.has(m.to))
+      .map((m) => stateOf(def, m.to))
+      .filter(isStage)
+      .flatMap((s) => {
+        const when = stageReached(s.evidence, commits, proof, ctx);
+        return when ? [{ to: s.id, at: when }] : [];
+      })[0];
+    if (!next) return steps;
+    steps.push(next);
+    seen.add(next.to);
+    at = next.to;
+  }
+}
+
+/**
+ * Whether a state lies past the work on the path: the waiting state, a
+ * stage, a done state, or one an approval leads to, but never a state a
+ * report done move leaves (where the work itself is done).
+ */
+export function pastTheWork(def: KindDef, state: string): boolean {
+  if (def.moves.some((m) => m.from === state && attests(def, m))) return false;
+  return state === waitingState(def) || isStage(stateOf(def, state)) || classOf(def, state) === 'done' || def.moves.some((m) => m.to === state && m.approval);
+}
+
+/** Whether a stage's evidence still carries every commit, so an item standing there stays. */
+export function stillCarried(def: KindDef, state: string, commits: readonly CommitProof[], proof: CarrierProof, ctx: EvidenceContext): boolean {
+  const s = stateOf(def, state);
+  return !isStage(s) || stageReached(s.evidence, commits, proof, ctx) !== undefined;
+}
+
+/**
+ * The moves the delivery path makes for an item now, each with its time.
+ * From the waiting state, a stage, or a state an approval led to, the walk
+ * goes on. An item sent back or reopened into the work moves on its own
+ * only once a commit landed after it came back and evidence carries every
+ * commit past the waiting state. Anywhere else the path makes no move.
+ */
+export function deliverySteps(def: KindDef, item: Pick<ItemState, 'state' | 'stateSince' | 'enteredFrom'>, commits: readonly CommitProof[], proof: CarrierProof, ctx: EvidenceContext): Step[] {
+  if (!commits.length) return [];
+  const waiting = waitingState(def);
+  if (pastTheWork(def, item.state)) return walk(def, item.state, commits, proof, ctx);
+  const back = item.enteredFrom !== null && pastTheWork(def, item.enteredFrom);
+  if (!waiting || !back || !commits.some((c) => new Date(c.at).getTime() > new Date(item.stateSince).getTime())) return [];
+  if (!def.moves.some((m) => m.from === item.state && m.to === waiting)) return [];
+  const on = walk(def, waiting, commits, proof, ctx);
+  if (!on.length) return [];
+  return [{ to: waiting, at: on[0]!.at }, ...on];
+}

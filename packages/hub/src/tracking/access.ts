@@ -78,7 +78,9 @@ export async function findItem(ctx: AppContext, p: Principal, ref: string, r?: R
   if (!kind) throw missing(ref);
   // An agent may work what a standing delegation in force gives it, as the queue offers it (VAN-2010).
   const standing = p.agent && !app ? (await covering(ctx.db, p.agent.id, item))[0]?.id : undefined;
-  return { item, kind, caller: { userId: p.userId, teamIds: p.teamIds, role, agent: isAgent(p), ...(standing ? { standing } : {}) }, ...(app ? { app: true as const } : {}) };
+  // A workspace may let a person approve their own submission (VAN-2013).
+  const selfApprove = (await maybe<{ on: boolean | null }>(ctx.db, "select (settings->'approvals'->>'self_approve')::boolean as on from workspaces where id = $1", [item.workspaceId]))?.on === true;
+  return { item, kind, caller: { userId: p.userId, teamIds: p.teamIds, role, agent: isAgent(p), ...(p.agent ? { agentId: p.agent.id } : {}), ...(selfApprove ? { selfApprove } : {}), ...(standing ? { standing } : {}) }, ...(app ? { app: true as const } : {}) };
 }
 
 /** Throws 403 unless the caller writes the item's workspace: being named grants moves, and no other write. */

@@ -6,8 +6,10 @@
  * the commits that name it (VAN-3026), which say work landed and so put it
  * under way, but never finish it alone; and the releases that carried those
  * commits (VAN-3057), which ship an item reported done once they carry
- * every one. A move made from proof carries the time the newest proof
- * landed, so work proven late is placed when it happened.
+ * every one. A kind that draws a delivery path (VAN-3059) is walked
+ * through its stages by the evidence they name instead (`delivery.ts`).
+ * A move made from proof carries the time the newest proof landed, so work
+ * proven late is placed when it happened.
  * Done lands only on proof a machine read. Every worked move is an event
  * like any other, made by the hub in the same transaction as the change
  * that caused it, and once that commits the people the item names are
@@ -23,7 +25,9 @@ import { append, HUB, lockFeed, stateById } from './store.ts';
 import { noticeWrite, type Appended } from './notify-items.ts';
 import type { AppContext } from '../context.ts';
 import type { ItemState } from './state.ts';
-import { isCommitTarget, isReleaseTarget, parseCommitTarget, parseReleaseTarget, type CommitProof, type ReleaseProof } from './commit-target.ts';
+import { isCarrierTarget, isCommitTarget, isReleaseTarget, parseCarrierTarget, parseCommitTarget, parseReleaseTarget, type CarriedProof, type CommitProof, type ReleaseProof } from './commit-target.ts';
+import { deliverySteps, hasDeliveryPath, stillCarried, type Step } from './delivery.ts';
+import type { EvidenceContext } from './evidence.ts';
 import { parseTicket, ticketState } from './tickets.ts';
 
 /** Whether the hub moves items of this kind from their proof. */
@@ -32,14 +36,25 @@ export function isWorked(def: KindDef): boolean {
 }
 
 /**
- * Whether a state waits only on proof: every move out of it is a proof move
- * to a done state, as `reported` is. An item there is finished work that
- * waits for a machine to say so (VAN-3057), and is no work a lane does
- * (VAN-3058).
+ * Whether a state waits only on proof: every move out of it is a proof
+ * move, as `reported` is, and as each stage of a delivery path after the
+ * work is (VAN-3059). An item there is finished work that waits for a
+ * machine to say where it has reached (VAN-3057), and is no work a lane
+ * does (VAN-3058).
  */
 export function waitsOnProof(def: KindDef, state: string): boolean {
   const out = def.moves.filter((m) => m.from === state);
-  return out.length > 0 && out.every((m) => (m.who ?? []).includes('proof') && classOf(def, m.to) === 'done');
+  return out.length > 0 && out.every((m) => (m.who ?? []).includes('proof'));
+}
+
+/**
+ * Whether a state waits on a person: every move out of it is an approval,
+ * as a delivery path's gate is (VAN-3059). The work is done and submitted;
+ * a lane has nothing to do there either.
+ */
+export function waitsOnPerson(def: KindDef, state: string): boolean {
+  const out = def.moves.filter((m) => m.from === state);
+  return out.length > 0 && out.every((m) => m.approval === true);
 }
 
 export interface Proof {
@@ -51,6 +66,10 @@ export interface Proof {
   readonly commits: readonly CommitProof[];
   /** The releases that carried those commits, one per commit carried. */
   readonly releases: readonly ReleaseProof[];
+  /** The branches that carry those commits (VAN-3059). */
+  readonly branches: readonly CarriedProof[];
+  /** The deployments that carried those commits, the first per environment and commit (VAN-3059). */
+  readonly deployments: readonly CarriedProof[];
   /** When the newest piece of proof changed. */
   readonly at: string | null;
 }
@@ -60,7 +79,7 @@ const iso = (d: Date | string): string => new Date(d).toISOString();
 /** What an item's proof says now. */
 export async function readProof(db: Db, item: Pick<ItemState, 'id' | 'links'>): Promise<Proof> {
   const named = item.links.filter((l) => l.rel === 'proof');
-  const itemIds = named.filter((l) => !l.target.includes('#') && !l.target.startsWith('ticket:') && !isCommitTarget(l.target) && !isReleaseTarget(l.target)).map((l) => l.target);
+  const itemIds = named.filter((l) => !l.target.includes('#') && !l.target.startsWith('ticket:') && !isCommitTarget(l.target) && !isReleaseTarget(l.target) && !isCarrierTarget(l.target)).map((l) => l.target);
   // Its parts, the items it names as proof, and the items that link toward it, as a milestone's are.
   // A part not started whose own commits have landed is under way: a parent reads the work on its parts.
   const rows = await db.query<{ key: string; class: ItemState['class']; state_since: Date; landed: Date | null }>(
@@ -87,9 +106,12 @@ export async function readProof(db: Db, item: Pick<ItemState, 'id' | 'links'>): 
     boxes.push({ target: l.target, seen: !missing, at: report ? iso(report.updated_at) : null });
   }
   const commits = named.flatMap((l) => parseCommitTarget(l.target) ?? []).sort((a, b) => a.at.localeCompare(b.at));
-  const releases = named.flatMap((l) => parseReleaseTarget(l.target) ?? []).sort((a, b) => a.at.localeCompare(b.at));
-  const times = [...items.map((i) => i.since), ...boxes.flatMap((b) => (b.at ? [b.at] : [])), ...commits.map((c) => iso(c.at)), ...releases.map((r) => iso(r.at))].sort();
-  return { items, boxes, commits, releases, at: times[times.length - 1] ?? null };
+  const releases = named.flatMap((l) => parseReleaseTarget(l.target) ?? []).map((r) => ({ ...r, at: iso(r.at) })).sort((a, b) => a.at.localeCompare(b.at));
+  const carried = (kind: 'branch' | 'deployed'): CarriedProof[] => named.flatMap((l) => parseCarrierTarget(kind, l.target) ?? []).map((c) => ({ ...c, at: iso(c.at) })).sort((a, b) => a.at.localeCompare(b.at));
+  const branches = carried('branch');
+  const deployments = carried('deployed');
+  const times = [...items.map((i) => i.since), ...boxes.flatMap((b) => (b.at ? [b.at] : [])), ...commits.map((c) => iso(c.at)), ...releases.map((r) => r.at), ...branches.map((b) => b.at), ...deployments.map((d) => d.at)].sort();
+  return { items, boxes, commits, releases, branches, deployments, at: times[times.length - 1] ?? null };
 }
 
 /**
@@ -151,22 +173,48 @@ export async function rework(tx: Db, orgId: string, itemIds: Iterable<string>, t
     if (!kind || !isWorked(kind.definition)) continue;
     const def = kind.definition;
     const proof = await readProof(tx, s);
-    // An item already done stays done while releases carry every commit; only a new, unreleased commit reopens it.
-    const want = provenClass(proof, waitsOnProof(def, s.state) || s.class === 'done');
-    if (!want) continue;
-    const path = provenPath(def, s.state, want);
-    if (!path.length) continue;
+    const steps = await stepsFor(tx, orgId, def, s, proof);
+    if (!steps.length) continue;
     const members = await membersOf(tx, orgId, def);
-    const summary = `${proof.items.length} item${proof.items.length === 1 ? '' : 's'}, ${proof.boxes.length} box${proof.boxes.length === 1 ? '' : 'es'}${proof.commits.length ? `, ${proof.commits.length} commit${proof.commits.length === 1 ? '' : 's'}` : ''}${proof.releases.length ? `, released in ${[...new Set(proof.releases.map((r) => r.tag))].join(', ')}` : ''}`;
-    for (const to of path) {
+    const summary = `${proof.items.length} item${proof.items.length === 1 ? '' : 's'}, ${proof.boxes.length} box${proof.boxes.length === 1 ? '' : 'es'}${proof.commits.length ? `, ${proof.commits.length} commit${proof.commits.length === 1 ? '' : 's'}` : ''}${proof.releases.length ? `, released in ${[...new Set(proof.releases.map((r) => r.tag))].join(', ')}` : ''}${proof.deployments.length ? `, deployed to ${[...new Set(proof.deployments.map((d) => d.name))].join(', ')}` : ''}`;
+    for (const { to, at } of steps) {
       const before = s;
-      const data = { type: 'moved', from: s.state, to, class: classOf(def, to)!, note: `worked out from its proof (${summary})`, ...(proof.at ? { proven: proof.at } : {}) } as const;
+      const data = { type: 'moved', from: s.state, to, class: classOf(def, to)!, note: `worked out from its proof (${summary})`, ...(at ? { proven: at } : {}) } as const;
       s = await append(tx, { orgId, itemId: s.id, before: s, data, actor: HUB, key: undefined, answer: `${s.key} moved ${s.state} → ${to} by its proof`, named: (x) => namedBy(def, x, members) });
       told.push({ before, after: s, data, actor: HUB });
     }
     moved.push(s.key);
   }
   return moved;
+}
+
+/** The repositories the catalog shows a deployment for, among an item's commits (VAN-3059). */
+export async function evidenceContext(db: Db, orgId: string, commits: readonly CommitProof[]): Promise<EvidenceContext> {
+  const repositories = [...new Set(commits.map((c) => c.repository))];
+  if (!repositories.length) return { deployed: new Set() };
+  const rows = await db.query<{ repository: string }>("select distinct repository from deployments where org_id = $1 and repository = any($2::text[]) and status = 'succeeded'", [orgId, repositories]);
+  return { deployed: new Set(rows.map((r) => r.repository)) };
+}
+
+/**
+ * The moves an item's proof makes now, each with when its proof landed. A
+ * kind with a delivery path walks its stages for an item proven by commits
+ * alone (VAN-3059); an item standing at a stage whose evidence no longer
+ * carries every commit goes back by the proof move the kind draws. Every
+ * other item moves by the class its proof says.
+ */
+async function stepsFor(tx: Db, orgId: string, def: KindDef, s: ItemState, proof: Proof): Promise<Step[]> {
+  const byCommits = proof.commits.length > 0 && !proof.items.some((i) => i.class !== 'parked') && !proof.boxes.some((b) => b.seen !== 'unread');
+  if (hasDeliveryPath(def) && byCommits) {
+    const ctx = await evidenceContext(tx, orgId, proof.commits);
+    if (classOf(def, s.state) === 'not-started') return provenPath(def, s.state, 'in-progress').map((to) => ({ to, at: proof.at ?? '' }));
+    if (!stillCarried(def, s.state, proof.commits, proof, ctx)) return provenPath(def, s.state, 'in-progress').map((to) => ({ to, at: proof.at ?? '' }));
+    return deliverySteps(def, s, proof.commits, proof, ctx);
+  }
+  const settled = waitsOnProof(def, s.state) || s.class === 'done';
+  const want = provenClass(proof, settled);
+  if (!want) return [];
+  return provenPath(def, s.state, want).map((to) => ({ to, at: proof.at ?? '' }));
 }
 
 /** The worked items a change to these items may move: their parents, the items that name them as proof, and the milestones they link toward. */

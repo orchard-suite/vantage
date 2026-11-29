@@ -35,3 +35,34 @@ describe('a kind built on another kind', () => {
     expect(() => kind(`  prefix: CW\n  name: Checkout work\n  base: SW\n`)).toThrow('builds on SW, which is neither a shipped kind');
   });
 });
+
+describe('a delivery path is data the save checks (VAN-3059)', () => {
+  const flow = (evidence: string, into: string): string => `title: Shop roadmap
+kind: { prefix: SHOP, name: Shop roadmap, lifecycle: flow }
+views:
+  - id: flow
+    kind: lifecycle
+    title: How shop work ships
+    states:
+      - { id: building, text: Building, class: in-progress }
+      - { id: shipped, text: Shipped, class: done, evidence: [${evidence}] }
+    moves:
+      - ${into}
+`;
+  test('a stage reached by proof is a kind, and a kind may build on either shipped path and keep the roadmap as its root', () => {
+    const def = kindOf(parseDocumentText(flow('{ deployment: production }', '{ from: building, to: shipped, who: [proof] }')).document!)!;
+    expect(def.states.find((s) => s.id === 'shipped')?.evidence).toEqual([{ deployment: 'production' }]);
+    for (const base of ['delivery-expedited', 'delivery-gated']) {
+      const built = kindOf(parseDocumentText(`title: Built\nkind: { prefix: BLT, name: Built, base: ${base} }\nviews: []\n`).document!)!;
+      expect(built.root).toBe('roadmap-item');
+      expect(built.labels.map((l) => l.name)).toContain('horizon');
+      expect(built.states.some((s) => s.evidence?.length)).toBe(true);
+    }
+  });
+
+  test('evidence no proof move reaches, an approval into a stage, and an entry of two kinds are refused', () => {
+    expect(() => kindOf(parseDocumentText(flow('{ deployment: production }', '{ from: building, to: shipped, who: [author] }')).document!)).toThrow('no proof move enters it');
+    expect(() => kindOf(parseDocumentText(flow('{ deployment: production }', '{ from: building, to: shipped, who: [proof], approval: true }')).document!)).toThrow('an approval enters it');
+    expect(parseDocumentText(flow('{ deployment: production, branch: main }', '{ from: building, to: shipped, who: [proof] }')).document).toBeUndefined();
+  });
+});

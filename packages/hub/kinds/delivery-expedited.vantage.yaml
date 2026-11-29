@@ -1,0 +1,35 @@
+vantage: 1
+title: Expedited delivery
+description: A roadmap item that ships when production runs its work (VAN-3059). Building, in delivery, shipped. A program with no deployments, such as a library or a command line tool, ships on its release tag. A workspace builds on it with a kind block of its own (prefix, name, base delivery-expedited).
+kind:
+  prefix: EXPD
+  name: Expedited delivery
+  base: roadmap-item
+  lifecycle: lifecycle
+views:
+  - id: lifecycle
+    kind: lifecycle
+    title: How expedited work is delivered
+    question: What carries expedited work from its commits to the people who use it?
+    direction: right
+    states:
+      - { id: planned, text: Planned, class: not-started }
+      - { id: building, text: Building, class: in-progress, description: Its commits show work under way }
+      - { id: delivery, text: In delivery, class: in-progress, description: 'Its part is done, and it waits for its commits to reach production' }
+      - id: shipped
+        text: Shipped
+        class: done
+        description: A production deployment carries every commit, or for a program with no deployments, a release does
+        evidence:
+          - { deployment: production }
+          - { release: 'v*', undeployed: true }
+      - { id: dropped, text: Dropped, class: parked }
+    moves:
+      - { from: planned, to: building, label: work starts, who: [proof] }
+      - { from: planned, to: delivery, label: report done, who: [author], needs: [note] }
+      - { from: building, to: delivery, label: report done, who: [author], needs: [note] }
+      - { from: delivery, to: shipped, label: deployed, who: [proof] }
+      - { from: shipped, to: building, label: proof reopens, who: [proof] }
+      - { from: planned, to: dropped, label: drop, who: [author], needs: [note] }
+      - { from: building, to: dropped, label: drop, who: [author], needs: [note] }
+      - { from: dropped, to: planned, label: restore, who: [author], needs: [note] }

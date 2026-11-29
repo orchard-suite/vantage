@@ -13,7 +13,7 @@ import { TICKET_NOT_CLOSED, parseTicket } from '../tracking/tickets.ts';
 import { FLOW_WINDOW_DAYS, measureFlow, type Flow, type FlowEvent, type ItemLog } from './flow.ts';
 import { simulate, type Forecast, type Plan, type PlanItem, type PlanMilestone } from './simulate.ts';
 import { sizeWeight } from './flow.ts';
-import { waitsOnProof } from '../tracking/worked.ts';
+import { waitsOnPerson, waitsOnProof } from '../tracking/worked.ts';
 import type { KindDef } from '../tracking/kinds.ts';
 
 /** The shipped kinds whose items are not work a lane finishes: a forecast neither measures nor forecasts them. */
@@ -69,7 +69,7 @@ export async function openPlan(db: Db, orgId: string, today = dayOf()): Promise<
       order by case i.labels ->> 'horizon' when 'now' then 0 when 'next' then 1 when 'later' then 2 else 3 end, i.rank nulls last, i.created_at, i.key`,
     [orgId],
   );
-  const rows = all.filter((r) => !waitsOnProof(r.definition, r.state));
+  const rows = all.filter((r) => !waitsOnProof(r.definition, r.state) && !waitsOnPerson(r.definition, r.state));
   const ids = rows.map((r) => r.id);
   const links = ids.length ? await db.query<{ item_id: string; target: string; open: boolean }>(`select l.item_id, l.target, case when l.target like 'ticket:%' then ${TICKET_NOT_CLOSED} else false end as open from item_links l where l.rel = 'waits-on' and l.item_id = any($1::text[])`, [ids]) : [];
   const parts = new Map<string, string[]>();

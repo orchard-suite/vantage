@@ -15,6 +15,7 @@ import { scopeSetting, type CatalogSetting } from './setting.ts';
 import { rebuildNow } from '../standards/publish.ts';
 import { FACET_MAX } from '../decisions/types.ts';
 import { namedTickets } from '../tracking/tickets.ts';
+import { deliveryFor } from '../tracking/deployments.ts';
 import { checksFor } from '../tracking/commit-check.ts';
 
 /** The kind of an observed entity among the kinds that are scopes: its type, or the tag its connector gave it. */
@@ -81,19 +82,23 @@ export async function treeFields(ctx: AppContext, source: SourceRow): Promise<Re
  * The config a connector runs with: its own, widened to keep the fields
  * the tree reads when it feeds the tree, to read the tickets items wait
  * on or are proven by when it reads a tracker (VAN-3027), and to check
- * the commits people named as proof when it reads code (VAN-3037).
+ * the commits people named as proof when it reads code (VAN-3037), and to
+ * find the branches and deployments that carry its commits, where the
+ * organization's kinds name them as evidence (VAN-3059).
  */
 export async function servedConfig(ctx: AppContext, source: SourceRow): Promise<unknown> {
   const connector = ctx.connectors.get(source.connector);
   const fields = connector?.keepFields ? await treeFields(ctx, source) : undefined;
   const tickets = connector?.readTickets ? await namedTickets(ctx.db, source.id) : [];
   const commits = connector?.checkCommits ? await checksFor(ctx.db, source.id) : [];
-  if (!connector || (!fields && !tickets.length && !commits.length)) return source.config;
-  const parsed = connector.configSchema.safeParse(source.config);
-  if (!parsed.success) return source.config;
+  const parsed = connector?.configSchema.safeParse(source.config);
+  const delivery = connector?.withDelivery && connector.readsRepository && parsed?.success ? await deliveryFor(ctx.db, source, (r) => connector.readsRepository!(parsed.data, r)) : undefined;
+  if (!connector || (!fields && !tickets.length && !commits.length && !delivery)) return source.config;
+  if (!parsed?.success) return source.config;
   const kept = fields && connector.keepFields ? connector.keepFields(parsed.data, fields) : parsed.data;
   const read = tickets.length && connector.readTickets ? connector.readTickets(kept, tickets) : kept;
-  return commits.length && connector.checkCommits ? connector.checkCommits(read, commits) : read;
+  const checked = commits.length && connector.checkCommits ? connector.checkCommits(read, commits) : read;
+  return delivery && connector.withDelivery ? connector.withDelivery(checked, delivery) : checked;
 }
 
 /** The connector a catalog setting names, when it is there. */

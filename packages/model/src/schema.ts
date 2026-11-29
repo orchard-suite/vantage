@@ -359,6 +359,35 @@ export type StateClass = (typeof STATE_CLASSES)[number];
 /** Who a move may name without the kind declaring it: `owner` is the person or team that answers for the item; `proof` is the hub, moving an item when its proof says so. */
 export const BUILT_IN_ROLES: readonly string[] = ['author', 'holder', 'asker', 'owner', 'proof'];
 
+/**
+ * The kinds of evidence a lifecycle state may name (VAN-3059). Each is one
+ * key on an evidence entry, whose value says which one of its kind: a branch
+ * or a tag by glob, a deployment by environment. The hub reads each kind
+ * through its own reader, so a new kind is one more name here and one more
+ * reader in the hub.
+ */
+export const EVIDENCE_KINDS = ['branch', 'release', 'deployment'] as const;
+export type EvidenceKind = (typeof EVIDENCE_KINDS)[number];
+
+/** One piece of evidence that can put an item in a state: exactly one kind key, and shared modifiers. */
+export const EvidenceEntrySchema = z
+  .object({
+    branch: z.string().min(1).max(200).optional().describe('A branch that carries every commit, by glob: main, release/*'),
+    release: z.string().min(1).max(200).optional().describe('A release tag that carries every commit, by glob: v*'),
+    deployment: z.string().min(1).max(100).optional().describe('An environment a deployment that carries every commit went to, as the catalog names it: production, test'),
+    undeployed: z.literal(true).optional().describe('Applies only to a repository the catalog shows no deployment for, such as a library that ships on its tag'),
+  })
+  .strict()
+  .refine((e) => EVIDENCE_KINDS.filter((k) => e[k] !== undefined).length === 1, { message: `an evidence entry names exactly one of ${EVIDENCE_KINDS.join(', ')}` });
+
+export type EvidenceEntry = z.output<typeof EvidenceEntrySchema>;
+
+/** The one kind an evidence entry names, and its value. */
+export function evidenceOf(e: EvidenceEntry): { kind: EvidenceKind; value: string } {
+  const kind = EVIDENCE_KINDS.find((k) => e[k] !== undefined)!;
+  return { kind, value: e[kind]! };
+}
+
 export const LifecycleStateSchema = z
   .object({
     id: z.string().regex(/^[a-z][a-z0-9-]*$/, 'lower case letters, digits, and dashes'),
@@ -366,6 +395,7 @@ export const LifecycleStateSchema = z
     class: z.enum(STATE_CLASSES).describe('not-started, in-progress, done, or parked'),
     page: z.string().optional().describe('A Markdown page beside the document that says how to do the work in this state'),
     waits: z.boolean().optional().describe('Where an item waits for a person to answer a question asked on it; an agent asks by moving it here'),
+    evidence: z.array(EvidenceEntrySchema).min(1).max(10).optional().describe('What puts an item here on its own (VAN-3059): any one entry that carries every commit naming the item. A state with evidence is a stage of the kind\'s delivery path'),
     description: z.string().optional(),
   })
   .strict();
@@ -377,7 +407,8 @@ export const LifecycleMoveSchema = z
     label: text.optional().describe('The move as people say it: approve, send back'),
     who: z.array(z.string()).optional().describe('Who may make it: author (anyone who writes the workspace), holder, asker, owner (the person or team that answers for the item), proof (the hub, when the item\'s proof says so), or a role the kind names. Default author'),
     needs: z.array(z.string().regex(/^(note|revision|owner|scope|label:[a-z][a-z0-9_]*|link:[a-z][a-z-]*)$/, 'note, revision, owner, scope, label:<name>, or link:<rel>')).optional().describe('What the move needs: a note, a content revision to pin, an owner or a scope named on the item, a label that must be set, or a link the item must have'),
-    approval: z.boolean().optional().describe('An approval: the person who asked for the item never makes it'),
+    approval: z.boolean().optional().describe('An approval (VAN-2013): never made by the agent that asked for the item, nor by a person on their own submission unless self_approve allows it; the person who asked may approve an agent\'s submission'),
+    self_approve: z.boolean().optional().describe('On an approval: a person may approve their own submission here (VAN-2013)'),
     people: z.boolean().optional().describe('For people only: an agent never makes it, so a person makes it themselves'),
     independent: z.boolean().optional().describe('A review by someone other than the worker: refused to anyone who held or claimed the item, and to agents acting for them'),
   })
@@ -420,7 +451,7 @@ export const KindLabelSchema = z
   .strict();
 
 /** The kinds the hub ships, which a kind may build on. */
-export const BASE_KINDS = ['work-item', 'roadmap-item', 'milestone', 'proposal', 'risk', 'request', 'insight'] as const;
+export const BASE_KINDS = ['work-item', 'roadmap-item', 'milestone', 'proposal', 'risk', 'request', 'insight', 'delivery-expedited', 'delivery-gated'] as const;
 export type BaseKind = (typeof BASE_KINDS)[number];
 
 export const KindSchema = z
@@ -428,9 +459,9 @@ export const KindSchema = z
     prefix: z.string().regex(/^[A-Z][A-Z0-9]{1,11}$/, 'a letter, then upper-case letters and digits, two to twelve long').describe('The key prefix: VAN makes VAN-1, VAN-2'),
     name: z.string().min(1).describe('The kind as people say it: Vantage work'),
     base: z
-      .union([z.enum(BASE_KINDS), z.string().regex(/^[A-Z][A-Z0-9]{1,11}$/, 'a shipped kind (work-item, roadmap-item, milestone, proposal, risk, request, insight) or another kind\'s prefix')])
+      .union([z.enum(BASE_KINDS), z.string().regex(/^[A-Z][A-Z0-9]{1,11}$/, 'a shipped kind (work-item, roadmap-item, milestone, proposal, risk, request, insight, delivery-expedited, delivery-gated) or another kind\'s prefix')])
       .optional()
-      .describe("The kind to build on: a kind the hub ships (work-item, roadmap-item, milestone, proposal, risk, request, insight), or another kind's prefix in any workspace you can read, whose own chain of bases ends at a shipped kind. This kind takes its labels, roles, parts, and lifecycle, unless this file names its own lifecycle"),
+      .describe("The kind to build on: a kind the hub ships (work-item, roadmap-item, milestone, proposal, risk, request, insight, or a delivery path: delivery-expedited, delivery-gated), or another kind's prefix in any workspace you can read, whose own chain of bases ends at a shipped kind. This kind takes its labels, roles, parts, and lifecycle, unless this file names its own lifecycle"),
     owner: z.string().regex(/^[a-z][a-z0-9-]*$/).optional().describe('The system that keeps the content; absent when the hub does, and then an item has a Markdown body'),
     labels: z.array(KindLabelSchema).optional().describe('A few flat values the owner publishes; the hub shows, sorts, and filters them and never reads their meaning'),
     roles: z.record(z.string().regex(/^[a-z][a-z0-9-]*$/), z.array(z.string().min(1))).optional().describe('Roles a move may name, each to the people (by email) and teams (team:<name>) who hold it'),

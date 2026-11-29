@@ -3,7 +3,10 @@
  * repository, the hash, and when it landed, in the one link target. A
  * commit never changes, so its target never does either. The release that
  * first carried it is proof of its own (VAN-3057), one link per commit:
- * `release:<repository>@<tag>@<at>@<sha>`.
+ * `release:<repository>@<tag>@<at>@<sha>`. A branch that carries it, and a
+ * deployment that carries it, are proof the same way, for a kind whose
+ * states name them as evidence (VAN-3059): `branch:<repository>@<name>@<at>@<sha>`
+ * and `deployed:<repository>@<environment>@<at>@<sha>`.
  */
 
 export interface CommitProof {
@@ -14,6 +17,42 @@ export interface CommitProof {
   readonly at: string;
   /** The release that first carried it, once one has. */
   readonly release?: { readonly tag: string; readonly at: string } | undefined;
+  /** The branches that carry it, each from when it was seen there. */
+  readonly branches?: readonly { readonly name: string; readonly at: string }[] | undefined;
+  /** The first deployment to each environment that carried it. */
+  readonly deployed?: readonly { readonly environment: string; readonly at: string }[] | undefined;
+  /** It says the item is done: a closing word, or `KEY #done`. */
+  readonly closes?: boolean | undefined;
+}
+
+/** A branch or a deployment that carried one of an item's commits: where, which one, and since when. */
+export interface CarriedProof {
+  readonly repository: string;
+  /** The branch's name, or the environment's. */
+  readonly name: string;
+  readonly at: string;
+  readonly sha: string;
+}
+
+export type CarrierKind = 'branch' | 'deployed';
+
+const carrierPattern = (kind: CarrierKind): RegExp => new RegExp(`^${kind}:([^@]+)@([^@]+)@([^@]+)@([0-9a-f]{7,64})$`);
+
+export const isCarrierTarget = (target: string): boolean => target.startsWith('branch:') || target.startsWith('deployed:');
+
+export const carrierTarget = (kind: CarrierKind, c: CarriedProof): string => `${kind}:${c.repository}@${c.name}@${c.at}@${c.sha}`;
+
+export function parseCarrierTarget(kind: CarrierKind, target: string): CarriedProof | undefined {
+  const m = carrierPattern(kind).exec(target);
+  return m ? { repository: m[1]!, name: m[2]!, at: m[3]!, sha: m[4]! } : undefined;
+}
+
+/** A branch or a deployment in the words people use. */
+export function carrierText(target: string): string {
+  const b = parseCarrierTarget('branch', target);
+  if (b) return `branch ${b.repository}@${b.name}, carrying ${b.sha.slice(0, 8)} since ${b.at.slice(0, 10)}`;
+  const d = parseCarrierTarget('deployed', target);
+  return d ? `deployment of ${d.repository} to ${d.name}, carrying ${d.sha.slice(0, 8)}, on ${d.at.slice(0, 10)}` : 'a carrier';
 }
 
 /** A release that carried one of an item's commits. */
