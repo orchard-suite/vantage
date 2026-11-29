@@ -1,0 +1,50 @@
+import { describe, expect, test } from 'bun:test';
+import { namedKeys } from './keys.ts';
+
+const msg = (message: string) => namedKeys({ message });
+
+describe('a commit names its items in any common form (VAN-3059)', () => {
+  test('a trailer, a hash key, and a bare key are plain mentions', () => {
+    expect(msg('feat(web): add the login page\n\nWork: SW-12, PLAN-3')).toEqual({ work: ['SW-12', 'PLAN-3'], closes: [] });
+    expect(msg('feat(web): add the login page for #SW-12')).toEqual({ work: ['SW-12'], closes: [] });
+    expect(msg('fix: crash on save in SW-12')).toEqual({ work: ['SW-12'], closes: [] });
+    expect(msg('feat: add the page [SW-12] (PLAN-3)')).toEqual({ work: ['SW-12', 'PLAN-3'], closes: [] });
+  });
+
+  test("GitHub's closing words close, in any case, with a colon or a list", () => {
+    for (const w of ['close', 'closes', 'closed', 'fix', 'fixes', 'fixed', 'resolve', 'resolves', 'resolved']) {
+      expect(msg(`feat: a page\n\n${w} SW-12`).closes).toEqual(['SW-12']);
+      expect(msg(`feat: a page\n\n${w.toUpperCase()}: #SW-12`).closes).toEqual(['SW-12']);
+    }
+    expect(msg('feat: a page\n\nFixes SW-12, SW-13 and #SW-14').closes).toEqual(['SW-12', 'SW-13', 'SW-14']);
+  });
+
+  test("GitLab's closing words close too, with their -ing forms", () => {
+    for (const w of ['implement', 'implements', 'implemented', 'implementing', 'closing', 'fixing', 'resolving']) expect(msg(`feat: a page\n\n${w} SW-12`).closes).toEqual(['SW-12']);
+  });
+
+  test("Jira's #done closes; Linear's Part of, Ref, and Related to only mention", () => {
+    expect(msg('feat: a page\n\nSW-12 #done')).toEqual({ work: ['SW-12'], closes: ['SW-12'] });
+    expect(msg('feat: a page\n\nSW-12 #resolve')).toEqual({ work: ['SW-12'], closes: ['SW-12'] });
+    expect(msg('feat: a page\n\nPart of SW-12\nRef SW-13\nRelated to SW-14')).toEqual({ work: ['SW-12', 'SW-13', 'SW-14'], closes: [] });
+  });
+
+  test('a mention beside a closing word stays a mention', () => {
+    expect(msg('feat: a page for SW-11\n\nFixes SW-12')).toEqual({ work: ['SW-11', 'SW-12'], closes: ['SW-12'] });
+  });
+
+  test('a key inside a longer word, a version, and a lower case key in a message name nothing', () => {
+    expect(msg('feat: add xSW-12, SW-12x, and SW_12').work).toEqual([]);
+    expect(msg('feat: bump SW-12-2').work).toEqual([]);
+    expect(msg('feat: fixes sw-12').work).toEqual([]);
+  });
+
+  test('a key-shaped word of any prefix is read; the hub keeps only prefixes of kinds it has', () => {
+    expect(msg('feat: hash with SHA-256 for UTF-8 text').work).toEqual(['SHA-256', 'UTF-8']);
+  });
+
+  test("a pull request's title and body name items, and its branch in any case", () => {
+    const got = namedKeys({ message: 'Merge pull request #7 from acme/login', pulls: [{ title: 'Add the login page', body: 'Closes SW-12', branch: 'user-sw-13-login' }, { title: 'PLAN-3: plan', body: '', branch: 'feature/plan_4' }] });
+    expect(got).toEqual({ work: ['SW-12', 'SW-13', 'PLAN-3'], closes: ['SW-12'] });
+  });
+});

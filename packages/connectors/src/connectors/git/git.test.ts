@@ -8,7 +8,7 @@ import { gitConnector, GitConfigSchema, repositoryHost, watches } from './git.ts
 const detail = (sha: string, date: string, title: string, files: { filename: string; patch?: string }[], trailers = '') => ({ sha, commit: { message: `${title}\n\nbody${trailers ? `\n\n${trailers}` : ''}`, committer: { date } }, files });
 
 function api() {
-  return fixtureFetch('', [{ match: '/tags?per_page', json: [] },
+  return fixtureFetch('', [{ match: '/pulls?', json: [] }, { match: '/tags?per_page', json: [] },
     { match: /repos\/acme\/shop$/, json: { default_branch: 'main' } },
     { match: 'repos/acme/shop/commits?sha=main', json: [{ sha: 'ccc3333' }, { sha: 'bbb2222' }, { sha: 'aaa1111' }] },
     { match: 'commits/aaa1111', json: detail('aaa1111', '2026-11-01T10:00:00Z', 'feat(orders): start', [{ filename: 'src/orders/api.ts', patch: '@@ -0,0 +1 @@\n+start' }]) },
@@ -44,9 +44,9 @@ describe('git connector', () => {
     expect(batch!.changes![0]!.commits.map((c) => c.files.length)).toEqual([1, 0, 1]);
   });
 
-  test('as a GitHub App, it finds the owner\'s installation and reads with a token for that one repository, contents and metadata only', async () => {
+  test('as a GitHub App, it finds the owner\'s installation and reads with a token for that one repository, contents, metadata, and pull requests only', async () => {
     const pem = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey.export({ type: 'pkcs1', format: 'pem' }).toString();
-    const f = fixtureFetch('', [{ match: '/tags?per_page', json: [] },
+    const f = fixtureFetch('', [{ match: '/pulls?', json: [] }, { match: '/tags?per_page', json: [] },
       { match: 'repos/acme/shop/installation', json: { id: 41 } },
       { match: 'app/installations/41/access_tokens', json: { token: 'ghs_shop', expires_at: '2026-10-28T11:00:00Z' } },
       { match: /repos\/acme\/shop$/, json: { default_branch: 'main' } },
@@ -59,16 +59,36 @@ describe('git connector', () => {
     const [lookup, mint, ...reads] = f.calls;
     expect(lookup!.url).toBe('https://api.github.com/repos/acme/shop/installation');
     expect(mint!.method).toBe('POST');
-    expect(JSON.parse(mint!.body!)).toEqual({ repositories: ['shop'], permissions: { contents: 'read', metadata: 'read' } });
+    expect(JSON.parse(mint!.body!)).toEqual({ repositories: ['shop'], permissions: { contents: 'read', metadata: 'read', pull_requests: 'read' } });
     expect(reads.length).toBeGreaterThan(0);
     expect(reads.every((c) => c.headers.authorization === 'Bearer ghs_shop')).toBe(true);
+  });
+
+  test('an installation that has not granted pull requests is asked once more without them, and the run asks without them from then on', async () => {
+    const pem = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey.export({ type: 'pkcs1', format: 'pem' }).toString();
+    const f = fixtureFetch('', [{ match: '/pulls?', json: [] }, { match: '/tags?per_page', json: [] },
+      { match: 'app/installations/41/access_tokens', json: { token: 'ghs_narrow' } },
+      { match: /repos\/acme\/(shop|cart)$/, json: { default_branch: 'main' } },
+      { match: /repos\/acme\/(shop|cart)\/commits\?sha=main/, json: [{ sha: 'aaa1111' }] },
+      { match: 'commits/aaa1111', json: detail('aaa1111', '2026-11-01T10:00:00Z', 'feat(orders): start', []) },
+    ]);
+    // GitHub refuses a token that asks for a permission the installation lacks.
+    const refusing = async (input: Parameters<typeof f.fetch>[0], init?: Parameters<typeof f.fetch>[1]) =>
+      String(input).includes('access_tokens') && String(init?.body).includes('pull_requests') ? (f.calls.push({ url: String(input), method: 'POST', headers: {}, body: String(init?.body), init }), new Response('{"message":"The permissions requested are not granted to this installation."}', { status: 422 })) : f.fetch(input, init);
+    const config = GitConfigSchema.parse({ app: { id: 'Iv23app', privateKey: 'KEY', installation: 41 }, repositories: ['acme/shop', 'acme/cart'] });
+    const ctx = testContext(config, refusing, { KEY: pem });
+    const batches = await drain(gitConnector.discover(ctx));
+    expect(batches.map((b) => b.changes![0]!.repository)).toEqual(['github.com/acme/shop', 'github.com/acme/cart']);
+    const asked = f.calls.filter((c) => c.url.includes('access_tokens')).map((c) => JSON.parse(c.body!).permissions);
+    expect(asked).toEqual([{ contents: 'read', metadata: 'read', pull_requests: 'read' }, { contents: 'read', metadata: 'read' }, { contents: 'read', metadata: 'read' }]);
+    expect(ctx.log.records.filter((r) => r.message === 'git pull requests not granted').length).toBe(1);
   });
 
   test('3037: checks each commit a person named: on the branch with its landing time, refused when it is off the branch or the forge has none', async () => {
     const on = `ddd4444${'0'.repeat(33)}`;
     const off = `eee5555${'0'.repeat(33)}`;
     const base = api();
-    const f = fixtureFetch('', [{ match: '/tags?per_page', json: [] },
+    const f = fixtureFetch('', [{ match: '/pulls?', json: [] }, { match: '/tags?per_page', json: [] },
       { match: `compare/main...${on}`, json: { status: 'behind' } },
       { match: `compare/main...${off}`, json: { status: 'diverged' } },
       { match: 'commits/ddd4444', json: detail(on, '2025-06-01T10:00:00Z', 'feat: old work', []) },
@@ -84,7 +104,7 @@ describe('git connector', () => {
     const [batch] = await drain(gitConnector.discover(testContext(config, both)));
     expect(BatchSchema.safeParse(batch).success).toBe(true);
     expect(batch!.changes![0]!.checked).toEqual([
-      { sha: 'ddd4444', full: on, at: '2025-06-01T10:00:00.000Z' },
+      { sha: 'ddd4444', full: on, at: '2025-06-01T10:00:00.000Z', branches: [{ name: 'main', at: '2025-06-01T10:00:00.000Z' }] },
       { sha: 'eee5555', refused: 'commit eee5555 is not on main, the branch github.com/acme/shop lands on' },
       { sha: 'fff6666', refused: 'github.com/acme/shop has no commit fff6666' },
     ]);
@@ -117,12 +137,12 @@ describe('git connector', () => {
     expect(batch!.changes![0]!.commits.map((c) => c.work)).toEqual([undefined, undefined, ['SW-12', 'PLAN-3']]);
   });
 
-  test('a commit kept before trailers were read is read once more for them', async () => {
+  test('a commit kept by an older reader is read once more for the keys it names', async () => {
     const config = GitConfigSchema.parse({ token: 'T', repositories: ['acme/shop'], branch: 'main' });
     const old = keptStore({ 'acme/shop@aaa1111': { sha: 'aaa1111', files: [] }, 'acme/shop@bbb2222': { sha: 'bbb2222', files: [] }, 'acme/shop@ccc3333': { sha: 'ccc3333', files: [] } });
     const f = api();
     const [batch] = await drain(gitConnector.discover({ ...testContext(config, f.fetch, { T: 'ghs' }), kept: old }));
-    expect(f.calls.filter((c) => c.url.includes('/commits/')).length).toBe(3);
+    expect(f.calls.filter((c) => c.url.includes('/commits/') && !c.url.includes('/pulls')).length).toBe(3);
     expect(batch!.changes![0]!.commits[2]!.work).toEqual(['SW-12', 'PLAN-3']);
   });
 

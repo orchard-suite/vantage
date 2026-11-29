@@ -6,7 +6,7 @@
  * can run a connector against recorded responses.
  */
 import type { z } from 'zod';
-import type { Batch } from './batch.ts';
+import type { Batch, Delivery } from './batch.ts';
 import type { Kept } from './kept.ts';
 
 export type LogFields = Record<string, unknown>;
@@ -78,6 +78,14 @@ export interface Connector<C = unknown> {
    * reports it in `checked` on that repository's changes.
    */
   checkCommits?(config: C, commits: readonly string[]): C;
+  /**
+   * The config with what a commit's delivery evidence is read against
+   * (VAN-3059): the branch globs and environments kinds name, and the
+   * deployments to those environments of the repositories this config
+   * reads. The run reports, per commit that names an item, the branches
+   * and the first deployment per environment that carry it.
+   */
+  withDelivery?(config: C, delivery: Delivery): C;
   discover(ctx: ConnectorContext<C>): AsyncIterable<Batch>;
 }
 

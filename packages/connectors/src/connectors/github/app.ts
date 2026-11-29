@@ -8,7 +8,7 @@
  */
 import { createPrivateKey, sign } from 'node:crypto';
 import { z } from 'zod';
-import { fetchJson, type ConnectorContext } from '../../connector.ts';
+import { fetchJson, HttpError, type ConnectorContext } from '../../connector.ts';
 
 export const GithubAppSchema = z
   .object({
@@ -44,6 +44,16 @@ export function appJwt(id: string, pem: string, now: Date): string {
   return `${data}.${b64url(sign('RSA-SHA256', Buffer.from(data), createPrivateKey(pem)))}`;
 }
 
+/**
+ * Permissions a kind reads better with but can do without, and the line it
+ * logs when an installation has not granted them: the token is then asked
+ * for again without them, and the run keeps asking without them.
+ */
+export interface OptionalPermissions {
+  readonly permissions: GithubPermissions;
+  readonly refused: string;
+}
+
 /** The request headers for one repository; the signer reads its secrets once per run. */
 export type RepositorySigner = (repo: string) => Promise<Record<string, string>>;
 
@@ -55,6 +65,7 @@ export async function githubSigner(
   ctx: ConnectorContext<{ token?: string | undefined; app?: GithubApp | undefined }>,
   base: string,
   permissions: GithubPermissions,
+  optional?: OptionalPermissions,
 ): Promise<RepositorySigner> {
   const { config, log } = ctx;
   if (config.token !== undefined) {
@@ -83,14 +94,29 @@ export async function githubSigner(
     return found;
   };
   log.debug('github sign-in', { as: 'app', app: app.id, installation: app.installation ?? 'per owner' });
-  return async (repo) => {
-    const installation = await installationOf(repo);
-    const minted = await fetchJson<{ token: string; expires_at?: string; permissions?: Record<string, string> }>(ctx, `${base}/app/installations/${installation}/access_tokens`, {
+  // Whether to ask for the optional permissions, until an installation refuses them; then never again this run.
+  let withOptional = optional !== undefined;
+  const mint = (installation: number, repo: string, asked: GithubPermissions) =>
+    fetchJson<{ token: string; expires_at?: string; permissions?: Record<string, string> }>(ctx, `${base}/app/installations/${installation}/access_tokens`, {
       method: 'POST',
       headers: { ...jwt, 'content-type': 'application/json' },
-      body: JSON.stringify({ repositories: [repo.split('/')[1]!], permissions }),
+      body: JSON.stringify({ repositories: [repo.split('/')[1]!], permissions: asked }),
     });
-    log.info('github app token minted', { app: app.id, installation, repository: repo, expires: minted.expires_at, permissions: minted.permissions ?? permissions });
+  return async (repo) => {
+    const installation = await installationOf(repo);
+    let asked: GithubPermissions = withOptional ? { ...permissions, ...optional!.permissions } : permissions;
+    let minted;
+    try {
+      minted = await mint(installation, repo, asked);
+    } catch (err) {
+      // GitHub answers 422 when a token asks for a permission the installation was not granted.
+      if (!withOptional || !(err instanceof HttpError) || err.status !== 422) throw err;
+      withOptional = false;
+      log.warn(optional!.refused, { app: app.id, installation, repository: repo, permissions: optional!.permissions });
+      asked = permissions;
+      minted = await mint(installation, repo, asked);
+    }
+    log.info('github app token minted', { app: app.id, installation, repository: repo, expires: minted.expires_at, permissions: minted.permissions ?? asked });
     return { ...API_HEADERS, authorization: `Bearer ${minted.token}` };
   };
 }

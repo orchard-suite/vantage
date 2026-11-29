@@ -78,11 +78,48 @@ export const BatchRelationSchema = z
 /** The most characters of one file's change a batch carries; the rest is cut with a marker. */
 export const PATCH_MAX = 4_000;
 
-/** An item's key as a commit's `Work:` trailer names it, such as SW-12. */
+/** An item's key as a commit names it, in any form, such as SW-12 (VAN-3059). */
 export const WORK_KEY = /^[A-Z][A-Z0-9]{1,11}-\d{1,9}$/;
 
 /** The release that first carried a commit (VAN-3057): its tag, and when its commit landed on the branch. */
 export const ReleaseSchema = z.object({ tag: z.string().min(1).max(200), at: z.string().datetime({ offset: true }) }).strict();
+
+/** A branch that carries a commit (VAN-3059): its name, and when the commit was first seen on it. */
+export const BranchCarrySchema = z.object({ name: z.string().min(1).max(200), at: z.string().datetime({ offset: true }) }).strict();
+
+/** The first deployment to an environment that carries a commit (VAN-3059): the environment, when it finished, and the commit it ran. */
+export const DeployCarrySchema = z.object({ environment: z.string().min(1).max(100), at: z.string().datetime({ offset: true }), revision: z.string().regex(/^[0-9a-f]{7,64}$/) }).strict();
+
+/** One deployment a catalog recorded (VAN-3059): the commit an environment ran, from which repository, and when it finished. */
+export const DeploymentSchema = z
+  .object({
+    id: z.string().min(1).max(300).describe("Stable within the source: the catalog entity's id"),
+    repository: z.string().regex(REPOSITORY, 'host/owner/name'),
+    environment: z.string().min(1).max(100).describe('The environment it ran in, lower case'),
+    sha: z.string().regex(/^[0-9a-f]{40,64}$/).describe('The commit it ran'),
+    at: z.string().datetime({ offset: true }).describe('When it finished'),
+    status: z.enum(['succeeded', 'failed']).default('succeeded').describe('How it ended; only a succeeded deployment is evidence that carries a commit'),
+    url: z.string().url().optional(),
+  })
+  .strict();
+
+/** What the hub serves a code reader so it can find a commit's delivery evidence: branch globs, environments, and their deployments. */
+export const DeliverySchema = z
+  .object({
+    branches: z.array(z.string().min(1).max(200)).max(50).default([]).describe('Globs of the branches a kind names as evidence'),
+    environments: z.array(z.string().min(1).max(100)).max(50).default([]).describe('The environments a kind names as evidence, lower case'),
+    deployments: z
+      .array(z.object({ repository: z.string().regex(REPOSITORY), environment: z.string().min(1).max(100), sha: z.string().regex(/^[0-9a-f]{40,64}$/), at: z.string().datetime({ offset: true }) }).strict())
+      .max(5000)
+      .default([])
+      .describe('Succeeded deployments to those environments of the repositories the connector reads'),
+  })
+  .strict();
+
+const carried = {
+  branches: z.array(BranchCarrySchema).max(20).optional().describe('The branches that carry it, for a commit that names an item: the run\'s own branch, and any the hub names as evidence'),
+  deployed: z.array(DeployCarrySchema).max(20).optional().describe('Per environment the hub names, the first deployment that carries it'),
+};
 
 /** What one commit changed: the files, each with the start of its diff, and the items it names. */
 export const CommitSchema = z
@@ -90,8 +127,10 @@ export const CommitSchema = z
     sha: z.string().regex(/^[0-9a-f]{7,64}$/),
     at: z.string().datetime({ offset: true }).optional().describe('When it landed on the branch'),
     title: z.string().max(500).optional().describe('The first line of its message'),
-    work: z.array(z.string().regex(WORK_KEY)).max(50).optional().describe('The items its Work trailers name, by key; the hub links the commit to each as proof'),
+    work: z.array(z.string().regex(WORK_KEY)).max(50).optional().describe('The item keys it names in any form (VAN-3059): its message, its pull or merge request, and that request\'s branch; the hub links the commit to the item of each known kind as proof'),
+    closes: z.array(z.string().regex(WORK_KEY)).max(50).optional().describe('The keys among work it says are done: a closing word, or #done'),
     release: ReleaseSchema.optional().describe('The first release that carries it, read for a commit that names an item'),
+    ...carried,
     files: z.array(z.object({ path: z.string().min(1), patch: z.string().max(PATCH_MAX + 100).optional() }).strict()).max(300),
   })
   .strict();
@@ -104,6 +143,7 @@ export const CheckedSchema = z
     at: z.string().datetime({ offset: true }).optional().describe('When it landed, as the forge reports it'),
     refused: z.string().max(300).optional(),
     release: ReleaseSchema.optional().describe('The first release that carries it'),
+    ...carried,
   })
   .strict();
 
@@ -127,6 +167,7 @@ export const BatchSchema = z
     relations: z.array(BatchRelationSchema).default([]),
     items: z.array(BatchItemSchema).optional().describe('Open items that point at entities by key or by fact, for sources that track work rather than things'),
     changes: z.array(ChangesSchema).optional().describe('Recent history of repositories, for sources that read code; the hub keeps the latest per repository'),
+    deployments: z.array(DeploymentSchema).max(2000).optional().describe('Deployments a catalog recorded, for a source that reads one (VAN-3059); the hub keeps them per source'),
   })
   .strict();
 
@@ -139,6 +180,10 @@ export type BatchItem = z.output<typeof BatchItemSchema>;
 export type Batch = z.output<typeof BatchSchema>;
 export type Changes = z.output<typeof ChangesSchema>;
 export type CheckedCommit = z.output<typeof CheckedSchema>;
+export type Deployment = z.output<typeof DeploymentSchema>;
+export type Delivery = z.output<typeof DeliverySchema>;
+export type BranchCarry = z.output<typeof BranchCarrySchema>;
+export type DeployCarry = z.output<typeof DeployCarrySchema>;
 export type BatchInput = z.input<typeof BatchSchema>;
 export type RelationKind = (typeof RELATION_KINDS)[number];
 
@@ -178,14 +223,16 @@ export function mergeBatches(batches: readonly Batch[], observed: string): Batch
   const relations = new Map<string, BatchRelation>();
   const items = new Map<string, BatchItem>();
   const changes = new Map<string, Changes>();
+  const deployments = new Map<string, Deployment>();
   for (const b of batches) {
+    for (const d of b.deployments ?? []) deployments.set(d.id, d);
     for (const c of b.changes ?? []) changes.set(c.repository, c);
     if (b.source !== first.source) throw new Error(`mergeBatches: sources differ (${first.source}, ${b.source})`);
     for (const e of b.entities) entities.set(e.id, e);
     for (const r of b.relations) relations.set(relationKey(b.source, r), r);
     for (const i of b.items ?? []) items.set(batchItemKey(b.source, i), i);
   }
-  return { source: first.source, observed, entities: [...entities.values()], relations: [...relations.values()], ...(items.size ? { items: [...items.values()] } : {}), ...(changes.size ? { changes: [...changes.values()] } : {}) };
+  return { source: first.source, observed, entities: [...entities.values()], relations: [...relations.values()], ...(items.size ? { items: [...items.values()] } : {}), ...(changes.size ? { changes: [...changes.values()] } : {}), ...(deployments.size ? { deployments: [...deployments.values()] } : {}) };
 }
 
 /** The most bytes a runner sends in one push; the hub refuses a body over 20 MB, and this leaves it room. */

@@ -1,14 +1,16 @@
 /**
  * Reads the recent history of repositories on one branch, from GitHub or
  * GitLab: each commit, when it landed, the files it changed with the start
- * of each diff, and the items its `Work:` trailers name (VAN-3026). It
+ * of each diff, and the items it names in any common form, in its message,
+ * its pull or merge request, and that request's branch (VAN-3059). It
  * reports no entities; the hub keeps the history per repository, reads
  * which boxes and page sections a commit may have made stale against the
  * evidence a document records, and links each commit to the items it
  * names as proof. A commit never changes, so each is read once and kept
  * between runs. For a commit that names an item, the run also finds the
- * first release that carries it (`./releases.ts`, VAN-3057), and keeps it
- * once found. Each repository's history is bounded in size (`./bound.ts`),
+ * first release that carries it (`./releases.ts`, VAN-3057), and the
+ * branches and deployments the hub serves that carry it (`./evidence.ts`,
+ * VAN-3059), and keeps each once found. Each repository's history is bounded in size (`./bound.ts`),
  * in the batch and in what is kept.
  *
  * Each forge signs in its own way: GitHub with a token or as a GitHub App
@@ -16,22 +18,23 @@
  */
 import { z } from 'zod';
 import type { Batch, Changes, CheckedCommit } from '../../batch.ts';
-import { PATCH_MAX } from '../../batch.ts';
+import { DeliverySchema, PATCH_MAX } from '../../batch.ts';
 import { HttpError, type Connector, type ConnectorContext } from '../../connector.ts';
 import { githubSignIn, ONE_SIGN_IN, oneSignIn } from '../github/app.ts';
 import type { Forge, ForgeCommit, RepositoryReader } from './forge.ts';
 import { githubForge, repositoryHost } from './github.ts';
 import { gitlabForge, gitlabHost } from './gitlab.ts';
-import { workTrailers } from './trailers.ts';
+import { namedKeys } from './keys.ts';
 import { boundHistory } from './bound.ts';
 import { firstRelease, releasesOn, type Release } from './releases.ts';
+import { evidenceBranches, evidenceOf, EVIDENCE_CALLS, type Budget } from './evidence.ts';
 
 /** The most tags a run reads for releases. */
 const TAGS_MAX = 1000;
 
 export { GIT_PERMISSIONS, repositoryHost } from './github.ts';
 export { gitlabHost } from './gitlab.ts';
-export { workTrailers } from './trailers.ts';
+export { namedKeys } from './keys.ts';
 
 export const FORGES = ['github', 'gitlab'] as const;
 export type ForgeName = (typeof FORGES)[number];
@@ -57,6 +60,7 @@ export const GitConfigSchema = z
       .max(200)
       .optional()
       .describe('Commits people named as proof, as host/owner/name@sha; the hub adds them (VAN-3037), and the run reports each as checked'),
+    delivery: DeliverySchema.optional().describe('What delivery evidence is read against (VAN-3059); the hub serves it from the kinds and the catalog\'s deployments'),
   })
   .strict()
   .refine(oneSignIn, ONE_SIGN_IN)
@@ -65,8 +69,11 @@ export const GitConfigSchema = z
 
 export type GitConfig = z.output<typeof GitConfigSchema>;
 
-/** A commit as the connector keeps it: `work` is always set, so a commit kept before trailers were read is read again once. */
-type KeptCommit = Changes['commits'][number] & { work: string[] };
+/** How kept commits are read: a commit kept by an older reader is read again once. */
+const READ = 2;
+
+/** A commit as the connector keeps it: `work` is always set, and `read` says which reader read it. */
+type KeptCommit = Changes['commits'][number] & { work: string[]; read: number };
 
 function cut(patch: string | undefined): string | undefined {
   if (patch === undefined) return undefined;
@@ -76,7 +83,7 @@ function cut(patch: string | undefined): string | undefined {
 function keptCommit(v: unknown): KeptCommit | undefined {
   if (!v || typeof v !== 'object') return undefined;
   const c = v as Partial<KeptCommit>;
-  return typeof c.sha === 'string' && Array.isArray(c.files) && Array.isArray(c.work) ? (c as KeptCommit) : undefined;
+  return typeof c.sha === 'string' && Array.isArray(c.files) && Array.isArray(c.work) && c.read === READ ? (c as KeptCommit) : undefined;
 }
 
 const GLOB = /[*?[{]/;
@@ -102,7 +109,7 @@ function forgeOf(ctx: ConnectorContext<GitConfig>): Promise<Forge> {
 export const gitHost = (config: Pick<GitConfig, 'url' | 'forge'>): string => (config.forge === 'gitlab' ? gitlabHost(baseOf(config)) : repositoryHost(baseOf(config)));
 
 /** One commit a person named, checked: the forge has it, and the branch holds it (VAN-3037). */
-async function checkCommit(reader: RepositoryReader, repository: string, branch: string, sha: string, now: Date, releases: readonly Release[], fromOf: (sha: string) => number): Promise<CheckedCommit> {
+async function checkCommit(reader: RepositoryReader, repository: string, branch: string, sha: string, now: Date, releases: readonly Release[], fromOf: (sha: string) => number, evidence: Omit<Parameters<typeof evidenceOf>[2], 'repository' | 'branch'>): Promise<CheckedCommit> {
   let d: ForgeCommit;
   try {
     d = await reader.commit(sha);
@@ -112,7 +119,9 @@ async function checkCommit(reader: RepositoryReader, repository: string, branch:
   }
   if (!(await reader.contains(branch, d.sha))) return { sha, refused: `commit ${sha.slice(0, 8)} is not on ${branch}, the branch ${repository} lands on` };
   const release = await firstRelease(reader, releases, d.sha, Math.max(0, fromOf(d.sha)));
-  return { sha, full: d.sha, at: new Date(d.at ?? now).toISOString(), ...(release ? { release } : {}) };
+  const at = new Date(d.at ?? now).toISOString();
+  const carried = await evidenceOf(reader, { sha: d.sha, at }, { ...evidence, repository, branch });
+  return { sha, full: d.sha, at, ...(release ? { release } : {}), ...carried };
 }
 
 export const gitConnector: Connector<GitConfig> = {
@@ -120,6 +129,7 @@ export const gitConnector: Connector<GitConfig> = {
   configSchema: GitConfigSchema,
   readsRepository: (config, repository) => config.repositories.some((r) => `${gitHost(config)}/${r}` === repository),
   checkCommits: (config, commits) => ({ ...config, check: [...new Set([...(config.check ?? []), ...commits])].slice(0, 200) }),
+  withDelivery: (config, delivery) => ({ ...config, delivery: { ...delivery, deployments: delivery.deployments.filter((d) => config.repositories.some((r) => `${gitHost(config)}/${r}` === d.repository)) } }),
   async *discover(ctx: ConnectorContext<GitConfig>): AsyncIterable<Batch> {
     const { config, log } = ctx;
     const forge = await forgeOf(ctx);
@@ -137,9 +147,8 @@ export const gitConnector: Connector<GitConfig> = {
         const fresh = !c;
         if (!c) {
           const d = await reader.commit(sha);
-          const trailers = workTrailers(d.message);
-          if (trailers.bad.length) log.warn('git work trailer is not an item key', { repository: repo, sha: d.sha, values: trailers.bad });
-          c = { sha: d.sha, ...(d.at ? { at: new Date(d.at).toISOString() } : {}), title: d.message.split('\n')[0]!.slice(0, 500), files: d.files.slice(0, 300).map((f) => ({ path: f.path, ...(cut(f.patch) !== undefined ? { patch: cut(f.patch)! } : {}) })), work: trailers.keys.slice(0, 50) };
+          const named = namedKeys({ message: d.message, pulls: await reader.pulls(d.sha) });
+          c = { sha: d.sha, ...(d.at ? { at: new Date(d.at).toISOString() } : {}), title: d.message.split('\n')[0]!.slice(0, 500), files: d.files.slice(0, 300).map((f) => ({ path: f.path, ...(cut(f.patch) !== undefined ? { patch: cut(f.patch)! } : {}) })), work: named.work, ...(named.closes.length ? { closes: named.closes } : {}), read: READ };
           read++;
         }
         if (c.work.length) named++;
@@ -160,7 +169,23 @@ export const gitConnector: Connector<GitConfig> = {
         s.commit = { ...s.commit, release };
         shipped.add(s.key);
       }
-      const bounded = boundHistory(seen.map(({ commit: { work, ...rest } }) => ({ ...rest, ...(work.length ? { work } : {}), files: rest.files.filter((f) => watches(config.paths, f.path)) })));
+      // The branches and deployments that carry each commit that names an item (VAN-3059), each kept once found.
+      const repository = `${forge.host}/${repo}`;
+      const others = config.delivery?.branches.length ? evidenceBranches(await reader.branches(1000), config.delivery.branches, branch) : [];
+      const budget: Budget = { left: EVIDENCE_CALLS };
+      const evidence = { others, delivery: config.delivery, observed: ctx.now().toISOString(), budget };
+      let carriedNew = 0;
+      for (const s of seen) {
+        if (!s.commit.work.length) continue;
+        const carried = await evidenceOf(reader, s.commit, { ...evidence, repository, branch });
+        const before = JSON.stringify([s.commit.branches ?? [], s.commit.deployed ?? []]);
+        if (JSON.stringify([carried.branches ?? [], carried.deployed ?? []]) === before) continue;
+        s.commit = { ...s.commit, ...carried };
+        shipped.add(s.key);
+        carriedNew++;
+      }
+      if (budget.left <= 0) log.warn('git delivery evidence cut short', { repository: repo, calls: EVIDENCE_CALLS });
+      const bounded = boundHistory(seen.map(({ commit: { work, read: _read, ...rest } }) => ({ ...rest, ...(work.length ? { work } : {}), files: rest.files.filter((f) => watches(config.paths, f.path)) })));
       const commits = bounded.commits;
       // What is kept is bounded the same way: diffs only of watched files in the history's newest commits.
       const withDiff = new Set(commits.flatMap((c) => c.files.filter((f) => f.patch !== undefined).map((f) => `${c.sha}:${f.path}`)));
@@ -168,14 +193,13 @@ export const gitConnector: Connector<GitConfig> = {
         const next: KeptCommit = { ...commit, files: commit.files.map((f) => (f.patch === undefined || withDiff.has(`${commit.sha}:${f.path}`) ? f : { path: f.path })) };
         if (fresh || shipped.has(key) || next.files.some((f, i) => f.patch !== commit.files[i]!.patch)) ctx.kept?.set(key, next);
       }
-      const repository = `${forge.host}/${repo}`;
       const checked: CheckedCommit[] = [];
       for (const c of config.check ?? []) {
         const at = c.lastIndexOf('@');
-        if (c.slice(0, at) === repository) checked.push(await checkCommit(reader, repository, branch, c.slice(at + 1), ctx.now(), releases, fromOf));
+        if (c.slice(0, at) === repository) checked.push(await checkCommit(reader, repository, branch, c.slice(at + 1), ctx.now(), releases, fromOf, evidence));
       }
       const head = commits[commits.length - 1]?.sha;
-      log.info('git history read', { forge: config.forge, repository: repo, branch, commits: commits.length, read, naming: named, checked: checked.length, releases: releases.length, shipped: shipped.size, dropped: bounded.dropped, diffsCut: bounded.cut });
+      log.info('git history read', { forge: config.forge, repository: repo, branch, commits: commits.length, read, naming: named, checked: checked.length, releases: releases.length, shipped: shipped.size, carried: carriedNew, dropped: bounded.dropped, diffsCut: bounded.cut });
       if (head === undefined) continue;
       yield { source: 'git', observed: ctx.now().toISOString(), partial: true, entities: [], relations: [], changes: [{ repository, branch, head, commits, ...(checked.length ? { checked } : {}) }] };
     }

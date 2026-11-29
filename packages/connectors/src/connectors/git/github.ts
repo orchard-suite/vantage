@@ -1,9 +1,10 @@
 /**
  * The git connector's reads from GitHub or a GitHub Enterprise server. It
  * signs in with a token or as a GitHub App (`../github/app.ts`); an app's
- * token asks only for contents and metadata.
+ * token asks for contents, metadata, and pull requests, and for contents
+ * and metadata alone where the installation has not granted pull requests.
  */
-import { fetchJson, type ConnectorContext } from '../../connector.ts';
+import { fetchJson, HttpError, type ConnectorContext } from '../../connector.ts';
 import { githubSigner, type GithubApp, type GithubPermissions } from '../github/app.ts';
 import { listed, type Forge } from './forge.ts';
 
@@ -16,6 +17,9 @@ interface CommitDetail {
 /** What reading commits and their diffs needs, and nothing more. */
 export const GIT_PERMISSIONS: GithubPermissions = { contents: 'read', metadata: 'read' };
 
+/** Reading the pull request that brought a commit in (VAN-3059): asked for, and done without where an installation has not granted it. */
+export const GIT_PULL_PERMISSIONS = { permissions: { pull_requests: 'read' }, refused: 'git pull requests not granted' } as const;
+
 /** The host a repository is named under: github.com for the public API, the server's own host for Enterprise. */
 export function repositoryHost(apiUrl: string): string {
   const u = new URL(apiUrl);
@@ -23,7 +27,7 @@ export function repositoryHost(apiUrl: string): string {
 }
 
 export async function githubForge(ctx: ConnectorContext<{ token?: string | undefined; app?: GithubApp | undefined }>, base: string): Promise<Forge> {
-  const signer = await githubSigner(ctx, base, GIT_PERMISSIONS);
+  const signer = await githubSigner(ctx, base, GIT_PERMISSIONS, GIT_PULL_PERMISSIONS);
   return {
     host: repositoryHost(base),
     async repository(repo) {
@@ -37,6 +41,18 @@ export async function githubForge(ctx: ConnectorContext<{ token?: string | undef
         contains: async (branch, sha) => holds(branch, sha),
         tags: async (max) => (await listed(max, (n, per) => get<{ name: string; commit: { sha: string } }[]>(`/tags?per_page=${per}&page=${n}`))).map((t) => ({ name: t.name, sha: t.commit.sha })),
         carries: async (tag, sha) => holds(tag, sha),
+        isAncestor: async (sha, of) => holds(of, sha),
+        branches: async (max) => (await listed(max, (n, per) => get<{ name: string }[]>(`/branches?per_page=${per}&page=${n}`))).map((b) => b.name),
+        async pulls(sha) {
+          try {
+            const rows = await get<{ title: string; body: string | null; head: { ref: string } }[]>(`/commits/${sha}/pulls?per_page=10`);
+            return rows.map((r) => ({ title: r.title, body: r.body ?? '', branch: r.head.ref }));
+          } catch (err) {
+            // An app token without pull request read, or a forge that hides them: the commit's own message still names its items.
+            if (err instanceof HttpError && (err.status === 403 || err.status === 404)) return [];
+            throw err;
+          }
+        },
         async commit(sha) {
           const d = await get<CommitDetail>(`/commits/${sha}`);
           const at = d.commit.committer?.date;

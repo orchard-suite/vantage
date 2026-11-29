@@ -16,7 +16,9 @@
  * one program reads that program alone. Firing alerts the hub matched to an
  * entity arrive as that entity's open items. A box links to its entity's
  * page on the address the hub names for people (`/v1/whoami`), not on the
- * machine address the connector reads.
+ * machine address the connector reads. With `deployments` set, it also
+ * reads the catalog's deployments, for the hub's delivery evidence
+ * (`deployments.ts`, VAN-3059).
  */
 import { z } from 'zod';
 import type { ItemSeverity } from '@vantage/model';
@@ -26,6 +28,7 @@ import { fetchJson, fetchJsonTagged, HttpError, type Connector, type ConnectorCo
 import { displayOf, valueText, type OrreryBlueprintDef, type OrreryFieldDef } from './display.ts';
 import { foldEdges, OrreryEdgeSchema, type OrreryEdge } from './edges.ts';
 import { orreryEntityId, visibleRefs, type OrreryEntity, type OrreryRef } from './entity.ts';
+import { OrreryDeploymentsSchema, readDeployments } from './deployments.ts';
 
 export { orreryEntityId } from './entity.ts';
 
@@ -53,6 +56,7 @@ export const OrreryConfigSchema = z
       .record(z.string(), OrreryEdgeSchema)
       .default({})
       .describe('Blueprint id to how its records become arrows instead of boxes, such as { sw_connection: { from: [app], to: [to_database], label: kind } }; its facts are the fields the arrow description lists'),
+    deployments: OrreryDeploymentsSchema.optional().describe('Read the catalog\'s succeeded deployments too, as delivery evidence for the hub (VAN-3059)'),
   })
   .strict();
 
@@ -246,6 +250,10 @@ export const orreryConnector: Connector<OrreryConfig> = {
       log.info('orrery blueprints listed', { count: blueprints.length });
     }
     const web = await webBase(ctx, base, headers);
+    if (config.deployments) {
+      const deployments = await readDeployments(ctx, base, headers, web, config.deployments);
+      yield { source: 'orrery', observed: ctx.now().toISOString(), partial: true, entities: [], relations: [], deployments };
+    }
     const alerts = config.alerts ? await alertsByEntity(ctx, base, web, headers) : new Map<string, OpenItem[]>();
     for (const blueprint of blueprints) {
       const entities: BatchEntity[] = [];

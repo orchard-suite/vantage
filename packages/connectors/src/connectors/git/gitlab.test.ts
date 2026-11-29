@@ -8,7 +8,7 @@ const dir = `${import.meta.dir}/fixtures`;
 const project = 'projects/acme%2Fplatform%2Frelay';
 
 function api(base = 'https://gitlab.com/api/v4') {
-  return fixtureFetch(dir, [{ match: 'repository/tags?per_page', json: [] },
+  return fixtureFetch(dir, [{ match: '/merge_requests', json: [] }, { match: 'repository/tags?per_page', json: [] },
     { match: `${base}/${project}/repository/commits?ref_name=main`, file: 'gitlab-commits.json' },
     { match: /commits\/a1a1[0-9a-f]+\/diff/, file: 'gitlab-diff-a1.json' },
     { match: /commits\/b2b2[0-9a-f]+\/diff/, file: 'gitlab-diff-b2.json' },
@@ -37,17 +37,19 @@ describe('git connector on GitLab', () => {
       project,
       `${project}/repository/commits?ref_name=main&per_page=100&page=1`,
       `${project}/repository/commits/a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1/diff?per_page=100&page=1`,
+      `${project}/repository/commits/a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1/merge_requests`,
       `${project}/repository/commits/b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2/diff?per_page=100&page=1`,
+      `${project}/repository/commits/b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2/merge_requests`,
       `${project}/repository/commits/c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3/diff?per_page=100&page=1`,
+      `${project}/repository/commits/c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3/merge_requests`,
       `${project}/repository/tags?per_page=100&page=1`,
     ]);
   });
 
-  test('a value in a Work trailer that is no item key is logged, never guessed', async () => {
+  test('a value in a Work trailer that is no item key names nothing, and the keys beside it still count', async () => {
     const config = GitConfigSchema.parse({ forge: 'gitlab', token: 'T', repositories: ['acme/platform/relay'] });
-    const ctx = testContext(config, api().fetch, { T: 'glpat' });
-    await drain(gitConnector.discover(ctx));
-    expect(ctx.log.records.some((e) => e.message === 'git work trailer is not an item key' && JSON.stringify(e.fields).includes('someday'))).toBe(true);
+    const [batch] = await drain(gitConnector.discover(testContext(config, api().fetch, { T: 'glpat' })));
+    expect(batch!.changes![0]!.commits.flatMap((c) => c.work ?? [])).toEqual(['SW-12', 'PLAN-3']);
   });
 
   test('a self-hosted server is read at its own API and names its projects under its own host; a kept commit is not read again', async () => {
@@ -65,7 +67,7 @@ describe('git connector on GitLab', () => {
   test('3037: a named commit is checked against the branches that hold it; one only on another branch is refused', async () => {
     const c3 = 'c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3';
     const a1 = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1';
-    const f = fixtureFetch(dir, [{ match: 'repository/tags?per_page', json: [] },
+    const f = fixtureFetch(dir, [{ match: '/merge_requests', json: [] }, { match: 'repository/tags?per_page', json: [] },
       { match: /commits\/c3c3[0-9a-f]+\/refs\?type=branch/, file: 'gitlab-refs-c3.json' },
       { match: /commits\/a1a1[0-9a-f]+\/refs\?type=branch/, file: 'gitlab-refs-a1.json' },
       { match: `https://gitlab.com/api/v4/${project}/repository/commits?ref_name=main`, file: 'gitlab-commits.json' },
@@ -78,7 +80,7 @@ describe('git connector on GitLab', () => {
     expect(gitConnector.readsRepository!(config, 'gitlab.com/acme/platform/relay')).toBe(true);
     const [batch] = await drain(gitConnector.discover(testContext(config, f.fetch)));
     expect(batch!.changes![0]!.checked).toEqual([
-      { sha: c3, full: c3, at: '2026-11-03T10:00:00.000Z' },
+      { sha: c3, full: c3, at: '2026-11-03T10:00:00.000Z', branches: [{ name: 'main', at: '2026-11-03T10:00:00.000Z' }] },
       { sha: a1, refused: 'commit a1a1a1a1 is not on main, the branch gitlab.com/acme/platform/relay lands on' },
     ]);
     expect(f.calls.some((c) => c.url.endsWith(`${project}/repository/commits/${c3}/refs?type=branch&per_page=100&page=1`))).toBe(true);
