@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.36.0](https://github.com/orchard-suite/vantage/compare/v4.35.2...v4.36.0) (2026-11-29)
+
+### Features
+
+* **vantage:** ship released work, weigh its size ([e13013c](https://github.com/orchard-suite/vantage/commit/e13013c84032ba049b8d293cb4d825e8a51cc91b))
+
+### Bug Fixes
+
+* **vantage:** patch many items past a moved forecast ([ac6f7a3](https://github.com/orchard-suite/vantage/commit/ac6f7a373f8ed492f02884cbb46c272ece916622))
+
 ## [4.35.2](https://github.com/orchard-suite/vantage/compare/v4.35.1...v4.35.2) (2026-11-29)
 
 ### Bug Fixes
