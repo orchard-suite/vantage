@@ -16,6 +16,8 @@ import { programFacts } from './facts.ts';
 import { healthOf, worstFirst, type ProgramRow } from './rollup.ts';
 import { programCard, programPart, PROGRAM_PARTS, type ProgramPart, type ProgramView } from './card.ts';
 import { readSince, sinceLine } from './since.ts';
+import { keysIn } from '@vantage/model';
+import { linkKeys, linksFor } from '../text/links.ts';
 
 /** Where a program is read. */
 export const PROGRAM = 'program';
@@ -42,7 +44,7 @@ export async function programView(ctx: AppContext, p: Principal, id: string, now
 /** The card as a thing's text, with a version a held read compares. */
 export async function programThing(ctx: AppContext, p: Principal, id: string): Promise<{ address: string; version: string; text: string; link: string }> {
   const v = await programView(ctx, p, id);
-  const text = programCard(v);
+  const text = programCard(v, undefined, await linker(ctx, p, programCard(v, Number.POSITIVE_INFINITY)));
   return { address: `${PROGRAM}/${id}`, version: (await sha256(text)).slice(0, 12), text, link: v.link };
 }
 
@@ -55,5 +57,12 @@ export async function programPartText(ctx: AppContext, p: Principal, id: string,
     if (!(await scopesState(ctx, p)).scopes.some((s) => s.id === id)) throw new HttpError(404, `no scope ${id}; vantage_outline scopes lists them`);
     return readSince(ctx, p, id);
   }
-  return programPart(await programView(ctx, p, id), part);
+  const v = await programView(ctx, p, id);
+  return programPart(v, part, await linker(ctx, p, programPart(v, part)));
+}
+
+/** What links each item and record a program's text names, once, for this reader (VAN-0005). */
+async function linker(ctx: AppContext, p: Principal, text: string): Promise<(text: string) => string> {
+  const links = await linksFor(ctx, p, keysIn(text));
+  return (t) => linkKeys(t, links);
 }

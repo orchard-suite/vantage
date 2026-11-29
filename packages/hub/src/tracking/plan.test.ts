@@ -106,7 +106,7 @@ describe('items keep an order inside a horizon', () => {
     await put(t.ctx, p, { kind: 'RM', title: 'One', labels: { horizon: 'now' } }, 'r1');
     await put(t.ctx, p, { kind: 'RM', title: 'Two', labels: { horizon: 'now' } }, 'r2');
     const hub = await agent(t, me.headers);
-    expect(await hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'RM-1', place: 'first' }] } })).toBe('saved RM-1 (placed first in now)');
+    expect(await hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'RM-1', place: 'first' }] } })).toBe('saved RM-1 (placed first in now) http://hub.test/w/author/work/RM-1');
     expect(await hub.call('vantage_read', { addresses: ['RM-1#history'] })).toContain(': placed');
     const http = await t.json('/api/v1/items', { method: 'PUT', headers: { ...me.headers, 'idempotency-key': 'h1' }, body: JSON.stringify({ item: 'RM-2', place: { before: 'RM-1' } }) });
     expect(http.body['line']).toBe('saved RM-2 (placed before RM-1)');

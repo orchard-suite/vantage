@@ -68,10 +68,12 @@ function positionOf(value: unknown): Position | null {
   return r.data;
 }
 
-export function recordText(d: Decision): string {
+/** A record's text; with `url`, its page on the hub (VAN-0005), which a write ignores. */
+export function recordText(d: Decision, url?: string): string {
   const header: Record<string, unknown> = {
     record: d.ref,
     id: d.machineRef,
+    ...(url ? { url } : {}),
     title: d.title,
     status: d.status,
     category: d.category,

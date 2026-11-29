@@ -24,7 +24,7 @@ describe('a program moves into a workspace of its own', () => {
     expect(await call('vantage_registries', { action: 'create', workspace: home, prefix: 'SHOP', name: 'Shop' })).toContain('created SHOP');
     expect(await call('vantage_write', { writes: [{ address: 'SHOP', text: RECORD }] })).toContain('SHOP-2001');
 
-    expect(await call('vantage_move', { address: `${home}/shop-roadmap`, to: 'shop' })).toBe(`moved ${home}/shop-roadmap to shop/shop-roadmap; ${home}/shop-roadmap now sends people and tools there\nkind PLAN and its 1 items went with it`);
+    expect(await call('vantage_move', { address: `${home}/shop-roadmap`, to: 'shop' })).toBe(`moved ${home}/shop-roadmap to shop/shop-roadmap; ${home}/shop-roadmap now sends people and tools there. http://hub.test/w/shop/shop-roadmap\nkind PLAN and its 1 items went with it`);
     const shop = (await t.ctx.db.query<{ id: string }>("select id from workspaces where slug = 'shop'"))[0]!.id;
     expect((await t.ctx.db.query<{ workspace_id: string }>("select workspace_id from item_kinds where prefix = 'PLAN'"))[0]!.workspace_id).toBe(shop);
     expect((await t.ctx.db.query<{ workspace_id: string }>("select workspace_id from items where key = 'PLAN-1'"))[0]!.workspace_id).toBe(shop);
@@ -58,12 +58,12 @@ describe('a program moves into a workspace of its own', () => {
     expect(await call('vantage_move', { address: `${home}/shop-roadmap` })).toContain('name the workspace it goes to (to), a new slug (slug), or both');
     expect(await call('vantage_move', { address: `${home}/shop-roadmap`, slug: 'Shop Plan' })).toContain('Shop Plan is not a slug');
 
-    expect(await call('vantage_move', { address: `${home}/shop-roadmap`, slug: 'shop-plan' })).toBe(`renamed ${home}/shop-roadmap to ${home}/shop-plan; ${home}/shop-roadmap now sends people and tools there`);
+    expect(await call('vantage_move', { address: `${home}/shop-roadmap`, slug: 'shop-plan' })).toBe(`renamed ${home}/shop-roadmap to ${home}/shop-plan; ${home}/shop-roadmap now sends people and tools there. http://hub.test/w/${home}/shop-plan`);
     expect(await call('vantage_read', { addresses: [`${home}/shop-roadmap`] })).toContain(`moved to ${home}/shop-plan`);
-    expect(await call('vantage_move', { address: `${home}/shop-plan`, slug: 'shop-roadmap' })).toBe(`renamed ${home}/shop-plan to ${home}/shop-roadmap; ${home}/shop-plan now sends people and tools there`);
+    expect(await call('vantage_move', { address: `${home}/shop-plan`, slug: 'shop-roadmap' })).toBe(`renamed ${home}/shop-plan to ${home}/shop-roadmap; ${home}/shop-plan now sends people and tools there. http://hub.test/w/${home}/shop-roadmap`);
     expect(await call('vantage_read', { addresses: [`${home}/shop-roadmap`] })).toContain('Shop roadmap');
 
-    expect(await call('vantage_move', { address: `${home}/shop-roadmap`, to: 'shop', slug: 'roadmap' })).toBe(`moved ${home}/shop-roadmap to shop/roadmap; ${home}/shop-roadmap now sends people and tools there\nkind PLAN and its 0 items went with it`);
+    expect(await call('vantage_move', { address: `${home}/shop-roadmap`, to: 'shop', slug: 'roadmap' })).toBe(`moved ${home}/shop-roadmap to shop/roadmap; ${home}/shop-roadmap now sends people and tools there. http://hub.test/w/shop/roadmap\nkind PLAN and its 0 items went with it`);
     expect(await call('vantage_read', { addresses: [`${home}/shop-plan`] })).toContain('moved to shop/roadmap');
     const page = await t.app.request(`/w/${home}/shop-roadmap`, { headers: me.headers });
     expect(page.headers.get('location')).toBe('/w/shop/roadmap');

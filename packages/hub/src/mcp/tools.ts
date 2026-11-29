@@ -30,6 +30,7 @@ import { WORKSPACE_ICONS, type IconFormat } from '@vantage/mcp';
 import { clockOf } from '../day.ts';
 import { publishStyle, styleAddress, styleEditions, styleImpact } from '../documents/styles.ts';
 import { writeDeckFrom } from '../documents/deck-from.ts';
+import { documentLink } from '../text/links.ts';
 
 
 interface Ref {
@@ -92,7 +93,7 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
       if (moved.workspace_id === d.workspace_id && moved.slug === d.slug) return text(`${from} is already there`);
       const across = target.id !== d.workspace_id;
       const items = kind && across ? Number((await ctx.db.query<{ n: number }>('select count(*)::int as n from items where kind_id = $1', [kind.id]))[0]!.n) : 0;
-      return text([`${across ? 'moved' : 'renamed'} ${from} to ${target.slug}/${moved.slug}; ${from} now sends people and tools there`, ...(kind && across ? [`kind ${kind.prefix} and its ${items} items went with it`] : [])].join('\n'));
+      return text([`${across ? 'moved' : 'renamed'} ${from} to ${target.slug}/${moved.slug}; ${from} now sends people and tools there. ${documentLink(ctx, target.slug, moved.slug)}`, ...(kind && across ? [`kind ${kind.prefix} and its ${items} items went with it`] : [])].join('\n'));
     }),
   );
 

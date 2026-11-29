@@ -204,8 +204,8 @@ see `vantage-program`.
 ## 8. Report
 
 What changed, level by level: made, changed, linked, left alone, and what
-still needs the person. Give the board's link,
-`<hub>/w/<workspace>?tab=work&kind=<KIND>`, as `[Name](url)`. Say plainly
+still needs the person. Give the board's link, the `board:` line of the
+kind's outline. Say plainly
 whether running the skill again would change anything.
 
 ## Gaps

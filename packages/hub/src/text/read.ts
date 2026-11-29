@@ -2,6 +2,7 @@
  * Read: the text of one or many addresses or parts, inside one size limit.
  * Past the limit the answer stops at a line and names the call that reads
  * on. A thing whose version the caller already holds answers one line.
+ * Every thing with a page on the hub names its URL once (VAN-0005).
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -63,7 +64,9 @@ export async function read(ctx: AppContext, p: Principal, addresses: readonly st
       if (taken === 0) taken = 1;
       const from = piece.range?.from ?? 1;
       const span = piece.range ? `  lines ${from}-${from + taken - 1} of ${piece.total}` : '';
-      out.push(`=== ${thing.address}${part ? `#${part}` : ''}  version ${thing.version}${span} ===\n${body}`);
+      // The thing's page on the hub, once: in the header unless the text already names it (VAN-0005).
+      const url = thing.link && !body.includes(thing.link) ? `  url ${thing.link}` : '';
+      out.push(`=== ${thing.address}${part ? `#${part}` : ''}  version ${thing.version}${span}${url} ===\n${body}`);
       room -= body.length;
       if (taken < lines.length) {
         const next = piece.range ? `${thing.address}#L${from + taken}-${piece.range.to}` : raw;

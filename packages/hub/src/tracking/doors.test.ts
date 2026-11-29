@@ -41,7 +41,7 @@ describe('items through the doors', () => {
     expect(card).toContain('state: open (Open, not started');
     expect(card).toContain('start → doing');
     expect(card).toContain('The price list answers from the cache.');
-    expect(await hub.call('vantage_patch', { edits: [{ address: 'SW-1', old: 'answers from the cache', new: 'answers from the cache in under 50 ms' }] })).toBe('saved SW-1 (body)');
+    expect(await hub.call('vantage_patch', { edits: [{ address: 'SW-1', old: 'answers from the cache', new: 'answers from the cache in under 50 ms' }] })).toBe('saved SW-1 (body) http://hub.test/w/author/work/SW-1');
     const refused = (await hub.attempt('vantage_patch', { edits: [{ address: 'SW-1', old: 'state: open (Open', new: 'state: done (Open' }] })).text;
     expect(refused).toContain('a state changes by a move');
     const outline = await hub.call('vantage_outline', { address: 'SW' });
@@ -55,7 +55,7 @@ describe('items through the doors', () => {
     const { hub } = await seeded();
     await hub.call('vantage_write', { writes: [{ address: 'SW', text: ITEM }] });
     const r = await hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'SW-1', move: 'doing' }, { item: 'SW-1', hold: 'me' }, { item: 'SW-1', move: 'done' }, { item: 'SW-1', note: 'Cached behind the API.' }] } });
-    expect(r.split('\n')).toEqual(['SW-1 moved open → doing (start)', 'SW-1 is held by you', 'SW-1 moved doing → done (finish)', 'noted on SW-1']);
+    expect(r.split('\n')).toEqual(['SW-1 moved open → doing (start) http://hub.test/w/author/work/SW-1', 'SW-1 is held by you', 'SW-1 moved doing → done (finish)', 'noted on SW-1']);
     const refusal = (await hub.attempt('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'SW-1', move: 'review' }] } })).text;
     expect(refusal).toContain('draws no move from done to review');
     expect(refusal).toContain('reopen → doing (needs note)');

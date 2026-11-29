@@ -26,7 +26,7 @@ export const BUDGET = {
     coreTools: 7_500,
     /** The same on a laptop, where the bridge adds paths, checkout, and sync. Measured 9,153. */
     laptopTools: 9_500,
-    /** The connect instructions. Measured 878 on a hub and 1,114 on a laptop. */
+    /** The connect instructions. Measured 1,026 on a hub and 1,193 on a laptop. */
     instructions: 1_200,
     /** The first paragraph of the instructions. Codex asks that the first 512 characters stand alone. */
     instructionsLead: 512,

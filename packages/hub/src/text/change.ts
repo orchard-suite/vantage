@@ -102,14 +102,14 @@ async function commitDocument(ctx: AppContext, p: Principal, w: DocumentWork, as
   if (r.status === 'conflict') return { address, status: 'conflict', version: r.head.id, message: `conflict${r.path ? ` in page ${r.path}` : ''}: ${r.conflicts} region(s) changed on both sides; the head is ${r.head.id}. Read it again and patch the text as it stands`, preview: r.preview, ...(r.path ? { path: r.path } : {}) };
   const moved = (r.moved.length ? ` These records moved; cite them as they are now: ${r.moved.map((m) => `${m.cited} is ${m.ref}`).join(', ')}.` : '') + (r.broken.length ? ` Warning: pages in other documents now name what this save took away; fix them: ${r.broken.slice(0, 12).map(describeBroken).join('; ')}${r.broken.length > 12 ? `; and ${r.broken.length - 12} more` : ''}.` : '');
   if (r.status === 'unchanged') return { address, status: 'unchanged', version: r.version.id, link: documentLink(ctx, ws.slug, r.document.slug), message: `unchanged: ${address} is still version ${r.version.id}.${moved}` };
-  return { address, status: at ? 'saved' : 'created', version: r.version.id, link: documentLink(ctx, ws.slug, r.document.slug), message: `saved ${address} version ${r.version.id}${r.merged ? ' (merged with a change made since you read it)' : ''}. ${documentLink(ctx, ws.slug, r.document.slug)}${moved}` };
+  return { address, status: at ? 'saved' : 'created', version: r.version.id, link: documentLink(ctx, ws.slug, r.document.slug), message: `saved ${address} version ${r.version.id}${r.merged ? ' (merged with a change made since you read it)' : ''}.${moved}` };
 }
 
 
 async function commitRecord(ctx: AppContext, p: Principal, w: RecordWork, opts: ChangeOptions): Promise<ChangeResult> {
   if (w.create) {
     const d = await createDecision(ctx, p, w.target, createInput(parseRecordText(w.text)));
-    return { address: d.ref, status: 'created', version: (await recordAt(ctx, p, d.ref)).version, link: recordLink(ctx, d.workspace, d.ref), message: `created ${d.ref}: ${d.title}. ${recordLink(ctx, d.workspace, d.ref)}` };
+    return { address: d.ref, status: 'created', version: (await recordAt(ctx, p, d.ref)).version, link: recordLink(ctx, d.workspace, d.ref), message: `created ${d.ref}: ${d.title}` };
   }
   const at = await recordAt(ctx, p, w.target, 'author');
   const current = recordText(at.decision);
@@ -121,9 +121,10 @@ async function commitRecord(ctx: AppContext, p: Principal, w: RecordWork, opts: 
     if (!m.ok) return { address: at.decision.ref, status: 'conflict', version: at.version, message: `conflict: ${m.conflicts} region(s) of ${at.decision.ref} changed on both sides since ${w.base}`, preview: m.preview };
     next = m.text;
   }
-  if (next === current) return { address: at.decision.ref, status: 'unchanged', version: at.version, message: `unchanged: ${at.decision.ref}` };
+  const link = recordLink(ctx, at.decision.workspace, at.decision.ref);
+  if (next === current) return { address: at.decision.ref, status: 'unchanged', version: at.version, link, message: `unchanged: ${at.decision.ref}` };
   const patch = changedFields(parseRecordText(current), parseRecordText(next));
-  if (!Object.keys(patch).length) return { address: at.decision.ref, status: 'unchanged', version: at.version, message: `unchanged: ${at.decision.ref}` };
+  if (!Object.keys(patch).length) return { address: at.decision.ref, status: 'unchanged', version: at.version, link, message: `unchanged: ${at.decision.ref}` };
   const d = await updateDecision(ctx, p, at.decision.ref, { ...patch, ...(opts.minor ? { minor: true } : {}), ...(opts.message ? { message: opts.message.slice(0, 500) } : {}) });
   return { address: d.ref, status: 'saved', version: (await recordAt(ctx, p, d.ref)).version, link: recordLink(ctx, d.workspace, d.ref), message: `saved ${d.ref} (${Object.keys(patch).join(', ')}); last updated ${d.updatedOn}` };
 }
@@ -426,8 +427,11 @@ function missing(address: string, part: string): never {
   throw badRequest(`${address} has no part ${part}; vantage_outline it for its parts`);
 }
 
-/** What a change answers an agent: one line per thing. */
+/** What a change answers an agent: one line per thing, ending with the thing's page on the hub when it has one (VAN-0005). */
 export function changeText(results: readonly ChangeResult[]): { text: string; isError: boolean } {
-  const lines = results.map((r) => (r.status === 'conflict' && r.preview ? `${r.message}\n${r.preview.split('\n').slice(0, 60).join('\n')}` : r.message));
+  const lines = results.map((r) => {
+    const line = r.link && !r.message.includes(r.link) ? `${r.message} ${r.link}` : r.message;
+    return r.status === 'conflict' && r.preview ? `${line}\n${r.preview.split('\n').slice(0, 60).join('\n')}` : line;
+  });
   return { text: lines.join('\n'), isError: results.some((r) => r.status === 'refused' || r.status === 'conflict') };
 }

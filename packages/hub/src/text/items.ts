@@ -22,7 +22,7 @@ import { put } from '../tracking/write.ts';
 import type { Address } from './address.ts';
 import { itemTemplate, itemText, parseItemText, refuseFixed } from './item-text.ts';
 import type { TextThing } from './things.ts';
-import { itemLink, workspaceSlug } from './links.ts';
+import { boardLink, itemLink, workspaceSlug } from './links.ts';
 import { forecastPart, kindCriticalPath, kindFlow } from '../forecast/read.ts';
 
 const n = (x: number): string => x.toLocaleString('en-US');
@@ -41,7 +41,8 @@ export async function placeAddress(ctx: AppContext, p: Principal, a: Address): P
 export async function itemThing(ctx: AppContext, p: Principal, key: string): Promise<TextThing> {
   const f = await findItem(ctx, p, key);
   const card = await cardOf(ctx, p, f);
-  return { address: f.item.key, version: String(f.item.position), text: itemText(card, await bodyOf(ctx, f.item)), kind: 'markdown', link: itemLink(ctx, await workspaceSlug(ctx, f.item.workspaceId), f.item.key) };
+  const link = itemLink(ctx, await workspaceSlug(ctx, f.item.workspaceId), f.item.key);
+  return { address: f.item.key, version: String(f.item.position), text: itemText(card, await bodyOf(ctx, f.item), link), kind: 'markdown', link };
 }
 
 const PARTS = ['notes', 'history', 'links', 'files', 'diff', 'forecast'] as const;
@@ -117,6 +118,7 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
     ...(def.parts.length ? [`parts may be: ${def.parts.join(', ')}`] : []),
     ...(within.length ? [`part of: ${within.join(', ')}`] : []),
     ...(dated ? [`due: ${n((await findItems(ctx, p, { kinds: [kind.prefix], due: 'overdue', limit: 1 })).total)} overdue (${kind.prefix}#overdue), ${n((await findItems(ctx, p, { kinds: [kind.prefix], due: 'soon', limit: 1 })).total)} due within ${ctx.config.DUE_SOON_DAYS} days (${kind.prefix}#due-soon)`] : []),
+    `board: ${boardLink(ctx, await workspaceSlug(ctx, kind.workspace_id), kind.prefix)}`,
     `flow and forecast: ${kind.prefix}#flow (cycle time and throughput, by owner and agent), ${kind.prefix}#critical-path (to each milestone, with slack), <key>#forecast (one item)`,
   ];
   const page = await findItems(ctx, p, { kinds: [kind.prefix], ...filter, limit: 40 });
@@ -149,6 +151,9 @@ export async function itemOutline(ctx: AppContext, p: Principal, key: string): P
   ].join('\n');
 }
 
+/** A text's url line as an empty line, so a find matches the words and not the address, and its lines keep their numbers. */
+export const blankUrl = (text: string, link: string | undefined): string => (link ? text.replace(`\nurl: ${link}\n`, '\n\n') : text);
+
 /** The things a find looks through in a kind: every item the caller may see, up to a cap, picked by the search index past it. */
 export async function itemHays(ctx: AppContext, p: Principal, prefix: string, query: string): Promise<{ hays: { address: string; text: string; first: number; link?: string }[]; picked?: string }> {
   const all = await findItems(ctx, p, { kinds: [prefix], limit: 1 });
@@ -157,7 +162,7 @@ export async function itemHays(ctx: AppContext, p: Principal, prefix: string, qu
   const hays = [];
   for (const r of rows.rows) {
     const t = await itemThing(ctx, p, r.key);
-    hays.push({ address: t.address, text: t.text, first: 1, ...(t.link ? { link: t.link } : {}) });
+    hays.push({ address: t.address, text: blankUrl(t.text, t.link), first: 1, ...(t.link ? { link: t.link } : {}) });
   }
   return { hays, ...(all.total > cap ? { picked: `the ${rows.rows.length} best matching of ${all.total} items` } : {}) };
 }
@@ -167,6 +172,8 @@ export interface ItemChange {
   readonly status: 'saved' | 'created' | 'unchanged' | 'refused' | 'conflict';
   readonly version?: string;
   readonly message: string;
+  /** The item's page on the hub. */
+  readonly link?: string;
 }
 
 /**
@@ -184,11 +191,11 @@ export async function commitItem(ctx: AppContext, p: Principal, target: { create
     if (!kind) throw new HttpError(404, `no kind ${target.prefix}`);
     const r = await put(ctx, p, { kind: kind.prefix, ...(next.title !== undefined ? { title: next.title } : {}), labels: next.labels, ...(next.parent ? { parent: next.parent } : {}), ...(next.owner && next.owner !== 'none' ? { owner: next.owner } : {}), ...(next.scope ? { scope: next.scope } : {}), ...(kind.definition.owner ? {} : { body: next.body }) }, key);
     const v = await itemThing(ctx, p, r.key);
-    return { address: r.key, status: 'created', version: v.version, message: `${r.line}. ${v.link ?? ''}` };
+    return { address: r.key, status: 'created', version: v.version, message: r.line, ...(v.link ? { link: v.link } : {}) };
   }
   const current = await itemThing(ctx, p, target.key);
-  if (base !== undefined && base !== current.version) return { address: current.address, status: 'conflict', version: current.version, message: `conflict: ${current.address} changed since version ${base}; it is version ${current.version} now. Read it again and patch the text as it stands` };
-  if (text === current.text) return { address: current.address, status: 'unchanged', version: current.version, message: `unchanged: ${current.address}` };
+  if (base !== undefined && base !== current.version) return { address: current.address, status: 'conflict', version: current.version, ...(current.link ? { link: current.link } : {}), message: `conflict: ${current.address} changed since version ${base}; it is version ${current.version} now. Read it again and patch the text as it stands` };
+  if (text === current.text) return { address: current.address, status: 'unchanged', version: current.version, ...(current.link ? { link: current.link } : {}), message: `unchanged: ${current.address}` };
   const before = parseItemText(current.text);
   refuseFixed(read !== undefined ? parseItemText(read) : before, next, current.address);
   const labels: Record<string, string | number | null> = { ...next.labels };
@@ -209,5 +216,5 @@ export async function commitItem(ctx: AppContext, p: Principal, target: { create
     key,
   );
   const v = await itemThing(ctx, p, current.address);
-  return { address: current.address, status: r.status === 'unchanged' ? 'unchanged' : 'saved', version: v.version, message: r.line };
+  return { address: current.address, status: r.status === 'unchanged' ? 'unchanged' : 'saved', version: v.version, ...(v.link ? { link: v.link } : {}), message: r.line };
 }

@@ -51,13 +51,14 @@ describe('status editions', () => {
     const s = await statusThing(t.ctx, a, 'payments');
     expect(s.address).toBe('status/payments');
     expect(s.text).toContain('state: new');
-    expect(s.text).toContain('- [shipped:SW-1] SW-1 Pay page shipped');
+    // Each item a fact names links once, at its first mention (VAN-0005).
+    expect(s.text).toMatch(/- \[shipped:SW-1\] \[SW-1\]\(http:\/\/hub\.test\/w\/[^/]+\/work\/SW-1\) Pay page shipped/);
     expect(s.text).toContain('proof: commit abc1234 (`SW-1`)');
-    expect(s.text).toContain('- [started:SW-2] SW-2 Receipts started');
+    expect(s.text).toMatch(/- \[started:SW-2\] \[SW-2\]\(http:\/\/hub\.test\/w\/[^/]+\/work\/SW-2\) Receipts started/);
     expect(s.text).toContain('- [ask:SW-2] SW-2 Receipts waits for an answer: Email or PDF receipts? (`SW-2#notes`)');
-    expect(s.text).toContain('- [risk:RSK-1] RSK-1 The card processor fails raised');
+    expect(s.text).toMatch(/- \[risk:RSK-1\] \[RSK-1\]\([^)]+\/work\/RSK-1\) The card processor fails raised/);
     expect(s.text).toContain(', exposure 12');
-    expect(s.text).toContain('- [milestone:PLANM-1] PLANM-1 Checkout ready is at risk');
+    expect(s.text).toMatch(/- \[milestone:PLANM-1\] \[PLANM-1\]\([^)]+\/work\/PLANM-1\) Checkout ready is at risk/);
     expect(s.text).toContain('- [spend:USD] Runs cost 1.25 USD across 1 run since');
   });
 
@@ -69,7 +70,7 @@ describe('status editions', () => {
     expect(await refused(words('The pay page shipped [shipped:SW-1].'))).toContain('under a standing delegation over the scope whose policy lists status');
     await grantStanding(t.ctx, a, { agent: agentId, scope: 'payments', policy: ['status'], ends: nextYear });
     expect(await refused(words('Receipts shipped too [shipped:SW-2].'))).toContain('cite [shipped:SW-2], which is not among the facts the hub filled');
-    expect(await refused(words('Fine.').replace('SW-1 Pay page shipped', 'SW-1 Pay page and receipts shipped'))).toContain("the facts are the hub's, filled from proof, and the words may not change them");
+    expect(await refused(words('Fine.').replace(') Pay page shipped', ') Pay page and receipts shipped'))).toContain("the facts are the hub's, filled from proof, and the words may not change them");
     expect(await refused(words('Fine.').replace(/- \[risk:RSK-1\][^\n]*\n/, ''))).toContain("the facts are the hub's");
     const r = (await write(t.ctx, bot, [{ address: 'status/payments', text: words('The pay page shipped [shipped:SW-1]; receipts wait on a question [ask:SW-2].') }], undefined, OPTS))[0]!;
     expect(r.status).toBe('created');
