@@ -6,7 +6,7 @@
  * would point at nothing. So is a picture path that leaves the document's
  * folder: a page reads only its own document's files.
  */
-import { assetRefs, citableRef, type Diagnostic, type Model, type ResolvedProseView, type ResolvedView } from '@vantage/model';
+import { assetRefs, citableRef, type Diagnostic, type KeyLinks, type Model, type ResolvedProseView, type ResolvedView } from '@vantage/model';
 import { assetHref, mimeOf, type AssetSource, type DeckResources } from './hrefs.ts';
 import { renderDoc, type DocAway, type DocPage } from './doc.ts';
 import { awayBox, awayHref, awayPicture, awayView, type AwaySource } from './away.ts';
@@ -33,10 +33,10 @@ export function docFileRef(view: ResolvedProseView, path: string): string {
 }
 
 /** A doc view's page. With `draw`, its attached pictures are drawn from `assets`, and what it names in other documents from `away`. */
-export function docPage(view: DocView, assets: AssetSource | undefined, draw = false, away?: DocAway): DocPage | undefined {
+export function docPage(view: DocView, assets: AssetSource | undefined, draw = false, away?: DocAway, keys?: KeyLinks): DocPage | undefined {
   const text = docText(view, assets);
   if (text === undefined) return undefined;
-  return renderDoc(view.id, text, draw ? (path) => assetHref(docFileRef(view, path), assets) : undefined, away);
+  return renderDoc(view.id, text, draw ? (path) => assetHref(docFileRef(view, path), assets) : undefined, away, keys);
 }
 
 /** The headings of another document's page, to check a link to one. */
@@ -61,9 +61,9 @@ export function docAway(away: AwaySource, theme: ThemeName): DocAway {
 }
 
 /** What a doc view's bundle entry carries beside the fields every view has. */
-export function docEntry(view: DocView, res: { readonly assets?: AssetSource | undefined; readonly away?: AwaySource | undefined; readonly theme?: ThemeName }): Json {
+export function docEntry(view: DocView, res: { readonly assets?: AssetSource | undefined; readonly away?: AwaySource | undefined; readonly theme?: ThemeName; readonly keys?: KeyLinks | undefined }): Json {
   const assets = res.assets;
-  const page = docPage(view, assets, true, res.away ? docAway(res.away, res.theme ?? 'light') : undefined);
+  const page = docPage(view, assets, true, res.away ? docAway(res.away, res.theme ?? 'light') : undefined, res.keys);
   return {
     doc: { html: page?.html ?? '', headings: page?.headings ?? [], nodes: page?.nodes ?? [], figures: page?.figures ?? [], decisions: page?.decisions ?? [] },
     ...(view.beside !== undefined ? { beside: view.beside } : {}),

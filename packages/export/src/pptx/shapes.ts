@@ -20,6 +20,8 @@ export interface Run {
   readonly size: number;
   readonly color: string;
   readonly bold?: boolean;
+  /** The slide relationship of the web address the run links to (VAN-0005). */
+  readonly link?: string;
 }
 
 export interface Para {
@@ -40,7 +42,7 @@ export class Ids {
 
 function paragraph(p: Para, face: string): string {
   const pPr = `<a:pPr algn="${p.align ?? 'l'}"${p.bullet?.level ? ` lvl="${p.bullet.level}"` : ''}${p.bullet ? ` marL="${emu(p.bullet.indent)}" indent="${-emu(p.bullet.indent * 0.6)}"` : ''}>${p.line ? `<a:lnSpc><a:spcPct val="${Math.round(p.line * 100000)}"/></a:lnSpc>` : ''}${p.bullet ? `<a:buClr><a:srgbClr val="${hex(p.bullet.color)}"/></a:buClr>${p.bullet.number !== undefined ? `<a:buFont typeface="+mj-lt"/><a:buAutoNum type="arabicPeriod" startAt="${p.bullet.number}"/>` : '<a:buFont typeface="Arial"/><a:buChar char="•"/>'}` : '<a:buNone/>'}</a:pPr>`;
-  const runs = p.runs.map((r) => `<a:r><a:rPr lang="en-US" sz="${sz(r.size)}"${r.bold ? ' b="1"' : ''} dirty="0"><a:solidFill><a:srgbClr val="${hex(r.color)}"/></a:solidFill><a:latin typeface="${xmlEsc(face)}"/></a:rPr><a:t>${xmlEsc(r.text)}</a:t></a:r>`).join('');
+  const runs = p.runs.map((r) => `<a:r><a:rPr lang="en-US" sz="${sz(r.size)}"${r.bold ? ' b="1"' : ''} dirty="0"><a:solidFill><a:srgbClr val="${hex(r.color)}"/></a:solidFill><a:latin typeface="${xmlEsc(face)}"/>${r.link ? `<a:hlinkClick r:id="${r.link}"/>` : ''}</a:rPr><a:t>${xmlEsc(r.text)}</a:t></a:r>`).join('');
   return `<a:p>${pPr}${runs}</a:p>`;
 }
 

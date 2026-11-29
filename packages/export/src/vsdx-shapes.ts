@@ -16,6 +16,8 @@ export interface ShapeText {
   /** Left inset in pixels when the text is left aligned, matching the layout's text x. */
   readonly leftPx?: number;
   readonly topPx?: number;
+  /** The keys its words name that link for the copy (VAN-0005), as the shape's hyperlinks. */
+  readonly links?: readonly { readonly key: string; readonly url: string }[];
 }
 
 export interface ShapeStyle {
@@ -37,7 +39,8 @@ function textSection(t: ShapeText | undefined): string {
   if (!t || t.runs.length === 0) return '';
   const rows = t.runs.map((r, i) => `<Row IX="${i}">${cell('Color', r.color)}${cell('Size', inches(r.sizePx))}${cell('Style', r.bold ? 1 : 0)}${cell('Font', 0)}</Row>`).join('');
   const body = t.runs.map((r, i) => `<cp IX="${i}"/>${xmlEsc(r.text)}${i < t.runs.length - 1 ? '\n' : ''}`).join('');
-  return `<Section N="Character">${rows}</Section><Section N="Paragraph"><Row IX="0">${cell('HorzAlign', t.align === 'center' ? 1 : 0)}</Row></Section><Text>${body}</Text>`;
+  const links = t.links?.length ? `<Section N="Hyperlink">${t.links.map((l, i) => `<Row N="Row_${i + 1}">${cell('Description', xmlEsc(l.key))}${cell('Address', xmlEsc(l.url))}</Row>`).join('')}</Section>` : '';
+  return `<Section N="Character">${rows}</Section><Section N="Paragraph"><Row IX="0">${cell('HorzAlign', t.align === 'center' ? 1 : 0)}</Row></Section>${links}<Text>${body}</Text>`;
 }
 
 function textCells(t: ShapeText | undefined): string {

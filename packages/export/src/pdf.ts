@@ -5,13 +5,13 @@
  */
 import PDFDocument from 'pdfkit';
 import SVGtoPDF from 'svg-to-pdfkit';
-import { renderPng, renderSvg, fontFiles, titleBlockHeight, type Resources } from '@vantage/render';
+import { renderPng, renderSvg, fontFiles, titleBlockHeight, type Linking, type Resources } from '@vantage/render';
 import type { ExportPage, ExportTheme } from './common.ts';
 
 export type PageSize = 'A4' | 'Letter' | 'A3' | 'fit';
 export type Orientation = 'auto' | 'portrait' | 'landscape';
 
-export interface PdfOptions extends Resources {
+export interface PdfOptions extends Resources, Linking {
   readonly page?: PageSize;
   readonly orientation?: Orientation;
   readonly theme?: ExportTheme;
@@ -91,7 +91,8 @@ export async function renderPdf(pages: readonly ExportPage[], opts: PdfOptions =
     const svg = renderSvg(page.layout, {
       ...(opts.theme ? { theme: opts.theme } : {}),
       ...(opts.icons ? { icons: opts.icons } : {}),
-    ...(opts.assets ? { assets: opts.assets } : {}),
+      ...(opts.assets ? { assets: opts.assets } : {}),
+      ...(opts.keys ? { keys: opts.keys } : {}),
       ...(page.titleBlock ? { titleBlock: page.titleBlock } : {}),
     });
     const w = page.layout.width;

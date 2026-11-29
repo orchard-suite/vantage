@@ -88,12 +88,12 @@ function onCard(s: Section, id: string, k: number): string {
   return [`## ${s.title}`, `${s.head}.${s.total ? ` more: vantage_read program/${id}#${s.part}` : ''}`, ...shown].join('\n');
 }
 
-/** The card: every part, each with as many rows as fit inside the budget. */
-export function programCard(v: ProgramView, budget: number = BUDGET.programChars): string {
+/** The card: every part, each with as many rows as fit inside the budget. `finish` links what the card names (VAN-0005), and the budget holds what it gives back. */
+export function programCard(v: ProgramView, budget: number = BUDGET.programChars, finish: (text: string) => string = (t) => t): string {
   const all = sections(v);
   let text = '';
   for (let k = 3; k >= 0; k--) {
-    text = [header(v), ...all.map((s) => onCard(s, v.scope.id, s.part === 'programs' ? k + 2 : k))].join('\n\n');
+    text = finish([header(v), ...all.map((s) => onCard(s, v.scope.id, s.part === 'programs' ? k + 2 : k))].join('\n\n'));
     if (text.length <= budget) return text;
   }
   // Only a scope with a great many programs under it reaches here: the card stops at a line, and its parts still read whole.
@@ -109,9 +109,9 @@ export function programCard(v: ProgramView, budget: number = BUDGET.programChars
 }
 
 /** One part whole: every row the hub gathered, its total, and where to read past it. */
-export function programPart(v: ProgramView, part: ProgramPart): string {
+export function programPart(v: ProgramView, part: ProgramPart, finish: (text: string) => string = (t) => t): string {
   const s = sections(v).find((x) => x.part === part);
   if (!s) return `program/${v.scope.id}#${part}: none; ${v.scope.id} has no scopes under it`;
   const past = s.total > s.rows.length ? `${s.total - s.rows.length} more not shown (a part reads at most ${PART_ROWS} per list).` : '';
-  return [`program/${v.scope.id}#${part}: ${s.title}`, `${s.head}.`, ...s.rows, ...(past ? [past] : []), ...(s.deeper ? [`more: ${s.deeper}`] : [])].join('\n');
+  return finish([`program/${v.scope.id}#${part}: ${s.title}`, `${s.head}.`, ...s.rows, ...(past ? [past] : []), ...(s.deeper ? [`more: ${s.deeper}`] : [])].join('\n'));
 }

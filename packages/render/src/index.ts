@@ -4,7 +4,8 @@ export { PLAIN, THEMES, familyOf, type Theme, type ThemeName, type ColorFamily }
 export { FileIconSource, MapIconSource, LayeredIconSource, type IconSource } from './icons/source.ts';
 export { symbolBody } from './icons/symbol.ts';
 export { FileAssetSource, pictureIcon, documentIcons, modelResources, resourceDiagnostics } from './assets.ts';
-export { MapAssetSource, assetHref, dataUrl, fileTypeOf, mimeOf, type AssetSource, type DeckResources, type DeckDataSource, type SlideSource, type Resources } from './hrefs.ts';
+export { MapAssetSource, assetHref, dataUrl, fileTypeOf, mimeOf, type AssetSource, type DeckResources, type DeckDataSource, type Linking, type SlideSource, type Resources } from './hrefs.ts';
+export { linkSvgText } from './keys-svg.ts';
 export { declaredSize, pngSize, renderPng, PictureTooLargeError, PNG_MIN_SCALE, PNG_PIXEL_BUDGET, type Png, type PngOptions } from './png.ts';
 export { fontCss, fontFiles, fontAsset, chromeFontCss } from './fonts.ts';
 export { titleBlockHeight, titleBlockSvg, type TitleBlock } from './title-block.ts';

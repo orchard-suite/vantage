@@ -30,6 +30,7 @@ export interface ItemFields {
 /** The fields that are actions or the hub's own, and the call that changes each. */
 const FIXED: Readonly<Record<string, string>> = {
   item: 'an item keeps its key',
+  url: "an item's page is the hub's, at its key",
   kind: 'an item keeps its kind',
   state: 'a state changes by a move: vantage_item {"actions":[{"item":"<key>","move":"<state>"}]}',
   asker: 'the person who asked is who made the item',
@@ -49,9 +50,11 @@ const FIXED: Readonly<Record<string, string>> = {
   proof: 'proof is read from the parts and the proof links; link one with vantage_item {"actions":[{"item":"<key>","link":{"rel":"proof","target":"VAN-12"}}]}, or a commit as commit:<host/owner/name>@<sha>; a day you attest rides on the report-done move as on',
 };
 
-export function itemText(c: Card, body: string): string {
+/** An item's text; with `url`, its page on the hub (VAN-0005). */
+export function itemText(c: Card, body: string, url?: string): string {
   const header: Record<string, unknown> = {
     item: c.key,
+    ...(url ? { url } : {}),
     kind: `${c.kind} ${c.kindName}`,
     title: c.title,
     state: `${c.state} (${c.stateText}, ${c.class.replace('-', ' ')}, since ${c.since})`,

@@ -18,15 +18,15 @@ export const BUDGET = {
   listRows: 30,
   /** The most characters any answer holds. A tool that lists keeps under it by its own paging; the door stops any answer past it at a line, as a last guard. */
   answerChars: 32_000,
-  /** What one hub call may cost above the same task on a disk: the address and the answer line. */
-  addressAllowance: 100,
+  /** What one hub call may cost above the same task on a disk: the address, the answer line, and the URL of the thing it names (VAN-0005). */
+  addressAllowance: 160,
   /** What an agent holds before it works. */
   standing: {
     /** The tool list a hub sends by default, as JSON. Measured 7,351 at the first release of the small core. */
     coreTools: 7_500,
     /** The same on a laptop, where the bridge adds paths, checkout, and sync. Measured 9,153. */
     laptopTools: 9_500,
-    /** The connect instructions. Measured 878 on a hub and 1,114 on a laptop. */
+    /** The connect instructions. Measured 1,026 on a hub and 1,193 on a laptop. */
     instructions: 1_200,
     /** The first paragraph of the instructions. Codex asks that the first 512 characters stand alone. */
     instructionsLead: 512,

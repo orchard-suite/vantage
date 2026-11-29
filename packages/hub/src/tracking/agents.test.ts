@@ -166,11 +166,11 @@ describe('agents on items', () => {
     const { t, other } = await seeded();
     const hub = await agent(t, other.headers);
     const q = await hub.call('vantage_tool', { tool: 'vantage_queue', arguments: { limit: 1 } });
-    expect(q).toContain('SW-1  open  Cache the prices');
+    expect(q).toContain('[SW-1](http://hub.test/w/author/work/SW-1)  open  Cache the prices');
     await hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'SW-1', claim: true }, { item: 'SW-1', move: 'doing' }] } });
     await hub.call('vantage_read', { addresses: ['SW-1'] });
     const end = await hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'SW-1', finish: { move: 'done', summary: 'Cached it.', proof: ['commit abc1234'] } }] } });
-    expect(end).toBe('SW-1 run recorded, moved doing → done, and released');
+    expect(end).toBe('SW-1 run recorded, moved doing → done, and released http://hub.test/w/author/work/SW-1');
     expect(hub.cost.calls).toBe(4);
   });
 

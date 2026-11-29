@@ -29,6 +29,8 @@ import { dayOf } from '../day.ts';
 import { toOutbox, type OutboxEvent } from '../events/outbox.ts';
 import { actorName } from '../events/item-events.ts';
 import { ulid } from '../decisions/ulid.ts';
+import { keysIn } from '@vantage/model';
+import { linkKeys, linksFor, unlinkKeys } from '../text/links.ts';
 
 interface ScopeRow {
   readonly id: string;
@@ -66,7 +68,11 @@ async function textOf(ctx: AppContext, p: Principal, scope: ScopeRow, e: StatusE
   const names = await emails(ctx, [e.ownerId, e.writtenBy, ...watchers]);
   const agent = e.writtenAgent ? (await agentLabels(ctx.db, [e.writtenAgent])).get(e.writtenAgent) : undefined;
   const writer = e.writtenBy ? `${agent ? `${agent} for ` : ''}${names.get(e.writtenBy) ?? 'a person'}` : null;
-  return editionText(e, { owner: (e.ownerId && names.get(e.ownerId)) || 'nobody', steward: scope.steward, watchers: watchers.map((w) => names.get(w) ?? 'a person'), writer }, saved);
+  const text = editionText(e, { owner: (e.ownerId && names.get(e.ownerId)) || 'nobody', steward: scope.steward, watchers: watchers.map((w) => names.get(w) ?? 'a person'), writer }, saved);
+  // Each item and record the facts name links once (VAN-0005); the words are the writer's and stay as written.
+  const words = text.indexOf('\n## Words\n');
+  const links = await linksFor(ctx, p, keysIn(e.facts.map((f) => f.line).join('\n')));
+  return words < 0 ? text : `${linkKeys(text.slice(0, words), links)}${text.slice(words)}`;
 }
 
 const versionOf = async (e: StatusEdition, saved: boolean): Promise<string> => (saved ? `${e.number}.${e.state}.${(await sha256(e.words + JSON.stringify(e.facts))).slice(0, 12)}` : `new.${(await sha256(JSON.stringify(e.facts))).slice(0, 12)}`);
@@ -134,7 +140,7 @@ export async function commitStatus(ctx: AppContext, p: Principal, at: string, te
   for (const [k, v] of Object.entries({ status: scope.id, edition: read.number })) if (head[k] !== undefined && String(head[k]) !== String(v)) throw badRequest(`${k} is the hub's: it is ${v}`);
   // The facts are the hub's: the text sends them back as it read them, or leaves them out.
   if (sent.facts !== undefined) {
-    const lines = sent.facts.filter((l) => !l.startsWith('- none:'));
+    const lines = sent.facts.filter((l) => !l.startsWith('- none:')).map(unlinkKeys);
     const want = read.facts.map(factLine);
     if (lines.length !== want.length || lines.some((l, i) => l !== want[i])) {
       const bad = lines.find((l, i) => l !== want[i]) ?? want.find((l) => !lines.includes(l));

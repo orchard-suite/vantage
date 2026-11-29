@@ -7,6 +7,7 @@ import type { StyleSource } from './style/style.ts';
 import type { IconSource } from './icons/source.ts';
 import type { DeckRows } from './deck/blocks.ts';
 import type { AwaySource } from './away.ts';
+import type { KeyLinks } from '@vantage/model';
 
 export interface AssetSource {
   read(ref: string): Uint8Array | undefined;
@@ -25,6 +26,11 @@ export class MapAssetSource implements AssetSource {
   href(ref: string): string | undefined {
     return this.hrefs[ref];
   }
+}
+
+/** What a render links the keys in its words through, when it is drawn for one reader or for a copy that leaves the hub (VAN-0005). */
+export interface Linking {
+  readonly keys?: KeyLinks;
 }
 
 /** What a render draws icons and pictures from. */
@@ -46,7 +52,7 @@ export interface SlideSource {
 }
 
 /** What a deck draws with beside icons and pictures: the styles it may name (VAN-3034), the rows its blocks read, and its drawn HTML slides. */
-export interface DeckResources extends Resources {
+export interface DeckResources extends Resources, Linking {
   readonly styles?: StyleSource;
   readonly data?: DeckDataSource;
   readonly slides?: SlideSource;

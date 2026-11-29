@@ -489,6 +489,7 @@ In the Markdown:
 | `[above](#arrive)` | link a heading of this page |
 | `## The shopper arrives {#arrive}` | give a heading its anchor; without one it takes a slug of its words |
 | `[[decision:SHOP-2001]]` or `[why](decision:SHOP-2001)` | cite a decision record; on a hub it links to the record |
+| `SW-12` or `SHOP-2001`, written bare | on a hub, a key that names an item or a record the reader may open links to it; any other key, and anything in code or already a link, stays as written |
 | `[[map>orders-api]]`, `[words](view:map>requests)`, `![caption](view:map>requests)` | name a box, link a view or heading, or embed a view of another document of the same workspace: its slug, then `>`, then what you would write in that document |
 
 ### Pages and decks across documents
@@ -1542,6 +1543,17 @@ are one version. Write to `~` for a new diagram in the person's own
 workspace, named after its title; never ask the person for a slug. Answer
 with the link the write gives, as `[Name](url)`.
 
+Every answer that names an item, a record, a document, or a page gives
+its URL on the hub once: a read in its header (`url`) or, for an item or
+a record, as `url:` in its fields; a find above each thing's lines; a
+write or a move at the end of its line; a queue, an item action, a
+program, and a status edition's facts as `[KEY](url)` at the first
+mention. Name a thing to a person only as a link, `[KEY](url)` or
+`[Name](url)`, with the URL the answer gave. Never a bare key, never the
+thing's contents in place of the link, and never a URL built from a
+pattern. In text you write, write the bare key: the hub links it for each
+reader.
+
 `vantage_render`, `vantage_export`, `vantage_explore`, and
 `vantage_validate` take `address` for a saved document; the hub reads its
 own copy, with its imports, pictures, and workspace icons, so an explored
@@ -2300,7 +2312,9 @@ views: []
 - A kind's outline says which kinds take it as a part (`part of: PLAN`),
   so a planner in one program climbs to the roadmap above it.
 - A page names an item with `[[item:PLAN-3]]`; readers who may see the item
-  see its live state there.
+  see its live state there. A bare `PLAN-3` in a page, an item's body or
+  note, a record, a status edition, a deck, or a box's words links to the
+  item for each reader who may see it, and stays plain for anyone else.
 
 ### Forecasts
 

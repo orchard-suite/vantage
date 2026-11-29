@@ -9,12 +9,13 @@ import type { RelationKind } from '@vantage/model';
 import { THEMES, familyOf, type Theme, type ThemeName } from './theme.ts';
 import { cylinderCap, shapePath } from './shapes.ts';
 import { symbolBody } from './icons/symbol.ts';
-import { assetHref, type Resources } from './hrefs.ts';
+import { assetHref, type Linking, type Resources } from './hrefs.ts';
+import { linkSvgText } from './keys-svg.ts';
 import { renderExtras, renderStoryExtras } from './svg-extras.ts';
 import { withOpenBadge } from './svg-open.ts';
 import { titleBlockHeight, titleBlockSvg, type TitleBlock } from './title-block.ts';
 
-export interface RenderOptions extends Resources {
+export interface RenderOptions extends Resources, Linking {
   readonly theme?: ThemeName;
   /** Embed the Inter font faces as data urls (for standalone files). */
   readonly fontCss?: string;
@@ -114,7 +115,7 @@ export function drawSvg(layout: Layout, opts: RenderOptions = {}): string {
   const height = layout.height + headerH;
   const bg = opts.background === false ? '' : `<rect class="v-canvas" width="${layout.width}" height="${height}" fill="${theme.canvas}"/>`;
   const root = headerH ? `<g class="v-root" transform="translate(0,${headerH})">` : '<g class="v-root">';
-  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${layout.width}" height="${height}" viewBox="0 0 ${layout.width} ${height}" data-view="${esc(layout.viewId)}" data-theme="${theme.name}">${style}<defs>${defs}</defs>${bg}${header}${root}${parts.join('')}</g></svg>`;
+  return linkSvgText(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${layout.width}" height="${height}" viewBox="0 0 ${layout.width} ${height}" data-view="${esc(layout.viewId)}" data-theme="${theme.name}">${style}<defs>${defs}</defs>${bg}${header}${root}${parts.join('')}</g></svg>`, opts.keys);
 }
 
 function markers(theme: Theme): string {

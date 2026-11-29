@@ -7,14 +7,14 @@
  */
 import { strToU8, zipSync } from 'fflate';
 import type { Extra, Layout, LayoutBox, LayoutEdge } from '@vantage/layout';
-import type { RelationKind } from '@vantage/model';
-import { THEMES, assetHref, familyOf, FileAssetSource, renderPng, type Resources, type Theme } from '@vantage/render';
-import { inches, mix, num, xmlEsc, type ExportTheme } from './common.ts';
+import type { KeyLinks, RelationKind } from '@vantage/model';
+import { THEMES, assetHref, familyOf, FileAssetSource, renderPng, type Linking, type Resources, type Theme } from '@vantage/render';
+import { inches, linkedKeys, mix, num, xmlEsc, type ExportTheme } from './common.ts';
 import { appProps, contentTypes, coreProps, documentRels, documentXml, pageRels, pagesRels, rootRels, REL_NS, VISIO_NS } from './vsdx-parts.ts';
 import { connect, connector, picture, shape2d, type ConnectorStyle, type ShapeStyle, type ShapeText } from './vsdx-shapes.ts';
 import { vsdxExtra } from './vsdx-extras.ts';
 
-export interface VsdxOptions extends Resources {
+export interface VsdxOptions extends Resources, Linking {
   readonly theme?: ExportTheme;
   readonly title?: string;
   readonly author?: string;
@@ -38,15 +38,16 @@ function rounding(b: LayoutBox): number {
   }
 }
 
-function boxText(b: LayoutBox, theme: Theme, nameColor: string): ShapeText {
+function boxText(b: LayoutBox, theme: Theme, nameColor: string, keys: KeyLinks | undefined): ShapeText {
   const runs = [{ text: b.name.lines.join('\n'), color: nameColor, sizePx: b.name.size, bold: b.name.weight !== 'regular' }];
   if (b.subtitle) runs.push({ text: b.subtitle.lines.join('\n'), color: theme.muted, sizePx: b.subtitle.size, bold: false });
   for (const t of b.texts ?? []) runs.push({ text: t.lines.join('\n'), color: theme.ink, sizePx: t.size, bold: t.weight !== 'regular' });
   const left = b.name.anchor === 'start';
-  return { runs, align: left ? 'left' : 'center', vertical: 'top', ...(left ? { leftPx: b.name.x } : {}), topPx: Math.max(0, b.name.y - 2) };
+  const links = linkedKeys(runs.map((r) => r.text), keys);
+  return { runs, align: left ? 'left' : 'center', vertical: 'top', ...(left ? { leftPx: b.name.x } : {}), topPx: Math.max(0, b.name.y - 2), ...(links.length ? { links } : {}) };
 }
 
-function boxShape(id: number, b: LayoutBox, pageH: number, theme: Theme): string {
+function boxShape(id: number, b: LayoutBox, pageH: number, theme: Theme, keys: KeyLinks | undefined): string {
   const fam = familyOf(theme, b.node.color);
   const dashed = b.frame === 'dashed' ? 2 : 1;
   if (b.kind === 'container') {
@@ -54,11 +55,11 @@ function boxShape(id: number, b: LayoutBox, pageH: number, theme: Theme): string
     const fill = b.node.color !== 'slate' && !b.node.style.fill ? mix(fam.fill, base, 0.35) : base;
     const stroke = b.node.style.stroke ?? (b.node.color === 'slate' ? theme.containerStroke : fam.softStroke);
     const style: ShapeStyle = b.frame === 'none' ? { rounding: 10 } : { fill, stroke, strokeWidth: b.node.style.emphasis === 'high' ? 2 : 1.25, pattern: dashed, rounding: 10 };
-    return shape2d(id, b, pageH, style, boxText(b, theme, theme.containerTitle), b.node.name);
+    return shape2d(id, b, pageH, style, boxText(b, theme, theme.containerTitle, keys), b.node.name);
   }
-  if (b.iconOnly) return shape2d(id, b, pageH, {}, boxText(b, theme, theme.ink), b.node.name);
+  if (b.iconOnly) return shape2d(id, b, pageH, {}, boxText(b, theme, theme.ink, keys), b.node.name);
   const style: ShapeStyle = { fill: b.node.style.fill ?? fam.fill, stroke: b.node.style.stroke ?? fam.stroke, strokeWidth: b.node.style.emphasis === 'high' ? 2.25 : 1.25, pattern: dashed, rounding: rounding(b), shape: b.shape };
-  return shape2d(id, b, pageH, style, boxText(b, theme, fam.text), b.node.name);
+  return shape2d(id, b, pageH, style, boxText(b, theme, fam.text, keys), b.node.name);
 }
 
 function edgeShape(id: number, e: LayoutEdge, pageH: number, theme: Theme): string {
@@ -139,13 +140,13 @@ export function vsdxPage(layout: Layout, opts: VsdxOptions = {}, media: VsdxMedi
   pushExtras(extras.filter((e) => e.kind === 'lane'));
   for (const b of layout.boxes.filter((x) => x.kind === 'container').sort((a, c) => a.depth - c.depth)) {
     sheetOf.set(b.id, next);
-    shapes.push(boxShape(next++, b, pageH, theme));
+    shapes.push(boxShape(next++, b, pageH, theme, opts.keys));
     pictures(b);
   }
   pushExtras(extras.filter((e) => MID.has(e.kind)));
   for (const b of layout.boxes.filter((x) => x.kind !== 'container')) {
     sheetOf.set(b.id, next);
-    shapes.push(boxShape(next++, b, pageH, theme));
+    shapes.push(boxShape(next++, b, pageH, theme, opts.keys));
     pictures(b);
   }
   pushExtras(extras.filter((e) => !UNDER.has(e.kind) && !MID.has(e.kind) && !OVER.has(e.kind) && e.kind !== 'lane'));

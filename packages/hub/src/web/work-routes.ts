@@ -32,7 +32,9 @@ import { mine } from '../tracking/mine.ts';
 import { personNotifications } from '../notify/notify.ts';
 import { mineBody } from './mine-page.ts';
 import { defaultLook, itemBody, itemUrl, WORK_SCRIPT, type WorkLook, type WorkTabModel } from './work-page.ts';
-import { ROADMAP_LOOKS, type RoadmapLook } from '@vantage/model';
+import { keysIn, ROADMAP_LOOKS, type RoadmapLook } from '@vantage/model';
+import { linksFor } from '../text/links.ts';
+import { keysOf } from './decisions-page.ts';
 import { filtersOf, labelFilter } from './work-bulk.ts';
 import { statusOutline, statusThing } from '../status/write.ts';
 import { statusBody } from './status-page.ts';
@@ -110,7 +112,7 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);
     const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
     const csrf = c.get('csrf');
-    return c.html(appPage({ title: thing.address, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'work' }, agents, body: statusBody(thing.address, thing.text, editions) }));
+    return c.html(appPage({ title: thing.address, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'work' }, agents, body: statusBody(thing.address, thing.text, editions, await linksFor(ctx, p, keysOf(thing.text))) }));
   });
 
   // A style's builder (VAN-3034): its stewards edit and publish it; anyone who reads its workspace sees it read only.
@@ -138,7 +140,7 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);
     const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
     const csrf = c.get('csrf');
-    return c.html(appPage({ title: `program/${id}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'work' }, agents, body: programBody(id, text, part) }));
+    return c.html(appPage({ title: `program/${id}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'work' }, agents, body: programBody(id, text, part, await linksFor(ctx, p, keysOf(text))) }));
   });
 
   app.get('/w/:workspace/work/:key', async (c) => {
@@ -161,11 +163,14 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
     const csrf = c.get('csrf');
     const lifecycleUrl = drawn.shipped || !lifecycleDoc ? undefined : `/w/${encodeURIComponent(lifecycleDoc.ws)}/${encodeURIComponent(lifecycleDoc.slug)}#${encodeURIComponent(drawn.view)}`;
+    const noteLines = n.lines.map((l) => l.replace(/^### /, '**').replace(/\n\n/, '**\n\n'));
+    const keys = await linksFor(ctx, p, [...keysOf(body, ...noteLines), ...keysIn(...links, ...h.lines, card.parent ?? '')]);
     const html = itemBody(workspace, workspace ? spaceName(workspace, p.userId) : '', {
       card,
+      keys,
       body,
       moves: openMoves(f.kind.definition, f.item, f.caller, members),
-      notes: n.lines.map((l) => l.replace(/^### /, '**').replace(/\n\n/, '**\n\n')),
+      notes: noteLines,
       history: h.lines,
       links,
       files,

@@ -137,7 +137,7 @@ describe('decision records', () => {
     expect(tab).toContain('Read replicas stay private');
     const page = await (await t.app.request(`/w/${ws.slug}/decisions/SHOP-2002`, { headers: me.headers })).text();
     expect(page).toContain('Read replicas stay private');
-    expect(page).toContain(`href="/w/${ws.slug}/decisions/SHOP-2001"`);
+    expect(page).toContain(`href="http://hub.test/w/${ws.slug}/decisions/SHOP-2001"`);
     const moved = await t.app.request(`/w/elsewhere/decisions/SHOP-2002`, { headers: me.headers });
     expect(moved.status).toBe(302);
   });
@@ -163,7 +163,7 @@ describe('decision tools', () => {
     const whole = read.slice(read.indexOf('\n') + 1);
     expect(await a.call('vantage_write', { writes: [{ address: 'SHOP-2001', text: whole }] })).toContain('unchanged');
     // A patch sends one sentence; only that section is a new revision. Its header is text too.
-    expect(await a.call('vantage_patch', { edits: [{ address: 'SHOP-2001#decision', old: 'writes orders.', new: 'writes orders, through one queue.' }, { address: 'SHOP-2001', old: 'status: accepted', new: 'status: deprecated' }], message: 'the queue' })).toBe('saved SHOP-2001 (status, decision); last updated ' + new Date().toISOString().slice(0, 10));
+    expect(await a.call('vantage_patch', { edits: [{ address: 'SHOP-2001#decision', old: 'writes orders.', new: 'writes orders, through one queue.' }, { address: 'SHOP-2001', old: 'status: accepted', new: 'status: deprecated' }], message: 'the queue' })).toBe(`saved SHOP-2001 (status, decision); last updated ${new Date().toISOString().slice(0, 10)} http://hub.test/w/author/decisions/SHOP-2001`);
     const after = await a.call('vantage_read', { addresses: ['SHOP-2001#decision'] });
     expect(after).toContain('Only the Shop API writes orders, through one queue.');
     expect(after).not.toContain('## Context');

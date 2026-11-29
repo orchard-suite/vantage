@@ -60,4 +60,16 @@ describe('a deck as PowerPoint', () => {
     const pdf = await renderSlidesPdf(drawn.slides.map((s) => s.svg), { title: deck.title, style: drawn.style });
     expect(pdfPageCount(pdf)).toBe(13);
   });
+  test('a key on a slide that resolves is its own run, linked to its thing (VAN-0005)', () => {
+    const { model } = shop();
+    const deck = { ...shop().deck, file: undefined, text: '## Next\n\nShip SW-12 before UTF-8 moves.' };
+    const keys = { get: (k: string) => (k === 'SW-12' ? { url: 'https://hub.example.com/w/shop/work/SW-12' } : undefined) };
+    const files = unzipSync(renderPptx(model, deck, { assets: new FileAssetSource(), keys }));
+    const slide = strFromU8(files['ppt/slides/slide1.xml']!);
+    const rels = strFromU8(files['ppt/slides/_rels/slide1.xml.rels']!);
+    const id = /Id="(rId\d+)" Type="[^"]*\/hyperlink" Target="https:\/\/hub\.example\.com\/w\/shop\/work\/SW-12" TargetMode="External"/.exec(rels)?.[1];
+    expect(id).toBeDefined();
+    expect(slide).toContain(`<a:hlinkClick r:id="${id}"/></a:rPr><a:t>SW-12</a:t>`);
+    expect(slide).toContain('<a:t> before UTF-8 moves.</a:t>');
+  });
 });

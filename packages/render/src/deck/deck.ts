@@ -15,6 +15,7 @@ import type { Theme, ThemeName } from '../theme.ts';
 import { FileStyleSource } from '../style/file-styles.ts';
 import { resolveStyle, styledChrome, styledTheme, type SlideStyle, type StyleProblem } from '../style/style.ts';
 import { drawSlide, type FigureDraw } from './draw.ts';
+import { linkSvgText } from '../keys-svg.ts';
 import { parseDeck, type ParsedDeck } from './parse.ts';
 import { objectRows, type DeckColumn, type DeckRows, type DeckSets } from './blocks.ts';
 
@@ -116,7 +117,7 @@ export function drawDeck(model: Model, view: ResolvedDeckView, res: DeckResource
       layout: content.layout,
       ...(content.notes !== undefined ? { notes: content.notes } : {}),
       frame,
-      svg: drawSlide(frame, theme, figure, `s${i}`, style?.logo?.href),
+      svg: linkSvgText(drawSlide(frame, theme, figure, `s${i}`, style?.logo?.href), res.keys),
     };
   });
   return { view: view.id, parsed, slides, ...(style ? { style } : {}), styleProblems: resolved.problems, theme };

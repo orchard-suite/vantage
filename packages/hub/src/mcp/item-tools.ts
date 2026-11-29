@@ -15,6 +15,8 @@ import { ask, claim, finish, renew } from '../tracking/work.ts';
 import type { Place } from '../tracking/rank.ts';
 import { queue, queueText } from '../tracking/queue.ts';
 import { guardFor, refusalText, text } from './run.ts';
+import { keysIn } from '@vantage/model';
+import { linkKeys, linksFor } from '../text/links.ts';
 
 interface Action {
   readonly item: string;
@@ -84,29 +86,55 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
   return note(ctx, p, a.item, a.note, key);
 }
 
+/** An answer with each thing it names linked once, as the reader may open it (VAN-0005). */
+async function linked(ctx: AppContext, p: Principal, answer: string): Promise<string> {
+  return linkKeys(answer, await linksFor(ctx, p, keysIn(answer)));
+}
+
+/**
+ * One line per action, each ending with the URL of the item it acted on the
+ * first time the answer names it, and every other thing it names linked
+ * once (VAN-0005). A line still starts with its item's key, as the bridge
+ * reads it.
+ */
+async function actionLines(ctx: AppContext, p: Principal, said: readonly { readonly line: string; readonly key?: string | undefined }[]): Promise<string> {
+  const links = await linksFor(ctx, p, keysIn(...said.map((s) => s.line), ...said.flatMap((s) => (s.key ? [s.key] : []))));
+  const seen = new Set<string>();
+  return said
+    .map((s) => {
+      const url = s.key && !seen.has(s.key) ? links.get(s.key)?.url : undefined;
+      if (s.key) seen.add(s.key);
+      const at = s.key && s.line.startsWith(s.key) ? s.key.length : 0;
+      const line = `${s.line.slice(0, at)}${linkKeys(s.line.slice(at), links, seen)}`;
+      return url ? `${line} ${url}` : line;
+    })
+    .join('\n');
+}
+
 export function registerItemTools(server: McpServer, ctx: AppContext, p: Principal): void {
   const guarded = guardFor(ctx.log.child({ surface: 'mcp', userId: p.userId }));
   server.registerTool(
     ITEM.name,
     { description: ITEM.description, inputSchema: ITEM.shape },
     guarded<{ actions: Action[] }>(ITEM.name, async ({ actions }) => {
-      const lines: string[] = [];
+      const said: { readonly line: string; readonly key?: string }[] = [];
       let failed = 0;
       for (const a of actions) {
         try {
-          lines.push((await runAction(ctx, p, a)).line);
+          const r = await runAction(ctx, p, a);
+          said.push({ line: r.line, key: r.key });
         } catch (err) {
           failed += 1;
-          lines.push(`${a.item}: ${refusalText(err)}`);
+          said.push({ line: `${a.item}: ${refusalText(err)}` });
         }
       }
-      return text(lines.join('\n'), failed === actions.length);
+      return text(await actionLines(ctx, p, said), failed === actions.length);
     }),
   );
   server.registerTool(
     QUEUE.name,
     { description: QUEUE.description, inputSchema: QUEUE.shape },
-    guarded<{ kinds?: string[] | undefined; limit?: number | undefined }>(QUEUE.name, async ({ kinds, limit }) => text(queueText(await queue(ctx, p, { ...(kinds ? { kinds } : {}), ...(limit ? { limit } : {}) })))),
+    guarded<{ kinds?: string[] | undefined; limit?: number | undefined }>(QUEUE.name, async ({ kinds, limit }) => text(await linked(ctx, p, queueText(await queue(ctx, p, { ...(kinds ? { kinds } : {}), ...(limit ? { limit } : {}) }))))),
   );
   server.registerTool(
     WORK_IMPORT.name,

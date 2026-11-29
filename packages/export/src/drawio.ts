@@ -4,12 +4,12 @@
  * keep our waypoints, and the paint order follows the SVG renderer.
  */
 import type { Extra, Layout, LayoutBox, LayoutEdge } from '@vantage/layout';
-import { THEMES, assetHref, familyOf, FileAssetSource, MapIconSource, type Resources, type Theme } from '@vantage/render';
+import { THEMES, assetHref, familyOf, FileAssetSource, MapIconSource, type Linking, type Resources, type Theme } from '@vantage/render';
 import { num, xmlEsc, type ExportTheme } from './common.ts';
 import { boxLabel, containerStyle, drawioDataUrl, edgeStyle, iconDataUrl, leafStyle, styleString } from './drawio-style.ts';
 import { extraCells, vertex } from './drawio-extras.ts';
 
-export interface DrawioOptions extends Resources {
+export interface DrawioOptions extends Resources, Linking {
   readonly theme?: ExportTheme;
 }
 
@@ -17,13 +17,13 @@ const UNDER = new Set<Extra['kind']>(['panel']);
 const MID = new Set<Extra['kind']>(['highlight', 'line']);
 const OVER = new Set<Extra['kind']>(['badge', 'text', 'legend', 'note']);
 
-function boxCell(b: LayoutBox, theme: Theme, byId: Map<string, LayoutBox>, res: Required<Resources>): string {
+function boxCell(b: LayoutBox, theme: Theme, byId: Map<string, LayoutBox>, res: Required<Resources> & Linking): string {
   const parent = b.parentId ? byId.get(b.parentId) : undefined;
   const parentCell = parent ? `n-${parent.id}` : '1';
   const rect = { x: b.x - (parent?.x ?? 0), y: b.y - (parent?.y ?? 0), w: b.w, h: b.h };
   const fam = familyOf(theme, b.node.color);
   const style = b.kind === 'container' ? containerStyle(b, theme) : leafStyle(b, theme);
-  const value = boxLabel(b, theme, b.kind === 'container' ? theme.containerTitle : b.iconOnly ? theme.ink : fam.text);
+  const value = boxLabel(b, theme, b.kind === 'container' ? theme.containerTitle : b.iconOnly ? theme.ink : fam.text, res.keys);
   const cells = [vertex(`n-${b.id}`, value, style, rect, parentCell)];
   if (b.image) {
     const href = assetHref(b.image.href, res.assets);
@@ -60,7 +60,7 @@ export function drawioModel(layout: Layout, opts: DrawioOptions = {}): string {
   const containers = layout.boxes.filter((b) => b.kind === 'container').sort((a, b) => a.depth - b.depth);
   const leaves = layout.boxes.filter((b) => b.kind !== 'container');
   const cells: string[] = ['<mxCell id="0"/>', '<mxCell id="1" parent="0"/>'];
-  const res: Required<Resources> = { icons: opts.icons ?? new MapIconSource({}), assets: opts.assets ?? new FileAssetSource() };
+  const res: Required<Resources> & Linking = { icons: opts.icons ?? new MapIconSource({}), assets: opts.assets ?? new FileAssetSource(), ...(opts.keys ? { keys: opts.keys } : {}) };
   const push = (list: readonly Extra[]): void => {
     for (const e of list) cells.push(...extraCells(e, theme));
   };

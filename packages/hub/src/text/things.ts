@@ -20,7 +20,7 @@ import { MINE, thingAddress, type Address } from './address.ts';
 import { workspaceAt } from './workspace-at.ts';
 import { recordText } from './record-text.ts';
 import { itemThing, placeAddress } from './items.ts';
-import { documentLink, recordLink } from './links.ts';
+import { documentLink, pageLink, recordLink } from './links.ts';
 import { scopesState, scopesText, scopesVersion } from '../scopes/text.ts';
 import { settingsThing, standardThing } from '../standards/text.ts';
 import { conflictsThing, conflictThing } from '../standards/conflicts.ts';
@@ -134,11 +134,12 @@ export async function readThing(ctx: AppContext, p: Principal, given: Address): 
       }
       const body = await readPage(ctx, head, a.page);
       if (body === undefined) throw new HttpError(404, `no page ${a.page} in ${ws.slug}/${doc.slug}; its pages: ${pagePaths(head).join(', ') || 'none'}`);
-      return { address: `${ws.slug}/${doc.slug}/${a.page}`, version: head.id, text: body, kind: 'markdown', link: documentLink(ctx, ws.slug, doc.slug) };
+      return { address: `${ws.slug}/${doc.slug}/${a.page}`, version: head.id, text: body, kind: 'markdown', link: pageLink(ctx, ws.slug, doc.slug, head.yaml, a.page) };
     }
     case 'record': {
       const { decision, version } = await recordAt(ctx, p, a.ref);
-      return { address: decision.ref, version, text: recordText(decision), kind: 'markdown', link: recordLink(ctx, decision.workspace, decision.ref) };
+      const link = recordLink(ctx, decision.workspace, decision.ref);
+      return { address: decision.ref, version, text: recordText(decision, link), kind: 'markdown', link };
     }
     default:
       throw badRequest(`${thingAddress(a) || 'that'} has no text of its own; vantage_outline it for what is inside`);

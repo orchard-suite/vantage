@@ -1,6 +1,7 @@
 /** Shared pieces of the export formats: XML escaping, number formatting, and the page inputs. */
 import type { Layout } from '@vantage/layout';
 import type { TitleBlock } from '@vantage/render';
+import { keysIn, splitKeys, type KeyLinks } from '@vantage/model';
 
 export type ExportTheme = 'light' | 'dark' | 'print' | 'colorblind';
 
@@ -35,4 +36,25 @@ export function mix(fg: string, bg: string, alpha: number): string {
   const a = p(fg), b = p(bg);
   const c = a.map((v, i) => Math.round(v * alpha + b[i]! * (1 - alpha)));
   return `#${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** The keys a box's words name that link for the copy (VAN-0005), each once, with where each opens. */
+export function linkedKeys(texts: readonly string[], keys: KeyLinks | undefined): { readonly key: string; readonly url: string }[] {
+  if (!keys) return [];
+  return keysIn(...texts).flatMap((key) => {
+    const hit = keys.get(key);
+    return hit ? [{ key, url: hit.url }] : [];
+  });
+}
+
+/** Escaped HTML words with each key that links as a link; the escaping leaves a key as written. */
+export function linkHtmlKeys(html: string, keys: KeyLinks | undefined): string {
+  if (!keys) return html;
+  return splitKeys(html)
+    .map((p) => {
+      if ('text' in p) return p.text;
+      const hit = keys.get(p.key);
+      return hit ? `<a href="${xmlEsc(hit.url)}">${p.key}</a>` : p.key;
+    })
+    .join('');
 }

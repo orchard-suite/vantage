@@ -14,6 +14,7 @@ import { HubClient, HubError, type HubPerson, type ReactionKind } from './hub.ts
 import { Reactions } from './reactions.ts';
 import { Decisions } from './decisions.ts';
 import { Plan } from './plan.ts';
+import { KeyLinker } from './keys.ts';
 import { go } from './router.ts';
 import { SteerPanel } from './steer.ts';
 import { CommentsPanel } from './comments.ts';
@@ -35,6 +36,7 @@ export class Collab {
   private readonly reactions: Reactions;
   private readonly decisions: Decisions;
   private readonly plan: Plan;
+  private readonly keys: KeyLinker;
   private people: Promise<readonly HubPerson[]> | undefined;
   private readonly status: HTMLElement;
   private readonly bodies = new Map<string, HTMLElement>();
@@ -58,7 +60,9 @@ export class Collab {
     this.decisions = new Decisions({ select: (box) => this.select(box) });
     this.plan = new Plan({ select: (box) => this.select(box) });
     // A page is drawn after the context changes; its item links are filled in as they appear.
+    this.keys = new KeyLinker(this.client);
     new MutationObserver(() => {
+      void this.keys.link(app.root);
       if (!app.root.querySelector('a.v-work-ref[data-item]:not([data-linked])')) return;
       this.plan.link(app.root);
       void this.itemStates();

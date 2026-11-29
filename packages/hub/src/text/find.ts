@@ -20,7 +20,7 @@ import { partOfThing } from './parts.ts';
 import { pagePaths, readThing, requireDocumentAt, type TextThing } from './things.ts';
 import { workspaceAt } from './workspace-at.ts';
 import { recordText } from './record-text.ts';
-import { itemHays, placeAddress } from './items.ts';
+import { blankUrl, itemHays, placeAddress } from './items.ts';
 import { documentLink, recordLink } from './links.ts';
 
 /** Where a thing stands in an answer across many: records first, then documents and their pages. */
@@ -47,7 +47,7 @@ const hay = (address: string, text: string, o: { first?: number; link?: string |
 async function thingHay(ctx: AppContext, p: Principal, a: Address): Promise<Hay> {
   const thing: TextThing = await readThing(ctx, p, a);
   const piece = partOfThing(thing, partOf(a));
-  return hay(thing.address, piece.text, { first: piece.range?.from ?? 1, link: thing.link, tier: a.kind === 'record' ? TIER.record : TIER.document });
+  return hay(thing.address, blankUrl(piece.text, thing.link), { first: piece.range?.from ?? 1, link: thing.link, tier: a.kind === 'record' ? TIER.record : TIER.document });
 }
 
 async function documentHays(ctx: AppContext, p: Principal, a: { workspace: string; document: string }): Promise<Hay[]> {
@@ -60,7 +60,10 @@ async function documentHays(ctx: AppContext, p: Principal, a: { workspace: strin
 }
 
 async function registryHays(ctx: AppContext, p: Principal, prefix: string): Promise<Hay[]> {
-  return (await listDecisions(ctx, p, prefix)).map((d) => hay(d.ref, recordText(d), { link: recordLink(ctx, d.workspace, d.ref), tier: TIER.record }));
+  return (await listDecisions(ctx, p, prefix)).map((d) => {
+    const link = recordLink(ctx, d.workspace, d.ref);
+    return hay(d.ref, blankUrl(recordText(d, link), link), { link, tier: TIER.record });
+  });
 }
 
 async function haystack(ctx: AppContext, p: Principal, given: Address, query: string, regex: boolean): Promise<{ hays: Hay[]; picked?: string }> {

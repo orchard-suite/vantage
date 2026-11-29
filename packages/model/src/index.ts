@@ -15,3 +15,4 @@ export { migrateDocument, CURRENT_VERSION, MIGRATIONS, type Migration } from './
 export { PROFILES, profileTypes, typeForSource, type Profile } from './profiles.ts';
 export * from './decision-ref.ts';
 export { checkStyle, contrast, STYLE_CONTRAST, STYLE_PARTS, DeckStyleSchema, type StyleColors, type DeckStyle, type StylePart } from './schema-style.ts';
+export * from './keys.ts';

@@ -61,4 +61,6 @@ a.v-work-ref[data-class=done] .v-item-state{background:var(--ok-bg);color:var(--
 .v-dec-status{font-size:var(--fs-xs);color:var(--faint)}
 .v-decs .gone .v-dec-title{color:var(--muted);text-decoration:line-through}
 a.v-decision[href]{color:var(--accent-ink);text-decoration:underline;text-decoration-color:var(--accent-soft)}
+a.v-key[href]{color:var(--accent-ink);text-decoration:underline;text-decoration-color:var(--accent-soft)}
+svg a.v-key{text-decoration:underline;cursor:pointer}
 `;

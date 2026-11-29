@@ -9,7 +9,8 @@ import type { AccessibleWorkspace } from '../authz.ts';
 import type { BaseKind, RoadmapLook } from '@vantage/model';
 import { escapeHtml } from './html.ts';
 import { ico } from './icons.ts';
-import { bodyHtml } from './decisions-page.ts';
+import type { KeyLinks } from '@vantage/model';
+import { bodyHtml, keyedHtml } from './decisions-page.ts';
 import type { KindRow } from '../tracking/kinds.ts';
 import { attestedText, type Card, type Row } from '../tracking/read.ts';
 import type { MoveOption } from '../tracking/gate.ts';
@@ -119,6 +120,8 @@ export interface ItemPageModel {
   readonly shipped?: BaseKind | undefined;
   /** For a proposal: whether a move to its accepted state is open to the reader. */
   readonly accepts?: boolean;
+  /** What each key the page names opens, for the reader (VAN-0005). */
+  readonly keys: KeyLinks;
 }
 
 /** The page body of one item; the route wraps it in the app frame. */
@@ -140,7 +143,7 @@ export function itemBody(ws: AccessibleWorkspace | undefined, wsName: string, m:
     ...(c.scope ? [cell('Scope', escapeHtml(c.scope))] : []),
     ...(c.due ? [cell('Due', `${escapeHtml(dueText(c.due))}${c.due.overdue ? ' <span class="pill bad">Overdue</span>' : ''}`)] : []),
     ...Object.entries(c.labels).filter(([k]) => !(c.due && k === 'due')).map(([k, v]) => cell(escapeHtml(k), escapeHtml(String(v)))),
-    ...(c.parent ? [cell('Part of', escapeHtml(c.parent))] : []),
+    ...(c.parent ? [cell('Part of', keyedHtml(c.parent, m.keys))] : []),
     ...(c.span ? [cell('Span', escapeHtml(spanText(c.span)))] : []),
     ...(c.milestone ? [cell('Milestone', escapeHtml(rollupText(c.milestone)))] : []),
     ...(c.exposure ? [cell('Exposure', escapeHtml(c.exposure))] : []),
@@ -157,10 +160,10 @@ export function itemBody(ws: AccessibleWorkspace | undefined, wsName: string, m:
   const watchBtn = `<button class="btn ghost sm" type="button" data-work="${escapeHtml(api)}/${m.watching ? 'release' : 'hold'}" data-body='{"watch":true}' title="${m.watching ? 'Stop hearing about it' : 'Hear about its questions, answers, due dates, and lapsed runs without holding it'}">${m.watching ? 'Stop watching' : 'Watch'}</button>`;
   const actions = `<div class="work-actions" aria-label="Moves open to you">${moveButtons.join('') || '<span class="none">No move is open to you from here.</span>'}${holdBtn}${watchBtn}<p class="work-error" role="alert" hidden></p></div>`;
   const noteForm = m.author ? `<form class="work-note" data-api="${escapeHtml(api)}/notes"><label class="sr-only" for="work-note">Add a note</label><textarea class="field" id="work-note" name="text" rows="3" maxlength="4000" placeholder="Add a note" required></textarea><button class="btn sm">Add note</button></form>` : '';
-  const list = (items: readonly string[], none: string): string => (items.length ? `<ul class="dec-links">${items.map((x) => `<li>${escapeHtml(x)}</li>`).join('')}</ul>` : `<p class="none">${none}</p>`);
-  const notes = m.notes.length ? m.notes.map((n) => `<div class="dec-alt">${bodyHtml(`${c.key}-n`, n, new Map())}</div>`).join('') : '<p class="none">No notes yet.</p>';
+  const list = (items: readonly string[], none: string): string => (items.length ? `<ul class="dec-links">${items.map((x) => `<li>${keyedHtml(x, m.keys)}</li>`).join('')}</ul>` : `<p class="none">${none}</p>`);
+  const notes = m.notes.length ? m.notes.map((n) => `<div class="dec-alt">${bodyHtml(`${c.key}-n`, n, m.keys)}</div>`).join('') : '<p class="none">No notes yet.</p>';
   const files = m.files.length ? `<ul class="dec-links">${m.files.map((f) => `<li><a href="${escapeHtml(api)}/files/${encodeURIComponent(f.id)}">${escapeHtml(f.name)}</a> <span class="caps">${f.size.toLocaleString('en-US')} bytes</span></li>`).join('')}</ul>` : '<p class="none">No files.</p>';
-  const body = c.hasBody ? `<section class="work-body" aria-label="The work">${m.body.trim() ? bodyHtml(`${c.key}-b`, m.body, new Map()) : '<p class="none">No description yet.</p>'}</section>` : '';
+  const body = c.hasBody ? `<section class="work-body" aria-label="The work">${m.body.trim() ? bodyHtml(`${c.key}-b`, m.body, m.keys) : '<p class="none">No description yet.</p>'}</section>` : '';
   const proposal = c.proposal ? proposalSection(api, c.proposal, !!m.accepts) : '';
   return `<div class="dec-page">${head}${actions}<div class="dec-meta">${meta.join('')}</div><article class="dec-body">${proposal}${body}<h2>Notes</h2>${noteForm}${notes}<h2>Links</h2>${list(m.links, 'No links.')}<h2>Files</h2>${files}<h2>History</h2>${list(m.history, 'Nothing yet.')}</article></div>`;
 }
