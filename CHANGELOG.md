@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.38.1](https://github.com/orchard-suite/vantage/compare/v4.38.0...v4.38.1) (2026-11-29)
+
+### Bug Fixes
+
+* **vantage:** spend no forge call on a non-item key ([493f17f](https://github.com/orchard-suite/vantage/commit/493f17fae59664dcc28ee757da53df7a44852f62))
+
 ## [4.38.0](https://github.com/orchard-suite/vantage/compare/v4.37.0...v4.38.0) (2026-11-29)
 
 ### Features
