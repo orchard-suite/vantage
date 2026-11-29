@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.35.0](https://github.com/orchard-suite/vantage/compare/v4.34.1...v4.35.0) (2026-11-29)
+
+### Features
+
+* **vantage:** open one-view documents on their view ([7d0618e](https://github.com/orchard-suite/vantage/commit/7d0618e27391a799fed0c9d7f94bc807f885d918))
+
+### Bug Fixes
+
+* **vantage:** never show a deck's slide stack as a card ([7315467](https://github.com/orchard-suite/vantage/commit/7315467d14b7cd7c3ec5760dc68b706787f29920))
+
 ## [4.34.1](https://github.com/orchard-suite/vantage/compare/v4.34.0...v4.34.1) (2026-11-29)
 
 ### Bug Fixes
