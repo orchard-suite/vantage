@@ -6,7 +6,8 @@
  * which boxes and page sections a commit may have made stale against the
  * evidence a document records, and links each commit to the items it
  * names as proof. A commit never changes, so each is read once and kept
- * between runs.
+ * between runs. Each repository's history is bounded in size (`./bound.ts`),
+ * in the batch and in what is kept.
  *
  * Each forge signs in its own way: GitHub with a token or as a GitHub App
  * (`./github.ts`), GitLab with a token (`./gitlab.ts`).
@@ -20,6 +21,7 @@ import type { Forge, ForgeCommit, RepositoryReader } from './forge.ts';
 import { githubForge, repositoryHost } from './github.ts';
 import { gitlabForge, gitlabHost } from './gitlab.ts';
 import { workTrailers } from './trailers.ts';
+import { boundHistory } from './bound.ts';
 
 export { GIT_PERMISSIONS, repositoryHost } from './github.ts';
 export { gitlabHost } from './gitlab.ts';
@@ -116,22 +118,29 @@ export const gitConnector: Connector<GitConfig> = {
       const listed = await reader.list(branch, config.depth);
       let read = 0;
       let named = 0;
-      const commits: Changes['commits'] = [];
+      const seen: { key: string; commit: KeptCommit; fresh: boolean }[] = [];
       // The list is newest first; the history is oldest first.
       for (const sha of listed.reverse()) {
         const key = `${repo}@${sha}`;
         let c = keptCommit(ctx.kept?.get(key));
+        const fresh = !c;
         if (!c) {
           const d = await reader.commit(sha);
           const trailers = workTrailers(d.message);
           if (trailers.bad.length) log.warn('git work trailer is not an item key', { repository: repo, sha: d.sha, values: trailers.bad });
           c = { sha: d.sha, ...(d.at ? { at: new Date(d.at).toISOString() } : {}), title: d.message.split('\n')[0]!.slice(0, 500), files: d.files.slice(0, 300).map((f) => ({ path: f.path, ...(cut(f.patch) !== undefined ? { patch: cut(f.patch)! } : {}) })), work: trailers.keys.slice(0, 50) };
-          ctx.kept?.set(key, c);
           read++;
         }
-        const { work, ...rest } = c;
-        if (work.length) named++;
-        commits.push({ ...rest, ...(work.length ? { work } : {}), files: c.files.filter((f) => watches(config.paths, f.path)) });
+        if (c.work.length) named++;
+        seen.push({ key, commit: c, fresh });
+      }
+      const bounded = boundHistory(seen.map(({ commit: { work, ...rest } }) => ({ ...rest, ...(work.length ? { work } : {}), files: rest.files.filter((f) => watches(config.paths, f.path)) })));
+      const commits = bounded.commits;
+      // What is kept is bounded the same way: diffs only of watched files in the history's newest commits.
+      const withDiff = new Set(commits.flatMap((c) => c.files.filter((f) => f.patch !== undefined).map((f) => `${c.sha}:${f.path}`)));
+      for (const { key, commit, fresh } of seen) {
+        const next: KeptCommit = { ...commit, files: commit.files.map((f) => (f.patch === undefined || withDiff.has(`${commit.sha}:${f.path}`) ? f : { path: f.path })) };
+        if (fresh || next.files.some((f, i) => f.patch !== commit.files[i]!.patch)) ctx.kept?.set(key, next);
       }
       const repository = `${forge.host}/${repo}`;
       const checked: CheckedCommit[] = [];
@@ -140,7 +149,7 @@ export const gitConnector: Connector<GitConfig> = {
         if (c.slice(0, at) === repository) checked.push(await checkCommit(reader, repository, branch, c.slice(at + 1), ctx.now()));
       }
       const head = commits[commits.length - 1]?.sha;
-      log.info('git history read', { forge: config.forge, repository: repo, branch, commits: commits.length, read, naming: named, checked: checked.length });
+      log.info('git history read', { forge: config.forge, repository: repo, branch, commits: commits.length, read, naming: named, checked: checked.length, dropped: bounded.dropped, diffsCut: bounded.cut });
       if (head === undefined) continue;
       yield { source: 'git', observed: ctx.now().toISOString(), partial: true, entities: [], relations: [], changes: [{ repository, branch, head, commits, ...(checked.length ? { checked } : {}) }] };
     }

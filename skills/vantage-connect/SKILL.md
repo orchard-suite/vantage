@@ -86,7 +86,11 @@ of its source; an item it leaves out is closed.
 `git` reads the recent history of `repositories` on their default branch
 (or `branch`): each commit and the files it changed, with the start of
 each diff, `depth` commits back (200 by default), narrowed to `paths`
-when given. It draws nothing. The hub keeps the history per repository,
+when given. Each repository's history is kept to about 500 KB: every
+commit's files come first, the diffs of the newest commits fill the room
+left, and past that the oldest commits drop off as a shorter `depth`
+would. Any number of repositories lands: a run too big for one push goes
+as several. It draws nothing. The hub keeps the history per repository,
 and every document whose `docs.repository` names it reads
 `workspace/document/stale`: the boxes and page sections whose evidence
 files a later commit changed, with the diffs. Set `every` to how often

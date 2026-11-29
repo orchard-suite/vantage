@@ -6,7 +6,8 @@ import { z } from 'zod';
 import { createRegistry, decodeKept, runConnectorOnce, type Connector, type FetchLike } from '@vantage/connectors';
 import { testApp } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
-import { keptKey } from '../api/push.ts';
+import { keptKey, PUSH_MAX_BYTES } from '../api/push.ts';
+import { readHistory } from './history.ts';
 
 const kind: Connector<{ rg: string }> = {
   id: 'groups',
@@ -103,6 +104,53 @@ describe('connector runner', () => {
     expect((await t.app.request(`/api/v1/connector/${id}/kept`, { headers: other })).status).toBe(404);
     expect((await t.app.request(`/api/v1/workspaces/${ws.slug}/connectors/counter`, { method: 'DELETE', headers: author.headers })).status).toBe(204);
     expect(await t.ctx.blob.get(keptKey(org, id))).toBeUndefined();
+    await t.ctx.db.close();
+  });
+
+  test('a run of many repositories lands in pushes under the limit, and the hub keeps each history', async () => {
+    const t = await testApp();
+    const author = await t.bearer('author');
+    const ws = ((await t.json('/api/v1/workspaces', { headers: author.headers })).body['workspaces'] as { slug: string }[])[0]!;
+    const created = await t.json(`/api/v1/workspaces/${ws.slug}/connectors`, { method: 'POST', headers: { ...author.headers }, body: JSON.stringify({ name: 'Code', slug: 'code', connector: 'push', clientId: 'app-4' }) });
+    const id = created.body['id'] as string;
+    await t.ctx.db.query("update sources set connector = 'histories', config = '{}' where id = $1", [id]);
+    // 73 repositories, each with a history the size a git connector bounds one to: about 29 MB in all.
+    const patch = `@@ -1 +1 @@\n${'+x'.repeat(1_990)}`;
+    const histories: Connector<Record<string, never>> = {
+      id: 'histories',
+      configSchema: z.object({}).strict(),
+      async *discover(ctx) {
+        for (let r = 0; r < 73; r++) {
+          const commit = { sha: `${r.toString(16).padStart(7, '0')}`, at: '2026-11-01T10:00:00Z', files: Array.from({ length: 100 }, (_, i) => ({ path: `src/f${i}.ts`, patch })) };
+          yield { source: 'x', observed: ctx.now().toISOString(), partial: true, entities: [], relations: [], changes: [{ repository: `git.example.com/acme/repo-${r}`, branch: 'main', head: commit.sha, commits: [commit] }] };
+        }
+      },
+    };
+    const dir = mkdtempSync(join(tmpdir(), 'vantage-runner-'));
+    writeFileSync(join(dir, 'token'), 'kube-sa-token\n');
+    const access = (await t.connector('app-4')).authorization!.slice(7);
+    const posted: number[] = [];
+    const fetchImpl: FetchLike = async (input, init) => {
+      const url = String(input instanceof Request ? input.url : input);
+      if (url.startsWith('https://login.example/token')) return new Response(JSON.stringify({ access_token: access }), { headers: { 'content-type': 'application/json' } });
+      // A real client names the body's length; the hub's limit reads it.
+      if (typeof init?.body === 'string') {
+        const length = Buffer.byteLength(init.body);
+        if (url.endsWith('/batches')) posted.push(length);
+        init = { ...init, headers: { ...(init.headers as Record<string, string>), 'content-length': String(length) } };
+      }
+      return t.app.request(url.replace('https://hub.test', ''), init as RequestInit);
+    };
+    await runConnectorOnce({ hub: 'https://hub.test', connector: id, tokenUrl: 'https://login.example/token', clientId: 'app-4', scope: 'api://hub/.default', assertionFile: join(dir, 'token'), registry: createRegistry([histories as Connector]), log: quiet, fetch: fetchImpl });
+    expect(posted.length).toBeGreaterThan(1);
+    expect(Math.max(...posted)).toBeLessThanOrEqual(PUSH_MAX_BYTES);
+    expect(posted.reduce((a, b) => a + b, 0)).toBeGreaterThan(PUSH_MAX_BYTES);
+    await createWorker(t.ctx).drain();
+    const org = (await t.ctx.db.query<{ org_id: string }>('select org_id from sources where id = $1', [id]))[0]!.org_id;
+    for (const r of [0, 36, 72]) expect((await readHistory(t.ctx, org, `git.example.com/acme/repo-${r}`))?.commits[0]!.files).toHaveLength(100);
+    const runs = await t.ctx.db.query<{ status: string }>('select status from source_runs where source_id = $1', [id]);
+    expect(runs.length).toBe(posted.length);
+    expect(runs.every((x) => x.status === 'ok')).toBe(true);
     await t.ctx.db.close();
   });
 

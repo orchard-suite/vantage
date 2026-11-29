@@ -13,11 +13,13 @@
  * and stored back after its batch is pushed, when it changed; the hub holds
  * it as bytes it never reads. A run that fails before it pushes is reported
  * to the hub, with the pool's run when it has one, then rethrown, and keeps
- * nothing. A run that cannot sign in or read its settings cannot report;
+ * nothing. A batch too big for one push goes as several (`splitBatch`):
+ * its repository histories in partial slices, then the full read last.
+ * A run that cannot sign in or read its settings cannot report;
  * in the pool, the hub records that failure from the pool's word.
  */
 import { readFileSync } from 'node:fs';
-import type { Batch } from './batch.ts';
+import { splitBatch, type Batch } from './batch.ts';
 import type { AppIdentity, ConnectorRegistry, FetchLike, Logger } from './connector.ts';
 import { decodeKept, encodeKept, keptStore, type KeptStore } from './kept.ts';
 import { runConnector } from './run.ts';
@@ -178,7 +180,10 @@ export async function runConnectorOnce(o: RunnerOptions): Promise<RunnerOutcome>
       clearTimeout(timer);
       o.signal?.removeEventListener('abort', stop);
     }
-    const pushed = await call(`/connector/${encodeURIComponent(settings.id)}/batches`, { method: 'POST', body: JSON.stringify(batch) });
+    const pushes = splitBatch(batch);
+    if (pushes.length > 1) log.info('runner batch split', { pushes: pushes.length, repositories: batch.changes?.length ?? 0 });
+    let pushed: Record<string, unknown> = {};
+    for (const b of pushes) pushed = await call(`/connector/${encodeURIComponent(settings.id)}/batches`, { method: 'POST', body: JSON.stringify(b) });
     await storeKept(fetchImpl, keptUrl, headers.authorization, kept, log);
     const outcome = { connector: settings.slug, kind: settings.connector, entities: batch.entities.length, relations: batch.relations.length, job: typeof pushed['job'] === 'string' ? pushed['job'] : null };
     log.info('runner end', { ...outcome });

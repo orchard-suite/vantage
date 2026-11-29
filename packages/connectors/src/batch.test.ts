@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { BatchSchema, batchJsonSchema, entityKey, mergeBatches, relationKey } from './batch.ts';
+import { BatchSchema, batchJsonSchema, entityKey, mergeBatches, relationKey, splitBatch, type Batch } from './batch.ts';
 
 const spec = {
   source: 'orrery',
@@ -45,4 +45,18 @@ describe('batch schema', () => {
     expect(merged.relations).toHaveLength(1);
     expect(() => mergeBatches([{ ...merged, source: 'x' }, merged], '2026-10-28T10:00:02Z')).toThrow('sources differ');
   });
+
+  test('splitBatch sends a batch that fits whole, and one that does not as history slices then the full read', () => {
+    const history = (r: number) => ({ repository: `git.example.com/acme/r${r}`, branch: 'main', head: 'aaa1111', commits: [{ sha: 'aaa1111', files: [{ path: 'a.ts', patch: 'x'.repeat(300) }] }] });
+    const batch: Batch = { source: 's', observed: '2026-10-28T10:00:00Z', entities: [{ id: 'a', type: 't', name: 'A' }], relations: [], changes: Array.from({ length: 10 }, (_, r) => history(r)) };
+    expect(splitBatch(batch, 1_000_000)).toEqual([batch]);
+    const pushes = splitBatch(batch, 1_200);
+    expect(pushes.length).toBeGreaterThan(2);
+    for (const p of pushes) expect(Buffer.byteLength(JSON.stringify(p))).toBeLessThanOrEqual(1_200);
+    const last = pushes.at(-1)!;
+    expect(last).toEqual({ source: 's', observed: '2026-10-28T10:00:00Z', entities: batch.entities, relations: [] });
+    expect(pushes.slice(0, -1).every((p) => p.partial === true && p.entities.length === 0)).toBe(true);
+    expect(pushes.flatMap((p) => p.changes ?? []).map((c) => c.repository)).toEqual(batch.changes!.map((c) => c.repository));
+  });
 });
+

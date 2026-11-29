@@ -182,3 +182,38 @@ export function mergeBatches(batches: readonly Batch[], observed: string): Batch
   }
   return { source: first.source, observed, entities: [...entities.values()], relations: [...relations.values()], ...(items.size ? { items: [...items.values()] } : {}), ...(changes.size ? { changes: [...changes.values()] } : {}) };
 }
+
+/** The most bytes a runner sends in one push; the hub refuses a body over 20 MB, and this leaves it room. */
+export const PUSH_SLICE_BYTES = 8_000_000;
+
+const bytesOf = (v: unknown): number => Buffer.byteLength(JSON.stringify(v));
+
+/**
+ * A run's batch as the pushes that carry it, each at most `max` bytes when
+ * its parts allow. A batch that fits goes whole. One that does not sends
+ * its repository histories first, packed into partial slices (the hub
+ * keeps each repository's history on its own), and the rest last as the
+ * full read, so what the run did not see is still marked missing.
+ */
+export function splitBatch(batch: Batch, max: number = PUSH_SLICE_BYTES): Batch[] {
+  if (!batch.changes?.length || bytesOf(batch) <= max) return [batch];
+  const { changes, ...rest } = batch;
+  const empty: Batch = { source: batch.source, observed: batch.observed, partial: true, entities: [], relations: [] };
+  const base = bytesOf({ ...empty, changes: [] });
+  const out: Batch[] = [];
+  let pack: Changes[] = [];
+  let size = base;
+  for (const c of changes) {
+    const s = bytesOf(c) + 1;
+    if (pack.length && size + s > max) {
+      out.push({ ...empty, changes: pack });
+      pack = [];
+      size = base;
+    }
+    pack.push(c);
+    size += s;
+  }
+  if (pack.length) out.push({ ...empty, changes: pack });
+  out.push(rest);
+  return out;
+}
