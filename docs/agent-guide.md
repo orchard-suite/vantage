@@ -2356,7 +2356,8 @@ anyone for an estimate.
 - **Flow.** Cycle time runs from an item's first move into an
   in-progress state to the move that leaves it done; throughput counts
   the items done in each week, empty weeks too. Both are measured over
-  the last 90 days per kind, per owner, and per agent (an item counts for
+  the last 90 days, or since the organization first tracked work when
+  that is sooner, per kind, per owner, and per agent (an item counts for
   every agent that claimed it), with the 50th and 85th percentiles. Read a
   kind's flow, by owner and agent: `vantage_outline PLAN#flow`.
   Milestones, risks, requests, proposals, and insights are not work a
@@ -2367,7 +2368,11 @@ anyone for an estimate.
   kind's, else all work. It starts once everything it `waits-on` has
   finished and a slot in its owner's lane is free. A lane works as many
   items at once as the estate states, or as its flow measures (finished
-  per day times the mean cycle time, at least one). An item under way
+  per day times the mean cycle time, at least one). A measured lane
+  never finishes work faster than it did: each item holds its slot for
+  at least the lane's width over its finished items per day, so a chain
+  of waits finishes later at each link even when cycle times measure
+  near zero. An item under way
   draws only from the cycle times longer than its age. A parent finishes
   with its last part. An open outside ticket it waits on has no known
   finish, so it is counted from today and named. The card's `forecast`

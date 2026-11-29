@@ -2,7 +2,8 @@
  * Forecasts from measured flow (VAN-3030), by Monte Carlo. Each trial
  * works the open plan through in order: an item starts once everything it
  * waits on has finished and a slot in its owner's lane is free, and takes
- * a cycle time drawn from the items like it that finished. An item under
+ * a cycle time drawn from the items like it that finished, but never less
+ * than its lane's measured pace allows. An item under
  * way draws from the cycle times longer than its age, less its age. A
  * parent finishes with its last part. A milestone finishes with the last
  * open item toward it. The 50th and 85th percentiles over the trials are
@@ -162,6 +163,18 @@ export function measuredLane(g: Group | undefined, days: number): number {
   return Math.max(1, Math.round((g.done / days) * mean));
 }
 
+/**
+ * The fewest days one slot of a measured lane spends on an item: the
+ * lane's width over the items it finished per day. A lane rounded up to
+ * one slot over cycle times near zero would otherwise finish work faster
+ * than it ever has, and a chain of waits would add nothing to its first
+ * link. Zero when the lane finished nothing.
+ */
+export function laneFloor(g: Group | undefined, days: number): number {
+  if (!g || !g.done) return 0;
+  return measuredLane(g, days) / (g.done / days);
+}
+
 /** The items in the order a trial works them: each after what it waits on and its parts, then under way first, then in their place. */
 function workOrder(items: readonly PlanItem[], deps: ReadonlyMap<string, readonly string[]>): PlanItem[] {
   const priority = new Map(items.map((x, i) => [x.id, (x.class === 'in-progress' ? 0 : 1) * items.length + i]));
@@ -215,7 +228,11 @@ export function simulate(plan: Plan, flow: Flow, opts: SimulateOptions = {}): Fo
       else unforecast.add(x.id);
     }
   }
-  const laneOf = (owner: string | null): number => opts.capacity?.get(owner ?? '') ?? (owner ? measuredLane(flow.owner.get(owner), flow.days) : measuredLane(flow.all, flow.days));
+  const laneGroup = (owner: string | null): Group | undefined => (owner ? flow.owner.get(owner) : flow.all);
+  const stated = (owner: string | null): number | undefined => opts.capacity?.get(owner ?? '');
+  const laneOf = (owner: string | null): number => stated(owner) ?? measuredLane(laneGroup(owner), flow.days);
+  // A stated lane is taken as stated; a measured one finishes no faster than it was measured to.
+  const floorOf = (owner: string | null): number => (stated(owner) === undefined ? laneFloor(laneGroup(owner), flow.days) : 0);
   // Each item draws from its own stream, so a change to one item leaves every other item's draws as they were.
   const draws = new Map<string, () => number>();
   const pick = (id: string, xs: readonly number[]): number => {
@@ -250,7 +267,7 @@ export function simulate(plan: Plan, flow: Flow, opts: SimulateOptions = {}): Fo
           end = earliest + took;
           slots[slot] = Math.max(slots[slot]!, end);
         } else {
-          took = pick(x.id, b.samples);
+          took = Math.max(pick(x.id, b.samples), floorOf(x.owner));
           end = Math.max(earliest, slots[slot]!) + took;
           slots[slot] = end;
         }

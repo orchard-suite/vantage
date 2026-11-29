@@ -33,14 +33,14 @@ async function seeded() {
   await t.bearer('bob');
   await t.bearer('carol');
   const a = ada.principal;
-  // Six items done over the last weeks, each four days from its start to done.
+  // Six items done over the last weeks, one every three days, each four days from its start to done.
   for (let i = 1; i <= 6; i++) {
     await put(t.ctx, a, { kind: 'SW', title: `Done work ${i}` }, `sw${i}`);
     await move(t.ctx, a, `SW-${i}`, { to: 'doing' }, `go${i}`);
     await hold(t.ctx, a, `SW-${i}`, undefined, `h${i}`);
     await move(t.ctx, a, `SW-${i}`, { to: 'done' }, `fin${i}`);
     const id = (await findItem(t.ctx, a, `SW-${i}`)).item.id;
-    const done = Date.now() - i * 5 * DAY;
+    const done = Date.now() - i * 3 * DAY;
     await t.ctx.db.query("update item_events set at = $2 where item_id = $1 and type = 'moved' and data ->> 'to' = 'done'", [id, new Date(done)]);
     await t.ctx.db.query("update item_events set at = $2 where item_id = $1 and (type <> 'moved' or data ->> 'to' <> 'done')", [id, new Date(done - 4 * DAY)]);
   }
@@ -48,10 +48,11 @@ async function seeded() {
 }
 
 describe('forecasts in the hub', () => {
-  test('flow is read from the events, per kind and owner, at the kind\'s #flow', async () => {
+  test('flow is read from the events, per kind and owner, at the kind\'s #flow, over the days since work was first tracked', async () => {
     const { t, a } = await seeded();
     const text = await outline(t.ctx, a, parseAddress('SW#flow'));
-    expect(text).toContain('SW flow over the 90 days');
+    // The first event is 22 days old, so the window is 23 days, not 90 with most of them empty.
+    expect(text).toContain('SW flow over the 23 days');
     expect(text).toContain('6 done; cycle 50% 4 days, 85% 4 days (from 6)');
     expect(text).toContain('by owner:\n  ada@example.com: 6 done');
   });

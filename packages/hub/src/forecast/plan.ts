@@ -49,9 +49,21 @@ export async function flowLogs(db: Db, orgId: string, now: Date, days = FLOW_WIN
   return [...out.values()];
 }
 
-/** Flow over the window that ends now. */
+/**
+ * How many days of flow there are to measure, up to the window: an
+ * organization that began tracking work last week has a week of pace,
+ * not ninety days with most of them empty.
+ */
+export async function flowDays(db: Db, orgId: string, now: Date, days = FLOW_WINDOW_DAYS): Promise<number> {
+  const first = await maybe<{ at: Date | null }>(db, 'select min(at) as at from item_events where org_id = $1', [orgId]);
+  if (!first?.at) return days;
+  return Math.min(days, Math.max(1, Math.ceil((now.getTime() - new Date(first.at).getTime()) / DAY)));
+}
+
+/** Flow over the window that ends now, from when the organization began tracking work if that is later. */
 export async function flowNow(db: Db, orgId: string, now = new Date(), days = FLOW_WINDOW_DAYS): Promise<Flow> {
-  return measureFlow(await flowLogs(db, orgId, now, days), now.toISOString(), days);
+  const span = await flowDays(db, orgId, now, days);
+  return measureFlow(await flowLogs(db, orgId, now, span), now.toISOString(), span);
 }
 
 /**

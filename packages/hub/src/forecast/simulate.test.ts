@@ -35,6 +35,19 @@ describe('forecasts', () => {
     expect(measured.items['c']).toMatchObject({ p50: '2026-12-06', lane: 5, basis: { group: 'owner', name: 'user:ada', n: 5 } });
   });
 
+  test('a chain of waits finishes later at each link even when cycle times measure near zero: a measured lane works no faster than it finished', () => {
+    // Ten items finished in ten days, each within an hour of starting: one slot, one item a day.
+    const quick = flowOf([0, 0, 0, 0, 0.1], { 'user:ada': [0, 0, 0, 0, 0.1] }, 10);
+    const owner = new Map([['user:ada', { ...group([0, 0, 0, 0, 0.1]), done: 10 }]]);
+    const flow: Flow = { ...quick, owner, all: { ...quick.all, done: 10 } };
+    const chain = [item('a', { owner: 'user:ada' }), item('b', { waits: ['a'] }), item('c', { owner: 'user:ada', waits: ['b'] }), item('d', { waits: ['c'] })];
+    const f = simulate({ today: TODAY, items: chain, milestones: [] }, flow);
+    expect(['a', 'b', 'c', 'd'].map((id) => f.items[id]!.p50)).toEqual(['2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05']);
+    // A stated lane is taken as stated: the same chain at near-zero cycle times stays on one day.
+    const stated = simulate({ today: TODAY, items: chain, milestones: [] }, flow, { capacity: new Map([['user:ada', 1], ['', 1]]) });
+    expect(stated.items['d']!.p50).toBe('2026-12-02');
+  });
+
   test('an item under way draws from the cycle times longer than its age; with nothing measured, it has no forecast', () => {
     const f = simulate({ today: TODAY, items: [item('a', { class: 'in-progress', started: '2026-11-28' })], milestones: [] }, flowOf([2, 10, 10, 10, 10]), { capacity: wide });
     expect(f.items['a']!.p85).toBe('2026-12-08');
