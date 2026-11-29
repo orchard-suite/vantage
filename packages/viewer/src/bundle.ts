@@ -177,6 +177,17 @@ export interface BundleHub {
   readonly csrf?: string;
   /** The look the reader picked on their account: it wins over this browser's memory, and system follows the system setting. */
   readonly theme?: 'system' | 'light' | 'dark';
+  /** Who leases the document, a page, or a view of it, and since when (VAN-3066); none when nobody does. */
+  readonly leases?: readonly BundleLease[];
+}
+
+/** A lease as the viewer shows it: who works on what, since when. */
+export interface BundleLease {
+  /** What it holds, as the hub names it: the document, `pages/x.md`, or `#views.id`. */
+  readonly on: string;
+  readonly by: string;
+  /** ISO time it was taken. */
+  readonly since: string;
 }
 
 export interface Bundle {
@@ -224,7 +235,20 @@ export function pickerOrder(views: readonly BundleView[], parts = false): Bundle
 
 /** What the app bar says while the hub draws a newer version than the one on the stage. */
 export function drawingNote(bundle: Bundle): string | undefined {
-  return bundle.drawing ? 'Drawing your change' : undefined;
+  const lease = leaseNote(bundle.hub?.leases ?? []);
+  return [bundle.drawing ? 'Drawing your change' : undefined, lease].filter(Boolean).join(' · ') || undefined;
+}
+
+/** Who works on the document now, from its leases: `Leased by Ada since 5:04 PM`, with the page or view when a lease holds one. */
+export function leaseNote(leases: readonly BundleLease[]): string | undefined {
+  if (!leases.length) return undefined;
+  const one = (l: BundleLease): string => {
+    const at = new Date(l.since);
+    const clock = Number.isNaN(at.getTime()) ? '' : ` since ${at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
+    return `${l.by}${l.on ? ` on ${l.on}` : ''}${clock}`;
+  };
+  const more = leases.length > 2 ? ` and ${leases.length - 2} more` : '';
+  return `Leased by ${leases.slice(0, 2).map(one).join('; ')}${more}`;
 }
 
 /** A document has an overview page only when there is more than one view to choose from; one with a single view opens on it (VAN-3041). */

@@ -13,6 +13,6 @@ export { createFront, firstOf, inProcess, TOOL_DOOR, type Backend, type Closable
 export { countLines, headingOutline, headingSlug, headings, lineRange, markdownRange, sliceLines, type Heading, type Range } from './markdown.ts';
 export { guideOutline, guidePart, guideText, guideTopics, schemaOutline, schemaPart, schemaText } from './guide-text.ts';
 export { DOCUMENT_ADDRESS, FIND, OUTLINE, PATCH, READ, WRITE, WRITE_SHAPE, WRITE_SHAPE_FILES, type Edit } from './verbs.ts';
-export { ITEM, QUEUE, WORK_IMPORT } from './item-tool.ts';
+export { ITEM, LEASE, QUEUE, WORK_IMPORT } from './item-tool.ts';
 export { WORKSPACE_ICONS, iconFormatOf, type IconFormat } from './icon-tool.ts';
 export * from './import-answer.ts';

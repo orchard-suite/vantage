@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { SAMPLE_YAML } from '../testing.ts';
+import { SAMPLE_YAML, headVersionOf } from '../testing.ts';
 import { backfillCitations } from './citations.ts';
 import { citingPage, citingYaml, grant, seeded, workspaceOf } from './test-kit.ts';
 import { saveDocument } from '../documents/save.ts';
@@ -36,7 +36,7 @@ describe('the citation index', () => {
     expect(b.documents[0]!.places.find((x) => x.kind === 'page')!.url).toBe(`/w/${ws.slug}/${doc.slug}#guide`);
     expect(b.hidden).toBe(0);
 
-    await t.json(`/api/v1/workspaces/${ws.slug}/documents/${doc.slug}`, { method: 'PUT', headers: me.headers, body: JSON.stringify({ yaml: SAMPLE_YAML }) });
+    await t.json(`/api/v1/workspaces/${ws.slug}/documents/${doc.slug}`, { method: 'PUT', headers: me.headers, body: JSON.stringify({ yaml: SAMPLE_YAML, expectedVersion: await headVersionOf(t, ws.slug, doc.slug) }) });
     expect((await cited('SHOP-2001')).documents).toHaveLength(0);
   });
 

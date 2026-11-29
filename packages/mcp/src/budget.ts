@@ -26,8 +26,8 @@ export const BUDGET = {
     coreTools: 7_500,
     /** The same on a laptop, where the bridge adds paths, checkout, and sync. Measured 9,153. */
     laptopTools: 9_500,
-    /** The connect instructions. Measured 1,026 on a hub and 1,193 on a laptop. */
-    instructions: 1_200,
+    /** The connect instructions. Measured 1,293 on a hub and 1,460 on a laptop, with the rewrite, lease, and worktree rules (VAN-3066). */
+    instructions: 1_500,
     /** The first paragraph of the instructions. Codex asks that the first 512 characters stand alone. */
     instructionsLead: 512,
     /** The descriptions of every skill the plugin ships. Measured 1,962. */

@@ -13,6 +13,8 @@ const REST = [
   'Save what a person asked for before you answer (vantage_write to ~ is their own workspace).',
   'To a person, name a thing only as [KEY](url) or [Name](url), the URL from its answer; never a bare key or its contents.',
   'Comments, history, connectors, publishing, and record moves: vantage_tool.',
+  'A rewrite of a thing that exists merges from the version you last read whole: read it first, or patch. Lease a thing before a long edit (vantage_lease); a lease never blocks.',
+  'Edit code only in your own session\'s worktree and land from it, never in a shared checkout.',
 ];
 
 const LAPTOP = 'You have a disk here. For more than a line or two, vantage_checkout into a folder, edit with your own tools, and vantage_sync. Give a path where a tool takes content.';

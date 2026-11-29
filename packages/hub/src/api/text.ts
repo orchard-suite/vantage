@@ -20,6 +20,8 @@ import { write } from '../text/change.ts';
 import { REFUSED, REFUSES } from '../documents/check.ts';
 import { KEYS_MAX } from '@vantage/model';
 import { linksFor } from '../text/links.ts';
+import { placeAddress } from '../text/items.ts';
+import { keepRead } from '../leases/lease.ts';
 
 const WriteBody = z.object({
   writes: z.array(z.object({ address: z.string().min(1).max(600), text: z.string().max(2_000_000), base: z.string().max(200).optional() })).max(500),
@@ -39,7 +41,10 @@ export function textRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
 
   reg.add({ method: 'get', path: '/text/read', summary: 'The whole text form of one thing, with the version to send back when writing it', tag: 'text', query: ['address'], auth: 'viewer', responses: { '200': '{ address, version, text }' } });
   app.get('/text/read', async (c) => {
-    const t = await readThing(ctx, principal(c), address(c.req.query('address')));
+    const p = principal(c);
+    const a = await placeAddress(ctx, p, address(c.req.query('address')));
+    const t = await readThing(ctx, p, a);
+    await keepRead(ctx, p, a, t.version);
     return c.json({ address: t.address, version: t.version, text: t.text });
   });
 

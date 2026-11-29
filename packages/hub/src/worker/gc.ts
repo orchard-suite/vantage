@@ -8,6 +8,7 @@
  * judged when a version that held them goes, so a save in flight never
  * loses its upload.
  */
+import { pruneLeases } from '../leases/lease.ts';
 import { pruneOAuth } from '../auth/oauth.ts';
 import type { AppContext } from '../context.ts';
 import { audit } from '../audit.ts';
@@ -99,7 +100,7 @@ async function dropOrphanPushes(ctx: AppContext, orgId: string): Promise<number>
   return removed;
 }
 
-/** Run history past HISTORY_DAYS: finished jobs, source and publication runs, notifications; and agent sign-ins that ended or never finished. The audit log stays. */
+/** Run history past HISTORY_DAYS: finished jobs, source and publication runs, notifications; agent sign-ins that ended or never finished; and lapsed leases and old reads. The audit log stays. */
 async function pruneHistory(ctx: AppContext, orgId: string): Promise<{ jobsRemoved: number; runsRemoved: number; notificationsRemoved: number; signInsRemoved: number }> {
   const days = String(ctx.config.HISTORY_DAYS);
   const count = async (sql: string): Promise<number> => (await ctx.db.query<{ id: string }>(sql, [orgId, days])).length;
@@ -109,6 +110,8 @@ async function pruneHistory(ctx: AppContext, orgId: string): Promise<{ jobsRemov
     (await count("delete from publication_runs where org_id = $1 and started_at < now() - ($2 || ' days')::interval returning id"));
   const notificationsRemoved = await count("delete from notifications where org_id = $1 and created_at < now() - ($2 || ' days')::interval returning id");
   const signInsRemoved = await pruneOAuth(ctx.db, orgId);
+  const leasesRemoved = await pruneLeases(ctx.db, orgId);
+  if (leasesRemoved) ctx.log.info('gc.leases.removed', { orgId, removed: leasesRemoved });
   return { jobsRemoved, runsRemoved, notificationsRemoved, signInsRemoved };
 }
 

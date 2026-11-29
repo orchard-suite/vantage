@@ -165,6 +165,8 @@ describe('every write refuses a document with errors', () => {
       return (r.content as Text).map((c) => c.text).join('\n');
     };
     const at = `${s.ws}/${doc.slug}`;
+    // A rewrite merges from the version read (VAN-3066).
+    await client.callTool({ name: 'vantage_read', arguments: { addresses: [at] } });
     const refusedWrite = await tool('vantage_write', { writes: [{ address: at, text: UNKNOWN_TYPE }] });
     expect(refusedWrite).toContain('unknown-type at nodes[0].type, line 4: node shoppers has unknown type phone');
     expect(refusedWrite).toContain('(guide#nodes)');

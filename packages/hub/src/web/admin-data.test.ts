@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { SAMPLE_YAML, testApp } from '../testing.ts';
+import { SAMPLE_YAML, testApp, headVersionOf } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 import { adminFootprint, adminWorkspaceDetail } from './admin-data.ts';
 
@@ -10,7 +10,7 @@ describe('the admin footprint', () => {
     const pat = await t.bearer('pat');
     const team = (await t.json('/api/v1/workspaces', { method: 'POST', headers: admin.headers, body: JSON.stringify({ name: 'Platform' }) })).body as { slug: string };
     const doc = (await t.json(`/api/v1/workspaces/${team.slug}/documents`, { method: 'POST', headers: admin.headers, body: JSON.stringify({ yaml: SAMPLE_YAML, name: 'Edge' }) })).body['document'] as { slug: string };
-    await t.json(`/api/v1/workspaces/${team.slug}/documents/${doc.slug}`, { method: 'PUT', headers: admin.headers, body: JSON.stringify({ yaml: `${SAMPLE_YAML}\n# again\n` }) });
+    await t.json(`/api/v1/workspaces/${team.slug}/documents/${doc.slug}`, { method: 'PUT', headers: admin.headers, body: JSON.stringify({ yaml: `${SAMPLE_YAML}\n# again\n`, expectedVersion: await headVersionOf(t, team.slug, doc.slug) }) });
     await t.json(`/api/v1/workspaces/${team.slug}/grants`, { method: 'POST', headers: admin.headers, body: JSON.stringify({ role: 'author', subjectKind: 'user', subjectId: pat.principal.userId }) });
     await t.json(`/api/v1/workspaces/${team.slug}/grants`, { method: 'POST', headers: admin.headers, body: JSON.stringify({ role: 'viewer', subjectKind: 'org', subjectId: 'default' }) });
     const wsId = (await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [team.slug]))[0]!.id;

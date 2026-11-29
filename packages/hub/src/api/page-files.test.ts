@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { testApp, withReader } from '../testing.ts';
+import { testApp, withReader, headVersionOf } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 
 const YAML = `title: Runbook
@@ -30,7 +30,7 @@ async function setup() {
 
 describe('pictures a page embeds', () => {
   test('a file only a page names survives every save, and goes when no page names it', { timeout: 20_000 }, async () => {
-    const { call, files } = await setup();
+    const { t, ws, call, files } = await setup();
     const created = await call('/documents', { yaml: YAML, pages: { 'pages/guide.md': PAGE }, assets: { 'assets/screen.png': PNG } });
     expect(created.status).toBe(201);
     expect(await files()).toEqual(['assets/screen.png', 'pages/guide.md']);
@@ -46,7 +46,7 @@ describe('pictures a page embeds', () => {
     expect(await files()).toEqual(['assets/next.png', 'assets/screen.png', 'pages/guide.md']);
 
     // The YAML saved alone keeps what the pages embed.
-    const yamlOnly = await call('/documents/runbook', { yaml: YAML.replace('title: Guide', 'title: The guide') }, 'PUT');
+    const yamlOnly = await call('/documents/runbook', { yaml: YAML.replace('title: Guide', 'title: The guide'), expectedVersion: await headVersionOf(t, ws, 'runbook') }, 'PUT');
     expect(yamlOnly.body['status']).toBe('saved');
     expect(await files()).toEqual(['assets/next.png', 'assets/screen.png', 'pages/guide.md']);
 

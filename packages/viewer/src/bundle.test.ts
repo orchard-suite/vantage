@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { firstView, hasOverview, pickerOrder, pickerTree, withPicture, type Bundle, type BundleView } from './bundle.ts';
+import { drawingNote, firstView, hasOverview, leaseNote, pickerOrder, pickerTree, withPicture, type Bundle, type BundleView } from './bundle.ts';
 
 const view = (id: string, group?: string, hidden = false): BundleView => ({
   id,
@@ -53,5 +53,17 @@ describe('bundle helpers', () => {
     expect(next.width).toBe(99);
     expect(next.boxes).toEqual([]);
     expect(base.width).toBe(10);
+  });
+});
+
+describe('who works on the document (VAN-3066)', () => {
+  test('a lease shows beside the name: who holds it, on what, since when; none says nothing', () => {
+    expect(leaseNote([])).toBeUndefined();
+    const since = '2026-11-29T17:04:00.000Z';
+    expect(leaseNote([{ on: '', by: 'Ada', since }])).toMatch(/^Leased by Ada since /);
+    expect(leaseNote([{ on: 'pages/overview.md', by: 'Ada (agent Builder)', since }])).toMatch(/^Leased by Ada \(agent Builder\) on pages\/overview\.md since /);
+    expect(leaseNote([1, 2, 3].map((n) => ({ on: `#views.v${n}`, by: 'Ada', since })))).toContain('and 1 more');
+    const drawing = { drawing: true, hub: { documentId: 'd', version: 'v', canEdit: true, apiBase: '/api/v1', leases: [{ on: '', by: 'Ada', since }] } } as unknown as Bundle;
+    expect(drawingNote(drawing)).toMatch(/^Drawing your change · Leased by Ada since /);
   });
 });

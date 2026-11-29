@@ -37,6 +37,7 @@ import { askException, rewriteException } from '../standards/exception-write.ts'
 import { writeStanding } from '../tracking/standing-text.ts';
 import { DELEGATIONS } from '../tracking/standing.ts';
 import { describeBroken } from '../documents/links.ts';
+import { baseOf, rememberWrites, withLeases } from './rewrite.ts';
 
 export interface ChangeResult {
   /** The thing as the hub names it now; a new record's is the citation it was given. */
@@ -195,10 +196,13 @@ export async function write(ctx: AppContext, p: Principal, writes: readonly Writ
     if (!w) docs.set(key, (w = { key, workspace, slug, yaml: undefined, pages: new Map(), base: undefined }));
     return w;
   };
-  for (const x of writes) {
+  const placed: Address[] = [];
+  for (const given of writes) {
     try {
-      const a = await placeAddress(ctx, p, parseAddress(x.address));
+      const a = await placeAddress(ctx, p, parseAddress(given.address));
       if (partOf(a) !== undefined) throw badRequest('a write takes the whole thing; to change a part, vantage_patch');
+      const x = { ...given, base: await baseOf(ctx, p, a, given.base) };
+      placed.push(a);
       if (a.kind === 'kind') items.push({ target: { create: true, prefix: a.prefix }, text: x.text, base: undefined, address: x.address });
       else if (a.kind === 'item') items.push({ target: { create: false, key: a.key }, text: x.text, base: x.base, address: x.address });
       else if (a.kind === 'workspace') Object.assign(docWork(a.workspace, undefined), { yaml: x.text });
@@ -222,7 +226,7 @@ export async function write(ctx: AppContext, p: Principal, writes: readonly Writ
       else if (a.kind === 'status') statuses.push({ at: a.at, text: x.text, address: x.address });
       else throw badRequest(`${x.address} is not a thing a write can make`);
     } catch (err) {
-      refused.push({ address: x.address, status: 'refused', message: `${x.address} was not saved: ${taught(err, 'working-in-a-hub')}` });
+      refused.push({ address: given.address, status: 'refused', message: `${given.address} was not saved: ${taught(err, 'working-in-a-hub')}` });
     }
   }
   const decoded = decodeAssets(assets);
@@ -237,7 +241,8 @@ export async function write(ctx: AppContext, p: Principal, writes: readonly Writ
   for (const x of exceptions) out.push(await settle(() => commitException(ctx, p, x.number, x.text, opts), x.address, 'standards'));
   for (const x of standings) out.push(await settle(() => commitStanding(ctx, p, x.number, x.text), x.address, 'delegations-and-proposals'));
   for (const x of statuses) out.push(await settle(() => commitStatus(ctx, p, x.at, x.text), x.address, 'status-editions'));
-  return out;
+  await rememberWrites(ctx, p, out);
+  return withLeases(ctx, p, placed, out);
 }
 
 /** Where `old` sits in `text`, as offsets, inside `scope` when one is given. */
@@ -323,12 +328,14 @@ export async function patch(ctx: AppContext, p: Principal, edits: readonly Edit[
     return o;
   };
   const stray: ChangeResult[] = [];
+  const touched: Address[] = [];
   for (const [i, e] of edits.entries()) {
     let o: Open | undefined;
     let placed: Address | undefined;
     try {
       const a = await placeAddress(ctx, p, parseAddress(e.address));
       placed = a;
+      touched.push(a);
       o = await thing(a);
       if (o.failed) continue;
       const part = partOf(a);
@@ -420,7 +427,7 @@ export async function patch(ctx: AppContext, p: Principal, edits: readonly Edit[
     const work: DocumentWork = { key: o.key, workspace: d.at.ws.slug, slug: d.at.doc.slug, yaml: d.yamlTouched ? d.yaml : undefined, pages: new Map([...d.pages].filter(([path]) => d.touched.has(path))), base: d.at.head!.id };
     out.push(await settle(() => commitDocument(ctx, p, work, undefined, opts), o.key, 'working-in-a-hub'));
   }
-  return out;
+  return withLeases(ctx, p, touched, out);
 }
 
 function missing(address: string, part: string): never {

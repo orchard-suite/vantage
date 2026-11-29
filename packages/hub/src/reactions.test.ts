@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { testApp, SAMPLE_YAML } from './testing.ts';
+import { testApp, SAMPLE_YAML, headVersionOf } from './testing.ts';
 import { createWorker } from './worker/loop.ts';
 import { channelName } from './db/db.ts';
 import { DOC_CHANNEL_PREFIX } from './worker/artifacts.ts';
@@ -60,7 +60,7 @@ describe('reactions', () => {
     expect((await t.json(`${base}/reactions`, { method: 'POST', headers: me.headers, body: JSON.stringify({ view: 'gone', box: 'shop-api', kind: 'up' }) })).status).toBe(400);
     await t.json(`${base}/reactions`, { method: 'POST', headers: me.headers, body: JSON.stringify({ view: 'context', box: 'orders-db', kind: 'question' }) });
     const yaml = SAMPLE_YAML.replace('  - name: Orders DB\n    type: database\n', '').replace("  - { from: shop-api, to: orders-db, label: writes, tags: [context] }\n", '');
-    expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents/sample`, { method: 'PUT', headers: me.headers, body: JSON.stringify({ yaml }) })).status).toBe(200);
+    expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents/sample`, { method: 'PUT', headers: me.headers, body: JSON.stringify({ yaml, expectedVersion: await headVersionOf(t, ws.slug, 'sample') }) })).status).toBe(200);
     await createWorker(t.ctx).drain();
     const rows = await list(t, `/api/v1/workspaces/${ws.slug}/documents/sample/reactions`, me.headers);
     expect(rows).toHaveLength(1);

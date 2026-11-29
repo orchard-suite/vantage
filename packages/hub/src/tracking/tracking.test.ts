@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { testApp, testUser } from '../testing.ts';
+import { testApp, testUser, headVersionOf } from '../testing.ts';
 import type { Principal } from '../auth/principal.ts';
 import { HttpError } from '../http.ts';
 import { findItem } from './access.ts';
@@ -161,13 +161,13 @@ describe('tracked items', () => {
     const { t, me, ws, headers } = await seeded();
     await put(t.ctx, me, { kind: 'REQ', title: 'Pinned' }, 'k1');
     const doc = ((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { headers })).body['documents'] as { slug: string }[])[0]!;
-    const renamed = await t.json(`/api/v1/workspaces/${ws.slug}/documents/${doc.slug}`, { method: 'PUT', headers, body: JSON.stringify({ yaml: REQUESTS.replace('prefix: REQ', 'prefix: ASK') }) });
+    const renamed = await t.json(`/api/v1/workspaces/${ws.slug}/documents/${doc.slug}`, { method: 'PUT', headers, body: JSON.stringify({ yaml: REQUESTS.replace('prefix: REQ', 'prefix: ASK'), expectedVersion: await headVersionOf(t, ws.slug, doc.slug) }) });
     expect(renamed.status).toBe(400);
     expect(JSON.stringify(renamed.body)).toContain('never changes');
     const withoutAsked = REQUESTS.replace('      - { id: asked, text: Asked, class: not-started }\n', '')
       .replace('      - { from: asked, to: approved, label: approve, who: [approver], approval: true }\n', '')
       .replace('from: asked, to: declined', 'from: approved, to: declined');
-    const dropped = await t.json(`/api/v1/workspaces/${ws.slug}/documents/${doc.slug}`, { method: 'PUT', headers, body: JSON.stringify({ yaml: withoutAsked }) });
+    const dropped = await t.json(`/api/v1/workspaces/${ws.slug}/documents/${doc.slug}`, { method: 'PUT', headers, body: JSON.stringify({ yaml: withoutAsked, expectedVersion: await headVersionOf(t, ws.slug, doc.slug) }) });
     expect(dropped.status).toBe(400);
     expect(JSON.stringify(dropped.body)).toContain('are in state asked');
   });

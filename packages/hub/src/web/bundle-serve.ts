@@ -19,6 +19,7 @@
  */
 import { createHash } from 'node:crypto';
 import type { Context } from 'hono';
+import { leasesInDocument } from '../leases/lease.ts';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
 import type { ResolvedDocument } from './resolve.ts';
@@ -44,7 +45,10 @@ export async function bundleResponse(ctx: AppContext, c: Context<HubEnv>, resolv
   if (!head) return c.json({ ...pending(resolved, 'this document has no versions yet', {}) });
   const p = c.get('principal');
   const ws = resolved.workspace;
-  const hub = ws && p ? { hub: { documentId: resolved.document.id, version: head.id, canEdit: ws.role === 'author', canDelete: mayDeleteDocument(p, ws, resolved.document.created_by), workspace: { name: spaceName(ws, p.userId), url: `/w/${encodeURIComponent(ws.slug)}` }, apiBase: '/api/v1', theme: readerTheme(p), ...(opts.csrf ? { csrf: opts.csrf } : {}) } } : {};
+  const leases = ws && p ? await leasesInDocument(ctx.dbRead, p.orgId, resolved.document.id) : [];
+  const doc = `${ws?.slug ?? ''}/${resolved.document.slug}`;
+  const shownLeases = leases.map((l) => ({ on: l.address === doc ? '' : l.address.slice(doc.length).replace(/^\//, ''), by: l.label, since: l.since }));
+  const hub = ws && p ? { hub: { documentId: resolved.document.id, version: head.id, canEdit: ws.role === 'author', canDelete: mayDeleteDocument(p, ws, resolved.document.created_by), workspace: { name: spaceName(ws, p.userId), url: `/w/${encodeURIComponent(ws.slug)}` }, apiBase: '/api/v1', theme: readerTheme(p), ...(opts.csrf ? { csrf: opts.csrf } : {}), ...(shownLeases.length ? { leases: shownLeases } : {}) } } : {};
   const shown = await shownBundle(ctx, resolved.document.id, head);
   if (!shown) {
     ctx.log.info('bundle.pending', { documentId: resolved.document.id, versionId: head.id });
