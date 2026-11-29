@@ -1,0 +1,53 @@
+/**
+ * A kind's flow as the catalog shows it (VAN-3021): its stages, every move
+ * its lifecycle draws, its delivery path (VAN-3059), and its gates
+ * (VAN-2013), as text read from the same definition the gate enforces. An
+ * item's evidence is each release, branch, and deployment that carried its
+ * commits, read from its proof links.
+ */
+import { evidenceOf, type LifecycleMove, type LifecycleState } from '@vantage/model';
+
+export interface KindFlow {
+  readonly stages: string[];
+  readonly lifecycle: string;
+  readonly delivery_path: string;
+  readonly gates: string[];
+}
+
+const who = (m: LifecycleMove): string => (m.who ?? ['author']).join(' or ');
+
+function moveLine(m: LifecycleMove, text: (id: string) => string): string {
+  const needs = m.needs?.length ? `, needs ${m.needs.join(', ')}` : '';
+  const kind = m.approval ? `, an approval${m.self_approve ? ', self approval allowed' : ''}` : m.people ? ', people only' : m.independent ? ', by someone other than the worker' : '';
+  return `- ${text(m.from)} to ${text(m.to)}${m.label ? ` (${m.label})` : ''}: ${who(m)}${kind}${needs}`;
+}
+
+/** The flow of a kind with these states and moves. */
+export function kindFlow(states: readonly LifecycleState[], moves: readonly LifecycleMove[]): KindFlow {
+  const text = (id: string): string => states.find((s) => s.id === id)?.text ?? id;
+  const path = states.filter((s) => s.evidence?.length);
+  return {
+    stages: states.map((s) => `${s.id} (${s.class})`),
+    lifecycle: moves.map((m) => moveLine(m, text)).join('\n'),
+    delivery_path: path
+      .map((s) => {
+        const any = (s.evidence ?? []).map((e) => {
+          const { kind, value } = evidenceOf(e);
+          return `${kind} ${value}${e.undeployed ? ' (no deployments)' : ''}`;
+        });
+        return `- ${s.text}: ${any.join(', or ')}`;
+      })
+      .join('\n'),
+    gates: moves.filter((m) => m.approval).map((m) => `${text(m.from)} to ${text(m.to)}: ${who(m)}, self approval ${m.self_approve ? 'allowed' : 'off'}`),
+  };
+}
+
+const EVIDENCE = /^(release|branch|deployed):([^@]+(?:\/[^@]+)+)@([^@]+)@([^@]+)@([0-9a-f]{7,64})$/;
+
+/** One proof link as evidence, in words: `deployed production github.com/acme/shop@a1b2c3d4 2026-03-02`; undefined for any other link. */
+export function evidenceText(target: string): string | undefined {
+  const m = EVIDENCE.exec(target);
+  if (!m) return undefined;
+  const [, kind, repository, name, at, sha] = m as unknown as [string, string, string, string, string, string];
+  return `${kind} ${name} ${repository}@${sha.slice(0, 8)} ${at.slice(0, 10)}`;
+}

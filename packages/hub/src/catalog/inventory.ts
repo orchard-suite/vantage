@@ -6,6 +6,8 @@
  * entity carries what the hub knows of the thing (its state, labels, and
  * links), never its text.
  */
+import type { LifecycleMove, LifecycleState } from '@vantage/model';
+import { evidenceText, kindFlow } from './flow.ts';
 import type { Db } from '../db/db.ts';
 import { scopeName, type EditionBody, type Manifest } from '../standards/model.ts';
 import { PREFIX } from './kinds.ts';
@@ -108,15 +110,16 @@ export async function inventoryOf(db: Db, orgId: string, hub: string): Promise<E
     });
   }
 
-  const kinds = await db.query<{ id: string; ws: string; wslug: string; prefix: string; name: string; root: string | null }>(
-    `select ik.id, ik.workspace_id as ws, w.slug as wslug, ik.prefix, ik.name, coalesce(ik.definition ->> 'root', ik.definition ->> 'base') as root from item_kinds ik join workspaces w on w.id = ik.workspace_id where ik.org_id = $1 and ${TEAM} order by ik.prefix`,
+  const kinds = await db.query<{ id: string; ws: string; wslug: string; prefix: string; name: string; root: string | null; states: LifecycleState[] | null; moves: LifecycleMove[] | null }>(
+    `select ik.id, ik.workspace_id as ws, w.slug as wslug, ik.prefix, ik.name, coalesce(ik.definition ->> 'root', ik.definition ->> 'base') as root, ik.definition -> 'states' as states, ik.definition -> 'moves' as moves from item_kinds ik join workspaces w on w.id = ik.workspace_id where ik.org_id = $1 and ${TEAM} order by ik.prefix`,
     [orgId],
   );
   const kindKey = new Map(kinds.map((x) => [x.id, k('kind', x.prefix)]));
-  for (const x of kinds) out.push({ blueprint: `${PREFIX}kind`, key: k('kind', x.prefix), title: x.name, fields: kept({ prefix: x.prefix, base: x.root, url: at(`/w/${encodeURIComponent(x.wslug)}?tab=work&kind=${encodeURIComponent(x.prefix)}`) }), relations: { workspace: wsKey.get(x.ws) ?? null } });
+  for (const x of kinds) out.push({ blueprint: `${PREFIX}kind`, key: k('kind', x.prefix), title: x.name, fields: kept({ prefix: x.prefix, base: x.root, ...kindFlow(x.states ?? [], x.moves ?? []), url: at(`/w/${encodeURIComponent(x.wslug)}?tab=work&kind=${encodeURIComponent(x.prefix)}`) }), relations: { workspace: wsKey.get(x.ws) ?? null } });
 
-  const items = await db.query<{ id: string; key: string; title: string; state: string; class: string; scope: string | null; kind_id: string; wslug: string; parent: string | null; labels: Record<string, unknown>; holders: string[]; owner: string | null; boxes: string[]; records: string[] }>(
-    `select i.id, i.key, i.title, i.state, i.class, i.scope, i.kind_id, w.slug as wslug, p.key as parent, i.labels,
+  const items = await db.query<{ id: string; key: string; title: string; state: string; class: string; scope: string | null; kind_id: string; wslug: string; parent: string | null; labels: Record<string, unknown>; holders: string[]; owner: string | null; boxes: string[]; records: string[]; since: Date; evidence: string[] }>(
+    `select i.id, i.key, i.title, i.state, i.class, i.scope, i.kind_id, w.slug as wslug, p.key as parent, i.labels, i.state_since as since,
+            coalesce((select array_agg(l.target order by l.target) from item_links l where l.item_id = i.id and l.rel = 'proof' and (l.target like 'release:%' or l.target like 'branch:%' or l.target like 'deployed:%')), '{}') as evidence,
             coalesce((select array_agg(coalesce(u.email, u.id) order by coalesce(u.email, u.id)) from jsonb_array_elements_text(i.holders) h join users u on u.id = h), '{}') as holders,
             case i.owner_kind when 'user' then (select coalesce(u.email, u.id) from users u where u.id = i.owner_id) when 'team' then (select 'team:' || t.slug from teams t where t.id = i.owner_id) end as owner,
             coalesce((select array_agg(distinct split_part(l.target, '#', 1)) from item_links l where l.item_id = i.id and l.rel in ('box', 'view', 'adds', 'changes', 'retires')), '{}') as boxes,
@@ -130,7 +133,7 @@ export async function inventoryOf(db: Db, orgId: string, hub: string): Promise<E
       blueprint: `${PREFIX}item`,
       key: k(i.key),
       title: `${i.key} ${i.title}`,
-      fields: kept({ state: i.state, class: i.class, scope: i.scope, owner: i.owner, holders: i.holders, labels: Object.entries(i.labels).sort(([a], [b]) => a.localeCompare(b)).map(([n, v]) => `${n}=${String(v)}`), url: at(`/w/${encodeURIComponent(i.wslug)}/work/${encodeURIComponent(i.key)}`) }),
+      fields: kept({ state: i.state, class: i.class, scope: i.scope, owner: i.owner, holders: i.holders, labels: Object.entries(i.labels).sort(([a], [b]) => a.localeCompare(b)).map(([n, v]) => `${n}=${String(v)}`), since_at: new Date(i.since).toISOString(), evidence: i.evidence.flatMap((t) => evidenceText(t) ?? []), url: at(`/w/${encodeURIComponent(i.wslug)}/work/${encodeURIComponent(i.key)}`) }),
       relations: { kind: kindKey.get(i.kind_id) ?? null, parent: i.parent ? k(i.parent) : null, boxes: i.boxes.flatMap((d) => (docKey.has(d) ? [docKey.get(d)!] : [])), decisions: i.records.flatMap((r) => (recKey.has(r) ? [recKey.get(r)!] : [])) },
     });
   }
