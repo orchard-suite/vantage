@@ -4,6 +4,7 @@
  * and recent activity. Tabs are links (?tab=); every write goes through the
  * same API routes and checks as any client.
  */
+import { deploymentsLine } from './admin-work.ts';
 import type { WorkspaceScope } from '../scopes/outline.ts';
 import { fieldTitle } from '../scopes/profile.ts';
 import { DELETE_RULES, deleteRule, isWorkspaceOwner, type AccessibleWorkspace, type DeleteRule } from '../authz.ts';
@@ -122,7 +123,7 @@ function connectors(m: WorkspaceModel, now: number): string {
   const list = m.sources ?? [];
   const intro = `<div class="tab-intro"><h2 id="t-head">Connectors</h2><p>Connectors keep this workspace's diagrams honest. Each one signs in as its own app, reads only what that app may read, and sends what really exists here. Only this workspace sees it. One with an interval runs in the hub's shared pool, and an author can run it now.${m.connectorApproval ? ' On this hub a new connector sends data once an admin approves it.' : ''}</p></div>`;
   if (!list.length) return `<section aria-labelledby="t-head">${intro}<p class="none-here"><b>No connectors in this workspace yet.</b> An author adds one through the API or by asking an agent: Azure Resource Graph, Kubernetes, Orrery, Cloudflare, any HTTP API, or a push endpoint for your own scripts.</p></section>`;
-  const cards = list.map(({ source: s, bound, pending, next, runRefused }) => {
+  const cards = list.map(({ source: s, bound, pending, next, runRefused, deployments }) => {
     const last = s.last_run;
     const blocked = connectorBlockedText(s, m.connectorApproval ?? false);
     const pill = s.approval === 'stopped' ? '<span class="pill bad">Stopped by an admin</span>' : blocked && s.enabled ? '<span class="pill warn">Waiting for an admin</span>' : !s.enabled ? '<span class="pill">Paused</span>' : pending === 'running' ? '<span class="pill info">Running</span>' : pending === 'queued' ? '<span class="pill info">Queued</span>' : !last ? '<span class="pill">Never run</span>' : last.status === 'failed' ? '<span class="pill bad">Failed</span>' : '<span class="pill ok">Fresh</span>';
@@ -131,7 +132,7 @@ function connectors(m: WorkspaceModel, now: number): string {
     const run = m.workspace.role === 'author' && !runRefused ? `<button class="btn sm" type="button" data-run="/api/v1/workspaces/${encodeURIComponent(m.workspace.slug)}/connectors/${encodeURIComponent(s.id)}/run">Run now</button>` : '';
     return `<article class="src-card"><div class="src-top"><span class="src-badge fam-${familyFor(s.connector)}" aria-hidden="true">${escapeHtml(initials(s.connector).slice(0, 3))}</span><div class="src-name"><b>${escapeHtml(s.name)}</b><span>${escapeHtml(s.connector)} / ${escapeHtml(s.slug)}</span></div>${pill}</div>
 <div class="stats">${stat('Boxes', String(last?.counts.entities ?? 0))}${stat('Arrows', String(last?.counts.relations ?? 0))}${stat('Diagrams', String(bound))}${stat('Last run', escapeHtml(lastAt))}</div>
-<p class="src-runs">Signs in as the app <code>${escapeHtml(s.client_id)}</code> and ${runs}.</p>${run ? `<div class="src-acts">${run}</div>` : ''}${last?.status === 'failed' && last.error ? `<div class="banner bad">${ico('error')}<span>${escapeHtml(last.error)}</span></div>` : ''}</article>`;
+<p class="src-runs">Signs in as the app <code>${escapeHtml(s.client_id)}</code> and ${runs}.</p>${deployments ? `<p class="src-runs">${deploymentsLine(deployments, now)}</p>` : ''}${run ? `<div class="src-acts">${run}</div>` : ''}${last?.status === 'failed' && last.error ? `<div class="banner bad">${ico('error')}<span>${escapeHtml(last.error)}</span></div>` : ''}</article>`;
   });
   return `<section aria-labelledby="t-head">${intro}<div class="src-grid">${cards.join('')}</div></section>`;
 }

@@ -11,6 +11,7 @@ import { BRAND_CSS } from './look-brand.ts';
 import { NEW_CSS } from './look-new.ts';
 import { DECISIONS_CSS } from './look-decisions.ts';
 import { WORK_CSS } from './work-page.ts';
+import { FLOW_CSS } from './flow-page.ts';
 import { ADMIN_CSS } from './look-admin.ts';
 import { STYLE_BUILDER_CSS } from './style-builder.ts';
 
@@ -37,7 +38,7 @@ a{color:inherit}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .lockup-ink{display:none!important}:root:not([data-theme=light]) .lockup-paper{display:block!important}}
 :root[data-theme=dark] .lockup-ink{display:none!important}:root[data-theme=dark] .lockup-paper{display:block!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-${APP_CSS}${ADMIN_CSS}${API_CSS}${NEW_CSS}${DECISIONS_CSS}${WORK_CSS}${BRAND_CSS}${STYLE_BUILDER_CSS}
+${APP_CSS}${ADMIN_CSS}${API_CSS}${NEW_CSS}${DECISIONS_CSS}${WORK_CSS}${FLOW_CSS}${BRAND_CSS}${STYLE_BUILDER_CSS}
 `;
 
 /** The color mark, for places too small for the lockup. */

@@ -21,6 +21,8 @@ import { adminHomeHtml } from './admin.ts';
 import { adminWorkspaceHtml } from './admin-workspace.ts';
 import { adminPersonHtml } from './admin-person.ts';
 import { adminRevisionsHtml } from './admin-revisions.ts';
+import { deploymentsBySource } from './admin-work.ts';
+import { kindsIn } from '../tracking/kinds.ts';
 
 export function adminRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise<HomeUser>, agents: AgentSetup): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
@@ -39,10 +41,10 @@ export function adminRoutes(ctx: AppContext, frameUser: (p: Principal) => Promis
 
   /** Every connector and publication; `off` holds the ids of disabled workspaces. */
   const edges = async (orgId: string, off: ReadonlySet<string>): Promise<{ connectors: AdminConnector[]; publications: AdminPublication[] }> => {
-    const [pubs, conns] = await Promise.all([orgPublications(ctx.db, orgId), orgConnectors(ctx.db, orgId)]);
+    const [pubs, conns, read] = await Promise.all([orgPublications(ctx.db, orgId), orgConnectors(ctx.db, orgId), deploymentsBySource(ctx.db, orgId)]);
     return {
       publications: pubs.map((r) => ({ row: r, workspaceSlug: r.workspace_slug, workspaceName: r.workspace_name, documentName: r.document_name, createdByName: r.created_by_name, blocked: blockedReason(r, ctx.config.PUBLICATION_APPROVAL), workspaceOff: off.has(r.workspace_id) })),
-      connectors: conns.map((r) => ({ row: r, workspaceSlug: r.workspace_slug, workspaceName: r.workspace_name, createdByName: r.created_by_name, blocked: connectorBlocked(r, ctx.config.CONNECTOR_APPROVAL), workspaceOff: off.has(r.workspace_id) })),
+      connectors: conns.map((r) => ({ row: r, workspaceSlug: r.workspace_slug, workspaceName: r.workspace_name, createdByName: r.created_by_name, blocked: connectorBlocked(r, ctx.config.CONNECTOR_APPROVAL), workspaceOff: off.has(r.workspace_id), deployments: read.get(r.id) })),
     };
   };
 
@@ -72,6 +74,7 @@ export function adminRoutes(ctx: AppContext, frameUser: (p: Principal) => Promis
         connectors: e.connectors.filter((x) => x.row.workspace_id === id),
         publications: e.publications.filter((x) => x.row.workspace_id === id),
         targets: footprint.workspaces.filter((w) => !w.disabledAt).map((w) => ({ slug: w.slug, name: w.name })),
+        kinds: await kindsIn(ctx.dbRead, p.orgId, [id]),
       }),
     );
   });

@@ -21,6 +21,8 @@ import { dueText, type DueFilter } from '../tracking/due.ts';
 import { bulkBar, filterForm, pickBox, WORK_BULK_CSS, type WorkFilters } from './work-bulk.ts';
 import { proposalSection } from './proposal-view.ts';
 import { isRequest } from '../tracking/risk.ts';
+import { standingSection, WORK_EVIDENCE_CSS, type Barred, type EvidenceRow } from './work-evidence.ts';
+import { flowHref } from './flow-page.ts';
 
 /** How the tab shows the same items: the server's list, or the roadmap surface (lanes, timeline, path) the documents show too (VAN-3036). */
 export type WorkLook = 'list' | 'roadmap';
@@ -79,7 +81,7 @@ export function workTab(ws: AccessibleWorkspace, m: WorkTabModel): string {
   const cur = m.current;
   // A kind of request has a front door anyone in the organization files through (VAN-3029).
   const door = cur && isRequest(cur.definition) ? `<p class="none-here">Anyone in the organization files a request at <a class="link" href="/request/${encodeURIComponent(cur.prefix)}">/request/${escapeHtml(cur.prefix)}</a>; send them that link.</p>` : '';
-  if (!cur) return `<section aria-labelledby="t-head">${intro}<p class="none-here"><b>No kind of work here yet.</b> A kind is a diagram with a <code>kind</code> block; save one with <code>base: work-item</code> to start from the hub's own lifecycle.</p></section>`;
+  if (!cur) return `<section aria-labelledby="t-head">${intro}<p class="none-here"><b>No kind of work here yet.</b> <a class="link" href="/w/${encodeURIComponent(ws.slug)}/flow/new">Make one from a template</a>, expedited or gated, or save a diagram with a <code>kind</code> block (<code>base: work-item</code> starts from the hub's own lifecycle).</p></section>`;
   const chip = (href: string, label: string, n: number | undefined, on: boolean): string => `<a class="chip" href="${escapeHtml(href)}"${on ? ' aria-pressed="true"' : ''}>${label}${n !== undefined ? `<span class="n">${n}</span>` : ''}</a>`;
   const kinds = m.kinds.length > 1 ? `<div class="reg-filters" role="group" aria-label="Kinds">${m.kinds.map((k) => chip(tabHref(ws, k.prefix), `${escapeHtml(k.prefix)} ${escapeHtml(k.name)}`, undefined, k.id === cur.id)).join('')}</div>` : '';
   const all = Object.values(m.counts).reduce((s, x) => s + x, 0);
@@ -89,7 +91,8 @@ export function workTab(ws: AccessibleWorkspace, m: WorkTabModel): string {
   const lookNames: Record<WorkLook, string> = { list: 'List', roadmap: 'Roadmap' };
   const lookBar = `<div class="reg-filters" role="group" aria-label="Show as">${(['list', 'roadmap'] as const).map((l) => chip(tabHref(ws, cur.prefix, m.state, l, m.due), lookNames[l], undefined, m.look === l)).join('')}</div>`;
   const narrow = filterForm(ws, cur, m.filters, { state: m.state, look: m.look, due: m.due }, m.scopes);
-  const bar = `<div class="reg-bar">${kinds}<div class="reg-filters" role="group" aria-label="Filter by state">${chip(tabHref(ws, cur.prefix, undefined, m.look, m.due), 'All', all, !m.state)}${states.join('')}</div>${dueBar}${lookBar}</div>${narrow}${m.author ? bulkBar(cur) : ''}`;
+  const flowLinks = `<div class="reg-filters" role="group" aria-label="Flow"><a class="chip" href="${escapeHtml(flowHref(ws.slug, cur.prefix))}">How ${escapeHtml(cur.prefix)} flows</a>${m.author ? `<a class="chip" href="/w/${encodeURIComponent(ws.slug)}/flow/new">New kind of work</a>` : ''}</div>`;
+  const bar = `<div class="reg-bar">${kinds}${flowLinks}<div class="reg-filters" role="group" aria-label="Filter by state">${chip(tabHref(ws, cur.prefix, undefined, m.look, m.due), 'All', all, !m.state)}${states.join('')}</div>${dueBar}${lookBar}</div>${narrow}${m.author ? bulkBar(cur) : ''}`;
   const stateText = new Map(cur.definition.states.map((s) => [s.id, s.text]));
   const more = m.total > m.rows.length ? `<p class="none-here">${m.total - m.rows.length} more; pick a state to narrow the list.</p>` : '';
   if (!m.rows.length) return `<section aria-labelledby="t-head">${intro}${bar}<p class="none-here">${all ? (m.due ? `No item here is ${m.due === 'overdue' ? 'overdue' : 'due soon'}.` : 'No item is in this state.') : `<b>${escapeHtml(cur.prefix)} has no items yet.</b> Agents make one with <code>vantage_write</code> to <code>${escapeHtml(cur.prefix)}</code>.`}</p></section>`;
@@ -122,6 +125,12 @@ export interface ItemPageModel {
   readonly accepts?: boolean;
   /** What each key the page names opens, for the reader (VAN-0005). */
   readonly keys: KeyLinks;
+  /** The releases, branches, and deployments that carried its commits (VAN-3059). */
+  readonly evidence?: readonly EvidenceRow[];
+  /** Approvals the reader's role would open that VAN-2013 bars, with why. */
+  readonly barred?: readonly Barred[];
+  /** How its kind flows. */
+  readonly flowUrl?: string | undefined;
 }
 
 /** The page body of one item; the route wraps it in the app frame. */
@@ -131,7 +140,7 @@ export function itemBody(ws: AccessibleWorkspace | undefined, wsName: string, m:
   const crumbs = ws
     ? `<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a>${ico('right', 12)}<a href="/w/${encodeURIComponent(ws.slug)}">${escapeHtml(wsName)}</a>${ico('right', 12)}<a href="${escapeHtml(tabHref(ws, c.kind))}">${escapeHtml(c.kind)} work</a>${ico('right', 12)}<span aria-current="page">${escapeHtml(c.key)}</span></nav>`
     : '';
-  const head = `<header class="dec-head">${crumbs}<span class="ref">${escapeHtml(c.key)}</span><h1>${escapeHtml(c.title)}</h1><div class="ws-meta"><span class="pill ${PILL[c.class]}">${escapeHtml(c.stateText)}</span><span>since ${escapeHtml(c.since)}</span>${m.lifecycleUrl ? `<a href="${escapeHtml(m.lifecycleUrl)}">How ${escapeHtml(c.kindName)} moves</a>` : `<span>follows the hub's ${escapeHtml((m.shipped ?? 'work-item').replace('-', ' '))} lifecycle</span>`}</div></header>`;
+  const head = `<header class="dec-head">${crumbs}<span class="ref">${escapeHtml(c.key)}</span><h1>${escapeHtml(c.title)}</h1><div class="ws-meta"><span class="pill ${PILL[c.class]}">${escapeHtml(c.stateText)}</span><span>since ${escapeHtml(c.since)}</span>${m.flowUrl ? `<a href="${escapeHtml(m.flowUrl)}">How ${escapeHtml(c.kindName)} flows</a>` : m.lifecycleUrl ? `<a href="${escapeHtml(m.lifecycleUrl)}">How ${escapeHtml(c.kindName)} moves</a>` : `<span>follows the hub's ${escapeHtml((m.shipped ?? 'work-item').replace('-', ' '))} lifecycle</span>`}</div></header>`;
   const cell = (label: string, value: string): string => `<div><span class="caps">${label}</span><b>${value}</b></div>`;
   const meta = [
     cell('Asked by', escapeHtml(c.asker ?? 'Nobody')),
@@ -165,7 +174,8 @@ export function itemBody(ws: AccessibleWorkspace | undefined, wsName: string, m:
   const files = m.files.length ? `<ul class="dec-links">${m.files.map((f) => `<li><a href="${escapeHtml(api)}/files/${encodeURIComponent(f.id)}">${escapeHtml(f.name)}</a> <span class="caps">${f.size.toLocaleString('en-US')} bytes</span></li>`).join('')}</ul>` : '<p class="none">No files.</p>';
   const body = c.hasBody ? `<section class="work-body" aria-label="The work">${m.body.trim() ? bodyHtml(`${c.key}-b`, m.body, m.keys) : '<p class="none">No description yet.</p>'}</section>` : '';
   const proposal = c.proposal ? proposalSection(api, c.proposal, !!m.accepts) : '';
-  return `<div class="dec-page">${head}${actions}<div class="dec-meta">${meta.join('')}</div><article class="dec-body">${proposal}${body}<h2>Notes</h2>${noteForm}${notes}<h2>Links</h2>${list(m.links, 'No links.')}<h2>Files</h2>${files}<h2>History</h2>${list(m.history, 'Nothing yet.')}</article></div>`;
+  const standing = m.evidence?.length || m.barred?.length ? standingSection(m.evidence ?? [], m.barred ?? []) : '<div class="work-live" data-runs></div>';
+  return `<div class="dec-page">${head}${actions}<div class="dec-meta">${meta.join('')}</div>${standing}<article class="dec-body">${proposal}${body}<h2>Notes</h2>${noteForm}${notes}<h2>Links</h2>${list(m.links, 'No links.')}<h2>Files</h2>${files}<h2>History</h2>${list(m.history, 'Nothing yet.')}</article></div>`;
 }
 
 /** The page's one script: each move, hold, and note calls the API with one key per control until it fails, so a double click lands once, then shows the item as it stands. */
@@ -189,13 +199,13 @@ export const WORK_SCRIPT = `
 })();
 `;
 
-export const WORK_CSS = `${WORK_VIEWS_CSS}${WORK_BULK_CSS}
+export const WORK_CSS = `${WORK_VIEWS_CSS}${WORK_BULK_CSS}${WORK_EVIDENCE_CSS}
 .work-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .work-move{display:flex;gap:6px;align-items:center}
 .work-move .field{height:30px;min-width:220px}
 .work-note{display:flex;flex-direction:column;gap:8px;align-items:flex-start;margin:0 0 14px}
 .work-note .field{width:100%;max-width:640px}
-.work-error{flex-basis:100%;margin:0;color:var(--bad)}
+.work-error{flex-basis:100%;margin:0;color:var(--bad-ink)}
 .work-body{border:1px solid var(--line);border-radius:var(--r-l);background:var(--panel);padding:2px 18px 6px;margin-bottom:8px}
 .work-body h2{font-size:15px}
 `;

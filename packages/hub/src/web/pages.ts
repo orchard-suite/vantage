@@ -36,6 +36,7 @@ import { kitHtml } from './kit.ts';
 import { kindsIn } from '../tracking/kinds.ts';
 import { find as findItems } from '../tracking/read.ts';
 import { workRoutes, workTabModel } from './work-routes.ts';
+import { flowRoutes } from './flow-routes.ts';
 import { apiHtml } from './api-page.ts';
 import { API_VERSION } from '../api/index.ts';
 import type { RouteDoc } from '../api/openapi.ts';
@@ -203,6 +204,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
 
   app.route('/admin', adminRoutes(ctx, frameUser, agents));
   app.route('/', workRoutes(ctx, frameUser, agents));
+  app.route('/', flowRoutes(ctx, frameUser, agents));
 
   app.get('/import/:workspace', async (c) => {
     const p = c.get('principal');
