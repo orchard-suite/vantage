@@ -220,7 +220,7 @@ export function deckDiagnostics(model: Model, res: DeckResources): Diagnostic[] 
     ];
     // A deck in a diagram's document that names none of its boxes and shows none of its pictures belongs in a document of its own (VAN-3041).
     const local = deck.parsed.nodes.some((n) => !splitAway(n) && model.nodes.has(n)) || deck.parsed.figures.some((f) => !splitAway(f) && views.has(f));
-    if (!local && model.views.some((x) => x.kind !== 'doc' && x.kind !== 'deck' && x.kind !== 'roadmap')) out.push({ severity: 'warning', code: 'deck-elsewhere', message: `deck ${v.id} names none of this document's boxes or pictures`, path: `views.${v.id}`, hint: 'A deck is a document of its own when it is not about this diagram; move it there and link the diagram with [[document>box]] and ![](view:document>view) (guide#where-a-page-or-deck-lives)' });
+    if (!local && model.views.some((x) => x.kind !== 'doc' && x.kind !== 'deck' && x.kind !== 'roadmap')) out.push({ severity: 'warning', code: 'deck-elsewhere', message: `deck ${v.id} names none of this document's boxes or pictures`, path: `views.${v.id}`, hint: 'A deck is a document of its own when it is not about this diagram; move it there and link the diagram with [[document>box]] and ![](view:document>view)' });
     if (unknown.length) out.push({ severity: 'error', code: 'deck-unknown-target', message: `deck ${v.id} points at what does not exist: ${unknown.join(', ')}`, hint: 'Name a box id or a picture view, of this document or as document>id of another in the workspace, or an attached picture (svg, png, jpg, gif, webp)' });
   }
   return out;

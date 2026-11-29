@@ -539,7 +539,8 @@ what it holds, and the workspace shows each form in its own section:
 
 The check warns on a page (`doc-elsewhere`) or a deck (`deck-elsewhere`)
 in a diagram's document that names none of its boxes and shows none of
-its pictures. Move it to a document of its own: write the new document
+its pictures, unless the document's docs contract requires the page
+(`docs.pages`). Move it to a document of its own: write the new document
 with the page or the deck, then write the old one without it. The link
 index then lists the move's links both ways.
 

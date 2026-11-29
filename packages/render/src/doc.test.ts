@@ -104,6 +104,9 @@ describe('doc pages', () => {
     expect(codes('Our strategy, in words.')).toContain('doc-elsewhere');
     expect(codes('The [[web-app]] answers.')).not.toContain('doc-elsewhere');
     expect(codes('See [the path](view:requests).')).not.toContain('doc-elsewhere');
+    // A page the docs contract requires belongs to the document.
+    const required = loadModelFromText(YAML.replace('    beside: requests\n', '').replace('title: Shop', 'title: Shop\ndocs:\n  kind: system\n  pages: [guide]')).model!;
+    expect(docDiagnostics(required, { assets: files('Our strategy, in words.') }).map((d) => d.code)).not.toContain('doc-elsewhere');
   });
 
   test('a doc view needs one source and a real view beside it', () => {

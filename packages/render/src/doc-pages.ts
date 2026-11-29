@@ -167,16 +167,19 @@ export function isPictureView(v: ResolvedView): boolean {
  * A page in a diagram's document that names none of its boxes and none of
  * its pictures is about something else: a document of its own, linking to
  * the diagram, reads better and keeps the diagram's document to its
- * subject (VAN-3041). A page that walks a picture (`beside`) stays.
+ * subject (VAN-3041). A page that walks a picture (`beside`), or one the
+ * document's docs contract requires, stays.
  */
 function elsewhere(model: Model, pages: ReadonlyMap<string, DocPage>): Diagnostic[] {
   const pictures = new Set(model.views.filter(isPictureView).map((v) => v.id));
   if (!pictures.size) return [];
+  // A page the document's docs contract requires belongs to it by that contract.
+  const required = new Set(model.docs?.pages ?? []);
   const out: Diagnostic[] = [];
   for (const v of model.views) {
-    const page = v.kind === 'doc' && v.beside === undefined ? pages.get(v.id) : undefined;
+    const page = v.kind === 'doc' && v.beside === undefined && !required.has(v.id) ? pages.get(v.id) : undefined;
     if (!page || page.nodes.length || page.figures.some((f) => pictures.has(f)) || page.links.some((l) => pictures.has(l.view))) continue;
-    out.push({ severity: 'warning', code: 'doc-elsewhere', message: `page ${v.id} names none of this document's boxes or pictures`, path: `views.${v.id}`, hint: 'A page about another subject is a document of its own; move it there and link back with [[document>box]] (guide#where-a-page-or-deck-lives)' });
+    out.push({ severity: 'warning', code: 'doc-elsewhere', message: `page ${v.id} names none of this document's boxes or pictures`, path: `views.${v.id}`, hint: 'A page about another subject is a document of its own; move it there and link back with [[document>box]]' });
   }
   return out;
 }
