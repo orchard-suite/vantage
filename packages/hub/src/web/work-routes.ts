@@ -55,6 +55,7 @@ import type { KindSetup } from './settings-tab.ts';
 import { statusOutline, statusThing } from '../status/write.ts';
 import { statusBody } from './status-page.ts';
 import { RULE_SCRIPT } from './decisions-page.ts';
+import { COMMENT_SCRIPT } from './record-page.ts';
 
 export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonly KindRow[], q: Record<string, string>, workspace: string): Promise<WorkTabModel> {
   const none: WorkTabModel = { kinds, counts: {}, rows: [], total: 0, factCounts: {}, look: 'list', roadmapLook: 'lanes', author: false, filters: {}, saved: [] };
@@ -138,7 +139,7 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
     const csrf = c.get('csrf');
     const body = mineBody(await mine(ctx, p), await personNotifications(ctx, p.userId, 20));
-    return c.html(appPage({ title: 'My work', nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'work' }, agents, body }, RULE_SCRIPT + INBOX_SCRIPT));
+    return c.html(appPage({ title: 'My work', nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'work' }, agents, body }, RULE_SCRIPT + INBOX_SCRIPT + WORK_SCRIPT + COMMENT_SCRIPT));
   });
 
   // A saved query opened by its link (VAN-3042): its items as the person who opens it may see them.

@@ -138,11 +138,10 @@ function allTab(ws: AccessibleWorkspace, m: WorkTabModel, query: string, intro: 
   return `<section aria-labelledby="t-head">${intro}${bar}${rows}${m.total > m.rows.length ? `<p class="none-here">${m.total - m.rows.length} more; narrow it with the query.</p>` : ''}</section>`;
 }
 
-/** The page's one script: each move, hold, and note calls the API with one key per control until it fails, so a double click lands once, then shows the item as it stands. */
+/** The item's one script: each move, hold, and note calls the API with one key per control until it fails, so a double click lands once, then shows the item as it stands. It listens once on the page, so an item the Inbox's pane loads later works too. */
 export const WORK_SCRIPT = `
 (() => {
   const csrf = document.querySelector('meta[name=csrf]')?.content ?? '';
-  const err = document.querySelector('.work-error');
   const keys = new WeakMap();
   const call = async (el, url, body) => {
     if (!keys.has(el)) keys.set(el, crypto.randomUUID());
@@ -150,20 +149,29 @@ export const WORK_SCRIPT = `
     if (res.ok) return location.reload();
     keys.delete(el);
     const j = await res.json().catch(() => ({}));
+    const err = (el.closest('.pane') ?? document).querySelector('.work-error[role=alert]');
     if (err) { err.textContent = j.message || j.error || 'That did not land; try again.'; err.hidden = false; }
   };
-  for (const f of document.querySelectorAll('form.work-move')) f.addEventListener('submit', (e) => { e.preventDefault(); const note = f.querySelector('[name=note]')?.value; call(f, f.dataset.api, { to: f.dataset.to, ...(note ? { note } : {}) }); });
-  for (const f of document.querySelectorAll('form.work-accept')) f.addEventListener('submit', (e) => { e.preventDefault(); const ids = [...f.querySelectorAll('[name=change]:checked')].map((x) => x.value); if (!ids.length) return; call(f, f.dataset.api, { accept: ids.length === Number(f.dataset.total) ? true : ids }); });
-  for (const f of document.querySelectorAll('form.work-note')) f.addEventListener('submit', (e) => { e.preventDefault(); call(f, f.dataset.api, { text: f.querySelector('[name=text]').value }); });
-  for (const f of document.querySelectorAll('form.work-part')) f.addEventListener('submit', (e) => { e.preventDefault(); const part = f.querySelector('[name=part]').value.trim().toUpperCase(); call(f, '/api/v1/items/' + encodeURIComponent(part) + '/links', { rel: 'part-of', target: f.dataset.parent }); });
-  for (const b of document.querySelectorAll('button[data-work]')) b.addEventListener('click', () => call(b, b.dataset.work, b.dataset.body ? JSON.parse(b.dataset.body) : { person: 'me' }));
+  document.addEventListener('submit', (e) => {
+    const f = e.target.closest('form.work-move, form.work-accept, form.work-note[data-api], form.work-part');
+    if (!f) return;
+    e.preventDefault();
+    if (f.classList.contains('work-move')) { const note = f.querySelector('[name=note]')?.value; return call(f, f.dataset.api, { to: f.dataset.to, ...(note ? { note } : {}) }); }
+    if (f.classList.contains('work-accept')) { const ids = [...f.querySelectorAll('[name=change]:checked')].map((x) => x.value); if (ids.length) call(f, f.dataset.api, { accept: ids.length === Number(f.dataset.total) ? true : ids }); return; }
+    if (f.classList.contains('work-part')) { const part = f.querySelector('[name=part]').value.trim().toUpperCase(); return call(f, '/api/v1/items/' + encodeURIComponent(part) + '/links', { rel: 'part-of', target: f.dataset.parent }); }
+    call(f, f.dataset.api, { text: f.querySelector('[name=text]').value });
+  });
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-work]');
+    if (b) call(b, b.dataset.work, b.dataset.body ? JSON.parse(b.dataset.body) : { person: 'me' });
+  });
 })();
 `;
 
 export const WORK_CSS = `${WORK_VIEWS_CSS}${WORK_BULK_CSS}${WORK_EVIDENCE_CSS}
 .work-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.work-move{display:flex;flex-wrap:wrap;gap:6px;align-items:center;max-width:100%}
-.work-move .field{height:30px;min-width:min(220px,100%)}
+.work-move,.dec-ruling{display:flex;flex-wrap:wrap;gap:6px;align-items:center;max-width:100%}
+.work-move .field,.dec-ruling .field{height:30px;min-width:min(220px,100%)}
 .work-note{display:flex;flex-direction:column;gap:8px;align-items:flex-start;margin:0 0 14px}
 .work-note .field{width:100%;max-width:640px}
 .work-error{flex-basis:100%;margin:0;color:var(--bad-ink)}
