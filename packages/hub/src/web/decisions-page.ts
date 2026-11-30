@@ -32,6 +32,8 @@ export interface DecisionsTabModel {
   /** The records the filter keeps. */
   readonly shown: readonly Decision[];
   readonly filter: DecisionFilter;
+  /** The shown records the reader may accept or decline, by id. */
+  readonly ruleable?: ReadonlySet<string>;
 }
 
 const PILL: Record<DecisionStatus, string> = { proposed: 'warn', accepted: 'ok', declined: '', deprecated: '', superseded: '' };
@@ -63,7 +65,8 @@ export function decisionsTab(ws: AccessibleWorkspace, m: DecisionsTabModel): str
   const bar = `<div class="reg-bar">${registries}<div class="reg-filters" role="group" aria-label="Filter by category">${all}${cats.join('')}</div><div class="reg-filters" role="group" aria-label="Filter by status">${statuses.join('')}</div>${search}</div>`;
   const rows = m.shown.map((d) => {
     const sub = d.status === 'superseded' && d.supersededBy ? `${escapeHtml(d.categoryName)} · superseded by ${escapeHtml(d.supersededBy.ref)}` : `${escapeHtml(d.categoryName)}${d.deciders.length ? ` · ${escapeHtml(d.deciders.join(', '))}` : ''}`;
-    return `<a class="dec-row${d.status === 'superseded' || d.status === 'deprecated' || d.status === 'declined' ? ' gone' : ''}" href="${escapeHtml(recordUrl(ws.slug, d.ref))}"><span class="ref">${escapeHtml(d.ref)}</span><span class="t"><b>${escapeHtml(d.title)}</b><span>${sub}</span></span>${statusPill(d.status)}<time datetime="${escapeHtml(d.updatedOn)}" title="Last updated">${escapeHtml(d.updatedOn)}</time></a>`;
+    const row = `<a class="dec-row${d.status === 'superseded' || d.status === 'deprecated' || d.status === 'declined' ? ' gone' : ''}" href="${escapeHtml(recordUrl(ws.slug, d.ref))}"><span class="ref">${escapeHtml(d.ref)}</span><span class="t"><b>${escapeHtml(d.title)}</b><span>${sub}</span></span>${statusPill(d.status)}<time datetime="${escapeHtml(d.updatedOn)}" title="Last updated">${escapeHtml(d.updatedOn)}</time></a>`;
+    return m.ruleable?.has(d.id) ? row + rowRuling(d.ref) : row;
   });
   const list = rows.length ? `<div class="rows">${rows.join('')}</div>` : `<p class="none-here">${m.all.length ? 'No record matches this filter.' : `<b>${escapeHtml(cur.prefix)} has no records yet.</b> Agents write one with <code>vantage_write</code> to <code>${escapeHtml(cur.prefix)}</code>, or bring a repository's records in with <code>vantage_decision_import</code>.`}</p>`;
   return `<section aria-labelledby="t-head">${intro}${bar}${list}</section>`;
@@ -118,17 +121,27 @@ export function citedByHtml(b: Backlinks): string {
 /** The page body of one record; the route wraps it in the app frame. */
 /** For a person a proposed record waits on: accept it, or decline it with a note, in one act (VAN-3069). */
 function rulingForm(d: Decision): string {
-  const api = `/api/v1/decisions/${encodeURIComponent(d.ref)}/rule`;
   const changes = [...d.amends.map((a) => `amends ${a.ref}`), ...(d.supersedes ? [`supersedes ${d.supersedes.ref}`] : [])].join(', ');
-  return `<div class="work-actions dec-rule" aria-label="Rule on this record"><span>This proposal waits for you${changes ? ` (it ${escapeHtml(changes)})` : ''}.</span><form class="work-move" data-api="${escapeHtml(api)}" data-rule="accept"><button class="btn sm primary">Accept</button></form><form class="work-move" data-api="${escapeHtml(api)}" data-rule="decline"><input class="field" name="note" maxlength="500" placeholder="Why it is declined" aria-label="Why it is declined" required><button class="btn sm">Decline</button></form><p class="work-error" role="alert" hidden></p></div>`;
+  return `<div class="work-actions dec-rule" aria-label="Rule on this record"><span>This proposal waits for you${changes ? ` (it ${escapeHtml(changes)})` : ''}.</span>${rulingControls(d.ref)}</div>`;
 }
 
-/** The record page's one script: a ruling posts once per control until it fails, then shows the record as it stands. */
+/** Accept, and decline with a note: the one act of VAN-3069, wherever a record that waits on the reader shows. */
+function rulingControls(ref: string): string {
+  const api = escapeHtml(`/api/v1/decisions/${encodeURIComponent(ref)}/rule`);
+  return `<form class="work-move" data-api="${api}" data-rule="accept"><button class="btn sm primary">Accept</button></form><form class="work-move" data-api="${api}" data-rule="decline"><input class="field" name="note" maxlength="500" placeholder="Why it is declined" aria-label="Why ${escapeHtml(ref)} is declined" required><button class="btn sm">Decline</button></form><p class="work-error" role="alert" hidden></p>`;
+}
+
+/** The controls under a row of a list, for a proposed record that waits on the reader. */
+export function rowRuling(ref: string): string {
+  return `<div class="work-actions dec-rule dec-row-rule" aria-label="Rule on ${escapeHtml(ref)}">${rulingControls(ref)}</div>`;
+}
+
+/** A ruling's script, on the record page and on every list with ruling rows: each posts once per control until it fails, then shows the page as it stands. */
 export const RULE_SCRIPT = `
 (() => {
   const csrf = document.querySelector('meta[name=csrf]')?.content ?? '';
-  const err = document.querySelector('.dec-rule .work-error');
   for (const f of document.querySelectorAll('form[data-rule]')) {
+    const err = f.closest('.dec-rule')?.querySelector('.work-error');
     let key = crypto.randomUUID();
     f.addEventListener('submit', async (e) => {
       e.preventDefault();

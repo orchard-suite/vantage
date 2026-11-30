@@ -105,6 +105,18 @@ export async function mayRule(db: Db, p: Principal, row: PlacedRow): Promise<boo
   return (await rulersOf(db, p.orgId, [row])).get(row.id)?.includes(p.userId) ?? false;
 }
 
+/** Of these records, the ids of the proposed ones the reader may accept or decline, so a list can show the controls on their rows. */
+export async function ruleableIds(db: Db, p: Principal, ids: readonly string[]): Promise<Set<string>> {
+  if (isAgent(p) || !ids.length) return new Set();
+  const rows = await db.query<Ruled>(
+    `select d.id, d.deciders, r.workspace_id from decisions d join decision_registries r on r.id = d.registry_id
+      where d.org_id = $1 and d.status = 'proposed' and d.id = any($2::text[])`,
+    [p.orgId, [...ids]],
+  );
+  const rulers = await rulersOf(db, p.orgId, rows);
+  return new Set(rows.filter((r) => rulers.get(r.id)?.includes(p.userId)).map((r) => r.id));
+}
+
 /** Accepts a proposed record, or declines it with a note, as one of the people it waits on. */
 export async function ruleDecision(ctx: AppContext, p: Principal, ref: string, input: unknown): Promise<Decision> {
   const parsed = RulingSchema.safeParse(input);

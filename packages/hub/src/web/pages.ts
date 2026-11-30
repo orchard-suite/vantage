@@ -20,7 +20,7 @@ import type { HomeUser, ShellResult } from './home.ts';
 import { listDecisions, listRegistries, present, recordUrl, requireDecision, searchDecisions } from '../decisions/read.ts';
 import { countDecisions, refOf } from '../decisions/repo.ts';
 import { STATUSES, type Registry } from '../decisions/types.ts';
-import { mayRule } from '../decisions/rule.ts';
+import { mayRule, ruleableIds } from '../decisions/rule.ts';
 import { decisionBody, RULE_SCRIPT, keysOf, recordMarkdown, type DecisionsTabModel } from './decisions-page.ts';
 import { linksFor } from '../text/links.ts';
 import { decisionCitations } from '../decisions/backlinks.ts';
@@ -97,7 +97,8 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     if (!current) return { registries, all: [], shown: [], filter: {} };
     const all = await listDecisions(ctx, p, current.prefix);
     const shown = category === undefined && !status && !words ? all : await listDecisions(ctx, p, current.prefix, { category, status, query: words });
-    return { registries, current, all, shown, filter: { registry: current.prefix, category, status, q: words } };
+    const ruleable = await ruleableIds(ctx.dbRead, p, shown.filter((d) => d.status === 'proposed').map((d) => d.id));
+    return { registries, current, all, shown, ruleable, filter: { registry: current.prefix, category, status, q: words } };
   };
 
   app.get('/', async (c) => {
