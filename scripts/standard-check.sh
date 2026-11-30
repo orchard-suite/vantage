@@ -3,9 +3,11 @@
 # workspace, it refreshes this machine's copy of the standard that binds
 # the workspace, in the user's cache, and says one line: how many lines
 # bind here and where the file is, or, when the hub does not answer, how
-# old the copy is (VAN-5007). Silent outside a mapped repository, when
-# bun or the plugin's packages are not installed, and when this machine is
-# signed in to another hub or to none.
+# old the copy is (VAN-5007). The plugin's packages are installed first
+# when they are not yet, as the MCP server's start does, so the first
+# session after an update says its line too. Silent outside a mapped
+# repository, without bun, when the install fails, and when this machine
+# is signed in to another hub or to none.
 set -u
 dir="${CLAUDE_PROJECT_DIR:-$PWD}"
 root="$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null)" || exit 0
@@ -17,5 +19,5 @@ hub="$(field hub)"
 workspace="$(field workspace)"
 [ -n "$hub" ] && [ -n "$workspace" ] || exit 0
 command -v bun >/dev/null 2>&1 || exit 0
-[ -d "$here/../node_modules" ] || exit 0
+[ -d "$here/../node_modules" ] || (cd "$here/.." && bun install --frozen-lockfile >/dev/null 2>&1) || exit 0
 exec bun "$here/../packages/cli/src/main.ts" standard --hub "$hub" --workspace "$workspace" 2>/dev/null

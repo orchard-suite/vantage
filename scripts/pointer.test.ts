@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -115,6 +115,23 @@ describe('standard hook', () => {
     const mapped = repo('git@github.com:acme-tools/widgets.git', 'document: widgets\n');
     expect(standardHook(mapped)).toBe('');
     expect(standardHook(mapped, { VANTAGE_HUB_URL: 'https://other.example.org', VANTAGE_HUB_TOKEN: 'x' })).toBe('');
+  });
+
+  test('installs the plugin\'s packages first when they are not there yet, so the first session after an update speaks too', () => {
+    const plugin = join(scratch, 'plugin');
+    mkdirSync(join(plugin, 'scripts'), { recursive: true });
+    for (const f of ['standard-check.sh', 'pointer.sh']) copyFileSync(join(SCRIPTS, f), join(plugin, 'scripts', f));
+    // A stand-in bun: it records each call, makes node_modules on install, and answers the standard command with one line.
+    const bin = join(scratch, 'bin');
+    mkdirSync(bin, { recursive: true });
+    const calls = join(scratch, 'bun-calls');
+    writeFileSync(join(bin, 'bun'), `#!/bin/sh\necho "$*" >> "${calls}"\nif [ "$1" = install ]; then mkdir -p node_modules; exit 0; fi\necho "Vantage: one line"\n`);
+    chmodSync(join(bin, 'bun'), 0o755);
+    const mapped = repo('git@github.com:acme-tools/widgets.git', 'document: widgets\n');
+    const out = Bun.spawnSync(['sh', join(plugin, 'scripts', 'standard-check.sh')], { env: env({ CLAUDE_PROJECT_DIR: mapped, PATH: `${bin}:${process.env['PATH'] ?? ''}` }) }).stdout.toString().trim();
+    expect(out).toBe('Vantage: one line');
+    expect(existsSync(join(plugin, 'node_modules'))).toBe(true);
+    expect(readFileSync(calls, 'utf8').split('\n')[0]).toBe('install --frozen-lockfile');
   });
 
   test('says in one line that the mapped hub did not answer and no copy is here yet', () => {
