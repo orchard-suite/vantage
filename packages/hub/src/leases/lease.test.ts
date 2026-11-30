@@ -83,9 +83,11 @@ describe('many writers at once', () => {
     expect(now).toContain('One place to warm, at deploy.');
 
     // An item: run two holds an old copy; run one changes the title and the second line; run two changes the size and the first line.
-    await two.call('vantage_read', { addresses: ['SW-1'] });
+    // The writer sends back the whole text it read, url and the hub's computed fields included.
+    const held = (await two.call('vantage_read', { addresses: ['SW-1'] })).split('\n').slice(1).join('\n');
+    expect(held).toContain('url: ');
     await one.call('vantage_patch', { edits: [{ address: 'SW-1', old: 'title: Cache the price list', new: 'title: Cache the price list per region' }, { address: 'SW-1', old: 'Second line.', new: 'Second line, edited.' }] });
-    const item = await two.call('vantage_write', { writes: [{ address: 'SW-1', text: ITEM.replace('size: small', 'size: medium').replace('First line.', 'First line, edited.') }] });
+    const item = await two.call('vantage_write', { writes: [{ address: 'SW-1', text: held.replace('size: small', 'size: medium').replace('First line.', 'First line, edited.') }] });
     expect(item).toContain('merged with what changed since version');
     const card = await one.call('vantage_read', { addresses: ['SW-1'] });
     expect(card).toContain('title: Cache the price list per region');
@@ -94,7 +96,7 @@ describe('many writers at once', () => {
     expect(card).toContain('Second line, edited.');
     // Both change the title from the same version: nothing is saved, and the conflict names the field.
     await two.call('vantage_read', { addresses: ['SW-1'] });
-    const latest = (await one.call('vantage_read', { addresses: ['SW-1'] })).split('\n').slice(1).join('\n').replace(/^url: .*\n/m, '');
+    const latest = (await one.call('vantage_read', { addresses: ['SW-1'] })).split('\n').slice(1).join('\n');
     await one.call('vantage_patch', { edits: [{ address: 'SW-1', old: 'per region', new: 'per country' }] });
     const clash = await two.attempt('vantage_write', { writes: [{ address: 'SW-1', text: latest.replace('per region', 'per city') }] });
     expect(clash.isError).toBe(true);

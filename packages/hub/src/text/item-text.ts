@@ -126,9 +126,13 @@ export function parseItemText(text: string): ItemFields {
 }
 
 /** Refuses a write that changes a field only an action or the hub sets, naming the action. */
-export function refuseFixed(before: ItemFields, after: ItemFields, key: string): void {
+/** The fixed fields the hub works out on each read rather than from the item's events: an older read carries older values of them, never a change. */
+export const COMPUTED: ReadonlySet<string> = new Set(['url', 'counts', 'moves', 'due', 'span', 'milestone', 'exposure', 'proposal', 'forecast', 'proof']);
+
+/** Refuses a write that changes a field only an action or the hub changes; `skip` names fields not compared. */
+export function refuseFixed(before: ItemFields, after: ItemFields, key: string, skip: ReadonlySet<string> = new Set()): void {
   for (const [field, why] of Object.entries(FIXED)) {
-    if (!(field in after.fixed)) continue;
+    if (!(field in after.fixed) || skip.has(field)) continue;
     if (JSON.stringify(after.fixed[field]) !== JSON.stringify(before.fixed[field])) throw badRequest(`${field} is not written in ${key}'s text: ${why.replace('<key>', key)}`);
   }
 }

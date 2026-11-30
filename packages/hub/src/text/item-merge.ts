@@ -14,6 +14,7 @@ import { bodyOf, cardOf } from '../tracking/read.ts';
 import { replay, type LabelValue } from '../tracking/state.ts';
 import { logOf } from '../tracking/store.ts';
 import { itemText, parseItemText, type ItemFields } from './item-text.ts';
+import { itemLink, workspaceSlug } from './links.ts';
 
 /** The item's text as it was at a version: its state folded from the events up to that position. */
 export async function itemTextAt(ctx: AppContext, p: Principal, f: Found, version: string): Promise<string> {
@@ -22,7 +23,7 @@ export async function itemTextAt(ctx: AppContext, p: Principal, f: Found, versio
   const then = replay((await logOf(ctx.db, f.item.id)).filter((e) => e.position <= position), f.item.orgId);
   if (!then) throw badRequest(`${version} is not a version of ${f.item.key}`);
   const card = await cardOf(ctx, p, { ...f, item: then });
-  return itemText(card, await bodyOf(ctx, then));
+  return itemText(card, await bodyOf(ctx, then), itemLink(ctx, await workspaceSlug(ctx, then.workspaceId), then.key));
 }
 
 export type ItemMerge = { readonly ok: true; readonly fields: ItemFields } | { readonly ok: false; readonly conflicts: readonly string[]; readonly preview?: string };
