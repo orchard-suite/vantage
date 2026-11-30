@@ -2975,7 +2975,15 @@ position:
         origin: starter      # a judge's built-in set, adopted; estate for the estate's own
         parameters: { days: 30 }
         on: true
+      - pack: azure-policy
+        origin: source       # a pack a judge's source brings each pass
+        source: azure_policy # the name of that source in the judge's settings
+        on: true
   ```
+
+  A `source` pin has no version, hash, or parameters: the source makes
+  the pack from another engine's rules each pass. A line's `checked_by`
+  may name it or its rules, such as `azure-policy.azure.<definition>`.
 
 - With `steward_gate: true`, a scope's own change waits as a pending
   edition; the outline names it. Read it at `standard/<scope>@<n>`, and the
