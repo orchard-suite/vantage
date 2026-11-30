@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.53.0](https://github.com/orchard-suite/vantage/compare/v4.52.0...v4.53.0) (2026-11-30)
+
+### Features
+
+* **vantage:** show an item's parts and links ([30f0d91](https://github.com/orchard-suite/vantage/commit/30f0d91560df78c1ad431afea2a8a9bacabbfc47))
+
 ## [4.52.0](https://github.com/orchard-suite/vantage/compare/v4.51.3...v4.52.0) (2026-11-30)
 
 ### Features
