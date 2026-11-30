@@ -2,10 +2,10 @@
 #
 # The skill reads the file named by VANTAGE_DECISIONS_CONFIG, else
 # ~/.config/vantage/decisions.yaml. An estate keeps its own copy and links
-# it into place. With no file, the skill lists the registries on the hub
-# and asks which one a decision belongs in.
+# it into place. It names no registries: the hub answers which registry
+# owns a decision, from the scope tree and each workspace's profile.
 
-# Optional. The scheme a new registry gets when its entry names none.
+# Optional. The scheme a new registry gets.
 # These are the defaults.
 categories:
   0: Governance
@@ -21,36 +21,3 @@ categories:
 # (its TIME_ZONE setting).
 timezone: Europe/Berlin
 
-registries:
-  # One organization registry: decisions that apply across programs.
-  - prefix: ACME
-    name: Acme Platform decisions
-    scope: organization
-    workspace: platform
-    when: Applies across programs, or is department policy.
-
-  # One registry per program, in the workspace its diagrams live in.
-  - prefix: SHOP
-    name: Shop decisions
-    scope: program
-    program: Shop
-    workspace: shop
-    when: Unique to the Shop program.
-    # Repositories whose in-repo records migrate into this registry.
-    repositories:
-      - github.com/acme-example/shop-api
-      - github.com/acme-example/shop-web
-
-  - prefix: COMET
-    name: Comet decisions
-    scope: program
-    program: Comet
-    workspace: comet
-    when: Unique to the Comet program.
-    repositories:
-      - github.com/acme-example/comet
-    # A registry may use its own scheme.
-    categories:
-      0: Governance
-      3: Data
-      5: Development

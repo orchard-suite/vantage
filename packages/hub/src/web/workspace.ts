@@ -5,6 +5,7 @@
  * same API routes and checks as any client.
  */
 import { deploymentsLine } from './admin-work.ts';
+import { LEVEL_MEANS, levelOf } from '../scopes/level.ts';
 import type { WorkspaceScope } from '../scopes/outline.ts';
 import { fieldTitle } from '../scopes/profile.ts';
 import { DELETE_RULES, deleteRule, isWorkspaceOwner, workspaceLock, type AccessibleWorkspace, type DeleteRule } from '../authz.ts';
@@ -210,8 +211,10 @@ function members(m: WorkspaceModel): string {
   const rows = list.map((x) => {
     const face = x.kind === 'user' ? avatar(x.name) : `<span class="avatar fam-${familyFor(x.name)}" aria-hidden="true">${ico(x.kind === 'team' ? 'users' : 'layers', 14)}</span>`;
     const kind = x.kind === 'team' ? 'Team' : x.kind === 'org' ? 'Everyone in the organization' : '';
-    const remove = x.grant && !(x.kind === 'user' && x.subject === m.user.id) ? `<button class="btn ghost sm icon" type="button" data-delete="/api/v1/workspaces/${slug}/grants/${encodeURIComponent(x.grant)}" aria-label="Remove ${escapeHtml(x.name)}" title="Remove">${ico('trash', 14)}</button>` : '';
-    return `<div class="mem-row">${face}<div class="pub-what"><b>${escapeHtml(x.name)}</b><span>${escapeHtml(kind || x.detail)}</span></div><span class="pill ${x.role === 'author' ? 'info' : ''}">${x.role === 'author' ? 'Can edit' : 'Can view'}</span>${remove}</div>`;
+    // A grant the tree keeps comes back on its next sync, so only a hand-set one is removed here.
+    const tree = x.origin?.from === 'tree' ? x.origin.via : undefined;
+    const remove = x.grant && tree === undefined && !(x.kind === 'user' && x.subject === m.user.id) ? `<button class="btn ghost sm icon" type="button" data-delete="/api/v1/workspaces/${slug}/grants/${encodeURIComponent(x.grant)}" aria-label="Remove ${escapeHtml(x.name)}" title="Remove">${ico('trash', 14)}</button>` : '';
+    return `<div class="mem-row">${face}<div class="pub-what"><b>${escapeHtml(x.name)}</b><span>${escapeHtml(kind || x.detail)}${tree !== undefined ? ` · From the scope tree: ${escapeHtml(tree)}` : x.grant ? ' · Set by hand' : ''}</span></div><span class="pill ${x.role === 'author' ? 'info' : ''}">${x.role === 'author' ? 'Can edit' : 'Can view'}</span>${remove}</div>`;
   });
   const waiting = (m.invites ?? []).map((i) => `<div class="mem-row">${avatar(i.email)}<div class="pub-what"><b>${escapeHtml(i.email)}</b><span>Invited, not signed in yet</span></div><span class="pill">${i.role === 'author' ? 'Can edit' : 'Can view'}</span><button class="btn ghost sm" type="button" data-delete="/api/v1/workspaces/${slug}/invites/${encodeURIComponent(i.id)}">Withdraw</button></div>`);
   return `<section aria-labelledby="t-head">${intro}${invite}${rows.length ? `<div class="rows">${rows.join('')}</div>` : '<p class="none-here">Only you, for now.</p>'}${waiting.length ? `<h3 class="sub-head">Waiting to sign in</h3><div class="rows">${waiting.join('')}</div>` : ''}${deleteRuleBlock(m)}</section>`;
@@ -279,6 +282,13 @@ function scopeHtml(s: WorkspaceScope, axis: keyof typeof AXIS, shown?: string): 
 }
 
 /** The owner's scope and the program's, side by side; a workspace with only an owner shows its one card as before. */
+/** The workspace's level as a pill in its header, with what that level holds (VAN-2015). */
+function levelPill(ws: WorkspaceModel['workspace']): string {
+  const level = levelOf(ws.level);
+  const work = ws.work_kind ? `; its work is filed in ${ws.work_kind}` : '';
+  return `<span class="pill${level === 'restricted' ? ' warn' : ''}" title="${escapeHtml(`Holds ${LEVEL_MEANS[level]}${work}`)}">${escapeHtml(level.charAt(0).toUpperCase() + level.slice(1))}</span>`;
+}
+
 function scopesHtml(m: WorkspaceModel, shown?: string): string {
   const cards = [m.scope ? scopeHtml(m.scope, 'owner', shown) : '', m.program ? scopeHtml(m.program, 'program', shown) : ''].filter(Boolean);
   return cards.length > 1 ? `<div class="ws-scopes">${cards.join('')}</div>` : cards.join('');
@@ -310,7 +320,7 @@ export function workspaceHtml(m: WorkspaceModel): string {
   const visit = m.visiting ? `<div class="banner"><span>You see this ${ws.kind === 'personal' ? 'personal space' : 'workspace'} as an org admin. It is not shared with you, so it stays out of your sidebar. Find it again in Admin, under Workspaces.</span></div>` : '';
   const acts = `<div class="ws-acts"><a class="btn" href="/api/v1/workspaces/${encodeURIComponent(ws.slug)}/export" download>${ico('export')}Download all</a>${ws.role === 'author' ? `<a class="btn" href="/import/${encodeURIComponent(ws.slug)}">${ico('import')}Import</a><a class="btn primary" href="/new?in=${encodeURIComponent(ws.slug)}">${ico('plus')}New diagram</a>` : ''}</div>`;
   const about = m.program?.profile.find((f) => f.field === 'description')?.value ?? m.scope?.profile.find((f) => f.field === 'description')?.value;
-  const landing = `${visit}${lock}<header class="sp-head"><span class="ws-mark fam-${familyFor(ws.slug)}" aria-hidden="true">${escapeHtml(monograms(m.workspaces.some((w) => w.slug === ws.slug) ? m.workspaces : [...m.workspaces, ws]).get(ws.slug) ?? '')}</span><div class="sp-words"><h1>${escapeHtml(name)}</h1>${about ? `<p>${escapeHtml(about)}</p>` : ''}${ws.role === 'author' ? '' : `<div class="ws-meta"><span class="pill">${workspaceLock(ws) === 'mirror' ? 'Live mirror' : workspaceLock(ws) ? 'Read-only' : 'You can view'}</span></div>`}${source ? mirrorHead(source) : ''}</div></header>`;
+  const landing = `${visit}${lock}<header class="sp-head"><span class="ws-mark fam-${familyFor(ws.slug)}" aria-hidden="true">${escapeHtml(monograms(m.workspaces.some((w) => w.slug === ws.slug) ? m.workspaces : [...m.workspaces, ws]).get(ws.slug) ?? '')}</span><div class="sp-words"><h1>${escapeHtml(name)}</h1>${about ? `<p>${escapeHtml(about)}</p>` : ''}<div class="ws-meta">${levelPill(ws)}${ws.role === 'author' ? '' : `<span class="pill">${workspaceLock(ws) === 'mirror' ? 'Live mirror' : workspaceLock(ws) ? 'Read-only' : 'You can view'}</span>`}</div>${source ? mirrorHead(source) : ''}</div></header>`;
   const partHead = `${visit}${lock}<header class="part-head"><h1>${escapeHtml(here)}</h1>${m.tab === 'documents' ? acts : ''}</header>`;
   const scopes = scopesHtml(m, about);
   const body = m.tab === 'overview' && m.overview

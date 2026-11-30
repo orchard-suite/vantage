@@ -29,6 +29,7 @@ import { RECORD_TEMPLATE } from './record-text.ts';
 import { itemOutline, kindOutline, placeAddress } from './items.ts';
 import { kindsFor } from '../tracking/read.ts';
 import { scopeLines, scopesOutline } from '../scopes/outline.ts';
+import { profileLines } from '../scopes/workspace-profile.ts';
 import { standardOutline, standardsOutline } from '../standards/outline.ts';
 import { policiesDoc, policiesOutline } from '../decisions/policy-text.ts';
 import { governanceThing } from '../governance/text.ts';
@@ -108,7 +109,7 @@ async function workspace(ctx: AppContext, p: Principal, slug: string): Promise<s
   const docs = await documentLines(ctx, ws.id);
   const registries = await listRegistries(ctx, p, ws.slug);
   const scope = await scopeLines(ctx, p.orgId, ws);
-  const lines = [`${ws.slug}: ${ws.name} (${ws.kind}, you are ${ws.role}), ${n(docs.length)} document${docs.length === 1 ? '' : 's'}`, ...(scope.length ? scope : ['scope: none, so the whole estate (vantage_outline scopes)'])];
+  const lines = [`${ws.slug}: ${ws.name} (${ws.kind}, you are ${ws.role}), ${n(docs.length)} document${docs.length === 1 ? '' : 's'}`, ...(await profileLines(ctx.db, ws)), ...(scope.length ? scope : ['scope: none, so the whole estate (vantage_outline scopes)'])];
   const leased = await leasesAt(ctx.db, p.orgId, docs.map((d) => `${ws.slug}/${d.slug}`));
   for (const d of docs) lines.push(`  ${ws.slug}/${d.slug}  ${d.name}${d.form ? `  (${d.form})` : ''}  ${d.chars === null ? 'no version yet' : `${n(d.chars)} chars`}${d.pages ? `, ${d.pages} page${d.pages === 1 ? '' : 's'}` : ''}  updated ${dayOf(d.updated_at)}${leasesText(leased, `${ws.slug}/${d.slug}`, p)}`);
   if (keepsJournal(ws)) lines.push(`  ${ws.slug}/${JOURNAL}  the journal, ${plural(await countDays(ctx, ws.id), 'day')} written (outline it for its days)`);

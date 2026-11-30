@@ -18,22 +18,16 @@ Read the file named by `VANTAGE_DECISIONS_CONFIG`, else
 `~/.config/vantage/decisions.yaml`. Where it has a rule, it wins over this
 skill. It names:
 
-- `registries`: each with `prefix`, `name`, `scope` (`organization` or
-  `program`), `workspace`, `when` (the words that say a decision belongs
-  there), and for a program `program` and `repositories`. An entry may
-  carry its own `categories`.
 - `categories`: the scheme a new registry gets, digit to name.
 - `timezone`: the zone for dates you send.
 
 With no file, use the defaults: categories 0 Governance, 1 Infrastructure,
 2 Security, 3 Data, 4 Compute, 5 Development, 6 Operations; dates in the
-local zone of the machine. List the registries with `vantage_outline`
-(no address) and ask which one fits. A fictional example ships beside this skill as
+local zone of the machine. A fictional example ships beside this skill as
 `decisions.example.yaml`.
 
-If a registry the file names does not exist on the hub yet, make it with
-`vantage_registries` (`action: create`) in its workspace, with its
-categories, before you write to it.
+The file names no registries. Which registry owns a decision is the hub's
+answer (step 2), and a copy kept anywhere else goes stale.
 
 ## 2. Pick the registry
 
@@ -50,13 +44,25 @@ then it is promoted (step 7), never copied. When a program's decision
 must bind every program, write it in the organization registry and relate
 the two records.
 
-Infer it from the decision and the `when` lines. A repository you are
-working in names its registry in `vantage.yaml` (`decisions`), and its
-hub and workspace come from the pointer (`sh
+Read the layers from the hub, never from a copy, in one or two outlines.
+A workspace's outline opens with its profile: its level, its audience,
+its scope and the program it serves, then its registries. Outline the
+workspace the decision is about; when you do not know which,
+`vantage_outline scopes` names each scope's workspaces. The registry of
+the workspace whose owner or program is the narrowest scope the decision
+is true for owns it. A repository you are working in names its registry in `vantage.yaml`
+(`decisions`), and its hub and workspace come from the pointer (`sh
 "${CLAUDE_PLUGIN_ROOT}/scripts/pointer.sh"`: `vantage.yaml`, else the
-estate's `repos.yaml`); without `decisions`, it maps to the program whose
-`repositories` lists it. When it is
-not plain, ask, with the choices and a one-line reason each.
+estate's `repos.yaml`). When it is not plain, ask, with the choices and
+a one-line reason each. A workspace with no registry gets one with
+`vantage_registries` (`action: create`), with the estate's categories,
+before you write to it.
+
+**Check the level.** A record goes only into a workspace at its level or
+higher (`level:` in the profile: general, internal, restricted). A
+record that must name a credential, a person's data, a security finding,
+or a contract's terms belongs in a restricted workspace; when the
+registry's workspace is lower, ask, and never write it there.
 
 ## 3. Search before you write
 
@@ -253,8 +259,9 @@ commit.
 1. **Find them.** At each project root (the repository root, and every
    `projects/*/`), look in `docs/decisions/`, `docs/adr/`, `adr/`,
    `docs/architecture/decisions/`, `records/adr/`, and `projects/*/adr/`.
-2. **Pick the registry**: the program whose `repositories` lists this one;
-   ask when none does. A monorepo with projects for several programs maps
+2. **Pick the registry**: the one the repository's `vantage.yaml` names, or
+   the registry of the workspace its pointer maps it to, by that
+   workspace's profile (step 2); ask when neither does. A monorepo with projects for several programs maps
    each project root on its own.
 3. **Dry run.** Call `vantage_decision_import` with `dir`, the absolute
    path of the folder, and `dryRun: true`. The tool reads the files;

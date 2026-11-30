@@ -12,6 +12,8 @@
  * it: a program's roadmap and work live where its diagrams do. The old
  * address stays an alias, so a link or a tool that names it is sent to the
  * new one (movedTo). A new slug follows the rule a new document's does.
+ * A move never lowers a thing's level: it goes only to a workspace at its
+ * old workspace's level or higher.
  */
 import type { AppContext } from '../context.ts';
 import type { Surface } from '../audit.ts';
@@ -22,6 +24,8 @@ import { enqueueDraw } from '../worker/jobs.ts';
 import { headVersion, type DocumentRow } from './repo.ts';
 import { JOURNAL } from '../journal/store.ts';
 import type { WorkspaceRow } from '../authz.ts';
+import { maybe } from '../db/db.ts';
+import { holds, levelOf } from '../scopes/level.ts';
 
 export interface MoveActor {
   readonly orgId: string;
@@ -44,6 +48,13 @@ export async function moveDocument(ctx: AppContext, actor: MoveActor, document: 
   if (slug === JOURNAL) throw badRequest(`${JOURNAL} is the address of a workspace's journal; pick another slug`);
   const across = to.id !== document.workspace_id;
   if (!across && slug === document.slug) return document;
+  if (across) {
+    // A thing goes only into a workspace at its level or higher (VAN-2015): its level is the one it leaves.
+    const from = await maybe<{ slug: string; level: string | null }>(ctx.db, 'select slug, level from workspaces where id = $1', [document.workspace_id]);
+    const was = levelOf(from?.level);
+    const into = levelOf((await maybe<{ level: string | null }>(ctx.db, 'select level from workspaces where id = $1', [to.id]))?.level);
+    if (!holds(into, was)) throw badRequest(`${document.slug} sits in ${from?.slug ?? 'its workspace'}, which is ${was}; ${to.slug} is ${into}, and a thing goes only into a workspace at its level or higher (VAN-2015). Move it to a ${was} workspace, or have the owner lower its level first`);
+  }
   const head = across ? await headVersion(ctx.db, document) : undefined;
   // A workspace icon is named as pack/name; the head's text says which ones it uses.
   const text = head ? [head.yaml, ...Object.values(head.imports)].join('\n') : '';

@@ -3555,6 +3555,7 @@ scopes:
 workspaces:
   shop: payments         # a workspace not listed belongs to the whole estate
   risk-infra: { owner: platform, program: risk }   # an owner, and the program it serves
+  risk-app: { owner: checkout, program: risk, level: internal, work: RISKW }   # its level and its work kind
 ```
 
 - `vantage_outline scopes` answers the tree indented by depth, with each
@@ -3651,6 +3652,56 @@ team's own scope (VAN-3075).
   says why it is there: `own, by topic platform, handed by acme to
   platform-eng` at the delegating scope, `from payments < acme, by topic
   platform, handed by acme to platform-eng` below it.
+
+### Who reads a workspace, its level, and its work kind
+
+- **A workspace's profile** is the top of its outline (`vantage_outline
+  <workspace>`): its `level:` and what that level holds, its `work kind:`,
+  its `audience:` (each grant, with where it came from), then its owner
+  and program, its documents, registries, and kinds. Place a thing by this
+  answer: where a decision goes, who will read a document, and whether
+  its content may sit there. Keep no copy of it.
+- **A level** is `general` (anyone in the organization), `internal` (the
+  owner, its department, and its program's people), or `restricted` (the
+  owner team alone: credentials, personal data, security findings,
+  contracts). A workspace that states none is `internal`. A thing goes
+  only into a workspace at its level or higher. Judge the level of what
+  you write before you write it, and when it is above the workspace's,
+  write it to a workspace at its level instead, or ask. A move to a
+  workspace at a lower level is refused.
+- **A work kind** is the kind in the workspace that holds its work:
+  `work: RISKW` on its line, a kind the workspace defines. `vantage_read
+  scopes/<program>` names each workspace that serves the program and its
+  work kind (`work:`), so an agent finds where a program's work goes in
+  one read.
+- **Audience from the tree.** A scope may name the identity groups its
+  people sign in with (`groups: [checkout-people]`, as the groups claim
+  names them) and the scopes it works for beside its parent (`serves:
+  [risk]`). With `access:` in the tree, the hub keeps each team
+  workspace's grants from it:
+
+  ```yaml
+  access:
+    viewers: [department]   # kinds above the owner whose whole subtree reads
+  ```
+
+  The owner's groups author: the owner's and those below it, down to the
+  next scope of a viewer kind. The nearest scope of each viewer kind at or
+  above the owner reads, with everything below it. The program's groups
+  read: the program's and those below it, its steward's, and every scope
+  that serves it. A `general` workspace is also open to the whole
+  organization; a `restricted` one keeps only its owner's authors. The
+  hub syncs these whenever the tree or a workspace's line changes and on
+  every catalog fill, and takes back only its own. A grant a person sets
+  is hand-set and stays; it wins over the tree's for the same team.
+  Without `access:`, every grant is set by hand.
+- From a catalog, `catalog:` names the relation to each kind's group and
+  the relations to what it serves: `groups: { team: group }`,
+  `groupClaim: name` (or `id`, the id in the group's catalog key), and
+  `serves: { team: [develops, tests] }`. With `groupClaim: name`, the
+  connector must read the groups too, so each one's name is known.
+- Only an admin changes `access:`. A workspace's owner or an admin sets
+  its `level` and `work`, as for its scope.
 
 ## Standards
 
