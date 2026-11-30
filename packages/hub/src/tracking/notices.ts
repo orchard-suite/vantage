@@ -8,7 +8,7 @@
  */
 import { BUILT_IN_ROLES } from '@vantage/model';
 import { rootOf, stateOf, type KindDef } from './kinds.ts';
-import type { Members } from './gate.ts';
+import { workedBefore, type Members } from './gate.ts';
 import { dueOf } from './due.ts';
 import type { EventData, ItemState, Owner } from './state.ts';
 
@@ -97,7 +97,7 @@ function waitingFor(input: NoticeInput): Map<string, string[]> {
     }
     for (const u of who) {
       if (m.approval && after.askerId === u) continue;
-      if (m.independent && after.workedBy.includes(u)) continue;
+      if (m.independent && workedBefore(after, u, m.from)) continue;
       out.set(u, [...(out.get(u) ?? []), m.label ?? `move it to ${stateOf(def, m.to)?.text ?? m.to}`]);
     }
   }
@@ -125,7 +125,7 @@ export function waitsOn(def: KindDef, item: ItemState, caller: { readonly userId
       const r = members.get(role);
       return !!r && (r.users.has(caller.userId) || caller.teamIds.some((t) => r.teams.has(t)));
     });
-    if (!named || (m.approval && item.askerId === caller.userId) || (m.independent && item.workedBy.includes(caller.userId))) continue;
+    if (!named || (m.approval && item.askerId === caller.userId) || (m.independent && workedBefore(item, caller.userId, m.from))) continue;
     out.push(m.label ?? `move it to ${stateOf(def, m.to)?.text ?? m.to}`);
   }
   return out;

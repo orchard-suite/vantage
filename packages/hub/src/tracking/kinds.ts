@@ -31,6 +31,12 @@ export interface KindDef {
   readonly drawnIn: { readonly view: string; readonly shipped?: BaseKind; readonly kind?: string };
   readonly states: readonly LifecycleState[];
   readonly moves: readonly LifecycleMove[];
+  /** Its lifecycle binds the kinds built on it (VAN-3071): they keep its states, classes, gates, and proof moves. */
+  readonly binding?: true;
+  /** An open item with no event for this many days is stale (VAN-3071). */
+  readonly staleDays?: number;
+  /** Each old state the lifecycle no longer draws, to the state its items take when the kind is saved (VAN-3071). */
+  readonly restate?: Readonly<Record<string, string>>;
 }
 
 export interface KindRow {
@@ -64,9 +70,9 @@ export function shippedKindText(base: BaseKind): string {
   return readFileSync(join(SHIPPED_DIR, `${base}.vantage.yaml`), 'utf8');
 }
 
-function lifecycleOf(doc: Document, viewId: string): { states: LifecycleState[]; moves: LifecycleMove[] } | undefined {
+function lifecycleOf(doc: Document, viewId: string): { states: LifecycleState[]; moves: LifecycleMove[]; binding: boolean } | undefined {
   const v = doc.views.find((x) => x.id === viewId);
-  return v?.kind === 'lifecycle' ? { states: v.states, moves: v.moves } : undefined;
+  return v?.kind === 'lifecycle' ? { states: v.states, moves: v.moves, binding: !!v.binding } : undefined;
 }
 
 /** Whether a base names a kind the hub ships, not another kind's prefix. */
@@ -120,6 +126,7 @@ export function kindOf(doc: Document, built?: KindDef): KindDef | undefined {
       : base!.drawnIn.shipped || base!.drawnIn.kind
         ? base!.drawnIn
         : { view: base!.drawnIn.view, kind: base!.prefix };
+  const staleDays = k.stale_days ?? base?.staleDays;
   const def: KindDef = {
     prefix: k.prefix,
     name: k.name,
@@ -132,9 +139,88 @@ export function kindOf(doc: Document, built?: KindDef): KindDef | undefined {
     drawnIn,
     states: own?.states ?? base!.states,
     moves: own?.moves ?? base!.moves,
+    ...(base?.binding || own?.binding ? { binding: true as const } : {}),
+    ...(staleDays !== undefined ? { staleDays } : {}),
+    ...(k.restate && Object.keys(k.restate).length ? { restate: k.restate } : {}),
   };
   checkKind(def);
+  // A kind that draws its own lifecycle over a binding one keeps what binds it.
+  if (own && base?.binding) checkBinding(def, base);
+  checkRestate(def);
   return def;
+}
+
+/** What a move keeps from its gate: an approval, people only, an independent review, and proof. */
+const GATES = ['approval', 'people', 'independent', 'proof'] as const;
+type Gate = (typeof GATES)[number];
+
+function gatesOf(m: LifecycleMove): Gate[] {
+  return GATES.filter((g) => (g === 'proof' ? (m.who ?? []).includes('proof') : !!m[g]));
+}
+
+const gateWords: Record<Gate, string> = { approval: 'approval: true', people: 'people: true', independent: 'independent: true', proof: 'who: [proof]' };
+
+/**
+ * Whether a kind keeps the binding lifecycle it builds on (VAN-3071). It
+ * keeps every state but an optional one, with its class. It keeps every
+ * move of the base between the states it keeps, with each gate the move
+ * carries. Every move into a state the base enters only through a gate
+ * carries that gate, so no new arrow goes around it; a move out of a state
+ * the base moves on only by proof is a proof move. Leaving an optional
+ * state out joins each proof move into it to the proof moves out of it. It
+ * may rename a state, narrow who makes a move, and add states and moves
+ * that keep all of this. Throws a 400 naming the first thing it drops.
+ */
+export function checkBinding(def: KindDef, base: KindDef): void {
+  const refuse = (what: string): never => {
+    throw badRequest(`kind ${def.prefix} builds on ${base.prefix}, whose lifecycle is binding, and ${what}; a kind on it may leave out an optional state and rename a state, and keeps every class, gate, and proof move (guide#lifecycle-how-a-kind-of-item-moves)`);
+  };
+  const kept = (id: string): boolean => def.states.some((s) => s.id === id);
+  for (const b of base.states) {
+    const s = def.states.find((x) => x.id === b.id);
+    if (!s && !b.optional) refuse(`it leaves out state ${b.id}, which is not optional`);
+    if (s && s.class !== b.class) refuse(`its state ${b.id} is ${s.class}, where the base's is ${b.class}`);
+  }
+  const moveOf = (from: string, to: string): LifecycleMove | undefined => def.moves.find((m) => m.from === from && m.to === to);
+  const keepsGates = (m: LifecycleMove, gates: readonly Gate[], what: string): void => {
+    const own = gatesOf(m);
+    const lost = gates.filter((g) => !own.includes(g));
+    if (lost.length) refuse(`${what} drops ${lost.map((g) => gateWords[g]).join(' and ')}`);
+    if (gates.includes('proof') && (m.who ?? []).some((w) => w !== 'proof')) refuse(`${what} is the hub's on proof, and names ${(m.who ?? []).filter((w) => w !== 'proof').join(', ')} too`);
+  };
+  for (const b of base.moves) {
+    if (kept(b.from) && kept(b.to)) {
+      const m = moveOf(b.from, b.to);
+      if (!m) refuse(`it draws no move from ${b.from} to ${b.to}, which the base draws`);
+      keepsGates(m!, gatesOf(b), `its move from ${b.from} to ${b.to}`);
+      continue;
+    }
+    // An optional state left out: each proof move into it joins the proof moves out of it.
+    if (kept(b.from) && !kept(b.to) && gatesOf(b).includes('proof')) {
+      for (const out of base.moves.filter((x) => x.from === b.to && kept(x.to) && gatesOf(x).includes('proof'))) {
+        const m = moveOf(b.from, out.to);
+        if (!m) refuse(`it leaves out ${b.to} and draws no proof move from ${b.from} to ${out.to} in its place`);
+        keepsGates(m!, ['proof'], `its move from ${b.from} to ${out.to}`);
+      }
+    }
+  }
+  for (const b of base.states.filter((x) => kept(x.id))) {
+    const into = base.moves.filter((m) => m.to === b.id);
+    const shared = GATES.filter((g) => into.length > 0 && into.every((m) => gatesOf(m).includes(g)));
+    for (const m of def.moves.filter((x) => x.to === b.id)) keepsGates(m, shared, `its move from ${m.from} to ${b.id}, a state the base enters only through ${shared.map((g) => gateWords[g]).join(' and ')},`);
+    const out = base.moves.filter((m) => m.from === b.id);
+    if (out.length && out.every((m) => gatesOf(m).includes('proof'))) {
+      for (const m of def.moves.filter((x) => x.from === b.id)) keepsGates(m, ['proof'], `its move from ${b.id} to ${m.to}, out of a state only proof moves on,`);
+    }
+  }
+}
+
+/** A restate map names old states the lifecycle no longer draws, each to a state it does. */
+function checkRestate(def: KindDef): void {
+  for (const [from, to] of Object.entries(def.restate ?? {})) {
+    if (def.states.some((s) => s.id === from)) throw badRequest(`kind ${def.prefix} restates ${from}, which its lifecycle still draws; restate only a state it no longer draws`);
+    if (!def.states.some((s) => s.id === to)) throw badRequest(`kind ${def.prefix} restates ${from} to ${to}, which its lifecycle does not draw; its states: ${def.states.map((s) => s.id).join(', ')}`);
+  }
 }
 
 function checkKind(def: KindDef): void {

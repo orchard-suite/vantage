@@ -14,6 +14,7 @@ import { kindByPrefix, type KindDef } from '../tracking/kinds.ts';
 import { horizonOf } from '../tracking/rank.ts';
 import { spanText } from '../tracking/dates.ts';
 import { dueText, readsDue, type DueFilter } from '../tracking/due.ts';
+import { factMeaning, factsOf, isFact, type Fact } from '../tracking/facts.ts';
 import { rollupText } from '../tracking/milestone.ts';
 import { proposalText } from '../tracking/proposal.ts';
 import { findItem } from '../tracking/access.ts';
@@ -91,23 +92,25 @@ function orderWords(def: KindDef): string {
 /** The parts of a kind's outline that list its items by their due date, for a kind that reads one. */
 const DUE_PARTS: Readonly<Record<string, DueFilter>> = { overdue: 'overdue', 'due-soon': 'soon' };
 
-/** A kind's outline: its states with live counts, its labels, how many are overdue and due soon, and its items as rows in the kind's order. A part names a state, a class, a label choice, or overdue or due-soon. */
+/** A kind's outline: its states with live counts, its labels, how many are overdue and due soon, the facts the hub works out (VAN-3071), and its items as rows in the kind's order. A part names a state, a class, a fact (backlog, stale, blocked), a label choice, or overdue or due-soon. */
 export async function kindOutline(ctx: AppContext, p: Principal, prefix: string, part: string | undefined): Promise<string> {
   const { kind, counts } = await describeKind(ctx, p, prefix);
   const def = kind.definition;
   if (part === 'flow') return kindFlow(ctx, kind);
   if (part === 'critical-path') return kindCriticalPath(ctx, p, kind);
   const within = (await kindsFor(ctx, p)).filter((k) => k.prefix !== kind.prefix && k.definition.parts.includes(kind.prefix)).map((k) => k.prefix);
-  const filter: { state?: string; class?: (typeof def.states)[number]['class']; labels?: Record<string, string>; due?: DueFilter } = {};
+  const filter: { state?: string; class?: (typeof def.states)[number]['class']; labels?: Record<string, string>; due?: DueFilter; fact?: Fact } = {};
   const dated = readsDue(def);
+  const facts = factsOf(def);
   if (part !== undefined) {
     const cls = def.states.find((s) => s.class === part)?.class;
     const choice = def.labels.find((l) => l.type === 'choice' && l.choices?.includes(part));
     if (def.states.some((s) => s.id === part)) filter.state = part;
     else if (cls) filter.class = cls;
+    else if (isFact(part) && facts.includes(part)) filter.fact = part;
     else if (choice) filter.labels = { [choice.name]: part };
     else if (dated && DUE_PARTS[part]) filter.due = DUE_PARTS[part];
-    else throw badRequest(`${kind.prefix} has no state, class, or label choice ${part}${dated ? ', and it is not overdue or due-soon' : ''}; its states: ${def.states.map((s) => s.id).join(', ')}${def.labels.some((l) => l.choices) ? `; its choices: ${def.labels.flatMap((l) => l.choices ?? []).join(', ')}` : ''}`);
+    else throw badRequest(`${kind.prefix} has no state, class, fact, or label choice ${part}${dated ? ', and it is not overdue or due-soon' : ''}; its states: ${def.states.map((s) => s.id).join(', ')}; its facts: ${facts.join(', ')}${def.labels.some((l) => l.choices) ? `; its choices: ${def.labels.flatMap((l) => l.choices ?? []).join(', ')}` : ''}`);
   }
   const total = Object.values(counts).reduce((s, x) => s + x, 0);
   const lines = [
@@ -119,6 +122,7 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
     ...(def.parts.length ? [`parts may be: ${def.parts.join(', ')}`] : []),
     ...(within.length ? [`part of: ${within.join(', ')}`] : []),
     ...(dated ? [`due: ${n((await findItems(ctx, p, { kinds: [kind.prefix], due: 'overdue', limit: 1 })).total)} overdue (${kind.prefix}#overdue), ${n((await findItems(ctx, p, { kinds: [kind.prefix], due: 'soon', limit: 1 })).total)} due within ${ctx.config.DUE_SOON_DAYS} days (${kind.prefix}#due-soon)`] : []),
+    `facts: ${(await Promise.all(facts.map(async (f) => `${n((await findItems(ctx, p, { kinds: [kind.prefix], fact: f, limit: 1 })).total)} ${f} (${kind.prefix}#${f}: ${factMeaning(def, f)})`))).join(', ')}`,
     `board: ${boardLink(ctx, await workspaceSlug(ctx, kind.workspace_id), kind.prefix)}`,
     `query: vantage_outline "?kind: ${kind.prefix} owner: me state: open" names any set of its items; guide#queries`,
     `flow and forecast: ${kind.prefix}#flow (cycle time and throughput, by owner and agent), ${kind.prefix}#critical-path (to each milestone, with slack), <key>#forecast (one item)`,

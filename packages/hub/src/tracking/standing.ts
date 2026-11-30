@@ -25,7 +25,7 @@ export const ACT_WORDS: Readonly<Record<PolicyAct, string>> = {
   order: 'order items inside a horizon',
   dates: 'set dates',
   horizon: 'move an item to another horizon',
-  triage: 'triage a request',
+  triage: 'triage a request or an item in an inbox',
   risk: 'raise or track a risk',
   status: 'write a status update (an edition at status/<scope>, or a note)',
   ask: 'ask a person',

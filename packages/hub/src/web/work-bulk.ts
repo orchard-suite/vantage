@@ -12,6 +12,7 @@ import type { AccessibleWorkspace } from '../authz.ts';
 import type { KindRow } from '../tracking/kinds.ts';
 import type { DueFilter } from '../tracking/due.ts';
 import type { SavedQuery } from '../tracking/saved-query.ts';
+import type { Fact } from '../tracking/facts.ts';
 import { escapeHtml } from './html.ts';
 
 /** What the tab is narrowed by, beside its state and due chips: the item query. */
@@ -33,8 +34,8 @@ export function filtersOf(q: Readonly<Record<string, string>>): WorkFilters {
 }
 
 /** The query bar: a GET that keeps the kind, the state, the look, and the due chip; the saved queries as chips; and saving the one typed. */
-export function filterForm(ws: AccessibleWorkspace, k: KindRow | undefined, f: WorkFilters, keep: { readonly state?: string | undefined; readonly look?: string | undefined; readonly due?: DueFilter | undefined }, saved: readonly SavedQuery[], error?: string): string {
-  const hidden = Object.entries({ tab: 'work', kind: k?.prefix, state: keep.state, look: keep.look, due: keep.due }).filter(([, v]) => v).map(([n, v]) => `<input type="hidden" name="${n}" value="${escapeHtml(String(v))}">`).join('');
+export function filterForm(ws: AccessibleWorkspace, k: KindRow | undefined, f: WorkFilters, keep: { readonly state?: string | undefined; readonly look?: string | undefined; readonly due?: DueFilter | undefined; readonly fact?: Fact | undefined }, saved: readonly SavedQuery[], error?: string): string {
+  const hidden = Object.entries({ tab: 'work', kind: k?.prefix, state: keep.state, look: keep.look, due: keep.due, fact: keep.fact }).filter(([, v]) => v).map(([n, v]) => `<input type="hidden" name="${n}" value="${escapeHtml(String(v))}">`).join('');
   const base = `/w/${encodeURIComponent(ws.slug)}?tab=work${k ? `&amp;kind=${encodeURIComponent(k.prefix)}` : ''}${keep.look ? `&amp;look=${encodeURIComponent(keep.look)}` : ''}`;
   const chips = saved.length ? `<div class="reg-filters" role="group" aria-label="Saved queries">${saved.map((s) => `<a class="chip" href="${base}&amp;query=${encodeURIComponent(`saved: ${s.slug}`)}" title="${escapeHtml(s.text)}"${f.query === `saved: ${s.slug}` ? ' aria-pressed="true"' : ''}>${escapeHtml(s.name)}</a>`).join('')}</div>` : '';
   const save = f.query ? `<form class="wf wq-save" data-save-query aria-label="Save this query"><input type="hidden" name="query" value="${escapeHtml(f.query)}"><input class="field" name="name" placeholder="Name it to save it" aria-label="Name for the saved query" required><button class="btn sm">Save</button><span class="wq-say" role="status"></span></form>` : '';

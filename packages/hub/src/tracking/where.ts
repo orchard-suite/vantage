@@ -11,6 +11,7 @@ import { badRequest } from '../http.ts';
 import { findItem, visibleWhere, type Reach } from './access.ts';
 import { checkScope, ownerOf, scopeSql } from './owner.ts';
 import { dueWhere, type DueFilter } from './due.ts';
+import { factWhere, type Fact } from './facts.ts';
 import { dayOf } from '../day.ts';
 import type { ItemState, LinkRel } from './state.ts';
 import type { Sort } from './query.ts';
@@ -59,6 +60,8 @@ export interface FindQuery {
   readonly q?: string;
   /** Only the items due soon, or only the items overdue, today in the hub's time zone. */
   readonly due?: DueFilter;
+  /** Only the items with a fact the hub works out (VAN-3071): backlog, stale, or blocked. */
+  readonly fact?: Fact;
   /** Only items after this key, as key order runs: by prefix, then number. */
   readonly after?: string;
   /** Items each of these does not match. */
@@ -140,6 +143,7 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
     params.push(...d.params);
     where.push(d.sql);
   }
+  if (q.fact) where.push(factWhere(q.fact));
   // A clause that does not hold, null included: a missing label is not the label.
   for (const n of q.not ?? []) {
     const sub = await conditions(ctx, p, n, reach, params);

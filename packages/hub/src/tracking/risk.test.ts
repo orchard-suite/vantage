@@ -105,7 +105,7 @@ describe('requests', () => {
     const { t, ada, carol, bot, agentId } = await seeded();
     for (const [i, title] of ['Export the ledger', 'Ledger export, monthly', 'A refund button'].entries()) await put(t.ctx, carol.principal, { kind: 'REQ', title }, `q${i}`);
     await grantStanding(t.ctx, ada.principal, { agent: agentId, scope: 'payments', policy: ['file'], ends: nextYear });
-    expect((await refusal(put(t.ctx, bot, { item: 'REQ-1', labels: { size: 'small' } }, 'x1'))).message).toContain('does not let you triage a request alone');
+    expect((await refusal(put(t.ctx, bot, { item: 'REQ-1', labels: { size: 'small' } }, 'x1'))).message).toContain('does not let you triage a request or an item in an inbox alone');
     await revokeStanding(t.ctx, ada.principal, 1);
     await grantStanding(t.ctx, ada.principal, { agent: agentId, scope: 'payments', policy: ['triage', 'ask'], ends: nextYear });
     expect((await refusal(move(t.ctx, bot, 'REQ-1', { to: 'triaged' }, 't0'))).message).toContain('triage needs label size set first');

@@ -75,7 +75,7 @@ function endedOf(r: ItemRow): { ended?: string; endedBy?: EndedBy } {
 }
 
 /** What a roadmap is narrowed by: the same filters a list takes, and a milestone to end at. */
-export type RoadmapQuery = Pick<FindQuery, 'state' | 'owner' | 'holder' | 'scope' | 'labels' | 'due'> & { readonly toward?: string | undefined; /** The item query (VAN-3042), which narrows the kind's items further. */ readonly query?: string | undefined };
+export type RoadmapQuery = Pick<FindQuery, 'state' | 'owner' | 'holder' | 'scope' | 'labels' | 'due' | 'fact'> & { readonly toward?: string | undefined; /** The item query (VAN-3042), which narrows the kind's items further. */ readonly query?: string | undefined };
 
 type ReachOf = Awaited<ReturnType<typeof reachOf>>;
 

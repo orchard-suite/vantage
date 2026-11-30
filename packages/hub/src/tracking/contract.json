@@ -80,7 +80,8 @@
       "scope",
       "label",
       "due",
-      "query"
+      "query",
+      "fact"
     ],
     "body": []
   },
@@ -294,6 +295,7 @@
       "scope",
       "delegated",
       "due",
+      "fact",
       "parent",
       "q",
       "label.<name>",

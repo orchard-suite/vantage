@@ -16,6 +16,7 @@ import { findItem } from '../tracking/access.ts';
 import { membersOf, openMoves } from '../tracking/gate.ts';
 import { bodyOf, cardOf, changes, describeKind, find, get, history, kindsFor, notes, planOf } from '../tracking/read.ts';
 import { DUE_FILTERS, type DueFilter } from '../tracking/due.ts';
+import { FACTS, isFact } from '../tracking/facts.ts';
 import { attach, hold, link, move, note, put, release, watch, type WriteAnswer } from '../tracking/write.ts';
 import { ask, claim, finish, renew } from '../tracking/work.ts';
 import { queue } from '../tracking/queue.ts';
@@ -152,12 +153,13 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     return c.json({ kind: kind.definition, counts });
   });
 
-  reg.add({ method: 'get', path: '/kinds/:prefix/roadmap', summary: "A roadmap view's items as the reader may see them (VAN-3036): lanes, each item's parts, waits, proof age, dates and their source, forecast, and the milestone's critical chain; toward names a milestone; query narrows it by the item query (VAN-3042), a saved one as saved:<slug>", tag: 'items', params: ['prefix'], query: ['toward', 'state', 'owner', 'holder', 'scope', 'label', 'due', 'query'], auth: 'viewer' });
+  reg.add({ method: 'get', path: '/kinds/:prefix/roadmap', summary: "A roadmap view's items as the reader may see them (VAN-3036): lanes, each item's parts, waits, proof age, dates and their source, forecast, and the milestone's critical chain; toward names a milestone; query narrows it by the item query (VAN-3042), a saved one as saved:<slug>", tag: 'items', params: ['prefix'], query: ['toward', 'state', 'owner', 'holder', 'scope', 'label', 'due', 'query', 'fact'], auth: 'viewer' });
   app.get('/kinds/:prefix/roadmap', async (c) => {
     const q = c.req.query();
     const label = q['label'] && /^[a-z][a-z0-9_]*:.+$/.test(q['label']) ? q['label'] : undefined;
     const due = q['due'] && (DUE_FILTERS as readonly string[]).includes(q['due']) ? (q['due'] as DueFilter) : undefined;
-    return c.json(await roadmapOf(ctx, principal(c), c.req.param('prefix'), { ...opt(q['query'], 'query'), ...opt(q['toward'], 'toward'),...opt(q['state'], 'state'), ...opt(q['owner'], 'owner'), ...opt(q['holder'], 'holder'), ...opt(q['scope'], 'scope'), ...(label ? { labels: { [label.slice(0, label.indexOf(':'))]: label.slice(label.indexOf(':') + 1) } } : {}), ...(due ? { due } : {}) }));
+    const fact = q['fact'] && isFact(q['fact']) ? q['fact'] : undefined;
+    return c.json(await roadmapOf(ctx, principal(c), c.req.param('prefix'), { ...opt(q['query'], 'query'), ...opt(q['toward'], 'toward'),...opt(q['state'], 'state'), ...opt(q['owner'], 'owner'), ...opt(q['holder'], 'holder'), ...opt(q['scope'], 'scope'), ...(label ? { labels: { [label.slice(0, label.indexOf(':'))]: label.slice(label.indexOf(':') + 1) } } : {}), ...(due ? { due } : {}), ...(fact ? { fact } : {}) }));
   });
 
   reg.add({ method: 'get', path: '/items/:item/moves', summary: 'describe: the moves open to the caller on one item now, and what each needs', tag: 'items', params: ['item'], auth: 'viewer' });
@@ -269,7 +271,7 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   reg.add({ method: 'get', path: '/items/:item/notes', summary: "An item's notes, newest first, a page at a time", tag: 'items', params: ['item'], query: ['before', 'limit'], auth: 'viewer' });
   app.get('/items/:item/notes', async (c) => c.json(await notes(ctx, await findItem(ctx, principal(c), item(c)), { ...(intParam(c.req.query('before'), 'before') ? { before: intParam(c.req.query('before'), 'before')! } : {}), ...(intParam(c.req.query('limit'), 'limit') ? { limit: intParam(c.req.query('limit'), 'limit')! } : {}) })));
 
-  reg.add({ method: 'get', path: '/items', summary: 'get many by key (keys=VAN-1,VAN-2, held=VAN-1@5), or find: a page of items the caller may see, filtered, with the total; owner=me|email|team:<slug>, scope=<id> (and the scopes under it), delegated=true|false, due=soon|overdue (a work item due date: within DUE_SOON_DAYS of today, or before today and not done or parked, in the hub time zone); count=state|class|kind|holder answers counts; watcher=me|email (the items they watch), working=me|email (the items their agents work now, under a live claim), open=true (not done and not parked); list=queue answers what the caller may pick up (the items delegated to its agents, and those a role it holds waits on); list=mine answers the work of the caller across every workspace: owned, running (live runs of their agents), waiting (reviews, questions, and role moves that wait on them, each with why), watched, and due, each a page of rows with its total; fields=title,state answers only those; query=<the item query> (VAN-3042, guide#queries) names the set in one text, alone or with fields, and answers a page of rows with the columns it asks for, the total, page, pages, and next: the query that reads the next page', tag: 'items', query: ['keys', 'held', 'kind', 'state', 'class', 'holder', 'asker', 'owner', 'watcher', 'working', 'open', 'scope', 'delegated', 'due', 'parent', 'q', 'label.<name>', 'limit', 'offset', 'count', 'list', 'fields', 'query'], auth: 'user' });
+  reg.add({ method: 'get', path: '/items', summary: 'get many by key (keys=VAN-1,VAN-2, held=VAN-1@5), or find: a page of items the caller may see, filtered, with the total; owner=me|email|team:<slug>, scope=<id> (and the scopes under it), delegated=true|false, due=soon|overdue (a work item due date: within DUE_SOON_DAYS of today, or before today and not done or parked, in the hub time zone); fact=backlog|stale|blocked (worked out, never stored: approved and not started with no horizon and no milestone; open with no event for the stale_days of its kind; open and waiting on an item or a ticket not closed); count=state|class|kind|holder answers counts; watcher=me|email (the items they watch), working=me|email (the items their agents work now, under a live claim), open=true (not done and not parked); list=queue answers what the caller may pick up (the items delegated to its agents, and those a role it holds waits on); list=mine answers the work of the caller across every workspace: owned, running (live runs of their agents), waiting (reviews, questions, and role moves that wait on them, each with why), watched, and due, each a page of rows with its total; fields=title,state answers only those; query=<the item query> (VAN-3042, guide#queries) names the set in one text, alone or with fields, and answers a page of rows with the columns it asks for, the total, page, pages, and next: the query that reads the next page', tag: 'items', query: ['keys', 'held', 'kind', 'state', 'class', 'holder', 'asker', 'owner', 'watcher', 'working', 'open', 'scope', 'delegated', 'due', 'fact', 'parent', 'q', 'label.<name>', 'limit', 'offset', 'count', 'list', 'fields', 'query'], auth: 'user' });
   app.get('/items', async (c) => {
     const p = principal(c);
     const fields = fieldsOf(c.req.query('fields'));
@@ -302,6 +304,8 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     if (delegated !== undefined && delegated !== 'true' && delegated !== 'false') throw badRequest('delegated is true or false');
     const due = c.req.query('due');
     if (due !== undefined && !(DUE_FILTERS as readonly string[]).includes(due)) throw badRequest(`due is ${DUE_FILTERS.join(' or ')}`);
+    const fact = c.req.query('fact');
+    if (fact !== undefined && !isFact(fact)) throw badRequest(`fact is ${FACTS.join(', ')}`);
     const kind = c.req.query('kind');
     const r = await find(ctx, p, {
       ...(kind ? { kinds: kind.split(',') } : {}),
@@ -316,6 +320,7 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
       ...opt(c.req.query('scope'), 'scope'),
       ...(delegated !== undefined ? { delegated: delegated === 'true' } : {}),
       ...(due !== undefined ? { due: due as DueFilter } : {}),
+      ...(fact !== undefined && isFact(fact) ? { fact } : {}),
       ...opt(c.req.query('parent'), 'parent'),
       ...opt(c.req.query('q'), 'q'),
       labels,

@@ -1218,6 +1218,28 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   state can be worked out from its parts. A state can have a page, and
   the view shows a live count per state. The hub ships work item,
   roadmap item, and milestone (VAN-3015).
+- **The base for agentic work.** The hub ships `agentic-work`, built on
+  the work item: triage, shaping, ready, building, verifying, shipping,
+  releasing (optional), done, declined, duplicate (VAN-3071). The move
+  into ready is the owner's approval and people only; the move out of
+  verifying is independent, judged by where each person first held or
+  claimed the item, so a checker who takes it at verifying may pass it;
+  shipping, releasing, and done move by proof. Its lifecycle is binding:
+  a kind built on it that draws its own may leave out an optional state
+  and rename a state, and the save is refused when it drops a state, a
+  class, a gate, or a proof move, or draws a move around a gate. A move
+  out of a kind's inbox (a first state that leads on to another not
+  started) short of starting the work is the triage act. A kind in use
+  moves onto any lifecycle in one save with `kind.restate`, a map from
+  each old state to a new one; each item gets a `restated` event, and its
+  history keeps the rest.
+- **Facts the hub works out.** Backlog (a state not started that an
+  approval leads to, with no horizon and no milestone), stale (open with
+  no event for the kind's `stale_days`), and blocked (open with a
+  waits-on link to an item not done or parked, or a ticket not closed)
+  are read from the item and its kind, never stored. The lists and the
+  roadmap answer `fact=`, a kind's outline counts each and lists it as a
+  part, and the Work tab has a chip for each (VAN-3071).
 - **Due dates.** The hub reads the dates a shipped base declares. A work
   item's `due` is when it is owed: overdue when it falls before today,
   due soon from today through `DUE_SOON_DAYS` (default 3) after it, both

@@ -45,6 +45,8 @@ export interface ItemState {
   readonly scope: string | null;
   /** Everyone who held or claimed it, in the order they first did; a review is never theirs. */
   readonly workedBy: readonly string[];
+  /** The state each of them first held or claimed it in (VAN-3071): a checker who takes it at the review is not one who worked it. Empty for an item whose holds came before this was kept. */
+  readonly workedIn: Readonly<Record<string, string>>;
   /** The people who watch it to hear about it without holding it (VAN-6001). */
   readonly watchers: readonly string[];
   /** Its place among the items of its kind: a fractional rank, compared byte by byte; null sorts after every ranked item. */
@@ -110,6 +112,8 @@ export type EventData =
   /** `on` is the day the mover attests the work was done, on a report-done move only (VAN-3038). */
   /** `submits` names who submitted the work, on a move into the state that waits on proof: a report done, a finish, or a closing commit the hub read (VAN-2013). */
   | { readonly type: 'moved'; readonly from: string; readonly to: string; readonly class: StateClass; readonly note?: string; readonly revision?: string; readonly question?: true; readonly accepted?: readonly string[]; readonly on?: string; readonly proven?: string; readonly submits?: Submitter }
+  /** Its kind moved onto another lifecycle (VAN-3071): the state it stood in is no longer drawn, and the kind's restate map put it here. No gate is passed; the save of the kind is the act. */
+  | { readonly type: 'restated'; readonly from: string; readonly to: string; readonly class: StateClass; readonly version: string }
   | { readonly type: 'claimed'; readonly userId: string; readonly until: string; readonly agentId?: string | null; readonly run?: string }
   | { readonly type: 'renewed'; readonly until: string }
   | { readonly type: 'ran'; readonly run: RunRecord }
@@ -207,6 +211,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       delegate: null,
       scope: d.scope ?? null,
       workedBy: [],
+      workedIn: {},
       watchers: [],
       rank: null,
       labels: d.labels,
@@ -229,6 +234,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
   if (!before) throw new Error(`event ${e.id} comes before item ${e.itemId} was created`);
   const s = { ...before, position: e.position, events: before.events + 1, updatedAt: e.at };
   const worked = (userId: string): readonly string[] => (before.workedBy.includes(userId) ? before.workedBy : [...before.workedBy, userId]);
+  const workedIn = (userId: string): Readonly<Record<string, string>> => (before.workedBy.includes(userId) ? before.workedIn : { ...before.workedIn, [userId]: before.state });
   switch (d.type) {
     case 'changed': {
       const labels: Record<string, LabelValue> = { ...before.labels };
@@ -243,8 +249,10 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       const at = d.proven && d.proven < e.at ? d.proven : e.at;
       return { ...s, state: d.to, class: d.class, stateSince: at, enteredFrom: d.from, began: before.began ?? (d.class === 'in-progress' ? at : null), attested: d.on ?? null, ...(d.revision !== undefined ? { revision: d.revision } : {}), ...(d.submits ? { submitted: { ...d.submits, at } } : {}), notes: before.notes + (d.note ? 1 : 0) };
     }
+    case 'restated':
+      return { ...s, state: d.to, class: d.class, stateSince: e.at, enteredFrom: d.from, began: before.began ?? (d.class === 'in-progress' ? e.at : null) };
     case 'held':
-      return before.holders.includes(d.userId) ? s : { ...s, holders: [...before.holders, d.userId], workedBy: worked(d.userId) };
+      return before.holders.includes(d.userId) ? s : { ...s, holders: [...before.holders, d.userId], workedBy: worked(d.userId), workedIn: workedIn(d.userId) };
     case 'released':
       return { ...s, holders: before.holders.filter((h) => h !== d.userId), claim: before.claim?.userId === d.userId ? null : before.claim };
     case 'watched':
@@ -252,7 +260,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     case 'unwatched':
       return { ...s, watchers: before.watchers.filter((w) => w !== d.userId) };
     case 'claimed':
-      return { ...s, holders: before.holders.includes(d.userId) ? before.holders : [...before.holders, d.userId], workedBy: worked(d.userId), claim: { userId: d.userId, agentId: d.agentId ?? null, run: d.run ?? `user:${d.userId}`, until: d.until } };
+      return { ...s, holders: before.holders.includes(d.userId) ? before.holders : [...before.holders, d.userId], workedBy: worked(d.userId), workedIn: workedIn(d.userId), claim: { userId: d.userId, agentId: d.agentId ?? null, run: d.run ?? `user:${d.userId}`, until: d.until } };
     case 'renewed':
       return { ...s, claim: before.claim ? { ...before.claim, until: d.until } : null };
     case 'ran':
