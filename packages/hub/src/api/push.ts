@@ -26,7 +26,7 @@ import { enqueue, jobById } from '../worker/jobs.ts';
 import { pushKey } from '../worker/ingest-run.ts';
 import { randomId } from '../crypto.ts';
 import { servedConfig } from '../scopes/catalog.ts';
-import { capped, TooLarge } from '../blob/blob.ts';
+import { capped, through, TooLarge } from '../blob/blob.ts';
 import { FILE_MAX } from '../tracking/write.ts';
 
 export const PUSH_LIMIT = { requests: 60, windowMs: 60_000 };
@@ -147,7 +147,7 @@ export function pushRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     if (Number(c.req.header('content-length') ?? '0') > FILE_MAX) throw new HttpError(413, `a file is at most ${FILE_MAX} bytes`);
     const key = connectorFileKey(source.org_id, source.id, sha);
     const hash = createHash('sha256');
-    const hashed = (c.req.raw.body ?? new Blob([]).stream()).pipeThrough(new TransformStream<Uint8Array, Uint8Array>({ transform(chunk, out) { hash.update(chunk); out.enqueue(chunk); } }));
+    const hashed = through(c.req.raw.body ?? new Blob([]).stream(), (chunk) => hash.update(chunk));
     const size = await ctx.blob.putStream(key, capped(hashed, FILE_MAX), c.req.header('content-type') ?? 'application/octet-stream').catch((err: unknown) => {
       throw err instanceof TooLarge ? new HttpError(413, `a file is at most ${FILE_MAX} bytes`) : err;
     });
