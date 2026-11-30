@@ -91,7 +91,8 @@ a set fresh, `decide` writes and migrates decision records,
 `roadmap` plans a roadmap at its level and the levels above and below, and
 `vantage-onboard` gives a repository living docs). A session hook says,
 in one line, when a repository has no `vantage.yaml` or nothing maps it
-to a hub. Another hook sends every deck to Vantage: it refuses a host's
+to a hub. In a mapped repository another refreshes a copy on disk of the
+standard that binds its work and says, in one line, where it is. Another hook sends every deck to Vantage: it refuses a host's
 slide artifact and a PowerPoint skill, and names `vantage-author` instead.
 A repository's `vantage.yaml` names its document; the hub and
 workspace come from the estate's `~/.config/vantage/repos.yaml`

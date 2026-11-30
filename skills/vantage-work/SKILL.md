@@ -18,7 +18,10 @@ lifecycle moves it through, and the people and runs that hold it. Read
    Read the handoff before anything else. Past the item and its state's
    page, read-first climbs: the item's parent and each roadmap item
    above it, every decision the item and that chain link, and the
-   standard edition for its scope (`standard/payments@4`). Read the
+   standard edition for its scope (`standard/payments@4`). On a laptop
+   the session line names a copy of that standard on disk: read the
+   file, and before a write send its `held` version with `vantage_read`.
+   Read the
    outcome you serve and the decisions that bind you before you change
    anything; a card cut short names the read that goes on. An item
    nobody delegated is not offered; take one only when your person asks

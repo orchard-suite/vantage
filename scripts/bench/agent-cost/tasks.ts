@@ -13,7 +13,7 @@
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { BUDGET, headings } from '../../../packages/mcp/src/index.ts';
+import { BUDGET, bindingOf, copies, headings, refreshStandard, restOf, standardCacheDir, textApiOf } from '../../../packages/mcp/src/index.ts';
 import { testApp, type TestApp } from '../../../packages/hub/src/testing.ts';
 import { agent, laptop, type Agent, type Laptop } from '../../../packages/hub/src/mcp/testing.ts';
 
@@ -83,6 +83,8 @@ export interface Fixture {
   /** A team workspace's records and documents, as the same files would sit on a disk, for the tasks that search across the hub. */
   readonly shared: readonly DiskFile[];
   readonly dir: string;
+  /** The copy on disk of the standard that binds the agent's workspace, as the session hook leaves it, and the one line the session is told (VAN-5007). */
+  readonly copy: { readonly line: string; readonly path: string; readonly text: string };
 }
 
 const EXAMPLE = join(import.meta.dir, '..', '..', '..', 'examples', 'harbor', 'harbor.vantage.yaml');
@@ -244,7 +246,13 @@ export async function fixture(): Promise<Fixture> {
     const ref = `PLAT-${2000 + i}`;
     shared.push({ path: `decisions/${ref}.md`, text: new RegExp(`=== ${ref}[^\\n]*\\n([\\s\\S]*)$`).exec(await hub.call('vantage_read', { addresses: [ref] }))![1]! });
   }
-  return { t, hub, hubHeaders: me.headers, laptop: lap, ws, yaml, page, deck, record, item, standard: built[2]!, standardVersion: built[1]!, scope, conflict, conflicts, exception, exceptions, shared, dir: mkdtempSync(join(tmpdir(), 'vantage-cost-')) };
+  const dir = mkdtempSync(join(tmpdir(), 'vantage-cost-'));
+  const link = { url: 'http://hub.test', token: me.token };
+  const rest = restOf(link, (input, init) => Promise.resolve(t.app.request(String(input).replace(link.url, ''), init)));
+  const env = { XDG_CACHE_HOME: dir };
+  const line = await refreshStandard({ url: link.url, api: textApiOf(rest), bindingOf: bindingOf(rest) }, ws, { env });
+  const copied = copies(standardCacheDir(link.url, ws, env))[0]!;
+  return { t, hub, hubHeaders: me.headers, laptop: lap, ws, yaml, page, deck, record, item, standard: built[2]!, standardVersion: built[1]!, scope, conflict, conflicts, exception, exceptions, shared, dir, copy: { line, path: copied.path, text: readFileSync(copied.path, 'utf8') } };
 }
 
 export interface Task {
@@ -254,6 +262,8 @@ export interface Task {
   run(f: Fixture): Promise<unknown>;
   /** What the same task costs on a disk. */
   disk(f: Fixture): Cost;
+  /** What the task costs when it is done on the laptop's own files, not counted at the hub's door. */
+  cost?(f: Fixture): Cost;
 }
 
 const section = (text: string, slug: string): { from: number; to: number } => {
@@ -372,6 +382,14 @@ export const TASKS: readonly Task[] = [
     disk: (f) => disk.grep(DISK, f.shared, 'repository: github.com/acme/shop'),
   },
   {
+    name: 'find and read the standard that binds a repository from its copy',
+    kind: 'standard',
+    run: async () => undefined,
+    // The session hook named the file; the agent reads it with its own tool, and never asks the hub.
+    cost: (f) => disk.read(f.copy.path, f.copy.text, 1, f.copy.text.split('\n').length),
+    disk: (f) => disk.read(`${DISK}/standards/estate.md`, f.standard, 1, f.standard.split('\n').length),
+  },
+  {
     name: 'read the rules of one area of a standard',
     kind: 'standard',
     run: (f) => f.hub.call('vantage_read', { addresses: ['standard/estate#security'] }),
@@ -457,7 +475,7 @@ export async function measureTasks(f: Fixture): Promise<Row[]> {
   for (const task of TASKS) {
     f.hub.reset();
     await task.run(f);
-    const hub = { ...f.hub.cost };
+    const hub = task.cost ? task.cost(f) : { ...f.hub.cost };
     const d = task.disk(f);
     const budget = total(d) + BUDGET.addressAllowance * d.calls;
     rows.push({ name: task.name, kind: task.kind, hub, disk: d, budget, ok: total(hub) <= budget && hub.calls <= d.calls });
@@ -528,5 +546,6 @@ export async function measureStanding(f: Fixture, skills: readonly string[]): Pr
     row('the connect instructions on a hub', (f.hub.client.getInstructions() ?? '').length, BUDGET.standing.instructions),
     row('the connect instructions on a laptop', (f.laptop.client.getInstructions() ?? '').length, BUDGET.standing.instructions),
     row('the skill descriptions', descriptions.length, BUDGET.standing.skillDescriptions),
+    row('the line a session starts with: the standard that binds it and its copy', f.copy.line.length, BUDGET.standing.sessionLine),
   ];
 }

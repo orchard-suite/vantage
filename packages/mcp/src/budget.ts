@@ -32,5 +32,7 @@ export const BUDGET = {
     instructionsLead: 512,
     /** The descriptions of every skill the plugin ships. Measured 1,962. */
     skillDescriptions: 2_000,
+    /** The one line the session hook prints in a mapped repository: how many lines bind it, the copy's path, and the held check (VAN-5007). */
+    sessionLine: 400,
   },
 } as const;

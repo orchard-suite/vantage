@@ -1,11 +1,11 @@
 #!/usr/bin/env bun
-/** The vantage command: render, import, lint, serve, schema, icons, mcp, login, logout, init, connector run, connector pool. */
+/** The vantage command: render, import, lint, serve, schema, icons, mcp, login, logout, standard, init, connector run, connector pool. */
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { formatDiagnostic, type RoadmapLook } from '@vantage/model';
 import type { RoadmapData } from '@vantage/layout';
 import { createApp, documentTitleBlock, explore, exportDocument, fileProducer, formatReport, importableFiles, importFile, load, render, schema, searchIcons, validate, type DocumentFormat, type Format, type Orientation, type PageSize, type Theme, type TitleBlock } from '@vantage/server';
-import { loginToHub, removeHubLink, startMcp, writeHubLink } from '@vantage/mcp';
+import { bindingOf, loginToHub, readHubLink, refreshStandard, removeHubLink, restOf, startMcp, textApiOf, writeHubLink } from '@vantage/mcp';
 import { defaultTargets, runPublication, PublicationSchema } from '@vantage/publish';
 import { consoleLogger, defaultRegistry, runConnectorOnce, runPool } from '@vantage/connectors';
 import { STARTER } from './starter.ts';
@@ -50,6 +50,9 @@ const HELP = `vantage <command> [options]
   mcp             Start the MCP server on stdio; once logged in it serves the hub's tools too
   login <url>     Sign this machine in to a hub (the device code flow) so mcp reaches it
   logout          Forget the hub; mcp serves the local tools only
+  standard --workspace <slug> [--hub <url>]  Refresh this machine's copy of the standard that binds a workspace, in the
+                  user's cache, and print one line: how many lines bind it and where the file is, or how old the copy is
+                  when the hub does not answer. Silent when this machine is not signed in to that hub. The session hook runs it.
   init <file>     Write a starter document
   connector run <id>  Run one workspace connector outside the hub and push what it finds. It signs in as its own OAuth client:
                   --hub <url> --token-url <issuer token endpoint> --client-id <id> --scope <hub app id URI>/.default
@@ -223,6 +226,17 @@ async function main(argv: string[]): Promise<number> {
     case 'logout':
       console.log(removeHubLink() ? 'forgot the hub; mcp serves the local tools only' : 'not signed in to a hub');
       return 0;
+    case 'standard': {
+      const workspace = str('workspace');
+      if (!workspace) return fail('standard needs --workspace <slug>, the workspace the repository maps to');
+      const link = readHubLink();
+      // Another hub's standard is not this machine's to read; the session hears nothing.
+      if (!link || (str('hub') !== undefined && str('hub')!.replace(/\/+$/, '') !== link.url)) return 0;
+      // A hub that hangs still leaves time, inside the hook's limit, to say how old the copy is.
+      const rest = restOf(link, (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(4_000) }));
+      console.log(await refreshStandard({ url: link.url, api: textApiOf(rest), bindingOf: bindingOf(rest) }, workspace));
+      return 0;
+    }
     case 'connector': {
       const env = process.env;
       const need = (flag: string, name: string): string => {

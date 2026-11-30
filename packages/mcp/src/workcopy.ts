@@ -3,7 +3,9 @@
  * version each came from kept in one file beside them. The agent edits the
  * files with its own tools. Sync sends what changed and pulls what moved.
  * The hub decides every path and merges every write, so nothing here knows
- * a diagram from a record.
+ * a diagram from a record. A thing the hub lists as stamped is a read-only
+ * copy: its header says the version it holds and when it was fetched, so
+ * the file itself tells how old it is (VAN-5007).
  */
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -24,6 +26,7 @@ export interface Listed {
   readonly hash?: string;
   readonly binary?: true;
   readonly readonly?: true;
+  readonly stamped?: true;
 }
 
 export interface Result {
@@ -42,6 +45,9 @@ interface Entry {
   hash: string;
   binary?: true;
   readonly?: true;
+  stamped?: true;
+  /** When the hub last said this stamped copy is current, as an ISO time. */
+  fetched?: string;
 }
 
 interface Manifest {
@@ -80,14 +86,25 @@ function hashOf(dir: string, path: string): string | undefined {
   return existsSync(full) ? sha(readFileSync(full)) : undefined;
 }
 
-async function fetchInto(api: TextApi, dir: string, m: Manifest, t: Listed): Promise<void> {
-  const data = t.binary || t.readonly ? await api.file(t.address) : (await api.read(t.address)).text;
+const STAMP = /\nheld: "[^"\n]*"\nfetched: \S+\n---\n/;
+
+/** The text with its header's last lines naming the version held and when it was fetched; a text with no header gains one. */
+export function stampText(text: string, version: string, at: Date): string {
+  const stamp = `held: ${JSON.stringify(version)}\nfetched: ${at.toISOString().replace(/\.\d{3}Z$/, 'Z')}\n---\n`;
+  if (STAMP.test(text)) return text.replace(STAMP, `\n${stamp}`);
+  const end = text.startsWith('---\n') ? text.indexOf('\n---\n', 3) : -1;
+  return end < 0 ? `---\n${stamp}${text}` : `${text.slice(0, end + 1)}${stamp}${text.slice(end + 5)}`;
+}
+
+async function fetchInto(api: TextApi, dir: string, m: Manifest, t: Listed, at: Date): Promise<void> {
+  const text = t.binary || t.readonly ? await api.file(t.address) : (await api.read(t.address)).text;
+  const data = t.stamped && typeof text === 'string' ? stampText(text, t.version, at) : text;
   const hash = put(dir, t.path, data);
-  m.files[t.path] = { address: t.address, version: t.version, hash, ...(t.binary ? { binary: true } : {}), ...(t.readonly ? { readonly: true } : {}) };
+  m.files[t.path] = { address: t.address, version: t.version, hash, ...(t.binary ? { binary: true } : {}), ...(t.readonly ? { readonly: true } : {}), ...(t.stamped ? { stamped: true, fetched: at.toISOString() } : {}) };
 }
 
 /** Brings the hub's side into the folder: new things, things that moved, things that are gone. A file edited here and not yet sent is left alone. */
-async function pull(api: TextApi, dir: string, m: Manifest, skip: ReadonlySet<string>): Promise<{ written: number; removed: number; kept: string[] }> {
+async function pull(api: TextApi, dir: string, m: Manifest, skip: ReadonlySet<string>, at = new Date()): Promise<{ written: number; removed: number; kept: string[] }> {
   let written = 0;
   let removed = 0;
   const kept: string[] = [];
@@ -98,6 +115,17 @@ async function pull(api: TextApi, dir: string, m: Manifest, skip: ReadonlySet<st
       if (skip.has(t.path)) continue;
       const have = m.files[t.path];
       const local = hashOf(dir, t.path);
+      if (t.stamped) {
+        // A stamped copy is never sent, so it is never left alone: the hub's word replaces it, or only its fetch time moves.
+        if (have?.stamped && local === have.hash && have.version === t.version) {
+          have.hash = put(dir, t.path, stampText(readFileSync(join(dir, t.path), 'utf8'), t.version, at));
+          have.fetched = at.toISOString();
+        } else {
+          await fetchInto(api, dir, m, t, at);
+          written += 1;
+        }
+        continue;
+      }
       if (have && local !== undefined && local !== have.hash) {
         kept.push(t.path);
         continue;
@@ -107,7 +135,7 @@ async function pull(api: TextApi, dir: string, m: Manifest, skip: ReadonlySet<st
         have.version = t.version;
         continue;
       }
-      await fetchInto(api, dir, m, t);
+      await fetchInto(api, dir, m, t, at);
       written += 1;
     }
   }
@@ -120,14 +148,18 @@ async function pull(api: TextApi, dir: string, m: Manifest, skip: ReadonlySet<st
   return { written, removed, kept };
 }
 
-export async function checkout(api: TextApi, hub: string, address: string, dir: string): Promise<string> {
+export async function checkout(api: TextApi, hub: string, address: string, dir: string, at = new Date()): Promise<string> {
   const root = resolve(dir);
   const m = load(root, hub);
   const things = await api.list(address);
   if (!things.length) return `nothing to check out at ${address}`;
   if (!m.roots.includes(address)) m.roots.push(address);
-  const r = await pull(api, root, m, new Set());
+  const r = await pull(api, root, m, new Set(), at);
   store(root, m);
+  if (things.every((t) => t.stamped)) {
+    const lines = things.map((t) => `${join(root, t.path)}  held ${t.version}`);
+    return [`checked out ${address} to ${root}: a read-only copy, its header stamped with the version it holds and when it was fetched`, ...lines, `Read it with your own tools. Before a write, vantage_read ${things[0]!.address} with held { "${things[0]!.address}": "${things[0]!.version}" }: one line while it is current. vantage_checkout again refreshes it.`].join('\n');
+  }
   const texts = things.filter((t) => !t.binary && !t.readonly).map((t) => t.path);
   const shown = texts.slice(0, 12).map((p) => join(root, p));
   return [
@@ -173,6 +205,10 @@ export async function sync(api: TextApi, hub: string, dir: string, message: stri
     if (e && sha(bytes) === e.hash) continue;
     if (e?.readonly) {
       notes.push(`${path} is an imported file; a change to it is not sent`);
+      continue;
+    }
+    if (e?.stamped) {
+      notes.push(`${path} is a read-only copy of ${e.address}; a change to it is not sent`);
       continue;
     }
     const doc = [...docs].find(([folder]) => path.startsWith(folder));
@@ -256,4 +292,20 @@ export async function sync(api: TextApi, hub: string, dir: string, message: stri
   if (pulled.kept.length) lines.push(`not saved, still only here: ${pulled.kept.slice(0, 8).join(', ')}`);
   lines.push(...notes);
   return { text: lines.join('\n'), isError: failed };
+}
+
+/** A stamped copy in a working copy: where it is, what it copies, the version it holds, and when the hub last said it is current. */
+export interface Copy {
+  readonly path: string;
+  readonly address: string;
+  readonly version: string;
+  readonly fetched: Date;
+}
+
+/** The stamped copies a working copy holds; none when the folder is not one. */
+export function copies(dir: string): Copy[] {
+  const root = resolve(dir);
+  if (!existsSync(join(root, MANIFEST))) return [];
+  const m = JSON.parse(readFileSync(join(root, MANIFEST), 'utf8')) as Manifest;
+  return Object.entries(m.files).flatMap(([path, e]) => (e.stamped && e.fetched ? [{ path: join(root, path), address: e.address, version: e.version, fetched: new Date(e.fetched) }] : []));
 }

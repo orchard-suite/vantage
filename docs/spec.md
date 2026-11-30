@@ -1112,8 +1112,22 @@ by hand, and published in editions (VAN-3018). The code is
   `checks`) as YAML; the lists are an
   admin's and a scope's packs its steward's. `standard/<scope>` is the
   newest edition as Markdown and `standard/<scope>@<n>` edition n; both
-  are read-only. REST: `GET` and `PUT /api/v1/standards`,
-  `GET /api/v1/standards/:scope`, `POST /api/v1/standards/:scope/publish`.
+  are read-only. Each opens with the scope's profile (name, owner,
+  steward, and the profile fields the estate names) before its lines.
+  REST: `GET` and `PUT /api/v1/standards`,
+  `GET /api/v1/standards/:scope`, `POST /api/v1/standards/:scope/publish`;
+  `GET /api/v1/workspaces/:workspace` names the standard that binds it.
+- **The copy on disk.** `vantage_checkout standard/<scope>` writes one
+  read-only file, `standard/<scope>.md`, its header stamped with the
+  version held and the time it was fetched; a sync never sends it, and a
+  checkout again only moves its fetch time when the edition is the same.
+  The plugin's session hook (`scripts/standard-check.sh`, through
+  `vantage standard --workspace <slug>`) resolves the repository to its
+  workspace and the workspace to the standard that binds it, refreshes
+  the copy in the user's cache, and prints one line: how many lines bind,
+  the file, and the `held` read to send before a write. When the hub does
+  not answer, that line and any read of the address through the laptop
+  say how long ago the copy was fetched. VAN-5007.
 
 ### Roadmaps and work
 
@@ -1661,7 +1675,8 @@ characters stand alone. The first paragraph is that self-contained lead.
   calls: find one fact; change one sentence in a box, a view, a page, a
   record, and an item; look at one view; bring in a folder of records;
   take an item and finish it; answer a plain question across the hub;
-  find the standard that binds a repository; read a scope's built
+  find the standard that binds a repository, and read it from its copy
+  on disk; read a scope's built
   standard, one area of it, and check the one held is current; read a
   conflict and list the conflicts; read an exception and list the
   exceptions. A task's

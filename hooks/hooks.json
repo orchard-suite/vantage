@@ -4,6 +4,10 @@
       {
         "matcher": "startup",
         "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/onboard-check.sh\"", "timeout": 5 }]
+      },
+      {
+        "matcher": "startup|resume",
+        "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/standard-check.sh\"", "timeout": 10 }]
       }
     ],
     "PreToolUse": [

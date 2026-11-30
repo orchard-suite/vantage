@@ -24,8 +24,10 @@ import { createFront, firstOf, inProcess, type Backend, type CallMeasure } from 
 import { agentInstructions } from './instructions.ts';
 import { registerGuideDoor, registerLocalTools, type SavedDocuments, type SavedDrawing } from './tools.ts';
 import { drawnFrom } from './draw.ts';
-import { WRITE, WRITE_SHAPE_FILES } from './verbs.ts';
-import { checkout, sync, type Listed, type Result, type TextApi } from './workcopy.ts';
+import { READ, WRITE, WRITE_SHAPE_FILES } from './verbs.ts';
+import { checkout, sync } from './workcopy.ts';
+import { restOf, textApiOf } from './hub-http.ts';
+import { staleCopies } from './standard-copy.ts';
 import { sessionRun, type CostOf } from './run-cost.ts';
 
 export interface BridgeOptions {
@@ -109,21 +111,8 @@ export async function createBridge(link: HubLink, opts: BridgeOptions = {}): Pro
     callTool: callHub,
   };
 
-  const rest = async (method: string, path: string, body?: unknown): Promise<Response> => {
-    const res = await fetchHub(`${link.url}/api/v1${path}`, { method, headers: { authorization: `Bearer ${link.token}`, ...sent, ...(body === undefined ? {} : { 'content-type': 'application/json' }) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
-    if (!res.ok) {
-      const detail = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
-      throw new Error(`${res.status}: ${detail.message ?? detail.error ?? `the hub refused ${path}`}`);
-    }
-    return res;
-  };
-  const q = (address: string): string => `?address=${encodeURIComponent(address)}`;
-  const api: TextApi = {
-    list: async (address) => ((await (await rest('GET', `/text/list${q(address)}`)).json()) as { things: Listed[] }).things,
-    read: async (address) => (await (await rest('GET', `/text/read${q(address)}`)).json()) as { address: string; version: string; text: string },
-    file: async (address) => new Uint8Array(await (await rest('GET', `/text/file${q(address)}`)).arrayBuffer()),
-    write: async (body) => ((await (await rest('POST', '/text/write', body)).json()) as { results: Result[] }).results,
-  };
+  const rest = restOf(link, fetchHub, sent);
+  const api = textApiOf(rest);
 
   /** The hub draws its own copy and answers the file; the bridge takes the bytes, so a path on this machine can receive them. */
   const drawnBy = async (tool: string, address: string, args: object, extension: string): Promise<SavedDrawing> => {
@@ -277,7 +266,18 @@ export async function createBridge(link: HubLink, opts: BridgeOptions = {}): Pro
   registerGuideDoor(guide);
 
   // The laptop's own tools answer first, then the hub's; the guide alone stays reachable when the hub is not.
-  const backend = firstOf([inProcess(laptop), hubBackend, inProcess(guide)]);
+  const doors = firstOf([inProcess(laptop), hubBackend, inProcess(guide)]);
+  // A read the hub did not answer names how old each copy on disk of what it asked for is, so a stale copy never passes as current (VAN-5007).
+  const backend: Backend = {
+    listTools: () => doors.listTools(),
+    async callTool(name, args) {
+      const r = await doors.callTool(name, args);
+      const read = name === READ.name && !hub ? z.object(READ.shape).safeParse(args) : undefined;
+      if (!read?.success) return r;
+      const stale = staleCopies(link.url, [...read.data.addresses, ...Object.keys(read.data.held ?? {})], new Date());
+      return stale.length ? { ...r, content: [...r.content, { type: 'text', text: stale.join('\n') }] } : r;
+    },
+  };
   const front = createFront(backend, { name: 'vantage', version: BRIDGE_VERSION, instructions: agentInstructions({ laptop: true }), core: [...CORE, ...LAPTOP_CORE], all: opts.all, onCall: opts.onCall });
   // When the session ends the bridge stops renewing, and its claims run out on the hub.
   const closed = front.onclose;
