@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.39.1](https://github.com/orchard-suite/vantage/compare/v4.39.0...v4.39.1) (2026-11-30)
+
+### Bug Fixes
+
+* **vantage:** merge an item rewrite with its url ([31b964f](https://github.com/orchard-suite/vantage/commit/31b964fb553026b0f40df0227ab22dfaccf8bffd))
+
 ## [4.39.0](https://github.com/orchard-suite/vantage/compare/v4.38.3...v4.39.0) (2026-11-30)
 
 ### Features
