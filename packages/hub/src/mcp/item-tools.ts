@@ -91,8 +91,8 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
     case 'ask':
       return ask(ctx, p, a.item, a.ask!, key);
     case 'attach': {
-      const bytes = Uint8Array.from(Buffer.from(a.attach!.data, 'base64'));
-      return attach(ctx, p, a.item, { name: a.attach!.name, contentType: a.attach!.contentType ?? 'application/octet-stream', bytes }, key);
+      const body = Uint8Array.from(Buffer.from(a.attach!.data, 'base64'));
+      return attach(ctx, p, a.item, { name: a.attach!.name, contentType: a.attach!.contentType ?? 'application/octet-stream', body }, key);
     }
   }
   if (a.note === undefined) throw badRequest('an action names what to do: move, hold, release, watch, place, note, attach, link, or unlink');

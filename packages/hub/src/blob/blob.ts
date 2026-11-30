@@ -6,7 +6,11 @@
 export interface BlobStore {
   readonly driver: 'fs' | 'azure' | 'memory';
   put(key: string, data: Uint8Array, contentType: string): Promise<void>;
+  /** Writes a stream without holding it whole, for files too large to buffer; answers the bytes written. A stream that errors leaves nothing at the key. */
+  putStream(key: string, body: ReadableStream<Uint8Array>, contentType: string): Promise<number>;
   get(key: string): Promise<Uint8Array | undefined>;
+  /** Reads an object as a stream with its size, for files too large to buffer. */
+  getStream(key: string): Promise<{ readonly body: ReadableStream<Uint8Array>; readonly size: number } | undefined>;
   delete(key: string): Promise<void>;
   /** Keys under a prefix, for garbage collection. */
   list(prefix: string): Promise<string[]>;
@@ -28,11 +32,42 @@ export function memoryBlobStore(): BlobStore {
       assertKey(key);
       map.set(key, data);
     },
+    putStream: async (key, body) => {
+      assertKey(key);
+      const data = new Uint8Array(await new Response(body).arrayBuffer());
+      map.set(key, data);
+      return data.length;
+    },
     get: async (key) => map.get(key),
+    getStream: async (key) => {
+      const data = map.get(key);
+      return data ? { body: new Blob([new Uint8Array(data)]).stream(), size: data.length } : undefined;
+    },
     delete: async (key) => {
       map.delete(key);
     },
     list: async (prefix) => [...map.keys()].filter((k) => k.startsWith(prefix)),
     ping: async () => undefined,
   };
+}
+
+/** Thrown by a capped stream that ran past its limit. */
+export class TooLarge extends Error {
+  constructor(readonly max: number) {
+    super(`more than ${max} bytes`);
+  }
+}
+
+/** The stream, erroring with TooLarge once it has passed `max` bytes, so a store writing it keeps nothing. */
+export function capped(body: ReadableStream<Uint8Array>, max: number): ReadableStream<Uint8Array> {
+  let seen = 0;
+  return body.pipeThrough(
+    new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, c) {
+        seen += chunk.length;
+        if (seen > max) c.error(new TooLarge(max));
+        else c.enqueue(chunk);
+      },
+    }),
+  );
 }

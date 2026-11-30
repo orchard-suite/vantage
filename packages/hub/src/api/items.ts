@@ -200,8 +200,8 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   app.post('/items/:item/files', async (c) => {
     const name = c.req.query('name');
     if (!name) throw badRequest('name the file: ?name=proof.pdf');
-    const bytes = new Uint8Array(await c.req.arrayBuffer());
-    return answer(c, await attach(ctx, principal(c), item(c), { name, contentType: c.req.header('content-type') ?? 'application/octet-stream', bytes }, idempotencyKey(c)));
+    const body = c.req.raw.body ?? new Uint8Array();
+    return answer(c, await attach(ctx, principal(c), item(c), { name, contentType: c.req.header('content-type') ?? 'application/octet-stream', body }, idempotencyKey(c)));
   });
 
   reg.add({ method: 'get', path: '/items/:item/files/:id', summary: 'A file on an item', tag: 'items', params: ['item', 'id'], auth: 'viewer' });
@@ -209,9 +209,9 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     const f = await findItem(ctx, principal(c), item(c));
     const row = (await ctx.db.query<{ name: string; content_type: string; blob_key: string }>('select name, content_type, blob_key from item_files where id = $1 and item_id = $2', [c.req.param('id'), f.item.id]))[0];
     if (!row) throw new HttpError(404, 'no such file on this item');
-    const bytes = await ctx.blob.get(row.blob_key);
-    if (!bytes) throw new HttpError(404, 'the file is gone from the store');
-    return new Response(Buffer.from(bytes), { headers: { 'content-type': row.content_type, 'content-disposition': `attachment; filename="${row.name.replace(/"/g, '')}"` } });
+    const file = await ctx.blob.getStream(row.blob_key);
+    if (!file) throw new HttpError(404, 'the file is gone from the store');
+    return new Response(file.body, { headers: { 'content-type': row.content_type, 'content-length': String(file.size), 'content-disposition': `attachment; filename="${row.name.replace(/"/g, '')}"` } });
   });
 
   reg.add({ method: 'post', path: '/items/:item/links', summary: 'link: came-from, part-of, waits-on, relates to, or duplicates an item, toward a milestone, a box or a view (workspace/document#id), or a decision record; remove: true takes one away', tag: 'items', params: ['item'], body: { rel: 'came-from, part-of, waits-on, toward, relates, duplicates, box, view, or decision', target: 'what it links to', remove: 'optional' }, auth: 'author' });

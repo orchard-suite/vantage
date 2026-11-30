@@ -28,6 +28,7 @@ import { checkScope, defaultsFor, delegationOf, isOwner, ownerOf } from './owner
 import { noticeWrite, type Appended } from './notify-items.ts';
 import { noticeRefusal, PolicyRefusal, Underway } from './under.ts';
 import { isProposal, planOfProposal } from './proposal.ts';
+import { capped, TooLarge } from '../blob/blob.ts';
 import { acceptProposal } from './proposal-accept.ts';
 import { isRequest } from './risk.ts';
 import { actOnInsights } from '../insights/insight.ts';
@@ -511,25 +512,27 @@ export async function note(ctx: AppContext, p: Principal, ref: string, text: str
   return commit({ ctx, p, key }, f.item.id, async (_tx, before) => ({ events: [{ id: before!.id, data: { type: 'noted', text: t } }], line: `noted on ${before!.key}`, key: before!.key, named: (x) => namedBy(f.kind.definition, x, members) }));
 }
 
-/** The longest file an item takes. */
-export const FILE_MAX = 25 * 1024 * 1024;
+/** The largest file an item takes: a tracker's own ceiling (Jira's is 2 GB), so a copy of its attachments loses none (VAN-3078). */
+export const FILE_MAX = 2 * 1024 ** 3;
 
-/** Stores the file first, then commits the event that names it (VAN-3007). */
-export async function attach(ctx: AppContext, p: Principal, ref: string, file: { name: string; contentType: string; bytes: Uint8Array }, key: string | undefined): Promise<WriteAnswer> {
+/** Stores the file first, streamed so no file is held whole, then commits the event that names it (VAN-3007). */
+export async function attach(ctx: AppContext, p: Principal, ref: string, file: { name: string; contentType: string; body: ReadableStream<Uint8Array> | Uint8Array }, key: string | undefined): Promise<WriteAnswer> {
   const again = await repeat(ctx, p, key);
   if (again) return again;
   const f = await findItem(ctx, p, ref);
   requireAuthor(f);
   const name = file.name.replace(/[^\w.\- ]+/g, '_').slice(0, 120);
   if (!name) throw badRequest('a file has a name');
-  if (file.bytes.length > FILE_MAX) throw badRequest(`a file on an item is at most ${FILE_MAX / 1024 / 1024} MB`);
   const fileId = randomId();
   const blobKey = `items/${p.orgId}/${f.item.id}/${fileId}`;
-  await ctx.blob.put(blobKey, file.bytes, file.contentType);
+  const stream = file.body instanceof Uint8Array ? new Blob([new Uint8Array(file.body)]).stream() : file.body;
+  const size = await ctx.blob.putStream(blobKey, capped(stream, FILE_MAX), file.contentType).catch((err: unknown) => {
+    throw err instanceof TooLarge ? badRequest(`a file on an item is at most ${FILE_MAX / 1024 ** 3} GB`) : err;
+  });
   const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
   return commit({ ctx, p, key }, f.item.id, async (tx, before) => {
-    await tx.query('insert into item_files (id, item_id, name, content_type, size, blob_key) values ($1, $2, $3, $4, $5, $6)', [fileId, before!.id, name, file.contentType, file.bytes.length, blobKey]);
-    return { events: [{ id: before!.id, data: { type: 'attached', fileId, name, size: file.bytes.length, contentType: file.contentType } }], line: `attached ${name} to ${before!.key} (${file.bytes.length} bytes)`, key: before!.key, named: (x) => namedBy(f.kind.definition, x, members) };
+    await tx.query('insert into item_files (id, item_id, name, content_type, size, blob_key) values ($1, $2, $3, $4, $5, $6)', [fileId, before!.id, name, file.contentType, size, blobKey]);
+    return { events: [{ id: before!.id, data: { type: 'attached', fileId, name, size: size, contentType: file.contentType } }], line: `attached ${name} to ${before!.key} (${size} bytes)`, key: before!.key, named: (x) => namedBy(f.kind.definition, x, members) };
   });
 }
 
