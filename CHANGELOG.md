@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.43.0](https://github.com/orchard-suite/vantage/compare/v4.42.0...v4.43.0) (2026-11-30)
+
+### Features
+
+* **vantage:** item pages speak plain words ([0b56a76](https://github.com/orchard-suite/vantage/commit/0b56a76ff06b3aed9a713a8cf47a271c9b570065))
+
 ## [4.42.0](https://github.com/orchard-suite/vantage/compare/v4.41.1...v4.42.0) (2026-11-30)
 
 ### Features
