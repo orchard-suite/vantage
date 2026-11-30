@@ -9,6 +9,8 @@ import type { Principal, Role } from '../auth/principal.ts';
 import { accessibleWorkspaces, requireWorkspace } from '../authz.ts';
 import { searchWorkspaceIds, type SearchScope } from '../search.ts';
 import { HttpError, notFound } from '../http.ts';
+import { maybe } from '../db/db.ts';
+import { knownAs } from '../auth/people.ts';
 import { machineRef } from '@vantage/model';
 import { categoryName } from './numbering.ts';
 import { scopeName } from '../standards/model.ts';
@@ -46,13 +48,28 @@ export async function requireRegistry(ctx: AppContext, p: Principal, prefix: str
   return { row, workspace: ws.slug };
 }
 
-/** A record by citation, with the caller holding `role` in its registry's workspace. `home` lets ADR-2001 mean that registry's record. */
+/**
+ * A record by citation, with the caller holding `role` in its registry's workspace. `home` lets ADR-2001 mean that registry's record.
+ * Its owner, and the owner a pending promotion waits on, may read it wherever it sits: they hold its authority (VAN-3073).
+ */
 export async function requireDecision(ctx: AppContext, p: Principal, ref: string, role: Role, home?: string): Promise<{ row: PlacedRow; registry: RegistryRow; workspace: string }> {
   const homeRow = home ? await registryByPrefix(ctx.db, p.orgId, home) : undefined;
   const row = await placedByRef(ctx.db, p.orgId, ref, homeRow?.id);
   if (!row) throw notFound(`decision ${ref}`);
-  const { row: registry, workspace } = await requireRegistry(ctx, p, row.prefix, role);
-  return { row, registry, workspace };
+  try {
+    const { row: registry, workspace } = await requireRegistry(ctx, p, row.prefix, role);
+    return { row, registry, workspace };
+  } catch (err) {
+    if (role !== 'viewer' || !(err instanceof HttpError) || err.status !== 404 || !(await ownsRecord(ctx, p, row))) throw err;
+    const registry = (await registryByPrefix(ctx.db, p.orgId, row.prefix))!;
+    return { row, registry, workspace: (await maybe<{ slug: string }>(ctx.db, 'select slug from workspaces where id = $1', [row.workspace_id]))!.slug };
+  }
+}
+
+/** Whether the caller, a person and not an agent acting alone, is the record's owner or the owner its pending promotion waits on. */
+async function ownsRecord(ctx: Pick<AppContext, 'db'>, p: Principal, row: PlacedRow): Promise<boolean> {
+  for (const owner of [row.owner, row.status === 'accepted' ? row.promotion?.owner : undefined]) if (owner && (await knownAs(ctx.db, p.orgId, p.userId, owner))) return true;
+  return false;
 }
 
 const hidden = (row: PlacedRow): DecisionStub => ({ id: row.id, ref: refOf(row), title: 'Not shared with you', status: row.status });
@@ -62,6 +79,14 @@ export async function present(ctx: AppContext, p: Principal, rows: readonly Plac
   if (!rows.length) return [];
   const seen = r ?? (await reach(ctx, p));
   const registries = new Map(seen.registries.map((g) => [g.id, g]));
+  // A record its owner reads from a workspace they cannot open still names its registry and workspace.
+  const outside = [...new Set(rows.map((x) => x.registry_id).filter((id) => !registries.has(id)))];
+  const own = new Map<string, RegistryRow>();
+  const ownSlugs = new Map<string, string>();
+  if (outside.length) {
+    for (const g of await ctx.db.query<RegistryRow>('select * from decision_registries where id = any($1::text[])', [outside])) own.set(g.id, g);
+    for (const w of await ctx.db.query<{ id: string; slug: string }>('select id, slug from workspaces where id = any($1::text[])', [[...own.values()].map((g) => g.workspace_id)])) ownSlugs.set(w.id, w.slug);
+  }
   const otherIds = [...new Set(rows.flatMap((row) => [...row.related, ...row.amends, ...row.inherits.map((i) => i.line), row.supersedes_id, row.superseded_by_id].filter((x): x is string => !!x)))];
   const others = new Map((await placedByIds(ctx.db, p.orgId, otherIds)).map((o) => [o.id, o]));
   const pointing = await relatedTo(ctx.db, p.orgId, rows.map((x) => x.id));
@@ -75,14 +100,16 @@ export async function present(ctx: AppContext, p: Principal, rows: readonly Plac
   const links = await linksOf(ctx.db, rows.map((x) => x.id));
   const aliases = await aliasesOf(ctx.db, rows.map((x) => x.id));
   const accepters = new Map(
-    (await ctx.db.query<{ id: string; label: string }>('select id, coalesce(display_name, email, subject) as label from users where id = any($1::text[])', [[...new Set(rows.map((x) => x.accepted_by).filter((x): x is string => !!x))]])).map((u) => [u.id, u.label]),
+    (await ctx.db.query<{ id: string; label: string }>('select id, coalesce(display_name, email, subject) as label from users where id = any($1::text[])', [[...new Set(rows.flatMap((x) => [x.accepted_by, x.promotion?.by]).filter((x): x is string => !!x))]])).map((u) => [u.id, u.label]),
   );
+  const promoted = [...new Set(rows.map((x) => x.promotion?.registry).filter((x): x is string => !!x))];
+  const targets = new Map(promoted.length ? (await ctx.db.query<{ id: string; prefix: string }>('select id, prefix from decision_registries where id = any($1::text[])', [promoted])).map((g) => [g.id, g.prefix]) : []);
   const docIds = [...new Set(links.map((l) => l.document_id))];
   const docs = new Map(
     (docIds.length ? await ctx.db.query<{ id: string; slug: string; name: string; workspace_id: string }>('select id, slug, name, workspace_id from documents where id = any($1::text[])', [docIds]) : []).map((d) => [d.id, d]),
   );
   return rows.map((row) => {
-    const registry = registries.get(row.registry_id);
+    const registry = registries.get(row.registry_id) ?? own.get(row.registry_id);
     const governs: Governs[] = [];
     for (const l of links) {
       if (l.decision_id !== row.id) continue;
@@ -97,7 +124,7 @@ export async function present(ctx: AppContext, p: Principal, rows: readonly Plac
       machineRef: machineRef(row.id),
       aliases: aliases.filter((a) => a.decision_id === row.id).map(refOf),
       registry: row.prefix,
-      workspace: seen.slugs.get(row.workspace_id) ?? '',
+      workspace: seen.slugs.get(row.workspace_id) ?? ownSlugs.get(row.workspace_id) ?? '',
       number: row.number,
       category: row.category,
       categoryName: (registry && categoryName(registry.categories, row.category)) ?? String(row.category),
@@ -106,6 +133,9 @@ export async function present(ctx: AppContext, p: Principal, rows: readonly Plac
       decidedOn: row.decided_on,
       updatedOn: row.updated_on,
       deciders: row.deciders,
+      authors: row.authors,
+      owner: row.owner,
+      promotion: row.promotion ? { to: targets.get(row.promotion.registry) ?? row.promotion.registry, owner: row.promotion.owner, by: accepters.get(row.promotion.by) ?? null, at: row.promotion.at } : null,
       context: row.context,
       decision: row.decision,
       consequences: row.consequences,

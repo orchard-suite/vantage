@@ -27,7 +27,9 @@ const md = (what: string) => z.string().describe(`${what}, as Markdown. Plain wo
 
 const body = {
   title: z.string().describe('What was decided, as a short sentence a reader can scan'),
-  deciders: z.array(z.string()).describe('The people who made the decision, by name. Ask when you do not know; never guess.'),
+  deciders: z.array(z.string()).optional().describe('The people who took part in the decision, by name. Ask when you do not know; never guess.'),
+  authors: z.array(z.string()).optional().describe('Who drafted it, by email or name; the person you act for when absent'),
+  owner: z.string().optional().describe("The one person whose authority it needs, by email; only their approval accepts a proposed record. Its scope's steward when absent"),
   decidedOn: Day.describe('The day the decision was made, YYYY-MM-DD'),
   updatedOn: Day.optional().describe('Last updated, YYYY-MM-DD, the local date; the hub fills in today in its time zone when absent'),
   context: md('Why a decision was needed: the forces and the facts'),
@@ -142,17 +144,18 @@ export function registerDecisionTools(server: McpServer, ctx: AppContext, p: Pri
     'vantage_decision_move',
     {
       description:
-        'Renumber a decision record, move it to another category (it takes the next number there), or move it to another registry. It keeps its id; the old citation stays an alias that still resolves, and no other record ever takes that number. Every document and record that cites it is rewritten to the new citation, as a new version or revision by you; one you cannot write keeps resolving and is reported. Run with dryRun: true first and read what it would rewrite and what it cannot.',
+        'Renumber a decision record, move it to another category (it takes the next number there), or move it to another registry. A move to a registry in another scope promotes it: it takes that scope\'s steward as owner (or the owner you name); a proposed record moves at once and waits on its new owner, and an accepted one stands where it is until the new owner accepts the move. It keeps its id; the old citation stays an alias that still resolves, and no other record ever takes that number. Every document and record that cites it is rewritten to the new citation, as a new version or revision by you; one you cannot write keeps resolving and is reported. Run with dryRun: true first and read what it would rewrite and what it cannot.',
       inputSchema: {
         ref: z.string().describe('The record to move: SHOP-2001 or adr:<ULID>'),
         registry: z.string().optional().describe('The registry prefix to move it to; its own when absent'),
         number: z.number().int().min(1).max(9999).optional().describe('The exact new number; it must be free'),
         category: z.number().int().min(0).max(9).optional().describe('The new category; the record takes the next number there'),
+        owner: z.string().optional().describe("Who owns it after the move, by email; on a move to another scope, that scope's steward when absent"),
         dryRun: z.boolean().optional().describe('Report what would change and write nothing'),
         message: z.string().optional().describe('Why it moved, for the history'),
       },
     },
-    guarded<{ ref: string; registry?: string | undefined; number?: number | undefined; category?: number | undefined; dryRun?: boolean | undefined; message?: string | undefined }>('vantage_decision_move', async ({ ref, ...rest }) => {
+    guarded<{ ref: string; registry?: string | undefined; number?: number | undefined; category?: number | undefined; owner?: string | undefined; dryRun?: boolean | undefined; message?: string | undefined }>('vantage_decision_move', async ({ ref, ...rest }) => {
       const r = await moveDecision(ctx, p, ref, Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)));
       return text(moveText(r, url));
     }),

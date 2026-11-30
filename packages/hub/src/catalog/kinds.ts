@@ -77,6 +77,7 @@ export const BLUEPRINTS: readonly Blueprint[] = [
       category: { type: 'number', title: 'Category' },
       decided: { type: 'string', title: 'Decided', description: 'The day it was decided.' },
       deciders: { type: 'array', title: 'Decided by' },
+      owner: { type: 'string', title: 'Owner' },
       url,
     },
     relations: { registry: rel('registry', 'Registry', 'Decisions'), superseded_by: rel('decision', 'Superseded by', 'Supersedes') },

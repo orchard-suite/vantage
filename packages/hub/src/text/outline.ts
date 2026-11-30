@@ -173,7 +173,8 @@ async function record(ctx: AppContext, p: Principal, ref: string): Promise<strin
   const cited = await decisionCitations(ctx, p, d.ref);
   const lines = [
     `${d.ref}: ${d.title}  version ${version}  ${n(t.text.length)} chars${leasesText(await leasesAt(ctx.db, p.orgId, [d.ref]), d.ref, p)}`,
-    `${d.status}; category ${d.category} ${d.categoryName}; decided ${d.decidedOn ?? 'not recorded'}; updated ${d.updatedOn}; by ${d.deciders.join(', ') || 'not recorded'}`,
+    `${d.status}; category ${d.category} ${d.categoryName}; decided ${d.decidedOn ?? 'not recorded'}; updated ${d.updatedOn}; owner ${d.owner ?? 'none'}; written by ${d.authors.join(', ') || 'not recorded'}${d.deciders.length ? `; with ${d.deciders.join(', ')}` : ''}`,
+    ...(d.promotion ? [`promotion to ${d.promotion.to} waits on ${d.promotion.owner}, asked by ${d.promotion.by ?? 'someone'} at ${d.promotion.at}`] : []),
     ...(d.supersededBy ? [`superseded by ${d.supersededBy.ref} ${d.supersededBy.title}`] : []),
     ...(d.supersedes ? [`supersedes ${d.supersedes.ref} ${d.supersedes.title}`] : []),
     ...(d.aliases.length ? [`formerly ${d.aliases.join(', ')}`] : []),

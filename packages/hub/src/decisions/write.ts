@@ -17,9 +17,10 @@ import { randomId } from '../crypto.ts';
 import { documentBySlug, headVersion } from '../documents/repo.ts';
 import { loadStored } from '../documents/model.ts';
 import { categoryName, categoryOf, nextNumber, schemeText } from './numbering.ts';
-import { addRevision, stampAcceptance, insertDecision, linksOf, insertRegistry, lockRegistry, patchRegistry, placedById, placedByRef, refOf, registryByPrefix, reindex, setLinks, takenNumbers, updateDecisionRow, type DecisionFields, type LinkRow, type NewDecisionRow, type PlacedRow, type RegistryRow } from './repo.ts';
+import { addRevision, stampAcceptance, insertDecision, linksOf, insertRegistry, lockRegistry, patchRegistry, placedById, placedByRef, refOf, registryByPrefix, reindex, setLinks, setPromotion, takenNumbers, updateDecisionRow, type DecisionFields, type LinkRow, type NewDecisionRow, type PlacedRow, type RegistryRow } from './repo.ts';
 import { present, requireDecision, requireRegistry, toRegistry } from './read.ts';
 import { ulid } from './ulid.ts';
+import { ownerName, scopeOwner, workspaceScope, writerName } from './owner.ts';
 import { indexRecord, resolvePending } from './citations.ts';
 import { rebuildNow, rebuildStandards } from '../standards/publish.ts';
 import { standardSetting } from '../standards/setting.ts';
@@ -164,6 +165,9 @@ async function prepare(ctx: AppContext, p: Principal, registry: RegistryRow, wor
       decided_on: v.decidedOn,
       updated_on: v.updatedOn ?? dayOf(),
       deciders: v.deciders,
+      // The writer drafted it, and its scope's authority owns it, unless the write names others (VAN-3073).
+      authors: v.authors ?? [(await writerName(ctx.db, p.userId)) ?? p.userId],
+      owner: v.owner ? ownerName(v.owner) : (await scopeOwner(ctx.db, p.orgId, await workspaceScope(ctx.db, registry.workspace_id))),
       context: v.context,
       decision: v.decision,
       consequences: v.consequences,
@@ -227,6 +231,8 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
     decided_on: v.decidedOn ?? row.decided_on,
     updated_on: v.updatedOn ?? (v.minor ? row.updated_on : dayOf()),
     deciders: v.deciders ?? row.deciders,
+    authors: v.authors ?? row.authors,
+    owner: v.owner === undefined ? row.owner : v.owner && ownerName(v.owner),
     context: v.context ?? row.context,
     decision: v.decision ?? row.decision,
     consequences: v.consequences ?? row.consequences,
@@ -242,6 +248,8 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
   await ctx.db.transaction(async (tx) => {
     await updateDecisionRow(tx, row.id, fields);
     if (links) await setLinks(tx, p.orgId, row.id, links);
+    // A promotion waits only while the record stands accepted (VAN-3073).
+    if (row.promotion && status !== 'accepted') await setPromotion(tx, row.id, null);
     // The other end of a new supersede link: the successor's back link when it has none, or the old record's status and successor.
     const other = link ? (old ? link.next : link.old) : undefined;
     if (link && other && !(old ? other.supersedes_id : other.superseded_by_id)) {
@@ -249,7 +257,9 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
       await remember(ctx, tx, p, other.id, old ? `supersedes ${refOf(row)}` : `superseded by ${refOf(row)}`, 'decision.supersede');
     }
     if (replaces) await supersedeOld(ctx, tx, p, replaces, row.id, fields.updated_on);
-    await remember(ctx, tx, p, row.id, v.message ?? (link ? (old ? `superseded by ${refOf(link.next)}` : `supersedes ${refOf(link.old)}`) : v.minor ? 'fixed wording' : 'refined'), 'decision.update');
+    // An admin who sets the owner says so in the history (VAN-3073).
+    const byAdmin = p.admin && fields.owner !== row.owner ? ` (owner set to ${fields.owner ?? 'none'} by an admin)` : '';
+    await remember(ctx, tx, p, row.id, `${v.message ?? (link ? (old ? `superseded by ${refOf(link.next)}` : `supersedes ${refOf(link.old)}`) : v.minor ? 'fixed wording' : 'refined')}${byAdmin}`, 'decision.update');
   });
   return (await present(ctx, p, [(await placedById(ctx.db, p.orgId, row.id))!]))[0]!;
 }
@@ -326,6 +336,8 @@ export function fieldsOf(row: PlacedRow): DecisionFields {
     decided_on: row.decided_on,
     updated_on: row.updated_on,
     deciders: row.deciders,
+    authors: row.authors,
+    owner: row.owner,
     context: row.context,
     decision: row.decision,
     consequences: row.consequences,

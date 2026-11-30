@@ -19,6 +19,8 @@ export interface RecordFields {
   readonly decidedOn: string | undefined;
   readonly updatedOn: string | undefined;
   readonly deciders: readonly string[];
+  readonly authors: readonly string[];
+  readonly owner: string | undefined;
   readonly position: Position | null;
   readonly related: readonly string[];
   readonly governs: readonly GovernsInput[];
@@ -79,7 +81,11 @@ export function recordText(d: Decision, url?: string): string {
     category: d.category,
     ...(d.decidedOn ? { decided: d.decidedOn } : {}),
     updated: d.updatedOn,
+    ...(d.authors.length ? { authors: [...d.authors] } : {}),
+    ...(d.owner ? { owner: d.owner } : {}),
     deciders: [...d.deciders],
+    // Kept by the hub while the new owner rules on a move to another scope (VAN-3073); a write ignores it.
+    ...(d.promotion ? { promotion: { to: d.promotion.to, owner: d.promotion.owner, ...(d.promotion.by ? { asked_by: d.promotion.by } : {}), at: d.promotion.at } } : {}),
     // Kept by the hub from the write or ruling that made it accepted; a write ignores it.
     ...(d.accepted ? { accepted: { by: d.accepted.by ?? 'a person no longer on the hub', ...(d.accepted.via ? { via: d.accepted.via } : {}), at: d.accepted.at } } : {}),
     ...(d.position ? { position: positionHeader(d.position) } : {}),
@@ -116,7 +122,9 @@ title: What was decided, as a short sentence
 status: accepted
 category: 3
 decided: 2026-01-31
-deciders: [The person or role who decided]
+authors: [Who drafted it; you when left out]
+owner: The one person whose approval accepts it; the scope's steward when left out
+deciders: [The people who took part]
 related: []
 governs: []
 ---
@@ -167,6 +175,12 @@ function inheritsOf(value: unknown): InheritInput[] {
   });
 }
 
+const ownerOf = (value: unknown): string | undefined => {
+  if (value === undefined || value === null || value === '') return undefined;
+  if (typeof value !== 'string') throw badRequest('owner names one person, by email: owner: someone@example.com');
+  return value.trim();
+};
+
 const day = (value: unknown): string | undefined => (value === undefined || value === null || value === '' ? undefined : value instanceof Date ? value.toISOString().slice(0, 10) : String(value));
 
 /** Reads a record's text form. Throws 400 with what is wrong when it is not one. */
@@ -208,6 +222,8 @@ export function parseRecordText(text: string): RecordFields {
     decidedOn: day(header['decided']),
     updatedOn: day(header['updated']),
     deciders: strings(header['deciders'], 'deciders'),
+    authors: strings(header['authors'], 'authors'),
+    owner: ownerOf(header['owner']),
     position: positionOf(header['position']),
     related: strings(header['related'], 'related'),
     governs: governsOf(header['governs']),
@@ -243,6 +259,8 @@ export function changedFields(current: RecordFields, next: RecordFields): Decisi
   if (next.decidedOn !== current.decidedOn && next.decidedOn !== undefined) patch['decidedOn'] = next.decidedOn;
   if (next.updatedOn !== current.updatedOn && next.updatedOn !== undefined) patch['updatedOn'] = next.updatedOn;
   if (!same(next.deciders, current.deciders)) patch['deciders'] = next.deciders;
+  if (!same(next.authors, current.authors)) patch['authors'] = next.authors;
+  if (next.owner !== current.owner) patch['owner'] = next.owner ?? null;
   if (!same(next.position, current.position)) patch['position'] = next.position;
   if (!same(next.related, current.related)) patch['related'] = next.related;
   if (!same(next.governs, current.governs)) patch['governs'] = next.governs;
@@ -268,6 +286,8 @@ export function createInput(f: RecordFields): DecisionCreate {
     decidedOn: f.decidedOn,
     ...(f.updatedOn ? { updatedOn: f.updatedOn } : {}),
     deciders: [...f.deciders],
+    ...(f.authors.length ? { authors: [...f.authors] } : {}),
+    ...(f.owner ? { owner: f.owner } : {}),
     context: f.context,
     decision: f.decision,
     consequences: f.consequences,

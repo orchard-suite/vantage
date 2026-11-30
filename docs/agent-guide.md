@@ -1700,7 +1700,9 @@ is never reused while its record lives, nor after a move; only a record
 discarded by its writer gives its number back.
 
 A record holds a title, a status (Proposed, Accepted, Declined, Deprecated,
-Superseded), the decision date, Last updated, the decision makers by name,
+Superseded), the decision date, Last updated, its authors (who drafted
+it), its owner (the one person whose authority it needs), the people who
+decided, by name (`deciders`: ask when you were not told; never guess),
 Context, Decision, Consequences (benefits and costs), Alternatives
 considered (each with why it was rejected), related records, an optional
 position (the line it sets for its scope's standard, guide#standards),
@@ -1716,7 +1718,9 @@ title: Orders go through one API
 status: accepted
 category: 2
 decided: 2026-11-01
-deciders: [Platform lead]
+authors: [avery@example.com]
+owner: blake@example.com
+deciders: [Avery Example, Blake Example]
 related: [SHOP-2002]
 governs:
   - platform/shop box orders-api
@@ -1774,7 +1778,14 @@ names the link changes it.
   next number and marks the old one Superseded by it. The old record keeps
   its body. A proposed successor marks nothing until it is accepted: the
   old record stands until then, and stays as it was if it is declined.
-- A proposed record waits on its decision makers, the people named in
+- A record belongs to the scope of its registry's workspace, and its
+  `owner` is that scope's authority: a new record that names no owner
+  takes the scope's steward (or the steward of the scope a steward
+  names). `authors` defaults to you. Write `owner:` only when the
+  authority is someone else; the author and the owner may differ.
+- A proposed record with an owner waits on its owner alone, also before
+  they have signed in; the owner may open it even where they cannot open
+  its workspace. One with no owner waits on the people named in
   `deciders` who are on the hub (else its workspace's owner). It shows in
   their `@me` under Waits on you, with its link. Only they accept it or
   decline it with a note, on its page or with `POST
@@ -1833,6 +1844,23 @@ names the link changes it.
   works, and the answer lists it. Run `dryRun: true` first and read what
   it would rewrite and what it cannot. A save that cites an old number
   succeeds and names the citation to use now; switch to it.
+- A move to a registry in another scope promotes the record, as when a
+  rule a team drafted needs its department's or the organization's
+  authority. It takes the new scope's steward as `owner`, or the person
+  you name with `owner`. A proposed record moves at once and waits on its
+  new owner. An accepted record stands where it is, with its line, and
+  shows `promotion:` (read-only) until the new owner accepts the move on
+  its page or under Waits on you; then it moves, its line binds from the
+  new scope and every scope under it, and the owner is its accepter. A
+  decline leaves it where it was. A record whose `inherits:` map is not
+  empty is refused: take the map off, move it, and mark the lines again
+  against the new scope's edition. A scope whose steward is no person
+  (an organization with nobody named) needs `owner` on the move.
+- An admin may act for an owner at any layer when the owner cannot or
+  needs help: move or promote the record, set its owner, and accept or
+  decline for them with `forOwner: true` on the ruling (a person's act,
+  never an agent's). Every such act says in the record's history that an
+  admin did it, and for whom.
 - `vantage_decision_import` brings a repository's Markdown records in.
   On a machine with a disk give it `dir`, the folder that holds them; the
   files never pass through you. Each keeps its number, dates, status,

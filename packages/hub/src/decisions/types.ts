@@ -140,6 +140,8 @@ const fields = {
   title: z.string().trim().min(1).max(200),
   decidedOn: Day.optional(),
   deciders: z.array(z.string().trim().min(1).max(120)).max(30),
+  authors: z.array(z.string().trim().min(1).max(120)).max(30),
+  owner: z.string().trim().min(1).max(120),
   context: Markdown,
   decision: Markdown,
   consequences: Markdown,
@@ -156,7 +158,12 @@ export const DecisionCreateSchema = z
     ...fields,
     category: z.number().int().min(0).max(9),
     status: z.enum(['proposed', 'accepted']).default('accepted'),
-    deciders: fields.deciders.min(1, 'name the people who decided'),
+    /** The people who took part; the owner holds the authority (VAN-3073). */
+    deciders: fields.deciders.default([]),
+    /** Who drafted it; the writer when absent. */
+    authors: fields.authors.optional(),
+    /** The one person whose authority it needs; its scope's steward when absent. */
+    owner: fields.owner.optional(),
     decidedOn: Day,
     /** Last updated; today in the estate's time zone (TIME_ZONE) when absent. */
     updatedOn: Day.optional(),
@@ -176,7 +183,10 @@ export const DecisionPatchSchema = z
     /** superseded only with supersededBy, or on a record already marked so. */
     status: StatusSchema.optional(),
     decidedOn: Day.optional(),
-    deciders: fields.deciders.min(1).optional(),
+    deciders: fields.deciders.optional(),
+    authors: fields.authors.optional(),
+    /** null takes the owner off: the record then waits as VAN-3069 says. */
+    owner: fields.owner.nullable().optional(),
     context: Markdown.optional(),
     decision: Markdown.optional(),
     consequences: Markdown.optional(),
@@ -243,6 +253,12 @@ export interface Decision {
   readonly decidedOn: string | null;
   readonly updatedOn: string;
   readonly deciders: readonly string[];
+  /** Who drafted it (VAN-3073). */
+  readonly authors: readonly string[];
+  /** The one person whose authority it needs and whose approval accepts it; null when it names none. */
+  readonly owner: string | null;
+  /** A move to another scope that waits on its new owner while the accepted record stands where it is. */
+  readonly promotion: Promotion | null;
   readonly context: string;
   readonly decision: string;
   readonly consequences: string;
@@ -261,6 +277,17 @@ export interface Decision {
   readonly governs: readonly Governs[];
   /** Who made it accepted and when (VAN-3022); null while it is proposed or declined, or when the hub never saw it accepted. */
   readonly accepted: Acceptance | null;
+}
+
+/** A pending promotion as a reader sees it: where it goes, who must approve it, who asked, and when. */
+export interface Promotion {
+  /** The registry it moves to. */
+  readonly to: string;
+  readonly owner: string;
+  /** The person who asked, as the hub shows them; null when they are gone. */
+  readonly by: string | null;
+  /** ISO time. */
+  readonly at: string;
 }
 
 /** The write or ruling that made a record accepted: the person, the agent that wrote it for them, and when. */
