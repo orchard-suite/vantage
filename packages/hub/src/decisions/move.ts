@@ -7,6 +7,10 @@
  * A source the caller cannot write keeps resolving through the alias and
  * is reported, never a reason to fail. A dry run reports the same and
  * writes nothing.
+ *
+ * A move to a registry in another scope is a promotion (VAN-3073): the
+ * record takes that scope's owner. A proposed record moves at once; an
+ * accepted one stands where it is until its new owner accepts the move.
  */
 import { z } from 'zod';
 import { formatNumber } from '@vantage/model';
@@ -16,12 +20,16 @@ import type { Db } from '../db/db.ts';
 import { accessibleWorkspaces } from '../authz.ts';
 import { audit } from '../audit.ts';
 import { badRequest, HttpError } from '../http.ts';
+import { isAgent } from '../auth/principal.ts';
+import { maybe } from '../db/db.ts';
+import { ownerName, personNamed, scopeOwner, workspaceScope } from './owner.ts';
 import { documentById, headVersion } from '../documents/repo.ts';
 import { saveDocument, type SaveResult } from '../documents/save.ts';
 import { incomingFiles } from '../documents/pages.ts';
 import { categoryName, categoryOf, nextNumber, numberProblem, schemeText } from './numbering.ts';
-import { aliasesOf, lockRegistry, moveRow, placedById, placedByIds, refOf, takenNumbers, updateDecisionRow, type PlacedRow, type RegistryRow } from './repo.ts';
-import { recordUrl, requireDecision, requireRegistry } from './read.ts';
+import { aliasesOf, lockRegistry, moveRow, placedById, placedByIds, refOf, setPromotion, takenNumbers, updateDecisionRow, type PlacedRow, type RegistryRow } from './repo.ts';
+import { present, recordUrl, requireDecision, requireRegistry } from './read.ts';
+import type { Decision } from './types.ts';
 import { fieldsOf, remember, whoOf } from './write.ts';
 import { documentUrl } from './backlinks.ts';
 import { pageBytes } from './citations.ts';
@@ -33,6 +41,7 @@ export const MoveSchema = z
     registry: PrefixSchema.optional().describe('The registry to move the record to; its own when absent'),
     number: z.number().int().min(1).max(9999).optional().describe('The exact new number; it must be free in the registry'),
     category: z.number().int().min(0).max(9).optional().describe('The new category; the record takes the next number there'),
+    owner: z.string().trim().min(1).max(120).optional().describe("The person who owns it after the move, by email; on a move to another scope, that scope's steward when absent (VAN-3073)"),
     dryRun: z.boolean().optional(),
     message: z.string().max(500).optional(),
   })
@@ -65,6 +74,10 @@ export interface MoveReport {
   readonly hidden: number;
   /** Sources that cite it only by id (Related, a box's governs link, adr:<ULID>); they follow on their own. */
   readonly followed: number;
+  /** The owner it has after the move. */
+  readonly owner: string | null;
+  /** True when the move goes to another scope with an accepted record: it waits on the new owner, and nothing moved yet. */
+  readonly waits: boolean;
 }
 
 interface Plan {
@@ -76,7 +89,7 @@ interface Plan {
 }
 
 /** The number the record takes, checked against everything the registry ever handed out but the record's own old numbers. */
-async function targetNumber(db: Db, row: PlacedRow, to: RegistryRow, input: z.output<typeof MoveSchema>): Promise<number> {
+async function targetNumber(db: Db, row: PlacedRow, to: RegistryRow, input: { readonly number?: number | undefined; readonly category?: number | undefined }): Promise<number> {
   const own = new Set((await aliasesOf(db, [row.id])).filter((a) => a.registry_id === to.id).map((a) => a.number));
   if (to.id === row.registry_id) own.add(row.number);
   const taken = (await takenNumbers(db, to.id)).filter((n) => !own.has(n));
@@ -190,28 +203,62 @@ export async function moveDecision(ctx: AppContext, p: Principal, ref: string, i
   const { row: to, workspace: toWorkspace } = v.registry && v.registry !== from.prefix ? await requireRegistry(ctx, p, v.registry, 'author') : { row: from, workspace };
   const number = await targetNumber(ctx.db, row, to, v);
   if (to.id === row.registry_id && number === row.number) throw badRequest(`${refOf(row)} is already there`);
+  const fromScope = await workspaceScope(ctx.db, row.workspace_id);
+  const toScope = to.workspace_id === row.workspace_id ? fromScope : await workspaceScope(ctx.db, to.workspace_id);
+  const promotes = fromScope !== toScope;
+  const owner = v.owner ? ownerName(v.owner) : (promotes ? await scopeOwner(ctx.db, p.orgId, toScope) : row.owner);
+  // A scope whose steward is no person (an organization with nobody named) still needs someone to hold the record's authority.
+  if (promotes && !owner) throw badRequest(`${toScope ?? 'the estate'} names no person who owns its records; name the owner the record moves to: owner: <email>`);
+  // Its map was read for the scope it leaves; it marks the lines again against the new one.
+  if (promotes && row.inherits.length) throw badRequest(`${refOf(row)} marks inherited lines read for ${fromScope ?? 'the estate'}; take them off (inherits: []), move it, and mark them again against standard/${toScope ?? 'estate'}`);
+  // An accepted record carries its scope's authority: a new scope's owner says yes before it moves, unless they are the one moving it.
+  const waits = promotes && row.status === 'accepted' && !(owner && !isAgent(p) && (await personNamed(ctx.db, p.orgId, owner)) === p.userId);
   const m: Move = { fromRegistry: from.id, fromPrefix: from.prefix, fromNumber: row.number, toRegistry: to.id, toPrefix: to.prefix, toNumber: number };
   const planned = await plan(ctx, p, row);
-  const base = { dryRun, id: row.id, from: fromRef(m), to: toRef(m), url: recordUrl(toWorkspace, toRef(m)), hidden: planned.hidden, followed: planned.followed };
-  ctx.log.info('decision.move.start', { id: row.id, from: base.from, to: base.to, dryRun, documents: planned.docs.length, records: planned.records.length, cannot: planned.cannot.length, hidden: planned.hidden });
+  const base = { dryRun, id: row.id, from: fromRef(m), to: toRef(m), url: recordUrl(toWorkspace, toRef(m)), hidden: planned.hidden, followed: planned.followed, owner, waits };
+  ctx.log.info('decision.move.start', { id: row.id, from: base.from, to: base.to, dryRun, waits, documents: planned.docs.length, records: planned.records.length, cannot: planned.cannot.length, hidden: planned.hidden });
   if (dryRun) return { ...base, rewritten: [...planned.docs, ...planned.records].map((x) => x.place), cannot: planned.cannot };
+  if (waits) {
+    const message = `${v.message ?? `promotion to ${to.prefix} waits on ${owner}`}${await forOwnerNote(ctx, p, owner)}`;
+    await ctx.db.transaction(async (tx) => {
+      await setPromotion(tx, row.id, { registry: to.id, ...(v.number !== undefined ? { number: v.number } : {}), ...(v.category !== undefined ? { category: v.category } : {}), owner: owner!, by: p.userId, at: new Date().toISOString(), message });
+      await remember(ctx, tx, p, row.id, message, 'decision.promotion', { to: to.prefix, owner });
+    });
+    ctx.log.info('decision.promotion.asked', { id: row.id, ref: base.from, to: to.prefix });
+    return { ...base, rewritten: [], cannot: [] };
+  }
+  const done = await applyMove(ctx, p, row, m, planned, `${v.message ?? `${base.from} moved to ${base.to}`}${await forOwnerNote(ctx, p, owner)}`, { owner });
+  return { ...base, ...done };
+}
 
-  const message = v.message ?? `${base.from} moved to ${base.to}`;
+/** On a move an admin makes for someone else's record, the words that say so in its history (VAN-3073). */
+async function forOwnerNote(ctx: AppContext, p: Principal, owner: string | null): Promise<string> {
+  if (!p.admin || !owner || (await personNamed(ctx.db, p.orgId, owner)) === p.userId) return '';
+  return ` (by an admin, for ${owner})`;
+}
+
+/** Moves the record, rewrites what cites it, and sets its owner; with `acceptedBy`, the person whose approval it now carries. */
+async function applyMove(ctx: AppContext, p: Principal, row: PlacedRow, m: Move, planned: Plan, message: string, set: { readonly owner: string | null; readonly acceptedBy?: string }): Promise<{ rewritten: MovePlace[]; cannot: MovePlace[] }> {
+  const from = fromRef(m);
+  const toCitation = toRef(m);
   const rewritten: MovePlace[] = [];
   await ctx.db.transaction(async (tx) => {
-    for (const id of [...new Set([from.id, to.id])].sort()) await lockRegistry(tx, id);
+    for (const id of [...new Set([m.fromRegistry, m.toRegistry])].sort()) await lockRegistry(tx, id);
+    const to = (await maybe<RegistryRow>(tx, 'select * from decision_registries where id = $1', [m.toRegistry]))!;
     // The lock is held now; a number taken since the plan was read refuses the move.
-    if ((await targetNumber(tx, row, to, { ...v, number })) !== number) throw badRequest(`${base.to} was taken while the move ran; try again`);
-    await moveRow(tx, row, { registryId: to.id, number });
+    if ((await targetNumber(tx, row, to, { number: m.toNumber })) !== m.toNumber) throw badRequest(`${toCitation} was taken while the move ran; try again`);
+    await moveRow(tx, row, { registryId: m.toRegistry, number: m.toNumber });
     const self = (await placedById(tx, p.orgId, row.id))!;
-    await updateDecisionRow(tx, row.id, rewriteFields(self, m, { registry: from.id, self: true }));
-    await remember(ctx, tx, p, row.id, message, 'decision.move', { from: base.from, to: base.to });
+    await updateDecisionRow(tx, row.id, { ...rewriteFields(self, m, { registry: m.fromRegistry, self: true }), owner: set.owner });
+    await setPromotion(tx, row.id, null);
+    if (set.acceptedBy) await tx.query('update decisions set accepted_by = $2, accepted_via = null, accepted_at = now() where id = $1', [row.id, set.acceptedBy]);
+    await remember(ctx, tx, p, row.id, message, 'decision.move', { from, to: toCitation });
     for (const { row: src, place } of planned.records) {
       const fresh = (await placedById(tx, p.orgId, src.id))!;
       const next = rewriteFields(fresh, m, { registry: fresh.registry_id, self: false });
       if (!changed(fieldsOf(fresh), next)) continue;
       await updateDecisionRow(tx, src.id, next);
-      await remember(ctx, tx, p, src.id, `cites ${base.to}, which was ${base.from}`, 'decision.update');
+      await remember(ctx, tx, p, src.id, `cites ${toCitation}, which was ${from}`, 'decision.update');
       rewritten.push(place);
     }
   });
@@ -225,7 +272,33 @@ export async function moveDecision(ctx: AppContext, p: Principal, ref: string, i
       cannot.push({ ...place, reason: (err as Error).message });
     }
   }
-  await audit(ctx.db, ctx.log, { orgId: p.orgId, who: whoOf(p), what: 'decision.move.citations', surface: p.surface, target: `decision:${row.id}`, details: { from: base.from, to: base.to, rewritten: rewritten.map((x) => x.source), cannot: cannot.map((x) => x.source), hidden: planned.hidden } });
-  ctx.log.info('decision.move.end', { id: row.id, from: base.from, to: base.to, rewritten: rewritten.length, cannot: cannot.length, hidden: planned.hidden });
-  return { ...base, rewritten, cannot };
+  await audit(ctx.db, ctx.log, { orgId: p.orgId, who: whoOf(p), what: 'decision.move.citations', surface: p.surface, target: `decision:${row.id}`, details: { from, to: toCitation, rewritten: rewritten.map((x) => x.source), cannot: cannot.map((x) => x.source), hidden: planned.hidden } });
+  ctx.log.info('decision.move.end', { id: row.id, from, to: toCitation, rewritten: rewritten.length, cannot: cannot.length, hidden: planned.hidden });
+  return { rewritten, cannot };
+}
+
+/**
+ * The new owner rules on a pending promotion (VAN-3073), as rule.ts has
+ * checked they may: accept moves the record into the new registry under
+ * their authority and makes them its accepter; decline leaves it where it
+ * stands, with the note as its revision's message.
+ */
+export async function rulePromotion(ctx: AppContext, p: Principal, row: PlacedRow, ruling: { readonly accept: true; readonly note?: string } | { readonly decline: string }, helped = ''): Promise<Decision> {
+  const promo = row.promotion!;
+  const to = await maybe<RegistryRow>(ctx.db, 'select * from decision_registries where id = $1', [promo.registry]);
+  if (!to) throw new HttpError(409, `${refOf(row)} was to move to a registry that is gone; decline the promotion`);
+  if ('decline' in ruling) {
+    await ctx.db.transaction(async (tx) => {
+      await setPromotion(tx, row.id, null);
+      await remember(ctx, tx, p, row.id, `promotion to ${to.prefix} declined: ${ruling.decline}${helped}`, 'decision.promotion.decline', { to: to.prefix });
+    });
+  } else {
+    if (row.inherits.length) throw new HttpError(409, `${refOf(row)} marks inherited lines read for the scope it would leave; its writer takes them off (inherits: []) before the move`);
+    const number = await targetNumber(ctx.db, row, to, promo);
+    const m: Move = { fromRegistry: row.registry_id, fromPrefix: row.prefix, fromNumber: row.number, toRegistry: to.id, toPrefix: to.prefix, toNumber: number };
+    const planned = await plan(ctx, p, row);
+    await applyMove(ctx, p, row, m, planned, `promoted to ${toRef(m)}, accepted by its owner${ruling.note ? `: ${ruling.note}` : ''}${helped}`, { owner: promo.owner, acceptedBy: p.userId });
+    ctx.log.info('decision.promoted', { id: row.id, to: toRef(m), forOwner: helped !== '' });
+  }
+  return (await present(ctx, p, [(await placedById(ctx.db, p.orgId, row.id))!]))[0]!;
 }

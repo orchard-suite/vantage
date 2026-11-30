@@ -18,14 +18,16 @@ import { discardDecision } from '../decisions/discard.ts';
 import { StatusSchema } from '../decisions/types.ts';
 import { ruleDecision } from '../decisions/rule.ts';
 
-const RECORD = 'title, category, status, decidedOn, updatedOn, deciders, context, decision, consequences, alternatives [{option, rejected}], related, position {line, binding, binds, locked, reach {below, facets, paths}, enforced_by, checked_by}, governs [{document, box | view}]';
+const RECORD = 'title, category, status, decidedOn, updatedOn, deciders, authors, owner, context, decision, consequences, alternatives [{option, rejected}], related, position {line, binding, binds, locked, reach {below, facets, paths}, enforced_by, checked_by}, governs [{document, box | view}]';
 /** The fields a refine changes, sent flat beside minor and message; every one optional. */
 const PATCH_FIELDS: Record<string, string> = {
   title: 'optional',
   status: 'optional: proposed, accepted, declined, or deprecated; superseded only with supersededBy',
   decidedOn: 'optional: YYYY-MM-DD',
   updatedOn: 'optional: YYYY-MM-DD',
-  deciders: 'optional: names',
+  deciders: 'optional: names of the people who took part',
+  authors: 'optional: who drafted it, by email or name',
+  owner: 'optional: the one person whose approval accepts it, by email; null takes it off',
   context: 'optional: Markdown',
   decision: 'optional: Markdown',
   consequences: 'optional: Markdown',
@@ -89,7 +91,7 @@ export function decisionRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
   reg.add({ method: 'patch', path: '/decisions/:ref', summary: 'Refine a record in place; Last updated moves unless minor is true', tag: 'decisions', params: ['ref'], body: { ...PATCH_FIELDS, minor: 'optional: true for a date or wording fix; Last updated stays', message: 'optional: what changed, for the history' }, auth: 'author' });
   app.patch('/decisions/:ref', async (c) => c.json({ decision: await updateDecision(ctx, principal(c), c.req.param('ref'), await c.req.json()) }));
 
-  reg.add({ method: 'post', path: '/decisions/:ref/rule', summary: 'Accept a proposed record, or decline it with a note, in one act (VAN-3069). Only a person it waits on rules: a decision maker on the hub, else its workspace owner; an agent never does', tag: 'decisions', params: ['ref'], body: { accept: 'true to accept', note: 'optional with accept: for the history', decline: 'or: why it is declined' }, auth: 'viewer', responses: { '403': 'an agent, or a person it does not wait on', '409': 'the record is not proposed' } });
+  reg.add({ method: 'post', path: '/decisions/:ref/rule', summary: 'Accept a proposed record or a pending promotion, or decline it with a note, in one act (VAN-3069, VAN-3073). Only a person it waits on rules: its owner, else a decision maker on the hub, else its workspace owner; an admin may rule for them with forOwner: true, and the history says so; an agent never does', tag: 'decisions', params: ['ref'], body: { accept: 'true to accept', note: 'optional with accept: for the history', forOwner: 'optional: true when an admin rules for the person it waits on', decline: 'or: why it is declined' }, auth: 'viewer', responses: { '403': 'an agent, or a person it does not wait on', '409': 'the record is not proposed' } });
   app.post('/decisions/:ref/rule', async (c) => c.json({ decision: await ruleDecision(ctx, principal(c), c.req.param('ref'), await c.req.json()) }));
 
   reg.add({ method: 'post', path: '/decisions/:ref/supersede', summary: 'Write a new record that supersedes this one; the old record keeps its body', tag: 'decisions', params: ['ref'], body: { record: RECORD }, auth: 'author', responses: { '201': 'created' } });
@@ -98,7 +100,7 @@ export function decisionRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
   reg.add({ method: 'get', path: '/decisions/:ref/citations', summary: 'Every place that cites a record: documents with their boxes and pages, other records, and what it governs. Places the caller cannot open are only counted, as hidden', tag: 'decisions', params: ['ref'], auth: 'viewer' });
   app.get('/decisions/:ref/citations', async (c) => c.json(await decisionCitations(ctx, principal(c), c.req.param('ref'))));
 
-  reg.add({ method: 'post', path: '/decisions/:ref/move', summary: 'Renumber a record, move it to another category, or to another registry. It keeps its id, its old citation stays an alias that resolves, and every citation the hub knows of is rewritten; a source the caller cannot write is reported, not a failure', tag: 'decisions', params: ['ref'], body: { registry: 'optional: the prefix to move to', number: 'optional: the exact new number', category: 'optional: the new category; the next number there', dryRun: 'true reports and writes nothing', message: 'optional: for the history' }, auth: 'author' });
+  reg.add({ method: 'post', path: '/decisions/:ref/move', summary: 'Renumber a record, move it to another category, or to another registry. A move to another scope takes that scope\'s owner; an accepted record then waits on the new owner before it moves (VAN-3073). It keeps its id, its old citation stays an alias that resolves, and every citation the hub knows of is rewritten; a source the caller cannot write is reported, not a failure', tag: 'decisions', params: ['ref'], body: { registry: 'optional: the prefix to move to', number: 'optional: the exact new number', category: 'optional: the new category; the next number there', owner: "optional: who owns it after the move; on a move to another scope, that scope's steward", dryRun: 'true reports and writes nothing', message: 'optional: for the history' }, auth: 'author' });
   app.post('/decisions/:ref/move', async (c) => c.json(await moveDecision(ctx, principal(c), c.req.param('ref'), await c.req.json())));
 
   reg.add({ method: 'post', path: '/decisions/:ref/discard', summary: 'Take back a record its writer made by mistake: it is removed and its number is free for the next record in its category. Only while nothing points to it (no citation, related or supersede link, item link, or old citation, and no revision by anyone else); the audit log keeps its whole text', tag: 'decisions', params: ['ref'], body: { dryRun: 'true answers what points to it and writes nothing', message: 'optional: why, for the audit log' }, auth: 'author', responses: { '409': 'something points to it; details.pointers lists what' } });

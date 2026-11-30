@@ -45,9 +45,10 @@ categories, before you write to it.
   registry that sits elsewhere moves there with `vantage_move`.
 
 A decision is written once, in the registry of the narrowest scope it is
-true for, and it stays there: this skill sends a record nowhere else. When
-a program's decision must bind every program, write it in the organization
-registry and relate the two records.
+true for, and it stays there unless it needs a higher scope's authority:
+then it is promoted (step 6), never copied. When a program's decision
+must bind every program, write it in the organization registry and relate
+the two records.
 
 Infer it from the decision and the `when` lines. A repository you are
 working in names its registry in `vantage.yaml` (`decisions`), and its
@@ -85,9 +86,16 @@ a record each.
 
 ## 4. Write it
 
-- **Decision makers**: the real people who decided, by name. If you do not
-  know who decided, ask. Never guess, and never put a role or a team
-  where a name belongs.
+- **Decision makers**: the real people who decided, by name, in
+  `deciders`. If you do not know who decided, ask before you write
+  anything. Never guess, and never put a role or a team where a name
+  belongs.
+- **Authors and owner**: leave both out. The hub names the person you
+  act for as author, and gives the record its scope's steward as
+  `owner`, the one person whose approval accepts it. Write `owner:` only
+  when your person told you the authority is someone else; never ask
+  for it and never suggest a name. An owner never stands in for the
+  decision makers.
 - **Category**: the digit whose name fits the decision's domain.
 - **Dates**: the decision date, and Last updated as `updatedOn`, both as
   the local date (`YYYY-MM-DD`) in the estate's zone.
@@ -149,7 +157,12 @@ the same pass as the record, before anyone writes code for it.
 ## 6. Refactor
 
 Renumber a record, move it to another category, or move it to another
-registry, when a registry is cleaned up or reorganized. The record keeps
+registry, when a registry is cleaned up or reorganized, or when a
+decision needs a higher scope's authority. A move to a registry in
+another scope promotes it: it takes that scope's steward as owner (or the
+`owner` you name). A proposed record moves at once and waits on the new
+owner; an accepted one stays put, its line in force, until the new owner
+accepts the move. Clear its `inherits:` map first. The record keeps
 its id; its old citation stays an alias that resolves, and the number is
 never handed out again.
 
@@ -217,9 +230,9 @@ commit.
 - A real record is never deleted and its number is never reused, not
   even after a move. To retire a decision that was made, set its status
   to `deprecated`; to replace it, supersede it.
-- A proposed record waits on its decision makers in their own work
-  (`vantage_outline @me`, Waits on you). Only they accept it or decline
-  it, on its page; an agent never does. Tell your person it waits, with
+- A proposed record waits on its owner, or on its decision makers when
+  it has none, in their own work (`vantage_outline @me`, Waits on you).
+  Only they accept it or decline it, on its page; an agent never does. Tell your person it waits, with
   its link. A proposed successor supersedes the old record only once it
   is accepted. Where the estate keeps who rules apart from who wrote it,
   the person you write for cannot accept it either; it waits on someone

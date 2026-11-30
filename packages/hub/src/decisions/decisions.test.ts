@@ -52,7 +52,8 @@ describe('decision records', () => {
     expect(dec((await create()).body).ref).toBe('SHOP-2002');
     expect((await t.json('/api/v1/registries/SHOP/next?category=2', { headers: me.headers })).body['ref']).toBe('SHOP-2003');
     expect((await create({ category: 8 })).status).toBe(400);
-    expect((await create({ deciders: [] })).status).toBe(400);
+    // The owner holds the authority (VAN-3073), so a record may name nobody else.
+    expect((await create({ deciders: [] })).status).toBe(201);
   });
 
   test('a refinement edits in place and moves Last updated; a minor fix does not; history keeps each', async () => {

@@ -11,7 +11,9 @@ export function positionText(x: Position): string {
 }
 
 export function moveText(r: MoveReport, publicUrl: string): string {
+  if (r.waits && !r.dryRun) return `${r.from} is accepted, so its move to ${r.to.replace(/-\d+$/, '')} waits on its new owner, ${r.owner}. It stands where it is, with its line, until they accept the move on its page or under Waits on you; their decline leaves it there.`;
   const out = [`${r.dryRun ? 'Would move' : 'Moved'} ${r.from} to ${r.to} (${publicUrl}${r.url}). ${r.from} ${r.dryRun ? 'would stay' : 'stays'} an alias that resolves to it, and no other record takes the number.`];
+  if (r.owner) out.push(r.waits ? `It is accepted and goes to another scope, so the move would wait on its new owner, ${r.owner}; nothing moves until they accept it.` : `Its owner ${r.dryRun ? 'would be' : 'is'} ${r.owner}.`);
   const line = (x: MoveReport['rewritten'][number]): string => `- ${x.kind} ${x.source} (${x.title}): ${x.places.join(', ')}${x.reason ? `. ${x.reason}` : ''}`;
   out.push('', r.dryRun ? 'Would rewrite:' : 'Rewrote:', ...(r.rewritten.length ? r.rewritten.map(line) : ['- nothing']));
   if (r.cannot.length) out.push('', r.dryRun ? 'Cannot rewrite (the alias keeps them resolving):' : 'Could not rewrite (the alias keeps them resolving):', ...r.cannot.map(line));

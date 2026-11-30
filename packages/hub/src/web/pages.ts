@@ -24,7 +24,8 @@ import { itemsOfRecord } from '../decisions/items.ts';
 import { listComments, mentionTokens, onRecord } from '../comments.ts';
 import { COMMENT_SCRIPT } from './record-page.ts';
 import { STATUSES, type Registry } from '../decisions/types.ts';
-import { mayRule, ruleableIds } from '../decisions/rule.ts';
+import { mayRule, ruleableIds, waits } from '../decisions/rule.ts';
+import { isAgent } from '../auth/principal.ts';
 import { decisionBody, RULE_SCRIPT, keysOf, recordMarkdown, type DecisionsTabModel } from './decisions-page.ts';
 import { linksFor } from '../text/links.ts';
 import { decisionCitations } from '../decisions/backlinks.ts';
@@ -210,9 +211,15 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const { row, workspace: wsSlug } = await requireDecision(ctx, p, ref, 'viewer');
     // A record is read from the workspace that holds its registry; an old or hand-made link is sent there.
     if (wsSlug !== c.req.param('workspace') || ref !== refOf(row)) return c.redirect(recordUrl(wsSlug, refOf(row)));
-    const workspace = await requireWorkspace(ctx.db, p, wsSlug, 'viewer');
+    // Its owner may read it from a workspace they cannot open (VAN-3073); the page then frames it as that workspace, to read.
+    const workspace = await requireWorkspace(ctx.db, p, wsSlug, 'viewer').catch(async (err: unknown) => {
+      const ws = err instanceof HttpError && err.status === 404 ? await workspaceBySlug(ctx.db, p.orgId, wsSlug) : undefined;
+      if (!ws) throw err;
+      return { ...ws, role: 'viewer' as const };
+    });
     const [d] = await present(ctx, p, [row]);
-    const ruling = await mayRule(ctx.dbRead, p, row);
+    // A person it waits on rules; an admin who is not may rule for them, on the record (VAN-3073).
+    const ruling = (await mayRule(ctx.dbRead, p, row)) || (p.admin && !isAgent(p) && waits(row) ? ('admin' as const) : false);
     const links = await linksFor(ctx, p, keysOf(...recordMarkdown(d!)), row.registry_id);
     const comments = await listComments(ctx.dbRead, onRecord(row.id));
     const around = {

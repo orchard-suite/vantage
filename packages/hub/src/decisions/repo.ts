@@ -31,6 +31,9 @@ export interface DecisionRow {
   readonly decided_on: string | null;
   readonly updated_on: string;
   readonly deciders: string[];
+  readonly authors: string[];
+  readonly owner: string | null;
+  readonly promotion: PromotionRow | null;
   readonly context: string;
   readonly decision: string;
   readonly consequences: string;
@@ -47,6 +50,18 @@ export interface DecisionRow {
   readonly accepted_at: Date | null;
   readonly created_at: Date;
   readonly updated_at: Date;
+}
+
+/** A move to another scope that waits on its new owner (VAN-3073): the target, the owner, who asked, and when. */
+export interface PromotionRow {
+  readonly registry: string;
+  readonly number?: number;
+  readonly category?: number;
+  readonly owner: string;
+  readonly by: string;
+  /** ISO time. */
+  readonly at: string;
+  readonly message?: string;
 }
 
 /** A decision row with its registry's prefix and workspace, as most reads want it. */
@@ -247,6 +262,8 @@ export interface NewDecisionRow {
   readonly decided_on: string | null;
   readonly updated_on: string;
   readonly deciders: readonly string[];
+  readonly authors: readonly string[];
+  readonly owner: string | null;
   readonly context: string;
   readonly decision: string;
   readonly consequences: string;
@@ -261,19 +278,24 @@ export interface NewDecisionRow {
 
 export async function insertDecision(db: Db, r: NewDecisionRow): Promise<void> {
   await db.query(
-    `insert into decisions (id, org_id, registry_id, number, category, title, status, decided_on, updated_on, deciders, context, decision, consequences, alternatives, related, position, supersedes_id, amends, inherits, created_by)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)`,
-    [r.id, r.org_id, r.registry_id, r.number, r.category, r.title, r.status, r.decided_on, r.updated_on, JSON.stringify(r.deciders), r.context, r.decision, r.consequences, JSON.stringify(r.alternatives), JSON.stringify(r.related), r.position ? JSON.stringify(r.position) : null, r.supersedes_id, JSON.stringify(r.amends), JSON.stringify(r.inherits), r.created_by],
+    `insert into decisions (id, org_id, registry_id, number, category, title, status, decided_on, updated_on, deciders, context, decision, consequences, alternatives, related, position, supersedes_id, amends, inherits, created_by, authors, owner)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)`,
+    [r.id, r.org_id, r.registry_id, r.number, r.category, r.title, r.status, r.decided_on, r.updated_on, JSON.stringify(r.deciders), r.context, r.decision, r.consequences, JSON.stringify(r.alternatives), JSON.stringify(r.related), r.position ? JSON.stringify(r.position) : null, r.supersedes_id, JSON.stringify(r.amends), JSON.stringify(r.inherits), r.created_by, JSON.stringify(r.authors), r.owner],
   );
 }
 
-export type DecisionFields = Pick<DecisionRow, 'title' | 'status' | 'decided_on' | 'updated_on' | 'deciders' | 'context' | 'decision' | 'consequences' | 'alternatives' | 'related' | 'position' | 'superseded_by_id' | 'supersedes_id' | 'amends' | 'inherits'>;
+export type DecisionFields = Pick<DecisionRow, 'title' | 'status' | 'decided_on' | 'updated_on' | 'deciders' | 'authors' | 'owner' | 'context' | 'decision' | 'consequences' | 'alternatives' | 'related' | 'position' | 'superseded_by_id' | 'supersedes_id' | 'amends' | 'inherits'>;
 
 export async function updateDecisionRow(db: Db, id: string, f: DecisionFields): Promise<void> {
   await db.query(
-    `update decisions set title = $2, status = $3, decided_on = $4, updated_on = $5, deciders = $6, context = $7, decision = $8, consequences = $9, alternatives = $10, related = $11, position = $12, superseded_by_id = $13, supersedes_id = $14, amends = $15, inherits = $16, updated_at = now() where id = $1`,
-    [id, f.title, f.status, f.decided_on, f.updated_on, JSON.stringify(f.deciders), f.context, f.decision, f.consequences, JSON.stringify(f.alternatives), JSON.stringify(f.related), f.position ? JSON.stringify(f.position) : null, f.superseded_by_id, f.supersedes_id, JSON.stringify(f.amends), JSON.stringify(f.inherits)],
+    `update decisions set title = $2, status = $3, decided_on = $4, updated_on = $5, deciders = $6, context = $7, decision = $8, consequences = $9, alternatives = $10, related = $11, position = $12, superseded_by_id = $13, supersedes_id = $14, amends = $15, inherits = $16, authors = $17, owner = $18, updated_at = now() where id = $1`,
+    [id, f.title, f.status, f.decided_on, f.updated_on, JSON.stringify(f.deciders), f.context, f.decision, f.consequences, JSON.stringify(f.alternatives), JSON.stringify(f.related), f.position ? JSON.stringify(f.position) : null, f.superseded_by_id, f.supersedes_id, JSON.stringify(f.amends), JSON.stringify(f.inherits), JSON.stringify(f.authors), f.owner],
   );
+}
+
+/** Sets or clears a record's pending promotion (VAN-3073). */
+export async function setPromotion(db: Db, id: string, promotion: PromotionRow | null): Promise<void> {
+  await db.query('update decisions set promotion = $2, updated_at = now() where id = $1', [id, promotion ? JSON.stringify(promotion) : null]);
 }
 
 /** Weighs the citation, the numbers it held before it moved, and the title over the body, so SHOP-2001 or a title word finds its record first. */
@@ -284,7 +306,7 @@ export async function reindex(db: Db, id: string): Promise<void> {
      || setweight(to_tsvector('simple', coalesce((select string_agg(ar.prefix || '-' || lpad(a.number::text, 4, '0'), ' ') from decision_aliases a join decision_registries ar on ar.id = a.registry_id where a.decision_id = d.id), '')), 'A')
      || setweight(to_tsvector('english', d.title), 'A')
      || setweight(to_tsvector('english', d.context || ' ' || d.decision || ' ' || d.consequences || ' ' || coalesce((select string_agg(a->>'option' || ' ' || (a->>'rejected'), ' ') from jsonb_array_elements(d.alternatives) a), '')), 'B')
-     || setweight(to_tsvector('simple', coalesce((select string_agg(x, ' ') from jsonb_array_elements_text(d.deciders) x), '')), 'C')
+     || setweight(to_tsvector('simple', coalesce((select string_agg(x, ' ') from jsonb_array_elements_text(d.deciders || d.authors) x), '') || ' ' || coalesce(d.owner, '')), 'C')
        from decision_registries r where r.id = d.registry_id and d.id = $1`,
     [id],
   );

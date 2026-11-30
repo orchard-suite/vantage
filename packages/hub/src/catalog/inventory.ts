@@ -51,8 +51,8 @@ export async function inventoryOf(db: Db, orgId: string, hub: string): Promise<E
   const registries = await db.query<{ id: string; ws: string; wslug: string; prefix: string; name: string }>(`select r.id, r.workspace_id as ws, w.slug as wslug, r.prefix, r.name from decision_registries r join workspaces w on w.id = r.workspace_id where r.org_id = $1 and ${TEAM} order by r.prefix`, [orgId]);
   for (const r of registries) out.push({ blueprint: `${PREFIX}registry`, key: k(r.prefix), title: r.name, fields: kept({ prefix: r.prefix, url: at(`/w/${encodeURIComponent(r.wslug)}/decisions`) }), relations: { workspace: wsKey.get(r.ws) ?? null } });
 
-  const decisions = await db.query<{ id: string; prefix: string; wslug: string; number: number; category: number; title: string; status: string; decided_on: string | null; deciders: string[]; superseded_by_id: string | null }>(
-    `select d.id, r.prefix, w.slug as wslug, d.number, d.category, d.title, d.status, d.decided_on, d.deciders, d.superseded_by_id from decisions d join decision_registries r on r.id = d.registry_id join workspaces w on w.id = r.workspace_id where d.org_id = $1 and ${TEAM} order by r.prefix, d.number`,
+  const decisions = await db.query<{ id: string; prefix: string; wslug: string; number: number; category: number; title: string; status: string; decided_on: string | null; deciders: string[]; owner: string | null; superseded_by_id: string | null }>(
+    `select d.id, r.prefix, w.slug as wslug, d.number, d.category, d.title, d.status, d.decided_on, d.deciders, d.owner, d.superseded_by_id from decisions d join decision_registries r on r.id = d.registry_id join workspaces w on w.id = r.workspace_id where d.org_id = $1 and ${TEAM} order by r.prefix, d.number`,
     [orgId],
   );
   const recKey = new Map(decisions.map((d) => [d.id, k('decision', d.id)]));
@@ -62,7 +62,7 @@ export async function inventoryOf(db: Db, orgId: string, hub: string): Promise<E
       blueprint: `${PREFIX}decision`,
       key: k('decision', d.id),
       title: `${ref} ${d.title}`,
-      fields: kept({ status: d.status, category: d.category, decided: d.decided_on, deciders: d.deciders, url: at(`/w/${encodeURIComponent(d.wslug)}/decisions/${encodeURIComponent(ref)}`) }),
+      fields: kept({ status: d.status, category: d.category, decided: d.decided_on, deciders: d.deciders, owner: d.owner, url: at(`/w/${encodeURIComponent(d.wslug)}/decisions/${encodeURIComponent(ref)}`) }),
       relations: { registry: k(d.prefix), superseded_by: d.superseded_by_id ? (recKey.get(d.superseded_by_id) ?? null) : null },
     });
   }

@@ -122,15 +122,21 @@ export function citedByHtml(b: Backlinks): string {
 
 /** The page body of one record; the route wraps it in the app frame. */
 /** For a person a proposed record waits on: accept it, or decline it with a note, in one act (VAN-3069). */
-function rulingForm(d: Decision): string {
+/** Who the reader rules as: a person the record waits on, or an admin acting for them (VAN-3073). */
+export type RulingAs = boolean | 'admin';
+
+function rulingForm(d: Decision, as: RulingAs): string {
+  if (as === 'admin') return `<div class="work-actions dec-rule" aria-label="Rule for the owner"><span>${escapeHtml(`It waits on ${d.promotion?.owner ?? d.owner ?? 'its decision makers'}. As an admin you may ${d.promotion ? `accept or decline its move to ${d.promotion.to}` : 'accept or decline it'} for them; its history will say an admin did.`)}</span>${rulingControls(d.ref, true)}</div>`;
+  if (d.status === 'accepted' && d.promotion) return `<div class="work-actions dec-rule" aria-label="Rule on this move"><span>This record asks to move to ${escapeHtml(d.promotion.to)} under your authority. Accept moves it, and it binds from your scope; decline leaves it where it stands.</span>${rulingControls(d.ref)}</div>`;
   const changes = [...d.amends.map((a) => `amends ${a.ref}`), ...(d.supersedes ? [`supersedes ${d.supersedes.ref}`] : [])].join(', ');
   return `<div class="work-actions dec-rule" aria-label="Rule on this record"><span>This proposal waits for you${changes ? ` (it ${escapeHtml(changes)})` : ''}.</span>${rulingControls(d.ref)}</div>`;
 }
 
 /** Accept, and decline with a note: the one act of VAN-3069, wherever a record that waits on the reader shows. */
-function rulingControls(ref: string): string {
+function rulingControls(ref: string, forOwner = false): string {
   const api = escapeHtml(`/api/v1/decisions/${encodeURIComponent(ref)}/rule`);
-  return `<form class="work-move" data-api="${api}" data-rule="accept"><button class="btn sm primary">Accept</button></form><form class="work-move" data-api="${api}" data-rule="decline"><input class="field" name="note" maxlength="500" placeholder="Why it is declined" aria-label="Why ${escapeHtml(ref)} is declined" required><button class="btn sm">Decline</button></form><p class="work-error" role="alert" hidden></p>`;
+  const f = forOwner ? ' data-for="owner"' : '';
+  return `<form class="work-move" data-api="${api}" data-rule="accept"${f}><button class="btn sm primary">Accept</button></form><form class="work-move" data-api="${api}" data-rule="decline"${f}><input class="field" name="note" maxlength="500" placeholder="Why it is declined" aria-label="Why ${escapeHtml(ref)} is declined" required><button class="btn sm">Decline</button></form><p class="work-error" role="alert" hidden></p>`;
 }
 
 /** The controls under a row of a list, for a proposed record that waits on the reader. */
@@ -148,7 +154,7 @@ export const RULE_SCRIPT = `
     f.addEventListener('submit', async (e) => {
       e.preventDefault();
       const note = f.querySelector('[name=note]')?.value;
-      const body = f.dataset.rule === 'accept' ? { accept: true } : { decline: note };
+      const body = { ...(f.dataset.rule === 'accept' ? { accept: true } : { decline: note }), ...(f.dataset.for === 'owner' ? { forOwner: true } : {}) };
       const res = await fetch(f.dataset.api, { method: 'POST', headers: { 'content-type': 'application/json', 'x-csrf-token': csrf, 'idempotency-key': key }, body: JSON.stringify(body) });
       if (res.ok) return location.reload();
       key = crypto.randomUUID();
@@ -160,7 +166,7 @@ export const RULE_SCRIPT = `
 `;
 
 /** The page body of one record; `ruling` says the reader is a person it waits on, and `around` is what the hub keeps beside it. The route wraps it in the app frame. */
-export function decisionBody(d: Decision, ws: AccessibleWorkspace, wsName: string, links: KeyLinks, cited: Backlinks, ruling = false, around?: RecordAround): string {
+export function decisionBody(d: Decision, ws: AccessibleWorkspace, wsName: string, links: KeyLinks, cited: Backlinks, ruling: RulingAs = false, around?: RecordAround): string {
   const crumbs = `<nav class="crumbs" aria-label="Breadcrumb"><a href="/w/${encodeURIComponent(ws.slug)}">${escapeHtml(wsName)}</a>${ico('right', 12)}<a href="${escapeHtml(tabHref(ws, { registry: d.registry }))}">${escapeHtml(d.registry)} decisions</a>${ico('right', 12)}<span aria-current="page">${escapeHtml(d.ref)}</span></nav>`;
   const head = `<header class="dec-head">${crumbs}<span class="ref">${escapeHtml(d.ref)}</span><h1>${escapeHtml(d.title)}</h1><div class="ws-meta">${statusPill(d.status)}<span>${escapeHtml(`${d.category} ${d.categoryName}`)}</span></div></header>`;
   const banner =
@@ -170,16 +176,20 @@ export function decisionBody(d: Decision, ws: AccessibleWorkspace, wsName: strin
         ? `<div class="banner"><span>Deprecated: this decision no longer applies.</span></div>`
         : d.status === 'declined'
           ? `<div class="banner"><span>Declined: its decision makers turned this proposal down. It keeps its reasons, and its history says why.</span></div>`
-          : d.status === 'proposed'
+          : d.status === 'proposed' || d.promotion
             ? ruling
-              ? rulingForm(d)
-              : `<div class="banner"><span>Proposed: it waits for its decision makers to accept or decline it.</span></div>`
+              ? rulingForm(d, ruling)
+              : d.promotion
+                ? `<div class="banner"><span>${escapeHtml(`Moving to ${d.promotion.to}: it waits for its new owner, ${d.promotion.owner}, to accept the move. It stands where it is until then.`)}</span></div>`
+                : `<div class="banner"><span>${escapeHtml(d.owner ? `Proposed: it waits for its owner, ${d.owner}, to accept or decline it.` : 'Proposed: it waits for its decision makers to accept or decline it.')}</span></div>`
             : '';
   const cell = (label: string, value: string): string => `<div><span class="caps">${label}</span><b>${value}</b></div>`;
   const meta = [
     cell('Decision date', escapeHtml(d.decidedOn ?? 'Not recorded')),
     cell('Last updated', escapeHtml(d.updatedOn)),
-    cell('Decision makers', escapeHtml(d.deciders.join(', ') || 'Not recorded')),
+    cell('Owner', escapeHtml(d.owner ?? 'None named')),
+    cell('Authors', escapeHtml(d.authors.join(', ') || 'Not recorded')),
+    ...(d.deciders.length ? [cell('Decision makers', escapeHtml(d.deciders.join(', ')))] : []),
     ...(d.accepted ? [cell('Accepted by', escapeHtml(acceptedText(d.accepted)))] : []),
     ...(d.supersedes ? [cell('Supersedes', stubLink(ws.slug, d.supersedes))] : []),
     ...(d.position ? [cell('Position', escapeHtml(positionText(d.position)))] : []),

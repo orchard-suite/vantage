@@ -959,7 +959,9 @@ the systems they decide about (VAN-3001).
   a discard (VAN-3023). A title; a status (Proposed,
   Accepted, Declined, Deprecated, Superseded) with supersedes and superseded-by
   links; the decision date, Last updated (today in the hub's `TIME_ZONE`
-  when a write leaves it out), and the decision makers by name;
+  when a write leaves it out), its authors (who drafted it; the writer
+  when a write names none), its owner (one person whose authority it
+  needs, VAN-3073), and the people who took part (`deciders`);
   Context, Decision, Consequences, and Alternatives considered (each with
   why it was rejected) as Markdown; related records; an optional position,
   the line it sets for its scope's standard (VAN-3018); and links to the
@@ -973,8 +975,14 @@ the systems they decide about (VAN-3001).
   the old record names no successor; a link once set never changes. Every write
   keeps the whole record as a revision (`decision_revisions`) and an audit
   entry, shown in the workspace's activity.
-- **Ruling (VAN-3069).** A proposed record waits on its decision makers:
-  each name in `deciders` that is a person on the hub, by email or by the
+- **Owner (VAN-3073).** A record belongs to the scope of its registry's
+  workspace. A new record that names no owner takes that scope's
+  steward, following a steward that is itself a scope up to a person; a
+  workspace with no scope, or a chain that ends in no person, gives none.
+  The owner may read the record wherever it sits.
+- **Ruling (VAN-3069, VAN-3073).** A proposed record with an owner waits
+  on its owner alone, also before they sign in. One with none waits on its
+  decision makers: each name in `deciders` that is a person on the hub, by email or by the
   name the hub shows for them, ignoring case. When no name is a person, it
   waits on its registry's workspace owner, or the org's admins when the
   workspace has none. One of them accepts it, or declines it with a note,
@@ -1032,6 +1040,24 @@ the systems they decide about (VAN-3001).
   cannot write is reported and keeps resolving. A record that leaves its
   registry qualifies its own `ADR-NNNN` citations, and records left behind
   cite it qualified. A dry run reports and writes nothing.
+- **Promotion (VAN-3073).** A move to a registry whose workspace sits in
+  another scope takes that scope's owner, or the `owner` the move names.
+  A proposed, declined, deprecated, or superseded record moves at once.
+  An accepted record stands where it is, with its line, and keeps a
+  pending promotion (`decisions.promotion`: the registry, the owner, who
+  asked, when) that waits on the new owner under Waits on you, unless the
+  person moving it is that owner. Their accept moves it, sets the owner,
+  and makes them its accepter, so its line binds from the new scope down
+  (VAN-3019); their decline clears it with the note. A write that takes
+  the record out of Accepted clears it too. A record whose `inherits` map
+  is not empty does not move to another scope, because the map was read
+  for the old one. A move into a scope that names no person who owns its
+  records names the owner itself.
+- **Admins act for owners (VAN-3073).** An admin may move or promote a
+  record, set its owner, and rule for the person it waits on at any layer,
+  the ruling with `forOwner: true` and never by an agent. Each such
+  revision's message ends `(by an admin, for <owner>)`, and the record
+  page offers an admin the controls only as acting for that person.
 - **Surfaces.** The workspace's Decisions tab lists a registry, filtered by
   category, status, and words; each record has a page at
   `/w/:workspace/decisions/:ref`, where body citations link their records

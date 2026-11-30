@@ -4,6 +4,7 @@
  * links. A dry run reports what would happen and writes nothing. Running
  * it again skips what is already there, so a migration can be repeated.
  */
+import { scopeOwner, workspaceScope } from './owner.ts';
 import { formatNumber, qualifiedRef } from '@vantage/model';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -73,6 +74,8 @@ export async function importDecisions(ctx: AppContext, p: Principal, prefix: str
   const report = (imported: ImportedRecord[]): ImportReport => ({ registry: registry.prefix, dryRun, imported, existing, skipped, notes });
   if (dryRun || !keep.length) return report(dryRun ? planned : []);
 
+  // An imported record's file names who wrote it; its scope's authority owns it (VAN-3073).
+  const owner = await scopeOwner(ctx.db, p.orgId, await workspaceScope(ctx.db, registry.workspace_id));
   await ctx.db.transaction(async (tx) => {
     await lockRegistry(tx, registry.id);
     const ids = new Map<number, string>(present.map((x) => [x.number, x.id]));
@@ -90,6 +93,8 @@ export async function importDecisions(ctx: AppContext, p: Principal, prefix: str
         decided_on: r.decidedOn ?? null,
         updated_on: r.updatedOn ?? r.decidedOn ?? dayOf(),
         deciders: r.deciders,
+        authors: r.deciders,
+        owner,
         context: r.context,
         decision: r.decision,
         consequences: r.consequences,
