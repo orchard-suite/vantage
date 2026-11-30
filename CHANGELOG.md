@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.51.3](https://github.com/orchard-suite/vantage/compare/v4.51.2...v4.51.3) (2026-11-30)
+
+### Bug Fixes
+
+* **vantage:** give the older evals their own hubs ([eac1efb](https://github.com/orchard-suite/vantage/commit/eac1efbc46b5ec59b4240adb0a25a9b93f881ede))
+
 ## [4.51.2](https://github.com/orchard-suite/vantage/compare/v4.51.1...v4.51.2) (2026-11-30)
 
 ### Bug Fixes
