@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.42.0](https://github.com/orchard-suite/vantage/compare/v4.41.1...v4.42.0) (2026-11-30)
+
+### Features
+
+* **vantage:** a verified pipeline is proof ([841e81e](https://github.com/orchard-suite/vantage/commit/841e81e23fe913375ebf722f47fb30ba84b23612))
+
 ## [4.41.1](https://github.com/orchard-suite/vantage/compare/v4.41.0...v4.41.1) (2026-11-30)
 
 ### Bug Fixes
