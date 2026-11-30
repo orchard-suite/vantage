@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.56.1](https://github.com/orchard-suite/vantage/compare/v4.56.0...v4.56.1) (2026-11-30)
+
+### Bug Fixes
+
+* **vantage:** keep token reads inside its workspaces ([c0ce435](https://github.com/orchard-suite/vantage/commit/c0ce43590e0f99b72410fb38064ddbb4906811b1))
+
 ## [4.56.0](https://github.com/orchard-suite/vantage/compare/v4.55.1...v4.56.0) (2026-11-30)
 
 ### Features
