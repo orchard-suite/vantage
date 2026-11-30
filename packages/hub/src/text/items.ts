@@ -18,7 +18,7 @@ import { factMeaning, factsOf, isFact, type Fact } from '../tracking/facts.ts';
 import { rollupText } from '../tracking/milestone.ts';
 import { proposalText } from '../tracking/proposal.ts';
 import { findItem } from '../tracking/access.ts';
-import { attestedText, bodyOf, cardOf, describeKind, filesOf, kindsFor, find as findItems, history, linksOf, notes, type Row } from '../tracking/read.ts';
+import { attestedText, bodyOf, cardOf, describeKind, filesOf, kindsFor, find as findItems, history, notes, type Row } from '../tracking/read.ts';
 import { put } from '../tracking/write.ts';
 import type { Address } from './address.ts';
 import { COMPUTED, itemTemplate, itemText, parseItemText, refuseFixed } from './item-text.ts';
@@ -26,6 +26,8 @@ import type { TextThing } from './things.ts';
 import { boardLink, itemLink, workspaceSlug } from './links.ts';
 import { forecastPart, kindCriticalPath, kindFlow } from '../forecast/read.ts';
 import { mergeRewrite } from './item-merge.ts';
+import { relatedOf } from '../tracking/related.ts';
+import { linksText, partsText } from './item-related.ts';
 
 const n = (x: number): string => x.toLocaleString('en-US');
 
@@ -47,11 +49,14 @@ export async function itemThing(ctx: AppContext, p: Principal, key: string): Pro
   return { address: f.item.key, version: String(f.item.position), text: itemText(card, await bodyOf(ctx, f.item), link), kind: 'markdown', link };
 }
 
-const PARTS = ['notes', 'history', 'links', 'files', 'diff', 'forecast'] as const;
+const PARTS = ['parts', 'notes', 'history', 'links', 'files', 'diff', 'forecast'] as const;
+
+/** The most parts one `#parts` read lists. */
+const PARTS_MAX = 500;
 
 /** A part of an item that is not a run of its text: its notes, history, links, or files, a page at a time. `history<120` reads on before position 120. */
 export async function itemPart(ctx: AppContext, p: Principal, key: string, part: string): Promise<string | undefined> {
-  const m = /^(notes|history|links|files|diff|forecast)(?:<(\d+))?$/.exec(part);
+  const m = /^(parts|notes|history|links|files|diff|forecast)(?:<(\d+))?$/.exec(part);
   if (!m) return undefined;
   const f = await findItem(ctx, p, key);
   const before = m[2] ? Number(m[2]) : undefined;
@@ -64,10 +69,10 @@ export async function itemPart(ctx: AppContext, p: Principal, key: string, part:
       const r = await history(ctx, f, before ? { before } : {});
       return [`${f.item.key} history: ${r.total} events, newest first`, ...r.lines, ...(r.next ? [`more: vantage_read ${f.item.key}#history<${r.next}`] : [])].join('\n');
     }
-    case 'links': {
-      const lines = await linksOf(ctx, f);
-      return [`${f.item.key} links: ${lines.length}`, ...lines].join('\n');
-    }
+    case 'parts':
+      return partsText(f.item.key, await relatedOf(ctx, p, f, PARTS_MAX));
+    case 'links':
+      return linksText(f.item.key, await relatedOf(ctx, p, f, 0));
     case 'diff': {
       const c = await cardOf(ctx, p, f);
       if (!c.proposal) throw badRequest(`${f.item.key} is not a proposal; only a proposal has a diff`);
@@ -153,7 +158,9 @@ export async function itemOutline(ctx: AppContext, p: Principal, key: string): P
     ...(c.unreadable ?? []).map((u) => `held: ${u}`),
     `link: ${itemLink(ctx, await workspaceSlug(ctx, f.item.workspaceId), c.key)}`,
     ...(c.hasBody ? [`body: ${n(body.length)} chars${hs.length ? '' : ', no headings'}`, ...hs] : []),
-    `parts: ${c.key}#notes ${c.counts.notes}, #history ${c.counts.events}, #links ${c.counts.links}, #files ${c.counts.files}${c.forecast ? ', #forecast' : ''}`,
+    ...(c.related.chain.length ? [`parents: ${c.related.chain.map((x) => x.key).join(' > ')}`] : []),
+    ...(c.related.partsTotal ? [`parts: ${c.related.partsTotal}, ${c.related.partsDone} done (${c.key}#parts)`] : []),
+    `reads: ${c.key}#parts ${c.related.partsTotal}, #notes ${c.counts.notes}, #history ${c.counts.events}, #links ${c.counts.links}, #files ${c.counts.files}${c.forecast ? ', #forecast' : ''}`,
   ].join('\n');
 }
 

@@ -50,6 +50,8 @@ export interface FindQuery {
   readonly labelSet?: Readonly<Record<string, boolean>>;
   /** A parent's key, or `none` for items that are part of nothing. */
   readonly parent?: string;
+  /** An item's key: the item and every item below it, at any depth (VAN-5011). */
+  readonly under?: string;
   /** Links the item makes: of a relation, to a target in the form the hub keeps it, when one is named. */
   readonly links?: readonly { readonly rel: LinkRel; readonly target?: string }[];
   /** Items with proof (parts, or links named as proof), or with none. */
@@ -119,6 +121,10 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
   else if (q.parent) {
     const parent = await findItem(ctx, p, q.parent, reach);
     add((n) => `i.parent_id = $${n}`, parent.item.id);
+  }
+  if (q.under) {
+    const top = await findItem(ctx, p, q.under, reach);
+    add((n) => `i.id in (with recursive t(id) as (select $${n}::text union select c.id from items c join t on c.parent_id = t.id) select id from t)`, top.item.id);
   }
   for (const l of q.links ?? []) {
     params.push(l.rel);

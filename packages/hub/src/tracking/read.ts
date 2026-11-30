@@ -31,6 +31,7 @@ import { cardForecast, type Outlook } from '../forecast/read.ts';
 import { forecastOf } from '../forecast/plan.ts';
 import { isInsight } from '../insights/insight.ts';
 import { unreadableLines } from './tickets.ts';
+import { relatedOf, type Related } from './related.ts';
 
 export interface Card {
   readonly key: string;
@@ -88,6 +89,8 @@ export interface Card {
   readonly outlook?: Outlook;
   /** The outside tickets it waits on or is proven by that their connector cannot read, one line each; such a wait stays held. */
   readonly unreadable?: readonly string[];
+  /** Its parent chain, a page of its parts, and its links both ways (VAN-5011). */
+  readonly related: Related;
 }
 
 /** A worked item's proof in one line: its pieces by state, and the age of the newest. */
@@ -125,7 +128,8 @@ async function claimOf(ctx: AppContext, c: NonNullable<ItemState['claim']>): Pro
   return { claim: `${by} until ${clockOf(c.until)}, run ${c.run.replace(/^(user|agent):/, '').slice(0, 8)}`, working: { by, until: c.until } };
 }
 
-export async function cardOf(ctx: AppContext, p: Principal, f: Found): Promise<Card> {
+/** One item's card; `parts` caps the parts it lists, a page by default. */
+export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: number = PART_PAGE): Promise<Card> {
   const { item, kind } = f;
   const def = kind.definition;
   const who = await people(ctx, [item.askerId, ...item.holders, ...item.watchers]);
@@ -137,6 +141,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found): Promise<C
   const scope = item.scope ?? (await maybe<{ scope: string | null }>(ctx.db, 'select scope from workspaces where id = $1', [item.workspaceId]))?.scope ?? null;
   const forecast = await cardForecast(ctx, p, item, def);
   const unreadable = await unreadableLines(ctx.db, item);
+  const related = await relatedOf(ctx, p, f, parts);
   return {
     key: item.key,
     kind: kind.prefix,
@@ -173,6 +178,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found): Promise<C
     ...withDue(dueOf(rootOf(def), item.labels, item.class, dayOf(), ctx.config.DUE_SOON_DAYS)),
     ...(isRisk(def) && exposureText(item.labels) ? { exposure: exposureText(item.labels)! } : {}),
     ...(isProposal(def) ? { proposal: await proposalView(ctx, p, item, await bodyOf(ctx, item)) } : {}),
+    related,
   };
 }
 

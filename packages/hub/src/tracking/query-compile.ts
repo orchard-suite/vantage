@@ -94,6 +94,8 @@ async function clauseQuery(ctx: AppContext, p: Principal, reach: Reach, c: Claus
     }
     case 'parent':
       return { parent: v === 'none' ? 'none' : v.toUpperCase() };
+    case 'under':
+      return { under: v.toUpperCase() };
     case 'link': {
       const at = v.indexOf('=');
       const rel = (at < 0 ? v : v.slice(0, at)) as LinkRel;

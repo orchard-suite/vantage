@@ -25,7 +25,9 @@ import { findItem } from '../tracking/access.ts';
 import { membersOf, openMoves } from '../tracking/gate.ts';
 import { barredApprovals, evidenceRows } from './work-evidence.ts';
 import { flowHref } from './flow-page.ts';
-import { bodyOf, cardOf, filesOf, find, history, linksOf, notes } from '../tracking/read.ts';
+import { bodyOf, cardOf, filesOf, find, history, notes } from '../tracking/read.ts';
+import { relatedOf } from '../tracking/related.ts';
+import { planBody } from './item-tree.ts';
 import { classOf, kindByPrefix, type KindRow } from '../tracking/kinds.ts';
 import { isRequest } from '../tracking/risk.ts';
 import { requestBody, REQUEST_SCRIPT } from './request-page.ts';
@@ -221,9 +223,10 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const ws = await maybe<{ slug: string }>(ctx.db, 'select slug from workspaces where id = $1', [f.item.workspaceId]);
     // An item is read from the workspace that holds its kind; an old or hand-made link is sent there.
     if (ws && ws.slug !== c.req.param('workspace')) return c.redirect(itemUrl(ws.slug, f.item.key));
-    const card = await cardOf(ctx, p, f);
+    // The page lists every part the reader may see, up to the most one page draws.
+    const card = await cardOf(ctx, p, f, ITEM_PAGE_PARTS);
     const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
-    const [n, h, links, files, body] = await Promise.all([notes(ctx, f), history(ctx, f), linksOf(ctx, f), filesOf(ctx, f), bodyOf(ctx, f.item)]);
+    const [n, h, files, body] = await Promise.all([notes(ctx, f), history(ctx, f), filesOf(ctx, f), bodyOf(ctx, f.item)]);
     // The lifecycle is drawn in the kind's own file, or in the file of the kind it builds on.
     const drawn = f.kind.definition.drawnIn;
     const drawer = drawn.kind ? await maybe<{ document_id: string }>(ctx.db, 'select document_id from item_kinds where org_id = $1 and prefix = $2', [p.orgId, drawn.kind]) : undefined;
@@ -235,7 +238,7 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const csrf = c.get('csrf');
     const lifecycleUrl = drawn.shipped || !lifecycleDoc ? undefined : `/w/${encodeURIComponent(lifecycleDoc.ws)}/${encodeURIComponent(lifecycleDoc.slug)}#${encodeURIComponent(drawn.view)}`;
     const noteLines = n.lines.map((l) => l.replace(/^### /, '**').replace(/\n\n/, '**\n\n'));
-    const keys = await linksFor(ctx, p, [...keysOf(body, ...noteLines), ...keysIn(...links, ...h.lines, card.parent ?? '', ...Object.values(card.labels).map(String), ...(card.outlook?.waits.map((w) => w.key) ?? []))]);
+    const keys = await linksFor(ctx, p, [...keysOf(body, ...noteLines), ...keysIn(...h.lines, card.parent ?? '', ...Object.values(card.labels).map(String), ...(card.outlook?.waits.map((w) => w.key) ?? []))]);
     const html = itemBody(workspace, workspace ? spaceName(workspace, p.userId) : '', {
       card,
       keys,
@@ -243,7 +246,6 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
       moves: openMoves(f.kind.definition, f.item, f.caller, members),
       notes: noteLines,
       history: h.lines,
-      links,
       files,
       author: f.caller.role === 'author',
       held: f.item.holders.includes(p.userId),
@@ -255,11 +257,35 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
       evidence: evidenceRows(f.item.links),
       barred: barredApprovals(f.kind.definition, f.item, f.caller, members),
       flowUrl: ws ? flowHref(ws.slug, f.kind.prefix) : undefined,
+      partKinds: f.kind.definition.parts,
     });
     // The Inbox's pane asks for the item alone.
     if (c.req.query('pane')) return c.html(`<div class="pane">${html}</div>`);
     return c.html(appPage({ title: `${card.key} ${card.title}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: workspace ? { kind: 'workspace', slug: workspace.slug } : { kind: 'home' }, agents, body: html }, WORK_SCRIPT));
   });
 
+  // An item's plan (VAN-5011): the roadmap surface over the item and every item below it.
+  app.get('/w/:workspace/work/:key/plan', async (c) => {
+    const p = c.get('principal');
+    if (!p) throw unauthorized();
+    const f = await findItem(ctx, p, c.req.param('key'));
+    const ws = await maybe<{ slug: string }>(ctx.db, 'select slug from workspaces where id = $1', [f.item.workspaceId]);
+    if (ws && ws.slug !== c.req.param('workspace')) return c.redirect(`${itemUrl(ws.slug, f.item.key)}/plan`);
+    const workspace = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === f.item.workspaceId);
+    if (!workspace) throw new HttpError(404, `no item ${f.item.key} that you may see`);
+    const related = await relatedOf(ctx, p, f, 0);
+    const asked = c.req.query('look') ?? '';
+    const look: RoadmapLook = (ROADMAP_LOOKS as readonly string[]).includes(asked) ? (asked as RoadmapLook) : 'path';
+    const workspaces = await memberWorkspaces(ctx.db, p);
+    const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);
+    const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
+    const csrf = c.get('csrf');
+    const body = planBody(workspace, spaceName(workspace, p.userId), f.kind.prefix, f.item.key, f.item.title, related, look);
+    return c.html(appPage({ title: `${f.item.key} plan`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'workspace', slug: workspace.slug }, agents, body }, ROADMAP_LOADER));
+  });
+
   return app;
 }
+
+/** The most parts an item's page lists; past it the page names the read for the rest. */
+const ITEM_PAGE_PARTS = 200;

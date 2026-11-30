@@ -1,0 +1,240 @@
+/**
+ * An item's place among the others, read once for its page and its card
+ * (VAN-5011): its parts in any workspace, its parent chain to the top, and
+ * its links in both directions, grouped by relation. A thing the reader may
+ * not open is counted, never named. Every entry carries the address of its
+ * page, so a person and an agent follow the same links.
+ */
+import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
+import { accessibleWorkspaces } from '../authz.ts';
+import { reachOf, visibleWhere, type Found, type Reach } from './access.ts';
+import { stateOf, type KindDef } from './kinds.ts';
+import { ownerKey, ownerLabels } from './owner.ts';
+import { forecastOf } from '../forecast/plan.ts';
+import { documentLink, itemLink, recordLink } from '../text/links.ts';
+import { commitText, isCarrierTarget, isCommitTarget, isReleaseTarget, isVerifiedTarget, parseCommitTarget } from './commit-target.ts';
+import { linkText } from './links.ts';
+import type { ItemState, LinkRel } from './state.ts';
+
+/** How far up a parent chain is followed; a deeper one is cut at the top. */
+const CHAIN_MAX = 12;
+
+/** One part as its parent's page and card list it. */
+export interface PartRow {
+  readonly key: string;
+  readonly title: string;
+  readonly url: string;
+  readonly workspace: string;
+  readonly stateText: string;
+  readonly class: ItemState['class'];
+  readonly owner: string | null;
+  readonly forecast?: { readonly p50: string; readonly p85: string };
+  /** The open part with the latest 85% date: the one its parent finishes with. */
+  readonly setsDate?: true;
+}
+
+/** A thing a link names, in the words people use, with its page when it has one. */
+export interface LinkTarget {
+  readonly text: string;
+  readonly url?: string;
+  readonly title?: string;
+}
+
+/** The links of one relation, in one direction. */
+export interface LinkGroup {
+  readonly label: string;
+  readonly targets: readonly LinkTarget[];
+}
+
+export interface Related {
+  readonly workspace: string;
+  /** From the top down to the item's own parent; the reader sees each one. */
+  readonly chain: readonly { readonly key: string; readonly title: string; readonly url: string; readonly workspace: string }[];
+  readonly parts: readonly PartRow[];
+  /** Every part the reader may see, past the page. */
+  readonly partsTotal: number;
+  readonly partsDone: number;
+  /** Parts the reader may not see. */
+  readonly partsHidden: number;
+  readonly links: readonly LinkGroup[];
+  /** Links whose other end the reader may not see. */
+  readonly linksHidden: number;
+}
+
+/** A relation's name, read from this item outward and from the other item in. Part-of is the chain and the parts, never a link here. */
+const OUT: Partial<Record<LinkRel, string>> = {
+  'waits-on': 'Waits on',
+  relates: 'Relates to',
+  duplicates: 'Duplicates',
+  toward: 'Toward',
+  'came-from': 'Came from',
+  threatens: 'Threatens',
+  became: 'Became',
+  decision: 'Decisions',
+  box: 'Boxes',
+  view: 'Views',
+  adds: 'Adds',
+  changes: 'Changes',
+  retires: 'Retires',
+  proof: 'Proof',
+};
+const IN: Partial<Record<LinkRel, string>> = {
+  'waits-on': 'Blocks',
+  relates: 'Relates to',
+  duplicates: 'Duplicated by',
+  toward: 'Worked toward by',
+  'came-from': 'Led to',
+  threatens: 'Threatened by',
+  became: 'Came of',
+  proof: 'Proves',
+};
+/** The order groups read in: what holds it, what it holds, then what it is about and what proves it. */
+const ORDER = ['Waits on', 'Blocks', 'Relates to', 'Duplicates', 'Duplicated by', 'Toward', 'Worked toward by', 'Came from', 'Led to', 'Threatens', 'Threatened by', 'Became', 'Came of', 'Decisions', 'Boxes', 'Views', 'Adds', 'Changes', 'Retires', 'Proof', 'Proves'];
+
+interface ItemRow {
+  readonly id: string;
+  readonly key: string;
+  readonly title: string;
+  readonly state: string;
+  readonly class: ItemState['class'];
+  readonly workspace: string;
+  readonly definition: KindDef;
+  readonly owner_kind: 'user' | 'team' | null;
+  readonly owner_id: string | null;
+}
+
+const ITEM_COLUMNS = `i.id, i.key, i.title, i.state, i.class, w.slug as workspace, k.definition, i.owner_kind, i.owner_id`;
+const ITEM_FROM = 'items i join workspaces w on w.id = i.workspace_id join item_kinds k on k.id = i.kind_id';
+
+/** The items among these ids the reader may see. */
+async function seenItems(ctx: AppContext, reach: Reach, orgId: string, ids: readonly string[]): Promise<Map<string, ItemRow>> {
+  if (!ids.length) return new Map();
+  const vis = visibleWhere(reach, 3);
+  const rows = await ctx.dbRead.query<ItemRow>(`select ${ITEM_COLUMNS} from ${ITEM_FROM} where i.org_id = $1 and i.id = any($2::text[]) and ${vis.sql}`, [orgId, [...ids], ...vis.params]);
+  return new Map(rows.map((r) => [r.id, r]));
+}
+
+/** The chain of parents above an item, top first, stopping below the first one the reader may not see. */
+async function chainOf(ctx: AppContext, reach: Reach, item: ItemState): Promise<Related['chain']> {
+  const up = await ctx.dbRead.query<{ id: string; depth: number }>(
+    `with recursive up(id, depth) as (select parent_id, 1 from items where id = $1 and parent_id is not null
+       union all select i.parent_id, up.depth + 1 from items i join up on i.id = up.id where i.parent_id is not null and up.depth < ${CHAIN_MAX})
+     select id, depth from up order by depth`,
+    [item.id],
+  );
+  const seen = await seenItems(ctx, reach, item.orgId, up.map((u) => u.id));
+  const chain: Related['chain'][number][] = [];
+  for (const u of up) {
+    const r = seen.get(u.id);
+    if (!r) break;
+    chain.push({ key: r.key, title: r.title, url: itemLink(ctx, r.workspace, r.key), workspace: r.workspace });
+  }
+  return chain.reverse();
+}
+
+/** What the other end of each link is, for this reader: an item, a record, a box or view, or a commit. */
+async function targetsOf(ctx: AppContext, p: Principal, reach: Reach, links: readonly { rel: LinkRel; target: string }[]): Promise<{ targets: (LinkTarget | undefined)[]; hidden: number }> {
+  const itemIds = links.filter((l) => !l.target.includes(':') && !l.target.includes('#') && l.rel !== 'decision').map((l) => l.target);
+  const items = await seenItems(ctx, reach, p.orgId, itemIds);
+  const open = new Map((await accessibleWorkspaces(ctx.db, p)).map((w) => [w.id, w.slug]));
+  const recIds = links.filter((l) => l.rel === 'decision' || l.target.startsWith('record:')).map((l) => l.target.replace(/^record:/, ''));
+  const records = recIds.length ? await ctx.dbRead.query<{ id: string; prefix: string; number: number; title: string; workspace_id: string }>('select d.id, g.prefix, d.number, d.title, g.workspace_id from decisions d join decision_registries g on g.id = d.registry_id where d.id = any($1::text[])', [recIds]) : [];
+  const recById = new Map(records.map((r) => [r.id, r]));
+  const docIds = links.filter((l) => l.target.includes('#') && !l.target.includes(':')).map((l) => l.target.split('#')[0]!);
+  const docs = docIds.length ? await ctx.dbRead.query<{ id: string; slug: string; workspace_id: string }>('select id, slug, workspace_id from documents where id = any($1::text[])', [docIds]) : [];
+  const docById = new Map(docs.map((d) => [d.id, d]));
+  let hidden = 0;
+  const targets = await Promise.all(
+    links.map(async (l): Promise<LinkTarget | undefined> => {
+      const t = l.target;
+      if (isCommitTarget(t)) {
+        const c = parseCommitTarget(t);
+        return { text: commitText(t), ...(c ? { url: `https://${c.repository}/commit/${c.sha}` } : {}) };
+      }
+      const rec = recById.get(t.replace(/^record:/, ''));
+      if (rec) {
+        const slug = open.get(rec.workspace_id);
+        const ref = `${rec.prefix}-${String(rec.number).padStart(4, '0')}`;
+        if (!slug) return void hidden++;
+        return { text: ref, url: recordLink(ctx, slug, ref), title: rec.title };
+      }
+      const it = items.get(t);
+      if (it) return { text: it.key, url: itemLink(ctx, it.workspace, it.key), title: it.title };
+      const [docId, id] = t.split('#');
+      const doc = docId ? docById.get(docId) : undefined;
+      if (doc && id && !t.includes(':')) {
+        const slug = open.get(doc.workspace_id);
+        if (!slug) return void hidden++;
+        return { text: `${slug}/${doc.slug}#${id}`, url: `${documentLink(ctx, slug, doc.slug)}#${encodeURIComponent(id)}` };
+      }
+      if (!t.includes(':') && !t.includes('#')) return void hidden++;
+      // A ticket, an incident: named in the hub's words, with no page of its own here.
+      return { text: await linkText(ctx, l.rel, t) };
+    }),
+  );
+  return { targets, hidden };
+}
+
+function grouped(entries: readonly { label: string; target: LinkTarget }[]): LinkGroup[] {
+  const by = new Map<string, LinkTarget[]>();
+  for (const e of entries) {
+    const list = by.get(e.label) ?? [];
+    if (!list.some((x) => x.text === e.target.text)) list.push(e.target);
+    by.set(e.label, list);
+  }
+  return ORDER.filter((l) => by.has(l)).map((label) => ({ label, targets: by.get(label)! }));
+}
+
+/** An item's parts, parent chain, and links both ways, as this reader may see them; `limit` caps the parts listed. */
+export async function relatedOf(ctx: AppContext, p: Principal, f: Found, limit: number): Promise<Related> {
+  const { item } = f;
+  const reach = await reachOf(ctx, p);
+  const vis = visibleWhere(reach, 3);
+  const [ws, chain, all, partRows, incoming] = await Promise.all([
+    ctx.dbRead.query<{ slug: string }>('select slug from workspaces where id = $1', [item.workspaceId]),
+    chainOf(ctx, reach, item),
+    ctx.dbRead.query<{ n: number }>('select count(*)::int as n from items where parent_id = $1', [item.id]),
+    ctx.dbRead.query<ItemRow>(`select ${ITEM_COLUMNS} from ${ITEM_FROM} where i.org_id = $1 and i.parent_id = $2 and ${vis.sql} order by i.key`, [item.orgId, item.id, ...vis.params]),
+    ctx.dbRead.query<{ rel: LinkRel; item_id: string }>("select rel, item_id from item_links where target = $1 and rel <> 'part-of'", [item.id]),
+  ]);
+  const fc = await forecastOf(ctx.db, item.orgId);
+  const owners = await ownerLabels(ctx.dbRead, partRows.map((r) => (r.owner_kind && r.owner_id ? { kind: r.owner_kind, id: r.owner_id } : null)));
+  const rows: PartRow[] = partRows.map((r) => {
+    const x = fc.items[r.id];
+    return {
+      key: r.key,
+      title: r.title,
+      url: itemLink(ctx, r.workspace, r.key),
+      workspace: r.workspace,
+      stateText: stateOf(r.definition, r.state)?.text ?? r.state,
+      class: r.class,
+      owner: r.owner_kind && r.owner_id ? (owners.get(ownerKey({ kind: r.owner_kind, id: r.owner_id })) ?? 'a person') : null,
+      ...(x ? { forecast: { p50: x.p50, p85: x.p85 } } : {}),
+    };
+  });
+  // The part the parent finishes with: the open one whose 85% date is last.
+  const open = rows.filter((r) => r.forecast && (r.class === 'not-started' || r.class === 'in-progress'));
+  const last = open.reduce<PartRow | undefined>((a, b) => (!a || b.forecast!.p85 > a.forecast!.p85 || (b.forecast!.p85 === a.forecast!.p85 && b.forecast!.p50 > a.forecast!.p50) ? b : a), undefined);
+  const parts = rows.map((r) => (r === last ? { ...r, setsDate: true as const } : r));
+  const outgoing = item.links.filter((l) => OUT[l.rel] && !isReleaseTarget(l.target) && !isCarrierTarget(l.target) && !isVerifiedTarget(l.target));
+  const fromItems = await seenItems(ctx, reach, item.orgId, incoming.map((l) => l.item_id));
+  const out = await targetsOf(ctx, p, reach, outgoing);
+  const entries = [
+    ...outgoing.flatMap((l, i) => (out.targets[i] ? [{ label: OUT[l.rel]!, target: out.targets[i]! }] : [])),
+    ...incoming.flatMap((l) => {
+      const r = fromItems.get(l.item_id);
+      return r && IN[l.rel] ? [{ label: IN[l.rel]!, target: { text: r.key, url: itemLink(ctx, r.workspace, r.key), title: r.title } }] : [];
+    }),
+  ];
+  return {
+    workspace: ws[0]?.slug ?? '',
+    chain,
+    parts: parts.slice(0, limit),
+    partsTotal: rows.length,
+    partsDone: rows.filter((r) => r.class === 'done').length,
+    partsHidden: (all[0]?.n ?? 0) - rows.length,
+    links: grouped(entries),
+    linksHidden: out.hidden + incoming.filter((l) => IN[l.rel] && !fromItems.has(l.item_id)).length,
+  };
+}

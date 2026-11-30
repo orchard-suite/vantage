@@ -1,0 +1,70 @@
+/**
+ * An item's place among the others on its page (VAN-5011): the parent
+ * chain in the breadcrumb, its Parts with a bar of done of total, its
+ * Links both ways, and its plan, the roadmap surface over `under: <key>`.
+ * Every row is a link; every change is the same link verb the API and the
+ * agents call.
+ */
+import type { AccessibleWorkspace } from '../authz.ts';
+import type { LinkTarget, PartRow, Related } from '../tracking/related.ts';
+import { escapeHtml } from './html.ts';
+import { ico } from './icons.ts';
+import { tabHref } from './work-page.ts';
+import { roadmapMount } from './work-views.ts';
+import type { RoadmapLook } from '@vantage/model';
+
+/** Where an item's plan opens. */
+export const planHref = (ws: string, key: string): string => `/w/${encodeURIComponent(ws)}/work/${encodeURIComponent(key)}/plan`;
+
+const a = (url: string, text: string, title?: string): string => `<a href="${escapeHtml(url)}"${title ? ` title="${escapeHtml(title)}"` : ''}>${escapeHtml(text)}</a>`;
+
+/** The breadcrumb: the workspace, the kind, each parent from the top, then this item, and a last crumb when the page is one of the item's own. */
+export function itemCrumbs(ws: AccessibleWorkspace, wsName: string, kind: string, key: string, r: Related, here?: { readonly url: string; readonly text: string }): string {
+  const sep = ico('right', 12);
+  const parents = r.chain.map((c) => a(c.url, c.key, c.title));
+  const self = here ? a(here.url, key) : `<span aria-current="page">${escapeHtml(key)}</span>`;
+  const tail = here ? `${sep}<span aria-current="page">${escapeHtml(here.text)}</span>` : '';
+  return `<nav class="crumbs" aria-label="Breadcrumb">${a(`/w/${encodeURIComponent(ws.slug)}`, wsName)}${sep}${a(tabHref(ws, kind), `${kind} work`)}${parents.map((p) => `${sep}${p}`).join('')}${sep}${self}${tail}</nav>`;
+}
+
+function partRow(x: PartRow, home: string, parent: string, author: boolean): string {
+  const when = x.forecast ? `85% by ${x.forecast.p85}` : x.class === 'done' ? 'Done' : 'No forecast';
+  const detach = author ? `<button class="btn ghost sm" type="button" data-work="/api/v1/items/${escapeHtml(encodeURIComponent(x.key))}/links" data-body="${escapeHtml(JSON.stringify({ rel: 'part-of', target: parent, remove: true }))}" title="Detach ${escapeHtml(x.key)} from ${escapeHtml(parent)}">Detach</button>` : '';
+  return `<li class="${x.class}"><span class="dot" aria-hidden="true"></span><a class="k" href="${escapeHtml(x.url)}">${escapeHtml(x.key)}</a><span class="t">${escapeHtml(x.title)}</span><span class="m">${escapeHtml(x.stateText)}</span><span class="m">${escapeHtml(x.owner ?? 'No owner')}</span><span class="m${x.setsDate ? ' sets' : ''}"${x.setsDate ? ' title="The last part to finish: it sets the date"' : ''}>${escapeHtml(when)}${x.setsDate ? ' · sets the date' : ''}</span>${x.workspace !== home ? `<span class="pill">${escapeHtml(x.workspace)}</span>` : ''}${detach}</li>`;
+}
+
+/** The Parts section: a bar of done of total, a row per part, and for a person who writes it, a field to add one. */
+export function partsSection(key: string, r: Related, author: boolean, partKinds: readonly string[]): string {
+  if (!r.partsTotal && !r.partsHidden && !(author && partKinds.length)) return '';
+  const bar = r.partsTotal ? `<div class="item-progress"><progress max="${r.partsTotal}" value="${r.partsDone}" aria-label="${r.partsDone} of ${r.partsTotal} parts done"></progress><span>${r.partsDone} of ${r.partsTotal} done</span></div>` : '';
+  const rows = r.parts.length ? `<ul class="item-parts">${r.parts.map((x) => partRow(x, r.workspace, key, author)).join('')}</ul>` : '<p class="none">No parts yet.</p>';
+  const more = r.partsTotal > r.parts.length ? `<p class="none">${r.partsTotal - r.parts.length} more; <code>vantage_read ${escapeHtml(key)}#parts</code> lists them all.</p>` : '';
+  const hidden = r.partsHidden ? `<p class="none">${r.partsHidden} more you may not see.</p>` : '';
+  const add = author && partKinds.length ? `<form class="work-part" data-parent="${escapeHtml(key)}"><label class="sr-only" for="work-part">Add a part by key</label><input class="field" id="work-part" name="part" maxlength="40" placeholder="Add a part: ${escapeHtml(partKinds[0]!)}-12" pattern="[A-Za-z][A-Za-z0-9]{1,11}-[0-9]{1,9}" required><button class="btn sm">Add part</button></form>` : '';
+  return `<section class="item-sec" id="parts" aria-labelledby="w-parts"><h2 id="w-parts">Parts</h2>${bar}${rows}${more}${hidden}${add}</section>`;
+}
+
+const targetHtml = (t: LinkTarget): string => `<li>${t.url ? a(t.url, t.text) : escapeHtml(t.text)}${t.title ? ` <span class="t">${escapeHtml(t.title)}</span>` : ''}</li>`;
+
+/** The Links section: each relation in both directions, every target a link. */
+export function linksSection(r: Related): string {
+  const groups = r.links.map((g) => `<div><h3>${escapeHtml(g.label)}</h3><ul>${g.targets.map(targetHtml).join('')}</ul></div>`).join('');
+  const hidden = r.linksHidden ? `<p class="none">${r.linksHidden} more you may not see.</p>` : '';
+  return `<section class="item-sec" id="links" aria-labelledby="w-links"><h2 id="w-links">Links</h2>${groups ? `<div class="item-links">${groups}</div>` : '<p class="none">No links.</p>'}${hidden}</section>`;
+}
+
+/** Which part the forecast ends with, as a sentence for the When section. */
+export function setsDateHtml(r: Related): string {
+  const last = r.parts.find((x) => x.setsDate);
+  return last ? ` ${a(last.url, last.key, last.title)}, ${escapeHtml(last.title.replace(/[.\s]+$/, ''))}, is the last to finish and sets the date.` : '';
+}
+
+/** The plan around an item: the roadmap surface over the item and every item below it, with the way back to the item and up to its parent's plan. */
+export function planBody(ws: AccessibleWorkspace, wsName: string, kind: string, key: string, title: string, r: Related, look: RoadmapLook): string {
+  const self = `/w/${encodeURIComponent(ws.slug)}/work/${encodeURIComponent(key)}`;
+  const parent = r.chain[r.chain.length - 1];
+  const up = parent ? `<a class="btn ghost sm" href="${escapeHtml(planHref(parent.workspace, parent.key))}">Up to ${escapeHtml(parent.key)}'s plan</a>` : '';
+  const head = `<header class="dec-head">${itemCrumbs(ws, wsName, kind, key, r, { url: self, text: 'Plan' })}<span class="ref">${escapeHtml(key)} · plan</span><h1>${escapeHtml(title)}</h1><div class="ws-meta"><a class="btn ghost sm" href="${escapeHtml(self)}">Back to ${escapeHtml(key)}</a>${up}<span>${escapeHtml(key)} and every part below it, at any depth. A card opens its page.</span></div></header>`;
+  const mount = roadmapMount(ws, { prefix: '', name: `${key} ${title}` }, look, { query: `under: ${key}`, title: `${key} ${title}` }, undefined, false);
+  return `<div class="dec-page">${head}${mount}</div>`;
+}
