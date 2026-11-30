@@ -934,7 +934,7 @@ the systems they decide about (VAN-3001).
   the category (a record's number or one it held before it moved), under
   a per-registry lock. No number is handed out twice, except one freed by
   a discard (VAN-3023). A title; a status (Proposed,
-  Accepted, Deprecated, Superseded) with supersedes and superseded-by
+  Accepted, Declined, Deprecated, Superseded) with supersedes and superseded-by
   links; the decision date, Last updated (today in the hub's `TIME_ZONE`
   when a write leaves it out), and the decision makers by name;
   Context, Decision, Consequences, and Alternatives considered (each with
@@ -950,6 +950,18 @@ the systems they decide about (VAN-3001).
   the old record names no successor; a link once set never changes. Every write
   keeps the whole record as a revision (`decision_revisions`) and an audit
   entry, shown in the workspace's activity.
+- **Ruling (VAN-3069).** A proposed record waits on its decision makers:
+  each name in `deciders` that is a person on the hub, by email or by the
+  name the hub shows for them, ignoring case. When no name is a person, it
+  waits on its registry's workspace owner, or the org's admins when the
+  workspace has none. One of them accepts it, or declines it with a note,
+  in one act: `POST /decisions/:ref/rule` (`accept: true`, or `decline`),
+  or the buttons on the record's page. An agent never rules. A declined
+  record keeps its body and number, its note is its revision's message,
+  and it sets no line; it may be proposed again. A proposed successor
+  supersedes nothing until it is accepted: accepting it marks the old
+  record Superseded by it, and declining it leaves the old record as it
+  was. Rulings count in `vantage.decision.rulings` by outcome.
 - **Discard.** A record's writer may take it back while nothing points to
   it (VAN-3023): no citation in a document or another record, no record
   that names it in Related or a supersede link, no item link, no alias,
@@ -1386,12 +1398,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   person of the hub, in the scope it names; one source and id files once
   (VAN-3029).
 - **My work.** A person's own page at `/work`, in the sidebar of every
-  page: what waits on them (a review, a question for the owner, a move a
-  role of theirs names, less an approval of their own ask and a review of
-  their own work), their agents' live runs, what they own and is not
+  page: what waits on them (a proposed record they rule on, VAN-3069,
+  naming what it amends or supersedes; a review, a question for the
+  owner, a move a role of theirs names, less an approval of their own ask
+  and a review of their own work), their agents' live runs, what they own and is not
   done, what of theirs (owned, held, or watched) is overdue or due soon,
   what they watch, and the notices the hub sent them. An agent reads the
-  same as `vantage_outline @me`, and HTTP as `GET /items?list=mine`; the
+  same as `vantage_outline @me`, and HTTP as `GET /items?list=mine`
+  (the records under `waiting.records`); the
   lists also filter by `watcher`, `working` (live runs of a person's
   agents), and `open`. The Work tab filters by owner, holder, scope,
   label, and due, and a person who writes the workspace selects many

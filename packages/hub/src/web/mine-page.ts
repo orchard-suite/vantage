@@ -1,6 +1,6 @@
 /**
  * A person's own work page at /work, linked from the sidebar on every page:
- * what waits on them, what their agents work now, what they own, what of
+ * what waits on them (items and proposed records), what their agents work now, what they own, what of
  * theirs is overdue or due soon, what they watch, and the notices the hub
  * sent them. Every row opens the item in its own workspace.
  */
@@ -12,6 +12,7 @@ import { ico } from './icons.ts';
 import { plural, when } from './library.ts';
 import { duePill, itemUrl } from './work-views.ts';
 import { clockOf } from '../day.ts';
+import { changesOf, type WaitingRecord } from '../decisions/rule.ts';
 
 const PILL: Record<Row['class'], string> = { 'not-started': '', 'in-progress': 'warn', done: 'ok', parked: '' };
 
@@ -20,10 +21,17 @@ function row(r: Row, why?: readonly string[]): string {
   return `<a class="dec-row${r.due?.overdue ? ' overdue' : ''}" href="${escapeHtml(itemUrl(r.workspace, r.key))}"><span class="ref">${escapeHtml(r.key)}</span><span class="t"><b>${escapeHtml(r.title)}</b><span>${escapeHtml(sub)}</span></span>${duePill(r)}<span class="pill ${PILL[r.class]}">${escapeHtml(r.state)}</span><time datetime="${escapeHtml(r.updated)}" title="Last changed">${escapeHtml(r.updated)}</time></a>`;
 }
 
-function section(id: string, title: string, blurb: string, l: MineList, none: string, why?: Readonly<Record<string, readonly string[]>>): string {
-  const more = l.total > l.rows.length ? `<p class="none-here">${l.total - l.rows.length} more.</p>` : '';
-  const body = l.rows.length ? `<div class="rows">${l.rows.map((r) => row(r, why?.[r.key])).join('')}</div>${more}` : `<p class="none-here">${none}</p>`;
-  return `<section class="lib mine-sec" aria-labelledby="${id}"><div class="lib-head"><h2 id="${id}">${title}</h2><span>${escapeHtml(blurb)}${l.total ? ` · ${l.total}` : ''}</span></div>${body}</section>`;
+function recordRow(r: WaitingRecord): string {
+  const sub = [`in ${r.workspace}`, ...(changesOf(r) ? [changesOf(r)] : []), 'waits for you to accept or decline it'].join(' · ');
+  return `<a class="dec-row" href="${escapeHtml(r.url)}"><span class="ref">${escapeHtml(r.ref)}</span><span class="t"><b>${escapeHtml(r.title)}</b><span>${escapeHtml(sub)}</span></span><span class="pill warn">Proposed</span><time datetime="${escapeHtml(r.updated)}" title="Last updated">${escapeHtml(r.updated)}</time></a>`;
+}
+
+function section(id: string, title: string, blurb: string, l: MineList, none: string, why?: Readonly<Record<string, readonly string[]>>, records?: Mine['waiting']['records']): string {
+  const total = l.total + (records?.total ?? 0);
+  const more = total > l.rows.length + (records?.rows.length ?? 0) ? `<p class="none-here">${total - l.rows.length - (records?.rows.length ?? 0)} more.</p>` : '';
+  const rows = [...(records?.rows ?? []).map(recordRow), ...l.rows.map((r) => row(r, why?.[r.key]))];
+  const body = rows.length ? `<div class="rows">${rows.join('')}</div>${more}` : `<p class="none-here">${none}</p>`;
+  return `<section class="lib mine-sec" aria-labelledby="${id}"><div class="lib-head"><h2 id="${id}">${title}</h2><span>${escapeHtml(blurb)}${total ? ` · ${total}` : ''}</span></div>${body}</section>`;
 }
 
 function notices(rows: readonly NotificationRow[], now: number): string {
@@ -37,7 +45,7 @@ export function mineBody(m: Mine, told: readonly NotificationRow[], now = Date.n
   const head = `<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a>${ico('right', 12)}<span aria-current="page">My work</span></nav><section class="hello"><h1>My work</h1><p>Your items across every workspace. An agent reads the same list with <code>vantage_outline @me</code>.</p></section>`;
   return [
     head,
-    section('mine-wait', 'Waits on you', 'reviews, questions, and moves a role of yours makes', m.waiting, 'Nothing waits on you.', m.waiting.why),
+    section('mine-wait', 'Waits on you', 'records to rule on, reviews, questions, and moves a role of yours makes', m.waiting, 'Nothing waits on you.', m.waiting.why, m.waiting.records),
     section('mine-run', 'Your agents work now', 'live runs under a claim', m.running, 'No agent of yours holds a claim now.'),
     section('mine-own', 'You own', 'not done', m.owned, 'You own no open item.'),
     section('mine-due', 'Overdue or due soon', 'of the items you own, hold, or watch', m.due, 'Nothing of yours is overdue or due soon.'),

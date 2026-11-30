@@ -73,7 +73,7 @@ export const BLUEPRINTS: readonly Blueprint[] = [
     group: GROUP,
     description: inventory('a decision record: what was decided, by whom, and its status.'),
     fields: {
-      status: { type: 'enum', title: 'Status', values: ['proposed', 'accepted', 'deprecated', 'superseded'] },
+      status: { type: 'enum', title: 'Status', values: ['proposed', 'accepted', 'declined', 'deprecated', 'superseded'] },
       category: { type: 'number', title: 'Category' },
       decided: { type: 'string', title: 'Decided', description: 'The day it was decided.' },
       deciders: { type: 'array', title: 'Decided by' },

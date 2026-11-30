@@ -20,7 +20,8 @@ import type { HomeUser, ShellResult } from './home.ts';
 import { listDecisions, listRegistries, present, recordUrl, requireDecision, searchDecisions } from '../decisions/read.ts';
 import { countDecisions, refOf } from '../decisions/repo.ts';
 import { STATUSES, type Registry } from '../decisions/types.ts';
-import { decisionBody, keysOf, recordMarkdown, type DecisionsTabModel } from './decisions-page.ts';
+import { mayRule } from '../decisions/rule.ts';
+import { decisionBody, RULE_SCRIPT, keysOf, recordMarkdown, type DecisionsTabModel } from './decisions-page.ts';
 import { linksFor } from '../text/links.ts';
 import { decisionCitations } from '../decisions/backlinks.ts';
 import { appPage } from './frame.ts';
@@ -193,13 +194,14 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     if (wsSlug !== c.req.param('workspace') || ref !== refOf(row)) return c.redirect(recordUrl(wsSlug, refOf(row)));
     const workspace = await requireWorkspace(ctx.db, p, wsSlug, 'viewer');
     const [d] = await present(ctx, p, [row]);
+    const ruling = await mayRule(ctx.dbRead, p, row);
     const links = await linksFor(ctx, p, keysOf(...recordMarkdown(d!)), row.registry_id);
     const workspaces = await memberWorkspaces(ctx.db, p);
     const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);
     const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
     const csrf = c.get('csrf');
     const user = await frameUser(p);
-    return c.html(appPage({ title: `${d!.ref} ${d!.title}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'workspace', slug: workspace.slug }, agents, body: decisionBody(d!, workspace, spaceName(workspace, p.userId), links, await decisionCitations(ctx, p, refOf(row))) }));
+    return c.html(appPage({ title: `${d!.ref} ${d!.title}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'workspace', slug: workspace.slug }, agents, body: decisionBody(d!, workspace, spaceName(workspace, p.userId), links, await decisionCitations(ctx, p, refOf(row)), ruling) }, ruling ? RULE_SCRIPT : ''));
   });
 
   app.route('/admin', adminRoutes(ctx, frameUser, agents));

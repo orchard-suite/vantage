@@ -79,11 +79,11 @@ function titleFromPath(path: string): string {
   return words ? words[0]!.toUpperCase() + words.slice(1) : 'Untitled';
 }
 
-const STATUS_WORDS: readonly { readonly test: RegExp; readonly status: DecisionStatus; readonly unmatched?: true }[] = [
+const STATUS_WORDS: readonly { readonly test: RegExp; readonly status: DecisionStatus }[] = [
   // "Superseded" and "replaced by" say this record was replaced; "supersedes" says it replaced another and stands.
   { test: /superseded|replaced by/, status: 'superseded' },
   { test: /deprecat|retired|obsolete/, status: 'deprecated' },
-  { test: /reject|declined|withdrawn/, status: 'deprecated', unmatched: true },
+  { test: /reject|declined|withdrawn/, status: 'declined' },
   { test: /accept|approved|adopted|decided|implemented|active|done/, status: 'accepted' },
   { test: /propos|draft|pending|review|open/, status: 'proposed' },
 ];
@@ -93,7 +93,7 @@ export function mapStatus(text: string): { status: DecisionStatus; note?: string
   const t = text.toLowerCase();
   const first = /[a-z]+/.exec(t)?.[0] ?? '';
   const hit = STATUS_WORDS.find((w) => w.test.test(first)) ?? STATUS_WORDS.find((w) => w.test.test(t));
-  if (hit) return hit.unmatched ? { status: hit.status, note: `status "${text.trim()}" has no match; kept as Deprecated` } : { status: hit.status };
+  if (hit) return { status: hit.status };
   return { status: 'proposed', note: text.trim() ? `status "${text.trim()}" has no match; kept as Proposed` : 'no status; kept as Proposed' };
 }
 

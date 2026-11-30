@@ -217,6 +217,11 @@ commit.
 - A real record is never deleted and its number is never reused, not
   even after a move. To retire a decision that was made, set its status
   to `deprecated`; to replace it, supersede it.
+- A proposed record waits on its decision makers in their own work
+  (`vantage_outline @me`, Waits on you). Only they accept it or decline
+  it, on its page; an agent never does. Tell your person it waits, with
+  its link. A proposed successor supersedes the old record only once it
+  is accepted.
 - Read a record before you change it, and change only what the decision
   changed.
 - Cite records as `SHOP-2001` in diagrams and pages: a box's `decisions:`

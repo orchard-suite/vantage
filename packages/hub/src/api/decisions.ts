@@ -16,12 +16,13 @@ import { decisionCitations } from '../decisions/backlinks.ts';
 import { moveDecision } from '../decisions/move.ts';
 import { discardDecision } from '../decisions/discard.ts';
 import { StatusSchema } from '../decisions/types.ts';
+import { ruleDecision } from '../decisions/rule.ts';
 
 const RECORD = 'title, category, status, decidedOn, updatedOn, deciders, context, decision, consequences, alternatives [{option, rejected}], related, position {line, binding, binds, locked, reach {below, facets, paths}, enforced_by, checked_by}, governs [{document, box | view}]';
 /** The fields a refine changes, sent flat beside minor and message; every one optional. */
 const PATCH_FIELDS: Record<string, string> = {
   title: 'optional',
-  status: 'optional: proposed, accepted, or deprecated; superseded only with supersededBy',
+  status: 'optional: proposed, accepted, declined, or deprecated; superseded only with supersededBy',
   decidedOn: 'optional: YYYY-MM-DD',
   updatedOn: 'optional: YYYY-MM-DD',
   deciders: 'optional: names',
@@ -62,7 +63,7 @@ export function decisionRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
   app.get('/registries/:prefix/decisions', async (c) => {
     const status = c.req.query('status');
     const parsed = status ? StatusSchema.safeParse(status) : undefined;
-    if (parsed && !parsed.success) throw badRequest('status is proposed, accepted, deprecated, or superseded');
+    if (parsed && !parsed.success) throw badRequest('status is proposed, accepted, declined, deprecated, or superseded');
     return c.json({ decisions: await listDecisions(ctx, principal(c), c.req.param('prefix'), { category: categoryParam(c.req.query('category')), status: parsed?.data, query: c.req.query('q') }) });
   });
 
@@ -87,6 +88,9 @@ export function decisionRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
 
   reg.add({ method: 'patch', path: '/decisions/:ref', summary: 'Refine a record in place; Last updated moves unless minor is true', tag: 'decisions', params: ['ref'], body: { ...PATCH_FIELDS, minor: 'optional: true for a date or wording fix; Last updated stays', message: 'optional: what changed, for the history' }, auth: 'author' });
   app.patch('/decisions/:ref', async (c) => c.json({ decision: await updateDecision(ctx, principal(c), c.req.param('ref'), await c.req.json()) }));
+
+  reg.add({ method: 'post', path: '/decisions/:ref/rule', summary: 'Accept a proposed record, or decline it with a note, in one act (VAN-3069). Only a person it waits on rules: a decision maker on the hub, else its workspace owner; an agent never does', tag: 'decisions', params: ['ref'], body: { accept: 'true to accept', note: 'optional with accept: for the history', decline: 'or: why it is declined' }, auth: 'viewer', responses: { '403': 'an agent, or a person it does not wait on', '409': 'the record is not proposed' } });
+  app.post('/decisions/:ref/rule', async (c) => c.json({ decision: await ruleDecision(ctx, principal(c), c.req.param('ref'), await c.req.json()) }));
 
   reg.add({ method: 'post', path: '/decisions/:ref/supersede', summary: 'Write a new record that supersedes this one; the old record keeps its body', tag: 'decisions', params: ['ref'], body: { record: RECORD }, auth: 'author', responses: { '201': 'created' } });
   app.post('/decisions/:ref/supersede', async (c) => c.json(await supersedeDecision(ctx, principal(c), c.req.param('ref'), await c.req.json()), 201));

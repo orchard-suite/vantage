@@ -6,11 +6,12 @@
 import { z } from 'zod';
 import { isRegistryPrefix } from '@vantage/model';
 
-export const STATUSES = ['proposed', 'accepted', 'deprecated', 'superseded'] as const;
+/** A declined record is a proposal its decision makers turned down (VAN-3069): it keeps its body and number and sets no line. */
+export const STATUSES = ['proposed', 'accepted', 'declined', 'deprecated', 'superseded'] as const;
 export type DecisionStatus = (typeof STATUSES)[number];
 export const StatusSchema = z.enum(STATUSES);
 
-export const STATUS_LABEL: Record<DecisionStatus, string> = { proposed: 'Proposed', accepted: 'Accepted', deprecated: 'Deprecated', superseded: 'Superseded' };
+export const STATUS_LABEL: Record<DecisionStatus, string> = { proposed: 'Proposed', accepted: 'Accepted', declined: 'Declined', deprecated: 'Deprecated', superseded: 'Superseded' };
 
 export const CategorySchema = z.object({ digit: z.number().int().min(0).max(9), name: z.string().trim().min(1).max(60) }).strict();
 export type Category = z.infer<typeof CategorySchema>;
@@ -173,7 +174,7 @@ export const DecisionPatchSchema = z
   .object({
     title: fields.title.optional(),
     /** superseded only with supersededBy, or on a record already marked so. */
-    status: z.enum(['proposed', 'accepted', 'deprecated', 'superseded']).optional(),
+    status: StatusSchema.optional(),
     decidedOn: Day.optional(),
     deciders: fields.deciders.min(1).optional(),
     context: Markdown.optional(),

@@ -38,13 +38,12 @@ describe('reading Markdown decision records', () => {
     expect(r.consequences).toBe('Good, because nothing is pasted.');
   });
 
-  test('a Nygard record reads its date line; an unknown status and missing makers are reported', () => {
+  test('a Nygard record reads its date line; a rejected one is declined, and missing makers are reported', () => {
     const r = parseRecord(file('0003-record-decisions.md'));
     expect(r.number).toBe(3);
     expect(r.title).toBe('Record architecture decisions');
     expect(r.decidedOn).toBe('2025-01-15');
-    expect(r.status).toBe('deprecated');
-    expect(r.notes.some((n) => n.includes('"Rejected"'))).toBe(true);
+    expect(r.status).toBe('declined');
     expect(r.notes).toContain('no decision makers found; name them on the record');
   });
 

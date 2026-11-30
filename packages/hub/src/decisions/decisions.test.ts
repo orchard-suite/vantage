@@ -192,7 +192,7 @@ describe('decision tools', () => {
     expect(old).toContain('superseded_by: LEGACY-2002');
     expect(old).toContain('decided: 2026-03-02');
     expect(await a.call('vantage_read', { addresses: ['LEGACY-2002'] })).toContain('supersedes: LEGACY-2001');
-    expect(await a.call('vantage_outline', { address: 'LEGACY#deprecated' })).toContain('LEGACY-0003  Deprecated');
+    expect(await a.call('vantage_outline', { address: 'LEGACY#declined' })).toContain('LEGACY-0003  Declined');
     expect(await door('vantage_decision_next', { registry: 'LEGACY', category: 2 })).toBe('LEGACY-2003 (Security)');
     expect(await door('vantage_decision_import', { registry: 'LEGACY', files })).toContain('Imported 0 into LEGACY; 3 already there');
     expect(await a.call('vantage_find', { query: 'device code', in: 'LEGACY' })).toContain('LEGACY-2002:');

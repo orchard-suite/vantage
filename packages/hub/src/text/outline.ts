@@ -238,7 +238,7 @@ export async function outline(ctx: AppContext, p: Principal, given: Address): Pr
       // The card is the outline, whatever part is named: every part inside its budget, each naming the read for the rest. Only a read of #since moves the bookmark.
       return fit((await programThing(ctx, p, a.scope)).text.split('\n'), `vantage_read program/${a.scope}#<part>`);
     case 'mine':
-      return fit(mineText(await mine(ctx, p)).split('\n'), 'GET /api/v1/items?list=mine');
+      return fit(mineText(await mine(ctx, p), ctx.config.PUBLIC_URL).split('\n'), 'GET /api/v1/items?list=mine');
     case 'workspace':
       return workspace(ctx, p, a.workspace);
     case 'document':

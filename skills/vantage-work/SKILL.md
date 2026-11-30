@@ -24,8 +24,9 @@ lifecycle moves it through, and the people and runs that hold it. Read
    nobody delegated is not offered; take one only when your person asks
    you to. A standing delegation over a scope or a kind offers every
    open item it covers. `vantage_outline @me` shows your person's own work across
-   every workspace: what waits on them, what their agents work now, what
-   they own and watch, and what is due.
+   every workspace: what waits on them (reviews, questions, moves, and
+   proposed records they accept or decline), what their agents work now,
+   what they own and watch, and what is due.
 2. Claim the item and start it in one call:
 
    ```json

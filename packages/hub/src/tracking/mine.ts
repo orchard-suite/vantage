@@ -1,7 +1,8 @@
 /**
  * A person's own work across every workspace (VAN-3024): what they own,
  * what their agents work now, what waits on them (a review, a question, a
- * role's move), what they watch, and what of theirs is overdue or due soon.
+ * role's move, or a proposed record to rule on, VAN-3069), what they watch,
+ * and what of theirs is overdue or due soon.
  * Each list reads through find, so it holds only items the person may see,
  * and answers its total beside a page of rows.
  */
@@ -12,6 +13,7 @@ import { membersOf, type Members } from './gate.ts';
 import { kindById, type KindRow } from './kinds.ts';
 import { stateById } from './store.ts';
 import { waitsOn } from './notices.ts';
+import { changesOf, recordsWaitingOn, type WaitingRecord } from '../decisions/rule.ts';
 
 export interface MineList {
   readonly rows: readonly Row[];
@@ -23,8 +25,8 @@ export interface Mine {
   readonly owned: MineList;
   /** Items an agent acting for the person works now, under a live claim. */
   readonly running: MineList;
-  /** Items that wait on the person, each with what it waits for. */
-  readonly waiting: MineList & { readonly why: Readonly<Record<string, readonly string[]>> };
+  /** Items that wait on the person, each with what it waits for, and the proposed records they accept or decline. */
+  readonly waiting: MineList & { readonly why: Readonly<Record<string, readonly string[]>>; readonly records: { readonly rows: readonly WaitingRecord[]; readonly total: number } };
   /** Items the person watches. */
   readonly watched: MineList;
   /** Items the person owns, holds, or watches that are overdue, then those due soon. */
@@ -76,7 +78,8 @@ export async function mine(ctx: AppContext, p: Principal, limit = MINE_PAGE): Pr
   // A key it waits on that the person may not see is left out by find, as every list leaves it out.
   const waitRows = w.keys.length ? await find(ctx, p, { keys: w.keys, limit: Math.min(w.keys.length, 100) }) : { rows: [], total: 0 };
   const order = new Map(w.keys.map((k, i) => [k, i]));
-  const waiting = { rows: [...waitRows.rows].sort((a, b) => order.get(a.key)! - order.get(b.key)!).slice(0, limit), total: waitRows.total, why: w.why };
+  const records = await recordsWaitingOn(ctx, p, limit);
+  const waiting = { rows: [...waitRows.rows].sort((a, b) => order.get(a.key)! - order.get(b.key)!).slice(0, limit), total: waitRows.total, why: w.why, records };
   const watched = await list(await find(ctx, p, { watcher: 'me', ...page }));
   // What is due among the person's own: owned, held, or watched, overdue first.
   const theirs = [...new Set([...owned.rows, ...(await find(ctx, p, { holder: 'me', open: true, limit: 100 })).rows, ...watched.rows].map((r) => r.key))];
@@ -88,8 +91,11 @@ export async function mine(ctx: AppContext, p: Principal, limit = MINE_PAGE): Pr
 
 const rowLine = (r: Row, why?: readonly string[]): string => `  ${r.key}  ${r.state}  ${r.title}  in ${r.workspace}${r.owner ? `  owner ${r.owner}` : ''}${r.run ? `  working: ${r.run}` : ''}${why?.length ? `  waits for you to ${why.join(' or ')}` : ''}${r.due?.overdue ? `  OVERDUE ${r.due.date}` : r.due?.soon ? `  due soon ${r.due.date}` : ''}`;
 
-/** The person's own work as text, for an agent: each list with its total, and the read that goes on. */
-export function mineText(m: Mine): string {
+const recordLine = (r: WaitingRecord, root: string): string => `  ${r.ref}  proposed  ${r.title}  in ${r.workspace}${changesOf(r) ? `  ${changesOf(r)}` : ''}  waits for you to accept or decline it  ${root}${r.url}`;
+
+/** The person's own work as text, for an agent: each list with its total, and the read that goes on. `root` makes a record's link absolute. */
+export function mineText(m: Mine, root = ''): string {
+  const rec = m.waiting.records;
   const section = (title: string, l: MineList, more: string, why?: Readonly<Record<string, readonly string[]>>): string[] => [
     `${title} (${l.total}):`,
     ...(l.rows.length ? l.rows.map((r) => rowLine(r, why?.[r.key])) : ['  none']),
@@ -99,6 +105,9 @@ export function mineText(m: Mine): string {
     'Your work across every workspace. Act with vantage_item; read one with vantage_read <key>.',
     '',
     ...section('Waits on you: reviews, questions, and moves a role of yours makes', m.waiting, 'GET /api/v1/items?list=mine', m.waiting.why),
+    `Records that wait on you to accept or decline them (${rec.total}); only your person rules, at the link or POST /api/v1/decisions/<ref>/rule:`,
+    ...(rec.rows.length ? rec.rows.map((r) => recordLine(r, root)) : ['  none']),
+    ...(rec.total > rec.rows.length ? [`  ${rec.total - rec.rows.length} more. more: GET /api/v1/items?list=mine`] : []),
     '',
     ...section('Your agents work now', m.running, 'GET /api/v1/items?working=me'),
     '',

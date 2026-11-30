@@ -199,9 +199,12 @@ export async function createDecision(ctx: AppContext, p: Principal, prefix: stri
   return (await present(ctx, p, [(await placedById(ctx.db, p.orgId, id))!]))[0]!;
 }
 
-/** A refinement: the record changes in place and Last updated moves, unless `minor` says it is a date or wording fix; a date sent wins either way. */
-export async function updateDecision(ctx: AppContext, p: Principal, ref: string, patch: DecisionPatch): Promise<Decision> {
-  const { row, registry, workspace } = await requireDecision(ctx, p, ref, 'author');
+/**
+ * A refinement: the record changes in place and Last updated moves, unless `minor` says it is a date or wording fix; a date sent wins either way.
+ * `role` is what the writer needs on the registry's workspace: a ruling (rule.ts) has checked its own right and needs only to read it.
+ */
+export async function updateDecision(ctx: AppContext, p: Principal, ref: string, patch: DecisionPatch, role: 'author' | 'viewer' = 'author'): Promise<Decision> {
+  const { row, registry, workspace } = await requireDecision(ctx, p, ref, role);
   const v = parse(DecisionPatchSchema, patch);
   await checkPosition(ctx, p, v.position);
   // A record marked superseded with no successor was marked so by mistake, and may be set right.
@@ -216,6 +219,7 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
   const status = old ? 'superseded' : (v.status ?? row.status);
   if (status !== row.status || v.inherits) await checkStanding(ctx.db, p.orgId, { id: row.id, ref: refOf(row), status, scope, inherits });
   if (status === 'accepted' && row.status !== 'accepted') await peopleOnlyUnder(ctx.db, p, row.workspace_id, `accepting ${refOf(row)}`);
+  const replaces = link ? undefined : await pendingSuperseded(ctx.db, p.orgId, row, status);
   const fields: DecisionFields = {
     title: v.title ?? row.title,
     status,
@@ -243,6 +247,7 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
       await updateDecisionRow(tx, other.id, old ? { ...fieldsOf(other), supersedes_id: row.id } : { ...fieldsOf(other), superseded_by_id: row.id });
       await remember(ctx, tx, p, other.id, old ? `supersedes ${refOf(row)}` : `superseded by ${refOf(row)}`, 'decision.supersede');
     }
+    if (replaces) await supersedeOld(ctx, tx, p, replaces, row.id, fields.updated_on);
     await remember(ctx, tx, p, row.id, v.message ?? (link ? (old ? `superseded by ${refOf(link.next)}` : `supersedes ${refOf(link.old)}`) : v.minor ? 'fixed wording' : 'refined'), 'decision.update');
   });
   return (await present(ctx, p, [(await placedById(ctx.db, p.orgId, row.id))!]))[0]!;
@@ -289,13 +294,28 @@ export async function supersedeDecision(ctx: AppContext, p: Principal, ref: stri
   const links = input.governs === undefined ? (await linksOf(ctx.db, [old.id])).map(({ decision_id: _, ...l }) => l) : prepared.links;
   const id = await ctx.db.transaction(async (tx) => {
     const id = await insertNext(tx, registry, { ...prepared, links });
-    await updateDecisionRow(tx, old.id, { ...fieldsOf(old), status: 'superseded', superseded_by_id: id, updated_on: prepared.row.updated_on });
     await remember(ctx, tx, p, id, `supersedes ${refOf(old)}`, 'decision.create');
-    await remember(ctx, tx, p, old.id, 'superseded', 'decision.supersede');
+    // A proposed successor replaces nothing until it is accepted (VAN-3069): the old record stands as it was.
+    if (prepared.row.status === 'accepted') await supersedeOld(ctx, tx, p, old, id, prepared.row.updated_on);
     return id;
   });
   const [a, b] = await present(ctx, p, [(await placedById(ctx.db, p.orgId, old.id))!, (await placedById(ctx.db, p.orgId, id))!]);
   return { old: a!, new: b! };
+}
+
+/** The old record's end of a supersede: Superseded by its successor, with a revision. */
+async function supersedeOld(ctx: AppContext, tx: Db, p: Principal, old: PlacedRow, successor: string, day: string): Promise<void> {
+  await updateDecisionRow(tx, old.id, { ...fieldsOf(old), status: 'superseded', superseded_by_id: successor, updated_on: day });
+  await remember(ctx, tx, p, old.id, 'superseded', 'decision.supersede');
+}
+
+/** The record a proposed successor would replace, when accepting it must mark that record now; refused when another record replaced it first. */
+async function pendingSuperseded(db: Db, orgId: string, row: PlacedRow, status: string): Promise<PlacedRow | undefined> {
+  if (status !== 'accepted' || row.status === 'accepted' || !row.supersedes_id) return undefined;
+  const old = await placedById(db, orgId, row.supersedes_id);
+  if (!old || old.superseded_by_id === row.id) return undefined;
+  if (old.superseded_by_id) throw new HttpError(409, `${refOf(row)} proposed to supersede ${refOf(old)}, which ${refOf((await placedById(db, orgId, old.superseded_by_id))!)} superseded first; decline it, or propose it against the record that stands`);
+  return old;
 }
 
 export function fieldsOf(row: PlacedRow): DecisionFields {

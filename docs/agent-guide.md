@@ -1688,7 +1688,7 @@ the category. The next number follows the highest taken there. A number
 is never reused while its record lives, nor after a move; only a record
 discarded by its writer gives its number back.
 
-A record holds a title, a status (Proposed, Accepted, Deprecated,
+A record holds a title, a status (Proposed, Accepted, Declined, Deprecated,
 Superseded), the decision date, Last updated, the decision makers by name,
 Context, Decision, Consequences (benefits and costs), Alternatives
 considered (each with why it was rejected), related records, an optional
@@ -1750,7 +1750,14 @@ names the link changes it.
   it. `vantage_decision_next` says the number it would take.
 - A reversal is `vantage_decision_supersede`: a new record that takes the
   next number and marks the old one Superseded by it. The old record keeps
-  its body. Without `governs`, the new record governs what the old one did.
+  its body. A proposed successor marks nothing until it is accepted: the
+  old record stands until then, and stays as it was if it is declined.
+- A proposed record waits on its decision makers, the people named in
+  `deciders` who are on the hub (else its workspace's owner). It shows in
+  their `@me` under Waits on you, with its link. Only they accept it or
+  decline it with a note, on its page or with `POST
+  /api/v1/decisions/<ref>/rule`; an agent never does. Tell your person it
+  waits. A declined record keeps its body and number. Without `governs`, the new record governs what the old one did.
 - When the record that replaced it already exists, link the two with a
   patch of either header: `superseded_by: SHOP-2002` on the old record, or
   `supersedes: SHOP-2001` on its successor. The successor is in the same
@@ -1951,7 +1958,8 @@ views:
   card.
 - `vantage_outline @me` is your person's own work across every
   workspace: what waits on them (a review, a question, a move a role of
-  theirs makes, each with what it waits for), what their agents work now
+  theirs makes, each with what it waits for, and each proposed record they
+  accept or decline, with what it amends or supersedes and its link), what their agents work now
   under a live claim, what they own and is not done, what of theirs is
   overdue or due soon, and what they watch. Each list gives its total.
   Over HTTP it is `GET /items?list=mine`; people read the same at `/work`,

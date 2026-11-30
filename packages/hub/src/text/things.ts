@@ -121,7 +121,7 @@ export async function readThing(ctx: AppContext, p: Principal, given: Address): 
     case 'program':
       return { ...(await programThing(ctx, p, a.scope)), kind: 'markdown' };
     case 'mine':
-      return { address: MINE, version: String(Date.now()), text: mineText(await mine(ctx, p)), kind: 'markdown' };
+      return { address: MINE, version: String(Date.now()), text: mineText(await mine(ctx, p), ctx.config.PUBLIC_URL), kind: 'markdown' };
     case 'document': {
       const { ws, doc, head } = await requireDocumentAt(ctx, p, a, 'viewer');
       return { address: `${ws.slug}/${doc.slug}`, version: head.id, text: head.yaml, kind: 'yaml', link: documentLink(ctx, ws.slug, doc.slug) };

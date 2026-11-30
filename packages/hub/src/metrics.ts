@@ -34,6 +34,8 @@ export interface HubMetrics {
   readonly presenceBeats: Counter;
   /** One per presence change a viewer reports, by `event` (join, leave, follow, unfollow) and `reader` (member, guest). */
   readonly presence: Counter;
+  /** One per ruling on a proposed record, by `outcome` (accepted, declined). */
+  readonly decisionRulings: Counter;
   /** One per voice walkthrough saved, refused, or deleted, by `outcome`. */
   readonly recordings: Counter;
   /** Audio bytes voice walkthroughs put in the blob store and gave back, by `action` (stored, released). */
@@ -71,6 +73,7 @@ export function createHubMetrics(meter: Meter = hubMeter()): HubMetrics {
     aiTokens: meter.createCounter('vantage.ai.tokens', { unit: '{token}', description: "Tokens revisions and generations spent on the organization's model API, by model and direction." }),
     presenceBeats: meter.createCounter('vantage.presence.beats', { description: 'Presence beats viewers posted, by outcome.' }),
     presence: meter.createCounter('vantage.presence.events', { description: 'Readers joining, leaving, and following each other in a document, by event and reader kind.' }),
+    decisionRulings: meter.createCounter('vantage.decision.rulings', { description: 'Rulings on proposed records, by outcome.' }),
     recordings: meter.createCounter('vantage.recordings', { description: 'Voice walkthroughs saved, refused, or deleted, by outcome.' }),
     recordingBytes: meter.createCounter('vantage.recording.bytes', { unit: 'By', description: 'Audio bytes voice walkthroughs stored in and released from the blob store, by action.' }),
     mentions: meter.createCounter('vantage.mentions', { description: 'People a comment newly mentioned and told, by surface.' }),
