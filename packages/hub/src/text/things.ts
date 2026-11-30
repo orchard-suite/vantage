@@ -25,6 +25,7 @@ import { scopesState, scopesText, scopesVersion } from '../scopes/text.ts';
 import { settingsThing, standardThing } from '../standards/text.ts';
 import { policiesThing } from '../decisions/policy-text.ts';
 import { governanceThing } from '../governance/text.ts';
+import { favoritesThing } from '../favorites/text.ts';
 import { conflictsThing, conflictThing } from '../standards/conflicts.ts';
 import { exceptionsThing } from '../standards/exception-text.ts';
 import { readException } from '../standards/exception-write.ts';
@@ -109,6 +110,8 @@ export async function readThing(ctx: AppContext, p: Principal, given: Address): 
       return { ...(await policiesThing(ctx, p)), kind: 'yaml' };
     case 'governance':
       return { ...(await governanceThing(ctx, p)), kind: 'markdown' };
+    case 'favorites':
+      return { ...(await favoritesThing(ctx, p)), kind: 'yaml' };
     case 'standard':
       return { ...(await standardThing(ctx, p, a.scope)), kind: 'markdown' };
     case 'conflicts':

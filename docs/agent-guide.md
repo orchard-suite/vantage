@@ -1468,6 +1468,7 @@ Everything the hub holds is text at an address. Five tools reach all of it.
 | `~` | the person's own workspace |
 | `scopes` | the organization's tree of owners, and each workspace's scope (guide#scopes-and-owners) |
 | `program/payments` | how a program is doing and what waits, in one card (guide#running-a-program) |
+| `favorites` | the workspaces at the top of the person's sidebar: `organization` (the `pinned` workspaces, each `at` its position, 0 first, and whether a person may hide one, `hideable`), the person's own in order (`mine`), and the pins they hid (`hidden`). Its outline is the list as the sidebar draws it. `mine` and `hidden` are the caller's; `organization` is an admin's |
 | `guide`, `schema` | this guide and the JSON Schema |
 
 A part comes after `#`: a heading (`SHOP-2001#decision`,

@@ -66,6 +66,8 @@ import { checkPasscode, resolveGuestLink } from '../guest.ts';
 import { cookieHeader, readCookie } from '../auth/session.ts';
 import { open, seal } from '../crypto.ts';
 import { readerTheme } from '../theme.ts';
+import { favoriteState } from '../favorites/repo.ts';
+import { keepsFavorites } from '../favorites/write.ts';
 import { agentSetup } from '../agents.ts';
 import { accountHtml } from './account.ts';
 import { delegationRows } from './account-delegations.ts';
@@ -92,6 +94,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     admin: p.admin,
     makesWorkspaces: await mayCreateTeamWorkspace(ctx.db, ctx.config.TEAM_WORKSPACES, p),
     theme: readerTheme(p),
+    ...(keepsFavorites(p) ? { favorites: await favoriteState(ctx.db, p.orgId, p.userId) } : {}),
   });
 
   /** Diagrams and decision records in one list, best match first. */

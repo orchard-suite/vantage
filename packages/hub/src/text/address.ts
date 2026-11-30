@@ -1,7 +1,7 @@
 /**
  * An address names one thing in the hub: a workspace, a document, a page,
  * a registry, a decision record, a kind, an item, the scope tree, the
- * estate's standard settings, one scope's built standard, the conflicts
+ * estate's standard settings, the favorite workspaces, one scope's built standard, the conflicts
  * between lines and one conflict, the exceptions to lines and one
  * exception, the standing delegations and one delegation, the caller's
  * own work, a scope's status editions, a program, agent runs, a set of items named by
@@ -22,6 +22,8 @@ export type Address =
   | { readonly kind: 'scopes'; readonly part?: string }
   /** One scope: its place in the tree and its profile. */
   | { readonly kind: 'scope'; readonly id: string; readonly part?: string }
+  /** Favorite workspaces (VAN-5012): the organization's pins and the caller's own, the sidebar's Favorites. */
+  | { readonly kind: 'favorites'; readonly part?: string }
   /** The estate's standard settings, and the root of every scope's standard. */
   | { readonly kind: 'standards'; readonly part?: string }
   /** Who rules records, per layer, and the deputies in force (VAN-2016). */
@@ -91,6 +93,7 @@ export function parseAddress(text: string | undefined): Address {
   if (head === 'standard') return { kind: 'standards', ...withPart };
   if (head === 'policies') return { kind: 'policies', ...withPart };
   if (head === 'governance') return { kind: 'governance', ...withPart };
+  if (head === 'favorites') return { kind: 'favorites', ...withPart };
   if (head.startsWith('standard/')) return { kind: 'standard', scope: head.slice('standard/'.length), ...withPart };
   if (head === 'conflicts') return { kind: 'conflicts', ...withPart };
   if (head === 'queries') return { kind: 'queries' };
@@ -151,6 +154,8 @@ export function thingAddress(a: Address): string {
     case 'policies':
     case 'governance':
       return a.kind;
+    case 'favorites':
+      return 'favorites';
     case 'standard':
       return `standard/${a.scope}`;
     case 'conflicts':
