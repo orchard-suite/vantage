@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.49.0](https://github.com/orchard-suite/vantage/compare/v4.48.0...v4.49.0) (2026-11-30)
+
+### Features
+
+* **vantage:** draw each workspace's roadmap ([e833afe](https://github.com/orchard-suite/vantage/commit/e833afe9485d80520546a04084726a14aaf75033))
+
 ## [4.48.0](https://github.com/orchard-suite/vantage/compare/v4.47.0...v4.48.0) (2026-11-30)
 
 ### Features
