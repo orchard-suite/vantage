@@ -20,7 +20,7 @@ import { findItem } from '../tracking/access.ts';
 import { attestedText, bodyOf, cardOf, describeKind, filesOf, kindsFor, find as findItems, history, linksOf, notes, type Row } from '../tracking/read.ts';
 import { put } from '../tracking/write.ts';
 import type { Address } from './address.ts';
-import { itemTemplate, itemText, parseItemText, refuseFixed } from './item-text.ts';
+import { COMPUTED, itemTemplate, itemText, parseItemText, refuseFixed } from './item-text.ts';
 import type { TextThing } from './things.ts';
 import { boardLink, itemLink, workspaceSlug } from './links.ts';
 import { forecastPart, kindCriticalPath, kindFlow } from '../forecast/read.ts';
@@ -208,7 +208,8 @@ export async function commitItem(ctx: AppContext, p: Principal, target: { create
     merged = ` (merged with what changed since version ${base})`;
   } else if (text === current.text) return { address: current.address, status: 'unchanged', version: current.version, ...(current.link ? { link: current.link } : {}), message: `unchanged: ${current.address}` };
   const before = parseItemText(current.text);
-  refuseFixed(read !== undefined ? parseItemText(read) : before, next, current.address);
+  // A rewrite from an older version carries that version's computed fields; only what its events set is compared.
+  refuseFixed(read !== undefined ? parseItemText(read) : before, next, current.address, merged ? COMPUTED : undefined);
   const labels: Record<string, string | number | null> = { ...next.labels };
   for (const k of Object.keys(before.labels)) if (!(k in next.labels)) labels[k] = null;
   const r = await put(
