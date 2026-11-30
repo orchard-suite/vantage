@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.51.0](https://github.com/orchard-suite/vantage/compare/v4.50.0...v4.51.0) (2026-11-30)
+
+### Features
+
+* **vantage:** ship a base kind for agentic work ([0c1e290](https://github.com/orchard-suite/vantage/commit/0c1e2905e2447f8970f29209ffd19dc7d508163e))
+
 ## [4.50.0](https://github.com/orchard-suite/vantage/compare/v4.49.1...v4.50.0) (2026-11-30)
 
 ### Features
