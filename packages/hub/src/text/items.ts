@@ -81,7 +81,7 @@ export async function itemPart(ctx: AppContext, p: Principal, key: string, part:
   }
 }
 
-const rowLine = (r: Row): string => `  ${r.key}  ${r.state}  ${r.title}${r.owner ? `  owner ${r.owner}` : ''}${r.holders.length ? `  held by ${r.holders.join(', ')}` : ''}${r.run ? `  working: ${r.run}` : ''}${r.proofAt ? `  proof ${r.proofAt}` : ''}${r.attested ? `  ${attestedText(r.attested)}` : ''}${Object.keys(r.labels).length ? `  ${Object.entries(r.labels).map(([k, v]) => `${k}=${v}`).join(' ')}` : ''}${r.span ? `  span ${r.span.start ?? '?'}..${r.span.end ?? '?'}` : ''}${r.due?.overdue ? '  OVERDUE' : r.due?.soon ? '  due soon' : ''}${r.exposure !== undefined ? `  exposure ${r.exposure}` : ''}`;
+export const rowLine = (r: Row): string => `  ${r.key}  ${r.state}  ${r.title}${r.owner ? `  owner ${r.owner}` : ''}${r.holders.length ? `  held by ${r.holders.join(', ')}` : ''}${r.run ? `  working: ${r.run}` : ''}${r.proofAt ? `  proof ${r.proofAt}` : ''}${r.attested ? `  ${attestedText(r.attested)}` : ''}${Object.keys(r.labels).length ? `  ${Object.entries(r.labels).map(([k, v]) => `${k}=${v}`).join(' ')}` : ''}${r.span ? `  span ${r.span.start ?? '?'}..${r.span.end ?? '?'}` : ''}${r.due?.overdue ? '  OVERDUE' : r.due?.soon ? '  due soon' : ''}${r.exposure !== undefined ? `  exposure ${r.exposure}` : ''}`;
 
 /** The order a kind's rows come in, in words, as `find` sorts one kind. */
 function orderWords(def: KindDef): string {
@@ -120,6 +120,7 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
     ...(within.length ? [`part of: ${within.join(', ')}`] : []),
     ...(dated ? [`due: ${n((await findItems(ctx, p, { kinds: [kind.prefix], due: 'overdue', limit: 1 })).total)} overdue (${kind.prefix}#overdue), ${n((await findItems(ctx, p, { kinds: [kind.prefix], due: 'soon', limit: 1 })).total)} due within ${ctx.config.DUE_SOON_DAYS} days (${kind.prefix}#due-soon)`] : []),
     `board: ${boardLink(ctx, await workspaceSlug(ctx, kind.workspace_id), kind.prefix)}`,
+    `query: vantage_outline "?kind: ${kind.prefix} owner: me state: open" names any set of its items; guide#queries`,
     `flow and forecast: ${kind.prefix}#flow (cycle time and throughput, by owner and agent), ${kind.prefix}#critical-path (to each milestone, with slack), <key>#forecast (one item)`,
   ];
   const page = await findItems(ctx, p, { kinds: [kind.prefix], ...filter, limit: 40 });
@@ -155,17 +156,31 @@ export async function itemOutline(ctx: AppContext, p: Principal, key: string): P
 /** A text's url line as an empty line, so a find matches the words and not the address, and its lines keep their numbers. */
 export const blankUrl = (text: string, link: string | undefined): string => (link ? text.replace(`\nurl: ${link}\n`, '\n\n') : text);
 
-/** The things a find looks through in a kind: every item the caller may see, up to a cap, picked by the search index past it. */
-export async function itemHays(ctx: AppContext, p: Principal, prefix: string, query: string): Promise<{ hays: { address: string; text: string; first: number; link?: string }[]; picked?: string }> {
-  const all = await findItems(ctx, p, { kinds: [prefix], limit: 1 });
-  const cap = 60;
-  const rows = all.total <= cap ? await findItems(ctx, p, { kinds: [prefix], limit: cap }) : await findItems(ctx, p, { kinds: [prefix], q: query, limit: 12 });
+/** How many items one find looks through in a kind. */
+export const FIND_PAGE = 60;
+
+/**
+ * The things a find looks through in a kind: every item the caller may see,
+ * a page at a time in the kind's order (`SW#page-2`), never a silent
+ * sample. A kind past one page says which items were looked through and
+ * the call that looks through the next.
+ */
+export async function itemHays(ctx: AppContext, p: Principal, prefix: string, query: string, part: string | undefined, regex: boolean): Promise<{ hays: { address: string; text: string; first: number; link?: string }[]; picked?: string; rest?: string }> {
+  const m = part === undefined ? undefined : /^page-(\d{1,5})$/.exec(part);
+  if (part !== undefined && !m) throw badRequest(`a find in a kind takes a page as its part, ${prefix}#page-2; to narrow by state or label, query it: vantage_outline "?kind: ${prefix} state: doing ${regex ? '' : query}"`);
+  const page = Math.max(1, Number(m?.[1] ?? 1));
+  const rows = await findItems(ctx, p, { kinds: [prefix], limit: FIND_PAGE, offset: (page - 1) * FIND_PAGE });
   const hays = [];
   for (const r of rows.rows) {
     const t = await itemThing(ctx, p, r.key);
     hays.push({ address: t.address, text: blankUrl(t.text, t.link), first: 1, ...(t.link ? { link: t.link } : {}) });
   }
-  return { hays, ...(all.total > cap ? { picked: `the ${rows.rows.length} best matching of ${all.total} items` } : {}) };
+  if (rows.total <= FIND_PAGE && page === 1) return { hays };
+  const from = (page - 1) * FIND_PAGE + 1;
+  const to = from + rows.rows.length - 1;
+  const left = Math.max(0, rows.total - to);
+  const words = regex ? '' : ` or by the search index: vantage_outline "?kind: ${prefix} ${query}"`;
+  return { hays, picked: `items ${from}-${to} of ${rows.total} in ${prefix}'s order`, ...(left ? { rest: `${left} more items not looked through. more: vantage_find in: ${prefix}#page-${page + 1}${words}` } : {}) };
 }
 
 export interface ItemChange {

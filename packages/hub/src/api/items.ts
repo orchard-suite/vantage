@@ -22,6 +22,7 @@ import { queue } from '../tracking/queue.ts';
 import { MINE_PAGE, mine } from '../tracking/mine.ts';
 import { importRoadmap } from '../tracking/import.ts';
 import { roadmapOf } from '../tracking/roadmap-view.ts';
+import { runQuery } from '../tracking/query-read.ts';
 import { ImportBody, runImport } from '../tracking/import-verb.ts';
 import { pick, CARD_FIELDS, ROW_FIELDS } from '../tracking/fields.ts';
 import { STATE_CLASSES } from '@vantage/model';
@@ -151,12 +152,12 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     return c.json({ kind: kind.definition, counts });
   });
 
-  reg.add({ method: 'get', path: '/kinds/:prefix/roadmap', summary: "A roadmap view's items as the reader may see them (VAN-3036): lanes, each item's parts, waits, proof age, dates and their source, forecast, and the milestone's critical chain; toward names a milestone", tag: 'items', params: ['prefix'], query: ['toward', 'state', 'owner', 'holder', 'scope', 'label', 'due'], auth: 'viewer' });
+  reg.add({ method: 'get', path: '/kinds/:prefix/roadmap', summary: "A roadmap view's items as the reader may see them (VAN-3036): lanes, each item's parts, waits, proof age, dates and their source, forecast, and the milestone's critical chain; toward names a milestone; query narrows it by the item query (VAN-3042), a saved one as saved:<slug>", tag: 'items', params: ['prefix'], query: ['toward', 'state', 'owner', 'holder', 'scope', 'label', 'due', 'query'], auth: 'viewer' });
   app.get('/kinds/:prefix/roadmap', async (c) => {
     const q = c.req.query();
     const label = q['label'] && /^[a-z][a-z0-9_]*:.+$/.test(q['label']) ? q['label'] : undefined;
     const due = q['due'] && (DUE_FILTERS as readonly string[]).includes(q['due']) ? (q['due'] as DueFilter) : undefined;
-    return c.json(await roadmapOf(ctx, principal(c), c.req.param('prefix'), { ...opt(q['toward'], 'toward'), ...opt(q['state'], 'state'), ...opt(q['owner'], 'owner'), ...opt(q['holder'], 'holder'), ...opt(q['scope'], 'scope'), ...(label ? { labels: { [label.slice(0, label.indexOf(':'))]: label.slice(label.indexOf(':') + 1) } } : {}), ...(due ? { due } : {}) }));
+    return c.json(await roadmapOf(ctx, principal(c), c.req.param('prefix'), { ...opt(q['query'], 'query'), ...opt(q['toward'], 'toward'),...opt(q['state'], 'state'), ...opt(q['owner'], 'owner'), ...opt(q['holder'], 'holder'), ...opt(q['scope'], 'scope'), ...(label ? { labels: { [label.slice(0, label.indexOf(':'))]: label.slice(label.indexOf(':') + 1) } } : {}), ...(due ? { due } : {}) }));
   });
 
   reg.add({ method: 'get', path: '/items/:item/moves', summary: 'describe: the moves open to the caller on one item now, and what each needs', tag: 'items', params: ['item'], auth: 'viewer' });
@@ -268,10 +269,17 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   reg.add({ method: 'get', path: '/items/:item/notes', summary: "An item's notes, newest first, a page at a time", tag: 'items', params: ['item'], query: ['before', 'limit'], auth: 'viewer' });
   app.get('/items/:item/notes', async (c) => c.json(await notes(ctx, await findItem(ctx, principal(c), item(c)), { ...(intParam(c.req.query('before'), 'before') ? { before: intParam(c.req.query('before'), 'before')! } : {}), ...(intParam(c.req.query('limit'), 'limit') ? { limit: intParam(c.req.query('limit'), 'limit')! } : {}) })));
 
-  reg.add({ method: 'get', path: '/items', summary: 'get many by key (keys=VAN-1,VAN-2, held=VAN-1@5), or find: a page of items the caller may see, filtered, with the total; owner=me|email|team:<slug>, scope=<id> (and the scopes under it), delegated=true|false, due=soon|overdue (a work item due date: within DUE_SOON_DAYS of today, or before today and not done or parked, in the hub time zone); count=state|class|kind|holder answers counts; watcher=me|email (the items they watch), working=me|email (the items their agents work now, under a live claim), open=true (not done and not parked); list=queue answers what the caller may pick up (the items delegated to its agents, and those a role it holds waits on); list=mine answers the work of the caller across every workspace: owned, running (live runs of their agents), waiting (reviews, questions, and role moves that wait on them, each with why), watched, and due, each a page of rows with its total; fields=title,state answers only those', tag: 'items', query: ['keys', 'held', 'kind', 'state', 'class', 'holder', 'asker', 'owner', 'watcher', 'working', 'open', 'scope', 'delegated', 'due', 'parent', 'q', 'label.<name>', 'limit', 'offset', 'count', 'list', 'fields'], auth: 'user' });
+  reg.add({ method: 'get', path: '/items', summary: 'get many by key (keys=VAN-1,VAN-2, held=VAN-1@5), or find: a page of items the caller may see, filtered, with the total; owner=me|email|team:<slug>, scope=<id> (and the scopes under it), delegated=true|false, due=soon|overdue (a work item due date: within DUE_SOON_DAYS of today, or before today and not done or parked, in the hub time zone); count=state|class|kind|holder answers counts; watcher=me|email (the items they watch), working=me|email (the items their agents work now, under a live claim), open=true (not done and not parked); list=queue answers what the caller may pick up (the items delegated to its agents, and those a role it holds waits on); list=mine answers the work of the caller across every workspace: owned, running (live runs of their agents), waiting (reviews, questions, and role moves that wait on them, each with why), watched, and due, each a page of rows with its total; fields=title,state answers only those; query=<the item query> (VAN-3042, guide#queries) names the set in one text, alone or with fields, and answers a page of rows with the columns it asks for, the total, page, pages, and next: the query that reads the next page', tag: 'items', query: ['keys', 'held', 'kind', 'state', 'class', 'holder', 'asker', 'owner', 'watcher', 'working', 'open', 'scope', 'delegated', 'due', 'parent', 'q', 'label.<name>', 'limit', 'offset', 'count', 'list', 'fields', 'query'], auth: 'user' });
   app.get('/items', async (c) => {
     const p = principal(c);
     const fields = fieldsOf(c.req.query('fields'));
+    const text = c.req.query('query');
+    if (text !== undefined) {
+      const others = Object.keys(c.req.queries()).filter((k) => k !== 'query' && k !== 'fields');
+      if (others.length) throw badRequest(`query names the whole set; put ${others.join(', ')} in its text (guide#queries)`);
+      const r = await runQuery(ctx, p, text);
+      return c.json({ query: r.query, rows: r.rows.map((row) => (fields ? { ...pick(row, fields, ROW_FIELDS), ...(row.columns ? { columns: row.columns } : {}) } : row)), total: r.total, page: r.page, pages: r.pages, ...(r.next ? { next: r.next } : {}) });
+    }
     const keys = c.req.query('keys');
     if (keys) return c.json({ items: (await get(ctx, p, keys.split(',').map((k) => k.trim()).filter(Boolean), heldOf(c.req.query('held')))).map((x) => ('card' in x ? { card: pick(x.card, fields, CARD_FIELDS) } : x)) });
     const list = c.req.query('list');

@@ -1,0 +1,92 @@
+/**
+ * A query's answer (VAN-3042): a page of the rows `find` gives, each with
+ * the columns the query asked for, the total, and the query text that
+ * reads the next page, until every match is read. A column that names
+ * another item names only one the reader may see.
+ */
+import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
+import { dayOf } from '../day.ts';
+import { forecastOf } from '../forecast/plan.ts';
+import { reachOf, visibleWhere, type Reach } from './access.ts';
+import { find, FIND_LIMIT, proofText, type Row } from './read.ts';
+import { linkText } from './links.ts';
+import { readProof } from './worked.ts';
+import { compileQuery } from './query-compile.ts';
+import { queryText, type Column, type ParsedQuery } from './query.ts';
+import type { FindQuery } from './where.ts';
+import type { LinkRel } from './state.ts';
+
+/** A query's page when it names none. */
+export const QUERY_PAGE = 40;
+
+export interface QueryAnswer {
+  readonly query: string;
+  readonly parsed: ParsedQuery;
+  readonly rows: readonly (Row & { readonly columns?: Readonly<Record<string, string>> })[];
+  readonly total: number;
+  readonly page: number;
+  readonly pages: number;
+  /** The query that reads the next page, while one is left. */
+  readonly next?: string;
+}
+
+const ITEM_COLUMNS: Partial<Record<Column, LinkRel>> = { 'waits-on': 'waits-on', toward: 'toward', relates: 'relates' };
+
+/** The columns asked for, by key, for the rows of one page. */
+async function columnsOf(ctx: AppContext, p: Principal, reach: Reach, keys: readonly string[], columns: readonly Column[]): Promise<Map<string, Record<string, string>>> {
+  const out = new Map<string, Record<string, string>>(keys.map((k) => [k, {}]));
+  if (!keys.length || !columns.length) return out;
+  const items = await ctx.dbRead.query<{ id: string; key: string; links: { rel: string; target: string }[]; parent: string | null; scope: string | null; asker: string | null; created_at: Date; state_since: Date; parts_done: number; parts: number }>(
+    `select i.id, i.key, coalesce((select jsonb_agg(jsonb_build_object('rel', l.rel, 'target', l.target)) from item_links l where l.item_id = i.id), '[]'::jsonb) as links,
+            i.parent_id as parent, coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id)) as scope,
+            (select coalesce(u.email, u.display_name) from users u where u.id = i.asker_id) as asker, i.created_at, i.state_since,
+            (select count(*)::int from items c where c.parent_id = i.id and c.class = 'done') as parts_done, (select count(*)::int from items c where c.parent_id = i.id) as parts
+       from items i where i.org_id = $1 and i.key = any($2::text[])`,
+    [p.orgId, [...keys]],
+  );
+  // The other items a column names, kept to the ones this reader may see.
+  const named = [...new Set(items.flatMap((i) => [...(i.parent ? [i.parent] : []), ...i.links.filter((l) => Object.values(ITEM_COLUMNS).includes(l.rel as LinkRel)).map((l) => l.target)]))];
+  const vis = visibleWhere(reach, 3);
+  const seen = named.length ? new Map((await ctx.dbRead.query<{ id: string; key: string }>(`select i.id, i.key from items i where i.org_id = $1 and i.id = any($2::text[]) and ${vis.sql}`, [p.orgId, named, ...vis.params])).map((r) => [r.id, r.key])) : new Map<string, string>();
+  const fc = columns.includes('forecast') ? await forecastOf(ctx.db, p.orgId) : undefined;
+  for (const i of items) {
+    const c = out.get(i.key)!;
+    for (const col of columns) {
+      const rel = ITEM_COLUMNS[col];
+      if (rel) c[col] = i.links.filter((l) => l.rel === rel).map((l) => seen.get(l.target)).filter((k): k is string => !!k).join(', ') || 'none';
+      else if (col === 'parent') c[col] = (i.parent && seen.get(i.parent)) || 'none';
+      else if (col === 'parts') c[col] = i.parts ? `${i.parts_done}/${i.parts} done` : 'none';
+      else if (col === 'decision') c[col] = (await Promise.all(i.links.filter((l) => l.rel === 'decision').map((l) => linkText(ctx, 'decision', l.target)))).join(', ') || 'none';
+      else if (col === 'proof') c[col] = proofText(await readProof(ctx.dbRead, { id: i.id, links: i.links.map((l) => ({ rel: l.rel as LinkRel, target: l.target })) }));
+      else if (col === 'scope') c[col] = i.scope ?? 'none';
+      else if (col === 'asker') c[col] = i.asker ?? 'nobody';
+      else if (col === 'created') c[col] = dayOf(i.created_at);
+      else if (col === 'moved') c[col] = dayOf(i.state_since);
+      else if (col === 'forecast') {
+        const f = fc?.items[i.id];
+        c[col] = f ? `50% by ${f.p50}, 85% by ${f.p85}` : 'none';
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Runs a query's text as this reader: a page of rows, the total, and the
+ * next page's query. `within` narrows it further, as a surface that shows
+ * one kind does; it is never widened.
+ */
+export async function runQuery(ctx: AppContext, p: Principal, text: string, opts: { within?: FindQuery; page?: number; limit?: number } = {}): Promise<QueryAnswer> {
+  const reach = await reachOf(ctx, p);
+  const { parsed, find: q } = await compileQuery(ctx, p, reach, text);
+  const limit = Math.min(opts.limit ?? parsed.limit ?? QUERY_PAGE, FIND_LIMIT);
+  const page = opts.page ?? parsed.page ?? 1;
+  const within: FindQuery = opts.within ? { ...opts.within, not: [...(opts.within.not ?? []), { not: [q] }] } : q;
+  const r = await find(ctx, p, { ...within, ...(q.sort ? { sort: q.sort } : {}), limit, offset: (page - 1) * limit }, reach);
+  const pages = Math.max(1, Math.ceil(r.total / limit));
+  const want = parsed.columns;
+  const extra = await columnsOf(ctx, p, reach, r.rows.map((x) => x.key), want.filter((c) => c !== 'owner'));
+  const rows = r.rows.map((x) => (want.length ? { ...x, columns: { ...extra.get(x.key), ...(want.includes('owner') ? { owner: x.owner ?? 'none' } : {}) } } : x));
+  return { query: queryText(parsed, { page }), parsed, rows, total: r.total, page, pages, ...(page < pages ? { next: queryText(parsed, { page: page + 1 }) } : {}) };
+}

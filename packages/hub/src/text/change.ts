@@ -36,6 +36,7 @@ import { EXCEPTIONS } from '../standards/exceptions.ts';
 import { askException, rewriteException } from '../standards/exception-write.ts';
 import { writeStanding } from '../tracking/standing-text.ts';
 import { DELEGATIONS } from '../tracking/standing.ts';
+import { QUERIES, savedLink, writeSaved } from '../tracking/saved-query.ts';
 import { describeBroken } from '../documents/links.ts';
 import { baseOf, rememberWrites, withLeases } from './rewrite.ts';
 
@@ -163,6 +164,11 @@ async function commitStanding(ctx: AppContext, p: Principal, n: number | undefin
   return { address: `${DELEGATIONS}/${r.number}`, status: r.status, version: String(r.number), message: r.message };
 }
 
+async function commitQuery(ctx: AppContext, p: Principal, slug: string, text: string): Promise<ChangeResult> {
+  const r = await writeSaved(ctx, p, slug, text);
+  return { address: `${QUERIES}/${slug}`, status: r.status, message: r.message, link: savedLink(ctx, slug) };
+}
+
 async function settle(run: () => Promise<ChangeResult>, address: string, topic: Topic): Promise<ChangeResult> {
   try {
     return await run();
@@ -190,6 +196,7 @@ export async function write(ctx: AppContext, p: Principal, writes: readonly Writ
   const exceptions: { number: number | undefined; text: string; address: string }[] = [];
   const standings: { number: number | undefined; text: string; address: string }[] = [];
   const statuses: { at: string; text: string; address: string }[] = [];
+  const queries: { slug: string; text: string; address: string }[] = [];
   const docWork = (workspace: string, slug: string | undefined): DocumentWork => {
     const key = `${workspace}/${slug ?? ''}`;
     let w = docs.get(key);
@@ -224,6 +231,8 @@ export async function write(ctx: AppContext, p: Principal, writes: readonly Writ
       else if (a.kind === 'delegations') standings.push({ number: undefined, text: x.text, address: x.address });
       else if (a.kind === 'delegation') standings.push({ number: a.number, text: x.text, address: x.address });
       else if (a.kind === 'status') statuses.push({ at: a.at, text: x.text, address: x.address });
+      else if (a.kind === 'query') queries.push({ slug: a.slug, text: x.text, address: x.address });
+      else if (a.kind === 'queries') throw badRequest('a saved query is written at queries/<slug>, the link it is opened by');
       else throw badRequest(`${x.address} is not a thing a write can make`);
     } catch (err) {
       refused.push({ address: given.address, status: 'refused', message: `${given.address} was not saved: ${taught(err, 'working-in-a-hub')}` });
@@ -241,6 +250,7 @@ export async function write(ctx: AppContext, p: Principal, writes: readonly Writ
   for (const x of exceptions) out.push(await settle(() => commitException(ctx, p, x.number, x.text, opts), x.address, 'standards'));
   for (const x of standings) out.push(await settle(() => commitStanding(ctx, p, x.number, x.text), x.address, 'delegations-and-proposals'));
   for (const x of statuses) out.push(await settle(() => commitStatus(ctx, p, x.at, x.text), x.address, 'status-editions'));
+  for (const x of queries) out.push(await settle(() => commitQuery(ctx, p, x.slug, x.text), x.address, 'queries'));
   await rememberWrites(ctx, p, out);
   return withLeases(ctx, p, placed, out);
 }
@@ -287,7 +297,7 @@ function swap(text: string, e: Edit, range: Range | undefined, where: string): s
 }
 
 interface Open {
-  readonly kind: 'document' | 'record' | 'item' | 'scopes' | 'standards' | 'conflict' | 'exception' | 'delegation' | 'status';
+  readonly kind: 'document' | 'record' | 'item' | 'scopes' | 'standards' | 'conflict' | 'exception' | 'delegation' | 'status' | 'query';
   readonly key: string;
   failed?: string;
   doc?: { at: DocumentAt; yaml: string; pages: Map<string, string>; touched: Set<string>; yamlTouched: boolean };
@@ -301,11 +311,11 @@ export async function patch(ctx: AppContext, p: Principal, edits: readonly Edit[
   const thing = async (a: Address): Promise<Open> => {
     if (a.kind === 'standard') refuseStandardWrite(thingAddress(a));
     if (a.kind === 'scope') refuseScopeWrite(thingAddress(a));
-    if (a.kind !== 'document' && a.kind !== 'page' && a.kind !== 'record' && a.kind !== 'item' && a.kind !== 'scopes' && a.kind !== 'standards' && a.kind !== 'conflict' && a.kind !== 'exception' && a.kind !== 'delegation' && a.kind !== 'status') throw badRequest('a patch changes a document, a page, a record, an item, the scope tree, the standard settings, a conflict, an exception, a delegation, or a status edition; a new thing is a vantage_write');
-    const key = a.kind === 'record' ? a.ref : a.kind === 'item' ? a.key : a.kind === 'scopes' ? SCOPES : a.kind === 'standards' ? STANDARD : a.kind === 'conflict' ? `${CONFLICTS}/${a.number}` : a.kind === 'exception' ? `${EXCEPTIONS}/${a.number}` : a.kind === 'delegation' ? `${DELEGATIONS}/${a.number}` : a.kind === 'status' ? `status/${a.at}` : `${a.workspace}/${a.document}`;
+    if (a.kind !== 'document' && a.kind !== 'page' && a.kind !== 'record' && a.kind !== 'item' && a.kind !== 'scopes' && a.kind !== 'standards' && a.kind !== 'conflict' && a.kind !== 'exception' && a.kind !== 'delegation' && a.kind !== 'status' && a.kind !== 'query') throw badRequest('a patch changes a document, a page, a record, an item, the scope tree, the standard settings, a conflict, an exception, a delegation, a status edition, or a saved query; a new thing is a vantage_write');
+    const key = a.kind === 'record' ? a.ref : a.kind === 'item' ? a.key : a.kind === 'scopes' ? SCOPES : a.kind === 'standards' ? STANDARD : a.kind === 'conflict' ? `${CONFLICTS}/${a.number}` : a.kind === 'exception' ? `${EXCEPTIONS}/${a.number}` : a.kind === 'delegation' ? `${DELEGATIONS}/${a.number}` : a.kind === 'status' ? `status/${a.at}` : a.kind === 'query' ? `${QUERIES}/${a.slug}` : `${a.workspace}/${a.document}`;
     let o = open.get(key);
     if (o) return o;
-    if (a.kind === 'conflict' || a.kind === 'exception' || a.kind === 'delegation' || a.kind === 'status') {
+    if (a.kind === 'conflict' || a.kind === 'exception' || a.kind === 'delegation' || a.kind === 'status' || a.kind === 'query') {
       const current = (await readThing(ctx, p, a)).text;
       o = { kind: a.kind, key, record: { text: current, current } };
     } else if (a.kind === 'scopes' || a.kind === 'standards') {
@@ -346,7 +356,7 @@ export async function patch(ctx: AppContext, p: Principal, edits: readonly Edit[
           if (!path) throw badRequest('set, add, and remove take a path: workspaces.shop');
           r.text = applyEdits(r.text, [EditOperationSchema.parse({ op: e.op, path, ...(e.op === 'remove' ? {} : { value: e.value }) })]);
         } else r.text = swap(r.text, e, part ? lineRange(part, r.text.split('\n').length) ?? pathLines(r.text, part) ?? missing(o.key, part) : undefined, e.address);
-      } else if (a.kind === 'record' || a.kind === 'item' || a.kind === 'conflict' || a.kind === 'exception' || a.kind === 'delegation' || a.kind === 'status') {
+      } else if (a.kind === 'record' || a.kind === 'item' || a.kind === 'conflict' || a.kind === 'exception' || a.kind === 'delegation' || a.kind === 'status' || a.kind === 'query') {
         if (e.op) throw badRequest("a record, an item, a conflict, an exception, a delegation, or a status edition changes by old and new; its header's fields are text too (status: proposed)");
         const r = o.record!;
         r.text = swap(r.text, e, part ? markdownRange(r.text, part) ?? missing(o.key, part) : undefined, e.address);
@@ -411,6 +421,11 @@ export async function patch(ctx: AppContext, p: Principal, edits: readonly Edit[
     if (o.kind === 'delegation') {
       const r = o.record!;
       out.push(await settle(() => commitStanding(ctx, p, Number(o.key.slice(DELEGATIONS.length + 1)), r.text), o.key, 'delegations-and-proposals'));
+      continue;
+    }
+    if (o.kind === 'query') {
+      const r = o.record!;
+      out.push(await settle(() => commitQuery(ctx, p, o.key.slice(QUERIES.length + 1), r.text), o.key, 'queries'));
       continue;
     }
     if (o.kind === 'status') {

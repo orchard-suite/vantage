@@ -1,7 +1,8 @@
 /**
- * How a read of items is narrowed (VAN-3024): the filters a caller names,
- * and what the caller may see. A list, a count, and a roadmap narrow the
- * same way, so a filter means the same everywhere.
+ * How a read of items is narrowed (VAN-3024, VAN-3042): the filters a
+ * caller names, and what the caller may see. A list, a count, a roadmap,
+ * a query, and a command narrow the same way, so a filter means the same
+ * everywhere; the query language compiles to this and nothing else.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -11,16 +12,21 @@ import { findItem, visibleWhere, type Reach } from './access.ts';
 import { checkScope, ownerOf, scopeSql } from './owner.ts';
 import { dueWhere, type DueFilter } from './due.ts';
 import { dayOf } from '../day.ts';
-import type { ItemState } from './state.ts';
+import type { ItemState, LinkRel } from './state.ts';
+import type { Sort } from './query.ts';
 
 export interface FindQuery {
   readonly kinds?: readonly string[];
   readonly state?: string;
+  /** Any of these states. */
+  readonly states?: readonly string[];
   readonly class?: ItemState['class'];
-  /** `me`, or a person's email. */
+  /** Any of these classes. */
+  readonly classes?: readonly ItemState['class'][];
+  /** `me`, a person's email, or `none`. */
   readonly holder?: string;
   readonly asker?: string;
-  /** `me`, a person's email, or team:<slug>. */
+  /** `me`, a person's email, team:<slug>, or `none`. */
   readonly owner?: string;
   /** A scope's id: the items in it and in every scope under it. */
   readonly scope?: string;
@@ -34,41 +40,60 @@ export interface FindQuery {
   readonly open?: boolean;
   /** Only these items, by key. */
   readonly keys?: readonly string[];
+  /** Only these items, by id: what a forecast clause found. */
+  readonly ids?: readonly string[];
   readonly labels?: Readonly<Record<string, string>>;
+  /** A label set to anything (true) or not set (false). */
+  readonly labelSet?: Readonly<Record<string, boolean>>;
+  /** A parent's key, or `none` for items that are part of nothing. */
   readonly parent?: string;
+  /** Links the item makes: of a relation, to a target in the form the hub keeps it, when one is named. */
+  readonly links?: readonly { readonly rel: LinkRel; readonly target?: string }[];
+  /** Items with proof (parts, or links named as proof), or with none. */
+  readonly proof?: boolean;
+  /** Days an item was made, last changed, or moved to its state: from (inclusive) and to (exclusive), YYYY-MM-DD. */
+  readonly dates?: readonly { readonly field: 'created' | 'updated' | 'moved'; readonly from?: string; readonly to?: string }[];
   /** Words in the title, the labels, or the body. */
   readonly q?: string;
   /** Only the items due soon, or only the items overdue, today in the hub's time zone. */
   readonly due?: DueFilter;
+  /** Only items after this key, as key order runs: by prefix, then number. */
+  readonly after?: string;
+  /** Items each of these does not match. */
+  readonly not?: readonly FindQuery[];
+  /** The order rows come in; by default a kind's order for one kind, else newest first. */
+  readonly sort?: { readonly by: Sort; readonly desc: boolean };
   readonly limit?: number;
   readonly offset?: number;
   /** Answer counts by this field instead of rows. */
   readonly countBy?: 'state' | 'class' | 'kind' | 'holder';
 }
 
-/**
- * The where clause every read of items narrows by: the query's filters and
- * what the caller may see, over `items i join item_kinds k`, with `$1` the
- * caller's organization. A list, a count, and a roadmap narrow the same way.
- */
-export async function itemWhere(ctx: AppContext, p: Principal, q: FindQuery, reach: Reach): Promise<{ where: string[]; params: unknown[] }> {
-  const params: unknown[] = [p.orgId];
-  const where = ['i.org_id = $1'];
+const DATE_COLUMN = { created: 'i.created_at', updated: 'i.updated_at', moved: 'i.state_since' } as const;
+
+/** The conditions one query adds, with its parameters pushed onto `params`. */
+async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Reach, params: unknown[]): Promise<string[]> {
+  const where: string[] = [];
   const add = (sql: (n: number) => string, v: unknown): void => {
     params.push(v);
     where.push(sql(params.length));
   };
   if (q.kinds?.length) add((n) => `k.prefix = any($${n}::text[])`, q.kinds.map((k) => k.toUpperCase()));
   if (q.state) add((n) => `i.state = $${n}`, q.state);
+  if (q.states?.length) add((n) => `i.state = any($${n}::text[])`, [...q.states]);
   if (q.class) add((n) => `i.class = $${n}`, q.class);
+  if (q.classes?.length) add((n) => `i.class = any($${n}::text[])`, [...q.classes]);
   const person = async (who: string): Promise<string> => (who === 'me' ? p.userId : (await maybe<{ id: string }>(ctx.db, 'select id from users where org_id = $1 and lower(email) = lower($2)', [p.orgId, who]))?.id ?? '-');
-  if (q.holder) add((n) => `i.holders ? $${n}`, await person(q.holder));
+  if (q.holder === 'none') where.push("i.holders = '[]'::jsonb");
+  else if (q.holder) add((n) => `i.holders ? $${n}`, await person(q.holder));
   if (q.asker) add((n) => `i.asker_id = $${n}`, await person(q.asker));
   if (q.watcher) add((n) => `i.watchers ? $${n}`, await person(q.watcher));
   if (q.working) add((n) => `(i.claim_user = $${n} and i.claim_agent is not null and i.claim_until > now())`, await person(q.working));
   if (q.open) where.push("i.class not in ('done', 'parked')");
   if (q.keys) add((n) => `i.key = any($${n}::text[])`, [...q.keys]);
-  if (q.owner) {
+  if (q.ids) add((n) => `i.id = any($${n}::text[])`, [...q.ids]);
+  if (q.owner === 'none') where.push('i.owner_id is null');
+  else if (q.owner) {
     const o = await ownerOf(ctx.db, p, q.owner).catch(() => undefined);
     add((n) => `i.owner_kind = $${n}`, o?.kind ?? '-');
     add((n) => `i.owner_id = $${n}`, o?.id ?? '-');
@@ -78,13 +103,33 @@ export async function itemWhere(ctx: AppContext, p: Principal, q: FindQuery, rea
     where.push(scopeSql(1, params.length));
   }
   if (q.delegated !== undefined) where.push(q.delegated ? 'i.delegated_by is not null' : 'i.delegated_by is null');
-  for (const [name, value] of Object.entries(q.labels ?? {})) {
+  const labelName = (name: string): string => {
     if (!/^[a-z][a-z0-9_]*$/.test(name)) throw badRequest(`${name} is not a label name`);
-    add((n) => `i.labels ->> '${name}' = $${n}`, value);
-  }
-  if (q.parent) {
+    return name;
+  };
+  for (const [name, value] of Object.entries(q.labels ?? {})) add((n) => `i.labels ->> '${labelName(name)}' = $${n}`, value);
+  for (const [name, set] of Object.entries(q.labelSet ?? {})) where.push(`${set ? '' : 'not '}(i.labels ? '${labelName(name)}')`);
+  if (q.parent === 'none') where.push('i.parent_id is null');
+  else if (q.parent) {
     const parent = await findItem(ctx, p, q.parent, reach);
     add((n) => `i.parent_id = $${n}`, parent.item.id);
+  }
+  for (const l of q.links ?? []) {
+    params.push(l.rel);
+    const rel = params.length;
+    if (l.target === undefined) where.push(`exists (select 1 from item_links l where l.item_id = i.id and l.rel = $${rel})`);
+    else add((n) => `exists (select 1 from item_links l where l.item_id = i.id and l.rel = $${rel} and l.target = $${n})`, l.target);
+  }
+  if (q.proof !== undefined) where.push(`${q.proof ? '' : 'not '}(exists (select 1 from items c where c.parent_id = i.id) or exists (select 1 from item_links l where l.item_id = i.id and l.rel = 'proof'))`);
+  for (const d of q.dates ?? []) {
+    if (d.from) add((n) => `${DATE_COLUMN[d.field]} >= $${n}::date`, d.from);
+    if (d.to) add((n) => `${DATE_COLUMN[d.field]} < $${n}::date`, d.to);
+  }
+  if (q.after) {
+    const m = /^([A-Z][A-Z0-9]{1,11})-(\d{1,9})$/.exec(q.after);
+    if (!m) throw badRequest('after names an item by its key, SW-12');
+    params.push(m[1]);
+    add((n) => `(k.prefix > $${n - 1} or (k.prefix = $${n - 1} and i.number > $${n}::int))`, Number(m[2]));
   }
   if (q.q?.trim()) add((n) => `i.search @@ plainto_tsquery('english', $${n})`, q.q.trim());
   if (q.due) {
@@ -92,6 +137,22 @@ export async function itemWhere(ctx: AppContext, p: Principal, q: FindQuery, rea
     params.push(...d.params);
     where.push(d.sql);
   }
+  // A clause that does not hold, null included: a missing label is not the label.
+  for (const n of q.not ?? []) {
+    const sub = await conditions(ctx, p, n, reach, params);
+    if (sub.length) where.push(`not coalesce((${sub.join(' and ')}), false)`);
+  }
+  return where;
+}
+
+/**
+ * The where clause every read of items narrows by: the query's filters and
+ * what the caller may see, over `items i join item_kinds k`, with `$1` the
+ * caller's organization. A list, a count, and a roadmap narrow the same way.
+ */
+export async function itemWhere(ctx: AppContext, p: Principal, q: FindQuery, reach: Reach): Promise<{ where: string[]; params: unknown[] }> {
+  const params: unknown[] = [p.orgId];
+  const where = ['i.org_id = $1', ...(await conditions(ctx, p, q, reach, params))];
   const vis = visibleWhere(reach, params.length + 1);
   params.push(...vis.params);
   where.push(vis.sql);

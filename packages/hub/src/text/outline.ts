@@ -37,6 +37,7 @@ import { dayOf } from '../day.ts';
 import { mine, mineText } from '../tracking/mine.ts';
 import { statusOutline } from '../status/write.ts';
 import { programThing } from '../program/thing.ts';
+import { askText, queriesText, savedOutline } from './query-text.ts';
 
 const n = (x: number): string => x.toLocaleString('en-US');
 const plural = (count: number, word: string): string => `${n(count)} ${word}${count === 1 ? '' : 's'}`;
@@ -237,6 +238,12 @@ export async function outline(ctx: AppContext, p: Principal, given: Address): Pr
     case 'program':
       // The card is the outline, whatever part is named: every part inside its budget, each naming the read for the rest. Only a read of #since moves the bookmark.
       return fit((await programThing(ctx, p, a.scope)).text.split('\n'), `vantage_read program/${a.scope}#<part>`);
+    case 'ask':
+      return fit((await askText(ctx, p, a.text)).split('\n'), `vantage_outline "?${a.text} limit: 15", then the page it names next`);
+    case 'queries':
+      return fit((await queriesText(ctx, p)).split('\n'), 'GET /api/v1/queries');
+    case 'query':
+      return fit((await savedOutline(ctx, p, a.slug)).split('\n'), `vantage_outline "?saved: ${a.slug} page: 2"`);
     case 'mine':
       return fit(mineText(await mine(ctx, p), ctx.config.PUBLIC_URL).split('\n'), 'GET /api/v1/items?list=mine');
     case 'workspace':

@@ -129,7 +129,7 @@ export interface BundleView extends BundlePicture {
   readonly deck?: BundleDeck;
   readonly beside?: string;
   /** Roadmaps: the kind it draws, the look it opens on, and the milestone it ends at; the items come from the hub (VAN-3036). */
-  readonly roadmap?: { readonly of: string; readonly look: 'lanes' | 'timeline' | 'path'; readonly toward?: string };
+  readonly roadmap?: { readonly of: string; readonly look: 'lanes' | 'timeline' | 'path'; readonly toward?: string; readonly query?: string };
 }
 
 /** What the reader is looking at, for the hub panels: the view, the picture on the stage, and the selected box. */

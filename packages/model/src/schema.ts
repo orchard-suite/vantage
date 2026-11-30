@@ -349,6 +349,7 @@ export const RoadmapViewSchema = viewBase
     of: z.string().regex(/^[A-Z][A-Z0-9]{1,11}$/, 'a kind prefix').optional().describe("The kind whose items it draws, by prefix; by default the kind this document defines"),
     look: z.enum(ROADMAP_LOOKS).optional().describe('Where the view opens: lanes (by horizon), timeline (on dates from proof and forecast), or path (by what each item waits on); the reader flips between them. Default lanes'),
     toward: z.string().regex(/^[A-Z][A-Z0-9]{1,11}-[0-9]+$/, 'an item key').optional().describe('A milestone, by key: the path look ends at it and the timeline marks it'),
+    query: z.string().max(2000).optional().describe('The item query that narrows what it draws (VAN-3042): label: area=api state: open, or a saved query as saved: <slug>. Each reader sees the items of it they may see'),
   })
   .strict();
 

@@ -66,12 +66,12 @@ async function registryHays(ctx: AppContext, p: Principal, prefix: string): Prom
   });
 }
 
-async function haystack(ctx: AppContext, p: Principal, given: Address, query: string, regex: boolean): Promise<{ hays: Hay[]; picked?: string }> {
+async function haystack(ctx: AppContext, p: Principal, given: Address, query: string, regex: boolean): Promise<{ hays: Hay[]; picked?: string; rest?: string }> {
   const a = await placeAddress(ctx, p, given);
   switch (a.kind) {
     case 'kind': {
-      const r = await itemHays(ctx, p, a.prefix, query);
-      return { hays: r.hays.map((h) => hay(h.address, h.text, { first: h.first, link: h.link })), ...(r.picked ? { picked: r.picked } : {}) };
+      const r = await itemHays(ctx, p, a.prefix, query, a.part, regex);
+      return { hays: r.hays.map((h) => hay(h.address, h.text, { first: h.first, link: h.link })), ...(r.picked ? { picked: r.picked } : {}), ...(r.rest ? { rest: r.rest } : {}) };
     }
     case 'guide':
       return { hays: [hay('guide', guideText())] };
@@ -91,6 +91,9 @@ async function haystack(ctx: AppContext, p: Principal, given: Address, query: st
     case 'exception':
     case 'delegations':
     case 'delegation':
+    case 'ask':
+    case 'queries':
+    case 'query':
     case 'mine':
     case 'status':
     case 'program':
@@ -201,13 +204,14 @@ export interface FindInput {
 export async function find(ctx: AppContext, p: Principal, input: FindInput): Promise<string> {
   const a = parseAddress(input.in);
   const regex = input.regex ?? false;
-  const { hays, picked } = await haystack(ctx, p, a, input.query, regex);
+  const { hays, picked, rest } = await haystack(ctx, p, a, input.query, regex);
+  const tail = rest ? [rest] : [];
   const m = matcher(input.query, regex);
   const scope = `${plural(hays.length, 'thing')}${picked ? ` (${picked})` : ''}`;
   const matches = scan(hays, m.all);
   if (!matches.length) {
     const held = some(hays, m.words);
-    if (!held.length) return `no line matches in ${scope}${input.in ? '' : '; name a place in "in" to look through every line of it'}`;
+    if (!held.length) return [`no line matches in ${scope}${input.in ? '' : '; name a place in "in" to look through every line of it'}`, ...tail].join('\n');
     const shown = held.slice(0, BUDGET.listRows);
     const best = shown[0]!.hay.address;
     return [
@@ -215,6 +219,7 @@ export async function find(ctx: AppContext, p: Principal, input: FindInput): Pro
       ...shown.map((x) => `${x.hay.address}: ${plural(x.lines, 'line')} with ${x.held.join(', ')}${linked(x.hay)}`),
       ...(held.length > shown.length ? [`${held.length - shown.length} more things left out, the fewest words held`] : []),
       `more: vantage_outline ${best} and read a part, or vantage_find fewer words in: ${best}`,
+      ...tail,
     ].join('\n');
   }
   const byAddress = new Map(hays.map((h) => [h.address, h]));
@@ -225,7 +230,7 @@ export async function find(ctx: AppContext, p: Principal, input: FindInput): Pro
     const counted = [...byThing].sort((x, y) => byAddress.get(x[0])!.tier - byAddress.get(y[0])!.tier || y[1] - x[1]);
     const shownCounts = counted.slice(0, BUDGET.listRows);
     const left = counted.length - shownCounts.length;
-    return [head, ...shownCounts.map(([address, count]) => `${address}: ${count}${linked(byAddress.get(address))}`), ...(left ? [`${left} more things left out, the fewest matches. more: narrow "in" to one of the things above`] : [])].join('\n');
+    return [head, ...shownCounts.map(([address, count]) => `${address}: ${count}${linked(byAddress.get(address))}`), ...(left ? [`${left} more things left out, the fewest matches. more: narrow "in" to one of the things above`] : []), ...tail].join('\n');
   }
   const shown = matches.slice(0, BUDGET.findLines);
   const lines = [head];
@@ -237,5 +242,6 @@ export async function find(ctx: AppContext, p: Principal, input: FindInput): Pro
     lines.push(`${x.address}:${x.line}: ${clip(x.text)}`);
   }
   if (shown.length < matches.length) lines.push(`${matches.length - shown.length} more lines left out. more: narrow "in" to one of: ${[...byThing.keys()].slice(0, 8).join(', ')}; or count: true`);
+  lines.push(...tail);
   return lines.join('\n');
 }

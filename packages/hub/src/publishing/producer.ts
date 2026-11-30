@@ -38,7 +38,7 @@ async function roadmapsFor(ctx: AppContext, yaml: string, reader: Principal | un
     return {};
   }
   const out: Record<string, RoadmapData> = {};
-  for (const v of views) out[v.id] = await roadmapOf(ctx, reader, v.of, v.toward ? { toward: v.toward } : {});
+  for (const v of views) out[v.id] = await roadmapOf(ctx, reader, v.of, { ...(v.toward ? { toward: v.toward } : {}), ...(v.query ? { query: v.query } : {}) });
   return out;
 }
 

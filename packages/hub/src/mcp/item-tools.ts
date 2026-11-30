@@ -13,6 +13,7 @@ import { randomId } from '../crypto.ts';
 import { badRequest } from '../http.ts';
 import { attach, hold, link, move, note, put, release, watch, type WriteAnswer } from '../tracking/write.ts';
 import { ask, claim, finish, renew } from '../tracking/work.ts';
+import { commandText, runCommand } from '../tracking/command.ts';
 import type { Place } from '../tracking/rank.ts';
 import { queue, queueText } from '../tracking/queue.ts';
 import { guardFor, refusalText, text } from './run.ts';
@@ -20,7 +21,8 @@ import { keysIn } from '@vantage/model';
 import { linkKeys, linksFor } from '../text/links.ts';
 
 interface Action {
-  readonly item: string;
+  readonly item?: string | undefined;
+  readonly command?: string | undefined;
   readonly move?: string | undefined;
   readonly note?: string | undefined;
   readonly revision?: string | undefined;
@@ -44,6 +46,13 @@ interface Action {
 /** Runs one action: exactly one of move, hold, release, watch, place, delegate, link, unlink, attach, or a note alone. */
 export async function runAction(ctx: AppContext, p: Principal, a: Action): Promise<WriteAnswer> {
   const key = a.key ?? randomId();
+  if (a.command !== undefined) {
+    if (a.item !== undefined || Object.entries(a).some(([k, v]) => v !== undefined && k !== 'command' && k !== 'key')) throw badRequest('a command stands alone: its query names the items and its change what to do');
+    const r = await runCommand(ctx, p, a.command, key);
+    return { status: r.changed ? 'done' : 'unchanged', line: commandText(r), key: '' };
+  }
+  if (!a.item) throw badRequest('an action names its item, or is a command');
+  const item = a.item;
   const verbs = (['move', 'hold', 'release', 'place', 'link', 'unlink', 'attach', 'claim', 'renew', 'finish', 'ask', 'delegate', 'watch', 'accept'] as const).filter((v) => a[v] !== undefined && (a[v] !== false || v === 'delegate' || v === 'watch'));
   if (verbs.length > 1) throw badRequest(`one action does one thing; ${verbs.join(' and ')} go in separate actions`);
   if (a.revision !== undefined && !a.move) throw badRequest('revision goes with a move; to set it alone, the owner puts the item');
@@ -123,10 +132,10 @@ export function registerItemTools(server: McpServer, ctx: AppContext, p: Princip
       for (const a of actions) {
         try {
           const r = await runAction(ctx, p, a);
-          said.push({ line: r.line, key: r.key });
+          said.push({ line: r.line, ...(r.key ? { key: r.key } : {}) });
         } catch (err) {
           failed += 1;
-          said.push({ line: `${a.item}: ${refusalText(err)}` });
+          said.push({ line: `${a.item ?? 'command'}: ${refusalText(err)}` });
         }
       }
       return text(await actionLines(ctx, p, said), failed === actions.length);

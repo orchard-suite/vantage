@@ -192,6 +192,7 @@ export async function createBridge(link: HubLink, opts: BridgeOptions = {}): Pro
       const lines = r.content.map((c) => (c.type === 'text' ? c.text : '')).join('\n').split('\n');
       for (const a of args.actions) {
         const said = lines.find((l) => l.startsWith(`${a.item} `)) ?? '';
+        if (!a.item) continue;
         if (a.claim && said.includes('is claimed by you')) claims.add(a.item);
         if ((a.finish || a.release === 'me') && !said.includes(': ')) claims.delete(a.item);
       }

@@ -1,0 +1,159 @@
+/**
+ * A parsed query turned into the hub's one filter (VAN-3042): every clause
+ * becomes a field of FindQuery, which `where.ts` narrows by, access
+ * included. A name the clause gives (a person, a parent, a link's target)
+ * is read as the caller may see it, so a query never reaches past them. A
+ * saved query named with `saved:` is read in place, as its reader.
+ */
+import { STATE_CLASSES, type StateClass } from '@vantage/model';
+import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
+import { badRequest } from '../http.ts';
+import { dayOf } from '../day.ts';
+import { requireDecision } from '../decisions/read.ts';
+import { forecastOf } from '../forecast/plan.ts';
+import { findItem, type Reach } from './access.ts';
+import { DUE_FILTERS, type DueFilter } from './due.ts';
+import { LINK_RELS, type LinkRel } from './state.ts';
+import { ITEM_RELS } from './links.ts';
+import { dateRange, parseQuery, type Clause, type ParsedQuery } from './query.ts';
+import { savedText } from './saved-query.ts';
+import type { FindQuery } from './where.ts';
+
+/** How deep one saved query may name another. */
+const SAVED_DEPTH = 3;
+
+type Mutable<T> = { -readonly [K in keyof T]: T[K] };
+
+const yes = (field: string, v: string): boolean => {
+  if (['yes', 'true'].includes(v)) return true;
+  if (['no', 'false'].includes(v)) return false;
+  throw badRequest(`${field}: is yes or no`);
+};
+
+const list = (v: string): string[] => v.split(',').map((x) => x.trim()).filter(Boolean);
+
+/** A link's target in the form the hub keeps it: an item's id, a record's id, or a document's box or view. */
+async function linkTarget(ctx: AppContext, p: Principal, reach: Reach, rel: LinkRel, target: string): Promise<string> {
+  if (ITEM_RELS.includes(rel) || rel === 'proof' || rel === 'became') {
+    if (/^[A-Z][A-Z0-9]{1,11}-\d{1,9}$/.test(target) && rel !== 'became') return (await findItem(ctx, p, target, reach)).item.id;
+  }
+  if (rel === 'decision') return (await requireDecision(ctx, p, target, 'viewer')).row.id;
+  return target;
+}
+
+/** One clause as the part of FindQuery it sets. */
+async function clauseQuery(ctx: AppContext, p: Principal, reach: Reach, c: Clause, depth: number): Promise<FindQuery> {
+  const v = c.value;
+  switch (c.field) {
+    case 'kind':
+      return { kinds: list(v).map((k) => k.toUpperCase()) };
+    case 'key':
+      return { keys: list(v).map((k) => k.toUpperCase()) };
+    case 'state': {
+      // A state's id, a class, or open: one word for the states a person means.
+      const words = list(v);
+      if (words.length === 1 && words[0] === 'open') return { open: true };
+      const classes = words.filter((w): w is StateClass => (STATE_CLASSES as readonly string[]).includes(w));
+      const states = words.filter((w) => !(STATE_CLASSES as readonly string[]).includes(w));
+      if (words.includes('open')) throw badRequest('state: open stands alone; to add states to it, name the classes: state: not-started,in-progress,review');
+      // Either a class or a state: not (in none of the classes and none of the states).
+      if (classes.length && states.length) return { not: [{ not: [{ classes }, { states }] }] };
+      return classes.length ? { classes } : { states };
+    }
+    case 'class': {
+      const classes = list(v);
+      for (const x of classes) if (!(STATE_CLASSES as readonly string[]).includes(x)) throw badRequest(`class is one of ${STATE_CLASSES.join(', ')}`);
+      return { classes: classes as StateClass[] };
+    }
+    case 'owner':
+      return { owner: v };
+    case 'holder':
+      return { holder: v };
+    case 'asker':
+      return { asker: v };
+    case 'watcher':
+      return { watcher: v };
+    case 'working':
+      return { working: v };
+    case 'scope':
+      return { scope: v };
+    case 'delegated':
+      return { delegated: yes('delegated', v) };
+    case 'proof':
+      return { proof: yes('proof', v) };
+    case 'label': {
+      const at = v.indexOf('=');
+      if (at < 1) throw badRequest('label: is name=value, name=* for any value, or name= for none');
+      const name = v.slice(0, at);
+      const value = v.slice(at + 1);
+      if (value === '*') return { labelSet: { [name]: true } };
+      if (value === '') return { labelSet: { [name]: false } };
+      return { labels: { [name]: value } };
+    }
+    case 'parent':
+      return { parent: v === 'none' ? 'none' : v.toUpperCase() };
+    case 'link': {
+      const at = v.indexOf('=');
+      const rel = (at < 0 ? v : v.slice(0, at)) as LinkRel;
+      if (!(LINK_RELS as readonly string[]).includes(rel)) throw badRequest(`link: names a relation, ${LINK_RELS.join(', ')}, and may name its target: link: waits-on=SW-12`);
+      return { links: [at < 0 ? { rel } : { rel, target: await linkTarget(ctx, p, reach, rel, v.slice(at + 1)) }] };
+    }
+    case 'due':
+      if (!(DUE_FILTERS as readonly string[]).includes(v)) throw badRequest(`due: is ${DUE_FILTERS.join(' or ')}`);
+      return { due: v as DueFilter };
+    case 'created':
+    case 'updated':
+    case 'moved':
+      return { dates: [{ field: c.field, ...dateRange(c.field, v, dayOf()) }] };
+    case 'forecast': {
+      // The 85% forecast, the date a plan is read against; none is open work with no forecast.
+      const fc = await forecastOf(ctx.db, p.orgId);
+      if (v === 'none') return { open: true, not: [{ ids: Object.keys(fc.items) }] };
+      const r = dateRange('forecast', v, dayOf());
+      return { ids: Object.entries(fc.items).filter(([, f]) => (!r.from || f.p85 >= r.from) && (!r.to || f.p85 < r.to)).map(([id]) => id) };
+    }
+    case 'saved':
+      return (await compileParsed(ctx, p, reach, parseQuery(await savedText(ctx, p, v)), depth + 1)).find;
+  }
+}
+
+/** Two filters that must both hold: their fields joined, a field both set kept by nesting the second. */
+function both(a: FindQuery, b: FindQuery): FindQuery {
+  const out: Mutable<FindQuery> = { ...a };
+  const rest: Mutable<FindQuery> = {};
+  for (const [k, v] of Object.entries(b) as [keyof FindQuery, never][]) {
+    if (v === undefined) continue;
+    if (k === 'not') out.not = [...(out.not ?? []), ...(v as readonly FindQuery[])];
+    else if (k === 'dates' || k === 'links') out[k] = [...((out[k] as readonly never[] | undefined) ?? []), ...(v as readonly never[])] as never;
+    else if ((k === 'labels' || k === 'labelSet') && !Object.keys(v).some((n) => out[k] && n in (out[k] as object))) out[k] = { ...(out[k] as object), ...(v as object) } as never;
+    else if (out[k] === undefined) out[k] = v;
+    else rest[k] = v;
+  }
+  // A field named twice must hold twice: the second is kept nested, as not (not it).
+  if (Object.keys(rest).length) out.not = [...(out.not ?? []), { not: [rest] }];
+  return out;
+}
+
+export interface Compiled {
+  readonly parsed: ParsedQuery;
+  readonly find: FindQuery;
+}
+
+async function compileParsed(ctx: AppContext, p: Principal, reach: Reach, parsed: ParsedQuery, depth: number): Promise<Compiled> {
+  if (depth > SAVED_DEPTH) throw badRequest(`a saved query names saved queries at most ${SAVED_DEPTH} deep`);
+  let find: FindQuery = {};
+  for (const c of parsed.clauses) {
+    const part = await clauseQuery(ctx, p, reach, c, depth);
+    find = both(find, c.not ? { not: [part] } : part);
+  }
+  if (parsed.words.length) find = both(find, { q: parsed.words.join(' ') });
+  if (parsed.sort) find = { ...find, sort: parsed.sort };
+  if (parsed.after) find = { ...find, after: parsed.after, sort: { by: 'key', desc: false } };
+  return { parsed, find };
+}
+
+/** A query's text compiled to the one filter, as this reader may see. */
+export async function compileQuery(ctx: AppContext, p: Principal, reach: Reach, text: string): Promise<Compiled> {
+  return compileParsed(ctx, p, reach, parseQuery(text), 0);
+}

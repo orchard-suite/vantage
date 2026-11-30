@@ -19,6 +19,7 @@ import { forecastsWork } from '../forecast/read.ts';
 import { reachOf, visibleWhere } from './access.ts';
 import { kindByPrefix, type KindDef, type KindRow } from './kinds.ts';
 import { itemWhere, type FindQuery } from './where.ts';
+import { compileQuery } from './query-compile.ts';
 import { ownerLabels } from './owner.ts';
 import { dueOf } from './due.ts';
 import { spanFrom, spanSql, type Span } from './dates.ts';
@@ -73,7 +74,7 @@ function endedOf(r: ItemRow): { ended?: string; endedBy?: EndedBy } {
 }
 
 /** What a roadmap is narrowed by: the same filters a list takes, and a milestone to end at. */
-export type RoadmapQuery = Pick<FindQuery, 'state' | 'owner' | 'holder' | 'scope' | 'labels' | 'due'> & { readonly toward?: string | undefined };
+export type RoadmapQuery = Pick<FindQuery, 'state' | 'owner' | 'holder' | 'scope' | 'labels' | 'due'> & { readonly toward?: string | undefined; /** The item query (VAN-3042), which narrows the kind's items further. */ readonly query?: string | undefined };
 
 export async function roadmapOf(ctx: AppContext, p: Principal, prefix: string, opts: RoadmapQuery = {}): Promise<RoadmapData & { more: number }> {
   const kind = await kindByPrefix(ctx.dbRead, p.orgId, prefix);
@@ -81,8 +82,9 @@ export async function roadmapOf(ctx: AppContext, p: Principal, prefix: string, o
   if (!kind) throw notFound(`kind ${prefix}`);
   const def = kind.definition;
   const horizons = horizonOf(def);
-  const { toward, ...filters } = opts;
-  const { where, params } = await itemWhere(ctx, p, { ...filters, kinds: [kind.prefix] }, reach);
+  const { toward, query, ...filters } = opts;
+  const narrowed = query ? (await compileQuery(ctx, p, reach, query)).find : undefined;
+  const { where, params } = await itemWhere(ctx, p, { ...filters, kinds: [kind.prefix], ...(narrowed ? { not: [{ not: [narrowed] }] } : {}) }, reach);
   if (horizons) params.push([...horizons]);
   const order = orderSql(horizons ? params.length : undefined);
   const rows = await ctx.dbRead.query<ItemRow>(

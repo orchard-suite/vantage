@@ -38,26 +38,34 @@ import { itemBody } from './item-page.ts';
 import { keysIn, ROADMAP_LOOKS, type RoadmapLook } from '@vantage/model';
 import { linksFor } from '../text/links.ts';
 import { keysOf } from './decisions-page.ts';
-import { filtersOf, labelFilter } from './work-bulk.ts';
+import { filtersOf } from './work-bulk.ts';
+import { runQuery } from '../tracking/query-read.ts';
+import { listSaved, savedQuery } from '../tracking/saved-query.ts';
+import { parseQuery } from '../tracking/query.ts';
+import { queryBody } from './query-page.ts';
 import { statusOutline, statusThing } from '../status/write.ts';
 import { statusBody } from './status-page.ts';
 import { RULE_SCRIPT } from './decisions-page.ts';
 
 export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonly KindRow[], q: Record<string, string>): Promise<WorkTabModel> {
   const current = kinds.find((k) => k.prefix === q['kind']) ?? kinds[0];
-  if (!current) return { kinds, counts: {}, rows: [], total: 0, look: 'list', roadmapLook: 'lanes', author: false, filters: {}, scopes: [] };
+  if (!current) return { kinds, counts: {}, rows: [], total: 0, look: 'list', roadmapLook: 'lanes', author: false, filters: {}, saved: [] };
   const state = current.definition.states.some((s) => s.id === q['state']) ? q['state'] : undefined;
   // A kind that reads due dates can be narrowed to the items overdue or due soon, with a count of each.
   const dated = readsDue(current.definition);
   const due = dated && (DUE_FILTERS as readonly string[]).includes(q['due'] ?? '') ? (q['due'] as DueFilter) : undefined;
   const counts = (await find(ctx, p, { kinds: [current.prefix], countBy: 'state' })).counts ?? {};
-  // Owner, holder, scope, and a label narrow the list as the find verb does for an agent (VAN-3024).
-  // A scope the tree does not have narrows nothing, as a hand-made link may name one.
-  const scopes = (await ctx.dbRead.query<{ id: string }>('select id from scopes where org_id = $1 order by id', [p.orgId])).map((s) => s.id);
-  const wanted = filtersOf(q);
-  const filters = { ...wanted, scope: wanted.scope && scopes.includes(wanted.scope) ? wanted.scope : undefined };
-  const narrowed = { ...(filters.owner ? { owner: filters.owner } : {}), ...(filters.holder ? { holder: filters.holder } : {}), ...(filters.scope ? { scope: filters.scope } : {}), labels: labelFilter(filters) };
-  const page = await find(ctx, p, { kinds: [current.prefix], ...(state ? { state } : {}), ...(due ? { due } : {}), ...narrowed, limit: 100 });
+  // The query narrows the list as it does for an agent (VAN-3042); one it refuses shows its refusal and narrows nothing.
+  const filters = filtersOf(q);
+  const within = { kinds: [current.prefix], ...(state ? { state } : {}), ...(due ? { due } : {}) };
+  let error: string | undefined;
+  const page = filters.query
+    ? await runQuery(ctx, p, filters.query, { within, limit: 100 }).catch(async (err: unknown) => {
+        error = (err as Error).message;
+        return find(ctx, p, { ...within, limit: 100 });
+      })
+    : await find(ctx, p, { ...within, limit: 100 });
+  const saved = (await listSaved(ctx, p, 20)).queries;
   const dueCounts = dated ? { overdue: (await find(ctx, p, { kinds: [current.prefix], due: 'overdue', limit: 1 })).total, soon: (await find(ctx, p, { kinds: [current.prefix], due: 'soon', limit: 1 })).total } : undefined;
   // The roadmap's own looks, and the board and timeline it replaced, open the roadmap on that look; a link made before keeps working.
   const asked = q['look'] ?? '';
@@ -65,7 +73,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const look: WorkLook = asked === 'list' ? 'list' : asked === 'roadmap' || named ? 'roadmap' : defaultLook(current);
   const author = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === current.workspace_id)?.role === 'author';
   const events = await eventsOf(ctx, current);
-  return { kinds, current, counts, rows: page.rows, total: page.total, state, due, ...(dueCounts ? { dueCounts } : {}), look, roadmapLook: named ?? 'lanes', ...(events ? { events } : {}), author, filters, scopes };
+  return { kinds, current, counts, rows: page.rows, total: page.total, state, due, ...(dueCounts ? { dueCounts } : {}), look, roadmapLook: named ?? 'lanes', ...(events ? { events } : {}), author, filters, saved, ...(error ? { error } : {}) };
 }
 
 /** The live stream of the document that defines the kind, told of the kind's items: an open roadmap reads again when they move. */
@@ -88,6 +96,26 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const csrf = c.get('csrf');
     const body = mineBody(await mine(ctx, p), await personNotifications(ctx, p.userId, 20));
     return c.html(appPage({ title: 'My work', nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'work' }, agents, body }, RULE_SCRIPT));
+  });
+
+  // A saved query opened by its link (VAN-3042): its items as the person who opens it may see them.
+  app.get('/queries/:slug', async (c) => {
+    const p = c.get('principal');
+    if (!p) throw unauthorized();
+    const slug = c.req.param('slug');
+    const q = await savedQuery(ctx, p, slug);
+    const pageNo = Math.max(1, Number(c.req.query('page')) || 1);
+    const a = await runQuery(ctx, p, `saved: ${slug}`, { page: pageNo });
+    // A query of one kind opens on that kind's Work tab too, where it shows as a list or a roadmap.
+    const named = parseQuery(q.text).clauses.filter((x) => x.field === 'kind' && !x.not).flatMap((x) => x.value.split(','));
+    const kind = named.length === 1 ? await kindByPrefix(ctx.db, p.orgId, named[0]!.toUpperCase()) : undefined;
+    const at = kind ? (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === kind.workspace_id) : undefined;
+    const board = kind && at ? `/w/${encodeURIComponent(at.slug)}?tab=work&kind=${encodeURIComponent(kind.prefix)}&query=${encodeURIComponent(`saved: ${slug}`)}` : undefined;
+    const workspaces = await memberWorkspaces(ctx.db, p);
+    const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);
+    const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
+    const csrf = c.get('csrf');
+    return c.html(appPage({ title: q.name, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'work' }, agents, body: queryBody(q, a, slug, board) }));
   });
 
   // A program's front door (VAN-3029): anyone in the organization files a request of a kind built on the shipped request.

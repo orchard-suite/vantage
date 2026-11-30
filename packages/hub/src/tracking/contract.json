@@ -1,5 +1,45 @@
 [
   {
+    "method": "post",
+    "path": "/items/command",
+    "params": [],
+    "query": [],
+    "body": [
+      "command"
+    ]
+  },
+  {
+    "method": "get",
+    "path": "/queries",
+    "params": [],
+    "query": [
+      "limit",
+      "offset"
+    ],
+    "body": []
+  },
+  {
+    "method": "get",
+    "path": "/queries/:slug",
+    "params": [
+      "slug"
+    ],
+    "query": [],
+    "body": []
+  },
+  {
+    "method": "put",
+    "path": "/queries/:slug",
+    "params": [
+      "slug"
+    ],
+    "query": [],
+    "body": [
+      "name",
+      "query"
+    ]
+  },
+  {
     "method": "get",
     "path": "/kinds",
     "params": [],
@@ -28,7 +68,8 @@
       "holder",
       "scope",
       "label",
-      "due"
+      "due",
+      "query"
     ],
     "body": []
   },
@@ -249,7 +290,8 @@
       "offset",
       "count",
       "list",
-      "fields"
+      "fields",
+      "query"
     ],
     "body": []
   },

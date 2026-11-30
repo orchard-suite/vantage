@@ -4,7 +4,9 @@
  * estate's standard settings, one scope's built standard, the conflicts
  * between lines and one conflict, the exceptions to lines and one
  * exception, the standing delegations and one delegation, the caller's
- * own work, a scope's status editions, a program, the guide, or the schema.
+ * own work, a scope's status editions, a program, a set of items named by
+ * a query (`?owner: me state: open`), the saved queries and one of them,
+ * the guide, or the schema.
  * A part after `#` names a piece of it. Prefixes are upper case and
  * workspace slugs lower case, so an address needs no type beside it; a
  * prefix is a registry's or a kind's, never both, and placeAddress asks the
@@ -42,6 +44,12 @@ export type Address =
   | { readonly kind: 'program'; readonly scope: string; readonly part?: string }
   /** The caller's own work across every workspace: what they own, what their agents work now, what waits on them, what they watch, and what is due. */
   | { readonly kind: 'mine' }
+  /** A set of items named by the item query (VAN-3042): `?owner: me state: open`. Its `#` is part of the query. */
+  | { readonly kind: 'ask'; readonly text: string }
+  /** The saved queries, yours first; a write to `queries/<slug>` saves one. */
+  | { readonly kind: 'queries' }
+  /** One saved query, `queries/<slug>`: its read is its text, its outline its items. */
+  | { readonly kind: 'query'; readonly slug: string }
   | { readonly kind: 'workspace'; readonly workspace: string }
   | { readonly kind: 'document'; readonly workspace: string; readonly document: string; readonly part?: string }
   | { readonly kind: 'page'; readonly workspace: string; readonly document: string; readonly page: string; readonly part?: string }
@@ -64,6 +72,7 @@ const RECORD = /^[A-Z][A-Z0-9]{1,11}-\d{1,9}$/;
 export function parseAddress(text: string | undefined): Address {
   const raw = (text ?? '').trim();
   if (raw === '' || raw === '/') return { kind: 'root' };
+  if (raw.startsWith('?')) return { kind: 'ask', text: raw.slice(1).trim() };
   const hash = raw.indexOf('#');
   const head = (hash < 0 ? raw : raw.slice(0, hash)).replace(/^\/+|\/+$/g, '');
   const part = hash < 0 ? undefined : raw.slice(hash + 1).trim() || undefined;
@@ -74,6 +83,8 @@ export function parseAddress(text: string | undefined): Address {
   if (head === 'standard') return { kind: 'standards', ...withPart };
   if (head.startsWith('standard/')) return { kind: 'standard', scope: head.slice('standard/'.length), ...withPart };
   if (head === 'conflicts') return { kind: 'conflicts', ...withPart };
+  if (head === 'queries') return { kind: 'queries' };
+  if (head.startsWith('queries/') && head.length > 'queries/'.length) return { kind: 'query', slug: head.slice('queries/'.length) };
   if (head.startsWith('status/') && head.length > 'status/'.length) return { kind: 'status', at: head.slice('status/'.length), ...withPart };
   if (head.startsWith('program/') && head.length > 'program/'.length) return { kind: 'program', scope: head.slice('program/'.length), ...withPart };
   // No workspace slug starts with @, so the caller's own work never shadows one.
@@ -141,6 +152,12 @@ export function thingAddress(a: Address): string {
       return `delegations/${a.number}`;
     case 'mine':
       return MINE;
+    case 'ask':
+      return `?${a.text}`;
+    case 'queries':
+      return 'queries';
+    case 'query':
+      return `queries/${a.slug}`;
     case 'status':
       return `status/${a.at}`;
     case 'program':
