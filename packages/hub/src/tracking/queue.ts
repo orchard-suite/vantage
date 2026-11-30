@@ -12,6 +12,7 @@ import type { KindDef } from './kinds.ts';
 import { climb, climbReach } from './climb.ts';
 import { TICKET_NOT_CLOSED } from './tickets.ts';
 import { coveredSql } from './standing.ts';
+import { reachOf, withinWhere } from './access.ts';
 import { dayOf } from '../day.ts';
 
 /** One item an agent may take, with what to read first. */
@@ -31,7 +32,9 @@ export interface QueueCard {
  * of an owner the caller is or belongs to, or to the caller's own agent
  * (VAN-3024), waiting on a role the caller holds, or in a scope or a kind
  * a standing delegation in force gives the agent (VAN-2010). An item
- * nobody delegated is never offered. Oldest first, so nothing starves.
+ * nobody delegated is never offered. Oldest first, so nothing starves. An
+ * automation token is offered only what lies in the workspaces its scope
+ * covers (VAN-2014).
  */
 export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: readonly string[]; limit?: number } = {}): Promise<{ cards: QueueCard[]; total: number }> {
   const params: unknown[] = [p.orgId, p.agent?.id ?? '', p.userId, [...p.teamIds], runOf(p), dayOf()];
@@ -40,7 +43,9 @@ export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: reado
     params.push(opts.kinds.map((k) => k.toUpperCase()));
     kinds = ` and k.prefix = any($${params.length}::text[])`;
   }
-  const where = `i.org_id = $1 and i.class in ('not-started', 'in-progress')${kinds}
+  const within = withinWhere(await reachOf(ctx, p), params.length + 1);
+  params.push(...within.params);
+  const where = `i.org_id = $1 and i.class in ('not-started', 'in-progress')${kinds} and ${within.sql}
       and (i.claim_until is null or i.claim_until < now() or (i.claim_user = $3 and coalesce(i.claim_run, 'user:' || i.claim_user) = $5))
       and not exists (select 1 from jsonb_array_elements(k.definition -> 'states') st where st ->> 'id' = i.state and coalesce((st ->> 'waits')::boolean, false))
       and not exists (select 1 from item_links l where l.item_id = i.id and l.rel = 'waits-on' and l.target like 'ticket:%' and ${TICKET_NOT_CLOSED})
