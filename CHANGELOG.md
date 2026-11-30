@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.46.0](https://github.com/orchard-suite/vantage/compare/v4.45.0...v4.46.0) (2026-11-30)
+
+### Features
+
+* **vantage:** name any set of items with a query ([215e35e](https://github.com/orchard-suite/vantage/commit/215e35eebb8f9d993217e54845e8208a91279d8d))
+
+### Bug Fixes
+
+* **vantage:** lay profile fields out in two columns ([43850d4](https://github.com/orchard-suite/vantage/commit/43850d4c228b2d8142535a1800eb74443410c416))
+
 ## [4.45.0](https://github.com/orchard-suite/vantage/compare/v4.44.1...v4.45.0) (2026-11-30)
 
 ### Features
