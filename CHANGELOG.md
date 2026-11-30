@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.61.0](https://github.com/orchard-suite/vantage/compare/v4.60.0...v4.61.0) (2026-11-30)
+
+### Features
+
+* **vantage:** read an archived jira project by key ([635c181](https://github.com/orchard-suite/vantage/commit/635c1813eaddf747822037f85bcb2003bba9519b))
+* **vantage:** copy a closed jira project once ([9becb21](https://github.com/orchard-suite/vantage/commit/9becb212bb9ab71ca1238bd3b780c5f96aa803aa))
+* **vantage:** bench the hub at the jira move's size ([5b0b453](https://github.com/orchard-suite/vantage/commit/5b0b45316c6f2091819e99682cf0698cdccec091))
+
+### Bug Fixes
+
+* **vantage:** stream item files up to 2 GB ([778c329](https://github.com/orchard-suite/vantage/commit/778c3291e17daf52a8c365e05adb0702af53b785))
+* **vantage:** purge a deleted workspace's work ([aa9d322](https://github.com/orchard-suite/vantage/commit/aa9d3225a8d7dcf30da73a05b57d6a7db253e3fa))
+* **vantage:** keep each tracker file once, streamed ([afdafd8](https://github.com/orchard-suite/vantage/commit/afdafd840eb48727e8a69a88ec17ed0357aa8b8e))
+
 ## [4.60.0](https://github.com/orchard-suite/vantage/compare/v4.59.0...v4.60.0) (2026-11-30)
 
 ### Features
