@@ -1913,6 +1913,9 @@ views: []
   kinds they hear on the Account page.
 - A kind with items keeps its prefix and every state an item is in. It
   lives in its document's workspace, and moves with it (`vantage_move`).
+- Deleting a kind's document (`vantage_delete`) drops the kind with it.
+  While the kind has items, or another kind builds on it, the delete is
+  refused: items and their history are never deleted (VAN-3006).
 - A kind in use moves onto another lifecycle in one save, with a state
   map: `kind.restate: { open: triage, doing: building, review:
   verifying, waiting: building, dropped: declined }`. Each item in a
