@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.55.0](https://github.com/orchard-suite/vantage/compare/v4.54.0...v4.55.0) (2026-11-30)
+
+### Features
+
+* **vantage:** automation tokens over many workspaces ([aeed9bd](https://github.com/orchard-suite/vantage/commit/aeed9bdca40cc052d3124f28f3b0ceb0c60cd687))
+
 ## [4.54.0](https://github.com/orchard-suite/vantage/compare/v4.53.0...v4.54.0) (2026-11-30)
 
 ### Features
