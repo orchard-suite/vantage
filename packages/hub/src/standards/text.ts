@@ -45,6 +45,7 @@ export function lineText(l: StandardLine, bent = 0): string {
 }
 
 export function packText(p: PackPin): string {
+  if (p.origin === 'source') return `- ${p.pack} brought by source ${p.source}, ${p.on ? 'on' : 'off'}, from ${scopeName(p.from)}`;
   const params = Object.entries(p.parameters);
   return `- ${p.pack} ${p.version} ${p.hash} ${p.origin}, ${p.on ? 'on' : 'off'}, from ${scopeName(p.from)}${params.length ? `; parameters ${params.map(([k, v]) => `${k} ${JSON.stringify(v)}`).join(', ')}` : ''}`;
 }

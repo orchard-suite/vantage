@@ -6,7 +6,7 @@
  */
 import type { Scope } from '../scopes/repo.ts';
 import { sha256 } from '../crypto.ts';
-import { BOTH, splitBinding, type Change, type ConflictPin, type EditionBody, type PackPin, type PagePin, type ScopeKey, type StandardLine } from './model.ts';
+import { BOTH, packVersion, splitBinding, type Change, type ConflictPin, type EditionBody, type PackPin, type PagePin, type ScopeKey, type StandardLine } from './model.ts';
 import type { ClashRule } from './setting.ts';
 
 /** A record's line as its registry's scope holds it, before it reaches anywhere. */
@@ -157,10 +157,10 @@ export function changesOf(last: EditionBody, next: EditionBody): Change[] {
   for (const p of next.packs) {
     const before = packs.get(packKey(p));
     packs.delete(packKey(p));
-    if (!before) out.push({ what: 'pack', change: 'added', pack: p.pack, version: p.version });
-    else if (!same(before, p)) out.push({ what: 'pack', change: 'changed', pack: p.pack, version: p.version });
+    if (!before) out.push({ what: 'pack', change: 'added', pack: p.pack, version: packVersion(p) });
+    else if (!same(before, p)) out.push({ what: 'pack', change: 'changed', pack: p.pack, version: packVersion(p) });
   }
-  for (const p of packs.values()) out.push({ what: 'pack', change: 'removed', pack: p.pack, version: p.version });
+  for (const p of packs.values()) out.push({ what: 'pack', change: 'removed', pack: p.pack, version: packVersion(p) });
   const pages = new Set(last.pages.map((p) => p.page));
   for (const p of next.pages) if (!pages.delete(p.page)) out.push({ what: 'page', change: 'added', page: p.page });
   for (const page of pages) out.push({ what: 'page', change: 'removed', page });

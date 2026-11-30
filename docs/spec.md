@@ -1057,7 +1057,10 @@ by hand, and published in editions (VAN-3018). The code is
   list against the last, and a manifest (scope, name, kind, steward, the
   editions it built on). A published edition never changes. Packs travel
   as pins (id, version, hash, `starter` or `estate`, parameters, on or
-  off), never their bodies; procedure pages travel by address.
+  off), never their bodies; a pack a judge's source brings each pass,
+  made from another engine's rules, travels as a `source` pin (id, the
+  source's name, on or off) with no version, hash, or parameters.
+  Procedure pages travel by address.
 - **Gates.** The machine gate runs on every build: lists, line length,
   every `checked_by` covered by a pack that reaches, a pack reaching once,
   no personal workspace, no withheld word. A failed build is kept as a

@@ -57,25 +57,45 @@ export interface StandardLine {
   readonly program?: ScopeKey;
 }
 
-export const PACK_ORIGINS = ['starter', 'estate'] as const;
+export const PACK_ORIGINS = ['starter', 'estate', 'source'] as const;
 
-/** A pack a scope adopts, as its steward writes it in the estate's settings. */
-export const PackSchema = z
+const PackId = z.string().trim().regex(/^[a-z0-9][a-z0-9._-]*$/, 'a pack id is lower case: letters, digits, dot, dash, underscore');
+
+/** A pack the judge holds a body of, pinned by version and hash. */
+const PinnedPackSchema = z
   .object({
-    pack: z.string().trim().regex(/^[a-z0-9][a-z0-9._-]*$/, 'a pack id is lower case: letters, digits, dot, dash, underscore'),
+    pack: PackId,
     version: z.string().trim().min(1).max(40),
     hash: z.string().trim().regex(/^sha256:[0-9a-f]{64}$/, 'a pack is pinned by sha256:<64 hex>'),
-    origin: z.enum(PACK_ORIGINS).describe("starter: a judge's built-in set the scope adopted; estate: the estate's own"),
+    origin: z.enum(['starter', 'estate']).describe("starter: a judge's built-in set the scope adopted; estate: the estate's own"),
     parameters: z.record(z.string(), z.unknown()).default({}),
     on: z.boolean().default(true),
   })
   .strict();
+
+/** A pack a judge's source brings each pass, made from another engine's rules: no hash can pin it, so it is named with its source. */
+const SourcePackSchema = z
+  .object({
+    pack: PackId,
+    origin: z.literal('source').describe("source: a pack a judge's source brings each pass, such as a policy engine's rules"),
+    source: z
+      .string()
+      .trim()
+      .regex(/^[a-z0-9][a-z0-9._-]*$/, 'a source is named as the judge names it: lower case letters, digits, dot, dash, underscore')
+      .describe("The name of the judge's source that brings it"),
+    on: z.boolean().default(true),
+  })
+  .strict();
+
+/** A pack a scope adopts, as its steward writes it in the estate's settings. */
+export const PackSchema = z.discriminatedUnion('origin', [PinnedPackSchema, SourcePackSchema]);
 export type Pack = z.output<typeof PackSchema>;
 
-/** A pack an edition carries: the pin the judge installs by version and hash, and the scope that adopted it. */
-export interface PackPin extends Pack {
-  readonly from: ScopeKey;
-}
+/** A pack an edition carries: the pin the judge installs by version and hash, or the source that brings it, and the scope that adopted it. */
+export type PackPin = Pack & { readonly from: ScopeKey };
+
+/** A pack as a change list names it: its version, or the source that brings it. */
+export const packVersion = (p: Pack): string => (p.origin === 'source' ? `from source ${p.source}` : p.version);
 
 /** A page that explains a line, carried by its address; its text stays its document's. */
 export interface PagePin {
