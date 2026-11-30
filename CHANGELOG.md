@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.59.0](https://github.com/orchard-suite/vantage/compare/v4.58.1...v4.59.0) (2026-11-30)
+
+### Features
+
+* **vantage:** archive a workspace out of every reach ([7aa5142](https://github.com/orchard-suite/vantage/commit/7aa5142d3f1601a43c0442c0ff06564bc7e382f5))
+
 ## [4.58.1](https://github.com/orchard-suite/vantage/compare/v4.58.0...v4.58.1) (2026-11-30)
 
 ### Bug Fixes
