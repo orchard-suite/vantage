@@ -121,6 +121,15 @@ right after a write go to the primary. `database.cnpg.import` copies another
 Postgres in at the first start, for a move. `database.dumps` writes a
 nightly `pg_dump` to its own volume for a backup tier that copies files.
 
+To restore one, point `DATABASE_URL` at an empty database and run
+`vantage-hub restore <dump.sql.gz>` before the hub starts. It loads the dump
+in one transaction, counts every table's rows in the dump and again in the
+database, applies the migrations, and records the restore in the hub's own
+`restores` table, matched or not; it exits 1 when a table's rows differ.
+`GET /api/v1/admin/restores` lists every restore the hub has been through.
+It refuses a database that already holds a table. The dump carries the
+database only: restore the blob store from its own backup.
+
 `database.mode=external` uses a Postgres you bring: one server can hold the
 hub's database beside other services', each with a database and a role of
 its own. With `database.auth=azure` the hub signs in to an Azure Database
@@ -683,3 +692,13 @@ Every request is a span named by its route pattern. The metrics are
   the release's. A shared runner's speed swings from run to run, so a fixed
   limit in seconds would judge the machine, not the change. A speed target
   is measured on a copy of real data, not on CI.
+- `scripts/bench/tracking.ts` is that copy for tracked work (VAN-0001). It
+  reads the kinds, items, notes, and links of the workspaces it is named
+  from a hub, as the person whose token it is, with every name made up and
+  nothing written to a file; writes them `--scale` times (ten by default)
+  into a hub of its own on the Postgres it is given; and times the
+  tracking tasks through the agent door: the queue, a claim, a read, a
+  move, a finish, a program read, a forecast and a kind's flow, and the
+  push to a stand-in catalog after a change. A task fails when it errs or
+  answers past its budget (VAN-0002). The hub's database is dropped when
+  the bench ends.

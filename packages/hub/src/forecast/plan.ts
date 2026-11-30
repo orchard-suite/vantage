@@ -73,21 +73,26 @@ export async function flowNow(db: Db, orgId: string, now = new Date(), days = FL
  * item that waits on it may start now (VAN-3058).
  */
 export async function openPlan(db: Db, orgId: string, today = dayOf()): Promise<Plan> {
-  const all = await db.query<{ id: string; key: string; prefix: string; owner_kind: string | null; owner_id: string | null; class: PlanItem['class']; parent_id: string | null; started: Date | null; state: string; definition: KindDef; size: string | null }>(
-    `select i.id, i.key, k.prefix, i.owner_kind, i.owner_id, i.class, i.parent_id, i.state, k.definition, i.labels ->> 'size' as size,
+  // Each kind's definition is read once, not once an item.
+  const kinds = new Map((await db.query<{ id: string; definition: KindDef }>(`select k.id, k.definition from item_kinds k where k.org_id = $1 and ${WORK}`, [orgId])).map((k) => [k.id, k.definition]));
+  const found = await db.query<{ id: string; key: string; prefix: string; owner_kind: string | null; owner_id: string | null; class: PlanItem['class']; parent_id: string | null; started: Date | null; state: string; kind_id: string; size: string | null }>(
+    `select i.id, i.key, k.prefix, i.owner_kind, i.owner_id, i.class, i.parent_id, i.state, i.kind_id, i.labels ->> 'size' as size,
             (select min(e.at) from item_events e where e.item_id = i.id and e.type in ('created', 'moved') and e.data ->> 'class' = 'in-progress') as started
        from items i join item_kinds k on k.id = i.kind_id
       where i.org_id = $1 and i.class in ('not-started', 'in-progress') and ${WORK}
       order by case i.labels ->> 'horizon' when 'now' then 0 when 'next' then 1 when 'later' then 2 else 3 end, i.rank nulls last, i.created_at, i.key`,
     [orgId],
   );
+  const all = found.map((r) => ({ ...r, definition: kinds.get(r.kind_id)! }));
   const rows = all.filter((r) => !waitsOnProof(r.definition, r.state) && !waitsOnPerson(r.definition, r.state));
   const ids = rows.map((r) => r.id);
   const links = ids.length ? await db.query<{ item_id: string; target: string; open: boolean }>(`select l.item_id, l.target, case when l.target like 'ticket:%' then ${TICKET_NOT_CLOSED} else false end as open from item_links l where l.rel = 'waits-on' and l.item_id = any($1::text[])`, [ids]) : [];
   const parts = new Map<string, string[]>();
-  for (const r of rows) if (r.parent_id) parts.set(r.parent_id, [...(parts.get(r.parent_id) ?? []), r.id]);
+  for (const r of rows) if (r.parent_id) (parts.get(r.parent_id) ?? parts.set(r.parent_id, []).get(r.parent_id)!).push(r.id);
+  const waits = new Map<string, typeof links>();
+  for (const l of links) (waits.get(l.item_id) ?? waits.set(l.item_id, []).get(l.item_id)!).push(l);
   const items: PlanItem[] = rows.map((r) => {
-    const mine = links.filter((l) => l.item_id === r.id);
+    const mine = waits.get(r.id) ?? [];
     return {
       id: r.id,
       key: r.key,
@@ -133,9 +138,10 @@ export async function forecastOf(db: Db, orgId: string, now = new Date()): Promi
   const mine = memo.get(db) ?? memo.set(db, new Map()).get(db)!;
   const hit = mine.get(orgId);
   if (hit && hit.position === position && hit.day === day) return hit.forecast;
-  const stored = await maybe<{ position: string | number; day: string; body: Forecast }>(db, 'select position, day, body from forecasts where org_id = $1', [orgId]);
+  // The stored body is read only when it is current: it holds every open item, and a stale one is computed again anyway.
+  const stored = await maybe<{ body: Forecast }>(db, 'select body from forecasts where org_id = $1 and position = $2 and day = $3', [orgId, position, day]);
   let forecast: Forecast;
-  if (stored && Number(stored.position) === position && stored.day === day) forecast = stored.body;
+  if (stored) forecast = stored.body;
   else {
     forecast = await computeForecast(db, orgId, now);
     await db.query('insert into forecasts (org_id, position, day, body, computed_at) values ($1, $2, $3, $4, now()) on conflict (org_id) do update set position = excluded.position, day = excluded.day, body = excluded.body, computed_at = now()', [orgId, position, day, JSON.stringify(forecast)]);

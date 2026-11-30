@@ -180,18 +180,22 @@ function workOrder(items: readonly PlanItem[], deps: ReadonlyMap<string, readonl
   const priority = new Map(items.map((x, i) => [x.id, (x.class === 'in-progress' ? 0 : 1) * items.length + i]));
   const left = new Map(items.map((x) => [x.id, (deps.get(x.id) ?? []).length]));
   const after = new Map<string, string[]>();
-  for (const x of items) for (const d of deps.get(x.id) ?? []) after.set(d, [...(after.get(d) ?? []), x.id]);
+  for (const x of items) for (const d of deps.get(x.id) ?? []) (after.get(d) ?? after.set(d, []).get(d)!).push(x.id);
   const byId = new Map(items.map((x) => [x.id, x]));
-  const ready = items.filter((x) => left.get(x.id) === 0).map((x) => x.id);
+  const ready = new MinHeap((id: string) => priority.get(id)!);
+  for (const x of items) if (left.get(x.id) === 0) ready.push(x.id);
+  // Items in priority order, for the first one left when a loop of waits leaves none ready.
+  const byPriority = [...items].sort((a, b) => priority.get(a.id)! - priority.get(b.id)!);
+  let next = 0;
   const out: PlanItem[] = [];
   const done = new Set<string>();
   while (out.length < items.length) {
-    if (!ready.length) {
+    if (!ready.size) {
       // A loop of waits: the first item left in priority order goes next, as if its waits were not there.
-      ready.push([...left.keys()].filter((id) => !done.has(id)).sort((a, b) => priority.get(a)! - priority.get(b)!)[0]!);
+      while (done.has(byPriority[next]!.id)) next++;
+      ready.push(byPriority[next]!.id);
     }
-    ready.sort((a, b) => priority.get(a)! - priority.get(b)!);
-    const id = ready.shift()!;
+    const id = ready.pop()!;
     if (done.has(id)) continue;
     done.add(id);
     out.push(byId.get(id)!);
@@ -201,6 +205,44 @@ function workOrder(items: readonly PlanItem[], deps: ReadonlyMap<string, readonl
     }
   }
   return out;
+}
+
+/** A binary heap that pops the entry with the lowest rank first. */
+class MinHeap<T> {
+  private readonly xs: T[] = [];
+  constructor(private readonly rank: (x: T) => number) {}
+  get size(): number {
+    return this.xs.length;
+  }
+  push(x: T): void {
+    const xs = this.xs;
+    xs.push(x);
+    for (let i = xs.length - 1; i > 0; ) {
+      const up = (i - 1) >> 1;
+      if (this.rank(xs[up]!) <= this.rank(xs[i]!)) break;
+      [xs[up], xs[i]] = [xs[i]!, xs[up]!];
+      i = up;
+    }
+  }
+  pop(): T | undefined {
+    const xs = this.xs;
+    const top = xs[0];
+    const last = xs.pop();
+    if (xs.length && last !== undefined) {
+      xs[0] = last;
+      for (let i = 0; ; ) {
+        const l = 2 * i + 1;
+        const r = l + 1;
+        let m = i;
+        if (l < xs.length && this.rank(xs[l]!) < this.rank(xs[m]!)) m = l;
+        if (r < xs.length && this.rank(xs[r]!) < this.rank(xs[m]!)) m = r;
+        if (m === i) break;
+        [xs[m], xs[i]] = [xs[i]!, xs[m]!];
+        i = m;
+      }
+    }
+    return top;
+  }
 }
 
 export interface SimulateOptions {
@@ -230,61 +272,82 @@ export function simulate(plan: Plan, flow: Flow, opts: SimulateOptions = {}): Fo
   }
   const laneGroup = (owner: string | null): Group | undefined => (owner ? flow.owner.get(owner) : flow.all);
   const stated = (owner: string | null): number | undefined => opts.capacity?.get(owner ?? '');
-  const laneOf = (owner: string | null): number => stated(owner) ?? measuredLane(laneGroup(owner), flow.days);
+  // Each lane's width and floor are measured once, not once an item a trial.
+  const widths = new Map<string, number>();
+  const laneOf = (owner: string | null): number => widths.get(owner ?? '') ?? widths.set(owner ?? '', stated(owner) ?? measuredLane(laneGroup(owner), flow.days)).get(owner ?? '')!;
   // A stated lane is taken as stated; a measured one finishes no faster than it was measured to.
   const floorOf = (owner: string | null): number => (stated(owner) === undefined ? laneFloor(laneGroup(owner), flow.days) : 0);
   // Each item draws from its own stream, so a change to one item leaves every other item's draws as they were.
-  const draws = new Map<string, () => number>();
-  const pick = (id: string, xs: readonly number[]): number => {
-    const rand = draws.get(id) ?? draws.set(id, seeded(hash(`${plan.today}:${id}`))).get(id)!;
-    return xs[Math.floor(rand() * xs.length)]!;
+  const pickOf = (id: string): ((xs: readonly number[]) => number) => {
+    const rand = seeded(hash(`${plan.today}:${id}`));
+    return (xs) => xs[Math.floor(rand() * xs.length)]!;
   };
-  const finishes = new Map<string, number[]>();
-  const durations = new Map<string, number[]>();
-  const milestoneFinish = new Map<string, number[]>();
-  for (let t = 0; t < trials; t++) {
-    const finish = new Map<string, number>();
-    const lanes = new Map<string, number[]>();
-    for (const x of order) {
-      if (unforecast.has(x.id)) continue;
-      const earliest = Math.max(0, ...(deps.get(x.id) ?? []).map((d) => finish.get(d) ?? 0));
+  // What a trial reads of each item, worked out once: its waits, its lane, its floor, and the cycle times it draws from.
+  const floors = new Map<string, number>();
+  const steps = order
+    .filter((x) => !unforecast.has(x.id))
+    .map((x) => {
       const b = bases.get(x.id)!;
+      const lane = x.owner ?? '';
+      // An item older than every measured cycle is drawn as if it starts again.
+      const age = x.class === 'in-progress' && x.started ? Math.max(0, (today - Date.parse(x.started)) / DAY) : 0;
+      const longer = x.class === 'in-progress' ? b.samples.filter((v) => v >= age) : [];
+      const floor = floors.get(lane) ?? floors.set(lane, floorOf(x.owner)).get(lane)!;
+      return { x, deps: deps.get(x.id) ?? [], parts: b.basis.group === 'parts', lane, width: laneOf(x.owner), floor, samples: b.samples, age, longer, pick: pickOf(x.id), finishes: new Float64Array(trials), durations: new Float64Array(trials) };
+    });
+  // A trial runs over plain arrays: each item, its waits, and its lane by number.
+  const at = new Map(steps.map((st, i) => [st.x.id, i]));
+  const depsAt = steps.map((st) => st.deps.flatMap((d) => (at.has(d) ? [at.get(d)!] : [])));
+  const laneKeys = [...new Set(steps.map((st) => st.lane))];
+  const laneAt = steps.map((st) => laneKeys.indexOf(st.lane));
+  const laneWidths = laneKeys.map((k) => steps.find((st) => st.lane === k)!.width);
+  const towardAt = plan.milestones.map((m) => m.toward.filter((id) => at.has(id)).map((id) => at.get(id)!));
+  const milestoneFinish = new Map<string, number[]>();
+  const finish = new Float64Array(steps.length);
+  for (let t = 0; t < trials; t++) {
+    finish.fill(0);
+    const lanes = laneWidths.map((w) => new Float64Array(w));
+    for (let n = 0; n < steps.length; n++) {
+      const st = steps[n]!;
+      let earliest = 0;
+      for (const d of depsAt[n]!) earliest = Math.max(earliest, finish[d]!);
       let end: number;
       let took: number;
-      if (b.basis.group === 'parts') {
+      if (st.parts) {
         end = earliest;
         took = 0;
       } else {
-        const lane = x.owner ?? '';
-        let slots = lanes.get(lane);
-        if (!slots) lanes.set(lane, (slots = Array.from({ length: laneOf(x.owner) }, () => 0)));
-        const slot = slots.indexOf(Math.min(...slots));
-        if (x.class === 'in-progress') {
-          // An item older than every measured cycle is drawn as if it starts again.
-          const age = x.started ? Math.max(0, (today - Date.parse(x.started)) / DAY) : 0;
-          const longer = b.samples.filter((s) => s >= age);
-          took = longer.length ? pick(x.id, longer) - age : pick(x.id, b.samples);
+        const slots = lanes[laneAt[n]!]!;
+        let slot = 0;
+        for (let i = 1; i < slots.length; i++) if (slots[i]! < slots[slot]!) slot = i;
+        if (st.x.class === 'in-progress') {
+          took = st.longer.length ? st.pick(st.longer) - st.age : st.pick(st.samples);
           end = earliest + took;
           slots[slot] = Math.max(slots[slot]!, end);
         } else {
-          took = Math.max(pick(x.id, b.samples), floorOf(x.owner));
+          took = Math.max(st.pick(st.samples), st.floor);
           end = Math.max(earliest, slots[slot]!) + took;
           slots[slot] = end;
         }
       }
-      finish.set(x.id, end);
-      (finishes.get(x.id) ?? finishes.set(x.id, []).get(x.id)!).push(end);
-      (durations.get(x.id) ?? durations.set(x.id, []).get(x.id)!).push(took);
+      finish[n] = end;
+      st.finishes[t] = end;
+      st.durations[t] = took;
     }
-    for (const m of plan.milestones) {
-      const open = m.toward.filter((id) => inPlan.has(id) && !unforecast.has(id));
-      if (!open.length) continue;
-      (milestoneFinish.get(m.id) ?? milestoneFinish.set(m.id, []).get(m.id)!).push(Math.max(...open.map((id) => finish.get(id)!)));
-    }
+    plan.milestones.forEach((m, i) => {
+      const open = towardAt[i]!;
+      if (!open.length) return;
+      let last = -Infinity;
+      for (const n of open) last = Math.max(last, finish[n]!);
+      (milestoneFinish.get(m.id) ?? milestoneFinish.set(m.id, []).get(m.id)!).push(last);
+    });
   }
+  const finishes = new Map(steps.map((st) => [st.x.id, st.finishes]));
+  const durations = new Map(steps.map((st) => [st.x.id, st.durations]));
+  const sortedOf = (xs: ArrayLike<number>): number[] => Array.from(Float64Array.from(xs).sort());
   const dayAt = (x: number): string => addDays(plan.today, Math.ceil(x - 1e-9));
-  const range = (xs: readonly number[]): { p50: string; p85: string } => {
-    const sorted = [...xs].sort((a, b) => a - b);
+  const range = (xs: ArrayLike<number>): { p50: string; p85: string } => {
+    const sorted = sortedOf(xs);
     return { p50: dayAt(percentile(sorted, 50)), p85: dayAt(percentile(sorted, 85)) };
   };
   const items: Record<string, ItemForecast> = {};
@@ -294,7 +357,7 @@ export function simulate(plan: Plan, flow: Flow, opts: SimulateOptions = {}): Fo
     if (!f) continue;
     items[x.id] = { key: x.key, ...range(f), basis: bases.get(x.id)!.basis, lane: laneOf(x.owner), waits: x.waits.filter((w) => inPlan.has(w)).map(keyOf), tickets: x.tickets };
   }
-  const median = (id: string): number => percentile([...(durations.get(id) ?? [0])].sort((a, b) => a - b), 50);
+  const median = (id: string): number => percentile(sortedOf(durations.get(id) ?? [0]), 50);
   const milestones: Record<string, MilestoneForecast> = {};
   for (const m of plan.milestones) {
     const f = milestoneFinish.get(m.id);
