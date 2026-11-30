@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.45.0](https://github.com/orchard-suite/vantage/compare/v4.44.1...v4.45.0) (2026-11-30)
+
+### Features
+
+* **vantage:** restore a hub and count it ([bdda213](https://github.com/orchard-suite/vantage/commit/bdda21329d43682407e52687d0d932d1902fb26b))
+* **vantage:** bench tracking on a scaled copy ([e8e6321](https://github.com/orchard-suite/vantage/commit/e8e6321be1d7f5d84b455aca069d1846092b18e3))
+
+### Bug Fixes
+
+* **vantage:** forecast a large plan in a tenth ([ac3c4b2](https://github.com/orchard-suite/vantage/commit/ac3c4b23b7ea6add43d199b4d8eb11f97817c87f))
+
 ## [4.44.1](https://github.com/orchard-suite/vantage/compare/v4.44.0...v4.44.1) (2026-11-30)
 
 ### Bug Fixes
