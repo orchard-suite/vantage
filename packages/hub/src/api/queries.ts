@@ -1,0 +1,58 @@
+/**
+ * The item query over HTTP (VAN-3042): the command form, and saved
+ * queries. A query alone is the find verb's `query` parameter (GET
+ * /items?query=...); a command is a query, `|`, and a change, applied to
+ * each item it found through the same verbs a single act calls. A saved
+ * query is kept by its slug; anyone in the organization reads it, and
+ * only its owner rewrites or removes it.
+ */
+import { Hono, type Context } from 'hono';
+import { z } from 'zod';
+import type { AppContext } from '../context.ts';
+import type { HubEnv } from '../web/env.ts';
+import type { OpenApiRegistry } from './openapi.ts';
+import { body, principal } from './common.ts';
+import { badRequest } from '../http.ts';
+import { runCommand } from '../tracking/command.ts';
+import { listSaved, savedLink, savedQuery, writeSaved } from '../tracking/saved-query.ts';
+import { QUERY_MAX } from '../tracking/query.ts';
+
+const CommandBody = z.object({ command: z.string().min(1).max(QUERY_MAX) }).strict();
+const SavedBody = z.object({ name: z.string().min(1).max(200).optional(), query: z.string().max(QUERY_MAX) }).strict();
+
+const idem = (c: Context<HubEnv>): string => {
+  const k = c.req.header('idempotency-key')?.trim();
+  if (!k) throw badRequest('a command carries an Idempotency-Key header, so a command sent twice makes each change once');
+  if (k.length > 160) throw badRequest('an Idempotency-Key is at most 160 characters');
+  return k;
+};
+
+export function queryRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
+  const app = new Hono<HubEnv>();
+
+  reg.add({ method: 'post', path: '/items/command', summary: 'A query, |, and a change (move, note, label, owner, scope, parent, delegate, watch, hold, release), applied to each item the query found, in key order, at most 50 a call: each change is its own event through the gate; answers a line per change or refusal and, while items are left, next: the command for the next page. It never reports done on a kind its proof moves', tag: 'items', body: { command: 'kind: SW state: todo | label: size=M' }, auth: 'user' });
+  app.post('/items/command', async (c) => c.json(await runCommand(ctx, principal(c), (await body(c, CommandBody)).command, idem(c))));
+
+  reg.add({ method: 'get', path: '/queries', summary: "Saved queries: the caller's first, then the organization's, newest first, a page at a time", tag: 'items', query: ['limit', 'offset'], auth: 'user' });
+  app.get('/queries', async (c) => {
+    const n = (k: string): number | undefined => (c.req.query(k) ? Number(c.req.query(k)) : undefined);
+    const r = await listSaved(ctx, principal(c), n('limit') ?? 50, n('offset') ?? 0);
+    return c.json({ queries: r.queries.map((q) => ({ ...q, url: savedLink(ctx, q.slug) })), total: r.total });
+  });
+
+  reg.add({ method: 'get', path: '/queries/:slug', summary: 'One saved query: its name, owner, text, and link; read its items with GET /items?query=saved:<slug>', tag: 'items', params: ['slug'], auth: 'user' });
+  app.get('/queries/:slug', async (c) => {
+    const q = await savedQuery(ctx, principal(c), c.req.param('slug'));
+    return c.json({ query: { ...q, url: savedLink(ctx, q.slug) } });
+  });
+
+  reg.add({ method: 'put', path: '/queries/:slug', summary: "Save a query by its slug: make it, or rewrite the caller's own; an empty query removes it", tag: 'items', params: ['slug'], body: { name: 'name', query: 'the query text' }, auth: 'user' });
+  app.put('/queries/:slug', async (c) => {
+    const b = await body(c, SavedBody);
+    const slug = c.req.param('slug');
+    const r = await writeSaved(ctx, principal(c), slug, `---\n${b.name ? `name: ${b.name}\n` : ''}---\n\n${b.query}`);
+    return c.json({ ...r, url: savedLink(ctx, slug) }, r.status === 'created' ? 201 : 200);
+  });
+
+  return app;
+}

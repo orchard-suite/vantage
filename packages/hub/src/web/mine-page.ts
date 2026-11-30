@@ -17,7 +17,7 @@ import { rowRuling } from './decisions-page.ts';
 
 const PILL: Record<Row['class'], string> = { 'not-started': '', 'in-progress': 'warn', done: 'ok', parked: '' };
 
-function row(r: Row, why?: readonly string[]): string {
+export function row(r: Row, why?: readonly string[]): string {
   const sub = [`in ${r.workspace}`, r.owner ? `owner ${r.owner}` : 'no owner', ...(r.run ? [`working now: ${r.run}`] : []), ...(why?.length ? [`waits for you to ${why.join(' or ')}`] : [])].join(' · ');
   return `<a class="dec-row${r.due?.overdue ? ' overdue' : ''}" href="${escapeHtml(itemUrl(r.workspace, r.key))}"><span class="ref">${escapeHtml(r.key)}</span><span class="t"><b>${escapeHtml(r.title)}</b><span>${escapeHtml(sub)}</span></span>${duePill(r)}<span class="pill ${PILL[r.class]}">${escapeHtml(r.state)}</span><time datetime="${escapeHtml(r.updated)}" title="Last changed">${escapeHtml(r.updated)}</time></a>`;
 }

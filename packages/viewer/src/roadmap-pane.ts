@@ -39,7 +39,7 @@ export class RoadmapPane {
     }
     let s = this.surfaces.get(view.id);
     if (!s) {
-      s = new RoadmapSurface(hubSource(this.hub.apiBase, r.of, r.toward ? { toward: r.toward } : {}, this.hub.csrf), { title: view.title, look: r.look, memory: `vantage.roadmap.look.${location.pathname}#${view.id}` });
+      s = new RoadmapSurface(hubSource(this.hub.apiBase, r.of, { ...(r.toward ? { toward: r.toward } : {}), ...(r.query ? { query: r.query } : {}) }, this.hub.csrf), { title: view.title, look: r.look, memory: `vantage.roadmap.look.${location.pathname}#${view.id}` });
       this.surfaces.set(view.id, s);
     }
     this.current = s;

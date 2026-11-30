@@ -1,0 +1,230 @@
+import { describe, expect, test } from 'bun:test';
+import { agent } from '../mcp/testing.ts';
+import { testApp } from '../testing.ts';
+import { parseQuery, queryText } from './query.ts';
+
+const KIND = `title: Shop work
+kind:
+  prefix: SW
+  name: Shop work
+  base: work-item
+  labels:
+    - { name: area, type: choice, choices: [api, web] }
+    - { name: size, type: choice, choices: [S, M, L] }
+  parts: [SW]
+views: []
+`;
+
+const item = (title: string, labels: string, more = ''): string => `---\ntitle: ${title}\nlabels:\n${labels}\n${more}---\n\n${title} body.\n`;
+
+async function seeded() {
+  const t = await testApp();
+  const me = await t.bearer('author');
+  const hub = await agent(t, me.headers);
+  expect(await hub.call('vantage_write', { writes: [{ address: '~/shop-work', text: KIND }] })).toContain('saved');
+  await hub.call('vantage_write', { writes: [{ address: 'SW', text: item('Cache the price list', '  area: api\n  size: M') }] });
+  await hub.call('vantage_write', { writes: [{ address: 'SW', text: item('Draw the basket', '  area: web', 'parent: SW-1\n') }] });
+  await hub.call('vantage_write', { writes: [{ address: 'SW', text: item('Price the basket', '  area: api') }] });
+  await hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'SW-3', link: { rel: 'waits-on', target: 'SW-1' } }, { item: 'SW-1', move: 'doing' }] } });
+  const ask = async (q: string, headers = me.headers) => t.json(`/api/v1/items?query=${encodeURIComponent(q)}`, { headers });
+  const keys = async (q: string, headers = me.headers): Promise<string[]> => ((await ask(q, headers)).body['rows'] as { key: string }[]).map((r) => r.key).sort();
+  return { t, me, hub, ask, keys };
+}
+
+describe('the item query', () => {
+  test('reads fields, quoted values, a leading - , words, the answer fields, and a change after |', () => {
+    const q = parseQuery('owner: me -state: done label: "size=M" price list sort: -age columns: parent,waits-on page: 2 | move: doing note: "all at once"');
+    expect(q.clauses).toEqual([
+      { field: 'owner', value: 'me', not: false },
+      { field: 'state', value: 'done', not: true },
+      { field: 'label', value: 'size=M', not: false },
+    ]);
+    expect(q.words).toEqual(['price', 'list']);
+    expect(q.sort).toEqual({ by: 'age', desc: true });
+    expect(q.columns).toEqual(['parent', 'waits-on']);
+    expect(q.page).toBe(2);
+    expect(q.change).toEqual([{ field: 'move', value: 'doing' }, { field: 'note', value: 'all at once' }]);
+    expect(queryText(q, { page: 3 })).toBe('owner: me -state: done label: size=M price list sort: -age columns: parent,waits-on page: 3 | move: doing note: "all at once"');
+    expect(() => parseQuery('colour: red')).toThrow('colour is not a field a query names');
+    expect(() => parseQuery('state: open | colour: red')).toThrow('colour is not a change');
+    expect(() => parseQuery('sort: biggest')).toThrow('sort is one of');
+  });
+
+  test('compiles every clause to the one filter: state and class, label, parent, link, owner none, words, and not', async () => {
+    const { t, me, keys } = await seeded();
+    expect(await keys('kind: SW')).toEqual(['SW-1', 'SW-2', 'SW-3']);
+    expect(await keys('kind: SW state: open')).toEqual(['SW-1', 'SW-2', 'SW-3']);
+    expect(await keys('kind: SW state: doing')).toEqual(['SW-1']);
+    expect(await keys('kind: SW state: not-started')).toEqual(['SW-2', 'SW-3']);
+    expect(await keys('kind: SW -state: doing')).toEqual(['SW-2', 'SW-3']);
+    expect(await keys('kind: SW state: doing,not-started')).toEqual(['SW-1', 'SW-2', 'SW-3']);
+    expect(await keys('label: area=api')).toEqual(['SW-1', 'SW-3']);
+    expect(await keys('label: size=*')).toEqual(['SW-1']);
+    expect(await keys('kind: SW label: size=')).toEqual(['SW-2', 'SW-3']);
+    expect(await keys('-label: size=M kind: SW')).toEqual(['SW-2', 'SW-3']);
+    expect(await keys('parent: SW-1')).toEqual(['SW-2']);
+    expect(await keys('kind: SW parent: none')).toEqual(['SW-1', 'SW-3']);
+    expect(await keys('link: waits-on=SW-1')).toEqual(['SW-3']);
+    expect(await keys('kind: SW proof: yes')).toEqual(['SW-1']);
+    expect(await keys('kind: SW owner: none')).toEqual(['SW-1', 'SW-2', 'SW-3']);
+    await t.json('/api/v1/items', { method: 'PUT', headers: { ...me.headers, 'idempotency-key': 'own' }, body: JSON.stringify({ item: 'SW-1', owner: 'me' }) });
+    expect(await keys('kind: SW owner: none')).toEqual(['SW-2', 'SW-3']);
+    expect(await keys('kind: SW owner: me')).toEqual(['SW-1']);
+    expect(await keys('basket')).toEqual(['SW-2', 'SW-3']);
+    expect(await keys('kind: SW created: -7d')).toEqual(['SW-1', 'SW-2', 'SW-3']);
+    expect(await keys('kind: SW created: <2000-01-01')).toEqual([]);
+  });
+
+  test('answers a page with its total and the query that reads the next, and the columns it asks for', async () => {
+    const { ask } = await seeded();
+    const first = (await ask('kind: SW sort: key limit: 2 columns: parent,waits-on,parts')).body;
+    expect(first['total']).toBe(3);
+    expect(first['pages']).toBe(2);
+    expect(first['next']).toBe('kind: SW sort: key columns: parent,waits-on,parts limit: 2 page: 2');
+    expect((first['rows'] as { key: string; columns: Record<string, string> }[]).map((r) => [r.key, r.columns])).toEqual([
+      ['SW-1', { parent: 'none', 'waits-on': 'none', parts: '0/1 done' }],
+      ['SW-2', { parent: 'SW-1', 'waits-on': 'none', parts: 'none' }],
+    ]);
+    const second = (await ask(first['next'] as string)).body;
+    expect((second['rows'] as { key: string }[]).map((r) => r.key)).toEqual(['SW-3']);
+    expect(second['next']).toBeUndefined();
+  });
+
+  test('never answers an item its reader may not see', async () => {
+    const { t, keys } = await seeded();
+    const stranger = await t.bearer('stranger');
+    expect(await keys('kind: SW', stranger.headers)).toEqual([]);
+    expect(await keys('basket', stranger.headers)).toEqual([]);
+  });
+
+  test('a saved query has a name, an owner, and a link; anyone opens it as themselves; only its owner changes it', async () => {
+    const { t, me, keys } = await seeded();
+    const saved = await t.json('/api/v1/queries/api-work', { method: 'PUT', headers: me.headers, body: JSON.stringify({ name: 'API work', query: 'kind: SW label: area=api' }) });
+    expect(saved.status).toBe(201);
+    expect(saved.body['url']).toBe('http://hub.test/queries/api-work');
+    expect(await keys('saved: api-work')).toEqual(['SW-1', 'SW-3']);
+    expect(await keys('saved: api-work state: doing')).toEqual(['SW-1']);
+    const other = await t.bearer('other');
+    expect(await keys('saved: api-work', other.headers)).toEqual([]);
+    expect((await t.json('/api/v1/queries/api-work', { headers: other.headers })).body['query']).toMatchObject({ name: 'API work', mine: false });
+    expect((await t.json('/api/v1/queries/api-work', { method: 'PUT', headers: other.headers, body: JSON.stringify({ query: 'kind: SW' }) })).status).toBe(403);
+    expect((await t.json('/api/v1/queries/loop', { method: 'PUT', headers: me.headers, body: JSON.stringify({ query: 'saved: loop' }) })).status).toBe(201);
+    expect((await t.json(`/api/v1/items?query=${encodeURIComponent('saved: loop')}`, { headers: me.headers })).status).toBe(400);
+  });
+
+  test('a roadmap view of a kind is narrowed by a query', async () => {
+    const { t, me } = await seeded();
+    const r = await t.json(`/api/v1/kinds/SW/roadmap?query=${encodeURIComponent('label: area=api')}`, { headers: me.headers });
+    expect((r.body['items'] as { key: string }[]).map((i) => i.key).sort()).toEqual(['SW-1', 'SW-3']);
+  });
+});
+
+describe('the command form', () => {
+  const command = (t: Awaited<ReturnType<typeof seeded>>['t'], headers: Record<string, string>, text: string, key: string = crypto.randomUUID()) => t.json('/api/v1/items/command', { method: 'POST', headers: { ...headers, 'idempotency-key': key }, body: JSON.stringify({ command: text }) });
+
+  test('changes each item it found through the gate, and says what changed and what was refused', async () => {
+    const { t, me, keys } = await seeded();
+    const r = (await command(t, me.headers, 'kind: SW label: area=api | label: size=L')).body;
+    expect(r).toMatchObject({ total: 2, changed: 2, refused: 0 });
+    expect(await keys('label: size=L')).toEqual(['SW-1', 'SW-3']);
+    const started = (await command(t, me.headers, 'kind: SW | move: doing')).body;
+    expect(started).toMatchObject({ changed: 2, unchanged: 1, refused: 0 });
+    const moved = (await command(t, me.headers, 'kind: SW | move: done')).body;
+    expect(moved['refused']).toBe(3);
+    expect((moved['lines'] as string[])[0]).toStartWith('SW-1 refused: SW-1 did not move');
+  });
+
+  test('sent twice with one key, makes each change once', async () => {
+    const { t, me, hub } = await seeded();
+    await command(t, me.headers, 'key: SW-2 | note: "seen twice"', 'k1');
+    await command(t, me.headers, 'key: SW-2 | note: "seen twice"', 'k1');
+    expect((await hub.call('vantage_read', { addresses: ['SW-2#notes'] })).match(/seen twice/g)?.length).toBe(1);
+  });
+
+  test('a command past its page names the command that changes the next', async () => {
+    const { t, me } = await seeded();
+    for (let i = 0; i < 50; i++) await t.json('/api/v1/items', { method: 'PUT', headers: { ...me.headers, 'idempotency-key': `n${i}` }, body: JSON.stringify({ kind: 'SW', title: `More ${i}` }) });
+    const r = (await command(t, me.headers, 'kind: SW | label: area=web')).body;
+    expect(r['total']).toBe(53);
+    expect(r['next']).toBe('kind: SW after: SW-50 | label: area=web');
+    const rest = (await command(t, me.headers, r['next'] as string)).body;
+    expect(rest).toMatchObject({ total: 3 });
+    expect(rest['next']).toBeUndefined();
+  });
+
+  test('never reports done on a kind its proof moves', async () => {
+    const t = await testApp();
+    const me = await t.bearer('author');
+    const hub = await agent(t, me.headers);
+    await hub.call('vantage_write', { writes: [{ address: '~/plan', text: 'title: Plan\nkind:\n  prefix: PL\n  name: Plan\n  base: roadmap-item\nviews: []\n' }] });
+    await hub.call('vantage_write', { writes: [{ address: 'PL', text: '---\ntitle: An outcome\n---\n\nBody.\n' }] });
+    const card = await hub.call('vantage_read', { addresses: ['PL-1'] });
+    const report = /report done → (\S+)/.exec(card)?.[1];
+    expect(report).toBeDefined();
+    const r = (await command(t, me.headers, `kind: PL | move: ${report} note: "done"`)).body;
+    expect(r['refused']).toBe(1);
+    expect((r['lines'] as string[])[0]).toContain('a command never reports it done');
+  });
+});
+
+describe('queries in the text space', () => {
+  test('?<query> reads a page of rows with its columns, and names the read of the next page', async () => {
+    const { hub } = await seeded();
+    const first = await hub.call('vantage_outline', { address: '?kind: SW sort: key limit: 2 columns: parent' });
+    expect(first).toContain('3 items, page 1 of 2');
+    expect(first).toContain('SW-2  open  Draw the basket');
+    expect(first).toContain('parent: SW-1');
+    expect(first).toContain('more: vantage_outline "?kind: SW sort: key columns: parent limit: 2 page: 2"');
+    expect(await hub.call('vantage_outline', { address: '?kind: SW sort: key columns: parent limit: 2 page: 2' })).toContain('SW-3  open  Price the basket');
+  });
+
+  test('a saved query is written, read, patched, outlined as its items, and listed', async () => {
+    const { hub } = await seeded();
+    expect(await hub.call('vantage_write', { writes: [{ address: 'queries/web-work', text: '---\nname: Web work\n---\n\nkind: SW label: area=web\n' }] })).toContain('saved queries/web-work');
+    expect(await hub.call('vantage_read', { addresses: ['queries/web-work'] })).toContain('kind: SW label: area=web');
+    expect(await hub.call('vantage_outline', { address: 'queries/web-work' })).toContain('SW-2  open  Draw the basket');
+    expect(await hub.call('vantage_patch', { edits: [{ address: 'queries/web-work', old: 'area=web', new: 'area=api' }] })).toContain('saved queries/web-work');
+    expect(await hub.call('vantage_outline', { address: 'queries/web-work' })).toContain('SW-3  open  Price the basket');
+    expect(await hub.call('vantage_outline', { address: 'queries' })).toContain('queries/web-work  Web work  yours');
+  });
+
+  test('a command is an action on vantage_item, and answers what changed', async () => {
+    const { hub } = await seeded();
+    const r = await hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ command: 'label: area=api | label: size=S' }] } });
+    expect(r).toContain('2 items matched; 2 changed, 0 unchanged, 0 refused');
+  });
+
+  test('vantage_find over a kind past a page says which items it looked through and the call for the rest', async () => {
+    const { t, me, hub } = await seeded();
+    for (let i = 0; i < 60; i++) await t.json('/api/v1/items', { method: 'PUT', headers: { ...me.headers, 'idempotency-key': `f${i}` }, body: JSON.stringify({ kind: 'SW', title: `Filler ${i}` }) });
+    const first = await hub.call('vantage_find', { query: 'basket', in: 'SW' });
+    expect(first).toContain("items 1-60 of 63 in SW's order");
+    expect(first).toContain('3 more items not looked through. more: vantage_find in: SW#page-2');
+    const second = await hub.call('vantage_find', { query: 'basket', in: 'SW#page-2' });
+    expect(second).toContain("items 61-63 of 63 in SW's order");
+    expect(second).toContain('SW-2:');
+  });
+});
+
+describe('queries on the pages', () => {
+  test('the Work tab narrows by the query in its bar, an old filter link reads as one, and a saved query opens by its link', async () => {
+    const { t, me } = await seeded();
+    const page = async (path: string): Promise<string> => (await t.app.request(path, { headers: me.headers })).text();
+    const tab = await page(`/w/author?tab=work&kind=SW&look=list&query=${encodeURIComponent('label: area=web')}`);
+    expect(tab).toContain('Draw the basket');
+    expect(tab).not.toContain('Price the basket');
+    expect(tab).toContain('value="label: area=web"');
+    const old = await page('/w/author?tab=work&kind=SW&look=list&label=area:web');
+    expect(old).toContain('value="label: area=web"');
+    expect(old).not.toContain('Price the basket');
+    const refused = await page(`/w/author?tab=work&kind=SW&look=list&query=${encodeURIComponent('colour: red')}`);
+    expect(refused).toContain('colour is not a field a query names');
+    expect(refused).toContain('Price the basket');
+    await t.json('/api/v1/queries/web-work', { method: 'PUT', headers: me.headers, body: JSON.stringify({ name: 'Web work', query: 'kind: SW label: area=web' }) });
+    expect(await page('/w/author?tab=work&kind=SW&look=list')).toContain('>Web work</a>');
+    const saved = await page('/queries/web-work');
+    expect(saved).toContain('Draw the basket');
+    expect(saved).not.toContain('Price the basket');
+    expect(saved).toContain('Open on the Work tab');
+  });
+});

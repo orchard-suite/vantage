@@ -1,52 +1,65 @@
 /**
- * The Work tab's narrowing and its acts on many cards. The filter form
- * narrows a kind by owner, holder, scope, a label, and due, as a plain GET
- * the find verb answers. A person who writes the workspace selects cards
- * and assigns, delegates, moves, or labels them at once: the page sends one
- * call per card, each its own event through the same gate as a single
- * move, and says which landed and which were refused.
+ * The Work tab's narrowing and its acts on many cards. The query bar
+ * narrows a kind with the item query (VAN-3042), the one language every
+ * list, roadmap, and agent reads, as a plain GET; a link made before with
+ * owner, holder, scope, or label reads as the same query. Saved queries
+ * show as chips, and the bar saves the one typed. A person who writes the
+ * workspace selects cards and assigns, delegates, moves, or labels them at
+ * once: the page sends one call per card, each its own event through the
+ * same gate as a single move, and says which landed and which were refused.
  */
 import type { AccessibleWorkspace } from '../authz.ts';
 import type { KindRow } from '../tracking/kinds.ts';
 import type { DueFilter } from '../tracking/due.ts';
+import type { SavedQuery } from '../tracking/saved-query.ts';
 import { escapeHtml } from './html.ts';
 
-/** What the tab is narrowed by, beside its state and due chips. */
+/** What the tab is narrowed by, beside its state and due chips: the item query. */
 export interface WorkFilters {
-  /** me, an email, or team:<slug>. */
-  readonly owner?: string | undefined;
-  /** me, or an email. */
-  readonly holder?: string | undefined;
-  /** A scope's id: the items in it and every scope under it. */
-  readonly scope?: string | undefined;
-  /** A label as name:value. */
-  readonly label?: string | undefined;
+  readonly query?: string | undefined;
 }
 
-/** The filters a query string asks for; a label that is not name:value is left out. */
+/** The query a link asks for; owner, holder, scope, and label from a link made before become its clauses. */
 export function filtersOf(q: Readonly<Record<string, string>>): WorkFilters {
-  const pick = (k: string): string | undefined => (q[k]?.trim() ? q[k]!.trim().slice(0, 200) : undefined);
+  const pick = (k: string): string | undefined => (q[k]?.trim() ? q[k]!.trim().slice(0, 2000) : undefined);
+  const quote = (v: string): string => (/\s/.test(v) ? `"${v.replace(/"/g, '')}"` : v);
   const label = pick('label');
-  return { owner: pick('owner'), holder: pick('holder'), scope: pick('scope'), label: label && /^[a-z][a-z0-9_]*:.+$/.test(label) ? label : undefined };
+  const old = [
+    ...(['owner', 'holder', 'scope'] as const).flatMap((k) => (pick(k) ? [`${k}: ${quote(pick(k)!)}`] : [])),
+    ...(label && /^[a-z][a-z0-9_]*:.+$/.test(label) ? [`label: ${quote(`${label.slice(0, label.indexOf(':'))}=${label.slice(label.indexOf(':') + 1)}`)}`] : []),
+  ];
+  const query = [pick('query'), ...old].filter(Boolean).join(' ');
+  return query ? { query } : {};
 }
 
-/** The label filter as find takes it. */
-export function labelFilter(f: WorkFilters): Record<string, string> {
-  if (!f.label) return {};
-  const at = f.label.indexOf(':');
-  return { [f.label.slice(0, at)]: f.label.slice(at + 1) };
-}
-
-/** The filter form: a GET that keeps the kind, the state, the look, and the due chip. */
-export function filterForm(ws: AccessibleWorkspace, k: KindRow, f: WorkFilters, keep: { readonly state?: string | undefined; readonly look?: string | undefined; readonly due?: DueFilter | undefined }, scopes: readonly string[]): string {
+/** The query bar: a GET that keeps the kind, the state, the look, and the due chip; the saved queries as chips; and saving the one typed. */
+export function filterForm(ws: AccessibleWorkspace, k: KindRow, f: WorkFilters, keep: { readonly state?: string | undefined; readonly look?: string | undefined; readonly due?: DueFilter | undefined }, saved: readonly SavedQuery[], error?: string): string {
   const hidden = Object.entries({ tab: 'work', kind: k.prefix, state: keep.state, look: keep.look, due: keep.due }).filter(([, v]) => v).map(([n, v]) => `<input type="hidden" name="${n}" value="${escapeHtml(String(v))}">`).join('');
-  const text = (name: string, label: string, hint: string, value: string | undefined): string => `<label class="wf-f"><span class="caps">${label}</span><input class="field" name="${name}" value="${escapeHtml(value ?? '')}" placeholder="${escapeHtml(hint)}"></label>`;
-  const choices = k.definition.labels.filter((l) => l.type === 'choice' && l.name !== 'horizon').flatMap((l) => (l.choices ?? []).map((c) => `${l.name}:${c}`));
-  const scopeSel = scopes.length ? `<label class="wf-f"><span class="caps">Scope</span><select class="field" name="scope"><option value="">Any</option>${scopes.map((s) => `<option${f.scope === s ? ' selected' : ''}>${escapeHtml(s)}</option>`).join('')}</select></label>` : '';
-  const labelSel = choices.length ? `<label class="wf-f"><span class="caps">Label</span><select class="field" name="label"><option value="">Any</option>${choices.map((c) => `<option${f.label === c ? ' selected' : ''}>${escapeHtml(c)}</option>`).join('')}</select></label>` : '';
-  const on = Boolean(f.owner || f.holder || f.scope || f.label);
-  return `<form class="wf" method="get" action="/w/${encodeURIComponent(ws.slug)}" aria-label="Narrow the items">${hidden}${text('owner', 'Owner', 'me, an email, or team:slug', f.owner)}${text('holder', 'Holder', 'me or an email', f.holder)}${scopeSel}${labelSel}<button class="btn sm">Narrow</button>${on ? `<a class="link" href="/w/${encodeURIComponent(ws.slug)}?tab=work&amp;kind=${encodeURIComponent(k.prefix)}">Clear</a>` : ''}</form>`;
+  const base = `/w/${encodeURIComponent(ws.slug)}?tab=work&amp;kind=${encodeURIComponent(k.prefix)}${keep.look ? `&amp;look=${encodeURIComponent(keep.look)}` : ''}`;
+  const chips = saved.length ? `<div class="reg-filters" role="group" aria-label="Saved queries">${saved.map((s) => `<a class="chip" href="${base}&amp;query=${encodeURIComponent(`saved: ${s.slug}`)}" title="${escapeHtml(s.text)}"${f.query === `saved: ${s.slug}` ? ' aria-pressed="true"' : ''}>${escapeHtml(s.name)}</a>`).join('')}</div>` : '';
+  const save = f.query ? `<form class="wf wq-save" data-save-query aria-label="Save this query"><input type="hidden" name="query" value="${escapeHtml(f.query)}"><input class="field" name="name" placeholder="Name it to save it" aria-label="Name for the saved query" required><button class="btn sm">Save</button><span class="wq-say" role="status"></span></form>` : '';
+  return `<form class="wf" method="get" action="/w/${encodeURIComponent(ws.slug)}" aria-label="Narrow the items">${hidden}<label class="wf-f wq"><span class="caps">Query</span><input class="field" name="query" value="${escapeHtml(f.query ?? '')}" placeholder="owner: me label: area=api sort: age" spellcheck="false"></label><button class="btn sm">Narrow</button>${f.query ? `<a class="link" href="${base}">Clear</a>` : ''}</form>${error ? `<p class="wq-err" role="alert">${escapeHtml(error)}</p>` : ''}${save}${chips}`;
 }
+
+/** Saves the typed query under a slug made from its name, then opens it by its link. */
+export const SAVE_QUERY_SCRIPT = `
+(() => {
+  const form = document.querySelector('form[data-save-query]');
+  if (!form) return;
+  const csrf = document.querySelector('meta[name=csrf]')?.content ?? '';
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const name = form.querySelector('[name=name]').value.trim();
+    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64);
+    const say = form.querySelector('.wq-say');
+    if (!slug) { say.textContent = 'Give it a name with a letter or a digit.'; return; }
+    const res = await fetch('/api/v1/queries/' + encodeURIComponent(slug), { method: 'PUT', headers: { 'content-type': 'application/json', 'x-csrf-token': csrf }, body: JSON.stringify({ name, query: form.querySelector('[name=query]').value }) });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) { say.textContent = j.message || j.error || 'It was not saved.'; return; }
+    say.textContent = 'Saved. Its link: ' + j.url;
+  });
+})();
+`;
 
 /** The select box a card or a row carries for the acts on many. */
 export const pickBox = (key: string): string => `<input class="wb-pick" type="checkbox" data-key="${escapeHtml(key)}" aria-label="Select ${escapeHtml(key)}">`;
@@ -107,6 +120,10 @@ export const WORK_BULK_CSS = `
 .wf{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin:0 0 12px}
 .wf-f{display:flex;flex-direction:column;gap:4px}
 .wf-f .field{height:30px;min-width:150px}
+.wq{flex:1 1 320px}
+.wq .field{width:100%;font-family:var(--mono)}
+.wq-err{margin:0 0 12px;color:var(--bad-ink)}
+.wq-say{color:var(--muted);font-size:var(--fs-s)}
 .wb{position:sticky;top:8px;z-index:2;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 12px;margin:0 0 12px;border:1px solid var(--accent);border-radius:var(--r-l);background:var(--panel)}
 .wb[hidden]{display:none}
 .wb-g{display:flex;gap:6px;align-items:center}

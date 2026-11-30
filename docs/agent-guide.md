@@ -1183,6 +1183,7 @@ what it waits on; a writer moves it up, down, or to another horizon there.
     of: PLAN          # the kind; by default the one this document defines
     look: timeline    # where it opens: lanes (default), timeline, or path
     toward: PLAN-30   # optional: the milestone; else the soonest one the items work toward
+    query: "label: team=north state: open"   # optional: the item query that narrows it (guide#queries)
 ```
 
 A document that defines a kind and has no views gets one roadmap view,
@@ -1480,7 +1481,9 @@ Climb, and stop as soon as you can act:
    documents and their pages, and personal workspaces are left out (name
    one, or `~`, in `in` to look there). When no line holds every word it
    answers how many lines in each thing hold some of them, and the call
-   that reads more; it never answers loose lines.
+   that reads more; it never answers loose lines. In a kind it looks
+   through every item, sixty at a time in the kind's order (`SW#page-2`),
+   and says which it looked through and the call for the rest.
 3. `vantage_read` answers one part, or several in one call.
 4. `vantage_patch` changes what is saved. `vantage_write` writes something
    new.
@@ -1951,11 +1954,11 @@ views:
   `due soon`. The card has `due: 2026-11-30, overdue`; set the date in
   `labels.due`. The Work tab marks overdue cards and rows and filters by
   Overdue and Due soon.
-- The Work tab narrows a kind by owner, holder, scope, and a choice
-  label, as `find` does. A person who writes the workspace selects many
-  cards and assigns, delegates, moves, or labels them at once: each card
-  is its own call through the same gate, and a refusal stays with its
-  card.
+- The Work tab narrows a kind with the item query (see Queries below),
+  typed in its bar, and lists the saved queries as chips. A person who
+  writes the workspace selects many cards and assigns, delegates, moves,
+  or labels them at once: each card is its own call through the same
+  gate, and a refusal stays with its card.
 - `vantage_outline @me` is your person's own work across every
   workspace: what waits on them (a review, a question, a move a role of
   theirs makes, each with what it waits for, and each proposed record they
@@ -2027,6 +2030,95 @@ views:
   person whose agent it is delegated to, and a person a role on a move
   out of its state names may also work it: claim it, and finish the run.
   Nothing else.
+
+### Queries
+
+One short text names any set of items (VAN-3042). Every list reads it:
+`vantage_outline`, the find verb over HTTP, the Work tab's bar, a roadmap
+view, and a command. It compiles to the hub's one filter, so it never
+answers an item its reader may not see.
+
+```text
+owner: me state: open sort: age
+kind: SW label: area=api -state: done columns: parent,waits-on
+link: decision=VAN-3042 forecast: <2026-12-15
+price list kind: SW
+```
+
+A clause is `field: value`; quote a value with spaces
+(`label: "team=north east"`). A word with no field is searched for in the
+title, the labels, and the body. A `-` before a clause keeps the items it
+does not match. A comma names any of several: `state: doing,review`,
+`kind: SW,OPS`.
+
+| Field | Value |
+|---|---|
+| `kind`, `key` | prefixes; keys |
+| `state` | a state's id, a class (`not-started`, `in-progress`, `done`, `parked`), or `open` (not done and not parked) |
+| `class` | a class |
+| `owner` | `me`, an email, `team:<slug>`, or `none` |
+| `holder` | `me`, an email, or `none` |
+| `asker`, `watcher`, `working` | `me` or an email; `working` is a live run of that person's agents |
+| `scope` | a scope, with every scope under it |
+| `delegated`, `proof` | `yes` or `no`; proof is parts or a link named as proof |
+| `label` | `name=value`, `name=*` for any value, `name=` for none |
+| `parent` | an item's key, or `none` |
+| `link` | a relation (`waits-on`, `toward`, `decision`, `relates`, ...), with `=target` for one target: `link: waits-on=SW-12` |
+| `due` | `soon` or `overdue` |
+| `created`, `updated`, `moved` | a day, `>=`, `>`, `<`, or `<=` a day, `2026-11-01..2026-11-30`, or `-7d` for the last seven days |
+| `forecast` | the 85% forecast, as a date clause; `none` for open work with no forecast |
+| `saved` | a saved query, read in place |
+
+The answer is shaped by four more: `sort:` (`rank`, the kind's order and
+the default for one kind; `updated`, newest first and the default across
+kinds; `created`; `age`, longest in its state first; `key`; `forecast`,
+soonest first; `-` before one turns it round), `columns:` (any of
+`parent`, `parts`, `waits-on`, `toward`, `decision`, `relates`, `proof`,
+`owner`, `scope`, `asker`, `created`, `moved`, `forecast`), `limit:` (at
+most 100, 40 by default), and `page:`.
+
+- `vantage_outline "?owner: me state: open"` answers a page of rows, the
+  total, and `more:` with the read of the next page, until every match is
+  read. A column that names another item names only one you may see.
+- Over HTTP it is `GET /items?query=...` (with `fields` if you like): the
+  rows, each with its `columns`, `total`, `page`, `pages`, and `next`, the
+  query for the next page.
+- A roadmap view takes `query:` beside `of:`, and
+  `GET /kinds/SW/roadmap?query=...` the same.
+
+**Saved queries.** `vantage_write` to `queries/<slug>` saves one, with a
+name; a patch changes it, and an empty query removes it. `queries` lists
+them, yours first. `vantage_read queries/<slug>` is its text and
+`vantage_outline queries/<slug>` its items. Anyone in the organization
+opens it, at `/queries/<slug>` or as `saved: <slug>`, and reads it as
+themselves; only its owner changes it. Over HTTP: `GET /queries`,
+`GET` and `PUT /queries/<slug>`.
+
+```markdown
+---
+name: API work
+---
+
+kind: SW state: open label: area=api sort: age
+```
+
+**Commands.** A query, `|`, and a change changes every item it finds:
+
+```json
+{"actions": [{"command": "kind: SW state: todo label: area=api | label: size=M"}]}
+```
+
+A change is `move` (with `note`), `note`, `label: name=value` (`name=`
+clears it), `owner` (or `none`), `scope` (or `none`), `parent` (or
+`none`), `delegate` (`yes`, `no`, or an agent), `watch` (`yes` or `no`),
+`hold`, or `release`. Each is its own event through the same gate as a
+single act, so it makes only what you could make by hand. It never
+reports done on a kind its proof moves; that stays one item at a time,
+with its note. Items are taken in key order, at most 50 a call; the
+answer says what changed, what was unchanged, and what the gate refused,
+and names the command for the next 50 (`after: SW-50`). Over HTTP it is
+`POST /items/command` with `{"command": "..."}` and an Idempotency-Key, so
+a command sent twice makes each change once.
 
 ### Agents on items
 

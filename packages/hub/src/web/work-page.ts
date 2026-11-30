@@ -12,6 +12,7 @@ import { attestedText, type Row } from '../tracking/read.ts';
 import { duePill, itemUrl, roadmapMount, WORK_VIEWS_CSS } from './work-views.ts';
 import { type DueFilter } from '../tracking/due.ts';
 import { bulkBar, filterForm, pickBox, WORK_BULK_CSS, type WorkFilters } from './work-bulk.ts';
+import type { SavedQuery } from '../tracking/saved-query.ts';
 import { isRequest } from '../tracking/risk.ts';
 import { WORK_EVIDENCE_CSS } from './work-evidence.ts';
 import { flowHref } from './flow-page.ts';
@@ -37,10 +38,12 @@ export interface WorkTabModel {
   readonly roadmapLook: RoadmapLook;
   /** The live stream of the kind's document, so an open roadmap hears its items move. */
   readonly events?: string | undefined;
-  /** What the list is narrowed by: owner, holder, scope, a label. */
+  /** What the list is narrowed by: the item query. */
   readonly filters: WorkFilters;
-  /** The scope tree's ids, for the scope filter. */
-  readonly scopes: readonly string[];
+  /** The saved queries, for the chips beside the bar. */
+  readonly saved: readonly SavedQuery[];
+  /** Why the query was refused, in its own words. */
+  readonly error?: string | undefined;
 }
 
 /** Every kind reads as a list and as a roadmap; one with a horizon opens on its roadmap, any other on its list. */
@@ -52,9 +55,10 @@ const PILL: Record<Row['class'], string> = { 'not-started': '', 'in-progress': '
 
 export { itemUrl };
 
-export function tabHref(ws: AccessibleWorkspace, kind: string | undefined, state?: string, look?: WorkLook, due?: DueFilter): string {
+export function tabHref(ws: AccessibleWorkspace, kind: string | undefined, state?: string, look?: WorkLook, due?: DueFilter, query?: string): string {
   const p = new URLSearchParams({ tab: 'work' });
   if (kind) p.set('kind', kind);
+  if (query) p.set('query', query);
   if (state) p.set('state', state);
   if (due) p.set('due', due);
   // Always named: a roadmap kind opens on its roadmap, so a list must be asked for.
@@ -74,22 +78,24 @@ export function workTab(ws: AccessibleWorkspace, m: WorkTabModel): string {
   // A kind of request has a front door anyone in the organization files through (VAN-3029).
   const door = cur && isRequest(cur.definition) ? `<p class="none-here">Anyone in the organization files a request at <a class="link" href="/request/${encodeURIComponent(cur.prefix)}">/request/${escapeHtml(cur.prefix)}</a>; send them that link.</p>` : '';
   if (!cur) return `<section aria-labelledby="t-head">${intro}<p class="none-here"><b>No kind of work here yet.</b> <a class="link" href="/w/${encodeURIComponent(ws.slug)}/flow/new">Make one from a template</a>, expedited or gated, or save a diagram with a <code>kind</code> block (<code>base: work-item</code> starts from the hub's own lifecycle).</p></section>`;
+  // A chip keeps the query typed, so a state, a due date, or a look narrows it further.
+  const tabQ = (state?: string, look?: WorkLook, due?: DueFilter): string => tabHref(ws, cur.prefix, state, look, due, m.filters.query);
   const chip = (href: string, label: string, n: number | undefined, on: boolean): string => `<a class="chip" href="${escapeHtml(href)}"${on ? ' aria-pressed="true"' : ''}>${label}${n !== undefined ? `<span class="n">${n}</span>` : ''}</a>`;
   const kinds = m.kinds.length > 1 ? `<div class="reg-filters" role="group" aria-label="Kinds">${m.kinds.map((k) => chip(tabHref(ws, k.prefix), `${escapeHtml(k.prefix)} ${escapeHtml(k.name)}`, undefined, k.id === cur.id)).join('')}</div>` : '';
   const all = Object.values(m.counts).reduce((s, x) => s + x, 0);
-  const states = cur.definition.states.map((s) => chip(tabHref(ws, cur.prefix, m.state === s.id ? undefined : s.id, m.look, m.due), escapeHtml(s.text), m.counts[s.id] ?? 0, m.state === s.id));
+  const states = cur.definition.states.map((s) => chip(tabQ(m.state === s.id ? undefined : s.id, m.look, m.due), escapeHtml(s.text), m.counts[s.id] ?? 0, m.state === s.id));
   const dc = m.dueCounts;
-  const dueBar = dc ? `<div class="reg-filters" role="group" aria-label="Filter by due date">${chip(tabHref(ws, cur.prefix, m.state, m.look, m.due === 'overdue' ? undefined : 'overdue'), 'Overdue', dc.overdue, m.due === 'overdue')}${chip(tabHref(ws, cur.prefix, m.state, m.look, m.due === 'soon' ? undefined : 'soon'), 'Due soon', dc.soon, m.due === 'soon')}</div>` : '';
+  const dueBar = dc ? `<div class="reg-filters" role="group" aria-label="Filter by due date">${chip(tabQ(m.state, m.look, m.due === 'overdue' ? undefined : 'overdue'), 'Overdue', dc.overdue, m.due === 'overdue')}${chip(tabQ(m.state, m.look, m.due === 'soon' ? undefined : 'soon'), 'Due soon', dc.soon, m.due === 'soon')}</div>` : '';
   const lookNames: Record<WorkLook, string> = { list: 'List', roadmap: 'Roadmap' };
-  const lookBar = `<div class="reg-filters" role="group" aria-label="Show as">${(['list', 'roadmap'] as const).map((l) => chip(tabHref(ws, cur.prefix, m.state, l, m.due), lookNames[l], undefined, m.look === l)).join('')}</div>`;
-  const narrow = filterForm(ws, cur, m.filters, { state: m.state, look: m.look, due: m.due }, m.scopes);
+  const lookBar = `<div class="reg-filters" role="group" aria-label="Show as">${(['list', 'roadmap'] as const).map((l) => chip(tabQ(m.state, l, m.due), lookNames[l], undefined, m.look === l)).join('')}</div>`;
+  const narrow = filterForm(ws, cur, m.filters, { state: m.state, look: m.look, due: m.due }, m.saved, m.error);
   const flowLinks = `<div class="reg-filters" role="group" aria-label="Flow"><a class="chip" href="${escapeHtml(flowHref(ws.slug, cur.prefix))}">How ${escapeHtml(cur.prefix)} flows</a>${m.author ? `<a class="chip" href="/w/${encodeURIComponent(ws.slug)}/flow/new">New kind of work</a>` : ''}</div>`;
-  const bar = `<div class="reg-bar">${kinds}${flowLinks}<div class="reg-filters" role="group" aria-label="Filter by state">${chip(tabHref(ws, cur.prefix, undefined, m.look, m.due), 'All', all, !m.state)}${states.join('')}</div>${dueBar}${lookBar}</div>${narrow}${m.author ? bulkBar(cur) : ''}`;
+  const bar = `<div class="reg-bar">${kinds}${flowLinks}<div class="reg-filters" role="group" aria-label="Filter by state">${chip(tabQ(undefined, m.look, m.due), 'All', all, !m.state)}${states.join('')}</div>${dueBar}${lookBar}</div>${narrow}${m.author ? bulkBar(cur) : ''}`;
   const stateText = new Map(cur.definition.states.map((s) => [s.id, s.text]));
   const more = m.total > m.rows.length ? `<p class="none-here">${m.total - m.rows.length} more; pick a state to narrow the list.</p>` : '';
-  if (!m.rows.length) return `<section aria-labelledby="t-head">${intro}${bar}<p class="none-here">${all ? (m.due ? `No item here is ${m.due === 'overdue' ? 'overdue' : 'due soon'}.` : 'No item is in this state.') : `<b>${escapeHtml(cur.prefix)} has no items yet.</b> Agents make one with <code>vantage_write</code> to <code>${escapeHtml(cur.prefix)}</code>.`}</p></section>`;
+  if (!m.rows.length) return `<section aria-labelledby="t-head">${intro}${bar}<p class="none-here">${all ? (m.due ? `No item here is ${m.due === 'overdue' ? 'overdue' : 'due soon'}.` : m.filters.query ? 'No item you may see matches the query.' : 'No item is in this state.') : `<b>${escapeHtml(cur.prefix)} has no items yet.</b> Agents make one with <code>vantage_write</code> to <code>${escapeHtml(cur.prefix)}</code>.`}</p></section>`;
   if (m.look === 'roadmap') {
-    const query = { ...(m.state ? { state: m.state } : {}), ...(m.due ? { due: m.due } : {}), ...(m.filters.owner ? { owner: m.filters.owner } : {}), ...(m.filters.holder ? { holder: m.filters.holder } : {}), ...(m.filters.scope ? { scope: m.filters.scope } : {}), ...(m.filters.label ? { label: m.filters.label } : {}) };
+    const query = { ...(m.state ? { state: m.state } : {}), ...(m.due ? { due: m.due } : {}), ...(m.filters.query && !m.error ? { query: m.filters.query } : {}) };
     return `<section aria-labelledby="t-head">${intro}${door}${bar}${roadmapMount(ws, cur, m.roadmapLook, query, m.events, m.author)}</section>`;
   }
   const body = `<div class="rows">${m.rows.map((r) => rowLink(ws, r, stateText, m.author)).join('')}</div>`;

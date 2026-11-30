@@ -1418,12 +1418,25 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   same as `vantage_outline @me`, and HTTP as `GET /items?list=mine`
   (the records under `waiting.records`); the
   lists also filter by `watcher`, `working` (live runs of a person's
-  agents), and `open`. The Work tab filters by owner, holder, scope,
-  label, and due, and a person who writes the workspace selects many
+  agents), and `open`. The Work tab narrows a kind with the item query and
+  its due chips, and a person who writes the workspace selects many
   cards to assign, delegate, move, or label: one call per card, each its
   own event through the same gate. Links between items take `relates`
   and `duplicates` beside `came-from`, `part-of`, `waits-on`, and
   `toward`.
+- **The item query.** One short text names any set of items by any field
+  the hub knows (kind, state and class, owner, holder, scope, labels,
+  dates, parent, links, proof, forecast, words), compiled to the one
+  filter every list narrows by, so it never answers an item its reader may
+  not see (VAN-3042). The list verb (`GET /items?query=`), the text space
+  (`?<query>`), the Work tab's bar, and every roadmap look take it; an
+  answer comes in pages, each naming the next, and asks for any field or
+  link as a column. A saved query has a name, an owner, and a link
+  (`/queries/<slug>`, `queries/<slug>` in the text space); anyone in the
+  organization opens it as themselves, only its owner changes it, and a
+  roadmap view names it as its items. A query, `|`, and a change is a
+  command: each change an event through the gate, fifty items a call in
+  key order, never a report of done on a kind its proof moves.
 - **Access.** A workspace grant, or being named on the item: the person
   who asked, a holder, or a person a waiting move's role resolves to.
   Being named shows that item only, and a role's person may also claim

@@ -33,11 +33,12 @@ import { recordingRoutes } from './recordings.ts';
 import { reviewRoutes } from './review.ts';
 import { decisionRoutes } from './decisions.ts';
 import { itemRoutes } from './items.ts';
+import { queryRoutes } from './queries.ts';
 import { delegationRoutes } from './delegations.ts';
 import { eventRoutes } from './events.ts';
 import { approvalRoutes } from './approvals.ts';
 
-export const API_VERSION = '2.6.0';
+export const API_VERSION = '2.7.0';
 
 export interface Api {
   readonly app: Hono<HubEnv>;
@@ -77,6 +78,7 @@ export function apiRoutes(ctx: AppContext): Api {
   app.route('/', textRoutes(ctx, reg));
   app.route('/', scopeRoutes(ctx, reg));
   app.route('/', standardRoutes(ctx, reg));
+  app.route('/', queryRoutes(ctx, reg));
   app.route('/', itemRoutes(ctx, reg));
   app.route('/', delegationRoutes(ctx, reg));
   app.route('/', eventRoutes(ctx, reg));
