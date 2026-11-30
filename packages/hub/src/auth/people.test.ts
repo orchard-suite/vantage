@@ -1,0 +1,146 @@
+/** A person is one user with every address they are known by, and a steward the tree names is an owner before they sign in (VAN-3024). */
+import { describe, expect, test } from 'bun:test';
+import { testApp } from '../testing.ts';
+import { DEFAULT_ORG } from './authenticate.ts';
+import { ensureUser, learnAddresses } from './identity.ts';
+import { addressesOf, personByAddress } from './people.ts';
+import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
+import { membersOf } from '../tracking/gate.ts';
+import { get } from '../tracking/read.ts';
+import { put } from '../tracking/write.ts';
+import { runCommand } from '../tracking/command.ts';
+import { actsFor } from '../standards/steward.ts';
+import { gatherFacts } from '../insights/facts.ts';
+import { stewardUnresolved } from '../insights/detectors/steward-unresolved.ts';
+import type { KindDef } from '../tracking/kinds.ts';
+import type { ObservedModel } from '@vantage/connectors';
+import { scopesFromCatalog } from '../scopes/catalog.ts';
+
+const WORK = `title: Shop work
+kind: { prefix: SW, name: Shop work, base: work-item }
+views: []
+`;
+
+const scope = (id: string, steward?: string, parent?: string) => ({ id, name: id, kind: 'team', ...(parent ? { parent } : {}), ...(steward ? { steward } : {}), facets: [], profile: {} });
+
+async function seeded(stewards: readonly ReturnType<typeof scope>[]) {
+  const t = await testApp();
+  const ada = await t.bearer('ada');
+  const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
+  expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: WORK }) })).status).toBe(201);
+  const wsId = (await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [ws.slug]))[0]!.id;
+  await replaceScopes(t.ctx.db, DEFAULT_ORG, 'hub', [...stewards]);
+  return { t, ada, wsId };
+}
+
+const ownerOfItem = async (t: Awaited<ReturnType<typeof seeded>>['t'], key: string) => (await t.ctx.db.query<{ owner_id: string | null }>('select owner_id from items where key = $1', [key]))[0]!.owner_id;
+
+describe('a person by any of their addresses', () => {
+  test('a steward the tree names by the address the sign-in carried as its preferred username owns new items there', async () => {
+    const { t, ada, wsId } = await seeded([scope('platform', 'person:pat@corp.example.com')]);
+    // The issuer's email claim is the mail address; its preferred username is the directory's own name for the person.
+    const pat = await ensureUser(t.ctx.db, t.ctx.log, DEFAULT_ORG, { subject: 'pat-sub', email: 'Pat@example.com', addresses: ['Pat@example.com', 'pat@corp.example.com'] });
+    await setWorkspaceScope(t.ctx.db, DEFAULT_ORG, wsId, 'platform');
+    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Retire the old ingress' }, 'p1');
+    expect(await ownerOfItem(t, 'SW-1')).toBe(pat.user.id);
+    expect(await addressesOf(t.ctx.db, pat.user.id)).toEqual(['pat@corp.example.com', 'pat@example.com']);
+    // The scope tree made no second person for the address.
+    expect((await t.ctx.db.query("select id from users where pending_since is not null")).length).toBe(0);
+  });
+
+  test('an owner, a role, and a steward check each resolve through any address', async () => {
+    const { t, ada } = await seeded([scope('platform', 'person:PAT@corp.example.com')]);
+    const pat = await ensureUser(t.ctx.db, t.ctx.log, DEFAULT_ORG, { subject: 'pat-sub', email: 'pat@example.com', addresses: ['pat@corp.example.com'] });
+    const principal = { userId: pat.user.id, orgId: DEFAULT_ORG, subject: 'pat-sub', admin: false, teamIds: [], surface: 'api' as const, via: 'token' as const };
+    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Price the basket', owner: 'person:pat@corp.example.com' }, 'p1');
+    expect(await ownerOfItem(t, 'SW-1')).toBe(pat.user.id);
+    const def = { roles: { reviewer: ['pat@corp.example.com'] } } as unknown as KindDef;
+    expect([...(await membersOf(t.ctx.db, DEFAULT_ORG, def)).get('reviewer')!.users]).toEqual([pat.user.id]);
+    expect(await actsFor(t.ctx.db, principal, 'person:pat@corp.example.com')).toBe(true);
+    expect(await actsFor(t.ctx.db, { ...ada.principal, admin: false }, 'person:pat@corp.example.com')).toBe(false);
+  });
+
+  test('a steward who never signed in is a pending person who owns what serves their scope, and their first sign-in makes the row theirs', async () => {
+    const { t, ada, wsId } = await seeded([scope('applied', 'person:cam@corp.example.com')]);
+    await setWorkspaceScope(t.ctx.db, DEFAULT_ORG, wsId, 'applied');
+    const pending = (await personByAddress(t.ctx.db, DEFAULT_ORG, 'cam@corp.example.com'))!;
+    expect(pending).toBeDefined();
+    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Choose the device fleet' }, 'p1');
+    expect(await ownerOfItem(t, 'SW-1')).toBe(pending);
+    // A pending person is not mailed and has no workspace of their own yet.
+    expect((await t.ctx.db.query("select id from workspaces where kind = 'personal' and owner_user_id = $1", [pending])).length).toBe(0);
+    const cam = await ensureUser(t.ctx.db, t.ctx.log, DEFAULT_ORG, { subject: 'cam-sub', person: 'cam-oid', email: 'cam@example.com', addresses: ['cam@example.com', 'cam@corp.example.com'], name: 'Cam' });
+    expect(cam.user.id).toBe(pending);
+    const row = (await t.ctx.db.query<{ subject: string; pending_since: Date | null; display_name: string; is_admin: boolean }>('select subject, pending_since, display_name, is_admin from users where id = $1', [pending]))[0]!;
+    expect(row).toEqual({ subject: 'cam-sub', pending_since: null, display_name: 'Cam', is_admin: false });
+    expect((await t.ctx.db.query("select id from workspaces where kind = 'personal' and owner_user_id = $1", [pending])).length).toBe(1);
+    expect(await addressesOf(t.ctx.db, pending)).toEqual(['cam@corp.example.com', 'cam@example.com']);
+  });
+
+  test("a person who turns out to hold a pending address takes over what it owns, by the hub's own events", async () => {
+    const { t, ada, wsId } = await seeded([scope('platform', 'person:pat@corp.example.com')]);
+    await setWorkspaceScope(t.ctx.db, DEFAULT_ORG, wsId, 'platform');
+    const pending = (await personByAddress(t.ctx.db, DEFAULT_ORG, 'pat@corp.example.com'))!;
+    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Retire the old ingress' }, 'p1');
+    // Pat signed in before with the mail address alone; the directory name arrives later.
+    const pat = await ensureUser(t.ctx.db, t.ctx.log, DEFAULT_ORG, { subject: 'pat-sub', email: 'pat@example.com' });
+    expect(pat.user.id).not.toBe(pending);
+    await t.ctx.db.transaction((tx) => learnAddresses(tx, t.ctx.log, DEFAULT_ORG, pat.user.id, ['pat@corp.example.com'], 'admin'));
+    expect(await ownerOfItem(t, 'SW-1')).toBe(pat.user.id);
+    expect(await personByAddress(t.ctx.db, DEFAULT_ORG, 'pat@corp.example.com')).toBe(pat.user.id);
+    const last = (await t.ctx.db.query<{ type: string; actor_kind: string }>("select e.type, e.actor_kind from item_events e join items i on i.id = e.item_id where i.key = 'SW-1' order by e.position desc limit 1"))[0];
+    expect(last).toEqual({ type: 'assigned', actor_kind: 'system' });
+    expect((await t.ctx.db.query<{ disabled: boolean }>('select disabled_at is not null as disabled from users where id = $1', [pending]))[0]!.disabled).toBe(true);
+  });
+
+  test('owner: steward gives each ownerless item its scope steward, through the gate', async () => {
+    const { t, ada, wsId } = await seeded([scope('platform', 'person:pat@corp.example.com')]);
+    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Made before the tree knew its scope' }, 'p1');
+    await setWorkspaceScope(t.ctx.db, DEFAULT_ORG, wsId, 'platform');
+    expect(await ownerOfItem(t, 'SW-1')).toBeNull();
+    const pat = await ensureUser(t.ctx.db, t.ctx.log, DEFAULT_ORG, { subject: 'pat-sub', email: 'pat@example.com', addresses: ['pat@corp.example.com'] });
+    const answer = await runCommand(t.ctx, ada.principal, 'kind: SW owner: none | owner: steward', 'c1');
+    expect(JSON.stringify(answer)).toContain('SW-1');
+    expect(await ownerOfItem(t, 'SW-1')).toBe(pat.user.id);
+    const [c] = await get(t.ctx, ada.principal, ['SW-1']);
+    expect(c && 'card' in c && c.card.owner).toBe('pat@example.com');
+  });
+
+  test("a program's steward named as its team scope resolves to that team's steward", async () => {
+    const { t, ada, wsId } = await seeded([scope('team:shop', 'person:pat@corp.example.com'), scope('program:7', 'team:shop', 'team:shop')]);
+    const pat = await ensureUser(t.ctx.db, t.ctx.log, DEFAULT_ORG, { subject: 'pat-sub', email: 'pat@example.com', addresses: ['pat@corp.example.com'] });
+    await setWorkspaceScope(t.ctx.db, DEFAULT_ORG, wsId, 'program:7');
+    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Ship the storefront' }, 'p1');
+    expect(await ownerOfItem(t, 'SW-1')).toBe(pat.user.id);
+  });
+
+  test("a steward the catalog names by its own key resolves through the addresses the steward's catalog entry lists", async () => {
+    const at = '2026-11-01T00:00:00Z';
+    const entity = (id: string, type: string, name: string, facts: Record<string, unknown>) => ({ key: `c:${id}`, source: 'c', id, type, name, facts, tags: [], firstObserved: at, observed: at, provenance: { source: 'c', sourceId: id, observed: at } });
+    const model = {
+      entities: { a: entity('team:shop', 'team', 'Shop', {}), b: entity('person:pat', 'person', 'Pat', { email: 'pat@example.com', emails: ['pat@example.com', 'Pat@corp.example.com'] }) },
+      relations: { r: { key: 'r', source: 'c', from: 'team:shop', to: 'person:pat', label: 'lead', kind: 'manage', firstObserved: at, observed: at, provenance: { source: 'c', sourceId: 'r', observed: at } } },
+    } as unknown as ObservedModel;
+    const tree = scopesFromCatalog(model, { connector: 'w/catalog', kinds: ['team'], steward: { team: 'lead' }, facets: 'facets', addresses: ['email', 'emails'] }, []);
+    expect(tree[0]).toMatchObject({ id: 'team:shop', steward: 'person:pat', stewardAddresses: ['pat@example.com', 'pat@corp.example.com'] });
+    const { t, ada, wsId } = await seeded([]);
+    await replaceScopes(t.ctx.db, DEFAULT_ORG, 'catalog', tree);
+    // Pat has not signed in: a pending person holds both addresses.
+    const pending = (await personByAddress(t.ctx.db, DEFAULT_ORG, 'pat@corp.example.com'))!;
+    expect(await addressesOf(t.ctx.db, pending)).toEqual(['pat@corp.example.com', 'pat@example.com']);
+    await setWorkspaceScope(t.ctx.db, DEFAULT_ORG, wsId, 'team:shop');
+    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Stock the shelves' }, 'p1');
+    const pat = await ensureUser(t.ctx.db, t.ctx.log, DEFAULT_ORG, { subject: 'pat-sub', email: 'pat@example.com' });
+    expect(pat.user.id).toBe(pending);
+    expect(await ownerOfItem(t, 'SW-1')).toBe(pat.user.id);
+  });
+
+  test('a scope whose steward names nobody is an insight, filed above it', async () => {
+    const { t, ada, wsId } = await seeded([scope('estate'), scope('ops', 'team:nobody', 'estate'), scope('fine', 'person:ada@example.com', 'estate')]);
+    await setWorkspaceScope(t.ctx.db, DEFAULT_ORG, wsId, 'ops');
+    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Patch the hosts' }, 'p1');
+    const found = stewardUnresolved.detect(await gatherFacts(t.ctx.db, DEFAULT_ORG));
+    expect(found.map((f) => ({ subject: f.subject, scope: f.scope, severity: f.severity }))).toEqual([{ subject: 'scopes/ops', scope: 'estate', severity: 'high' }]);
+    expect(found[0]!.title).toBe('ops names team:nobody as its steward, who is nobody on the hub: 1 open item has no owner');
+  });
+});

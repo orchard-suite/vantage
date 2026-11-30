@@ -157,7 +157,7 @@ describe('issuer token setup', () => {
     const env = { ...ctx.config, AUTH_MODE: 'oidc' as const, OIDC_ISSUER: ISSUER, OIDC_CLIENT_ID: CLIENT };
     expect(await createIssuerTokens(env, silentLogger, fetch)).toBeUndefined();
     const tokens = (await createIssuerTokens({ ...env, OIDC_API_SCOPE: 'access_as_user' }, silentLogger, fetch))!;
-    expect(await tokens.verify(await iss.sign({}))).toEqual({ signIn: { subject: 'pat-subject', person: 'pat-subject', email: 'pat@example.com', name: 'Pat', groups: [GROUP] } });
+    expect(await tokens.verify(await iss.sign({}))).toEqual({ signIn: { subject: 'pat-subject', person: 'pat-subject', email: 'pat@example.com', addresses: ['pat@example.com'], name: 'Pat', groups: [GROUP], client: undefined } });
     await ctx.db.close();
   });
 

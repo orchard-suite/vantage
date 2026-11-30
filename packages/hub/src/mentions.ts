@@ -16,6 +16,7 @@ import { recordUrl, requireDecision } from './decisions/read.ts';
 import { refOf } from './decisions/repo.ts';
 import { notifyPerson } from './notify/notify.ts';
 import { badRequest } from './http.ts';
+import { normalAddress, peopleByAddress } from './auth/people.ts';
 
 export interface Person {
   readonly id: string;
@@ -84,17 +85,18 @@ export async function prepareMentions(db: Db, orgId: string, workspaceId: string
   if (!tokens.length) return { text, ids: [] };
   const readers = await documentReaders(db, orgId, workspaceId);
   const byId = new Map(readers.map((r) => [r.id, r]));
-  const byEmail = new Map(readers.filter((r) => r.email).map((r) => [r.email!.toLowerCase(), r]));
+  const byAddress = await peopleByAddress(db, orgId, tokens);
   const resolved = new Map<string, string>();
   const refused: string[] = [];
   for (const t of tokens) {
-    const person = byId.get(t) ?? byEmail.get(t.toLowerCase());
+    const person = byId.get(t) ?? byId.get(byAddress.get(normalAddress(t) ?? '') ?? '');
     if (person) resolved.set(t, person.id);
     else refused.push(t);
   }
   if (refused.length) {
-    const known = await db.query<{ id: string; email: string | null; label: string }>('select id, email, coalesce(display_name, subject) as label from users where org_id = $1 and (id = any($2::text[]) or lower(email) = any($3::text[]))', [orgId, refused, refused.map((r) => r.toLowerCase())]);
-    const name = (t: string): string => known.find((k) => k.id === t || k.email?.toLowerCase() === t.toLowerCase())?.label ?? t;
+    const ids = refused.map((t) => byAddress.get(normalAddress(t) ?? '') ?? t);
+    const known = new Map((await db.query<{ id: string; label: string }>('select id, coalesce(display_name, subject) as label from users where org_id = $1 and id = any($2::text[])', [orgId, ids])).map((k) => [k.id, k.label]));
+    const name = (t: string): string => known.get(byAddress.get(normalAddress(t) ?? '') ?? t) ?? t;
     throw badRequest(`cannot mention ${refused.map(name).join(', ')}: only people who can read what the comment is on can be mentioned`, { refused });
   }
   return { text: text.replace(MENTION_TOKEN, (_, t: string) => `<@${resolved.get(t)}>`), ids: [...new Set(resolved.values())] };

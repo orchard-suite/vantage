@@ -2102,7 +2102,18 @@ refused on it: note the question on the item instead.
   ada@example.com` (or `team:platform`, or `none`). It serves a scope from
   the scope tree, `scope: payments`; with none it serves its workspace's.
   A new item with no owner takes its scope's steward. A scope the tree
-  does not have is refused.
+  does not have is refused. `owner: steward` gives an item its scope's
+  steward now; `owner: none | owner: steward` gives every ownerless item
+  its own.
+- A person is named by any address they are known by: each one their
+  sign-in carried (email, preferred username, UPN), the one the scope
+  tree names them by (or, when the catalog names a steward by its own
+  key, the addresses their catalog entry lists in the fields the scope
+  setting's `addresses` names, `email` and `emails` unless it says), and
+  any an admin added. A steward the tree names
+  who has never signed in is a pending person: they own what serves
+  their scope, and their first sign-in makes it theirs. A steward that
+  names a scope of the tree (a program's team) is that scope's steward.
 - The title, the labels, the parent, the owner, the scope, and the body
   change with `vantage_patch`, like any text. The state, the holders, and the links
   are actions: `vantage_item` (through `vantage_tool`), several in one
@@ -2731,6 +2742,9 @@ views: []
   - `quiet-item`: an item under way has had no event for 14 days;
   - `standard-departure`: a line departs from another with no exception,
     so the machine gate refused the scope's edition.
+  - `steward-unresolved`: a scope that serves a workspace or open work
+    names a steward who is nobody on the hub, so its items get no owner;
+    filed in the scope above it.
 - **What one holds.** Labels `detector`, `subject` (what it is about),
   `severity` (high, medium, low), and `fingerprint`, a hash of its
   facts. Its body lists its evidence by address (`SW-12#history`,
@@ -3044,6 +3058,7 @@ workspaces:
     kinds: [organization, department, team, program]
     steward: { department: head, team: lead, program: team }
     facets: facets                # the field that holds facets
+    addresses: [email, emails]    # a steward's own entry: the fields that list their addresses
   ```
 
   The connector's containment relations give each scope its parent, and
@@ -3055,6 +3070,11 @@ workspaces:
   reads the copy again. A scope removed from the tree leaves its workspaces to the
   whole estate. Setting `source: hub` (and dropping `catalog:`) keeps the
   copy for authors to keep.
+- A steward named by the catalog's own key (`person:pat`) is found by the
+  addresses `addresses:` names on that person's entry, so the connector
+  reads the people the tree names (its `blueprints` list the person
+  kind, filtered to stewards). A steward with no such entry and no
+  address resolves to nobody, and the `steward-unresolved` insight says so.
 
 ## Standards
 

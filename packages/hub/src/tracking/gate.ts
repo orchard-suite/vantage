@@ -13,6 +13,7 @@ import type { EventData, ItemState } from './state.ts';
 import type { Named } from './store.ts';
 import { isOwner } from './owner.ts';
 import { ACT_WORDS, DELEGATIONS, type PolicyAct, type Standing } from './standing.ts';
+import { normalAddress, peopleByAddress } from '../auth/people.ts';
 
 /** What the gate knows of the caller. */
 export interface Caller {
@@ -88,13 +89,16 @@ export async function membersOf(db: Db, orgId: string, def: KindDef): Promise<Me
   const out = new Map<string, { users: Set<string>; teams: Set<string> }>();
   const emails = [...new Set(Object.values(def.roles).flat().filter((w) => !w.startsWith('team:')).map((w) => w.toLowerCase()))];
   const slugs = [...new Set(Object.values(def.roles).flat().filter((w) => w.startsWith('team:')).map((w) => w.slice(5)))];
-  const users = emails.length ? await db.query<{ id: string; email: string }>('select id, lower(email) as email from users where org_id = $1 and lower(email) = any($2::text[]) and disabled_at is null', [orgId, emails]) : [];
+  const people = await peopleByAddress(db, orgId, emails);
   const teams = slugs.length ? await db.query<{ id: string; slug: string }>('select id, slug from teams where org_id = $1 and slug = any($2::text[])', [orgId, slugs]) : [];
   for (const [role, who] of Object.entries(def.roles)) {
     const m = { users: new Set<string>(), teams: new Set<string>() };
     for (const w of who) {
       if (w.startsWith('team:')) teams.filter((t) => t.slug === w.slice(5)).forEach((t) => m.teams.add(t.id));
-      else users.filter((u) => u.email === w.toLowerCase()).forEach((u) => m.users.add(u.id));
+      else {
+        const id = people.get(normalAddress(w) ?? '');
+        if (id) m.users.add(id);
+      }
     }
     out.set(role, m);
   }

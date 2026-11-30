@@ -21,6 +21,7 @@ import type { Decision } from './types.ts';
 import { rulingRule, standardSetting } from '../standards/setting.ts';
 import { listScopes } from '../scopes/repo.ts';
 import { scopeSetting } from '../scopes/setting.ts';
+import { normalAddress, peopleByAddress } from '../auth/people.ts';
 
 type Ruled = Pick<PlacedRow, 'id' | 'deciders' | 'workspace_id'>;
 
@@ -53,11 +54,13 @@ export async function writersKeptApart(db: Db, orgId: string, rows: readonly Rul
 /** The people each record waits on, by record id. */
 export async function rulersOf(db: Db, orgId: string, rows: readonly Ruled[]): Promise<Map<string, string[]>> {
   const names = [...new Set(rows.flatMap((r) => r.deciders.map((d) => d.trim().toLowerCase())))];
+  // A decider is named by an address of theirs (VAN-3024) or by their name.
+  const byAddress = await peopleByAddress(db, orgId, names);
   const people = names.length
-    ? await db.query<{ id: string; email: string | null; label: string }>(
-        `select id, lower(email) as email, lower(coalesce(display_name, subject)) as label from users
-          where org_id = $1 and disabled_at is null and (lower(email) = any($2::text[]) or lower(coalesce(display_name, subject)) = any($2::text[]))`,
-        [orgId, names],
+    ? await db.query<{ id: string; label: string }>(
+        `select id, lower(coalesce(display_name, subject)) as label from users
+          where org_id = $1 and disabled_at is null and (id = any($3::text[]) or lower(coalesce(display_name, subject)) = any($2::text[]))`,
+        [orgId, names, [...byAddress.values()]],
       )
     : [];
   const owners = new Map(
@@ -70,7 +73,8 @@ export async function rulersOf(db: Db, orgId: string, rows: readonly Ruled[]): P
     const writers = apart.get(r.id)?.writers;
     const may = (id: string): boolean => !writers?.has(id);
     const want = new Set(r.deciders.map((d) => d.trim().toLowerCase()));
-    const named = [...new Set(people.filter((u) => (u.email && want.has(u.email)) || want.has(u.label)).map((u) => u.id))].filter(may);
+    const wantIds = new Set([...want].flatMap((d) => byAddress.get(normalAddress(d) ?? '') ?? []));
+    const named = [...new Set(people.filter((u) => wantIds.has(u.id) || want.has(u.label)).map((u) => u.id))].filter(may);
     if (named.length) {
       out.set(r.id, named);
       continue;

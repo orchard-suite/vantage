@@ -17,6 +17,7 @@ import { FACET_MAX } from '../decisions/types.ts';
 import { namedTickets } from '../tracking/tickets.ts';
 import { deliveryFor } from '../tracking/deployments.ts';
 import { checksFor } from '../tracking/commit-check.ts';
+import { addressesIn } from '../auth/people.ts';
 
 /** The kind of an observed entity among the kinds that are scopes: its type, or the tag its connector gave it. */
 function kindOf(tags: readonly string[], type: string, kinds: readonly string[]): string | undefined {
@@ -37,6 +38,12 @@ function profileText(value: unknown): string | undefined {
   return undefined;
 }
 
+/** The addresses a steward's catalog entry lists in the fields the setting names, each once, in the order found. */
+function addressFacts(facts: Readonly<Record<string, unknown>> | undefined, fields: readonly string[]): string[] {
+  if (!facts) return [];
+  return addressesIn(fields.flatMap((f) => facetsOf(facts[f])));
+}
+
 /** The scopes an observed model holds, by the setting: present entities of its kinds only, each with the profile fields its entry has. */
 export function scopesFromCatalog(model: ObservedModel, setting: CatalogSetting, fields: readonly string[]): Scope[] {
   const present = Object.values(model.entities).filter((e) => e.missingSince === undefined);
@@ -45,10 +52,12 @@ export function scopesFromCatalog(model: ObservedModel, setting: CatalogSetting,
     return kind ? [{ e, kind }] : [];
   });
   const ids = new Set(picked.map((x) => x.e.id));
+  const byId = new Map(present.map((e) => [e.id, e]));
   const relations = Object.values(model.relations).filter((r) => r.missingSince === undefined);
   return picked.map(({ e, kind }): Scope => {
     const via = setting.steward[kind];
     const steward = via === undefined ? undefined : relations.find((r) => r.from === e.id && r.label === via)?.to;
+    const stewardAddresses = steward === undefined ? [] : addressFacts(byId.get(steward)?.facts, setting.addresses);
     const profile = Object.fromEntries([...fields].sort().flatMap((f) => {
       const v = profileText(e.facts[f]);
       return v === undefined ? [] : [[f, v]];
@@ -61,6 +70,7 @@ export function scopesFromCatalog(model: ObservedModel, setting: CatalogSetting,
       kind,
       ...(e.parent !== undefined && ids.has(e.parent) ? { parent: e.parent } : {}),
       ...(steward !== undefined ? { steward } : {}),
+      ...(stewardAddresses.length ? { stewardAddresses } : {}),
       facets: facets.filter((f) => f.length <= FACET_MAX),
       ...(refused.length ? { refusedFacets: refused } : {}),
       ...(e.url !== undefined ? { url: e.url } : {}),
@@ -116,7 +126,7 @@ export async function fillFromCatalog(ctx: AppContext, orgId: string, only?: Sou
   const source = await catalogConnector(ctx, orgId, setting.catalog);
   if (!source || (only && only.id !== source.id)) return undefined;
   const scopes = scopesFromCatalog((await observedModel(ctx.db, source.id)).model, setting.catalog, setting.profile);
-  const counts = await replaceScopes(ctx.db, orgId, 'catalog', scopes);
+  const counts = await replaceScopes(ctx.db, orgId, 'catalog', scopes, ctx.log);
   const refused = scopes.flatMap((s) => (s.refusedFacets ?? []).map((f) => `${s.id}: ${f}`));
   ctx.log.info('scopes.catalog.filled', { orgId, source: setting.catalog.connector, scopes: scopes.length, ...counts, ...(refused.length ? { refusedFacets: refused, facetMax: FACET_MAX } : {}) });
   if (counts.added || counts.changed || counts.removed) await rebuildNow(ctx, orgId, `connector:${source.id}`);

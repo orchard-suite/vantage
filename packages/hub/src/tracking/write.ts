@@ -16,7 +16,7 @@ import { accessibleWorkspaces } from '../authz.ts';
 import { classOf, kindByPrefix, startState, type KindDef, type KindRow } from './kinds.ts';
 import { attests, checkMove, membersOf, namedBy, type Members } from './gate.ts';
 import { answered, append, lockFeed, stateById, type Actor } from './store.ts';
-import { CLAIM_MINUTES, LABEL_TEXT_MAX, LINK_RELS, NOTE_MAX, TITLE_MAX, type Claim, type EventData, type ItemState, type LabelValue, type LinkRel } from './state.ts';
+import { CLAIM_MINUTES, LABEL_TEXT_MAX, LINK_RELS, NOTE_MAX, TITLE_MAX, type Claim, type EventData, type ItemState, type LabelValue, type LinkRel, type Owner } from './state.ts';
 import { findItem, requireAuthor, type Found } from './access.ts';
 import { linkTarget } from './links.ts';
 import { askCommitCheck, namedCommit } from './commit-check.ts';
@@ -32,6 +32,7 @@ import { acceptProposal } from './proposal-accept.ts';
 import { isRequest } from './risk.ts';
 import { actOnInsights } from '../insights/insight.ts';
 import { queueDetectors } from '../insights/queue.ts';
+import { personByAddress } from '../auth/people.ts';
 
 /** What a write answers: one line, and the item as it stands after. */
 export interface WriteAnswer {
@@ -228,7 +229,7 @@ export async function put(ctx: AppContext, p: Principal, input: PutInput, key: s
   const members = await membersOf(ctx.db, p.orgId, def);
   // An item serves the scope it names, or its workspace's; with no owner named it takes that scope's steward.
   const at = await defaultsFor(ctx.db, p.orgId, kind.workspace_id, input.scope ? await checkScope(ctx.db, p.orgId, input.scope) : null);
-  const owner = input.owner ? await ownerOf(ctx.db, p, input.owner) : input.owner === null ? null : at.steward;
+  const owner = input.owner && input.owner !== STEWARD ? await ownerOf(ctx.db, p, input.owner) : input.owner === null ? null : at.steward;
   const delegation = input.delegate !== undefined && input.delegate !== false ? await delegationOf(ctx.db, p, { key: `a new ${kind.prefix} item`, owner }, input.delegate) : null;
   // A proposal's changes resolve against the plan now, or it is refused; it records the plan it was made against.
   const plan = isProposal(def) ? await planOfProposal(ctx, p, input.body ?? '') : undefined;
@@ -260,7 +261,7 @@ async function change(ctx: AppContext, p: Principal, f: Found, input: PutInput, 
   const labels = checkLabels(def, input.labels ?? {});
   const parent = input.parent !== undefined ? await parentLink(ctx, p, f.kind, input.parent) : undefined;
   const members = await membersOf(ctx.db, p.orgId, def);
-  const owner = input.owner === undefined ? undefined : input.owner === null ? null : await ownerOf(ctx.db, p, input.owner);
+  const owner = input.owner === undefined ? undefined : input.owner === null ? null : input.owner === STEWARD ? await scopeSteward(ctx, p, f) : await ownerOf(ctx.db, p, input.owner);
   const scope = input.scope === undefined ? undefined : input.scope === null ? null : await checkScope(ctx.db, p.orgId, input.scope);
   let plan: string[] | undefined;
   if (isProposal(def) && (input.body !== undefined || input.edits)) {
@@ -404,12 +405,22 @@ export async function move(ctx: AppContext, p: Principal, ref: string, input: Mo
   });
 }
 
-/** Who a hold or release names: `me`, or a person by email. */
+/** The owner `owner: steward` names: the steward of the scope the item serves (VAN-3024). */
+const STEWARD = 'steward';
+
+async function scopeSteward(ctx: AppContext, p: Principal, f: Found): Promise<Owner> {
+  const at = await defaultsFor(ctx.db, p.orgId, f.kind.workspace_id, f.item.scope);
+  if (!at.scope) throw badRequest(`${f.item.key} serves no scope, so it has no steward; name an owner as me, an email, or team:<slug>`);
+  if (!at.steward) throw badRequest(`the steward of ${at.scope} names nobody on the hub; vantage_outline scopes/${at.scope} shows who the tree names`);
+  return at.steward;
+}
+
+/** Who a hold or release names: `me`, or a person by an address of theirs. */
 async function personOf(ctx: AppContext, p: Principal, who: string | undefined): Promise<string> {
   if (!who || who === 'me') return p.userId;
-  const u = await maybe<{ id: string }>(ctx.db, 'select id from users where org_id = $1 and lower(email) = lower($2) and disabled_at is null', [p.orgId, who]);
-  if (!u) throw new HttpError(404, `no person ${who} in this organization`);
-  return u.id;
+  const id = await personByAddress(ctx.db, p.orgId, who);
+  if (!id) throw new HttpError(404, `no person ${who} in this organization`);
+  return id;
 }
 
 export async function hold(ctx: AppContext, p: Principal, ref: string, person: string | undefined, key: string | undefined): Promise<WriteAnswer> {

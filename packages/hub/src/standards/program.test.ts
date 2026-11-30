@@ -144,7 +144,7 @@ describe('one facet limit', () => {
   test('a catalog facet past the limit is kept aside, not on the scope', () => {
     const at = '2026-11-01T00:00:00Z';
     const model: ObservedModel = { entities: { a: { key: 'c:acme', source: 'c', id: 'acme', type: 'organization', name: 'Acme', facts: { facets: ['short', 'y'.repeat(FACET_MAX + 5)] }, tags: [], firstObserved: at, observed: at, provenance: { source: 'c', sourceId: 'acme', observed: at } } }, relations: {} };
-    const [scope] = scopesFromCatalog(model, { connector: 'platform/catalog', kinds: ['organization'], steward: {}, facets: 'facets' }, []);
+    const [scope] = scopesFromCatalog(model, { connector: 'platform/catalog', kinds: ['organization'], steward: {}, facets: 'facets', addresses: [] }, []);
     expect(scope!.facets).toEqual(['short']);
     expect(scope!.refusedFacets).toEqual(['y'.repeat(FACET_MAX + 5)]);
   });

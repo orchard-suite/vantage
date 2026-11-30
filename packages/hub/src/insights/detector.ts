@@ -99,6 +99,17 @@ export interface Departure {
   readonly problems: readonly string[];
 }
 
+/** A scope that serves a workspace or open work whose steward names nobody on the hub, so what it serves gets no owner (VAN-3024). */
+export interface LostSteward {
+  readonly scope: string;
+  readonly parent: string | null;
+  /** The steward as the tree names them; null when it names none. */
+  readonly steward: string | null;
+  /** Its open items with no owner. */
+  readonly ownerless: number;
+  readonly workspaces: readonly string[];
+}
+
 /** What the detectors read, gathered once per run for one organization. */
 export interface Facts {
   readonly today: string;
@@ -109,6 +120,7 @@ export interface Facts {
   readonly milestones: readonly MilestoneLate[];
   readonly underWay: readonly QuietItem[];
   readonly departures: readonly Departure[];
+  readonly lostStewards: readonly LostSteward[];
 }
 
 export interface Detector {

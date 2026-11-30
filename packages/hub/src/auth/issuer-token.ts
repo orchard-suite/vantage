@@ -11,7 +11,7 @@
 import { createRemoteJWKSet, customFetch, errors, jwtVerify, type JWTPayload, type JWTVerifyGetKey } from 'jose';
 import type { Config } from '../config.ts';
 import type { Logger } from '../log.ts';
-import type { SignIn } from './identity.ts';
+import { ADDRESS_CLAIMS, type SignIn } from './identity.ts';
 
 export interface IssuerTokens {
   /** The sign-in a token stands for, or why it was refused. */
@@ -57,6 +57,7 @@ export function issuerTokensFrom(opts: IssuerTokenOptions, log: Logger): IssuerT
           subject: person,
           person,
           email: text('email') ?? text('preferred_username') ?? text('upn'),
+          addresses: ADDRESS_CLAIMS.flatMap((k) => text(k) ?? []),
           name: text('name'),
           groups: Array.isArray(groups) ? groups.filter((g): g is string => typeof g === 'string') : undefined,
           client: text('azp') ?? text('appid') ?? text('client_id'),

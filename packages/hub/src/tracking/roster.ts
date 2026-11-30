@@ -9,6 +9,7 @@ import type { Db } from '../db/db.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { stateById, writeNamed } from './store.ts';
 import type { KindDef } from './kinds.ts';
+import { normalAddress } from '../auth/people.ts';
 
 /** Who arrived: a person by address, or a team by slug. */
 export type Arrival = { readonly email: string } | { readonly team: string };
@@ -28,7 +29,7 @@ export async function renameKinds(tx: Db, orgId: string, kindIds: readonly strin
 
 /** Names again the items of the kinds whose roles name who arrived. */
 export async function renameFor(tx: Db, orgId: string, who: Arrival): Promise<void> {
-  const want = 'email' in who ? who.email.toLowerCase() : `team:${who.team}`;
+  const want = 'email' in who ? normalAddress(who.email) : `team:${who.team}`;
   const kinds = await tx.query<{ id: string; definition: KindDef }>('select id, definition from item_kinds where org_id = $1', [orgId]);
-  await renameKinds(tx, orgId, kinds.filter((k) => Object.values(k.definition.roles).flat().some((w) => w.toLowerCase() === want)).map((k) => k.id));
+  await renameKinds(tx, orgId, kinds.filter((k) => Object.values(k.definition.roles).flat().some((w) => (w.startsWith('team:') ? w : normalAddress(w)) === want)).map((k) => k.id));
 }
