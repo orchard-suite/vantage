@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.54.0](https://github.com/orchard-suite/vantage/compare/v4.53.0...v4.54.0) (2026-11-30)
+
+### Features
+
+* **vantage:** find shipped work nobody reported ([85f0d38](https://github.com/orchard-suite/vantage/commit/85f0d38bca79319d6746b6d820d9db1fb029ace2))
+
 ## [4.53.0](https://github.com/orchard-suite/vantage/compare/v4.52.0...v4.53.0) (2026-11-30)
 
 ### Features
