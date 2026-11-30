@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.41.0](https://github.com/orchard-suite/vantage/compare/v4.40.0...v4.41.0) (2026-11-30)
+
+### Features
+
+* **vantage:** rule on a proposed record from its row ([46c38e9](https://github.com/orchard-suite/vantage/commit/46c38e91bb9ccf0e9ca73d00bf3e99ba588d86eb))
+
 ## [4.40.0](https://github.com/orchard-suite/vantage/compare/v4.39.1...v4.40.0) (2026-11-30)
 
 ### Features
