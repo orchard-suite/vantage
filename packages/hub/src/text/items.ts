@@ -67,7 +67,7 @@ export async function itemPart(ctx: AppContext, p: Principal, key: string, part:
     }
     case 'history': {
       const r = await history(ctx, f, before ? { before } : {});
-      return [`${f.item.key} history: ${r.total} events, newest first`, ...r.lines, ...(r.next ? [`more: vantage_read ${f.item.key}#history<${r.next}`] : [])].join('\n');
+      return [`${f.item.key} history: ${r.total} events, newest first, claim renewals folded into their claim`, ...r.lines, ...(r.next ? [`more: vantage_read ${f.item.key}#history<${r.next}`] : [])].join('\n');
     }
     case 'parts':
       return partsText(f.item.key, await relatedOf(ctx, p, f, PARTS_MAX));

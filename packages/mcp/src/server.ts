@@ -9,7 +9,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { registerGuideDoor, registerLocalTools } from './tools.ts';
 import { readHubLink } from './hub.ts';
-import { createBridge, createLocalDoor } from './bridge.ts';
+import { createBridge, createLocalDoor, handoutFrom } from './bridge.ts';
 import { costCommand } from './run-cost.ts';
 
 export interface McpOptions {
@@ -34,5 +34,7 @@ export async function startMcp(env: Record<string, string | undefined> = process
   }
   process.stderr.write(`vantage: local tools plus the hub at ${link.url}\n`);
   const costOf = costCommand(process.env.VANTAGE_RUN_COST, (line) => process.stderr.write(`${line}\n`));
-  await (await createBridge(link, { all, ...(costOf ? { costOf } : {}) })).connect(new StdioServerTransport());
+  // What this session was handed, when whoever started it says (VAN-3074): it rides on the session's first claim.
+  const handout = handoutFrom(env['VANTAGE_HANDOUT']);
+  await (await createBridge(link, { all, ...(costOf ? { costOf } : {}), ...(handout ? { handout } : {}) })).connect(new StdioServerTransport());
 }

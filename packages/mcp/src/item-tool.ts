@@ -37,6 +37,18 @@ const action = {
     .optional()
     .describe('Put the item in order among its kind in its horizon: first, last, or beside another item there'),
   claim: z.union([z.boolean(), z.number().int().min(1).max(240)]).optional().describe('Take the item for a while (true: 20 minutes, or a number of minutes); any call you make on it renews the claim'),
+  handout: z
+    .object({
+      name: z.string().max(80).optional().describe('A short name for what this run was handed, shown on its lane'),
+      words: z.string().max(2000).describe('What the run was handed, in the words it was given'),
+      items: z.array(z.string()).max(50).optional().describe('The items it named, by key'),
+      query: z.string().max(2000).optional().describe('The item query it named, in place of items'),
+      by: z.string().optional().describe('Who handed it out: me (the default) or a person by email'),
+      from: z.string().max(200).optional().describe('The run that handed it out, when another agent did'),
+    })
+    .strict()
+    .optional()
+    .describe("With claim: what this run was handed (guide#runs). Send it with the run's first claim; it is a field of the run, read at runs/<run>, and each item still ships alone"),
   renew: z.boolean().optional().describe('Keep your claim; the laptop does this for you while you work'),
   finish: z
     .object({

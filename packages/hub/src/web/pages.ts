@@ -3,6 +3,7 @@
  * (the event stream and presence are live-routes.ts), the embed route, guest link entry, the kit page, and
  * the font and brand files the pages load.
  */
+import { runsView } from './runs-page.ts';
 import { workspaceScope } from '../scopes/outline.ts';
 import { Hono, type Context } from 'hono';
 import { brandAsset, editorScript, engineScript, fontAsset, roadmapScript, viewerScript } from '@vantage/render';
@@ -151,7 +152,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const documents = await homeDocuments(ctx.dbRead, visiting ? [...workspaces, workspace] : workspaces, p.userId);
     const asked = c.req.query('tab');
     const registries = await listRegistries(ctx, p, workspace.slug);
-    const tab: WorkspaceTab = asked === 'decisions' || asked === 'work' || asked === 'connectors' || asked === 'publications' || asked === 'activity' || asked === 'settings' || (asked === 'members' && workspace.role === 'author') || asked === 'documents' ? asked : c.req.query('folder') ? 'documents' : 'overview';
+    const tab: WorkspaceTab = asked === 'decisions' || asked === 'work' || asked === 'runs' || asked === 'connectors' || asked === 'publications' || asked === 'activity' || asked === 'settings' || (asked === 'members' && workspace.role === 'author') || asked === 'documents' ? asked : c.req.query('folder') ? 'documents' : 'overview';
     // Counts on the tabs come with every tab; the lists are cheap at workspace scale.
     const [sources, publications, members] = await Promise.all([workspaceSources(ctx, workspace), workspacePublications(ctx.db, workspace), workspace.role === 'author' ? workspaceMembers(ctx.db, workspace) : Promise.resolve(undefined)]);
     const activity = tab === 'activity' ? await workspaceActivity(ctx.db, workspace) : undefined;
@@ -162,6 +163,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const decisionCount = registries.length || tab === 'decisions' ? await countDecisions(ctx.dbRead, registries.map((r) => r.id)) : undefined;
     const kinds = await kindsIn(ctx.db, p.orgId, [workspace.id]);
     const work = tab === 'work' ? await workTabModel(ctx, p, kinds, c.req.query(), workspace.slug) : undefined;
+    const runs = tab === 'runs' && kinds.length ? await runsView(ctx, p, { kind: 'workspace', id: workspace.id, slug: workspace.slug, name: workspace.name }, { w: c.req.query('w'), run: c.req.query('run'), after: c.req.query('after') }) : undefined;
     const workCount = kinds.length ? (await findItems(ctx, p, { kinds: kinds.map((k) => k.prefix), limit: 1 })).total : undefined;
     // A kind's definition is setup, listed under Settings, never as a roadmap among the documents (VAN-3068).
     const setup = kinds.length ? await kindSetup(ctx, p, workspace.slug, kinds) : undefined;
@@ -195,6 +197,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
       ...(workCount !== undefined ? { workCount } : {}),
       ...(setup ? { setup } : {}),
       ...(work ? { work } : {}),
+      ...(runs ? { runs } : {}),
       ...(scope ? { scope } : {}),
       ...(program ? { program } : {}),
     }));

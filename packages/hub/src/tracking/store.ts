@@ -23,6 +23,8 @@ export interface Actor {
   readonly kind: ActorKind;
   /** The agent that acted for the person (VAN-2009); null for a person's own act. */
   readonly agentId: string | null;
+  /** The run an agent's act belongs to (VAN-3074): one working session of one agent. Absent for a person's own act, an app's, and the hub's. */
+  readonly run?: string | null;
   /** Where the change came from: a surface, with the client a person acted through when it was another app's, or a module's own app. */
   readonly surface: Surface | `${Surface}:${string}` | `app:${string}`;
 }
@@ -174,10 +176,11 @@ export async function append(tx: Db, input: AppendInput): Promise<ItemState> {
   const kindId = input.data.type === 'created' ? input.data.kindId : input.before!.kindId;
   const row = (
     await tx.query<{ position: string | number; at: Date }>(
-      'insert into item_events (id, org_id, item_id, kind_id, type, actor_id, actor_kind, surface, data, idempotency_key, answer, agent_id, under_delegation, proposal) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) returning position, at',
-      [id, input.orgId, input.itemId, kindId, input.data.type, input.actor.userId, input.actor.kind, input.actor.surface, JSON.stringify(input.data), input.key ?? null, input.answer, input.actor.agentId, input.under ?? null, input.proposal ?? null],
+      'insert into item_events (id, org_id, item_id, kind_id, type, actor_id, actor_kind, surface, data, idempotency_key, answer, agent_id, under_delegation, proposal, run) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) returning position, at',
+      [id, input.orgId, input.itemId, kindId, input.data.type, input.actor.userId, input.actor.kind, input.actor.surface, JSON.stringify(input.data), input.key ?? null, input.answer, input.actor.agentId, input.under ?? null, input.proposal ?? null, input.actor.run ?? null],
     )
   )[0]!;
+  if (input.actor.run) await keepRun(tx, input.orgId, input.actor, row.at);
   const event: ItemEvent = { position: Number(row.position), id, itemId: input.itemId, at: iso(row.at), data: input.data };
   const after = fold(input.before, event, input.orgId);
   await writeState(tx, after, input.before === undefined);
@@ -188,6 +191,21 @@ export async function append(tx: Db, input: AppendInput): Promise<ItemState> {
   // Says only that the kind moved, never what: each roadmap reads the items again as its own reader.
   await tx.notify(channelName(KIND_CHANNEL_PREFIX, kindId), '{"items":true}');
   return after;
+}
+
+/**
+ * The run's row, kept with each event it makes (VAN-3074): it starts with
+ * its first event and its last act moves with each one. A run belongs to
+ * the person it first acted for; a call from another person that names it
+ * leaves the row as it is.
+ */
+async function keepRun(tx: Db, orgId: string, actor: Actor, at: Date): Promise<void> {
+  await tx.query(
+    `insert into runs (org_id, id, user_id, agent_id, started_at, last_at, events) values ($1, $2, $3, $4, $5, $5, 1)
+       on conflict (org_id, id) do update set last_at = greatest(runs.last_at, excluded.last_at), events = runs.events + 1, agent_id = coalesce(runs.agent_id, excluded.agent_id)
+       where runs.user_id is not distinct from excluded.user_id`,
+    [orgId, actor.run, actor.userId, actor.agentId, at],
+  );
 }
 
 async function writeState(tx: Db, s: ItemState, fresh: boolean): Promise<void> {

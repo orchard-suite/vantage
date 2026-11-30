@@ -2311,6 +2311,43 @@ a command sent twice makes each change once.
   `working=me` (your agents' live runs), and `open=true`. A row and a
   card carry `due: {date, overdue, soon}` for a kind that reads it.
 
+### Runs
+
+A run is one working session of one agent: on a laptop the bridge's
+session, over HTTP the `X-Vantage-Run` header. Every item event an agent
+makes names its run; a person's own act names none. So a session's work
+reads as that session, never as the person, and two sessions read as two
+runs.
+
+- Hand a run its bundle with its first claim: `{"item": "SW-12", "claim":
+  true, "handout": {"name": "Checkout bundle", "words": "SW-12 and SW-14,
+  then SW-15 if both finish", "items": ["SW-12", "SW-14", "SW-15"]}}`. Give
+  `query` in place of `items` when a query named the work, `by` (an
+  email) when someone other than your person handed it out, and `from`
+  when another agent's run did. The hand-out is a field of the run, not
+  a kind of thing: it has no states, and each item still ships alone. A
+  later hand-out replaces it. Send the words you were given; the brief
+  itself stays where it was written.
+- On a laptop, whoever starts a session can hand it out instead:
+  `VANTAGE_HANDOUT` in the bridge's environment holds the hand-out as
+  JSON, or plain words, and the bridge sends it with the session's first
+  claim.
+- `vantage_read runs/<scope>` lists the runs that acted on a scope's
+  items today, newest first: each with its name, agent, machine, person,
+  times, events, items, and the releases that carried them. `<scope>` is
+  a scope id (`program:payments`) or a workspace slug. Name a window with
+  `#day:2026-11-29` or `#week:2026-11-23`; the answer names the earlier
+  and later windows, and past twenty runs, the read that goes on.
+- `vantage_read runs/<run>` reads one run whole: its hand-out, the items
+  it worked with their size, time from its first claim to shipped, the
+  release, and the proof its run record names; the items it filed; and
+  its events, a claim's renewals folded into the claim. It names the run
+  before and after it. A long run's events go on at
+  `runs/<run>#events@<position>`.
+- Over HTTP the same answers are `GET /api/v1/runs/<scope>?w=day:2026-11-29`
+  and `GET /api/v1/runs/<run>`, and a person sees them on the Runs tab of
+  a workspace and at `/runs/<scope>`.
+
 ### Delegations and proposals
 
 A program runs on a standing delegation: a scope's steward, or a kind's

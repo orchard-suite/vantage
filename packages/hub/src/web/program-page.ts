@@ -8,11 +8,12 @@ import { escapeHtml } from './html.ts';
 import type { KeyLinks } from '@vantage/model';
 import { bodyHtml } from './decisions-page.ts';
 
-/** The card's calls as links: a part of this program, and the program of a scope under it. */
+/** The card's calls as links: a part of this program, the program of a scope under it, and its runs. */
 export function programLinks(id: string, markdown: string): string {
   return markdown
     .replace(/more: vantage_read program\/([^#\s]+)#([a-z-]+)(?: \([^)]*\))?/g, (_m, scope: string, part: string) => `[more](/program/${encodeURIComponent(scope)}?part=${part})`)
-    .replace(/vantage_outline program\/([^\s;,)]+)/g, (_m, scope: string) => `[program/${scope}](/program/${encodeURIComponent(scope)})`);
+    .replace(/vantage_outline program\/([^\s;,)]+)/g, (_m, scope: string) => `[program/${scope}](/program/${encodeURIComponent(scope)})`)
+    .replace(/more: vantage_read runs\/([^\s;,)#]+)/g, (_m, scope: string) => `[runs](/runs/${encodeURIComponent(scope)})`);
 }
 
 export function programBody(id: string, text: string, part: string | undefined, links: KeyLinks): string {

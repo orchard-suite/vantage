@@ -1345,6 +1345,19 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the person. A second run is refused while a claim lives, even for the
   same person. A move that says `people: true` is refused to an agent
   (VAN-2009).
+- **Runs.** Every item event an agent makes names its run; a person's own
+  act names none. A run may carry its hand-out, sent with its first
+  claim: who handed it out, the words, and the items or the query it
+  named; it is a field of the run, never a kind of thing. `runs/<scope>`
+  answers the runs that acted in a scope or workspace in a day or a week,
+  newest first, twenty a page, naming the windows beside it and the read
+  that goes on; `runs/<run>` answers one run whole: agent, machine,
+  person, times, hand-out, the items it worked with size, time from first
+  claim to shipped, release, and the proof its run record names, the items
+  it filed, and its events, with the runs before and after. The text space,
+  `GET /api/v1/runs/<id>`, a workspace's Runs tab, and `/runs/<id>` give the
+  same answer. Every read of an item's events folds claim renewals into the
+  claim they kept (VAN-3074).
 - **Many writers.** A rewrite of a record, an item, a page, or a document
   that exists merges from the version its writer read: the version a
   write names, or the one the run last read whole. Only what the writer

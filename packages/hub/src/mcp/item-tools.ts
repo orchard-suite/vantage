@@ -13,6 +13,7 @@ import { randomId } from '../crypto.ts';
 import { badRequest } from '../http.ts';
 import { attach, hold, link, move, note, put, release, watch, type WriteAnswer } from '../tracking/write.ts';
 import { ask, claim, finish, renew } from '../tracking/work.ts';
+import type { HandOutInput } from '../tracking/handout.ts';
 import { commandText, runCommand } from '../tracking/command.ts';
 import type { Place } from '../tracking/rank.ts';
 import { queue, queueText } from '../tracking/queue.ts';
@@ -35,6 +36,7 @@ interface Action {
   readonly attach?: { name: string; data: string; contentType?: string | undefined } | undefined;
   readonly claim?: boolean | number | undefined;
   readonly renew?: boolean | undefined;
+  readonly handout?: HandOutInput | undefined;
   readonly finish?: { move?: string | undefined; summary: string; proof?: string[] | undefined; handoff?: string | undefined; seconds?: number | undefined; cost?: { amount: number; currency: string; tokens?: number | undefined } | undefined } | undefined;
   readonly ask?: string | undefined;
   readonly delegate?: boolean | string | undefined;
@@ -57,6 +59,7 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
   if (verbs.length > 1) throw badRequest(`one action does one thing; ${verbs.join(' and ')} go in separate actions`);
   if (a.revision !== undefined && !a.move) throw badRequest('revision goes with a move; to set it alone, the owner puts the item');
   if (a.on !== undefined && !a.move) throw badRequest('on goes with a report-done move: the day the work was done');
+  if (a.handout !== undefined && !a.claim) throw badRequest("handout goes with a claim: what the run was handed, sent with its first claim");
   switch (verbs[0]) {
     case 'move':
       return move(ctx, p, a.item, { to: a.move!, note: a.note, revision: a.revision, on: a.on }, key);
@@ -77,7 +80,7 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
     case 'unlink':
       return link(ctx, p, a.item, { ...a.unlink!, remove: true }, key);
     case 'claim':
-      return claim(ctx, p, a.item, typeof a.claim === 'number' ? a.claim : undefined, key);
+      return claim(ctx, p, a.item, typeof a.claim === 'number' ? a.claim : undefined, key, a.handout);
     case 'renew':
       return renew(ctx, p, a.item, key);
     case 'finish': {
