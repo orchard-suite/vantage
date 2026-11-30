@@ -139,4 +139,16 @@ describe('a change to a base reaches every kind built on it', () => {
     expect(gone.status).toBe(400);
     expect(gone.message).toContain('kinds CR build on REQ, so it keeps its kind block');
   });
+
+  test('deleting a kind document drops the kind, and is refused with a plain answer while the kind has items', async () => {
+    const s = await seeded();
+    const slug = s.baseSlug;
+    await put(s.t.ctx, s.ada.principal, { kind: 'SW', title: 'Keep me' }, 'p1');
+    const kept = await s.t.json(`/api/v1/workspaces/${s.adaWs}/documents/${slug}`, { method: 'DELETE', headers: s.ada.headers });
+    expect(kept.status).toBe(400);
+    expect(String(kept.body['message'] ?? kept.body['error'])).toContain('defines kind SW, which has 1 item(s)');
+    const empty = await s.save(s.ada, s.adaWs, `title: Empty work\nkind: { prefix: EW, name: Empty work, base: work-item }\nviews: []\n`);
+    expect((await s.t.app.request(`/api/v1/workspaces/${s.adaWs}/documents/${empty.slug}`, { method: 'DELETE', headers: s.ada.headers })).status).toBeLessThan(300);
+    expect(await kindByPrefix(s.t.ctx.db, s.ada.principal.orgId, 'EW')).toBeUndefined();
+  });
 });
