@@ -1137,6 +1137,16 @@ item, the nine verbs, the change feed, the agent's text form and action
 tool, and the work pages. Phases 11 to 13 land the rest, in the order
 VAN-0001 sets. The code is `packages/hub/src/tracking/`.
 
+- **A workspace's roadmap.** A workspace with work has its roadmap
+  always, with no document to make: its Work tab opens on every kind it
+  defines, the top items with their parts, levels joined by `part-of`, the
+  query `workspace: <slug> parent: none` (VAN-3068). Any query reads as a
+  roadmap across kinds (`GET /roadmap?query=`), its lanes the horizons when
+  every kind drawn has one, else the state classes; a saved query shows as
+  a board or a timeline, and a roadmap view takes a query with or without
+  a kind. A kind's definition is setup: listed under the workspace's
+  Settings with its flow, never as a roadmap among its documents (the form
+  `kind`).
 - **Item.** An immutable id (a ULID) and a key people say: the kind's
   prefix and a number (`ER-31`), unique in the organization. A kind, a
   workspace, a state, who asked, who holds it, dates, notes, files about

@@ -524,7 +524,8 @@ what it holds, and the workspace shows each form in its own section:
 | diagram | picture views of one system, and the pages that walk them | Diagrams |
 | pages | doc views only: a guide, a strategy, a runbook, a set of topic pages | Pages |
 | deck | deck views only: a talk | Decks |
-| roadmap | a `kind:` block, or roadmap views | Roadmaps and work |
+| roadmap | roadmap views: a perspective someone made | Roadmaps |
+| kind | a `kind:` block that draws no view of its own: the kind's setup (VAN-3068) | Settings, with its flow |
 | style | a `style:` block | Styles |
 
 - A diagram's document holds its model, its pictures, and the pages that
@@ -1180,7 +1181,7 @@ what it waits on; a writer moves it up, down, or to another horizon there.
   - id: plan
     kind: roadmap
     title: Platform plan
-    of: PLAN          # the kind; by default the one this document defines
+    of: PLAN          # the kind; by default the one this document defines; leave it out with a query to draw across kinds
     look: timeline    # where it opens: lanes (default), timeline, or path
     toward: PLAN-30   # optional: the milestone; else the soonest one the items work toward
     query: "label: team=north state: open"   # optional: the item query that narrows it (guide#queries)
@@ -2068,6 +2069,7 @@ does not match. A comma names any of several: `state: doing,review`,
 | `created`, `updated`, `moved` | a day, `>=`, `>`, `<`, or `<=` a day, `2026-11-01..2026-11-30`, or `-7d` for the last seven days |
 | `forecast` | the 85% forecast, as a date clause; `none` for open work with no forecast |
 | `saved` | a saved query, read in place |
+| `workspace` | the workspaces that keep the items, by slug |
 
 The answer is shaped by four more: `sort:` (`rank`, the kind's order and
 the default for one kind; `updated`, newest first and the default across
@@ -2337,6 +2339,19 @@ A roadmap is items of a kind built on the shipped roadmap item:
 kind: { prefix: PLAN, name: Platform roadmap, base: roadmap-item, parts: [SW] }
 views: []
 ```
+
+Nobody makes or keeps a roadmap document (VAN-3068). A workspace that has
+work has its roadmap from its first item: its Work tab opens on All work,
+every kind it defines, the items at the top drawn with their parts, the
+levels joined by `part-of`. It is the query `workspace: <slug> parent:
+none`, so `GET /roadmap?query=workspace:shop parent:none` reads it, and
+any other query (`saved: <slug>` too) reads as a roadmap the same way. A
+kind's definition is setup: its prefix, lifecycle, labels, and delivery
+path are listed under the workspace's Settings and edited in its flow,
+never shown as a roadmap among the documents. Every other roadmap is a
+perspective: a saved query at `/queries/<slug>`, shown as a board or a
+timeline, or a roadmap view with its own `query` in any page, deck, or
+document.
 
 - An item's outcome is its body. `horizon` is `now`, `next`, or `later`.
   `promised` is a date, set only for a real promise. `start` and `end` are

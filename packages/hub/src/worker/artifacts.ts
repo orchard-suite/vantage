@@ -137,7 +137,7 @@ export async function renderInput(ctx: AppContext, doc: DocumentRow, version: Ve
  * document, so every one has both after the first (VAN-3041).
  */
 async function keepShape(ctx: AppContext, doc: DocumentRow, version: VersionRow): Promise<void> {
-  const counted = doc.parts !== null || doc.form === 'roadmap' || doc.form === 'style';
+  const counted = doc.parts !== null || doc.form === 'roadmap' || doc.form === 'style' || doc.form === 'kind';
   if ((doc.form && counted) || doc.head_version_id !== version.id) return;
   const loaded = loadStored(version.yaml, version.imports);
   const form = documentForm(loaded.model, loaded.document);

@@ -19,8 +19,13 @@ export function hubSource(api: string, prefix: string, query: Readonly<Record<st
   return {
     async read() {
       const q = new URLSearchParams(Object.entries(query).filter(([, v]) => v !== ''));
-      const res = await fetch(`${api}/kinds/${encodeURIComponent(prefix)}/roadmap${q.size ? `?${q.toString()}` : ''}`, { headers: { accept: 'application/json' }, credentials: 'same-origin' });
-      if (!res.ok) throw new Error(res.status === 404 ? `There is no kind ${prefix} you may read.` : `The items could not be read (${res.status}).`);
+      // A roadmap of one kind, or with no kind the items its query names across kinds (VAN-3068).
+      const at = prefix ? `${api}/kinds/${encodeURIComponent(prefix)}/roadmap` : `${api}/roadmap`;
+      const res = await fetch(`${at}${q.size ? `?${q.toString()}` : ''}`, { headers: { accept: 'application/json' }, credentials: 'same-origin' });
+      if (!res.ok) {
+        const j = (await res.json().catch(() => ({}))) as { message?: string };
+        throw new Error(res.status === 404 ? `There is no kind ${prefix} you may read.` : (j.message ?? `The items could not be read (${res.status}).`));
+      }
       return (await res.json()) as RoadmapData;
     },
     async place(key, horizon, place) {

@@ -14,6 +14,7 @@ import { duePill, itemUrl, roadmapMount, WORK_VIEWS_CSS } from './work-views.ts'
 import { type DueFilter } from '../tracking/due.ts';
 import { bulkBar, filterForm, pickBox, WORK_BULK_CSS, type WorkFilters } from './work-bulk.ts';
 import type { SavedQuery } from '../tracking/saved-query.ts';
+import { itemRow } from './inbox.ts';
 import { isRequest } from '../tracking/risk.ts';
 import { WORK_EVIDENCE_CSS } from './work-evidence.ts';
 import { flowHref } from './flow-page.ts';
@@ -24,6 +25,8 @@ export type WorkLook = 'list' | 'roadmap';
 export interface WorkTabModel {
   readonly kinds: readonly KindRow[];
   readonly current?: KindRow;
+  /** With no kind picked: the workspace's own roadmap across its kinds, as the query that names it (VAN-3068). */
+  readonly all?: { readonly query: string };
   readonly counts: Readonly<Record<string, number>>;
   readonly rows: readonly Row[];
   readonly total: number;
@@ -75,6 +78,7 @@ function rowLink(ws: AccessibleWorkspace, r: Row, stateText: ReadonlyMap<string,
 
 export function workTab(ws: AccessibleWorkspace, m: WorkTabModel): string {
   const intro = `<div class="tab-intro"><h2 id="t-head">Work</h2><p>The work this workspace tracks. Each kind follows its lifecycle: the hub refuses any move the picture does not draw. Agents take and move items through the hub's tools; a business tool calls the same verbs over the API.</p></div>`;
+  if (m.all) return allTab(ws, m, m.all.query, intro);
   const cur = m.current;
   // A kind of request has a front door anyone in the organization files through (VAN-3029).
   const door = cur && isRequest(cur.definition) ? `<p class="none-here">Anyone in the organization files a request at <a class="link" href="/request/${encodeURIComponent(cur.prefix)}">/request/${escapeHtml(cur.prefix)}</a>; send them that link.</p>` : '';
@@ -82,7 +86,7 @@ export function workTab(ws: AccessibleWorkspace, m: WorkTabModel): string {
   // A chip keeps the query typed, so a state, a due date, or a look narrows it further.
   const tabQ = (state?: string, look?: WorkLook, due?: DueFilter): string => tabHref(ws, cur.prefix, state, look, due, m.filters.query);
   const chip = (href: string, label: string, n: number | undefined, on: boolean): string => `<a class="chip" href="${escapeHtml(href)}"${on ? ' aria-pressed="true"' : ''}>${label}${n !== undefined ? `<span class="n">${n}</span>` : ''}</a>`;
-  const kinds = m.kinds.length > 1 ? `<div class="reg-filters" role="group" aria-label="Kinds">${m.kinds.map((k) => chip(tabHref(ws, k.prefix), `${escapeHtml(k.prefix)} ${escapeHtml(k.name)}`, undefined, k.id === cur.id)).join('')}</div>` : '';
+  const kinds = kindChips(ws, m.kinds, cur.prefix);
   const all = Object.values(m.counts).reduce((s, x) => s + x, 0);
   const states = cur.definition.states.map((s) => chip(tabQ(m.state === s.id ? undefined : s.id, m.look, m.due), escapeHtml(s.text), m.counts[s.id] ?? 0, m.state === s.id));
   const dc = m.dueCounts;
@@ -101,6 +105,29 @@ export function workTab(ws: AccessibleWorkspace, m: WorkTabModel): string {
   }
   const body = `<div class="rows">${m.rows.map((r) => rowLink(ws, r, stateText, m.author)).join('')}</div>`;
   return `<section aria-labelledby="t-head">${intro}${door}${bar}${body}${more}</section>`;
+}
+
+/** The kinds as chips, All first: the workspace's own roadmap across them (VAN-3068). */
+function kindChips(ws: AccessibleWorkspace, kinds: readonly KindRow[], on: string | undefined): string {
+  const chip = (href: string, label: string, pressed: boolean): string => `<a class="chip" href="${escapeHtml(href)}"${pressed ? ' aria-pressed="true"' : ''}>${label}</a>`;
+  return `<div class="reg-filters" role="group" aria-label="Kinds">${chip(tabHref(ws, undefined), 'All work', on === undefined)}${kinds.map((k) => chip(tabHref(ws, k.prefix), `${escapeHtml(k.prefix)} ${escapeHtml(k.name)}`, k.prefix === on)).join('')}</div>`;
+}
+
+/** The tab across every kind: the workspace's roadmap, levels joined by part-of, or the same top items as a list. */
+function allTab(ws: AccessibleWorkspace, m: WorkTabModel, query: string, intro: string): string {
+  const look = (l: WorkLook): string => {
+    const p = new URLSearchParams({ tab: 'work', look: l });
+    if (m.filters.query) p.set('query', m.filters.query);
+    return `<a class="chip" href="/w/${encodeURIComponent(ws.slug)}?${escapeHtml(p.toString())}"${m.look === l ? ' aria-pressed="true"' : ''}>${l === 'list' ? 'List' : 'Roadmap'}</a>`;
+  };
+  const bar = `<div class="reg-bar">${kindChips(ws, m.kinds, undefined)}<div class="reg-filters" role="group" aria-label="Show as">${look('roadmap')}${look('list')}</div></div>${filterForm(ws, undefined, m.filters, { look: m.look }, m.saved, m.error)}`;
+  const lead = `<p class="none-here">Every kind of work here, the outcomes at the top with their parts. A kind's lifecycle is set up in its flow; pick a kind above for its own board.</p>`;
+  if (m.look === 'roadmap') {
+    const mount = roadmapMount(ws, { prefix: '', name: 'All work' }, m.roadmapLook, m.error ? { query: `workspace: ${ws.slug} parent: none` } : { query }, undefined, m.author);
+    return `<section aria-labelledby="t-head">${intro}${bar}${lead}${mount}</section>`;
+  }
+  const rows = m.rows.length ? `<div class="ib-list-flat">${m.rows.map(itemRow).join('')}</div>` : `<p class="none-here">${m.filters.query ? 'No item you may see matches the query.' : 'No work here yet.'}</p>`;
+  return `<section aria-labelledby="t-head">${intro}${bar}${rows}${m.total > m.rows.length ? `<p class="none-here">${m.total - m.rows.length} more; narrow it with the query.</p>` : ''}</section>`;
 }
 
 /** The page's one script: each move, hold, and note calls the API with one key per control until it fails, so a double click lands once, then shows the item as it stands. */

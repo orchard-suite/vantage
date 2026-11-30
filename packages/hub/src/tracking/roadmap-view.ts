@@ -38,6 +38,7 @@ const CLASS_LANES: readonly { readonly id: StateClass; readonly text: string }[]
 
 interface ItemRow {
   readonly id: string;
+  readonly kind_id: string;
   readonly key: string;
   readonly title: string;
   readonly state: string;
@@ -76,19 +77,47 @@ function endedOf(r: ItemRow): { ended?: string; endedBy?: EndedBy } {
 /** What a roadmap is narrowed by: the same filters a list takes, and a milestone to end at. */
 export type RoadmapQuery = Pick<FindQuery, 'state' | 'owner' | 'holder' | 'scope' | 'labels' | 'due'> & { readonly toward?: string | undefined; /** The item query (VAN-3042), which narrows the kind's items further. */ readonly query?: string | undefined };
 
+type ReachOf = Awaited<ReturnType<typeof reachOf>>;
+
+/** One kind's roadmap: its items the reader may see, narrowed by the filters and the query. */
 export async function roadmapOf(ctx: AppContext, p: Principal, prefix: string, opts: RoadmapQuery = {}): Promise<RoadmapData & { more: number }> {
   const kind = await kindByPrefix(ctx.dbRead, p.orgId, prefix);
   const reach = await reachOf(ctx, p);
   if (!kind) throw notFound(`kind ${prefix}`);
-  const def = kind.definition;
-  const horizons = horizonOf(def);
   const { toward, query, ...filters } = opts;
   const narrowed = query ? (await compileQuery(ctx, p, reach, query)).find : undefined;
-  const { where, params } = await itemWhere(ctx, p, { ...filters, kinds: [kind.prefix], ...(narrowed ? { not: [{ not: [narrowed] }] } : {}) }, reach);
-  if (horizons) params.push([...horizons]);
+  const out = await drawn(ctx, p, reach, [kind], { ...filters, kinds: [kind.prefix], ...(narrowed ? { not: [{ not: [narrowed] }] } : {}) }, toward, { prefix: kind.prefix, name: kind.name });
+  if (!out.items.length && !reach.roles.has(kind.workspace_id)) throw notFound(`kind ${prefix}`);
+  return out;
+}
+
+/** The most kinds one query's roadmap draws in its lanes. */
+const QUERY_KINDS = 50;
+
+/**
+ * Any set of items a query names, as a roadmap across their kinds
+ * (VAN-3068): a workspace's own roadmap, a saved query's board, a view
+ * that names a query and no kind. Its lanes are the horizons when every
+ * kind it draws has one, else the state classes.
+ */
+export async function queryRoadmap(ctx: AppContext, p: Principal, query: string, opts: { readonly toward?: string | undefined; readonly title?: string | undefined } = {}): Promise<RoadmapData & { more: number }> {
+  const reach = await reachOf(ctx, p);
+  const { find } = await compileQuery(ctx, p, reach, query);
+  const { where, params } = await itemWhere(ctx, p, find, reach);
+  const kinds = await ctx.dbRead.query<KindRow>(`select * from item_kinds where id in (select distinct i.kind_id from items i join item_kinds k on k.id = i.kind_id where ${where.join(' and ')}) order by prefix limit ${QUERY_KINDS}`, params);
+  return drawn(ctx, p, reach, kinds, find, opts.toward, { prefix: '', name: opts.title ?? 'Roadmap' });
+}
+
+async function drawn(ctx: AppContext, p: Principal, reach: ReachOf, kinds: readonly KindRow[], find: FindQuery, toward: string | undefined, title: RoadmapData['kind']): Promise<RoadmapData & { more: number }> {
+  const defs = new Map(kinds.map((k) => [k.id, k.definition]));
+  const lists = kinds.map((k) => horizonOf(k.definition));
+  // Lanes by horizon only when every kind drawn has one: an item with none would have no lane.
+  const horizons = lists.length && lists.every((h) => h) ? [...new Set(lists.flatMap((h) => [...h!]))] : undefined;
+  const { where, params } = await itemWhere(ctx, p, find, reach);
+  if (horizons) params.push(horizons);
   const order = orderSql(horizons ? params.length : undefined);
   const rows = await ctx.dbRead.query<ItemRow>(
-    `select i.id, i.key, i.title, i.state, i.class, i.labels, i.state_since, i.began, i.attested::text as attested,
+    `select i.id, i.kind_id, i.key, i.title, i.state, i.class, i.labels, i.state_since, i.began, i.attested::text as attested,
             (select w.slug from workspaces w where w.id = i.workspace_id) as workspace,
             case when i.claim_until > now() then i.claim_agent end as claim_agent,
             greatest(
@@ -102,8 +131,7 @@ export async function roadmapOf(ctx: AppContext, p: Principal, prefix: string, o
        order by ${order} limit ${ROADMAP_MAX + 1}`,
     params,
   );
-  if (!rows.length && !reach.roles.has(kind.workspace_id)) throw notFound(`kind ${prefix}`);
-  const shown = rows.slice(0, ROADMAP_MAX);
+  const shown = rows.slice(0, ROADMAP_MAX).filter((r) => defs.has(r.kind_id));
   const ids = shown.map((r) => r.id);
   const keyOf = new Map(shown.map((r) => [r.id, r.key]));
   const parts = await partsOf(ctx, reach, p.orgId, ids);
@@ -111,10 +139,10 @@ export async function roadmapOf(ctx: AppContext, p: Principal, prefix: string, o
   const agents = await agentLabels(ctx.dbRead, shown.map((r) => r.claim_agent));
   const owners = await ownerLabels(ctx.dbRead, shown.map((r) => (r.owner_kind && r.owner_id ? { kind: r.owner_kind, id: r.owner_id } : null)));
   const fc = await forecastOf(ctx.db, p.orgId);
-  const work = forecastsWork(def);
   const today = dayOf();
   const items: RoadmapItem[] = shown.map((r) => {
-    const f = work && (r.class === 'not-started' || r.class === 'in-progress') ? fc.items[r.id] : undefined;
+    const def = defs.get(r.kind_id)!;
+    const f = forecastsWork(def) && (r.class === 'not-started' || r.class === 'in-progress') ? fc.items[r.id] : undefined;
     const list = parts.get(r.id) ?? [];
     const note = noteOf(def, r.labels);
     const promised = r.labels['promised'];
@@ -148,10 +176,10 @@ export async function roadmapOf(ctx: AppContext, p: Principal, prefix: string, o
       ...(due ? { due: { date: due.date, overdue: due.overdue, soon: due.soon } } : {}),
     };
   });
-  const milestone = await milestoneOf(ctx, reach, p.orgId, kind, keyOf, toward);
+  const milestone = await milestoneOf(ctx, reach, p.orgId, kinds.map((k) => k.id), keyOf, toward);
   return {
-    kind: { prefix: kind.prefix, name: kind.name },
-    author: reach.roles.get(kind.workspace_id) === 'author',
+    kind: title,
+    author: kinds.length > 0 && kinds.every((k) => reach.roles.get(k.workspace_id) === 'author'),
     byHorizon: horizons !== undefined,
     lanes: horizons ? horizons.map((h) => ({ id: h, text: capital(h) })) : CLASS_LANES,
     items,
@@ -160,8 +188,6 @@ export async function roadmapOf(ctx: AppContext, p: Principal, prefix: string, o
     more: Math.max(0, rows.length - ROADMAP_MAX),
   };
 }
-
-type ReachOf = Awaited<ReturnType<typeof reachOf>>;
 
 /** Each item's parts the reader may see, with their state in their own kind's words. */
 /** An item's page on the hub. */
@@ -197,13 +223,13 @@ async function waitsOf(ctx: AppContext, reach: ReachOf, orgId: string, ids: read
 }
 
 /** The milestone named, or else the soonest open one the kind's items work toward, with its chain kept to the keys drawn. */
-async function milestoneOf(ctx: AppContext, reach: ReachOf, orgId: string, kind: KindRow, keyOf: ReadonlyMap<string, string>, toward: string | undefined): Promise<RoadmapMilestone | undefined> {
+async function milestoneOf(ctx: AppContext, reach: ReachOf, orgId: string, kindIds: readonly string[], keyOf: ReadonlyMap<string, string>, toward: string | undefined): Promise<RoadmapMilestone | undefined> {
   const vis = visibleWhere(reach, 3);
   const rows = await ctx.dbRead.query<{ id: string; key: string; title: string }>(
     toward
       ? `select i.id, i.key, i.title from items i where i.org_id = $1 and i.key = $2 and ${vis.sql}`
-      : `select distinct m.id, m.key, m.title from item_links l join items s on s.id = l.item_id join items m on m.id = l.target join items i on i.id = m.id where l.rel = 'toward' and s.org_id = $1 and s.kind_id = $2 and m.class in ('not-started', 'in-progress') and ${vis.sql}`,
-    [orgId, toward ?? kind.id, ...vis.params],
+      : `select distinct m.id, m.key, m.title from item_links l join items s on s.id = l.item_id join items m on m.id = l.target join items i on i.id = m.id where l.rel = 'toward' and s.org_id = $1 and s.kind_id = any($2::text[]) and m.class in ('not-started', 'in-progress') and ${vis.sql}`,
+    [orgId, toward ?? [...kindIds], ...vis.params],
   );
   if (!rows.length) return undefined;
   const fc = await forecastOf(ctx.db, orgId);

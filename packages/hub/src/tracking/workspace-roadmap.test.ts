@@ -1,0 +1,86 @@
+import { describe, expect, test } from 'bun:test';
+import { loadModelFromText } from '@vantage/model';
+import { loadStored } from '../documents/model.ts';
+import { agent } from '../mcp/testing.ts';
+import { testApp } from '../testing.ts';
+import { documentForm } from '../documents/form.ts';
+
+const OUTCOMES = `title: Outcomes
+kind:
+  prefix: OUT
+  name: Outcomes
+  base: work-item
+  parts: [SW]
+views: []
+`;
+const WORK = `title: Shop work
+kind:
+  prefix: SW
+  name: Shop work
+  base: work-item
+views: []
+`;
+
+async function seeded() {
+  const t = await testApp();
+  const me = await t.bearer('author');
+  const hub = await agent(t, me.headers);
+  await hub.call('vantage_write', { writes: [{ address: '~/outcomes', text: OUTCOMES }, { address: '~/shop-work', text: WORK }] });
+  await hub.call('vantage_write', { writes: [{ address: 'OUT', text: '---\ntitle: Shoppers check out fast\n---\n\nBody.\n' }] });
+  await hub.call('vantage_write', { writes: [{ address: 'SW', text: '---\ntitle: Cache the price list\nparent: OUT-1\n---\n\nBody.\n' }] });
+  await hub.call('vantage_write', { writes: [{ address: 'SW', text: '---\ntitle: Fix the footer\n---\n\nBody.\n' }] });
+  const page = async (path: string): Promise<string> => (await t.app.request(path, { headers: me.headers })).text();
+  return { t, me, hub, page };
+}
+
+describe("a workspace's roadmap", () => {
+  test('is drawn across all its kinds, levels joined by part-of, from any query', async () => {
+    const { t, me } = await seeded();
+    const r = (await t.json(`/api/v1/roadmap?query=${encodeURIComponent('workspace: author parent: none')}`, { headers: me.headers })).body as { items: { key: string; partList?: { key: string }[] }[]; lanes: { id: string }[] };
+    expect(r.items.map((i) => i.key).sort()).toEqual(['OUT-1', 'SW-2']);
+    expect(r.items.find((i) => i.key === 'OUT-1')?.partList?.map((x) => x.key)).toEqual(['SW-1']);
+    expect(r.lanes.map((l) => l.id)).toEqual(['not-started', 'in-progress', 'done', 'parked']);
+    const stranger = await t.bearer('stranger');
+    expect(((await t.json(`/api/v1/roadmap?query=${encodeURIComponent('workspace: author')}`, { headers: stranger.headers })).body['items'] as unknown[]).length).toBe(0);
+  });
+
+  test('opens the Work tab with no document made, and a kind still opens on its own', async () => {
+    const { page } = await seeded();
+    const all = await page('/w/author?tab=work');
+    expect(all).toContain('data-kind=""');
+    expect(all).toContain('workspace: author parent: none');
+    expect(all).toContain('aria-pressed="true">All work</a>');
+    const list = await page('/w/author?tab=work&look=list');
+    expect(list).toContain('Shoppers check out fast');
+    expect(list).not.toContain('Cache the price list');
+    expect(await page('/w/author?tab=work&kind=SW&look=list')).toContain('Cache the price list');
+  });
+
+  test("lists a kind's definition under Settings, with its flow, never among the documents", async () => {
+    const { page } = await seeded();
+    const settings = await page('/w/author?tab=settings');
+    expect(settings).toContain('Kinds of work');
+    expect(settings).toContain('Edit its flow');
+    expect(settings).toContain('/w/author/flow/SW');
+    const docs = await page('/w/author');
+    expect(docs).not.toContain('Roadmaps and work');
+    expect(docs).not.toContain('href="/w/author/shop-work"');
+    const kindOnly = loadStored(WORK);
+    expect(documentForm(kindOnly.model, kindOnly.document)).toBe('kind');
+    const drawn = loadStored(`${WORK.replace('views: []\n', '')}views:\n  - { id: plan, kind: roadmap, title: Plan }\n`);
+    expect(documentForm(drawn.model, drawn.document)).toBe('roadmap');
+  });
+
+  test('a roadmap view takes a query and no kind, and a saved query shows as a board', async () => {
+    const { t, me, page } = await seeded();
+    const view = loadModelFromText('title: Plan\nviews:\n  - { id: plan, kind: roadmap, title: Plan, query: "workspace: author" }\n');
+    expect(view.model?.views[0]).toMatchObject({ kind: 'roadmap', of: '', query: 'workspace: author' });
+    expect(loadModelFromText('title: Plan\nviews:\n  - { id: plan, kind: roadmap, title: Plan }\n').diagnostics.map((d) => d.code)).toContain('roadmap-kind');
+    await t.json('/api/v1/queries/open-work', { method: 'PUT', headers: me.headers, body: JSON.stringify({ name: 'Open work', query: 'state: open' }) });
+    const board = await page('/queries/open-work');
+    expect(board).toContain('class="rm-mount"');
+    expect(board).toContain('saved: open-work');
+    const r = (await t.json(`/api/v1/roadmap?query=${encodeURIComponent('saved: open-work')}`, { headers: me.headers })).body as { items: unknown[]; kind: { name: string } };
+    expect(r.items.length).toBe(3);
+  });
+});
