@@ -13,13 +13,22 @@ check:
 # Claude credential, so CI cannot run them; the landing check does, and the
 # release verifies that check's proof. Their inputs are the skills, the
 # evals, and the plugin's manifest and server config, so a landing that
-# changes none of them has nothing new to judge.
+# changes none of them has nothing new to judge. A run that passed is kept
+# on this machine by the hash of exactly those inputs, so a landing retried
+# because main moved under it does not judge the same skills and evals again.
 EVAL_INPUTS = skills evals .claude-plugin .mcp.json
+EVAL_PASSED ?= $(HOME)/.cache/vantage/evals-passed
 evals:
 	@if git diff --quiet origin/main -- $(EVAL_INPUTS); then \
 		echo "evals: no skill or eval changed since origin/main"; \
 	else \
-		claude plugin eval . --runs 3 --concurrency 8 --judge-model sonnet --threshold 0.8 --ablation none --trust-plugin --no-publish; \
+		inputs=$$(git ls-files -s -- $(EVAL_INPUTS) | git hash-object --stdin); \
+		if [ -f "$(EVAL_PASSED)/$$inputs" ] && git diff --quiet HEAD -- $(EVAL_INPUTS); then \
+			echo "evals: these skills and evals passed on this machine already ($$inputs)"; \
+		else \
+			claude plugin eval . --runs 3 --concurrency 8 --judge-model sonnet --threshold 0.8 --ablation none --trust-plugin --no-publish \
+				&& mkdir -p "$(EVAL_PASSED)" && touch "$(EVAL_PASSED)/$$inputs"; \
+		fi; \
 	fi
 
 # Lands main: release-damnit land runs the config's check (make check evals) on
