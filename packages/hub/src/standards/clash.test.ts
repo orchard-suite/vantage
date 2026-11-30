@@ -8,10 +8,10 @@ import type { Scope } from '../scopes/repo.ts';
 
 const tree = new Map<string, Scope>(
   [
-    { id: 'acme', name: 'Acme', kind: 'organization', facets: [], profile: {} },
-    { id: 'payments', name: 'Payments', kind: 'department', parent: 'acme', facets: [], profile: {} },
-    { id: 'finance', name: 'Finance', kind: 'department', parent: 'acme', facets: [], profile: {} },
-    { id: 'checkout', name: 'Checkout', kind: 'team', parent: 'payments', facets: [], profile: {} },
+    { id: 'acme', name: 'Acme', kind: 'organization', facets: [], profile: {}, topics: {} },
+    { id: 'payments', name: 'Payments', kind: 'department', parent: 'acme', facets: [], profile: {}, topics: {} },
+    { id: 'finance', name: 'Finance', kind: 'department', parent: 'acme', facets: [], profile: {}, topics: {} },
+    { id: 'checkout', name: 'Checkout', kind: 'team', parent: 'payments', facets: [], profile: {}, topics: {} },
   ].map((s) => [s.id, s]),
 );
 

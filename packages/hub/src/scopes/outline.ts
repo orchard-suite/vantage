@@ -2,7 +2,8 @@
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { memberWorkspaces, type WorkspaceRow } from '../authz.ts';
-import { lineage } from './repo.ts';
+import { lineage, listScopes } from './repo.ts';
+import { heldBy, topicsLine } from './topics.ts';
 import { bindingName } from '../standards/model.ts';
 import { FACET_MAX } from '../decisions/types.ts';
 import { scopeSetting } from './setting.ts';
@@ -26,6 +27,7 @@ export async function scopesOutline(ctx: AppContext, p: Principal): Promise<stri
       x.steward ? `steward ${x.steward}` : '',
       x.facets.length ? `facets ${x.facets.join(', ')}` : '',
       x.refusedFacets?.length ? `refused ${x.refusedFacets.length === 1 ? 'a facet' : `${x.refusedFacets.length} facets`} past ${FACET_MAX} characters, which no line can name: ${x.refusedFacets.join(', ')}` : '',
+      Object.keys(x.topics).length ? `hands out topics ${topicsLine(x)}` : '',
       byScope.has(x.id) ? `workspaces ${byScope.get(x.id)!.join(', ')}` : '',
       byProgram.has(x.id) ? `served by ${byProgram.get(x.id)!.join(', ')}` : '',
     ].filter(Boolean);
@@ -33,7 +35,7 @@ export async function scopesOutline(ctx: AppContext, p: Principal): Promise<stri
   }
   const unscoped = (await memberWorkspaces(ctx.db, p)).filter((w) => !s.workspaces.has(w.slug)).length;
   lines.push(`${unscoped} workspace${unscoped === 1 ? '' : 's'} name no scope and belong to the whole estate`);
-  lines.push(`parts: ${SCOPES}#scopes.<id>, ${SCOPES}#workspaces; a workspace names its scope by a line under workspaces (slug: <scope>, or slug: { owner: <scope>, program: <scope> })`);
+  lines.push(`parts: ${SCOPES}#scopes.<id>, ${SCOPES}#workspaces; a workspace names its scope by a line under workspaces (slug: <scope>, or slug: { owner: <scope>, program: <scope> }); a scope hands out a topic under its topics: (topic: { owner: <scope> } or { workspace: <slug> }, with a steward; guide#topics)`);
   return lines;
 }
 
@@ -42,9 +44,12 @@ export async function scopesOutline(ctx: AppContext, p: Principal): Promise<stri
  * outline; then the program it serves and that program's profile, and the
  * edition that binds it. Empty when it names neither.
  */
-export async function scopeLines(ctx: AppContext, orgId: string, { scope, program }: Pick<WorkspaceRow, 'scope' | 'program'>): Promise<string[]> {
-  if (scope === null && program === null) return [];
-  const fields = (await scopeSetting(ctx.db, orgId)).profile;
+export async function scopeLines(ctx: AppContext, orgId: string, { slug, scope, program }: Pick<WorkspaceRow, 'slug' | 'scope' | 'program'>): Promise<string[]> {
+  const setting = await scopeSetting(ctx.db, orgId);
+  const held = heldBy({ slug, scope }, await listScopes(ctx.db, orgId, setting.source));
+  const topics = held.length ? [`holds topics: ${held.map((h) => `${h.topic} at ${h.scope}${h.steward !== undefined ? ` (steward ${h.steward})` : ''}`).join(', ')}; its lines that name one reach from that scope down (guide#topics)`] : [];
+  if (scope === null && program === null) return topics;
+  const fields = setting.profile;
   const out: string[] = [];
   if (scope !== null) {
     const up = await lineage(ctx.db, orgId, scope);
@@ -56,7 +61,7 @@ export async function scopeLines(ctx: AppContext, orgId: string, { scope, progra
     const profile = resolveProfile(up, fields);
     out.push(`serves program: ${program}${up[0] ? ` (${up[0].name})` : ''}; its own lines bind this workspace, its ancestors' do not`, ...(profile.length ? [`program profile: ${profileLine(profile)}; vantage_read scopes/${program}`] : []));
   }
-  out.push(`bound by: standard/${bindingName(scope, program)}`);
+  out.push(`bound by: standard/${bindingName(scope, program)}`, ...topics);
   return out;
 }
 

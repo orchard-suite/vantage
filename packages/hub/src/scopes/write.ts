@@ -9,11 +9,11 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { audit, type Surface } from '../audit.ts';
 import { whoOf } from '../decisions/write.ts';
-import { isWorkspaceOwner, requireWorkspace } from '../authz.ts';
+import { isWorkspaceOwner, requireWorkspace, workspaceBySlug } from '../authz.ts';
 import { badRequest, forbidden } from '../http.ts';
 import { workspaceAt } from '../text/workspace-at.ts';
 import { fillFromCatalog } from './catalog.ts';
-import { adoptScopes, listScopes, replaceScopes, setWorkspaceProgram, setWorkspaceScope, type Scope } from './repo.ts';
+import { adoptScopes, listScopes, replaceScopes, sortedTopics, setWorkspaceProgram, setWorkspaceScope, type Scope } from './repo.ts';
 import { setScopeSetting } from './setting.ts';
 import { checkTree, parseScopesText, scopesState, scopesText, scopesVersion, SCOPES } from './text.ts';
 import { rebuildNow } from '../standards/publish.ts';
@@ -26,7 +26,7 @@ export interface ScopesWrite {
 }
 
 const sameTree = (a: readonly Scope[], b: readonly Scope[]): boolean => {
-  const key = (xs: readonly Scope[]): string => JSON.stringify([...xs].sort((x, y) => x.id.localeCompare(y.id)).map((s) => [s.id, s.name, s.kind, s.parent ?? null, s.steward ?? null, [...s.facets], s.url ?? null, Object.entries(s.profile).sort(([a], [b]) => a.localeCompare(b))]));
+  const key = (xs: readonly Scope[]): string => JSON.stringify([...xs].sort((x, y) => x.id.localeCompare(y.id)).map((s) => [s.id, s.name, s.kind, s.parent ?? null, s.steward ?? null, [...s.facets], s.url ?? null, Object.entries(s.profile).sort(([a], [b]) => a.localeCompare(b)), sortedTopics(s.topics)]));
   return key(a) === key(b);
 };
 
@@ -64,6 +64,7 @@ export async function writeScopes(ctx: AppContext, p: Principal, text: string, s
     if (!sameTree(held, next.scopes)) {
       requireAdmin(p, 'the scope tree');
       checkTree(next.scopes);
+      for (const s of next.scopes) for (const [topic, g] of Object.entries(s.topics)) if (g.workspace !== undefined && !(await workspaceBySlug(ctx.db, p.orgId, g.workspace))) throw badRequest(`scope ${s.id} hands topic ${topic} to workspace ${g.workspace}, which is not there`);
       const c = await replaceScopes(ctx.db, p.orgId, 'hub', next.scopes, ctx.log);
       said.push(`scopes: ${c.added} added, ${c.changed} changed, ${c.removed} removed${c.pending ? `; ${c.pending} steward${c.pending === 1 ? '' : 's'} named before signing in, each a pending person who owns what names them` : ''}`);
     }

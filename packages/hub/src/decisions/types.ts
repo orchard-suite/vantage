@@ -4,6 +4,7 @@
  * may send; the stored rows are repo.ts's business.
  */
 import { z } from 'zod';
+import { TopicName } from '../scopes/topics.ts';
 import { isRegistryPrefix } from '@vantage/model';
 
 /** A declined record is a proposal its decision makers turned down (VAN-3069): it keeps its body and number and sets no line. */
@@ -92,6 +93,7 @@ export const PositionSchema = z
     binds: z.array(Word).min(1).max(10).describe("Who it binds, from the estate's list: people, agents, systems by default"),
     locked: z.boolean().default(false).describe('Locked against departures: no exception, or only from the scope the estate names'),
     reach: ReachSchema.default({ below: true, facets: [], paths: [] }),
+    topic: TopicName.optional().describe('The topic it sets a rule on; where the tree hands the topic to its workspace, the line reaches from the scope that handed it (VAN-3075)'),
     enforced_by: z.array(Ref).max(20).default([]).describe('The mechanisms that enforce it, as things in the catalog'),
     checked_by: z.array(Ref).max(20).default([]).describe("The judge's rules that check it, as pack.rule"),
   })

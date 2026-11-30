@@ -86,7 +86,7 @@ export async function inventoryOf(db: Db, orgId: string, hub: string): Promise<E
         blueprint: `${PREFIX}standard_line`,
         key: k('line', name, l.record),
         title: `${l.ref} ${l.title}`,
-        fields: kept({ scope: name, area: l.area, from: scopeName(l.from), url: at(`/program/${encodeURIComponent(name)}`) }),
+        fields: kept({ scope: name, area: l.area, from: scopeName(l.from), topic: l.topic, url: at(`/program/${encodeURIComponent(name)}`) }),
         relations: { edition: k('standard', `${name}@${e.version}`), decision: recKey.get(l.record) ?? null },
       });
     }

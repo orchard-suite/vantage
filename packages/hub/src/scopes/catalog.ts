@@ -10,7 +10,8 @@ import type { ObservedModel } from '@vantage/connectors';
 import type { AppContext } from '../context.ts';
 import { connectorIn, observedModel, type SourceRow } from '../sources/repo.ts';
 import { workspaceBySlug } from '../authz.ts';
-import { replaceScopes, type Scope } from './repo.ts';
+import { replaceScopes, sortedTopics, type Scope } from './repo.ts';
+import { TopicGrantSchema, TopicName, type TopicGrant } from './topics.ts';
 import { scopeSetting, type CatalogSetting } from './setting.ts';
 import { rebuildNow } from '../standards/publish.ts';
 import { FACET_MAX } from '../decisions/types.ts';
@@ -28,6 +29,24 @@ function facetsOf(value: unknown): string[] {
   if (Array.isArray(value)) return value.filter((v): v is string => typeof v === 'string' && v.trim() !== '').map((v) => v.trim());
   if (typeof value === 'string') return value.split(',').map((v) => v.trim()).filter(Boolean);
   return [];
+}
+
+/** The topics a catalog field hands out: a map, or that map as JSON text; an entry that does not read is left out. */
+export function topicsOf(value: unknown): Record<string, TopicGrant> {
+  let v = value;
+  if (typeof v === 'string') {
+    try {
+      v = JSON.parse(v);
+    } catch {
+      return {};
+    }
+  }
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return {};
+  return sortedTopics(Object.fromEntries(Object.entries(v).flatMap(([k, g]) => {
+    const name = TopicName.safeParse(k);
+    const grant = TopicGrantSchema.safeParse(g);
+    return name.success && grant.success ? [[name.data, grant.data] as const] : [];
+  })));
 }
 
 /** A profile field's value as text: a string, a number or a yes or no, or a list of strings; anything else says nothing. */
@@ -75,6 +94,7 @@ export function scopesFromCatalog(model: ObservedModel, setting: CatalogSetting,
       ...(refused.length ? { refusedFacets: refused } : {}),
       ...(e.url !== undefined ? { url: e.url } : {}),
       profile,
+      topics: setting.topics === undefined ? {} : topicsOf(e.facts[setting.topics]),
     };
   });
 }
@@ -85,7 +105,7 @@ export async function treeFields(ctx: AppContext, source: SourceRow): Promise<Re
   if (setting.source !== 'catalog') return undefined;
   const feeds = await catalogConnector(ctx, source.org_id, setting.catalog);
   if (feeds?.id !== source.id) return undefined;
-  return Object.fromEntries(setting.catalog.kinds.map((k) => [k, [setting.catalog.facets, ...setting.profile]]));
+  return Object.fromEntries(setting.catalog.kinds.map((k) => [k, [setting.catalog.facets, ...(setting.catalog.topics !== undefined ? [setting.catalog.topics] : []), ...setting.profile]]));
 }
 
 /**

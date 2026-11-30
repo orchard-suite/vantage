@@ -42,8 +42,10 @@ export interface StandardLine {
   readonly area: string;
   /** The workspace that holds the record. */
   readonly workspace: string;
-  /** The scope the line belongs to. */
+  /** The scope the line belongs to and reaches from: its workspace's, or the scope that handed it its topic. */
   readonly from: ScopeKey;
+  /** The topic it reaches by, when the scope it belongs to handed that topic to its workspace (VAN-3075); absent when it stays on its workspace's own scope. */
+  readonly topic?: string;
   /** The scopes it came down through, nearest first, ending at `from`; empty for the scope's own line. */
   readonly path: readonly ScopeKey[];
   /** The facet that brought it in from elsewhere in the tree, when one did. */

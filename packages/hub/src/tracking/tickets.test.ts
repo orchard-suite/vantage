@@ -63,7 +63,7 @@ describe('a ticket in another tracker can hold an item or prove it', () => {
 
   test('a ticket the connector cannot read holds its wait, is named on the card and in the program, and a resolved one still reads closed', async () => {
     const s = await seeded();
-    await replaceScopes(s.t.ctx.db, s.p.orgId, 'hub', [{ id: 'payments', name: 'Payments', kind: 'program', steward: 'ada@example.com', facets: [], profile: {} }]);
+    await replaceScopes(s.t.ctx.db, s.p.orgId, 'hub', [{ id: 'payments', name: 'Payments', kind: 'program', steward: 'ada@example.com', facets: [], profile: {}, topics: {} }]);
     await put(s.t.ctx, s.p, { kind: 'SW', title: 'Store cards in the vault', owner: 'me', delegate: true, scope: 'payments' }, 'p1');
     await link(s.t.ctx, s.p, 'SW-1', { rel: 'waits-on', target: 'ticket:youtrack#CMT-7' }, 'l1');
     const id = (await findItem(s.t.ctx, s.p, 'SW-1')).item.id;

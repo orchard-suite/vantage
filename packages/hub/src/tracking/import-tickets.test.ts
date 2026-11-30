@@ -198,7 +198,7 @@ describe('work comes in from another tracker once, item by item', () => {
 
   test('defaults place a ticket with no owner and no scope; a default that names nothing must be mapped first', async () => {
     const s = await seeded();
-    await replaceScopes(s.t.ctx.db, s.p.orgId, 'hub', [{ id: 'payments', name: 'payments', kind: 'team', steward: 'bob@example.com', facets: [], profile: {} }, { id: 'ledger', name: 'ledger', kind: 'team', facets: [], profile: {} }]);
+    await replaceScopes(s.t.ctx.db, s.p.orgId, 'hub', [{ id: 'payments', name: 'payments', kind: 'team', steward: 'bob@example.com', facets: [], profile: {}, topics: {} }, { id: 'ledger', name: 'ledger', kind: 'team', facets: [], profile: {}, topics: {} }]);
     const base = MAPPING.replace('Done: done }', 'Done: done, Rollout: review }').replace('dates:', 'labels_:').replace(/labels:\n/, 'labels:\n  Domain: { scope: { Payments: payments, Ledger: ledger } }\n').replace('labels_:', 'dates:');
     const tickets = TICKETS.map((t) => (t.key === 'BCN-2' ? { ...t, fields: { ...t.fields, Domain: f('Payments') } } : t));
     const both = parseMapping(`${base}defaults: { owner: ada@example.com, scope: ledger }\n`);
@@ -212,7 +212,7 @@ describe('work comes in from another tracker once, item by item', () => {
 
     // With a default scope and no default owner, the ticket takes that scope's steward.
     const s2 = await seeded();
-    await replaceScopes(s2.t.ctx.db, s2.p.orgId, 'hub', [{ id: 'payments', name: 'payments', kind: 'team', steward: 'bob@example.com', facets: [], profile: {} }]);
+    await replaceScopes(s2.t.ctx.db, s2.p.orgId, 'hub', [{ id: 'payments', name: 'payments', kind: 'team', steward: 'bob@example.com', facets: [], profile: {}, topics: {} }]);
     await s2.run({ mapping: parseMapping(`${base}defaults: { scope: payments }\n`), tickets, dryRun: false });
     const bob = (await s2.t.ctx.db.query<{ id: string }>("select id from users where email = 'bob@example.com'"))[0]!.id;
     expect((await findItem(s2.t.ctx, s2.p, 'SW:BCN-3')).item).toMatchObject({ scope: 'payments', owner: { kind: 'user', id: bob } });

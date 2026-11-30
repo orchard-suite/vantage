@@ -18,6 +18,7 @@ export const CatalogSettingSchema = z
     steward: z.record(z.string(), z.string().min(1)).default({}).describe('Kind to the relation that names its steward, such as { team: lead }'),
     facets: z.string().min(1).default('facets').describe("The field that holds a scope's facets"),
     addresses: z.array(z.string().min(1)).default(['email', 'emails']).describe("The fields of a steward's own catalog entry that list the addresses they are known by, read when the catalog connector reads that entry (VAN-3024)"),
+    topics: z.string().min(1).optional().describe('The field that holds the topics a scope hands out, as topic to { owner | workspace, steward } (VAN-3075)'),
   })
   .strict();
 

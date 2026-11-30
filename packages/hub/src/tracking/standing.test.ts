@@ -29,7 +29,7 @@ kind: { prefix: PLAN, name: Shop plan, base: roadmap-item, parts: [PLAN] }
 views: []
 `;
 
-const scope = (id: string, parent?: string, steward?: string) => ({ id, name: id, kind: 'team', ...(parent ? { parent } : {}), ...(steward ? { steward } : {}), facets: [], profile: {} });
+const scope = (id: string, parent?: string, steward?: string) => ({ id, name: id, kind: 'team', ...(parent ? { parent } : {}), ...(steward ? { steward } : {}), facets: [], profile: {}, topics: {} });
 const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
 const nextYear = `${new Date().getUTCFullYear() + 1}-06-30`;
 

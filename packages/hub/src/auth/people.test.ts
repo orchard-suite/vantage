@@ -21,7 +21,7 @@ kind: { prefix: SW, name: Shop work, base: work-item }
 views: []
 `;
 
-const scope = (id: string, steward?: string, parent?: string) => ({ id, name: id, kind: 'team', ...(parent ? { parent } : {}), ...(steward ? { steward } : {}), facets: [], profile: {} });
+const scope = (id: string, steward?: string, parent?: string) => ({ id, name: id, kind: 'team', ...(parent ? { parent } : {}), ...(steward ? { steward } : {}), facets: [], profile: {}, topics: {} });
 
 async function seeded(stewards: readonly ReturnType<typeof scope>[]) {
   const t = await testApp();

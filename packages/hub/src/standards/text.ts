@@ -25,12 +25,19 @@ export const STANDARD = 'standard';
 
 const day = (d: Date | null): string | undefined => (d ? dayOf(d) : undefined);
 
-/** How a line reached the scope: its own, down the tree, or by a facet. */
+/** Why a line is at the scope it belongs to: the topic that scope handed its workspace, or a topic it names but its workspace does not hold (VAN-3075). */
+function topicText(l: StandardLine): string {
+  if (l.topic !== undefined) return `, by topic ${l.topic}, handed by ${scopeName(l.from)} to ${l.workspace}`;
+  if (l.position.topic !== undefined) return `; names topic ${l.position.topic}, which ${l.workspace} holds nowhere, so it stays on ${scopeName(l.from)}`;
+  return '';
+}
+
+/** How a line reached the scope: its own, down the tree, or by a facet, and the topic that placed it. */
 export function pathText(l: StandardLine): string {
-  if (!l.path.length) return 'own';
-  if (l.program !== undefined) return `through program ${l.program}${l.facet !== undefined ? `, by facet ${l.facet} from ${scopeName(l.from)}` : ''}`;
+  if (!l.path.length) return `own${topicText(l)}`;
+  if (l.program !== undefined) return `through program ${l.program}${l.facet !== undefined ? `, by facet ${l.facet} from ${scopeName(l.from)}` : ''}${topicText(l)}`;
   const chain = l.path.map(scopeName).join(' < ');
-  return l.facet !== undefined ? `by facet ${l.facet} from ${chain}` : `from ${chain}`;
+  return `${l.facet !== undefined ? `by facet ${l.facet} from ${chain}` : `from ${chain}`}${topicText(l)}`;
 }
 
 export function lineText(l: StandardLine, bent = 0): string {

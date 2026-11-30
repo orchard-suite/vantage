@@ -60,6 +60,7 @@ function positionHeader(x: Position): Record<string, unknown> {
     binds: [...x.binds],
     ...(x.locked ? { locked: true } : {}),
     ...(Object.keys(reach).length ? { reach } : {}),
+    ...(x.topic !== undefined ? { topic: x.topic } : {}),
     ...(x.enforced_by.length ? { enforced_by: [...x.enforced_by] } : {}),
     ...(x.checked_by.length ? { checked_by: [...x.checked_by] } : {}),
   };

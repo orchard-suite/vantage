@@ -9,6 +9,10 @@ import { kindByPrefix } from '../tracking/kinds.ts';
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
+import { maybe } from '../db/db.ts';
+import { listScopes } from '../scopes/repo.ts';
+import { scopeSetting } from '../scopes/setting.ts';
+import { grantsOf, topicHomes, type Holder } from '../scopes/topics.ts';
 import type { Principal } from '../auth/principal.ts';
 import { requireWorkspace } from '../authz.ts';
 import { audit } from '../audit.ts';
@@ -136,13 +140,19 @@ export async function remember(ctx: AppContext, tx: Db, p: Principal, rowId: str
   await rebuildStandards(ctx, tx, p.orgId, whoOf(p));
 }
 
-/** Refuses a position whose binding word or binds are not on the estate's lists. */
-async function checkPosition(ctx: AppContext, p: Principal, position: Position | null | undefined): Promise<void> {
+/** Refuses a position whose binding word or binds are not on the estate's lists, or that claims a topic the tree hands its workspace nowhere (VAN-3075). */
+async function checkPosition(ctx: AppContext, p: Principal, position: Position | null | undefined, workspaceId: string): Promise<void> {
   if (!position) return;
   const s = await standardSetting(ctx.db, p.orgId);
   if (!s.bindings.includes(position.binding)) throw badRequest(`position.binding "${position.binding}" is not on the estate's list: ${s.bindings.join(', ')} (standard#bindings)`);
   const strangers = position.binds.filter((b) => !s.binds.includes(b));
   if (strangers.length) throw badRequest(`position.binds ${strangers.join(', ')} not on the estate's list: ${s.binds.join(', ')} (standard#binds)`);
+  if (position.topic === undefined) return;
+  const w = await maybe<Holder>(ctx.db, 'select slug, scope from workspaces where id = $1', [workspaceId]);
+  const tree = await listScopes(ctx.db, p.orgId, (await scopeSetting(ctx.db, p.orgId)).source);
+  if (w && topicHomes(position.topic, w, tree).length) return;
+  const grants = grantsOf(position.topic, tree);
+  throw badRequest(`position.topic ${position.topic}: workspace ${w?.slug ?? workspaceId} holds that topic at no scope, so its line cannot reach by it. ${grants.length ? `The tree hands it out here: ${grants.join('; ')}.` : 'No scope hands it out.'} Leave topic out to keep the line on its own scope, or have an admin hand the topic to this workspace under topics: in scopes (guide#topics)`);
 }
 
 /** A record's prose, whose citations find the seams it touches. */
@@ -158,7 +168,7 @@ interface Prepared {
 
 async function prepare(ctx: AppContext, p: Principal, registry: RegistryRow, workspace: string, input: unknown, supersedes: string | null): Promise<Prepared> {
   const v = parse(DecisionCreateSchema, input);
-  await checkPosition(ctx, p, v.position);
+  await checkPosition(ctx, p, v.position, registry.workspace_id);
   if (categoryName(registry.categories, v.category) === undefined) throw badRequest(`category ${v.category} is not in ${registry.prefix}'s scheme (${schemeText(registry.categories)})`);
   const scope = await bindingOf(ctx.db, p.orgId, registry.workspace_id);
   const inherits = await resolveInherits(ctx.db, p.orgId, { registryId: registry.id, scope, position: v.position ?? null }, v.inherits);
@@ -229,7 +239,7 @@ export async function createDecision(ctx: AppContext, p: Principal, prefix: stri
 export async function updateDecision(ctx: AppContext, p: Principal, ref: string, patch: DecisionPatch, role: 'author' | 'viewer' = 'author', opts: { readonly ruled?: true } = {}): Promise<Decision> {
   const { row, registry, workspace } = await requireDecision(ctx, p, ref, role);
   const v = parse(DecisionPatchSchema, patch);
-  await checkPosition(ctx, p, v.position);
+  await checkPosition(ctx, p, v.position, row.workspace_id);
   // A record marked superseded with no successor was marked so by mistake, and may be set right.
   if (v.status && v.status !== row.status && row.status === 'superseded' && row.superseded_by_id) throw badRequest(`${refOf(row)} is superseded; its status stays as it is`);
   const link = await successionOf(ctx.db, p.orgId, row, v);

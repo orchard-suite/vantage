@@ -6,6 +6,7 @@
 import type { Db } from '../db/db.ts';
 import { stewardPeople } from '../auth/identity.ts';
 import { silentLogger, type Logger } from '../log.ts';
+import type { TopicGrant } from './topics.ts';
 
 export type ScopeOrigin = 'catalog' | 'hub';
 
@@ -27,6 +28,8 @@ export interface Scope {
   readonly profile: Readonly<Record<string, string>>;
   /** Facets the catalog gave it that are longer than a line can name; kept aside, never reached. */
   readonly refusedFacets?: readonly string[];
+  /** The topics it hands out, by name (VAN-3075). */
+  readonly topics: Readonly<Record<string, TopicGrant>>;
 }
 
 interface ScopeRow {
@@ -40,6 +43,7 @@ interface ScopeRow {
   readonly url: string | null;
   readonly profile: Record<string, string>;
   readonly refused_facets?: string[];
+  readonly topics?: Record<string, TopicGrant>;
 }
 
 const fromRow = (r: ScopeRow): Scope => ({
@@ -54,11 +58,17 @@ const fromRow = (r: ScopeRow): Scope => ({
   // Keys in one order, so a copy read back compares equal to the one written.
   profile: Object.fromEntries(Object.entries(r.profile ?? {}).sort(([a], [b]) => a.localeCompare(b))),
   ...(r.refused_facets?.length ? { refusedFacets: r.refused_facets } : {}),
+  topics: sortedTopics(r.topics ?? {}),
 });
+
+/** Topics in name order, each grant's keys in one order, so a copy read back compares equal to the one written. */
+export function sortedTopics(t: Readonly<Record<string, TopicGrant>>): Record<string, TopicGrant> {
+  return Object.fromEntries(Object.keys(t).sort().map((k) => [k, { ...(t[k]!.owner !== undefined ? { owner: t[k]!.owner } : {}), ...(t[k]!.workspace !== undefined ? { workspace: t[k]!.workspace } : {}), ...(t[k]!.steward !== undefined ? { steward: t[k]!.steward } : {}) }]));
+}
 
 /** The tree of one origin, parents before children, then by name. */
 export async function listScopes(db: Db, orgId: string, origin: ScopeOrigin): Promise<Scope[]> {
-  const rows = await db.query<ScopeRow>('select id, name, kind, parent, steward, steward_addresses, facets, url, profile, refused_facets from scopes where org_id = $1 and origin = $2 order by name, id', [orgId, origin]);
+  const rows = await db.query<ScopeRow>('select id, name, kind, parent, steward, steward_addresses, facets, url, profile, refused_facets, topics from scopes where org_id = $1 and origin = $2 order by name, id', [orgId, origin]);
   return depthFirst(rows.map(fromRow));
 }
 
@@ -89,7 +99,7 @@ export function depthFirst(scopes: readonly Scope[]): Scope[] {
 /** Replaces one origin's tree with `next`, in one transaction. */
 export async function replaceScopes(db: Db, orgId: string, origin: ScopeOrigin, next: readonly Scope[], log: Logger = silentLogger): Promise<{ added: number; changed: number; removed: number; pending: number }> {
   return db.transaction(async (tx) => {
-    const before = new Map((await tx.query<ScopeRow>('select id, name, kind, parent, steward, steward_addresses, facets, url, profile, refused_facets from scopes where org_id = $1 and origin = $2', [orgId, origin])).map((r) => [r.id, JSON.stringify(fromRow(r))]));
+    const before = new Map((await tx.query<ScopeRow>('select id, name, kind, parent, steward, steward_addresses, facets, url, profile, refused_facets, topics from scopes where org_id = $1 and origin = $2', [orgId, origin])).map((r) => [r.id, JSON.stringify(fromRow(r))]));
     // Another origin's rows give way: the tree has one source at a time.
     await tx.query('delete from scopes where org_id = $1 and origin <> $2', [orgId, origin]);
     let added = 0;
@@ -101,9 +111,9 @@ export async function replaceScopes(db: Db, orgId: string, origin: ScopeOrigin, 
       if (was === undefined) added += 1;
       else changed += 1;
       await tx.query(
-        `insert into scopes (org_id, id, name, kind, parent, steward, facets, origin, url, profile, refused_facets, steward_addresses) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-         on conflict (org_id, id) do update set name = excluded.name, kind = excluded.kind, parent = excluded.parent, steward = excluded.steward, facets = excluded.facets, origin = excluded.origin, url = excluded.url, profile = excluded.profile, refused_facets = excluded.refused_facets, steward_addresses = excluded.steward_addresses, updated_at = now()`,
-        [orgId, s.id, s.name, s.kind, s.parent ?? null, s.steward ?? null, [...s.facets], origin, s.url ?? null, JSON.stringify(s.profile), [...(s.refusedFacets ?? [])], [...(s.stewardAddresses ?? [])]],
+        `insert into scopes (org_id, id, name, kind, parent, steward, facets, origin, url, profile, refused_facets, steward_addresses, topics) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+         on conflict (org_id, id) do update set name = excluded.name, kind = excluded.kind, parent = excluded.parent, steward = excluded.steward, facets = excluded.facets, origin = excluded.origin, url = excluded.url, profile = excluded.profile, refused_facets = excluded.refused_facets, steward_addresses = excluded.steward_addresses, topics = excluded.topics, updated_at = now()`,
+        [orgId, s.id, s.name, s.kind, s.parent ?? null, s.steward ?? null, [...s.facets], origin, s.url ?? null, JSON.stringify(s.profile), [...(s.refusedFacets ?? [])], [...(s.stewardAddresses ?? [])], JSON.stringify(sortedTopics(s.topics))],
       );
     }
     const gone = [...before.keys()];
@@ -119,7 +129,7 @@ export async function adoptScopes(db: Db, orgId: string, origin: ScopeOrigin): P
   await db.query('update scopes set origin = $2, updated_at = now() where org_id = $1', [orgId, origin]);
 }
 
-const toRow = (s: Scope): ScopeRow => ({ id: s.id, name: s.name, kind: s.kind, parent: s.parent ?? null, steward: s.steward ?? null, steward_addresses: [...(s.stewardAddresses ?? [])], facets: [...s.facets], url: s.url ?? null, profile: { ...s.profile }, refused_facets: [...(s.refusedFacets ?? [])] });
+const toRow = (s: Scope): ScopeRow => ({ id: s.id, name: s.name, kind: s.kind, parent: s.parent ?? null, steward: s.steward ?? null, steward_addresses: [...(s.stewardAddresses ?? [])], facets: [...s.facets], url: s.url ?? null, profile: { ...s.profile }, refused_facets: [...(s.refusedFacets ?? [])], topics: { ...s.topics } });
 
 /** Each workspace that names a scope, by slug. */
 export async function workspaceScopes(db: Db, orgId: string): Promise<Map<string, string>> {
@@ -143,7 +153,7 @@ export async function setWorkspaceScope(db: Db, orgId: string, workspaceId: stri
 
 /** A scope and the scopes above it, nearest first: what a workspace in it inherits from. */
 export async function lineage(db: Db, orgId: string, id: string): Promise<Scope[]> {
-  const all = new Map((await db.query<ScopeRow>('select id, name, kind, parent, steward, facets, url, profile from scopes where org_id = $1', [orgId])).map((r) => [r.id, fromRow(r)]));
+  const all = new Map((await db.query<ScopeRow>('select id, name, kind, parent, steward, facets, url, profile, topics from scopes where org_id = $1', [orgId])).map((r) => [r.id, fromRow(r)]));
   const out: Scope[] = [];
   for (let at = all.get(id); at && !out.some((s) => s.id === at!.id); at = at.parent ? all.get(at.parent) : undefined) out.push(at);
   return out;

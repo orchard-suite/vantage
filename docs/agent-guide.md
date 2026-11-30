@@ -3484,6 +3484,8 @@ scopes:
   - id: acme
     name: Acme
     kind: organization   # the estate's own word for the level
+    topics:              # optional: the topics this scope hands out (see Topics)
+      platform: { owner: platform-eng, steward: pam@example.com }
   - id: payments
     name: Payments
     kind: department
@@ -3535,6 +3537,7 @@ workspaces:
     steward: { department: head, team: lead, program: team }
     facets: facets                # the field that holds facets
     addresses: [email, emails]    # a steward's own entry: the fields that list their addresses
+    topics: delegations           # optional: the field that holds the topics a scope hands out
   ```
 
   The connector's containment relations give each scope its parent, and
@@ -3552,6 +3555,43 @@ workspaces:
   kind, filtered to stewards). A steward with no such entry and no
   address resolves to nobody, and the `steward-unresolved` insight says so.
 
+### Topics
+
+A scope may hand a topic, an area of authority in the estate's own words
+(platform, security, data), to an owning team. Lines that team writes on
+the topic then reach from the scope that handed it, not only from the
+team's own scope (VAN-3075).
+
+- A scope names the topics it hands out under `topics:`, each to an
+  `owner: <scope>` (held by every workspace that scope or one below it
+  owns) or a `workspace: <slug>` (that workspace alone), with an optional
+  `steward:`, who rules for the topic. With none, the scope's steward
+  does. A topic name is lower case letters, digits, and dashes. With
+  `source: catalog`, `catalog.topics` names the field of a scope's entry
+  that holds the same map, or that map as JSON text.
+- A line names its topic in its position: `topic: platform`. When the
+  tree hands that topic to the line's workspace at a scope, the line
+  belongs to that scope: it is in that scope's edition and every edition
+  below, as if the scope had written it. A workspace that holds the topic
+  at several scopes reaches from each, and stays on its own scope too when
+  its own scope sits outside all of them.
+- A line with no topic reaches only its own scope, as before. The hub
+  refuses a record whose position names a topic its workspace holds
+  nowhere, and says where the tree hands the topic out. A line whose topic
+  is taken back later stays on its own scope, and its edition says so.
+- Everything that follows a line follows its reach. A topic line's
+  exceptions are granted by the topic's steward; the check for a new line
+  is filed in the delegating scope's edition. A conflict between two lines
+  of one topic, both handed out at the scope they share, is the topic
+  steward's; between lines of different topics, the delegating scope's
+  steward rules.
+- `vantage_outline scopes` names each scope's topics with their owner and
+  steward, `scopes/<id>` lists the topics it hands out, a workspace's
+  outline names the topics it holds and where, and each line of an edition
+  says why it is there: `own, by topic platform, handed by acme to
+  platform-eng` at the delegating scope, `from payments < acme, by topic
+  platform, handed by acme to platform-eng` below it.
+
 ## Standards
 
 A scope's standard is built from its records, never written by hand. A
@@ -3565,13 +3605,15 @@ position:
   binds: [people, agents]                  # from the estate's list: people, agents, systems
   locked: true                             # optional: no departures
   reach: { below: false, facets: [moves-money], paths: [infra/] }  # optional
+  topic: platform                          # optional: reaches from the scope that hands this topic to the workspace
   enforced_by: [policy:deny-public-keys]   # optional: what enforces it
   checked_by: [secrets.vault-only]         # optional: the judge's rules, pack.rule
 ```
 
 - The line belongs to the scope of its registry's workspace, or to the
-  whole estate when the workspace names none. Only an accepted record in a
-  team workspace brings its line in.
+  whole estate when the workspace names none. A line with a `topic` its
+  workspace holds belongs to the scope that handed the topic (see Topics).
+  Only an accepted record in a team workspace brings its line in.
 - It reaches its own scope and, unless `below: false`, every scope below.
   `facets` reach every scope elsewhere in the tree that carries one.
 - `vantage_read standard/<scope>` reads the scope's newest edition: a
@@ -3681,7 +3723,8 @@ local line never overrides a wider one.
   ```
 
   The hub names the nearest scope at or above both lines' own scopes and
-  its steward. In an `<owner>+<program>` edition, a clash between a line
+  its steward; for two lines of one topic handed out there, the topic's
+  steward. In an `<owner>+<program>` edition, a clash between a line
   that came through the program and one that came through the owner goes
   to the steward of each line's own scope, and either rules. `vantage_outline conflicts` lists them, open first;
   `vantage_read conflicts/<n>` reads one. That steward or an admin rules
@@ -3705,7 +3748,8 @@ local line never overrides a wider one.
 ### Exceptions
 
 An exception lets a line bend in one place, for a while, with a reason and
-a safeguard. Only the line's steward grants it.
+a safeguard. Only the line's steward grants it: the steward of the line's
+own scope, or the topic's steward for a line that reaches by its topic.
 
 - Ask with a `vantage_write` to `exceptions`:
 
