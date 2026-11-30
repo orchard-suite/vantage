@@ -1,0 +1,116 @@
+/**
+ * Runs as text (VAN-3074, VAN-0002): `runs/<scope>` lists a window's runs,
+ * newest first, a page at a time, and names the call that reads on;
+ * `runs/<run>` answers one run whole, and `runs/<run>#events@<position>`
+ * reads its events on. The Runs tab draws the same answers.
+ */
+import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
+import { badRequest } from '../http.ts';
+import { clockOf, dayText } from '../day.ts';
+import { eventWhat } from './read.ts';
+import { besideOf, isRun, runsIn, runWhole, whereOf, windowOf, windowPart, type RunLane, type RunsAnswer, type RunWhole, type RunWho, RUNS_PAGE } from './runs.ts';
+
+/** Where the hub draws runs: one scope's or workspace's, or one run. */
+export const runsLink = (ctx: Pick<AppContext, 'config'>, id: string, part?: string): string => `${ctx.config.PUBLIC_URL}/runs/${encodeURIComponent(id)}${part ? `?w=${encodeURIComponent(part)}` : ''}`;
+
+/** A span of time as a person says it: 1 h 30 m, 15 m, under a minute. */
+export function tookText(ms: number): string {
+  const m = Math.round(ms / 60_000);
+  if (m < 1) return 'under a minute';
+  const h = Math.floor(m / 60);
+  return h ? `${h} h${m % 60 ? ` ${m % 60} m` : ''}` : `${m} m`;
+}
+
+/** Who a run acted as: its agent on its machine, for its person. */
+export function whoText(w: RunWho): string {
+  const agent = w.agent ? `${w.agent}${w.machine && !w.agent.endsWith(` on ${w.machine}`) ? ` on ${w.machine}` : ''}` : 'an agent';
+  return `${agent} for ${w.person}`;
+}
+
+/** A window as a person says it. */
+export function windowText(a: Pick<RunsAnswer, 'window'>): string {
+  return a.window.span === 'day' ? dayText(a.window.day) : `the week from ${dayText(a.window.day)}`;
+}
+
+function laneLine(l: RunLane): string {
+  const items = l.bars.map((b) => b.key);
+  const tags = [...new Set(l.releases.map((r) => r.tag))];
+  return `- runs/${l.id} "${l.name}", ${whoText(l)}, ${clockOf(l.started)} to ${clockOf(l.last)}, ${l.events} event${l.events === 1 ? '' : 's'}: ${items.join(', ') || 'no items you can see'}${tags.length ? `; released in ${tags.join(', ')}` : ''}`;
+}
+
+/** A window's runs as text. */
+export function runsText(a: RunsAnswer): string {
+  const where = a.where.kind === 'workspace' ? a.where.slug : a.where.id;
+  const beside = besideOf(a.window);
+  const lines = [
+    `runs/${where}#${windowPart(a.window)}: ${a.lanes.length}${a.more ? '+' : ''} run${a.lanes.length === 1 ? '' : 's'} in ${a.where.name} on ${windowText(a)}, newest first`,
+    `earlier: vantage_read runs/${where}#${beside.earlier}; later: vantage_read runs/${where}#${beside.later}; a week: vantage_read runs/${where}#week:${a.window.day}`,
+  ];
+  if (!a.lanes.length) lines.push('No agent run acted on items you can see in this window.');
+  for (const l of a.lanes) lines.push(laneLine(l));
+  if (a.more) lines.push(`More than ${RUNS_PAGE} runs acted. more: vantage_read runs/${where}#${a.more}`);
+  lines.push('One run whole: vantage_read runs/<run>');
+  return lines.join('\n');
+}
+
+/** One item a run worked, in a line: size, time taken, release, and how it was checked. */
+function itemLine(i: RunWhole['items'][number]): string {
+  const took = i.shipped ? `took ${tookText(Date.parse(i.shipped) - Date.parse(i.claimed))}, shipped ${clockOf(i.shipped)}` : `not shipped (now ${i.state})`;
+  const rel = i.releases.length ? ` in ${i.releases.join(', ')}` : '';
+  const checked = i.proof.length ? `; checked: ${i.proof.join('; ')}` : i.summary ? '; its run record names no proof' : '; no run record yet';
+  return `- ${i.key} ${i.title} (size ${i.size ?? 'none'}): ${took}${rel}${checked}`;
+}
+
+/** One run whole as text, or its events read on from a position. */
+export function runText(ctx: Pick<AppContext, 'config'>, r: RunWhole, after?: number): string {
+  const events = r.events.map((e) => `- ${clockOf(e.at)} ${e.key}: ${eventWhat(e.data, e.renewals)}`);
+  const left = after === undefined ? `${r.total - r.events.length} more events.` : 'More events follow.';
+  const more = r.next ? [`${left} more: vantage_read runs/${r.id}#events@${r.next}`] : [];
+  if (after !== undefined) return [`runs/${r.id}#events@${after}: events of "${r.name}" after position ${after}, renewals folded`, ...events, ...more].join('\n');
+  const h = r.handout;
+  return [
+    '---',
+    `run: ${r.id}`,
+    `name: ${r.name}`,
+    `agent: ${r.agent ?? 'none named'}${r.client ? ` (${r.client})` : ''}`,
+    `machine: ${r.machine ?? 'not known'}`,
+    `for: ${r.person}`,
+    `started: ${clockOf(r.started)}`,
+    `last acted: ${clockOf(r.last)}`,
+    `earlier run: ${r.before ? `runs/${r.before.id} (${r.before.name})` : 'none'}`,
+    `later run: ${r.after ? `runs/${r.after.id} (${r.after.name})` : 'none'}`,
+    `link: ${runsLink(ctx, r.id)}`,
+    '---',
+    '',
+    '## Hand-out',
+    '',
+    ...(h ? [`Handed out by ${h.byName}, ${clockOf(h.at)}${h.from ? `, from run ${h.from}` : ''}:`, '', h.words, ...(h.items?.length ? ['', `Items: ${h.items.join(', ')}`] : []), ...(h.query ? ['', `Query: ${h.query}`] : [])] : ['None kept: the run shows only what it did.']),
+    '',
+    `## Items worked (${r.items.length})`,
+    '',
+    ...(r.items.length ? r.items.map(itemLine) : ['None.']),
+    '',
+    `## Items filed (${r.filed.length})`,
+    '',
+    ...(r.filed.length ? r.filed.map((f) => `- ${f.key} ${f.title}`) : ['None.']),
+    '',
+    `## Events (${r.total}, claim renewals folded)`,
+    '',
+    ...events,
+    ...more,
+  ].join('\n');
+}
+
+/** `runs/<run>` or `runs/<scope>`, with its part: a window for a scope, `events@<position>` for a run. */
+export async function runsThing(ctx: AppContext, p: Principal, id: string, part: string | undefined): Promise<string> {
+  if (!id) throw badRequest('runs/<scope> lists a scope\'s runs and runs/<run> reads one; name a scope id, a workspace slug, or a run');
+  if (await isRun(ctx, p, id)) {
+    if (part === undefined) return runText(ctx, await runWhole(ctx, p, id));
+    const m = /^events(?:@(\d+))?$/.exec(part);
+    if (!m) throw badRequest(`runs/${id} has one part, #events@<position>, which reads its events after that position`);
+    const after = Number(m[1] ?? 0);
+    return runText(ctx, await runWhole(ctx, p, id, { after }), after);
+  }
+  return runsText(await runsIn(ctx, p, await whereOf(ctx, p, id), windowOf(part)));
+}

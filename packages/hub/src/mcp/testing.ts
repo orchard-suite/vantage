@@ -62,7 +62,7 @@ async function asDevice(t: TestApp, token: string): Promise<void> {
 }
 
 /** The laptop's bridge wired to the in-process hub, as an agent on a machine with a disk sees it. With no app, the hub cannot be reached. */
-export async function laptop(t: TestApp | undefined, link: HubLink, opts: Pick<BridgeOptions, 'renewEveryMs' | 'run' | 'costOf'> & { readonly asPerson?: boolean } = {}): Promise<Laptop> {
+export async function laptop(t: TestApp | undefined, link: HubLink, opts: Pick<BridgeOptions, 'renewEveryMs' | 'run' | 'costOf' | 'handout'> & { readonly asPerson?: boolean } = {}): Promise<Laptop> {
   // A laptop signs in through the device flow, so its token names an agent; asPerson keeps a token a person made by hand.
   const { asPerson, ...bridgeOpts } = opts;
   if (t && !asPerson) await asDevice(t, link.token);

@@ -80,7 +80,7 @@ function sections(v: ProgramView): Section[] {
 }
 
 function header(v: ProgramView): string {
-  return ['---', `program: ${v.scope.id}`, `name: ${v.scope.name}`, `kind: ${v.scope.kind}`, `steward: ${v.scope.steward ?? 'none'}`, `health: ${v.health.grade}`, `link: ${v.link}`, '---', '', `Since: ${v.since} more: vantage_read program/${v.scope.id}#since (it moves your bookmark)`].join('\n');
+  return ['---', `program: ${v.scope.id}`, `name: ${v.scope.name}`, `kind: ${v.scope.kind}`, `steward: ${v.scope.steward ?? 'none'}`, `health: ${v.health.grade}`, `link: ${v.link}`, '---', '', `Since: ${v.since} more: vantage_read program/${v.scope.id}#since (it moves your bookmark)`, `Runs: every agent session on its items, day by day. more: vantage_read runs/${v.scope.id}`].join('\n');
 }
 
 /** A section on the card: its counts, `k` rows, and where the rest are read. */

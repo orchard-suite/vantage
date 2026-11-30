@@ -32,6 +32,7 @@ import { forecastOf } from '../forecast/plan.ts';
 import { isInsight } from '../insights/insight.ts';
 import { unreadableLines } from './tickets.ts';
 import { relatedOf, type Related } from './related.ts';
+import { claimText, RENEWALS_SQL, UNRENEWED_SQL, type Renewals } from './renewals.ts';
 
 export interface Card {
   readonly key: string;
@@ -355,56 +356,57 @@ export async function changes(ctx: AppContext, p: Principal, opts: { after?: num
   return { changes: out, next: out.length ? out[out.length - 1]!.position : Math.max(0, opts.after ?? 0) };
 }
 
-/** One line of an event, for an item's history. */
-export function eventLine(c: Pick<Change, 'type' | 'data' | 'actor' | 'agent' | 'under' | 'proposal' | 'at'>): string {
-  const d = c.data;
-  const what = (() => {
-    switch (d.type) {
-      case 'created':
-        return `created in ${d.state}`;
-      case 'changed':
-        return `changed ${[d.title !== undefined ? 'title' : '', d.labels ? `labels ${Object.keys(d.labels).join(', ')}` : '', d.revision !== undefined ? `revision ${d.revision}` : '', d.bodyId ? 'body' : ''].filter(Boolean).join(', ')}`;
-      case 'moved':
-        return `${d.question ? 'asked' : 'moved'} ${d.from} → ${d.to}${d.note ? `: ${d.note.split('\n')[0]!.slice(0, 160)}` : ''}`;
-      case 'restated':
-        return `restated ${d.from} → ${d.to}, as its kind moved onto another lifecycle`;
-      case 'held':
-        return 'held';
-      case 'released':
-        return 'released';
-      case 'watched':
-        return 'watched it';
-      case 'unwatched':
-        return 'stopped watching it';
-      case 'noted':
-        return `noted: ${d.text.split('\n')[0]!.slice(0, 160)}`;
-      case 'attached':
-        return `attached ${d.name}`;
-      case 'placed':
-        return d.rank === null ? 'left its place' : 'placed';
-      case 'linked':
-        return `linked ${d.rel}`;
-      case 'unlinked':
-        return `unlinked ${d.rel}`;
-      case 'claimed':
-        return `claimed until ${clockOf(d.until)}`;
-      case 'renewed':
-        return `renewed the claim until ${clockOf(d.until)}`;
-      case 'ran':
-        return `ran: ${d.run.summary.split('\n')[0]!.slice(0, 160)}`;
-      case 'erased':
-        return `erased: ${d.reason.split('\n')[0]!.slice(0, 160)}`;
-      case 'assigned':
-        return d.owner ? 'assigned an owner' : 'left it with no owner';
-      case 'delegated':
-        return d.to ? (d.to.agentId ? 'delegated it to one agent' : "delegated it to the owner's agents") : 'took the delegation back';
-      case 'scoped':
-        return d.scope ? `put it in scope ${d.scope}` : "put it back in its workspace's scope";
-      case 'against':
-        return `proposed against the plan as it stood for ${Object.keys(d.items).length} item${Object.keys(d.items).length === 1 ? '' : 's'}`;
-    }
-  })();
-  return `${clockOf(c.at)} ${c.actor ? actingText(c.actor, c.agent) : 'the hub'}${c.under ? ` under ${c.under}` : ''}${c.proposal ? ` accepting ${c.proposal}` : ''}: ${what}`;
+/** One line of an event, for an item's history; a claim carries the renewals folded into it. */
+export function eventLine(c: Pick<Change, 'type' | 'data' | 'actor' | 'agent' | 'under' | 'proposal' | 'at'> & { readonly renewals?: Renewals | null }): string {
+  return `${clockOf(c.at)} ${c.actor ? actingText(c.actor, c.agent) : 'the hub'}${c.under ? ` under ${c.under}` : ''}${c.proposal ? ` accepting ${c.proposal}` : ''}: ${eventWhat(c.data, c.renewals)}`;
+}
+
+/** What an event did, in a few words, with no one named. */
+export function eventWhat(d: EventData, renewals?: Renewals | null): string {
+  switch (d.type) {
+    case 'created':
+      return `created in ${d.state}`;
+    case 'changed':
+      return `changed ${[d.title !== undefined ? 'title' : '', d.labels ? `labels ${Object.keys(d.labels).join(', ')}` : '', d.revision !== undefined ? `revision ${d.revision}` : '', d.bodyId ? 'body' : ''].filter(Boolean).join(', ')}`;
+    case 'moved':
+      return `${d.question ? 'asked' : 'moved'} ${d.from} → ${d.to}${d.note ? `: ${d.note.split('\n')[0]!.slice(0, 160)}` : ''}`;
+    case 'restated':
+      return `restated ${d.from} → ${d.to}, as its kind moved onto another lifecycle`;
+    case 'held':
+      return 'held';
+    case 'released':
+      return 'released';
+    case 'watched':
+      return 'watched it';
+    case 'unwatched':
+      return 'stopped watching it';
+    case 'noted':
+      return `noted: ${d.text.split('\n')[0]!.slice(0, 160)}`;
+    case 'attached':
+      return `attached ${d.name}`;
+    case 'placed':
+      return d.rank === null ? 'left its place' : 'placed';
+    case 'linked':
+      return `linked ${d.rel}`;
+    case 'unlinked':
+      return `unlinked ${d.rel}`;
+    case 'claimed':
+      return claimText(d.until, renewals, clockOf);
+    case 'renewed':
+      return `renewed the claim until ${clockOf(d.until)}`;
+    case 'ran':
+      return `ran: ${d.run.summary.split('\n')[0]!.slice(0, 160)}`;
+    case 'erased':
+      return `erased: ${d.reason.split('\n')[0]!.slice(0, 160)}`;
+    case 'assigned':
+      return d.owner ? 'assigned an owner' : 'left it with no owner';
+    case 'delegated':
+      return d.to ? (d.to.agentId ? 'delegated it to one agent' : "delegated it to the owner's agents") : 'took the delegation back';
+    case 'scoped':
+      return d.scope ? `put it in scope ${d.scope}` : "put it back in its workspace's scope";
+    case 'against':
+      return `proposed against the plan as it stood for ${Object.keys(d.items).length} item${Object.keys(d.items).length === 1 ? '' : 's'}`;
+  }
 }
 
 /** Each standing delegation by id, as an event names it: `delegations/3 from ada@example.com`. */
@@ -417,17 +419,17 @@ export async function underLabels(db: AppContext['db'], ids: readonly (string | 
 
 export const PART_PAGE = 20;
 
-/** An item's history, newest first, a page at a time. */
+/** An item's history, newest first, a page at a time, with each claim's renewals folded into its line (VAN-3074). */
 export async function history(ctx: AppContext, f: Found, opts: { before?: number; limit?: number } = {}): Promise<{ lines: string[]; total: number; next?: number }> {
   const limit = Math.min(Math.max(1, opts.limit ?? PART_PAGE), 100);
-  const rows = await ctx.db.query<{ position: string; type: EventData['type']; at: Date; actor_id: string | null; agent_id: string | null; under_delegation: string | null; proposal: string | null; data: EventData }>(
-    `select position, type, at, actor_id, agent_id, under_delegation, (select key from items p where p.id = item_events.proposal) as proposal, data from item_events where item_id = $1${opts.before ? ' and position < $2' : ''} order by position desc limit ${limit}`,
+  const rows = await ctx.db.query<{ position: string; type: EventData['type']; at: Date; actor_id: string | null; agent_id: string | null; under_delegation: string | null; proposal: string | null; data: EventData; renewals: Renewals | null }>(
+    `select e.position, e.type, e.at, e.actor_id, e.agent_id, e.under_delegation, (select key from items p where p.id = e.proposal) as proposal, e.data, ${RENEWALS_SQL('e')} as renewals from item_events e where e.item_id = $1 and ${UNRENEWED_SQL('e')}${opts.before ? ' and e.position < $2' : ''} order by e.position desc limit ${limit}`,
     opts.before ? [f.item.id, opts.before] : [f.item.id],
   );
   const who = await people(ctx, rows.map((x) => x.actor_id));
   const agents = await agentLabels(ctx.db, rows.map((x) => x.agent_id));
   const under = await underLabels(ctx.db, rows.map((x) => x.under_delegation));
-  const lines = rows.map((x) => eventLine({ type: x.type, data: x.data, actor: x.actor_id ? (who.get(x.actor_id) ?? 'a person') : null, ...(x.agent_id ? { agent: agents.get(x.agent_id) ?? 'an agent' } : {}), ...(x.under_delegation ? { under: under.get(x.under_delegation) ?? 'a delegation' } : {}), ...(x.proposal ? { proposal: x.proposal } : {}), at: new Date(x.at).toISOString() }));
+  const lines = rows.map((x) => eventLine({ type: x.type, data: x.data, actor: x.actor_id ? (who.get(x.actor_id) ?? 'a person') : null, ...(x.agent_id ? { agent: agents.get(x.agent_id) ?? 'an agent' } : {}), ...(x.under_delegation ? { under: under.get(x.under_delegation) ?? 'a delegation' } : {}), ...(x.proposal ? { proposal: x.proposal } : {}), renewals: x.renewals, at: new Date(x.at).toISOString() }));
   const last = rows[rows.length - 1];
   return { lines, total: f.item.events, ...(rows.length === limit && last ? { next: Number(last.position) } : {}) };
 }

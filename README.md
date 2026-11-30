@@ -188,7 +188,10 @@ estate's cost meter knows the run by the id it already counts. With
 carries what that command prints: it runs with the run id last and prints
 one JSON line, `{"amount": 1.25, "currency": "USD", "tokens": 4200}`. A
 command that fails, takes more than ten seconds, or prints no cost leaves
-the cost out and never holds the finish.
+the cost out and never holds the finish. With `VANTAGE_HANDOUT` set, the
+session's first claim carries it as the run's hand-out (VAN-3074): JSON
+with `words` and optional `name`, `items`, `query`, `by`, and `from`, or
+plain words.
 
 `bun scripts/bench/agent-cost.ts` prints what each task costs an agent on
 the hub beside the same task on a disk, and what an agent holds before it

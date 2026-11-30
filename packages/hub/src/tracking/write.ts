@@ -44,7 +44,10 @@ export interface WriteAnswer {
 export function actorOf(p: Principal): Actor {
   if (p.module) return { userId: `app:${p.module.clientId}`, kind: 'app', agentId: null, surface: `app:${p.module.clientId}` };
   // A person who acted through a module's client is the actor, and the module is where it came from. An agent acts for its person, and both are recorded.
-  return { userId: p.userId, kind: isAgent(p) ? 'agent' : 'person', agentId: p.agent?.id ?? null, surface: p.client ? `${p.surface}:${p.client}` : p.surface };
+  // An agent's act names its run (VAN-3074): the one it sent, else its agent's own; a person's own act names none.
+  const agent = isAgent(p);
+  const run = agent ? (p.run ?? (p.agent ? runOf(p) : null)) : null;
+  return { userId: p.userId, kind: agent ? 'agent' : 'person', agentId: p.agent?.id ?? null, ...(run ? { run } : {}), surface: p.client ? `${p.surface}:${p.client}` : p.surface };
 }
 
 /** Whether this call comes from the run that holds the claim: the same person, and the same run (VAN-2009). */

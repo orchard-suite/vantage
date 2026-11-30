@@ -30,6 +30,7 @@ import { scopeThing } from '../scopes/profile.ts';
 import { readStanding, standingsOutline } from '../tracking/standing-text.ts';
 import { statusThing } from '../status/write.ts';
 import { programThing } from '../program/thing.ts';
+import { runsLink, runsThing } from '../tracking/runs-text.ts';
 import { askText, queriesText, savedThing } from './query-text.ts';
 
 /** One thing's text as it stands, and the version to send back with a change to it. */
@@ -121,6 +122,8 @@ export async function readThing(ctx: AppContext, p: Principal, given: Address): 
       return { ...(await statusThing(ctx, p, a.at)), kind: 'markdown' };
     case 'program':
       return { ...(await programThing(ctx, p, a.scope)), kind: 'markdown' };
+    case 'runs':
+      return { address: `runs/${a.id}`, version: String(Date.now()), text: await runsThing(ctx, p, a.id, a.part), kind: 'markdown', link: runsLink(ctx, a.id) };
     case 'ask':
       return { address: `?${a.text}`, version: String(Date.now()), text: await askText(ctx, p, a.text), kind: 'markdown' };
     case 'queries':

@@ -4,7 +4,7 @@
  * estate's standard settings, one scope's built standard, the conflicts
  * between lines and one conflict, the exceptions to lines and one
  * exception, the standing delegations and one delegation, the caller's
- * own work, a scope's status editions, a program, a set of items named by
+ * own work, a scope's status editions, a program, agent runs, a set of items named by
  * a query (`?owner: me state: open`), the saved queries and one of them,
  * the guide, or the schema.
  * A part after `#` names a piece of it. Prefixes are upper case and
@@ -42,6 +42,8 @@ export type Address =
   | { readonly kind: 'status'; readonly at: string; readonly part?: string }
   /** A program (VAN-0003): one scope's card at `program/<scope>`, with every scope under it rolled up; `#<part>` reads one part, `#since` the change since the caller last read it. */
   | { readonly kind: 'program'; readonly scope: string; readonly part?: string }
+  /** Agent runs (VAN-3074): `runs/<scope>` a scope's or workspace's runs in a window (`#day:YYYY-MM-DD`, `#week:YYYY-MM-DD`), `runs/<run>` one run whole (`#events@<position>` reads on). */
+  | { readonly kind: 'runs'; readonly id: string; readonly part?: string }
   /** The caller's own work across every workspace: what they own, what their agents work now, what waits on them, what they watch, and what is due. */
   | { readonly kind: 'mine' }
   /** A set of items named by the item query (VAN-3042): `?owner: me state: open`. Its `#` is part of the query. */
@@ -87,6 +89,7 @@ export function parseAddress(text: string | undefined): Address {
   if (head.startsWith('queries/') && head.length > 'queries/'.length) return { kind: 'query', slug: head.slice('queries/'.length) };
   if (head.startsWith('status/') && head.length > 'status/'.length) return { kind: 'status', at: head.slice('status/'.length), ...withPart };
   if (head.startsWith('program/') && head.length > 'program/'.length) return { kind: 'program', scope: head.slice('program/'.length), ...withPart };
+  if (head.startsWith('runs/') && head.length > 'runs/'.length) return { kind: 'runs', id: head.slice('runs/'.length), ...withPart };
   // No workspace slug starts with @, so the caller's own work never shadows one.
   if (head === MINE) {
     if (part !== undefined) throw badRequest(`${MINE} has no parts; vantage_outline ${MINE} lists your work`);
@@ -162,6 +165,8 @@ export function thingAddress(a: Address): string {
       return `status/${a.at}`;
     case 'program':
       return `program/${a.scope}`;
+    case 'runs':
+      return `runs/${a.id}`;
     case 'workspace':
       return a.workspace;
     case 'document':

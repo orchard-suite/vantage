@@ -34,6 +34,7 @@ import { reviewRoutes } from './review.ts';
 import { decisionRoutes } from './decisions.ts';
 import { itemRoutes } from './items.ts';
 import { queryRoutes } from './queries.ts';
+import { runRoutes } from './runs.ts';
 import { delegationRoutes } from './delegations.ts';
 import { eventRoutes } from './events.ts';
 import { approvalRoutes } from './approvals.ts';
@@ -79,6 +80,7 @@ export function apiRoutes(ctx: AppContext): Api {
   app.route('/', scopeRoutes(ctx, reg));
   app.route('/', standardRoutes(ctx, reg));
   app.route('/', queryRoutes(ctx, reg));
+  app.route('/', runRoutes(ctx, reg));
   app.route('/', itemRoutes(ctx, reg));
   app.route('/', delegationRoutes(ctx, reg));
   app.route('/', eventRoutes(ctx, reg));

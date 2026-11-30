@@ -52,6 +52,18 @@
   },
   {
     "method": "get",
+    "path": "/runs/:id",
+    "params": [
+      "id"
+    ],
+    "query": [
+      "w",
+      "events"
+    ],
+    "body": []
+  },
+  {
+    "method": "get",
     "path": "/kinds",
     "params": [],
     "query": [],
@@ -169,7 +181,8 @@
       "person",
       "claim",
       "renew",
-      "watch"
+      "watch",
+      "handout"
     ]
   },
   {

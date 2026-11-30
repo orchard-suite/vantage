@@ -46,6 +46,23 @@ export interface BridgeOptions {
   readonly run?: string;
   /** Asks the estate's meter what the run cost, for a finish that names no cost; the CLI passes VANTAGE_RUN_COST's command. */
   readonly costOf?: CostOf;
+  /** What this session was handed (VAN-3074); the CLI reads VANTAGE_HANDOUT. The bridge sends it with the session's first claim that carries none. */
+  readonly handout?: HandOut;
+}
+
+/** A run's hand-out as the item tool takes it. */
+export type HandOut = NonNullable<z.infer<typeof ITEM.shape.actions>[number]['handout']>;
+
+/** The hand-out VANTAGE_HANDOUT gives: a JSON object of the item tool's handout, or plain words; none when it is unset or blank. */
+export function handoutFrom(env: string | undefined): HandOut | undefined {
+  const raw = env?.trim();
+  if (!raw) return undefined;
+  if (raw.startsWith('{')) {
+    const parsed = ITEM.shape.actions.element.shape.handout.safeParse(JSON.parse(raw));
+    if (!parsed.success || !parsed.data) throw new Error(`VANTAGE_HANDOUT is not a hand-out: ${parsed.error?.issues.map((i) => `${i.path.join('.')} ${i.message}`).join('; ') ?? 'empty'}`);
+    return parsed.data;
+  }
+  return { words: raw.slice(0, 2000) };
 }
 
 const BRIDGE_VERSION = '1.0.0';
@@ -171,6 +188,8 @@ export async function createBridge(link: HubLink, opts: BridgeOptions = {}): Pro
 
   // The claims this session holds: the bridge renews them while it lives, so a claim never costs the model a turn, and lets them run out when it stops.
   const claims = new Set<string>();
+  // The session's hand-out rides on its first claim that carries none, until one lands.
+  let handout = opts.handout;
   const renewTimer = setInterval(() => {
     if (!claims.size) return;
     void callHub(ITEM.name, { actions: [...claims].map((item) => ({ item, renew: true, key: randomUUID() })) })
@@ -192,9 +211,11 @@ export async function createBridge(link: HubLink, opts: BridgeOptions = {}): Pro
           return cost ? { ...a, finish: { ...a.finish, cost } } : a;
         }),
       );
+      const handed = handout ? priced.findIndex((a) => a.claim && !a.handout) : -1;
       // The bridge makes each action's key, so a call it sends again lands once.
-      const actions = priced.map(({ attach, ...a }) => ({
+      const actions = priced.map(({ attach, ...a }, i) => ({
         ...a,
+        ...(i === handed ? { handout } : {}),
         key: a.key ?? randomUUID(),
         ...(attach ? { attach: { name: basename(attach.file), data: readFileSync(resolve(attach.file)).toString('base64'), ...(attach.contentType ? { contentType: attach.contentType } : {}) } } : {}),
       }));
@@ -204,6 +225,7 @@ export async function createBridge(link: HubLink, opts: BridgeOptions = {}): Pro
         const said = lines.find((l) => l.startsWith(`${a.item} `)) ?? '';
         if (!a.item) continue;
         if (a.claim && said.includes('is claimed by you')) claims.add(a.item);
+        if (a.claim && said.includes('keeps its hand-out')) handout = undefined;
         if ((a.finish || a.release === 'me') && !said.includes(': ')) claims.delete(a.item);
       }
       return r;

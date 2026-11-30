@@ -1,0 +1,192 @@
+/** A run is something you can read (VAN-3074): every agent event names its run, a run keeps its hand-out, and runs read the same as text, over HTTP, and on the Runs tab. */
+import { describe, expect, test } from 'bun:test';
+import { testApp } from '../testing.ts';
+import type { Principal } from '../auth/principal.ts';
+import { createAgent } from '../auth/agents.ts';
+import { HttpError } from '../http.ts';
+import { findItem } from './access.ts';
+import { history } from './read.ts';
+import { move, note, put } from './write.ts';
+import { claim, finish, renew } from './work.ts';
+import { runsThing } from './runs-text.ts';
+import { runsIn, runWhole, whereOf, windowOf } from './runs.ts';
+import { dayOf } from '../day.ts';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { MIGRATIONS_DIR } from '../db/migrate.ts';
+import { laptop } from '../mcp/testing.ts';
+import { handoutFrom } from '@vantage/mcp';
+
+const WORK = `title: Shop work
+kind: { prefix: SW, name: Shop work, base: work-item }
+views: []
+`;
+
+async function seeded() {
+  const t = await testApp();
+  const me = await t.bearer('author');
+  const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
+  expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: WORK }) })).status).toBe(201);
+  for (const [i, title] of ['Cache the prices', 'Read through the cache', 'Retire the old reports'].entries()) await put(t.ctx, me.principal, { kind: 'SW', title, labels: { size: 'medium' } }, `p${i}`);
+  const laptop = await createAgent(t.ctx.db, { orgId: me.principal.orgId, userId: me.principal.userId, name: 'claude-code', client: 'claude-code', host: 'laptop-1' });
+  const session = (run: string): Principal => ({ ...me.principal, agent: { id: laptop.id, label: 'claude-code on laptop-1' }, surface: 'mcp', run });
+  return { t, me, ws, a: session('run-aaaa1111'), b: session('run-bbbb2222') };
+}
+
+const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
+
+describe('runs', () => {
+  test('every event an agent makes names its run, a person\'s own act names none, and two sessions read as two runs', async () => {
+    const { t, me, a, b } = await seeded();
+    await claim(t.ctx, a, 'SW-1', undefined, 'c1');
+    await note(t.ctx, a, 'SW-1', 'Started on the cache.', 'n1');
+    await claim(t.ctx, b, 'SW-3', undefined, 'c3');
+    await note(t.ctx, me.principal, 'SW-2', 'My own note.', 'n2');
+    const rows = await t.ctx.db.query<{ key: string; type: string; run: string | null; actor_kind: string }>('select i.key, e.type, e.run, e.actor_kind from item_events e join items i on i.id = e.item_id where e.type in (\'claimed\', \'noted\') order by e.position');
+    expect(rows).toEqual([
+      { key: 'SW-1', type: 'claimed', run: 'run-aaaa1111', actor_kind: 'agent' },
+      { key: 'SW-1', type: 'noted', run: 'run-aaaa1111', actor_kind: 'agent' },
+      { key: 'SW-3', type: 'claimed', run: 'run-bbbb2222', actor_kind: 'agent' },
+      { key: 'SW-2', type: 'noted', run: null, actor_kind: 'person' },
+    ]);
+    const runs = await t.ctx.db.query<{ id: string; events: number; agent_id: string | null }>('select id, events, agent_id from runs order by id');
+    expect(runs.map((r) => [r.id, r.events, !!r.agent_id])).toEqual([['run-aaaa1111', 2, true], ['run-bbbb2222', 1, true]]);
+  });
+
+  test('a run keeps the hand-out its first claim carried, as a field of the run; a person\'s own claim carries none', async () => {
+    const { t, me, a } = await seeded();
+    const line = (await claim(t.ctx, a, 'SW-1', undefined, 'c1', { name: 'Cache bundle', words: 'SW-1 and SW-2, then SW-3 if both finish.', items: ['sw-1', 'SW-2', 'SW-3'] })).line;
+    expect(line).toContain('run run-aaaa1111 keeps its hand-out (runs/run-aaaa1111)');
+    const h = await t.ctx.db.query<{ handout: { name: string; words: string; items: string[]; by: string } }>('select handout from runs where id = $1', ['run-aaaa1111']);
+    expect(h[0]!.handout).toMatchObject({ name: 'Cache bundle', words: 'SW-1 and SW-2, then SW-3 if both finish.', items: ['SW-1', 'SW-2', 'SW-3'], by: me.principal.userId });
+    // It is not a kind of thing: no item was made for it.
+    expect(Number((await t.ctx.db.query<{ n: string }>('select count(*) as n from items'))[0]!.n)).toBe(3);
+    expect((await refusal(claim(t.ctx, me.principal, 'SW-2', undefined, 'c2', { words: 'Mine.' }))).message).toContain("a hand-out belongs to an agent's run");
+    expect((await refusal(claim(t.ctx, a, 'SW-2', undefined, 'c3', { words: 'x', items: ['not a key'] }))).status).toBe(400);
+  });
+
+  test('runs/<scope> lists a window\'s runs newest first with their items, and names the windows beside it', async () => {
+    const { t, me, ws, a, b } = await seeded();
+    await claim(t.ctx, a, 'SW-1', undefined, 'c1', { name: 'Cache bundle', words: 'SW-1 then SW-2.' });
+    await claim(t.ctx, a, 'SW-2', undefined, 'c2');
+    await claim(t.ctx, b, 'SW-3', undefined, 'c3');
+    const today = dayOf();
+    const text = await runsThing(t.ctx, me.principal, ws.slug, undefined);
+    const lines = text.split('\n');
+    expect(lines[0]).toBe(`runs/${ws.slug}#day:${today}: 2 runs in ${(await whereOf(t.ctx, me.principal, ws.slug)).name} on today, newest first`);
+    expect(lines[1]).toContain(`earlier: vantage_read runs/${ws.slug}#day:`);
+    expect(lines[2]).toStartWith('- runs/run-bbbb2222 "claude-code run-bbbb", claude-code on laptop-1 for author@example.com');
+    expect(lines[3]).toStartWith('- runs/run-aaaa1111 "Cache bundle"');
+    expect(lines[3]).toEndWith(': SW-1, SW-2');
+    // A window with nothing in it says so, and a part that names no window is refused.
+    expect(await runsThing(t.ctx, me.principal, ws.slug, 'day:2020-01-01')).toContain('No agent run acted on items you can see in this window.');
+    expect((await refusal(runsThing(t.ctx, me.principal, ws.slug, 'yesterday'))).status).toBe(400);
+    // A reader who cannot see the items sees no runs.
+    const stranger = await t.bearer('stranger');
+    expect((await refusal(runsThing(t.ctx, stranger.principal, ws.slug, undefined))).status).toBe(404);
+    // A full page names the read that goes on.
+    const page = await runsIn(t.ctx, me.principal, await whereOf(t.ctx, me.principal, ws.slug), windowOf(`day:${today}`));
+    expect(page.lanes.map((l) => l.bars.map((x) => x.key))).toEqual([['SW-3'], ['SW-1', 'SW-2']]);
+    expect(page.more).toBeUndefined();
+  });
+
+  test('runs/<run> answers the run whole: hand-out, items with size, time taken, and proof, items filed, events with renewals folded, and the runs beside it', async () => {
+    const { t, me, a, b } = await seeded();
+    await claim(t.ctx, b, 'SW-3', undefined, 'c0');
+    await t.ctx.db.query("update runs set started_at = started_at - interval '1 hour' where id = 'run-bbbb2222'");
+    await claim(t.ctx, a, 'SW-1', undefined, 'c1', { name: 'Cache bundle', words: 'SW-1 first.' });
+    for (const k of ['r1', 'r2', 'r3']) await renew(t.ctx, a, 'SW-1', k);
+    await move(t.ctx, a, 'SW-1', { to: 'doing' }, 'm1');
+    await put(t.ctx, a, { kind: 'SW', title: 'Warm the cache on deploy' }, 'f0');
+    await finish(t.ctx, a, 'SW-1', { move: 'done', run: { summary: 'Cached the prices.', proof: ['commit abc1234', '12 tests'] } }, 'f1');
+    const r = await runWhole(t.ctx, me.principal, 'run-aaaa1111');
+    expect(r.name).toBe('Cache bundle');
+    expect([r.agent, r.client, r.machine, r.person]).toEqual(['claude-code', 'claude-code', 'laptop-1', 'author@example.com']);
+    expect(r.items.map((i) => [i.key, i.size, i.proof, !!i.shipped])).toEqual([['SW-1', 'medium', ['commit abc1234', '12 tests'], true]]);
+    expect(r.filed.map((f) => f.key)).toEqual(['SW-4']);
+    expect(r.before?.id).toBe('run-bbbb2222');
+    expect(r.after).toBeNull();
+    const text = await runsThing(t.ctx, me.principal, 'run-aaaa1111', undefined);
+    expect(text).toContain('name: Cache bundle');
+    expect(text).toContain('machine: laptop-1');
+    expect(text).toContain('earlier run: runs/run-bbbb2222');
+    expect(text).toContain('Handed out by author@example.com');
+    expect(text).toMatch(/- SW-1 Cache the prices \(size medium\): took (under a minute|\d+ m), shipped .* checked: commit abc1234; 12 tests/);
+    expect(text).toContain('## Items filed (1)\n\n- SW-4 Warm the cache on deploy');
+    // Three renewals fold into the one claim's line, and never stand alone.
+    expect(text).toMatch(/SW-1: claimed until .*, renewed 3 times/);
+    expect(text).not.toContain('renewed the claim');
+    const events = await runsThing(t.ctx, me.principal, 'run-aaaa1111', 'events@0');
+    expect(events.split('\n')[0]).toBe('runs/run-aaaa1111#events@0: events of "Cache bundle" after position 0, renewals folded');
+    expect((await refusal(runsThing(t.ctx, me.principal, 'run-aaaa1111', 'items'))).status).toBe(400);
+    // A person's own history of the item folds them the same way.
+    const h = await history(t.ctx, await findItem(t.ctx, me.principal, 'SW-1'));
+    expect(h.lines.filter((l) => l.includes('renewed'))).toHaveLength(1);
+    expect(h.lines.find((l) => l.includes('claimed until'))).toContain('renewed 3 times');
+  });
+
+  test('over HTTP, GET /runs answers the same text', async () => {
+    const { t, me, ws, a } = await seeded();
+    await claim(t.ctx, a, 'SW-1', undefined, 'c1', { words: 'Cache the prices.' });
+    const scope = await t.json(`/api/v1/runs/${ws.slug}?w=day:${dayOf()}`, { headers: me.headers });
+    expect(scope.status).toBe(200);
+    expect(scope.body['text']).toBe(await runsThing(t.ctx, me.principal, ws.slug, `day:${dayOf()}`));
+    const one = await t.json('/api/v1/runs/run-aaaa1111', { headers: me.headers });
+    expect(one.body['text']).toBe(await runsThing(t.ctx, me.principal, 'run-aaaa1111', undefined));
+    expect((await t.json('/api/v1/items/SW-2/hold', { method: 'POST', headers: { ...me.headers, 'idempotency-key': 'k1' }, body: JSON.stringify({ handout: { words: 'x' } }) })).status).toBe(400);
+  });
+
+  test('a laptop bridge sends the hand-out it was given with its first claim, and only until one lands', async () => {
+    const { t, me } = await seeded();
+    expect(handoutFrom('SW-1, then SW-2.')).toEqual({ words: 'SW-1, then SW-2.' });
+    expect(handoutFrom(' ')).toBeUndefined();
+    expect(handoutFrom('{"name": "Cache bundle", "words": "SW-1 first.", "items": ["SW-1"]}')).toEqual({ name: 'Cache bundle', words: 'SW-1 first.', items: ['SW-1'] });
+    expect(() => handoutFrom('{"name": "no words"}')).toThrow('VANTAGE_HANDOUT is not a hand-out');
+    const lap = await laptop(t, { url: 'http://hub.test', token: me.token }, { run: 'session-9', handout: { name: 'Cache bundle', words: 'SW-1 first.' } });
+    expect(await lap.call('vantage_item', { actions: [{ item: 'SW-1', claim: true }] })).toContain('run session-9 keeps its hand-out');
+    expect(await lap.call('vantage_item', { actions: [{ item: 'SW-2', claim: true }] })).not.toContain('hand-out');
+    expect(await runsThing(t.ctx, me.principal, 'session-9', undefined)).toContain('name: Cache bundle');
+  });
+
+  test('the Runs tab draws the same answer: a lane per run with its bars, the chosen run below with its neighbors, and one run at /runs/<run>', async () => {
+    const { t, me, ws, a, b } = await seeded();
+    await claim(t.ctx, b, 'SW-3', undefined, 'c0');
+    await claim(t.ctx, a, 'SW-1', undefined, 'c1', { name: 'Cache bundle', words: 'SW-1 first.', items: ['SW-1'] });
+    await move(t.ctx, a, 'SW-1', { to: 'doing' }, 'm1');
+    await finish(t.ctx, a, 'SW-1', { move: 'done', run: { summary: 'Cached the prices.', proof: ['12 tests'] } }, 'f1');
+    const page = await (await t.app.request(`/w/${ws.slug}?tab=runs`, { headers: me.headers })).text();
+    expect(page).toContain('>Runs<');
+    expect(page.match(/class="run-lane"/g)).toHaveLength(2);
+    expect(page).toContain('aria-current="page"><span class="n"><b>Cache bundle</b><small>claude-code · laptop-1</small>');
+    expect(page).toContain('>SW-1</span>');
+    expect(page).toContain('Handed out by author@example.com');
+    expect(page).toContain('<b>1 of 1</b><span>items shipped</span>');
+    expect(page).toContain('<td>12 tests</td>');
+    expect(page).toContain(`href="/w/${ws.slug}?tab=runs&amp;w=day%3A${dayOf()}&amp;run=run-bbbb2222"`);
+    const one = await t.app.request('/runs/run-aaaa1111', { headers: me.headers });
+    expect(one.status).toBe(200);
+    expect(await one.text()).toContain('href="/runs/run-bbbb2222"');
+    expect((await t.app.request(`/runs/${ws.slug}`, { headers: me.headers })).status).toBe(200);
+    expect((await t.app.request('/runs/nothing-here', { headers: me.headers })).status).toBe(404);
+  });
+
+  test('the migration gives older agent events the run of the claim that held them, and keeps a person\'s own acts out', async () => {
+    const { t, me, a } = await seeded();
+    await claim(t.ctx, a, 'SW-1', undefined, 'c1');
+    await note(t.ctx, a, 'SW-1', 'Working.', 'n1');
+    await note(t.ctx, me.principal, 'SW-1', 'Mine.', 'n2');
+    // As it stood before runs were kept.
+    await t.ctx.db.query('update item_events set run = null');
+    await t.ctx.db.query('delete from runs');
+    const sql = readFileSync(join(MIGRATIONS_DIR, '0071_runs.sql'), 'utf8');
+    await t.ctx.db.exec(sql.slice(sql.indexOf('with claims as')));
+    const rows = await t.ctx.db.query<{ type: string; run: string | null }>("select e.type, e.run from item_events e join items i on i.id = e.item_id where i.key = 'SW-1' order by e.position");
+    expect(rows).toEqual([
+      { type: 'created', run: null },
+      { type: 'claimed', run: 'run-aaaa1111' },
+      { type: 'noted', run: 'run-aaaa1111' },
+      { type: 'noted', run: null },
+    ]);
+    expect((await t.ctx.db.query<{ id: string; events: number }>('select id, events from runs')).map((r) => [r.id, Number(r.events)])).toEqual([['run-aaaa1111', 2]]);
+  });
+});

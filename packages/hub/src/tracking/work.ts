@@ -16,7 +16,8 @@ import { CLAIM_MINUTES, NOTE_MAX, RUN_TEXT_MAX, type Claim, type EventData, type
 import { findItem, requireWorker } from './access.ts';
 import { requirePerson } from './apps.ts';
 import { clockOf } from '../day.ts';
-import { claimedBy, commit, repeat, type WriteAnswer } from './write.ts';
+import { actorOf, claimedBy, commit, repeat, type WriteAnswer } from './write.ts';
+import { handoutOf, keepHandout, type HandOutInput } from './handout.ts';
 
 const live = (claim: ItemState['claim'], now = Date.now()): boolean => !!claim && Date.parse(claim.until) > now;
 const until = (minutes: number): string => new Date(Date.now() + minutes * 60_000).toISOString();
@@ -34,10 +35,14 @@ async function holderText(tx: Db, p: Principal, c: Claim): Promise<string> {
  * second finds the first. A claim past its end holds nothing; the next
  * claim lets the lapsed claimant go first.
  */
-export async function claim(ctx: AppContext, p: Principal, ref: string, minutes: number | undefined, key: string | undefined): Promise<WriteAnswer> {
+export async function claim(ctx: AppContext, p: Principal, ref: string, minutes: number | undefined, key: string | undefined, handout?: HandOutInput): Promise<WriteAnswer> {
   requirePerson(p, 'a claim');
   const again = await repeat(ctx, p, key);
   if (again) return again;
+  // The run's hand-out rides on a claim (VAN-3074), usually its first; it lands with the claim or not at all.
+  const given = handout ? await handoutOf(ctx, p, handout) : undefined;
+  const actor = actorOf(p);
+  if (given && !actor.run) throw badRequest("a hand-out belongs to an agent's run; a person's own claim has none");
   const f = await findItem(ctx, p, ref);
   const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
   requireWorker(f, members);
@@ -50,7 +55,8 @@ export async function claim(ctx: AppContext, p: Principal, ref: string, minutes:
     const events: { id: string; data: EventData }[] = [];
     if (s.claim && !live(s.claim) && s.claim.userId !== p.userId) events.push({ id: s.id, data: { type: 'released', userId: s.claim.userId } });
     events.push({ id: s.id, data: { type: 'claimed', userId: p.userId, until: until(mins), agentId: p.agent?.id ?? null, run: runOf(p) } });
-    return { events, line: `${s.key} is claimed by you for ${mins} minutes; any call you make on it renews the claim`, key: s.key, named };
+    if (given) await keepHandout(tx, p.orgId, actor, given);
+    return { events, line: `${s.key} is claimed by you for ${mins} minutes; any call you make on it renews the claim${given ? `; run ${actor.run} keeps its hand-out (runs/${actor.run})` : ''}`, key: s.key, named };
   });
 }
 
