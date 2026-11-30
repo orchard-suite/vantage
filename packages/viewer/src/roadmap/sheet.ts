@@ -2,7 +2,7 @@
  * The item sheet: tapping an item opens what the roadmap knows of it, its
  * question, parts, proof, dates, forecast, and what it waits on, beside
  * the roadmap on a wide screen and from the bottom on a phone. The item's
- * page is one link away.
+ * page is one link away, and so is each part's.
  */
 import { finishWords, proofWords, shortDay, type RoadmapData, type RoadmapItem } from '@vantage/layout/core';
 import { h } from '../dom.ts';
@@ -62,8 +62,11 @@ export function fillSheet(sheet: HTMLElement, i: RoadmapItem, data: RoadmapData,
     sheet.appendChild(h('b', undefined, `Parts, ${i.parts.done} of ${i.parts.total} done`));
     const ul = h('ul');
     for (const p of i.partList) {
+      const row = h(p.url ? 'a' : 'div');
+      if (p.url) row.setAttribute('href', p.url);
+      row.append(h('span', 'rm-key', p.key), h('span', undefined, p.title), h('span', `rm-pill rm-t-${p.class}`, p.stateText));
       const li = h('li');
-      li.append(h('span', 'rm-key', p.key), h('span', undefined, p.title), h('span', `rm-pill rm-t-${p.class}`, p.stateText));
+      li.appendChild(row);
       ul.appendChild(li);
     }
     sheet.appendChild(ul);

@@ -109,7 +109,8 @@ export const RM_CSS = `
 .rm-sheet dl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:0}
 .rm-sheet dt{color:var(--muted)}.rm-sheet dd{margin:0}
 .rm-sheet ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
-.rm-sheet li{display:flex;gap:8px;align-items:baseline}
+.rm-sheet li>*{display:flex;gap:8px;align-items:baseline;color:inherit;text-decoration:none}
+.rm-sheet li>a{margin:-4px -6px;padding:4px 6px;border-radius:var(--r-s)}.rm-sheet li>a:hover{background:var(--hover)}
 .rm-sheet a.rm-open{align-self:flex-start;color:var(--accent);font-weight:600;text-decoration:none}
 
 @media (max-width:720px){
