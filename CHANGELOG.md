@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.62.1](https://github.com/orchard-suite/vantage/compare/v4.62.0...v4.62.1) (2026-11-30)
+
+### Bug Fixes
+
+* **vantage:** write a streamed file chunk by chunk ([d0fc78d](https://github.com/orchard-suite/vantage/commit/d0fc78dd9482e5d5993e24b2508ec9a3b3c39ae1))
+
 ## [4.62.0](https://github.com/orchard-suite/vantage/compare/v4.61.0...v4.62.0) (2026-11-30)
 
 ### Features
