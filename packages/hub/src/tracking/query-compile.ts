@@ -14,6 +14,7 @@ import { requireDecision } from '../decisions/read.ts';
 import { forecastOf } from '../forecast/plan.ts';
 import { findItem, type Reach } from './access.ts';
 import { DUE_FILTERS, type DueFilter } from './due.ts';
+import { FACTS, isFact } from './facts.ts';
 import { LINK_RELS, type LinkRel } from './state.ts';
 import { ITEM_RELS } from './links.ts';
 import { dateRange, parseQuery, type Clause, type ParsedQuery } from './query.ts';
@@ -102,6 +103,10 @@ async function clauseQuery(ctx: AppContext, p: Principal, reach: Reach, c: Claus
     case 'due':
       if (!(DUE_FILTERS as readonly string[]).includes(v)) throw badRequest(`due: is ${DUE_FILTERS.join(' or ')}`);
       return { due: v as DueFilter };
+    case 'is':
+      // A fact the hub works out (VAN-3071), never a stored field.
+      if (!isFact(v)) throw badRequest(`is: is ${FACTS.join(', ')}`);
+      return { fact: v };
     case 'created':
     case 'updated':
     case 'moved':

@@ -12,6 +12,7 @@ import type { KindRow } from '../tracking/kinds.ts';
 import { attestedText, type Row } from '../tracking/read.ts';
 import { duePill, itemUrl, roadmapMount, WORK_VIEWS_CSS } from './work-views.ts';
 import { type DueFilter } from '../tracking/due.ts';
+import { FACT_TEXT, type Fact } from '../tracking/facts.ts';
 import { bulkBar, filterForm, pickBox, WORK_BULK_CSS, type WorkFilters } from './work-bulk.ts';
 import type { SavedQuery } from '../tracking/saved-query.ts';
 import { itemRow } from './inbox.ts';
@@ -35,6 +36,10 @@ export interface WorkTabModel {
   readonly due?: DueFilter | undefined;
   /** For a kind that reads due dates: how many of its items are overdue and due soon. */
   readonly dueCounts?: { readonly overdue: number; readonly soon: number };
+  /** The list narrowed to the items with a fact the hub works out (VAN-3071). */
+  readonly fact?: Fact | undefined;
+  /** How many of the kind's items have each fact its kind can have. */
+  readonly factCounts: Readonly<Partial<Record<Fact, number>>>;
   readonly look: WorkLook;
   /** Whether the reader writes the workspace, and so may put items in order. */
   readonly author: boolean;
@@ -59,12 +64,13 @@ const PILL: Record<Row['class'], string> = { 'not-started': '', 'in-progress': '
 
 export { itemUrl };
 
-export function tabHref(ws: AccessibleWorkspace, kind: string | undefined, state?: string, look?: WorkLook, due?: DueFilter, query?: string): string {
+export function tabHref(ws: AccessibleWorkspace, kind: string | undefined, state?: string, look?: WorkLook, due?: DueFilter, query?: string, fact?: Fact): string {
   const p = new URLSearchParams({ tab: 'work' });
   if (kind) p.set('kind', kind);
   if (query) p.set('query', query);
   if (state) p.set('state', state);
   if (due) p.set('due', due);
+  if (fact) p.set('fact', fact);
   // Always named: a roadmap kind opens on its roadmap, so a list must be asked for.
   if (look) p.set('look', look);
   return `/w/${encodeURIComponent(ws.slug)}?${p.toString()}`;
@@ -84,23 +90,25 @@ export function workTab(ws: AccessibleWorkspace, m: WorkTabModel): string {
   const door = cur && isRequest(cur.definition) ? `<p class="none-here">Anyone in the organization files a request at <a class="link" href="/request/${encodeURIComponent(cur.prefix)}">/request/${escapeHtml(cur.prefix)}</a>; send them that link.</p>` : '';
   if (!cur) return `<section aria-labelledby="t-head">${intro}<p class="none-here"><b>No kind of work here yet.</b> <a class="link" href="/w/${encodeURIComponent(ws.slug)}/flow/new">Make one from a template</a>, expedited or gated, or save a diagram with a <code>kind</code> block (<code>base: work-item</code> starts from the hub's own lifecycle).</p></section>`;
   // A chip keeps the query typed, so a state, a due date, or a look narrows it further.
-  const tabQ = (state?: string, look?: WorkLook, due?: DueFilter): string => tabHref(ws, cur.prefix, state, look, due, m.filters.query);
+  const tabQ = (state?: string, look?: WorkLook, due?: DueFilter, fact: Fact | null = m.fact ?? null): string => tabHref(ws, cur.prefix, state, look, due, m.filters.query, fact ?? undefined);
   const chip = (href: string, label: string, n: number | undefined, on: boolean): string => `<a class="chip" href="${escapeHtml(href)}"${on ? ' aria-pressed="true"' : ''}>${label}${n !== undefined ? `<span class="n">${n}</span>` : ''}</a>`;
   const kinds = kindChips(ws, m.kinds, cur.prefix);
   const all = Object.values(m.counts).reduce((s, x) => s + x, 0);
   const states = cur.definition.states.map((s) => chip(tabQ(m.state === s.id ? undefined : s.id, m.look, m.due), escapeHtml(s.text), m.counts[s.id] ?? 0, m.state === s.id));
   const dc = m.dueCounts;
   const dueBar = dc ? `<div class="reg-filters" role="group" aria-label="Filter by due date">${chip(tabQ(m.state, m.look, m.due === 'overdue' ? undefined : 'overdue'), 'Overdue', dc.overdue, m.due === 'overdue')}${chip(tabQ(m.state, m.look, m.due === 'soon' ? undefined : 'soon'), 'Due soon', dc.soon, m.due === 'soon')}</div>` : '';
+  const facts = Object.entries(m.factCounts) as [Fact, number][];
+  const factBar = facts.length ? `<div class="reg-filters" role="group" aria-label="Filter by what the hub works out">${facts.map(([f, n]) => chip(tabQ(m.state, m.look, m.due, m.fact === f ? null : f), FACT_TEXT[f], n, m.fact === f)).join('')}</div>` : '';
   const lookNames: Record<WorkLook, string> = { list: 'List', roadmap: 'Roadmap' };
   const lookBar = `<div class="reg-filters" role="group" aria-label="Show as">${(['list', 'roadmap'] as const).map((l) => chip(tabQ(m.state, l, m.due), lookNames[l], undefined, m.look === l)).join('')}</div>`;
-  const narrow = filterForm(ws, cur, m.filters, { state: m.state, look: m.look, due: m.due }, m.saved, m.error);
+  const narrow = filterForm(ws, cur, m.filters, { state: m.state, look: m.look, due: m.due, fact: m.fact }, m.saved, m.error);
   const flowLinks = `<div class="reg-filters" role="group" aria-label="Flow"><a class="chip" href="${escapeHtml(flowHref(ws.slug, cur.prefix))}">How ${escapeHtml(cur.prefix)} flows</a>${m.author ? `<a class="chip" href="/w/${encodeURIComponent(ws.slug)}/flow/new">New kind of work</a>` : ''}</div>`;
-  const bar = `<div class="reg-bar">${kinds}${flowLinks}<div class="reg-filters" role="group" aria-label="Filter by state">${chip(tabQ(undefined, m.look, m.due), 'All', all, !m.state)}${states.join('')}</div>${dueBar}${lookBar}</div>${narrow}${m.author ? bulkBar(cur) : ''}`;
+  const bar = `<div class="reg-bar">${kinds}${flowLinks}<div class="reg-filters" role="group" aria-label="Filter by state">${chip(tabQ(undefined, m.look, m.due), 'All', all, !m.state)}${states.join('')}</div>${dueBar}${factBar}${lookBar}</div>${narrow}${m.author ? bulkBar(cur) : ''}`;
   const stateText = new Map(cur.definition.states.map((s) => [s.id, s.text]));
   const more = m.total > m.rows.length ? `<p class="none-here">${m.total - m.rows.length} more; pick a state to narrow the list.</p>` : '';
-  if (!m.rows.length) return `<section aria-labelledby="t-head">${intro}${bar}<p class="none-here">${all ? (m.due ? `No item here is ${m.due === 'overdue' ? 'overdue' : 'due soon'}.` : m.filters.query ? 'No item you may see matches the query.' : 'No item is in this state.') : `<b>${escapeHtml(cur.prefix)} has no items yet.</b> Agents make one with <code>vantage_write</code> to <code>${escapeHtml(cur.prefix)}</code>.`}</p></section>`;
+  if (!m.rows.length) return `<section aria-labelledby="t-head">${intro}${bar}<p class="none-here">${all ? (m.fact ? `No item here is ${FACT_TEXT[m.fact].toLowerCase()}.` : m.due ? `No item here is ${m.due === 'overdue' ? 'overdue' : 'due soon'}.` : m.filters.query ? 'No item you may see matches the query.' : 'No item is in this state.') : `<b>${escapeHtml(cur.prefix)} has no items yet.</b> Agents make one with <code>vantage_write</code> to <code>${escapeHtml(cur.prefix)}</code>.`}</p></section>`;
   if (m.look === 'roadmap') {
-    const query = { ...(m.state ? { state: m.state } : {}), ...(m.due ? { due: m.due } : {}), ...(m.filters.query && !m.error ? { query: m.filters.query } : {}) };
+    const query = { ...(m.state ? { state: m.state } : {}), ...(m.due ? { due: m.due } : {}), ...(m.fact ? { fact: m.fact } : {}), ...(m.filters.query && !m.error ? { query: m.filters.query } : {}) };
     return `<section aria-labelledby="t-head">${intro}${door}${bar}${roadmapMount(ws, cur, m.roadmapLook, query, m.events, m.author)}</section>`;
   }
   const body = `<div class="rows">${m.rows.map((r) => rowLink(ws, r, stateText, m.author)).join('')}</div>`;

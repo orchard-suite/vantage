@@ -397,6 +397,7 @@ export const LifecycleStateSchema = z
     page: z.string().optional().describe('A Markdown page beside the document that says how to do the work in this state'),
     waits: z.boolean().optional().describe('Where an item waits for a person to answer a question asked on it; an agent asks by moving it here'),
     evidence: z.array(EvidenceEntrySchema).min(1).max(10).optional().describe('What puts an item here on its own (VAN-3059): any one entry that carries every commit naming the item. A state with evidence is a stage of the kind\'s delivery path'),
+    optional: z.boolean().optional().describe('In a binding lifecycle: a kind built on it may leave this state out, joining each proof move into it to the proof moves out of it'),
     description: z.string().optional(),
   })
   .strict();
@@ -419,6 +420,7 @@ export const LifecycleViewSchema = viewBase
   .extend({
     kind: z.literal('lifecycle'),
     direction: z.enum(['right', 'down']).optional(),
+    binding: z.boolean().optional().describe('A kind built on this one that draws its own lifecycle keeps every state but an optional one, each with its class, every gate, and every proof move; it may rename a state and add what keeps them'),
     states: z.array(LifecycleStateSchema).min(1).describe('Every state an item of the kind can be in; the first is where a new item starts'),
     moves: z.array(LifecycleMoveSchema).describe('Every move between states; the hub refuses any move not drawn here'),
   })
@@ -452,7 +454,7 @@ export const KindLabelSchema = z
   .strict();
 
 /** The kinds the hub ships, which a kind may build on. */
-export const BASE_KINDS = ['work-item', 'roadmap-item', 'milestone', 'proposal', 'risk', 'request', 'insight', 'delivery-expedited', 'delivery-gated'] as const;
+export const BASE_KINDS = ['agentic-work', 'work-item', 'roadmap-item', 'milestone', 'proposal', 'risk', 'request', 'insight', 'delivery-expedited', 'delivery-gated'] as const;
 export type BaseKind = (typeof BASE_KINDS)[number];
 
 export const KindSchema = z
@@ -460,14 +462,19 @@ export const KindSchema = z
     prefix: z.string().regex(/^[A-Z][A-Z0-9]{1,11}$/, 'a letter, then upper-case letters and digits, two to twelve long').describe('The key prefix: VAN makes VAN-1, VAN-2'),
     name: z.string().min(1).describe('The kind as people say it: Vantage work'),
     base: z
-      .union([z.enum(BASE_KINDS), z.string().regex(/^[A-Z][A-Z0-9]{1,11}$/, 'a shipped kind (work-item, roadmap-item, milestone, proposal, risk, request, insight, delivery-expedited, delivery-gated) or another kind\'s prefix')])
+      .union([z.enum(BASE_KINDS), z.string().regex(/^[A-Z][A-Z0-9]{1,11}$/, 'a shipped kind (agentic-work, work-item, roadmap-item, milestone, proposal, risk, request, insight, delivery-expedited, delivery-gated) or another kind\'s prefix')])
       .optional()
-      .describe("The kind to build on: a kind the hub ships (work-item, roadmap-item, milestone, proposal, risk, request, insight, or a delivery path: delivery-expedited, delivery-gated), or another kind's prefix in any workspace you can read, whose own chain of bases ends at a shipped kind. This kind takes its labels, roles, parts, and lifecycle, unless this file names its own lifecycle"),
+      .describe("The kind to build on: a kind the hub ships (agentic-work, the workflow for agentic engineering; work-item, roadmap-item, milestone, proposal, risk, request, insight, or a delivery path: delivery-expedited, delivery-gated), or another kind's prefix in any workspace you can read, whose own chain of bases ends at a shipped kind. This kind takes its labels, roles, parts, and lifecycle, unless this file names its own lifecycle"),
     owner: z.string().regex(/^[a-z][a-z0-9-]*$/).optional().describe('The system that keeps the content; absent when the hub does, and then an item has a Markdown body'),
     labels: z.array(KindLabelSchema).optional().describe('A few flat values the owner publishes; the hub shows, sorts, and filters them and never reads their meaning'),
     roles: z.record(z.string().regex(/^[a-z][a-z0-9-]*$/), z.array(z.string().min(1))).optional().describe('Roles a move may name, each to the people (by email) and teams (team:<name>) who hold it'),
     parts: z.array(z.string()).optional().describe('The prefixes of kinds whose items may be parts of one of these'),
     lifecycle: z.string().optional().describe('The id of the lifecycle view in this document that items of the kind follow'),
+    stale_days: z.number().int().min(1).max(365).optional().describe('An open item with no event for this many days is stale; the hub works it out and never stores it. Taken from the base unless named here'),
+    restate: z
+      .record(z.string().regex(/^[a-z][a-z0-9-]*$/), z.string().regex(/^[a-z][a-z0-9-]*$/))
+      .optional()
+      .describe('Moving onto another lifecycle: each old state the new lifecycle no longer draws, to the state its items take. The save moves every item in one transaction, each by a restated event, with its history kept'),
   })
   .strict();
 

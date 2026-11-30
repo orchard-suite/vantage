@@ -360,6 +360,8 @@ export function eventLine(c: Pick<Change, 'type' | 'data' | 'actor' | 'agent' | 
         return `changed ${[d.title !== undefined ? 'title' : '', d.labels ? `labels ${Object.keys(d.labels).join(', ')}` : '', d.revision !== undefined ? `revision ${d.revision}` : '', d.bodyId ? 'body' : ''].filter(Boolean).join(', ')}`;
       case 'moved':
         return `${d.question ? 'asked' : 'moved'} ${d.from} → ${d.to}${d.note ? `: ${d.note.split('\n')[0]!.slice(0, 160)}` : ''}`;
+      case 'restated':
+        return `restated ${d.from} → ${d.to}, as its kind moved onto another lifecycle`;
       case 'held':
         return 'held';
       case 'released':

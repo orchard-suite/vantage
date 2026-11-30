@@ -159,7 +159,12 @@ Make one in the program's workspace (a program with no workspace gets one
 first, `vantage_workspaces`): a document with a `kind` block, `base:
 roadmap-item`, a prefix that is the program's registry prefix plus `R`,
 and the label `size` (the base brings `horizon`, `promised`, `start`, and
-`end`). Add its work kind to `parts` when it has one. Add the new prefix
+`end`). Add its work kind to `parts` when it has one; a program with no work
+kind makes one on `base: agentic-work` (VAN-3071), with the program's
+registry prefix plus `W`, and names it as `work:` in `vantage.yaml`. A
+work kind already in use on `work-item` moves onto the base in one save
+with a `kind.restate` map from its old states (`guide#kinds-and-items`);
+that move is its owner's, never yours unasked. Add the new prefix
 to the `parts` of the kind above it, so the ladder holds both ways. Write
 `roadmap:` into the repository's `vantage.yaml`. A prefix never changes
 once it has items.
@@ -186,6 +191,9 @@ work, and open insights below, and names the read for each part.
   forecast's 85th percentile passes its date, with its critical path
   (`<KIND>#critical-path`);
 - items no proof has moved in a long time while `now`;
+- on the work kind below: its `#backlog` (approved, with no horizon and
+  no milestone), `#stale`, and `#blocked` items, each with the one
+  change that would move it;
 - open insights on the scope (`<insight kind>#open`), most severe first,
   and what each would change in the plan;
 - items with no decision where the level's rule needs one;

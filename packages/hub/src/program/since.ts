@@ -76,6 +76,7 @@ export async function sinceLine(ctx: AppContext, p: Principal, scope: string): P
 function said(d: EventData): string {
   switch (d.type) {
     case 'moved':
+    case 'restated':
       return `moved to ${d.to}`;
     case 'linked':
       return `linked ${d.rel}`;

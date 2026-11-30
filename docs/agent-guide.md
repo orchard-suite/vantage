@@ -1858,7 +1858,7 @@ title: Shop work
 kind:
   prefix: SW                  # keys are SW-1, SW-2; shares one namespace with registries
   name: Shop work
-  base: work-item             # a shipped kind, or another kind's prefix: its labels, roles, parts, and lifecycle
+  base: agentic-work          # a shipped kind, or another kind's prefix: its labels, roles, parts, and lifecycle
   labels:
     - { name: area, type: choice, choices: [api, web] }
     - { name: points, type: number }
@@ -1873,8 +1873,13 @@ views: []
   flat values the hub shows, sorts, and filters; a nested value or a
   document is never a label. A kind's labels and roles add to its base's;
   a label it names again takes the base label's place.
-- `base` is a kind the hub ships (`work-item`, `roadmap-item`,
-  `milestone`, `proposal`, `risk`, `request`, or `insight`), or another kind's prefix in any workspace you can read.
+- `base` is a kind the hub ships (`agentic-work`, `work-item`,
+  `roadmap-item`, `milestone`, `proposal`, `risk`, `request`, or
+  `insight`), or another kind's prefix in any workspace you can read.
+  Build a program's work kind on `agentic-work`, the workflow for
+  agentic engineering (VAN-3071): it builds on `work-item`, so it keeps
+  `due` and `size`, and adds `horizon`. `work-item` stays for the kinds
+  already on it.
   An estate keeps one kind for many teams this way, and each team adds
   what it needs: `base: SW` takes SW's labels, roles, parts, and
   lifecycle, unless the file draws its own lifecycle. A chain of bases
@@ -1908,6 +1913,15 @@ views: []
   kinds they hear on the Account page.
 - A kind with items keeps its prefix and every state an item is in. It
   lives in its document's workspace, and moves with it (`vantage_move`).
+- A kind in use moves onto another lifecycle in one save, with a state
+  map: `kind.restate: { open: triage, doing: building, review:
+  verifying, waiting: building, dropped: declined }`. Each item in a
+  state the new lifecycle no longer draws takes its mapped state, by one
+  `restated` event, so its history keeps everything before. The map
+  names only states the lifecycle no longer draws, each to one it does;
+  an item left with no state in the map refuses the save. A kind that
+  follows its base's lifecycle moves with its base's map. Leave the map
+  in the file; it is the record of what moved.
 
 ### Lifecycle: how a kind of item moves
 
@@ -1953,11 +1967,58 @@ views:
 - `people: true`: a person makes it themselves; an agent acting for them
   is refused.
 - `independent: true`: a review by someone other than the worker. Anyone
-  who held or claimed the item, and any agent acting for them, is refused.
-  The shipped work item's `approve` says it, and is the owner's or an
-  author's.
+  who held or claimed the item before it reached the state the move
+  leaves, and any agent acting for them, is refused. A checker who holds
+  or claims it there is not refused. The shipped work item's `approve`
+  says it, and is the owner's or an author's.
+
+#### The base for agentic work
+
+`agentic-work` (VAN-3071) is the lifecycle a program's work kind builds
+on:
+
+| State | Class | Who moves it on |
+|---|---|---|
+| `triage` | not started | the owner, or an agent delegated triage: accept, decline (note), duplicate (`link:duplicates`) |
+| `shaping` | not started | an agent drafts; the owner approves into `ready` (people only) |
+| `ready` | not started | an author starts it; back to `shaping` with a note |
+| `building` | in progress | its holder asks for a check (note), or sends it back to `shaping` |
+| `verifying` | in progress | an independent checker passes it (note), or fails it to `building` or `shaping` (note) |
+| `shipping` | in progress | proof: a release tag carries every commit |
+| `releasing` | in progress, optional | proof: a production deployment, or the release for a program with no deployments |
+| `done` | done | reached by proof; a new commit reopens it to `building` |
+| `declined`, `duplicate` | parked | the owner restores to `triage` (note) |
+
+```yaml
+title: Shop work
+kind:
+  prefix: SW
+  name: Shop work
+  base: agentic-work
+  stale_days: 7                # optional: the base says 14
+views: []
+```
+
+An agent never makes the move into `ready`: it is the owner's approval.
+The builder, and any agent acting for them, never passes the check. A
+kind that ships on its deploy and has no rollout leaves out `releasing`
+by drawing its own lifecycle with a proof move from `shipping` to
+`done`. The base has no state that waits for a person, so `ask` is
+refused on it: note the question on the item instead.
 - Two moves never join the same two states; a move is named by where it
-  goes. It draws as a flow: work reads from the first state, and done
+  goes.
+- `binding: true` on a lifecycle binds the kinds built on it. One that
+  draws its own lifecycle may leave out a state marked `optional: true`,
+  rename a state's text, narrow `who`, and add states and moves. It keeps
+  every other state with its class, every move of the base with its
+  `approval`, `people`, `independent`, and `proof`, and every move into a
+  state the base enters only through a gate carries that gate. A move out
+  of a state only proof moves on is a proof move. Leaving out an optional
+  state draws a proof move from each state before it to each after it.
+  The save of a kind that drops a gate is refused, naming what it dropped.
+- A kind's first state is its inbox when it is not started and leads on
+  to another state not started. A move out of it, short of starting the
+  work, is the `triage` act a standing delegation may list. It draws as a flow: work reads from the first state, and done
   states sit last.
 - Nothing runs because an item moved. A system that acts on a move reads
   the change feed.
@@ -1976,6 +2037,16 @@ views:
   `due soon`. The card has `due: 2026-11-30, overdue`; set the date in
   `labels.due`. The Work tab marks overdue cards and rows and filters by
   Overdue and Due soon.
+- The hub works out three facts and never stores them (VAN-3071):
+  `SW#backlog` (in a state not started that an approval leads to, such
+  as `ready`, with no horizon and no milestone), `SW#stale` (open with
+  no event for the kind's `stale_days`, for a kind that sets them), and
+  `SW#blocked` (open, with a waits-on link to an item not done or
+  parked, or a ticket not closed). The outline counts each. The query
+  names each as `is: blocked` (and `-is: stale`), `find` takes `fact`
+  (`GET /items?fact=blocked`, and the roadmap's `fact=`), and the Work
+  tab has a chip for each. Nobody sets them; move, label, or link
+  the item and the fact follows.
 - The Work tab narrows a kind with the item query (see Queries below),
   typed in its bar, and lists the saved queries as chips. A person who
   writes the workspace selects many cards and assigns, delegates, moves,
@@ -2087,6 +2158,7 @@ does not match. A comma names any of several: `state: doing,review`,
 | `parent` | an item's key, or `none` |
 | `link` | a relation (`waits-on`, `toward`, `decision`, `relates`, ...), with `=target` for one target: `link: waits-on=SW-12` |
 | `due` | `soon` or `overdue` |
+| `is` | a fact the hub works out (VAN-3071): `backlog`, `stale`, or `blocked` |
 | `created`, `updated`, `moved` | a day, `>=`, `>`, `<`, or `<=` a day, `2026-11-01..2026-11-30`, or `-7d` for the last seven days |
 | `forecast` | the 85% forecast, as a date clause; `none` for open work with no forecast |
 | `saved` | a saved query, read in place |
@@ -2354,7 +2426,13 @@ kind: { prefix: PAYR, name: Payments risks, base: risk }
 
 ### Roadmaps
 
-A roadmap is items of a kind built on the shipped roadmap item:
+A roadmap is items of a kind built on the shipped roadmap item. Its
+items are outcomes: they keep the horizons now, next, and later, and the
+states their proof moves. The work under them is a kind built on
+`agentic-work`, `part-of` the roadmap item it serves. Dated commitments
+are milestones; there are no sprints or cycles on the base. A work item
+that is approved but has no horizon and no milestone is in its kind's
+backlog (`SW#backlog`), worked out by the hub, never a horizon:
 
 ```yaml
 kind: { prefix: PLAN, name: Platform roadmap, base: roadmap-item, parts: [SW] }

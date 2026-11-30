@@ -15,8 +15,11 @@ import { workspaceRole } from '../authz.ts';
 import { randomId } from '../crypto.ts';
 import { badRequest } from '../http.ts';
 import type { Logger } from '../log.ts';
-import { isShipped, kindByPrefix, kindOf, prefixTaken, type KindDef, type KindRow } from './kinds.ts';
+import { classOf, isShipped, kindByPrefix, kindOf, prefixTaken, type KindDef, type KindRow } from './kinds.ts';
 import { renameKinds } from './roster.ts';
+import { membersOf, namedBy } from './gate.ts';
+import { append, HUB, lockFeed, stateById, type Actor } from './store.ts';
+import { actorOf } from './write.ts';
 
 export interface Registering {
   readonly orgId: string;
@@ -68,12 +71,34 @@ async function dependentsOf(tx: Db, orgId: string, prefix: string): Promise<(Kin
   );
 }
 
-/** Each state a kind's items are in that `def` no longer draws, as a line naming the items. */
-async function stranded(tx: Db, kind: Pick<KindRow, 'id' | 'prefix'>, def: KindDef): Promise<string[]> {
+/** Each state a kind's items are in that `def` no longer draws and its restate map does not move them out of, as a line naming the items. */
+async function stranded(tx: Db, kind: Pick<KindRow, 'id' | 'prefix'>, def: KindDef, restate: Readonly<Record<string, string>> = {}): Promise<string[]> {
   const rows = await tx.query<{ state: string; n: number; keys: string[] }>('select state, count(*)::int as n, (array_agg(key order by number))[1:$2] as keys from items where kind_id = $1 group by state order by state', [kind.id, NAMED_MAX]);
   return rows
-    .filter((r) => !def.states.some((s) => s.id === r.state))
+    .filter((r) => !def.states.some((s) => s.id === r.state) && restate[r.state] === undefined)
     .map((r) => `kind ${kind.prefix} has ${r.n} item(s) in state ${r.state} (${r.keys.join(', ')}${Number(r.n) > r.keys.length ? `, and ${Number(r.n) - r.keys.length} more` : ''}), which its lifecycle would no longer draw`);
+}
+
+/**
+ * Moves a kind's items out of the states its lifecycle no longer draws,
+ * each to the state its restate map names (VAN-3071), in the save's
+ * transaction: one restated event per item, so its history keeps every
+ * event before and says why it stands where it does. No gate is passed;
+ * the save of the kind is the act, made by whoever saved it.
+ */
+async function restateItems(tx: Db, orgId: string, kind: Pick<KindRow, 'id'>, def: KindDef, restate: Readonly<Record<string, string>>, actor: Actor, versionId: string): Promise<void> {
+  const from = Object.keys(restate).filter((st) => !def.states.some((s) => s.id === st));
+  if (!from.length) return;
+  const ids = await tx.query<{ id: string }>('select id from items where kind_id = $1 and state = any($2::text[]) order by number', [kind.id, from]);
+  if (!ids.length) return;
+  await lockFeed(tx, orgId);
+  const members = await membersOf(tx, orgId, def);
+  for (const { id } of ids) {
+    const s = await stateById(tx, id, true);
+    const to = s ? restate[s.state] : undefined;
+    if (!s || !to) continue;
+    await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'restated', from: s.state, to, class: classOf(def, to)!, version: versionId }, actor, key: undefined, answer: `${s.key} restated ${s.state} → ${to}`, named: (x) => namedBy(def, x, members) });
+  }
 }
 
 /**
@@ -82,7 +107,7 @@ async function stranded(tx: Db, kind: Pick<KindRow, 'id' | 'prefix'>, def: KindD
  * gathered into `problems`; the caller refuses the save when there is any,
  * which rolls these writes back with it.
  */
-async function relayDependents(tx: Db, orgId: string, base: Pick<KindRow, 'prefix' | 'definition'>, problems: string[], depth = 0): Promise<void> {
+async function relayDependents(tx: Db, orgId: string, base: Pick<KindRow, 'prefix' | 'definition'>, problems: string[], actor: Actor, versionId: string, depth = 0): Promise<void> {
   if (depth >= CHAIN_MAX) return;
   for (const d of await dependentsOf(tx, orgId, base.prefix)) {
     let def: KindDef;
@@ -95,11 +120,15 @@ async function relayDependents(tx: Db, orgId: string, base: Pick<KindRow, 'prefi
       problems.push(`kind ${d.prefix}: ${(err as Error).message}`);
       continue;
     }
-    problems.push(...(await stranded(tx, d, def)));
+    // A kind that follows its base's lifecycle moves with the base's restate map.
+    const follows = !(d.definition.drawnIn.shipped === undefined && d.definition.drawnIn.kind === undefined);
+    const restate = def.restate ?? (follows ? (base.definition.restate ?? {}) : {});
+    problems.push(...(await stranded(tx, d, def, restate)));
+    if (!problems.length) await restateItems(tx, orgId, d, def, restate, actor, versionId);
     if (canonical(def) === canonical(d.definition)) continue;
     await tx.query('update item_kinds set definition = $2, updated_at = now() where id = $1', [d.id, JSON.stringify(def)]);
     if (JSON.stringify(d.definition.roles) !== JSON.stringify(def.roles) || JSON.stringify(d.definition.moves) !== JSON.stringify(def.moves)) await renameKinds(tx, orgId, [d.id]);
-    await relayDependents(tx, orgId, { prefix: d.prefix, definition: def }, problems, depth + 1);
+    await relayDependents(tx, orgId, { prefix: d.prefix, definition: def }, problems, actor, versionId, depth + 1);
   }
 }
 
@@ -130,14 +159,16 @@ export async function registerKind(tx: Db, input: Registering): Promise<KindRow 
   const taken = await prefixTaken(tx, input.orgId, def.prefix, { kindDocument: input.documentId });
   if (taken) throw badRequest(`the prefix ${def.prefix} is taken in this organization by ${taken === 'registry' ? 'a decision registry' : 'another kind'}; prefixes, registries, and workspace names share one namespace, so pick another`);
   for (const r of counted) {
-    if (!def.states.some((s) => s.id === r.state)) throw badRequest(`${r.n} item(s) of kind ${def.prefix} are in state ${r.state}, which the lifecycle no longer draws; keep the state, or move them out first`);
+    if (!def.states.some((s) => s.id === r.state) && def.restate?.[r.state] === undefined) throw badRequest(`${r.n} item(s) of kind ${def.prefix} are in state ${r.state}, which the lifecycle no longer draws; keep the state, move them out first, or name the state each takes under kind.restate (${r.state}: <state>)`);
   }
+  const actor = input.writer ? actorOf(input.writer) : HUB;
   if (existing) {
     await tx.query('update item_kinds set prefix = $2, name = $3, definition = $4, version_id = $5, workspace_id = $6, updated_at = now() where id = $1', [existing.id, def.prefix, def.name, JSON.stringify(def), input.versionId, input.workspaceId]);
     // A changed roster or lifecycle names the kind's items again, so who sees them follows the file.
     if (items && (JSON.stringify(existing.definition.roles) !== JSON.stringify(def.roles) || JSON.stringify(existing.definition.moves) !== JSON.stringify(def.moves))) await renameKinds(tx, input.orgId, [existing.id]);
+    await restateItems(tx, input.orgId, existing, def, def.restate ?? {}, actor, input.versionId);
     const problems: string[] = [];
-    await relayDependents(tx, input.orgId, { prefix: def.prefix, definition: def }, problems);
+    await relayDependents(tx, input.orgId, { prefix: def.prefix, definition: def }, problems, actor, input.versionId);
     if (problems.length) throw badRequest(`nothing was saved: this change to kind ${def.prefix} would strand what builds on it. ${problems.join('; ')}. Keep what they rely on, or change those kinds first`, { kinds: [...new Set(problems.map((x) => /^kind (\S+?):?\s/.exec(x)?.[1] ?? ''))].filter(Boolean) });
     return { ...existing, prefix: def.prefix, name: def.name, definition: def, version_id: input.versionId, workspace_id: input.workspaceId };
   }

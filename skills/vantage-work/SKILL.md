@@ -71,6 +71,33 @@ tracked before its first change, not after it lands.
    commit, the hub links it to the item as proof, so a commit a person
    lands counts as well as yours.
 
+## On the agentic base
+
+A work kind built on `agentic-work` (VAN-3071) moves Triage, Shaping,
+Ready, Building, Verifying, Shipping, Releasing, Done
+(`guide#the-base-for-agentic-work`). Its card names the moves open to
+you; these are the ones that differ:
+
+- **Triage and Shaping are planning.** Accept, decline, or mark a
+  duplicate only for the owner, or under a delegation that lists
+  `triage`. In Shaping, draft the requirements and the design in the
+  item's body and stop: the move into Ready is the owner's approval, and
+  an agent is always refused it.
+- **Build only from Ready.** Start it (`"move": "building"`) and claim
+  it. Finish with `"move": "verifying"` and a note saying what to check.
+- **Never pass your own work.** The move out of Verifying is for a
+  checker who did not hold it before, and no agent acting for the
+  builder's person. As the checker, claim the item at Verifying, check
+  it, and pass it to Shipping with a note, or fail it to Building, or to
+  Shaping when the design was wrong, with what failed.
+- **Shipping, Releasing, and Done move by proof.** Land, and the hub
+  moves the item on the release and the deploy. Never type those moves.
+- **There is no waiting state.** `ask` is refused on the base; put the
+  question in a note and name the owner (`@ada@example.com`). An item
+  that waits on another links `waits-on`, and the hub shows it blocked.
+- Backlog, stale, and blocked are facts the hub works out:
+  `vantage_outline SW#blocked` lists them. Nobody sets one.
+
 ## While you work
 
 - Change the item's body, title, or labels with `vantage_patch`; never

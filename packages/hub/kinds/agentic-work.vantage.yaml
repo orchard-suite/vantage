@@ -1,0 +1,62 @@
+vantage: 1
+title: Agentic work
+description: The base work kind the hub ships for agentic engineering (VAN-3071). Triage, shaping, ready on the owner's approval, building, an independent check, shipping and releasing on proof, done on proof. A workspace builds on it with a kind block of its own (prefix, name, base agentic-work). Its lifecycle is binding, so a kind built on it may leave out releasing and rename a state, and keeps the classes, the gates, and the proof moves.
+kind:
+  prefix: AWORK
+  name: Agentic work
+  base: work-item
+  labels:
+    - { name: horizon, type: choice, title: Horizon, choices: [now, next, later] }
+  stale_days: 14
+  lifecycle: lifecycle
+views:
+  - id: lifecycle
+    kind: lifecycle
+    title: How agentic work moves
+    question: Who moves agentic work from an idea to production, and what does each move need?
+    direction: right
+    binding: true
+    states:
+      - { id: triage, text: Triage, class: not-started, description: 'Filed, not yet vetted. The owner, or an agent the owner delegated triage to, accepts it, declines it, or marks it a duplicate' }
+      - { id: shaping, text: Shaping, class: not-started, description: 'The planning work: requirements, design, and its fit with the roadmap; it may change other items. An agent drafts, and the owner reviews' }
+      - { id: ready, text: Ready, class: not-started, description: "Vetted and approved to build as written. Only the owner's own approval brings it here" }
+      - { id: building, text: Building, class: in-progress, description: 'Built by its holder: an agent under the owner''s delegation, or a person. The owner stays accountable' }
+      - { id: verifying, text: Verifying, class: in-progress, description: 'An independent check. Its holder is the checker; nobody who held it before, and no agent acting for them, passes it' }
+      - id: shipping
+        text: Shipping
+        class: in-progress
+        description: Passed its check, landing, versioned, and deploying. Only proof moves it on
+      - id: releasing
+        text: Releasing
+        class: in-progress
+        optional: true
+        description: A release carries every commit and is rolling out, not yet live. A kind built on this one may leave it out
+        evidence:
+          - { release: 'v*' }
+      - id: done
+        text: Done
+        class: done
+        description: Live in production, with its proof
+        evidence:
+          - { deployment: production }
+          - { release: 'v*', undeployed: true }
+      - { id: declined, text: Declined, class: parked }
+      - { id: duplicate, text: Duplicate, class: parked }
+    moves:
+      - { from: triage, to: shaping, label: accept, who: [owner] }
+      - { from: triage, to: declined, label: decline, who: [owner], needs: [note] }
+      - { from: triage, to: duplicate, label: duplicate, who: [owner], needs: ['link:duplicates'] }
+      - { from: shaping, to: ready, label: approve, who: [owner], approval: true, self_approve: true, people: true }
+      - { from: shaping, to: declined, label: decline, who: [owner], needs: [note] }
+      - { from: ready, to: shaping, label: reshape, who: [owner, author], needs: [note] }
+      - { from: ready, to: building, label: start, who: [author] }
+      - { from: building, to: verifying, label: ask for a check, who: [holder], needs: [note] }
+      - { from: building, to: shaping, label: reshape, who: [holder, owner], needs: [note] }
+      - { from: verifying, to: shipping, label: pass, who: [author, owner], independent: true, needs: [note] }
+      - { from: verifying, to: building, label: fail, who: [author, owner], needs: [note] }
+      - { from: verifying, to: shaping, label: fail the design, who: [author, owner], needs: [note] }
+      - { from: shipping, to: releasing, label: released, who: [proof] }
+      - { from: releasing, to: done, label: live, who: [proof] }
+      - { from: done, to: building, label: proof reopens, who: [proof] }
+      - { from: declined, to: triage, label: restore, who: [owner], needs: [note] }
+      - { from: duplicate, to: triage, label: restore, who: [owner], needs: [note] }

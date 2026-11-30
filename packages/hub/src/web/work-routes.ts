@@ -30,6 +30,7 @@ import { classOf, kindByPrefix, type KindRow } from '../tracking/kinds.ts';
 import { isRequest } from '../tracking/risk.ts';
 import { requestBody, REQUEST_SCRIPT } from './request-page.ts';
 import { DUE_FILTERS, readsDue, type DueFilter } from '../tracking/due.ts';
+import { factsOf, isFact } from '../tracking/facts.ts';
 import { mine } from '../tracking/mine.ts';
 import { personNotifications } from '../notify/notify.ts';
 import { mineBody } from './mine-page.ts';
@@ -51,7 +52,7 @@ import { statusBody } from './status-page.ts';
 import { RULE_SCRIPT } from './decisions-page.ts';
 
 export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonly KindRow[], q: Record<string, string>, workspace: string): Promise<WorkTabModel> {
-  const none: WorkTabModel = { kinds, counts: {}, rows: [], total: 0, look: 'list', roadmapLook: 'lanes', author: false, filters: {}, saved: [] };
+  const none: WorkTabModel = { kinds, counts: {}, rows: [], total: 0, factCounts: {}, look: 'list', roadmapLook: 'lanes', author: false, filters: {}, saved: [] };
   if (!kinds.length) return none;
   // With no kind picked the tab opens on the workspace's own roadmap: every kind, the top items with their parts (VAN-3068).
   if (!q['kind']) return allModel(ctx, p, kinds, q, workspace, none);
@@ -63,7 +64,10 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const counts = (await find(ctx, p, { kinds: [current.prefix], countBy: 'state' })).counts ?? {};
   // The query narrows the list as it does for an agent (VAN-3042); one it refuses shows its refusal and narrows nothing.
   const filters = filtersOf(q);
-  const within = { kinds: [current.prefix], ...(state ? { state } : {}), ...(due ? { due } : {}) };
+  // The facts the hub works out (VAN-3071) narrow it the same way, each chip with its count.
+  const facts = factsOf(current.definition);
+  const fact = q['fact'] && isFact(q['fact']) && facts.includes(q['fact']) ? q['fact'] : undefined;
+  const within = { kinds: [current.prefix], ...(state ? { state } : {}), ...(due ? { due } : {}), ...(fact ? { fact } : {}) };
   let error: string | undefined;
   const page = filters.query
     ? await runQuery(ctx, p, filters.query, { within, limit: 100 }).catch(async (err: unknown) => {
@@ -72,6 +76,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
       })
     : await find(ctx, p, { ...within, limit: 100 });
   const saved = (await listSaved(ctx, p, 20)).queries;
+  const factCounts = Object.fromEntries(await Promise.all(facts.map(async (f) => [f, (await find(ctx, p, { kinds: [current.prefix], fact: f, limit: 1 })).total] as const)));
   const dueCounts = dated ? { overdue: (await find(ctx, p, { kinds: [current.prefix], due: 'overdue', limit: 1 })).total, soon: (await find(ctx, p, { kinds: [current.prefix], due: 'soon', limit: 1 })).total } : undefined;
   // The roadmap's own looks, and the board and timeline it replaced, open the roadmap on that look; a link made before keeps working.
   const asked = q['look'] ?? '';
@@ -79,7 +84,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const look: WorkLook = asked === 'list' ? 'list' : asked === 'roadmap' || named ? 'roadmap' : defaultLook(current);
   const author = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === current.workspace_id)?.role === 'author';
   const events = await eventsOf(ctx, current);
-  return { kinds, current, counts, rows: page.rows, total: page.total, state, due, ...(dueCounts ? { dueCounts } : {}), look, roadmapLook: named ?? 'lanes', ...(events ? { events } : {}), author, filters, saved, ...(error ? { error } : {}) };
+  return { kinds, current, counts, rows: page.rows, total: page.total, state, due, ...(dueCounts ? { dueCounts } : {}), fact, factCounts, look, roadmapLook: named ?? 'lanes', ...(events ? { events } : {}), author, filters, saved, ...(error ? { error } : {}) };
 }
 
 /** Each kind the workspace defines, as its Settings tab lists it: its flow, the file that keeps it, and its count. */

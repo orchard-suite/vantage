@@ -116,11 +116,24 @@ function holds(who: string, item: ItemState, caller: Caller, members: Members): 
   return !!m && (m.users.has(caller.userId) || caller.teamIds.some((t) => m.teams.has(t)));
 }
 
+/**
+ * Whether the caller worked the item before the review a move leaves
+ * (VAN-3071): they held or claimed it in any other state. A checker who
+ * takes the item at the review, and holds it while they check, did not
+ * work it; one whose first hold came before the item kept where it was
+ * taken counts as having worked it.
+ */
+export function workedBefore(item: Pick<ItemState, 'workedBy' | 'workedIn'>, userId: string, review: string): boolean {
+  if (!item.workedBy.includes(userId)) return false;
+  const at = item.workedIn[userId];
+  return at === undefined || at !== review;
+}
+
 /** Whether the caller may make this move on this item, need aside. */
 export function mayMake(move: LifecycleMove, item: ItemState, caller: Caller, members: Members): boolean {
   if (approvalBar(move, item, caller)) return false;
   if (move.people && caller.agent) return false;
-  if (move.independent && item.workedBy.includes(caller.userId)) return false;
+  if (move.independent && workedBefore(item, caller.userId, move.from)) return false;
   return (move.who ?? ['author']).some((w) => holds(w, item, caller, members));
 }
 
@@ -154,7 +167,7 @@ export function checkMove(def: KindDef, item: ItemState, to: string, caller: Cal
   if (!move) return refuse(`the lifecycle draws no move from ${item.state} to ${to}`);
   const bar = approvalBar(move, item, caller);
   if (bar) return refuse(`${move.label ?? 'this move'} is an approval, and ${bar}`);
-  if (move.independent && item.workedBy.includes(caller.userId)) return refuse(`${move.label ?? 'this move'} is a review by someone other than the worker, and you or an agent acting for you worked ${item.key}`);
+  if (move.independent && workedBefore(item, caller.userId, move.from)) return refuse(`${move.label ?? 'this move'} is a review by someone other than the worker, and you or an agent acting for you worked ${item.key}`);
   if (move.people && caller.agent) return refuse(`${move.label ?? 'this move'} is for people only; an agent never makes it, so ask your person to make it themselves`);
   if (!mayMake(move, item, caller, members)) return refuse(`${move.label ?? `the move to ${to}`} is for ${(move.who ?? ['author']).join(' or ')}`);
   for (const n of move.needs ?? []) {
@@ -222,6 +235,16 @@ function kindAct(def: KindDef): Act | undefined {
 }
 
 /**
+ * Whether a state is the kind's inbox (VAN-3071): the start state, not
+ * started, with a move on to another state that is not started yet, so
+ * what arrives there is sorted before anyone plans or builds it.
+ */
+export function isInbox(def: KindDef, state: string): boolean {
+  const start = def.states[0];
+  return start?.id === state && start.class === 'not-started' && def.moves.some((m) => m.from === state && classOf(def, m.to) === 'not-started');
+}
+
+/**
  * The acts one event is. `splits` says the same write makes the new item a
  * part of another, so filing it is a split. A move the lifecycle keeps for
  * people, or an approval, is always for people.
@@ -243,6 +266,8 @@ export function actsOf(def: KindDef, before: ItemState | undefined, d: EventData
       const move = def.moves.find((m) => m.from === d.from && m.to === d.to);
       if (move?.people || move?.approval) return ['people'];
       if (stateOf(def, d.to)?.waits) return ['ask'];
+      // Sorting what arrived in an inbox, short of starting it, is triage (VAN-3071).
+      if (!own && isInbox(def, d.from) && d.class !== 'in-progress' && d.class !== 'done') return ['triage'];
       // Accepting a request makes it work in a roadmap, which is filing.
       if (own === 'triage' && d.class === 'done') return ['file'];
       if (own) return [own];
