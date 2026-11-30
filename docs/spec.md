@@ -1235,6 +1235,18 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the person. A second run is refused while a claim lives, even for the
   same person. A move that says `people: true` is refused to an agent
   (VAN-2009).
+- **Many writers.** A rewrite of a record, an item, a page, or a document
+  that exists merges from the version its writer read: the version a
+  write names, or the one the run last read whole. Only what the writer
+  changed lands, by field, label, and line; where both sides changed one
+  place nothing saves and the conflict comes back. A rewrite with neither
+  is refused, and a document save over the API names `expectedVersion`.
+  Any record, page, document, view, or item can be leased by a run for
+  20 minutes, renewed by any call it makes on the thing; an item's lease
+  is its claim. Reads, outlines, and the viewer show who holds it and
+  since when, and a lease never blocks a write. A note or question on a
+  thing goes on the broker naming its leaseholder and owner, and each
+  person named is told through Dispatch (VAN-3066).
 - **Owners.** An item has one owner, a person or a team, who answers for
   it; assigning sets it, as an event. The owner delegates it to agents:
   any agent acting for the owner, or one named agent, also an event, and

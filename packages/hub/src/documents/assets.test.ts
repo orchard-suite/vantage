@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { unzipSync } from 'fflate';
 import { renderPng } from '@vantage/render';
-import { testApp, type TestApp } from '../testing.ts';
+import { testApp, type TestApp, headVersionOf } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 import { runGc } from '../worker/gc.ts';
 import { JobLog } from '../worker/jobs.ts';
@@ -64,9 +64,9 @@ describe('document files', () => {
   test('files stay across saves that do not send them, and go when the YAML stops naming them', async () => {
     const s = await setup();
     const before = await head(s);
-    const same = await s.t.json(`/api/v1/workspaces/${s.ws}/documents/${s.doc}`, { method: 'PUT', headers: s.headers, body: JSON.stringify({ yaml: yaml({ shot: true }) }) });
+    const same = await s.t.json(`/api/v1/workspaces/${s.ws}/documents/${s.doc}`, { method: 'PUT', headers: s.headers, body: JSON.stringify({ yaml: yaml({ shot: true }), expectedVersion: await headVersionOf(s.t, s.ws, s.doc) }) });
     expect(same.body['status']).toBe('unchanged');
-    const dropped = await s.t.json(`/api/v1/workspaces/${s.ws}/documents/${s.doc}`, { method: 'PUT', headers: s.headers, body: JSON.stringify({ yaml: yaml({ shot: false }) }) });
+    const dropped = await s.t.json(`/api/v1/workspaces/${s.ws}/documents/${s.doc}`, { method: 'PUT', headers: s.headers, body: JSON.stringify({ yaml: yaml({ shot: false }), expectedVersion: await headVersionOf(s.t, s.ws, s.doc) }) });
     expect(dropped.body['status']).toBe('saved');
     const after = await head(s);
     expect(after.attachments.map((a) => a.path)).toEqual(['logo.svg']);
@@ -76,7 +76,7 @@ describe('document files', () => {
   test('a path outside the document or a file that is not a picture is refused', async () => {
     const s = await setup();
     for (const path of ['../escape.png', '/abs.png', 'notes.txt']) {
-      const r = await s.t.json(`/api/v1/workspaces/${s.ws}/documents/${s.doc}`, { method: 'PUT', headers: s.headers, body: JSON.stringify({ yaml: yaml({ shot: true }), assets: { [path]: b64(PNG) } }) });
+      const r = await s.t.json(`/api/v1/workspaces/${s.ws}/documents/${s.doc}`, { method: 'PUT', headers: s.headers, body: JSON.stringify({ yaml: yaml({ shot: true }), expectedVersion: await headVersionOf(s.t, s.ws, s.doc), assets: { [path]: b64(PNG) } }) });
       expect(r.status).toBe(400);
     }
   });
@@ -85,7 +85,7 @@ describe('document files', () => {
     const s = await setup({ RETENTION_VERSIONS: '1' });
     const shot = (await head(s)).attachments.find((a) => a.path === 'shots/screen.png')!;
     const logo = (await head(s)).attachments.find((a) => a.path === 'logo.svg')!;
-    await s.t.json(`/api/v1/workspaces/${s.ws}/documents/${s.doc}`, { method: 'PUT', headers: s.headers, body: JSON.stringify({ yaml: yaml({ shot: false }) }) });
+    await s.t.json(`/api/v1/workspaces/${s.ws}/documents/${s.doc}`, { method: 'PUT', headers: s.headers, body: JSON.stringify({ yaml: yaml({ shot: false }), expectedVersion: await headVersionOf(s.t, s.ws, s.doc) }) });
     const gc = await runGc(s.t.ctx, 'default', new JobLog());
     expect(gc.versionsRemoved).toBe(1);
     expect(await s.t.ctx.blob.get(assetKey('default', shot.hash))).toBeUndefined();
@@ -118,7 +118,7 @@ describe('workspace icons', () => {
     // A render's second pass leaves its first pass's files to a delayed drop-files job.
     const queued = await s.t.ctx.db.query<{ kind: string }>("select kind from jobs where state = 'queued' and kind <> 'drop-files'");
     expect(queued.map((j) => j.kind)).toEqual(['overlay']);
-    const saved = await s.t.json(`/api/v1/workspaces/${s.ws}/documents/${s.doc}`, { method: 'PUT', headers: s.headers, body: JSON.stringify({ yaml: yaml({ shot: true, icon: 'acme/mark' }) }) });
+    const saved = await s.t.json(`/api/v1/workspaces/${s.ws}/documents/${s.doc}`, { method: 'PUT', headers: s.headers, body: JSON.stringify({ yaml: yaml({ shot: true, icon: 'acme/mark' }), expectedVersion: await headVersionOf(s.t, s.ws, s.doc) }) });
     expect(saved.body['status']).toBe('saved');
     expect(await svgOf(s)).toContain('<symbol id="i-acme-mark"');
     const list = await s.t.json(`/api/v1/workspaces/${s.ws}/icons`, { headers: s.headers });

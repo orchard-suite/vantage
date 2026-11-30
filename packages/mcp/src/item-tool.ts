@@ -104,3 +104,15 @@ export const QUEUE = {
   description: 'What you may pick up: items their owner delegated to agents acting for your person or to you, and items a role you hold waits on; not done, not waiting for a person, and not claimed by another run, oldest first, each with what to read first (addresses and sizes) and the last handoff note. Then claim one with vantage_item.',
   shape: { kinds: z.array(z.string()).optional().describe('Kind prefixes to look in; every kind you may work when left out'), limit: z.number().int().min(1).max(20).optional() },
 };
+
+export const LEASE = {
+  name: 'vantage_lease',
+  description:
+    'Lease any thing while you work on it: a record, a page, a document, a view (workspace/document#views.<id>), or an item (its lease is its claim). Reads, lists, and the viewer show who holds it and since when; it never blocks a write, any call you make on the thing renews it, and it lapses when your run stops calling. release lets it go. note, with ask for a question, leaves a word on the thing for whoever leases it and its owner, wherever they run. Lease before a long edit.',
+  shape: {
+    address: z.string().min(1).describe('The thing: SHOP-2001, workspace/document, workspace/document/pages/x.md, workspace/document#views.context, or VAN-12'),
+    release: z.boolean().optional().describe('true lets your lease go'),
+    note: z.string().max(4000).optional().describe('A word for whoever leases it and its owner'),
+    ask: z.boolean().optional().describe('With note: it is a question'),
+  },
+};

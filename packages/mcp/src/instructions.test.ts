@@ -9,5 +9,9 @@ describe('the connect instructions', () => {
     expect(agentInstructions({ laptop: true }).length).toBeLessThanOrEqual(BUDGET.standing.instructions);
     expect(agentInstructions()).toContain('name a thing only as [KEY](url) or [Name](url)');
     expect(agentInstructions()).toContain('never a bare key');
+    // VAN-3066: no blind rewrites, leases, and one worktree per session, for every agent.
+    expect(agentInstructions()).toContain('merges from the version you last read whole');
+    expect(agentInstructions()).toContain('vantage_lease');
+    expect(agentInstructions()).toContain("Edit code only in your own session's worktree and land from it");
   });
 });

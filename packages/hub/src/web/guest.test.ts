@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { testApp, SAMPLE_YAML, withReader } from '../testing.ts';
+import { testApp, SAMPLE_YAML, withReader, headVersionOf } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 import { GUEST_LIMIT } from './pages.ts';
 
@@ -45,7 +45,7 @@ describe('viewer, guest links, embed, live', () => {
     const reader = events.body!.getReader();
     const dec = new TextDecoder();
     expect(dec.decode((await reader.read()).value)).toBe(': connected\n\nretry: 1000\n\n');
-    await t.json(`/api/v1/workspaces/${ws.slug}/documents/sample`, { method: 'PUT', headers: me.headers, body: JSON.stringify({ yaml: SAMPLE_YAML.replace('Sample', 'Live') }) });
+    await t.json(`/api/v1/workspaces/${ws.slug}/documents/sample`, { method: 'PUT', headers: me.headers, body: JSON.stringify({ yaml: SAMPLE_YAML.replace('Sample', 'Live'), expectedVersion: await headVersionOf(t, ws.slug, 'sample') }) });
     await createWorker(t.ctx).drain();
     // The save is heard as it commits, then the render when it is stored.
     const heard: Record<string, unknown>[] = [];

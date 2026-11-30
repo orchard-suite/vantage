@@ -14,7 +14,7 @@ export const GROUPS: Readonly<Record<string, { readonly about: string; readonly 
   review: { about: 'comments, mentions, reactions, voice walkthroughs', tools: ['vantage_comments', 'vantage_comment', 'vantage_resolve_comment', 'vantage_people', 'vantage_mentions', 'vantage_reactions', 'vantage_recordings'] },
   records: { about: 'registries, supersede, move, discard, imports, publish editions', tools: ['vantage_registries', 'vantage_decision_supersede', 'vantage_decision_move', 'vantage_decision_discard', 'vantage_decision_import', 'vantage_decision_next', 'vantage_standard_publish', 'vantage_exceptions_import'] },
   live: { about: 'connectors, drift, publications', tools: ['vantage_connectors', 'vantage_sources', 'vantage_connector_save', 'vantage_connector_run', 'vantage_drift', 'vantage_publications', 'vantage_publish'] },
-  work: { about: 'tracked items: the queue, claims, moves, questions, finishing a run; bring work in from a tracker', tools: ['vantage_queue', 'vantage_item', 'vantage_work_import'] },
+  work: { about: 'tracked items: queue, claims, moves, questions, runs, tracker imports; leases and notes on any thing', tools: ['vantage_queue', 'vantage_item', 'vantage_lease', 'vantage_work_import'] },
 };
 
 export function groupOf(tool: string): string | undefined {

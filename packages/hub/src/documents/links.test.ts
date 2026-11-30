@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { testApp, withReader } from '../testing.ts';
+import { testApp, withReader, headVersionOf } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 import { outline } from '../text/outline.ts';
 import { parseAddress } from '../text/address.ts';
@@ -84,7 +84,7 @@ describe('references across a workspace (VAN-3040)', () => {
     const guide = await create({ yaml: GUIDE, pages: { 'pages/guide.md': PAGE } });
     expect(guide.status).toBe(201);
     await worker.drain();
-    const save = (yaml: string) => t.json(`/api/v1/workspaces/${slug}/documents/map`, { method: 'PUT', headers: me.headers, body: JSON.stringify({ yaml }) });
+    const save = async (yaml: string) => t.json(`/api/v1/workspaces/${slug}/documents/map`, { method: 'PUT', headers: me.headers, body: JSON.stringify({ yaml, expectedVersion: await headVersionOf(t, slug, 'map') }) });
     // A rename reaches the page at its next draw.
     expect((await save(MAP('Service Catalog'))).status).toBe(200);
     const queued = await t.ctx.db.query<{ document_id: string }>("select payload->>'documentId' as document_id from jobs where state = 'queued'");

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { testApp, testContext, SAMPLE_YAML } from '../testing.ts';
+import { testApp, testContext, SAMPLE_YAML, headVersionOf } from '../testing.ts';
 import { createHubApp } from './app.ts';
 import { sealSession } from '../auth/session.ts';
 import pkg from '../../../../package.json';
@@ -102,7 +102,7 @@ describe('auth and grants', () => {
 
     const team = (await t.ctx.db.query<{ id: string }>("select id from teams where external_group = 'platform'"))[0]!;
     await t.json(`/api/v1/workspaces/${ws.slug}/grants`, { method: 'POST', headers: owner.headers, body: JSON.stringify({ role: 'author', subjectKind: 'team', subjectId: team.id }) });
-    expect((await t.json(path, { method: 'PUT', headers: teammate.headers, body: JSON.stringify({ yaml: SAMPLE_YAML.replace('Sample', 'Team edit') }) })).status).toBe(200);
+    expect((await t.json(path, { method: 'PUT', headers: teammate.headers, body: JSON.stringify({ yaml: SAMPLE_YAML.replace('Sample', 'Team edit'), expectedVersion: await headVersionOf(t, ws.slug, 'sample') }) })).status).toBe(200);
     expect((await t.json(path, { headers: stranger.headers })).status).toBe(404);
 
     await t.json(`/api/v1/workspaces/${ws.slug}/grants`, { method: 'POST', headers: owner.headers, body: JSON.stringify({ role: 'viewer', subjectKind: 'org', subjectId: 'default' }) });

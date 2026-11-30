@@ -72,6 +72,13 @@ tracked before its first change, not after it lands.
 - Change the item's body, title, or labels with `vantage_patch`; never
   write the whole item to change a line. On a laptop, `vantage_checkout`
   of the kind's prefix gives you its items as files under `work/<KIND>/`.
+- Before a long edit of a record, a page, or a document the item needs,
+  lease it: `vantage_lease {"address": "SHOP-2001"}`. A lease tells others
+  who works on it and never blocks them; a write that names someone
+  else's lease means tell them on it (`"note"`). A whole rewrite merges
+  from the version you last read whole, so read before you write
+  (guide#many-writers-at-once).
+- Edit code only in your own worktree, and land from it.
 - Note what the next person would want to know: `{"item": "SW-12", "note": "..."}`.
 - Stuck on a decision only a person can make? Ask on the item:
   `{"item": "SW-12", "ask": "Which region holds the cache?"}`. The item

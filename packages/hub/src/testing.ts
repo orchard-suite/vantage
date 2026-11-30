@@ -199,3 +199,10 @@ export function withReader(res: Response, body: Record<string, unknown>): Record
   const reader = res.headers.get('x-vantage-reader');
   return reader ? { ...body, ...(JSON.parse(Buffer.from(reader, 'base64url').toString('utf8')) as Record<string, unknown>) } : body;
 }
+
+/** A document's head version, for a save that names the version it started from (VAN-3066). */
+export async function headVersionOf(t: Pick<TestApp, 'ctx'>, workspace: string, document: string): Promise<string> {
+  const rows = await t.ctx.db.query<{ id: string }>('select d.head_version_id as id from documents d join workspaces w on w.id = d.workspace_id where w.slug = $1 and d.slug = $2', [workspace, document]);
+  if (!rows[0]?.id) throw new Error(`no saved document ${workspace}/${document}`);
+  return rows[0].id;
+}

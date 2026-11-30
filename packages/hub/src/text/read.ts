@@ -14,6 +14,25 @@ import { readThing } from './things.ts';
 import { itemPart, placeAddress } from './items.ts';
 import { standingActs } from '../tracking/standing-text.ts';
 import { programPartText } from '../program/thing.ts';
+import { leaseLine, leasesOn, rememberRead, renewLeases, thingAt } from '../leases/lease.ts';
+
+const LEASABLE = new Set<Address['kind']>(['document', 'page', 'record', 'item']);
+
+/**
+ * What a read of a thing a lease can hold says of it (VAN-3066): the lease
+ * on it, if any, for its header. A whole read is kept as the version this
+ * run read, and any read renews the run's own lease on it.
+ */
+async function leaseNote(ctx: AppContext, p: Principal, a: Address, version: string | undefined): Promise<string> {
+  if (!LEASABLE.has(a.kind)) return '';
+  const t = await thingAt(ctx, p, a);
+  if (!t) return '';
+  if (version !== undefined) await rememberRead(ctx.db, p, t, version);
+  if (t.item) return '';
+  await renewLeases(ctx.db, p, [t.key]);
+  const l = (await leasesOn(ctx.db, p.orgId, [t.key])).get(t.key);
+  return l ? `  ${leaseLine(l, p)}` : '';
+}
 
 export interface ReadAnswer {
   readonly text: string;
@@ -51,7 +70,7 @@ export async function read(ctx: AppContext, p: Principal, addresses: readonly st
       const thing = await readThing(ctx, p, a);
       const mine = held[raw] ?? held[thing.address];
       if (mine !== undefined && mine === thing.version) {
-        out.push(`=== ${raw}  version ${thing.version}  unchanged ===`);
+        out.push(`=== ${raw}  version ${thing.version}  unchanged${part === undefined ? await leaseNote(ctx, p, a, thing.version) : ''} ===`);
         continue;
       }
       const piece = partOfThing(thing, part);
@@ -66,7 +85,8 @@ export async function read(ctx: AppContext, p: Principal, addresses: readonly st
       const span = piece.range ? `  lines ${from}-${from + taken - 1} of ${piece.total}` : '';
       // The thing's page on the hub, once: in the header unless the text already names it (VAN-0005).
       const url = thing.link && !body.includes(thing.link) ? `  url ${thing.link}` : '';
-      out.push(`=== ${thing.address}${part ? `#${part}` : ''}  version ${thing.version}${span}${url} ===\n${body}`);
+      const leased = await leaseNote(ctx, p, a, part === undefined && taken >= lines.length ? thing.version : undefined);
+      out.push(`=== ${thing.address}${part ? `#${part}` : ''}  version ${thing.version}${span}${url}${leased} ===\n${body}`);
       room -= body.length;
       if (taken < lines.length) {
         const next = piece.range ? `${thing.address}#L${from + taken}-${piece.range.to}` : raw;

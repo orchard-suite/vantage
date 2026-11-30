@@ -1490,7 +1490,8 @@ page to change one sentence. Every answer has a size limit; a list answers
 a page and names the call that reads the next.
 
 A patch swaps one exact string. It needs no read first and no version: the
-old text must be there exactly once, and that is the guard. Put every
+old text must be there exactly once, and that is the guard. A whole
+rewrite is different (guide#many-writers-at-once). Put every
 change in one call. Edits to one document and its pages save as one
 version; each thing saves whole or not at all, and the answer names each
 in a line.
@@ -1543,6 +1544,36 @@ are one version. Write to `~` for a new diagram in the person's own
 workspace, named after its title; never ask the person for a slug. Answer
 with the link the write gives, as `[Name](url)`.
 
+### Many writers at once
+
+Many sessions on many machines edit one hub at once (VAN-3066).
+
+- **No blind rewrites.** A `vantage_write` to a record, an item, a page,
+  or a document that exists merges from the version you last read whole
+  with `vantage_read` (or last wrote): only what you changed since lands,
+  field by field and line by line, and where someone else changed the same
+  place nothing is saved and the conflict comes back. A rewrite of a thing
+  you never read whole is refused with the read that fixes it. A working
+  copy sends the version it checked out. A patch needs no read: its old
+  text is the guard. Over the API, a document save names
+  `expectedVersion`.
+- **Leases.** Before a long edit, lease the thing:
+  `vantage_lease {"address":"SHOP-2001"}`. Any record, page, document,
+  view (`platform/shop#views.context`), or item can be leased; an item's
+  lease is its claim. A read's header, an outline's line, and the viewer
+  say who holds it and since when. A lease lasts 20 minutes, any call you
+  make on the thing renews it, and `release: true` lets it go. A lease
+  never blocks a write: a write to a thing another run leases saves and
+  says who holds it, so tell them.
+- **Talk on the thing.** `vantage_lease {"address":"platform/shop",
+  "note":"...","ask":true}` leaves a question (or, without `ask`, a note)
+  for whoever leases it and its owner. It goes on the estate's broker,
+  naming both, so a session on any machine hears it, and each person it
+  names is told through Dispatch. Sessions never message each other
+  directly. On an item it is the item's own note or question.
+- **Code.** Edit code only in your own session's worktree and land from
+  it, never in a shared checkout.
+
 Every answer that names an item, a record, a document, or a page gives
 its URL on the hub once: a read in its header (`url`) or, for an item or
 a record, as `url:` in its fields; a find above each thing's lines; a
@@ -1583,7 +1614,7 @@ when the question is how the diagram looks.
 
 ### Every other tool
 
-`vantage_tool` lists the rest by group (documents, review, records, live),
+`vantage_tool` lists the rest by group (documents, review, records, live, work),
 says how to call one, and calls it:
 `{ tool: vantage_history, arguments: { address: platform/shop } }`.
 
@@ -2510,6 +2541,16 @@ the proof shows.
 
 A program is a scope in the tree. Start from one read, at
 `program/<scope>`, and spend your turns on judgment.
+
+- **The spine.** A program keeps one page that names its building blocks
+  and the seams where a part can be swapped, each line linked to the
+  record that decided it and each seam with the default that ships
+  behind it; a repository's `vantage.yaml` names it (`spine:`). Check a
+  new idea against it first. An idea that fits a seam is an item under
+  the outcome it serves, with no record. Only an idea that adds or
+  changes a block or a seam gets a record, and that record changes the
+  spine in the same pass. An idea that contradicts a line goes to the
+  owner as a question.
 
 - **The card.** `vantage_outline program/<scope>` (or `vantage_read`
   with no part) answers one card inside a fixed size: the outcome and

@@ -21,6 +21,7 @@ import { thingAddress, type Address } from './address.ts';
 import { pagePaths, readThing, recordAt, requireDocumentAt } from './things.ts';
 import { workspaceAt } from './workspace-at.ts';
 import { yamlOutline } from './yaml-outline.ts';
+import { leasesAt, leasesText } from '../leases/lease.ts';
 import { documentLink, recordLink } from './links.ts';
 import { RECORD_TEMPLATE } from './record-text.ts';
 import { itemOutline, kindOutline, placeAddress } from './items.ts';
@@ -97,7 +98,8 @@ async function workspace(ctx: AppContext, p: Principal, slug: string): Promise<s
   const registries = await listRegistries(ctx, p, ws.slug);
   const scope = await scopeLines(ctx, p.orgId, ws);
   const lines = [`${ws.slug}: ${ws.name} (${ws.kind}, you are ${ws.role}), ${n(docs.length)} document${docs.length === 1 ? '' : 's'}`, ...(scope.length ? scope : ['scope: none, so the whole estate (vantage_outline scopes)'])];
-  for (const d of docs) lines.push(`  ${ws.slug}/${d.slug}  ${d.name}${d.form ? `  (${d.form})` : ''}  ${d.chars === null ? 'no version yet' : `${n(d.chars)} chars`}${d.pages ? `, ${d.pages} page${d.pages === 1 ? '' : 's'}` : ''}  updated ${dayOf(d.updated_at)}`);
+  const leased = await leasesAt(ctx.db, p.orgId, docs.map((d) => `${ws.slug}/${d.slug}`));
+  for (const d of docs) lines.push(`  ${ws.slug}/${d.slug}  ${d.name}${d.form ? `  (${d.form})` : ''}  ${d.chars === null ? 'no version yet' : `${n(d.chars)} chars`}${d.pages ? `, ${d.pages} page${d.pages === 1 ? '' : 's'}` : ''}  updated ${dayOf(d.updated_at)}${leasesText(leased, `${ws.slug}/${d.slug}`, p)}`);
   for (const r of registries) lines.push(`  registry ${r.prefix}  ${r.name}  ${n(await countDecisions(ctx.db, [r.id]))} records`);
   for (const k of (await kindsFor(ctx, p)).filter((x) => x.workspace_id === ws.id)) lines.push(`  kind ${k.prefix}  ${k.name}  (outline ${k.prefix} for its items)`);
   return fit(lines, `vantage_find with in: ${ws.slug}`);
@@ -106,7 +108,8 @@ async function workspace(ctx: AppContext, p: Principal, slug: string): Promise<s
 async function document(ctx: AppContext, p: Principal, a: { workspace: string; document: string }): Promise<string> {
   const { ws, doc, head } = await requireDocumentAt(ctx, p, a, 'viewer');
   const address = `${ws.slug}/${doc.slug}`;
-  const lines = [`${address}: ${doc.name}  version ${head.id}  ${n(head.yaml.length)} chars, ${n(countLines(head.yaml))} lines`, `link: ${documentLink(ctx, ws.slug, doc.slug)}`];
+  const leased = leasesText(await leasesAt(ctx.db, p.orgId, [address]), address, p);
+  const lines = [`${address}: ${doc.name}  version ${head.id}  ${n(head.yaml.length)} chars, ${n(countLines(head.yaml))} lines${leased}`, `link: ${documentLink(ctx, ws.slug, doc.slug)}`];
   const pages = pagePaths(head);
   const files = head.attachments.filter((x) => !pages.includes(x.path));
   const tail: string[] = [];
@@ -156,7 +159,8 @@ async function docsLine(ctx: AppContext, orgId: string, address: string, yaml: s
 async function page(ctx: AppContext, p: Principal, a: Address): Promise<string> {
   const t = await readThing(ctx, p, a);
   const hs = headingOutline(t.text);
-  return fit([`${t.address}  version ${t.version}  ${n(t.text.length)} chars, ${n(countLines(t.text))} lines`, ...(hs.length ? hs : ['no headings; read it by lines: #L1-80'])], `vantage_find with in: ${t.address}`);
+  const leased = leasesText(await leasesAt(ctx.db, p.orgId, [t.address]), t.address, p);
+  return fit([`${t.address}  version ${t.version}  ${n(t.text.length)} chars, ${n(countLines(t.text))} lines${leased}`, ...(hs.length ? hs : ['no headings; read it by lines: #L1-80'])], `vantage_find with in: ${t.address}`);
 }
 
 async function record(ctx: AppContext, p: Principal, ref: string): Promise<string> {
@@ -164,7 +168,7 @@ async function record(ctx: AppContext, p: Principal, ref: string): Promise<strin
   const t = await readThing(ctx, p, { kind: 'record', ref: d.ref });
   const cited = await decisionCitations(ctx, p, d.ref);
   const lines = [
-    `${d.ref}: ${d.title}  version ${version}  ${n(t.text.length)} chars`,
+    `${d.ref}: ${d.title}  version ${version}  ${n(t.text.length)} chars${leasesText(await leasesAt(ctx.db, p.orgId, [d.ref]), d.ref, p)}`,
     `${d.status}; category ${d.category} ${d.categoryName}; decided ${d.decidedOn ?? 'not recorded'}; updated ${d.updatedOn}; by ${d.deciders.join(', ') || 'not recorded'}`,
     ...(d.supersededBy ? [`superseded by ${d.supersededBy.ref} ${d.supersededBy.title}`] : []),
     ...(d.supersedes ? [`supersedes ${d.supersedes.ref} ${d.supersedes.title}`] : []),
@@ -189,7 +193,8 @@ async function registry(ctx: AppContext, p: Principal, prefix: string, part: str
     else throw badRequest(`a registry's part is a category digit (${prefix}#3) or a status (${prefix}#accepted)`);
   }
   const records = await listDecisions(ctx, p, prefix, filter);
-  const lines = [`${row.prefix}: ${row.name}  ${n(records.length)} record${records.length === 1 ? '' : 's'}${part ? ` in #${part}` : ''}; categories ${schemeText(row.categories)}`, ...records.map(listLine)];
+  const leased = await leasesAt(ctx.db, p.orgId, records.map((r) => r.ref));
+  const lines = [`${row.prefix}: ${row.name}  ${n(records.length)} record${records.length === 1 ? '' : 's'}${part ? ` in #${part}` : ''}; categories ${schemeText(row.categories)}`, ...records.map((r) => `${listLine(r)}${leasesText(leased, r.ref, p)}`)];
   if (!part) lines.push('', `A new record: vantage_write to ${row.prefix} with this text, filled in:`, RECORD_TEMPLATE.trimEnd());
   return fit(lines, `vantage_outline ${row.prefix}#<category digit or status>, or vantage_find with in: ${row.prefix}`);
 }

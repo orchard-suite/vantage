@@ -24,6 +24,7 @@ import { itemTemplate, itemText, parseItemText, refuseFixed } from './item-text.
 import type { TextThing } from './things.ts';
 import { boardLink, itemLink, workspaceSlug } from './links.ts';
 import { forecastPart, kindCriticalPath, kindFlow } from '../forecast/read.ts';
+import { mergeRewrite } from './item-merge.ts';
 
 const n = (x: number): string => x.toLocaleString('en-US');
 
@@ -174,6 +175,8 @@ export interface ItemChange {
   readonly message: string;
   /** The item's page on the hub. */
   readonly link?: string;
+  /** For a conflict in the body: the body with both sides marked. */
+  readonly preview?: string;
 }
 
 /**
@@ -185,7 +188,7 @@ export interface ItemChange {
  */
 export async function commitItem(ctx: AppContext, p: Principal, target: { create: true; prefix: string } | { create: false; key: string }, text: string, base: string | undefined, read?: string): Promise<ItemChange> {
   const key = randomId();
-  const next = parseItemText(text);
+  let next = parseItemText(text);
   if (target.create) {
     const kind = await kindByPrefix(ctx.db, p.orgId, target.prefix);
     if (!kind) throw new HttpError(404, `no kind ${target.prefix}`);
@@ -194,13 +197,20 @@ export async function commitItem(ctx: AppContext, p: Principal, target: { create
     return { address: r.key, status: 'created', version: v.version, message: r.line, ...(v.link ? { link: v.link } : {}) };
   }
   const current = await itemThing(ctx, p, target.key);
-  if (base !== undefined && base !== current.version) return { address: current.address, status: 'conflict', version: current.version, ...(current.link ? { link: current.link } : {}), message: `conflict: ${current.address} changed since version ${base}; it is version ${current.version} now. Read it again and patch the text as it stands` };
-  if (text === current.text) return { address: current.address, status: 'unchanged', version: current.version, ...(current.link ? { link: current.link } : {}), message: `unchanged: ${current.address}` };
+  const f = await findItem(ctx, p, current.address);
+  let merged = '';
+  if (base !== undefined && base !== current.version) {
+    // Written from an older version: only what the writer changed since lands (VAN-3066).
+    const m = await mergeRewrite(ctx, p, f, base, current.text, text);
+    if (!m.merge.ok) return { address: current.address, status: 'conflict', version: current.version, ...(current.link ? { link: current.link } : {}), message: `conflict: ${current.address} changed since version ${base} where you changed it too (${m.merge.conflicts.join(', ')}); it is version ${current.version} now. Read it again and write from that text, or patch it as it stands`, ...(m.merge.preview ? { preview: m.merge.preview } : {}) };
+    next = m.merge.fields;
+    read = m.read;
+    merged = ` (merged with what changed since version ${base})`;
+  } else if (text === current.text) return { address: current.address, status: 'unchanged', version: current.version, ...(current.link ? { link: current.link } : {}), message: `unchanged: ${current.address}` };
   const before = parseItemText(current.text);
   refuseFixed(read !== undefined ? parseItemText(read) : before, next, current.address);
   const labels: Record<string, string | number | null> = { ...next.labels };
   for (const k of Object.keys(before.labels)) if (!(k in next.labels)) labels[k] = null;
-  const f = await findItem(ctx, p, current.address);
   const r = await put(
     ctx,
     p,
@@ -216,5 +226,5 @@ export async function commitItem(ctx: AppContext, p: Principal, target: { create
     key,
   );
   const v = await itemThing(ctx, p, current.address);
-  return { address: current.address, status: r.status === 'unchanged' ? 'unchanged' : 'saved', version: v.version, ...(v.link ? { link: v.link } : {}), message: r.line };
+  return { address: current.address, status: r.status === 'unchanged' ? 'unchanged' : 'saved', version: v.version, ...(v.link ? { link: v.link } : {}), message: `${r.line}${merged}` };
 }

@@ -4,7 +4,8 @@
  * key the door makes when the caller brings none, and answers one line.
  */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { ITEM, QUEUE, WORK_IMPORT, importText } from '@vantage/mcp';
+import { ITEM, LEASE, QUEUE, WORK_IMPORT, importText } from '@vantage/mcp';
+import { leaseAct, type LeaseAct } from '../leases/verb.ts';
 import { runImport } from '../tracking/import-verb.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -135,6 +136,11 @@ export function registerItemTools(server: McpServer, ctx: AppContext, p: Princip
     QUEUE.name,
     { description: QUEUE.description, inputSchema: QUEUE.shape },
     guarded<{ kinds?: string[] | undefined; limit?: number | undefined }>(QUEUE.name, async ({ kinds, limit }) => text(await linked(ctx, p, queueText(await queue(ctx, p, { ...(kinds ? { kinds } : {}), ...(limit ? { limit } : {}) }))))),
+  );
+  server.registerTool(
+    LEASE.name,
+    { description: LEASE.description, inputSchema: LEASE.shape },
+    guarded<LeaseAct>(LEASE.name, async (act) => text(await leaseAct(ctx, p, act))),
   );
   server.registerTool(
     WORK_IMPORT.name,
