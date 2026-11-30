@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.40.0](https://github.com/orchard-suite/vantage/compare/v4.39.1...v4.40.0) (2026-11-30)
+
+### Features
+
+* **vantage:** proposed records wait on their makers ([b1e9aa2](https://github.com/orchard-suite/vantage/commit/b1e9aa2bf3d03ae3b93bae6bf49f9f57101451fa))
+
 ## [4.39.1](https://github.com/orchard-suite/vantage/compare/v4.39.0...v4.39.1) (2026-11-30)
 
 ### Bug Fixes
