@@ -5,6 +5,7 @@
  * holds the feed lock, appends one event, and answers one line. A write sent
  * twice with the same key answers the first line again and changes nothing.
  */
+import { unreportedHint } from './facts.ts';
 import type { AppContext } from '../context.ts';
 import { isAgent, runOf, type Principal } from '../auth/principal.ts';
 import type { Db } from '../db/db.ts';
@@ -434,12 +435,14 @@ export async function release(ctx: AppContext, p: Principal, ref: string, person
   const userId = await personOf(ctx, p, person);
   if (userId !== p.userId) requireAuthor(f);
   const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
-  return commit({ ctx, p, key }, f.item.id, async (_tx, before) => {
+  const out = await commit({ ctx, p, key }, f.item.id, async (_tx, before) => {
     const s = before!;
     const name = userId === p.userId ? 'you' : person!;
     if (!s.holders.includes(userId)) return { events: [], line: `unchanged: ${name} do not hold ${s.key}`, key: s.key, named: (x) => namedBy(f.kind.definition, x, members) };
     return { events: [{ id: s.id, data: { type: 'released', userId } }], line: `${s.key} is released by ${name}`, key: s.key, named: (x) => namedBy(f.kind.definition, x, members) };
   });
+  // Letting go of shipped work nobody reported done leaves it short of shipped for good; the one letting go hears it now (VAN-3071).
+  return out.status === 'done' ? { ...out, line: `${out.line}${await unreportedHint(ctx.db, f.item.id, out.key)}` } : out;
 }
 
 /**

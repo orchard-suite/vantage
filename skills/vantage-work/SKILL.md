@@ -158,8 +158,13 @@ One action ends the run: the run record, the move, and the release.
 - `summary` and `handoff` are at most 2,000 characters each; attach a
   longer account as a file.
 - Report the cost your runtime reported, never an estimate.
-- A roadmap item is never moved by hand: link its proof, and the hub
-  moves it when the proof lands.
+- Proof moves an item only out of a state that waits on proof. A release
+  ships an item reported done (VAN-3057); it never moves one still in
+  building, however many releases carry its commits. So the commit that
+  finishes your part says `Fixes SW-12`, or your finish moves it to its
+  report-done state. Never move a state proof moves (shipped, released).
+  An item whose commits all shipped and that nobody reported done reads
+  as `SW#unreported`, and the answer that lets go of it says so.
 - A team moving in from another tracker brings its open work once with
   `vantage_work_import` (group work), reader `youtrack`, `github`, or
   `jira`, the tracker, a token file, and the path of a mapping file. It

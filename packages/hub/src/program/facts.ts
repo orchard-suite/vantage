@@ -17,6 +17,7 @@ import { openInsights, type InsightRow } from '../insights/insight.ts';
 import { forecastOf, NOT_WORK } from '../forecast/plan.ts';
 import type { PathStep } from '../forecast/simulate.ts';
 import { scopeName } from '../standards/model.ts';
+import { factWhere } from '../tracking/facts.ts';
 
 /** The most rows a part gathers; its total counts the rest. */
 export const PART_ROWS = 20;
@@ -82,6 +83,8 @@ export interface ProgramFacts {
   readonly waits: Page<ItemLine>;
   readonly overdue: Page<ItemLine>;
   readonly aging: Page<ItemLine>;
+  /** Shipped work nobody reported done, which no release will move (VAN-3071). */
+  readonly unreported: Page<ItemLine>;
   readonly asks: Page<ItemLine>;
   readonly risks: Page<RiskRow>;
   readonly requests: Page<RequestRow>;
@@ -186,6 +189,11 @@ async function late(ctx: AppContext, w: Where, today: string): Promise<{ overdue
   };
 }
 
+async function unreported(ctx: AppContext, w: Where, today: string): Promise<Page<ItemLine>> {
+  const r = await page(ctx, w, ITEMS, factWhere('unreported'), 'i.state_since, i.key', `${BASIC}, i.state_since`);
+  return { rows: r.rows.map((x) => line(x, `released, not reported done, ${days(x['state_since'], today)} days in ${String(x['state'])}`)), total: r.total };
+}
+
 async function asks(ctx: AppContext, w: Where, today: string): Promise<Page<ItemLine>> {
   const question = "exists (select 1 from jsonb_array_elements(k.definition -> 'states') st where st ->> 'id' = i.state and coalesce((st ->> 'waits')::boolean, false))";
   const review = "exists (select 1 from jsonb_array_elements(k.definition -> 'moves') m where m ->> 'from' = i.state and (coalesce((m ->> 'approval')::boolean, false) or coalesce((m ->> 'independent')::boolean, false)))";
@@ -228,11 +236,12 @@ async function agents(ctx: AppContext, w: Where): Promise<ProgramFacts['agents']
 export async function programFacts(ctx: AppContext, p: Principal, scope: string, now = new Date()): Promise<ProgramFacts> {
   const today = dayOf(now);
   const w = await inScope(ctx, p, scope);
-  const [road, ms, wait, lateWork, ask, props, risks, requests, insights, dep, load] = await Promise.all([
+  const [road, ms, wait, lateWork, shipped, ask, props, risks, requests, insights, dep, load] = await Promise.all([
     roadmap(ctx, w),
     milestones(ctx, p, w, today),
     waits(ctx, w),
     late(ctx, w, today),
+    unreported(ctx, w, today),
     asks(ctx, w, today),
     proposals(ctx, w, today),
     openRisks(ctx, p, scope, PART_ROWS),
@@ -241,5 +250,5 @@ export async function programFacts(ctx: AppContext, p: Principal, scope: string,
     departures(ctx, p.orgId, scope, today),
     agents(ctx, w),
   ]);
-  return { today, roadmap: road, milestones: ms, waits: wait, overdue: lateWork.overdue, aging: lateWork.aging, asks: ask, proposals: props, risks, requests, insights, departures: dep, agents: load };
+  return { today, roadmap: road, milestones: ms, waits: wait, overdue: lateWork.overdue, aging: lateWork.aging, unreported: shipped, asks: ask, proposals: props, risks, requests, insights, departures: dep, agents: load };
 }

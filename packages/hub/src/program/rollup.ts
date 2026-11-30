@@ -34,6 +34,7 @@ export function healthOf(f: ProgramFacts): Health {
     [f.asks.total + f.proposals.total, 1, 'ask waiting on people', 'asks waiting on people'],
     [f.requests.total, 1, 'request not triaged', 'requests not triaged'],
     [f.aging.total, 1, 'item aging', 'items aging'],
+    [f.unreported.total, 1, 'item released, not reported done', 'items released, not reported done'],
   ];
   const weight = signals.reduce((s, [n, w]) => s + n * w, 0);
   const grade: Grade = atRisk || f.overdue.total || refused || exposed ? 'at risk' : weight ? 'watch' : 'on track';

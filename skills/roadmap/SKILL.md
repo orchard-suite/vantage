@@ -151,9 +151,11 @@ only after the person says yes, and only what they agreed to:
 - Links, holders, an order, and a drop: `vantage_item` actions, many in
   one call (`waits-on`, `part-of`, `toward`, `decision`, `proof`, `adds`,
   and `place`).
-- Never set a state. A roadmap item moves by its proof. With no machine
-  proof, an item can only be reported done, with a note naming what
-  proves it.
+- Never set a state proof moves. A roadmap item starts and ships by its
+  proof, but a commit never says the work is finished: the one that
+  finishes it says `Fixes <key>`, or its builder reports it done, and
+  then a release ships it. With no machine proof, an item can only be
+  reported done, with a note naming what proves it.
 - Never drop, remove, or reword an item the person did not name in this
   conversation. A divergence you found is reported, not fixed.
 
@@ -198,6 +200,9 @@ work, and open insights below, and names the read for each part.
 - on the work kind below: its `#backlog` (approved, with no horizon and
   no milestone), `#stale`, and `#blocked` items, each with the one
   change that would move it;
+- `#unreported` items on each level: their commits all shipped, but
+  nobody reported them done, so no release will move them; each needs
+  its owner to report it done or say what is left;
 - open insights on the scope (`<insight kind>#open`), most severe first,
   and what each would change in the plan;
 - items with no decision where the level's rule needs one;
