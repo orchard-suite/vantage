@@ -1,0 +1,100 @@
+### Working with items
+
+- `vantage_outline SW` lists the kind: its states with a live count, its
+  moves, its labels, and its items in the kind's order (`SW#doing` for one
+  state, `SW#done` for one class). Every list, board, and outline of a
+  kind shows the same order: by horizon in its choice order when the kind
+  has one, then by each item's place, then newest first. An item nobody
+  placed comes after the placed ones, so a kind nobody orders reads newest
+  first.
+- A kind that reads `due` has two more parts: `SW#overdue` and
+  `SW#due-soon`. Its outline counts both, and a row says `OVERDUE` or
+  `due soon`. The card has `due: 2026-11-30, overdue`; set the date in
+  `labels.due`. The Work tab marks overdue cards and rows and filters by
+  Overdue and Due soon.
+- The hub works out three facts and never stores them (VAN-3071):
+  `SW#backlog` (in a state not started that an approval leads to, such
+  as `ready`, with no horizon and no milestone), `SW#stale` (open with
+  no event for the kind's `stale_days`, for a kind that sets them), and
+  `SW#blocked` (open, with a waits-on link to an item not done or
+  parked, or a ticket not closed). The outline counts each. The query
+  names each as `is: blocked` (and `-is: stale`), `find` takes `fact`
+  (`GET /items?fact=blocked`, and the roadmap's `fact=`), and the Work
+  tab has a chip for each. Nobody sets them; move, label, or link
+  the item and the fact follows.
+- The Work tab narrows a kind with the item query (see Queries below),
+  typed in its bar, and lists the saved queries as chips. A person who
+  writes the workspace selects many cards and assigns, delegates, moves,
+  or labels them at once: each card is its own call through the same
+  gate, and a refusal stays with its card.
+- `vantage_outline @me` is your person's own work across every
+  workspace: what waits on them (a review, a question, a move a role of
+  theirs makes, each with what it waits for, and each proposed record they
+  accept or decline, with what it amends or supersedes and its link), what their agents work now
+  under a live claim, what they own and is not done, what of theirs is
+  overdue or due soon, and what they watch. Each list gives its total.
+  Over HTTP it is `GET /items?list=mine`; people read the same at `/work`,
+  with the notices the hub sent them.
+- `vantage_read SW-12` is the item's card, then its body. The card names
+  the moves open to you now. Its parts are read a page at a time:
+  `SW-12#notes`, `SW-12#history`, `SW-12#links`, `SW-12#files`.
+- A new item is a `vantage_write` to the kind's prefix:
+
+  ```markdown
+  ---
+  title: Cache the price list
+  labels:
+    area: api
+  parent: SW-3
+  ---
+
+  ## Done when
+
+  The price list answers from the cache.
+  ```
+
+- An item has one owner, who answers for it: they approve it, answer its
+  questions, and are told when it waits for them or slips. In the text it is `owner:
+  ada@example.com` (or `team:platform`, or `none`). It serves a scope from
+  the scope tree, `scope: payments`; with none it serves its workspace's.
+  A new item with no owner takes its scope's steward. A scope the tree
+  does not have is refused.
+- The title, the labels, the parent, the owner, the scope, and the body
+  change with `vantage_patch`, like any text. The state, the holders, and the links
+  are actions: `vantage_item` (through `vantage_tool`), several in one
+  call, each landing alone:
+
+  ```json
+  {"actions": [{"item": "SW-12", "move": "doing"}, {"item": "SW-12", "hold": "me"},
+               {"item": "SW-12", "note": "Cached behind the API."}]}
+  ```
+
+  A refused move names the moves open to you and what each needs.
+  `link` takes `came-from`, `part-of`, `waits-on`, `toward` (a
+  milestone), `relates` or `duplicates` (another item), from a risk
+  `threatens` (an item or a milestone) or `became` (an item, or
+  `incident:<id>` on the event desk), `box` or `view`
+  (`workspace/document#id`), or `decision` (`SHOP-2001`). On a machine with a disk, `attach` takes the file's path.
+- `place` puts an item in order among the items of its kind in its
+  horizon: `{"item": "SW-12", "place": "first"}`, `"last"`, `{"before":
+  "SW-9"}`, or `{"after": "SW-9"}`. It is an event on the item, and it
+  needs the author role in the item's workspace. A place beside an item
+  in another horizon is refused; over HTTP, a `put` with `labels.horizon`
+  and `place` moves it there in one write. A horizon changed alone puts
+  the item after the placed ones there. On the board a person drags a
+  card, or uses its Up and Down buttons, which call the same put.
+- `{"item": "SW-12", "watch": true}` watches the item for your person:
+  they hear its questions, its answers, its due dates, a lapsed run, and
+  a move its proof made, without holding it. `"watch": false` stops. A watch is an event on the
+  item, like a hold, and anyone who may see the item may watch it. The
+  card lists its `watchers`. Over HTTP it is `POST /items/SW-12/hold`
+  with `{"watch": true}`, and `release` with the same to stop.
+- To name a person in a note, write `@ada@example.com` or
+  `<@ada@example.com>`; a person who may read the workspace is told.
+- People see an item when they can open its workspace, or when it names
+  them: who asked, its owner, who holds it, the person whose agent it is
+  delegated to, or a role a move out of its state waits for. Being named
+  lets a person make the moves the lifecycle gives them. Its owner, the
+  person whose agent it is delegated to, and a person a role on a move
+  out of its state names may also work it: claim it, and finish the run.
+  Nothing else.

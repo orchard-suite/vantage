@@ -1,0 +1,82 @@
+### Where a page or deck lives
+
+A document holds one subject in one form (VAN-3041). Its form is read from
+what it holds, and the workspace shows each form in its own section:
+
+| Form | What it holds | Section |
+|---|---|---|
+| diagram | picture views of one system, and the pages that walk them | Diagrams |
+| pages | doc views only: a guide, a strategy, a runbook, a set of topic pages | Pages |
+| deck | deck views only: a talk | Decks |
+| roadmap | roadmap views: a perspective someone made | Roadmaps |
+| kind | a `kind:` block that draws no view of its own: the kind's setup (VAN-3068) | Settings, with its flow |
+| style | a `style:` block | Styles |
+
+- A diagram's document holds its model, its pictures, and the pages that
+  explain those pictures: a page with `beside`, or one whose sections
+  name its boxes.
+- A page about a topic (a strategy, a quality bar, a set of rules) is a
+  pages document of its own. It names the diagram's boxes and embeds its
+  pictures with the diagram's slug in front.
+- A deck is a document of its own: one talk, for one audience. It embeds
+  the diagram's views with `![](view:map>seam)`.
+- Split a diagram when its pictures stop sharing boxes: two systems are
+  two diagrams that link to each other.
+
+A reader never opens a container twice. A document with one view opens
+straight on it, with no overview, and its card shows what it holds: a
+picture, a deck's first slide, or a page's opening lines, with "35 slides"
+or "1 page" beneath. So a pages document with one page reads as that page.
+Write its `description` for that reader, in a sentence about the topic;
+notes for agents (where its source lives, who edits it) go in the
+repository's `AGENTS.md`.
+
+The check warns on a page (`doc-elsewhere`) or a deck (`deck-elsewhere`)
+in a diagram's document that names none of its boxes and shows none of
+its pictures, unless the document's docs contract requires the page
+(`docs.pages`). Move it to a document of its own: write the new document
+with the page or the deck, then write the old one without it. The link
+index then lists the move's links both ways.
+
+Rules that make a page good:
+
+- Name every box you mention with `[[id]]`. That is what ties the words to
+  the pictures: with `beside`, the boxes a section names light up on the
+  stage as the reader scrolls to it, and a box's panel lists the pages
+  written about it.
+- Embed a view where a picture answers faster than a paragraph. Use
+  `beside` when the whole page walks one picture.
+- Give every heading a reader may be sent to a stable `{#anchor}`. A
+  generated page (a specification, a catalog) anchors each item by its id.
+- Never type a fact a box already carries (a SKU, an address range, an
+  owner). Name the box; the reader sees its facts on the picture.
+- A screenshot or a photo is a file attached to the document: put it
+  beside the document (an `assets/` folder is usual) and embed it by its
+  path. Never list it under `icons:` to keep it: a file a page embeds is
+  the document's own, and a save keeps it while any page names it. The
+  path stays inside the document folder; `..` and a leading `/` are
+  refused. A page that names a file the document does not carry, or one
+  that is not a picture (svg, png, jpg, gif, webp), is an error.
+- Pictures from the web embed as usual (`![alt](https://...)`). Raw HTML
+  is shown as text.
+
+`vantage_validate` reads how well the pages cover the model and answers
+three notes. No save refuses them unless the document's contract says so.
+
+| Note | What it found | The fix |
+|---|---|---|
+| `doc-copied-fact` | a section types a fact a box carries, such as its SKU or address range | name the box with `[[id]]` |
+| `doc-section-unnamed` | a section of prose (25 words or more) names no box and shows no view | name the boxes it is about, or embed the view that answers it |
+| `doc-box-unmentioned` | boxes with no children that no page names | name each in the page that explains it, or drop it |
+
+In a hub, a page is text at its own address:
+`workspace/document/pages/overview.md`. Outline it for its headings, read
+one section with `#heading`, and change a sentence with `vantage_patch`. A
+new page is written with `vantage_write`, in the same call as the YAML
+that names it: a doc view whose `file` the document does not carry is an
+error every save refuses, and so is a page no doc view names. A picture a
+page embeds is a file in the working copy, or goes in `assets` once: one
+already attached stays while a page still names it, and goes with the save
+that stops naming it. A page someone else changed since you read it is
+merged line by line; when both changed the same lines the conflict comes
+back and nothing is saved.

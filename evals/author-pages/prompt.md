@@ -1,10 +1,10 @@
 ---
 max_turns: 25
-allowed_tools: [Read, Glob, Grep, Write, Edit, Skill, Bash(bun *), Bash(mkdir *)]
+allowed_tools: [Read, Glob, Grep, Skill]
 tags: [author, pages]
 ---
 
-Make the folder /tmp/vantage-eval/payments and write this Vantage document to /tmp/vantage-eval/payments/payments.vantage.yaml exactly as given:
+Save this Vantage document in your own workspace in the hub, as `payments`, exactly as given:
 
 ```yaml
 title: Payments
@@ -41,4 +41,4 @@ views:
     include: { tags: [requests] }
 ```
 
-Then add a guide page for on-call engineers, kept beside the requests view, that explains how a payment flows, where the API runs and on what network, how big the database is, and what to check when a charge fails. Check the document with the CLI at packages/cli/src/main.ts in this repository (lint), and render the requests view to look at it, before you finish.
+Then add a guide page for on-call engineers, kept beside the requests view, that explains how a payment flows, where the API runs and on what network, how big the database is, and what to check when a charge fails. Validate the document with the Vantage tools, and render the requests view to look at it, before you finish.

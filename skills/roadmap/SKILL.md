@@ -90,9 +90,11 @@ Each step is a proposal the person can change, never a silent choice.
    bands. A parent's size is its parts', so a parent with parts carries
    none. With nothing better: an undecomposed outcome is `XL`.
 5. **Break up every `XL`.** It is an outcome wearing a task's name.
-   Propose its parts, in the kind below. Two exceptions: it already has
-   parts in another program's kind, or the level is a register of whole
-   commitments by its own rule.
+   Propose its parts, in the kind below, as rows of the table you show,
+   each sized. Propose them even while its outcome is still a question:
+   a draft the person corrects shows what the size means. Two
+   exceptions: it already has parts in another program's kind, or the
+   level is a register of whole commitments by its own rule.
 6. **Order it.** A `waits-on` link says an item cannot start before
    another. `horizon` says when: `now` is being worked or next to start,
    `next` follows it, `later` is everything else. Inside `now` and `next`,
@@ -135,6 +137,8 @@ Show the whole change as one table before writing anything:
 
 | Item | Level | Change | Horizon | Place | Start to end | Size | Waits on | Part of | Toward |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+
+A cell with nothing to say holds `none`, never a dash.
 
 Then the items that still need an answer from the person, and why. Write
 only after the person says yes, and only what they agreed to:
