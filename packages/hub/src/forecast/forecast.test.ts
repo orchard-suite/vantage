@@ -3,7 +3,7 @@ import { roadmapOf } from '../tracking/roadmap-view.ts';
 import { describe, expect, test } from 'bun:test';
 import { testApp } from '../testing.ts';
 import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
-import { dayOf } from '../day.ts';
+import { dayOf, dayText } from '../day.ts';
 import { addDays } from '../tracking/due.ts';
 import { findItem } from '../tracking/access.ts';
 import { get } from '../tracking/read.ts';
@@ -83,7 +83,7 @@ describe('forecasts in the hub', () => {
     expect(part).toContain(`off the path:\n  PLAN-3  ${addDays(today, 4)}  slack 4`);
     expect(await outline(t.ctx, a, parseAddress('PLAN#critical-path'))).toContain('PLANM-1 Checkout ready forecast');
     // People see the range on the item's page and as a band on the roadmap's timeline, which ends at the milestone at risk.
-    expect(await (await t.app.request(`/w/${ws.slug}/work/PLAN-2`, { headers: ada.headers })).text()).toContain(`Forecast</span><b>50% by ${addDays(today, 8)}`);
+    expect(await (await t.app.request(`/w/${ws.slug}/work/PLAN-2`, { headers: ada.headers })).text()).toContain(`<small>Likely by</small><strong>${dayText(addDays(today, 8))}</strong>`);
     const roadmap = await roadmapOf(t.ctx, a, 'PLAN');
     expect(roadmap.items.find((i) => i.key === 'PLAN-2')?.forecast).toEqual({ p50: addDays(today, 8), p85: addDays(today, 8) });
     expect(roadmap.milestone).toMatchObject({ key: 'PLANM-1', atRisk: true, path: ['PLAN-1', 'PLAN-2'] });

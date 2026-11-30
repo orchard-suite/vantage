@@ -27,7 +27,7 @@ import { dueOf, dueWhere, type Due, type DueFilter } from './due.ts';
 import { DELEGATIONS } from './standing.ts';
 import { isProposal, proposalView, type ProposalView } from './proposal.ts';
 import { exposureOf, exposureText, isRisk } from './risk.ts';
-import { cardForecast } from '../forecast/read.ts';
+import { cardForecast, type Outlook } from '../forecast/read.ts';
 import { isInsight } from '../insights/insight.ts';
 import { unreadableLines } from './tickets.ts';
 
@@ -68,6 +68,8 @@ export interface Card {
   readonly attested?: string;
   /** The live run: which agent works it, for whom, until when, while the claim holds. */
   readonly claim?: string;
+  /** The same run for its page: who works it, and the instant the claim ends. */
+  readonly working?: { readonly by: string; readonly until: string };
   readonly runs: number;
   /** For a parent: the span its parts give it, from the earliest start to the latest end. */
   readonly span?: Span;
@@ -81,6 +83,8 @@ export interface Card {
   readonly exposure?: string;
   /** For open work and an open milestone: when it will finish, as a range from measured flow (VAN-3030). */
   readonly forecast?: string;
+  /** For open work: the forecast's dates, where they come from, and what it waits on, for its page. */
+  readonly outlook?: Outlook;
   /** The outside tickets it waits on or is proven by that their connector cannot read, one line each; such a wait stays held. */
   readonly unreadable?: readonly string[];
 }
@@ -112,10 +116,11 @@ async function people(ctx: AppContext, ids: readonly (string | null)[]): Promise
 export const actingText = (person: string, agent: string | undefined): string => (agent ? `${agent} for ${person}` : person);
 
 /** A live claim in one line: who works it, for whom, until when, and its run. */
-async function claimText(ctx: AppContext, c: NonNullable<ItemState['claim']>): Promise<string> {
+async function claimOf(ctx: AppContext, c: NonNullable<ItemState['claim']>): Promise<{ claim: string; working: { by: string; until: string } }> {
   const person = (await people(ctx, [c.userId])).get(c.userId) ?? 'a person';
   const agent = c.agentId ? (await agentLabels(ctx.db, [c.agentId])).get(c.agentId) : undefined;
-  return `${actingText(person, agent)} until ${clockOf(c.until)}, run ${c.run.replace(/^(user|agent):/, '').slice(0, 8)}`;
+  const by = actingText(person, agent);
+  return { claim: `${by} until ${clockOf(c.until)}, run ${c.run.replace(/^(user|agent):/, '').slice(0, 8)}`, working: { by, until: c.until } };
 }
 
 export async function cardOf(ctx: AppContext, p: Principal, f: Found): Promise<Card> {
@@ -156,11 +161,12 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found): Promise<C
     hasBody: !def.owner,
     ...(isWorked(def) && !isInsight(def) ? { proof: `${proofText(await readProof(ctx.db, item))}${item.attested ? `; ${attestedText(item.attested)}` : ''}` } : {}),
     ...(item.attested ? { attested: item.attested } : {}),
-    ...(item.claim && Date.parse(item.claim.until) > Date.now() ? { claim: await claimText(ctx, item.claim) } : {}),
+    ...(item.claim && Date.parse(item.claim.until) > Date.now() ? await claimOf(ctx, item.claim) : {}),
     runs: item.runs,
     ...(span ? { span } : {}),
     ...(isMilestone(def) ? { milestone: await rollupOf(ctx.db, item, forecast.range) } : {}),
     ...(forecast.line ? { forecast: forecast.line } : {}),
+    ...(forecast.outlook ? { outlook: forecast.outlook } : {}),
     ...(unreadable.length ? { unreadable } : {}),
     ...withDue(dueOf(rootOf(def), item.labels, item.class, dayOf(), ctx.config.DUE_SOON_DAYS)),
     ...(isRisk(def) && exposureText(item.labels) ? { exposure: exposureText(item.labels)! } : {}),
@@ -408,7 +414,7 @@ export async function notes(ctx: AppContext, f: Found, opts: { before?: number; 
   const said = await people(ctx, rows.map((x) => (x.data.type === 'noted' ? (x.data.said?.by ?? null) : null)));
   const lines = rows.map((x) => {
     const d = x.data;
-    const text = d.type === 'noted' ? d.text : d.type === 'moved' ? `(moving ${d.from} → ${d.to}) ${d.note ?? ''}` : '';
+    const text = d.type === 'noted' ? d.text : d.type === 'moved' ? `Moved from ${d.from} to ${d.to}${d.note ? `: ${d.note}` : '.'}` : '';
     // A note an import brought across says who wrote it and when, there; the importer is only who carried it.
     if (d.type === 'noted' && d.said) return `### ${clockOf(new Date(d.said.at))} ${d.said.by ? (said.get(d.said.by) ?? d.said.name) : d.said.name}\n\n${text}`;
     return `### ${clockOf(x.at)} ${x.actor_id ? actingText(who.get(x.actor_id) ?? 'a person', x.agent_id ? (agents.get(x.agent_id) ?? 'an agent') : undefined) : 'the hub'}\n\n${text}`;

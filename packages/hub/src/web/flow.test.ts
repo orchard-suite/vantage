@@ -132,9 +132,9 @@ describe('the flow pages', () => {
     const target = carrierTarget('deployed', { repository: 'github.com/acme/shop', name: 'production', at: '2026-03-02T10:00:00.000Z', sha: 'a1b2c3d4e5f6a7b8c9d0a1b2c3d4e5f6a7b8c9d0' });
     await t.ctx.db.transaction((tx) => append(tx, { orgId: me.principal.orgId, itemId: row!.id, before, data: { type: 'linked', rel: 'proof', target }, actor: HUB, key: undefined, answer: 'linked', named: () => [] }));
     const html = await (await t.app.request(`/w/${ws}/work/SHOP-1`, { headers: me.headers })).text();
-    expect(html).toContain('What carried it');
+    expect(html).toContain('Where its commits went');
     expect(html).toContain('Deployed to production');
-    expect(html).toContain('github.com/acme/shop@a1b2c3d4');
+    expect(html).toContain('acme/shop · <code>a1b2c3d4</code>');
     expect(html).toContain(`/w/${ws}/flow/SHOP`);
   });
 });

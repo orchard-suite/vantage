@@ -128,3 +128,26 @@ export function parseMonth(key: string): Date | undefined {
   const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(key);
   return m ? instantOf(Date.UTC(Number(m[1]), Number(m[2]) - 1, 1)) : undefined;
 }
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const NEAR: Readonly<Record<number, string>> = { [-1]: 'yesterday', 0: 'today', 1: 'tomorrow' };
+
+const dayMs = (day: string): number => Date.parse(`${day}T00:00:00Z`);
+
+/** A calendar day (YYYY-MM-DD) as a person says it: today, yesterday, tomorrow, or Wed, Dec 2, with the year when it is not this one. */
+export function dayText(day: string, today: string = dayOf()): string {
+  const d = new Date(dayMs(day));
+  const near = NEAR[Math.round((dayMs(day) - dayMs(today)) / DAY_MS)];
+  if (near) return near;
+  const year = day.slice(0, 4) === today.slice(0, 4) ? '' : `, ${d.getUTCFullYear()}`;
+  return `${WEEKDAYS[d.getUTCDay()]}, ${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}${year}`;
+}
+
+/** An instant as a person says it, in the estate's time zone: today, 7:39 PM CST. */
+export function whenText(at: When, today: string = dayOf()): string {
+  const r = read(ms(at));
+  const w = new Date(r.wall);
+  const h = w.getUTCHours();
+  return `${dayText(w.toISOString().slice(0, 10), today)}, ${h % 12 || 12}:${pad(w.getUTCMinutes())} ${h < 12 ? 'AM' : 'PM'} ${r.abbr}`;
+}
