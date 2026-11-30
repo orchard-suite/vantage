@@ -132,6 +132,7 @@ export const APP_CSS = `
 .ws-scope>p{margin:0;font-size:var(--fs-s);color:var(--muted)}
 .ws-scope>p b{color:var(--ink);font-weight:600}
 .ws-profile{display:grid;grid-template-columns:minmax(96px,max-content) minmax(0,1fr);gap:6px 16px;margin:0}
+.ws-profile>div{display:grid;grid-template-columns:subgrid;grid-column:1/-1}
 .ws-profile dt{font:var(--caps);letter-spacing:var(--caps-track);text-transform:uppercase;color:var(--faint);padding-top:2px}
 .ws-profile dd{margin:0;overflow-wrap:anywhere}
 .ws-profile .inherited{display:block;font-size:var(--fs-s);color:var(--faint)}
