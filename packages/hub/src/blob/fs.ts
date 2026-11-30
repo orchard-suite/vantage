@@ -1,9 +1,29 @@
 /** Blob store on a local directory; the home deployment and development. */
-import { mkdir, readFile, readdir, rename, rm, stat, writeFile, access } from 'node:fs/promises';
+import { mkdir, open, readFile, readdir, rename, rm, stat, writeFile, access } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { dirname, join, relative } from 'node:path';
 import { assertKey, type BlobStore } from './blob.ts';
 import type { Logger } from '../log.ts';
+
+/**
+ * Writes a stream to a file a chunk at a time and answers its bytes. A
+ * request's body handed whole to Bun.write never finishes on a live server,
+ * so the chunks are read and written here.
+ */
+export async function writeChunks(path: string, body: ReadableStream<Uint8Array>): Promise<number> {
+  const file = await open(path, 'w');
+  let bytes = 0;
+  const reader = body.getReader();
+  try {
+    for (let r = await reader.read(); !r.done; r = await reader.read()) {
+      await file.write(r.value);
+      bytes += r.value.length;
+    }
+  } finally {
+    await file.close();
+  }
+  return bytes;
+}
 
 export function fsBlobStore(root: string, log: Logger): BlobStore {
   const pathOf = (key: string): string => {
@@ -32,7 +52,7 @@ export function fsBlobStore(root: string, log: Logger): BlobStore {
       await mkdir(dirname(p), { recursive: true });
       const tmp = `${p}.${randomUUID()}.tmp`;
       try {
-        const n = await Bun.write(tmp, new Response(body));
+        const n = await writeChunks(tmp, body);
         await rename(tmp, p);
         return n;
       } catch (err) {
