@@ -1,12 +1,12 @@
 /**
  * The git connector's reads from GitHub or a GitHub Enterprise server. It
  * signs in with a token or as a GitHub App (`../github/app.ts`); an app's
- * token asks for contents, metadata, and pull requests, and for contents
- * and metadata alone where the installation has not granted pull requests.
+ * token asks for contents and metadata, and for pull requests and Actions
+ * where the installation has granted them (VAN-3059, VAN-3070).
  */
-import { fetchJson, HttpError, type ConnectorContext } from '../../connector.ts';
+import { fetchJson, fetchOk, HttpError, type ConnectorContext } from '../../connector.ts';
 import { githubSigner, type GithubApp, type GithubPermissions } from '../github/app.ts';
-import { listed, type Forge } from './forge.ts';
+import { listed, type Forge, type RunState } from './forge.ts';
 
 interface CommitDetail {
   sha: string;
@@ -20,6 +20,16 @@ export const GIT_PERMISSIONS: GithubPermissions = { contents: 'read', metadata: 
 /** Reading the pull request that brought a commit in (VAN-3059): asked for, and done without where an installation has not granted it. */
 export const GIT_PULL_PERMISSIONS = { permissions: { pull_requests: 'read' }, refused: 'git pull requests not granted' } as const;
 
+/** Reading a commit's workflow runs and their logs (VAN-3070): asked for, and done without where an installation has not granted it. */
+export const GIT_ACTIONS_PERMISSIONS = { permissions: { actions: 'read' }, refused: 'git actions not granted' } as const;
+
+/** A workflow run or a job as GitHub states it. */
+function runState(status: string, conclusion: string | null): RunState {
+  if (status !== 'completed') return 'running';
+  if (conclusion === 'success') return 'passed';
+  return conclusion === 'failure' || conclusion === 'timed_out' || conclusion === 'startup_failure' ? 'failed' : 'other';
+}
+
 /** The host a repository is named under: github.com for the public API, the server's own host for Enterprise. */
 export function repositoryHost(apiUrl: string): string {
   const u = new URL(apiUrl);
@@ -27,7 +37,7 @@ export function repositoryHost(apiUrl: string): string {
 }
 
 export async function githubForge(ctx: ConnectorContext<{ token?: string | undefined; app?: GithubApp | undefined }>, base: string): Promise<Forge> {
-  const signer = await githubSigner(ctx, base, GIT_PERMISSIONS, GIT_PULL_PERMISSIONS);
+  const signer = await githubSigner(ctx, base, GIT_PERMISSIONS, [GIT_PULL_PERMISSIONS, GIT_ACTIONS_PERMISSIONS]);
   return {
     host: repositoryHost(base),
     async repository(repo) {
@@ -66,6 +76,19 @@ export async function githubForge(ctx: ConnectorContext<{ token?: string | undef
             }
             throw err;
           }
+        },
+        pipelines: async (sha, max) =>
+          (await get<{ workflow_runs: { id: number; status: string; conclusion: string | null; updated_at?: string }[] }>(`/actions/runs?head_sha=${sha}&per_page=${Math.min(max, 100)}`)).workflow_runs.map((r) => {
+            const state = runState(r.status, r.conclusion);
+            return { id: String(r.id), state, ...(state !== 'running' && r.updated_at ? { at: r.updated_at } : {}) };
+          }),
+        jobs: async (pipeline) => (await get<{ jobs: { id: number; name: string; status: string; conclusion: string | null }[] }>(`/actions/runs/${pipeline}/jobs?per_page=100`)).jobs.map((j) => ({ id: String(j.id), name: j.name, state: runState(j.status, j.conclusion) })),
+        // GitHub answers a job's log with a redirect to a signed address, read without the token.
+        async log(job) {
+          const res = await fetchOk(ctx, `${base}/repos/${repo}/actions/jobs/${job}/logs`, { headers, redirect: 'manual' });
+          const to = res.headers.get('location');
+          if (!to) return res.text();
+          return (await fetchOk(ctx, to)).text();
         },
         async commit(sha) {
           const d = await get<CommitDetail>(`/commits/${sha}`);

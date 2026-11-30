@@ -77,9 +77,11 @@ export interface Connector<C = unknown> {
   /**
    * The config with commits people named as proof added, each as
    * host/owner/name@sha: the run checks each is on the branch it reads and
-   * reports it in `checked` on that repository's changes.
+   * reports it in `checked` on that repository's changes. Those in `verify`
+   * were named as a pipeline (VAN-3070): the run also says whether the
+   * commit's pipeline passed release-damnit verify.
    */
-  checkCommits?(config: C, commits: readonly string[]): C;
+  checkCommits?(config: C, commits: readonly string[], verify?: readonly string[]): C;
   /**
    * The config with what a commit's delivery evidence is read against
    * (VAN-3059): the branch globs and environments kinds name, and the
@@ -166,6 +168,20 @@ export async function fetchJson<T = unknown>(ctx: Pick<ConnectorContext, 'fetch'
     throw new HttpError(res.status, url, text);
   }
   return (await res.json()) as T;
+}
+
+/** A request whose answer is not JSON, such as a log: the response once it is ok, or a redirect asked for with `redirect: manual`; any other answer throws its HttpError. */
+export async function fetchOk(ctx: Pick<ConnectorContext, 'fetch' | 'signal' | 'log'>, url: string, init: FetchInit = {}): Promise<Response> {
+  ctx.log.debug('http request', { url, method: init.method ?? 'GET' });
+  const { expected, ...rest } = init;
+  const res = await ctx.fetch(url, { ...rest, signal: ctx.signal });
+  if (!res.ok && !(res.status >= 300 && res.status < 400 && rest.redirect === 'manual')) {
+    const text = await res.text();
+    if (expected?.includes(res.status)) ctx.log.debug('http request answered as expected', { url, status: res.status });
+    else ctx.log.error('http request failed', { url, status: res.status });
+    throw new HttpError(res.status, url, text);
+  }
+  return res;
 }
 
 interface Tagged<T> {

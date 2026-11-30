@@ -4,7 +4,8 @@
  * commit's message, time, and files, whether a commit is on a branch, its
  * tags, whether a tag carries a commit, the pull or merge requests that
  * brought a commit in, the branches, and whether one commit's history holds
- * another (VAN-3059). Each forge signs in its own way
+ * another (VAN-3059), and a commit's pipelines, their jobs, and a job's log
+ * (VAN-3070). Each forge signs in its own way
  * and answers in its own shape; the connector reads them all the same.
  */
 
@@ -36,6 +37,30 @@ export interface RepositoryReader {
   branches(max: number): Promise<string[]>;
   /** Whether commit `of` carries commit `sha`: its history holds it, or it is that commit. */
   isAncestor(sha: string, of: string): Promise<boolean>;
+  /** The pipelines that ran for the commit, newest first, at most `max`; throws the forge's 403 or 404 when it will not show them. */
+  pipelines(sha: string, max: number): Promise<ForgePipeline[]>;
+  /** A pipeline's jobs. */
+  jobs(pipeline: string): Promise<ForgeJob[]>;
+  /** A job's log as text. */
+  log(job: string): Promise<string>;
+}
+
+/** How a pipeline or a job stands: running until it finishes, then passed, failed, or other (cancelled, skipped, manual). */
+export type RunState = 'running' | 'passed' | 'failed' | 'other';
+
+/** A pipeline the forge ran for a commit: a GitHub Actions workflow run or a GitLab pipeline. */
+export interface ForgePipeline {
+  readonly id: string;
+  readonly state: RunState;
+  /** When it finished, once it has. */
+  readonly at?: string | undefined;
+}
+
+/** One job of a pipeline. */
+export interface ForgeJob {
+  readonly id: string;
+  readonly name: string;
+  readonly state: RunState;
 }
 
 /** A pull or merge request, as far as the keys it names. */

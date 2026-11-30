@@ -10,7 +10,7 @@ import { z } from 'zod';
 
 const link = z.object({
   rel: z.enum(['came-from', 'part-of', 'waits-on', 'toward', 'relates', 'duplicates', 'threatens', 'became', 'box', 'view', 'decision', 'proof', 'adds', 'changes', 'retires']),
-  target: z.string().describe('An item (VAN-3), workspace/document#box-or-view, or a record (SHOP-2001). proof: an item, a box a connector should see, or a commit with no Work trailer, commit:<host/owner/name>@<sha> (the git connector checks it on its next run and links it with its landing time). toward: a milestone. relates and duplicates: another item. From a risk, threatens: an item or a milestone; became: the item or incident:<id> it turned into. waits-on, proof, relates, duplicates, came-from: also a ticket in another tracker, ticket:<connector>#<key>'),
+  target: z.string().describe('An item (VAN-3), workspace/document#box-or-view, or a record (SHOP-2001). proof: an item, a box a connector should see, or a commit with no Work trailer, commit:<host/owner/name>@<sha> (the git connector checks it on its next run and links it with its landing time), or the release pipeline of a commit, pipeline:<host/owner/name>@<sha> (linked, and done proof, once a green pipeline passed release-damnit verify for it). toward: a milestone. relates and duplicates: another item. From a risk, threatens: an item or a milestone; became: the item or incident:<id> it turned into. waits-on, proof, relates, duplicates, came-from: also a ticket in another tracker, ticket:<connector>#<key>'),
 });
 
 const action = {

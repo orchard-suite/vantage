@@ -1463,7 +1463,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
 - `evidence:` ties a box, view, page, or page section to repository files
   at a commit. A `git` connector reads a repository's recent history
   (`changes` on a batch) from GitHub, signed in the way the `github`
-  connector is, with an app token scoped to contents and metadata
+  connector is, with an app token scoped to contents and metadata, and to
+  pull requests and Actions where the installation grants them
   (VAN-2007), or from GitLab, cloud or self-hosted (API v4), with a token
   held as the connector's secret. Each commit carries the item keys it
   names in any common form, in its message, branch, or pull request, and
@@ -1475,7 +1476,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   branch (GitHub's compare, GitLab's refs). A checked commit is linked
   with the landing time the forge reports, in the same target form; one not
   found or off the branch comes back as a note on the item, and a
-  repository no connector reads is refused (VAN-3037). Releases are
+  repository no connector reads is refused (VAN-3037). A commit named
+  as `pipeline:<host/owner/name>@<sha>` is checked the same way, and the
+  run reads the commit's pipelines, GitHub Actions or GitLab, for a green
+  one whose succeeded job printed `release-damnit verify`'s line for the
+  commit; the hub links `verified:<host/owner/name>@<pipeline>@<at>@<sha>`,
+  done proof like a finished part, asks again while a pipeline runs, and
+  notes why otherwise (VAN-3070). Releases are
   proof too (VAN-3057): the connector's `releases` says how its
   repositories release, and an entry in `repositories` may give one its
   own rule, `{"repository": "owner/name", "releases": ...}`. The rule is a

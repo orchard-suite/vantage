@@ -18,7 +18,7 @@ import { append, HUB, lockFeed, stateById } from './store.ts';
 import type { ItemState } from './state.ts';
 import type { AppContext } from '../context.ts';
 import type { Appended } from './notify-items.ts';
-import { carrierTarget, commitPrefix, commitTarget, releaseTarget, type CommitProof } from './commit-target.ts';
+import { carrierTarget, commitPrefix, commitTarget, releaseTarget, verifiedTarget, type CommitProof } from './commit-target.ts';
 import { dependents, rework, tellReworked } from './worked.ts';
 import { hasDeliveryPath } from './delivery.ts';
 
@@ -106,6 +106,16 @@ export async function proveItems(ctx: AppContext, orgId: string, proofs: Readonl
             const target = carrierTarget(kindOf, { repository: c.repository, name: b.name, at: b.at, sha: c.sha });
             if (s.links.some((l) => l.rel === 'proof' && l.target === target)) continue;
             const line = `${s.key} has ${kindOf === 'branch' ? `branch ${b.name}` : `a deployment to ${b.name}`} as proof, carrying ${c.sha.slice(0, 8)}`;
+            s = await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'linked', rel: 'proof', target }, actor: HUB, key: undefined, answer: line, named });
+            linked.push(line);
+            if (!touched.includes(id)) touched.push(id);
+          }
+        }
+        // The pipeline that passed release-damnit verify for a commit named as a pipeline is proof too (VAN-3070), linked once.
+        if (c.verified) {
+          const target = verifiedTarget({ repository: c.repository, pipeline: c.verified.pipeline, at: c.verified.at, sha: c.sha });
+          if (!s.links.some((l) => l.rel === 'proof' && l.target === target)) {
+            const line = `${s.key} has pipeline ${c.verified.pipeline} as proof, which passed release-damnit verify for ${c.sha.slice(0, 8)}`;
             s = await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'linked', rel: 'proof', target }, actor: HUB, key: undefined, answer: line, named });
             linked.push(line);
             if (!touched.includes(id)) touched.push(id);

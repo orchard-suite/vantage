@@ -1,0 +1,4 @@
+[0Ksection_start:1764439510:step_script[0K[36;1mExecuting "step_script" stage of the job script[0;m
+[32;1m$ release-damnit verify[0;m
+[0;32mrelease-damnit verify: e0e0e0e0e landed by lander@example.com at 2026-11-29 18:00 UTC: "make check" passed on tree 2b3c4d5e6[0;m
+[0Ksection_end:1764439512:step_script[0K

@@ -1,0 +1,6 @@
+2026-11-29T18:05:10.1000000Z ##[group]Run release-damnit verify "${ALLOW[@]}"
+2026-11-29T18:05:10.1000000Z release-damnit verify "${ALLOW[@]}"
+2026-11-29T18:05:10.2000000Z ##[endgroup]
+2026-11-29T18:05:12.3456789Z release-damnit verify: d0d0d0d0d sits on c0c0c0c0c with only machine commits between
+2026-11-29T18:05:12.3456789Z release-damnit verify: c0c0c0c0c landed by lander@example.com at 2026-11-29 18:00 UTC: "make check \"evals\"" passed on tree 1a2b3c4d5
+2026-11-29T18:05:13.0000000Z ##[group]Run release-damnit
