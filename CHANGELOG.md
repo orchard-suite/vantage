@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.47.0](https://github.com/orchard-suite/vantage/compare/v4.46.0...v4.47.0) (2026-11-30)
+
+### Features
+
+* **vantage:** one shell and the new look for the hub ([1cdd992](https://github.com/orchard-suite/vantage/commit/1cdd992aa63d00ca8cb9ee0cc31fef571a82418d))
+* **vantage:** open on the inbox and the space landing ([07ef0b0](https://github.com/orchard-suite/vantage/commit/07ef0b0c951a491b4cd451ad198ff69a616895b5))
+
+### Bug Fixes
+
+* **vantage:** link each part in the item sheet ([00a0cc0](https://github.com/orchard-suite/vantage/commit/00a0cc04b00e331e937073112847f8e69fe317ec))
+* **vantage:** give the diagram bar's space link room ([9e4e708](https://github.com/orchard-suite/vantage/commit/9e4e7084aacfa77c8e13eb8056a03053b1da42d9))
+* **vantage:** keep folder and sort links on documents ([1f23b54](https://github.com/orchard-suite/vantage/commit/1f23b5489fbf0b0c0b66d9f237bdc96345308e3d))
+
 ## [4.46.0](https://github.com/orchard-suite/vantage/compare/v4.45.0...v4.46.0) (2026-11-30)
 
 ### Features
