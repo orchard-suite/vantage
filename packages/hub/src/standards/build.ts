@@ -5,6 +5,7 @@
  * loads the rows and decides what to publish.
  */
 import type { Scope } from '../scopes/repo.ts';
+import { canonicalJson } from '../canonical.ts';
 import { sha256 } from '../crypto.ts';
 import { BOTH, packVersion, splitBinding, type Change, type ConflictPin, type EditionBody, type PackPin, type PagePin, type ScopeKey, type StandardLine } from './model.ts';
 import type { ClashRule } from './setting.ts';
@@ -128,18 +129,11 @@ export function sharedScope(a: ScopeKey, b: ScopeKey, byId: ReadonlyMap<string, 
   return chainOf(a, byId).find((k) => up.has(k)) ?? '';
 }
 
-/** A value with its keys in one order, so the same body always hashes the same. */
-function canonical(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(canonical);
-  if (value && typeof value === 'object') return Object.fromEntries(Object.keys(value).sort().map((k) => [k, canonical((value as Record<string, unknown>)[k])]));
-  return value;
-}
-
 export async function hashBody(body: EditionBody): Promise<string> {
-  return `sha256:${await sha256(JSON.stringify(canonical(body)))}`;
+  return `sha256:${await sha256(canonicalJson(body))}`;
 }
 
-const same = (a: unknown, b: unknown): boolean => JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
+const same = (a: unknown, b: unknown): boolean => canonicalJson(a) === canonicalJson(b);
 
 /** What `next` changes against `last`: lines by record, packs by id and scope, pages by address. */
 export function changesOf(last: EditionBody, next: EditionBody): Change[] {
