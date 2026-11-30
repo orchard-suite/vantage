@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-/** vantage-hub web|worker|migrate */
+/** vantage-hub web|worker|migrate|restore */
 import { syncBroker } from './events/outbox.ts';
 import { syncCatalogPush } from './catalog/push.ts';
 import { ConfigError, loadConfig, type Config } from './config.ts';
@@ -10,6 +10,7 @@ import { createHubMetrics, observeProcess, observeQueue } from './metrics.ts';
 import { connectPostgres } from './db/postgres.ts';
 import { databasePassword } from './db/auth.ts';
 import { migrate } from './db/migrate.ts';
+import { loadDump, recordRestore, type Loaded } from './restore/restore.ts';
 import { refreshBindSources } from './documents/save.ts';
 import { relayKinds } from './tracking/register.ts';
 import { backfillCitations } from './decisions/citations.ts';
@@ -32,6 +33,9 @@ const HELP = `vantage-hub <command>
             stalls requests while it renders, so run worker beside it instead)
   worker    Run the render, connector, publication, and maintenance worker
   migrate   Apply pending database migrations and exit
+  restore <dump>
+            Load a nightly dump (.sql or .sql.gz) into an empty database, count
+            every table against the dump, migrate, and record the restore
 `;
 
 async function buildContext(config: Config, log: Logger, cmd: string): Promise<AppContext & { shutdownTelemetry: () => Promise<void> }> {
@@ -53,6 +57,17 @@ async function buildContext(config: Config, log: Logger, cmd: string): Promise<A
   return { config, db, dbRead, blob, log, tracer: telemetry.tracer, metrics: createHubMetrics(), connectors, targets, fetch: globalThis.fetch, render, ai: providerFromConfig(config, globalThis.fetch, log.child({ component: 'ai' })), issuerTokens, connectorTokens, shutdownTelemetry: telemetry.shutdown };
 }
 
+/** Applies the migrations and the backfills that follow them; what `migrate` runs, and a restore after it loads. */
+async function migrateHub(ctx: AppContext, config: Config, log: Logger): Promise<{ applied: string[] }> {
+  const out = await migrate(ctx.db, log);
+  const refreshed = await refreshBindSources(ctx.db, log);
+  const cited = await backfillCitations(ctx);
+  const relaid = await relayKinds(ctx.db, log);
+  await syncBroker(ctx.db, config);
+  process.stdout.write(`applied ${out.applied.length}, skipped ${out.skipped}, refreshed sources of ${refreshed} documents, indexed citations of ${cited.documents} documents and ${cited.records} records, laid ${relaid} kinds over their bases again\n`);
+  return out;
+}
+
 export async function main(argv: string[]): Promise<number> {
   const cmd = argv[0] ?? 'help';
   if (cmd === 'help' || cmd === '--help') {
@@ -72,7 +87,17 @@ export async function main(argv: string[]): Promise<number> {
   setTimeZone(config.TIME_ZONE);
   const log = createLogger(config.LOG_LEVEL, undefined, { service: 'vantage-hub', cmd });
   log.info('hub.start', { cmd, timeZone: config.TIME_ZONE, authMode: config.AUTH_MODE, blob: config.BLOB_DRIVER, workerEmbedded: config.WORKER_EMBEDDED, port: config.PORT });
-  const ctx = await buildContext(config, log, cmd);
+  // A restore loads the dump before anything else opens the database.
+  let loaded: Loaded | undefined;
+  if (cmd === 'restore') {
+    const file = argv[1];
+    if (!file) {
+      process.stderr.write(`restore needs the dump file\n${HELP}`);
+      return 1;
+    }
+    loaded = await loadDump(config.DATABASE_URL, file, log, await databasePassword(config));
+  }
+  const ctx = await buildContext(config, log, cmd === 'restore' ? 'migrate' : cmd);
   const stops: (() => Promise<void>)[] = [ctx.shutdownTelemetry, () => ctx.db.close(), ...(ctx.dbRead !== ctx.db ? [() => ctx.dbRead.close()] : []), () => ctx.render.close()];
   const shutdown = async (signal: string): Promise<void> => {
     log.info('hub.shutdown.start', { signal });
@@ -103,16 +128,20 @@ export async function main(argv: string[]): Promise<number> {
           await sleep(2000);
         }
       }
-      const out = await migrate(ctx.db, log);
-      const refreshed = await refreshBindSources(ctx.db, log);
-      const cited = await backfillCitations(ctx);
-      const relaid = await relayKinds(ctx.db, log);
-      await syncBroker(ctx.db, config);
-      process.stdout.write(`applied ${out.applied.length}, skipped ${out.skipped}, refreshed sources of ${refreshed} documents, indexed citations of ${cited.documents} documents and ${cited.records} records, laid ${relaid} kinds over their bases again\n`);
+      await migrateHub(ctx, config, log);
       await ctx.render.close();
       await ctx.db.close();
       await ctx.shutdownTelemetry();
       return 0;
+    }
+    case 'restore': {
+      const out = await migrateHub(ctx, config, log);
+      const r = await recordRestore(ctx.db, loaded!, out.applied, log);
+      process.stdout.write(`restore ${r.id}: ${r.tables} tables, ${r.rows} rows from ${r.source}, ${r.matched ? 'every table matched the dump' : `${r.mismatches.length} tables did not match: ${r.mismatches.map((m) => `${m.table} ${m.database} of ${m.dump}`).join(', ')}`}\n`);
+      await ctx.render.close();
+      await ctx.db.close();
+      await ctx.shutdownTelemetry();
+      return r.matched ? 0 : 1;
     }
     case 'worker': {
       await syncBroker(ctx.db, config);

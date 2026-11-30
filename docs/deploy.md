@@ -121,6 +121,15 @@ right after a write go to the primary. `database.cnpg.import` copies another
 Postgres in at the first start, for a move. `database.dumps` writes a
 nightly `pg_dump` to its own volume for a backup tier that copies files.
 
+To restore one, point `DATABASE_URL` at an empty database and run
+`vantage-hub restore <dump.sql.gz>` before the hub starts. It loads the dump
+in one transaction, counts every table's rows in the dump and again in the
+database, applies the migrations, and records the restore in the hub's own
+`restores` table, matched or not; it exits 1 when a table's rows differ.
+`GET /api/v1/admin/restores` lists every restore the hub has been through.
+It refuses a database that already holds a table. The dump carries the
+database only: restore the blob store from its own backup.
+
 `database.mode=external` uses a Postgres you bring: one server can hold the
 hub's database beside other services', each with a database and a role of
 its own. With `database.auth=azure` the hub signs in to an Azure Database

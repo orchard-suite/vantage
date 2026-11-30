@@ -15,7 +15,7 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
-    # The proofs that need a real Postgres (proof.test.ts, postgres.test.ts)
+    # The proofs that need a real Postgres (proof.test.ts, postgres.test.ts, restore.test.ts)
     # run against this service; every other hub test runs on PGlite.
     services:
       postgres:

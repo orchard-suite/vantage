@@ -1,4 +1,4 @@
-/** Organization administration: users, teams, workspace lifecycle, publications and connectors across every workspace, retention, jobs. */
+/** Organization administration: users, teams, workspace lifecycle, publications and connectors across every workspace, retention, jobs, restores. */
 import { renameFor } from '../tracking/roster.ts';
 import { Hono } from 'hono';
 import { z } from 'zod';
@@ -18,6 +18,7 @@ import { publicationJson } from './publications.ts';
 import { orgConnectors, setConnectorApproval, sourceById } from '../sources/repo.ts';
 import { sourceJson } from './sources.ts';
 import { rebuildNow } from '../standards/publish.ts';
+import { listRestores } from '../restore/restore.ts';
 
 export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
@@ -187,6 +188,9 @@ export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     const p = principal(c);
     return c.json({ jobs: await listJobs(ctx.db, p.orgId, Number(c.req.query('limit') ?? 100)) });
   });
+
+  reg.add({ method: 'get', path: '/admin/restores', summary: 'Every restore this hub has been through, newest first: the backup, its tables and rows, and whether the database held the same rows once loaded', tag: 'admin', auth: 'admin' });
+  app.get('/admin/restores', async (c) => c.json(await listRestores(ctx.dbRead)));
 
   return app;
 }
