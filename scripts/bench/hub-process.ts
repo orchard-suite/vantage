@@ -42,7 +42,8 @@ export interface BenchHub {
 interface OtlpPoint { count?: number | string; sum?: number; max?: number; bucketCounts?: (number | string)[]; explicitBounds?: number[] }
 interface OtlpBody { resourceMetrics?: { scopeMetrics?: { metrics?: { name: string; histogram?: { dataPoints?: OtlpPoint[] } }[] }[] }[] }
 
-export async function startHub(serverUrl: string, env: Record<string, string> = {}, root = HERE): Promise<BenchHub> {
+/** `restore` names a dump the hub's database is restored from before it starts, in place of an empty one. */
+export async function startHub(serverUrl: string, env: Record<string, string> = {}, root = HERE, opts: { readonly restore?: string } = {}): Promise<BenchHub> {
   const main = join(root, 'packages', 'hub', 'src', 'main.ts');
   const dir = mkdtempSync(join(tmpdir(), 'vantage-bench-'));
   const name = `vantage_bench_${Date.now().toString(36)}`;
@@ -72,12 +73,12 @@ export async function startHub(serverUrl: string, env: Record<string, string> = 
     DRAIN_SECONDS: '0',
     ...env,
   };
-  const spawn = (cmd: string, extra: Record<string, string> = {}): Subprocess => {
+  const spawn = (cmd: string, extra: Record<string, string> = {}, args: readonly string[] = []): Subprocess => {
     const out = openSync(join(dir, `${cmd}.log`), 'a');
-    return Bun.spawn([process.execPath, main, cmd], { cwd: root, env: { ...process.env, ...base, ...extra }, stdout: out, stderr: out });
+    return Bun.spawn([process.execPath, main, cmd, ...args], { cwd: root, env: { ...process.env, ...base, ...extra }, stdout: out, stderr: out });
   };
-  const migrate = spawn('migrate');
-  if ((await migrate.exited) !== 0) throw new Error(`migrate failed:\n${tail(join(dir, 'migrate.log'))}`);
+  const migrate = opts.restore ? spawn('restore', {}, [opts.restore]) : spawn('migrate');
+  if ((await migrate.exited) !== 0) throw new Error(`${opts.restore ? 'restore' : 'migrate'} failed:\n${tail(join(dir, `${opts.restore ? 'restore' : 'migrate'}.log`))}`);
   const web = spawn('web');
   const worker = spawn('worker', { OTEL_EXPORTER_OTLP_ENDPOINT: `http://127.0.0.1:${otlp.port}`, OTEL_EXPORTER_OTLP_PROTOCOL: 'http/json' });
   const url = base['PUBLIC_URL']!;

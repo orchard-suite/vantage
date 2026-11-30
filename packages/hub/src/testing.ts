@@ -30,6 +30,32 @@ export const TEST_POOL_ROLE = 'Vantage.ConnectorPool';
 export const TEST_MODULE_ROLE = 'Vantage.Module';
 export const TEST_API_SCOPE = 'access_as_user';
 
+export interface ServedIssuer {
+  readonly url: string;
+  /** A connector app's token, as the issuer signs it for the audience it serves. */
+  sign(clientId: string): Promise<string>;
+  stop(): void;
+}
+
+/** An issuer served over HTTP, discovery and keys, for a hub started as its own process (a bench) that fetches them. */
+export async function servedIssuer(audience: string, role = TEST_CONNECTOR_ROLE): Promise<ServedIssuer> {
+  const { privateKey, publicKey } = await generateKeyPair('RS256');
+  const jwk: JWK = { ...(await exportJWK(publicKey)), kid: 'served', alg: 'RS256', use: 'sig' };
+  let url = '';
+  const server = Bun.serve({
+    port: 0,
+    fetch(req): Response {
+      const path = new URL(req.url).pathname;
+      if (path === '/.well-known/openid-configuration') return Response.json({ issuer: url, jwks_uri: `${url}/keys` });
+      if (path === '/keys') return Response.json({ keys: [jwk] });
+      return new Response('not found', { status: 404 });
+    },
+  });
+  url = `http://127.0.0.1:${server.port}`;
+  const sign = (clientId: string): Promise<string> => new SignJWT({ azp: clientId, idtyp: 'app', roles: [role] }).setProtectedHeader({ alg: 'RS256', kid: 'served' }).setIssuer(url).setAudience(audience).setSubject(`sp-${clientId}`).setIssuedAt().setExpirationTime('2h').sign(privateKey);
+  return { url, sign, stop: () => void server.stop(true) };
+}
+
 /** A signing key that stands in for the issuer: connector tokens the test hub accepts, and ones it must refuse. */
 export async function connectorIssuer() {
   const { privateKey, publicKey } = await generateKeyPair('RS256');

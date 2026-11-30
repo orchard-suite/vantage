@@ -59,7 +59,15 @@ export function rng(seed: number): () => number {
   };
 }
 
-const WORDS = 'cache export import ledger invoice report sync queue retry token login checkout price order refund search index upload schedule webhook audit backup restore migrate render deploy pipeline alert metric dashboard tenant billing quota timeout memory latency mobile banner form field filter sort page grid layout theme font locale timezone email notice reminder approval review comment thread mention badge avatar profile settings role permission team project milestone release hotfix flaky test build lint coverage'.split(' ');
+/**
+ * A vocabulary the size real tickets use: a few hundred common work words,
+ * then thousands of made-up terms (names of systems, screens, customers),
+ * drawn so a few words are everywhere and most are rare, as in real text.
+ */
+const COMMON = 'cache export import ledger invoice report sync queue retry token login checkout price order refund search index upload schedule webhook audit backup restore migrate render deploy pipeline alert metric dashboard tenant billing quota timeout memory latency mobile banner form field filter sort page grid layout theme font locale timezone email notice reminder approval review comment thread mention badge avatar profile settings role permission team project milestone release hotfix flaky test build lint coverage'.split(' ');
+const SYLLABLES = 'ka lo mi ne ru sa ti vo xe zu ba de fi go hu ja ke li mo nu pa qe ri so tu va we yi za'.split(' ');
+const TERMS = Array.from({ length: 4000 }, (_, i) => `${SYLLABLES[i % 30]}${SYLLABLES[Math.floor(i / 30) % 30]}${SYLLABLES[Math.floor(i / 900) % 30]}`);
+const WORDS = [...COMMON, ...TERMS];
 const STATES = [
   { status: 'To Do', weight: 0.18 },
   { status: 'In Progress', weight: 0.08 },
@@ -88,7 +96,8 @@ const pick = <T extends { weight: number }>(r: () => number, xs: readonly T[]): 
   for (const v of xs) if ((x -= v.weight) <= 0) return v;
   return xs[xs.length - 1]!;
 };
-const words = (r: () => number, n: number): string => Array.from({ length: n }, () => WORDS[Math.floor(r() * WORDS.length)]!).join(' ');
+// The square skews the draw toward the front of the list: common words often, each made-up term rarely.
+const words = (r: () => number, n: number): string => Array.from({ length: n }, () => WORDS[Math.floor(r() ** 2 * WORDS.length)]!).join(' ');
 const sentence = (r: () => number, n: number): string => {
   const w = words(r, n);
   return `${w[0]!.toUpperCase()}${w.slice(1)}.`;
