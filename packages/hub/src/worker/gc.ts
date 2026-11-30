@@ -12,6 +12,7 @@ import { pruneLeases } from '../leases/lease.ts';
 import { pruneOAuth } from '../auth/oauth.ts';
 import type { AppContext } from '../context.ts';
 import { audit } from '../audit.ts';
+import { dropTrackedWork, releaseItemFiles } from '../workspace-lifecycle.ts';
 import type { JobLog } from './jobs.ts';
 import { assetKey, type Attachment } from '../documents/assets.ts';
 import { iconKey } from '../workspace-icons.ts';
@@ -148,11 +149,14 @@ export async function runPurge(ctx: AppContext, orgId: string, jlog: JobLog): Pr
   for (const w of due) {
     for (const r of await ctx.db.query<{ hash: string }>("select distinct a->>'hash' as hash from versions v join documents d on d.id = v.document_id, jsonb_array_elements(v.attachments) a where d.workspace_id = $1", [w.id])) assets.add(r.hash);
     for (const r of await ctx.db.query<{ hash: string }>('select hash from workspace_icons where workspace_id = $1', [w.id])) icons.add(r.hash);
-    await ctx.db.transaction(async (tx) => {
+    const files = await ctx.db.transaction(async (tx) => {
+      const keys = await dropTrackedWork(tx, w.id);
       await tx.query('delete from workspaces where id = $1', [w.id]);
       await audit(tx, log, { orgId, who: 'worker', what: 'workspace.purge', surface: 'worker', target: `workspace:${w.id}`, details: { slug: w.slug } });
+      return keys;
     });
-    jlog.add('info', `purged workspace ${w.slug}`, { workspaceId: w.id });
+    const released = await releaseItemFiles(ctx, files);
+    jlog.add('info', `purged workspace ${w.slug}`, { workspaceId: w.id, files: released });
     log.info('purge.workspace', { workspaceId: w.id, slug: w.slug });
   }
   if (due.length) {
