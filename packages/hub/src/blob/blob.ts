@@ -61,16 +61,30 @@ export class TooLarge extends Error {
   }
 }
 
+/**
+ * The stream read a chunk at a time, each chunk handed to `each` before it
+ * passes on; the stream errors when `each` throws. It pulls from the
+ * source's reader rather than piping through a TransformStream: a live
+ * request's body piped that way fails inside the hub.
+ */
+export function through(body: ReadableStream<Uint8Array>, each: (chunk: Uint8Array) => void): ReadableStream<Uint8Array> {
+  const reader = body.getReader();
+  return new ReadableStream<Uint8Array>({
+    async pull(out) {
+      const r = await reader.read();
+      if (r.done) return out.close();
+      each(r.value);
+      out.enqueue(r.value);
+    },
+    cancel: (reason) => reader.cancel(reason),
+  });
+}
+
 /** The stream, erroring with TooLarge once it has passed `max` bytes, so a store writing it keeps nothing. */
 export function capped(body: ReadableStream<Uint8Array>, max: number): ReadableStream<Uint8Array> {
   let seen = 0;
-  return body.pipeThrough(
-    new TransformStream<Uint8Array, Uint8Array>({
-      transform(chunk, c) {
-        seen += chunk.length;
-        if (seen > max) c.error(new TooLarge(max));
-        else c.enqueue(chunk);
-      },
-    }),
-  );
+  return through(body, (chunk) => {
+    seen += chunk.length;
+    if (seen > max) throw new TooLarge(max);
+  });
 }
