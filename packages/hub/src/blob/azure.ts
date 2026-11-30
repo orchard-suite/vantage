@@ -55,6 +55,12 @@ export async function azureBlobStore(containerUrl: string, log: Logger): Promise
       await blob.uploadStream(Readable.from(chunks(body)), 8 * 1024 * 1024, 4, { blobHTTPHeaders: { blobContentType: contentType, blobCacheControl: 'public, max-age=31536000, immutable' } });
       return (await blob.getProperties()).contentLength ?? 0;
     },
+    size: async (key) => {
+      assertKey(key);
+      const blob = client.getBlockBlobClient(key);
+      if (!(await blob.exists())) return undefined;
+      return (await blob.getProperties()).contentLength ?? 0;
+    },
     getStream: async (key) => {
       assertKey(key);
       const blob = client.getBlockBlobClient(key);

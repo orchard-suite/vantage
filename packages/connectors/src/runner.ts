@@ -25,6 +25,9 @@ import type { AppIdentity, ConnectorRegistry, FetchLike, FileDrop, Logger } from
 import { decodeKept, encodeKept, keptStore, type KeptStore } from './kept.ts';
 import { runConnector } from './run.ts';
 import { secretResolver } from './secrets.ts';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 export interface RunnerOptions {
   /** The hub, for example https://vantage.example.com. */
@@ -140,15 +143,24 @@ async function storeKept(fetchImpl: FetchLike, url: string, auth: string, kept: 
 /** The hub's file drop for one connector: a file the hub already holds is never sent again. */
 export function hubFiles(fetchImpl: FetchLike, base: string, auth: string, log: Logger): FileDrop {
   return {
-    async put(bytes, contentType) {
-      const sha = createHash('sha256').update(bytes).digest('hex');
-      const url = `${base}/${sha}`;
-      const head = await fetchImpl(url, { method: 'HEAD', headers: { authorization: auth } });
-      if (head.ok) return sha;
-      const res = await fetchImpl(url, { method: 'PUT', headers: { authorization: auth, 'content-type': contentType }, body: new Blob([new Uint8Array(bytes)]) });
-      if (!res.ok) throw new Error(`the hub refused a file of ${bytes.length} bytes: ${res.status} ${(await res.text()).slice(0, 200)}`);
-      log.info('connector file sent', { sha, bytes: bytes.length });
-      return sha;
+    // The hash names the file before it is sent, so the file is spooled to the run's disk as it is hashed, then sent from there.
+    async put(body, contentType) {
+      const dir = await mkdtemp(join(tmpdir(), 'vantage-file-'));
+      const spool = join(dir, 'file');
+      try {
+        const hash = createHash('sha256');
+        const bytes = await Bun.write(spool, new Response(body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({ transform(chunk, out) { hash.update(chunk); out.enqueue(chunk); } }))));
+        const sha = hash.digest('hex');
+        const url = `${base}/${sha}`;
+        const head = await fetchImpl(url, { method: 'HEAD', headers: { authorization: auth } });
+        if (head.ok) return sha;
+        const res = await fetchImpl(url, { method: 'PUT', headers: { authorization: auth, 'content-type': contentType, 'content-length': String(bytes) }, body: Bun.file(spool) });
+        if (!res.ok) throw new Error(`the hub refused a file of ${bytes} bytes: ${res.status} ${(await res.text()).slice(0, 200)}`);
+        log.info('connector file sent', { sha, bytes });
+        return sha;
+      } finally {
+        await rm(dir, { recursive: true, force: true });
+      }
     },
   };
 }

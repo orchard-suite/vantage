@@ -40,6 +40,14 @@ export function fsBlobStore(root: string, log: Logger): BlobStore {
         throw err;
       }
     },
+    size: async (key) => {
+      try {
+        return (await stat(pathOf(key))).size;
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+        throw err;
+      }
+    },
     getStream: async (key) => {
       const p = pathOf(key);
       try {

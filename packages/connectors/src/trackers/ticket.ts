@@ -75,8 +75,8 @@ export interface TrackerReader<S = unknown> {
   describe(source: S): string;
   /** Every ticket of the project, with its comments, links, and attachments. */
   read(ctx: ConnectorContext<S>): AsyncIterable<Ticket>;
-  /** One attachment's bytes, signed as the read was. */
-  download(ctx: ConnectorContext<S>, attachment: TicketAttachment): Promise<Uint8Array>;
+  /** One attachment's bytes as a stream, signed as the read was, so a large file is never held whole. */
+  download(ctx: ConnectorContext<S>, attachment: TicketAttachment): Promise<ReadableStream<Uint8Array>>;
 }
 
 /** The ISO time of a Unix time in milliseconds, or of a time string. */

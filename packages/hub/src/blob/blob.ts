@@ -11,6 +11,8 @@ export interface BlobStore {
   get(key: string): Promise<Uint8Array | undefined>;
   /** Reads an object as a stream with its size, for files too large to buffer. */
   getStream(key: string): Promise<{ readonly body: ReadableStream<Uint8Array>; readonly size: number } | undefined>;
+  /** An object's size in bytes, or undefined when nothing is stored at the key. */
+  size(key: string): Promise<number | undefined>;
   delete(key: string): Promise<void>;
   /** Keys under a prefix, for garbage collection. */
   list(prefix: string): Promise<string[]>;
@@ -39,6 +41,7 @@ export function memoryBlobStore(): BlobStore {
       return data.length;
     },
     get: async (key) => map.get(key),
+    size: async (key) => map.get(key)?.length,
     getStream: async (key) => {
       const data = map.get(key);
       return data ? { body: new Blob([new Uint8Array(data)]).stream(), size: data.length } : undefined;

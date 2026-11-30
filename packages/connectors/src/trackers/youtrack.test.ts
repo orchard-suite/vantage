@@ -67,7 +67,7 @@ describe('youtrack reader', () => {
     const yt = instance();
     const ctx = testContext(source, yt.fetch, { '/home/ada/youtrack.token': 'test-token' });
     const bytes = await youtrackReader.download(ctx, { id: '5-1', name: 'form.png', url: 'https://tracker.example.com/api/files/5-1?sign=test' });
-    expect(new TextDecoder().decode(bytes)).toBe('PNG!');
+    expect(await new Response(bytes).text()).toBe('PNG!');
     expect(yt.calls[0]!.authorization).toBe('Bearer test-token');
     expect(attachmentUrl('https://example.com/youtrack', '/youtrack/api/files/1')).toBe('https://example.com/youtrack/api/files/1');
     expect(attachmentUrl('https://example.com/youtrack/', '/api/files/1')).toBe('https://example.com/youtrack/api/files/1');

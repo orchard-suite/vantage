@@ -18,7 +18,7 @@ function site() {
 
 function run(kept = keptStore(), files: Uint8Array[] = []) {
   const f = site();
-  const ctx = { ...testContext(config, f.fetch, { 'https://vault.example.com/secrets/jira': 't' }), kept, files: { put: async (bytes: Uint8Array) => (files.push(bytes), 'b'.repeat(64)) } };
+  const ctx = { ...testContext(config, f.fetch, { 'https://vault.example.com/secrets/jira': 't' }), kept, files: { put: async (body: ReadableStream<Uint8Array>) => (files.push(new Uint8Array(await new Response(body).arrayBuffer())), 'b'.repeat(64)) } };
   return { f, kept, files, batches: drain(jiraMirrorConnector.discover(ctx)) };
 }
 

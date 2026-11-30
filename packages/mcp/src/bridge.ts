@@ -250,8 +250,8 @@ export async function createBridge(link: HubLink, opts: BridgeOptions = {}): Pro
       const done = await importFromTracker(
         {
           importBatch: async (body) => (await rest('PUT', '/items/import', body)).json(),
-          attach: async (item, name, contentType, bytes, key) => {
-            const res = await fetchHub(`${link.url}/api/v1/items/${encodeURIComponent(item)}/files?name=${encodeURIComponent(name)}`, { method: 'POST', headers: { authorization: `Bearer ${link.token}`, ...sent, 'content-type': contentType, 'idempotency-key': key }, body: Buffer.from(bytes) });
+          attach: async (item, name, contentType, body, key) => {
+            const res = await fetchHub(`${link.url}/api/v1/items/${encodeURIComponent(item)}/files?name=${encodeURIComponent(name)}`, { method: 'POST', headers: { authorization: `Bearer ${link.token}`, ...sent, 'content-type': contentType, 'idempotency-key': key }, body, duplex: 'half' } as RequestInit);
             if (!res.ok) throw new Error(`${res.status}: the hub refused the file`);
           },
         },
