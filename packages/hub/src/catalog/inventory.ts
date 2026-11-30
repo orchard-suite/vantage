@@ -10,7 +10,7 @@ import type { LifecycleMove, LifecycleState } from '@vantage/model';
 import { evidenceText, kindFlow } from './flow.ts';
 import type { Db } from '../db/db.ts';
 import { scopeName, type EditionBody, type Manifest } from '../standards/model.ts';
-import { PREFIX } from './kinds.ts';
+import { BLUEPRINTS, PREFIX } from './kinds.ts';
 
 /** One entity as the catalog's ingest takes it. */
 export interface Entity {
@@ -152,5 +152,25 @@ export async function inventoryOf(db: Db, orgId: string, hub: string): Promise<E
       relations: { kind: d.kind_id ? (kindKey.get(d.kind_id) ?? null) : null },
     });
   }
-  return out;
+  return out.map(withIds);
+}
+
+const RELATIONS = new Map(BLUEPRINTS.map((b) => [b.id, b.relations]));
+
+/**
+ * An entity whose every link names its target as an id (`kind:key`), never a
+ * bare key: the catalog reads a key that holds a colon, as a scope's name
+ * does, as a kind and a key.
+ */
+function withIds(e: Entity): Entity {
+  const defs = RELATIONS.get(e.blueprint) ?? {};
+  const id = (target: string, key: string): string => `${target}:${key}`;
+  const relations = Object.fromEntries(
+    Object.entries(e.relations).map(([name, v]) => {
+      const target = defs[name]?.target;
+      if (!target || v === null) return [name, v];
+      return [name, typeof v === 'string' ? id(target, v) : v.map((x) => id(target, x))];
+    }),
+  );
+  return { ...e, relations };
 }

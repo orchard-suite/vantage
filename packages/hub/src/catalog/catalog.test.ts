@@ -12,6 +12,8 @@ import { grantStanding } from '../tracking/standing-write.ts';
 import { BLUEPRINTS, PREFIX } from './kinds.ts';
 import { pushCatalog } from './push.ts';
 import { decideApproval } from './approvals.ts';
+import { writeEdition } from '../standards/repo.ts';
+import { EMPTY_BODY } from '../standards/model.ts';
 
 const KINDS = [
   'title: Shop plan\nkind: { prefix: PLAN, name: Shop plan, base: roadmap-item }\nviews: []\n',
@@ -76,17 +78,32 @@ describe('the catalog push', () => {
     const all = entities();
     const one = (blueprint: string, key: string) => all.find((e) => e.blueprint === `${PREFIX}${blueprint}` && e.key === key);
     expect(one('workspace', `${org}/${ws.slug}`)).toMatchObject({ fields: { slug: ws.slug, scope: 'payments' } });
-    expect(one('document', `${org}/${ws.slug}/checkout`)).toMatchObject({ title: 'Checkout', relations: { workspace: `${org}/${ws.slug}` } });
-    expect(one('kind', `${org}/kind/PLAN`)).toMatchObject({ fields: { prefix: 'PLAN', base: 'roadmap-item' }, relations: { workspace: `${org}/${ws.slug}` } });
+    expect(one('document', `${org}/${ws.slug}/checkout`)).toMatchObject({ title: 'Checkout', relations: { workspace: `${PREFIX}workspace:${org}/${ws.slug}` } });
+    expect(one('kind', `${org}/kind/PLAN`)).toMatchObject({ fields: { prefix: 'PLAN', base: 'roadmap-item' }, relations: { workspace: `${PREFIX}workspace:${org}/${ws.slug}` } });
     // Its workflow goes with it (VAN-3021): the stages and moves the gate enforces.
     expect(one('kind', `${org}/kind/PLAN`)!.fields['stages']).toContain('planned (not-started)');
     expect(String(one('kind', `${org}/kind/PLAN`)!.fields['lifecycle'])).toContain('Planned to Building (work starts): proof');
     // An item carries its state and labels, never its body, and links the boxes it changes.
-    expect(one('item', `${org}/PLAN-1`)).toMatchObject({ title: 'PLAN-1 Cache the prices', fields: { state: 'planned', scope: 'payments', owner: 'ada@example.com', labels: ['horizon=now'] }, relations: { kind: `${org}/kind/PLAN`, boxes: [`${org}/${ws.slug}/checkout`] } });
+    expect(one('item', `${org}/PLAN-1`)).toMatchObject({ title: 'PLAN-1 Cache the prices', fields: { state: 'planned', scope: 'payments', owner: 'ada@example.com', labels: ['horizon=now'] }, relations: { kind: `${PREFIX}kind:${org}/kind/PLAN`, boxes: [`${PREFIX}document:${org}/${ws.slug}/checkout`] } });
     expect(typeof one('item', `${org}/PLAN-1`)!.fields['since_at']).toBe('string');
     expect(one('delegation', `${org}/delegation/1`)).toMatchObject({ fields: { scope: 'payments', agent: 'vantage', granted_by: 'ada@example.com', policy: ['file'], state: 'in force' } });
     // A kind's own document is the kind, not a document.
     expect(all.some((e) => e.blueprint === `${PREFIX}document` && e.title === 'Shop plan')).toBe(false);
+  });
+
+  test('a link names its target as an id, so a standard whose scope holds a colon still links the one it builds on', async () => {
+    const { t, ada, org, entities } = await seeded();
+    const edition = (scope: string, builds_on: { scope: string; version: number }[]) => ({ scope, version: 1, state: 'published' as const, hash: scope, body: EMPTY_BODY, manifest: { scope, name: scope, kind: 'team', builds_on }, changes: [], problems: [], by: 'ada@example.com' });
+    await writeEdition(t.ctx.db, ada.principal.orgId, edition('organization:acme', []));
+    await writeEdition(t.ctx.db, ada.principal.orgId, edition('team:payments', [{ scope: 'organization:acme', version: 1 }]));
+    expect(await pushCatalog(t.ctx, ada.principal.orgId)).toMatchObject({ status: 'pushed' });
+    const team = entities().find((e) => e.key === `${org}/standard/team:payments@1`)!;
+    expect(team.relations).toEqual({ builds_on: [`${PREFIX}standard:${org}/standard/organization:acme@1`] });
+    // Every link reads, at its first colon, as the kind its relation targets.
+    const targets = new Map(BLUEPRINTS.map((b) => [b.id, b.relations]));
+    for (const e of entities())
+      for (const [name, v] of Object.entries(e.relations))
+        for (const x of v === null ? [] : Array.isArray(v) ? v : [v]) expect(String(x).slice(0, String(x).indexOf(':'))).toBe(targets.get(e.blueprint)![name]!.target);
   });
 
   test('a change queues one push for the organization, and a push of the same holdings sends nothing', async () => {
