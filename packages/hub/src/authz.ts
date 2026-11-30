@@ -4,13 +4,15 @@
  * the organization. What a person reaches and what is theirs differ only
  * for admins: their library (sidebar, home, search, lists) holds the
  * workspaces they own or were shared, and the admin console holds the
- * rest. Automation tokens are pinned to one workspace.
+ * rest. An automation token reaches one workspace, a set, or every
+ * workspace its maker is a member of, at its role, never past its maker
+ * (VAN-2014).
  * TEAM_WORKSPACES decides who may make team workspaces. Deleting a
  * diagram takes the author role and the workspace's delete rule.
  */
 import type { Db } from './db/db.ts';
 import { maybe } from './db/db.ts';
-import type { Principal, Role } from './auth/principal.ts';
+import { scopeReaches, type Principal, type Role } from './auth/principal.ts';
 import type { Config } from './config.ts';
 import { forbidden, notFound, unauthorized } from './http.ts';
 
@@ -83,7 +85,7 @@ async function listWorkspaces(db: Db, p: Principal, opts: { includeDisabled: boo
       );
   const out: AccessibleWorkspace[] = [];
   for (const { rank, ...r } of rows) {
-    if (p.token?.kind === 'automation' && p.token.scope.workspaceId !== r.id) continue;
+    if (p.token?.kind === 'automation' && !scopeReaches(p.token.scope, r.id)) continue;
     // An admin holds author everywhere, also in a workspace that shares only viewer with them.
     const role = cap(Number(rank) >= 2 || p.admin ? 'author' : 'viewer', p);
     if (role) out.push({ ...r, role });

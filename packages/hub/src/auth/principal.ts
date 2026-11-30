@@ -4,10 +4,27 @@ import type { Surface } from '../audit.ts';
 export type TokenKind = 'personal' | 'automation';
 export type Role = 'viewer' | 'author';
 
+/**
+ * What an automation token reaches (VAN-2014): one workspace, a set of
+ * workspaces, or every workspace its maker is a member of, each at one
+ * role and never past what its maker holds there. Exactly one of
+ * workspaceId, workspaceIds, and reach is set.
+ */
 export interface TokenScope {
-  /** Automation tokens: the one workspace they may touch, at this role. */
+  /** The one workspace it may touch. */
   readonly workspaceId?: string;
+  /** The workspaces it may touch. */
+  readonly workspaceIds?: readonly string[];
+  /** Every workspace its maker is a member of, as they change. */
+  readonly reach?: 'maker';
   readonly role?: Role;
+}
+
+/** Whether a token's scope reaches a workspace; its maker's own membership is checked beside it. */
+export function scopeReaches(scope: TokenScope, workspaceId: string): boolean {
+  if (scope.reach === 'maker') return true;
+  if (scope.workspaceIds) return scope.workspaceIds.includes(workspaceId);
+  return scope.workspaceId === workspaceId;
 }
 
 export interface Principal {
@@ -32,6 +49,16 @@ export interface Principal {
   readonly run?: string;
   /** A person's pick of light or dark, read with the rest of their row; absent follows their system. */
   readonly theme?: 'light' | 'dark';
+}
+
+/**
+ * Whether the caller holds a viewer token that spans workspaces (VAN-2014):
+ * it writes nothing on any route, so its reach can never become a write
+ * that no workspace role guards. A one-workspace token keeps the role gate it always had.
+ */
+export function readsOnly(p: Pick<Principal, 'token'>): boolean {
+  const t = p.token;
+  return t?.kind === 'automation' && t.scope.role === 'viewer' && t.scope.workspaceId === undefined;
 }
 
 export function describe(p: Principal): string {

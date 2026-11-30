@@ -1,6 +1,7 @@
 /**
  * Request middleware: a request id and span, structured start and end
- * lines, security headers, authentication, CSRF for cookie sessions, and
+ * lines, security headers, authentication, CSRF for cookie sessions, the
+ * read-only door for a viewer token that spans workspaces (VAN-2014), and
  * the error handler that turns HttpError into JSON for clients and a page
  * for a browser.
  */
@@ -14,6 +15,7 @@ import { HttpError } from '../http.ts';
 import type { HubEnv } from './env.ts';
 import type { Surface } from '../audit.ts';
 import { PictureTooLargeError } from '@vantage/render';
+import { readsOnly } from '../auth/principal.ts';
 import { PoolBusyError } from '../render/pool.ts';
 import { isPageRequest, pageError } from './page-errors.ts';
 
@@ -106,6 +108,15 @@ export function csrfGuard(publicUrl: string): MiddlewareHandler<HubEnv> {
       const ok = reqOrigin === origin || (header !== undefined && header === c.get('csrf'));
       if (!ok) throw new HttpError(403, 'cross-site request rejected', { expectedOrigin: origin });
     }
+    await next();
+  };
+}
+
+/** A viewer token that spans workspaces (VAN-2014) reads and never writes: every method but GET, HEAD, and OPTIONS is refused, on the API, MCP, and pages alike. */
+export function readOnlyGuard(): MiddlewareHandler<HubEnv> {
+  return async (c, next) => {
+    const p = c.get('principal');
+    if (p && readsOnly(p) && !SAFE_METHODS.has(c.req.method)) throw new HttpError(403, 'a viewer token for many workspaces only reads');
     await next();
   };
 }
