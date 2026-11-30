@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.58.0](https://github.com/orchard-suite/vantage/compare/v4.57.1...v4.58.0) (2026-11-30)
+
+### Features
+
+* **vantage:** records get an owner and climb scopes ([bf1e8e1](https://github.com/orchard-suite/vantage/commit/bf1e8e1c14def9277bcc2d77716c395792ca76ff))
+
 ## [4.57.1](https://github.com/orchard-suite/vantage/compare/v4.57.0...v4.57.1) (2026-11-30)
 
 ### Bug Fixes
