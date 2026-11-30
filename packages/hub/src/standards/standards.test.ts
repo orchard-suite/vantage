@@ -140,6 +140,25 @@ describe('standards built from positions', () => {
     expect(await bob.call('vantage_write', { writes: [{ address: 'standard', text: stringify(settings) }] })).toContain('payments adopts no pack');
   });
 
+  test("a pack a judge's source brings is named with its source, not pinned, and lets a line its rules check through", async () => {
+    const private_ = { line: 'Storage is never public.', binding: 'must', binds: ['systems'], checked_by: ['azure-policy.azure.storage-private'] };
+    const n = editionOf(await read('standard/finance'));
+    expect(await admin.call('vantage_write', { writes: [{ address: 'FIN', text: record('Storage stays private', { position: private_ }) }] })).toContain('FIN-2002');
+    expect(await admin.call('vantage_outline', { address: 'standard/finance' })).toContain('FIN-2002: checked by azure-policy.azure.storage-private, but no pack azure-policy reaches this scope');
+    const settings = parse((await read('standard')).replace(/^=== .*\n/, '')) as { packs: Record<string, unknown[]> };
+    settings.packs['finance'] = [{ pack: 'azure-policy', origin: 'source', source: 'azure_policy', hash: PIN }];
+    expect((await admin.attempt('vantage_write', { writes: [{ address: 'standard', text: stringify(settings) }] })).text).toContain('hash');
+    settings.packs['finance'] = [{ pack: 'azure-policy', origin: 'source', source: 'azure_policy' }];
+    expect(await admin.call('vantage_write', { writes: [{ address: 'standard', text: stringify(settings) }] })).toContain('finance adopts azure-policy');
+    const finance = await read('standard/finance');
+    expect(editionOf(finance)).toBe(n + 1);
+    expect(finance).toContain('Storage is never public. FIN-2002, own; checked by azure-policy.azure.storage-private');
+    expect(finance).toContain('- azure-policy brought by source azure_policy, on, from finance');
+    expect(finance).toContain('- added pack azure-policy from source azure_policy');
+    const got = await t.json('/api/v1/standards/finance', { headers: (await t.bearer('bob')).headers });
+    expect((got.body['edition'] as { body: { packs: unknown[] } }).body.packs).toContainEqual({ pack: 'azure-policy', origin: 'source', source: 'azure_policy', on: true, from: 'finance' });
+  });
+
   test('a withheld word keeps an edition from publishing', async () => {
     await admin.call('vantage_patch', { edits: [{ address: 'standard', old: 'withhold: []', new: 'withhold: [one vault]' }] });
     const n = editionOf(await read('standard/payments'));
