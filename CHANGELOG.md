@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.48.0](https://github.com/orchard-suite/vantage/compare/v4.47.0...v4.48.0) (2026-11-30)
+
+### Features
+
+* **vantage:** read the binding standard from disk ([a0916f7](https://github.com/orchard-suite/vantage/commit/a0916f74c690fbc7a322a8ef6a29d73963921742))
+
 ## [4.47.0](https://github.com/orchard-suite/vantage/compare/v4.46.0...v4.47.0) (2026-11-30)
 
 ### Features
