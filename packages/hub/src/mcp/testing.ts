@@ -5,6 +5,8 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { createBridge, type BridgeOptions, type CallMeasure, type HubLink } from '@vantage/mcp';
 import type { TestApp } from '../testing.ts';
+import { createAgent } from '../auth/agents.ts';
+import { sha256 } from '../crypto.ts';
 
 export interface Agent {
   readonly client: Client;
@@ -51,8 +53,19 @@ export interface Laptop {
   call(name: string, args?: Record<string, unknown>): Promise<string>;
 }
 
+/** Gives a token the agent the device flow would have given it, as on a laptop. */
+async function asDevice(t: TestApp, token: string): Promise<void> {
+  const row = (await t.ctx.db.query<{ id: string; org_id: string; user_id: string; agent_id: string | null }>('select id, org_id, user_id, agent_id from tokens where hash = $1', [await sha256(token)]))[0];
+  if (!row || row.agent_id) return;
+  const a = await createAgent(t.ctx.db, { orgId: row.org_id, userId: row.user_id, name: 'vantage', client: 'vantage', host: 'laptop-1' });
+  await t.ctx.db.query('update tokens set agent_id = $1 where id = $2', [a.id, row.id]);
+}
+
 /** The laptop's bridge wired to the in-process hub, as an agent on a machine with a disk sees it. With no app, the hub cannot be reached. */
-export async function laptop(t: TestApp | undefined, link: HubLink, opts: Pick<BridgeOptions, 'renewEveryMs' | 'run' | 'costOf'> = {}): Promise<Laptop> {
+export async function laptop(t: TestApp | undefined, link: HubLink, opts: Pick<BridgeOptions, 'renewEveryMs' | 'run' | 'costOf'> & { readonly asPerson?: boolean } = {}): Promise<Laptop> {
+  // A laptop signs in through the device flow, so its token names an agent; asPerson keeps a token a person made by hand.
+  const { asPerson, ...bridgeOpts } = opts;
+  if (t && !asPerson) await asDevice(t, link.token);
   const logs: string[] = [];
   const calls: CallMeasure[] = [];
   const fetchViaApp = (input: string | URL, init?: RequestInit): Promise<Response> => {
@@ -67,7 +80,7 @@ export async function laptop(t: TestApp | undefined, link: HubLink, opts: Pick<B
     return client;
   };
   // Each test laptop is its own session unless the test names one; the machine running the tests may be an agent session itself.
-  const bridge = await createBridge(link, { connectHub, fetch: fetchViaApp, log: (line) => logs.push(line), onCall: (m) => calls.push(m), run: randomUUID(), ...opts });
+  const bridge = await createBridge(link, { connectHub, fetch: fetchViaApp, log: (line) => logs.push(line), onCall: (m) => calls.push(m), run: randomUUID(), ...bridgeOpts });
   const [a, b] = InMemoryTransport.createLinkedPair();
   await bridge.connect(a);
   const client = new Client({ name: 'agent', version: '0' });

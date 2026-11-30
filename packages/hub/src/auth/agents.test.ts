@@ -72,3 +72,21 @@ describe('agents act for a person', () => {
     expect((await t.json('/api/v1/me', { headers: { authorization: `Bearer ${second}` } })).status).toBe(200);
   });
 });
+
+describe('a device token made before agents existed', () => {
+  test('is given the agent the device flow would have made, and a token a person named stays theirs', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const t = await testApp();
+    const ada = await t.bearer('ada');
+    const device = await deviceToken(t, ada.principal.userId, { name: 'vantage on laptop-1', client: 'vantage', host: 'laptop-1' });
+    const own = await t.bearer('ada');
+    await t.ctx.db.query("update tokens set agent_id = null");
+    await t.ctx.db.query("update tokens set name = 'my script' where agent_id is null and name not like 'vantage on %'");
+    await t.ctx.db.query('delete from agents');
+    expect((await t.json('/api/v1/me', { headers: { authorization: `Bearer ${device}` } })).body['agent']).toBeNull();
+    await t.ctx.db.exec(readFileSync(join(import.meta.dir, '../../migrations/0069_device_token_agents.sql'), 'utf8'));
+    expect((await t.json('/api/v1/me', { headers: { authorization: `Bearer ${device}` } })).body['agent']).toMatchObject({ label: 'vantage on laptop-1' });
+    expect((await t.json('/api/v1/me', { headers: own.headers })).body['agent']).toBeNull();
+  });
+});
