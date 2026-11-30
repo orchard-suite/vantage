@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.56.0](https://github.com/orchard-suite/vantage/compare/v4.55.1...v4.56.0) (2026-11-30)
+
+### Features
+
+* **vantage:** a person is known by every address ([327953e](https://github.com/orchard-suite/vantage/commit/327953e49a99f591c899bf99e000a2e1d917d35d))
+
 ## [4.55.1](https://github.com/orchard-suite/vantage/compare/v4.55.0...v4.55.1) (2026-11-30)
 
 ### Bug Fixes
