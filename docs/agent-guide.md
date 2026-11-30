@@ -2542,6 +2542,16 @@ the proof shows.
 A program is a scope in the tree. Start from one read, at
 `program/<scope>`, and spend your turns on judgment.
 
+- **The spine.** A program keeps one page that names its building blocks
+  and the seams where a part can be swapped, each line linked to the
+  record that decided it and each seam with the default that ships
+  behind it; a repository's `vantage.yaml` names it (`spine:`). Check a
+  new idea against it first. An idea that fits a seam is an item under
+  the outcome it serves, with no record. Only an idea that adds or
+  changes a block or a seam gets a record, and that record changes the
+  spine in the same pass. An idea that contradicts a line goes to the
+  owner as a question.
+
 - **The card.** `vantage_outline program/<scope>` (or `vantage_read`
   with no part) answers one card inside a fixed size: the outcome and
   owner; the roadmap by horizon with each item's state; milestones on

@@ -50,6 +50,12 @@ a clock (`guide#events-on-the-broker`).
 
 ## The jobs
 
+- **Check a new idea against the spine first** (`guide#running-a-program`).
+  The program's `vantage.yaml` names its spine page (`spine:`). An idea
+  that fits a seam is an item under the outcome it serves; file it or
+  propose it, with no record. Only one that adds or changes a block or a
+  seam needs a record (`decide`), which changes the spine in the same
+  pass. One that contradicts a line is a question for the owner.
 - **Triage new requests** (`#requests`, act `triage`;
   `guide#risks-and-requests`). Find a duplicate first: link it
   `duplicates` the request it repeats and move it to `duplicate`. Ask the asker when
