@@ -17,6 +17,7 @@ import { appOf } from './apps.ts';
 import type { ItemState } from './state.ts';
 import { worksBy, type Caller, type Members } from './gate.ts';
 import { covering } from './standing.ts';
+import { inService } from '../in-service.ts';
 
 /** `VAN-12`, the hub's key. */
 export const ITEM_KEY = /^([A-Z][A-Z0-9]{1,11})-(\d{1,9})$/;
@@ -43,7 +44,7 @@ function covered(scope: TokenScope, open: readonly string[]): readonly string[] 
 export async function reachOf(ctx: AppContext, p: Principal): Promise<Reach> {
   if (p.module) {
     const app = await appOf(ctx.db, p.orgId, p.module.clientId);
-    const kinds = app ? (await ctx.db.query<{ id: string }>('select id from item_kinds where org_id = $1 and prefix = any($2::text[])', [p.orgId, [...app.kinds]])).map((r) => r.id) : [];
+    const kinds = app ? (await ctx.db.query<{ id: string }>(`select id from item_kinds where org_id = $1 and prefix = any($2::text[]) and ${inService('item_kinds.workspace_id')}`, [p.orgId, [...app.kinds]])).map((r) => r.id) : [];
     return { roles: new Map(), userId: p.userId, teamIds: [], appKinds: kinds };
   }
   const ws = await accessibleWorkspaces(ctx.db, p);
@@ -59,7 +60,8 @@ export async function reachOf(ctx: AppContext, p: Principal): Promise<Reach> {
  */
 export function visibleWhere(r: Reach, next: number): { sql: string; params: unknown[] } {
   if (r.appKinds) return { sql: `i.kind_id = any($${next}::text[])`, params: [[...r.appKinds]] };
-  const named = `exists (select 1 from item_named n where n.item_id = i.id and ((n.subject_kind = 'user' and n.subject_id = $${next + 1}) or (n.subject_kind = 'team' and n.subject_id = any($${next + 2}::text[]))))`;
+  // Being named reaches an item only while its workspace is in service (VAN-3077).
+  const named = `(exists (select 1 from item_named n where n.item_id = i.id and ((n.subject_kind = 'user' and n.subject_id = $${next + 1}) or (n.subject_kind = 'team' and n.subject_id = any($${next + 2}::text[])))) and ${inService('i.workspace_id')})`;
   const params: unknown[] = [[...r.roles.keys()], r.userId, [...r.teamIds]];
   if (!r.within) return { sql: `(i.workspace_id = any($${next}::text[]) or ${named})`, params };
   return { sql: `(i.workspace_id = any($${next}::text[]) or (i.workspace_id = any($${next + 3}::text[]) and ${named}))`, params: [...params, [...r.within]] };
@@ -122,7 +124,7 @@ export function requireWorker(f: Found, members: Members): void {
 
 async function isNamed(ctx: AppContext, item: ItemState, r: Reach): Promise<boolean> {
   if (r.within && !r.within.includes(item.workspaceId)) return false;
-  return !!(await maybe(ctx.db, "select 1 as x from item_named where item_id = $1 and ((subject_kind = 'user' and subject_id = $2) or (subject_kind = 'team' and subject_id = any($3::text[]))) limit 1", [item.id, r.userId, [...r.teamIds]]));
+  return !!(await maybe(ctx.db, `select 1 as x from item_named where item_id = $1 and ((subject_kind = 'user' and subject_id = $2) or (subject_kind = 'team' and subject_id = any($3::text[]))) and ${inService('$4')} limit 1`, [item.id, r.userId, [...r.teamIds], item.workspaceId]));
 }
 
 /** The id behind a hub key or an owner's key, whoever may see it. */

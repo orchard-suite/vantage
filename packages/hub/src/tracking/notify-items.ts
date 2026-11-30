@@ -23,6 +23,7 @@ import { clip, dueNotice, noticesOf, ownerPeople, teamsNamed, type Notice } from
 import type { Actor } from './store.ts';
 import type { EventData, ItemState } from './state.ts';
 import { normalAddress, peopleByAddress } from '../auth/people.ts';
+import { inService } from '../in-service.ts';
 
 /** One event a write appended, with the item on either side of it. */
 export interface Appended {
@@ -152,7 +153,7 @@ const LAPSE_LOOKBACK_HOURS = 24;
 export async function lapsePass(ctx: AppContext, orgId: string): Promise<number> {
   const rows = await ctx.db.query<NamedRow & { claim_user: string; claim_agent: string | null; claim_run: string | null; claim_until: Date }>(
     `select id, org_id, workspace_id, key, title, owner_kind, owner_id, holders, watchers, claim_user, claim_agent, claim_run, claim_until from items
-      where org_id = $1 and claim_user is not null and claim_until < now() and claim_until > now() - make_interval(hours => $2) and class not in ('done', 'parked')
+      where org_id = $1 and claim_user is not null and claim_until < now() and claim_until > now() - make_interval(hours => $2) and class not in ('done', 'parked') and ${inService('items.workspace_id')}
       order by claim_until limit 500`,
     [orgId, LAPSE_LOOKBACK_HOURS],
   );

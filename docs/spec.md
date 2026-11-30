@@ -100,8 +100,13 @@ These are built in the first phase they can apply to and never deferred.
    reach the viewer, the standalone HTML, or an export. The viewer sets a
    content security policy. Standalone HTML embeds no remote script.
 5. **Retention.** Versions and artifacts have a retention rule per workspace.
-   A garbage collector removes unreferenced blobs. Deleted workspaces are
-   disabled first and purged after a grace period.
+   A garbage collector removes unreferenced blobs. A workspace out of
+   service (VAN-3077) is archived, kept whole with no purge date, or
+   deleted, purged after a grace period. Either way it reaches no one: no
+   list, search, query, notice, MCP answer, guest link, publication,
+   connector, or job touches it, admins included, and it is read-only. Its
+   owner or an admin archives it; only an admin restores it, as it was, or
+   deletes it, from the admin console.
 6. **Observability.** Health endpoints, OpenTelemetry spans and metrics,
    structured logs, one JSON line per event: task start and end, key
    resolutions, branch decisions, outcomes with counts. Every job run has a
@@ -633,13 +638,15 @@ diagrams, points an embed at a storage account static site or at the hub.
   version kept, what connectors observed, voice walkthroughs, and
   workspace icons, summed per diagram, workspace, and owner.
   - The deployment: its bytes by kind, a map of every workspace sized by
-    its bytes and colored by kind (team, personal, disabled), every
-    workspace ranked by bytes with its owner, diagrams, views, and the
+    its bytes and colored by kind (team, personal, archived or deleted),
+    every workspace in service ranked by bytes with its owner, diagrams, views, and the
     people who can open it, every person with what they own on disk, the
     diagrams they own and made, and the other workspaces they can open,
     every connector coming in and publication going out (approve or stop
     each), what needs an admin, and the deployment's rules. A search
-    finds workspaces, people, and diagrams by name.
+    finds workspaces, people, and diagrams by name. Archived and deleted
+    workspaces are listed apart, each with its bytes, including its work
+    items and their files.
   - A workspace (`/admin/w/:slug`): its bytes and share of the
     deployment, its diagrams as a map, who can do what (each grant
     against open and comment, edit, share, connectors and publications,
@@ -647,7 +654,7 @@ diagrams, points an embed at a storage account static site or at the hub.
     diagram with its bytes, views, score, versions, comments, and who it
     reaches (move or delete each), its connectors and publications, its
     settings, and its latest versions. Open it, go to its Members page,
-    disable or enable it.
+    archive it, delete it, or restore one out of service.
   - A person (`/admin/people/:id`): what they own, the workspaces a grant
     lets them into with the role and the grant, and their rights (admin,
     team workspaces, disabled).

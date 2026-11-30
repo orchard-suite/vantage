@@ -21,6 +21,7 @@ import type { Appended } from './notify-items.ts';
 import { carrierTarget, commitPrefix, commitTarget, releaseTarget, verifiedTarget, type CommitProof } from './commit-target.ts';
 import { dependents, rework, tellReworked } from './worked.ts';
 import { hasDeliveryPath } from './delivery.ts';
+import { inService } from '../in-service.ts';
 
 export interface CommitLinks {
   /** One line per link made: the item and the commit. */
@@ -49,7 +50,7 @@ export async function linkCommits(ctx: AppContext, orgId: string, changes: reado
   const prefixes = new Set((await ctx.db.query<{ prefix: string }>('select prefix from item_kinds where org_id = $1', [orgId])).map((r) => r.prefix));
   for (const key of [...wanted.keys()]) if (!prefixes.has(key.slice(0, key.lastIndexOf('-')))) wanted.delete(key);
   if (!wanted.size) return { linked: [], unknown: [], moved: [] };
-  const found = new Map((await ctx.db.query<{ id: string; key: string }>('select id, key from items where org_id = $1 and key = any($2::text[])', [orgId, [...wanted.keys()]])).map((r) => [r.key, r.id]));
+  const found = new Map((await ctx.db.query<{ id: string; key: string }>(`select id, key from items where org_id = $1 and key = any($2::text[]) and ${inService('items.workspace_id')}`, [orgId, [...wanted.keys()]])).map((r) => [r.key, r.id]));
   const unknown = [...wanted].filter(([key]) => !found.has(key)).flatMap(([key, list]) => list.map((c) => `commit ${c.repository}@${c.sha.slice(0, 8)} names ${key}, which no item has`));
   const proofs = new Map([...found].map(([key, id]) => [id, wanted.get(key)!.map((c) => (closing.has(`${key}|${c.repository}@${c.sha}`) ? { ...c, closes: true } : c))]));
   const out = await proveItems(ctx, orgId, proofs);

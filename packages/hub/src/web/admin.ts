@@ -38,14 +38,15 @@ const MAP_SHARE = 0.01;
 export const wsAdminHref = (slug: string): string => `/admin/w/${encodeURIComponent(slug)}`;
 export const personHref = (id: string): string => `/admin/people/${encodeURIComponent(id)}`;
 
-/** The look of a workspace on the map and in lists: its kind, or disabled. */
+/** The look of a workspace on the map and in lists: its kind, or out of service. */
 export function wsTone(w: Pick<AdminWorkspace, 'kind' | 'disabledAt'>): string {
   return w.disabledAt ? 'off' : w.kind;
 }
 
+/** Where a workspace out of service stands (VAN-3077): archived and kept, or deleted and waiting for its purge. */
 export function purgeNote(w: Pick<AdminWorkspace, 'disabledAt' | 'purgeAfter'>): string {
   if (!w.disabledAt) return '';
-  return `<span class="pill bad">Disabled${w.purgeAfter ? `, purges ${escapeHtml(dayOf(w.purgeAfter))}` : ''}</span>`;
+  return w.purgeAfter ? `<span class="pill bad">Deleted, purges ${escapeHtml(dayOf(w.purgeAfter))}</span>` : '<span class="pill">Archived</span>';
 }
 
 /** The small marks a workspace carries: connectors in, publications out, and what waits. */
@@ -70,7 +71,7 @@ function deploymentMap(list: readonly AdminWorkspace[], all: number): string {
   const shown = list.filter((w) => all > 0 && w.bytes / all >= MAP_SHARE);
   const rest = list.length - shown.length;
   const empty = list.filter((w) => !w.bytes).length;
-  const legend = `<p class="map-key"><span><i class="tone-team"></i>Team</span><span><i class="tone-personal"></i>Personal</span><span><i class="tone-off"></i>Disabled</span>${rest ? `<span>Only in the list below: ${[rest - empty ? `${plural(rest - empty, 'workspace')} under 1%` : '', empty ? `${plural(empty, 'empty workspace')}` : ''].filter(Boolean).join(' and ')}.</span>` : ''}</p>`;
+  const legend = `<p class="map-key"><span><i class="tone-team"></i>Team</span><span><i class="tone-personal"></i>Personal</span><span><i class="tone-off"></i>Archived or deleted</span>${rest ? `<span>Only in the list below: ${[rest - empty ? `${plural(rest - empty, 'workspace')} under 1%` : '', empty ? `${plural(empty, 'empty workspace')}` : ''].filter(Boolean).join(' and ')}.</span>` : ''}</p>`;
   if (!shown.length) return `<p class="none-here"><b>Nothing on disk yet.</b> The map fills as people save diagrams.</p>`;
   return `${treemap(shown.map(workspaceTile), 'Workspaces sized by what they hold on disk')}${legend}`;
 }
@@ -119,13 +120,13 @@ function rules(p: AdminPolicy, now: number): string {
 function attention(m: AdminHomeModel): string {
   const waitIn = m.policy.CONNECTOR_APPROVAL ? m.connectors.filter((c) => c.row.approval === 'pending' && !c.workspaceOff).length : 0;
   const waitOut = m.policy.PUBLICATION_APPROVAL ? m.publications.filter((p) => p.row.approval === 'pending' && !p.workspaceOff).length : 0;
-  const purging = m.footprint.workspaces.filter((w) => w.disabledAt).length;
+  const purging = m.footprint.workspaces.filter((w) => w.purgeAfter).length;
   const failed = m.connectors.filter((c) => c.row.last_run?.status === 'failed').length + m.publications.filter((p) => p.row.last_run?.status === 'failed').length;
   const items = [
     waitIn ? `<a class="pill warn" href="#f-in">${plural(waitIn, 'connector')} ${waitIn === 1 ? 'waits' : 'wait'} for approval</a>` : '',
     waitOut ? `<a class="pill warn" href="#f-out">${plural(waitOut, 'publication')} ${waitOut === 1 ? 'waits' : 'wait'} for approval</a>` : '',
     failed ? `<a class="pill bad" href="#f-in">${plural(failed, 'run')} failed last time</a>` : '',
-    purging ? `<a class="pill bad" href="#s-ws">${plural(purging, 'workspace')} disabled, ${purging === 1 ? 'purges' : 'purge'} soon</a>` : '',
+    purging ? `<a class="pill bad" href="#s-off">${plural(purging, 'workspace')} deleted, ${purging === 1 ? 'purges' : 'purge'} soon</a>` : '',
   ].filter(Boolean);
   return items.length ? `<p class="attn" aria-label="Needs you">${items.join('')}</p>` : '';
 }
@@ -160,9 +161,12 @@ export function adminHomeHtml(m: AdminHomeModel): string {
   const head = `<header class="adm-head"><div><h1>Your deployment</h1><p class="adm-sum"><b class="a-num">${bytes(all)}</b> on disk across ${plural(fp.workspaces.length, 'workspace')}, ${plural(diagrams, 'diagram')}, and ${plural(active, 'person', 'people')}.</p></div><div class="adm-tools">${searchBox('')}<a class="btn sm" href="/admin/revisions">AI spend</a></div></header>`;
   const bar = `<div class="adm-disk">${diskBar(disk, all, `${bytes(all)} on disk by kind`)}${diskKey(disk)}</div>`;
   const granted = m.policy.TEAM_WORKSPACES === 'granted';
+  const live = fp.workspaces.filter((w) => !w.disabledAt);
+  const off = fp.workspaces.filter((w) => w.disabledAt);
   const body = `${head}${bar}${attention(m)}
 <section class="adm-sec" aria-label="Map of the deployment">${deploymentMap(fp.workspaces, all)}</section>
-<section class="adm-sec" aria-labelledby="s-ws"><h2 class="sec" id="s-ws">Workspaces <span class="tally">${fp.workspaces.length}</span></h2><p class="sec-note">Biggest first. People counts everyone who can open it. Your sidebar holds only what you own or were shared; every workspace is here.</p>${workspaceList(fp.workspaces, now)}</section>
+<section class="adm-sec" aria-labelledby="s-ws"><h2 class="sec" id="s-ws">Workspaces <span class="tally">${live.length}</span></h2><p class="sec-note">Biggest first. People counts everyone who can open it. Your sidebar holds only what you own or were shared; every workspace in service is here.</p>${workspaceList(live, now)}</section>
+${off.length ? `<section class="adm-sec" aria-labelledby="s-off"><h2 class="sec" id="s-off">Archived and deleted <span class="tally">${off.length}</span></h2><p class="sec-note">Out of service: nobody sees these anywhere else, and nothing in them runs. Open one to restore it as it was.</p>${workspaceList(off, now)}</section>` : ''}
 <section class="adm-sec" aria-labelledby="s-people"><h2 class="sec" id="s-people">People <span class="tally">${fp.people.length}</span></h2><p class="sec-note">Everyone who has signed in. Owns counts their workspaces, Diagrams what those hold, Made what they made anywhere. Also opens counts other people's workspaces a grant lets them into. ${granted ? 'Only admins and the people you let make team workspaces.' : 'Anyone signed in may make team workspaces.'}</p>${peopleList(fp.people, granted)}</section>
 ${flows(m.connectors, m.publications, m.policy, now, true, { in: 'No connectors yet. They show up when an author adds one to a workspace.', out: 'No publications yet. They show up when an author sets one up.' })}
 ${rules(m.policy, now)}`;

@@ -17,6 +17,7 @@ import { scopeName } from '../standards/model.ts';
 import type { Facts, LostSteward, OwnerLoad, RunTrouble, ScopeSpend } from './detector.ts';
 import { stewardOf } from '../tracking/owner.ts';
 import { tallyRuns, type RunEvent } from './detectors/run-trouble.ts';
+import { inService } from '../in-service.ts';
 
 const WORK = `coalesce(k.definition ->> 'root', k.definition ->> 'base', '') <> all(array[${NOT_WORK.map((r) => `'${r}'`).join(', ')}])`;
 const SCOPE = 'coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id))';
@@ -33,7 +34,7 @@ async function owners(db: Db, orgId: string, now: Date): Promise<OwnerLoad[]> {
   const rows = await db.query<{ owner_kind: string; owner_id: string; open: number; scope: string | null; items: string[] }>(
     `select i.owner_kind, i.owner_id, count(*)::int as open, mode() within group (order by ${SCOPE}) as scope, (array_agg(i.key order by i.created_at))[1:5] as items
        from items i join item_kinds k on k.id = i.kind_id
-      where i.org_id = $1 and i.class in ('not-started', 'in-progress') and i.owner_id is not null and ${WORK} group by 1, 2`,
+      where i.org_id = $1 and i.class in ('not-started', 'in-progress') and i.owner_id is not null and ${WORK} and ${inService('i.workspace_id')} group by 1, 2`,
     [orgId],
   );
   if (!rows.length) return [];
@@ -49,7 +50,7 @@ async function runs(db: Db, orgId: string, now: Date): Promise<RunTrouble[]> {
   const rows = await db.query<{ item_id: string; key: string; scope: string | null; type: RunEvent['type']; at: Date; agent: string | null; claim_agent: string | null; run: string | null; until: string | null; proof: number | null }>(
     `select i.id as item_id, i.key, ${SCOPE} as scope, e.type, e.at, e.agent_id as agent, e.data ->> 'agentId' as claim_agent, e.data ->> 'run' as run, e.data ->> 'until' as until, jsonb_array_length(e.data -> 'run' -> 'proof') as proof
        from item_events e join items i on i.id = e.item_id
-      where e.org_id = $1 and i.class in ('not-started', 'in-progress') and e.type in ('claimed', 'ran', 'released', 'moved') and e.at > $2
+      where e.org_id = $1 and i.class in ('not-started', 'in-progress') and e.type in ('claimed', 'ran', 'released', 'moved') and e.at > $2 and ${inService('i.workspace_id')}
         and exists (select 1 from item_events c where c.item_id = i.id and c.type = 'claimed' and c.data ->> 'agentId' is not null)
       order by i.id, e.position`,
     [orgId, new Date(now.getTime() - 30 * 86_400_000)],
@@ -69,7 +70,7 @@ async function spend(db: Db, orgId: string, today: string): Promise<ScopeSpend[]
   const weeks = Array.from({ length: SPEND_WEEKS }, (_, i) => addDays(weekStart(today), -7 * (SPEND_WEEKS - 1 - i)));
   const rows = await db.query<{ key: string; scope: string | null; at: Date; amount: string; currency: string }>(
     `select i.key, ${SCOPE} as scope, e.at, e.data -> 'run' -> 'cost' ->> 'amount' as amount, e.data -> 'run' -> 'cost' ->> 'currency' as currency
-       from item_events e join items i on i.id = e.item_id where e.org_id = $1 and e.type = 'ran' and e.data -> 'run' ? 'cost' and e.at >= $2`,
+       from item_events e join items i on i.id = e.item_id where e.org_id = $1 and e.type = 'ran' and e.data -> 'run' ? 'cost' and e.at >= $2 and ${inService('i.workspace_id')}`,
     [orgId, new Date(`${weeks[0]}T00:00:00Z`)],
   );
   const out = new Map<string, { scope: string | null; currency: string; amounts: number[]; top: Map<string, number> }>();
@@ -88,11 +89,11 @@ async function spend(db: Db, orgId: string, today: string): Promise<ScopeSpend[]
 async function lostStewards(db: Db, orgId: string): Promise<LostSteward[]> {
   const rows = await db.query<{ id: string; parent: string | null; steward: string | null; workspaces: string[] | null; ownerless: number }>(
     `select s.id, s.parent, s.steward,
-            (select array_agg(w.slug order by w.slug) from workspaces w where w.org_id = s.org_id and w.scope = s.id) as workspaces,
-            (select count(*)::int from items i where i.org_id = s.org_id and ${SCOPE} = s.id and i.class in ('not-started', 'in-progress') and i.owner_id is null) as ownerless
+            (select array_agg(w.slug order by w.slug) from workspaces w where w.org_id = s.org_id and w.scope = s.id and w.disabled_at is null) as workspaces,
+            (select count(*)::int from items i where i.org_id = s.org_id and ${SCOPE} = s.id and i.class in ('not-started', 'in-progress') and i.owner_id is null and ${inService('i.workspace_id')}) as ownerless
        from scopes s where s.org_id = $1
-        and (exists (select 1 from workspaces w where w.org_id = s.org_id and w.scope = s.id)
-          or exists (select 1 from items i where i.org_id = s.org_id and i.scope = s.id and i.class in ('not-started', 'in-progress')))
+        and (exists (select 1 from workspaces w where w.org_id = s.org_id and w.scope = s.id and w.disabled_at is null)
+          or exists (select 1 from items i where i.org_id = s.org_id and i.scope = s.id and i.class in ('not-started', 'in-progress') and ${inService('i.workspace_id')}))
       order by s.id`,
     [orgId],
   );
@@ -111,12 +112,12 @@ export async function gatherFacts(db: Db, orgId: string, now = new Date()): Prom
   const ticketWaits = (
     await db.query<{ key: string; scope: string | null; target: string; since: Date; unreadable: boolean }>(
       `select i.key, ${SCOPE} as scope, l.target, ${TICKET_UNREADABLE} as unreadable, (select max(e.at) from item_events e where e.item_id = l.item_id and e.type = 'linked' and e.data ->> 'rel' = l.rel and e.data ->> 'target' = l.target) as since
-         from item_links l join items i on i.id = l.item_id where i.org_id = $1 and l.rel = 'waits-on' and l.target like 'ticket:%' and i.class in ('not-started', 'in-progress') and ${TICKET_NOT_CLOSED}`,
+         from item_links l join items i on i.id = l.item_id where i.org_id = $1 and l.rel = 'waits-on' and l.target like 'ticket:%' and i.class in ('not-started', 'in-progress') and ${TICKET_NOT_CLOSED} and ${inService('i.workspace_id')}`,
       [orgId],
     )
   ).map((r) => ({ item: r.key, scope: r.scope, ticket: parseTicket(r.target)?.key ?? r.target, unreadable: r.unreadable, since: dayOf(r.since ?? now) }));
   const underWay = (
-    await db.query<{ key: string; scope: string | null; state: string; updated_at: Date }>(`select i.key, ${SCOPE} as scope, i.state, i.updated_at from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and i.class = 'in-progress' and ${WORK} order by i.key`, [orgId])
+    await db.query<{ key: string; scope: string | null; state: string; updated_at: Date }>(`select i.key, ${SCOPE} as scope, i.state, i.updated_at from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and i.class = 'in-progress' and ${WORK} and ${inService('i.workspace_id')} order by i.key`, [orgId])
   ).map((r) => ({ key: r.key, scope: r.scope, state: r.state, last: dayOf(r.updated_at) }));
   const departures = (await db.query<{ scope: string; version: number; problems: string[] }>("select scope, version, problems from standard_editions where org_id = $1 and state = 'refused'", [orgId]))
     .map((r) => ({ scope: scopeName(r.scope), version: Number(r.version), problems: r.problems.filter((x) => x.includes('departs from')) }))

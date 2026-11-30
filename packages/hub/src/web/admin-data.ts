@@ -17,7 +17,7 @@ import { orgLimits, personLimits } from '../revise/limits.ts';
 import { monthlyTotals, usageForMonth } from '../revise/usage.ts';
 import { monthKey, monthStart, parseMonth } from '../day.ts';
 
-export const DISK_PARTS = ['renders', 'history', 'observed', 'audio', 'icons'] as const;
+export const DISK_PARTS = ['renders', 'history', 'observed', 'audio', 'icons', 'work', 'files'] as const;
 export type DiskPart = (typeof DISK_PARTS)[number];
 export type Disk = Readonly<Record<DiskPart, number>>;
 
@@ -39,6 +39,8 @@ export interface AdminWorkspace {
   readonly diagrams: number;
   readonly views: number;
   readonly versions: number;
+  /** Tracked work items it keeps. */
+  readonly items: number;
   /** Grants that share it: people, teams, or the whole organization. */
   readonly grants: number;
   /** People who can open it: the owner and everyone a grant reaches, admins aside. */
@@ -136,7 +138,7 @@ export interface Footprint {
   readonly grants: ReadonlyMap<string, readonly AdminGrant[]>;
 }
 
-const ZERO: Disk = { renders: 0, history: 0, observed: 0, audio: 0, icons: 0 };
+const ZERO: Disk = { renders: 0, history: 0, observed: 0, audio: 0, icons: 0, work: 0, files: 0 };
 const total = (d: Partial<Disk>): number => DISK_PARTS.reduce((s, k) => s + (d[k] ?? 0), 0);
 export const sumDisk = (all: readonly Disk[]): Disk => Object.fromEntries(DISK_PARTS.map((k) => [k, all.reduce((s, d) => s + d[k], 0)])) as Record<DiskPart, number>;
 const ROLE_RANK: Record<Role, number> = { viewer: 0, author: 1 };
@@ -155,6 +157,12 @@ const DISK_SQL: Record<DiskPart, string> = {
              ) x on x.source_id = s.id where s.org_id = $1 group by s.workspace_id`,
   audio: `select d.workspace_id as id, sum(r.size_bytes)::bigint as bytes from recordings r join documents d on d.id = r.document_id where d.org_id = $1 group by d.workspace_id`,
   icons: 'select workspace_id as id, sum(size)::bigint as bytes from workspace_icons where org_id = $1 group by workspace_id',
+  // Tracked work in the database: each item's events and bodies. Its files' bytes are in the blob store, counted apart.
+  work: `select i.workspace_id as id, sum(x.bytes)::bigint as bytes from items i join (
+           select item_id, octet_length(data::text) as bytes from item_events where org_id = $1
+           union all select item_id, octet_length(text) from item_bodies
+         ) x on x.item_id = i.id where i.org_id = $1 group by i.workspace_id`,
+  files: 'select i.workspace_id as id, sum(f.size)::bigint as bytes from item_files f join items i on i.id = f.item_id where i.org_id = $1 group by i.workspace_id',
 };
 
 async function diskByWorkspace(db: Db, orgId: string): Promise<Map<string, Disk>> {
@@ -176,12 +184,13 @@ export async function adminFootprint(db: Db, orgId: string): Promise<Footprint> 
     db.query<{ id: string; name: string }>('select id, name from teams where org_id = $1', [orgId]),
     db.query<{ team_id: string; user_id: string }>('select team_id, user_id from team_members where org_id = $1', [orgId]),
     db.query<{ id: string; workspace_id: string; role: Role; subject_kind: 'user' | 'team' | 'org'; subject_id: string }>('select id, workspace_id, role, subject_kind, subject_id from grants where org_id = $1 order by created_at', [orgId]),
-    db.query<{ id: string; slug: string; name: string; kind: 'personal' | 'team'; owner_user_id: string | null; settings: Record<string, unknown>; disabled_at: Date | null; purge_after: Date | null; created_at: Date; changed_at: Date | null; diagrams: number; views: number; versions: number; connectors: number; publications: number; waiting: number }>(
+    db.query<{ id: string; slug: string; name: string; kind: 'personal' | 'team'; owner_user_id: string | null; settings: Record<string, unknown>; disabled_at: Date | null; purge_after: Date | null; created_at: Date; changed_at: Date | null; diagrams: number; views: number; versions: number; items: number; connectors: number; publications: number; waiting: number }>(
       `select w.id, w.slug, w.name, w.kind, w.owner_user_id, w.settings, w.disabled_at, w.purge_after, w.created_at,
               (select max(d.updated_at) from documents d where d.workspace_id = w.id) as changed_at,
               (select count(*) from documents d where d.workspace_id = w.id)::int as diagrams,
               (select coalesce(sum((select count(*) from jsonb_object_keys(v.scores))), 0) from documents d join versions v on v.id = d.head_version_id where d.workspace_id = w.id)::int as views,
               (select count(*) from versions v join documents d on d.id = v.document_id where d.workspace_id = w.id)::int as versions,
+              (select count(*) from items i where i.workspace_id = w.id)::int as items,
               (select count(*) from sources s where s.workspace_id = w.id)::int as connectors,
               (select count(*) from publications p where p.workspace_id = w.id)::int as publications,
               ((select count(*) from sources s where s.workspace_id = w.id and s.approval = 'pending') + (select count(*) from publications p where p.workspace_id = w.id and p.approval = 'pending'))::int as waiting
@@ -219,7 +228,7 @@ export async function adminFootprint(db: Db, orgId: string): Promise<Footprint> 
     return {
       id: w.id, slug: w.slug, name: w.name, kind: w.kind, ownerId: w.owner_user_id, owner: w.owner_user_id ? (nameOf.get(w.owner_user_id) ?? null) : null, settings: w.settings,
       disabledAt: w.disabled_at, purgeAfter: w.purge_after, createdAt: w.created_at, changedAt: w.changed_at,
-      diagrams: Number(w.diagrams), views: Number(w.views), versions: Number(w.versions), grants: (grants.get(w.id) ?? []).length, reach: people.size,
+      diagrams: Number(w.diagrams), views: Number(w.views), versions: Number(w.versions), items: Number(w.items), grants: (grants.get(w.id) ?? []).length, reach: people.size,
       connectors: Number(w.connectors), publications: Number(w.publications), waiting: Number(w.waiting), disk: d, bytes: total(d),
     };
   }).sort((a, b) => b.bytes - a.bytes || a.name.localeCompare(b.name));

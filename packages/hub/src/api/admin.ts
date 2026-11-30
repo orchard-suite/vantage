@@ -7,7 +7,8 @@ import type { AppContext } from '../context.ts';
 import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { body, Name, principal, Slug, who } from './common.ts';
-import { requireAdmin, workspaceBySlug } from '../authz.ts';
+import { requireAdmin } from '../authz.ts';
+import { deleteWorkspace, restoreWorkspace } from '../workspace-lifecycle.ts';
 import { audit } from '../audit.ts';
 import { randomId } from '../crypto.ts';
 import { badRequest, notFound } from '../http.ts';
@@ -17,7 +18,6 @@ import { blockedReason, orgPublications, publicationById, setApproval } from '..
 import { publicationJson } from './publications.ts';
 import { orgConnectors, setConnectorApproval, sourceById } from '../sources/repo.ts';
 import { sourceJson } from './sources.ts';
-import { rebuildNow } from '../standards/publish.ts';
 import { listRestores } from '../restore/restore.ts';
 import { addressesOf, normalAddress } from '../auth/people.ts';
 import { learnAddresses } from '../auth/identity.ts';
@@ -106,28 +106,18 @@ export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     return c.body(null, 204);
   });
 
-  reg.add({ method: 'post', path: '/admin/workspaces/:workspace/disable', summary: 'Disable a workspace; it purges after the grace period', tag: 'admin', params: ['workspace'], auth: 'admin' });
+  reg.add({ method: 'post', path: '/admin/workspaces/:workspace/disable', summary: 'Delete a workspace: out of service now, purged after the grace period unless an admin restores it', tag: 'admin', params: ['workspace'], auth: 'admin' });
   app.post('/admin/workspaces/:workspace/disable', async (c) => {
     const p = principal(c);
-    const ws = await workspaceBySlug(ctx.db, p.orgId, c.req.param('workspace'));
-    if (!ws) throw notFound('workspace');
-    const purgeAfter = new Date(Date.now() + ctx.config.PURGE_GRACE_DAYS * 86_400_000);
-    await ctx.db.query('update workspaces set disabled_at = now(), purge_after = $2 where id = $1', [ws.id, purgeAfter]);
-    await rebuildNow(ctx, p.orgId, who(p));
-    await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'workspace.disable', surface: p.surface, target: `workspace:${ws.id}`, details: { purgeAfter: purgeAfter.toISOString() } });
-    ctx.log.info('admin.workspace.disabled', { workspaceId: ws.id, purgeAfter: purgeAfter.toISOString() });
-    return c.json({ id: ws.id, slug: ws.slug, disabled: true, purgeAfter });
+    const done = await deleteWorkspace(ctx, p, who(p), c.req.param('workspace'));
+    return c.json({ id: done.id, slug: done.slug, status: done.status, disabled: true, purgeAfter: done.purgeAfter });
   });
 
-  reg.add({ method: 'post', path: '/admin/workspaces/:workspace/enable', summary: 'Re-enable a disabled workspace and cancel its purge', tag: 'admin', params: ['workspace'], auth: 'admin' });
-  app.post('/admin/workspaces/:workspace/enable', async (c) => {
+  reg.add({ method: 'post', path: '/admin/workspaces/:workspace/restore', summary: 'Restore an archived or deleted workspace as it was: its content, members, grants, and settings, with any purge cancelled (VAN-3077)', tag: 'admin', params: ['workspace'], auth: 'admin' });
+  app.post('/admin/workspaces/:workspace/restore', async (c) => {
     const p = principal(c);
-    const ws = await workspaceBySlug(ctx.db, p.orgId, c.req.param('workspace'));
-    if (!ws) throw notFound('workspace');
-    await ctx.db.query('update workspaces set disabled_at = null, purge_after = null where id = $1', [ws.id]);
-    await rebuildNow(ctx, p.orgId, who(p));
-    await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'workspace.enable', surface: p.surface, target: `workspace:${ws.id}` });
-    return c.json({ id: ws.id, slug: ws.slug, disabled: false });
+    const done = await restoreWorkspace(ctx, p, who(p), c.req.param('workspace'));
+    return c.json({ id: done.id, slug: done.slug, status: done.status, disabled: false });
   });
 
   reg.add({ method: 'get', path: '/admin/publications', summary: 'Every publication in the org, waiting ones first, with its workspace, document, who set it up, and whether it may run', tag: 'admin', auth: 'admin' });

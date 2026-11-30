@@ -61,8 +61,11 @@ export async function requireDecision(ctx: AppContext, p: Principal, ref: string
     return { row, registry, workspace };
   } catch (err) {
     if (role !== 'viewer' || !(err instanceof HttpError) || err.status !== 404 || !(await ownsRecord(ctx, p, row))) throw err;
+    // Its owner reaches a record wherever it sits, but never in a workspace out of service (VAN-3077).
+    const ws = await maybe<{ slug: string }>(ctx.db, 'select slug from workspaces w where id = $1 and w.disabled_at is null', [row.workspace_id]);
+    if (!ws) throw err;
     const registry = (await registryByPrefix(ctx.db, p.orgId, row.prefix))!;
-    return { row, registry, workspace: (await maybe<{ slug: string }>(ctx.db, 'select slug from workspaces where id = $1', [row.workspace_id]))!.slug };
+    return { row, registry, workspace: ws.slug };
   }
 }
 

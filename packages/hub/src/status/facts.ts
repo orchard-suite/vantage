@@ -19,6 +19,7 @@ import { clip } from '../tracking/notices.ts';
 import { forecastOf, NOT_WORK } from '../forecast/plan.ts';
 import type { AppContext } from '../context.ts';
 import type { LabelValue, LinkRel } from '../tracking/state.ts';
+import { inService } from '../in-service.ts';
 
 export const FACT_KINDS = ['shipped', 'started', 'slipped', 'forecast', 'milestone', 'risk', 'realized', 'decision', 'ask', 'spend'] as const;
 export type FactKind = (typeof FACT_KINDS)[number];
@@ -36,7 +37,7 @@ const ROOT = "coalesce(k.definition ->> 'root', k.definition ->> 'base', '')";
 const WORK = `${ROOT} <> all(array[${NOT_WORK.map((r) => `'${r}'`).join(', ')}])`;
 /** The scope and every scope under it, as SQL over `$1` (the organization) and `$2` (the scope). */
 const UNDER = 'with recursive under(id) as (select id from scopes where org_id = $1 and id = $2 union select s.id from scopes s join under u on s.parent = u.id where s.org_id = $1) select id from under';
-const IN_SCOPE = `coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id)) in (${UNDER})`;
+const IN_SCOPE = `coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id)) in (${UNDER}) and ${inService('i.workspace_id')}`;
 
 interface Row {
   readonly id: string;
@@ -115,7 +116,7 @@ export async function fillFacts(ctx: AppContext, orgId: string, scope: string, s
 
   const decisions = await db.query<{ prefix: string; number: number; title: string; decided_on: string }>(
     `select g.prefix, d.number, d.title, d.decided_on from decisions d join decision_registries g on g.id = d.registry_id join workspaces w on w.id = g.workspace_id
-      where d.org_id = $1 and d.status = 'accepted' and w.scope in (${UNDER}) and d.decided_on > $3 and d.decided_on <= $4 order by d.decided_on, g.prefix, d.number`,
+      where d.org_id = $1 and d.status = 'accepted' and w.disabled_at is null and w.scope in (${UNDER}) and d.decided_on > $3 and d.decided_on <= $4 order by d.decided_on, g.prefix, d.number`,
     [orgId, scope, dayOf(from), today],
   );
   for (const d of decisions) {

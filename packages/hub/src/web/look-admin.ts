@@ -21,7 +21,7 @@ export const ADMIN_CSS = `
 .avatar.big{width:48px;height:48px;font-size:15px;margin:0}
 .a-num{font-family:var(--mono);font-variant-numeric:tabular-nums}
 .bad-ink{color:var(--bad-ink);font-weight:590}
-.dk-renders{background:var(--path-blue)}.dk-history{background:var(--path-violet)}.dk-observed{background:var(--path-teal)}.dk-audio{background:var(--path-amber)}.dk-icons{background:var(--path-slate)}
+.dk-renders{background:var(--path-blue)}.dk-history{background:var(--path-violet)}.dk-observed{background:var(--path-teal)}.dk-audio{background:var(--path-amber)}.dk-icons{background:var(--path-slate)}.dk-work{background:var(--path-emerald)}.dk-files{background:var(--path-pink)}
 .disk{display:flex;height:8px;border-radius:var(--r-pill);overflow:hidden;background:var(--well);min-width:40px}
 .disk>i{display:block;height:100%;min-width:2px}
 .disk>i+i{box-shadow:inset 1px 0 0 var(--panel)}

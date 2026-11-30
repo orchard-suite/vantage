@@ -30,7 +30,7 @@ export async function insightKindFor(db: Db, orgId: string, scope: string | null
   return maybe<KindRow>(
     db,
     `with recursive up(id, parent, depth) as (select id, parent, 0 from scopes where org_id = $1 and id = $2 union all select s.id, s.parent, u.depth + 1 from scopes s join up u on s.id = u.parent where s.org_id = $1 and u.depth < 50)
-     select k.* from item_kinds k join workspaces w on w.id = k.workspace_id where k.org_id = $1 and ${ROOT} = 'insight'
+     select k.* from item_kinds k join workspaces w on w.id = k.workspace_id where k.org_id = $1 and w.disabled_at is null and ${ROOT} = 'insight'
       order by coalesce((select min(depth) from up where up.id = w.scope), 1000), k.prefix limit 1`,
     [orgId, scope],
   );

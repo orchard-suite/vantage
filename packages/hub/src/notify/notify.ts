@@ -19,6 +19,7 @@ import { randomId } from '../crypto.ts';
 import { maybe } from '../db/db.ts';
 import type { Logger } from '../log.ts';
 import { ITEM_NOTICE_KINDS } from '../tracking/notices.ts';
+import { inService } from '../in-service.ts';
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/;
 
@@ -267,7 +268,7 @@ export async function notifyHearers(ctx: AppContext, n: Notification, userIds: r
 
 /** A person's own notifications, newest first. */
 export async function personNotifications(ctx: AppContext, userId: string, limit = 50): Promise<NotificationRow[]> {
-  return ctx.db.query<NotificationRow>(`select ${COLUMNS} from notifications where user_id = $1 order by created_at desc limit $2`, [userId, Math.min(limit, 200)]);
+  return ctx.db.query<NotificationRow>(`select ${COLUMNS} from notifications where user_id = $1 and (workspace_id is null or ${inService('notifications.workspace_id')}) order by created_at desc limit $2`, [userId, Math.min(limit, 200)]);
 }
 
 /** The workspace's own list; notifications addressed to one person stay theirs. */

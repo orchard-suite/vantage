@@ -16,6 +16,7 @@ import { simulate, type Forecast, type Plan, type PlanItem, type PlanMilestone }
 import { sizeWeight } from './flow.ts';
 import { waitsOnPerson, waitsOnProof } from '../tracking/worked.ts';
 import type { KindDef } from '../tracking/kinds.ts';
+import { inService } from '../in-service.ts';
 
 /** The shipped kinds whose items are not work a lane finishes: a forecast neither measures nor forecasts them. */
 export const NOT_WORK = ['milestone', 'risk', 'request', 'proposal', 'insight'] as const;
@@ -35,7 +36,7 @@ export async function flowLogs(db: Db, orgId: string, now: Date, days = FLOW_WIN
     `with fin as (select distinct e.item_id from item_events e where e.org_id = $1 and e.type = 'moved' and e.data ->> 'class' = 'done' and ${AT} > $2)
      select e.item_id, i.key, k.prefix, i.owner_kind, i.owner_id, i.labels ->> 'size' as size, k.definition -> 'labels' as labels, e.type, ${AT} as at, e.data ->> 'class' as class, e.data ->> 'agentId' as agent
        from item_events e join fin on fin.item_id = e.item_id join items i on i.id = e.item_id join item_kinds k on k.id = i.kind_id
-      where e.type in ('created', 'moved', 'claimed') and ${WORK} order by e.item_id, e.position`,
+      where e.type in ('created', 'moved', 'claimed') and ${WORK} and ${inService('i.workspace_id')} order by e.item_id, e.position`,
     [orgId, new Date(now.getTime() - days * DAY)],
   );
   const out = new Map<string, ItemLog & { events: FlowEvent[] }>();
@@ -80,7 +81,7 @@ export async function openPlan(db: Db, orgId: string, today = dayOf()): Promise<
     `select i.id, i.key, k.prefix, i.owner_kind, i.owner_id, i.class, i.parent_id, i.state, i.kind_id, i.labels ->> 'size' as size,
             (select min(e.at) from item_events e where e.item_id = i.id and e.type in ('created', 'moved') and e.data ->> 'class' = 'in-progress') as started
        from items i join item_kinds k on k.id = i.kind_id
-      where i.org_id = $1 and i.class in ('not-started', 'in-progress') and ${WORK}
+      where i.org_id = $1 and i.class in ('not-started', 'in-progress') and ${WORK} and ${inService('i.workspace_id')}
       order by case i.labels ->> 'horizon' when 'now' then 0 when 'next' then 1 when 'later' then 2 else 3 end, i.rank nulls last, i.created_at, i.key`,
     [orgId],
   );
@@ -109,7 +110,7 @@ export async function openPlan(db: Db, orgId: string, today = dayOf()): Promise<
   });
   const ms = await db.query<{ id: string; key: string; date: string | null; toward: string[] | null }>(
     `select i.id, i.key, i.labels ->> 'date' as date, (select array_agg(l.item_id order by l.item_id) from item_links l where l.rel = 'toward' and l.target = i.id) as toward
-       from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and i.class in ('not-started', 'in-progress') and ${ROOT} = 'milestone' order by i.key`,
+       from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and i.class in ('not-started', 'in-progress') and ${ROOT} = 'milestone' and ${inService('i.workspace_id')} order by i.key`,
     [orgId],
   );
   const milestones: PlanMilestone[] = ms.map((m) => ({ id: m.id, key: m.key, date: m.date && /^\d{4}-\d{2}-\d{2}$/.test(m.date) ? m.date : null, toward: m.toward ?? [] }));

@@ -11,7 +11,7 @@
 import type { Connector, Delivery, Deployment } from '@vantage/connectors';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
-import type { SourceRow } from '../sources/repo.ts';
+import { orgSources, type SourceRow } from '../sources/repo.ts';
 import { queueConnectorRun, runRefusal } from '../sources/runs.ts';
 import type { KindDef } from './kinds.ts';
 
@@ -67,7 +67,7 @@ export async function deliveryFor(db: Db, source: SourceRow, reads: (repository:
 export async function readNewDeployments(ctx: AppContext, orgId: string, repositories: readonly string[]): Promise<number> {
   if (!repositories.length) return 0;
   let queued = 0;
-  const sources = await ctx.db.query<SourceRow>('select * from sources where org_id = $1 and enabled', [orgId]);
+  const sources = (await orgSources(ctx.db, orgId)).filter((s) => s.enabled);
   for (const s of sources) {
     const kind: Connector<unknown> | undefined = ctx.connectors.get(s.connector);
     if (!kind?.withDelivery || !kind.readsRepository) continue;

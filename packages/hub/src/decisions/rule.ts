@@ -26,6 +26,7 @@ import { rulingRule, standardSetting } from '../standards/setting.ts';
 import { listScopes } from '../scopes/repo.ts';
 import { scopeSetting } from '../scopes/setting.ts';
 import { addressesOf, normalAddress, peopleByAddress } from '../auth/people.ts';
+import { inService } from '../in-service.ts';
 
 type Ruled = Pick<PlacedRow, 'id' | 'deciders' | 'workspace_id' | 'owner' | 'promotion' | 'status'>;
 
@@ -134,7 +135,7 @@ export async function recordsWaitingOn(ctx: AppContext, p: Principal, limit: num
   const candidates = await ctx.dbRead.query<Ruled>(
     `select ${RULED} from decisions d join decision_registries r on r.id = d.registry_id
       where d.org_id = $1 and (d.status = 'proposed' or (d.status = 'accepted' and d.promotion is not null))
-        and (r.workspace_id = any($2::text[]) or lower(d.owner) = any($3::text[]) or lower(d.promotion->>'owner') = any($3::text[])) order by d.updated_at desc limit ${RECORD_SCAN}`,
+        and (r.workspace_id = any($2::text[]) or ((lower(d.owner) = any($3::text[]) or lower(d.promotion->>'owner') = any($3::text[])) and ${inService('r.workspace_id')})) order by d.updated_at desc limit ${RECORD_SCAN}`,
     [p.orgId, open, addresses],
   );
   const rulers = await rulersOf(ctx.dbRead, p.orgId, candidates);

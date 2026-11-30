@@ -2,6 +2,7 @@
 import { PublicationSchema, type Publication } from '@vantage/publish';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
+import { inService } from '../in-service.ts';
 
 export type PublicationTrigger = Publication['trigger'];
 
@@ -21,6 +22,8 @@ export interface PublicationRow {
   readonly id: string;
   readonly org_id: string;
   readonly workspace_id: string;
+  /** Its workspace is in service; a publication in an archived or deleted workspace never runs (VAN-3077). */
+  readonly workspace_live: boolean;
   readonly document_id: string;
   readonly name: string;
   readonly views: readonly string[] | null;
@@ -56,15 +59,16 @@ export interface PublicationRunRow {
   readonly error: string | null;
 }
 
-const PUB = 'select * from publications';
+const PUB = `select publications.*, ${inService('publications.workspace_id')} as workspace_live from publications`;
 
 /** The SQL condition for a publication that may run: on, not stopped by an admin, and approved when approval is required. */
 function live(approvalRequired: boolean): string {
-  return `enabled and approval <> 'stopped'${approvalRequired ? " and approval = 'approved'" : ''}`;
+  return `enabled and approval <> 'stopped'${approvalRequired ? " and approval = 'approved'" : ''} and ${inService('publications.workspace_id')}`;
 }
 
 /** Why an admin's decision keeps a publication from running, or undefined when it may run. Every run path asks it; pausing (enabled) only holds back the automatic triggers. */
-export function blockedReason(row: Pick<PublicationRow, 'approval'>, approvalRequired: boolean): string | undefined {
+export function blockedReason(row: Pick<PublicationRow, 'approval' | 'workspace_live'>, approvalRequired: boolean): string | undefined {
+  if (!row.workspace_live) return 'its workspace is archived or deleted';
   if (row.approval === 'stopped') return 'an admin stopped this publication';
   if (approvalRequired && row.approval !== 'approved') return 'this publication is waiting for an admin to approve it';
   return undefined;
@@ -98,7 +102,7 @@ export async function scheduledPublications(db: Db, approvalRequired: boolean): 
 /** Every publication in the organization, for admins: waiting ones first, then by workspace and name. */
 export async function orgPublications(db: Db, orgId: string): Promise<(PublicationRow & { workspace_slug: string; workspace_name: string; document_slug: string; document_name: string; created_by_name: string | null })[]> {
   return db.query(
-    `select p.*, w.slug as workspace_slug, w.name as workspace_name, d.slug as document_slug, d.name as document_name, coalesce(u.display_name, u.email) as created_by_name
+    `select p.*, w.disabled_at is null as workspace_live, w.slug as workspace_slug, w.name as workspace_name, d.slug as document_slug, d.name as document_name, coalesce(u.display_name, u.email) as created_by_name
        from publications p
        join workspaces w on w.id = p.workspace_id
        join documents d on d.id = p.document_id

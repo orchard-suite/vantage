@@ -15,6 +15,7 @@ import { maybe } from './db/db.ts';
 import { scopeReaches, type Principal, type Role } from './auth/principal.ts';
 import type { Config } from './config.ts';
 import { forbidden, notFound, unauthorized } from './http.ts';
+import { liveWorkspace } from './in-service.ts';
 
 export interface WorkspaceRow {
   readonly id: string;
@@ -52,8 +53,8 @@ function cap(role: Role, p: Principal): Role | undefined {
  * Every workspace the principal may open, with the strongest role it holds there: for an org
  * admin, every workspace in the organization. Use it to decide access, never to fill a list.
  */
-export async function accessibleWorkspaces(db: Db, p: Principal, opts: { includeDisabled?: boolean } = {}): Promise<AccessibleWorkspace[]> {
-  return listWorkspaces(db, p, { includeDisabled: opts.includeDisabled ?? false, reach: p.admin });
+export async function accessibleWorkspaces(db: Db, p: Principal): Promise<AccessibleWorkspace[]> {
+  return listWorkspaces(db, p, { reach: p.admin });
 }
 
 /**
@@ -61,12 +62,13 @@ export async function accessibleWorkspaces(db: Db, p: Principal, opts: { include
  * whole organization. The same for an admin as for anyone; the rest is the admin console's.
  */
 export async function memberWorkspaces(db: Db, p: Principal): Promise<AccessibleWorkspace[]> {
-  return listWorkspaces(db, p, { includeDisabled: false, reach: false });
+  return listWorkspaces(db, p, { reach: false });
 }
 
-async function listWorkspaces(db: Db, p: Principal, opts: { includeDisabled: boolean; reach: boolean }): Promise<AccessibleWorkspace[]> {
+async function listWorkspaces(db: Db, p: Principal, opts: { reach: boolean }): Promise<AccessibleWorkspace[]> {
   if (p.connector) return [];
-  const disabled = opts.includeDisabled ? '' : 'and w.disabled_at is null';
+  // A workspace out of service is out of reach for everyone, admins too (VAN-3077); the admin console reads it by slug.
+  const disabled = `and ${liveWorkspace('w')}`;
   const rows = opts.reach
     ? await db.query<WorkspaceRow & { rank: number }>(`select w.*, 2 as rank from workspaces w where w.org_id = $1 ${disabled} order by w.kind desc, w.name`, [p.orgId])
     : await db.query<WorkspaceRow & { rank: number }>(
@@ -94,7 +96,7 @@ async function listWorkspaces(db: Db, p: Principal, opts: { includeDisabled: boo
 }
 
 export async function workspaceRole(db: Db, p: Principal, workspaceId: string): Promise<Role | undefined> {
-  const all = await accessibleWorkspaces(db, p, { includeDisabled: true });
+  const all = await accessibleWorkspaces(db, p);
   return all.find((w) => w.id === workspaceId)?.role;
 }
 
@@ -115,7 +117,7 @@ export async function requireWorkspace(db: Db, p: Principal | undefined, slug: s
 
 /** Like requireWorkspace, for a workspace the caller reached through a document id. */
 export async function requireWorkspaceById(db: Db, p: Principal, workspaceId: string, role: Role): Promise<AccessibleWorkspace> {
-  const all = await accessibleWorkspaces(db, p, { includeDisabled: true });
+  const all = await accessibleWorkspaces(db, p);
   const ws = all.find((w) => w.id === workspaceId);
   if (!ws) throw notFound('workspace');
   if (RANK[ws.role] < RANK[role]) throw forbidden(`${role} role required`);

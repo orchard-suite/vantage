@@ -8,6 +8,7 @@ import { body, Name, principal, Slug, who } from './common.ts';
 import { accessibleWorkspaces, memberWorkspaces, DELETE_RULES, deleteRule, isWorkspaceOwner, requireWorkspace } from '../authz.ts';
 import { audit } from '../audit.ts';
 import { createTeamWorkspace } from '../workspace-create.ts';
+import { archiveWorkspace } from '../workspace-lifecycle.ts';
 import { randomId } from '../crypto.ts';
 import { badRequest, forbidden, notFound } from '../http.ts';
 import { maybe } from '../db/db.ts';
@@ -66,6 +67,12 @@ export function workspaceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
     await ctx.db.query('update workspaces set name = $2, settings = $3 where id = $1', [ws.id, input.name ?? ws.name, JSON.stringify(settings)]);
     await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'workspace.update', surface: p.surface, target: `workspace:${ws.id}`, details: { name: input.name ?? null, settings: input.settings ?? null } });
     return c.json({ id: ws.id, slug: ws.slug, name: input.name ?? ws.name, settings });
+  });
+
+  reg.add({ method: 'post', path: '/workspaces/:workspace/archive', summary: 'Archive a team workspace: kept whole and read-only, out of every list, search, and answer for everyone until an org admin restores it (VAN-3077). Its owner and org admins only', tag: 'workspaces', params: ['workspace'], auth: 'author', responses: { '200': 'archived', '403': 'not the owner or an org admin' } });
+  app.post('/workspaces/:workspace/archive', async (c) => {
+    const p = principal(c);
+    return c.json(await archiveWorkspace(ctx, p, who(p), c.req.param('workspace')));
   });
 
   reg.add({ method: 'get', path: '/workspaces/:workspace/notifications', summary: 'Notifications sent for this workspace, newest first, with delivery outcomes', tag: 'workspaces', params: ['workspace'], query: ['limit'], auth: 'viewer' });
