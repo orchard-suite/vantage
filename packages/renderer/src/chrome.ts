@@ -74,6 +74,9 @@ function prepare(slide: HtmlSlide): { dir: string; out: string; args: string[]; 
     '--no-default-browser-check',
     '--hide-scrollbars',
     '--mute-audio',
+    // No keychain or password store: a draw keeps no secrets, and on a Mac its own HOME has no keychain to find.
+    '--use-mock-keychain',
+    '--password-store=basic',
     // Nothing outside the folder: no host resolves; the page's policy stops scripts and any other load.
     '--host-resolver-rules=MAP * ~NOTFOUND',
     '--disable-background-networking',
