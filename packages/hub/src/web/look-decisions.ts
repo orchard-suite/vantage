@@ -3,22 +3,22 @@ export const DECISIONS_CSS = `
 .reg-bar{display:flex;flex-direction:column;gap:10px;margin-bottom:14px}
 .reg-filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .reg-filters .chip{text-decoration:none}
-.reg-filters .chip .n{font:510 var(--fs-xs) var(--mono);color:var(--faint)}
+.reg-filters .chip .n{font:510 var(--fs-xs) var(--mono);color:var(--muted)}
 .reg-filters .sep{width:1px;height:20px;background:var(--line);margin:0 4px}
 .reg-search{display:flex;gap:8px;align-items:center;max-width:420px}
 .reg-search .field{flex:1;height:30px}
-.dec-row{display:grid;grid-template-columns:92px 1fr auto auto;align-items:center;gap:14px;padding:11px 16px;border-top:1px solid var(--line);color:inherit;text-decoration:none}
-.dec-row:first-child{border-top:none}
-.dec-row:hover{background:var(--sunken)}
-.dec-row .ref{font:590 var(--fs-s) var(--mono);color:var(--muted)}
+.dec-row{display:grid;grid-template-columns:118px 1fr auto auto;align-items:center;gap:12px;padding:9px 12px;border-radius:var(--r-m);color:inherit;text-decoration:none;transition:background-color var(--d-1) var(--ease)}
+.dec-row:hover{background:var(--hover)}
+.dec-row .ref{display:inline-flex;align-items:center;gap:10px;font:var(--w-medium) var(--fs-s) var(--mono);color:var(--muted);white-space:nowrap}
 .dec-row .t{display:flex;flex-direction:column;gap:2px;min-width:0}
-.dec-row .t b{font-weight:590;font-size:13.5px}
+.dec-row .t b{font-weight:var(--w-medium);font-size:var(--fs-m);line-height:1.38}
 .dec-row .t span{font-size:12px;color:var(--muted)}
 .dec-row time{font:510 var(--fs-xs) var(--mono);color:var(--faint)}
 .dec-row.gone .t b{color:var(--muted)}
-.dec-row-rule{padding:0 16px 11px 122px}
-@media (max-width:640px){.dec-row-rule{padding-left:110px}}
-@media (max-width:640px){.dec-row{grid-template-columns:80px 1fr}.dec-row time,.dec-row .pill{grid-column:2}}
+.dec-row-rule{padding:0 12px 10px 142px}
+@media (max-width:640px){.dec-row-rule{padding-left:12px}}
+.dec-row .pill{justify-self:start}
+@media (max-width:640px){.dec-row{grid-template-columns:96px 1fr}.dec-row time,.dec-row .pill{grid-column:2}}
 .dec-page{display:flex;flex-direction:column;gap:18px;max-width:860px}
 .dec-head{display:flex;flex-direction:column;gap:10px}
 .dec-head h1{margin:0;font-size:22px;line-height:28px;letter-spacing:var(--tight)}

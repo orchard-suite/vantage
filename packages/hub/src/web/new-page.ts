@@ -50,7 +50,7 @@ export function newDiagramHtml(m: NewPageModel): string {
   const from = starters()
     .map((s) => `<a class="chip" href="/new?in=${encodeURIComponent(m.workspace.slug)}${s.id === 'blank' ? '' : `&amp;from=${encodeURIComponent(s.id)}`}"${s.id === m.starter.id ? ' aria-pressed="true" aria-current="page"' : ''}>${s.id === 'blank' ? `${ico('plus', 14)}Blank` : escapeHtml(s.title)}</a>`)
     .join('');
-  const body = `<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a>${ico('right', 12)}<span aria-current="page">New diagram</span></nav>
+  const body = `<nav class="crumbs" aria-label="Breadcrumb"><span aria-current="page">New diagram</span></nav>
 <form class="new" id="new" data-editor="new" aria-labelledby="new-title">
 <header class="new-head"><h1 id="new-title">New diagram</h1><p>Write what exists in YAML: boxes, what they talk to, and the views that answer a question. Vantage lays it out as you type.</p></header>
 <div class="new-from" role="group" aria-label="Start from">${from}</div>

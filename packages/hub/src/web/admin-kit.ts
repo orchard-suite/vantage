@@ -9,6 +9,7 @@ import type { AgentSetup } from '../agents.ts';
 import type { HomeDocument } from './home-data.ts';
 import { DISK_PARTS, type Disk, type DiskPart } from './admin-data.ts';
 import { escapeHtml } from './html.ts';
+import { ico } from './icons.ts';
 import { appPage } from './frame.ts';
 import { frameWorkspaces, type HomeUser } from './home.ts';
 import { squarify } from './treemap.ts';
@@ -103,7 +104,7 @@ fit();var ft;addEventListener('resize',function(){clearTimeout(ft);ft=setTimeout
 /** The page frame: breadcrumb from Admin down, then the body, then the toast the script fills. */
 export function adminPage(f: AdminFrame, title: string, crumbs: readonly (readonly [string, string])[], body: string): string {
   const trail = [['Admin', '/admin'] as const, ...crumbs];
-  const nav = `<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a>${trail.map(([label, href], i) => (i === trail.length - 1 ? `<span aria-current="page">${escapeHtml(label)}</span>` : `<a href="${escapeHtml(href)}">${escapeHtml(label)}</a>`)).join('')}</nav>`;
+  const nav = `<nav class="crumbs" aria-label="Breadcrumb">${trail.map(([label, href], i) => (i === trail.length - 1 ? `<span aria-current="page">${escapeHtml(label)}</span>` : `<a href="${escapeHtml(href)}">${escapeHtml(label)}</a>${ico('right', 12)}`)).join('')}</nav>`;
   const toast = '<div class="toast toast-float" id="toast" role="status" hidden><span></span></div>';
   const { spaces, shared, starred } = frameWorkspaces(f.workspaces, f.documents, f.user.id);
   return appPage(

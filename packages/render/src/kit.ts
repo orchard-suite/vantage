@@ -97,6 +97,15 @@ select.field{appearance:none;padding-right:30px;cursor:pointer;background-image:
 .steps>button{width:22px;height:8px;padding:0;border:none;border-radius:var(--r-xs);background:var(--line2);cursor:pointer}
 .steps>button.on{background:var(--accent)}
 
+.ring{position:relative;display:inline-block;width:14px;height:14px;flex:none;border-radius:var(--r-pill);border:1.5px solid var(--faint)}
+.ring.in-progress{border-color:var(--path-amber);background:conic-gradient(var(--path-amber) 0 50%,transparent 50%);background-clip:content-box;padding:2px}
+.ring.done{border-color:var(--path-emerald);background:var(--path-emerald)}
+.ring.done::after{content:"";position:absolute;left:3.5px;top:1.5px;width:3.5px;height:6px;border:solid var(--panel);border-width:0 1.6px 1.6px 0;transform:rotate(45deg)}
+.ring.parked{border-color:var(--line2);background:var(--line2)}
+.ring.proposed{border-radius:var(--r-2xs);border-color:var(--path-violet);border-style:dashed}
+.agent-face{position:relative;display:inline-block;width:20px;height:20px;flex:none;border-radius:var(--r-s);background:linear-gradient(135deg,var(--logo-coral),var(--logo-amber) 55%,var(--logo-blue))}
+.agent-face.live::after{content:"";position:absolute;right:-2px;bottom:-2px;width:7px;height:7px;border-radius:var(--r-pill);background:var(--path-emerald);box-shadow:0 0 0 2px var(--panel)}
+
 .pill{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;border-radius:var(--r-pill);border:1px solid var(--line);background:var(--raise);color:var(--muted);font:590 var(--fs-xs) var(--font);white-space:nowrap}
 .pill::before{content:"";width:6px;height:6px;border-radius:var(--r-pill);background:currentColor}
 .pill.ok{background:var(--ok-bg);color:var(--ok-ink);border-color:var(--ok-line)}

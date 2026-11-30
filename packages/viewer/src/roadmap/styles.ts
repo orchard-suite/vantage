@@ -53,7 +53,8 @@ export const RM_CSS = `
 .rm-move button,.rm-shelf{height:26px;padding:0 10px;border:1px solid var(--line);border-radius:var(--r-pill);background:var(--panel);color:var(--ink2);font:inherit;font-size:var(--fs-xs);cursor:pointer}
 .rm-move button:disabled{opacity:.45;cursor:default}
 .rm-shelf{height:auto;min-height:32px;padding:6px 12px;border-style:dashed;border-radius:var(--r-m);background:none;text-align:left}
-.rm-card .wb-pick{position:absolute;right:8px;bottom:8px}
+.rm-card:has(>.wb-pick){padding-right:34px}
+.rm-card .wb-pick{position:absolute;right:6px;top:6px;width:24px;height:24px;margin:0}
 
 .rm-tl{display:grid;min-width:min-content;position:relative}
 .rm-tl-corner,.rm-tl-axis{position:sticky;top:0;z-index:3;height:40px;background:var(--panel);border-bottom:1px solid var(--line)}

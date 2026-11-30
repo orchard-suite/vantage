@@ -64,7 +64,7 @@ export function importHtml(m: ImportPageModel): string {
   const name = spaceName(ws, m.user.id);
   const api = `/api/v1/workspaces/${encodeURIComponent(ws.slug)}/drawings`;
   const formats = FORMATS.map(([ext, label, note, fam]) => `<div class="imp-fmt"><span class="imp-ext fam-${fam}">${ext}</span><span><b>${label}</b><span>${note}</span></span></div>`).join('');
-  const body = `<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a>${ico('right', 12)}<a href="/w/${encodeURIComponent(ws.slug)}">${escapeHtml(name)}</a>${ico('right', 12)}<span aria-current="page">Import</span></nav>
+  const body = `<nav class="crumbs" aria-label="Breadcrumb"><a href="/w/${encodeURIComponent(ws.slug)}">${escapeHtml(name)}</a>${ico('right', 12)}<span aria-current="page">Import</span></nav>
 <section class="imp dialog" id="imp" data-api="${escapeHtml(api)}" aria-labelledby="imp-title">
 <header><div class="imp-words"><h1 id="imp-title">Import a drawing</h1><p>Bring a drawing in from another tool. Its boxes and arrows come with it, and each page becomes a view in ${escapeHtml(name)}.</p></div></header>
 <ol class="imp-steps" aria-label="Steps"><li><i>1</i>Choose a file</li><li><i>2</i>Review</li><li><i>3</i>Done</li></ol>

@@ -23,7 +23,7 @@ export interface FrameWorkspace {
   readonly count: number;
 }
 
-export type FramePlace = { readonly kind: 'home' } | { readonly kind: 'shared' } | { readonly kind: 'starred' } | { readonly kind: 'mentions' } | { readonly kind: 'work' } | { readonly kind: 'workspace'; readonly slug: string } | { readonly kind: 'admin' } | { readonly kind: 'account' } | { readonly kind: 'other' };
+export type FramePlace = { readonly kind: 'home' } | { readonly kind: 'library' } | { readonly kind: 'shared' } | { readonly kind: 'starred' } | { readonly kind: 'mentions' } | { readonly kind: 'work' } | { readonly kind: 'workspace'; readonly slug: string } | { readonly kind: 'admin' } | { readonly kind: 'account' } | { readonly kind: 'other' };
 
 /** One step of the breadcrumb bar; the last one is the page itself. */
 export interface Crumb {
@@ -123,7 +123,7 @@ function sidebar(o: FrameOptions): string {
   return `<aside class="side" id="side" aria-label="Main">
 <div class="side-top"><a class="brand" href="/">${LOCKUP}</a><button class="btn ghost sm icon side-close" type="button" data-nav="close" aria-label="Close the menu">${ico('close', 15)}</button></div>
 <button class="jump" type="button" data-cmdk aria-haspopup="dialog">${ico('search', 14)}<span>Search or jump to</span><kbd>⌘K</kbd></button>
-<nav class="nav" aria-label="Your places"><a href="/"${cur(o.place.kind === 'home')}>${ico('inbox')}<span class="label">Inbox</span></a><a href="/work"${cur(o.place.kind === 'work')}>${ico('check')}<span class="label">My work</span></a><a href="/?show=mentions"${cur(o.place.kind === 'mentions')}>${ico('at')}<span class="label">Mentions</span></a>${starred}${shared}${o.user.admin ? `<a href="/admin"${cur(o.place.kind === 'admin')}>${ico('layers')}<span class="label">Admin</span></a>` : ''}</nav>
+<nav class="nav" aria-label="Your places"><a href="/"${cur(o.place.kind === 'home')}>${ico('inbox')}<span class="label">Inbox</span></a><a href="/work"${cur(o.place.kind === 'work')}>${ico('check')}<span class="label">My work</span></a><a href="/?show=mentions"${cur(o.place.kind === 'mentions')}>${ico('at')}<span class="label">Mentions</span></a><a href="/?show=all"${cur(o.place.kind === 'library')}>${ico('grid')}<span class="label">All documents</span></a>${starred}${shared}${o.user.admin ? `<a href="/admin"${cur(o.place.kind === 'admin')}>${ico('layers')}<span class="label">Admin</span></a>` : ''}</nav>
 ${spaces || make ? `<div class="side-sec"><span class="caps">Spaces</span>${spaces ? `<nav class="nav" aria-label="Spaces">${spaces}</nav>` : ''}${make}</div>` : ''}
 <details class="agent-pop"><summary>${ico('code', 15)}<span class="label">Connect an agent</span>${ico('chevron', 14)}</summary>${agentBox(o.agents)}</details>
 ${meMenu(o)}
@@ -144,7 +144,12 @@ document.addEventListener('click',function(e){var b=e.target.closest('[data-them
 function show(v){if(v==='light'||v==='dark')r.setAttribute('data-theme',v);else r.removeAttribute('data-theme');document.querySelectorAll('[data-theme-pick]').forEach(function(x){x.setAttribute('aria-pressed',String(x.getAttribute('data-theme-pick')===(v||'system')))})}
 show(t);fetch('/api/v1/me/theme',{method:'PUT',headers:h,credentials:'same-origin',body:JSON.stringify({theme:t})}).then(function(r){if(!r.ok)throw 0}).catch(function(){show(was)})});`;
 
+/** A page body draws its own breadcrumb, as the Inbox's pane shows it; on a whole page the frame lifts the first one into the bar. */
+const LEADING_CRUMBS = /(<nav class="crumbs" aria-label="Breadcrumb">[\s\S]*?<\/nav>)/;
+
 function crumbsHtml(o: FrameOptions): string {
+  const lifted = o.crumbs ? undefined : LEADING_CRUMBS.exec(o.body)?.[1];
+  if (lifted) return lifted;
   const list = o.crumbs?.length ? o.crumbs : [{ label: o.title }];
   return `<nav class="crumbs" aria-label="Breadcrumb">${list.map((c, i) => (i === list.length - 1 ? `<span aria-current="page">${escapeHtml(c.label)}</span>` : c.href ? `<a href="${escapeHtml(c.href)}">${escapeHtml(c.label)}</a><span class="sep" aria-hidden="true">›</span>` : `<span>${escapeHtml(c.label)}</span><span class="sep" aria-hidden="true">›</span>`)).join('')}</nav>`;
 }
@@ -153,5 +158,5 @@ export function appPage(o: FrameOptions, script = ''): string {
   const bar = `<header class="bar"><button class="btn ghost icon menu-btn" type="button" data-nav="open" aria-controls="side" aria-expanded="false" aria-label="Open the menu">${ico('menu', 18)}</button>${crumbsHtml(o)}<div class="tools"><button class="btn ghost sm icon bar-jump" type="button" data-cmdk aria-label="Search">${ico('search', 15)}</button>${o.importHref ? `<a class="btn sm" href="${escapeHtml(o.importHref)}">${ico('import', 15)}<span class="label">Import</span></a>` : ''}${o.newHref ? `<a class="btn primary sm" href="${escapeHtml(o.newHref)}">${ico('plus', 15)}<span class="label">New diagram</span></a>` : ''}</div></header>`;
   const jump = `<dialog class="cmdk" id="cmdk" aria-label="Search"><form role="search" method="get" action="/"><label class="cmdk-in">${ico('search')}<span class="sr-only">Search everything</span><input name="q" type="search" placeholder="Search names, facts, questions, records" value="${escapeHtml(o.query ?? '')}" autocomplete="off"></label><p class="cmdk-foot"><span>Press <kbd>Enter</kbd> to search</span><span><kbd>Esc</kbd> to close</span></p></form></dialog>`;
   const theme = o.user.theme === 'light' || o.user.theme === 'dark' ? o.user.theme : undefined;
-  return page(o.title, `<div class="app">${sidebar(o)}<div class="scrim" data-nav="close" aria-hidden="true"></div><div class="app-main">${o.csrf ? `<meta name="csrf" content="${escapeHtml(o.csrf)}">` : ''}${bar}<main class="wrap" id="main">${o.body}</main></div></div>${jump}`, o.nonce, FRAME_SCRIPT + script, theme);
+  return page(o.title, `<div class="app">${sidebar(o)}<div class="scrim" data-nav="close" aria-hidden="true"></div><div class="app-main">${o.csrf ? `<meta name="csrf" content="${escapeHtml(o.csrf)}">` : ''}${bar}<main class="wrap" id="main">${o.crumbs ? o.body : o.body.replace(LEADING_CRUMBS, '')}</main></div></div>${jump}`, o.nonce, FRAME_SCRIPT + script, theme);
 }

@@ -148,7 +148,7 @@ export function apiHtml(m: ApiPageModel): string {
   const sections = groups
     .map((g) => `<section class="api-group" id="api-${escapeHtml(g.tag)}" aria-labelledby="api-${escapeHtml(g.tag)}-h"><header><h2 id="api-${escapeHtml(g.tag)}-h">${escapeHtml(g.title)}</h2>${g.blurb ? `<p>${escapeHtml(g.blurb)}</p>` : ''}</header><div class="api-ops">${g.routes.map(opHtml).join('')}</div></section>`)
     .join('');
-  const body = `<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a>${ico('right', 12)}<span aria-current="page">API</span></nav>
+  const body = `<nav class="crumbs" aria-label="Breadcrumb"><span aria-current="page">API</span></nav>
 <header class="api-head"><div class="api-words"><h1>The Vantage API</h1><p>Everything you can do in the hub, a script or an agent can do over HTTP. This page lists every endpoint in plain words. It only describes them; nothing here sends a request.</p><span class="api-ver mono">API version ${escapeHtml(m.version)} · ${m.routes.length} endpoints</span></div>
 <div class="api-links">${copyRow('Base URL', base)}${copyRow('OpenAPI document', doc, `<a class="btn sm" href="/api/v1/openapi.json" target="_blank" rel="noopener">${ico('code', 14)}Raw JSON</a>`)}</div></header>
 <div class="api-facts">

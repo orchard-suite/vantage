@@ -27,7 +27,7 @@ export const APP_CSS = `
 .tree>a{display:flex;align-items:center;gap:8px;height:28px;padding:0 8px;border-radius:var(--r-m);color:var(--muted);font:var(--w-medium) 12.5px var(--font);text-decoration:none}
 .tree>a:hover{background:var(--hover);color:var(--ink)}
 .tree>a[aria-current=page]{background:var(--press);color:var(--ink)}
-.tree .n{margin-left:auto;font:400 var(--fs-xs) var(--font);color:var(--faint)}
+.tree .n{margin-left:auto;font:400 var(--fs-xs) var(--font);color:var(--muted)}
 .agent-pop{margin-top:auto}
 .agent-pop>summary{list-style:none;display:flex;align-items:center;gap:9px;height:30px;padding:0 8px;border-radius:var(--r-m);color:var(--muted);font:var(--w-medium) var(--fs-m) var(--font);cursor:pointer}
 .agent-pop>summary::-webkit-details-marker{display:none}
@@ -35,7 +35,6 @@ export const APP_CSS = `
 .agent-pop>summary>svg:last-child{margin-left:auto;transform:rotate(-90deg);transition:transform var(--d-1) var(--ease)}
 .agent-pop[open]>summary>svg:last-child{transform:none}
 .agent{display:flex;flex-direction:column;gap:10px;margin-top:6px;padding:12px;border-radius:var(--r-l);border:1px solid var(--line);background:var(--panel)}
-.agent>b{display:none}
 .agent p{margin:0;font-size:var(--fs-s);line-height:17px;color:var(--muted)}
 .me{list-style:none;display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:var(--r-m);cursor:pointer;transition:background-color var(--d-1) var(--ease)}
 .me:hover,.me-menu[open]>.me{background:var(--hover)}
@@ -43,9 +42,10 @@ export const APP_CSS = `
 .app-main{flex:1 1 560px;min-width:0;display:flex;flex-direction:column;margin:8px 8px 8px 0;background:var(--panel);border:1px solid var(--line);border-radius:var(--r-l);position:relative;min-height:calc(100vh - 16px);min-height:calc(100dvh - 16px)}
 .bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;min-height:46px;padding:7px 16px 7px 20px;background:var(--panel);border-bottom:1px solid var(--line);border-radius:var(--r-l) var(--r-l) 0 0}
 .crumbs{display:flex;align-items:center;gap:7px;min-width:0;font:var(--w-medium) var(--fs-m) var(--font);color:var(--muted)}
-.crumbs a{color:var(--muted);text-decoration:none;white-space:nowrap}
+.crumbs a{display:inline-flex;align-items:center;min-height:24px;color:var(--muted);text-decoration:none;white-space:nowrap}
 .crumbs a:hover{color:var(--ink)}
-.crumbs .sep{color:var(--faint)}
+.crumbs .sep,.crumbs>svg{flex:none;color:var(--faint)}
+.bar .crumbs{flex-wrap:nowrap}
 .crumbs [aria-current]{color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bar .tools{margin-left:auto;display:flex;align-items:center;gap:6px}
 .bar-jump{display:none}
@@ -122,8 +122,8 @@ export const APP_CSS = `
 .doc-card .thumb .pill{position:absolute;left:10px;bottom:10px;z-index:1}
 .doc-card .foot{display:flex;align-items:center;gap:8px}
 .doc-card .foot .when{margin-left:2px}
-.doc-card .avatar{width:22px;height:22px;font-size:9.5px}
-.rows{border:1px solid var(--line);border-radius:var(--r-l);background:var(--panel);overflow:hidden}
+.doc-card .avatar{width:22px;height:22px;font-size:10.5px}
+.rows{display:flex;flex-direction:column;gap:1px}
 .lrow{position:relative;display:grid;grid-template-columns:minmax(0,2.4fr) minmax(0,1.4fr) 70px minmax(0,1.2fr) 110px;align-items:center;gap:16px;min-height:52px;padding:0 16px;border-top:1px solid var(--line);color:var(--ink);text-decoration:none;font-size:var(--fs-m);transition:background-color var(--d-1) var(--ease)}
 .lrow:first-child{border-top:none}
 .lrow:hover{background:var(--hover)}

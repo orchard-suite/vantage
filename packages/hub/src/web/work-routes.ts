@@ -35,6 +35,7 @@ import { personNotifications } from '../notify/notify.ts';
 import { mineBody } from './mine-page.ts';
 import { defaultLook, itemUrl, WORK_SCRIPT, type WorkLook, type WorkTabModel } from './work-page.ts';
 import { itemBody } from './item-page.ts';
+import { INBOX_SCRIPT } from './inbox.ts';
 import { keysIn, ROADMAP_LOOKS, type RoadmapLook } from '@vantage/model';
 import { linksFor } from '../text/links.ts';
 import { keysOf } from './decisions-page.ts';
@@ -95,7 +96,7 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
     const csrf = c.get('csrf');
     const body = mineBody(await mine(ctx, p), await personNotifications(ctx, p.userId, 20));
-    return c.html(appPage({ title: 'My work', nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'work' }, agents, body }, RULE_SCRIPT));
+    return c.html(appPage({ title: 'My work', nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'work' }, agents, body }, RULE_SCRIPT + INBOX_SCRIPT));
   });
 
   // A saved query opened by its link (VAN-3042): its items as the person who opens it may see them.
@@ -217,6 +218,8 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
       barred: barredApprovals(f.kind.definition, f.item, f.caller, members),
       flowUrl: ws ? flowHref(ws.slug, f.kind.prefix) : undefined,
     });
+    // The Inbox's pane asks for the item alone.
+    if (c.req.query('pane')) return c.html(`<div class="pane">${html}</div>`);
     return c.html(appPage({ title: `${card.key} ${card.title}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: workspace ? { kind: 'workspace', slug: workspace.slug } : { kind: 'home' }, agents, body: html }, WORK_SCRIPT));
   });
 

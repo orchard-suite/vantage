@@ -68,7 +68,7 @@ export function flowSummary(states: readonly LifecycleState[], moves: readonly L
 export function flowBody(ws: AccessibleWorkspace, wsName: string, m: FlowPageModel): string {
   const k = m.kind;
   const def = k.definition;
-  const crumbs = `<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a>${ico('right', 12)}<a href="/w/${encodeURIComponent(ws.slug)}">${escapeHtml(wsName)}</a>${ico('right', 12)}<a href="/w/${encodeURIComponent(ws.slug)}?tab=work&amp;kind=${encodeURIComponent(k.prefix)}">${escapeHtml(k.prefix)} work</a>${ico('right', 12)}<span aria-current="page">How it flows</span></nav>`;
+  const crumbs = `<nav class="crumbs" aria-label="Breadcrumb"><a href="/w/${encodeURIComponent(ws.slug)}">${escapeHtml(wsName)}</a>${ico('right', 12)}<a href="/w/${encodeURIComponent(ws.slug)}?tab=work&amp;kind=${encodeURIComponent(k.prefix)}">${escapeHtml(k.prefix)} work</a>${ico('right', 12)}<span aria-current="page">How it flows</span></nav>`;
   const origin = m.follows ? `Follows the hub's <b>${escapeHtml(m.follows.replace('delivery-', ''))}</b> path; a change gives ${escapeHtml(k.prefix)} a path of its own in its document, on the same base.` : def.drawnIn.shipped ? `Follows the hub's ${escapeHtml(def.drawnIn.shipped.replace('-', ' '))} lifecycle.` : `Drawn from ${m.documentUrl ? `<a class="link" href="${escapeHtml(m.documentUrl)}">its own document</a>` : 'its own document'}.`;
   const self = m.workspaceSelf ? 'This workspace lets a person approve their own submission at every gate.' : 'In this workspace, nobody approves their own submission unless a gate allows it.';
   const head = `<header class="dec-head">${crumbs}<span class="ref">${escapeHtml(k.prefix)}</span><h1>How ${escapeHtml(k.name)} flows</h1><p class="fl-summary">${flowSummary(def.states, def.moves, def.roles)}</p><div class="ws-meta"><span>${origin}</span><span>${escapeHtml(self)}</span></div></header>`;
@@ -95,7 +95,7 @@ ${envs}<script type="application/json" id="fl-data">${JSON.stringify(data).repla
 
 /** A new kind of work from a template. */
 export function newKindBody(ws: AccessibleWorkspace, wsName: string): string {
-  const crumbs = `<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a>${ico('right', 12)}<a href="/w/${encodeURIComponent(ws.slug)}">${escapeHtml(wsName)}</a>${ico('right', 12)}<span aria-current="page">New kind of work</span></nav>`;
+  const crumbs = `<nav class="crumbs" aria-label="Breadcrumb"><a href="/w/${encodeURIComponent(ws.slug)}">${escapeHtml(wsName)}</a>${ico('right', 12)}<span aria-current="page">New kind of work</span></nav>`;
   const option = (id: string, title: string, text: string, on: boolean): string => `<label class="fl-pick"><input type="radio" name="template" value="${id}"${on ? ' checked' : ''}><span><b>${title}</b><span>${text}</span></span></label>`;
   return `<div class="fl-page"><header class="dec-head">${crumbs}<h1>A new kind of work</h1><p class="fl-summary">Pick how its work reaches people. You can change any stage after it is made.</p></header>
 <form class="fl-new" data-api="/api/v1/workspaces/${encodeURIComponent(ws.slug)}/kinds" data-ws="${escapeHtml(ws.slug)}">

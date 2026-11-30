@@ -580,7 +580,16 @@ diagrams, points an embed at a storage account static site or at the hub.
   owner's.
 - Roles: org admin (everything), workspace author, workspace viewer, and
   a flag an admin sets on a person: may make team workspaces.
-- A person's library (sidebar, home, Shared with you, search, the API's
+- The hub's pages share one shell (VAN-5010): a sidebar with search on
+  Cmd K, the Inbox, My work, Mentions, All documents, Starred, Shared with
+  you, Admin for admins, and the spaces, the open one as a tree of its
+  parts; a breadcrumb bar; the page in an inset panel. Home is the Inbox:
+  what waits on the person, their agents at work, and the mentions and
+  notices of the last week, as one list; a record or an item opens in a
+  pane beside it, and a proposed record is ruled on from its row. A
+  workspace opens on its landing: its items by state in one bar, the work
+  now and next, the records it accepted lately, and its newest documents.
+- A person's library (sidebar, All documents, Shared with you, search, the API's
   and MCP's workspace lists) holds the workspaces they own or were shared,
   the same for an org admin as for anyone. An admin reaches every other
   workspace from the admin console, and opening one says they are there as
@@ -669,9 +678,9 @@ diagrams, points an embed at a storage account static site or at the hub.
   makes, sees, and revokes their own on the Account page (`/account`),
   which also shows the ID their sign-in service gave them.
 - The person's menu: their name and email at the foot of the sidebar open
-  one menu with Account and tokens, the look (Auto, Light, Dark), sign
-  out, and the release the hub runs.
-- Connecting an agent: the sidebar's "Let an agent draw it" box shows the
+  one menu with Account and tokens, the API, the look (Auto, Light, Dark),
+  sign out, and the release the hub runs.
+- Connecting an agent: the sidebar's "Connect an agent" fold shows the
   ways the hub's operators set in `AGENT_SETUP`, one per assistant the
   organization offers: a command to copy (a plugin install for Claude Code)
   or a link to open (the Copilot agent in Teams), or, for Claude Desktop,
@@ -1409,7 +1418,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   person of the hub, in the scope it names; one source and id files once
   (VAN-3029).
 - **My work.** A person's own page at `/work`, in the sidebar of every
-  page: what waits on them (a proposed record they rule on, VAN-3069,
+  page, drawn as the Inbox's list and pane: what waits on them (a proposed record they rule on, VAN-3069,
   naming what it amends or supersedes; a review, a question for the
   owner, a move a role of theirs names, less an approval of their own ask
   and a review of their own work), their agents' live runs, what they own and is not

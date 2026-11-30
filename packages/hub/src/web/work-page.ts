@@ -7,6 +7,7 @@
 import type { AccessibleWorkspace } from '../authz.ts';
 import type { RoadmapLook } from '@vantage/model';
 import { escapeHtml } from './html.ts';
+import { ring } from './marks.ts';
 import type { KindRow } from '../tracking/kinds.ts';
 import { attestedText, type Row } from '../tracking/read.ts';
 import { duePill, itemUrl, roadmapMount, WORK_VIEWS_CSS } from './work-views.ts';
@@ -68,7 +69,7 @@ export function tabHref(ws: AccessibleWorkspace, kind: string | undefined, state
 
 function rowLink(ws: AccessibleWorkspace, r: Row, stateText: ReadonlyMap<string, string>, pick: boolean): string {
   const sub = [r.owner ? `owner ${r.owner}` : 'no owner', r.holders.length ? `held by ${r.holders.join(', ')}` : 'nobody holds it', ...(r.run ? [`working now: ${r.run}`] : []), ...Object.entries(r.labels).filter(([k]) => k !== 'horizon').map(([k, v]) => `${k} ${v}`), ...(r.proofAt ? [`proof ${r.proofAt}`] : []), ...(r.attested ? [attestedText(r.attested)] : [])].join(' · ');
-  const link = `<a class="dec-row${r.due?.overdue ? ' overdue' : ''}" href="${escapeHtml(itemUrl(ws.slug, r.key))}"><span class="ref">${escapeHtml(r.key)}</span><span class="t"><b>${escapeHtml(r.title)}</b><span>${escapeHtml(sub)}</span></span>${duePill(r)}<span class="pill ${PILL[r.class]}">${escapeHtml(stateText.get(r.state) ?? r.state)}</span><time datetime="${escapeHtml(r.updated)}" title="Last changed">${escapeHtml(r.updated)}</time></a>`;
+  const link = `<a class="dec-row${r.due?.overdue ? ' overdue' : ''}" href="${escapeHtml(itemUrl(ws.slug, r.key))}"><span class="ref">${ring(r.class)}${escapeHtml(r.key)}</span><span class="t"><b>${escapeHtml(r.title)}</b><span>${escapeHtml(sub)}</span></span>${duePill(r)}<span class="pill ${PILL[r.class]}">${escapeHtml(stateText.get(r.state) ?? r.state)}</span><time datetime="${escapeHtml(r.updated)}" title="Last changed">${escapeHtml(r.updated)}</time></a>`;
   return pick ? `<div class="sel-row">${pickBox(r.key)}${link}</div>` : link;
 }
 

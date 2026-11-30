@@ -1,5 +1,5 @@
 /**
- * The sidebar's "Let an agent draw it" box: each way this hub offers to
+ * What the sidebar's "Connect an agent" fold opens to: each way this hub offers to
  * connect an assistant, a command to copy, a link to open, or the address
  * to paste into an app's connector settings. With none set,
  * the hub's MCP address to copy.
@@ -26,5 +26,5 @@ export function agentBox(a: AgentSetup): string {
   const body = a.ways.length
     ? `<p>Ask your assistant for a diagram. It saves it here.</p>${a.ways.map(wayHtml).join('')}`
     : `<p>Point your agent at this hub's MCP server. Diagrams it saves show up here.</p>${copyRow(a.mcpUrl, 'the MCP address', false)}`;
-  return `<div class="agent" id="agent"><b>${ico('code')}Let an agent draw it</b>${body}</div>`;
+  return `<div class="agent" id="agent">${body}</div>`;
 }

@@ -95,7 +95,7 @@ export const NEW_CSS = `
 .folders{display:flex;flex-direction:column;gap:10px;margin-bottom:-12px}
 .folder-chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .folder-chips .chip{text-decoration:none}
-.folder-chips .chip .n{font:510 var(--fs-xs) var(--mono);color:var(--faint)}
+.folder-chips .chip .n{font:510 var(--fs-xs) var(--mono);color:var(--muted)}
 .new-folder{position:relative}
 .new-folder>summary{list-style:none;border-style:dashed}
 .new-folder>summary::-webkit-details-marker{display:none}
