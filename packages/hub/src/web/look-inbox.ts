@@ -25,8 +25,8 @@ export const INBOX_CSS = `
 .ib-list>.none-here{margin:16px 12px}
 .ib-group>.dec-row-rule{padding:2px 12px 10px 110px}
 .dec-row-rule{display:flex;flex-wrap:wrap;gap:8px}
-.dec-row-rule .work-move{display:flex;flex-wrap:wrap;gap:8px;min-width:0;max-width:100%}
-.dec-row-rule .work-move .field{flex:1 1 160px;min-width:0;width:auto}
+.dec-row-rule .dec-ruling{display:flex;flex-wrap:wrap;gap:8px;min-width:0;max-width:100%}
+.dec-row-rule .dec-ruling .field{flex:1 1 160px;min-width:0;width:auto}
 .ib-pane{overflow:auto;min-width:0}
 .ib-pane[aria-busy]{opacity:.55;transition:opacity var(--d-2) var(--ease)}
 .ib-pane>.pane{display:flex;flex-direction:column;gap:22px;max-width:860px;padding:22px clamp(20px,4vw,48px) 48px}

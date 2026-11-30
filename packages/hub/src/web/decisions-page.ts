@@ -136,7 +136,7 @@ function rulingForm(d: Decision, as: RulingAs): string {
 function rulingControls(ref: string, forOwner = false): string {
   const api = escapeHtml(`/api/v1/decisions/${encodeURIComponent(ref)}/rule`);
   const f = forOwner ? ' data-for="owner"' : '';
-  return `<form class="work-move" data-api="${api}" data-rule="accept"${f}><button class="btn sm primary">Accept</button></form><form class="work-move" data-api="${api}" data-rule="decline"${f}><input class="field" name="note" maxlength="500" placeholder="Why it is declined" aria-label="Why ${escapeHtml(ref)} is declined" required><button class="btn sm">Decline</button></form><p class="work-error" role="alert" hidden></p>`;
+  return `<form class="dec-ruling" data-api="${api}" data-rule="accept"${f}><button class="btn sm primary">Accept</button></form><form class="dec-ruling" data-api="${api}" data-rule="decline"${f}><input class="field" name="note" maxlength="500" placeholder="Why it is declined" aria-label="Why ${escapeHtml(ref)} is declined" required><button class="btn sm">Decline</button></form><p class="work-error" role="alert" hidden></p>`;
 }
 
 /** The controls under a row of a list, for a proposed record that waits on the reader. */
@@ -144,24 +144,25 @@ export function rowRuling(ref: string): string {
   return `<div class="work-actions dec-rule dec-row-rule" aria-label="Rule on ${escapeHtml(ref)}">${rulingControls(ref)}</div>`;
 }
 
-/** A ruling's script, on the record page and on every list with ruling rows: each posts once per control until it fails, then shows the page as it stands. */
+/** A ruling's script, on the record page and on every list with ruling rows: one listener on the page, so controls the Inbox's pane loads later work too. Each control posts once until it fails, then shows the page as it stands. */
 export const RULE_SCRIPT = `
 (() => {
   const csrf = document.querySelector('meta[name=csrf]')?.content ?? '';
-  for (const f of document.querySelectorAll('form[data-rule]')) {
+  const keys = new WeakMap();
+  document.addEventListener('submit', async (e) => {
+    const f = e.target.closest('form[data-rule]');
+    if (!f) return;
+    e.preventDefault();
+    if (!keys.has(f)) keys.set(f, crypto.randomUUID());
     const err = f.closest('.dec-rule')?.querySelector('.work-error');
-    let key = crypto.randomUUID();
-    f.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const note = f.querySelector('[name=note]')?.value;
-      const body = { ...(f.dataset.rule === 'accept' ? { accept: true } : { decline: note }), ...(f.dataset.for === 'owner' ? { forOwner: true } : {}) };
-      const res = await fetch(f.dataset.api, { method: 'POST', headers: { 'content-type': 'application/json', 'x-csrf-token': csrf, 'idempotency-key': key }, body: JSON.stringify(body) });
-      if (res.ok) return location.reload();
-      key = crypto.randomUUID();
-      const j = await res.json().catch(() => ({}));
-      if (err) { err.textContent = j.message || j.error || 'That did not land; try again.'; err.hidden = false; }
-    });
-  }
+    const note = f.querySelector('[name=note]')?.value;
+    const body = { ...(f.dataset.rule === 'accept' ? { accept: true } : { decline: note }), ...(f.dataset.for === 'owner' ? { forOwner: true } : {}) };
+    const res = await fetch(f.dataset.api, { method: 'POST', headers: { 'content-type': 'application/json', 'x-csrf-token': csrf, 'idempotency-key': keys.get(f) }, body: JSON.stringify(body) });
+    if (res.ok) return location.reload();
+    keys.delete(f);
+    const j = await res.json().catch(() => ({}));
+    if (err) { err.textContent = j.message || j.error || 'That did not land; try again.'; err.hidden = false; }
+  });
 })();
 `;
 

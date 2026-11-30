@@ -61,11 +61,10 @@ export function commentsHtml(around: Pick<RecordAround, 'comments' | 'labels' | 
   return `<h2 id="comments">Comments</h2>${threads.length ? threads.join('') : '<p class="none">No comments yet.</p>'}${form(around.api, 'Comment')}<p class="work-error dec-say-error" role="alert" hidden></p>`;
 }
 
-/** The comment forms: each posts once per form until it fails, then shows the record as it stands. */
+/** The comment forms: each posts once per form until it fails, then shows the record as it stands. It listens once on the page, so a record the Inbox's pane loads later works too. */
 export const COMMENT_SCRIPT = `
 (() => {
   const csrf = document.querySelector('meta[name=csrf]')?.content ?? '';
-  const err = document.querySelector('.dec-say-error');
   const keys = new WeakMap();
   const call = async (el, url, body) => {
     if (!keys.has(el)) keys.set(el, crypto.randomUUID());
@@ -73,10 +72,20 @@ export const COMMENT_SCRIPT = `
     if (res.ok) return location.reload();
     keys.delete(el);
     const j = await res.json().catch(() => ({}));
+    const err = (el.closest('.pane') ?? document).querySelector('.dec-say-error');
     if (err) { err.textContent = j.message || j.error || 'That did not land; try again.'; err.hidden = false; }
   };
-  for (const f of document.querySelectorAll('form.dec-say')) f.addEventListener('submit', (e) => { e.preventDefault(); const text = f.querySelector('[name=text]').value; call(f, f.dataset.api, f.dataset.reply ? { text, replyTo: f.dataset.reply } : { text }); });
-  for (const b of document.querySelectorAll('button[data-resolve]')) b.addEventListener('click', () => call(b, b.dataset.resolve, { resolved: true }));
+  document.addEventListener('submit', (e) => {
+    const f = e.target.closest('form.dec-say');
+    if (!f) return;
+    e.preventDefault();
+    const text = f.querySelector('[name=text]').value;
+    call(f, f.dataset.api, f.dataset.reply ? { text, replyTo: f.dataset.reply } : { text });
+  });
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-resolve]');
+    if (b) call(b, b.dataset.resolve, { resolved: true });
+  });
 })();
 `;
 
