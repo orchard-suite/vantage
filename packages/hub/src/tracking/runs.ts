@@ -350,12 +350,12 @@ export async function runWhole(ctx: AppContext, p: Principal, id: string, opts: 
   };
 }
 
-/** The runs just before and just after one, by when they started, that hold events the caller may see, within a scope when one is given. */
+/** The runs just before and just after one, by when they started (read from the run's own row, so a start kept to the microsecond never places a run beside itself), that hold events the caller may see, within a scope when one is given. */
 async function besideRuns(ctx: AppContext, p: Principal, run: RunRow, within: Where | undefined): Promise<Pick<RunWhole, 'before' | 'after'>> {
   const vis = visibleWhere(await reachOf(ctx, p), within ? 5 : 4);
   const seen = `exists (select 1 from item_events e join items i on i.id = e.item_id where e.org_id = r.org_id and e.run = r.id and ${vis.sql}${within ? ` and ${whereSql(within, 1, 4)}` : ''})`;
   const near = async (cmp: '<' | '>', order: 'desc' | 'asc'): Promise<Beside | null> => {
-    const r = await maybe<RunRow>(ctx.dbRead, `select r.id, r.user_id, r.agent_id, r.started_at, r.last_at, r.events, r.handout from runs r where r.org_id = $1 and (r.started_at, r.id) ${cmp} ($2, $3) and ${seen} order by r.started_at ${order}, r.id ${order} limit 1`, [p.orgId, run.started_at, run.id, ...(within ? [within.id] : []), ...vis.params]);
+    const r = await maybe<RunRow>(ctx.dbRead, `select r.id, r.user_id, r.agent_id, r.started_at, r.last_at, r.events, r.handout from runs r where r.org_id = $1 and (r.started_at, r.id) ${cmp} ((select x.started_at from runs x where x.org_id = $1 and x.id = $2), $3) and ${seen} order by r.started_at ${order}, r.id ${order} limit 1`, [p.orgId, run.id, run.id, ...(within ? [within.id] : []), ...vis.params]);
     if (!r) return null;
     const a = (await whoOf(ctx, [r])).agent(r.agent_id);
     return { id: r.id, name: runName(r.id, r.handout, a.agent), started: iso(r.started_at) };

@@ -99,6 +99,8 @@ describe('runs', () => {
     await move(t.ctx, a, 'SW-1', { to: 'doing' }, 'm1');
     await put(t.ctx, a, { kind: 'SW', title: 'Warm the cache on deploy' }, 'f0');
     await finish(t.ctx, a, 'SW-1', { move: 'done', run: { summary: 'Cached the prices.', proof: ['commit abc1234', '12 tests'] } }, 'f1');
+    // A start kept to the microsecond, as the migration wrote older runs, still never places a run beside itself.
+    await t.ctx.db.query("update runs set started_at = started_at + interval '1 microsecond' where id = 'run-aaaa1111'");
     const r = await runWhole(t.ctx, me.principal, 'run-aaaa1111');
     expect(r.name).toBe('Cache bundle');
     expect([r.agent, r.client, r.machine, r.person]).toEqual(['claude-code', 'claude-code', 'laptop-1', 'author@example.com']);
