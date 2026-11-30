@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.62.2](https://github.com/orchard-suite/vantage/compare/v4.62.1...v4.62.2) (2026-11-30)
+
+### Bug Fixes
+
+* **vantage:** stop a file upload crashing the web ([af5d75f](https://github.com/orchard-suite/vantage/commit/af5d75ff4976959897b07e5e56f16d0020fa85eb))
+
 ## [4.62.1](https://github.com/orchard-suite/vantage/compare/v4.62.0...v4.62.1) (2026-11-30)
 
 ### Bug Fixes
