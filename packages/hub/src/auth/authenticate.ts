@@ -102,7 +102,8 @@ export async function authenticate(db: Db, config: Config, log: Logger, req: Req
       return {};
     }
     const email = req.headers.get('x-forwarded-email') ?? (subject.includes('@') ? subject : undefined);
-    const { user, teamIds } = await knownUser(db, log, DEFAULT_ORG, { subject, email: email ?? undefined, groups });
+    const addresses = [email, req.headers.get('x-forwarded-preferred-username'), subject].filter((a): a is string => Boolean(a));
+    const { user, teamIds } = await knownUser(db, log, DEFAULT_ORG, { subject, email: email ?? undefined, addresses, groups });
     if (user.disabled_at) return {};
     log.debug('auth.proxy', { userId: user.id, groups: groups.length });
     return { principal: { userId: user.id, orgId: user.org_id, subject, admin: user.is_admin, teamIds, surface: 'browser', via: 'proxy', ...pick(user) } };
@@ -177,7 +178,7 @@ const identities = new WeakMap<Db, Map<string, { at: number; identity: Identity 
 async function knownUser(db: Db, log: Logger, orgId: string, signIn: SignIn): Promise<Identity> {
   let cache = identities.get(db);
   if (!cache) identities.set(db, (cache = new Map()));
-  const key = JSON.stringify([orgId, signIn.subject, signIn.person ?? null, signIn.email ?? null, signIn.name ?? null, signIn.groups ?? null]);
+  const key = JSON.stringify([orgId, signIn.subject, signIn.person ?? null, signIn.email ?? null, signIn.addresses ?? null, signIn.name ?? null, signIn.groups ?? null]);
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < IDENTITY_TTL_MS) return hit.identity;
   const identity = await ensureUser(db, log, orgId, signIn);

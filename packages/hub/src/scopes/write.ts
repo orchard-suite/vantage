@@ -64,8 +64,8 @@ export async function writeScopes(ctx: AppContext, p: Principal, text: string, s
     if (!sameTree(held, next.scopes)) {
       requireAdmin(p, 'the scope tree');
       checkTree(next.scopes);
-      const c = await replaceScopes(ctx.db, p.orgId, 'hub', next.scopes);
-      said.push(`scopes: ${c.added} added, ${c.changed} changed, ${c.removed} removed`);
+      const c = await replaceScopes(ctx.db, p.orgId, 'hub', next.scopes, ctx.log);
+      said.push(`scopes: ${c.added} added, ${c.changed} changed, ${c.removed} removed${c.pending ? `; ${c.pending} steward${c.pending === 1 ? '' : 's'} named before signing in, each a pending person who owns what names them` : ''}`);
     }
   }
   const ids = new Set((await listScopes(ctx.db, p.orgId, next.setting.source)).map((s) => s.id));

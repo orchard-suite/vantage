@@ -11,6 +11,7 @@ import { randomId } from '../crypto.ts';
 import { kindByPrefix, startState } from '../tracking/kinds.ts';
 import { append, lockFeed, type Actor } from '../tracking/store.ts';
 import { membersOf, namedBy } from '../tracking/gate.ts';
+import { personByAddress } from '../auth/people.ts';
 
 /** One thing the hub asks an agent or a steward to look at. */
 export interface Filing {
@@ -60,8 +61,8 @@ export async function fileChecks(tx: Db, orgId: string, prefix: string | undefin
   return out;
 }
 
-/** The member a steward names, by email or person:<email>. */
+/** The signed-in person a steward names, by an address of theirs or person:<address>; a pending person holds nothing until they sign in. */
 async function memberOf(db: Db, orgId: string, steward: string): Promise<string | undefined> {
-  const email = steward.includes(':') ? steward.slice(steward.indexOf(':') + 1) : steward;
-  return (await maybe<{ id: string }>(db, 'select id from users where org_id = $1 and lower(email) = lower($2) and disabled_at is null', [orgId, email]))?.id;
+  const id = await personByAddress(db, orgId, steward);
+  return id && (await maybe(db, 'select 1 as x from users where id = $1 and pending_since is null', [id])) ? id : undefined;
 }

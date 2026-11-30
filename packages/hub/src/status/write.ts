@@ -31,6 +31,7 @@ import { actorName } from '../events/item-events.ts';
 import { ulid } from '../decisions/ulid.ts';
 import { keysIn } from '@vantage/model';
 import { linkKeys, linksFor, unlinkKeys } from '../text/links.ts';
+import { normalAddress, peopleByAddress, personByAddress } from '../auth/people.ts';
 
 interface ScopeRow {
   readonly id: string;
@@ -53,7 +54,7 @@ async function emails(ctx: AppContext, ids: readonly (string | null)[]): Promise
 /** The steward as a person of the organization, when the tree names one. */
 async function stewardId(ctx: AppContext, orgId: string, steward: string | null): Promise<string | null> {
   if (!steward) return null;
-  return (await maybe<{ id: string }>(ctx.db, 'select id from users where org_id = $1 and lower(email) = lower($2) and disabled_at is null', [orgId, steward.replace(/^person:/, '')]))?.id ?? null;
+  return (await personByAddress(ctx.db, orgId, steward)) ?? null;
 }
 
 /** A new draft, one past the last published edition, filled now. */
@@ -118,10 +119,10 @@ async function watchersFrom(ctx: AppContext, p: Principal, scope: ScopeRow, head
   if (head['watchers'] === undefined) return undefined;
   if (!Array.isArray(head['watchers'])) throw badRequest('watchers is a list of emails');
   const want = (head['watchers'] as unknown[]).map(String);
-  const rows = want.length ? await ctx.db.query<{ id: string; email: string }>('select id, lower(email) as email from users where org_id = $1 and lower(email) = any($2::text[]) and disabled_at is null', [p.orgId, want.map((w) => w.toLowerCase())]) : [];
-  const missing = want.filter((w) => !rows.some((r) => r.email === w.toLowerCase()));
+  const people = await peopleByAddress(ctx.db, p.orgId, want);
+  const missing = want.filter((w) => !people.has(normalAddress(w) ?? ''));
   if (missing.length) throw badRequest(`no person ${missing.join(', ')} in this organization`);
-  const next = rows.map((r) => r.id);
+  const next = [...new Set(people.values())];
   const now = await watchersOf(ctx.db, p.orgId, scope.id);
   const changed = [...next.filter((x) => !now.includes(x)), ...now.filter((x) => !next.includes(x))];
   if (changed.some((u) => u !== p.userId) && !(await actsFor(ctx.db, p, scope.steward ?? undefined))) throw forbidden(`you watch or stop watching ${STATUS}/${scope.id} for yourself; only its steward or an admin changes who else watches it`);

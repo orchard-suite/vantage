@@ -9,7 +9,7 @@ import * as oidc from 'openid-client';
 import { open, seal } from '../crypto.ts';
 import type { Config } from '../config.ts';
 import type { Logger } from '../log.ts';
-import type { SignIn } from './identity.ts';
+import { ADDRESS_CLAIMS, claimText, type SignIn } from './identity.ts';
 
 export interface OidcProvider {
   /** Builds the redirect to the issuer and the sealed flow cookie that must travel with it. */
@@ -71,11 +71,12 @@ export function oidcProviderFrom(client: oidc.Configuration, config: Config, log
       const signIn: SignIn = {
         subject: claims.sub,
         ...(typeof person === 'string' && person ? { person } : {}),
-        email: typeof claims['email'] === 'string' ? claims['email'] : typeof claims['preferred_username'] === 'string' ? claims['preferred_username'] : undefined,
+        email: claimText(claims, 'email') ?? claimText(claims, 'preferred_username'),
+        addresses: ADDRESS_CLAIMS.flatMap((k) => claimText(claims, k) ?? []),
         name: typeof claims['name'] === 'string' ? claims['name'] : undefined,
         groups: Array.isArray(groups) ? groups.filter((g): g is string => typeof g === 'string') : undefined,
       };
-      log.info('oidc.complete', { subject: signIn.subject, person: signIn.person !== undefined, groups: signIn.groups?.length ?? 0, hasEmail: signIn.email !== undefined });
+      log.info('oidc.complete', { subject: signIn.subject, person: signIn.person !== undefined, groups: signIn.groups?.length ?? 0, hasEmail: signIn.email !== undefined, addresses: signIn.addresses?.length ?? 0 });
       return { signIn, returnTo: flow.returnTo };
     },
   };

@@ -15,6 +15,7 @@ import { factWhere, type Fact } from './facts.ts';
 import { dayOf } from '../day.ts';
 import type { ItemState, LinkRel } from './state.ts';
 import type { Sort } from './query.ts';
+import { personByAddress } from '../auth/people.ts';
 
 export interface FindQuery {
   readonly kinds?: readonly string[];
@@ -90,7 +91,7 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
   if (q.states?.length) add((n) => `i.state = any($${n}::text[])`, [...q.states]);
   if (q.class) add((n) => `i.class = $${n}`, q.class);
   if (q.classes?.length) add((n) => `i.class = any($${n}::text[])`, [...q.classes]);
-  const person = async (who: string): Promise<string> => (who === 'me' ? p.userId : (await maybe<{ id: string }>(ctx.db, 'select id from users where org_id = $1 and lower(email) = lower($2)', [p.orgId, who]))?.id ?? '-');
+  const person = async (who: string): Promise<string> => (who === 'me' ? p.userId : (await personByAddress(ctx.db, p.orgId, who)) ?? '-');
   if (q.holder === 'none') where.push("i.holders = '[]'::jsonb");
   else if (q.holder) add((n) => `i.holders ? $${n}`, await person(q.holder));
   if (q.asker) add((n) => `i.asker_id = $${n}`, await person(q.asker));

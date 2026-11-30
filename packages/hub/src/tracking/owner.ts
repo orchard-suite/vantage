@@ -1,8 +1,9 @@
 /**
  * Who answers for an item, who it was handed to, and the scope it serves
  * (VAN-3024). An owner is a person or a team, named as `me`, an email, or
- * `team:<slug>`. A delegation hands the item to the owner's agents or to
- * one named agent. A scope is one of the tree's (VAN-3017); a new item
+ * `team:<slug>`; a person answers to every address they are known by
+ * (`auth/people.ts`). A delegation hands the item to the owner's agents or
+ * to one named agent. A scope is one of the tree's (VAN-3017); a new item
  * serves its workspace's, and with no owner takes that scope's steward.
  */
 import type { Db } from '../db/db.ts';
@@ -11,6 +12,7 @@ import type { Principal } from '../auth/principal.ts';
 import { agentLabels, agentLabel } from '../auth/agents.ts';
 import { HttpError, badRequest, forbidden } from '../http.ts';
 import type { Delegation, ItemState, Owner } from './state.ts';
+import { personByAddress } from '../auth/people.ts';
 
 /** The owner a caller names: `me`, a person by email, or `team:<slug>`. */
 export async function ownerOf(db: Db, p: Principal, who: string): Promise<Owner> {
@@ -21,16 +23,14 @@ export async function ownerOf(db: Db, p: Principal, who: string): Promise<Owner>
   return found;
 }
 
-/** A person by email (or `person:<email>`) or a team by `team:<slug>`; undefined when the organization has neither. */
+/** A person by any address of theirs (or `person:<address>`) or a team by `team:<slug>`; undefined when the organization has neither. */
 async function namedOwner(db: Db, orgId: string, name: string): Promise<Owner | undefined> {
   if (name.startsWith('team:')) {
     const t = await maybe<{ id: string }>(db, 'select id from teams where org_id = $1 and slug = $2', [orgId, name.slice(5)]);
     return t ? { kind: 'team', id: t.id } : undefined;
   }
-  const email = name.replace(/^person:/, '');
-  if (!email.includes('@')) return undefined;
-  const u = await maybe<{ id: string }>(db, 'select id from users where org_id = $1 and lower(email) = lower($2) and disabled_at is null', [orgId, email]);
-  return u ? { kind: 'user', id: u.id } : undefined;
+  const id = await personByAddress(db, orgId, name);
+  return id ? { kind: 'user', id } : undefined;
 }
 
 /** A scope the tree has, or a refusal that names where the tree is read. */
@@ -40,12 +40,38 @@ export async function checkScope(db: Db, orgId: string, scope: string): Promise<
   return row.id;
 }
 
+/**
+ * Who answers for a scope: its steward as the tree names them. A person by
+ * any address of theirs (or by the catalog's key, through the addresses
+ * their catalog entry lists), a pending person when the tree names one who
+ * has not signed in, or a team by `team:<slug>`; a steward that names another
+ * scope of the tree (a program's team) is that scope's steward. Null when
+ * the tree names nobody the hub knows, which the steward-unresolved
+ * insight shows.
+ */
+export async function stewardOf(db: Db, orgId: string, scope: string): Promise<Owner | null> {
+  const seen = new Set<string>();
+  for (let at: string | undefined = scope; at && !seen.has(at) && seen.size < 10; ) {
+    seen.add(at);
+    const row: { steward: string | null; steward_addresses: string[] } | undefined = await maybe(db, 'select steward, steward_addresses from scopes where org_id = $1 and id = $2', [orgId, at]);
+    const steward: string | null | undefined = row?.steward;
+    if (!steward) return null;
+    const found = await namedOwner(db, orgId, steward);
+    if (found) return found;
+    for (const address of row?.steward_addresses ?? []) {
+      const id = await personByAddress(db, orgId, address);
+      if (id) return { kind: 'user', id };
+    }
+    at = (await maybe<{ id: string }>(db, 'select id from scopes where org_id = $1 and id = $2', [orgId, steward]))?.id;
+  }
+  return null;
+}
+
 /** Where a new item sits and who answers for it when the caller names neither: its workspace's scope, and that scope's steward. */
 export async function defaultsFor(db: Db, orgId: string, workspaceId: string, scope: string | null): Promise<{ scope: string | null; steward: Owner | null }> {
   const at = scope ?? (await maybe<{ scope: string | null }>(db, 'select scope from workspaces where id = $1', [workspaceId]))?.scope ?? null;
   if (!at) return { scope: null, steward: null };
-  const steward = (await maybe<{ steward: string | null }>(db, 'select steward from scopes where org_id = $1 and id = $2', [orgId, at]))?.steward;
-  return { scope: at, steward: steward ? ((await namedOwner(db, orgId, steward)) ?? null) : null };
+  return { scope: at, steward: await stewardOf(db, orgId, at) };
 }
 
 /** Whether the caller is the item's owner: the person, or a member of the team. */

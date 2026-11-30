@@ -2,8 +2,9 @@
  * The facts the detectors read (VAN-3032), gathered once per run for one
  * organization: open work per owner against their flow, waits on outside
  * tickets, agents' runs on open items, run spend per scope and week, the
- * forecast's milestones, work under way and its last event, and the
- * editions of standards the machine gate refused for a departure.
+ * forecast's milestones, work under way and its last event, the
+ * editions of standards the machine gate refused for a departure, and the
+ * scopes whose steward names nobody.
  */
 import type { Db } from '../db/db.ts';
 import { addDays } from '../tracking/due.ts';
@@ -13,7 +14,8 @@ import { TICKET_NOT_CLOSED, TICKET_UNREADABLE, parseTicket } from '../tracking/t
 import { flowNow, forecastOf, NOT_WORK } from '../forecast/plan.ts';
 import { ownerNames } from '../forecast/text.ts';
 import { scopeName } from '../standards/model.ts';
-import type { Facts, OwnerLoad, RunTrouble, ScopeSpend } from './detector.ts';
+import type { Facts, LostSteward, OwnerLoad, RunTrouble, ScopeSpend } from './detector.ts';
+import { stewardOf } from '../tracking/owner.ts';
 import { tallyRuns, type RunEvent } from './detectors/run-trouble.ts';
 
 const WORK = `coalesce(k.definition ->> 'root', k.definition ->> 'base', '') <> all(array[${NOT_WORK.map((r) => `'${r}'`).join(', ')}])`;
@@ -82,6 +84,23 @@ async function spend(db: Db, orgId: string, today: string): Promise<ScopeSpend[]
   return [...out.values()].map((s) => ({ scope: s.scope, currency: s.currency, weeks, amounts: s.amounts, top: [...s.top].sort((a, b) => b[1] - a[1]).map(([key, amount]) => ({ key, amount })) }));
 }
 
+/** The scopes that serve a workspace or open work and whose steward resolves to nobody (VAN-3024). */
+async function lostStewards(db: Db, orgId: string): Promise<LostSteward[]> {
+  const rows = await db.query<{ id: string; parent: string | null; steward: string | null; workspaces: string[] | null; ownerless: number }>(
+    `select s.id, s.parent, s.steward,
+            (select array_agg(w.slug order by w.slug) from workspaces w where w.org_id = s.org_id and w.scope = s.id) as workspaces,
+            (select count(*)::int from items i where i.org_id = s.org_id and ${SCOPE} = s.id and i.class in ('not-started', 'in-progress') and i.owner_id is null) as ownerless
+       from scopes s where s.org_id = $1
+        and (exists (select 1 from workspaces w where w.org_id = s.org_id and w.scope = s.id)
+          or exists (select 1 from items i where i.org_id = s.org_id and i.scope = s.id and i.class in ('not-started', 'in-progress')))
+      order by s.id`,
+    [orgId],
+  );
+  const out: LostSteward[] = [];
+  for (const r of rows) if (!(await stewardOf(db, orgId, r.id))) out.push({ scope: r.id, parent: r.parent, steward: r.steward, ownerless: Number(r.ownerless), workspaces: r.workspaces ?? [] });
+  return out;
+}
+
 /** Everything the detectors read, for one organization now. */
 export async function gatherFacts(db: Db, orgId: string, now = new Date()): Promise<Facts> {
   const today = dayOf(now);
@@ -102,5 +121,5 @@ export async function gatherFacts(db: Db, orgId: string, now = new Date()): Prom
   const departures = (await db.query<{ scope: string; version: number; problems: string[] }>("select scope, version, problems from standard_editions where org_id = $1 and state = 'refused'", [orgId]))
     .map((r) => ({ scope: scopeName(r.scope), version: Number(r.version), problems: r.problems.filter((x) => x.includes('departs from')) }))
     .filter((d) => d.problems.length);
-  return { today, owners: await owners(db, orgId, now), ticketWaits, runs: await runs(db, orgId, now), spend: await spend(db, orgId, today), milestones, underWay, departures };
+  return { today, owners: await owners(db, orgId, now), ticketWaits, runs: await runs(db, orgId, now), spend: await spend(db, orgId, today), milestones, underWay, departures, lostStewards: await lostStewards(db, orgId) };
 }

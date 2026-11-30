@@ -10,13 +10,13 @@ import { quietItem } from './quiet-item.ts';
 import { standardDeparture } from './standard-departure.ts';
 import { DETECTORS } from './index.ts';
 
-const NONE: Facts = { today: '2026-12-01', owners: [], ticketWaits: [], runs: [], spend: [], milestones: [], underWay: [], departures: [] };
+const NONE: Facts = { today: '2026-12-01', owners: [], ticketWaits: [], runs: [], spend: [], milestones: [], underWay: [], departures: [], lostStewards: [] };
 const facts = (x: Partial<Facts>): Facts => ({ ...NONE, ...x });
 
 describe('detectors', () => {
   test('every detector finds nothing in an estate with nothing wrong, and each has its own id', () => {
     for (const d of DETECTORS) expect(d.detect(NONE)).toEqual([]);
-    expect(new Set(DETECTORS.map((d) => d.id)).size).toBe(7);
+    expect(new Set(DETECTORS.map((d) => d.id)).size).toBe(8);
   });
 
   test('owner-load: an owner with far more open work than their throughput clears', () => {

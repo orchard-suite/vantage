@@ -7,6 +7,7 @@
 import type { Db } from '../db/db.ts';
 import type { Logger } from '../log.ts';
 import { randomId } from '../crypto.ts';
+import { personByAddress } from '../auth/people.ts';
 
 export interface InviteRow {
   readonly id: string;
@@ -20,10 +21,10 @@ export interface InviteRow {
 
 export const normalEmail = (email: string): string => email.trim().toLowerCase();
 
-/** A user in the org whose email (or sign-in subject) is this address. */
+/** A person in the org known by this address (VAN-3024). */
 export async function userByEmail(db: Db, orgId: string, email: string): Promise<{ id: string } | undefined> {
-  const rows = await db.query<{ id: string }>('select id from users where org_id = $1 and (lower(email) = $2 or lower(subject) = $2) order by created_at limit 1', [orgId, normalEmail(email)]);
-  return rows[0];
+  const id = await personByAddress(db, orgId, email);
+  return id ? { id } : undefined;
 }
 
 export async function grantUser(db: Db, orgId: string, workspaceId: string, userId: string, role: 'viewer' | 'author'): Promise<void> {
@@ -36,8 +37,8 @@ export async function grantUser(db: Db, orgId: string, workspaceId: string, user
 }
 
 /** Turns this user's waiting invites into grants; returns how many. Called inside the sign-in transaction. */
-export async function acceptInvites(db: Db, log: Logger, orgId: string, user: { id: string; email: string | null; subject: string }): Promise<number> {
-  const addresses = [...new Set([user.email, user.subject].filter((x): x is string => Boolean(x && x.includes('@'))).map(normalEmail))];
+export async function acceptInvites(db: Db, log: Logger, orgId: string, user: { id: string; addresses: readonly string[] }): Promise<number> {
+  const addresses = [...new Set(user.addresses.map(normalEmail))];
   if (!addresses.length) return 0;
   const waiting = await db.query<InviteRow>('select * from invites where org_id = $1 and accepted_at is null and email = any($2::text[])', [orgId, addresses]);
   for (const inv of waiting) {

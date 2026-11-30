@@ -20,6 +20,7 @@ import { checkScope } from '../tracking/owner.ts';
 import { put, type WriteAnswer } from '../tracking/write.ts';
 import { TITLE_MAX } from '../tracking/state.ts';
 import { parseCloudEvent } from './envelope.ts';
+import { personByAddress } from '../auth/people.ts';
 
 /** The one type of event the door takes. */
 export const REQUEST_EVENT = 'vantage.request.filed';
@@ -64,10 +65,10 @@ export async function fileRequestEvent(ctx: AppContext, p: Principal, raw: unkno
   }
   if (d.kind && !app.kinds.includes(d.kind.toUpperCase())) throw forbidden(`app ${app.name} works ${app.kinds.join(', ') || 'no kinds'}, not ${d.kind}`);
   if (kinds.length !== 1) throw badRequest(kinds.length ? `app ${app.name} works ${kinds.length} request kinds; name one with data.kind: ${kinds.map((k) => k.prefix).join(', ')}` : `app ${app.name} works no request kind${d.kind ? ` named ${d.kind}` : ''}; a request kind builds on the shipped request`);
-  const asker = await maybe<{ id: string }>(ctx.db, 'select id from users where org_id = $1 and lower(email) = lower($2) and disabled_at is null', [p.orgId, d.asker]);
+  const asker = await personByAddress(ctx.db, p.orgId, d.asker);
   if (!asker) throw new HttpError(422, `no person ${d.asker} in this organization; the asker is a person of the hub`);
   const scope = await checkScope(ctx.db, p.orgId, d.scope);
-  const answer = await put(ctx, p, { kind: kinds[0]!.prefix, title: d.title, ...(d.body !== undefined ? { body: d.body } : {}), scope, asker: asker.id }, `event:${event.source}:${event.id}`.slice(0, 200));
+  const answer = await put(ctx, p, { kind: kinds[0]!.prefix, title: d.title, ...(d.body !== undefined ? { body: d.body } : {}), scope, asker }, `event:${event.source}:${event.id}`.slice(0, 200));
   ctx.log.info('events.door.filed', { client: app.client_id, event: event.id, key: answer.key, status: answer.status });
   return answer;
 }

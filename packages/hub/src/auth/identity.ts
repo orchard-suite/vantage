@@ -1,7 +1,9 @@
 /**
  * People and teams as the hub knows them. A sign-in upserts the user,
- * creates the personal workspace on first contact, and syncs the identity
- * provider groups to teams. The first person in an organization becomes
+ * learns every address it carries (VAN-3024), creates the personal
+ * workspace on first contact, and syncs the identity provider groups to
+ * teams. A first sign-in by an address a pending person holds makes that
+ * person's row the user's. The first person in an organization becomes
  * its admin.
  */
 import { renameFor } from '../tracking/roster.ts';
@@ -11,6 +13,8 @@ import { randomId } from '../crypto.ts';
 import type { Logger } from '../log.ts';
 import { acceptInvites } from '../library/invites.ts';
 import { slug } from '@vantage/model';
+import { addressesIn, holdersOf, pendingPerson, type AddressSource } from './people.ts';
+import { handOver } from '../tracking/hand-over.ts';
 
 export interface UserRow {
   readonly id: string;
@@ -21,6 +25,8 @@ export interface UserRow {
   readonly email: string | null;
   readonly display_name: string | null;
   readonly is_admin: boolean;
+  /** When the scope tree named them, while they have not signed in; null for a person who has. */
+  readonly pending_since: Date | null;
   /** The look they picked; null follows their system. */
   readonly theme: 'light' | 'dark' | null;
   readonly disabled_at: Date | null;
@@ -31,11 +37,19 @@ export interface SignIn {
   /** The issuer's id for the person, the same in every app's tokens (OIDC_PERSON_CLAIM); a front door's sign-in carries none. */
   readonly person?: string | undefined;
   readonly email?: string | undefined;
+  /** Every address the sign-in carries (its email, preferred username, and UPN), the email among them. */
+  readonly addresses?: readonly string[] | undefined;
   readonly name?: string | undefined;
   readonly groups?: readonly string[] | undefined;
   /** The OAuth client the person signed in through, when a token names one; recorded on what they change through it. */
   readonly client?: string | undefined;
 }
+
+/** The claims that carry an address a person is known by: Entra's email, preferred username, and UPN, and the same names other issuers use. */
+export const ADDRESS_CLAIMS = ['email', 'preferred_username', 'upn'] as const;
+
+/** A claim's text, when it is one. */
+export const claimText = (claims: Readonly<Record<string, unknown>>, k: string): string | undefined => (typeof claims[k] === 'string' && claims[k] ? (claims[k] as string) : undefined);
 
 export interface Identity {
   readonly user: UserRow;
@@ -44,26 +58,28 @@ export interface Identity {
 
 export async function ensureUser(db: Db, log: Logger, orgId: string, signIn: SignIn): Promise<Identity> {
   log.debug('identity.start', { subject: signIn.subject, groups: signIn.groups?.length ?? 0 });
+  const addresses = addressesIn([signIn.email, ...(signIn.addresses ?? []), signIn.subject]);
   const identity = await db.transaction(async (tx) => {
-    let user = await samePerson(tx, log, orgId, signIn);
-    const fresh = !user || Boolean(signIn.email && signIn.email !== user.email);
+    const found = await samePerson(tx, log, orgId, signIn, addresses);
+    let user = found?.user;
     if (!user) {
-      const count = await tx.query<{ n: string }>('select count(*)::text as n from users where org_id = $1', [orgId]);
+      const count = await tx.query<{ n: string }>('select count(*)::text as n from users where org_id = $1 and pending_since is null', [orgId]);
       const first = Number(count[0]?.n ?? '0') === 0;
       const id = randomId();
       await tx.query('insert into users (id, org_id, subject, person_id, email, display_name, is_admin) values ($1, $2, $3, $4, $5, $6, $7)', [id, orgId, signIn.subject, signIn.person ?? null, signIn.email ?? null, signIn.name ?? null, first]);
       user = (await maybe<UserRow>(tx, 'select * from users where id = $1', [id]))!;
       log.info('identity.user.created', { userId: id, admin: first, reason: first ? 'first user in org' : 'regular' });
-      await createPersonalWorkspace(tx, orgId, user, log);
     } else if ((signIn.email && signIn.email !== user.email) || (signIn.name && signIn.name !== user.display_name)) {
       await tx.query('update users set email = coalesce($2, email), display_name = coalesce($3, display_name) where id = $1', [user.id, signIn.email ?? null, signIn.name ?? null]);
       log.debug('identity.user.updated', { userId: user.id });
     }
-    // Waiting invites match by address, which only appears or changes here; an existing user is granted when invited.
-    if (fresh) await acceptInvites(tx, log, orgId, { id: user.id, email: signIn.email ?? user.email, subject: user.subject });
-    // A kind's roster names people by address, so a new address may be named on items already open.
-    const address = signIn.email ?? user.email;
-    if (fresh && address) await renameFor(tx, orgId, { email: address });
+    if (!found || found.claimed) await createPersonalWorkspace(tx, orgId, { ...user, email: signIn.email ?? user.email, display_name: signIn.name ?? user.display_name }, log);
+    const learned = await learnAddresses(tx, log, orgId, user.id, addresses, 'sign-in');
+    // Waiting invites and a kind's roster name people by address, so a new address may be invited or named on items already open.
+    if (!found || found.claimed || learned.length) {
+      await acceptInvites(tx, log, orgId, { id: user.id, addresses: await allAddresses(tx, user.id) });
+      for (const email of learned) await renameFor(tx, orgId, { email });
+    }
     const teamIds = signIn.groups ? await syncTeams(tx, orgId, user.id, signIn.groups, log) : await memberTeams(tx, user.id);
     return { user, teamIds };
   });
@@ -71,32 +87,111 @@ export async function ensureUser(db: Db, log: Logger, orgId: string, signIn: Sig
   return identity;
 }
 
+const allAddresses = async (db: Db, userId: string): Promise<string[]> => (await db.query<{ address: string }>('select address from person_addresses where user_id = $1', [userId])).map((r) => r.address);
+
 /**
  * The user a sign-in is, whichever way they came: by the issuer's id for
  * the person, then by the subject this way of signing in gives. A person
  * the hub knows only from a sign-in that carried no id (a front door, or
- * one before OIDC_PERSON_CLAIM) is found once by their one address, and
+ * one before OIDC_PERSON_CLAIM) is found once by an address of theirs, and
  * keeps the id from then on, so a module's token never makes a second user.
+ * A pending person who holds one of the sign-in's addresses is claimed: the
+ * row, and everything that names it, becomes theirs.
  */
-async function samePerson(tx: Db, log: Logger, orgId: string, signIn: SignIn): Promise<UserRow | undefined> {
+async function samePerson(tx: Db, log: Logger, orgId: string, signIn: SignIn, addresses: readonly string[]): Promise<{ user: UserRow; claimed: boolean } | undefined> {
   if (signIn.person) {
     const known = await maybe<UserRow>(tx, 'select * from users where org_id = $1 and person_id = $2', [orgId, signIn.person]);
-    if (known) return known;
+    if (known) return { user: known, claimed: false };
   }
   const user = await maybe<UserRow>(tx, 'select * from users where org_id = $1 and subject = $2', [orgId, signIn.subject]);
-  if (!signIn.person || (user && user.person_id)) return user;
-  const found = user ?? (await byAddress(tx, orgId, signIn.email));
+  if (user) {
+    if (!signIn.person || user.person_id) return { user, claimed: false };
+    await tx.query('update users set person_id = $2 where id = $1', [user.id, signIn.person]);
+    log.info('identity.user.linked', { userId: user.id, by: 'subject' });
+    return { user: { ...user, person_id: signIn.person }, claimed: false };
+  }
+  const pending = await byAddress(tx, orgId, addresses, 'pending');
+  if (pending) {
+    await tx.query('update users set subject = $2, person_id = $3, pending_since = null where id = $1', [pending.id, signIn.subject, signIn.person ?? null]);
+    log.info('identity.pending.claimed', { userId: pending.id, waited: Math.round((Date.now() - new Date(pending.pending_since!).getTime()) / 86_400_000) });
+    return { user: { ...pending, subject: signIn.subject, person_id: signIn.person ?? null, pending_since: null }, claimed: true };
+  }
+  if (!signIn.person) return undefined;
+  const found = await byAddress(tx, orgId, addresses, 'unlinked');
   if (!found) return undefined;
   await tx.query('update users set person_id = $2 where id = $1', [found.id, signIn.person]);
-  log.info('identity.user.linked', { userId: found.id, by: user ? 'subject' : 'address' });
-  return { ...found, person_id: signIn.person };
+  log.info('identity.user.linked', { userId: found.id, by: 'address' });
+  return { user: { ...found, person_id: signIn.person }, claimed: false };
 }
 
-/** The one user with this address and no person id yet; none when nobody or several have it. */
-async function byAddress(tx: Db, orgId: string, email: string | undefined): Promise<UserRow | undefined> {
-  if (!email) return undefined;
-  const rows = await tx.query<UserRow>('select * from users where org_id = $1 and person_id is null and lower(email) = lower($2) limit 2', [orgId, email]);
+/**
+ * The one person one of these addresses names: a pending person, or a
+ * signed-in person with no person id yet; none when nobody or several do.
+ * Two people who once signed in with one email are several, even though
+ * only the first holds the address.
+ */
+async function byAddress(tx: Db, orgId: string, addresses: readonly string[], which: 'pending' | 'unlinked'): Promise<UserRow | undefined> {
+  if (!addresses.length) return undefined;
+  const rows = await tx.query<UserRow>(
+    `select u.* from users u where u.org_id = $1 and u.disabled_at is null and ${which === 'pending' ? 'u.pending_since is not null' : 'u.pending_since is null and u.person_id is null'}
+        and (u.id in (select a.user_id from person_addresses a where a.org_id = $1 and a.address = any($2::text[])) or lower(u.email) = any($2::text[])) limit 2`,
+    [orgId, [...addresses]],
+  );
   return rows.length === 1 ? rows[0] : undefined;
+}
+
+/**
+ * The people the scope tree's stewards are, one group of addresses each
+ * (the steward as the tree names them, and the addresses their catalog
+ * entry lists). A group someone already holds teaches that person the
+ * rest; a group nobody holds is a pending person. Answers how many
+ * pending people it made.
+ */
+export async function stewardPeople(tx: Db, log: Logger, orgId: string, groups: readonly (readonly string[])[]): Promise<number> {
+  let made = 0;
+  for (const group of groups) {
+    const addresses = addressesIn(group);
+    if (!addresses.length) continue;
+    const held = [...(await holdersOf(tx, orgId, addresses)).values()].filter((h) => !h.disabled);
+    const person = held.find((h) => !h.pending) ?? held[0];
+    if (person) await learnAddresses(tx, log, orgId, person.userId, addresses, 'scope-tree');
+    else if (!(await holdersOf(tx, orgId, addresses)).size && (await pendingPerson(tx, orgId, addresses))) made += 1;
+  }
+  if (made) log.info('identity.pending.made', { orgId, count: made });
+  return made;
+}
+
+/**
+ * Records addresses as this person's; answers the ones that are new to
+ * them. An address a pending person holds brings that person in: what
+ * names them is handed over, and the pending row is closed. An address
+ * another signed-in person holds stays theirs, and the log says so.
+ */
+export async function learnAddresses(tx: Db, log: Logger, orgId: string, userId: string, raws: readonly string[], source: AddressSource): Promise<string[]> {
+  const want = addressesIn(raws);
+  const held = await holdersOf(tx, orgId, want);
+  const learned: string[] = [];
+  for (const address of want) {
+    const h = held.get(address);
+    if (h?.userId === userId) continue;
+    if (h?.pending && !h.disabled) {
+      const items = await handOver(tx, orgId, h.userId, userId);
+      await tx.query('update person_addresses set user_id = $2 where user_id = $1', [h.userId, userId]);
+      await tx.query('update users set disabled_at = now() where id = $1', [h.userId]);
+      for (const [a, x] of held) if (x.userId === h.userId) held.set(a, { userId, pending: false, disabled: false });
+      log.info('identity.pending.merged', { pendingId: h.userId, userId, items, source });
+      learned.push(address);
+      continue;
+    }
+    if (h) {
+      log.warn('identity.address.held', { userId, heldBy: h.userId, source, note: 'the address stays with the person who holds it' });
+      continue;
+    }
+    await tx.query('insert into person_addresses (org_id, address, user_id, source) values ($1, $2, $3, $4) on conflict do nothing', [orgId, address, userId, source]);
+    learned.push(address);
+  }
+  if (learned.length) log.info('identity.addresses.learned', { userId, source, count: learned.length });
+  return learned;
 }
 
 async function createPersonalWorkspace(tx: Db, orgId: string, user: UserRow, log: Logger): Promise<void> {

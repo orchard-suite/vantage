@@ -4,6 +4,8 @@
  * workspace that named a deleted scope belongs to the whole estate again.
  */
 import type { Db } from '../db/db.ts';
+import { stewardPeople } from '../auth/identity.ts';
+import { silentLogger, type Logger } from '../log.ts';
 
 export type ScopeOrigin = 'catalog' | 'hub';
 
@@ -15,6 +17,8 @@ export interface Scope {
   readonly parent?: string;
   /** The owner the catalog names for it, as the catalog names them. */
   readonly steward?: string;
+  /** The addresses the steward's own catalog entry lists, when the catalog names them by its key (VAN-3024). */
+  readonly stewardAddresses?: readonly string[];
   /** The tags that let rules from elsewhere reach it. */
   readonly facets: readonly string[];
   /** The scope's page in the catalog. */
@@ -31,6 +35,7 @@ interface ScopeRow {
   readonly kind: string;
   readonly parent: string | null;
   readonly steward: string | null;
+  readonly steward_addresses?: string[];
   readonly facets: string[];
   readonly url: string | null;
   readonly profile: Record<string, string>;
@@ -43,6 +48,7 @@ const fromRow = (r: ScopeRow): Scope => ({
   kind: r.kind,
   ...(r.parent ? { parent: r.parent } : {}),
   ...(r.steward ? { steward: r.steward } : {}),
+  ...(r.steward_addresses?.length ? { stewardAddresses: r.steward_addresses } : {}),
   facets: r.facets,
   ...(r.url ? { url: r.url } : {}),
   // Keys in one order, so a copy read back compares equal to the one written.
@@ -52,7 +58,7 @@ const fromRow = (r: ScopeRow): Scope => ({
 
 /** The tree of one origin, parents before children, then by name. */
 export async function listScopes(db: Db, orgId: string, origin: ScopeOrigin): Promise<Scope[]> {
-  const rows = await db.query<ScopeRow>('select id, name, kind, parent, steward, facets, url, profile, refused_facets from scopes where org_id = $1 and origin = $2 order by name, id', [orgId, origin]);
+  const rows = await db.query<ScopeRow>('select id, name, kind, parent, steward, steward_addresses, facets, url, profile, refused_facets from scopes where org_id = $1 and origin = $2 order by name, id', [orgId, origin]);
   return depthFirst(rows.map(fromRow));
 }
 
@@ -81,9 +87,9 @@ export function depthFirst(scopes: readonly Scope[]): Scope[] {
 }
 
 /** Replaces one origin's tree with `next`, in one transaction. */
-export async function replaceScopes(db: Db, orgId: string, origin: ScopeOrigin, next: readonly Scope[]): Promise<{ added: number; changed: number; removed: number }> {
+export async function replaceScopes(db: Db, orgId: string, origin: ScopeOrigin, next: readonly Scope[], log: Logger = silentLogger): Promise<{ added: number; changed: number; removed: number; pending: number }> {
   return db.transaction(async (tx) => {
-    const before = new Map((await tx.query<ScopeRow>('select id, name, kind, parent, steward, facets, url, profile, refused_facets from scopes where org_id = $1 and origin = $2', [orgId, origin])).map((r) => [r.id, JSON.stringify(fromRow(r))]));
+    const before = new Map((await tx.query<ScopeRow>('select id, name, kind, parent, steward, steward_addresses, facets, url, profile, refused_facets from scopes where org_id = $1 and origin = $2', [orgId, origin])).map((r) => [r.id, JSON.stringify(fromRow(r))]));
     // Another origin's rows give way: the tree has one source at a time.
     await tx.query('delete from scopes where org_id = $1 and origin <> $2', [orgId, origin]);
     let added = 0;
@@ -95,14 +101,16 @@ export async function replaceScopes(db: Db, orgId: string, origin: ScopeOrigin, 
       if (was === undefined) added += 1;
       else changed += 1;
       await tx.query(
-        `insert into scopes (org_id, id, name, kind, parent, steward, facets, origin, url, profile, refused_facets) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-         on conflict (org_id, id) do update set name = excluded.name, kind = excluded.kind, parent = excluded.parent, steward = excluded.steward, facets = excluded.facets, origin = excluded.origin, url = excluded.url, profile = excluded.profile, refused_facets = excluded.refused_facets, updated_at = now()`,
-        [orgId, s.id, s.name, s.kind, s.parent ?? null, s.steward ?? null, [...s.facets], origin, s.url ?? null, JSON.stringify(s.profile), [...(s.refusedFacets ?? [])]],
+        `insert into scopes (org_id, id, name, kind, parent, steward, facets, origin, url, profile, refused_facets, steward_addresses) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+         on conflict (org_id, id) do update set name = excluded.name, kind = excluded.kind, parent = excluded.parent, steward = excluded.steward, facets = excluded.facets, origin = excluded.origin, url = excluded.url, profile = excluded.profile, refused_facets = excluded.refused_facets, steward_addresses = excluded.steward_addresses, updated_at = now()`,
+        [orgId, s.id, s.name, s.kind, s.parent ?? null, s.steward ?? null, [...s.facets], origin, s.url ?? null, JSON.stringify(s.profile), [...(s.refusedFacets ?? [])], [...(s.stewardAddresses ?? [])]],
       );
     }
     const gone = [...before.keys()];
     if (gone.length) await tx.query('delete from scopes where org_id = $1 and id = any($2::text[])', [orgId, gone]);
-    return { added, changed, removed: gone.length };
+    // Each steward is a person with every address the tree knows them by; one who never signed in is a pending person, so what serves their scope has an owner (VAN-3024).
+    const pending = await stewardPeople(tx, log, orgId, next.map((s) => [...(s.steward ? [s.steward] : []), ...(s.stewardAddresses ?? [])]));
+    return { added, changed, removed: gone.length, pending };
   });
 }
 
@@ -111,7 +119,7 @@ export async function adoptScopes(db: Db, orgId: string, origin: ScopeOrigin): P
   await db.query('update scopes set origin = $2, updated_at = now() where org_id = $1', [orgId, origin]);
 }
 
-const toRow = (s: Scope): ScopeRow => ({ id: s.id, name: s.name, kind: s.kind, parent: s.parent ?? null, steward: s.steward ?? null, facets: [...s.facets], url: s.url ?? null, profile: { ...s.profile }, refused_facets: [...(s.refusedFacets ?? [])] });
+const toRow = (s: Scope): ScopeRow => ({ id: s.id, name: s.name, kind: s.kind, parent: s.parent ?? null, steward: s.steward ?? null, steward_addresses: [...(s.stewardAddresses ?? [])], facets: [...s.facets], url: s.url ?? null, profile: { ...s.profile }, refused_facets: [...(s.refusedFacets ?? [])] });
 
 /** Each workspace that names a scope, by slug. */
 export async function workspaceScopes(db: Db, orgId: string): Promise<Map<string, string>> {

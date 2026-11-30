@@ -22,6 +22,7 @@ import { addDays, newlyDue } from './due.ts';
 import { clip, dueNotice, noticesOf, ownerPeople, teamsNamed, type Notice } from './notices.ts';
 import type { Actor } from './store.ts';
 import type { EventData, ItemState } from './state.ts';
+import { normalAddress, peopleByAddress } from '../auth/people.ts';
 
 /** One event a write appended, with the item on either side of it. */
 export interface Appended {
@@ -47,8 +48,9 @@ const BARE = /(?:^|[\s(])@([\w.+-]+@[\w-]+(?:\.[\w-]+)+)/g;
 async function mentionedIn(db: Db, orgId: string, workspaceId: string, text: string): Promise<string[]> {
   const tokens = [...new Set([...[...text.matchAll(MENTION_TOKEN)].map((m) => m[1]!), ...[...text.matchAll(BARE)].map((m) => m[1]!.replace(/\.$/, ''))])];
   if (!tokens.length) return [];
-  const readers = await documentReaders(db, orgId, workspaceId);
-  return [...new Set(tokens.flatMap((t) => readers.filter((r) => r.id === t || r.email?.toLowerCase() === t.toLowerCase()).map((r) => r.id)))];
+  const readers = new Set((await documentReaders(db, orgId, workspaceId)).map((r) => r.id));
+  const byAddress = await peopleByAddress(db, orgId, tokens);
+  return [...new Set(tokens.map((t) => byAddress.get(normalAddress(t) ?? '') ?? t).filter((id) => readers.has(id)))];
 }
 
 /** "<agent> for <person>", or the person alone, as a notice names who acted. */

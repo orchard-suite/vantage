@@ -207,9 +207,10 @@ export interface PersonNotified {
  */
 export async function notifyPerson(ctx: AppContext, n: PersonNotification): Promise<PersonNotified> {
   const log = ctx.log.child({ workspaceId: n.workspaceId, kind: n.kind, userId: n.userId });
-  const person = await maybe<{ email: string | null; notify_kinds: string[] | null }>(ctx.db, 'select email, notify_kinds from users where id = $1 and disabled_at is null', [n.userId]);
+  // A pending person (VAN-3024) has not signed in, so the hub does not write to them yet.
+  const person = await maybe<{ email: string | null; notify_kinds: string[] | null }>(ctx.db, 'select email, notify_kinds from users where id = $1 and disabled_at is null and pending_since is null', [n.userId]);
   if (!person || !hears(person.notify_kinds, n.kind)) {
-    log.info('notify.person.skipped', { reason: person ? 'not a kind they hear' : 'no such person' });
+    log.info('notify.person.skipped', { reason: person ? 'not a kind they hear' : 'no such person, or not signed in yet' });
     return { row: null, delivery: Promise.resolve() };
   }
   const ws = await workspaceNotifying(ctx, n.workspaceId);
