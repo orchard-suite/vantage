@@ -6,13 +6,19 @@ import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { body, principal, who } from './common.ts';
 import { createToken, listTokens, publicToken, revokeToken } from '../auth/tokens.ts';
-import { mayCreateTeamWorkspace, requireWorkspace } from '../authz.ts';
+import { mayCreateTeamWorkspace, memberWorkspaces, requireWorkspace } from '../authz.ts';
 import { audit } from '../audit.ts';
 import { listGrants, revokeGrant } from '../auth/oauth.ts';
 import { agentLabel, createAgent, listAgents, revokeAgent } from '../auth/agents.ts';
 import { forbidden, notFound } from '../http.ts';
+import type { TokenScope } from '../auth/principal.ts';
 import { READER_THEMES, readerTheme, setReaderTheme } from '../theme.ts';
 import { NOTIFICATION_KINDS, heardKinds, setHeardKinds } from '../notify/notify.ts';
+
+/** The workspace an automation token names to reach every workspace its maker is a member of (VAN-2014). */
+const EVERY_WORKSPACE = '*';
+/** The most workspaces one token names; past this, every workspace (*) is the scope. */
+const MAX_WORKSPACES = 50;
 
 export function tokenRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
@@ -53,19 +59,33 @@ export function tokenRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     return c.json({ tokens: (await listTokens(ctx.db, p.orgId, all ? null : p.userId)).map(publicToken) });
   });
 
-  reg.add({ method: 'post', path: '/tokens', summary: 'Create a personal token, or an automation token scoped to one workspace; with agent, the automation token signs in a new agent acting for the caller (VAN-2009), so what it does reads as that agent; the secret is returned once', tag: 'tokens', body: { name: 'label', kind: 'personal|automation', workspace: 'slug (automation)', role: 'viewer|author (automation)', agent: "optional (automation): the name of the agent it signs in, such as a service's own name", expiresInDays: 'optional' }, responses: { '201': 'created with token' } });
+  reg.add({ method: 'post', path: '/tokens', summary: 'Create a personal token, or an automation token scoped to one workspace (workspace), a set (workspaces), or every workspace the caller is a member of (workspace *), at one role that never passes the caller\'s own there; a viewer token for more than one workspace never writes (VAN-2014); with agent, the automation token signs in a new agent acting for the caller (VAN-2009), so what it does reads as that agent; the secret is returned once', tag: 'tokens', body: { name: 'label', kind: 'personal|automation', workspace: 'slug, or * for every workspace the caller is a member of (automation)', workspaces: 'slugs, in place of workspace (automation)', role: 'viewer|author (automation)', agent: "optional (automation): the name of the agent it signs in, such as a service's own name", expiresInDays: 'optional' }, responses: { '201': 'created with token' } });
   app.post('/tokens', async (c) => {
     const p = principal(c);
     if (p.via === 'token' && p.token?.kind !== 'personal') throw forbidden('only a person or a personal token may mint tokens');
-    const input = await body(c, z.object({ name: z.string().min(1).max(100), kind: z.enum(['personal', 'automation']).default('personal'), workspace: z.string().optional(), role: z.enum(['viewer', 'author']).optional(), agent: z.string().min(1).max(120).optional(), expiresInDays: z.number().int().min(1).max(3650).optional() }));
+    const input = await body(c, z.object({ name: z.string().min(1).max(100), kind: z.enum(['personal', 'automation']).default('personal'), workspace: z.string().optional(), workspaces: z.array(z.string().min(1)).min(1).max(MAX_WORKSPACES).optional(), role: z.enum(['viewer', 'author']).optional(), agent: z.string().min(1).max(120).optional(), expiresInDays: z.number().int().min(1).max(3650).optional() }));
     const expiresAt = input.expiresInDays ? new Date(Date.now() + input.expiresInDays * 86_400_000) : null;
-    let scope = {};
+    let scope: TokenScope = {};
     if (input.kind === 'automation') {
-      if (!input.workspace || !input.role) throw forbidden('automation tokens need workspace and role');
-      const ws = await requireWorkspace(ctx.db, p, input.workspace, input.role);
-      scope = { workspaceId: ws.id, role: input.role };
+      if (!input.role || (input.workspace === undefined) === (input.workspaces === undefined)) throw forbidden('automation tokens need a role and either workspace (a slug, or * for every workspace you are a member of) or workspaces');
+      const role = input.role;
+      if (input.workspaces) {
+        // Checked against the maker's own library, the same reach the token is held to when it calls.
+        const mine = new Map((await memberWorkspaces(ctx.db, p)).map((w) => [w.slug, w]));
+        const ids = [...new Set(input.workspaces)].map((slug) => {
+          const ws = mine.get(slug);
+          if (!ws) throw notFound(`workspace ${slug}`);
+          if (role === 'author' && ws.role !== 'author') throw forbidden(`author role required in ${slug}`);
+          return ws.id;
+        });
+        scope = { workspaceIds: ids, role };
+      } else if (input.workspace === EVERY_WORKSPACE) {
+        scope = { reach: 'maker', role };
+      } else {
+        scope = { workspaceId: (await requireWorkspace(ctx.db, p, input.workspace!, role)).id, role };
+      }
     }
-    // An agent is signed in only by a token pinned to one workspace: a service's own agent reaches no further than its job.
+    // An agent is signed in only by an automation token, so a service's own agent reaches no further than the workspaces and role its job names.
     if (input.agent !== undefined && input.kind !== 'automation') throw forbidden('only an automation token signs in an agent; name its workspace and role');
     const agent = input.agent !== undefined ? await createAgent(ctx.db, { orgId: p.orgId, userId: p.userId, name: input.agent, client: 'token' }) : undefined;
     const { row, plaintext } = await createToken(ctx.db, { orgId: p.orgId, userId: p.userId, kind: input.kind, scope, name: input.name, expiresAt, agentId: agent?.id ?? null });

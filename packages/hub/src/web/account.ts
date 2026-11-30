@@ -9,6 +9,7 @@
 import type { AccessibleWorkspace } from '../authz.ts';
 import type { AgentSetup } from '../agents.ts';
 import type { TokenRow } from '../auth/tokens.ts';
+import type { TokenScope } from '../auth/principal.ts';
 import type { GrantRow } from '../auth/oauth.ts';
 import { agentLabel, type AgentListed } from '../auth/agents.ts';
 import type { HomeDocument } from './home-data.ts';
@@ -43,11 +44,17 @@ export interface AccountModel {
 }
 
 
+/** What an automation token reaches, in a few words (VAN-2014). */
+function reachOf(s: TokenScope): string {
+  const where = s.reach === 'maker' ? 'Every workspace' : s.workspaceIds ? `${s.workspaceIds.length} workspaces` : 'One workspace';
+  return `${where}, ${s.role === 'author' ? 'author' : 'viewer'}`;
+}
+
 function tokenRow(t: TokenRow, now: number): string {
   const expired = t.expires_at !== null && t.expires_at.getTime() < now;
   const ends = t.expires_at ? `${expired ? 'Ended' : 'Ends'} ${dayOf(t.expires_at)}` : 'Never ends';
   const used = t.last_used_at ? `Last used ${dayOf(t.last_used_at)}` : 'Never used';
-  const kind = t.kind === 'automation' ? '<span class="pill">Automation</span>' : '';
+  const kind = t.kind === 'automation' ? `<span class="pill">Automation</span><span class="pill">${escapeHtml(reachOf(t.scope))}</span>` : '';
   return `<li data-token="${escapeHtml(t.id)}"><span class="tk-name">${ico('key', 15)}<b>${escapeHtml(t.name)}</b>${kind}${expired ? '<span class="pill warn">Ended</span>' : ''}</span><span class="tk-when">Made ${dayOf(t.created_at)} · ${used} · ${ends}</span><button class="btn ghost sm" type="button" data-revoke="${escapeHtml(t.id)}">Revoke</button></li>`;
 }
 

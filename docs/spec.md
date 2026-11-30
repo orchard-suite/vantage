@@ -671,8 +671,14 @@ diagrams, points an embed at a storage account static site or at the hub.
   (scoped to a workspace, author or viewer). An automation token made with
   `agent` signs in a new agent acting for the person who made it, so a
   service that works items (claims them, notes them, asks on them) reads as
-  that agent and reaches only its one workspace; disconnecting the agent
-  ends the token. A connector has no hub token;
+  that agent and reaches only the workspaces its token names; disconnecting the agent
+  ends the token. An automation token names one workspace, a set of
+  workspaces (`workspaces`), or every workspace its maker is a member of
+  (workspace `*`), at one role, viewer or author (VAN-2014). In each it
+  holds the lower of that role and its maker's own, so it never reaches
+  past its maker. A viewer token for more than one workspace is refused
+  every method but GET, HEAD, and OPTIONS, so a service such as a cost
+  meter follows the change feed across workspaces and writes nothing. A connector has no hub token;
   it signs in with its own OAuth client (Connectors, above). Agents obtain a personal token through device code flow, by
   signing in through the hub (below), or by pasting one. All tokens are hashed at rest, named, listed, revocable. A person
   makes, sees, and revokes their own on the Account page (`/account`),
