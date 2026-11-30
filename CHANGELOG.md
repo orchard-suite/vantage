@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.44.0](https://github.com/orchard-suite/vantage/compare/v4.43.0...v4.44.0) (2026-11-30)
+
+### Features
+
+* **vantage:** name packs a judge's source brings ([5352c7b](https://github.com/orchard-suite/vantage/commit/5352c7b1fe18fe6d5c68a6ee61e2809176d38cfb))
+
 ## [4.43.0](https://github.com/orchard-suite/vantage/compare/v4.42.0...v4.43.0) (2026-11-30)
 
 ### Features
