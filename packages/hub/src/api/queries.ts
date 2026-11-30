@@ -16,6 +16,7 @@ import { badRequest } from '../http.ts';
 import { runCommand } from '../tracking/command.ts';
 import { listSaved, savedLink, savedQuery, writeSaved } from '../tracking/saved-query.ts';
 import { QUERY_MAX } from '../tracking/query.ts';
+import { queryRoadmap } from '../tracking/roadmap-view.ts';
 
 const CommandBody = z.object({ command: z.string().min(1).max(QUERY_MAX) }).strict();
 const SavedBody = z.object({ name: z.string().min(1).max(200).optional(), query: z.string().max(QUERY_MAX) }).strict();
@@ -32,6 +33,13 @@ export function queryRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
 
   reg.add({ method: 'post', path: '/items/command', summary: 'A query, |, and a change (move, note, label, owner, scope, parent, delegate, watch, hold, release), applied to each item the query found, in key order, at most 50 a call: each change is its own event through the gate; answers a line per change or refusal and, while items are left, next: the command for the next page. It never reports done on a kind its proof moves', tag: 'items', body: { command: 'kind: SW state: todo | label: size=M' }, auth: 'user' });
   app.post('/items/command', async (c) => c.json(await runCommand(ctx, principal(c), (await body(c, CommandBody)).command, idem(c))));
+
+  reg.add({ method: 'get', path: '/roadmap', summary: "Any set of items a query names as a roadmap across their kinds (VAN-3068): the same answer a kind's roadmap gives, its lanes the horizons when every kind drawn has one, else the state classes; a workspace's own is query=workspace:<slug> parent:none, a saved query's is query=saved:<slug>", tag: 'items', query: ['query', 'toward', 'title'], auth: 'user' });
+  app.get('/roadmap', async (c) => {
+    const query = c.req.query('query');
+    if (!query) throw badRequest('a roadmap of a query names its query: /roadmap?query=workspace:shop parent:none');
+    return c.json(await queryRoadmap(ctx, principal(c), query, { toward: c.req.query('toward'), title: c.req.query('title') }));
+  });
 
   reg.add({ method: 'get', path: '/queries', summary: "Saved queries: the caller's first, then the organization's, newest first, a page at a time", tag: 'items', query: ['limit', 'offset'], auth: 'user' });
   app.get('/queries', async (c) => {

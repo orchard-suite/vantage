@@ -16,7 +16,7 @@ import { dayOf } from '../day.ts';
 import type { Principal } from '../auth/principal.ts';
 import { loadModelFromText, type ResolvedRoadmapView } from '@vantage/model';
 import type { RoadmapData } from '@vantage/layout';
-import { roadmapOf } from '../tracking/roadmap-view.ts';
+import { queryRoadmap, roadmapOf } from '../tracking/roadmap-view.ts';
 import { keysIn, type KeyLink } from '@vantage/model';
 import { linksFor } from '../text/links.ts';
 
@@ -38,7 +38,7 @@ async function roadmapsFor(ctx: AppContext, yaml: string, reader: Principal | un
     return {};
   }
   const out: Record<string, RoadmapData> = {};
-  for (const v of views) out[v.id] = await roadmapOf(ctx, reader, v.of, { ...(v.toward ? { toward: v.toward } : {}), ...(v.query ? { query: v.query } : {}) });
+  for (const v of views) out[v.id] = v.of ? await roadmapOf(ctx, reader, v.of, { ...(v.toward ? { toward: v.toward } : {}), ...(v.query ? { query: v.query } : {}) }) : await queryRoadmap(ctx, reader, v.query ?? '', { toward: v.toward, title: v.title });
   return out;
 }
 

@@ -113,6 +113,11 @@ async function clauseQuery(ctx: AppContext, p: Principal, reach: Reach, c: Claus
       const r = dateRange('forecast', v, dayOf());
       return { ids: Object.entries(fc.items).filter(([, f]) => (!r.from || f.p85 >= r.from) && (!r.to || f.p85 < r.to)).map(([id]) => id) };
     }
+    case 'workspace': {
+      const slugs = list(v);
+      const rows = await ctx.db.query<{ id: string }>('select id from workspaces where org_id = $1 and slug = any($2::text[])', [p.orgId, slugs]);
+      return { workspaces: rows.length ? rows.map((r) => r.id) : ['-'] };
+    }
     case 'saved':
       return (await compileParsed(ctx, p, reach, parseQuery(await savedText(ctx, p, v)), depth + 1)).find;
   }

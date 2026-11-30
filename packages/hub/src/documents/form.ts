@@ -5,14 +5,14 @@
 import type { Document, Model } from '@vantage/model';
 import { docText, parseDeck, type AssetSource } from '@vantage/render';
 
-export type DocumentForm = 'diagram' | 'pages' | 'deck' | 'roadmap' | 'style';
+export type DocumentForm = 'diagram' | 'pages' | 'deck' | 'roadmap' | 'style' | 'kind';
 
-/** Every form, in the order a workspace shows them, with the heading of its section. */
+/** Every form a workspace lists among its documents, in order, with the heading of its section. A kind's definition is setup, listed under Settings (VAN-3068). */
 export const FORMS: readonly (readonly [DocumentForm, string])[] = [
   ['diagram', 'Diagrams'],
   ['pages', 'Pages'],
   ['deck', 'Decks'],
-  ['roadmap', 'Roadmaps and work'],
+  ['roadmap', 'Roadmaps'],
   ['style', 'Styles'],
 ];
 
@@ -21,10 +21,15 @@ function isPicture(kind: string): boolean {
   return kind !== 'doc' && kind !== 'deck' && kind !== 'roadmap';
 }
 
-/** What a document holds: a picture makes it a diagram; else its decks, its pages, its roadmap or kind, or its style. */
+/**
+ * What a document holds: a picture makes it a diagram; else its decks, its
+ * pages, its roadmap views, or its style. A kind's definition that draws no
+ * view of its own is the kind's setup, not a roadmap (VAN-3068).
+ */
 export function documentForm(model: Model | undefined, document: Document | undefined): DocumentForm {
   const kinds = model?.views.map((v) => v.kind) ?? [];
   if (kinds.some(isPicture)) return 'diagram';
+  if (document?.kind && !document.views.length) return 'kind';
   if (document?.kind || kinds.includes('roadmap')) return 'roadmap';
   if (kinds.includes('deck') && !kinds.includes('doc')) return 'deck';
   if (kinds.includes('doc')) return 'pages';
@@ -49,6 +54,7 @@ export function documentParts(model: Model | undefined, form: DocumentForm, asse
 /** What a card says a document holds: "35 slides", "1 page", "12 views". */
 export function partsLabel(form: DocumentForm, parts: number | null | undefined): string {
   if (form === 'roadmap') return 'Roadmap';
+  if (form === 'kind') return 'Kind of work';
   if (form === 'style') return 'Style';
   const word = form === 'deck' ? 'slide' : form === 'pages' ? 'page' : 'view';
   return parts === null || parts === undefined ? '' : `${parts} ${word}${parts === 1 ? '' : 's'}`;

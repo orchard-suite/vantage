@@ -18,13 +18,13 @@ export const itemUrl = (ws: string, key: string): string => `/w/${encodeURICompo
 export const duePill = (r: Pick<Row, 'due'>): string => (r.due?.overdue ? `<span class="pill bad" title="Due ${escapeHtml(r.due.date)}">Overdue</span>` : r.due?.soon ? `<span class="pill warn" title="Due ${escapeHtml(r.due.date)}">Due soon</span>` : '');
 
 /** Where the roadmap bundle mounts: the kind, the look it opens on, the tab's filters, and the live stream of the kind's document. */
-export function roadmapMount(ws: AccessibleWorkspace, k: KindRow, look: RoadmapLook, query: Readonly<Record<string, string>>, events: string | undefined, pick: boolean): string {
+export function roadmapMount(ws: AccessibleWorkspace, k: Pick<KindRow, 'prefix' | 'name'>, look: RoadmapLook, query: Readonly<Record<string, string>>, events: string | undefined, pick: boolean): string {
   const attrs = {
     'data-kind': k.prefix,
     'data-title': k.name,
     'data-look': look,
     'data-query': JSON.stringify(query),
-    'data-memory': `vantage.roadmap.look.work.${ws.slug}.${k.prefix}`,
+    'data-memory': `vantage.roadmap.look.work.${ws.slug}.${k.prefix || 'all'}`,
     ...(events ? { 'data-events': events } : {}),
     ...(pick ? { 'data-pick': '1' } : {}),
   };

@@ -40,6 +40,8 @@ export interface FindQuery {
   readonly open?: boolean;
   /** Only these items, by key. */
   readonly keys?: readonly string[];
+  /** Only items kept in these workspaces, by id. */
+  readonly workspaces?: readonly string[];
   /** Only these items, by id: what a forecast clause found. */
   readonly ids?: readonly string[];
   readonly labels?: Readonly<Record<string, string>>;
@@ -92,6 +94,7 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
   if (q.open) where.push("i.class not in ('done', 'parked')");
   if (q.keys) add((n) => `i.key = any($${n}::text[])`, [...q.keys]);
   if (q.ids) add((n) => `i.id = any($${n}::text[])`, [...q.ids]);
+  if (q.workspaces) add((n) => `i.workspace_id = any($${n}::text[])`, [...q.workspaces]);
   if (q.owner === 'none') where.push('i.owner_id is null');
   else if (q.owner) {
     const o = await ownerOf(ctx.db, p, q.owner).catch(() => undefined);

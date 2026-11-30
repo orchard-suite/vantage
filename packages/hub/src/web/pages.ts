@@ -36,7 +36,7 @@ import { workspaceActivity, workspaceFolders, workspaceInvites, workspaceMembers
 import { kitHtml } from './kit.ts';
 import { kindsIn } from '../tracking/kinds.ts';
 import { find as findItems } from '../tracking/read.ts';
-import { workRoutes, workTabModel } from './work-routes.ts';
+import { kindSetup, workRoutes, workTabModel } from './work-routes.ts';
 import { flowRoutes } from './flow-routes.ts';
 import { mine } from '../tracking/mine.ts';
 import { spaceOverview } from './space-overview.ts';
@@ -148,7 +148,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const documents = await homeDocuments(ctx.dbRead, visiting ? [...workspaces, workspace] : workspaces, p.userId);
     const asked = c.req.query('tab');
     const registries = await listRegistries(ctx, p, workspace.slug);
-    const tab: WorkspaceTab = asked === 'decisions' || asked === 'work' || asked === 'connectors' || asked === 'publications' || asked === 'activity' || (asked === 'members' && workspace.role === 'author') || asked === 'documents' ? asked : c.req.query('folder') ? 'documents' : 'overview';
+    const tab: WorkspaceTab = asked === 'decisions' || asked === 'work' || asked === 'connectors' || asked === 'publications' || asked === 'activity' || asked === 'settings' || (asked === 'members' && workspace.role === 'author') || asked === 'documents' ? asked : c.req.query('folder') ? 'documents' : 'overview';
     // Counts on the tabs come with every tab; the lists are cheap at workspace scale.
     const [sources, publications, members] = await Promise.all([workspaceSources(ctx, workspace), workspacePublications(ctx.db, workspace), workspace.role === 'author' ? workspaceMembers(ctx.db, workspace) : Promise.resolve(undefined)]);
     const activity = tab === 'activity' ? await workspaceActivity(ctx.db, workspace) : undefined;
@@ -158,8 +158,10 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const decisions = tab === 'decisions' ? await decisionsTabModel(p, registries, c.req.query()) : undefined;
     const decisionCount = registries.length || tab === 'decisions' ? await countDecisions(ctx.dbRead, registries.map((r) => r.id)) : undefined;
     const kinds = await kindsIn(ctx.db, p.orgId, [workspace.id]);
-    const work = tab === 'work' ? await workTabModel(ctx, p, kinds, c.req.query()) : undefined;
+    const work = tab === 'work' ? await workTabModel(ctx, p, kinds, c.req.query(), workspace.slug) : undefined;
     const workCount = kinds.length ? (await findItems(ctx, p, { kinds: kinds.map((k) => k.prefix), limit: 1 })).total : undefined;
+    // A kind's definition is setup, listed under Settings, never as a roadmap among the documents (VAN-3068).
+    const setup = kinds.length ? await kindSetup(ctx, p, workspace.slug, kinds) : undefined;
     const overview = tab === 'overview' ? await spaceOverview(ctx, p, kinds, registries, decisionCount ?? 0) : undefined;
     const [scope, program] = await Promise.all([workspaceScope(ctx, p.orgId, workspace.scope), workspaceScope(ctx, p.orgId, workspace.program)]);
     const csrf = c.get('csrf');
@@ -188,6 +190,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
       ...(decisions ? { decisions } : {}),
       ...(overview ? { overview } : {}),
       ...(workCount !== undefined ? { workCount } : {}),
+      ...(setup ? { setup } : {}),
       ...(work ? { work } : {}),
       ...(scope ? { scope } : {}),
       ...(program ? { program } : {}),

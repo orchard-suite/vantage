@@ -346,9 +346,10 @@ export function resolveViews(
         break;
       }
       case 'roadmap': {
-        const of = view.of ?? doc.kind?.prefix;
+        // A view with a query and no kind draws what the query names, across kinds (VAN-3068); its of is empty.
+        const of = view.of ?? (view.query !== undefined ? '' : doc.kind?.prefix);
         if (of === undefined) {
-          bag.error('roadmap-kind', `roadmap ${view.id} names no kind`, { path, hint: 'Name the kind with of: PREFIX, or draw it in the document that defines the kind' });
+          bag.error('roadmap-kind', `roadmap ${view.id} names no kind and no query`, { path, hint: 'Name the kind with of: PREFIX or the items with query:, or draw it in the document that defines the kind' });
           return;
         }
         out.push({ ...view, of, look: view.look ?? 'lanes', tags: view.tags ?? [] });

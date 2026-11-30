@@ -130,7 +130,7 @@ describe('items through the doors', () => {
     const { t, me, hub } = await seeded();
     await hub.call('vantage_write', { writes: [{ address: 'SW', text: ITEM }] });
     const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
-    const tab = await (await t.app.request(`/w/${ws}?tab=work`, { headers: me.headers })).text();
+    const tab = await (await t.app.request(`/w/${ws}?tab=work&kind=SW`, { headers: me.headers })).text();
     expect(tab).toContain('SW-1');
     expect(tab).toContain('Cache the price list');
     expect(tab).toMatch(/Open<span class="n">1</);

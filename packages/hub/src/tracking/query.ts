@@ -9,7 +9,7 @@
 import { badRequest } from '../http.ts';
 
 /** The fields a clause may name, each to one column or link of an item. */
-export const QUERY_FIELDS = ['kind', 'key', 'state', 'class', 'owner', 'holder', 'asker', 'watcher', 'working', 'scope', 'delegated', 'label', 'parent', 'link', 'proof', 'due', 'created', 'updated', 'moved', 'forecast', 'saved'] as const;
+export const QUERY_FIELDS = ['kind', 'key', 'state', 'class', 'owner', 'holder', 'asker', 'watcher', 'working', 'scope', 'delegated', 'label', 'parent', 'link', 'proof', 'due', 'created', 'updated', 'moved', 'forecast', 'saved', 'workspace'] as const;
 export type QueryField = (typeof QUERY_FIELDS)[number];
 
 /** The words that shape the answer, not the set. */

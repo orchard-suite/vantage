@@ -43,14 +43,19 @@ import { filtersOf } from './work-bulk.ts';
 import { runQuery } from '../tracking/query-read.ts';
 import { listSaved, savedQuery } from '../tracking/saved-query.ts';
 import { parseQuery } from '../tracking/query.ts';
-import { queryBody } from './query-page.ts';
+import { queryBody, type QueryLook } from './query-page.ts';
+import { ROADMAP_LOADER } from './work-views.ts';
+import type { KindSetup } from './settings-tab.ts';
 import { statusOutline, statusThing } from '../status/write.ts';
 import { statusBody } from './status-page.ts';
 import { RULE_SCRIPT } from './decisions-page.ts';
 
-export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonly KindRow[], q: Record<string, string>): Promise<WorkTabModel> {
-  const current = kinds.find((k) => k.prefix === q['kind']) ?? kinds[0];
-  if (!current) return { kinds, counts: {}, rows: [], total: 0, look: 'list', roadmapLook: 'lanes', author: false, filters: {}, saved: [] };
+export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonly KindRow[], q: Record<string, string>, workspace: string): Promise<WorkTabModel> {
+  const none: WorkTabModel = { kinds, counts: {}, rows: [], total: 0, look: 'list', roadmapLook: 'lanes', author: false, filters: {}, saved: [] };
+  if (!kinds.length) return none;
+  // With no kind picked the tab opens on the workspace's own roadmap: every kind, the top items with their parts (VAN-3068).
+  if (!q['kind']) return allModel(ctx, p, kinds, q, workspace, none);
+  const current = kinds.find((k) => k.prefix === q['kind']) ?? kinds[0]!;
   const state = current.definition.states.some((s) => s.id === q['state']) ? q['state'] : undefined;
   // A kind that reads due dates can be narrowed to the items overdue or due soon, with a count of each.
   const dated = readsDue(current.definition);
@@ -75,6 +80,33 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const author = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === current.workspace_id)?.role === 'author';
   const events = await eventsOf(ctx, current);
   return { kinds, current, counts, rows: page.rows, total: page.total, state, due, ...(dueCounts ? { dueCounts } : {}), look, roadmapLook: named ?? 'lanes', ...(events ? { events } : {}), author, filters, saved, ...(error ? { error } : {}) };
+}
+
+/** Each kind the workspace defines, as its Settings tab lists it: its flow, the file that keeps it, and its count. */
+export async function kindSetup(ctx: AppContext, p: Principal, workspace: string, kinds: readonly KindRow[]): Promise<KindSetup[]> {
+  const docs = await ctx.dbRead.query<{ id: string; slug: string }>('select id, slug from documents where id = any($1::text[])', [kinds.map((k) => k.document_id).filter((x): x is string => !!x)]);
+  const slugOf = new Map(docs.map((d) => [d.id, d.slug]));
+  const counts = (await find(ctx, p, { kinds: kinds.map((k) => k.prefix), countBy: 'kind' })).counts ?? {};
+  return kinds.map((k) => {
+    const doc = k.document_id ? slugOf.get(k.document_id) : undefined;
+    return { prefix: k.prefix, name: k.name, flow: flowHref(workspace, k.prefix), ...(doc ? { document: `/w/${encodeURIComponent(workspace)}/${encodeURIComponent(doc)}` } : {}), items: counts[k.prefix] ?? 0 };
+  });
+}
+
+/** The tab across every kind: the workspace's roadmap, or the same items as a list, narrowed by the bar's query. */
+async function allModel(ctx: AppContext, p: Principal, kinds: readonly KindRow[], q: Record<string, string>, workspace: string, none: WorkTabModel): Promise<WorkTabModel> {
+  const filters = filtersOf(q);
+  const query = `workspace: ${workspace} parent: none${filters.query ? ` ${filters.query}` : ''}`;
+  const look: WorkLook = q['look'] === 'list' ? 'list' : 'roadmap';
+  const asked = q['look'] ?? '';
+  const named: RoadmapLook | undefined = (ROADMAP_LOOKS as readonly string[]).includes(asked) ? (asked as RoadmapLook) : undefined;
+  let error: string | undefined;
+  const page = await runQuery(ctx, p, query, { limit: 100 }).catch((err: unknown) => {
+    error = (err as Error).message;
+    return { rows: [], total: 0 };
+  });
+  const author = (await accessibleWorkspaces(ctx.db, p)).some((w) => w.slug === workspace && w.role === 'author');
+  return { ...none, all: { query }, rows: page.rows, total: page.total, look, roadmapLook: named ?? 'lanes', author, filters, saved: (await listSaved(ctx, p, 20)).queries, ...(error ? { error } : {}) };
 }
 
 /** The live stream of the document that defines the kind, told of the kind's items: an open roadmap reads again when they move. */
@@ -106,6 +138,7 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const slug = c.req.param('slug');
     const q = await savedQuery(ctx, p, slug);
     const pageNo = Math.max(1, Number(c.req.query('page')) || 1);
+    const look: QueryLook = c.req.query('look') === 'list' ? 'list' : 'roadmap';
     const a = await runQuery(ctx, p, `saved: ${slug}`, { page: pageNo });
     // A query of one kind opens on that kind's Work tab too, where it shows as a list or a roadmap.
     const named = parseQuery(q.text).clauses.filter((x) => x.field === 'kind' && !x.not).flatMap((x) => x.value.split(','));
@@ -116,7 +149,7 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);
     const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
     const csrf = c.get('csrf');
-    return c.html(appPage({ title: q.name, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'work' }, agents, body: queryBody(q, a, slug, board) }));
+    return c.html(appPage({ title: q.name, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'work' }, agents, body: queryBody(q, a, slug, board, look) }, look === 'roadmap' ? ROADMAP_LOADER : ''));
   });
 
   // A program's front door (VAN-3029): anyone in the organization files a request of a kind built on the shipped request.

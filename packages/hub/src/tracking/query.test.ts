@@ -222,7 +222,8 @@ describe('queries on the pages', () => {
     expect(refused).toContain('Price the basket');
     await t.json('/api/v1/queries/web-work', { method: 'PUT', headers: me.headers, body: JSON.stringify({ name: 'Web work', query: 'kind: SW label: area=web' }) });
     expect(await page('/w/author?tab=work&kind=SW&look=list')).toContain('>Web work</a>');
-    const saved = await page('/queries/web-work');
+    expect(await page('/queries/web-work')).toContain('class="rm-mount"');
+    const saved = await page('/queries/web-work?look=list');
     expect(saved).toContain('Draw the basket');
     expect(saved).not.toContain('Price the basket');
     expect(saved).toContain('Open on the Work tab');
