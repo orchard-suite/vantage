@@ -25,7 +25,7 @@ import type { AppIdentity, ConnectorRegistry, FetchLike, FileDrop, Logger } from
 import { decodeKept, encodeKept, keptStore, type KeptStore } from './kept.ts';
 import { runConnector } from './run.ts';
 import { secretResolver } from './secrets.ts';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, open, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -149,7 +149,19 @@ export function hubFiles(fetchImpl: FetchLike, base: string, auth: string, log: 
       const spool = join(dir, 'file');
       try {
         const hash = createHash('sha256');
-        const bytes = await Bun.write(spool, new Response(body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({ transform(chunk, out) { hash.update(chunk); out.enqueue(chunk); } }))));
+        // Read and written a chunk at a time: a stream handed whole to Bun.write can stall.
+        const file = await open(spool, 'w');
+        let bytes = 0;
+        const reader = body.getReader();
+        try {
+          for (let r = await reader.read(); !r.done; r = await reader.read()) {
+            hash.update(r.value);
+            await file.write(r.value);
+            bytes += r.value.length;
+          }
+        } finally {
+          await file.close();
+        }
         const sha = hash.digest('hex');
         const url = `${base}/${sha}`;
         const head = await fetchImpl(url, { method: 'HEAD', headers: { authorization: auth } });
