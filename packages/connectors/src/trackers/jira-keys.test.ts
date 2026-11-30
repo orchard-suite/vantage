@@ -1,8 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { fixtureFetch, testContext } from '../testing.ts';
-import { JiraSourceSchema } from './jira.ts';
-import { walkJiraKeys } from './jira-keys.ts';
+import { JiraSourceSchema, walkJiraKeys } from './jira.ts';
 
 const dir = `${import.meta.dir}/fixtures`;
 const search = JSON.parse(readFileSync(`${dir}/jira-search.json`, 'utf8')) as { issues: { key: string; fields: Record<string, unknown> }[] };

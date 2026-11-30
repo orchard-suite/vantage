@@ -101,7 +101,7 @@ export async function findItem(ctx: AppContext, p: Principal, ref: string, r?: R
   // An agent may work what a standing delegation in force gives it, as the queue offers it (VAN-2010).
   const standing = p.agent && !app ? (await covering(ctx.db, p.agent.id, item))[0]?.id : undefined;
   // A workspace may let a person approve their own submission (VAN-2013).
-  const ws = await maybe<{ on: boolean | null; id: string; slug: string; read_only: boolean; mirror_live: boolean }>(ctx.db, "select (settings->'approvals'->>'self_approve')::boolean as on, id, slug, read_only, exists (select 1 from workspace_mirrors m where m.workspace_id = w.id and m.live) as mirror_live from workspaces w where id = $1", [item.workspaceId]);
+  const ws = await maybe<{ on: boolean | null; id: string; slug: string; read_only: boolean; disabled_at: Date | null; mirror_live: boolean }>(ctx.db, "select (settings->'approvals'->>'self_approve')::boolean as on, id, slug, read_only, disabled_at, exists (select 1 from workspace_mirrors m where m.workspace_id = w.id and m.live) as mirror_live from workspaces w where id = $1", [item.workspaceId]);
   const selfApprove = ws?.on === true;
   const locked = ws && workspaceLock(ws) !== undefined && p.mirror?.workspaceId !== ws.id ? await lockText(ctx.db, ws) : undefined;
   return { item, kind, caller: { userId: p.userId, teamIds: p.teamIds, role, agent: isAgent(p), ...(p.agent ? { agentId: p.agent.id } : {}), ...(selfApprove ? { selfApprove } : {}), ...(standing ? { standing } : {}) }, ...(app ? { app: true as const } : {}), ...(locked ? { locked } : {}) };

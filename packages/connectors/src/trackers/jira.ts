@@ -67,7 +67,7 @@ interface JiraUser {
 const person = (u: JiraUser | null | undefined): TicketPerson | undefined =>
   u ? { ...(u.accountId ? { login: u.accountId } : {}), ...(u.emailAddress ? { email: u.emailAddress } : {}), ...(u.displayName ? { name: u.displayName } : {}) } : undefined;
 
-export const FIELDS = ['summary', 'description', 'status', 'issuetype', 'priority', 'assignee', 'reporter', 'created', 'updated', 'resolutiondate', 'statuscategorychangedate', 'labels', 'components', 'duedate', 'parent', 'issuelinks', 'comment', 'attachment', 'timeoriginalestimate'];
+const FIELDS = ['summary', 'description', 'status', 'issuetype', 'priority', 'assignee', 'reporter', 'created', 'updated', 'resolutiondate', 'statuscategorychangedate', 'labels', 'components', 'duedate', 'parent', 'issuelinks', 'comment', 'attachment', 'timeoriginalestimate'];
 
 interface IssueLink {
   type: { inward: string; outward: string; name: string };
@@ -113,7 +113,7 @@ function linksOf(f: JiraIssue['fields']): TicketLink[] {
   return out;
 }
 
-export type Ctx = ConnectorContext<JiraSource>;
+type Ctx = ConnectorContext<JiraSource>;
 
 async function commentsOf(ctx: Ctx, h: Record<string, string>, i: JiraIssue): Promise<JiraComment[]> {
   const c = i.fields['comment'] as { comments?: JiraComment[]; total?: number } | undefined;
@@ -126,7 +126,7 @@ async function commentsOf(ctx: Ctx, h: Record<string, string>, i: JiraIssue): Pr
   return got;
 }
 
-export async function ticketOf(ctx: Ctx, h: Record<string, string>, i: JiraIssue): Promise<Ticket> {
+async function ticketOf(ctx: Ctx, h: Record<string, string>, i: JiraIssue): Promise<Ticket> {
   const f = i.fields;
   const reporter = person(f['reporter'] as JiraUser | null);
   // A status in the done category is closed even when the workflow sets no resolution.
@@ -164,7 +164,72 @@ export async function readJiraTickets(ctx: Ctx, opts: { readonly sinceMinutes?: 
     for (const i of page) read.push(await ticketOf(ctx, h, i));
   }
   ctx.log.info('jira project read', { project: ctx.config.project, issues: read.length, ...(opts.sinceMinutes !== undefined ? { sinceMinutes: opts.sinceMinutes } : {}) });
+  // A full read that finds nothing may be an archived project, which answers no search: read it key by key.
+  if (!read.length && opts.sinceMinutes === undefined) return [...(await walkJiraKeys(ctx, h)).tickets];
   return read;
+}
+
+/*
+ * Reading by key (VAN-3078). Jira's search answers nothing for an archived
+ * project, though each of its issues still reads by its key, so a full read
+ * that finds none walks the project's keys: PROJ-1, PROJ-2, and on, a few at
+ * a time. A key that answers nothing was deleted (or is past the end); a key
+ * Jira answers under another key moved to another project and is that
+ * project's to copy. The walk stops after a long run of keys that answer
+ * nothing past the last one found. It only reads: the project is never
+ * restored, and the tracker is never changed.
+ */
+
+/** How many keys past the last one found answer nothing before the walk ends. */
+export const KEY_GAP = 500;
+/** Keys read at once. */
+const LANES = 8;
+
+export interface KeyWalk {
+  readonly tickets: readonly Ticket[];
+  /** The highest key number found. */
+  readonly last: number;
+  /** Keys up to the last one found that answered nothing: deleted, or hidden from this account. */
+  readonly missing: number;
+  /** Keys that answered under another project's key: they moved away. */
+  readonly moved: number;
+  /** The key number the walk stopped at. */
+  readonly stoppedAt: number;
+}
+
+/** One issue by its key, or undefined when Jira answers that it is not there. */
+async function issueByKey(ctx: Ctx, h: Record<string, string>, key: string): Promise<JiraIssue | undefined> {
+  try {
+    return await fetchJson<JiraIssue>(ctx, `${ctx.config.url.replace(/\/$/, '')}/rest/api/3/issue/${encodeURIComponent(key)}?fields=${FIELDS.join(',')}`, { headers: h, expected: [404] });
+  } catch (err) {
+    if (err instanceof HttpError && err.status === 404) return undefined;
+    throw err;
+  }
+}
+
+/** Walks the project's keys from 1 until `gap` keys in a row past the last one found answer nothing. */
+export async function walkJiraKeys(ctx: Ctx, h: Record<string, string>, opts: { readonly gap?: number } = {}): Promise<KeyWalk> {
+  const gap = opts.gap ?? KEY_GAP;
+  const project = ctx.config.project;
+  const found: Ticket[] = [];
+  let last = 0;
+  let moved = 0;
+  let next = 1;
+  while (next - 1 - last < gap) {
+    const keys = Array.from({ length: LANES }, (_, i) => next + i);
+    const issues = await Promise.all(keys.map((n) => issueByKey(ctx, h, `${project}-${n}`)));
+    for (const [i, issue] of issues.entries()) {
+      if (!issue) continue;
+      const n = keys[i]!;
+      last = Math.max(last, n);
+      if (issue.key !== `${project}-${n}`) moved++;
+      else found.push(await ticketOf(ctx, h, issue));
+    }
+    next += LANES;
+  }
+  const missing = last - found.length - moved;
+  ctx.log.info('jira project read by key', { project, issues: found.length, last, missing, moved, stoppedAt: next - 1 });
+  return { tickets: found, last, missing, moved, stoppedAt: next - 1 };
 }
 
 export const jiraReader: TrackerReader<JiraSource> = {
@@ -178,6 +243,6 @@ export const jiraReader: TrackerReader<JiraSource> = {
   async download(ctx, a) {
     const res = await ctx.fetch(a.url, { headers: await jiraHeaders(ctx, ctx.config), signal: ctx.signal });
     if (!res.ok) throw new HttpError(res.status, a.url, await res.text());
-    return new Uint8Array(await res.arrayBuffer());
+    return res.body ?? new Blob([]).stream();
   },
 };

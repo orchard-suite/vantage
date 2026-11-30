@@ -98,9 +98,9 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
     'vantage_workspaces',
     {
       description:
-        "The workspaces you may open, or make a team workspace you author. A program gets a workspace of its own for its diagrams, decisions, roadmap, and work; a platform gets one for what its programs share. Make one before writing a program's first document when none names it. members sets a workspace's members in bulk (each person by email or team:<slug>, with a role; replace sets the whole roster). A tracker mirror (VAN-3076) is a workspace a jira-mirror connector writes, locked while it is live: mirror makes one live, cutover turns it off and the workspace takes writes, sister names the native workspace it sits under, readOnly locks any workspace that is not a live mirror. Only the workspace's owner or an org admin sets mirror, cutover, sister, and readOnly.",
+        "The workspaces you may open, or make a team workspace you author. A program gets a workspace of its own for its diagrams, decisions, roadmap, and work; a platform gets one for what its programs share. Make one before writing a program's first document when none names it. members sets a workspace's members in bulk (each person by email or team:<slug>, with a role; replace sets the whole roster). A tracker mirror (VAN-3076) is a workspace a jira-mirror connector writes, locked while it is live: mirror makes one live, cutover turns it off and the workspace takes writes, sister names the native workspace it sits under, readOnly locks any workspace that is not a live mirror. archive takes a team workspace out of service (VAN-3077): kept whole and read-only, in no list, search, or answer for anyone until an org admin restores it; a live mirror is cut over first. Only the workspace's owner or an org admin sets mirror, cutover, sister, readOnly, and archive.",
       inputSchema: {
-        action: z.enum(['list', 'create', 'members', 'mirror', 'cutover', 'sister', 'readOnly']).default('list'),
+        action: z.enum(['list', 'create', 'members', 'mirror', 'cutover', 'sister', 'readOnly', 'archive']).default('list'),
         name: z.string().min(1).max(120).optional().describe('For create: the display name'),
         slug: z.string().min(1).max(64).optional().describe('For create: the url slug; default the slug of the name. For every other action but list: the workspace'),
         members: z.array(MemberSchema).max(MEMBERS_MAX).optional().describe('For members: who and their role'),
@@ -110,9 +110,10 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
         mapping: z.string().min(1).max(200_000).optional().describe("For mirror: the import's mapping file, as YAML (vantage_work_import writes a starter)"),
         sister: z.string().min(1).nullable().optional().describe('For mirror and sister: the native workspace it sits under; null for none'),
         on: z.boolean().optional().describe('For readOnly: true locks it, false opens it'),
+        once: z.enum(['cut', 'archive']).optional().describe('For mirror: copy the project once (VAN-3078); after the first full read the hub cuts it over, and with archive archives it. An archived Jira project is read issue by issue by key'),
       },
     },
-    guarded<{ action?: 'list' | 'create' | 'members' | 'mirror' | 'cutover' | 'sister' | 'readOnly' | undefined; name?: string | undefined; slug?: string | undefined; members?: Member[] | undefined; replace?: boolean | undefined; connector?: string | undefined; kind?: string | undefined; mapping?: string | undefined; sister?: string | null | undefined; on?: boolean | undefined }>('vantage_workspaces', async (args) => {
+    guarded<{ action?: 'list' | 'create' | 'members' | 'mirror' | 'cutover' | 'sister' | 'readOnly' | 'archive' | undefined; name?: string | undefined; slug?: string | undefined; members?: Member[] | undefined; replace?: boolean | undefined; connector?: string | undefined; kind?: string | undefined; mapping?: string | undefined; sister?: string | null | undefined; on?: boolean | undefined; once?: 'cut' | 'archive' | undefined }>('vantage_workspaces', async (args) => {
       if (args.action === 'create') {
         if (!args.name) return text('name is required to make a workspace', true);
         const made = await createTeamWorkspace(ctx, p, who, { name: args.name, slug: args.slug });

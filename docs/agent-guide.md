@@ -2965,10 +2965,11 @@ program's agent on the event that needs it, not on a clock.
 
 ### Moving in from another tracker
 
-A team moves its work into the hub once, item by item. The old tracker
-keeps its closed history and stays the archive; each item links back to
-its ticket. Reading the old tracker on a schedule is only a bridge while a
-team waits to move.
+A team moves its work into the hub once, item by item. While the old
+tracker lives it keeps its closed history; each item links back to its
+ticket. When it is being retired, each closed project is copied once by a
+mirror and archived (VAN-3078, below). Reading the old tracker on a
+schedule is only a bridge while a team waits to move.
 
 - `vantage_work_import` with a reader, a kind, the tracker, and a mapping
   file. The readers are `youtrack`, `github` (issues), and `jira`. On a
@@ -3096,6 +3097,24 @@ anywhere. A refusal says it is a live mirror; never retry it.
   item keeps its Jira key and link, and the workspace takes writes at once.
 - **Read-only.** Any workspace that is not a live mirror can be made
   read-only by its owner or an admin: `"action": "readOnly", "on": true`.
+- **A copy is a mirror run once.** When a tracker is being retired, a
+  project that will never change again is copied once (VAN-3078): turn the
+  mirror on with `"once": "archive"` (or `"cut"`). After its connector's
+  first full read is written, the hub cuts it over and archives it. An
+  archived Jira project answers no search, so the reader then reads it
+  issue by issue by key; it never restores or changes the project. Files
+  up to 2 GB come across, Jira's own ceiling.
+
+### Archived workspaces
+
+A team workspace's owner or an org admin archives it (VAN-3077):
+`vantage_workspaces {"action": "archive", "slug": "old-shop"}`. It is
+kept whole and read-only, and it is out of every list, search, query,
+roadmap, queue, notice, and answer, for everyone, admins and its owner
+too: a read of anything in it answers as if it did not exist. Only an org
+admin restores it, from the admin console, exactly as it was. Never look
+for a way around a missing archived workspace; ask a person to have it
+restored. A live mirror is cut over before it is archived.
 
 ## Scopes and owners
 

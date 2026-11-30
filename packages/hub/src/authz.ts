@@ -47,19 +47,21 @@ export interface AccessibleWorkspace extends WorkspaceRow {
   readonly mirror_live: boolean;
 }
 
-/** Why a workspace takes no change to its content (VAN-3076): a live mirror writes it, or its owner made it read-only. */
-export type Lock = 'mirror' | 'read-only';
+/** Why a workspace takes no change to its content: it is out of service (VAN-3077), a live mirror writes it, or its owner made it read-only (VAN-3076). */
+export type Lock = 'archived' | 'mirror' | 'read-only';
 
-/** The one lock rule: a live mirror first, then the owner's read-only switch. */
-export function workspaceLock(ws: Pick<WorkspaceRow, 'read_only'> & { readonly mirror_live: boolean }): Lock | undefined {
+/** The one lock rule: out of service first, then a live mirror, then the owner's read-only switch. */
+export function workspaceLock(ws: Pick<WorkspaceRow, 'read_only' | 'disabled_at'> & { readonly mirror_live: boolean }): Lock | undefined {
+  if (ws.disabled_at) return 'archived';
   if (ws.mirror_live) return 'mirror';
   if (ws.read_only) return 'read-only';
   return undefined;
 }
 
 /** The words a refusal gives for a locked workspace. */
-export async function lockText(db: Db, ws: Pick<WorkspaceRow, 'id' | 'slug' | 'read_only'> & { readonly mirror_live: boolean }): Promise<string> {
+export async function lockText(db: Db, ws: Pick<WorkspaceRow, 'id' | 'slug' | 'read_only' | 'disabled_at'> & { readonly mirror_live: boolean }): Promise<string> {
   const lock = workspaceLock(ws);
+  if (lock === 'archived') return `${ws.slug} is archived: nothing in it changes until an org admin restores it from the admin console`;
   if (lock === 'mirror') {
     const m = await maybe<{ tracker: string; site: string; project: string }>(db, 'select tracker, site, project from workspace_mirrors where workspace_id = $1', [ws.id]);
     return `${ws.slug} is a live mirror of ${m ? `${m.tracker === 'jira' ? 'Jira' : m.tracker} project ${m.project} (${m.site})` : 'a tracker'}: only its connector writes it, until its owner cuts it over`;

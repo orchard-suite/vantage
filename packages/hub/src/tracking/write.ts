@@ -143,7 +143,7 @@ export async function commit(c: Commit, itemId: string | undefined, act: (tx: Db
 async function refuseLocked(tx: Db, p: Principal, workspaceId: string | undefined, seen: Map<string, string | undefined>): Promise<void> {
   if (!workspaceId) return;
   if (!seen.has(workspaceId)) {
-    const ws = await maybe<{ id: string; slug: string; read_only: boolean; mirror_live: boolean }>(tx, 'select w.id, w.slug, w.read_only, exists (select 1 from workspace_mirrors m where m.workspace_id = w.id and m.live) as mirror_live from workspaces w where w.id = $1', [workspaceId]);
+    const ws = await maybe<{ id: string; slug: string; read_only: boolean; disabled_at: Date | null; mirror_live: boolean }>(tx, 'select w.id, w.slug, w.read_only, w.disabled_at, exists (select 1 from workspace_mirrors m where m.workspace_id = w.id and m.live) as mirror_live from workspaces w where w.id = $1', [workspaceId]);
     const lock = ws ? workspaceLock(ws) : undefined;
     const writer = lock === 'mirror' && p.mirror?.workspaceId === workspaceId;
     seen.set(workspaceId, ws && lock && !writer ? await lockText(tx, ws) : undefined);

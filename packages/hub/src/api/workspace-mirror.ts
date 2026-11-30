@@ -17,7 +17,7 @@ import { mirrorOfWorkspace, type MirrorRow } from '../sources/mirror.ts';
 
 /** A mirror as the API answers it. */
 export function mirrorJson(m: MirrorRow): Record<string, unknown> {
-  return { tracker: m.tracker, site: m.site, project: m.project, live: m.live, startedAt: m.started_at, ...(m.cut_at ? { cutAt: m.cut_at } : {}), unmapped: m.unmapped };
+  return { tracker: m.tracker, site: m.site, project: m.project, live: m.live, ...(m.once ? { once: m.once } : {}), startedAt: m.started_at, ...(m.cut_at ? { cutAt: m.cut_at } : {}), unmapped: m.unmapped };
 }
 
 /** What a workspace's answer says of its lock, its mirror, its sister, and the mirrors under it. */
@@ -40,9 +40,9 @@ export function mirrorRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
     return m ? c.json(mirrorJson(m)) : c.json({ error: `${ws.slug} mirrors nothing` }, 404);
   });
 
-  reg.add({ method: 'put', path, summary: "Make the workspace a live mirror of the Jira project its jira-mirror connector reads (VAN-3076): from then on only that connector writes it. Owner or org admin", tag: 'workspaces', params: ['workspace'], body: { connector: 'the slug of a jira-mirror connector in the workspace', kind: "the prefix of the workspace's kind its tickets become", mapping: "the import's mapping file, as YAML", sister: 'optional: the native workspace it sits under' }, auth: 'user', responses: { '200': 'live', '409': 'it was cut over already' } });
+  reg.add({ method: 'put', path, summary: "Make the workspace a live mirror of the Jira project its jira-mirror connector reads (VAN-3076): from then on only that connector writes it. Owner or org admin", tag: 'workspaces', params: ['workspace'], body: { connector: 'the slug of a jira-mirror connector in the workspace', kind: "the prefix of the workspace's kind its tickets become", mapping: "the import's mapping file, as YAML", sister: 'optional: the native workspace it sits under', once: 'optional: cut or archive, a copy run once (VAN-3078): after the first full read the hub cuts it over, and with archive archives it' }, auth: 'user', responses: { '200': 'live', '409': 'it was cut over already' } });
   app.put(path, async (c) => {
-    const input = await body(c, z.object({ connector: z.string().min(1), kind: z.string().min(1), mapping: z.string().min(1).max(200_000), sister: z.string().min(1).optional() }).strict());
+    const input = await body(c, z.object({ connector: z.string().min(1), kind: z.string().min(1), mapping: z.string().min(1).max(200_000), sister: z.string().min(1).optional(), once: z.enum(['cut', 'archive']).optional() }).strict());
     return c.json(mirrorJson(await startMirror(ctx, principal(c), c.req.param('workspace'), input)));
   });
 

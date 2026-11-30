@@ -16,6 +16,7 @@ import { parseMapping } from './tracking/import-map.ts';
 import { connectorBySlug } from './tracking/tickets.ts';
 import { mirrorOfWorkspace, type MirrorRow } from './sources/mirror.ts';
 import { setMembers, type Member } from './workspace-members.ts';
+import { archiveWorkspace } from './workspace-lifecycle.ts';
 
 /** The connector kind a Jira mirror runs. */
 export const JIRA_MIRROR = 'jira-mirror';
@@ -38,6 +39,8 @@ export interface MirrorInput {
   readonly mapping: string;
   /** The native workspace it sits under. */
   readonly sister?: string | undefined;
+  /** A copy rather than a mirror (VAN-3078): after its first full read the hub cuts it over, and with archive archives it. */
+  readonly once?: 'cut' | 'archive' | undefined;
 }
 
 /** Makes the workspace a live mirror of the project its connector reads; from now on only that connector writes it. */
@@ -58,12 +61,12 @@ export async function startMirror(ctx: AppContext, p: Principal, slug: string, i
   if (taken) throw badRequest(`${input.connector} already writes ${taken.slug}`);
   const site = config.data.url.replace(/\/$/, '');
   await ctx.db.query(
-    `insert into workspace_mirrors (workspace_id, org_id, source_id, tracker, site, project, kind_id, mapping, live, started_by) values ($1, $2, $3, 'jira', $4, $5, $6, $7, true, $8)
-     on conflict (workspace_id) do update set source_id = excluded.source_id, site = excluded.site, project = excluded.project, kind_id = excluded.kind_id, mapping = excluded.mapping`,
-    [ws.id, p.orgId, found.id, site, config.data.project, kind.id, input.mapping, p.userId.startsWith('connector:') ? null : p.userId],
+    `insert into workspace_mirrors (workspace_id, org_id, source_id, tracker, site, project, kind_id, mapping, live, started_by, once) values ($1, $2, $3, 'jira', $4, $5, $6, $7, true, $8, $9)
+     on conflict (workspace_id) do update set source_id = excluded.source_id, site = excluded.site, project = excluded.project, kind_id = excluded.kind_id, mapping = excluded.mapping, once = excluded.once`,
+    [ws.id, p.orgId, found.id, site, config.data.project, kind.id, input.mapping, p.userId.startsWith('connector:') ? null : p.userId, input.once ?? null],
   );
   if (input.sister !== undefined) await setSister(ctx, p, ws.slug, input.sister);
-  await say(ctx, p, 'workspace.mirror.start', ws, { connector: input.connector, kind: kind.prefix, project: config.data.project, site });
+  await say(ctx, p, 'workspace.mirror.start', ws, { connector: input.connector, kind: kind.prefix, project: config.data.project, site, ...(input.once ? { once: input.once } : {}) });
   ctx.log.info('workspace.mirror.start', { workspaceId: ws.id, sourceId: found.id, project: config.data.project });
   return (await mirrorOfWorkspace(ctx.db, ws.id))!;
 }
@@ -116,7 +119,7 @@ export async function mirrorsOf(ctx: AppContext, workspaceId: string): Promise<{
 }
 
 /** One act on a workspace's setup, as an agent asks for it through MCP, answered in a line or two. */
-export async function workspaceAct(ctx: AppContext, p: Principal, slug: string, a: { readonly action: 'members' | 'mirror' | 'cutover' | 'sister' | 'readOnly'; readonly members?: readonly Member[] | undefined; readonly replace?: boolean | undefined; readonly connector?: string | undefined; readonly kind?: string | undefined; readonly mapping?: string | undefined; readonly sister?: string | null | undefined; readonly on?: boolean | undefined }): Promise<string> {
+export async function workspaceAct(ctx: AppContext, p: Principal, slug: string, a: { readonly action: 'members' | 'mirror' | 'cutover' | 'sister' | 'readOnly' | 'archive'; readonly members?: readonly Member[] | undefined; readonly replace?: boolean | undefined; readonly connector?: string | undefined; readonly kind?: string | undefined; readonly mapping?: string | undefined; readonly sister?: string | null | undefined; readonly on?: boolean | undefined; readonly once?: 'cut' | 'archive' | undefined }): Promise<string> {
   switch (a.action) {
     case 'members': {
       if (!a.members?.length) throw badRequest('members lists who, each { who: email or team:<slug>, role: viewer|author }');
@@ -125,8 +128,10 @@ export async function workspaceAct(ctx: AppContext, p: Principal, slug: string, 
     }
     case 'mirror': {
       if (!a.connector || !a.kind || !a.mapping) throw badRequest('mirror needs connector, kind, and mapping');
-      const m = await startMirror(ctx, p, slug, { connector: a.connector, kind: a.kind, mapping: a.mapping, ...(a.sister ? { sister: a.sister } : {}) });
-      return `${slug} is a live mirror of Jira project ${m.project} (${m.site}); only its connector writes it until you cut it over`;
+      const m = await startMirror(ctx, p, slug, { connector: a.connector, kind: a.kind, mapping: a.mapping, ...(a.sister ? { sister: a.sister } : {}), ...(a.once ? { once: a.once } : {}) });
+      return m.once
+        ? `${slug} copies Jira project ${m.project} (${m.site}) once: after its connector's first full read the hub cuts it over${m.once === 'archive' ? ' and archives it' : ''}`
+        : `${slug} is a live mirror of Jira project ${m.project} (${m.site}); only its connector writes it until you cut it over`;
     }
     case 'cutover': {
       const { mirror, items } = await cutMirror(ctx, p, slug);
@@ -140,6 +145,9 @@ export async function workspaceAct(ctx: AppContext, p: Principal, slug: string, 
       if (a.on === undefined) throw badRequest('on is true or false');
       await setReadOnly(ctx, p, slug, a.on);
       return `${slug} is ${a.on ? 'read-only' : 'open to writes'}`;
+    case 'archive':
+      await archiveWorkspace(ctx, p, `user:${p.userId}`, slug);
+      return `${slug} is archived: kept whole and read-only, and nobody sees it anywhere until an org admin restores it from the admin console`;
   }
 }
 

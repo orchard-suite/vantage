@@ -14,6 +14,7 @@ import { claim, enqueue, fail, finish, JobLog, JOBS_CHANNEL, reclaimExpired, rel
 import { runRender } from './render.ts';
 import { dropFiles, runGc, runPurge } from './gc.ts';
 import { runIngestJob } from './ingest-run.ts';
+import { finishCopy } from '../sources/mirror-once.ts';
 import { runOverlay } from './overlay.ts';
 import { runRedraw, runReleaseRedraw, startReleaseRedraw } from './release-redraw.ts';
 import { runPublicationJob } from './publication-run.ts';
@@ -59,6 +60,7 @@ export function createWorker(ctx: AppContext): Worker {
     if (job.kind === 'gc') return runGc(ctx, job.org_id, jlog);
     if (job.kind === 'purge') return runPurge(ctx, job.org_id, jlog);
     if (job.kind === 'ingest') return runIngestJob(ctx, job, jlog);
+    if (job.kind === 'mirror-once') return finishCopy(ctx, job.payload, jlog);
     if (job.kind === 'overlay') return runOverlay(ctx, job, jlog);
     if (job.kind === 'redraw') return runRedraw(ctx, job, jlog);
     if (job.kind === 'release-redraw') return runReleaseRedraw(ctx, job, jlog);

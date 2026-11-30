@@ -63,7 +63,8 @@ export const jiraMirrorConnector: Connector<JiraMirrorConfig> = {
     const tickets = await withFiles(ctx, await readJiraTickets(ctx, since !== undefined ? { sinceMinutes: since } : {}));
     ctx.kept?.set(SINCE, began.toISOString());
     ctx.log.info('jira mirror read', { project: ctx.config.project, tickets: tickets.length, full: since === undefined });
-    const batch: Batch = { source: 'jira-mirror', observed: began.toISOString(), partial: true, entities: [], relations: [], tickets };
+    // A first read is every ticket the project has; a copy finishes once the hub has written them all (VAN-3078).
+    const batch: Batch = { source: 'jira-mirror', observed: began.toISOString(), partial: true, entities: [], relations: [], tickets, ...(since === undefined ? { complete: true } : {}) };
     yield batch;
   },
 };
