@@ -11,6 +11,7 @@ import { audit } from './audit.ts';
 import { badRequest, forbidden, notFound } from './http.ts';
 import { rebuildNow } from './standards/publish.ts';
 import { workspaceStatus } from './in-service.ts';
+import type { Db } from './db/db.ts';
 
 export interface Lifecycle {
   readonly id: string;
@@ -25,6 +26,7 @@ export async function archiveWorkspace(ctx: AppContext, p: Principal, by: string
   const ws = await requireWorkspace(ctx.db, p, slug, 'viewer');
   if (!isWorkspaceOwner(p, ws)) throw forbidden('only the workspace owner and org admins archive a workspace');
   if (ws.kind === 'personal') throw badRequest('a personal space is never archived; it stays with its person');
+  if (ws.mirror_live) throw badRequest(`${ws.slug} is a live mirror; cut it over first, then archive it`);
   await ctx.db.query('update workspaces set disabled_at = now(), purge_after = null where id = $1', [ws.id]);
   await rebuildNow(ctx, p.orgId, by);
   await audit(ctx.db, ctx.log, { orgId: p.orgId, who: by, what: 'workspace.archive', surface: p.surface, target: `workspace:${ws.id}` });
@@ -56,4 +58,35 @@ export async function deleteWorkspace(ctx: AppContext, p: Principal, by: string,
   await audit(ctx.db, ctx.log, { orgId: p.orgId, who: by, what: 'workspace.disable', surface: p.surface, target: `workspace:${ws.id}`, details: { purgeAfter: purgeAfter.toISOString() } });
   ctx.log.info('admin.workspace.disabled', { workspaceId: ws.id, purgeAfter: purgeAfter.toISOString() });
   return { ...lifecycleOf(ws, { disabled_at: new Date(), purge_after: purgeAfter }), purgeAfter };
+}
+
+/**
+ * Deletes a workspace's tracked work inside a purge's transaction, children
+ * first, so the workspace row can go (VAN-3077): its items with their
+ * events, bodies, and files, its kinds and their apps, and the style
+ * editions drawn from its versions. An item elsewhere that named one of its
+ * items as parent keeps itself and loses the parent. Answers the blob keys
+ * its files used; the caller releases those no other row names once the
+ * transaction commits.
+ */
+export async function dropTrackedWork(tx: Db, workspaceId: string): Promise<string[]> {
+  const files = await tx.query<{ blob_key: string }>('select f.blob_key from item_files f join items i on i.id = f.item_id where i.workspace_id = $1', [workspaceId]);
+  const mine = 'select id from items where workspace_id = $1';
+  await tx.query(`update items set parent_id = null where parent_id in (${mine}) and workspace_id <> $1`, [workspaceId]);
+  for (const table of ['item_events', 'item_bodies', 'item_files']) await tx.query(`delete from ${table} where item_id in (${mine})`, [workspaceId]);
+  await tx.query('update items set parent_id = null where workspace_id = $1', [workspaceId]);
+  await tx.query('delete from items where workspace_id = $1', [workspaceId]);
+  await tx.query('delete from item_apps where workspace_id = $1', [workspaceId]);
+  await tx.query('delete from item_kinds where workspace_id = $1', [workspaceId]);
+  await tx.query('delete from style_editions where version_id in (select v.id from versions v join documents d on d.id = v.document_id where d.workspace_id = $1)', [workspaceId]);
+  return [...new Set(files.map((f) => f.blob_key))];
+}
+
+/** Deletes the blobs of files no item names any more: a file a connector dropped may be named by items in several workspaces. */
+export async function releaseItemFiles(ctx: AppContext, keys: readonly string[]): Promise<number> {
+  if (!keys.length) return 0;
+  const held = new Set((await ctx.db.query<{ blob_key: string }>('select distinct blob_key from item_files where blob_key = any($1::text[])', [[...keys]])).map((r) => r.blob_key));
+  const gone = keys.filter((k) => !held.has(k));
+  for (const k of gone) await ctx.blob.delete(k);
+  return gone.length;
 }

@@ -45,6 +45,8 @@ export interface MirrorRow {
   readonly cut_by: string | null;
   readonly cut_at: Date | null;
   readonly unmapped: Unmapped;
+  /** A copy (VAN-3078): what follows its first full read, cut over or cut over and archived; null for a mirror that stays live. */
+  readonly once: 'cut' | 'archive' | null;
 }
 
 export const mirrorOfWorkspace = (db: Db, workspaceId: string): Promise<MirrorRow | undefined> => maybe<MirrorRow>(db, 'select * from workspace_mirrors where workspace_id = $1', [workspaceId]);
@@ -180,15 +182,15 @@ async function filesFor(r: Run, t: Ticket, itemId: string): Promise<{ events: Ev
   const rows = [];
   for (const a of t.attachments) {
     if (!a.sha256 || held.has(a.id)) continue;
-    const bytes = await r.ctx.blob.get(connectorFileKey(r.m.org_id, r.source.id, a.sha256));
-    if (!bytes) continue;
+    // The item names the file where the connector dropped it: content addressed and never rewritten, so it is stored once.
+    const key = connectorFileKey(r.m.org_id, r.source.id, a.sha256);
+    const size = await r.ctx.blob.size(key);
+    if (size === undefined) continue;
     const id = randomId();
-    const key = `items/${r.m.org_id}/${itemId}/${id}`;
     const name = a.name.replace(/[^\w.\- ]+/g, '_').slice(0, 120) || a.id;
     const type = a.contentType ?? 'application/octet-stream';
-    await r.ctx.blob.put(key, bytes, type);
-    rows.push({ id, name, type, size: bytes.length, key, ref: a.id });
-    events.push({ type: 'attached', fileId: id, name, size: bytes.length, contentType: type });
+    rows.push({ id, name, type, size, key, ref: a.id });
+    events.push({ type: 'attached', fileId: id, name, size, contentType: type });
   }
   return { events, rows };
 }

@@ -43,6 +43,17 @@ export class Person {
     return (text ? JSON.parse(text) : {}) as T;
   }
 
+  /** Sends a file's bytes as the request body, the way an item's file door takes it. */
+  async upload(path: string, bytes: Uint8Array<ArrayBuffer>, contentType: string, key: string): Promise<void> {
+    const res = await fetch(`${this.hub}/api/v1${path}`, {
+      method: 'POST',
+      headers: { 'x-forwarded-user': this.email, 'x-forwarded-email': this.email, origin: this.hub, 'content-type': contentType, 'idempotency-key': key },
+      body: bytes,
+    });
+    const text = await res.text();
+    if (!res.ok) throw new Error(`${res.status} ${text.slice(0, 200)}`);
+  }
+
   /** Sends writes a hundred at a time; answers each one's result in order. */
   async batch(actions: readonly Record<string, unknown>[]): Promise<{ status: string; key?: string; line: string }[]> {
     const out: { status: string; key?: string; line: string }[] = [];

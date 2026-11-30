@@ -1,5 +1,5 @@
 /** Blob store on a local directory; the home deployment and development. */
-import { mkdir, readFile, readdir, rename, rm, writeFile, access } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rename, rm, stat, writeFile, access } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { dirname, join, relative } from 'node:path';
 import { assertKey, type BlobStore } from './blob.ts';
@@ -24,6 +24,37 @@ export function fsBlobStore(root: string, log: Logger): BlobStore {
         await rename(tmp, p);
       } catch (err) {
         await rm(tmp, { force: true });
+        throw err;
+      }
+    },
+    putStream: async (key, body) => {
+      const p = pathOf(key);
+      await mkdir(dirname(p), { recursive: true });
+      const tmp = `${p}.${randomUUID()}.tmp`;
+      try {
+        const n = await Bun.write(tmp, new Response(body));
+        await rename(tmp, p);
+        return n;
+      } catch (err) {
+        await rm(tmp, { force: true });
+        throw err;
+      }
+    },
+    size: async (key) => {
+      try {
+        return (await stat(pathOf(key))).size;
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+        throw err;
+      }
+    },
+    getStream: async (key) => {
+      const p = pathOf(key);
+      try {
+        const { size } = await stat(p);
+        return { body: Bun.file(p).stream(), size };
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
         throw err;
       }
     },

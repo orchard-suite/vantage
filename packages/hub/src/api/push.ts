@@ -26,6 +26,8 @@ import { enqueue, jobById } from '../worker/jobs.ts';
 import { pushKey } from '../worker/ingest-run.ts';
 import { randomId } from '../crypto.ts';
 import { servedConfig } from '../scopes/catalog.ts';
+import { capped, TooLarge } from '../blob/blob.ts';
+import { FILE_MAX } from '../tracking/write.ts';
 
 export const PUSH_LIMIT = { requests: 60, windowMs: 60_000 };
 export const PUSH_MAX_BYTES = 20_000_000;
@@ -37,8 +39,6 @@ export const keptKey = (orgId: string, sourceId: string): string => `kept/${orgI
 /** Where a file a connector run sent lives, by its SHA-256 (VAN-3076), until the hub keeps it on an item. */
 export const connectorFileKey = (orgId: string, sourceId: string, sha: string): string => `connector-files/${orgId}/${sourceId}/${sha}`;
 
-/** The largest file a run may send: the largest file an item keeps. */
-export const CONNECTOR_FILE_MAX = 25 * 1024 * 1024;
 
 /** What a connector's client sees of its connector: enough to run it, nothing about its workspace's people or diagrams. */
 async function settingsJson(ctx: AppContext, s: SourceRow, blocked: string | undefined): Promise<Record<string, unknown>> {
@@ -143,12 +143,19 @@ export function pushRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     const { source } = await mine(c);
     const sha = c.req.param('sha');
     if (!/^[0-9a-f]{64}$/.test(sha)) throw badRequest('a file is named by its SHA-256 in lower-case hex');
-    if (Number(c.req.header('content-length') ?? '0') > CONNECTOR_FILE_MAX) throw new HttpError(413, `a file is at most ${CONNECTOR_FILE_MAX} bytes`);
-    const bytes = new Uint8Array(await c.req.arrayBuffer());
-    if (bytes.length > CONNECTOR_FILE_MAX) throw new HttpError(413, `a file is at most ${CONNECTOR_FILE_MAX} bytes`);
-    if (createHash('sha256').update(bytes).digest('hex') !== sha) throw badRequest('the bytes do not hash to the SHA-256 the path names');
-    await ctx.blob.put(connectorFileKey(source.org_id, source.id, sha), bytes, c.req.header('content-type') ?? 'application/octet-stream');
-    ctx.log.info('connector.file.stored', { connectorId: source.id, sha, bytes: bytes.length });
+    // The largest file a run may send is the largest an item keeps; it streams to the store, hashed on the way.
+    if (Number(c.req.header('content-length') ?? '0') > FILE_MAX) throw new HttpError(413, `a file is at most ${FILE_MAX} bytes`);
+    const key = connectorFileKey(source.org_id, source.id, sha);
+    const hash = createHash('sha256');
+    const hashed = (c.req.raw.body ?? new Blob([]).stream()).pipeThrough(new TransformStream<Uint8Array, Uint8Array>({ transform(chunk, out) { hash.update(chunk); out.enqueue(chunk); } }));
+    const size = await ctx.blob.putStream(key, capped(hashed, FILE_MAX), c.req.header('content-type') ?? 'application/octet-stream').catch((err: unknown) => {
+      throw err instanceof TooLarge ? new HttpError(413, `a file is at most ${FILE_MAX} bytes`) : err;
+    });
+    if (hash.digest('hex') !== sha) {
+      await ctx.blob.delete(key);
+      throw badRequest('the bytes do not hash to the SHA-256 the path names');
+    }
+    ctx.log.info('connector.file.stored', { connectorId: source.id, sha, bytes: size });
     return c.body(null, 204);
   });
 

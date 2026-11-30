@@ -76,8 +76,9 @@ export async function erase(ctx: AppContext, p: Principal, ref: string, reason: 
     await append(tx, { orgId: p.orgId, itemId: f.item.id, before, data: { type: 'erased', reason: reason.trim().slice(0, 500) }, actor: actorOf(p), key, answer: `erased ${before.key}`, named: (x) => namedBy(f.kind.definition, x, members) });
     return { status: 'done' as const, line: `erased ${before.key}`, key: before.key };
   });
-  // The files go once the events no longer name them.
-  for (const file of files) await ctx.blob.delete(file.blob_key).catch(() => undefined);
+  // The files go once the events no longer name them, unless another item names the same stored file (a tracker's dropped file).
+  const shared = new Set((await ctx.db.query<{ blob_key: string }>('select distinct blob_key from item_files where item_id <> $1 and blob_key = any($2::text[])', [f.item.id, files.map((x) => x.blob_key)])).map((r) => r.blob_key));
+  for (const file of files) if (!shared.has(file.blob_key)) await ctx.blob.delete(file.blob_key).catch(() => undefined);
   return out;
 }
 

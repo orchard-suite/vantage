@@ -5,6 +5,8 @@ import { addDays, newlyDue } from './tracking/due.ts';
 import { dayOf } from './day.ts';
 import { searchDocuments } from './search.ts';
 import { queue } from './tracking/queue.ts';
+import { runPurge } from './worker/gc.ts';
+import { JobLog } from './worker/jobs.ts';
 
 const KIND = `title: Closed work
 kind:
@@ -112,5 +114,27 @@ describe('archived workspaces (VAN-3077)', () => {
     const deleted = await t.json(`/api/v1/admin/workspaces/${ws.slug}/disable`, { method: 'POST', headers: admin.headers });
     expect(deleted.body['status']).toBe('deleting');
     expect(typeof deleted.body['purgeAfter']).toBe('string');
+  });
+});
+
+describe('purging a deleted workspace (VAN-3077)', () => {
+  test('a deleted workspace with tracked work and files purges, and its files leave the store', async () => {
+    const t = await testApp();
+    const admin = await t.bearer('admin', { admin: true });
+    const owner = await t.bearer('owner', { admin: false });
+    const ws = (await t.json('/api/v1/workspaces', { method: 'POST', headers: owner.headers, body: JSON.stringify({ name: 'Gone' }) })).body as { slug: string; id: string };
+    const hub = await agent(t, owner.headers);
+    await hub.call('vantage_write', { writes: [{ address: `${ws.slug}/closed-work`, text: KIND }] });
+    await hub.call('vantage_write', { writes: [{ address: 'CW', text: '---\ntitle: With a file\n---\n' }] });
+    const sent = await t.app.request('/api/v1/items/CW-1/files?name=a.txt', { method: 'POST', headers: { ...owner.headers, 'content-type': 'text/plain', 'idempotency-key': 'f1' }, body: 'bytes' });
+    expect(sent.status).toBe(200);
+    const [file] = await t.ctx.db.query<{ blob_key: string }>('select blob_key from item_files');
+    await t.json(`/api/v1/admin/workspaces/${ws.slug}/disable`, { method: 'POST', headers: admin.headers });
+    await t.ctx.db.query('update workspaces set purge_after = now() - interval \'1 day\' where id = $1', [ws.id]);
+    const out = await runPurge(t.ctx, 'default', new JobLog());
+    expect(out.purged).toBe(1);
+    expect((await t.ctx.db.query('select 1 as x from workspaces where id = $1', [ws.id])).length).toBe(0);
+    expect((await t.ctx.db.query('select 1 as x from items')).length).toBe(0);
+    expect(await t.ctx.blob.get(file!.blob_key)).toBeUndefined();
   });
 });

@@ -56,8 +56,8 @@ export interface ConnectorContext<C = unknown> {
  * SHA-256, and a batch names it by that hash, so no batch carries bytes.
  */
 export interface FileDrop {
-  /** Sends the bytes when the hub lacks them; answers their SHA-256 in hex. */
-  put(bytes: Uint8Array, contentType: string): Promise<string>;
+  /** Sends a file when the hub lacks it, streamed and never held whole; answers its SHA-256 in hex. */
+  put(body: ReadableStream<Uint8Array>, contentType: string): Promise<string>;
 }
 
 export interface Connector<C = unknown> {

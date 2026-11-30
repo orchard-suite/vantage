@@ -46,8 +46,8 @@ async function seeded() {
       if (r.status !== 200) throw new Error(JSON.stringify(r.body));
       return r.body;
     },
-    attach: async (item, name, contentType, bytes, key) => {
-      const res = await t.app.request(`/api/v1/items/${item}/files?name=${name}`, { method: 'POST', headers: { ...me.headers, 'content-type': contentType, 'idempotency-key': key }, body: Buffer.from(bytes) });
+    attach: async (item, name, contentType, body, key) => {
+      const res = await t.app.request(`/api/v1/items/${item}/files?name=${name}`, { method: 'POST', headers: { ...me.headers, 'content-type': contentType, 'idempotency-key': key }, body, duplex: 'half' } as RequestInit);
       expect(res.status).toBeLessThan(300);
     },
   };

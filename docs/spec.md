@@ -1237,7 +1237,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   mirror, or one its owner made read-only, takes no change to its content
   from any person or agent; only the mirror's connector writes it. A mirror
   nests under its sister workspace, and its owner cuts it over in one
-  switch, keeping every item's provenance (VAN-3076).
+  switch, keeping every item's provenance (VAN-3076). A copy is a mirror
+  run once: after its first full read the hub cuts it over and, when asked,
+  archives it; an archived Jira project is read issue by issue by key
+  (VAN-3078). A file on an item streams in and out up to 2 GB, a tracker's
+  own ceiling, and lives in the blob store; a file a connector dropped is
+  stored once, however many items name it.
 - **Events.** Every change to an item is one appended event; a
   current-state table is written in the same transaction and can be
   rebuilt from the events. History, the change feed, and the audit trail

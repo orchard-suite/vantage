@@ -77,6 +77,9 @@ export const BatchRelationSchema = z
   .strict();
 
 /** The most characters of one file's change a batch carries; the rest is cut with a marker. */
+/** The most tickets one push carries, whatever their bytes. */
+export const TICKETS_MAX = 5_000;
+
 export const PATCH_MAX = 4_000;
 
 /** An item's key as a commit names it, in any form, such as SW-12 (VAN-3059). */
@@ -182,7 +185,8 @@ export const BatchSchema = z
     items: z.array(BatchItemSchema).optional().describe('Open items that point at entities by key or by fact, for sources that track work rather than things'),
     changes: z.array(ChangesSchema).optional().describe('Recent history of repositories, for sources that read code; the hub keeps the latest per repository'),
     deployments: z.array(DeploymentSchema).max(2000).optional().describe('Deployments a catalog recorded, for a source that reads one (VAN-3059); the hub keeps them per source'),
-    tickets: z.array(TicketSchema).max(5000).optional().describe("A tracker mirror's tickets (VAN-3076): every one on its first read, then those the tracker changed; the hub writes each into the mirror's workspace"),
+    tickets: z.array(TicketSchema).max(TICKETS_MAX).optional().describe("A tracker mirror's tickets (VAN-3076): every one on its first read, then those the tracker changed; the hub writes each into the mirror's workspace"),
+    complete: z.boolean().optional().describe("A tracker mirror read every ticket of its project in this run (VAN-3078); said on the run's last push, so a copy finishes once every push before it is written"),
   })
   .strict();
 
@@ -266,7 +270,7 @@ const bytesOf = (v: unknown): number => Buffer.byteLength(JSON.stringify(v));
  * full read, so what the run did not see is still marked missing.
  */
 export function splitBatch(batch: Batch, max: number = PUSH_SLICE_BYTES): Batch[] {
-  if ((!batch.changes?.length && !batch.tickets?.length) || bytesOf(batch) <= max) return [batch];
+  if ((!batch.changes?.length && !batch.tickets?.length) || (bytesOf(batch) <= max && (batch.tickets?.length ?? 0) <= TICKETS_MAX)) return [batch];
   const { changes, tickets, ...rest } = batch;
   const empty: Batch = { source: batch.source, observed: batch.observed, partial: true, entities: [], relations: [] };
   const out = [...packed(empty, 'changes', changes ?? [], max), ...packed(empty, 'tickets', tickets ?? [], max)];
@@ -280,9 +284,11 @@ function packed<K extends 'changes' | 'tickets'>(empty: Batch, key: K, parts: No
   const out: Batch[] = [];
   let pack: unknown[] = [];
   let size = base;
+  // A slice of tickets is also held to the count a push takes, however small each one is.
+  const most = key === 'tickets' ? TICKETS_MAX : Infinity;
   for (const c of parts) {
     const s = bytesOf(c) + 1;
-    if (pack.length && size + s > max) {
+    if (pack.length && (size + s > max || pack.length >= most)) {
       out.push({ ...empty, [key]: pack });
       pack = [];
       size = base;

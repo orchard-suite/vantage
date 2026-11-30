@@ -203,6 +203,6 @@ export const youtrackReader: TrackerReader<YoutrackSource> = {
   async download(ctx, a: TicketAttachment) {
     const res = await ctx.fetch(a.url, { headers: await headers(ctx), signal: ctx.signal });
     if (!res.ok) throw new HttpError(res.status, a.url, await res.text());
-    return new Uint8Array(await res.arrayBuffer());
+    return res.body ?? new Blob([]).stream();
   },
 };

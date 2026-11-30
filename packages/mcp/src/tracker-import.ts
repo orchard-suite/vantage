@@ -21,7 +21,7 @@ export interface ImportHub {
   /** PUT /items/import with a JSON body; answers the parsed JSON. */
   importBatch(body: Record<string, unknown>): Promise<unknown>;
   /** POST /items/<item>/files with the bytes. */
-  attach(item: string, name: string, contentType: string, bytes: Uint8Array, key: string): Promise<void>;
+  attach(item: string, name: string, contentType: string, body: ReadableStream<Uint8Array>, key: string): Promise<void>;
 }
 
 export interface TrackerImportArgs {

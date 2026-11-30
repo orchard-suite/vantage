@@ -11,6 +11,7 @@ import { connectPostgres } from './db/postgres.ts';
 import { databasePassword } from './db/auth.ts';
 import { migrate } from './db/migrate.ts';
 import { loadDump, recordRestore, type Loaded } from './restore/restore.ts';
+import { FILE_MAX } from './tracking/write.ts';
 import { refreshBindSources } from './documents/save.ts';
 import { relayKinds } from './tracking/register.ts';
 import { backfillCitations } from './decisions/citations.ts';
@@ -167,7 +168,8 @@ export async function main(argv: string[]): Promise<number> {
         await worker.start();
         stops.push(() => worker.stop());
       }
-      const server = Bun.serve({ port: config.PORT, fetch: app.fetch, idleTimeout: 0 });
+      // A request body may be as large as the largest file an item takes, streamed (FILE_MAX).
+      const server = Bun.serve({ port: config.PORT, fetch: app.fetch, idleTimeout: 0, maxRequestBodySize: FILE_MAX + 1024 ** 2 });
       // Drain: fail readiness so new requests go elsewhere, end the live streams so their
       // clients reconnect to another pod, let requests in flight finish, then close.
       stops.push(async () => {
