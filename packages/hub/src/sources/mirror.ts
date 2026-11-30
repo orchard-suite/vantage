@@ -1,0 +1,330 @@
+/**
+ * A tracker mirror writes its workspace (VAN-3076). A batch's tickets come
+ * from the workspace's own mirror connector; each is placed by the
+ * import's mapping file (`tracking/import-map.ts`) and written as the
+ * connector's app, the one writer a live mirror's lock lets through
+ * (`tracking/write.ts`). A ticket the workspace has no item of yet becomes
+ * one, numbered as in the tracker when its key carries the kind's prefix;
+ * one it has gets a `mirrored` event with what changed, its new comments
+ * as notes, and its new attachments as files, each once, by its id in the
+ * tracker. Links are kept as the tracker said them, so a link to a ticket
+ * that arrives in a later batch is made when it arrives. A ticket deleted
+ * in the tracker is never read again and stays as it was.
+ */
+import type { Ticket, TicketPerson } from '@vantage/connectors';
+import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
+import type { Db } from '../db/db.ts';
+import { maybe } from '../db/db.ts';
+import { randomId } from '../crypto.ts';
+import { HttpError } from '../http.ts';
+import { classOf, kindById, kindByPrefix, startState, stateOf, type KindRow } from '../tracking/kinds.ts';
+import { membersOf, namedBy } from '../tracking/gate.ts';
+import { checkLabels, commit, saveBody } from '../tracking/write.ts';
+import { defaultsFor, ownerOf } from '../tracking/owner.ts';
+import { isWorked } from '../tracking/worked.ts';
+import { stateById } from '../tracking/store.ts';
+import { bodyOf } from '../tracking/import-tickets.ts';
+import { addUnmapped, mappedPerson, parseMapping, personKey, placeTicket, type Mapping, type Unmapped } from '../tracking/import-map.ts';
+import { NOTE_MAX, TITLE_MAX, type EventData, type ItemState, type LabelValue, type LinkRel, type Owner } from '../tracking/state.ts';
+import { connectorFileKey } from '../api/push.ts';
+import type { SourceRow } from './repo.ts';
+
+export interface MirrorRow {
+  readonly workspace_id: string;
+  readonly org_id: string;
+  readonly source_id: string | null;
+  readonly tracker: 'jira';
+  readonly site: string;
+  readonly project: string;
+  readonly kind_id: string;
+  readonly mapping: string;
+  readonly live: boolean;
+  readonly started_by: string | null;
+  readonly started_at: Date;
+  readonly cut_by: string | null;
+  readonly cut_at: Date | null;
+  readonly unmapped: Unmapped;
+}
+
+export const mirrorOfWorkspace = (db: Db, workspaceId: string): Promise<MirrorRow | undefined> => maybe<MirrorRow>(db, 'select * from workspace_mirrors where workspace_id = $1', [workspaceId]);
+
+/** What one batch did to the mirror's workspace. */
+export interface MirrorResult {
+  readonly created: number;
+  readonly changed: number;
+  readonly unchanged: number;
+  readonly left: number;
+  readonly notes: number;
+  readonly files: number;
+  readonly linked: number;
+  readonly unmapped: Unmapped;
+  readonly warnings: readonly string[];
+}
+
+/** The links a mirror keeps between its own items, read from the tracker's side of each ticket. */
+const MIRRORED: readonly LinkRel[] = ['part-of', 'waits-on', 'duplicates', 'relates'];
+
+/** The tracker's own words for where the mirror reads, as an item's body says it came from. */
+export const mirrorFrom = (m: Pick<MirrorRow, 'tracker' | 'site' | 'project'>): string => `${m.tracker === 'jira' ? 'Jira' : m.tracker} ${m.site} project ${m.project}`;
+
+/** The connector's app, writing its own workspace: the one writer a live mirror takes. */
+function writerOf(source: SourceRow, m: MirrorRow): Principal {
+  return { userId: m.started_by ?? `connector:${source.id}`, orgId: source.org_id, subject: `connector:${source.id}`, admin: false, teamIds: [], surface: 'worker', via: 'none', mirror: { sourceId: source.id, workspaceId: m.workspace_id } };
+}
+
+interface Run {
+  readonly ctx: AppContext;
+  readonly p: Principal;
+  readonly m: MirrorRow;
+  readonly mapping: Mapping;
+  readonly home: KindRow;
+  readonly kinds: Map<string, KindRow | undefined>;
+  readonly owners: Map<string, Owner | undefined>;
+  readonly u: Unmapped;
+  readonly source: SourceRow;
+}
+
+async function kindFor(r: Run, prefix: string): Promise<KindRow | undefined> {
+  if (!r.kinds.has(prefix)) {
+    const k = await kindByPrefix(r.ctx.db, r.m.org_id, prefix);
+    // A mirror writes only its own workspace: a kind elsewhere is a value the mapping must place again.
+    r.kinds.set(prefix, k && k.workspace_id === r.m.workspace_id ? k : undefined);
+    if (!r.kinds.get(prefix)) addUnmapped(r.u, 'kinds', `${prefix} (not a kind of this workspace)`);
+  }
+  return r.kinds.get(prefix);
+}
+
+async function personFor(r: Run, who: TicketPerson | undefined): Promise<Owner | undefined> {
+  if (!who || who.system) return undefined;
+  const name = mappedPerson(r.mapping, who);
+  if (name === null) return undefined;
+  if (name === undefined) {
+    addUnmapped(r.u, 'people', personKey(who));
+    return undefined;
+  }
+  if (!r.owners.has(name)) r.owners.set(name, await ownerOf(r.ctx.db, r.p, name).catch((err: unknown) => (err instanceof HttpError && err.status === 404 ? undefined : Promise.reject(err))));
+  const found = r.owners.get(name);
+  if (!found) addUnmapped(r.u, 'people', name !== who.email ? `${personKey(who)} → ${name}` : personKey(who));
+  return found;
+}
+
+/** What a ticket says the item is, checked against its kind; undefined when the mapping leaves the ticket out. */
+interface Wanted {
+  readonly kind: KindRow;
+  readonly title: string;
+  readonly state: string | undefined;
+  readonly labels: Record<string, LabelValue>;
+  readonly owner: Owner | null;
+  readonly holders: readonly string[];
+  readonly body: string;
+  readonly comments: readonly { readonly ref: string; readonly by: string | null; readonly name: string; readonly at: string; readonly text: string }[];
+}
+
+async function wanted(r: Run, t: Ticket): Promise<Wanted | undefined> {
+  const placed = placeTicket(r.mapping, t, r.home.prefix, r.u);
+  if (placed.state === null) return undefined;
+  const kind = await kindFor(r, placed.kind);
+  if (!kind) return undefined;
+  const def = kind.definition;
+  let state = placed.state;
+  if (state !== undefined && !stateOf(def, state)) {
+    addUnmapped(r.u, `state ${kind.prefix}`, `${placed.from} → ${state} (no such state)`);
+    state = undefined;
+  } else if (state !== undefined && isWorked(def) && classOf(def, state) === 'done') {
+    addUnmapped(r.u, `state ${kind.prefix}`, `${placed.from} → ${state} (a ${kind.prefix} item is done only by its proof)`);
+    state = undefined;
+  }
+  const labels: Record<string, LabelValue> = {};
+  for (const [name, value] of Object.entries(placed.labels)) {
+    try {
+      for (const [k, v] of Object.entries(checkLabels(def, { [name]: value }))) if (v !== null) labels[k] = v;
+    } catch {
+      addUnmapped(r.u, `${kind.prefix} label ${name}`, String(value));
+    }
+  }
+  const owner = (await personFor(r, placed.owner)) ?? (r.mapping.defaults.owner !== undefined ? await personFor(r, { email: r.mapping.defaults.owner }) : undefined) ?? null;
+  const holders: string[] = [];
+  for (const h of placed.holders) {
+    const o = await personFor(r, h);
+    if (o?.kind === 'user') holders.push(o.id);
+  }
+  const comments = [];
+  for (const c of t.comments) {
+    const by = c.author ? await personFor(r, c.author) : undefined;
+    const text = c.text.length > NOTE_MAX ? `${c.text.slice(0, NOTE_MAX - 80)}\n\n(cut here; the whole comment is on ${t.url})` : c.text;
+    comments.push({ ref: c.id, by: by?.kind === 'user' ? by.id : null, name: c.author?.name ?? (c.author ? personKey(c.author) : 'someone'), at: c.at, text });
+  }
+  return { kind, title: (t.title.trim() || t.key).slice(0, TITLE_MAX), state, labels, owner, holders, body: bodyOf(t, mirrorFrom(r.m)), comments };
+}
+
+const sameLabels = (a: Readonly<Record<string, LabelValue>>, b: Readonly<Record<string, LabelValue>>): boolean => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
+const sameOwner = (a: Owner | null, b: Owner | null): boolean => a?.kind === b?.kind && a?.id === b?.id;
+
+/** The number an item takes: the ticket's own, when its key carries the kind's prefix and the number is free. */
+async function numberFor(tx: Db, kind: KindRow, key: string): Promise<number> {
+  const m = new RegExp(`^${kind.prefix}-(\\d+)$`).exec(key);
+  const own = m ? Number(m[1]) : undefined;
+  if (own !== undefined && !(await maybe(tx, 'select 1 as x from items where kind_id = $1 and number = $2', [kind.id, own]))) {
+    await tx.query('update item_kinds set next_number = greatest(next_number, $2) where id = $1', [kind.id, own + 1]);
+    return own;
+  }
+  const n = await tx.query<{ number: number }>('update item_kinds set next_number = next_number + 1 where id = $1 returning next_number - 1 as number', [kind.id]);
+  return Number(n[0]!.number);
+}
+
+/** Stores the bytes of each attachment the item does not have yet and the connector already sent; answers the events that name them. */
+async function filesFor(r: Run, t: Ticket, itemId: string): Promise<{ events: EventData[]; rows: { id: string; name: string; type: string; size: number; key: string; ref: string }[] }> {
+  const held = new Set((await r.ctx.db.query<{ ref: string }>('select ref from item_files where item_id = $1 and ref is not null', [itemId])).map((x) => x.ref));
+  const events: EventData[] = [];
+  const rows = [];
+  for (const a of t.attachments) {
+    if (!a.sha256 || held.has(a.id)) continue;
+    const bytes = await r.ctx.blob.get(connectorFileKey(r.m.org_id, r.source.id, a.sha256));
+    if (!bytes) continue;
+    const id = randomId();
+    const key = `items/${r.m.org_id}/${itemId}/${id}`;
+    const name = a.name.replace(/[^\w.\- ]+/g, '_').slice(0, 120) || a.id;
+    const type = a.contentType ?? 'application/octet-stream';
+    await r.ctx.blob.put(key, bytes, type);
+    rows.push({ id, name, type, size: bytes.length, key, ref: a.id });
+    events.push({ type: 'attached', fileId: id, name, size: bytes.length, contentType: type });
+  }
+  return { events, rows };
+}
+
+/** Writes one ticket: a new item, or the changes to the one it has. */
+async function writeTicket(r: Run, t: Ticket, w: Wanted, itemId: string | undefined, out: { created: number; changed: number; unchanged: number; notes: number; files: number }): Promise<void> {
+  const def = w.kind.definition;
+  const members = await membersOf(r.ctx.db, r.m.org_id, def);
+  const named = (s: ItemState): ReturnType<typeof namedBy> => namedBy(def, s, members);
+  const id = itemId ?? randomId();
+  const files = await filesFor(r, t, id);
+  const said = itemId ? new Set((await r.ctx.db.query<{ ref: string | null }>("select data -> 'said' ->> 'ref' as ref from item_events where item_id = $1 and type = 'noted'", [id])).map((x) => x.ref)) : new Set<string | null>();
+  const notes = w.comments.filter((c) => !said.has(c.ref));
+  await commit({ ctx: r.ctx, p: r.p, key: undefined, quiet: true }, itemId, async (tx, before) => {
+    for (const f of files.rows) await tx.query('insert into item_files (id, item_id, name, content_type, size, blob_key, ref) values ($1, $2, $3, $4, $5, $6, $7)', [f.id, id, f.name, f.type, f.size, f.key, f.ref]);
+    const after: { id: string; data: EventData }[] = [
+      ...notes.map((s) => ({ id, data: { type: 'noted' as const, text: s.text, said: { by: s.by, name: s.name, at: s.at, ref: s.ref } } })),
+      ...files.events.map((data) => ({ id, data })),
+    ];
+    if (!before) {
+      const state = w.state ?? startState(def).id;
+      const number = await numberFor(tx, w.kind, t.key);
+      const key = `${w.kind.prefix}-${number}`;
+      const at = await defaultsFor(tx, r.m.org_id, r.m.workspace_id, null);
+      const bodyId = def.owner ? null : await saveBody(tx, id, w.body);
+      const created: EventData = { type: 'created', key, number, kindId: w.kind.id, workspaceId: r.m.workspace_id, ref: t.key, title: w.title, state, class: classOf(def, state)!, askerId: null, labels: w.labels, revision: null, bodyId, owner: w.owner ?? at.steward, scope: at.scope, imported: { ticket: t.key, url: t.url, opened: t.created, tracker: r.m.tracker, ...(t.resolved ? { closed: t.resolved } : {}) } };
+      out.created++;
+      return { events: [{ id, data: created }, ...w.holders.map((userId) => ({ id, data: { type: 'held' as const, userId } })), ...after], line: `mirrored ${key} from ${t.key}`, key, named };
+    }
+    const body = before.bodyId ? (await maybe<{ text: string }>(tx, 'select text from item_bodies where id = $1', [before.bodyId]))?.text : undefined;
+    const change = {
+      ...(w.title !== before.title ? { title: w.title } : {}),
+      ...(w.state !== undefined && w.state !== before.state ? { state: w.state, class: classOf(def, w.state)! } : {}),
+      ...(!sameLabels(w.labels, before.labels) ? { labels: w.labels } : {}),
+      ...(w.owner && !sameOwner(w.owner, before.owner) ? { owner: w.owner } : {}),
+      ...(!def.owner && body !== w.body ? { bodyId: await saveBody(tx, id, w.body) } : {}),
+    };
+    const events = [...(Object.keys(change).length ? [{ id, data: { type: 'mirrored' as const, at: t.updated ?? new Date().toISOString(), ...change } }] : []), ...after];
+    if (events.length) out.changed++;
+    else out.unchanged++;
+    return { events, line: `mirrored ${before.key} from ${t.key}`, key: before.key, named };
+  });
+  out.notes += notes.length;
+  out.files += files.rows.length;
+}
+
+/** Keeps each ticket's links as the tracker last said them. */
+async function keepLinks(db: Db, workspaceId: string, tickets: readonly Ticket[]): Promise<void> {
+  for (const t of tickets) {
+    await db.query('delete from workspace_mirror_links where workspace_id = $1 and from_ref = $2', [workspaceId, t.key]);
+    for (const l of t.links) await db.query('insert into workspace_mirror_links (workspace_id, from_ref, type, to_ref) values ($1, $2, $3, $4) on conflict do nothing', [workspaceId, t.key, l.type, l.key]);
+  }
+}
+
+/**
+ * Makes the mirror's links between its own items match what the tracker
+ * says, for the tickets of this batch and every item that names one of
+ * them: a parent is `part-of` where the parent's kind takes the part, else
+ * `relates`; a block is `waits-on`; a duplicate is `duplicates`; a pair
+ * that relates is one link, from the lower key.
+ */
+async function reconcileLinks(r: Run, keys: readonly string[]): Promise<number> {
+  const ws = r.m.workspace_id;
+  const named = await r.ctx.db.query<{ from_ref: string }>('select distinct from_ref from workspace_mirror_links where workspace_id = $1 and to_ref = any($2::text[])', [ws, [...keys]]);
+  const refs = [...new Set([...keys, ...named.map((x) => x.from_ref)])];
+  const items = await r.ctx.db.query<{ id: string; ref: string }>('select id, ref from items where workspace_id = $1 and ref is not null', [ws]);
+  const byRef = new Map(items.map((i) => [i.ref, i.id]));
+  const mine = new Set(items.map((i) => i.id));
+  const rows = await r.ctx.db.query<{ from_ref: string; type: string; to_ref: string }>('select from_ref, type, to_ref from workspace_mirror_links where workspace_id = $1 and from_ref = any($2::text[])', [ws, refs]);
+  let linked = 0;
+  for (const ref of refs) {
+    const id = byRef.get(ref);
+    const s = id ? await stateById(r.ctx.db, id) : undefined;
+    if (!s) continue;
+    const kind = await kindById(r.ctx.db, s.kindId);
+    if (!kind) continue;
+    const want: { rel: LinkRel; target: string }[] = [];
+    for (const l of rows.filter((x) => x.from_ref === ref)) {
+      const target = byRef.get(l.to_ref);
+      if (!target || target === s.id) continue;
+      if (l.type === 'subtask-of') {
+        const parent = await stateById(r.ctx.db, target);
+        const pk = parent ? await kindById(r.ctx.db, parent.kindId) : undefined;
+        want.push({ rel: pk?.definition.parts.includes(kind.prefix) ? 'part-of' : 'relates', target });
+      } else if (l.type === 'depends-on') want.push({ rel: 'waits-on', target });
+      else if (l.type === 'duplicates') want.push({ rel: 'duplicates', target });
+      else if (l.type === 'relates' && ref < l.to_ref) want.push({ rel: 'relates', target });
+    }
+    const have = s.links.filter((l) => MIRRORED.includes(l.rel) && mine.has(l.target));
+    const events: EventData[] = [
+      ...have.filter((h) => !want.some((x) => x.rel === h.rel && x.target === h.target)).map((h) => ({ type: 'unlinked' as const, rel: h.rel, target: h.target })),
+      ...want.filter((x, i) => !have.some((h) => h.rel === x.rel && h.target === x.target) && want.findIndex((y) => y.rel === x.rel && y.target === x.target) === i).map((x) => ({ type: 'linked' as const, rel: x.rel, target: x.target })),
+    ];
+    // An item is part of one parent: a part-of a foreign link holds goes first.
+    const old = s.links.find((l) => l.rel === 'part-of' && !mine.has(l.target));
+    if (old && events.some((e) => e.type === 'linked' && e.rel === 'part-of')) events.unshift({ type: 'unlinked', rel: 'part-of', target: old.target });
+    if (!events.length) continue;
+    const members = await membersOf(r.ctx.db, r.m.org_id, kind.definition);
+    await commit({ ctx: r.ctx, p: r.p, key: undefined, quiet: true }, s.id, async () => ({ events: events.map((data) => ({ id: s.id, data })), line: `linked ${s.key} as its tracker does`, key: s.key, named: (x) => namedBy(kind.definition, x, members) }));
+    linked += events.filter((e) => e.type === 'linked').length;
+  }
+  return linked;
+}
+
+/** The live mirror a source writes, if it is one. */
+export const liveMirrorBySource = (db: Db, sourceId: string): Promise<MirrorRow | undefined> => maybe<MirrorRow>(db, 'select * from workspace_mirrors where source_id = $1 and live', [sourceId]);
+
+/** Writes one batch of a mirror's tickets into its workspace (VAN-3076). */
+export async function mirrorTickets(ctx: AppContext, source: SourceRow, tickets: readonly Ticket[]): Promise<MirrorResult> {
+  const empty = { created: 0, changed: 0, unchanged: 0, left: 0, notes: 0, files: 0, linked: 0, unmapped: {} };
+  const m = await liveMirrorBySource(ctx.db, source.id);
+  if (!m) return { ...empty, warnings: [`${source.slug} sent ${tickets.length} tickets, but it writes no live mirror; they were not written`] };
+  const home = await kindById(ctx.db, m.kind_id);
+  if (!home) return { ...empty, warnings: [`the mirror's kind is gone; ${tickets.length} tickets were not written`] };
+  const r: Run = { ctx, p: writerOf(source, m), m, mapping: parseMapping(m.mapping), home, kinds: new Map([[home.prefix, home]]), owners: new Map(), u: {}, source };
+  const out = { created: 0, changed: 0, unchanged: 0, left: 0, notes: 0, files: 0 };
+  const refs = tickets.flatMap((t) => [t.key, ...(t.formerKeys ?? [])]);
+  const rows = await ctx.db.query<{ id: string; ref: string }>('select id, ref from items where workspace_id = $1 and ref = any($2::text[])', [m.workspace_id, refs]);
+  const byRef = new Map(rows.map((x) => [x.ref, x.id]));
+  const warnings: string[] = [];
+  for (const t of tickets) {
+    const w = await wanted(r, t);
+    if (!w) {
+      out.left++;
+      continue;
+    }
+    const itemId = [t.key, ...(t.formerKeys ?? [])].map((k) => byRef.get(k)).find((x) => x !== undefined);
+    try {
+      await writeTicket(r, t, w, itemId, out);
+    } catch (err) {
+      warnings.push(`${t.key}: ${(err as Error).message}`);
+    }
+  }
+  await keepLinks(ctx.db, m.workspace_id, tickets);
+  const linked = await reconcileLinks(r, tickets.map((t) => t.key));
+  await ctx.db.query('update workspace_mirrors set unmapped = $2 where workspace_id = $1', [m.workspace_id, JSON.stringify(r.u)]);
+  ctx.log.info('mirror.written', { workspaceId: m.workspace_id, sourceId: source.id, tickets: tickets.length, ...out, linked, unmapped: Object.keys(r.u).length, failed: warnings.length });
+  return { ...out, linked, unmapped: r.u, warnings };
+}

@@ -50,7 +50,7 @@ export const TicketSchema = z
     fields: z.record(z.string(), TicketValueSchema),
     links: z.array(z.object({ type: z.enum(TICKET_LINKS), key: z.string().min(1) }).strict()),
     comments: z.array(z.object({ id: z.string(), author: TicketPersonSchema.optional(), at: z.string(), text: z.string() }).strict()),
-    attachments: z.array(z.object({ id: z.string(), name: z.string(), url: z.string(), size: z.number().optional(), contentType: z.string().optional() }).strict()),
+    attachments: z.array(z.object({ id: z.string(), name: z.string(), url: z.string(), size: z.number().optional(), contentType: z.string().optional(), sha256: z.string().regex(/^[0-9a-f]{64}$/).optional().describe("Set when a mirror's connector already sent the file's bytes to the hub (VAN-3076)") }).strict()),
     formerKeys: z.array(z.string()).optional().describe('Keys it had before it moved from another project'),
   })
   .strict();

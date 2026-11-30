@@ -18,9 +18,10 @@
  * A run that cannot sign in or read its settings cannot report;
  * in the pool, the hub records that failure from the pool's word.
  */
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { splitBatch, type Batch } from './batch.ts';
-import type { AppIdentity, ConnectorRegistry, FetchLike, Logger } from './connector.ts';
+import type { AppIdentity, ConnectorRegistry, FetchLike, FileDrop, Logger } from './connector.ts';
 import { decodeKept, encodeKept, keptStore, type KeptStore } from './kept.ts';
 import { runConnector } from './run.ts';
 import { secretResolver } from './secrets.ts';
@@ -136,6 +137,22 @@ async function storeKept(fetchImpl: FetchLike, url: string, auth: string, kept: 
   }
 }
 
+/** The hub's file drop for one connector: a file the hub already holds is never sent again. */
+export function hubFiles(fetchImpl: FetchLike, base: string, auth: string, log: Logger): FileDrop {
+  return {
+    async put(bytes, contentType) {
+      const sha = createHash('sha256').update(bytes).digest('hex');
+      const url = `${base}/${sha}`;
+      const head = await fetchImpl(url, { method: 'HEAD', headers: { authorization: auth } });
+      if (head.ok) return sha;
+      const res = await fetchImpl(url, { method: 'PUT', headers: { authorization: auth, 'content-type': contentType }, body: new Blob([new Uint8Array(bytes)]) });
+      if (!res.ok) throw new Error(`the hub refused a file of ${bytes.length} bytes: ${res.status} ${(await res.text()).slice(0, 200)}`);
+      log.info('connector file sent', { sha, bytes: bytes.length });
+      return sha;
+    },
+  };
+}
+
 export async function runConnectorOnce(o: RunnerOptions): Promise<RunnerOutcome> {
   const fetchImpl: FetchLike = o.fetch ?? fetch;
   const hub = o.hub.replace(/\/$/, '');
@@ -175,7 +192,8 @@ export async function runConnectorOnce(o: RunnerOptions): Promise<RunnerOutcome>
     o.signal?.addEventListener('abort', stop, { once: true });
     try {
       const secrets = o.secrets ?? secretResolver({ identity, fetch: fetchImpl, log, ...(o.pooled ? {} : { env: process.env }) });
-      batch = (await runConnector(kind, { config: settings.config, secrets, log, now: () => new Date(), signal: controller.signal, fetch: fetchImpl, kept, identity }, settings.slug)).batch;
+      const files = hubFiles(fetchImpl, `${hub}/api/v1/connector/${encodeURIComponent(settings.id)}/files`, headers.authorization, log);
+      batch = (await runConnector(kind, { config: settings.config, secrets, log, now: () => new Date(), signal: controller.signal, fetch: fetchImpl, kept, identity, files }, settings.slug)).batch;
     } finally {
       clearTimeout(timer);
       o.signal?.removeEventListener('abort', stop);

@@ -32,10 +32,39 @@ export interface WorkspaceRow {
   readonly disabled_at: Date | null;
   readonly purge_after: Date | null;
   readonly created_at: Date;
+  /** Its owner made it read-only without archiving it (VAN-3076). */
+  readonly read_only: boolean;
+  /** The native workspace a mirror sits under (VAN-3076). */
+  readonly sister_id: string | null;
 }
 
 export interface AccessibleWorkspace extends WorkspaceRow {
+  /** The role it acts with: viewer for everyone while the workspace is locked. */
   readonly role: Role;
+  /** The role its grants give it, lock or not: what its membership and settings answer to. */
+  readonly granted: Role;
+  /** Whether a tracker mirror writes it now (VAN-3076). */
+  readonly mirror_live: boolean;
+}
+
+/** Why a workspace takes no change to its content (VAN-3076): a live mirror writes it, or its owner made it read-only. */
+export type Lock = 'mirror' | 'read-only';
+
+/** The one lock rule: a live mirror first, then the owner's read-only switch. */
+export function workspaceLock(ws: Pick<WorkspaceRow, 'read_only'> & { readonly mirror_live: boolean }): Lock | undefined {
+  if (ws.mirror_live) return 'mirror';
+  if (ws.read_only) return 'read-only';
+  return undefined;
+}
+
+/** The words a refusal gives for a locked workspace. */
+export async function lockText(db: Db, ws: Pick<WorkspaceRow, 'id' | 'slug' | 'read_only'> & { readonly mirror_live: boolean }): Promise<string> {
+  const lock = workspaceLock(ws);
+  if (lock === 'mirror') {
+    const m = await maybe<{ tracker: string; site: string; project: string }>(db, 'select tracker, site, project from workspace_mirrors where workspace_id = $1', [ws.id]);
+    return `${ws.slug} is a live mirror of ${m ? `${m.tracker === 'jira' ? 'Jira' : m.tracker} project ${m.project} (${m.site})` : 'a tracker'}: only its connector writes it, until its owner cuts it over`;
+  }
+  return `${ws.slug} is read-only: its owner or an org admin turns that off in its settings`;
 }
 
 const RANK: Record<Role, number> = { viewer: 1, author: 2 };
@@ -65,14 +94,16 @@ export async function memberWorkspaces(db: Db, p: Principal): Promise<Accessible
   return listWorkspaces(db, p, { reach: false });
 }
 
+const MIRROR_LIVE = 'exists (select 1 from workspace_mirrors m where m.workspace_id = w.id and m.live) as mirror_live';
+
 async function listWorkspaces(db: Db, p: Principal, opts: { reach: boolean }): Promise<AccessibleWorkspace[]> {
   if (p.connector) return [];
   // A workspace out of service is out of reach for everyone, admins too (VAN-3077); the admin console reads it by slug.
   const disabled = `and ${liveWorkspace('w')}`;
   const rows = opts.reach
-    ? await db.query<WorkspaceRow & { rank: number }>(`select w.*, 2 as rank from workspaces w where w.org_id = $1 ${disabled} order by w.kind desc, w.name`, [p.orgId])
-    : await db.query<WorkspaceRow & { rank: number }>(
-        `select w.*, max(case when w.owner_user_id = $2 or g.role = 'author' then 2 when g.role = 'viewer' then 1 else 0 end) as rank
+    ? await db.query<WorkspaceRow & { rank: number; mirror_live: boolean }>(`select w.*, ${MIRROR_LIVE}, 2 as rank from workspaces w where w.org_id = $1 ${disabled} order by w.kind desc, w.name`, [p.orgId])
+    : await db.query<WorkspaceRow & { rank: number; mirror_live: boolean }>(
+        `select w.*, ${MIRROR_LIVE}, max(case when w.owner_user_id = $2 or g.role = 'author' then 2 when g.role = 'viewer' then 1 else 0 end) as rank
            from workspaces w
            left join grants g on g.workspace_id = w.id and (
              (g.subject_kind = 'org' and g.subject_id = w.org_id)
@@ -89,8 +120,9 @@ async function listWorkspaces(db: Db, p: Principal, opts: { reach: boolean }): P
   for (const { rank, ...r } of rows) {
     if (p.token?.kind === 'automation' && !scopeReaches(p.token.scope, r.id)) continue;
     // An admin holds author everywhere, also in a workspace that shares only viewer with them.
-    const role = cap(Number(rank) >= 2 || p.admin ? 'author' : 'viewer', p);
-    if (role) out.push({ ...r, role });
+    const granted = cap(Number(rank) >= 2 || p.admin ? 'author' : 'viewer', p);
+    // A locked workspace takes no change to its content from anyone (VAN-3076): every caller acts there as a viewer.
+    if (granted) out.push({ ...r, granted, role: workspaceLock(r) ? 'viewer' : granted });
   }
   return out;
 }
@@ -104,24 +136,39 @@ export async function workspaceBySlug(db: Db, orgId: string, slug: string): Prom
   return maybe<WorkspaceRow>(db, 'select * from workspaces where org_id = $1 and slug = $2', [orgId, slug]);
 }
 
+/**
+ * How a check reads the role: `content` (the default) is the role a caller
+ * acts with on what the workspace holds, viewer while it is locked;
+ * `membership` is the role its grants give, for who may open it and how it
+ * is set up, which a lock never stops (VAN-3076).
+ */
+export interface RoleCheck {
+  readonly over?: 'content' | 'membership';
+}
+
+async function checked(db: Db, ws: AccessibleWorkspace, role: Role, o: RoleCheck): Promise<AccessibleWorkspace> {
+  const held = o.over === 'membership' ? ws.granted : ws.role;
+  if (RANK[held] >= RANK[role]) return ws;
+  if (RANK[ws.granted] >= RANK[role]) throw forbidden(await lockText(db, ws));
+  throw forbidden(`${role} role required`);
+}
+
 /** Throws 401 or 403 or 404 unless the principal holds at least `role` on the workspace. */
-export async function requireWorkspace(db: Db, p: Principal | undefined, slug: string, role: Role): Promise<AccessibleWorkspace> {
+export async function requireWorkspace(db: Db, p: Principal | undefined, slug: string, role: Role, o: RoleCheck = {}): Promise<AccessibleWorkspace> {
   if (!p) throw unauthorized();
-  const ws = await workspaceBySlug(db, p.orgId, slug);
+  const row = await workspaceBySlug(db, p.orgId, slug);
+  if (!row) throw notFound('workspace');
+  const ws = (await accessibleWorkspaces(db, p)).find((w) => w.id === row.id);
   if (!ws) throw notFound('workspace');
-  const held = await workspaceRole(db, p, ws.id);
-  if (!held) throw notFound('workspace');
-  if (RANK[held] < RANK[role]) throw forbidden(`${role} role required`);
-  return { ...ws, role: held };
+  return checked(db, ws, role, o);
 }
 
 /** Like requireWorkspace, for a workspace the caller reached through a document id. */
-export async function requireWorkspaceById(db: Db, p: Principal, workspaceId: string, role: Role): Promise<AccessibleWorkspace> {
+export async function requireWorkspaceById(db: Db, p: Principal, workspaceId: string, role: Role, o: RoleCheck = {}): Promise<AccessibleWorkspace> {
   const all = await accessibleWorkspaces(db, p);
   const ws = all.find((w) => w.id === workspaceId);
   if (!ws) throw notFound('workspace');
-  if (RANK[ws.role] < RANK[role]) throw forbidden(`${role} role required`);
-  return ws;
+  return checked(db, ws, role, o);
 }
 
 /**

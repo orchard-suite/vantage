@@ -11,6 +11,7 @@
  * named); the hub stores them as given, one blob per connector, and never
  * reads them.
  */
+import { createHash } from 'node:crypto';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
@@ -32,6 +33,12 @@ export const KEPT_MAX_BYTES = 20_000_000;
 
 /** Where a connector's kept bytes live: one blob per connector, replaced on each store. */
 export const keptKey = (orgId: string, sourceId: string): string => `kept/${orgId}/${sourceId}.bin`;
+
+/** Where a file a connector run sent lives, by its SHA-256 (VAN-3076), until the hub keeps it on an item. */
+export const connectorFileKey = (orgId: string, sourceId: string, sha: string): string => `connector-files/${orgId}/${sourceId}/${sha}`;
+
+/** The largest file a run may send: the largest file an item keeps. */
+export const CONNECTOR_FILE_MAX = 25 * 1024 * 1024;
 
 /** What a connector's client sees of its connector: enough to run it, nothing about its workspace's people or diagrams. */
 async function settingsJson(ctx: AppContext, s: SourceRow, blocked: string | undefined): Promise<Record<string, unknown>> {
@@ -119,6 +126,29 @@ export function pushRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     if (bytes.length > KEPT_MAX_BYTES) throw new HttpError(413, `body exceeds ${KEPT_MAX_BYTES} bytes`);
     await ctx.blob.put(keptKey(source.org_id, source.id), bytes, 'application/octet-stream');
     ctx.log.info('kept.stored', { connectorId: source.id, bytes: bytes.length });
+    return c.body(null, 204);
+  });
+
+  reg.add({ method: 'get', path: '/connector/:connector/files/:sha', summary: 'Whether the hub already holds a file this connector sent, by its SHA-256; a run asks before it sends one (HEAD answers the same)', tag: 'push', params: ['connector', 'sha'], auth: 'source', responses: { '204': 'held', '404': 'not held' } });
+  app.get('/connector/:connector/files/:sha', async (c) => {
+    const { source } = await mine(c);
+    const sha = c.req.param('sha');
+    if (!/^[0-9a-f]{64}$/.test(sha)) throw badRequest('a file is named by its SHA-256 in lower-case hex');
+    const key = connectorFileKey(source.org_id, source.id, sha);
+    return c.body(null, (await ctx.blob.list(key)).includes(key) ? 204 : 404);
+  });
+
+  reg.add({ method: 'put', path: '/connector/:connector/files/:sha', summary: "Send a file's bytes ahead of the batch that names it by its SHA-256 (VAN-3076), such as a mirrored ticket's attachment; the hub checks the hash", tag: 'push', params: ['connector', 'sha'], auth: 'source', responses: { '204': 'stored', '400': 'the bytes do not hash to the name', '413': 'body too large' } });
+  app.put('/connector/:connector/files/:sha', async (c) => {
+    const { source } = await mine(c);
+    const sha = c.req.param('sha');
+    if (!/^[0-9a-f]{64}$/.test(sha)) throw badRequest('a file is named by its SHA-256 in lower-case hex');
+    if (Number(c.req.header('content-length') ?? '0') > CONNECTOR_FILE_MAX) throw new HttpError(413, `a file is at most ${CONNECTOR_FILE_MAX} bytes`);
+    const bytes = new Uint8Array(await c.req.arrayBuffer());
+    if (bytes.length > CONNECTOR_FILE_MAX) throw new HttpError(413, `a file is at most ${CONNECTOR_FILE_MAX} bytes`);
+    if (createHash('sha256').update(bytes).digest('hex') !== sha) throw badRequest('the bytes do not hash to the SHA-256 the path names');
+    await ctx.blob.put(connectorFileKey(source.org_id, source.id, sha), bytes, c.req.header('content-type') ?? 'application/octet-stream');
+    ctx.log.info('connector.file.stored', { connectorId: source.id, sha, bytes: bytes.length });
     return c.body(null, 204);
   });
 

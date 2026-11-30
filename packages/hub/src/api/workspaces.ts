@@ -5,7 +5,8 @@ import type { AppContext } from '../context.ts';
 import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { body, Name, principal, Slug, who } from './common.ts';
-import { accessibleWorkspaces, memberWorkspaces, DELETE_RULES, deleteRule, isWorkspaceOwner, requireWorkspace } from '../authz.ts';
+import { accessibleWorkspaces, memberWorkspaces, DELETE_RULES, deleteRule, isWorkspaceOwner, requireWorkspace, workspaceLock } from '../authz.ts';
+import { mirrorFacts, mirrorRoutes } from './workspace-mirror.ts';
 import { audit } from '../audit.ts';
 import { createTeamWorkspace } from '../workspace-create.ts';
 import { archiveWorkspace } from '../workspace-lifecycle.ts';
@@ -38,7 +39,7 @@ export function workspaceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
   app.get('/workspaces', async (c) => {
     const p = principal(c);
     const rows = c.req.query('all') === 'true' && p.admin ? await accessibleWorkspaces(ctx.db, p) : await memberWorkspaces(ctx.db, p);
-    return c.json({ workspaces: rows.map((w) => ({ id: w.id, slug: w.slug, name: w.name, kind: w.kind, role: w.role, settings: w.settings, disabledAt: w.disabled_at })) });
+    return c.json({ workspaces: rows.map((w) => ({ id: w.id, slug: w.slug, name: w.name, kind: w.kind, role: w.role, settings: w.settings, disabledAt: w.disabled_at, ...(workspaceLock(w) ? { lock: workspaceLock(w) } : {}), ...(w.sister_id ? { sister: rows.find((x) => x.id === w.sister_id)?.slug ?? w.sister_id } : {}) })) });
   });
 
   reg.add({ method: 'post', path: '/workspaces', summary: 'Create a team workspace; the creator becomes an author. With TEAM_WORKSPACES=granted, admins and people an admin lets only', tag: 'workspaces', body: { name: 'display name', slug: 'optional url slug' }, responses: { '201': 'created', '403': 'not allowed to make team workspaces' } });
@@ -52,9 +53,9 @@ export function workspaceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
   reg.add({ method: 'get', path: '/workspaces/:workspace', summary: "One workspace, with the address of the standard that binds it (standard/<scope>, VAN-5007); authors also see its grants", tag: 'workspaces', params: ['workspace'], auth: 'viewer' });
   app.get('/workspaces/:workspace', async (c) => {
     const ws = await requireWorkspace(ctx.db, c.get('principal'), c.req.param('workspace'), 'viewer');
-    const grants = ws.role === 'author' ? await ctx.db.query('select id, role, subject_kind, subject_id, created_at from grants where workspace_id = $1 order by created_at', [ws.id]) : undefined;
+    const grants = ws.granted === 'author' ? await ctx.db.query('select id, role, subject_kind, subject_id, created_at from grants where workspace_id = $1 order by created_at', [ws.id]) : undefined;
     const standard = `${STANDARD}/${scopeName(await bindingOf(ctx.db, principal(c).orgId, ws.id))}`;
-    return c.json({ id: ws.id, slug: ws.slug, name: ws.name, kind: ws.kind, role: ws.role, settings: ws.settings, disabledAt: ws.disabled_at, purgeAfter: ws.purge_after, standard, ...(grants ? { grants } : {}) });
+    return c.json({ id: ws.id, slug: ws.slug, name: ws.name, kind: ws.kind, role: ws.role, settings: ws.settings, disabledAt: ws.disabled_at, purgeAfter: ws.purge_after, standard, ...(await mirrorFacts(ctx, ws)), ...(grants ? { grants } : {}) });
   });
 
   reg.add({ method: 'patch', path: '/workspaces/:workspace', summary: 'Rename a workspace or change its settings (retention, freshness threshold, guest links, notifications, who may delete diagrams). Only the workspace owner and org admins change deleteDiagrams', tag: 'workspaces', params: ['workspace'], body: { name: 'display name', settings: 'retentionVersions, freshnessDays, guestLinks, deleteDiagrams: authors|makers|owner, notifications: { to: [{ person: email } | { group: slug } | { chain: slug }], kinds }' }, auth: 'author', responses: { '200': 'changed', '403': 'deleteDiagrams changed by someone other than the owner or an org admin' } });
@@ -92,7 +93,7 @@ export function workspaceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
   reg.add({ method: 'post', path: '/workspaces/:workspace/grants', summary: 'Grant viewer or author to a user, a team, or the org', tag: 'workspaces', params: ['workspace'], body: { role: 'viewer|author', subjectKind: 'user|team|org', subjectId: 'user id, team id, or org id' }, auth: 'author', responses: { '201': 'created' } });
   app.post('/workspaces/:workspace/grants', async (c) => {
     const p = principal(c);
-    const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author');
+    const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author', { over: 'membership' });
     const input = await body(c, z.object({ role: z.enum(['viewer', 'author']), subjectKind: z.enum(['user', 'team', 'org']), subjectId: z.string().min(1) }));
     const exists = input.subjectKind === 'org' ? input.subjectId === p.orgId : await maybe(ctx.db, `select id from ${input.subjectKind === 'user' ? 'users' : 'teams'} where id = $1 and org_id = $2`, [input.subjectId, p.orgId]);
     if (!exists) throw badRequest(`${input.subjectKind} ${input.subjectId} not found`);
@@ -106,12 +107,13 @@ export function workspaceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
   reg.add({ method: 'delete', path: '/workspaces/:workspace/grants/:grant', summary: 'Remove a grant', tag: 'workspaces', params: ['workspace', 'grant'], auth: 'author', responses: { '204': 'removed' } });
   app.delete('/workspaces/:workspace/grants/:grant', async (c) => {
     const p = principal(c);
-    const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author');
+    const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author', { over: 'membership' });
     const rows = await ctx.db.query('delete from grants where workspace_id = $1 and id = $2 returning id', [ws.id, c.req.param('grant')]);
     if (!rows.length) throw notFound('grant');
     await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'grant.remove', surface: p.surface, target: `workspace:${ws.id}`, details: { grantId: c.req.param('grant') } });
     return c.body(null, 204);
   });
 
+  app.route('/', mirrorRoutes(ctx, reg));
   return app;
 }

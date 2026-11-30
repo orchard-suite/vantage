@@ -15,6 +15,7 @@ import { keepDeployments, readNewDeployments } from '../tracking/deployments.ts'
 import { linkCommits } from '../tracking/commits.ts';
 import { settleChecks } from '../tracking/commit-check.ts';
 import { keepHistory } from './history.ts';
+import { mirrorTickets } from './mirror.ts';
 import { fillFromCatalog } from '../scopes/catalog.ts';
 import { activeMapping, recordRun, updateObservedModel, type RunCounts, type RunTrigger, type SourceRow } from './repo.ts';
 
@@ -42,6 +43,12 @@ export async function ingestBatch(ctx: AppContext, input: IngestInput): Promise<
   const log = ctx.log.child({ sourceId: source.id, source: source.slug, trigger: input.trigger });
   log.info('ingest.start', { entities: input.batch.entities.length, relations: input.batch.relations.length, partial: input.batch.partial ?? false });
   const warnings = [...(input.warnings ?? [])];
+  if (input.batch.tickets?.length) {
+    // A mirror's tickets are written into its workspace (VAN-3076); a ticket that failed is this run's warning.
+    const mirrored = await mirrorTickets(ctx, source, input.batch.tickets);
+    warnings.push(...mirrored.warnings, ...Object.entries(mirrored.unmapped).map(([what, values]) => `the mapping does not place ${what}: ${Object.keys(values).slice(0, 10).join(', ')}`));
+    log.info('ingest.mirrored', { created: mirrored.created, changed: mirrored.changed, unchanged: mirrored.unchanged, left: mirrored.left, notes: mirrored.notes, files: mirrored.files, linked: mirrored.linked });
+  }
   if (input.batch.changes?.length) {
     await keepHistory(ctx, source.org_id, source.slug, input.batch.observed, input.batch.changes);
     // A commit's Work trailers link it to its items as proof (VAN-3026); a key no item has is this run's warning.

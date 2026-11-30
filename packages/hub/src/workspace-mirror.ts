@@ -1,0 +1,157 @@
+/**
+ * How a workspace is set up as a mirror (VAN-3076): its source, the switch
+ * that cuts it over, the owner's read-only switch, and the sister it sits
+ * under. Only the workspace's owner and org admins change any of them, and
+ * a lock never stops them: they decide the lock.
+ */
+import { JiraSourceSchema } from '@vantage/connectors';
+import type { AppContext } from './context.ts';
+import type { Principal } from './auth/principal.ts';
+import { audit } from './audit.ts';
+import { isWorkspaceOwner, requireWorkspace, type AccessibleWorkspace } from './authz.ts';
+import { badRequest, forbidden, HttpError } from './http.ts';
+import { maybe } from './db/db.ts';
+import { kindByPrefix } from './tracking/kinds.ts';
+import { parseMapping } from './tracking/import-map.ts';
+import { connectorBySlug } from './tracking/tickets.ts';
+import { mirrorOfWorkspace, type MirrorRow } from './sources/mirror.ts';
+import { setMembers, type Member } from './workspace-members.ts';
+
+/** The connector kind a Jira mirror runs. */
+export const JIRA_MIRROR = 'jira-mirror';
+
+async function owned(ctx: AppContext, p: Principal, slug: string): Promise<AccessibleWorkspace> {
+  const ws = await requireWorkspace(ctx.db, p, slug, 'viewer', { over: 'membership' });
+  if (!isWorkspaceOwner(p, ws)) throw forbidden(`only the owner of ${ws.slug} or an org admin sets up its mirror, its read-only switch, and its sister`);
+  return ws;
+}
+
+const say = (ctx: AppContext, p: Principal, what: string, ws: AccessibleWorkspace, details: Record<string, unknown>): Promise<void> =>
+  audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what, surface: p.surface, target: `workspace:${ws.id}`, details });
+
+export interface MirrorInput {
+  /** The slug of a jira-mirror connector in the workspace. */
+  readonly connector: string;
+  /** The prefix of the kind, in the workspace, its tickets become. */
+  readonly kind: string;
+  /** The import's mapping file, as YAML. */
+  readonly mapping: string;
+  /** The native workspace it sits under. */
+  readonly sister?: string | undefined;
+}
+
+/** Makes the workspace a live mirror of the project its connector reads; from now on only that connector writes it. */
+export async function startMirror(ctx: AppContext, p: Principal, slug: string, input: MirrorInput): Promise<MirrorRow> {
+  const ws = await owned(ctx, p, slug);
+  const before = await mirrorOfWorkspace(ctx.db, ws.id);
+  if (before && !before.live) throw new HttpError(409, `${ws.slug} was cut over on ${before.cut_at?.toISOString().slice(0, 10)}; a cut-over workspace takes writes and never mirrors again`);
+  const found = await connectorBySlug(ctx.db, ws.id, input.connector);
+  if (!found) throw badRequest(`${ws.slug} has no connector ${input.connector}; make a ${JIRA_MIRROR} connector there first`);
+  if (found.connector !== JIRA_MIRROR) throw badRequest(`${input.connector} is a ${found.connector} connector; a mirror reads with a ${JIRA_MIRROR} connector`);
+  const source = await maybe<{ config: Record<string, unknown> }>(ctx.db, 'select config from sources where id = $1', [found.id]);
+  const config = JiraSourceSchema.safeParse(source?.config);
+  if (!config.success) throw badRequest(`${input.connector}'s settings do not read: ${config.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`);
+  const kind = await kindByPrefix(ctx.db, p.orgId, input.kind.toUpperCase());
+  if (!kind || kind.workspace_id !== ws.id) throw badRequest(`${input.kind} is not a kind of ${ws.slug}; a mirror's items are a kind of its own workspace`);
+  parseMapping(input.mapping);
+  const taken = await maybe<{ slug: string }>(ctx.db, 'select w.slug from workspace_mirrors m join workspaces w on w.id = m.workspace_id where m.source_id = $1 and m.workspace_id <> $2', [found.id, ws.id]);
+  if (taken) throw badRequest(`${input.connector} already writes ${taken.slug}`);
+  const site = config.data.url.replace(/\/$/, '');
+  await ctx.db.query(
+    `insert into workspace_mirrors (workspace_id, org_id, source_id, tracker, site, project, kind_id, mapping, live, started_by) values ($1, $2, $3, 'jira', $4, $5, $6, $7, true, $8)
+     on conflict (workspace_id) do update set source_id = excluded.source_id, site = excluded.site, project = excluded.project, kind_id = excluded.kind_id, mapping = excluded.mapping`,
+    [ws.id, p.orgId, found.id, site, config.data.project, kind.id, input.mapping, p.userId.startsWith('connector:') ? null : p.userId],
+  );
+  if (input.sister !== undefined) await setSister(ctx, p, ws.slug, input.sister);
+  await say(ctx, p, 'workspace.mirror.start', ws, { connector: input.connector, kind: kind.prefix, project: config.data.project, site });
+  ctx.log.info('workspace.mirror.start', { workspaceId: ws.id, sourceId: found.id, project: config.data.project });
+  return (await mirrorOfWorkspace(ctx.db, ws.id))!;
+}
+
+/** Cuts the mirror over: the connector stops, every item and its provenance stays, and the workspace takes writes at once. */
+export async function cutMirror(ctx: AppContext, p: Principal, slug: string): Promise<{ readonly mirror: MirrorRow; readonly items: number }> {
+  const ws = await owned(ctx, p, slug);
+  const m = await mirrorOfWorkspace(ctx.db, ws.id);
+  if (!m) throw badRequest(`${ws.slug} mirrors nothing`);
+  if (!m.live) return { mirror: m, items: await itemCount(ctx, ws.id) };
+  await ctx.db.transaction(async (tx) => {
+    await tx.query('update workspace_mirrors set live = false, cut_by = $2, cut_at = now() where workspace_id = $1', [ws.id, p.userId.startsWith('connector:') ? null : p.userId]);
+    if (m.source_id) await tx.query('update sources set enabled = false, updated_at = now() where id = $1', [m.source_id]);
+  });
+  const items = await itemCount(ctx, ws.id);
+  await say(ctx, p, 'workspace.mirror.cut', ws, { project: m.project, items });
+  ctx.log.info('workspace.mirror.cut', { workspaceId: ws.id, sourceId: m.source_id, items });
+  return { mirror: (await mirrorOfWorkspace(ctx.db, ws.id))!, items };
+}
+
+const itemCount = async (ctx: AppContext, workspaceId: string): Promise<number> => Number((await maybe<{ n: string }>(ctx.db, 'select count(*) as n from items where workspace_id = $1', [workspaceId]))?.n ?? 0);
+
+/** The owner's read-only switch; it cannot be used while a live mirror locks the workspace. */
+export async function setReadOnly(ctx: AppContext, p: Principal, slug: string, on: boolean): Promise<void> {
+  const ws = await owned(ctx, p, slug);
+  if (ws.mirror_live) throw new HttpError(409, `${ws.slug} is a live mirror, locked by its source; cut it over first, then its read-only switch works`);
+  if (ws.read_only === on) return;
+  await ctx.db.query('update workspaces set read_only = $2 where id = $1', [ws.id, on]);
+  await say(ctx, p, 'workspace.read-only', ws, { on });
+}
+
+/** The native workspace a mirror sits under, or none. A sister is native: it mirrors nothing and has no sister itself. */
+export async function setSister(ctx: AppContext, p: Principal, slug: string, sister: string | null): Promise<void> {
+  const ws = await owned(ctx, p, slug);
+  let sisterId: string | null = null;
+  if (sister !== null) {
+    const s = await requireWorkspace(ctx.db, p, sister, 'viewer', { over: 'membership' });
+    if (s.id === ws.id) throw badRequest('a workspace is not its own sister');
+    if (s.sister_id || (await mirrorOfWorkspace(ctx.db, s.id))) throw badRequest(`${s.slug} is a mirror itself; a mirror sits under a native workspace`);
+    if (await maybe(ctx.db, 'select 1 as x from workspaces where sister_id = $1', [ws.id])) throw badRequest(`${ws.slug} has mirrors of its own; it is a sister, not a mirror`);
+    sisterId = s.id;
+  }
+  await ctx.db.query('update workspaces set sister_id = $2 where id = $1', [ws.id, sisterId]);
+  await say(ctx, p, 'workspace.sister', ws, { sister });
+}
+
+/** The mirrors that sit under a workspace, for its page and outline. */
+export async function mirrorsOf(ctx: AppContext, workspaceId: string): Promise<{ slug: string; name: string; tracker: string | null; project: string | null; live: boolean }[]> {
+  return ctx.db.query('select w.slug, w.name, m.tracker, m.project, coalesce(m.live, false) as live from workspaces w left join workspace_mirrors m on m.workspace_id = w.id where w.sister_id = $1 and w.disabled_at is null order by w.name', [workspaceId]);
+}
+
+/** One act on a workspace's setup, as an agent asks for it through MCP, answered in a line or two. */
+export async function workspaceAct(ctx: AppContext, p: Principal, slug: string, a: { readonly action: 'members' | 'mirror' | 'cutover' | 'sister' | 'readOnly'; readonly members?: readonly Member[] | undefined; readonly replace?: boolean | undefined; readonly connector?: string | undefined; readonly kind?: string | undefined; readonly mapping?: string | undefined; readonly sister?: string | null | undefined; readonly on?: boolean | undefined }): Promise<string> {
+  switch (a.action) {
+    case 'members': {
+      if (!a.members?.length) throw badRequest('members lists who, each { who: email or team:<slug>, role: viewer|author }');
+      const r = await setMembers(ctx, p, slug, a.members, a.replace ?? false);
+      return `${slug}: granted ${r.granted}, invited ${r.invited} who have not signed in yet${a.replace ? `, removed ${r.removed}` : ''}${r.refused.length ? `\nrefused:\n${r.refused.join('\n')}` : ''}`;
+    }
+    case 'mirror': {
+      if (!a.connector || !a.kind || !a.mapping) throw badRequest('mirror needs connector, kind, and mapping');
+      const m = await startMirror(ctx, p, slug, { connector: a.connector, kind: a.kind, mapping: a.mapping, ...(a.sister ? { sister: a.sister } : {}) });
+      return `${slug} is a live mirror of Jira project ${m.project} (${m.site}); only its connector writes it until you cut it over`;
+    }
+    case 'cutover': {
+      const { mirror, items } = await cutMirror(ctx, p, slug);
+      return `${slug} is cut over from Jira project ${mirror.project}: its connector stopped, its ${items} items keep their Jira keys, and it takes writes now`;
+    }
+    case 'sister':
+      if (a.sister === undefined) throw badRequest('sister names the native workspace, or null for none');
+      await setSister(ctx, p, slug, a.sister);
+      return a.sister ? `${slug} sits under ${a.sister}` : `${slug} sits under no workspace`;
+    case 'readOnly':
+      if (a.on === undefined) throw badRequest('on is true or false');
+      await setReadOnly(ctx, p, slug, a.on);
+      return `${slug} is ${a.on ? 'read-only' : 'open to writes'}`;
+  }
+}
+
+/** What a workspace's pages show of its source, its sister, and the mirrors under it. */
+export interface MirrorView {
+  readonly mirror?: { readonly tracker: string; readonly site: string; readonly project: string; readonly live: boolean; readonly cutAt?: Date; readonly unmapped: Readonly<Record<string, Readonly<Record<string, number>>>> };
+  readonly sister?: { readonly slug: string; readonly name: string };
+  readonly mirrors: readonly { readonly slug: string; readonly name: string; readonly tracker: string | null; readonly project: string | null; readonly live: boolean }[];
+}
+
+export async function mirrorView(ctx: AppContext, ws: Pick<AccessibleWorkspace, 'id' | 'sister_id'>): Promise<MirrorView> {
+  const m = await mirrorOfWorkspace(ctx.db, ws.id);
+  const sister = ws.sister_id ? await maybe<{ slug: string; name: string }>(ctx.db, 'select slug, name from workspaces where id = $1', [ws.sister_id]) : undefined;
+  return { ...(m ? { mirror: { tracker: m.tracker, site: m.site, project: m.project, live: m.live, ...(m.cut_at ? { cutAt: m.cut_at } : {}), unmapped: m.unmapped } } : {}), ...(sister ? { sister } : {}), mirrors: await mirrorsOf(ctx, ws.id) };
+}

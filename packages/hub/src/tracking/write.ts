@@ -12,7 +12,7 @@ import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 import { HttpError, badRequest, forbidden } from '../http.ts';
-import { accessibleWorkspaces } from '../authz.ts';
+import { accessibleWorkspaces, lockText, workspaceLock } from '../authz.ts';
 import { classOf, kindByPrefix, startState, type KindDef, type KindRow } from './kinds.ts';
 import { attests, checkMove, membersOf, namedBy, type Members } from './gate.ts';
 import { answered, append, lockFeed, stateById, type Actor } from './store.ts';
@@ -42,6 +42,7 @@ export interface WriteAnswer {
 }
 
 export function actorOf(p: Principal): Actor {
+  if (p.mirror) return { userId: `connector:${p.mirror.sourceId}`, kind: 'app', agentId: null, surface: `app:connector:${p.mirror.sourceId}` };
   if (p.module) return { userId: `app:${p.module.clientId}`, kind: 'app', agentId: null, surface: `app:${p.module.clientId}` };
   // A person who acted through a module's client is the actor, and the module is where it came from. An agent acts for its person, and both are recorded.
   // An agent's act names its run (VAN-3074): the one it sent, else its agent's own; a person's own act names none.
@@ -133,6 +134,23 @@ export async function commit(c: Commit, itemId: string | undefined, act: (tx: Db
   return answer;
 }
 
+/**
+ * A locked workspace takes no item write (VAN-3076), whoever asks and
+ * whatever the item names them: a live mirror takes only its own
+ * connector's, a read-only workspace none.
+ */
+async function refuseLocked(tx: Db, p: Principal, workspaceId: string | undefined, seen: Map<string, string | undefined>): Promise<void> {
+  if (!workspaceId) return;
+  if (!seen.has(workspaceId)) {
+    const ws = await maybe<{ id: string; slug: string; read_only: boolean; mirror_live: boolean }>(tx, 'select w.id, w.slug, w.read_only, exists (select 1 from workspace_mirrors m where m.workspace_id = w.id and m.live) as mirror_live from workspaces w where w.id = $1', [workspaceId]);
+    const lock = ws ? workspaceLock(ws) : undefined;
+    const writer = lock === 'mirror' && p.mirror?.workspaceId === workspaceId;
+    seen.set(workspaceId, ws && lock && !writer ? await lockText(tx, ws) : undefined);
+  }
+  const refused = seen.get(workspaceId);
+  if (refused) throw forbidden(refused);
+}
+
 async function written(c: Commit, itemId: string | undefined, act: Parameters<typeof commit>[2], appended: Appended[]): Promise<WriteAnswer> {
   return c.ctx.db.transaction(async (tx) => {
     await lockFeed(tx, c.p.orgId);
@@ -151,8 +169,10 @@ async function written(c: Commit, itemId: string | undefined, act: Parameters<ty
     const touched = new Set<string>();
     // An agent's events pass the policy of the standing delegation that gives it the item, and name it (VAN-2010).
     const underway = isAgent(c.p) && !c.p.module ? new Underway(tx, c.p) : undefined;
+    const locks = new Map<string, string | undefined>();
     for (const [i, e] of out.events.entries()) {
       const prior = states.has(e.id) ? states.get(e.id) : await stateById(tx, e.id, true);
+      await refuseLocked(tx, c.p, prior?.workspaceId ?? (e.data.type === 'created' ? e.data.workspaceId : undefined), locks);
       const under = await underway?.judge(e.id, prior, e.data, out.events);
       // The key rides on the first event: a repeat finds it and answers the line, and the rest of the write is already in.
       const after = await append(tx, { orgId: c.p.orgId, itemId: e.id, before: prior, data: e.data, actor: actorOf(c.p), key: i === 0 ? c.key : undefined, answer: out.line, named: e.named ?? out.named, under, proposal: e.proposal });

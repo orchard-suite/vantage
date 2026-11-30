@@ -35,6 +35,15 @@ export const SPACE_CSS = `
 .part-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .part-head h1{margin:0;font:var(--w-strong) var(--fs-2xl)/1.2 var(--font);letter-spacing:var(--tight)}
 .part-head .ws-acts{margin-left:auto}
+.src-mark{display:inline-flex;align-items:center;color:var(--blue-stroke);vertical-align:-2px}
+.ws-lock{display:flex;align-items:center;gap:8px;padding:10px 14px;border:1px solid var(--line2);border-radius:var(--r-m);background:var(--panel);color:var(--ink2);font-size:var(--fs-s)}
+.ws-lock svg{flex:none;color:var(--muted)}
+.ws-mirrors{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none;font-size:var(--fs-s);color:var(--ink2)}
+.ws-mirrors li{display:flex;align-items:center;gap:8px}
+.side .nav a.nested{padding-left:28px}
+.set-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 0;border-top:1px solid var(--line)}
+.set-row .t{flex:1 1 320px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.set-row .t span{color:var(--muted);font-size:var(--fs-s)}
 @media (max-width:1100px){.sp-lanes{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:760px){.sp-lanes{grid-template-columns:minmax(0,1fr)}.sp-total{margin-left:0}}
 `;

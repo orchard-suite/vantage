@@ -4,6 +4,7 @@
  */
 import { z } from 'zod';
 import { OPEN_ITEM_KINDS, ITEM_SEVERITIES, REPOSITORY } from '@vantage/model';
+import { TicketSchema, type Ticket } from './trackers/ticket.ts';
 
 /** Any JSON value. Facts arrive nested from sources; a mapping flattens them for display. */
 export type FactValue = string | number | boolean | null | FactValue[] | { [key: string]: FactValue };
@@ -181,6 +182,7 @@ export const BatchSchema = z
     items: z.array(BatchItemSchema).optional().describe('Open items that point at entities by key or by fact, for sources that track work rather than things'),
     changes: z.array(ChangesSchema).optional().describe('Recent history of repositories, for sources that read code; the hub keeps the latest per repository'),
     deployments: z.array(DeploymentSchema).max(2000).optional().describe('Deployments a catalog recorded, for a source that reads one (VAN-3059); the hub keeps them per source'),
+    tickets: z.array(TicketSchema).max(5000).optional().describe("A tracker mirror's tickets (VAN-3076): every one on its first read, then those the tracker changed; the hub writes each into the mirror's workspace"),
   })
   .strict();
 
@@ -238,7 +240,9 @@ export function mergeBatches(batches: readonly Batch[], observed: string): Batch
   const items = new Map<string, BatchItem>();
   const changes = new Map<string, Changes>();
   const deployments = new Map<string, Deployment>();
+  const tickets = new Map<string, Ticket>();
   for (const b of batches) {
+    for (const t of b.tickets ?? []) tickets.set(t.key, t);
     for (const d of b.deployments ?? []) deployments.set(d.id, d);
     for (const c of b.changes ?? []) changes.set(c.repository, c);
     if (b.source !== first.source) throw new Error(`mergeBatches: sources differ (${first.source}, ${b.source})`);
@@ -246,7 +250,7 @@ export function mergeBatches(batches: readonly Batch[], observed: string): Batch
     for (const r of b.relations) relations.set(relationKey(b.source, r), r);
     for (const i of b.items ?? []) items.set(batchItemKey(b.source, i), i);
   }
-  return { source: first.source, observed, entities: [...entities.values()], relations: [...relations.values()], ...(items.size ? { items: [...items.values()] } : {}), ...(changes.size ? { changes: [...changes.values()] } : {}), ...(deployments.size ? { deployments: [...deployments.values()] } : {}) };
+  return { source: first.source, observed, entities: [...entities.values()], relations: [...relations.values()], ...(items.size ? { items: [...items.values()] } : {}), ...(changes.size ? { changes: [...changes.values()] } : {}), ...(deployments.size ? { deployments: [...deployments.values()] } : {}), ...(tickets.size ? { tickets: [...tickets.values()] } : {}) };
 }
 
 /** The most bytes a runner sends in one push; the hub refuses a body over 20 MB, and this leaves it room. */
@@ -262,24 +266,30 @@ const bytesOf = (v: unknown): number => Buffer.byteLength(JSON.stringify(v));
  * full read, so what the run did not see is still marked missing.
  */
 export function splitBatch(batch: Batch, max: number = PUSH_SLICE_BYTES): Batch[] {
-  if (!batch.changes?.length || bytesOf(batch) <= max) return [batch];
-  const { changes, ...rest } = batch;
+  if ((!batch.changes?.length && !batch.tickets?.length) || bytesOf(batch) <= max) return [batch];
+  const { changes, tickets, ...rest } = batch;
   const empty: Batch = { source: batch.source, observed: batch.observed, partial: true, entities: [], relations: [] };
-  const base = bytesOf({ ...empty, changes: [] });
+  const out = [...packed(empty, 'changes', changes ?? [], max), ...packed(empty, 'tickets', tickets ?? [], max)];
+  out.push(rest);
+  return out;
+}
+
+/** Parts of one list packed into partial slices of at most `max` bytes each, where each part allows. */
+function packed<K extends 'changes' | 'tickets'>(empty: Batch, key: K, parts: NonNullable<Batch[K]>, max: number): Batch[] {
+  const base = bytesOf({ ...empty, [key]: [] });
   const out: Batch[] = [];
-  let pack: Changes[] = [];
+  let pack: unknown[] = [];
   let size = base;
-  for (const c of changes) {
+  for (const c of parts) {
     const s = bytesOf(c) + 1;
     if (pack.length && size + s > max) {
-      out.push({ ...empty, changes: pack });
+      out.push({ ...empty, [key]: pack });
       pack = [];
       size = base;
     }
     pack.push(c);
     size += s;
   }
-  if (pack.length) out.push({ ...empty, changes: pack });
-  out.push(rest);
+  if (pack.length) out.push({ ...empty, [key]: pack });
   return out;
 }

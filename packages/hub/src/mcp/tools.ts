@@ -8,7 +8,9 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
-import { memberWorkspaces, requireDelete, requireWorkspace } from '../authz.ts';
+import { memberWorkspaces, requireDelete, requireWorkspace, workspaceLock } from '../authz.ts';
+import { workspaceAct } from '../workspace-mirror.ts';
+import { MEMBERS_MAX, MemberSchema, type Member } from '../workspace-members.ts';
 import { moveDocument } from '../documents/move.ts';
 import { moveRegistry } from '../decisions/registry-move.ts';
 import { kindOfDocument } from '../tracking/kinds.ts';
@@ -96,21 +98,33 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
     'vantage_workspaces',
     {
       description:
-        "The workspaces you may open, or make a team workspace you author. A program gets a workspace of its own for its diagrams, decisions, roadmap, and work; a platform gets one for what its programs share. Make one before writing a program's first document when none names it.",
+        "The workspaces you may open, or make a team workspace you author. A program gets a workspace of its own for its diagrams, decisions, roadmap, and work; a platform gets one for what its programs share. Make one before writing a program's first document when none names it. members sets a workspace's members in bulk (each person by email or team:<slug>, with a role; replace sets the whole roster). A tracker mirror (VAN-3076) is a workspace a jira-mirror connector writes, locked while it is live: mirror makes one live, cutover turns it off and the workspace takes writes, sister names the native workspace it sits under, readOnly locks any workspace that is not a live mirror. Only the workspace's owner or an org admin sets mirror, cutover, sister, and readOnly.",
       inputSchema: {
-        action: z.enum(['list', 'create']).default('list'),
+        action: z.enum(['list', 'create', 'members', 'mirror', 'cutover', 'sister', 'readOnly']).default('list'),
         name: z.string().min(1).max(120).optional().describe('For create: the display name'),
-        slug: z.string().min(1).max(64).optional().describe('For create: the url slug; default the slug of the name'),
+        slug: z.string().min(1).max(64).optional().describe('For create: the url slug; default the slug of the name. For every other action but list: the workspace'),
+        members: z.array(MemberSchema).max(MEMBERS_MAX).optional().describe('For members: who and their role'),
+        replace: z.boolean().optional().describe('For members: true removes every other person and team grant and waiting invite'),
+        connector: z.string().min(1).optional().describe('For mirror: the slug of a jira-mirror connector in the workspace'),
+        kind: z.string().min(1).optional().describe("For mirror: the prefix of the workspace's kind its tickets become"),
+        mapping: z.string().min(1).max(200_000).optional().describe("For mirror: the import's mapping file, as YAML (vantage_work_import writes a starter)"),
+        sister: z.string().min(1).nullable().optional().describe('For mirror and sister: the native workspace it sits under; null for none'),
+        on: z.boolean().optional().describe('For readOnly: true locks it, false opens it'),
       },
     },
-    guarded<{ action?: 'list' | 'create' | undefined; name?: string | undefined; slug?: string | undefined }>('vantage_workspaces', async (args) => {
+    guarded<{ action?: 'list' | 'create' | 'members' | 'mirror' | 'cutover' | 'sister' | 'readOnly' | undefined; name?: string | undefined; slug?: string | undefined; members?: Member[] | undefined; replace?: boolean | undefined; connector?: string | undefined; kind?: string | undefined; mapping?: string | undefined; sister?: string | null | undefined; on?: boolean | undefined }>('vantage_workspaces', async (args) => {
       if (args.action === 'create') {
         if (!args.name) return text('name is required to make a workspace', true);
         const made = await createTeamWorkspace(ctx, p, who, { name: args.name, slug: args.slug });
         return text(`made workspace ${made.slug} (${made.name}); you are its author`);
       }
+      if (args.action && args.action !== 'list') {
+        if (!args.slug) return text(`slug names the workspace to ${args.action}`, true);
+        return text(await workspaceAct(ctx, p, args.slug, { ...args, action: args.action }));
+      }
       const rows = await memberWorkspaces(ctx.db, p);
-      return text(rows.map((w) => `${w.slug}  ${w.name}  (${w.kind}, ${w.role})`).join('\n') || 'no workspaces');
+      const slugOf = new Map(rows.map((w) => [w.id, w.slug]));
+      return text(rows.map((w) => `${w.slug}  ${w.name}  (${w.kind}, ${w.role}${workspaceLock(w) ? `, ${workspaceLock(w) === 'mirror' ? 'live mirror' : 'read-only'}` : ''}${w.sister_id ? `, under ${slugOf.get(w.sister_id) ?? 'a workspace you cannot open'}` : ''})`).join('\n') || 'no workspaces');
     }),
   );
 

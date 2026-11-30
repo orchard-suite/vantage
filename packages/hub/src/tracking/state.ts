@@ -108,6 +108,8 @@ export interface Submitted extends Submitter {
 /** What each kind of event sets. An event holds the values it set and never a body's text. */
 export type EventData =
   | { readonly type: 'created'; readonly key: string; readonly number: number; readonly kindId: string; readonly workspaceId: string; readonly ref: string | null; readonly title: string; readonly state: string; readonly class: StateClass; readonly askerId: string | null; readonly labels: Readonly<Record<string, LabelValue>>; readonly revision: string | null; readonly bodyId: string | null; readonly owner?: Owner | null; readonly scope?: string | null; readonly imported?: Imported; readonly askerAgent?: string | null }
+  /** A tracker mirror read a change to the ticket (VAN-3076): what it now says, set whole, at the tracker's time of the change. Only the mirror's connector writes one. */
+  | { readonly type: 'mirrored'; readonly at: string; readonly title?: string; readonly state?: string; readonly class?: StateClass; readonly labels?: Readonly<Record<string, LabelValue>>; readonly owner?: Owner | null; readonly bodyId?: string }
   | { readonly type: 'changed'; readonly title?: string; readonly labels?: Readonly<Record<string, LabelValue | null>>; readonly revision?: string; readonly bodyId?: string }
   /** `on` is the day the mover attests the work was done, on a report-done move only (VAN-3038). */
   /** `submits` names who submitted the work, on a move into the state that waits on proof: a report done, a finish, or a closing commit the hub read (VAN-2013). */
@@ -143,6 +145,8 @@ export type EventType = EventData['type'];
 export interface Imported {
   readonly ticket: string;
   readonly url: string;
+  /** The tracker it came from, for the mark an item wears beside its ticket's key (VAN-3076). */
+  readonly tracker?: string;
   readonly opened: string;
   readonly closed?: string;
 }
@@ -152,6 +156,8 @@ export interface Said {
   readonly by: string | null;
   readonly name: string;
   readonly at: string;
+  /** The comment's id in the tracker, so a mirror never notes it twice. */
+  readonly ref?: string;
 }
 
 /** What one agent run did on an item, as the run reports it. */
@@ -249,6 +255,17 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       const at = d.proven && d.proven < e.at ? d.proven : e.at;
       return { ...s, state: d.to, class: d.class, stateSince: at, enteredFrom: d.from, began: before.began ?? (d.class === 'in-progress' ? at : null), attested: d.on ?? null, ...(d.revision !== undefined ? { revision: d.revision } : {}), ...(d.submits ? { submitted: { ...d.submits, at } } : {}), notes: before.notes + (d.note ? 1 : 0) };
     }
+    case 'mirrored': {
+      const moved = d.state !== undefined && d.state !== before.state;
+      return {
+        ...s,
+        ...(d.title !== undefined ? { title: d.title } : {}),
+        ...(d.labels !== undefined ? { labels: d.labels } : {}),
+        ...(d.owner !== undefined ? { owner: d.owner } : {}),
+        ...(d.bodyId !== undefined ? { bodyId: d.bodyId } : {}),
+        ...(moved ? { state: d.state!, class: d.class ?? before.class, stateSince: d.at, enteredFrom: before.state, began: before.began ?? (d.class === 'in-progress' ? d.at : null) } : {}),
+      };
+    }
     case 'restated':
       return { ...s, state: d.to, class: d.class, stateSince: e.at, enteredFrom: d.from, began: before.began ?? (d.class === 'in-progress' ? e.at : null) };
     case 'held':
@@ -300,6 +317,10 @@ export function blank(d: EventData): EventData {
     case 'created': {
       const { imported: _imported, ...rest } = d;
       return { ...rest, title: ERASED, labels: {}, ref: null, revision: null, bodyId: null };
+    }
+    case 'mirrored': {
+      const { bodyId: _bodyId, ...rest } = d;
+      return { ...rest, ...(d.title !== undefined ? { title: ERASED } : {}), ...(d.labels ? { labels: {} } : {}) };
     }
     case 'changed':
       return { type: 'changed', ...(d.title !== undefined ? { title: ERASED } : {}), ...(d.labels ? { labels: Object.fromEntries(Object.keys(d.labels).map((k) => [k, null])) } : {}) };
