@@ -18,6 +18,7 @@ import { recordAt, requireDocumentAt } from './things.ts';
 import { workspaceAt } from './workspace-at.ts';
 import { itemThing, placeAddress } from './items.ts';
 import { find as findItems } from '../tracking/read.ts';
+import { standardThing } from '../standards/text.ts';
 
 export interface Listed {
   readonly address: string;
@@ -30,6 +31,8 @@ export interface Listed {
   readonly binary?: true;
   /** A file the document imports; kept so the folder draws, and never written back. */
   readonly readonly?: true;
+  /** A read-only copy whose header the laptop stamps with the version it holds and when it was fetched, such as a scope's standard (VAN-5007). */
+  readonly stamped?: true;
 }
 
 const recordPath = (prefix: string, number: number, title: string): string => `decisions/${prefix}/${formatNumber(number)}-${slug(title) || 'record'}.md`;
@@ -82,6 +85,11 @@ export async function listThings(ctx: AppContext, p: Principal, given: Address):
     }
     case 'registry':
       return registryThings(ctx, p, a.prefix);
+    case 'standard': {
+      // One file per scope: the edition the hub builds, with its profile before its lines.
+      const t = await standardThing(ctx, p, a.scope);
+      return [{ address: t.address, path: `standard/${t.address.slice('standard/'.length).replace(/[^A-Za-z0-9._@-]/g, '-')}.md`, version: t.version, hash: await sha256(t.text), stamped: true }];
+    }
     case 'workspace': {
       const ws = await workspaceAt(ctx, p, a.workspace, 'viewer');
       const out: Listed[] = [];
@@ -90,7 +98,7 @@ export async function listThings(ctx: AppContext, p: Principal, given: Address):
       return out;
     }
     default:
-      throw badRequest('a working copy holds a document, a registry, a record, a kind, an item, or a workspace');
+      throw badRequest("a working copy holds a document, a registry, a record, a kind, an item, a workspace, or a scope's standard");
   }
 }
 

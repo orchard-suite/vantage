@@ -13,7 +13,7 @@ import { maybe } from '../db/db.ts';
 import { bindingOf } from '../standards/inherit.ts';
 import { scopeKey, scopeName } from '../standards/model.ts';
 import { editionOf, hasStandards } from '../standards/repo.ts';
-import { STANDARD, standardText } from '../standards/text.ts';
+import { STANDARD, standardThing } from '../standards/text.ts';
 
 /** The most items above an item a card names. */
 export const CLIMB_MAX = 4;
@@ -82,6 +82,6 @@ async function standardLine(ctx: AppContext, p: Principal, item: { readonly work
   const name = item.scope ?? scopeName(await bindingOf(ctx.db, p.orgId, item.workspaceId));
   const e = await editionOf(ctx.db, p.orgId, scopeKey(name));
   if (!e) return `${STANDARD}/${name} (the standard for its scope, no edition published yet)`;
-  const size = new TextEncoder().encode(standardText({ name, title: e.manifest.name, kind: e.manifest.kind }, e)).length;
+  const size = new TextEncoder().encode((await standardThing(ctx, p, `${name}@${e.version}`)).text).length;
   return `${STANDARD}/${name}@${e.version} (the standard for its scope, ${size} bytes)`;
 }

@@ -1601,6 +1601,8 @@ only for YAML that is saved nowhere.
 Work on files. `vantage_checkout` writes a document, a registry, a record,
 or a workspace into a folder: each document in `workspace/document/` with
 its YAML, pages, and pictures, and each record in `decisions/REGISTRY/`.
+A scope's standard, `standard/<scope>`, is one read-only file in
+`standard/`, stamped with the version it holds and when it was fetched.
 Search, read, and edit them with your own tools; render and validate the
 YAML by its `file`. Then `vantage_sync` the folder. It sends what changed,
 answers one line per thing saved, and brings back what changed on the hub.
@@ -2944,14 +2946,32 @@ position:
 - It reaches its own scope and, unless `below: false`, every scope below.
   `facets` reach every scope elsewhere in the tree that carries one.
 - `vantage_read standard/<scope>` reads the scope's newest edition: a
-  header (edition, hash, what it built on), one `##` section per area (the
-  record's category), a line each with its record and how it got here
-  (`own`, `from payments < acme`, `by facet moves-money from finance`),
-  then `## Packs`, `## Procedures` (the pages that cite its lines), and
-  what changed. `standard/estate` is the whole estate's.
+  header (its name, `owner` (the scope above it, or a workspace's owner
+  where a program binds it too), `program` when one does, `steward`,
+  edition, hash, what it built on), then `## Profile` with a `###` part
+  for each profile field the estate names (an inherited one says where
+  from) and `## Program profile` for a program, then one `##` section per
+  area (the record's category), a line each with its record and how it
+  got here (`own`, `from payments < acme`, `by facet moves-money from
+  finance`), then `## Packs`, `## Procedures` (the pages that cite its
+  lines), and what changed. `standard/estate` is the whole estate's.
   `standard/<scope>#security` reads one area; `standard/<scope>@3` reads
   edition 3. Hold the version you read and send it as `held`: an edition
   that has not changed answers one line.
+- On a laptop, read it from disk. In a repository its estate maps to a
+  hub and workspace, the session starts with one line: how many lines
+  bind the work, and the path of the copy in the cache
+  (`~/.cache/vantage/standards/<hub>/<workspace>/standard/<scope>.md`).
+  Read that file with your own tools. Its header ends with `held` (the
+  version it holds) and `fetched` (when the hub last said it is current).
+  Before a step that writes (a commit, a record, an apply), send
+  `vantage_read standard/<scope>` with `held` set to that version: one
+  line while it is current, the new edition when it is not. When the hub
+  does not answer, the session line and the read both say how long ago
+  the copy was fetched: treat it as stale. The gate checks every change
+  against the current edition, so a stale copy costs a redo, never a
+  breach. `vantage_checkout standard/<scope>` writes the same copy into
+  any folder; it is never sent back.
 - `vantage_outline standard` lists every scope's edition and any that
   wait or were refused; `vantage_outline standard/<scope>` lists its areas
   and its editions.

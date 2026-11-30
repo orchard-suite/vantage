@@ -1,0 +1,21 @@
+#!/bin/sh
+# Runs when a session starts. In a repository its estate maps to a hub and
+# workspace, it refreshes this machine's copy of the standard that binds
+# the workspace, in the user's cache, and says one line: how many lines
+# bind here and where the file is, or, when the hub does not answer, how
+# old the copy is (VAN-5007). Silent outside a mapped repository, when
+# bun or the plugin's packages are not installed, and when this machine is
+# signed in to another hub or to none.
+set -u
+dir="${CLAUDE_PROJECT_DIR:-$PWD}"
+root="$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null)" || exit 0
+here="$(cd "$(dirname "$0")" && pwd)"
+resolved="$(sh "$here/pointer.sh" "$root")"
+field() { printf '%s\n' "$resolved" | sed -n "s/^$1: //p" | head -1; }
+[ "$(field pointer)" = "present" ] || exit 0
+hub="$(field hub)"
+workspace="$(field workspace)"
+[ -n "$hub" ] && [ -n "$workspace" ] || exit 0
+command -v bun >/dev/null 2>&1 || exit 0
+[ -d "$here/../node_modules" ] || exit 0
+exec bun "$here/../packages/cli/src/main.ts" standard --hub "$hub" --workspace "$workspace" 2>/dev/null

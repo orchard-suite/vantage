@@ -11,10 +11,11 @@ import { sha256 } from '../crypto.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { badRequest, HttpError } from '../http.ts';
-import { listScopes } from '../scopes/repo.ts';
+import { lineage, listScopes } from '../scopes/repo.ts';
 import { scopeSetting } from '../scopes/setting.ts';
+import { fieldTitle, resolveProfile, type ProfileField } from '../scopes/profile.ts';
 import type { Change, Edition, PackPin, StandardLine } from './model.ts';
-import { BOTH, ESTATE, scopeKey, scopeName } from './model.ts';
+import { BOTH, ESTATE, scopeKey, scopeName, splitBinding } from './model.ts';
 import { editionOf } from './repo.ts';
 import { StandardSettingSchema, standardSetting, type StandardSetting } from './setting.ts';
 import { dayOf } from '../day.ts';
@@ -69,15 +70,34 @@ export interface ScopeHead {
   readonly title: string;
   readonly kind: string;
   readonly steward?: string;
+  /** The scope that owns it in the tree: its parent, or a workspace's owner in an owner and program binding. */
+  readonly owner?: string;
+  /** The program an owner and program binding serves. */
+  readonly program?: string;
+  /** The estate's profile fields (VAN-3017), nearest first: the scope's, or the owner's in a binding. */
+  readonly profile?: readonly ProfileField[];
+  /** The program's profile, in an owner and program binding. */
+  readonly programProfile?: readonly ProfileField[];
 }
 
+/** One profile as sections under its heading: a field each, marked when it is inherited. */
+function profileText(heading: string, profile: readonly ProfileField[] | undefined): string[] {
+  if (!profile?.length) return [];
+  return ['', `## ${heading}`, ...profile.flatMap((f) => ['', `### ${fieldTitle(f.field)}`, '', f.value, ...(f.from ? ['', `Inherited from ${f.from}.`] : [])])];
+}
+
+/** Who the standard belongs to, before the lines that bind it (VAN-5007): its owner, steward, and profile. */
+const headOf = (head: ScopeHead): Record<string, string> => ({ ...(head.owner ? { owner: head.owner } : {}), ...(head.program ? { program: head.program } : {}) });
+
 export function standardText(head: ScopeHead, e: Edition | undefined): string {
-  if (!e) return `---\n${stringify({ standard: head.name, name: head.title, kind: head.kind, ...(head.steward ? { steward: head.steward } : {}), edition: 'none' }, { lineWidth: 0 })}---\n\nNo line reaches ${head.name} yet. A line is the position of an accepted record (guide#standards).\n`;
+  const profile = [...profileText('Profile', head.profile), ...profileText('Program profile', head.programProfile)];
+  if (!e) return `---\n${stringify({ standard: head.name, name: head.title, kind: head.kind, ...headOf(head), ...(head.steward ? { steward: head.steward } : {}), edition: 'none' }, { lineWidth: 0 })}---\n${profile.length ? `${profile.join('\n')}\n` : ''}\nNo line reaches ${head.name} yet. A line is the position of an accepted record (guide#standards).\n`;
   const b = e.body;
   const header = {
     standard: head.name,
     name: e.manifest.name,
     kind: e.manifest.kind,
+    ...headOf(head),
     ...(e.manifest.steward ? { steward: e.manifest.steward } : {}),
     edition: e.version,
     hash: e.hash,
@@ -90,7 +110,7 @@ export function standardText(head: ScopeHead, e: Edition | undefined): string {
     pages: b.pages.length,
     ...(b.conflicts?.length ? { conflicts: b.conflicts.length } : {}),
   };
-  const out = [`---\n${stringify(header, { lineWidth: 0 })}---`];
+  const out = [`---\n${stringify(header, { lineWidth: 0 })}---`, ...profile];
   const areas = [...new Set(b.lines.map((l) => l.area))];
   const bent = (l: StandardLine): number => b.exceptions.filter((x) => x.line_record === l.record).length;
   for (const area of areas) out.push('', `## ${area}`, '', ...b.lines.filter((l) => l.area === area).map((l) => lineText(l, bent(l))));
@@ -114,17 +134,26 @@ export function parseStandardName(text: string): { name: string; version?: numbe
 export async function scopeHead(ctx: AppContext, p: Principal, name: string): Promise<ScopeHead | undefined> {
   if (name === ESTATE) return { name, title: 'The whole estate', kind: ESTATE };
   const s = (await listScopes(ctx.db, p.orgId, (await scopeSetting(ctx.db, p.orgId)).source)).find((x) => x.id === name);
-  return s ? { name, title: s.name, kind: s.kind, ...(s.steward ? { steward: s.steward } : {}) } : undefined;
+  return s ? { name, title: s.name, kind: s.kind, ...(s.steward ? { steward: s.steward } : {}), ...(s.parent ? { owner: s.parent } : {}) } : undefined;
+}
+
+/** The profile a standard opens with: the scope's, or an owner and program binding's owner and program, each as the tree has it now. */
+async function withProfile(ctx: AppContext, p: Principal, head: ScopeHead): Promise<ScopeHead> {
+  const fields = (await scopeSetting(ctx.db, p.orgId)).profile;
+  const of = async (id: string): Promise<ProfileField[]> => resolveProfile(await lineage(ctx.db, p.orgId, id), fields);
+  const pair = splitBinding(scopeKey(head.name));
+  if (!pair) return head.name === ESTATE ? head : { ...head, profile: await of(head.name) };
+  return { ...head, ...(pair.owner ? { owner: pair.owner, profile: await of(pair.owner) } : {}), program: pair.program, programProfile: await of(pair.program) };
 }
 
 /** The text and version of one scope's standard, the newest edition or the one named. */
 export async function standardThing(ctx: AppContext, p: Principal, address: string): Promise<{ address: string; version: string; text: string }> {
   const { name, version } = parseStandardName(address);
   const e = await editionOf(ctx.db, p.orgId, scopeKey(name), version);
-  const head = (await scopeHead(ctx, p, name)) ?? (e ? { name, title: e.manifest.name, kind: e.manifest.kind } : undefined);
-  if (!head) throw new HttpError(404, `no scope ${name}; vantage_outline scopes lists them, and standard/estate is the whole estate`);
+  const found = (await scopeHead(ctx, p, name)) ?? (e ? { name, title: e.manifest.name, kind: e.manifest.kind } : undefined);
+  if (!found) throw new HttpError(404, `no scope ${name}; vantage_outline scopes lists them, and standard/estate is the whole estate`);
   if (version !== undefined && !e) throw new HttpError(404, `${name} has no edition ${version}; vantage_outline ${STANDARD}/${name} lists its editions`);
-  return { address: `${STANDARD}/${version !== undefined ? address : name}`, version: editionVersion(e), text: standardText(head, e) };
+  return { address: `${STANDARD}/${version !== undefined ? address : name}`, version: editionVersion(e), text: standardText(await withProfile(ctx, p, found), e) };
 }
 
 export function settingsText(s: StandardSetting): string {

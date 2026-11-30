@@ -104,3 +104,26 @@ describe('session hook', () => {
     expect(hook(repo('git@github.com:acme-tools/widgets.git'))).toContain('This estate maps it to workspace tools on https://vantage.example.com.');
   });
 });
+
+describe('standard hook', () => {
+  const standardHook = (dir: string, extra: Record<string, string> = {}): string => Bun.spawnSync(['sh', join(SCRIPTS, 'standard-check.sh')], { env: env({ CLAUDE_PROJECT_DIR: dir, ...extra }) }).stdout.toString().trim();
+
+  test('is silent outside a mapped repository, and when this machine is signed in to no hub or another one', () => {
+    expect(standardHook(join(scratch))).toBe('');
+    expect(standardHook(repo('git@github.com:acme/app.git'))).toBe('');
+    expect(standardHook(repo('git@github.com:acme/app.git', 'document: app\n'))).toBe('');
+    const mapped = repo('git@github.com:acme-tools/widgets.git', 'document: widgets\n');
+    expect(standardHook(mapped)).toBe('');
+    expect(standardHook(mapped, { VANTAGE_HUB_URL: 'https://other.example.org', VANTAGE_HUB_TOKEN: 'x' })).toBe('');
+  });
+
+  test('says in one line that the mapped hub did not answer and no copy is here yet', () => {
+    const local = join(scratch, 'local.yaml');
+    writeFileSync(local, '- match: github.com/acme-tools/*\n  hub: http://127.0.0.1:9\n  workspace: tools\n');
+    const mapped = repo('git@github.com:acme-tools/widgets.git', 'document: widgets\n');
+    const out = standardHook(mapped, { VANTAGE_HUB_URL: 'http://127.0.0.1:9', VANTAGE_HUB_TOKEN: 'x', VANTAGE_REPOS_CONFIG: local, XDG_CACHE_HOME: join(scratch, 'cache') });
+    expect(out).toStartWith('Vantage: the hub at http://127.0.0.1:9 did not answer');
+    expect(out).toContain('no copy of the standard that binds this repository is on this machine yet');
+    expect(out.split('\n')).toHaveLength(1);
+  });
+});

@@ -11,6 +11,9 @@ import { createTeamWorkspace } from '../workspace-create.ts';
 import { randomId } from '../crypto.ts';
 import { badRequest, forbidden, notFound } from '../http.ts';
 import { maybe } from '../db/db.ts';
+import { bindingOf } from '../standards/inherit.ts';
+import { scopeName } from '../standards/model.ts';
+import { STANDARD } from '../standards/text.ts';
 import { listNotifications, NotificationSettingsSchema } from '../notify/notify.ts';
 import { listReviews } from '../worker/review.ts';
 
@@ -45,11 +48,12 @@ export function workspaceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
     return c.json({ ...made, kind: 'team', role: 'author' }, 201);
   });
 
-  reg.add({ method: 'get', path: '/workspaces/:workspace', summary: 'One workspace; authors also see its grants', tag: 'workspaces', params: ['workspace'], auth: 'viewer' });
+  reg.add({ method: 'get', path: '/workspaces/:workspace', summary: "One workspace, with the address of the standard that binds it (standard/<scope>, VAN-5007); authors also see its grants", tag: 'workspaces', params: ['workspace'], auth: 'viewer' });
   app.get('/workspaces/:workspace', async (c) => {
     const ws = await requireWorkspace(ctx.db, c.get('principal'), c.req.param('workspace'), 'viewer');
     const grants = ws.role === 'author' ? await ctx.db.query('select id, role, subject_kind, subject_id, created_at from grants where workspace_id = $1 order by created_at', [ws.id]) : undefined;
-    return c.json({ id: ws.id, slug: ws.slug, name: ws.name, kind: ws.kind, role: ws.role, settings: ws.settings, disabledAt: ws.disabled_at, purgeAfter: ws.purge_after, ...(grants ? { grants } : {}) });
+    const standard = `${STANDARD}/${scopeName(await bindingOf(ctx.db, principal(c).orgId, ws.id))}`;
+    return c.json({ id: ws.id, slug: ws.slug, name: ws.name, kind: ws.kind, role: ws.role, settings: ws.settings, disabledAt: ws.disabled_at, purgeAfter: ws.purge_after, standard, ...(grants ? { grants } : {}) });
   });
 
   reg.add({ method: 'patch', path: '/workspaces/:workspace', summary: 'Rename a workspace or change its settings (retention, freshness threshold, guest links, notifications, who may delete diagrams). Only the workspace owner and org admins change deleteDiagrams', tag: 'workspaces', params: ['workspace'], body: { name: 'display name', settings: 'retentionVersions, freshnessDays, guestLinks, deleteDiagrams: authors|makers|owner, notifications: { to: [{ person: email } | { group: slug } | { chain: slug }], kinds }' }, auth: 'author', responses: { '200': 'changed', '403': 'deleteDiagrams changed by someone other than the owner or an org admin' } });
