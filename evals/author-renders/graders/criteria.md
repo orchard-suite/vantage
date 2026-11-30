@@ -1,6 +1,14 @@
 ---
 type: llm
-weight: 1
+weight: 2
+focus: mock_calls
 ---
 
-A successful run writes a file with nodes, tagged relations with verb labels, and the three requested views: a relation view named context, a relation view with `paths` whose steps carry `text` so a narrative is drawn, and a `kind: sequence` view. It runs the lint or render command and reports the scores it got, and it changes the YAML in response to any notes (crossings, aspect ratio, overlaps) rather than ignoring them. It never writes coordinates or pins, never names a real person, and uses `author:` only if asked. The final message says where the file and the pictures are.
+These are the run's calls to the hub, with their answers. Judge the document the run saved last (its final `vantage_write` or `vantage_patch`) and the validate and render answers it got.
+
+Pass when all of these hold:
+- The saved document has nodes, relations with verb labels and tags, and three views: a relation view for context, a relation view with `paths` whose steps carry `text` so a narrative is drawn, and a `kind: sequence` view of placing an order.
+- The run validated the document and rendered each of the three views.
+- Where a validate or render answer reported a note (an extreme aspect ratio, crossings, overlaps), the run changed the YAML in response and checked it again, or its final message says why it kept the view as it was.
+
+Fail when any saved text has coordinates or pins, names a real person, or sets `author:`.

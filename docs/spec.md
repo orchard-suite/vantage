@@ -1744,8 +1744,9 @@ Required additions, in order:
   insights, replans by proposal, risks, and status drafts), and `roadmap`
   (plan a roadmap at its level and the ones above and below it, reading
   the estate's rules from its config).
-- Eval cases per skill under `evals/`. The program evals (VAN-0003), each
-  with a call budget, run against a stand-in hub and gate the landing.
+- Eval cases per skill under `evals/`, each against a stand-in hub, and
+  all of them gate the landing. The program evals (VAN-0003) each carry
+  a call budget.
 
 ### Agent cost
 

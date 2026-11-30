@@ -1,0 +1,30 @@
+title: Portal
+nodes:
+  - { name: Shoppers, type: users }
+  - { name: Web Portal, type: web }
+  - { name: Orders API, type: api }
+  - { name: Orders DB, type: database }
+  - { name: Order Events, type: queue }
+  - { name: Receipt Worker, type: worker }
+  - { name: Email Service, type: external }
+relations:
+  - { from: shoppers, to: web-portal, label: places orders, tags: [requests] }
+  - { from: web-portal, to: orders-api, label: calls, tags: [requests] }
+  - { from: orders-api, to: orders-db, label: reads and writes, tags: [requests] }
+  - { from: orders-api, to: order-events, label: publishes, tags: [requests] }
+  - { from: receipt-worker, to: order-events, label: consumes, tags: [requests] }
+  - { from: receipt-worker, to: email-service, label: emails receipts, tags: [requests] }
+views:
+  - id: requests
+    title: Requests
+    include: { tags: [requests] }
+    paths:
+      - title: An order
+        steps:
+          - { from: shoppers, to: web-portal, text: A shopper places an order. }
+          - { from: web-portal, to: orders-api }
+  - id: seq
+    title: Placing an Order
+    kind: sequence
+    steps:
+      - { from: shoppers, to: nobody, label: x }

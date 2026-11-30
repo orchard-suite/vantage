@@ -7,8 +7,9 @@ check:
 	bun run --filter @vantage/viewer build
 	bun run check
 
-# The program evals (VAN-0003): each job a program agent does, against a
-# stand-in hub, inside its budget. They call a model with the lander's own
+# Every skill eval: each case runs against a stand-in hub of its own, or
+# the suite's in evals/mocks/, and the program evals (VAN-0003) inside
+# their budgets. They call a model with the lander's own
 # Claude credential, so CI cannot run them; the landing check does, and the
 # release verifies that check's proof. Their inputs are the skills, the
 # evals, and the plugin's manifest and server config, so a landing that
@@ -18,7 +19,7 @@ evals:
 	@if git diff --quiet origin/main -- $(EVAL_INPUTS); then \
 		echo "evals: no skill or eval changed since origin/main"; \
 	else \
-		claude plugin eval . --tag program --runs 3 --concurrency 8 --judge-model sonnet --threshold 0.8 --ablation none --trust-plugin --no-publish; \
+		claude plugin eval . --runs 3 --concurrency 8 --judge-model sonnet --threshold 0.8 --ablation none --trust-plugin --no-publish; \
 	fi
 
 # Lands main: release-damnit land runs the config's check (make check evals) on

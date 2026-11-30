@@ -30,7 +30,8 @@ lifecycle moves it through, and the people and runs that hold it. Read
    every workspace: what waits on them (reviews, questions, moves, and
    proposed records they accept or decline), what their agents work now,
    what they own and watch, and what is due.
-2. Claim the item and start it in one call:
+2. Claim the item and start it in one call, before you read past its
+   card, even when you expect the first thing you do is ask:
 
    ```json
    {"actions": [{"item": "SW-12", "claim": true}, {"item": "SW-12", "move": "doing"}]}

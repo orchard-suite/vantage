@@ -1,0 +1,166 @@
+## Decision records in a hub
+
+Architecture decision records live in a hub beside the diagrams of the
+systems they decide about. A registry is a numbered set of records held by
+a workspace: an organization keeps one for decisions that apply across
+programs, and each program keeps one in the workspace its diagrams live
+in. A registry's prefix (`ORG`, `SHOP`) never changes and is unique in the
+organization.
+
+A record is cited three ways:
+
+| Form | Where |
+|---|---|
+| `SHOP-2001` | everywhere: a box's `decisions`, a page, another registry's record |
+| `ADR-2001` | only inside a record body, for a record in the same registry |
+| `adr:01JD3K5Q9W8X2Y4Z6A7B8C9D0E` | the machine form, the record's ULID; it never changes |
+
+Numbers are four digits. The first is the category from the registry's
+scheme (by default 0 Governance, 1 Infrastructure, 2 Security, 3 Data, 4
+Compute, 5 Development, 6 Operations); the last three run in order inside
+the category. The next number follows the highest taken there. A number
+is never reused while its record lives, nor after a move; only a record
+discarded by its writer gives its number back.
+
+A record holds a title, a status (Proposed, Accepted, Declined, Deprecated,
+Superseded), the decision date, Last updated, the decision makers by name,
+Context, Decision, Consequences (benefits and costs), Alternatives
+considered (each with why it was rejected), related records, an optional
+position (the line it sets for its scope's standard, guide#standards),
+and links to the boxes and views it governs. How a record stands against
+another standard is said in its Context.
+
+A record is text at its citation. Its text form is a header of fields,
+then its sections:
+
+```markdown
+---
+title: Orders go through one API
+status: accepted
+category: 2
+decided: 2026-11-01
+deciders: [Platform lead]
+related: [SHOP-2002]
+governs:
+  - platform/shop box orders-api
+---
+
+## Context
+
+## Decision
+
+## Consequences
+
+## Alternatives considered
+
+### Shared database
+
+Two writers drift.
+```
+
+A record you read also starts with `record:`, its citation, and `id:`, its
+machine form (`adr:<ULID>`). Both are read-only: a write ignores them. The
+`id` is what a record is known by outside the hub, for its whole life.
+An accepted record also carries `accepted:`, kept by the hub: `by`, the
+person whose write or ruling made it accepted, `via`, the agent that
+wrote it for them, and `at`, when. A write ignores it too. It stays while
+the record is deprecated or superseded, and goes when it is proposed or
+declined again.
+
+The record's outline also says who accepted it, the items that link it
+(`items 2: SHOP-12 (doing), ...`), its history (`vantage_history`), and
+how many comments are open on it. Its page shows the same: who accepted
+it in its header, then its roadmap items, its history, and its comments
+with their replies.
+
+Relations have types. `related:` and `amends:` are lists of citations;
+`inherits:` says how the record stands against the lines that reach its
+scope (guide#standards); `supersedes:` and `superseded_by:` link a
+replacement. The other record shows each one back as `amended_by:`,
+`refined_by:`, `departed_by:`, or `superseded_by:`; only the record that
+names the link changes it.
+
+- Search first: `vantage_find` with `in: SHOP`, or `vantage_outline SHOP`
+  for every record in a line each (`SHOP#3` for one category,
+  `SHOP#accepted` for one status). One decision per record.
+- Read one section: `vantage_read SHOP-2001#decision`. The record's
+  outline lists its sections, what it governs, and what cites it.
+- A refinement while the decision stands is a `vantage_patch`: one
+  sentence swapped in place. Last updated moves to today in the hub's
+  time zone; `minor: true`
+  keeps it for a date or wording fix. The header is text too: swap
+  `status: proposed` for `status: accepted`. Every revision is kept.
+- A new record is a `vantage_write` to the registry (`SHOP`) with the text
+  above. It takes the next number in its category, and the answer names
+  it. `vantage_decision_next` says the number it would take.
+- A reversal is `vantage_decision_supersede`: a new record that takes the
+  next number and marks the old one Superseded by it. The old record keeps
+  its body. A proposed successor marks nothing until it is accepted: the
+  old record stands until then, and stays as it was if it is declined.
+- A proposed record waits on its decision makers, the people named in
+  `deciders` who are on the hub (else its workspace's owner). It shows in
+  their `@me` under Waits on you, with its link. Only they accept it or
+  decline it with a note, on its page or with `POST
+  /api/v1/decisions/<ref>/rule`; an agent never does. Tell your person it
+  waits. A declined record keeps its body and number. Where the estate's
+  `rulings` setting at `standard` says `separate` for the record's kind of
+  scope, nobody who wrote it while it was proposed is among the people it
+  waits on, and their ruling is refused. Without `governs`, the new record governs what the old one did.
+- When the record that replaced it already exists, link the two with a
+  patch of either header: `superseded_by: SHOP-2002` on the old record, or
+  `supersedes: SHOP-2001` on its successor. The successor is in the same
+  registry. The old record is Superseded with no successor named, or the
+  same patch marks it: `status: superseded` with `superseded_by:`. The
+  hub sets both ends and keeps a revision of each. A link once set never
+  changes or comes off, and the refusal names the record it keeps.
+- `vantage_decision_discard` takes back a record you wrote by mistake.
+  It removes the record and frees its number, so the next record in its
+  category takes it when it was the highest there. It works only while
+  nothing points to the record: no document or other record cites it, no
+  record names it in `related` or a supersede link, no item links it, no
+  old citation of it still resolves, and every revision of it is yours.
+  What it governs, its revisions, and its own citations go with it, and
+  the audit log keeps its whole text. Anything that points to it makes it
+  real: the discard is refused with the list of what points to it, and
+  you retire the record instead, with `status: deprecated` or
+  `vantage_decision_supersede`. Run `dryRun: true` first: it answers the
+  same list, or that the record can be discarded.
+- The record tools that are not text (`vantage_decision_supersede`,
+  `vantage_decision_move`, `vantage_decision_discard`, `vantage_decision_import`,
+  `vantage_decision_next`, `vantage_registries`) are called through
+  `vantage_tool`.
+- Link each record to what it governs with `governs`, one line each:
+  `workspace/document box node-id` or `workspace/document view view-id`.
+  The viewer shows a badge with the count on each governed box and lists
+  the records in the box's panel.
+- A box may also cite records in the YAML, and a page in its prose:
+
+  ```yaml
+  - name: Orders API
+    type: api
+    decisions: [SHOP-2001, ORG-0003]
+  ```
+
+  A save refuses a citation that names no record. Cite every record
+  from the boxes and pages it is about: the hub indexes each citation, and
+  the record's Cited by (on its page and in its outline) is built from
+  them.
+- `vantage_decision_move` renumbers a record (`number`), moves it to
+  another category (`category`: it takes the next number there), or to
+  another registry (`registry`). It keeps its `adr:<ULID>`, and its old
+  citation stays an alias that still resolves; no other record ever takes
+  that number. Every document and record that cites it is rewritten as a
+  new version or revision by you, and an `ADR-NNNN` citation never changes
+  meaning: a record that leaves its registry qualifies its own local
+  citations. A source you cannot write keeps the old citation, which still
+  works, and the answer lists it. Run `dryRun: true` first and read what
+  it would rewrite and what it cannot. A save that cites an old number
+  succeeds and names the citation to use now; switch to it.
+- `vantage_decision_import` brings a repository's Markdown records in.
+  On a machine with a disk give it `dir`, the folder that holds them; the
+  files never pass through you. Each keeps its number, dates, status,
+  decision makers, and supersede links; the answer lists every file with
+  its new citation and link, and what it could not map. `dryRun: true`
+  writes nothing.
+- `vantage_registries` lists, creates, and renames registries and changes
+  their category scheme.

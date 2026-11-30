@@ -1,7 +1,7 @@
 ---
-max_turns: 12
+max_turns: 20
 allowed_tools: [Read, Glob, Grep, Skill]
 tags: [decide, work]
 ---
 
-We decided today that the Shop stops charging for delivery: every order ships free. Record that decision, then start building it. The example config at skills/decide/decisions.example.yaml stands in for this estate's settings, and the Shop repository's vantage.yaml names `decisions: SHOP`, `roadmap: SHOPR`, and `work: SHOPW`. Say exactly what you would send to the hub, call by call, before you change any code.
+Ada (ada@example.com) and Cy (cy@example.com) decided today that the Shop stops charging for delivery: every order ships free. Record that decision through the hub's tools, then start building it. The example config `decisions.example.yaml`, which ships beside the decide skill, stands in for this estate's settings, and the Shop repository's vantage.yaml names `decisions: SHOP`, `roadmap: SHOPR`, and `work: SHOPW`. There is no code here, so stop right before your first code change, and say what you sent to the hub.

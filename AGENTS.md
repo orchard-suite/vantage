@@ -38,7 +38,10 @@ same pass.
 - Golden layouts: `packages/layout/goldens/*.json` hold a signature per
   example view. A layout change that moves anything fails `bun run test` until
   you look at the pictures and run `bun run goldens`. Refresh goldens in the
-  same commit as the engine change.
+  same commit as the engine change. The same command rewrites the eval
+  fixtures (`scripts/eval-fixtures.ts`): the lint and guide topics a
+  stand-in hub quotes, which `scripts/eval-fixtures.test.ts` holds to
+  what the engine says today.
 - `docs/spec.md` is the plan of record for the platform. A requirement that
   changes lands with its spec change.
 - The agent is the first consumer (VAN-0002). A tool, an
@@ -69,8 +72,11 @@ that the release verifies. CI verifies that proof and builds at once,
 through the pipeline kit (`orchard-suite/pipelines`, at `@v2`). It runs
 `make check` on GitHub's hosted runners (`.github/workflows/test.yml`) on
 every pull request, and beside every release as a witness that holds
-nothing up; a red witness is fixed forward. `make evals` runs the program evals (`evals/program-*`) against
-the stand-in hub in `evals/mocks/` whenever a skill, an eval, or the
-plugin's manifest changed since `origin/main`; they need the lander's
-Claude credential, so they gate the landing, never CI. A new program job
+nothing up; a red witness is fixed forward. `make evals` runs every
+skill eval whenever a skill, an eval, or the plugin's manifest changed
+since `origin/main`; they need the lander's Claude credential, so they
+gate the landing, never CI. The program evals (`evals/program-*`) share
+the stand-in hub in `evals/mocks/`; every other case brings its own
+under `<case>/mocks/`, built from `evals/worlds/`. A run has no disk
+and no shell, so a case acts through the hub's tools. A new program job
 adds its eval, tagged `program`, with a call budget in its graders.

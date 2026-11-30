@@ -1,6 +1,6 @@
 ---
 name: vantage-brief
-description: "Find the story before anything is written: the questions, one-sentence answers, the gesture and hero per view, and the pages a set needs. Use when someone asks for a diagram, docs, or a runbook."
+description: "Plan which views and pages to make, and why, before any YAML: each view's question, answer, gesture, and hero. Use first when asked for diagrams, a diagram set, docs, or a runbook, even without naming Vantage."
 ---
 
 # Vantage brief

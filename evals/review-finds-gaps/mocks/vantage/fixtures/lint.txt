@@ -1,0 +1,23 @@
+info doc-box-unmentioned: no page names 1 box: github
+  hint: Name each box in the page that explains it, with [[id]], or drop a box nothing explains
+context                 92  867x262  crossings=0 throughBoxes=0 labelOverlaps=0
+  - aspect ratio 3.31 is extreme; consider direction: down or splitting the view
+requests                90  2028x486  crossings=0 throughBoxes=0 labelOverlaps=0
+  - aspect ratio 4.97 is extreme; consider direction: down or splitting the view
+data                    90  843x582  crossings=2 throughBoxes=0 labelOverlaps=0
+  - 2 edge crossings; reorder children with arrange.order or move a relation to another view
+platform                98  1197x591  crossings=0 throughBoxes=0 labelOverlaps=0
+  - 1 long runs follow a container's frame
+deploy                 100  1106x474  crossings=0 throughBoxes=0 labelOverlaps=0
+end-to-end              66  2192x853  crossings=6 throughBoxes=0 labelOverlaps=0
+  - 6 edge crossings; reorder children with arrange.order or move a relation to another view
+  - 1 long runs follow a container's frame
+  - 1 short jogs kink a line
+purchase               100  1146x618  crossings=0 throughBoxes=0 labelOverlaps=0
+release                 98  640x841  crossings=0 throughBoxes=0 labelOverlaps=0
+tour                    90  2028x486  crossings=0 throughBoxes=0 labelOverlaps=0
+  - aspect ratio 4.97 is extreme; consider direction: down or splitting the view
+how-an-order-works     100  1x1  crossings=0 throughBoxes=0 labelOverlaps=0
+runbook                100  1x1  crossings=0 throughBoxes=0 labelOverlaps=0
+shop-review            100  1x1  crossings=0 throughBoxes=0 labelOverlaps=0
+ok: 22 nodes, 23 relations, 12 views

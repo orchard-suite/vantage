@@ -1,0 +1,6 @@
+error unknown-node at evals/worlds/authoring/sample/portal.vantage.yaml:30:27 (views[1].steps[0].to): no node with id nobody (guide#nodes)
+  hint: Declare it under `nodes:` or fix the id
+requests                92  1159x292  crossings=0 throughBoxes=0 labelOverlaps=0
+  - aspect ratio 5.82 is extreme; consider direction: down or splitting the view
+seq                    100  332x164  crossings=0 throughBoxes=0 labelOverlaps=0
+errors found
