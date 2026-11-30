@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.55.1](https://github.com/orchard-suite/vantage/compare/v4.55.0...v4.55.1) (2026-11-30)
+
+### Bug Fixes
+
+* **vantage:** give old device tokens their agent ([c3085dc](https://github.com/orchard-suite/vantage/commit/c3085dc1bdbf198d1a42a42acbc7ba14cfa6be82))
+
 ## [4.55.0](https://github.com/orchard-suite/vantage/compare/v4.54.0...v4.55.0) (2026-11-30)
 
 ### Features
