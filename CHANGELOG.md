@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.51.1](https://github.com/orchard-suite/vantage/compare/v4.51.0...v4.51.1) (2026-11-30)
+
+### Bug Fixes
+
+* **vantage:** standard hook installs its packages ([6334f78](https://github.com/orchard-suite/vantage/commit/6334f7898a3accbcdc3b271cc8cd758fdba301c1))
+
 ## [4.51.0](https://github.com/orchard-suite/vantage/compare/v4.50.0...v4.51.0) (2026-11-30)
 
 ### Features
