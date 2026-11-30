@@ -57,6 +57,16 @@ describe('workspace page', () => {
     expect((await t.app.request('/w/nope', { headers: me.headers })).status).toBe(404);
   });
 
+  test('the Documents part keeps its own address on folder, sort, and layout links', async () => {
+    const { t, me, ws } = await seeded();
+    const made = await t.json(`/api/v1/workspaces/${ws.slug}/folders`, { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Networks' }) });
+    const id = made.body['id'] as string;
+    const html = await (await t.app.request(`/w/${ws.slug}?tab=documents`, { headers: me.headers })).text();
+    expect(html).toContain(`href="/w/${ws.slug}?tab=documents&amp;folder=${id}"`.replace('&amp;', '&'));
+    expect(html).toContain(`href="/w/${ws.slug}?tab=documents&amp;sort=name"`);
+    expect(html).not.toContain('?tab=documents?');
+  });
+
   test('connectors, publications, members and activity tabs', async () => {
     const { t, me, ws } = await seeded();
     const none = await (await t.app.request(`/w/${ws.slug}?tab=connectors`, { headers: me.headers })).text();

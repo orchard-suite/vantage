@@ -85,7 +85,7 @@ function folderBar(m: WorkspaceModel, all: number): string {
   const make = author ? `<details class="new-folder"><summary class="chip">${ico('plus', 13)}New folder</summary><form class="inline-form" data-api="${api}" data-next="folder"><input class="field" name="name" maxlength="80" placeholder="Folder name" aria-label="Folder name" required><button class="btn primary sm">Make it</button></form></details>` : '';
   const current = folders.find((f) => f.id === m.folder);
   const manage = author && current ? `<div class="folder-manage"><form class="inline-form" data-api="${api}/${encodeURIComponent(current.id)}" data-method="PATCH"><input class="field" name="name" maxlength="80" value="${escapeHtml(current.name)}" aria-label="Folder name" required><button class="btn sm">Rename</button></form><button class="btn ghost sm" type="button" data-delete="${api}/${encodeURIComponent(current.id)}" data-next="${base}">${ico('trash', 14)}Remove folder</button><span class="f-hint">Removing a folder keeps its diagrams in the workspace.</span></div>` : '';
-  return `<div class="folders"><div class="folder-chips" role="group" aria-label="Folders">${chip(base, `${ico('grid', 13)}All documents`, all, !m.folder)}${folders.map((f) => chip(`${base}?folder=${encodeURIComponent(f.id)}`, `${ico('layers', 13)}${escapeHtml(f.name)}`, f.count, f.id === m.folder)).join('')}${make}</div>${manage}</div>`;
+  return `<div class="folders"><div class="folder-chips" role="group" aria-label="Folders">${chip(base, `${ico('grid', 13)}All documents`, all, !m.folder)}${folders.map((f) => chip(`${base}&folder=${encodeURIComponent(f.id)}`, `${ico('layers', 13)}${escapeHtml(f.name)}`, f.count, f.id === m.folder)).join('')}${make}</div>${manage}</div>`;
 }
 
 /** The workspace's documents, a section per form, or one folder's. */
@@ -112,7 +112,7 @@ function documentsTab(m: WorkspaceModel, mine: readonly HomeDocument[], now: num
       if (sort !== 'recent') p.set('sort', sort);
       if (layout !== 'grid') p.set('layout', layout);
       const q = p.toString();
-      return `${tabUrl(m.workspace, 'documents')}${q ? `?${q}` : ''}`;
+      return `${tabUrl(m.workspace, 'documents')}${q ? `&${q}` : ''}`;
     },
     empty: folder ? '<b>This folder is empty.</b> Move a diagram here from the menu on its card.' : m.workspace.role === 'author' ? '<b>Nothing here yet.</b> Start a diagram with New diagram, import a drawing, or let an agent save a diagram, pages, or a deck.' : '<b>Nothing here yet.</b> Diagrams, pages, and decks appear when an author saves one.',
     now,
