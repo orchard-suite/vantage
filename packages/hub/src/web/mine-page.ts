@@ -13,6 +13,7 @@ import { plural, when } from './library.ts';
 import { duePill, itemUrl } from './work-views.ts';
 import { clockOf } from '../day.ts';
 import { changesOf, type WaitingRecord } from '../decisions/rule.ts';
+import { rowRuling } from './decisions-page.ts';
 
 const PILL: Record<Row['class'], string> = { 'not-started': '', 'in-progress': 'warn', done: 'ok', parked: '' };
 
@@ -23,7 +24,7 @@ function row(r: Row, why?: readonly string[]): string {
 
 function recordRow(r: WaitingRecord): string {
   const sub = [`in ${r.workspace}`, ...(changesOf(r) ? [changesOf(r)] : []), 'waits for you to accept or decline it'].join(' · ');
-  return `<a class="dec-row" href="${escapeHtml(r.url)}"><span class="ref">${escapeHtml(r.ref)}</span><span class="t"><b>${escapeHtml(r.title)}</b><span>${escapeHtml(sub)}</span></span><span class="pill warn">Proposed</span><time datetime="${escapeHtml(r.updated)}" title="Last updated">${escapeHtml(r.updated)}</time></a>`;
+  return `<a class="dec-row" href="${escapeHtml(r.url)}"><span class="ref">${escapeHtml(r.ref)}</span><span class="t"><b>${escapeHtml(r.title)}</b><span>${escapeHtml(sub)}</span></span><span class="pill warn">Proposed</span><time datetime="${escapeHtml(r.updated)}" title="Last updated">${escapeHtml(r.updated)}</time></a>${rowRuling(r.ref)}`;
 }
 
 function section(id: string, title: string, blurb: string, l: MineList, none: string, why?: Readonly<Record<string, readonly string[]>>, records?: Mine['waiting']['records']): string {

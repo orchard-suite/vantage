@@ -16,6 +16,8 @@ export const DECISIONS_CSS = `
 .dec-row .t span{font-size:12px;color:var(--muted)}
 .dec-row time{font:500 var(--fs-xs) var(--mono);color:var(--faint)}
 .dec-row.gone .t b{color:var(--muted)}
+.dec-row-rule{padding:0 16px 11px 122px}
+@media (max-width:640px){.dec-row-rule{padding-left:110px}}
 @media (max-width:640px){.dec-row{grid-template-columns:80px 1fr}.dec-row time,.dec-row .pill{grid-column:2}}
 .dec-page{display:flex;flex-direction:column;gap:18px;max-width:860px}
 .dec-head{display:flex;flex-direction:column;gap:10px}
