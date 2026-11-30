@@ -20,6 +20,8 @@ import { ico } from './icons.ts';
 import { plural, when } from './library.ts';
 import { duePill, itemUrl } from './work-views.ts';
 import { agentFace, ring } from './marks.ts';
+import type { Approval, Elsewhere } from '../catalog/ask.ts';
+import { approvalHref } from './approval-page.ts';
 
 export interface InboxModel {
   readonly mine: Mine;
@@ -54,6 +56,20 @@ export function recordLine(r: WaitingRecord): Line {
   return { href: r.url, pane: true, lead: ring('proposed'), key: r.ref, title: r.title, why: [`Proposed record in ${r.workspace}`, ...(changes ? [changes] : []), 'you decide it'].join(' · '), side: time(r.updated, r.updated), after: rowRuling(r.ref) };
 }
 
+/** An approval that waits on the reader in another system (VAN-5013): it opens in the pane, with the acts its system opens to them. */
+export function approvalLine(a: Approval, now = Date.now()): Line {
+  const why = [a.kind ?? 'Approval', ...(a.requester ? [`${a.requester} asked`] : []), ...(a.needed && a.needed > 1 ? [`${a.approvedBy.length} of ${a.needed} approvals`] : [])].join(' · ');
+  const at = new Date(a.requestedAt);
+  return { href: approvalHref(a.key), pane: true, lead: `<span class="ib-ico">${ico('key', 14)}</span>`, key: a.source, title: a.title, why, side: Number.isNaN(at.getTime()) ? '' : `<time datetime="${escapeHtml(at.toISOString())}" title="${escapeHtml(clockOf(at))}">${escapeHtml(when(at, now))}</time>` };
+}
+
+/** The approvals from other systems as lines, and the line that says the catalog did not answer when it did not. */
+export function elsewhereLines(e: Elsewhere | undefined, now = Date.now()): { lines: Line[]; more: number; note: string } {
+  if (!e) return { lines: [], more: 0, note: '' };
+  const note = e.error ? `<p class="ib-note" role="status">${ico('warn', 14)}<span>Approvals from other systems are not shown: ${escapeHtml(e.error)}.</span></p>` : '';
+  return { lines: e.rows.map((a) => approvalLine(a, now)), more: e.total - e.rows.length, note };
+}
+
 export function itemLine(r: Row, why: string): Line {
   return { href: itemUrl(r.workspace, r.key), pane: true, lead: ring(r.class), key: r.key, title: r.title, why, side: `${duePill(r)}${time(r.updated, r.updated)}` };
 }
@@ -63,28 +79,29 @@ export function itemRow(r: Row): string {
   return line(itemLine(r, [r.workspace, r.owner ? `owner ${r.owner}` : 'no owner', ...(r.run ? [`${r.run.split(' for ')[0]} is working on it`] : [])].join(' · ')));
 }
 
-export function group(id: string, title: string, lines: readonly Line[], more = 0, moreHref?: string): string {
-  if (!lines.length) return '';
-  return `<section class="ib-group" aria-labelledby="${id}"><h2 id="${id}">${escapeHtml(title)}<span>${lines.length + more}</span></h2>${lines.map(line).join('')}${more ? (moreHref ? `<a class="ib-more" href="${escapeHtml(moreHref)}">${more} more</a>` : `<p class="ib-more">${more} more not shown</p>`) : ''}</section>`;
+export function group(id: string, title: string, lines: readonly Line[], more = 0, moreHref?: string, note = ''): string {
+  if (!lines.length && !note) return '';
+  return `<section class="ib-group" aria-labelledby="${id}"><h2 id="${id}">${escapeHtml(title)}<span>${lines.length + more}</span></h2>${lines.map(line).join('')}${more ? (moreHref ? `<a class="ib-more" href="${escapeHtml(moreHref)}">${more} more</a>` : `<p class="ib-more">${more} more not shown</p>`) : ''}${note}</section>`;
 }
 
 /** True when nothing waits, runs, or reached the reader lately: the first run shows instead. */
 export function inboxEmpty(m: InboxModel, now = Date.now()): boolean {
   const recent = (d: Date): boolean => now - d.getTime() < RECENT_MS;
-  return !m.mine.waiting.total && !m.mine.waiting.records.total && !m.mine.running.total && !m.mentions.some((x) => recent(x.createdAt)) && !m.told.some((x) => recent(x.created_at));
+  return !m.mine.waiting.total && !m.mine.waiting.records.total && !m.mine.elsewhere?.total && !m.mine.elsewhere?.error && !m.mine.running.total && !m.mentions.some((x) => recent(x.createdAt)) && !m.told.some((x) => recent(x.created_at));
 }
 
 export function inboxBody(m: InboxModel, now = Date.now()): string {
   const w = m.mine.waiting;
-  const waits = [...w.records.rows.map(recordLine), ...w.rows.map((r) => itemLine(r, `${r.workspace} · waits for you to ${(w.why[r.key] ?? ['look']).join(' or ')}`))];
-  const waitMore = w.total + w.records.total - waits.length;
+  const away = elsewhereLines(m.mine.elsewhere, now);
+  const waits = [...w.records.rows.map(recordLine), ...away.lines, ...w.rows.map((r) => itemLine(r, `${r.workspace} · waits for you to ${(w.why[r.key] ?? ['look']).join(' or ')}`))];
+  const waitMore = w.total + w.records.total - w.records.rows.length - w.rows.length + away.more;
   const running = m.mine.running.rows.map((r): Line => ({ ...itemLine(r, `${r.workspace} · ${r.run ? `${r.run.split(' for ')[0]} is working on it` : 'an agent is working on it'}`), side: `${agentFace(r.run ?? 'An agent', true)}${time(r.updated, r.updated)}` }));
   const recent = (d: Date): boolean => now - d.getTime() < RECENT_MS;
   const mentions = m.mentions.filter((x) => !x.resolved && recent(x.createdAt)).map((x): Line => ({ href: x.link, pane: false, lead: `<span class="ib-ico">${ico('at', 14)}</span>`, title: x.text, why: `${x.authorLabel ?? 'Someone'} in ${x.documentName}`, side: time(x.createdAt.toISOString(), when(x.createdAt, now)) }));
   const told = m.told.filter((x) => recent(x.created_at)).map((x): Line => ({ href: '/work', pane: false, lead: `<span class="ib-ico">${ico('chat', 14)}</span>`, title: x.title, why: x.body.split('\n')[0] ?? '', side: `<time datetime="${x.created_at.toISOString()}" title="${escapeHtml(clockOf(x.created_at))}">${escapeHtml(when(x.created_at, now))}</time>` }));
   const count = waits.length + waitMore;
   const head = `<header class="ib-head"><h1>Inbox</h1><p>${count ? `${plural(count, 'thing')} ${count === 1 ? 'waits' : 'wait'} on you` : 'Nothing waits on you'}${running.length ? ` · ${plural(running.length, 'agent')} at work` : ''}</p></header>`;
-  const list = [group('ib-wait', 'Waiting on you', waits, waitMore, '/work'), group('ib-run', 'Agents at work', running), group('ib-said', 'Mentions', mentions), group('ib-told', 'From the hub', told)].join('');
+  const list = [group('ib-wait', 'Waiting on you', waits, waitMore, '/work', away.note), group('ib-run', 'Agents at work', running), group('ib-said', 'Mentions', mentions), group('ib-told', 'From the hub', told)].join('');
   const empty = list ? '' : `<p class="none-here"><b>All clear.</b> Nothing waits on you, and no agent of yours is working now.</p>`;
   return listPage('Inbox', head, list || empty);
 }

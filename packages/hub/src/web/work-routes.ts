@@ -42,6 +42,8 @@ import { mineBody } from './mine-page.ts';
 import { defaultLook, itemUrl, WORK_SCRIPT, type WorkLook, type WorkTabModel } from './work-page.ts';
 import { itemBody } from './item-page.ts';
 import { INBOX_SCRIPT } from './inbox.ts';
+import { approvalBody, approvalGone, APPROVAL_SCRIPT } from './approval-page.ts';
+import { approvalFor } from '../catalog/ask.ts';
 import { keysIn, ROADMAP_LOOKS, type RoadmapLook } from '@vantage/model';
 import { linksFor } from '../text/links.ts';
 import { keysOf } from './decisions-page.ts';
@@ -139,7 +141,22 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
     const csrf = c.get('csrf');
     const body = mineBody(await mine(ctx, p), await personNotifications(ctx, p.userId, 20));
-    return c.html(appPage({ title: 'My work', nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'work' }, agents, body }, RULE_SCRIPT + INBOX_SCRIPT + WORK_SCRIPT + COMMENT_SCRIPT));
+    return c.html(appPage({ title: 'My work', nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'work' }, agents, body }, RULE_SCRIPT + INBOX_SCRIPT + WORK_SCRIPT + COMMENT_SCRIPT + APPROVAL_SCRIPT));
+  });
+
+  // One approval that waits on the reader in another system (VAN-5013), read again from the catalog: the pane, or a page.
+  app.get('/approval', async (c) => {
+    const p = c.get('principal');
+    if (!p) throw unauthorized();
+    const key = c.req.query('key') ?? '';
+    const found = key ? await approvalFor(ctx, p, key) : undefined;
+    const html = found ? approvalBody(found.approval) : approvalGone();
+    if (c.req.query('pane')) return c.html(`<div class="pane">${html}</div>`);
+    const workspaces = await memberWorkspaces(ctx.db, p);
+    const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);
+    const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
+    const csrf = c.get('csrf');
+    return c.html(appPage({ title: found?.approval.title ?? 'Approval', nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'home' }, agents, body: `<div class="pane ap-page">${html}</div>` }, APPROVAL_SCRIPT));
   });
 
   // A saved query opened by its link (VAN-3042): its items as the person who opens it may see them.

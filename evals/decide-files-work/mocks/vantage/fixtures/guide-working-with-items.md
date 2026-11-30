@@ -38,8 +38,12 @@
   accept or decline, with what it amends or supersedes and its link), what their agents work now
   under a live claim, what they own and is not done, what of theirs is
   overdue or due soon, and what they watch. Each list gives its total.
-  Over HTTP it is `GET /items?list=mine`; people read the same at `/work`,
-  with the notices the hub sent them.
+  Where the hub reads the estate's approvals inbox, it also lists the
+  approvals that wait on them in other systems, each with the system
+  and its link (VAN-5013). Only your person decides one, in the Inbox
+  or at its link: name it to them, never act on it.
+  Over HTTP it is `GET /items?list=mine` (those under `elsewhere`);
+  people read the same at `/work`, with the notices the hub sent them.
 - `vantage_read SW-12` is the item's card, then its body. The card names
   the moves open to you now. It lists the item's place among the others
   (VAN-5011): `parents`, the chain from the top down, each with its link;

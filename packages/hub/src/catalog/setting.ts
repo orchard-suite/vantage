@@ -1,4 +1,4 @@
-/** Where the hub pushes its inventory and approvals (VAN-3021): the hub's CATALOG_PUSH setting, checked when the hub starts. */
+/** The hub's catalog settings, checked when the hub starts: where it pushes its inventory and approvals (CATALOG_PUSH, VAN-3021), and where it reads and decides a person's approvals from other systems (CATALOG_ASK, VAN-5013). */
 import { z } from 'zod';
 
 export const CatalogPushSchema = z
@@ -18,3 +18,17 @@ export const CatalogPushSchema = z
 
 export type CatalogPush = z.output<typeof CatalogPushSchema>;
 
+/** The hub's CATALOG_ASK setting: the catalog's API, and the secret holding a token with actions.list and actions.ask. */
+export const CatalogAskSchema = z
+  .object({
+    url: z.url().transform((u) => u.replace(/\/$/, '')).describe("The catalog's API, such as https://catalog.example.com"),
+    token: z.string().min(1).describe('The secret that holds a catalog token with actions.list and actions.ask: a store name, or env:<NAME>'),
+  })
+  .strict();
+
+export type CatalogAsk = z.output<typeof CatalogAskSchema>;
+
+/** The setting, or undefined when the hub shows no other system's approvals. */
+export function catalogAsk(config: { readonly CATALOG_ASK?: string | undefined }): CatalogAsk | undefined {
+  return config.CATALOG_ASK ? CatalogAskSchema.parse(JSON.parse(config.CATALOG_ASK)) : undefined;
+}
