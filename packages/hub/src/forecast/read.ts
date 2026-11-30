@@ -14,7 +14,7 @@ import type { ItemState } from '../tracking/state.ts';
 import { measureFlow } from './flow.ts';
 import { flowDays, flowLogs, forecastOf, NOT_WORK } from './plan.ts';
 import type { Forecast, ItemForecast, MilestoneForecast, PathStep } from './simulate.ts';
-import { flowText, itemForecastPart, itemForecastText, milestoneForecastPart, milestoneForecastText, ownerNames } from './text.ts';
+import { basisSentence, flowText, itemForecastPart, itemForecastText, milestoneForecastPart, milestoneForecastText, ownerNames } from './text.ts';
 
 const HIDDEN = 'an item you may not see';
 
@@ -43,8 +43,30 @@ async function seenMilestone(ctx: AppContext, p: Principal, m: MilestoneForecast
   return { ...m, path: hideSteps(m.path, seen), slack: hideSteps(m.slack, seen), unforecast: hide(m.unforecast, seen) };
 }
 
-/** What an item's card says of its forecast: a line for open work and for an open milestone, and the range a milestone's rollup weighs. */
-export async function cardForecast(ctx: AppContext, p: Principal, item: ItemState, def: KindDef): Promise<{ line?: string; range?: { p50: string; p85: string } }> {
+/** An item the forecast waits on, as its page names it; a key the reader may not see comes without a title. */
+export interface Waited {
+  readonly key: string;
+  readonly title?: string;
+  readonly class?: ItemState['class'];
+}
+
+/** An open item's forecast as its page says it: the two dates, where they come from, and what it waits on. */
+export interface Outlook {
+  readonly p50: string;
+  readonly p85: string;
+  readonly basis: string;
+  readonly waits: readonly Waited[];
+}
+
+async function outlookOf(ctx: AppContext, p: Principal, f: ItemForecast, names: ReadonlyMap<string, string>): Promise<Outlook> {
+  const keys = f.waits.filter((k) => k !== HIDDEN);
+  const rows = keys.length ? await ctx.dbRead.query<{ key: string; title: string; class: ItemState['class'] }>('select key, title, class from items where org_id = $1 and key = any($2::text[])', [p.orgId, keys]) : [];
+  const byKey = new Map(rows.map((r) => [r.key, r]));
+  return { p50: f.p50, p85: f.p85, basis: basisSentence(f.basis, names), waits: f.waits.map((k) => byKey.get(k) ?? { key: k }) };
+}
+
+/** What an item's card says of its forecast: a line for open work and for an open milestone, the range a milestone's rollup weighs, and an open item's outlook. */
+export async function cardForecast(ctx: AppContext, p: Principal, item: ItemState, def: KindDef): Promise<{ line?: string; range?: { p50: string; p85: string }; outlook?: Outlook }> {
   if (item.class === 'done' || item.class === 'parked') return {};
   const fc = await forecastOf(ctx.db, item.orgId);
   if (rootOf(def) === 'milestone') {
@@ -54,7 +76,9 @@ export async function cardForecast(ctx: AppContext, p: Principal, item: ItemStat
   }
   const f = fc.items[item.id];
   if (!f || !forecastsWork(def)) return {};
-  return { line: itemForecastText(await seenItem(ctx, p, f), await ownerNames(ctx.db, [f.basis.name])) };
+  const seen = await seenItem(ctx, p, f);
+  const names = await ownerNames(ctx.db, [f.basis.name]);
+  return { line: itemForecastText(seen, names), outlook: await outlookOf(ctx, p, seen, names) };
 }
 
 /** Why an open item has no forecast. */

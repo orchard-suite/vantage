@@ -1168,6 +1168,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   by them; a kind's outline counts them. One function names the items
   that became due soon or overdue since a given day, for the daily
   notices. A module's own labels stay unread (VAN-3025, VAN-3005).
+- **The item page.** An item's page reads as sentences before fields:
+  its state, since when, who owns, holds, and works it; a warning when
+  the forecast waits on an item that has not started or is parked; the
+  moves open to the reader; where its commits went; when it should be
+  done as two dates and where they come from; the work itself; and then
+  its fields, notes, links, files, and history. Every date and time reads
+  on the hub's clock, and every sentence is worked out from what the hub
+  keeps.
 - **Item notices.** An item event becomes a notification for the people
   the item names for it, stored on the workspace and sent to Dispatch
   addressed to each person (VAN-6001): assigned to you (the owner),

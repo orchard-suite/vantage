@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, setSystemTime, test } from 'bun:test';
-import { addMonths, clockOf, dayOf, dayStart, monthKey, monthStart, parseMonth, setTimeZone, zoneProblem } from './day.ts';
+import { addMonths, clockOf, dayOf, dayStart, dayText, monthKey, monthStart, parseMonth, setTimeZone, whenText, zoneProblem } from './day.ts';
 
 afterEach(() => {
   setSystemTime();
@@ -56,5 +56,21 @@ describe('the hub clock and calendar', () => {
     const start = dayStart(new Date('2026-09-06T12:00:00Z'));
     expect(start.toISOString()).toBe('2026-09-06T04:00:00.000Z');
     expect(clockOf(start)).toBe('2026-09-06 01:00 GMT-3');
+  });
+});
+
+describe('days and times in words', () => {
+  test('a day near today is named, any other by its weekday and date', () => {
+    expect(dayText('2026-11-29', '2026-11-29')).toBe('today');
+    expect(dayText('2026-11-28', '2026-11-29')).toBe('yesterday');
+    expect(dayText('2026-11-30', '2026-11-29')).toBe('tomorrow');
+    expect(dayText('2026-12-02', '2026-11-29')).toBe('Wed, Dec 2');
+    expect(dayText('2027-01-04', '2026-11-29')).toBe('Mon, Jan 4, 2027');
+  });
+
+  test('an instant reads on the estate clock, in twelve hours, with its zone', () => {
+    setTimeZone('America/Chicago');
+    expect(whenText('2026-11-30T01:39:00Z', '2026-11-29')).toBe('today, 7:39 PM CST');
+    expect(whenText('2026-11-23T06:05:00Z', '2026-11-29')).toBe('Mon, Nov 23, 12:05 AM CST');
   });
 });

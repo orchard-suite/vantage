@@ -33,7 +33,8 @@ import { DUE_FILTERS, readsDue, type DueFilter } from '../tracking/due.ts';
 import { mine } from '../tracking/mine.ts';
 import { personNotifications } from '../notify/notify.ts';
 import { mineBody } from './mine-page.ts';
-import { defaultLook, itemBody, itemUrl, WORK_SCRIPT, type WorkLook, type WorkTabModel } from './work-page.ts';
+import { defaultLook, itemUrl, WORK_SCRIPT, type WorkLook, type WorkTabModel } from './work-page.ts';
+import { itemBody } from './item-page.ts';
 import { keysIn, ROADMAP_LOOKS, type RoadmapLook } from '@vantage/model';
 import { linksFor } from '../text/links.ts';
 import { keysOf } from './decisions-page.ts';
@@ -167,7 +168,7 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const csrf = c.get('csrf');
     const lifecycleUrl = drawn.shipped || !lifecycleDoc ? undefined : `/w/${encodeURIComponent(lifecycleDoc.ws)}/${encodeURIComponent(lifecycleDoc.slug)}#${encodeURIComponent(drawn.view)}`;
     const noteLines = n.lines.map((l) => l.replace(/^### /, '**').replace(/\n\n/, '**\n\n'));
-    const keys = await linksFor(ctx, p, [...keysOf(body, ...noteLines), ...keysIn(...links, ...h.lines, card.parent ?? '')]);
+    const keys = await linksFor(ctx, p, [...keysOf(body, ...noteLines), ...keysIn(...links, ...h.lines, card.parent ?? '', ...Object.values(card.labels).map(String), ...(card.outlook?.waits.map((w) => w.key) ?? []))]);
     const html = itemBody(workspace, workspace ? spaceName(workspace, p.userId) : '', {
       card,
       keys,

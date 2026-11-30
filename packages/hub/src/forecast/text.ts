@@ -34,6 +34,14 @@ export function basisText(b: Basis, names: ReadonlyMap<string, string>): string 
   }
 }
 
+/** Where an item's forecast comes from, as one sentence a person reads on its page. */
+export function basisSentence(b: Basis, names: ReadonlyMap<string, string>): string {
+  if (b.group === 'parts') return `It finishes when its last part does, ${b.name}.`;
+  const size = b.size ? ` of size ${b.size}` : b.scaled ? `, scaled to size ${b.scaled}` : '';
+  const whose = b.group === 'owner' ? ` by ${names.get(b.name) ?? 'its owner'}` : b.group === 'kind' ? ` of ${b.name}` : '';
+  return `Based on how long ${b.n} past item${b.n === 1 ? '' : 's'}${whose}${size} took.`;
+}
+
 /** An item's forecast in one line. */
 export function itemForecastText(f: ItemForecast, names: ReadonlyMap<string, string>): string {
   return [`50% by ${f.p50}, 85% by ${f.p85}`, `from ${basisText(f.basis, names)}`, ...(f.waits.length ? [`after ${f.waits.join(', ')}`] : []), ...(f.tickets.length ? [`waits on open ticket ${f.tickets.join(', ')}, counted from today`] : [])].join('; ');
