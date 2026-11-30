@@ -15,7 +15,7 @@ import { HttpError, badRequest, forbidden } from '../http.ts';
 import { accessibleWorkspaces, lockText, workspaceLock } from '../authz.ts';
 import { classOf, kindByPrefix, startState, type KindDef, type KindRow } from './kinds.ts';
 import { attests, checkMove, membersOf, namedBy, type Members } from './gate.ts';
-import { answered, append, lockFeed, stateById, type Actor } from './store.ts';
+import { answered, append, lockFeed, PendingStates, stateById, type Actor } from './store.ts';
 import { CLAIM_MINUTES, LABEL_TEXT_MAX, LINK_RELS, NOTE_MAX, TITLE_MAX, type Claim, type EventData, type ItemState, type LabelValue, type LinkRel, type Owner } from './state.ts';
 import { findItem, requireAuthor, type Found } from './access.ts';
 import { linkTarget } from './links.ts';
@@ -171,17 +171,19 @@ async function written(c: Commit, itemId: string | undefined, act: Parameters<ty
     // An agent's events pass the policy of the standing delegation that gives it the item, and name it (VAN-2010).
     const underway = isAgent(c.p) && !c.p.module ? new Underway(tx, c.p) : undefined;
     const locks = new Map<string, string | undefined>();
+    const pending = new PendingStates();
     for (const [i, e] of out.events.entries()) {
       const prior = states.has(e.id) ? states.get(e.id) : await stateById(tx, e.id, true);
       await refuseLocked(tx, c.p, prior?.workspaceId ?? (e.data.type === 'created' ? e.data.workspaceId : undefined), locks);
       const under = await underway?.judge(e.id, prior, e.data, out.events);
       // The key rides on the first event: a repeat finds it and answers the line, and the rest of the write is already in.
-      const after = await append(tx, { orgId: c.p.orgId, itemId: e.id, before: prior, data: e.data, actor: actorOf(c.p), key: i === 0 ? c.key : undefined, answer: out.line, named: e.named ?? out.named, under, proposal: e.proposal });
+      const after = await append(tx, { orgId: c.p.orgId, itemId: e.id, before: prior, data: e.data, actor: actorOf(c.p), key: i === 0 ? c.key : undefined, answer: out.line, named: e.named ?? out.named, under, proposal: e.proposal }, pending);
       states.set(e.id, after);
       appended.push({ before: prior, after, data: e.data });
       touched.add(e.id);
       if ((e.data.type === 'linked' || e.data.type === 'unlinked') && (e.data.rel === 'part-of' || e.data.rel === 'toward')) touched.add(e.data.target);
     }
+    await pending.flush(tx);
     // A worked item moves with its proof, in this same transaction: the item itself, its parent, and whatever names it as proof.
     const moved = await rework(tx, c.p.orgId, [...touched, ...(await dependents(tx, [...touched]))], appended);
     // An insight that an item came from, or that links what it became, is acted on (VAN-3032).

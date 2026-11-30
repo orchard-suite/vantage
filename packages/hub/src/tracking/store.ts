@@ -170,8 +170,29 @@ export interface AppendInput {
 /** The live channel of one kind: an open roadmap of the kind hears that its items moved, and reads them again as its reader (VAN-3036). */
 export const KIND_CHANNEL_PREFIX = 'vantage_kind';
 
-/** Appends one event and writes the state it folds to. Call inside a transaction that holds the feed lock. */
-export async function append(tx: Db, input: AppendInput): Promise<ItemState> {
+/**
+ * The states a transaction's events fold to, written once per item when
+ * the events are all in. An item's row, its search words, and who it names
+ * are rewritten whole, so a write of several events (a ticket with its
+ * comments and files) writes them once, not once per event.
+ */
+export class PendingStates {
+  private readonly items = new Map<string, { state: ItemState; fresh: boolean; named: readonly Named[] }>();
+  keep(state: ItemState, fresh: boolean, named: readonly Named[]): void {
+    this.items.set(state.id, { state, fresh: this.items.get(state.id)?.fresh ?? fresh, named });
+  }
+  /** Writes each item's last state; call before anything reads the rows back. */
+  async flush(tx: Db): Promise<void> {
+    for (const { state, fresh, named } of this.items.values()) {
+      await writeState(tx, state, fresh);
+      await writeNamed(tx, state.id, named);
+    }
+    this.items.clear();
+  }
+}
+
+/** Appends one event and writes the state it folds to, or keeps it in `pending` to write with the rest. Call inside a transaction that holds the feed lock. */
+export async function append(tx: Db, input: AppendInput, pending?: PendingStates): Promise<ItemState> {
   const id = ulid();
   const kindId = input.data.type === 'created' ? input.data.kindId : input.before!.kindId;
   const row = (
@@ -183,9 +204,12 @@ export async function append(tx: Db, input: AppendInput): Promise<ItemState> {
   if (input.actor.run) await keepRun(tx, input.orgId, input.actor, row.at);
   const event: ItemEvent = { position: Number(row.position), id, itemId: input.itemId, at: iso(row.at), data: input.data };
   const after = fold(input.before, event, input.orgId);
-  await writeState(tx, after, input.before === undefined);
   const named = input.named(after);
-  await writeNamed(tx, after.id, named);
+  if (pending) pending.keep(after, input.before === undefined, named);
+  else {
+    await writeState(tx, after, input.before === undefined);
+    await writeNamed(tx, after.id, named);
+  }
   // The estate's broker hears of it once this transaction commits (VAN-6002).
   await toOutbox(tx, input.orgId, itemOutboxEvent(input, event, after, named));
   // Says only that the kind moved, never what: each roadmap reads the items again as its own reader.
@@ -208,9 +232,23 @@ async function keepRun(tx: Db, orgId: string, actor: Actor, at: Date): Promise<v
   );
 }
 
+/** An item's search words: its title, key, label values, and body. One expression, so an item written and an item put back in the index read the same. */
+function searchSql(title: string, key: string, labels: string, bodyId: string): string {
+  return `to_tsvector('english', ${title} || ' ' || ${key} || ' ' || coalesce((select string_agg(value::text, ' ') from jsonb_each_text(${labels})), '') || ' ' || coalesce((select text from item_bodies where id = ${bodyId}), ''))`;
+}
+
+/**
+ * Takes a workspace's items out of the search index, or puts them back
+ * (VAN-3077). An archived workspace's items are in no search, so their
+ * words are not in the index for a search to read past.
+ */
+export async function indexWorkspaceItems(db: Db, workspaceId: string, on: boolean): Promise<void> {
+  await db.query(`update items set search = ${on ? searchSql('title', 'key', 'labels', 'body_id') : 'null'} where workspace_id = $1`, [workspaceId]);
+}
+
 async function writeState(tx: Db, s: ItemState, fresh: boolean): Promise<void> {
   const values = [s.id, s.orgId, s.kindId, s.workspaceId, s.number, s.key, s.ref, s.title, s.state, s.class, s.askerId, JSON.stringify(s.holders), JSON.stringify(s.labels), s.revision, s.bodyId, parentOf(s), s.position, s.events, s.notes, s.files, s.stateSince, s.createdAt, s.updatedAt, s.claim?.userId ?? null, s.claim?.until ?? null, s.runs, s.rank, s.claim?.agentId ?? null, s.claim?.run ?? null, s.owner?.kind ?? null, s.owner?.id ?? null, s.delegate?.agentId ?? null, s.delegate?.userId ?? null, s.delegate?.by ?? null, s.scope, JSON.stringify(s.workedBy), JSON.stringify(s.watchers), s.began, s.attested, s.askerAgent, s.submitted ? JSON.stringify(s.submitted) : null, s.enteredFrom, JSON.stringify(s.workedIn)];
-  const search = "to_tsvector('english', $8 || ' ' || $6 || ' ' || coalesce((select string_agg(value::text, ' ') from jsonb_each_text($13::jsonb)), '') || ' ' || coalesce((select text from item_bodies where id = $15), ''))";
+  const search = searchSql('$8', '$6', '$13::jsonb', '$15');
   if (fresh) {
     await tx.query(`insert into items (id, org_id, kind_id, workspace_id, number, key, ref, title, state, class, asker_id, holders, labels, revision, body_id, parent_id, position, events, notes, files, state_since, created_at, updated_at, claim_user, claim_until, runs, rank, claim_agent, claim_run, owner_kind, owner_id, delegated_agent, delegated_user, delegated_by, scope, worked_by, watchers, began, attested, asker_agent, submitted, entered_from, worked_in, search) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, $38, $39, $40, $41, $42, $43, ${search})`, values);
   } else {
