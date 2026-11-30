@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.41.1](https://github.com/orchard-suite/vantage/compare/v4.41.0...v4.41.1) (2026-11-30)
+
+### Bug Fixes
+
+* **vantage:** release through the pipeline kit ([889ec7f](https://github.com/orchard-suite/vantage/commit/889ec7f076864391e692cf64ba5966b9e0aa7353))
+
 ## [4.41.0](https://github.com/orchard-suite/vantage/compare/v4.40.0...v4.41.0) (2026-11-30)
 
 ### Features
