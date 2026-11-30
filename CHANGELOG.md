@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.50.0](https://github.com/orchard-suite/vantage/compare/v4.49.1...v4.50.0) (2026-11-30)
+
+### Features
+
+* **vantage:** comments on records and who accepted ([20f3f35](https://github.com/orchard-suite/vantage/commit/20f3f35f3b90745ce7ca3e4afe4fb5b425595b05))
+
 ## [4.49.1](https://github.com/orchard-suite/vantage/compare/v4.49.0...v4.49.1) (2026-11-30)
 
 ### Bug Fixes
