@@ -87,7 +87,7 @@ export interface Card {
 
 /** A worked item's proof in one line: its pieces by state, and the age of the newest. */
 export function proofText(p: Proof): string {
-  if (!p.items.length && !p.boxes.length && !p.commits.length) return 'none named; name parts or proof, or it can only be reported done';
+  if (!p.items.length && !p.boxes.length && !p.commits.length && !p.verified.length) return 'none named; name parts or proof, or it can only be reported done';
   const byClass = (c: string): number => p.items.filter((i) => i.class === c).length;
   const parts = p.items.length ? `${p.items.length} item${p.items.length === 1 ? '' : 's'} (${[['done', 'done'], ['in-progress', 'under way'], ['not-started', 'not started'], ['parked', 'parked']].flatMap(([c, w]) => (byClass(c!) ? [`${byClass(c!)} ${w}`] : [])).join(', ')})` : '';
   const seen = p.boxes.filter((b) => b.seen === true).length;
@@ -95,7 +95,8 @@ export function proofText(p: Proof): string {
   const boxes = p.boxes.length ? `${p.boxes.length} box${p.boxes.length === 1 ? '' : 'es'} (${seen} seen${unread ? `, ${unread} bound to nothing a connector reads` : ''})` : '';
   const released = p.commits.filter((c) => p.releases.some((r) => r.repository === c.repository && r.sha === c.sha)).length;
   const commits = p.commits.length ? `${p.commits.length} commit${p.commits.length === 1 ? '' : 's'} landed${released ? `, ${released === p.commits.length ? 'all' : released} released` : ''}` : '';
-  return `${[parts, boxes, commits].filter(Boolean).join(', ')}; newest ${p.at ? dayOf(p.at) : 'never'}`;
+  const verified = p.verified.length ? `${p.verified.length} pipeline${p.verified.length === 1 ? '' : 's'} passed release-damnit verify` : '';
+  return `${[parts, boxes, commits, verified].filter(Boolean).join(', ')}; newest ${p.at ? dayOf(p.at) : 'never'}`;
 }
 
 /** An attested day in the words every surface uses for it (VAN-3038). */

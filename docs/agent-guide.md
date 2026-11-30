@@ -2317,6 +2317,23 @@ views: []
   A commit the forge does not have, or has only on another branch, comes
   back as a note on the item saying why. A repository no git connector
   reads is refused at once: connect it first.
+- A landing whose release pipeline passed `release-damnit verify` is
+  proof the hub checks itself (VAN-3070). Name the commit as a pipeline:
+  `{"rel": "proof", "target": "pipeline:gitlab.com/acme/platform/shop@a1b2c3d"}`,
+  never a run id or a time. On its next run the git connector checks the
+  commit as above, then reads the commit's pipelines (GitHub Actions
+  workflow runs, GitLab pipelines). In a green one it reads the logs of
+  the jobs that succeeded, release jobs first, for the line verify prints
+  when the landing proof holds (`release-damnit verify: <commit> landed
+  by ... passed on tree ...`), naming that commit. Found, the commit and
+  `verified:<repository>@<pipeline>@<at>@<sha>` are linked as proof. A
+  verified pipeline is a piece of proof that is done, like a finished
+  part, so an item whose named proof is all done ships, on the day the
+  pipeline finished; its commits alone still never finish it. While a
+  pipeline runs it is asked again on each run. A failed pipeline, a
+  green one with no verify line for the commit, or a forge that hides
+  pipelines comes back as a note. A GitHub App needs `actions: read`
+  for it, and a GitLab token `read_api`.
 - A ticket in another tracker that a connector reads is proof too:
   `{"rel": "proof", "target": "ticket:jira#OPS-12"}`. It counts as under
   way while the connector reports it open or cannot read it, and done

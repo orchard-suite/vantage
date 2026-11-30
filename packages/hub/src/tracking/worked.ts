@@ -6,7 +6,9 @@
  * the commits that name it (VAN-3026), which say work landed and so put it
  * under way, but never finish it alone; and the releases that carried those
  * commits (VAN-3057), which ship an item reported done once they carry
- * every one. A kind that draws a delivery path (VAN-3059) is walked
+ * every one; and the pipelines that passed release-damnit verify for a
+ * commit named as a pipeline (VAN-3070), each a named piece of proof that
+ * is done, as a finished part is. A kind that draws a delivery path (VAN-3059) is walked
  * through its stages by the evidence they name instead (`delivery.ts`).
  * A move made from proof carries the time the newest proof landed, so work
  * proven late is placed when it happened.
@@ -25,7 +27,7 @@ import { append, HUB, lockFeed, stateById } from './store.ts';
 import { noticeWrite, type Appended } from './notify-items.ts';
 import type { AppContext } from '../context.ts';
 import type { ItemState } from './state.ts';
-import { isCarrierTarget, isCommitTarget, isReleaseTarget, parseCarrierTarget, parseCommitTarget, parseReleaseTarget, type CarriedProof, type CommitProof, type ReleaseProof } from './commit-target.ts';
+import { isCarrierTarget, isCommitTarget, isReleaseTarget, isVerifiedTarget, parseCarrierTarget, parseCommitTarget, parseReleaseTarget, parseVerifiedTarget, type CarriedProof, type CommitProof, type ReleaseProof, type VerifiedProof } from './commit-target.ts';
 import { deliverySteps, hasDeliveryPath, stillCarried, type Step } from './delivery.ts';
 import type { EvidenceContext } from './evidence.ts';
 import { parseTicket, ticketState } from './tickets.ts';
@@ -70,6 +72,8 @@ export interface Proof {
   readonly branches: readonly CarriedProof[];
   /** The deployments that carried those commits, the first per environment and commit (VAN-3059). */
   readonly deployments: readonly CarriedProof[];
+  /** The pipelines that passed release-damnit verify for a commit named as a pipeline (VAN-3070); each is done proof. */
+  readonly verified: readonly VerifiedProof[];
   /** When the newest piece of proof changed. */
   readonly at: string | null;
 }
@@ -79,7 +83,7 @@ const iso = (d: Date | string): string => new Date(d).toISOString();
 /** What an item's proof says now. */
 export async function readProof(db: Db, item: Pick<ItemState, 'id' | 'links'>): Promise<Proof> {
   const named = item.links.filter((l) => l.rel === 'proof');
-  const itemIds = named.filter((l) => !l.target.includes('#') && !l.target.startsWith('ticket:') && !isCommitTarget(l.target) && !isReleaseTarget(l.target) && !isCarrierTarget(l.target)).map((l) => l.target);
+  const itemIds = named.filter((l) => !l.target.includes('#') && !l.target.startsWith('ticket:') && !isCommitTarget(l.target) && !isReleaseTarget(l.target) && !isCarrierTarget(l.target) && !isVerifiedTarget(l.target)).map((l) => l.target);
   // Its parts, the items it names as proof, and the items that link toward it, as a milestone's are.
   // A part not started whose own commits have landed is under way: a parent reads the work on its parts.
   const rows = await db.query<{ key: string; class: ItemState['class']; state_since: Date; landed: Date | null }>(
@@ -110,20 +114,22 @@ export async function readProof(db: Db, item: Pick<ItemState, 'id' | 'links'>): 
   const carried = (kind: 'branch' | 'deployed'): CarriedProof[] => named.flatMap((l) => parseCarrierTarget(kind, l.target) ?? []).map((c) => ({ ...c, at: iso(c.at) })).sort((a, b) => a.at.localeCompare(b.at));
   const branches = carried('branch');
   const deployments = carried('deployed');
-  const times = [...items.map((i) => i.since), ...boxes.flatMap((b) => (b.at ? [b.at] : [])), ...commits.map((c) => iso(c.at)), ...releases.map((r) => r.at), ...branches.map((b) => b.at), ...deployments.map((d) => d.at)].sort();
-  return { items, boxes, commits, releases, branches, deployments, at: times[times.length - 1] ?? null };
+  const verified = named.flatMap((l) => parseVerifiedTarget(l.target) ?? []).map((v) => ({ ...v, at: iso(v.at) })).sort((a, b) => a.at.localeCompare(b.at));
+  const times = [...items.map((i) => i.since), ...boxes.flatMap((b) => (b.at ? [b.at] : [])), ...commits.map((c) => iso(c.at)), ...releases.map((r) => r.at), ...branches.map((b) => b.at), ...deployments.map((d) => d.at), ...verified.map((v) => v.at)].sort();
+  return { items, boxes, commits, releases, branches, deployments, verified, at: times[times.length - 1] ?? null };
 }
 
 /**
  * The state the proof says an item is in, by class: done when every piece
  * of proof is done or seen, in progress when any is, not started when none
- * is. Parked parts do not count. A commit puts an item under way and never
+ * is. Parked parts do not count; a verified pipeline is a piece that is done
+ * (VAN-3070). A commit puts an item under way and never
  * finishes it: with commits and nothing else, it is in progress, unless the
  * item waits only on proof, or is already done, and releases carry every one
  * of its commits (VAN-3057). No proof says nothing.
  */
 export function provenClass(p: Proof, settled = false): ItemState['class'] | undefined {
-  const items = p.items.filter((i) => i.class !== 'parked');
+  const items = [...p.items.filter((i) => i.class !== 'parked'), ...p.verified.map((v) => ({ key: v.pipeline, class: 'done' as const, since: v.at }))];
   const boxes = p.boxes.filter((b) => b.seen !== 'unread');
   if (!items.length && !boxes.length) {
     if (!p.commits.length) return undefined;
@@ -176,7 +182,7 @@ export async function rework(tx: Db, orgId: string, itemIds: Iterable<string>, t
     const steps = await stepsFor(tx, orgId, def, s, proof);
     if (!steps.length) continue;
     const members = await membersOf(tx, orgId, def);
-    const summary = `${proof.items.length} item${proof.items.length === 1 ? '' : 's'}, ${proof.boxes.length} box${proof.boxes.length === 1 ? '' : 'es'}${proof.commits.length ? `, ${proof.commits.length} commit${proof.commits.length === 1 ? '' : 's'}` : ''}${proof.releases.length ? `, released in ${[...new Set(proof.releases.map((r) => r.tag))].join(', ')}` : ''}${proof.deployments.length ? `, deployed to ${[...new Set(proof.deployments.map((d) => d.name))].join(', ')}` : ''}`;
+    const summary = `${proof.items.length} item${proof.items.length === 1 ? '' : 's'}, ${proof.boxes.length} box${proof.boxes.length === 1 ? '' : 'es'}${proof.commits.length ? `, ${proof.commits.length} commit${proof.commits.length === 1 ? '' : 's'}` : ''}${proof.releases.length ? `, released in ${[...new Set(proof.releases.map((r) => r.tag))].join(', ')}` : ''}${proof.deployments.length ? `, deployed to ${[...new Set(proof.deployments.map((d) => d.name))].join(', ')}` : ''}${proof.verified.length ? `, verified in pipeline ${proof.verified.map((v) => v.pipeline).join(', ')}` : ''}`;
     for (const { to, at } of steps) {
       const before = s;
       const data = { type: 'moved', from: s.state, to, class: classOf(def, to)!, note: `worked out from its proof (${summary})`, ...(at ? { proven: at } : {}) } as const;
@@ -204,7 +210,7 @@ export async function evidenceContext(db: Db, orgId: string, commits: readonly C
  * other item moves by the class its proof says.
  */
 async function stepsFor(tx: Db, orgId: string, def: KindDef, s: ItemState, proof: Proof): Promise<Step[]> {
-  const byCommits = proof.commits.length > 0 && !proof.items.some((i) => i.class !== 'parked') && !proof.boxes.some((b) => b.seen !== 'unread');
+  const byCommits = proof.commits.length > 0 && !proof.items.some((i) => i.class !== 'parked') && !proof.boxes.some((b) => b.seen !== 'unread') && !proof.verified.length;
   if (hasDeliveryPath(def) && byCommits) {
     const ctx = await evidenceContext(tx, orgId, proof.commits);
     if (classOf(def, s.state) === 'not-started') return provenPath(def, s.state, 'in-progress').map((to) => ({ to, at: proof.at ?? '' }));

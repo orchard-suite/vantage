@@ -136,6 +136,17 @@ export const CommitSchema = z
   })
   .strict();
 
+/** Whether a named commit's pipeline passed release-damnit verify (VAN-3070): verified with the pipeline, when it finished, and the check; running while none has finished; refused with why. */
+export const VerifySchema = z
+  .object({
+    state: z.enum(['verified', 'running', 'refused']),
+    pipeline: z.string().min(1).max(100).optional().describe('The forge\'s id of the pipeline: a GitHub workflow run or a GitLab pipeline'),
+    at: z.string().datetime({ offset: true }).optional().describe('When the verified pipeline finished'),
+    check: z.string().max(300).optional().describe('The check the landing proof says passed'),
+    refused: z.string().max(300).optional(),
+  })
+  .strict();
+
 /** One commit a person named as proof, as the run checked it: `full` and `at` when it is on the branch, `refused` when it is not or the forge has no such commit. */
 export const CheckedSchema = z
   .object({
@@ -144,6 +155,7 @@ export const CheckedSchema = z
     at: z.string().datetime({ offset: true }).optional().describe('When it landed, as the forge reports it'),
     refused: z.string().max(300).optional(),
     release: ReleaseSchema.optional().describe('The first release that carries it'),
+    verify: VerifySchema.optional().describe('For a commit named as a pipeline (VAN-3070): whether its pipeline passed release-damnit verify'),
     ...carried,
   })
   .strict();
@@ -181,6 +193,7 @@ export type BatchItem = z.output<typeof BatchItemSchema>;
 export type Batch = z.output<typeof BatchSchema>;
 export type Changes = z.output<typeof ChangesSchema>;
 export type CheckedCommit = z.output<typeof CheckedSchema>;
+export type Verify = z.output<typeof VerifySchema>;
 export type Deployment = z.output<typeof DeploymentSchema>;
 export type Delivery = z.output<typeof DeliverySchema>;
 export type BranchCarry = z.output<typeof BranchCarrySchema>;

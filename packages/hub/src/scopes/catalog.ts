@@ -90,14 +90,15 @@ export async function servedConfig(ctx: AppContext, source: SourceRow): Promise<
   const connector = ctx.connectors.get(source.connector);
   const fields = connector?.keepFields ? await treeFields(ctx, source) : undefined;
   const tickets = connector?.readTickets ? await namedTickets(ctx.db, source.id) : [];
-  const commits = connector?.checkCommits ? await checksFor(ctx.db, source.id) : [];
+  const checks = connector?.checkCommits ? await checksFor(ctx.db, source.id) : { commits: [], verify: [] };
+  const commits = checks.commits;
   const parsed = connector?.configSchema.safeParse(source.config);
   const delivery = connector?.withDelivery && connector.readsRepository && parsed?.success ? await deliveryFor(ctx.db, source, (r) => connector.readsRepository!(parsed.data, r)) : undefined;
   if (!connector || (!fields && !tickets.length && !commits.length && !delivery)) return source.config;
   if (!parsed?.success) return source.config;
   const kept = fields && connector.keepFields ? connector.keepFields(parsed.data, fields) : parsed.data;
   const read = tickets.length && connector.readTickets ? connector.readTickets(kept, tickets) : kept;
-  const checked = commits.length && connector.checkCommits ? connector.checkCommits(read, commits) : read;
+  const checked = commits.length && connector.checkCommits ? connector.checkCommits(read, commits, checks.verify) : read;
   return delivery && connector.withDelivery ? connector.withDelivery(checked, delivery) : checked;
 }
 

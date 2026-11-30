@@ -31,7 +31,7 @@ export const ONE_SIGN_IN = { message: 'give token or app, not both' } as const;
 export const oneSignIn = (c: { token?: string | undefined; app?: GithubApp | undefined }): boolean => !(c.token !== undefined && c.app !== undefined);
 
 /** Repository permissions an installation token may ask for; a kind asks only for what it reads. */
-export type GithubPermissions = Readonly<Partial<Record<'contents' | 'metadata' | 'issues' | 'pull_requests', 'read'>>>;
+export type GithubPermissions = Readonly<Partial<Record<'contents' | 'metadata' | 'issues' | 'pull_requests' | 'actions', 'read'>>>;
 
 const API_HEADERS = { accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28' } as const;
 
@@ -46,8 +46,9 @@ export function appJwt(id: string, pem: string, now: Date): string {
 
 /**
  * Permissions a kind reads better with but can do without, and the line it
- * logs when an installation has not granted them: the token is then asked
- * for again without them, and the run keeps asking without them.
+ * logs when an installation has not granted them. When a token is refused,
+ * each set is asked for alone once, the run keeps the sets that were
+ * granted, and it asks without the others from then on.
  */
 export interface OptionalPermissions {
   readonly permissions: GithubPermissions;
@@ -65,7 +66,7 @@ export async function githubSigner(
   ctx: ConnectorContext<{ token?: string | undefined; app?: GithubApp | undefined }>,
   base: string,
   permissions: GithubPermissions,
-  optional?: OptionalPermissions,
+  optional: readonly OptionalPermissions[] = [],
 ): Promise<RepositorySigner> {
   const { config, log } = ctx;
   if (config.token !== undefined) {
@@ -94,31 +95,44 @@ export async function githubSigner(
     return found;
   };
   log.debug('github sign-in', { as: 'app', app: app.id, installation: app.installation ?? 'per owner' });
-  // Whether to ask for the optional permissions, until an installation refuses them; then never again this run.
-  let withOptional = optional !== undefined;
-  const mint = (installation: number, repo: string, asked: GithubPermissions) =>
+  // The optional sets still asked for; a set an installation refuses is dropped for the rest of the run.
+  let wanted = [...optional];
+  const ask = (sets: readonly OptionalPermissions[]): GithubPermissions => Object.assign({}, permissions, ...sets.map((o) => o.permissions));
+  const mint = (installation: number, repo: string, sets: readonly OptionalPermissions[]) =>
     fetchJson<{ token: string; expires_at?: string; permissions?: Record<string, string> }>(ctx, `${base}/app/installations/${installation}/access_tokens`, {
       method: 'POST',
       headers: { ...jwt, 'content-type': 'application/json' },
-      body: JSON.stringify({ repositories: [repo.split('/')[1]!], permissions: asked }),
+      body: JSON.stringify({ repositories: [repo.split('/')[1]!], permissions: ask(sets) }),
       // A refusal of the optional permissions is handled below.
-      ...(asked === permissions ? {} : { expected: [422] }),
+      ...(sets.length ? { expected: [422] } : {}),
     });
+  // GitHub answers 422 when a token asks for a permission the installation was not granted.
+  const refused = (err: unknown): boolean => err instanceof HttpError && err.status === 422;
+  // On a refusal each set is asked for alone; the run keeps those granted, and the last token minted with exactly them serves.
+  const mintGranted = async (installation: number, repo: string) => {
+    try {
+      return await mint(installation, repo, wanted);
+    } catch (err) {
+      if (!wanted.length || !refused(err)) throw err;
+      const granted: OptionalPermissions[] = [];
+      let alone: Awaited<ReturnType<typeof mint>> | undefined;
+      for (const set of wanted) {
+        try {
+          alone = await mint(installation, repo, [set]);
+          granted.push(set);
+        } catch (e) {
+          if (!refused(e)) throw e;
+          log.warn(set.refused, { app: app.id, installation, repository: repo, permissions: set.permissions });
+        }
+      }
+      wanted = granted;
+      return granted.length === 1 && alone ? alone : mint(installation, repo, granted);
+    }
+  };
   return async (repo) => {
     const installation = await installationOf(repo);
-    let asked: GithubPermissions = withOptional ? { ...permissions, ...optional!.permissions } : permissions;
-    let minted;
-    try {
-      minted = await mint(installation, repo, asked);
-    } catch (err) {
-      // GitHub answers 422 when a token asks for a permission the installation was not granted.
-      if (!withOptional || !(err instanceof HttpError) || err.status !== 422) throw err;
-      withOptional = false;
-      log.warn(optional!.refused, { app: app.id, installation, repository: repo, permissions: optional!.permissions });
-      asked = permissions;
-      minted = await mint(installation, repo, asked);
-    }
-    log.info('github app token minted', { app: app.id, installation, repository: repo, expires: minted.expires_at, permissions: minted.permissions ?? asked });
+    const minted = await mintGranted(installation, repo);
+    log.info('github app token minted', { app: app.id, installation, repository: repo, expires: minted.expires_at, permissions: minted.permissions ?? ask(wanted) });
     return { ...API_HEADERS, authorization: `Bearer ${minted.token}` };
   };
 }

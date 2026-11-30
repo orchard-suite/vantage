@@ -13,7 +13,9 @@
  * releases by landing, the commit itself, named after the branch. It also
  * finds the
  * branches and deployments the hub serves that carry it (`./evidence.ts`,
- * VAN-3059), and keeps each once found. Each repository's history is bounded in size (`./bound.ts`),
+ * VAN-3059), and keeps each once found. For a commit named as a pipeline,
+ * it reads whether the commit's pipeline passed release-damnit verify
+ * (`./pipelines.ts`, VAN-3070). Each repository's history is bounded in size (`./bound.ts`),
  * in the batch and in what is kept.
  *
  * Each forge signs in its own way: GitHub with a token or as a GitHub App
@@ -31,6 +33,7 @@ import { namedKeys } from './keys.ts';
 import { boundHistory } from './bound.ts';
 import { firstRelease, releasesOn, type Release } from './releases.ts';
 import { evidenceBranches, evidenceOf, EVIDENCE_CALLS, type Budget } from './evidence.ts';
+import { pipelineVerdict } from './pipelines.ts';
 
 /** The most tags a run reads for releases. */
 const TAGS_MAX = 1000;
@@ -79,6 +82,11 @@ export const GitConfigSchema = z
       .max(200)
       .optional()
       .describe('Commits people named as proof, as host/owner/name@sha; the hub adds them (VAN-3037), and the run reports each as checked'),
+    verify: z
+      .array(z.string().regex(/^[^@\s]+@[0-9a-f]{7,64}$/, 'host/owner/name@sha'))
+      .max(200)
+      .optional()
+      .describe('Of the commits in check, those named as a pipeline (VAN-3070): the run also reads whether the commit\'s pipeline passed release-damnit verify'),
     delivery: DeliverySchema.optional().describe('What delivery evidence is read against (VAN-3059); the hub serves it from the kinds and the catalog\'s deployments'),
   })
   .strict()
@@ -133,7 +141,7 @@ function forgeOf(ctx: ConnectorContext<GitConfig>): Promise<Forge> {
 export const gitHost = (config: Pick<GitConfig, 'url' | 'forge'>): string => (config.forge === 'gitlab' ? gitlabHost(baseOf(config)) : repositoryHost(baseOf(config)));
 
 /** One commit a person named, checked: the forge has it, and the branch holds it (VAN-3037). */
-async function checkCommit(reader: RepositoryReader, repository: string, branch: string, sha: string, now: Date, landing: boolean, releases: readonly Release[], fromOf: (sha: string) => number, evidence: Omit<Parameters<typeof evidenceOf>[2], 'repository' | 'branch'>): Promise<CheckedCommit> {
+async function checkCommit(reader: RepositoryReader, repository: string, branch: string, sha: string, now: Date, landing: boolean, releases: readonly Release[], fromOf: (sha: string) => number, evidence: Omit<Parameters<typeof evidenceOf>[2], 'repository' | 'branch'>, pipeline: boolean): Promise<CheckedCommit> {
   let d: ForgeCommit;
   try {
     d = await reader.commit(sha);
@@ -145,14 +153,19 @@ async function checkCommit(reader: RepositoryReader, repository: string, branch:
   const at = new Date(d.at ?? now).toISOString();
   const release = landing ? { tag: branch, at } : await firstRelease(reader, releases, d.sha, Math.max(0, fromOf(d.sha)));
   const carried = await evidenceOf(reader, { sha: d.sha, at }, { ...evidence, repository, branch });
-  return { sha, full: d.sha, at, ...(release ? { release } : {}), ...carried };
+  const verify = pipeline ? await pipelineVerdict(reader, d.sha, at, now) : undefined;
+  return { sha, full: d.sha, at, ...(release ? { release } : {}), ...(verify ? { verify } : {}), ...carried };
 }
 
 export const gitConnector: Connector<GitConfig> = {
   id: 'git',
   configSchema: GitConfigSchema,
   readsRepository: (config, repository) => config.repositories.some((r) => `${gitHost(config)}/${repositoryOf(r)}` === repository),
-  checkCommits: (config, commits) => ({ ...config, check: [...new Set([...(config.check ?? []), ...commits])].slice(0, 200) }),
+  checkCommits: (config, commits, verify = []) => {
+    const check = [...new Set([...(config.check ?? []), ...commits, ...verify])].slice(0, 200);
+    const pipelines = [...new Set([...(config.verify ?? []), ...verify])].filter((c) => check.includes(c));
+    return { ...config, check, ...(pipelines.length ? { verify: pipelines } : {}) };
+  },
   withDelivery: (config, delivery) => ({ ...config, delivery: { ...delivery, deployments: delivery.deployments.filter((d) => config.repositories.some((r) => `${gitHost(config)}/${repositoryOf(r)}` === d.repository)) } }),
   async *discover(ctx: ConnectorContext<GitConfig>): AsyncIterable<Batch> {
     const { config, log } = ctx;
@@ -233,10 +246,10 @@ export const gitConnector: Connector<GitConfig> = {
       const checked: CheckedCommit[] = [];
       for (const c of config.check ?? []) {
         const at = c.lastIndexOf('@');
-        if (c.slice(0, at) === repository) checked.push(await checkCommit(reader, repository, branch, c.slice(at + 1), ctx.now(), landing, releases, fromOf, evidence));
+        if (c.slice(0, at) === repository) checked.push(await checkCommit(reader, repository, branch, c.slice(at + 1), ctx.now(), landing, releases, fromOf, evidence, (config.verify ?? []).includes(c)));
       }
       const head = commits[commits.length - 1]?.sha;
-      log.info('git history read', { forge: config.forge, repository: repo, branch, commits: commits.length, read, naming: named, checked: checked.length, releases: releases.length, landing, shipped: shipped.size, carried: carriedNew, dropped: bounded.dropped, diffsCut: bounded.cut });
+      log.info('git history read', { forge: config.forge, repository: repo, branch, commits: commits.length, read, naming: named, checked: checked.length, verified: checked.filter((k) => k.verify?.state === 'verified').length, releases: releases.length, landing, shipped: shipped.size, carried: carriedNew, dropped: bounded.dropped, diffsCut: bounded.cut });
       if (head === undefined) continue;
       yield { source: 'git', observed: ctx.now().toISOString(), partial: true, entities: [], relations: [], changes: [{ repository, branch, head, commits, ...(checked.length ? { checked } : {}) }] };
     }

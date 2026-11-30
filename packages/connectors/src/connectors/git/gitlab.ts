@@ -2,12 +2,12 @@
  * The git connector's reads from GitLab, on gitlab.com or a self-hosted
  * server, through API v4. It signs in with a token held as the connector's
  * secret (VAN-2002), sent as `PRIVATE-TOKEN`: a personal, group, or project
- * access token with `read_api` or `read_repository`. Without one it reads
- * public projects only. A project is named by its full path, groups and
+ * access token with `read_api` or `read_repository`; pipelines and job logs
+ * need `read_api` (VAN-3070). Without one it reads public projects only. A project is named by its full path, groups and
  * subgroups included.
  */
-import { fetchJson, HttpError, type ConnectorContext } from '../../connector.ts';
-import { listed, PAGE, type Forge } from './forge.ts';
+import { fetchJson, fetchOk, HttpError, type ConnectorContext } from '../../connector.ts';
+import { listed, PAGE, type Forge, type RunState } from './forge.ts';
 
 interface ListedCommit {
   id: string;
@@ -22,6 +22,14 @@ interface FileDiff {
 
 /** The most files one commit keeps, as the batch allows. */
 const FILES_MAX = 300;
+
+const RUNNING = new Set(['created', 'waiting_for_resource', 'preparing', 'pending', 'running', 'scheduled', 'waiting_for_callback']);
+
+/** A pipeline or a job as GitLab states it. */
+function runState(status: string): RunState {
+  if (RUNNING.has(status)) return 'running';
+  return status === 'success' ? 'passed' : status === 'failed' ? 'failed' : 'other';
+}
 
 /** The host a project is named under: the API's own host, gitlab.com for the cloud. */
 export function gitlabHost(apiUrl: string): string {
@@ -84,6 +92,13 @@ export async function gitlabForge(ctx: ConnectorContext<{ token?: string | undef
             throw err;
           }
         },
+        pipelines: async (sha, max) =>
+          (await get<{ id: number; status: string; updated_at?: string }[]>(`/pipelines?sha=${sha}&per_page=${Math.min(max, PAGE)}&order_by=id&sort=desc`)).map((p) => {
+            const state = runState(p.status);
+            return { id: String(p.id), state, ...(state !== 'running' && p.updated_at ? { at: p.updated_at } : {}) };
+          }),
+        jobs: async (pipeline) => (await get<{ id: number; name: string; status: string }[]>(`/pipelines/${pipeline}/jobs?per_page=${PAGE}`)).map((j) => ({ id: String(j.id), name: j.name, state: runState(j.status) })),
+        log: async (job) => (await fetchOk(ctx, `${project}/jobs/${job}/trace`, { headers })).text(),
         async commit(sha) {
           const c = seen.get(sha) ?? (await get<ListedCommit>(`/repository/commits/${sha}`));
           const files = await listed(FILES_MAX, (n) => get<FileDiff[]>(`/repository/commits/${sha}/diff?per_page=${PAGE}&page=${n}`));

@@ -44,7 +44,7 @@ describe('git connector', () => {
     expect(batch!.changes![0]!.commits.map((c) => c.files.length)).toEqual([1, 0, 1]);
   });
 
-  test('as a GitHub App, it finds the owner\'s installation and reads with a token for that one repository, contents, metadata, and pull requests only', async () => {
+  test('as a GitHub App, it finds the owner\'s installation and reads with a token for that one repository, contents, metadata, pull requests, and actions only', async () => {
     const pem = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey.export({ type: 'pkcs1', format: 'pem' }).toString();
     const f = fixtureFetch('', [{ match: '/pulls?', json: [] }, { match: '/tags?per_page', json: [] },
       { match: 'repos/acme/shop/installation', json: { id: 41 } },
@@ -59,12 +59,12 @@ describe('git connector', () => {
     const [lookup, mint, ...reads] = f.calls;
     expect(lookup!.url).toBe('https://api.github.com/repos/acme/shop/installation');
     expect(mint!.method).toBe('POST');
-    expect(JSON.parse(mint!.body!)).toEqual({ repositories: ['shop'], permissions: { contents: 'read', metadata: 'read', pull_requests: 'read' } });
+    expect(JSON.parse(mint!.body!)).toEqual({ repositories: ['shop'], permissions: { contents: 'read', metadata: 'read', pull_requests: 'read', actions: 'read' } });
     expect(reads.length).toBeGreaterThan(0);
     expect(reads.every((c) => c.headers.authorization === 'Bearer ghs_shop')).toBe(true);
   });
 
-  test('an installation that has not granted pull requests is asked once more without them, and the run asks without them from then on', async () => {
+  test('an installation that has not granted pull requests is asked for each optional set alone, keeps the one it granted, and the run asks without pull requests from then on', async () => {
     const pem = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey.export({ type: 'pkcs1', format: 'pem' }).toString();
     const f = fixtureFetch('', [{ match: '/pulls?', json: [] }, { match: '/tags?per_page', json: [] },
       { match: 'app/installations/41/access_tokens', json: { token: 'ghs_narrow' } },
@@ -80,7 +80,8 @@ describe('git connector', () => {
     const batches = await drain(gitConnector.discover(ctx));
     expect(batches.map((b) => b.changes![0]!.repository)).toEqual(['github.com/acme/shop', 'github.com/acme/cart']);
     const asked = f.calls.filter((c) => c.url.includes('access_tokens')).map((c) => JSON.parse(c.body!).permissions);
-    expect(asked).toEqual([{ contents: 'read', metadata: 'read', pull_requests: 'read' }, { contents: 'read', metadata: 'read' }, { contents: 'read', metadata: 'read' }]);
+    const narrow = { contents: 'read', metadata: 'read', actions: 'read' };
+    expect(asked).toEqual([{ contents: 'read', metadata: 'read', pull_requests: 'read', actions: 'read' }, { contents: 'read', metadata: 'read', pull_requests: 'read' }, narrow, narrow]);
     expect(ctx.log.records.filter((r) => r.message === 'git pull requests not granted').length).toBe(1);
     // The refusal is handled, so it never logs as a failed request.
     expect(ctx.log.records.some((r) => r.message === 'http request failed')).toBe(false);
