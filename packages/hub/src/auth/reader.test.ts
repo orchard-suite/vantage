@@ -21,7 +21,7 @@ async function token(t: TestApp, headers: Headers, body: Record<string, unknown>
 }
 
 /** Ada owns two workspaces with an item each; Bob owns one Ada cannot open. */
-async function estate(): Promise<{ t: TestApp; ada: Headers; personal: string; team: string; theirs: string }> {
+async function estate(): Promise<{ t: TestApp; ada: Headers; bob: Headers; personal: string; team: string; theirs: string }> {
   const t = await testApp();
   const ada = (await t.bearer('ada')).headers;
   const bob = (await t.bearer('bob')).headers;
@@ -31,7 +31,7 @@ async function estate(): Promise<{ t: TestApp; ada: Headers; personal: string; t
   await itemIn(t, ada, personal, 'SW');
   await itemIn(t, ada, team, 'SX');
   await itemIn(t, bob, theirs, 'BW');
-  return { t, ada, personal, team, theirs };
+  return { t, ada, bob, personal, team, theirs };
 }
 
 const feedItems = async (t: TestApp, headers: Headers): Promise<string[]> => [...new Set(((await t.json('/api/v1/changes', { headers })).body['changes'] as { item: string }[]).map((c) => c.item))].sort();
@@ -123,5 +123,44 @@ describe('automation tokens over many workspaces', () => {
     const author = await token(t, ada, { workspace: personal, role: 'author' });
     expect(((await t.json('/api/v1/workspaces', { headers: author.headers })).body['workspaces'] as { slug: string; role: string }[]).map((w) => [w.slug, w.role])).toEqual([[personal, 'author']]);
     expect((await t.json('/api/v1/items/SW-1/notes', { method: 'POST', headers: { ...author.headers, 'idempotency-key': 'a' }, body: JSON.stringify({ text: 'Started.' }) })).status).toBeLessThan(300);
+  });
+
+  test('an item that names the maker in a workspace outside the token stays out of its reach; the person still sees it', async () => {
+    const { t, ada, bob, personal, team } = await estate();
+    // Bob's own workspace, which Ada cannot open, holds an item that names her as its owner, delegated to her agents.
+    expect((await t.json('/api/v1/items', { method: 'PUT', headers: { ...bob, 'idempotency-key': 'b2' }, body: JSON.stringify({ kind: 'BW', title: 'Ada answers this', owner: 'ada@example.com' }) })).status).toBe(201);
+    expect((await t.json('/api/v1/items', { method: 'PUT', headers: { ...ada, 'idempotency-key': 'd2' }, body: JSON.stringify({ item: 'BW-2', delegate: true }) })).status).toBeLessThan(300);
+    const owned = async (headers: Headers): Promise<string[]> => ((await t.json('/api/v1/items?owner=me', { headers })).body['rows'] as { key: string }[]).map((r) => r.key);
+    const queued = async (headers: Headers): Promise<string[]> => ((await t.json('/api/v1/items?list=queue', { headers })).body['cards'] as { key: string }[]).map((r) => r.key);
+    const mine = async (headers: Headers): Promise<string[]> => ((await t.json('/api/v1/items?list=mine', { headers })).body['owned'] as { rows: { key: string }[] }).rows.map((r) => r.key);
+
+    // The person, with a session's rights, sees it everywhere: unchanged.
+    expect(await feedItems(t, ada)).toContain('BW-2');
+    expect((await t.json('/api/v1/items/BW-2', { headers: ada })).status).toBe(200);
+    expect(await owned(ada)).toContain('BW-2');
+    expect(await mine(ada)).toContain('BW-2');
+    expect(await queued(ada)).toContain('BW-2');
+    expect(await (await agent(t, ada)).call('vantage_read', { addresses: ['BW-2'] })).toContain('Ada answers this');
+
+    const one = await token(t, ada, { workspace: personal, role: 'author', agent: 'desk' });
+    const set = await token(t, ada, { workspaces: [personal, team], role: 'author' });
+    const every = await token(t, ada, { workspace: '*', role: 'viewer' });
+    for (const tok of [one, set, every]) {
+      expect(tok.status).toBe(201);
+      expect(await feedItems(t, tok.headers)).not.toContain('BW-2');
+      expect((await t.json('/api/v1/items/BW-2', { headers: tok.headers })).status).toBe(404);
+      expect((await t.json('/api/v1/items?keys=BW-2', { headers: tok.headers })).body['items']).not.toContainEqual(expect.objectContaining({ card: expect.anything() }));
+      expect(await owned(tok.headers)).not.toContain('BW-2');
+      expect(await mine(tok.headers)).not.toContain('BW-2');
+      expect(await queued(tok.headers)).not.toContain('BW-2');
+    }
+    // What the token covers it still sees: the items in its own workspaces.
+    expect(await feedItems(t, one.headers)).toEqual(['SW-1']);
+    expect(await feedItems(t, every.headers)).toEqual(['SW-1', 'SX-1']);
+    for (const tok of [one, set]) {
+      const read = await (await agent(t, tok.headers)).attempt('vantage_read', { addresses: ['BW-2'] });
+      expect(read.text).not.toContain('Ada answers this');
+      expect(read.text).toContain('no item BW-2');
+    }
   });
 });

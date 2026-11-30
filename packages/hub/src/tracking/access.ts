@@ -1,11 +1,13 @@
 /**
  * Who sees an item (VAN-2008): the people its workspace lets
- * in, and the people it names. Every read path goes through here: one item
+ * in, and the people it names. An automation token sees only inside the
+ * workspaces its scope covers, so an item that names its maker elsewhere is
+ * out of its reach (VAN-2014). Every read path goes through here: one item
  * by its key, and the condition a list puts in its own query, so a page of
  * twenty rows is twenty the caller may see.
  */
 import type { AppContext } from '../context.ts';
-import { isAgent, type Principal, type Role } from '../auth/principal.ts';
+import { isAgent, type Principal, type Role, type TokenScope } from '../auth/principal.ts';
 import { accessibleWorkspaces } from '../authz.ts';
 import { maybe } from '../db/db.ts';
 import { HttpError, forbidden } from '../http.ts';
@@ -28,6 +30,14 @@ export interface Reach {
   readonly teamIds: readonly string[];
   /** For a module's app: the kinds it works, which it reads whole, and nothing else. */
   readonly appKinds?: readonly string[];
+  /** For an automation token: the workspaces its scope covers (VAN-2014). It sees no item outside them, even one that names its maker. Absent for a person. */
+  readonly within?: readonly string[];
+}
+
+/** The workspaces an automation token's scope covers: the ones it names, or every one its maker opens. */
+function covered(scope: TokenScope, open: readonly string[]): readonly string[] {
+  if (scope.reach === 'maker') return open;
+  return scope.workspaceIds ?? (scope.workspaceId ? [scope.workspaceId] : []);
 }
 
 export async function reachOf(ctx: AppContext, p: Principal): Promise<Reach> {
@@ -37,7 +47,9 @@ export async function reachOf(ctx: AppContext, p: Principal): Promise<Reach> {
     return { roles: new Map(), userId: p.userId, teamIds: [], appKinds: kinds };
   }
   const ws = await accessibleWorkspaces(ctx.db, p);
-  return { roles: new Map(ws.map((w) => [w.id, w.role])), userId: p.userId, teamIds: p.teamIds };
+  const roles = new Map(ws.map((w) => [w.id, w.role]));
+  const within = p.token?.kind === 'automation' ? covered(p.token.scope, [...roles.keys()]) : undefined;
+  return { roles, userId: p.userId, teamIds: p.teamIds, ...(within ? { within } : {}) };
 }
 
 /**
@@ -47,10 +59,16 @@ export async function reachOf(ctx: AppContext, p: Principal): Promise<Reach> {
  */
 export function visibleWhere(r: Reach, next: number): { sql: string; params: unknown[] } {
   if (r.appKinds) return { sql: `i.kind_id = any($${next}::text[])`, params: [[...r.appKinds]] };
-  return {
-    sql: `(i.workspace_id = any($${next}::text[]) or exists (select 1 from item_named n where n.item_id = i.id and ((n.subject_kind = 'user' and n.subject_id = $${next + 1}) or (n.subject_kind = 'team' and n.subject_id = any($${next + 2}::text[])))))`,
-    params: [[...r.roles.keys()], r.userId, [...r.teamIds]],
-  };
+  const named = `exists (select 1 from item_named n where n.item_id = i.id and ((n.subject_kind = 'user' and n.subject_id = $${next + 1}) or (n.subject_kind = 'team' and n.subject_id = any($${next + 2}::text[]))))`;
+  const params: unknown[] = [[...r.roles.keys()], r.userId, [...r.teamIds]];
+  if (!r.within) return { sql: `(i.workspace_id = any($${next}::text[]) or ${named})`, params };
+  return { sql: `(i.workspace_id = any($${next}::text[]) or (i.workspace_id = any($${next + 3}::text[]) and ${named}))`, params: [...params, [...r.within]] };
+}
+
+/** For an automation token, the condition that keeps a list of items (aliased `i`) inside the workspaces its scope covers; for anyone else, none. */
+export function withinWhere(r: Reach, next: number): { sql: string; params: unknown[] } {
+  if (!r.within) return { sql: 'true', params: [] };
+  return { sql: `i.workspace_id = any($${next}::text[])`, params: [[...r.within]] };
 }
 
 export interface Found {
@@ -73,7 +91,7 @@ export async function findItem(ctx: AppContext, p: Principal, ref: string, r?: R
   const role = reach.roles.get(item.workspaceId);
   const app = reach.appKinds?.includes(item.kindId) === true;
   if (reach.appKinds && !app) throw missing(ref);
-  if (!app && !role && !(await isNamed(ctx, item.id, reach))) throw missing(ref);
+  if (!app && !role && !(await isNamed(ctx, item, reach))) throw missing(ref);
   const kind = await kindById(ctx.db, item.kindId);
   if (!kind) throw missing(ref);
   // An agent may work what a standing delegation in force gives it, as the queue offers it (VAN-2010).
@@ -102,8 +120,9 @@ export function requireWorker(f: Found, members: Members): void {
   if (!worksBy(f.kind.definition, f.item, f.caller, members)) throw forbidden(`${f.item.key} names you, which lets you make the moves its lifecycle gives you; claiming it and writing its runs are for its workspace's authors and the roles its next moves name`);
 }
 
-async function isNamed(ctx: AppContext, itemId: string, r: Reach): Promise<boolean> {
-  return !!(await maybe(ctx.db, "select 1 as x from item_named where item_id = $1 and ((subject_kind = 'user' and subject_id = $2) or (subject_kind = 'team' and subject_id = any($3::text[]))) limit 1", [itemId, r.userId, [...r.teamIds]]));
+async function isNamed(ctx: AppContext, item: ItemState, r: Reach): Promise<boolean> {
+  if (r.within && !r.within.includes(item.workspaceId)) return false;
+  return !!(await maybe(ctx.db, "select 1 as x from item_named where item_id = $1 and ((subject_kind = 'user' and subject_id = $2) or (subject_kind = 'team' and subject_id = any($3::text[]))) limit 1", [item.id, r.userId, [...r.teamIds]]));
 }
 
 /** The id behind a hub key or an owner's key, whoever may see it. */
