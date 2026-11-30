@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.49.1](https://github.com/orchard-suite/vantage/compare/v4.49.0...v4.49.1) (2026-11-30)
+
+### Bug Fixes
+
+* **vantage:** recompute a forecast after a release ([ec98d2f](https://github.com/orchard-suite/vantage/commit/ec98d2f1a7c62961449b8f641c854ca02af52686))
+
 ## [4.49.0](https://github.com/orchard-suite/vantage/compare/v4.48.0...v4.49.0) (2026-11-30)
 
 ### Features
