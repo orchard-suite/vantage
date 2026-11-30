@@ -8,7 +8,7 @@ export const TALK_STYLES = `
 .v-talk-row{display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap}
 .v-talk-play{flex:none}
 .v-talk-seek{flex:1;min-width:96px;accent-color:var(--story,var(--accent));height:24px;margin:0}
-.v-talk-time{font:500 var(--fs-s) var(--mono);color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.v-talk-time{font:510 var(--fs-s) var(--mono);color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
 .v-talk-by{font-size:var(--fs-s);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px}
 .v-talk-pick{max-width:220px}
 .v-talk-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--bad-ink)}

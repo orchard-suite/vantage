@@ -29,7 +29,7 @@ export const SHELL_CSS = `${tokenCss('system')}${chromeFontCss(FONT_BASE)}${kitC
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html{background:var(--bg)}
-body{margin:0;background:var(--bg);color:var(--ink);font:var(--fs-l)/1.5 var(--font);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;font-feature-settings:"cv11","ss01"}
+body{margin:0;background:var(--bg);color:var(--ink);font:var(--fs-m)/1.5 var(--font);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;font-feature-settings:"cv11","ss01"}
 a{color:inherit}
 ::selection{background:var(--accent-soft);color:var(--accent-ink)}
 :focus-visible{outline:none;box-shadow:var(--ring)}

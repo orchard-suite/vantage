@@ -1,17 +1,14 @@
 /**
  * The design tokens: one palette for the chrome and the picture, in light
  * and dark, so the viewer, the hub pages, and the rendered SVG read as one
- * surface.
+ * surface (VAN-5010).
  *
- * The look is a drafting room. Stone neutrals instead of blue greys, so the
- * canvas reads as paper and the colored families stay the only hue in the
- * picture. One ink accent, a Prussian blue, used for the selected thing and
- * the primary action and nowhere else. Technical values (facts, counts,
- * eyebrows, keys) set in monospace, like the title block on a drawing.
- * Hairlines and soft shadows for depth; motion short and eased.
- *
- * Light and dark are each tuned by hand: dark is warm graphite, not an
- * inversion, and keeps the same family hues at higher luminance.
+ * Dark is a near-black ladder: each surface one small step above the one
+ * under it, edges drawn as hairlines rather than shadows, and a white wash
+ * for hover. Light is the same ladder on a soft grey shell with white
+ * panels. One indigo accent, for focus, links, the selected thing, and the
+ * primary action, and nowhere else. Keys and technical values set in
+ * monospace. Motion short and eased.
  */
 
 export interface Surfaces {
@@ -64,67 +61,67 @@ export interface Tone {
 }
 
 export const LIGHT: Surfaces = {
-  bg: '#f4f3f0',
+  bg: '#f4f4f5',
   panel: '#ffffff',
   raise: '#ffffff',
-  sunken: '#f1f0ec',
-  well: '#ebe9e4',
-  hover: '#edece8',
-  press: '#e5e3de',
-  ink: '#1c1c1a',
-  ink2: '#45443f',
-  muted: '#5c5b54',
-  faint: '#6b6963',
-  line: '#e2dfd8',
-  line2: '#cdcac2',
-  grid: '#d7d5cf',
-  accent: '#2b4f9c',
-  accentHover: '#234283',
-  accentInk: '#223f7d',
-  accentSoft: '#e7ecf6',
+  sunken: '#f4f4f6',
+  well: '#ececef',
+  hover: '#f0f0f2',
+  press: '#e7e7ea',
+  ink: '#16171a',
+  ink2: '#3b3d44',
+  muted: '#575a63',
+  faint: '#696c74',
+  line: '#e6e6e9',
+  line2: '#d4d4d9',
+  grid: '#d9d9de',
+  accent: '#4a5fd8',
+  accentHover: '#3e51c4',
+  accentInk: '#3a4dbd',
+  accentSoft: '#eceefc',
   onAccent: '#ffffff',
-  hi: '#2b4f9c',
+  hi: '#4a5fd8',
   warn: { bg: '#fbf1dc', ink: '#5e4208', line: '#e8cf95' },
   bad: { bg: '#fbe7e4', ink: '#7f2218', line: '#efb3ab' },
   ok: { bg: '#e4f3ea', ink: '#1b5636', line: '#a8d8bb' },
-  lift: '0 1px 2px rgba(28,28,26,.05), 0 1px 3px rgba(28,28,26,.04)',
-  shadow1: '0 0 0 1px rgba(28,28,26,.06), 0 1px 2px rgba(28,28,26,.06)',
-  shadow2: '0 0 0 1px rgba(28,28,26,.07), 0 2px 4px rgba(28,28,26,.05), 0 12px 32px rgba(28,28,26,.10)',
-  shadow3: '0 0 0 1px rgba(28,28,26,.08), 0 4px 10px rgba(28,28,26,.08), 0 28px 64px rgba(28,28,26,.18)',
-  scrim: 'rgba(28,28,26,.42)',
-  severity: { critical: '#c62828', high: '#d35400', medium: '#a16207', low: '#2f5fbf', info: '#6b6a64' },
+  lift: '0 1px 2px rgba(16,17,20,.04)',
+  shadow1: '0 0 0 1px rgba(16,17,20,.06), 0 1px 2px rgba(16,17,20,.05)',
+  shadow2: '0 0 0 1px rgba(16,17,20,.07), 0 4px 12px rgba(16,17,20,.06), 0 12px 32px rgba(16,17,20,.08)',
+  shadow3: '0 0 0 1px rgba(16,17,20,.08), 0 8px 20px rgba(16,17,20,.08), 0 28px 64px rgba(16,17,20,.16)',
+  scrim: 'rgba(16,17,20,.42)',
+  severity: { critical: '#c62828', high: '#d35400', medium: '#a16207', low: '#3a56c8', info: '#6b6e77' },
 };
 
 export const DARK: Surfaces = {
-  bg: '#151514',
-  panel: '#1c1c1b',
-  raise: '#242423',
-  sunken: '#121211',
-  well: '#151514',
-  hover: '#282827',
-  press: '#30302e',
-  ink: '#ecebe6',
-  ink2: '#c8c6bf',
-  muted: '#aba9a1',
-  faint: '#8d8b83',
-  line: '#2d2d2b',
-  line2: '#41403d',
-  grid: '#2c2c2a',
-  accent: '#8fb0ee',
-  accentHover: '#a6c1f3',
-  accentInk: '#b7cbf5',
-  accentSoft: '#222d45',
-  onAccent: '#121211',
-  hi: '#a9c4fa',
-  warn: { bg: '#3a2d12', ink: '#f4dfb0', line: '#7a5d22' },
-  bad: { bg: '#40201c', ink: '#f6c9c2', line: '#8a3f36' },
-  ok: { bg: '#16331f', ink: '#bfe6cc', line: '#2f6b45' },
-  lift: '0 1px 2px rgba(0,0,0,.35)',
-  shadow1: '0 0 0 1px rgba(0,0,0,.5), 0 1px 2px rgba(0,0,0,.4)',
-  shadow2: '0 0 0 1px rgba(0,0,0,.6), 0 2px 4px rgba(0,0,0,.4), 0 12px 32px rgba(0,0,0,.45)',
-  shadow3: '0 0 0 1px rgba(0,0,0,.7), 0 4px 10px rgba(0,0,0,.5), 0 28px 64px rgba(0,0,0,.65)',
-  scrim: 'rgba(0,0,0,.55)',
-  severity: { critical: '#e5484d', high: '#ec6a2c', medium: '#d1971f', low: '#5b8def', info: '#8a8982' },
+  bg: '#08090a',
+  panel: '#0f1011',
+  raise: '#17181a',
+  sunken: '#0b0c0d',
+  well: '#08090a',
+  hover: '#17181a',
+  press: '#1e1f22',
+  ink: '#f7f8f8',
+  ink2: '#d0d6e0',
+  muted: '#8a8f98',
+  faint: '#7b7f88',
+  line: '#1c1d20',
+  line2: '#2a2b2f',
+  grid: '#1b1c1f',
+  accent: '#5e6ad2',
+  accentHover: '#6c78e0',
+  accentInk: '#a9b2f5',
+  accentSoft: '#1a1c33',
+  onAccent: '#ffffff',
+  hi: '#9aa6f7',
+  warn: { bg: '#2d2410', ink: '#f4dfb0', line: '#6a5020' },
+  bad: { bg: '#33191a', ink: '#f6c9c2', line: '#7a3632' },
+  ok: { bg: '#12291b', ink: '#bfe6cc', line: '#2a5e3d' },
+  lift: '0 1px 0 rgba(255,255,255,.02)',
+  shadow1: '0 0 0 1px rgba(0,0,0,.6), 0 1px 2px rgba(0,0,0,.4)',
+  shadow2: '0 0 0 1px rgba(255,255,255,.06), 0 4px 24px rgba(0,0,0,.45)',
+  shadow3: '0 0 0 1px rgba(255,255,255,.08), 0 8px 13px #08090a, 0 0 68px #08090a',
+  scrim: 'rgba(0,0,0,.6)',
+  severity: { critical: '#eb5757', high: '#f2774a', medium: '#e0a42a', low: '#7180f0', info: '#8a8f98' },
 };
 
 /** The path and family stroke colors the chrome reuses for chips, badges, and diff stories. */
@@ -181,9 +178,9 @@ const STATIC = [
   `--font:${FONT}`,
   `--mono:${MONO}`,
   `--display:${DISPLAY}`,
-  '--fs-xs:11px', '--fs-s:12px', '--fs-m:13px', '--fs-l:14px', '--fs-xl:16px', '--fs-2xl:20px', '--fs-3xl:26px',
-  '--caps:600 10.5px/1.2 var(--mono)', '--caps-track:.08em',
-  '--tight:-.012em',
+  '--fs-xs:11px', '--fs-s:12px', '--fs-m:13px', '--fs-l:14px', '--fs-xl:16px', '--fs-2xl:22px', '--fs-3xl:28px',
+  '--caps:500 11px/1.2 var(--font)', '--caps-track:.01em',
+  '--tight:-.022em', '--w-medium:510', '--w-strong:590',
   '--r-2xs:2px', '--r-xs:4px', '--r-s:6px', '--r-m:8px', '--r-node:10px', '--r-ml:10px', '--r-l:12px', '--r-xl:16px', '--r-2xl:24px', '--r-pill:999px',
   '--control-h:32px', '--grid-pitch:48px',
   `--logo-coral:${BRAND.coral}`, `--logo-amber:${BRAND.amber}`, `--logo-blue:${BRAND.blue}`,
@@ -193,7 +190,7 @@ const STATIC = [
   '--art-shadow-coral:0 12px 30px rgba(224,67,90,.25)', '--art-shadow-amber:0 12px 30px rgba(240,144,30,.25)', '--art-shadow-blue:0 12px 30px rgba(43,79,156,.28)',
   '--blueprint-dot:rgba(244,243,240,.14)',
   // The raised edge on a primary button, the line between its split halves, and a button pressed on a toast.
-  '--bevel:inset 0 1px 0 rgba(255,255,255,.16),0 1px 2px rgba(28,28,26,.14)', '--on-accent-line:rgba(255,255,255,.22)', '--on-ink-press:rgba(255,255,255,.12)',
+  '--bevel:inset 0 1px 0 rgba(255,255,255,.2),0 0 0 1px rgba(0,0,0,.12),0 1px 2px rgba(0,0,0,.18)', '--on-accent-line:rgba(255,255,255,.22)', '--on-ink-press:rgba(255,255,255,.12)',
   '--halo:0 0 0 3px var(--accent-soft)', '--halo-bad:0 0 0 3px var(--bad-bg)',
   '--star:#e8a317',
   `--ease:${EASE}`, '--ease-in:cubic-bezier(.4,0,.6,1)',

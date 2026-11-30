@@ -9,19 +9,19 @@ export const ADMIN_CSS = `
 .adm{display:flex;flex-direction:column;gap:20px;min-width:0}
 .adm .crumbs a::after{content:"/";margin-left:6px;color:var(--faint)}
 .adm-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px 24px;flex-wrap:wrap}
-.adm-head h1{margin:0;font-size:var(--fs-3xl);line-height:1.15;font-weight:600;letter-spacing:var(--tight);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.adm-head h1{margin:0;font-size:var(--fs-3xl);line-height:1.15;font-weight:590;letter-spacing:var(--tight);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .adm-head h1 .pill{font-size:var(--fs-s);letter-spacing:0}
 .adm-meta{margin:6px 0 0;color:var(--muted);font-size:var(--fs-m)}
 .adm-sum{margin:0;font-size:var(--fs-xl);line-height:1.55;color:var(--ink2);max-width:76ch}
 .adm-head .adm-sum{margin-top:6px}
-.adm-sum b{color:var(--ink);font-weight:600}
+.adm-sum b{color:var(--ink);font-weight:590}
 .adm-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .adm-find{display:flex;gap:6px}
 .adm-find .field{width:300px;max-width:100%}
 .adm-person{display:flex;align-items:center;gap:14px}
 .avatar.big{width:48px;height:48px;font-size:15px;margin:0}
 .a-num{font-family:var(--mono);font-variant-numeric:tabular-nums}
-.bad-ink{color:var(--bad-ink);font-weight:600}
+.bad-ink{color:var(--bad-ink);font-weight:590}
 .dk-renders{background:var(--path-blue)}.dk-history{background:var(--path-violet)}.dk-observed{background:var(--path-teal)}.dk-audio{background:var(--path-amber)}.dk-icons{background:var(--path-slate)}
 .disk{display:flex;height:8px;border-radius:var(--r-pill);overflow:hidden;background:var(--well);min-width:40px}
 .disk>i{display:block;height:100%;min-width:2px}
@@ -29,11 +29,11 @@ export const ADMIN_CSS = `
 .adm-disk .disk{height:12px}
 .disk-key{display:flex;flex-wrap:wrap;gap:4px 18px;margin:8px 0 0;font-size:var(--fs-s);color:var(--muted)}
 .disk-key i{display:inline-block;width:9px;height:9px;border-radius:var(--r-2xs);margin-right:6px;vertical-align:-1px}
-.disk-key b{font:500 var(--fs-s) var(--mono);color:var(--ink2)}
+.disk-key b{font:510 var(--fs-s) var(--mono);color:var(--ink2)}
 .attn{display:flex;flex-wrap:wrap;gap:8px;margin:0}
 .attn a.pill{text-decoration:none;font-size:var(--fs-s);padding:3px 10px}
 .adm-sec{display:flex;flex-direction:column;gap:8px;min-width:0}
-.sec{margin:8px 0 0;font-size:var(--fs-xl);font-weight:600;letter-spacing:var(--tight);display:flex;align-items:center;gap:8px}
+.sec{margin:8px 0 0;font-size:var(--fs-xl);font-weight:590;letter-spacing:var(--tight);display:flex;align-items:center;gap:8px}
 .sec-note{margin:0 0 4px;color:var(--muted);font-size:var(--fs-m);max-width:80ch}
 .none-line{margin:0;padding:12px 14px;border:1px dashed var(--line2);border-radius:var(--r-m);color:var(--muted);font-size:var(--fs-m)}
 
@@ -50,7 +50,7 @@ export const ADMIN_CSS = `
 .a-tile.doc{background:color-mix(in srgb,var(--path-violet) 16%,var(--panel))}
 .a-tile:hover{box-shadow:inset 0 0 0 2px var(--accent)}
 .a-tile:focus-visible{box-shadow:inset 0 0 0 2px var(--accent)}
-.t-name{font-size:var(--fs-m);font-weight:600;line-height:1.3}
+.t-name{font-size:var(--fs-m);font-weight:590;line-height:1.3}
 .t-line{color:var(--ink2);white-space:nowrap}
 .t-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:auto;padding-top:4px}
 .map-tall{display:none}
@@ -64,7 +64,7 @@ export const ADMIN_CSS = `
 .a-rows>li:last-child>.a-row{border-radius:0 0 var(--r-l) var(--r-l)}
 .a-rows{list-style:none;margin:0;padding:0}
 .a-rows>li+li{border-top:1px solid var(--line)}
-.a-head{padding:8px 16px;border-bottom:1px solid var(--line);font:var(--caps);letter-spacing:var(--caps-track);text-transform:uppercase;color:var(--faint)}
+.a-head{padding:8px 16px;border-bottom:1px solid var(--line);font:var(--caps);letter-spacing:var(--caps-track);color:var(--faint)}
 .a-head>span:not(:first-child):not(:nth-child(2)){text-align:right}
 .a-row,.drow{display:grid;align-items:center;gap:6px 16px;padding:12px 16px;color:inherit;text-decoration:none}
 a.a-row:hover{background:var(--hover)}
@@ -76,7 +76,7 @@ a.a-row:hover{background:var(--hover)}
 .drow>[data-k=reaches]{font-size:var(--fs-s);color:var(--ink2)}
 .drow>.a-num{white-space:nowrap}
 .l-name{display:flex;flex-direction:column;gap:2px;min-width:0}
-.l-name b{font-weight:600;display:flex;align-items:center;gap:8px;overflow-wrap:anywhere}
+.l-name b{font-weight:590;display:flex;align-items:center;gap:8px;overflow-wrap:anywhere}
 .l-person{flex-direction:row;align-items:center;gap:12px}
 .l-person>span{display:flex;flex-direction:column;gap:2px;min-width:0}
 .l-person .avatar{margin:0}
@@ -102,29 +102,29 @@ a.a-row:hover{background:var(--hover)}
 .flow .src-badge{width:36px;height:36px;grid-row:span 2}
 .flow-what{display:flex;flex-direction:column;gap:2px;min-width:0;font-size:var(--fs-m)}
 .flow-what>span{color:var(--muted);overflow-wrap:anywhere}
-.flow-what code,.access code{font:500 var(--fs-s) var(--mono);color:var(--ink2)}
+.flow-what code,.access code{font:510 var(--fs-s) var(--mono);color:var(--ink2)}
 .flow-side{grid-column:2;display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}
 .flow-acts{display:flex;gap:6px;margin-left:auto}
-.flow-set summary{cursor:pointer;color:var(--accent-ink);font-size:var(--fs-s);font-weight:500;margin-top:4px;width:max-content}
+.flow-set summary{cursor:pointer;color:var(--accent-ink);font-size:var(--fs-s);font-weight:510;margin-top:4px;width:max-content}
 .flow-set dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:2px 10px;margin:6px 0 0;font-size:var(--fs-s)}
 .flow-set dt{color:var(--muted)}
 .flow-set dd{margin:0;overflow-wrap:anywhere}
 
 .rules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0;border:1px solid var(--line);border-radius:var(--r-l);overflow:hidden;background:var(--panel)}
 .rules>div{padding:12px 14px;box-shadow:0 0 0 .5px var(--line)}
-.rules dt{font:var(--caps);letter-spacing:var(--caps-track);text-transform:uppercase;color:var(--faint);margin-bottom:4px}
+.rules dt{font:var(--caps);letter-spacing:var(--caps-track);color:var(--faint);margin-bottom:4px}
 .rules dd{margin:0;font-size:var(--fs-m)}
 .grid-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r-l);background:var(--panel)}
 .access{width:100%;border-collapse:collapse;font-size:var(--fs-m)}
 .access th,.access td{padding:10px 14px;border-bottom:1px solid var(--line);text-align:center;vertical-align:middle}
 .access tbody tr:last-child>*{border-bottom:0}
-.access thead th{font:var(--caps);letter-spacing:var(--caps-track);text-transform:uppercase;color:var(--faint);font-weight:600;line-height:1.35}
+.access thead th{font:var(--caps);letter-spacing:var(--caps-track);color:var(--faint);font-weight:590;line-height:1.35}
 .access th:first-child{text-align:left}
 .access tbody th{font-weight:400}
 .a-who{display:flex;align-items:center;gap:10px}
 .a-who .avatar{margin:0}
 .a-who>span{display:flex;flex-direction:column}
-.can{font-size:var(--fs-s);font-weight:600}
+.can{font-size:var(--fs-s);font-weight:590}
 .can.yes{color:var(--ok-ink)}.can.no{color:var(--faint);font-weight:400}.can.own{color:var(--warn-ink)}
 .recent,.found{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:var(--r-l);background:var(--panel)}
 .recent>li,.found>li{display:grid;grid-template-columns:110px minmax(0,1fr) auto;gap:4px 16px;padding:10px 16px;font-size:var(--fs-m);align-items:baseline}
@@ -146,7 +146,7 @@ a.a-row:hover{background:var(--hover)}
 .a-row,.drow{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 12px}
 .a-row>.l-name,.drow>.l-name,.a-row>.l-disk,.drow>.l-disk{grid-column:1/-1}
 .a-row>.a-num,.drow>.a-num,.a-row>.l-when,.drow>.l-when,.drow>[data-k=reaches]{display:flex!important;flex-direction:column;text-align:left;font-size:var(--fs-m)}
-.a-row>[data-k]::before,.drow>[data-k]::before{content:attr(data-k);font:var(--caps);letter-spacing:var(--caps-track);text-transform:uppercase;color:var(--faint);margin-bottom:2px}
+.a-row>[data-k]::before,.drow>[data-k]::before{content:attr(data-k);font:var(--caps);letter-spacing:var(--caps-track);color:var(--faint);margin-bottom:2px}
 .drow>.row-menu{grid-column:1/-1;justify-self:start}
 .row-pop{left:0;right:auto}
 .m-cols{grid-template-columns:auto minmax(0,1fr)}

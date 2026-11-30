@@ -10,7 +10,7 @@ export const BRAND_CSS = `
 .auth-shapes i:nth-child(3){left:34%;top:58%;width:120px;height:120px;border-radius:var(--r-pill);background:var(--art-blue);box-shadow:var(--art-shadow)}
 @keyframes auth-settle{from{transform:translateY(8px) rotate(var(--r))}to{transform:rotate(var(--r))}}
 .auth-art h2{margin:0;font:700 52px/56px var(--display);letter-spacing:-.03em;max-width:520px}
-.auth-art p{margin:14px 0 0;font:500 19px/27px var(--display);opacity:.86;max-width:480px}
+.auth-art p{margin:14px 0 0;font:510 19px/27px var(--display);opacity:.86;max-width:480px}
 .auth-task{flex:1 1 50%;display:flex;align-items:center;justify-content:center;padding:40px 24px}
 .auth-box{width:100%;max-width:380px;display:flex;flex-direction:column;gap:20px}
 .auth-small{display:none}
@@ -19,7 +19,7 @@ export const BRAND_CSS = `
 .auth-box h1{margin:0;font:700 32px/36px var(--display);letter-spacing:-.02em}
 .auth-box .lede{margin:8px 0 0;font-size:var(--fs-l);line-height:21px;color:var(--muted)}
 .auth-box form{display:flex;flex-direction:column;gap:8px}
-.auth-box label{font-size:13px;font-weight:500}
+.auth-box label{font-size:13px;font-weight:510}
 .auth-box .field{height:44px;padding:0 14px;font-size:var(--fs-l);border-radius:var(--r-ml)}
 .auth-box .field.code{font-size:15px}
 .auth-box .btn.lg{width:100%;height:44px;margin-top:8px}

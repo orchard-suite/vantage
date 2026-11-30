@@ -5,12 +5,12 @@ export const EDIT_STYLES = `
 .v-app.v-editing .v-side{display:none}
 .v-edit{grid-column:1;grid-row:2;display:flex;flex-direction:column;min-height:0;min-width:0;border-right:1px solid var(--line);background:var(--panel)}
 .v-edit-head{display:flex;align-items:center;gap:8px;padding:8px 10px 8px 14px;border-bottom:1px solid var(--line);min-height:48px}
-.v-edit-head b{font:var(--caps);letter-spacing:var(--caps-track);text-transform:uppercase;color:var(--muted)}
+.v-edit-head b{font:var(--caps);letter-spacing:var(--caps-track);color:var(--muted)}
 .v-edit-view{max-width:180px;height:28px}
 .v-edit-state{margin-left:auto;font-size:var(--fs-s);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .v-edit-state[data-tone=warn]{color:var(--warn-ink)}
 .v-edit-state[data-tone=error]{color:var(--bad-ink)}
-.v-edit-score{font:600 var(--fs-xs) var(--mono);padding:3px 7px;border-radius:var(--r-pill);background:var(--sunken);color:var(--muted);white-space:nowrap}
+.v-edit-score{font:590 var(--fs-xs) var(--mono);padding:3px 7px;border-radius:var(--r-pill);background:var(--sunken);color:var(--muted);white-space:nowrap}
 .v-edit-score:empty{display:none}
 .v-edit-score[data-tone=ok]{background:var(--ok-bg);color:var(--ok-ink)}
 .v-edit-score[data-tone=warn]{background:var(--warn-bg);color:var(--warn-ink)}
@@ -27,7 +27,7 @@ button.v-edit-note{cursor:pointer}
 button.v-edit-note:hover{background:var(--hover)}
 .v-edit-note.bad{color:var(--bad-ink)}
 .v-edit-note.warn{color:var(--warn-ink)}
-.v-edit-line{font:600 var(--fs-xs) var(--mono);flex:none}
+.v-edit-line{font:590 var(--fs-xs) var(--mono);flex:none}
 .v-edit-foot{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line)}
 .v-edit-message{flex:1;min-width:0;height:32px}
 .v-edit-btn[aria-pressed=true]{background:var(--accent-soft);color:var(--accent-ink);border-color:transparent}
