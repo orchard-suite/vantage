@@ -1,0 +1,108 @@
+/** Records take the same comments documents take, with replies and mentions, through the API, MCP, and the record's page (VAN-3022). */
+import { describe, expect, test } from 'bun:test';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { grant, seeded } from './test-kit.ts';
+
+interface Said {
+  readonly id: string;
+  readonly replyTo: string | null;
+  readonly recordId?: string;
+  readonly documentId: string | null;
+  readonly mentions: string[];
+}
+
+async function hub() {
+  const s = await seeded();
+  const reader = await s.t.bearer('reader');
+  await s.t.ctx.db.query("update users set display_name = 'Reader Example' where id = $1", [reader.principal.userId]);
+  await grant(s.t, s.ws.id, reader.principal.userId, 'viewer');
+  const outsider = await s.t.bearer('outsider');
+  const other = await s.t.bearer('other');
+  await grant(s.t, s.ws.id, other.principal.userId, 'viewer');
+  const record = await s.create();
+  const say = (body: Record<string, unknown>, headers = s.me.headers) => s.t.json(`/api/v1/decisions/${record.ref}/comments`, { method: 'POST', headers, body: JSON.stringify(body) });
+  return { ...s, reader, outsider, other, record, say };
+}
+
+describe('comments on a record', () => {
+  test('a reader comments, a reply joins its thread, and a mention tells the person it names', async () => {
+    const s = await hub();
+    const first = await s.say({ text: `What about <@${s.reader.principal.userId}>?` });
+    expect(first.status).toBe(201);
+    const root = first.body as unknown as Said;
+    expect(root.recordId).toBe(s.record.id);
+    expect(root.documentId).toBeNull();
+    expect(root.mentions).toEqual([s.reader.principal.userId]);
+    const told = await s.t.ctx.db.query<{ user_id: string; title: string }>("select user_id, title from notifications where kind = 'mention'");
+    expect(told.map((x) => x.user_id)).toEqual([s.reader.principal.userId]);
+    expect(told[0]!.title).toContain(`mentioned you in ${s.record.ref} ${s.record.title}`);
+
+    const reply = (await s.say({ text: 'It holds.', replyTo: root.id }, s.reader.headers)).body as unknown as Said;
+    expect(reply.replyTo).toBe(root.id);
+    // A reply to a reply joins the same thread.
+    const again = (await s.say({ text: 'Agreed.', replyTo: reply.id })).body as unknown as Said;
+    expect(again.replyTo).toBe(root.id);
+
+    const listed = (await s.t.json(`/api/v1/decisions/${s.record.ref}/comments`, { headers: s.reader.headers })).body['comments'] as Said[];
+    expect(listed.map((c) => c.replyTo)).toEqual([null, root.id, root.id]);
+    const mentions = (await s.t.json('/api/v1/me/mentions', { headers: s.reader.headers })).body['mentions'] as { record: string | null; document: string | null; link: string }[];
+    expect(mentions.map((m) => [m.record, m.document])).toEqual([[s.record.ref, null]]);
+    expect(mentions[0]!.link).toEndWith(`/w/${s.ws.slug}/decisions/${s.record.ref}#comments`);
+  });
+
+  test('refuses a view or boxes, a mention of someone who cannot read it, a reply to a comment elsewhere, and a reader who cannot open it', async () => {
+    const s = await hub();
+    expect((await s.say({ text: 'x', view: 'context' })).status).toBe(400);
+    expect((await s.say({ text: `<@${s.outsider.principal.userId}>` })).status).toBe(400);
+    expect((await s.say({ text: 'x', replyTo: 'nope' })).status).toBe(400);
+    expect((await s.say({ text: 'x' }, s.outsider.headers)).status).toBe(404);
+    expect((await s.t.ctx.db.query('select id from comments')).length).toBe(0);
+  });
+
+  test('only the author edits, anyone who reads it resolves, an author of the workspace deletes', async () => {
+    const s = await hub();
+    const c = (await s.say({ text: 'Typo in Context' }, s.reader.headers)).body as unknown as Said;
+    const at = `/api/v1/decisions/${s.record.ref}/comments/${c.id}`;
+    expect((await s.t.json(at, { method: 'PATCH', headers: s.other.headers, body: JSON.stringify({ text: 'mine now' }) })).status).toBe(403);
+    expect((await s.t.json(at, { method: 'PATCH', headers: s.reader.headers, body: JSON.stringify({ text: 'Typo in Decision' }) })).status).toBe(200);
+    expect((await s.t.json(`${at}/resolve`, { method: 'POST', headers: s.reader.headers, body: '{}' })).status).toBe(200);
+    expect(((await s.t.json(`/api/v1/decisions/${s.record.ref}/comments?open=true`, { headers: s.me.headers })).body['comments'] as Said[]).length).toBe(0);
+    expect((await s.t.app.request(at, { method: 'DELETE', headers: s.reader.headers })).status).toBe(403);
+    expect((await s.t.app.request(at, { method: 'DELETE', headers: s.me.headers })).status).toBe(204);
+  });
+
+  test('agents comment on a record, reply, and read through the review tools', async () => {
+    const s = await hub();
+    const transport = new StreamableHTTPClientTransport(new URL('http://hub.test/mcp'), { fetch: (input, init) => Promise.resolve(s.t.app.request(String(input), init)), requestInit: { headers: s.me.headers } });
+    const client = new Client({ name: 'test', version: '0' });
+    await client.connect(transport);
+    const call = async (name: string, args: Record<string, unknown>): Promise<string> => ((await client.callTool({ name, arguments: args })).content as { text: string }[])[0]!.text;
+    expect(await call('vantage_people', { record: s.record.ref })).toContain(`<@${s.reader.principal.userId}>  Reader Example`);
+    const added = await call('vantage_comment', { record: s.record.ref, text: `Check this, <@${s.reader.principal.userId}>` });
+    expect(added).toMatch(/^comment \S+ added; told 1 mentioned person$/);
+    const id = added.split(' ')[1]!;
+    expect(await call('vantage_comment', { record: s.record.ref, text: 'Checked.', reply_to: id })).toMatch(/^comment \S+ added$/);
+    const listed = await call('vantage_comments', { record: s.record.ref });
+    expect(listed).toContain(`${id}  open  by`);
+    expect(listed).toContain(`reply-to=${id}`);
+    expect(listed).toContain('Check this, @Reader Example');
+    expect(listed).not.toContain('view=');
+    expect(await call('vantage_comment', { record: s.record.ref, workspace: s.ws.slug, document: 'x', text: 'x' })).toContain('not both');
+    expect(await call('vantage_resolve_comment', { record: s.record.ref, comment: id })).toBe(`comment ${id} resolved`);
+    await client.close();
+  });
+
+  test('the record page shows each thread with its replies, and the forms that add one', async () => {
+    const s = await hub();
+    const root = (await s.say({ text: `Ask <@${s.reader.principal.userId}>` })).body as unknown as Said;
+    await s.say({ text: 'Answered <here>.', replyTo: root.id }, s.reader.headers);
+    const page = await (await s.t.app.request(`/w/${s.ws.slug}/decisions/${s.record.ref}`, { headers: s.reader.headers })).text();
+    expect(page).toContain('<h2 id="comments">Comments</h2>');
+    expect(page).toContain('Ask @Reader Example');
+    expect(page).toContain('<div class="dec-replies">');
+    expect(page).toContain('Answered &lt;here&gt;.');
+    expect(page).toContain(`data-reply="${root.id}"`);
+    expect(page).toContain(`data-api="/api/v1/decisions/${s.record.ref}/comments"`);
+  });
+});

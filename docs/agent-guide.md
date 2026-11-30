@@ -1646,17 +1646,22 @@ goes.
 ## Comments in a hub
 
 The comment tools are called through `vantage_tool`. People leave
-comments on a view, or on boxes in it. `vantage_comments`
+comments on a view, on boxes in it, or on a decision record. Each tool
+names a document with `workspace` and `document`, or a record with
+`record` (`record: SHOP-2001`). `vantage_comments`
 lists the open ones, a page at a time (`from` reads the next); each line names its view and the ids of the boxes it
-is about (`view=context boxes=orders-api,orders-db`). Carry a comment out
+is about (`view=context boxes=orders-api,orders-db`), and a reply names
+the comment it answers (`reply-to=c_1`). Carry a comment out
 with `vantage_patch`, then resolve it with `vantage_resolve_comment`. To
 leave one yourself, `vantage_comment` takes the view and, for boxes, their
-ids in `targets`.
+ids in `targets`; a comment on a record takes no view. To answer a
+comment, give its id in `reply_to`: the reply joins that thread and sits
+where it does.
 
 To mention a person, write `<@id>` in the text with an id from
-`vantage_people`, which lists who can read the document. The hub tells
+`vantage_people`, which lists who can read the document or the record. The hub tells
 each one, through Dispatch when the hub is connected to it. A mention of anyone who
-cannot read the document refuses the whole comment. In `vantage_comments`
+cannot read it refuses the whole comment. In `vantage_comments`
 a mention reads `@Name` in the text, and the line names each one with its
 id (`mentions=Reviewer <@u_1>`). `vantage_mentions` lists where the person you
 act for was mentioned.
@@ -1732,6 +1737,17 @@ Two writers drift.
 A record you read also starts with `record:`, its citation, and `id:`, its
 machine form (`adr:<ULID>`). Both are read-only: a write ignores them. The
 `id` is what a record is known by outside the hub, for its whole life.
+An accepted record also carries `accepted:`, kept by the hub: `by`, the
+person whose write or ruling made it accepted, `via`, the agent that
+wrote it for them, and `at`, when. A write ignores it too. It stays while
+the record is deprecated or superseded, and goes when it is proposed or
+declined again.
+
+The record's outline also says who accepted it, the items that link it
+(`items 2: SHOP-12 (doing), ...`), its history (`vantage_history`), and
+how many comments are open on it. Its page shows the same: who accepted
+it in its header, then its roadmap items, its history, and its comments
+with their replies.
 
 Relations have types. `related:` and `amends:` are lists of citations;
 `inherits:` says how the record stands against the lines that reach its
@@ -1762,7 +1778,10 @@ names the link changes it.
   their `@me` under Waits on you, with its link. Only they accept it or
   decline it with a note, on its page or with `POST
   /api/v1/decisions/<ref>/rule`; an agent never does. Tell your person it
-  waits. A declined record keeps its body and number. Without `governs`, the new record governs what the old one did.
+  waits. A declined record keeps its body and number. Where the estate's
+  `rulings` setting at `standard` says `separate` for the record's kind of
+  scope, nobody who wrote it while it was proposed is among the people it
+  waits on, and their ruling is refused. Without `governs`, the new record governs what the old one did.
 - When the record that replaced it already exists, link the two with a
   patch of either header: `superseded_by: SHOP-2002` on the old record, or
   `supersedes: SHOP-2001` on its successor. The successor is in the same
@@ -3104,6 +3123,10 @@ a safeguard. Only the line's steward grants it.
   (people, or `scope:<id>` stewards, who may grant beside the steward).
   A locked line takes one only from the steward of `locked_by`; with none
   named, it takes no exception.
+- Who rules on a proposed record is `rulings` at `standard`, per kind of
+  the record's own scope (`rulings.<kind>`, `rulings.estate` for a record
+  with no scope, or `rulings.default`): `separate` (false; true keeps the
+  person who rules apart from whoever wrote the proposal). An admin's.
 - In force means granted and not past its end. Then a record that departs
   from the line in that scope may be accepted, the edition carries it
   under `## Exceptions`, and each line says how many bend it. At the start

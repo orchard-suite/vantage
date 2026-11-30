@@ -12,6 +12,8 @@ import { readPage } from '../documents/pages.ts';
 import { listDecisions, listRegistries, requireRegistry } from '../decisions/read.ts';
 import { countDecisions } from '../decisions/repo.ts';
 import { decisionCitations } from '../decisions/backlinks.ts';
+import { itemsOfRecord } from '../decisions/items.ts';
+import { listComments, onRecord } from '../comments.ts';
 import { listLine } from '../decisions/text.ts';
 import { schemeText } from '../decisions/numbering.ts';
 import { STATUSES, type DecisionStatus } from '../decisions/types.ts';
@@ -165,7 +167,7 @@ async function page(ctx: AppContext, p: Principal, a: Address): Promise<string> 
 }
 
 async function record(ctx: AppContext, p: Principal, ref: string): Promise<string> {
-  const { decision: d, version } = await recordAt(ctx, p, ref);
+  const { decision: d, version, revisions } = await recordAt(ctx, p, ref);
   const t = await readThing(ctx, p, { kind: 'record', ref: d.ref });
   const cited = await decisionCitations(ctx, p, d.ref);
   const lines = [
@@ -182,6 +184,14 @@ async function record(ctx: AppContext, p: Principal, ref: string): Promise<strin
   const recs = cited.records.slice(0, 10).map((x) => x.ref);
   const total = cited.documents.length + cited.records.length + cited.hidden;
   lines.push(total ? `cited by ${n(total)}: ${[...docs, ...recs].join('; ')}${cited.hidden ? `; ${cited.hidden} more you cannot open` : ''}` : 'cited by nothing yet');
+  // What the hub keeps beside the record (VAN-3022): who accepted it, its items, its history, and its comments.
+  if (d.accepted) lines.push(`accepted by ${d.accepted.by ?? 'a person no longer on the hub'}${d.accepted.via ? ` through ${d.accepted.via}` : ''} at ${d.accepted.at}`);
+  const items = await itemsOfRecord(ctx, p, d.id);
+  lines.push(items.length ? `items ${n(items.length)}: ${items.slice(0, 10).map((i) => `${i.key} (${i.state})`).join(', ')}${items.length > 10 ? `; ${items.length - 10} more on its page` : ''}` : 'no item links it yet');
+  const newest = revisions[0];
+  lines.push(`history: ${n(revisions.length)} revision${revisions.length === 1 ? '' : 's'}${newest ? `, newest ${newest.created_at.toISOString()} by ${newest.author_label ?? 'someone'}: ${newest.message || 'saved'}` : ''}; vantage_tool vantage_history ${d.ref}`);
+  const open = (await listComments(ctx.dbRead, onRecord(d.id), { open: true })).length;
+  lines.push(`comments: ${open ? `${n(open)} open; vantage_tool vantage_comments with record: ${d.ref}` : 'none open'}`);
   return fit(lines, `vantage_read ${d.ref}#decision`);
 }
 

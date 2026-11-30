@@ -1,16 +1,19 @@
 /**
  * Mentions in comments. A comment's text names a person as `<@id>`, their
  * stable user id; a writer may also name them `<@email>`, which is stored
- * as the id. Only people who may read the document can be mentioned; a
- * mention of anyone else refuses the whole comment. Every newly mentioned
- * person gets a notification addressed to them, sent through Dispatch when
- * the hub is connected to it, with a deep link to the view and the box.
+ * as the id. Only people who may read the document or the record can be
+ * mentioned; a mention of anyone else refuses the whole comment. Every
+ * newly mentioned person gets a notification addressed to them, sent
+ * through Dispatch when the hub is connected to it, with a deep link to the
+ * view and the box, or to the record's page.
  */
 import type { AppContext } from './context.ts';
 import type { Db } from './db/db.ts';
 import { accessibleWorkspaces } from './authz.ts';
-import type { Principal } from './auth/principal.ts';
-import { addComment, MENTION_TOKEN, mentionTokens, updateComment, type Actor, type CommentRow, type NewComment } from './comments.ts';
+import type { Principal, Role } from './auth/principal.ts';
+import { addComment, MENTION_TOKEN, mentionTokens, onDocument, onRecord, updateComment, type Actor, type CommentRow, type CommentSubject, type NewComment } from './comments.ts';
+import { recordUrl, requireDecision } from './decisions/read.ts';
+import { refOf } from './decisions/repo.ts';
 import { notifyPerson } from './notify/notify.ts';
 import { badRequest } from './http.ts';
 
@@ -20,11 +23,31 @@ export interface Person {
   readonly email: string | null;
 }
 
-/** Where a comment lives, for the deep link and the notification's words. */
-export interface MentionScope {
+/** A document a comment lives on, for the deep link and the notification's words. */
+export interface DocumentMentionScope {
   readonly workspace: { readonly id: string; readonly slug: string };
   readonly document: { readonly id: string; readonly slug: string; readonly name: string };
 }
+
+/** A record a comment lives on, in the workspace that holds its registry. */
+export interface RecordMentionScope {
+  readonly workspace: { readonly id: string; readonly slug: string };
+  readonly record: { readonly id: string; readonly ref: string; readonly title: string };
+}
+
+/** Where a comment lives. */
+export type MentionScope = DocumentMentionScope | RecordMentionScope;
+
+export const subjectOf = (scope: MentionScope): CommentSubject => ('record' in scope ? onRecord(scope.record.id) : onDocument(scope.document.id));
+
+/** The record a citation names, as a place comments live, with the caller holding `role` in its registry's workspace. */
+export async function recordMentionScope(ctx: AppContext, p: Principal, ref: string, role: Role): Promise<RecordMentionScope> {
+  const { row, workspace } = await requireDecision(ctx, p, ref, role);
+  return { workspace: { id: row.workspace_id, slug: workspace }, record: { id: row.id, ref: refOf(row), title: row.title } };
+}
+
+/** What the comment is on, in the words a notice uses. */
+const scopeName = (scope: MentionScope): string => ('record' in scope ? `${scope.record.ref} ${scope.record.title}` : scope.document.name);
 
 /** A text with each `<@id>` written as `@Name`, for mail and for agents. */
 export function renderMentions(text: string, labels: ReadonlyMap<string, string>): string {
@@ -72,7 +95,7 @@ export async function prepareMentions(db: Db, orgId: string, workspaceId: string
   if (refused.length) {
     const known = await db.query<{ id: string; email: string | null; label: string }>('select id, email, coalesce(display_name, subject) as label from users where org_id = $1 and (id = any($2::text[]) or lower(email) = any($3::text[]))', [orgId, refused, refused.map((r) => r.toLowerCase())]);
     const name = (t: string): string => known.find((k) => k.id === t || k.email?.toLowerCase() === t.toLowerCase())?.label ?? t;
-    throw badRequest(`cannot mention ${refused.map(name).join(', ')}: only people who can read this diagram can be mentioned`, { refused });
+    throw badRequest(`cannot mention ${refused.map(name).join(', ')}: only people who can read what the comment is on can be mentioned`, { refused });
   }
   return { text: text.replace(MENTION_TOKEN, (_, t: string) => `<@${resolved.get(t)}>`), ids: [...new Set(resolved.values())] };
 }
@@ -88,19 +111,20 @@ export interface Mentioned {
 /** Adds a comment, records whom it mentions, and tells each of them. */
 export async function postComment(ctx: AppContext, actor: Actor, scope: MentionScope, input: NewComment): Promise<Mentioned> {
   const { text, ids } = await prepareMentions(ctx.db, actor.orgId, scope.workspace.id, input.text);
-  const comment = await addComment(ctx.db, ctx.log, actor, scope.document.id, { ...input, text });
+  const comment = await addComment(ctx.db, ctx.log, actor, subjectOf(scope), { ...input, text });
   return syncMentions(ctx, actor, scope, comment, ids);
 }
 
 /** Changes a comment's text; only people it did not mention before are told. */
 export async function editComment(ctx: AppContext, actor: Actor, scope: MentionScope, id: string, input: string): Promise<Mentioned> {
   const { text, ids } = await prepareMentions(ctx.db, actor.orgId, scope.workspace.id, input);
-  const comment = await updateComment(ctx.db, ctx.log, actor, scope.document.id, id, text);
+  const comment = await updateComment(ctx.db, ctx.log, actor, subjectOf(scope), id, text);
   return syncMentions(ctx, actor, scope, comment, ids);
 }
 
-/** The page and hash that open a comment's view with its first box selected. */
+/** The page and hash that open a comment's view with its first box selected, or the record's page. */
 export function commentLink(publicUrl: string, scope: MentionScope, comment: Pick<CommentRow, 'view_id' | 'targets'>): string {
+  if ('record' in scope) return `${publicUrl}${recordUrl(scope.workspace.slug, scope.record.ref)}#comments`;
   const page = `${publicUrl}/w/${encodeURIComponent(scope.workspace.slug)}/${encodeURIComponent(scope.document.slug)}`;
   if (!comment.view_id) return page;
   const box = comment.targets[0];
@@ -111,7 +135,7 @@ async function syncMentions(ctx: AppContext, actor: Actor, scope: MentionScope, 
   const before = new Set((await ctx.db.query<{ user_id: string }>('select user_id from comment_mentions where comment_id = $1', [comment.id])).map((r) => r.user_id));
   const fresh = ids.filter((id) => !before.has(id));
   await ctx.db.query('delete from comment_mentions where comment_id = $1 and not (user_id = any($2::text[]))', [comment.id, [...ids]]);
-  for (const id of fresh) await ctx.db.query('insert into comment_mentions (comment_id, user_id, org_id, document_id) values ($1, $2, $3, $4) on conflict do nothing', [comment.id, id, actor.orgId, scope.document.id]);
+  for (const id of fresh) await ctx.db.query('insert into comment_mentions (comment_id, user_id, org_id, document_id, decision_id) values ($1, $2, $3, $4, $5) on conflict do nothing', [comment.id, id, actor.orgId, comment.document_id, comment.decision_id]);
   const told = fresh.filter((id) => id !== actor.userId);
   if (!told.length) return { comment, notified: [], delivery: Promise.resolve() };
   const labels = await userLabels(ctx.db, [actor.userId, ...ids]);
@@ -120,10 +144,10 @@ async function syncMentions(ctx: AppContext, actor: Actor, scope: MentionScope, 
   const body = renderMentions(comment.text, labels).slice(0, 2000);
   const deliveries: Promise<void>[] = [];
   for (const userId of told) {
-    const n = await notifyPerson(ctx, { orgId: actor.orgId, workspaceId: scope.workspace.id, userId, kind: 'mention', title: `${author} mentioned you in ${scope.document.name}`, body, link });
+    const n = await notifyPerson(ctx, { orgId: actor.orgId, workspaceId: scope.workspace.id, userId, kind: 'mention', title: `${author} mentioned you in ${scopeName(scope)}`, body, link });
     deliveries.push(n.delivery);
   }
-  ctx.log.info('mention.notified', { commentId: comment.id, documentId: scope.document.id, people: told.length });
+  ctx.log.info('mention.notified', { commentId: comment.id, documentId: comment.document_id, recordId: comment.decision_id, people: told.length });
   ctx.metrics.mentions.add(told.length, { surface: actor.surface });
   return { comment, notified: told, delivery: Promise.all(deliveries).then(() => undefined) };
 }
@@ -142,8 +166,12 @@ export interface MentionItem {
   readonly author: string | null;
   readonly authorLabel: string | null;
   readonly workspace: string;
-  readonly document: string;
+  /** The document's slug; null for a comment on a record. */
+  readonly document: string | null;
+  /** The name of what the comment is on: the document's name, or the record's citation and title. */
   readonly documentName: string;
+  /** The record's citation; null for a comment on a document. */
+  readonly record: string | null;
   readonly view: string | null;
   readonly targets: readonly string[];
   readonly resolved: boolean;
@@ -161,21 +189,28 @@ interface MentionRow {
   readonly author_user_id: string | null;
   readonly workspace_id: string;
   readonly workspace_slug: string;
-  readonly document_id: string;
-  readonly document_slug: string;
-  readonly document_name: string;
+  readonly document_id: string | null;
+  readonly document_slug: string | null;
+  readonly document_name: string | null;
+  readonly decision_id: string | null;
+  readonly prefix: string | null;
+  readonly number: number | null;
+  readonly decision_title: string | null;
 }
 
-/** Where the person was mentioned, newest first, in documents they may still read; the text names people, not ids. */
+/** Where the person was mentioned, newest first, in documents and records they may still read; the text names people, not ids. */
 export async function listMentions(ctx: AppContext, p: Principal, limit = 50): Promise<MentionItem[]> {
   const readable = new Set((await accessibleWorkspaces(ctx.db, p)).map((w) => w.id));
   const rows = await ctx.db.query<MentionRow>(
     `select m.comment_id, m.created_at, c.text, c.view_id, c.targets, c.resolved_at, c.author_user_id,
-            w.id as workspace_id, w.slug as workspace_slug, d.id as document_id, d.slug as document_slug, d.name as document_name
+            w.id as workspace_id, w.slug as workspace_slug, d.id as document_id, d.slug as document_slug, d.name as document_name,
+            r.id as decision_id, g.prefix, r.number, r.title as decision_title
        from comment_mentions m
        join comments c on c.id = m.comment_id
-       join documents d on d.id = m.document_id
-       join workspaces w on w.id = d.workspace_id
+       left join documents d on d.id = m.document_id
+       left join decisions r on r.id = m.decision_id
+       left join decision_registries g on g.id = r.registry_id
+       join workspaces w on w.id = coalesce(d.workspace_id, g.workspace_id)
       where m.user_id = $1
       order by m.created_at desc
       limit $2`,
@@ -184,15 +219,18 @@ export async function listMentions(ctx: AppContext, p: Principal, limit = 50): P
   const kept = rows.filter((r) => readable.has(r.workspace_id));
   const labels = await userLabels(ctx.db, kept.flatMap((r) => [r.author_user_id, ...mentionTokens(r.text)]));
   return kept.map((r) => {
-    const scope: MentionScope = { workspace: { id: r.workspace_id, slug: r.workspace_slug }, document: { id: r.document_id, slug: r.document_slug, name: r.document_name } };
+    const workspace = { id: r.workspace_id, slug: r.workspace_slug };
+    const ref = r.decision_id && r.prefix !== null && r.number !== null ? refOf({ prefix: r.prefix, number: r.number }) : null;
+    const scope: MentionScope = ref ? { workspace, record: { id: r.decision_id!, ref, title: r.decision_title ?? '' } } : { workspace, document: { id: r.document_id ?? '', slug: r.document_slug ?? '', name: r.document_name ?? '' } };
     return {
       commentId: r.comment_id,
       text: renderMentions(r.text, labels),
       author: r.author_user_id,
       authorLabel: r.author_user_id ? labels.get(r.author_user_id) ?? null : null,
       workspace: r.workspace_slug,
-      document: r.document_slug,
-      documentName: r.document_name,
+      document: ref ? null : r.document_slug,
+      documentName: scopeName(scope),
+      record: ref,
       view: r.view_id,
       targets: r.targets,
       resolved: r.resolved_at !== null,

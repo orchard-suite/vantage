@@ -15,6 +15,7 @@ import { ico } from './icons.ts';
 import { recordUrl } from '../decisions/read.ts';
 import type { Backlinks } from '../decisions/backlinks.ts';
 import { positionText } from '../decisions/text.ts';
+import { acceptedText, aroundHtml, type RecordAround } from './record-page.ts';
 import { STATUSES, STATUS_LABEL, type Decision, type DecisionStatus, type DecisionStub, type Registry } from '../decisions/types.ts';
 
 export interface DecisionFilter {
@@ -158,8 +159,8 @@ export const RULE_SCRIPT = `
 })();
 `;
 
-/** The page body of one record; `ruling` says the reader is a person it waits on. The route wraps it in the app frame. */
-export function decisionBody(d: Decision, ws: AccessibleWorkspace, wsName: string, links: KeyLinks, cited: Backlinks, ruling = false): string {
+/** The page body of one record; `ruling` says the reader is a person it waits on, and `around` is what the hub keeps beside it. The route wraps it in the app frame. */
+export function decisionBody(d: Decision, ws: AccessibleWorkspace, wsName: string, links: KeyLinks, cited: Backlinks, ruling = false, around?: RecordAround): string {
   const crumbs = `<nav class="crumbs" aria-label="Breadcrumb"><a href="/w/${encodeURIComponent(ws.slug)}">${escapeHtml(wsName)}</a>${ico('right', 12)}<a href="${escapeHtml(tabHref(ws, { registry: d.registry }))}">${escapeHtml(d.registry)} decisions</a>${ico('right', 12)}<span aria-current="page">${escapeHtml(d.ref)}</span></nav>`;
   const head = `<header class="dec-head">${crumbs}<span class="ref">${escapeHtml(d.ref)}</span><h1>${escapeHtml(d.title)}</h1><div class="ws-meta">${statusPill(d.status)}<span>${escapeHtml(`${d.category} ${d.categoryName}`)}</span></div></header>`;
   const banner =
@@ -179,6 +180,7 @@ export function decisionBody(d: Decision, ws: AccessibleWorkspace, wsName: strin
     cell('Decision date', escapeHtml(d.decidedOn ?? 'Not recorded')),
     cell('Last updated', escapeHtml(d.updatedOn)),
     cell('Decision makers', escapeHtml(d.deciders.join(', ') || 'Not recorded')),
+    ...(d.accepted ? [cell('Accepted by', escapeHtml(acceptedText(d.accepted)))] : []),
     ...(d.supersedes ? [cell('Supersedes', stubLink(ws.slug, d.supersedes))] : []),
     ...(d.position ? [cell('Position', escapeHtml(positionText(d.position)))] : []),
     cell('Cite as', `<code>${escapeHtml(d.ref)}</code> · <code>${escapeHtml(d.machineRef)}</code>`),
@@ -189,6 +191,6 @@ export function decisionBody(d: Decision, ws: AccessibleWorkspace, wsName: strin
   const governs = d.governs.length
     ? `<h2>Governs</h2><ul class="dec-links">${d.governs.map((g) => `<li><a href="/w/${encodeURIComponent(g.workspace)}/${encodeURIComponent(g.document)}${g.view ? `#${encodeURIComponent(g.view)}` : ''}">${escapeHtml(g.documentName)}</a>: ${g.box ? `box <code>${escapeHtml(g.box)}</code>` : `view <code>${escapeHtml(g.view ?? '')}</code>`}</li>`).join('')}</ul>`
     : '';
-  const body = `<article class="dec-body"><h2>Context</h2>${bodyHtml(`${d.id}-c`, d.context, links)}<h2>Decision</h2>${bodyHtml(`${d.id}-d`, d.decision, links)}<h2>Consequences</h2>${bodyHtml(`${d.id}-q`, d.consequences, links)}<h2>Alternatives considered</h2>${alts}${related}${governs}${citedByHtml(cited)}</article>`;
+  const body = `<article class="dec-body"><h2>Context</h2>${bodyHtml(`${d.id}-c`, d.context, links)}<h2>Decision</h2>${bodyHtml(`${d.id}-d`, d.decision, links)}<h2>Consequences</h2>${bodyHtml(`${d.id}-q`, d.consequences, links)}<h2>Alternatives considered</h2>${alts}${related}${governs}${citedByHtml(cited)}${around ? aroundHtml(around) : ''}</article>`;
   return `<div class="dec-page">${head}${banner}<div class="dec-meta">${meta.join('')}</div>${body}</div>`;
 }

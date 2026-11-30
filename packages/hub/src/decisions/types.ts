@@ -259,6 +259,18 @@ export interface Decision {
   readonly refinedBy: readonly DecisionStub[];
   readonly departedBy: readonly DecisionStub[];
   readonly governs: readonly Governs[];
+  /** Who made it accepted and when (VAN-3022); null while it is proposed or declined, or when the hub never saw it accepted. */
+  readonly accepted: Acceptance | null;
+}
+
+/** The write or ruling that made a record accepted: the person, the agent that wrote it for them, and when. */
+export interface Acceptance {
+  /** The person's name as the hub shows it; null when they are gone from the hub. */
+  readonly by: string | null;
+  /** The agent that wrote it for them; null when the person did. */
+  readonly via: string | null;
+  /** ISO time. */
+  readonly at: string;
 }
 
 export interface DecisionRevision {

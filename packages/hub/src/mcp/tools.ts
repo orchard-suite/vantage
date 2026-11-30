@@ -1,13 +1,11 @@
 /**
  * The document tools that are not text: delete, move, history, diff, a
- * workspace's icons, comments, and recordings, and the workspaces
- * themselves. Reading and writing are the
- * five verbs in text-tools.ts; review tools (people, mentions, reactions)
- * are in review-tools.ts. Each call runs as the bearer's principal.
+ * workspace's icons, and the workspaces themselves. Reading and writing
+ * are the five verbs in text-tools.ts; review tools (comments, people,
+ * mentions, reactions, recordings) are in review-tools.ts. Each call runs as the bearer's principal.
  */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { BUDGET } from '@vantage/mcp';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { memberWorkspaces, requireDelete, requireWorkspace } from '../authz.ts';
@@ -19,9 +17,6 @@ import { deleteDocument } from '../documents/delete.ts';
 import { documentBySlug, headVersion, listVersions, versionById, type DocumentRow } from '../documents/repo.ts';
 import { deleteWorkspaceIcon, iconType, listWorkspaceIcons, putWorkspaceIcon, ICON_TYPES } from '../workspace-icons.ts';
 import { unifiedDiff } from '../documents/merge.ts';
-import { listComments, mentionTokens, resolveComment } from '../comments.ts';
-import { listRecordings } from '../recordings.ts';
-import { postComment, renderMentions, userLabels } from '../mentions.ts';
 import { HttpError } from '../http.ts';
 import { decisionHistory } from '../decisions/read.ts';
 import { parseAddress } from '../text/address.ts';
@@ -201,61 +196,6 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
       const from = args.from ? await versionById(ctx.db, args.from) : to.parent_id ? await versionById(ctx.db, to.parent_id) : undefined;
       if (from && from.document_id !== d.id) return text('version not found', true);
       return text(unifiedDiff(from ? `version ${from.id}` : 'empty', from?.yaml ?? '', `version ${to.id}`, to.yaml));
-    }),
-  );
-
-  server.registerTool(
-    'vantage_comments',
-    { description: 'Comments on a document, oldest first, a page at a time; open ones by default.', inputSchema: { ...ref, view: z.string().optional(), include_resolved: z.boolean().optional(), from: z.number().int().min(0).optional().describe('Skip this many; the answer names the next') } },
-    guarded<Ref & { view?: string | undefined; include_resolved?: boolean | undefined; from?: number | undefined }>('vantage_comments', async (args) => {
-      const { d } = await doc(args.workspace, args.document, 'viewer');
-      const all = await listComments(ctx.db, d.id, { view: args.view, open: !args.include_resolved });
-      const from = args.from ?? 0;
-      const rows = all.slice(from, from + BUDGET.listRows);
-      const more = all.length - from - rows.length;
-      const labels = await userLabels(ctx.db, rows.flatMap((c) => mentionTokens(c.text)));
-      const mentions = (c: (typeof rows)[number]): string => {
-        const ids = mentionTokens(c.text);
-        return ids.length ? `  mentions=${ids.map((id) => `${labels.get(id) ?? id} <@${id}>`).join(',')}` : '';
-      };
-      const lines = rows.map((c) => `${c.id}  ${c.resolved_at ? 'resolved' : 'open'}  view=${c.view_id ?? '-'} boxes=${c.targets.join(',') || '-'}  by ${c.author_user_id ?? '-'}${mentions(c)}\n  ${renderMentions(c.text, labels).replace(/\n/g, '\n  ')}`);
-      if (more > 0) lines.push(`${more} more comment${more === 1 ? '' : 's'}. more: vantage_comments ${JSON.stringify({ workspace: args.workspace, document: args.document, ...(args.view ? { view: args.view } : {}), ...(args.include_resolved ? { include_resolved: true } : {}), from: from + rows.length })}`);
-      return text(lines.join('\n') || 'no comments');
-    }),
-  );
-
-  server.registerTool(
-    'vantage_recordings',
-    { description: 'Voice walkthroughs recorded over a document: per recording its view, length, steps, author, and whether it was made on an older version. Recording and playback happen in the hub viewer.', inputSchema: { ...ref, view: z.string().optional() } },
-    guarded<Ref & { view?: string | undefined }>('vantage_recordings', async (args) => {
-      const { d } = await doc(args.workspace, args.document, 'viewer');
-      const rows = await listRecordings(ctx.db, d.id, { view: args.view });
-      const len = (ms: number): string => `${Math.floor(ms / 60_000)}:${String(Math.round((ms % 60_000) / 1000)).padStart(2, '0')}`;
-      return text(rows.map((r) => `${r.id}  view=${r.view_id}  ${len(r.duration_ms)}  ${r.timeline.length} steps  by ${r.author_user_id ?? '-'}  ${r.version_id === d.head_version_id ? 'current version' : `older version ${r.version_id}`}  ${clockOf(r.created_at)}`).join('\n') || 'no recordings');
-    }),
-  );
-
-  server.registerTool(
-    'vantage_comment',
-    {
-      description:
-        'Add a comment to a document, a view, or boxes in a view. A comment on boxes names the view and the ids of the nodes or groups it is about. To mention a person, write <@id> or <@email> in the text with an id from vantage_people; they are told by the hub. Only people who can read the document can be mentioned; any other mention refuses the comment.',
-      inputSchema: { ...ref, text: z.string().describe('The comment; <@id> mentions a person'), view: z.string().optional(), targets: z.array(z.string()).optional().describe('Ids of the nodes or groups in the view the comment is about') },
-    },
-    guarded<Ref & { text: string; view?: string | undefined; targets?: string[] | undefined }>('vantage_comment', async (args) => {
-      const { ws, d } = await doc(args.workspace, args.document, 'viewer');
-      const r = await postComment(ctx, { orgId: p.orgId, userId: p.userId, who, surface: 'mcp' }, { workspace: ws, document: d }, { text: args.text, viewId: args.view, targets: args.targets });
-      return text(`comment ${r.comment.id} added${r.notified.length ? `; told ${r.notified.length} mentioned ${r.notified.length === 1 ? 'person' : 'people'}` : ''}`);
-    }),
-  );
-
-  server.registerTool(
-    'vantage_resolve_comment',
-    { description: 'Resolve a comment after addressing it.', inputSchema: { ...ref, comment: z.string() } },
-    guarded<Ref & { comment: string }>('vantage_resolve_comment', async (args) => {
-      const { d } = await doc(args.workspace, args.document, 'viewer');
-      await resolveComment(ctx.db, ctx.log, { orgId: p.orgId, userId: p.userId, who, surface: 'mcp' }, d.id, args.comment, true);
-      return text(`comment ${args.comment} resolved`);
     }),
   );
 }

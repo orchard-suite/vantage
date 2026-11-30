@@ -812,11 +812,19 @@ diagrams, points an embed at a storage account static site or at the hub.
 
 ### Collaboration
 
-- Comments on a view or on any number of its boxes (nodes and groups):
-  author, text, resolved by whom and when. In the viewer a person points a
+- Comments on a view or on any number of its boxes (nodes and groups), or
+  on a decision record (VAN-3022): author, text, resolved by whom and
+  when. One comments table holds both; a comment is on a document or a
+  record, never both. A reply names the comment it answers (`replyTo`); a
+  reply to a reply joins the same thread, and sits where the thread does.
+  In the viewer a person points a
   comment at the selected box, or picks boxes on the diagram; a click in
   empty space picks the nearest box, never a spot, because the layout moves
-  after every edit. Agents list, add, and resolve comments through MCP.
+  after every edit. Agents list, add, and resolve comments through MCP,
+  naming a document or a record. A record's comments are under
+  `/api/v1/decisions/:ref/comments` (list, add, edit, resolve, delete) and
+  `.../people`, with the same mentions; a mention of one links to the
+  record's page.
 - Mentions: typing `@` in the comment box offers the people who can read
   the document (the workspace's owner, its grants with teams expanded, the
   organization when it is granted, and org admins). A mention is stored in
@@ -830,8 +838,8 @@ diagrams, points an embed at a storage account static site or at the hub.
   addressed to their own email, without the request waiting on it. Workspace
   notification lists leave person-addressed rows out. The Mentions page
   (`/?show=mentions`, `GET /api/v1/me/mentions`, `vantage_mentions`) lists
-  where the signed-in person was mentioned, in documents they may still
-  read.
+  where the signed-in person was mentioned, in documents and records they
+  may still read.
 - Reactions for review sessions: a reader puts a thumbs up, "looks wrong",
   or a question on a box (a node or a group) in a view; one of each per
   person per box, toggled. The hub viewer draws the counts as a small badge
@@ -970,7 +978,19 @@ the systems they decide about (VAN-3001).
   and it sets no line; it may be proposed again. A proposed successor
   supersedes nothing until it is accepted: accepting it marks the old
   record Superseded by it, and declining it leaves the old record as it
-  was. Rulings count in `vantage.decision.rulings` by outcome.
+  was. Rulings count in `vantage.decision.rulings` by outcome. The
+  estate's `rulings` setting (at `standard`, per kind of the record's own
+  scope, `estate` when it has none, else `default`) may say `separate`:
+  then nobody who wrote a revision of the record while it was proposed is
+  among the people it waits on, and the fallback skips them too.
+- **Accepted by (VAN-3022).** The hub keeps who made a record accepted and
+  when (`accepted_by`, `accepted_via`, `accepted_at`): the person whose
+  write or ruling moved it to Accepted from another status, and the agent
+  that wrote it for them. A later write keeps it; a move back to Proposed
+  or Declined clears it. A migration fills it for older records from the
+  revision that last moved each one to Accepted. The REST read
+  (`accepted`), the text form (`accepted:`, read-only), the outline, and
+  the record's page show it.
 - **Discard.** A record's writer may take it back while nothing points to
   it (VAN-3023): no citation in a document or another record, no record
   that names it in Related or a supersede link, no item link, no alias,
@@ -1009,7 +1029,10 @@ the systems they decide about (VAN-3001).
 - **Surfaces.** The workspace's Decisions tab lists a registry, filtered by
   category, status, and words; each record has a page at
   `/w/:workspace/decisions/:ref`, where body citations link their records
-  and Cited by lists what cites it.
+  and Cited by lists what cites it; then its roadmap items (each item
+  linked to it with rel decision that the reader may see, with its
+  state), its history (every revision: when, who, the message, the
+  surface), and its comments with their replies and a form for each.
 - **Keys link (VAN-0005).** One resolver (`linksFor`) turns an item key or
   a record citation into its thing's absolute URL for a reader, matching
   only the organization's kinds and registries. Pages, item bodies and
