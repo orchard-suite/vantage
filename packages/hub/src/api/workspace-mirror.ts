@@ -1,0 +1,76 @@
+/**
+ * A workspace's mirror, its read-only switch, its sister, and its members
+ * in bulk (VAN-3076). A lock never stops these: they set the lock and who
+ * reads behind it.
+ */
+import { Hono } from 'hono';
+import { z } from 'zod';
+import type { AppContext } from '../context.ts';
+import type { HubEnv } from '../web/env.ts';
+import type { OpenApiRegistry } from './openapi.ts';
+import { body, principal } from './common.ts';
+import { requireWorkspace, workspaceLock, type AccessibleWorkspace } from '../authz.ts';
+import { maybe } from '../db/db.ts';
+import { cutMirror, mirrorsOf, setReadOnly, setSister, startMirror } from '../workspace-mirror.ts';
+import { MEMBERS_MAX, MemberSchema, setMembers } from '../workspace-members.ts';
+import { mirrorOfWorkspace, type MirrorRow } from '../sources/mirror.ts';
+
+/** A mirror as the API answers it. */
+export function mirrorJson(m: MirrorRow): Record<string, unknown> {
+  return { tracker: m.tracker, site: m.site, project: m.project, live: m.live, startedAt: m.started_at, ...(m.cut_at ? { cutAt: m.cut_at } : {}), unmapped: m.unmapped };
+}
+
+/** What a workspace's answer says of its lock, its mirror, its sister, and the mirrors under it. */
+export async function mirrorFacts(ctx: AppContext, ws: AccessibleWorkspace): Promise<Record<string, unknown>> {
+  const m = await mirrorOfWorkspace(ctx.db, ws.id);
+  const sister = ws.sister_id ? await maybe<{ slug: string }>(ctx.db, 'select slug from workspaces where id = $1', [ws.sister_id]) : undefined;
+  const mirrors = await mirrorsOf(ctx, ws.id);
+  const lock = workspaceLock(ws);
+  return { readOnly: ws.read_only, ...(lock ? { lock } : {}), ...(m ? { mirror: mirrorJson(m) } : {}), ...(sister ? { sister: sister.slug } : {}), ...(mirrors.length ? { mirrors } : {}) };
+}
+
+export function mirrorRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
+  const app = new Hono<HubEnv>();
+  const path = '/workspaces/:workspace/mirror';
+
+  reg.add({ method: 'get', path, summary: "The workspace's mirror (VAN-3076): its tracker, project, whether it is live, and what its mapping could not place", tag: 'workspaces', params: ['workspace'], auth: 'viewer', responses: { '200': 'its mirror', '404': 'it mirrors nothing' } });
+  app.get(path, async (c) => {
+    const ws = await requireWorkspace(ctx.db, c.get('principal'), c.req.param('workspace'), 'viewer');
+    const m = await mirrorOfWorkspace(ctx.db, ws.id);
+    return m ? c.json(mirrorJson(m)) : c.json({ error: `${ws.slug} mirrors nothing` }, 404);
+  });
+
+  reg.add({ method: 'put', path, summary: "Make the workspace a live mirror of the Jira project its jira-mirror connector reads (VAN-3076): from then on only that connector writes it. Owner or org admin", tag: 'workspaces', params: ['workspace'], body: { connector: 'the slug of a jira-mirror connector in the workspace', kind: "the prefix of the workspace's kind its tickets become", mapping: "the import's mapping file, as YAML", sister: 'optional: the native workspace it sits under' }, auth: 'user', responses: { '200': 'live', '409': 'it was cut over already' } });
+  app.put(path, async (c) => {
+    const input = await body(c, z.object({ connector: z.string().min(1), kind: z.string().min(1), mapping: z.string().min(1).max(200_000), sister: z.string().min(1).optional() }).strict());
+    return c.json(mirrorJson(await startMirror(ctx, principal(c), c.req.param('workspace'), input)));
+  });
+
+  reg.add({ method: 'delete', path, summary: 'Cut the mirror over (VAN-3076): its connector stops, every item keeps its ticket and link back, and the workspace takes writes at once. Owner or org admin', tag: 'workspaces', params: ['workspace'], auth: 'user', responses: { '200': 'cut over' } });
+  app.delete(path, async (c) => {
+    const { mirror, items } = await cutMirror(ctx, principal(c), c.req.param('workspace'));
+    return c.json({ ...mirrorJson(mirror), items });
+  });
+
+  reg.add({ method: 'put', path: '/workspaces/:workspace/read-only', summary: 'Make the workspace read-only, or take it back (VAN-3076): no one changes its content while it is. Refused on a live mirror. Owner or org admin', tag: 'workspaces', params: ['workspace'], body: { on: 'true or false' }, auth: 'user', responses: { '204': 'set', '409': 'a live mirror' } });
+  app.put('/workspaces/:workspace/read-only', async (c) => {
+    const { on } = await body(c, z.object({ on: z.boolean() }).strict());
+    await setReadOnly(ctx, principal(c), c.req.param('workspace'), on);
+    return c.body(null, 204);
+  });
+
+  reg.add({ method: 'put', path: '/workspaces/:workspace/sister', summary: 'Name the native workspace a mirror sits under, or null for none (VAN-3076). Owner or org admin', tag: 'workspaces', params: ['workspace'], body: { sister: 'a workspace slug, or null' }, auth: 'user', responses: { '204': 'set' } });
+  app.put('/workspaces/:workspace/sister', async (c) => {
+    const { sister } = await body(c, z.object({ sister: z.string().min(1).nullable() }).strict());
+    await setSister(ctx, principal(c), c.req.param('workspace'), sister);
+    return c.body(null, 204);
+  });
+
+  reg.add({ method: 'put', path: '/workspaces/:workspace/members', summary: "Set the workspace's members in bulk (VAN-3076): each person by email or team as team:<slug>, with a role; an address that has not signed in is invited. replace: true also removes every other person and team grant and waiting invite", tag: 'workspaces', params: ['workspace'], body: { members: '[{ who, role: viewer|author }]', replace: 'optional: true sets the whole roster' }, auth: 'author', responses: { '200': 'counts: granted, invited, removed, and each entry refused with why' } });
+  app.put('/workspaces/:workspace/members', async (c) => {
+    const input = await body(c, z.object({ members: z.array(MemberSchema).max(MEMBERS_MAX), replace: z.boolean().optional() }).strict());
+    return c.json(await setMembers(ctx, principal(c), c.req.param('workspace'), input.members, input.replace ?? false));
+  });
+
+  return app;
+}

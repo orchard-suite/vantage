@@ -42,6 +42,9 @@ const PATHS = {
   road: 'M2.5 4h7M2.5 8h11M2.5 12h5',
   diagram: 'M2.5 3h4v3.5h-4ZM9.5 9.5h4V13h-4ZM4.5 6.5V9a2 2 0 0 0 2 2h3',
   overview: 'M2.5 2.5h4.5v6H2.5ZM9 2.5h4.5v3.5H9ZM9 8h4.5v5.5H9ZM2.5 10.5H7v3H2.5Z',
+  /** A ticket that came from Jira (VAN-3076): two diamonds, one inside the other. */
+  jira: 'M8 1.5 14.5 8 8 14.5 1.5 8ZM8 5.2 10.8 8 8 10.8 5.2 8Z',
+  lock: 'M4 7.5h8v6H4ZM5.5 7.5V5a2.5 2.5 0 0 1 5 0v2.5',
   gear: 'M8 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4ZM8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4',
 } as const;
 

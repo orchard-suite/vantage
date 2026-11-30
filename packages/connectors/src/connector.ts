@@ -47,6 +47,17 @@ export interface ConnectorContext<C = unknown> {
   readonly kept?: Kept;
   /** The connector's own app, which a runner signs in as; absent outside a runner, where a kind falls back to the machine's own sign-in. */
   readonly identity?: AppIdentity;
+  /** Where a run hands the hub a file's bytes ahead of its batch; absent outside a runner. */
+  readonly files?: FileDrop;
+}
+
+/**
+ * The hub's drop for a run's files (VAN-3076): a file goes once, by its
+ * SHA-256, and a batch names it by that hash, so no batch carries bytes.
+ */
+export interface FileDrop {
+  /** Sends the bytes when the hub lacks them; answers their SHA-256 in hex. */
+  put(bytes: Uint8Array, contentType: string): Promise<string>;
 }
 
 export interface Connector<C = unknown> {

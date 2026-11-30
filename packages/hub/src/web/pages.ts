@@ -10,6 +10,7 @@ import { brandAsset, editorScript, engineScript, fontAsset, roadmapScript, viewe
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
 import { mayCreateTeamWorkspace, memberWorkspaces, requireWorkspace, workspaceBySlug } from '../authz.ts';
+import { mirrorView } from '../workspace-mirror.ts';
 import type { Principal } from '../auth/principal.ts';
 import { adminRoutes } from './admin-routes.ts';
 import { documentBySlug, headVersion, movedTo } from '../documents/repo.ts';
@@ -153,12 +154,12 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const documents = await homeDocuments(ctx.dbRead, visiting ? [...workspaces, workspace] : workspaces, p.userId);
     const asked = c.req.query('tab');
     const registries = await listRegistries(ctx, p, workspace.slug);
-    const tab: WorkspaceTab = asked === 'decisions' || asked === 'work' || asked === 'runs' || asked === 'connectors' || asked === 'publications' || asked === 'activity' || asked === 'settings' || (asked === 'members' && workspace.role === 'author') || asked === 'documents' ? asked : c.req.query('folder') ? 'documents' : 'overview';
+    const tab: WorkspaceTab = asked === 'decisions' || asked === 'work' || asked === 'runs' || asked === 'connectors' || asked === 'publications' || asked === 'activity' || asked === 'settings' || (asked === 'members' && workspace.granted === 'author') || asked === 'documents' ? asked : c.req.query('folder') ? 'documents' : 'overview';
     // Counts on the tabs come with every tab; the lists are cheap at workspace scale.
-    const [sources, publications, members] = await Promise.all([workspaceSources(ctx, workspace), workspacePublications(ctx.db, workspace), workspace.role === 'author' ? workspaceMembers(ctx.db, workspace) : Promise.resolve(undefined)]);
+    const [sources, publications, members] = await Promise.all([workspaceSources(ctx, workspace), workspacePublications(ctx.db, workspace), workspace.granted === 'author' ? workspaceMembers(ctx.db, workspace) : Promise.resolve(undefined)]);
     const activity = tab === 'activity' ? await workspaceActivity(ctx.db, workspace) : undefined;
     const folders = tab === 'documents' ? await workspaceFolders(ctx.db, workspace) : undefined;
-    const invites = tab === 'members' && workspace.role === 'author' ? await workspaceInvites(ctx.db, workspace) : undefined;
+    const invites = tab === 'members' && workspace.granted === 'author' ? await workspaceInvites(ctx.db, workspace) : undefined;
     const folder = c.req.query('folder');
     const decisions = tab === 'decisions' ? await decisionsTabModel(p, registries, c.req.query()) : undefined;
     const decisionCount = registries.length || tab === 'decisions' ? await countDecisions(ctx.dbRead, registries.map((r) => r.id)) : undefined;
@@ -170,8 +171,10 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const setup = kinds.length ? await kindSetup(ctx, p, workspace.slug, kinds) : undefined;
     const overview = tab === 'overview' ? await spaceOverview(ctx, p, kinds, registries, decisionCount ?? 0) : undefined;
     const [scope, program] = await Promise.all([workspaceScope(ctx, p.orgId, workspace.scope), workspaceScope(ctx, p.orgId, workspace.program)]);
+    const source = await mirrorView(ctx, workspace);
     const csrf = c.get('csrf');
     return c.html(workspaceHtml({
+      source,
       nonce: c.get('nonce'),
       ...(csrf ? { csrf } : {}),
       user: await frameUser(p),
@@ -215,7 +218,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const workspace = await requireWorkspace(ctx.db, p, wsSlug, 'viewer').catch(async (err: unknown) => {
       const ws = err instanceof HttpError && err.status === 404 ? await workspaceBySlug(ctx.db, p.orgId, wsSlug) : undefined;
       if (!ws) throw err;
-      return { ...ws, role: 'viewer' as const };
+      return { ...ws, role: 'viewer' as const, granted: 'viewer' as const, mirror_live: false };
     });
     const [d] = await present(ctx, p, [row]);
     // A person it waits on rules; an admin who is not may rule for them, on the record (VAN-3073).

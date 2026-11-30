@@ -6,7 +6,7 @@
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
-import { maybe } from '../db/db.ts';
+import { maybe, type Db } from '../db/db.ts';
 import { badRequest } from '../http.ts';
 import { kindByPrefix, kindsIn, rootOf, stateOf, type KindRow } from './kinds.ts';
 import { membersOf, moveText, openMoves } from './gate.ts';
@@ -57,6 +57,8 @@ export interface Card {
   readonly watching: boolean;
   readonly labels: Readonly<Record<string, LabelValue>>;
   readonly ref: string | null;
+  /** The tracker ticket it came from (VAN-3076), and whether a live mirror still writes it. */
+  readonly source?: ItemSource;
   readonly revision: string | null;
   readonly parent: string | null;
   readonly counts: { readonly notes: number; readonly files: number; readonly links: number; readonly events: number };
@@ -130,6 +132,20 @@ async function claimOf(ctx: AppContext, c: NonNullable<ItemState['claim']>): Pro
 }
 
 /** One item's card; `parts` caps the parts it lists, a page by default. */
+export interface ItemSource {
+  readonly tracker: string;
+  readonly ticket: string;
+  readonly url: string;
+  readonly live: boolean;
+}
+
+/** Where an item came from, when a tracker's mirror made it: the tracker, the ticket, and its link there. */
+async function sourceOf(db: Db, item: ItemState): Promise<ItemSource | undefined> {
+  if (!item.ref) return undefined;
+  const row = await maybe<{ tracker: string | null; ticket: string | null; url: string | null; live: boolean }>(db, "select e.data -> 'imported' ->> 'tracker' as tracker, e.data -> 'imported' ->> 'ticket' as ticket, e.data -> 'imported' ->> 'url' as url, exists (select 1 from workspace_mirrors m where m.workspace_id = $2 and m.live) as live from item_events e where e.item_id = $1 and e.type = 'created'", [item.id, item.workspaceId]);
+  return row?.tracker && row.ticket && row.url && /^https?:\/\//.test(row.url) ? { tracker: row.tracker, ticket: row.ticket, url: row.url, live: row.live } : undefined;
+}
+
 export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: number = PART_PAGE): Promise<Card> {
   const { item, kind } = f;
   const def = kind.definition;
@@ -143,6 +159,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
   const forecast = await cardForecast(ctx, p, item, def);
   const unreadable = await unreadableLines(ctx.db, item);
   const related = await relatedOf(ctx, p, f, parts);
+  const source = await sourceOf(ctx.db, item);
   return {
     key: item.key,
     kind: kind.prefix,
@@ -161,6 +178,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     watching: item.watchers.includes(f.caller.userId),
     labels: item.labels,
     ref: item.ref,
+    ...(source ? { source } : {}),
     revision: item.revision,
     parent: parentId ? await linkText(ctx, 'part-of', parentId) : null,
     counts: { notes: item.notes, files: item.files, links: item.links.length, events: item.events },
@@ -370,6 +388,8 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
       return `changed ${[d.title !== undefined ? 'title' : '', d.labels ? `labels ${Object.keys(d.labels).join(', ')}` : '', d.revision !== undefined ? `revision ${d.revision}` : '', d.bodyId ? 'body' : ''].filter(Boolean).join(', ')}`;
     case 'moved':
       return `${d.question ? 'asked' : 'moved'} ${d.from} → ${d.to}${d.note ? `: ${d.note.split('\n')[0]!.slice(0, 160)}` : ''}`;
+    case 'mirrored':
+      return `mirrored from its tracker${d.state !== undefined ? `, in ${d.state}` : ''}${[d.title !== undefined ? 'title' : '', d.labels ? 'labels' : '', d.owner !== undefined ? 'owner' : '', d.bodyId ? 'body' : ''].filter(Boolean).map((x, i) => `${i ? ',' : ';'} ${x}`).join('')}`;
     case 'restated':
       return `restated ${d.from} → ${d.to}, as its kind moved onto another lifecycle`;
     case 'held':

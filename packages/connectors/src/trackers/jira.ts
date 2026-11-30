@@ -150,19 +150,30 @@ async function ticketOf(ctx: Ctx, h: Record<string, string>, i: JiraIssue): Prom
   };
 }
 
+/**
+ * The project's tickets as Jira holds them, each from its own side: every
+ * one, or with `sinceMinutes` only those Jira changed in that many minutes
+ * (JQL's relative time, so the site's zone never matters), as a mirror
+ * reads after its first run (VAN-3076).
+ */
+export async function readJiraTickets(ctx: Ctx, opts: { readonly sinceMinutes?: number } = {}): Promise<Ticket[]> {
+  const h = await jiraHeaders(ctx, ctx.config);
+  const since = opts.sinceMinutes !== undefined ? ` AND updated >= -${Math.max(1, Math.ceil(opts.sinceMinutes))}m` : '';
+  const read: Ticket[] = [];
+  for await (const page of searchJql(ctx, ctx.config.url, h, { jql: `project = "${ctx.config.project}"${since} ORDER BY key ASC`, fields: FIELDS, pageSize: ctx.config.pageSize })) {
+    for (const i of page) read.push(await ticketOf(ctx, h, i));
+  }
+  ctx.log.info('jira project read', { project: ctx.config.project, issues: read.length, ...(opts.sinceMinutes !== undefined ? { sinceMinutes: opts.sinceMinutes } : {}) });
+  return read;
+}
+
 export const jiraReader: TrackerReader<JiraSource> = {
   id: 'jira',
   sourceSchema: JiraSourceSchema,
   fields: { state: 'Status', type: 'Issue Type', owner: 'Assignee' },
   describe: (s) => `Jira ${s.url.replace(/\/$/, '')} project ${s.project}`,
   async *read(ctx) {
-    const h = await jiraHeaders(ctx, ctx.config);
-    const read: Ticket[] = [];
-    for await (const page of searchJql(ctx, ctx.config.url, h, { jql: `project = "${ctx.config.project}" ORDER BY key ASC`, fields: FIELDS, pageSize: ctx.config.pageSize })) {
-      for (const i of page) read.push(await ticketOf(ctx, h, i));
-    }
-    ctx.log.info('jira project read', { project: ctx.config.project, issues: read.length });
-    yield* withInverses(read);
+    yield* withInverses(await readJiraTickets(ctx));
   },
   async download(ctx, a) {
     const res = await ctx.fetch(a.url, { headers: await jiraHeaders(ctx, ctx.config), signal: ctx.signal });

@@ -1230,6 +1230,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   history. For an item another system owns: that system's own key, the
   content revision the state is about, and the labels it published. The
   hub never reads a module's content (VAN-3005).
+- **Mirror workspaces.** A workspace may name one source, a Jira
+  project, that a `jira-mirror` connector in the pool copies into it as
+  items with the import's reader and mapping file, comments, links, and
+  attachments included, refreshed incrementally. A workspace with a live
+  mirror, or one its owner made read-only, takes no change to its content
+  from any person or agent; only the mirror's connector writes it. A mirror
+  nests under its sister workspace, and its owner cuts it over in one
+  switch, keeping every item's provenance (VAN-3076).
 - **Events.** Every change to an item is one appended event; a
   current-state table is written in the same transaction and can be
   rebuilt from the events. History, the change feed, and the audit trail

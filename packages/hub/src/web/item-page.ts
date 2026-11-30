@@ -10,6 +10,7 @@
  */
 import type { AccessibleWorkspace } from '../authz.ts';
 import type { BaseKind, KeyLinks } from '@vantage/model';
+import { trackerMark, trackerName } from './mirror-view.ts';
 import { escapeHtml } from './html.ts';
 import { bodyHtml, keyedHtml } from './decisions-page.ts';
 import type { Card } from '../tracking/read.ts';
@@ -100,7 +101,7 @@ export function itemBody(ws: AccessibleWorkspace | undefined, wsName: string, m:
   const parent = c.related.chain[c.related.chain.length - 1];
   const plan = `${ws && c.related.partsTotal ? `<a href="${escapeHtml(planHref(ws.slug, c.key))}">Open in plan</a>` : ''}${parent ? `<a href="${escapeHtml(planHref(parent.workspace, parent.key))}">Open ${escapeHtml(parent.key)}'s plan</a>` : ''}`;
   const flow = m.flowUrl ? `<a href="${escapeHtml(m.flowUrl)}">How ${escapeHtml(c.kindName)} flows</a>` : m.lifecycleUrl ? `<a href="${escapeHtml(m.lifecycleUrl)}">How ${escapeHtml(c.kindName)} moves</a>` : `<span>follows the hub's ${escapeHtml((m.shipped ?? 'work-item').replace('-', ' '))} lifecycle</span>`;
-  const head = `<header class="dec-head">${crumbs}<span class="ref">${escapeHtml(c.key)} · ${escapeHtml(c.kindName)}</span><h1>${escapeHtml(c.title)}</h1><div class="ws-meta">${flow}${plan}</div></header>`;
+  const head = `<header class="dec-head">${crumbs}<span class="ref">${escapeHtml(c.key)}${c.source ? ` ${trackerMark(c.source.tracker, `${c.source.live ? 'Mirrored from' : 'Came from'} ${trackerName(c.source.tracker)} ${c.source.ticket}`)} <a class="link" href="${escapeHtml(c.source.url)}">${escapeHtml(c.source.ticket)}</a>` : ''} · ${escapeHtml(c.kindName)}</span><h1>${escapeHtml(c.title)}</h1><div class="ws-meta">${flow}${plan}</div></header>`;
   const cell = (label: string, value: string): string => `<div><span class="caps">${label}</span><b>${value}</b></div>`;
   const meta = [
     cell('Asked by', escapeHtml(c.asker ?? 'Nobody')),

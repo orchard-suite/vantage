@@ -97,7 +97,7 @@ export function libraryRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
   const invites = '/workspaces/:workspace/invites';
   reg.add({ method: 'get', path: invites, summary: 'Invites still waiting for their first sign-in', tag: 'workspaces', params: ['workspace'], auth: 'author' });
   app.get(invites, async (c) => {
-    const ws = await requireWorkspace(ctx.db, principal(c), c.req.param('workspace'), 'author');
+    const ws = await requireWorkspace(ctx.db, principal(c), c.req.param('workspace'), 'author', { over: 'membership' });
     const rows = await ctx.db.query<InviteRow>('select * from invites where workspace_id = $1 and accepted_at is null order by created_at desc', [ws.id]);
     return c.json({ invites: rows.map((r) => ({ id: r.id, email: r.email, role: r.role, createdAt: r.created_at })) });
   });
@@ -105,7 +105,7 @@ export function libraryRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
   reg.add({ method: 'post', path: invites, summary: 'Invite by email: a grant now when the address has signed in before, else on its first sign-in', tag: 'workspaces', params: ['workspace'], body: { email: 'the address', role: 'viewer|author' }, auth: 'author', responses: { '200': 'granted at once', '201': 'invite waiting' } });
   app.post(invites, async (c) => {
     const p = principal(c);
-    const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author');
+    const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author', { over: 'membership' });
     const input = await body(c, z.object({ email: z.string().trim().email().max(254), role: z.enum(['viewer', 'author']) }));
     const email = normalEmail(input.email);
     const user = await userByEmail(ctx.db, p.orgId, email);
@@ -128,7 +128,7 @@ export function libraryRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
   reg.add({ method: 'delete', path: `${invites}/:invite`, summary: 'Withdraw an invite', tag: 'workspaces', params: ['workspace', 'invite'], auth: 'author', responses: { '204': 'withdrawn' } });
   app.delete(`${invites}/:invite`, async (c) => {
     const p = principal(c);
-    const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author');
+    const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author', { over: 'membership' });
     const rows = await ctx.db.query('delete from invites where workspace_id = $1 and id = $2 and accepted_at is null returning email', [ws.id, c.req.param('invite')]);
     if (!rows.length) throw notFound('invite');
     await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'invite.delete', surface: p.surface, target: `workspace:${ws.id}`, details: { inviteId: c.req.param('invite') } });

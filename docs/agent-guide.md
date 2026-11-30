@@ -3061,6 +3061,42 @@ team waits to move.
   ticket left out stays out, and a second dry run answers nothing to
   create.
 
+### Mirroring a Jira project into a workspace
+
+While a team still works in Jira, its project can be mirrored into a
+workspace of its own (VAN-3076), so people and agents read the work in
+Vantage. A mirror is locked: no person or agent changes its documents,
+pages, records, kinds, or items, and every caller acts there as a viewer.
+Only its `jira-mirror` connector writes it. Reads, search, and MCP work as
+anywhere. A refusal says it is a live mirror; never retry it.
+
+- **Set one up.** Make a workspace and a kind in it, then a `jira-mirror`
+  connector there (its settings are the import reader's Jira source: `url`,
+  `project`, `email`, and `token` as a Key Vault secret URL). Write the
+  mapping file the import uses (a `vantage_work_import` dry run writes a
+  starter) and turn the mirror on:
+  `vantage_workspaces {"action": "mirror", "slug": "shop-jira", "connector": "jira", "kind": "SHOP", "mapping": "<the YAML>", "sister": "shop"}`.
+  Only the workspace's owner or an org admin may.
+- **What comes across.** Every issue, as an item of the kind, numbered as
+  in Jira when the kind's prefix is the project key: its title, body,
+  state, owner, labels, parent and links, comments as notes, and its
+  attachments as files the hub keeps. Each item names its ticket as
+  `source: mirror: jira SHOP-7 <url>` in its card. After the first run,
+  each run reads only what Jira changed. A value the mapping does not
+  place is listed on the workspace's Settings and in the run's warnings.
+- **Members.** Nothing syncs from Jira. Read each project's people once
+  and seed the mirror's members in bulk:
+  `vantage_workspaces {"action": "members", "slug": "shop-jira", "members": [{"who": "ada@example.com", "role": "viewer"}, {"who": "team:shop", "role": "viewer"}]}`.
+  An address that has not signed in yet is invited. `replace: true` sets
+  the whole roster. Members change on a locked workspace like any other.
+- **Sister.** A mirror sits under one native workspace, where the team
+  works from now on: `"action": "sister"`. The sidebar nests it there, and
+  the sister lists its mirrors.
+- **Cutover.** `"action": "cutover"` stops the connector for good. Every
+  item keeps its Jira key and link, and the workspace takes writes at once.
+- **Read-only.** Any workspace that is not a live mirror can be made
+  read-only by its owner or an admin: `"action": "readOnly", "on": true`.
+
 ## Scopes and owners
 
 A scope is an owner in the organization's tree: everyone, a department, a

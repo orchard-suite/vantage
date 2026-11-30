@@ -147,7 +147,7 @@ const count = (r: Record<string, number>, k: string, n = 1): void => {
 };
 
 /** The body an imported item keeps: the ticket's text, then where it came from. */
-function bodyOf(t: Ticket, from: string): string {
+export function bodyOf(t: Ticket, from: string): string {
   const dates = `opened ${t.created.slice(0, 10)}${t.resolved ? `, closed ${t.resolved.slice(0, 10)}` : ''}`;
   const aka = t.formerKeys?.length ? ` It was ${t.formerKeys.join(', ')} before it moved.` : '';
   return `${t.body.trim() ? `${t.body.trim()}\n\n` : ''}---\nCame from [${t.key}](${t.url}) in ${from}, ${dates}.${aka}\n`.slice(0, 200_000);

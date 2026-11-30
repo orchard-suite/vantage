@@ -6,6 +6,7 @@ import { cloudflareConnector } from './cloudflare/cloudflare.ts';
 import { azureResourceGraphConnector } from './azure-resource-graph/azure-resource-graph.ts';
 import { httpConnector } from './http/http.ts';
 import { jiraConnector } from './jira/jira.ts';
+import { jiraMirrorConnector } from './jira-mirror/jira-mirror.ts';
 import { githubConnector } from './github/github.ts';
 import { gitConnector } from './git/git.ts';
 import { youtrackConnector } from './youtrack/youtrack.ts';
@@ -16,6 +17,7 @@ export * from './cloudflare/cloudflare.ts';
 export * from './azure-resource-graph/azure-resource-graph.ts';
 export * from './http/http.ts';
 export * from './jira/jira.ts';
+export * from './jira-mirror/jira-mirror.ts';
 export * from './github/app.ts';
 export * from './github/github.ts';
 export * from './git/git.ts';
@@ -23,7 +25,7 @@ export * from './youtrack/youtrack.ts';
 
 /** Every built-in connector with its default dependencies. */
 export function builtinConnectors(): Connector[] {
-  return [orreryConnector, kubectlConnector, cloudflareConnector, azureResourceGraphConnector, httpConnector, jiraConnector, githubConnector, gitConnector, youtrackConnector] as Connector[];
+  return [orreryConnector, kubectlConnector, cloudflareConnector, azureResourceGraphConnector, httpConnector, jiraConnector, jiraMirrorConnector, githubConnector, gitConnector, youtrackConnector] as Connector[];
 }
 
 export function defaultRegistry(): ConnectorRegistry {

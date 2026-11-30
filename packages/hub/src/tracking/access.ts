@@ -8,7 +8,7 @@
  */
 import type { AppContext } from '../context.ts';
 import { isAgent, type Principal, type Role, type TokenScope } from '../auth/principal.ts';
-import { accessibleWorkspaces } from '../authz.ts';
+import { accessibleWorkspaces, lockText, workspaceLock } from '../authz.ts';
 import { maybe } from '../db/db.ts';
 import { HttpError, forbidden } from '../http.ts';
 import { kindById, kindByPrefix, type KindRow } from './kinds.ts';
@@ -79,6 +79,8 @@ export interface Found {
   readonly caller: Caller;
   /** The caller is the module app that works this item's kind. */
   readonly app?: true;
+  /** Why the item's workspace takes no change now (VAN-3076): a live mirror, or its owner made it read-only. */
+  readonly locked?: string;
 }
 
 const missing = (ref: string): HttpError => new HttpError(404, `no item ${ref} that you may see; vantage_outline a kind's prefix lists its items`);
@@ -99,12 +101,15 @@ export async function findItem(ctx: AppContext, p: Principal, ref: string, r?: R
   // An agent may work what a standing delegation in force gives it, as the queue offers it (VAN-2010).
   const standing = p.agent && !app ? (await covering(ctx.db, p.agent.id, item))[0]?.id : undefined;
   // A workspace may let a person approve their own submission (VAN-2013).
-  const selfApprove = (await maybe<{ on: boolean | null }>(ctx.db, "select (settings->'approvals'->>'self_approve')::boolean as on from workspaces where id = $1", [item.workspaceId]))?.on === true;
-  return { item, kind, caller: { userId: p.userId, teamIds: p.teamIds, role, agent: isAgent(p), ...(p.agent ? { agentId: p.agent.id } : {}), ...(selfApprove ? { selfApprove } : {}), ...(standing ? { standing } : {}) }, ...(app ? { app: true as const } : {}) };
+  const ws = await maybe<{ on: boolean | null; id: string; slug: string; read_only: boolean; mirror_live: boolean }>(ctx.db, "select (settings->'approvals'->>'self_approve')::boolean as on, id, slug, read_only, exists (select 1 from workspace_mirrors m where m.workspace_id = w.id and m.live) as mirror_live from workspaces w where id = $1", [item.workspaceId]);
+  const selfApprove = ws?.on === true;
+  const locked = ws && workspaceLock(ws) !== undefined && p.mirror?.workspaceId !== ws.id ? await lockText(ctx.db, ws) : undefined;
+  return { item, kind, caller: { userId: p.userId, teamIds: p.teamIds, role, agent: isAgent(p), ...(p.agent ? { agentId: p.agent.id } : {}), ...(selfApprove ? { selfApprove } : {}), ...(standing ? { standing } : {}) }, ...(app ? { app: true as const } : {}), ...(locked ? { locked } : {}) };
 }
 
 /** Throws 403 unless the caller writes the item's workspace: being named grants moves, and no other write. */
 export function requireAuthor(f: Found): void {
+  if (f.locked) throw forbidden(f.locked);
   if (f.app) return;
   if (f.caller.role !== 'author') throw forbidden(`${f.item.key} names you, which lets you make the moves its lifecycle gives you and nothing else; other changes are for people who write its workspace`);
 }
@@ -118,6 +123,7 @@ export function requireAuthor(f: Found): void {
  * holder grants moves alone.
  */
 export function requireWorker(f: Found, members: Members): void {
+  if (f.locked) throw forbidden(f.locked);
   if (f.app || f.caller.role === 'author') return;
   if (!worksBy(f.kind.definition, f.item, f.caller, members)) throw forbidden(`${f.item.key} names you, which lets you make the moves its lifecycle gives you; claiming it and writing its runs are for its workspace's authors and the roles its next moves name`);
 }

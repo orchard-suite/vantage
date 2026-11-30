@@ -39,6 +39,8 @@ export interface Principal {
   readonly token?: { readonly id: string; readonly kind: TokenKind; readonly scope: TokenScope };
   /** A connector's OAuth client: it may read and push to the connectors registered with this client id, and nothing else. With pool, the shared runner pool's own app: it leases runs and acts as no connector. */
   readonly connector?: { readonly clientId: string; readonly pool?: true };
+  /** A tracker mirror's connector writing its own workspace (VAN-3076): the one writer a live mirror takes. Never from a request; the ingest makes it. */
+  readonly mirror?: { readonly sourceId: string; readonly workspaceId: string };
   /** A module's own app, working the kinds an admin registered for its client: no person, no workspace role, never a move a lifecycle gives a person. */
   readonly module?: { readonly clientId: string };
   /** For a person who signed in through another app's client (a module acting for them): that client, recorded on what they change. */

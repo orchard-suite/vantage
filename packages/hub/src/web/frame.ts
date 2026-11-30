@@ -21,6 +21,17 @@ export interface FrameWorkspace {
   readonly slug: string;
   readonly name: string;
   readonly count: number;
+  /** A live tracker mirror wears its tracker's mark (VAN-3076). */
+  readonly mirror?: boolean;
+  /** The slug of the native workspace a mirror sits under; it is drawn nested there. */
+  readonly sister?: string;
+}
+
+/** The spaces in sidebar order: each mirror right under its sister, and one whose sister the reader cannot see at the top level. */
+export function nestedSpaces(list: readonly FrameWorkspace[]): { readonly w: FrameWorkspace; readonly nested: boolean }[] {
+  const shown = new Set(list.map((w) => w.slug));
+  const under = (slug: string): FrameWorkspace[] => list.filter((w) => w.sister === slug);
+  return list.filter((w) => !w.sister || !shown.has(w.sister)).flatMap((w) => [{ w, nested: false }, ...under(w.slug).map((x) => ({ w: x, nested: true }))]);
 }
 
 export type FramePlace = { readonly kind: 'home' } | { readonly kind: 'library' } | { readonly kind: 'shared' } | { readonly kind: 'starred' } | { readonly kind: 'mentions' } | { readonly kind: 'work' } | { readonly kind: 'workspace'; readonly slug: string } | { readonly kind: 'admin' } | { readonly kind: 'account' } | { readonly kind: 'other' };
@@ -112,8 +123,8 @@ function spaceTree(links: readonly SpaceLink[]): string {
 
 function sidebar(o: FrameOptions): string {
   const open = o.place.kind === 'workspace' ? o.place.slug : undefined;
-  const spaces = o.workspaces
-    .map((w) => `<a href="/w/${encodeURIComponent(w.slug)}"${cur(open === w.slug && !o.spaceNav?.some((l) => l.current))}><span class="ws-tile fam-${familyFor(w.slug)}" aria-hidden="true">${escapeHtml(initials(w.name).slice(0, 1))}</span><span class="label">${escapeHtml(w.name)}</span></a>${open === w.slug && o.spaceNav?.length ? spaceTree(o.spaceNav) : ''}`)
+  const spaces = nestedSpaces(o.workspaces)
+    .map(({ w, nested }) => `<a href="/w/${encodeURIComponent(w.slug)}"${nested ? ' class="nested"' : ''}${cur(open === w.slug && !o.spaceNav?.some((l) => l.current))}><span class="ws-tile fam-${familyFor(w.slug)}" aria-hidden="true">${escapeHtml(initials(w.name).slice(0, 1))}</span><span class="label">${escapeHtml(w.name)}</span>${w.mirror ? `<span class="src-mark" title="A live mirror of a Jira project" role="img" aria-label="Live Jira mirror">${ico('jira', 14)}</span>` : ''}</a>${open === w.slug && o.spaceNav?.length ? spaceTree(o.spaceNav) : ''}`)
     .join('');
   const make = o.user.makesWorkspaces
     ? `<details class="new-ws"><summary>${ico('plus', 15)}<span class="label">New team workspace</span></summary><form data-new-workspace><label class="sr-only" for="new-ws-name">Workspace name</label><input class="field" id="new-ws-name" name="name" maxlength="200" placeholder="Workspace name" autocomplete="off" required><p class="f-hint">You own it. Invite people next.</p><p class="f-hint bad" role="alert" hidden></p><button class="btn primary sm">Make it</button></form></details>`
