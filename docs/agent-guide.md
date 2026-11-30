@@ -2573,7 +2573,8 @@ anyone for an estimate.
   milestone a kind's items work toward with `vantage_outline
   PLAN#critical-path`.
 - **A forecast never writes an item's dates.** It is computed for the
-  whole organization, cached, and computed again after any event lands.
+  whole organization, cached, and computed again after any event lands,
+  on a new day, and on a new release of the hub.
   `start`, `end`, and `promised` stay what people set.
 - **A proposal's diff** reads the forecast before and after its changes
   (`forecast before and after:` in `PROP-3#diff`): each milestone and
