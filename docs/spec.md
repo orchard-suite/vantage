@@ -1374,7 +1374,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   85th percentile passes its date is at risk. The critical path to each
   milestone runs through `waits-on` links and parts with each item's
   slack. Forecasts are cached per organization against the feed's last
-  position and never write an item's dates. Agents read them at
+  position, the day, and the release that made them, and never write an item's dates. Agents read them at
   `<key>#forecast`, `<KIND>#flow`, and `<KIND>#critical-path`; the
   proposal diff reads them before and after; the item page and the
   timeline show the range (VAN-3030).

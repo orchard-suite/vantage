@@ -9,6 +9,7 @@
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { dayOf } from '../day.ts';
+import { HUB_VERSION } from '../version.ts';
 import { TICKET_NOT_CLOSED, parseTicket } from '../tracking/tickets.ts';
 import { FLOW_WINDOW_DAYS, measureFlow, type Flow, type FlowEvent, type ItemLog } from './flow.ts';
 import { simulate, type Forecast, type Plan, type PlanItem, type PlanMilestone } from './simulate.ts';
@@ -129,24 +130,29 @@ async function feedAt(db: Db, orgId: string): Promise<number> {
   return Number((await maybe<{ p: string | number | null }>(db, 'select max(position) as p from item_events where org_id = $1', [orgId]))?.p ?? 0);
 }
 
-const memo = new WeakMap<Db, Map<string, { position: number; day: string; forecast: Forecast }>>();
+const memo = new WeakMap<Db, Map<string, { position: number; day: string; version: string; forecast: Forecast }>>();
 
-/** The organization's forecast now: the cached one while no event landed since and the day is the same, else computed and cached again. */
-export async function forecastOf(db: Db, orgId: string, now = new Date()): Promise<Forecast> {
+/**
+ * The organization's forecast now: the cached one while no event landed
+ * since, the day is the same, and this release made it; else computed and
+ * cached again. A forecast another release made is never served, since a
+ * release may change how forecasts are made.
+ */
+export async function forecastOf(db: Db, orgId: string, now = new Date(), version = HUB_VERSION): Promise<Forecast> {
   const day = dayOf(now);
   const position = await feedAt(db, orgId);
   const mine = memo.get(db) ?? memo.set(db, new Map()).get(db)!;
   const hit = mine.get(orgId);
-  if (hit && hit.position === position && hit.day === day) return hit.forecast;
+  if (hit && hit.position === position && hit.day === day && hit.version === version) return hit.forecast;
   // The stored body is read only when it is current: it holds every open item, and a stale one is computed again anyway.
-  const stored = await maybe<{ body: Forecast }>(db, 'select body from forecasts where org_id = $1 and position = $2 and day = $3', [orgId, position, day]);
+  const stored = await maybe<{ body: Forecast }>(db, 'select body from forecasts where org_id = $1 and position = $2 and day = $3 and version = $4', [orgId, position, day, version]);
   let forecast: Forecast;
   if (stored) forecast = stored.body;
   else {
     forecast = await computeForecast(db, orgId, now);
-    await db.query('insert into forecasts (org_id, position, day, body, computed_at) values ($1, $2, $3, $4, now()) on conflict (org_id) do update set position = excluded.position, day = excluded.day, body = excluded.body, computed_at = now()', [orgId, position, day, JSON.stringify(forecast)]);
+    await db.query('insert into forecasts (org_id, position, day, version, body, computed_at) values ($1, $2, $3, $4, $5, now()) on conflict (org_id) do update set position = excluded.position, day = excluded.day, version = excluded.version, body = excluded.body, computed_at = now()', [orgId, position, day, version, JSON.stringify(forecast)]);
   }
-  mine.set(orgId, { position, day, forecast });
+  mine.set(orgId, { position, day, version, forecast });
   return forecast;
 }
 
