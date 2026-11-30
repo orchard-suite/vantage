@@ -65,9 +65,11 @@ same pass.
 Agents push to main and land with `make land` (`make land BRANCH=<branch>`
 from a worktree): it runs `release-damnit land`, which runs the config's
 check (`make check evals`) on exactly what lands and signs a landing proof
-that the release verifies. CI runs `make check` on GitHub's hosted runners
-(`.github/workflows/test.yml`) before every release and on every pull
-request. `make evals` runs the program evals (`evals/program-*`) against
+that the release verifies. CI verifies that proof and builds at once,
+through the pipeline kit (`orchard-suite/pipelines`, at `@v2`). It runs
+`make check` on GitHub's hosted runners (`.github/workflows/test.yml`) on
+every pull request, and beside every release as a witness that holds
+nothing up; a red witness is fixed forward. `make evals` runs the program evals (`evals/program-*`) against
 the stand-in hub in `evals/mocks/` whenever a skill, an eval, or the
 plugin's manifest changed since `origin/main`; they need the lander's
 Claude credential, so they gate the landing, never CI. A new program job
