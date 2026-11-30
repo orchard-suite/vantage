@@ -67,7 +67,7 @@ interface JiraUser {
 const person = (u: JiraUser | null | undefined): TicketPerson | undefined =>
   u ? { ...(u.accountId ? { login: u.accountId } : {}), ...(u.emailAddress ? { email: u.emailAddress } : {}), ...(u.displayName ? { name: u.displayName } : {}) } : undefined;
 
-const FIELDS = ['summary', 'description', 'status', 'issuetype', 'priority', 'assignee', 'reporter', 'created', 'updated', 'resolutiondate', 'statuscategorychangedate', 'labels', 'components', 'duedate', 'parent', 'issuelinks', 'comment', 'attachment', 'timeoriginalestimate'];
+export const FIELDS = ['summary', 'description', 'status', 'issuetype', 'priority', 'assignee', 'reporter', 'created', 'updated', 'resolutiondate', 'statuscategorychangedate', 'labels', 'components', 'duedate', 'parent', 'issuelinks', 'comment', 'attachment', 'timeoriginalestimate'];
 
 interface IssueLink {
   type: { inward: string; outward: string; name: string };
@@ -113,7 +113,7 @@ function linksOf(f: JiraIssue['fields']): TicketLink[] {
   return out;
 }
 
-type Ctx = ConnectorContext<JiraSource>;
+export type Ctx = ConnectorContext<JiraSource>;
 
 async function commentsOf(ctx: Ctx, h: Record<string, string>, i: JiraIssue): Promise<JiraComment[]> {
   const c = i.fields['comment'] as { comments?: JiraComment[]; total?: number } | undefined;
@@ -126,7 +126,7 @@ async function commentsOf(ctx: Ctx, h: Record<string, string>, i: JiraIssue): Pr
   return got;
 }
 
-async function ticketOf(ctx: Ctx, h: Record<string, string>, i: JiraIssue): Promise<Ticket> {
+export async function ticketOf(ctx: Ctx, h: Record<string, string>, i: JiraIssue): Promise<Ticket> {
   const f = i.fields;
   const reporter = person(f['reporter'] as JiraUser | null);
   // A status in the done category is closed even when the workflow sets no resolution.
