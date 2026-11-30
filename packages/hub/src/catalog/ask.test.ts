@@ -1,0 +1,117 @@
+/** The Inbox shows the approvals that wait on the reader in other systems, and decides them through their own row actions (VAN-5013). */
+import { describe, expect, test } from 'bun:test';
+import { testApp, type FakeCall } from '../testing.ts';
+import { putSecret } from '../secrets.ts';
+
+const ASK = { url: 'https://catalog.example.com/', token: 'catalog-ask' };
+const RUN = {
+  key: 'orrery/run/r1',
+  title: 'Apply: shop network',
+  fields: { source: 'orrery', kind: 'action run', decision: 'pending', reason: 'Puts the shop behind the gateway.', url: 'https://catalog.example.com/actions/runs/r1', approvals_needed: 2, approved_by: ['bo@example.com'], round: 2, requested_by: 'cy@example.com' },
+  requester: 'cy@example.com',
+  updatedAt: '2026-11-30T17:48:00Z',
+  actions: [
+    { id: 'approve_in_inbox', title: 'Approve', description: 'Approve it as yourself', approval: false, inputs: {} },
+    { id: 'decline_in_inbox', title: 'Decline', description: '', approval: false, inputs: { why: { type: 'text', title: 'Why', required: true } } },
+    { id: 'pick_window', title: 'Pick a window', description: '', approval: false, inputs: { when: { type: 'datetime', title: 'When' } } },
+  ],
+};
+const OWN = { key: 'vantage/acme/proposal/PLAN-7', title: 'PLAN-7', fields: { source: 'vantage' }, requester: null, updatedAt: '2026-11-30T17:00:00Z', actions: [] };
+
+/** A catalog that answers what waits on a person and runs an action for them, as the given state. */
+function catalog(opts: { down?: boolean; ran?: string } = {}) {
+  const calls: FakeCall[] = [];
+  const fetch = Object.assign(
+    async (input: string | URL | Request, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      calls.push({ url, method: init?.method ?? 'GET', headers: Object.fromEntries(new Headers(init?.headers).entries()), body: typeof init?.body === 'string' ? init.body : undefined });
+      if (opts.down) return new Response('{"error":"down for upkeep"}', { status: 503 });
+      const json = url.includes('/v1/mine/approvals') ? { blueprint: 'it_approval', waiting: 2, rows: [RUN, OWN] } : { id: 'run-9', state: opts.ran ?? 'succeeded', summary: 'approved run r1', log: [{ message: 'This run is made as whoever approves it: approve it on the run page' }] };
+      return new Response(JSON.stringify(json), { status: 200, headers: { 'content-type': 'application/json' } });
+    },
+    { preconnect: () => undefined },
+  );
+  return { fetch, calls };
+}
+
+async function seeded(opts: { ask?: boolean; down?: boolean; ran?: string } = {}) {
+  const net = catalog(opts);
+  const t = await testApp({ env: opts.ask === false ? {} : { CATALOG_ASK: JSON.stringify(ASK) }, fetch: net.fetch });
+  const ada = await t.bearer('ada@example.com');
+  await putSecret(t.ctx.db, t.ctx.config.SECRETS_KEY, ada.principal.orgId, 'catalog-ask', 'ask-123');
+  const browser = { 'x-forwarded-user': 'ada@example.com', 'x-forwarded-email': 'ada@example.com', origin: 'http://hub.test' };
+  const page = async (path: string) => (await t.app.request(path, { headers: browser })).text();
+  return { t, net, ada, browser, page };
+}
+
+describe('approvals from other systems', () => {
+  test('wait on the reader in the Inbox and My work, read for them, beside nothing of Vantage twice', async () => {
+    const s = await seeded();
+    const home = await s.page('/');
+    expect(home).toContain('Apply: shop network');
+    expect(home).toContain('href="/approval?key=orrery%2Frun%2Fr1" data-pane');
+    expect(home).toContain('cy@example.com asked · 1 of 2 approvals');
+    expect(home).not.toContain('PLAN-7');
+    expect(home).toContain('1 thing waits on you');
+    const asked = s.net.calls.find((c) => c.url.includes('/v1/mine/approvals'))!;
+    expect(asked.url).toBe('https://catalog.example.com/v1/mine/approvals?for=ada%40example.com&rows=50');
+    expect(asked.headers['authorization']).toBe('Bearer ask-123');
+    expect(await s.page('/work')).toContain('Apply: shop network');
+  });
+
+  test('open in the pane with why, the round, and the acts the reader may draw, and the rest in the owning system', async () => {
+    const s = await seeded();
+    const pane = await s.page('/approval?key=orrery%2Frun%2Fr1&pane=1');
+    expect(pane.startsWith('<div class="pane">')).toBe(true);
+    expect(pane).toContain('Puts the shop behind the gateway.');
+    expect(pane).toContain('1 of 2: bo@example.com');
+    expect(pane).toContain('data-action="approve_in_inbox"');
+    expect(pane).toContain('name="why"');
+    expect(pane).not.toContain('data-action="pick_window"');
+    expect(pane).toContain('Pick a window in orrery');
+    expect(await s.page('/approval?key=nope&pane=1')).toContain('This no longer waits on you');
+  });
+
+  test('are decided by running the record\'s own action for the reader', async () => {
+    const s = await seeded();
+    const res = await s.t.json('/api/v1/approvals/act', { method: 'POST', headers: s.browser, body: JSON.stringify({ key: 'orrery/run/r1', action: 'decline_in_inbox', inputs: { why: 'Not this week' } }) });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ state: 'succeeded', message: 'approved run r1' });
+    const ran = s.net.calls.find((c) => c.method === 'POST')!;
+    expect(ran.url).toBe('https://catalog.example.com/v1/actions/decline_in_inbox/run');
+    expect(JSON.parse(ran.body!)).toEqual({ entity: { blueprint: 'it_approval', key: 'orrery/run/r1' }, inputs: { why: 'Not this week' }, for: 'ada@example.com' });
+  });
+
+  test('say why an act did not go through, in the owning system\'s words, with its page', async () => {
+    const s = await seeded({ ran: 'failed' });
+    const res = await s.t.json('/api/v1/approvals/act', { method: 'POST', headers: s.browser, body: JSON.stringify({ key: 'orrery/run/r1', action: 'approve_in_inbox' }) });
+    expect(res.body).toMatchObject({ state: 'failed', message: 'This run is made as whoever approves it: approve it on the run page', link: RUN.fields.url });
+  });
+
+  test('run only an act the catalog opened to the reader, and never for an agent', async () => {
+    const s = await seeded();
+    const other = await s.t.json('/api/v1/approvals/act', { method: 'POST', headers: s.browser, body: JSON.stringify({ key: 'orrery/run/r1', action: 'delete_everything' }) });
+    expect(other.status).toBe(403);
+    const agent = await s.t.json('/api/v1/approvals/act', { method: 'POST', headers: s.ada.headers, body: JSON.stringify({ key: 'orrery/run/r1', action: 'approve_in_inbox' }) });
+    expect(agent.status).toBe(403);
+    expect(s.net.calls.some((c) => c.method === 'POST')).toBe(false);
+  });
+
+  test('leave the Inbox whole when the catalog does not answer, and say so', async () => {
+    const s = await seeded({ down: true });
+    const home = await s.page('/');
+    expect(home).toContain('Approvals from other systems are not shown: down for upkeep.');
+  });
+
+  test('reach an agent in @me as lines it names to its person', async () => {
+    const s = await seeded();
+    const mine = await s.t.json('/api/v1/items?list=mine', { headers: s.ada.headers });
+    expect(mine.body['elsewhere']).toMatchObject({ blueprint: 'it_approval', total: 1, rows: [{ key: 'orrery/run/r1', source: 'orrery' }] });
+  });
+
+  test('are not asked for when the hub names no catalog', async () => {
+    const s = await seeded({ ask: false });
+    await s.page('/');
+    expect(s.net.calls).toHaveLength(0);
+  });
+});

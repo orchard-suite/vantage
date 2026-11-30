@@ -27,6 +27,20 @@ export const INBOX_CSS = `
 .dec-row-rule{display:flex;flex-wrap:wrap;gap:8px}
 .dec-row-rule .dec-ruling{display:flex;flex-wrap:wrap;gap:8px;min-width:0;max-width:100%}
 .dec-row-rule .dec-ruling .field{flex:1 1 160px;min-width:0;width:auto}
+.ib-note{display:flex;align-items:center;gap:8px;margin:4px 12px 0;padding:8px 0;font-size:var(--fs-s);color:var(--muted)}
+.ap-head{display:flex;flex-direction:column;gap:4px}
+.ap-head h1{margin:0;font:var(--w-strong) var(--fs-2xl)/1.25 var(--font);letter-spacing:var(--tight)}
+.ap-out{margin-left:auto;display:inline-flex;align-items:center;gap:4px;color:var(--accent-ink);text-decoration:none}
+.ap-facts{display:grid;grid-template-columns:max-content 1fr;gap:8px 16px;margin:0;font-size:var(--fs-s)}
+.ap-facts dt{color:var(--muted)}
+.ap-facts dd{margin:0;color:var(--ink2)}
+.ap-why h2{margin:0 0 6px;font:var(--w-medium) var(--fs-m) var(--font);color:var(--ink2)}
+.ap-acts{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px}
+.ap-act{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;min-width:0}
+.ap-in{display:flex;flex-direction:column;gap:4px;min-width:200px;flex:1 1 200px;font-size:var(--fs-s);color:var(--muted)}
+.ap-check{flex-direction:row;align-items:center;min-width:0;flex:0 0 auto}
+.ap-hint{flex-basis:100%;margin:0;font-size:var(--fs-s);color:var(--muted)}
+.ap-page{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:22px;padding:22px clamp(20px,4vw,48px) 48px}
 .ib-pane{overflow:auto;min-width:0}
 .ib-pane[aria-busy]{opacity:.55;transition:opacity var(--d-2) var(--ease)}
 .ib-pane>.pane{display:flex;flex-direction:column;gap:22px;max-width:860px;padding:22px clamp(20px,4vw,48px) 48px}

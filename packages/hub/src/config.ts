@@ -8,7 +8,7 @@ import { cronProblem } from './worker/cron.ts';
 import { AgentSetupSchema } from './agents.ts';
 import { zoneProblem } from './day.ts';
 import { BROKERS } from './events/brokers/index.ts';
-import { CatalogPushSchema } from './catalog/setting.ts';
+import { CatalogAskSchema, CatalogPushSchema } from './catalog/setting.ts';
 
 const bool = z
   .enum(['true', 'false', '1', '0'])
@@ -156,6 +156,8 @@ export const ConfigSchema = z
     BROKER_CONFIG: z.string().min(2).default('{}'),
     /** Where the hub pushes its inventory and its approvals (VAN-3021), as JSON: the catalog's ingest url, the secret holding its source token, and the estate's approvals kind (docs/deploy.md, The catalog's inventory). Unset, it pushes nothing. */
     CATALOG_PUSH: z.string().min(2).optional(),
+    /** Where the hub reads the approvals that wait on a person in other systems, and decides them (VAN-5013), as JSON: the catalog's API url and the secret holding a token with actions.list and actions.ask (docs/deploy.md, Approvals from other systems). Unset, the Inbox shows only the hub's own. */
+    CATALOG_ASK: z.string().min(2).optional(),
     /** The longest voice walkthrough an author may save, in seconds. */
     RECORDING_MAX_SECONDS: int(10, 900),
     /** The largest voice walkthrough an author may save, in megabytes. */
@@ -195,6 +197,10 @@ export const ConfigSchema = z
     if (c.CATALOG_PUSH) {
       const problem = brokerProblem(CatalogPushSchema, c.CATALOG_PUSH);
       if (problem) ctx.addIssue({ code: 'custom', path: ['CATALOG_PUSH'], message: `CATALOG_PUSH: ${problem}` });
+    }
+    if (c.CATALOG_ASK) {
+      const problem = brokerProblem(CatalogAskSchema, c.CATALOG_ASK);
+      if (problem) ctx.addIssue({ code: 'custom', path: ['CATALOG_ASK'], message: `CATALOG_ASK: ${problem}` });
     }
     if (zoneProblem(c.TIME_ZONE)) ctx.addIssue({ code: 'custom', path: ['TIME_ZONE'], message: `TIME_ZONE: ${zoneProblem(c.TIME_ZONE)}` });
     if (cronProblem(c.REVIEW_CRON)) ctx.addIssue({ code: 'custom', path: ['REVIEW_CRON'], message: `REVIEW_CRON: ${cronProblem(c.REVIEW_CRON)}` });

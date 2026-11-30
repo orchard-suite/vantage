@@ -1547,9 +1547,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   owner, a move a role of theirs names, less an approval of their own ask
   and a review of their own work), their agents' live runs, what they own and is not
   done, what of theirs (owned, held, or watched) is overdue or due soon,
-  what they watch, and the notices the hub sent them. An agent reads the
+  what they watch, and the notices the hub sent them. With `CATALOG_ASK`
+  set, what waits on them in the estate's approvals inbox from other
+  systems joins Waits on you: read live from the catalog for them, kept
+  nowhere, and decided in the pane by running the record's own row action
+  for them, so the owning system's rules decide (VAN-5013). An agent reads the
   same as `vantage_outline @me`, and HTTP as `GET /items?list=mine`
-  (the records under `waiting.records`); the
+  (the records under `waiting.records`, the other systems' approvals
+  under `elsewhere`); the
   lists also filter by `watcher`, `working` (live runs of a person's
   agents), and `open`. The Work tab narrows a kind with the item query and
   its due chips, and a person who writes the workspace selects many

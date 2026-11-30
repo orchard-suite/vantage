@@ -11,7 +11,7 @@ import type { NotificationRow } from '../notify/notify.ts';
 import { escapeHtml } from './html.ts';
 import { clockOf } from '../day.ts';
 import { ico } from './icons.ts';
-import { group, itemLine, listPage, recordLine, type Line } from './inbox.ts';
+import { elsewhereLines, group, itemLine, listPage, recordLine, type Line } from './inbox.ts';
 import { agentFace } from './marks.ts';
 import { plural, when } from './library.ts';
 
@@ -28,12 +28,13 @@ function told(rows: readonly NotificationRow[], now: number): Line[] {
 /** The page body; the route wraps it in the app frame. */
 export function mineBody(m: Mine, notices: readonly NotificationRow[], now = Date.now()): string {
   const w = m.waiting;
-  const waits = [...w.records.rows.map(recordLine), ...lines(w, (r) => `${r.workspace} · waits for you to ${(w.why[r.key] ?? ['look']).join(' or ')}`)];
+  const away = elsewhereLines(m.elsewhere, now);
+  const waits = [...w.records.rows.map(recordLine), ...away.lines, ...lines(w, (r) => `${r.workspace} · waits for you to ${(w.why[r.key] ?? ['look']).join(' or ')}`)];
   const running = m.running.rows.map((r): Line => ({ ...itemLine(r, `${r.workspace} · ${r.run ? `${r.run.split(' for ')[0]} is working on it` : 'an agent is working on it'}`), side: agentFace(r.run ?? 'An agent', true) }));
   const more = (l: MineList): number => l.total - l.rows.length;
   const head = `<header class="ib-head"><h1>My work</h1><p>${plural(m.owned.total, 'open item')} you own · an agent reads the same list with <code>vantage_outline @me</code></p></header>`;
   const groups = [
-    group('mine-wait', 'Waits on you', waits, w.total + w.records.total - waits.length),
+    group('mine-wait', 'Waits on you', waits, w.total + w.records.total - w.records.rows.length - w.rows.length + away.more, undefined, away.note),
     group('mine-run', 'Your agents work now', running, more(m.running)),
     group('mine-own', 'You own', lines(m.owned), more(m.owned)),
     group('mine-due', 'Overdue or due soon', lines(m.due), more(m.due)),

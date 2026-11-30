@@ -56,6 +56,7 @@ malformed value stops the process with the variable named.
 | `DISPATCH_URL`, `DISPATCH_TOKEN` | Dispatch's API base and a token its desk issued; together they deliver notifications through Dispatch (see Notifications). Unset, notifications are stored only |
 | `BROKER`, `BROKER_CONFIG` | The estate's broker, `azure-service-bus` or `http`, and its settings as JSON; every item, delegation, and status edition event goes onto it (see Events on the broker). Unset, nothing is kept for one |
 | `CATALOG_PUSH` | Where the hub pushes its inventory and its approvals, as JSON (see The catalog's inventory). Unset, it pushes nothing |
+| `CATALOG_ASK` | Where the hub reads the approvals that wait on a person in other systems, and decides them, as JSON (see Approvals from other systems). Unset, the Inbox shows only the hub's own |
 | `AI_BASE_URL` | The model API the organization pays for, ending in its version (`https://gateway.example/v1`). Set, authors may revise a document from its open comments and draw a new diagram from a description on the New page; unset, both are off. Claude models are called on `/messages`, the rest on `/responses`, and `/models` lists the models offered |
 | `AI_API_KEY`, `AI_MODEL` | Required with `AI_BASE_URL`: the organization's one key, and the model a revision or a generation uses unless the author picks another |
 | `AI_KEY_HEADER` | Default `x-api-key`; the header the key goes in. `Authorization` sends it as a bearer token |
@@ -621,6 +622,41 @@ Deciding from the catalog takes the hub's own path, so every rule holds:
 an agent is refused, a person who may not decide it is refused, and a
 conflict is approved with a ruling and a note, never declined. Set
 `CATALOG_PUSH` on the `migrate` job, web pods, and workers.
+
+## Approvals from other systems
+
+With `CATALOG_ASK` set, the Inbox and My work show what waits on the
+reader in the estate's approvals inbox from every system but this hub
+(VAN-5013): a catalog run or schedule, an access request, an admin
+consent. The hub asks the catalog on each page,
+`GET /v1/mine/approvals?for=<their address>&rows=50`, and keeps nothing.
+It waits two seconds; past that, or on an error, the list says the
+approvals are not shown and the rest of the page draws.
+
+A row opens in the pane with who asked, why, its round, and its
+approvals. Its buttons are the row actions the catalog opens to the
+reader on that record. Pressing one calls `POST /api/v1/approvals/act`,
+which reads the record again and runs that action in the catalog with
+`for` set to the reader, so the catalog judges them as itself would and
+the owning system decides. Only a person in a browser acts there; a
+token an agent holds is refused. An action that asks for an input the
+pane does not draw (anything past text, a switch, or one value of a
+list), or a decision the catalog takes only from the person's own
+sign-in, sends the reader to the record's own page.
+
+```json
+{ "url": "https://catalog.example.com", "token": "env:CATALOG_ASK_TOKEN" }
+```
+
+| Setting | What it holds |
+|---|---|
+| `url` | The catalog's API, where a token from outside is taken |
+| `token` | The secret that holds a catalog token whose role holds `actions.list` and `actions.ask`, a stored secret's name or `env:NAME`. The catalog trusts the hub to say who the reader is with it, so keep it to those two |
+
+The estate's catalog names its approvals kind under Access, gives that
+kind `approvers` and `requester` relations to its people, and declares
+the row actions that decide each system's records. Set `CATALOG_ASK` on
+the web pods.
 
 ## Behind a front door
 
