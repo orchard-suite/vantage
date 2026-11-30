@@ -692,3 +692,13 @@ Every request is a span named by its route pattern. The metrics are
   the release's. A shared runner's speed swings from run to run, so a fixed
   limit in seconds would judge the machine, not the change. A speed target
   is measured on a copy of real data, not on CI.
+- `scripts/bench/tracking.ts` is that copy for tracked work (VAN-0001). It
+  reads the kinds, items, notes, and links of the workspaces it is named
+  from a hub, as the person whose token it is, with every name made up and
+  nothing written to a file; writes them `--scale` times (ten by default)
+  into a hub of its own on the Postgres it is given; and times the
+  tracking tasks through the agent door: the queue, a claim, a read, a
+  move, a finish, a program read, a forecast and a kind's flow, and the
+  push to a stand-in catalog after a change. A task fails when it errs or
+  answers past its budget (VAN-0002). The hub's database is dropped when
+  the bench ends.
