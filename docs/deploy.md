@@ -506,7 +506,7 @@ Each notification is one event, `POST <DISPATCH_URL>/v1/events`:
 
 | Kind | Sent when | Severity | To |
 |---|---|---|---|
-| `vantage.drift` | A source disagrees with a document anew | warning | The workspace's `to` |
+| `vantage.drift` | A document's disagreement with its sources changed | warning | Each person who can read it and turned drift on, alone |
 | `vantage.review` | The scheduled review changed documents | info | The workspace's `to` |
 | `vantage.publication_failed` | A publication run failed | warning | The workspace's `to` |
 | `vantage.mention` | A comment mentioned a person | info | That person's email alone |
@@ -521,6 +521,11 @@ all; `to` addresses them directly. A workspace sets it under
 |---|---|
 | `to` | Up to 20 of `{"person": "<email>"}`, `{"group": "<slug>"}`, `{"chain": "<slug>"}`; groups and chains are Dispatch's |
 | `kinds` | Any of `drift`, `review`, `publication-failed`, `mention`; default all |
+
+Drift is off for everyone until a person turns it on under "What you
+hear" on the Account page (`PUT /me/notifications`). It is sent only when
+the disagreements change, never again for the same ones. No setting on
+the hub or the workspace turns it on for anyone else.
 
 Dispatch's answer, or its refusal, is stored on the notification
 (`GET /api/v1/workspaces/<ws>/notifications`), so a refused event (a group

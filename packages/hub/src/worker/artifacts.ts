@@ -20,6 +20,7 @@ import { documentsOf, loadStored, searchText } from '../documents/model.ts';
 import { pagesSearchText } from '../documents/pages.ts';
 import type { AppContext } from '../context.ts';
 import { channelName, maybe, type Db } from '../db/db.ts';
+import { canonicalJson } from '../canonical.ts';
 import { randomId } from '../crypto.ts';
 import { documentById, type DocumentRow, type RenderedKind, type VersionRow } from '../documents/repo.ts';
 import { observedModel, workspaceConnectors } from '../sources/repo.ts';
@@ -165,9 +166,14 @@ interface Written {
   readonly contentType: string;
 }
 
+/** A drift report's items as one text: the same disagreements give the same text, whatever order the items or their keys came back in. */
+function driftKey(items: readonly unknown[]): string {
+  return JSON.stringify(items.map(canonicalJson).sort());
+}
+
 async function storeDrift(ctx: AppContext, doc: DocumentRow, version: VersionRow, report: Drift, tx: Db = ctx.db, told: Appended[] = []): Promise<boolean> {
-  const previous = await maybe<{ items: unknown }>(tx, "select report->'items' as items from drift_reports where document_id = $1", [doc.id]);
-  const changed = JSON.stringify(previous?.items ?? []) !== JSON.stringify(report.items);
+  const previous = await maybe<{ items: unknown[] | null }>(tx, "select report->'items' as items from drift_reports where document_id = $1", [doc.id]);
+  const changed = driftKey(previous?.items ?? []) !== driftKey(report.items);
   await tx.query(
     `insert into drift_reports (org_id, document_id, version_id, report, counts) values ($1, $2, $3, $4, $5)
        on conflict (document_id) do update set version_id = excluded.version_id, report = excluded.report, counts = excluded.counts, updated_at = now()`,

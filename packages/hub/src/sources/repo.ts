@@ -8,6 +8,7 @@
  */
 import { parse as parseYaml } from 'yaml';
 import { emptyObserved, MappingSchema, type Mapping, type ObservedEntity, type ObservedItem, type ObservedModel, type ObservedProvenance, type ObservedRelation } from '@vantage/connectors';
+import { canonicalJson } from '../canonical.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 
@@ -232,11 +233,6 @@ async function writeItems(tx: Db, table: 'observed_entities' | 'observed_relatio
   for (let i = 0; i < gone.length; i += CHUNK) await tx.query(`delete from ${table} where source_id = $1 and key = any($2::text[])`, [sourceId, gone.slice(i, i + CHUNK)]);
 }
 
-/** JSON with every object's keys sorted: the same text for the same content, whatever order the keys came in (Postgres stores jsonb keys in its own order). */
-function canonical(value: unknown): string {
-  return JSON.stringify(value, (_k, v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : v));
-}
-
 /**
  * The rows that differ between two models of one source: items whose
  * stored content changed (new, changed facts or fields, gone missing,
@@ -249,7 +245,7 @@ export function observedDelta(previous: ObservedModel, next: ObservedModel, batc
     const write: Item[] = [];
     for (const [key, item] of Object.entries(after)) {
       const old = before[key];
-      if (!old || (batch.partial && item.observed === batch.observed) || canonical(stored(old)) !== canonical(stored(item))) write.push(item);
+      if (!old || (batch.partial && item.observed === batch.observed) || canonicalJson(stored(old)) !== canonicalJson(stored(item))) write.push(item);
     }
     return { write, gone: Object.keys(before).filter((k) => !(k in after)) };
   };

@@ -116,6 +116,11 @@ describe('connectors', () => {
     expect((await t.json('/api/v1/admin/connectors', { headers: author.headers })).status).toBe(403);
     expect((await t.json(`/api/v1/admin/connectors/${connectorId}/approve`, { method: 'POST', headers: admin.headers })).body['approval']).toBe('approved');
 
+    // Drift is off until a person turns it on; the author does, the admin, who also reads the workspace, does not.
+    const heard = (await t.json('/api/v1/me/notifications', { headers: author.headers })).body['kinds'] as string[];
+    expect(heard).not.toContain('drift');
+    expect((await t.json('/api/v1/me/notifications', { method: 'PUT', headers: author.headers, body: JSON.stringify({ kinds: [...heard, 'drift'] }) })).body['kinds']).toContain('drift');
+
     expect((await pushOnce()).status).toBe(202);
     expect(await worker.drain()).toBeGreaterThanOrEqual(2);
     const runs = await t.json(`${base}/catalog/runs`, { headers: author.headers });
@@ -150,8 +155,13 @@ describe('connectors', () => {
     expect((await t.json(`/api/v1/documents/${doc.id}/bundle`, { headers: client })).status).toBe(403);
     expect(dispatch.calls.length).toBe(1);
     const drift = JSON.parse(dispatch.calls[0]!.body!) as { kind: string; severity: string; labels: Record<string, string>; to: unknown[] };
-    expect(drift).toMatchObject({ kind: 'vantage.drift', severity: 'warning', labels: { workspace: ws.slug }, to: [{ chain: 'platform-oncall' }] });
+    // Drift goes to the person who turned it on, alone, never to the workspace's own route.
+    expect(drift).toMatchObject({ kind: 'vantage.drift', severity: 'warning', labels: { workspace: ws.slug }, to: [{ person: 'author@example.com' }] });
     expect(dispatch.calls[0]!.headers['authorization']).toBe('Bearer vantage-token');
+    // The same observations again redraw the document but disagree the same way: no second notice.
+    expect((await pushOnce()).status).toBe(202);
+    expect(await worker.drain()).toBeGreaterThanOrEqual(2);
+    expect(dispatch.calls.length).toBe(1);
 
     // A change to what it reads takes the approval back; an admin stop holds even after.
     const changed = await t.json(`${base}/catalog`, { method: 'PUT', headers: author.headers, body: JSON.stringify({ name: 'Catalog', connector: 'fixture', config: { label: 'all' }, clientId: 'client-catalog' }) });
