@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.44.1](https://github.com/orchard-suite/vantage/compare/v4.44.0...v4.44.1) (2026-11-30)
+
+### Bug Fixes
+
+* **vantage:** lay profile fields out in two columns ([ed20045](https://github.com/orchard-suite/vantage/commit/ed2004563be0e830f900de86cf341a223e01c9cf))
+
 ## [4.44.0](https://github.com/orchard-suite/vantage/compare/v4.43.0...v4.44.0) (2026-11-30)
 
 ### Features
