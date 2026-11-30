@@ -11,6 +11,7 @@ import { audit, type Surface } from './audit.ts';
 import type { Logger } from './log.ts';
 import { HttpError } from './http.ts';
 import type { Config } from './config.ts';
+import { inService } from './in-service.ts';
 
 export interface GuestLinkRow {
   readonly id: string;
@@ -61,7 +62,8 @@ export async function resolveGuestLink(db: Db, config: Pick<Config, 'GUEST_LINKS
   const [id, sig, extra] = token.split('.');
   if (!id || !sig || extra !== undefined) return undefined;
   if (!(await hmacVerify(config.SESSION_SECRET, id, sig))) return undefined;
-  const row = await maybe<GuestLinkRow>(db, 'select * from guest_links where id = $1', [id]);
+  // A guest link dies with its workspace's service (VAN-3077).
+  const row = await maybe<GuestLinkRow>(db, `select g.* from guest_links g where g.id = $1 and ${inService('(select d.workspace_id from documents d where d.id = g.document_id)')}`, [id]);
   if (!row || row.revoked_at || row.expires_at.getTime() < Date.now()) return undefined;
   return row;
 }

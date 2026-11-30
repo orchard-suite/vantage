@@ -14,6 +14,7 @@ import { TICKET_NOT_CLOSED } from './tickets.ts';
 import { coveredSql } from './standing.ts';
 import { reachOf, withinWhere } from './access.ts';
 import { dayOf } from '../day.ts';
+import { inService } from '../in-service.ts';
 
 /** One item an agent may take, with what to read first. */
 export interface QueueCard {
@@ -45,7 +46,7 @@ export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: reado
   }
   const within = withinWhere(await reachOf(ctx, p), params.length + 1);
   params.push(...within.params);
-  const where = `i.org_id = $1 and i.class in ('not-started', 'in-progress')${kinds} and ${within.sql}
+  const where = `i.org_id = $1 and i.class in ('not-started', 'in-progress')${kinds} and ${within.sql} and ${inService('i.workspace_id')}
       and (i.claim_until is null or i.claim_until < now() or (i.claim_user = $3 and coalesce(i.claim_run, 'user:' || i.claim_user) = $5))
       and not exists (select 1 from jsonb_array_elements(k.definition -> 'states') st where st ->> 'id' = i.state and coalesce((st ->> 'waits')::boolean, false))
       and not exists (select 1 from item_links l where l.item_id = i.id and l.rel = 'waits-on' and l.target like 'ticket:%' and ${TICKET_NOT_CLOSED})

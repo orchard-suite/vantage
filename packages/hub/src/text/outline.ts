@@ -135,9 +135,9 @@ async function document(ctx: AppContext, p: Principal, a: { workspace: string; d
 /** The documents of the workspace this one names, and those that name it (VAN-3040), one line each with how many references. */
 async function linkLines(ctx: AppContext, documentId: string): Promise<string[]> {
   const rows = await ctx.db.query<{ way: string; ws: string; slug: string; n: number }>(
-    `select 'to' as way, w.slug as ws, d.slug, count(*)::int as n from document_links l join documents d on d.id = l.target_document_id join workspaces w on w.id = d.workspace_id where l.document_id = $1 group by w.slug, d.slug
+    `select 'to' as way, w.slug as ws, d.slug, count(*)::int as n from document_links l join documents d on d.id = l.target_document_id join workspaces w on w.id = d.workspace_id where l.document_id = $1 and w.disabled_at is null group by w.slug, d.slug
      union all
-     select 'from', w.slug, d.slug, count(*)::int from document_links l join documents d on d.id = l.document_id join workspaces w on w.id = d.workspace_id where l.target_document_id = $1 group by w.slug, d.slug
+     select 'from', w.slug, d.slug, count(*)::int from document_links l join documents d on d.id = l.document_id join workspaces w on w.id = d.workspace_id where l.target_document_id = $1 and w.disabled_at is null group by w.slug, d.slug
      order by 1, 2, 3`,
     [documentId],
   );

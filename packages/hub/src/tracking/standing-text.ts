@@ -16,6 +16,7 @@ import { eventLine } from './read.ts';
 import type { EventData } from './state.ts';
 import { DELEGATIONS, standingByNumber, standingsFor, standingState, type Standing } from './standing.ts';
 import { grantStanding, revokeStanding, type GrantInput } from './standing-write.ts';
+import { inService } from '../in-service.ts';
 
 const labels = async (db: Db, ids: readonly string[]): Promise<Map<string, string>> => new Map((await db.query<{ id: string; label: string }>('select id, coalesce(email, display_name, subject) as label from users where id = any($1::text[])', [[...new Set(ids)]])).map((r) => [r.id, r.label]));
 
@@ -80,7 +81,7 @@ export async function readStanding(ctx: AppContext, p: Principal, n: number): Pr
 export async function standingActs(ctx: AppContext, p: Principal, n: number, before?: number): Promise<string[]> {
   const s = await readable(ctx, p, n);
   const rows = await ctx.db.query<{ position: string; key: string; type: EventData['type']; at: Date; actor_id: string | null; agent_id: string | null; data: EventData }>(
-    `select e.position, i.key, e.type, e.at, e.actor_id, e.agent_id, e.data from item_events e join items i on i.id = e.item_id where e.under_delegation = $1${before ? ' and e.position < $2' : ''} order by e.position desc limit ${ACTS_PAGE}`,
+    `select e.position, i.key, e.type, e.at, e.actor_id, e.agent_id, e.data from item_events e join items i on i.id = e.item_id where e.under_delegation = $1 and ${inService('i.workspace_id')}${before ? ' and e.position < $2' : ''} order by e.position desc limit ${ACTS_PAGE}`,
     before ? [s.id, before] : [s.id],
   );
   if (!rows.length) return [`nothing done under ${DELEGATIONS}/${n}${before ? ' before that' : ''}`];

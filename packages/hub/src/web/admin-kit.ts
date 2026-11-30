@@ -31,6 +31,8 @@ export const PART_LABEL: Record<DiskPart, string> = {
   observed: 'Connector data',
   audio: 'Voice walkthroughs',
   icons: 'Icons',
+  work: 'Work items',
+  files: 'Item files',
 };
 
 export function bytes(n: number): string {

@@ -11,6 +11,7 @@ import { emptyObserved, MappingSchema, type Mapping, type ObservedEntity, type O
 import { canonicalJson } from '../canonical.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
+import { inService } from '../in-service.ts';
 
 export type Approval = 'pending' | 'approved' | 'stopped';
 
@@ -27,6 +28,8 @@ export interface SourceRow {
   readonly id: string;
   readonly org_id: string;
   readonly workspace_id: string;
+  /** Its workspace is in service; a connector in an archived or deleted workspace neither runs nor pushes (VAN-3077). */
+  readonly workspace_live: boolean;
   readonly name: string;
   readonly slug: string;
   /** The connector kind the runner runs (azure-resource-graph, orrery, http, push). */
@@ -86,7 +89,7 @@ export interface MappingRow {
   readonly updated_at: Date;
 }
 
-const SOURCE = 'select id, org_id, workspace_id, name, slug, connector, config, client_id, every_minutes, enabled, created_by, approval, approval_by, approval_at, last_run, created_at, updated_at from sources';
+const SOURCE = `select id, org_id, workspace_id, name, slug, connector, config, client_id, every_minutes, enabled, created_by, approval, approval_by, approval_at, last_run, created_at, updated_at, ${inService('sources.workspace_id')} as workspace_live from sources`;
 
 /** The connectors of one workspace. Its readers see these and nothing else. */
 export async function workspaceConnectors(db: Db, workspaceId: string): Promise<SourceRow[]> {
@@ -95,7 +98,12 @@ export async function workspaceConnectors(db: Db, workspaceId: string): Promise<
 
 /** Connectors the scheduler may queue in the pool: an interval, and neither stopped by an admin nor paused. */
 export async function scheduledConnectors(db: Db): Promise<SourceRow[]> {
-  return db.query<SourceRow>(`${SOURCE} where every_minutes is not null and enabled and approval <> 'stopped'`);
+  return db.query<SourceRow>(`${SOURCE} where every_minutes is not null and enabled and approval <> 'stopped' and ${inService('sources.workspace_id')}`);
+}
+
+/** Every connector of the organization, enabled ones first, then oldest first: the readers a commit or a deployment may need. */
+export async function orgSources(db: Db, orgId: string): Promise<SourceRow[]> {
+  return db.query<SourceRow>(`${SOURCE} where org_id = $1 order by enabled desc, created_at`, [orgId]);
 }
 
 /** One connector of a workspace, by id or slug. */
@@ -117,7 +125,7 @@ export async function connectorsForClient(db: Db, clientId: string): Promise<Sou
 export async function orgConnectors(db: Db, orgId: string): Promise<(SourceRow & { workspace_slug: string; workspace_name: string; created_by_name: string | null })[]> {
   return db.query(
     `select s.id, s.org_id, s.workspace_id, s.name, s.slug, s.connector, s.config, s.client_id, s.every_minutes, s.enabled, s.created_by, s.approval, s.approval_by, s.approval_at, s.last_run, s.created_at, s.updated_at,
-            w.slug as workspace_slug, w.name as workspace_name, coalesce(u.display_name, u.email, u.subject) as created_by_name
+            w.disabled_at is null as workspace_live, w.slug as workspace_slug, w.name as workspace_name, coalesce(u.display_name, u.email, u.subject) as created_by_name
        from sources s join workspaces w on w.id = s.workspace_id left join users u on u.id = s.created_by
       where s.org_id = $1
       order by case s.approval when 'pending' then 0 when 'approved' then 1 else 2 end, w.name, s.name`,
@@ -130,7 +138,8 @@ export async function setConnectorApproval(db: Db, id: string, approval: Exclude
 }
 
 /** Why a connector may not push now, or undefined when it may. */
-export function connectorBlocked(row: Pick<SourceRow, 'approval' | 'enabled'>, approvalRequired: boolean): string | undefined {
+export function connectorBlocked(row: Pick<SourceRow, 'approval' | 'enabled' | 'workspace_live'>, approvalRequired: boolean): string | undefined {
+  if (!row.workspace_live) return 'its workspace is archived or deleted';
   if (row.approval === 'stopped') return 'an admin stopped this connector';
   if (approvalRequired && row.approval !== 'approved') return 'this connector is waiting for an admin to approve it';
   if (!row.enabled) return 'its authors paused this connector';

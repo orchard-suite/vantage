@@ -20,7 +20,7 @@ import type { Principal } from '../auth/principal.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { badRequest } from '../http.ts';
-import type { SourceRow } from '../sources/repo.ts';
+import { orgSources, type SourceRow } from '../sources/repo.ts';
 import { queueConnectorRun, runRefusal } from '../sources/runs.ts';
 import type { Found } from './access.ts';
 import { proveItems, type HubNote } from './commits.ts';
@@ -41,7 +41,7 @@ export function namedCommit(target: string): NamedCommit | undefined {
 
 /** The git connector of the organization that reads the repository: an enabled one first. */
 async function readerOf(ctx: AppContext, orgId: string, repository: string): Promise<SourceRow | undefined> {
-  const rows = await ctx.db.query<SourceRow>('select * from sources where org_id = $1 order by enabled desc, created_at', [orgId]);
+  const rows = await orgSources(ctx.db, orgId);
   return rows.find((s) => {
     const kind = ctx.connectors.get(s.connector);
     if (!kind?.readsRepository) return false;

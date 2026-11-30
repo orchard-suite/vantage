@@ -12,6 +12,7 @@ import type { Db } from '../db/db.ts';
 import { dayOf } from '../day.ts';
 import { rootOf, shippedDef, type KindDef } from './kinds.ts';
 import type { ItemState, LabelValue } from './state.ts';
+import { inService } from '../in-service.ts';
 
 /** What a list may ask for: the items due soon, or the items overdue. */
 export const DUE_FILTERS = ['soon', 'overdue'] as const;
@@ -103,7 +104,7 @@ export async function newlyDue(db: Db, orgId: string, since: string, opts: { tod
   const rows = await db.query<{ id: string; key: string; title: string; workspace_id: string; due: string; owner_kind: 'user' | 'team' | null; owner_id: string | null; holders: string[]; watchers: string[] }>(
     `select i.id, i.key, i.title, i.workspace_id, i.labels ->> 'due' as due, i.owner_kind, i.owner_id, i.holders, i.watchers
        from items i join item_kinds k on k.id = i.kind_id
-      where i.org_id = $1 and coalesce(k.definition ->> 'root', k.definition ->> 'base') = any($2::text[]) and i.class not in ('done', 'parked') and i.labels ->> 'due' ~ ${DAY_SQL}
+      where i.org_id = $1 and coalesce(k.definition ->> 'root', k.definition ->> 'base') = any($2::text[]) and i.class not in ('done', 'parked') and i.labels ->> 'due' ~ ${DAY_SQL} and ${inService('i.workspace_id')}
         and ((i.labels ->> 'due' >= $3 and i.labels ->> 'due' < $4) or (i.labels ->> 'due' > $5 and i.labels ->> 'due' between $4 and $6))
       order by i.labels ->> 'due', i.key limit ${NOTICE_MAX}`,
     [orgId, dueBases(), since, today, addDays(since, opts.soonDays), addDays(today, opts.soonDays)],

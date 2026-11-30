@@ -123,13 +123,13 @@ const toRow = (s: Scope): ScopeRow => ({ id: s.id, name: s.name, kind: s.kind, p
 
 /** Each workspace that names a scope, by slug. */
 export async function workspaceScopes(db: Db, orgId: string): Promise<Map<string, string>> {
-  const rows = await db.query<{ slug: string; scope: string }>('select slug, scope from workspaces where org_id = $1 and scope is not null order by slug', [orgId]);
+  const rows = await db.query<{ slug: string; scope: string }>('select slug, scope from workspaces where org_id = $1 and scope is not null and disabled_at is null order by slug', [orgId]);
   return new Map(rows.map((r) => [r.slug, r.scope]));
 }
 
 /** Each workspace that names the program it serves, by slug. */
 export async function workspacePrograms(db: Db, orgId: string): Promise<Map<string, string>> {
-  const rows = await db.query<{ slug: string; program: string }>('select slug, program from workspaces where org_id = $1 and program is not null order by slug', [orgId]);
+  const rows = await db.query<{ slug: string; program: string }>('select slug, program from workspaces where org_id = $1 and program is not null and disabled_at is null order by slug', [orgId]);
   return new Map(rows.map((r) => [r.slug, r.program]));
 }
 

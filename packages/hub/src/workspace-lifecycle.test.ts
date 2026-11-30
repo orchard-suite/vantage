@@ -1,0 +1,116 @@
+import { describe, expect, test } from 'bun:test';
+import { agent } from './mcp/testing.ts';
+import { SAMPLE_YAML, testApp } from './testing.ts';
+import { addDays, newlyDue } from './tracking/due.ts';
+import { dayOf } from './day.ts';
+import { searchDocuments } from './search.ts';
+import { queue } from './tracking/queue.ts';
+
+const KIND = `title: Closed work
+kind:
+  prefix: CW
+  name: Closed work
+  base: work-item
+views: []
+`;
+
+const item = (title: string, due: string): string => `---
+title: ${title}
+owner: owner@example.com
+labels:
+  due: ${due}
+---
+
+Kept from a tracker that is gone.
+`;
+
+/** A team workspace holding a diagram, a kind with items, a person named on an item, a delegated item, a due item, and a guest link. */
+async function seeded() {
+  const t = await testApp();
+  const admin = await t.bearer('admin', { admin: true });
+  const owner = await t.bearer('owner', { admin: false });
+  const named = await t.bearer('named', { admin: false });
+  const viewer = await t.bearer('viewer', { admin: false });
+  const ws = (await t.json('/api/v1/workspaces', { method: 'POST', headers: owner.headers, body: JSON.stringify({ name: 'Closed Project' }) })).body as { slug: string; id: string };
+  expect((await t.json(`/api/v1/workspaces/${ws.slug}/grants`, { method: 'POST', headers: owner.headers, body: JSON.stringify({ role: 'viewer', subjectKind: 'user', subjectId: viewer.principal.userId }) })).status).toBe(201);
+  expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: owner.headers, body: JSON.stringify({ yaml: SAMPLE_YAML.replace('title: Sample', 'title: Legacy Map') }) })).status).toBe(201);
+  const hub = await agent(t, owner.headers);
+  expect(await hub.call('vantage_write', { writes: [{ address: `${ws.slug}/closed-work`, text: KIND }] })).toContain('saved');
+  const today = dayOf();
+  await hub.call('vantage_write', { writes: [{ address: 'CW', text: item('Ship the legacy export', addDays(today, 3)) }] });
+  await hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'CW-1', hold: 'named@example.com' }, { item: 'CW-1', delegate: true }] } });
+  const guest = await t.json(`/api/v1/workspaces/${ws.slug}/documents/legacy-map/guest-links`, { method: 'POST', headers: owner.headers, body: JSON.stringify({ expiresInHours: 24 }) });
+  expect(guest.status).toBe(201);
+  return { t, owner, named, viewer, admin, ws, hub, today, guestPath: new URL(guest.body['url'] as string).pathname };
+}
+
+/** Everything each caller can reach of the workspace, so the before and after compare as one picture. */
+async function reach(s: Awaited<ReturnType<typeof seeded>>) {
+  const { t, owner, named, viewer, admin, ws, today } = s;
+  const listed = async (h: Record<string, string>, all = false) => ((await t.json(`/api/v1/workspaces${all ? '?all=true' : ''}`, { headers: h })).body['workspaces'] as { slug: string }[]).some((w) => w.slug === ws.slug);
+  const namedHub = await agent(t, named.headers);
+  const ownerHub = await agent(t, owner.headers);
+  const adminHub = await agent(t, admin.headers);
+  return {
+    ownerList: await listed(owner.headers),
+    adminAll: await listed(admin.headers, true),
+    viewerOpens: (await t.json(`/api/v1/workspaces/${ws.slug}`, { headers: viewer.headers })).status,
+    adminOpens: (await t.json(`/api/v1/workspaces/${ws.slug}`, { headers: admin.headers })).status,
+    documentRead: (await t.json(`/api/v1/workspaces/${ws.slug}/documents/legacy-map`, { headers: owner.headers })).status,
+    search: (await searchDocuments(t.ctx.db, owner.principal, 'Legacy')).length,
+    mcpRead: !(await ownerHub.attempt('vantage_read', { addresses: [`${ws.slug}/legacy-map#title`] })).isError,
+    mcpFind: (await ownerHub.call('vantage_find', { query: 'Legacy' })).includes(ws.slug),
+    adminOutline: (await adminHub.call('vantage_outline', {})).includes(ws.slug),
+    mcpOutline: (await ownerHub.call('vantage_outline', {})).includes(ws.slug),
+    namedItem: !(await namedHub.attempt('vantage_read', { addresses: ['CW-1'] })).isError,
+    kindItems: !(await ownerHub.attempt('vantage_outline', { address: 'CW' })).isError,
+    queue: (await queue(t.ctx, owner.principal)).cards.some((c) => c.key === 'CW-1'),
+    due: (await newlyDue(t.ctx.db, owner.principal.orgId, addDays(today, -1), { today, soonDays: 3 })).length,
+    guest: (await t.app.request(s.guestPath)).status,
+  };
+}
+
+describe('archived workspaces (VAN-3077)', () => {
+  test('an archived workspace reaches no one outside the admin console, and a restore brings it back as it was', async () => {
+    const s = await seeded();
+    const { t, owner, viewer, admin, ws } = s;
+    const before = await reach(s);
+    expect(before).toEqual({ ownerList: true, adminAll: true, viewerOpens: 200, adminOpens: 200, documentRead: 200, search: 1, mcpRead: true, mcpFind: true, adminOutline: false, mcpOutline: true, namedItem: true, kindItems: true, queue: true, due: 1, guest: 200 });
+
+    expect((await t.json(`/api/v1/workspaces/${ws.slug}/archive`, { method: 'POST', headers: viewer.headers })).status).toBe(403);
+    const archived = await t.json(`/api/v1/workspaces/${ws.slug}/archive`, { method: 'POST', headers: owner.headers });
+    expect(archived.status).toBe(200);
+    expect(archived.body['status']).toBe('archived');
+
+    expect(await reach(s)).toEqual({ ownerList: false, adminAll: false, viewerOpens: 404, adminOpens: 404, documentRead: 404, search: 0, mcpRead: false, mcpFind: false, adminOutline: false, mcpOutline: false, namedItem: false, kindItems: false, queue: false, due: 0, guest: 404 });
+    // Nothing in it moved: the rows are all still there.
+    const kept = await t.ctx.db.query<{ docs: number; items: number; grants: number }>('select (select count(*)::int from documents where workspace_id = $1) as docs, (select count(*)::int from items where workspace_id = $1) as items, (select count(*)::int from grants where workspace_id = $1) as grants', [ws.id]);
+    expect(kept[0]).toEqual({ docs: 2, items: 1, grants: 2 });
+
+    const console = await t.app.request('/admin', { headers: admin.headers });
+    const html = await console.text();
+    expect(html).toContain('Archived and deleted');
+    expect(html).toContain('Closed Project');
+    const page = await (await t.app.request(`/admin/w/${ws.slug}`, { headers: admin.headers })).text();
+    expect(page).toContain('Archived');
+    expect(page).toContain('/restore');
+
+    expect((await t.json(`/api/v1/admin/workspaces/${ws.slug}/restore`, { method: 'POST', headers: owner.headers })).status).toBe(403);
+    const restored = await t.json(`/api/v1/admin/workspaces/${ws.slug}/restore`, { method: 'POST', headers: admin.headers });
+    expect(restored.body['status']).toBe('active');
+    expect(await reach(s)).toEqual(before);
+  });
+
+  test('a personal space is never archived, and deleting an archived workspace gives it a purge date', async () => {
+    const t = await testApp();
+    const admin = await t.bearer('admin', { admin: true });
+    const owner = await t.bearer('owner', { admin: false });
+    const personal = (await t.ctx.db.query<{ slug: string }>("select slug from workspaces where kind = 'personal' and owner_user_id = $1", [owner.principal.userId]))[0]!;
+    expect((await t.json(`/api/v1/workspaces/${personal.slug}/archive`, { method: 'POST', headers: owner.headers })).status).toBe(400);
+    const ws = (await t.json('/api/v1/workspaces', { method: 'POST', headers: owner.headers, body: JSON.stringify({ name: 'Old' }) })).body as { slug: string };
+    await t.json(`/api/v1/workspaces/${ws.slug}/archive`, { method: 'POST', headers: admin.headers });
+    const deleted = await t.json(`/api/v1/admin/workspaces/${ws.slug}/disable`, { method: 'POST', headers: admin.headers });
+    expect(deleted.body['status']).toBe('deleting');
+    expect(typeof deleted.body['purgeAfter']).toBe('string');
+  });
+});
