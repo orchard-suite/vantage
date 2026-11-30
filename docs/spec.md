@@ -1461,7 +1461,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   branch (GitHub's compare, GitLab's refs). A checked commit is linked
   with the landing time the forge reports, in the same target form; one not
   found or off the branch comes back as a note on the item, and a
-  repository no connector reads is refused (VAN-3037). The
+  repository no connector reads is refused (VAN-3037). Releases are
+  proof too (VAN-3057): the connector's `releases` says how its
+  repositories release, and an entry in `repositories` may give one its
+  own rule, `{"repository": "owner/name", "releases": ...}`. The rule is a
+  glob of the tags that are releases (`v*` by default), `false` for none,
+  or `landing`, for a repository whose release is landing on its branch:
+  each commit there that names an item is its own release, named after
+  the branch and cut when it landed. The
   hub keeps the latest per repository, and
   `workspace/document/stale` lists every tie a later commit touched, with
   diffs, worked out on read. VAN-3013.

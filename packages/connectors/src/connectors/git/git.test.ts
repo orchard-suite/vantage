@@ -209,4 +209,38 @@ describe('git connector', () => {
     await drain(gitConnector.discover(testContext(config, f.fetch)));
     expect(f.calls.some((c) => c.url.includes('/tags'))).toBe(false);
   });
+
+  test('3057: a repository that releases by landing reads no tags, and each commit that names an item is its own release, named after the branch, cut when it landed', async () => {
+    const f = api();
+    const config = GitConfigSchema.parse({ repositories: [{ repository: 'acme/shop', releases: 'landing' }], branch: 'main' });
+    const [batch] = await drain(gitConnector.discover({ ...testContext(config, f.fetch), kept: keptStore() }));
+    expect(BatchSchema.safeParse(batch).success).toBe(true);
+    const commits = batch!.changes![0]!.commits;
+    expect(commits[2]!.release).toEqual({ tag: 'main', at: '2026-11-03T10:00:00.000Z' });
+    expect(commits[0]!.release).toBeUndefined();
+    expect(f.calls.some((c) => c.url.includes('/tags') || c.url.includes('/compare/'))).toBe(false);
+  });
+
+  test('3057: an entry\'s own rule wins over the connector\'s, a plain entry keeps the connector\'s, and a checked commit by landing is released on its own day', async () => {
+    const config = GitConfigSchema.parse({ repositories: ['acme/shop', { repository: 'acme/deploy' }], releases: 'landing', check: ['github.com/acme/shop@aaa1111'] });
+    expect(config.repositories).toEqual(['acme/shop', { repository: 'acme/deploy' }]);
+    expect(gitConnector.readsRepository!(config, 'github.com/acme/deploy')).toBe(true);
+    const f = fixtureFetch('', [{ match: 'compare/main...aaa1111', json: { status: 'behind' } }]);
+    const both = async (input: Parameters<typeof f.fetch>[0], init?: Parameters<typeof f.fetch>[1]) => {
+      const r = await f.fetch(input, init);
+      return r.status === 404 ? api().fetch(input, init) : r;
+    };
+    const shop = GitConfigSchema.parse({ ...config, repositories: ['acme/shop'], branch: 'main' });
+    const [batch] = await drain(gitConnector.discover({ ...testContext(shop, both), kept: keptStore() }));
+    expect(batch!.changes![0]!.checked![0]!.release).toEqual({ tag: 'main', at: '2026-11-01T10:00:00.000Z' });
+    const tags = GitConfigSchema.parse({ repositories: [{ repository: 'acme/shop', releases: false }], branch: 'main', releases: 'landing' });
+    const quiet = api();
+    const [none] = await drain(gitConnector.discover({ ...testContext(tags, quiet.fetch), kept: keptStore() }));
+    expect(none!.changes![0]!.commits.every((c) => c.release === undefined)).toBe(true);
+  });
+
+  test('an entry names one repository and nothing else', () => {
+    expect(GitConfigSchema.safeParse({ repositories: [{ repository: 'acme/shop', releases: 'landing', branch: 'main' }] }).success).toBe(false);
+    expect(GitConfigSchema.safeParse({ repositories: [{ repository: 'acme/platform/shop' }] }).success).toBe(false);
+  });
 });

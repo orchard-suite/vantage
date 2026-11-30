@@ -3,7 +3,8 @@
  * repository, the hash, and when it landed, in the one link target. A
  * commit never changes, so its target never does either. The release that
  * first carried it is proof of its own (VAN-3057), one link per commit:
- * `release:<repository>@<tag>@<at>@<sha>`. A branch that carries it, and a
+ * `release:<repository>@<tag>@<at>@<sha>`; a repository that releases by
+ * landing names the branch as its tag. A branch that carries it, and a
  * deployment that carries it, are proof the same way, for a kind whose
  * states name them as evidence (VAN-3059): `branch:<repository>@<name>@<at>@<sha>`
  * and `deployed:<repository>@<environment>@<at>@<sha>`.
@@ -36,7 +37,8 @@ export interface CarriedProof {
 
 export type CarrierKind = 'branch' | 'deployed';
 
-const carrierPattern = (kind: CarrierKind): RegExp => new RegExp(`^${kind}:([^@]+)@([^@]+)@([^@]+)@([0-9a-f]{7,64})$`);
+/** The name between the repository and the time may hold an `@` (a tag such as `@acme/ui@1.2.0`); the repository and the time never do. */
+const carrierPattern = (kind: CarrierKind): RegExp => new RegExp(`^${kind}:([^@]+)@(.+)@([^@]+)@([0-9a-f]{7,64})$`);
 
 export const isCarrierTarget = (target: string): boolean => target.startsWith('branch:') || target.startsWith('deployed:');
 
@@ -72,7 +74,7 @@ export const isReleaseTarget = (target: string): boolean => target.startsWith(RE
 export const releaseTarget = (r: ReleaseProof): string => `${RELEASE}${r.repository}@${r.tag}@${r.at}@${r.sha}`;
 
 export function parseReleaseTarget(target: string): ReleaseProof | undefined {
-  const m = /^release:([^@]+)@([^@]+)@([^@]+)@([0-9a-f]{7,64})$/.exec(target);
+  const m = /^release:([^@]+)@(.+)@([^@]+)@([0-9a-f]{7,64})$/.exec(target);
   return m ? { repository: m[1]!, tag: m[2]!, at: m[3]!, sha: m[4]! } : undefined;
 }
 

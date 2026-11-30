@@ -8,7 +8,10 @@
  * evidence a document records, and links each commit to the items it
  * names as proof. A commit never changes, so each is read once and kept
  * between runs. For a commit that names an item, the run also finds the
- * first release that carries it (`./releases.ts`, VAN-3057), and the
+ * first release that carries it (`./releases.ts`, VAN-3057): a tag that
+ * matches the repository's `releases` glob, or, for a repository that
+ * releases by landing, the commit itself, named after the branch. It also
+ * finds the
  * branches and deployments the hub serves that carry it (`./evidence.ts`,
  * VAN-3059), and keeps each once found. Each repository's history is bounded in size (`./bound.ts`),
  * in the batch and in what is kept.
@@ -42,19 +45,35 @@ export type ForgeName = (typeof FORGES)[number];
 /** The API a forge answers on when no url is given. */
 export const FORGE_URLS: Readonly<Record<ForgeName, string>> = { github: 'https://api.github.com', gitlab: 'https://gitlab.com/api/v4' };
 
+/** The word in `releases` that makes each commit landing on the branch its own release (VAN-3057). */
+export const LANDING = 'landing';
+
+const RELEASES = z
+  .union([z.string().min(1).max(200), z.literal(false)])
+  .describe(`How the repository releases (VAN-3057): a glob of the tags that are releases; false for none; or ${LANDING}, where landing on the branch is the release, so each commit that names an item is its own release, named after the branch and cut when it landed. A release that carries every commit of an item reported done ships it`);
+
+const REPOSITORY = z.string().regex(/^[^/\s]+(\/[^/\s]+)+$/, 'owner/name, or group/subgroup/name on GitLab');
+
+/** A repository as the config names it: its path alone, or its path with its own releases rule. */
+const RepositoryEntry = z.union([REPOSITORY, z.object({ repository: REPOSITORY, releases: RELEASES.optional() }).strict()]);
+type RepositoryEntry = z.output<typeof RepositoryEntry>;
+
+/** The repository an entry names, as owner/name or a GitLab project's full path. */
+export const repositoryOf = (entry: RepositoryEntry): string => (typeof entry === 'string' ? entry : entry.repository);
+
 export const GitConfigSchema = z
   .object({
     forge: z.enum(FORGES).default('github').describe('Where the repositories live: github (github.com or GitHub Enterprise) or gitlab (gitlab.com or self-hosted, API v4)'),
     url: z.string().url().optional().describe('API base URL; default https://api.github.com for github and https://gitlab.com/api/v4 for gitlab. A GitHub Enterprise server is https://host/api/v3, a self-hosted GitLab https://host/api/v4'),
     ...githubSignIn,
-    repositories: z.array(z.string().regex(/^[^/\s]+(\/[^/\s]+)+$/, 'owner/name, or group/subgroup/name on GitLab')).min(1).describe('Repositories as owner/name; a GitLab project by its full path'),
+    repositories: z
+      .array(RepositoryEntry)
+      .min(1)
+      .describe(`Repositories as owner/name, a GitLab project by its full path; or {repository, releases} to give one its own releases rule, such as {"repository": "acme/deploy", "releases": "${LANDING}"}`),
     branch: z.string().min(1).optional().describe("The branch merges land on; default each repository's own default branch"),
     depth: z.number().int().min(1).max(1000).default(200).describe('How many commits back to read; a tie checked at an older commit is reported as unknown'),
     paths: z.array(z.string().min(1)).optional().describe('Keep only files these paths watch: globs (packages/**, *.md), folders (src/), or exact files, the way vantage.yaml watch names them'),
-    releases: z
-      .union([z.string().min(1).max(200), z.literal(false)])
-      .default('v*')
-      .describe('The tags that are releases, as a glob; false reads none. A release that carries every commit of an item reported done ships it (VAN-3057)'),
+    releases: RELEASES.default('v*').describe(`How every repository releases unless its entry says otherwise (VAN-3057): a glob of the tags that are releases (v* by default); false for none; or ${LANDING}, where each commit that names an item is its own release on the day it landed. A release that carries every commit of an item reported done ships it`),
     check: z
       .array(z.string().regex(/^[^@\s]+@[0-9a-f]{7,64}$/, 'host/owner/name@sha'))
       .max(200)
@@ -65,7 +84,7 @@ export const GitConfigSchema = z
   .strict()
   .refine(oneSignIn, ONE_SIGN_IN)
   .refine((c) => c.forge === 'github' || c.app === undefined, { message: 'app signs in to GitHub only; GitLab signs in with token' })
-  .refine((c) => c.forge === 'gitlab' || c.repositories.every((r) => r.split('/').length === 2), { message: 'a GitHub repository is owner/name' });
+  .refine((c) => c.forge === 'gitlab' || c.repositories.every((r) => repositoryOf(r).split('/').length === 2), { message: 'a GitHub repository is owner/name' });
 
 export type GitConfig = z.output<typeof GitConfigSchema>;
 
@@ -114,7 +133,7 @@ function forgeOf(ctx: ConnectorContext<GitConfig>): Promise<Forge> {
 export const gitHost = (config: Pick<GitConfig, 'url' | 'forge'>): string => (config.forge === 'gitlab' ? gitlabHost(baseOf(config)) : repositoryHost(baseOf(config)));
 
 /** One commit a person named, checked: the forge has it, and the branch holds it (VAN-3037). */
-async function checkCommit(reader: RepositoryReader, repository: string, branch: string, sha: string, now: Date, releases: readonly Release[], fromOf: (sha: string) => number, evidence: Omit<Parameters<typeof evidenceOf>[2], 'repository' | 'branch'>): Promise<CheckedCommit> {
+async function checkCommit(reader: RepositoryReader, repository: string, branch: string, sha: string, now: Date, landing: boolean, releases: readonly Release[], fromOf: (sha: string) => number, evidence: Omit<Parameters<typeof evidenceOf>[2], 'repository' | 'branch'>): Promise<CheckedCommit> {
   let d: ForgeCommit;
   try {
     d = await reader.commit(sha);
@@ -123,8 +142,8 @@ async function checkCommit(reader: RepositoryReader, repository: string, branch:
     throw err;
   }
   if (!(await reader.contains(branch, d.sha))) return { sha, refused: `commit ${sha.slice(0, 8)} is not on ${branch}, the branch ${repository} lands on` };
-  const release = await firstRelease(reader, releases, d.sha, Math.max(0, fromOf(d.sha)));
   const at = new Date(d.at ?? now).toISOString();
+  const release = landing ? { tag: branch, at } : await firstRelease(reader, releases, d.sha, Math.max(0, fromOf(d.sha)));
   const carried = await evidenceOf(reader, { sha: d.sha, at }, { ...evidence, repository, branch });
   return { sha, full: d.sha, at, ...(release ? { release } : {}), ...carried };
 }
@@ -132,13 +151,16 @@ async function checkCommit(reader: RepositoryReader, repository: string, branch:
 export const gitConnector: Connector<GitConfig> = {
   id: 'git',
   configSchema: GitConfigSchema,
-  readsRepository: (config, repository) => config.repositories.some((r) => `${gitHost(config)}/${r}` === repository),
+  readsRepository: (config, repository) => config.repositories.some((r) => `${gitHost(config)}/${repositoryOf(r)}` === repository),
   checkCommits: (config, commits) => ({ ...config, check: [...new Set([...(config.check ?? []), ...commits])].slice(0, 200) }),
-  withDelivery: (config, delivery) => ({ ...config, delivery: { ...delivery, deployments: delivery.deployments.filter((d) => config.repositories.some((r) => `${gitHost(config)}/${r}` === d.repository)) } }),
+  withDelivery: (config, delivery) => ({ ...config, delivery: { ...delivery, deployments: delivery.deployments.filter((d) => config.repositories.some((r) => `${gitHost(config)}/${repositoryOf(r)}` === d.repository)) } }),
   async *discover(ctx: ConnectorContext<GitConfig>): AsyncIterable<Batch> {
     const { config, log } = ctx;
     const forge = await forgeOf(ctx);
-    for (const repo of config.repositories) {
+    for (const entry of config.repositories) {
+      const repo = repositoryOf(entry);
+      const rule = typeof entry === 'string' ? config.releases : (entry.releases ?? config.releases);
+      const landing = rule === LANDING;
       const reader = await forge.repository(repo);
       const branch = config.branch ?? (await reader.defaultBranch());
       const listed = await reader.list(branch, config.depth);
@@ -160,7 +182,8 @@ export const gitConnector: Connector<GitConfig> = {
         seen.push({ key, commit: c, fresh });
       }
       // The releases on the branch, and for each commit that names an item, the first that carries it.
-      const releases = config.releases === false ? [] : releasesOn(await reader.tags(TAGS_MAX), config.releases, seen.map((s) => s.commit));
+      // A repository that releases by landing reads no tags: each commit is its own release, below.
+      const releases = rule === false || landing ? [] : releasesOn(await reader.tags(TAGS_MAX), rule, seen.map((s) => s.commit));
       const position = new Map(seen.map((s, i) => [s.commit.sha, i]));
       const fromOf = (sha: string): number => {
         const p = position.get(sha);
@@ -194,7 +217,10 @@ export const gitConnector: Connector<GitConfig> = {
         seen.map(({ commit: { work: all, closes: allCloses, read: _read, ...rest } }) => {
           const work = ofKinds(all, config.delivery?.kinds);
           const closes = ofKinds(allCloses ?? [], config.delivery?.kinds);
-          return { ...rest, ...(work.length ? { work } : {}), ...(closes.length ? { closes } : {}), files: rest.files.filter((f) => watches(config.paths, f.path)) };
+          // Landing is the release: one named after the branch, cut when the commit landed. It is never kept, so a changed rule reads anew.
+          const release = landing ? (work.length && rest.at ? { tag: branch, at: rest.at } : undefined) : rest.release;
+          const { release: _kept, ...plain } = rest;
+          return { ...plain, ...(release ? { release } : {}), ...(work.length ? { work } : {}), ...(closes.length ? { closes } : {}), files: rest.files.filter((f) => watches(config.paths, f.path)) };
         }),
       );
       const commits = bounded.commits;
@@ -207,10 +233,10 @@ export const gitConnector: Connector<GitConfig> = {
       const checked: CheckedCommit[] = [];
       for (const c of config.check ?? []) {
         const at = c.lastIndexOf('@');
-        if (c.slice(0, at) === repository) checked.push(await checkCommit(reader, repository, branch, c.slice(at + 1), ctx.now(), releases, fromOf, evidence));
+        if (c.slice(0, at) === repository) checked.push(await checkCommit(reader, repository, branch, c.slice(at + 1), ctx.now(), landing, releases, fromOf, evidence));
       }
       const head = commits[commits.length - 1]?.sha;
-      log.info('git history read', { forge: config.forge, repository: repo, branch, commits: commits.length, read, naming: named, checked: checked.length, releases: releases.length, shipped: shipped.size, carried: carriedNew, dropped: bounded.dropped, diffsCut: bounded.cut });
+      log.info('git history read', { forge: config.forge, repository: repo, branch, commits: commits.length, read, naming: named, checked: checked.length, releases: releases.length, landing, shipped: shipped.size, carried: carriedNew, dropped: bounded.dropped, diffsCut: bounded.cut });
       if (head === undefined) continue;
       yield { source: 'git', observed: ctx.now().toISOString(), partial: true, entities: [], relations: [], changes: [{ repository, branch, head, commits, ...(checked.length ? { checked } : {}) }] };
     }
