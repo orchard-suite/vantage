@@ -138,6 +138,10 @@ export async function main(argv: string[]): Promise<number> {
     case 'restore': {
       const out = await migrateHub(ctx, config, log);
       const r = await recordRestore(ctx.db, loaded!, out.applied, log);
+      // A dump carries no planner statistics; without them the first reads after a restore plan blind until autovacuum gets round to it.
+      const analyzed = Date.now();
+      await ctx.db.exec('analyze');
+      log.info('restore.analyzed', { seconds: (Date.now() - analyzed) / 1000 });
       process.stdout.write(`restore ${r.id}: ${r.tables} tables, ${r.rows} rows from ${r.source}, ${r.matched ? 'every table matched the dump' : `${r.mismatches.length} tables did not match: ${r.mismatches.map((m) => `${m.table} ${m.database} of ${m.dump}`).join(', ')}`}\n`);
       await ctx.render.close();
       await ctx.db.close();

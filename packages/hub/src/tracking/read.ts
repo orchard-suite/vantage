@@ -14,7 +14,7 @@ import { findItem, reachOf, visibleWhere, type Found, type Reach } from './acces
 import { linkText } from './links.ts';
 import { isWorked, readProof, type Proof } from './worked.ts';
 import type { EventData, ItemState, LabelValue, LinkRel } from './state.ts';
-import { spanFrom, spanOf, spanSql, type Span } from './dates.ts';
+import { proofAtSql, spanFrom, spanOf, spanSql, type Span } from './dates.ts';
 import { horizonOf, orderSql } from './rank.ts';
 import { isMilestone, rollupOf, type Rollup } from './milestone.ts';
 import { clockOf, dayOf } from '../day.ts';
@@ -276,7 +276,7 @@ export async function find(ctx: AppContext, p: Principal, q: FindQuery, r?: Reac
   const rows = await ctx.dbRead.query<{ key: string; title: string; state: string; class: ItemState['class']; holders: string[]; owner_kind: 'user' | 'team' | null; owner_id: string | null; claim_user: string | null; claim_agent: string | null; claim_until: Date | null; labels: Record<string, LabelValue>; updated_at: Date; proof_at: Date | null; attested: string | null; span: Span | null; root: string | null; workspace: string }>(
     `select i.key, i.title, i.state, i.class, i.holders, (select w.slug from workspaces w where w.id = i.workspace_id) as workspace, i.owner_kind, i.owner_id, i.labels, i.updated_at, to_char(i.attested, 'YYYY-MM-DD') as attested, coalesce(k.definition ->> 'root', k.definition ->> 'base') as root,
             case when i.claim_until > now() then i.claim_user end as claim_user, case when i.claim_until > now() then i.claim_agent end as claim_agent, i.claim_until,
-            (select max(c.state_since) from items c where c.parent_id = i.id or c.id in (select l.target from item_links l where l.item_id = i.id and l.rel = 'proof') or c.id in (select l.item_id from item_links l where l.target = i.id and l.rel = 'toward')) as proof_at,
+            ${proofAtSql('i.id', true)} as proof_at,
             ${spanSql('i.id')} as span
        ${from} order by ${order} limit ${limit} offset ${Math.max(0, q.offset ?? 0)}`,
     params,

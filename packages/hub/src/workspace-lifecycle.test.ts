@@ -88,6 +88,9 @@ describe('archived workspaces (VAN-3077)', () => {
     // Nothing in it moved: the rows are all still there.
     const kept = await t.ctx.db.query<{ docs: number; items: number; grants: number }>('select (select count(*)::int from documents where workspace_id = $1) as docs, (select count(*)::int from items where workspace_id = $1) as items, (select count(*)::int from grants where workspace_id = $1) as grants', [ws.id]);
     expect(kept[0]).toEqual({ docs: 2, items: 1, grants: 2 });
+    // Its items are out of the search index, so no search reads past them.
+    const indexed = async (): Promise<number> => (await t.ctx.db.query<{ n: number }>('select count(*)::int as n from items where workspace_id = $1 and search is not null', [ws.id]))[0]!.n;
+    expect(await indexed()).toBe(0);
 
     const console = await t.app.request('/admin', { headers: admin.headers });
     const html = await console.text();
@@ -100,6 +103,7 @@ describe('archived workspaces (VAN-3077)', () => {
     expect((await t.json(`/api/v1/admin/workspaces/${ws.slug}/restore`, { method: 'POST', headers: owner.headers })).status).toBe(403);
     const restored = await t.json(`/api/v1/admin/workspaces/${ws.slug}/restore`, { method: 'POST', headers: admin.headers });
     expect(restored.body['status']).toBe('active');
+    expect(await indexed()).toBe(1);
     expect(await reach(s)).toEqual(before);
   });
 

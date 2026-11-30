@@ -87,7 +87,7 @@ export async function readProof(db: Db, item: Pick<ItemState, 'id' | 'links'>): 
   // Its parts, the items it names as proof, and the items that link toward it, as a milestone's are.
   // A part not started whose own commits have landed is under way: a parent reads the work on its parts.
   const rows = await db.query<{ key: string; class: ItemState['class']; state_since: Date; landed: Date | null }>(
-    "select i.key, i.class, i.state_since, (select max(substring(l.target from '@([^@]+)$'))::timestamptz from item_links l where l.item_id = i.id and l.rel = 'proof' and l.target like 'commit:%') as landed from items i where i.parent_id = $1 or i.id = any($2::text[]) or i.id in (select item_id from item_links where rel = 'toward' and target = $1) order by i.key",
+    "select i.key, i.class, i.state_since, (select max(substring(l.target from '@([^@]+)$'))::timestamptz from item_links l where l.item_id = i.id and l.rel = 'proof' and l.target like 'commit:%') as landed from items i where i.id in (select id from items where parent_id = $1 union select unnest($2::text[]) union select item_id from item_links where rel = 'toward' and target = $1) order by i.key",
     [item.id, itemIds],
   );
   const items: { key: string; class: ItemState['class']; since: string }[] = rows.map((r) => (r.class === 'not-started' && r.landed ? { key: r.key, class: 'in-progress', since: iso(r.landed) } : { key: r.key, class: r.class, since: iso(r.state_since) }));

@@ -194,13 +194,17 @@ describe('queries in the text space', () => {
     expect(r).toContain('2 items matched; 2 changed, 0 unchanged, 0 refused');
   });
 
-  test('vantage_find over a kind past a page says which items it looked through and the call for the rest', async () => {
+  test('vantage_find over a kind looks first where the search index finds the words; a pattern pages through the kind and says the call for the rest', async () => {
     const { t, me, hub } = await seeded();
     for (let i = 0; i < 60; i++) await t.json('/api/v1/items', { method: 'PUT', headers: { ...me.headers, 'idempotency-key': `f${i}` }, body: JSON.stringify({ kind: 'SW', title: `Filler ${i}` }) });
-    const first = await hub.call('vantage_find', { query: 'basket', in: 'SW' });
+    const words = await hub.call('vantage_find', { query: 'basket', in: 'SW' });
+    expect(words).toContain('SW-2:');
+    expect(words).toContain('SW-3:');
+    expect(words).not.toContain('more items not looked through');
+    const first = await hub.call('vantage_find', { query: 'bas+ket', regex: true, in: 'SW' });
     expect(first).toContain("items 1-60 of 63 in SW's order");
     expect(first).toContain('3 more items not looked through. more: vantage_find in: SW#page-2');
-    const second = await hub.call('vantage_find', { query: 'basket', in: 'SW#page-2' });
+    const second = await hub.call('vantage_find', { query: 'bas+ket', regex: true, in: 'SW#page-2' });
     expect(second).toContain("items 61-63 of 63 in SW's order");
     expect(second).toContain('SW-2:');
   });

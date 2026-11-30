@@ -49,3 +49,18 @@ export function spanFrom(raw: Span | null): Span | undefined {
 export function spanText(s: Span): string {
   return `${s.start ?? 'no start'} to ${s.end ?? 'no end'}, from ${s.parts} part${s.parts === 1 ? '' : 's'}`;
 }
+
+/**
+ * The latest state change among an item's parts and the items it names as
+ * proof, and with `toward` the items that count toward it. Each is found by
+ * its own index; an OR across them reads every item in the hub for every
+ * row, which a page of a hundred rows pays a hundred times.
+ */
+export function proofAtSql(idSql: string, toward: boolean): string {
+  const parts = [
+    `select c.state_since as s from items c where c.parent_id = ${idSql}`,
+    `select c.state_since from item_links l join items c on c.id = l.target where l.item_id = ${idSql} and l.rel = 'proof'`,
+    ...(toward ? [`select c.state_since from item_links l join items c on c.id = l.item_id where l.target = ${idSql} and l.rel = 'toward'`] : []),
+  ];
+  return `(select max(s) from (${parts.join(' union all ')}) parts)`;
+}

@@ -27,9 +27,11 @@ Climb, and stop as soon as you can act:
    documents and their pages, and personal workspaces are left out (name
    one, or `~`, in `in` to look there). When no line holds every word it
    answers how many lines in each thing hold some of them, and the call
-   that reads more; it never answers loose lines. In a kind it looks
-   through every item, sixty at a time in the kind's order (`SW#page-2`),
-   and says which it looked through and the call for the rest.
+   that reads more; it never answers loose lines. In a kind, words look
+   first among the items the search index finds them in, sixty at a time
+   (`SW#page-2`); a pattern, or words the index does not find, look
+   through every item in the kind's order. It says which it looked
+   through and the call for the rest.
 3. `vantage_read` answers one part, or several in one call.
 4. `vantage_patch` changes what is saved. `vantage_write` writes something
    new.

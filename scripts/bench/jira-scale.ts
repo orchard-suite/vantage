@@ -20,6 +20,10 @@
  *   docker run -d --rm --name vantage-scale -e POSTGRES_PASSWORD=pw -p 55440:5432 postgres:17
  *   bun scripts/bench/jira-scale.ts --server postgres://postgres:pw@localhost:55440/postgres \
  *     --container vantage-scale [--files-gb 50] [--runs 20] [--fraction 1] [--json out.json] [--keep-dump hub.sql.gz]
+ *
+ * With --from-dump hub.sql.gz in place of a load, it starts from a dump a
+ * full run kept, measures, drops the archived projects' work, and measures
+ * again, so a change is measured in minutes.
  */
 import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
@@ -30,9 +34,11 @@ import { Person } from './tracking/load.ts';
 import { Door } from './tracking/tasks.ts';
 import { MOVE, personOf, projects, type Plan } from './jira-scale/tickets.ts';
 import { loadProject, type LoadedProject, type Throughput } from './jira-scale/load.ts';
+import { benchIssuer, BENCH_AUDIENCE, mirrorSync, type MirrorThroughput } from './jira-scale/mirror.ts';
 import { folderBytes, reads, shell, type Timing } from './jira-scale/measure.ts';
 import { connectPostgres } from '../../packages/hub/src/db/postgres.ts';
 import { silentLogger } from '../../packages/hub/src/log.ts';
+import { dropTrackedWork } from '../../packages/hub/src/workspace-lifecycle.ts';
 
 const args = process.argv.slice(2);
 const opt = (name: string, fallback?: string): string => {
@@ -53,7 +59,10 @@ const log = (line: string): void => console.error(`${new Date().toISOString().sl
 const scratch = mkdtempSync(join(tmpdir(), 'vantage-scale-'));
 const blobs = join(scratch, 'blobs');
 mkdirSync(blobs);
-const hub = await startHub(opt('server'), { AUTH_MODE: 'proxy', LOG_LEVEL: 'warn', BLOB_DRIVER: 'fs', BLOB_PATH: blobs });
+/** A dump a full run kept: the hub starts from it, measures with its archived projects, drops their work, and measures again. */
+const FROM = args.includes('--from-dump') ? opt('from-dump') : undefined;
+const issuer = await benchIssuer(BENCH_AUDIENCE);
+const hub = await startHub(opt('server'), { AUTH_MODE: 'proxy', LOG_LEVEL: 'warn', BLOB_DRIVER: 'fs', BLOB_PATH: blobs, CONNECTOR_ISSUER: issuer.url, CONNECTOR_AUDIENCE: BENCH_AUDIENCE }, undefined, FROM ? { restore: FROM } : {});
 const db = connectPostgres(hub.databaseUrl, silentLogger, { max: 2 });
 const pool = new Uint8Array(randomBytes(64 * 1024 ** 2));
 
@@ -99,14 +108,34 @@ try {
     log(`${name}: ${c.items} items (${c.archivedItems} archived) measured`);
   };
 
-  const today = await load(TODAY, () => true);
-  const small = today[0]!;
-  await measure('today', { small });
-  const live = await load(PLAN, (p) => !p.archived);
-  const large = live[0]!;
-  await measure('live', { small, large });
-  await load(PLAN, (p) => p.archived);
-  await measure('archived', { small, large });
+  if (FROM) {
+    // The loaded hub again: its subjects are read back from it.
+    const subject = async (prefix: string): Promise<LoadedProject> => {
+      const rows = await db.query<{ key: string; title: string; ws: string }>('select i.key, i.title, w.slug as ws from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id where k.prefix = $1 order by i.number limit 200', [prefix]);
+      const project = projects(prefix.startsWith('TD') ? TODAY : PLAN).find((p) => p.key === prefix)!;
+      return { project, workspace: rows[0]!.ws, kind: prefix, keys: rows.map((r) => r.key), words: [...new Set(rows.slice(0, 50).flatMap((r) => r.title.toLowerCase().split(' ')))].slice(0, 20) };
+    };
+    const small = await subject('TD001');
+    const large = await subject('LV001');
+    await measure('archived', { small, large });
+    // The same hub with no archived work at all: what the archived projects cost a reader is the difference.
+    for (const w of await db.query<{ id: string }>('select id from workspaces where disabled_at is not null')) await db.transaction((tx) => dropTrackedWork(tx, w.id));
+    await measure('live', { small, large });
+  } else {
+    const today = await load(TODAY, () => true);
+    const small = today[0]!;
+    await measure('today', { small });
+    const live = await load(PLAN, (p) => !p.archived);
+    const large = live[0]!;
+    await measure('live', { small, large });
+    await load(PLAN, (p) => p.archived);
+    await measure('archived', { small, large });
+  }
+
+  // A live mirror syncing into the full hub: a project of 5,000 tickets through the connector door, then 500 of them changed.
+  const SYNC: Plan = { ...PLAN, seed: 13, live: { projects: 1, tickets: 5_000 }, archived: { projects: 0, tickets: 0 }, names: { live: 'MS', archived: 'MA', title: 'Mirror sync' } };
+  const sync: MirrorThroughput = await mirrorSync(hub.url, lead, db, issuer, SYNC, projects(SYNC)[0]!, pool, 500);
+  log(`mirror sync: ${sync.tickets} tickets in ${sync.ticketSeconds.toFixed(1)} s over ${sync.pushes} pushes; ${sync.files} files, ${(sync.fileBytes / 1024 ** 3).toFixed(2)} GB in ${sync.fileSeconds.toFixed(1)} s; ${sync.changed} changed in ${sync.changeSeconds.toFixed(1)} s`);
 
   // Where the bytes are: the database, by table, and the file store.
   const [size] = await db.query<{ bytes: string }>('select pg_database_size(current_database()) as bytes');
@@ -129,6 +158,7 @@ try {
   const result = {
     plan: PLAN,
     steps,
+    mirror: sync,
     throughput,
     storage: { databaseBytes: Number(size!.bytes), tables: tables.map((t) => ({ name: t.name, bytes: Number(t.bytes), rows: Number(t.rows) })), itemFiles: { count: files!.n, bytes: Number(files!.bytes) }, fileStore: store },
     backup: { dumpBytes: statSync(dump).size, dumpSeconds, restoreSeconds },
@@ -149,6 +179,7 @@ try {
 } finally {
   await db.close();
   await hub.stop();
+  issuer.stop();
   rmSync(scratch, { recursive: true, force: true });
 }
 process.exit(failed ? 1 : 0);

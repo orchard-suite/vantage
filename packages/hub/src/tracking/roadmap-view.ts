@@ -22,7 +22,7 @@ import { itemWhere, type FindQuery } from './where.ts';
 import { compileQuery } from './query-compile.ts';
 import { ownerLabels } from './owner.ts';
 import { dueOf } from './due.ts';
-import { spanFrom, spanSql, type Span } from './dates.ts';
+import { proofAtSql, spanFrom, spanSql, type Span } from './dates.ts';
 import { horizonOf, orderSql } from './rank.ts';
 import type { LabelValue } from './state.ts';
 
@@ -121,7 +121,7 @@ async function drawn(ctx: AppContext, p: Principal, reach: ReachOf, kinds: reado
             (select w.slug from workspaces w where w.id = i.workspace_id) as workspace,
             case when i.claim_until > now() then i.claim_agent end as claim_agent,
             greatest(
-              (select max(c.state_since) from items c where c.parent_id = i.id or c.id in (select l.target from item_links l where l.item_id = i.id and l.rel = 'proof')),
+              ${proofAtSql('i.id', false)},
               (select max(substring(l.target from '@([^@]+)$'))::timestamptz from item_links l where l.item_id = i.id and l.rel = 'proof' and l.target like 'commit:%'),
               (select max(substring(l.target from '@([^@]+)@[0-9a-f]+$'))::timestamptz from item_links l where l.item_id = i.id and l.rel = 'proof' and l.target like 'release:%')
             ) as proof_at,

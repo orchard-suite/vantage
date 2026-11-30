@@ -169,6 +169,8 @@ export const blankUrl = (text: string, link: string | undefined): string => (lin
 
 /** How many items one find looks through in a kind. */
 export const FIND_PAGE = 60;
+/** Cards drawn at once for a find; each reads a few rows. */
+const CARD_LANES = 6;
 
 /**
  * The things a find looks through in a kind: every item the caller may see,
@@ -180,18 +182,22 @@ export async function itemHays(ctx: AppContext, p: Principal, prefix: string, qu
   const m = part === undefined ? undefined : /^page-(\d{1,5})$/.exec(part);
   if (part !== undefined && !m) throw badRequest(`a find in a kind takes a page as its part, ${prefix}#page-2; to narrow by state or label, query it: vantage_outline "?kind: ${prefix} state: doing ${regex ? '' : query}"`);
   const page = Math.max(1, Number(m?.[1] ?? 1));
-  const rows = await findItems(ctx, p, { kinds: [prefix], limit: FIND_PAGE, offset: (page - 1) * FIND_PAGE });
+  const at = { kinds: [prefix], limit: FIND_PAGE, offset: (page - 1) * FIND_PAGE };
+  // Words look first among the items the search index says hold them, so a large kind is not read a page at a time; a pattern, or words the index does not find, read the kind in its order.
+  const indexed = regex ? undefined : await findItems(ctx, p, { ...at, q: query });
+  const byIndex = indexed !== undefined && indexed.total > 0;
+  const rows = byIndex ? indexed : await findItems(ctx, p, at);
   const hays = [];
-  for (const r of rows.rows) {
-    const t = await itemThing(ctx, p, r.key);
-    hays.push({ address: t.address, text: blankUrl(t.text, t.link), first: 1, ...(t.link ? { link: t.link } : {}) });
+  for (let i = 0; i < rows.rows.length; i += CARD_LANES) {
+    const cards = await Promise.all(rows.rows.slice(i, i + CARD_LANES).map((r) => itemThing(ctx, p, r.key)));
+    for (const t of cards) hays.push({ address: t.address, text: blankUrl(t.text, t.link), first: 1, ...(t.link ? { link: t.link } : {}) });
   }
   if (rows.total <= FIND_PAGE && page === 1) return { hays };
   const from = (page - 1) * FIND_PAGE + 1;
   const to = from + rows.rows.length - 1;
   const left = Math.max(0, rows.total - to);
-  const words = regex ? '' : ` or by the search index: vantage_outline "?kind: ${prefix} ${query}"`;
-  return { hays, picked: `items ${from}-${to} of ${rows.total} in ${prefix}'s order`, ...(left ? { rest: `${left} more items not looked through. more: vantage_find in: ${prefix}#page-${page + 1}${words}` } : {}) };
+  const which = byIndex ? `items ${from}-${to} of the ${rows.total} in ${prefix} the search index finds those words in` : `items ${from}-${to} of ${rows.total} in ${prefix}'s order`;
+  return { hays, picked: which, ...(left ? { rest: `${left} more items not looked through. more: vantage_find in: ${prefix}#page-${page + 1}` } : {}) };
 }
 
 export interface ItemChange {
