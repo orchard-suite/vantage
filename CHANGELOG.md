@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.58.1](https://github.com/orchard-suite/vantage/compare/v4.58.0...v4.58.1) (2026-11-30)
+
+### Bug Fixes
+
+* **vantage:** make inbox pane controls work ([e0ca7b5](https://github.com/orchard-suite/vantage/commit/e0ca7b5237b42540ae28cf4d382105fe5f5b288d))
+
 ## [4.58.0](https://github.com/orchard-suite/vantage/compare/v4.57.1...v4.58.0) (2026-11-30)
 
 ### Features
