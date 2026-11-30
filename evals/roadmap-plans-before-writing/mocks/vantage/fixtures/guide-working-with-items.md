@@ -12,12 +12,17 @@
   `due soon`. The card has `due: 2026-11-30, overdue`; set the date in
   `labels.due`. The Work tab marks overdue cards and rows and filters by
   Overdue and Due soon.
-- The hub works out three facts and never stores them (VAN-3071):
+- The hub works out four facts and never stores them (VAN-3071):
   `SW#backlog` (in a state not started that an approval leads to, such
   as `ready`, with no horizon and no milestone), `SW#stale` (open with
   no event for the kind's `stale_days`, for a kind that sets them), and
   `SW#blocked` (open, with a waits-on link to an item not done or
-  parked, or a ticket not closed). The outline counts each. The query
+  parked, or a ticket not closed), and `SW#unreported` (under way in a
+  state proof alone never moves on, nobody holds or claims it, and a
+  release carries every commit that names it: the work shipped, but
+  nobody reported it done, so no release will ever move it). Letting go
+  of such an item, or finishing a run on it, answers with the call that
+  reports it done. The outline counts each. The query
   names each as `is: blocked` (and `-is: stale`), `find` takes `fact`
   (`GET /items?fact=blocked`, and the roadmap's `fact=`), and the Work
   tab has a chip for each. Nobody sets them; move, label, or link

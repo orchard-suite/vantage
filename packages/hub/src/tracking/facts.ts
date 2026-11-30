@@ -9,11 +9,16 @@
  * - stale: open, with no event for the kind's `stale_days`.
  * - blocked: open, with a waits-on link to an item that is not done or
  *   parked, or to a ticket in another tracker that is not closed.
+ * - unreported: under way in a state proof alone never moves on, nobody
+ *   holds it or claims it, and a release carries every commit that names
+ *   it. Its work shipped, but nobody reported it done, so no release will
+ *   ever move it (VAN-3057).
  */
+import type { Db } from '../db/db.ts';
 import type { KindDef } from './kinds.ts';
 import { TICKET_NOT_CLOSED } from './tickets.ts';
 
-export const FACTS = ['backlog', 'stale', 'blocked'] as const;
+export const FACTS = ['backlog', 'stale', 'blocked', 'unreported'] as const;
 export type Fact = (typeof FACTS)[number];
 
 /** Whether a word names a fact. */
@@ -24,10 +29,22 @@ export function backlogStates(def: Pick<KindDef, 'states' | 'moves'>): string[] 
   return def.states.filter((s) => s.class === 'not-started' && def.moves.some((m) => m.to === s.id && m.approval)).map((s) => s.id);
 }
 
-/** The facts a kind's items can have: backlog when an approval leads to a state not started, stale when the kind sets its days, and blocked always. */
+/** Whether proof moves any of a kind's items, so a release could ship one reported done. */
+const provedBy = (def: Pick<KindDef, 'moves'>): boolean => def.moves.some((m) => (m.who ?? []).includes('proof'));
+
+/** The facts a kind's items can have: backlog when an approval leads to a state not started, stale when the kind sets its days, unreported when proof moves it, and blocked always. */
 export function factsOf(def: Pick<KindDef, 'states' | 'moves' | 'staleDays'>): Fact[] {
-  return FACTS.filter((f) => (f === 'backlog' ? backlogStates(def).length > 0 : f === 'stale' ? def.staleDays !== undefined : true));
+  return FACTS.filter((f) => (f === 'backlog' ? backlogStates(def).length > 0 : f === 'stale' ? def.staleDays !== undefined : f === 'unreported' ? provedBy(def) : true));
 }
+
+/** Whether the item's state waits only on proof: it has moves out, and every one is a proof move. */
+const WAITS_ON_PROOF = "(exists (select 1 from jsonb_array_elements(k.definition -> 'moves') mo where mo ->> 'from' = i.state) and not exists (select 1 from jsonb_array_elements(k.definition -> 'moves') mo where mo ->> 'from' = i.state and not coalesce(mo -> 'who' ? 'proof', false)))";
+
+/** A commit proof link with no release proof link for the same repository and commit. */
+const UNRELEASED = `exists (select 1 from item_links c where c.item_id = i.id and c.rel = 'proof' and c.target like 'commit:%' and not exists (select 1 from item_links r where r.item_id = i.id and r.rel = 'proof' and r.target like ('release:' || (regexp_match(c.target, '^commit:(.+)@[0-9a-f]+@[^@]+$'))[1] || '@%@' || (regexp_match(c.target, '@([0-9a-f]+)@[^@]+$'))[1])))`;
+
+/** Shipped work nobody reported done: under way, nobody at it, and a release carries every commit that names it. */
+const UNREPORTED = `(i.class = 'in-progress' and not ${WAITS_ON_PROOF} and i.holders = '[]'::jsonb and not (i.claim_until is not null and i.claim_until > now()) and exists (select 1 from item_links c where c.item_id = i.id and c.rel = 'proof' and c.target like 'commit:%') and not ${UNRELEASED})`;
 
 const OPEN = "i.class not in ('done', 'parked')";
 
@@ -40,11 +57,13 @@ export function factWhere(fact: Fact): string {
       return `(${OPEN} and k.definition ? 'staleDays' and i.updated_at < now() - make_interval(days => (k.definition ->> 'staleDays')::int))`;
     case 'blocked':
       return `(${OPEN} and exists (select 1 from item_links l where l.item_id = i.id and l.rel = 'waits-on' and ((l.target like 'ticket:%' and ${TICKET_NOT_CLOSED}) or exists (select 1 from items w where w.id = l.target and w.class not in ('done', 'parked')))))`;
+    case 'unreported':
+      return UNREPORTED;
   }
 }
 
 /** A fact as a person says it. */
-export const FACT_TEXT: Readonly<Record<Fact, string>> = { backlog: 'Backlog', stale: 'Stale', blocked: 'Blocked' };
+export const FACT_TEXT: Readonly<Record<Fact, string>> = { backlog: 'Backlog', stale: 'Stale', blocked: 'Blocked', unreported: 'Released, not reported' };
 
 /** What a fact means for a kind, in one line, for an outline or a refusal. */
 export function factMeaning(def: Pick<KindDef, 'states' | 'moves' | 'staleDays'>, fact: Fact): string {
@@ -55,5 +74,19 @@ export function factMeaning(def: Pick<KindDef, 'states' | 'moves' | 'staleDays'>
       return `open with no event for ${def.staleDays} days`;
     case 'blocked':
       return 'open and waiting on an item or a ticket that is not closed';
+    case 'unreported':
+      return 'under way, nobody holds it, and a release carries every commit that names it, but nobody reported it done';
   }
+}
+
+/** Whether one item has a fact now, read the way a list reads it. */
+export async function hasFact(db: Db, itemId: string, fact: Fact): Promise<boolean> {
+  const rows = await db.query<{ n: number }>(`select 1 as n from items i join item_kinds k on k.id = i.kind_id where i.id = $1 and ${factWhere(fact)}`, [itemId]);
+  return rows.length > 0;
+}
+
+/** What an agent that lets go of shipped work nobody reported done is told, with the call that reports it. */
+export async function unreportedHint(db: Db, itemId: string, key: string): Promise<string> {
+  if (!(await hasFact(db, itemId, 'unreported'))) return '';
+  return `; ${key} stays where it is: a release carries every commit that names it, but nobody reported it done, so no release will move it. If your part is done, report it: vantage_item {"actions":[{"item":"${key}","move":"<its report-done state>","note":"what shipped"}]} (its moves are on its card), or name it as Fixes ${key} in the commit that finishes it. If work is left, say what in a note`;
 }

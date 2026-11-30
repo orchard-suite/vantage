@@ -2040,12 +2040,17 @@ refused on it: note the question on the item instead.
   `due soon`. The card has `due: 2026-11-30, overdue`; set the date in
   `labels.due`. The Work tab marks overdue cards and rows and filters by
   Overdue and Due soon.
-- The hub works out three facts and never stores them (VAN-3071):
+- The hub works out four facts and never stores them (VAN-3071):
   `SW#backlog` (in a state not started that an approval leads to, such
   as `ready`, with no horizon and no milestone), `SW#stale` (open with
   no event for the kind's `stale_days`, for a kind that sets them), and
   `SW#blocked` (open, with a waits-on link to an item not done or
-  parked, or a ticket not closed). The outline counts each. The query
+  parked, or a ticket not closed), and `SW#unreported` (under way in a
+  state proof alone never moves on, nobody holds or claims it, and a
+  release carries every commit that names it: the work shipped, but
+  nobody reported it done, so no release will ever move it). Letting go
+  of such an item, or finishing a run on it, answers with the call that
+  reports it done. The outline counts each. The query
   names each as `is: blocked` (and `-is: stale`), `find` takes `fact`
   (`GET /items?fact=blocked`, and the roadmap's `fact=`), and the Work
   tab has a chip for each. Nobody sets them; move, label, or link
@@ -2173,7 +2178,7 @@ does not match. A comma names any of several: `state: doing,review`,
 | `under` | an item's key: the item and every item below it, at any depth, in any workspace you may read (VAN-5011) |
 | `link` | a relation (`waits-on`, `toward`, `decision`, `relates`, ...), with `=target` for one target: `link: waits-on=SW-12` |
 | `due` | `soon` or `overdue` |
-| `is` | a fact the hub works out (VAN-3071): `backlog`, `stale`, or `blocked` |
+| `is` | a fact the hub works out (VAN-3071): `backlog`, `stale`, `blocked`, or `unreported` |
 | `created`, `updated`, `moved` | a day, `>=`, `>`, `<`, or `<=` a day, `2026-11-01..2026-11-30`, or `-7d` for the last seven days |
 | `forecast` | the 85% forecast, as a date clause; `none` for open work with no forecast |
 | `saved` | a saved query, read in place |
@@ -2824,7 +2829,7 @@ A program is a scope in the tree. Start from one read, at
   program/<scope>#<part>`, which answers the part whole (up to 20 rows a
   list, with its total and the call that reads past it). The parts:
   `#outcome`, `#roadmap`, `#milestones`, `#critical-path`, `#waits`,
-  `#late`, `#asks`, `#risks`, `#requests`, `#proposals`, `#insights`,
+  `#late`, `#unreported`, `#asks`, `#risks`, `#requests`, `#proposals`, `#insights`,
   `#standard`, `#agents`, `#programs`, and `#since`. On a large program
   the card gives up rows, never a part.
 - **At any level.** A department or the organization is read the same

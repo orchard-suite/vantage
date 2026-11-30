@@ -62,7 +62,7 @@ export interface FindQuery {
   readonly q?: string;
   /** Only the items due soon, or only the items overdue, today in the hub's time zone. */
   readonly due?: DueFilter;
-  /** Only the items with a fact the hub works out (VAN-3071): backlog, stale, or blocked. */
+  /** Only the items with a fact the hub works out (VAN-3071): backlog, stale, blocked, or unreported. */
   readonly fact?: Fact;
   /** Only items after this key, as key order runs: by prefix, then number. */
   readonly after?: string;

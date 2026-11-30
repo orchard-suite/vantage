@@ -4,6 +4,7 @@
  * run. A second run is refused while the first claim lives, even when both
  * act for the same person; a call from the same run renews it.
  */
+import { unreportedHint } from './facts.ts';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { runOf, type Principal } from '../auth/principal.ts';
@@ -87,7 +88,7 @@ export async function finish(ctx: AppContext, p: Principal, ref: string, input: 
   const mine = !!f.item.claim && claimedBy(f.item.claim, p);
   // The claimant may finish what it took, even when its move already left the state the role was named on.
   if (!mine) requireWorker(f, members);
-  return commit({ ctx, p, key }, f.item.id, async (tx, before) => {
+  const out = await commit({ ctx, p, key }, f.item.id, async (tx, before) => {
     const s = before!;
     if (s.claim && live(s.claim) && !claimedBy(s.claim, p)) throw new HttpError(409, `${s.key} is claimed by ${await holderText(tx, p, s.claim)} until ${clockOf(s.claim.until)}; the run that holds it finishes it`);
     const events: { id: string; data: EventData }[] = [{ id: s.id, data: { type: 'ran', run: { summary: r.summary.trim(), proof: r.proof, ...(r.handoff?.trim() ? { handoff: r.handoff.trim() } : {}), ...(r.seconds !== undefined ? { seconds: r.seconds } : {}), ...(r.cost ? { cost: r.cost } : {}) } } }];
@@ -101,6 +102,7 @@ export async function finish(ctx: AppContext, p: Principal, ref: string, input: 
     if (s.holders.includes(p.userId) || s.claim?.userId === p.userId) events.push({ id: s.id, data: { type: 'released', userId: p.userId } });
     return { events, line: `${s.key} run recorded${moved}, and released`, key: s.key, named: (x) => namedBy(def, x, members) };
   });
+  return out.status === 'done' ? { ...out, line: `${out.line}${await unreportedHint(ctx.db, f.item.id, out.key)}` } : out;
 }
 
 /** Asks a person on the item: it moves to the state where its lifecycle waits for an answer, carrying the question. */
