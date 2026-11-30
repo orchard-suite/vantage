@@ -2266,13 +2266,21 @@ views: []
   part is done: the hub moves the item to the state its report-done move
   leads to (`reported`), as your finish call does. A commit never ships
   an item by itself.
-- A release ships what was reported done. The `git` connector reads the
-  tags that match its `releases` pattern (`v*` unless it says otherwise;
-  `false` reads none) and finds, for each commit that names an item, the
-  first release that carries it. The hub links that release as proof
-  (`release:<repository>@<tag>@<cut>@<sha>`, never named by hand). An
-  item reported done ships once releases carry every commit naming it,
-  placed on the day the last release was cut; an item still building
+- A release ships what was reported done. The `git` connector's
+  `releases` says how a repository releases: a glob of the tags that are
+  releases (`v*` unless it says otherwise), `false` for none, or
+  `landing`, for a repository whose release is landing on its branch (a
+  GitOps or docs repository that never cuts a tag). An entry in
+  `repositories` gives one repository its own rule:
+  `{"repository": "acme/deploy", "releases": "landing"}`; a plain
+  `"acme/shop"` takes the connector's. With tags, the connector finds,
+  for each commit that names an item, the first release that carries it;
+  with `landing`, each such commit is its own release, named after the
+  branch and cut when it landed. The hub links that release as proof
+  (`release:<repository>@<tag>@<cut>@<sha>`, with the branch as the tag
+  for `landing`, never named by hand). An item reported done ships once
+  releases carry every commit naming it, placed on the day the last
+  release was cut, or the last commit landed; an item still building
   stays building however many releases carry its commits. Its card says
   `2 commits landed, all released`.
 - A kind may draw its delivery path (VAN-3059): a lifecycle state names

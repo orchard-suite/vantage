@@ -115,6 +115,12 @@ format.
   request, links it to that item as proof; a closing word reports the
   item done. A key of a known kind that no item has shows as a warning on
   the connector's run: read the run, never guess the key.
+- `releases` says how the repositories release, so a release ships
+  what was reported done (VAN-3057): a tag glob (`v*` by default),
+  `false`, or `landing` when landing on the branch is the release (a
+  GitOps or docs repository with no tags). Give one repository its own
+  rule with an entry `{"repository": "acme/deploy", "releases":
+  "landing"}` in `repositories`; a plain string takes the connector's.
 - For delivery paths, an `orrery` connector with `deployments: {}` reads
   the catalog's `sw_deployment` records, and the git connector checks
   which deployments carry each commit (VAN-3059).
