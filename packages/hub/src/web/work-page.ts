@@ -155,6 +155,7 @@ export const WORK_SCRIPT = `
   for (const f of document.querySelectorAll('form.work-move')) f.addEventListener('submit', (e) => { e.preventDefault(); const note = f.querySelector('[name=note]')?.value; call(f, f.dataset.api, { to: f.dataset.to, ...(note ? { note } : {}) }); });
   for (const f of document.querySelectorAll('form.work-accept')) f.addEventListener('submit', (e) => { e.preventDefault(); const ids = [...f.querySelectorAll('[name=change]:checked')].map((x) => x.value); if (!ids.length) return; call(f, f.dataset.api, { accept: ids.length === Number(f.dataset.total) ? true : ids }); });
   for (const f of document.querySelectorAll('form.work-note')) f.addEventListener('submit', (e) => { e.preventDefault(); call(f, f.dataset.api, { text: f.querySelector('[name=text]').value }); });
+  for (const f of document.querySelectorAll('form.work-part')) f.addEventListener('submit', (e) => { e.preventDefault(); const part = f.querySelector('[name=part]').value.trim().toUpperCase(); call(f, '/api/v1/items/' + encodeURIComponent(part) + '/links', { rel: 'part-of', target: f.dataset.parent }); });
   for (const b of document.querySelectorAll('button[data-work]')) b.addEventListener('click', () => call(b, b.dataset.work, b.dataset.body ? JSON.parse(b.dataset.body) : { person: 'me' }));
 })();
 `;

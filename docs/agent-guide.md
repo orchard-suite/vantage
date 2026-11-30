@@ -2064,8 +2064,19 @@ refused on it: note the question on the item instead.
   Over HTTP it is `GET /items?list=mine`; people read the same at `/work`,
   with the notices the hub sent them.
 - `vantage_read SW-12` is the item's card, then its body. The card names
-  the moves open to you now. Its parts are read a page at a time:
-  `SW-12#notes`, `SW-12#history`, `SW-12#links`, `SW-12#files`.
+  the moves open to you now. It lists the item's place among the others
+  (VAN-5011): `parents`, the chain from the top down, each with its link;
+  `parts`, a page of the items it is the parent of, each with its state,
+  owner, forecast, workspace when it differs, and link, and which one sets
+  its date; and `links`, every relation both ways (waits on and blocks,
+  relates, duplicates and duplicated by, toward, came from and led to,
+  decisions, boxes, views, proof), each with its link. A thing you may not
+  see is counted, never named. Its parts are read a page at a time:
+  `SW-12#parts`, `SW-12#notes`, `SW-12#history`, `SW-12#links`, `SW-12#files`.
+- An item's page shows the same: its parent chain in the breadcrumb, a
+  Parts section with a bar of done of total, and a Links section. Its plan,
+  `/w/<workspace>/work/SW-12/plan`, is the roadmap (lanes, timeline, path)
+  over `under: SW-12`.
 - A new item is a `vantage_write` to the kind's prefix:
 
   ```markdown
@@ -2159,6 +2170,7 @@ does not match. A comma names any of several: `state: doing,review`,
 | `delegated`, `proof` | `yes` or `no`; proof is parts or a link named as proof |
 | `label` | `name=value`, `name=*` for any value, `name=` for none |
 | `parent` | an item's key, or `none` |
+| `under` | an item's key: the item and every item below it, at any depth, in any workspace you may read (VAN-5011) |
 | `link` | a relation (`waits-on`, `toward`, `decision`, `relates`, ...), with `=target` for one target: `link: waits-on=SW-12` |
 | `due` | `soon` or `overdue` |
 | `is` | a fact the hub works out (VAN-3071): `backlog`, `stale`, or `blocked` |

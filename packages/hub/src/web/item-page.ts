@@ -11,7 +11,6 @@
 import type { AccessibleWorkspace } from '../authz.ts';
 import type { BaseKind, KeyLinks } from '@vantage/model';
 import { escapeHtml } from './html.ts';
-import { ico } from './icons.ts';
 import { bodyHtml, keyedHtml } from './decisions-page.ts';
 import type { Card } from '../tracking/read.ts';
 import type { MoveOption } from '../tracking/gate.ts';
@@ -22,7 +21,8 @@ import { dueText } from '../tracking/due.ts';
 import { proposalSection } from './proposal-view.ts';
 import { standingSection, type Barred, type EvidenceRow } from './work-evidence.ts';
 import { dayText, whenText } from '../day.ts';
-import { tabHref } from './work-page.ts';
+import { itemCrumbs, linksSection, partsSection, planHref, setsDateHtml } from './item-tree.ts';
+import type { Related } from '../tracking/related.ts';
 
 export interface ItemPageModel {
   readonly card: Card;
@@ -30,7 +30,6 @@ export interface ItemPageModel {
   readonly moves: readonly MoveOption[];
   readonly notes: readonly string[];
   readonly history: readonly string[];
-  readonly links: readonly string[];
   readonly files: readonly { id: string; name: string; size: number }[];
   /** Whether the reader writes the workspace: notes and holds are theirs to make. */
   readonly author: boolean;
@@ -51,6 +50,8 @@ export interface ItemPageModel {
   readonly barred?: readonly Barred[];
   /** How its kind flows. */
   readonly flowUrl?: string | undefined;
+  /** The kinds its kind takes as parts; a person who writes it adds one of these. */
+  readonly partKinds: readonly string[];
 }
 
 const STANDS: Record<Card['class'], string> = { 'not-started': 'has not started', 'in-progress': 'is under way', done: 'is done', parked: 'is parked' };
@@ -79,11 +80,12 @@ function waitWarning(c: Card, keys: KeyLinks): string {
   return `<div class="item-wait" role="note"><b>Waits on ${list(blockers.map((w) => keyedHtml(w.key, keys)))}</b>${list(each)}. ${first}${blockers.length > 1 ? 'they do' : 'that does'}.</div>`;
 }
 
-/** When it should be done: the forecast's two dates, where they come from, and what they count from. */
-function whenSection(o: Outlook, keys: KeyLinks): string {
+/** When it should be done: the forecast's two dates, where they come from, and what they count from. A forecast from its parts links to them and names the one that sets the date. */
+function whenSection(o: Outlook, keys: KeyLinks, r: Related): string {
   const open = o.waits.filter((w) => w.class !== 'done');
   const after = open.length ? ` Counted from when ${list(open.map((w) => keyedHtml(w.key, keys)))} ${open.length > 1 ? 'finish' : 'finishes'}.` : '';
-  return `<section class="item-sec item-when" aria-labelledby="w-when"><h2 id="w-when">When it should be done</h2><div class="tiles"><div><small>Likely by</small><strong>${escapeHtml(dayText(o.p50))}</strong></div><div><small>Almost surely by</small><strong>${escapeHtml(dayText(o.p85))}</strong></div></div><p>${escapeHtml(o.basis)}${after}</p></section>`;
+  const basis = o.fromParts ? escapeHtml(o.basis).replace(/(\d+ open parts?)/, '<a href="#parts">$1</a>') + setsDateHtml(r) : escapeHtml(o.basis);
+  return `<section class="item-sec item-when" aria-labelledby="w-when"><h2 id="w-when">When it should be done</h2><div class="tiles"><div><small>Likely by</small><strong>${escapeHtml(dayText(o.p50))}</strong></div><div><small>Almost surely by</small><strong>${escapeHtml(dayText(o.p85))}</strong></div></div><p>${basis}${after}</p></section>`;
 }
 
 /** A label's name as a heading: its first letter up. */
@@ -93,11 +95,12 @@ const labelName = (name: string): string => name.charAt(0).toUpperCase() + name.
 export function itemBody(ws: AccessibleWorkspace | undefined, wsName: string, m: ItemPageModel): string {
   const c = m.card;
   const api = `/api/v1/items/${encodeURIComponent(c.key)}`;
-  const crumbs = ws
-    ? `<nav class="crumbs" aria-label="Breadcrumb"><a href="/w/${encodeURIComponent(ws.slug)}">${escapeHtml(wsName)}</a>${ico('right', 12)}<a href="${escapeHtml(tabHref(ws, c.kind))}">${escapeHtml(c.kind)} work</a>${ico('right', 12)}<span aria-current="page">${escapeHtml(c.key)}</span></nav>`
-    : '';
+  const crumbs = ws ? itemCrumbs(ws, wsName, c.kind, c.key, c.related) : '';
+  // Its own plan when it has parts, and its parent's, where it sits among its siblings.
+  const parent = c.related.chain[c.related.chain.length - 1];
+  const plan = `${ws && c.related.partsTotal ? `<a href="${escapeHtml(planHref(ws.slug, c.key))}">Open in plan</a>` : ''}${parent ? `<a href="${escapeHtml(planHref(parent.workspace, parent.key))}">Open ${escapeHtml(parent.key)}'s plan</a>` : ''}`;
   const flow = m.flowUrl ? `<a href="${escapeHtml(m.flowUrl)}">How ${escapeHtml(c.kindName)} flows</a>` : m.lifecycleUrl ? `<a href="${escapeHtml(m.lifecycleUrl)}">How ${escapeHtml(c.kindName)} moves</a>` : `<span>follows the hub's ${escapeHtml((m.shipped ?? 'work-item').replace('-', ' '))} lifecycle</span>`;
-  const head = `<header class="dec-head">${crumbs}<span class="ref">${escapeHtml(c.key)} · ${escapeHtml(c.kindName)}</span><h1>${escapeHtml(c.title)}</h1><div class="ws-meta">${flow}</div></header>`;
+  const head = `<header class="dec-head">${crumbs}<span class="ref">${escapeHtml(c.key)} · ${escapeHtml(c.kindName)}</span><h1>${escapeHtml(c.title)}</h1><div class="ws-meta">${flow}${plan}</div></header>`;
   const cell = (label: string, value: string): string => `<div><span class="caps">${label}</span><b>${value}</b></div>`;
   const meta = [
     cell('Asked by', escapeHtml(c.asker ?? 'Nobody')),
@@ -108,7 +111,6 @@ export function itemBody(ws: AccessibleWorkspace | undefined, wsName: string, m:
     ...(c.scope ? [cell('Scope', escapeHtml(c.scope))] : []),
     ...(c.due ? [cell('Due', `${escapeHtml(dueText(c.due))}${c.due.overdue ? ' <span class="pill bad">Overdue</span>' : ''}`)] : []),
     ...Object.entries(c.labels).filter(([k]) => !(c.due && k === 'due')).map(([k, v]) => cell(escapeHtml(labelName(k)), keyedHtml(String(v), m.keys))),
-    ...(c.parent ? [cell('Part of', keyedHtml(c.parent, m.keys))] : []),
     ...(c.span ? [cell('Span', escapeHtml(spanText(c.span)))] : []),
     ...(c.milestone ? [cell('Milestone', escapeHtml(rollupText(c.milestone)))] : []),
     ...(c.exposure ? [cell('Exposure', escapeHtml(c.exposure))] : []),
@@ -132,7 +134,8 @@ export function itemBody(ws: AccessibleWorkspace | undefined, wsName: string, m:
   const body = c.hasBody ? `<h2>About this work</h2><section class="work-body" aria-label="The work">${m.body.trim() ? bodyHtml(`${c.key}-b`, m.body, m.keys) : '<p class="none">No description yet.</p>'}</section>` : '';
   const proposal = c.proposal ? proposalSection(api, c.proposal, !!m.accepts) : '';
   const standing = m.evidence?.length || m.barred?.length ? standingSection(m.evidence ?? [], m.barred ?? []) : '<div class="work-live" data-runs></div>';
-  const when = c.outlook ? whenSection(c.outlook, m.keys) : '';
+  const when = c.outlook ? whenSection(c.outlook, m.keys, c.related) : '';
+  const tree = `${partsSection(c.key, c.related, m.author, m.partKinds)}${linksSection(c.related)}`;
   const details = `<section class="item-sec" aria-labelledby="w-details"><h2 id="w-details">Details</h2><div class="dec-meta">${meta.join('')}</div></section>`;
-  return `<div class="dec-page">${head}${statusCard(c)}${waitWarning(c, m.keys)}${actions}${standing}${when}<article class="dec-body">${proposal}${body}</article>${details}<article class="dec-body"><h2>Notes</h2>${noteForm}${notes}<h2>Links</h2>${lines(m.links, 'No links.')}<h2>Files</h2>${files}<h2>History</h2>${lines(m.history, 'Nothing yet.')}</article></div>`;
+  return `<div class="dec-page">${head}${statusCard(c)}${waitWarning(c, m.keys)}${actions}${standing}${when}<article class="dec-body">${proposal}${body}</article>${tree}${details}<article class="dec-body"><h2>Notes</h2>${noteForm}${notes}<h2>Files</h2>${files}<h2>History</h2>${lines(m.history, 'Nothing yet.')}</article></div>`;
 }

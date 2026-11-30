@@ -14,6 +14,7 @@ import { spanText } from '../tracking/dates.ts';
 import { dueText } from '../tracking/due.ts';
 import { rollupText } from '../tracking/milestone.ts';
 import { proposalSummary } from '../tracking/proposal.ts';
+import { relatedFields } from './item-related.ts';
 
 export interface ItemFields {
   readonly title: string | undefined;
@@ -40,6 +41,9 @@ const FIXED: Readonly<Record<string, string>> = {
   ref: "the owner's key is set when the owner puts the item",
   revision: 'a revision comes with the owner\'s put or with a move that pins one',
   counts: 'notes, files, links, and events are counted by the hub',
+  parents: "the parent chain follows parent; change this item's parent",
+  parts: 'a part names its parent: write parent on the part, or link it with vantage_item {"actions":[{"item":"<part>","link":{"rel":"part-of","target":"<key>"}}]}',
+  links: 'links change by action: vantage_item {"actions":[{"item":"<key>","link":{"rel":"waits-on","target":"VAN-12"}}]}, with remove: true to take one away; a link made to this item is changed on the item that makes it',
   moves: 'the moves open to you come from the lifecycle',
   due: "due is the hub's reading of the due label; change labels.due to move it",
   span: "a parent's span is worked out from its parts' start and end; set them on the parts",
@@ -67,6 +71,7 @@ export function itemText(c: Card, body: string, url?: string): string {
     ...(c.claim ? { claim: c.claim } : {}),
     ...(Object.keys(c.labels).length ? { labels: { ...c.labels } } : {}),
     ...(c.parent ? { parent: c.parent } : {}),
+    ...relatedFields(c.key, c.related),
     ...(c.ref ? { ref: c.ref } : {}),
     ...(c.revision ? { revision: c.revision } : {}),
     counts: `notes ${c.counts.notes}, files ${c.counts.files}, links ${c.counts.links}, events ${c.counts.events}`,
@@ -127,7 +132,7 @@ export function parseItemText(text: string): ItemFields {
 
 /** Refuses a write that changes a field only an action or the hub sets, naming the action. */
 /** The fixed fields the hub works out on each read rather than from the item's events: an older read carries older values of them, never a change. */
-export const COMPUTED: ReadonlySet<string> = new Set(['url', 'counts', 'moves', 'due', 'span', 'milestone', 'exposure', 'proposal', 'forecast', 'proof']);
+export const COMPUTED: ReadonlySet<string> = new Set(['url', 'counts', 'parents', 'parts', 'links', 'moves', 'due', 'span', 'milestone', 'exposure', 'proposal', 'forecast', 'proof']);
 
 /** Refuses a write that changes a field only an action or the hub changes; `skip` names fields not compared. */
 export function refuseFixed(before: ItemFields, after: ItemFields, key: string, skip: ReadonlySet<string> = new Set()): void {

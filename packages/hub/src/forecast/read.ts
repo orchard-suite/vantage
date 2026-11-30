@@ -55,6 +55,8 @@ export interface Outlook {
   readonly p50: string;
   readonly p85: string;
   readonly basis: string;
+  /** Whether it finishes with its last open part, rather than from measured flow. */
+  readonly fromParts: boolean;
   readonly waits: readonly Waited[];
 }
 
@@ -62,7 +64,7 @@ async function outlookOf(ctx: AppContext, p: Principal, f: ItemForecast, names: 
   const keys = f.waits.filter((k) => k !== HIDDEN);
   const rows = keys.length ? await ctx.dbRead.query<{ key: string; title: string; class: ItemState['class'] }>('select key, title, class from items where org_id = $1 and key = any($2::text[])', [p.orgId, keys]) : [];
   const byKey = new Map(rows.map((r) => [r.key, r]));
-  return { p50: f.p50, p85: f.p85, basis: basisSentence(f.basis, names), waits: f.waits.map((k) => byKey.get(k) ?? { key: k }) };
+  return { p50: f.p50, p85: f.p85, basis: basisSentence(f.basis, names), fromParts: f.basis.group === 'parts', waits: f.waits.map((k) => byKey.get(k) ?? { key: k }) };
 }
 
 /** What an item's card says of its forecast: a line for open work and for an open milestone, the range a milestone's rollup weighs, and an open item's outlook. */
