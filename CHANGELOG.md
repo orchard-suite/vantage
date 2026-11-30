@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.57.0](https://github.com/orchard-suite/vantage/compare/v4.56.1...v4.57.0) (2026-11-30)
+
+### Features
+
+* **vantage:** read agent runs and their hand-outs ([017d164](https://github.com/orchard-suite/vantage/commit/017d1641c2734da0b6dfde4d61422a2318058d41))
+
 ## [4.56.1](https://github.com/orchard-suite/vantage/compare/v4.56.0...v4.56.1) (2026-11-30)
 
 ### Bug Fixes
