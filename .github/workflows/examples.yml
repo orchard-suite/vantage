@@ -1,0 +1,43 @@
+name: Examples
+
+# Renders the examples of a release tag and attaches them to its release.
+# The release runs this beside the build: no deploy waits for it.
+on:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  examples:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      - run: bun run --filter @vantage/viewer build
+      - name: Render the examples
+        run: |
+          for f in examples/*/*.vantage.yaml; do
+            grep -q '^views:' "$f" || continue   # shared model files have no views
+            bun packages/cli/src/main.ts render "$f" --format html --out dist/examples
+          done
+      # GitHub's upload endpoint fails now and then; a release waits a little and tries again, never stops on one 5xx.
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in 1 2 3 4 5; do
+            gh release upload "${{ inputs.tag }}" dist/examples/*.html --clobber && exit 0
+            echo "upload attempt $attempt failed; trying again" >&2
+            sleep $((attempt * 10))
+          done
+          exit 1
