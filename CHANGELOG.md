@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.62.0](https://github.com/orchard-suite/vantage/compare/v4.61.0...v4.62.0) (2026-11-30)
+
+### Features
+
+* **vantage:** decide other systems' approvals ([91eabe1](https://github.com/orchard-suite/vantage/commit/91eabe19d78f0d58cd685d50ca04305426a6450c))
+
+### Bug Fixes
+
+* **vantage:** keep a passed eval run for retries ([92a2092](https://github.com/orchard-suite/vantage/commit/92a2092f789258cc70ce9e8b31b3ee6f8338ace8))
+
 ## [4.61.0](https://github.com/orchard-suite/vantage/compare/v4.60.0...v4.61.0) (2026-11-30)
 
 ### Features
