@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.39.0](https://github.com/orchard-suite/vantage/compare/v4.38.3...v4.39.0) (2026-11-30)
+
+### Features
+
+* **vantage:** merge rewrites, lease any thing ([4784a0f](https://github.com/orchard-suite/vantage/commit/4784a0f04a436b4fe0b96cf4e063e88ae0c30b87))
+* **vantage:** let a repository release by landing ([f320395](https://github.com/orchard-suite/vantage/commit/f3203953add93d8ee5efd2d3f7700a89bc4600cc))
+
+### Bug Fixes
+
+* **vantage:** keep the tool list inside its budget ([9f2df48](https://github.com/orchard-suite/vantage/commit/9f2df48d5b0df0ccaaa7fea34b881d5fd7502402))
+* **vantage:** name each catalog link by its id ([37f0138](https://github.com/orchard-suite/vantage/commit/37f0138c8115f83a956e49a157c45940759de333))
+* **vantage:** keep slide chromium off the keychain ([033d9d5](https://github.com/orchard-suite/vantage/commit/033d9d577173dc82d2c672b79af1f71449e59459))
+
 ## [4.38.3](https://github.com/orchard-suite/vantage/compare/v4.38.2...v4.38.3) (2026-11-29)
 
 ### Bug Fixes
