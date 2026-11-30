@@ -156,3 +156,20 @@ describe('the laptop bridge', () => {
     await t.ctx.db.close();
   });
 });
+
+describe('a laptop whose token names no agent', () => {
+  test('hears it once, on its first answer, with the command that fixes it', async () => {
+    const t = await testApp();
+    const me = await t.bearer('agent');
+    const { call } = await agentThroughBridge(t, { url: 'http://hub.test', token: me.token }, { asPerson: true });
+    expect(await call('vantage_outline', {})).toStartWith("This machine's hub token names no agent");
+    expect(await call('vantage_outline', {})).not.toContain('names no agent');
+  });
+
+  test('a laptop signed in as an agent never hears it', async () => {
+    const t = await testApp();
+    const me = await t.bearer('agent');
+    const { call } = await agentThroughBridge(t, { url: 'http://hub.test', token: me.token });
+    expect(await call('vantage_outline', {})).not.toContain('names no agent');
+  });
+});

@@ -72,6 +72,19 @@ export function createLocalDoor(opts: Pick<BridgeOptions, 'all' | 'onCall'> = {}
   return createFront(inProcess(tools), { name: 'vantage', version: BRIDGE_VERSION, instructions: agentInstructions({ laptop: false }), core: CORE, all: opts.all, onCall: opts.onCall });
 }
 
+/** What to tell the session when the hub says this machine's token acts as its person alone, with no agent. */
+async function agentlessNotice(link: HubLink, fetchHub: NonNullable<BridgeOptions['fetch']>, sent: Record<string, string>): Promise<string | undefined> {
+  try {
+    const res = await fetchHub(`${link.url}/api/v1/me`, { headers: { authorization: `Bearer ${link.token}`, ...sent } });
+    if (!res.ok) return undefined;
+    const me = (await res.json()) as { agent?: unknown; via?: string; token?: { kind?: string } };
+    if (me.agent || me.via !== 'token' || me.token?.kind !== 'personal') return undefined;
+    return `This machine's hub token names no agent, so this session's work is recorded as its person. Tell the person to run: vantage login ${link.url}`;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function createBridge(link: HubLink, opts: BridgeOptions = {}): Promise<Server> {
   const log = opts.log ?? ((line: string) => process.stderr.write(`${line}\n`));
   const connectHub = opts.connectHub ?? connectHttpHub;
@@ -81,16 +94,24 @@ export async function createBridge(link: HubLink, opts: BridgeOptions = {}): Pro
   const run = opts.run ?? sessionRun() ?? randomUUID();
   const sent = { [RUN_HEADER]: run };
   let hub: Client | undefined;
+  // Said once, on the session's first answer, when this machine's token names no agent (VAN-3074).
+  let unnamed: string | undefined;
 
   const hubClient = async (): Promise<Client> => {
     if (hub) return hub;
     hub = await connectHub(link, sent);
     log(`vantage: connected to hub ${link.url} as run ${run}`);
+    unnamed = await agentlessNotice(link, fetchHub, sent);
+    if (unnamed) log(`vantage: ${unnamed}`);
     return hub;
   };
   const callHub = async (name: string, args: Record<string, unknown>): Promise<CallToolResult> => {
     try {
-      return (await (await hubClient()).callTool({ name, arguments: args })) as CallToolResult;
+      const r = (await (await hubClient()).callTool({ name, arguments: args })) as CallToolResult;
+      if (!unnamed) return r;
+      const said = unnamed;
+      unnamed = undefined;
+      return { ...r, content: [{ type: 'text', text: said }, ...r.content] };
     } catch (err) {
       hub = undefined;
       const message = `the hub at ${link.url} did not answer ${name}: ${(err as Error).message}`;
