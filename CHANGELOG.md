@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.60.0](https://github.com/orchard-suite/vantage/compare/v4.59.0...v4.60.0) (2026-11-30)
+
+### Features
+
+* **vantage:** mirror a jira project into a workspace ([da32d79](https://github.com/orchard-suite/vantage/commit/da32d790d95935a48e3249a87c9adf8f93b23cd2))
+
 ## [4.59.0](https://github.com/orchard-suite/vantage/compare/v4.58.1...v4.59.0) (2026-11-30)
 
 ### Features
