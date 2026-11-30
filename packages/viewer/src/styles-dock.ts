@@ -99,7 +99,7 @@ export const DOCK_STYLES = `
 .v-doc-meta{display:none}
 .v-docbar{flex-direction:column;align-items:stretch;gap:0}
 .v-doc-title{font-size:11px;line-height:14px;font-weight:510;color:var(--muted)}
-.v-doc-ws{max-width:65%;font-size:11px;line-height:14px;color:var(--accent-ink)}
+.v-doc-ws{max-width:65%;font-size:11px;line-height:24px;color:var(--accent-ink)}
 .v-up{display:flex;align-items:center;gap:8px;margin:12px 56px 0 12px;min-height:40px;padding:0 10px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--sunken);color:var(--accent-ink);text-decoration:none;font-weight:590}
 .v-up-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;color:var(--ink)}
 .v-view-line{display:flex;align-items:center;gap:4px;min-width:0}
