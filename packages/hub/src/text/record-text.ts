@@ -68,7 +68,7 @@ function positionOf(value: unknown): Position | null {
   return r.data;
 }
 
-/** A record's text; with `url`, its page on the hub (VAN-0005), which a write ignores. */
+/** A record's text; with `url`, its page on the hub (VAN-0005), which a write ignores, as it ignores `accepted`. */
 export function recordText(d: Decision, url?: string): string {
   const header: Record<string, unknown> = {
     record: d.ref,
@@ -80,6 +80,8 @@ export function recordText(d: Decision, url?: string): string {
     ...(d.decidedOn ? { decided: d.decidedOn } : {}),
     updated: d.updatedOn,
     deciders: [...d.deciders],
+    // Kept by the hub from the write or ruling that made it accepted; a write ignores it.
+    ...(d.accepted ? { accepted: { by: d.accepted.by ?? 'a person no longer on the hub', ...(d.accepted.via ? { via: d.accepted.via } : {}), at: d.accepted.at } } : {}),
     ...(d.position ? { position: positionHeader(d.position) } : {}),
     ...(d.related.length ? { related: d.related.map((r) => r.ref) } : {}),
     ...(d.amends.length ? { amends: d.amends.map((r) => r.ref) } : {}),

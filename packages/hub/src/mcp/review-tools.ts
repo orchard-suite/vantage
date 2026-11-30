@@ -1,7 +1,8 @@
 /**
- * The review tools: who a comment may mention, where the caller was
- * mentioned, and reactions on boxes. Each call runs as the bearer's
- * principal with the same checks as the API.
+ * The review tools: comments on a document or a record (VAN-3022), who a
+ * comment may mention, where the caller was mentioned, reactions on boxes,
+ * and voice walkthroughs. Each call runs as the bearer's principal with the same checks as
+ * the API.
  */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
@@ -9,11 +10,20 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { requireWorkspace } from '../authz.ts';
 import { documentBySlug } from '../documents/repo.ts';
-import { HttpError } from '../http.ts';
+import { badRequest, HttpError } from '../http.ts';
+import { BUDGET } from '@vantage/mcp';
 import { guardFor } from './run.ts';
-import { documentReaders, listMentions } from '../mentions.ts';
+import { listComments, mentionTokens, resolveComment } from '../comments.ts';
+import { documentReaders, listMentions, postComment, recordMentionScope, renderMentions, subjectOf, userLabels, type MentionScope } from '../mentions.ts';
 import { addReaction, listReactions, reactionsText, ReactionKindSchema, removeReaction, type ReactionKind } from '../reactions.ts';
 import { clockOf } from '../day.ts';
+import { listRecordings } from '../recordings.ts';
+
+interface On {
+  readonly workspace?: string | undefined;
+  readonly document?: string | undefined;
+  readonly record?: string | undefined;
+}
 
 type ToolResult = { content: { type: 'text'; text: string }[]; isError?: boolean };
 
@@ -30,12 +40,71 @@ export function registerReviewTools(server: McpServer, ctx: AppContext, p: Princ
     return { workspace: ws, document: d };
   };
   const ref = { workspace: z.string().describe('Workspace slug'), document: z.string().describe('Document slug') };
+  // A comment lives on a document or on a record: name one.
+  const on = {
+    workspace: z.string().optional().describe('Workspace slug, with document'),
+    document: z.string().optional().describe('Document slug'),
+    record: z.string().optional().describe('A decision record by citation (SHOP-2001), in place of workspace and document'),
+  };
+  const place = async (a: On): Promise<MentionScope> => {
+    if (a.record !== undefined) {
+      if (a.workspace !== undefined || a.document !== undefined) throw badRequest('name a document (workspace and document) or a record, not both');
+      return recordMentionScope(ctx, p, a.record, 'viewer');
+    }
+    if (a.workspace === undefined || a.document === undefined) throw badRequest('name a document with workspace and document, or a record with record');
+    const s = await doc(a.workspace, a.document);
+    return { workspace: { id: s.workspace.id, slug: s.workspace.slug }, document: s.document };
+  };
+  const where = (a: On): Record<string, string> => (a.record !== undefined ? { record: a.record } : { workspace: a.workspace ?? '', document: a.document ?? '' });
+
+  server.registerTool(
+    'vantage_comments',
+    { description: 'Comments on a document or a decision record, oldest first, a page at a time; open ones by default. A reply names the comment it answers as reply-to.', inputSchema: { ...on, view: z.string().optional(), include_resolved: z.boolean().optional(), from: z.number().int().min(0).optional().describe('Skip this many; the answer names the next') } },
+    guarded<On & { view?: string | undefined; include_resolved?: boolean | undefined; from?: number | undefined }>('vantage_comments', async (args) => {
+      const s = await place(args);
+      const all = await listComments(ctx.db, subjectOf(s), { view: args.view, open: !args.include_resolved });
+      const from = args.from ?? 0;
+      const rows = all.slice(from, from + BUDGET.listRows);
+      const more = all.length - from - rows.length;
+      const labels = await userLabels(ctx.db, rows.flatMap((c) => mentionTokens(c.text)));
+      const mentions = (c: (typeof rows)[number]): string => {
+        const ids = mentionTokens(c.text);
+        return ids.length ? `  mentions=${ids.map((id) => `${labels.get(id) ?? id} <@${id}>`).join(',')}` : '';
+      };
+      const at = (c: (typeof rows)[number]): string => ('record' in s ? '' : `  view=${c.view_id ?? '-'} boxes=${c.targets.join(',') || '-'}`);
+      const lines = rows.map((c) => `${c.id}  ${c.resolved_at ? 'resolved' : 'open'}${c.reply_to ? `  reply-to=${c.reply_to}` : ''}${at(c)}  by ${c.author_user_id ?? '-'}${mentions(c)}\n  ${renderMentions(c.text, labels).replace(/\n/g, '\n  ')}`);
+      if (more > 0) lines.push(`${more} more comment${more === 1 ? '' : 's'}. more: vantage_comments ${JSON.stringify({ ...where(args), ...(args.view ? { view: args.view } : {}), ...(args.include_resolved ? { include_resolved: true } : {}), from: from + rows.length })}`);
+      return text(lines.join('\n') || 'no comments');
+    }),
+  );
+
+  server.registerTool(
+    'vantage_comment',
+    {
+      description:
+        'Add a comment to a document, a view, boxes in a view, or a decision record, or reply to one with reply_to. A comment on boxes names the view and the ids of the nodes or groups it is about; a comment on a record names the record and no view. To mention a person, write <@id> or <@email> in the text with an id from vantage_people; they are told by the hub. Only people who can read what the comment is on can be mentioned; any other mention refuses the comment.',
+      inputSchema: { ...on, text: z.string().describe('The comment; <@id> mentions a person'), view: z.string().optional(), targets: z.array(z.string()).optional().describe('Ids of the nodes or groups in the view the comment is about'), reply_to: z.string().optional().describe('The comment this answers; a reply sits where its thread does') },
+    },
+    guarded<On & { text: string; view?: string | undefined; targets?: string[] | undefined; reply_to?: string | undefined }>('vantage_comment', async (args) => {
+      const r = await postComment(ctx, actor, await place(args), { text: args.text, viewId: args.view, targets: args.targets, replyTo: args.reply_to });
+      return text(`comment ${r.comment.id} added${r.notified.length ? `; told ${r.notified.length} mentioned ${r.notified.length === 1 ? 'person' : 'people'}` : ''}`);
+    }),
+  );
+
+  server.registerTool(
+    'vantage_resolve_comment',
+    { description: 'Resolve a comment on a document or a record after addressing it.', inputSchema: { ...on, comment: z.string() } },
+    guarded<On & { comment: string }>('vantage_resolve_comment', async (args) => {
+      await resolveComment(ctx.db, ctx.log, actor, subjectOf(await place(args)), args.comment, true);
+      return text(`comment ${args.comment} resolved`);
+    }),
+  );
 
   server.registerTool(
     'vantage_people',
-    { description: 'People who can read a document, with the id to mention each in a comment as <@id>.', inputSchema: ref },
-    guarded<{ workspace: string; document: string }>('vantage_people', async (args) => {
-      const s = await doc(args.workspace, args.document);
+    { description: 'People who can read a document or a decision record, with the id to mention each in a comment as <@id>.', inputSchema: on },
+    guarded<On>('vantage_people', async (args) => {
+      const s = await place(args);
       const people = await documentReaders(ctx.db, p.orgId, s.workspace.id);
       return text(people.map((r) => `<@${r.id}>  ${r.label}${r.email ? `  ${r.email}` : ''}`).join('\n') || 'nobody');
     }),
@@ -43,10 +112,10 @@ export function registerReviewTools(server: McpServer, ctx: AppContext, p: Princ
 
   server.registerTool(
     'vantage_mentions',
-    { description: 'Comments that mention the person you act for, newest first, each with its document, view, boxes, and a link that opens it.', inputSchema: { limit: z.number().int().min(1).max(200).optional() } },
+    { description: 'Comments that mention the person you act for, newest first, each with its record, or its document, view, and boxes, and a link that opens it.', inputSchema: { limit: z.number().int().min(1).max(200).optional() } },
     guarded<{ limit?: number | undefined }>('vantage_mentions', async ({ limit }) => {
       const rows = await listMentions(ctx, p, limit ?? 20);
-      return text(rows.map((m) => `${m.commentId}  ${m.resolved ? 'resolved' : 'open'}  ${m.workspace}/${m.document} view=${m.view ?? '-'} boxes=${m.targets.join(',') || '-'}  by ${m.authorLabel ?? '-'}  ${clockOf(m.createdAt)}\n  ${m.text.replace(/\n/g, '\n  ')}\n  ${m.link}`).join('\n') || 'no mentions');
+      return text(rows.map((m) => `${m.commentId}  ${m.resolved ? 'resolved' : 'open'}  ${m.record ?? `${m.workspace}/${m.document} view=${m.view ?? '-'} boxes=${m.targets.join(',') || '-'}`}  by ${m.authorLabel ?? '-'}  ${clockOf(m.createdAt)}\n  ${m.text.replace(/\n/g, '\n  ')}\n  ${m.link}`).join('\n') || 'no mentions');
     }),
   );
 
@@ -75,6 +144,17 @@ export function registerReviewTools(server: McpServer, ctx: AppContext, p: Princ
       const r = await addReaction(ctx, actor, { workspace: s.workspace, document: s.document }, { view: args.view, box: args.box, kind: args.kind, ...(args.text !== undefined ? { text: args.text } : {}) });
       if (!r.added) return text(`you already had ${args.kind} on ${args.view}/${args.box}`);
       return text(`added ${args.kind} on ${args.view}/${args.box}${r.comment ? `; filed comment ${r.comment.id}` : ''}`);
+    }),
+  );
+
+  server.registerTool(
+    'vantage_recordings',
+    { description: 'Voice walkthroughs recorded over a document: per recording its view, length, steps, author, and whether it was made on an older version. Recording and playback happen in the hub viewer.', inputSchema: { ...ref, view: z.string().optional() } },
+    guarded<{ workspace: string; document: string; view?: string | undefined }>('vantage_recordings', async (args) => {
+      const { document: d } = await doc(args.workspace, args.document);
+      const rows = await listRecordings(ctx.db, d.id, { view: args.view });
+      const len = (ms: number): string => `${Math.floor(ms / 60_000)}:${String(Math.round((ms % 60_000) / 1000)).padStart(2, '0')}`;
+      return text(rows.map((r) => `${r.id}  view=${r.view_id}  ${len(r.duration_ms)}  ${r.timeline.length} steps  by ${r.author_user_id ?? '-'}  ${r.version_id === d.head_version_id ? 'current version' : `older version ${r.version_id}`}  ${clockOf(r.created_at)}`).join('\n') || 'no recordings');
     }),
   );
 }

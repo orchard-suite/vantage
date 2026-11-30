@@ -18,7 +18,10 @@ import { readerIdentity, homeDocuments, thumbnailArtifacts } from './home-data.t
 import type { FramePlace } from './frame.ts';
 import type { HomeUser, ShellResult } from './home.ts';
 import { listDecisions, listRegistries, present, recordUrl, requireDecision, searchDecisions } from '../decisions/read.ts';
-import { countDecisions, refOf } from '../decisions/repo.ts';
+import { countDecisions, refOf, revisionsOf } from '../decisions/repo.ts';
+import { itemsOfRecord } from '../decisions/items.ts';
+import { listComments, mentionTokens, onRecord } from '../comments.ts';
+import { COMMENT_SCRIPT } from './record-page.ts';
 import { STATUSES, type Registry } from '../decisions/types.ts';
 import { mayRule, ruleableIds } from '../decisions/rule.ts';
 import { decisionBody, RULE_SCRIPT, keysOf, recordMarkdown, type DecisionsTabModel } from './decisions-page.ts';
@@ -51,7 +54,7 @@ import { bundleResponse, fileResponse, headBundle, viewEntryResponse, viewKitRes
 import { createRateLimiter } from '../ratelimit.ts';
 import { HttpError, notFound, unauthorized } from '../http.ts';
 import { searchDocuments } from '../search.ts';
-import { listMentions } from '../mentions.ts';
+import { listMentions, userLabels } from '../mentions.ts';
 import { checkPasscode, resolveGuestLink } from '../guest.ts';
 import { cookieHeader, readCookie } from '../auth/session.ts';
 import { open, seal } from '../crypto.ts';
@@ -208,15 +211,23 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const [d] = await present(ctx, p, [row]);
     const ruling = await mayRule(ctx.dbRead, p, row);
     const links = await linksFor(ctx, p, keysOf(...recordMarkdown(d!)), row.registry_id);
+    const comments = await listComments(ctx.dbRead, onRecord(row.id));
+    const around = {
+      revisions: await revisionsOf(ctx.dbRead, row.id),
+      items: await itemsOfRecord(ctx, p, row.id),
+      comments,
+      labels: await userLabels(ctx.dbRead, comments.flatMap((x) => [x.author_user_id, ...mentionTokens(x.text)])),
+      api: `/api/v1/decisions/${encodeURIComponent(refOf(row))}/comments`,
+    };
     const workspaces = await memberWorkspaces(ctx.db, p);
     const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);
     const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
     const csrf = c.get('csrf');
     const user = await frameUser(p);
-    const body = decisionBody(d!, workspace, spaceName(workspace, p.userId), links, await decisionCitations(ctx, p, refOf(row)), ruling);
+    const body = decisionBody(d!, workspace, spaceName(workspace, p.userId), links, await decisionCitations(ctx, p, refOf(row)), ruling, around);
     // The Inbox's pane asks for the record alone.
     if (c.req.query('pane')) return c.html(`<div class="pane">${body}</div>`);
-    return c.html(appPage({ title: `${d!.ref} ${d!.title}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'workspace', slug: workspace.slug }, agents, body }, ruling ? RULE_SCRIPT : ''));
+    return c.html(appPage({ title: `${d!.ref} ${d!.title}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'workspace', slug: workspace.slug }, agents, body }, `${ruling ? RULE_SCRIPT : ''}${COMMENT_SCRIPT}`));
   });
 
   app.route('/admin', adminRoutes(ctx, frameUser, agents));

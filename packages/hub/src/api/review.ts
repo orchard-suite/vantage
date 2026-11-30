@@ -12,7 +12,7 @@ import type { OpenApiRegistry } from './openapi.ts';
 import { body, principal, scopedDocument, scopedDocumentById, who, type DocumentScope } from './common.ts';
 import type { Actor } from '../comments.ts';
 import { publicComment } from '../comments.ts';
-import { documentReaders, listMentions, type MentionScope } from '../mentions.ts';
+import { documentReaders, listMentions, type DocumentMentionScope } from '../mentions.ts';
 import { addReaction, listReactions, NewReactionSchema, ReactionKindSchema, removeReaction } from '../reactions.ts';
 import type { Principal } from '../auth/principal.ts';
 
@@ -23,7 +23,7 @@ export function reviewActor(p: Principal): Actor {
   return { orgId: p.orgId, userId: p.userId, who: who(p), surface: p.surface };
 }
 
-export function mentionScope(s: DocumentScope): MentionScope & { document: DocumentScope['document'] } {
+export function mentionScope(s: DocumentScope): DocumentMentionScope & { document: DocumentScope['document'] } {
   return { workspace: { id: s.workspace.id, slug: s.workspace.slug }, document: s.document };
 }
 

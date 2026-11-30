@@ -74,6 +74,9 @@ export async function present(ctx: AppContext, p: Principal, rows: readonly Plac
   const stubs = (ids: readonly string[]): DecisionStub[] => ids.map(stub).filter((x): x is DecisionStub => x !== null).sort((a, b) => a.ref.localeCompare(b.ref));
   const links = await linksOf(ctx.db, rows.map((x) => x.id));
   const aliases = await aliasesOf(ctx.db, rows.map((x) => x.id));
+  const accepters = new Map(
+    (await ctx.db.query<{ id: string; label: string }>('select id, coalesce(display_name, email, subject) as label from users where id = any($1::text[])', [[...new Set(rows.map((x) => x.accepted_by).filter((x): x is string => !!x))]])).map((u) => [u.id, u.label]),
+  );
   const docIds = [...new Set(links.map((l) => l.document_id))];
   const docs = new Map(
     (docIds.length ? await ctx.db.query<{ id: string; slug: string; name: string; workspace_id: string }>('select id, slug, name, workspace_id from documents where id = any($1::text[])', [docIds]) : []).map((d) => [d.id, d]),
@@ -120,6 +123,7 @@ export async function present(ctx: AppContext, p: Principal, rows: readonly Plac
       refinedBy: stubs(pointing.filter((o) => o.inherits.some((i) => i.line === row.id && i.stance === 'refines')).map((o) => o.id)),
       departedBy: stubs(pointing.filter((o) => o.inherits.some((i) => i.line === row.id && i.stance === 'departs')).map((o) => o.id)),
       governs,
+      accepted: row.accepted_at ? { by: row.accepted_by ? (accepters.get(row.accepted_by) ?? null) : null, via: row.accepted_via, at: row.accepted_at.toISOString() } : null,
     };
   });
 }

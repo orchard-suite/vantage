@@ -41,6 +41,10 @@ export interface DecisionRow {
   readonly superseded_by_id: string | null;
   readonly amends: string[];
   readonly inherits: Inherit[];
+  /** Who made the record accepted, the agent that wrote it for them, and when (VAN-3022); null while it is proposed or declined. */
+  readonly accepted_by: string | null;
+  readonly accepted_via: string | null;
+  readonly accepted_at: Date | null;
   readonly created_at: Date;
   readonly updated_at: Date;
 }
@@ -300,6 +304,23 @@ export async function setLinks(db: Db, orgId: string, decisionId: string, links:
   for (const l of links) {
     await db.query('insert into decision_links (decision_id, org_id, document_id, target_kind, target_id) values ($1, $2, $3, $4, $5) on conflict do nothing', [decisionId, orgId, l.document_id, l.target_kind, l.target_id]);
   }
+}
+
+/**
+ * Keeps who made a record accepted (VAN-3022), after a write and before its revision: the writer when
+ * this write moved it to Accepted from another status, nobody while it is proposed or declined. Any
+ * other write leaves the acceptance that stands.
+ */
+export async function stampAcceptance(db: Db, decisionId: string, by: { readonly userId: string; readonly via: string | null }): Promise<void> {
+  const before = (await maybe<{ status: string | null }>(db, "select snapshot->>'status' as status from decision_revisions where decision_id = $1 order by created_at desc, id desc limit 1", [decisionId]))?.status ?? null;
+  await db.query(
+    `update decisions set
+       accepted_by = case when status = 'accepted' and $2::text is distinct from 'accepted' then $3 when status in ('proposed', 'declined') then null else accepted_by end,
+       accepted_via = case when status = 'accepted' and $2::text is distinct from 'accepted' then $4 when status in ('proposed', 'declined') then null else accepted_via end,
+       accepted_at = case when status = 'accepted' and $2::text is distinct from 'accepted' then now() when status in ('proposed', 'declined') then null else accepted_at end
+     where id = $1`,
+    [decisionId, before, by.userId, by.via],
+  );
 }
 
 export async function addRevision(db: Db, r: { orgId: string; decisionId: string; snapshot: unknown; message: string; authorUserId: string | null; surface: string }): Promise<void> {

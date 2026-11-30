@@ -15,7 +15,7 @@ import { headVersion, type DocumentRow } from './documents/repo.ts';
 import { loadStored } from './documents/model.ts';
 import { fileText, storedArtifact } from './documents/derived.ts';
 import { DOC_CHANNEL_PREFIX } from './worker/artifacts.ts';
-import { postComment, userLabels, type MentionScope } from './mentions.ts';
+import { postComment, userLabels, type DocumentMentionScope } from './mentions.ts';
 import { badRequest } from './http.ts';
 
 export const REACTION_KINDS = ['up', 'wrong', 'question'] as const;
@@ -96,7 +96,7 @@ export interface Reacted {
 }
 
 /** Puts a reaction on a box; refuses a view or a box the head does not have. */
-export async function addReaction(ctx: AppContext, actor: Actor, scope: MentionScope & { document: DocumentRow }, input: NewReaction): Promise<Reacted> {
+export async function addReaction(ctx: AppContext, actor: Actor, scope: DocumentMentionScope & { document: DocumentRow }, input: NewReaction): Promise<Reacted> {
   if (input.text !== undefined && input.kind !== 'wrong') throw badRequest('only "looks wrong" takes a sentence');
   const head = await headBoxes(ctx, scope.document, [input.view]);
   if (head && !head.views.has(input.view)) throw badRequest(`view ${input.view} is not in this diagram`);

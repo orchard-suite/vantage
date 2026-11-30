@@ -4,7 +4,9 @@
  * email or by the name the hub shows for them, ignoring case. When no name
  * is a person, it waits on its registry's workspace owner, or on the org's
  * admins when the workspace has none. One of them accepts it or declines
- * it with a note, in one act; an agent never does.
+ * it with a note, in one act; an agent never does. Where the estate's rule
+ * for the record's kind of scope says separate (VAN-3022), nobody who
+ * wrote the proposal is among the people it waits on.
  */
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
@@ -16,8 +18,37 @@ import { placedByIds, refOf, type PlacedRow } from './repo.ts';
 import { present, recordUrl, requireDecision } from './read.ts';
 import { updateDecision } from './write.ts';
 import type { Decision } from './types.ts';
+import { rulingRule, standardSetting } from '../standards/setting.ts';
+import { listScopes } from '../scopes/repo.ts';
+import { scopeSetting } from '../scopes/setting.ts';
 
 type Ruled = Pick<PlacedRow, 'id' | 'deciders' | 'workspace_id'>;
+
+/** A proposed record's writers: whoever wrote a revision of it while it was proposed. */
+const WRITERS = `select decision_id, array_agg(distinct author_user_id) as ids from decision_revisions
+  where decision_id = any($1::text[]) and snapshot->>'status' = 'proposed' and author_user_id is not null group by decision_id`;
+
+/**
+ * For each record whose scope's rule keeps who rules apart from who wrote it, the people who wrote it,
+ * and the kind of scope that rule is for. A record's scope is its workspace's; one with none is the estate's.
+ */
+export async function writersKeptApart(db: Db, orgId: string, rows: readonly Ruled[]): Promise<Map<string, { kind: string; writers: Set<string> }>> {
+  const s = await standardSetting(db, orgId);
+  const out = new Map<string, { kind: string; writers: Set<string> }>();
+  if (!rows.length || !Object.values(s.rulings).some((r) => r.separate)) return out;
+  const kinds = new Map((await listScopes(db, orgId, (await scopeSetting(db, orgId)).source)).map((x) => [x.id, x.kind]));
+  const scopes = new Map((await db.query<{ id: string; scope: string | null }>('select id, scope from workspaces where id = any($1::text[])', [[...new Set(rows.map((r) => r.workspace_id))]])).map((w) => [w.id, w.scope]));
+  const apart = rows
+    .map((r) => {
+      const scope = scopes.get(r.workspace_id);
+      return { id: r.id, kind: (scope && kinds.get(scope)) || 'estate' };
+    })
+    .filter((r) => rulingRule(s, r.kind).separate);
+  if (!apart.length) return out;
+  const writers = new Map((await db.query<{ decision_id: string; ids: string[] }>(WRITERS, [apart.map((r) => r.id)])).map((w) => [w.decision_id, new Set(w.ids)]));
+  for (const r of apart) out.set(r.id, { kind: r.kind, writers: writers.get(r.id) ?? new Set() });
+  return out;
+}
 
 /** The people each record waits on, by record id. */
 export async function rulersOf(db: Db, orgId: string, rows: readonly Ruled[]): Promise<Map<string, string[]>> {
@@ -32,18 +63,21 @@ export async function rulersOf(db: Db, orgId: string, rows: readonly Ruled[]): P
   const owners = new Map(
     (await db.query<{ id: string; owner_user_id: string | null }>('select id, owner_user_id from workspaces where id = any($1::text[])', [[...new Set(rows.map((r) => r.workspace_id))]])).map((w) => [w.id, w.owner_user_id]),
   );
+  const apart = await writersKeptApart(db, orgId, rows);
   let admins: string[] | undefined;
   const out = new Map<string, string[]>();
   for (const r of rows) {
+    const writers = apart.get(r.id)?.writers;
+    const may = (id: string): boolean => !writers?.has(id);
     const want = new Set(r.deciders.map((d) => d.trim().toLowerCase()));
-    const named = [...new Set(people.filter((u) => (u.email && want.has(u.email)) || want.has(u.label)).map((u) => u.id))];
+    const named = [...new Set(people.filter((u) => (u.email && want.has(u.email)) || want.has(u.label)).map((u) => u.id))].filter(may);
     if (named.length) {
       out.set(r.id, named);
       continue;
     }
     const owner = owners.get(r.workspace_id);
-    if (owner) out.set(r.id, [owner]);
-    else out.set(r.id, (admins ??= (await db.query<{ id: string }>('select id from users where org_id = $1 and is_admin and disabled_at is null', [orgId])).map((u) => u.id)));
+    if (owner && may(owner)) out.set(r.id, [owner]);
+    else out.set(r.id, (admins ??= (await db.query<{ id: string }>('select id from users where org_id = $1 and is_admin and disabled_at is null', [orgId])).map((u) => u.id)).filter(may));
   }
   return out;
 }
@@ -126,7 +160,11 @@ export async function ruleDecision(ctx: AppContext, p: Principal, ref: string, i
   const at = refOf(row);
   if (isAgent(p)) throw forbidden(`ruling on ${at} stays with people: an agent never accepts or declines a decision; tell the person it waits on`);
   if (row.status !== 'proposed') throw new HttpError(409, `${at} is ${row.status}, not proposed; only a proposed record is accepted or declined`);
-  if (!(await mayRule(ctx.db, p, row))) throw forbidden(`${at} waits on its decision makers (${row.deciders.join(', ')}), and you are not one of them on this hub`);
+  if (!(await mayRule(ctx.db, p, row))) {
+    const apart = (await writersKeptApart(ctx.db, p.orgId, [row])).get(row.id);
+    if (apart?.writers.has(p.userId)) throw forbidden(`${at} waits on someone who did not write it: the estate's rule for ${apart.kind} scopes keeps who rules apart from who wrote the proposal (standard#rulings.${apart.kind}.separate)`);
+    throw forbidden(`${at} waits on its decision makers (${row.deciders.join(', ')}), and you are not one of them on this hub`);
+  }
   const accept = 'accept' in ruling;
   const message = accept ? `accepted${ruling.note ? `: ${ruling.note}` : ''}` : `declined: ${ruling.decline}`;
   const d = await updateDecision(ctx, p, at, { status: accept ? 'accepted' : 'declined', message }, 'viewer');

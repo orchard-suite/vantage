@@ -221,7 +221,12 @@ commit.
   (`vantage_outline @me`, Waits on you). Only they accept it or decline
   it, on its page; an agent never does. Tell your person it waits, with
   its link. A proposed successor supersedes the old record only once it
-  is accepted.
+  is accepted. Where the estate keeps who rules apart from who wrote it,
+  the person you write for cannot accept it either; it waits on someone
+  else.
+- Discuss a record on the record: `vantage_comment` with `record:` (and
+  `reply_to:` to answer a comment), through `vantage_tool`. Read what
+  people said with `vantage_comments` and `record:` before you change it.
 - Read a record before you change it, and change only what the decision
   changed.
 - Cite records as `SHOP-2001` in diagrams and pages: a box's `decisions:`

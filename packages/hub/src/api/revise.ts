@@ -17,7 +17,7 @@ import { REFUSED, REFUSES } from '../documents/check.ts';
 import { headVersion, versionById } from '../documents/repo.ts';
 import { saveDocument } from '../documents/save.ts';
 import { visualDiff } from '../documents/visual-diff.ts';
-import { resolveComment, type CommentRow } from '../comments.ts';
+import { onDocument, resolveComment, type CommentRow } from '../comments.ts';
 import { enqueue } from '../worker/jobs.ts';
 import { requireAdmin } from '../authz.ts';
 import { badRequest, HttpError, notFound } from '../http.ts';
@@ -103,7 +103,7 @@ export function reviseRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
     }
     if (!(await moveRevision(ctx.db, rev.id, ['ready'], 'accepted', { versionId: r.version.id }))) throw new HttpError(409, 'this revision was accepted or rejected meanwhile');
     const actor = { orgId: p.orgId, userId: p.userId, who: `${who(p)} by revision ${rev.id}`, surface: p.surface };
-    for (const id of rev.addressed) await resolveComment(ctx.db, ctx.log, actor, document.id, id, true).catch((err: unknown) => ctx.log.warn('revise.resolve.failed', { revisionId: rev.id, commentId: id, error: (err as Error).message }));
+    for (const id of rev.addressed) await resolveComment(ctx.db, ctx.log, actor, onDocument(document.id), id, true).catch((err: unknown) => ctx.log.warn('revise.resolve.failed', { revisionId: rev.id, commentId: id, error: (err as Error).message }));
     ctx.metrics.revisions.add(1, { outcome: 'accepted' });
     ctx.log.info('revise.accepted', { revisionId: rev.id, documentId: document.id, versionId: r.version.id, status: r.status, resolved: rev.addressed.length, by: p.userId });
     return c.json({ ...saveJson(r), revision: publicRevision({ ...rev, state: 'accepted', version_id: r.version.id }) });

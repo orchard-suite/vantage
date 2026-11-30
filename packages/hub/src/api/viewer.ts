@@ -13,7 +13,7 @@ import { headVersion, versionById, type VersionSummary } from '../documents/repo
 import { saveDocument } from '../documents/save.ts';
 import { applySteer, SteerActionSchema } from '../documents/steer.ts';
 import { visualDiff } from '../documents/visual-diff.ts';
-import { COMMENT_TARGETS, listComments, mentionTokens, publicComment, resolveComment, type CommentRow } from '../comments.ts';
+import { COMMENT_TARGETS, listComments, mentionTokens, onDocument, publicComment, resolveComment, type CommentRow } from '../comments.ts';
 import { postComment, userLabels } from '../mentions.ts';
 import { mentionScope, reviewActor } from './review.ts';
 import { saveJson, summary } from './documents.ts';
@@ -78,7 +78,7 @@ export function viewerRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
   reg.add({ method: 'get', path: `${DOC}/comments`, summary: 'Comments on a document with open counts per view and node', tag: 'comments', params: ['id'], auth: 'viewer' });
   app.get(`${DOC}/comments`, async (c) => {
     const { document } = await scopedDocumentById(ctx, c, 'viewer');
-    const rows = await listComments(ctx.db, document.id);
+    const rows = await listComments(ctx.db, onDocument(document.id));
     const labels = await userLabels(ctx.db, rows.flatMap((r) => [r.author_user_id, ...mentionTokens(r.text)]));
     const label = (id: string | null): string | null => (id ? labels.get(id) ?? null : null);
     return c.json({ comments: rows.map((r) => ({ ...publicComment(r), authorLabel: label(r.author_user_id), mentionLabels: Object.fromEntries(mentionTokens(r.text).map((id) => [id, label(id) ?? id])) })), counts: openCounts(rows) });
@@ -96,7 +96,7 @@ export function viewerRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
   app.post(`${DOC}/comments/:comment/resolve`, async (c) => {
     const { p, document } = await scopedDocumentById(ctx, c, 'viewer');
     const input = await body(c, z.object({ resolved: z.boolean().default(true) }));
-    const row = await resolveComment(ctx.db, ctx.log, { orgId: p.orgId, userId: p.userId, who: who(p), surface: p.surface }, document.id, c.req.param('comment'), input.resolved);
+    const row = await resolveComment(ctx.db, ctx.log, { orgId: p.orgId, userId: p.userId, who: who(p), surface: p.surface }, onDocument(document.id), c.req.param('comment'), input.resolved);
     return c.json(publicComment(row));
   });
 

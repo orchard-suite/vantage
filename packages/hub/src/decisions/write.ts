@@ -17,7 +17,7 @@ import { randomId } from '../crypto.ts';
 import { documentBySlug, headVersion } from '../documents/repo.ts';
 import { loadStored } from '../documents/model.ts';
 import { categoryName, categoryOf, nextNumber, schemeText } from './numbering.ts';
-import { addRevision, insertDecision, linksOf, insertRegistry, lockRegistry, patchRegistry, placedById, placedByRef, refOf, registryByPrefix, reindex, setLinks, takenNumbers, updateDecisionRow, type DecisionFields, type LinkRow, type NewDecisionRow, type PlacedRow, type RegistryRow } from './repo.ts';
+import { addRevision, stampAcceptance, insertDecision, linksOf, insertRegistry, lockRegistry, patchRegistry, placedById, placedByRef, refOf, registryByPrefix, reindex, setLinks, takenNumbers, updateDecisionRow, type DecisionFields, type LinkRow, type NewDecisionRow, type PlacedRow, type RegistryRow } from './repo.ts';
 import { present, requireDecision, requireRegistry, toRegistry } from './read.ts';
 import { ulid } from './ulid.ts';
 import { indexRecord, resolvePending } from './citations.ts';
@@ -118,10 +118,11 @@ async function relatedIds(db: Db, orgId: string, home: RegistryRow, refs: readon
   return ids;
 }
 
-/** After every write to a record: its search vector, its citations, the citations that waited for its number, a revision, and an audit entry. */
+/** After every write to a record: its search vector, its citations, who accepted it, the citations that waited for its number, a revision, and an audit entry. */
 export async function remember(ctx: AppContext, tx: Db, p: Principal, rowId: string, message: string, what: string, details: Record<string, unknown> = {}): Promise<void> {
   await reindex(tx, rowId);
   await indexRecord(tx, p.orgId, rowId);
+  await stampAcceptance(tx, rowId, { userId: p.userId, via: p.agent?.label ?? null });
   const row = (await placedById(tx, p.orgId, rowId))!;
   await resolvePending(tx, p.orgId, refOf(row), rowId);
   const snapshot = (await present({ ...ctx, db: tx }, p, [row]))[0]!;
