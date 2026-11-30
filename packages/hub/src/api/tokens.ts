@@ -33,7 +33,7 @@ export function tokenRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     return c.json({ theme });
   });
 
-  reg.add({ method: 'get', path: '/me/notifications', summary: 'The kinds of notification the caller hears, each told to them alone through Dispatch: every kind until they choose', tag: 'auth' });
+  reg.add({ method: 'get', path: '/me/notifications', summary: 'The kinds of notification the caller hears, each told to them alone through Dispatch: every kind but drift until they choose', tag: 'auth' });
   app.get('/me/notifications', async (c) => c.json({ kinds: await heardKinds(ctx, principal(c).userId), all: NOTIFICATION_KINDS }));
 
   reg.add({ method: 'put', path: '/me/notifications', summary: 'Pick the kinds of notification the caller hears (VAN-6001); a workspace still chooses its own kinds and routes', tag: 'auth', body: { kinds: `some of ${NOTIFICATION_KINDS.join(', ')}` } });

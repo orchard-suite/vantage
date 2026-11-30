@@ -113,8 +113,8 @@ These are built in the first phase they can apply to and never deferred.
    names. Stored by the hub and delivered by Dispatch as events: a
    workspace addresses its own to people, Dispatch groups, or escalation
    chains, and every event carries the workspace's label for Dispatch
-   subscriptions. A mention and an item's notice are addressed to one
-   person each, in the kinds that person picked.
+   subscriptions. A mention, an item's notice, and drift are addressed to
+   one person each, in the kinds that person hears; drift starts off.
 9. **Layout regression tests.** Golden renders of every example set compared
    in CI. A layout change that alters a golden fails the build unless the
    golden is updated in the same commit.
@@ -1281,7 +1281,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   every five minutes finds lapsed claims. Each is sent once per person
   and per item and date, or per run and claim end. A person picks the
   kinds they hear on the Account page (`PUT /me/notifications`); a
-  workspace's settings still choose its kinds and routes. A notice
+  workspace's settings still choose its kinds and routes. Every kind
+  starts on except drift, which a person turns on for themselves: it
+  then tells each reader who did, alone, only when a document's
+  disagreements with its sources change. A notice
   carries a title, a text of at most 280 characters a Teams card shows
   whole, a link to the item, and the item's key as a label.
 - **Roadmaps.** A roadmap item names its outcome, who owes it, a horizon

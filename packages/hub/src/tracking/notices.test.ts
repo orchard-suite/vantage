@@ -4,7 +4,7 @@ import { testApp } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
 import { dayOf } from '../day.ts';
-import { setHeardKinds } from '../notify/notify.ts';
+import { NOTIFICATION_KINDS, setHeardKinds } from '../notify/notify.ts';
 import { findItem } from './access.ts';
 import { addDays } from './due.ts';
 import { rebuild } from './store.ts';
@@ -117,6 +117,17 @@ describe('item notices', () => {
     expect((await told(ada)).find((n) => n.kind === 'lapsed')!.body).toContain('claude-code on laptop-1 held lapsed');
     // Bob made the item and gave it away; he no longer answers for it and hears nothing of the lapse.
     expect(await kinds(bob)).toEqual([]);
+  });
+
+  test('a person hears every kind but drift until they pick; drift is theirs to turn on', async () => {
+    const { t, bob } = await seeded();
+    const read = async (): Promise<string[]> => (await t.json('/api/v1/me/notifications', { headers: bob.headers })).body['kinds'] as string[];
+    expect(await read()).toEqual(NOTIFICATION_KINDS.filter((k) => k !== 'drift'));
+    await t.json('/api/v1/me/notifications', { method: 'PUT', headers: bob.headers, body: JSON.stringify({ kinds: [...NOTIFICATION_KINDS] }) });
+    expect(await read()).toEqual([...NOTIFICATION_KINDS]);
+    // Picking exactly the kinds that start on is no pick at all, so a kind added later reaches them.
+    await t.json('/api/v1/me/notifications', { method: 'PUT', headers: bob.headers, body: JSON.stringify({ kinds: NOTIFICATION_KINDS.filter((k) => k !== 'drift') }) });
+    expect((await t.ctx.db.query<{ notify_kinds: unknown }>('select notify_kinds from users where id = $1', [bob.principal.userId]))[0]!.notify_kinds).toBeNull();
   });
 
   test('a person hears only the kinds they picked', async () => {

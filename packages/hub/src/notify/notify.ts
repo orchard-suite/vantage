@@ -9,8 +9,9 @@
  * A workspace addresses its own notifications with `to` (people by email,
  * groups and chains by slug); every event also carries the label
  * `workspace`, so a Dispatch subscription can take them without a `to`. A
- * mention and an item's notice are addressed to one person each, and only
- * in the kinds that person picked on the Account page.
+ * mention, an item's notice, and drift are addressed to one person each,
+ * and only in the kinds that person hears: the kinds they picked on the
+ * Account page, or until they pick, every kind but those off by default.
  */
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
@@ -36,7 +37,7 @@ export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
 /** Each kind in the words the Account page shows a person choosing what they hear. */
 export const KIND_WORDS: Readonly<Record<NotificationKind, string>> = {
-  drift: 'Drift found in a workspace',
+  drift: 'A diagram you can read disagrees with its sources in a new way',
   review: 'A workspace review changed something',
   'publication-failed': 'A publication failed',
   status: 'A status update you read is published',
@@ -53,6 +54,15 @@ export const KIND_WORDS: Readonly<Record<NotificationKind, string>> = {
   insight: 'The hub found something in a scope you answer for',
   proof: "An item you own, hold, or watch moved by its proof: it shipped or reopened",
 };
+
+/** Kinds a person hears only after turning them on. Drift is already on the diagram, and would otherwise mail everyone who can read it. */
+export const OFF_BY_DEFAULT: readonly NotificationKind[] = ['drift'];
+
+/** The kinds a person hears until they pick. */
+export const DEFAULT_KINDS: readonly NotificationKind[] = NOTIFICATION_KINDS.filter((k) => !OFF_BY_DEFAULT.includes(k));
+
+/** Whether a person hears a kind: their pick when they made one, else the kinds that start on. */
+const hears = (picked: readonly string[] | null, kind: NotificationKind): boolean => (picked ? picked.includes(kind) : !OFF_BY_DEFAULT.includes(kind));
 
 export const NotificationSettingsSchema = z
   .object({
@@ -198,7 +208,7 @@ export interface PersonNotified {
 export async function notifyPerson(ctx: AppContext, n: PersonNotification): Promise<PersonNotified> {
   const log = ctx.log.child({ workspaceId: n.workspaceId, kind: n.kind, userId: n.userId });
   const person = await maybe<{ email: string | null; notify_kinds: string[] | null }>(ctx.db, 'select email, notify_kinds from users where id = $1 and disabled_at is null', [n.userId]);
-  if (!person || (person.notify_kinds && !person.notify_kinds.includes(n.kind))) {
+  if (!person || !hears(person.notify_kinds, n.kind)) {
     log.info('notify.person.skipped', { reason: person ? 'not a kind they hear' : 'no such person' });
     return { row: null, delivery: Promise.resolve() };
   }
@@ -225,17 +235,33 @@ export async function notifyPerson(ctx: AppContext, n: PersonNotification): Prom
   return { row, delivery };
 }
 
-/** The kinds a person hears; every kind when they never chose. */
+/** The kinds a person hears; the kinds that start on when they never chose. */
 export async function heardKinds(ctx: AppContext, userId: string): Promise<NotificationKind[]> {
   const row = await maybe<{ notify_kinds: NotificationKind[] | null }>(ctx.db, 'select notify_kinds from users where id = $1', [userId]);
-  return row?.notify_kinds ? NOTIFICATION_KINDS.filter((k) => row.notify_kinds!.includes(k)) : [...NOTIFICATION_KINDS];
+  return NOTIFICATION_KINDS.filter((k) => hears(row?.notify_kinds ?? null, k));
 }
 
-/** Sets the kinds a person hears; the whole set is every kind again. */
+/** Sets the kinds a person hears; a pick of exactly the kinds that start on is no pick, so a kind added later reaches them. */
 export async function setHeardKinds(ctx: AppContext, userId: string, kinds: readonly NotificationKind[]): Promise<NotificationKind[]> {
   const set = NOTIFICATION_KINDS.filter((k) => kinds.includes(k));
-  await ctx.db.query('update users set notify_kinds = $2 where id = $1', [userId, set.length === NOTIFICATION_KINDS.length ? null : JSON.stringify(set)]);
+  const unpicked = set.length === DEFAULT_KINDS.length && DEFAULT_KINDS.every((k) => set.includes(k));
+  await ctx.db.query('update users set notify_kinds = $2 where id = $1', [userId, unpicked ? null : JSON.stringify(set)]);
   return set;
+}
+
+/**
+ * Tells each of these people who hears the kind, each alone, and answers
+ * their deliveries, which never reject. Only people whose pick holds the
+ * kind, or who never picked and the kind starts on, are stored or sent.
+ */
+export async function notifyHearers(ctx: AppContext, n: Notification, userIds: readonly string[]): Promise<Promise<void>[]> {
+  if (!userIds.length) return [];
+  const onByDefault = !OFF_BY_DEFAULT.includes(n.kind);
+  const hearers = await ctx.db.query<{ id: string }>('select id from users where id = any($1) and disabled_at is null and (notify_kinds @> $2::jsonb or (notify_kinds is null and $3))', [userIds, JSON.stringify([n.kind]), onByDefault]);
+  ctx.log.info('notify.hearers', { workspaceId: n.workspaceId, kind: n.kind, people: userIds.length, hearers: hearers.length });
+  const deliveries: Promise<void>[] = [];
+  for (const h of hearers) deliveries.push((await notifyPerson(ctx, { ...n, userId: h.id })).delivery);
+  return deliveries;
 }
 
 /** A person's own notifications, newest first. */
