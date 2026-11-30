@@ -68,12 +68,14 @@ function deletable(w: AccessibleWorkspace, d: HomeDocument, o: LibraryOptions): 
 
 function card(w: AccessibleWorkspace, d: HomeDocument, userId: string, now: number, o: LibraryOptions): string {
   const url = docUrl(w, d);
-  const thumb = d.hasThumb ? `<img src="${url}/thumb.svg" alt="" loading="lazy" decoding="async">` : MARK;
+  // A roadmap draws itself from its items when it opens, so its stored picture is empty: it shows the mark.
+  const pictured = d.hasThumb && d.form !== 'roadmap';
+  const thumb = pictured ? `<img src="${url}/thumb.svg" alt="" loading="lazy" decoding="async">` : MARK;
   // What it holds in its form's word: "35 slides", "1 page", "12 views" (VAN-3041).
   const held = partsLabel(d.form, d.parts) || (d.views ? plural(d.views, 'view') : '');
   const views = held ? ` / ${held}` : '';
   return `<li class="doc-card"><a class="cover" href="${url}" aria-label="Open ${escapeHtml(d.name)}"></a>
-<div class="thumb${d.hasThumb ? '' : ' none'}">${thumb}${statusPill(d)}</div><div class="card-acts">${moreMenu(d, o.folders, deletable(w, d, o))}${starButton(d)}</div>
+<div class="thumb${pictured ? '' : ' none'}">${thumb}${statusPill(d)}</div><div class="card-acts">${moreMenu(d, o.folders, deletable(w, d, o))}${starButton(d)}</div>
 <div class="body"><span class="name" title="${escapeHtml(d.name)}">${escapeHtml(d.name)}</span><span class="meta">${escapeHtml(spaceName(w, userId))}${views}</span><div class="foot">${d.author ? avatar(d.author) : ''}<span class="when" title="${clockOf(d.updatedAt)}">${when(d.updatedAt, now)}</span></div></div></li>`;
 }
 

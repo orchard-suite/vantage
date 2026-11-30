@@ -36,7 +36,7 @@ describe('a roadmap view reads its items for the reader (VAN-3036)', () => {
   });
 
   test('the items come by horizon in place order, with parts, waits, proof, and where their dates come from', async () => {
-    const { t, me, p } = await seeded();
+    const { t, me, p, ws } = await seeded();
     await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache', labels: { horizon: 'now', start: '2026-03-01', end: '2026-03-20' } }, 'r1');
     await put(t.ctx, p, { kind: 'PLAN', title: 'Checkout reads the cache', labels: { horizon: 'next' } }, 'r2');
     await put(t.ctx, p, { kind: 'PLAN', title: 'Old search, done before the hub', labels: { horizon: 'now' } }, 'r3');
@@ -52,7 +52,7 @@ describe('a roadmap view reads its items for the reader (VAN-3036)', () => {
     expect(data.items.map((i) => [i.key, i.lane])).toEqual([['PLAN-3', 'now'], ['PLAN-1', 'now'], ['PLAN-2', 'next']]);
     const cache = data.items.find((i) => i.key === 'PLAN-1')!;
     expect(cache).toMatchObject({ state: 'building', parts: { done: 0, total: 1 }, planned: { start: '2026-03-01', end: '2026-03-20' } });
-    expect(cache.partList?.map((x) => x.key)).toEqual(['SW-1']);
+    expect(cache.partList?.map((x) => [x.key, x.url])).toEqual([['SW-1', `/w/${ws.slug}/work/SW-1`]]);
     expect(cache.began).toBeDefined();
     expect(cache.proofAt).toBeDefined();
     expect(data.items.find((i) => i.key === 'PLAN-2')!.waitsOn).toEqual(['PLAN-1']);

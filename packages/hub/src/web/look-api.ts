@@ -13,21 +13,21 @@ export const API_CSS = `
 .api-links{flex:1 1 min(380px,100%);min-width:0;max-width:520px;display:flex;flex-direction:column;gap:10px}
 .api-url{display:flex;flex-direction:column;gap:5px}
 .api-url .url{display:flex;align-items:center;gap:6px;padding:4px 4px 4px 10px;border-radius:var(--r-m);background:var(--sunken);border:1px solid var(--line)}
-.api-url code{flex:1;min-width:0;font:500 var(--fs-s) var(--mono);color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.api-url code{flex:1;min-width:0;font:510 var(--fs-s) var(--mono);color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .api-url .btn.sm:not(.icon){height:28px}
 .api-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
 .api-facts>div{display:flex;flex-direction:column;gap:6px;padding:14px 16px;border:1px solid var(--line);border-radius:var(--r-l);background:var(--panel)}
-.api-facts b{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600}
+.api-facts b{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:590}
 .api-facts b svg{color:var(--muted)}
 .api-facts p{margin:0;font-size:var(--fs-m);line-height:19px;color:var(--ink2)}
-.api-facts code,.api-fields code{font:500 var(--fs-s) var(--mono);padding:1px 5px;border-radius:var(--r-xs);background:var(--sunken);border:1px solid var(--line)}
+.api-facts code,.api-fields code{font:510 var(--fs-s) var(--mono);padding:1px 5px;border-radius:var(--r-xs);background:var(--sunken);border:1px solid var(--line)}
 .api-facts a{color:var(--accent-ink);text-underline-offset:2px}
 .api-body{display:grid;grid-template-columns:220px minmax(0,1fr);gap:32px;align-items:start}
 .api-toc{position:sticky;top:88px;display:flex;flex-direction:column;gap:12px;max-height:calc(100vh - 112px);overflow:auto}
 .api-toc .well{height:36px}
 .api-groups{display:flex;flex-direction:column;gap:36px;min-width:0}
 .api-group{scroll-margin-top:84px;display:flex;flex-direction:column;gap:12px}
-.api-group header h2{margin:0;font-size:var(--fs-xl);line-height:22px;font-weight:600;letter-spacing:var(--tight)}
+.api-group header h2{margin:0;font-size:var(--fs-xl);line-height:22px;font-weight:590;letter-spacing:var(--tight)}
 .api-group header p{margin:3px 0 0;font-size:var(--fs-m);line-height:19px;color:var(--muted)}
 .api-ops{border:1px solid var(--line);border-radius:var(--r-l);background:var(--panel);overflow:hidden}
 .api-op{scroll-margin-top:84px;border-top:1px solid var(--line)}
@@ -39,7 +39,7 @@ export const API_CSS = `
 .api-op[open]>summary>svg{transform:rotate(180deg)}
 .api-op[open]>summary{background:var(--bg)}
 .api-m{display:inline-flex;align-items:center;justify-content:center;height:22px;border-radius:var(--r-s);font:700 10.5px var(--mono);letter-spacing:.04em;background:var(--f-fill);color:var(--f-text);border:1px solid var(--f-stroke)}
-.api-path{font:600 var(--fs-m) var(--mono);color:var(--ink);overflow-wrap:anywhere}
+.api-path{font:590 var(--fs-m) var(--mono);color:var(--ink);overflow-wrap:anywhere}
 .api-var{color:var(--accent-ink)}
 .api-role{background:var(--f-fill);color:var(--f-text);border-color:transparent}
 .api-sum{font-size:var(--fs-m);line-height:19px;color:var(--ink2);min-width:0}

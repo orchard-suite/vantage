@@ -38,6 +38,9 @@ import { kindsIn } from '../tracking/kinds.ts';
 import { find as findItems } from '../tracking/read.ts';
 import { workRoutes, workTabModel } from './work-routes.ts';
 import { flowRoutes } from './flow-routes.ts';
+import { mine } from '../tracking/mine.ts';
+import { spaceOverview } from './space-overview.ts';
+import { personNotifications } from '../notify/notify.ts';
 import { apiHtml } from './api-page.ts';
 import { API_VERSION } from '../api/index.ts';
 import type { RouteDoc } from '../api/openapi.ts';
@@ -112,8 +115,10 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const ws = c.req.query('ws');
     if (ws && workspaces.some((w) => w.slug === ws)) return c.redirect(`/w/${encodeURIComponent(ws)}`);
     const show = c.req.query('show');
-    const place: FramePlace = show === 'shared' ? { kind: 'shared' } : show === 'starred' ? { kind: 'starred' } : show === 'mentions' ? { kind: 'mentions' } : { kind: 'home' };
-    const mentions = place.kind === 'mentions' ? await listMentions(ctx, p) : undefined;
+    const place: FramePlace = show === 'shared' ? { kind: 'shared' } : show === 'starred' ? { kind: 'starred' } : show === 'mentions' ? { kind: 'mentions' } : show === 'all' ? { kind: 'library' } : { kind: 'home' };
+    const inboxed = place.kind === 'home' && !q;
+    const mentions = place.kind === 'mentions' || inboxed ? await listMentions(ctx, p) : undefined;
+    const inbox = inboxed ? { mine: await mine(ctx, p), told: await personNotifications(ctx, p.userId, 20), mentions: mentions ?? [] } : undefined;
     const csrf = c.get('csrf');
     ctx.log.debug('shell.render', { userId: p.userId, workspaces: workspaces.length, documents: documents.length, place: place.kind, query: q ?? null, results: results?.length ?? null });
     return c.html(homeHtml({
@@ -129,6 +134,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
       filter: { ...(c.req.query('in') ? { in: c.req.query('in')! } : {}), ...(c.req.query('by') ? { by: c.req.query('by')! } : {}) },
       ...(q ? { query: q, results: results ?? [] } : {}),
       ...(mentions ? { mentions } : {}),
+      ...(inbox ? { inbox } : {}),
     }));
   });
 
@@ -142,7 +148,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const documents = await homeDocuments(ctx.dbRead, visiting ? [...workspaces, workspace] : workspaces, p.userId);
     const asked = c.req.query('tab');
     const registries = await listRegistries(ctx, p, workspace.slug);
-    const tab: WorkspaceTab = asked === 'decisions' || asked === 'work' || asked === 'connectors' || asked === 'publications' || asked === 'activity' || (asked === 'members' && workspace.role === 'author') ? asked : 'documents';
+    const tab: WorkspaceTab = asked === 'decisions' || asked === 'work' || asked === 'connectors' || asked === 'publications' || asked === 'activity' || (asked === 'members' && workspace.role === 'author') || asked === 'documents' ? asked : c.req.query('folder') ? 'documents' : 'overview';
     // Counts on the tabs come with every tab; the lists are cheap at workspace scale.
     const [sources, publications, members] = await Promise.all([workspaceSources(ctx, workspace), workspacePublications(ctx.db, workspace), workspace.role === 'author' ? workspaceMembers(ctx.db, workspace) : Promise.resolve(undefined)]);
     const activity = tab === 'activity' ? await workspaceActivity(ctx.db, workspace) : undefined;
@@ -154,6 +160,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const kinds = await kindsIn(ctx.db, p.orgId, [workspace.id]);
     const work = tab === 'work' ? await workTabModel(ctx, p, kinds, c.req.query()) : undefined;
     const workCount = kinds.length ? (await findItems(ctx, p, { kinds: kinds.map((k) => k.prefix), limit: 1 })).total : undefined;
+    const overview = tab === 'overview' ? await spaceOverview(ctx, p, kinds, registries, decisionCount ?? 0) : undefined;
     const [scope, program] = await Promise.all([workspaceScope(ctx, p.orgId, workspace.scope), workspaceScope(ctx, p.orgId, workspace.program)]);
     const csrf = c.get('csrf');
     return c.html(workspaceHtml({
@@ -179,6 +186,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
       ...(invites ? { invites } : {}),
       ...(decisionCount !== undefined ? { decisionCount } : {}),
       ...(decisions ? { decisions } : {}),
+      ...(overview ? { overview } : {}),
       ...(workCount !== undefined ? { workCount } : {}),
       ...(work ? { work } : {}),
       ...(scope ? { scope } : {}),
@@ -202,7 +210,10 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
     const csrf = c.get('csrf');
     const user = await frameUser(p);
-    return c.html(appPage({ title: `${d!.ref} ${d!.title}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'workspace', slug: workspace.slug }, agents, body: decisionBody(d!, workspace, spaceName(workspace, p.userId), links, await decisionCitations(ctx, p, refOf(row)), ruling) }, ruling ? RULE_SCRIPT : ''));
+    const body = decisionBody(d!, workspace, spaceName(workspace, p.userId), links, await decisionCitations(ctx, p, refOf(row)), ruling);
+    // The Inbox's pane asks for the record alone.
+    if (c.req.query('pane')) return c.html(`<div class="pane">${body}</div>`);
+    return c.html(appPage({ title: `${d!.ref} ${d!.title}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'workspace', slug: workspace.slug }, agents, body }, ruling ? RULE_SCRIPT : ''));
   });
 
   app.route('/admin', adminRoutes(ctx, frameUser, agents));

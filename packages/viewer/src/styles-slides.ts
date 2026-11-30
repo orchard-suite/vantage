@@ -12,7 +12,7 @@ export const SLIDE_STYLES = `
 .v-slideshow .v-minimap,.v-slideshow .v-story,.v-slideshow .v-zoom,.v-slideshow .v-zoom+.v-sep,.v-slideshow .v-detail,.v-slideshow .v-sep-detail{display:none!important}
 .v-slides-src{position:absolute;left:0;top:0;width:0;height:0;overflow:hidden}
 .v-slides-strip{list-style:none;margin:0;padding:2px 6px 2px 2px;width:184px;flex:none;overflow-y:auto;display:flex;flex-direction:column;gap:12px}
-.v-slides-pick{display:flex;gap:6px;align-items:flex-start;width:100%;padding:0;border:0;background:none;cursor:pointer;color:var(--muted);font:600 var(--fs-xs) var(--font)}
+.v-slides-pick{display:flex;gap:6px;align-items:flex-start;width:100%;padding:0;border:0;background:none;cursor:pointer;color:var(--muted);font:590 var(--fs-xs) var(--font)}
 .v-slides-n{width:20px;flex:none;text-align:right;padding-top:2px}
 .v-slides-thumb{flex:1;min-width:0;aspect-ratio:16/9;border:1px solid var(--line);border-radius:var(--r-s);overflow:hidden;background:var(--panel)}
 .v-slides-thumb svg{display:block;width:100%;height:100%;overflow:hidden}
@@ -24,7 +24,7 @@ export const SLIDE_STYLES = `
 .v-slides-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;touch-action:pan-y}
 .v-slides-stage svg{display:block;width:100%;height:100%;overflow:hidden}
 .v-slides-bar{display:flex;align-items:center;justify-content:center;gap:12px;flex:none}
-.v-slides-count{font:600 var(--fs-s) var(--mono);color:var(--ink2);min-width:72px;text-align:center}
+.v-slides-count{font:590 var(--fs-s) var(--mono);color:var(--ink2);min-width:72px;text-align:center}
 .v-present .v-slides{padding:0}
 .v-present .v-slides-strip,.v-present .v-slides-bar{display:none}
 @media ${COMPACT}{

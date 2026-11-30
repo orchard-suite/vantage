@@ -13,19 +13,19 @@ async function seeded() {
 }
 
 describe('home page', () => {
-  test('a card links to the viewer, counts the views, and shows the first view once the worker drew it', async () => {
+  test('a card in All documents links to the viewer, counts the views, and shows the first view once the worker drew it', async () => {
     const { t, me, ws } = await seeded();
-    const before = await (await t.app.request('/', { headers: me.headers })).text();
+    const before = await (await t.app.request('/?show=all', { headers: me.headers })).text();
     expect(before).toContain('Rendering');
     expect(before).not.toContain('/thumb.svg');
     await createWorker(t.ctx).drain();
 
-    const html = await (await t.app.request('/', { headers: me.headers })).text();
+    const html = await (await t.app.request('/?show=all', { headers: me.headers })).text();
     expect(html).toContain(`href="/w/${ws.slug}/sample"`);
     expect(html).toContain(`src="/w/${ws.slug}/sample/thumb.svg"`);
     expect(html).toContain('Your space');
     expect(html).toMatch(/\d+ views?/);
-    expect(html).toContain('Welcome back');
+    expect(html).toContain('All documents');
     expect(html).toContain('/mcp');
     expect(html).toContain(`Vantage ${pkg.version}`);
 
@@ -42,14 +42,14 @@ describe('home page', () => {
     const shared = await (await t.app.request('/?show=shared', { headers: me.headers })).text();
     expect(shared).toContain('Shared with you');
     expect(shared).not.toContain(`href="/w/${ws.slug}/sample"`);
-    const list = await (await t.app.request('/?layout=list&sort=name', { headers: me.headers })).text();
+    const list = await (await t.app.request('/?show=all&layout=list&sort=name', { headers: me.headers })).text();
     expect(list).toContain('class="lrow"');
-    expect(list).toContain('All diagrams');
+    expect(list).toContain('All documents');
     expect(list).toContain('aria-current="page" aria-label="List"');
     const old = await t.app.request(`/?ws=${ws.slug}`, { headers: me.headers });
     expect(old.status).toBe(302);
     expect(old.headers.get('location')).toBe(`/w/${ws.slug}`);
-    expect(await (await t.app.request('/?ws=nope', { headers: me.headers })).text()).toContain('Welcome back');
+    expect(await (await t.app.request('/?ws=nope', { headers: me.headers })).text()).toContain('<h1>Inbox</h1>');
   });
 
   test('a reader with nothing yet sees how to get the first diagram in', async () => {

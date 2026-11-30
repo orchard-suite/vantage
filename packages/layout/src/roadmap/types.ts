@@ -13,6 +13,8 @@ export interface RoadmapPart {
   readonly title: string;
   readonly class: StateClass;
   readonly stateText: string;
+  /** Its item page. */
+  readonly url?: string;
 }
 
 /** Where the date an item finished comes from: proof a machine read, a ticket the tracker closed, or a person's word. */

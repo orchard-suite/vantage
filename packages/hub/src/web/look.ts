@@ -6,6 +6,8 @@
  */
 import { chromeFontCss, kitCss, markSvg, tokenCss } from '@vantage/render';
 import { APP_CSS } from './look-app.ts';
+import { INBOX_CSS } from './look-inbox.ts';
+import { SPACE_CSS } from './look-space.ts';
 import { API_CSS } from './look-api.ts';
 import { BRAND_CSS } from './look-brand.ts';
 import { NEW_CSS } from './look-new.ts';
@@ -29,7 +31,7 @@ export const SHELL_CSS = `${tokenCss('system')}${chromeFontCss(FONT_BASE)}${kitC
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html{background:var(--bg)}
-body{margin:0;background:var(--bg);color:var(--ink);font:var(--fs-l)/1.5 var(--font);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;font-feature-settings:"cv11","ss01"}
+body{margin:0;background:var(--bg);color:var(--ink);font:var(--fs-m)/1.5 var(--font);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;font-feature-settings:"cv11","ss01"}
 a{color:inherit}
 ::selection{background:var(--accent-soft);color:var(--accent-ink)}
 :focus-visible{outline:none;box-shadow:var(--ring)}
@@ -39,7 +41,7 @@ a{color:inherit}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .lockup-ink{display:none!important}:root:not([data-theme=light]) .lockup-paper{display:block!important}}
 :root[data-theme=dark] .lockup-ink{display:none!important}:root[data-theme=dark] .lockup-paper{display:block!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-${APP_CSS}${ADMIN_CSS}${API_CSS}${NEW_CSS}${DECISIONS_CSS}${WORK_CSS}${ITEM_CSS}${FLOW_CSS}${BRAND_CSS}${STYLE_BUILDER_CSS}
+${APP_CSS}${INBOX_CSS}${SPACE_CSS}${ADMIN_CSS}${API_CSS}${NEW_CSS}${DECISIONS_CSS}${WORK_CSS}${ITEM_CSS}${FLOW_CSS}${BRAND_CSS}${STYLE_BUILDER_CSS}
 `;
 
 /** The color mark, for places too small for the lockup. */

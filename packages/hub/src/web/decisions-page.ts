@@ -10,6 +10,7 @@ import { renderDoc } from '@vantage/render';
 import { splitKeys, type KeyLinks } from '@vantage/model';
 import type { AccessibleWorkspace } from '../authz.ts';
 import { escapeHtml } from './html.ts';
+import { ring } from './marks.ts';
 import { ico } from './icons.ts';
 import { recordUrl } from '../decisions/read.ts';
 import type { Backlinks } from '../decisions/backlinks.ts';
@@ -65,7 +66,7 @@ export function decisionsTab(ws: AccessibleWorkspace, m: DecisionsTabModel): str
   const bar = `<div class="reg-bar">${registries}<div class="reg-filters" role="group" aria-label="Filter by category">${all}${cats.join('')}</div><div class="reg-filters" role="group" aria-label="Filter by status">${statuses.join('')}</div>${search}</div>`;
   const rows = m.shown.map((d) => {
     const sub = d.status === 'superseded' && d.supersededBy ? `${escapeHtml(d.categoryName)} · superseded by ${escapeHtml(d.supersededBy.ref)}` : `${escapeHtml(d.categoryName)}${d.deciders.length ? ` · ${escapeHtml(d.deciders.join(', '))}` : ''}`;
-    const row = `<a class="dec-row${d.status === 'superseded' || d.status === 'deprecated' || d.status === 'declined' ? ' gone' : ''}" href="${escapeHtml(recordUrl(ws.slug, d.ref))}"><span class="ref">${escapeHtml(d.ref)}</span><span class="t"><b>${escapeHtml(d.title)}</b><span>${sub}</span></span>${statusPill(d.status)}<time datetime="${escapeHtml(d.updatedOn)}" title="Last updated">${escapeHtml(d.updatedOn)}</time></a>`;
+    const row = `<a class="dec-row${d.status === 'superseded' || d.status === 'deprecated' || d.status === 'declined' ? ' gone' : ''}" href="${escapeHtml(recordUrl(ws.slug, d.ref))}"><span class="ref">${ring(d.status === 'accepted' ? 'done' : d.status === 'proposed' ? 'proposed' : 'parked')}${escapeHtml(d.ref)}</span><span class="t"><b>${escapeHtml(d.title)}</b><span>${sub}</span></span>${statusPill(d.status)}<time datetime="${escapeHtml(d.updatedOn)}" title="Last updated">${escapeHtml(d.updatedOn)}</time></a>`;
     return m.ruleable?.has(d.id) ? row + rowRuling(d.ref) : row;
   });
   const list = rows.length ? `<div class="rows">${rows.join('')}</div>` : `<p class="none-here">${m.all.length ? 'No record matches this filter.' : `<b>${escapeHtml(cur.prefix)} has no records yet.</b> Agents write one with <code>vantage_write</code> to <code>${escapeHtml(cur.prefix)}</code>, or bring a repository's records in with <code>vantage_decision_import</code>.`}</p>`;
@@ -159,7 +160,7 @@ export const RULE_SCRIPT = `
 
 /** The page body of one record; `ruling` says the reader is a person it waits on. The route wraps it in the app frame. */
 export function decisionBody(d: Decision, ws: AccessibleWorkspace, wsName: string, links: KeyLinks, cited: Backlinks, ruling = false): string {
-  const crumbs = `<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a>${ico('right', 12)}<a href="/w/${encodeURIComponent(ws.slug)}">${escapeHtml(wsName)}</a>${ico('right', 12)}<a href="${escapeHtml(tabHref(ws, { registry: d.registry }))}">${escapeHtml(d.registry)} decisions</a>${ico('right', 12)}<span aria-current="page">${escapeHtml(d.ref)}</span></nav>`;
+  const crumbs = `<nav class="crumbs" aria-label="Breadcrumb"><a href="/w/${encodeURIComponent(ws.slug)}">${escapeHtml(wsName)}</a>${ico('right', 12)}<a href="${escapeHtml(tabHref(ws, { registry: d.registry }))}">${escapeHtml(d.registry)} decisions</a>${ico('right', 12)}<span aria-current="page">${escapeHtml(d.ref)}</span></nav>`;
   const head = `<header class="dec-head">${crumbs}<span class="ref">${escapeHtml(d.ref)}</span><h1>${escapeHtml(d.title)}</h1><div class="ws-meta">${statusPill(d.status)}<span>${escapeHtml(`${d.category} ${d.categoryName}`)}</span></div></header>`;
   const banner =
     d.status === 'superseded' && d.supersededBy

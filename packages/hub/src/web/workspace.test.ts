@@ -19,12 +19,12 @@ describe('workspace page', () => {
     expect((await create({ yaml: 'title: Talk\nviews:\n  - { id: talk, kind: deck, title: Talk, file: pages/talk.md }\n', pages: { 'pages/talk.md': '## Cover\n\nHello.\n' } })).status).toBe(201);
     expect((await create({ yaml: 'title: Notes\nviews:\n  - { id: notes, kind: doc, title: Notes, file: pages/notes.md }\n', pages: { 'pages/notes.md': '# Notes\n\nHello.\n' } })).status).toBe(201);
     await createWorker(t.ctx).drain();
-    const html = await (await t.app.request(`/w/${ws.slug}`, { headers: me.headers })).text();
+    const html = await (await t.app.request(`/w/${ws.slug}?tab=documents`, { headers: me.headers })).text();
     const at = (heading: string): number => html.indexOf(`${heading} <span class="tally">1</span>`);
     expect(at('Diagrams')).toBeGreaterThan(0);
     expect(at('Pages')).toBeGreaterThan(at('Diagrams'));
     expect(at('Decks')).toBeGreaterThan(at('Pages'));
-    expect(html).toContain('>Documents<span class="tally">3</span>');
+    expect(html).toContain('<span class="label">Documents</span><span class="n">3</span>');
     // Each card says what it holds in its form's word, and shows it: a page's opening, a deck's first slide.
     expect(html).toContain('1 page');
     expect(html).toContain('1 slide');
@@ -49,12 +49,22 @@ describe('workspace page', () => {
     expect(res.status).toBe(200);
     const html = await res.text();
     expect(html).toContain(`href="/w/${ws.slug}" aria-current="page"`);
-    expect(html).toContain('Diagrams <span class="tally">1</span>');
     expect(html).toContain(`href="/w/${ws.slug}/sample"`);
+    expect(await (await t.app.request(`/w/${ws.slug}?tab=documents`, { headers: me.headers })).text()).toContain('Diagrams <span class="tally">1</span>');
     expect(html).toContain(`/api/v1/workspaces/${ws.slug}/export`);
     expect(html).toContain('You can edit');
     expect((await t.app.request(`/w/${ws.slug}`)).status).toBe(401);
     expect((await t.app.request('/w/nope', { headers: me.headers })).status).toBe(404);
+  });
+
+  test('the Documents part keeps its own address on folder, sort, and layout links', async () => {
+    const { t, me, ws } = await seeded();
+    const made = await t.json(`/api/v1/workspaces/${ws.slug}/folders`, { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Networks' }) });
+    const id = made.body['id'] as string;
+    const html = await (await t.app.request(`/w/${ws.slug}?tab=documents`, { headers: me.headers })).text();
+    expect(html).toContain(`href="/w/${ws.slug}?tab=documents&amp;folder=${id}"`.replace('&amp;', '&'));
+    expect(html).toContain(`href="/w/${ws.slug}?tab=documents&amp;sort=name"`);
+    expect(html).not.toContain('?tab=documents?');
   });
 
   test('connectors, publications, members and activity tabs', async () => {
@@ -95,7 +105,6 @@ describe('workspace page', () => {
     const html = await (await t.app.request(`/w/${ws.slug}?tab=members`, { headers: viewer.headers })).text();
     expect(html).not.toContain('?tab=members"');
     expect(html).toContain('You can view');
-    expect(html).toContain('Diagrams <span class="tally">1</span>');
     const pubs = await (await t.app.request(`/w/${ws.slug}?tab=publications`, { headers: viewer.headers })).text();
     expect(pubs).not.toContain('data-run=');
   });

@@ -57,7 +57,7 @@ export const OPEN_STYLES = `
 .v-sev{width:8px;height:8px;border-radius:50%;flex:none;margin-top:6px;background:var(--sev-info)}
 .v-sev-critical{background:var(--sev-critical)}.v-sev-high{background:var(--sev-high)}.v-sev-medium{background:var(--sev-medium)}.v-sev-low{background:var(--sev-low)}
 .v-open-words{display:flex;flex-direction:column;min-width:0}
-.v-open-title{font-weight:500;color:var(--ink);overflow-wrap:anywhere;text-decoration:none;display:inline-flex;gap:5px;align-items:baseline}
+.v-open-title{font-weight:510;color:var(--ink);overflow-wrap:anywhere;text-decoration:none;display:inline-flex;gap:5px;align-items:baseline}
 a.v-open-title:hover{color:var(--accent-ink);text-decoration:underline}
 .v-open-meta{font-size:var(--fs-s);color:var(--muted)}
 .v-open-meta time{font-family:var(--mono);font-size:var(--fs-s)}

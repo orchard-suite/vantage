@@ -81,7 +81,8 @@ const dark: Theme = {
   name: 'dark',
   canvas: DARK.bg,
   ink: DARK.ink,
-  muted: DARK.muted,
+  /** A step brighter than the chrome's muted, so it reads on the picture's container fills and lanes. */
+  muted: '#a5a9b1',
   edge: '#c4c2bb',
   edgeMuted: '#4c4b47',
   labelHalo: DARK.bg,

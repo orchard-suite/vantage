@@ -131,7 +131,7 @@ export async function roadmapOf(ctx: AppContext, p: Principal, prefix: string, o
       stateText: stateTextOf(def, r.state),
       class: r.class,
       lane: horizons ? String(r.labels['horizon'] ?? '') : r.class,
-      url: `/w/${encodeURIComponent(r.workspace)}/work/${encodeURIComponent(r.key)}`,
+      url: itemUrl(r.workspace, r.key),
       ...(note ? { note } : {}),
       parts: { done: list.filter((x) => x.class === 'done').length, total: list.length },
       ...(list.length ? { partList: [...list.filter((x) => x.class !== 'done'), ...list.filter((x) => x.class === 'done')] } : {}),
@@ -164,17 +164,20 @@ export async function roadmapOf(ctx: AppContext, p: Principal, prefix: string, o
 type ReachOf = Awaited<ReturnType<typeof reachOf>>;
 
 /** Each item's parts the reader may see, with their state in their own kind's words. */
+/** An item's page on the hub. */
+const itemUrl = (workspace: string, key: string): string => `/w/${encodeURIComponent(workspace)}/work/${encodeURIComponent(key)}`;
+
 async function partsOf(ctx: AppContext, reach: ReachOf, orgId: string, ids: readonly string[]): Promise<Map<string, RoadmapPart[]>> {
   const out = new Map<string, RoadmapPart[]>();
   if (!ids.length) return out;
   const vis = visibleWhere(reach, 3);
-  const rows = await ctx.dbRead.query<{ parent_id: string; key: string; title: string; state: string; class: StateClass; definition: KindDef }>(
-    `select i.parent_id, i.key, i.title, i.state, i.class, k.definition from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and i.parent_id = any($2::text[]) and ${vis.sql} order by i.number`,
+  const rows = await ctx.dbRead.query<{ parent_id: string; key: string; title: string; state: string; class: StateClass; definition: KindDef; workspace: string }>(
+    `select i.parent_id, i.key, i.title, i.state, i.class, k.definition, (select w.slug from workspaces w where w.id = i.workspace_id) as workspace from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and i.parent_id = any($2::text[]) and ${vis.sql} order by i.number`,
     [orgId, ids, ...vis.params],
   );
   for (const r of rows) {
     const list = out.get(r.parent_id) ?? [];
-    list.push({ key: r.key, title: r.title, class: r.class, stateText: stateTextOf(r.definition, r.state) });
+    list.push({ key: r.key, title: r.title, class: r.class, stateText: stateTextOf(r.definition, r.state), url: itemUrl(r.workspace, r.key) });
     out.set(r.parent_id, list);
   }
   return out;

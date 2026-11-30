@@ -1,5 +1,5 @@
 /**
- * The workspace page at /w/:workspace: its documents by form, its decision records, the connectors its readers
+ * The workspace page at /w/:workspace (VAN-5010): its landing (space-overview.ts), its documents by form, its decision records, the connectors its readers
  * see, its publications, who holds a role (authors only, as in the API),
  * and recent activity. Tabs are links (?tab=); every write goes through the
  * same API routes and checks as any client.
@@ -23,8 +23,11 @@ import { ROADMAP_LOADER } from './work-views.ts';
 import { BULK_SCRIPT, SAVE_QUERY_SCRIPT } from './work-bulk.ts';
 import { LIBRARY_SCRIPT, libraryItems, libraryTools, plural, spaceName, when, type Layout, type LibraryOptions, type Sort } from './library.ts';
 import { FORMS } from '../documents/form.ts';
+import { overviewHtml, type SpaceOverview } from './space-overview.ts';
+import type { Crumb, SpaceLink } from './frame.ts';
+import type { IconName } from './icons.ts';
 
-export type WorkspaceTab = 'documents' | 'decisions' | 'work' | 'connectors' | 'publications' | 'members' | 'activity';
+export type WorkspaceTab = 'overview' | 'documents' | 'decisions' | 'work' | 'connectors' | 'publications' | 'members' | 'activity';
 
 export interface WorkspaceModel {
   readonly nonce: string;
@@ -61,12 +64,14 @@ export interface WorkspaceModel {
   readonly scope?: WorkspaceScope;
   /** The program the workspace serves, with its profile; absent when it serves none. */
   readonly program?: WorkspaceScope;
+  /** The landing's bar, lanes, and recent records. */
+  readonly overview?: SpaceOverview;
   readonly now?: number;
 }
 
 
 function tabUrl(ws: AccessibleWorkspace, tab: WorkspaceTab): string {
-  return `/w/${encodeURIComponent(ws.slug)}${tab === 'documents' ? '' : `?tab=${tab}`}`;
+  return `/w/${encodeURIComponent(ws.slug)}${tab === 'overview' ? '' : `?tab=${tab}`}`;
 }
 
 /** The folder chips over the list: every diagram, each folder, and (for authors) a new one. */
@@ -80,10 +85,15 @@ function folderBar(m: WorkspaceModel, all: number): string {
   const make = author ? `<details class="new-folder"><summary class="chip">${ico('plus', 13)}New folder</summary><form class="inline-form" data-api="${api}" data-next="folder"><input class="field" name="name" maxlength="80" placeholder="Folder name" aria-label="Folder name" required><button class="btn primary sm">Make it</button></form></details>` : '';
   const current = folders.find((f) => f.id === m.folder);
   const manage = author && current ? `<div class="folder-manage"><form class="inline-form" data-api="${api}/${encodeURIComponent(current.id)}" data-method="PATCH"><input class="field" name="name" maxlength="80" value="${escapeHtml(current.name)}" aria-label="Folder name" required><button class="btn sm">Rename</button></form><button class="btn ghost sm" type="button" data-delete="${api}/${encodeURIComponent(current.id)}" data-next="${base}">${ico('trash', 14)}Remove folder</button><span class="f-hint">Removing a folder keeps its diagrams in the workspace.</span></div>` : '';
-  return `<div class="folders"><div class="folder-chips" role="group" aria-label="Folders">${chip(base, `${ico('grid', 13)}All documents`, all, !m.folder)}${folders.map((f) => chip(`${base}?folder=${encodeURIComponent(f.id)}`, `${ico('layers', 13)}${escapeHtml(f.name)}`, f.count, f.id === m.folder)).join('')}${make}</div>${manage}</div>`;
+  return `<div class="folders"><div class="folder-chips" role="group" aria-label="Folders">${chip(base, `${ico('grid', 13)}All documents`, all, !m.folder)}${folders.map((f) => chip(`${base}&folder=${encodeURIComponent(f.id)}`, `${ico('layers', 13)}${escapeHtml(f.name)}`, f.count, f.id === m.folder)).join('')}${make}</div>${manage}</div>`;
 }
 
 /** The workspace's documents, a section per form, or one folder's. */
+/** The landing's few newest documents as cards; the Documents part holds every one with its folders and switches. */
+function newestCards(m: WorkspaceModel, mine: readonly HomeDocument[], now: number): string {
+  return libraryItems({ documents: mine.slice(0, 6), workspaces: new Map([[m.workspace.id, m.workspace]]), userId: m.user.id, admin: m.user.admin, sort: 'recent', layout: 'grid', href: () => tabUrl(m.workspace, 'documents'), empty: '<b>No documents yet.</b> An agent saves one over MCP, or start one with New diagram.', now });
+}
+
 function documentsTab(m: WorkspaceModel, mine: readonly HomeDocument[], now: number): string {
   const shown = m.folder ? mine.filter((d) => d.folderId === m.folder) : mine;
   const folder = m.folders?.find((f) => f.id === m.folder);
@@ -102,7 +112,7 @@ function documentsTab(m: WorkspaceModel, mine: readonly HomeDocument[], now: num
       if (sort !== 'recent') p.set('sort', sort);
       if (layout !== 'grid') p.set('layout', layout);
       const q = p.toString();
-      return `${tabUrl(m.workspace, 'documents')}${q ? `?${q}` : ''}`;
+      return `${tabUrl(m.workspace, 'documents')}${q ? `&${q}` : ''}`;
     },
     empty: folder ? '<b>This folder is empty.</b> Move a diagram here from the menu on its card.' : m.workspace.role === 'author' ? '<b>Nothing here yet.</b> Start a diagram with New diagram, import a drawing, or let an agent save a diagram, pages, or a deck.' : '<b>Nothing here yet.</b> Diagrams, pages, and decks appear when an author saves one.',
     now,
@@ -260,26 +270,32 @@ export function workspaceHtml(m: WorkspaceModel): string {
   const ws = m.workspace;
   const mine = m.documents.filter((d) => d.workspaceId === ws.id);
   const name = spaceName(ws, m.user.id);
-  const tabs: [WorkspaceTab, string, string][] = [
-    ['documents', 'Documents', String(mine.length)],
-    ...(m.decisionCount !== undefined ? [['decisions', 'Decisions', String(m.decisionCount)] as [WorkspaceTab, string, string]] : []),
-    ...(m.workCount !== undefined ? [['work', 'Work', String(m.workCount)] as [WorkspaceTab, string, string]] : []),
-    ['connectors', 'Connectors', m.sources ? String(m.sources.length) : ''],
-    ['publications', 'Publications', m.publications ? String(m.publications.length) : ''],
-    ...(ws.role === 'author' ? [['members', 'Members', m.members ? String(m.members.length) : ''] as [WorkspaceTab, string, string]] : []),
-    ['activity', 'Activity', ''],
+  const parts: [WorkspaceTab, string, IconName, number | undefined][] = [
+    ['overview', 'Overview', 'overview', undefined],
+    ['documents', 'Documents', 'diagram', mine.length],
+    ...(m.decisionCount !== undefined ? [['decisions', 'Records', 'record', m.decisionCount] as [WorkspaceTab, string, IconName, number]] : []),
+    ...(m.workCount !== undefined ? [['work', 'Work', 'road', m.workCount] as [WorkspaceTab, string, IconName, number]] : []),
+    ['connectors', 'Connectors', 'link', m.sources?.length],
+    ...(m.publications?.length || m.tab === 'publications' ? [['publications', 'Publications', 'export', m.publications?.length] as [WorkspaceTab, string, IconName, number | undefined]] : []),
+    ...(ws.role === 'author' ? [['members', 'Members', 'users', m.members?.length] as [WorkspaceTab, string, IconName, number | undefined]] : []),
+    ['activity', 'Activity', 'clock', undefined],
   ];
-  const tabBar = `<nav class="tabs" aria-label="Workspace">${tabs.map(([id, label, n]) => `<a href="${tabUrl(ws, id)}"${m.tab === id ? ' aria-current="page"' : ''}>${label}${n ? `<span class="tally">${n}</span>` : ''}</a>`).join('')}</nav>`;
-  const crumbs = m.visiting ? `<a href="/admin">Admin</a>${ico('right', 12)}` : `<a href="/">Home</a>${ico('right', 12)}`;
+  const spaceNav: SpaceLink[] = parts.map(([id, label, icon, count]) => ({ label, href: tabUrl(ws, id), icon, ...(count !== undefined ? { count } : {}), current: m.tab === id }));
+  const here = parts.find(([id]) => id === m.tab)?.[1] ?? 'Overview';
+  const crumbs: Crumb[] = [...(m.visiting ? [{ label: 'Admin', href: '/admin' }] : []), ...(m.tab === 'overview' ? [] : [{ label: name, href: tabUrl(ws, 'overview') }]), { label: m.tab === 'overview' ? name : here }];
   const visit = m.visiting ? `<div class="banner"><span>You see this ${ws.kind === 'personal' ? 'personal space' : 'workspace'} as an org admin. It is not shared with you, so it stays out of your sidebar. Find it again in Admin, under Workspaces.</span></div>` : '';
-  const head = `<header class="ws-head"><nav class="crumbs" aria-label="Breadcrumb">${crumbs}<span aria-current="page">${escapeHtml(name)}</span></nav>${visit}
-<div class="ws-title"><span class="ws-mark fam-${familyFor(ws.slug)}" aria-hidden="true">${escapeHtml(initials(ws.name).slice(0, 1))}</span><div><h1>${escapeHtml(name)}</h1><div class="ws-meta"><span>${ws.kind === 'team' ? 'Team workspace' : 'Personal workspace'}</span><span class="pill ${ws.role === 'author' ? 'info' : ''}">${ws.role === 'author' ? 'You can edit' : 'You can view'}</span></div></div>
-<div class="ws-acts"><a class="btn" href="/api/v1/workspaces/${encodeURIComponent(ws.slug)}/export" download>${ico('export')}Download all</a>${ws.role === 'author' ? `<a class="btn" href="/import/${encodeURIComponent(ws.slug)}">${ico('import')}Import</a><a class="btn primary" href="/new?in=${encodeURIComponent(ws.slug)}">${ico('plus')}New diagram</a>` : ''}</div></div>${scopesHtml(m)}${tabBar}</header>`;
-  const body = m.tab === 'decisions' && m.decisions ? decisionsTab(ws, m.decisions) : m.tab === 'work' && m.work ? workTab(ws, m.work) : m.tab === 'connectors' ? connectors(m, now) : m.tab === 'publications' ? publications(m, now) : m.tab === 'members' && ws.role === 'author' ? members(m) : m.tab === 'activity' ? activity(m, now) : documentsTab(m, mine, now);
+  const acts = `<div class="ws-acts"><a class="btn" href="/api/v1/workspaces/${encodeURIComponent(ws.slug)}/export" download>${ico('export')}Download all</a>${ws.role === 'author' ? `<a class="btn" href="/import/${encodeURIComponent(ws.slug)}">${ico('import')}Import</a><a class="btn primary" href="/new?in=${encodeURIComponent(ws.slug)}">${ico('plus')}New diagram</a>` : ''}</div>`;
+  const about = m.program?.profile.find((f) => f.field === 'description')?.value ?? m.scope?.profile.find((f) => f.field === 'description')?.value;
+  const landing = `${visit}<header class="sp-head"><span class="ws-mark fam-${familyFor(ws.slug)}" aria-hidden="true">${escapeHtml(initials(ws.name).slice(0, 1))}</span><div class="sp-words"><h1>${escapeHtml(name)}</h1>${about ? `<p>${escapeHtml(about)}</p>` : ''}<div class="ws-meta"><span>${ws.kind === 'team' ? 'Team workspace' : 'Personal workspace'}</span><span class="pill ${ws.role === 'author' ? 'info' : ''}">${ws.role === 'author' ? 'You can edit' : 'You can view'}</span></div></div>${acts}</header>`;
+  const partHead = `${visit}<header class="part-head"><h1>${escapeHtml(here)}</h1>${m.tab === 'documents' ? acts : ''}</header>`;
+  const scopes = scopesHtml(m);
+  const body = m.tab === 'overview' && m.overview
+    ? `${overviewHtml(ws, m.overview, landing, newestCards(m, mine, now))}${scopes ? `<section class="sp-about" aria-label="About">${scopes}</section>` : ''}`
+    : `${m.tab === 'decisions' || m.tab === 'work' ? visit : partHead}${m.tab === 'decisions' && m.decisions ? decisionsTab(ws, m.decisions) : m.tab === 'work' && m.work ? workTab(ws, m.work) : m.tab === 'connectors' ? connectors(m, now) : m.tab === 'publications' ? publications(m, now) : m.tab === 'members' && ws.role === 'author' ? members(m) : m.tab === 'activity' ? activity(m, now) : documentsTab(m, mine, now)}`;
   const toast = '<div class="toast toast-float" id="toast" role="status" hidden><span></span></div>';
   const { spaces, shared, starred } = frameWorkspaces(m.workspaces, m.documents, m.user.id);
   return appPage(
-    { title: name, nonce: m.nonce, ...(m.csrf ? { csrf: m.csrf } : {}), user: m.user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: m.visiting ? { kind: 'admin' } : { kind: 'workspace', slug: ws.slug }, agents: m.agents, body: `${head}${body}${toast}` },
+    { title: name, nonce: m.nonce, ...(m.csrf ? { csrf: m.csrf } : {}), user: m.user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: m.visiting ? { kind: 'admin' } : { kind: 'workspace', slug: ws.slug }, agents: m.agents, crumbs, spaceNav, body: `${body}${toast}` },
     RUN_SCRIPT + LIBRARY_SCRIPT + (m.tab === 'work' ? ROADMAP_LOADER + BULK_SCRIPT + SAVE_QUERY_SCRIPT : '') + (m.decisions?.ruleable?.size ? RULE_SCRIPT : ''),
   );
 }

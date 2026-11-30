@@ -82,7 +82,7 @@ export function accountHtml(m: AccountModel): string {
     ? `<section class="acct-sec" aria-labelledby="ca-h"><header><h2 id="ca-h">Connected apps</h2><p>Apps you let in by signing in from them, such as Claude. Each acts as you until you disconnect it.</p></header><ul class="tk-list">${legacy.map(connectionRow).join('')}</ul></section>`
     : '';
   const list = live.length ? live.map((t) => tokenRow(t, now)).join('') : '';
-  const body = `<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a>${ico('right', 12)}<span aria-current="page">Account</span></nav>
+  const body = `<nav class="crumbs" aria-label="Breadcrumb"><span aria-current="page">Account</span></nav>
 <header class="acct-head">${avatar(m.user.name, 'lg')}<div><h1>${escapeHtml(m.user.name)}</h1>${m.user.email ? `<p>${escapeHtml(m.user.email)}</p>` : ''}</div></header>
 ${agents}${delegationsSection(m.delegations, m.actors)}${apps}
 <section class="acct-sec" aria-labelledby="tk-h"><header><h2 id="tk-h">Tokens</h2><p>A token lets an agent or a script act as you on this hub. Claude Code asks for one when you add the Vantage plugin. Anyone who holds it can do what you can, so keep it like a password.</p></header>

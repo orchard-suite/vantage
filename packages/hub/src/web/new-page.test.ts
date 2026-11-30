@@ -40,13 +40,13 @@ describe('new diagram', () => {
     expect(res.headers.get('content-type')).toBe('image/svg+xml');
   });
 
-  test('home narrows to one workspace and keeps the filter on its switches', async () => {
+  test('All documents narrows to one workspace and keeps the filter on its switches', async () => {
     await t.json('/api/v1/workspaces/nina/documents', { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: starters()[0]!.yaml, name: 'Mine' }) });
-    const html = await (await t.app.request('/?in=nina&sort=name', { headers: me.headers })).text();
-    expect(html).toContain('Start something');
+    const html = await (await t.app.request('/?show=all&in=nina&sort=name', { headers: me.headers })).text();
+    expect(html).toContain('All documents');
     expect(html).toContain('href="/new?in=nina"');
     expect(html).toContain('Mine');
-    const none = await (await t.app.request('/?in=elsewhere', { headers: me.headers })).text();
+    const none = await (await t.app.request('/?show=all&in=elsewhere', { headers: me.headers })).text();
     expect(none).toContain('Nothing matches these filters.');
   });
 });
