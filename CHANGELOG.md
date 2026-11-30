@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.52.0](https://github.com/orchard-suite/vantage/compare/v4.51.3...v4.52.0) (2026-11-30)
+
+### Features
+
+* **vantage:** make drift notices opt-in per person ([7bb57ed](https://github.com/orchard-suite/vantage/commit/7bb57ed56f51ff5c9744281d641f4cc687fbe93f))
+
+### Bug Fixes
+
+* **vantage:** send drift only when it changes ([33bcf00](https://github.com/orchard-suite/vantage/commit/33bcf00219904d46e8bd1cb4263e425735f775a6))
+
 ## [4.51.3](https://github.com/orchard-suite/vantage/compare/v4.51.2...v4.51.3) (2026-11-30)
 
 ### Bug Fixes
