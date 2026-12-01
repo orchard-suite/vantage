@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.87.7](https://github.com/orchard-suite/vantage/compare/v4.87.6...v4.87.7) (2026-12-01)
+
+### Bug Fixes
+
+* **vantage:** let mirror owners run and re-arm ([b23cd23](https://github.com/orchard-suite/vantage/commit/b23cd234fedc3aeb0a6e78e181a3e63c8055af15))
+
 ## [4.87.6](https://github.com/orchard-suite/vantage/compare/v4.87.5...v4.87.6) (2026-12-01)
 
 ### Bug Fixes
