@@ -33,6 +33,8 @@ describe('a document takes a new slug through its move', () => {
     const both = await move({ workspace: team.slug, slug: 'storefront' });
     expect(both.body).toMatchObject({ slug: 'storefront', workspace: team.slug, url: `/w/${team.slug}/storefront` });
     for (const from of [doc.slug, 'shop-atlas']) expect((await t.app.request(`/w/${home}/${from}`, { headers: me.headers })).headers.get('location')).toBe(`/w/${team.slug}/storefront`);
+    const viewLink = await t.app.request(`/w/${home}/shop-atlas?view=context&box=orders`, { headers: me.headers });
+    expect(viewLink.headers.get('location')).toBe(`/w/${team.slug}/storefront?view=context&box=orders`);
 
     const other = await diagram(t, me.headers, team.slug, 'Billing map');
     const taken = await move({ slug: other.slug });
