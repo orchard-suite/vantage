@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.81.2](https://github.com/orchard-suite/vantage/compare/v4.81.1...v4.81.2) (2026-12-01)
+
+### Bug Fixes
+
+* **vantage:** end stale-reference cards in one act ([de076fd](https://github.com/orchard-suite/vantage/commit/de076fd1dd60187e0583bebcf6310e1e62189338))
+
 ## [4.81.1](https://github.com/orchard-suite/vantage/compare/v4.81.0...v4.81.1) (2026-12-01)
 
 ### Bug Fixes
