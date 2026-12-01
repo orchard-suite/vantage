@@ -3681,6 +3681,12 @@ to that link.
   starter) and turn the mirror on:
   `vantage_workspaces {"action": "mirror", "slug": "shop-jira", "connector": "jira", "kind": "SHOP", "mapping": "<the YAML>", "sister": "shop"}`.
   Only the workspace's owner or an org admin may.
+- **Its connector behind the lock.** The lock stops authors changing the
+  mirror's connector too. Its owner or an org admin still switches it on
+  or off, sets its schedule, and runs it now:
+  `vantage_connector_save {"workspace": "shop-jira", "connector": "jira", "enabled": true, "every": 60}`,
+  then `vantage_connector_run`. A change to its kind, client, settings, or
+  name is refused while the mirror is live; cut it over first.
 - **What comes across.** Every issue, as an item of the kind, numbered as
   in Jira when the kind's prefix is the project key: its title, body,
   state, owner, labels, parent and links, comments as notes, and its
@@ -3698,8 +3704,17 @@ to that link.
 - **Sister.** A mirror sits under one native workspace, where the team
   works from now on: `"action": "sister"`. The sidebar nests it there, and
   the sister lists its mirrors.
-- **Cutover.** `"action": "cutover"` stops the connector for good. Every
-  item keeps its Jira key and link, and the workspace takes writes at once.
+- **Cutover.** `"action": "cutover"` stops the connector. Every item
+  keeps its Jira key and link, and the workspace takes writes at once.
+  A cut-over workspace is armed again with the same `"action": "mirror"`
+  only while nothing but its mirror's connector ever wrote an item there
+  (VAN-3078): no item made, changed, noted, or given a file by anyone
+  else. Armed again, it owes a full read (`"readAll": true`): its next
+  run reads every ticket, meets each item it
+  wrote before by the ticket's key, so nothing is made twice, and sends
+  every file still owed. Switch its connector on again, since the cut
+  switched it off. Once anyone else wrote there, the answer names that
+  write and the workspace never mirrors again.
 - **Read-only.** Any workspace that is not a live mirror can be made
   read-only by its owner or an admin: `"action": "readOnly", "on": true`.
 - **A copy is a mirror run once.** When a tracker is being retired, a
@@ -3712,7 +3727,10 @@ to that link.
   again, and the copy finishes on the first such run that lands whole. An
   archived Jira project answers no search, so the reader then reads it
   issue by issue by key; it never restores or changes the project. Files
-  up to 2 GB come across, Jira's own ceiling.
+  up to 2 GB come across, Jira's own ceiling. A copy archived before its
+  connector ever ran is restored by an org admin, armed again with
+  `"once": "archive"`, its connector switched on, and run: it archives
+  itself again when done.
 
 ### Archived workspaces
 

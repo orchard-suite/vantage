@@ -2,19 +2,25 @@
  * How a workspace is set up as a mirror (VAN-3076): its source, the switch
  * that cuts it over, the owner's read-only switch, and the sister it sits
  * under. Only the workspace's owner and org admins change any of them, and
- * a lock never stops them: they decide the lock.
+ * a lock never stops them: they decide the lock. The same people steer the
+ * mirror's own connector behind its lock: switch it on or off, set its
+ * schedule, and run it now; nothing else of it changes while it is live.
+ * A cut-over workspace mirrors again only when nothing but its mirror's
+ * connector ever wrote an item there (VAN-3078).
  */
 import { JiraSourceSchema } from '@vantage/connectors';
 import type { AppContext } from './context.ts';
 import type { Principal } from './auth/principal.ts';
 import { audit } from './audit.ts';
-import { isWorkspaceOwner, requireWorkspace, type AccessibleWorkspace } from './authz.ts';
+import { isWorkspaceOwner, lockText, requireWorkspace, workspaceLock, type AccessibleWorkspace } from './authz.ts';
 import { badRequest, forbidden, HttpError } from './http.ts';
 import { maybe } from './db/db.ts';
 import { kindByPrefix } from './tracking/kinds.ts';
 import { parseMapping } from './tracking/import-map.ts';
 import { connectorBySlug } from './tracking/tickets.ts';
 import { mirrorOfWorkspace, type MirrorRow } from './sources/mirror.ts';
+import { connectorChanged, connectorIn, type SourceRow } from './sources/repo.ts';
+import type { ConnectorInput } from './sources/save.ts';
 import { setMembers, type Member } from './workspace-members.ts';
 import { archiveWorkspace } from './workspace-lifecycle.ts';
 
@@ -43,11 +49,30 @@ export interface MirrorInput {
   readonly once?: 'cut' | 'archive' | undefined;
 }
 
-/** Makes the workspace a live mirror of the project its connector reads; from now on only that connector writes it. */
+/** The first item write in the workspace by anyone but the mirror's own connector, oldest first; none means only the mirror ever wrote there. */
+async function otherWrite(ctx: AppContext, workspaceId: string, sourceId: string | null): Promise<{ key: string; type: string; actor: string; at: Date } | undefined> {
+  return maybe(
+    ctx.db,
+    `select i.key, e.type, e.at, coalesce(u.display_name, u.subject, e.actor_id, 'someone') as actor
+       from item_events e join items i on i.id = e.item_id left join users u on u.id = e.actor_id
+      where i.workspace_id = $1 and e.actor_id is distinct from $2 order by e.position limit 1`,
+    [workspaceId, sourceId ? `connector:${sourceId}` : null],
+  );
+}
+
+/**
+ * Makes the workspace a live mirror of the project its connector reads; from now on only that connector writes it.
+ * A cut-over workspace is armed again only when no item there was ever made or changed by anyone but its mirror's
+ * connector (VAN-3078). It owes a full read (`read_all`): its next run reads every ticket, meets each item it wrote by the ticket's key, and sends every file still owed.
+ */
 export async function startMirror(ctx: AppContext, p: Principal, slug: string, input: MirrorInput): Promise<MirrorRow> {
   const ws = await owned(ctx, p, slug);
   const before = await mirrorOfWorkspace(ctx.db, ws.id);
-  if (before && !before.live) throw new HttpError(409, `${ws.slug} was cut over on ${before.cut_at?.toISOString().slice(0, 10)}; a cut-over workspace takes writes and never mirrors again`);
+  const rearm = before !== undefined && !before.live;
+  if (rearm) {
+    const w = await otherWrite(ctx, ws.id, before.source_id);
+    if (w) throw new HttpError(409, `${ws.slug} was cut over on ${before.cut_at?.toISOString().slice(0, 10)} and ${w.actor} wrote ${w.key} there (${w.type}, ${w.at.toISOString().slice(0, 10)}); a cut-over workspace someone else wrote takes writes and never mirrors again`);
+  }
   const found = await connectorBySlug(ctx.db, ws.id, input.connector);
   if (!found) throw badRequest(`${ws.slug} has no connector ${input.connector}; make a ${JIRA_MIRROR} connector there first`);
   if (found.connector !== JIRA_MIRROR) throw badRequest(`${input.connector} is a ${found.connector} connector; a mirror reads with a ${JIRA_MIRROR} connector`);
@@ -62,13 +87,31 @@ export async function startMirror(ctx: AppContext, p: Principal, slug: string, i
   const site = config.data.url.replace(/\/$/, '');
   await ctx.db.query(
     `insert into workspace_mirrors (workspace_id, org_id, source_id, tracker, site, project, kind_id, mapping, live, started_by, once) values ($1, $2, $3, 'jira', $4, $5, $6, $7, true, $8, $9)
-     on conflict (workspace_id) do update set source_id = excluded.source_id, site = excluded.site, project = excluded.project, kind_id = excluded.kind_id, mapping = excluded.mapping, once = excluded.once`,
-    [ws.id, p.orgId, found.id, site, config.data.project, kind.id, input.mapping, p.userId.startsWith('connector:') ? null : p.userId, input.once ?? null],
+     on conflict (workspace_id) do update set source_id = excluded.source_id, site = excluded.site, project = excluded.project, kind_id = excluded.kind_id, mapping = excluded.mapping, once = excluded.once, live = true, cut_by = null, cut_at = null, read_all = workspace_mirrors.read_all or $10::boolean`,
+    [ws.id, p.orgId, found.id, site, config.data.project, kind.id, input.mapping, p.userId.startsWith('connector:') ? null : p.userId, input.once ?? null, rearm],
   );
   if (input.sister !== undefined) await setSister(ctx, p, ws.slug, input.sister);
-  await say(ctx, p, 'workspace.mirror.start', ws, { connector: input.connector, kind: kind.prefix, project: config.data.project, site, ...(input.once ? { once: input.once } : {}) });
-  ctx.log.info('workspace.mirror.start', { workspaceId: ws.id, sourceId: found.id, project: config.data.project });
+  await say(ctx, p, rearm ? 'workspace.mirror.rearm' : 'workspace.mirror.start', ws, { connector: input.connector, kind: kind.prefix, project: config.data.project, site, ...(input.once ? { once: input.once } : {}) });
+  ctx.log.info(rearm ? 'workspace.mirror.rearm' : 'workspace.mirror.start', { workspaceId: ws.id, sourceId: found.id, project: config.data.project });
   return (await mirrorOfWorkspace(ctx.db, ws.id))!;
+}
+
+/**
+ * The live mirror's own connector, when the caller may steer it behind the lock: the workspace's owner or an org
+ * admin, acting at author, on the connector its live mirror reads with. Undefined otherwise, and the usual checks answer.
+ */
+export async function steeredMirrorConnector(ctx: AppContext, p: Principal, slug: string, connector: string): Promise<{ readonly ws: AccessibleWorkspace; readonly s: SourceRow } | undefined> {
+  const ws = await requireWorkspace(ctx.db, p, slug, 'viewer');
+  if (workspaceLock(ws) !== 'mirror' || ws.granted !== 'author' || !isWorkspaceOwner(p, ws)) return undefined;
+  const s = await connectorIn(ctx.db, ws.id, connector);
+  const m = s ? await mirrorOfWorkspace(ctx.db, ws.id) : undefined;
+  return s && m?.live && m.source_id === s.id ? { ws, s } : undefined;
+}
+
+/** Refuses a change to a live mirror's connector past its switch and its schedule: its kind, client, settings, and name stay while it mirrors. */
+export async function steerOnly(ctx: AppContext, ws: AccessibleWorkspace, s: SourceRow, input: ConnectorInput): Promise<void> {
+  if (input.name === s.name && !connectorChanged(s, { connector: input.connector, client_id: input.clientId, config: input.config })) return;
+  throw forbidden(`${await lockText(ctx.db, ws)}; its owner or an org admin may switch ${s.slug} on or off, set its schedule (every), and run it now, and nothing else of it changes while the mirror is live`);
 }
 
 /** Cuts the mirror over: the connector stops, every item and its provenance stays, and the workspace takes writes at once. */
