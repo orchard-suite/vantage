@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.76.1](https://github.com/orchard-suite/vantage/compare/v4.76.0...v4.76.1) (2026-12-01)
+
+### Bug Fixes
+
+* **vantage:** restore the runs line in the spec ([3856ae6](https://github.com/orchard-suite/vantage/commit/3856ae696b0fb5ac06e24aec08296ace35d95cb1))
+* **vantage:** never inherit a scope's description ([0633755](https://github.com/orchard-suite/vantage/commit/06337558f634453caa375983b34cc81c1c16453f))
+
 ## [4.76.0](https://github.com/orchard-suite/vantage/compare/v4.75.0...v4.76.0) (2026-12-01)
 
 ### Features
