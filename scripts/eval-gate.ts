@@ -4,14 +4,15 @@
  * case scoring under its baseline less a margin, or under a floor, runs
  * again, and fails only if the score of every run it finished stays low.
  * A run the harness threw out counts as none. On a pass the gate adds each
- * case's score to `evals/baseline.json`, which the lander commits with the
- * change; the file is not an input of the evals.
+ * case's score to the lander's own record of scores, outside the tree, so
+ * the check never changes what it proves. `evals/baseline.json` seeds a
+ * case that record does not hold yet.
  *
  *   bun scripts/eval-gate.ts            run the suite and judge it
  */
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 
 /** How far under its baseline a case may score before it is checked again. */
 export const MARGIN = 0.2;
@@ -59,6 +60,11 @@ export function barOf(history: readonly number[] | undefined): number {
   return round(base === undefined ? FLOOR : Math.max(FLOOR, base - MARGIN));
 }
 
+/** Each case's recent scores: the lander's own where it holds the case, the committed seed where it does not. */
+export function historyOf(seed: Baseline, own: Baseline | undefined): Baseline {
+  return { ...seed, ...own };
+}
+
 /** Judges each case against its own baseline. */
 export function judge(cases: readonly CaseRuns[], baseline: Baseline): Verdict[] {
   return cases.map((c) => {
@@ -90,7 +96,17 @@ export function table(verdicts: readonly Verdict[]): string {
 }
 
 const root = join(import.meta.dir, '..');
-const BASELINE = join(root, 'evals', 'baseline.json');
+const SEED = join(root, 'evals', 'baseline.json');
+/** The lander's record of scores, beside the gate's record of passed inputs. */
+const SCORES = process.env['VANTAGE_EVAL_SCORES'] ?? join(homedir(), '.cache', 'vantage', 'eval-scores.json');
+
+function own(): Baseline | undefined {
+  try {
+    return JSON.parse(readFileSync(SCORES, 'utf8')) as Baseline;
+  } catch {
+    return undefined;
+  }
+}
 
 /** Runs the suite, or one case, and answers each case's finished runs. */
 function evaluate(only?: string): CaseRuns[] {
@@ -108,7 +124,7 @@ function evaluate(only?: string): CaseRuns[] {
 }
 
 function main(): number {
-  const baseline = JSON.parse(readFileSync(BASELINE, 'utf8')) as Baseline;
+  const baseline = historyOf(JSON.parse(readFileSync(SEED, 'utf8')) as Baseline, own());
   const first = evaluate();
   const low = judge(first, baseline).filter((v) => !v.ok).map((v) => v.name);
   if (low.length) console.log(`\neval gate: ${low.join(', ')} scored under its bar; running ${low.length === 1 ? 'it' : 'them'} ${RUNS} more times\n`);
@@ -119,8 +135,9 @@ function main(): number {
     console.log(`eval gate: ${failed.map((v) => v.name).join(', ')} stayed under its own recent scores; the landing stops (VAN-5014)`);
     return 1;
   }
-  writeFileSync(BASELINE, `${JSON.stringify(recorded(baseline, verdicts), null, 2)}\n`);
-  console.log('eval gate: passed; evals/baseline.json now holds these scores: commit it with the change');
+  mkdirSync(dirname(SCORES), { recursive: true });
+  writeFileSync(SCORES, `${JSON.stringify(recorded(baseline, verdicts), null, 2)}\n`);
+  console.log(`eval gate: passed; ${SCORES} now holds these scores`);
   return 0;
 }
 

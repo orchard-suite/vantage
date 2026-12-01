@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { barOf, judge, pooled, recorded, runsOf, KEEP } from './eval-gate.ts';
+import { barOf, historyOf, judge, pooled, recorded, runsOf, KEEP } from './eval-gate.ts';
 
 describe('the eval gate', () => {
   test("a case's bar is its baseline less the margin, never under the floor; a new case answers to the floor", () => {
@@ -39,7 +39,12 @@ describe('the eval gate', () => {
     expect(after['a']).toHaveLength(KEEP);
   });
 
-  test('the committed baseline names every case in the suite', () => {
+  test("the lander's own scores win over the seed, and the seed answers for a case they lack", () => {
+    expect(historyOf({ a: [0.9], b: [0.8] }, { a: [1, 1] })).toEqual({ a: [1, 1], b: [0.8] });
+    expect(historyOf({ a: [0.9] }, undefined)).toEqual({ a: [0.9] });
+  });
+
+  test('the committed seed names every case in the suite', () => {
     const root = join(import.meta.dir, '..');
     const baseline = JSON.parse(readFileSync(join(root, 'evals', 'baseline.json'), 'utf8')) as Record<string, number[]>;
     const cases = [...new Bun.Glob('*/prompt.md').scanSync(join(root, 'evals'))].map((p) => p.split('/')[0]!).sort();
