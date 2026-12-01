@@ -49,7 +49,7 @@ export interface AccountModel {
 
 /** What an automation token reaches, in a few words (VAN-2014). */
 function reachOf(s: TokenScope): string {
-  const where = s.reach === 'maker' ? 'Every workspace' : s.workspaceIds ? `${s.workspaceIds.length} workspaces` : 'One workspace';
+  const where = s.reach === 'estate' ? 'The whole estate' : s.reach === 'maker' ? 'Every workspace' : s.workspaceIds ? `${s.workspaceIds.length} workspaces` : 'One workspace';
   return `${where}, ${s.role === 'author' ? 'author' : 'viewer'}`;
 }
 

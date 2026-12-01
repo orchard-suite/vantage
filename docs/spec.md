@@ -707,7 +707,7 @@ diagrams, points an embed at a storage account static site or at the hub.
   that agent and reaches only the workspaces its token names; disconnecting the agent
   ends the token. An automation token names one workspace, a set of
   workspaces (`workspaces`), or every workspace its maker may open
-  (workspace `*`; for an org reader or an org admin, the estate), at one role, viewer or author (VAN-2014). In each it
+  (workspace `*`; for an org reader, the estate), or, made by an org admin or an org reader, every workspace in the organization as a viewer (workspace `estate`, VAN-3081), which reads at org reader reach only while its maker still reads the estate; each at one role, viewer or author (VAN-2014). In each it
   holds the lower of that role and its maker's own, so it never reaches
   past its maker. A viewer token for more than one workspace is refused
   every method but GET, HEAD, and OPTIONS, so a service such as a cost
@@ -1496,7 +1496,15 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   cut. Every zoom counts only workspaces the reader may open. The text
   space, `GET /api/v1/analytics/<zoom>`, a workspace's Analytics tab, and
   `/analytics/<zoom>` give the same answer. The insight detectors that
-  count the same things read the same rows (VAN-3081).
+  count the same things read the same rows (VAN-3081). The same facts
+  leave as summarised tables for an estate's Orrery datasets, since
+  Vantage keeps no reports (ORC-0053): `GET /api/v1/analytics/tables`
+  lists them (runs by week and agent, items shipped by week and scope,
+  waits by week and scope), and `GET /api/v1/analytics/tables/<id>`
+  answers one as `{ columns, rows }`, typed columns and rows in their
+  order, newest week first, counted over what the caller may open and
+  kept under 60,000 bytes by dropping the oldest weeks, with
+  `X-Vantage-Weeks` saying how many it kept.
 - **Many writers.** A rewrite of a record, an item, a page, or a document
   that exists merges from the version its writer read: the version a
   write names, or the one the run last read whole. Only what the writer

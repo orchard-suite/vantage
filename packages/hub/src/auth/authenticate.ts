@@ -75,6 +75,8 @@ export async function authenticate(db: Db, config: Config, log: Logger, req: Req
         ...(agent ? { agent: { id: agent.id, label: agentLabel(agent) } } : {}),
         ...(run ? { run } : {}),
         ...pick(user),
+        // A token at the estate's reach reads as an org reader while its maker still reads the estate (VAN-3081); its viewer role keeps it from writing.
+        ...(token.kind === 'automation' && token.scope.reach === 'estate' && (user.is_admin || user.is_reader) ? { reader: true as const } : {}),
       },
     };
   }
