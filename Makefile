@@ -23,6 +23,11 @@ check:
 # The committed seed of each case's scores is no input: refreshing it does
 # not make a landing judge the skills again.
 EVAL_INPUTS = skills evals .claude-plugin .mcp.json ':(exclude)evals/baseline.json'
+# The plugin manifest's version belongs to the release, not to the evals: a
+# release that lands while a landing waits rewrites it, and must not make the
+# landing judge the same skills again. The pass is keyed by the manifest with
+# its version left out.
+EVAL_MANIFEST = .claude-plugin/plugin.json
 EVAL_PASSED ?= $(HOME)/.cache/vantage/evals-passed
 # The gate judges each case against its own recent scores, checks a low
 # case again before it fails it, and on a pass records the scores on this
@@ -33,7 +38,7 @@ evals:
 	if git diff --quiet $$base -- $(EVAL_INPUTS); then \
 		echo "evals: no skill or eval changed since this tree left origin/main"; \
 	else \
-		inputs=$$(git ls-files -s -- $(EVAL_INPUTS) | git hash-object --stdin); \
+		inputs=$$({ git ls-files -s -- $(EVAL_INPUTS) ':(exclude)$(EVAL_MANIFEST)'; git show :$(EVAL_MANIFEST) | sed -E 's/"version": *"[^"]*"//'; } | git hash-object --stdin); \
 		if [ -f "$(EVAL_PASSED)/$$inputs" ] && git diff --quiet HEAD -- $(EVAL_INPUTS); then \
 			echo "evals: these skills and evals passed on this machine already ($$inputs)"; \
 		else \
