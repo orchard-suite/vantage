@@ -2380,6 +2380,13 @@ runs.
   a scope id (`program:payments`) or a workspace slug. Name a window with
   `#day:2026-11-29` or `#week:2026-11-23`; the answer names the earlier
   and later windows, and past twenty runs, the read that goes on.
+- Runs read at three zooms (VAN-3081). `runs/<scope>` is one scope or
+  workspace. `runs/~` is every workspace your person may open: all of
+  their agent work in one place. `runs/estate` is every workspace in the
+  organization, and answers org admins and org readers alone. Each lists
+  everyone's runs, holding only items your person may open; add `mine` to
+  keep their own: `runs/~#mine`, `runs/estate#mine,week:2026-11-23`. The
+  answer names the read that switches between them.
 - `vantage_read runs/<run>` reads one run whole: its hand-out, the items
   it worked with their size, time from its first claim to shipped, the
   release, and the proof its run record names; the items it filed; and
@@ -2387,8 +2394,10 @@ runs.
   before and after it. A long run's events go on at
   `runs/<run>#events@<position>`.
 - Over HTTP the same answers are `GET /api/v1/runs/<scope>?w=day:2026-11-29`
-  and `GET /api/v1/runs/<run>`, and a person sees them on the Runs tab of
-  a workspace and at `/runs/<scope>`.
+  (`w=mine,day:2026-11-29` for their own) and `GET /api/v1/runs/<run>`,
+  and a person sees them on the Runs tab of a workspace and at
+  `/runs/<scope>`, `/runs/~`, and `/runs/estate`, with one zoom picker and
+  one Mine or Everyone switch.
 
 ### Delegations and proposals
 
@@ -3154,7 +3163,8 @@ token never reaches past the person who made it, so a reader's token is
 a viewer wherever only the role lets it in. An org admin grants the role
 and takes it away, on the person's admin page or with
 `PATCH /api/v1/admin/users/<user>` and `{"reader": true}`. A reader's
-library stays what they own or were shared.
+library stays what they own or were shared; the estate is a zoom
+(`runs/estate`), not their sidebar.
 
 ## Scopes and owners
 

@@ -1,6 +1,9 @@
 /**
  * Runs as text (VAN-3074, VAN-0002): `runs/<scope>` lists a window's runs,
  * newest first, a page at a time, and names the call that reads on;
+ * `runs/~` does so over every workspace the caller may open and
+ * `runs/estate` over the estate (VAN-3081), and `#mine` keeps the
+ * caller's own runs;
  * `runs/<run>` answers one run whole, and `runs/<run>#events@<position>`
  * reads its events on. The Runs tab draws the same answers.
  */
@@ -9,7 +12,7 @@ import type { Principal } from '../auth/principal.ts';
 import { badRequest } from '../http.ts';
 import { clockOf, dayText } from '../day.ts';
 import { eventWhat } from './read.ts';
-import { besideOf, isRun, runsIn, runWhole, whereOf, windowOf, windowPart, type RunLane, type RunsAnswer, type RunWhole, type RunWho, RUNS_PAGE } from './runs.ts';
+import { besideOf, isRun, runsIn, runWhole, whereAddress, whereOf, windowOf, windowPart, type RunLane, type RunsAnswer, type RunWhole, type RunWho, RUNS_PAGE } from './runs.ts';
 
 /** Where the hub draws runs: one scope's or workspace's, or one run. */
 export const runsLink = (ctx: Pick<AppContext, 'config'>, id: string, part?: string): string => `${ctx.config.PUBLIC_URL}/runs/${encodeURIComponent(id)}${part ? `?w=${encodeURIComponent(part)}` : ''}`;
@@ -41,13 +44,15 @@ function laneLine(l: RunLane): string {
 
 /** A window's runs as text. */
 export function runsText(a: RunsAnswer): string {
-  const where = a.where.kind === 'workspace' ? a.where.slug : a.where.id;
+  const where = whereAddress(a.where);
   const beside = besideOf(a.window);
+  const whose = a.window.mine ? 'your own run' : 'run';
+  const other = windowPart({ ...a.window, mine: !a.window.mine });
   const lines = [
-    `runs/${where}#${windowPart(a.window)}: ${a.lanes.length}${a.more ? '+' : ''} run${a.lanes.length === 1 ? '' : 's'} in ${a.where.name} on ${windowText(a)}, newest first`,
-    `earlier: vantage_read runs/${where}#${beside.earlier}; later: vantage_read runs/${where}#${beside.later}; a week: vantage_read runs/${where}#week:${a.window.day}`,
+    `runs/${where}#${windowPart(a.window)}: ${a.lanes.length}${a.more ? '+' : ''} ${whose}${a.lanes.length === 1 ? '' : 's'} in ${a.where.name} on ${windowText(a)}, newest first`,
+    `earlier: vantage_read runs/${where}#${beside.earlier}; later: vantage_read runs/${where}#${beside.later}; a week: vantage_read runs/${where}#${windowPart({ ...a.window, span: 'week' })}; ${a.window.mine ? 'everyone' : 'only yours'}: vantage_read runs/${where}#${other}`,
   ];
-  if (!a.lanes.length) lines.push('No agent run acted on items you can see in this window.');
+  if (!a.lanes.length) lines.push(a.window.mine ? 'None of your agent runs acted on items you can see in this window.' : 'No agent run acted on items you can see in this window.');
   for (const l of a.lanes) lines.push(laneLine(l));
   if (a.more) lines.push(`More than ${RUNS_PAGE} runs acted. more: vantage_read runs/${where}#${a.more}`);
   lines.push('One run whole: vantage_read runs/<run>');
@@ -104,7 +109,7 @@ export function runText(ctx: Pick<AppContext, 'config'>, r: RunWhole, after?: nu
 
 /** `runs/<run>` or `runs/<scope>`, with its part: a window for a scope, `events@<position>` for a run. */
 export async function runsThing(ctx: AppContext, p: Principal, id: string, part: string | undefined): Promise<string> {
-  if (!id) throw badRequest('runs/<scope> lists a scope\'s runs and runs/<run> reads one; name a scope id, a workspace slug, or a run');
+  if (!id) throw badRequest('runs/<scope> lists a scope\'s runs and runs/<run> reads one; name a scope id, a workspace slug, ~ for every workspace you may open, estate, or a run');
   if (await isRun(ctx, p, id)) {
     if (part === undefined) return runText(ctx, await runWhole(ctx, p, id));
     const m = /^events(?:@(\d+))?$/.exec(part);

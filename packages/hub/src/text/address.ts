@@ -42,7 +42,7 @@ export type Address =
   | { readonly kind: 'status'; readonly at: string; readonly part?: string }
   /** A program (VAN-0003): one scope's card at `program/<scope>`, with every scope under it rolled up; `#<part>` reads one part, `#since` the change since the caller last read it. */
   | { readonly kind: 'program'; readonly scope: string; readonly part?: string }
-  /** Agent runs (VAN-3074): `runs/<scope>` a scope's or workspace's runs in a window (`#day:YYYY-MM-DD`, `#week:YYYY-MM-DD`), `runs/<run>` one run whole (`#events@<position>` reads on). */
+  /** Agent runs (VAN-3074, VAN-3081): `runs/<scope>` a scope's or workspace's runs in a window (`#day:YYYY-MM-DD`, `#week:YYYY-MM-DD`, `mine` for the reader's own), `runs/~` every workspace the reader may open, `runs/estate` the estate, `runs/<run>` one run whole (`#events@<position>` reads on). */
   | { readonly kind: 'runs'; readonly id: string; readonly part?: string }
   /** The caller's own work across every workspace: what they own, what their agents work now, what waits on them, what they watch, and what is due. */
   | { readonly kind: 'mine' }
