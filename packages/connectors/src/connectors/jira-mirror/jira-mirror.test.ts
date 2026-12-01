@@ -21,9 +21,9 @@ function site(o: { changed?: boolean; file?: number; issue?: number } = {}) {
   ]);
 }
 
-function run(kept = keptStore(), files: Uint8Array[] = [], o: Parameters<typeof site>[0] = {}) {
+function run(kept = keptStore(), files: Uint8Array[] = [], o: Parameters<typeof site>[0] = {}, read = config) {
   const f = site(o);
-  const ctx = { ...testContext(config, f.fetch, { 'https://vault.example.com/secrets/jira': 't' }), kept, files: { put: async (body: ReadableStream<Uint8Array>) => (files.push(new Uint8Array(await new Response(body).arrayBuffer())), 'b'.repeat(64)) } };
+  const ctx = { ...testContext(read, f.fetch, { 'https://vault.example.com/secrets/jira': 't' }), kept, files: { put: async (body: ReadableStream<Uint8Array>) => (files.push(new Uint8Array(await new Response(body).arrayBuffer())), 'b'.repeat(64)) } };
   return { f, kept, files, batches: drain(jiraMirrorConnector.discover(ctx)) };
 }
 
@@ -46,6 +46,16 @@ describe('jira mirror connector (VAN-3076)', () => {
     expect(JSON.parse(r.f.calls[0]!.body!).jql).toBe(`project = "BCN" AND updated >= -${60 + OVERLAP_MINUTES}m ORDER BY key ASC`);
     expect(r.files).toEqual([]);
     expect(batch!.tickets![0]!.attachments[0]!.sha256).toBe('c'.repeat(64));
+    expect(batch!.full).toBeUndefined();
+  });
+
+  test('a run the hub asks to read all reads every ticket again, says so, and still sends no file twice (VAN-3078)', async () => {
+    const before = new Date(Date.parse(TEST_NOW) - 60 * 60_000).toISOString();
+    const r = run(keptStore({ 'jira-mirror:since': before, 'jira-mirror:files': { '20': 'c'.repeat(64) }, 'jira-mirror:owed': {} }), [], {}, jiraMirrorConnector.readAll!(config));
+    const [batch] = await r.batches;
+    expect(JSON.parse(r.f.calls[0]!.body!).jql).toBe('project = "BCN" ORDER BY key ASC');
+    expect(r.files).toEqual([]);
+    expect(batch).toMatchObject({ full: true, complete: true });
   });
 
   test('a file that fails is owed: the copy does not say complete, and the next run sends it first though its ticket did not change', async () => {

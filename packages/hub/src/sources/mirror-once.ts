@@ -6,42 +6,60 @@
  * so the copy finishes only once every push the connector sent before that
  * one is written: then the hub cuts the mirror over and, when asked,
  * archives the workspace (VAN-3077).
- * A push that failed for good leaves the mirror live, so the next run
- * reads again and finishes it.
+ * A push that failed for good lost tickets that later runs, reading only
+ * what changed, would never send again. So the copy owes a full read: the
+ * hub marks it (`read_all`), asks its connector to read every ticket on
+ * each run while the mark stands (`servedConfig`), and finishes it only on
+ * a run that read them all (`full`) with none of that run's pushes failed.
  */
 import type { AppContext } from '../context.ts';
-import { maybe } from '../db/db.ts';
+import { maybe, type Db } from '../db/db.ts';
 import { enqueue, type JobLog } from '../worker/jobs.ts';
 import { audit } from '../audit.ts';
 import { rebuildNow } from '../standards/publish.ts';
 import { liveMirrorBySource } from './mirror.ts';
 import { indexWorkspaceItems } from '../tracking/store.ts';
+import type { Batch } from '@vantage/connectors';
 
 /** Seconds between checks while earlier pushes are still being written. */
 const WAIT_SECONDS = 20;
 
-/** Queues the finish of a copy whose connector read every ticket; `after` is when the push that said so arrived. */
-export async function copyRead(ctx: AppContext, orgId: string, sourceId: string, after: Date): Promise<void> {
+/** Queues the finish of a copy whose connector read every ticket; `after` is when the push that said so arrived, and `batch` that push. */
+export async function copyRead(ctx: AppContext, orgId: string, sourceId: string, after: Date, batch: Pick<Batch, 'observed' | 'full'>): Promise<void> {
   const m = await liveMirrorBySource(ctx.db, sourceId);
   if (!m?.once) return;
-  await enqueue(ctx.db, { orgId, kind: 'mirror-once', payload: { sourceId, after: after.toISOString() } });
+  await enqueue(ctx.db, { orgId, kind: 'mirror-once', payload: { sourceId, after: after.toISOString(), observed: batch.observed, full: batch.full === true } });
+}
+
+/** Whether the source writes a live copy that owes a full read, so its connector is asked to read every ticket. */
+export async function owesFullRead(db: Db, sourceId: string): Promise<boolean> {
+  return (await liveMirrorBySource(db, sourceId))?.read_all === true;
 }
 
 export type CopyOutcome = 'finished' | 'waiting' | 'incomplete' | 'not a copy';
 
-/** The mirror-once job: finishes the copy when every earlier push is written, waits when some are still queued, and stops when one failed. */
+/**
+ * The mirror-once job: finishes the copy when every earlier push is
+ * written, waits when some are still queued, and stops when one failed or
+ * a full read is still owed. A run that read every ticket (`full`)
+ * supersedes the pushes of every run before it, so only its own failed
+ * pushes, known by its read time, still count.
+ */
 export async function finishCopy(ctx: AppContext, payload: Record<string, unknown>, jlog: JobLog): Promise<CopyOutcome> {
   const sourceId = String(payload['sourceId'] ?? '');
   const after = new Date(String(payload['after'] ?? ''));
+  const full = payload['full'] === true;
+  const observed = typeof payload['observed'] === 'string' ? payload['observed'] : null;
   const m = await liveMirrorBySource(ctx.db, sourceId);
   if (!m?.once) return 'not a copy';
   const earlier = await ctx.db.query<{ state: string; n: number }>(
-    "select state, count(*)::int as n from jobs where kind = 'ingest' and payload->>'sourceId' = $1 and created_at < $2 and state <> 'done' group by state",
-    [sourceId, after],
+    "select state, count(*)::int as n from jobs where kind = 'ingest' and payload->>'sourceId' = $1 and created_at < $2 and state <> 'done' and (state <> 'failed' or not $3 or payload->>'observed' = $4) group by state",
+    [sourceId, after, full, observed],
   );
   if (earlier.some((r) => r.state === 'failed')) {
-    jlog.add('warn', 'a push of this copy failed; the mirror stays live so its next run reads again', { sourceId });
-    ctx.log.warn('mirror.once.incomplete', { sourceId, workspaceId: m.workspace_id });
+    await ctx.db.query('update workspace_mirrors set read_all = true where workspace_id = $1', [m.workspace_id]);
+    jlog.add('warn', 'a push of this copy failed; the mirror stays live and its next run reads every ticket again', { sourceId });
+    ctx.log.warn('mirror.once.incomplete', { sourceId, workspaceId: m.workspace_id, full });
     return 'incomplete';
   }
   if (earlier.length) {
@@ -49,9 +67,14 @@ export async function finishCopy(ctx: AppContext, payload: Record<string, unknow
     jlog.add('info', 'earlier pushes are still being written; checking again', { pending: earlier.reduce((s, r) => s + r.n, 0) });
     return 'waiting';
   }
+  if (m.read_all && !full) {
+    jlog.add('info', 'this run read only changed tickets, and the copy owes a full read; the next run reads every ticket', { sourceId });
+    ctx.log.info('mirror.once.owed', { sourceId, workspaceId: m.workspace_id });
+    return 'incomplete';
+  }
   const items = Number((await maybe<{ n: number }>(ctx.db, 'select count(*)::int as n from items where workspace_id = $1', [m.workspace_id]))?.n ?? 0);
   await ctx.db.transaction(async (tx) => {
-    await tx.query("update workspace_mirrors set live = false, cut_at = now() where workspace_id = $1", [m.workspace_id]);
+    await tx.query('update workspace_mirrors set live = false, cut_at = now(), read_all = false where workspace_id = $1', [m.workspace_id]);
     if (m.source_id) await tx.query('update sources set enabled = false, updated_at = now() where id = $1', [m.source_id]);
     if (m.once === 'archive') {
       await tx.query('update workspaces set disabled_at = now(), purge_after = null where id = $1', [m.workspace_id]);

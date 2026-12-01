@@ -101,7 +101,8 @@ export function pushRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     // The merge runs in the worker; the web only stores the checked batch until then.
     const key = pushKey(source.org_id, source.id, randomId());
     await ctx.blob.put(key, new TextEncoder().encode(checked.stored), 'application/json');
-    const jobId = await enqueue(ctx.db, { orgId: source.org_id, kind: 'ingest', payload: { sourceId: source.id, key } });
+    // The run's read time rides with the job, so a copy can tell one run's pushes from another's (VAN-3078).
+    const jobId = await enqueue(ctx.db, { orgId: source.org_id, kind: 'ingest', payload: { sourceId: source.id, key, observed: checked.observed } });
     ctx.log.info('push.accepted', { connectorId: source.id, shape, entities: checked.entities, relations: checked.relations, partial: checked.partial, bytes: length, jobId });
     return c.json({ queued: true, job: jobId, shape, warnings }, 202);
   });

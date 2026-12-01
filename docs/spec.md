@@ -1488,9 +1488,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   from Jira, KEY-1. Read-only in Vantage. Change it in Jira: <link>"; and
   the one item gate refuses every write aimed at it, before any other rule,
   with a message that names the item and gives that link. A copy is a mirror
-  run once: once its connector has read every ticket and sent every file,
+  run once: once every ticket is pushed and written and no file is owed,
   the hub cuts it over and, when asked, archives it; a file a run could
-  not send is kept and sent first by the next run; an archived Jira project is read issue by issue by key
+  not send is kept and sent first by the next run; a push that failed for
+  good has the hub ask the connector to read every ticket again until a
+  full read lands whole; an archived Jira project is read issue by issue by key
   (VAN-3078). A file on an item streams in and out up to 2 GB, a tracker's
   own ceiling, and lives in the blob store; a file a connector dropped is
   stored once, however many items name it.

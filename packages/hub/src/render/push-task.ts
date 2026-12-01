@@ -33,7 +33,7 @@ export interface StoredPush {
  * cost here to check.
  */
 export type PushOutput =
-  | { readonly ok: true; readonly shape: 'batch' | 'backstage'; readonly stored: string; readonly entities: number; readonly relations: number; readonly partial: boolean; readonly warnings: readonly string[] }
+  | { readonly ok: true; readonly shape: 'batch' | 'backstage'; readonly stored: string; readonly entities: number; readonly relations: number; readonly partial: boolean; readonly observed: string; readonly warnings: readonly string[] }
   | { readonly ok: false; readonly error: string; readonly issues: readonly string[] };
 
 function looksBackstage(raw: unknown): boolean {
@@ -46,7 +46,7 @@ export function checkPush(input: PushInput): PushOutput {
   if (!checked.ok) return checked;
   const { batch, warnings, shape } = checked;
   const stored: StoredPush = { batch, warnings, startedAt: input.receivedAt, who: input.who };
-  return { ok: true, shape, stored: JSON.stringify(stored), entities: batch.entities.length, relations: batch.relations.length, partial: batch.partial ?? false, warnings };
+  return { ok: true, shape, stored: JSON.stringify(stored), entities: batch.entities.length, relations: batch.relations.length, partial: batch.partial ?? false, observed: batch.observed, warnings };
 }
 
 function check(input: PushInput): { ok: true; shape: 'batch' | 'backstage'; batch: Batch; warnings: readonly string[] } | { ok: false; error: string; issues: readonly string[] } {

@@ -129,7 +129,7 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
         mapping: z.string().min(1).max(200_000).optional().describe("For mirror: the import's mapping file, as YAML (vantage_work_import writes a starter)"),
         sister: z.string().min(1).optional().describe('For mirror and sister: the native workspace it sits under; none for no sister'),
         on: z.boolean().optional().describe('For readOnly: true locks it, false opens it'),
-        once: z.enum(['cut', 'archive']).optional().describe('For mirror: copy the project once (VAN-3078); after the first full read the hub cuts it over, and with archive archives it. An archived Jira project is read issue by issue by key'),
+        once: z.enum(['cut', 'archive']).optional().describe('For mirror: copy the project once (VAN-3078); once every ticket is pushed and written and no file is owed, the hub cuts it over, and with archive archives it. A push that failed for good makes the next run read every ticket again. An archived Jira project is read issue by issue by key'),
       },
     },
     guarded<{ action?: 'list' | 'create' | 'members' | 'mirror' | 'cutover' | 'sister' | 'readOnly' | 'archive' | undefined; name?: string | undefined; slug?: string | undefined; members?: Member[] | undefined; replace?: boolean | undefined; connector?: string | undefined; kind?: string | undefined; mapping?: string | undefined; sister?: string | undefined; on?: boolean | undefined; once?: 'cut' | 'archive' | undefined }>('vantage_workspaces', async (args) => {
