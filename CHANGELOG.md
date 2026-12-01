@@ -2,6 +2,80 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.84.3](https://github.com/orchard-suite/vantage/compare/v4.84.2...v4.84.3) (2026-12-01)
+
+### Bug Fixes
+
+* **vantage:** send split view links to their doc ([fa390a0](https://github.com/orchard-suite/vantage/commit/fa390a020ae8b85ad747b1ea0096a49e09c15f8d))
+
+## [4.84.2](https://github.com/orchard-suite/vantage/compare/v4.84.1...v4.84.2) (2026-12-01)
+
+### Bug Fixes
+
+* **vantage:** index display-name groups via members ([a2f3161](https://github.com/orchard-suite/vantage/commit/a2f3161439750c6523b9f8599e41d71a502b4247))
+
+## [4.84.1](https://github.com/orchard-suite/vantage/compare/v4.84.0...v4.84.1) (2026-12-01)
+
+### Bug Fixes
+
+* **vantage:** program teams read only by program ([da527dd](https://github.com/orchard-suite/vantage/commit/da527dd8c267f72e3b41ae31e3d769a7d16077a6))
+
+## [4.84.0](https://github.com/orchard-suite/vantage/compare/v4.83.1...v4.84.0) (2026-12-01)
+
+### Features
+
+* **vantage:** say the mission in the plugin ([60b042a](https://github.com/orchard-suite/vantage/commit/60b042a943ee48d3ed539e3ab2f53871dc40584a))
+
+## [4.83.1](https://github.com/orchard-suite/vantage/compare/v4.83.0...v4.83.1) (2026-12-01)
+
+### Bug Fixes
+
+* **vantage:** name a lost steward's scope by name ([add04c9](https://github.com/orchard-suite/vantage/commit/add04c9d9d076f0144468fb92864c3e89ce3a12d))
+
+## [4.83.0](https://github.com/orchard-suite/vantage/compare/v4.82.0...v4.83.0) (2026-12-01)
+
+### Features
+
+* **vantage:** workspace audience, level, and work kind ([e00e5dd](https://github.com/orchard-suite/vantage/commit/e00e5dd16fac29c09db76215c40bf530c19a5c9a))
+
+## [4.82.0](https://github.com/orchard-suite/vantage/compare/v4.81.2...v4.82.0) (2026-12-01)
+
+### Features
+
+* **vantage:** push to microsoft graph connectors ([966b385](https://github.com/orchard-suite/vantage/commit/966b38541e2b1047ac39207112b3f13b989ceb70))
+* **vantage:** match index access to vantage ([2e40845](https://github.com/orchard-suite/vantage/commit/2e408459207f2ca14279cf91dbfc62ea1f8ca7fc))
+* **vantage:** mend and watch the index nightly ([a07ee07](https://github.com/orchard-suite/vantage/commit/a07ee074835f012c9cabe459f237919a73e526ef))
+
+## [4.81.2](https://github.com/orchard-suite/vantage/compare/v4.81.1...v4.81.2) (2026-12-01)
+
+### Bug Fixes
+
+* **vantage:** end stale-reference cards in one act ([de076fd](https://github.com/orchard-suite/vantage/commit/de076fd1dd60187e0583bebcf6310e1e62189338))
+
+## [4.81.1](https://github.com/orchard-suite/vantage/compare/v4.81.0...v4.81.1) (2026-12-01)
+
+### Bug Fixes
+
+* **vantage:** name people as they go by on pages ([6db0fa0](https://github.com/orchard-suite/vantage/commit/6db0fa0debea72b5ae3bc191a789063c0fc3d7d4))
+
+## [4.81.0](https://github.com/orchard-suite/vantage/compare/v4.80.0...v4.81.0) (2026-12-01)
+
+### Features
+
+* **vantage:** take a request's labels at the door ([78c99c2](https://github.com/orchard-suite/vantage/commit/78c99c22aae2aa847228a521fdbcf2f5973f54b7))
+
+## [4.80.0](https://github.com/orchard-suite/vantage/compare/v4.79.1...v4.80.0) (2026-12-01)
+
+### Features
+
+* **vantage:** index journal days from their store ([e2883f4](https://github.com/orchard-suite/vantage/commit/e2883f4bec28fe7135bc541d6e51ed43968b75bb))
+
+## [4.79.1](https://github.com/orchard-suite/vantage/compare/v4.79.0...v4.79.1) (2026-12-01)
+
+### Bug Fixes
+
+* **vantage:** keep an eval pass across releases ([8a410bc](https://github.com/orchard-suite/vantage/commit/8a410bc128add2e963931a336ee3a7dee203edf4))
+
 ## [4.79.0](https://github.com/orchard-suite/vantage/compare/v4.78.0...v4.79.0) (2026-12-01)
 
 ### Features

@@ -13,7 +13,9 @@ import { isWorkspaceOwner, requireWorkspace, workspaceBySlug } from '../authz.ts
 import { badRequest, forbidden } from '../http.ts';
 import { workspaceAt } from '../text/workspace-at.ts';
 import { fillFromCatalog } from './catalog.ts';
-import { adoptScopes, listScopes, replaceScopes, sortedTopics, setWorkspaceProgram, setWorkspaceScope, type Scope } from './repo.ts';
+import { adoptScopes, listScopes, replaceScopes, sortedTopics, setWorkspaceLevel, setWorkspaceProgram, setWorkspaceScope, setWorkspaceWorkKind, type Scope } from './repo.ts';
+import { syncAccess } from './access.ts';
+import { kindsIn } from '../tracking/kinds.ts';
 import { setScopeSetting } from './setting.ts';
 import { checkTree, parseScopesText, scopesState, scopesText, scopesVersion, SCOPES } from './text.ts';
 import { rebuildNow } from '../standards/publish.ts';
@@ -26,7 +28,7 @@ export interface ScopesWrite {
 }
 
 const sameTree = (a: readonly Scope[], b: readonly Scope[]): boolean => {
-  const key = (xs: readonly Scope[]): string => JSON.stringify([...xs].sort((x, y) => x.id.localeCompare(y.id)).map((s) => [s.id, s.name, s.kind, s.parent ?? null, s.steward ?? null, [...s.facets], s.url ?? null, Object.entries(s.profile).sort(([a], [b]) => a.localeCompare(b)), sortedTopics(s.topics)]));
+  const key = (xs: readonly Scope[]): string => JSON.stringify([...xs].sort((x, y) => x.id.localeCompare(y.id)).map((s) => [s.id, s.name, s.kind, s.parent ?? null, s.steward ?? null, [...s.facets], s.url ?? null, Object.entries(s.profile).sort(([a], [b]) => a.localeCompare(b)), sortedTopics(s.topics), [...(s.groups ?? [])].sort(), [...(s.serves ?? [])].sort()]));
   return key(a) === key(b);
 };
 
@@ -38,14 +40,17 @@ export async function writeScopes(ctx: AppContext, p: Principal, text: string, s
   const next = parseScopesText(text);
   const now = await scopesState(ctx, p);
   const said: string[] = [];
-  const { profile: wasFields, ...wasSource } = now.setting;
-  const { profile: fields, ...source } = next.setting;
+  const { profile: wasFields, access: wasAccess, ...wasSource } = now.setting;
+  const { profile: fields, access, ...source } = next.setting;
   const sourceMoved = JSON.stringify(wasSource) !== JSON.stringify(source);
   const profileMoved = JSON.stringify(wasFields) !== JSON.stringify(fields);
+  const accessMoved = JSON.stringify(wasAccess ?? null) !== JSON.stringify(access ?? null);
   if (sourceMoved) requireAdmin(p, 'where the scope tree comes from');
   if (profileMoved) requireAdmin(p, 'the profile fields a scope carries');
-  if (sourceMoved || profileMoved) await setScopeSetting(ctx.db, p.orgId, next.setting);
+  if (accessMoved) requireAdmin(p, 'who reads a workspace from the tree');
+  if (sourceMoved || profileMoved || accessMoved) await setScopeSetting(ctx.db, p.orgId, next.setting);
   if (profileMoved) said.push(`profile fields: ${fields.join(', ') || 'none'}`);
+  if (accessMoved) said.push(access ? `access from the tree: viewers ${access.viewers.join(', ') || 'none'}` : 'access from the tree is off; only grants set by hand stay');
   if (next.setting.source === 'catalog') {
     // Moving to the catalog replaces the tree with the catalog's; staying there, the copy is not the author's to change.
     if (!sourceMoved && !sameTree(now.scopes, next.scopes)) throw forbidden(`the scope tree comes from the catalog (${next.setting.catalog.connector}); the hub refuses edits to its copy. Change it in the catalog, or set source: hub to keep it here`);
@@ -88,6 +93,31 @@ export async function writeScopes(ctx: AppContext, p: Principal, text: string, s
     if (want !== null && want === (next.workspaces.get(slug) ?? null)) throw badRequest(`workspace ${slug} names ${want} as its owner and its program; a workspace serves a program it does not belong to, or names it only as its owner`);
     await setWorkspaceProgram(ctx.db, p.orgId, ws.id, want);
     said.push(want === null ? `${slug} serves no program` : `${slug} serves ${want}`);
+  }
+  for (const slug of new Set([...now.levels.keys(), ...next.levels.keys()])) {
+    const want = next.levels.get(slug) ?? null;
+    if ((now.levels.get(slug) ?? null) === want) continue;
+    const ws = await workspaceAt(ctx, p, slug, 'author');
+    if (!isWorkspaceOwner(p, ws)) throw forbidden(`only the owner of ${slug} or an admin sets its level`);
+    await setWorkspaceLevel(ctx.db, p.orgId, ws.id, want);
+    said.push(want === null ? `${slug} is internal, the level a workspace has when it states none` : `${slug} is ${want}`);
+  }
+  for (const slug of new Set([...now.work.keys(), ...next.work.keys()])) {
+    const want = next.work.get(slug) ?? null;
+    if ((now.work.get(slug) ?? null) === want) continue;
+    const ws = await workspaceAt(ctx, p, slug, 'author');
+    if (!isWorkspaceOwner(p, ws)) throw forbidden(`only the owner of ${slug} or an admin names its work kind`);
+    if (want !== null) {
+      const kinds = await kindsIn(ctx.db, p.orgId, [ws.id]);
+      if (!kinds.some((k) => k.prefix === want)) throw badRequest(`workspace ${slug} names work kind ${want}, which is not a kind in it (${kinds.map((k) => k.prefix).join(', ') || 'it has none'}); a work kind is a kind the workspace defines`);
+    }
+    await setWorkspaceWorkKind(ctx.db, p.orgId, ws.id, want);
+    said.push(want === null ? `${slug} names no work kind` : `${slug} keeps its work in ${want}`);
+  }
+  // Who reads each workspace follows the tree, its places, and its levels.
+  if (said.length) {
+    const synced = await syncAccess(ctx, p.orgId);
+    if (synced.added || synced.changed || synced.removed) said.push(`access: ${synced.added} grants added, ${synced.changed} changed, ${synced.removed} taken back, in ${synced.workspaces} workspaces`);
   }
   const version = await scopesVersion(scopesText(await scopesState(ctx, p)));
   if (!said.length) return { status: 'unchanged', version, message: `unchanged: ${SCOPES} is still version ${version}` };

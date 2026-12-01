@@ -46,14 +46,21 @@ export interface ScopeView {
   readonly fields: readonly string[];
   /** The workspaces the reader may see that name it. */
   readonly workspaces: readonly string[];
+  /** The workspaces the reader may see that serve it as their program. */
+  readonly serving: readonly string[];
+  /** Workspace slug to its work kind, for those it names and those that serve it (VAN-2015). */
+  readonly work: ReadonlyMap<string, string>;
 }
 
 export async function scopeView(ctx: AppContext, p: Principal, id: string): Promise<ScopeView> {
   const state = await scopesState(ctx, p);
   if (!state.scopes.some((s) => s.id === id)) throw new HttpError(404, `no scope ${id}; vantage_outline scopes lists them`);
   const up = await lineage(ctx.db, p.orgId, id);
-  return { scope: up[0]!, above: up.slice(1), profile: resolveProfile(up, state.setting.profile), fields: state.setting.profile, workspaces: [...state.workspaces].filter(([, s]) => s === id).map(([slug]) => slug) };
+  return { scope: up[0]!, above: up.slice(1), profile: resolveProfile(up, state.setting.profile), fields: state.setting.profile, workspaces: [...state.workspaces].filter(([, s]) => s === id).map(([slug]) => slug), serving: [...state.programs].filter(([, s]) => s === id).map(([slug]) => slug), work: state.work };
 }
+
+/** The work kind of each workspace that names the scope or serves it, so a program answers where its work goes. */
+const workOf = (v: ScopeView): [string, string][] => [...new Set([...v.workspaces, ...v.serving])].flatMap((slug) => (v.work.has(slug) ? [[slug, v.work.get(slug)!] as [string, string]] : []));
 
 export function scopeText(v: ScopeView): string {
   const s = v.scope;
@@ -66,6 +73,9 @@ export function scopeText(v: ScopeView): string {
     ...(s.facets.length ? { facets: [...s.facets] } : {}),
     ...(Object.keys(s.topics).length ? { topics: sortedTopics(s.topics) } : {}),
     ...(v.workspaces.length ? { workspaces: [...v.workspaces] } : {}),
+    ...(v.serving.length ? { served_by: [...v.serving] } : {}),
+    ...(workOf(v).length ? { work: Object.fromEntries(workOf(v)) } : {}),
+    ...(s.groups?.length ? { groups: [...s.groups] } : {}),
     ...(s.url ? { url: s.url } : {}),
     standard: `standard/${s.id}`,
   };
@@ -86,6 +96,7 @@ export async function scopeOutline(ctx: AppContext, p: Principal, id: string): P
   out.push(`  profile: ${profileLine(v.profile) || 'nothing stated here or above'}`);
   if (Object.keys(v.scope.topics).length) out.push(`  hands out topics: ${topicsLine(v.scope)}`);
   if (v.workspaces.length) out.push(`  workspaces: ${v.workspaces.join(', ')}`);
+  if (v.serving.length) out.push(`  served by: ${v.serving.map((slug) => (v.work.has(slug) ? `${slug} (work ${v.work.get(slug)})` : slug)).join(', ')}`);
   out.push(`parts: ${v.profile.map((f) => `scopes/${id}#${f.field.replace(/_/g, '-')}`).join(', ') || 'none'}; the standard that binds it: standard/${id}`);
   return out;
 }

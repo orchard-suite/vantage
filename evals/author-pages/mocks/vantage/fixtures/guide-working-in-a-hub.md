@@ -192,3 +192,12 @@ its items go with it; its old address sends people and tools to the new
 one. A registry keeps its prefix, so its citations never change. Moving
 follows the delete rule where the document is, and needs author where it
 goes.
+
+A split moves some of a document's views into another document: write
+each view there first, with the boxes, relations, and page it draws, then
+call `vantage_move` with the source's address, `views`, and `into`
+(`workspace/document`). The split takes the views out of the source in
+one version and remembers where each went, so an old link that names one
+by `?view=` opens the other document at that view. Call it the same way
+for a split already done by hand: it only records the links then. A split
+needs author in both documents.

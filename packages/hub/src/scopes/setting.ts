@@ -19,6 +19,9 @@ export const CatalogSettingSchema = z
     facets: z.string().min(1).default('facets').describe("The field that holds a scope's facets"),
     addresses: z.array(z.string().min(1)).default(['email', 'emails']).describe("The fields of a steward's own catalog entry that list the addresses they are known by, read when the catalog connector reads that entry (VAN-3024)"),
     topics: z.string().min(1).optional().describe('The field that holds the topics a scope hands out, as topic to { owner | workspace, steward } (VAN-3075)'),
+    groups: z.record(z.string(), z.string().min(1)).default({}).describe("Kind to the relation that names its identity group, such as { team: group }: the group its people sign in with"),
+    groupClaim: z.enum(['name', 'id']).default('name').describe("What the sign-in's groups claim carries for a group: its name (the group's entity must be read too) or the id in its catalog key"),
+    serves: z.record(z.string(), z.array(z.string().min(1))).default({}).describe('Kind to the relations that name the scopes it works for beside its parent, such as { team: [develops, tests] }'),
   })
   .strict();
 
@@ -33,10 +36,25 @@ export const ProfileFieldsSchema = z
   .refine((xs) => new Set(xs).size === xs.length, 'each profile field is named once')
   .describe("The fields of a scope's catalog entry that are its profile");
 
-export type ScopeSetting = ({ readonly source: 'hub' } | { readonly source: 'catalog'; readonly catalog: CatalogSetting }) & { readonly profile: readonly string[] };
+/**
+ * Who reads a workspace, from the tree. With it, the hub keeps each team
+ * workspace's grants from the tree's groups; without it, grants are only
+ * the ones people set by hand.
+ */
+export const AccessSettingSchema = z
+  .object({
+    viewers: z.array(z.string().min(1)).default([]).describe("Kinds above a workspace's owner whose whole subtree reads it, such as [department]"),
+    programs: z.array(z.string().min(1)).default([]).describe('Kinds that are programs, such as [program]: their people read a workspace only through the program it serves, never as its owner or its department'),
+  })
+  .strict();
+
+export type AccessSetting = z.output<typeof AccessSettingSchema>;
+
+export type ScopeSetting = ({ readonly source: 'hub' } | { readonly source: 'catalog'; readonly catalog: CatalogSetting }) & { readonly profile: readonly string[]; readonly access?: AccessSetting };
 
 const profile = ProfileFieldsSchema.default([...DEFAULT_PROFILE]);
-const StoredSchema = z.union([z.object({ source: z.literal('hub'), profile }).strict(), z.object({ source: z.literal('catalog'), catalog: CatalogSettingSchema, profile }).strict()]);
+const access = AccessSettingSchema.optional();
+const StoredSchema = z.union([z.object({ source: z.literal('hub'), profile, access }).strict(), z.object({ source: z.literal('catalog'), catalog: CatalogSettingSchema, profile, access }).strict()]);
 
 const KEY = 'scopes';
 
@@ -44,7 +62,9 @@ const KEY = 'scopes';
 export async function scopeSetting(db: Db, orgId: string): Promise<ScopeSetting> {
   const row = await maybe<{ settings: Record<string, unknown> }>(db, 'select settings from orgs where id = $1', [orgId]);
   const parsed = StoredSchema.safeParse(row?.settings[KEY]);
-  return parsed.success ? parsed.data : { source: 'hub', profile: [...DEFAULT_PROFILE] };
+  if (!parsed.success) return { source: 'hub', profile: [...DEFAULT_PROFILE] };
+  const { access, ...rest } = parsed.data;
+  return access ? { ...rest, access } : rest;
 }
 
 export async function setScopeSetting(db: Db, orgId: string, setting: ScopeSetting): Promise<void> {

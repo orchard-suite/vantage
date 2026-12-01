@@ -10,6 +10,7 @@ import { ACT_WORDS, POLICY_ACTS, QUIET_DAYS, standingsFor, standingState, type S
 import { dayOf } from '../day.ts';
 import { escapeHtml } from './html.ts';
 import { ico } from './icons.ts';
+import { who } from './people.ts';
 
 /** One delegation as the Account page lists it. */
 export interface DelegationRow {
@@ -34,7 +35,7 @@ export async function delegationRows(db: Db, orgId: string, userId: string): Pro
 
 function row(d: DelegationRow): string {
   const live = d.state === 'in force';
-  return `<li><span class="tk-name">${ico('link', 15)}<b>${escapeHtml(d.agent)}</b>${live ? '' : `<span class="pill warn">${escapeHtml(d.state === 'revoked' ? 'Revoked' : 'Ended')}</span>`}</span><span class="tk-when">${escapeHtml(d.over)} · May ${escapeHtml(d.policy.join(', '))} alone · Ends ${escapeHtml(d.ends)} · From ${escapeHtml(d.from)} for ${escapeHtml(d.forPerson)}</span>${live ? `<button class="btn ghost sm" type="button" data-revoke="${d.number}" data-what="delegations">Revoke</button>` : ''}</li>`;
+  return `<li><span class="tk-name">${ico('link', 15)}<b>${escapeHtml(d.agent)}</b>${live ? '' : `<span class="pill warn">${escapeHtml(d.state === 'revoked' ? 'Revoked' : 'Ended')}</span>`}</span><span class="tk-when">${escapeHtml(d.over)} · May ${escapeHtml(d.policy.join(', '))} alone · Ends ${escapeHtml(d.ends)} · From ${escapeHtml(d.from)} for ${who(d.forPerson)}</span>${live ? `<button class="btn ghost sm" type="button" data-revoke="${d.number}" data-what="delegations">Revoke</button>` : ''}</li>`;
 }
 
 /** The section's HTML. */

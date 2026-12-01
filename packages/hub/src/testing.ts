@@ -81,7 +81,7 @@ export async function connectorIssuer() {
       .setIssuedAt()
       .setExpirationTime('1h')
       .sign(privateKey);
-  const people = issuerTokensFrom({ issuer: TEST_CONNECTOR_ISSUER, audiences: [TEST_CONNECTOR_AUDIENCE], scopeName: TEST_API_SCOPE, groupsClaim: 'groups', personClaim: 'oid', keys: createLocalJWKSet({ keys: [jwk] }) }, silentLogger);
+  const people = issuerTokensFrom({ issuer: TEST_CONNECTOR_ISSUER, audiences: [TEST_CONNECTOR_AUDIENCE], scopeName: TEST_API_SCOPE, groupsClaim: 'groups', personClaim: 'oid', objectIdClaim: 'oid', keys: createLocalJWKSet({ keys: [jwk] }) }, silentLogger);
   return { sign, tokens, delegated, people };
 }
 
@@ -146,7 +146,7 @@ export function fakeFetch(routes: readonly { match: string; status?: number; jso
 }
 
 export async function testUser(ctx: AppContext, subject: string, opts: { groups?: string[]; admin?: boolean; reader?: boolean } = {}): Promise<{ identity: Identity; principal: Principal }> {
-  const identity = await ensureUser(ctx.db, ctx.log, DEFAULT_ORG, { subject, email: `${subject}@example.com`, name: subject, groups: opts.groups });
+  const identity = await ensureUser(ctx.db, ctx.log, DEFAULT_ORG, { subject, email: `${subject}@example.com`, name: subject, groups: opts.groups, objectId: `oid-${subject}` });
   if (opts.admin !== undefined) await ctx.db.query('update users set is_admin = $2 where id = $1', [identity.user.id, opts.admin]);
   if (opts.reader !== undefined) await ctx.db.query('update users set is_reader = $2 where id = $1', [identity.user.id, opts.reader]);
   const admin = opts.admin ?? identity.user.is_admin;

@@ -14,6 +14,7 @@ import { replaceScopes, sortedTopics, type Scope } from './repo.ts';
 import { TopicGrantSchema, TopicName, type TopicGrant } from './topics.ts';
 import { scopeSetting, type CatalogSetting } from './setting.ts';
 import { rebuildNow } from '../standards/publish.ts';
+import { syncAccess } from './access.ts';
 import { FACET_MAX } from '../decisions/types.ts';
 import { namedTickets } from '../tracking/tickets.ts';
 import { deliveryFor } from '../tracking/deployments.ts';
@@ -64,7 +65,7 @@ function addressFacts(facts: Readonly<Record<string, unknown>> | undefined, fiel
 }
 
 /** The scopes an observed model holds, by the setting: present entities of its kinds only, each with the profile fields its entry has. */
-export function scopesFromCatalog(model: ObservedModel, setting: CatalogSetting, fields: readonly string[]): Scope[] {
+export function scopesFromCatalog(model: ObservedModel, setting: Pick<CatalogSetting, 'connector' | 'kinds' | 'steward' | 'facets' | 'addresses'> & Partial<Pick<CatalogSetting, 'groups' | 'groupClaim' | 'serves' | 'topics'>>, fields: readonly string[]): Scope[] {
   const present = Object.values(model.entities).filter((e) => e.missingSince === undefined);
   const picked = present.flatMap((e) => {
     const kind = kindOf(e.tags, e.type, setting.kinds);
@@ -73,10 +74,15 @@ export function scopesFromCatalog(model: ObservedModel, setting: CatalogSetting,
   const ids = new Set(picked.map((x) => x.e.id));
   const byId = new Map(present.map((e) => [e.id, e]));
   const relations = Object.values(model.relations).filter((r) => r.missingSince === undefined);
+  const groupOf = (to: string): string | undefined => ((setting.groupClaim ?? 'name') === 'id' ? to.slice(to.indexOf(':') + 1) || undefined : byId.get(to)?.name);
   return picked.map(({ e, kind }): Scope => {
     const via = setting.steward[kind];
     const steward = via === undefined ? undefined : relations.find((r) => r.from === e.id && r.label === via)?.to;
     const stewardAddresses = steward === undefined ? [] : addressFacts(byId.get(steward)?.facts, setting.addresses);
+    const groupVia = setting.groups?.[kind];
+    const groups = groupVia === undefined ? [] : [...new Set(relations.filter((r) => r.from === e.id && r.label === groupVia).flatMap((r) => { const g = groupOf(r.to); return g === undefined ? [] : [g]; }))].sort();
+    const servesVia = setting.serves?.[kind] ?? [];
+    const serves = [...new Set(relations.filter((r) => r.from === e.id && r.label !== undefined && servesVia.includes(r.label) && ids.has(r.to) && r.to !== e.id).map((r) => r.to))].sort();
     const profile = Object.fromEntries([...fields].sort().flatMap((f) => {
       const v = profileText(e.facts[f]);
       return v === undefined ? [] : [[f, v]];
@@ -95,6 +101,8 @@ export function scopesFromCatalog(model: ObservedModel, setting: CatalogSetting,
       ...(e.url !== undefined ? { url: e.url } : {}),
       profile,
       topics: setting.topics === undefined ? {} : topicsOf(e.facts[setting.topics]),
+      ...(groups.length ? { groups } : {}),
+      ...(serves.length ? { serves } : {}),
     };
   });
 }
@@ -150,5 +158,7 @@ export async function fillFromCatalog(ctx: AppContext, orgId: string, only?: Sou
   const refused = scopes.flatMap((s) => (s.refusedFacets ?? []).map((f) => `${s.id}: ${f}`));
   ctx.log.info('scopes.catalog.filled', { orgId, source: setting.catalog.connector, scopes: scopes.length, ...counts, ...(refused.length ? { refusedFacets: refused, facetMax: FACET_MAX } : {}) });
   if (counts.added || counts.changed || counts.removed) await rebuildNow(ctx, orgId, `connector:${source.id}`);
+  // A team's group or a scope's place may have changed: who reads each workspace follows (VAN-2015).
+  await syncAccess(ctx, orgId);
   return { scopes: scopes.length };
 }

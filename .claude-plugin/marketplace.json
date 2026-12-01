@@ -6,10 +6,10 @@
   "plugins": [
     {
       "name": "vantage",
-      "description": "Code-first software and infrastructure diagrams that tell a story: MCP tools and authoring skills.",
+      "description": "Intent, on the record: decisions, standards, exceptions, and diagrams, with MCP tools and skills for agents.",
       "source": "./",
       "category": "design"
     }
   ],
-  "description": "Vantage: code-first diagrams that tell a story, with MCP tools and authoring skills for agents."
+  "description": "Vantage: intent, on the record. MCP tools and skills for agents."
 }

@@ -180,6 +180,14 @@ export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     return c.json({ jobs: { gc, purge } }, 202);
   });
 
+  reg.add({ method: 'post', path: '/admin/insights/run', summary: 'Queue a run of every insight detector now, as the nightly net runs them (VAN-3032): it raises what they find and ends what they no longer find; read its log at /admin/jobs', tag: 'admin', auth: 'admin', responses: { '202': 'queued' } });
+  app.post('/admin/insights/run', async (c) => {
+    const p = principal(c);
+    const job = await enqueue(ctx.db, { orgId: p.orgId, kind: 'insights', payload: { by: 'net' } });
+    await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'insights.run', surface: p.surface, target: `org:${p.orgId}`, details: { job } });
+    return c.json({ job }, 202);
+  });
+
   reg.add({ method: 'get', path: '/admin/jobs', summary: 'Recent jobs with their run logs', tag: 'admin', query: ['limit'], auth: 'admin' });
   app.get('/admin/jobs', async (c) => {
     const p = principal(c);

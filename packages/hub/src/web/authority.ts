@@ -8,6 +8,7 @@
 import type { Effective, FieldName, Policy } from '../decisions/policy.ts';
 import type { AuthorityView } from '../governance/workspace-authority.ts';
 import { escapeHtml } from './html.ts';
+import { who } from './people.ts';
 
 /**
  * Sends a policy form: Preview answers what saving would change and saves nothing; Save saves and reloads.
@@ -78,7 +79,7 @@ ${opts.lockable ? `<label class="pol-f pol-check"><input type="checkbox" name="l
 export function authoritySection(v: AuthorityView): string {
   const rulers = v.rulers.length ? escapeHtml(v.rulers.join(', ')) : '<b>Nobody</b>: its policy names no one who can rule, so proposals wait forever';
   const lines = v.lineRulers.join() !== v.rulers.join() ? `<p class="sec-note">A record that sets a line in a standard is ruled by ${v.lineRulers.length ? escapeHtml(v.lineRulers.join(', ')) : 'nobody'}.</p>` : '';
-  const audience = v.audience.length ? `<ul class="pol-aud">${v.audience.map((a) => `<li><span class="pill${a.role === 'owner' ? ' info' : ''}">${a.role === 'owner' ? 'Owner' : a.role === 'author' ? 'Author' : 'Viewer'}</span> ${escapeHtml(a.who)}</li>`).join('')}</ul>` : '<p class="none-line">Only its owner.</p>';
+  const audience = v.audience.length ? `<ul class="pol-aud">${v.audience.map((a) => `<li><span class="pill${a.role === 'owner' ? ' info' : ''}">${a.role === 'owner' ? 'Owner' : a.role === 'author' ? 'Author' : 'Viewer'}</span> ${who(a.who)}</li>`).join('')}</ul>` : '<p class="none-line">Only its owner.</p>';
   const edit = v.lockedBy
     ? `<p class="none-line">${escapeHtml(`${v.layerNames[v.lockedBy] ?? v.lockedBy} locks its policy, so this workspace takes it as it is. Ask its steward or an admin to change it.`)}</p>`
     : v.canEdit

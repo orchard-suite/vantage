@@ -58,6 +58,19 @@ Europe/Berlin. Today is 2026-11-28.
   `SHOPW`, `PLAT`, and `PLATM`, one line each.
 - `vantage_outline shop/shop` lists the views and the boxes by id and
   name. `vantage_outline SHOP` lists its records, one line each.
+- `vantage_outline shop` opens with the workspace's profile, then its
+  documents, registries, and kinds:
+  `level: internal (states none), what its owner, its department, and its
+  program's people may read; a thing goes here only when it is general or
+  internal`; `work kind: SHOPW`; `audience: author user ada@example.com
+  (set by hand)`; `scope: shop (program) < commerce (department)`; then
+  `shop/shop`, `registry SHOP`, `kind SHOPR`, `kind SHOPW`.
+  `vantage_outline platform` answers the same shape: level internal, no
+  work kind, `scope: commerce (department)`, `registry ACME`, `kind PLAT`,
+  `kind PLATM`.
+- `vantage_outline scopes` lists `commerce  Commerce  department
+  workspaces platform` and under it `shop  Shop  program  workspaces shop
+  (work SHOPW)`.
 - `vantage_outline` of a kind (`SHOPR`) answers its states with counts,
   its moves, its labels, `parts may be`, `part of`, its board link
   (https://hub.example.com/w/shop?tab=work&kind=SHOPR), and its items in

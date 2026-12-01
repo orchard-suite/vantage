@@ -23,6 +23,8 @@ export interface Finding {
   /** The scope it serves, whose steward owns it; null for the whole estate. */
   readonly scope: string | null;
   readonly title: string;
+  /** One line under the title for a person: what to do about it, in plain words. */
+  readonly lead?: string;
   readonly severity: Severity;
   readonly evidence: readonly Evidence[];
   /** The facts that make it true; a change to any raises a dismissed finding again. */
@@ -131,6 +133,8 @@ export interface Departure {
 /** A scope that serves a workspace or open work whose steward names nobody on the hub, so what it serves gets no owner (VAN-3024). */
 export interface LostSteward {
   readonly scope: string;
+  /** Its name in the tree, for the words a person reads. */
+  readonly name: string;
   readonly parent: string | null;
   /** The steward as the tree names them; null when it names none. */
   readonly steward: string | null;

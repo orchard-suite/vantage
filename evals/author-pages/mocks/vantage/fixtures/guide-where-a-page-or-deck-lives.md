@@ -21,7 +21,8 @@ what it holds, and the workspace shows each form in its own section:
 - A deck is a document of its own: one talk, for one audience. It embeds
   the diagram's views with `![](view:map>seam)`.
 - Split a diagram when its pictures stop sharing boxes: two systems are
-  two diagrams that link to each other.
+  two diagrams that link to each other. Finish a split with `vantage_move`
+  and `views`, so old links to the views that left still open them.
 - A person's own workspace (`~`) holds what is theirs alone: their
   journal, the `ops` pages document (the operating pages with no folder,
   and `_system/`), one pages document per operating folder (`projects`,

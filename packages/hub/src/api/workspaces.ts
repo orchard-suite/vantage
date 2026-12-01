@@ -18,6 +18,7 @@ import { scopeName } from '../standards/model.ts';
 import { STANDARD } from '../standards/text.ts';
 import { listNotifications, NotificationSettingsSchema } from '../notify/notify.ts';
 import { listReviews } from '../worker/review.ts';
+import { levelOf } from '../scopes/level.ts';
 
 const Settings = z
   .object({
@@ -54,12 +55,12 @@ export function workspaceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
     return c.json({ ...made, kind: 'team', role: 'author' }, 201);
   });
 
-  reg.add({ method: 'get', path: '/workspaces/:workspace', summary: "One workspace, with the address of the standard that binds it (standard/<scope>, VAN-5007); authors also see its grants", tag: 'workspaces', params: ['workspace'], auth: 'viewer' });
+  reg.add({ method: 'get', path: '/workspaces/:workspace', summary: "One workspace, with the address of the standard that binds it (standard/<scope>, VAN-5007), its level and work kind (VAN-2015); authors also see its grants, each set by hand or kept by the scope tree", tag: 'workspaces', params: ['workspace'], auth: 'viewer' });
   app.get('/workspaces/:workspace', async (c) => {
     const ws = await requireWorkspace(ctx.db, c.get('principal'), c.req.param('workspace'), 'viewer');
-    const grants = ws.granted === 'author' ? await ctx.db.query('select id, role, subject_kind, subject_id, created_at from grants where workspace_id = $1 order by created_at', [ws.id]) : undefined;
+    const grants = ws.granted === 'author' ? await ctx.db.query('select id, role, subject_kind, subject_id, origin, via, created_at from grants where workspace_id = $1 order by created_at', [ws.id]) : undefined;
     const standard = `${STANDARD}/${scopeName(await bindingOf(ctx.db, principal(c).orgId, ws.id))}`;
-    return c.json({ id: ws.id, slug: ws.slug, name: ws.name, kind: ws.kind, role: ws.role, settings: ws.settings, disabledAt: ws.disabled_at, purgeAfter: ws.purge_after, standard, ...(await mirrorFacts(ctx, ws)), ...(grants ? { grants } : {}) });
+    return c.json({ id: ws.id, slug: ws.slug, name: ws.name, kind: ws.kind, role: ws.role, settings: ws.settings, level: levelOf(ws.level), workKind: ws.work_kind, disabledAt: ws.disabled_at, purgeAfter: ws.purge_after, standard, ...(await mirrorFacts(ctx, ws)), ...(grants ? { grants } : {}) });
   });
 
   reg.add({ method: 'patch', path: '/workspaces/:workspace', summary: 'Rename a workspace or change its settings (retention, freshness threshold, guest links, notifications, who may delete diagrams, the team journal). Only the workspace owner and org admins change deleteDiagrams and journal', tag: 'workspaces', params: ['workspace'], body: { name: 'display name', settings: 'retentionVersions, freshnessDays, guestLinks, deleteDiagrams: authors|makers|owner, journal: off|on (a team workspace), journalBackgroundWriters: off|on (a personal workspace, its owner only), notifications: { to: [{ person: email } | { group: slug } | { chain: slug }], kinds }' }, auth: 'author', responses: { '200': 'changed', '403': 'deleteDiagrams changed by someone other than the owner or an org admin' } });
@@ -98,7 +99,7 @@ export function workspaceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
     return c.json({ reviews: rows.map((r) => ({ id: r.id, startedAt: r.started_at, finishedAt: r.finished_at, documents: r.documents, errors: r.errors, scoreDelta: r.score_delta, driftDelta: r.drift_delta, changed: r.summary.changed, summary: r.summary.documents })) });
   });
 
-  reg.add({ method: 'post', path: '/workspaces/:workspace/grants', summary: 'Grant viewer or author to a user, a team, or the org', tag: 'workspaces', params: ['workspace'], body: { role: 'viewer|author', subjectKind: 'user|team|org', subjectId: 'user id, team id, or org id' }, auth: 'author', responses: { '201': 'created' } });
+  reg.add({ method: 'post', path: '/workspaces/:workspace/grants', summary: 'Grant viewer or author to a user, a team, or the org; the grant is hand-set, and the scope tree never takes it back (VAN-2015)', tag: 'workspaces', params: ['workspace'], body: { role: 'viewer|author', subjectKind: 'user|team|org', subjectId: 'user id, team id, or org id' }, auth: 'author', responses: { '201': 'created' } });
   app.post('/workspaces/:workspace/grants', async (c) => {
     const p = principal(c);
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author', { over: 'membership' });
@@ -106,7 +107,7 @@ export function workspaceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
     const exists = input.subjectKind === 'org' ? input.subjectId === p.orgId : await maybe(ctx.db, `select id from ${input.subjectKind === 'user' ? 'users' : 'teams'} where id = $1 and org_id = $2`, [input.subjectId, p.orgId]);
     if (!exists) throw badRequest(`${input.subjectKind} ${input.subjectId} not found`);
     const id = randomId();
-    await ctx.db.query('insert into grants (id, org_id, workspace_id, role, subject_kind, subject_id) values ($1, $2, $3, $4, $5, $6) on conflict (workspace_id, subject_kind, subject_id) do update set role = excluded.role', [id, p.orgId, ws.id, input.role, input.subjectKind, input.subjectId]);
+    await ctx.db.query("insert into grants (id, org_id, workspace_id, role, subject_kind, subject_id) values ($1, $2, $3, $4, $5, $6) on conflict (workspace_id, subject_kind, subject_id) do update set role = excluded.role, origin = 'hand', via = null", [id, p.orgId, ws.id, input.role, input.subjectKind, input.subjectId]);
     await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'grant.set', surface: p.surface, target: `workspace:${ws.id}`, details: { ...input } });
     const row = await maybe<{ id: string }>(ctx.db, 'select id from grants where workspace_id = $1 and subject_kind = $2 and subject_id = $3', [ws.id, input.subjectKind, input.subjectId]);
     return c.json({ id: row!.id, ...input }, 201);

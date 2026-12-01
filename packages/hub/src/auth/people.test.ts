@@ -136,11 +136,11 @@ describe('a person by any of their addresses', () => {
   });
 
   test('a scope whose steward names nobody is an insight, filed above it', async () => {
-    const { t, ada, wsId } = await seeded([scope('estate'), scope('ops', 'team:nobody', 'estate'), scope('fine', 'person:ada@example.com', 'estate')]);
+    const { t, ada, wsId } = await seeded([scope('estate'), { ...scope('ops', 'team:nobody', 'estate'), name: 'Operations' }, scope('fine', 'person:ada@example.com', 'estate')]);
     await setWorkspaceScope(t.ctx.db, DEFAULT_ORG, wsId, 'ops');
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Patch the hosts' }, 'p1');
     const found = stewardUnresolved.detect(await gatherFacts(t.ctx.db, DEFAULT_ORG));
     expect(found.map((f) => ({ subject: f.subject, scope: f.scope, severity: f.severity }))).toEqual([{ subject: 'scopes/ops', scope: 'estate', severity: 'high' }]);
-    expect(found[0]!.title).toBe('ops names team:nobody as its steward, who is nobody on the hub: 1 open item has no owner');
+    expect(found[0]!.title).toBe('Operations names team:nobody as its steward, who is nobody on the hub: 1 open item has no owner');
   });
 });

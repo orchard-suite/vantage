@@ -1,0 +1,107 @@
+/** A stale-reference card as a person meets it (VAN-3072): plain words, grouped in the Inbox, two acts on the row and in the pane, and the same facts and acts for an agent as text. */
+import { describe, expect, test } from 'bun:test';
+import { testApp } from '../testing.ts';
+import { agent } from '../mcp/testing.ts';
+import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
+import { findItem } from '../tracking/access.ts';
+import { bodyOf } from '../tracking/read.ts';
+import type { Decision } from '../decisions/types.ts';
+import { runDetectors } from './run.ts';
+import { raiseFindings } from './raise.ts';
+import { staleRefs } from './facts.ts';
+import { staleFinding, staleReference } from './detectors/stale-reference.ts';
+import { KEPT } from './settle.ts';
+
+const BASE = { category: 3, deciders: ['The maintainers'], context: 'Why it was needed.', consequences: 'What follows.', alternatives: [] };
+
+/** ARC-3002 and ARC-3003 cite ARC-3001, which ARC-3004 replaced, in a workspace that serves the team Payments. */
+async function seeded() {
+  const t = await testApp();
+  const ada = await t.bearer('ada');
+  const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
+  const wsId = (await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [ws]))[0]!.id;
+  await replaceScopes(t.ctx.db, ada.principal.orgId, 'hub', [{ id: 'payments', name: 'Payments', kind: 'team', steward: 'ada@example.com', facets: [], profile: {}, topics: {} }]);
+  await setWorkspaceScope(t.ctx.db, ada.principal.orgId, wsId, 'payments');
+  expect((await t.json(`/api/v1/workspaces/${ws}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: 'title: Insights\nkind: { prefix: INS, name: Insights, base: insight }\nviews: []\n' }) })).status).toBe(201);
+  expect((await t.json(`/api/v1/workspaces/${ws}/registries`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ prefix: 'ARC', name: 'Architecture' }) })).status).toBe(201);
+  const write = async (title: string, decision: string, decidedOn: string): Promise<void> => {
+    expect((await t.json('/api/v1/registries/ARC/decisions', { method: 'POST', headers: ada.headers, body: JSON.stringify({ ...BASE, title, decision, decidedOn, updatedOn: decidedOn }) })).status).toBe(201);
+  };
+  await write('The queue offers roles', 'An agent picks up what a role may hold.', '2026-10-01');
+  await write('Claims expire', 'A claim follows the queue of ARC-3001.', '2026-10-02');
+  await write('Queues are short', 'ARC-3001 keeps its queue short.', '2026-10-03');
+  expect((await t.json('/api/v1/decisions/ARC-3001/supersede', { method: 'POST', headers: ada.headers, body: JSON.stringify({ ...BASE, title: 'The queue offers delegated work', decision: 'An agent picks up delegated work.', decidedOn: '2026-11-01' }) })).status).toBe(201);
+  const page = async (path: string): Promise<string> => (await t.app.request(path, { headers: ada.headers })).text();
+  const settle = (key: string, body: unknown) => t.json(`/api/v1/insights/${key}/settle`, { method: 'POST', headers: ada.headers, body: JSON.stringify(body) });
+  const record = async (ref: string): Promise<Decision> => (await t.json(`/api/v1/decisions/${ref}`, { headers: ada.headers })).body['decision'] as Decision;
+  return { t, ada, ws, page, settle, record };
+}
+
+describe('stale-reference cards for a person', () => {
+  test('one Inbox row per workspace opens them one by one; the pane reads in plain words with the two acts; each act ends its card', async () => {
+    const { t, ada, ws, page, settle, record } = await seeded();
+    expect((await runDetectors(t.ctx, ada.principal.orgId, 'event')).raised).toEqual(['INS-1', 'INS-2']);
+
+    const home = await page('/');
+    expect(home).toContain('2 old links in records');
+    expect(home).toContain(`href="/w/${ws}/work/INS-1" data-pane`);
+    expect(home).not.toContain('waits for you to dismiss');
+
+    const pane = await page(`/w/${ws}/work/INS-1?pane=1`);
+    expect(pane).toContain('ARC-3002 still points to ARC-3001, which ARC-3004 replaced');
+    expect(pane).toContain('Point it to <a');
+    expect(pane).toContain('or keep it if the mention is history.');
+    expect(pane).toContain('Update the link');
+    expect(pane).toContain('Keep as is');
+    expect(pane).toContain('Old link 1 of 2 in this workspace');
+    expect(pane).toContain(`data-next="/w/${ws}/work/INS-2"`);
+    expect(pane).toContain('Payments, a team');
+    for (const hidden of ['stale-reference', 'Fingerprint', 'fingerprint', '"edits"', 'Facts', 'vantage_patch', '>Detector<']) expect(pane).not.toContain(hidden);
+
+    // An agent reads the same card as text: its facts and both acts, through the verbs it has.
+    const bot = await agent(t, ada.headers);
+    const text = await bot.call('vantage_read', { addresses: ['INS-1'] });
+    expect(text).toContain('- why: superseded');
+    expect(text).toContain('{"edits":[{"address":"ARC-3002","old":"ARC-3001","new":"ARC-3004","all":true}],"minor":true}');
+    expect(text).toContain('"item":"INS-1","move":"dismissed"');
+
+    // Update the link: the one edit, as a wording fix, and the card ends.
+    const before = await record('ARC-3002');
+    expect((await settle('INS-1', { update: true })).body['line']).toBe('ARC-3002 updated; INS-1 ended');
+    const after = await record('ARC-3002');
+    expect(after.decision).toBe('A claim follows the queue of ARC-3004.');
+    expect(after.updatedOn).toBe(before.updatedOn);
+    expect((await findItem(t.ctx, ada.principal, 'INS-1')).item.state).toBe('acted');
+
+    // The one card left shows on its own row, with its acts.
+    const one = await page('/');
+    expect(one).not.toContain('old links in records');
+    expect(one).toContain('ARC-3003 still points to ARC-3001, which ARC-3004 replaced');
+    expect(one).toContain('/api/v1/insights/INS-2/settle');
+
+    // Keep as is, with no reason: dismissed, and not raised again while the record says the same.
+    expect((await settle('INS-2', { keep: '' })).status).toBe(200);
+    const kept = await findItem(t.ctx, ada.principal, 'INS-2');
+    expect(kept.item.state).toBe('dismissed');
+    expect((await t.ctx.db.query<{ note: string }>("select data ->> 'note' as note from item_events where item_id = $1 and type = 'moved'", [kept.item.id]))[0]!.note).toBe(KEPT);
+    expect((await runDetectors(t.ctx, ada.principal.orgId, 'event')).raised).toEqual([]);
+    expect((await settle('INS-2', { update: true })).status).toBe(409);
+    await t.ctx.db.close();
+  }, 30_000);
+
+  test('an open card takes the words its detector says now; an admin runs the detectors on demand', async () => {
+    const { t, ada } = await seeded();
+    const orgId = ada.principal.orgId;
+    const [first] = (await staleRefs(t.ctx.db, orgId)).map(staleFinding);
+    const [key] = await raiseFindings(t.ctx, orgId, staleReference, [{ subject: first!.subject, scope: first!.scope, title: 'ARC-3002 cites ARC-3001, which ARC-3004 superseded', severity: first!.severity, evidence: first!.evidence, facts: first!.facts }], 'event');
+    await runDetectors(t.ctx, orgId, 'event');
+    const card = (await findItem(t.ctx, ada.principal, key!)).item;
+    expect(card.title).toBe('ARC-3002 still points to ARC-3001, which ARC-3004 replaced');
+    expect((await bodyOf(t.ctx, card)).startsWith('Point it to ARC-3004, or keep it if the mention is history.')).toBe(true);
+    // An admin runs the detectors now, as the nightly net runs them.
+    const run = await t.json('/api/v1/admin/insights/run', { method: 'POST', headers: ada.headers });
+    expect(run.status).toBe(202);
+    expect((await t.ctx.db.query<{ payload: { by: string } }>('select payload from jobs where id = $1', [run.body['job']]))[0]!.payload.by).toBe('net');
+    await t.ctx.db.close();
+  }, 30_000);
+});

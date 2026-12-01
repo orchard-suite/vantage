@@ -21,6 +21,7 @@ import { maybe } from '../db/db.ts';
 import type { Logger } from '../log.ts';
 import { ITEM_NOTICE_KINDS } from '../tracking/notices.ts';
 import { inService } from '../in-service.ts';
+import { displayNames, namesIn } from '../auth/people.ts';
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/;
 
@@ -157,11 +158,17 @@ const DISPATCH_TIMEOUT_MS = 10_000;
 async function dispatch(ctx: AppContext, log: Logger, id: string, n: Notification, workspace: string, to: readonly Target[]): Promise<Delivery> {
   const { DISPATCH_URL: base, DISPATCH_TOKEN: token } = ctx.config;
   if (!base || !token) return { channel: 'dispatch', ok: false, detail: 'no Dispatch configured' };
+  // A notice names people by address; the message a person reads names them as they go by.
+  const known = await displayNames(ctx.db, n.orgId).catch((err: unknown) => {
+    log.warn('notify.dispatch.names_failed', { id, error: (err as Error).message });
+    return new Map<string, string>();
+  });
+  const said = (text: string): string => namesIn(text, (a) => known.get(a.toLowerCase()) ?? a);
   const event = {
     kind: eventKind(n.kind),
     key: id,
-    title: n.title,
-    text: n.body,
+    title: said(n.title),
+    text: said(n.body),
     severity: WARNING.includes(n.kind) ? 'warning' : 'info',
     ...(n.link ? { links: [{ title: 'Open in Vantage', url: n.link }] } : {}),
     labels: { workspace, ...(n.item ? { item: n.item } : {}) },

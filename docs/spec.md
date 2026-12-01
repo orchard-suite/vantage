@@ -541,6 +541,8 @@ export interface IndexTarget {
   readonly configSchema: ZodType;
   register(ctx: TargetContext, schemas: IndexSchema[]): Promise<void>; // resolves once the index is ready
   apply(ctx: TargetContext, changes: IndexChange[]): Promise<IndexResult>; // puts and removals, in order
+  syncMembers(ctx: TargetContext, changes: MembersChange[]): Promise<IndexResult>; // people into and out of members groups
+  held(ctx: TargetContext, collection: IndexCollection, ids: string[]): Promise<Set<string>>; // which ids the index holds
 }
 ```
 
@@ -556,10 +558,22 @@ export interface IndexTarget {
 - **Two collections**, whose schemas are data every target registers:
   `documents` (pages, records, journal days) and `work` (tracked items).
   A schema change is registered again before the next push.
-- **Access.** Each item's access list comes from its workspace: a
-  personal workspace grants its owner, a team workspace the group of its
-  members. The target maps each grant to the index's own identities.
-- **The feed.** Every save, delete, archive, restore, and mirror switch
+- **Access.** Each item's access list comes from its workspace, in the
+  identity provider's terms, and never grants anyone Vantage would not
+  show it to. A personal workspace grants its owner by their object id,
+  kept from each sign-in that carries one (`OIDC_OBJECT_ID_CLAIM`). A team
+  workspace whose audience is one identity-provider group (its only
+  group, holding its owner and everyone else granted) grants that group.
+  Any other team workspace grants its members group: a group the index
+  keeps, holding the object id of each person its grants reach (owner,
+  people, teams' members, everyone for an org grant). People without an
+  object id and disabled people are in no list, and a workspace whose
+  list names nobody yields nothing. An org admin's or reader's reach is
+  not indexed. Every change to a grant, a team's members, or a person's
+  object id or standing queues an access row; the worker brings the
+  members group in step from its own record of whom it holds, and when
+  the list itself changed, pushes everything in the workspace again.
+- **The feed.** Every save (a journal day's too), delete, archive, restore, and mirror switch
   queues a row in the index feed in the same transaction, by trigger; a
   store with no trigger queues with `queueIndex`. The worker's `index`
   job takes the rows in order, builds what the index should hold of each
@@ -567,6 +581,25 @@ export interface IndexTarget {
   a ledger of what the index holds. A push the index refuses keeps its
   rows with a later try, 15 seconds doubling to an hour; nothing is
   dropped.
+- **Microsoft Graph connectors** (`targets/graph-connector.ts`,
+  `graph-connector`): one custom synced connection per collection, the
+  app signing in with client credentials (a secret, or a workload
+  identity token file). Before the first push it makes each connection,
+  sends its schema with the semantic labels, and waits until the
+  connection is ready; a schema not ready within the wait is tried again
+  on the next push. Each connection has at most 25 calls in flight, and a
+  429 or 503 waits as told and tries again. A members group is an
+  external group in each connection, named `ws<workspace id>`.
+- **The nightly pass** (`INDEX_RECONCILE_CRON`, the `index-reconcile`
+  job) works out every id the index should hold, compares it with the
+  ledger, and asks the index which of the ledger's ids it holds
+  (`held`). Each thing missing, gone, or lost gets a feed row. Every
+  members group is sent whole again, and a changed access list pushes
+  its workspace again. Each collection's three counts (vantage, ledger,
+  held) are kept in `index_parity`.
+- **Watched.** `vantage.index.lag`, `vantage.index.waiting`,
+  `vantage.index.pushes`, and `vantage.index.items`, while an index is
+  kept.
 
 ## The hub (package hub)
 
@@ -631,6 +664,18 @@ export interface IndexTarget {
   steward, kept in the column `scopes.topics` and, from a catalog, read
   from the field `catalog.topics` names. `packages/hub/src/scopes/topics.ts`
   answers which workspaces hold a topic where.
+- Workspace audience, level, and work kind (VAN-2015): a scope names the
+  identity groups its people sign in with and the scopes it serves; with
+  `access:` in the tree, the hub keeps each team workspace's grants from
+  it (the owner's groups author, the nearest scope of each viewer kind
+  and the program read, a general workspace opens to the organization,
+  a restricted one to its owner alone), on every catalog fill and tree
+  change. A grant carries its origin, hand or tree; the sync never
+  touches a hand-set one. A workspace carries one level (general,
+  internal, restricted; internal when unstated) and may name its work
+  kind, both on its line under `workspaces:`; a document never moves to
+  a lower level. The workspace's outline opens with its profile: level,
+  work kind, and audience.
 - Roles: org admin (everything), org reader, workspace author, workspace
   viewer, and a flag an admin sets on a person: may make team workspaces.
   An org reader (VAN-3081) opens every workspace as a viewer and changes
@@ -1349,10 +1394,15 @@ by hand, and published in editions (VAN-3018). The code is
   agent's sweep the records seam by seam.
 - **Stale references** (VAN-3072). The `stale-reference` detector files
   an insight, on every record write, for each accepted record that cites
-  a superseded record, names a declined or deprecated record in
-  `related`, or uses a name a later record lists in `retires`. Its body
+  a superseded record in its prose, names a declined or deprecated record
+  in `related`, or uses a name a later record lists in `retires`. The
+  record that did the replacing, and one that names the old one in
+  `supersedes`, `amends`, or `related`, are never flagged. Its body
   carries the one patch that fixes it, and it ends by itself once the
-  record no longer says it.
+  record no longer says it. A person ends one with Update the link (that
+  patch as a wording fix, through `POST /api/v1/insights/<key>/settle`)
+  or Keep as is (dismissed, with an optional reason), on its Inbox row or
+  in the pane; the Inbox groups a workspace's cards into one row.
 - **Exceptions** (`standard_exceptions`, VAN-3020). A numbered hub object
   with a lasting id: the line it bends, what it covers (a scope and below,
   departing records, things an engine exempts), reason, safeguard, end,
@@ -1946,7 +1996,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the kind it defines and its items) or a registry there. The same move
   gives a document a new slug, in its own workspace or the new one. A moved
   or renamed document's old address is kept in `document_aliases`: its
-  page redirects, and a tool that names it is told the new address.
+  page redirects, and a tool that names it is told the new address. A
+  split (`vantage_move` with `views` and `into`) moves views that another
+  document already holds: it takes them out of the source in one version
+  and keeps each in `view_aliases`, so the source's page with `?view=` of
+  one redirects to the document that holds it.
 
 ### Freshness, drift, review
 

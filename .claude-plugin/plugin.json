@@ -1,7 +1,7 @@
 {
   "name": "vantage",
-  "description": "Code-first software and infrastructure diagrams that tell a story. MCP tools to validate, render, explore layouts, and export, plus skills for finding the story, authoring, and reviewing.",
-  "version": "4.79.0",
+  "description": "Intent, on the record: decision records, standards, exceptions, tracked work, and code-first diagrams in a Vantage hub. MCP tools to read and write them, plus skills to decide, plan, author, and review.",
+  "version": "4.84.3",
   "author": { "name": "The Orchard authors" },
   "homepage": "https://github.com/orchard-suite/vantage",
   "repository": "https://github.com/orchard-suite/vantage",

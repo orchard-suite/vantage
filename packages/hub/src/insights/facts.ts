@@ -61,8 +61,8 @@ async function runs(db: Db, orgId: string, now: Date): Promise<RunTrouble[]> {
 
 /** The scopes that serve a workspace or open work and whose steward resolves to nobody (VAN-3024). */
 async function lostStewards(db: Db, orgId: string): Promise<LostSteward[]> {
-  const rows = await db.query<{ id: string; parent: string | null; steward: string | null; workspaces: string[] | null; ownerless: number }>(
-    `select s.id, s.parent, s.steward,
+  const rows = await db.query<{ id: string; name: string; parent: string | null; steward: string | null; workspaces: string[] | null; ownerless: number }>(
+    `select s.id, s.name, s.parent, s.steward,
             (select array_agg(w.slug order by w.slug) from workspaces w where w.org_id = s.org_id and w.scope = s.id and w.disabled_at is null) as workspaces,
             (select count(*)::int from items i where i.org_id = s.org_id and ${SCOPE} = s.id and i.class in ('not-started', 'in-progress') and i.owner_id is null and ${inService('i.workspace_id')}) as ownerless
        from scopes s where s.org_id = $1
@@ -72,19 +72,24 @@ async function lostStewards(db: Db, orgId: string): Promise<LostSteward[]> {
     [orgId],
   );
   const out: LostSteward[] = [];
-  for (const r of rows) if (!(await stewardOf(db, orgId, r.id))) out.push({ scope: r.id, parent: r.parent, steward: r.steward, ownerless: Number(r.ownerless), workspaces: r.workspaces ?? [] });
+  for (const r of rows) if (!(await stewardOf(db, orgId, r.id))) out.push({ scope: r.id, name: r.name, parent: r.parent, steward: r.steward, ownerless: Number(r.ownerless), workspaces: r.workspaces ?? [] });
   return out;
 }
+
+/** Whether record `s` names a record on purpose: in supersedes, amends, or related. */
+const NAMES_ON_PURPOSE = (id: string): string => `(s.related ? ${id} or s.amends ? ${id} or coalesce(s.supersedes_id = ${id}, false))`;
 
 const RECORD_SCOPE = '(select w.scope from decision_registries g join workspaces w on w.id = g.workspace_id where g.id = s.registry_id)';
 
 /**
  * What accepted records still say that later records replaced (VAN-3072):
- * a citation of a superseded record, a related record that was declined
- * or deprecated, and a name a later accepted record retired, in a record
- * decided before it that does not name it.
+ * a citation in prose of a superseded record, a related record that was
+ * declined or deprecated, and a name a later accepted record retired, in a
+ * record decided before it. A record that names the old one on purpose is
+ * not stale: the record that replaced it, and one that names it in
+ * supersedes, amends, or related. `recordId` narrows it to one record.
  */
-export async function staleRefs(db: Db, orgId: string): Promise<StaleRef[]> {
+export async function staleRefs(db: Db, orgId: string, recordId?: string): Promise<StaleRef[]> {
   const out: StaleRef[] = [];
   // A related record is kept by id, so its citation is the record's own; prose keeps the words as written.
   const cites = await db.query<{ id: string; prefix: string; number: number; scope: string | null; cited_as: string; place_kind: string; place_id: string; status: string; next_prefix: string | null; next_number: number | null }>(
@@ -93,10 +98,11 @@ export async function staleRefs(db: Db, orgId: string): Promise<StaleRef[]> {
        from decision_citations c join decisions s on s.id = c.source_decision_id join decision_registries sr on sr.id = s.registry_id
        join decisions t on t.id = c.decision_id join decision_registries tr on tr.id = t.registry_id
        left join decisions n on n.id = t.superseded_by_id left join decision_registries nr on nr.id = n.registry_id
-      where c.org_id = $1 and s.status = 'accepted' and c.place_kind in ('related', 'body')
-        and ((t.status = 'superseded' and n.id is not null) or (t.status in ('declined', 'deprecated') and c.place_kind = 'related'))
+      where c.org_id = $1 and s.status = 'accepted' and ($2::text is null or s.id = $2)
+        and ((t.status = 'superseded' and n.id is not null and c.place_kind = 'body' and n.id <> s.id and not ${NAMES_ON_PURPOSE('t.id')})
+          or (t.status in ('declined', 'deprecated') and c.place_kind = 'related'))
       order by sr.prefix, s.number, c.cited_as`,
-    [orgId],
+    [orgId, recordId ?? null],
   );
   const seen = new Set<string>();
   for (const c of cites) {
@@ -106,7 +112,7 @@ export async function staleRefs(db: Db, orgId: string): Promise<StaleRef[]> {
     seen.add(key);
     if (c.status === 'superseded') {
       const by = qualifiedRef(c.next_prefix!, c.next_number!);
-      out.push({ record, recordId: c.id, scope: c.scope, why: 'superseded', cited: c.cited_as, by, use: by, where: c.place_kind === 'related' ? 'related' : c.place_id });
+      out.push({ record, recordId: c.id, scope: c.scope, why: 'superseded', cited: c.cited_as, by, use: by, where: c.place_id });
     } else out.push({ record, recordId: c.id, scope: c.scope, why: 'withdrawn', cited: c.cited_as, where: 'related' });
   }
   const retiring = await db.query<{ id: string; prefix: string; number: number; decided_on: string; retires: Retire[] }>(
@@ -120,11 +126,11 @@ export async function staleRefs(db: Db, orgId: string): Promise<StaleRef[]> {
         `select s.id, sr.prefix, s.number, ${RECORD_SCOPE} as scope,
                 case when strpos(s.decision, $3) > 0 then 'decision' when strpos(s.context, $3) > 0 then 'context' else 'consequences' end as field
            from decisions s join decision_registries sr on sr.id = s.registry_id
-          where s.org_id = $1 and s.status = 'accepted' and s.id <> $2 and s.decided_on <= $4
+          where s.org_id = $1 and s.status = 'accepted' and s.id <> $2 and s.decided_on <= $4 and ($5::text is null or s.id = $5)
             and (strpos(s.decision, $3) > 0 or strpos(s.context, $3) > 0 or strpos(s.consequences, $3) > 0)
-            and not (s.related ? $2 or s.amends ? $2 or coalesce(s.supersedes_id = $2, false))
+            and not ${NAMES_ON_PURPOSE('$2')}
           order by sr.prefix, s.number`,
-        [orgId, r.id, name.name, r.decided_on],
+        [orgId, r.id, name.name, r.decided_on, recordId ?? null],
       );
       for (const u of users) out.push({ record: qualifiedRef(u.prefix, u.number), recordId: u.id, scope: u.scope, why: 'retired', cited: name.name, by, use: name.use, where: u.field });
     }

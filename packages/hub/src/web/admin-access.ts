@@ -11,6 +11,7 @@ import { escapeHtml } from './html.ts';
 import { plural } from './library.ts';
 import { adminPage, type AdminFrame } from './admin-kit.ts';
 import { personHref } from './admin.ts';
+import { who } from './people.ts';
 
 export interface AccessModel extends AdminFrame {
   readonly a: Access;
@@ -35,9 +36,9 @@ function reach(r: Reach): string {
     'They rule no workspace’s records.',
   );
   const held = [
-    ...r.delegations.map((d) => `<li>delegations/${d.number}: ${escapeHtml(d.agent)} for ${escapeHtml(d.forPerson)} over ${escapeHtml(d.over)}, until ${escapeHtml(d.ends)}</li>`),
+    ...r.delegations.map((d) => `<li>delegations/${d.number}: ${escapeHtml(d.agent)} for ${who(d.forPerson)} over ${escapeHtml(d.over)}, until ${escapeHtml(d.ends)}</li>`),
     ...r.tokens.map((t) => `<li>Token ${escapeHtml(t.name)} (${escapeHtml(t.kind)}): ${escapeHtml(t.reach)}</li>`),
-    ...r.deputies.map((d) => `<li>Deputy: ${escapeHtml(d.deputy)} for ${escapeHtml(d.ruler)} until ${escapeHtml(d.until)}</li>`),
+    ...r.deputies.map((d) => `<li>Deputy: ${who(d.deputy)} for ${who(d.ruler)} until ${escapeHtml(d.until)}</li>`),
   ];
   return `<section class="adm-sec" aria-labelledby="s-reach"><h2 class="sec" id="s-reach">What ${escapeHtml(r.person.name)} reaches</h2><p class="sec-note">${r.person.admin ? 'An org admin: they open every workspace from the admin console, and may rule for an owner with the history saying so. Below is what they reach as themselves.' : 'Worked out by the same checks the hub runs when they act.'} <a class="link" href="${personHref(r.person.id)}">Their page</a></p>
 <h3 class="pol-h">Opens <span class="tally">${r.workspaces.length}</span></h3>${ws}
@@ -60,20 +61,20 @@ export function adminAccessHtml(m: AccessModel): string {
   );
   const grants = table(
     ['Workspace', 'Role', 'To'],
-    a.grants.map((g) => `<tr><td><a class="link" href="/w/${encodeURIComponent(g.workspace)}?tab=members">${escapeHtml(g.workspaceName)}</a></td><td>${g.role === 'author' ? '<span class="pill info">Author</span>' : '<span class="pill">Viewer</span>'}</td><td>${escapeHtml(g.who)}</td></tr>`),
+    a.grants.map((g) => `<tr><td><a class="link" href="/w/${encodeURIComponent(g.workspace)}?tab=members">${escapeHtml(g.workspaceName)}</a></td><td>${g.role === 'author' ? '<span class="pill info">Author</span>' : '<span class="pill">Viewer</span>'}</td><td>${who(g.who)}</td></tr>`),
     'No grant: every workspace is open to its owner alone.',
   );
   const tokens = table(
     ['Token', 'Made by', 'Reaches', 'Last used', 'Expires'],
-    a.tokens.map((t) => `<tr><td><b>${escapeHtml(t.name)}</b><br><span class="pol-from">${escapeHtml(t.kind)}${t.agent ? `, ${escapeHtml(t.agent)}` : ''}</span></td><td>${escapeHtml(t.maker)}</td><td>${escapeHtml(t.reach)}</td><td>${when(t.lastUsed)}</td><td>${t.expires ? when(t.expires) : 'Never'}</td></tr>`),
+    a.tokens.map((t) => `<tr><td><b>${escapeHtml(t.name)}</b><br><span class="pol-from">${escapeHtml(t.kind)}${t.agent ? `, ${escapeHtml(t.agent)}` : ''}</span></td><td>${who(t.maker)}</td><td>${escapeHtml(t.reach)}</td><td>${when(t.lastUsed)}</td><td>${t.expires ? when(t.expires) : 'Never'}</td></tr>`),
     'No live token.',
   );
   const delegations = table(
     ['Delegation', 'Agent', 'For', 'Granted by', 'Over', 'May do alone', 'Ends'],
-    a.delegations.map((d) => `<tr><td>delegations/${d.number}</td><td>${escapeHtml(d.agent)}</td><td>${escapeHtml(d.forPerson)}</td><td>${escapeHtml(d.grantedBy)}</td><td>${escapeHtml(d.over)}</td><td>${escapeHtml(d.acts.join('; '))}</td><td>${escapeHtml(d.ends)}</td></tr>`),
+    a.delegations.map((d) => `<tr><td>delegations/${d.number}</td><td>${escapeHtml(d.agent)}</td><td>${who(d.forPerson)}</td><td>${who(d.grantedBy)}</td><td>${escapeHtml(d.over)}</td><td>${escapeHtml(d.acts.join('; '))}</td><td>${escapeHtml(d.ends)}</td></tr>`),
     'No standing delegation in force.',
   );
-  const deputies = table(['Rules for', 'Deputy', 'Until'], a.deputies.map((d) => `<tr><td>${escapeHtml(d.ruler)}</td><td>${escapeHtml(d.deputy)}</td><td>${escapeHtml(d.until)}</td></tr>`), 'No deputy in force.');
+  const deputies = table(['Rules for', 'Deputy', 'Until'], a.deputies.map((d) => `<tr><td>${who(d.ruler)}</td><td>${who(d.deputy)}</td><td>${escapeHtml(d.until)}</td></tr>`), 'No deputy in force.');
   const body = `${head}${m.reach ? reach(m.reach) : ''}
 <section class="adm-sec" aria-labelledby="s-people"><h2 class="sec" id="s-people">People <span class="tally">${a.people.length}</span></h2>${people}</section>
 <section class="adm-sec" aria-labelledby="s-teams"><h2 class="sec" id="s-teams">Teams <span class="tally">${a.teams.length}</span></h2><p class="sec-note">A ruling policy names a team as team:&lt;name&gt;; its members rule as themselves.</p>${teams}</section>

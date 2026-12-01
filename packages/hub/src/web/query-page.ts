@@ -9,6 +9,7 @@ import type { QueryAnswer } from '../tracking/query-read.ts';
 import type { SavedQuery } from '../tracking/saved-query.ts';
 import { escapeHtml } from './html.ts';
 import { itemRow } from './inbox.ts';
+import { who } from './people.ts';
 
 export type QueryLook = 'roadmap' | 'list';
 
@@ -18,6 +19,6 @@ export function queryBody(q: SavedQuery, a: QueryAnswer, slug: string, board: st
   const mount = `<div class="rm-mount" data-kind="" data-title="${escapeHtml(q.name)}" data-look="lanes" data-query="${escapeHtml(JSON.stringify({ query: `saved: ${slug}`, title: q.name }))}" data-memory="vantage.roadmap.look.query.${escapeHtml(slug)}"><noscript><p class="none-here">The roadmap needs JavaScript; the List shows the same items.</p></noscript></div>`;
   const rows = a.rows.length ? `<div class="ib-list-flat">${a.rows.map(itemRow).join('')}</div>` : '<p class="none-here">No item you may see matches it.</p>';
   const open = board ? `<a class="btn" href="${escapeHtml(board)}">Open on the Work tab</a>` : '';
-  return `<section class="lib" aria-labelledby="q-head"><div class="lib-head"><h1 id="q-head">${escapeHtml(q.name)}</h1><span>${q.mine ? 'Your query' : `By ${escapeHtml(q.owner)}`} · ${a.total} item${a.total === 1 ? '' : 's'}</span></div>
+  return `<section class="lib" aria-labelledby="q-head"><div class="lib-head"><h1 id="q-head">${escapeHtml(q.name)}</h1><span>${q.mine ? 'Your query' : `By ${who(q.owner)}`} · ${a.total} item${a.total === 1 ? '' : 's'}</span></div>
 <p class="none-here"><code>${escapeHtml(q.text)}</code> · read as you: you see only the items you may open. Agents read it as <code>queries/${escapeHtml(slug)}</code>.</p>${open}${looks}${look === 'roadmap' ? mount : `${pager}${rows}`}</section>`;
 }

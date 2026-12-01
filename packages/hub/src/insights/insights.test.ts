@@ -51,7 +51,7 @@ describe('insights', () => {
     expect(body).toContain('- no event for 20 days (`SW-1#history`)');
     expect(body).toContain('- last: 2026-11-01');
     const told = await t.ctx.db.query<{ kind: string; title: string }>("select kind, title from notifications where user_id = $1 and kind = 'insight'", [a.userId]);
-    expect(told.map((n) => n.title)).toEqual(['New insight on payments: SW-1 looks stuck']);
+    expect(told.map((n) => n.title)).toEqual(['New insight on Payments: SW-1 looks stuck']);
     // While it is open, the same finding is not raised again.
     expect((await runDetectors(t.ctx, a.orgId, 'event', [fixed(() => [finding({ last: '2026-11-01' })])])).raised).toEqual([]);
   });

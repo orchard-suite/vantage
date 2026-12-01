@@ -7,7 +7,8 @@
  * the list, from the same page its own link serves; every row is that link,
  * so the list works without a script and on a phone.
  */
-import type { Mine } from '../tracking/mine.ts';
+import type { Mine, StaleGroup } from '../tracking/mine.ts';
+import { staleActs } from './insight-view.ts';
 import type { Row } from '../tracking/read.ts';
 import type { NotificationRow } from '../notify/notify.ts';
 import type { MentionItem } from '../mentions.ts';
@@ -95,6 +96,15 @@ export function itemLine(r: Row, why: string): Line {
   return { href: itemUrl(r.workspace, r.key), pane: true, mark: ring(r.class), key: r.key, title: r.title, why, side: `${duePill(r)}${time(r.updated, calendarDay(r.updated))}` };
 }
 
+/** Stale-reference cards (VAN-3072) as one row per workspace that opens them one by one in the pane; a workspace with one card shows it, with its two acts on the row. */
+export function staleLines(groups: readonly StaleGroup[], names: SpaceNames = asIs): Line[] {
+  return groups.map((g): Line =>
+    g.total === 1
+      ? { ...itemLine(g.first, `${names(g.workspace)} · an old link in a record`), after: staleActs(g.first.key, String(g.first.labels['subject'] ?? ''), undefined, true) }
+      : { href: itemUrl(g.workspace, g.first.key), pane: true, mark: `<span class="ib-ico">${ico('link', 14)}</span>`, title: `${g.total} old links in records`, why: `${names(g.workspace)} · opens them one by one`, side: '' },
+  );
+}
+
 /** One item as a row of the shared list, for lists drawn without groups, such as a saved query. */
 export function itemRow(r: Row): string {
   return line(itemLine(r, [r.workspace, r.owner ? `owner ${named(r.owner)}` : 'no owner', ...(r.run ? [`${r.agent ?? 'an agent'} is working on it${r.beats ? ' now' : ''}`] : [])].join(' · ')));
@@ -116,13 +126,13 @@ export function group(id: string, title: string, lines: readonly Line[], more = 
 /** True when nothing waits, runs, or reached the reader lately: the first run shows instead. */
 export function inboxEmpty(m: InboxModel, now = Date.now()): boolean {
   const recent = (d: Date): boolean => now - d.getTime() < RECENT_MS;
-  return !m.mine.waiting.total && !m.mine.waiting.records.total && !m.mine.waiting.conflicts.total && !m.mine.elsewhere?.total && !m.mine.elsewhere?.error && !m.mine.running.total && !m.mine.stopped.total && !m.mentions.some((x) => recent(x.createdAt)) && !m.told.some((x) => recent(x.created_at));
+  return !m.mine.waiting.total && !m.mine.waiting.stale.length && !m.mine.waiting.records.total && !m.mine.waiting.conflicts.total && !m.mine.elsewhere?.total && !m.mine.elsewhere?.error && !m.mine.running.total && !m.mine.stopped.total && !m.mentions.some((x) => recent(x.createdAt)) && !m.told.some((x) => recent(x.created_at));
 }
 
 export function inboxBody(m: InboxModel, now = Date.now(), names: SpaceNames = asIs): string {
   const w = m.mine.waiting;
   const away = elsewhereLines(m.mine.elsewhere, now);
-  const waits = [...w.conflicts.rows.map(conflictLine), ...w.records.rows.map((r) => recordLine(r, names)), ...away.lines, ...w.rows.map((r) => itemLine(r, `${names(r.workspace)} · waits for you to ${(w.why[r.key] ?? ['look']).join(' or ')}`))];
+  const waits = [...w.conflicts.rows.map(conflictLine), ...w.records.rows.map((r) => recordLine(r, names)), ...away.lines, ...w.rows.map((r) => itemLine(r, `${names(r.workspace)} · waits for you to ${(w.why[r.key] ?? ['look']).join(' or ')}`)), ...staleLines(w.stale, names)];
   const waitMore = w.total + w.records.total - w.records.rows.length + w.conflicts.total - w.conflicts.rows.length - w.rows.length + away.more;
   const running = runLines(m.mine.running.rows, m.mine.stopped.rows, names, (r, live) => `${agentFace(r.agent ?? 'An agent', live)}${time(r.updated, calendarDay(r.updated))}`);
   const recent = (d: Date): boolean => now - d.getTime() < RECENT_MS;
@@ -156,11 +166,12 @@ export function listPage(label: string, head: string, groups: string): string {
   return `<div class="inbox"><section class="ib-list" aria-label="${escapeHtml(label)}" data-live="list">${head}${groups}</section><section class="ib-pane" id="ib-pane" aria-live="polite" hidden></section></div>`;
 }
 
-/** Opens a record or an item in the pane on a wide screen, keeps the address in the bar, walks the list with j and k, and accepts or declines the open record with a and d. */
+/** Opens a record or an item in the pane on a wide screen, keeps the address in the bar, walks the list with j and k, and accepts or declines the open record with a and d. A link in the pane marked data-pane-link opens there too, and an item the list does not show (the next card of a group) opens from the address. */
 export const INBOX_SCRIPT = `(function(){var pane=document.getElementById('ib-pane');if(!pane)return;var wide=matchMedia('(min-width:1080px)');
 function rows(){return [].slice.call(document.querySelectorAll('.ib-row'))}
 function open(a,push){if(!a||!wide.matches)return false;rows().forEach(function(r){r.removeAttribute('aria-current')});a.setAttribute('aria-current','true');pane.hidden=false;pane.setAttribute('aria-busy','true');var u=a.getAttribute('href');
 fetch(u+(u.indexOf('?')<0?'?':'&')+'pane=1',{credentials:'same-origin'}).then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(h){pane.innerHTML=h;pane.removeAttribute('aria-busy');pane.scrollTop=0;if(push)history.replaceState(null,'',location.pathname+'?open='+encodeURIComponent(u))}).catch(function(){location.href=u});return true}
-document.addEventListener('click',function(e){var a=e.target.closest('.ib-row[data-pane]');if(!a||e.metaKey||e.ctrlKey||e.shiftKey)return;if(open(a,true))e.preventDefault()});
+document.addEventListener('click',function(e){var a=e.target.closest('.ib-row[data-pane],#ib-pane a[data-pane-link]');if(!a||e.metaKey||e.ctrlKey||e.shiftKey)return;if(open(a,true))e.preventDefault()});
 document.addEventListener('keydown',function(e){if(e.metaKey||e.ctrlKey||e.altKey)return;var t=e.target;if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))return;if(e.key==='a'||e.key==='d'){var on=document.querySelector('.ib-row[aria-current]'),it=on&&on.parentElement.classList.contains('ib-item')?on.parentElement:null,b=it&&it.querySelector('[data-act='+(e.key==='a'?'accept':'decline')+']');if(b){e.preventDefault();b.click()}return}if(e.key!=='j'&&e.key!=='k')return;var l=rows().filter(function(r){return r.hasAttribute('data-pane')}),i=l.indexOf(document.querySelector('.ib-row[aria-current]'));var n=l[Math.max(0,Math.min(l.length-1,i+(e.key==='j'?1:-1)))];if(n){n.focus();open(n,true)}});
-var want=new URLSearchParams(location.search).get('open'),first=want?rows().filter(function(r){return r.getAttribute('href')===want})[0]:document.querySelector('.ib-row[data-pane]');open(first,false)})();`;
+var want=new URLSearchParams(location.search).get('open'),first=want?rows().filter(function(r){return r.getAttribute('href')===want})[0]:document.querySelector('.ib-row[data-pane]');
+if(!first&&want&&/^\\/w\\//.test(want)){first=document.createElement('a');first.setAttribute('href',want)}open(first,false)})();`;

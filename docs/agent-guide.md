@@ -537,7 +537,8 @@ what it holds, and the workspace shows each form in its own section:
 - A deck is a document of its own: one talk, for one audience. It embeds
   the diagram's views with `![](view:map>seam)`.
 - Split a diagram when its pictures stop sharing boxes: two systems are
-  two diagrams that link to each other.
+  two diagrams that link to each other. Finish a split with `vantage_move`
+  and `views`, so old links to the views that left still open them.
 - A person's own workspace (`~`) holds what is theirs alone: their
   journal, the `ops` pages document (the operating pages with no folder,
   and `_system/`), one pages document per operating folder (`projects`,
@@ -1659,6 +1660,15 @@ one. A registry keeps its prefix, so its citations never change. Moving
 follows the delete rule where the document is, and needs author where it
 goes.
 
+A split moves some of a document's views into another document: write
+each view there first, with the boxes, relations, and page it draws, then
+call `vantage_move` with the source's address, `views`, and `into`
+(`workspace/document`). The split takes the views out of the source in
+one version and remembers where each went, so an old link that names one
+by `?view=` opens the other document at that view. Call it the same way
+for a split already done by hand: it only records the links then. A split
+needs author in both documents.
+
 ## Journal
 
 A personal workspace keeps a journal: one Markdown page a day, addressed
@@ -1973,10 +1983,19 @@ checked. A clash you cannot settle by naming is a conflict.
 
 **Stale references come on their own.** On every record write the hub's
 `stale-reference` detector files an insight for each accepted record
-that cites a superseded record, names a declined or deprecated record in
-`related`, or still uses a name a later record retired. Its body ends with
-`## Fix`: the one `vantage_patch` edit that ends it. Send that edit to
-accept it; the insight ends by itself once the record no longer says it.
+that cites a superseded record in its prose, names a declined or
+deprecated record in `related`, or still uses a name a later record
+retired. It never flags the record that did the replacing, or a record
+that names the old one on purpose in `supersedes`, `amends`, or
+`related`; a card it no longer finds ends by itself on the next run. Its
+body ends with `## Acts`, the two ways to end it: update the link (the
+one `vantage_patch` edit, sent with `minor: true` so Last updated stays;
+the insight ends by itself once the record no longer says it), or keep
+it as is when the mention is history (move it to `dismissed` with a
+note; it is not raised again until what the record says changes). A
+person has the same two acts on the card's row in the Inbox and in its
+pane, where the Inbox shows a workspace's cards as one row that opens
+them one by one.
 
 **Sweep a registry seam by seam.** `vantage_outline <PREFIX>#seams` lists
 the seams with their records, the records on no seam by category, the
@@ -3218,10 +3237,18 @@ views: []
   - `steward-unresolved`: a scope that serves a workspace or open work
     names a steward who is nobody on the hub, so its items get no owner;
     filed in the scope above it.
+  - `stale-reference`: an accepted record still points to a record or a
+    name a later record replaced (see Conflicts between records).
 - **What one holds.** Labels `detector`, `subject` (what it is about),
   `severity` (high, medium, low), and `fingerprint`, a hash of its
-  facts. Its body lists its evidence by address (`SW-12#history`,
-  `PLANM-2#forecast`, `standard/checkout`) and its facts. Its scope is the
+  facts. Its body opens with one line for a person, what to do about
+  it, then lists its evidence by address (`SW-12#history`,
+  `PLANM-2#forecast`, `standard/checkout`), its facts under `## Facts`,
+  and, when it has a fix, the acts that end it under `## Acts`. A person
+  sees the title, that line, and the evidence; the detector, the subject,
+  the fingerprint, the facts, and the edit stay in the text for agents.
+  An open card takes its detector's words as they are now: when a
+  detector says it better, the hub rewords the cards still open. Its scope is the
   finding's, and its owner that scope's steward. A detector files into
   the insight kind whose workspace serves the scope or the nearest scope
   above it; with no such kind it raises nothing and says so in its log.
@@ -3366,10 +3393,11 @@ program's agent on the event that needs it, not on a clock.
   `/api/v1/events`, signed in as a module app an admin registered for a
   request kind. Its `source` is `app:<client id>` of the app that sends
   it, and nothing else is taken. `type` is `vantage.request.filed`, and
-  `data` is `{ title, body, scope, asker, kind }`: the asker is a person of
-  the hub by email, and `kind` is needed only when the app works more than
-  one request kind. The request is filed by the app, for the asker; the
-  same event sent twice files one.
+  `data` is `{ title, body, scope, asker, kind, labels }`: the asker is a
+  person of the hub by email, `kind` is needed only when the app works more
+  than one request kind, and `labels` are any of the labels the kind
+  declares, checked as a put checks them. The request is filed by the app,
+  for the asker; the same event sent twice files one.
 
 ### Moving in from another tracker
 
@@ -3567,6 +3595,7 @@ scopes:
 workspaces:
   shop: payments         # a workspace not listed belongs to the whole estate
   risk-infra: { owner: platform, program: risk }   # an owner, and the program it serves
+  risk-app: { owner: checkout, program: risk, level: internal, work: RISKW }   # its level and its work kind
 ```
 
 - `vantage_outline scopes` answers the tree indented by depth, with each
@@ -3663,6 +3692,59 @@ team's own scope (VAN-3075).
   says why it is there: `own, by topic platform, handed by acme to
   platform-eng` at the delegating scope, `from payments < acme, by topic
   platform, handed by acme to platform-eng` below it.
+
+### Who reads a workspace, its level, and its work kind
+
+- **A workspace's profile** is the top of its outline (`vantage_outline
+  <workspace>`): its `level:` and what that level holds, its `work kind:`,
+  its `audience:` (each grant, with where it came from), then its owner
+  and program, its documents, registries, and kinds. Place a thing by this
+  answer: where a decision goes, who will read a document, and whether
+  its content may sit there. Keep no copy of it.
+- **A level** is `general` (anyone in the organization), `internal` (the
+  owner, its department, and its program's people), or `restricted` (the
+  owner team alone: credentials, personal data, security findings,
+  contracts). A workspace that states none is `internal`. A thing goes
+  only into a workspace at its level or higher. Judge the level of what
+  you write before you write it, and when it is above the workspace's,
+  write it to a workspace at its level instead, or ask. A move to a
+  workspace at a lower level is refused.
+- **A work kind** is the kind in the workspace that holds its work:
+  `work: RISKW` on its line, a kind the workspace defines. `vantage_read
+  scopes/<program>` names each workspace that serves the program and its
+  work kind (`work:`), so an agent finds where a program's work goes in
+  one read.
+- **Audience from the tree.** A scope may name the identity groups its
+  people sign in with (`groups: [checkout-people]`, as the groups claim
+  names them) and the scopes it works for beside its parent (`serves:
+  [risk]`). With `access:` in the tree, the hub keeps each team
+  workspace's grants from it:
+
+  ```yaml
+  access:
+    viewers: [department]   # kinds above the owner whose whole subtree reads
+    programs: [program]     # kinds that are programs: their people read only through the program axis
+  ```
+
+  The owner's groups author: the owner's and those below it, down to the
+  next scope of a viewer kind or a program kind. The nearest scope of each
+  viewer kind at or above the owner reads, with everything below it but
+  what sits under a program. A program's people read only the workspaces
+  that serve the program. The program's groups
+  read: the program's and those below it, its steward's, and every scope
+  that serves it. A `general` workspace is also open to the whole
+  organization; a `restricted` one keeps only its owner's authors. The
+  hub syncs these whenever the tree or a workspace's line changes and on
+  every catalog fill, and takes back only its own. A grant a person sets
+  is hand-set and stays; it wins over the tree's for the same team.
+  Without `access:`, every grant is set by hand.
+- From a catalog, `catalog:` names the relation to each kind's group and
+  the relations to what it serves: `groups: { team: group }`,
+  `groupClaim: name` (or `id`, the id in the group's catalog key), and
+  `serves: { team: [develops, tests] }`. With `groupClaim: name`, the
+  connector must read the groups too, so each one's name is known.
+- Only an admin changes `access:`. A workspace's owner or an admin sets
+  its `level` and `work`, as for its scope.
 
 ## Standards
 

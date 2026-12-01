@@ -108,20 +108,26 @@ export async function endGone(ctx: AppContext, orgId: string, detector: string, 
     [orgId, detector],
   );
   const ended: string[] = [];
-  for (const x of open.filter((o) => !found.has(o.subject))) {
-    const record = await placedByRef(ctx.db, orgId, x.subject.split(' ')[0] ?? '');
-    if (!record) continue;
-    ended.push(
-      ...(await ctx.db.transaction(async (tx) => {
-        await lockFeed(tx, orgId);
-        const found = await openInsight(tx, x.id);
-        if (!found) return [];
-        const members = await membersOf(tx, orgId, found.def);
-        const data: EventData = { type: 'linked', rel: 'became', target: `record:${record.id}` };
-        await append(tx, { orgId, itemId: x.id, before: found.s, data, actor: HUB, key: undefined, answer: `${found.s.key} became the record that no longer says it`, named: (s) => namedBy(found.def, s, members) });
-        return actOnInsights(tx, orgId, [{ id: x.id, data }]);
-      })),
-    );
-  }
+  for (const x of open.filter((o) => !found.has(o.subject))) ended.push(...(await endByRecord(ctx, orgId, x.id, x.subject)));
   return ended;
+}
+
+/**
+ * Ends one open insight as acted on, by the record its subject names (the
+ * subject starts with its citation): the hub links it `became` that
+ * record, once the record no longer says what it found. Answers the keys
+ * it ended.
+ */
+export async function endByRecord(ctx: AppContext, orgId: string, insightId: string, subject: string): Promise<string[]> {
+  const record = await placedByRef(ctx.db, orgId, subject.split(' ')[0] ?? '');
+  if (!record) return [];
+  return ctx.db.transaction(async (tx) => {
+    await lockFeed(tx, orgId);
+    const found = await openInsight(tx, insightId);
+    if (!found) return [];
+    const members = await membersOf(tx, orgId, found.def);
+    const data: EventData = { type: 'linked', rel: 'became', target: `record:${record.id}` };
+    await append(tx, { orgId, itemId: insightId, before: found.s, data, actor: HUB, key: undefined, answer: `${found.s.key} became the record that no longer says it`, named: (s) => namedBy(found.def, s, members) });
+    return actOnInsights(tx, orgId, [{ id: insightId, data }]);
+  });
 }

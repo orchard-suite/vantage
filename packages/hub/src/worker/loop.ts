@@ -31,6 +31,7 @@ import { PASS_SECONDS, runsPass } from '../tracking/liveness.ts';
 import { deliverOutbox } from '../events/outbox.ts';
 import { pushCatalog } from '../catalog/push.ts';
 import { runIndex } from '../indexing/feed.ts';
+import { reconcileIndex } from '../indexing/reconcile.ts';
 
 export interface Worker {
   readonly id: string;
@@ -84,6 +85,7 @@ export function createWorker(ctx: AppContext): Worker {
     if (job.kind === 'broker') return deliverOutbox(ctx, job.org_id);
     if (job.kind === 'catalog') return pushCatalog(ctx, job.org_id);
     if (job.kind === 'index') return runIndex(ctx, job.org_id);
+    if (job.kind === 'index-reconcile') return reconcileIndex(ctx, job.org_id);
     if (job.kind === 'exception-end') return endException(ctx, job.org_id, Number(job.payload['number']), String(job.payload['ends']));
     return Promise.reject(new Error(`unknown job kind ${String(job.kind)}`));
   };

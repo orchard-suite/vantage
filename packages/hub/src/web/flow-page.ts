@@ -12,6 +12,7 @@ import { escapeHtml } from './html.ts';
 import { ico } from './icons.ts';
 import { chipsFor, gateText, railSvg, RAIL_CSS } from '../flow/svg.ts';
 import { templateSpec, type FlowSpec } from '../flow/shape.ts';
+import { who } from './people.ts';
 
 export interface FlowPageModel {
   readonly kind: KindRow;
@@ -45,7 +46,7 @@ export function stageSentences(states: readonly LifecycleState[], moves: readonl
     const gate = into.find((m) => m.approval);
     if (gate) {
       const g = gateText(gate, roles, workspaceSelf);
-      out.push(`<b>${escapeHtml(s.text)}</b> when ${escapeHtml(g.who)} approves it; the person who submitted it ${g.self === 'never their own' ? 'never approves it' : 'may approve it'}.`);
+      out.push(`<b>${escapeHtml(s.text)}</b> when ${who(g.who)} approves it; the person who submitted it ${g.self === 'never their own' ? 'never approves it' : 'may approve it'}.`);
     } else {
       const chips = chipsFor(s, into).map((c) => c.text);
       out.push(`<b>${escapeHtml(s.text)}</b> when ${escapeHtml(join(chips) || 'someone moves it')}${s.evidence?.length ? ' carries every commit that names it' : ''}.`);

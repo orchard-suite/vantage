@@ -61,7 +61,9 @@ tracked before its first change, not after it lands.
    its work kind's items in `doing` (`vantage_outline SW`): each names
    who holds it. One that covers your work, or the same files, belongs
    to another run. Tell that run, or the person, before you start.
-2. **Find or file the item.** `vantage_find` the kind for the work. With
+2. **Find or file the item.** A program's work goes in the work kind of
+   the workspace that serves it: `vantage_read scopes/<program>` names
+   each one (`work:`). `vantage_find` the kind for the work. With
    none, write one (`vantage_write` to the kind), under its roadmap item
    (`part-of`), linked to the record that decided it (`decision`), with
    your person as its `owner` unless its scope's steward answers for it.
