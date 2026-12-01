@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.88.0](https://github.com/orchard-suite/vantage/compare/v4.87.7...v4.88.0) (2026-12-01)
+
+### Features
+
+* **vantage:** let admins view the hub as a person ([3049b2d](https://github.com/orchard-suite/vantage/commit/3049b2d1090b4731af77f6d9471ca77e84a3210b))
+
 ## [4.87.7](https://github.com/orchard-suite/vantage/compare/v4.87.6...v4.87.7) (2026-12-01)
 
 ### Bug Fixes
