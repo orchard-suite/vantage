@@ -797,6 +797,22 @@ diagrams, points an embed at a storage account static site or at the hub.
   answer each view's layout score.
 - The head version's page text joins the document's search index when it
   is drawn: every heading, and the body up to a bound.
+- A workspace's journal (VAN-3083): one Markdown page a day at
+  `<workspace>/journal/<YYYY-MM-DD>`, kept by every personal workspace and
+  by a team workspace whose owner turns it on (`settings.journal: on`,
+  off by default; nobody writes a team journal until the workspace agent's
+  journal job ships). Each day keeps its own versions (`journal_versions`,
+  text in the page store by hash; `journal_days` holds the head), each with
+  its author, the agent it came through, and its surface. A day's revision
+  is the first 12 hex digits of the SHA-256 of its trimmed text; a write
+  names the revision it read, and one against a moved day saves nothing
+  and answers the day as it stands. A day holds up to 256 KB. A rollback
+  writes the old text as a new version. The five verbs reach it with no
+  verb of its own, `/workspaces/:workspace/journal` serves it over HTTP,
+  and the workspace's Journal tab reads it by day and calendar and edits it
+  by hand. No document takes the slug `journal`. The journal's companion
+  pages are pages of the workspace's `ops` document, which the first one
+  makes.
 - An edit is a list of path operations applied in order to the version it
   names and saved as one version; if one fails, nothing is saved and the
   answer names it. Lines the operations do not touch keep their text and

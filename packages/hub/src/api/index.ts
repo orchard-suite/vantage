@@ -41,6 +41,7 @@ import { delegationRoutes } from './delegations.ts';
 import { policyRoutes } from './policies.ts';
 import { eventRoutes } from './events.ts';
 import { approvalRoutes } from './approvals.ts';
+import { journalRoutes } from './journal.ts';
 
 export const API_VERSION = '2.8.0';
 
@@ -91,6 +92,7 @@ export function apiRoutes(ctx: AppContext): Api {
   app.route('/', policyRoutes(ctx, reg));
   app.route('/', eventRoutes(ctx, reg));
   app.route('/', approvalRoutes(ctx, reg));
+  app.route('/', journalRoutes(ctx, reg));
   const doc = reg.document(ctx.config.PUBLIC_URL, API_VERSION);
   ctx.log.info('api.routes', { count: reg.routes.length });
   app.get('/openapi.json', (c) => c.json(doc));

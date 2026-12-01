@@ -28,6 +28,7 @@ import { clockOf } from '../day.ts';
 import { publishStyle, styleAddress, styleEditions, styleImpact } from '../documents/styles.ts';
 import { writeDeckFrom } from '../documents/deck-from.ts';
 import { documentLink } from '../text/links.ts';
+import { dayPart } from '../journal/text.ts';
 
 
 interface Ref {
@@ -154,14 +155,15 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
 
   server.registerTool(
     'vantage_history',
-    { description: 'The versions of a document or the revisions of a decision record, newest first: when, who, and why.', inputSchema: { address: z.string().describe('workspace/document, or a record such as SHOP-2001'), limit: z.number().int().min(1).max(200).optional() } },
+    { description: 'The versions of a document or a journal day, or the revisions of a decision record, newest first: when, who, and why.', inputSchema: { address: z.string().describe('workspace/document, a journal day such as ~/journal/2026-12-01, or a record such as SHOP-2001'), limit: z.number().int().min(1).max(200).optional() } },
     guarded<{ address: string; limit?: number | undefined }>('vantage_history', async ({ address, limit }) => {
       const a = parseAddress(address);
       if (a.kind === 'record') {
         const revs = (await decisionHistory(ctx, p, a.ref)).slice(0, limit ?? 20);
         return text(revs.map((r) => `${r.createdAt}  ${r.author ?? '-'} (${r.surface})  ${r.message}`).join('\n') || 'no history');
       }
-      if (a.kind !== 'document') return text('history is kept for a document (workspace/document) and for a record (SHOP-2001)', true);
+      if (a.kind === 'journal-day') return text((await dayPart(ctx, p, a.workspace, a.day, 'versions'))!);
+      if (a.kind !== 'document') return text('history is kept for a document (workspace/document), a journal day (~/journal/2026-12-01), and a record (SHOP-2001)', true);
       const { d } = await doc(a.workspace, a.document, 'viewer');
       const versions = await listVersions(ctx.db, d.id, limit ?? 20);
       return text(versions.map((v) => `${v.id}  ${clockOf(v.created_at)}  ${v.surface}  ${v.author_user_id ?? '-'}  ${v.message || '(no message)'}${v.parent_id ? '' : '  [root]'}`).join('\n') || 'no versions');

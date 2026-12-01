@@ -41,6 +41,8 @@ import { DELEGATIONS } from '../tracking/standing.ts';
 import { QUERIES, savedLink, writeSaved } from '../tracking/saved-query.ts';
 import { describeBroken } from '../documents/links.ts';
 import { baseOf, rememberWrites, withLeases } from './rewrite.ts';
+import { journalDayForPatch, writeJournalDay } from '../journal/text.ts';
+import { OPS, opsYaml, refuseOpsJournal } from '../journal/ops.ts';
 
 export interface ChangeResult {
   /** The thing as the hub names it now; a new record's is the citation it was given. */
@@ -54,6 +56,8 @@ export interface ChangeResult {
   readonly preview?: string;
   /** For a conflict in a page: the page. */
   readonly path?: string;
+  /** The answer handed over the whole thing at its version, so the writer now holds it. */
+  readonly readWhole?: boolean;
 }
 
 export interface ChangeOptions {
@@ -86,7 +90,8 @@ interface RecordWork {
 async function commitDocument(ctx: AppContext, p: Principal, w: DocumentWork, assets: Readonly<Record<string, Uint8Array>> | undefined, opts: ChangeOptions): Promise<ChangeResult> {
   const ws = await workspaceAt(ctx, p, w.workspace, 'author');
   const at = w.slug ? await documentAt(ctx, p, { workspace: ws.slug, document: w.slug }, 'author') : undefined;
-  const yaml = w.yaml ?? at?.head?.yaml;
+  // An ops page makes the ops document and its doc view (VAN-3083).
+  const yaml = w.slug === OPS && w.yaml === undefined && w.pages.size ? opsYaml(at?.head?.yaml, w.pages.keys()) : (w.yaml ?? at?.head?.yaml);
   const named = w.slug ? `${ws.slug}/${w.slug}` : ws.slug;
   if (yaml === undefined) return { address: named, status: 'refused', message: `${named} is not saved yet; write its YAML at ${named} in the same call as its pages` };
   const r = await saveDocument(ctx, {
@@ -211,6 +216,7 @@ export async function write(ctx: AppContext, p: Principal, writes: readonly Writ
   const standings: { number: number | undefined; text: string; address: string }[] = [];
   const statuses: { at: string; text: string; address: string }[] = [];
   const queries: { slug: string; text: string; address: string }[] = [];
+  const journals: { workspace: string; day: string; text: string; base: string | undefined; address: string }[] = [];
   const docWork = (workspace: string, slug: string | undefined): DocumentWork => {
     const key = `${workspace}/${slug ?? ''}`;
     let w = docs.get(key);
@@ -229,6 +235,7 @@ export async function write(ctx: AppContext, p: Principal, writes: readonly Writ
       else if (a.kind === 'workspace') Object.assign(docWork(a.workspace, undefined), { yaml: x.text });
       else if (a.kind === 'document') Object.assign(docWork(a.workspace, a.document), { yaml: x.text, base: x.base });
       else if (a.kind === 'page') {
+        if (a.document === OPS) refuseOpsJournal(a.workspace, a.page);
         const w = docWork(a.workspace, a.document);
         w.pages.set(a.page, x.text);
         w.base ??= x.base;
@@ -250,6 +257,8 @@ export async function write(ctx: AppContext, p: Principal, writes: readonly Writ
       else if (a.kind === 'status') statuses.push({ at: a.at, text: x.text, address: x.address });
       else if (a.kind === 'query') queries.push({ slug: a.slug, text: x.text, address: x.address });
       else if (a.kind === 'queries') throw badRequest('a saved query is written at queries/<slug>, the link it is opened by');
+      else if (a.kind === 'journal-day') journals.push({ workspace: a.workspace, day: a.day, text: x.text, base: x.base, address: x.address });
+      else if (a.kind === 'journal') throw badRequest(`a journal is written a day at a time: ${a.workspace}/journal/YYYY-MM-DD`);
       else throw badRequest(`${x.address} is not a thing a write can make`);
     } catch (err) {
       refused.push({ address: given.address, status: 'refused', message: `${given.address} was not saved: ${taught(err, 'working-in-a-hub')}` });
@@ -270,6 +279,7 @@ export async function write(ctx: AppContext, p: Principal, writes: readonly Writ
   for (const x of standings) out.push(await settle(() => commitStanding(ctx, p, x.number, x.text), x.address, 'delegations-and-proposals'));
   for (const x of statuses) out.push(await settle(() => commitStatus(ctx, p, x.at, x.text), x.address, 'status-editions'));
   for (const x of queries) out.push(await settle(() => commitQuery(ctx, p, x.slug, x.text), x.address, 'queries'));
+  for (const j of journals) out.push(await settle(() => writeJournalDay(ctx, p, j.workspace, j.day, j.text, { base: j.base, surface: opts.surface, message: opts.message }), j.address, 'journal'));
   await rememberWrites(ctx, p, out);
   return withLeases(ctx, p, placed, out);
 }
@@ -316,11 +326,13 @@ function swap(text: string, e: Edit, range: Range | undefined, where: string): s
 }
 
 interface Open {
-  readonly kind: 'document' | 'record' | 'item' | 'scopes' | 'standards' | 'policies' | 'favorites' | 'conflict' | 'exception' | 'delegation' | 'status' | 'query';
+  readonly kind: 'document' | 'record' | 'item' | 'scopes' | 'standards' | 'policies' | 'favorites' | 'conflict' | 'exception' | 'delegation' | 'status' | 'query' | 'journal';
   readonly key: string;
   failed?: string;
   doc?: { at: DocumentAt; yaml: string; pages: Map<string, string>; touched: Set<string>; yamlTouched: boolean };
   record?: { text: string; current: string };
+  /** For a journal day: the revision the patch started from. */
+  revision?: string;
 }
 
 /** Applies edits to the text as it stands and saves each thing they touch: whole, or not at all. */
@@ -331,11 +343,14 @@ export async function patch(ctx: AppContext, p: Principal, edits: readonly Edit[
     if (a.kind === 'standard') refuseStandardWrite(thingAddress(a));
     if (a.kind === 'scope') refuseScopeWrite(thingAddress(a));
     if (a.kind === 'governance') refuseGovernanceWrite();
-    if (a.kind !== 'document' && a.kind !== 'page' && a.kind !== 'record' && a.kind !== 'item' && a.kind !== 'scopes' && a.kind !== 'standards' && a.kind !== 'policies' && a.kind !== 'favorites' && a.kind !== 'conflict' && a.kind !== 'exception' && a.kind !== 'delegation' && a.kind !== 'status' && a.kind !== 'query') throw badRequest('a patch changes a document, a page, a record, an item, the scope tree, the standard settings, the ruling policies, the favorites, a conflict, an exception, a delegation, a status edition, or a saved query; a new thing is a vantage_write');
-    const key = a.kind === 'record' ? a.ref : a.kind === 'item' ? a.key : a.kind === 'scopes' ? SCOPES : a.kind === 'standards' ? STANDARD : a.kind === 'policies' ? POLICIES : a.kind === 'favorites' ? FAVORITES : a.kind === 'conflict' ? `${CONFLICTS}/${a.number}` : a.kind === 'exception' ? `${EXCEPTIONS}/${a.number}` : a.kind === 'delegation' ? `${DELEGATIONS}/${a.number}` : a.kind === 'status' ? `status/${a.at}` : a.kind === 'query' ? `${QUERIES}/${a.slug}` : `${a.workspace}/${a.document}`;
+    if (a.kind !== 'document' && a.kind !== 'page' && a.kind !== 'record' && a.kind !== 'item' && a.kind !== 'scopes' && a.kind !== 'standards' && a.kind !== 'policies' && a.kind !== 'favorites' && a.kind !== 'conflict' && a.kind !== 'exception' && a.kind !== 'delegation' && a.kind !== 'status' && a.kind !== 'query' && a.kind !== 'journal-day') throw badRequest('a patch changes a document, a page, a record, an item, the scope tree, the standard settings, the ruling policies, the favorites, a conflict, an exception, a delegation, a status edition, a saved query, or a journal day; a new thing is a vantage_write');
+    const key = a.kind === 'record' ? a.ref : a.kind === 'item' ? a.key : a.kind === 'scopes' ? SCOPES : a.kind === 'standards' ? STANDARD : a.kind === 'policies' ? POLICIES : a.kind === 'favorites' ? FAVORITES : a.kind === 'conflict' ? `${CONFLICTS}/${a.number}` : a.kind === 'exception' ? `${EXCEPTIONS}/${a.number}` : a.kind === 'delegation' ? `${DELEGATIONS}/${a.number}` : a.kind === 'status' ? `status/${a.at}` : a.kind === 'query' ? `${QUERIES}/${a.slug}` : a.kind === 'journal-day' ? `${a.workspace}/journal/${a.day}` : `${a.workspace}/${a.document}`;
     let o = open.get(key);
     if (o) return o;
-    if (a.kind === 'conflict' || a.kind === 'exception' || a.kind === 'delegation' || a.kind === 'status' || a.kind === 'query') {
+    if (a.kind === 'journal-day') {
+      const d = await journalDayForPatch(ctx, p, a.workspace, a.day);
+      o = { kind: 'journal', key, record: { text: d.text, current: d.text }, revision: d.revision };
+    } else if (a.kind === 'conflict' || a.kind === 'exception' || a.kind === 'delegation' || a.kind === 'status' || a.kind === 'query') {
       const current = (await readThing(ctx, p, a)).text;
       o = { kind: a.kind, key, record: { text: current, current } };
     } else if (a.kind === 'scopes' || a.kind === 'standards' || a.kind === 'policies' || a.kind === 'favorites') {
@@ -376,6 +391,10 @@ export async function patch(ctx: AppContext, p: Principal, edits: readonly Edit[
           if (!path) throw badRequest('set, add, and remove take a path: workspaces.shop');
           r.text = applyEdits(r.text, [EditOperationSchema.parse({ op: e.op, path, ...(e.op === 'remove' ? {} : { value: e.value }) })]);
         } else r.text = swap(r.text, e, part ? lineRange(part, r.text.split('\n').length) ?? pathLines(r.text, part) ?? missing(o.key, part) : undefined, e.address);
+      } else if (a.kind === 'journal-day') {
+        if (e.op) throw badRequest('a journal day changes by old and new');
+        const r = o.record!;
+        r.text = swap(r.text, e, part ? markdownRange(r.text, part) ?? missing(o.key, part) : undefined, e.address);
       } else if (a.kind === 'record' || a.kind === 'item' || a.kind === 'conflict' || a.kind === 'exception' || a.kind === 'delegation' || a.kind === 'status' || a.kind === 'query') {
         if (e.op) throw badRequest("a record, an item, a conflict, an exception, a delegation, or a status edition changes by old and new; its header's fields are text too (status: proposed)");
         const r = o.record!;
@@ -460,6 +479,11 @@ export async function patch(ctx: AppContext, p: Principal, edits: readonly Edit[
     if (o.kind === 'status') {
       const r = o.record!;
       out.push(await settle(() => commitStatus(ctx, p, o.key.slice('status/'.length), r.text), o.key, 'status-editions'));
+      continue;
+    }
+    if (o.kind === 'journal') {
+      const [workspace, , day] = o.key.split('/');
+      out.push(await settle(() => writeJournalDay(ctx, p, workspace!, day!, o.record!.text, { base: o.revision, surface: opts.surface, message: opts.message }), o.key, 'journal'));
       continue;
     }
     if (o.kind === 'item') {

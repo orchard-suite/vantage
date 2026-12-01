@@ -6,6 +6,7 @@
  * line. Each save logs one `save.phases` line with the milliseconds of
  * every phase, whatever its outcome.
  */
+import { JOURNAL } from '../journal/store.ts';
 import { slug as slugOf } from '@vantage/model';
 import type { Db } from '../db/db.ts';
 import type { AppContext } from '../context.ts';
@@ -224,6 +225,7 @@ export async function refreshBindSources(db: Db, log: Logger): Promise<number> {
 
 async function uniqueSlug(tx: Db, workspaceId: string, base: string): Promise<string> {
   let s = base;
-  for (let i = 2; await maybe(tx, 'select 1 as x from documents where workspace_id = $1 and slug = $2', [workspaceId, s]); i++) s = `${base}-${i}`;
+  // The journal's address is no document's slug (VAN-3083).
+  for (let i = 2; s === JOURNAL || (await maybe(tx, 'select 1 as x from documents where workspace_id = $1 and slug = $2', [workspaceId, s])); i++) s = `${base}-${i}`;
   return s;
 }

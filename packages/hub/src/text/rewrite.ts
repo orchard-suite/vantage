@@ -17,7 +17,7 @@ import type { ChangeResult } from './change.ts';
 /** The version a rewrite merges against; undefined for a thing that is new. */
 export async function baseOf(ctx: AppContext, p: Principal, a: Address, given: string | undefined): Promise<string | undefined> {
   if (given !== undefined) return given;
-  if (a.kind !== 'document' && a.kind !== 'page' && a.kind !== 'record' && a.kind !== 'item') return undefined;
+  if (a.kind !== 'document' && a.kind !== 'page' && a.kind !== 'record' && a.kind !== 'item' && a.kind !== 'journal-day') return undefined;
   const t = await thingAt(ctx, p, a);
   if (!t) return undefined;
   if (a.kind === 'page') {
@@ -32,7 +32,7 @@ export async function baseOf(ctx: AppContext, p: Principal, a: Address, given: s
 /** Keeps what a write saved as the version its run read: the writer holds that whole text. */
 export async function rememberWrites(ctx: AppContext, p: Principal, out: readonly ChangeResult[]): Promise<void> {
   for (const r of out) {
-    if (r.version === undefined || (r.status !== 'saved' && r.status !== 'created' && r.status !== 'unchanged')) continue;
+    if (r.version === undefined || (r.status !== 'saved' && r.status !== 'created' && r.status !== 'unchanged' && !(r.status === 'conflict' && r.readWhole))) continue;
     const t = await placeAddress(ctx, p, parseAddress(r.address))
       .then((a) => thingAt(ctx, p, a))
       .catch(() => undefined);
