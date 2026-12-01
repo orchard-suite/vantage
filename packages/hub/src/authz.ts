@@ -60,8 +60,11 @@ export function workspaceLock(ws: Pick<WorkspaceRow, 'read_only' | 'disabled_at'
   return undefined;
 }
 
+/** What the lock rule and its refusal read of a workspace. */
+export type LockedWorkspace = Pick<WorkspaceRow, 'id' | 'slug' | 'read_only' | 'disabled_at'> & { readonly mirror_live: boolean };
+
 /** The words a refusal gives for a locked workspace. */
-export async function lockText(db: Db, ws: Pick<WorkspaceRow, 'id' | 'slug' | 'read_only' | 'disabled_at'> & { readonly mirror_live: boolean }): Promise<string> {
+export async function lockText(db: Db, ws: LockedWorkspace): Promise<string> {
   const lock = workspaceLock(ws);
   if (lock === 'archived') return `${ws.slug} is archived: nothing in it changes until an org admin restores it from the admin console`;
   if (lock === 'mirror') {

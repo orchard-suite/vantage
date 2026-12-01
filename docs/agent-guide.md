@@ -3412,7 +3412,10 @@ workspace of its own (VAN-3076), so people and agents read the work in
 Vantage. A mirror is locked: no person or agent changes its documents,
 pages, records, kinds, or items, and every caller acts there as a viewer.
 Only its `jira-mirror` connector writes it. Reads, search, and MCP work as
-anywhere. A refusal says it is a live mirror; never retry it.
+anywhere. A write aimed at a mirrored item is refused with the item and
+its Jira link (`SHOP-7 is mirrored from Jira, SHOP-7, and is read-only in
+Vantage. Change it in Jira: <url>`); never retry it, and send the person
+to that link.
 
 - **Set one up.** Make a workspace and a kind in it, then a `jira-mirror`
   connector there (its settings are the import reader's Jira source: `url`,
@@ -3424,8 +3427,10 @@ anywhere. A refusal says it is a live mirror; never retry it.
 - **What comes across.** Every issue, as an item of the kind, numbered as
   in Jira when the kind's prefix is the project key: its title, body,
   state, owner, labels, parent and links, comments as notes, and its
-  attachments as files the hub keeps. Each item names its ticket as
-  `source: mirror: jira SHOP-7 <url>` in its card. After the first run,
+  attachments as files the hub keeps. While the mirror is live each item's
+  read carries `source: jira SHOP-7`, `read only in Vantage: true`, and
+  `edit at: <its Jira link>`, and its kind's outline says it is mirrored;
+  after cutover the item keeps `source` and says `came from: <url>`. After the first run,
   each run reads only what Jira changed. A value the mapping does not
   place is listed on the workspace's Settings and in the run's warnings.
 - **Members.** Nothing syncs from Jira. Read each project's people once

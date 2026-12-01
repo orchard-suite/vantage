@@ -9,11 +9,9 @@ import { isWorkspaceOwner, workspaceLock, type AccessibleWorkspace } from '../au
 import type { MirrorView } from '../workspace-mirror.ts';
 import { escapeHtml } from './html.ts';
 import { ico } from './icons.ts';
+import { trackerName } from '../tracking/mirrored.ts';
 
-const TRACKER: Readonly<Record<string, string>> = { jira: 'Jira' };
-
-/** A tracker's name as people say it. */
-export const trackerName = (tracker: string): string => TRACKER[tracker] ?? tracker;
+export { trackerName };
 
 /** The mark a thing that came from a tracker wears, with words for a screen reader and a hover. */
 export function trackerMark(tracker: string, said = `From ${trackerName(tracker)}`): string {

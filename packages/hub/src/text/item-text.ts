@@ -28,6 +28,11 @@ export interface ItemFields {
   readonly fixed: Readonly<Record<string, unknown>>;
 }
 
+/** A mirrored item's fields (VAN-3076), as the text names them. */
+const READ_ONLY = 'read only in Vantage';
+const EDIT_AT = 'edit at';
+const CAME_FROM = 'came from';
+
 /** The fields that are actions or the hub's own, and the call that changes each. */
 const FIXED: Readonly<Record<string, string>> = {
   item: 'an item keeps its key',
@@ -40,6 +45,9 @@ const FIXED: Readonly<Record<string, string>> = {
   watchers: 'a person watches for themselves: vantage_item {"actions":[{"item":"<key>","watch":true}]}',
   ref: "the owner's key is set when the owner puts the item",
   source: 'where a tracker mirror got it (VAN-3076): the hub keeps it as provenance, also after cutover',
+  [READ_ONLY]: 'a live mirror is changed only in its tracker (VAN-3076); change it at its edit at link',
+  [EDIT_AT]: "the tracker's own link to change a mirrored item; its workspace's owner cuts the mirror over to change it here",
+  [CAME_FROM]: 'the ticket a cut-over mirror got it from (VAN-3076), kept as provenance',
   revision: 'a revision comes with the owner\'s put or with a move that pins one',
   counts: 'notes, files, links, and events are counted by the hub',
   parents: "the parent chain follows parent; change this item's parent",
@@ -74,7 +82,8 @@ export function itemText(c: Card, body: string, url?: string): string {
     ...(c.parent ? { parent: c.parent } : {}),
     ...relatedFields(c.key, c.related),
     ...(c.ref ? { ref: c.ref } : {}),
-    ...(c.source ? { source: `${c.source.live ? 'mirror' : 'came from'}: ${c.source.tracker} ${c.source.ticket} ${c.source.url}` } : {}),
+    ...(c.source ? { source: `${c.source.tracker} ${c.source.ticket}` } : {}),
+    ...(c.mirrored ? { [READ_ONLY]: true, [EDIT_AT]: c.mirrored.editAt } : c.source ? { [CAME_FROM]: c.source.url } : {}),
     ...(c.revision ? { revision: c.revision } : {}),
     counts: `notes ${c.counts.notes}, files ${c.counts.files}, links ${c.counts.links}, events ${c.counts.events}`,
     ...(c.proof ? { proof: c.proof } : {}),
@@ -134,7 +143,7 @@ export function parseItemText(text: string): ItemFields {
 
 /** Refuses a write that changes a field only an action or the hub sets, naming the action. */
 /** The fixed fields the hub works out on each read rather than from the item's events: an older read carries older values of them, never a change. */
-export const COMPUTED: ReadonlySet<string> = new Set(['url', 'counts', 'parents', 'parts', 'links', 'moves', 'due', 'span', 'milestone', 'exposure', 'proposal', 'forecast', 'proof']);
+export const COMPUTED: ReadonlySet<string> = new Set(['source', READ_ONLY, EDIT_AT, CAME_FROM, 'url', 'counts', 'parents', 'parts', 'links', 'moves', 'due', 'span', 'milestone', 'exposure', 'proposal', 'forecast', 'proof']);
 
 /** Refuses a write that changes a field only an action or the hub changes; `skip` names fields not compared. */
 export function refuseFixed(before: ItemFields, after: ItemFields, key: string, skip: ReadonlySet<string> = new Set()): void {

@@ -2,6 +2,7 @@
 /** vantage-hub web|worker|migrate|restore */
 import { syncBroker } from './events/outbox.ts';
 import { syncCatalogPush } from './catalog/push.ts';
+import { syncIndexPush } from './indexing/feed.ts';
 import { ConfigError, loadConfig, type Config } from './config.ts';
 import { setTimeZone } from './day.ts';
 import { createLogger, type Logger } from './log.ts';
@@ -26,7 +27,7 @@ import { createOidcProvider } from './auth/oidc.ts';
 import { createIssuerTokens } from './auth/issuer-token.ts';
 import { createConnectorTokens } from './auth/connector-token.ts';
 import { defaultRegistry } from '@vantage/connectors';
-import { defaultTargets } from '@vantage/publish';
+import { defaultIndexTargets, defaultTargets } from '@vantage/publish';
 import { providerFromConfig } from './revise/provider.ts';
 
 const HELP = `vantage-hub <command>
@@ -48,15 +49,16 @@ async function buildContext(config: Config, log: Logger, cmd: string): Promise<A
   const blob = await openBlobStore(config, log);
   const connectors = defaultRegistry();
   const targets = defaultTargets();
+  const indexTargets = defaultIndexTargets();
   observeQueue(db);
   observeProcess();
-  log.info('hub.plugins', { connectors: connectors.list().map((c) => c.id), targets: targets.list().map((t) => t.id) });
+  log.info('hub.plugins', { connectors: connectors.list().map((c) => c.id), targets: targets.list().map((t) => t.id), indexTargets: indexTargets.list().map((t) => t.id) });
   // Migrations draw nothing, so they start no threads.
   const render = createRenderPool({ threads: cmd === 'migrate' ? 0 : config.RENDER_THREADS, timeoutMs: config.RENDER_TIMEOUT_SECONDS * 1000, maxQueue: config.RENDER_QUEUE, log });
   // Only the web answers requests, so only it checks the issuer's tokens.
   const issuerTokens = cmd === 'web' ? await createIssuerTokens(config, log) : undefined;
   const connectorTokens = cmd === 'web' ? await createConnectorTokens(config, log) : undefined;
-  return { config, db, dbRead, blob, log, tracer: telemetry.tracer, metrics: createHubMetrics(), connectors, targets, fetch: globalThis.fetch, render, ai: providerFromConfig(config, globalThis.fetch, log.child({ component: 'ai' })), issuerTokens, connectorTokens, shutdownTelemetry: telemetry.shutdown };
+  return { config, db, dbRead, blob, log, tracer: telemetry.tracer, metrics: createHubMetrics(), connectors, targets, indexTargets, fetch: globalThis.fetch, render, ai: providerFromConfig(config, globalThis.fetch, log.child({ component: 'ai' })), issuerTokens, connectorTokens, shutdownTelemetry: telemetry.shutdown };
 }
 
 /** Applies the migrations and the backfills that follow them; what `migrate` runs, and a restore after it loads. */
@@ -153,6 +155,7 @@ export async function main(argv: string[]): Promise<number> {
     case 'worker': {
       await syncBroker(ctx.db, config);
       await syncCatalogPush(ctx.db, config);
+      await syncIndexPush(ctx.db, config);
       const worker = createWorker(ctx);
       await worker.start();
       stops.push(() => worker.stop());
@@ -166,6 +169,9 @@ export async function main(argv: string[]): Promise<number> {
       // Each change queues a catalog push only while the hub pushes to one (VAN-3021).
       await syncCatalogPush(ctx.db, config);
       log.info('hub.catalog', { push: Boolean(config.CATALOG_PUSH) });
+      // Each change queues an index push only while the hub keeps a search index (VAN-3084).
+      await syncIndexPush(ctx.db, config);
+      log.info('hub.index', { target: config.INDEX_TARGET ?? null });
       const lifecycle: Lifecycle = { draining: false };
       const live = createLive(ctx.db, log);
       const app = createHubApp(ctx, { oidc, live, lifecycle });

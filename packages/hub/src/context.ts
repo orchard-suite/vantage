@@ -1,7 +1,7 @@
 /** Everything a request handler or a job needs, built once at start. */
 import type { Tracer } from '@opentelemetry/api';
 import type { ConnectorRegistry } from '@vantage/connectors';
-import type { TargetRegistry } from '@vantage/publish';
+import type { IndexTargetRegistry, TargetRegistry } from '@vantage/publish';
 import type { Config } from './config.ts';
 import type { Db } from './db/db.ts';
 import type { BlobStore } from './blob/blob.ts';
@@ -29,6 +29,8 @@ export interface AppContext {
   readonly connectors: ConnectorRegistry;
   /** The targets a publication may name. */
   readonly targets: TargetRegistry;
+  /** The search indexes INDEX_TARGET may name (VAN-3084). */
+  readonly indexTargets: IndexTargetRegistry;
   /** What connectors and targets reach the network with; tests hand in a recorded one. */
   readonly fetch: typeof fetch;
   /** Where drawing runs, off the event loop. */

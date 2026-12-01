@@ -1,61 +1,7 @@
 import { describe, expect, test } from 'bun:test';
-import type { Ticket } from '@vantage/connectors';
-import { testApp, testUser } from '../testing.ts';
-import { connectorFileKey } from '../api/push.ts';
-import { mirrorTickets } from './mirror.ts';
+import { testUser } from '../testing.ts';
 import { sourceById } from './repo.ts';
-
-const SHOP = `title: Shop
-kind:
-  prefix: SHOP
-  name: Shop
-  base: work-item
-  parts: [SHOP]
-  labels:
-    - { name: priority, type: choice, choices: [high, medium, low] }
-views: []
-`;
-
-const MAPPING = `
-type: Issue Type
-state: Status
-states:
-  SHOP: { To Do: open, In Progress: doing, Done: done }
-owner: Assignee
-people: { acct-ada: ada@example.com, acct-bob: bob@example.com }
-labels:
-  Priority: { label: priority, values: { High: high, Medium: medium } }
-`;
-
-const f = (v: string) => ({ type: 'choice' as const, values: [v] });
-const who = (login: string) => ({ type: 'people' as const, people: [{ login }] });
-const SHA = 'a'.repeat(64);
-
-function ticket(key: string, over: Partial<Ticket> = {}): Ticket {
-  return { key, url: `https://example.atlassian.net/browse/${key}`, title: `Ticket ${key}`, body: 'What to do.', created: '2026-01-01T00:00:00.000Z', updated: '2026-01-02T00:00:00.000Z', fields: { 'Issue Type': f('Task'), Status: f('To Do'), Assignee: who('acct-ada'), Priority: f('High') }, links: [], comments: [], attachments: [], ...over };
-}
-
-async function seeded() {
-  const t = await testApp();
-  const ada = await t.bearer('ada');
-  const bob = await t.bearer('bob');
-  const make = async (name: string): Promise<string> => {
-    const r = await t.json('/api/v1/workspaces', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name }) });
-    expect(r.status).toBe(201);
-    return String(r.body['slug']);
-  };
-  const native = await make('Shop');
-  const mirror = await make('Shop Jira');
-  expect((await t.json(`/api/v1/workspaces/${mirror}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: SHOP }) })).status).toBe(201);
-  const w = (await t.ctx.db.query<{ id: string; org_id: string }>('select id, org_id from workspaces where slug = $1', [mirror]))[0]!;
-  await t.ctx.db.query("insert into sources (id, org_id, name, connector, workspace_id, slug, client_id, config) values ('jm1', $1, 'Jira SHOP', 'jira-mirror', $2, 'jira', 'jm-client', $3)", [w.org_id, w.id, JSON.stringify({ url: 'https://example.atlassian.net', project: 'SHOP', email: 'bot@example.com', token: 'https://vault.example.com/secrets/jira' })]);
-  await t.ctx.blob.put(connectorFileKey(w.org_id, 'jm1', SHA), new TextEncoder().encode('a picture'), 'image/png');
-  const on = await t.json(`/api/v1/workspaces/${mirror}/mirror`, { method: 'PUT', headers: ada.headers, body: JSON.stringify({ connector: 'jira', kind: 'SHOP', mapping: MAPPING, sister: native }) });
-  expect(on.status).toBe(200);
-  const source = (await sourceById(t.ctx.db, 'jm1'))!;
-  const push = (tickets: Ticket[]) => mirrorTickets(t.ctx, source, tickets);
-  return { t, ada, bob, native, mirror, push, workspaceId: w.id };
-}
+import { f, MAPPING, SHA, seeded, ticket, who } from './mirror-kit.ts';
 
 let n = 0;
 const keyed = (h: Record<string, string>): Record<string, string> => ({ ...h, 'idempotency-key': `k${++n}` });
@@ -110,7 +56,7 @@ describe('a Jira project mirrors into a workspace of its own (VAN-3076)', () => 
     await s.push([ticket('SHOP-1')]);
     const edit = await s.t.json('/api/v1/items', { method: 'PUT', headers: keyed(s.ada.headers), body: JSON.stringify({ item: 'SHOP-1', title: 'Mine now' }) });
     expect(edit.status).toBe(403);
-    expect(String(edit.body['error'])).toContain('live mirror of Jira project SHOP');
+    expect(String(edit.body['error'])).toBe('SHOP-1 is mirrored from Jira, SHOP-1, and is read-only in Vantage. Change it in Jira: https://example.atlassian.net/browse/SHOP-1');
     const note = await s.t.json('/api/v1/items/SHOP-1/notes', { method: 'POST', headers: keyed(s.ada.headers), body: JSON.stringify({ text: 'hello' }) });
     expect(note.status).toBe(403);
     const made = await s.t.json('/api/v1/items', { method: 'PUT', headers: keyed(s.ada.headers), body: JSON.stringify({ kind: 'SHOP', title: 'A new one' }) });

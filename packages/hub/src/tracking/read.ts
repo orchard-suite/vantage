@@ -33,6 +33,7 @@ import { forecastOf } from '../forecast/plan.ts';
 import { isInsight } from '../insights/insight.ts';
 import { unreadableLines } from './tickets.ts';
 import { relatedOf, type Related } from './related.ts';
+import { mirrorFields, mirroredSource, type ItemSource, type MirrorFields } from './mirrored.ts';
 import type { Grade } from './grade.ts';
 import { hasFact } from './facts.ts';
 import { claimText, RENEWALS_SQL, UNRENEWED_SQL, type Renewals } from './renewals.ts';
@@ -62,6 +63,8 @@ export interface Card {
   readonly ref: string | null;
   /** The tracker ticket it came from (VAN-3076), and whether a live mirror still writes it. */
   readonly source?: ItemSource;
+  /** While its workspace mirrors a tracker: where it is kept, that it is read-only here, and where to change it (VAN-3076). */
+  readonly mirrored?: MirrorFields;
   readonly revision: string | null;
   readonly parent: string | null;
   readonly counts: { readonly notes: number; readonly files: number; readonly links: number; readonly events: number };
@@ -161,20 +164,6 @@ async function resumeOf(ctx: AppContext, item: ItemState): Promise<{ resume: { a
 }
 
 /** One item's card; `parts` caps the parts it lists, a page by default. */
-export interface ItemSource {
-  readonly tracker: string;
-  readonly ticket: string;
-  readonly url: string;
-  readonly live: boolean;
-}
-
-/** Where an item came from, when a tracker's mirror made it: the tracker, the ticket, and its link there. */
-async function sourceOf(db: Db, item: ItemState): Promise<ItemSource | undefined> {
-  if (!item.ref) return undefined;
-  const row = await maybe<{ tracker: string | null; ticket: string | null; url: string | null; live: boolean }>(db, "select e.data -> 'imported' ->> 'tracker' as tracker, e.data -> 'imported' ->> 'ticket' as ticket, e.data -> 'imported' ->> 'url' as url, exists (select 1 from workspace_mirrors m where m.workspace_id = $2 and m.live) as live from item_events e where e.item_id = $1 and e.type = 'created'", [item.id, item.workspaceId]);
-  return row?.tracker && row.ticket && row.url && /^https?:\/\//.test(row.url) ? { tracker: row.tracker, ticket: row.ticket, url: row.url, live: row.live } : undefined;
-}
-
 export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: number = PART_PAGE): Promise<Card> {
   const { item, kind } = f;
   const def = kind.definition;
@@ -188,7 +177,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
   const forecast = await cardForecast(ctx, p, item, def);
   const unreadable = await unreadableLines(ctx.db, item);
   const related = await relatedOf(ctx, p, f, parts);
-  const source = await sourceOf(ctx.db, item);
+  const source = await mirroredSource(ctx.db, item);
   return {
     key: item.key,
     kind: kind.prefix,
@@ -208,6 +197,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     labels: item.labels,
     ref: item.ref,
     ...(source ? { source } : {}),
+    ...(mirrorFields(source) ? { mirrored: mirrorFields(source)! } : {}),
     revision: item.revision,
     parent: parentId ? await linkText(ctx, 'part-of', parentId) : null,
     counts: { notes: item.notes, files: item.files, links: item.links.length, events: item.events },
