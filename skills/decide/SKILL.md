@@ -80,6 +80,13 @@ does, naming the related records and why they do not.
   rule, new links): **refine** it with `vantage_patch`, sending only the
   sentences that change. Last updated moves. Send `minor: true` only for
   a date or wording fix.
+- The decision stands, but you may not change it alone (its policy
+  names other rulers, or your delegation does not let you rule): send the
+  same patch with a `message` that says why. The hub keeps it as a
+  **proposed revision** under the same number, and its rulers accept it
+  in place or decline it. Tell your person it waits, with its link. A
+  change to a position's line, binding, binds, or locked is a new
+  decision: supersede it.
 - The decision is reversed or replaced: **supersede** it with
   `vantage_decision_supersede`. The old record keeps its body. When the
   record that replaced it already exists, patch the old record's header

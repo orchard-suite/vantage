@@ -276,6 +276,8 @@ export interface Decision {
   readonly owner: string | null;
   /** A move to another scope that waits on its new owner while the accepted record stands where it is. */
   readonly promotion: Promotion | null;
+  /** A change its writer may not make alone, waiting on the record's rulers while the record stands as accepted (VAN-3087). */
+  readonly revision: PendingRevision | null;
   readonly context: string;
   readonly decision: string;
   readonly consequences: string;
@@ -320,6 +322,23 @@ export interface Promotion {
   readonly by: string | null;
   /** ISO time. */
   readonly at: string;
+}
+
+/** A pending revision as a reader sees it: who proposed it and why, what it changes, and the diff against the record in force. */
+export interface PendingRevision {
+  /** The person who proposed it, as the hub shows them; null when they are gone. */
+  readonly by: string | null;
+  /** The agent that wrote it for them; null when the person did. */
+  readonly via: string | null;
+  /** ISO time. */
+  readonly at: string;
+  readonly why: string;
+  /** The fields it changes, in the text form's words. */
+  readonly fields: readonly string[];
+  /** The record's content, line by line: `- ` the record in force, `+ ` with the revision, `  ` both. */
+  readonly diff: readonly string[];
+  /** A field it changes moved since it was proposed, so it cannot be accepted as it stands. */
+  readonly stale: boolean;
 }
 
 /** The write or ruling that made a record accepted: the person, the agent that wrote it for them, and when. */

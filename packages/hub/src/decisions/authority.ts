@@ -26,13 +26,16 @@ import { personNamed } from './owner.ts';
 import { Policies, type Effective, type Layer } from './policy.ts';
 import type { PlacedRow } from './repo.ts';
 
-export type Ruled = Pick<PlacedRow, 'id' | 'deciders' | 'workspace_id' | 'owner' | 'promotion' | 'status' | 'position'>;
+export type Ruled = Pick<PlacedRow, 'id' | 'deciders' | 'workspace_id' | 'owner' | 'promotion' | 'status' | 'position'> & { readonly revision?: PlacedRow['revision'] };
 
 /** The columns a ruling reads, from `decisions d` joined to `decision_registries r`. */
-export const RULED = 'd.id, d.deciders, d.owner, d.promotion, d.status, d.position, r.workspace_id';
+export const RULED = 'd.id, d.deciders, d.owner, d.promotion, d.revision, d.status, d.position, r.workspace_id';
 
-/** Whether the record waits on someone now: it is proposed, or accepted with a promotion pending. */
-export const waits = (r: Pick<PlacedRow, 'status' | 'promotion'>): boolean => r.status === 'proposed' || (r.status === 'accepted' && r.promotion !== null);
+/** The SQL condition, on `decisions d`, for a record that waits on someone now. */
+export const WAITING_SQL = "(d.status = 'proposed' or (d.status = 'accepted' and (d.promotion is not null or d.revision is not null)))";
+
+/** Whether the record waits on someone now: it is proposed, or accepted with a promotion or a revision pending (VAN-3087). */
+export const waits = (r: Pick<Ruled, 'status' | 'promotion' | 'revision'>): boolean => r.status === 'proposed' || (r.status === 'accepted' && (r.promotion !== null || (r.revision ?? null) !== null));
 
 /** The one person a record waits on before anyone else: a pending promotion's owner, else its own owner. */
 export const ownerOf = (r: Pick<Ruled, 'status' | 'promotion' | 'owner'>): string | null => (r.status === 'accepted' && r.promotion ? r.promotion.owner : r.owner);
@@ -185,7 +188,8 @@ export async function authorityOf(db: Db, orgId: string, rows: readonly Ruled[],
   for (const r of rows) {
     const promotion = r.status === 'accepted' && r.promotion !== null;
     const policy = promotion ? null : effective.get(r.id)!;
-    const kept = writers.get(r.id) ?? new Set<string>();
+    // Under separate, the writer of a pending revision counts for nothing in its ruling, as a proposal's writer does (VAN-3087).
+    const kept = new Set([...(writers.get(r.id) ?? []), ...(policy?.separate && r.status === 'accepted' && r.revision ? [r.revision.by] : [])]);
     const may = (id: string): boolean => !kept.has(id);
     let rulers = policy?.rulers ? (await names.rulers(policy.rulers, r)).filter(may) : await standing(db, orgId, names, r, may);
     let escalated = false;

@@ -213,6 +213,8 @@ export async function moveDecision(ctx: AppContext, p: Principal, ref: string, i
   if (promotes && row.inherits.length) throw badRequest(`${refOf(row)} marks inherited lines read for ${fromScope ?? 'the estate'}; take them off (inherits: []), move it, and mark them again against standard/${toScope ?? 'estate'}`);
   // An accepted record carries its scope's authority: a new scope's owner says yes before it moves, unless they are the one moving it.
   const waits = promotes && row.status === 'accepted' && !(owner && !isAgent(p) && (await personNamed(ctx.db, p.orgId, owner)) === p.userId);
+  // A record holds one pending change at a time (VAN-3087).
+  if (waits && row.revision) throw new HttpError(409, `${refOf(row)} has a revision waiting on its rulers; it moves to another scope once that is ruled`);
   const m: Move = { fromRegistry: from.id, fromPrefix: from.prefix, fromNumber: row.number, toRegistry: to.id, toPrefix: to.prefix, toNumber: number };
   const planned = await plan(ctx, p, row);
   const base = { dryRun, id: row.id, from: fromRef(m), to: toRef(m), url: recordUrl(toWorkspace, toRef(m)), hidden: planned.hidden, followed: planned.followed, owner, waits };

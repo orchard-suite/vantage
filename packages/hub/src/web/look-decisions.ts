@@ -53,6 +53,9 @@ export const DECISIONS_CSS = `
 .rec-around{display:flex;flex-direction:column;border-top:1px solid var(--line);padding-top:6px}
 .rec-rule{position:sticky;top:54px;z-index:4;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 14px;box-shadow:var(--shadow);border:1px solid var(--warn-line);border-radius:var(--r-l);background:var(--warn-bg);color:var(--warn-ink)}
 .rec-rule>p{flex:1 1 240px;margin:0}
+.rec-rev{flex:1 1 100%;margin:0;padding:10px 12px;border-radius:var(--r-m);background:var(--sunken);color:var(--ink);font:var(--fs-s)/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto}
+.rec-rev .add{display:block;background:var(--ok-bg);color:var(--ok-ink)}
+.rec-rev .del{display:block;background:var(--bad-bg);color:var(--bad-ink)}
 .rec-rule .dec-decline>form{flex-basis:100%}
 .rec-rule .btn:not(.primary){background:var(--panel);border-color:var(--warn-line);color:var(--ink)}
 .rec-props .since,.rec-props .none{color:var(--muted)}

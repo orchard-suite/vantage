@@ -185,6 +185,7 @@ async function record(ctx: AppContext, p: Principal, ref: string): Promise<strin
     `${d.ref}: ${d.title}  version ${version}  ${n(t.text.length)} chars${leasesText(await leasesAt(ctx.db, p.orgId, [d.ref]), d.ref, p)}`,
     `${d.status}; category ${d.category} ${d.categoryName}; decided ${d.decidedOn ?? 'not recorded'}; updated ${d.updatedOn}; owner ${d.owner ?? 'none'}; written by ${d.authors.join(', ') || 'not recorded'}${d.deciders.length ? `; with ${d.deciders.join(', ')}` : ''}`,
     ...(d.promotion ? [`promotion to ${d.promotion.to} waits on ${d.promotion.owner}, asked by ${d.promotion.by ?? 'someone'} at ${d.promotion.at}`] : []),
+    ...(d.revision ? [`revision waits on ${d.waitsOn?.rulers.join(', ') || 'its rulers'}: proposed by ${d.revision.by ?? 'someone'}${d.revision.via ? ` through ${d.revision.via}` : ''} at ${d.revision.at}, changes ${d.revision.fields.join(', ')}${d.revision.stale ? ' (stale: the record changed since)' : ''}: ${d.revision.why}`, ...d.revision.diff.map((l) => `  ${l}`)] : []),
     ...(d.supersededBy ? [`superseded by ${d.supersededBy.ref} ${d.supersededBy.title}`] : []),
     ...(d.supersedes ? [`supersedes ${d.supersedes.ref} ${d.supersedes.title}`] : []),
     ...(d.aliases.length ? [`formerly ${d.aliases.join(', ')}`] : []),
