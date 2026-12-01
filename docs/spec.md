@@ -1512,7 +1512,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   switch, keeping every item's provenance (VAN-3076). A cut-over workspace
   mirrors again only while no item there was ever written by anyone but
   its mirror's connector; armed again, it owes a full read: it reads every ticket, meets its
-  items by ticket key, and sends every file still owed (VAN-3078). While it mirrors,
+  items by ticket key, and sends every file still owed (VAN-3078). Turning a mirror
+  on declares on the kinds it writes each label its mapping fills that they lack,
+  since the lock keeps everyone else from adding one; a live mirror put with
+  another mapping or kind owes the same full read, so items already mirrored
+  take the new labels. A ticket field with several values fills one text label
+  joined by ", ", which a label filter matches by any one value. While it mirrors,
   each item carries `source` (the system and key), `read only in Vantage:
   true`, and `edit at` (the tracker's link) on its card, its page, its
   text form, and every MCP read; its indexed text starts with "Mirrored

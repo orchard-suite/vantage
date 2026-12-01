@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { drain, fixtureFetch, testContext } from '../testing.ts';
-import { adfText, jiraReader, JiraSourceSchema } from './jira.ts';
+import { adfText, JIRA_FIELDS, jiraReader, JiraSourceSchema } from './jira.ts';
 
 const dir = `${import.meta.dir}/fixtures`;
 
@@ -31,10 +31,14 @@ describe('jira reader', () => {
       Priority: { type: 'choice', values: ['High'] },
       Assignee: { type: 'people', people: [{ login: '1001', email: 'ada@example.com', name: 'Ada Example' }] },
       Labels: { type: 'choice', values: ['checkout'] },
-      Components: { type: 'choice', values: ['Payments'] },
+      Components: { type: 'choice', values: ['Payments', 'Web'] },
+      'Fix Versions': { type: 'choice', values: ['2.0'] },
       'Due Date': { type: 'date', date: '2026-03-01' },
       'Original Estimate': { type: 'period', minutes: 480 },
+      'Remaining Estimate': { type: 'period', minutes: 120 },
+      'Time Spent': { type: 'period', minutes: 360 },
     });
+    for (const [field, v] of Object.entries(epic!.fields)) expect([field, v.type]).toEqual([field, JIRA_FIELDS[field as keyof typeof JIRA_FIELDS]]);
     expect(epic!.links).toEqual([{ type: 'depends-on', key: 'CMT-7' }, { type: 'parent-for', key: 'BCN-2' }]);
     expect(story!.links).toEqual([{ type: 'subtask-of', key: 'BCN-1' }, { type: 'duplicates', key: 'BCN-9' }]);
     expect(epic!.attachments).toEqual([{ id: '20', name: 'flow.png', url: 'https://example.atlassian.net/rest/api/3/attachment/content/20', size: 4, contentType: 'image/png' }]);

@@ -231,8 +231,10 @@ function movedGrade(d: Extract<EventData, { type: 'moved' }>, by: ItemEvent['by'
 
 /** The longest note; a longer text is a file on the item. */
 export const NOTE_MAX = 4_000;
-/** The longest text label. */
-export const LABEL_TEXT_MAX = 200;
+/** The longest text label: room for a list of values joined by the list separator, never a document. */
+export const LABEL_TEXT_MAX = 1_000;
+/** What joins the values of a field with several (a tracker's Labels or Components) into one text label, in the tracker's order. */
+export const LIST_SEPARATOR = ', ';
 export const TITLE_MAX = 200;
 
 /** Folds one event into the state before it; `undefined` before the first event. */

@@ -14,7 +14,7 @@ import { parse } from 'yaml';
 import { z } from 'zod';
 import type { Ticket, TicketPerson, TicketValue } from '@vantage/connectors';
 import { badRequest } from '../http.ts';
-import type { LabelValue } from './state.ts';
+import { LIST_SEPARATOR, type LabelValue } from './state.ts';
 
 const LabelMap = z
   .object({
@@ -123,7 +123,7 @@ function labelValue(map: z.output<typeof LabelMap>, v: TicketValue): LabelValue 
     return map.values[text] ?? { unmapped: text };
   }
   if (v.type === 'people') return { unmapped: 'a people field; name it as owner or holder' };
-  const text = v.type === 'choice' ? v.values.join(', ') : v.value;
+  const text = v.type === 'choice' ? v.values.join(LIST_SEPARATOR) : v.value;
   if (!map.values) return text;
   const choice = v.type === 'choice' ? v.values.map((x) => map.values![x]).find((x) => x !== undefined) : map.values[text];
   return choice ?? { unmapped: text };

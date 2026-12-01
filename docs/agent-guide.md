@@ -2534,7 +2534,7 @@ does not match. A comma names any of several: `state: doing,review`,
 | `asker`, `watcher`, `working` | `me` or an email; `working` is a live run of that person's agents |
 | `scope` | a scope, with every scope under it |
 | `delegated`, `proof` | `yes` or `no`; proof is parts or a link named as proof |
-| `label` | `name=value`, `name=*` for any value, `name=` for none |
+| `label` | `name=value`, `name=*` for any value, `name=` for none; a text label holding a list joined by `, ` matches any one value |
 | `parent` | an item's key, or `none` |
 | `under` | an item's key: the item and every item below it, at any depth, in any workspace you may read (VAN-5011) |
 | `link` | a relation (`waits-on`, `toward`, `decision`, `relates`, ...), with `=target` for one target: `link: waits-on=SW-12` |
@@ -3658,6 +3658,26 @@ schedule is only a bridge while a team waits to move.
   map by its decimal text, so `727` and `"727"` are the same key. A period counts a day as 8 hours and a week as 5 days. `sizes` gives
   each choice the most it holds. People map by login, then by email; an
   account the tracker uses for its own changes is the system.
+
+  A field with several values (Jira's Labels, Components, Fix Versions,
+  Affects Versions, a multi-select) fills a text label with every value,
+  joined by `, ` in the tracker's order. A label filter matches the whole
+  text or any one value: `label: components=Web` finds `Payments, Web`.
+  Word search finds each value too. With `values`, the first value that
+  maps to a choice is the label. A time field (Jira's Original Estimate,
+  Remaining Estimate, Time Spent, read from Jira's seconds) maps like any
+  period, with `unit` into a number label or `sizes` into a choice. A
+  Jira mapping places them so:
+
+  ```yaml
+  labels:
+    Labels: { label: tags }
+    Components: { label: components }
+    Fix Versions: { label: fix_versions }
+    Original Estimate: { label: estimate, unit: hours }
+    Remaining Estimate: { label: remaining, unit: hours }
+    Time Spent: { label: spent, unit: hours }
+  ```
 - Each ticket becomes an item in the state the mapping names, made there
   by the import and never moved through the lifecycle to get there. Its
   key is the item's `ref` (`SW:BCN-12` finds it); its body is the
@@ -3709,6 +3729,24 @@ to that link.
   starter) and turn the mirror on:
   `vantage_workspaces {"action": "mirror", "slug": "shop-jira", "connector": "jira", "kind": "SHOP", "mapping": "<the YAML>", "sister": "shop"}`.
   Only the workspace's owner or an org admin may.
+- **Labels behind the lock.** The lock keeps everyone from adding labels
+  to the mirror's kinds, so turning the mirror on declares them: each
+  label the mapping fills that a kind it places tickets into lacks is
+  added to that kind's document, and the answer lists them (`declared:
+  SHOP: tags (text), estimate (number)`). A time field becomes a number,
+  values mapped to choices or sizes a choice, a date a date, and anything
+  else text, a field with several values joined in one. A label the kind
+  already has stays as it is, and nothing else of the kind changes. To
+  carry Labels, Components, and Original Estimate, the mapping says:
+  `Labels: { label: tags }`, `Components: { label: components }`, and
+  `Original Estimate: { label: estimate, unit: hours }` under `labels`.
+- **A new mapping.** Put the mirror again with the new mapping (the same
+  `"action": "mirror"`). A live mirror put with another mapping or kind
+  owes a full read (`"readAll": true`): its next run reads every ticket
+  and gives the items already mirrored what the mapping now says, so a
+  label added today reaches every item, not only new tickets. The first
+  run that reads them all pays it. The same works on a cut-over copy
+  armed again.
 - **Its connector behind the lock.** The lock stops authors changing the
   mirror's connector too. Its owner or an org admin still switches it on
   or off, sets its schedule, and runs it now:

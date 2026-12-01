@@ -13,7 +13,7 @@ import { checkScope, ownerOf, scopeSql } from './owner.ts';
 import { dueWhere, type DueFilter } from './due.ts';
 import { factWhere, type Fact } from './facts.ts';
 import { dayOf } from '../day.ts';
-import type { ItemState, LinkRel } from './state.ts';
+import { LIST_SEPARATOR, type ItemState, type LinkRel } from './state.ts';
 import type { Sort } from './query.ts';
 import { personByAddress } from '../auth/people.ts';
 import { RUN_GONE_SQL } from './liveness.ts';
@@ -123,7 +123,8 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
     if (!/^[a-z][a-z0-9_]*$/.test(name)) throw badRequest(`${name} is not a label name`);
     return name;
   };
-  for (const [name, value] of Object.entries(q.labels ?? {})) add((n) => `i.labels ->> '${labelName(name)}' = $${n}`, value);
+  // A text label may hold a list joined by the list separator (a mirror's Labels or Components): it matches any one of its values too.
+  for (const [name, value] of Object.entries(q.labels ?? {})) add((n) => `(i.labels ->> '${labelName(name)}' = $${n} or $${n} = any(string_to_array(i.labels ->> '${labelName(name)}', '${LIST_SEPARATOR}')))`, value);
   if (q.year !== undefined) {
     params.push(String(q.year), `${q.year}-01-01`, `${q.year}-12-31`);
     const n = params.length;

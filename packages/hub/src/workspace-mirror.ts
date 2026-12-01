@@ -19,6 +19,7 @@ import { kindByPrefix } from './tracking/kinds.ts';
 import { parseMapping } from './tracking/import-map.ts';
 import { connectorBySlug } from './tracking/tickets.ts';
 import { mirrorOfWorkspace, type MirrorRow } from './sources/mirror.ts';
+import { declareMirrorLabels } from './sources/mirror-kind.ts';
 import { connectorChanged, connectorIn, type SourceRow } from './sources/repo.ts';
 import type { ConnectorInput } from './sources/save.ts';
 import { setMembers, type Member } from './workspace-members.ts';
@@ -60,12 +61,21 @@ async function otherWrite(ctx: AppContext, workspaceId: string, sourceId: string
   );
 }
 
+/** A mirror as it was set up, and each label it declared on its kinds, as `SHOP: tags (text)`. */
+export interface MirrorStarted {
+  readonly mirror: MirrorRow;
+  readonly declared: readonly string[];
+}
+
 /**
  * Makes the workspace a live mirror of the project its connector reads; from now on only that connector writes it.
- * A cut-over workspace is armed again only when no item there was ever made or changed by anyone but its mirror's
- * connector (VAN-3078). It owes a full read (`read_all`): its next run reads every ticket, meets each item it wrote by the ticket's key, and sends every file still owed.
+ * Each label the mapping fills that a kind it places tickets into lacks is declared on that kind first, since the
+ * lock keeps everyone else from adding it. A cut-over workspace is armed again only when no item there was ever made
+ * or changed by anyone but its mirror's connector (VAN-3078). A mirror armed again, or put again with another mapping
+ * or kind, owes a full read (`read_all`): its next run reads every ticket, meets each item it wrote by the ticket's
+ * key, gives it what the mapping now says, and sends every file still owed.
  */
-export async function startMirror(ctx: AppContext, p: Principal, slug: string, input: MirrorInput): Promise<MirrorRow> {
+export async function startMirror(ctx: AppContext, p: Principal, slug: string, input: MirrorInput): Promise<MirrorStarted> {
   const ws = await owned(ctx, p, slug);
   const before = await mirrorOfWorkspace(ctx.db, ws.id);
   const rearm = before !== undefined && !before.live;
@@ -81,19 +91,21 @@ export async function startMirror(ctx: AppContext, p: Principal, slug: string, i
   if (!config.success) throw badRequest(`${input.connector}'s settings do not read: ${config.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`);
   const kind = await kindByPrefix(ctx.db, p.orgId, input.kind.toUpperCase());
   if (!kind || kind.workspace_id !== ws.id) throw badRequest(`${input.kind} is not a kind of ${ws.slug}; a mirror's items are a kind of its own workspace`);
-  parseMapping(input.mapping);
+  const mapping = parseMapping(input.mapping);
   const taken = await maybe<{ slug: string }>(ctx.db, 'select w.slug from workspace_mirrors m join workspaces w on w.id = m.workspace_id where m.source_id = $1 and m.workspace_id <> $2', [found.id, ws.id]);
   if (taken) throw badRequest(`${input.connector} already writes ${taken.slug}`);
   const site = config.data.url.replace(/\/$/, '');
+  const declared = await declareMirrorLabels(ctx, p, ws.id, kind, mapping);
   await ctx.db.query(
     `insert into workspace_mirrors (workspace_id, org_id, source_id, tracker, site, project, kind_id, mapping, live, started_by, once) values ($1, $2, $3, 'jira', $4, $5, $6, $7, true, $8, $9)
-     on conflict (workspace_id) do update set source_id = excluded.source_id, site = excluded.site, project = excluded.project, kind_id = excluded.kind_id, mapping = excluded.mapping, once = excluded.once, live = true, cut_by = null, cut_at = null, read_all = workspace_mirrors.read_all or $10::boolean`,
+     on conflict (workspace_id) do update set source_id = excluded.source_id, site = excluded.site, project = excluded.project, kind_id = excluded.kind_id, mapping = excluded.mapping, once = excluded.once, live = true, cut_by = null, cut_at = null,
+       read_all = workspace_mirrors.read_all or $10::boolean or workspace_mirrors.mapping is distinct from excluded.mapping or workspace_mirrors.kind_id is distinct from excluded.kind_id`,
     [ws.id, p.orgId, found.id, site, config.data.project, kind.id, input.mapping, p.userId.startsWith('connector:') ? null : p.userId, input.once ?? null, rearm],
   );
   if (input.sister !== undefined) await setSister(ctx, p, ws.slug, input.sister);
-  await say(ctx, p, rearm ? 'workspace.mirror.rearm' : 'workspace.mirror.start', ws, { connector: input.connector, kind: kind.prefix, project: config.data.project, site, ...(input.once ? { once: input.once } : {}) });
-  ctx.log.info(rearm ? 'workspace.mirror.rearm' : 'workspace.mirror.start', { workspaceId: ws.id, sourceId: found.id, project: config.data.project });
-  return (await mirrorOfWorkspace(ctx.db, ws.id))!;
+  await say(ctx, p, rearm ? 'workspace.mirror.rearm' : 'workspace.mirror.start', ws, { connector: input.connector, kind: kind.prefix, project: config.data.project, site, ...(input.once ? { once: input.once } : {}), ...(declared.length ? { declared } : {}) });
+  ctx.log.info(rearm ? 'workspace.mirror.rearm' : 'workspace.mirror.start', { workspaceId: ws.id, sourceId: found.id, project: config.data.project, declared: declared.length });
+  return { mirror: (await mirrorOfWorkspace(ctx.db, ws.id))!, declared };
 }
 
 /**
@@ -171,10 +183,11 @@ export async function workspaceAct(ctx: AppContext, p: Principal, slug: string, 
     }
     case 'mirror': {
       if (!a.connector || !a.kind || !a.mapping) throw badRequest('mirror needs connector, kind, and mapping');
-      const m = await startMirror(ctx, p, slug, { connector: a.connector, kind: a.kind, mapping: a.mapping, ...(a.sister ? { sister: a.sister } : {}), ...(a.once ? { once: a.once } : {}) });
-      return m.once
+      const { mirror: m, declared } = await startMirror(ctx, p, slug, { connector: a.connector, kind: a.kind, mapping: a.mapping, ...(a.sister ? { sister: a.sister } : {}), ...(a.once ? { once: a.once } : {}) });
+      const line = m.once
         ? `${slug} copies Jira project ${m.project} (${m.site}) once: when its connector has read every ticket and sent every file the hub cuts it over${m.once === 'archive' ? ' and archives it' : ''}`
         : `${slug} is a live mirror of Jira project ${m.project} (${m.site}); only its connector writes it until you cut it over`;
+      return `${line}${declared.length ? `\ndeclared labels: ${declared.join('; ')}` : ''}${m.read_all ? '\nits next run reads every ticket again' : ''}`;
     }
     case 'cutover': {
       const { mirror, items } = await cutMirror(ctx, p, slug);

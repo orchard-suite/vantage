@@ -67,7 +67,33 @@ interface JiraUser {
 const person = (u: JiraUser | null | undefined): TicketPerson | undefined =>
   u ? { ...(u.accountId ? { login: u.accountId } : {}), ...(u.emailAddress ? { email: u.emailAddress } : {}), ...(u.displayName ? { name: u.displayName } : {}) } : undefined;
 
-const FIELDS = ['summary', 'description', 'status', 'issuetype', 'priority', 'assignee', 'reporter', 'created', 'updated', 'resolutiondate', 'statuscategorychangedate', 'labels', 'components', 'duedate', 'parent', 'issuelinks', 'comment', 'attachment', 'timeoriginalestimate'];
+const FIELDS = ['summary', 'description', 'status', 'issuetype', 'priority', 'assignee', 'reporter', 'created', 'updated', 'resolutiondate', 'statuscategorychangedate', 'labels', 'components', 'duedate', 'parent', 'issuelinks', 'comment', 'attachment', 'fixVersions', 'versions', 'timeoriginalestimate', 'timeestimate', 'timespent'];
+
+/**
+ * Each field a Jira ticket carries, by the name the mapping knows it by, and
+ * the shape of its value. A field with several values (Labels, Components,
+ * the versions) is a choice with every value, in Jira's order; a time field
+ * is a period, read from Jira's seconds.
+ */
+export const JIRA_FIELDS = {
+  Status: 'choice',
+  'Issue Type': 'choice',
+  Priority: 'choice',
+  Assignee: 'people',
+  Labels: 'choice',
+  Components: 'choice',
+  'Fix Versions': 'choice',
+  'Affects Versions': 'choice',
+  'Due Date': 'date',
+  'Original Estimate': 'period',
+  'Remaining Estimate': 'period',
+  'Time Spent': 'period',
+} as const satisfies Readonly<Record<string, TicketValue['type']>>;
+
+/** The Jira field each time field reads, in seconds. */
+const SECONDS = { 'Original Estimate': 'timeoriginalestimate', 'Remaining Estimate': 'timeestimate', 'Time Spent': 'timespent' } as const;
+/** The Jira field each list of named things reads. */
+const NAMED = { Components: 'components', 'Fix Versions': 'fixVersions', 'Affects Versions': 'versions' } as const;
 
 interface IssueLink {
   type: { inward: string; outward: string; name: string };
@@ -94,10 +120,15 @@ function fieldsOf(f: JiraIssue['fields']): Record<string, TicketValue> {
   const assignee = person(f['assignee'] as JiraUser | null);
   if (assignee) out['Assignee'] = { type: 'people', people: [assignee] };
   if (f.labels?.length) out['Labels'] = { type: 'choice', values: f.labels };
-  const components = ((f['components'] as { name?: string }[] | undefined) ?? []).flatMap((c) => (c.name ? [c.name] : []));
-  if (components.length) out['Components'] = { type: 'choice', values: components };
+  for (const [field, key] of Object.entries(NAMED)) {
+    const values = ((f[key] as unknown[] | undefined) ?? []).flatMap((c) => name(c) ?? []);
+    if (values.length) out[field] = { type: 'choice', values };
+  }
   if (typeof f['duedate'] === 'string') out['Due Date'] = { type: 'date', date: f['duedate'] };
-  if (typeof f['timeoriginalestimate'] === 'number') out['Original Estimate'] = { type: 'period', minutes: Math.round(f['timeoriginalestimate'] / 60) };
+  for (const [field, key] of Object.entries(SECONDS)) {
+    const seconds = f[key];
+    if (typeof seconds === 'number') out[field] = { type: 'period', minutes: Math.round(seconds / 60) };
+  }
   return out;
 }
 
