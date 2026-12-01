@@ -23,6 +23,8 @@ export interface Finding {
   /** The scope it serves, whose steward owns it; null for the whole estate. */
   readonly scope: string | null;
   readonly title: string;
+  /** One line under the title for a person: what to do about it, in plain words. */
+  readonly lead?: string;
   readonly severity: Severity;
   readonly evidence: readonly Evidence[];
   /** The facts that make it true; a change to any raises a dismissed finding again. */

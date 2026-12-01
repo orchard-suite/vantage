@@ -118,7 +118,7 @@ export function rowRuling(ref: string): string {
   return `<div class="work-actions dec-rule dec-row-rule" aria-label="Rule on ${escapeHtml(ref)}">${rulingControls(ref)}</div>`;
 }
 
-/** A ruling's script, on the record page and on every list with ruling rows: one listener on the page, so controls the Inbox's pane loads later work too. Each control posts once until it fails, then shows the page as it stands. */
+/** A ruling's script, on the record page and on every list with ruling rows: one listener on the page, so controls the Inbox's pane loads later work too. Each control posts once until it fails, then shows the page as it stands, or the next card it names. A form with its own body (data-body) sends that, with its note under the name data-note gives. */
 export const RULE_SCRIPT = `
 (() => {
   const csrf = document.querySelector('meta[name=csrf]')?.content ?? '';
@@ -134,9 +134,10 @@ export const RULE_SCRIPT = `
     if (!keys.has(f)) keys.set(f, crypto.randomUUID());
     const err = f.closest('.dec-rule')?.querySelector('.work-error');
     const note = f.querySelector('[name=note]')?.value;
-    const body = { ...(f.dataset.rule === 'accept' ? { accept: true } : { decline: note }), ...(f.dataset.for === 'owner' ? { forOwner: true } : {}) };
+    const body = f.dataset.body ? { ...JSON.parse(f.dataset.body), ...(f.dataset.note ? { [f.dataset.note]: note ?? '' } : {}) } : { ...(f.dataset.rule === 'accept' ? { accept: true } : { decline: note }), ...(f.dataset.for === 'owner' ? { forOwner: true } : {}) };
     const res = await fetch(f.dataset.api, { method: 'POST', headers: { 'content-type': 'application/json', 'x-csrf-token': csrf, 'idempotency-key': keys.get(f) }, body: JSON.stringify(body) });
-    if (res.ok) return location.reload();
+    const next = f.dataset.next;
+    if (res.ok) return next ? location.assign(document.getElementById('ib-pane') ? location.pathname + '?open=' + encodeURIComponent(next) : next) : location.reload();
     keys.delete(f);
     const j = await res.json().catch(() => ({}));
     if (err) { err.textContent = j.message || j.error || 'That did not land; try again.'; err.hidden = false; }

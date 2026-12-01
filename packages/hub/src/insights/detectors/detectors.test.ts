@@ -141,7 +141,9 @@ describe('detectors', () => {
       }),
     );
     expect(found.map((x) => x.subject)).toEqual(['SHOP-3005 cites SHOP-3008', 'SHOP-2005 cites SHOP-2004', 'SHOP-2009 says people: true']);
-    expect(found[0]!.title).toBe('SHOP-3005 cites SHOP-3008, which SHOP-3010 superseded');
+    expect(found[0]!.title).toBe('SHOP-3005 still points to SHOP-3008, which SHOP-3010 replaced');
+    expect(found[0]!.lead).toBe('Point it to SHOP-3010, or keep it if the mention is history.');
+    expect(found[1]!.title).toBe('SHOP-2005 still lists SHOP-2004 as related, which is no longer in force');
     expect(found[0]!.fix).toMatchObject({ address: 'SHOP-3005', old: 'SHOP-3008', new: 'SHOP-3010', all: true });
     expect(found[1]!.fix).toMatchObject({ address: 'SHOP-2005', old: '  - SHOP-2004\n', new: '' });
     expect(found[2]!.title).toBe('SHOP-2009 still says people: true, which SHOP-3063 retired');

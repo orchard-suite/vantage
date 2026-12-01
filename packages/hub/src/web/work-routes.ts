@@ -60,6 +60,15 @@ import type { KindSetup } from './settings-tab.ts';
 import { statusOutline, statusThing } from '../status/write.ts';
 import { statusBody } from './status-page.ts';
 import { RULE_SCRIPT } from './decisions-page.ts';
+import { insightView } from './insight-view.ts';
+import { isInsight } from '../insights/insight.ts';
+import { scopeNamed, scopeText } from '../scopes/repo.ts';
+
+/** An item's scope as a person says it, from the tree; undefined for none, or one the tree does not hold. */
+const scopeWords = async (ctx: AppContext, orgId: string, id: string | null): Promise<string | undefined> => {
+  const s = id ? await scopeNamed(ctx.db, orgId, id) : undefined;
+  return s && scopeText(s);
+};
 import { COMMENT_SCRIPT } from './record-page.ts';
 
 export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonly KindRow[], q: Record<string, string>, workspace: string): Promise<WorkTabModel> {
@@ -204,7 +213,7 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);
     const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
     const csrf = c.get('csrf');
-    const body = requestBody(kind, at?.slug ?? '', at?.scope ?? null);
+    const body = requestBody(kind, at?.slug ?? '', at?.scope ? ((await scopeNamed(ctx.db, p.orgId, at.scope))?.name ?? at.scope) : null);
     return c.html(appPage({ title: kind.name, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'work' }, agents, body }, REQUEST_SCRIPT));
   });
 
@@ -311,12 +320,14 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const csrf = c.get('csrf');
     const lifecycleUrl = drawn.shipped || !lifecycleDoc ? undefined : `/w/${encodeURIComponent(lifecycleDoc.ws)}/${encodeURIComponent(lifecycleDoc.slug)}#${encodeURIComponent(drawn.view)}`;
     const noteLines = n.lines.map((l) => l.replace(/^### /, '**').replace(/\n\n/, '**\n\n'));
+    const moves = openMoves(f.kind.definition, f.item, f.caller, members);
+    const insight = isInsight(f.kind.definition) ? await insightView(ctx, f, ws?.slug ?? c.req.param('workspace'), body, moves.some((o) => o.to === 'dismissed')) : undefined;
     const keys = await linksFor(ctx, p, [...keysOf(body, ...noteLines), ...keysIn(...h.lines, card.parent ?? '', ...Object.values(card.labels).map(String), ...(card.outlook?.waits.map((w) => w.key) ?? []))]);
     const html = itemBody(workspace, workspace ? spaceName(workspace, p.userId) : '', {
       card,
       keys,
       body,
-      moves: openMoves(f.kind.definition, f.item, f.caller, members),
+      moves,
       notes: noteLines,
       history: h.lines,
       files,
@@ -332,10 +343,12 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
       flowUrl: ws ? flowHref(ws.slug, f.kind.prefix) : undefined,
       partKinds: f.kind.definition.parts,
       stops: await stopsFor(ctx, p, f),
+      scopeText: await scopeWords(ctx, p.orgId, f.item.scope),
+      insight,
     });
     // The Inbox's pane asks for the item alone.
     if (c.req.query('pane')) return c.html(`<div class="pane">${html}</div>`);
-    return c.html(appPage({ title: `${card.key} ${card.title}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: workspace ? { kind: 'workspace', slug: workspace.slug } : { kind: 'home' }, agents, body: html }, WORK_SCRIPT + LIVE_SCRIPT));
+    return c.html(appPage({ title: `${card.key} ${card.title}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: workspace ? { kind: 'workspace', slug: workspace.slug } : { kind: 'home' }, agents, body: html }, WORK_SCRIPT + LIVE_SCRIPT + (insight?.acts ? RULE_SCRIPT : '')));
   });
 
   // An item's plan (VAN-5011): the roadmap surface over the item and every item below it.
