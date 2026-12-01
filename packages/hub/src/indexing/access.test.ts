@@ -6,14 +6,18 @@ import { accessibleWorkspaces, memberWorkspaces } from '../authz.ts';
 import { ensureUser } from '../auth/identity.ts';
 import { runIndex } from './feed.ts';
 
+/** An identity-provider group whose groups claim carries its object id. */
+const ENGINEERS = '6f1c2a40-8b7d-4e3a-9c15-2d4e8f0a7b31';
+
 const NOTES = (name: string) => ({ name, yaml: `title: ${name}\nviews:\n  - { id: notes, kind: doc, title: Notes, file: pages/notes.md }\n`, pages: { 'pages/notes.md': `# ${name}\n\nWhat we know.\n` } });
 
 async function seeded() {
   const index = fixtureIndexTarget();
   const t = await testApp({ env: { INDEX_TARGET: 'fixture' }, indexTargets: [index] });
   const ada = await t.bearer('ada');
-  const ben = await t.bearer('ben', { groups: ['Engineers'] });
-  const cy = await t.bearer('cy', { groups: ['Engineers'] });
+  // Engineers arrives by object id; Designers by display name, as a claim with cloud display names carries it.
+  const ben = await t.bearer('ben', { groups: [ENGINEERS, 'Designers'] });
+  const cy = await t.bearer('cy', { groups: [ENGINEERS, 'Designers'] });
   const dee = await t.bearer('dee');
   const people = { ada, ben, cy, dee };
   const orgId = ada.principal.orgId;
@@ -27,10 +31,12 @@ async function seeded() {
   };
   const grant = async (who: typeof ada, slug: string, subjectKind: 'user' | 'team' | 'org', subjectId: string) =>
     expect((await t.json(`/api/v1/workspaces/${slug}/grants`, { method: 'POST', headers: who.headers, body: JSON.stringify({ role: 'viewer', subjectKind, subjectId }) })).status).toBe(201);
-  const engineers = (await t.ctx.db.query<{ id: string }>("select id from teams where external_group = 'Engineers'"))[0]!.id;
+  const teamOf = async (group: string) => (await t.ctx.db.query<{ id: string }>('select id from teams where external_group = $1', [group]))[0]!.id;
+  const engineers = await teamOf(ENGINEERS);
+  const designers = await teamOf('Designers');
   const push = () => runIndex(t.ctx, orgId);
   const page = (slug: string): IndexedItem => [...index.items.values()].find((i) => i.properties.workspace === slug)!;
-  return { t, index, people, orgId, team, grant, engineers, push, page };
+  return { t, index, people, orgId, team, grant, engineers, designers, push, page };
 }
 
 /** Whether an access list lets the person with this object id and these identity-provider groups find an item, as the index reads it. */
@@ -58,13 +64,13 @@ describe('access lists in the index (VAN-3084)', () => {
     await s.push();
 
     expect(s.page(mine).acl).toEqual([{ kind: 'person', objectId: 'oid-ada' }]);
-    expect(s.page(eng.slug).acl).toEqual([{ kind: 'group', groupId: 'Engineers' }]);
+    expect(s.page(eng.slug).acl).toEqual([{ kind: 'group', groupId: ENGINEERS }]);
     expect(s.page(shop.slug).acl).toEqual([{ kind: 'members', workspaceId: shop.id }]);
     expect(s.index.groups.get(shop.id)).toEqual(new Set(['oid-ada', 'oid-ben', 'oid-cy', 'oid-dee']));
     expect(s.index.groups.get(all.id)).toEqual(new Set(['oid-ada', 'oid-ben', 'oid-cy', 'oid-dee']));
     expect(s.index.groups.get(solo.id)).toEqual(new Set(['oid-cy']));
 
-    const groups: Record<string, string[]> = { ada: [], ben: ['Engineers'], cy: ['Engineers'], dee: [] };
+    const groups: Record<string, string[]> = { ada: [], ben: [ENGINEERS, 'Designers'], cy: [ENGINEERS, 'Designers'], dee: [] };
     expect(ada.principal.admin).toBe(true);
     for (const [name, who] of Object.entries(s.people)) {
       // Never more than Vantage opens to them, an org admin's reach included; exactly the workspaces they are a member of.
@@ -76,6 +82,15 @@ describe('access lists in the index (VAN-3084)', () => {
         expect([name, item.properties.workspace, found]).toEqual([name, item.properties.workspace, member.has(item.properties.workspace)]);
       }
     }
+  });
+
+  test('a team keyed by a group display name grants its members group, since the index takes only group object ids', async () => {
+    const s = await seeded();
+    const studio = await s.team(s.people.ben, 'Studio');
+    await s.grant(s.people.ben, studio.slug, 'team', s.designers);
+    await s.push();
+    expect(s.page(studio.slug).acl).toEqual([{ kind: 'members', workspaceId: studio.id }]);
+    expect(s.index.groups.get(studio.id)).toEqual(new Set(['oid-ben', 'oid-cy']));
   });
 
   test('a member added or taken away reaches the members group without pushing the items again', async () => {
@@ -110,7 +125,7 @@ describe('access lists in the index (VAN-3084)', () => {
     expect(s.page(eng.slug).acl).toEqual([{ kind: 'members', workspaceId: eng.id }]);
     await s.grant(s.people.ben, eng.slug, 'team', s.engineers);
     await s.push();
-    expect(s.page(eng.slug).acl).toEqual([{ kind: 'group', groupId: 'Engineers' }]);
+    expect(s.page(eng.slug).acl).toEqual([{ kind: 'group', groupId: ENGINEERS }]);
   });
 
   test('a person with no object id is in no list, and their first sign-in that carries one adds them', async () => {

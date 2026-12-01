@@ -661,10 +661,14 @@ The tenant side is the estate's: an app registration with the Graph
 application permissions `ExternalConnection.ReadWrite.OwnedBy` and
 `ExternalItem.ReadWrite.OwnedBy`, an admin's consent, and the connections
 turned on for Copilot in the Microsoft 365 admin center once the worker
-has made them. Sign-in must carry the object id claim (`oid`), and an
-identity-provider group the hub matches a team workspace's audience to is
-granted by the value of its groups claim, so that claim must carry group
-object ids. Set the variables on the worker.
+has made them. Sign-in must carry the object id claim (`oid`). The groups
+claim may carry group object ids or display names; the sign-in gate and
+team audiences work with either. When a team workspace's audience is one
+identity-provider group and the claim carries that group's object id, its
+items grant the group itself, which saves keeping a members group for it.
+Any other team workspace, a group known by display name among them,
+grants a members group the worker keeps equal to its members by object
+id. Set the variables on the worker.
 
 Each night (`INDEX_RECONCILE_CRON`) the worker compares both sides: what
 Vantage says the index should hold, the hub's record of what it pushed,

@@ -3,7 +3,9 @@
  * show it to. A personal workspace grants only its owner, by their object
  * id in the identity provider. A team workspace whose audience is one
  * identity-provider group (its only group, holding its owner and every
- * person granted besides) grants that group. Any
+ * person granted besides) grants that group, when the group is known by
+ * its object id; a group known by its display name cannot be granted, as
+ * the index takes only object ids. Any
  * other team workspace grants its members group, which the index keeps
  * equal to the people its grants reach (`syncAccess`). People without an
  * object id, and disabled people, are in no list; a workspace whose list
@@ -30,6 +32,9 @@ export interface Access {
   readonly members: readonly string[] | null;
 }
 
+/** A group object id; a groups claim may carry display names instead. */
+const OBJECT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 type Ws = Pick<IndexWorkspace, 'id' | 'org_id' | 'kind' | 'owner_user_id'>;
 
 /** The access list of everything in a workspace, worked out from its owner and grants now. */
@@ -50,7 +55,7 @@ export async function accessOf(db: Db, ws: Ws): Promise<Access> {
   );
   const teams = grants.filter((g) => g.subject_kind === 'team');
   const group = teams.length === 1 && !grants.some((g) => g.subject_kind === 'org') && grants.every((g) => g.in_team) ? teams[0]!.external_group : null;
-  if (group) return { acl: [{ kind: 'group', groupId: group }], members: null };
+  if (group && OBJECT_ID.test(group)) return { acl: [{ kind: 'group', groupId: group }], members: null };
   const members = await db.query<{ object_id: string }>(
     `select distinct u.object_id from users u
       where u.org_id = $1 and u.disabled_at is null and u.object_id is not null and (
