@@ -59,6 +59,17 @@ describe('approvals from other systems', () => {
     expect(await s.page('/work')).toContain('Apply: shop network');
   });
 
+  test('are decided from their row in the list, with the acts a row can draw', async () => {
+    const s = await seeded();
+    for (const path of ['/', '/work']) {
+      const acts = (await s.page(path)).split('href="/approval?key=orrery%2Frun%2Fr1" data-pane')[1]!.split('class="ib-row"')[0]!;
+      expect(acts).toContain('class="work-actions ap-acts ap-row-acts"');
+      expect(acts).toContain('data-action="approve_in_inbox"');
+      expect(acts).toMatch(/<input class="field" id="[^"]+" name="why" maxlength="2000" placeholder="Why" aria-label="Why" required>/);
+      expect(acts).not.toContain('pick_window');
+    }
+  });
+
   test('open in the pane with why, the round, and the acts the reader may draw, and the rest in the owning system', async () => {
     const s = await seeded();
     const pane = await s.page('/approval?key=orrery%2Frun%2Fr1&pane=1');
@@ -69,6 +80,8 @@ describe('approvals from other systems', () => {
     expect(pane).toContain('name="why"');
     expect(pane).not.toContain('data-action="pick_window"');
     expect(pane).toContain('Pick a window in orrery');
+    // The acts come before the reason, which may be as long as a whole plan.
+    expect(pane.indexOf('data-action="approve_in_inbox"')).toBeLessThan(pane.indexOf('Puts the shop behind the gateway.'));
     expect(await s.page('/approval?key=nope&pane=1')).toContain('This no longer waits on you');
   });
 
