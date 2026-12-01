@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.74.0](https://github.com/orchard-suite/vantage/compare/v4.73.1...v4.74.0) (2026-12-01)
+
+### Features
+
+* **vantage:** scopes hand topics to owning teams ([ea606fa](https://github.com/orchard-suite/vantage/commit/ea606faa9541d61413683260a6f499cd774d3e90))
+
 ## [4.73.1](https://github.com/orchard-suite/vantage/compare/v4.73.0...v4.73.1) (2026-12-01)
 
 ### Bug Fixes
