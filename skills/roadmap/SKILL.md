@@ -154,8 +154,10 @@ only after the person says yes, and only what they agreed to:
 - Never set a state proof moves. A roadmap item starts and ships by its
   proof, but a commit never says the work is finished: the one that
   finishes it says `Fixes <key>`, or its builder reports it done, and
-  then a release ships it. With no machine proof, an item can only be
-  reported done, with a note naming what proves it.
+  then a release ships it. With no machine proof, report it done with a
+  note naming what proves it: it is done on that word, graded attested
+  (VAN-3079), and `#unproven` lists it while proof it names has not
+  certified it.
 - Never drop, remove, or reword an item the person did not name in this
   conversation. A divergence you found is reported, not fixed.
 

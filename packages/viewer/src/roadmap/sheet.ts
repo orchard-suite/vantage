@@ -7,7 +7,7 @@
 import { finishWords, proofWords, shortDay, type RoadmapData, type RoadmapItem } from '@vantage/layout/core';
 import { h } from '../dom.ts';
 
-const SOURCE: Record<NonNullable<RoadmapItem['endedBy']>, string> = { proof: 'proof', ticket: 'the tracker closed it', attested: 'a person said so; attested, not proof' };
+const SOURCE: Record<NonNullable<RoadmapItem['endedBy']>, string> = { proof: 'proof; proven', ticket: 'the tracker closed it', approved: 'a second person approved it', attested: 'a person said so; attested, not proof' };
 
 /** What a person who writes the workspace may do to the item's place from its sheet. */
 export interface SheetMoves {
@@ -45,7 +45,7 @@ export function fillSheet(sheet: HTMLElement, i: RoadmapItem, data: RoadmapData,
   if (i.run) facts.push(['Working', i.run]);
   if (i.owner) facts.push(['Owner', i.owner]);
   if (i.began) facts.push(['Began', shortDay(i.began)]);
-  if (i.ended) facts.push(['Finished', `${shortDay(i.ended)}, by ${SOURCE[i.endedBy ?? 'proof']}`]);
+  if (i.ended) facts.push(['Finished', `${shortDay(i.ended)}, by ${SOURCE[i.endedBy ?? 'proof']}${i.awaitsProof ? '; the proof it names has not certified it yet' : ''}`]);
   if (i.forecast && !i.ended) facts.push(['Forecast', `50% by ${shortDay(i.forecast.p50)}, 85% by ${shortDay(i.forecast.p85)}`]);
   else if (!i.ended) facts.push(['Forecast', finishWords(i)]);
   if (i.planned?.start || i.planned?.end) facts.push(['Plan', [i.planned.start, i.planned.end].filter(Boolean).map((d) => shortDay(d!)).join(' to ')]);

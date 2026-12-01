@@ -25,6 +25,8 @@ import { dueOf } from './due.ts';
 import { proofAtSql, spanFrom, spanSql, type Span } from './dates.ts';
 import { horizonOf, orderSql } from './rank.ts';
 import type { LabelValue } from './state.ts';
+import type { Grade } from './grade.ts';
+import { factWhere } from './facts.ts';
 
 /** The most items one roadmap draws; a kind past it is read as a list. */
 export const ROADMAP_MAX = 400;
@@ -47,6 +49,8 @@ interface ItemRow {
   readonly state_since: Date;
   readonly began: Date | null;
   readonly attested: string | null;
+  readonly grade: Grade | null;
+  readonly awaits: boolean;
   readonly workspace: string;
   readonly claim_agent: string | null;
   readonly proof_at: Date | null;
@@ -67,11 +71,13 @@ function noteOf(def: KindDef, labels: Readonly<Record<string, LabelValue>>): str
   return undefined;
 }
 
-/** When a finished item finished, and what says so: a person's word, a ticket the tracker closed, or proof. */
-function endedOf(r: ItemRow): { ended?: string; endedBy?: EndedBy } {
-  if (r.attested) return { ended: r.attested, endedBy: 'attested' };
+const ENDED_BY: Readonly<Record<Grade, EndedBy>> = { proven: 'proof', approved: 'approved', attested: 'attested' };
+
+/** When a finished item finished, and how sure that is (VAN-3079): the day a person attested, else when it got there; its grade, or the tracker that closed its ticket. */
+function endedOf(r: ItemRow): { ended?: string; endedBy?: EndedBy; awaitsProof?: boolean } {
   if (r.class !== 'done') return {};
-  return { ended: dayOf(r.state_since), endedBy: r.ticket ? 'ticket' : 'proof' };
+  const by = r.ticket && r.grade === 'attested' ? 'ticket' : ENDED_BY[r.grade ?? 'proven'];
+  return { ended: r.attested ?? dayOf(r.state_since), endedBy: by, ...(r.awaits ? { awaitsProof: true } : {}) };
 }
 
 /** What a roadmap is narrowed by: the same filters a list takes, and a milestone to end at. */
@@ -117,7 +123,7 @@ async function drawn(ctx: AppContext, p: Principal, reach: ReachOf, kinds: reado
   if (horizons) params.push(horizons);
   const order = orderSql(horizons ? params.length : undefined);
   const rows = await ctx.dbRead.query<ItemRow>(
-    `select i.id, i.kind_id, i.key, i.title, i.state, i.class, i.labels, i.state_since, i.began, i.attested::text as attested,
+    `select i.id, i.kind_id, i.key, i.title, i.state, i.class, i.labels, i.state_since, i.began, i.attested::text as attested, i.grade, ${factWhere('unproven')} as awaits,
             (select w.slug from workspaces w where w.id = i.workspace_id) as workspace,
             case when i.claim_until > now() then i.claim_agent end as claim_agent,
             greatest(

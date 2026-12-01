@@ -12,7 +12,7 @@ import { AGING_DAYS, PART_ROWS, type ItemLine, type MilestoneLine, type Page, ty
 import type { Health, ProgramRow } from './rollup.ts';
 
 /** The parts of a program, in the card's order; each is read whole at `program/<scope>#<part>`. */
-export const PROGRAM_PARTS = ['outcome', 'roadmap', 'milestones', 'critical-path', 'waits', 'late', 'unreported', 'asks', 'risks', 'requests', 'proposals', 'insights', 'standard', 'agents', 'programs', 'since'] as const;
+export const PROGRAM_PARTS = ['outcome', 'roadmap', 'milestones', 'critical-path', 'waits', 'late', 'unreported', 'unproven', 'asks', 'risks', 'requests', 'proposals', 'insights', 'standard', 'agents', 'programs', 'since'] as const;
 export type ProgramPart = (typeof PROGRAM_PARTS)[number];
 
 export interface ProgramView {
@@ -67,6 +67,7 @@ function sections(v: ProgramView): Section[] {
     { part: 'waits', title: 'Chains held by an open wait', head: pageHead(f.waits, 'item'), rows: f.waits.rows.map(itemRow), total: f.waits.total, deeper: 'vantage_read <KEY>#links' },
     { part: 'late', title: 'Overdue and aging', head: f.overdue.total || f.aging.total ? `${f.overdue.total} overdue, ${f.aging.total} aging (in progress with no move for ${AGING_DAYS} days or more)` : 'none', rows: late.map(itemRow), total: f.overdue.total + f.aging.total, deeper: 'vantage_read <KEY>#history' },
     { part: 'unreported', title: 'Released, not reported done', head: f.unreported.total ? `${plural(f.unreported.total, 'item')} whose commits all shipped, but nobody reported done, so no release will move them` : 'none', rows: f.unreported.rows.map(itemRow), total: f.unreported.total, deeper: 'vantage_read <KEY>' },
+    { part: 'unproven', title: 'Done, awaiting proof', head: f.unproven.total ? `${plural(f.unproven.total, 'item')} done on someone's word whose named proof has not certified them; check the proof, or unlink what will never come` : 'none', rows: f.unproven.rows.map(itemRow), total: f.unproven.total, deeper: 'vantage_read <KEY>' },
     { part: 'asks', title: 'Questions and reviews waiting on people', head: pageHead(f.asks, 'item'), rows: f.asks.rows.map(itemRow), total: f.asks.total, deeper: 'vantage_read <KEY>#notes' },
     { part: 'risks', title: 'Open risks by exposure', head: pageHead(f.risks, 'open risk'), rows: f.risks.rows.map((r) => one(`- ${r.key} ${r.title} (${r.state})${r.exposure !== undefined ? `, exposure ${r.exposure}` : ', not rated'}${r.trigger ? `, look again ${r.trigger}` : ''}${r.threatens.length ? `, threatens ${r.threatens.join(', ')}` : ''}`)), total: f.risks.total, deeper: 'vantage_read <KEY>' },
     { part: 'requests', title: 'Requests not triaged', head: pageHead(f.requests, 'request'), rows: f.requests.rows.map((r) => one(`- ${r.key} ${r.title} (${r.state}), asked ${r.asked}`)), total: f.requests.total, deeper: 'vantage_read <KEY>' },

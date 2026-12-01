@@ -87,7 +87,7 @@ export async function itemPart(ctx: AppContext, p: Principal, key: string, part:
   }
 }
 
-export const rowLine = (r: Row): string => `  ${r.key}  ${r.state}  ${r.title}${r.owner ? `  owner ${r.owner}` : ''}${r.holders.length ? `  held by ${r.holders.join(', ')}` : ''}${r.run ? `  working: ${r.run}` : ''}${r.proofAt ? `  proof ${r.proofAt}` : ''}${r.attested ? `  ${attestedText(r.attested)}` : ''}${Object.keys(r.labels).length ? `  ${Object.entries(r.labels).map(([k, v]) => `${k}=${v}`).join(' ')}` : ''}${r.span ? `  span ${r.span.start ?? '?'}..${r.span.end ?? '?'}` : ''}${r.due?.overdue ? '  OVERDUE' : r.due?.soon ? '  due soon' : ''}${r.exposure !== undefined ? `  exposure ${r.exposure}` : ''}`;
+export const rowLine = (r: Row): string => `  ${r.key}  ${r.state}  ${r.title}${r.owner ? `  owner ${r.owner}` : ''}${r.holders.length ? `  held by ${r.holders.join(', ')}` : ''}${r.run ? `  working: ${r.run}` : ''}${r.proofAt ? `  proof ${r.proofAt}` : ''}${r.attested ? `  ${attestedText(r.attested)}` : r.grade ? `  done, ${r.grade}` : ''}${Object.keys(r.labels).length ? `  ${Object.entries(r.labels).map(([k, v]) => `${k}=${v}`).join(' ')}` : ''}${r.span ? `  span ${r.span.start ?? '?'}..${r.span.end ?? '?'}` : ''}${r.due?.overdue ? '  OVERDUE' : r.due?.soon ? '  due soon' : ''}${r.exposure !== undefined ? `  exposure ${r.exposure}` : ''}`;
 
 /** The order a kind's rows come in, in words, as `find` sorts one kind. */
 function orderWords(def: KindDef): string {
@@ -97,7 +97,7 @@ function orderWords(def: KindDef): string {
 /** The parts of a kind's outline that list its items by their due date, for a kind that reads one. */
 const DUE_PARTS: Readonly<Record<string, DueFilter>> = { overdue: 'overdue', 'due-soon': 'soon' };
 
-/** A kind's outline: its states with live counts, its labels, how many are overdue and due soon, the facts the hub works out (VAN-3071), and its items as rows in the kind's order. A part names a state, a class, a fact (backlog, stale, blocked, unreported), a label choice, or overdue or due-soon. */
+/** A kind's outline: its states with live counts, its labels, how many are overdue and due soon, the facts the hub works out (VAN-3071), and its items as rows in the kind's order. A part names a state, a class, a fact (backlog, stale, blocked, unreported, unproven), a label choice, or overdue or due-soon. */
 export async function kindOutline(ctx: AppContext, p: Principal, prefix: string, part: string | undefined): Promise<string> {
   const { kind, counts } = await describeKind(ctx, p, prefix);
   const def = kind.definition;

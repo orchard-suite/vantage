@@ -62,7 +62,7 @@ export function itemText(c: Card, body: string, url?: string): string {
     ...(url ? { url } : {}),
     kind: `${c.kind} ${c.kindName}`,
     title: c.title,
-    state: `${c.state} (${c.stateText}, ${c.class.replace('-', ' ')}, since ${c.since})`,
+    state: `${c.state} (${c.stateText}, ${c.class.replace('-', ' ')}${c.grade ? `, ${c.grade}` : ''}${c.awaitsProof ? ', awaits proof' : ''}, since ${c.since})`,
     asker: c.asker ?? 'nobody',
     owner: c.owner ?? 'none',
     ...(c.scope ? { scope: c.scope } : {}),

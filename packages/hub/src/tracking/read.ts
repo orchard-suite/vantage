@@ -32,6 +32,8 @@ import { forecastOf } from '../forecast/plan.ts';
 import { isInsight } from '../insights/insight.ts';
 import { unreadableLines } from './tickets.ts';
 import { relatedOf, type Related } from './related.ts';
+import type { Grade } from './grade.ts';
+import { hasFact } from './facts.ts';
 import { claimText, RENEWALS_SQL, UNRENEWED_SQL, type Renewals } from './renewals.ts';
 
 export interface Card {
@@ -71,6 +73,10 @@ export interface Card {
   readonly proof?: string;
   /** The day a person attested the work was done, on the move into its state (VAN-3038); never proof. */
   readonly attested?: string;
+  /** For a done item: how sure it is, proven, approved, or attested (VAN-3079). */
+  readonly grade?: Grade;
+  /** Done on a person's word, and the proof it names has not certified it yet (VAN-3079). */
+  readonly awaitsProof?: boolean;
   /** The live run: which agent works it, for whom, until when, while the claim holds. */
   readonly claim?: string;
   /** The same run for its page: who works it, and the instant the claim ends. */
@@ -98,7 +104,7 @@ export interface Card {
 
 /** A worked item's proof in one line: its pieces by state, and the age of the newest. */
 export function proofText(p: Proof): string {
-  if (!p.items.length && !p.boxes.length && !p.commits.length && !p.verified.length) return 'none named; name parts or proof, or it can only be reported done';
+  if (!p.items.length && !p.boxes.length && !p.commits.length && !p.verified.length) return 'none named; reported done, it is done on your word (attested) and nothing certifies it; name parts or proof for proof to certify it';
   const byClass = (c: string): number => p.items.filter((i) => i.class === c).length;
   const parts = p.items.length ? `${p.items.length} item${p.items.length === 1 ? '' : 's'} (${[['done', 'done'], ['in-progress', 'under way'], ['not-started', 'not started'], ['parked', 'parked']].flatMap(([c, w]) => (byClass(c!) ? [`${byClass(c!)} ${w}`] : [])).join(', ')})` : '';
   const seen = p.boxes.filter((b) => b.seen === true).length;
@@ -187,6 +193,8 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     hasBody: !def.owner,
     ...(isWorked(def) && !isInsight(def) ? { proof: `${proofText(await readProof(ctx.db, item))}${item.attested ? `; ${attestedText(item.attested)}` : ''}` } : {}),
     ...(item.attested ? { attested: item.attested } : {}),
+    ...(item.grade ? { grade: item.grade } : {}),
+    ...(item.grade && item.grade !== 'proven' && (await hasFact(ctx.db, item.id, 'unproven')) ? { awaitsProof: true } : {}),
     ...(item.claim && Date.parse(item.claim.until) > Date.now() ? await claimOf(ctx, item.claim) : {}),
     runs: item.runs,
     ...(span ? { span } : {}),
@@ -244,6 +252,8 @@ export interface Row {
   readonly proofAt?: string;
   /** The day a person attested the work was done (VAN-3038). */
   readonly attested?: string;
+  /** For a done item: how sure it is, proven, approved, or attested (VAN-3079). */
+  readonly grade?: Grade;
   /** For a parent: the span its parts give it. */
   readonly span?: Span;
   /** For a kind that reads `due`: the day it is owed, and whether it is overdue or due soon. */
@@ -273,8 +283,8 @@ export async function find(ctx: AppContext, p: Principal, q: FindQuery, r?: Reac
   }
   const limit = Math.min(Math.max(1, q.limit ?? 20), FIND_LIMIT);
   const order = await orderOf(ctx, p, q, params);
-  const rows = await ctx.dbRead.query<{ key: string; title: string; state: string; class: ItemState['class']; holders: string[]; owner_kind: 'user' | 'team' | null; owner_id: string | null; claim_user: string | null; claim_agent: string | null; claim_until: Date | null; labels: Record<string, LabelValue>; updated_at: Date; proof_at: Date | null; attested: string | null; span: Span | null; root: string | null; workspace: string }>(
-    `select i.key, i.title, i.state, i.class, i.holders, (select w.slug from workspaces w where w.id = i.workspace_id) as workspace, i.owner_kind, i.owner_id, i.labels, i.updated_at, to_char(i.attested, 'YYYY-MM-DD') as attested, coalesce(k.definition ->> 'root', k.definition ->> 'base') as root,
+  const rows = await ctx.dbRead.query<{ key: string; title: string; state: string; class: ItemState['class']; holders: string[]; owner_kind: 'user' | 'team' | null; owner_id: string | null; claim_user: string | null; claim_agent: string | null; claim_until: Date | null; labels: Record<string, LabelValue>; updated_at: Date; proof_at: Date | null; attested: string | null; grade: Grade | null; span: Span | null; root: string | null; workspace: string }>(
+    `select i.key, i.title, i.state, i.class, i.holders, (select w.slug from workspaces w where w.id = i.workspace_id) as workspace, i.owner_kind, i.owner_id, i.labels, i.updated_at, to_char(i.attested, 'YYYY-MM-DD') as attested, i.grade, coalesce(k.definition ->> 'root', k.definition ->> 'base') as root,
             case when i.claim_until > now() then i.claim_user end as claim_user, case when i.claim_until > now() then i.claim_agent end as claim_agent, i.claim_until,
             ${proofAtSql('i.id', true)} as proof_at,
             ${spanSql('i.id')} as span
@@ -289,7 +299,7 @@ export async function find(ctx: AppContext, p: Principal, q: FindQuery, r?: Reac
       const span = spanFrom(x.span);
       const owner = x.owner_kind && x.owner_id ? owners.get(`${x.owner_kind}:${x.owner_id}`) : undefined;
       const run = x.claim_user && x.claim_until ? `${actingText(who.get(x.claim_user) ?? 'a person', x.claim_agent ? agents.get(x.claim_agent) : undefined)} until ${clockOf(x.claim_until)}` : undefined;
-      return { key: x.key, title: x.title, state: x.state, class: x.class, workspace: x.workspace, holders: x.holders.map((h) => who.get(h) ?? 'a person'), ...(owner ? { owner } : {}), ...(run ? { run } : {}), labels: x.labels, updated: dayOf(x.updated_at), ...(x.proof_at ? { proofAt: dayOf(x.proof_at) } : {}), ...(x.attested ? { attested: x.attested } : {}), ...(span ? { span } : {}), ...withDue(dueOf(x.root ?? undefined, x.labels, x.class, today, ctx.config.DUE_SOON_DAYS)), ...(x.root === 'risk' && exposureOf(x.labels) !== undefined ? { exposure: exposureOf(x.labels)! } : {}) };
+      return { key: x.key, title: x.title, state: x.state, class: x.class, workspace: x.workspace, holders: x.holders.map((h) => who.get(h) ?? 'a person'), ...(owner ? { owner } : {}), ...(run ? { run } : {}), labels: x.labels, updated: dayOf(x.updated_at), ...(x.proof_at ? { proofAt: dayOf(x.proof_at) } : {}), ...(x.attested ? { attested: x.attested } : {}), ...(x.grade ? { grade: x.grade } : {}), ...(span ? { span } : {}), ...withDue(dueOf(x.root ?? undefined, x.labels, x.class, today, ctx.config.DUE_SOON_DAYS)), ...(x.root === 'risk' && exposureOf(x.labels) !== undefined ? { exposure: exposureOf(x.labels)! } : {}) };
     }),
     total,
   };
@@ -387,11 +397,13 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
     case 'changed':
       return `changed ${[d.title !== undefined ? 'title' : '', d.labels ? `labels ${Object.keys(d.labels).join(', ')}` : '', d.revision !== undefined ? `revision ${d.revision}` : '', d.bodyId ? 'body' : ''].filter(Boolean).join(', ')}`;
     case 'moved':
-      return `${d.question ? 'asked' : 'moved'} ${d.from} → ${d.to}${d.note ? `: ${d.note.split('\n')[0]!.slice(0, 160)}` : ''}`;
+      return `${d.question ? 'asked' : 'moved'} ${d.from} → ${d.to}${d.grade ? `, done, ${d.grade}` : ''}${d.note ? `: ${d.note.split('\n')[0]!.slice(0, 160)}` : ''}`;
     case 'mirrored':
       return `mirrored from its tracker${d.state !== undefined ? `, in ${d.state}` : ''}${[d.title !== undefined ? 'title' : '', d.labels ? 'labels' : '', d.owner !== undefined ? 'owner' : '', d.bodyId ? 'body' : ''].filter(Boolean).map((x, i) => `${i ? ',' : ';'} ${x}`).join('')}`;
     case 'restated':
-      return `restated ${d.from} → ${d.to}, as its kind moved onto another lifecycle`;
+      return d.from === d.to ? `restated: ${d.to} is now ${d.class}, as its kind changed` : `restated ${d.from} → ${d.to}, as its kind moved onto another lifecycle`;
+    case 'graded':
+      return `done, now ${d.grade}, by its proof`;
     case 'held':
       return 'held';
     case 'released':

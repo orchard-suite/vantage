@@ -72,7 +72,7 @@ describe('roadmap items work out their state from proof', () => {
     expect(card.card.proof).toMatch(/^2 items \(1 done, 1 under way\); newest \d{4}-\d{2}-\d{2}$/);
   });
 
-  test('no person types a roadmap item\'s status; without machine proof it can only be reported done', async () => {
+  test('no person types a roadmap item\'s status; reported done, it is done on their word until proof certifies it (VAN-3079)', async () => {
     const s = await seeded();
     const { t, p } = s;
     await put(t.ctx, p, { kind: 'PLAN', title: 'Nothing tracks this yet' }, 'r1');
@@ -81,7 +81,9 @@ describe('roadmap items work out their state from proof', () => {
     expect(err?.message).toContain('report done → reported (needs note)');
     await move(t.ctx, p, 'PLAN-1', { to: 'reported', note: 'shipped by hand on Friday' }, 'm2');
     expect(await stateOf(s, 'PLAN-1')).toBe('reported');
-    // Proof that lands later moves it on.
+    const reported = (await findItem(t.ctx, p, 'PLAN-1')).item;
+    expect([reported.class, reported.grade]).toEqual(['done', 'attested']);
+    // Proof that lands later moves it on; proof under way never undoes a person's done.
     await put(t.ctx, p, { kind: 'SW', title: 'The work after all' }, 'w1');
     await link(t.ctx, p, 'PLAN-1', { rel: 'proof', target: 'SW-1' }, 'l1');
     await move(t.ctx, p, 'SW-1', { to: 'doing' }, 'm3');
@@ -89,6 +91,9 @@ describe('roadmap items work out their state from proof', () => {
     await hold(t.ctx, p, 'SW-1', 'me', 'h1');
     await move(t.ctx, p, 'SW-1', { to: 'done' }, 'm4');
     expect(await stateOf(s, 'PLAN-1')).toBe('shipped');
+    // Its only proof was finished on its holder's word, so the parent is only as sure: attested.
+    expect((await findItem(t.ctx, p, 'SW-1')).item.grade).toBe('attested');
+    expect((await findItem(t.ctx, p, 'PLAN-1')).item.grade).toBe('attested');
   });
 
   test('3038: report done may carry the day the work was done, never later than today; it reads as attested until proof moves the item', async () => {
@@ -103,7 +108,7 @@ describe('roadmap items work out their state from proof', () => {
     const line = await move(t.ctx, p, 'PLAN-1', { to: 'reported', note: 'shipped in March', on: '2026-03-02' }, 'm4');
     expect(line.line).toContain('done on 2026-03-02, attested');
     const item = (await findItem(t.ctx, p, 'PLAN-1')).item;
-    expect([item.state, item.attested, item.began]).toEqual(['reported', '2026-03-02', item.stateSince]);
+    expect([item.state, item.class, item.grade, item.attested, item.began]).toEqual(['reported', 'done', 'attested', '2026-03-02', null]);
     const [card] = await get(t.ctx, p, ['PLAN-1']);
     expect(card && 'card' in card ? [card.card.attested, card.card.proof] : []).toEqual(['2026-03-02', expect.stringContaining('; done on 2026-03-02, attested')]);
     expect(await kindOutline(t.ctx, p, 'PLAN', undefined)).toContain('PLAN-1  reported  Done before the hub  done on 2026-03-02, attested');

@@ -88,17 +88,40 @@ async function stranded(tx: Db, kind: Pick<KindRow, 'id' | 'prefix'>, def: KindD
  */
 async function restateItems(tx: Db, orgId: string, kind: Pick<KindRow, 'id'>, def: KindDef, restate: Readonly<Record<string, string>>, actor: Actor, versionId: string): Promise<void> {
   const from = Object.keys(restate).filter((st) => !def.states.some((s) => s.id === st));
-  if (!from.length) return;
-  const ids = await tx.query<{ id: string }>('select id from items where kind_id = $1 and state = any($2::text[]) order by number', [kind.id, from]);
-  if (!ids.length) return;
+  const ids = from.length ? await tx.query<{ id: string }>('select id from items where kind_id = $1 and state = any($2::text[]) order by number', [kind.id, from]) : [];
+  if (ids.length) {
+    await lockFeed(tx, orgId);
+    const members = await membersOf(tx, orgId, def);
+    for (const { id } of ids) {
+      const s = await stateById(tx, id, true);
+      const to = s ? restate[s.state] : undefined;
+      if (!s || !to) continue;
+      await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'restated', from: s.state, to, class: classOf(def, to)!, version: versionId }, actor, key: undefined, answer: `${s.key} restated ${s.state} → ${to}`, named: (x) => namedBy(def, x, members) });
+    }
+  }
+  await reclass(tx, orgId, kind, def, actor, versionId);
+}
+
+/**
+ * Restates in place each item whose state the lifecycle now puts in
+ * another class (VAN-3079): one `restated` event from its state to the
+ * same state, so it keeps when it got there and its history says why its
+ * class changed. Answers how many it restated.
+ */
+export async function reclass(tx: Db, orgId: string, kind: Pick<KindRow, 'id'>, def: KindDef, actor: Actor, versionId: string): Promise<number> {
+  const states = def.states.map((st) => st.id);
+  const classes = def.states.map((st) => st.class);
+  const ids = await tx.query<{ id: string }>('select i.id from items i join unnest($2::text[], $3::text[]) as d(state, class) on d.state = i.state where i.kind_id = $1 and i.class <> d.class order by i.number', [kind.id, states, classes]);
+  if (!ids.length) return 0;
   await lockFeed(tx, orgId);
   const members = await membersOf(tx, orgId, def);
   for (const { id } of ids) {
     const s = await stateById(tx, id, true);
-    const to = s ? restate[s.state] : undefined;
-    if (!s || !to) continue;
-    await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'restated', from: s.state, to, class: classOf(def, to)!, version: versionId }, actor, key: undefined, answer: `${s.key} restated ${s.state} → ${to}`, named: (x) => namedBy(def, x, members) });
+    const to = s ? classOf(def, s.state) : undefined;
+    if (!s || !to || to === s.class) continue;
+    await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'restated', from: s.state, to: s.state, class: to, version: versionId }, actor, key: undefined, answer: `${s.key} restated: ${s.state} is now ${to}`, named: (x) => namedBy(def, x, members) });
   }
+  return ids.length;
 }
 
 /**
@@ -191,7 +214,7 @@ function canonical(v: unknown): string {
  * whose file no longer reads as a kind is left as it was and logged.
  */
 export async function relayKinds(db: Db, log: Logger): Promise<number> {
-  const rows = await db.query<{ id: string; org_id: string; prefix: string; definition: KindDef; yaml: string }>('select k.id, k.org_id, k.prefix, k.definition, v.yaml from item_kinds k join documents d on d.id = k.document_id join versions v on v.id = d.head_version_id');
+  const rows = await db.query<{ id: string; org_id: string; prefix: string; definition: KindDef; yaml: string; version_id: string }>('select k.id, k.org_id, k.prefix, k.definition, k.version_id, v.yaml from item_kinds k join documents d on d.id = k.document_id join versions v on v.id = d.head_version_id');
   const byPrefix = new Map(rows.map((r) => [`${r.org_id}/${r.prefix}`, r]));
   const laid = new Map<string, KindDef>();
   const open = new Set<string>();
@@ -216,17 +239,23 @@ export async function relayKinds(db: Db, log: Logger): Promise<number> {
     }
   };
   let changed = 0;
-  for (const r of rows.filter((x) => x.definition.base)) {
+  let restated = 0;
+  for (const r of rows) {
     try {
-      const def = lay(r);
-      if (canonical(def) === canonical(r.definition)) continue;
-      await db.query('update item_kinds set definition = $2, updated_at = now() where id = $1', [r.id, JSON.stringify(def)]);
-      changed++;
-      log.info('kinds.relaid', { kind: r.prefix, base: def.base });
+      const def = r.definition.base ? lay(r) : r.definition;
+      if (canonical(def) !== canonical(r.definition)) {
+        await db.query('update item_kinds set definition = $2, updated_at = now() where id = $1', [r.id, JSON.stringify(def)]);
+        changed++;
+        log.info('kinds.relaid', { kind: r.prefix, base: def.base });
+      }
+      // A state a base now puts in another class takes its items with it.
+      const n = await db.transaction((tx) => reclass(tx, r.org_id, r, def, HUB, r.version_id));
+      if (n) log.info('kinds.reclassed', { kind: r.prefix, items: n });
+      restated += n;
     } catch (err) {
       log.warn('kinds.relay.failed', { kind: r.prefix, error: (err as Error).message });
     }
   }
-  log.info('kinds.relay.end', { kinds: rows.length, changed });
+  log.info('kinds.relay.end', { kinds: rows.length, changed, restated });
   return changed;
 }

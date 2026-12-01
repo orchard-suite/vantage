@@ -139,6 +139,6 @@ describe('owner, delegation, and scope', () => {
     // Bob asked for it, and approval never goes to the asker; a third author who did not work it approves.
     const cy = await t.bearer('cy');
     await t.ctx.db.query("insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) select 'g2', org_id, workspace_id, 'user', $1, 'author' from grants where id = 'g1'", [cy.principal.userId]);
-    expect((await move(t.ctx, cy.principal, 'SW-1', { to: 'done' }, 'm3')).line).toBe('SW-1 moved review → done (approve)');
+    expect((await move(t.ctx, cy.principal, 'SW-1', { to: 'done' }, 'm3')).line).toBe('SW-1 moved review → done (approve), done, approved');
   });
 });

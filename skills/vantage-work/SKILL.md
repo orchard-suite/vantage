@@ -162,7 +162,9 @@ One action ends the run: the run record, the move, and the release.
   ships an item reported done (VAN-3057); it never moves one still in
   building, however many releases carry its commits. So the commit that
   finishes your part says `Fixes SW-12`, or your finish moves it to its
-  report-done state. Never move a state proof moves (shipped, released).
+  report-done state. Reported done is done on your word, graded
+  attested, until the proof it names certifies it (VAN-3079). Never move
+  a state proof moves (shipped, released).
   An item whose commits all shipped and that nobody reported done reads
   as `SW#unreported`, and the answer that lets go of it says so.
 - A team moving in from another tracker brings its open work once with

@@ -1,6 +1,6 @@
 vantage: 1
 title: Roadmap item
-description: The kind of planned outcome the hub ships. Its state is worked out from its proof, never typed. A workspace builds on it with a kind block of its own (prefix, name, base roadmap-item).
+description: The kind of planned outcome the hub ships. Its state is worked out from its proof, never typed, except that a person or an agent may report it done, which makes it done on their word until its proof certifies it (VAN-3079). A workspace builds on it with a kind block of its own (prefix, name, base roadmap-item).
 kind:
   prefix: ROAD
   name: Roadmap item
@@ -19,7 +19,7 @@ views:
     states:
       - { id: planned, text: Planned, class: not-started }
       - { id: building, text: Building, class: in-progress, description: Its proof shows work under way }
-      - { id: reported, text: Reported done, class: in-progress, description: Someone says it is done and no machine has read proof of it }
+      - { id: reported, text: Reported done, class: done, description: 'Done on the word of the person or agent who reported it (attested, VAN-3079). Proof it names certifies it: once every piece is done, it moves to Shipped' }
       - { id: shipped, text: Shipped, class: done, description: Every piece of its proof says done }
       - { id: dropped, text: Dropped, class: parked }
     moves:

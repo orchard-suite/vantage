@@ -155,7 +155,8 @@ export async function acceptProposal(ctx: AppContext, p: Principal, f: Found, in
       events.push(...(await eventsOf(tx, r, states.get(id)!, labels.get(id)!, members.get(r.target!.kind.definition.prefix)!, s.id)));
     }
     const words = `accepted ${ids.length} of ${block.changes.length} change${block.changes.length === 1 ? '' : 's'} (${ids.join(', ')})`;
-    events.push({ id: s.id, data: { type: 'moved', from: s.state, to, class: classOf(def, to)!, note: input.note?.trim() || words, accepted: ids } });
+    // The owner's acceptance is a person's approval (VAN-3079).
+    events.push({ id: s.id, data: { type: 'moved', from: s.state, to, class: classOf(def, to)!, note: input.note?.trim() || words, accepted: ids, ...(classOf(def, to) === 'done' ? { grade: 'approved' as const } : {}) } });
     return { events, line: `${s.key} ${words}; each landed as its own event naming ${s.key}${made.length ? `, and made ${made.join(', ')}` : ''}`, key: s.key, named: (x) => namedBy(def, x, members.get(def.prefix)!) };
   });
 }
