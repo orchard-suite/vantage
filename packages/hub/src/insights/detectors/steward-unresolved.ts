@@ -13,7 +13,7 @@ export const stewardUnresolved: Detector = {
     return f.lostStewards.map((s) => ({
       subject: `scopes/${s.scope}`,
       scope: s.parent,
-      title: `${s.scope} ${s.steward ? `names ${s.steward} as its steward, who is nobody on the hub` : 'names no steward'}: ${s.ownerless ? `${s.ownerless} open item${s.ownerless === 1 ? ' has' : 's have'} no owner` : 'its new items get no owner'}`,
+      title: `${s.name} ${s.steward ? `names ${s.steward} as its steward, who is nobody on the hub` : 'names no steward'}: ${s.ownerless ? `${s.ownerless} open item${s.ownerless === 1 ? ' has' : 's have'} no owner` : 'its new items get no owner'}`,
       severity: s.ownerless ? ('high' as const) : ('medium' as const),
       evidence: [
         { line: s.steward ? `the tree names ${s.steward}; no person holds that address, no team has that slug, and no scope has that id` : 'the tree names no steward', address: `scopes/${s.scope}` },

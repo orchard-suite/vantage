@@ -61,8 +61,8 @@ async function runs(db: Db, orgId: string, now: Date): Promise<RunTrouble[]> {
 
 /** The scopes that serve a workspace or open work and whose steward resolves to nobody (VAN-3024). */
 async function lostStewards(db: Db, orgId: string): Promise<LostSteward[]> {
-  const rows = await db.query<{ id: string; parent: string | null; steward: string | null; workspaces: string[] | null; ownerless: number }>(
-    `select s.id, s.parent, s.steward,
+  const rows = await db.query<{ id: string; name: string; parent: string | null; steward: string | null; workspaces: string[] | null; ownerless: number }>(
+    `select s.id, s.name, s.parent, s.steward,
             (select array_agg(w.slug order by w.slug) from workspaces w where w.org_id = s.org_id and w.scope = s.id and w.disabled_at is null) as workspaces,
             (select count(*)::int from items i where i.org_id = s.org_id and ${SCOPE} = s.id and i.class in ('not-started', 'in-progress') and i.owner_id is null and ${inService('i.workspace_id')}) as ownerless
        from scopes s where s.org_id = $1
@@ -72,7 +72,7 @@ async function lostStewards(db: Db, orgId: string): Promise<LostSteward[]> {
     [orgId],
   );
   const out: LostSteward[] = [];
-  for (const r of rows) if (!(await stewardOf(db, orgId, r.id))) out.push({ scope: r.id, parent: r.parent, steward: r.steward, ownerless: Number(r.ownerless), workspaces: r.workspaces ?? [] });
+  for (const r of rows) if (!(await stewardOf(db, orgId, r.id))) out.push({ scope: r.id, name: r.name, parent: r.parent, steward: r.steward, ownerless: Number(r.ownerless), workspaces: r.workspaces ?? [] });
   return out;
 }
 
