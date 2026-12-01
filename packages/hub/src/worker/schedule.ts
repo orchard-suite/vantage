@@ -3,7 +3,8 @@
  * workspace reviews, and pool connectors are due and enqueues them, with the
  * daily due pass that tells people about their items (VAN-6001), the
  * nightly net of the detectors (VAN-3032), and
- * the net under the broker's outbox every few minutes (VAN-6002); the
+ * the net under the broker's outbox every few minutes (VAN-6002), and the
+ * nightly pass over the search index (VAN-3084); the
  * shared runner pool, outside the hub, runs the connectors. The job
  * table's schedule key makes the second worker's enqueue a no-op, so one
  * due minute is one job however many pods are running.
@@ -64,6 +65,12 @@ export async function scheduleDue(ctx: AppContext, at: Date): Promise<ScheduleOu
       else duplicates++;
     }
     log.info('schedule.reviews', { workspaces: workspaces.length, enqueued: reviews });
+  }
+  // The nightly net under the search index (VAN-3084), once a day per organization.
+  if (ctx.config.INDEX_TARGET && cronMatches(parseCron(ctx.config.INDEX_RECONCILE_CRON), at)) {
+    for (const o of await ctx.db.query<{ id: string }>('select id from orgs')) {
+      if (await enqueue(ctx.db, { orgId: o.id, kind: 'index-reconcile', payload: {}, scheduleKey: `index-reconcile:${o.id}:${dayOf(at)}` })) notices++;
+    }
   }
   if (cronMatches(parseCron(ctx.config.DUE_NOTICE_CRON), at)) {
     const day = dayOf(at);

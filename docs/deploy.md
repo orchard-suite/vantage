@@ -58,6 +58,7 @@ malformed value stops the process with the variable named.
 | `BROKER`, `BROKER_CONFIG` | The estate's broker, `azure-service-bus` or `http`, and its settings as JSON; every item, delegation, and status edition event goes onto it (see Events on the broker). Unset, nothing is kept for one |
 | `CATALOG_PUSH` | Where the hub pushes its inventory and its approvals, as JSON (see The catalog's inventory). Unset, it pushes nothing |
 | `INDEX_TARGET`, `INDEX_TARGET_CONFIG` | The enterprise search index the hub keeps equal to what people may open (VAN-3084), by its index target's id, and its settings as JSON (see The search index). Every save queues a push to it. Unset, nothing is queued |
+| `INDEX_RECONCILE_CRON` | Five-field cron for the nightly pass over the search index, on the wall clock in `TIME_ZONE`; default `30 2 * * *`. Runs only while `INDEX_TARGET` is set (see The search index) |
 | `CATALOG_ASK` | Where the hub reads the approvals that wait on a person in other systems, and decides them, as JSON (see Approvals from other systems). Unset, the Inbox shows only the hub's own |
 | `AI_BASE_URL` | The model API the organization pays for, ending in its version (`https://gateway.example/v1`). Set, authors may revise a document from its open comments and draw a new diagram from a description on the New page; unset, both are off. Claude models are called on `/messages`, the rest on `/responses`, and `/models` lists the models offered |
 | `AI_API_KEY`, `AI_MODEL` | Required with `AI_BASE_URL`: the organization's one key, and the model a revision or a generation uses unless the author picks another |
@@ -665,6 +666,13 @@ identity-provider group the hub matches a team workspace's audience to is
 granted by the value of its groups claim, so that claim must carry group
 object ids. Set the variables on the worker.
 
+Each night (`INDEX_RECONCILE_CRON`) the worker compares both sides: what
+Vantage says the index should hold, the hub's record of what it pushed,
+and which of those the index says it holds. It queues a push for each
+item that is missing, gone, or lost, sends every members group whole
+again, and pushes a workspace whose access list changed. The metrics
+under Telemetry watch it.
+
 ## Approvals from other systems
 
 With `CATALOG_ASK` set, the Inbox and My work show what waits on the
@@ -726,6 +734,15 @@ Every request is a span named by its route pattern. The metrics are
 `http.response.status_code`), `vantage.build_info` (1, with `version`),
 `vantage.jobs` (by `task` and `outcome`), `vantage.job.duration` (by
 `task`), and `vantage.jobs.due` (queued jobs whose time has passed).
+
+While `INDEX_TARGET` is set, the search index adds `vantage.index.lag`
+(seconds since the oldest change the index has not taken),
+`vantage.index.waiting` (changes waiting for another try after a refused
+push), `vantage.index.pushes` (by `outcome`: put, removed, failed), and
+`vantage.index.items` (the last nightly count, by `collection` and
+`side`: vantage, ledger, held). Alert on each: the lag past five minutes,
+changes waiting for half an hour, and counts that differ across two
+nightly checks.
 
 ## Scaling notes
 

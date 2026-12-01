@@ -590,6 +590,16 @@ export interface IndexTarget {
   on the next push. Each connection has at most 25 calls in flight, and a
   429 or 503 waits as told and tries again. A members group is an
   external group in each connection, named `ws<workspace id>`.
+- **The nightly pass** (`INDEX_RECONCILE_CRON`, the `index-reconcile`
+  job) works out every id the index should hold, compares it with the
+  ledger, and asks the index which of the ledger's ids it holds
+  (`held`). Each thing missing, gone, or lost gets a feed row. Every
+  members group is sent whole again, and a changed access list pushes
+  its workspace again. Each collection's three counts (vantage, ledger,
+  held) are kept in `index_parity`.
+- **Watched.** `vantage.index.lag`, `vantage.index.waiting`,
+  `vantage.index.pushes`, and `vantage.index.items`, while an index is
+  kept.
 
 ## The hub (package hub)
 

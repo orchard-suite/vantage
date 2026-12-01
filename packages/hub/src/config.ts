@@ -111,6 +111,8 @@ export const ConfigSchema = z
     REVIEW_CRON: z.string().min(9).default('0 3 * * *'),
     /** Five-field cron for the daily pass that tells people what became due soon or overdue (VAN-6001), read on the wall clock in TIME_ZONE. */
     DUE_NOTICE_CRON: z.string().min(9).default('0 7 * * *'),
+    /** Five-field cron for the nightly pass that compares the search index with Vantage and mends it (VAN-3084), read on the wall clock in TIME_ZONE. Runs only while INDEX_TARGET is set. */
+    INDEX_RECONCILE_CRON: z.string().min(9).default('30 2 * * *'),
     /** Jobs one worker runs at once. Rendering runs on the render threads, so this can exceed them. */
     WORKER_CONCURRENCY: int(1, 4),
     /** Seconds a running job's lease lasts; the worker renews it, and another worker takes back a job whose lease lapsed. */
@@ -210,6 +212,7 @@ export const ConfigSchema = z
     }
     if (zoneProblem(c.TIME_ZONE)) ctx.addIssue({ code: 'custom', path: ['TIME_ZONE'], message: `TIME_ZONE: ${zoneProblem(c.TIME_ZONE)}` });
     if (cronProblem(c.REVIEW_CRON)) ctx.addIssue({ code: 'custom', path: ['REVIEW_CRON'], message: `REVIEW_CRON: ${cronProblem(c.REVIEW_CRON)}` });
+    if (cronProblem(c.INDEX_RECONCILE_CRON)) ctx.addIssue({ code: 'custom', path: ['INDEX_RECONCILE_CRON'], message: `INDEX_RECONCILE_CRON: ${cronProblem(c.INDEX_RECONCILE_CRON)}` });
     if (cronProblem(c.DUE_NOTICE_CRON)) ctx.addIssue({ code: 'custom', path: ['DUE_NOTICE_CRON'], message: `DUE_NOTICE_CRON: ${cronProblem(c.DUE_NOTICE_CRON)}` });
     if (c.BLOB_DRIVER === 'azure' && !c.AZURE_BLOB_URL) {
       ctx.addIssue({ code: 'custom', path: ['AZURE_BLOB_URL'], message: 'AZURE_BLOB_URL is required when BLOB_DRIVER=azure' });

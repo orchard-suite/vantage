@@ -49,6 +49,8 @@ export interface HubMetrics {
   /** One per agent tool call, by `tool`, `outcome` (ok, error), and `listed` (core, on_demand). */
   readonly agentCalls: Counter;
   /** Characters agent tool calls took and answered, by `tool` and `direction` (in, out, binary_out). The cost an agent pays to work here. */
+  /** Things the search index took or refused, by outcome (VAN-3084). */
+  readonly indexPushes: Counter;
   readonly agentChars: Counter;
 }
 
@@ -83,6 +85,7 @@ export function createHubMetrics(meter: Meter = hubMeter()): HubMetrics {
     mentions: meter.createCounter('vantage.mentions', { description: 'People a comment newly mentioned and told, by surface.' }),
     reactions: meter.createCounter('vantage.reactions', { description: 'Reactions put on or taken off boxes, by kind and change.' }),
     agentCalls: meter.createCounter('vantage.agent.calls', { description: 'Agent tool calls, by tool, outcome, and whether the tool is in the core list.' }),
+    indexPushes: meter.createCounter('vantage.index.pushes', { description: 'Things the search index took or refused, by outcome: put, removed, failed (VAN-3084).' }),
     agentChars: meter.createCounter('vantage.agent.chars', { unit: '{character}', description: 'Characters agent tool calls took and answered, by tool and direction.' }),
   };
 }
@@ -115,6 +118,26 @@ export function observeProcess(meter: Meter = hubMeter()): void {
     r.observe(max, loop.count > 0 ? loop.max / 1e9 : 0);
     loop.reset();
   }, [p99, max]);
+}
+
+/**
+ * Reports how far behind the search index is (the age of the oldest change
+ * it has not taken), how many changes wait after a failed push, and the
+ * last nightly count of items on each side, read at each export (VAN-3084).
+ */
+export function observeIndex(db: Db, meter: Meter = hubMeter()): void {
+  meter.createObservableGauge('vantage.index.lag', { unit: 's', description: 'Age of the oldest change the search index has not taken.' }).addCallback(async (r) => {
+    const rows = await db.query<{ s: number | null }>('select extract(epoch from now() - min(created_at))::float8 as s from index_feed').catch(() => undefined);
+    if (rows) r.observe(Math.max(0, Number(rows[0]?.s ?? 0)));
+  });
+  meter.createObservableGauge('vantage.index.waiting', { description: 'Changes waiting for another try after the search index refused them.' }).addCallback(async (r) => {
+    const rows = await db.query<{ n: string }>('select count(*)::text as n from index_feed where attempts > 0').catch(() => undefined);
+    if (rows) r.observe(Number(rows[0]?.n ?? '0'));
+  });
+  meter.createObservableGauge('vantage.index.items', { description: 'Items at the last nightly check, by collection and side: vantage (what should be indexed), ledger (what the hub pushed), held (what the index holds).' }).addCallback(async (r) => {
+    const rows = await db.query<{ collection: string; vantage: number; ledger: number; held: number }>('select collection, sum(vantage)::int as vantage, sum(ledger)::int as ledger, sum(held)::int as held from index_parity group by collection').catch(() => undefined);
+    for (const p of rows ?? []) for (const side of ['vantage', 'ledger', 'held'] as const) r.observe(p[side], { collection: p.collection, side });
+  });
 }
 
 /** Reports the jobs that are due and not yet claimed, read at each export. */
