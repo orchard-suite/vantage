@@ -6,7 +6,7 @@ import { findItem } from '../tracking/access.ts';
 import { parseCloudEvent } from './envelope.ts';
 
 const ASKS = `title: Shop requests
-kind: { prefix: ASK, name: Shop requests, base: request }
+kind: { prefix: ASK, name: Shop requests, base: request, labels: [{ name: offering, type: text }, { name: way, type: choice, choices: [ask_us, talk_to_us] }] }
 views: []
 `;
 const WORK = `title: Shop work
@@ -40,6 +40,18 @@ describe('the event door', () => {
     const again = await send(forms, event());
     expect(again.status).toBe(200);
     expect(again.body).toMatchObject({ status: 'repeat', key: 'ASK-1' });
+    expect(await filed()).toBe(1);
+  });
+
+  test('a request carries the labels its kind declares, and a label the kind lacks files nothing', async () => {
+    const { t, admin, forms, send, event, filed } = await seeded();
+    const labelled = await send(forms, event({}, { labels: { offering: 'refunds', way: 'ask_us' } }));
+    expect(labelled.status).toBe(201);
+    const f = await findItem(t.ctx, admin.principal, labelled.body['key'] as string);
+    expect(f.item.labels).toMatchObject({ offering: 'refunds', way: 'ask_us' });
+    const stray = await send(forms, event({ id: 'evt-2' }, { labels: { colour: 'red' } }));
+    expect(stray.status).toBe(400);
+    expect(stray.body['error']).toContain('has no label colour');
     expect(await filed()).toBe(1);
   });
 
