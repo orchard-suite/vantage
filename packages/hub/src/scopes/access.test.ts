@@ -20,10 +20,11 @@ const PLAIN: readonly Scope[] = [
   scope('program:tills', 'program', { parent: 'checkout', steward: 'ledger' }),
   scope('program:tills-app', 'program', { parent: 'program:tills' }),
   scope('till-testers', 'team', { groups: ['till-testers'], serves: ['program:tills-app'] }),
+  scope('till-builders', 'team', { parent: 'program:tills', groups: ['till-builders'] }),
 ];
 
 describe('the audience rule', () => {
-  const access = { viewers: ['department'] };
+  const access = { viewers: ['department'], programs: ['program'] };
   const groups = (w: ReturnType<typeof audienceOf>): string[] => w.map((x) => `${x.role} ${x.subject.kind === 'team' ? x.subject.group : 'org'} (${x.via})`);
 
   test("the owner's teams author; the nearest department's subtree and the program's people read; the strongest role wins", () => {
@@ -31,8 +32,15 @@ describe('the audience rule', () => {
       'author checkout-people (owner checkout)',
       'viewer fraud-people (department payments)',
       'viewer ledger-people (department payments)',
+      'viewer till-builders (program program:tills)',
       'viewer till-testers (program program:tills)',
     ]);
+  });
+
+  test("a program's own team reads through the program alone, never as the owner's or the department's", () => {
+    expect(groups(audienceOf(PLAIN, { scope: 'checkout', program: null, level: 'internal' }, access))).not.toContain('author till-builders (owner checkout)');
+    expect(groups(audienceOf(PLAIN, { scope: 'payments', program: null, level: 'internal' }, access)).some((g) => g.includes('till-builders'))).toBe(false);
+    expect(groups(audienceOf(PLAIN, { scope: 'checkout', program: null, level: 'internal' }, { viewers: ['department'] }))).toContain('author till-builders (owner checkout)');
   });
 
   test("a department owner authors through its own teams and stops at a department below it", () => {
@@ -49,7 +57,7 @@ describe('the audience rule', () => {
   });
 
   test('with no viewer kinds only the owner and the program read', () => {
-    expect(groups(audienceOf(PLAIN, { scope: 'checkout', program: null, level: 'internal' }, { viewers: [] }))).toEqual(['author checkout-people (owner checkout)']);
+    expect(groups(audienceOf(PLAIN, { scope: 'checkout', program: null, level: 'internal' }, { viewers: [], programs: ['program'] }))).toEqual(['author checkout-people (owner checkout)']);
   });
 });
 
@@ -74,6 +82,7 @@ describe('the catalog names each team\'s group and the programs it serves', () =
 const TREE = `source: hub
 access:
   viewers: [department]
+  programs: [program]
 scopes:
   - id: acme
     name: Acme
@@ -183,7 +192,7 @@ describe('the hub keeps grants from the tree', () => {
   });
 
   test('turning access off takes back every tree grant and keeps the hand-set ones', async () => {
-    const text = (await admin.call('vantage_read', { addresses: ['scopes'] })).replace(/^=== .*\n/, '').replace('access:\n  viewers:\n    - department\n', '');
+    const text = (await admin.call('vantage_read', { addresses: ['scopes'] })).replace(/^=== .*\n/, '').replace(/access:\n(  .*\n)+?(?=scopes:)/, '');
     expect(await admin.call('vantage_write', { writes: [{ address: 'scopes', text }] })).toContain('access from the tree is off');
     expect(await owner.call('vantage_outline', { address: 'vault' })).toContain('audience: author user bob@example.com (set by hand)');
   });

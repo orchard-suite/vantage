@@ -44,6 +44,7 @@ export const ProfileFieldsSchema = z
 export const AccessSettingSchema = z
   .object({
     viewers: z.array(z.string().min(1)).default([]).describe("Kinds above a workspace's owner whose whole subtree reads it, such as [department]"),
+    programs: z.array(z.string().min(1)).default([]).describe('Kinds that are programs, such as [program]: their people read a workspace only through the program it serves, never as its owner or its department'),
   })
   .strict();
 

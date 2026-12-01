@@ -31,11 +31,14 @@ export interface Placed {
 const RANK: Record<Role, number> = { viewer: 1, author: 2 };
 
 /** The grants a workspace's place in the tree gives it. */
-export function audienceOf(tree: readonly Scope[], ws: Placed, access: AccessSetting): Wanted[] {
+export function audienceOf(tree: readonly Scope[], ws: Placed, access: Pick<AccessSetting, 'viewers'> & Partial<Pick<AccessSetting, 'programs'>>): Wanted[] {
   const byId = new Map(tree.map((s) => [s.id, s]));
   const children = new Map<string, Scope[]>();
   for (const s of tree) if (s.parent !== undefined) children.set(s.parent, [...(children.get(s.parent) ?? []), s]);
   const viewerKinds = new Set(access.viewers);
+  // A program's people reach a workspace through the program it serves, never by sitting below its owner.
+  const programKinds = new Set(access.programs ?? []);
+  const inProgram = (s: Scope): boolean => programKinds.has(s.kind);
   // Every scope from `id` down, stopping before a scope `stop` refuses; each scope once, so a loop ends.
   const below = (id: string, stop: (s: Scope) => boolean = () => false): Scope[] => {
     const out: Scope[] = [];
@@ -63,11 +66,11 @@ export function audienceOf(tree: readonly Scope[], ws: Placed, access: AccessSet
   };
   const groupsOf = (scopes: readonly Scope[]): string[] => scopes.flatMap((s) => s.groups ?? []);
   if (ws.scope !== null && byId.has(ws.scope)) {
-    add('author', groupsOf(below(ws.scope, (s) => viewerKinds.has(s.kind))), `owner ${ws.scope}`);
+    add('author', groupsOf(below(ws.scope, (s) => viewerKinds.has(s.kind) || inProgram(s))), `owner ${ws.scope}`);
     if (ws.level !== 'restricted') {
       for (const kind of access.viewers) {
         const at = above(ws.scope).find((s) => s.kind === kind);
-        if (at) add('viewer', groupsOf(below(at.id)), `${kind} ${at.id}`);
+        if (at) add('viewer', groupsOf(below(at.id, inProgram)), `${kind} ${at.id}`);
       }
     }
   }
