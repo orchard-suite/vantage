@@ -141,7 +141,8 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);
     const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
     const csrf = c.get('csrf');
-    const body = mineBody(await mine(ctx, p), await personNotifications(ctx, p.userId, 20));
+    const names = new Map(workspaces.map((w) => [w.slug, spaceName(w, p.userId)]));
+    const body = mineBody(await mine(ctx, p), await personNotifications(ctx, p.userId, 20), Date.now(), (slug) => names.get(slug) ?? slug);
     return c.html(appPage({ title: 'My work', nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'work' }, agents, body }, RULE_SCRIPT + INBOX_SCRIPT + WORK_SCRIPT + COMMENT_SCRIPT + APPROVAL_SCRIPT));
   });
 

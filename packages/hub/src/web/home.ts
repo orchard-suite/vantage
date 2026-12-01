@@ -145,7 +145,8 @@ export function homeHtml(m: HomeModel): string {
     body = mentionsSection(m.mentions ?? [], now);
     title = 'Mentions';
   } else if (m.place.kind === 'home' && m.inbox && !(inboxEmpty(m.inbox, now) && !all.length)) {
-    body = inboxBody(m.inbox, now);
+    const names = new Map(m.workspaces.map((w) => [w.slug, spaceName(w, m.user.id)]));
+    body = inboxBody(m.inbox, now, (slug) => names.get(slug) ?? slug);
     title = 'Inbox';
   } else if (!all.length) {
     body = `${firstRun(m, own)}${own ? examples(own) : ''}`;

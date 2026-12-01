@@ -15,10 +15,10 @@ export const SPACE_CSS = `
 .sp-links{display:inline-flex;flex-wrap:wrap;gap:4px 14px;margin-left:8px;font:var(--w-medium) var(--fs-s) var(--font);letter-spacing:0}
 .sp-links a{display:inline-flex;align-items:center;min-height:24px;color:var(--accent-ink);text-decoration:none}
 .sp-links span{display:inline-flex;align-items:center;min-height:24px;color:var(--muted)}
-.sp-bar{display:flex;gap:2px;height:4px;max-width:420px;border-radius:var(--r-pill);overflow:hidden;background:var(--line)}
+.sp-bar{display:flex;gap:2px;height:4px;max-width:420px;border-radius:var(--r-pill);overflow:hidden}
 .sp-bar i{display:block}
 .sp-bar i:first-child{background:var(--path-emerald)}
-.sp-bar i+i{background:var(--line2)}
+.sp-bar i+i{background:color-mix(in srgb,var(--muted) 30%,transparent)}
 .sp-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,300px);gap:40px;align-items:start}
 .sp-main{display:flex;flex-direction:column;gap:22px;min-width:0}
 .sp-group{display:flex;flex-direction:column;scroll-margin-top:64px}

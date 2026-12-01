@@ -83,6 +83,9 @@ function whenSection(o: Outlook, keys: KeyLinks, r: Related): string {
   return `<section class="rl-sec item-when" aria-labelledby="w-when"><h2 id="w-when">When it should be done</h2><div class="tiles">${o.p50 === o.p85 ? `<div><small>Almost surely by</small><strong>${escapeHtml(dayText(o.p50))}</strong></div>` : `<div><small>Likely by</small><strong>${escapeHtml(dayText(o.p50))}</strong></div><div><small>Almost surely by</small><strong>${escapeHtml(dayText(o.p85))}</strong></div>`}</div><p>${basis}${after}</p></section>`;
 }
 
+/** A scope as a person says it: "program:shop" is "shop, a program". */
+const scopeWords = (scope: string): string => scope.replace(/^([a-z-]+):(.+)$/, (_, kind: string, name: string) => `${name}, a ${kind}`);
+
 /** What else the owner is to the item, as tags beside their name, so the rail names them once. */
 function ownerAlso(c: Card): string {
   const also = [...(c.holders.length === 1 && c.holders[0] === c.owner ? ['Holder'] : []), ...(c.asker && c.asker === c.owner ? ['Asker'] : [])];
@@ -128,7 +131,7 @@ export function itemBody(ws: AccessibleWorkspace | undefined, wsName: string, m:
     ...(c.forecast && !c.outlook ? [row('Forecast', keyedHtml(c.forecast, m.keys))] : []),
     ...(c.asker && c.asker !== c.owner ? [row('Asked by', people([c.asker]))] : []),
     ...(c.watchers.length ? [row('Watched by', people(c.watchers))] : []),
-    ...(c.scope ? [row('Scope', escapeHtml(c.scope))] : []),
+    ...(c.scope ? [row('Scope', escapeHtml(scopeWords(c.scope)))] : []),
     ...(c.unreadable ? [row('Cannot read', escapeHtml(c.unreadable.join('; ')))] : []),
     ...(c.ref ? [row("Owner's key", `<code>${escapeHtml(c.ref)}</code>`)] : []),
     ...(c.revision ? [row('Revision', `<code>${escapeHtml(c.revision)}</code>`)] : []),

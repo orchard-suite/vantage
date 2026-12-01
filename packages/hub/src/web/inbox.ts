@@ -15,7 +15,7 @@ import type { WaitingRecord } from '../decisions/rule.ts';
 import { conflictAsk, type WaitingConflict } from '../conflicts/waiting.ts';
 import { changesOf } from '../decisions/rule.ts';
 import { rowRuling } from './decisions-page.ts';
-import { calendarDay, clockOf } from '../day.ts';
+import { calendarDay, clockOf, dayOf } from '../day.ts';
 import { escapeHtml } from './html.ts';
 import { ico } from './icons.ts';
 import { plural, when } from './library.ts';
@@ -62,10 +62,14 @@ function line(l: Line): string {
 
 const time = (iso: string, label: string): string => `<time datetime="${escapeHtml(iso)}">${escapeHtml(label)}</time>`;
 
-export function recordLine(r: WaitingRecord): Line {
+/** A space's name for its slug, as the sidebar shows it; a slug it does not know reads as itself. */
+export type SpaceNames = (slug: string) => string;
+const asIs: SpaceNames = (slug) => slug;
+
+export function recordLine(r: WaitingRecord, names: SpaceNames = asIs): Line {
   const changes = changesOf(r);
   // What accepting it means leads the row; the record's name follows it.
-  return { href: r.url, pane: true, mark: seal('proposed'), key: r.ref, title: r.lead || r.title, ...(r.lead ? { lead: r.title } : {}), why: [r.workspace, ...(changes ? [changes] : []), 'you decide it'].join(' · '), side: time(r.updated, calendarDay(r.updated)), after: rowRuling(r.ref) };
+  return { href: r.url, pane: true, mark: seal('proposed'), key: r.ref, title: r.lead || r.title, ...(r.lead ? { lead: r.title } : {}), why: [names(r.workspace), ...(changes ? [changes] : []), 'you decide it'].join(' · '), side: time(r.updated, calendarDay(r.updated)), after: rowRuling(r.ref) };
 }
 
 /** A conflict between records that waits on the reader to settle it (VAN-3072); it opens its compare view. */
@@ -107,12 +111,12 @@ export function inboxEmpty(m: InboxModel, now = Date.now()): boolean {
   return !m.mine.waiting.total && !m.mine.waiting.records.total && !m.mine.waiting.conflicts.total && !m.mine.elsewhere?.total && !m.mine.elsewhere?.error && !m.mine.running.total && !m.mentions.some((x) => recent(x.createdAt)) && !m.told.some((x) => recent(x.created_at));
 }
 
-export function inboxBody(m: InboxModel, now = Date.now()): string {
+export function inboxBody(m: InboxModel, now = Date.now(), names: SpaceNames = asIs): string {
   const w = m.mine.waiting;
   const away = elsewhereLines(m.mine.elsewhere, now);
-  const waits = [...w.conflicts.rows.map(conflictLine), ...w.records.rows.map(recordLine), ...away.lines, ...w.rows.map((r) => itemLine(r, `${r.workspace} · waits for you to ${(w.why[r.key] ?? ['look']).join(' or ')}`))];
+  const waits = [...w.conflicts.rows.map(conflictLine), ...w.records.rows.map((r) => recordLine(r, names)), ...away.lines, ...w.rows.map((r) => itemLine(r, `${names(r.workspace)} · waits for you to ${(w.why[r.key] ?? ['look']).join(' or ')}`))];
   const waitMore = w.total + w.records.total - w.records.rows.length + w.conflicts.total - w.conflicts.rows.length - w.rows.length + away.more;
-  const running = m.mine.running.rows.map((r): Line => ({ ...itemLine(r, `${r.workspace} · ${r.run ? `${r.run.split(' for ')[0]} is working on it` : 'an agent is working on it'}`), side: `${agentFace(r.run ?? 'An agent', true)}${time(r.updated, calendarDay(r.updated))}` }));
+  const running = m.mine.running.rows.map((r): Line => ({ ...itemLine(r, `${names(r.workspace)} · ${r.run ? `${r.run.split(' for ')[0]} is working on it` : 'an agent is working on it'}`), side: `${agentFace(r.run ?? 'An agent', true)}${time(r.updated, calendarDay(r.updated))}` }));
   const recent = (d: Date): boolean => now - d.getTime() < RECENT_MS;
   const mentions = m.mentions.filter((x) => !x.resolved && recent(x.createdAt)).map((x): Line => ({ href: x.link, pane: false, mark: `<span class="ib-ico">${ico('at', 14)}</span>`, title: x.text, why: `${x.authorLabel ?? 'Someone'} in ${x.documentName}`, side: time(x.createdAt.toISOString(), when(x.createdAt, now)) }));
   // Each notice leads with its outcome; who said what and the key it is about sit under it, and notices about one thing fold into its newest.
@@ -130,7 +134,7 @@ export function inboxBody(m: InboxModel, now = Date.now()): string {
     mark: `<span class="ib-ico">${ico('chat', 14)}</span>`,
     title: n.outcome,
     why: `${n.key ? `${n.said ? `${n.said} ` : ''}${n.key}` : n.said || spoken(forWhom(x.body.split('\n')[0] ?? ''))}${count > 1 ? ` · ${count} notices` : ''}`,
-    side: `<time datetime="${x.created_at.toISOString()}" title="${escapeHtml(clockOf(x.created_at))}">${escapeHtml(when(x.created_at, now))}</time>`,
+    side: `<time datetime="${x.created_at.toISOString()}" title="${escapeHtml(clockOf(x.created_at))}">${escapeHtml(calendarDay(dayOf(x.created_at)))}</time>`,
   }));
   const count = waits.length + waitMore;
   const head = `<header class="ib-head"><h1>Inbox</h1><p>${count ? `${plural(count, 'thing')} ${count === 1 ? 'waits' : 'wait'} on you` : 'Nothing waits on you'}${running.length ? ` · ${plural(running.length, 'agent')} at work` : ''}</p></header>`;

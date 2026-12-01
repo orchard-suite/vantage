@@ -3,6 +3,7 @@ export const DECISIONS_CSS = `
 .reg-bar{display:flex;flex-direction:column;gap:10px;margin-bottom:14px}
 .reg-filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .reg-filters .chip{text-decoration:none}
+.reg-label{min-width:64px;font-size:var(--fs-s);color:var(--muted)}
 .reg-filters .chip .n{font:510 var(--fs-xs) var(--mono);color:var(--muted)}
 .reg-filters .sep{width:1px;height:20px;background:var(--line);margin:0 4px}
 .reg-search{display:flex;gap:8px;align-items:center;max-width:420px}

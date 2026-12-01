@@ -75,7 +75,8 @@ describe('home page', () => {
     expect(html).toContain('id="side"');
     expect(html).toContain('data-nav="open" aria-controls="side" aria-expanded="false"');
     expect(html).toContain('aria-label="Close the menu"');
-    expect(html).toContain('<button type="button" data-nav="open" aria-controls="side" aria-label="Spaces">');
+    expect(html).toContain('<button type="button" data-nav="open" aria-controls="side"><svg');
+    expect(html).toContain('<span>Spaces</span></button>');
     expect(html).toContain('class="tab-find" type="button" data-cmdk aria-label="Search"');
     expect(html).not.toContain('<span class="label">New diagram</span>');
     expect(await (await t.app.request('/?show=all', { headers: me.headers })).text()).toContain('<span class="label">New diagram</span>');

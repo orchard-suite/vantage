@@ -11,8 +11,8 @@ export const SHELL_PHONE_CSS = `
 .menu-btn,.bar-jump{display:none!important}
 .tabbar{display:flex;gap:10px;position:fixed;z-index:25;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom))}
 .tabbar nav{flex:1;display:flex;align-items:center;justify-content:space-around;height:56px;padding:0 6px;border-radius:var(--r-pill);background:var(--raise);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);box-shadow:var(--shadow2)}
-.tabbar nav>a,.tabbar nav>button{display:grid;place-items:center;width:52px;height:44px;padding:0;border:0;border-radius:var(--r-pill);background:none;color:var(--muted);cursor:pointer;-webkit-tap-highlight-color:transparent}
-.tabbar nav>a[aria-current],.tabbar nav>button.on{background:var(--press);color:var(--ink)}
+.tabbar nav>a,.tabbar nav>button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:60px;height:48px;padding:0 6px;border:0;border-radius:var(--r-l);background:none;color:var(--muted);font:var(--w-medium) var(--fs-s)/1 var(--font);text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tabbar nav>a[aria-current],.tabbar nav>button.on{background:color-mix(in srgb,var(--accent) 22%,var(--raise));color:var(--accent-ink)}
 .tab-find{flex:none;display:grid;place-items:center;width:56px;height:56px;padding:0;border:0;border-radius:50%;background:var(--raise);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);box-shadow:var(--shadow2);color:var(--ink);cursor:pointer}
 body:has(.tabbar){overflow:hidden}
 .app{height:100dvh}

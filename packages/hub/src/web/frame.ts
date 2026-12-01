@@ -186,7 +186,7 @@ function crumbsHtml(o: FrameOptions): string {
 /** The phone's tab bar: the Inbox, My work, the spaces drawer, and search on its own round button. */
 function tabBar(o: FrameOptions): string {
   const k = o.place.kind;
-  return `<div class="tabbar"><nav aria-label="Places"><a href="/"${cur(k === 'home')} aria-label="Inbox">${ico('inbox', 20)}</a><a href="/work"${cur(k === 'work')} aria-label="My work">${ico('check', 20)}</a><button type="button" data-nav="open" aria-controls="side" aria-label="Spaces"${k === 'workspace' ? ' class="on"' : ''}>${ico('grid', 20)}</button><a href="/?show=mentions"${cur(k === 'mentions')} aria-label="Mentions">${ico('at', 20)}</a></nav><button class="tab-find" type="button" data-cmdk aria-label="Search">${ico('search', 20)}</button></div>`;
+  return `<div class="tabbar"><nav aria-label="Places"><a href="/"${cur(k === 'home')}>${ico('inbox', 18)}<span>Inbox</span></a><a href="/work"${cur(k === 'work')}>${ico('check', 18)}<span>My work</span></a><button type="button" data-nav="open" aria-controls="side"${k === 'workspace' ? ' class="on"' : ''}>${ico('grid', 18)}<span>Spaces</span></button><a href="/?show=mentions"${cur(k === 'mentions')}>${ico('at', 18)}<span>Mentions</span></a></nav><button class="tab-find" type="button" data-cmdk aria-label="Search">${ico('search', 20)}</button></div>`;
 }
 
 export function appPage(o: FrameOptions, script = ''): string {
