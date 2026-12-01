@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.65.0](https://github.com/orchard-suite/vantage/compare/v4.64.0...v4.65.0) (2026-12-01)
+
+### Features
+
+* **vantage:** add an org reader role ([5282795](https://github.com/orchard-suite/vantage/commit/5282795d7a2b867782f5aea0011bc6d28e9309d3))
+
 ## [4.64.0](https://github.com/orchard-suite/vantage/compare/v4.63.2...v4.64.0) (2026-12-01)
 
 ### Features
