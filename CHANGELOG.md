@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.77.0](https://github.com/orchard-suite/vantage/compare/v4.76.2...v4.77.0) (2026-12-01)
+
+### Features
+
+* **vantage:** email only what waits on a person ([2fb2b16](https://github.com/orchard-suite/vantage/commit/2fb2b16fe4e5e6a036261946251704d08db908c6))
+
 ## [4.76.2](https://github.com/orchard-suite/vantage/compare/v4.76.1...v4.76.2) (2026-12-01)
 
 ### Bug Fixes
