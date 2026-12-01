@@ -594,8 +594,8 @@ diagrams, points an embed at a storage account static site or at the hub.
   never reaches past viewer where only the role lets them in.
 - The hub's pages share one shell (VAN-5010): a sidebar with search on
   Cmd K, the Inbox, My work, Mentions, All documents, Starred, Shared with
-  you, Admin for admins, and the spaces, the open one as a tree of its
-  parts; a breadcrumb bar; the page in an inset panel. On a phone a
+  you, Admin for admins, Favorites, and the spaces, the open one as a
+  tree of its parts; a breadcrumb bar; the page in an inset panel. On a phone a
   floating tab bar carries the Inbox, My work, the spaces, Mentions, and
   search. Home is the Inbox: what waits on the person, their agents at
   work, and the mentions and notices of the last week, as one list; a
@@ -607,6 +607,14 @@ diagrams, points an embed at a storage account static site or at the hub.
   leads with its decision, with a rail of its properties and what it
   builds on, the work it drives, and what cites it; an item's page has
   the same shape, its moves and forecast in the rail.
+- Favorites (VAN-5012) sit above the spaces: a person's own, starred in
+  the sidebar and ordered by dragging or Alt with an arrow, and the
+  workspaces the organization pins for everyone, each at its position (0
+  is first). A favorite stays in the spaces list too. A person cannot
+  remove a pin, and hides one only when the organization's `hideable` is
+  on. An admin keeps the pins on the admin console, at `/api/v1/favorites`,
+  and at the text address `favorites`; a person's own are at
+  `/api/v1/me/favorites` and the same address.
 - A person's library (sidebar, All documents, Shared with you, search, the API's
   and MCP's workspace lists) holds the workspaces they own or were shared,
   the same for an org admin as for anyone. An admin reaches every other

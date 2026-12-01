@@ -14,10 +14,20 @@ export const APP_CSS = `
 .jump span{flex:1}
 .jump kbd{border-bottom-width:1px}
 .side .nav{display:flex;flex-direction:column;gap:1px}
-.side .nav>a{display:flex;align-items:center;gap:9px;height:30px;padding:0 8px;border-radius:var(--r-m);color:var(--ink2);font:var(--w-medium) var(--fs-m) var(--font);text-decoration:none;transition:background-color var(--d-1) var(--ease),color var(--d-1) var(--ease)}
-.side .nav>a>svg{flex:none;color:var(--muted)}
-.side .nav>a:hover{background:var(--hover);color:var(--ink)}
-.side .nav>a[aria-current=page]{background:var(--press);color:var(--ink)}
+.side .nav>a,.side .side-row>a{display:flex;align-items:center;gap:9px;height:30px;padding:0 8px;border-radius:var(--r-m);color:var(--ink2);font:var(--w-medium) var(--fs-m) var(--font);text-decoration:none;transition:background-color var(--d-1) var(--ease),color var(--d-1) var(--ease)}
+.side .nav>a>svg,.side .side-row>a>svg{flex:none;color:var(--muted)}
+.side .nav>a:hover,.side .side-row>a:hover{background:var(--hover);color:var(--ink)}
+.side .nav>a[aria-current=page],.side .side-row>a[aria-current=page]{background:var(--press);color:var(--ink)}
+.side-row{position:relative}
+.side .side-row>a{padding-right:32px}
+.sp-act{position:absolute;right:4px;top:4px;width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:var(--r-s);background:none;color:var(--faint)}
+.sp-star{opacity:0;cursor:pointer}
+.side-row:hover>.sp-star,.sp-star:focus-visible,.sp-star[aria-pressed=true]{opacity:1}
+.sp-star:hover{background:var(--hover);color:var(--ink)}
+.sp-star[aria-pressed=true]{color:var(--ink2)}
+.sp-star[aria-pressed=true] svg{fill:currentColor}
+.side-row.dragging{opacity:.5}
+.side-hint{margin:0;padding:2px 8px 4px;color:var(--faint);font:400 var(--fs-xs) var(--font)}
 .side .nav>a[aria-current=page]>svg{color:var(--ink)}
 .side .nav .n{margin-left:auto;font:400 var(--fs-xs) var(--font);color:var(--muted)}
 .side .nav .n.hot{min-width:18px;height:18px;padding:0 6px;border-radius:var(--r-pill);background:var(--accent-soft);color:var(--accent-ink);font-weight:var(--w-medium);display:inline-flex;align-items:center;justify-content:center}

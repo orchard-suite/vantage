@@ -28,6 +28,7 @@ import { access, reachOf } from '../governance/access.ts';
 import { adminGovernanceHtml } from './admin-governance.ts';
 import { adminAccessHtml } from './admin-access.ts';
 import { POLICY_SCRIPT } from './authority.ts';
+import { favoritesSetting } from '../favorites/repo.ts';
 
 export function adminRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise<HomeUser>, agents: AgentSetup): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
@@ -60,7 +61,7 @@ export function adminRoutes(ctx: AppContext, frameUser: (p: Principal) => Promis
     const q = c.req.query('q')?.trim() ?? '';
     const [f, footprint, found] = await Promise.all([frame(c, p), adminFootprint(ctx.dbRead, p.orgId), q ? findDiagrams(ctx.dbRead, p.orgId, q) : Promise.resolve(undefined)]);
     const e = await edges(p.orgId, disabled(footprint));
-    return c.html(adminHomeHtml({ ...f, policy: ctx.config, footprint, ...e, ...(q ? { query: q, found: found ?? [] } : {}) }));
+    return c.html(adminHomeHtml({ ...f, policy: ctx.config, footprint, ...e, favorites: await favoritesSetting(ctx.db, p.orgId), ...(q ? { query: q, found: found ?? [] } : {}) }));
   });
 
   app.get('/w/:workspace', async (c) => {

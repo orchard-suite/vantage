@@ -24,6 +24,7 @@ import { previewRoutes } from './preview.ts';
 import { textRoutes } from './text.ts';
 import { scopeRoutes } from './scopes.ts';
 import { standardRoutes } from './standards.ts';
+import { favoriteRoutes } from './favorites.ts';
 import { libraryRoutes } from './library.ts';
 import { reviseRoutes } from './revise.ts';
 import { editorRoutes } from './editor.ts';
@@ -81,6 +82,7 @@ export function apiRoutes(ctx: AppContext): Api {
   app.route('/', textRoutes(ctx, reg));
   app.route('/', scopeRoutes(ctx, reg));
   app.route('/', standardRoutes(ctx, reg));
+  app.route('/', favoriteRoutes(ctx, reg));
   app.route('/', queryRoutes(ctx, reg));
   app.route('/', runRoutes(ctx, reg));
   app.route('/', analyticsRoutes(ctx, reg));

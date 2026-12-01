@@ -17,6 +17,8 @@ import { avatar } from './frame.ts';
 import { plural, when } from './library.ts';
 import { adminPage, bytes, diskBar, diskKey, treemap, type AdminFrame, type MapTile } from './admin-kit.ts';
 import { flows } from './admin-flows.ts';
+import { FAVORITES_ADMIN_SCRIPT, favoritesSettingSection } from './admin-favorites.ts';
+import type { FavoritesSetting } from '../favorites/model.ts';
 import { clockOf, dayOf } from '../day.ts';
 import { nextFire } from '../worker/cron.ts';
 
@@ -27,6 +29,8 @@ export interface AdminHomeModel extends AdminFrame {
   readonly footprint: Footprint;
   readonly connectors: readonly AdminConnector[];
   readonly publications: readonly AdminPublication[];
+  /** The workspaces the organization pins to everyone's Favorites (VAN-5012). */
+  readonly favorites: FavoritesSetting;
   /** A search from the console's own box: what it found instead of the map. */
   readonly query?: string;
   readonly found?: readonly FoundDiagram[];
@@ -150,6 +154,14 @@ function results(m: AdminHomeModel, q: string, now: number): string {
 <section class="adm-sec"><h2 class="sec">Diagrams <span class="tally">${found.length}</span></h2>${diagrams}</section>`;
 }
 
+/** Every workspace a pin may name: enabled ones, team workspaces first, by name. */
+function pinTargets(fp: Footprint): { slug: string; name: string }[] {
+  return fp.workspaces
+    .filter((w) => !w.disabledAt)
+    .sort((a, b) => Number(a.kind === 'personal') - Number(b.kind === 'personal') || a.name.localeCompare(b.name))
+    .map((w) => ({ slug: w.slug, name: w.name }));
+}
+
 export function adminHomeHtml(m: AdminHomeModel): string {
   const now = m.now ?? Date.now();
   if (m.query) return adminPage(m, 'Admin', [[`Find “${m.query}”`, '']], results(m, m.query, now));
@@ -169,6 +181,7 @@ export function adminHomeHtml(m: AdminHomeModel): string {
 ${off.length ? `<section class="adm-sec" aria-labelledby="s-off"><h2 class="sec" id="s-off">Archived and deleted <span class="tally">${off.length}</span></h2><p class="sec-note">Out of service: nobody sees these anywhere else, and nothing in them runs. Open one to restore it as it was.</p>${workspaceList(off, now)}</section>` : ''}
 <section class="adm-sec" aria-labelledby="s-people"><h2 class="sec" id="s-people">People <span class="tally">${fp.people.length}</span></h2><p class="sec-note">Everyone who has signed in. Owns counts their workspaces, Diagrams what those hold, Made what they made anywhere. Also opens counts other people's workspaces a grant lets them into. ${granted ? 'Only admins and the people you let make team workspaces.' : 'Anyone signed in may make team workspaces.'}</p>${peopleList(fp.people, granted)}</section>
 ${flows(m.connectors, m.publications, m.policy, now, true, { in: 'No connectors yet. They show up when an author adds one to a workspace.', out: 'No publications yet. They show up when an author sets one up.' })}
+${favoritesSettingSection(m.favorites, pinTargets(fp))}
 ${rules(m.policy, now)}`;
-  return adminPage(m, 'Admin', [], body);
+  return adminPage(m, 'Admin', [], body, FAVORITES_ADMIN_SCRIPT);
 }

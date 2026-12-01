@@ -113,6 +113,14 @@ a.a-row:hover{background:var(--hover)}
 .rules>div{padding:12px 14px;box-shadow:0 0 0 .5px var(--line)}
 .rules dt{font:var(--caps);letter-spacing:var(--caps-track);color:var(--faint);margin-bottom:4px}
 .rules dd{margin:0;font-size:var(--fs-m)}
+.fav-form{display:flex;flex-direction:column;gap:10px}
+.fav-pins{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
+.fav-pin{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.fav-pin select{flex:1 1 220px;min-width:0}
+.fav-at{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:var(--fs-s)}
+.fav-at input{width:72px}
+.fav-foot{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.fav-hide{display:inline-flex;align-items:center;gap:6px;font-size:var(--fs-m)}
 .grid-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r-l);background:var(--panel)}
 .access{width:100%;border-collapse:collapse;font-size:var(--fs-m)}
 .access th,.access td{padding:10px 14px;border-bottom:1px solid var(--line);text-align:center;vertical-align:middle}

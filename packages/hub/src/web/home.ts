@@ -11,6 +11,7 @@ import type { AgentSetup } from '../agents.ts';
 import type { AccessibleWorkspace } from '../authz.ts';
 import type { HomeDocument } from './home-data.ts';
 import { escapeHtml, snippetHtml } from './html.ts';
+import type { FavoriteState } from '../favorites/model.ts';
 import { appPage, type FramePlace, type FrameWorkspace } from './frame.ts';
 import { ico } from './icons.ts';
 import { starters } from './starters.ts';
@@ -44,6 +45,8 @@ export interface HomeUser {
   readonly makesWorkspaces?: boolean;
   /** The look they picked; every page they open wears it. */
   readonly theme?: ReaderTheme;
+  /** Their favorite workspaces and the organization's pins (VAN-5012); absent for a caller with none, such as an automation token. */
+  readonly favorites?: FavoriteState;
 }
 
 export interface HomeModel {
