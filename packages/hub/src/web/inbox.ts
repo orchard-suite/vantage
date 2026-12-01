@@ -21,7 +21,7 @@ import { plural, when } from './library.ts';
 import { duePill, itemUrl } from './work-views.ts';
 import { agentFace, ring } from './marks.ts';
 import type { Approval, Elsewhere } from '../catalog/ask.ts';
-import { approvalHref } from './approval-page.ts';
+import { approvalHref, approvalRow } from './approval-page.ts';
 
 export interface InboxModel {
   readonly mine: Mine;
@@ -56,11 +56,11 @@ export function recordLine(r: WaitingRecord): Line {
   return { href: r.url, pane: true, lead: ring('proposed'), key: r.ref, title: r.title, why: [`Proposed record in ${r.workspace}`, ...(changes ? [changes] : []), 'you decide it'].join(' · '), side: time(r.updated, r.updated), after: rowRuling(r.ref) };
 }
 
-/** An approval that waits on the reader in another system (VAN-5013): it opens in the pane, with the acts its system opens to them. */
+/** An approval that waits on the reader in another system (VAN-5013): decided in its row, or opened in the pane, with the acts its system opens to them. */
 export function approvalLine(a: Approval, now = Date.now()): Line {
   const why = [a.kind ?? 'Approval', ...(a.requester ? [`${a.requester} asked`] : []), ...(a.needed && a.needed > 1 ? [`${a.approvedBy.length} of ${a.needed} approvals`] : [])].join(' · ');
   const at = new Date(a.requestedAt);
-  return { href: approvalHref(a.key), pane: true, lead: `<span class="ib-ico">${ico('key', 14)}</span>`, key: a.source, title: a.title, why, side: Number.isNaN(at.getTime()) ? '' : `<time datetime="${escapeHtml(at.toISOString())}" title="${escapeHtml(clockOf(at))}">${escapeHtml(when(at, now))}</time>` };
+  return { href: approvalHref(a.key), pane: true, lead: `<span class="ib-ico">${ico('key', 14)}</span>`, key: a.source, title: a.title, why, side: Number.isNaN(at.getTime()) ? '' : `<time datetime="${escapeHtml(at.toISOString())}" title="${escapeHtml(clockOf(at))}">${escapeHtml(when(at, now))}</time>`, after: approvalRow(a) };
 }
 
 /** The approvals from other systems as lines, and the line that says the catalog did not answer when it did not. */

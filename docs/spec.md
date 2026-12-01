@@ -1563,8 +1563,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   what they watch, and the notices the hub sent them. With `CATALOG_ASK`
   set, what waits on them in the estate's approvals inbox from other
   systems joins Waits on you: read live from the catalog for them, kept
-  nowhere, and decided in the pane by running the record's own row action
-  for them, so the owning system's rules decide (VAN-5013). An agent reads the
+  nowhere, and decided under its row or in the pane by running the record's
+  own row action for them, so the owning system's rules decide (VAN-5013).
+  A row draws the acts whose inputs are text; the pane draws the rest. An agent reads the
   same as `vantage_outline @me`, and HTTP as `GET /items?list=mine`
   (the records under `waiting.records`, the other systems' approvals
   under `elsewhere`); the
