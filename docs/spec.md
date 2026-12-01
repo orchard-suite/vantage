@@ -665,8 +665,26 @@ diagrams, points an embed at a storage account static site or at the hub.
     archive it, delete it, or restore one out of service.
   - A person (`/admin/people/:id`): what they own, the workspaces a grant
     lets them into with the role and the grant, and their rights (admin,
-    team workspaces, disabled).
+    team workspaces, disabled), with a link to everything they reach.
+  - Access (`/admin/access`, VAN-2017): people and their rights, teams
+    with their members and where each came from, every workspace's
+    grants, live tokens and their reach, standing delegations in force
+    with their acts, deputies, and a person lookup that answers what one
+    person opens, where they rule records, and what they hold.
+  - Governance (`/admin/governance`, VAN-2017): findings by severity, who
+    rules each workspace's records now with its policy, the tree of
+    layers with the policy each sets, its lock, and an editor that
+    previews who gains and loses before it saves, deputies, proposals
+    waiting oldest first, recent policy changes, and the standard's
+    settings. Both read the functions the gate and the sign-in use;
+    findings count in `vantage.governance.findings` by kind. Agents read
+    the same at `governance` (admins only).
   - AI spend (`/admin/revisions`).
+- A team workspace's Settings tab carries its Authority: the ruling policy
+  that applies, each field with the layer it comes from, who rules its
+  records now, who reads and authors it, and, for its owner or an admin
+  under no lock, a form for the workspace's own layer. A person names
+  their deputies on the Account page.
 - Observed model: workspace scoped, through the workspace's connectors.
 
 ### Identity
@@ -995,23 +1013,56 @@ the systems they decide about (VAN-3001).
   steward, following a steward that is itself a scope up to a person; a
   workspace with no scope, or a chain that ends in no person, gives none.
   The owner may read the record wherever it sits.
-- **Ruling (VAN-3069, VAN-3073).** A proposed record with an owner waits
-  on its owner alone, also before they sign in. One with none waits on its
-  decision makers: each name in `deciders` that is a person on the hub, by email or by the
-  name the hub shows for them, ignoring case. When no name is a person, it
-  waits on its registry's workspace owner, or the org's admins when the
-  workspace has none. One of them accepts it, or declines it with a note,
+- **Ruling (VAN-3069, VAN-3073, VAN-2016).** Who rules a record is its
+  ruling policy: `rulers` (`person:`, `team:`, `steward`, `owner`,
+  `record-owner`, `deciders`), `needs`, `separate`, `agents`,
+  `escalate_days`, and a `lines` policy for a record that sets a
+  position, set on the estate, a kind of scope, a scope, or a team
+  workspace (`ruling_policies`) and read nearest first down the tree
+  (workspace, its owner scope and each above, the kind of its own scope,
+  the estate), field by field; a `locked` layer holds for every layer
+  under it. With no layer naming rulers, a proposed record with an owner
+  waits on its owner alone, also before they sign in; one with none waits
+  on its decision makers who are people on the hub, by email or by the
+  name the hub shows for them, ignoring case, else its registry's
+  workspace owner, else the org's admins. A deputy (`deputies`) rules for
+  a ruler until a date, and a proposal past `escalate_days` also waits on
+  the rulers of the layer above. A ruler accepts or declines, with a note,
   in one act: `POST /decisions/:ref/rule` (`accept: true`, or `decline`),
-  or the buttons on the record's page. An agent never rules. A declined
-  record keeps its body and number, its note is its revision's message,
-  and it sets no line; it may be proposed again. A proposed successor
-  supersedes nothing until it is accepted: accepting it marks the old
-  record Superseded by it, and declining it leaves the old record as it
-  was. Rulings count in `vantage.decision.rulings` by outcome. The
-  estate's `rulings` setting (at `standard`, per kind of the record's own
-  scope, `estate` when it has none, else `default`) may say `separate`:
-  then nobody who wrote a revision of the record while it was proposed is
-  among the people it waits on, and the fallback skips them too.
+  or the buttons on the record's page. Where `needs` is more than one,
+  an accept is an approval of the record's current revision
+  (`decision_approvals`); it moves to Accepted once that many different
+  rulers approved the same revision, an edit starts the count again, and
+  one decline declines it. One gate (`decisions/authority.ts`) checks the
+  rule act, a write that sets a status, a supersede, an import of ruled
+  records, an owner change, and an edit to an accepted record's Decision,
+  Consequences, or position, and refuses anyone who does not rule the
+  record, except an admin acting as a person, never through an agent,
+  whose write ends its revision's message with `(by an admin, for
+  <rulers>)` as VAN-3073's rulings for an owner do. An agent takes the rule act only where `agents: true`, and
+  under a standing delegation only where its policy also lists `rule`; in
+  a session, an agent writing a record accepted records its person's own
+  decision where they rule it. A declined record keeps its body and
+  number, its note is its revision's message, and it sets no line; it
+  may be proposed again. A proposed successor supersedes nothing until it
+  is accepted: accepting it marks the old record Superseded by it, and
+  declining it leaves the old record as it was. Rulings count in
+  `vantage.decision.rulings` by outcome and by who acted (person, deputy,
+  agent, admin). Where `separate` holds, nobody who wrote a revision of
+  the record while it was proposed is among its rulers.
+- **Ruling policies as text (VAN-2016).** `policies` holds every layer
+  and the deputies in force, read and changed with the five verbs, at
+  `GET`/`PUT /api/v1/policies` (`dryRun` answers and saves nothing),
+  `PUT /api/v1/policies/layer`, and `PUT`/`DELETE /api/v1/deputies`. An
+  admin sets any layer, a scope's steward that scope, a workspace's
+  owner that workspace; a layer under a locked one is refused; a person
+  names their own deputies, an admin anyone's; an agent never names a
+  deputy, and an agent under a standing delegation changes no policy. A
+  ruler a layer names who resolves to nobody is refused. Each save answers
+  who gains and who loses the right to rule a new record in each workspace
+  that keeps records, keeps an audit entry with each layer before and
+  after, and counts in `vantage.policy.changes`. The estate's old
+  `rulings` setting moved into a layer per kind of scope.
 - **Accepted by (VAN-3022).** The hub keeps who made a record accepted and
   when (`accepted_by`, `accepted_via`, `accepted_at`): the person whose
   write or ruling moved it to Accepted from another status, and the agent

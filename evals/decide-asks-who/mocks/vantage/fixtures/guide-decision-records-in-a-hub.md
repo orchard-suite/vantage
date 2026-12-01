@@ -106,17 +106,26 @@ names the link changes it.
   takes the scope's steward (or the steward of the scope a steward
   names). `authors` defaults to you. Write `owner:` only when the
   authority is someone else; the author and the owner may differ.
-- A proposed record with an owner waits on its owner alone, also before
-  they have signed in; the owner may open it even where they cannot open
-  its workspace. One with no owner waits on the people named in
-  `deciders` who are on the hub (else its workspace's owner). It shows in
-  their `@me` under Waits on you, with its link. Only they accept it or
-  decline it with a note, on its page or with `POST
-  /api/v1/decisions/<ref>/rule`; an agent never does. Tell your person it
-  waits. A declined record keeps its body and number. Where the estate's
-  `rulings` setting at `standard` says `separate` for the record's kind of
-  scope, nobody who wrote it while it was proposed is among the people it
-  waits on, and their ruling is refused. Without `governs`, the new record governs what the old one did.
+- Who rules a record is its ruling policy (see Ruling policies below).
+  With none, a proposed record with an owner waits on its owner alone,
+  also before they have signed in; the owner may open it even where they
+  cannot open its workspace. One with no owner waits on the people named
+  in `deciders` who are on the hub (else its workspace's owner). It shows
+  in their `@me` under Waits on you, with its link, and its text carries
+  a read-only `waits_on:` naming its rulers, how many must accept, and
+  who approved. A ruler accepts it or declines it with a note, on its page
+  or with `POST /api/v1/decisions/<ref>/rule`. Tell your person it waits.
+  A declined record keeps its body and number. Without `governs`, the new
+  record governs what the old one did.
+- To rule is to accept, decline, supersede, or deprecate a record, set the
+  owner of a proposed one, or change an accepted record's Decision,
+  Consequences, or position. The hub refuses each to anyone who does not
+  rule the record, by any path: the rule act, a write that sets `status:`,
+  a supersede, an import of ruled records. Write it `proposed` and say
+  who it waits on. Writing a record `accepted` for your person records
+  their decision, and works only where they rule it. An admin acting
+  as a person, never through an agent, may write it ruled for its
+  rulers; its history says `(by an admin, for ...)`.
 - When the record that replaced it already exists, link the two with a
   patch of either header: `superseded_by: SHOP-2002` on the old record, or
   `supersedes: SHOP-2001` on its successor. The successor is in the same
@@ -192,3 +201,69 @@ names the link changes it.
   writes nothing.
 - `vantage_registries` lists, creates, and renames registries and changes
   their category scheme.
+
+### Ruling policies
+
+Who rules records is a ruling policy, set on a layer and inherited down
+the tree (VAN-2016). It is text at `policies`, read and changed with the
+five verbs; a workspace's Settings tab and the admin Governance page edit
+the same thing.
+
+```yaml
+estate:
+  needs: 1
+kinds:
+  program: {separate: true}     # every program's records
+scopes:
+  payments:                     # a scope by its id
+    rulers: [team:payments-leads, steward]
+    needs: 2
+    escalate_days: 10
+    lines: {rulers: [steward]}  # a record that sets a line in a standard
+    locked: true                # every layer under it takes this policy
+workspaces:
+  side-project:                 # a team workspace by its slug
+    rulers: [person:ana@example.com]
+    agents: true
+deputies:
+  - {for: ana@example.com, deputy: ben@example.com, until: 2026-12-31}
+```
+
+- A record reads its registry's workspace, that workspace's owner scope
+  and each scope above, the layer for the kind of its own scope, then
+  `estate`. The nearest layer that sets a field wins, field by field. A
+  `locked` layer holds for everything under it, and a write to a layer
+  under it is refused. Where no layer names `rulers`, the default chain
+  holds: the record's owner, else its decision makers, else the
+  workspace's owner, else the admins.
+- `rulers`: `person:<address>`, `team:<name>` (its members, read when they
+  rule; a team may be an identity group), `steward` (of the workspace's
+  owner scope), `owner` (the workspace's), `record-owner`, and `deciders`.
+  A name the hub does not know is refused.
+- `needs`: how many different rulers accept the same revision. Each accept
+  is an approval until enough have; an edit to the proposal starts the
+  count again, and one decline declines it. A write cannot accept such a
+  record; it is ruled on.
+- `separate`: whoever wrote a revision of the proposal does not rule on it.
+- `agents`: an agent acting for a ruler may take the rule act, and under a
+  standing delegation whose policy lists `rule`. Without it, an agent only
+  records its person's own decision by writing it, and never rules under
+  a delegation.
+- `escalate_days`: after a proposal waits this long, the rulers of the
+  layer above may rule on it too.
+- `deputies`: a ruler names someone who rules in their place until a day;
+  the history says it was for them. Each person names their own, an admin
+  anyone's; an agent never does.
+- An admin sets any layer; a scope's steward that scope; a workspace's
+  owner that workspace. An agent in a session writes what its person may;
+  an agent under a standing delegation changes no policy. Every save
+  answers who gains and who loses the right to rule, one line per
+  workspace, and `PUT /api/v1/policies` with `dryRun: true` answers that
+  and saves nothing. Each change keeps an audit entry with what it was
+  before.
+- `governance` (admins) is the same picture for reading: who rules each
+  workspace's records now, every layer and its lock, proposals waiting
+  oldest first, recent changes, and findings: rulers who resolve to
+  nobody, a team with no members, a disabled ruler or deputy, agents that
+  rule, one ruler who may accept their own proposals, a proposal waiting
+  past its time. Outline it, then read the section you need.

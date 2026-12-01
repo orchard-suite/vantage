@@ -1,0 +1,270 @@
+/**
+ * Who rules a record, and the one gate every ruling passes (VAN-2016).
+ *
+ * A record's rulers come from the ruling policy its workspace's chain gives
+ * (policy.ts). Where no layer names `rulers`, a record waits as VAN-3073
+ * says: on its owner, else its decision makers who are people, else its
+ * workspace's owner, else the admins. A pending promotion waits on its new
+ * owner alone. To the rulers the hub adds each one's deputy while the
+ * deputy's date holds, and, once a proposal has waited past the policy's
+ * `escalate_days`, the rulers of the layer above. Where the policy says
+ * `separate`, nobody who wrote a revision of the proposal counts.
+ *
+ * `mustRule` is the gate: the rule act, a write that sets a status, a
+ * supersede, an owner change, and an edit to an accepted record's decision
+ * all call it, and it refuses anyone who is not a ruler, and an agent
+ * where the policy keeps agents out.
+ */
+import type { Db } from '../db/db.ts';
+import { maybe } from '../db/db.ts';
+import type { Principal } from '../auth/principal.ts';
+import { normalAddress, peopleByAddress } from '../auth/people.ts';
+import { forbidden } from '../http.ts';
+import { stewardOf } from '../tracking/owner.ts';
+import { covering } from '../tracking/standing.ts';
+import { personNamed } from './owner.ts';
+import { Policies, type Effective, type Layer } from './policy.ts';
+import type { PlacedRow } from './repo.ts';
+
+export type Ruled = Pick<PlacedRow, 'id' | 'deciders' | 'workspace_id' | 'owner' | 'promotion' | 'status' | 'position'>;
+
+/** The columns a ruling reads, from `decisions d` joined to `decision_registries r`. */
+export const RULED = 'd.id, d.deciders, d.owner, d.promotion, d.status, d.position, r.workspace_id';
+
+/** Whether the record waits on someone now: it is proposed, or accepted with a promotion pending. */
+export const waits = (r: Pick<PlacedRow, 'status' | 'promotion'>): boolean => r.status === 'proposed' || (r.status === 'accepted' && r.promotion !== null);
+
+/** The one person a record waits on before anyone else: a pending promotion's owner, else its own owner. */
+export const ownerOf = (r: Pick<Ruled, 'status' | 'promotion' | 'owner'>): string | null => (r.status === 'accepted' && r.promotion ? r.promotion.owner : r.owner);
+
+/** Who rules one record, and how. */
+export interface Authority {
+  /** Everyone who may rule now: rulers, their deputies, and the layer above once it escalated. */
+  readonly rulers: readonly string[];
+  /** For each deputy among the rulers, the ruler they stand for. */
+  readonly deputyFor: ReadonlyMap<string, string>;
+  readonly needs: number;
+  readonly agents: boolean;
+  /** The policy that applies; null for a pending promotion, which waits on its owner alone. */
+  readonly policy: Effective | null;
+  /** The writers kept out by `separate`. */
+  readonly writers: ReadonlySet<string>;
+  readonly escalated: boolean;
+  /** Set when an admin who does not rule the record wrote it for its rulers: who they acted for. */
+  readonly forAdmin?: string;
+}
+
+/** A proposed record's writers: whoever wrote a revision of it while it was proposed. */
+const WRITERS = `select decision_id, array_agg(distinct author_user_id) as ids from decision_revisions
+  where decision_id = any($1::text[]) and snapshot->>'status' = 'proposed' and author_user_id is not null group by decision_id`;
+
+/** When each proposal started waiting: its first proposed revision since it was last anything else. */
+const SINCE = `select r.decision_id, min(r.created_at) as since from decision_revisions r
+  where r.decision_id = any($1::text[]) and r.snapshot->>'status' = 'proposed'
+    and r.created_at > coalesce((select max(x.created_at) from decision_revisions x where x.decision_id = r.decision_id and x.snapshot->>'status' <> 'proposed'), '-infinity'::timestamptz)
+  group by r.decision_id`;
+
+/** Resolves the people a policy's words name, remembering each answer for the rows of one call. */
+class Names {
+  private readonly memo = new Map<string, string[]>();
+  constructor(
+    private readonly db: Db,
+    private readonly orgId: string,
+  ) {}
+
+  private async once(key: string, find: () => Promise<string[]>): Promise<string[]> {
+    let v = this.memo.get(key);
+    if (!v) this.memo.set(key, (v = await find()));
+    return v;
+  }
+
+  person(name: string): Promise<string[]> {
+    return this.once(`person:${name.trim().toLowerCase()}`, async () => {
+      const id = await personNamed(this.db, this.orgId, name);
+      return id ? [id] : [];
+    });
+  }
+
+  team(name: string): Promise<string[]> {
+    return this.once(`team:${name.toLowerCase()}`, async () =>
+      (
+        await this.db.query<{ user_id: string }>(
+          `select m.user_id from teams t join team_members m on m.team_id = t.id join users u on u.id = m.user_id
+            where t.org_id = $1 and u.disabled_at is null and (lower(t.slug) = $2 or lower(t.name) = $2 or lower(t.external_group) = $2 or t.id = $3) order by m.user_id`,
+          [this.orgId, name.toLowerCase(), name],
+        )
+      ).map((r) => r.user_id),
+    );
+  }
+
+  steward(workspaceId: string): Promise<string[]> {
+    return this.once(`steward:${workspaceId}`, async () => {
+      const scope = (await maybe<{ scope: string | null }>(this.db, 'select scope from workspaces where id = $1', [workspaceId]))?.scope;
+      const s = scope ? await stewardOf(this.db, this.orgId, scope) : null;
+      if (!s) return [];
+      return s.kind === 'user' ? [s.id] : this.team(s.id);
+    });
+  }
+
+  owner(workspaceId: string): Promise<string[]> {
+    return this.once(`owner:${workspaceId}`, async () => {
+      const id = (await maybe<{ owner_user_id: string | null }>(this.db, 'select owner_user_id from workspaces where id = $1', [workspaceId]))?.owner_user_id;
+      return id ? [id] : [];
+    });
+  }
+
+  admins(): Promise<string[]> {
+    return this.once('admins', async () => (await this.db.query<{ id: string }>('select id from users where org_id = $1 and is_admin and disabled_at is null order by id', [this.orgId])).map((u) => u.id));
+  }
+
+  /** The people one ruler word names for one record. */
+  async ruler(word: string, r: Ruled): Promise<string[]> {
+    if (word.startsWith('person:')) return this.person(word.slice('person:'.length));
+    if (word.startsWith('team:')) return this.team(word.slice('team:'.length));
+    if (word === 'steward') return this.steward(r.workspace_id);
+    if (word === 'owner') return this.owner(r.workspace_id);
+    if (word === 'record-owner') return r.owner ? this.person(r.owner) : [];
+    if (word === 'deciders') return (await Promise.all(r.deciders.map((d) => this.person(d)))).flat();
+    return [];
+  }
+
+  async rulers(words: readonly string[], r: Ruled): Promise<string[]> {
+    return [...new Set((await Promise.all(words.map((w) => this.ruler(w, r)))).flat())];
+  }
+}
+
+/**
+ * The rulers when no layer names any (VAN-3073): the owner alone, also before they sign in;
+ * else each decision maker who is a person; else the workspace's owner; else the admins.
+ */
+async function standing(db: Db, orgId: string, names: Names, r: Ruled, may: (id: string) => boolean): Promise<string[]> {
+  const owner = ownerOf(r)?.trim().toLowerCase();
+  if (owner) {
+    const byAddress = await peopleByAddress(db, orgId, [owner]);
+    const byOwner = byAddress.get(normalAddress(owner) ?? '');
+    const them = byOwner
+      ? [byOwner]
+      : (await db.query<{ id: string }>('select id from users where org_id = $1 and disabled_at is null and lower(coalesce(display_name, subject)) = $2', [orgId, owner])).map((u) => u.id);
+    if (!them.length || them.some(may)) return them.filter(may);
+  }
+  const named = (await names.rulers(['deciders'], r)).filter(may);
+  if (named.length) return named;
+  const keeper = (await names.owner(r.workspace_id)).filter(may);
+  if (keeper.length) return keeper;
+  return (await names.admins()).filter(may);
+}
+
+/** Each person's deputies whose date has not passed, by the person they stand for. */
+async function deputiesOf(db: Db, orgId: string, ids: readonly string[]): Promise<Map<string, string[]>> {
+  if (!ids.length) return new Map();
+  const rows = await db.query<{ user_id: string; deputy_id: string }>(
+    `select d.user_id, d.deputy_id from deputies d join users u on u.id = d.deputy_id
+      where d.org_id = $1 and d.user_id = any($2::text[]) and d.until >= current_date and u.disabled_at is null`,
+    [orgId, [...ids]],
+  );
+  const out = new Map<string, string[]>();
+  for (const r of rows) out.set(r.user_id, [...(out.get(r.user_id) ?? []), r.deputy_id]);
+  return out;
+}
+
+const DAY = 86_400_000;
+
+/** Who rules each record, by record id. */
+export async function authorityOf(db: Db, orgId: string, rows: readonly Ruled[], now = Date.now()): Promise<Map<string, Authority>> {
+  const out = new Map<string, Authority>();
+  if (!rows.length) return out;
+  const policies = new Policies(db, orgId);
+  const names = new Names(db, orgId);
+  const effective = new Map<string, Effective>();
+  for (const r of rows) effective.set(r.id, await policies.effective(r.workspace_id, r.position !== null));
+  const ids = rows.map((r) => r.id).filter(Boolean);
+  const apart = rows.filter((r) => r.id && effective.get(r.id)!.separate).map((r) => r.id);
+  const writers = new Map(apart.length ? (await db.query<{ decision_id: string; ids: string[] }>(WRITERS, [apart])).map((w) => [w.decision_id, new Set(w.ids)]) : []);
+  const escalating = rows.some((r) => effective.get(r.id)!.escalateDays !== null);
+  const since = new Map(escalating && ids.length ? (await db.query<{ decision_id: string; since: Date }>(SINCE, [ids])).map((s) => [s.decision_id, new Date(s.since).getTime()]) : []);
+  for (const r of rows) {
+    const promotion = r.status === 'accepted' && r.promotion !== null;
+    const policy = promotion ? null : effective.get(r.id)!;
+    const kept = writers.get(r.id) ?? new Set<string>();
+    const may = (id: string): boolean => !kept.has(id);
+    let rulers = policy?.rulers ? (await names.rulers(policy.rulers, r)).filter(may) : await standing(db, orgId, names, r, may);
+    let escalated = false;
+    const started = since.get(r.id);
+    if (policy?.escalateDays && r.status === 'proposed' && started !== undefined && now - started >= policy.escalateDays * DAY) {
+      const above = await policies.above(r.workspace_id, policy.from.rulers, r.position !== null);
+      const more = above?.rulers ? await names.rulers(above.rulers, r) : await names.admins();
+      rulers = [...new Set([...rulers, ...more.filter(may)])];
+      escalated = true;
+    }
+    const deputies = await deputiesOf(db, orgId, rulers);
+    const deputyFor = new Map<string, string>();
+    for (const [ruler, ds] of deputies) for (const d of ds) if (may(d) && !rulers.includes(d)) deputyFor.set(d, ruler);
+    out.set(r.id, {
+      rulers: [...rulers, ...deputyFor.keys()],
+      deputyFor,
+      needs: policy?.needs ?? 1,
+      agents: policy?.agents ?? false,
+      policy,
+      writers: kept,
+      escalated,
+    });
+  }
+  return out;
+}
+
+/** The people each record waits on, by record id. */
+export async function rulersOf(db: Db, orgId: string, rows: readonly Ruled[]): Promise<Map<string, string[]>> {
+  return new Map([...(await authorityOf(db, orgId, rows))].map(([id, a]) => [id, [...a.rulers]]));
+}
+
+/** What a ruling does, for the refusal's words. */
+export type RulingAct = 'accept' | 'decline' | 'retire' | 'amend' | 'owner';
+
+const DOING: Readonly<Record<RulingAct, string>> = {
+  accept: 'accepting',
+  decline: 'declining',
+  retire: 'superseding or deprecating',
+  amend: 'changing the decision of',
+  owner: 'setting the owner of',
+};
+
+/** How the act reaches the hub: the rule act on a proposal, or a write that sets a status or a field. */
+export type RulingPath = 'rule' | 'write';
+
+/** The addresses of some people, for a refusal that names them. */
+async function labels(db: Db, ids: readonly string[]): Promise<string> {
+  if (!ids.length) return 'nobody';
+  const rows = await db.query<{ label: string }>('select coalesce(lower(email), display_name, subject) as label from users where id = any($1::text[]) order by 1 limit 6', [[...ids]]);
+  const shown = rows.map((r) => r.label);
+  return `${shown.slice(0, 5).join(', ')}${ids.length > 5 ? `, and ${ids.length - 5} more` : ''}`;
+}
+
+/** The layer that set a policy's rulers, in words. */
+export const layerWords = (l: Layer | undefined): string => (l ? (l === 'estate' ? "the estate's policy" : `the policy at ${l}`) : 'the default, VAN-3073');
+
+/**
+ * The gate. Refuses anyone who may not rule the record, and an agent where the policy keeps agents out.
+ * An agent in a session for a ruler records its person's decision by writing it (VAN-3022) wherever its person rules;
+ * the rule act, and any ruling under a standing delegation, need `agents: true` (VAN-2016).
+ */
+export async function mustRule(db: Db, p: Principal, r: Ruled, ref: string, act: RulingAct, path: RulingPath): Promise<Authority> {
+  const a = (await authorityOf(db, p.orgId, [r])).get(r.id)!;
+  const what = `${DOING[act]} ${ref}`;
+  // An admin writes for the rulers as VAN-3073 lets them rule for an owner: a person, never through an agent, and the history says so.
+  if (!a.rulers.includes(p.userId) && path === 'write' && p.admin && !p.agent) return { ...a, forAdmin: await labels(db, a.rulers) };
+  if (!a.rulers.includes(p.userId)) {
+    const kept = a.writers.has(p.userId) ? '; the policy keeps whoever wrote the proposal out of its ruling (separate)' : '';
+    const owner = !a.policy?.rulers ? ownerOf(r) : null;
+    const who = owner ? `${ref} waits on its owner, ${owner}, and only they rule on it` : `${ref} is ruled by ${await labels(db, a.rulers)} (${layerWords(a.policy?.from.rulers)})`;
+    throw forbidden(`${what} is refused: ${who}${kept}; write it as proposed and they rule on it`);
+  }
+  if (p.agent) {
+    const under = await covering(db, p.agent.id, { orgId: p.orgId, kindId: '', scope: null, workspaceId: r.workspace_id });
+    if (under.length && !(a.agents && under.some((s) => s.policy.includes('rule')))) {
+      throw forbidden(`${what} stays with people: under delegations/${under[0]!.number} an agent rules only where the ruling policy says agents: true and the delegation lists rule; write it as proposed`);
+    }
+    if (!under.length && path === 'rule' && !a.agents) throw forbidden(`${what} stays with people: an agent takes the rule act only where the ruling policy says agents: true (${layerWords(a.policy?.from.agents)}); tell the person it waits on`);
+  }
+  if (path === 'write' && act === 'accept' && a.needs > 1) throw forbidden(`${what} needs ${a.needs} rulers to accept the same revision; write it as proposed and they rule on it`);
+  return a;
+}

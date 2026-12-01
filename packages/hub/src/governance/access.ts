@@ -1,0 +1,161 @@
+/**
+ * What the Access page reads (VAN-2017): people and their rights, teams with
+ * their members and where each came from, every workspace's grants, tokens
+ * and their reach, agents, standing delegations in force, deputies, and for
+ * one person everything they can reach. Workspace reach is read through the
+ * same `memberWorkspaces` the sign-in uses, and who rules through the gate's
+ * own `authorityOf`, so the page shows what the hub does.
+ */
+import type { Db } from '../db/db.ts';
+import type { Principal } from '../auth/principal.ts';
+import { memberWorkspaces } from '../authz.ts';
+import { dayOf } from '../day.ts';
+import { ACT_WORDS, type PolicyAct } from '../tracking/standing.ts';
+import { governance, type WorkspaceRule } from './model.ts';
+
+export interface PersonRow {
+  readonly id: string;
+  readonly label: string;
+  readonly name: string;
+  readonly admin: boolean;
+  /** An org reader opens every workspace as a viewer. */
+  readonly reader: boolean;
+  readonly makesWorkspaces: boolean;
+  readonly disabled: boolean;
+  readonly pending: boolean;
+  readonly teams: readonly string[];
+}
+
+export interface TeamRow {
+  readonly id: string;
+  readonly name: string;
+  readonly slug: string;
+  /** The identity group it mirrors; null for a team kept in the hub. */
+  readonly group: string | null;
+  readonly members: readonly string[];
+  /** Workspaces it holds a grant in. */
+  readonly workspaces: number;
+}
+
+export interface GrantRow {
+  readonly workspace: string;
+  readonly workspaceName: string;
+  readonly role: 'viewer' | 'author';
+  readonly to: 'user' | 'team' | 'org';
+  readonly who: string;
+}
+
+export interface TokenRow {
+  readonly id: string;
+  readonly name: string;
+  readonly kind: string;
+  readonly maker: string;
+  readonly agent: string | null;
+  /** Where it reaches, in words. */
+  readonly reach: string;
+  readonly lastUsed: Date | null;
+  readonly expires: Date | null;
+}
+
+export interface DelegationRow {
+  readonly number: number;
+  readonly agent: string;
+  readonly forPerson: string;
+  readonly grantedBy: string;
+  readonly over: string;
+  readonly acts: readonly string[];
+  readonly ends: string;
+}
+
+export interface DeputyRow {
+  readonly ruler: string;
+  readonly deputy: string;
+  readonly until: string;
+}
+
+export interface Access {
+  readonly people: readonly PersonRow[];
+  readonly teams: readonly TeamRow[];
+  readonly grants: readonly GrantRow[];
+  readonly tokens: readonly TokenRow[];
+  readonly delegations: readonly DelegationRow[];
+  readonly deputies: readonly DeputyRow[];
+}
+
+export async function access(db: Db, orgId: string): Promise<Access> {
+  const teamsOf = await db.query<{ user_id: string; name: string }>('select m.user_id, t.name from team_members m join teams t on t.id = m.team_id where t.org_id = $1 order by t.name', [orgId]);
+  const people = (
+    await db.query<{ id: string; label: string; name: string; is_admin: boolean; is_reader: boolean; can_create_workspaces: boolean; disabled: boolean; pending: boolean }>(
+      `select id, coalesce(lower(email), subject) as label, coalesce(display_name, email, subject) as name, is_admin, is_reader, can_create_workspaces, disabled_at is not null as disabled, pending_since is not null as pending
+         from users where org_id = $1 order by disabled_at is not null, lower(coalesce(display_name, email, subject))`,
+      [orgId],
+    )
+  ).map((u) => ({ id: u.id, label: u.label, name: u.name, admin: u.is_admin, reader: u.is_reader, makesWorkspaces: u.can_create_workspaces, disabled: u.disabled, pending: u.pending, teams: teamsOf.filter((t) => t.user_id === u.id).map((t) => t.name) }));
+  const labels = new Map(people.map((p) => [p.id, p.label]));
+  const teamRows = await db.query<{ id: string; name: string; slug: string; external_group: string | null; workspaces: number }>(
+    `select t.id, t.name, t.slug, t.external_group, (select count(*)::int from grants g where g.subject_kind = 'team' and g.subject_id = t.id) as workspaces from teams t where t.org_id = $1 order by t.name`,
+    [orgId],
+  );
+  const members = await db.query<{ team_id: string; user_id: string }>('select m.team_id, m.user_id from team_members m join teams t on t.id = m.team_id where t.org_id = $1', [orgId]);
+  const teams = teamRows.map((t) => ({ id: t.id, name: t.name, slug: t.slug, group: t.external_group, workspaces: t.workspaces, members: members.filter((m) => m.team_id === t.id).map((m) => labels.get(m.user_id) ?? m.user_id).sort() }));
+  const teamNames = new Map(teams.map((t) => [t.id, t.name]));
+  const grants = (
+    await db.query<{ slug: string; name: string; role: 'viewer' | 'author'; subject_kind: 'user' | 'team' | 'org'; subject_id: string }>(
+      `select w.slug, w.name, g.role, g.subject_kind, g.subject_id from grants g join workspaces w on w.id = g.workspace_id where g.org_id = $1 and w.disabled_at is null order by w.name, g.role desc`,
+      [orgId],
+    )
+  ).map((g) => ({ workspace: g.slug, workspaceName: g.name, role: g.role, to: g.subject_kind, who: g.subject_kind === 'org' ? 'everyone in the organization' : g.subject_kind === 'team' ? (teamNames.get(g.subject_id) ?? g.subject_id) : (labels.get(g.subject_id) ?? g.subject_id) }));
+  const slugs = new Map((await db.query<{ id: string; slug: string }>('select id, slug from workspaces where org_id = $1', [orgId])).map((w) => [w.id, w.slug]));
+  const tokens = (
+    await db.query<{ id: string; name: string; kind: string; user_id: string | null; agent: string | null; scope: { workspaceId?: string; workspaceIds?: string[]; reach?: string; role?: string }; last_used_at: Date | null; expires_at: Date | null }>(
+      `select t.id, t.name, t.kind, t.user_id, a.name || coalesce(' on ' || a.host, '') as agent, t.scope, t.last_used_at, t.expires_at from tokens t left join agents a on a.id = t.agent_id
+        where t.org_id = $1 and t.revoked_at is null and (t.expires_at is null or t.expires_at > now()) order by t.last_used_at desc nulls last`,
+      [orgId],
+    )
+  ).map((t) => {
+    const s = t.scope ?? {};
+    const reach = t.kind === 'personal' ? 'everything its maker reaches' : s.reach === 'maker' ? `every workspace its maker opens, as ${s.role ?? 'author'}` : s.workspaceIds ? `${s.workspaceIds.map((id) => slugs.get(id) ?? id).join(', ')}, as ${s.role ?? 'author'}` : s.workspaceId ? `${slugs.get(s.workspaceId) ?? s.workspaceId}, as ${s.role ?? 'author'}` : 'nothing';
+    return { id: t.id, name: t.name, kind: t.kind, maker: t.user_id ? (labels.get(t.user_id) ?? t.user_id) : 'the hub', agent: t.agent, reach, lastUsed: t.last_used_at, expires: t.expires_at };
+  });
+  const delegations = (
+    await db.query<{ number: number; agent: string | null; agent_user: string; granted_by: string; scope: string | null; kind: string | null; policy: PolicyAct[]; ends: string }>(
+      `select s.number, a.name || coalesce(' on ' || a.host, '') as agent, s.agent_user, s.granted_by, s.scope, k.prefix as kind, s.policy, to_char(s.ends, 'YYYY-MM-DD') as ends
+         from standing_delegations s left join agents a on a.id = s.agent_id left join item_kinds k on k.id = s.kind_id
+        where s.org_id = $1 and s.revoked_at is null and s.ends >= $2::date order by s.number`,
+      [orgId, dayOf()],
+    )
+  ).map((d) => ({ number: d.number, agent: d.agent ?? 'an agent', forPerson: labels.get(d.agent_user) ?? d.agent_user, grantedBy: labels.get(d.granted_by) ?? d.granted_by, over: d.scope ? `scope ${d.scope}` : `kind ${d.kind ?? 'unknown'}`, acts: d.policy.map((a) => ACT_WORDS[a] ?? a), ends: d.ends }));
+  const deputies = await db.query<DeputyRow>(
+    `select coalesce(lower(u.email), u.subject) as ruler, coalesce(lower(d2.email), d2.subject) as deputy, to_char(d.until, 'YYYY-MM-DD') as until
+       from deputies d join users u on u.id = d.user_id join users d2 on d2.id = d.deputy_id where d.org_id = $1 and d.until >= current_date order by 1, 2`,
+    [orgId],
+  );
+  return { people, teams, grants, tokens, delegations, deputies };
+}
+
+/** One person's reach: each workspace they open, with the role and the grant; each workspace whose records they rule; what they hold. */
+export interface Reach {
+  readonly person: PersonRow;
+  readonly workspaces: readonly { slug: string; name: string; role: string; via: string }[];
+  readonly rules: readonly { workspace: WorkspaceRule; lines: boolean; plain: boolean }[];
+  readonly delegations: readonly DelegationRow[];
+  readonly tokens: readonly TokenRow[];
+  readonly deputies: readonly DeputyRow[];
+}
+
+export async function reachOf(db: Db, orgId: string, a: Access, userId: string): Promise<Reach | undefined> {
+  const person = a.people.find((p) => p.id === userId);
+  if (!person) return undefined;
+  const teamIds = (await db.query<{ team_id: string }>('select team_id from team_members where user_id = $1', [userId])).map((t) => t.team_id);
+  const as: Principal = { userId, orgId, subject: person.label, admin: person.admin, ...(person.reader ? { reader: true as const } : {}), teamIds, surface: 'system', via: 'none' };
+  const open = await memberWorkspaces(db, as);
+  const g = await governance(db, orgId);
+  return {
+    person,
+    workspaces: open.map((w) => ({ slug: w.slug, name: w.name, role: w.role, via: w.kind === 'personal' ? 'their own' : w.granted ? `a ${w.granted} grant` : 'owner' })),
+    rules: g.workspaces.filter((w) => w.rulers.includes(person.label) || w.lineRulers.includes(person.label)).map((w) => ({ workspace: w, plain: w.rulers.includes(person.label), lines: w.lineRulers.includes(person.label) })),
+    delegations: a.delegations.filter((d) => d.forPerson === person.label || d.grantedBy === person.label),
+    tokens: a.tokens.filter((t) => t.maker === person.label),
+    deputies: a.deputies.filter((d) => d.ruler === person.label || d.deputy === person.label),
+  };
+}

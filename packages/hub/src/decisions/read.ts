@@ -4,6 +4,8 @@
  * search, history, and what a document's boxes are governed by. A record
  * in a registry the reader cannot open shows as its citation alone.
  */
+import { authorityOf, waits } from './authority.ts';
+import { approvalsFor } from './approvals.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal, Role } from '../auth/principal.ts';
 import { accessibleWorkspaces, requireWorkspace } from '../authz.ts';
@@ -15,7 +17,8 @@ import { machineRef } from '@vantage/model';
 import { categoryName } from './numbering.ts';
 import { scopeName } from '../standards/model.ts';
 import { aliasesOf, linksOf, linksToDocument, listPlaced, placedByIds, placedByRef, refOf, relatedTo, resolveRefs, registriesIn, registryByPrefix, revisionsOf, stubOf, type ListFilter, type PlacedRow, type RegistryRow } from './repo.ts';
-import type { Decision, DecisionRevision, DecisionStub, Governs, Registry } from './types.ts';
+import type { Decision, DecisionRevision, DecisionStub, Governs, Registry, WaitsOn } from './types.ts';
+import type { Db } from '../db/db.ts';
 
 export interface Reach {
   /** Workspace id to slug, for every workspace the reader may open. */
@@ -113,6 +116,7 @@ export async function present(ctx: AppContext, p: Principal, rows: readonly Plac
   const docs = new Map(
     (docIds.length ? await ctx.db.query<{ id: string; slug: string; name: string; workspace_id: string }>('select id, slug, name, workspace_id from documents where id = any($1::text[])', [docIds]) : []).map((d) => [d.id, d]),
   );
+  const waiting = await waitsOnOf(ctx.db, p.orgId, rows.filter(waits));
   return rows.map((row) => {
     const registry = registries.get(row.registry_id) ?? own.get(row.registry_id);
     const governs: Governs[] = [];
@@ -159,6 +163,7 @@ export async function present(ctx: AppContext, p: Principal, rows: readonly Plac
       departedBy: stubs(pointing.filter((o) => o.inherits.some((i) => i.line === row.id && i.stance === 'departs')).map((o) => o.id)),
       governs,
       accepted: row.accepted_at ? { by: row.accepted_by ? (accepters.get(row.accepted_by) ?? null) : null, via: row.accepted_via, at: row.accepted_at.toISOString() } : null,
+      waitsOn: waiting.get(row.id) ?? null,
     };
   });
 }
@@ -259,4 +264,19 @@ export async function unknownCitations(ctx: AppContext, orgId: string, refs: rea
 
 export function badRef(ref: string): HttpError {
   return new HttpError(400, `${ref} is not a decision record citation; cite one as PREFIX-NNNN (SHOP-2001) or adr:<ULID>`);
+}
+
+/** Who each waiting record waits on, by record id (VAN-2016): read through the gate's own `authorityOf`. */
+async function waitsOnOf(db: Db, orgId: string, rows: readonly PlacedRow[]): Promise<Map<string, WaitsOn>> {
+  const out = new Map<string, WaitsOn>();
+  if (!rows.length) return out;
+  const authority = await authorityOf(db, orgId, rows);
+  const approvals = await approvalsFor(db, rows.map((r) => r.id));
+  const ids = [...new Set([...authority.values()].flatMap((a) => a.rulers))];
+  const labels = new Map(ids.length ? (await db.query<{ id: string; label: string }>('select id, coalesce(lower(email), display_name, subject) as label from users where id = any($1::text[])', [ids])).map((u) => [u.id, u.label]) : []);
+  for (const r of rows) {
+    const a = authority.get(r.id)!;
+    out.set(r.id, { rulers: a.rulers.map((id) => labels.get(id) ?? id).sort(), needs: a.needs, approvals: approvals.get(r.id) ?? [], escalated: a.escalated, policy: a.policy?.from.rulers ?? null });
+  }
+  return out;
 }

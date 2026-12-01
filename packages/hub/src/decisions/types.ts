@@ -277,6 +277,19 @@ export interface Decision {
   readonly governs: readonly Governs[];
   /** Who made it accepted and when (VAN-3022); null while it is proposed or declined, or when the hub never saw it accepted. */
   readonly accepted: Acceptance | null;
+  /** Who it waits on while it is proposed or its promotion waits (VAN-2016); null otherwise. */
+  readonly waitsOn: WaitsOn | null;
+}
+
+/** Who a waiting record waits on: its rulers by address, how many must accept, and the approvals its revision has. */
+export interface WaitsOn {
+  readonly rulers: readonly string[];
+  readonly needs: number;
+  readonly approvals: readonly { readonly by: string; readonly for: string | null; readonly agent: string | null; readonly at: string }[];
+  /** Whether it waited past its policy's escalation, so the layer above rules too. */
+  readonly escalated: boolean;
+  /** The layer whose policy names its rulers; null for the default chain (VAN-3073). */
+  readonly policy: string | null;
 }
 
 /** A pending promotion as a reader sees it: where it goes, who must approve it, who asked, and when. */

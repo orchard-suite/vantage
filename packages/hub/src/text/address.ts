@@ -24,6 +24,10 @@ export type Address =
   | { readonly kind: 'scope'; readonly id: string; readonly part?: string }
   /** The estate's standard settings, and the root of every scope's standard. */
   | { readonly kind: 'standards'; readonly part?: string }
+  /** Who rules records, per layer, and the deputies in force (VAN-2016). */
+  | { readonly kind: 'policies'; readonly part?: string }
+  /** Who reaches what and every policy, with findings (VAN-2017); read only. */
+  | { readonly kind: 'governance'; readonly part?: string }
   /** One scope's built standard, `estate` for the whole estate, with `@<n>` for one edition. */
   | { readonly kind: 'standard'; readonly scope: string; readonly part?: string }
   /** The conflicts between lines, open first; a write here flags one. */
@@ -85,6 +89,8 @@ export function parseAddress(text: string | undefined): Address {
   if (head === 'scopes') return { kind: 'scopes', ...withPart };
   if (head.startsWith('scopes/')) return { kind: 'scope', id: head.slice('scopes/'.length), ...withPart };
   if (head === 'standard') return { kind: 'standards', ...withPart };
+  if (head === 'policies') return { kind: 'policies', ...withPart };
+  if (head === 'governance') return { kind: 'governance', ...withPart };
   if (head.startsWith('standard/')) return { kind: 'standard', scope: head.slice('standard/'.length), ...withPart };
   if (head === 'conflicts') return { kind: 'conflicts', ...withPart };
   if (head === 'queries') return { kind: 'queries' };
@@ -142,6 +148,9 @@ export function thingAddress(a: Address): string {
       return `scopes/${a.id}`;
     case 'standards':
       return 'standard';
+    case 'policies':
+    case 'governance':
+      return a.kind;
     case 'standard':
       return `standard/${a.scope}`;
     case 'conflicts':

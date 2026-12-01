@@ -26,7 +26,7 @@ import { rebuildNow, rebuildStandards } from '../standards/publish.ts';
 import { standardSetting } from '../standards/setting.ts';
 import { checkStanding, inheritInputs, resolveInherits, bindingOf } from '../standards/inherit.ts';
 import { dayOf } from '../day.ts';
-import { peopleOnlyUnder } from '../tracking/under.ts';
+import { mustRule, type RulingAct } from './authority.ts';
 import {
   DecisionCreateSchema,
   DecisionPatchSchema,
@@ -143,6 +143,8 @@ async function checkPosition(ctx: AppContext, p: Principal, position: Position |
 }
 
 interface Prepared {
+  /** What the history adds when an admin wrote it ruled for its rulers. */
+  readonly note: string;
   readonly row: Omit<NewDecisionRow, 'id' | 'number'>;
   readonly links: Omit<LinkRow, 'decision_id'>[];
 }
@@ -154,8 +156,10 @@ async function prepare(ctx: AppContext, p: Principal, registry: RegistryRow, wor
   const scope = await bindingOf(ctx.db, p.orgId, registry.workspace_id);
   const inherits = await resolveInherits(ctx.db, p.orgId, { registryId: registry.id, scope, position: v.position ?? null }, v.inherits);
   await checkStanding(ctx.db, p.orgId, { ref: `the new ${registry.prefix} record`, status: v.status, scope, inherits });
-  if (v.status === 'accepted') await peopleOnlyUnder(ctx.db, p, registry.workspace_id, `accepting the new ${registry.prefix} record`);
+  const owner = v.owner ? ownerName(v.owner) : await scopeOwner(ctx.db, p.orgId, await workspaceScope(ctx.db, registry.workspace_id));
+  const note = await gateNew(ctx.db, p, registry, { status: v.status, owner, deciders: v.deciders, position: v.position ?? null, named: v.owner !== undefined });
   return {
+    note,
     row: {
       org_id: p.orgId,
       registry_id: registry.id,
@@ -167,7 +171,7 @@ async function prepare(ctx: AppContext, p: Principal, registry: RegistryRow, wor
       deciders: v.deciders,
       // The writer drafted it, and its scope's authority owns it, unless the write names others (VAN-3073).
       authors: v.authors ?? [(await writerName(ctx.db, p.userId)) ?? p.userId],
-      owner: v.owner ? ownerName(v.owner) : (await scopeOwner(ctx.db, p.orgId, await workspaceScope(ctx.db, registry.workspace_id))),
+      owner,
       context: v.context,
       decision: v.decision,
       consequences: v.consequences,
@@ -197,7 +201,7 @@ export async function createDecision(ctx: AppContext, p: Principal, prefix: stri
   const prepared = await prepare(ctx, p, registry, workspace, input, null);
   const id = await ctx.db.transaction(async (tx) => {
     const id = await insertNext(tx, registry, prepared);
-    await remember(ctx, tx, p, id, 'created', 'decision.create');
+    await remember(ctx, tx, p, id, `created${prepared.note}`, 'decision.create');
     return id;
   });
   ctx.log.info('decision.created', { registry: registry.prefix, id });
@@ -208,7 +212,7 @@ export async function createDecision(ctx: AppContext, p: Principal, prefix: stri
  * A refinement: the record changes in place and Last updated moves, unless `minor` says it is a date or wording fix; a date sent wins either way.
  * `role` is what the writer needs on the registry's workspace: a ruling (rule.ts) has checked its own right and needs only to read it.
  */
-export async function updateDecision(ctx: AppContext, p: Principal, ref: string, patch: DecisionPatch, role: 'author' | 'viewer' = 'author'): Promise<Decision> {
+export async function updateDecision(ctx: AppContext, p: Principal, ref: string, patch: DecisionPatch, role: 'author' | 'viewer' = 'author', opts: { readonly ruled?: true } = {}): Promise<Decision> {
   const { row, registry, workspace } = await requireDecision(ctx, p, ref, role);
   const v = parse(DecisionPatchSchema, patch);
   await checkPosition(ctx, p, v.position);
@@ -223,7 +227,7 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
   const inherits = map ? await resolveInherits(ctx.db, p.orgId, { id: row.id, registryId: registry.id, scope, position }, map) : row.inherits;
   const status = old ? 'superseded' : (v.status ?? row.status);
   if (status !== row.status || v.inherits) await checkStanding(ctx.db, p.orgId, { id: row.id, ref: refOf(row), status, scope, inherits });
-  if (status === 'accepted' && row.status !== 'accepted') await peopleOnlyUnder(ctx.db, p, row.workspace_id, `accepting ${refOf(row)}`);
+  const ruledNote = opts.ruled ? '' : await gateChange(ctx.db, p, row, { status, owner: v.owner === undefined ? row.owner : v.owner && ownerName(v.owner), decision: v.decision, consequences: v.consequences, position: v.position });
   const replaces = link ? undefined : await pendingSuperseded(ctx.db, p.orgId, row, status);
   const fields: DecisionFields = {
     title: v.title ?? row.title,
@@ -259,9 +263,48 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
     if (replaces) await supersedeOld(ctx, tx, p, replaces, row.id, fields.updated_on);
     // An admin who sets the owner says so in the history (VAN-3073).
     const byAdmin = p.admin && fields.owner !== row.owner ? ` (owner set to ${fields.owner ?? 'none'} by an admin)` : '';
-    await remember(ctx, tx, p, row.id, `${v.message ?? (link ? (old ? `superseded by ${refOf(link.next)}` : `supersedes ${refOf(link.old)}`) : v.minor ? 'fixed wording' : 'refined')}${byAdmin}`, 'decision.update');
+    await remember(ctx, tx, p, row.id, `${v.message ?? (link ? (old ? `superseded by ${refOf(link.next)}` : `supersedes ${refOf(link.old)}`) : v.minor ? 'fixed wording' : 'refined')}${byAdmin}${ruledNote}`, 'decision.update');
   });
   return (await present(ctx, p, [(await placedById(ctx.db, p.orgId, row.id))!]))[0]!;
+}
+
+/** What a write to a record does that only its rulers may do (VAN-2016), in the order the gate asks. */
+function rulingActs(row: PlacedRow, next: { status: string; owner: string | null; decision: string | undefined; consequences: string | undefined; position: Position | null | undefined }): RulingAct[] {
+  const acts: RulingAct[] = [];
+  if (next.status !== row.status) {
+    if (next.status === 'accepted') acts.push('accept');
+    else if (next.status === 'declined') acts.push('decline');
+    else if (row.status === 'accepted' || next.status === 'deprecated' || next.status === 'superseded') acts.push('retire');
+  }
+  if ((next.owner ?? null) !== (row.owner ?? null)) acts.push('owner');
+  const amended =
+    (next.decision !== undefined && next.decision !== row.decision) ||
+    (next.consequences !== undefined && next.consequences !== row.consequences) ||
+    (next.position !== undefined && JSON.stringify(next.position) !== JSON.stringify(row.position));
+  if (row.status === 'accepted' && next.status === 'accepted' && amended) acts.push('amend');
+  return acts;
+}
+
+/** Refuses a write to a record that rules without its rulers' authority. An admin sets an owner as VAN-3073 lets them. */
+async function gateChange(db: Db, p: Principal, row: PlacedRow, next: Parameters<typeof rulingActs>[1]): Promise<string> {
+  let note = '';
+  for (const act of rulingActs(row, next)) {
+    if (act === 'owner' && p.admin && !p.agent) continue;
+    const a = await mustRule(db, p, row, refOf(row), act, 'write');
+    if (a.forAdmin) note = ` (by an admin, for ${a.forAdmin})`;
+  }
+  return note;
+}
+
+/** Refuses a new record that is born ruled, or names an owner other than its scope's, without its rulers' authority. */
+async function gateNew(db: Db, p: Principal, registry: RegistryRow, v: { status: string; owner: string | null; deciders: readonly string[]; position: Position | null; named: boolean }): Promise<string> {
+  const ref = `the new ${registry.prefix} record`;
+  const fallback = await scopeOwner(db, p.orgId, await workspaceScope(db, registry.workspace_id));
+  const at = (owner: string | null) => ({ id: '', deciders: [...v.deciders], workspace_id: registry.workspace_id, owner, promotion: null, status: 'proposed' as const, position: v.position });
+  if (v.named && v.owner !== fallback && !(p.admin && !p.agent)) await mustRule(db, p, at(fallback), ref, 'owner', 'write');
+  if (v.status === 'proposed') return '';
+  const a = await mustRule(db, p, at(v.owner), ref, v.status === 'declined' ? 'decline' : 'accept', 'write');
+  return a.forAdmin ? ` (by an admin, for ${a.forAdmin})` : '';
 }
 
 /**
@@ -305,7 +348,7 @@ export async function supersedeDecision(ctx: AppContext, p: Principal, ref: stri
   const links = input.governs === undefined ? (await linksOf(ctx.db, [old.id])).map(({ decision_id: _, ...l }) => l) : prepared.links;
   const id = await ctx.db.transaction(async (tx) => {
     const id = await insertNext(tx, registry, { ...prepared, links });
-    await remember(ctx, tx, p, id, `supersedes ${refOf(old)}`, 'decision.create');
+    await remember(ctx, tx, p, id, `supersedes ${refOf(old)}${prepared.note}`, 'decision.create');
     // A proposed successor replaces nothing until it is accepted (VAN-3069): the old record stands as it was.
     if (prepared.row.status === 'accepted') await supersedeOld(ctx, tx, p, old, id, prepared.row.updated_on);
     return id;

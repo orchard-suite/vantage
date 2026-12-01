@@ -36,14 +36,6 @@ export const ExceptionSettingSchema = z
   })
   .strict();
 
-/** How a proposed record in one kind of scope is ruled on (VAN-3022, VAN-3069). */
-export const RulingRuleSchema = z
-  .object({
-    separate: z.boolean().default(false).describe('Whether the person who rules must not be one who wrote the proposal'),
-  })
-  .strict();
-export type RulingRule = z.output<typeof RulingRuleSchema>;
-
 export const StandardSettingSchema = z
   .object({
     bindings: Words.default([...DEFAULT_BINDINGS]).describe('The binding words a line may use'),
@@ -55,7 +47,6 @@ export const StandardSettingSchema = z
     ranked: z.array(z.string().trim().min(1).max(120)).max(50).default([]).describe('Scope ids in order, first wins, for clash: ranked'),
     checks: z.string().trim().toUpperCase().optional().describe('The kind, by prefix, the hub files its checking items into; with none it files nothing'),
     exceptions: ExceptionSettingSchema.default({ rules: {} }).describe('How exceptions are granted, per kind of scope'),
-    rulings: z.record(z.string().min(1), RulingRuleSchema).default({}).describe("The scope kind of a record's own scope, or default, to how a proposed record there is ruled on"),
   })
   .strict();
 
@@ -64,8 +55,6 @@ export type StandardSetting = z.output<typeof StandardSettingSchema>;
 /** The rule for a line whose own scope is of `kind`: its own, else default, else the schema's defaults. */
 export const exceptionRule = (s: StandardSetting, kind: string): ExceptionRule => s.exceptions.rules[kind] ?? s.exceptions.rules['default'] ?? ExceptionRuleSchema.parse({});
 
-/** The rule for a proposed record whose own scope is of `kind`: its own, else default, else the schema's defaults. */
-export const rulingRule = (s: StandardSetting, kind: string): RulingRule => s.rulings[kind] ?? s.rulings['default'] ?? RulingRuleSchema.parse({});
 
 const KEY = 'standard';
 

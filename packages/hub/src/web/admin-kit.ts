@@ -104,13 +104,13 @@ function fit(){document.querySelectorAll('.a-tile').forEach(function(t){if(!t.of
 fit();var ft;addEventListener('resize',function(){clearTimeout(ft);ft=setTimeout(fit,80)});if(document.fonts)document.fonts.ready.then(fit);`;
 
 /** The page frame: breadcrumb from Admin down, then the body, then the toast the script fills. */
-export function adminPage(f: AdminFrame, title: string, crumbs: readonly (readonly [string, string])[], body: string): string {
+export function adminPage(f: AdminFrame, title: string, crumbs: readonly (readonly [string, string])[], body: string, script = ''): string {
   const trail = [['Admin', '/admin'] as const, ...crumbs];
   const nav = `<nav class="crumbs" aria-label="Breadcrumb">${trail.map(([label, href], i) => (i === trail.length - 1 ? `<span aria-current="page">${escapeHtml(label)}</span>` : `<a href="${escapeHtml(href)}">${escapeHtml(label)}</a>${ico('right', 12)}`)).join('')}</nav>`;
   const toast = '<div class="toast toast-float" id="toast" role="status" hidden><span></span></div>';
   const { spaces, shared, starred } = frameWorkspaces(f.workspaces, f.documents, f.user.id);
   return appPage(
     { title, nonce: f.nonce, ...(f.csrf ? { csrf: f.csrf } : {}), user: { ...f.user, admin: true }, workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'admin' }, agents: f.agents, body: `<div class="adm">${nav}${body}</div>${toast}` },
-    ADMIN_SCRIPT,
+    ADMIN_SCRIPT + script,
   );
 }

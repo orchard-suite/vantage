@@ -100,7 +100,7 @@ describe('standing delegations', () => {
     expect((await t.json(`/api/v1/workspaces/${slug}/registries`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ prefix: 'SHOP', name: 'Shop decisions' }) })).status).toBe(201);
     const text = '---\ntitle: Orders go through one API\nstatus: accepted\ncategory: 2\ndecided: 2026-11-01\ndeciders: [A Person]\n---\n\n## Context\n\nTwo writers drift.\n\n## Decision\n\nOne API writes orders.\n\n## Consequences\n\n### Benefits\n\nOne writer.\n\n### Costs\n\nOne hop.\n\n## Alternatives considered\n\n### Shared database\n\nTwo writers drift.\n';
     const out = await write(t.ctx, bot, [{ address: 'SHOP', text }], undefined, { surface: 'mcp' });
-    expect(out[0]!.message).toContain('stays with people: under delegations/1 an agent never');
+    expect(out[0]!.message).toContain('stays with people: under delegations/1 an agent rules only where the ruling policy says agents: true and the delegation lists rule');
     expect((await write(t.ctx, bot, [{ address: 'SHOP', text: text.replace('status: accepted', 'status: proposed') }], undefined, { surface: 'mcp' }))[0]!.status).toBe('created');
   });
 

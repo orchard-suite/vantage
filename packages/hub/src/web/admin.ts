@@ -158,7 +158,7 @@ export function adminHomeHtml(m: AdminHomeModel): string {
   const disk = sumDisk(fp.workspaces.map((w) => w.disk));
   const diagrams = fp.workspaces.reduce((s, w) => s + w.diagrams, 0);
   const active = fp.people.filter((p) => !p.disabled).length;
-  const head = `<header class="adm-head"><div><h1>Your deployment</h1><p class="adm-sum"><b class="a-num">${bytes(all)}</b> on disk across ${plural(fp.workspaces.length, 'workspace')}, ${plural(diagrams, 'diagram')}, and ${plural(active, 'person', 'people')}.</p></div><div class="adm-tools">${searchBox('')}<a class="btn sm" href="/admin/revisions">AI spend</a></div></header>`;
+  const head = `<header class="adm-head"><div><h1>Your deployment</h1><p class="adm-sum"><b class="a-num">${bytes(all)}</b> on disk across ${plural(fp.workspaces.length, 'workspace')}, ${plural(diagrams, 'diagram')}, and ${plural(active, 'person', 'people')}.</p></div><div class="adm-tools">${searchBox('')}<a class="btn sm" href="/admin/access">Access</a><a class="btn sm" href="/admin/governance">Governance</a><a class="btn sm" href="/admin/revisions">AI spend</a></div></header>`;
   const bar = `<div class="adm-disk">${diskBar(disk, all, `${bytes(all)} on disk by kind`)}${diskKey(disk)}</div>`;
   const granted = m.policy.TEAM_WORKSPACES === 'granted';
   const live = fp.workspaces.filter((w) => !w.disabledAt);

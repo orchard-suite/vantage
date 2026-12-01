@@ -14,6 +14,8 @@ export function topicOf(a: Pick<Address, 'kind'> | undefined): Topic {
   switch (a?.kind) {
     case 'record':
     case 'registry':
+    case 'policies':
+    case 'governance':
       return 'decision-records-in-a-hub';
     case 'item':
     case 'kind':

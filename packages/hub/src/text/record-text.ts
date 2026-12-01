@@ -86,6 +86,8 @@ export function recordText(d: Decision, url?: string): string {
     deciders: [...d.deciders],
     // Kept by the hub while the new owner rules on a move to another scope (VAN-3073); a write ignores it.
     ...(d.promotion ? { promotion: { to: d.promotion.to, owner: d.promotion.owner, ...(d.promotion.by ? { asked_by: d.promotion.by } : {}), at: d.promotion.at } } : {}),
+    // Worked out by the hub from the record's ruling policy (VAN-2016); a write ignores it.
+    ...(d.waitsOn ? { waits_on: { rulers: [...d.waitsOn.rulers], needs: d.waitsOn.needs, ...(d.waitsOn.approvals.length ? { approved_by: d.waitsOn.approvals.map((a) => (a.for ? `${a.by} for ${a.for}` : a.by)) } : {}), ...(d.waitsOn.escalated ? { escalated: true } : {}) } } : {}),
     // Kept by the hub from the write or ruling that made it accepted; a write ignores it.
     ...(d.accepted ? { accepted: { by: d.accepted.by ?? 'a person no longer on the hub', ...(d.accepted.via ? { via: d.accepted.via } : {}), at: d.accepted.at } } : {}),
     ...(d.position ? { position: positionHeader(d.position) } : {}),

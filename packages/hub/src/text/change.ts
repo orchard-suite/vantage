@@ -31,6 +31,7 @@ import { SCOPES } from '../scopes/text.ts';
 import { refuseStandardWrite, writeStandardSettings } from '../standards/write.ts';
 import { refuseScopeWrite } from '../scopes/profile.ts';
 import { STANDARD } from '../standards/text.ts';
+import { changePolicies, parsePoliciesText, POLICIES } from '../decisions/policy-text.ts';
 import { CONFLICTS, flagConflict, ruleConflict } from '../standards/conflicts.ts';
 import { EXCEPTIONS } from '../standards/exceptions.ts';
 import { askException, rewriteException } from '../standards/exception-write.ts';
@@ -136,6 +137,11 @@ async function commitScopes(ctx: AppContext, p: Principal, text: string, opts: C
   return { address: SCOPES, status: r.status, version: r.version, message: r.message };
 }
 
+async function commitPolicies(ctx: AppContext, p: Principal, text: string, opts: ChangeOptions): Promise<ChangeResult> {
+  const r = await changePolicies(ctx, p, parsePoliciesText(text), opts.surface);
+  return { address: POLICIES, status: r.status === 'preview' ? 'unchanged' : r.status, version: r.version, message: r.message };
+}
+
 async function commitStandard(ctx: AppContext, p: Principal, text: string, opts: ChangeOptions): Promise<ChangeResult> {
   const r = await writeStandardSettings(ctx, p, text, opts.surface);
   return { address: STANDARD, status: r.status, version: r.version, message: r.message };
@@ -192,6 +198,7 @@ export async function write(ctx: AppContext, p: Principal, writes: readonly Writ
   const refused: ChangeResult[] = [];
   let scopes: string | undefined;
   let standard: string | undefined;
+  let policies: string | undefined;
   const conflicts: { number: number | undefined; text: string; address: string }[] = [];
   const exceptions: { number: number | undefined; text: string; address: string }[] = [];
   const standings: { number: number | undefined; text: string; address: string }[] = [];
@@ -222,6 +229,8 @@ export async function write(ctx: AppContext, p: Principal, writes: readonly Writ
       else if (a.kind === 'registry') records.push({ target: a.prefix, create: true, text: x.text, base: undefined });
       else if (a.kind === 'scopes') scopes = x.text;
       else if (a.kind === 'standards') standard = x.text;
+      else if (a.kind === 'policies') policies = x.text;
+      else if (a.kind === 'governance') refuseGovernanceWrite();
       else if (a.kind === 'standard') refuseStandardWrite(x.address);
       else if (a.kind === 'scope') refuseScopeWrite(x.address);
       else if (a.kind === 'conflicts') conflicts.push({ number: undefined, text: x.text, address: x.address });
@@ -246,6 +255,7 @@ export async function write(ctx: AppContext, p: Principal, writes: readonly Writ
   for (const i of items) out.push(await settle(() => commitItem(ctx, p, i.target, i.text, i.base), i.address, 'working-with-items'));
   if (scopes !== undefined) out.push(await settle(() => commitScopes(ctx, p, scopes!, opts), SCOPES, 'scopes-and-owners'));
   if (standard !== undefined) out.push(await settle(() => commitStandard(ctx, p, standard!, opts), STANDARD, 'standards'));
+  if (policies !== undefined) out.push(await settle(() => commitPolicies(ctx, p, policies!, opts), POLICIES, 'decision-records-in-a-hub'));
   for (const c of conflicts) out.push(await settle(() => commitConflict(ctx, p, c.number, c.text, opts), c.address, 'standards'));
   for (const x of exceptions) out.push(await settle(() => commitException(ctx, p, x.number, x.text, opts), x.address, 'standards'));
   for (const x of standings) out.push(await settle(() => commitStanding(ctx, p, x.number, x.text), x.address, 'delegations-and-proposals'));
@@ -297,7 +307,7 @@ function swap(text: string, e: Edit, range: Range | undefined, where: string): s
 }
 
 interface Open {
-  readonly kind: 'document' | 'record' | 'item' | 'scopes' | 'standards' | 'conflict' | 'exception' | 'delegation' | 'status' | 'query';
+  readonly kind: 'document' | 'record' | 'item' | 'scopes' | 'standards' | 'policies' | 'conflict' | 'exception' | 'delegation' | 'status' | 'query';
   readonly key: string;
   failed?: string;
   doc?: { at: DocumentAt; yaml: string; pages: Map<string, string>; touched: Set<string>; yamlTouched: boolean };
@@ -311,14 +321,15 @@ export async function patch(ctx: AppContext, p: Principal, edits: readonly Edit[
   const thing = async (a: Address): Promise<Open> => {
     if (a.kind === 'standard') refuseStandardWrite(thingAddress(a));
     if (a.kind === 'scope') refuseScopeWrite(thingAddress(a));
-    if (a.kind !== 'document' && a.kind !== 'page' && a.kind !== 'record' && a.kind !== 'item' && a.kind !== 'scopes' && a.kind !== 'standards' && a.kind !== 'conflict' && a.kind !== 'exception' && a.kind !== 'delegation' && a.kind !== 'status' && a.kind !== 'query') throw badRequest('a patch changes a document, a page, a record, an item, the scope tree, the standard settings, a conflict, an exception, a delegation, a status edition, or a saved query; a new thing is a vantage_write');
-    const key = a.kind === 'record' ? a.ref : a.kind === 'item' ? a.key : a.kind === 'scopes' ? SCOPES : a.kind === 'standards' ? STANDARD : a.kind === 'conflict' ? `${CONFLICTS}/${a.number}` : a.kind === 'exception' ? `${EXCEPTIONS}/${a.number}` : a.kind === 'delegation' ? `${DELEGATIONS}/${a.number}` : a.kind === 'status' ? `status/${a.at}` : a.kind === 'query' ? `${QUERIES}/${a.slug}` : `${a.workspace}/${a.document}`;
+    if (a.kind === 'governance') refuseGovernanceWrite();
+    if (a.kind !== 'document' && a.kind !== 'page' && a.kind !== 'record' && a.kind !== 'item' && a.kind !== 'scopes' && a.kind !== 'standards' && a.kind !== 'policies' && a.kind !== 'conflict' && a.kind !== 'exception' && a.kind !== 'delegation' && a.kind !== 'status' && a.kind !== 'query') throw badRequest('a patch changes a document, a page, a record, an item, the scope tree, the standard settings, the ruling policies, a conflict, an exception, a delegation, a status edition, or a saved query; a new thing is a vantage_write');
+    const key = a.kind === 'record' ? a.ref : a.kind === 'item' ? a.key : a.kind === 'scopes' ? SCOPES : a.kind === 'standards' ? STANDARD : a.kind === 'policies' ? POLICIES : a.kind === 'conflict' ? `${CONFLICTS}/${a.number}` : a.kind === 'exception' ? `${EXCEPTIONS}/${a.number}` : a.kind === 'delegation' ? `${DELEGATIONS}/${a.number}` : a.kind === 'status' ? `status/${a.at}` : a.kind === 'query' ? `${QUERIES}/${a.slug}` : `${a.workspace}/${a.document}`;
     let o = open.get(key);
     if (o) return o;
     if (a.kind === 'conflict' || a.kind === 'exception' || a.kind === 'delegation' || a.kind === 'status' || a.kind === 'query') {
       const current = (await readThing(ctx, p, a)).text;
       o = { kind: a.kind, key, record: { text: current, current } };
-    } else if (a.kind === 'scopes' || a.kind === 'standards') {
+    } else if (a.kind === 'scopes' || a.kind === 'standards' || a.kind === 'policies') {
       const current = (await readThing(ctx, p, a)).text;
       o = { kind: a.kind, key, record: { text: current, current } };
     } else if (a.kind === 'item') {
@@ -349,7 +360,7 @@ export async function patch(ctx: AppContext, p: Principal, edits: readonly Edit[
       o = await thing(a);
       if (o.failed) continue;
       const part = partOf(a);
-      if (a.kind === 'scopes' || a.kind === 'standards') {
+      if (a.kind === 'scopes' || a.kind === 'standards' || a.kind === 'policies') {
         const r = o.record!;
         if (e.op) {
           const path = e.path ?? part;
@@ -408,6 +419,11 @@ export async function patch(ctx: AppContext, p: Principal, edits: readonly Edit[
       out.push(await settle(() => commitStandard(ctx, p, r.text, opts), STANDARD, 'standards'));
       continue;
     }
+    if (o.kind === 'policies') {
+      const r = o.record!;
+      out.push(await settle(() => commitPolicies(ctx, p, r.text, opts), POLICIES, 'decision-records-in-a-hub'));
+      continue;
+    }
     if (o.kind === 'conflict') {
       const r = o.record!;
       out.push(await settle(() => commitConflict(ctx, p, Number(o.key.slice(CONFLICTS.length + 1)), r.text, opts), o.key, 'standards'));
@@ -456,4 +472,9 @@ export function changeText(results: readonly ChangeResult[]): { text: string; is
     return r.status === 'conflict' && r.preview ? `${line}\n${r.preview.split('\n').slice(0, 60).join('\n')}` : line;
   });
   return { text: lines.join('\n'), isError: results.some((r) => r.status === 'refused' || r.status === 'conflict') };
+}
+
+/** Governance is worked out from the hub; it is never written. */
+function refuseGovernanceWrite(): never {
+  throw badRequest(`governance is worked out from the hub and is never written: change who rules at ${POLICIES}, and who reads a workspace on its Members tab or in the scope tree (guide#ruling-policies)`);
 }

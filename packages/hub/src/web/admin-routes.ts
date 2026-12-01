@@ -23,6 +23,11 @@ import { adminPersonHtml } from './admin-person.ts';
 import { adminRevisionsHtml } from './admin-revisions.ts';
 import { deploymentsBySource } from './admin-work.ts';
 import { kindsIn } from '../tracking/kinds.ts';
+import { governance } from '../governance/model.ts';
+import { access, reachOf } from '../governance/access.ts';
+import { adminGovernanceHtml } from './admin-governance.ts';
+import { adminAccessHtml } from './admin-access.ts';
+import { POLICY_SCRIPT } from './authority.ts';
 
 export function adminRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise<HomeUser>, agents: AgentSetup): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
@@ -85,6 +90,22 @@ export function adminRoutes(ctx: AppContext, frameUser: (p: Principal) => Promis
     const person = footprint.people.find((x) => x.id === c.req.param('user'));
     if (!person) throw notFound('user');
     return c.html(adminPersonHtml({ ...f, granted: ctx.config.TEAM_WORKSPACES === 'granted', person, owned: footprint.workspaces.filter((w) => w.ownerId === person.id), memberships: footprint.memberships.get(person.id) ?? [] }));
+  });
+
+  app.get('/governance', async (c) => {
+    const p = admin(c);
+    const [f, g, a] = await Promise.all([frame(c, p), governance(ctx.dbRead, p.orgId), access(ctx.dbRead, p.orgId)]);
+    for (const x of g.findings) ctx.metrics.governanceFindings.add(1, { kind: x.kind, severity: x.severity });
+    return c.html(adminGovernanceHtml({ ...f, g, deputies: a.deputies }, POLICY_SCRIPT));
+  });
+
+  app.get('/access', async (c) => {
+    const p = admin(c);
+    const [f, a] = await Promise.all([frame(c, p), access(ctx.dbRead, p.orgId)]);
+    const person = c.req.query('person');
+    const reach = person ? await reachOf(ctx.dbRead, p.orgId, a, person) : undefined;
+    if (person && !reach) throw notFound('user');
+    return c.html(adminAccessHtml({ ...f, a, ...(reach ? { reach } : {}) }));
   });
 
   app.get('/revisions', async (c) => {

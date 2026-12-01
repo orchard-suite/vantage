@@ -14,7 +14,7 @@ import { dayOf } from '../day.ts';
 import { toOutbox } from '../events/outbox.ts';
 
 /** The acts VAN-2010 names, which a policy lists. Every other act an agent may only propose. */
-export const POLICY_ACTS = ['file', 'split', 'link', 'order', 'dates', 'horizon', 'triage', 'risk', 'status', 'ask', 'delegate', 'close'] as const;
+export const POLICY_ACTS = ['file', 'split', 'link', 'order', 'dates', 'horizon', 'triage', 'risk', 'status', 'ask', 'delegate', 'close', 'rule'] as const;
 export type PolicyAct = (typeof POLICY_ACTS)[number];
 
 /** Each act in the words a refusal and the Account page use. */
@@ -31,6 +31,7 @@ export const ACT_WORDS: Readonly<Record<PolicyAct, string>> = {
   ask: 'ask a person',
   delegate: 'delegate an item to an agent',
   close: 'close an item with no proof and no change for a stated time',
+  rule: "accept, decline, supersede, or deprecate a decision record, where the record's ruling policy lets agents rule (VAN-2016)",
 };
 
 /** Where text and links name the delegations, and one by number. */
