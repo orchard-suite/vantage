@@ -84,7 +84,7 @@ describe('find across the hub', () => {
   test('a miss answers counts per thing and the call that reads more, never loose lines', async () => {
     const missed = await a.call('vantage_find', { query: 'how do apps sign in' });
     const lines = missed.split('\n');
-    expect(lines[0]).toMatch(/^no line holds every word in \d+ things \(best matches, yours and the shared ones; other people's personal workspaces left out\); some words are in:$/);
+    expect(lines[0]).toMatch(/^no line holds every word in \d+ things \(best matches, yours last\); some words are in:$/);
     expect(lines[1]).toBe('PLAT-2001: 2 lines with apps, sign  http://hub.test/w/platform/decisions/PLAT-2001');
     expect(lines).toContain('platform/shop: 1 line with apps, sign  http://hub.test/w/platform/shop');
     expect(lines).toContain('platform/shop/pages/guide.md: 1 line with apps, sign  http://hub.test/w/platform/shop');

@@ -150,7 +150,7 @@ async function haystack(ctx: AppContext, p: Principal, given: Address, query: st
         into.push(hay(`${ws.slug}/${doc.slug}`, head.yaml, { link, tier }));
         for (const path of pagePaths(head)) into.push(hay(`${ws.slug}/${doc.slug}/${path}`, (await readPage(ctx, head, path)) ?? '', { link, tier }));
       }
-      return { hays: [...hays, ...mine], picked: "best matches, yours and the shared ones; other people's personal workspaces left out" };
+      return { hays: [...hays, ...mine], picked: 'best matches, yours last' };
     }
   }
 }
