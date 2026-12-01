@@ -1,7 +1,8 @@
 /**
  * A scope's profile as it reads (VAN-3017): each field the estate names,
  * from the scope itself or, when it leaves one empty, from its nearest
- * ancestor that states it, marked with that scope. One scope's own text
+ * ancestor that states it, marked with that scope. A description is the
+ * scope's own and never inherited: it says what this scope is. One scope's own text
  * at `scopes/<id>` opens with its place in the tree, then a section per
  * field. It is read-only: a field changes in the tree or in the catalog.
  */
@@ -21,11 +22,14 @@ export interface ProfileField {
   readonly from?: string;
 }
 
-/** Each field that has a value at the scope or above, nearest first. */
+/** The field that says what one scope is; it describes no scope below it. */
+export const OWN_ONLY = 'description';
+
+/** Each field that has a value at the scope or above, nearest first; the description only at the scope itself. */
 export function resolveProfile(up: readonly Scope[], fields: readonly string[]): ProfileField[] {
   const me = up[0]?.id;
   return fields.flatMap((field) => {
-    const at = up.find((s) => s.profile[field] !== undefined);
+    const at = (field === OWN_ONLY ? up.slice(0, 1) : up).find((s) => s.profile[field] !== undefined);
     return at ? [{ field, value: at.profile[field]!, ...(at.id !== me ? { from: at.id } : {}) }] : [];
   });
 }

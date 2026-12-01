@@ -577,7 +577,8 @@ diagrams, points an embed at a storage account static site or at the hub.
   its profile: the fields the setting names under `profile:` (by default
   `description`), read from its catalog entry or kept on the hub's scopes,
   each optional; one a scope leaves empty shows its nearest ancestor's,
-  marked as inherited. The connector that feeds the tree is served a
+  marked as inherited, save `description`, which says what that one scope
+  is and is never inherited. The connector that feeds the tree is served a
   config that keeps those fields and the facets of each scope kind.
   `scopes/<id>` reads one scope with its profile, and
   a workspace's outline and page show its scope's. The tree is text
