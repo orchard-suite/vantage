@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.84.1](https://github.com/orchard-suite/vantage/compare/v4.84.0...v4.84.1) (2026-12-01)
+
+### Bug Fixes
+
+* **vantage:** program teams read only by program ([da527dd](https://github.com/orchard-suite/vantage/commit/da527dd8c267f72e3b41ae31e3d769a7d16077a6))
+
 ## [4.84.0](https://github.com/orchard-suite/vantage/compare/v4.83.1...v4.84.0) (2026-12-01)
 
 ### Features
