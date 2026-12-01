@@ -41,7 +41,10 @@ export function requestLog(ctx: AppContext): MiddlewareHandler<HubEnv> {
         span.setStatus({ code: c.res.status >= 500 ? SpanStatusCode.ERROR : SpanStatusCode.OK });
         ctx.metrics.requestDuration.record((Date.now() - started) / 1000, { 'http.route': route, 'http.request.method': c.req.method, 'http.response.status_code': c.res.status });
         c.res.headers.set('x-request-id', requestId);
-        const fields = { method: c.req.method, route, path: c.req.path, status: c.res.status, ms: Date.now() - started, user: c.get('principal')?.userId ?? null };
+        const p = c.get('principal');
+        // While an admin views as someone (VAN-2019), every line and span names the admin beside the person.
+        if (p?.viewAs) span.setAttribute('vantage.view_as.by', p.viewAs.by);
+        const fields = { method: c.req.method, route, path: c.req.path, status: c.res.status, ms: Date.now() - started, user: p?.userId ?? null, ...(p?.viewAs ? { viewAsBy: p.viewAs.by } : {}) };
         if (c.res.status >= 500) log.error('request.end', fields);
         // A viewer posts presence beats every few seconds, up to five a second while presenting; their outcome is logged as presence.*.
         else if (c.res.status < 400 && route.endsWith('/api/presence')) log.debug('request.end', fields);

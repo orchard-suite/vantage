@@ -3721,6 +3721,11 @@ and takes it away, on the person's admin page or with
 library stays what they own or were shared; the estate is a zoom
 (`runs/estate`), not their sidebar.
 
+An org admin can check what a person sees by viewing the hub as them in
+the browser (VAN-2019). It is for a person at the hub's pages only: a
+token or an agent never views as anyone, so to learn what a person
+reaches, read `governance` or ask an admin.
+
 ## Scopes and owners
 
 A scope is an owner in the organization's tree: everyone, a department, a

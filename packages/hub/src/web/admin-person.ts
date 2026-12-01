@@ -11,6 +11,7 @@ import { plural } from './library.ts';
 import { act, adminPage, bytes, diskBar, diskKey, type AdminFrame } from './admin-kit.ts';
 import { workspaceList, wsAdminHref, wsTone } from './admin.ts';
 import { dayOf } from '../day.ts';
+import { viewAsButton } from './view-as-banner.ts';
 
 export interface AdminPersonModel extends AdminFrame {
   readonly granted: boolean;
@@ -37,6 +38,7 @@ export function adminPersonHtml(m: AdminPersonModel): string {
   const tools = self
     ? '<span class="pill">You</span>'
     : [
+        p.disabled ? '' : viewAsButton(p.id, p.name),
         m.granted && !p.admin ? act(p.workspaceCreator ? 'Stop team workspaces' : 'Let make team workspaces', 'PATCH', url, { workspaceCreator: !p.workspaceCreator }) : '',
         act(p.admin ? 'Remove admin' : 'Make admin', 'PATCH', url, { admin: !p.admin }, '', p.admin ? '' : `Make ${p.name} an org admin? They can open and change every workspace.`),
         p.admin ? '' : act(p.reader ? 'Remove org reader' : 'Make org reader', 'PATCH', url, { reader: !p.reader }, '', p.reader ? '' : `Make ${p.name} an org reader? They can open every workspace as a viewer and change nothing there.`),

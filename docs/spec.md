@@ -779,6 +779,17 @@ export interface IndexTarget {
     grants, live tokens and their reach, standing delegations in force
     with their acts, deputies, and a person lookup that answers what one
     person opens, where they rule records, and what they hold.
+  - View as (VAN-2019): an org admin signed in through the browser picks
+    a person on Access, on the person's admin page, or in the banner's
+    switcher, and sees the whole hub as that person: the principal their
+    own sign-in would make, so every check runs unchanged. A sealed
+    cookie bound to the admin carries it; a token, an agent, and MCP
+    never view as anyone. It only reads: writes are refused, reads sent
+    as a POST (preview, check) pass, presence beats are dropped, and
+    browser telemetry stays the admin's. Every page shows a banner with
+    the person, a switcher, and Exit. A start or switch is audited as
+    `view_as.start` in the admin's name; request logs carry `viewAsBy`
+    and spans `vantage.view_as.by`. Signing out ends the view.
   - Governance (`/admin/governance`, VAN-2017): findings by severity, who
     rules each workspace's records now with its policy, the tree of
     layers with the policy each sets, its lock, and an editor that
