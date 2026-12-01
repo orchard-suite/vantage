@@ -62,7 +62,8 @@ async function eventsOf(tx: Db, r: Resolved, s: ItemState, labels: Record<string
     case 'order':
       return placedEvents(s.id, await placement(tx, f.kind, s, labels, c.place)).map((x) => ({ ...x, proposal, named }));
     case 'link': {
-      const target = r.linked!;
+      const target = r.linked;
+      if (target === undefined) return [];
       const has = s.links.some((l) => l.rel === c.rel && l.target === target);
       if (c.remove) return has ? [e({ type: 'unlinked', rel: c.rel, target })] : [];
       if (has) return [];

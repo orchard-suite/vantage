@@ -15,6 +15,7 @@ import { forecastOf } from '../forecast/plan.ts';
 import { documentLink, itemLink, recordLink } from '../text/links.ts';
 import { commitText, isCarrierTarget, isCommitTarget, isReleaseTarget, isVerifiedTarget, parseCommitTarget } from './commit-target.ts';
 import { linkText } from './links.ts';
+import { loadStored, type ImportMap } from '../documents/model.ts';
 import type { ItemState, LinkRel } from './state.ts';
 
 /** How far up a parent chain is followed; a deeper one is cut at the top. */
@@ -142,8 +143,13 @@ async function targetsOf(ctx: AppContext, p: Principal, reach: Reach, links: rea
   const records = recIds.length ? await ctx.dbRead.query<{ id: string; prefix: string; number: number; title: string; workspace_id: string }>('select d.id, g.prefix, d.number, d.title, g.workspace_id from decisions d join decision_registries g on g.id = d.registry_id where d.id = any($1::text[])', [recIds]) : [];
   const recById = new Map(records.map((r) => [r.id, r]));
   const docIds = links.filter((l) => l.target.includes('#') && !l.target.includes(':')).map((l) => l.target.split('#')[0]!);
-  const docs = docIds.length ? await ctx.dbRead.query<{ id: string; slug: string; workspace_id: string }>('select id, slug, workspace_id from documents where id = any($1::text[])', [docIds]) : [];
+  const docs = docIds.length ? await ctx.dbRead.query<{ id: string; slug: string; workspace_id: string; yaml: string | null; imports: ImportMap | null }>('select d.id, d.slug, d.workspace_id, v.yaml, v.imports from documents d left join versions v on v.id = d.head_version_id where d.id = any($1::text[])', [docIds]) : [];
   const docById = new Map(docs.map((d) => [d.id, d]));
+  // What each linked document holds now: a box or view deleted since the link was made is marked gone, never dropped.
+  const holds = new Map(docs.map((d) => {
+    const model = d.yaml === null ? undefined : loadStored(d.yaml, d.imports ?? {}).model;
+    return [d.id, { boxes: new Set(model?.nodes.keys()), views: new Set(model?.views.map((v) => v.id)) }];
+  }));
   let hidden = 0;
   const targets = await Promise.all(
     links.map(async (l): Promise<LinkTarget | undefined> => {
@@ -166,6 +172,9 @@ async function targetsOf(ctx: AppContext, p: Principal, reach: Reach, links: rea
       if (doc && id && !t.includes(':')) {
         const slug = open.get(doc.workspace_id);
         if (!slug) return void hidden++;
+        const held = holds.get(doc.id);
+        const view = l.rel === 'view';
+        if (held && !(view ? held.views : held.boxes).has(id)) return { text: `${slug}/${doc.slug}#${id} (${view ? 'view' : 'box'} deleted)`, url: documentLink(ctx, slug, doc.slug) };
         return { text: `${slug}/${doc.slug}#${id}`, url: `${documentLink(ctx, slug, doc.slug)}#${encodeURIComponent(id)}` };
       }
       if (!t.includes(':') && !t.includes('#')) return void hidden++;

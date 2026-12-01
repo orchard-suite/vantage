@@ -4,6 +4,8 @@
  * rewrites its rows. A save of the document named reads them, to warn of
  * each page it breaks and to draw again every document that reads it. It
  * never refuses: one document's owner is never held by another's pages.
+ * A tracked item linked to a box or view the save took away is named the
+ * same way and left as it is: only the item's own history drops a link.
  */
 import type { Db } from '../db/db.ts';
 import type { AwayLink } from '../render/save-facts.ts';
@@ -73,4 +75,26 @@ export async function linkingDocuments(db: Db, documentId: string): Promise<stri
 /** A broken link as one line a writer reads. */
 export function describeBroken(b: BrokenLink): string {
   return `${b.document} ${b.view} names ${b.kind === 'box' ? 'box' : 'view'} ${b.ref}`;
+}
+
+/** A tracked item still linked to a box or view a save took away. */
+export interface StrandedLink {
+  readonly item: string;
+  readonly rel: string;
+  readonly ref: string;
+}
+
+/** The items linked to what this document no longer holds. A retiring item is left out: taking its box away is what it asked for. */
+export async function strandedItems(tx: Db, documentId: string, holds: readonly string[]): Promise<StrandedLink[]> {
+  const rows = await tx.query<{ key: string; rel: string; target: string }>(
+    "select i.key, l.rel, l.target from item_links l join items i on i.id = l.item_id where l.rel in ('box', 'view', 'adds', 'changes', 'proof') and l.target like $1 order by i.key, l.rel, l.target",
+    [`${documentId}#%`],
+  );
+  const held = new Set(holds);
+  return rows.map((r) => ({ item: r.key, rel: r.rel, ref: r.target.slice(r.target.indexOf('#') + 1) })).filter((r) => !held.has(r.ref));
+}
+
+/** A stranded item link as one line a writer reads. */
+export function describeStranded(s: StrandedLink): string {
+  return `${s.item} ${s.rel} ${s.ref}`;
 }

@@ -155,7 +155,10 @@ document.
 - Link what the plan changes on the picture: `adds`, `changes`, or
   `retires` with `workspace/document#box-id`. The viewer draws a box still
   to be added as a dashed ghost and one still to be retired hatched, and a
-  switch shows the system today or after a horizon.
+  switch shows the system today or after a horizon. A save that deletes a
+  box an item still `adds`, `changes`, or names warns with each such item;
+  the item's links mark the box `(box deleted)`. An `unlink` takes it away
+  whether or not the box still exists.
 - People see a kind's items on its document as a roadmap in lanes, a
   timeline, or a path (see Roadmap view), and on the workspace's Work tab,
   `/w/<workspace>?tab=work&kind=PLAN`, as the same roadmap or a list.

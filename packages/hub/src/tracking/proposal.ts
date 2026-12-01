@@ -15,7 +15,7 @@ import type { Principal } from '../auth/principal.ts';
 import { badRequest, HttpError } from '../http.ts';
 import { findItem, type Found } from './access.ts';
 import { kindByPrefix, rootOf, stateOf, type KindDef, type KindRow } from './kinds.ts';
-import { linkTarget } from './links.ts';
+import { heldLink, linkTarget } from './links.ts';
 import { horizonOf, type Place } from './rank.ts';
 import { checkLabels } from './labels.ts';
 import { LINK_RELS, type ItemState, type LabelValue, type LinkRel } from './state.ts';
@@ -64,8 +64,8 @@ export interface Resolved {
   readonly change: Change;
   readonly target?: Found;
   readonly kind?: KindRow;
-  /** A link's target, in the form the hub keeps. */
-  readonly linked?: string;
+  /** A link's target, in the form the hub keeps; undefined for a link taken away that the item does not hold. */
+  readonly linked?: string | undefined;
   /** A drop's move: the state it goes to. */
   readonly to?: string;
 }
@@ -97,7 +97,7 @@ export async function resolveProposal(ctx: AppContext, p: Principal, block: Bloc
     if (c.do === 'label') checkLabels(def, { [c.label]: c.to });
     if (c.do === 'horizon' && !horizonOf(def)) fail(`${target.item.key}'s kind has no horizon`);
     if (c.do === 'horizon') checkLabels(def, { horizon: c.to });
-    if (c.do === 'link') out.push({ change: c, target, linked: await linkTarget(ctx, p, target, c.rel as LinkRel, c.target) });
+    if (c.do === 'link') out.push({ change: c, target, linked: c.remove ? await heldLink(ctx, p, target, c.rel as LinkRel, c.target) : await linkTarget(ctx, p, target, c.rel as LinkRel, c.target) });
     else if (c.do === 'drop') out.push({ change: c, target, to: dropMove(def, target.item) });
     else out.push({ change: c, target });
   }
