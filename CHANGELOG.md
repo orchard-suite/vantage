@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.90.0](https://github.com/orchard-suite/vantage/compare/v4.89.0...v4.90.0) (2026-12-01)
+
+### Features
+
+* **vantage:** carry jira lists and times in mirrors ([eb43a0a](https://github.com/orchard-suite/vantage/commit/eb43a0aba18b7c41e5a802790964eb75a73ccde1))
+
 ## [4.89.0](https://github.com/orchard-suite/vantage/compare/v4.88.1...v4.89.0) (2026-12-01)
 
 ### Features
