@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.87.5](https://github.com/orchard-suite/vantage/compare/v4.87.4...v4.87.5) (2026-12-01)
+
+### Bug Fixes
+
+* **vantage:** tell a run's refusals once, in the inbox ([807810b](https://github.com/orchard-suite/vantage/commit/807810b1cd3fae16f6f4712d612d45f2dde55e80))
+
 ## [4.87.4](https://github.com/orchard-suite/vantage/compare/v4.87.3...v4.87.4) (2026-12-01)
 
 ### Bug Fixes
