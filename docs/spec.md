@@ -1393,7 +1393,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   mirror, or one its owner made read-only, takes no change to its content
   from any person or agent; only the mirror's connector writes it. A mirror
   nests under its sister workspace, and its owner cuts it over in one
-  switch, keeping every item's provenance (VAN-3076). A copy is a mirror
+  switch, keeping every item's provenance (VAN-3076). While it mirrors,
+  each item carries `source` (the system and key), `read only in Vantage:
+  true`, and `edit at` (the tracker's link) on its card, its page, its
+  text form, and every MCP read; its indexed text starts with "Mirrored
+  from Jira, KEY-1. Read-only in Vantage. Change it in Jira: <link>"; and
+  the one item gate refuses every write aimed at it, before any other rule,
+  with a message that names the item and gives that link. A copy is a mirror
   run once: after its first full read the hub cuts it over and, when asked,
   archives it; an archived Jira project is read issue by issue by key
   (VAN-3078). A file on an item streams in and out up to 2 GB, a tracker's

@@ -33,7 +33,7 @@ import { forecastOf } from '../forecast/plan.ts';
 import { isInsight } from '../insights/insight.ts';
 import { unreadableLines } from './tickets.ts';
 import { relatedOf, type Related } from './related.ts';
-import { mirroredSource, type ItemSource } from './mirrored.ts';
+import { mirrorFields, mirroredSource, type ItemSource, type MirrorFields } from './mirrored.ts';
 import type { Grade } from './grade.ts';
 import { hasFact } from './facts.ts';
 import { claimText, RENEWALS_SQL, UNRENEWED_SQL, type Renewals } from './renewals.ts';
@@ -63,6 +63,8 @@ export interface Card {
   readonly ref: string | null;
   /** The tracker ticket it came from (VAN-3076), and whether a live mirror still writes it. */
   readonly source?: ItemSource;
+  /** While its workspace mirrors a tracker: where it is kept, that it is read-only here, and where to change it (VAN-3076). */
+  readonly mirrored?: MirrorFields;
   readonly revision: string | null;
   readonly parent: string | null;
   readonly counts: { readonly notes: number; readonly files: number; readonly links: number; readonly events: number };
@@ -195,6 +197,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     labels: item.labels,
     ref: item.ref,
     ...(source ? { source } : {}),
+    ...(mirrorFields(source) ? { mirrored: mirrorFields(source)! } : {}),
     revision: item.revision,
     parent: parentId ? await linkText(ctx, 'part-of', parentId) : null,
     counts: { notes: item.notes, files: item.files, links: item.links.length, events: item.events },

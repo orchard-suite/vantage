@@ -28,6 +28,8 @@ import { forecastPart, kindCriticalPath, kindFlow } from '../forecast/read.ts';
 import { mergeRewrite } from './item-merge.ts';
 import { relatedOf } from '../tracking/related.ts';
 import { linksText, partsText } from './item-related.ts';
+import { mirrorOfWorkspace } from '../sources/mirror.ts';
+import { trackerName } from '../tracking/mirrored.ts';
 
 const n = (x: number): string => x.toLocaleString('en-US');
 
@@ -118,8 +120,11 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
     else throw badRequest(`${kind.prefix} has no state, class, fact, or label choice ${part}${dated ? ', and it is not overdue or due-soon' : ''}; its states: ${def.states.map((s) => s.id).join(', ')}; its facts: ${facts.join(', ')}${def.labels.some((l) => l.choices) ? `; its choices: ${def.labels.flatMap((l) => l.choices ?? []).join(', ')}` : ''}`);
   }
   const total = Object.values(counts).reduce((s, x) => s + x, 0);
+  const mirror = await mirrorOfWorkspace(ctx.db, kind.workspace_id);
   const lines = [
     `${kind.prefix}: ${kind.name}  ${n(total)} item${total === 1 ? '' : 's'}${def.owner ? `, kept by ${def.owner}` : ''}`,
+    // A live mirror's items change only in their tracker (VAN-3076); each item's read gives its edit at link.
+    ...(mirror?.live ? [`mirrored from ${trackerName(mirror.tracker)} project ${mirror.project} (${mirror.site}): read only in Vantage; each item's read gives its source and edit at link`] : []),
     `states: ${def.states.map((s) => `${s.id} (${s.class}) ${counts[s.id] ?? 0}`).join(', ')}`,
     `moves: ${def.moves.map((m) => `${m.from}→${m.to}${m.label ? ` ${m.label}` : ''}${(m.who ?? []).length ? ` [${m.who!.join(', ')}]` : ''}${(m.needs ?? []).length ? ` needs ${m.needs!.join(', ')}` : ''}`).join('; ')}`,
     ...(def.labels.length ? [`labels: ${def.labels.map((l) => `${l.name} (${l.type}${l.choices ? `: ${l.choices.join(', ')}` : ''})`).join(', ')}`] : []),

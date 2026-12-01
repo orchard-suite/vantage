@@ -18,7 +18,7 @@ import { stateById } from '../tracking/store.ts';
 import { ownerKey, ownerLabels } from '../tracking/owner.ts';
 import { accessOf, type IndexWorkspace } from './access.ts';
 import { journalDayOf } from './journal.ts';
-import { mirroredSource } from '../tracking/mirrored.ts';
+import { mirroredSource, mirrorNotice } from '../tracking/mirrored.ts';
 
 /** The kinds of thing the feed names; a workspace stands for everything in it. */
 export type Thing = 'document' | 'record' | 'item' | 'journal' | 'workspace';
@@ -78,10 +78,10 @@ async function recordItems(ctx: AppContext, id: string): Promise<Built[]> {
   return [{ item: item(ctx, ws, 'record', indexId('record', d.id), props, content), thing: 'record', thingId: d.id, workspaceId: ws.id }];
 }
 
-/** An item's comments, oldest first, as lines its text folds in. */
+/** An item's comments, oldest first, as lines its text folds in; a comment a tracker kept says who wrote it there, and when. */
 async function notesOf(ctx: AppContext, itemId: string): Promise<string[]> {
   const rows = await ctx.dbRead.query<{ at: Date; text: string; said: string | null; name: string | null }>(
-    "select e.at, e.data ->> 'text' as text, e.data -> 'said' ->> 'name' as said, coalesce(u.display_name, u.email) as name from item_events e left join users u on u.id = e.actor_id where e.item_id = $1 and e.type = 'noted' order by e.position",
+    "select coalesce((e.data -> 'said' ->> 'at')::timestamptz, e.at) as at, e.data ->> 'text' as text, e.data -> 'said' ->> 'name' as said, coalesce(u.display_name, u.email) as name from item_events e left join users u on u.id = e.actor_id where e.item_id = $1 and e.type = 'noted' order by e.position",
     [itemId],
   );
   return rows.map((r) => `${r.said ?? r.name ?? 'someone'}, ${new Date(r.at).toISOString().slice(0, 10)}: ${r.text}`);
@@ -95,7 +95,8 @@ async function trackedItems(ctx: AppContext, id: string): Promise<Built[]> {
   const notes = await notesOf(ctx, s.id);
   const mirror = await mirroredSource(ctx.dbRead, s);
   const owner = s.owner ? ((await ownerLabels(ctx.dbRead, [s.owner])).get(ownerKey(s.owner)) ?? '') : '';
-  const content = [body.trim(), ...(notes.length ? [`## Comments\n\n${notes.join('\n\n')}`] : [])].filter(Boolean).join('\n\n');
+  // A mirrored item's text opens with the line a search assistant repeats: where it is kept and where to change it (VAN-3076).
+  const content = [...(mirror?.live ? [mirrorNotice(mirror)] : []), body.trim(), ...(notes.length ? [`## Comments\n\n${notes.join('\n\n')}`] : [])].filter(Boolean).join('\n\n');
   const props = { title: `${s.key} ${s.title}`, url: itemLink(ctx, ws.slug, s.key), state: s.state, date: new Date(s.stateSince).toISOString(), owner, source: mirror ? `${mirror.tracker} ${mirror.ticket}` : 'vantage' };
   return [{ item: item(ctx, ws, 'item', indexId('item', s.id), props, content), thing: 'item', thingId: s.id, workspaceId: ws.id }];
 }

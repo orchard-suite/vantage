@@ -137,7 +137,10 @@ export function itemBody(ws: AccessibleWorkspace | undefined, wsName: string, m:
     ...(c.watchers.length ? [row('Watched by', people(c.watchers))] : []),
     ...(c.scope ? [row('Scope', escapeHtml(scopeWords(c.scope)))] : []),
     ...(c.unreadable ? [row('Cannot read', escapeHtml(c.unreadable.join('; ')))] : []),
-    ...(c.ref ? [row("Owner's key", `<code>${escapeHtml(c.ref)}</code>`)] : []),
+    // A mirrored item says where it is kept and where to change it, while its workspace mirrors (VAN-3076).
+    ...(c.mirrored && c.source
+      ? [row('Source', `${escapeHtml(trackerName(c.source.tracker))} <code>${escapeHtml(c.source.ticket)}</code>`), row('Read only in Vantage', 'Yes'), row('Edit at', `<a class="link" href="${escapeHtml(c.mirrored.editAt)}">Change it in ${escapeHtml(trackerName(c.source.tracker))}</a>`)]
+      : c.ref ? [row("Owner's key", `<code>${escapeHtml(c.ref)}</code>`)] : []),
     ...(c.revision ? [row('Revision', `<code>${escapeHtml(c.revision)}</code>`)] : []),
   ];
   const holdBtn = m.author ? `<button role="menuitem" type="button" data-work="${escapeHtml(api)}/${m.held ? 'release' : 'hold'}">${m.held ? 'Let go of it' : 'Hold it'}</button>` : '';
