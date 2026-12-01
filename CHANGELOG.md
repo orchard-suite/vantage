@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.83.0](https://github.com/orchard-suite/vantage/compare/v4.82.0...v4.83.0) (2026-12-01)
+
+### Features
+
+* **vantage:** workspace audience, level, and work kind ([e00e5dd](https://github.com/orchard-suite/vantage/commit/e00e5dd16fac29c09db76215c40bf530c19a5c9a))
+
 ## [4.82.0](https://github.com/orchard-suite/vantage/compare/v4.81.2...v4.82.0) (2026-12-01)
 
 ### Features
