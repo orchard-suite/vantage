@@ -272,7 +272,7 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);
     const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
     const csrf = c.get('csrf');
-    return c.html(appPage({ title: `runs/${id}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'work' }, agents, body }));
+    return c.html(appPage({ title: `runs/${id}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'runs' }, agents, body }));
   });
 
   // Analytics (VAN-3081): a week of counted facts at any zoom, as analytics/<zoom> answers it.
@@ -286,7 +286,7 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);
     const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
     const csrf = c.get('csrf');
-    return c.html(appPage({ title: `analytics/${id}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'work' }, agents, body }));
+    return c.html(appPage({ title: `analytics/${id}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'analytics' }, agents, body }));
   });
 
   app.get('/w/:workspace/work/:key', async (c) => {
