@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.81.0](https://github.com/orchard-suite/vantage/compare/v4.80.0...v4.81.0) (2026-12-01)
+
+### Features
+
+* **vantage:** take a request's labels at the door ([78c99c2](https://github.com/orchard-suite/vantage/commit/78c99c22aae2aa847228a521fdbcf2f5973f54b7))
+
 ## [4.80.0](https://github.com/orchard-suite/vantage/compare/v4.79.1...v4.80.0) (2026-12-01)
 
 ### Features
