@@ -65,6 +65,11 @@ and read the section that matters of what comes back
 (`vantage_read SHOP-2001#decision`). Read a whole record only when you
 will rewrite most of it.
 
+Search before anything else, even before you ask who decided: the
+question is better with what the registry already holds. Then say what
+you found: the record that already makes this decision, or that none
+does, naming the related records and why they do not.
+
 - The decision stands and only gets sharper (more examples, a clearer
   rule, new links): **refine** it with `vantage_patch`, sending only the
   sentences that change. Last updated moves. Send `minor: true` only for
@@ -88,7 +93,9 @@ a record each.
 
 - **Decision makers**: the real people who decided, by name, in
   `deciders`. If you do not know who decided, ask before you write
-  anything. Never guess, and never put a role or a team where a name
+  anything: after the search of step 3, and with the outline of the
+  record you would write (its sections, category, and the boxes it
+  governs). Never guess, and never put a role or a team where a name
   belongs.
 - **Authors and owner**: leave both out. The hub names the person you
   act for as author, and gives the record its scope's steward as
