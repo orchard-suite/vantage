@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.67.0](https://github.com/orchard-suite/vantage/compare/v4.66.1...v4.67.0) (2026-12-01)
+
+### Features
+
+* **vantage:** read counted facts as analytics ([0e55c2e](https://github.com/orchard-suite/vantage/commit/0e55c2e59539176445e2e188abbc319fdf3f83a7))
+
 ## [4.66.1](https://github.com/orchard-suite/vantage/compare/v4.66.0...v4.66.1) (2026-12-01)
 
 ### Bug Fixes
