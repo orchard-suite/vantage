@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.81.1](https://github.com/orchard-suite/vantage/compare/v4.81.0...v4.81.1) (2026-12-01)
+
+### Bug Fixes
+
+* **vantage:** name people as they go by on pages ([6db0fa0](https://github.com/orchard-suite/vantage/commit/6db0fa0debea72b5ae3bc191a789063c0fc3d7d4))
+
 ## [4.81.0](https://github.com/orchard-suite/vantage/compare/v4.80.0...v4.81.0) (2026-12-01)
 
 ### Features
