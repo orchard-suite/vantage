@@ -18,6 +18,7 @@ import { act, adminPage, bytes, diskBar, diskKey, treemap, type AdminFrame } fro
 import { flows } from './admin-flows.ts';
 import { personHref, purgeNote, wsTone } from './admin.ts';
 import { dayOf } from '../day.ts';
+import { who } from './people.ts';
 
 export interface AdminWorkspaceModel extends AdminFrame {
   readonly policy: FlowPolicy & { readonly GUEST_LINKS: boolean };
@@ -44,8 +45,8 @@ function abilities(role: 'owner' | 'author' | 'viewer', rule: DeleteRule): Can[]
 const MARK: Record<Can, string> = { yes: '<span class="can yes">Yes</span>', no: '<span class="can no">No</span>', own: '<span class="can own">Their own</span>' };
 
 function accessGrid(d: AdminWorkspaceDetail, ownerName: string | null, ownerId: string | null): string {
-  const row = (who: string, sub: string, role: 'owner' | 'author' | 'viewer', href = ''): string =>
-    `<tr><th scope="row"><span class="a-who">${avatar(who)}<span>${href ? `<a class="link" href="${escapeHtml(href)}">${escapeHtml(who)}</a>` : escapeHtml(who)}<span class="l-sub">${sub}</span></span></span></th>${abilities(role, d.deleteRule).map((c, i) => `<td data-k="${CAPS[i]}">${MARK[c]}</td>`).join('')}</tr>`;
+  const row = (name: string, sub: string, role: 'owner' | 'author' | 'viewer', href = ''): string =>
+    `<tr><th scope="row"><span class="a-who">${avatar(name)}<span>${href ? `<a class="link" href="${escapeHtml(href)}">${who(name)}</a>` : who(name)}<span class="l-sub">${sub}</span></span></span></th>${abilities(role, d.deleteRule).map((c, i) => `<td data-k="${CAPS[i]}">${MARK[c]}</td>`).join('')}</tr>`;
   const grantRow = (g: AdminGrant): string => row(g.name, `${g.role === 'author' ? 'Author' : 'Viewer'} · ${g.kind === 'user' ? 'a person' : g.kind === 'team' ? `team, ${plural(g.people, 'person', 'people')}` : `everyone, ${plural(g.people, 'person', 'people')}`}`, g.role, g.kind === 'user' ? personHref(g.subjectId) : '');
   const owner = ownerName ? row(ownerName, 'Owner', 'owner', ownerId ? personHref(ownerId) : '') : '';
   const grants = d.grants.filter((g) => !(g.kind === 'user' && g.subjectId === ownerId));
@@ -68,7 +69,7 @@ function diagramTable(m: AdminWorkspaceModel, now: number): string {
     const choices = m.targets.filter((t) => t.slug !== ws.slug).map((t) => `<option value="${escapeHtml(t.slug)}">${escapeHtml(t.name)}</option>`).join('');
     const manage = `<details class="row-menu"><summary class="btn sm">Manage</summary><div class="row-pop"><form class="admin-move" data-act="POST" data-url="${escapeHtml(`${doc}/move`)}"><label for="mv-${escapeHtml(d.id)}">Move to</label><select class="field" id="mv-${escapeHtml(d.id)}" name="workspace" required><option value="">Pick a workspace</option>${choices}</select><button class="btn sm">Move</button></form>${act('Delete', 'DELETE', doc, undefined, 'ghost', `Delete ${d.name} from ${ws.name}? Its versions, comments, guest links, and publications go with it.`)}</div></details>`;
     const extras = [d.recordings ? plural(d.recordings, 'voice walkthrough') : '', d.publications ? plural(d.publications, 'publication') : '', d.stars ? plural(d.stars, 'star') : ''].filter(Boolean).join(' · ');
-    return `<li class="drow d-cols"><span class="l-name"><b><a class="link" href="/w/${encodeURIComponent(ws.slug)}/${encodeURIComponent(d.slug)}">${escapeHtml(d.name)}</a></b><span class="l-sub">${d.maker ? `Made by ${escapeHtml(d.maker)}` : 'Maker unknown'}${extras ? ` · ${extras}` : ''}</span></span><span class="l-disk">${diskBar(d.disk, top)}<span class="a-num">${bytes(d.bytes)}</span></span><span class="a-num" data-k="views">${d.views}</span><span class="a-num" data-k="score">${d.score ?? '–'}</span><span class="a-num" data-k="versions">${d.versions}</span><span class="a-num" data-k="comments">${d.openComments ? `${d.comments}, ${d.openComments === d.comments ? 'all' : d.openComments} open` : d.comments}</span><span data-k="reaches">${reach(d, ws.reach)}</span><span class="l-when" data-k="changed">${when(d.updatedAt, now)}</span>${manage}</li>`;
+    return `<li class="drow d-cols"><span class="l-name"><b><a class="link" href="/w/${encodeURIComponent(ws.slug)}/${encodeURIComponent(d.slug)}">${escapeHtml(d.name)}</a></b><span class="l-sub">${d.maker ? `Made by ${who(d.maker)}` : 'Maker unknown'}${extras ? ` · ${extras}` : ''}</span></span><span class="l-disk">${diskBar(d.disk, top)}<span class="a-num">${bytes(d.bytes)}</span></span><span class="a-num" data-k="views">${d.views}</span><span class="a-num" data-k="score">${d.score ?? '–'}</span><span class="a-num" data-k="versions">${d.versions}</span><span class="a-num" data-k="comments">${d.openComments ? `${d.comments}, ${d.openComments === d.comments ? 'all' : d.openComments} open` : d.comments}</span><span data-k="reaches">${reach(d, ws.reach)}</span><span class="l-when" data-k="changed">${when(d.updatedAt, now)}</span>${manage}</li>`;
   });
   return `<div class="a-table">${head}<ul class="a-rows">${rows.join('')}</ul></div>`;
 }
@@ -99,7 +100,7 @@ export function adminWorkspaceHtml(m: AdminWorkspaceModel): string {
     w.disabledAt ? act('Restore', 'POST', `${api}/restore`, undefined, 'primary') : w.kind === 'team' ? act('Archive', 'POST', `/api/v1/workspaces/${encodeURIComponent(w.slug)}/archive`, undefined, 'ghost', `Archive ${w.name}? It is kept whole and read-only, and nobody sees it anywhere until an admin restores it here.`) : '',
     w.purgeAfter ? '' : act('Delete', 'POST', `${api}/disable`, undefined, 'ghost', `Delete ${w.name}? Nobody can open it, and it is purged after the grace period unless you restore it.`),
   ].join('');
-  const head = `<header class="adm-head"><div><h1><i class="a-dot tone-${wsTone(w)}" aria-hidden="true"></i>${escapeHtml(w.name)} ${purgeNote(w)}</h1><p class="adm-meta">${escapeHtml(owner)} · made ${dayOf(w.createdAt)} · ${w.changedAt ? `changed ${when(w.changedAt, now).toLowerCase()}` : 'nothing saved yet'}</p></div><div class="adm-tools">${tools}</div></header>`;
+  const head = `<header class="adm-head"><div><h1><i class="a-dot tone-${wsTone(w)}" aria-hidden="true"></i>${escapeHtml(w.name)} ${purgeNote(w)}</h1><p class="adm-meta">${who(owner)} · made ${dayOf(w.createdAt)} · ${w.changedAt ? `changed ${when(w.changedAt, now).toLowerCase()}` : 'nothing saved yet'}</p></div><div class="adm-tools">${tools}</div></header>`;
   const sum = `<p class="adm-sum">Holds <b class="a-num">${bytes(w.bytes)}</b>${share ? `, ${share}% of the deployment,` : ''} in ${plural(w.diagrams, 'diagram')} with ${plural(w.views, 'view')} and ${plural(w.versions, 'version')}${w.items ? `, and ${plural(w.items, 'work item')}` : ''}. ${plural(w.reach, 'person', 'people')} can open it through ${plural(w.grants, 'grant')}.</p>`;
   const disk = `<div class="adm-disk">${diskBar(w.disk, w.bytes, `${bytes(w.bytes)} on disk by kind`)}${diskKey(w.disk)}</div>`;
   const ws = encodeURIComponent(w.slug);

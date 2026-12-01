@@ -161,7 +161,7 @@ describe('runs', () => {
     expect(page.match(/class="run-lane"/g)).toHaveLength(2);
     expect(page).toContain('aria-current="page"><span class="n"><b>Cache bundle</b><small>claude-code · laptop-1</small>');
     expect(page).toContain('>SW-1</span>');
-    expect(page).toContain('Handed out by author@example.com');
+    expect(page).toContain('Handed out by <span title="author@example.com">author</span>');
     expect(page).toContain('<b>1 of 1</b><span>items shipped</span>');
     expect(page).toContain('<td>12 tests</td>');
     expect(page).toContain(`href="/w/${ws.slug}?tab=runs&amp;w=day%3A${dayOf()}&amp;run=run-bbbb2222"`);

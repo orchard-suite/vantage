@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { fakeFetch, testApp, SAMPLE_YAML, type TestOptions } from './testing.ts';
 import { DEFAULT_ORG } from './auth/authenticate.ts';
 import { postComment } from './mentions.ts';
-import { listNotifications } from './notify/notify.ts';
+import { listNotifications, notifyPerson } from './notify/notify.ts';
 
 /** An author's diagram, a reader granted through a team, and someone with no access. */
 async function seeded(opts: TestOptions = {}) {
@@ -98,6 +98,19 @@ describe('mentions', () => {
     const row = (await t.ctx.db.query<{ id: string; delivered: unknown }>("select id, delivered from notifications where kind = 'mention'"))[0]!;
     expect(event.key).toBe(row.id);
     expect(row.delivered).toEqual([{ channel: 'dispatch', ok: true, detail: '0 channels, 1 message' }]);
+  });
+
+  test('a message to Dispatch names people as they go by, while the stored notice keeps their address', async () => {
+    const dispatch = fakeFetch([{ match: 'dispatch.example.test/v1/events', status: 202, json: { event: {}, queued: 0, messages: 1, pages: 0, repeat: false } }]);
+    const { t, author, reader, ws } = await seeded({ fetch: dispatch.fetch, env: { DISPATCH_URL: 'https://dispatch.example.test', DISPATCH_TOKEN: 'vantage-token' } });
+    await t.ctx.db.query("update users set display_name = 'Avery Example' where id = $1", [author.principal.userId]);
+    const said = 'author@example.com gave you SHOP-4: Ship the cart';
+    const r = await notifyPerson(t.ctx, { orgId: DEFAULT_ORG, workspaceId: ws.id, userId: reader.principal.userId, kind: 'mention', title: said, body: `${said}. Ask stranger@example.com.` });
+    await r.delivery;
+    const event = JSON.parse(dispatch.calls[0]!.body!) as { title: string; text: string };
+    expect(event.title).toBe('Avery Example gave you SHOP-4: Ship the cart');
+    expect(event.text).toBe('Avery Example gave you SHOP-4: Ship the cart. Ask stranger@example.com.');
+    expect(r.row?.title).toBe(said);
   });
 
   test("records Dispatch's refusal on the notification", async () => {

@@ -138,4 +138,14 @@ describe('the record page', () => {
     expect(page).toContain('Work it drives<span>1</span>');
     expect(page).toContain(`<a class="rl-row" href="/w/${s.ws.slug}/work/REQ-1"><span class="ring not-started" aria-hidden="true"></span><span class="rl-t"><b>Build the orders API</b><span><span class="ib-key">REQ-1</span><span>Asked</span></span></span></a>`);
   });
+
+  test('names its writer by the name they go by, while the record keeps their address', async () => {
+    const s = await hub();
+    const written = await s.create({ status: 'accepted', deciders: ['Bob Example'] });
+    const [address] = (await s.read(written.ref)).authors;
+    expect(address).toContain('@');
+    const page = await (await s.t.app.request(`/w/${s.ws.slug}/decisions/${written.ref}`, { headers: { ...s.me.headers, accept: 'text/html' } })).text();
+    expect(page).toContain(`<dt>Written by</dt><dd><span class="rl-who" title="${address}"><span class="avatar fam-`);
+    expect(page).toMatch(/<dt>Written by<\/dt><dd>.*?<span>Avery Example<\/span><\/span><\/dd>/);
+  });
 });

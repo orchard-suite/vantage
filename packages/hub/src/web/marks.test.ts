@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { forWhom, historyLine, noticeParts, person } from './marks.ts';
+import { forWhom, historyLine, named, noticeParts, person } from './marks.ts';
+import { withNames } from './people.ts';
 
 describe('the marks lists share', () => {
   test('an agent reads without the person it works for', () => {
@@ -28,6 +29,14 @@ describe('the marks lists share', () => {
     expect(person('user@example.com')).toContain('title="user@example.com"');
     expect(person('user@example.com')).toContain('<span>user</span>');
     expect(person('Ada Example')).toContain('<span>Ada Example</span>');
+  });
+
+  test('on a page, a person and a sentence show the name each address goes by', () => {
+    withNames(new Map([['user@example.com', 'Ada Example']]), () => {
+      expect(person('User@Example.com')).toContain('<span>Ada Example</span>');
+      expect(person('User@Example.com')).toContain('title="User@Example.com"');
+      expect(named('moved by user@example.com, asked by other@example.com')).toBe('moved by Ada Example, asked by other');
+    });
   });
 });
 

@@ -14,6 +14,7 @@ import { escapeHtml } from './html.ts';
 import { plural } from './library.ts';
 import { adminPage, type AdminFrame } from './admin-kit.ts';
 import { policyForm } from './authority.ts';
+import { who } from './people.ts';
 
 export interface GovernanceModel extends AdminFrame {
   readonly g: Governance;
@@ -65,7 +66,7 @@ function tree(g: Governance): string {
 
 function deputies(list: readonly DeputyRow[]): string {
   if (!list.length) return '<p class="none-line">No deputies in force. A person names theirs on their Account page, or at policies.</p>';
-  return `<div class="gov-scroll"><table class="gov-table"><thead><tr><th>Rules for</th><th>Deputy</th><th>Until</th></tr></thead><tbody>${list.map((d) => `<tr><td>${escapeHtml(d.ruler)}</td><td>${escapeHtml(d.deputy)}</td><td>${escapeHtml(d.until)}</td></tr>`).join('')}</tbody></table></div>`;
+  return `<div class="gov-scroll"><table class="gov-table"><thead><tr><th>Rules for</th><th>Deputy</th><th>Until</th></tr></thead><tbody>${list.map((d) => `<tr><td>${who(d.ruler)}</td><td>${who(d.deputy)}</td><td>${escapeHtml(d.until)}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
 function waiting(g: Governance): string {
@@ -79,7 +80,7 @@ function waiting(g: Governance): string {
 
 function changes(g: Governance): string {
   if (!g.changes.length) return '<p class="none-line">No ruling policy has changed yet.</p>';
-  return `<div class="gov-scroll"><table class="gov-table"><thead><tr><th>When</th><th>Who</th><th>What changed</th><th>Who gained or lost the right to rule</th></tr></thead><tbody>${g.changes.map((c) => `<tr><td>${escapeHtml(c.at.toISOString().slice(0, 16).replace('T', ' '))} UTC</td><td>${escapeHtml(c.who)}</td><td>${escapeHtml(c.changes.join('; '))}</td><td>${escapeHtml(c.shift.join('; ') || 'Nobody')}</td></tr>`).join('')}</tbody></table></div>`;
+  return `<div class="gov-scroll"><table class="gov-table"><thead><tr><th>When</th><th>Who</th><th>What changed</th><th>Who gained or lost the right to rule</th></tr></thead><tbody>${g.changes.map((c) => `<tr><td>${escapeHtml(c.at.toISOString().slice(0, 16).replace('T', ' '))} UTC</td><td>${who(c.who)}</td><td>${escapeHtml(c.changes.join('; '))}</td><td>${escapeHtml(c.shift.join('; ') || 'Nobody')}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
 function standard(g: Governance): string {

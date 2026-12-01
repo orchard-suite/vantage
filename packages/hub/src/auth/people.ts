@@ -73,6 +73,25 @@ export async function accountNames(db: Db, orgId: string, names: readonly string
   }));
 }
 
+/**
+ * The name each address's person goes by, for every address in the
+ * organization whose person has a display name: what a page shows where a
+ * record, an item, or a sentence names someone by an address.
+ */
+export async function displayNames(db: Db, orgId: string): Promise<Map<string, string>> {
+  const rows = await db.query<{ address: string; name: string }>(
+    "select a.address, btrim(u.display_name) as name from person_addresses a join users u on u.id = a.user_id where a.org_id = $1 and btrim(coalesce(u.display_name, '')) <> ''",
+    [orgId],
+  );
+  return new Map(rows.filter((r) => !normalAddress(r.name)).map((r) => [r.address, r.name]));
+}
+
+/** An address inside a sentence. */
+const ADDRESS_IN_TEXT = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
+
+/** Each address in a sentence as `as` names it: "by user@example.com" reads "by Avery Example". */
+export const namesIn = (text: string, as: (address: string) => string): string => text.replace(ADDRESS_IN_TEXT, (a) => as(a));
+
 /** Who holds each of these addresses now, disabled or not, and whether they are pending. */
 export async function holdersOf(db: Db, orgId: string, addresses: readonly string[]): Promise<Map<string, { userId: string; pending: boolean; disabled: boolean }>> {
   if (!addresses.length) return new Map();

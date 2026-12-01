@@ -14,6 +14,7 @@ import { escapeHtml } from './html.ts';
 import { avatar } from './frame.ts';
 import { plural, when } from './library.ts';
 import { adminPage, type AdminFrame } from './admin-kit.ts';
+import { who } from './people.ts';
 
 export interface RevisionsModel {
   /** YYYY-MM. */
@@ -77,7 +78,7 @@ function personRow(p: PersonUse | undefined, own: PersonLimits | undefined, id: 
     : 'Nothing this month';
   const pills = [p ? `<span class="pill">${tokens(p.total)} tokens</span>` : '', p?.cacheRead || p?.cacheWrite ? `<span class="pill">${tokens(p.cacheRead + p.cacheWrite)} cached</span>` : '', own?.blocked ? '<span class="pill bad">Blocked</span>' : own ? '<span class="pill info">Own limits</span>' : ''].join('');
   const form = `<details class="own"><summary class="btn sm">Limits</summary><form data-act="PUT" data-url="${escapeHtml(url)}">${capField('daily', 'Per day', own?.daily, 'Default')}${capField('monthly', 'Per month', own?.monthly, 'Default')}<label class="cap check"><input type="checkbox" name="blocked"${own?.blocked ? ' checked' : ''}><span>Block</span></label><button class="btn sm primary">Save</button>${own ? `<button class="btn sm ghost" type="button" data-act="DELETE" data-url="${escapeHtml(url)}">Use defaults</button>` : ''}</form></details>`;
-  return `<div class="mem-row admin-pub">${avatar(name)}<div class="pub-what"><b>${escapeHtml(name)}</b><span>${what}</span></div>${pills}<div class="admin-acts">${form}</div></div>`;
+  return `<div class="mem-row admin-pub">${avatar(name)}<div class="pub-what"><b>${who(name)}</b><span>${what}</span></div>${pills}<div class="admin-acts">${form}</div></div>`;
 }
 
 /** The Revisions page at /admin/revisions. */

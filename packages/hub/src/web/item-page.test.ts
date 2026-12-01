@@ -73,7 +73,7 @@ describe('an item page in plain words', () => {
     const html = page(card({ working: { by: 'an agent for user@example.com', until: '2026-11-30T02:40:00Z' } }));
     expect(html).toContain('<b>Building</b><span class="since">since today</span>');
     expect(html).toContain('<dt>Owner</dt><dd><span class="none">Nobody</span></dd>');
-    expect(html).toMatch(/<dt>Held by<\/dt><dd><span class="rl-who" title="user@example.com"><span class="avatar [^"]*" aria-hidden="true">UE<\/span><span>user<\/span><\/span><\/dd>/);
+    expect(html).toMatch(/<dt>Held by<\/dt><dd><span class="rl-who" title="user@example.com"><span class="avatar [^"]*" aria-hidden="true">US<\/span><span>user<\/span><\/span><\/dd>/);
     expect(html).toContain('<span>an agent for user@example.com, until today, 8:40 PM CST</span>');
   });
 

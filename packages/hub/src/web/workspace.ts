@@ -35,6 +35,7 @@ import { JOURNAL_SCRIPT, journalTab, type JournalView } from './journal-page.ts'
 import { keepsJournal } from '../journal/text.ts';
 import type { Crumb, SpaceLink } from './frame.ts';
 import type { IconName } from './icons.ts';
+import { who } from './people.ts';
 
 export type WorkspaceTab = 'overview' | 'journal' | 'documents' | 'decisions' | 'work' | 'runs' | 'analytics' | 'connectors' | 'publications' | 'members' | 'activity' | 'settings';
 
@@ -254,7 +255,7 @@ function activity(m: WorkspaceModel, now: number): string {
   const items = list.map((a) => {
     const [verb, tone] = SAID[a.what] ?? [a.what.replace(/\./g, ' '), 'slate'];
     const dot = tone === 'accent' ? 'var(--accent)' : `var(--${tone}-stroke)`;
-    return `<li><span class="dot" style="background:${dot}"></span><div><span><b>${escapeHtml(a.who)}</b> ${escapeHtml(verb)}${a.subject ? ` <b>${escapeHtml(a.subject)}</b>` : ''}</span><time datetime="${a.at.toISOString()}">${when(a.at, now)}</time></div></li>`;
+    return `<li><span class="dot" style="background:${dot}"></span><div><span><b>${who(a.who)}</b> ${escapeHtml(verb)}${a.subject ? ` <b>${escapeHtml(a.subject)}</b>` : ''}</span><time datetime="${a.at.toISOString()}">${when(a.at, now)}</time></div></li>`;
   });
   return `<section aria-labelledby="t-head">${intro}<ol class="feed">${items.join('')}</ol></section>`;
 }

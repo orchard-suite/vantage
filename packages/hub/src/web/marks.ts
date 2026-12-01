@@ -2,6 +2,8 @@
 import type { Row } from '../tracking/read.ts';
 import { escapeHtml } from './html.ts';
 import { familyFor, initials } from './frame.ts';
+import { nameOf } from './people.ts';
+import { namesIn } from '../auth/people.ts';
 import { calendarDay, shortDay } from '../day.ts';
 
 /** The status ring every list draws: a state's class, or a proposed record. */
@@ -20,21 +22,22 @@ export function agentFace(label: string, live: boolean): string {
 }
 
 /** A person's face alone, in a row, their name on hover. */
-export function face(name: string): string {
+export function face(raw: string): string {
+  const name = nameOf(raw);
   return `<span class="avatar fam-${familyFor(name)}" title="${escapeHtml(name)}" role="img" aria-label="${escapeHtml(name)}"><span aria-hidden="true">${escapeHtml(initials(name))}</span></span>`;
 }
 
-/** A person in a rail: their face and the name a reader knows them by; an address shows its name part, the whole of it on hover. */
-export function person(name: string): string {
-  const at = name.indexOf('@');
-  return `<span class="rl-who" title="${escapeHtml(name)}"><span class="avatar fam-${familyFor(name)}" aria-hidden="true">${escapeHtml(initials(name))}</span><span>${escapeHtml(at > 0 ? name.slice(0, at) : name)}</span></span>`;
+/** A person in a rail: their face and the name they go by, the address on hover. */
+export function person(raw: string): string {
+  const name = nameOf(raw);
+  return `<span class="rl-who" title="${escapeHtml(raw)}"><span class="avatar fam-${familyFor(name)}" aria-hidden="true">${escapeHtml(initials(name))}</span><span>${escapeHtml(name)}</span></span>`;
 }
 
 /** An agent's label without whom it works for: the reader is the one it works for, so "vantage on a laptop for user@example.com" reads "vantage on a laptop". */
 export const forWhom = (text: string): string => text.replace(/ for [^\s@]+@[^\s,.:;]+(\.[^\s,.:;]+)*/g, '');
 
-/** Each address in a sentence as its name part, the way a rail shows a person: "by user@example.com" reads "by user". */
-export const named = (text: string): string => text.replace(/([\w.+-]+)@[\w-]+(\.[\w-]+)+/g, '$1');
+/** Each address in a sentence as the name its person goes by, the way a rail shows them: "by user@example.com" reads "by Avery Example". */
+export const named = (text: string): string => namesIn(text, nameOf);
 
 /** A clock time "18:02" as a person says it, "6:02 PM". */
 function twelve(clock: string): string {

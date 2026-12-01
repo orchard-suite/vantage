@@ -5,6 +5,7 @@ import { compress } from 'hono/compress';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
 import { authMiddleware, csrfGuard, errorHandler, readOnlyGuard, requestLog, securityHeaders } from './middleware.ts';
+import { peopleNames } from './people.ts';
 import { pageRoutes } from './pages.ts';
 import { isPageRequest, pageError } from './page-errors.ts';
 import { authRoutes } from './auth-routes.ts';
@@ -75,6 +76,7 @@ export function createHubApp(ctx: AppContext, opts: HubAppOptions = {}): Hono<Hu
   app.use('*', authMiddleware(ctx));
   app.use('*', csrfGuard(ctx.config.PUBLIC_URL));
   app.use('*', readOnlyGuard());
+  app.use('*', peopleNames(ctx));
   app.route('/', authRoutes(ctx, opts.oidc));
   const api = apiRoutes(ctx);
   app.route('/api/v1', api.app);

@@ -19,6 +19,7 @@ import { READER_THEMES, type ReaderTheme } from '../theme.ts';
 import type { AgentSetup } from '../agents.ts';
 import { agentBox } from './agent-box.ts';
 import { named } from './marks.ts';
+import { nameOf } from './people.ts';
 import { favoriteList, type Favorite, type FavoriteState } from '../favorites/model.ts';
 
 export interface FrameWorkspace {
@@ -113,7 +114,8 @@ export function monograms(spaces: readonly { readonly slug: string; readonly nam
   return out;
 }
 
-export function avatar(name: string, extra = ''): string {
+export function avatar(raw: string, extra = ''): string {
+  const name = nameOf(raw);
   return `<span class="avatar fam-${familyFor(name)}${extra ? ` ${extra}` : ''}" title="${escapeHtml(name)}">${escapeHtml(initials(name))}</span>`;
 }
 
