@@ -3683,11 +3683,14 @@ team's own scope (VAN-3075).
   ```yaml
   access:
     viewers: [department]   # kinds above the owner whose whole subtree reads
+    programs: [program]     # kinds that are programs: their people read only through the program axis
   ```
 
   The owner's groups author: the owner's and those below it, down to the
-  next scope of a viewer kind. The nearest scope of each viewer kind at or
-  above the owner reads, with everything below it. The program's groups
+  next scope of a viewer kind or a program kind. The nearest scope of each
+  viewer kind at or above the owner reads, with everything below it but
+  what sits under a program. A program's people read only the workspaces
+  that serve the program. The program's groups
   read: the program's and those below it, its steward's, and every scope
   that serves it. A `general` workspace is also open to the whole
   organization; a `restricted` one keeps only its owner's authors. The
