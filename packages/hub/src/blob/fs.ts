@@ -89,7 +89,10 @@ export function fsBlobStore(root: string, log: Logger): BlobStore {
     delete: async (key) => {
       await rm(pathOf(key), { force: true });
     },
+    // The walk starts at the deepest directory the prefix names, so a narrow
+    // prefix reads only its own subtree, never the whole store.
     list: async (prefix) => {
+      const base = prefix.slice(0, prefix.lastIndexOf('/') + 1).replace(/\/$/, '');
       const out: string[] = [];
       const walk = async (dir: string): Promise<void> => {
         let entries: import('node:fs').Dirent[];
@@ -104,7 +107,7 @@ export function fsBlobStore(root: string, log: Logger): BlobStore {
           else if (!e.name.endsWith('.tmp')) out.push(relative(root, full).split('\\').join('/'));
         }
       };
-      await walk(root);
+      await walk(base ? pathOf(base) : root);
       return out.filter((k) => k.startsWith(prefix));
     },
     ping: async () => {

@@ -1,4 +1,5 @@
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, spyOn, test } from 'bun:test';
+import * as fsp from 'node:fs/promises';
 import { mkdtemp, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -47,6 +48,26 @@ describe('fs blob store', () => {
       expect(new Uint8Array(await new Response(back!.body).arrayBuffer())).toEqual(sent);
     } finally {
       server.stop(true);
+    }
+  });
+
+  test('a list reads only under the directory its prefix names, never the rest of the store', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'vantage-blob-'));
+    const store = fsBlobStore(root, silentLogger);
+    for (let i = 0; i < 40; i++) await store.put(`renders/r${i}/pic.png`, new Uint8Array([i]), 'image/png');
+    await store.put('connector-files/o/s/aa', new Uint8Array([1]), 'application/octet-stream');
+    await store.put('connector-files/o/s/ab', new Uint8Array([2]), 'application/octet-stream');
+    await store.put('connector-files/o/t/aa', new Uint8Array([3]), 'application/octet-stream');
+    const reads = spyOn(fsp, 'readdir');
+    try {
+      expect((await store.list('connector-files/o/s/a')).sort()).toEqual(['connector-files/o/s/aa', 'connector-files/o/s/ab']);
+      const dirs = reads.mock.calls.map((c) => String(c[0]));
+      expect(dirs).toEqual([join(root, 'connector-files/o/s')]);
+      expect((await store.list('connector-files/')).sort()).toEqual(['connector-files/o/s/aa', 'connector-files/o/s/ab', 'connector-files/o/t/aa']);
+      expect(reads.mock.calls.map((c) => String(c[0])).some((d) => d.includes('renders'))).toBe(false);
+      expect(await store.list('nothing/here/')).toEqual([]);
+    } finally {
+      reads.mockRestore();
     }
   });
 });

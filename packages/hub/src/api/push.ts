@@ -135,7 +135,7 @@ export function pushRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     const sha = c.req.param('sha');
     if (!/^[0-9a-f]{64}$/.test(sha)) throw badRequest('a file is named by its SHA-256 in lower-case hex');
     const key = connectorFileKey(source.org_id, source.id, sha);
-    return c.body(null, (await ctx.blob.list(key)).includes(key) ? 204 : 404);
+    return c.body(null, (await ctx.blob.size(key)) === undefined ? 404 : 204);
   });
 
   reg.add({ method: 'put', path: '/connector/:connector/files/:sha', summary: "Send a file's bytes ahead of the batch that names it by its SHA-256 (VAN-3076), such as a mirrored ticket's attachment; the hub checks the hash", tag: 'push', params: ['connector', 'sha'], auth: 'source', responses: { '204': 'stored', '400': 'the bytes do not hash to the name', '413': 'body too large' } });

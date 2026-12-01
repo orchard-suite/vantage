@@ -14,7 +14,7 @@ export interface BlobStore {
   /** An object's size in bytes, or undefined when nothing is stored at the key. */
   size(key: string): Promise<number | undefined>;
   delete(key: string): Promise<void>;
-  /** Keys under a prefix, for garbage collection. */
+  /** Keys under a prefix, for garbage collection. Whether one key is held is `size`, never a list. */
   list(prefix: string): Promise<string[]>;
   /** Reachability probe for /readyz. */
   ping(): Promise<void>;
