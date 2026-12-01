@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.88.1](https://github.com/orchard-suite/vantage/compare/v4.88.0...v4.88.1) (2026-12-01)
+
+### Bug Fixes
+
+* **vantage:** stop the eval gate on machine faults ([cfd6a5d](https://github.com/orchard-suite/vantage/commit/cfd6a5d28e27af73b448cc67c41ea67205992a85))
+* **vantage:** name what a full test process holds ([7ce46ac](https://github.com/orchard-suite/vantage/commit/7ce46acd9eea111d98e83c8e2ba4a5b1c09cff41))
+
 ## [4.88.0](https://github.com/orchard-suite/vantage/compare/v4.87.7...v4.88.0) (2026-12-01)
 
 ### Features
