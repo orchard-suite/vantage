@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.70.0](https://github.com/orchard-suite/vantage/compare/v4.69.1...v4.70.0) (2026-12-01)
+
+### Features
+
+* **vantage:** redesign the hub pages, desk first ([fee68cd](https://github.com/orchard-suite/vantage/commit/fee68cd9b78db0787dcba3180c3b92477694a1f6))
+
 ## [4.69.1](https://github.com/orchard-suite/vantage/compare/v4.69.0...v4.69.1) (2026-12-01)
 
 ### Bug Fixes
