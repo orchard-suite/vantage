@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.73.1](https://github.com/orchard-suite/vantage/compare/v4.73.0...v4.73.1) (2026-12-01)
+
+### Bug Fixes
+
+* **vantage:** keep eval scores outside the tree ([c367d34](https://github.com/orchard-suite/vantage/commit/c367d345d758facd6a11677f70efa184375426a3))
+
 ## [4.73.0](https://github.com/orchard-suite/vantage/compare/v4.72.0...v4.73.0) (2026-12-01)
 
 ### Features
