@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.87.4](https://github.com/orchard-suite/vantage/compare/v4.87.3...v4.87.4) (2026-12-01)
+
+### Bug Fixes
+
+* **vantage:** map labels a kind no longer has ([dc37619](https://github.com/orchard-suite/vantage/commit/dc3761940f3c96ae20c111386c4e96982d28ed8d))
+
 ## [4.87.3](https://github.com/orchard-suite/vantage/compare/v4.87.2...v4.87.3) (2026-12-01)
 
 ### Bug Fixes
