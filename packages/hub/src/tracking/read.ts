@@ -39,6 +39,7 @@ import type { Grade } from './grade.ts';
 import { hasFact } from './facts.ts';
 import { lineupPlaces, lineupSql } from '../steering/load.ts';
 import { lineupOf } from '../steering/rules.ts';
+import { relabeledText } from './relabel.ts';
 import { claimText, RENEWALS_SQL, UNRENEWED_SQL, type Renewals } from './renewals.ts';
 
 export interface Card {
@@ -446,6 +447,8 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
       return `mirrored from its tracker${d.state !== undefined ? `, in ${d.state}` : ''}${[d.title !== undefined ? 'title' : '', d.labels ? 'labels' : '', d.owner !== undefined ? 'owner' : '', d.bodyId ? 'body' : ''].filter(Boolean).map((x, i) => `${i ? ',' : ';'} ${x}`).join('')}`;
     case 'restated':
       return d.from === d.to ? `restated: ${d.to} is now ${d.class}, as its kind changed` : `restated ${d.from} → ${d.to}, as its kind moved onto another lifecycle`;
+    case 'relabeled':
+      return relabeledText(d.labels);
     case 'graded':
       return `done, now ${d.grade}, by its proof`;
     case 'held':

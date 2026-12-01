@@ -20,6 +20,7 @@ import { renameKinds } from './roster.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { append, HUB, lockFeed, stateById, type Actor } from './store.ts';
 import { actorOf } from './write.ts';
+import { relabelItems, strandedLabels } from './relabel.ts';
 
 export interface Registering {
   readonly orgId: string;
@@ -146,8 +147,13 @@ async function relayDependents(tx: Db, orgId: string, base: Pick<KindRow, 'prefi
     // A kind that follows its base's lifecycle moves with the base's restate map.
     const follows = !(d.definition.drawnIn.shipped === undefined && d.definition.drawnIn.kind === undefined);
     const restate = def.restate ?? (follows ? (base.definition.restate ?? {}) : {});
-    problems.push(...(await stranded(tx, d, def, restate)));
-    if (!problems.length) await restateItems(tx, orgId, d, def, restate, actor, versionId);
+    // Its labels come from its base, so a label the base takes off moves by the base's relabel map unless it names its own.
+    const relabel = def.relabel ?? base.definition.relabel ?? {};
+    problems.push(...(await stranded(tx, d, def, restate)), ...(await strandedLabels(tx, d, def, relabel)));
+    if (!problems.length) {
+      await restateItems(tx, orgId, d, def, restate, actor, versionId);
+      await relabelItems(tx, orgId, d, def, relabel, actor, versionId);
+    }
     if (canonical(def) === canonical(d.definition)) continue;
     await tx.query('update item_kinds set definition = $2, updated_at = now() where id = $1', [d.id, JSON.stringify(def)]);
     if (JSON.stringify(d.definition.roles) !== JSON.stringify(def.roles) || JSON.stringify(d.definition.moves) !== JSON.stringify(def.moves)) await renameKinds(tx, orgId, [d.id]);
@@ -184,12 +190,15 @@ export async function registerKind(tx: Db, input: Registering): Promise<KindRow 
   for (const r of counted) {
     if (!def.states.some((s) => s.id === r.state) && def.restate?.[r.state] === undefined) throw badRequest(`${r.n} item(s) of kind ${def.prefix} are in state ${r.state}, which the lifecycle no longer draws; keep the state, move them out first, or name the state each takes under kind.restate (${r.state}: <state>)`);
   }
+  const labelsLeft = existing ? await strandedLabels(tx, existing, def, def.relabel) : [];
+  if (labelsLeft.length) throw badRequest(`nothing was saved: ${labelsLeft.join('; ')}`);
   const actor = input.writer ? actorOf(input.writer) : HUB;
   if (existing) {
     await tx.query('update item_kinds set prefix = $2, name = $3, definition = $4, version_id = $5, workspace_id = $6, updated_at = now() where id = $1', [existing.id, def.prefix, def.name, JSON.stringify(def), input.versionId, input.workspaceId]);
     // A changed roster or lifecycle names the kind's items again, so who sees them follows the file.
     if (items && (JSON.stringify(existing.definition.roles) !== JSON.stringify(def.roles) || JSON.stringify(existing.definition.moves) !== JSON.stringify(def.moves))) await renameKinds(tx, input.orgId, [existing.id]);
     await restateItems(tx, input.orgId, existing, def, def.restate ?? {}, actor, input.versionId);
+    await relabelItems(tx, input.orgId, existing, def, def.relabel ?? {}, actor, input.versionId);
     const problems: string[] = [];
     await relayDependents(tx, input.orgId, { prefix: def.prefix, definition: def }, problems, actor, input.versionId);
     if (problems.length) throw badRequest(`nothing was saved: this change to kind ${def.prefix} would strand what builds on it. ${problems.join('; ')}. Keep what they rely on, or change those kinds first`, { kinds: [...new Set(problems.map((x) => /^kind (\S+?):?\s/.exec(x)?.[1] ?? ''))].filter(Boolean) });
