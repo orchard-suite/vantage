@@ -74,8 +74,12 @@ describe('standing delegations', () => {
     expect((await refusal(put(t.ctx, bot, { item: 'SW-1', title: 'Settle every payout' }, 'p3'))).message).toContain('you may propose it');
     expect((await findItem(t.ctx, ada.principal, 'SW-1')).item.notes).toBe(0);
     const told = await t.ctx.db.query<{ title: string; body: string }>("select title, body from notifications where user_id = $1 and kind = 'refused' order by created_at", [ada.principal.userId]);
-    expect(told.length).toBe(2);
+    // Two refusals in one run under one delegation tell the grantor once; another run tells them again.
+    expect(told.length).toBe(1);
     expect(told[0]!.title).toBe('vantage on laptop-1 was refused under delegations/1 on SW-1');
+    await refusal(note(t.ctx, { ...bot, run: 'run-2' }, 'SW-1', 'Nearly there.', 'n3'));
+    await refusal(note(t.ctx, { ...bot, run: 'run-2' }, 'SW-2', 'Nearly there.', 'n4'));
+    expect((await t.ctx.db.query("select id from notifications where user_id = $1 and kind = 'refused'", [ada.principal.userId])).length).toBe(2);
     const lines = (await history(t.ctx, await findItem(t.ctx, ada.principal, 'SW-2'))).lines;
     expect(lines.some((l) => l.includes('vantage on laptop-1 for ada@example.com under delegations/1 from ada@example.com: linked relates'))).toBe(true);
     const under = await t.ctx.db.query<{ n: number }>("select count(*)::int as n from item_events where under_delegation is not null and type in ('created', 'linked')");

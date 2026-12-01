@@ -65,9 +65,10 @@ export type Channel = (typeof CHANNELS)[number];
 /**
  * Each kind's channel until a person changes it (VAN-6003). Email is for
  * what waits on the person to act and stays waiting until they do: a move
- * they must make, a question, a mention, an act their agent may not take
- * alone, and work of theirs that is late. Everything else is news, and news
- * stays in the inbox. Drift is already on the diagram, so it starts off.
+ * they must make, a question, a mention, and work of theirs that is late.
+ * Everything else is news, and news stays in the inbox. A refused act is
+ * news: the agent is told to propose, and the proposal is what waits.
+ * Drift is already on the diagram, so it starts off.
  */
 export const DEFAULT_CHANNEL: Readonly<Record<NotificationKind, Channel>> = {
   drift: 'off',
@@ -83,7 +84,7 @@ export const DEFAULT_CHANNEL: Readonly<Record<NotificationKind, Channel>> = {
   'due-soon': 'inbox',
   overdue: 'email',
   lapsed: 'inbox',
-  refused: 'email',
+  refused: 'inbox',
   insight: 'inbox',
   proof: 'inbox',
 };

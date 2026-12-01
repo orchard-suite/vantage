@@ -23,7 +23,7 @@ import type { EventData, ItemState } from './state.ts';
 export class PolicyRefusal extends HttpError {
   constructor(
     message: string,
-    readonly notice: { readonly orgId: string; readonly workspaceId: string; readonly grantor: string; readonly item: string | undefined; readonly title: string; readonly text: string },
+    readonly notice: { readonly orgId: string; readonly workspaceId: string; readonly grantor: string; readonly item: string | undefined; readonly title: string; readonly text: string; readonly once: string },
   ) {
     super(403, message);
   }
@@ -77,7 +77,9 @@ export class Underway {
       grantor: first!.s.grantedBy,
       item: prior?.key,
       title: `${agent} was refused under ${DELEGATIONS}/${first!.s.number} on ${what}`,
-      text: clip(`${agent} for ${await email(this.tx, this.p.userId)} tried what ${underText(first!.s, first!.grantor)} does not let it do alone: ${first!.why}.`),
+      text: clip(`${agent} for ${await email(this.tx, this.p.userId)} tried what ${underText(first!.s, first!.grantor)} does not let it do alone: ${first!.why}. It was told to propose instead; more refusals in the same run are not told again.`),
+      // One notice per run and delegation (VAN-6003): a run that trips the same rule on many items tells it once.
+      once: `refused:${first!.s.id}:${this.p.run ?? `${agentId}:${new Date().toISOString().slice(0, 10)}`}`,
     });
   }
 
@@ -93,7 +95,7 @@ export async function noticeRefusal(ctx: AppContext, r: PolicyRefusal): Promise<
   try {
     const n = r.notice;
     const link = n.item ? itemLink(ctx, await workspaceSlug(ctx, n.workspaceId), n.item) : undefined;
-    await notifyPerson(ctx, { orgId: n.orgId, workspaceId: n.workspaceId, userId: n.grantor, kind: 'refused', title: n.title, body: n.text, ...(link ? { link } : {}), ...(n.item ? { item: n.item } : {}) });
+    await notifyPerson(ctx, { orgId: n.orgId, workspaceId: n.workspaceId, userId: n.grantor, kind: 'refused', title: n.title, body: n.text, once: n.once, ...(link ? { link } : {}), ...(n.item ? { item: n.item } : {}) });
   } catch (err) {
     ctx.log.error('delegation.refusal.notice.failed', { error: err as Error });
   }

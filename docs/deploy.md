@@ -532,8 +532,10 @@ what it sends to Dispatch.
 Each person picks a channel per kind under "What you hear" on the
 Account page (`PUT /me/notifications`): email, the inbox alone, or off
 (VAN-6003). Email starts only for what waits on them to act: a move they
-must make, a question, a mention, an act their agent may not take alone,
-and overdue work. The rest starts in the inbox. Drift starts off; it is
+must make, a question, a mention, and overdue work. The rest starts in
+the inbox, a refused act under a standing delegation among it: the agent
+is told to propose, and its proposal is what waits. A run's refusals under
+one delegation are told once. Drift starts off; it is
 sent only when the disagreements change, never again for the same ones.
 No setting on the hub or the workspace changes a person's channels.
 
