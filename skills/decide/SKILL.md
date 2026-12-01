@@ -176,7 +176,10 @@ routine says to:
    records on no seam, the open conflicts, and the pairs ruled not a
    conflict. Never file one of those pairs again.
 2. Read each seam whole: `vantage_read <PREFIX>#seam-<n>`. Then each
-   category of records on no seam: `<PREFIX>#seam-off-<digit>`.
+   category of records on no seam: `<PREFIX>#seam-off-<digit>`. A long
+   one comes in pages; read every page, as each names the next
+   (`<PREFIX>#seam-off-3.2`). A clash can sit in a record's Context or
+   Consequences as well as its Decision.
 3. Keep a short note of what each record decides, by subject. Compare
    each record with the others on its seam, and with what earlier seams
    said on the same subject: what leaves the hub, who may approve, what a
