@@ -25,7 +25,7 @@ import { DOC_CHANNEL_PREFIX } from '../worker/artifacts.ts';
 import { keptAttachments, overlayAttachments, type Attachment } from './assets.ts';
 import type { FileMerge } from './pages.ts';
 import { indexDocument, movedCitationsOf, type MovedCitation } from '../decisions/citations.ts';
-import { brokenLinks, indexLinks, linkingDocuments, type BrokenLink } from './links.ts';
+import { brokenLinks, indexLinks, linkingDocuments, strandedItems, type BrokenLink, type StrandedLink } from './links.ts';
 import { registerKind } from '../tracking/register.ts';
 import { rebuildStandards } from '../standards/publish.ts';
 import { checkDocument, refuseErrors } from './check.ts';
@@ -58,8 +58,8 @@ export interface SaveInput {
 }
 
 export type SaveResult =
-  | { status: 'saved'; document: DocumentRow; version: VersionRow; merged: boolean; /** Decision citations that name a record by a number it held before it moved. */ moved: readonly MovedCitation[]; /** Pages in other documents that name what this save took away (VAN-3040). */ broken: readonly BrokenLink[] }
-  | { status: 'unchanged'; document: DocumentRow; version: VersionRow; moved: readonly MovedCitation[]; broken: readonly BrokenLink[] }
+  | { status: 'saved'; document: DocumentRow; version: VersionRow; merged: boolean; /** Decision citations that name a record by a number it held before it moved. */ moved: readonly MovedCitation[]; /** Pages in other documents that name what this save took away (VAN-3040). */ broken: readonly BrokenLink[]; /** Tracked items still linked to a box or view this save took away. */ stranded: readonly StrandedLink[] }
+  | { status: 'unchanged'; document: DocumentRow; version: VersionRow; moved: readonly MovedCitation[]; broken: readonly BrokenLink[]; stranded: readonly StrandedLink[] }
   | { status: 'conflict'; document: DocumentRow; head: VersionRow; diff: string; preview: string; conflicts: number; /** The page in conflict; absent when it is the YAML. */ path?: string };
 
 /** Saves one version, or refuses with 422 and every error when the version it would write has any; nothing is saved then. */
@@ -151,7 +151,7 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     const hash = await sha256(JSON.stringify(attachments.length ? { yaml, imports, attachments: attachments.map((a) => [a.path, a.hash]) } : { yaml, imports }));
     if (head && head.hash === hash && JSON.stringify(input.pins ?? head.pins) === JSON.stringify(head.pins)) {
       log.info('save.unchanged', { documentId: doc.id, head: head.id });
-      return { status: 'unchanged', document: doc, version: head, moved: await movedCitationsOf(tx, doc.id), broken: [] } satisfies SaveResult;
+      return { status: 'unchanged', document: doc, version: head, moved: await movedCitationsOf(tx, doc.id), broken: [], stranded: [] } satisfies SaveResult;
     }
     const id = randomId();
     await tx.query('insert into versions (id, org_id, document_id, hash, yaml, imports, pins, attachments, author_user_id, surface, message, parent_id) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)', [
@@ -184,6 +184,8 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     await indexLinks(tx, input.workspaceId, doc.id, facts.away);
     const broken = await brokenLinks(tx, doc.id, facts.holds);
     if (broken.length) log.info('save.links.broken', { documentId: doc.id, broken: broken.length });
+    const stranded = await strandedItems(tx, doc.id, facts.holds);
+    if (stranded.length) log.info('save.links.stranded', { documentId: doc.id, stranded: stranded.length });
     phases.lap('links');
     const jobId = await enqueueDraw(tx, { orgId: input.orgId, kind: 'render', documentId: doc.id, payload: { versionId: id } });
     // A page elsewhere that reads this document draws again; a view whose digest stays the same is taken as it was.
@@ -194,7 +196,7 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     phases.lap('draw');
     const version = (await versionById(tx, id))!;
     log.info('save.version.created', { documentId: doc.id, versionId: id, parent: head?.id ?? null, merged, renderJob: jobId, binds, files: attachments.length, });
-    return { status: 'saved', document: { ...doc, head_version_id: id, name }, version, merged, moved, broken } satisfies SaveResult;
+    return { status: 'saved', document: { ...doc, head_version_id: id, name }, version, merged, moved, broken, stranded } satisfies SaveResult;
   });
 }
 

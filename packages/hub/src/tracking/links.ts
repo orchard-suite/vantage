@@ -2,12 +2,13 @@
  * What an item links to, in the words people use and in the form the hub
  * keeps. Another item is kept by its id, a box or a view by its document's
  * id and its own, and a record by its ULID, so a rename or a move never
- * breaks a link. A target is checked when the link is made.
+ * breaks a link. A target is checked when the link is made, never when it
+ * is taken away: a box deleted since still leaves a link its item can drop.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { maybe } from '../db/db.ts';
-import { badRequest } from '../http.ts';
+import { HttpError, badRequest } from '../http.ts';
 import { requireDecision } from '../decisions/read.ts';
 import { loadStored } from '../documents/model.ts';
 import { documentAt } from '../text/things.ts';
@@ -76,6 +77,16 @@ export async function linkTarget(ctx: AppContext, p: Principal, f: Found, rel: L
   if (rel !== 'view' && !model?.nodes.has(id)) throw badRequest(`${m[1]}/${m[2]} has no box ${id}; vantage_outline ${m[1]}/${m[2]} lists its boxes`);
   if (rel === 'view' && !model?.views.some((v) => v.id === id)) throw badRequest(`${m[1]}/${m[2]} has no view ${id}; vantage_outline ${m[1]}/${m[2]} lists its views`);
   return `${at.doc.id}#${id}`;
+}
+
+/** The kept target of the link an item holds of this relation, named in the words a caller uses; undefined when it holds none. It never asks whether the thing still exists. */
+export async function heldLink(ctx: AppContext, p: Principal, f: Found, rel: LinkRel, target: string): Promise<string | undefined> {
+  const t = target.trim();
+  const held = f.item.links.filter((l) => l.rel === rel);
+  for (const l of held) if (l.target === t || (await linkText(ctx, rel, l.target)) === t) return l.target;
+  // A name in another form (an item by its owner key, a record by its slug) resolves as a new link would; one that no longer resolves names no link held.
+  const kept = await linkTarget(ctx, p, f, rel, t).catch((err: unknown) => (err instanceof HttpError ? undefined : Promise.reject(err)));
+  return held.find((l) => l.target === kept)?.target;
 }
 
 /** A goal is part of a goal of any kind, in any workspace its writer may read (VAN-3085). */

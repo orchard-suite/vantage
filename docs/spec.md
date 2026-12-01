@@ -187,7 +187,11 @@ save checks each against that document's head and refuses one that points
 at nothing, and writes what its head names into a link index. A save of
 the document named that takes a box, a view, or a heading away saves, and
 answers the pages elsewhere that now point at nothing (`brokenLinks`);
-those pages show the reference as broken. It queues a draw of every
+those pages show the reference as broken. It answers too the tracked
+items still linked to a box or a view it took away (`strandedItems`), save
+an item that retires it, and leaves their links as they are: an item's
+links show such a box as deleted, and taking a link away never asks that
+its target still exist. It queues a draw of every
 document that names it, and each view's digest reads what it takes from
 the other document, so only the pages and slides that changed draw again.
 A document's outline lists what it links to and what it is linked from.

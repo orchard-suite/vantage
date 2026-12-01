@@ -20,7 +20,7 @@ import { gradeOfMove } from './grade.ts';
 import { answered, append, lockFeed, PendingStates, stateById, type Actor } from './store.ts';
 import { CLAIM_MINUTES, LINK_RELS, NOTE_MAX, TITLE_MAX, type Claim, type EventData, type ItemState, type LabelValue, type LinkRel, type Owner } from './state.ts';
 import { findItem, requireAuthor, type Found } from './access.ts';
-import { goalUnderGoal, linkTarget, refuseLoop } from './links.ts';
+import { goalUnderGoal, heldLink, linkTarget, refuseLoop } from './links.ts';
 import { askCommitCheck, namedCommit } from './commit-check.ts';
 import { requireApp, requirePerson } from './apps.ts';
 import { dependents, rework } from './worked.ts';
@@ -562,13 +562,14 @@ export async function link(ctx: AppContext, p: Principal, ref: string, input: { 
   // A commit named by hand is checked by the git connector that reads it before it is proof (VAN-3037).
   const named = rel === 'proof' && !input.remove ? namedCommit(input.target) : undefined;
   if (named) return askCommitCheck(ctx, p, f, named);
-  const target = await linkTarget(ctx, p, f, rel, input.target);
+  // Taking a link away finds the one the item holds, never the thing it names, which may be gone.
+  const target = input.remove ? await heldLink(ctx, p, f, rel, input.target) : await linkTarget(ctx, p, f, rel, input.target);
   const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
   return commit({ ctx, p, key }, f.item.id, async (_tx, before) => {
     const s = before!;
     const has = s.links.some((l) => l.rel === rel && l.target === target);
     const named = (x: ItemState): ReturnType<typeof namedBy> => namedBy(f.kind.definition, x, members);
-    if (input.remove) return has ? { events: [{ id: s.id, data: { type: 'unlinked', rel, target } }], line: `${s.key} no longer ${rel} ${input.target}`, key: s.key, named } : { events: [], line: `unchanged: ${s.key} has no ${rel} link to ${input.target}`, key: s.key, named };
+    if (input.remove || target === undefined) return has && target !== undefined ? { events: [{ id: s.id, data: { type: 'unlinked', rel, target } }], line: `${s.key} no longer ${rel} ${input.target}`, key: s.key, named } : { events: [], line: `unchanged: ${s.key} has no ${rel} link to ${input.target}`, key: s.key, named };
     if (has) return { events: [], line: `unchanged: ${s.key} already ${rel} ${input.target}`, key: s.key, named };
     const events: { id: string; data: EventData }[] = [];
     const old = rel === 'part-of' ? s.links.find((l) => l.rel === 'part-of') : undefined;
