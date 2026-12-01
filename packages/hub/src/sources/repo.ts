@@ -148,7 +148,7 @@ export function connectorBlocked(row: Pick<SourceRow, 'approval' | 'enabled' | '
 
 /** Fields that say what a connector reads and as whom; changing any of them takes back an approval. */
 export function connectorChanged(before: Pick<SourceRow, 'connector' | 'client_id' | 'config'>, after: Pick<SourceRow, 'connector' | 'client_id' | 'config'>): boolean {
-  return before.connector !== after.connector || before.client_id.toLowerCase() !== after.client_id.toLowerCase() || JSON.stringify(before.config) !== JSON.stringify(after.config);
+  return before.connector !== after.connector || before.client_id.toLowerCase() !== after.client_id.toLowerCase() || canonicalJson(before.config) !== canonicalJson(after.config);
 }
 
 /**

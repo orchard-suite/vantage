@@ -19,6 +19,7 @@ import { renderDriftView } from '../api/drift.ts';
 import { ConnectorInput, createConnector, inputOf, PUSH_CONNECTOR, updateConnector } from '../sources/save.ts';
 import { nextRunAt, queueConnectorRun, runRefusal } from '../sources/runs.ts';
 import { clockOf } from '../day.ts';
+import { steeredMirrorConnector, steerOnly } from '../workspace-mirror.ts';
 
 type Content = { type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string };
 type ToolResult = { content: Content[]; isError?: boolean };
@@ -82,7 +83,9 @@ export function registerLiveTools(server: McpServer, ctx: AppContext, p: Princip
       },
     },
     guarded<{ workspace: string; connector?: string | undefined; name?: string | undefined; slug?: string | undefined; kind?: string | undefined; config?: Record<string, unknown> | undefined; clientId?: string | undefined; every?: number | undefined; enabled?: boolean | undefined }>('vantage_connector_save', async (args) => {
-      const ws = await requireWorkspace(ctx.db, p, args.workspace, 'author');
+      // A live mirror's owner or an org admin steers its own connector behind the lock (VAN-3076).
+      const own = args.connector ? await steeredMirrorConnector(ctx, p, args.workspace, args.connector) : undefined;
+      const ws = own?.ws ?? (await requireWorkspace(ctx.db, p, args.workspace, 'author'));
       const given = { name: args.name, slug: args.slug, connector: args.kind, config: args.config, clientId: args.clientId, every: args.every === 0 ? null : args.every, enabled: args.enabled };
       const set = Object.fromEntries(Object.entries(given).filter(([, v]) => v !== undefined));
       if (args.connector) {
@@ -90,6 +93,7 @@ export function registerLiveTools(server: McpServer, ctx: AppContext, p: Princip
         if (!s) return text(`connector ${args.connector} not found in ${args.workspace}`, true);
         const input = ConnectorInput.safeParse({ ...inputOf(s), ...set });
         if (!input.success) return text(`invalid connector: ${input.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`, true);
+        if (own) await steerOnly(ctx, ws, s, input.data);
         const after = await updateConnector(ctx, p, 'mcp', s, input.data);
         return text(`changed ${after.slug}: ${after.connector} client=${after.client_id} ${runsText(after)} approval=${after.approval} enabled=${after.enabled}`);
       }
@@ -104,8 +108,8 @@ export function registerLiveTools(server: McpServer, ctx: AppContext, p: Princip
     'vantage_connector_run',
     { description: 'Run a connector now in the hub\'s shared runner pool, instead of waiting for its interval. Authors of the workspace only. A run that already waits stands for this one.', inputSchema: { workspace: ref.workspace, connector: z.string().describe('Connector slug or id') } },
     guarded<{ workspace: string; connector: string }>('vantage_connector_run', async ({ workspace, connector }) => {
-      const ws = await requireWorkspace(ctx.db, p, workspace, 'author');
-      const s = await connectorIn(ctx.db, ws.id, connector);
+      const own = await steeredMirrorConnector(ctx, p, workspace, connector);
+      const s = own?.s ?? (await connectorIn(ctx.db, (await requireWorkspace(ctx.db, p, workspace, 'author')).id, connector));
       if (!s) return text(`connector ${connector} not found in ${workspace}`, true);
       const refused = runRefusal(s, ctx);
       if (refused) return text(refused, true);

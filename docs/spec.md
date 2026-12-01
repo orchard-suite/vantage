@@ -1479,9 +1479,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   items with the import's reader and mapping file, comments, links, and
   attachments included, refreshed incrementally. A workspace with a live
   mirror, or one its owner made read-only, takes no change to its content
-  from any person or agent; only the mirror's connector writes it. A mirror
+  from any person or agent; only the mirror's connector writes it. Its
+  owner and org admins still switch that connector on or off, set its
+  schedule, and run it now; nothing else of it changes while it mirrors. A mirror
   nests under its sister workspace, and its owner cuts it over in one
-  switch, keeping every item's provenance (VAN-3076). While it mirrors,
+  switch, keeping every item's provenance (VAN-3076). A cut-over workspace
+  mirrors again only while no item there was ever written by anyone but
+  its mirror's connector; armed again, it owes a full read: it reads every ticket, meets its
+  items by ticket key, and sends every file still owed (VAN-3078). While it mirrors,
   each item carries `source` (the system and key), `read only in Vantage:
   true`, and `edit at` (the tracker's link) on its card, its page, its
   text form, and every MCP read; its indexed text starts with "Mirrored
