@@ -50,9 +50,11 @@ describe('workspace page', () => {
     const html = await res.text();
     expect(html).toContain(`href="/w/${ws.slug}" aria-current="page"`);
     expect(html).toContain(`href="/w/${ws.slug}/sample"`);
-    expect(await (await t.app.request(`/w/${ws.slug}?tab=documents`, { headers: me.headers })).text()).toContain('Diagrams <span class="tally">1</span>');
-    expect(html).toContain(`/api/v1/workspaces/${ws.slug}/export`);
-    expect(html).toContain('You can edit');
+    const documents = await (await t.app.request(`/w/${ws.slug}?tab=documents`, { headers: me.headers })).text();
+    expect(documents).toContain('Diagrams <span class="tally">1</span>');
+    expect(documents).toContain(`/api/v1/workspaces/${ws.slug}/export`);
+    // An author's own space says nothing of access; a reader's would say they can only view.
+    expect(html).not.toContain('You can view');
     expect((await t.app.request(`/w/${ws.slug}`)).status).toBe(401);
     expect((await t.app.request('/w/nope', { headers: me.headers })).status).toBe(404);
   });

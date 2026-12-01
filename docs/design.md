@@ -131,13 +131,15 @@ inside.
 ### Look
 
 The chrome, the hub pages, and the picture share one set of tokens
-(`packages/render/src/tokens.ts`). The look is a drafting room: stone
-neutrals so the canvas reads as paper and the colored families stay the only
-hue in the picture; one ink accent, a Prussian blue, for the selected thing
+(`packages/render/src/tokens.ts`). The look is quiet and dense: a grey
+ladder of surfaces so the canvas reads as paper and the colored families
+stay the only hue in the picture; one indigo accent for the selected thing
 and the primary action; technical values (facts, counts, eyebrows, keys) in
-monospace, like a drawing's title block; hairlines and soft shadows for
+monospace, like a drawing's title block; page titles in the brand's display
+face; a record wears a diamond seal and a work item a ring, so a decision
+never reads as a ticket; hairlines and soft shadows for
 depth; a faint grid of plus marks on the canvas. Light and dark are tuned
-separately: dark is warm graphite, not an inversion. Every text color clears
+separately: dark is a near-black ladder, not an inversion. Every text color clears
 WCAG AA on every surface it sits on, and the render tests hold that line for
 the picture.
 

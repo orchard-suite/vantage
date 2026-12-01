@@ -14,12 +14,12 @@ import type { AgentSetup } from '../agents.ts';
 import type { HomeDocument } from './home-data.ts';
 import type { Activity, Member, PendingInvite, WorkspaceFolder, WorkspacePublication, WorkspaceSource } from './workspace-data.ts';
 import { escapeHtml } from './html.ts';
-import { appPage, avatar, familyFor, initials } from './frame.ts';
+import { appPage, avatar, familyFor, initials, monograms } from './frame.ts';
 import { frameWorkspaces, type HomeUser } from './home.ts';
 import { ico } from './icons.ts';
 import { blockedReason } from '../publishing/repo.ts';
 import { connectorBlocked as connectorBlockedText } from '../sources/repo.ts';
-import { decisionsTab, RULE_SCRIPT, type DecisionsTabModel } from './decisions-page.ts';
+import { decisionsTab, RECORD_FILTER_SCRIPT, RULE_SCRIPT, type DecisionsTabModel } from './decisions-page.ts';
 import { workTab, type WorkTabModel } from './work-page.ts';
 import { ROADMAP_LOADER } from './work-views.ts';
 import { BULK_SCRIPT, SAVE_QUERY_SCRIPT } from './work-bulk.ts';
@@ -107,10 +107,6 @@ function folderBar(m: WorkspaceModel, all: number): string {
 
 /** The workspace's documents, a section per form, or one folder's. */
 /** The landing's few newest documents as cards; the Documents part holds every one with its folders and switches. */
-function newestCards(m: WorkspaceModel, mine: readonly HomeDocument[], now: number): string {
-  return libraryItems({ documents: mine.slice(0, 6), workspaces: new Map([[m.workspace.id, m.workspace]]), userId: m.user.id, admin: m.user.admin, sort: 'recent', layout: 'grid', href: () => tabUrl(m.workspace, 'documents'), empty: '<b>No documents yet.</b> An agent saves one over MCP, or start one with New diagram.', now });
-}
-
 function documentsTab(m: WorkspaceModel, mine: readonly HomeDocument[], now: number): string {
   const shown = m.folder ? mine.filter((d) => d.folderId === m.folder) : mine;
   const folder = m.folders?.find((f) => f.id === m.folder);
@@ -127,7 +123,7 @@ function documentsTab(m: WorkspaceModel, mine: readonly HomeDocument[], now: num
       const layout = change.layout ?? m.layout;
       if (m.folder) p.set('folder', m.folder);
       if (sort !== 'recent') p.set('sort', sort);
-      if (layout !== 'grid') p.set('layout', layout);
+      if (layout !== 'list') p.set('layout', layout);
       const q = p.toString();
       return `${tabUrl(m.workspace, 'documents')}${q ? `&${q}` : ''}`;
     },
@@ -269,16 +265,17 @@ fetch(b.getAttribute('data-run'),{method:'POST',headers:h,credentials:'same-orig
 const AXIS = { owner: ['Scope', 'Belongs to'], program: ['Program', 'Serves'] } as const;
 
 /** One scope on its axis and its profile; a field the scope leaves empty shows the nearest ancestor's, marked. */
-function scopeHtml(s: WorkspaceScope, axis: keyof typeof AXIS): string {
+function scopeHtml(s: WorkspaceScope, axis: keyof typeof AXIS, shown?: string): string {
   const [label, verb] = AXIS[axis];
   const above = s.above.length ? ` in ${s.above.map((a) => escapeHtml(a.name)).join(', in ')}` : '';
-  const fields = s.profile.map((f) => `<div><dt>${escapeHtml(fieldTitle(f.field))}</dt><dd>${escapeHtml(f.value)}${f.from ? `<span class="inherited">Inherited from ${escapeHtml(f.from)}</span>` : ''}</dd></div>`).join('');
+  // The description that heads the landing is not said twice.
+  const fields = s.profile.filter((f) => !(f.field === 'description' && f.value === shown)).map((f) => `<div><dt>${escapeHtml(fieldTitle(f.field))}</dt><dd>${escapeHtml(f.value)}${f.from ? `<span class="inherited">Inherited from ${escapeHtml(f.from)}</span>` : ''}</dd></div>`).join('');
   return `<section class="ws-scope" aria-label="${label}"><p>${verb} <b>${escapeHtml(s.name)}</b>, a ${escapeHtml(s.kind)}${above}</p>${fields ? `<dl class="ws-profile">${fields}</dl>` : ''}</section>`;
 }
 
 /** The owner's scope and the program's, side by side; a workspace with only an owner shows its one card as before. */
-function scopesHtml(m: WorkspaceModel): string {
-  const cards = [m.scope ? scopeHtml(m.scope, 'owner') : '', m.program ? scopeHtml(m.program, 'program') : ''].filter(Boolean);
+function scopesHtml(m: WorkspaceModel, shown?: string): string {
+  const cards = [m.scope ? scopeHtml(m.scope, 'owner', shown) : '', m.program ? scopeHtml(m.program, 'program', shown) : ''].filter(Boolean);
   return cards.length > 1 ? `<div class="ws-scopes">${cards.join('')}</div>` : cards.join('');
 }
 
@@ -298,7 +295,7 @@ export function workspaceHtml(m: WorkspaceModel): string {
     ['connectors', 'Connectors', 'link', m.sources?.length],
     ...(m.publications?.length || m.tab === 'publications' ? [['publications', 'Publications', 'export', m.publications?.length] as [WorkspaceTab, string, IconName, number | undefined]] : []),
     ...(ws.granted === 'author' ? [['members', 'Members', 'users', m.members?.length] as [WorkspaceTab, string, IconName, number | undefined]] : []),
-    ['settings', 'Settings', 'gear', m.setup?.length],
+    ['settings', 'Settings', 'gear', undefined],
     ['activity', 'Activity', 'clock', undefined],
   ];
   const spaceNav: SpaceLink[] = parts.map(([id, label, icon, count]) => ({ label, href: tabUrl(ws, id), icon, ...(count !== undefined ? { count } : {}), current: m.tab === id }));
@@ -307,16 +304,16 @@ export function workspaceHtml(m: WorkspaceModel): string {
   const visit = m.visiting ? `<div class="banner"><span>You see this ${ws.kind === 'personal' ? 'personal space' : 'workspace'} as an org admin. It is not shared with you, so it stays out of your sidebar. Find it again in Admin, under Workspaces.</span></div>` : '';
   const acts = `<div class="ws-acts"><a class="btn" href="/api/v1/workspaces/${encodeURIComponent(ws.slug)}/export" download>${ico('export')}Download all</a>${ws.role === 'author' ? `<a class="btn" href="/import/${encodeURIComponent(ws.slug)}">${ico('import')}Import</a><a class="btn primary" href="/new?in=${encodeURIComponent(ws.slug)}">${ico('plus')}New diagram</a>` : ''}</div>`;
   const about = m.program?.profile.find((f) => f.field === 'description')?.value ?? m.scope?.profile.find((f) => f.field === 'description')?.value;
-  const landing = `${visit}${lock}<header class="sp-head"><span class="ws-mark fam-${familyFor(ws.slug)}" aria-hidden="true">${escapeHtml(initials(ws.name).slice(0, 1))}</span><div class="sp-words"><h1>${escapeHtml(name)}</h1>${about ? `<p>${escapeHtml(about)}</p>` : ''}<div class="ws-meta"><span>${ws.kind === 'team' ? 'Team workspace' : 'Personal workspace'}</span><span class="pill ${ws.role === 'author' ? 'info' : ''}">${ws.role === 'author' ? 'You can edit' : workspaceLock(ws) === 'mirror' ? 'Live mirror' : workspaceLock(ws) ? 'Read-only' : 'You can view'}</span></div>${source ? mirrorHead(source) : ''}</div>${acts}</header>`;
+  const landing = `${visit}${lock}<header class="sp-head"><span class="ws-mark fam-${familyFor(ws.slug)}" aria-hidden="true">${escapeHtml(monograms(m.workspaces.some((w) => w.slug === ws.slug) ? m.workspaces : [...m.workspaces, ws]).get(ws.slug) ?? '')}</span><div class="sp-words"><h1>${escapeHtml(name)}</h1>${about ? `<p>${escapeHtml(about)}</p>` : ''}${ws.role === 'author' ? '' : `<div class="ws-meta"><span class="pill">${workspaceLock(ws) === 'mirror' ? 'Live mirror' : workspaceLock(ws) ? 'Read-only' : 'You can view'}</span></div>`}${source ? mirrorHead(source) : ''}</div></header>`;
   const partHead = `${visit}${lock}<header class="part-head"><h1>${escapeHtml(here)}</h1>${m.tab === 'documents' ? acts : ''}</header>`;
-  const scopes = scopesHtml(m);
+  const scopes = scopesHtml(m, about);
   const body = m.tab === 'overview' && m.overview
-    ? `${overviewHtml(ws, m.overview, landing, newestCards(m, mine, now))}${scopes ? `<section class="sp-about" aria-label="About">${scopes}</section>` : ''}`
+    ? overviewHtml(ws, m.overview, landing, mine, scopes, [m.user.name, m.user.email].filter((x): x is string => !!x))
     : `${m.tab === 'decisions' || m.tab === 'work' ? visit + lock : partHead}${m.tab === 'decisions' && m.decisions ? decisionsTab(ws, m.decisions) : m.tab === 'work' && m.work ? workTab(ws, m.work) : m.tab === 'runs' && m.runs ? runsHtml(m.runs, hrefOn(tabUrl(ws, 'runs')), { here: { label: ws.name, base: tabUrl(ws, 'runs') } }) : m.tab === 'analytics' && m.analytics ? analyticsHtml(m.analytics, analyticsHref({ zoom: ws.slug, base: tabUrl(ws, 'analytics') })) : m.tab === 'connectors' ? connectors(m, now) : m.tab === 'publications' ? publications(m, now) : m.tab === 'members' && ws.granted === 'author' ? members(m) : m.tab === 'activity' ? activity(m, now) : m.tab === 'settings' ? settingsTab(ws, m.setup ?? [], source ? sourceSettings(ws, source, m.user) : '', m.authority ? authoritySection(m.authority) : '') : documentsTab(m, mine, now)}`;
   const toast = '<div class="toast toast-float" id="toast" role="status" hidden><span></span></div>';
   const { spaces, shared, starred } = frameWorkspaces(m.workspaces, m.documents, m.user.id);
   return appPage(
-    { title: name, nonce: m.nonce, ...(m.csrf ? { csrf: m.csrf } : {}), user: m.user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: m.visiting ? { kind: 'admin' } : { kind: 'workspace', slug: ws.slug }, agents: m.agents, crumbs, spaceNav, body: `${body}${toast}` },
-    RUN_SCRIPT + LIBRARY_SCRIPT + (m.tab === 'settings' ? MIRROR_SCRIPT + POLICY_SCRIPT : '') + (m.tab === 'work' ? ROADMAP_LOADER + BULK_SCRIPT + SAVE_QUERY_SCRIPT : '') + (m.decisions?.ruleable?.size ? RULE_SCRIPT : ''),
+    { title: name, nonce: m.nonce, ...(m.csrf ? { csrf: m.csrf } : {}), user: m.user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: m.visiting ? { kind: 'admin' } : { kind: 'workspace', slug: ws.slug }, agents: m.agents, crumbs, spaceNav, body: `${body}${toast}`, ...(ws.role === 'author' && m.tab === 'documents' ? { importHref: `/import/${encodeURIComponent(ws.slug)}`, newHref: `/new?in=${encodeURIComponent(ws.slug)}` } : {}) },
+    RUN_SCRIPT + LIBRARY_SCRIPT + (m.tab === 'settings' ? MIRROR_SCRIPT + POLICY_SCRIPT : '') + (m.tab === 'work' ? ROADMAP_LOADER + BULK_SCRIPT + SAVE_QUERY_SCRIPT : '') + (m.decisions?.ruleable?.size ? RULE_SCRIPT : '') + (m.tab === 'decisions' ? RECORD_FILTER_SCRIPT : ''),
   );
 }

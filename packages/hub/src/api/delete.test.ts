@@ -77,7 +77,7 @@ describe('deleting diagrams', () => {
   test('cards offer delete only where the rule lets the reader, and the members tab shows the rule', async () => {
     const { t, ws, owner, sam, pat, make } = await team();
     const d = await make(pat, 'Card');
-    const page = async (by: Caller, tab = '') => (await t.app.request(`/w/${ws.slug}${tab}`, { headers: by.headers })).text();
+    const page = async (by: Caller, tab = '?tab=documents') => (await t.app.request(`/w/${ws.slug}${tab}`, { headers: by.headers })).text();
     expect(await page(pat)).toContain(`data-delete="/api/v1/documents/${d.id}"`);
     expect(await page(sam)).not.toContain(`data-delete="/api/v1/documents/${d.id}"`);
     expect(await page(owner, '?tab=members')).toContain('data-setting="deleteDiagrams"');

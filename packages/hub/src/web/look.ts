@@ -19,6 +19,7 @@ import { ANALYTICS_CSS } from './look-analytics.ts';
 import { FLOW_CSS } from './flow-page.ts';
 import { ADMIN_CSS } from './look-admin.ts';
 import { STYLE_BUILDER_CSS } from './style-builder.ts';
+import { SHELL_PHONE_CSS } from './look-shell.ts';
 
 /** Where the hub serves the font and brand files (see pages.ts). */
 export const FONT_BASE = '/assets/fonts/';
@@ -43,7 +44,7 @@ a{color:inherit}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .lockup-ink{display:none!important}:root:not([data-theme=light]) .lockup-paper{display:block!important}}
 :root[data-theme=dark] .lockup-ink{display:none!important}:root[data-theme=dark] .lockup-paper{display:block!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-${APP_CSS}${INBOX_CSS}${SPACE_CSS}${ADMIN_CSS}${API_CSS}${NEW_CSS}${DECISIONS_CSS}${WORK_CSS}${ITEM_CSS}${RUNS_CSS}${ANALYTICS_CSS}${FLOW_CSS}${BRAND_CSS}${STYLE_BUILDER_CSS}
+${APP_CSS}${INBOX_CSS}${SPACE_CSS}${ADMIN_CSS}${API_CSS}${NEW_CSS}${DECISIONS_CSS}${WORK_CSS}${ITEM_CSS}${RUNS_CSS}${ANALYTICS_CSS}${FLOW_CSS}${BRAND_CSS}${STYLE_BUILDER_CSS}${SHELL_PHONE_CSS}
 `;
 
 /** The color mark, for places too small for the lockup. */

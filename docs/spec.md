@@ -595,12 +595,18 @@ diagrams, points an embed at a storage account static site or at the hub.
 - The hub's pages share one shell (VAN-5010): a sidebar with search on
   Cmd K, the Inbox, My work, Mentions, All documents, Starred, Shared with
   you, Admin for admins, and the spaces, the open one as a tree of its
-  parts; a breadcrumb bar; the page in an inset panel. Home is the Inbox:
-  what waits on the person, their agents at work, and the mentions and
-  notices of the last week, as one list; a record or an item opens in a
-  pane beside it, and a proposed record is ruled on from its row. A
-  workspace opens on its landing: its items by state in one bar, the work
-  now and next, the records it accepted lately, and its newest documents.
+  parts; a breadcrumb bar; the page in an inset panel. On a phone a
+  floating tab bar carries the Inbox, My work, the spaces, Mentions, and
+  search. Home is the Inbox: what waits on the person, their agents at
+  work, and the mentions and notices of the last week, as one list; a
+  record or an item opens in a pane beside it, and a proposed record is
+  ruled on from its row, which says what it decides (keys a and d). A
+  workspace opens on its landing: its items by state in one line with a
+  strip that jumps to each group, the records it accepted lately, the work
+  now, next, and shipped, and a rail of its documents. A record's page
+  leads with its decision, with a rail of its properties and what it
+  builds on, the work it drives, and what cites it; an item's page has
+  the same shape, its moves and forecast in the rail.
 - A person's library (sidebar, All documents, Shared with you, search, the API's
   and MCP's workspace lists) holds the workspaces they own or were shared,
   the same for an org admin as for anyone. An admin reaches every other

@@ -7,6 +7,7 @@
  * Accepted when enough rulers approved the same revision; one decline
  * declines it. An agent rules only where the policy says `agents: true`.
  */
+import { leadOf } from './lead.ts';
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
@@ -47,6 +48,8 @@ export interface WaitingRecord {
   readonly supersedes: string | null;
   /** The registry a pending promotion moves it to; null when it waits as a proposal. */
   readonly promotion: string | null;
+  /** The first sentence of its decision, so a row says what accepting it means. */
+  readonly lead: string;
 }
 
 /** The most proposed records read to find those that wait on a person. */
@@ -76,6 +79,7 @@ export async function recordsWaitingOn(ctx: AppContext, p: Principal, limit: num
     amends: d.amends.map((a) => a.ref),
     supersedes: d.supersedes?.ref ?? null,
     promotion: d.status === 'accepted' ? (d.promotion?.to ?? null) : null,
+    lead: leadOf(d.decision),
   }));
   return { rows, total: mine.length };
 }

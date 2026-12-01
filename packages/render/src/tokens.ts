@@ -138,7 +138,7 @@ export const CODE_COLORS = {
 
 export const FONT = 'Inter, "Inter Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 export const MONO = '"JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace';
-/** The brand voice: site, onboarding, empty states. Never in a diagram, a button or a menu. */
+/** The brand voice: site, onboarding, empty states, and the hub's page titles. Never in a diagram, a button or a menu. */
 export const DISPLAY = '"Bricolage Grotesque", "Avenir Next", system-ui, sans-serif';
 
 /** Brand only: the cover, sign in, social cards and the logo's own colors. Never in the app chrome or a diagram. */

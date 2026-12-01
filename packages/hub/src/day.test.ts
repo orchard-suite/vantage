@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, setSystemTime, test } from 'bun:test';
-import { addMonths, clockOf, dayOf, dayStart, dayText, monthKey, monthStart, parseMonth, setTimeZone, whenText, zoneProblem } from './day.ts';
+import { addMonths, clockOf, dayOf, dayStart, dayText, shortDay, calendarDay, monthKey, monthStart, parseMonth, setTimeZone, whenText, zoneProblem } from './day.ts';
 
 afterEach(() => {
   setSystemTime();
@@ -66,6 +66,15 @@ describe('days and times in words', () => {
     expect(dayText('2026-11-30', '2026-11-29')).toBe('tomorrow');
     expect(dayText('2026-12-02', '2026-11-29')).toBe('Wed, Dec 2');
     expect(dayText('2027-01-04', '2026-11-29')).toBe('Mon, Jan 4, 2027');
+  });
+
+  test('a list row says a day short', () => {
+    expect(shortDay('2026-11-29', '2026-11-29')).toBe('Today');
+    expect(shortDay('2026-11-28', '2026-11-29')).toBe('Yesterday');
+    expect(shortDay('2026-11-21', '2026-11-29')).toBe('Nov 21');
+    expect(shortDay('2025-02-01', '2026-11-29')).toBe('Feb 1, 2025');
+    expect(calendarDay('2026-11-28', '2026-11-29')).toBe('Nov 28');
+    expect(calendarDay('2025-02-01', '2026-11-29')).toBe('Feb 1, 2025');
   });
 
   test('an instant reads on the estate clock, in twelve hours, with its zone', () => {

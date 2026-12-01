@@ -85,7 +85,7 @@ describe('due soon and overdue in the hub', () => {
     expect(over).not.toContain('SW-3');
     expect(over).toContain('<span class="pill bad"');
     const page = await (await t.app.request(`/w/${ws}/work/SW-1`, { headers: me.headers })).text();
-    expect(page).toMatch(/<span class="caps">Due<\/span><b>\d{4}-\d{2}-\d{2}, overdue <span class="pill bad">Overdue<\/span><\/b>/);
+    expect(page).toMatch(/<dt>Due<\/dt><dd>\d{4}-\d{2}-\d{2}, overdue <span class="pill bad">Overdue<\/span><\/dd>/);
   });
 
   test('newlyDue names the items that became overdue or due soon since a day, once', async () => {

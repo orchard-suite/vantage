@@ -6,8 +6,9 @@
  * foot above the reader's own menu (their account and tokens, the API, the
  * look they picked, sign out, and the release the hub runs). People who may
  * make team workspaces get the form for one there. The page sits in an
- * inset panel under a breadcrumb bar. On a phone the sidebar is a drawer
- * the bar's menu button opens.
+ * inset panel under a breadcrumb bar. On a phone a floating tab bar
+ * carries the reader's places and search, and its Spaces tab opens the
+ * sidebar as a drawer.
  */
 import { escapeHtml, page } from './html.ts';
 import { LOCKUP } from './look.ts';
@@ -16,6 +17,7 @@ import { HUB_VERSION } from '../version.ts';
 import { READER_THEMES, type ReaderTheme } from '../theme.ts';
 import type { AgentSetup } from '../agents.ts';
 import { agentBox } from './agent-box.ts';
+import { named } from './marks.ts';
 
 export interface FrameWorkspace {
   readonly slug: string;
@@ -94,6 +96,21 @@ export function initials(name: string): string {
   return (words.length > 1 ? letters.join('') : name.slice(0, 2)).toUpperCase();
 }
 
+/** Each space's two letters, none alike: its words' initials, else its first and last word's, else its first letter and a later one. */
+export function monograms(spaces: readonly { readonly slug: string; readonly name: string }[]): ReadonlyMap<string, string> {
+  const taken = new Set<string>();
+  const out = new Map<string, string>();
+  for (const s of spaces) {
+    const words = s.name.split(/[\s._@-]+/).filter(Boolean);
+    const letters = s.name.replace(/[^\p{L}\p{N}]/gu, '');
+    const tries = [initials(s.name), words.length > 2 ? `${words[0]![0]}${words[words.length - 1]![0]}` : '', ...[...letters.slice(1)].map((c) => `${letters[0]}${c}`)].map((t) => t.toUpperCase()).filter((t) => t.length === 2);
+    const pick = tries.find((t) => !taken.has(t)) ?? initials(s.name);
+    taken.add(pick);
+    out.set(s.slug, pick);
+  }
+  return out;
+}
+
 export function avatar(name: string, extra = ''): string {
   return `<span class="avatar fam-${familyFor(name)}${extra ? ` ${extra}` : ''}" title="${escapeHtml(name)}">${escapeHtml(initials(name))}</span>`;
 }
@@ -113,7 +130,7 @@ function themePick(theme: ReaderTheme): string {
 function meMenu(o: FrameOptions): string {
   const u = o.user;
   const out = u.signOut ? `<div role="separator"></div><a role="menuitem" href="/auth/logout">${ico('out', 15)}Sign out</a>` : '';
-  return `<details class="me-menu"><summary class="me" aria-label="${escapeHtml(u.name)}: your account, look, and sign out">${avatar(u.name)}<span class="who"><b>${escapeHtml(u.name)}</b>${u.email ? `<span>${escapeHtml(u.email)}</span>` : ''}</span>${ico('updown', 14)}</summary>
+  return `<details class="me-menu"><summary class="me" aria-label="${escapeHtml(u.name)}: your account, look, and sign out">${avatar(u.name)}<span class="who"><b title="${escapeHtml(u.name)}">${escapeHtml(named(u.name))}</b>${u.email && u.email !== u.name ? `<span>${escapeHtml(u.email)}</span>` : ''}</span>${ico('updown', 14)}</summary>
 <div class="menu me-pop" role="menu" aria-label="You"><a role="menuitem" href="/account"${cur(o.place.kind === 'account')}>${ico('user', 15)}Account and tokens</a><a role="menuitem" href="/api">${ico('book', 15)}API</a><div role="separator"></div><div class="me-look" role="group" aria-label="Look"><span class="caps">Look</span>${themePick(u.theme ?? 'system')}</div>${out}<p class="release" title="The release this hub runs">Vantage ${escapeHtml(HUB_VERSION)}</p></div></details>`;
 }
 
@@ -123,8 +140,9 @@ function spaceTree(links: readonly SpaceLink[]): string {
 
 function sidebar(o: FrameOptions): string {
   const open = o.place.kind === 'workspace' ? o.place.slug : undefined;
+  const marks = monograms(o.workspaces);
   const spaces = nestedSpaces(o.workspaces)
-    .map(({ w, nested }) => `<a href="/w/${encodeURIComponent(w.slug)}"${nested ? ' class="nested"' : ''}${cur(open === w.slug && !o.spaceNav?.some((l) => l.current))}><span class="ws-tile fam-${familyFor(w.slug)}" aria-hidden="true">${escapeHtml(initials(w.name).slice(0, 1))}</span><span class="label">${escapeHtml(w.name)}</span>${w.mirror ? `<span class="src-mark" title="A live mirror of a Jira project" role="img" aria-label="Live Jira mirror">${ico('jira', 14)}</span>` : ''}</a>${open === w.slug && o.spaceNav?.length ? spaceTree(o.spaceNav) : ''}`)
+    .map(({ w, nested }) => `<a href="/w/${encodeURIComponent(w.slug)}"${nested ? ' class="nested"' : ''}${cur(open === w.slug && !o.spaceNav?.some((l) => l.current))}><span class="ws-tile fam-${familyFor(w.slug)}" aria-hidden="true">${escapeHtml(marks.get(w.slug) ?? '')}</span><span class="label">${escapeHtml(w.name)}</span>${w.mirror ? `<span class="src-mark" title="A live mirror of a Jira project" role="img" aria-label="Live Jira mirror">${ico('jira', 14)}</span>` : ''}</a>${open === w.slug && o.spaceNav?.length ? spaceTree(o.spaceNav) : ''}`)
     .join('');
   const make = o.user.makesWorkspaces
     ? `<details class="new-ws"><summary>${ico('plus', 15)}<span class="label">New team workspace</span></summary><form data-new-workspace><label class="sr-only" for="new-ws-name">Workspace name</label><input class="field" id="new-ws-name" name="name" maxlength="200" placeholder="Workspace name" autocomplete="off" required><p class="f-hint">You own it. Invite people next.</p><p class="f-hint bad" role="alert" hidden></p><button class="btn primary sm">Make it</button></form></details>`
@@ -148,8 +166,8 @@ document.addEventListener('keydown',function(e){var m=document.querySelector('de
 document.addEventListener('click',function(e){var b=e.target.closest('[data-copy]');if(!b||!navigator.clipboard)return;navigator.clipboard.writeText(b.getAttribute('data-copy')).then(function(){var l=b.getAttribute('aria-label');b.setAttribute('aria-label','Copied');b.classList.add('soft');setTimeout(function(){b.setAttribute('aria-label',l);b.classList.remove('soft')},1600)})});
 document.addEventListener('submit',function(e){var f=e.target.closest('form[data-new-workspace]');if(!f)return;e.preventDefault();var go=f.querySelector('button'),say=f.querySelector('[role=alert]'),m=document.querySelector('meta[name=csrf]'),h={'content-type':'application/json'};if(m)h['x-csrf-token']=m.content;go.disabled=true;say.hidden=true;
 fetch('/api/v1/workspaces',{method:'POST',headers:h,credentials:'same-origin',body:JSON.stringify({name:f.querySelector('input[name=name]').value.trim()})}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||'That did not work.');location.href='/w/'+encodeURIComponent(j.slug)+'?tab=members'})}).catch(function(x){say.textContent=x.message;say.hidden=false;go.disabled=false})});
-(function(){var app=document.querySelector('.app'),open=document.querySelector('.bar [data-nav=open]');if(!app||!open)return;function set(on){app.classList.toggle('nav-open',on);open.setAttribute('aria-expanded',String(on));if(on){var c=app.querySelector('.side [aria-current]')||app.querySelector('.side a');if(c)c.focus()}else open.focus()}
-document.addEventListener('click',function(e){var t=e.target.closest('[data-nav]');if(t)set(t.getAttribute('data-nav')==='open')});
+(function(){var app=document.querySelector('.app'),opens=document.querySelectorAll('[data-nav=open]'),last=null;if(!app||!opens.length)return;function set(on,by){app.classList.toggle('nav-open',on);opens.forEach(function(b){b.setAttribute('aria-expanded',String(on))});if(on){last=by||opens[0];var c=app.querySelector('.side [aria-current]')||app.querySelector('.side a');if(c)c.focus()}else if(last)last.focus()}
+document.addEventListener('click',function(e){var t=e.target.closest('[data-nav]');if(t)set(t.getAttribute('data-nav')==='open',t)});
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&app.classList.contains('nav-open'))set(false)})})();
 document.addEventListener('click',function(e){var b=e.target.closest('[data-theme-pick]');if(!b)return;var t=b.getAttribute('data-theme-pick'),r=document.documentElement,was=r.getAttribute('data-theme'),m=document.querySelector('meta[name=csrf]'),h={'content-type':'application/json'};if(m)h['x-csrf-token']=m.content;
 function show(v){if(v==='light'||v==='dark')r.setAttribute('data-theme',v);else r.removeAttribute('data-theme');document.querySelectorAll('[data-theme-pick]').forEach(function(x){x.setAttribute('aria-pressed',String(x.getAttribute('data-theme-pick')===(v||'system')))})}
@@ -165,9 +183,15 @@ function crumbsHtml(o: FrameOptions): string {
   return `<nav class="crumbs" aria-label="Breadcrumb">${list.map((c, i) => (i === list.length - 1 ? `<span aria-current="page">${escapeHtml(c.label)}</span>` : c.href ? `<a href="${escapeHtml(c.href)}">${escapeHtml(c.label)}</a><span class="sep" aria-hidden="true">›</span>` : `<span>${escapeHtml(c.label)}</span><span class="sep" aria-hidden="true">›</span>`)).join('')}</nav>`;
 }
 
+/** The phone's tab bar: the Inbox, My work, the spaces drawer, and search on its own round button. */
+function tabBar(o: FrameOptions): string {
+  const k = o.place.kind;
+  return `<div class="tabbar"><nav aria-label="Places"><a href="/"${cur(k === 'home')} aria-label="Inbox">${ico('inbox', 20)}</a><a href="/work"${cur(k === 'work')} aria-label="My work">${ico('check', 20)}</a><button type="button" data-nav="open" aria-controls="side" aria-label="Spaces"${k === 'workspace' ? ' class="on"' : ''}>${ico('grid', 20)}</button><a href="/?show=mentions"${cur(k === 'mentions')} aria-label="Mentions">${ico('at', 20)}</a></nav><button class="tab-find" type="button" data-cmdk aria-label="Search">${ico('search', 20)}</button></div>`;
+}
+
 export function appPage(o: FrameOptions, script = ''): string {
   const bar = `<header class="bar"><button class="btn ghost icon menu-btn" type="button" data-nav="open" aria-controls="side" aria-expanded="false" aria-label="Open the menu">${ico('menu', 18)}</button>${crumbsHtml(o)}<div class="tools"><button class="btn ghost sm icon bar-jump" type="button" data-cmdk aria-label="Search">${ico('search', 15)}</button>${o.importHref ? `<a class="btn sm" href="${escapeHtml(o.importHref)}">${ico('import', 15)}<span class="label">Import</span></a>` : ''}${o.newHref ? `<a class="btn primary sm" href="${escapeHtml(o.newHref)}">${ico('plus', 15)}<span class="label">New diagram</span></a>` : ''}</div></header>`;
   const jump = `<dialog class="cmdk" id="cmdk" aria-label="Search"><form role="search" method="get" action="/"><label class="cmdk-in">${ico('search')}<span class="sr-only">Search everything</span><input name="q" type="search" placeholder="Search names, facts, questions, records" value="${escapeHtml(o.query ?? '')}" autocomplete="off"></label><p class="cmdk-foot"><span>Press <kbd>Enter</kbd> to search</span><span><kbd>Esc</kbd> to close</span></p></form></dialog>`;
   const theme = o.user.theme === 'light' || o.user.theme === 'dark' ? o.user.theme : undefined;
-  return page(o.title, `<div class="app">${sidebar(o)}<div class="scrim" data-nav="close" aria-hidden="true"></div><div class="app-main">${o.csrf ? `<meta name="csrf" content="${escapeHtml(o.csrf)}">` : ''}${bar}<main class="wrap" id="main">${o.crumbs ? o.body : o.body.replace(LEADING_CRUMBS, '')}</main></div></div>${jump}`, o.nonce, FRAME_SCRIPT + script, theme);
+  return page(o.title, `<div class="app">${sidebar(o)}<div class="scrim" data-nav="close" aria-hidden="true"></div><div class="app-main">${o.csrf ? `<meta name="csrf" content="${escapeHtml(o.csrf)}">` : ''}${bar}<main class="wrap" id="main">${o.crumbs ? o.body : o.body.replace(LEADING_CRUMBS, '')}</main></div></div>${tabBar(o)}${jump}`, o.nonce, FRAME_SCRIPT + script, theme);
 }

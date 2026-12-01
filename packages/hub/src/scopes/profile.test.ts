@@ -85,7 +85,9 @@ describe('a profile kept in the hub', () => {
     expect(await admin.call('vantage_outline', { address: 'ledger' })).toContain('program profile: description (from acme, 17 chars), mission (own, 25 chars); vantage_read scopes/program:ledger');
     const html = await (await t.app.request('/w/ledger', { headers })).text();
     expect(html).toContain('<div class="ws-scopes"><section class="ws-scope" aria-label="Scope"><p>Belongs to <b>Checkout</b>, a team in Payments, in Acme</p>');
-    expect(html).toContain('<section class="ws-scope" aria-label="Program"><p>Serves <b>Ledger program</b>, a program in Acme</p><dl class="ws-profile"><div><dt>Description</dt><dd>Acme sells tools.<span class="inherited">Inherited from Acme</span></dd></div><div><dt>Mission</dt><dd>The books always balance.</dd></div></dl></section></div>');
+    // The description heads the landing, so the program's card does not say it again.
+    expect(html).toContain('<h1>Ledger</h1><p>Acme sells tools.</p>');
+    expect(html).toContain('<section class="ws-scope" aria-label="Program"><p>Serves <b>Ledger program</b>, a program in Acme</p><dl class="ws-profile"><div><dt>Mission</dt><dd>The books always balance.</dd></div></dl></section></div>');
   });
 
   test('a program with no profile here or above shows its name and no fields', async () => {

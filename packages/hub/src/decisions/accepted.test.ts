@@ -130,11 +130,12 @@ describe('the record page', () => {
     expect(await write('/api/v1/items', 'PUT', { kind: 'REQ', title: 'Build the orders API' }, 'k1')).toBeLessThan(300);
     expect(await write('/api/v1/items/REQ-1/links', 'POST', { rel: 'decision', target: proposed.ref }, 'k2')).toBeLessThan(300);
     const page = await (await s.t.app.request(`/w/${s.ws.slug}/decisions/${proposed.ref}`, { headers: s.me.headers })).text();
-    expect(page).toContain('<span class="caps">Accepted by</span><b>Bob Example, ');
+    expect(page).toMatch(/<dt>Accepted by<\/dt><dd><span title="Bob Example, [^"]+"><span class="rl-who" title="Bob Example">.*<span>Bob Example<\/span><\/span><\/span>/);
+    expect(page).not.toContain('<dt>Accepted on</dt>');
     expect(page).toContain('<h2>History</h2>');
     expect(page).toContain('Bob Example: accepted');
     expect(page).toContain('Avery Example: created');
-    expect(page).toContain('<h2>Roadmap items</h2>');
-    expect(page).toContain(`<a href="/w/${s.ws.slug}/work/REQ-1">REQ-1 Build the orders API</a> <span class="caps">Asked</span>`);
+    expect(page).toContain('Work it drives<span>1</span>');
+    expect(page).toContain(`<a class="rl-row" href="/w/${s.ws.slug}/work/REQ-1"><span class="ring not-started" aria-hidden="true"></span><span class="rl-t"><b>Build the orders API</b><span><span class="ib-key">REQ-1</span><span>Asked</span></span></span></a>`);
   });
 });

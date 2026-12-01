@@ -144,6 +144,20 @@ export function dayText(day: string, today: string = dayOf()): string {
   return `${WEEKDAYS[d.getUTCDay()]}, ${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}${year}`;
 }
 
+/** A day by its date alone, for a column of dates that must read alike: Nov 27, or Nov 27, 2025 in another year. */
+export function calendarDay(day: string, today: string = dayOf()): string {
+  const d = new Date(dayMs(day));
+  return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}${day.slice(0, 4) === today.slice(0, 4) ? '' : `, ${d.getUTCFullYear()}`}`;
+}
+
+/** A day as a list row says it, short: Today, Yesterday, Nov 27, or Nov 27, 2025 in another year. */
+export function shortDay(day: string, today: string = dayOf()): string {
+  const near = NEAR[Math.round((dayMs(day) - dayMs(today)) / DAY_MS)];
+  if (near) return near.charAt(0).toUpperCase() + near.slice(1);
+  const d = new Date(dayMs(day));
+  return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}${day.slice(0, 4) === today.slice(0, 4) ? '' : `, ${d.getUTCFullYear()}`}`;
+}
+
 /** An instant as a person says it, in the estate's time zone: today, 7:39 PM CST. */
 export function whenText(at: When, today: string = dayOf()): string {
   const r = read(ms(at));

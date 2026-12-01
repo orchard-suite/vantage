@@ -69,13 +69,16 @@ describe('home page', () => {
     expect(html).toContain('Clear search');
   });
 
-  test('a phone opens the sidebar from the top bar as a drawer', async () => {
+  test('a phone opens the sidebar from its tab bar as a drawer, and New diagram sits on the document pages', async () => {
     const { t, me } = await seeded();
     const html = await (await t.app.request('/', { headers: me.headers })).text();
     expect(html).toContain('id="side"');
     expect(html).toContain('data-nav="open" aria-controls="side" aria-expanded="false"');
     expect(html).toContain('aria-label="Close the menu"');
-    expect(html).toContain('<span class="label">New diagram</span>');
+    expect(html).toContain('<button type="button" data-nav="open" aria-controls="side" aria-label="Spaces">');
+    expect(html).toContain('class="tab-find" type="button" data-cmdk aria-label="Search"');
+    expect(html).not.toContain('<span class="label">New diagram</span>');
+    expect(await (await t.app.request('/?show=all', { headers: me.headers })).text()).toContain('<span class="label">New diagram</span>');
   });
 
   test('names keep their initials and color', () => {

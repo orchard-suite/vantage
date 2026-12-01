@@ -37,10 +37,12 @@ function partRow(x: PartRow, home: string, parent: string, author: boolean): str
 export function partsSection(key: string, r: Related, author: boolean, partKinds: readonly string[]): string {
   if (!r.partsTotal && !r.partsHidden && !(author && partKinds.length)) return '';
   const bar = r.partsTotal ? `<div class="item-progress"><progress max="${r.partsTotal}" value="${r.partsDone}" aria-label="${r.partsDone} of ${r.partsTotal} parts done"></progress><span>${r.partsDone} of ${r.partsTotal} done</span></div>` : '';
-  const rows = r.parts.length ? `<ul class="item-parts">${r.parts.map((x) => partRow(x, r.workspace, key, author)).join('')}</ul>` : '<p class="none">No parts yet.</p>';
+  const rows = r.parts.length ? `<ul class="item-parts">${r.parts.map((x) => partRow(x, r.workspace, key, author)).join('')}</ul>` : '';
   const more = r.partsTotal > r.parts.length ? `<p class="none">${r.partsTotal - r.parts.length} more; <code>vantage_read ${escapeHtml(key)}#parts</code> lists them all.</p>` : '';
   const hidden = r.partsHidden ? `<p class="none">${r.partsHidden} more you may not see.</p>` : '';
   const add = author && partKinds.length ? `<form class="work-part" data-parent="${escapeHtml(key)}"><label class="sr-only" for="work-part">Add a part by key</label><input class="field" id="work-part" name="part" maxlength="40" placeholder="Add a part: ${escapeHtml(partKinds[0]!)}-12" pattern="[A-Za-z][A-Za-z0-9]{1,11}-[0-9]{1,9}" required><button class="btn sm">Add part</button></form>` : '';
+  // With no parts yet, adding one is a quiet line, not a section.
+  if (!r.partsTotal && !r.partsHidden) return `<details class="item-quiet" id="parts"><summary>${ico('plus', 14)}Add a part</summary>${add}</details>`;
   return `<section class="item-sec" id="parts" aria-labelledby="w-parts"><h2 id="w-parts">Parts</h2>${bar}${rows}${more}${hidden}${add}</section>`;
 }
 
@@ -50,7 +52,8 @@ const targetHtml = (t: LinkTarget): string => `<li>${t.url ? a(t.url, t.text) : 
 export function linksSection(r: Related): string {
   const groups = r.links.map((g) => `<div><h3>${escapeHtml(g.label)}</h3><ul>${g.targets.map(targetHtml).join('')}</ul></div>`).join('');
   const hidden = r.linksHidden ? `<p class="none">${r.linksHidden} more you may not see.</p>` : '';
-  return `<section class="item-sec" id="links" aria-labelledby="w-links"><h2 id="w-links">Links</h2>${groups ? `<div class="item-links">${groups}</div>` : '<p class="none">No links.</p>'}${hidden}</section>`;
+  if (!groups && !hidden) return '';
+  return `<section class="item-sec" id="links" aria-labelledby="w-links"><h2 id="w-links">Links</h2>${groups ? `<div class="item-links">${groups}</div>` : ''}${hidden}</section>`;
 }
 
 /** Which part the forecast ends with, as a sentence for the When section. */

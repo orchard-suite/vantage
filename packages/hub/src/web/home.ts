@@ -100,7 +100,7 @@ function filters(m: HomeModel, docs: readonly HomeDocument[], byId: ReadonlyMap<
   const owners = [...new Set(docs.map((d) => d.author).filter((a): a is string => Boolean(a)))].sort((a, b) => a.localeCompare(b));
   if (spaces.length < 2 && owners.length < 2) return '';
   const opt = (v: string, label: string, on: boolean): string => `<option value="${escapeHtml(v)}"${on ? ' selected' : ''}>${escapeHtml(label)}</option>`;
-  const keep = ['<input type="hidden" name="show" value="all">', m.sort !== 'recent' ? `<input type="hidden" name="sort" value="${m.sort}">` : '', m.layout !== 'grid' ? `<input type="hidden" name="layout" value="${m.layout}">` : ''].join('');
+  const keep = ['<input type="hidden" name="show" value="all">', m.sort !== 'recent' ? `<input type="hidden" name="sort" value="${m.sort}">` : '', m.layout !== 'list' ? `<input type="hidden" name="layout" value="${m.layout}">` : ''].join('');
   const ws = spaces.length > 1 ? `<select class="field${f.in ? ' on' : ''}" name="in" aria-label="Workspace">${opt('', 'Any workspace', !f.in)}${spaces.map((w) => opt(w.slug, spaceName(w, m.user.id), f.in === w.slug)).join('')}</select>` : '';
   const by = owners.length > 1 ? `<select class="field${f.by ? ' on' : ''}" name="by" aria-label="Last changed by">${opt('', 'Anyone', !f.by)}${owners.map((o) => opt(o, o, f.by === o)).join('')}</select>` : '';
   return `<form class="filters" method="get" action="/" data-auto>${keep}${ws}${by}<noscript><button class="btn sm">Apply</button></noscript></form>`;
@@ -156,7 +156,7 @@ export function homeHtml(m: HomeModel): string {
       const sort = change.sort ?? m.sort;
       const layout = change.layout ?? m.layout;
       if (sort !== 'recent') p.set('sort', sort);
-      if (layout !== 'grid') p.set('layout', layout);
+      if (layout !== 'list') p.set('layout', layout);
       if (!narrowList && f.in) p.set('in', f.in);
       if (!narrowList && f.by) p.set('by', f.by);
       const q = p.toString();
@@ -183,7 +183,7 @@ export function homeHtml(m: HomeModel): string {
   const toast = '<div class="toast toast-float" id="toast" role="status" hidden><span></span></div>';
   body = `${body}${toast}`;
   return appPage(
-    { title, nonce: m.nonce, ...(m.csrf ? { csrf: m.csrf } : {}), user: m.user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: m.place, agents: m.agents, ...(m.query !== undefined ? { query: m.query } : {}), ...(own ? { importHref: `/import/${encodeURIComponent(own.slug)}`, newHref: `/new?in=${encodeURIComponent(own.slug)}` } : {}), body },
+    { title, nonce: m.nonce, ...(m.csrf ? { csrf: m.csrf } : {}), user: m.user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: m.place, agents: m.agents, ...(m.query !== undefined ? { query: m.query } : {}), ...(own && m.place.kind === 'library' ? { importHref: `/import/${encodeURIComponent(own.slug)}`, newHref: `/new?in=${encodeURIComponent(own.slug)}` } : {}), body },
     FILTER_SCRIPT + LIBRARY_SCRIPT + (m.inbox ? INBOX_SCRIPT + RULE_SCRIPT + WORK_SCRIPT + COMMENT_SCRIPT + APPROVAL_SCRIPT : ''),
   );
 }

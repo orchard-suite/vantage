@@ -29,7 +29,8 @@ import { STATUSES, type Registry } from '../decisions/types.ts';
 import { mayRule, ruleableIds, waits } from '../decisions/rule.ts';
 import { workspaceAuthority } from '../governance/workspace-authority.ts';
 import { isAgent } from '../auth/principal.ts';
-import { decisionBody, RULE_SCRIPT, keysOf, recordMarkdown, type DecisionsTabModel } from './decisions-page.ts';
+import { RULE_SCRIPT, keysOf, recordMarkdown, type DecisionsTabModel } from './decisions-page.ts';
+import { decisionBody } from './record-view.ts';
 import { linksFor } from '../text/links.ts';
 import { decisionCitations } from '../decisions/backlinks.ts';
 import { appPage } from './frame.ts';
@@ -137,7 +138,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
       documents,
       place,
       sort: c.req.query('sort') === 'name' ? 'name' : 'recent',
-      layout: c.req.query('layout') === 'list' ? 'list' : 'grid',
+      layout: c.req.query('layout') === 'grid' ? 'grid' : 'list',
       agents,
       filter: { ...(c.req.query('in') ? { in: c.req.query('in')! } : {}), ...(c.req.query('by') ? { by: c.req.query('by')! } : {}) },
       ...(q ? { query: q, results: results ?? [] } : {}),
@@ -188,7 +189,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
       visiting,
       tab,
       sort: c.req.query('sort') === 'name' ? 'name' : 'recent',
-      layout: c.req.query('layout') === 'list' ? 'list' : 'grid',
+      layout: c.req.query('layout') === 'grid' ? 'grid' : 'list',
       agents,
       sources,
       publications,

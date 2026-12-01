@@ -125,7 +125,7 @@ describe('owner, delegation, and scope', () => {
     expect(roadmap.items[0]).toMatchObject({ owner: 'ada@example.com', run: 'claude-code on laptop-1' });
     const page = await (await t.app.request(`/w/${ws.slug}/work/SW-1`, { headers: ada.headers })).text();
     expect(page).toContain('Delegated');
-    expect(page).toContain('claude-code on laptop-1 for ada@example.com is working on it until');
+    expect(page).toContain('<span>claude-code on laptop-1 for ada@example.com, until');
   });
 
   test('review is by someone other than the worker: the shipped approve refuses whoever held the item, and agents acting for them', async () => {

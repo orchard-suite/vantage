@@ -1,7 +1,7 @@
 /**
  * A person's own work page at /work, linked from the sidebar on every page:
- * what waits on them (items and proposed records), what their agents work
- * now, what they own, what of theirs is overdue or due soon, what they
+ * what they own first, then what waits on them (items and proposed
+ * records), what their agents work now, what of theirs is overdue or due soon, what they
  * watch, and the notices the hub sent them. It draws the Inbox's list and
  * pane (inbox.ts): a record or an item opens beside the list.
  */
@@ -12,17 +12,17 @@ import { escapeHtml } from './html.ts';
 import { clockOf } from '../day.ts';
 import { ico } from './icons.ts';
 import { elsewhereLines, group, itemLine, listPage, recordLine, type Line } from './inbox.ts';
-import { agentFace } from './marks.ts';
+import { agentFace, forWhom, named, spoken } from './marks.ts';
 import { plural, when } from './library.ts';
 
-const where = (r: Row): string => [r.workspace, r.owner ? `owner ${r.owner}` : 'no owner'].join(' · ');
+const where = (r: Row): string => [r.workspace, r.owner ? `owner ${named(r.owner)}` : 'no owner'].join(' · ');
 
 function lines(l: MineList, why: (r: Row) => string = where): Line[] {
   return l.rows.map((r) => itemLine(r, why(r)));
 }
 
 function told(rows: readonly NotificationRow[], now: number): Line[] {
-  return rows.map((n) => ({ href: '/account', pane: false, lead: `<span class="ib-ico">${ico('chat', 14)}</span>`, title: n.title, why: n.body.split('\n')[0] ?? '', side: `<time datetime="${n.created_at.toISOString()}" title="${escapeHtml(clockOf(n.created_at))}">${escapeHtml(when(n.created_at, now))}</time>` }));
+  return rows.map((n) => ({ href: '/account', pane: false, mark: `<span class="ib-ico">${ico('chat', 14)}</span>`, title: spoken(forWhom(n.title)), why: spoken(forWhom(n.body.split('\n')[0] ?? '')), side: `<time datetime="${n.created_at.toISOString()}" title="${escapeHtml(clockOf(n.created_at))}">${escapeHtml(when(n.created_at, now))}</time>` }));
 }
 
 /** The page body; the route wraps it in the app frame. */
@@ -32,11 +32,11 @@ export function mineBody(m: Mine, notices: readonly NotificationRow[], now = Dat
   const waits = [...w.records.rows.map(recordLine), ...away.lines, ...lines(w, (r) => `${r.workspace} · waits for you to ${(w.why[r.key] ?? ['look']).join(' or ')}`)];
   const running = m.running.rows.map((r): Line => ({ ...itemLine(r, `${r.workspace} · ${r.run ? `${r.run.split(' for ')[0]} is working on it` : 'an agent is working on it'}`), side: agentFace(r.run ?? 'An agent', true) }));
   const more = (l: MineList): number => l.total - l.rows.length;
-  const head = `<header class="ib-head"><h1>My work</h1><p>${plural(m.owned.total, 'open item')} you own · an agent reads the same list with <code>vantage_outline @me</code></p></header>`;
+  const head = `<header class="ib-head"><h1>My work</h1><p>${plural(m.owned.total, 'open item')} you own${m.running.total ? ` · ${plural(m.running.total, 'agent')} at work` : ''}</p></header>`;
   const groups = [
+    group('mine-own', 'You own', lines(m.owned, (r) => r.workspace), more(m.owned)),
     group('mine-wait', 'Waits on you', waits, w.total + w.records.total - w.records.rows.length - w.rows.length + away.more, undefined, away.note),
     group('mine-run', 'Your agents work now', running, more(m.running)),
-    group('mine-own', 'You own', lines(m.owned), more(m.owned)),
     group('mine-due', 'Overdue or due soon', lines(m.due), more(m.due)),
     group('mine-watch', 'You watch', lines(m.watched), more(m.watched)),
     group('mine-told', 'What the hub told you', told(notices, now)),

@@ -35,12 +35,6 @@ export function historyHtml(revisions: readonly RevisionRow[]): string {
   return `<h2>History</h2><details class="dec-history"${revisions.length <= 5 ? ' open' : ''}><summary>${revisions.length} revision${revisions.length === 1 ? '' : 's'}</summary><ul class="dec-links">${rows.join('')}</ul></details>`;
 }
 
-/** The items linked to the record, each with its state. */
-export function itemsHtml(items: readonly RecordItem[]): string {
-  const rows = items.map((i) => `<li><a href="/w/${encodeURIComponent(i.workspace)}/work/${encodeURIComponent(i.key)}">${escapeHtml(i.key)} ${escapeHtml(i.title)}</a> <span class="caps">${escapeHtml(i.stateText)}</span></li>`);
-  return `<h2>Roadmap items</h2>${rows.length ? `<ul class="dec-links">${rows.join('')}</ul>` : '<p class="none">No item links this record yet. An item names it with a decision link.</p>'}`;
-}
-
 function commentHtml(c: CommentRow, labels: ReadonlyMap<string, string>): string {
   const who = c.author_user_id ? (labels.get(c.author_user_id) ?? 'Someone') : 'Someone';
   const text = escapeHtml(renderMentions(c.text, labels)).replace(/\n/g, '<br>');
@@ -88,8 +82,3 @@ export const COMMENT_SCRIPT = `
   });
 })();
 `;
-
-/** The sections that follow the record's body. */
-export function aroundHtml(around: RecordAround): string {
-  return `${itemsHtml(around.items)}${historyHtml(around.revisions)}${commentsHtml(around)}`;
-}

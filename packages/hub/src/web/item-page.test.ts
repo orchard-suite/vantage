@@ -61,18 +61,20 @@ const card = (over: Partial<Card> = {}): Card => ({
   ...over,
 });
 
-const page = (c: Card, ws?: AccessibleWorkspace): string => {
-  const m: ItemPageModel = { card: c, body: 'Every app calls the kit.', moves: [], notes: [], history: [], files: [], author: true, held: true, watching: false, keys: { get: (k) => ({ url: `/w/shop/work/${k}` }) }, partKinds: ['SHOP', 'OPS'] };
+const page = (c: Card, ws?: AccessibleWorkspace, history: readonly string[] = []): string => {
+  const m: ItemPageModel = { card: c, body: 'Every app calls the kit.', moves: [], notes: [], history, files: [], author: true, held: true, watching: false, keys: { get: (k) => ({ url: `/w/shop/work/${k}` }) }, partKinds: ['SHOP', 'OPS'] };
   return itemBody(ws, 'Shop', m);
 };
 
 describe('an item page in plain words', () => {
-  test('it says where the item stands, since when, and who works it until when, on the estate clock', () => {
+  test('its rail says where the item stands, since when, and who works it until when, on the estate clock, naming each person once', () => {
     setSystemTime(new Date('2026-11-30T02:00:00Z'));
     setTimeZone('America/Chicago');
     const html = page(card({ working: { by: 'an agent for user@example.com', until: '2026-11-30T02:40:00Z' } }));
-    expect(html).toContain('<b>Building</b> <span class="since">since today</span>');
-    expect(html).toContain('Nobody owns it. user@example.com holds it. an agent for user@example.com is working on it until today, 8:40 PM CST.');
+    expect(html).toContain('<b>Building</b><span class="since">since today</span>');
+    expect(html).toContain('<dt>Owner</dt><dd><span class="none">Nobody</span></dd>');
+    expect(html).toMatch(/<dt>Held by<\/dt><dd><span class="rl-who" title="user@example.com"><span class="avatar [^"]*" aria-hidden="true">UE<\/span><span>user<\/span><\/span><\/dd>/);
+    expect(html).toContain('<span>an agent for user@example.com, until today, 8:40 PM CST</span>');
   });
 
   test('work it waits on that has not started is a warning, and the forecast reads as two dates', () => {
@@ -84,15 +86,29 @@ describe('an item page in plain words', () => {
     expect(html).toContain('Based on how long 82 past items took. Counted from when <a href="/w/shop/work/SHOP-49">SHOP-49</a> finishes.');
   });
 
+  test('activity says what a link joined, in words', () => {
+    const html = page(card(), undefined, ['2025-11-30 18:02 CST user@example.com: linked part-of', '2025-11-30 18:03 CST user@example.com: linked waits-on']);
+    expect(html).toContain('<span>user: linked it as a part</span>');
+    expect(html).toContain('<span>user: added a &quot;waits on&quot; link</span>');
+  });
+
+  test('a forecast whose two dates agree says the day once', () => {
+    setSystemTime(new Date('2026-11-29T18:00:00Z'));
+    const html = page(card({ outlook: { p50: '2026-12-04', p85: '2026-12-04', basis: 'Based on how long 33 past items by user@example.com took.', fromParts: false, waits: [] } }));
+    expect(html).toContain('<small>Almost surely by</small><strong>Fri, Dec 4</strong>');
+    expect(html).not.toContain('Likely by</small>');
+    expect(html).toContain('33 past items by user took.');
+  });
+
   test('work it waits on that is under way warns of nothing, and the raw forecast line is not repeated', () => {
     const html = page(card({ forecast: '50% by 2026-12-02', outlook: { p50: '2026-12-02', p85: '2026-12-03', basis: 'Based on how long 3 past items took.', fromParts: false, waits: [{ key: 'SHOP-49', title: 'Build the kit', class: 'in-progress' }] } }));
     expect(html).not.toContain('item-wait');
     expect(html).not.toContain('50% by');
   });
 
-  test('labels read as headings, a key in one is a link, and the body sits under its own heading', () => {
+  test('labels read as properties, a key in one is a link, and the body sits under its own heading', () => {
     const html = page(card());
-    expect(html).toContain('<span class="caps">From</span><b><a href="/w/shop/work/SHOP-5004">SHOP-5004</a></b>');
+    expect(html).toContain('<dt>From</dt><dd><a href="/w/shop/work/SHOP-5004">SHOP-5004</a></dd>');
     expect(html).toContain('<h2>About this work</h2>');
   });
 });
@@ -136,9 +152,9 @@ describe("an item's place among the others (VAN-5011)", () => {
     expect(html).toContain('<a href="/w/shop/work/SHOP-50/plan">Open in plan</a><a href="/w/shop/work/SHOP-1/plan">Open SHOP-1\'s plan</a>');
   });
 
-  test('an item with no parts and no links says so, and offers no plan', () => {
+  test('an item with no parts and no links draws no empty sections, and offers no plan', () => {
     const html = page(card(), WS);
-    expect(html).toContain('<p class="none">No links.</p>');
+    expect(html).not.toContain('id="links"');
     expect(html).not.toContain('/plan');
   });
 });
