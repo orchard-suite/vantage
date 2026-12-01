@@ -111,6 +111,7 @@ export async function findItem(ctx: AppContext, p: Principal, ref: string, r?: R
 export function requireAuthor(f: Found): void {
   if (f.locked) throw forbidden(f.locked);
   if (f.app) return;
+  if (f.caller.role === 'viewer') throw forbidden(`you view ${f.item.key}'s workspace and change nothing in it; changes are for people who write it`);
   if (f.caller.role !== 'author') throw forbidden(`${f.item.key} names you, which lets you make the moves its lifecycle gives you and nothing else; other changes are for people who write its workspace`);
 }
 
@@ -125,7 +126,9 @@ export function requireAuthor(f: Found): void {
 export function requireWorker(f: Found, members: Members): void {
   if (f.locked) throw forbidden(f.locked);
   if (f.app || f.caller.role === 'author') return;
-  if (!worksBy(f.kind.definition, f.item, f.caller, members)) throw forbidden(`${f.item.key} names you, which lets you make the moves its lifecycle gives you; claiming it and writing its runs are for its workspace's authors and the roles its next moves name`);
+  if (worksBy(f.kind.definition, f.item, f.caller, members)) return;
+  if (f.caller.role === 'viewer') throw forbidden(`you view ${f.item.key}'s workspace; claiming it and writing its runs are for its workspace's authors and the roles its next moves name`);
+  throw forbidden(`${f.item.key} names you, which lets you make the moves its lifecycle gives you; claiming it and writing its runs are for its workspace's authors and the roles its next moves name`);
 }
 
 async function isNamed(ctx: AppContext, item: ItemState, r: Reach): Promise<boolean> {

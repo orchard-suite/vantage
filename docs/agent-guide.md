@@ -3144,6 +3144,18 @@ admin restores it, from the admin console, exactly as it was. Never look
 for a way around a missing archived workspace; ask a person to have it
 restored. A live mirror is cut over before it is archived.
 
+### Org readers
+
+An org reader (VAN-3081) opens every workspace as a viewer and changes
+nothing there. What their own grants give them stays as it was: their
+own workspace is still theirs to write. Everywhere else they read, and
+every write they try is refused. Their tokens carry the role, and a
+token never reaches past the person who made it, so a reader's token is
+a viewer wherever only the role lets it in. An org admin grants the role
+and takes it away, on the person's admin page or with
+`PATCH /api/v1/admin/users/<user>` and `{"reader": true}`. A reader's
+library stays what they own or were shared.
+
 ## Scopes and owners
 
 A scope is an owner in the organization's tree: everyone, a department, a

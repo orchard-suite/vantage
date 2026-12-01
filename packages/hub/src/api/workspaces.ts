@@ -5,7 +5,7 @@ import type { AppContext } from '../context.ts';
 import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { body, Name, principal, Slug, who } from './common.ts';
-import { accessibleWorkspaces, memberWorkspaces, DELETE_RULES, deleteRule, isWorkspaceOwner, requireWorkspace, workspaceLock } from '../authz.ts';
+import { accessibleWorkspaces, memberWorkspaces, DELETE_RULES, deleteRule, isWorkspaceOwner, requireWorkspace, workspaceLock, readsEstate } from '../authz.ts';
 import { mirrorFacts, mirrorRoutes } from './workspace-mirror.ts';
 import { audit } from '../audit.ts';
 import { createTeamWorkspace } from '../workspace-create.ts';
@@ -35,10 +35,10 @@ const Settings = z
 export function workspaceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
 
-  reg.add({ method: 'get', path: '/workspaces', summary: 'Workspaces the caller owns or was shared, with the role held; admins pass ?all=true for every workspace in the org', tag: 'workspaces', query: ['all'], auth: 'user' });
+  reg.add({ method: 'get', path: '/workspaces', summary: 'Workspaces the caller owns or was shared, with the role held; org admins and org readers pass ?all=true for every workspace in the org', tag: 'workspaces', query: ['all'], auth: 'user' });
   app.get('/workspaces', async (c) => {
     const p = principal(c);
-    const rows = c.req.query('all') === 'true' && p.admin ? await accessibleWorkspaces(ctx.db, p) : await memberWorkspaces(ctx.db, p);
+    const rows = c.req.query('all') === 'true' && readsEstate(p) ? await accessibleWorkspaces(ctx.db, p) : await memberWorkspaces(ctx.db, p);
     return c.json({ workspaces: rows.map((w) => ({ id: w.id, slug: w.slug, name: w.name, kind: w.kind, role: w.role, settings: w.settings, disabledAt: w.disabled_at, ...(workspaceLock(w) ? { lock: workspaceLock(w) } : {}), ...(w.sister_id ? { sister: rows.find((x) => x.id === w.sister_id)?.slug ?? w.sister_id } : {}) })) });
   });
 

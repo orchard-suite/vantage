@@ -141,11 +141,13 @@ export function fakeFetch(routes: readonly { match: string; status?: number; jso
   return { fetch: fetchImpl, calls };
 }
 
-export async function testUser(ctx: AppContext, subject: string, opts: { groups?: string[]; admin?: boolean } = {}): Promise<{ identity: Identity; principal: Principal }> {
+export async function testUser(ctx: AppContext, subject: string, opts: { groups?: string[]; admin?: boolean; reader?: boolean } = {}): Promise<{ identity: Identity; principal: Principal }> {
   const identity = await ensureUser(ctx.db, ctx.log, DEFAULT_ORG, { subject, email: `${subject}@example.com`, name: subject, groups: opts.groups });
   if (opts.admin !== undefined) await ctx.db.query('update users set is_admin = $2 where id = $1', [identity.user.id, opts.admin]);
+  if (opts.reader !== undefined) await ctx.db.query('update users set is_reader = $2 where id = $1', [identity.user.id, opts.reader]);
   const admin = opts.admin ?? identity.user.is_admin;
-  return { identity, principal: { userId: identity.user.id, orgId: DEFAULT_ORG, subject, admin, teamIds: identity.teamIds, surface: 'api', via: 'token' } };
+  const reader = opts.reader ?? identity.user.is_reader;
+  return { identity, principal: { userId: identity.user.id, orgId: DEFAULT_ORG, subject, admin, ...(reader ? { reader: true as const } : {}), teamIds: identity.teamIds, surface: 'api', via: 'token' } };
 }
 
 export const SAMPLE_YAML = `title: Sample

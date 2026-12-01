@@ -26,6 +26,8 @@ export interface UserRow {
   readonly email: string | null;
   readonly display_name: string | null;
   readonly is_admin: boolean;
+  /** An org reader: every workspace opens to them as a viewer (VAN-3081). */
+  readonly is_reader: boolean;
   /** When the scope tree named them, while they have not signed in; null for a person who has. */
   readonly pending_since: Date | null;
   /** The look they picked; null follows their system. */

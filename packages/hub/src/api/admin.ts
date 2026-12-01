@@ -32,19 +32,20 @@ export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
   reg.add({ method: 'get', path: '/admin/users', summary: 'Every user in the org', tag: 'admin', auth: 'admin' });
   app.get('/admin/users', async (c) => {
     const p = principal(c);
-    const rows = await ctx.db.query('select u.id, u.subject, u.email, u.display_name, u.is_admin, u.can_create_workspaces, u.disabled_at, u.pending_since, u.created_at, coalesce((select array_agg(a.address order by a.learned_at, a.address) from person_addresses a where a.user_id = u.id), array[]::text[]) as addresses from users u where u.org_id = $1 order by u.created_at', [p.orgId]);
+    const rows = await ctx.db.query('select u.id, u.subject, u.email, u.display_name, u.is_admin, u.is_reader, u.can_create_workspaces, u.disabled_at, u.pending_since, u.created_at, coalesce((select array_agg(a.address order by a.learned_at, a.address) from person_addresses a where a.user_id = u.id), array[]::text[]) as addresses from users u where u.org_id = $1 order by u.created_at', [p.orgId]);
     return c.json({ users: rows });
   });
 
-  reg.add({ method: 'patch', path: '/admin/users/:user', summary: 'Disable or enable a user, set org admin, let them make team workspaces, or add addresses they are known by (VAN-3024; an address a pending person holds brings that person in). Disabling expires their guest links and transfers their personal workspace to the caller', tag: 'admin', params: ['user'], body: { disabled: 'true|false', admin: 'true|false', workspaceCreator: 'true|false', addresses: '["user@example.com"]' }, auth: 'admin' });
+  reg.add({ method: 'patch', path: '/admin/users/:user', summary: 'Disable or enable a user, set org admin, set org reader (every workspace opens to them as a viewer, VAN-3081), let them make team workspaces, or add addresses they are known by (VAN-3024; an address a pending person holds brings that person in). Disabling expires their guest links and transfers their personal workspace to the caller', tag: 'admin', params: ['user'], body: { disabled: 'true|false', admin: 'true|false', reader: 'true|false', workspaceCreator: 'true|false', addresses: '["user@example.com"]' }, auth: 'admin' });
   app.patch('/admin/users/:user', async (c) => {
     const p = principal(c);
-    const input = await body(c, z.object({ disabled: z.boolean().optional(), admin: z.boolean().optional(), workspaceCreator: z.boolean().optional(), addresses: z.array(z.string().refine((a) => normalAddress(a) !== undefined, 'an address is name@domain')).max(20).optional() }));
+    const input = await body(c, z.object({ disabled: z.boolean().optional(), admin: z.boolean().optional(), reader: z.boolean().optional(), workspaceCreator: z.boolean().optional(), addresses: z.array(z.string().refine((a) => normalAddress(a) !== undefined, 'an address is name@domain')).max(20).optional() }));
     const id = c.req.param('user');
     const user = await maybe<{ id: string }>(ctx.db, 'select id from users where id = $1 and org_id = $2', [id, p.orgId]);
     if (!user) throw notFound('user');
     await ctx.db.transaction(async (tx) => {
       if (input.admin !== undefined) await tx.query('update users set is_admin = $2 where id = $1', [id, input.admin]);
+      if (input.reader !== undefined) await tx.query('update users set is_reader = $2 where id = $1', [id, input.reader]);
       if (input.workspaceCreator !== undefined) await tx.query('update users set can_create_workspaces = $2 where id = $1', [id, input.workspaceCreator]);
       if (input.disabled === true) {
         await tx.query('update users set disabled_at = now() where id = $1 and disabled_at is null', [id]);
@@ -60,7 +61,7 @@ export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
       }
       await audit(tx, ctx.log, { orgId: p.orgId, who: who(p), what: 'user.update', surface: p.surface, target: `user:${id}`, details: { ...input } });
     });
-    return c.json({ ...(await maybe<Record<string, unknown>>(ctx.db, 'select id, subject, email, display_name, is_admin, can_create_workspaces, disabled_at, pending_since from users where id = $1', [id])), addresses: await addressesOf(ctx.db, id) });
+    return c.json({ ...(await maybe<Record<string, unknown>>(ctx.db, 'select id, subject, email, display_name, is_admin, is_reader, can_create_workspaces, disabled_at, pending_since from users where id = $1', [id])), addresses: await addressesOf(ctx.db, id) });
   });
 
   reg.add({ method: 'get', path: '/admin/teams', summary: 'Teams with their members', tag: 'admin', auth: 'admin' });

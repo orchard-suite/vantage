@@ -23,10 +23,10 @@ const MAX_WORKSPACES = 50;
 export function tokenRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
 
-  reg.add({ method: 'get', path: '/me', summary: 'The caller: user, role, whether they may make team workspaces, teams, surface, the look they picked (system, light, or dark), and the CSRF token for cookie sessions', tag: 'auth' });
+  reg.add({ method: 'get', path: '/me', summary: 'The caller: user, role (admin, and reader for an org reader), whether they may make team workspaces, teams, surface, the look they picked (system, light, or dark), and the CSRF token for cookie sessions', tag: 'auth' });
   app.get('/me', async (c) => {
     const p = principal(c);
-    return c.json({ userId: p.userId, subject: p.subject, admin: p.admin, canCreateWorkspaces: await mayCreateTeamWorkspace(ctx.db, ctx.config.TEAM_WORKSPACES, p), theme: readerTheme(p), teams: p.teamIds, via: p.via, token: p.token ? { id: p.token.id, kind: p.token.kind, scope: p.token.scope } : null, agent: p.agent ?? null, ...(c.get('csrf') ? { csrf: c.get('csrf') } : {}) });
+    return c.json({ userId: p.userId, subject: p.subject, admin: p.admin, reader: p.reader === true, canCreateWorkspaces: await mayCreateTeamWorkspace(ctx.db, ctx.config.TEAM_WORKSPACES, p), theme: readerTheme(p), teams: p.teamIds, via: p.via, token: p.token ? { id: p.token.id, kind: p.token.kind, scope: p.token.scope } : null, agent: p.agent ?? null, ...(c.get('csrf') ? { csrf: c.get('csrf') } : {}) });
   });
 
   reg.add({ method: 'put', path: '/me/theme', summary: 'Pick the look of the hub pages and the viewer for the caller, on every device: system follows their system setting', tag: 'auth', body: { theme: 'system|light|dark' } });
@@ -59,7 +59,7 @@ export function tokenRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     return c.json({ tokens: (await listTokens(ctx.db, p.orgId, all ? null : p.userId)).map(publicToken) });
   });
 
-  reg.add({ method: 'post', path: '/tokens', summary: 'Create a personal token, or an automation token scoped to one workspace (workspace), a set (workspaces), or every workspace the caller is a member of (workspace *), at one role that never passes the caller\'s own there; a viewer token for more than one workspace never writes (VAN-2014); with agent, the automation token signs in a new agent acting for the caller (VAN-2009), so what it does reads as that agent; the secret is returned once', tag: 'tokens', body: { name: 'label', kind: 'personal|automation', workspace: 'slug, or * for every workspace the caller is a member of (automation)', workspaces: 'slugs, in place of workspace (automation)', role: 'viewer|author (automation)', agent: "optional (automation): the name of the agent it signs in, such as a service's own name", expiresInDays: 'optional' }, responses: { '201': 'created with token' } });
+  reg.add({ method: 'post', path: '/tokens', summary: 'Create a personal token, or an automation token scoped to one workspace (workspace), a set (workspaces), or every workspace the caller may open (workspace *; for an org reader, every workspace in the org), at one role that never passes the caller\'s own there; a viewer token for more than one workspace never writes (VAN-2014); with agent, the automation token signs in a new agent acting for the caller (VAN-2009), so what it does reads as that agent; the secret is returned once', tag: 'tokens', body: { name: 'label', kind: 'personal|automation', workspace: 'slug, or * for every workspace the caller is a member of (automation)', workspaces: 'slugs, in place of workspace (automation)', role: 'viewer|author (automation)', agent: "optional (automation): the name of the agent it signs in, such as a service's own name", expiresInDays: 'optional' }, responses: { '201': 'created with token' } });
   app.post('/tokens', async (c) => {
     const p = principal(c);
     if (p.via === 'token' && p.token?.kind !== 'personal') throw forbidden('only a person or a personal token may mint tokens');

@@ -90,7 +90,7 @@ export function workspaceList(list: readonly AdminWorkspace[], now: number, opts
 }
 
 function personPills(p: AdminPerson, granted: boolean): string {
-  return [p.admin ? '<span class="pill info">Admin</span>' : '', granted && p.workspaceCreator && !p.admin ? '<span class="pill">Makes team workspaces</span>' : '', p.disabled ? '<span class="pill bad">Disabled</span>' : ''].join('');
+  return [p.admin ? '<span class="pill info">Admin</span>' : '', p.reader && !p.admin ? '<span class="pill info">Reader</span>' : '', granted && p.workspaceCreator && !p.admin ? '<span class="pill">Makes team workspaces</span>' : '', p.disabled ? '<span class="pill bad">Disabled</span>' : ''].join('');
 }
 
 /** People ranked by what they own on disk. */
