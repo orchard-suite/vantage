@@ -133,7 +133,7 @@ try {
   }
 
   // A live mirror syncing into the full hub: a project of 5,000 tickets through the connector door, then 500 of them changed.
-  const SYNC: Plan = { ...PLAN, seed: 13, live: { projects: 1, tickets: 5_000 }, archived: { projects: 0, tickets: 0 }, names: { live: 'MS', archived: 'MA', title: 'Mirror sync' } };
+  const SYNC: Plan = { ...PLAN, seed: 13, live: { projects: 1, tickets: 5_000 }, archived: { projects: 0, tickets: 0 }, comments: Math.round(PLAN.comments * (5_000 / (PLAN.live.tickets + PLAN.archived.tickets))), fileBytes: PLAN.fileBytes * (5_000 / (PLAN.live.tickets + PLAN.archived.tickets)), names: { live: 'MS', archived: 'MA', title: 'Mirror sync' } };
   const sync: MirrorThroughput = await mirrorSync(hub.url, lead, db, issuer, SYNC, projects(SYNC)[0]!, pool, 500);
   log(`mirror sync: ${sync.tickets} tickets in ${sync.ticketSeconds.toFixed(1)} s over ${sync.pushes} pushes; ${sync.files} files, ${(sync.fileBytes / 1024 ** 3).toFixed(2)} GB in ${sync.fileSeconds.toFixed(1)} s; ${sync.changed} changed in ${sync.changeSeconds.toFixed(1)} s`);
 

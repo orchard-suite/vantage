@@ -6,6 +6,7 @@ import { dayOf } from './day.ts';
 import { searchDocuments } from './search.ts';
 import { queue } from './tracking/queue.ts';
 import { runPurge } from './worker/gc.ts';
+import { scheduledPublications } from './publishing/repo.ts';
 import { JobLog } from './worker/jobs.ts';
 
 const KIND = `title: Closed work
@@ -140,5 +141,41 @@ describe('purging a deleted workspace (VAN-3077)', () => {
     expect((await t.ctx.db.query('select 1 as x from workspaces where id = $1', [ws.id])).length).toBe(0);
     expect((await t.ctx.db.query('select 1 as x from items')).length).toBe(0);
     expect(await t.ctx.blob.get(file!.blob_key)).toBeUndefined();
+  });
+});
+
+describe('what else an archived workspace holds (VAN-3077)', () => {
+  const RECORD = '---\ntitle: Orders go through one API\nstatus: accepted\ncategory: 2\ndecided: 2026-11-01\ndeciders: [A Person]\n---\n\n## Context\n\nTwo writers drift.\n\n## Decision\n\nOne API writes orders.\n\n## Consequences\n\n### Benefits\n\nOne writer.\n\n### Costs\n\nOne hop.\n\n## Alternatives considered\n\n### Shared database\n\nTwo writers drift.\n';
+  const REQUESTS = 'title: Old requests\nkind: { prefix: OLDQ, name: Old requests, base: request }\nviews: []\n';
+
+  test('its records, its request kind, its publications, and its connectors stop with it, and come back on restore', async () => {
+    const t = await testApp();
+    const admin = await t.bearer('admin', { admin: true });
+    const owner = await t.bearer('owner', { admin: false });
+    const outsider = await t.bearer('outsider', { admin: false });
+    const ws = (await t.json('/api/v1/workspaces', { method: 'POST', headers: owner.headers, body: JSON.stringify({ name: 'Old Records' }) })).body as { slug: string; id: string };
+    const hub = await agent(t, owner.headers);
+    expect(await hub.call('vantage_registries', { action: 'create', workspace: ws.slug, prefix: 'OLDR', name: 'Old records' })).toContain('created OLDR');
+    expect(await hub.call('vantage_write', { writes: [{ address: 'OLDR', text: RECORD }] })).toContain('OLDR-2001');
+    expect(await hub.call('vantage_write', { writes: [{ address: `${ws.slug}/old-requests`, text: REQUESTS }] })).toContain('saved');
+    await t.ctx.db.query("insert into sources (id, org_id, name, connector, workspace_id, slug, client_id, config, approval) values ('old-push', 'default', 'Old feed', 'push', $1, 'feed', 'old-client', '{}', 'approved')", [ws.id]);
+    const doc = await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: owner.headers, body: JSON.stringify({ yaml: SAMPLE_YAML }) });
+    await t.ctx.db.query("insert into publications (id, org_id, workspace_id, document_id, name, formats, target, config, trigger, audience, approval, enabled) values ('old-pub', 'default', $1, $2, 'Old export', '[\"svg\"]', 'webhook', '{}', '{\"kind\":\"schedule\",\"cron\":\"0 * * * *\"}', 'org', 'approved', true)", [ws.id, (doc.body['document'] as { id: string }).id]);
+    const ask = (): Promise<{ status: number }> => t.json('/api/v1/items', { method: 'PUT', headers: { ...outsider.headers, 'idempotency-key': `q${Math.random()}` }, body: JSON.stringify({ kind: 'OLDQ', title: 'Please export again' }) });
+    const reach = async () => ({
+      record: !(await hub.attempt('vantage_read', { addresses: ['OLDR-2001#decision'] })).isError,
+      request: (await ask()).status,
+      push: (await t.json('/api/v1/connector/old-push/batches', { method: 'POST', headers: await t.connector('old-client'), body: JSON.stringify({ entities: [] }) })).status,
+      scheduled: (await scheduledPublications(t.ctx.db, false)).some((r) => r.id === 'old-pub'),
+    });
+    expect(await reach()).toEqual({ record: true, request: 201, push: 202, scheduled: true });
+    await t.json(`/api/v1/workspaces/${ws.slug}/archive`, { method: 'POST', headers: owner.headers });
+    const off = await reach();
+    expect(off.record).toBe(false);
+    expect(off.request).toBeGreaterThanOrEqual(400);
+    expect(off.push).toBe(403);
+    expect(off.scheduled).toBe(false);
+    await t.json(`/api/v1/admin/workspaces/${ws.slug}/restore`, { method: 'POST', headers: admin.headers });
+    expect(await reach()).toEqual({ record: true, request: 201, push: 202, scheduled: true });
   });
 });
