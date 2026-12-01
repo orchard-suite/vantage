@@ -42,7 +42,7 @@ import { QUERIES, savedLink, writeSaved } from '../tracking/saved-query.ts';
 import { describeBroken } from '../documents/links.ts';
 import { baseOf, rememberWrites, withLeases } from './rewrite.ts';
 import { journalDayForPatch, writeJournalDay } from '../journal/text.ts';
-import { OPS, opsYaml, refuseOpsJournal } from '../journal/ops.ts';
+import { OPS, isPagesDocument, pagesYaml, refuseOpsJournal } from '../journal/ops.ts';
 
 export interface ChangeResult {
   /** The thing as the hub names it now; a new record's is the citation it was given. */
@@ -90,8 +90,9 @@ interface RecordWork {
 async function commitDocument(ctx: AppContext, p: Principal, w: DocumentWork, assets: Readonly<Record<string, Uint8Array>> | undefined, opts: ChangeOptions): Promise<ChangeResult> {
   const ws = await workspaceAt(ctx, p, w.workspace, 'author');
   const at = w.slug ? await documentAt(ctx, p, { workspace: ws.slug, document: w.slug }, 'author') : undefined;
-  // An ops page makes the ops document and its doc view (VAN-3083).
-  const yaml = w.slug === OPS && w.yaml === undefined && w.pages.size ? opsYaml(at?.head?.yaml, w.pages.keys()) : (w.yaml ?? at?.head?.yaml);
+  // A page written to a pages document gets its doc view; in a personal workspace, or as ops, the first page makes the document (VAN-3083, JNL-3001).
+  const pagesDoc = w.slug !== undefined && w.yaml === undefined && w.pages.size > 0 && (at?.head ? isPagesDocument(at.head.yaml) : w.slug === OPS || ws.kind === 'personal');
+  const yaml = pagesDoc ? pagesYaml(w.slug!, at?.head?.yaml, w.pages.keys()) : (w.yaml ?? at?.head?.yaml);
   const named = w.slug ? `${ws.slug}/${w.slug}` : ws.slug;
   if (yaml === undefined) return { address: named, status: 'refused', message: `${named} is not saved yet; write its YAML at ${named} in the same call as its pages` };
   const r = await saveDocument(ctx, {

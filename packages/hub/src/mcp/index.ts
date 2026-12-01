@@ -25,6 +25,7 @@ import { registerReviewTools } from './review-tools.ts';
 import { registerDecisionTools } from './decision-tools.ts';
 import { registerTextTools } from './text-tools.ts';
 import { registerItemTools } from './item-tools.ts';
+import { JOURNAL_TOOLS, registerJournalTools } from './journal-tools.ts';
 import { savedDocuments } from './saved.ts';
 import { MCP_SCOPE } from '../web/oauth-routes.ts';
 
@@ -55,11 +56,13 @@ export function hubTools(ctx: AppContext, p: Principal): McpServer {
   registerReviewTools(tools, ctx, p);
   registerDecisionTools(tools, ctx, p);
   registerItemTools(tools, ctx, p);
+  registerJournalTools(tools, ctx, p);
   return tools;
 }
 
 /**
- * The door an agent connects to: the small core and vantage_tool, or every
+ * The door an agent connects to: the small core, the journal contract's
+ * tools (VAN-5015), and vantage_tool, or every
  * tool when `all` is asked for. Every call is measured here, once: a log
  * line and two counters, by tool. No conversation is named.
  */
@@ -73,7 +76,7 @@ export function createHubMcpServer(ctx: AppContext, p: Principal, opts: { readon
     ctx.metrics.agentChars.add(m.charsOut, { tool: m.tool, direction: 'out' });
     if (m.binaryOut) ctx.metrics.agentChars.add(m.binaryOut, { tool: m.tool, direction: 'binary_out' });
   };
-  const server = createFront(backend, { name: 'vantage-hub', version: MCP_SERVER_VERSION, instructions: agentInstructions(), core: CORE, all: opts.all, onCall });
+  const server = createFront(backend, { name: 'vantage-hub', version: MCP_SERVER_VERSION, instructions: agentInstructions(), core: [...CORE, ...JOURNAL_TOOLS], all: opts.all, onCall });
   return { server, close: () => backend.close() };
 }
 

@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { BUDGET, CORE, GROUPS, INSTRUCTIONS_LEAD, TOOL_DOOR } from '@vantage/mcp';
 import { testApp, SAMPLE_YAML } from '../testing.ts';
 import { agent } from './testing.ts';
+import { JOURNAL_TOOLS } from './journal-tools.ts';
 
 const WITH_PAGE = `${SAMPLE_YAML}  - id: guide
     kind: doc
@@ -18,7 +19,7 @@ describe('the agent door over http', () => {
     expect((await t.app.request('/mcp', { method: 'POST', body: '{}' })).status).toBe(401);
     const a = await agent(t, me.headers);
     const tools = (await a.client.listTools()).tools.map((x) => x.name);
-    expect(tools).toEqual([...CORE, TOOL_DOOR]);
+    expect(tools).toEqual([...CORE, ...JOURNAL_TOOLS, TOOL_DOOR]);
     expect(a.client.getInstructions()).toStartWith(INSTRUCTIONS_LEAD);
     expect(INSTRUCTIONS_LEAD.length).toBeLessThanOrEqual(BUDGET.standing.instructionsLead);
     // A host that loads tools on demand itself asks for every tool, and gets no door.

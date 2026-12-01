@@ -1,0 +1,294 @@
+{
+  "about": "The journal tool contract, as calls and the answers they must give, run against every store (the folder and Vantage). An answer's Path line and its Verified line name the store, so a test compares them as {path} and {verified}. Revisions are the contract's: the first 12 hex digits of the SHA-256 of the trimmed text.",
+  "today": "2026-11-30",
+  "steps": [
+    {
+      "tool": "read_journal",
+      "args": {
+        "date": "2026-11-30"
+      },
+      "answer": "The journal for 2026-11-30. Revision e3b0c44298fc.\n\n(nothing written yet)"
+    },
+    {
+      "tool": "write_journal",
+      "args": {
+        "date": "2026-11-30",
+        "revision": "e3b0c44298fc",
+        "page": "# Monday\n\nShipped the store.\n\n## Decided\n\nKeep one page a day."
+      },
+      "answer": "Wrote the journal for 2026-11-30. Revision {rev:# Monday\n\nShipped the store.\n\n## Decided\n\nKeep one page a day.}. The page went from 0 to 12 words.\n{path}\n{verified}"
+    },
+    {
+      "tool": "write_journal",
+      "args": {
+        "date": "2026-11-30",
+        "revision": "e3b0c44298fc",
+        "page": "# Blind"
+      },
+      "error": true,
+      "answer": "Error: the page changed since that revision. Compose your change against it and write again. The journal for 2026-11-30. Revision {rev:# Monday\n\nShipped the store.\n\n## Decided\n\nKeep one page a day.}.\n\n# Monday\n\nShipped the store.\n\n## Decided\n\nKeep one page a day."
+    },
+    {
+      "tool": "write_journal",
+      "args": {
+        "date": "2026-11-30",
+        "revision": "{rev:# Monday\n\nShipped the store.\n\n## Decided\n\nKeep one page a day.}",
+        "edits": [
+          {
+            "old": "Shipped the store.",
+            "new": "Shipped the store and its tests."
+          },
+          {
+            "old": "\n\n## Decided\n\nKeep one page a day.",
+            "new": ""
+          }
+        ]
+      },
+      "answer": "Wrote the journal for 2026-11-30. Revision {rev:# Monday\n\nShipped the store and its tests.}. The page went from 12 to 8 words.\n{path}\n{verified}\n\nThese subjects are no longer on the page. If any fact in them was not woven in elsewhere, put it back:\n\n### Decided\n\nKeep one page a day.\n"
+    },
+    {
+      "tool": "write_journal",
+      "args": {
+        "date": "2026-11-30",
+        "revision": "{rev:# Monday\n\nShipped the store and its tests.}",
+        "edits": [
+          {
+            "old": "nowhere",
+            "new": "x"
+          }
+        ]
+      },
+      "error": true,
+      "answer": "Error: edit 1: its old text is not on the page"
+    },
+    {
+      "tool": "write_journal",
+      "args": {
+        "date": "2026-11-30",
+        "revision": "{rev:# Monday\n\nShipped the store and its tests.}",
+        "edits": [
+          {
+            "old": "e",
+            "new": "x"
+          }
+        ]
+      },
+      "error": true,
+      "answer": "Error: edit 1: its old text appears 4 times; include more of the passage around it"
+    },
+    {
+      "tool": "write_journal",
+      "args": {
+        "date": "2026-11-30",
+        "revision": "{rev:# Monday\n\nShipped the store and its tests.}",
+        "page": "   "
+      },
+      "error": true,
+      "answer": "Error: the page would be empty; a page is never cleared"
+    },
+    {
+      "tool": "read_journal",
+      "args": {
+        "date": "2026-11-30"
+      },
+      "answer": "The journal for 2026-11-30. Revision {rev:# Monday\n\nShipped the store and its tests.}.\n\n# Monday\n\nShipped the store and its tests."
+    },
+    {
+      "tool": "read_journal",
+      "args": {
+        "date": "30-11-2026"
+      },
+      "error": true,
+      "answer": "Error: date must be YYYY-MM-DD"
+    },
+    {
+      "tool": "write_journal",
+      "args": {
+        "date": "2026-11-28",
+        "revision": "e3b0c44298fc",
+        "page": "# Saturday"
+      },
+      "answer": "Wrote the journal for 2026-11-28. Revision {rev:# Saturday}. The page went from 0 to 2 words.\n{path}\n{verified}"
+    },
+    {
+      "tool": "read_journal",
+      "args": {
+        "from": "2026-11-01",
+        "to": "2026-11-30"
+      },
+      "answer": "The journal from 2026-11-01 to 2026-11-30: 2 days written, oldest first.\n\nThe journal for 2026-11-28. Revision {rev:# Saturday}.\n\n# Saturday\n\nThe journal for 2026-11-30. Revision {rev:# Monday\n\nShipped the store and its tests.}.\n\n# Monday\n\nShipped the store and its tests."
+    },
+    {
+      "tool": "read_journal",
+      "args": {
+        "from": "2026-12-01"
+      },
+      "answer": "No days of the journal from 2026-12-01 to the last day."
+    },
+    {
+      "tool": "list_pages",
+      "args": {},
+      "answer": "No pages under the ops folder."
+    },
+    {
+      "tool": "read_page",
+      "args": {
+        "path": "follow-ups.md"
+      },
+      "answer": "The page follow-ups.md. Revision e3b0c44298fc.\n\n(nothing written yet)"
+    },
+    {
+      "tool": "write_page",
+      "args": {
+        "path": "follow-ups.md",
+        "revision": "e3b0c44298fc",
+        "page": "# Follow-ups\n\n- Call the vendor."
+      },
+      "answer": "Wrote the page follow-ups.md. Revision {rev:# Follow-ups\n\n- Call the vendor.}. The page went from 0 to 6 words.\n{verified}"
+    },
+    {
+      "tool": "write_page",
+      "args": {
+        "path": "_system/my-preferences.md",
+        "revision": "e3b0c44298fc",
+        "page": "# Preferences"
+      },
+      "answer": "Wrote the page _system/my-preferences.md. Revision {rev:# Preferences}. The page went from 0 to 2 words.\n{verified}"
+    },
+    {
+      "tool": "write_page",
+      "args": {
+        "path": "./projects//alpha.md",
+        "revision": "e3b0c44298fc",
+        "page": "# Alpha"
+      },
+      "answer": "Wrote the page projects/alpha.md. Revision {rev:# Alpha}. The page went from 0 to 2 words.\n{verified}"
+    },
+    {
+      "tool": "write_page",
+      "args": {
+        "path": "career/goals/2027.md",
+        "revision": "e3b0c44298fc",
+        "page": "# 2027"
+      },
+      "answer": "Wrote the page career/goals/2027.md. Revision {rev:# 2027}. The page went from 0 to 2 words.\n{verified}"
+    },
+    {
+      "tool": "write_page",
+      "args": {
+        "path": "projects/alpha.md",
+        "revision": "e3b0c44298fc",
+        "page": "# Blind"
+      },
+      "error": true,
+      "answer": "Error: the page changed since that revision. Compose your change against it and write again. The page projects/alpha.md. Revision {rev:# Alpha}.\n\n# Alpha"
+    },
+    {
+      "tool": "write_page",
+      "args": {
+        "path": "projects/alpha.md",
+        "revision": "{rev:# Alpha}",
+        "edits": [
+          {
+            "old": "# Alpha",
+            "new": "# Alpha\n\nOn track."
+          }
+        ]
+      },
+      "answer": "Wrote the page projects/alpha.md. Revision {rev:# Alpha\n\nOn track.}. The page went from 2 to 4 words.\n{verified}"
+    },
+    {
+      "tool": "list_pages",
+      "args": {},
+      "answer": "4 pages under the ops folder. Each line is a path relative to the ops folder and its revision.\n\n_system/my-preferences.md (revision {rev:# Preferences})\ncareer/goals/2027.md (revision {rev:# 2027})\nfollow-ups.md (revision {rev:# Follow-ups\n\n- Call the vendor.})\nprojects/alpha.md (revision {rev:# Alpha\n\nOn track.})"
+    },
+    {
+      "tool": "list_pages",
+      "args": {
+        "dir": "career"
+      },
+      "answer": "1 page under career. Each line is a path relative to the ops folder and its revision.\n\ncareer/goals/2027.md (revision {rev:# 2027})"
+    },
+    {
+      "tool": "list_pages",
+      "args": {
+        "dir": "people"
+      },
+      "answer": "No pages under people."
+    },
+    {
+      "tool": "read_page",
+      "args": {
+        "path": "career/goals/2027.md"
+      },
+      "answer": "The page career/goals/2027.md. Revision {rev:# 2027}.\n\n# 2027"
+    },
+    {
+      "tool": "read_page",
+      "args": {
+        "path": "../outside.md"
+      },
+      "error": true,
+      "answer": "Error: path \"../outside.md\" must not use ..: name it from the top of the ops folder"
+    },
+    {
+      "tool": "read_page",
+      "args": {
+        "path": "/notes.md"
+      },
+      "error": true,
+      "answer": "Error: path \"/notes.md\" must be relative to the ops folder, not absolute"
+    },
+    {
+      "tool": "read_page",
+      "args": {
+        "path": "projects\\alpha.md"
+      },
+      "error": true,
+      "answer": "Error: path \"projects\\\\alpha.md\" must use / between folders, not \\"
+    },
+    {
+      "tool": "read_page",
+      "args": {
+        "path": "notes.txt"
+      },
+      "error": true,
+      "answer": "Error: path \"notes.txt\" must end in .md: a page is a Markdown file"
+    },
+    {
+      "tool": "read_page",
+      "args": {
+        "path": ".git/notes.md"
+      },
+      "error": true,
+      "answer": "Error: \".git/notes.md\" is in a dot folder or is a dot file (.git); those are not pages"
+    },
+    {
+      "tool": "read_page",
+      "args": {
+        "path": "Journal/2026-11/2026-11-30.md"
+      },
+      "error": true,
+      "answer": "Error: \"Journal/2026-11/2026-11-30.md\" is in the journal folder (journal); read and write journal pages with read_journal and write_journal"
+    },
+    {
+      "tool": "read_page",
+      "args": {
+        "path": ""
+      },
+      "error": true,
+      "answer": "Error: path is required: name it relative to the ops folder, such as projects/alpha.md"
+    },
+    {
+      "tool": "write_page",
+      "args": {
+        "path": "follow-ups.md",
+        "revision": "{rev:# Follow-ups\n\n- Call the vendor.}",
+        "page": "",
+        "edits": []
+      },
+      "error": true,
+      "answer": "Error: pass either page (the whole page) or edits, not both and not neither"
+    }
+  ]
+}
