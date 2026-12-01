@@ -12,6 +12,7 @@ import type { Row } from '../tracking/read.ts';
 import type { NotificationRow } from '../notify/notify.ts';
 import type { MentionItem } from '../mentions.ts';
 import type { WaitingRecord } from '../decisions/rule.ts';
+import { conflictAsk, type WaitingConflict } from '../conflicts/waiting.ts';
 import { changesOf } from '../decisions/rule.ts';
 import { rowRuling } from './decisions-page.ts';
 import { calendarDay, clockOf } from '../day.ts';
@@ -67,6 +68,11 @@ export function recordLine(r: WaitingRecord): Line {
   return { href: r.url, pane: true, mark: seal('proposed'), key: r.ref, title: r.lead || r.title, ...(r.lead ? { lead: r.title } : {}), why: [r.workspace, ...(changes ? [changes] : []), 'you decide it'].join(' · '), side: time(r.updated, calendarDay(r.updated)), after: rowRuling(r.ref) };
 }
 
+/** A conflict between records that waits on the reader to settle it (VAN-3072); it opens its compare view. */
+export function conflictLine(c: WaitingConflict): Line {
+  return { href: c.url, pane: false, mark: `<span class="ib-ico">${ico('warn', 14)}</span>`, key: `conflicts/${c.number}`, title: `${c.records.join(' and ')} clash`, why: `Conflict between records · ${conflictAsk(c)}`, side: time(c.filed, calendarDay(c.filed)) };
+}
+
 /** An approval that waits on the reader in another system (VAN-5013): decided in its row, or opened in the pane, with the acts its system opens to them. */
 export function approvalLine(a: Approval, now = Date.now()): Line {
   const why = [a.kind ?? 'Approval', ...(a.requester ? [`${a.requester} asked`] : []), ...(a.needed && a.needed > 1 ? [`${a.approvedBy.length} of ${a.needed} approvals`] : [])].join(' · ');
@@ -98,14 +104,14 @@ export function group(id: string, title: string, lines: readonly Line[], more = 
 /** True when nothing waits, runs, or reached the reader lately: the first run shows instead. */
 export function inboxEmpty(m: InboxModel, now = Date.now()): boolean {
   const recent = (d: Date): boolean => now - d.getTime() < RECENT_MS;
-  return !m.mine.waiting.total && !m.mine.waiting.records.total && !m.mine.elsewhere?.total && !m.mine.elsewhere?.error && !m.mine.running.total && !m.mentions.some((x) => recent(x.createdAt)) && !m.told.some((x) => recent(x.created_at));
+  return !m.mine.waiting.total && !m.mine.waiting.records.total && !m.mine.waiting.conflicts.total && !m.mine.elsewhere?.total && !m.mine.elsewhere?.error && !m.mine.running.total && !m.mentions.some((x) => recent(x.createdAt)) && !m.told.some((x) => recent(x.created_at));
 }
 
 export function inboxBody(m: InboxModel, now = Date.now()): string {
   const w = m.mine.waiting;
   const away = elsewhereLines(m.mine.elsewhere, now);
-  const waits = [...w.records.rows.map(recordLine), ...away.lines, ...w.rows.map((r) => itemLine(r, `${r.workspace} · waits for you to ${(w.why[r.key] ?? ['look']).join(' or ')}`))];
-  const waitMore = w.total + w.records.total - w.records.rows.length - w.rows.length + away.more;
+  const waits = [...w.conflicts.rows.map(conflictLine), ...w.records.rows.map(recordLine), ...away.lines, ...w.rows.map((r) => itemLine(r, `${r.workspace} · waits for you to ${(w.why[r.key] ?? ['look']).join(' or ')}`))];
+  const waitMore = w.total + w.records.total - w.records.rows.length + w.conflicts.total - w.conflicts.rows.length - w.rows.length + away.more;
   const running = m.mine.running.rows.map((r): Line => ({ ...itemLine(r, `${r.workspace} · ${r.run ? `${r.run.split(' for ')[0]} is working on it` : 'an agent is working on it'}`), side: `${agentFace(r.run ?? 'An agent', true)}${time(r.updated, calendarDay(r.updated))}` }));
   const recent = (d: Date): boolean => now - d.getTime() < RECENT_MS;
   const mentions = m.mentions.filter((x) => !x.resolved && recent(x.createdAt)).map((x): Line => ({ href: x.link, pane: false, mark: `<span class="ib-ico">${ico('at', 14)}</span>`, title: x.text, why: `${x.authorLabel ?? 'Someone'} in ${x.documentName}`, side: time(x.createdAt.toISOString(), when(x.createdAt, now)) }));

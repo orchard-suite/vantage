@@ -1,0 +1,33 @@
+/**
+ * A stale reference in an accepted record (VAN-3072): it cites a record a
+ * later one superseded, its related names a record that was declined or
+ * deprecated, or it still uses a name a later record retired. Code can be
+ * sure of each, so it is filed with its fix ready to accept, not as a
+ * question; it ends by itself once the record no longer says it.
+ */
+import type { Detector, Fix, StaleRef } from '../detector.ts';
+
+const fixOf = (s: StaleRef): Fix => {
+  if (s.why === 'withdrawn') return { address: s.record, old: `  - ${s.cited}\n`, new: '', why: `Drop ${s.cited} from ${s.record}'s related.` };
+  return { address: s.record, old: s.cited, new: s.use!, all: true, why: `Write ${s.use} where ${s.record} says ${s.cited}${s.by ? `, as ${s.by} decided` : ''}.` };
+};
+
+const titleOf = (s: StaleRef): string =>
+  s.why === 'superseded' ? `${s.record} cites ${s.cited}, which ${s.by} superseded` : s.why === 'withdrawn' ? `${s.record} names ${s.cited} as related, which is not in force` : `${s.record} still says ${s.cited}, which ${s.by} retired`;
+
+export const staleReference: Detector = {
+  id: 'stale-reference',
+  about: 'an accepted record cites a record or uses a name a later record replaced',
+  endsWhenGone: true,
+  detect(f) {
+    return f.stale.map((s) => ({
+      subject: `${s.record} ${s.why === 'retired' ? 'says' : 'cites'} ${s.cited}`,
+      scope: s.scope,
+      title: titleOf(s),
+      severity: 'low' as const,
+      evidence: [{ line: `${s.record} ${s.where === 'related' ? 'names it in related' : `says it in its ${s.where}`}`, address: `${s.record}#${s.where === 'related' ? 'L1-30' : s.where}` }, ...(s.by ? [{ line: `${s.by} ${s.why === 'superseded' ? `supersedes ${s.cited}` : `retires ${s.cited}`}`, address: s.by }] : [])],
+      facts: { record: s.record, cited: s.cited, why: s.why, ...(s.use ? { use: s.use } : {}) },
+      fix: fixOf(s),
+    }));
+  },
+};

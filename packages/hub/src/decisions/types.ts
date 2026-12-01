@@ -125,6 +125,15 @@ export interface Inherit {
   readonly version: number;
 }
 
+/** A name a record retires, and what replaces it (VAN-3072): the stale-reference detector finds it in older records that still use it. */
+export const RetireSchema = z
+  .object({
+    name: z.string().trim().min(2).max(120).describe('The name as older records write it: `people: true`'),
+    use: z.string().trim().min(1).max(200).describe('What replaces it, as a record should now write it'),
+  })
+  .strict();
+export type Retire = z.infer<typeof RetireSchema>;
+
 /** A box or a view a record governs: `document` is `workspace/document`, or a document slug in the registry's own workspace. */
 export const GovernsSchema = z
   .object({
@@ -151,6 +160,9 @@ const fields = {
   governs: z.array(GovernsSchema).max(200),
   amends: z.array(z.string().trim().min(1)).max(50),
   inherits: z.array(InheritSchema).max(100),
+  retires: z.array(RetireSchema).max(20),
+  /** Write only, never kept: the writer read the records on the record's seams of the spine and changes none it does not name (VAN-3072). */
+  changes: z.literal('none').optional(),
 };
 
 export const DecisionCreateSchema = z
@@ -173,6 +185,7 @@ export const DecisionCreateSchema = z
     governs: fields.governs.default([]),
     amends: fields.amends.default([]),
     inherits: fields.inherits.default([]),
+    retires: fields.retires.default([]),
   })
   .strict();
 export type DecisionCreate = z.input<typeof DecisionCreateSchema>;
@@ -196,6 +209,8 @@ export const DecisionPatchSchema = z
     governs: fields.governs.optional(),
     amends: fields.amends.optional(),
     inherits: fields.inherits.optional(),
+    retires: fields.retires.optional(),
+    changes: fields.changes,
     /** The record in the same registry that replaced this one, for a record superseded with none named. */
     supersededBy: z.string().trim().min(1).max(40).optional(),
     /** The record this one replaced, when that record is superseded with no successor named. */
@@ -270,6 +285,8 @@ export interface Decision {
   readonly amends: readonly DecisionStub[];
   /** Its map of inherited lines (VAN-3019). */
   readonly inherits: readonly { readonly line: DecisionStub; readonly stance: Stance; readonly edition: string }[];
+  /** The names it retires, each with what replaces it (VAN-3072). */
+  readonly retires: readonly Retire[];
   /** The other ends of typed relations, kept by the records that name this one. */
   readonly amendedBy: readonly DecisionStub[];
   readonly refinedBy: readonly DecisionStub[];

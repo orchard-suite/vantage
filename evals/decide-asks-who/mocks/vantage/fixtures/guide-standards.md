@@ -112,7 +112,9 @@ local line never overrides a wider one.
   exception in force from that line's steward (see Exceptions below);
   until then the hub refuses the acceptance and says so. The machine gate refuses an edition whose
   line departs with no exception.
-- Two lines that reach one scope and cannot both hold are a conflict. Flag
+- Two lines that reach one scope and cannot both hold are a conflict;
+  any other records that clash are a conflict between records
+  (guide#conflicts-between-records). Flag
   it with a `vantage_write` to `conflicts`:
 
   ```markdown

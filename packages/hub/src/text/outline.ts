@@ -44,6 +44,7 @@ import { programThing } from '../program/thing.ts';
 import { runsThing } from '../tracking/runs-text.ts';
 import { analyticsThing } from '../analytics/text.ts';
 import { askText, queriesText, savedOutline } from './query-text.ts';
+import { isSeamPart, seamText } from '../conflicts/sweep.ts';
 
 const n = (x: number): string => x.toLocaleString('en-US');
 const plural = (count: number, word: string): string => `${n(count)} ${word}${count === 1 ? '' : 's'}`;
@@ -202,11 +203,13 @@ async function record(ctx: AppContext, p: Principal, ref: string): Promise<strin
 
 async function registry(ctx: AppContext, p: Principal, prefix: string, part: string | undefined): Promise<string> {
   const { row } = await requireRegistry(ctx, p, prefix, 'viewer');
+  // The sweep's hand-out: the registry's records seam by seam (VAN-3072).
+  if (part !== undefined && isSeamPart(part)) return fit((await seamText(ctx, p, prefix, part === 'seam' ? 'seams' : part)).split('\n'), `vantage_read ${row.prefix}#seam-<n>`);
   const filter: { category?: number; status?: DecisionStatus } = {};
   if (part !== undefined) {
     if (/^\d$/.test(part)) filter.category = Number(part);
     else if ((STATUSES as readonly string[]).includes(part.toLowerCase())) filter.status = part.toLowerCase() as DecisionStatus;
-    else throw badRequest(`a registry's part is a category digit (${prefix}#3) or a status (${prefix}#accepted)`);
+    else throw badRequest(`a registry's part is a category digit (${prefix}#3), a status (${prefix}#accepted), or its seams (${prefix}#seams)`);
   }
   const records = await listDecisions(ctx, p, prefix, filter);
   const leased = await leasesAt(ctx.db, p.orgId, records.map((r) => r.ref));

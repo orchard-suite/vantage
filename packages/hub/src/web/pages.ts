@@ -47,6 +47,7 @@ import { kindsIn } from '../tracking/kinds.ts';
 import { find as findItems } from '../tracking/read.ts';
 import { kindSetup, workRoutes, workTabModel } from './work-routes.ts';
 import { flowRoutes } from './flow-routes.ts';
+import { conflictRoutes } from './conflict-routes.ts';
 import { mine } from '../tracking/mine.ts';
 import { spaceOverview } from './space-overview.ts';
 import { personNotifications } from '../notify/notify.ts';
@@ -253,6 +254,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
   app.route('/admin', adminRoutes(ctx, frameUser, agents));
   app.route('/', workRoutes(ctx, frameUser, agents));
   app.route('/', flowRoutes(ctx, frameUser, agents));
+  app.route('/', conflictRoutes(ctx, frameUser, agents));
 
   app.get('/import/:workspace', async (c) => {
     const p = c.get('principal');

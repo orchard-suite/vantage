@@ -105,6 +105,24 @@ export async function mayRule(db: Db, p: Principal, row: PlacedRow): Promise<boo
   return (await waitingOn(db, p, [row])).has(row.id);
 }
 
+/**
+ * Whether the person rules every one of these records now: the seam a
+ * ruling with no proposed record passes, such as a conflict ruled not a
+ * conflict (VAN-3072). Each record passes the one gate, as a change to
+ * what it decides; a conflict is settled by people, never an agent.
+ */
+export async function mayRuleAll(db: Db, p: Principal, rows: readonly PlacedRow[]): Promise<boolean> {
+  if (isAgent(p) || !rows.length) return false;
+  for (const r of rows) {
+    try {
+      await mustRule(db, p, r, refOf(r), 'amend', 'rule');
+    } catch {
+      return false;
+    }
+  }
+  return true;
+}
+
 /** Of these records, the ids of the proposed ones the reader may accept or decline, so a list can show the controls on their rows. */
 export async function ruleableIds(db: Db, p: Principal, ids: readonly string[]): Promise<Set<string>> {
   if (!ids.length) return new Set();

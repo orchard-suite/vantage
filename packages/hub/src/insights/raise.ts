@@ -58,6 +58,18 @@ export function findingBody(detector: Detector, f: Finding, by: 'event' | 'net',
     '',
     ...Object.entries(f.facts).map(([k, v]) => `- ${k}: ${v}`),
     '',
+    ...(f.fix
+      ? [
+          '## Fix',
+          '',
+          `${f.fix.why} To accept it, send this one edit with vantage_patch; the insight ends by itself once the record no longer says it.`,
+          '',
+          '```json',
+          JSON.stringify({ edits: [{ address: f.fix.address, old: f.fix.old, new: f.fix.new, ...(f.fix.all ? { all: true } : {}) }] }),
+          '```',
+          '',
+        ]
+      : []),
     `Found by \`${detector.id}\` on ${today}, ${by === 'net' ? 'by the nightly net' : 'after an event'}. It ends when an item, a risk, or a proposal links \`came-from\` it, or it links \`became\` to what it turned into, a decision record too; or its owner dismisses it with a reason.`,
   ].join('\n');
 }

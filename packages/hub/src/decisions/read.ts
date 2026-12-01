@@ -158,6 +158,7 @@ export async function present(ctx: AppContext, p: Principal, rows: readonly Plac
         const line = stub(i.line);
         return line ? [{ line, stance: i.stance, edition: `${scopeName(i.scope)}@${i.version}` }] : [];
       }),
+      retires: row.retires ?? [],
       amendedBy: stubs(pointing.filter((o) => o.amends.includes(row.id)).map((o) => o.id)),
       refinedBy: stubs(pointing.filter((o) => o.inherits.some((i) => i.line === row.id && i.stance === 'refines')).map((o) => o.id)),
       departedBy: stubs(pointing.filter((o) => o.inherits.some((i) => i.line === row.id && i.stance === 'departs')).map((o) => o.id)),

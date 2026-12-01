@@ -204,19 +204,47 @@ export interface ConflictSteward {
   readonly steward: string | null;
 }
 
+/** A records conflict's pick (VAN-3072): the settlement it proposes, the reason, and how sure the agent is. */
+export interface ConflictPick {
+  readonly way: 'amend' | 'blend' | 'none';
+  /** amend: the record that stands, the one that changes, and its passage before and after. */
+  readonly keep?: string;
+  readonly amend?: string;
+  readonly old?: string;
+  readonly new?: string;
+  /** blend: the proposed record that supersedes every side. */
+  readonly by?: string;
+  readonly confidence: 'sure' | 'leaning' | 'split';
+  readonly reason: string;
+}
+
+/** One clashing passage: the record by id and the words it says. */
+export interface ConflictPassage {
+  readonly record: string;
+  readonly quote: string;
+}
+
 export interface ConflictRow {
   readonly org_id: string;
   readonly number: number;
+  /** Two standard lines in one scope (VAN-3019), or any records (VAN-3072). */
+  readonly kind: 'lines' | 'records';
   readonly scope: ScopeKey;
-  /** The two lines' records, by id. */
-  readonly lines: [string, string];
-  /** Who rules: the nearest shared scope, or each line's own scope when the clash crosses the program axis. */
+  /** The records, by id: the two lines' records, or two or more records that clash. */
+  readonly lines: string[];
+  /** Who rules a lines conflict: the nearest shared scope, or each line's own scope when the clash crosses the program axis. A records conflict's rulers are its records'. */
   readonly stewards: ConflictSteward[];
   readonly why: string;
-  readonly state: 'open' | 'ruled';
-  readonly ruling: Ruling | null;
+  readonly state: 'open' | 'ruled' | 'settled' | 'dismissed';
+  /** A lines ruling, or the way a records conflict settled; `declined` while its pick was declined and it stays open. */
+  readonly ruling: string | null;
   readonly note: string | null;
   readonly exception: string | null;
+  readonly passages: ConflictPassage[] | null;
+  readonly evidence: string | null;
+  readonly pick: ConflictPick | null;
+  readonly against: string | null;
+  readonly pair: string | null;
   readonly filed_by: string | null;
   readonly filed_at: Date;
   readonly ruled_by: string | null;
@@ -224,7 +252,7 @@ export interface ConflictRow {
 }
 
 export async function openConflicts(db: Db, orgId: string): Promise<ConflictRow[]> {
-  return db.query<ConflictRow>("select * from standard_conflicts where org_id = $1 and state = 'open' order by number", [orgId]);
+  return db.query<ConflictRow>("select * from standard_conflicts where org_id = $1 and kind = 'lines' and state = 'open' order by number", [orgId]);
 }
 
 export async function conflictOf(db: Db, orgId: string, n: number): Promise<ConflictRow | undefined> {

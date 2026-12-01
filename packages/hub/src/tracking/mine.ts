@@ -15,6 +15,7 @@ import { kindById, type KindRow } from './kinds.ts';
 import { stateById } from './store.ts';
 import { waitsOn } from './notices.ts';
 import { changesOf, recordsWaitingOn, type WaitingRecord } from '../decisions/rule.ts';
+import { conflictAsk, conflictsWaitingOn, type WaitingConflict } from '../conflicts/waiting.ts';
 
 export interface MineList {
   readonly rows: readonly Row[];
@@ -27,7 +28,7 @@ export interface Mine {
   /** Items an agent acting for the person works now, under a live claim. */
   readonly running: MineList;
   /** Items that wait on the person, each with what it waits for, and the proposed records they accept or decline. */
-  readonly waiting: MineList & { readonly why: Readonly<Record<string, readonly string[]>>; readonly records: { readonly rows: readonly WaitingRecord[]; readonly total: number } };
+  readonly waiting: MineList & { readonly why: Readonly<Record<string, readonly string[]>>; readonly records: { readonly rows: readonly WaitingRecord[]; readonly total: number }; readonly conflicts: { readonly rows: readonly WaitingConflict[]; readonly total: number } };
   /** Items the person watches. */
   readonly watched: MineList;
   /** Items the person owns, holds, or watches that are overdue, then those due soon. */
@@ -84,7 +85,8 @@ export async function mine(ctx: AppContext, p: Principal, limit = MINE_PAGE): Pr
   const waitRows = w.keys.length ? await find(ctx, p, { keys: w.keys, limit: Math.min(w.keys.length, 100) }) : { rows: [], total: 0 };
   const order = new Map(w.keys.map((k, i) => [k, i]));
   const records = await recordsWaitingOn(ctx, p, limit);
-  const waiting = { rows: [...waitRows.rows].sort((a, b) => order.get(a.key)! - order.get(b.key)!).slice(0, limit), total: waitRows.total, why: w.why, records };
+  const conflicts = await conflictsWaitingOn(ctx, p, limit);
+  const waiting = { rows: [...waitRows.rows].sort((a, b) => order.get(a.key)! - order.get(b.key)!).slice(0, limit), total: waitRows.total, why: w.why, records, conflicts };
   const watched = await list(await find(ctx, p, { watcher: 'me', ...page }));
   // What is due among the person's own: owned, held, or watched, overdue first.
   const theirs = [...new Set([...owned.rows, ...(await find(ctx, p, { holder: 'me', open: true, limit: 100 })).rows, ...watched.rows].map((r) => r.key))];
@@ -122,6 +124,8 @@ export function mineText(m: Mine, root = ''): string {
     `Records that wait on you to accept or decline them (${rec.total}); only your person rules, at the link or POST /api/v1/decisions/<ref>/rule:`,
     ...(rec.rows.length ? rec.rows.map((r) => recordLine(r, root)) : ['  none']),
     ...(rec.total > rec.rows.length ? [`  ${rec.total - rec.rows.length} more. more: GET /api/v1/items?list=mine`] : []),
+    `Conflicts between records that wait on you to settle them (${m.waiting.conflicts.total}); only your person settles one, read it with vantage_read conflicts/<n>:`,
+    ...(m.waiting.conflicts.rows.length ? m.waiting.conflicts.rows.map((c) => `  conflicts/${c.number}  ${c.records.join(' and ')}  ${conflictAsk(c)}  ${root}${c.url}`) : ['  none']),
     ...elsewhereText(m.elsewhere),
     '',
     ...section('Your agents work now', m.running, 'GET /api/v1/items?working=me'),

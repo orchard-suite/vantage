@@ -65,7 +65,8 @@ export async function rebuildStandards(ctx: Pick<AppContext, 'log'>, tx: Db, org
   for (const l of own) refs.set(l.record, l.ref);
   for (const e of published.values()) for (const l of e.body.lines) if (!refs.has(l.record)) refs.set(l.record, l.ref);
   const pages = await citingPages(tx, orgId, refs);
-  const open = (await openConflicts(tx, orgId)).map((c) => ({ number: c.number, scope: c.scope, lines: c.lines }));
+  // A lines conflict names exactly two lines (VAN-3019).
+  const open = (await openConflicts(tx, orgId)).map((c) => ({ number: c.number, scope: c.scope, lines: [c.lines[0]!, c.lines[1]!] as [string, string] }));
   const clash: ClashFacts = { clash: setting.clash, ranked: setting.ranked, bindings: setting.bindings, chainOf: (k) => chainOf(k, byId) };
   const marking = setting.checks ? await markingRecords(tx, orgId) : [];
   const granted = await inForceExceptions(tx, orgId);

@@ -17,8 +17,9 @@ import { moveDecision } from '../decisions/move.ts';
 import { discardDecision } from '../decisions/discard.ts';
 import { StatusSchema } from '../decisions/types.ts';
 import { ruleDecision } from '../decisions/rule.ts';
+import { settleConflict } from '../conflicts/settle.ts';
 
-const RECORD = 'title, category, status, decidedOn, updatedOn, deciders, authors, owner, context, decision, consequences, alternatives [{option, rejected}], related, position {line, binding, binds, locked, reach {below, facets, paths}, enforced_by, checked_by}, governs [{document, box | view}]';
+const RECORD = 'title, category, status, decidedOn, updatedOn, deciders, authors, owner, context, decision, consequences, alternatives [{option, rejected}], related, position {line, binding, binds, locked, reach {below, facets, paths}, enforced_by, checked_by}, governs [{document, box | view}], retires [{name, use}], changes: none';
 /** The fields a refine changes, sent flat beside minor and message; every one optional. */
 const PATCH_FIELDS: Record<string, string> = {
   title: 'optional',
@@ -39,6 +40,8 @@ const PATCH_FIELDS: Record<string, string> = {
   inherits: 'optional: [{line, stance: builds | refines | departs, edition: <scope>@<n>}], the lines it inherits and how it stands against each',
   supersededBy: 'optional: the record of the same registry that replaced this one; only while it names none',
   supersedes: 'optional: the superseded record this one replaced; only while that record names no successor',
+  retires: 'optional: [{name, use}], the names this record retires and what replaces each (VAN-3072)',
+  changes: "optional: 'none' when the record changes none of the records on its seams of the spine it does not name; read for this write only (VAN-3072)",
 };
 const ImportBody = z.object({ files: z.array(z.object({ path: z.string().min(1).max(500), text: z.string().max(500_000) })).min(1).max(500), dryRun: z.boolean().optional() });
 
@@ -93,6 +96,11 @@ export function decisionRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
 
   reg.add({ method: 'post', path: '/decisions/:ref/rule', summary: 'Accept a proposed record or a pending promotion, or decline it with a note, in one act (VAN-3069, VAN-3073). Only a person it waits on rules: its owner, else a decision maker on the hub, else its workspace owner; an admin may rule for them with forOwner: true, and the history says so; an agent never does', tag: 'decisions', params: ['ref'], body: { accept: 'true to accept', note: 'optional with accept: for the history', forOwner: 'optional: true when an admin rules for the person it waits on', decline: 'or: why it is declined' }, auth: 'viewer', responses: { '403': 'an agent, or a person it does not wait on', '409': 'the record is not proposed' } });
   app.post('/decisions/:ref/rule', async (c) => c.json({ decision: await ruleDecision(ctx, principal(c), c.req.param('ref'), await c.req.json()) }));
+  reg.add({ method: 'post', path: '/conflicts/:n/rule', summary: "Settle a conflict between records in one act (VAN-3072): accept its pick, rule it not a conflict with a reason (never raised again), or decline the pick with a note and keep it open. Only a person who rules every one of its records; an agent never does", tag: 'decisions', params: ['n'], body: { accept: 'true to settle it as picked', note: 'optional with accept: for the history', none: 'or: why the records do not clash', decline: 'or: what is wrong with the pick' }, auth: 'viewer', responses: { '403': 'an agent, or a person who does not rule every record', '409': 'it is settled already, or a record changed under the pick' } });
+  app.post('/conflicts/:n/rule', async (c) => {
+    const p = principal(c);
+    return c.json(await settleConflict(ctx, p, Number(c.req.param('n')), await c.req.json(), p.surface));
+  });
 
   reg.add({ method: 'post', path: '/decisions/:ref/supersede', summary: 'Write a new record that supersedes this one; the old record keeps its body', tag: 'decisions', params: ['ref'], body: { record: RECORD }, auth: 'author', responses: { '201': 'created' } });
   app.post('/decisions/:ref/supersede', async (c) => c.json(await supersedeDecision(ctx, principal(c), c.req.param('ref'), await c.req.json()), 201));

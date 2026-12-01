@@ -98,9 +98,14 @@ export async function inventoryOf(db: Db, orgId: string, hub: string): Promise<E
     out.push({ blueprint: `${PREFIX}exception`, key: k('exception', e.number), title: `exceptions/${e.number} in ${name}`, fields: kept({ scope: name, state: e.state, ends: e.ends, things: e.things, asked_by: e.asked_by, granted_by: e.granted_by, url: at(`/program/${encodeURIComponent(name)}`) }), relations: { line: recKey.get(e.line) ?? null } });
   }
 
-  const conflicts = await db.query<{ number: number; scope: string; lines: string[]; stewards: { steward: string | null }[]; state: string; ruling: string | null }>('select number, scope, lines, stewards, state, ruling from standard_conflicts where org_id = $1 order by number', [orgId]);
+  const conflicts = await db.query<{ number: number; kind: string; scope: string; lines: string[]; stewards: { steward: string | null }[]; state: string; ruling: string | null }>('select number, kind, scope, lines, stewards, state, ruling from standard_conflicts where org_id = $1 order by number', [orgId]);
   for (const c of conflicts) {
     const name = scopeName(c.scope);
+    // A conflict between records (VAN-3072) is ruled by its records' rulers, on its own page.
+    if (c.kind === 'records') {
+      out.push({ blueprint: `${PREFIX}conflict`, key: k('conflict', c.number), title: `conflicts/${c.number} between records`, fields: kept({ scope: name, state: c.state, ruling: c.ruling, url: at(`/conflicts/${c.number}`) }), relations: { lines: c.lines.flatMap((l) => (recKey.has(l) ? [recKey.get(l)!] : [])) } });
+      continue;
+    }
     out.push({
       blueprint: `${PREFIX}conflict`,
       key: k('conflict', c.number),

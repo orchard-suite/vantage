@@ -16,6 +16,8 @@ import { append, HUB, stateById } from '../tracking/store.ts';
 import { scopeSql } from '../tracking/owner.ts';
 import type { EventData, ItemState } from '../tracking/state.ts';
 import { dayOf } from '../day.ts';
+import { lockFeed } from '../tracking/store.ts';
+import { placedByRef } from '../decisions/repo.ts';
 
 export function isInsight(def: Pick<KindDef, 'base' | 'root'>): boolean {
   return rootOf(def) === 'insight';
@@ -92,4 +94,34 @@ export async function openInsights(ctx: AppContext, p: Principal, scope: string,
     params,
   );
   return { total, rows: rows.map((r) => ({ key: r.key, title: r.title, severity: r.severity ?? 'unrated', detector: r.detector ?? 'filed by hand', raised: dayOf(r.created_at) })) };
+}
+
+/**
+ * Ends the open insights of a detector whose finding is gone, for a
+ * detector that says so: the record its subject names (the subject starts
+ * with its citation) is what it became, so it ends as acted on. Answers
+ * the keys it ended.
+ */
+export async function endGone(ctx: AppContext, orgId: string, detector: string, found: ReadonlySet<string>): Promise<string[]> {
+  const open = await ctx.db.query<{ id: string; subject: string }>(
+    "select i.id, i.labels ->> 'subject' as subject from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and coalesce(k.definition ->> 'root', k.definition ->> 'base') = 'insight' and i.class = 'not-started' and i.labels ->> 'detector' = $2",
+    [orgId, detector],
+  );
+  const ended: string[] = [];
+  for (const x of open.filter((o) => !found.has(o.subject))) {
+    const record = await placedByRef(ctx.db, orgId, x.subject.split(' ')[0] ?? '');
+    if (!record) continue;
+    ended.push(
+      ...(await ctx.db.transaction(async (tx) => {
+        await lockFeed(tx, orgId);
+        const found = await openInsight(tx, x.id);
+        if (!found) return [];
+        const members = await membersOf(tx, orgId, found.def);
+        const data: EventData = { type: 'linked', rel: 'became', target: `record:${record.id}` };
+        await append(tx, { orgId, itemId: x.id, before: found.s, data, actor: HUB, key: undefined, answer: `${found.s.key} became the record that no longer says it`, named: (s) => namedBy(found.def, s, members) });
+        return actOnInsights(tx, orgId, [{ id: x.id, data }]);
+      })),
+    );
+  }
+  return ended;
 }

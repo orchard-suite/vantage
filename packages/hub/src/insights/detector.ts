@@ -27,6 +27,35 @@ export interface Finding {
   readonly evidence: readonly Evidence[];
   /** The facts that make it true; a change to any raises a dismissed finding again. */
   readonly facts: Readonly<Record<string, string | number>>;
+  /** A change that ends it, ready to accept as it stands: one vantage_patch edit. */
+  readonly fix?: Fix;
+}
+
+/** One exact edit, as vantage_patch takes it, and what it does. */
+export interface Fix {
+  readonly address: string;
+  readonly old: string;
+  readonly new: string;
+  readonly all?: boolean;
+  readonly why: string;
+}
+
+/** A citation or a name in an accepted record that a later record left behind (VAN-3072). */
+export interface StaleRef {
+  /** The record that still says it, by citation, and its id. */
+  readonly record: string;
+  readonly recordId: string;
+  readonly scope: string | null;
+  /** superseded: it cites a superseded record; withdrawn: its related names a declined or deprecated one; retired: it uses a name a later record retired. */
+  readonly why: 'superseded' | 'withdrawn' | 'retired';
+  /** The citation or the name as the record writes it. */
+  readonly cited: string;
+  /** The record that superseded or retired it, by citation; absent for one withdrawn. */
+  readonly by?: string;
+  /** What the record should say instead: the successor's citation, or the name's replacement; absent when the citation is dropped. */
+  readonly use?: string;
+  /** Where it sits: related, or the prose field. */
+  readonly where: string;
 }
 
 /** An owner's open work against their measured throughput. */
@@ -145,6 +174,7 @@ export interface Facts {
   readonly underWay: readonly QuietItem[];
   readonly departures: readonly Departure[];
   readonly lostStewards: readonly LostSteward[];
+  readonly stale: readonly StaleRef[];
 }
 
 export interface Detector {
@@ -153,6 +183,8 @@ export interface Detector {
   /** What it finds, in one line. */
   readonly about: string;
   detect(facts: Facts): Finding[];
+  /** Whether an open finding it no longer finds has ended: the hub ends it as acted on, by the record its subject names. */
+  readonly endsWhenGone?: boolean;
 }
 
 /** A finding's fingerprint: its detector, its subject, and its facts in a fixed order. */

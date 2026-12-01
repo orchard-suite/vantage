@@ -10,5 +10,6 @@ import { milestoneLate } from './milestone-late.ts';
 import { quietItem } from './quiet-item.ts';
 import { standardDeparture } from './standard-departure.ts';
 import { stewardUnresolved } from './steward-unresolved.ts';
+import { staleReference } from './stale-reference.ts';
 
-export const DETECTORS: readonly Detector[] = [ownerLoad, ticketHold, runTrouble, spendRise, cameBack, waitRise, milestoneLate, quietItem, standardDeparture, stewardUnresolved];
+export const DETECTORS: readonly Detector[] = [ownerLoad, ticketHold, runTrouble, spendRise, cameBack, waitRise, milestoneLate, quietItem, standardDeparture, stewardUnresolved, staleReference];

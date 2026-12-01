@@ -79,7 +79,7 @@ async function waitsOf(db: Db, orgId: string, hub: string): Promise<Wait[]> {
     out.push({ kind: 'vantage exception', ref: String(e.number), title: `exceptions/${e.number} in ${name}`, reason: `Grant or refuse exceptions/${e.number} in ${name}${e.ends ? ` until ${e.ends}` : ''}: ${e.reason}`, by: email(e.asked_by), at: e.asked_at, approvers: email(e.steward) ? [email(e.steward)!] : [], url: `${hub}/program/${encodeURIComponent(name)}` });
   }
 
-  const conflicts = await db.query<{ number: number; scope: string; why: string; filed_by: string | null; filed_at: Date; stewards: { steward: string | null }[] }>("select number, scope, why, filed_by, filed_at, stewards from standard_conflicts where org_id = $1 and state = 'open' order by number", [orgId]);
+  const conflicts = await db.query<{ number: number; scope: string; why: string; filed_by: string | null; filed_at: Date; stewards: { steward: string | null }[] }>("select number, scope, why, filed_by, filed_at, stewards from standard_conflicts where org_id = $1 and kind = 'lines' and state = 'open' order by number", [orgId]);
   for (const c of conflicts) {
     const name = scopeName(c.scope);
     out.push({ kind: 'vantage conflict', ref: String(c.number), title: `conflicts/${c.number} in ${name}`, reason: `Rule on conflicts/${c.number} in ${name} (${RULINGS.join(', ')}): ${c.why}`, by: email(c.filed_by), at: c.filed_at, approvers: c.stewards.flatMap((s) => (email(s.steward) ? [email(s.steward)!] : [])), url: `${hub}/program/${encodeURIComponent(name)}` });

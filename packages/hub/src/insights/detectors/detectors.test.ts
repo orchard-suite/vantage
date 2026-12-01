@@ -11,15 +11,16 @@ import { milestoneLate } from './milestone-late.ts';
 import { quietItem } from './quiet-item.ts';
 import { standardDeparture } from './standard-departure.ts';
 import { DETECTORS } from './index.ts';
+import { staleReference } from './stale-reference.ts';
 
-const NONE: Facts = { today: '2026-12-01', owners: [], ticketWaits: [], runs: [], spend: [], cameBack: [], waits: [], milestones: [], underWay: [], departures: [], lostStewards: [] };
+const NONE: Facts = { today: '2026-12-01', owners: [], ticketWaits: [], runs: [], spend: [], cameBack: [], waits: [], milestones: [], underWay: [], departures: [], lostStewards: [], stale: [] };
 const facts = (x: Partial<Facts>): Facts => ({ ...NONE, ...x });
 
 describe('detectors', () => {
   test('every detector finds nothing in an estate with nothing wrong, and each has its own id', () => {
     for (const d of DETECTORS) expect(d.detect(NONE)).toEqual([]);
     expect(new Set(DETECTORS.map((d) => d.id)).size).toBe(DETECTORS.length);
-    expect(DETECTORS.length).toBe(10);
+    expect(DETECTORS.length).toBe(11);
   });
 
   test('owner-load: an owner with far more open work than their throughput clears', () => {
@@ -127,5 +128,24 @@ describe('detectors', () => {
     expect(await fingerprint('quiet-item', { subject: 'SW-1', facts: { last: '2026-11-11' } })).not.toBe(a);
     expect(await fingerprint('quiet-item', { subject: 'SW-2', facts: { last: '2026-11-10' } })).not.toBe(a);
     expect(a).toMatch(/^[0-9a-f]{16}$/);
+  });
+
+  test('stale-reference: each citation of a superseded record, withdrawn related record, and retired name, with its fix', () => {
+    const found = staleReference.detect(
+      facts({
+        stale: [
+          { record: 'SHOP-3005', recordId: 'a', scope: 'payments', why: 'superseded', cited: 'SHOP-3008', by: 'SHOP-3010', use: 'SHOP-3010', where: 'decision' },
+          { record: 'SHOP-2005', recordId: 'b', scope: null, why: 'withdrawn', cited: 'SHOP-2004', where: 'related' },
+          { record: 'SHOP-2009', recordId: 'c', scope: null, why: 'retired', cited: 'people: true', by: 'SHOP-3063', use: 'who: [people]', where: 'context' },
+        ],
+      }),
+    );
+    expect(found.map((x) => x.subject)).toEqual(['SHOP-3005 cites SHOP-3008', 'SHOP-2005 cites SHOP-2004', 'SHOP-2009 says people: true']);
+    expect(found[0]!.title).toBe('SHOP-3005 cites SHOP-3008, which SHOP-3010 superseded');
+    expect(found[0]!.fix).toMatchObject({ address: 'SHOP-3005', old: 'SHOP-3008', new: 'SHOP-3010', all: true });
+    expect(found[1]!.fix).toMatchObject({ address: 'SHOP-2005', old: '  - SHOP-2004\n', new: '' });
+    expect(found[2]!.title).toBe('SHOP-2009 still says people: true, which SHOP-3063 retired');
+    expect(found[2]!.fix).toMatchObject({ old: 'people: true', new: 'who: [people]' });
+    expect(staleReference.endsWhenGone).toBe(true);
   });
 });

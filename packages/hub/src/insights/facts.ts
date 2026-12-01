@@ -13,8 +13,10 @@ import { TICKET_NOT_CLOSED, TICKET_UNREADABLE, parseTicket } from '../tracking/t
 import { flowNow, forecastOf, NOT_WORK } from '../forecast/plan.ts';
 import { ownerNames } from '../forecast/text.ts';
 import { scopeName } from '../standards/model.ts';
-import type { Facts, LostSteward, OwnerLoad, RunTrouble } from './detector.ts';
+import type { Facts, LostSteward, OwnerLoad, RunTrouble, StaleRef } from './detector.ts';
 import { cameBackFacts, spendFacts, waitFacts } from './work-facts.ts';
+import { qualifiedRef } from '@vantage/model';
+import type { Retire } from '../decisions/types.ts';
 import { stewardOf } from '../tracking/owner.ts';
 import { tallyRuns, type RunEvent } from './detectors/run-trouble.ts';
 import { inService } from '../in-service.ts';
@@ -74,6 +76,62 @@ async function lostStewards(db: Db, orgId: string): Promise<LostSteward[]> {
   return out;
 }
 
+const RECORD_SCOPE = '(select w.scope from decision_registries g join workspaces w on w.id = g.workspace_id where g.id = s.registry_id)';
+
+/**
+ * What accepted records still say that later records replaced (VAN-3072):
+ * a citation of a superseded record, a related record that was declined
+ * or deprecated, and a name a later accepted record retired, in a record
+ * decided before it that does not name it.
+ */
+export async function staleRefs(db: Db, orgId: string): Promise<StaleRef[]> {
+  const out: StaleRef[] = [];
+  // A related record is kept by id, so its citation is the record's own; prose keeps the words as written.
+  const cites = await db.query<{ id: string; prefix: string; number: number; scope: string | null; cited_as: string; place_kind: string; place_id: string; status: string; next_prefix: string | null; next_number: number | null }>(
+    `select s.id, sr.prefix, s.number, ${RECORD_SCOPE} as scope, case when c.place_kind = 'related' then tr.prefix || '-' || lpad(t.number::text, 4, '0') else c.cited_as end as cited_as,
+            c.place_kind, c.place_id, t.status, nr.prefix as next_prefix, n.number as next_number
+       from decision_citations c join decisions s on s.id = c.source_decision_id join decision_registries sr on sr.id = s.registry_id
+       join decisions t on t.id = c.decision_id join decision_registries tr on tr.id = t.registry_id
+       left join decisions n on n.id = t.superseded_by_id left join decision_registries nr on nr.id = n.registry_id
+      where c.org_id = $1 and s.status = 'accepted' and c.place_kind in ('related', 'body')
+        and ((t.status = 'superseded' and n.id is not null) or (t.status in ('declined', 'deprecated') and c.place_kind = 'related'))
+      order by sr.prefix, s.number, c.cited_as`,
+    [orgId],
+  );
+  const seen = new Set<string>();
+  for (const c of cites) {
+    const record = qualifiedRef(c.prefix, c.number);
+    const key = `${record} ${c.cited_as}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (c.status === 'superseded') {
+      const by = qualifiedRef(c.next_prefix!, c.next_number!);
+      out.push({ record, recordId: c.id, scope: c.scope, why: 'superseded', cited: c.cited_as, by, use: by, where: c.place_kind === 'related' ? 'related' : c.place_id });
+    } else out.push({ record, recordId: c.id, scope: c.scope, why: 'withdrawn', cited: c.cited_as, where: 'related' });
+  }
+  const retiring = await db.query<{ id: string; prefix: string; number: number; decided_on: string; retires: Retire[] }>(
+    "select d.id, r.prefix, d.number, d.decided_on::text as decided_on, d.retires from decisions d join decision_registries r on r.id = d.registry_id where d.org_id = $1 and d.status = 'accepted' and d.decided_on is not null and jsonb_array_length(d.retires) > 0",
+    [orgId],
+  );
+  for (const r of retiring) {
+    const by = qualifiedRef(r.prefix, r.number);
+    for (const name of r.retires) {
+      const users = await db.query<{ id: string; prefix: string; number: number; scope: string | null; field: string }>(
+        `select s.id, sr.prefix, s.number, ${RECORD_SCOPE} as scope,
+                case when strpos(s.decision, $3) > 0 then 'decision' when strpos(s.context, $3) > 0 then 'context' else 'consequences' end as field
+           from decisions s join decision_registries sr on sr.id = s.registry_id
+          where s.org_id = $1 and s.status = 'accepted' and s.id <> $2 and s.decided_on <= $4
+            and (strpos(s.decision, $3) > 0 or strpos(s.context, $3) > 0 or strpos(s.consequences, $3) > 0)
+            and not (s.related ? $2 or s.amends ? $2 or coalesce(s.supersedes_id = $2, false))
+          order by sr.prefix, s.number`,
+        [orgId, r.id, name.name, r.decided_on],
+      );
+      for (const u of users) out.push({ record: qualifiedRef(u.prefix, u.number), recordId: u.id, scope: u.scope, why: 'retired', cited: name.name, by, use: name.use, where: u.field });
+    }
+  }
+  return out;
+}
+
 /** Everything the detectors read, for one organization now. */
 export async function gatherFacts(db: Db, orgId: string, now = new Date()): Promise<Facts> {
   const today = dayOf(now);
@@ -94,5 +152,5 @@ export async function gatherFacts(db: Db, orgId: string, now = new Date()): Prom
   const departures = (await db.query<{ scope: string; version: number; problems: string[] }>("select scope, version, problems from standard_editions where org_id = $1 and state = 'refused'", [orgId]))
     .map((r) => ({ scope: scopeName(r.scope), version: Number(r.version), problems: r.problems.filter((x) => x.includes('departs from')) }))
     .filter((d) => d.problems.length);
-  return { today, owners: await owners(db, orgId, now), ticketWaits, runs: await runs(db, orgId, now), spend: await spendFacts(db, orgId, today), cameBack: await cameBackFacts(db, orgId, today), waits: await waitFacts(db, orgId, today), milestones, underWay, departures, lostStewards: await lostStewards(db, orgId) };
+  return { today, owners: await owners(db, orgId, now), ticketWaits, runs: await runs(db, orgId, now), spend: await spendFacts(db, orgId, today), cameBack: await cameBackFacts(db, orgId, today), waits: await waitFacts(db, orgId, today), milestones, underWay, departures, lostStewards: await lostStewards(db, orgId), stale: await staleRefs(db, orgId) };
 }
