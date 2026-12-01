@@ -58,6 +58,8 @@ export interface AdminPerson {
   readonly name: string;
   readonly email: string | null;
   readonly admin: boolean;
+  /** An org reader: every workspace opens to them as a viewer (VAN-3081). */
+  readonly reader: boolean;
   readonly workspaceCreator: boolean;
   readonly disabled: boolean;
   readonly createdAt: Date;
@@ -175,8 +177,8 @@ async function diskByWorkspace(db: Db, orgId: string): Promise<Map<string, Disk>
 /** Every workspace and person in the organization, with what each holds and who reaches what. */
 export async function adminFootprint(db: Db, orgId: string): Promise<Footprint> {
   const [users, teams, members, grantRows, wsRows, disk] = await Promise.all([
-    db.query<{ id: string; subject: string; email: string | null; display_name: string | null; is_admin: boolean; can_create_workspaces: boolean; disabled_at: Date | null; created_at: Date; made: number }>(
-      `select u.id, u.subject, u.email, u.display_name, u.is_admin, u.can_create_workspaces, u.disabled_at, u.created_at,
+    db.query<{ id: string; subject: string; email: string | null; display_name: string | null; is_admin: boolean; is_reader: boolean; can_create_workspaces: boolean; disabled_at: Date | null; created_at: Date; made: number }>(
+      `select u.id, u.subject, u.email, u.display_name, u.is_admin, u.is_reader, u.can_create_workspaces, u.disabled_at, u.created_at,
               (select count(*) from documents d where d.created_by = u.id)::int as made
          from users u where u.org_id = $1 order by u.disabled_at nulls first, coalesce(u.display_name, u.email, u.subject)`,
       [orgId],
@@ -243,7 +245,7 @@ export async function adminFootprint(db: Db, orgId: string): Promise<Footprint> 
       .sort((a, b) => b.workspace.bytes - a.workspace.bytes);
     memberships.set(u.id, mine);
     return {
-      id: u.id, name: nameOf.get(u.id)!, email: u.email, admin: u.is_admin, workspaceCreator: u.can_create_workspaces, disabled: u.disabled_at !== null, createdAt: u.created_at,
+      id: u.id, name: nameOf.get(u.id)!, email: u.email, admin: u.is_admin, reader: u.is_reader, workspaceCreator: u.can_create_workspaces, disabled: u.disabled_at !== null, createdAt: u.created_at,
       owns: owned.length, diagrams: owned.reduce((s, w) => s + w.diagrams, 0), made: Number(u.made), memberOf: mine.length, disk: sumDisk(owned.map((w) => w.disk)), bytes: owned.reduce((s, w) => s + w.bytes, 0),
     };
   });

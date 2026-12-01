@@ -583,8 +583,15 @@ diagrams, points an embed at a storage account static site or at the hub.
   `PUT /api/v1/workspaces/:workspace/scope` answer and take the same. The
   tree and its source are an admin's to change; a workspace's scope is its
   owner's.
-- Roles: org admin (everything), workspace author, workspace viewer, and
-  a flag an admin sets on a person: may make team workspaces.
+- Roles: org admin (everything), org reader, workspace author, workspace
+  viewer, and a flag an admin sets on a person: may make team workspaces.
+  An org reader (VAN-3081) opens every workspace as a viewer and changes
+  nothing there: what their own grants give them stays as it was, and
+  the role adds viewer everywhere else. An org admin grants the role and
+  takes it away (`PATCH /api/v1/admin/users/:user` with `reader`, or
+  Make org reader on the person's admin page). Every token of a reader's
+  carries the role, and a token never holds more than its maker, so it
+  never reaches past viewer where only the role lets them in.
 - The hub's pages share one shell (VAN-5010): a sidebar with search on
   Cmd K, the Inbox, My work, Mentions, All documents, Starred, Shared with
   you, Admin for admins, and the spaces, the open one as a tree of its
@@ -599,7 +606,8 @@ diagrams, points an embed at a storage account static site or at the hub.
   the same for an org admin as for anyone. An admin reaches every other
   workspace from the admin console, and opening one says they are there as
   an admin. The API (`?all=true`) and MCP (`all`) list every workspace
-  for an admin who asks.
+  for an admin who asks; the API's `?all=true` lists every workspace for
+  an org reader too, at the role each one gives them.
 - Moving a diagram to another workspace: the person must be able to
   delete it where it is and author where it goes (org admins always may).
   It keeps its id, versions, comments, stars, guest links, and
@@ -680,8 +688,8 @@ diagrams, points an embed at a storage account static site or at the hub.
   service that works items (claims them, notes them, asks on them) reads as
   that agent and reaches only the workspaces its token names; disconnecting the agent
   ends the token. An automation token names one workspace, a set of
-  workspaces (`workspaces`), or every workspace its maker is a member of
-  (workspace `*`), at one role, viewer or author (VAN-2014). In each it
+  workspaces (`workspaces`), or every workspace its maker may open
+  (workspace `*`; for an org reader or an org admin, the estate), at one role, viewer or author (VAN-2014). In each it
   holds the lower of that role and its maker's own, so it never reaches
   past its maker. A viewer token for more than one workspace is refused
   every method but GET, HEAD, and OPTIONS, so a service such as a cost

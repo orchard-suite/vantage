@@ -195,6 +195,7 @@ function runHeader(req: Request): string | undefined {
 }
 
 /** The person's look, when they picked one. */
-function pick(user: UserRow): { theme?: 'light' | 'dark' } {
-  return user.theme ? { theme: user.theme } : {};
+/** What a person's row adds to every principal made for them: their look, and the org reader role, which every token of theirs carries too (VAN-3081). */
+function pick(user: UserRow): { theme?: 'light' | 'dark'; reader?: true } {
+  return { ...(user.theme ? { theme: user.theme } : {}), ...(user.is_reader ? { reader: true as const } : {}) };
 }

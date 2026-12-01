@@ -1,10 +1,12 @@
 /**
  * Authorization: org admin reaches everything; otherwise a workspace role
  * comes from ownership or a grant to the person, one of their teams, or
- * the organization. What a person reaches and what is theirs differ only
- * for admins: their library (sidebar, home, search, lists) holds the
- * workspaces they own or were shared, and the admin console holds the
- * rest. An automation token reaches one workspace, a set, or every
+ * the organization. An org reader (VAN-3081) reaches every workspace too,
+ * as a viewer wherever their own grants give them nothing more, so the
+ * role itself changes nothing. What a person reaches and what is theirs
+ * differ only for admins and readers: their library (sidebar, home,
+ * search, lists) holds the workspaces they own or were shared, and the
+ * admin console or the estate zoom holds the rest. An automation token reaches one workspace, a set, or every
  * workspace its maker is a member of, at its role, never past its maker
  * (VAN-2014).
  * TEAM_WORKSPACES decides who may make team workspaces. Deleting a
@@ -80,12 +82,17 @@ function cap(role: Role, p: Principal): Role | undefined {
   return role;
 }
 
+/** Whether the principal reaches every workspace in the organization: an org admin, or an org reader (VAN-3081). */
+export function readsEstate(p: Pick<Principal, 'admin' | 'reader'>): boolean {
+  return p.admin || p.reader === true;
+}
+
 /**
  * Every workspace the principal may open, with the strongest role it holds there: for an org
- * admin, every workspace in the organization. Use it to decide access, never to fill a list.
+ * admin or an org reader, every workspace in the organization. Use it to decide access, never to fill a list.
  */
 export async function accessibleWorkspaces(db: Db, p: Principal): Promise<AccessibleWorkspace[]> {
-  return listWorkspaces(db, p, { reach: p.admin });
+  return listWorkspaces(db, p, { reach: readsEstate(p) });
 }
 
 /**
@@ -102,22 +109,22 @@ async function listWorkspaces(db: Db, p: Principal, opts: { reach: boolean }): P
   if (p.connector) return [];
   // A workspace out of service is out of reach for everyone, admins too (VAN-3077); the admin console reads it by slug.
   const disabled = `and ${liveWorkspace('w')}`;
-  const rows = opts.reach
-    ? await db.query<WorkspaceRow & { rank: number; mirror_live: boolean }>(`select w.*, ${MIRROR_LIVE}, 2 as rank from workspaces w where w.org_id = $1 ${disabled} order by w.kind desc, w.name`, [p.orgId])
-    : await db.query<WorkspaceRow & { rank: number; mirror_live: boolean }>(
-        `select w.*, ${MIRROR_LIVE}, max(case when w.owner_user_id = $2 or g.role = 'author' then 2 when g.role = 'viewer' then 1 else 0 end) as rank
-           from workspaces w
-           left join grants g on g.workspace_id = w.id and (
-             (g.subject_kind = 'org' and g.subject_id = w.org_id)
-             or (g.subject_kind = 'user' and g.subject_id = $2)
-             or (g.subject_kind = 'team' and g.subject_id = any($3::text[]))
-           )
-          where w.org_id = $1 ${disabled}
-          group by w.id
-         having max(case when w.owner_user_id = $2 or g.role = 'author' then 2 when g.role = 'viewer' then 1 else 0 end) > 0
-          order by w.kind desc, w.name`,
-        [p.orgId, p.userId, [...p.teamIds]],
-      );
+  // The rank the person's own grants give: 2 author, 1 viewer, 0 none. Reaching every workspace keeps rank 0 ones, which an org reader opens as a viewer.
+  const rankSql = `max(case when w.owner_user_id = $2 or g.role = 'author' then 2 when g.role = 'viewer' then 1 else 0 end)`;
+  const rows = await db.query<WorkspaceRow & { rank: number; mirror_live: boolean }>(
+    `select w.*, ${MIRROR_LIVE}, ${rankSql} as rank
+       from workspaces w
+       left join grants g on g.workspace_id = w.id and (
+         (g.subject_kind = 'org' and g.subject_id = w.org_id)
+         or (g.subject_kind = 'user' and g.subject_id = $2)
+         or (g.subject_kind = 'team' and g.subject_id = any($3::text[]))
+       )
+      where w.org_id = $1 ${disabled}
+      group by w.id
+     ${opts.reach ? '' : `having ${rankSql} > 0`}
+      order by w.kind desc, w.name`,
+    [p.orgId, p.userId, [...p.teamIds]],
+  );
   const out: AccessibleWorkspace[] = [];
   for (const { rank, ...r } of rows) {
     if (p.token?.kind === 'automation' && !scopeReaches(p.token.scope, r.id)) continue;
