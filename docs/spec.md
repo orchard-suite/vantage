@@ -1929,7 +1929,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the kind it defines and its items) or a registry there. The same move
   gives a document a new slug, in its own workspace or the new one. A moved
   or renamed document's old address is kept in `document_aliases`: its
-  page redirects, and a tool that names it is told the new address.
+  page redirects, and a tool that names it is told the new address. A
+  split (`vantage_move` with `views` and `into`) moves views that another
+  document already holds: it takes them out of the source in one version
+  and keeps each in `view_aliases`, so the source's page with `?view=` of
+  one redirects to the document that holds it.
 
 ### Freshness, drift, review
 

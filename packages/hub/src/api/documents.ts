@@ -8,6 +8,7 @@ import { body, scopedDocument, scopedDocumentById, who, type DocumentScope } fro
 import { mayDeleteDocument, requireDelete, requireWorkspace } from '../authz.ts';
 import { deleteDocument } from '../documents/delete.ts';
 import { moveDocument } from '../documents/move.ts';
+import { intoDocument, splitViews } from '../documents/split.ts';
 import { artifactsFor, documentBySlug, headVersion, listDocuments, listVersions, versionById, type ArtifactKind, type ArtifactRow, type VersionSummary } from '../documents/repo.ts';
 import { enqueue } from '../worker/jobs.ts';
 import { plainBytes, storedArtifact } from '../documents/derived.ts';
@@ -37,8 +38,9 @@ const EditBody = z.object({
 });
 
 const MoveBody = z
-  .object({ workspace: z.string().min(1).optional(), slug: z.string().min(1).optional() })
-  .refine((b) => b.workspace !== undefined || b.slug !== undefined, 'name the workspace it goes to, a new slug, or both');
+  .object({ workspace: z.string().min(1).optional(), slug: z.string().min(1).optional(), views: z.array(z.string().min(1)).min(1).max(200).optional(), into: z.string().min(3).optional() })
+  .refine((b) => (b.views === undefined) === (b.into === undefined), 'a split names both the views that move (views) and the document they go to (into)')
+  .refine((b) => (b.views ? b.workspace === undefined && b.slug === undefined : b.workspace !== undefined || b.slug !== undefined), 'name the workspace it goes to, a new slug, or both; or split it with views and into alone');
 
 export function documentRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
@@ -117,11 +119,17 @@ export function documentRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
     return c.body(null, 204);
   });
 
-  reg.add({ method: 'post', path: '/documents/:id/move', summary: "Move a document to another workspace of the organization, give it a new slug, or both, with its versions, comments, stars, guest links, publications, and walkthroughs; the old address stays an alias that sends people and tools to the new one. A document that changes workspace leaves its folder, and the workspace icons it names come along. The caller must be able to delete it where it is (the same rule as a delete) and author where it goes; org admins always may", tag: 'documents', params: ['id'], body: { workspace: 'optional: the slug of the workspace it goes to; default the one it is in', slug: 'optional: the slug it takes; default the one it has. Name at least one' }, auth: 'author', responses: { '200': 'moved; the answer names its new workspace, slug, and link', '400': 'neither workspace nor slug, or a slug a new document could not take', '403': 'the delete rule or the new workspace does not let the caller', '409': 'the workspace already has a document at that slug' } });
+  reg.add({ method: 'post', path: '/documents/:id/move', summary: "Move a document to another workspace of the organization, give it a new slug, or both, or split some of its views into another document, with its versions, comments, stars, guest links, publications, and walkthroughs; the old address stays an alias that sends people and tools to the new one. A document that changes workspace leaves its folder, and the workspace icons it names come along. The caller must be able to delete it where it is (the same rule as a delete) and author where it goes; org admins always may", tag: 'documents', params: ['id'], body: { workspace: 'optional: the slug of the workspace it goes to; default the one it is in', slug: 'optional: the slug it takes; default the one it has. Name at least one', views: 'a split, in place of workspace and slug: the view ids that now live in into; they are taken out of this document in one version, and an old link that names one by ?view= opens into', into: 'with views: workspace/document that already holds each view' }, auth: 'author', responses: { '200': 'moved; the answer names its new workspace, slug, and link. Split: the views it now sends to into, the ones it took out, and into', '400': 'neither workspace nor slug, or a slug a new document could not take', '403': 'the delete rule or the new workspace does not let the caller', '409': 'the workspace already has a document at that slug' } });
   app.post('/documents/:id/move', async (c) => {
     const scope = await scopedDocumentById(ctx, c, 'author');
-    requireDelete(scope.p, scope.workspace, scope.document.created_by);
     const input = await body(c, MoveBody);
+    // A split is an edit of what the document holds, so authoring it is enough; a move takes the whole document away.
+    if (!input.views) requireDelete(scope.p, scope.workspace, scope.document.created_by);
+    if (input.views && input.into) {
+      const into = await intoDocument(ctx, scope.p, input.into);
+      const r = await splitViews(ctx, { orgId: scope.p.orgId, userId: scope.p.userId, who: who(scope.p), surface: scope.p.surface, principal: scope.p }, { document: scope.document, workspace: scope.workspace }, input.views, into);
+      return c.json({ id: scope.document.id, views: r.views, taken: r.taken, into: { id: into.document.id, workspace: into.workspace.slug, slug: into.document.slug, url: `/w/${encodeURIComponent(into.workspace.slug)}/${encodeURIComponent(into.document.slug)}` } });
+    }
     const to = input.workspace ? await requireWorkspace(ctx.db, scope.p, input.workspace, 'author') : scope.workspace;
     const moved = await moveDocument(ctx, { orgId: scope.p.orgId, userId: scope.p.userId, who: who(scope.p), surface: scope.p.surface }, scope.document, { workspace: to, slug: input.slug });
     return c.json({ id: moved.id, slug: moved.slug, workspace: to.slug, url: `/w/${encodeURIComponent(to.slug)}/${encodeURIComponent(moved.slug)}` });

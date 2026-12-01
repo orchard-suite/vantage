@@ -15,6 +15,7 @@ import { mirrorView } from '../workspace-mirror.ts';
 import type { Principal } from '../auth/principal.ts';
 import { adminRoutes } from './admin-routes.ts';
 import { documentBySlug, headVersion, movedTo } from '../documents/repo.ts';
+import { viewMovedTo } from '../documents/split.ts';
 import { embedHtml, messageHtml, passcodeHtml, viewerHtml } from './html.ts';
 import { homeHtml } from './home.ts';
 import { readerIdentity, homeDocuments, thumbnailArtifacts } from './home-data.ts';
@@ -389,13 +390,14 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
   app.get('/roadmap.js', (c) => c.body(roadmapScript(), 200, { 'content-type': 'text/javascript', 'cache-control': 'public, max-age=3600' }));
 
   app.get('/w/:workspace/:doc', async (c) => {
-    // A document that moved to another workspace is sent there from its old address, with the view or box the link named.
+    // A document that moved is sent there from its old address, with the view or box the link named. A view that
+    // left by a split is sent to the document that holds it now; that answer can change, so it is not cached.
     const p = c.get('principal');
     const here = p ? await workspaceBySlug(ctx.db, p.orgId, c.req.param('workspace')) : undefined;
-    if (here && !(await documentBySlug(ctx.db, here.id, c.req.param('doc')))) {
-      const moved = await movedTo(ctx.db, here.id, c.req.param('doc'));
-      if (moved) return c.redirect(`/w/${moved.split('/').map(encodeURIComponent).join('/')}${new URL(c.req.url).search}`, 301);
-    }
+    const there = here ? await documentBySlug(ctx.db, here.id, c.req.param('doc')) : undefined;
+    const view = c.req.query('view');
+    const moved = here && !there ? await movedTo(ctx.db, here.id, c.req.param('doc')) : there && view ? await viewMovedTo(ctx.db, there, view) : undefined;
+    if (moved) return c.redirect(`/w/${moved.split('/').map(encodeURIComponent).join('/')}${new URL(c.req.url).search}`, there ? 302 : 301);
     const file = `${c.req.param('workspace')}/${c.req.param('doc')}`;
     const { document } = await resolveFile(ctx, c, file, guestLimiter, { recordGuestOpen: false });
     // A style with no views of its own opens in its builder (VAN-3034).
