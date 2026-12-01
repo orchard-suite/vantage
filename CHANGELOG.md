@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.64.0](https://github.com/orchard-suite/vantage/compare/v4.63.2...v4.64.0) (2026-12-01)
+
+### Features
+
+* **vantage:** grade every done item by its evidence ([4630095](https://github.com/orchard-suite/vantage/commit/4630095476feb67409d8a04b013e3d7e1e75cad9))
+
 ## [4.63.2](https://github.com/orchard-suite/vantage/compare/v4.63.1...v4.63.2) (2026-12-01)
 
 ### Bug Fixes
