@@ -49,7 +49,8 @@ same pass.
   for it: an answer has a size limit and names the call that reads more,
   a write sends what changed, and a file never passes through the model.
   A new kind of content brings a text form and an outline, never its own
-  read and write tools (VAN-5002).
+  read and write tools (VAN-5002). The one exception is the journal
+  contract's six tools, which an outside contract names (VAN-5015).
 - Tracked work is `packages/hub/src/tracking/`. An item's state changes
   only by appending an event through `store.ts`, and one fold in
   `state.ts` turns events into state; a new kind of change is a new event

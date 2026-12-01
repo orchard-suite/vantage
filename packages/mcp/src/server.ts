@@ -39,7 +39,9 @@ export async function startMcp(env: Record<string, string | undefined> = process
   const costOf = costCommand(process.env.VANTAGE_RUN_COST, (line) => process.stderr.write(`${line}\n`));
   // What this session was handed, when whoever started it says (VAN-3074): it rides on the session's first claim.
   const handout = handoutFrom(env['VANTAGE_HANDOUT']);
-  const bridge = await createBridge(link, { all, ...(costOf ? { costOf } : {}), ...(handout ? { handout } : {}) });
+  // A background run (a delegation's or a routine's) says so, so the hub keeps it out of its person's journal unless they let it in (VAN-2018).
+  const runKind = env['VANTAGE_RUN_KIND']?.trim();
+  const bridge = await createBridge(link, { all, ...(costOf ? { costOf } : {}), ...(handout ? { handout } : {}), ...(runKind ? { runKind } : {}) });
   // A host that stops the server with a signal still ends its run, so the hub lets its claims go at once (VAN-3080).
   for (const sig of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const) {
     process.once(sig, () => {

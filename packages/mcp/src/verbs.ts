@@ -18,7 +18,7 @@ export const OUTLINE = {
 
 export const FIND = {
   name: 'vantage_find',
-  description: "The lines that match, as address:line: text under each thing's link. Searches the hub outside personal workspaces, or one address.",
+  description: "The lines that match, as address:line: text under each thing's link. Searches the hub and your own personal workspace, never another person's, or one address.",
   shape: {
     query: z.string().min(1).describe('Words that must all be on the line, or a pattern with regex: true'),
     in: z.string().optional().describe(`Where to look: ${ADDRESS}`),

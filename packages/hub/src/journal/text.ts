@@ -10,7 +10,7 @@ import type { Principal, Role } from '../auth/principal.ts';
 import type { AccessibleWorkspace } from '../authz.ts';
 import type { Surface } from '../audit.ts';
 import { BUDGET, countLines, headingOutline } from '@vantage/mcp';
-import { HttpError, badRequest, forbidden } from '../http.ts';
+import { HttpError, badRequest } from '../http.ts';
 import { clockOf, dayOf } from '../day.ts';
 import { workspaceAt } from '../text/workspace-at.ts';
 import { JOURNAL, countDays, dayText, dayVersion, dayVersions, isDay, journalDays, writeDay, type DayRange, type DayVersion, type DayWritten } from './store.ts';
@@ -24,13 +24,11 @@ export function keepsJournal(ws: Pick<AccessibleWorkspace, 'kind' | 'settings'>)
 
 /**
  * The workspace whose journal an address names, at the role asked. A team
- * journal is written by the workspace agent's journal job (VAN-3082); until
- * it ships nobody writes one, so a team journal only reads.
+ * journal's writers are judged at the store's write (writers.ts, VAN-2018).
  */
 export async function journalWorkspace(ctx: AppContext, p: Principal, slug: string, role: Role): Promise<AccessibleWorkspace> {
   const ws = await workspaceAt(ctx, p, slug, role);
   if (!keepsJournal(ws)) throw new HttpError(404, `${ws.slug} keeps no journal; the owner of a team workspace turns one on in its Settings`);
-  if (role === 'author' && ws.kind === 'team') throw forbidden(`${ws.slug}'s journal is written by the workspace agent's journal job, and nobody writes a team journal until it ships`);
   return ws;
 }
 

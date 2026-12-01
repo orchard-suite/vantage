@@ -82,6 +82,8 @@ export interface Fixture {
   readonly exceptions: string;
   /** A team workspace's records and documents, as the same files would sit on a disk, for the tasks that search across the hub. */
   readonly shared: readonly DiskFile[];
+  /** The agent's person's own documents, as the same files would sit in their own folder: a search across the hub looks in them too, after the shared ones (VAN-5008). */
+  readonly mine: readonly DiskFile[];
   readonly dir: string;
   /** The copy on disk of the standard that binds the agent's workspace, as the session hook leaves it, and the one line the session is told (VAN-5007). */
   readonly copy: { readonly line: string; readonly path: string; readonly text: string };
@@ -192,7 +194,7 @@ scopes:
 workspaces: {}
 `;
 
-/** A person's scratch notes, full of the question's words: a search across the hub never answers from them. */
+/** A person's scratch notes, full of the question's words: a search across the hub looks in them last (VAN-5008). */
 const SCRATCH = `title: Scratch\nnodes:\n${Array.from({ length: 20 }, (_, i) => `  - name: Idea ${i}\n    type: service\n    description: maybe apps sign in some other way, idea ${i}`).join('\n')}\nviews: []\n`;
 
 /** The same roadmap as a Markdown table on a disk: what an agent edits there to move one item. */
@@ -246,13 +248,21 @@ export async function fixture(): Promise<Fixture> {
     const ref = `PLAT-${2000 + i}`;
     shared.push({ path: `decisions/${ref}.md`, text: new RegExp(`=== ${ref}[^\\n]*\\n([\\s\\S]*)$`).exec(await hub.call('vantage_read', { addresses: [ref] }))![1]! });
   }
+  const mine: DiskFile[] = [
+    { path: 'mine/harbor.vantage.yaml', text: yaml },
+    { path: 'mine/harbor/pages/runbook.md', text: page },
+    { path: 'mine/review/pages/review.md', text: deck },
+    { path: 'mine/shop-work.vantage.yaml', text: KIND },
+    { path: 'mine/shop-roadmap.vantage.yaml', text: ROADMAP },
+    { path: 'mine/scratch.vantage.yaml', text: SCRATCH },
+  ];
   const dir = mkdtempSync(join(tmpdir(), 'vantage-cost-'));
   const link = { url: 'http://hub.test', token: me.token };
   const rest = restOf(link, (input, init) => Promise.resolve(t.app.request(String(input).replace(link.url, ''), init)));
   const env = { XDG_CACHE_HOME: dir };
   const line = await refreshStandard({ url: link.url, api: textApiOf(rest), bindingOf: bindingOf(rest) }, ws, { env });
   const copied = copies(standardCacheDir(link.url, ws, env))[0]!;
-  return { t, hub, hubHeaders: me.headers, laptop: lap, ws, yaml, page, deck, record, item, standard: built[2]!, standardVersion: built[1]!, scope, conflict, conflicts, exception, exceptions, shared, dir, copy: { line, path: copied.path, text: readFileSync(copied.path, 'utf8') } };
+  return { t, hub, hubHeaders: me.headers, laptop: lap, ws, yaml, page, deck, record, item, standard: built[2]!, standardVersion: built[1]!, scope, conflict, conflicts, exception, exceptions, shared, mine, dir, copy: { line, path: copied.path, text: readFileSync(copied.path, 'utf8') } };
 }
 
 export interface Task {
@@ -372,7 +382,7 @@ export const TASKS: readonly Task[] = [
     disk: (f) => {
       const file = f.shared.find((x) => x.path === 'decisions/PLAT-2001.md')!;
       const r = section(file.text, 'decision');
-      return sum(disk.grep(DISK, f.shared, 'sign in'), disk.read(`${DISK}/${file.path}`, file.text, r.from, r.to));
+      return sum(disk.grep(DISK, [...f.shared, ...f.mine], 'sign in'), disk.read(`${DISK}/${file.path}`, file.text, r.from, r.to));
     },
   },
   {

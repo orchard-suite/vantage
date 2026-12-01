@@ -539,6 +539,15 @@ what it holds, and the workspace shows each form in its own section:
 - Split a diagram when its pictures stop sharing boxes: two systems are
   two diagrams that link to each other. Finish a split with `vantage_move`
   and `views`, so old links to the views that left still open them.
+- A person's own workspace (`~`) holds what is theirs alone: their
+  journal, the `ops` pages document (the operating pages with no folder,
+  and `_system/`), one pages document per operating folder (`projects`,
+  `people`, `briefings`, `status`), and one pages document per private
+  area of their own (`career`, `leadership`). The journal plugin's page
+  path names the document by its first folder (see Journal).
+- Writing other people read never goes in a personal workspace. It goes to
+  the workspace its readers work in, merged into the document that already
+  covers its subject; a new document only when none does.
 
 A reader never opens a container twice. A document with one view opens
 straight on it, with no overview, and its card shows what it holds: a
@@ -1483,8 +1492,9 @@ Climb, and stop as soon as you can act:
 2. `vantage_find` answers the lines that hold every word, as
    `address:line: text`, under a line that names each thing and its
    link. With no `in` it searches the whole hub: records come first, then
-   documents and their pages, and personal workspaces are left out (name
-   one, or `~`, in `in` to look there). When no line holds every word it
+   documents and their pages, then your own personal workspace's; other
+   people's personal workspaces are left out (name one in `in` to look
+   there). Your journal's days are not in it: name `~/journal` in `in`. When no line holds every word it
    answers how many lines in each thing hold some of them, and the call
    that reads more; it never answers loose lines. In a kind, words look
    first among the items the search index finds them in, sixty at a time
@@ -1683,16 +1693,36 @@ Settings, and nobody writes a team journal yet; it only reads.
 - `vantage_patch` changes part of a day by old and new, inside a heading or
   a run of lines (`~/journal/2026-12-01#L1500-1520`), so a long day never
   travels whole.
+- Only the workspace's owner writes a personal journal: the person, or
+  an agent acting for them in a session they started. A background run
+  (a standing delegation's or a routine's) says so by setting
+  `VANTAGE_RUN_KIND` to `delegation:<number>` or `routine:<id>` in the
+  bridge's environment, and is refused unless the owner turned on
+  background writers on the workspace's Settings tab. An automation
+  token never writes a journal.
 - Every write is a version of that day alone, with who wrote it and
   through which agent. `vantage_read ~/journal/2026-12-01#versions` lists
   them, and `#version:<id>` reads one. A person compares versions and
   rolls back to any one on the workspace's Journal tab; a rollback is a new
   version, so nothing is lost.
-- The journal's other pages (follow-ups, decisions, projects, people) are
-  pages of the workspace's `ops` document, at the journal's own paths:
-  `vantage_write` to `~/ops/projects/alpha.md` makes the document and the
-  page's view when they are missing. A path inside `journal/` is refused;
-  a day is written at `~/journal/<date>`.
+- The journal's other pages (follow-ups, decisions, projects, people, and
+  any area of a person's own) live in pages documents: documents of doc
+  views only. The journal plugin names a page by a path, and the path's
+  first folder names the document: `projects/alpha.md` is
+  `~/projects/pages/alpha.md`, and `career/goals/2027.md` is
+  `~/career/pages/goals/2027.md`. A page with no folder, and `_system/`,
+  live in `ops`: `follow-ups.md` is `~/ops/pages/follow-ups.md`. A page
+  written to a pages document gets its view; in a personal workspace the
+  first page written to a new document makes it a pages document. A path
+  inside `journal/` is refused; a day is written at `~/journal/<date>`.
+- The hub's own door also serves the journal plugin's six tools, with
+  its names, arguments, and words, against your personal workspace. A
+  client connected at `/mcp?tools=journal` sees them listed beside the
+  core; any client may call them by name:
+  `estate`, `read_journal` (with `from` and `to` for a range of days, a
+  page of days at a time), `write_journal`, `list_pages`, `read_page`,
+  and `write_page`. A client with no plugin keeps the journal with them;
+  on a laptop they sit in the `journal` group of `vantage_tool`.
 
 ## Comments in a hub
 

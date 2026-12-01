@@ -18,6 +18,7 @@ import { randomId, sha256Bytes } from '../crypto.ts';
 import { assetKey } from '../documents/assets.ts';
 import { HttpError, badRequest } from '../http.ts';
 import { clockOf } from '../day.ts';
+import { journalWriter, type JournalHome } from './writers.ts';
 
 /** The address segment a journal lives at: `<workspace>/journal/<date>`. No document takes this slug. */
 export const JOURNAL = 'journal';
@@ -180,7 +181,8 @@ export function checkDaySize(text: string): void {
  * is the day's revision as it stands. A day with a page needs the revision;
  * one with none takes a write that names none or the empty revision.
  */
-export async function writeDay(ctx: AppContext, p: Principal, ws: { readonly id: string; readonly org_id: string }, day: string, text: string, w: DayWrite): Promise<DayWritten> {
+export async function writeDay(ctx: AppContext, p: Principal, ws: JournalHome, day: string, text: string, w: DayWrite): Promise<DayWritten> {
+  const { agent } = journalWriter(p, ws);
   checkDaySize(text);
   const now = await dayText(ctx, ws, day);
   const expected = w.revision ?? (now.head ? undefined : EMPTY_REVISION);
@@ -192,7 +194,6 @@ export async function writeDay(ctx: AppContext, p: Principal, ws: { readonly id:
   const hash = await sha256Bytes(data);
   await ctx.blob.put(assetKey(ws.org_id, hash), data, 'text/markdown');
   const id = randomId();
-  const agent = p.agent?.label ?? p.client ?? null;
   const moved = await ctx.db.transaction(async (tx) => {
     await tx.query(
       `insert into journal_versions (id, org_id, workspace_id, day, hash, size, revision, author_user_id, agent, surface, message, rollback_of, parent_id)
@@ -212,7 +213,7 @@ export async function writeDay(ctx: AppContext, p: Principal, ws: { readonly id:
 }
 
 /** Puts an old version's text back as a new version; nothing is lost. */
-export async function rollbackDay(ctx: AppContext, p: Principal, ws: { readonly id: string; readonly org_id: string }, day: string, versionId: string, w: { readonly revision: string; readonly surface: Surface }): Promise<DayWritten> {
+export async function rollbackDay(ctx: AppContext, p: Principal, ws: JournalHome, day: string, versionId: string, w: { readonly revision: string; readonly surface: Surface }): Promise<DayWritten> {
   const { version, text } = await dayVersion(ctx, ws, day, versionId);
   return writeDay(ctx, p, ws, day, text, { revision: w.revision, surface: w.surface, message: `rolled back to ${version.id} of ${clockOf(version.createdAt)}`, rollbackOf: version.id });
 }

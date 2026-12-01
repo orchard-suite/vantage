@@ -23,6 +23,15 @@ what it holds, and the workspace shows each form in its own section:
 - Split a diagram when its pictures stop sharing boxes: two systems are
   two diagrams that link to each other. Finish a split with `vantage_move`
   and `views`, so old links to the views that left still open them.
+- A person's own workspace (`~`) holds what is theirs alone: their
+  journal, the `ops` pages document (the operating pages with no folder,
+  and `_system/`), one pages document per operating folder (`projects`,
+  `people`, `briefings`, `status`), and one pages document per private
+  area of their own (`career`, `leadership`). The journal plugin's page
+  path names the document by its first folder (see Journal).
+- Writing other people read never goes in a personal workspace. It goes to
+  the workspace its readers work in, merged into the document that already
+  covers its subject; a new document only when none does.
 
 A reader never opens a container twice. A document with one view opens
 straight on it, with no overview, and its card shows what it holds: a

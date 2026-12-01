@@ -25,6 +25,7 @@ import { registerReviewTools } from './review-tools.ts';
 import { registerDecisionTools } from './decision-tools.ts';
 import { registerTextTools } from './text-tools.ts';
 import { registerItemTools } from './item-tools.ts';
+import { JOURNAL_TOOLS, registerJournalTools } from './journal-tools.ts';
 import { savedDocuments } from './saved.ts';
 import { MCP_SCOPE } from '../web/oauth-routes.ts';
 
@@ -55,15 +56,17 @@ export function hubTools(ctx: AppContext, p: Principal): McpServer {
   registerReviewTools(tools, ctx, p);
   registerDecisionTools(tools, ctx, p);
   registerItemTools(tools, ctx, p);
+  registerJournalTools(tools, ctx, p);
   return tools;
 }
 
 /**
- * The door an agent connects to: the small core and vantage_tool, or every
+ * The door an agent connects to: the small core and vantage_tool, with the
+ * journal contract's tools (VAN-5015) for a client that asks for them, or every
  * tool when `all` is asked for. Every call is measured here, once: a log
  * line and two counters, by tool. No conversation is named.
  */
-export function createHubMcpServer(ctx: AppContext, p: Principal, opts: { readonly all?: boolean } = {}): HubDoor {
+export function createHubMcpServer(ctx: AppContext, p: Principal, opts: { readonly all?: boolean; readonly journal?: boolean } = {}): HubDoor {
   const log = ctx.log.child({ surface: 'mcp', userId: p.userId });
   const backend = inProcess(hubTools(ctx, p));
   const onCall = (m: CallMeasure): void => {
@@ -73,7 +76,7 @@ export function createHubMcpServer(ctx: AppContext, p: Principal, opts: { readon
     ctx.metrics.agentChars.add(m.charsOut, { tool: m.tool, direction: 'out' });
     if (m.binaryOut) ctx.metrics.agentChars.add(m.binaryOut, { tool: m.tool, direction: 'binary_out' });
   };
-  const server = createFront(backend, { name: 'vantage-hub', version: MCP_SERVER_VERSION, instructions: agentInstructions(), core: CORE, all: opts.all, onCall });
+  const server = createFront(backend, { name: 'vantage-hub', version: MCP_SERVER_VERSION, instructions: agentInstructions(), core: opts.journal ? [...CORE, ...JOURNAL_TOOLS] : CORE, all: opts.all, onCall });
   return { server, close: () => backend.close() };
 }
 
@@ -94,8 +97,8 @@ export function mcpRoutes(ctx: AppContext): Hono<HubEnv> {
     if (c.req.method === 'GET' || c.req.method === 'DELETE') {
       return c.json({ jsonrpc: '2.0', error: { code: -32000, message: 'method not allowed: this server is stateless and offers no stream' }, id: null }, 405, { allow: 'POST' });
     }
-    // A client that lists tools on demand itself, or the laptop bridge, asks for every tool.
-    const door = createHubMcpServer(ctx, p, { all: c.req.query('tools') === 'all' });
+    // A client that lists tools on demand itself, or the laptop bridge, asks for every tool; a journal client (an office chat assistant) asks for the journal tools beside the core.
+    const door = createHubMcpServer(ctx, p, { all: c.req.query('tools') === 'all', journal: c.req.query('tools') === 'journal' });
     const transport = new WebStandardStreamableHTTPServerTransport({ enableJsonResponse: true });
     await door.server.connect(transport);
     try {

@@ -15,6 +15,7 @@ export const GROUPS: Readonly<Record<string, { readonly about: string; readonly 
   records: { about: 'registries, supersede, move, discard, imports, publish editions', tools: ['vantage_registries', 'vantage_decision_supersede', 'vantage_decision_move', 'vantage_decision_discard', 'vantage_decision_import', 'vantage_decision_next', 'vantage_standard_publish', 'vantage_exceptions_import'] },
   live: { about: 'connectors, drift, publications', tools: ['vantage_connectors', 'vantage_sources', 'vantage_connector_save', 'vantage_connector_run', 'vantage_drift', 'vantage_publications', 'vantage_publish'] },
   work: { about: 'tracked items: queue, claims, moves, questions, runs, tracker imports; leases and notes on any thing', tools: ['vantage_queue', 'vantage_item', 'vantage_lease', 'vantage_work_import'] },
+  journal: { about: "your journal and the pages beside it, in the journal plugin's own tools (VAN-5015); the hub's door lists them", tools: ['estate', 'read_journal', 'write_journal', 'list_pages', 'read_page', 'write_page'] },
 };
 
 /**
@@ -44,6 +45,11 @@ export const READS: ReadonlySet<string> = new Set([
   'vantage_drift',
   'vantage_publications',
   'vantage_queue',
+  // The journal contract's read tools, served on the hub (VAN-5015).
+  'estate',
+  'read_journal',
+  'list_pages',
+  'read_page',
 ]);
 
 export function groupOf(tool: string): string | undefined {

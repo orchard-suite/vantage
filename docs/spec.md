@@ -900,8 +900,25 @@ export interface IndexTarget {
   verb of its own, `/workspaces/:workspace/journal` serves it over HTTP,
   and the workspace's Journal tab reads it by day and calendar and edits it
   by hand. No document takes the slug `journal`. The journal's companion
-  pages are pages of the workspace's `ops` document, which the first one
-  makes.
+  pages live in pages documents (documents of doc views only): a page's
+  contract path names its document by its first folder and sits at
+  `pages/<rest>` inside it, and a page with no folder, or under `_system/`,
+  sits in `ops` (JNL-3001). The first page written makes the document.
+- Only a personal journal's owner writes it, or an agent acting for them
+  in a session they started (VAN-2018). A background run names itself in
+  the `x-vantage-run-kind` header (`delegation:<n>`, `routine:<id>`) and
+  writes only where the owner set `settings.journalBackgroundWriters: on`;
+  its versions name the run. An automation token, a connector, a module,
+  and a mirror never write a journal. One check at the store's write
+  covers every way in.
+- The hub's MCP door serves the journal plugin's six tools (`estate`,
+  `read_journal`, `write_journal`, `list_pages`, `read_page`,
+  `write_page`) with the plugin's names, arguments, and words, against the
+  caller's personal workspace (VAN-5015). The door lists them for a client
+  that connects at `/mcp?tools=journal` (an office chat assistant) and
+  answers them by name for any client, so the default tool list keeps its
+  budget. A contract fixture, copied from the plugin, holds both stores to
+  the same answers.
 - An edit is a list of path operations applied in order to the version it
   names and saved as one version; if one fails, nothing is saved and the
   answer names it. Lines the operations do not touch keep their text and

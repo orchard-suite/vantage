@@ -13,6 +13,13 @@ about a topic, and every deck, is a document of its own in the same
 workspace that names the diagram's boxes and embeds its views as
 `[[map>box]]` and `![](view:map>view)` (`guide#where-a-page-or-deck-lives`).
 
+A person's own workspace (`~`) holds what is theirs alone: their journal,
+the `ops` pages document, one pages document per operating folder
+(`projects`, `people`, `briefings`, `status`), and one pages document per
+private area (`career`, `leadership`). Writing other people read goes to
+the workspace of its readers, merged into the document that covers it,
+never into a personal workspace.
+
 A request for slides, a deck, a presentation, or a PowerPoint file is a
 request for a Vantage deck, never a .pptx built by hand or a slide tool
 of the host: a `kind: deck` view people review and present in the hub,
