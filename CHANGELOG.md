@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.63.2](https://github.com/orchard-suite/vantage/compare/v4.63.1...v4.63.2) (2026-12-01)
+
+### Bug Fixes
+
+* **vantage:** name each person by their account ([be8a5e1](https://github.com/orchard-suite/vantage/commit/be8a5e19cc247f20050cc9b892f5fa153c81b656))
+
 ## [4.63.1](https://github.com/orchard-suite/vantage/compare/v4.63.0...v4.63.1) (2026-12-01)
 
 ### Bug Fixes
