@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.85.0](https://github.com/orchard-suite/vantage/compare/v4.84.3...v4.85.0) (2026-12-01)
+
+### Features
+
+* **vantage:** only a journal's owner writes it ([05909d2](https://github.com/orchard-suite/vantage/commit/05909d2fb700f5325e2ecd324c17b339330863e5))
+* **vantage:** serve the six journal tools ([fe52881](https://github.com/orchard-suite/vantage/commit/fe52881a9de784822111f8b6bbce041787542c4b))
+* **vantage:** find in your own personal workspace ([1dfa922](https://github.com/orchard-suite/vantage/commit/1dfa9222c0996b4b107c90f0ab02f58315183b2d))
+
+### Bug Fixes
+
+* **vantage:** list journal tools for journal clients ([0c1a6ae](https://github.com/orchard-suite/vantage/commit/0c1a6ae6a6971d03ffd5961fdc7d2e8d81817bab))
+* **vantage:** weigh your own files in the search bench ([be328f1](https://github.com/orchard-suite/vantage/commit/be328f18a44565b7c535f5e04a01e5e4bbd1d2d0))
+
 ## [4.84.3](https://github.com/orchard-suite/vantage/compare/v4.84.2...v4.84.3) (2026-12-01)
 
 ### Bug Fixes
