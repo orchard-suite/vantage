@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.84.3](https://github.com/orchard-suite/vantage/compare/v4.84.2...v4.84.3) (2026-12-01)
+
+### Bug Fixes
+
+* **vantage:** send split view links to their doc ([fa390a0](https://github.com/orchard-suite/vantage/commit/fa390a020ae8b85ad747b1ea0096a49e09c15f8d))
+
 ## [4.84.2](https://github.com/orchard-suite/vantage/compare/v4.84.1...v4.84.2) (2026-12-01)
 
 ### Bug Fixes
