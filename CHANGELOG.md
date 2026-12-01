@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.69.1](https://github.com/orchard-suite/vantage/compare/v4.69.0...v4.69.1) (2026-12-01)
+
+### Bug Fixes
+
+* **vantage:** read sizes under their own kind ([433c232](https://github.com/orchard-suite/vantage/commit/433c2322afbbe497b5b8f30aafcbce5c900d71e1))
+
 ## [4.69.0](https://github.com/orchard-suite/vantage/compare/v4.68.0...v4.69.0) (2026-12-01)
 
 ### Features
