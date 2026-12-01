@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.73.0](https://github.com/orchard-suite/vantage/compare/v4.72.0...v4.73.0) (2026-12-01)
+
+### Features
+
+* **vantage:** favorite workspaces in the sidebar ([f45581d](https://github.com/orchard-suite/vantage/commit/f45581d6bcbab0c66a26e013e070c3edcf3c236d))
+
 ## [4.72.0](https://github.com/orchard-suite/vantage/compare/v4.71.3...v4.72.0) (2026-12-01)
 
 ### Features
