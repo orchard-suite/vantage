@@ -7,6 +7,7 @@
 import type { AccessibleWorkspace } from '../authz.ts';
 import { escapeHtml } from './html.ts';
 import { ico } from './icons.ts';
+import { BACKGROUND_WRITERS, backgroundWritersOn } from '../journal/writers.ts';
 
 export interface KindSetup {
   readonly prefix: string;
@@ -20,6 +21,7 @@ export interface KindSetup {
 
 /** A team workspace's journal switch (VAN-3083): off by default, turned on by its owner or an org admin; the workspace agent's journal job writes it. */
 function journalSwitch(ws: AccessibleWorkspace, owner: boolean): string {
+  if (ws.kind === 'personal') return backgroundSwitch(ws, owner);
   if (ws.kind !== 'team') return '';
   const on = ws.settings['journal'] === 'on';
   const words = 'A journal of one page a day, written by the workspace agent. Until that agent ships, nobody writes it.';
@@ -27,6 +29,16 @@ function journalSwitch(ws: AccessibleWorkspace, owner: boolean): string {
     ? `<label class="sr-only" for="ws-journal">Journal</label><select class="field" id="ws-journal" data-setting="journal" data-api="/api/v1/workspaces/${encodeURIComponent(ws.slug)}"><option value="off"${on ? '' : ' selected'}>Off</option><option value="on"${on ? ' selected' : ''}>On</option></select>`
     : `<span class="pill">${on ? 'On' : 'Off'}</span>`;
   return `<h3 class="sub-head">Journal</h3><div class="rows"><div class="mem-row"><span class="avatar" aria-hidden="true">${ico('book', 14)}</span><div class="pub-what"><b>Journal</b><span>${words}${owner ? '' : ' Only the owner and org admins change this.'}</span></div>${control}</div></div>`;
+}
+
+/** A personal workspace's background writers (VAN-2018): off by default; on, a delegation's or a routine's run may write its journal, and each version names the run. */
+function backgroundSwitch(ws: AccessibleWorkspace, owner: boolean): string {
+  const on = backgroundWritersOn(ws);
+  const words = 'Your own sessions write your journal. Turn this on to let background runs, a standing delegation or a routine, write it too; each version they write names the run.';
+  const control = owner
+    ? `<label class="sr-only" for="ws-journal-bg">Background writers</label><select class="field" id="ws-journal-bg" data-setting="${BACKGROUND_WRITERS}" data-api="/api/v1/workspaces/${encodeURIComponent(ws.slug)}"><option value="off"${on ? '' : ' selected'}>Off</option><option value="on"${on ? ' selected' : ''}>On</option></select>`
+    : `<span class="pill">${on ? 'On' : 'Off'}</span>`;
+  return `<h3 class="sub-head">Journal</h3><div class="rows"><div class="mem-row"><span class="avatar" aria-hidden="true">${ico('book', 14)}</span><div class="pub-what"><b>Background writers</b><span>${words}</span></div>${control}</div></div>`;
 }
 
 /** `source` is the workspace's source and access part (mirror-view.ts), first; `authority` who rules its records and who reads it (authority.ts), last; `owner` whether the reader may turn its journal on. */

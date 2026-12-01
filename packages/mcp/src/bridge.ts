@@ -51,6 +51,8 @@ export interface BridgeOptions {
   readonly costOf?: CostOf;
   /** What this session was handed (VAN-3074); the CLI reads VANTAGE_HANDOUT. The bridge sends it with the session's first claim that carries none. */
   readonly handout?: HandOut;
+  /** A background run says what started it (VAN-2018): delegation:<number> or routine:<id>; the CLI reads VANTAGE_RUN_KIND. A session a person started sends none. */
+  readonly runKind?: string;
 }
 
 /** A run's hand-out as the item tool takes it. */
@@ -85,6 +87,8 @@ function beatNews(a: { back?: readonly string[]; taken?: readonly { item: string
 }
 /** The header that names this session's run on every call (VAN-2009), so a claim belongs to this run alone. */
 export const RUN_HEADER = 'x-vantage-run';
+/** The header a background run sends on every call (VAN-2018): delegation:<number> or routine:<id>. A person's own session sends none. */
+export const RUN_KIND_HEADER = 'x-vantage-run-kind';
 const answer = (t: string, isError = false): CallToolResult => ({ content: [{ type: 'text', text: t }], ...(isError ? { isError } : {}) });
 
 type Reply = { content: ({ type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string })[]; isError?: boolean };
@@ -126,7 +130,7 @@ export async function createBridge(link: HubLink, opts: BridgeOptions = {}): Pro
   // One run per session: the claims it takes are its own, and another session for the same person is refused them.
   // The runtime's own session id is the run, so the estate's cost meter knows the run by the id it already holds.
   const run = opts.run ?? sessionRun() ?? randomUUID();
-  const sent = { [RUN_HEADER]: run };
+  const sent: Record<string, string> = { [RUN_HEADER]: run, ...(opts.runKind?.trim() ? { [RUN_KIND_HEADER]: opts.runKind.trim() } : {}) };
   let hub: Client | undefined;
   // Said once, on the session's next answer: that this machine's token names no agent (VAN-3074), and what a beat brought back (VAN-3080).
   const tell: string[] = [];

@@ -52,6 +52,8 @@ export interface Principal {
   readonly agent?: { readonly id: string; readonly label: string };
   /** The run the call belongs to, as the caller sent it in the run header (RUN_HEADER in @vantage/mcp): one working session of one agent. */
   readonly run?: string;
+  /** A background run, as the caller sent it in the run kind header (RUN_KIND_HEADER in @vantage/mcp): a standing delegation's or a routine's (VAN-2018). Absent for a session a person started. */
+  readonly background?: { readonly kind: 'delegation' | 'routine'; readonly ref: string };
   /** A person's pick of light or dark, read with the rest of their row; absent follows their system. */
   readonly theme?: 'light' | 'dark';
 }

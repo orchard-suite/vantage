@@ -17,7 +17,7 @@ import { decodeJwt } from 'jose';
 import { isJwt, type IssuerTokens } from './issuer-token.ts';
 import type { ConnectorTokens } from './connector-token.ts';
 import type { Principal } from './principal.ts';
-import { RUN_HEADER } from '@vantage/mcp';
+import { RUN_HEADER, RUN_KIND_HEADER } from '@vantage/mcp';
 import { agentById, agentLabel } from './agents.ts';
 
 export const DEFAULT_ORG = 'default';
@@ -41,7 +41,7 @@ export async function authenticate(db: Db, config: Config, log: Logger, req: Req
     const bearer = auth.slice(7).trim();
     if (isJwt(bearer)) {
       if (connectors && appToken(bearer)) return connectorBearer(log, connectors, bearer);
-      if (issuer) return issuerBearer(db, config, log, issuer, bearer, surface);
+      if (issuer) return withRunKind(await issuerBearer(db, config, log, issuer, bearer, surface), req);
       log.debug('auth.bearer.rejected', { reason: 'a JWT, and no issuer is configured for it' });
       return {};
     }
@@ -61,6 +61,7 @@ export async function authenticate(db: Db, config: Config, log: Logger, req: Req
       return {};
     }
     const run = runHeader(req);
+    const background = runKind(req);
     log.debug('auth.bearer', { tokenId: token.id, kind: token.kind, agentId: agent?.id ?? null });
     return {
       principal: {
@@ -74,6 +75,7 @@ export async function authenticate(db: Db, config: Config, log: Logger, req: Req
         token: { id: token.id, kind: token.kind, scope: token.scope },
         ...(agent ? { agent: { id: agent.id, label: agentLabel(agent) } } : {}),
         ...(run ? { run } : {}),
+        ...(background ? { background } : {}),
         ...pick(user),
         // A token at the estate's reach reads as an org reader while its maker still reads the estate (VAN-3081); its viewer role keeps it from writing.
         ...(token.kind === 'automation' && token.scope.reach === 'estate' && (user.is_admin || user.is_reader) ? { reader: true as const } : {}),
@@ -194,6 +196,18 @@ async function knownUser(db: Db, log: Logger, orgId: string, signIn: SignIn): Pr
 function runHeader(req: Request): string | undefined {
   const raw = req.headers.get(RUN_HEADER)?.trim();
   return raw && /^[\w.:-]{1,100}$/.test(raw) ? raw : undefined;
+}
+
+/** A person signed in through the issuer, with the background run their bearer says it is. */
+function withRunKind(a: Authenticated, req: Request): Authenticated {
+  const background = runKind(req);
+  return a.principal && background ? { ...a, principal: { ...a.principal, background } } : a;
+}
+
+/** The background run a bearer says it is (VAN-2018): delegation:<number> or routine:<id>; none for a session a person started. */
+function runKind(req: Request): Principal['background'] {
+  const m = /^(delegation|routine):([\w.-]{1,80})$/.exec(req.headers.get(RUN_KIND_HEADER)?.trim() ?? '');
+  return m ? { kind: m[1] as 'delegation' | 'routine', ref: m[2]! } : undefined;
 }
 
 /** The person's look, when they picked one. */

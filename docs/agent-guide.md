@@ -1673,6 +1673,13 @@ Settings, and nobody writes a team journal yet; it only reads.
 - `vantage_patch` changes part of a day by old and new, inside a heading or
   a run of lines (`~/journal/2026-12-01#L1500-1520`), so a long day never
   travels whole.
+- Only the workspace's owner writes a personal journal: the person, or
+  an agent acting for them in a session they started. A background run
+  (a standing delegation's or a routine's) says so by setting
+  `VANTAGE_RUN_KIND` to `delegation:<number>` or `routine:<id>` in the
+  bridge's environment, and is refused unless the owner turned on
+  background writers on the workspace's Settings tab. An automation
+  token never writes a journal.
 - Every write is a version of that day alone, with who wrote it and
   through which agent. `vantage_read ~/journal/2026-12-01#versions` lists
   them, and `#version:<id>` reads one. A person compares versions and
