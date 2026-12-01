@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { testApp, type TestApp } from '../testing.ts';
 import { agent, type Agent } from '../mcp/testing.ts';
 import { seamBlocks } from './seams.ts';
+import { paged } from './sweep.ts';
 import type { Decision } from '../decisions/types.ts';
 
 const BASE = { category: 3, deciders: ['The maintainers'], decidedOn: '2026-11-01', context: 'Why it was needed.', consequences: 'What follows.', alternatives: [] };
@@ -83,6 +84,19 @@ describe('conflicts between records', () => {
     expect((await t.json('/api/v1/registries/ARC/decisions', { method: 'POST', headers: me.headers, body: JSON.stringify({ ...BASE, title: 'Questions are open', decision: 'A plain bullet citing nothing on a seam.' }) })).status).toBe(201);
   });
 
+  test('a long seam comes in pages that each fit one read and name the read that goes on', () => {
+    const blocks = Array.from({ length: 30 }, (_, i) => `### ARC-${3000 + i}\n${'x'.repeat(2_000)}`);
+    const first = paged('category 3', blocks, 'ARC#seam-off-3', 1);
+    expect(first.length).toBeLessThan(24_000);
+    expect(first).toMatch(/--- page 1 of 3\. more: vantage_read ARC#seam-off-3\.2 ---$/);
+    const last = paged('category 3', blocks, 'ARC#seam-off-3', 3);
+    expect(last).toContain('### ARC-3029');
+    expect(last).toContain('the last');
+    const all = [1, 2, 3].map((n) => paged('category 3', blocks, 'ARC#seam-off-3', n)).join('\n');
+    for (let i = 0; i < 30; i += 1) expect(all).toContain(`### ARC-${3000 + i}\n`);
+    expect(() => paged('category 3', blocks, 'ARC#seam-off-3', 4)).toThrow('has 3 pages');
+  });
+
   test("the sweep's hand-out lists the seams and hands one seam's records with what each decides", async () => {
     const seams = await bot.call('vantage_outline', { address: 'ARC#seams' });
     expect(seams).toContain('seam-1  Events leave the hub  ARC-3001, ARC-3002');
@@ -91,6 +105,7 @@ describe('conflicts between records', () => {
     const one = await bot.call('vantage_read', { addresses: ['ARC#seam-1'] });
     expect(one).toContain('### ARC-3001 Only the feed leaves the hub');
     expect(one).toContain('Every item event goes onto the broker through an outbox.');
+    expect(one).toContain('#### Context');
   });
 
   test('an agent files a conflict with its passages and pick; the hub checks every passage is in its record', async () => {

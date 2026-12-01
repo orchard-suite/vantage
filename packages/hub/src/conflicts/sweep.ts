@@ -6,7 +6,7 @@
  * conflicts, and the pairs ruled not a conflict, which a sweep never
  * raises again. `<PREFIX>#seam-<n>` hands one seam's records with what
  * each decides; `<PREFIX>#seam-off-<digit>` the records of one category
- * on no seam. The hub judges nothing here.
+ * on no seam. Each comes in pages that fit one read (`seam-off-3.2`). The hub judges nothing here.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -14,7 +14,33 @@ import { badRequest } from '../http.ts';
 import { requireRegistry } from '../decisions/read.ts';
 import { categoryOf } from '../decisions/numbering.ts';
 import { placedByIds, refOf, type PlacedRow } from '../decisions/repo.ts';
+import { BUDGET } from '@vantage/mcp';
 import { SPINE, spineSeams } from './seams.ts';
+
+/** The most characters one page of a seam holds, under one read's limit with room for its header. */
+const PAGE_CHARS = BUDGET.readChars - 1_000;
+
+/**
+ * A run of records in pages that each fit one read: `part` is page one,
+ * `part.2` the next, and each page but the last names the read that goes
+ * on. A record longer than a page has a page to itself.
+ */
+export function paged(head: string, blocks: readonly string[], address: string, page: number): string {
+  const pages: string[][] = [[]];
+  let used = head.length;
+  for (const b of blocks) {
+    if (pages[pages.length - 1]!.length && used + b.length + 2 > PAGE_CHARS) {
+      pages.push([]);
+      used = head.length;
+    }
+    pages[pages.length - 1]!.push(b);
+    used += b.length + 2;
+  }
+  const at = pages[page - 1];
+  if (!at) throw badRequest(`${address} has ${pages.length} page${pages.length === 1 ? '' : 's'}; read ${address}${pages.length > 1 ? ` to ${address}.${pages.length}` : ''}`);
+  const more = page < pages.length ? [`--- page ${page} of ${pages.length}. more: vantage_read ${address}.${page + 1} ---`] : pages.length > 1 ? [`--- page ${page} of ${pages.length}, the last ---`] : [];
+  return [`${head}${pages.length > 1 ? `  (page ${page} of ${pages.length})` : ''}`, ...at, ...more].join('\n\n');
+}
 
 /** Whether a registry part names the sweep's hand-out. */
 export const isSeamPart = (part: string | undefined): boolean => part !== undefined && /^seams?(-|$)/.test(part);
@@ -25,14 +51,16 @@ async function registryRecords(ctx: AppContext, registryId: string): Promise<Pla
   return ctx.dbRead.query<PlacedRow>("select d.*, r.prefix, r.workspace_id from decisions d join decision_registries r on r.id = d.registry_id where d.registry_id = $1 and d.status = 'accepted' order by d.number", [registryId]);
 }
 
-/** One record as a sweep reads it: what it is, what it names, and what it decides. */
+/** One record as a sweep reads it: what it is, what it names, and its prose. */
 function recordBlock(r: PlacedRow, refs: ReadonlyMap<string, string>): string {
   const named = (label: string, ids: readonly (string | null)[]): string[] => {
     const xs = ids.filter((x): x is string => !!x).map((id) => refs.get(id) ?? id);
     return xs.length ? [`${label}: ${xs.join(', ')}`] : [];
   };
   const links = [...named('amends', r.amends), ...named('supersedes', [r.supersedes_id]), ...named('related', r.related)].join('; ');
-  return [`### ${refOf(r)} ${r.title}`, `${r.status}, decided ${r.decided_on ?? 'on no recorded day'}${links ? `; ${links}` : ''}`, '', r.decision.trim()].join('\n');
+  // A clash can sit in any part of a record, so a sweep reads what it decides, why, and what follows.
+  const part = (name: string, text: string): string[] => (text.trim() ? ['', `#### ${name}`, '', text.trim()] : []);
+  return [`### ${refOf(r)} ${r.title}`, `${r.status}, decided ${r.decided_on ?? 'on no recorded day'}${links ? `; ${links}` : ''}`, ...part('Context', r.context), ...part('Decision', r.decision), ...part('Consequences', r.consequences)].join('\n');
 }
 
 /** The text of a sweep part: the seams, one seam, or one category of the records on no seam. */
@@ -60,15 +88,15 @@ export async function seamText(ctx: AppContext, p: Principal, prefix: string, pa
       `Ruled not a conflict, never raised again: ${conflicts.filter((c) => c.state === 'dismissed').map((c) => `conflicts/${c.number} ${named(c.lines)}`).join('; ') || 'none'}`,
     ].join('\n');
   }
-  const offDigit = /^seam-off-(\d)$/.exec(part);
+  const offDigit = /^seam-off-(\d)(?:\.(\d+))?$/.exec(part);
   if (offDigit) {
     const rows = off.filter((r) => categoryOf(r.number) === Number(offDigit[1]));
-    return [`${registry.prefix} category ${offDigit[1]}, on no seam: ${rows.length} accepted records`, '', ...rows.map((r) => recordBlock(r, refs))].join('\n\n');
+    return paged(`${registry.prefix} category ${offDigit[1]}, on no seam: ${rows.length} accepted records`, rows.map((r) => recordBlock(r, refs)), `${registry.prefix}#seam-off-${offDigit[1]}`, Number(offDigit[2] ?? 1));
   }
-  const n = /^seam-(\d+)$/.exec(part);
+  const n = /^seam-(\d+)(?:\.(\d+))?$/.exec(part);
   const seam = n ? seams.find((s) => s.n === Number(n[1])) : undefined;
   if (!seam) throw badRequest(`${registry.prefix}#${part} is not a seam; ${registry.prefix}#seams lists them (seam-1 to seam-${seams.length}, and seam-off-<digit>)`);
   const rows = new Map((await placedByIds(ctx.dbRead, p.orgId, seam.ids)).map((r) => [r.id, r]));
   const records = seam.ids.flatMap((id) => (rows.has(id) ? [rows.get(id)!] : []));
-  return [`seam-${seam.n}  ${seam.name}  (${seam.page})`, records.map(head).join('\n'), ...records.map((r) => recordBlock(r, refs))].join('\n\n');
+  return paged(`seam-${seam.n}  ${seam.name}  (${seam.page})\n${records.map(head).join('\n')}`, records.map((r) => recordBlock(r, refs)), `${registry.prefix}#seam-${seam.n}`, Number(n![2] ?? 1));
 }

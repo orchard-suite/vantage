@@ -1916,8 +1916,10 @@ accept it; the insight ends by itself once the record no longer says it.
 the seams with their records, the records on no seam by category, the
 open conflicts, and the pairs ruled not a conflict, which are never
 raised again. `vantage_read <PREFIX>#seam-<n>` hands one seam's records
-with what each decides; `<PREFIX>#seam-off-<digit>` hands one category of
-the records on no seam. Read every seam, compare what its records decide
+with their Context, Decision, and Consequences; `<PREFIX>#seam-off-<digit>`
+hands one category of the records on no seam. Each comes in pages that
+fit one read: a page that is not the last ends with the read that goes
+on (`<PREFIX>#seam-off-3.2`). Read every page. Read every seam, compare what its records decide
 with each other and with what earlier seams said on the same subject,
 then check each clash against the code before you file it.
 
