@@ -6,6 +6,7 @@
  * and no document, shows how to get the first diagram in. One workspace on
  * its own is the workspace page (workspace.ts).
  */
+import type { Viewing } from './view-as-banner.ts';
 import type { ReaderTheme } from '../theme.ts';
 import type { AgentSetup } from '../agents.ts';
 import type { AccessibleWorkspace } from '../authz.ts';
@@ -47,6 +48,8 @@ export interface HomeUser {
   readonly theme?: ReaderTheme;
   /** Their favorite workspaces and the organization's pins (VAN-5012); absent for a caller with none, such as an automation token. */
   readonly favorites?: FavoriteState;
+  /** An org admin views the hub as this person (VAN-2019): the banner names them and offers the switcher and Exit. */
+  readonly viewing?: Viewing;
 }
 
 export interface HomeModel {

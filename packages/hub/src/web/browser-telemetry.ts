@@ -10,6 +10,7 @@ import { Hono } from 'hono';
 import { telemetryScript } from '@vantage/render';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
+import { realUserId } from '../auth/principal.ts';
 
 /** The name every batch carries, whatever the browser says. A collector labels them by it. */
 export const WEB_APP_NAME = 'vantage-web';
@@ -63,7 +64,8 @@ export function browserTelemetryRoutes(ctx: AppContext): Hono<HubEnv> {
 
   app.post('/api/telemetry', async (c) => {
     const body = await readCapped(c.req.raw, MAX_BATCH_BYTES);
-    const batch = body === null ? null : ownBatch(body, c.get('principal')?.userId);
+    const p = c.get('principal');
+    const batch = body === null ? null : ownBatch(body, p ? realUserId(p) : undefined);
     let outcome: 'too_large' | 'invalid' | 'dropped' | 'relayed' | 'failed';
     if (body === null) outcome = 'too_large';
     else if (!batch) outcome = 'invalid';

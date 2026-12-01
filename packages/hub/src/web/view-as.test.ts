@@ -1,0 +1,125 @@
+import { describe, expect, test } from 'bun:test';
+import { testApp, SAMPLE_YAML, type TestApp } from '../testing.ts';
+import { VIEW_AS_COOKIE } from '../auth/view-as.ts';
+
+const ADMIN = { 'x-forwarded-user': 'alpha@example.com' };
+const BETA = { 'x-forwarded-user': 'beta@example.com', 'x-forwarded-groups': 'sales' };
+const GAMMA = { 'x-forwarded-user': 'gamma@example.com' };
+
+/** A hub where alpha (the first to sign in, so an admin), beta, and gamma have each signed in once. */
+async function hub(): Promise<{ t: TestApp; origin: string; ids: Record<'alpha' | 'beta' | 'gamma', string> }> {
+  const t = await testApp();
+  for (const h of [ADMIN, BETA, GAMMA]) expect((await t.json('/api/v1/me', { headers: h })).status).toBe(200);
+  const rows = await t.ctx.db.query<{ id: string; subject: string }>('select id, subject from users');
+  const id = (s: string): string => rows.find((r) => r.subject === s)!.id;
+  return { t, origin: new URL(t.ctx.config.PUBLIC_URL).origin, ids: { alpha: id('alpha@example.com'), beta: id('beta@example.com'), gamma: id('gamma@example.com') } };
+}
+
+/** The view cookie a start answered with, as a cookie header. */
+function cookieOf(res: Response): string {
+  const set = res.headers.getSetCookie().find((c) => c.startsWith(`${VIEW_AS_COOKIE}=`));
+  if (!set) throw new Error('no view cookie');
+  return set.split(';')[0]!;
+}
+
+async function start(t: TestApp, origin: string, as: Record<string, string>, person: string): Promise<Response> {
+  return t.app.request('/view-as', { method: 'POST', headers: { ...as, origin, 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ person }).toString() });
+}
+
+const slugs = async (t: TestApp, headers: Record<string, string>): Promise<string[]> => ((await t.json('/api/v1/workspaces', { headers })).body['workspaces'] as { slug: string }[]).map((w) => w.slug).sort();
+
+describe('an org admin viewing as someone', () => {
+  test('sees the hub as that person: their identity, their workspaces, and a banner on every page', async () => {
+    const { t, origin, ids } = await hub();
+    const started = await start(t, origin, ADMIN, ids.beta);
+    expect(started.status).toBe(303);
+    expect(started.headers.get('location')).toBe('/');
+    const viewing = { ...ADMIN, cookie: cookieOf(started) };
+
+    const me = (await t.json('/api/v1/me', { headers: viewing })).body;
+    expect(me['subject']).toBe('beta@example.com');
+    expect(me['admin']).toBe(false);
+    expect((me['teams'] as string[]).length).toBe(1);
+    expect(await slugs(t, viewing)).toEqual(await slugs(t, BETA));
+    expect(await slugs(t, viewing)).not.toEqual(await slugs(t, ADMIN));
+
+    const home = await t.app.request('/', { headers: viewing });
+    const html = await home.text();
+    expect(html).toContain('Viewing as <b>beta@example.com</b>');
+    expect(html).toContain('action="/view-as/exit"');
+    // Beta is no admin, so the admin console is not theirs.
+    expect((await t.app.request('/admin', { headers: viewing })).status).toBe(403);
+
+    const audited = await t.ctx.db.query<{ who: string; target: string }>("select who, target from audit where what = 'view_as.start'");
+    expect(audited).toEqual([{ who: ids.alpha, target: `user:${ids.beta}` }]);
+    await t.ctx.db.close();
+  });
+
+  test('only reads: a write is refused and nothing is made, a read sent as a POST passes, a presence beat is dropped', async () => {
+    const { t, origin, ids } = await hub();
+    const viewing = { ...ADMIN, origin, cookie: cookieOf(await start(t, origin, ADMIN, ids.beta)) };
+    const ws = (await slugs(t, viewing))[0]!;
+    const before = await t.ctx.db.query<{ n: number }>('select count(*)::int as n from documents');
+
+    const write = await t.json(`/api/v1/workspaces/${ws}/documents`, { method: 'POST', headers: viewing, body: JSON.stringify({ yaml: SAMPLE_YAML }) });
+    expect(write.status).toBe(403);
+    expect(String(write.body['error'])).toMatch(/only reads/);
+    expect((await t.json('/api/v1/tokens', { method: 'POST', headers: viewing, body: JSON.stringify({ name: 'sneaky' }) })).status).toBe(403);
+    expect(await t.ctx.db.query<{ n: number }>('select count(*)::int as n from documents')).toEqual(before);
+    expect((await t.ctx.db.query<{ n: number }>("select count(*)::int as n from tokens where name = 'sneaky'"))[0]!.n).toBe(0);
+
+    expect((await t.json('/api/v1/preview', { method: 'POST', headers: viewing, body: JSON.stringify({ yaml: SAMPLE_YAML }) })).status).toBe(200);
+    expect((await t.app.request('/api/presence?file=x/y', { method: 'POST', headers: viewing })).status).toBe(204);
+    await t.ctx.db.close();
+  });
+
+  test('switching acts as the admin, and Exit and signing out end the view', async () => {
+    const { t, origin, ids } = await hub();
+    const first = { ...ADMIN, origin, cookie: cookieOf(await start(t, origin, ADMIN, ids.beta)) };
+    const switched = await start(t, origin, first, ids.gamma);
+    expect(switched.status).toBe(303);
+    expect((await t.json('/api/v1/me', { headers: { ...ADMIN, cookie: cookieOf(switched) } })).body['subject']).toBe('gamma@example.com');
+
+    const exit = await t.app.request('/view-as/exit', { method: 'POST', headers: { ...first, referer: `${origin}/w/x` } });
+    expect(exit.status).toBe(303);
+    expect(exit.headers.get('location')).toBe('/w/x');
+    expect(exit.headers.getSetCookie().some((c) => c.startsWith(`${VIEW_AS_COOKIE}=;`) && c.includes('Max-Age=0'))).toBe(true);
+
+    const out = await t.app.request('/auth/logout', { headers: first });
+    expect(out.headers.getSetCookie().some((c) => c.startsWith(`${VIEW_AS_COOKIE}=;`))).toBe(true);
+    // Signing out is the admin's own act, recorded as theirs.
+    expect((await t.ctx.db.query<{ who: string }>("select who from audit where what = 'auth.signout'")).map((r) => r.who)).toEqual([ids.alpha]);
+    await t.ctx.db.close();
+  });
+});
+
+describe('who may view as someone', () => {
+  test('nobody but an org admin in the browser: a person, a stolen cookie, and a token are each refused or ignored', async () => {
+    const { t, origin, ids } = await hub();
+    expect((await start(t, origin, BETA, ids.gamma)).status).toBe(403);
+    expect((await start(t, origin, ADMIN, ids.alpha)).status).toBe(400);
+    expect((await start(t, origin, ADMIN, 'nobody')).status).toBe(404);
+
+    const cookie = cookieOf(await start(t, origin, ADMIN, ids.gamma));
+    // Beta holding the admin's cookie stays beta, and the cookie is cleared.
+    const stolen = await t.app.request('/api/v1/me', { headers: { ...BETA, cookie } });
+    expect(((await stolen.json()) as { subject: string }).subject).toBe('beta@example.com');
+    expect(stolen.headers.getSetCookie().some((c) => c.startsWith(`${VIEW_AS_COOKIE}=;`))).toBe(true);
+
+    // A token of the admin's never views as anyone.
+    const pat = await t.bearer('alpha@example.com');
+    expect((await t.json('/api/v1/me', { headers: { ...pat.headers, cookie } })).body['subject']).toBe('alpha@example.com');
+    const viaToken = await t.app.request('/view-as', { method: 'POST', headers: { ...pat.headers, 'content-type': 'application/x-www-form-urlencoded' }, body: `person=${ids.beta}` });
+    expect(viaToken.status).toBe(403);
+    await t.ctx.db.close();
+  });
+
+  test('a person disabled after the view began is no longer viewed', async () => {
+    const { t, origin, ids } = await hub();
+    const cookie = cookieOf(await start(t, origin, ADMIN, ids.beta));
+    await t.ctx.db.query('update users set disabled_at = now() where id = $1', [ids.beta]);
+    expect((await t.json('/api/v1/me', { headers: { ...ADMIN, cookie } })).body['subject']).toBe('alpha@example.com');
+    expect((await start(t, origin, ADMIN, ids.beta)).status).toBe(404);
+    await t.ctx.db.close();
+  });
+});

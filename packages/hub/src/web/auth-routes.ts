@@ -8,6 +8,7 @@ import { safeReturn } from '../auth/oidc.ts';
 import { ensureUser } from '../auth/identity.ts';
 import { DEFAULT_ORG, refusedSignIn } from '../auth/authenticate.ts';
 import { cookieHeader, FLOW_COOKIE, sealSession, readCookie, SESSION_COOKIE } from '../auth/session.ts';
+import { clearViewAs } from '../auth/view-as.ts';
 import { approveDevice, pollDevice, startDevice } from '../auth/device.ts';
 import { audit } from '../audit.ts';
 import { badRequest, HttpError, unauthorized } from '../http.ts';
@@ -66,7 +67,11 @@ export function authRoutes(ctx: AppContext, oidc: OidcProvider | undefined): Hon
   app.get('/auth/logout', async (c) => {
     const p = c.get('principal');
     if (p) await audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what: 'auth.signout', surface: 'browser', target: `user:${p.userId}` });
-    return new Response(null, { status: 302, headers: { location: '/', 'set-cookie': cookieHeader(SESSION_COOKIE, '', { maxAge: 0, secure }) } });
+    const headers = new Headers({ location: '/' });
+    headers.append('set-cookie', cookieHeader(SESSION_COOKIE, '', { maxAge: 0, secure }));
+    // Signing out ends a view as someone else too (VAN-2019).
+    headers.append('set-cookie', clearViewAs(secure));
+    return new Response(null, { status: 302, headers });
   });
 
   app.post('/auth/device', async (c) => {

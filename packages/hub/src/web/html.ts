@@ -48,9 +48,10 @@ export function updatedLabel(d: Date, now = Date.now()): string {
 }
 
 /** The viewer page for one document, with the browser telemetry. The boot script pins `?file=` so the viewer's own /api/bundle and /api/events calls name the document. */
-export function viewerHtml(file: string, title: string, nonce: string): string {
+/** The viewer's page; `extra` is markup laid over it, such as the view-as banner (VAN-2019). */
+export function viewerHtml(file: string, title: string, nonce: string, extra = ''): string {
   const boot = `if(!new URLSearchParams(location.search).has('file')){var p=new URLSearchParams(location.search);p.set('file',${JSON.stringify(file)});history.replaceState(null,'',location.pathname+'?'+p.toString()+location.hash);}`;
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${escapeHtml(pageTitle(title))}</title>${FAVICON}${INSTALL_TAGS}${telemetryTag(nonce)}</head><body><div id="vantage"></div><script nonce="${nonce}">${boot}</script><script nonce="${nonce}" src="/viewer.js?v=${HUB_VERSION}"></script></body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${escapeHtml(pageTitle(title))}</title>${FAVICON}${INSTALL_TAGS}${telemetryTag(nonce)}</head><body><div id="vantage"></div>${extra}<script nonce="${nonce}">${boot}</script><script nonce="${nonce}" src="/viewer.js?v=${HUB_VERSION}"></script></body></html>`;
 }
 
 /** A read-only embed: the bundle is inlined with one view, no live reload, no fetches, no telemetry from the page it sits in. */

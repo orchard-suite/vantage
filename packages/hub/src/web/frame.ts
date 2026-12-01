@@ -11,6 +11,7 @@
  * carries the reader's places and search, and its Spaces tab opens the
  * sidebar as a drawer.
  */
+import { viewingBanner, type Viewing } from './view-as-banner.ts';
 import { escapeHtml, page } from './html.ts';
 import { LOCKUP } from './look.ts';
 import { ico, type IconName } from './icons.ts';
@@ -62,7 +63,7 @@ export interface FrameOptions {
   /** The session's CSRF token, for every script on the page that writes through the API. */
   readonly csrf?: string;
   /** Admins also get the Admin link in the sidebar; people who may make team workspaces get the form for one. */
-  readonly user: { readonly name: string; readonly email?: string; readonly signOut: boolean; readonly admin?: boolean; readonly makesWorkspaces?: boolean; readonly theme?: ReaderTheme; readonly favorites?: FavoriteState };
+  readonly user: { readonly name: string; readonly email?: string; readonly signOut: boolean; readonly admin?: boolean; readonly makesWorkspaces?: boolean; readonly theme?: ReaderTheme; readonly favorites?: FavoriteState; readonly viewing?: Viewing };
   readonly workspaces: readonly FrameWorkspace[];
   readonly sharedCount: number;
   /** Diagrams the reader starred; the Starred link shows when there is at least one, or while it is open. */
@@ -135,7 +136,7 @@ function meMenu(o: FrameOptions): string {
   const u = o.user;
   const out = u.signOut ? `<div role="separator"></div><a role="menuitem" href="/auth/logout">${ico('out', 15)}Sign out</a>` : '';
   return `<details class="me-menu"><summary class="me" aria-label="${escapeHtml(u.name)}: your account, look, and sign out">${avatar(u.name)}<span class="who"><b title="${escapeHtml(u.name)}">${escapeHtml(named(u.name))}</b>${u.email && u.email !== u.name ? `<span>${escapeHtml(u.email)}</span>` : ''}</span>${ico('updown', 14)}</summary>
-<div class="menu me-pop" role="menu" aria-label="You"><a role="menuitem" href="/account"${cur(o.place.kind === 'account')}>${ico('user', 15)}Account and tokens</a><a role="menuitem" href="/api">${ico('book', 15)}API</a><div role="separator"></div><div class="me-look" role="group" aria-label="Look"><span class="caps">Look</span>${themePick(u.theme ?? 'system')}</div>${out}<p class="release" title="The release this hub runs">Vantage ${escapeHtml(HUB_VERSION)}</p></div></details>`;
+<div class="menu me-pop" role="menu" aria-label="You"><a role="menuitem" href="/account"${cur(o.place.kind === 'account')}>${ico('user', 15)}Account and tokens</a><a role="menuitem" href="/api">${ico('book', 15)}API</a>${u.admin ? `<a role="menuitem" href="/admin/access" title="See the hub as someone else sees it, read-only">${ico('users', 15)}View as someone</a>` : ''}<div role="separator"></div><div class="me-look" role="group" aria-label="Look"><span class="caps">Look</span>${themePick(u.theme ?? 'system')}</div>${out}<p class="release" title="The release this hub runs">Vantage ${escapeHtml(HUB_VERSION)}</p></div></details>`;
 }
 
 function spaceTree(links: readonly SpaceLink[]): string {
@@ -254,5 +255,5 @@ export function appPage(o: FrameOptions, script = ''): string {
   const bar = `<header class="bar"><button class="btn ghost icon menu-btn" type="button" data-nav="open" aria-controls="side" aria-expanded="false" aria-label="Open the menu">${ico('menu', 18)}</button>${crumbsHtml(o)}<div class="tools"><button class="btn ghost sm icon bar-jump" type="button" data-cmdk aria-label="Search">${ico('search', 15)}</button>${o.importHref ? `<a class="btn sm" href="${escapeHtml(o.importHref)}">${ico('import', 15)}<span class="label">Import</span></a>` : ''}${o.newHref ? `<a class="btn primary sm" href="${escapeHtml(o.newHref)}">${ico('plus', 15)}<span class="label">New diagram</span></a>` : ''}</div></header>`;
   const jump = `<dialog class="cmdk" id="cmdk" aria-label="Search"><form role="search" method="get" action="/"><label class="cmdk-in">${ico('search')}<span class="sr-only">Search everything</span><input name="q" type="search" placeholder="Search names, facts, questions, records" value="${escapeHtml(o.query ?? '')}" autocomplete="off"></label><p class="cmdk-foot"><span>Press <kbd>Enter</kbd> to search</span><span><kbd>Esc</kbd> to close</span></p></form></dialog>`;
   const theme = o.user.theme === 'light' || o.user.theme === 'dark' ? o.user.theme : undefined;
-  return page(o.title, `<div class="app">${sidebar(o)}<div class="scrim" data-nav="close" aria-hidden="true"></div><div class="app-main">${o.csrf ? `<meta name="csrf" content="${escapeHtml(o.csrf)}">` : ''}${bar}<main class="wrap" id="main">${o.crumbs ? o.body : o.body.replace(LEADING_CRUMBS, '')}</main></div></div>${tabBar(o)}${jump}`, o.nonce, FRAME_SCRIPT + (o.user.favorites ? FAVORITES_SCRIPT : '') + script, theme);
+  return page(o.title, `<div class="app">${sidebar(o)}<div class="scrim" data-nav="close" aria-hidden="true"></div><div class="app-main">${o.csrf ? `<meta name="csrf" content="${escapeHtml(o.csrf)}">` : ''}${o.user.viewing ? viewingBanner(o.user.viewing) : ''}${bar}<main class="wrap" id="main">${o.crumbs ? o.body : o.body.replace(LEADING_CRUMBS, '')}</main></div></div>${tabBar(o)}${jump}`, o.nonce, FRAME_SCRIPT + (o.user.favorites ? FAVORITES_SCRIPT : '') + script, theme);
 }

@@ -12,6 +12,8 @@ import { plural } from './library.ts';
 import { adminPage, type AdminFrame } from './admin-kit.ts';
 import { personHref } from './admin.ts';
 import { who } from './people.ts';
+import { viewAsButton } from './view-as-banner.ts';
+import { VIEW_AS_PATH } from '../auth/view-as.ts';
 
 export interface AccessModel extends AdminFrame {
   readonly a: Access;
@@ -25,10 +27,10 @@ const when = (d: Date | null): string => (d ? escapeHtml(new Date(d).toISOString
 
 function lookup(m: AccessModel): string {
   const options = m.a.people.filter((p) => !p.disabled).map((p) => `<option value="${escapeHtml(p.id)}"${m.reach?.person.id === p.id ? ' selected' : ''}>${escapeHtml(p.name)} (${escapeHtml(p.label)})</option>`);
-  return `<form class="adm-find" method="get" action="/admin/access"><label class="sr-only" for="acc-person">A person</label><select class="field" id="acc-person" name="person">${options.join('')}</select><button class="btn sm">What they reach</button></form>`;
+  return `<form class="adm-find" method="get" action="/admin/access"><label class="sr-only" for="acc-person">A person</label><select class="field" id="acc-person" name="person">${options.join('')}</select><button class="btn sm">What they reach</button><button class="btn sm" formmethod="post" formaction="${VIEW_AS_PATH}" title="See the whole hub as this person sees it, read-only">View as</button></form>`;
 }
 
-function reach(r: Reach): string {
+function reach(r: Reach, me: string): string {
   const ws = table(['Workspace', 'Role', 'Through'], r.workspaces.map((w) => `<tr><td><a class="link" href="/w/${encodeURIComponent(w.slug)}">${escapeHtml(w.name)}</a></td><td>${escapeHtml(w.role)}</td><td>${escapeHtml(w.via)}</td></tr>`), 'No workspace.');
   const rules = table(
     ['Workspace', 'Rules'],
@@ -40,7 +42,7 @@ function reach(r: Reach): string {
     ...r.tokens.map((t) => `<li>Token ${escapeHtml(t.name)} (${escapeHtml(t.kind)}): ${escapeHtml(t.reach)}</li>`),
     ...r.deputies.map((d) => `<li>Deputy: ${who(d.deputy)} for ${who(d.ruler)} until ${escapeHtml(d.until)}</li>`),
   ];
-  return `<section class="adm-sec" aria-labelledby="s-reach"><h2 class="sec" id="s-reach">What ${escapeHtml(r.person.name)} reaches</h2><p class="sec-note">${r.person.admin ? 'An org admin: they open every workspace from the admin console, and may rule for an owner with the history saying so. Below is what they reach as themselves.' : 'Worked out by the same checks the hub runs when they act.'} <a class="link" href="${personHref(r.person.id)}">Their page</a></p>
+  return `<section class="adm-sec" aria-labelledby="s-reach"><h2 class="sec" id="s-reach">What ${escapeHtml(r.person.name)} reaches</h2><p class="sec-note">${r.person.admin ? 'An org admin: they open every workspace from the admin console, and may rule for an owner with the history saying so. Below is what they reach as themselves.' : 'Worked out by the same checks the hub runs when they act.'} <a class="link" href="${personHref(r.person.id)}">Their page</a></p>${r.person.id !== me ? `<div class="adm-tools">${viewAsButton(r.person.id, r.person.name)}</div>` : ''}
 <h3 class="pol-h">Opens <span class="tally">${r.workspaces.length}</span></h3>${ws}
 <h3 class="pol-h">Rules records in <span class="tally">${r.rules.length}</span></h3>${rules}
 <h3 class="pol-h">Holds</h3>${held.length ? `<ul class="pol-aud">${held.join('')}</ul>` : '<p class="none-line">No delegation, token, or deputy.</p>'}</section>`;
@@ -50,8 +52,8 @@ export function adminAccessHtml(m: AccessModel): string {
   const a = m.a;
   const head = `<header class="adm-head"><div><h1>Access</h1><p class="adm-sum">${plural(a.people.filter((p) => !p.disabled).length, 'person', 'people')}, ${plural(a.teams.length, 'team')}, ${plural(a.grants.length, 'grant')}, ${plural(a.tokens.length, 'live token')}, and ${plural(a.delegations.length, 'delegation')} in force.</p></div><div class="adm-tools">${lookup(m)}<a class="btn sm" href="/admin/governance">Governance</a></div></header>`;
   const people = table(
-    ['Person', 'Rights', 'Teams'],
-    a.people.map((p) => `<tr><td><a class="link" href="${personHref(p.id)}"><b>${escapeHtml(p.name)}</b></a><br><span class="pol-from">${escapeHtml(p.label)}</span></td><td>${[p.admin ? '<span class="pill info">Org admin</span>' : '', p.reader && !p.admin ? '<span class="pill info">Org reader</span>' : '', p.makesWorkspaces ? '<span class="pill">Makes team workspaces</span>' : '', p.disabled ? '<span class="pill bad">Disabled</span>' : '', p.pending ? '<span class="pill">Not signed in yet</span>' : ''].join(' ')}</td><td>${escapeHtml(p.teams.join(', '))}</td></tr>`),
+    ['Person', 'Rights', 'Teams', '<span class="sr-only">Look through their eyes</span>'],
+    a.people.map((p) => `<tr><td><a class="link" href="${personHref(p.id)}"><b>${escapeHtml(p.name)}</b></a><br><span class="pol-from">${escapeHtml(p.label)}</span></td><td>${[p.admin ? '<span class="pill info">Org admin</span>' : '', p.reader && !p.admin ? '<span class="pill info">Org reader</span>' : '', p.makesWorkspaces ? '<span class="pill">Makes team workspaces</span>' : '', p.disabled ? '<span class="pill bad">Disabled</span>' : '', p.pending ? '<span class="pill">Not signed in yet</span>' : ''].join(' ')}</td><td>${escapeHtml(p.teams.join(', '))}</td><td class="va-cell">${!p.disabled && p.id !== m.user.id ? viewAsButton(p.id, p.name) : ''}</td></tr>`),
     'Nobody has signed in.',
   );
   const teams = table(
@@ -75,7 +77,7 @@ export function adminAccessHtml(m: AccessModel): string {
     'No standing delegation in force.',
   );
   const deputies = table(['Rules for', 'Deputy', 'Until'], a.deputies.map((d) => `<tr><td>${who(d.ruler)}</td><td>${who(d.deputy)}</td><td>${escapeHtml(d.until)}</td></tr>`), 'No deputy in force.');
-  const body = `${head}${m.reach ? reach(m.reach) : ''}
+  const body = `${head}${m.reach ? reach(m.reach, m.user.id) : ''}
 <section class="adm-sec" aria-labelledby="s-people"><h2 class="sec" id="s-people">People <span class="tally">${a.people.length}</span></h2>${people}</section>
 <section class="adm-sec" aria-labelledby="s-teams"><h2 class="sec" id="s-teams">Teams <span class="tally">${a.teams.length}</span></h2><p class="sec-note">A ruling policy names a team as team:&lt;name&gt;; its members rule as themselves.</p>${teams}</section>
 <section class="adm-sec" aria-labelledby="s-grants"><h2 class="sec" id="s-grants">Grants <span class="tally">${a.grants.length}</span></h2><p class="sec-note">Who reads and authors each team workspace beside its owner. Change one on the workspace's Members tab.</p>${grants}</section>

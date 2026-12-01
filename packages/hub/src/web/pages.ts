@@ -35,6 +35,8 @@ import { decisionBody } from './record-view.ts';
 import { linksFor } from '../text/links.ts';
 import { decisionCitations } from '../decisions/backlinks.ts';
 import { appPage } from './frame.ts';
+import { VIEW_AS_CSS, viewingBanner, type Viewing } from './view-as-banner.ts';
+import { viewablePeople } from '../auth/view-as.ts';
 import { frameWorkspaces } from './home.ts';
 import { spaceName } from './library.ts';
 import { workspaceHtml, type WorkspaceTab } from './workspace.ts';
@@ -98,7 +100,10 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     makesWorkspaces: await mayCreateTeamWorkspace(ctx.db, ctx.config.TEAM_WORKSPACES, p),
     theme: readerTheme(p),
     ...(keepsFavorites(p) ? { favorites: await favoriteState(ctx.db, p.orgId, p.userId) } : {}),
+    ...(p.viewAs ? { viewing: await viewing(p, p.viewAs.by) } : {}),
   });
+  /** The banner's model while an admin views as this person (VAN-2019). */
+  const viewing = async (p: Principal, by: string): Promise<Viewing> => ({ id: p.userId, ...(await readerIdentity(ctx.db, p)), people: await viewablePeople(ctx.db, p.orgId, by) });
 
   /** Diagrams and decision records in one list, best match first. */
   const searchEverything = async (p: Principal, q: string): Promise<ShellResult[]> => {
@@ -403,7 +408,8 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     // A style with no views of its own opens in its builder (VAN-3034).
     const head = p && here ? await headVersion(ctx.db, document) : undefined;
     if (head && /^style:/m.test(head.yaml) && !/^views:/m.test(head.yaml)) return c.redirect(`/styles/${file.split('/').map(encodeURIComponent).join('/')}`, 302);
-    return c.html(viewerHtml(file, document.name, c.get('nonce')));
+    const banner = p?.viewAs ? `<style>${VIEW_AS_CSS}</style>${viewingBanner(await viewing(p, p.viewAs.by), 'va-float')}` : '';
+    return c.html(viewerHtml(file, document.name, c.get('nonce'), banner));
   });
 
   const bundle = async (c: Context<HubEnv>, file: string | undefined): Promise<Response> => {
