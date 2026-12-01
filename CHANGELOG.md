@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.66.1](https://github.com/orchard-suite/vantage/compare/v4.66.0...v4.66.1) (2026-12-01)
+
+### Bug Fixes
+
+* **vantage:** test every path an archive closes ([c969588](https://github.com/orchard-suite/vantage/commit/c9695883890210b6d6591ece25dc0ff25934891c))
+
 ## [4.66.0](https://github.com/orchard-suite/vantage/compare/v4.65.0...v4.66.0) (2026-12-01)
 
 ### Features
