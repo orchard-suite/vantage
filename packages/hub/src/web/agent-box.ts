@@ -24,7 +24,7 @@ function wayHtml(w: AgentWay): string {
 
 export function agentBox(a: AgentSetup): string {
   const body = a.ways.length
-    ? `<p>Ask your assistant for a diagram. It saves it here.</p>${a.ways.map(wayHtml).join('')}`
-    : `<p>Point your agent at this hub's MCP server. Diagrams it saves show up here.</p>${copyRow(a.mcpUrl, 'the MCP address', false)}`;
+    ? `<p>Ask your assistant to record a decision, check a standard, or draw your system. It saves it here.</p>${a.ways.map(wayHtml).join('')}`
+    : `<p>Point your agent at this hub's MCP server. What it writes shows up here.</p>${copyRow(a.mcpUrl, 'the MCP address', false)}`;
   return `<div class="agent" id="agent">${body}</div>`;
 }

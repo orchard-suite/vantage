@@ -113,8 +113,8 @@ function filters(m: HomeModel, docs: readonly HomeDocument[], byId: ReadonlyMap<
 const FILTER_SCRIPT = `document.addEventListener('change',function(e){var f=e.target.closest&&e.target.closest('form[data-auto]');if(!f)return;[].forEach.call(f.querySelectorAll('select'),function(s){if(!s.value)s.disabled=true});f.submit()});`;
 
 function firstRun(m: HomeModel, own: AccessibleWorkspace | undefined): string {
-  return `<section class="first plus" aria-labelledby="first"><div class="copy"><h1 id="first">Nothing here yet.</h1><p>Your first diagram is one file away. Write a few lines, drop in a drawing, or let an agent do it.</p>
-<span class="f-hint">Or let an agent draw it:</span><ol>${m.agents.ways.length ? `<li>Pick your assistant under Connect an agent, at the foot of the sidebar, and set it up once.</li>` : `<li>Copy this hub's MCP address from the sidebar.</li><li>Add it to your agent.</li>`}<li>Ask it to draw your system. The picture shows up here.</li></ol>
+  return `<section class="first plus" aria-labelledby="first"><div class="copy"><h1 id="first">Nothing here yet.</h1><p>Start with what you know: a decision, a standard, or a picture of your system. Write it, import it, or let an agent do it.</p>
+<span class="f-hint">Or let an agent write it:</span><ol>${m.agents.ways.length ? `<li>Pick your assistant under Connect an agent, at the foot of the sidebar, and set it up once.</li>` : `<li>Copy this hub's MCP address from the sidebar.</li><li>Add it to your agent.</li>`}<li>Ask it to record a decision or draw your system. It shows up here.</li></ol>
 <div class="acts">${own ? `<a class="btn primary lg" href="/new?in=${encodeURIComponent(own.slug)}">${ico('plus')}Start a diagram</a><a class="btn lg" href="/import/${encodeURIComponent(own.slug)}">${ico('import')}Import a drawing</a>` : ''}${m.agents.ways.length ? '' : `<button class="btn${own ? '' : ' primary'} lg" type="button" data-copy="${escapeHtml(m.agents.mcpUrl)}" aria-label="Copy the MCP address">${ico('copy')}Copy the MCP address</button>`}<a class="btn lg" href="/api">Use the API</a></div></div>
 <div class="art" aria-hidden="true"><i></i><i></i><i></i></div></section>`;
 }
