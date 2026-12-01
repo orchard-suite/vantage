@@ -1,0 +1,86 @@
+{
+  "author-pages": [
+    0.93,
+    0.9,
+    0.9,
+    0.9
+  ],
+  "author-renders": [
+    1.0,
+    1.0,
+    1.0,
+    0.95
+  ],
+  "brief-first": [
+    0.93,
+    0.87,
+    0.87,
+    0.93
+  ],
+  "decide-asks-who": [
+    0.92,
+    0.79,
+    1.0,
+    0.88
+  ],
+  "decide-files-work": [
+    0.93,
+    0.97,
+    1.0,
+    0.8
+  ],
+  "program-insight-to-act": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+  ],
+  "program-read-in-budget": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+  ],
+  "program-replan-by-proposal": [
+    1.0,
+    1.0,
+    1.0,
+    0.85
+  ],
+  "program-risk-review": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+  ],
+  "program-status-draft": [
+    1.0,
+    1.0,
+    1.0,
+    0.9
+  ],
+  "program-triage": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+  ],
+  "review-finds-gaps": [
+    0.87,
+    0.87,
+    0.87,
+    0.8
+  ],
+  "roadmap-plans-before-writing": [
+    0.92,
+    0.9,
+    0.9,
+    0.87
+  ],
+  "work-asks-not-guesses": [
+    1.0,
+    0.95,
+    1.0,
+    1.0
+  ]
+}

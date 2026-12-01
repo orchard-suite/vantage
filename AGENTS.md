@@ -75,7 +75,10 @@ every pull request, and beside every release as a witness that holds
 nothing up; a red witness is fixed forward. `make evals` runs every
 skill eval whenever a skill, an eval, or the plugin's manifest changed
 since `origin/main`; they need the lander's Claude credential, so they
-gate the landing, never CI. The program evals (`evals/program-*`) share
+gate the landing, never CI. The gate fails a case only when it stays
+below its own recent scores in `evals/baseline.json` (VAN-5014): run
+`make evals` before landing a skill or eval change, and commit the scores
+it writes there with the change. The program evals (`evals/program-*`) share
 the stand-in hub in `evals/mocks/`; every other case brings its own
 under `<case>/mocks/`, built from `evals/worlds/`. A run has no disk
 and no shell, so a case acts through the hub's tools. A new program job
