@@ -4,8 +4,9 @@
  * thing they sit in. Inside one thing every line is looked at. Across a
  * workspace or the whole hub the search index picks the things first, and
  * only those are looked through. Across the whole hub records come before
- * documents and their pages, and personal workspaces are left out; naming
- * one in "in" looks there (VAN-5008).
+ * documents and their pages, the shared ones before the caller's own
+ * personal workspace; other people's personal workspaces are left out, and
+ * naming one in "in" looks there (VAN-5008).
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -25,8 +26,8 @@ import { documentLink, recordLink } from './links.ts';
 import { dayText, journalDays, JOURNAL } from '../journal/store.ts';
 import { dayLink, journalWorkspace, rangeOf } from '../journal/text.ts';
 
-/** Where a thing stands in an answer across many: records first, then documents and their pages. */
-const TIER = { record: 0, document: 1 } as const;
+/** Where a thing stands in an answer across many: records first, then documents and their pages, then the caller's own personal ones. */
+const TIER = { record: 0, document: 1, mine: 2 } as const;
 type Tier = (typeof TIER)[keyof typeof TIER];
 
 interface Hay {
@@ -133,20 +134,23 @@ async function haystack(ctx: AppContext, p: Principal, given: Address, query: st
     }
     case 'root': {
       if (regex) throw badRequest('a pattern needs a place to look: name a workspace, a document, a registry, or a record in "in"');
-      const scope = { personal: false };
+      const scope = { personal: 'own' } as const;
       const [records, docs] = await Promise.all([searchDecisions(ctx, p, query, SHORTLIST, scope), searchDocuments(ctx.dbRead, p, query, SHORTLIST, scope)]);
       const hays: Hay[] = [];
       for (const r of records) hays.push(await thingHay(ctx, p, { kind: 'record', ref: r.ref }));
+      const mine: Hay[] = [];
       for (const h of docs) {
         const ws = await workspaceAt(ctx, p, h.workspaceSlug, 'viewer');
         const doc = await documentBySlug(ctx.db, ws.id, h.documentSlug);
         const head = doc ? await headVersion(ctx.db, doc) : undefined;
         if (!doc || !head) continue;
         const link = documentLink(ctx, ws.slug, doc.slug);
-        hays.push(hay(`${ws.slug}/${doc.slug}`, head.yaml, { link }));
-        for (const path of pagePaths(head)) hays.push(hay(`${ws.slug}/${doc.slug}/${path}`, (await readPage(ctx, head, path)) ?? '', { link }));
+        const tier = ws.kind === 'personal' ? TIER.mine : TIER.document;
+        const into = tier === TIER.mine ? mine : hays;
+        into.push(hay(`${ws.slug}/${doc.slug}`, head.yaml, { link, tier }));
+        for (const path of pagePaths(head)) into.push(hay(`${ws.slug}/${doc.slug}/${path}`, (await readPage(ctx, head, path)) ?? '', { link, tier }));
       }
-      return { hays, picked: 'best matches, no personal workspaces' };
+      return { hays: [...hays, ...mine], picked: "best matches, yours and the shared ones; other people's personal workspaces left out" };
     }
   }
 }

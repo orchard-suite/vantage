@@ -13,13 +13,14 @@ export interface SearchHit {
 }
 
 export interface SearchScope {
-  /** Look in personal workspaces too: the reader's library, the default. A search across the hub leaves them out (VAN-5008). */
-  readonly personal?: boolean;
+  /** Which personal workspaces to look in: true (the reader's library, the default), 'own' (only the reader's own, as a search across the hub does, VAN-5008), or false (none). */
+  readonly personal?: boolean | 'own';
 }
 
-/** The workspace ids a search looks in: the reader's library, without personal workspaces when the scope says so. */
+/** The workspace ids a search looks in: the reader's library, with the personal workspaces the scope lets in. */
 export async function searchWorkspaceIds(db: Db, p: Principal, scope: SearchScope = {}): Promise<string[]> {
-  return (await memberWorkspaces(db, p)).filter((w) => scope.personal !== false || w.kind !== 'personal').map((w) => w.id);
+  const personal = scope.personal ?? true;
+  return (await memberWorkspaces(db, p)).filter((w) => w.kind !== 'personal' || personal === true || (personal === 'own' && w.owner_user_id === p.userId)).map((w) => w.id);
 }
 
 export async function searchDocuments(db: Db, p: Principal, query: string, limit = 20, scope: SearchScope = {}): Promise<SearchHit[]> {

@@ -1482,8 +1482,9 @@ Climb, and stop as soon as you can act:
 2. `vantage_find` answers the lines that hold every word, as
    `address:line: text`, under a line that names each thing and its
    link. With no `in` it searches the whole hub: records come first, then
-   documents and their pages, and personal workspaces are left out (name
-   one, or `~`, in `in` to look there). When no line holds every word it
+   documents and their pages, then your own personal workspace's; other
+   people's personal workspaces are left out (name one in `in` to look
+   there). Your journal's days are not in it: name `~/journal` in `in`. When no line holds every word it
    answers how many lines in each thing hold some of them, and the call
    that reads more; it never answers loose lines. In a kind, words look
    first among the items the search index finds them in, sixty at a time
