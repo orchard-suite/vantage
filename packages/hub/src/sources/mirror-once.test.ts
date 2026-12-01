@@ -1,9 +1,11 @@
 import { describe, expect, test } from 'bun:test';
-import type { Ticket } from '@vantage/connectors';
+import { jiraMirrorConnector, type Connector, type Ticket } from '@vantage/connectors';
 import { testApp } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 import { finishCopy } from './mirror-once.ts';
 import { JobLog } from '../worker/jobs.ts';
+import { servedConfig } from '../scopes/catalog.ts';
+import { sourceById } from './repo.ts';
 
 const KIND = `title: Old Shop
 kind:
@@ -23,7 +25,7 @@ const ticket = (key: string, over: Partial<Ticket> = {}): Ticket => ({ key, url:
 
 /** A team workspace that copies a closed Jira project once and archives it, through its jira-mirror connector's door. */
 async function seeded(once: 'cut' | 'archive') {
-  const t = await testApp();
+  const t = await testApp({ connectors: [jiraMirrorConnector as Connector] });
   const worker = createWorker(t.ctx);
   const admin = await t.bearer('admin', { admin: true });
   const owner = await t.bearer('owner', { admin: false });
@@ -61,7 +63,7 @@ describe('a closed project is copied once by its mirror (VAN-3078)', () => {
     expect(mirror.body).toMatchObject({ project: 'OLD', live: false, once: 'archive' });
   });
 
-  test('the copy waits while an earlier push is still unwritten, and a push that failed for good leaves the mirror live', async () => {
+  test('the copy waits while an earlier push is still unwritten, and a push that failed for good leaves the mirror live and owing a full read', async () => {
     const s = await seeded('cut');
     const log = new JobLog();
     const after = new Date();
@@ -70,10 +72,38 @@ describe('a closed project is copied once by its mirror (VAN-3078)', () => {
     expect(await finishCopy(s.t.ctx, { sourceId: s.id, after: after.toISOString() }, log)).toBe('waiting');
     await s.t.ctx.db.query("update jobs set state = 'failed' where id = 'j-earlier'");
     expect(await finishCopy(s.t.ctx, { sourceId: s.id, after: after.toISOString() }, log)).toBe('incomplete');
-    expect((await s.t.ctx.db.query<{ live: boolean }>('select live from workspace_mirrors where workspace_id = $1', [s.ws.id]))[0]!.live).toBe(true);
-    await s.t.ctx.db.query("update jobs set state = 'done' where id = 'j-earlier'");
-    expect(await finishCopy(s.t.ctx, { sourceId: s.id, after: after.toISOString() }, log)).toBe('finished');
-    const [w] = await s.t.ctx.db.query<{ disabled_at: Date | null; live: boolean }>('select w.disabled_at, m.live from workspaces w join workspace_mirrors m on m.workspace_id = w.id where w.id = $1', [s.ws.id]);
-    expect(w).toEqual({ disabled_at: null, live: false });
+    expect((await s.t.ctx.db.query<{ live: boolean; read_all: boolean }>('select live, read_all from workspace_mirrors where workspace_id = $1', [s.ws.id]))[0]).toEqual({ live: true, read_all: true });
+  });
+
+  test('a copy whose push failed for good asks its connector to read every ticket, and finishes on the full read once all of it is written', async () => {
+    const s = await seeded('cut');
+    const config = async (): Promise<Record<string, unknown>> => (await servedConfig(s.t.ctx, (await sourceById(s.t.ctx.db, s.id))!)) as Record<string, unknown>;
+    expect(await config()).not.toHaveProperty('readAll');
+    // The first run's push of OLD-1 failed for good; its last push says every ticket is read and no file is owed.
+    const first = '2026-01-01T00:00:00.000Z';
+    await s.t.ctx.db.query("insert into jobs (id, org_id, kind, payload, state, created_at) values ('j-lost', 'default', 'ingest', $1, 'failed', now() - interval '1 minute')", [JSON.stringify({ sourceId: s.id, key: 'k', observed: first })]);
+    await s.push({ observed: first, tickets: [ticket('OLD-2')], complete: true });
+    await s.worker.drain();
+    expect(await config()).toMatchObject({ project: 'OLD', readAll: true });
+    // A run that began before the hub asked reads only what changed: the copy still owes the full read.
+    await s.push({ observed: '2026-01-01T01:00:00.000Z', tickets: [], complete: true });
+    await s.worker.drain();
+    expect((await s.t.json(`/api/v1/workspaces/${s.ws.slug}/mirror`, { headers: s.owner.headers })).body).toMatchObject({ live: true, readAll: true });
+    // The full read sends every ticket again; the push that failed before it no longer holds the copy.
+    const full = '2026-01-01T02:00:00.000Z';
+    await s.push({ observed: full, tickets: [ticket('OLD-1'), ticket('OLD-2')] });
+    await s.push({ observed: full, complete: true, full: true });
+    await s.worker.drain();
+    const [m] = await s.t.ctx.db.query<{ live: boolean; read_all: boolean }>('select live, read_all from workspace_mirrors where workspace_id = $1', [s.ws.id]);
+    expect(m).toEqual({ live: false, read_all: false });
+    expect((await s.t.ctx.db.query<{ key: string }>('select key from items where workspace_id = $1 order by key', [s.ws.id])).map((i) => i.key)).toEqual(['OLD-1', 'OLD-2']);
+  });
+
+  test("a full read finishes nothing while one of its own pushes failed", async () => {
+    const s = await seeded('cut');
+    const full = '2026-01-01T02:00:00.000Z';
+    await s.t.ctx.db.query("insert into jobs (id, org_id, kind, payload, state, created_at) values ('j-own', 'default', 'ingest', $1, 'failed', now() - interval '1 minute')", [JSON.stringify({ sourceId: s.id, key: 'k', observed: full })]);
+    expect(await finishCopy(s.t.ctx, { sourceId: s.id, after: new Date().toISOString(), observed: full, full: true }, new JobLog())).toBe('incomplete');
+    expect((await s.t.ctx.db.query<{ live: boolean; read_all: boolean }>('select live, read_all from workspace_mirrors where workspace_id = $1', [s.ws.id]))[0]).toEqual({ live: true, read_all: true });
   });
 });

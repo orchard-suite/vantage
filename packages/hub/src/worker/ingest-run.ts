@@ -28,6 +28,6 @@ export async function runIngestJob(ctx: AppContext, job: JobRow, jlog: JobLog): 
   const result = await ingestBatch(ctx, { source, batch: pushed.batch, trigger: 'push', startedAt: new Date(pushed.startedAt), jobId: job.id, who: pushed.who, warnings: pushed.warnings });
   await ctx.blob.delete(key);
   jlog.add('info', 'pushed batch ingested', { runId: result.runId, ...result.counts });
-  if (pushed.batch.complete) await copyRead(ctx, source.org_id, source.id, job.created_at);
+  if (pushed.batch.complete) await copyRead(ctx, source.org_id, source.id, job.created_at, pushed.batch);
   return result;
 }

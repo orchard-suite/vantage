@@ -48,6 +48,8 @@ export interface MirrorRow {
   readonly unmapped: Unmapped;
   /** A copy (VAN-3078): what follows once every ticket is read and every file sent: cut over or cut over and archived; null for a mirror that stays live. */
   readonly once: 'cut' | 'archive' | null;
+  /** A copy whose push failed for good: its connector reads every ticket again until a run that did finishes it (VAN-3078). */
+  readonly read_all: boolean;
 }
 
 export const mirrorOfWorkspace = (db: Db, workspaceId: string): Promise<MirrorRow | undefined> => maybe<MirrorRow>(db, 'select * from workspace_mirrors where workspace_id = $1', [workspaceId]);
