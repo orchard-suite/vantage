@@ -38,7 +38,7 @@ export function nestedSpaces(list: readonly FrameWorkspace[]): { readonly w: Fra
   return list.filter((w) => !w.sister || !shown.has(w.sister)).flatMap((w) => [{ w, nested: false }, ...under(w.slug).map((x) => ({ w: x, nested: true }))]);
 }
 
-export type FramePlace = { readonly kind: 'home' } | { readonly kind: 'library' } | { readonly kind: 'shared' } | { readonly kind: 'starred' } | { readonly kind: 'mentions' } | { readonly kind: 'work' } | { readonly kind: 'workspace'; readonly slug: string } | { readonly kind: 'admin' } | { readonly kind: 'account' } | { readonly kind: 'other' };
+export type FramePlace = { readonly kind: 'home' } | { readonly kind: 'library' } | { readonly kind: 'shared' } | { readonly kind: 'starred' } | { readonly kind: 'mentions' } | { readonly kind: 'work' } | { readonly kind: 'runs' } | { readonly kind: 'analytics' } | { readonly kind: 'workspace'; readonly slug: string } | { readonly kind: 'admin' } | { readonly kind: 'account' } | { readonly kind: 'other' };
 
 /** One step of the breadcrumb bar; the last one is the page itself. */
 export interface Crumb {
@@ -196,7 +196,7 @@ function sidebar(o: FrameOptions): string {
   return `<aside class="side" id="side" aria-label="Main">
 <div class="side-top"><a class="brand" href="/">${LOCKUP}</a><button class="btn ghost sm icon side-close" type="button" data-nav="close" aria-label="Close the menu">${ico('close', 15)}</button></div>
 <button class="jump" type="button" data-cmdk aria-haspopup="dialog">${ico('search', 14)}<span>Search or jump to</span><kbd>⌘K</kbd></button>
-<nav class="nav" aria-label="Your places"><a href="/"${cur(o.place.kind === 'home')}>${ico('inbox')}<span class="label">Inbox</span></a><a href="/work"${cur(o.place.kind === 'work')}>${ico('check')}<span class="label">My work</span></a><a href="/?show=mentions"${cur(o.place.kind === 'mentions')}>${ico('at')}<span class="label">Mentions</span></a><a href="/?show=all"${cur(o.place.kind === 'library')}>${ico('grid')}<span class="label">All documents</span></a>${starred}${shared}${o.user.admin ? `<a href="/admin"${cur(o.place.kind === 'admin')}>${ico('layers')}<span class="label">Admin</span></a>` : ''}</nav>
+<nav class="nav" aria-label="Your places"><a href="/"${cur(o.place.kind === 'home')}>${ico('inbox')}<span class="label">Inbox</span></a><a href="/work"${cur(o.place.kind === 'work')}>${ico('check')}<span class="label">My work</span></a><a href="/runs/~"${cur(o.place.kind === 'runs')}>${ico('play')}<span class="label">Runs</span></a><a href="/analytics/~"${cur(o.place.kind === 'analytics')}>${ico('chart')}<span class="label">Analytics</span></a><a href="/?show=mentions"${cur(o.place.kind === 'mentions')}>${ico('at')}<span class="label">Mentions</span></a><a href="/?show=all"${cur(o.place.kind === 'library')}>${ico('grid')}<span class="label">All documents</span></a>${starred}${shared}${o.user.admin ? `<a href="/admin"${cur(o.place.kind === 'admin')}>${ico('layers')}<span class="label">Admin</span></a>` : ''}</nav>
 ${favs.html}${spaces || make ? `<div class="side-sec"><span class="caps">Spaces</span>${spaces ? `<nav class="nav" aria-label="Spaces">${spaces}</nav>` : ''}${make}</div>` : ''}
 <details class="agent-pop"><summary>${ico('code', 15)}<span class="label">Connect an agent</span>${ico('chevron', 14)}</summary>${agentBox(o.agents)}</details>
 ${meMenu(o)}

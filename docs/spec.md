@@ -597,8 +597,9 @@ diagrams, points an embed at a storage account static site or at the hub.
   carries the role, and a token never holds more than its maker, so it
   never reaches past viewer where only the role lets them in.
 - The hub's pages share one shell (VAN-5010): a sidebar with search on
-  Cmd K, the Inbox, My work, Mentions, All documents, Starred, Shared with
-  you, Admin for admins, Favorites, and the spaces, the open one as a
+  Cmd K, the Inbox, My work, Runs and Analytics (each opening at every
+  workspace the reader may open, VAN-3081), Mentions, All documents,
+  Starred, Shared with you, Admin for admins, Favorites, and the spaces, the open one as a
   tree of its parts; a breadcrumb bar; the page in an inset panel. On a phone a
   floating tab bar carries the Inbox, My work, the spaces, Mentions, and
   search. Home is the Inbox: what waits on the person, their agents at

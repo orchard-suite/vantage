@@ -113,4 +113,19 @@ describe('the account page', () => {
     expect(html).toContain('aria-current="page">Account');
     expect((await t.app.request('/account')).status).toBe(401);
   });
+
+  test('the sidebar opens Runs and Analytics at every workspace the reader may open, and marks the one open', async () => {
+    const t = await testApp();
+    const me = await t.bearer('reader');
+    for (const [path, label] of [['/runs/~', 'Runs'], ['/analytics/~', 'Analytics']] as const) {
+      const res = await t.app.request(path, { headers: me.headers });
+      expect(res.status).toBe(200);
+      const html = await res.text();
+      const nav = html.slice(html.indexOf('aria-label="Your places"'));
+      expect(nav).toContain('<a href="/runs/~"');
+      expect(nav).toContain('<a href="/analytics/~"');
+      expect(nav).toMatch(new RegExp(`<a href="${path.replace('~', '~')}" aria-current="page">[^]*?<span class="label">${label}</span>`));
+      expect(nav).not.toMatch(/<a href="\/work" aria-current="page">/);
+    }
+  });
 });
