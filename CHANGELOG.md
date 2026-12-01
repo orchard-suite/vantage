@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.66.0](https://github.com/orchard-suite/vantage/compare/v4.65.0...v4.66.0) (2026-12-01)
+
+### Features
+
+* **vantage:** read runs across workspaces ([defde58](https://github.com/orchard-suite/vantage/commit/defde58e0f55ca5dbc747bb4a6a45ec2c71d6f5c))
+
 ## [4.65.0](https://github.com/orchard-suite/vantage/compare/v4.64.0...v4.65.0) (2026-12-01)
 
 ### Features
