@@ -98,6 +98,7 @@ async function haystack(ctx: AppContext, p: Principal, given: Address, query: st
     case 'status':
     case 'program':
     case 'runs':
+    case 'analytics':
       return { hays: [await thingHay(ctx, p, a)] };
     case 'registry':
       return { hays: await registryHays(ctx, p, a.prefix) };

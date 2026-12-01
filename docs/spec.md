@@ -1429,6 +1429,23 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   listed. The Runs tab draws every zoom with one zoom picker and one Mine
   or Everyone switch, at `/runs/~` and `/runs/estate` beside a
   workspace's tab and `/runs/<scope>`.
+- **Analytics.** One set of counted facts (`work_facts`), each on its day
+  in the estate's time zone with its workspace, scope, person, and agent:
+  runs and the items they worked, items shipped with the time from the
+  cycle's first claim, releases that carried an item, items that came
+  back after shipping, asks and approvals with how long they waited, and
+  run cost. A day is recounted whole from the log: the hub recounts the
+  days of events written since its mark, and today, before a read and
+  before the detectors run; the nightly net recounts the last five weeks.
+  `analytics/<zoom>` answers a week of them for a workspace, a scope with
+  every scope under it, `~` (every workspace the reader belongs to), or
+  `estate` (every workspace, for org admins and org readers), with `#mine` for the
+  reader's own runs and agents, `#week:<day>`, and one breakdown read
+  whole; it names the weeks beside it and the read for each breakdown it
+  cut. Every zoom counts only workspaces the reader may open. The text
+  space, `GET /api/v1/analytics/<zoom>`, a workspace's Analytics tab, and
+  `/analytics/<zoom>` give the same answer. The insight detectors that
+  count the same things read the same rows (VAN-3081).
 - **Many writers.** A rewrite of a record, an item, a page, or a document
   that exists merges from the version its writer read: the version a
   write names, or the one the run last read whole. Only what the writer
@@ -1521,7 +1538,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   severity, and a fingerprint of its facts. Detectors are plugin files in
   `packages/hub/src/insights/detectors/`, each a pure function from the
   facts the hub gathers (owner load against flow, waits on outside
-  tickets, agents' runs, run spend per scope and week, the forecast's
+  tickets, agents' runs, and from the counted facts run spend, items
+  that came back, and waits per scope and week, the forecast's
   milestones, work under way, refused standard editions) with fixture
   tests. They run after events, once per burst, and nightly as a net that
   reports what no event raised. A finding is filed in the insight kind

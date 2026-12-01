@@ -5,18 +5,21 @@ import { ownerLoad } from './owner-load.ts';
 import { ticketHold } from './ticket-hold.ts';
 import { runTrouble, tallyRuns } from './run-trouble.ts';
 import { spendRise } from './spend-rise.ts';
+import { cameBack } from './came-back.ts';
+import { waitRise } from './wait-rise.ts';
 import { milestoneLate } from './milestone-late.ts';
 import { quietItem } from './quiet-item.ts';
 import { standardDeparture } from './standard-departure.ts';
 import { DETECTORS } from './index.ts';
 
-const NONE: Facts = { today: '2026-12-01', owners: [], ticketWaits: [], runs: [], spend: [], milestones: [], underWay: [], departures: [], lostStewards: [] };
+const NONE: Facts = { today: '2026-12-01', owners: [], ticketWaits: [], runs: [], spend: [], cameBack: [], waits: [], milestones: [], underWay: [], departures: [], lostStewards: [] };
 const facts = (x: Partial<Facts>): Facts => ({ ...NONE, ...x });
 
 describe('detectors', () => {
   test('every detector finds nothing in an estate with nothing wrong, and each has its own id', () => {
     for (const d of DETECTORS) expect(d.detect(NONE)).toEqual([]);
-    expect(new Set(DETECTORS.map((d) => d.id)).size).toBe(8);
+    expect(new Set(DETECTORS.map((d) => d.id)).size).toBe(DETECTORS.length);
+    expect(DETECTORS.length).toBe(10);
   });
 
   test('owner-load: an owner with far more open work than their throughput clears', () => {
@@ -86,6 +89,20 @@ describe('detectors', () => {
     expect(found.length).toBe(1);
     expect(found[0]).toMatchObject({ subject: 'payments:USD', severity: 'high', facts: { week: '2026-11-30', rise: '3x', currency: 'USD' } });
     expect(found[0]!.evidence[1]).toEqual({ line: 'SW-4: 30.00 USD this week', address: 'SW-4#history' });
+  });
+
+  test('came-back: an item that left done for an open state in the last two weeks; again only when it comes back again', () => {
+    const found = cameBack.detect(facts({ cameBack: [{ item: 'SW-4', scope: 'payments', times: 1, last: '2026-11-28', agent: 'vantage on laptop-1' }, { item: 'SW-5', scope: null, times: 2, last: '2026-11-29', agent: null }] }));
+    expect(found.map((x) => [x.subject, x.severity, x.facts['times']])).toEqual([['SW-4', 'low', 1], ['SW-5', 'medium', 2]]);
+    expect(found[0]!.evidence[0]!.line).toBe("came back 2026-11-28; its last claim was vantage on laptop-1's");
+  });
+
+  test('wait-rise: asks and approvals wait twice as long at the median as the four weeks before, with enough waits to tell', () => {
+    const w = (now: number, waits: number, before: number) => ({ scope: 'payments', week: '2026-11-30', now, waits, before, waitsBefore: 12 });
+    const H = 3_600_000;
+    const found = waitRise.detect(facts({ waits: [w(5 * H, 4, H), w(1.5 * H, 4, H), w(9 * H, 2, H)] }));
+    expect(found.map((x) => [x.subject, x.severity, x.facts['rise']])).toEqual([['payments:waits', 'high', '5x or more']]);
+    expect(found[0]!.evidence[0]!.address).toBe('analytics/payments#week:2026-11-30');
   });
 
   test("milestone-late: a milestone whose forecast's 85th percentile passes its date", () => {

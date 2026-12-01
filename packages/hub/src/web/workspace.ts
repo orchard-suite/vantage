@@ -27,11 +27,12 @@ import { LIBRARY_SCRIPT, libraryItems, libraryTools, plural, spaceName, when, ty
 import { FORMS } from '../documents/form.ts';
 import { settingsTab, type KindSetup } from './settings-tab.ts';
 import { hrefOn, runsHtml, type RunsView } from './runs-page.ts';
+import { analyticsHref, analyticsHtml, type AnalyticsView } from './analytics-page.ts';
 import { overviewHtml, type SpaceOverview } from './space-overview.ts';
 import type { Crumb, SpaceLink } from './frame.ts';
 import type { IconName } from './icons.ts';
 
-export type WorkspaceTab = 'overview' | 'documents' | 'decisions' | 'work' | 'runs' | 'connectors' | 'publications' | 'members' | 'activity' | 'settings';
+export type WorkspaceTab = 'overview' | 'documents' | 'decisions' | 'work' | 'runs' | 'analytics' | 'connectors' | 'publications' | 'members' | 'activity' | 'settings';
 
 export interface WorkspaceModel {
   readonly nonce: string;
@@ -66,6 +67,8 @@ export interface WorkspaceModel {
   readonly work?: WorkTabModel;
   /** The Runs tab (VAN-3074): the agent runs on the workspace's items in a window, and the one chosen; shown beside Work. */
   readonly runs?: RunsView;
+  /** The Analytics tab (VAN-3081): a week of the counted facts of the workspace's items, beside Runs. */
+  readonly analytics?: AnalyticsView;
   /** The kinds of work the workspace defines, for its Settings tab (VAN-3068). */
   readonly setup?: readonly KindSetup[];
   /** The scope the workspace belongs to, with its profile; absent when it belongs to the whole estate. */
@@ -287,7 +290,7 @@ export function workspaceHtml(m: WorkspaceModel): string {
     ['overview', 'Overview', 'overview', undefined],
     ['documents', 'Documents', 'diagram', mine.length],
     ...(m.decisionCount !== undefined ? [['decisions', 'Records', 'record', m.decisionCount] as [WorkspaceTab, string, IconName, number]] : []),
-    ...(m.workCount !== undefined ? [['work', 'Work', 'road', m.workCount] as [WorkspaceTab, string, IconName, number], ['runs', 'Runs', 'play', undefined] as [WorkspaceTab, string, IconName, undefined]] : []),
+    ...(m.workCount !== undefined ? [['work', 'Work', 'road', m.workCount] as [WorkspaceTab, string, IconName, number], ['runs', 'Runs', 'play', undefined] as [WorkspaceTab, string, IconName, undefined], ['analytics', 'Analytics', 'chart', undefined] as [WorkspaceTab, string, IconName, undefined]] : []),
     ['connectors', 'Connectors', 'link', m.sources?.length],
     ...(m.publications?.length || m.tab === 'publications' ? [['publications', 'Publications', 'export', m.publications?.length] as [WorkspaceTab, string, IconName, number | undefined]] : []),
     ...(ws.granted === 'author' ? [['members', 'Members', 'users', m.members?.length] as [WorkspaceTab, string, IconName, number | undefined]] : []),
@@ -305,7 +308,7 @@ export function workspaceHtml(m: WorkspaceModel): string {
   const scopes = scopesHtml(m);
   const body = m.tab === 'overview' && m.overview
     ? `${overviewHtml(ws, m.overview, landing, newestCards(m, mine, now))}${scopes ? `<section class="sp-about" aria-label="About">${scopes}</section>` : ''}`
-    : `${m.tab === 'decisions' || m.tab === 'work' ? visit + lock : partHead}${m.tab === 'decisions' && m.decisions ? decisionsTab(ws, m.decisions) : m.tab === 'work' && m.work ? workTab(ws, m.work) : m.tab === 'runs' && m.runs ? runsHtml(m.runs, hrefOn(tabUrl(ws, 'runs')), { here: { label: ws.name, base: tabUrl(ws, 'runs') } }) : m.tab === 'connectors' ? connectors(m, now) : m.tab === 'publications' ? publications(m, now) : m.tab === 'members' && ws.granted === 'author' ? members(m) : m.tab === 'activity' ? activity(m, now) : m.tab === 'settings' ? settingsTab(ws, m.setup ?? [], source ? sourceSettings(ws, source, m.user) : '') : documentsTab(m, mine, now)}`;
+    : `${m.tab === 'decisions' || m.tab === 'work' ? visit + lock : partHead}${m.tab === 'decisions' && m.decisions ? decisionsTab(ws, m.decisions) : m.tab === 'work' && m.work ? workTab(ws, m.work) : m.tab === 'runs' && m.runs ? runsHtml(m.runs, hrefOn(tabUrl(ws, 'runs')), { here: { label: ws.name, base: tabUrl(ws, 'runs') } }) : m.tab === 'analytics' && m.analytics ? analyticsHtml(m.analytics, analyticsHref({ zoom: ws.slug, base: tabUrl(ws, 'analytics') })) : m.tab === 'connectors' ? connectors(m, now) : m.tab === 'publications' ? publications(m, now) : m.tab === 'members' && ws.granted === 'author' ? members(m) : m.tab === 'activity' ? activity(m, now) : m.tab === 'settings' ? settingsTab(ws, m.setup ?? [], source ? sourceSettings(ws, source, m.user) : '') : documentsTab(m, mine, now)}`;
   const toast = '<div class="toast toast-float" id="toast" role="status" hidden><span></span></div>';
   const { spaces, shared, starred } = frameWorkspaces(m.workspaces, m.documents, m.user.id);
   return appPage(

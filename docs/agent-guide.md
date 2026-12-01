@@ -2399,6 +2399,39 @@ runs.
   `/runs/<scope>`, `/runs/~`, and `/runs/estate`, with one zoom picker and
   one Mine or Everyone switch.
 
+### Analytics
+
+The hub keeps one set of counted facts, each on the day it happened in
+the estate's time zone, with the workspace, scope, person, and agent it
+counts for: runs and the items they worked, items shipped with the time
+from the first claim of that cycle to shipped, releases that carried an
+item, items that came back after they shipped (a move out of a done
+state), how long asks and approvals waited (an approval is a move its
+lifecycle marks `approval`), and what run records cost. The facts are
+kept counted, not counted again on every read: the hub recounts the days
+new events fall on, and the nightly net the last five weeks. The
+analytics view, the insight detectors, and the dataset tables read the
+same rows, so a chart and an insight never disagree.
+
+- `vantage_read analytics/<zoom>` answers the week under way: totals
+  against the week before, each day, claim to shipped by size (median
+  and 85%), and the first rows by agent, person, scope, and workspace.
+  `<zoom>` is a workspace slug, a scope id (a program, with every scope
+  under it), `~` for every workspace you belong to, or `estate` for every
+  workspace, which is for org admins and org readers.
+- Counts cover only workspaces you may open, at every zoom. A program
+  whose workspaces you cannot all open counts the ones you can.
+- Name the lens after `#`, comma separated: `mine` keeps the facts of
+  your own runs and agents, `week:2026-11-23` names the seven days from
+  that day, and `agents`, `people`, `scopes`, or `workspaces` reads that
+  breakdown whole, up to a hundred rows. The answer names the weeks
+  before and after, the switch between yours and everyone's, and the
+  read for each breakdown it cut.
+- Over HTTP the same answer is `GET /api/v1/analytics/<zoom>?p=mine,week:2026-11-23`,
+  and a person sees it on the Analytics tab of a workspace and at
+  `/analytics/<zoom>`, with one picker for the zoom and one switch for
+  mine or everyone.
+
 ### Delegations and proposals
 
 A program runs on a standing delegation: a scope's steward, or a kind's
@@ -2828,7 +2861,9 @@ views: []
 
 - **Detectors raise them.** Each detector is one file in the hub, run
   after events (once per burst of writes) and again by a nightly net,
-  which reports what it raised that no event did:
+  which reports what it raised that no event did. `spend-rise`,
+  `came-back`, and `wait-rise` read the counted facts the analytics view
+  reads (see Analytics):
   - `owner-load`: an owner holds more than eight open items and more than
     eight weeks of work at the rate they finished items;
   - `ticket-hold`: items have waited more than 14 days on an outside
@@ -2839,6 +2874,11 @@ views: []
   - `spend-rise`: the week under way's run cost on a scope is more than
     half again the mean of the four weeks before, and more than any of
     them;
+  - `came-back`: an item came back after it shipped in the last 14
+    days; raised again only when it comes back once more;
+  - `wait-rise`: asks and approvals on a scope waited, at the median,
+    twice as long in the week under way as over the four weeks before,
+    with at least three waits this week;
   - `milestone-late`: a milestone's forecast passes its date (see
     Forecasts);
   - `quiet-item`: an item under way has had no event for 14 days;

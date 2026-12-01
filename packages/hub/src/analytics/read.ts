@@ -1,0 +1,263 @@
+/**
+ * Analytics, read (VAN-3081): the counted facts summed for one zoom and one
+ * week. A zoom is a workspace or a scope of the tree (a program), `~` for
+ * every workspace the reader belongs to, or `estate` for every workspace,
+ * which is for org admins and org readers. Whatever the zoom, only facts in workspaces the
+ * reader may open count, so a person and an admin read the same view over
+ * what each may see. `mine` keeps the facts the reader's own runs and
+ * agents made. The text space and the Analytics tab draw the same answer.
+ */
+import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
+import { accessibleWorkspaces } from '../authz.ts';
+import { HttpError, badRequest } from '../http.ts';
+import { dayOf } from '../day.ts';
+import { agentLabels } from '../auth/agents.ts';
+import { whereOf } from '../tracking/runs.ts';
+import { weekStart } from '../insights/work-facts.ts';
+import { refreshFacts } from './count.ts';
+
+const DAY_MS = 86_400_000;
+const addDays = (day: string, n: number): string => new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
+
+/** The most rows a breakdown shows in the whole answer; its part reads up to PART_ROWS. */
+export const BREAKDOWN_ROWS = 8;
+export const PART_ROWS = 100;
+/** The breakdowns a part may name. */
+export const BREAKDOWNS = ['agents', 'people', 'scopes', 'workspaces'] as const;
+export type Breakdown = (typeof BREAKDOWNS)[number];
+
+/** What the facts are summed over: its address, its name, and the workspaces it reads. */
+export interface Zoom {
+  readonly id: string;
+  readonly kind: 'workspace' | 'scope' | 'mine' | 'estate';
+  readonly name: string;
+  readonly workspaces: readonly string[];
+  /** For a scope: the facts of items under it. */
+  readonly scope?: string;
+}
+
+/** A zoom by its address: `~`, `estate`, a workspace slug, or a scope id, resolved as runs resolve it; always inside what the reader may open. */
+export async function zoomOf(ctx: AppContext, p: Principal, id: string): Promise<Zoom> {
+  const where = await whereOf(ctx, p, id).catch((err: unknown) => {
+    if (!(err instanceof HttpError)) throw err;
+    if (err.status === 403) throw new HttpError(403, 'analytics/estate is for org admins and org readers; analytics/~ reads every workspace you belong to');
+    throw err.status === 404 ? new HttpError(404, `${id} is neither a scope nor a workspace you can read; analytics/<scope> takes a scope id, a workspace slug, ~, or estate`) : err;
+  });
+  if (where.kind === 'workspace') return { id, kind: 'workspace', name: where.name, workspaces: [where.id] };
+  if (where.kind === 'mine') return { id, kind: 'mine', name: where.name, workspaces: where.workspaceIds };
+  const open = (await accessibleWorkspaces(ctx.db, p)).map((w) => w.id);
+  if (where.kind === 'estate') return { id, kind: 'estate', name: where.name, workspaces: open };
+  return { id, kind: 'scope', name: where.name, workspaces: open, scope: where.id };
+}
+
+/** The seven days read, from their first, and whether only the reader's own facts count. */
+export interface Lens {
+  readonly week: string;
+  readonly mine: boolean;
+  /** A breakdown read whole, in place of the whole answer. */
+  readonly part?: Breakdown;
+}
+
+/** The part of an address: `mine`, `week:YYYY-MM-DD`, and one breakdown, comma separated; the week under way and everyone's when it names none. */
+export function lensOf(part: string | undefined, now = new Date()): Lens {
+  let week = weekStart(dayOf(now));
+  let mine = false;
+  let only: Breakdown | undefined;
+  for (const bit of (part ?? '').split(',').map((x) => x.trim()).filter(Boolean)) {
+    const m = /^week:(\d{4}-\d{2}-\d{2})$/.exec(bit);
+    if (m && !Number.isNaN(Date.parse(`${m[1]}T00:00:00Z`))) week = m[1]!;
+    else if (bit === 'mine') mine = true;
+    else if ((BREAKDOWNS as readonly string[]).includes(bit)) only = bit as Breakdown;
+    else throw badRequest(`${bit} is not a part of analytics; name mine, week:YYYY-MM-DD, or one of ${BREAKDOWNS.join(', ')}, comma separated`);
+  }
+  return { week, mine, ...(only ? { part: only } : {}) };
+}
+
+/** The lens as a part again, for the calls an answer names. */
+export const lensPart = (l: Lens, over: { readonly week?: string; readonly mine?: boolean; readonly part?: Breakdown | null } = {}): string => {
+  const mine = over.mine ?? l.mine;
+  const part = over.part === null ? undefined : (over.part ?? l.part);
+  return [...(mine ? ['mine'] : []), `week:${over.week ?? l.week}`, ...(part ? [part] : [])].join(',');
+};
+
+/** Counts over a set of facts. Times are milliseconds. */
+export interface Counts {
+  readonly runs: number;
+  readonly worked: number;
+  readonly shipped: number;
+  /** Claim to shipped, of the items shipped with a claim. */
+  readonly ship50: number | null;
+  readonly ship85: number | null;
+  readonly releases: number;
+  readonly cameBack: number;
+  readonly asks: number;
+  readonly approvals: number;
+  /** The median wait of asks and approvals answered. */
+  readonly wait50: number | null;
+  /** How long asks and approvals waited, all told. */
+  readonly waited: number;
+}
+
+/** One row of a breakdown: who or where, and its counts. */
+export interface Row extends Counts {
+  readonly id: string | null;
+  readonly name: string;
+  /** For an agent: its machine. */
+  readonly machine?: string;
+}
+
+export interface AnalyticsAnswer {
+  readonly zoom: Zoom;
+  readonly lens: Lens;
+  readonly days: readonly string[];
+  readonly totals: Counts;
+  /** The seven days before, for the change. */
+  readonly before: Counts;
+  readonly spend: readonly { readonly currency: string; readonly amount: number }[];
+  readonly byDay: readonly (Counts & { readonly day: string })[];
+  /** Items shipped each day in each workspace. */
+  readonly shippedByDay: readonly { readonly day: string; readonly workspace: string; readonly n: number }[];
+  readonly bySize: readonly { readonly size: string; readonly n: number; readonly p50: number | null; readonly p85: number | null }[];
+  readonly agents: readonly Row[];
+  readonly people: readonly Row[];
+  readonly scopes: readonly Row[];
+  readonly workspaces: readonly Row[];
+  /** How many rows each breakdown has in all. */
+  readonly sizes: Readonly<Record<Breakdown, number>>;
+}
+
+interface AggRow {
+  readonly g: number;
+  readonly day: string | null;
+  readonly agent_id: string | null;
+  readonly user_id: string | null;
+  readonly scope: string | null;
+  readonly workspace_id: string | null;
+  readonly size: string | null;
+  readonly runs: string;
+  readonly worked: string;
+  readonly shipped: string;
+  readonly ship50: number | null;
+  readonly ship85: number | null;
+  readonly releases: string;
+  readonly came_back: string;
+  readonly asks: string;
+  readonly approvals: string;
+  readonly wait50: number | null;
+  readonly waited: number | null;
+}
+
+const AGG = `count(distinct ref) filter (where fact = 'run') as runs,
+  count(distinct ref) filter (where fact = 'worked') as worked,
+  count(*) filter (where fact = 'shipped') as shipped,
+  percentile_cont(0.5) within group (order by value) filter (where fact = 'shipped') as ship50,
+  percentile_cont(0.85) within group (order by value) filter (where fact = 'shipped') as ship85,
+  count(distinct ref) filter (where fact = 'release') as releases,
+  count(*) filter (where fact = 'came-back') as came_back,
+  count(*) filter (where fact = 'ask') as asks,
+  count(*) filter (where fact = 'approval') as approvals,
+  percentile_cont(0.5) within group (order by value) filter (where fact in ('ask', 'approval')) as wait50,
+  sum(value) filter (where fact in ('ask', 'approval')) as waited`;
+
+const counts = (r: AggRow | undefined): Counts => ({
+  runs: Number(r?.runs ?? 0),
+  worked: Number(r?.worked ?? 0),
+  shipped: Number(r?.shipped ?? 0),
+  ship50: r?.ship50 ?? null,
+  ship85: r?.ship85 ?? null,
+  releases: Number(r?.releases ?? 0),
+  cameBack: Number(r?.came_back ?? 0),
+  asks: Number(r?.asks ?? 0),
+  approvals: Number(r?.approvals ?? 0),
+  wait50: r?.wait50 ?? null,
+  waited: Number(r?.waited ?? 0),
+});
+
+/** The condition every read of a zoom puts on `work_facts f`, from parameter `next`. */
+export function factsWhere(p: Pick<Principal, 'orgId' | 'userId'>, z: Zoom, l: Pick<Lens, 'mine'>, next: number): { sql: string; params: unknown[] } {
+  const params: unknown[] = [p.orgId, [...z.workspaces]];
+  let sql = `f.org_id = $${next} and f.workspace_id = any($${next + 1}::text[])`;
+  if (z.scope) {
+    params.push(z.scope);
+    const n = next + params.length - 1;
+    sql += ` and f.scope in (with recursive under(id) as (select id from scopes where org_id = $${next} and id = $${n} union select s.id from scopes s join under u on s.parent = u.id where s.org_id = $${next}) select id from under)`;
+  }
+  if (l.mine) {
+    params.push(p.userId);
+    sql += ` and f.user_id = $${next + params.length - 1}`;
+  }
+  return { sql, params };
+}
+
+// The groupings one read takes, by the bits grouping() gives: a 1 marks a column left out.
+const G_TOTAL = 0b111111;
+const G_DAY = 0b011111;
+const G_AGENT = 0b101111;
+const G_USER = 0b110111;
+const G_SCOPE = 0b111011;
+const G_WORKSPACE = 0b111101;
+const G_SIZE = 0b111110;
+const G_DAY_WORKSPACE = 0b011101;
+
+/** The facts of a zoom in a week, summed every way the view draws them. Brings the facts up to the log first. */
+export async function analyticsOf(ctx: AppContext, p: Principal, z: Zoom, l: Lens): Promise<AnalyticsAnswer> {
+  await refreshFacts(ctx.db, p.orgId);
+  const days = Array.from({ length: 7 }, (_, i) => addDays(l.week, i));
+  const w = factsWhere(p, z, l, 3);
+  const rows = await ctx.dbRead.query<AggRow>(
+    `select grouping(to_char(f.day, 'YYYY-MM-DD'), f.agent_id, f.user_id, f.scope, f.workspace_id, f.size) as g, to_char(f.day, 'YYYY-MM-DD') as day, f.agent_id, f.user_id, f.scope, f.workspace_id, f.size, ${AGG}
+       from work_facts f where f.day >= $1::date and f.day < $2::date and ${w.sql}
+      group by grouping sets ((), (to_char(f.day, 'YYYY-MM-DD')), (f.agent_id), (f.user_id), (f.scope), (f.workspace_id), (f.size), (to_char(f.day, 'YYYY-MM-DD'), f.workspace_id))`,
+    [l.week, addDays(l.week, 7), ...w.params],
+  );
+  const before = await ctx.dbRead.query<AggRow>(`select 0 as g, ${AGG} from work_facts f where f.day >= $1::date and f.day < $2::date and ${w.sql}`, [addDays(l.week, -7), l.week, ...w.params]);
+  const spend = await ctx.dbRead.query<{ unit: string; amount: number }>(`select f.unit, sum(f.value) as amount from work_facts f where f.fact = 'spend' and f.day >= $1::date and f.day < $2::date and ${w.sql} group by f.unit order by 2 desc`, [l.week, addDays(l.week, 7), ...w.params]);
+  const of = (g: number): AggRow[] => rows.filter((r) => Number(r.g) === g);
+  const names = await namesOf(ctx, p.orgId, rows);
+  const rank = (a: Row, b: Row): number => b.runs + b.shipped - (a.runs + a.shipped) || a.name.localeCompare(b.name);
+  const rowsOf = (g: number, key: 'agent_id' | 'user_id' | 'scope' | 'workspace_id', name: (id: string | null) => { name: string; machine?: string }): Row[] =>
+    of(g).map((r) => ({ id: r[key], ...name(r[key]), ...counts(r) })).sort(rank);
+  const agents = rowsOf(G_AGENT, 'agent_id', (id) => (id ? (names.agents.get(id) ?? { name: 'an agent' }) : { name: 'no agent' }));
+  const people = rowsOf(G_USER, 'user_id', (id) => ({ name: id ? (names.people.get(id) ?? 'a person') : 'nobody' }));
+  const scopes = rowsOf(G_SCOPE, 'scope', (id) => ({ name: id ? (names.scopes.get(id) ?? id) : 'no scope' }));
+  const workspaces = rowsOf(G_WORKSPACE, 'workspace_id', (id) => ({ name: id ? (names.workspaces.get(id) ?? 'a workspace') : 'none' }));
+  const byDay = days.map((day) => ({ day, ...counts(of(G_DAY).find((r) => r.day === day)) }));
+  const cut = (list: Row[], b: Breakdown): Row[] => list.slice(0, l.part === b ? PART_ROWS : BREAKDOWN_ROWS);
+  return {
+    zoom: z,
+    lens: l,
+    days,
+    totals: counts(of(G_TOTAL)[0]),
+    before: counts(before[0]),
+    spend: spend.map((s) => ({ currency: s.unit, amount: Number(s.amount) })),
+    byDay,
+    shippedByDay: of(G_DAY_WORKSPACE).filter((r) => Number(r.shipped) > 0).map((r) => ({ day: r.day!, workspace: names.workspaces.get(r.workspace_id ?? '') ?? 'a workspace', n: Number(r.shipped) })),
+    bySize: of(G_SIZE).filter((r) => Number(r.shipped) > 0).map((r) => ({ size: r.size ?? 'none', n: Number(r.shipped), p50: r.ship50, p85: r.ship85 })).sort((a, b) => (a.p50 ?? 0) - (b.p50 ?? 0)),
+    agents: cut(agents, 'agents'),
+    people: cut(people, 'people'),
+    scopes: cut(scopes, 'scopes'),
+    workspaces: cut(workspaces, 'workspaces'),
+    sizes: { agents: agents.length, people: people.length, scopes: scopes.length, workspaces: workspaces.length },
+  };
+}
+
+/** The names behind the ids a read groups by. */
+async function namesOf(ctx: AppContext, orgId: string, rows: readonly AggRow[]): Promise<{ agents: Map<string, { name: string; machine?: string }>; people: Map<string, string>; scopes: Map<string, string>; workspaces: Map<string, string> }> {
+  const ids = (k: 'agent_id' | 'user_id' | 'scope' | 'workspace_id'): string[] => [...new Set(rows.flatMap((r) => (r[k] ? [r[k]!] : [])))];
+  const a = ids('agent_id');
+  const found = a.length ? await ctx.dbRead.query<{ id: string; name: string; host: string | null }>('select id, name, host from agents where id = any($1::text[])', [a]) : [];
+  const labels = await agentLabels(ctx.dbRead, a);
+  const u = ids('user_id');
+  const people = u.length ? await ctx.dbRead.query<{ id: string; label: string }>('select id, coalesce(email, display_name, subject) as label from users where id = any($1::text[])', [u]) : [];
+  const s = ids('scope');
+  const scopes = s.length ? await ctx.dbRead.query<{ id: string; name: string }>('select id, name from scopes where org_id = $1 and id = any($2::text[])', [orgId, s]) : [];
+  const ws = ids('workspace_id');
+  const spaces = ws.length ? await ctx.dbRead.query<{ id: string; name: string }>('select id, name from workspaces where id = any($1::text[])', [ws]) : [];
+  return {
+    agents: new Map(found.map((r) => [r.id, { name: r.name || labels.get(r.id) || 'an agent', ...(r.host ? { machine: r.host } : {}) }])),
+    people: new Map(people.map((r) => [r.id, r.label])),
+    scopes: new Map(scopes.map((r) => [r.id, r.name])),
+    workspaces: new Map(spaces.map((r) => [r.id, r.name])),
+  };
+}
