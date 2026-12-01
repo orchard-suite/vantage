@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.87.6](https://github.com/orchard-suite/vantage/compare/v4.87.5...v4.87.6) (2026-12-01)
+
+### Bug Fixes
+
+* **vantage:** let a copy ask for a full read ([5eb896a](https://github.com/orchard-suite/vantage/commit/5eb896af5ce4ba7b49c78bdc3da37e124681eefc))
+* **vantage:** finish a copy after a failed push ([4af844d](https://github.com/orchard-suite/vantage/commit/4af844d4337597de5b82282949051802e728ff9d))
+
 ## [4.87.5](https://github.com/orchard-suite/vantage/compare/v4.87.4...v4.87.5) (2026-12-01)
 
 ### Bug Fixes
