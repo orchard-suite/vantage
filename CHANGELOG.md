@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.79.0](https://github.com/orchard-suite/vantage/compare/v4.78.0...v4.79.0) (2026-12-01)
+
+### Features
+
+* **vantage:** keep a journal of one page a day ([d4ea856](https://github.com/orchard-suite/vantage/commit/d4ea8567a400190104a0545ec4c5ab5cc7934743))
+* **vantage:** fit every hub tool to the strictest client ([382f15d](https://github.com/orchard-suite/vantage/commit/382f15d4220261f56020cf9845dc11c83aa53f32))
+
 ## [4.78.0](https://github.com/orchard-suite/vantage/compare/v4.77.0...v4.78.0) (2026-12-01)
 
 ### Features
