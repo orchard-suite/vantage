@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.87.0](https://github.com/orchard-suite/vantage/compare/v4.86.0...v4.87.0) (2026-12-01)
+
+### Features
+
+* **vantage:** steer the queue across programs ([bda6b06](https://github.com/orchard-suite/vantage/commit/bda6b064b88c048658575dd8da363d27ff1000f1))
+
 ## [4.86.0](https://github.com/orchard-suite/vantage/compare/v4.85.0...v4.86.0) (2026-12-01)
 
 ### Features
