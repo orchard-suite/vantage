@@ -46,7 +46,7 @@ categories, before you write to it.
 
 A decision is written once, in the registry of the narrowest scope it is
 true for, and it stays there unless it needs a higher scope's authority:
-then it is promoted (step 6), never copied. When a program's decision
+then it is promoted (step 7), never copied. When a program's decision
 must bind every program, write it in the organization registry and relate
 the two records.
 
@@ -119,8 +119,16 @@ a record each.
   (a stricter line of its own), or `departs`, with the edition you read
   (`checkout@4`). A record that departs stays `proposed` until the line's
   steward grants an exception. Two lines that cannot both hold are a
-  conflict: write it to `conflicts` (`guide#standards`). A record that
-  changes part of another names it in `amends:`.
+  conflict: write it to `conflicts` (`guide#standards`).
+- **What it changes**: a record that changes what another says names it,
+  in `amends:` (it changes part of it), as a supersede (it replaces it),
+  or in `related:`. Where the registry keeps a spine, the hub hands you
+  the accepted records on the record's seams that it does not name, and
+  refuses the write until you name those it changes. Read each one's
+  Decision. Name the ones it changes, and add `changes: none` to the
+  header to say it changes none of the rest. A clash you cannot settle
+  by naming goes to `conflicts` (step 6, below). A record that replaces a name
+  says so in `retires:` (`guide#decision-records-in-a-hub`).
 - **Cite it where it applies.** Add the record to the `decisions:` list of
   each box it is about, and cite it in the pages that explain those parts
   (`[[decision:SHOP-2001]]`). The hub indexes these citations: they are
@@ -154,7 +162,54 @@ the same pass as the record, before anyone writes code for it.
    it, claim the work item and move it to doing before the first change,
    as `vantage-work` says. Work that waits stays open.
 
-## 6. Refactor
+## 6. Find and file conflicts
+
+Records that say things that cannot both hold are a conflict
+(`guide#conflicts-between-records`). You find them two ways: when a write
+hands you the records on its seams, and when you sweep a registry. The
+hub judges nothing; you do, and a person settles.
+
+**Sweep a registry** when your person asks, or when a program agent's
+routine says to:
+
+1. `vantage_outline <PREFIX>#seams`: the seams with their records, the
+   records on no seam, the open conflicts, and the pairs ruled not a
+   conflict. Never file one of those pairs again.
+2. Read each seam whole: `vantage_read <PREFIX>#seam-<n>`. Then each
+   category of records on no seam: `<PREFIX>#seam-off-<digit>`.
+3. Keep a short note of what each record decides, by subject. Compare
+   each record with the others on its seam, and with what earlier seams
+   said on the same subject: what leaves the hub, who may approve, what a
+   label means, what a name is now. A clash is two passages that cannot
+   both be true today. A newer record that changed an older one without
+   naming it is a clash too.
+4. Check each candidate against the code before you file it: what does
+   the code do now, and what cites each record (`vantage_outline <ref>`).
+   Drop one the code and the records' own words settle.
+5. A stale citation or a retired name is not yours to file: the hub's
+   `stale-reference` insight carries its fix.
+
+**File each clash** with a `vantage_write` to `conflicts`, in the text
+form of `guide#conflicts-between-records`:
+
+- `passages`: the exact words of each record, as `vantage_read` shows
+  them.
+- `pick`: the way you would settle it. `amend` keeps the record the code
+  and the newer decision follow and swaps the other's passage (`old`, its
+  exact words; `new`, what it should say, naming the kept record).
+  `blend` names a proposed record you wrote with
+  `vantage_decision_supersede` that says both. `none` when they only
+  seem to clash.
+- `confidence`: `sure`, `leaning`, or `split`. Say `split` when the code
+  and the records point different ways.
+- `## Against`: the best case for another way, never empty.
+
+**Never settle one.** Settling is a ruling: only a person who rules every
+record accepts the pick, rules it not a conflict, or declines it, on the
+conflict's page. When they decline, read their note and patch a better
+pick. Tell your person what you filed, each conflict as its link.
+
+## 7. Refactor
 
 Renumber a record, move it to another category, or move it to another
 registry, when a registry is cleaned up or reorganized, or when a
@@ -180,7 +235,7 @@ never handed out again.
    owner the new citation. The old one keeps working until they change it.
    Repoint links outside the hub (repositories, docs) the same way.
 
-## 7. Migrate a repository
+## 8. Migrate a repository
 
 Move a repository's in-repo records into its program's registry, in one
 commit.

@@ -16,6 +16,7 @@ import { standingActs } from '../tracking/standing-text.ts';
 import { programPartText } from '../program/thing.ts';
 import { analyticsThing } from '../analytics/text.ts';
 import { runsThing } from '../tracking/runs-text.ts';
+import { isSeamPart, seamText } from '../conflicts/sweep.ts';
 import { leaseLine, leasesOn, rememberRead, renewLeases, thingAt } from '../leases/lease.ts';
 
 const LEASABLE = new Set<Address['kind']>(['document', 'page', 'record', 'item']);
@@ -56,7 +57,7 @@ export async function read(ctx: AppContext, p: Principal, addresses: readonly st
       const a = await placeAddress(ctx, p, parseAddress(raw));
       placed = a;
       const part = partOf(a);
-      const special = a.kind === 'item' && part !== undefined ? await itemPart(ctx, p, a.key, part) : a.kind === 'delegation' && part === 'acts' ? (await standingActs(ctx, p, a.number)).join('\n') : a.kind === 'program' && part !== undefined ? await programPartText(ctx, p, a.scope, part) : a.kind === 'runs' ? await runsThing(ctx, p, a.id, part) : a.kind === 'analytics' ? await analyticsThing(ctx, p, a.id, part) : undefined;
+      const special = a.kind === 'item' && part !== undefined ? await itemPart(ctx, p, a.key, part) : a.kind === 'delegation' && part === 'acts' ? (await standingActs(ctx, p, a.number)).join('\n') : a.kind === 'program' && part !== undefined ? await programPartText(ctx, p, a.scope, part) : a.kind === 'runs' ? await runsThing(ctx, p, a.id, part) : a.kind === 'analytics' ? await analyticsThing(ctx, p, a.id, part) : a.kind === 'registry' && part !== undefined && isSeamPart(part) ? await seamText(ctx, p, a.prefix, part) : undefined;
       if (special !== undefined) {
         const body = special.length > room ? `${special.slice(0, room)}\n--- stopped at the size limit ---` : special;
         out.push(`=== ${raw} ===\n${body}`);

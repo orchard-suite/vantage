@@ -20,7 +20,8 @@ answers.
    your person.
 2. **Never, under any policy:** approve, accept or decline a proposal
    (your own or anyone's), publish a status edition, grant an exception,
-   accept a decision, or make a move that says `people: true`. Those are
+   accept a decision, settle a conflict, or make a move that says
+   `people: true`. Those are
    the owner's. Bring them to the owner instead.
 
 ## The loop
@@ -81,6 +82,15 @@ a clock (`guide#events-on-the-broker`).
   forecast into a date, even in a proposal, and leave moving a
   milestone's date to its owner. Never retry a refused change another
   way.
+- **Sweep the program's registry for clashing records** when its routine
+  or its owner asks (`guide#conflicts-between-records`). Follow the
+  `decide` skill's step 6: read `<PREFIX>#seams`, then each seam and each
+  category on no seam, check each clash against the code, and file it at
+  `conflicts` with your pick, how sure you are, and the case against.
+  Never file a pair ruled not a conflict. When an owner declines a pick,
+  patch a better one. A stale citation is an insight with its fix: work
+  it like any insight. Settling is the owner's ruling: tell them what
+  waits, each conflict as its link.
 - **Raise and review risks** (`#risks`, act `risk`). Raise one where a
   wait, a slip, or an insight threatens a milestone, linked `threatens`
   it, with likelihood, impact, a trigger date, and the mitigation in its

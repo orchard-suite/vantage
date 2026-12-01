@@ -27,6 +27,9 @@ import { standardSetting } from '../standards/setting.ts';
 import { checkStanding, inheritInputs, resolveInherits, bindingOf } from '../standards/inherit.ts';
 import { dayOf } from '../day.ts';
 import { mustRule, type RulingAct } from './authority.ts';
+import { checkSeams } from '../conflicts/seams.ts';
+import { queueDetectors } from '../insights/queue.ts';
+import { recordFields } from './citations.ts';
 import {
   DecisionCreateSchema,
   DecisionPatchSchema,
@@ -142,6 +145,10 @@ async function checkPosition(ctx: AppContext, p: Principal, position: Position |
   if (strangers.length) throw badRequest(`position.binds ${strangers.join(', ')} not on the estate's list: ${s.binds.join(', ')} (standard#binds)`);
 }
 
+/** A record's prose, whose citations find the seams it touches. */
+const proseOf = (r: { title: string; context: string; decision: string; consequences: string; alternatives: readonly { option: string; rejected: string }[] }): string =>
+  recordFields({ ...r, alternatives: [...r.alternatives] }).map(([, text]) => text).join('\n');
+
 interface Prepared {
   /** What the history adds when an admin wrote it ruled for its rulers. */
   readonly note: string;
@@ -158,6 +165,10 @@ async function prepare(ctx: AppContext, p: Principal, registry: RegistryRow, wor
   await checkStanding(ctx.db, p.orgId, { ref: `the new ${registry.prefix} record`, status: v.status, scope, inherits });
   const owner = v.owner ? ownerName(v.owner) : await scopeOwner(ctx.db, p.orgId, await workspaceScope(ctx.db, registry.workspace_id));
   const note = await gateNew(ctx.db, p, registry, { status: v.status, owner, deciders: v.deciders, position: v.position ?? null, named: v.owner !== undefined });
+  const related = await relatedIds(ctx.db, p.orgId, registry, v.related);
+  const amends = await relatedIds(ctx.db, p.orgId, registry, v.amends, 'amends');
+  // A new record names each record on its seams of the spine that it changes, or says it changes none (VAN-3072).
+  await checkSeams(ctx, p.orgId, registry.workspace_id, { ref: `the new ${registry.prefix} record`, names: [...related, ...amends, ...(supersedes ? [supersedes] : [])], prose: proseOf(v) }, v.changes);
   return {
     note,
     row: {
@@ -176,11 +187,12 @@ async function prepare(ctx: AppContext, p: Principal, registry: RegistryRow, wor
       decision: v.decision,
       consequences: v.consequences,
       alternatives: v.alternatives,
-      related: await relatedIds(ctx.db, p.orgId, registry, v.related),
+      related,
       position: v.position ?? null,
       supersedes_id: supersedes,
-      amends: await relatedIds(ctx.db, p.orgId, registry, v.amends, 'amends'),
+      amends,
       inherits,
+      retires: v.retires,
       created_by: p.userId,
     },
     links: await resolveGoverns(ctx, p, workspace, v.governs),
@@ -205,6 +217,8 @@ export async function createDecision(ctx: AppContext, p: Principal, prefix: stri
     return id;
   });
   ctx.log.info('decision.created', { registry: registry.prefix, id });
+  // A record write can leave or end a stale reference (VAN-3072).
+  await queueDetectors(ctx, p.orgId);
   return (await present(ctx, p, [(await placedById(ctx.db, p.orgId, id))!]))[0]!;
 }
 
@@ -247,8 +261,13 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
     superseded_by_id: link && old ? link.next.id : row.superseded_by_id,
     amends: v.amends ? await relatedIds(ctx.db, p.orgId, registry, v.amends, 'amends') : row.amends,
     inherits,
+    retires: v.retires ?? row.retires,
   };
   const links = v.governs ? await resolveGoverns(ctx, p, workspace, v.governs) : undefined;
+  // A change to what a record decides names the records on its seams it changes, or says it changes none (VAN-3072).
+  if (!v.minor && (fields.decision !== row.decision || fields.context !== row.context)) {
+    await checkSeams(ctx, p.orgId, row.workspace_id, { id: row.id, ref: refOf(row), names: [...fields.related, ...fields.amends, ...(fields.supersedes_id ? [fields.supersedes_id] : [])], prose: proseOf(fields) }, v.changes);
+  }
   await ctx.db.transaction(async (tx) => {
     await updateDecisionRow(tx, row.id, fields);
     if (links) await setLinks(tx, p.orgId, row.id, links);
@@ -265,6 +284,7 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
     const byAdmin = p.admin && fields.owner !== row.owner ? ` (owner set to ${fields.owner ?? 'none'} by an admin)` : '';
     await remember(ctx, tx, p, row.id, `${v.message ?? (link ? (old ? `superseded by ${refOf(link.next)}` : `supersedes ${refOf(link.old)}`) : v.minor ? 'fixed wording' : 'refined')}${byAdmin}${ruledNote}`, 'decision.update');
   });
+  await queueDetectors(ctx, p.orgId);
   return (await present(ctx, p, [(await placedById(ctx.db, p.orgId, row.id))!]))[0]!;
 }
 
@@ -326,7 +346,8 @@ async function successionOf(db: Db, orgId: string, row: PlacedRow, v: z.output<t
   if (other.id === row.id) throw badRequest(`${refOf(row)} cannot supersede itself`);
   const [old, next] = v.supersededBy !== undefined ? [row, other] : [other, row];
   if (old.superseded_by_id && old.superseded_by_id !== next.id) throw badRequest(`${refOf(old)} is already superseded by ${refOf((await placedById(db, orgId, old.superseded_by_id))!)}; it keeps that successor`);
-  if (next.supersedes_id && next.supersedes_id !== old.id) throw badRequest(`${refOf(next)} already supersedes ${refOf((await placedById(db, orgId, next.supersedes_id))!)}; it keeps that link`);
+  // A successor may replace several records, as a blended record settling a conflict does (VAN-3072): its own supersedes names the first, and each other one names it as superseded_by.
+  if (next.supersedes_id && next.supersedes_id !== old.id && old.id !== row.id) throw badRequest(`${refOf(next)} already supersedes ${refOf((await placedById(db, orgId, next.supersedes_id))!)}; it keeps that link`);
   if (old.status !== 'superseded' && !(old.id === row.id && v.status === 'superseded')) {
     throw badRequest(old.id === row.id ? `${refOf(old)} is ${old.status}; mark it superseded in the same write: status: superseded with superseded_by: ${refOf(next)}` : `${refOf(old)} is ${old.status}, not superseded; mark it on its own record: status: superseded with superseded_by: ${refOf(next)}`);
   }
@@ -353,6 +374,7 @@ export async function supersedeDecision(ctx: AppContext, p: Principal, ref: stri
     if (prepared.row.status === 'accepted') await supersedeOld(ctx, tx, p, old, id, prepared.row.updated_on);
     return id;
   });
+  await queueDetectors(ctx, p.orgId);
   const [a, b] = await present(ctx, p, [(await placedById(ctx.db, p.orgId, old.id))!, (await placedById(ctx.db, p.orgId, id))!]);
   return { old: a!, new: b! };
 }
@@ -391,6 +413,7 @@ export function fieldsOf(row: PlacedRow): DecisionFields {
     superseded_by_id: row.superseded_by_id,
     amends: row.amends,
     inherits: row.inherits,
+    retires: row.retires,
   };
 }
 

@@ -201,6 +201,114 @@ names the link changes it.
   writes nothing.
 - `vantage_registries` lists, creates, and renames registries and changes
   their category scheme.
+- A record that replaces a name says so in `retires:`, one entry per
+  name: `{ name: "people: true", use: "who: [people]" }`. The hub then
+  finds the name, word for word, in older accepted records that still
+  use it and do not name the retiring record.
+
+### Conflicts between records
+
+Two records that say things that cannot both hold are a conflict
+(VAN-3072). The hub keeps them, compares them, and settles them; it reads
+no meaning. Agents judge.
+
+**Name what a record changes.** A registry's spine is the document
+`spine` in its workspace. Its pages name the building blocks and seams:
+each bullet that starts with a bold name (`- **Agents first.** ...`) and
+each table row is a seam, and the records it cites sit on it. A new
+record, or a change to what a record decides, touches the seams that cite
+it or any record it cites. Each accepted record on those seams that the
+write does not name in `amends`, `supersedes`, or `related` is handed
+back, and the write is refused until it names those it changes. Add
+`changes: none` to the header to say it changes none of the rest; it is
+read for that write and never kept. A wording fix (`minor: true`) is not
+checked. A clash you cannot settle by naming is a conflict.
+
+**Stale references come on their own.** On every record write the hub's
+`stale-reference` detector files an insight for each accepted record
+that cites a superseded record, names a declined or deprecated record in
+`related`, or still uses a name a later record retired. Its body ends with
+`## Fix`: the one `vantage_patch` edit that ends it. Send that edit to
+accept it; the insight ends by itself once the record no longer says it.
+
+**Sweep a registry seam by seam.** `vantage_outline <PREFIX>#seams` lists
+the seams with their records, the records on no seam by category, the
+open conflicts, and the pairs ruled not a conflict, which are never
+raised again. `vantage_read <PREFIX>#seam-<n>` hands one seam's records
+with what each decides; `<PREFIX>#seam-off-<digit>` hands one category of
+the records on no seam. Read every seam, compare what its records decide
+with each other and with what earlier seams said on the same subject,
+then check each clash against the code before you file it.
+
+**File one** with a `vantage_write` to `conflicts`:
+
+```markdown
+---
+records: [PAY-3001, PAY-3007]
+passages:
+  - record: PAY-3001
+    quote: Every refund goes through the ledger.
+  - record: PAY-3007
+    quote: Small refunds are paid straight from the till.
+pick:
+  way: amend
+  keep: PAY-3007
+  amend: PAY-3001
+  old: Every refund goes through the ledger.
+  new: Every refund over the till limit goes through the ledger (PAY-3007).
+  confidence: leaning
+---
+
+## Why
+
+Why the passages cannot both hold.
+
+## Evidence
+
+What the code does today, and what cites each record.
+
+## Pick
+
+Why this way settles it.
+
+## Against
+
+The best case for another way.
+```
+
+- `records` names two or more records. Each `quote` is words its record
+  says, as `vantage_read` shows them; the hub refuses a quote it cannot
+  find.
+- `pick.way` is one of three. `amend` keeps one record and swaps a
+  passage of another: `old` is its exact words, once, in its Context,
+  Decision, or Consequences, and `new` what it says instead. `blend` names
+  in `by` a proposed record that supersedes one side (write it with
+  `vantage_decision_supersede`); accepting it supersedes every side.
+  `none` says they do not clash.
+- `confidence` is `sure`, `leaning`, or `split`. `## Against` is never
+  empty: give the best case for another way.
+- A pair already open, or ruled not a conflict, is refused.
+
+**Read and settle.** `vantage_outline conflicts` lists them, open first;
+`vantage_read conflicts/<n>` reads one, with the people who rule it. An
+open conflict shows under Waits on you for each person who rules every
+one of its records, and its page on the hub compares the passages side
+by side with the pick. Anyone who may author improves the pick with a
+`vantage_patch` of its `pick:`, `## Pick`, `## Evidence`, or `## Against`.
+Only a person settles, never an agent: on its page, with `POST
+/api/v1/conflicts/<n>/rule`, or with a patch of its header adding
+`ruling:` and `note:`:
+
+- `accept` applies the pick in one act. Amend swaps the passage and names
+  the record that stands in the changed record's `related`; blend accepts
+  the blended record and marks every side superseded by it; none closes it.
+- `none`, with a note, rules it not a conflict. That pair is never raised
+  again.
+- `decline`, with a note, keeps it open; an agent patches a better pick.
+
+Each change a settlement makes to a record goes through that record's own
+write and ruling, so whoever may not rule the record may not settle it.
+Tell your person what waits on them, with its link.
 
 ### Ruling policies
 

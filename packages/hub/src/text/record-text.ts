@@ -7,7 +7,7 @@
  */
 import { parse as parseYaml, stringify } from 'yaml';
 import { badRequest } from '../http.ts';
-import { InheritSchema, PositionSchema, type Alternative, type Decision, type DecisionCreate, type DecisionPatch, type DecisionStatus, type GovernsInput, type InheritInput, type Position } from '../decisions/types.ts';
+import { InheritSchema, PositionSchema, RetireSchema, type Retire, type Alternative, type Decision, type DecisionCreate, type DecisionPatch, type DecisionStatus, type GovernsInput, type InheritInput, type Position } from '../decisions/types.ts';
 
 const SECTIONS = ['Context', 'Decision', 'Consequences', 'Alternatives considered'] as const;
 
@@ -32,6 +32,9 @@ export interface RecordFields {
   readonly supersededBy: string | undefined;
   readonly amends: readonly string[];
   readonly inherits: readonly InheritInput[];
+  readonly retires: readonly Retire[];
+  /** Write only: the writer changes none of the records on its seams it does not name (VAN-3072). */
+  readonly changes: 'none' | undefined;
   /** Kept by the records that name this one; a write never changes them. */
   readonly amendedBy: readonly string[];
   readonly refinedBy: readonly string[];
@@ -94,6 +97,7 @@ export function recordText(d: Decision, url?: string): string {
     ...(d.related.length ? { related: d.related.map((r) => r.ref) } : {}),
     ...(d.amends.length ? { amends: d.amends.map((r) => r.ref) } : {}),
     ...(d.inherits.length ? { inherits: d.inherits.map((i) => ({ line: i.line.ref, stance: i.stance, edition: i.edition })) } : {}),
+    ...(d.retires.length ? { retires: d.retires.map((r) => ({ name: r.name, use: r.use })) } : {}),
     ...(d.governs.length ? { governs: d.governs.map(governsText) } : {}),
     ...(d.supersedes ? { supersedes: d.supersedes.ref } : {}),
     ...(d.supersededBy ? { superseded_by: d.supersededBy.ref } : {}),
@@ -177,6 +181,22 @@ function inheritsOf(value: unknown): InheritInput[] {
   });
 }
 
+function retiresOf(value: unknown): Retire[] {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value)) throw badRequest('retires is a list, one entry per name the record retires: { name: "`people: true`", use: "`who: [...]`" } (guide#decision-records-in-a-hub)');
+  return value.map((v, i) => {
+    const r = RetireSchema.safeParse(v);
+    if (!r.success) throw badRequest(`retires.${i} does not read: ${r.error.issues.map((x) => `${x.path.join('.') || 'entry'}: ${x.message}`).join('; ')}`);
+    return r.data;
+  });
+}
+
+function changesOf(value: unknown): 'none' | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (value !== 'none') throw badRequest('changes takes one word: changes: none says the record changes none of the records on its seams it does not name; name those it changes in amends, supersedes, or related');
+  return 'none';
+}
+
 const ownerOf = (value: unknown): string | undefined => {
   if (value === undefined || value === null || value === '') return undefined;
   if (typeof value !== 'string') throw badRequest('owner names one person, by email: owner: someone@example.com');
@@ -237,6 +257,8 @@ export function parseRecordText(text: string): RecordFields {
     supersededBy: link(header['superseded_by'], 'superseded_by'),
     amends: strings(header['amends'], 'amends'),
     inherits: inheritsOf(header['inherits']),
+    retires: retiresOf(header['retires']),
+    changes: changesOf(header['changes']),
     amendedBy: strings(header['amended_by'], 'amended_by'),
     refinedBy: strings(header['refined_by'], 'refined_by'),
     departedBy: strings(header['departed_by'], 'departed_by'),
@@ -268,9 +290,12 @@ export function changedFields(current: RecordFields, next: RecordFields): Decisi
   if (!same(next.governs, current.governs)) patch['governs'] = next.governs;
   if (!same(next.amends, current.amends)) patch['amends'] = next.amends;
   if (!same(next.inherits, current.inherits)) patch['inherits'] = next.inherits;
+  if (!same(next.retires, current.retires)) patch['retires'] = next.retires;
   for (const [k, key, kept] of BACK) if (!same(next[k], current[k])) throw badRequest(`${key} is kept by the records that name this one, in their ${kept}; change it there`);
   for (const k of ['context', 'decision', 'consequences'] as const) if (next[k] !== current[k]) patch[k] = next[k];
   if (!same(next.alternatives, current.alternatives)) patch['alternatives'] = next.alternatives;
+  // changes: none answers the seam check of this write only; it is never kept, so it alone changes nothing.
+  if (next.changes && Object.keys(patch).length) patch['changes'] = next.changes;
   return patch as DecisionPatch;
 }
 
@@ -299,5 +324,7 @@ export function createInput(f: RecordFields): DecisionCreate {
     governs: [...f.governs],
     amends: [...f.amends],
     inherits: [...f.inherits],
+    retires: [...f.retires],
+    ...(f.changes ? { changes: f.changes } : {}),
   };
 }

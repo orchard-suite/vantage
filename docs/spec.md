@@ -1228,6 +1228,34 @@ by hand, and published in editions (VAN-3018). The code is
   accepted), `stricter`, or `ranked`. An edition lists its open conflicts
   and the line each holds back; its hash covers them only when there are
   any.
+- **Conflicts between records** (`standard_conflicts` with `kind:
+  records`, VAN-3072). Two or more records that say things that cannot
+  both hold, filed at `conflicts` by anyone who may author, usually an
+  agent: the passages (each checked to be in its record), the evidence,
+  a pick (`amend` with the exact passage before and after, `blend` with a
+  proposed record that supersedes a side, or `none`) with its reason and
+  confidence (`sure`, `leaning`, `split`), and the case against. It waits
+  on everyone who rules every one of its records, under Waits on you, and
+  its page at `/conflicts/<n>` compares the passages side by side. Only a
+  person settles, at that page, `POST /api/v1/conflicts/<n>/rule`, or a
+  header patch: `accept` applies the pick through the records' own write
+  and ruling, `none` closes it and its pair is never filed again,
+  `decline` keeps it open for a better pick. The hub runs no model for
+  any of it.
+- **Seams and the write-time check** (VAN-3072). A registry's spine is the
+  document `spine` in its workspace; each bullet that starts with a bold
+  name and each table row of its pages is a seam, and the records it
+  cites sit on it. A new record, or a non-minor change to what a record
+  decides, is refused while an accepted record on a seam it touches is
+  not named in its `amends`, `supersedes`, or `related`, unless the write
+  says `changes: none`. `<PREFIX>#seams` and `<PREFIX>#seam-<n>` hand an
+  agent's sweep the records seam by seam.
+- **Stale references** (VAN-3072). The `stale-reference` detector files
+  an insight, on every record write, for each accepted record that cites
+  a superseded record, names a declined or deprecated record in
+  `related`, or uses a name a later record lists in `retires`. Its body
+  carries the one patch that fixes it, and it ends by itself once the
+  record no longer says it.
 - **Exceptions** (`standard_exceptions`, VAN-3020). A numbered hub object
   with a lasting id: the line it bends, what it covers (a scope and below,
   departing records, things an engine exempts), reason, safeguard, end,

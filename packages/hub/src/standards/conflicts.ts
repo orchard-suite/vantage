@@ -28,6 +28,8 @@ import { sha256 } from '../crypto.ts';
 import { exceptionOf, inForce } from './exceptions.ts';
 import { standardSetting } from './setting.ts';
 import { actsFor, personOf } from './steward.ts';
+import { fileRecordConflict, recordConflictLine, recordConflictText, RECORDS_TEMPLATE } from '../conflicts/records.ts';
+import { writeRecordConflict } from '../conflicts/settle.ts';
 
 export const CONFLICTS = 'conflicts';
 export const RULINGS = ['change', 'narrow', 'exception'] as const satisfies readonly Ruling[];
@@ -37,6 +39,7 @@ const stewardText = (s: ConflictSteward): string => `${scopeName(s.scope)} (${s.
 const day = (d: Date | null): string | undefined => (d ? dayOf(d) : undefined);
 
 export async function conflictText(db: Db, orgId: string, c: ConflictRow): Promise<string> {
+  if (c.kind === 'records') return recordConflictText(db, orgId, c);
   const refs = new Map((await placedByIds(db, orgId, c.lines)).map((r) => [r.id, refOf(r)]));
   const header = {
     conflict: c.number,
@@ -77,6 +80,8 @@ async function treeOf(db: Db, orgId: string): Promise<Map<string, Scope>> {
 export async function flagConflict(ctx: AppContext, p: Principal, text: string, surface: Surface): Promise<{ number: number; message: string }> {
   if (!(await accessibleWorkspaces(ctx.db, p)).some((w) => w.role === 'author')) throw forbidden('flagging a conflict needs the author role in a workspace');
   const { header, why } = readText(text);
+  // A conflict that names records, not lines, is VAN-3072's.
+  if (header['records'] !== undefined) return fileRecordConflict(ctx, p, text, surface);
   const lines = header['lines'];
   if (!Array.isArray(lines) || lines.length !== 2) throw badRequest('lines: names the two records whose lines cannot both hold: lines: [PAY-3001, FIN-1002]');
   if (typeof header['scope'] !== 'string') throw badRequest('scope: names the scope both lines reach, where they clash: scope: payments');
@@ -129,6 +134,7 @@ export async function flagConflict(ctx: AppContext, p: Principal, text: string, 
 export async function ruleConflict(ctx: AppContext, p: Principal, n: number, text: string, surface: Surface): Promise<{ status: 'saved' | 'unchanged'; message: string }> {
   const c = await conflictOf(ctx.db, p.orgId, n);
   if (!c) throw new HttpError(404, `no conflicts/${n}; vantage_outline conflicts lists them`);
+  if (c.kind === 'records') return writeRecordConflict(ctx, p, c, text, surface);
   const current = readText(await conflictText(ctx.db, p.orgId, c));
   const next = readText(text);
   for (const k of ['conflict', 'state', 'scope', 'lines', 'stewards', 'filed', 'filed_by', 'ruled', 'ruled_by']) {
@@ -178,12 +184,13 @@ export async function conflictsLines(db: Db, orgId: string): Promise<string[]> {
   const rows = await listConflicts(db, orgId);
   const refs = new Map((await placedByIds(db, orgId, rows.flatMap((c) => c.lines))).map((r) => [r.id, refOf(r)]));
   const line = (c: ConflictRow): string => {
+    if (c.kind === 'records') return recordConflictLine(c, refs);
     const [a, b] = c.lines.map((id) => refs.get(id) ?? id);
     return `${CONFLICTS}/${c.number}  ${c.state}  ${a} and ${b} in ${scopeName(c.scope)}; ${c.state === 'open' ? `for the steward${c.stewards.length > 1 ? 's' : ''} of ${c.stewards.map(stewardText).join(' and ')}, flagged ${day(c.filed_at)}` : `ruled ${c.ruling} ${day(c.ruled_at)}`}`;
   };
   const open = rows.filter((c) => c.state === 'open');
-  const ruled = rows.filter((c) => c.state === 'ruled');
-  return [`${CONFLICTS}: ${open.length} open, ${ruled.length} ruled${rows.length === 50 ? ' (the newest 50)' : ''}`, ...open.map(line), ...ruled.map(line)];
+  const ruled = rows.filter((c) => c.state !== 'open');
+  return [`${CONFLICTS}: ${open.length} open, ${ruled.length} ruled or settled${rows.length === 50 ? ' (the newest 50)' : ''}`, ...open.map(line), ...ruled.map(line)];
 }
 
 export async function conflictsThing(ctx: AppContext, p: Principal): Promise<{ address: string; version: string; text: string }> {
@@ -199,5 +206,15 @@ export async function conflictThing(ctx: AppContext, p: Principal, n: number): P
 }
 
 export async function conflictsOutline(ctx: AppContext, p: Principal): Promise<string[]> {
-  return [...(await conflictsLines(ctx.db, p.orgId)), '', `A new conflict: vantage_write to ${CONFLICTS} with this text, filled in:`, ...CONFLICT_TEMPLATE.trimEnd().split('\n'), `The steward rules with a vantage_patch of ${CONFLICTS}/<n>: add ruling: change, narrow, or exception, and note:.`];
+  return [
+    ...(await conflictsLines(ctx.db, p.orgId)),
+    '',
+    `Records that cannot all hold (guide#conflicts-between-records): vantage_write to ${CONFLICTS} with this text, filled in:`,
+    ...RECORDS_TEMPLATE.trimEnd().split('\n'),
+    `A person who rules every record settles it with a vantage_patch of ${CONFLICTS}/<n>: ruling: accept (the pick), none (with note: why they do not clash), or decline (with note:). An agent files and picks, never rules.`,
+    '',
+    `Two standard lines in one scope (guide#standards): vantage_write to ${CONFLICTS} with this text, filled in:`,
+    ...CONFLICT_TEMPLATE.trimEnd().split('\n'),
+    `The steward rules with a vantage_patch of ${CONFLICTS}/<n>: add ruling: change, narrow, or exception, and note:.`,
+  ];
 }
