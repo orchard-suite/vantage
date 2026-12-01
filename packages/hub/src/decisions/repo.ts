@@ -34,6 +34,8 @@ export interface DecisionRow {
   readonly authors: string[];
   readonly owner: string | null;
   readonly promotion: PromotionRow | null;
+  /** A change its writer may not make alone, waiting on the record's rulers (VAN-3087). */
+  readonly revision: PendingRevisionRow | null;
   readonly context: string;
   readonly decision: string;
   readonly consequences: string;
@@ -63,6 +65,24 @@ export interface PromotionRow {
   /** ISO time. */
   readonly at: string;
   readonly message?: string;
+}
+
+/**
+ * A pending revision of an accepted record (VAN-3087): the write as its writer sent it, who sent it and why,
+ * and the record's content text it was made against, so a ruler sees the diff and an accept knows when it is stale.
+ */
+export interface PendingRevisionRow {
+  readonly patch: Record<string, unknown>;
+  readonly why: string;
+  readonly by: string;
+  readonly via: string | null;
+  /** ISO time. */
+  readonly at: string;
+  /** The fields it changes, in the text form's words. */
+  readonly fields: string[];
+  /** The record's content text when it was proposed, and with it applied. */
+  readonly base: string;
+  readonly proposed: string;
 }
 
 /** A decision row with its registry's prefix and workspace, as most reads want it. */
@@ -299,6 +319,11 @@ export async function updateDecisionRow(db: Db, id: string, f: DecisionFields): 
 /** Sets or clears a record's pending promotion (VAN-3073). */
 export async function setPromotion(db: Db, id: string, promotion: PromotionRow | null): Promise<void> {
   await db.query('update decisions set promotion = $2, updated_at = now() where id = $1', [id, promotion ? JSON.stringify(promotion) : null]);
+}
+
+/** Sets or clears a record's pending revision (VAN-3087). */
+export async function setRevision(db: Db, id: string, revision: PendingRevisionRow | null): Promise<void> {
+  await db.query('update decisions set revision = $2, updated_at = now() where id = $1', [id, revision ? JSON.stringify(revision) : null]);
 }
 
 /** Weighs the citation, the numbers it held before it moved, and the title over the body, so SHOP-2001 or a title word finds its record first. */

@@ -16,15 +16,16 @@ import { isAgent, type Principal } from '../auth/principal.ts';
 import { accessibleWorkspaces } from '../authz.ts';
 import { audit } from '../audit.ts';
 import { badRequest, forbidden, HttpError } from '../http.ts';
-import { placedByIds, refOf, type PlacedRow } from './repo.ts';
+import { placedById, placedByIds, refOf, setRevision, type PlacedRow } from './repo.ts';
 import { present, recordUrl, requireDecision } from './read.ts';
-import { updateDecision, whoOf } from './write.ts';
+import { remember, updateDecision, whoOf } from './write.ts';
 import { rulePromotion } from './move.ts';
-import type { Decision } from './types.ts';
+import type { Decision, DecisionPatch } from './types.ts';
 import { addressesOf } from '../auth/people.ts';
 import { inService } from '../in-service.ts';
 import { approvalCount, approvedBy, headRevision } from './approvals.ts';
-import { authorityOf, layerWords, mustRule, ownerOf, RULED, waits, type Authority, type Ruled } from './authority.ts';
+import { authorityOf, layerWords, mustRule, ownerOf, RULED, WAITING_SQL, waits, type Authority, type Ruled } from './authority.ts';
+import { isStale } from './revision.ts';
 
 export { waits } from './authority.ts';
 
@@ -48,6 +49,8 @@ export interface WaitingRecord {
   readonly supersedes: string | null;
   /** The registry a pending promotion moves it to; null when it waits as a proposal. */
   readonly promotion: string | null;
+  /** Why a pending revision of the accepted record was proposed, and what it changes; null when none waits (VAN-3087). */
+  readonly revision: { readonly why: string; readonly fields: readonly string[] } | null;
   /** The first sentence of its decision, so a row says what accepting it means. */
   readonly lead: string;
 }
@@ -62,7 +65,7 @@ export async function recordsWaitingOn(ctx: AppContext, p: Principal, limit: num
   const addresses = await addressesOf(ctx.dbRead, p.userId);
   const candidates = await ctx.dbRead.query<Ruled>(
     `select ${RULED} from decisions d join decision_registries r on r.id = d.registry_id
-      where d.org_id = $1 and (d.status = 'proposed' or (d.status = 'accepted' and d.promotion is not null))
+      where d.org_id = $1 and ${WAITING_SQL}
         and (r.workspace_id = any($2::text[]) or ((lower(d.owner) = any($3::text[]) or lower(d.promotion->>'owner') = any($3::text[])) and ${inService('r.workspace_id')})) order by d.updated_at desc limit ${RECORD_SCAN}`,
     [p.orgId, open, addresses],
   );
@@ -79,14 +82,15 @@ export async function recordsWaitingOn(ctx: AppContext, p: Principal, limit: num
     amends: d.amends.map((a) => a.ref),
     supersedes: d.supersedes?.ref ?? null,
     promotion: d.status === 'accepted' ? (d.promotion?.to ?? null) : null,
+    revision: d.status === 'accepted' && d.revision ? { why: d.revision.why, fields: d.revision.fields } : null,
     lead: leadOf(d.decision),
   }));
   return { rows, total: mine.length };
 }
 
 /** What a record changes, in a few words: `amends ORC-0048, supersedes ORC-0012`. */
-export function changesOf(r: Pick<WaitingRecord, 'amends' | 'supersedes' | 'promotion'>): string {
-  return [...(r.promotion ? [`moves to ${r.promotion}`] : []), ...(r.amends.length ? [`amends ${r.amends.join(', ')}`] : []), ...(r.supersedes ? [`supersedes ${r.supersedes}`] : [])].join(', ');
+export function changesOf(r: Pick<WaitingRecord, 'amends' | 'supersedes' | 'promotion' | 'revision'>): string {
+  return [...(r.revision ? [`revision of ${r.revision.fields.join(', ')}: ${r.revision.why}`] : []), ...(r.promotion ? [`moves to ${r.promotion}`] : []), ...(r.amends.length ? [`amends ${r.amends.join(', ')}`] : []), ...(r.supersedes ? [`supersedes ${r.supersedes}`] : [])].join(', ');
 }
 
 /** `forOwner`: an admin rules for the person the record waits on, who cannot or needs help; the history says so (VAN-3073). */
@@ -128,7 +132,7 @@ export async function ruleableIds(db: Db, p: Principal, ids: readonly string[]):
   if (!ids.length) return new Set();
   const rows = await db.query<Ruled>(
     `select ${RULED} from decisions d join decision_registries r on r.id = d.registry_id
-      where d.org_id = $1 and (d.status = 'proposed' or (d.status = 'accepted' and d.promotion is not null)) and d.id = any($2::text[])`,
+      where d.org_id = $1 and ${WAITING_SQL} and d.id = any($2::text[])`,
     [p.orgId, [...ids]],
   );
   const authority = await authorityOf(db, p.orgId, rows);
@@ -149,7 +153,7 @@ export async function ruleDecision(ctx: AppContext, p: Principal, ref: string, i
   const ruling = parsed.data;
   const { row } = await requireDecision(ctx, p, ref, 'viewer');
   const at = refOf(row);
-  if (!waits(row)) throw new HttpError(409, `${at} is ${row.status}, not proposed; only a proposed record, or an accepted one whose promotion waits, is accepted or declined`);
+  if (!waits(row)) throw new HttpError(409, `${at} is ${row.status}, not proposed; only a proposed record, or an accepted one whose promotion or revision waits, is accepted or declined`);
   const accept = 'accept' in ruling;
   const authority = (await authorityOf(ctx.db, p.orgId, [row])).get(row.id)!;
   // An admin may act for the person it waits on at any layer, on purpose and on the record (VAN-3073); never through an agent.
@@ -163,9 +167,16 @@ export async function ruleDecision(ctx: AppContext, p: Principal, ref: string, i
       throw err;
     }
   }
-  if (accept && !forOwner && (await approvedBy(ctx.db, p.userId, [row.id])).has(row.id)) throw new HttpError(409, `you already approved ${at} as it stands; it waits for ${authority.needs} rulers in all`);
+  if (accept && !forOwner && !row.revision && (await approvedBy(ctx.db, p.userId, [row.id])).has(row.id)) throw new HttpError(409, `you already approved ${at} as it stands; it waits for ${authority.needs} rulers in all`);
   const helped = forOwner ? ` (by an admin, for ${owner ?? `its rulers, by ${layerWords(authority.policy?.from.rulers)}`})` : actingFor(authority, p, await rulerLabel(ctx.db, authority.deputyFor.get(p.userId)));
   const via = p.agent ? 'agent' : forOwner ? 'admin' : authority.deputyFor.has(p.userId) ? 'deputy' : 'person';
+  if (row.status === 'accepted' && row.revision) {
+    // A ruler's ruling on a pending revision: accept applies it in place, decline leaves the record as it stands (VAN-3087).
+    const d = await ruleRevision(ctx, p, row, ruling, helped);
+    ctx.metrics.decisionRulings.add(1, { outcome: accept ? 'revision-accepted' : 'revision-declined', via });
+    ctx.log.info('decision.ruled', { id: row.id, ref: at, outcome: accept ? 'revision-accepted' : 'revision-declined', via });
+    return d;
+  }
   if (row.status === 'accepted' && row.promotion) {
     // The new owner's ruling on a promotion: accept moves it under their authority, decline leaves it where it stands.
     const d = await rulePromotion(ctx, p, row, accept ? { accept: true, ...(ruling.note ? { note: ruling.note } : {}) } : { decline: ruling.decline }, helped);
@@ -187,6 +198,27 @@ export async function ruleDecision(ctx: AppContext, p: Principal, ref: string, i
   ctx.metrics.decisionRulings.add(1, { outcome: accept ? 'accepted' : 'declined', via });
   ctx.log.info('decision.ruled', { id: row.id, ref: at, outcome: accept ? 'accepted' : 'declined', via });
   return d;
+}
+
+/**
+ * Applies a pending revision as a new revision of the same record, by a ruler who accepted it, or drops it with the decline's note (VAN-3087).
+ * An accept is refused as stale when the record changed since the revision was proposed.
+ */
+async function ruleRevision(ctx: AppContext, p: Principal, row: PlacedRow, ruling: Ruling, helped: string): Promise<Decision> {
+  const r = row.revision!;
+  const at = refOf(row);
+  const by = (await maybe<{ label: string }>(ctx.db, 'select coalesce(lower(email), display_name, subject) as label from users where id = $1', [r.by]))?.label ?? 'someone no longer on the hub';
+  if ('decline' in ruling) {
+    await ctx.db.transaction(async (tx) => {
+      await setRevision(tx, row.id, null);
+      await remember(ctx, tx, p, row.id, `revision by ${by} declined: ${ruling.decline}${helped}`, 'decision.revision.decline');
+    });
+    return (await present(ctx, p, [(await placedById(ctx.db, p.orgId, row.id))!]))[0]!;
+  }
+  const [inForce] = await present(ctx, p, [row]);
+  if (isStale(r, inForce!)) throw new HttpError(409, `${at} changed since ${by} proposed this revision at ${r.at}, so it cannot be accepted as it stands; decline it, and its proposer writes it again against the record as it is`);
+  const message = `revision by ${by} accepted${ruling.note ? `: ${ruling.note}` : ''} (it said: ${r.why})${helped}`;
+  return updateDecision(ctx, p, at, { ...r.patch, message: message.slice(0, 500) } as DecisionPatch, 'viewer', { ruled: true, accepting: true });
 }
 
 async function rulerLabel(db: Db, id: string | undefined): Promise<string | null> {

@@ -92,6 +92,7 @@ function banner(d: Decision, ruling: RulingAs): string {
   if (d.status === 'superseded' && d.supersededBy) return `<div class="banner warn">${ico('error')}<span>Superseded by <a href="${escapeHtml(recordUrl(d.workspace, d.supersededBy.ref))}">${escapeHtml(`${d.supersededBy.ref} ${d.supersededBy.title}`)}</a>. This record keeps the reasons it had.</span></div>`;
   if (d.status === 'deprecated') return `<div class="banner"><span>Deprecated: this decision no longer applies.</span></div>`;
   if (d.status === 'declined') return `<div class="banner"><span>Declined: its decision makers turned this proposal down. It keeps its reasons, and its history says why.</span></div>`;
+  if (d.status === 'accepted' && d.revision) return revisionBanner(d, ruling);
   if (d.status !== 'proposed' && !d.promotion) return '';
   if (ruling === 'admin') return `<div class="work-actions dec-rule rec-rule" aria-label="Rule for the owner"><p>${escapeHtml(`It waits on ${d.promotion?.owner ?? (d.waitsOn?.rulers.length ? d.waitsOn.rulers.join(', ') : (d.owner ?? 'its decision makers'))}. As an admin you may ${d.promotion ? `accept or decline its move to ${d.promotion.to}` : 'accept or decline it'} for them; its history will say an admin did.`)}</p>${rulingControls(d.ref, true)}</div>`;
   if (ruling && d.status === 'accepted' && d.promotion) return `<div class="work-actions dec-rule rec-rule" aria-label="Rule on this move"><p>This record asks to move to ${escapeHtml(d.promotion.to)} under your authority. Accept moves it, and it binds from your scope; decline leaves it where it stands.</p>${rulingControls(d.ref)}</div>`;
@@ -102,6 +103,16 @@ function banner(d: Decision, ruling: RulingAs): string {
   }
   if (d.promotion) return `<div class="banner"><span>${escapeHtml(`Moving to ${d.promotion.to}: it waits for its new owner, ${d.promotion.owner}, to accept the move. It stands where it is until then.`)}</span></div>`;
   return `<div class="banner"><span>${escapeHtml(waitingWords(d))}</span></div>`;
+}
+
+/** A pending revision of the accepted record (VAN-3087): who proposed it and why, its diff, and the ruling for a ruler; the record below is still the one in force. */
+function revisionBanner(d: Decision, ruling: RulingAs): string {
+  const r = d.revision!;
+  const who = `${r.by ?? 'Someone no longer on the hub'}${r.via ? ` through ${r.via}` : ''}`;
+  const diff = `<pre class="rec-rev" aria-label="What the revision changes">${r.diff.map((l) => (l.startsWith('+ ') ? `<span class="add">${escapeHtml(l)}</span>` : l.startsWith('- ') ? `<span class="del">${escapeHtml(l)}</span>` : `${escapeHtml(l)}\n`)).join('')}</pre>`;
+  const said = `${who} proposes a revision of ${r.fields.join(', ')}: ${r.why}.${r.stale ? ' The record changed since, so it cannot be accepted as it stands.' : ''}`;
+  if (ruling) return `<div class="work-actions dec-rule rec-rule" aria-label="Rule on this revision"><p><b>You decide this revision.</b> ${escapeHtml(`${said} Accept applies it to this record in place; decline leaves the record as it stands.${ruling === 'admin' ? ' As an admin you rule for its rulers; its history will say an admin did.' : ''}`)}</p>${diff}${rulingControls(d.ref, ruling === 'admin')}</div>`;
+  return `<div class="banner"><span>${escapeHtml(`${said} It waits on ${d.waitsOn?.rulers.join(', ') || 'its rulers'}. The record below stands as accepted until then.`)}</span>${diff}</div>`;
 }
 
 /** The page body of one record; `ruling` says the reader is a person it waits on, and `around` is what the hub keeps beside it. The route wraps it in the app frame. */

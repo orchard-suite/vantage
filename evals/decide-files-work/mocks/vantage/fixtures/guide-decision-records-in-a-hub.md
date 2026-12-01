@@ -126,6 +126,34 @@ names the link changes it.
   their decision, and works only where they rule it. An admin acting
   as a person, never through an agent, may write it ruled for its
   rulers; its history says `(by an admin, for ...)`.
+- A change to an accepted record's Decision, Consequences, or position
+  that you may not make alone waits as a proposed revision (VAN-3087):
+  send the same `vantage_patch` or write with a `message` that says why.
+  The answer says it waits, on whom, and gives the record's link. The
+  record keeps its number, and the record in force, its line, and its
+  editions stay as accepted until a ruler accepts it. Its text carries a
+  read-only `revision:` block (who proposed it, through which agent,
+  when, why, the fields it changes, `stale: true` once the record moved
+  since, and a `diff` of `- ` and `+ ` lines), and its outline says the
+  same. A record holds one revision at a time; you replace your own by
+  writing again, and another writer's is refused until it is ruled.
+- A revision changes content: the title, the sections, the links, the
+  decision makers, and a position's `reach`, `topic`, `enforced_by`, and
+  `checked_by`. A change to a position's `line`, `binding`, `binds`, or
+  `locked`, or adding or taking away a position, is the rule itself and
+  is refused: write a successor with `vantage_decision_supersede`. A
+  status, an owner, or a supersede link in the same write is refused as
+  any ruling is.
+- Its rulers hear that it waits, and see the diff on its page and under
+  Waits on you. One of them accepts it or declines it with a note: on
+  its page, with `POST /api/v1/decisions/<ref>/rule`, or with
+  `vantage_item` and the record as the item (`{"item": "SHOP-2001",
+  "accept": true}`, or `"move": "declined"` with a `note`); an agent
+  only where the ruling policy says `agents: true`. Accepting applies it
+  in place as a new revision of the same record: Last updated moves and
+  `accepted:` names the ruler who accepted it. A stale revision is
+  refused; its proposer writes it again. A decline leaves the record as
+  it was, and its history keeps the note.
 - When the record that replaced it already exists, link the two with a
   patch of either header: `superseded_by: SHOP-2002` on the old record, or
   `supersedes: SHOP-2001` on its successor. The successor is in the same

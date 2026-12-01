@@ -125,7 +125,7 @@ export async function mine(ctx: AppContext, p: Principal, limit = MINE_PAGE): Pr
 
 const rowLine = (r: Row, why?: readonly string[]): string => `  ${r.key}  ${r.state}  ${r.title}  in ${r.workspace}${r.owner ? `  owner ${r.owner}` : ''}${r.run ? `  working: ${r.run}` : ''}${r.resume ? `  ${r.resume}` : ''}${why?.length ? `  waits for you to ${why.join(' or ')}` : ''}${r.due?.overdue ? `  OVERDUE ${r.due.date}` : r.due?.soon ? `  due soon ${r.due.date}` : ''}`;
 
-const recordLine = (r: WaitingRecord, root: string): string => `  ${r.ref}  proposed  ${r.title}  in ${r.workspace}${changesOf(r) ? `  ${changesOf(r)}` : ''}  waits for you to accept or decline it  ${root}${r.url}`;
+const recordLine = (r: WaitingRecord, root: string): string => `  ${r.ref}  ${r.revision ? 'accepted, revision waits' : r.promotion ? 'accepted, move waits' : 'proposed'}  ${r.title}  in ${r.workspace}${changesOf(r) ? `  ${changesOf(r)}` : ''}  waits for you to accept or decline it  ${root}${r.url}`;
 
 /** Approvals from other systems, for an agent to read and name: only its person decides one, at its link or in the Inbox. */
 function elsewhereText(e: Elsewhere | undefined): string[] {

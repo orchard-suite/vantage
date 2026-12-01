@@ -19,7 +19,10 @@ import { commandText, runCommand } from '../tracking/command.ts';
 import type { Place } from '../tracking/rank.ts';
 import { queue, queueText } from '../tracking/queue.ts';
 import { guardFor, refusalText, text } from './run.ts';
-import { keysIn } from '@vantage/model';
+import { keysIn, parseDecisionRef } from '@vantage/model';
+import { registryByPrefix } from '../decisions/repo.ts';
+import { ruleDecision } from '../decisions/rule.ts';
+import { recordUrl } from '../decisions/read.ts';
 import { linkKeys, linksFor } from '../text/links.ts';
 
 interface Action {
@@ -48,6 +51,21 @@ interface Action {
   readonly key?: string | undefined;
 }
 
+/**
+ * A decision record named as the item: one of its rulers accepts what waits on it, or declines it with a note,
+ * as the rule act does (VAN-3087). Undefined when the item is not a record, or the action is not accept or a decline.
+ */
+async function recordRuling(ctx: AppContext, p: Principal, item: string, verb: string | undefined, a: Action): Promise<WriteAnswer | undefined> {
+  const decline = verb === 'move' && a.move === 'declined';
+  if (verb !== 'accept' && !decline) return undefined;
+  const ref = parseDecisionRef(item);
+  if (ref?.kind !== 'qualified' || !(await registryByPrefix(ctx.db, p.orgId, ref.prefix))) return undefined;
+  if (verb === 'accept' && a.accept !== true) throw badRequest(`${item} is a decision record: accept: true accepts what waits on it whole`);
+  if (decline && !a.note) throw badRequest(`a decline of ${item} says why: note`);
+  const d = await ruleDecision(ctx, p, item, decline ? { decline: a.note! } : { accept: true, ...(a.note ? { note: a.note } : {}) });
+  return { status: 'done', line: `${d.ref} ${decline ? 'declined what waited on it' : 'accepted'}; it is ${d.status}${d.revision ? ', and a revision still waits' : ''} ${ctx.config.PUBLIC_URL}${recordUrl(d.workspace, d.ref)}`, key: '' };
+}
+
 /** Runs one action: exactly one of move, hold, release, watch, place, delegate, measure, link, unlink, attach, or a note alone. */
 export async function runAction(ctx: AppContext, p: Principal, a: Action): Promise<WriteAnswer> {
   const key = a.key ?? randomId();
@@ -64,6 +82,8 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
   if (a.on !== undefined && !a.move) throw badRequest('on goes with a report-done move: the day the work was done');
   if (a.from !== undefined && (verbs.length || a.note === undefined)) throw badRequest('from goes with a note alone: the link to where the note came from');
   if (a.handout !== undefined && !a.claim) throw badRequest("handout goes with a claim: what the run was handed, sent with its first claim");
+  const ruled = await recordRuling(ctx, p, item, verbs[0], a);
+  if (ruled) return ruled;
   switch (verbs[0]) {
     case 'move':
       return move(ctx, p, a.item, { to: a.move!, note: a.note, revision: a.revision, on: a.on }, key);

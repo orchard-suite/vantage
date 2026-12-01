@@ -21,7 +21,7 @@ import { randomId } from '../crypto.ts';
 import { documentBySlug, headVersion } from '../documents/repo.ts';
 import { loadStored } from '../documents/model.ts';
 import { categoryName, categoryOf, nextNumber, schemeText } from './numbering.ts';
-import { addRevision, stampAcceptance, insertDecision, linksOf, insertRegistry, lockRegistry, patchRegistry, placedById, placedByRef, refOf, registryByPrefix, reindex, setLinks, setPromotion, takenNumbers, updateDecisionRow, type DecisionFields, type LinkRow, type NewDecisionRow, type PlacedRow, type RegistryRow } from './repo.ts';
+import { addRevision, stampAcceptance, insertDecision, linksOf, insertRegistry, lockRegistry, patchRegistry, placedById, placedByRef, refOf, registryByPrefix, reindex, setLinks, setPromotion, setRevision, takenNumbers, updateDecisionRow, type DecisionFields, type LinkRow, type NewDecisionRow, type PlacedRow, type RegistryRow } from './repo.ts';
 import { present, requireDecision, requireRegistry, toRegistry } from './read.ts';
 import { ulid } from './ulid.ts';
 import { ownerName, scopeOwner, workspaceScope, writerName } from './owner.ts';
@@ -31,6 +31,7 @@ import { standardSetting } from '../standards/setting.ts';
 import { checkStanding, inheritInputs, resolveInherits, bindingOf } from '../standards/inherit.ts';
 import { dayOf } from '../day.ts';
 import { mustRule, type RulingAct } from './authority.ts';
+import { proposeRevision } from './revision.ts';
 import { checkSeams } from '../conflicts/seams.ts';
 import { queueDetectors } from '../insights/queue.ts';
 import { recordFields } from './citations.ts';
@@ -236,7 +237,7 @@ export async function createDecision(ctx: AppContext, p: Principal, prefix: stri
  * A refinement: the record changes in place and Last updated moves, unless `minor` says it is a date or wording fix; a date sent wins either way.
  * `role` is what the writer needs on the registry's workspace: a ruling (rule.ts) has checked its own right and needs only to read it.
  */
-export async function updateDecision(ctx: AppContext, p: Principal, ref: string, patch: DecisionPatch, role: 'author' | 'viewer' = 'author', opts: { readonly ruled?: true } = {}): Promise<Decision> {
+export async function updateDecision(ctx: AppContext, p: Principal, ref: string, patch: DecisionPatch, role: 'author' | 'viewer' = 'author', opts: UpdateOptions = {}): Promise<Decision> {
   const { row, registry, workspace } = await requireDecision(ctx, p, ref, role);
   const v = parse(DecisionPatchSchema, patch);
   await checkPosition(ctx, p, v.position, row.workspace_id);
@@ -251,7 +252,19 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
   const inherits = map ? await resolveInherits(ctx.db, p.orgId, { id: row.id, registryId: registry.id, scope, position }, map) : row.inherits;
   const status = old ? 'superseded' : (v.status ?? row.status);
   if (status !== row.status || v.inherits) await checkStanding(ctx.db, p.orgId, { id: row.id, ref: refOf(row), status, scope, inherits });
-  const ruledNote = opts.ruled ? '' : await gateChange(ctx.db, p, row, { status, owner: v.owner === undefined ? row.owner : v.owner && ownerName(v.owner), decision: v.decision, consequences: v.consequences, position: v.position });
+  const next = { status, owner: v.owner === undefined ? row.owner : v.owner && ownerName(v.owner), decision: v.decision, consequences: v.consequences, position: v.position };
+  let ruledNote = '';
+  // A change to an accepted record its writer may not make alone waits as a revision its rulers accept in place (VAN-3087).
+  let refusal: HttpError | undefined;
+  if (!opts.ruled) {
+    try {
+      ruledNote = await gateChange(ctx.db, p, row, next);
+    } catch (err) {
+      const acts = rulingActs(row, next);
+      if (!(err instanceof HttpError) || err.status !== 403 || acts.length !== 1 || acts[0] !== 'amend') throw err;
+      refusal = err;
+    }
+  }
   const replaces = link ? undefined : await pendingSuperseded(ctx.db, p.orgId, row, status);
   const fields: DecisionFields = {
     title: v.title ?? row.title,
@@ -278,11 +291,18 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
   if (!v.minor && (fields.decision !== row.decision || fields.context !== row.context)) {
     await checkSeams(ctx, p.orgId, row.workspace_id, { id: row.id, ref: refOf(row), names: [...fields.related, ...fields.amends, ...(fields.supersedes_id ? [fields.supersedes_id] : [])], prose: proseOf(fields) }, v.changes);
   }
+  if (refusal) return proposeRevision(ctx, p, row, { patch: v, fields, links, refusal }, (tx, message, what, details) => remember(ctx, tx, p, row.id, message, what, details));
   await ctx.db.transaction(async (tx) => {
     await updateDecisionRow(tx, row.id, fields);
     if (links) await setLinks(tx, p.orgId, row.id, links);
-    // A promotion waits only while the record stands accepted (VAN-3073).
+    // A promotion or a revision waits only while the record stands accepted (VAN-3073, VAN-3087).
     if (row.promotion && status !== 'accepted') await setPromotion(tx, row.id, null);
+    if (row.revision && status !== 'accepted') await setRevision(tx, row.id, null);
+    // A ruler accepting a revision applies it, and the record now carries their acceptance (VAN-3022, VAN-3087).
+    if (opts.accepting) {
+      await setRevision(tx, row.id, null);
+      await tx.query('update decisions set accepted_by = $2, accepted_via = $3, accepted_at = now() where id = $1', [row.id, p.userId, p.agent?.label ?? null]);
+    }
     // The other end of a new supersede link: the successor's back link when it has none, or the old record's status and successor.
     const other = link ? (old ? link.next : link.old) : undefined;
     if (link && other && !(old ? other.supersedes_id : other.superseded_by_id)) {
@@ -296,6 +316,13 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
   });
   await queueDetectors(ctx, p.orgId);
   return (await present(ctx, p, [(await placedById(ctx.db, p.orgId, row.id))!]))[0]!;
+}
+
+export interface UpdateOptions {
+  /** A ruling (rule.ts) has passed the gate already. */
+  readonly ruled?: true;
+  /** The write applies the record's pending revision, which a ruler accepted (VAN-3087). */
+  readonly accepting?: true;
 }
 
 /** What a write to a record does that only its rulers may do (VAN-2016), in the order the gate asks. */

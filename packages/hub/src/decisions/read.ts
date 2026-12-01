@@ -18,6 +18,7 @@ import { categoryName } from './numbering.ts';
 import { scopeName } from '../standards/model.ts';
 import { aliasesOf, linksOf, linksToDocument, listPlaced, placedByIds, placedByRef, refOf, relatedTo, resolveRefs, registriesIn, registryByPrefix, revisionsOf, stubOf, type ListFilter, type PlacedRow, type RegistryRow } from './repo.ts';
 import type { Decision, DecisionRevision, DecisionStub, Governs, Registry, WaitsOn } from './types.ts';
+import { contentText, diffText } from './revision-text.ts';
 import type { Db } from '../db/db.ts';
 
 export interface Reach {
@@ -106,7 +107,7 @@ export async function present(ctx: AppContext, p: Principal, rows: readonly Plac
   const links = await linksOf(ctx.db, rows.map((x) => x.id));
   const aliases = await aliasesOf(ctx.db, rows.map((x) => x.id));
   const accepters = new Map(
-    (await ctx.db.query<{ id: string; label: string }>('select id, coalesce(display_name, email, subject) as label from users where id = any($1::text[])', [[...new Set(rows.flatMap((x) => [x.accepted_by, x.promotion?.by]).filter((x): x is string => !!x))]])).map((u) => [u.id, u.label]),
+    (await ctx.db.query<{ id: string; label: string }>('select id, coalesce(display_name, email, subject) as label from users where id = any($1::text[])', [[...new Set(rows.flatMap((x) => [x.accepted_by, x.promotion?.by, x.revision?.by]).filter((x): x is string => !!x))]])).map((u) => [u.id, u.label]),
   );
   const promoted = [...new Set(rows.map((x) => x.promotion?.registry).filter((x): x is string => !!x))];
   const targets = new Map(promoted.length ? (await ctx.db.query<{ id: string; prefix: string }>('select id, prefix from decision_registries where id = any($1::text[])', [promoted])).map((g) => [g.id, g.prefix]) : []);
@@ -117,7 +118,7 @@ export async function present(ctx: AppContext, p: Principal, rows: readonly Plac
     (docIds.length ? await ctx.db.query<{ id: string; slug: string; name: string; workspace_id: string }>('select id, slug, name, workspace_id from documents where id = any($1::text[])', [docIds]) : []).map((d) => [d.id, d]),
   );
   const waiting = await waitsOnOf(ctx.db, p.orgId, rows.filter(waits));
-  return rows.map((row) => {
+  const out = rows.map((row): Decision => {
     const registry = registries.get(row.registry_id) ?? own.get(row.registry_id);
     const governs: Governs[] = [];
     for (const l of links) {
@@ -145,6 +146,7 @@ export async function present(ctx: AppContext, p: Principal, rows: readonly Plac
       authors: [...new Set(row.authors.map(name))],
       owner: row.owner && name(row.owner),
       promotion: row.promotion ? { to: targets.get(row.promotion.registry) ?? row.promotion.registry, owner: name(row.promotion.owner), by: accepters.get(row.promotion.by) ?? null, at: row.promotion.at } : null,
+      revision: null,
       context: row.context,
       decision: row.decision,
       consequences: row.consequences,
@@ -166,6 +168,12 @@ export async function present(ctx: AppContext, p: Principal, rows: readonly Plac
       accepted: row.accepted_at ? { by: row.accepted_by ? (accepters.get(row.accepted_by) ?? null) : null, via: row.accepted_via, at: row.accepted_at.toISOString() } : null,
       waitsOn: waiting.get(row.id) ?? null,
     };
+  });
+  // A pending revision shows against the record in force, and is stale once that record moved from what it was made against (VAN-3087).
+  return out.map((d, i) => {
+    const r = rows[i]!.revision;
+    if (!r || d.status !== 'accepted') return d;
+    return { ...d, revision: { by: accepters.get(r.by) ?? null, via: r.via, at: r.at, why: r.why, fields: r.fields, diff: diffText(r.base, r.proposed), stale: contentText(d) !== r.base } };
   });
 }
 

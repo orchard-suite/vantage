@@ -1206,6 +1206,21 @@ the systems they decide about (VAN-3001).
   `vantage.decision.rulings` by outcome and by who acted (person, deputy,
   agent, admin). Where `separate` holds, nobody who wrote a revision of
   the record while it was proposed is among its rulers.
+- **Proposed revisions (VAN-3087).** A write to an accepted record that
+  the gate refuses only because it changes the Decision, Consequences, or
+  position is kept as the record's pending revision
+  (`decisions.revision`: the patch, why, who, the agent, when, the fields,
+  and the content text before and after) when it says why, changes no
+  position's `line`, `binding`, `binds`, or `locked`, adds or takes away
+  no position, and no other writer's revision or a promotion waits. The
+  record in force is unchanged; reads show the revision with a line diff
+  and whether it is stale, it waits on the record's rulers in their
+  `@me`, the Work tab, the record page, and a `waiting` notice, and the
+  rule act or `vantage_item` on the record accepts it (applied through the
+  same write in place, a new revision, `accepted_by` and `accepted_at`
+  the ruler's) or declines it with a note. An accept is refused when the
+  record's content moved since the revision was proposed. Rulings count
+  as `revision-proposed`, `revision-accepted`, and `revision-declined`.
 - **Ruling policies as text (VAN-2016).** `policies` holds every layer
   and the deputies in force, read and changed with the five verbs, at
   `GET`/`PUT /api/v1/policies` (`dryRun` answers and saves nothing),

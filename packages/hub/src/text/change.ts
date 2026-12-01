@@ -137,6 +137,11 @@ async function commitRecord(ctx: AppContext, p: Principal, w: RecordWork, opts: 
   const patch = changedFields(parseRecordText(current), parseRecordText(next));
   if (!Object.keys(patch).length) return { address: at.decision.ref, status: 'unchanged', version: at.version, link, message: `unchanged: ${at.decision.ref}` };
   const d = await updateDecision(ctx, p, at.decision.ref, { ...patch, ...(opts.minor ? { minor: true } : {}), ...(opts.message ? { message: opts.message.slice(0, 500) } : {}) });
+  // A change the writer may not make alone waits as a revision, and the record in force stays as it was (VAN-3087).
+  if (d.revision && d.revision.at !== at.decision.revision?.at) {
+    const rulers = d.waitsOn?.rulers.join(', ') || 'its rulers';
+    return { address: d.ref, status: 'saved', version: (await recordAt(ctx, p, d.ref)).version, link: recordLink(ctx, d.workspace, d.ref), message: `proposed a revision of ${d.ref} (${d.revision.fields.join(', ')}): you may not change it alone, so it waits on ${rulers}, who accept it in place or decline it at its link. The record in force is unchanged until then; tell your person it waits` };
+  }
   return { address: d.ref, status: 'saved', version: (await recordAt(ctx, p, d.ref)).version, link: recordLink(ctx, d.workspace, d.ref), message: `saved ${d.ref} (${Object.keys(patch).join(', ')}); last updated ${d.updatedOn}` };
 }
 
