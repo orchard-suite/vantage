@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.84.2](https://github.com/orchard-suite/vantage/compare/v4.84.1...v4.84.2) (2026-12-01)
+
+### Bug Fixes
+
+* **vantage:** index display-name groups via members ([a2f3161](https://github.com/orchard-suite/vantage/commit/a2f3161439750c6523b9f8599e41d71a502b4247))
+
 ## [4.84.1](https://github.com/orchard-suite/vantage/compare/v4.84.0...v4.84.1) (2026-12-01)
 
 ### Bug Fixes
