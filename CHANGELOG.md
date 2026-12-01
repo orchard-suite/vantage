@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.82.0](https://github.com/orchard-suite/vantage/compare/v4.81.2...v4.82.0) (2026-12-01)
+
+### Features
+
+* **vantage:** push to microsoft graph connectors ([966b385](https://github.com/orchard-suite/vantage/commit/966b38541e2b1047ac39207112b3f13b989ceb70))
+* **vantage:** match index access to vantage ([2e40845](https://github.com/orchard-suite/vantage/commit/2e408459207f2ca14279cf91dbfc62ea1f8ca7fc))
+* **vantage:** mend and watch the index nightly ([a07ee07](https://github.com/orchard-suite/vantage/commit/a07ee074835f012c9cabe459f237919a73e526ef))
+
 ## [4.81.2](https://github.com/orchard-suite/vantage/compare/v4.81.1...v4.81.2) (2026-12-01)
 
 ### Bug Fixes
