@@ -16,11 +16,16 @@ check:
 # changes none of them has nothing new to judge. A run that passed is kept
 # on this machine by the hash of exactly those inputs, so a landing retried
 # because main moved under it does not judge the same skills and evals again.
+# What changed is read against where this tree left main (the merge base),
+# never against main as it is now: a landing that moves main while this
+# check runs changes origin/main, and none of its changes are this tree's
+# to judge.
 EVAL_INPUTS = skills evals .claude-plugin .mcp.json
 EVAL_PASSED ?= $(HOME)/.cache/vantage/evals-passed
 evals:
-	@if git diff --quiet origin/main -- $(EVAL_INPUTS); then \
-		echo "evals: no skill or eval changed since origin/main"; \
+	@base=$$(git merge-base HEAD origin/main); \
+	if git diff --quiet $$base -- $(EVAL_INPUTS); then \
+		echo "evals: no skill or eval changed since this tree left origin/main"; \
 	else \
 		inputs=$$(git ls-files -s -- $(EVAL_INPUTS) | git hash-object --stdin); \
 		if [ -f "$(EVAL_PASSED)/$$inputs" ] && git diff --quiet HEAD -- $(EVAL_INPUTS); then \
