@@ -475,6 +475,10 @@ export const KindSchema = z
       .record(z.string().regex(/^[a-z][a-z0-9-]*$/), z.string().regex(/^[a-z][a-z0-9-]*$/))
       .optional()
       .describe('Moving onto another lifecycle: each old state the new lifecycle no longer draws, to the state its items take. The save moves every item in one transaction, each by a restated event, with its history kept'),
+    relabel: z
+      .record(z.string().regex(/^[a-z][a-z0-9_]*$/), z.string().regex(/^[a-z][a-z0-9_]*$/))
+      .optional()
+      .describe('Moving onto another base or dropping a label: each old label the kind no longer has, to the label its value moves to, or drop to take it off. The save changes every item that holds it in one transaction, each by a relabeled event, with its history kept'),
   })
   .strict();
 

@@ -2227,6 +2227,16 @@ views: []
   an item left with no state in the map refuses the save. A kind that
   follows its base's lifecycle moves with its base's map. Leave the map
   in the file; it is the record of what moved.
+- A save that takes a label off a kind, by itself or by moving onto
+  another base, names where its items' values go: `kind.relabel: {
+  horizon: drop, promised: due }`. Each label the kind no longer has goes
+  to a label it has, which takes the value when the item has none there,
+  or to `drop`, which takes it off. Each item that held one changes by one
+  `relabeled` event. A label items hold that the map leaves out, or a
+  value its new label refuses, refuses the save and names the items. A
+  kind built on another moves with its base's map unless it names its
+  own. A kind whose items already hold a label it lacks clears them the
+  same way, with its next save.
 
 ### Lifecycle: how a kind of item moves
 

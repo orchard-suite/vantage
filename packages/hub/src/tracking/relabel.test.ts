@@ -1,0 +1,80 @@
+/** A kind that takes a label off, by itself or by moving onto another base, names where its items' values go: a relabel map, beside the restate map (VAN-3085). */
+import { afterEach, describe, expect, test } from 'bun:test';
+import { parseDocumentText } from '@vantage/model';
+import { testApp, headVersionOf, type TestApp } from '../testing.ts';
+import { findItem } from './access.ts';
+import { kindOf } from './kinds.ts';
+import { history } from './read.ts';
+import { move, put } from './write.ts';
+
+const opened: TestApp[] = [];
+afterEach(async () => {
+  for (const t of opened.splice(0)) await t.ctx.db.close();
+});
+
+const kind = (yaml: string) => kindOf(parseDocumentText(yaml, 'k.vantage.yaml').document!);
+
+/** A team's goals, kept until now as roadmap items: they hold horizon and promised. */
+const OLD = `title: Team goals
+kind: { prefix: TG, name: Team goals, base: roadmap-item }
+views: []
+`;
+
+async function seeded(yaml = OLD) {
+  const t = await testApp();
+  opened.push(t);
+  const owner = await t.bearer('author');
+  const ws = ((await t.json('/api/v1/workspaces', { headers: owner.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
+  expect((await t.json(`/api/v1/workspaces/${ws}/documents`, { method: 'POST', headers: owner.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
+  const slug = (await t.ctx.db.query<{ slug: string }>("select d.slug from documents d join item_kinds k on k.document_id = d.id where k.prefix = 'TG'"))[0]!.slug;
+  const save = async (text: string) => t.json(`/api/v1/workspaces/${ws}/documents/${slug}`, { method: 'PUT', headers: owner.headers, body: JSON.stringify({ yaml: text, expectedVersion: await headVersionOf(t, ws, slug) }) });
+  return { t, owner, save };
+}
+
+describe('a relabel map', () => {
+  test('names only labels the kind no longer has, each to a label it has, or drop', () => {
+    expect(() => kind('kind: { prefix: TG, name: T, base: goal, relabel: { weight: drop } }\nviews: []\n')).toThrow('relabels weight, which it still has');
+    expect(() => kind('kind: { prefix: TG, name: T, base: goal, relabel: { horizon: nowhere } }\nviews: []\n')).toThrow('relabels horizon to nowhere, which it does not have');
+    expect(kind('kind: { prefix: TG, name: T, base: goal, relabel: { horizon: drop, promised: due } }\nviews: []\n')?.relabel).toEqual({ horizon: 'drop', promised: 'due' });
+  });
+});
+
+describe('moving a kind in use onto another base', () => {
+  test('a save that would strand a label is refused; one with a relabel map drops or moves it, keeps the history, and later changes land', async () => {
+    const { t, owner, save } = await seeded();
+    const a = owner.principal;
+    await put(t.ctx, a, { kind: 'TG', title: 'Ship faster', labels: { horizon: 'now', promised: '2027-06-30' } }, 'p1');
+    await put(t.ctx, a, { kind: 'TG', title: 'Spend less', labels: { horizon: 'next' } }, 'p2');
+    const onGoal = (extra: string): string => OLD.replace('base: roadmap-item }', `base: goal, restate: { planned: draft, building: active, reported: achieved, shipped: achieved }${extra} }`);
+    const refused = await save(onGoal(''));
+    expect(refused.status).toBe(400);
+    expect(JSON.stringify(refused.body)).toContain('holding label horizon (TG-1, TG-2), which it would no longer have; name it under kind.relabel (horizon: <label> or drop)');
+    // A value the new label refuses names the items it would break.
+    expect(JSON.stringify((await save(onGoal(', relabel: { horizon: drop, promised: weight }'))).body)).toContain('relabels promised to weight, and 1 item(s) hold a value weight refuses (TG-1: 2027-06-30)');
+    expect((await save(onGoal(', relabel: { horizon: drop, promised: due }'))).status).toBe(200);
+    const one = await findItem(t.ctx, a, 'TG-1');
+    expect(one.item.labels).toEqual({ due: '2027-06-30' });
+    expect(one.item.state).toBe('draft');
+    expect((await findItem(t.ctx, a, 'TG-2')).item.labels).toEqual({});
+    expect((await history(t.ctx, one)).lines.join('\n')).toContain('relabeled: due set to 2027-06-30; horizon and promised taken off, as its kind no longer has them');
+    // Every later change lands, as it would on any goal.
+    expect((await put(t.ctx, a, { item: 'TG-1', labels: { year: 2027, weight: 60 } }, 'c1')).status).toBe('done');
+    expect((await move(t.ctx, a, 'TG-1', { to: 'active' }, 'm1')).status).toBe('done');
+  });
+});
+
+describe('a base that takes a label off', () => {
+  test('reaches the kinds built on it: refused while one strands, and its relabel map moves their items', async () => {
+    const BASE = 'title: Team goals\nkind: { prefix: TG, name: Team goals, base: goal, labels: [{ name: team, type: text }] }\nviews: []\n';
+    const { t, owner, save } = await seeded(BASE);
+    const ws = ((await t.json('/api/v1/workspaces', { headers: owner.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
+    expect((await t.json(`/api/v1/workspaces/${ws}/documents`, { method: 'POST', headers: owner.headers, body: JSON.stringify({ yaml: 'title: My goals\nkind: { prefix: MG, name: My goals, base: TG }\nviews: []\n' }) })).status).toBe(201);
+    await put(t.ctx, owner.principal, { kind: 'MG', title: 'Learn Go', labels: { team: 'platform', year: 2027 } }, 'p1');
+    const dropped = BASE.replace(', labels: [{ name: team, type: text }]', '');
+    const refused = await save(dropped);
+    expect(refused.status).toBe(400);
+    expect(JSON.stringify(refused.body)).toContain('kind MG has 1 item(s) holding label team (MG-1)');
+    expect((await save(dropped.replace('base: goal }', 'base: goal, relabel: { team: drop } }'))).status).toBe(200);
+    expect((await findItem(t.ctx, owner.principal, 'MG-1')).item.labels).toEqual({ year: 2027 });
+  });
+});

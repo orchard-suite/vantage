@@ -1535,7 +1535,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   started) short of starting the work is the triage act. A kind in use
   moves onto any lifecycle in one save with `kind.restate`, a map from
   each old state to a new one; each item gets a `restated` event, and its
-  history keeps the rest.
+  history keeps the rest. A label the kind no longer has moves the same
+  way with `kind.relabel`, to another label or `drop`, by a `relabeled`
+  event; a save that would leave items holding one is refused.
 - **Facts the hub works out.** Backlog (a state not started that an
   approval leads to, with no horizon and no milestone), stale (open with
   no event for the kind's `stale_days`), and blocked (open with a

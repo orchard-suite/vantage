@@ -143,6 +143,8 @@ export type EventData =
   | { readonly type: 'moved'; readonly from: string; readonly to: string; readonly class: StateClass; readonly note?: string; readonly revision?: string; readonly question?: true; readonly accepted?: readonly string[]; readonly on?: string; readonly proven?: string; readonly submits?: Submitter; readonly grade?: Grade }
   /** Its kind moved onto another lifecycle (VAN-3071): the state it stood in is no longer drawn, and the kind's restate map put it here; or the state it stands in changed class, and `from` and `to` are the same (VAN-3079). No gate is passed; the save of the kind is the act. */
   | { readonly type: 'restated'; readonly from: string; readonly to: string; readonly class: StateClass; readonly version: string }
+  /** Its kind no longer has a label it held (VAN-3085): the kind's relabel map moved the value to another label, or took it off (null). No gate is passed; the save of the kind is the act. */
+  | { readonly type: 'relabeled'; readonly labels: Readonly<Record<string, LabelValue | null>>; readonly version: string }
   /** Its proof now earns a done item another grade, with no move (VAN-3079): a part it waits on was certified. Only the hub writes one. */
   | { readonly type: 'graded'; readonly grade: Grade; readonly note?: string }
   /** `back` marks a run taking back a claim its beats lost, once they come again (VAN-3080). */
@@ -317,6 +319,14 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       if (d.from === d.to) return { ...s, class: d.class, grade, began: before.began ?? (d.class === 'in-progress' ? e.at : null) };
       return { ...s, state: d.to, class: d.class, stateSince: e.at, enteredFrom: d.from, began: before.began ?? (d.class === 'in-progress' ? e.at : null), grade };
     }
+    case 'relabeled': {
+      const labels: Record<string, LabelValue> = { ...before.labels };
+      for (const [k, v] of Object.entries(d.labels)) {
+        if (v === null) delete labels[k];
+        else labels[k] = v;
+      }
+      return { ...s, labels };
+    }
     case 'graded':
       return before.class === 'done' ? { ...s, grade: d.grade } : s;
     case 'held':
@@ -387,6 +397,8 @@ export function blank(d: EventData): EventData {
     }
     case 'noted':
       return { type: 'noted', text: '' };
+    case 'relabeled':
+      return { ...d, labels: Object.fromEntries(Object.keys(d.labels).map((k) => [k, null])) };
     case 'measured':
       return { type: 'measured', value: 0 };
     case 'attached':

@@ -37,6 +37,8 @@ export interface KindDef {
   readonly staleDays?: number;
   /** Each old state the lifecycle no longer draws, to the state its items take when the kind is saved (VAN-3071). */
   readonly restate?: Readonly<Record<string, string>>;
+  /** Each old label the kind no longer has, to the label its items' value moves to, or `drop` (VAN-3085). */
+  readonly relabel?: Readonly<Record<string, string>>;
 }
 
 export interface KindRow {
@@ -142,11 +144,13 @@ export function kindOf(doc: Document, built?: KindDef): KindDef | undefined {
     ...(base?.binding || own?.binding ? { binding: true as const } : {}),
     ...(staleDays !== undefined ? { staleDays } : {}),
     ...(k.restate && Object.keys(k.restate).length ? { restate: k.restate } : {}),
+    ...(k.relabel && Object.keys(k.relabel).length ? { relabel: k.relabel } : {}),
   };
   checkKind(def);
   // A kind that draws its own lifecycle over a binding one keeps what binds it.
   if (own && base?.binding) checkBinding(def, base);
   checkRestate(def);
+  checkRelabel(def);
   return def;
 }
 
@@ -220,6 +224,17 @@ function checkRestate(def: KindDef): void {
   for (const [from, to] of Object.entries(def.restate ?? {})) {
     if (def.states.some((s) => s.id === from)) throw badRequest(`kind ${def.prefix} restates ${from}, which its lifecycle still draws; restate only a state it no longer draws`);
     if (!def.states.some((s) => s.id === to)) throw badRequest(`kind ${def.prefix} restates ${from} to ${to}, which its lifecycle does not draw; its states: ${def.states.map((s) => s.id).join(', ')}`);
+  }
+}
+
+/** The word a relabel map uses to take a label off its items. */
+export const DROP = 'drop';
+
+/** A relabel map names old labels the kind no longer has, each to a label it has, or to drop. */
+function checkRelabel(def: KindDef): void {
+  for (const [from, to] of Object.entries(def.relabel ?? {})) {
+    if (def.labels.some((l) => l.name === from)) throw badRequest(`kind ${def.prefix} relabels ${from}, which it still has; relabel only a label it no longer has`);
+    if (to !== DROP && !def.labels.some((l) => l.name === to)) throw badRequest(`kind ${def.prefix} relabels ${from} to ${to}, which it does not have; name one of its labels (${def.labels.map((l) => l.name).join(', ') || 'none'}), or ${DROP}`);
   }
 }
 
