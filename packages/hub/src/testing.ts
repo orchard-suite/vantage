@@ -1,6 +1,7 @@
 /** Test fixtures: an app context over PGlite and an in-memory blob store. */
 import { syncBroker } from './events/outbox.ts';
 import { syncCatalogPush } from './catalog/push.ts';
+import { syncIndexPush } from './indexing/feed.ts';
 import { trace } from '@opentelemetry/api';
 import { connectPglite } from './db/pglite.ts';
 import { scoped } from './db/test-scope.ts';
@@ -16,7 +17,7 @@ import type { Principal } from './auth/principal.ts';
 import { createHubApp } from './web/app.ts';
 import { createToken } from './auth/tokens.ts';
 import { createRegistry, type Connector } from '@vantage/connectors';
-import { defaultTargets } from '@vantage/publish';
+import { defaultTargets, IndexTargetRegistry, type IndexTarget } from '@vantage/publish';
 import { createRenderPool } from './render/pool.ts';
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type JWK } from 'jose';
 import { connectorTokensFrom } from './auth/connector-token.ts';
@@ -99,6 +100,8 @@ export interface TestOptions {
   /** Connectors the test registers; the default registry's network connectors stay out of tests. */
   readonly connectors?: readonly Connector[];
   readonly fetch?: typeof fetch;
+  /** Index targets the test registers, such as the fixture index. */
+  readonly indexTargets?: readonly IndexTarget[];
 }
 
 export async function testContext(opts: TestOptions = {}): Promise<AppContext> {
@@ -107,9 +110,10 @@ export async function testContext(opts: TestOptions = {}): Promise<AppContext> {
   await migrate(db, silentLogger);
   await syncBroker(db, config);
   await syncCatalogPush(db, config);
+  await syncIndexPush(db, config);
   const fetchImpl: typeof fetch = opts.fetch ?? noNetwork();
   const render = createRenderPool({ threads: config.RENDER_THREADS, timeoutMs: config.RENDER_TIMEOUT_SECONDS * 1000, maxQueue: config.RENDER_QUEUE, log: silentLogger });
-  return { config, db, dbRead: db, blob: memoryBlobStore(), log: silentLogger, tracer: trace.getTracer('test'), metrics: createHubMetrics(), connectors: createRegistry(opts.connectors ?? []), targets: defaultTargets(), fetch: fetchImpl, render, ai: providerFromConfig(config, fetchImpl, silentLogger) };
+  return { config, db, dbRead: db, blob: memoryBlobStore(), log: silentLogger, tracer: trace.getTracer('test'), metrics: createHubMetrics(), connectors: createRegistry(opts.connectors ?? []), targets: defaultTargets(), indexTargets: (opts.indexTargets ?? []).reduce((r, x) => r.register(x), new IndexTargetRegistry()), fetch: fetchImpl, render, ai: providerFromConfig(config, fetchImpl, silentLogger) };
 }
 
 /** A fetch that answers every request with a failure, so a test that reaches the network fails loudly. */

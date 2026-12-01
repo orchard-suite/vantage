@@ -528,6 +528,45 @@ SharePoint note: modern pages do not run script from uploaded HTML. The
 SharePoint target writes PNG, SVG, and PDF to a library and, for interactive
 diagrams, points an embed at a storage account static site or at the hub.
 
+### Index targets (VAN-3084)
+
+An index target keeps an enterprise search index equal to what people may
+open in Vantage (`packages/publish/src/index-target.ts`; one file per
+index, with fixture tests; `fixtureIndexTarget` holds one in memory).
+
+```ts
+export interface IndexTarget {
+  readonly id: string;
+  readonly configSchema: ZodType;
+  register(ctx: TargetContext, schemas: IndexSchema[]): Promise<void>; // resolves once the index is ready
+  apply(ctx: TargetContext, changes: IndexChange[]): Promise<IndexResult>; // puts and removals, in order
+}
+```
+
+- **What is indexed.** One item per Markdown page of a document, per
+  decision record, per journal day, and per tracked item, in a workspace in
+  service. An archived or deleted workspace yields nothing, and archiving
+  one removes each of its items (VAN-3077).
+- **An item** carries `title`, `url`, and `iconUrl`, each with that
+  semantic label; its text as content (a tracked item's body with its
+  comments folded in, never its files); and the filter fields
+  `workspace`, `kind`, `state`, `date`, `owner`, and `source` (`vantage`,
+  or the system and key a mirror reads it from).
+- **Two collections**, whose schemas are data every target registers:
+  `documents` (pages, records, journal days) and `work` (tracked items).
+  A schema change is registered again before the next push.
+- **Access.** Each item's access list comes from its workspace: a
+  personal workspace grants its owner, a team workspace the group of its
+  members. The target maps each grant to the index's own identities.
+- **The feed.** Every save, delete, archive, restore, and mirror switch
+  queues a row in the index feed in the same transaction, by trigger; a
+  store with no trigger queues with `queueIndex`. The worker's `index`
+  job takes the rows in order, builds what the index should hold of each
+  thing now, and sends the puts and the removals that make it so, keeping
+  a ledger of what the index holds. A push the index refuses keeps its
+  rows with a later try, 15 seconds doubling to an hour; nothing is
+  dropped.
+
 ## The hub (package hub)
 
 ### Surfaces
