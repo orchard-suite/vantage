@@ -83,6 +83,12 @@ export interface Connector<C = unknown> {
    * the fact `ticket`. A ticket a run no longer reports is closed.
    */
   readTickets?(config: C, keys: readonly string[]): C;
+  /**
+   * The config asked to read everything again, not only what changed since
+   * the last run, for a kind that mirrors a tracker: the hub asks it of a
+   * copy whose push failed for good (VAN-3078), and the run says `full`.
+   */
+  readAll?(config: C): C;
   /** For a kind that reads code (VAN-3037): whether this config reads the repository, named host/owner/name. */
   readsRepository?(config: C, repository: string): boolean;
   /**

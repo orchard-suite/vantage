@@ -46,6 +46,13 @@ describe('batch schema', () => {
     expect(() => mergeBatches([{ ...merged, source: 'x' }, merged], '2026-10-28T10:00:02Z')).toThrow('sources differ');
   });
 
+  test("mergeBatches keeps a tracker mirror's word that it read every ticket and owes no file (VAN-3078)", () => {
+    const run = (b: Partial<Batch>): Batch => mergeBatches([{ source: 's', observed: '2026-10-28T10:00:00Z', partial: true, entities: [], relations: [], ...b }], '2026-10-28T10:00:02Z');
+    expect(run({ complete: true, full: true })).toMatchObject({ complete: true, full: true });
+    expect(run({})).not.toHaveProperty('complete');
+    expect(run({})).not.toHaveProperty('full');
+  });
+
   test('splitBatch sends a batch that fits whole, and one that does not as history slices then the full read', () => {
     const history = (r: number) => ({ repository: `git.example.com/acme/r${r}`, branch: 'main', head: 'aaa1111', commits: [{ sha: 'aaa1111', files: [{ path: 'a.ts', patch: 'x'.repeat(300) }] }] });
     const batch: Batch = { source: 's', observed: '2026-10-28T10:00:00Z', entities: [{ id: 'a', type: 't', name: 'A' }], relations: [], changes: Array.from({ length: 10 }, (_, r) => history(r)) };
