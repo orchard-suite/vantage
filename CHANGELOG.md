@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.80.0](https://github.com/orchard-suite/vantage/compare/v4.79.1...v4.80.0) (2026-12-01)
+
+### Features
+
+* **vantage:** index journal days from their store ([e2883f4](https://github.com/orchard-suite/vantage/commit/e2883f4bec28fe7135bc541d6e51ed43968b75bb))
+
 ## [4.79.1](https://github.com/orchard-suite/vantage/compare/v4.79.0...v4.79.1) (2026-12-01)
 
 ### Bug Fixes
