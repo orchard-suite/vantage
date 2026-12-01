@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.78.0](https://github.com/orchard-suite/vantage/compare/v4.77.0...v4.78.0) (2026-12-01)
+
+### Features
+
+* **vantage:** push saves to an index target ([e5133d1](https://github.com/orchard-suite/vantage/commit/e5133d1962d0d3c190d2c8cff2e3a5c788a34091))
+* **vantage:** say a mirrored item is read-only ([f4782cf](https://github.com/orchard-suite/vantage/commit/f4782cfc2257cf5370d464f4b4fa81d44d28dc27))
+
 ## [4.77.0](https://github.com/orchard-suite/vantage/compare/v4.76.2...v4.77.0) (2026-12-01)
 
 ### Features
