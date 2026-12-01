@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.84.0](https://github.com/orchard-suite/vantage/compare/v4.83.1...v4.84.0) (2026-12-01)
+
+### Features
+
+* **vantage:** say the mission in the plugin ([60b042a](https://github.com/orchard-suite/vantage/commit/60b042a943ee48d3ed539e3ab2f53871dc40584a))
+
 ## [4.83.1](https://github.com/orchard-suite/vantage/compare/v4.83.0...v4.83.1) (2026-12-01)
 
 ### Bug Fixes
