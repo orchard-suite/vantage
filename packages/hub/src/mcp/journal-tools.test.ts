@@ -45,10 +45,10 @@ describe('the journal tool contract on the hub', () => {
     await t.ctx.db.close();
   });
 
-  test('the six tools are listed by the hub door, the reads marked read-only, and only the owner writes', async () => {
+  test('a journal client is listed the six tools, the reads marked read-only, and nobody writes a team journal', async () => {
     const t = await testApp();
     const me = await t.bearer('ada');
-    const a = await agent(t, me.headers);
+    const a = await agent(t, me.headers, '?tools=journal');
     const tools = new Map((await a.client.listTools()).tools.map((x: Tool) => [x.name, x]));
     for (const name of JOURNAL_TOOLS) expect(tools.has(name)).toBe(true);
     expect(['estate', 'read_journal', 'list_pages', 'read_page'].map((n) => tools.get(n)!.annotations?.readOnlyHint)).toEqual([true, true, true, true]);

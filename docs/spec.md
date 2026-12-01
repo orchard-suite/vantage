@@ -869,8 +869,11 @@ export interface IndexTarget {
 - The hub's MCP door serves the journal plugin's six tools (`estate`,
   `read_journal`, `write_journal`, `list_pages`, `read_page`,
   `write_page`) with the plugin's names, arguments, and words, against the
-  caller's personal workspace (VAN-5015). A contract fixture, copied from
-  the plugin, holds both stores to the same answers.
+  caller's personal workspace (VAN-5015). The door lists them for a client
+  that connects at `/mcp?tools=journal` (an office chat assistant) and
+  answers them by name for any client, so the default tool list keeps its
+  budget. A contract fixture, copied from the plugin, holds both stores to
+  the same answers.
 - An edit is a list of path operations applied in order to the version it
   names and saved as one version; if one fails, nothing is saved and the
   answer names it. Lines the operations do not touch keep their text and

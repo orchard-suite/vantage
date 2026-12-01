@@ -19,7 +19,9 @@ describe('the agent door over http', () => {
     expect((await t.app.request('/mcp', { method: 'POST', body: '{}' })).status).toBe(401);
     const a = await agent(t, me.headers);
     const tools = (await a.client.listTools()).tools.map((x) => x.name);
-    expect(tools).toEqual([...CORE, ...JOURNAL_TOOLS, TOOL_DOOR]);
+    expect(tools).toEqual([...CORE, TOOL_DOOR]);
+    const journal = (await (await agent(t, me.headers, '?tools=journal')).client.listTools()).tools.map((x) => x.name);
+    expect(journal).toEqual([...CORE, ...JOURNAL_TOOLS, TOOL_DOOR]);
     expect(a.client.getInstructions()).toStartWith(INSTRUCTIONS_LEAD);
     expect(INSTRUCTIONS_LEAD.length).toBeLessThanOrEqual(BUDGET.standing.instructionsLead);
     // A host that loads tools on demand itself asks for every tool, and gets no door.

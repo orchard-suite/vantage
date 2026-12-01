@@ -1706,7 +1706,9 @@ Settings, and nobody writes a team journal yet; it only reads.
   first page written to a new document makes it a pages document. A path
   inside `journal/` is refused; a day is written at `~/journal/<date>`.
 - The hub's own door also serves the journal plugin's six tools, with
-  its names, arguments, and words, against your personal workspace:
+  its names, arguments, and words, against your personal workspace. A
+  client connected at `/mcp?tools=journal` sees them listed beside the
+  core; any client may call them by name:
   `estate`, `read_journal` (with `from` and `to` for a range of days, a
   page of days at a time), `write_journal`, `list_pages`, `read_page`,
   and `write_page`. A client with no plugin keeps the journal with them;
