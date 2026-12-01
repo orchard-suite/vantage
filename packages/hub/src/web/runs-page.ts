@@ -19,6 +19,7 @@ import { eventWhat } from '../tracking/read.ts';
 import { besideOf, ESTATE, MY_WORKSPACES, runsIn, runWhole, windowOf, windowPart, type RunLane, type RunsAnswer, type RunWhole, type Where, type Window } from '../tracking/runs.ts';
 import { readsEstate } from '../authz.ts';
 import { tookText, whoText, windowText } from '../tracking/runs-text.ts';
+import { who } from './people.ts';
 
 export interface RunsView {
   readonly answer: RunsAnswer;
@@ -149,7 +150,7 @@ export function runHtml(r: RunWhole, links: Links, href: Href, w: Pick<Window, '
   const tags = [...new Set(r.items.flatMap((i) => i.releases))];
   const h = r.handout;
   const handout = h
-    ? `<div class="run-handout"><b>Handed out by ${escapeHtml(h.byName)}, ${escapeHtml(whenText(h.at))}${h.from ? `, from run ${escapeHtml(h.from)}` : ''}</b><p>${escapeHtml(h.words)}</p>${h.items?.length ? `<p>Items: ${h.items.map((k) => keyLink(links, k)).join(', ')}</p>` : ''}${h.query ? `<p>Query: <code>${escapeHtml(h.query)}</code></p>` : ''}</div>`
+    ? `<div class="run-handout"><b>Handed out by ${who(h.byName)}, ${escapeHtml(whenText(h.at))}${h.from ? `, from run ${escapeHtml(h.from)}` : ''}</b><p>${escapeHtml(h.words)}</p>${h.items?.length ? `<p>Items: ${h.items.map((k) => keyLink(links, k)).join(', ')}</p>` : ''}${h.query ? `<p>Query: <code>${escapeHtml(h.query)}</code></p>` : ''}</div>`
     : '<div class="run-handout">No hand-out was kept, so this shows only what the run did.</div>';
   const tiles = `<div class="run-tiles"><div><b>${shipped} of ${r.items.length}</b><span>items shipped</span></div><div><b>${escapeHtml(tookText(Date.parse(r.last) - Date.parse(r.started)))}</b><span>in the run</span></div><div><b>${tags.length}</b><span>release${tags.length === 1 ? '' : 's'}</span></div><div><b>${r.filed.length}</b><span>items filed</span></div></div>`;
   const rows = r.items

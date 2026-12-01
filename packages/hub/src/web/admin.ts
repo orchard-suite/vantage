@@ -21,6 +21,7 @@ import { FAVORITES_ADMIN_SCRIPT, favoritesSettingSection } from './admin-favorit
 import type { FavoritesSetting } from '../favorites/model.ts';
 import { clockOf, dayOf } from '../day.ts';
 import { nextFire } from '../worker/cron.ts';
+import { who } from './people.ts';
 
 export type AdminPolicy = Pick<Config, 'TEAM_WORKSPACES' | 'PUBLICATION_APPROVAL' | 'CONNECTOR_APPROVAL' | 'GUEST_LINKS' | 'SIGN_IN_GROUPS' | 'AI_BASE_URL' | 'AI_MODEL' | 'TIME_ZONE' | 'REVIEW_CRON'>;
 
@@ -65,7 +66,7 @@ function workspaceTile(w: AdminWorkspace): MapTile {
     bytes: w.bytes,
     tone: wsTone(w),
     name: w.name,
-    lines: [`<span class="a-num">${bytes(w.bytes)}</span> · ${plural(w.diagrams, 'diagram')}`, escapeHtml(owner)],
+    lines: [`<span class="a-num">${bytes(w.bytes)}</span> · ${plural(w.diagrams, 'diagram')}`, who(owner)],
     tags: marks(w) + purgeNote(w),
     title: `${w.name}: ${bytes(w.bytes)}, ${plural(w.diagrams, 'diagram')}, ${owner}`,
   };
@@ -146,7 +147,7 @@ function results(m: AdminHomeModel, q: string, now: number): string {
   const people = fp.people.filter((p) => p.name.toLowerCase().includes(needle) || (p.email ?? '').toLowerCase().includes(needle));
   const found = m.found ?? [];
   const diagrams = found.length
-    ? `<ul class="found">${found.map((d) => `<li><a class="link" href="/w/${encodeURIComponent(d.workspaceSlug)}/${encodeURIComponent(d.slug)}"><b>${escapeHtml(d.name)}</b></a><span>in <a class="link" href="${wsAdminHref(d.workspaceSlug)}">${escapeHtml(d.workspaceName)}</a>${d.maker ? `, made by ${escapeHtml(d.maker)}` : ''}, changed ${when(d.updatedAt, now).toLowerCase()}</span></li>`).join('')}</ul>`
+    ? `<ul class="found">${found.map((d) => `<li><a class="link" href="/w/${encodeURIComponent(d.workspaceSlug)}/${encodeURIComponent(d.slug)}"><b>${escapeHtml(d.name)}</b></a><span>in <a class="link" href="${wsAdminHref(d.workspaceSlug)}">${escapeHtml(d.workspaceName)}</a>${d.maker ? `, made by ${who(d.maker)}` : ''}, changed ${when(d.updatedAt, now).toLowerCase()}</span></li>`).join('')}</ul>`
     : '<p class="none-line">No diagram names hold those words.</p>';
   return `<header class="adm-head"><div><h1>Found for “${escapeHtml(q)}”</h1><p class="adm-sum"><a class="link" href="/admin">Back to the whole deployment</a></p></div>${searchBox(q)}</header>
 <section class="adm-sec"><h2 class="sec">Workspaces <span class="tally">${ws.length}</span></h2>${workspaceList(ws, now)}</section>
