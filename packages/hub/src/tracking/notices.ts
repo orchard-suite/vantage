@@ -44,6 +44,8 @@ export interface NoticeInput {
   readonly askedBy?: string | null;
   /** The people the event's note mentions, by user id. */
   readonly mentioned?: readonly string[];
+  /** The name of the item's scope in the tree, for words a person reads; the scope's id when the tree does not name it. */
+  readonly scopeName?: string;
   readonly today: string;
   readonly soonDays: number;
 }
@@ -155,7 +157,7 @@ function eventNotices(input: NoticeInput): Notice[] {
     case 'created': {
       // A new insight goes to its owner, the scope's steward, as what the data shows (VAN-3032); that one notice stands for being given it.
       if (rootOf(def) === 'insight') {
-        out.push({ kind: 'insight', to: ownerPeople(after.owner, teams), title: `New insight${after.scope ? ` on ${after.scope}` : ''}: ${title}`, text: clip(`${by} raised ${k}${typeof after.labels['severity'] === 'string' ? `, ${after.labels['severity']} severity` : ''}. It ends when an item, a risk, a proposal, or a decision comes from it, or when you dismiss it with a reason.`) });
+        out.push({ kind: 'insight', to: ownerPeople(after.owner, teams), title: `New insight${after.scope ? ` on ${input.scopeName ?? after.scope}` : ''}: ${title}`, text: clip(`${by} raised ${k}${typeof after.labels['severity'] === 'string' ? `, ${after.labels['severity']} severity` : ''}. It ends when an item, a risk, a proposal, or a decision comes from it, or when you dismiss it with a reason.`) });
         break;
       }
       // A new item that already waits on someone, a proposal on its owner, tells them so, and that one notice stands for being given it.

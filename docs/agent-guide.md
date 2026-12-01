@@ -1943,10 +1943,19 @@ checked. A clash you cannot settle by naming is a conflict.
 
 **Stale references come on their own.** On every record write the hub's
 `stale-reference` detector files an insight for each accepted record
-that cites a superseded record, names a declined or deprecated record in
-`related`, or still uses a name a later record retired. Its body ends with
-`## Fix`: the one `vantage_patch` edit that ends it. Send that edit to
-accept it; the insight ends by itself once the record no longer says it.
+that cites a superseded record in its prose, names a declined or
+deprecated record in `related`, or still uses a name a later record
+retired. It never flags the record that did the replacing, or a record
+that names the old one on purpose in `supersedes`, `amends`, or
+`related`; a card it no longer finds ends by itself on the next run. Its
+body ends with `## Acts`, the two ways to end it: update the link (the
+one `vantage_patch` edit, sent with `minor: true` so Last updated stays;
+the insight ends by itself once the record no longer says it), or keep
+it as is when the mention is history (move it to `dismissed` with a
+note; it is not raised again until what the record says changes). A
+person has the same two acts on the card's row in the Inbox and in its
+pane, where the Inbox shows a workspace's cards as one row that opens
+them one by one.
 
 **Sweep a registry seam by seam.** `vantage_outline <PREFIX>#seams` lists
 the seams with their records, the records on no seam by category, the
@@ -3188,10 +3197,18 @@ views: []
   - `steward-unresolved`: a scope that serves a workspace or open work
     names a steward who is nobody on the hub, so its items get no owner;
     filed in the scope above it.
+  - `stale-reference`: an accepted record still points to a record or a
+    name a later record replaced (see Conflicts between records).
 - **What one holds.** Labels `detector`, `subject` (what it is about),
   `severity` (high, medium, low), and `fingerprint`, a hash of its
-  facts. Its body lists its evidence by address (`SW-12#history`,
-  `PLANM-2#forecast`, `standard/checkout`) and its facts. Its scope is the
+  facts. Its body opens with one line for a person, what to do about
+  it, then lists its evidence by address (`SW-12#history`,
+  `PLANM-2#forecast`, `standard/checkout`), its facts under `## Facts`,
+  and, when it has a fix, the acts that end it under `## Acts`. A person
+  sees the title, that line, and the evidence; the detector, the subject,
+  the fingerprint, the facts, and the edit stay in the text for agents.
+  An open card takes its detector's words as they are now: when a
+  detector says it better, the hub rewords the cards still open. Its scope is the
   finding's, and its owner that scope's steward. A detector files into
   the insight kind whose workspace serves the scope or the nearest scope
   above it; with no such kind it raises nothing and says so in its log.

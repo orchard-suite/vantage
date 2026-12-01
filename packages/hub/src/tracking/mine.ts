@@ -16,6 +16,8 @@ import { stateById } from './store.ts';
 import { waitsOn } from './notices.ts';
 import { changesOf, recordsWaitingOn, type WaitingRecord } from '../decisions/rule.ts';
 import { conflictAsk, conflictsWaitingOn, type WaitingConflict } from '../conflicts/waiting.ts';
+import { isInsight } from '../insights/insight.ts';
+import { isStaleCard } from '../insights/settle.ts';
 
 export interface MineList {
   readonly rows: readonly Row[];
@@ -30,7 +32,7 @@ export interface Mine {
   /** Items an agent of theirs stopped on before it finished, held for it to resume (VAN-3080). */
   readonly stopped: MineList;
   /** Items that wait on the person, each with what it waits for, and the proposed records they accept or decline. */
-  readonly waiting: MineList & { readonly why: Readonly<Record<string, readonly string[]>>; readonly records: { readonly rows: readonly WaitingRecord[]; readonly total: number }; readonly conflicts: { readonly rows: readonly WaitingConflict[]; readonly total: number } };
+  readonly waiting: MineList & { readonly why: Readonly<Record<string, readonly string[]>>; readonly records: { readonly rows: readonly WaitingRecord[]; readonly total: number }; readonly conflicts: { readonly rows: readonly WaitingConflict[]; readonly total: number }; readonly stale: readonly StaleGroup[] };
   /** Items the person watches. */
   readonly watched: MineList;
   /** Items the person owns, holds, or watches that are overdue, then those due soon. */
@@ -39,13 +41,20 @@ export interface Mine {
   readonly elsewhere?: Elsewhere;
 }
 
+/** The stale-reference cards that wait on a person in one workspace (VAN-3072), kept apart so they never bury the other waits: how many, and the first to open. */
+export interface StaleGroup {
+  readonly workspace: string;
+  readonly total: number;
+  readonly first: Row;
+}
+
 /** The most rows each list answers; its total says how many more there are. */
 export const MINE_PAGE = 20;
 
 /** The most items read to find what waits on a person; past it the oldest go unread. */
 const WAIT_SCAN = 200;
 
-async function waitingOnMe(ctx: AppContext, p: Principal, limit: number): Promise<{ keys: string[]; why: Record<string, string[]> }> {
+async function waitingOnMe(ctx: AppContext, p: Principal, limit: number): Promise<{ keys: string[]; why: Record<string, string[]>; stale: string[] }> {
   // Candidates are the open items that name the person or a team of theirs as owner, asker, or a role; the rules then say which wait on them.
   const ids = await ctx.dbRead.query<{ id: string }>(
     `select i.id from items i where i.org_id = $1 and i.class <> 'done' and (
@@ -56,6 +65,7 @@ async function waitingOnMe(ctx: AppContext, p: Principal, limit: number): Promis
   );
   const kinds = new Map<string, { kind: KindRow; members: Members } | undefined>();
   const keys: string[] = [];
+  const stale: string[] = [];
   const why: Record<string, string[]> = {};
   for (const { id } of ids) {
     const item = await stateById(ctx.dbRead, id);
@@ -67,11 +77,23 @@ async function waitingOnMe(ctx: AppContext, p: Principal, limit: number): Promis
     const k = kinds.get(item.kindId);
     const labels = k ? waitsOn(k.kind.definition, item, p, k.members) : [];
     if (!labels.length) continue;
+    if (k && isInsight(k.kind.definition) && isStaleCard(item.labels)) {
+      stale.push(item.key);
+      continue;
+    }
     keys.push(item.key);
     why[item.key] = labels;
     if (keys.length >= limit) break;
   }
-  return { keys, why };
+  return { keys, why, stale };
+}
+
+/** Stale-reference cards by workspace, each group's cards in the order they were raised. */
+function staleGroups(rows: readonly Row[]): StaleGroup[] {
+  const by = new Map<string, Row[]>();
+  for (const r of rows) (by.get(r.workspace) ?? by.set(r.workspace, []).get(r.workspace)!).push(r);
+  const number = (r: Row): number => Number(r.key.slice(r.key.lastIndexOf('-') + 1));
+  return [...by.entries()].map(([workspace, rs]) => ({ workspace, total: rs.length, first: [...rs].sort((a, b) => number(a) - number(b))[0]! }));
 }
 
 /** The person's own work, each list a page of rows and its total. */
@@ -89,7 +111,8 @@ export async function mine(ctx: AppContext, p: Principal, limit = MINE_PAGE): Pr
   const order = new Map(w.keys.map((k, i) => [k, i]));
   const records = await recordsWaitingOn(ctx, p, limit);
   const conflicts = await conflictsWaitingOn(ctx, p, limit);
-  const waiting = { rows: [...waitRows.rows].sort((a, b) => order.get(a.key)! - order.get(b.key)!).slice(0, limit), total: waitRows.total, why: w.why, records, conflicts };
+  const staleRows = w.stale.length ? await find(ctx, p, { keys: w.stale, limit: Math.min(w.stale.length, 100) }) : { rows: [], total: 0 };
+  const waiting = { rows: [...waitRows.rows].sort((a, b) => order.get(a.key)! - order.get(b.key)!).slice(0, limit), total: waitRows.total, why: w.why, records, conflicts, stale: staleGroups(staleRows.rows) };
   const watched = await list(await find(ctx, p, { watcher: 'me', ...page }));
   // What is due among the person's own: owned, held, or watched, overdue first.
   const theirs = [...new Set([...owned.rows, ...(await find(ctx, p, { holder: 'me', open: true, limit: 100 })).rows, ...watched.rows].map((r) => r.key))];
@@ -129,6 +152,8 @@ export function mineText(m: Mine, root = ''): string {
     ...(rec.total > rec.rows.length ? [`  ${rec.total - rec.rows.length} more. more: GET /api/v1/items?list=mine`] : []),
     `Conflicts between records that wait on you to settle them (${m.waiting.conflicts.total}); only your person settles one, read it with vantage_read conflicts/<n>:`,
     ...(m.waiting.conflicts.rows.length ? m.waiting.conflicts.rows.map((c) => `  conflicts/${c.number}  ${c.records.join(' and ')}  ${conflictAsk(c)}  ${root}${c.url}`) : ['  none']),
+    `Old links in records that wait on you, by workspace; update or keep each (vantage_read one for its two acts):`,
+    ...(m.waiting.stale.length ? m.waiting.stale.map((g) => `  ${g.workspace}  ${g.total} old link${g.total === 1 ? '' : 's'}  first ${g.first.key}  more: vantage_outline "?label: detector=stale-reference state: open"`) : ['  none']),
     ...elsewhereText(m.elsewhere),
     '',
     ...section('Your agents work now', m.running, 'GET /api/v1/items?working=me'),

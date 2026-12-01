@@ -26,6 +26,7 @@ import { dayText, whenText } from '../day.ts';
 import { agentFace, historyLine, named, person, ring } from './marks.ts';
 import { itemCrumbs, linksSection, partsSection, planHref, setsDateHtml } from './item-tree.ts';
 import type { Related } from '../tracking/related.ts';
+import { AGENT_LABELS } from './insight-view.ts';
 
 export interface ItemPageModel {
   readonly card: Card;
@@ -57,6 +58,10 @@ export interface ItemPageModel {
   readonly partKinds: readonly string[];
   /** Who an agent's live claim is for, when the reader may stop its run: `me`, or that person's address for an author (VAN-3080). */
   readonly stops?: string | undefined;
+  /** Its scope as a person says it, from the scope tree: "Payments, a team". */
+  readonly scopeText?: string | undefined;
+  /** For an insight: the line that says what to do, the evidence, and its acts; what is for agents stays out (insight-view.ts). */
+  readonly insight?: { readonly lead: string; readonly rest: string; readonly acts: string } | undefined;
 }
 
 const STANDS: Record<Card['class'], string> = { 'not-started': 'has not started', 'in-progress': 'is under way', done: 'is done', parked: 'is parked' };
@@ -85,7 +90,7 @@ function whenSection(o: Outlook, keys: KeyLinks, r: Related): string {
   return `<section class="rl-sec item-when" aria-labelledby="w-when"><h2 id="w-when">When it should be done</h2><div class="tiles">${o.p50 === o.p85 ? `<div><small>Almost surely by</small><strong>${escapeHtml(dayText(o.p50))}</strong></div>` : `<div><small>Likely by</small><strong>${escapeHtml(dayText(o.p50))}</strong></div><div><small>Almost surely by</small><strong>${escapeHtml(dayText(o.p85))}</strong></div>`}</div><p>${basis}${after}</p></section>`;
 }
 
-/** A scope as a person says it: "program:shop" is "shop, a program". */
+/** A scope the tree does not name, as a person says it: "program:shop" is "shop, a program". */
 const scopeWords = (scope: string): string => scope.replace(/^([a-z-]+):(.+)$/, (_, kind: string, name: string) => `${name}, a ${kind}`);
 
 /** What else the owner is to the item, as tags beside their name, so the rail names them once. */
@@ -127,7 +132,7 @@ export function itemBody(ws: AccessibleWorkspace | undefined, wsName: string, m:
     ...(c.resume ? [row('Working', `${agentFace(c.resume.agent, false)}<span>${escapeHtml(`Stopped before it finished; held for ${c.resume.agent} to resume until ${whenText(c.resume.until)}`)}</span>`)] : []),
     ...(c.delegated ? [row('Delegated', escapeHtml(c.delegated))] : []),
     ...(c.due ? [row('Due', `${escapeHtml(dueText(c.due))}${c.due.overdue ? ' <span class="pill bad">Overdue</span>' : ''}`)] : []),
-    ...Object.entries(c.labels).filter(([k]) => !(c.due && k === 'due')).map(([k, v]) => row(escapeHtml(labelName(k)), keyedHtml(String(v), m.keys))),
+    ...Object.entries(c.labels).filter(([k]) => !(c.due && k === 'due') && !(m.insight && AGENT_LABELS.has(k))).map(([k, v]) => row(escapeHtml(labelName(k)), keyedHtml(String(v), m.keys))),
     ...(c.span ? [row('Span', escapeHtml(spanText(c.span)))] : []),
     ...(c.milestone ? [row('Milestone', escapeHtml(rollupText(c.milestone)))] : []),
     ...(c.exposure ? [row('Exposure', escapeHtml(c.exposure))] : []),
@@ -135,7 +140,7 @@ export function itemBody(ws: AccessibleWorkspace | undefined, wsName: string, m:
     ...(c.forecast && !c.outlook ? [row('Forecast', keyedHtml(c.forecast, m.keys))] : []),
     ...(c.asker && c.asker !== c.owner ? [row('Asked by', people([c.asker]))] : []),
     ...(c.watchers.length ? [row('Watched by', people(c.watchers))] : []),
-    ...(c.scope ? [row('Scope', escapeHtml(scopeWords(c.scope)))] : []),
+    ...(c.scope ? [row('Scope', escapeHtml(m.scopeText ?? scopeWords(c.scope)))] : []),
     ...(c.unreadable ? [row('Cannot read', escapeHtml(c.unreadable.join('; ')))] : []),
     // A mirrored item says where it is kept and where to change it, while its workspace mirrors (VAN-3076).
     ...(c.mirrored && c.source
@@ -145,11 +150,12 @@ export function itemBody(ws: AccessibleWorkspace | undefined, wsName: string, m:
   ];
   const holdBtn = m.author ? `<button role="menuitem" type="button" data-work="${escapeHtml(api)}/${m.held ? 'release' : 'hold'}">${m.held ? 'Let go of it' : 'Hold it'}</button>` : '';
   const watchBtn = `<button role="menuitem" type="button" data-work="${escapeHtml(api)}/${m.watching ? 'release' : 'hold'}" data-body='{"watch":true}' title="${m.watching ? 'Stop hearing about it' : 'Hear about its questions, answers, due dates, and lapsed runs without holding it'}">${m.watching ? 'Stop watching' : 'Watch'}</button>`;
-  const moves = m.moves.map((o) => moveHtml(api, o)).join('');
+  // An insight with acts of its own offers them in place of the plain dismiss.
+  const moves = m.moves.filter((o) => !(m.insight?.acts && o.to === 'dismissed')).map((o) => moveHtml(api, o)).join('');
   // A person stops an agent's run by letting go of its claim for it (VAN-3080): the claim ends, and the run changes the item no more.
   const stopBtn = m.stops ? `<button class="btn sm" type="button" data-work="${escapeHtml(api)}/release" data-body="${escapeHtml(JSON.stringify({ person: m.stops }))}" title="End the claim; the run's next change to this item is refused">Stop this run</button>` : '';
   const more = `<details class="item-more"><summary class="btn sm" aria-label="More acts">${ico('more', 15)}</summary><div class="menu" role="menu">${holdBtn}${watchBtn}</div></details>`;
-  const actions = `<section class="rl-sec work-actions item-acts" aria-label="Moves open to you">${moves || '<p class="rl-none">No move is open to you from here.</p>'}${stopBtn}${more}<p class="work-error" role="alert" hidden></p></section>`;
+  const actions = `<section class="rl-sec work-actions item-acts" aria-label="Moves open to you">${moves || (m.insight?.acts ? '' : '<p class="rl-none">No move is open to you from here.</p>')}${stopBtn}${more}<p class="work-error" role="alert" hidden></p></section>`;
   const when = c.outlook ? whenSection(c.outlook, m.keys, c.related) : '';
   const rail = `<aside class="rec-rail" aria-label="About this item" data-live="rail"><dl class="rec-props">${props.join('')}</dl>${actions}${when}</aside>`;
   const noteForm = m.author ? `<form class="work-note item-say" data-api="${escapeHtml(api)}/notes"><label class="sr-only" for="work-note">Add a note</label><textarea class="field" id="work-note" name="text" rows="2" maxlength="4000" placeholder="Add a note" required></textarea><button class="btn sm">Add note</button></form>` : '';
@@ -160,7 +166,9 @@ export function itemBody(ws: AccessibleWorkspace | undefined, wsName: string, m:
   const events = m.history.map((x) => { const h = historyLine(x); return `<li>${h.at ? `<time>${escapeHtml(h.at)}</time>` : ''}<span>${keyedHtml(linkWords(h.text), m.keys)}</span></li>`; }).join('');
   // One stream, as a person follows the work: what happened, the notes on it, and the note they add next.
   const activity = events || notes || noteForm ? `<h2>Activity</h2><ol class="item-history" data-live="history">${events}${notes}</ol>${noteForm}` : '';
-  const body = c.hasBody ? `<section class="work-body rec-body" aria-label="The work"><h2>About this work</h2>${m.body.trim() ? bodyHtml(`${c.key}-b`, m.body, m.keys) : '<p class="none">No description yet.</p>'}</section>` : '';
+  const body = m.insight
+    ? `<section class="work-body rec-body ins-card" aria-label="What it found">${m.insight.lead ? `<p class="ins-lead">${keyedHtml(m.insight.lead, m.keys)}</p>` : ''}${m.insight.acts}${m.insight.rest ? bodyHtml(`${c.key}-b`, m.insight.rest, m.keys) : ''}</section>`
+    : c.hasBody ? `<section class="work-body rec-body" aria-label="The work"><h2>About this work</h2>${m.body.trim() ? bodyHtml(`${c.key}-b`, m.body, m.keys) : '<p class="none">No description yet.</p>'}</section>` : '';
   const proposal = c.proposal ? `<article class="dec-body">${proposalSection(api, c.proposal, !!m.accepts)}</article>` : '';
   const standing = m.evidence?.length || m.barred?.length ? standingSection(m.evidence ?? [], m.barred ?? []) : '<div class="work-live" data-runs></div>';
   const tree = `${partsSection(c.key, c.related, m.author, m.partKinds)}${linksSection(c.related)}`;

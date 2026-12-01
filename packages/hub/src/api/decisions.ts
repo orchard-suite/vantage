@@ -18,6 +18,7 @@ import { discardDecision } from '../decisions/discard.ts';
 import { StatusSchema } from '../decisions/types.ts';
 import { ruleDecision } from '../decisions/rule.ts';
 import { settleConflict } from '../conflicts/settle.ts';
+import { parseStaleAct, settleStale } from '../insights/settle.ts';
 
 const RECORD = 'title, category, status, decidedOn, updatedOn, deciders, authors, owner, context, decision, consequences, alternatives [{option, rejected}], related, position {line, binding, binds, locked, reach {below, facets, paths}, enforced_by, checked_by}, governs [{document, box | view}], retires [{name, use}], changes: none';
 /** The fields a refine changes, sent flat beside minor and message; every one optional. */
@@ -101,6 +102,9 @@ export function decisionRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
     const p = principal(c);
     return c.json(await settleConflict(ctx, p, Number(c.req.param('n')), await c.req.json(), p.surface));
   });
+
+  reg.add({ method: 'post', path: '/insights/:item/settle', summary: "End a stale-reference card in one act (VAN-3072): update: true sends its one edit to the record as a wording fix (Last updated stays) and ends the card; keep: a reason, or empty, dismisses it, and the same facts never raise it again. An agent does the same with vantage_patch and vantage_item, as the card's body says", tag: 'decisions', params: ['item'], body: { update: 'true to update the link', keep: 'or: why it stays as it is; may be empty' }, auth: 'viewer', responses: { '403': 'the record or the card is not the caller\'s to change', '409': 'the card has ended' } });
+  app.post('/insights/:item/settle', async (c) => c.json(await settleStale(ctx, principal(c), c.req.param('item'), parseStaleAct(await c.req.json().catch(() => ({}))), c.req.header('idempotency-key')?.trim().slice(0, 200) || undefined)));
 
   reg.add({ method: 'post', path: '/decisions/:ref/supersede', summary: 'Write a new record that supersedes this one; the old record keeps its body', tag: 'decisions', params: ['ref'], body: { record: RECORD }, auth: 'author', responses: { '201': 'created' } });
   app.post('/decisions/:ref/supersede', async (c) => c.json(await supersedeDecision(ctx, principal(c), c.req.param('ref'), await c.req.json()), 201));

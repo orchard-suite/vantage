@@ -158,3 +158,11 @@ export async function lineage(db: Db, orgId: string, id: string): Promise<Scope[
   for (let at = all.get(id); at && !out.some((s) => s.id === at!.id); at = at.parent ? all.get(at.parent) : undefined) out.push(at);
   return out;
 }
+
+/** A scope's name and kind from the tree, for words a person reads; undefined for one the tree does not hold. */
+export async function scopeNamed(db: Db, orgId: string, id: string): Promise<{ readonly name: string; readonly kind: string } | undefined> {
+  return (await db.query<{ name: string; kind: string }>('select name, kind from scopes where org_id = $1 and id = $2', [orgId, id]))[0];
+}
+
+/** A scope as a person says it: "Payments, a team". */
+export const scopeText = (s: { readonly name: string; readonly kind: string }): string => `${s.name}, ${/^[aeiou]/i.test(s.kind) ? 'an' : 'a'} ${s.kind}`;

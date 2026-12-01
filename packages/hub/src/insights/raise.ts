@@ -13,8 +13,8 @@ import { maybe } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 import { dayOf } from '../day.ts';
 import { membersOf, namedBy } from '../tracking/gate.ts';
-import { startState, type KindRow } from '../tracking/kinds.ts';
-import { append, lockFeed } from '../tracking/store.ts';
+import { kindById, startState, type KindRow } from '../tracking/kinds.ts';
+import { append, lockFeed, stateById } from '../tracking/store.ts';
 import { HUB } from '../tracking/store.ts';
 import { defaultsFor } from '../tracking/owner.ts';
 import { saveBody } from '../tracking/write.ts';
@@ -45,33 +45,71 @@ async function wanted(db: Db, orgId: string, detector: string, subject: string, 
   return !prior.some((x) => x.class === 'not-started' || x.class === 'in-progress' || x.fp === fp);
 }
 
-/** A finding's body: what it found, its evidence by address, and its facts. */
-export function findingBody(detector: Detector, f: Finding, by: 'event' | 'net', today: string): string {
+/** Where a finding's body turns from what a person reads (its lead and evidence) to what an agent reads (its facts and acts). */
+export const FOR_AGENTS = '## Facts';
+
+/** A finding's body: its lead for a person, its evidence by address, then its facts and the acts that end it, as an agent sends them. */
+export function findingBody(detector: Detector, f: Finding, by: 'event' | 'net', today: string, key: string): string {
   return [
-    `${detector.about[0]!.toUpperCase()}${detector.about.slice(1)}.`,
+    f.lead ?? `${detector.about[0]!.toUpperCase()}${detector.about.slice(1)}.`,
     '',
     '## Evidence',
     '',
     ...f.evidence.map((e) => `- ${e.line} (\`${e.address}\`)`),
     '',
-    '## Facts',
+    FOR_AGENTS,
     '',
     ...Object.entries(f.facts).map(([k, v]) => `- ${k}: ${v}`),
     '',
     ...(f.fix
       ? [
-          '## Fix',
+          '## Acts',
           '',
-          `${f.fix.why} To accept it, send this one edit with vantage_patch; the insight ends by itself once the record no longer says it.`,
+          `- Fix it: ${f.fix.why} Send this one edit with vantage_patch; minor keeps the record's Last updated, and the insight ends by itself on the next run once the record no longer says it.`,
           '',
-          '```json',
-          JSON.stringify({ edits: [{ address: f.fix.address, old: f.fix.old, new: f.fix.new, ...(f.fix.all ? { all: true } : {}) }] }),
-          '```',
+          '  ```json',
+          `  ${JSON.stringify({ edits: [{ address: f.fix.address, old: f.fix.old, new: f.fix.new, ...(f.fix.all ? { all: true } : {}) }], minor: true })}`,
+          '  ```',
+          '',
+          `- Keep it as is, when the mention is history: \`vantage_item {"actions":[{"item":"${key}","move":"dismissed","note":"<why it stays>"}]}\`. It is not raised again until what the record says changes.`,
           '',
         ]
       : []),
     `Found by \`${detector.id}\` on ${today}, ${by === 'net' ? 'by the nightly net' : 'after an event'}. It ends when an item, a risk, or a proposal links \`came-from\` it, or it links \`became\` to what it turned into, a decision record too; or its owner dismisses it with a reason.`,
   ].join('\n');
+}
+
+/** A body without its last line, which says when and how it was found. */
+const unstamped = (body: string): string => body.slice(0, body.lastIndexOf('\nFound by '));
+
+/**
+ * An open insight takes its detector's words as they are now: when the
+ * finding's title or body reads differently from the card's, the hub
+ * changes the card to match, so a better wording reaches the cards
+ * already open. Answers whether it changed it.
+ */
+async function reword(ctx: AppContext, orgId: string, detector: Detector, f: Finding, by: 'event' | 'net', today: string): Promise<boolean> {
+  const open = await maybe<{ id: string; key: string; title: string; text: string | null }>(
+    ctx.db,
+    `select i.id, i.key, i.title, b.text from items i join item_kinds k on k.id = i.kind_id left join item_bodies b on b.id = i.body_id
+      where i.org_id = $1 and ${ROOT} = 'insight' and i.class = 'not-started' and i.labels ->> 'detector' = $2 and i.labels ->> 'subject' = $3 limit 1`,
+    [orgId, detector.id, clip(f.subject, 200)],
+  );
+  if (!open) return false;
+  const title = clip(f.title, TITLE_MAX);
+  const body = findingBody(detector, f, by, today, open.key);
+  if (open.title === title && unstamped(open.text ?? '') === unstamped(body)) return false;
+  return ctx.db.transaction(async (tx) => {
+    await lockFeed(tx, orgId);
+    const s = await stateById(tx, open.id, true);
+    if (!s || s.class !== 'not-started') return false;
+    const kind = await kindById(tx, s.kindId);
+    if (!kind) return false;
+    const members = await membersOf(tx, orgId, kind.definition);
+    const data: EventData = { type: 'changed', ...(s.title !== title ? { title } : {}), bodyId: await saveBody(tx, s.id, body) };
+    await append(tx, { orgId, itemId: s.id, before: s, data, actor: HUB, key: undefined, answer: `${s.key} reworded as ${detector.id} says it now`, named: (x) => namedBy(kind.definition, x, members) });
+    return true;
+  });
 }
 
 /** Files each finding that waits to be raised, and tells each owner. Answers the keys it raised. */
@@ -81,7 +119,10 @@ export async function raiseFindings(ctx: AppContext, orgId: string, detector: De
   const today = dayOf(now);
   for (const f of findings) {
     const fp = await fingerprint(detector.id, f);
-    if (!(await wanted(ctx.db, orgId, detector.id, f.subject, fp))) continue;
+    if (!(await wanted(ctx.db, orgId, detector.id, f.subject, fp))) {
+      if (await reword(ctx, orgId, detector, f, by, today)) ctx.log.info('insights.reworded', { orgId, detector: detector.id, subject: f.subject });
+      continue;
+    }
     const kind = await insightKindFor(ctx.db, orgId, f.scope);
     if (!kind) {
       ctx.log.warn('insights.unfiled', { orgId, detector: detector.id, subject: f.subject, why: 'no kind built on base insight' });
@@ -100,7 +141,7 @@ export async function raiseFindings(ctx: AppContext, orgId: string, detector: De
       if (!(await wanted(tx, orgId, detector.id, f.subject, fp))) return undefined;
       const number = Number((await tx.query<{ number: number }>('update item_kinds set next_number = next_number + 1 where id = $1 returning next_number - 1 as number', [kind.id]))[0]!.number);
       const key = `${kind.prefix}-${number}`;
-      const bodyId = await saveBody(tx, id, findingBody(detector, f, by, today));
+      const bodyId = await saveBody(tx, id, findingBody(detector, f, by, today, key));
       const data: EventData = { type: 'created', key, number, kindId: kind.id, workspaceId: kind.workspace_id, ref: null, title, state: start.id, class: start.class, askerId: null, labels: { detector: detector.id, subject: clip(f.subject, 200), severity: f.severity, fingerprint: fp }, revision: null, bodyId, owner: at.steward, scope: at.scope };
       return { data, s: await append(tx, { orgId, itemId: id, before: undefined, data, actor: HUB, key: undefined, answer: `raised ${key}: ${title}`, named: (x) => namedBy(def, x, members) }) };
     });

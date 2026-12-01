@@ -1332,10 +1332,15 @@ by hand, and published in editions (VAN-3018). The code is
   agent's sweep the records seam by seam.
 - **Stale references** (VAN-3072). The `stale-reference` detector files
   an insight, on every record write, for each accepted record that cites
-  a superseded record, names a declined or deprecated record in
-  `related`, or uses a name a later record lists in `retires`. Its body
+  a superseded record in its prose, names a declined or deprecated record
+  in `related`, or uses a name a later record lists in `retires`. The
+  record that did the replacing, and one that names the old one in
+  `supersedes`, `amends`, or `related`, are never flagged. Its body
   carries the one patch that fixes it, and it ends by itself once the
-  record no longer says it.
+  record no longer says it. A person ends one with Update the link (that
+  patch as a wording fix, through `POST /api/v1/insights/<key>/settle`)
+  or Keep as is (dismissed, with an optional reason), on its Inbox row or
+  in the pane; the Inbox groups a workspace's cards into one row.
 - **Exceptions** (`standard_exceptions`, VAN-3020). A numbered hub object
   with a lasting id: the line it bends, what it covers (a scope and below,
   departing records, things an engine exempts), reason, safeguard, end,
