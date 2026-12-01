@@ -1,4 +1,4 @@
-/** A scope carries its profile, kept in the hub or read from the catalog, and an empty field shows its nearest ancestor's (VAN-3017). */
+/** A scope carries its profile, kept in the hub or read from the catalog, and an empty field shows its nearest ancestor's, save the description, which is only ever the scope's own (VAN-3017). */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { memoryLogger, orreryConnector, OrreryConfigSchema, type FetchLike } from '@vantage/connectors';
 import { testApp, type TestApp } from '../testing.ts';
@@ -59,34 +59,39 @@ describe('a profile kept in the hub', () => {
     await t.ctx.db.close();
   });
 
-  test('a scope reads its own fields, and an empty one shows the nearest ancestor that states it', async () => {
+  test('a scope reads its own fields, an empty one shows the nearest ancestor that states it, and a description is never inherited', async () => {
     const checkout = await admin.call('vantage_read', { addresses: ['scopes/checkout'] });
     expect(checkout).toContain('scope: checkout\nname: Checkout\nkind: team\nabove:\n  - payments\n  - acme\n');
     expect(checkout).toContain('workspaces:\n  - beacon\n');
-    expect(checkout).toContain('## Description\n\nPayments moves money in and out.\n\nInherited from payments.\n');
+    expect(checkout).not.toContain('## Description');
+    expect(checkout).not.toContain('Payments moves money in and out.');
     expect(checkout).toContain('## Mission\n\nEvery tool works the first time.\n\nInherited from acme.\n');
     const payments = await author.call('vantage_read', { addresses: ['scopes/payments#description'] });
     expect(payments).toContain('Payments moves money in and out.');
     expect(payments).not.toContain('Inherited');
-    expect(await author.call('vantage_outline', { address: 'scopes/checkout' })).toContain('profile: description (from payments, 32 chars), mission (from acme, 32 chars)');
+    expect(await author.call('vantage_outline', { address: 'scopes/checkout' })).toContain('profile: mission (from acme, 32 chars)');
   });
 
   test("the workspace's outline and page show its scope's profile", async () => {
-    expect(await admin.call('vantage_outline', { address: 'beacon' })).toContain('profile: description (from payments, 32 chars), mission (from acme, 32 chars); vantage_read scopes/checkout');
+    expect(await admin.call('vantage_outline', { address: 'beacon' })).toContain('profile: mission (from acme, 32 chars); vantage_read scopes/checkout');
     const page = await t.app.request('/w/beacon', { headers });
     const html = await page.text();
     expect(html).toContain('Belongs to <b>Checkout</b>, a team in Payments, in Acme');
+    // Neither the department's description nor the organization's heads a team's workspace.
+    expect(html).toMatch(/<h1>Beacon<\/h1>(?!<p>)/);
+    expect(html).not.toContain('Payments moves money in and out.');
+    expect(html).not.toContain('Acme sells tools.');
     expect(html).toContain('<dt>Mission</dt><dd>Every tool works the first time.<span class="inherited">Inherited from Acme</span></dd>');
     expect(html).not.toContain('<div class="ws-scopes">');
     expect(html).not.toContain('aria-label="Program"');
   });
 
   test("a workspace that serves a program shows the program's profile beside its owner's, each labeled", async () => {
-    expect(await admin.call('vantage_outline', { address: 'ledger' })).toContain('program profile: description (from acme, 17 chars), mission (own, 25 chars); vantage_read scopes/program:ledger');
+    expect(await admin.call('vantage_outline', { address: 'ledger' })).toContain('program profile: mission (own, 25 chars); vantage_read scopes/program:ledger');
     const html = await (await t.app.request('/w/ledger', { headers })).text();
     expect(html).toContain('<div class="ws-scopes"><section class="ws-scope" aria-label="Scope"><p>Belongs to <b>Checkout</b>, a team in Payments, in Acme</p>');
-    // The description heads the landing, so the program's card does not say it again.
-    expect(html).toContain('<h1>Ledger</h1><p>Acme sells tools.</p>');
+    // The organization's description never stands in for the program's.
+    expect(html).not.toContain('Acme sells tools.');
     expect(html).toContain('<section class="ws-scope" aria-label="Program"><p>Serves <b>Ledger program</b>, a program in Acme</p><dl class="ws-profile"><div><dt>Mission</dt><dd>The books always balance.</dd></div></dl></section></div>');
   });
 
@@ -148,7 +153,8 @@ describe('a profile read from the catalog', () => {
   test('the copy keeps the fields the setting names; a field no entry has is left out; an edit to a value is refused', async () => {
     expect(await admin.call('vantage_write', { writes: [{ address: 'scopes', text: 'source: catalog\nprofile: [description, mission, north_star]\ncatalog:\n  connector: platform/catalog\n' }] })).toContain('the tree now comes from platform/catalog: 3 scopes');
     const team = await admin.call('vantage_read', { addresses: ['scopes/team:checkout'] });
-    expect(team).toContain('## Description\n\nPayments moves money in and out.\n\nInherited from department:payments.');
+    expect(team).not.toContain('## Description');
+    expect(await admin.call('vantage_read', { addresses: ['scopes/department:payments'] })).toContain('## Description\n\nPayments moves money in and out.\n');
     expect(team).toContain('## Mission\n\nEvery tool works the first time.\n\nInherited from organization:acme.');
     expect(team).not.toContain('North star');
     expect(await admin.call('vantage_read', { addresses: ['scopes#scopes.department:payments'] })).toContain('profile:\n      description: Payments moves money in and out.');
@@ -157,9 +163,9 @@ describe('a profile read from the catalog', () => {
 
   test('a field the setting drops leaves the copy when it is read again', async () => {
     expect(await admin.call('vantage_patch', { edits: [{ address: 'scopes', old: '  - mission\n', new: '' }] })).toContain('read again from platform/catalog: 3 scopes');
-    const team = await admin.call('vantage_read', { addresses: ['scopes/team:checkout'] });
-    expect(team).toContain('## Description');
-    expect(team).not.toContain('Mission');
+    const payments = await admin.call('vantage_read', { addresses: ['scopes/department:payments'] });
+    expect(payments).toContain('## Description');
+    expect(payments).not.toContain('Mission');
   });
 });
 

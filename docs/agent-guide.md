@@ -3493,7 +3493,7 @@ scopes:
     steward: ada@example.com
     facets: [moves-money]
     profile:
-      description: Payments moves money in and out.   # optional; one left out is inherited
+      description: Payments moves money in and out.   # optional; never inherited
 workspaces:
   shop: payments         # a workspace not listed belongs to the whole estate
   risk-infra: { owner: platform, program: risk }   # an owner, and the program it serves
@@ -3505,7 +3505,9 @@ workspaces:
 - `vantage_read scopes/<id>` reads one scope: its place in the tree, its
   steward, facets, and workspaces, then a section per profile field
   (`scopes/<id>#mission`). A field the scope leaves empty shows its
-  nearest ancestor's value and says `Inherited from <scope>.` The address
+  nearest ancestor's value and says `Inherited from <scope>.`, except
+  `description`: it says what this one scope is, so a scope without one
+  shows none. The address
   is read-only; change a field in the tree, or in the catalog.
 - A profile field is optional, and only an admin names the fields under
   `profile:`. A tree kept in the hub refuses a field the list does not
