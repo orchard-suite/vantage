@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.68.0](https://github.com/orchard-suite/vantage/compare/v4.67.0...v4.68.0) (2026-12-01)
+
+### Features
+
+* **vantage:** rule by policy, govern from admin ([bc2f1bb](https://github.com/orchard-suite/vantage/commit/bc2f1bb08fe89aa9605b8423ad25508e2f08bf9a))
+
 ## [4.67.0](https://github.com/orchard-suite/vantage/compare/v4.66.1...v4.67.0) (2026-12-01)
 
 ### Features
