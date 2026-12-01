@@ -22,6 +22,7 @@ export interface UserRow {
   readonly subject: string;
   /** The issuer's id for the person; null until a sign-in that carries one. */
   readonly person_id: string | null;
+  /** The address the hub names them by: their account's sign-in name (accountAddress), else the address the tree named them by. */
   readonly email: string | null;
   readonly display_name: string | null;
   readonly is_admin: boolean;
@@ -36,6 +37,7 @@ export interface SignIn {
   readonly subject: string;
   /** The issuer's id for the person, the same in every app's tokens (OIDC_PERSON_CLAIM); a front door's sign-in carries none. */
   readonly person?: string | undefined;
+  /** The address the hub names them by: their account's sign-in name, never a mail alias (accountAddress). */
   readonly email?: string | undefined;
   /** Every address the sign-in carries (its email, preferred username, and UPN), the email among them. */
   readonly addresses?: readonly string[] | undefined;
@@ -47,6 +49,17 @@ export interface SignIn {
 
 /** The claims that carry an address a person is known by: Entra's email, preferred username, and UPN, and the same names other issuers use. */
 export const ADDRESS_CLAIMS = ['email', 'preferred_username', 'upn'] as const;
+
+/**
+ * The address a sign-in's account goes by: its UPN, else its preferred
+ * username, when that is an address, else its email. An account's sign-in
+ * name is the account itself; its email may be a mail alias on another
+ * domain, so the hub names a person by the first and knows them by both.
+ */
+export function accountAddress(claim: (name: (typeof ADDRESS_CLAIMS)[number]) => string | undefined): string | undefined {
+  const named = [claim('upn'), claim('preferred_username')].find((a) => a?.includes('@'));
+  return named ?? claim('email');
+}
 
 /** A claim's text, when it is one. */
 export const claimText = (claims: Readonly<Record<string, unknown>>, k: string): string | undefined => (typeof claims[k] === 'string' && claims[k] ? (claims[k] as string) : undefined);
