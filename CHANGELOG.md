@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.79.1](https://github.com/orchard-suite/vantage/compare/v4.79.0...v4.79.1) (2026-12-01)
+
+### Bug Fixes
+
+* **vantage:** keep an eval pass across releases ([8a410bc](https://github.com/orchard-suite/vantage/commit/8a410bc128add2e963931a336ee3a7dee203edf4))
+
 ## [4.79.0](https://github.com/orchard-suite/vantage/compare/v4.78.0...v4.79.0) (2026-12-01)
 
 ### Features
