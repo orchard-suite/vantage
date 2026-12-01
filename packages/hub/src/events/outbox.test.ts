@@ -70,7 +70,8 @@ describe('events on the broker', () => {
     // The worker has taken the delivery the commit queued.
     await t.ctx.db.query("update jobs set state = 'running' where kind = 'broker'");
     net.refuse(true);
-    const now = new Date('2026-12-01T10:00:00Z');
+    // A clock just past the event's own time, which the store sets from the real one, so it is due.
+    const now = new Date(Date.now() + 1_000);
     const first = await deliverOutbox(t.ctx, ada.principal.orgId, now);
     expect(first).toEqual({ sent: 0, failed: 1, next: new Date(now.getTime() + retryAfter(1) * 1000) });
     const [row] = await kept();
