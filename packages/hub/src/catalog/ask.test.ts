@@ -7,7 +7,7 @@ const ASK = { url: 'https://catalog.example.com/', token: 'catalog-ask' };
 const RUN = {
   key: 'orrery/run/r1',
   title: 'Apply: shop network',
-  fields: { source: 'orrery', kind: 'action run', decision: 'pending', reason: 'Puts the shop behind the gateway.', url: 'https://catalog.example.com/actions/runs/r1', approvals_needed: 2, approved_by: ['bo@example.com'], round: 2, requested_by: 'cy@example.com' },
+  fields: { source: 'orrery', kind: 'action run', decision: 'pending', reason: 'Puts the shop behind the gateway.\n\nThe plan:\n\n```\n  + resource "net" "shop" {\n      + name = "shop"\n    }\n```', url: 'https://catalog.example.com/actions/runs/r1', approvals_needed: 2, approved_by: ['bo@example.com'], round: 2, requested_by: 'cy@example.com' },
   requester: 'cy@example.com',
   updatedAt: '2026-11-30T17:48:00Z',
   actions: [
@@ -83,6 +83,14 @@ describe('approvals from other systems', () => {
     // The acts come before the reason, which may be as long as a whole plan.
     expect(pane.indexOf('data-action="approve_in_inbox"')).toBeLessThan(pane.indexOf('Puts the shop behind the gateway.'));
     expect(await s.page('/approval?key=nope&pane=1')).toContain('This no longer waits on you');
+  });
+
+  test('show a plan in the reason as a record body shows code: as written, in a box of its own', async () => {
+    const s = await seeded();
+    const why = (await s.page('/approval?key=orrery%2Frun%2Fr1&pane=1')).split('<section class="ap-why"')[1]!;
+    expect(why).toMatch(/^[^>]*><h2>Why it was asked<\/h2><div class="dec-body">/);
+    expect(why).toMatch(/<pre[^>]*><code[^>]*>  \+ resource &quot;net&quot; &quot;shop&quot; \{\n/);
+    expect(why).not.toContain('<li>');
   });
 
   test('are decided by running the record\'s own action for the reader', async () => {
