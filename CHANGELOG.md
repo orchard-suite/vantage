@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.72.0](https://github.com/orchard-suite/vantage/compare/v4.71.3...v4.72.0) (2026-12-01)
+
+### Features
+
+* **vantage:** end dead agent runs within a minute ([cf238b4](https://github.com/orchard-suite/vantage/commit/cf238b498dd7dcaf3535d750cd47623df8eecc9b))
+* **vantage:** gate evals on each case's own scores ([5c03f73](https://github.com/orchard-suite/vantage/commit/5c03f739c42aaca3a56508a0728b2bd0cb385ec3))
+
+### Bug Fixes
+
+* **vantage:** search before asking who decided ([e5839e1](https://github.com/orchard-suite/vantage/commit/e5839e1cbf8d517bbb78c6f81118ece420240f7d))
+* **vantage:** load every tool up front in evals ([ea80a3c](https://github.com/orchard-suite/vantage/commit/ea80a3c955919541968b2485ee38812bbe7b380a))
+
 ## [4.71.3](https://github.com/orchard-suite/vantage/compare/v4.71.2...v4.71.3) (2026-12-01)
 
 ### Bug Fixes
