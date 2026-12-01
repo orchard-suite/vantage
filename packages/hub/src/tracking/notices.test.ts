@@ -4,7 +4,7 @@ import { testApp } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
 import { dayOf } from '../day.ts';
-import { NOTIFICATION_KINDS, setHeardKinds } from '../notify/notify.ts';
+import { DEFAULT_CHANNEL, setChannels } from '../notify/notify.ts';
 import { findItem } from './access.ts';
 import { addDays } from './due.ts';
 import { rebuild } from './store.ts';
@@ -67,14 +67,6 @@ describe('item notices', () => {
     expect((await told(bob))[2]!.title).toBe('SW-1 waits for you to approve: Read through the cache');
   });
 
-  test("an agent's own event reaches its person, who did not make it", async () => {
-    const { t, ada, kinds } = await seeded();
-    const laptop = await createAgent(t.ctx.db, { orgId: ada.principal.orgId, userId: ada.principal.userId, name: 'claude-code', client: 'claude-code', host: 'laptop-1' });
-    const agent: Principal = { ...ada.principal, agent: { id: laptop.id, label: 'claude-code on laptop-1' }, surface: 'mcp' };
-    await put(t.ctx, agent, { kind: 'SW', title: 'Draft the plan', owner: 'me' }, 'p1');
-    expect(await kinds(ada)).toEqual(['assigned']);
-  });
-
   test('a note that names a person who may read the workspace tells them', async () => {
     const { t, ada, bob, kinds, told } = await seeded();
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Price the basket' }, 'p1');
@@ -121,25 +113,38 @@ describe('item notices', () => {
     expect(await kinds(bob)).toEqual([]);
   });
 
-  test('a person hears every kind but drift until they pick; drift is theirs to turn on', async () => {
+  test('email starts only for what waits on a person; news starts in the inbox, drift starts off, and a change to the default is all that is stored', async () => {
     const { t, bob } = await seeded();
-    const read = async (): Promise<string[]> => (await t.json('/api/v1/me/notifications', { headers: bob.headers })).body['kinds'] as string[];
-    expect(await read()).toEqual(NOTIFICATION_KINDS.filter((k) => k !== 'drift'));
-    await t.json('/api/v1/me/notifications', { method: 'PUT', headers: bob.headers, body: JSON.stringify({ kinds: [...NOTIFICATION_KINDS] }) });
-    expect(await read()).toEqual([...NOTIFICATION_KINDS]);
-    // Picking exactly the kinds that start on is no pick at all, so a kind added later reaches them.
-    await t.json('/api/v1/me/notifications', { method: 'PUT', headers: bob.headers, body: JSON.stringify({ kinds: NOTIFICATION_KINDS.filter((k) => k !== 'drift') }) });
-    expect((await t.ctx.db.query<{ notify_kinds: unknown }>('select notify_kinds from users where id = $1', [bob.principal.userId]))[0]!.notify_kinds).toBeNull();
+    const read = async (): Promise<Record<string, string>> => (await t.json('/api/v1/me/notifications', { headers: bob.headers })).body['channels'] as Record<string, string>;
+    expect(await read()).toEqual(DEFAULT_CHANNEL);
+    expect(Object.entries(DEFAULT_CHANNEL).filter(([, c]) => c === 'email').map(([k]) => k).sort()).toEqual(['mention', 'overdue', 'publication-failed', 'question', 'refused', 'waiting']);
+    expect((await t.json('/api/v1/me/notifications', { method: 'PUT', headers: bob.headers, body: JSON.stringify({ channels: { assigned: 'email', insight: 'off' } }) })).body['channels']).toMatchObject({ assigned: 'email', insight: 'off', question: 'email' });
+    expect((await t.ctx.db.query<{ notify: unknown }>('select notify from users where id = $1', [bob.principal.userId]))[0]!.notify).toEqual({ assigned: 'email', insight: 'off' });
+    // Moving every kind back to its default is no pick at all, so a default changed later reaches them.
+    await t.json('/api/v1/me/notifications', { method: 'PUT', headers: bob.headers, body: JSON.stringify({ channels: { assigned: 'inbox', insight: 'inbox' } }) });
+    expect((await t.ctx.db.query<{ notify: unknown }>('select notify from users where id = $1', [bob.principal.userId]))[0]!.notify).toBeNull();
+    expect((await t.json('/api/v1/me/notifications', { method: 'PUT', headers: bob.headers, body: JSON.stringify({ channels: { assigned: 'loud' } }) })).status).toBe(400);
   });
 
-  test('a person hears only the kinds they picked', async () => {
+  test('a kind a person turned off is neither stored nor sent', async () => {
     const { t, ada, bob, kinds } = await seeded();
-    await setHeardKinds(t.ctx, bob.principal.userId, ['question']);
+    await setChannels(t.ctx, bob.principal.userId, { assigned: 'off' });
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Cache the prices', owner: 'bob@example.com' }, 'p1');
     expect(await kinds(bob)).toEqual([]);
-    expect((await t.json('/api/v1/me/notifications', { method: 'PUT', headers: bob.headers, body: JSON.stringify({ kinds: ['assigned', 'question'] }) })).body).toEqual({ kinds: ['assigned', 'question'] });
-    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Read the cache', owner: 'bob@example.com' }, 'p2');
-    expect(await kinds(bob)).toEqual(['assigned']);
+  });
+
+  test("an agent's own moves never notify its person, unless it asks them to act", async () => {
+    const { t, ada, kinds } = await seeded();
+    const laptop = await createAgent(t.ctx.db, { orgId: ada.principal.orgId, userId: ada.principal.userId, name: 'claude-code', client: 'claude-code', host: 'laptop-1' });
+    const agent: Principal = { ...ada.principal, agent: { id: laptop.id, label: 'claude-code on laptop-1' }, surface: 'mcp' };
+    await put(t.ctx, agent, { kind: 'SW', title: 'Cache the prices', owner: 'ada@example.com' }, 'p1');
+    await put(t.ctx, agent, { item: 'SW-1', delegate: true }, 'd1');
+    await note(t.ctx, agent, 'SW-1', 'Left a note for @ada@example.com.', 'n1');
+    expect(await kinds(ada)).toEqual([]);
+    await hold(t.ctx, agent, 'SW-1', 'me', 'h1');
+    await move(t.ctx, agent, 'SW-1', { to: 'doing' }, 'm1');
+    await ask(t.ctx, agent, 'SW-1', 'Which cache?', 'q1');
+    expect(await kinds(ada)).toEqual(['question']);
   });
 
   test('a notice goes to Dispatch addressed to its one person, with the link and the item', async () => {
@@ -153,11 +158,16 @@ describe('item notices', () => {
     const bob = await t.bearer('bob');
     const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
     await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: WORK }) });
+    await t.ctx.db.query("insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) select 'g0', org_id, id, 'user', $2, 'author' from workspaces where slug = $1", [ws.slug, bob.principal.userId]);
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Cache the prices', owner: 'bob@example.com' }, 'p1');
+    // Being given an item is news: it waits in the inbox and is not mailed.
+    await new Promise((r) => setTimeout(r, 50));
+    expect(calls).toHaveLength(0);
+    await note(t.ctx, ada.principal, 'SW-1', 'Over to you, @bob@example.com.', 'n1');
     await new Promise((r) => setTimeout(r, 50));
     const sent = calls.filter((c) => c.url.endsWith('/v1/events')).map((c) => JSON.parse(c.body!) as Record<string, unknown>);
     expect(sent).toHaveLength(1);
-    expect(sent[0]).toMatchObject({ kind: 'vantage.item.assigned', to: [{ person: 'bob@example.com' }], labels: { workspace: ws.slug, item: 'SW-1' }, links: [{ title: 'Open in Vantage', url: expect.stringContaining('/work/SW-1') }] });
+    expect(sent[0]).toMatchObject({ kind: 'vantage.mention', to: [{ person: 'bob@example.com' }], labels: { workspace: ws.slug, item: 'SW-1' }, links: [{ title: 'Open in Vantage', url: expect.stringContaining('/work/SW-1') }] });
     expect(String(sent[0]!['text']).length).toBeLessThanOrEqual(280);
   });
 

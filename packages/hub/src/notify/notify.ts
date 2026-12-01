@@ -6,12 +6,13 @@
  * as one event when the hub has DISPATCH_URL and DISPATCH_TOKEN. Dispatch
  * owns delivery: email, Teams, people, groups, and escalation chains.
  *
- * A workspace addresses its own notifications with `to` (people by email,
- * groups and chains by slug); every event also carries the label
- * `workspace`, so a Dispatch subscription can take them without a `to`. A
- * mention, an item's notice, and drift are addressed to one person each,
- * and only in the kinds that person hears: the kinds they picked on the
- * Account page, or until they pick, every kind but those off by default.
+ * Each kind reaches a person on one channel (VAN-6003): email, through
+ * Dispatch, for what waits on them to act; the inbox alone, stored and
+ * never sent, for news; or off. A person changes any kind's channel on the
+ * Account page. A workspace addresses its own notifications with `to`
+ * (people by email, groups and chains by slug), and by default sends only
+ * the kinds that ask someone to act; every event also carries the label
+ * `workspace`, so a Dispatch subscription can take them without a `to`.
  */
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
@@ -56,20 +57,50 @@ export const KIND_WORDS: Readonly<Record<NotificationKind, string>> = {
   proof: "An item you own, hold, or watch moved by its proof: it shipped or reopened",
 };
 
-/** Kinds a person hears only after turning them on. Drift is already on the diagram, and would otherwise mail everyone who can read it. */
-export const OFF_BY_DEFAULT: readonly NotificationKind[] = ['drift'];
+/** Where a kind reaches a person: email (and the inbox), the inbox alone, or nowhere. */
+export const CHANNELS = ['email', 'inbox', 'off'] as const;
+export type Channel = (typeof CHANNELS)[number];
 
-/** The kinds a person hears until they pick. */
-export const DEFAULT_KINDS: readonly NotificationKind[] = NOTIFICATION_KINDS.filter((k) => !OFF_BY_DEFAULT.includes(k));
+/**
+ * Each kind's channel until a person changes it (VAN-6003). Email is for
+ * what waits on the person to act and stays waiting until they do: a move
+ * they must make, a question, a mention, an act their agent may not take
+ * alone, and work of theirs that is late. Everything else is news, and news
+ * stays in the inbox. Drift is already on the diagram, so it starts off.
+ */
+export const DEFAULT_CHANNEL: Readonly<Record<NotificationKind, Channel>> = {
+  drift: 'off',
+  review: 'inbox',
+  'publication-failed': 'email',
+  status: 'inbox',
+  mention: 'email',
+  assigned: 'inbox',
+  delegated: 'inbox',
+  waiting: 'email',
+  question: 'email',
+  answered: 'inbox',
+  'due-soon': 'inbox',
+  overdue: 'email',
+  lapsed: 'inbox',
+  refused: 'email',
+  insight: 'inbox',
+  proof: 'inbox',
+};
 
-/** Whether a person hears a kind: their pick when they made one, else the kinds that start on. */
-const hears = (picked: readonly string[] | null, kind: NotificationKind): boolean => (picked ? picked.includes(kind) : !OFF_BY_DEFAULT.includes(kind));
+/** A person's changes from the default channels, as stored on them; a kind they never changed is absent. */
+export type ChannelPicks = Partial<Record<NotificationKind, Channel>>;
+
+/** The channel a kind reaches a person on: their pick when they made one, else the kind's default. */
+const channelOf = (picks: ChannelPicks | null, kind: NotificationKind): Channel => picks?.[kind] ?? DEFAULT_CHANNEL[kind];
+
+/** Whether a workspace sends a kind to Dispatch: the kinds it names, or by default the kinds that ask someone to act. */
+const workspaceSends = (settings: NotificationSettings, kind: NotificationKind): boolean => (settings.kinds ? settings.kinds.includes(kind) : DEFAULT_CHANNEL[kind] === 'email');
 
 export const NotificationSettingsSchema = z
   .object({
     /** Who the workspace's notifications go to; empty leaves routing to Dispatch's subscriptions. */
     to: z.array(TargetSchema).max(20).optional(),
-    /** Kinds this workspace wants; default all. */
+    /** Kinds this workspace sends; by default the kinds whose channel starts at email. */
     kinds: z.array(z.enum(NOTIFICATION_KINDS)).optional(),
   })
   .strict();
@@ -170,11 +201,11 @@ async function record(ctx: AppContext, id: string, delivered: Delivery): Promise
   await ctx.db.query('update notifications set delivered = $2 where id = $1', [id, JSON.stringify([delivered])]);
 }
 
-/** Stores the notification and sends it to Dispatch, addressed to the workspace's `to`; a failure is recorded, never thrown. */
+/** Stores the notification and, for a kind the workspace sends, sends it to Dispatch, addressed to the workspace's `to`; a failure is recorded, never thrown. */
 export async function notify(ctx: AppContext, n: Notification): Promise<NotificationRow> {
   const log = ctx.log.child({ workspaceId: n.workspaceId, kind: n.kind });
   const ws = await workspaceNotifying(ctx, n.workspaceId);
-  const wanted = ws.settings.kinds === undefined || ws.settings.kinds.includes(n.kind);
+  const wanted = workspaceSends(ws.settings, n.kind);
   const send = wanted && Boolean(ctx.config.DISPATCH_URL);
   log.info('notify.start', { title: n.title, to: ws.settings.to?.length ?? 0, wanted, dispatch: Boolean(ctx.config.DISPATCH_URL) });
   const id = randomId();
@@ -195,27 +226,29 @@ export interface PersonNotification extends Notification {
 }
 
 export interface PersonNotified {
-  /** The stored notification; null when the person does not hear this kind, or it was sent once already. */
+  /** The stored notification; null when the person turned this kind off, or it was sent once already. */
   readonly row: NotificationRow | null;
   /** Settles when Dispatch took the event or refused it, and its outcome is stored on the row; never rejects. */
   readonly delivery: Promise<void>;
 }
 
 /**
- * Stores a notification for one person at once and sends it to Dispatch,
- * addressed to their own email, in the background, so the request that
- * caused it never waits on Dispatch. No address means nothing is sent.
+ * Stores a notification for one person at once, for their inbox, and when
+ * the kind reaches them by email sends it to Dispatch, addressed to their
+ * own email, in the background, so the request that caused it never waits
+ * on Dispatch. No address means nothing is sent.
  */
 export async function notifyPerson(ctx: AppContext, n: PersonNotification): Promise<PersonNotified> {
   const log = ctx.log.child({ workspaceId: n.workspaceId, kind: n.kind, userId: n.userId });
   // A pending person (VAN-3024) has not signed in, so the hub does not write to them yet.
-  const person = await maybe<{ email: string | null; notify_kinds: string[] | null }>(ctx.db, 'select email, notify_kinds from users where id = $1 and disabled_at is null and pending_since is null', [n.userId]);
-  if (!person || !hears(person.notify_kinds, n.kind)) {
-    log.info('notify.person.skipped', { reason: person ? 'not a kind they hear' : 'no such person, or not signed in yet' });
+  const person = await maybe<{ email: string | null; notify: ChannelPicks | null }>(ctx.db, 'select email, notify from users where id = $1 and disabled_at is null and pending_since is null', [n.userId]);
+  const channel = person ? channelOf(person.notify, n.kind) : 'off';
+  if (!person || channel === 'off') {
+    log.info('notify.person.skipped', { reason: person ? 'kind turned off' : 'no such person, or not signed in yet' });
     return { row: null, delivery: Promise.resolve() };
   }
   const ws = await workspaceNotifying(ctx, n.workspaceId);
-  const wanted = ws.settings.kinds === undefined || ws.settings.kinds.includes(n.kind);
+  const wanted = channel === 'email' && (ws.settings.kinds === undefined || ws.settings.kinds.includes(n.kind));
   const address = wanted && ctx.config.DISPATCH_URL && person.email ? person.email : undefined;
   const text = n.link ? `${n.body}\n\n${n.link}` : n.body;
   const id = randomId();
@@ -224,7 +257,7 @@ export async function notifyPerson(ctx: AppContext, n: PersonNotification): Prom
     log.info('notify.person.skipped', { reason: 'sent once already', once: n.once });
     return { row: null, delivery: Promise.resolve() };
   }
-  log.info('notify.person', { id, send: Boolean(address), wanted, hasAddress: Boolean(person.email) });
+  log.info('notify.person', { id, channel, send: Boolean(address), wanted, hasAddress: Boolean(person.email) });
   const row = (await maybe<NotificationRow>(ctx.db, `select ${COLUMNS} from notifications where id = $1`, [id]))!;
   const delivery = address
     ? dispatch(ctx, log, id, n, ws.slug, [{ person: address }])
@@ -237,29 +270,32 @@ export async function notifyPerson(ctx: AppContext, n: PersonNotification): Prom
   return { row, delivery };
 }
 
-/** The kinds a person hears; the kinds that start on when they never chose. */
-export async function heardKinds(ctx: AppContext, userId: string): Promise<NotificationKind[]> {
-  const row = await maybe<{ notify_kinds: NotificationKind[] | null }>(ctx.db, 'select notify_kinds from users where id = $1', [userId]);
-  return NOTIFICATION_KINDS.filter((k) => hears(row?.notify_kinds ?? null, k));
-}
-
-/** Sets the kinds a person hears; a pick of exactly the kinds that start on is no pick, so a kind added later reaches them. */
-export async function setHeardKinds(ctx: AppContext, userId: string, kinds: readonly NotificationKind[]): Promise<NotificationKind[]> {
-  const set = NOTIFICATION_KINDS.filter((k) => kinds.includes(k));
-  const unpicked = set.length === DEFAULT_KINDS.length && DEFAULT_KINDS.every((k) => set.includes(k));
-  await ctx.db.query('update users set notify_kinds = $2 where id = $1', [userId, unpicked ? null : JSON.stringify(set)]);
-  return set;
+/** Every kind's channel for a person: their picks over the defaults. */
+export async function channels(ctx: AppContext, userId: string): Promise<Record<NotificationKind, Channel>> {
+  const row = await maybe<{ notify: ChannelPicks | null }>(ctx.db, 'select notify from users where id = $1', [userId]);
+  return Object.fromEntries(NOTIFICATION_KINDS.map((k) => [k, channelOf(row?.notify ?? null, k)])) as Record<NotificationKind, Channel>;
 }
 
 /**
- * Tells each of these people who hears the kind, each alone, and answers
- * their deliveries, which never reject. Only people whose pick holds the
- * kind, or who never picked and the kind starts on, are stored or sent.
+ * Changes the channels of the kinds named and answers every kind's. Only a
+ * channel that differs from its kind's default is stored, so a person who
+ * changed nothing follows the defaults as they change.
+ */
+export async function setChannels(ctx: AppContext, userId: string, picks: ChannelPicks): Promise<Record<NotificationKind, Channel>> {
+  const merged = { ...(await channels(ctx, userId)), ...picks };
+  const stored = Object.fromEntries(NOTIFICATION_KINDS.filter((k) => merged[k] !== DEFAULT_CHANNEL[k]).map((k) => [k, merged[k]]));
+  await ctx.db.query('update users set notify = $2 where id = $1', [userId, Object.keys(stored).length ? JSON.stringify(stored) : null]);
+  return merged;
+}
+
+/**
+ * Tells each of these people who has not turned the kind off, each alone,
+ * and answers their deliveries, which never reject.
  */
 export async function notifyHearers(ctx: AppContext, n: Notification, userIds: readonly string[]): Promise<Promise<void>[]> {
   if (!userIds.length) return [];
-  const onByDefault = !OFF_BY_DEFAULT.includes(n.kind);
-  const hearers = await ctx.db.query<{ id: string }>('select id from users where id = any($1) and disabled_at is null and (notify_kinds @> $2::jsonb or (notify_kinds is null and $3))', [userIds, JSON.stringify([n.kind]), onByDefault]);
+  const people = await ctx.db.query<{ id: string; notify: ChannelPicks | null }>('select id, notify from users where id = any($1) and disabled_at is null', [userIds]);
+  const hearers = people.filter((p) => channelOf(p.notify, n.kind) !== 'off');
   ctx.log.info('notify.hearers', { workspaceId: n.workspaceId, kind: n.kind, people: userIds.length, hearers: hearers.length });
   const deliveries: Promise<void>[] = [];
   for (const h of hearers) deliveries.push((await notifyPerson(ctx, { ...n, userId: h.id })).delivery);

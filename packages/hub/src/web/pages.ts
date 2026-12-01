@@ -71,7 +71,7 @@ import { keepsFavorites } from '../favorites/write.ts';
 import { agentSetup } from '../agents.ts';
 import { accountHtml } from './account.ts';
 import { delegationRows } from './account-delegations.ts';
-import { heardKinds } from '../notify/notify.ts';
+import { channels } from '../notify/notify.ts';
 import { listTokens } from '../auth/tokens.ts';
 import { listGrants } from '../auth/oauth.ts';
 import { listAgents } from '../auth/agents.ts';
@@ -370,7 +370,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
         "select coalesce(lower(u.email), u.subject) as deputy, to_char(d.until, 'YYYY-MM-DD') as until from deputies d join users u on u.id = d.deputy_id where d.user_id = $1 and d.until >= current_date order by 1",
         [p.userId],
       ),
-      heard: await heardKinds(ctx, p.userId),
+      channels: await channels(ctx, p.userId),
     }));
   });
 

@@ -3,8 +3,10 @@
  * event with the item before and after it and answers the notices it makes:
  * each a kind, the people it goes to, a title, and a short text a Teams card
  * can show. A notice goes to the people the item names for its kind, never
- * to the person who made the event, and never to an agent: an agent's
- * events reach its person, who did not make them.
+ * to an agent, and never to the person who made the event (VAN-6003). An
+ * agent acts for its person, so its events are theirs too: they reach that
+ * person only when the agent asks them to act, by a move that waits on them
+ * or a question.
  */
 import { BUILT_IN_ROLES } from '@vantage/model';
 import { rootOf, stateOf, type KindDef } from './kinds.ts';
@@ -201,14 +203,20 @@ function eventNotices(input: NoticeInput): Notice[] {
   return out;
 }
 
+/** The kinds by which an agent asks its own person to act; every other event of its own is news its person already has. */
+const ASKS_ITS_PERSON: readonly ItemNoticeKind[] = ['waiting', 'question'];
+
 /**
  * The notices one event makes. Each goes to its people once, never to the
- * person who made the event themselves; an agent's event still reaches
- * its person.
+ * person who made the event, whether they made it themselves or an agent
+ * made it for them, unless that agent asks them to act.
  */
 export function noticesOf(input: NoticeInput): Notice[] {
-  const self = input.actor.person ? input.actor.userId : null;
+  const { actor } = input;
   return eventNotices(input)
-    .map((n) => ({ ...n, to: [...new Set(n.to)].filter((u) => u !== self && !u.startsWith('app:')) }))
+    .map((n) => {
+      const self = actor.person || !ASKS_ITS_PERSON.includes(n.kind) ? actor.userId : null;
+      return { ...n, to: [...new Set(n.to)].filter((u) => u !== self && !u.startsWith('app:')) };
+    })
     .filter((n) => n.to.length > 0);
 }

@@ -13,7 +13,7 @@ import { agentLabel, createAgent, listAgents, revokeAgent } from '../auth/agents
 import { forbidden, notFound } from '../http.ts';
 import type { TokenScope } from '../auth/principal.ts';
 import { READER_THEMES, readerTheme, setReaderTheme } from '../theme.ts';
-import { NOTIFICATION_KINDS, heardKinds, setHeardKinds } from '../notify/notify.ts';
+import { CHANNELS, DEFAULT_CHANNEL, NOTIFICATION_KINDS, channels, setChannels } from '../notify/notify.ts';
 
 /** The workspace an automation token names to reach every workspace its maker is a member of (VAN-2014). */
 const EVERY_WORKSPACE = '*';
@@ -41,17 +41,17 @@ export function tokenRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     return c.json({ theme });
   });
 
-  reg.add({ method: 'get', path: '/me/notifications', summary: 'The kinds of notification the caller hears, each told to them alone through Dispatch: every kind but drift until they choose', tag: 'auth' });
-  app.get('/me/notifications', async (c) => c.json({ kinds: await heardKinds(ctx, principal(c).userId), all: NOTIFICATION_KINDS }));
+  reg.add({ method: 'get', path: '/me/notifications', summary: "Each kind of notification's channel for the caller (VAN-6003): email through Dispatch, the inbox alone, or off; and each kind's default, email only for what waits on them to act", tag: 'auth' });
+  app.get('/me/notifications', async (c) => c.json({ channels: await channels(ctx, principal(c).userId), defaults: DEFAULT_CHANNEL }));
 
-  reg.add({ method: 'put', path: '/me/notifications', summary: 'Pick the kinds of notification the caller hears (VAN-6001); a workspace still chooses its own kinds and routes', tag: 'auth', body: { kinds: `some of ${NOTIFICATION_KINDS.join(', ')}` } });
+  reg.add({ method: 'put', path: '/me/notifications', summary: 'Change the channel of the kinds named for the caller (VAN-6003); a kind left out keeps its channel, and a workspace still chooses its own kinds and routes', tag: 'auth', body: { channels: `{ <kind>: ${CHANNELS.join(' | ')} }, kinds ${NOTIFICATION_KINDS.join(', ')}` } });
   app.put('/me/notifications', async (c) => {
     const p = principal(c);
     if (p.connector || p.token?.kind === 'automation' || p.module) throw forbidden('only a person picks what they hear');
-    const { kinds } = await body(c, z.object({ kinds: z.array(z.enum(NOTIFICATION_KINDS)).max(NOTIFICATION_KINDS.length) }));
-    const set = await setHeardKinds(ctx, p.userId, kinds);
-    ctx.log.info('me.notifications', { userId: p.userId, kinds: set.length });
-    return c.json({ kinds: set });
+    const { channels: picks } = await body(c, z.object({ channels: z.partialRecord(z.enum(NOTIFICATION_KINDS), z.enum(CHANNELS)) }).strict());
+    const set = await setChannels(ctx, p.userId, picks);
+    ctx.log.info('me.notifications', { userId: p.userId, changed: Object.keys(picks).length });
+    return c.json({ channels: set });
   });
 
   reg.add({ method: 'get', path: '/tokens', summary: 'Tokens the caller owns (admins: every token in the org with ?all=true)', tag: 'tokens', query: ['all'] });

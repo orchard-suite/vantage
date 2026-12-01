@@ -521,12 +521,18 @@ all; `to` addresses them directly. A workspace sets it under
 | Setting | What it holds |
 |---|---|
 | `to` | Up to 20 of `{"person": "<email>"}`, `{"group": "<slug>"}`, `{"chain": "<slug>"}`; groups and chains are Dispatch's |
-| `kinds` | Any of `drift`, `review`, `publication-failed`, `mention`; default all |
+| `kinds` | The kinds the workspace sends, such as `review`, `publication-failed`, `status`; default only the kinds that ask someone to act, so `publication-failed` |
 
-Drift is off for everyone until a person turns it on under "What you
-hear" on the Account page (`PUT /me/notifications`). It is sent only when
-the disagreements change, never again for the same ones. No setting on
-the hub or the workspace turns it on for anyone else.
+A workspace stores every notification either way; `kinds` only decides
+what it sends to Dispatch.
+
+Each person picks a channel per kind under "What you hear" on the
+Account page (`PUT /me/notifications`): email, the inbox alone, or off
+(VAN-6003). Email starts only for what waits on them to act: a move they
+must make, a question, a mention, an act their agent may not take alone,
+and overdue work. The rest starts in the inbox. Drift starts off; it is
+sent only when the disagreements change, never again for the same ones.
+No setting on the hub or the workspace changes a person's channels.
 
 Dispatch's answer, or its refusal, is stored on the notification
 (`GET /api/v1/workspaces/<ws>/notifications`), so a refused event (a group

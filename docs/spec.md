@@ -122,7 +122,8 @@ These are built in the first phase they can apply to and never deferred.
    workspace addresses its own to people, Dispatch groups, or escalation
    chains, and every event carries the workspace's label for Dispatch
    subscriptions. A mention, an item's notice, and drift are addressed to
-   one person each, in the kinds that person hears; drift starts off.
+   one person each. Every kind lands in the person's inbox; email starts
+   only for what waits on them to act, and drift starts off (VAN-6003).
 9. **Layout regression tests.** Golden renders of every example set compared
    in CI. A layout change that alters a golden fails the build unless the
    golden is updated in the same commit.
@@ -1442,18 +1443,24 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   or reopened (the owner, the holders, and the watchers, beside anyone a
   move out of the new state waits for), told once the transaction that
   moved it commits, from a write, a commit, a connector run, a drift
-  report, or the nightly review alike. None goes to the person who made the event; an agent's event
-  goes to its person. A watch is an event like a hold: `watched` and
+  report, or the nightly review alike. None goes to the person who made the event, whether
+  they made it or an agent made it for them, unless that agent asks them
+  to act: a move that waits on them, or a question (VAN-6003). A watch is an event like a hold: `watched` and
   `unwatched`, through hold and release. Due soon and overdue are found
   by a daily job at `DUE_NOTICE_CRON` (default 07:00) in the hub's time
   zone, from the day it last ran, and on any change to `due`; a run that
   stops before it finishes is told as its claim ends. Each is sent once per person
-  and per item and date, or per run and claim end. A person picks the
-  kinds they hear on the Account page (`PUT /me/notifications`); a
-  workspace's settings still choose its kinds and routes. Every kind
-  starts on except drift, which a person turns on for themselves: it
-  then tells each reader who did, alone, only when a document's
-  disagreements with its sources change. A notice
+  and per item and date, or per run and claim end. Each kind reaches a
+  person on one channel (VAN-6003): email, the inbox alone, or off. Email
+  starts only for what waits on them to act and stays waiting until they
+  do: a move they must make, a question, a mention, an act their agent may
+  not take alone, overdue work, and a failed publication. Being given an
+  item, a delegation, an answer, due soon, a lapsed run, an insight, a move
+  by proof, a status update, and a review start in the inbox. Drift starts
+  off: a reader who turns it on hears it alone, only when a document's
+  disagreements with its sources change. A person changes any kind's
+  channel on the Account page (`PUT /me/notifications`); a workspace's
+  settings still choose the kinds it sends and its routes. A notice
   carries a title, a text of at most 280 characters a Teams card shows
   whole, a link to the item, and the item's key as a label.
 - **Roadmaps.** A roadmap item names its outcome, who owes it, a horizon

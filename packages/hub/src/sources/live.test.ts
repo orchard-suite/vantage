@@ -117,9 +117,8 @@ describe('connectors', () => {
     expect((await t.json(`/api/v1/admin/connectors/${connectorId}/approve`, { method: 'POST', headers: admin.headers })).body['approval']).toBe('approved');
 
     // Drift is off until a person turns it on; the author does, the admin, who also reads the workspace, does not.
-    const heard = (await t.json('/api/v1/me/notifications', { headers: author.headers })).body['kinds'] as string[];
-    expect(heard).not.toContain('drift');
-    expect((await t.json('/api/v1/me/notifications', { method: 'PUT', headers: author.headers, body: JSON.stringify({ kinds: [...heard, 'drift'] }) })).body['kinds']).toContain('drift');
+    expect((await t.json('/api/v1/me/notifications', { headers: author.headers })).body['channels']).toMatchObject({ drift: 'off' });
+    expect((await t.json('/api/v1/me/notifications', { method: 'PUT', headers: author.headers, body: JSON.stringify({ channels: { drift: 'email' } }) })).body['channels']).toMatchObject({ drift: 'email' });
 
     expect((await pushOnce()).status).toBe(202);
     expect(await worker.drain()).toBeGreaterThanOrEqual(2);
