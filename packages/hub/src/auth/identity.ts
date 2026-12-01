@@ -33,6 +33,8 @@ export interface UserRow {
   /** The look they picked; null follows their system. */
   readonly theme: 'light' | 'dark' | null;
   readonly disabled_at: Date | null;
+  /** Their object id in the identity provider, from their last sign-in that carried one. */
+  readonly object_id: string | null;
 }
 
 export interface SignIn {
@@ -45,6 +47,8 @@ export interface SignIn {
   readonly addresses?: readonly string[] | undefined;
   readonly name?: string | undefined;
   readonly groups?: readonly string[] | undefined;
+  /** The person's object id in the identity provider (OIDC_OBJECT_ID_CLAIM), which a search index names them by (VAN-3084). */
+  readonly objectId?: string | undefined;
   /** The OAuth client the person signed in through, when a token names one; recorded on what they change through it. */
   readonly client?: string | undefined;
 }
@@ -87,6 +91,11 @@ export async function ensureUser(db: Db, log: Logger, orgId: string, signIn: Sig
     } else if ((signIn.email && signIn.email !== user.email) || (signIn.name && signIn.name !== user.display_name)) {
       await tx.query('update users set email = coalesce($2, email), display_name = coalesce($3, display_name) where id = $1', [user.id, signIn.email ?? null, signIn.name ?? null]);
       log.debug('identity.user.updated', { userId: user.id });
+    }
+    if (signIn.objectId && signIn.objectId !== user.object_id) {
+      await tx.query('update users set object_id = $2 where id = $1', [user.id, signIn.objectId]);
+      user = { ...user, object_id: signIn.objectId };
+      log.info('identity.object_id', { userId: user.id });
     }
     if (!found || found.claimed) await createPersonalWorkspace(tx, orgId, { ...user, email: signIn.email ?? user.email, display_name: signIn.name ?? user.display_name }, log);
     const learned = await learnAddresses(tx, log, orgId, user.id, addresses, 'sign-in');

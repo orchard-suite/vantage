@@ -27,6 +27,8 @@ export interface IssuerTokenOptions {
   readonly groupsClaim: string;
   /** The claim that names the person the same in every app's tokens ("oid" on Entra). */
   readonly personClaim: string;
+  /** The claim that carries the person's object id ("oid" on Entra), kept for a search index's access lists (VAN-3084). */
+  readonly objectIdClaim: string;
   readonly keys: JWTVerifyGetKey;
 }
 
@@ -56,6 +58,7 @@ export function issuerTokensFrom(opts: IssuerTokenOptions, log: Logger): IssuerT
         signIn: {
           subject: person,
           person,
+          ...(text(opts.objectIdClaim) ? { objectId: text(opts.objectIdClaim) } : {}),
           email: accountAddress(text),
           addresses: ADDRESS_CLAIMS.flatMap((k) => text(k) ?? []),
           name: text('name'),
@@ -81,5 +84,5 @@ export async function createIssuerTokens(config: Config, log: Logger, fetchImpl:
   const id = config.OIDC_CLIENT_ID;
   const audiences = [id, config.OIDC_API_AUDIENCE ?? (id ? `api://${id}` : undefined)].filter((a): a is string => Boolean(a));
   log.info('auth.issuer_tokens.ready', { issuer: discovery.issuer, audiences, scope: config.OIDC_API_SCOPE, personClaim: config.OIDC_PERSON_CLAIM });
-  return issuerTokensFrom({ issuer: discovery.issuer, audiences, scopeName: config.OIDC_API_SCOPE, groupsClaim: config.OIDC_GROUPS_CLAIM, personClaim: config.OIDC_PERSON_CLAIM, keys }, log);
+  return issuerTokensFrom({ issuer: discovery.issuer, audiences, scopeName: config.OIDC_API_SCOPE, groupsClaim: config.OIDC_GROUPS_CLAIM, personClaim: config.OIDC_PERSON_CLAIM, objectIdClaim: config.OIDC_OBJECT_ID_CLAIM, keys }, log);
 }

@@ -63,7 +63,7 @@ describe('the index feed (VAN-3084)', () => {
     expect((await s.t.json(`/api/v1/workspaces/${personal.slug}/documents`, { method: 'POST', headers: s.ada.headers, body: JSON.stringify({ ...NOTES, name: 'Mine' }) })).status).toBe(201);
     await s.push();
     const own = s.byKind('page').find((p) => p.properties.workspace === personal.slug)!;
-    expect(own.acl).toEqual([{ kind: 'person', userId: s.ada.principal.userId }]);
+    expect(own.acl).toEqual([{ kind: 'person', objectId: 'oid-ada' }]);
     expect(own.properties.owner).toBe('ada@example.com');
   });
 
@@ -100,7 +100,7 @@ describe('the index feed (VAN-3084)', () => {
     expect(one.status).toBe(200);
     await s.push();
     const [day] = s.byKind('journal');
-    expect(day).toMatchObject({ collection: 'documents', content: '# Monday\n\nPicked the processor.\n', acl: [{ kind: 'person', userId: s.ada.principal.userId }] });
+    expect(day).toMatchObject({ collection: 'documents', content: '# Monday\n\nPicked the processor.\n', acl: [{ kind: 'person', objectId: 'oid-ada' }] });
     expect(day!.properties).toMatchObject({ title: `${mine.name} journal, 2026-11-30`, url: `http://hub.test/w/${mine.slug}?tab=journal&day=2026-11-30`, workspace: mine.slug, owner: 'ada@example.com', source: 'vantage' });
     expect((await s.t.json(api, { method: 'PUT', headers: s.ada.headers, body: JSON.stringify({ text: '# Monday\n\nPicked it again.\n', revision: one.body['revision'] }) })).status).toBe(200);
     await s.push();

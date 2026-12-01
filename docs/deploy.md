@@ -21,6 +21,7 @@ malformed value stops the process with the variable named.
 | `OIDC_CLIENT_ASSERTION_FILE` | Instead of `OIDC_CLIENT_SECRET`: a file holding a signed token the issuer trusts as the client's credential, read on every use (Entra workload identity) |
 | `OIDC_API_SCOPE` | Optional; the scope the hub exposes at the issuer (Entra: `access_as_user`). Set with `OIDC_ISSUER`, every bearer route also takes access tokens the issuer signs for the hub, under `oidc` or `proxy` sign-in, so an agent or a module acts as the person (see "Agents that sign in with the issuer" and "Modules") |
 | `OIDC_API_AUDIENCE` | Optional; the hub's application URI, accepted as an audience beside `OIDC_CLIENT_ID`. Default `api://<OIDC_CLIENT_ID>`. A front door hub with no `OIDC_CLIENT_ID` names itself with this alone |
+| `OIDC_OBJECT_ID_CLAIM` | The claim that carries a person's object id in the identity provider. Default `oid`, Entra's. The hub keeps it from each sign-in, and a search index names people by it (VAN-3084) |
 | `OIDC_PERSON_CLAIM` | The claim that names a person the same in every app's tokens. Default `sub`; set `oid` on Entra, whose `sub` differs per app. A browser sign-in, a front door, and every app's token then reach one user (VAN-2006) |
 | `SIGN_IN_GROUPS` | Optional, comma separated; only people in one of these groups (the OIDC groups claim, or the front door's groups header) may sign in |
 | `TEAM_WORKSPACES` | `everyone` (default) or `granted`: only admins and the people an admin lets make team workspaces |
@@ -56,7 +57,8 @@ malformed value stops the process with the variable named.
 | `DISPATCH_URL`, `DISPATCH_TOKEN` | Dispatch's API base and a token its desk issued; together they deliver notifications through Dispatch (see Notifications). Unset, notifications are stored only |
 | `BROKER`, `BROKER_CONFIG` | The estate's broker, `azure-service-bus` or `http`, and its settings as JSON; every item, delegation, and status edition event goes onto it (see Events on the broker). Unset, nothing is kept for one |
 | `CATALOG_PUSH` | Where the hub pushes its inventory and its approvals, as JSON (see The catalog's inventory). Unset, it pushes nothing |
-| `INDEX_TARGET`, `INDEX_TARGET_CONFIG` | The enterprise search index the hub keeps equal to what people may open (VAN-3084), by its index target's id, and its settings as JSON. Every save queues a push to it. Unset, nothing is queued |
+| `INDEX_TARGET`, `INDEX_TARGET_CONFIG` | The enterprise search index the hub keeps equal to what people may open (VAN-3084), by its index target's id, and its settings as JSON (see The search index). Every save queues a push to it. Unset, nothing is queued |
+| `INDEX_RECONCILE_CRON` | Five-field cron for the nightly pass over the search index, on the wall clock in `TIME_ZONE`; default `30 2 * * *`. Runs only while `INDEX_TARGET` is set (see The search index) |
 | `CATALOG_ASK` | Where the hub reads the approvals that wait on a person in other systems, and decides them, as JSON (see Approvals from other systems). Unset, the Inbox shows only the hub's own |
 | `AI_BASE_URL` | The model API the organization pays for, ending in its version (`https://gateway.example/v1`). Set, authors may revise a document from its open comments and draw a new diagram from a description on the New page; unset, both are off. Claude models are called on `/messages`, the rest on `/responses`, and `/models` lists the models offered |
 | `AI_API_KEY`, `AI_MODEL` | Required with `AI_BASE_URL`: the organization's one key, and the model a revision or a generation uses unless the author picks another |
@@ -630,6 +632,47 @@ an agent is refused, a person who may not decide it is refused, and a
 conflict is approved with a ruling and a note, never declined. Set
 `CATALOG_PUSH` on the `migrate` job, web pods, and workers.
 
+## The search index
+
+With `INDEX_TARGET=graph-connector`, the worker keeps two Microsoft Graph
+connectors equal to what people may open in Vantage (VAN-3084), so
+Microsoft 365 Copilot and Microsoft Search find it with the same access:
+`vantagedocs` holds pages, decision records, and journal days, and
+`vantagework` tracked items. A save reaches them within seconds.
+
+```json
+{
+  "tenantId": "00000000-0000-0000-0000-000000000000",
+  "clientId": "11111111-1111-1111-1111-111111111111",
+  "secret": "graph-client-secret"
+}
+```
+
+| Setting | What it holds |
+|---|---|
+| `tenantId`, `clientId` | The Entra tenant and the app registration the worker signs in as |
+| `secret` | The stored secret holding the app's client secret (default `graph-client-secret`), unless `assertionFile` is set |
+| `assertionFile` | Optional; a workload identity token file the app's federated credential trusts, read on every sign-in, in place of a secret |
+| `connections` | Optional; each collection's connection `id` (3 to 32 letters and digits) and `name`. Default `vantagedocs` and `vantagework` |
+| `inFlight` | Optional; calls in flight per connection, at most 25 (the default) |
+| `schemaWaitSeconds` | Optional; how long a push waits for a new schema to be ready before it tries again later. Default 600 |
+
+The tenant side is the estate's: an app registration with the Graph
+application permissions `ExternalConnection.ReadWrite.OwnedBy` and
+`ExternalItem.ReadWrite.OwnedBy`, an admin's consent, and the connections
+turned on for Copilot in the Microsoft 365 admin center once the worker
+has made them. Sign-in must carry the object id claim (`oid`), and an
+identity-provider group the hub matches a team workspace's audience to is
+granted by the value of its groups claim, so that claim must carry group
+object ids. Set the variables on the worker.
+
+Each night (`INDEX_RECONCILE_CRON`) the worker compares both sides: what
+Vantage says the index should hold, the hub's record of what it pushed,
+and which of those the index says it holds. It queues a push for each
+item that is missing, gone, or lost, sends every members group whole
+again, and pushes a workspace whose access list changed. The metrics
+under Telemetry watch it.
+
 ## Approvals from other systems
 
 With `CATALOG_ASK` set, the Inbox and My work show what waits on the
@@ -691,6 +734,15 @@ Every request is a span named by its route pattern. The metrics are
 `http.response.status_code`), `vantage.build_info` (1, with `version`),
 `vantage.jobs` (by `task` and `outcome`), `vantage.job.duration` (by
 `task`), and `vantage.jobs.due` (queued jobs whose time has passed).
+
+While `INDEX_TARGET` is set, the search index adds `vantage.index.lag`
+(seconds since the oldest change the index has not taken),
+`vantage.index.waiting` (changes waiting for another try after a refused
+push), `vantage.index.pushes` (by `outcome`: put, removed, failed), and
+`vantage.index.items` (the last nightly count, by `collection` and
+`side`: vantage, ledger, held). Alert on each: the lag past five minutes,
+changes waiting for half an hour, and counts that differ across two
+nightly checks.
 
 ## Scaling notes
 

@@ -7,7 +7,7 @@ import { ConfigError, loadConfig, type Config } from './config.ts';
 import { setTimeZone } from './day.ts';
 import { createLogger, type Logger } from './log.ts';
 import { startTelemetry } from './telemetry.ts';
-import { createHubMetrics, observeProcess, observeQueue } from './metrics.ts';
+import { createHubMetrics, observeIndex, observeProcess, observeQueue } from './metrics.ts';
 import { connectPostgres } from './db/postgres.ts';
 import { databasePassword } from './db/auth.ts';
 import { migrate } from './db/migrate.ts';
@@ -51,6 +51,7 @@ async function buildContext(config: Config, log: Logger, cmd: string): Promise<A
   const targets = defaultTargets();
   const indexTargets = defaultIndexTargets();
   observeQueue(db);
+  if (config.INDEX_TARGET) observeIndex(db);
   observeProcess();
   log.info('hub.plugins', { connectors: connectors.list().map((c) => c.id), targets: targets.list().map((t) => t.id), indexTargets: indexTargets.list().map((t) => t.id) });
   // Migrations draw nothing, so they start no threads.

@@ -18,13 +18,12 @@ import type { Db } from '../db/db.ts';
 import { secretResolver } from '../secrets.ts';
 import { enqueue } from '../worker/jobs.ts';
 import { retryAfter } from '../events/outbox.ts';
-import { buildThing, type Built, type Thing } from './build.ts';
+import { buildThing, type Built, type Leaf, type Thing } from './build.ts';
+import { accessCache, keepAccess, syncAccess } from './access.ts';
 import { journalDaysIn, journalThing } from './journal.ts';
 
 /** How many feed rows one pass takes at a time. */
 export const FEED_BATCH = 100;
-
-type Leaf = Exclude<Thing, 'workspace'>;
 
 /** Writes the hub's index setting where every trigger can see it: a row when it keeps an index, none when it does not. */
 export async function syncIndexPush(db: Db, config: Pick<Config, 'INDEX_TARGET'>): Promise<void> {
@@ -57,22 +56,30 @@ interface FeedRow {
   readonly attempts: number;
 }
 
-/** Everything a workspace holds that the index may: its documents, records, items, and journal days, and whatever the ledger says the index holds of it. */
-async function thingsIn(ctx: AppContext, orgId: string, workspaceId: string): Promise<{ thing: Leaf; id: string }[]> {
+/** Everything a workspace holds now that the index may: its documents, records, items, and journal days. */
+export async function presentIn(ctx: AppContext, workspaceId: string): Promise<{ thing: Leaf; id: string }[]> {
   const rows = await ctx.db.query<{ thing: Leaf; id: string }>(
-    `select 'document' as thing, id from documents where workspace_id = $2
-     union all select 'record', d.id from decisions d join decision_registries r on r.id = d.registry_id where r.workspace_id = $2
-     union all select 'item', id from items where workspace_id = $2
-     union all select thing, thing_id from index_entries where org_id = $1 and workspace_id = $2`,
-    [orgId, workspaceId],
+    `select 'document' as thing, id from documents where workspace_id = $1
+     union all select 'record', d.id from decisions d join decision_registries r on r.id = d.registry_id where r.workspace_id = $1
+     union all select 'item', id from items where workspace_id = $1`,
+    [workspaceId],
   );
   const days = (await journalDaysIn(ctx, workspaceId)).map((d) => ({ thing: 'journal' as const, id: journalThing(workspaceId, d) }));
   return [...rows, ...days];
 }
 
-/** One pass over what is due: build, push in order, keep the ledger, and say when the rest is due. */
+/** What a workspace holds and whatever the ledger says the index holds of it. */
+async function thingsIn(ctx: AppContext, orgId: string, workspaceId: string): Promise<{ thing: Leaf; id: string }[]> {
+  const held = await ctx.db.query<{ thing: Leaf; id: string }>('select thing, thing_id as id from index_entries where org_id = $1 and workspace_id = $2', [orgId, workspaceId]);
+  return [...(await presentIn(ctx, workspaceId)), ...held];
+}
+
+/** One pass over what is due: bring access in step, build, push in order, keep the ledger, and say when the rest is due. */
 async function pass(ctx: AppContext, orgId: string, target: IndexTarget, tctx: Parameters<IndexTarget['apply']>[0], now: Date, rows: readonly FeedRow[]): Promise<{ put: number; removed: number; failed: number; done: number }> {
-  // Each thing once, at the place of its first row; a workspace row stands for every thing in it.
+  const access = accessCache(ctx.dbRead);
+  // Who may find a workspace's things first, so a members group holds its people before an item grants it.
+  const synced = await syncAccess(ctx.db, orgId, target, tctx, rows.filter((r) => r.thing === 'access' || r.thing === 'workspace').map((r) => r.thing_id), access);
+  // Each thing once, at the place of its first row; a workspace row stands for every thing in it, and an access row too when the list changed.
   const things = new Map<string, { thing: Leaf; id: string; rows: Set<string> }>();
   const add = (thing: Leaf, id: string, position: string): void => {
     const key = `${thing}:${id}`;
@@ -81,13 +88,13 @@ async function pass(ctx: AppContext, orgId: string, target: IndexTarget, tctx: P
     things.set(key, at);
   };
   for (const r of rows) {
-    if (r.thing === 'workspace') for (const t of await thingsIn(ctx, orgId, r.thing_id)) add(t.thing, t.id, r.position);
-    else add(r.thing, r.thing_id, r.position);
+    if (r.thing === 'workspace' || (r.thing === 'access' && synced.changed.has(r.thing_id))) for (const t of await thingsIn(ctx, orgId, r.thing_id)) add(t.thing, t.id, r.position);
+    else if (r.thing !== 'access') add(r.thing, r.thing_id, r.position);
   }
   const changes: IndexChange[] = [];
   const plan: { key: string; built: Built[]; ids: string[] }[] = [];
   for (const [key, t] of things) {
-    const built = await buildThing(ctx, t.thing, t.id);
+    const built = await buildThing(ctx, t.thing, t.id, access);
     const held = await ctx.db.query<{ id: string; collection: 'documents' | 'work' }>('select id, collection from index_entries where org_id = $1 and thing = $2 and thing_id = $3', [orgId, t.thing, t.id]);
     const keep = new Set(built.map((b) => b.item.id));
     const mine: IndexChange[] = [...built.map((b) => ({ op: 'put' as const, item: b.item })), ...held.filter((h) => !keep.has(h.id)).map((h) => ({ op: 'remove' as const, id: h.id, collection: h.collection }))];
@@ -117,9 +124,15 @@ async function pass(ctx: AppContext, orgId: string, target: IndexTarget, tctx: P
       put++;
     }
   }
-  // A row is done once every thing it stood for is; the rest wait for their next try.
+  // A row is done once every thing it stood for is, and its members group; the rest wait for their next try.
   const failedRows = new Set<string>();
   for (const [key, t] of things) if (!ok.has(key)) for (const r of t.rows) failedRows.add(r);
+  for (const r of rows) if ((r.thing === 'access' || r.thing === 'workspace') && synced.failed.has(r.thing_id)) failedRows.add(r.position);
+  if (synced.failed.size) reason = [reason, ...[...synced.failed].map(([id, why]) => `members of ${id}: ${why}`)].filter(Boolean).join('; ');
+  // A changed access list is the index's once every row that pushed it again is done.
+  for (const [ws, acl] of synced.changed) {
+    if (!rows.some((r) => r.thing_id === ws && (r.thing === 'access' || r.thing === 'workspace') && failedRows.has(r.position))) await keepAccess(ctx.db, orgId, ws, acl);
+  }
   const settled = rows.filter((r) => !failedRows.has(r.position)).map((r) => r.position);
   if (settled.length) await ctx.db.query('delete from index_feed where position = any($1::bigint[])', [settled]);
   for (const r of rows.filter((x) => failedRows.has(x.position))) {
@@ -137,15 +150,28 @@ async function registered(ctx: AppContext, target: IndexTarget, tctx: Parameters
   await ctx.db.query('insert into index_schemas (target, version) values ($1, $2) on conflict (target) do update set version = excluded.version, registered_at = now()', [target.id, SCHEMA_VERSION]);
 }
 
-/** Sends an organization's due feed rows to the index, in order, and queues the next pass for the earliest row that waits. */
-export async function runIndex(ctx: AppContext, orgId: string, now = new Date()): Promise<Indexed> {
+export interface Kept {
+  readonly target: IndexTarget;
+  readonly tctx: Parameters<IndexTarget['apply']>[0];
+  readonly log: AppContext['log'];
+}
+
+/** The index the hub keeps for an organization and how to reach it; none, logged, when INDEX_TARGET names none. */
+export function keptIndex(ctx: AppContext, orgId: string, task: string): Kept | undefined {
   const target = ctx.config.INDEX_TARGET ? ctx.indexTargets.get(ctx.config.INDEX_TARGET) : undefined;
-  const log = ctx.log.child({ task: 'index', orgId, target: ctx.config.INDEX_TARGET ?? null });
+  const log = ctx.log.child({ task, orgId, target: ctx.config.INDEX_TARGET ?? null });
   if (!target) {
     log.info('index.off', { reason: ctx.config.INDEX_TARGET ? `no index target ${ctx.config.INDEX_TARGET}` : 'INDEX_TARGET is not set' });
-    return { status: 'off', put: 0, removed: 0, failed: 0, next: null };
+    return undefined;
   }
-  const tctx = { config: target.configSchema.parse(JSON.parse(ctx.config.INDEX_TARGET_CONFIG)), secrets: secretResolver(ctx.db, ctx.config.SECRETS_KEY, orgId, log), log, now: () => new Date(), fetch: ctx.fetch };
+  return { target, log, tctx: { config: target.configSchema.parse(JSON.parse(ctx.config.INDEX_TARGET_CONFIG)), secrets: secretResolver(ctx.db, ctx.config.SECRETS_KEY, orgId, log), log, now: () => new Date(), fetch: ctx.fetch } };
+}
+
+/** Sends an organization's due feed rows to the index, in order, and queues the next pass for the earliest row that waits. */
+export async function runIndex(ctx: AppContext, orgId: string, now = new Date()): Promise<Indexed> {
+  const kept = keptIndex(ctx, orgId, 'index');
+  if (!kept) return { status: 'off', put: 0, removed: 0, failed: 0, next: null };
+  const { target, tctx, log } = kept;
   let put = 0;
   let removed = 0;
   let failed = 0;
@@ -169,6 +195,9 @@ export async function runIndex(ctx: AppContext, orgId: string, now = new Date())
   const wait = (await ctx.db.query<{ next: Date | null }>('select min(next_at) as next from index_feed where org_id = $1', [orgId]))[0]?.next ?? null;
   const next = wait ? new Date(wait) : null;
   if (next) await enqueue(ctx.db, { orgId, kind: 'index', payload: {}, runAt: next, dedupeKey: `index:${orgId}` });
+  ctx.metrics.indexPushes.add(put, { outcome: 'put' });
+  ctx.metrics.indexPushes.add(removed, { outcome: 'removed' });
+  ctx.metrics.indexPushes.add(failed, { outcome: 'failed' });
   log.info('index.pushed', { put, removed, failed, next: next?.toISOString() ?? null });
   return { status: 'pushed', put, removed, failed, next };
 }

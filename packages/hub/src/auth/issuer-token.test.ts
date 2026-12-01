@@ -25,7 +25,7 @@ async function issuer() {
       .setIssuedAt()
       .setExpirationTime('1h')
       .sign(opts.key ?? privateKey);
-  const tokens = (personClaim: string) => issuerTokensFrom({ issuer: ISSUER, audiences: [CLIENT, `api://${CLIENT}`], scopeName: 'access_as_user', groupsClaim: 'groups', personClaim, keys: createLocalJWKSet({ keys: [jwk] }) }, silentLogger);
+  const tokens = (personClaim: string) => issuerTokensFrom({ issuer: ISSUER, audiences: [CLIENT, `api://${CLIENT}`], scopeName: 'access_as_user', groupsClaim: 'groups', personClaim, objectIdClaim: 'oid', keys: createLocalJWKSet({ keys: [jwk] }) }, silentLogger);
   return { jwk, sign, tokens: tokens('sub'), entra: tokens('oid') };
 }
 
@@ -113,6 +113,14 @@ describe('a person through any app is one user (VAN-2006)', () => {
     expect(await me(h, await h.sign(viaForms))).toBe(door.user.id);
     expect(await me(h, await h.sign({ ...viaCopilot, email: 'pat.renamed@example.com' }))).toBe(door.user.id);
     expect((await h.ctx.db.query<{ person_id: string }>('select person_id from users'))).toEqual([{ person_id: 'pat-oid' }]);
+    await h.ctx.db.close();
+  });
+
+  test("a sign-in keeps the person's object id, which a search index names them by (VAN-3084)", async () => {
+    const h = await hub('sub');
+    expect(await h.tokens.verify(await h.sign(viaForms))).toMatchObject({ signIn: { person: 'pat-subject', objectId: 'pat-oid' } });
+    await me(h, await h.sign(viaForms));
+    expect(await h.ctx.db.query<{ object_id: string }>('select object_id from users')).toEqual([{ object_id: 'pat-oid' }]);
     await h.ctx.db.close();
   });
 

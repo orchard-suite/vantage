@@ -6,7 +6,7 @@
  * the feed turns what the index held of it into removals.
  */
 import { createHash } from 'node:crypto';
-import { collectionOf, type IndexedItem, type IndexKind, type IndexProperties } from '@vantage/publish';
+import { collectionOf, type AccessEntry, type IndexedItem, type IndexKind, type IndexProperties } from '@vantage/publish';
 import type { AppContext } from '../context.ts';
 import { maybe } from '../db/db.ts';
 import { documentById, headVersion } from '../documents/repo.ts';
@@ -16,17 +16,20 @@ import { itemLink, pageLink, recordLink } from '../text/links.ts';
 import { refOf } from '../decisions/repo.ts';
 import { stateById } from '../tracking/store.ts';
 import { ownerKey, ownerLabels } from '../tracking/owner.ts';
-import { accessOf, type IndexWorkspace } from './access.ts';
+import { accessCache, type AccessCache, type IndexWorkspace } from './access.ts';
 import { journalDayOf } from './journal.ts';
 import { mirroredSource, mirrorNotice } from '../tracking/mirrored.ts';
 
-/** The kinds of thing the feed names; a workspace stands for everything in it. */
-export type Thing = 'document' | 'record' | 'item' | 'journal' | 'workspace';
+/** The kinds of thing the feed names; a workspace stands for everything in it, and access for who may open it. */
+export type Thing = 'document' | 'record' | 'item' | 'journal' | 'workspace' | 'access';
+
+/** A thing the index holds items of. */
+export type Leaf = Exclude<Thing, 'workspace' | 'access'>;
 
 /** One indexed item and the thing it came from, as the index's ledger keeps it. */
 export interface Built {
   readonly item: IndexedItem;
-  readonly thing: Exclude<Thing, 'workspace'>;
+  readonly thing: Leaf;
   readonly thingId: string;
   readonly workspaceId: string;
 }
@@ -39,43 +42,52 @@ const iconOf = (ctx: AppContext): string => `${ctx.config.PUBLIC_URL.replace(/\/
 
 /** The workspace a thing sits in, if it is in service. */
 export async function workspaceInService(ctx: AppContext, id: string): Promise<IndexWorkspace | undefined> {
-  return maybe<IndexWorkspace>(ctx.dbRead, 'select w.id, w.slug, w.kind, w.owner_user_id, coalesce(u.email, \'\') as owner_email from workspaces w left join users u on u.id = w.owner_user_id where w.id = $1 and w.disabled_at is null', [id]);
+  return maybe<IndexWorkspace>(ctx.dbRead, 'select w.id, w.org_id, w.slug, w.kind, w.owner_user_id, coalesce(u.email, \'\') as owner_email from workspaces w left join users u on u.id = w.owner_user_id where w.id = $1 and w.disabled_at is null', [id]);
 }
 
-function item(ctx: AppContext, ws: IndexWorkspace, kind: IndexKind, id: string, p: Omit<IndexProperties, 'iconUrl' | 'workspace' | 'kind'>, content: string): IndexedItem {
-  return { id, collection: collectionOf(kind), properties: { ...p, iconUrl: iconOf(ctx), workspace: ws.slug, kind }, content, acl: accessOf(ws) };
+function item(ctx: AppContext, ws: IndexWorkspace, acl: readonly AccessEntry[], kind: IndexKind, id: string, p: Omit<IndexProperties, 'iconUrl' | 'workspace' | 'kind'>, content: string): IndexedItem {
+  return { id, collection: collectionOf(kind), properties: { ...p, iconUrl: iconOf(ctx), workspace: ws.slug, kind }, content, acl };
+}
+
+/** The workspace a thing sits in and who may find what it holds; none when it is out of service or nobody may. */
+async function placed(ctx: AppContext, workspaceId: string, access: AccessCache): Promise<{ ws: IndexWorkspace; acl: readonly AccessEntry[] } | undefined> {
+  const ws = await workspaceInService(ctx, workspaceId);
+  const acl = ws ? (await access(ws)).acl : [];
+  return ws && acl.length ? { ws, acl } : undefined;
 }
 
 /** A page's title: its first heading, else its document's name and its path. */
 const pageTitle = (doc: string, path: string, text: string): string => /^#\s+(.+)$/m.exec(text)?.[1]?.trim() || `${doc}: ${path}`;
 
-async function documentItems(ctx: AppContext, id: string): Promise<Built[]> {
+async function documentItems(ctx: AppContext, id: string, access: AccessCache): Promise<Built[]> {
   const doc = await documentById(ctx.dbRead, id);
-  const ws = doc && (await workspaceInService(ctx, doc.workspace_id));
-  const head = doc && ws ? await headVersion(ctx.dbRead, doc) : undefined;
-  if (!doc || !ws || !head) return [];
+  const at = doc && (await placed(ctx, doc.workspace_id, access));
+  const head = doc && at ? await headVersion(ctx.dbRead, doc) : undefined;
+  if (!doc || !at || !head) return [];
+  const { ws, acl } = at;
   const out: Built[] = [];
   for (const path of pagePaths(head)) {
     const text = (await readPage(ctx, head, path)) ?? '';
     const props = { title: pageTitle(doc.name, path, text), url: pageLink(ctx, ws.slug, doc.slug, head.yaml, path), state: '', date: new Date(doc.updated_at).toISOString(), owner: ws.kind === 'personal' ? ws.owner_email : '', source: 'vantage' };
-    out.push({ item: item(ctx, ws, 'page', indexId('page', doc.id, path), props, text), thing: 'document', thingId: doc.id, workspaceId: ws.id });
+    out.push({ item: item(ctx, ws, acl, 'page', indexId('page', doc.id, path), props, text), thing: 'document', thingId: doc.id, workspaceId: ws.id });
   }
   return out;
 }
 
-async function recordItems(ctx: AppContext, id: string): Promise<Built[]> {
+async function recordItems(ctx: AppContext, id: string, access: AccessCache): Promise<Built[]> {
   const d = await maybe<{ id: string; prefix: string; number: number; title: string; status: string; owner: string | null; updated_at: Date; context: string; decision: string; consequences: string; alternatives: { option: string; rejected: string }[]; workspace_id: string }>(
     ctx.dbRead,
     'select d.id, r.prefix, d.number, d.title, d.status, d.owner, d.updated_at, d.context, d.decision, d.consequences, d.alternatives, r.workspace_id from decisions d join decision_registries r on r.id = d.registry_id where d.id = $1',
     [id],
   );
-  const ws = d && (await workspaceInService(ctx, d.workspace_id));
-  if (!d || !ws) return [];
+  const at = d && (await placed(ctx, d.workspace_id, access));
+  if (!d || !at) return [];
+  const { ws, acl } = at;
   const ref = refOf(d);
   const sections = [['Context', d.context], ['Decision', d.decision], ['Consequences', d.consequences], ['Alternatives considered', d.alternatives.map((a) => `### ${a.option}\n\n${a.rejected}`).join('\n\n')]].filter(([, text]) => text);
   const content = sections.map(([h, text]) => `## ${h}\n\n${text}`).join('\n\n');
   const props = { title: `${ref} ${d.title}`, url: recordLink(ctx, ws.slug, ref), state: d.status, date: new Date(d.updated_at).toISOString(), owner: d.owner ?? '', source: 'vantage' };
-  return [{ item: item(ctx, ws, 'record', indexId('record', d.id), props, content), thing: 'record', thingId: d.id, workspaceId: ws.id }];
+  return [{ item: item(ctx, ws, acl, 'record', indexId('record', d.id), props, content), thing: 'record', thingId: d.id, workspaceId: ws.id }];
 }
 
 /** An item's comments, oldest first, as lines its text folds in; a comment a tracker kept says who wrote it there, and when. */
@@ -87,10 +99,11 @@ async function notesOf(ctx: AppContext, itemId: string): Promise<string[]> {
   return rows.map((r) => `${r.said ?? r.name ?? 'someone'}, ${new Date(r.at).toISOString().slice(0, 10)}: ${r.text}`);
 }
 
-async function trackedItems(ctx: AppContext, id: string): Promise<Built[]> {
+async function trackedItems(ctx: AppContext, id: string, access: AccessCache): Promise<Built[]> {
   const s = await stateById(ctx.dbRead, id);
-  const ws = s && (await workspaceInService(ctx, s.workspaceId));
-  if (!s || !ws) return [];
+  const at = s && (await placed(ctx, s.workspaceId, access));
+  if (!s || !at) return [];
+  const { ws, acl } = at;
   const body = s.bodyId ? ((await maybe<{ text: string }>(ctx.dbRead, 'select text from item_bodies where id = $1', [s.bodyId]))?.text ?? '') : '';
   const notes = await notesOf(ctx, s.id);
   const mirror = await mirroredSource(ctx.dbRead, s);
@@ -98,28 +111,29 @@ async function trackedItems(ctx: AppContext, id: string): Promise<Built[]> {
   // A mirrored item's text opens with the line a search assistant repeats: where it is kept and where to change it (VAN-3076).
   const content = [...(mirror?.live ? [mirrorNotice(mirror)] : []), body.trim(), ...(notes.length ? [`## Comments\n\n${notes.join('\n\n')}`] : [])].filter(Boolean).join('\n\n');
   const props = { title: `${s.key} ${s.title}`, url: itemLink(ctx, ws.slug, s.key), state: s.state, date: new Date(s.stateSince).toISOString(), owner, source: mirror ? `${mirror.tracker} ${mirror.ticket}` : 'vantage' };
-  return [{ item: item(ctx, ws, 'item', indexId('item', s.id), props, content), thing: 'item', thingId: s.id, workspaceId: ws.id }];
+  return [{ item: item(ctx, ws, acl, 'item', indexId('item', s.id), props, content), thing: 'item', thingId: s.id, workspaceId: ws.id }];
 }
 
-async function journalItems(ctx: AppContext, thingId: string): Promise<Built[]> {
+async function journalItems(ctx: AppContext, thingId: string, access: AccessCache): Promise<Built[]> {
   const [workspaceId, day] = thingId.split('/');
-  const ws = workspaceId && day ? await workspaceInService(ctx, workspaceId) : undefined;
-  const j = ws && day ? await journalDayOf(ctx, ws.id, day) : undefined;
-  if (!ws || !j) return [];
+  const at = workspaceId && day ? await placed(ctx, workspaceId, access) : undefined;
+  const j = at && day ? await journalDayOf(ctx, at.ws.id, day) : undefined;
+  if (!at || !j) return [];
+  const { ws, acl } = at;
   const props = { title: j.title, url: j.url, state: '', date: j.updatedAt.toISOString(), owner: j.owner, source: 'vantage' };
-  return [{ item: item(ctx, ws, 'journal', indexId('journal', ws.id, j.day), props, j.text), thing: 'journal', thingId, workspaceId: ws.id }];
+  return [{ item: item(ctx, ws, acl, 'journal', indexId('journal', ws.id, j.day), props, j.text), thing: 'journal', thingId, workspaceId: ws.id }];
 }
 
-/** What the index should hold of one thing now; nothing when it is gone or out of service. */
-export function buildThing(ctx: AppContext, thing: Exclude<Thing, 'workspace'>, id: string): Promise<Built[]> {
+/** What the index should hold of one thing now; nothing when it is gone, out of service, or nobody may find it. */
+export function buildThing(ctx: AppContext, thing: Leaf, id: string, access: AccessCache = accessCache(ctx.dbRead)): Promise<Built[]> {
   switch (thing) {
     case 'document':
-      return documentItems(ctx, id);
+      return documentItems(ctx, id, access);
     case 'record':
-      return recordItems(ctx, id);
+      return recordItems(ctx, id, access);
     case 'item':
-      return trackedItems(ctx, id);
+      return trackedItems(ctx, id, access);
     case 'journal':
-      return journalItems(ctx, id);
+      return journalItems(ctx, id, access);
   }
 }
