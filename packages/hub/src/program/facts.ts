@@ -85,6 +85,8 @@ export interface ProgramFacts {
   readonly aging: Page<ItemLine>;
   /** Shipped work nobody reported done, which no release will move (VAN-3071). */
   readonly unreported: Page<ItemLine>;
+  /** Done on a person's word, waiting on proof it names that has not certified it (VAN-3079). */
+  readonly unproven: Page<ItemLine>;
   readonly asks: Page<ItemLine>;
   readonly risks: Page<RiskRow>;
   readonly requests: Page<RequestRow>;
@@ -194,6 +196,11 @@ async function unreported(ctx: AppContext, w: Where, today: string): Promise<Pag
   return { rows: r.rows.map((x) => line(x, `released, not reported done, ${days(x['state_since'], today)} days in ${String(x['state'])}`)), total: r.total };
 }
 
+async function unproven(ctx: AppContext, w: Where, today: string): Promise<Page<ItemLine>> {
+  const r = await page(ctx, w, ITEMS, factWhere('unproven'), 'i.state_since, i.key', `${BASIC}, i.state_since, i.grade`);
+  return { rows: r.rows.map((x) => line(x, `done, ${String(x['grade'])}, awaits proof for ${days(x['state_since'], today)} days`)), total: r.total };
+}
+
 async function asks(ctx: AppContext, w: Where, today: string): Promise<Page<ItemLine>> {
   const question = "exists (select 1 from jsonb_array_elements(k.definition -> 'states') st where st ->> 'id' = i.state and coalesce((st ->> 'waits')::boolean, false))";
   const review = "exists (select 1 from jsonb_array_elements(k.definition -> 'moves') m where m ->> 'from' = i.state and (coalesce((m ->> 'approval')::boolean, false) or coalesce((m ->> 'independent')::boolean, false)))";
@@ -236,12 +243,13 @@ async function agents(ctx: AppContext, w: Where): Promise<ProgramFacts['agents']
 export async function programFacts(ctx: AppContext, p: Principal, scope: string, now = new Date()): Promise<ProgramFacts> {
   const today = dayOf(now);
   const w = await inScope(ctx, p, scope);
-  const [road, ms, wait, lateWork, shipped, ask, props, risks, requests, insights, dep, load] = await Promise.all([
+  const [road, ms, wait, lateWork, shipped, uncertified, ask, props, risks, requests, insights, dep, load] = await Promise.all([
     roadmap(ctx, w),
     milestones(ctx, p, w, today),
     waits(ctx, w),
     late(ctx, w, today),
     unreported(ctx, w, today),
+    unproven(ctx, w, today),
     asks(ctx, w, today),
     proposals(ctx, w, today),
     openRisks(ctx, p, scope, PART_ROWS),
@@ -250,5 +258,5 @@ export async function programFacts(ctx: AppContext, p: Principal, scope: string,
     departures(ctx, p.orgId, scope, today),
     agents(ctx, w),
   ]);
-  return { today, roadmap: road, milestones: ms, waits: wait, overdue: lateWork.overdue, aging: lateWork.aging, unreported: shipped, asks: ask, proposals: props, risks, requests, insights, departures: dep, agents: load };
+  return { today, roadmap: road, milestones: ms, waits: wait, overdue: lateWork.overdue, aging: lateWork.aging, unreported: shipped, unproven: uncertified, asks: ask, proposals: props, risks, requests, insights, departures: dep, agents: load };
 }

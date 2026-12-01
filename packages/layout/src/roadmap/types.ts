@@ -17,8 +17,8 @@ export interface RoadmapPart {
   readonly url?: string;
 }
 
-/** Where the date an item finished comes from: proof a machine read, a ticket the tracker closed, or a person's word. */
-export type EndedBy = 'proof' | 'ticket' | 'attested';
+/** How sure a finished item is, and so where its date comes from (VAN-3079): proof a machine read, a ticket the tracker closed, a person's approval, or a person's word. */
+export type EndedBy = 'proof' | 'ticket' | 'approved' | 'attested';
 
 export interface RoadmapItem {
   readonly key: string;
@@ -41,9 +41,11 @@ export interface RoadmapItem {
   readonly proofAt?: string;
   /** The day it began: its first move into work, or the ticket's opening for an imported item. */
   readonly began?: string;
-  /** The day it finished and what says so: a done item's proof or closed ticket, or a person's attested day on an item still waiting for proof. */
+  /** The day it finished, and how sure that is: proven, a closed ticket, approved, or attested (VAN-3079). */
   readonly ended?: string;
   readonly endedBy?: EndedBy;
+  /** Done on a person's word, and the proof it names has not certified it yet (VAN-3079). */
+  readonly awaitsProof?: boolean;
   /** Its forecast finish: the median and the 85th percentile days. */
   readonly forecast?: { readonly p50: string; readonly p85: string };
   /** The plan a person set, its start and end, drawn apart from what proof and forecast say. */

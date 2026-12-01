@@ -95,7 +95,7 @@ export async function proveItems(ctx: AppContext, orgId: string, proofs: Readonl
           const done = c.closes ? kind.definition.moves.find((m) => m.from === s!.state && attests(kind.definition, m)) : undefined;
           if (done) {
             const before = s;
-            const data = { type: 'moved', from: s.state, to: done.to, class: classOf(kind.definition, done.to)!, note: `done, as commit ${c.repository}@${c.sha.slice(0, 8)} says`, proven: new Date(c.at).toISOString(), submits: { userId: null, agentId: null } } as const;
+            const data = { type: 'moved', from: s.state, to: done.to, class: classOf(kind.definition, done.to)!, note: `done, as commit ${c.repository}@${c.sha.slice(0, 8)} says`, proven: new Date(c.at).toISOString(), submits: { userId: null, agentId: null }, ...(classOf(kind.definition, done.to) === 'done' ? { grade: 'attested' as const } : {}) } as const;
             s = await append(tx, { orgId, itemId: s.id, before: s, data, actor: HUB, key: undefined, answer: `${s.key} moved ${s.state} → ${done.to} by a closing commit`, named });
             told.push({ before, after: s, data, actor: HUB });
           }

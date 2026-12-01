@@ -12,7 +12,11 @@
  * through its stages by the evidence they name instead (`delivery.ts`).
  * A move made from proof carries the time the newest proof landed, so work
  * proven late is placed when it happened.
- * Done lands only on proof a machine read. Every worked move is an event
+ * A move into done by proof carries the grade its proof earns (VAN-3079):
+ * proven, unless a part or an item named as proof is only approved or
+ * attested, or a ticket another tracker closed is, and then the weakest of
+ * them. An item a person made done in a state proof moves on from is
+ * moved on when its proof is done, so its grade rises. Every worked move is an event
  * like any other, made by the hub in the same transaction as the change
  * that caused it, and once that commits the people the item names are
  * told, as they are of any move (VAN-6001).
@@ -27,6 +31,7 @@ import { append, HUB, lockFeed, stateById } from './store.ts';
 import { noticeWrite, type Appended } from './notify-items.ts';
 import type { AppContext } from '../context.ts';
 import type { ItemState } from './state.ts';
+import { GRADES, weakest, type Grade } from './grade.ts';
 import { isCarrierTarget, isCommitTarget, isReleaseTarget, isVerifiedTarget, parseCarrierTarget, parseCommitTarget, parseReleaseTarget, parseVerifiedTarget, type CarriedProof, type CommitProof, type ReleaseProof, type VerifiedProof } from './commit-target.ts';
 import { deliverySteps, hasDeliveryPath, stillCarried, type Step } from './delivery.ts';
 import type { EvidenceContext } from './evidence.ts';
@@ -60,8 +65,8 @@ export function waitsOnPerson(def: KindDef, state: string): boolean {
 }
 
 export interface Proof {
-  /** Parts and items named as proof, with their state's class and since when. */
-  readonly items: readonly { readonly key: string; readonly class: ItemState['class']; readonly since: string }[];
+  /** Parts and items named as proof, with their state's class, since when, and for one that is done how sure it is (VAN-3079); a closed ticket is attested. */
+  readonly items: readonly { readonly key: string; readonly class: ItemState['class']; readonly since: string; readonly grade?: Grade | null }[];
   /** Boxes named as proof: seen when a connector read their real thing, unread when nothing binds them to one. */
   readonly boxes: readonly { readonly target: string; readonly seen: boolean | 'unread'; readonly at: string | null }[];
   /** Commits that name the item in a Work trailer, oldest first. */
@@ -86,15 +91,15 @@ export async function readProof(db: Db, item: Pick<ItemState, 'id' | 'links'>): 
   const itemIds = named.filter((l) => !l.target.includes('#') && !l.target.startsWith('ticket:') && !isCommitTarget(l.target) && !isReleaseTarget(l.target) && !isCarrierTarget(l.target) && !isVerifiedTarget(l.target)).map((l) => l.target);
   // Its parts, the items it names as proof, and the items that link toward it, as a milestone's are.
   // A part not started whose own commits have landed is under way: a parent reads the work on its parts.
-  const rows = await db.query<{ key: string; class: ItemState['class']; state_since: Date; landed: Date | null }>(
-    "select i.key, i.class, i.state_since, (select max(substring(l.target from '@([^@]+)$'))::timestamptz from item_links l where l.item_id = i.id and l.rel = 'proof' and l.target like 'commit:%') as landed from items i where i.id in (select id from items where parent_id = $1 union select unnest($2::text[]) union select item_id from item_links where rel = 'toward' and target = $1) order by i.key",
+  const rows = await db.query<{ key: string; class: ItemState['class']; state_since: Date; landed: Date | null; grade: Grade | null }>(
+    "select i.key, i.class, i.state_since, i.grade, (select max(substring(l.target from '@([^@]+)$'))::timestamptz from item_links l where l.item_id = i.id and l.rel = 'proof' and l.target like 'commit:%') as landed from items i where i.id in (select id from items where parent_id = $1 union select unnest($2::text[]) union select item_id from item_links where rel = 'toward' and target = $1) order by i.key",
     [item.id, itemIds],
   );
-  const items: { key: string; class: ItemState['class']; since: string }[] = rows.map((r) => (r.class === 'not-started' && r.landed ? { key: r.key, class: 'in-progress', since: iso(r.landed) } : { key: r.key, class: r.class, since: iso(r.state_since) }));
+  const items: { key: string; class: ItemState['class']; since: string; grade?: Grade | null }[] = rows.map((r) => (r.class === 'not-started' && r.landed ? { key: r.key, class: 'in-progress', since: iso(r.landed) } : { key: r.key, class: r.class, since: iso(r.state_since), grade: r.grade }));
   // A ticket a connector reads (VAN-3027): under way while it is open or unreadable, not started before its first read, done once a read since the link no longer reports it.
   for (const l of named.filter((x) => x.target.startsWith('ticket:'))) {
     const t = await ticketState(db, item.id, 'proof', l.target);
-    items.push({ key: parseTicket(l.target)?.key ?? l.target, class: t.state === 'closed' ? 'done' : t.state === 'unread' ? 'not-started' : 'in-progress', since: t.at });
+    items.push({ key: parseTicket(l.target)?.key ?? l.target, class: t.state === 'closed' ? 'done' : t.state === 'unread' ? 'not-started' : 'in-progress', since: t.at, grade: t.state === 'closed' ? 'attested' : null });
   }
   const boxes: { target: string; seen: boolean | 'unread'; at: string | null }[] = [];
   for (const l of named.filter((x) => x.target.includes('#'))) {
@@ -142,9 +147,19 @@ export function provenClass(p: Proof, settled = false): ItemState['class'] | und
   return 'not-started';
 }
 
-/** The path of proof moves from where the item stands to a state of the class the proof says; empty when none is drawn. */
-export function provenPath(def: KindDef, from: string, want: ItemState['class']): string[] {
-  if (classOf(def, from) === want) return [];
+/** The grade proof earns an item it makes done (VAN-3079): the weakest of its done items, and proven for everything a machine read. */
+export function proofGrade(p: Proof): Grade {
+  return weakest(p.items.filter((i) => i.class === 'done').map((i) => i.grade ?? 'proven'));
+}
+
+/**
+ * The path of proof moves from where the item stands to a state of the
+ * class the proof says; empty when none is drawn. An item already of that
+ * class stays, unless it is done on a person's word (`onward`) and proof
+ * moves it on to another done state (VAN-3079).
+ */
+export function provenPath(def: KindDef, from: string, want: ItemState['class'], onward = false): string[] {
+  if (classOf(def, from) === want && !(onward && want === 'done')) return [];
   const proofMoves = def.moves.filter((m) => (m.who ?? []).includes('proof'));
   const seen = new Set([from]);
   let frontier: string[][] = [[from]];
@@ -164,14 +179,30 @@ export function provenPath(def: KindDef, from: string, want: ItemState['class'])
   return [];
 }
 
+/** How many levels up a chain of proof a change moves items in one transaction: a part, its parent, a milestone, and on. */
+const CASCADE_MAX = 8;
+
 /**
  * Moves each worked item the proof has moved, by the hub, inside the
- * caller's transaction. Each step is a `moved` event that names the proof,
- * kept in `told` for the caller to tell once its transaction commits.
- * Answers the keys it moved.
+ * caller's transaction, and then whatever names a moved item as proof, up
+ * the chain: a part ships its parent, which meets its milestone. Each step
+ * is a `moved` (or `graded`) event that names the proof, kept in `told`
+ * for the caller to tell once its transaction commits. Answers the keys it
+ * moved.
  */
 export async function rework(tx: Db, orgId: string, itemIds: Iterable<string>, told: Appended[]): Promise<string[]> {
   const moved: string[] = [];
+  let next = [...new Set(itemIds)];
+  for (let level = 0; next.length && level < CASCADE_MAX; level++) {
+    const changed = await reworkOnce(tx, orgId, next, told, moved);
+    next = changed.length ? await dependents(tx, changed) : [];
+  }
+  return [...new Set(moved)];
+}
+
+/** One pass of `rework` over these items; answers the ids of the ones it moved. */
+async function reworkOnce(tx: Db, orgId: string, itemIds: readonly string[], told: Appended[], moved: string[]): Promise<string[]> {
+  const changed: string[] = [];
   for (const id of new Set(itemIds)) {
     let s = await stateById(tx, id, true);
     if (!s) continue;
@@ -180,18 +211,43 @@ export async function rework(tx: Db, orgId: string, itemIds: Iterable<string>, t
     const def = kind.definition;
     const proof = await readProof(tx, s);
     const steps = await stepsFor(tx, orgId, def, s, proof);
-    if (!steps.length) continue;
+    const regrade = steps.length ? undefined : gradeNow(def, s, proof);
+    if (!steps.length && !regrade) continue;
     const members = await membersOf(tx, orgId, def);
+    if (regrade) {
+      const before = s;
+      const data = { type: 'graded', grade: regrade, note: `its proof now earns ${regrade}` } as const;
+      s = await append(tx, { orgId, itemId: s.id, before: s, data, actor: HUB, key: undefined, answer: `${s.key} is done, ${regrade}, by its proof`, named: (x) => namedBy(def, x, members) });
+      told.push({ before, after: s, data, actor: HUB });
+      moved.push(s.key);
+      changed.push(s.id);
+      continue;
+    }
     const summary = `${proof.items.length} item${proof.items.length === 1 ? '' : 's'}, ${proof.boxes.length} box${proof.boxes.length === 1 ? '' : 'es'}${proof.commits.length ? `, ${proof.commits.length} commit${proof.commits.length === 1 ? '' : 's'}` : ''}${proof.releases.length ? `, released in ${[...new Set(proof.releases.map((r) => r.tag))].join(', ')}` : ''}${proof.deployments.length ? `, deployed to ${[...new Set(proof.deployments.map((d) => d.name))].join(', ')}` : ''}${proof.verified.length ? `, verified in pipeline ${proof.verified.map((v) => v.pipeline).join(', ')}` : ''}`;
     for (const { to, at } of steps) {
       const before = s;
-      const data = { type: 'moved', from: s.state, to, class: classOf(def, to)!, note: `worked out from its proof (${summary})`, ...(at ? { proven: at } : {}) } as const;
+      const data = { type: 'moved', from: s.state, to, class: classOf(def, to)!, note: `worked out from its proof (${summary})`, ...(at ? { proven: at } : {}), ...(classOf(def, to) === 'done' ? { grade: proofGrade(proof) } : {}) } as const;
       s = await append(tx, { orgId, itemId: s.id, before: s, data, actor: HUB, key: undefined, answer: `${s.key} moved ${s.state} → ${to} by its proof`, named: (x) => namedBy(def, x, members) });
       told.push({ before, after: s, data, actor: HUB });
     }
     moved.push(s.key);
+    changed.push(s.id);
   }
-  return moved;
+  return changed;
+}
+
+/**
+ * The grade a done item's proof earns it now, when that differs from the
+ * grade it has and no move is due (VAN-3079): its proof is all done, and
+ * the grade is stronger, or the item stands where only proof brings it,
+ * so the proof alone says how sure it is. Undefined when nothing changes.
+ */
+export function gradeNow(def: KindDef, s: Pick<ItemState, 'state' | 'class' | 'grade'>, proof: Proof): Grade | undefined {
+  if (s.class !== 'done' || provenClass(proof, true) !== 'done') return undefined;
+  const earned = proofGrade(proof);
+  if (earned === s.grade) return undefined;
+  const byProofOnly = def.moves.filter((m) => m.to === s.state).every((m) => (m.who ?? []).includes('proof'));
+  return byProofOnly || GRADES.indexOf(earned) < GRADES.indexOf(s.grade ?? 'attested') ? earned : undefined;
 }
 
 /** The repositories the catalog shows a deployment for, among an item's commits (VAN-3059). */
@@ -220,7 +276,15 @@ async function stepsFor(tx: Db, orgId: string, def: KindDef, s: ItemState, proof
   const settled = waitsOnProof(def, s.state) || s.class === 'done';
   const want = provenClass(proof, settled);
   if (!want) return [];
+  // Done by a person's move: proof only certifies it, moving it on to a done state; it never undoes their word.
+  if (doneByPerson(def, s)) return want === 'done' ? provenPath(def, s.state, want, true).map((to) => ({ to, at: proof.at ?? '' })) : [];
   return provenPath(def, s.state, want).map((to) => ({ to, at: proof.at ?? '' }));
+}
+
+/** Whether an item is done because a person or an agent moved it there, not proof (VAN-3079): the move it came in by is not a proof move. */
+export function doneByPerson(def: KindDef, s: Pick<ItemState, 'class' | 'state' | 'enteredFrom'>): boolean {
+  if (s.class !== 'done') return false;
+  return def.moves.some((m) => m.from === s.enteredFrom && m.to === s.state && !(m.who ?? []).includes('proof'));
 }
 
 /** The worked items a change to these items may move: their parents, the items that name them as proof, and the milestones they link toward. */

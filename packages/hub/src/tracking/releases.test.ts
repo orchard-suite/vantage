@@ -82,7 +82,7 @@ describe('a release ships what was reported done', () => {
 });
 
 describe('the forecast leaves out work that waits only on its proof', () => {
-  test('an item reported done takes no lane and has no forecast, and the forecast says why', async () => {
+  test('an item reported done is done (VAN-3079): it takes no lane and has no forecast, and the forecast says why', async () => {
     const { t, p, push } = await seeded();
     await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache' }, 'r1');
     await push([commit('a', '2026-11-01T10:00:00Z', ['PLAN-1'])]);
@@ -90,7 +90,7 @@ describe('the forecast leaves out work that waits only on its proof', () => {
     const fc = await computeForecast(t.ctx.db, p.orgId);
     const id = (await findItem(t.ctx, p, 'PLAN-1')).item.id;
     expect(fc.items[id]).toBeUndefined();
-    expect(await forecastPart(t.ctx, p, await findItem(t.ctx, p, 'PLAN-1'))).toContain('waits only on its proof');
+    expect(await forecastPart(t.ctx, p, await findItem(t.ctx, p, 'PLAN-1'))).toContain('it is reported');
     await t.ctx.db.close();
   });
 });

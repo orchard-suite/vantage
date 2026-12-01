@@ -16,7 +16,7 @@ views:
     states:
       - { id: planned, text: Planned, class: not-started }
       - { id: building, text: Building, class: in-progress, description: An item toward it is under way }
-      - { id: reported, text: Reported done, class: in-progress, description: Someone says it is met and no machine has read proof of it }
+      - { id: reported, text: Reported done, class: done, description: 'Met on the word of the person or agent who reported it (attested, VAN-3079). Once every item toward it has shipped, it moves to Shipped' }
       - { id: shipped, text: Shipped, class: done, description: Every item toward it has shipped }
       - { id: dropped, text: Dropped, class: parked }
     moves:

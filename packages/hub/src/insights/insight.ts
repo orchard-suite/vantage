@@ -63,7 +63,7 @@ export async function actOnInsights(tx: Db, orgId: string, events: readonly { re
     }
     const act = def.moves.find((m) => m.from === s.state && classOf(def, m.to) === 'done' && (m.who ?? []).includes('proof'));
     if (!act) continue;
-    await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'moved', from: s.state, to: act.to, class: 'done', note: 'acted on: it links what it became' }, actor: HUB, key: undefined, answer: `${s.key} moved ${s.state} → ${act.to} by what it became`, named });
+    await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'moved', from: s.state, to: act.to, class: 'done', note: 'acted on: it links what it became', grade: 'proven' }, actor: HUB, key: undefined, answer: `${s.key} moved ${s.state} → ${act.to} by what it became`, named });
     moved.push(s.key);
   }
   return moved;

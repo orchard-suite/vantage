@@ -13,12 +13,17 @@
  *   holds it or claims it, and a release carries every commit that names
  *   it. Its work shipped, but nobody reported it done, so no release will
  *   ever move it (VAN-3057).
+ * - unproven: done on a person's word (attested or approved), in a state
+ *   proof moves on from, and it names proof (a part, an item, a box, a
+ *   ticket, a commit, or a pipeline) that has not certified it yet
+ *   (VAN-3079). An item that names no proof is never unproven: nothing
+ *   more will come, and its grade says so.
  */
 import type { Db } from '../db/db.ts';
 import type { KindDef } from './kinds.ts';
 import { TICKET_NOT_CLOSED } from './tickets.ts';
 
-export const FACTS = ['backlog', 'stale', 'blocked', 'unreported'] as const;
+export const FACTS = ['backlog', 'stale', 'blocked', 'unreported', 'unproven'] as const;
 export type Fact = (typeof FACTS)[number];
 
 /** Whether a word names a fact. */
@@ -32,9 +37,15 @@ export function backlogStates(def: Pick<KindDef, 'states' | 'moves'>): string[] 
 /** Whether proof moves any of a kind's items, so a release could ship one reported done. */
 const provedBy = (def: Pick<KindDef, 'moves'>): boolean => def.moves.some((m) => (m.who ?? []).includes('proof'));
 
-/** The facts a kind's items can have: backlog when an approval leads to a state not started, stale when the kind sets its days, unreported when proof moves it, and blocked always. */
+/** Whether a person can make one of a kind's items done in a state proof moves on to another done state, so it can wait on proof while done. */
+const certifiedBy = (def: Pick<KindDef, 'states' | 'moves'>): boolean => {
+  const done = new Set(def.states.filter((st) => st.class === 'done').map((st) => st.id));
+  return [...done].some((st) => def.moves.some((m) => m.to === st && !(m.who ?? []).includes('proof')) && def.moves.some((m) => m.from === st && done.has(m.to) && (m.who ?? []).includes('proof')));
+};
+
+/** The facts a kind's items can have: backlog when an approval leads to a state not started, stale when the kind sets its days, unreported when proof moves it, unproven when a person can make it done where proof moves it on, and blocked always. */
 export function factsOf(def: Pick<KindDef, 'states' | 'moves' | 'staleDays'>): Fact[] {
-  return FACTS.filter((f) => (f === 'backlog' ? backlogStates(def).length > 0 : f === 'stale' ? def.staleDays !== undefined : f === 'unreported' ? provedBy(def) : true));
+  return FACTS.filter((f) => (f === 'backlog' ? backlogStates(def).length > 0 : f === 'stale' ? def.staleDays !== undefined : f === 'unreported' ? provedBy(def) : f === 'unproven' ? certifiedBy(def) : true));
 }
 
 /** Whether the item's state waits only on proof: it has moves out, and every one is a proof move. */
@@ -45,6 +56,15 @@ const UNRELEASED = `exists (select 1 from item_links c where c.item_id = i.id an
 
 /** Shipped work nobody reported done: under way, nobody at it, and a release carries every commit that names it. */
 const UNREPORTED = `(i.class = 'in-progress' and not ${WAITS_ON_PROOF} and i.holders = '[]'::jsonb and not (i.claim_until is not null and i.claim_until > now()) and exists (select 1 from item_links c where c.item_id = i.id and c.rel = 'proof' and c.target like 'commit:%') and not ${UNRELEASED})`;
+
+/** The item names proof: a part, an item toward it, or a proof link of any kind. */
+const NAMES_PROOF = "(exists (select 1 from item_links p where p.item_id = i.id and p.rel = 'proof') or exists (select 1 from items c where c.parent_id = i.id and c.class <> 'parked') or exists (select 1 from item_links t where t.rel = 'toward' and t.target = i.id))";
+
+/** Whether proof moves the item on from its state to another done state: it is done on a person's word, and proof certifies it. */
+const PROOF_MOVES_ON = "exists (select 1 from jsonb_array_elements(k.definition -> 'moves') mo where mo ->> 'from' = i.state and coalesce(mo -> 'who' ? 'proof', false) and exists (select 1 from jsonb_array_elements(k.definition -> 'states') st where st ->> 'id' = mo ->> 'to' and st ->> 'class' = 'done'))";
+
+/** Done on a person's word where proof moves it on, and it names proof that has not certified it (VAN-3079). */
+const UNPROVEN = `(i.class = 'done' and i.grade in ('attested', 'approved') and ${PROOF_MOVES_ON} and ${NAMES_PROOF})`;
 
 const OPEN = "i.class not in ('done', 'parked')";
 
@@ -59,11 +79,13 @@ export function factWhere(fact: Fact): string {
       return `(${OPEN} and exists (select 1 from item_links l where l.item_id = i.id and l.rel = 'waits-on' and ((l.target like 'ticket:%' and ${TICKET_NOT_CLOSED}) or exists (select 1 from items w where w.id = l.target and w.class not in ('done', 'parked')))))`;
     case 'unreported':
       return UNREPORTED;
+    case 'unproven':
+      return UNPROVEN;
   }
 }
 
 /** A fact as a person says it. */
-export const FACT_TEXT: Readonly<Record<Fact, string>> = { backlog: 'Backlog', stale: 'Stale', blocked: 'Blocked', unreported: 'Released, not reported' };
+export const FACT_TEXT: Readonly<Record<Fact, string>> = { backlog: 'Backlog', stale: 'Stale', blocked: 'Blocked', unreported: 'Released, not reported', unproven: 'Awaits proof' };
 
 /** What a fact means for a kind, in one line, for an outline or a refusal. */
 export function factMeaning(def: Pick<KindDef, 'states' | 'moves' | 'staleDays'>, fact: Fact): string {
@@ -76,6 +98,8 @@ export function factMeaning(def: Pick<KindDef, 'states' | 'moves' | 'staleDays'>
       return 'open and waiting on an item or a ticket that is not closed';
     case 'unreported':
       return 'under way, nobody holds it, and a release carries every commit that names it, but nobody reported it done';
+    case 'unproven':
+      return 'done on a person\'s word, and the proof it names has not certified it yet';
   }
 }
 

@@ -1381,6 +1381,15 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the day it was done (`on`, no later than today, on the report-done move
   alone); every surface says that day is attested, it never ships the
   item, and proof that lands replaces it (VAN-3038).
+- **Done and its grade.** Done means done for everyone: a person's or an
+  agent's report makes an item done on their word, and proof it names
+  certifies it (VAN-3079). Every done item carries a grade from the move
+  that made it done: proven (proof a machine read), approved (an approval
+  move), or attested (anyone's own word, or a tracker that closed its
+  ticket). A parent made done by its parts takes their weakest grade and
+  rises with them. The `unproven` fact finds done items whose named proof
+  has not certified them. A state whose class a kind changes restates
+  its items in place, keeping when they got there.
 - **Agents.** A queue an agent asks for what it may pick up; a claim that
   expires and is renewed while the run works; one run record per run on
   the item, with proof and reported cost; a handoff note; a question that
@@ -1963,7 +1972,7 @@ Known gaps are listed under each phase.
     Work tab and item page. Landed.
 11. **Roadmaps.** The roadmap item kind moved only by its proof (parts,
     proof items, and proof boxes a connector sees), reported done without
-    machine proof, the proof's age on cards and rows, board, timeline, and
+    machine proof (done on a person's word, graded, VAN-3079), the proof's age on cards and rows, board, timeline, and
     list views, rows by horizon for agents, import from Markdown by path,
     the plan on the picture (`adds`, `changes`, `retires`) with the horizon
     switch, the live count on each state of a lifecycle view, and an

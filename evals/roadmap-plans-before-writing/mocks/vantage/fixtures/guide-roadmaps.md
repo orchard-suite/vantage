@@ -127,13 +127,26 @@ document.
   way while the connector reports it open or cannot read it, and done
   once a read made after the link no longer reports it. A ticket is
   never a parent or a milestone.
-- With no machine proof, an item can only be reported done (`move` to
-  `reported` with a note). It ships when proof lands. Work done before
-  the hub knew of it may carry the day it was done: `"on": "2026-03-02"`
-  beside the report-done move, no later than today; any other move with
-  `on` is refused. The day is your word and never proof: the card's
-  `proof:` line and the Work list row say `done on 2026-03-02, attested`,
-  the item stays reported done, and the day goes once proof moves it on.
+- Done means done, for everyone (VAN-3079). Report an item done (`move`
+  to `reported` with a note) and it is done on your word: it stands in
+  Done, counts for flow, and takes no forecast. Proof it names certifies
+  it: once every piece is done it moves on to `shipped`. Proof under way
+  never undoes a report. An item that names no proof is done on your word
+  for good. Work done before the hub knew of it may carry the day it was
+  done: `"on": "2026-03-02"` beside the report-done move, no later than
+  today; any other move with `on` is refused. The day is your word and
+  never proof: the card's `proof:` line and the Work list row say `done on
+  2026-03-02, attested`, and the day goes once proof moves it on.
+- Every done item carries a grade, set by the move that made it done:
+  `proven` (the hub moved it on proof a machine read), `approved` (a
+  person made it done through an approval move, so someone else checked
+  it), or `attested` (a person or an agent made it done on their own
+  word, or a tracker closed its ticket). A parent made done by its parts
+  is only as sure as its least sure part, and rises when they do. Nobody
+  picks a grade: the kind's lifecycle says who may make each move into
+  done. The card's `state:` line says it (`reported (Reported done, done,
+  attested, awaits proof, since 2026-11-24)`), and so do rows, the
+  roadmap, and the history.
 - Link what the plan changes on the picture: `adds`, `changes`, or
   `retires` with `workspace/document#box-id`. The viewer draws a box still
   to be added as a dashed ghost and one still to be retired hatched, and a

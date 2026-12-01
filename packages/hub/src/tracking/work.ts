@@ -12,6 +12,7 @@ import { agentLabels } from '../auth/agents.ts';
 import { HttpError, badRequest } from '../http.ts';
 import { classOf } from './kinds.ts';
 import { attests, checkMove, membersOf, namedBy } from './gate.ts';
+import { gradeOfMove } from './grade.ts';
 import { CLAIM_MINUTES, NOTE_MAX, RUN_TEXT_MAX, type Claim, type EventData, type ItemState, type RunRecord } from './state.ts';
 import { findItem, requireWorker } from './access.ts';
 import { requirePerson } from './apps.ts';
@@ -102,7 +103,7 @@ export async function finish(ctx: AppContext, p: Principal, ref: string, input: 
     if (input.move && input.move !== s.state) {
       const gate = checkMove(def, s, input.move, f.caller, members, { note: r.summary });
       if (!gate.ok) throw new HttpError(409, `${s.key} did not finish: ${gate.why}`, { open: gate.open });
-      events.push({ id: s.id, data: { type: 'moved', from: s.state, to: input.move, class: classOf(def, input.move)!, note: r.summary.trim(), ...(attests(def, gate.move) ? { submits: { userId: p.userId, agentId: p.agent?.id ?? null } } : {}) } });
+      events.push({ id: s.id, data: { type: 'moved', from: s.state, to: input.move, class: classOf(def, input.move)!, note: r.summary.trim(), ...(attests(def, gate.move) ? { submits: { userId: p.userId, agentId: p.agent?.id ?? null } } : {}), ...(classOf(def, input.move) === 'done' ? { grade: gradeOfMove(gate.move) } : {}) } });
       moved = `, moved ${s.state} → ${input.move}`;
     }
     if (s.holders.includes(p.userId) || s.claim?.userId === p.userId) events.push({ id: s.id, data: { type: 'released', userId: p.userId } });

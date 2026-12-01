@@ -1161,7 +1161,9 @@ of the same items:
 - `lanes`: a column per horizon (or per state class when the kind has no
   horizon), open items as cards in their place, done and parked folded
   into a shelf. A card shows its state, parts done, proof age, owner, due,
-  and forecast. On a phone one lane shows at a time, swiped between. A
+  and forecast; a done card shows its grade (proven, approved, attested,
+  or closed in its tracker) and `awaits proof` while the proof it names
+  has not certified it. On a phone one lane shows at a time, swiped between. A
   person who writes the workspace drags a card to its place or horizon.
 - `timeline`: a row per item, its name pinned at the left and the dates on
   top, at a week, month, or quarter scale. Before today a bar runs from
@@ -2070,7 +2072,7 @@ refused on it: note the question on the item instead.
   `due soon`. The card has `due: 2026-11-30, overdue`; set the date in
   `labels.due`. The Work tab marks overdue cards and rows and filters by
   Overdue and Due soon.
-- The hub works out four facts and never stores them (VAN-3071):
+- The hub works out five facts and never stores them (VAN-3071):
   `SW#backlog` (in a state not started that an approval leads to, such
   as `ready`, with no horizon and no milestone), `SW#stale` (open with
   no event for the kind's `stale_days`, for a kind that sets them), and
@@ -2078,8 +2080,11 @@ refused on it: note the question on the item instead.
   parked, or a ticket not closed), and `SW#unreported` (under way in a
   state proof alone never moves on, nobody holds or claims it, and a
   release carries every commit that names it: the work shipped, but
-  nobody reported it done, so no release will ever move it). Letting go
-  of such an item, or finishing a run on it, answers with the call that
+  nobody reported it done, so no release will ever move it), and
+  `SW#unproven` (done on a person's word, in a state proof moves on to
+  another done state, and the proof it names has not certified it yet;
+  an item that names no proof never is, VAN-3079). Letting go of an
+  unreported item, or finishing a run on it, answers with the call that
   reports it done. The outline counts each. The query
   names each as `is: blocked` (and `-is: stale`), `find` takes `fact`
   (`GET /items?fact=blocked`, and the roadmap's `fact=`), and the Work
@@ -2226,7 +2231,7 @@ does not match. A comma names any of several: `state: doing,review`,
 | `under` | an item's key: the item and every item below it, at any depth, in any workspace you may read (VAN-5011) |
 | `link` | a relation (`waits-on`, `toward`, `decision`, `relates`, ...), with `=target` for one target: `link: waits-on=SW-12` |
 | `due` | `soon` or `overdue` |
-| `is` | a fact the hub works out (VAN-3071): `backlog`, `stale`, `blocked`, or `unreported` |
+| `is` | a fact the hub works out (VAN-3071): `backlog`, `stale`, `blocked`, `unreported`, or `unproven` |
 | `created`, `updated`, `moved` | a day, `>=`, `>`, `<`, or `<=` a day, `2026-11-01..2026-11-30`, or `-7d` for the last seven days |
 | `forecast` | the 85% forecast, as a date clause; `none` for open work with no forecast |
 | `saved` | a saved query, read in place |
@@ -2658,13 +2663,26 @@ document.
   way while the connector reports it open or cannot read it, and done
   once a read made after the link no longer reports it. A ticket is
   never a parent or a milestone.
-- With no machine proof, an item can only be reported done (`move` to
-  `reported` with a note). It ships when proof lands. Work done before
-  the hub knew of it may carry the day it was done: `"on": "2026-03-02"`
-  beside the report-done move, no later than today; any other move with
-  `on` is refused. The day is your word and never proof: the card's
-  `proof:` line and the Work list row say `done on 2026-03-02, attested`,
-  the item stays reported done, and the day goes once proof moves it on.
+- Done means done, for everyone (VAN-3079). Report an item done (`move`
+  to `reported` with a note) and it is done on your word: it stands in
+  Done, counts for flow, and takes no forecast. Proof it names certifies
+  it: once every piece is done it moves on to `shipped`. Proof under way
+  never undoes a report. An item that names no proof is done on your word
+  for good. Work done before the hub knew of it may carry the day it was
+  done: `"on": "2026-03-02"` beside the report-done move, no later than
+  today; any other move with `on` is refused. The day is your word and
+  never proof: the card's `proof:` line and the Work list row say `done on
+  2026-03-02, attested`, and the day goes once proof moves it on.
+- Every done item carries a grade, set by the move that made it done:
+  `proven` (the hub moved it on proof a machine read), `approved` (a
+  person made it done through an approval move, so someone else checked
+  it), or `attested` (a person or an agent made it done on their own
+  word, or a tracker closed its ticket). A parent made done by its parts
+  is only as sure as its least sure part, and rises when they do. Nobody
+  picks a grade: the kind's lifecycle says who may make each move into
+  done. The card's `state:` line says it (`reported (Reported done, done,
+  attested, awaits proof, since 2026-11-24)`), and so do rows, the
+  roadmap, and the history.
 - Link what the plan changes on the picture: `adds`, `changes`, or
   `retires` with `workspace/document#box-id`. The viewer draws a box still
   to be added as a dashed ghost and one still to be retired hatched, and a
@@ -2760,10 +2778,11 @@ anyone for an estimate.
   choices, smallest first, weigh 1, 2, 3, 5, 8, 13. The basis says which
   (`12 cycle times of size L`, `54 cycle times of all work, scaled to
   size XL`).
-- **Work reported done is not work.** An item in a state that waits only
-  on its proof (every move out of it is a proof move to done, as
-  `reported` is) takes no lane and has no forecast; an item that waits on
-  it may start now. Its `#forecast` says it waits on its proof.
+- **Work reported done is not work.** An item reported done is done
+  (VAN-3079): it takes no lane and has no forecast, and an item that waits
+  on it may start now. A state that waits only on its proof and is not
+  done (a delivery path's shipping or releasing) takes no lane either; its
+  `#forecast` says it waits on its proof.
 - **A milestone's forecast** is when its last open item finishes. A
   milestone whose 85th percentile passes its `date` is at risk, beside
   the older rules (an item that ends late or has no end). Its card says
@@ -2917,7 +2936,7 @@ A program is a scope in the tree. Start from one read, at
   program/<scope>#<part>`, which answers the part whole (up to 20 rows a
   list, with its total and the call that reads past it). The parts:
   `#outcome`, `#roadmap`, `#milestones`, `#critical-path`, `#waits`,
-  `#late`, `#unreported`, `#asks`, `#risks`, `#requests`, `#proposals`, `#insights`,
+  `#late`, `#unreported`, `#unproven`, `#asks`, `#risks`, `#requests`, `#proposals`, `#insights`,
   `#standard`, `#agents`, `#programs`, and `#since`. On a large program
   the card gives up rows, never a part.
 - **At any level.** A department or the organization is read the same

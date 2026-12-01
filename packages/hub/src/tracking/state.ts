@@ -5,6 +5,7 @@
  * the start and must answer the same. No other code sets an item's state.
  */
 import type { StateClass } from '@vantage/model';
+import type { Grade } from './grade.ts';
 
 export const LINK_RELS = ['came-from', 'part-of', 'waits-on', 'toward', 'relates', 'duplicates', 'threatens', 'became', 'box', 'view', 'decision', 'proof', 'adds', 'changes', 'retires'] as const;
 export type LinkRel = (typeof LINK_RELS)[number];
@@ -62,6 +63,8 @@ export interface ItemState {
   readonly began: string | null;
   /** The day a person attested the work was done, YYYY-MM-DD, carried by the move into its current state; null when that move carried none (VAN-3038). */
   readonly attested: string | null;
+  /** How sure its done is (VAN-3079): proven, approved, or attested, from the move that made it done; null while it is not done. */
+  readonly grade: Grade | null;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -113,9 +116,12 @@ export type EventData =
   | { readonly type: 'changed'; readonly title?: string; readonly labels?: Readonly<Record<string, LabelValue | null>>; readonly revision?: string; readonly bodyId?: string }
   /** `on` is the day the mover attests the work was done, on a report-done move only (VAN-3038). */
   /** `submits` names who submitted the work, on a move into the state that waits on proof: a report done, a finish, or a closing commit the hub read (VAN-2013). */
-  | { readonly type: 'moved'; readonly from: string; readonly to: string; readonly class: StateClass; readonly note?: string; readonly revision?: string; readonly question?: true; readonly accepted?: readonly string[]; readonly on?: string; readonly proven?: string; readonly submits?: Submitter }
-  /** Its kind moved onto another lifecycle (VAN-3071): the state it stood in is no longer drawn, and the kind's restate map put it here. No gate is passed; the save of the kind is the act. */
+  /** `grade` is how sure a move into a done state is (VAN-3079); a move made before grades is graded from who made it. */
+  | { readonly type: 'moved'; readonly from: string; readonly to: string; readonly class: StateClass; readonly note?: string; readonly revision?: string; readonly question?: true; readonly accepted?: readonly string[]; readonly on?: string; readonly proven?: string; readonly submits?: Submitter; readonly grade?: Grade }
+  /** Its kind moved onto another lifecycle (VAN-3071): the state it stood in is no longer drawn, and the kind's restate map put it here; or the state it stands in changed class, and `from` and `to` are the same (VAN-3079). No gate is passed; the save of the kind is the act. */
   | { readonly type: 'restated'; readonly from: string; readonly to: string; readonly class: StateClass; readonly version: string }
+  /** Its proof now earns a done item another grade, with no move (VAN-3079): a part it waits on was certified. Only the hub writes one. */
+  | { readonly type: 'graded'; readonly grade: Grade; readonly note?: string }
   | { readonly type: 'claimed'; readonly userId: string; readonly until: string; readonly agentId?: string | null; readonly run?: string }
   | { readonly type: 'renewed'; readonly until: string }
   | { readonly type: 'ran'; readonly run: RunRecord }
@@ -183,6 +189,14 @@ export interface ItemEvent {
   readonly itemId: string;
   readonly at: string;
   readonly data: EventData;
+  /** What kind of actor made it: the hub's own (`system`) move grades an old move into done as proven (VAN-3079). */
+  readonly by?: 'person' | 'agent' | 'app' | 'system';
+}
+
+/** The grade of a move into done (VAN-3079): the one it names, or for a move made before grades, proven when the hub made it on its own and attested otherwise. */
+function movedGrade(d: Extract<EventData, { type: 'moved' }>, by: ItemEvent['by']): Grade | null {
+  if (d.class !== 'done') return null;
+  return d.grade ?? (by === 'system' && !d.submits ? 'proven' : 'attested');
 }
 
 /** The longest note; a longer text is a file on the item. */
@@ -233,6 +247,8 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       stateSince: d.imported?.closed ?? d.imported?.opened ?? e.at,
       began: d.imported && (d.class === 'in-progress' || d.class === 'done') ? d.imported.opened : null,
       attested: null,
+      // Made done (an imported ticket the tracker closed) on someone's word.
+      grade: d.class === 'done' ? 'attested' : null,
       createdAt: e.at,
       updatedAt: e.at,
     };
@@ -253,7 +269,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     case 'moved': {
       // A move made from proof is placed when its newest proof landed (VAN-3057), never later than the move itself.
       const at = d.proven && d.proven < e.at ? d.proven : e.at;
-      return { ...s, state: d.to, class: d.class, stateSince: at, enteredFrom: d.from, began: before.began ?? (d.class === 'in-progress' ? at : null), attested: d.on ?? null, ...(d.revision !== undefined ? { revision: d.revision } : {}), ...(d.submits ? { submitted: { ...d.submits, at } } : {}), notes: before.notes + (d.note ? 1 : 0) };
+      return { ...s, state: d.to, class: d.class, stateSince: at, enteredFrom: d.from, began: before.began ?? (d.class === 'in-progress' ? at : null), attested: d.on ?? null, grade: movedGrade(d, e.by), ...(d.revision !== undefined ? { revision: d.revision } : {}), ...(d.submits ? { submitted: { ...d.submits, at } } : {}), notes: before.notes + (d.note ? 1 : 0) };
     }
     case 'mirrored': {
       const moved = d.state !== undefined && d.state !== before.state;
@@ -263,11 +279,17 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
         ...(d.labels !== undefined ? { labels: d.labels } : {}),
         ...(d.owner !== undefined ? { owner: d.owner } : {}),
         ...(d.bodyId !== undefined ? { bodyId: d.bodyId } : {}),
-        ...(moved ? { state: d.state!, class: d.class ?? before.class, stateSince: d.at, enteredFrom: before.state, began: before.began ?? (d.class === 'in-progress' ? d.at : null) } : {}),
+        ...(moved ? { state: d.state!, class: d.class ?? before.class, stateSince: d.at, enteredFrom: before.state, began: before.began ?? (d.class === 'in-progress' ? d.at : null), grade: (d.class ?? before.class) === 'done' ? 'attested' : null } : {}),
       };
     }
-    case 'restated':
-      return { ...s, state: d.to, class: d.class, stateSince: e.at, enteredFrom: d.from, began: before.began ?? (d.class === 'in-progress' ? e.at : null) };
+    case 'restated': {
+      const grade = d.class === 'done' ? (before.grade ?? 'attested') : null;
+      // Its state only changed class: it reached the state when it did, from where it came.
+      if (d.from === d.to) return { ...s, class: d.class, grade, began: before.began ?? (d.class === 'in-progress' ? e.at : null) };
+      return { ...s, state: d.to, class: d.class, stateSince: e.at, enteredFrom: d.from, began: before.began ?? (d.class === 'in-progress' ? e.at : null), grade };
+    }
+    case 'graded':
+      return before.class === 'done' ? { ...s, grade: d.grade } : s;
     case 'held':
       return before.holders.includes(d.userId) ? s : { ...s, holders: [...before.holders, d.userId], workedBy: worked(d.userId), workedIn: workedIn(d.userId) };
     case 'released':
