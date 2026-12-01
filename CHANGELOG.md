@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.71.3](https://github.com/orchard-suite/vantage/compare/v4.71.2...v4.71.3) (2026-12-01)
+
+### Bug Fixes
+
+* **vantage:** box a plan in an approval's reason ([dfa7bae](https://github.com/orchard-suite/vantage/commit/dfa7baec01bb63f99271045c76da91e5261304d8))
+* **vantage:** keep the outbox test off a fixed date ([2920c72](https://github.com/orchard-suite/vantage/commit/2920c72536f2f5f2092fec637554b05477521208))
+
 ## [4.71.2](https://github.com/orchard-suite/vantage/compare/v4.71.1...v4.71.2) (2026-12-01)
 
 ### Bug Fixes
