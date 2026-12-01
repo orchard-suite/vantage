@@ -29,7 +29,7 @@ async function seeded() {
   };
   const a = await space(ada, 'SW');
   const b = await space(bob, 'BW');
-  await replaceScopes(t.ctx.db, ada.principal.orgId, 'hub', [{ id: 'payments', name: 'Payments', kind: 'team', steward: 'ada@example.com', facets: [], profile: {} }]);
+  await replaceScopes(t.ctx.db, ada.principal.orgId, 'hub', [{ id: 'payments', name: 'Payments', kind: 'team', steward: 'ada@example.com', facets: [], profile: {}, topics: {} }]);
   for (const w of [a, b]) await setWorkspaceScope(t.ctx.db, ada.principal.orgId, w.id, 'payments');
   const agentOf = async (who: typeof ada, run: string): Promise<Principal> => {
     const ag = await createAgent(t.ctx.db, { orgId: who.principal.orgId, userId: who.principal.userId, name: `${who.principal.subject}-agent`, client: 'claude-code', host: 'laptop-1' });

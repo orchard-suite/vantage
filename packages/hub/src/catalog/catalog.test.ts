@@ -51,7 +51,7 @@ async function seeded(push: Record<string, unknown> | null = PUSH) {
   for (const yaml of [...KINDS, DOC]) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
   await putSecret(t.ctx.db, t.ctx.config.SECRETS_KEY, ada.principal.orgId, 'catalog-token', 'src-123');
   const wsId = (await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [ws.slug]))[0]!.id;
-  await replaceScopes(t.ctx.db, ada.principal.orgId, 'hub', [{ id: 'payments', name: 'payments', kind: 'program', steward: 'ada@example.com', facets: [], profile: {} }]);
+  await replaceScopes(t.ctx.db, ada.principal.orgId, 'hub', [{ id: 'payments', name: 'payments', kind: 'program', steward: 'ada@example.com', facets: [], profile: {}, topics: {} }]);
   await setWorkspaceScope(t.ctx.db, ada.principal.orgId, wsId, 'payments');
   const row = await createAgent(t.ctx.db, { orgId: ada.principal.orgId, userId: ada.principal.userId, name: 'vantage', client: 'vantage', host: 'node-1' });
   const bot: Principal = { ...ada.principal, agent: { id: row.id, label: 'vantage on node-1' }, surface: 'mcp' };

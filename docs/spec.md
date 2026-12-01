@@ -582,7 +582,11 @@ diagrams, points an embed at a storage account static site or at the hub.
   the REST text routes; `GET` and `PUT /api/v1/scopes` and
   `PUT /api/v1/workspaces/:workspace/scope` answer and take the same. The
   tree and its source are an admin's to change; a workspace's scope is its
-  owner's.
+  owner's. A scope may hand out topics (VAN-3075): `topics:` maps a topic
+  name to `{ owner: <scope> }` or `{ workspace: <slug> }` and an optional
+  steward, kept in the column `scopes.topics` and, from a catalog, read
+  from the field `catalog.topics` names. `packages/hub/src/scopes/topics.ts`
+  answers which workspaces hold a topic where.
 - Roles: org admin (everything), org reader, workspace author, workspace
   viewer, and a flag an admin sets on a person: may make team workspaces.
   An org reader (VAN-3081) opens every workspace as a viewer and changes
@@ -1185,9 +1189,16 @@ by hand, and published in editions (VAN-3018). The code is
 - **Position.** A record's `position:` block: the line (at most 200
   characters), a binding word and who it binds from the estate's lists,
   whether it is locked, its reach (`below`, `facets`, `paths`), and what
-  enforces and checks it. Only an accepted record in a team workspace
-  brings its line in, to the scope of its registry's workspace; one with
-  no scope gives the whole estate's (`standard/estate`).
+  enforces and checks it, and an optional `topic`. Only an accepted record
+  in a team workspace brings its line in, to the scope of its registry's
+  workspace; one with no scope gives the whole estate's
+  (`standard/estate`). A line whose topic the tree hands its workspace
+  belongs instead to each scope that hands it, and to its own scope too
+  when that sits outside them all; a write that names a topic its
+  workspace holds nowhere is refused (VAN-3075). A line's `from` is the
+  scope it belongs to, so its exceptions (granted by the topic's steward),
+  conflicts (the topic's steward within one topic at the scope that
+  handed it), and checks follow its reach.
 - **Build.** A scope holds its own lines, every line its parent's edition
   passes down (all but `below: false`), and every line whose facets it
   carries, each with its path; a record that reaches twice keeps its

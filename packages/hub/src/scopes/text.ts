@@ -12,7 +12,8 @@ import type { Principal } from '../auth/principal.ts';
 import { memberWorkspaces } from '../authz.ts';
 import { sha256 } from '../crypto.ts';
 import { badRequest } from '../http.ts';
-import { listScopes, workspacePrograms, workspaceScopes, type Scope } from './repo.ts';
+import { listScopes, sortedTopics, workspacePrograms, workspaceScopes, type Scope } from './repo.ts';
+import { TopicsSchema } from './topics.ts';
 import { CatalogSettingSchema, DEFAULT_PROFILE, ProfileFieldsSchema, scopeSetting, type ScopeSetting } from './setting.ts';
 import { ESTATE } from '../standards/model.ts';
 import { FACET_MAX } from '../decisions/types.ts';
@@ -43,7 +44,7 @@ export function scopesText(s: ScopesState): string {
   doc['profile'] = [...s.setting.profile];
   const fields = s.setting.profile;
   const profileOf = (x: Scope): Record<string, string> => Object.fromEntries([...fields.filter((f) => x.profile[f] !== undefined), ...Object.keys(x.profile).filter((f) => !fields.includes(f)).sort()].map((f) => [f, x.profile[f]!]));
-  doc['scopes'] = s.scopes.map((x) => ({ id: x.id, name: x.name, kind: x.kind, ...(x.parent ? { parent: x.parent } : {}), ...(x.steward ? { steward: x.steward } : {}), ...(x.facets.length ? { facets: [...x.facets] } : {}), ...(x.url ? { url: x.url } : {}), ...(Object.keys(x.profile).length ? { profile: profileOf(x) } : {}) }));
+  doc['scopes'] = s.scopes.map((x) => ({ id: x.id, name: x.name, kind: x.kind, ...(x.parent ? { parent: x.parent } : {}), ...(x.steward ? { steward: x.steward } : {}), ...(x.facets.length ? { facets: [...x.facets] } : {}), ...(Object.keys(x.topics).length ? { topics: sortedTopics(x.topics) } : {}), ...(x.url ? { url: x.url } : {}), ...(Object.keys(x.profile).length ? { profile: profileOf(x) } : {}) }));
   // A workspace that serves a program names both; one that only has an owner keeps the plain form.
   const slugs = [...new Set([...s.workspaces.keys(), ...s.programs.keys()])].sort();
   doc['workspaces'] = Object.fromEntries(slugs.map((slug) => [slug, s.programs.has(slug) ? { ...(s.workspaces.has(slug) ? { owner: s.workspaces.get(slug) } : {}), program: s.programs.get(slug) } : s.workspaces.get(slug)]));
@@ -64,6 +65,7 @@ const ScopeSchema = z
     facets: z.array(z.string().min(1).max(FACET_MAX, `a facet is at most ${FACET_MAX} characters, the most a line's reach.facets can name`)).default([]),
     url: z.string().optional(),
     profile: z.record(z.string(), z.string().nullish()).default({}).describe('The profile fields it states; one left out shows its nearest ancestor'),
+    topics: TopicsSchema.describe('The topics it hands out (VAN-3075): topic to { owner: <scope> } or { workspace: <slug> }, with a steward'),
   })
   .strict();
 
@@ -95,7 +97,7 @@ export function parseScopesText(text: string): ScopesState {
     const stranger = stated.find(([k]) => !t.profile.includes(k));
     // A catalog's copy is read again when the fields change, so only a tree kept here must hold to them.
     if (stranger && t.source === 'hub') throw badRequest(`scope ${x.id} states profile field ${stranger[0]}, which the estate does not name; add it to profile: (${t.profile.join(', ') || 'none'})`);
-    return { id: x.id, name: x.name, kind: x.kind, ...(x.parent ? { parent: x.parent } : {}), ...(x.steward ? { steward: x.steward } : {}), facets: x.facets, ...(x.url ? { url: x.url } : {}), profile: Object.fromEntries(stated.sort(([a], [b]) => a.localeCompare(b))) };
+    return { id: x.id, name: x.name, kind: x.kind, ...(x.parent ? { parent: x.parent } : {}), ...(x.steward ? { steward: x.steward } : {}), facets: x.facets, ...(x.url ? { url: x.url } : {}), profile: Object.fromEntries(stated.sort(([a], [b]) => a.localeCompare(b))), topics: sortedTopics(x.topics) };
   });
   const named = Object.entries(t.workspaces ?? {});
   return {
@@ -116,6 +118,7 @@ export function checkTree(scopes: readonly Scope[]): void {
   }
   for (const s of scopes) {
     if (s.parent !== undefined && !byId.has(s.parent)) throw badRequest(`scope ${s.id} names parent ${s.parent}, which is not in the tree`);
+    for (const [topic, g] of Object.entries(s.topics)) if (g.owner !== undefined && !byId.has(g.owner)) throw badRequest(`scope ${s.id} hands topic ${topic} to scope ${g.owner}, which is not in the tree; name a scope, or workspace: <slug>`);
     const path = new Set<string>();
     for (let at: Scope | undefined = s; at; at = at.parent ? byId.get(at.parent) : undefined) {
       if (path.has(at.id)) throw badRequest(`scope ${s.id} is its own ancestor; a scope has one parent above it, never below`);

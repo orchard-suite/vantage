@@ -92,7 +92,7 @@ describe('events on the broker', () => {
 
   test('a published status edition goes onto the broker with its words and facts, so an estate can post it to its people', async () => {
     const { t, ada, kept, sent } = await seeded();
-    await replaceScopes(t.ctx.db, ada.principal.orgId, 'hub', [{ id: 'shop', name: 'Shop', kind: 'program', steward: 'ada@example.com', facets: [], profile: {} }]);
+    await replaceScopes(t.ctx.db, ada.principal.orgId, 'hub', [{ id: 'shop', name: 'Shop', kind: 'program', steward: 'ada@example.com', facets: [], profile: {}, topics: {} }]);
     await commitStatus(t.ctx, ada.principal, 'shop', '---\nstatus: shop\n---\n\n## Words\n\nA quiet week.\n');
     await commitStatus(t.ctx, ada.principal, 'shop', '---\nstatus: shop\nstate: published\n---\n\n## Words\n\nA quiet week.\n');
     expect((await kept()).map((r) => r.type)).toEqual(['vantage.status.started', 'vantage.status.published']);

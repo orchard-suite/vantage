@@ -20,7 +20,7 @@ async function seeded() {
   const bob = await t.bearer('bob');
   const ws = ((await t.json('/api/v1/workspaces', { headers: admin.headers })).body['workspaces'] as { slug: string }[])[0]!;
   for (const yaml of [ASKS, WORK]) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: admin.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
-  await replaceScopes(t.ctx.db, admin.principal.orgId, 'hub', [{ id: 'shop', name: 'Shop', kind: 'program', steward: 'admin@example.com', facets: [], profile: {} }]);
+  await replaceScopes(t.ctx.db, admin.principal.orgId, 'hub', [{ id: 'shop', name: 'Shop', kind: 'program', steward: 'admin@example.com', facets: [], profile: {}, topics: {} }]);
   expect((await t.json('/api/v1/apps', { method: 'POST', headers: admin.headers, body: JSON.stringify({ clientId: 'forms-client', name: 'Forms', workspace: ws.slug, kinds: ['ASK'] }) })).status).toBe(200);
   const forms = await t.connector('forms-client', { roles: [TEST_MODULE_ROLE] });
   const send = (headers: Record<string, string>, event: unknown) => t.json('/api/v1/events', { method: 'POST', headers: { ...headers, 'content-type': 'application/cloudevents+json' }, body: JSON.stringify(event) });

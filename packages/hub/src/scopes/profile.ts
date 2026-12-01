@@ -10,7 +10,8 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { HttpError, badRequest } from '../http.ts';
 import { sha256 } from '../crypto.ts';
-import { lineage, type Scope } from './repo.ts';
+import { lineage, sortedTopics, type Scope } from './repo.ts';
+import { topicsLine } from './topics.ts';
 import { scopesState } from './text.ts';
 
 export interface ProfileField {
@@ -59,6 +60,7 @@ export function scopeText(v: ScopeView): string {
     ...(v.above.length ? { above: v.above.map((x) => x.id) } : {}),
     ...(s.steward ? { steward: s.steward } : {}),
     ...(s.facets.length ? { facets: [...s.facets] } : {}),
+    ...(Object.keys(s.topics).length ? { topics: sortedTopics(s.topics) } : {}),
     ...(v.workspaces.length ? { workspaces: [...v.workspaces] } : {}),
     ...(s.url ? { url: s.url } : {}),
     standard: `standard/${s.id}`,
@@ -78,6 +80,7 @@ export async function scopeOutline(ctx: AppContext, p: Principal, id: string): P
   const text = scopeText(v);
   const out = [`scopes/${id}: ${v.scope.name} (${v.scope.kind})${v.above.length ? ` < ${v.above.map((x) => x.id).join(' < ')}` : ''}  ${text.length.toLocaleString('en-US')} chars`];
   out.push(`  profile: ${profileLine(v.profile) || 'nothing stated here or above'}`);
+  if (Object.keys(v.scope.topics).length) out.push(`  hands out topics: ${topicsLine(v.scope)}`);
   if (v.workspaces.length) out.push(`  workspaces: ${v.workspaces.join(', ')}`);
   out.push(`parts: ${v.profile.map((f) => `scopes/${id}#${f.field.replace(/_/g, '-')}`).join(', ') || 'none'}; the standard that binds it: standard/${id}`);
   return out;

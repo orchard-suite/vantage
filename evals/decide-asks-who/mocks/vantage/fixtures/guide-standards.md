@@ -11,13 +11,15 @@ position:
   binds: [people, agents]                  # from the estate's list: people, agents, systems
   locked: true                             # optional: no departures
   reach: { below: false, facets: [moves-money], paths: [infra/] }  # optional
+  topic: platform                          # optional: reaches from the scope that hands this topic to the workspace
   enforced_by: [policy:deny-public-keys]   # optional: what enforces it
   checked_by: [secrets.vault-only]         # optional: the judge's rules, pack.rule
 ```
 
 - The line belongs to the scope of its registry's workspace, or to the
-  whole estate when the workspace names none. Only an accepted record in a
-  team workspace brings its line in.
+  whole estate when the workspace names none. A line with a `topic` its
+  workspace holds belongs to the scope that handed the topic (see Topics).
+  Only an accepted record in a team workspace brings its line in.
 - It reaches its own scope and, unless `below: false`, every scope below.
   `facets` reach every scope elsewhere in the tree that carries one.
 - `vantage_read standard/<scope>` reads the scope's newest edition: a
@@ -127,7 +129,8 @@ local line never overrides a wider one.
   ```
 
   The hub names the nearest scope at or above both lines' own scopes and
-  its steward. In an `<owner>+<program>` edition, a clash between a line
+  its steward; for two lines of one topic handed out there, the topic's
+  steward. In an `<owner>+<program>` edition, a clash between a line
   that came through the program and one that came through the owner goes
   to the steward of each line's own scope, and either rules. `vantage_outline conflicts` lists them, open first;
   `vantage_read conflicts/<n>` reads one. That steward or an admin rules
@@ -151,7 +154,8 @@ local line never overrides a wider one.
 ### Exceptions
 
 An exception lets a line bend in one place, for a while, with a reason and
-a safeguard. Only the line's steward grants it.
+a safeguard. Only the line's steward grants it: the steward of the line's
+own scope, or the topic's steward for a line that reaches by its topic.
 
 - Ask with a `vantage_write` to `exceptions`:
 

@@ -15,6 +15,7 @@ import { badRequest, forbidden, HttpError } from '../http.ts';
 import { placedById, placedByRef, refOf, type PlacedRow } from '../decisions/repo.ts';
 import { ulid } from '../decisions/ulid.ts';
 import { listScopes, type Scope } from '../scopes/repo.ts';
+import { lineHomes } from '../scopes/topics.ts';
 import { scopeSetting } from '../scopes/setting.ts';
 import { dayOf, instantOf } from '../day.ts';
 import { enqueue } from '../worker/jobs.ts';
@@ -46,13 +47,22 @@ async function treeOf(db: Db, orgId: string): Promise<Map<string, Scope>> {
   return new Map((await listScopes(db, orgId, (await scopeSetting(db, orgId)).source)).map((s) => [s.id, s]));
 }
 
-async function lineFacts(db: Db, orgId: string, line: PlacedRow, byId: ReadonlyMap<string, Scope>): Promise<LineFacts> {
+/**
+ * The line's own scope and steward: its workspace's scope, or, for a line on
+ * a topic its workspace holds, the scope that handed the topic and the
+ * topic's steward (VAN-3075). A line that reaches from several scopes takes
+ * the one that stands over `covered` when it is named.
+ */
+async function lineFacts(db: Db, orgId: string, line: PlacedRow, byId: ReadonlyMap<string, Scope>, covered?: ScopeKey): Promise<LineFacts> {
   if (!line.position) throw badRequest(`line: ${refOf(line)} sets no line; an exception bends a record with a position (guide#standards)`);
-  const own = (await maybe<{ scope: string | null }>(db, 'select scope from workspaces where id = $1', [line.workspace_id]))?.scope ?? null;
-  const scope = own && byId.has(own) ? own : '';
+  const w = await maybe<{ slug: string; scope: string | null }>(db, 'select slug, scope from workspaces where id = $1', [line.workspace_id]);
+  const own = w?.scope && byId.has(w.scope) ? w.scope : '';
+  const { homes } = lineHomes(line.position.topic, { slug: w?.slug ?? '', scope: own === '' ? null : own }, [...byId.values()]);
+  const home = covered === undefined ? homes[0] : homes.find((h) => bindingChain(covered, byId).includes(h.scope));
+  const scope = home?.scope ?? own;
   const s = await standardSetting(db, orgId);
   const lockedBy = s.exceptions.locked_by;
-  return { row: line, scope, steward: scope === '' ? undefined : byId.get(scope)?.steward, rule: exceptionRule(s, scope === '' ? 'estate' : byId.get(scope)!.kind), locked: line.position.locked, lockedBy: lockedBy === undefined ? undefined : { scope: lockedBy, steward: byId.get(lockedBy)?.steward } };
+  return { row: line, scope, steward: home ? home.steward : scope === '' ? undefined : byId.get(scope)?.steward, rule: exceptionRule(s, scope === '' ? 'estate' : byId.get(scope)!.kind), locked: line.position.locked, lockedBy: lockedBy === undefined ? undefined : { scope: lockedBy, steward: byId.get(lockedBy)?.steward } };
 }
 
 /** Whether `p` may grant on this line: its steward, a grantor its rule names, or for a locked line only the locked_by scope's steward. */
@@ -129,9 +139,9 @@ export async function askException(ctx: AppContext, p: Principal, text: string, 
   const line = await placedByRef(ctx.db, p.orgId, f.line);
   if (!line) throw badRequest(`line: no record ${f.line}`);
   const byId = await treeOf(ctx.db, p.orgId);
-  const facts = await lineFacts(ctx.db, p.orgId, line, byId);
-  if (facts.locked && facts.lockedBy === undefined) throw badRequest(`${refOf(line)} is locked, and the estate names no scope that grants on a locked line (standard#exceptions.locked_by); it takes no exception`);
   const scope = await coveredScope(ctx.db, p.orgId, f.scope, line);
+  const facts = await lineFacts(ctx.db, p.orgId, line, byId, scope);
+  if (facts.locked && facts.lockedBy === undefined) throw badRequest(`${refOf(line)} is locked, and the estate names no scope that grants on a locked line (standard#exceptions.locked_by); it takes no exception`);
   const records = await recordIds(ctx.db, p.orgId, f.records);
   const who = await personOf(ctx.db, p);
   const { number, filed } = await ctx.db.transaction(async (tx) => {
@@ -158,7 +168,7 @@ export async function changeException(ctx: AppContext, p: Principal, n: number, 
   if (!terms.length && !endMoved && !stateMoved) return { status: 'unchanged', message: `unchanged: ${EXCEPTIONS}/${n}` };
   const line = (await placedById(ctx.db, p.orgId, e.line))!;
   const byId = await treeOf(ctx.db, p.orgId);
-  const facts = await lineFacts(ctx.db, p.orgId, line, byId);
+  const facts = await lineFacts(ctx.db, p.orgId, line, byId, e.scope);
   const grantor = await mayGrant(ctx.db, p, facts, byId);
   const today = dayOf();
   const open = e.state === 'requested' || e.state === 'incomplete';
@@ -236,7 +246,7 @@ export async function endException(ctx: AppContext, orgId: string, n: number, en
     await tx.query("update standard_exceptions set state = 'ended', closed_at = now() where org_id = $1 and number = $2", [orgId, n]);
     const line = await placedById(tx, orgId, e.line);
     const byId = await treeOf(tx, orgId);
-    const facts = line ? await lineFacts(tx, orgId, line, byId) : undefined;
+    const facts = line ? await lineFacts(tx, orgId, line, byId, e.scope) : undefined;
     await stewardItem(tx, orgId, e, 'end', ends, `${EXCEPTIONS}/${n} ended on ${ends}: renew it or let ${line ? refOf(line) : 'its line'} hold`, `${EXCEPTIONS}/${n} let ${line ? refOf(line) : 'a line'} bend in ${scopeName(e.scope)} until ${ends}, and has ended. Renew it with a patch of its ends, if the estate's rule renews, or leave it ended so the line holds again.`, facts?.steward);
     await departuresLeft(tx, orgId, e, `ended on ${ends}`);
     await rebuildStandards(ctx, tx, orgId, 'hub');
@@ -246,10 +256,10 @@ export async function endException(ctx: AppContext, orgId: string, n: number, en
 }
 
 /** Who grants an exception, as its text names them. */
-export async function grantsText(db: Db, orgId: string, e: Pick<ExceptionRow, 'line'>): Promise<string> {
+export async function grantsText(db: Db, orgId: string, e: Pick<ExceptionRow, 'line' | 'scope'>): Promise<string> {
   const line = await placedById(db, orgId, e.line);
   if (!line?.position) return 'an admin';
-  const f = await lineFacts(db, orgId, line, await treeOf(db, orgId));
+  const f = await lineFacts(db, orgId, line, await treeOf(db, orgId), e.scope);
   if (f.locked) return f.lockedBy ? `${f.lockedBy.scope} (${f.lockedBy.steward ?? 'an admin'}), which grants on locked lines` : 'none: the line is locked';
   return `${scopeName(f.scope)} (${f.steward ?? 'an admin'})${f.rule.grantors.length ? `, or ${f.rule.grantors.join(', ')}` : ''}`;
 }
@@ -297,8 +307,8 @@ export async function importExceptions(ctx: AppContext, p: Principal, entries: r
       }
       const line = await placedByRef(ctx.db, p.orgId, e.line);
       if (!line) throw badRequest(`no record ${e.line}`);
-      const facts = await lineFacts(ctx.db, p.orgId, line, byId);
       const scope = await coveredScope(ctx.db, p.orgId, e.scope, line);
+      const facts = await lineFacts(ctx.db, p.orgId, line, byId, scope);
       const ends = e.ends ? (/^\d{4}-\d{2}-\d{2}$/.test(e.ends) ? e.ends : (() => { throw badRequest(`ends ${e.ends} is not YYYY-MM-DD`); })()) : null;
       const missing = missingOf({ reason: e.reason ?? '', ends, asked_by: e.owner ?? null });
       const state: ExceptionState = missing.length ? 'incomplete' : ends! < today ? 'ended' : 'granted';

@@ -105,7 +105,11 @@ export async function flagConflict(ctx: AppContext, p: Principal, text: string, 
   const steward = (k: ScopeKey): ConflictSteward => ({ scope: k, steward: (k === '' ? undefined : byId.get(k)?.steward) ?? null });
   // Across the two axes each line's own steward rules; inside one tree, the nearest scope both share.
   const across = (lineOf(a.id).program === undefined) !== (lineOf(b.id).program === undefined);
-  const stewards = across ? [...new Map([steward(from(a.id)), steward(from(b.id))].map((s) => [s.scope, s])).values()] : [steward(sharedScope(from(a.id), from(b.id), byId))];
+  const shared = sharedScope(from(a.id), from(b.id), byId);
+  // Two lines of one topic, both handed out at the scope they share, are the topic steward's to rule; lines of different topics are the scope steward's (VAN-3075).
+  const topic = lineOf(a.id).topic;
+  const grant = topic !== undefined && topic === lineOf(b.id).topic && from(a.id) === shared && from(b.id) === shared ? byId.get(shared)?.topics[topic] : undefined;
+  const stewards = across ? [...new Map([steward(from(a.id)), steward(from(b.id))].map((s) => [s.scope, s])).values()] : [grant?.steward !== undefined ? { scope: shared, steward: grant.steward } : steward(shared)];
   const who = await personOf(ctx.db, p);
   const { number, filed } = await ctx.db.transaction(async (tx) => {
     await lockStandards(tx, p.orgId);

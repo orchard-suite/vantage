@@ -13,6 +13,7 @@ import { audit } from '../audit.ts';
 import { badRequest, forbidden, HttpError } from '../http.ts';
 import { actsFor } from './steward.ts';
 import { listScopes, type Scope } from '../scopes/repo.ts';
+import { lineHomes } from '../scopes/topics.ts';
 import { scopeSetting } from '../scopes/setting.ts';
 import { assemble, byFacet, chainOf, changesOf, hashBody, ownPart, passedDown, withConflicts, type ClashFacts, type OwnLine } from './build.ts';
 import { fileChecks, type Filing } from './checks.ts';
@@ -29,7 +30,7 @@ export interface Built {
 }
 
 /** The whole estate as a scope: the root every scope with no parent hangs from. */
-const ESTATE_SCOPE: Scope = { id: '', name: 'The whole estate', kind: ESTATE, facets: [], profile: {} };
+const ESTATE_SCOPE: Scope = { id: '', name: 'The whole estate', kind: ESTATE, facets: [], profile: {}, topics: {} };
 
 const asLine = (l: OwnLine): StandardLine => ({ ...l, path: [] });
 
@@ -47,10 +48,16 @@ export async function rebuildStandards(ctx: Pick<AppContext, 'log'>, tx: Db, org
 
   const current = new Map<ScopeKey, { lines: StandardLine[]; packs: PackPin[] }>();
   const part = (m: typeof current, key: ScopeKey) => m.get(key) ?? { lines: [], packs: [] };
-  for (const l of own) {
-    const key = byId.has(l.from) ? l.from : '';
+  // A line on a topic its workspace holds belongs to each scope that handed it the topic (VAN-3075).
+  const place = (key: ScopeKey, l: StandardLine): void => {
     const p = part(current, key);
-    current.set(key, { ...p, lines: [...p.lines, asLine({ ...l, from: key })] });
+    current.set(key, { ...p, lines: [...p.lines, l] });
+  };
+  for (const l of own) {
+    const ownKey = byId.has(l.from) ? l.from : '';
+    const { homes, own: stays } = lineHomes(l.position.topic, { slug: l.workspace, scope: ownKey === '' ? null : ownKey }, tree);
+    for (const h of homes) place(h.scope, asLine({ ...l, from: h.scope, topic: h.topic }));
+    if (stays) place(ownKey, asLine({ ...l, from: ownKey }));
   }
   for (const [name, packs] of Object.entries(setting.packs)) {
     const key = scopeKey(name);

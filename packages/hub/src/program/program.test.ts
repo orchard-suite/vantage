@@ -29,8 +29,8 @@ async function seeded(extra: readonly string[] = []) {
   for (const yaml of KINDS) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
   const children = [...PROGRAMS, ...extra];
   await replaceScopes(t.ctx.db, ada.principal.orgId, 'hub', [
-    { id: 'shop', name: 'Shop', kind: 'department', steward: 'ada@example.com', facets: [], profile: { outcome: 'Shoppers pay in one step' } },
-    ...children.map((id) => ({ id, name: id[0]!.toUpperCase() + id.slice(1), kind: 'program', parent: 'shop', steward: 'ada@example.com', facets: [], profile: {} })),
+    { id: 'shop', name: 'Shop', kind: 'department', steward: 'ada@example.com', facets: [], topics: {}, profile: { outcome: 'Shoppers pay in one step' } },
+    ...children.map((id) => ({ id, name: id[0]!.toUpperCase() + id.slice(1), kind: 'program', parent: 'shop', steward: 'ada@example.com', facets: [], profile: {}, topics: {} })),
   ]);
   return { t, a: ada.principal };
 }
