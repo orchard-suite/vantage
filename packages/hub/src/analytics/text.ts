@@ -1,0 +1,83 @@
+/**
+ * Analytics as text (VAN-3081, VAN-0002): `analytics/<zoom>` answers a
+ * week of the counted facts, its totals against the week before, each day,
+ * time to ship by size, and the first rows of each breakdown, and names
+ * the calls that read a breakdown whole, the weeks beside it, and the
+ * reader's own. The Analytics tab draws the same answer.
+ */
+import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
+import { badRequest } from '../http.ts';
+import { dayText } from '../day.ts';
+import { tookText } from '../tracking/runs-text.ts';
+import { analyticsOf, lensOf, lensPart, zoomOf, PART_ROWS, type AnalyticsAnswer, type Breakdown, type Counts, type Row } from './read.ts';
+
+const DAY_MS = 86_400_000;
+const addDays = (day: string, n: number): string => new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
+
+/** Where the hub draws a zoom's analytics. */
+export const analyticsLink = (ctx: Pick<AppContext, 'config'>, id: string, part?: string): string => `${ctx.config.PUBLIC_URL}/analytics/${encodeURIComponent(id)}${part ? `?p=${encodeURIComponent(part)}` : ''}`;
+
+const took = (ms: number | null): string => (ms === null ? 'none' : tookText(ms));
+const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
+const change = (now: number, then: number): string => (now === then ? 'same as' : now > then ? `+${now - then} on` : `${now - then} on`);
+
+/** The totals in one line each. */
+function totalsText(t: Counts, b: Counts): string[] {
+  return [
+    `- runs: ${t.runs} (${change(t.runs, b.runs)} the week before); items worked: ${t.worked}`,
+    `- items shipped: ${t.shipped} (${change(t.shipped, b.shipped)} the week before); claim to shipped: median ${took(t.ship50)}, 85% within ${took(t.ship85)}`,
+    `- releases: ${t.releases}; items that came back after shipping: ${t.cameBack}`,
+    `- asks answered: ${t.asks}; approvals decided: ${t.approvals}; median wait ${took(t.wait50)}, ${took(t.waited)} in all`,
+  ];
+}
+
+function rowText(r: Row): string {
+  return `- ${r.name}${r.machine ? ` on ${r.machine}` : ''}: ${plural(r.runs, 'run')}, ${r.shipped} shipped${r.ship50 !== null ? ` (median ${took(r.ship50)})` : ''}, ${r.cameBack} came back, ${r.asks + r.approvals} waits (${took(r.waited)} in all)`;
+}
+
+const TITLES: Readonly<Record<Breakdown, string>> = { agents: 'By agent', people: 'By person', scopes: 'By scope', workspaces: 'By workspace' };
+
+function breakdownText(a: AnalyticsAnswer, b: Breakdown, address: string): string[] {
+  const rows = a[b];
+  const all = a.sizes[b];
+  const out = [`## ${TITLES[b]} (${all})`, '', ...(rows.length ? rows.map(rowText) : ['None.'])];
+  if (all > rows.length) out.push(a.lens.part === b ? `${all - rows.length} more past the first ${PART_ROWS}; read a narrower zoom` : `${all - rows.length} more. more: vantage_read ${address}#${lensPart(a.lens, { part: b })}`);
+  return out;
+}
+
+/** A week of a zoom's facts as text, or one breakdown of it read whole. */
+export function analyticsText(a: AnalyticsAnswer): string {
+  const address = `analytics/${a.zoom.id}`;
+  const whose = a.lens.mine ? 'your own runs and agents' : 'everyone';
+  const head = [
+    `${address}#${lensPart(a.lens)}: ${a.zoom.name}, ${whose}, the week from ${dayText(a.lens.week)} to ${dayText(addDays(a.lens.week, 6))}; counted over ${plural(a.zoom.workspaces.length, 'workspace')} you may open`,
+    `earlier: vantage_read ${address}#${lensPart(a.lens, { week: addDays(a.lens.week, -7), part: null })}; later: vantage_read ${address}#${lensPart(a.lens, { week: addDays(a.lens.week, 7), part: null })}; ${a.lens.mine ? 'everyone' : 'yours'}: vantage_read ${address}#${lensPart(a.lens, { mine: !a.lens.mine, part: null })}`,
+  ];
+  if (a.lens.part) return [...head, '', ...breakdownText(a, a.lens.part, address)].join('\n');
+  return [
+    ...head,
+    '',
+    '## Totals',
+    '',
+    ...totalsText(a.totals, a.before),
+    ...(a.spend.length ? [`- spend: ${a.spend.map((s) => `${s.amount.toFixed(2)} ${s.currency}`).join(', ')}`] : []),
+    '',
+    '## By day',
+    '',
+    ...a.byDay.map((d) => `- ${dayText(d.day)}: ${plural(d.runs, 'run')}, ${d.shipped} shipped, ${plural(d.releases, 'release')}, ${d.cameBack} came back`),
+    '',
+    '## Claim to shipped, by size',
+    '',
+    ...(a.bySize.length ? a.bySize.map((s) => `- ${s.size}: ${plural(s.n, 'item')}, median ${took(s.p50)}, 85% within ${took(s.p85)}`) : ['Nothing shipped.']),
+    '',
+    ...(['agents', 'people', 'scopes', 'workspaces'] as const).flatMap((b) => [...breakdownText(a, b, address), '']),
+    'The same facts as tables for Orrery datasets: GET /api/v1/analytics/tables (guide#analytics).',
+  ].join('\n');
+}
+
+/** `analytics/<zoom>` with its part. */
+export async function analyticsThing(ctx: AppContext, p: Principal, id: string, part: string | undefined): Promise<string> {
+  if (!id) throw badRequest('analytics/<scope> reads a week of counted facts; name a scope id, a workspace slug, ~ for your workspaces, or estate (org admins and org readers)');
+  return analyticsText(await analyticsOf(ctx, p, await zoomOf(ctx, p, id), lensOf(part)));
+}

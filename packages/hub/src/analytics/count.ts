@@ -1,0 +1,140 @@
+/**
+ * The counted facts (VAN-3081), kept in `work_facts`. Each fact is one
+ * thing the item log shows, on the day it happened in the estate's time
+ * zone, counted for the workspace and scope of its item, the person it
+ * acted for, and its agent:
+ *
+ * - `run`: a run acted in a workspace that day (ref: the run).
+ * - `worked`: a run worked an item that day (ref: the item).
+ * - `shipped`: an item first entered a done state, with the time from the
+ *   first claim of that cycle to shipped (ref: the move).
+ * - `release`: a release carried an item (ref: repository@tag).
+ * - `came-back`: an item left a done state for an open one (ref: the move).
+ * - `ask`: a question answered, with how long it waited (ref: the answer).
+ * - `approval`: a move its lifecycle marks an approval, with how long the
+ *   item waited in the state it left (ref: the move).
+ * - `spend`: what a run record cost (ref: the record; unit: its currency).
+ *
+ * A day is recounted whole: its rows are deleted and counted again from
+ * the log, so a recount always agrees with a first count. The hub
+ * recounts the days of the events written since its mark, and today; the
+ * nightly net recounts the last weeks, which catches an item that moved
+ * workspace or scope.
+ */
+import type { Db } from '../db/db.ts';
+import { maybe } from '../db/db.ts';
+import { dayOf, timeZone } from '../day.ts';
+import { NOT_WORK } from '../forecast/plan.ts';
+
+/** The facts a row may hold. */
+export const FACTS = ['run', 'worked', 'shipped', 'release', 'came-back', 'ask', 'approval', 'spend'] as const;
+export type Fact = (typeof FACTS)[number];
+
+/** How many days back the nightly net recounts. */
+export const NET_DAYS = 35;
+
+const DAY_MS = 86_400_000;
+const addDays = (day: string, n: number): string => new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
+
+const WORK = `coalesce(k.definition ->> 'root', k.definition ->> 'base', '') <> all(array[${NOT_WORK.map((r) => `'${r}'`).join(', ')}])`;
+const SCOPE = 'coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id))';
+const DAY = '(e.at at time zone $4)::date';
+/** Events of the org in the days [$2, $3), the days read in the zone $4. */
+const IN_DAYS = "e.org_id = $1 and e.at >= ($2::date::timestamp at time zone $4) and e.at < ($3::date::timestamp at time zone $4)";
+const ITEM = `from item_events e join items i on i.id = e.item_id join item_kinds k on k.id = i.kind_id`;
+const COLS = 'insert into work_facts (org_id, day, fact, workspace_id, scope, item_id, user_id, agent_id, size, ref, value, unit)';
+/** The class the item stood in before the event. */
+const PREV_CLASS = `left join lateral (select p.data ->> 'class' as class from item_events p where p.item_id = e.item_id and p.position < e.position and p.type in ('created', 'moved', 'restated', 'mirrored') and p.data ? 'class' order by p.position desc limit 1) prev on true`;
+/** The last claim before the event: whose work it was. */
+const LAST_CLAIM = `left join lateral (select c.actor_id, coalesce(c.data ->> 'agentId', c.agent_id) as agent_id from item_events c where c.item_id = e.item_id and c.type = 'claimed' and c.position < e.position order by c.position desc limit 1) lc on true`;
+/** The move before the event. */
+const PREV_MOVE = `join lateral (select p.at, p.actor_id, p.agent_id, p.data from item_events p where p.item_id = e.item_id and p.type = 'moved' and p.position < e.position order by p.position desc limit 1) pm on true`;
+const MS = (to: string, from: string): string => `greatest(0, extract(epoch from (${to} - ${from})) * 1000)`;
+
+/** One insert per fact, each over the events of the days it recounts. */
+const COUNTS: Readonly<Record<Fact, string>> = {
+  run: `${COLS} select distinct $1, ${DAY}, 'run', i.workspace_id, ${SCOPE}, null::text, r.user_id, r.agent_id, null::text, r.id, null::double precision, null::text
+    ${ITEM} join runs r on r.org_id = e.org_id and r.id = e.run
+    where ${IN_DAYS} and e.run is not null and e.actor_id is not distinct from r.user_id and ${WORK}`,
+  worked: `${COLS} select distinct $1, ${DAY}, 'worked', i.workspace_id, ${SCOPE}, i.id, r.user_id, r.agent_id, i.labels ->> 'size', i.id, null::double precision, null::text
+    ${ITEM} join runs r on r.org_id = e.org_id and r.id = e.run
+    where ${IN_DAYS} and e.run is not null and e.type <> 'created' and e.actor_id is not distinct from r.user_id and ${WORK}`,
+  shipped: `${COLS} select $1, ${DAY}, 'shipped', i.workspace_id, ${SCOPE}, i.id, coalesce(c.actor_id, case when e.actor_kind = 'person' then e.actor_id end), c.agent_id, i.labels ->> 'size', e.id,
+      case when c.at is null then null else ${MS("coalesce(least((e.data ->> 'proven')::timestamptz, e.at), e.at)", 'c.at')} end, 'ms'
+    ${ITEM} ${PREV_CLASS}
+    left join lateral (select max(d.position) as pos from item_events d where d.item_id = e.item_id and d.position < e.position and d.type in ('created', 'moved', 'restated', 'mirrored') and d.data ->> 'class' = 'done') ld on true
+    left join lateral (select c.at, c.actor_id, coalesce(c.data ->> 'agentId', c.agent_id) as agent_id from item_events c where c.item_id = e.item_id and c.type = 'claimed' and c.position < e.position and c.position > coalesce(ld.pos, 0) order by c.position limit 1) c on true
+    where ${IN_DAYS} and e.type = 'moved' and e.data ->> 'class' = 'done' and coalesce(prev.class, '') <> 'done' and ${WORK}`,
+  release: `${COLS} select $1, ${DAY}, 'release', i.workspace_id, ${SCOPE}, i.id, lc.actor_id, lc.agent_id, i.labels ->> 'size', regexp_replace(e.data ->> 'target', '^release:([^@]+)@(.+)@[^@]+@[0-9a-f]+$', '\\1@\\2'), null::double precision, null::text
+    ${ITEM} ${LAST_CLAIM}
+    where ${IN_DAYS} and e.type = 'linked' and e.data ->> 'rel' = 'proof' and e.data ->> 'target' like 'release:%' and ${WORK}`,
+  'came-back': `${COLS} select $1, ${DAY}, 'came-back', i.workspace_id, ${SCOPE}, i.id, lc.actor_id, lc.agent_id, i.labels ->> 'size', e.id, null::double precision, null::text
+    ${ITEM} ${PREV_CLASS} ${LAST_CLAIM}
+    where ${IN_DAYS} and e.type = 'moved' and e.data ->> 'class' <> 'done' and prev.class = 'done' and ${WORK}`,
+  ask: `${COLS} select $1, ${DAY}, 'ask', i.workspace_id, ${SCOPE}, i.id, pm.actor_id, pm.agent_id, i.labels ->> 'size', e.id, ${MS('e.at', 'pm.at')}, 'ms'
+    ${ITEM} ${PREV_MOVE}
+    where ${IN_DAYS} and e.type = 'moved' and (pm.data ->> 'question')::boolean is true`,
+  approval: `${COLS} select $1, ${DAY}, 'approval', i.workspace_id, ${SCOPE}, i.id, pm.actor_id, pm.agent_id, i.labels ->> 'size', e.id, ${MS('e.at', 'pm.at')}, 'ms'
+    ${ITEM} ${PREV_MOVE}
+    where ${IN_DAYS} and e.type = 'moved' and pm.data ->> 'to' = e.data ->> 'from'
+      and exists (select 1 from jsonb_array_elements(coalesce(k.definition -> 'moves', '[]'::jsonb)) m where m ->> 'from' = e.data ->> 'from' and m ->> 'to' = e.data ->> 'to' and (m ->> 'approval')::boolean is true)`,
+  spend: `${COLS} select $1, ${DAY}, 'spend', i.workspace_id, ${SCOPE}, i.id, e.actor_id, e.agent_id, i.labels ->> 'size', e.id, (e.data -> 'run' -> 'cost' ->> 'amount')::double precision, e.data -> 'run' -> 'cost' ->> 'currency'
+    ${ITEM}
+    where ${IN_DAYS} and e.type = 'ran' and e.data -> 'run' ? 'cost'`,
+};
+
+/** Counts the days [from, to) again for one organization. Call inside the refresh's transaction. */
+async function recount(tx: Db, orgId: string, from: string, to: string): Promise<void> {
+  const params = [orgId, from, to, timeZone()];
+  await tx.query('delete from work_facts where org_id = $1 and day >= $2::date and day < $3::date', params.slice(0, 3));
+  for (const f of FACTS) await tx.query(COUNTS[f], params);
+}
+
+/** Days in order as runs of consecutive days, each [from, to). */
+export function spans(days: readonly string[]): [string, string][] {
+  const out: [string, string][] = [];
+  for (const d of [...new Set(days)].sort()) {
+    const last = out[out.length - 1];
+    if (last && last[1] === d) last[1] = addDays(d, 1);
+    else out.push([d, addDays(d, 1)]);
+  }
+  return out;
+}
+
+export interface Refreshed {
+  readonly days: number;
+  readonly mark: number;
+}
+
+/**
+ * Brings an organization's facts up to its log: recounts every day an
+ * event written since the mark falls on, and today; with `net`, also the
+ * last NET_DAYS days. The first refresh counts the whole log. One refresh
+ * runs at a time per organization; another waits for it.
+ */
+export async function refreshFacts(db: Db, orgId: string, opts: { net?: boolean; now?: Date } = {}): Promise<Refreshed> {
+  const now = opts.now ?? new Date();
+  return db.transaction(async (tx) => {
+    await tx.query('select pg_advisory_xact_lock(hashtext($1))', [`vantage.facts.${orgId}`]);
+    const mark = await maybe<{ position: string }>(tx, 'select position from work_fact_marks where org_id = $1', [orgId]);
+    const top = Number((await maybe<{ p: string | null }>(tx, 'select max(position) as p from item_events where org_id = $1', [orgId]))?.p ?? 0);
+    const from = mark ? Number(mark.position) : 0;
+    if (mark && top === from && !opts.net) return { days: 0, mark: from };
+    const today = dayOf(now);
+    let days: string[];
+    if (!mark) {
+      const first = await maybe<{ at: Date | null }>(tx, 'select min(at) as at from item_events where org_id = $1', [orgId]);
+      const start = first?.at ? dayOf(first.at) : today;
+      days = [];
+      for (let d = start; d <= today; d = addDays(d, 1)) days.push(d);
+    } else {
+      const touched = await tx.query<{ day: string }>("select distinct to_char((at at time zone $3)::date, 'YYYY-MM-DD') as day from item_events where org_id = $1 and position > $2", [orgId, from, timeZone()]);
+      days = [...touched.map((r) => r.day), today];
+      if (opts.net) for (let i = 0; i < NET_DAYS; i++) days.push(addDays(today, -i));
+    }
+    const runs = spans(days);
+    for (const [a, b] of runs) await recount(tx, orgId, a, b);
+    await tx.query('insert into work_fact_marks (org_id, position, counted_at) values ($1, $2, now()) on conflict (org_id) do update set position = excluded.position, counted_at = excluded.counted_at', [orgId, top]);
+    return { days: new Set(days).size, mark: top };
+  });
+}

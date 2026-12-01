@@ -40,6 +40,7 @@ import { mine, mineText } from '../tracking/mine.ts';
 import { statusOutline } from '../status/write.ts';
 import { programThing } from '../program/thing.ts';
 import { runsThing } from '../tracking/runs-text.ts';
+import { analyticsThing } from '../analytics/text.ts';
 import { askText, queriesText, savedOutline } from './query-text.ts';
 
 const n = (x: number): string => x.toLocaleString('en-US');
@@ -253,6 +254,8 @@ export async function outline(ctx: AppContext, p: Principal, given: Address): Pr
     case 'runs':
       // A run's outline is its read: each part stays inside its budget and names the read for the rest.
       return fit((await runsThing(ctx, p, a.id, a.part)).split('\n'), `vantage_read runs/${a.id}#<part>`);
+    case 'analytics':
+      return fit((await analyticsThing(ctx, p, a.id, a.part)).split('\n'), `vantage_read analytics/${a.id}#<part>`);
     case 'ask':
       return fit((await askText(ctx, p, a.text)).split('\n'), `vantage_outline "?${a.text} limit: 15", then the page it names next`);
     case 'queries':

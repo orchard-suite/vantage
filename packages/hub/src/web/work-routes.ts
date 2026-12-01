@@ -7,6 +7,7 @@
 import { programPartText, programThing } from '../program/thing.ts';
 import { programBody } from './program-page.ts';
 import { hrefOn, runHtml, runsHtml, runsView } from './runs-page.ts';
+import { analyticsHref, analyticsHtml, analyticsView } from './analytics-page.ts';
 import { isRun, runWhole, whereOf } from '../tracking/runs.ts';
 import { escapeHtml } from './html.ts';
 import { Hono } from 'hono';
@@ -260,6 +261,20 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
     const csrf = c.get('csrf');
     return c.html(appPage({ title: `runs/${id}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'work' }, agents, body }));
+  });
+
+  // Analytics (VAN-3081): a week of counted facts at any zoom, as analytics/<zoom> answers it.
+  app.get('/analytics/:id', async (c) => {
+    const p = c.get('principal');
+    if (!p) throw unauthorized();
+    const id = c.req.param('id');
+    const v = await analyticsView(ctx, p, id, c.req.query('p') || undefined);
+    const body = `<header class="part-head"><h1>Analytics: ${escapeHtml(v.answer.zoom.name)}</h1></header>${analyticsHtml(v, analyticsHref())}`;
+    const workspaces = await memberWorkspaces(ctx.db, p);
+    const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);
+    const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
+    const csrf = c.get('csrf');
+    return c.html(appPage({ title: `analytics/${id}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'work' }, agents, body }));
   });
 
   app.get('/w/:workspace/work/:key', async (c) => {

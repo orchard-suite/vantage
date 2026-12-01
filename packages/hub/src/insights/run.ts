@@ -9,11 +9,14 @@ import { DETECTORS } from './detectors/index.ts';
 import type { Detector } from './detector.ts';
 import { gatherFacts } from './facts.ts';
 import { raiseFindings } from './raise.ts';
+import { refreshFacts } from '../analytics/count.ts';
 
 export type RunBy = 'event' | 'net';
 
 /** Runs every detector over the organization's facts now and raises what they find. */
 export async function runDetectors(ctx: AppContext, orgId: string, by: RunBy, detectors: readonly Detector[] = DETECTORS, now = new Date()): Promise<{ findings: number; raised: string[] }> {
+  // The counted facts come up to the log first (VAN-3081); the nightly net recounts the last weeks whole.
+  await refreshFacts(ctx.db, orgId, { net: by === 'net', now });
   const facts = await gatherFacts(ctx.db, orgId, now);
   let findings = 0;
   const raised: string[] = [];

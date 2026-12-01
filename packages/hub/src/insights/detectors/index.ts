@@ -4,9 +4,11 @@ import { ownerLoad } from './owner-load.ts';
 import { ticketHold } from './ticket-hold.ts';
 import { runTrouble } from './run-trouble.ts';
 import { spendRise } from './spend-rise.ts';
+import { cameBack } from './came-back.ts';
+import { waitRise } from './wait-rise.ts';
 import { milestoneLate } from './milestone-late.ts';
 import { quietItem } from './quiet-item.ts';
 import { standardDeparture } from './standard-departure.ts';
 import { stewardUnresolved } from './steward-unresolved.ts';
 
-export const DETECTORS: readonly Detector[] = [ownerLoad, ticketHold, runTrouble, spendRise, milestoneLate, quietItem, standardDeparture, stewardUnresolved];
+export const DETECTORS: readonly Detector[] = [ownerLoad, ticketHold, runTrouble, spendRise, cameBack, waitRise, milestoneLate, quietItem, standardDeparture, stewardUnresolved];

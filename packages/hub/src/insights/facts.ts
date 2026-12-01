@@ -7,29 +7,20 @@
  * scopes whose steward names nobody.
  */
 import type { Db } from '../db/db.ts';
-import { addDays } from '../tracking/due.ts';
 import { dayOf } from '../day.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { TICKET_NOT_CLOSED, TICKET_UNREADABLE, parseTicket } from '../tracking/tickets.ts';
 import { flowNow, forecastOf, NOT_WORK } from '../forecast/plan.ts';
 import { ownerNames } from '../forecast/text.ts';
 import { scopeName } from '../standards/model.ts';
-import type { Facts, LostSteward, OwnerLoad, RunTrouble, ScopeSpend } from './detector.ts';
+import type { Facts, LostSteward, OwnerLoad, RunTrouble } from './detector.ts';
+import { cameBackFacts, spendFacts, waitFacts } from './work-facts.ts';
 import { stewardOf } from '../tracking/owner.ts';
 import { tallyRuns, type RunEvent } from './detectors/run-trouble.ts';
 import { inService } from '../in-service.ts';
 
 const WORK = `coalesce(k.definition ->> 'root', k.definition ->> 'base', '') <> all(array[${NOT_WORK.map((r) => `'${r}'`).join(', ')}])`;
 const SCOPE = 'coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id))';
-/** How many weeks of spend a detector compares, the week under way last. */
-export const SPEND_WEEKS = 5;
-
-/** The Monday a day's week starts on. */
-export function weekStart(day: string): string {
-  const d = new Date(`${day}T00:00:00Z`).getUTCDay();
-  return addDays(day, -((d + 6) % 7));
-}
-
 async function owners(db: Db, orgId: string, now: Date): Promise<OwnerLoad[]> {
   const rows = await db.query<{ owner_kind: string; owner_id: string; open: number; scope: string | null; items: string[] }>(
     `select i.owner_kind, i.owner_id, count(*)::int as open, mode() within group (order by ${SCOPE}) as scope, (array_agg(i.key order by i.created_at))[1:5] as items
@@ -64,25 +55,6 @@ async function runs(db: Db, orgId: string, now: Date): Promise<RunTrouble[]> {
   for (const x of byItem.values()) for (const [agentId, t] of tallyRuns(x.events, now.toISOString())) out.push({ item: x.key, scope: x.scope, agentId, ...t });
   const labels = await agentLabels(db, out.map((o) => o.agentId));
   return out.map(({ agentId, ...o }) => ({ ...o, agent: labels.get(agentId) ?? 'an agent' }));
-}
-
-async function spend(db: Db, orgId: string, today: string): Promise<ScopeSpend[]> {
-  const weeks = Array.from({ length: SPEND_WEEKS }, (_, i) => addDays(weekStart(today), -7 * (SPEND_WEEKS - 1 - i)));
-  const rows = await db.query<{ key: string; scope: string | null; at: Date; amount: string; currency: string }>(
-    `select i.key, ${SCOPE} as scope, e.at, e.data -> 'run' -> 'cost' ->> 'amount' as amount, e.data -> 'run' -> 'cost' ->> 'currency' as currency
-       from item_events e join items i on i.id = e.item_id where e.org_id = $1 and e.type = 'ran' and e.data -> 'run' ? 'cost' and e.at >= $2 and ${inService('i.workspace_id')}`,
-    [orgId, new Date(`${weeks[0]}T00:00:00Z`)],
-  );
-  const out = new Map<string, { scope: string | null; currency: string; amounts: number[]; top: Map<string, number> }>();
-  for (const r of rows) {
-    const week = weeks.indexOf(weekStart(dayOf(r.at)));
-    if (week < 0) continue;
-    const k = `${r.scope ?? ''}\n${r.currency}`;
-    const s = out.get(k) ?? out.set(k, { scope: r.scope, currency: r.currency, amounts: weeks.map(() => 0), top: new Map() }).get(k)!;
-    s.amounts[week]! += Number(r.amount);
-    if (week === weeks.length - 1) s.top.set(r.key, (s.top.get(r.key) ?? 0) + Number(r.amount));
-  }
-  return [...out.values()].map((s) => ({ scope: s.scope, currency: s.currency, weeks, amounts: s.amounts, top: [...s.top].sort((a, b) => b[1] - a[1]).map(([key, amount]) => ({ key, amount })) }));
 }
 
 /** The scopes that serve a workspace or open work and whose steward resolves to nobody (VAN-3024). */
@@ -122,5 +94,5 @@ export async function gatherFacts(db: Db, orgId: string, now = new Date()): Prom
   const departures = (await db.query<{ scope: string; version: number; problems: string[] }>("select scope, version, problems from standard_editions where org_id = $1 and state = 'refused'", [orgId]))
     .map((r) => ({ scope: scopeName(r.scope), version: Number(r.version), problems: r.problems.filter((x) => x.includes('departs from')) }))
     .filter((d) => d.problems.length);
-  return { today, owners: await owners(db, orgId, now), ticketWaits, runs: await runs(db, orgId, now), spend: await spend(db, orgId, today), milestones, underWay, departures, lostStewards: await lostStewards(db, orgId) };
+  return { today, owners: await owners(db, orgId, now), ticketWaits, runs: await runs(db, orgId, now), spend: await spendFacts(db, orgId, today), cameBack: await cameBackFacts(db, orgId, today), waits: await waitFacts(db, orgId, today), milestones, underWay, departures, lostStewards: await lostStewards(db, orgId) };
 }

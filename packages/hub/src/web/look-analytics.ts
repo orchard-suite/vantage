@@ -1,0 +1,27 @@
+/** The Analytics tab (analytics-page.ts): tiles, a week of items shipped a day, claim to shipped by size, and the breakdowns. It reuses the Runs tab's bar, boxes, and tables. */
+export const ANALYTICS_CSS = `
+.an-tiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.an-tiles div{padding:8px 10px;border-radius:var(--r-m);background:var(--sunken)}
+.an-tiles b{display:block;font-size:var(--fs-l)}
+.an-tiles span{display:block;color:var(--muted);font-size:var(--fs-xs)}
+.an-tiles em{font-style:normal;font-size:var(--fs-xs);color:var(--ok-ink)}
+.an-tiles em.down{color:var(--warn-ink)}
+.an-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:0 14px}
+.an-cols{display:flex;align-items:flex-end;gap:6px;height:120px;border-bottom:1px solid var(--line)}
+.an-cols div{flex:1;height:100%;display:flex;flex-direction:column-reverse;gap:1px}
+.an-cols i{display:block;border-radius:var(--r-xs) var(--r-xs) 0 0}
+.an-days{display:flex;gap:6px;font-size:var(--fs-xs);color:var(--muted)}
+.an-days span{flex:1;text-align:center}
+.an-legend{margin:6px 0 0;font-size:var(--fs-xs);color:var(--muted)}
+.an-legend i{display:inline-block;width:9px;height:9px;border-radius:var(--r-xs);margin:0 4px 0 10px;vertical-align:-1px}
+.an-legend i:first-child{margin-left:0}
+.an-cols .c1,.an-legend .c1{background:var(--accent)}
+.an-cols .c2,.an-legend .c2{background:var(--art-blue)}
+.an-cols .c3,.an-legend .c3{background:var(--art-coral)}
+.an-cols .c4,.an-legend .c4{background:var(--art-amber)}
+.an-hb{display:grid;grid-template-columns:48px minmax(0,1fr) 72px;align-items:center;gap:6px;margin:5px 0;font-size:var(--fs-s)}
+.an-hb .t{height:12px;border-radius:var(--r-xs);background:var(--sunken);position:relative}
+.an-hb .t i{position:absolute;left:0;top:0;bottom:0;border-radius:var(--r-xs);background:var(--art-blue)}
+.an-table td.n,.an-table th.n{text-align:right;font-variant-numeric:tabular-nums}
+@media (max-width:720px){.an-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.an-grid{grid-template-columns:minmax(0,1fr)}.an-table .hide-s{display:none}}
+`;

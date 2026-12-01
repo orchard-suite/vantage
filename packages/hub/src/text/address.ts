@@ -44,6 +44,8 @@ export type Address =
   | { readonly kind: 'program'; readonly scope: string; readonly part?: string }
   /** Agent runs (VAN-3074, VAN-3081): `runs/<scope>` a scope's or workspace's runs in a window (`#day:YYYY-MM-DD`, `#week:YYYY-MM-DD`, `mine` for the reader's own), `runs/~` every workspace the reader may open, `runs/estate` the estate, `runs/<run>` one run whole (`#events@<position>` reads on). */
   | { readonly kind: 'runs'; readonly id: string; readonly part?: string }
+  /** Analytics (VAN-3081): `analytics/<zoom>` a week of counted facts for a scope, a workspace, `~`, or `estate` (`#mine`, `#week:YYYY-MM-DD`, `#agents`). */
+  | { readonly kind: 'analytics'; readonly id: string; readonly part?: string }
   /** The caller's own work across every workspace: what they own, what their agents work now, what waits on them, what they watch, and what is due. */
   | { readonly kind: 'mine' }
   /** A set of items named by the item query (VAN-3042): `?owner: me state: open`. Its `#` is part of the query. */
@@ -90,6 +92,7 @@ export function parseAddress(text: string | undefined): Address {
   if (head.startsWith('status/') && head.length > 'status/'.length) return { kind: 'status', at: head.slice('status/'.length), ...withPart };
   if (head.startsWith('program/') && head.length > 'program/'.length) return { kind: 'program', scope: head.slice('program/'.length), ...withPart };
   if (head.startsWith('runs/') && head.length > 'runs/'.length) return { kind: 'runs', id: head.slice('runs/'.length), ...withPart };
+  if (head.startsWith('analytics/') && head.length > 'analytics/'.length) return { kind: 'analytics', id: head.slice('analytics/'.length), ...withPart };
   // No workspace slug starts with @, so the caller's own work never shadows one.
   if (head === MINE) {
     if (part !== undefined) throw badRequest(`${MINE} has no parts; vantage_outline ${MINE} lists your work`);
@@ -167,6 +170,8 @@ export function thingAddress(a: Address): string {
       return `program/${a.scope}`;
     case 'runs':
       return `runs/${a.id}`;
+    case 'analytics':
+      return `analytics/${a.id}`;
     case 'workspace':
       return a.workspace;
     case 'document':

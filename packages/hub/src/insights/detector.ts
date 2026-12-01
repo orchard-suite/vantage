@@ -110,6 +110,28 @@ export interface LostSteward {
   readonly workspaces: readonly string[];
 }
 
+/** An item that came back after it shipped, in the last two weeks (VAN-3081). */
+export interface CameBack {
+  readonly item: string;
+  readonly scope: string | null;
+  readonly times: number;
+  /** The day it last came back. */
+  readonly last: string;
+  /** The agent whose claim it was, when an agent's. */
+  readonly agent: string | null;
+}
+
+/** How long asks and approvals waited in a scope: the median of the week under way against the four weeks before (VAN-3081). */
+export interface ScopeWaits {
+  readonly scope: string | null;
+  readonly week: string;
+  /** Medians in milliseconds, and how many waits each counts. */
+  readonly now: number;
+  readonly waits: number;
+  readonly before: number;
+  readonly waitsBefore: number;
+}
+
 /** What the detectors read, gathered once per run for one organization. */
 export interface Facts {
   readonly today: string;
@@ -117,6 +139,8 @@ export interface Facts {
   readonly ticketWaits: readonly TicketWait[];
   readonly runs: readonly RunTrouble[];
   readonly spend: readonly ScopeSpend[];
+  readonly cameBack: readonly CameBack[];
+  readonly waits: readonly ScopeWaits[];
   readonly milestones: readonly MilestoneLate[];
   readonly underWay: readonly QuietItem[];
   readonly departures: readonly Departure[];
