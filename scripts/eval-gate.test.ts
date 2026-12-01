@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { barOf, historyOf, judge, pooled, recorded, runsOf, KEEP } from './eval-gate.ts';
+import { barOf, faultsOf, historyOf, judge, pooled, recorded, runsOf, KEEP } from './eval-gate.ts';
 
 describe('the eval gate', () => {
   test("a case's bar is its baseline less the margin, never under the floor; a new case answers to the floor", () => {
@@ -16,6 +16,25 @@ describe('the eval gate', () => {
     const runs = runsOf({ cases: [{ name: 'a', arms: { with: [{ score: 1 }, { score: 0, error: 'altered after the stand-in returned it' }, { score: 0.8, error: null }] } }] });
     expect(runs).toEqual([{ name: 'a', scores: [1, 0.8] }]);
     expect(judge(runs, { a: [0.9] })).toEqual([{ name: 'a', score: 0.9, runs: 2, bar: 0.7, ok: true }]);
+  });
+
+  test('a usage limit or a failed judge call is a fault of the run, never a score of the case', () => {
+    const limit = "You've hit your 5-hour limit · resets 12:30pm (America/Chicago)";
+    const result = {
+      cases: [
+        { name: 'limited', arms: { with: [{ score: 0, error: `exit 1: ${limit}`, graders: [] }] } },
+        { name: 'unjudged', arms: { with: [{ score: 0.63, error: null, graders: [{ name: 'asks-who', explanation: `grader threw: judge call failed: ${limit}` }, { name: 'record-plan', explanation: 'judge votes: PASS PASS PASS' }] }] } },
+        { name: 'judged', arms: { with: [{ score: 0.4, error: null, graders: [{ name: 'criteria', explanation: 'judge votes: FAIL FAIL FAIL' }] }] } },
+      ],
+    };
+    expect(faultsOf(result)).toEqual([`limited run 1: exit 1: ${limit}`, `unjudged run 1, grader asks-who: grader threw: judge call failed: ${limit}`]);
+  });
+
+  test('a suite cut short, or a mocked answer changed on its way to the run, is a fault; a judged run is not', () => {
+    expect(faultsOf({ partial: true, partialReason: 'interrupted', cases: [] })).toEqual(['the eval run stopped before it finished (interrupted)']);
+    const altered = 'mocks: vantage/vantage_patch: a result in the trace is not one the harness gave';
+    const result = { partial: false, cases: [{ name: 'a', arms: { with: [{ score: 0.2, error: null }, { score: 0, error: altered }, { score: 0.5, error: 'exit 1: Reached maximum number of turns (20)' }] } }] };
+    expect(faultsOf(result)).toEqual([`a run 2: ${altered}`]);
   });
 
   test('noise near a fixed bar passes; a case far under its own scores fails; one with no finished run fails', () => {

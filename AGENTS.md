@@ -82,7 +82,10 @@ nothing up; a red witness is fixed forward. `make evals` runs every
 skill eval whenever a skill, an eval, or the plugin's manifest changed
 since `origin/main`; they need the lander's Claude credential, so they
 gate the landing, never CI. The gate fails a case only when it stays
-below its own recent scores (VAN-5014). It keeps them on the lander's
+below its own recent scores (VAN-5014). A fault of the machinery (the
+Claude usage limit, a failed API or judge call, a suite cut short) is
+never a score: the gate stops on it before it judges a case, keeps no
+score, and exits 75, so the landing simply runs again. It keeps them on the lander's
 machine, in `~/.cache/vantage/eval-scores.json`, and never writes the
 tree; `evals/baseline.json` is only the seed for a case that file lacks. The program evals (`evals/program-*`) share
 the stand-in hub in `evals/mocks/`; every other case brings its own
