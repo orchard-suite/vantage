@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.71.1](https://github.com/orchard-suite/vantage/compare/v4.71.0...v4.71.1) (2026-12-01)
+
+### Bug Fixes
+
+* **vantage:** name spaces, label phone tabs ([faa51c2](https://github.com/orchard-suite/vantage/commit/faa51c2374e1044e86b873ad6dbd11054d248be9))
+
 ## [4.71.0](https://github.com/orchard-suite/vantage/compare/v4.70.0...v4.71.0) (2026-12-01)
 
 ### Features
