@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.87.3](https://github.com/orchard-suite/vantage/compare/v4.87.2...v4.87.3) (2026-12-01)
+
+### Bug Fixes
+
+* **vantage:** unlink items from deleted boxes ([9ba9891](https://github.com/orchard-suite/vantage/commit/9ba98919e3381bb2a2d85a5c804ed1124a0b379c))
+
 ## [4.87.2](https://github.com/orchard-suite/vantage/compare/v4.87.1...v4.87.2) (2026-12-01)
 
 ### Bug Fixes
