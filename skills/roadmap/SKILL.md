@@ -130,6 +130,13 @@ Each step is a proposal the person can change, never a silent choice.
    came from (`decision`), the boxes it `adds`, `changes`, or `retires`,
    and its proof once work exists. A suite item becomes `part-of` nothing;
    a program item is `part-of` the suite item it serves.
+10. **Point the work at its goal.** Where the workspace keeps goals (a
+   kind built on `goal`, `guide#goals`), link each outcome `toward` the
+   goal it serves, so the goal shows what works toward it. Read the year
+   with `vantage_outline GOAL#2027`. A goal sits under its parent goal in
+   another workspace with `part-of`; its weight is its share there, and
+   siblings should sum to 100. Measure a goal only with the `measure`
+   action and a note that says why it moved; never patch `current`.
 
 ## 5. Show it, then write it
 

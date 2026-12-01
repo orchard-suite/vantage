@@ -16,6 +16,7 @@ import { spanText } from '../tracking/dates.ts';
 import { dueText, readsDue, type DueFilter } from '../tracking/due.ts';
 import { factMeaning, factsOf, isFact, type Fact } from '../tracking/facts.ts';
 import { rollupText } from '../tracking/milestone.ts';
+import { goalText, isGoal } from '../tracking/goal.ts';
 import { proposalText } from '../tracking/proposal.ts';
 import { findItem } from '../tracking/access.ts';
 import { attestedText, bodyOf, cardOf, describeKind, filesOf, kindsFor, find as findItems, history, notes, type Row } from '../tracking/read.ts';
@@ -29,6 +30,7 @@ import { mergeRewrite } from './item-merge.ts';
 import { relatedOf } from '../tracking/related.ts';
 import { linksText, partsText } from './item-related.ts';
 import { mirrorOfWorkspace } from '../sources/mirror.ts';
+import { measurePart, towardPart } from './goal-text.ts';
 import { trackerName } from '../tracking/mirrored.ts';
 
 const n = (x: number): string => x.toLocaleString('en-US');
@@ -51,14 +53,14 @@ export async function itemThing(ctx: AppContext, p: Principal, key: string): Pro
   return { address: f.item.key, version: String(f.item.position), text: itemText(card, await bodyOf(ctx, f.item), link), kind: 'markdown', link };
 }
 
-const PARTS = ['parts', 'notes', 'history', 'links', 'files', 'diff', 'forecast'] as const;
+const PARTS = ['parts', 'notes', 'history', 'links', 'files', 'diff', 'forecast', 'measure', 'toward'] as const;
 
 /** The most parts one `#parts` read lists. */
 const PARTS_MAX = 500;
 
 /** A part of an item that is not a run of its text: its notes, history, links, or files, a page at a time. `history<120` reads on before position 120. */
 export async function itemPart(ctx: AppContext, p: Principal, key: string, part: string): Promise<string | undefined> {
-  const m = /^(parts|notes|history|links|files|diff|forecast)(?:<(\d+))?$/.exec(part);
+  const m = /^(parts|notes|history|links|files|diff|forecast|measure|toward)(?:<(\d+))?$/.exec(part);
   if (!m) return undefined;
   const f = await findItem(ctx, p, key);
   const before = m[2] ? Number(m[2]) : undefined;
@@ -82,6 +84,10 @@ export async function itemPart(ctx: AppContext, p: Principal, key: string, part:
     }
     case 'forecast':
       return forecastPart(ctx, p, f);
+    case 'measure':
+      return measurePart(ctx, f, before);
+    case 'toward':
+      return towardPart(ctx, p, f);
     case 'files': {
       const files = await filesOf(ctx, f);
       return [`${f.item.key} files: ${files.length}`, ...files.map((x) => `${x.name}  ${x.contentType}  ${n(x.size)} bytes  ${ctx.config.PUBLIC_URL}/api/v1/items/${f.item.key}/files/${x.id}`)].join('\n');
@@ -106,18 +112,20 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
   if (part === 'flow') return kindFlow(ctx, kind);
   if (part === 'critical-path') return kindCriticalPath(ctx, p, kind);
   const within = (await kindsFor(ctx, p)).filter((k) => k.prefix !== kind.prefix && k.definition.parts.includes(kind.prefix)).map((k) => k.prefix);
-  const filter: { state?: string; class?: (typeof def.states)[number]['class']; labels?: Record<string, string>; due?: DueFilter; fact?: Fact } = {};
+  const filter: { state?: string; class?: (typeof def.states)[number]['class']; labels?: Record<string, string>; due?: DueFilter; fact?: Fact; year?: number } = {};
+  const goal = isGoal(def);
   const dated = readsDue(def);
   const facts = factsOf(def);
   if (part !== undefined) {
     const cls = def.states.find((s) => s.class === part)?.class;
     const choice = def.labels.find((l) => l.type === 'choice' && l.choices?.includes(part));
-    if (def.states.some((s) => s.id === part)) filter.state = part;
+    if (goal && /^\d{4}$/.test(part)) filter.year = Number(part);
+    else if (def.states.some((s) => s.id === part)) filter.state = part;
     else if (cls) filter.class = cls;
     else if (isFact(part) && facts.includes(part)) filter.fact = part;
     else if (choice) filter.labels = { [choice.name]: part };
     else if (dated && DUE_PARTS[part]) filter.due = DUE_PARTS[part];
-    else throw badRequest(`${kind.prefix} has no state, class, fact, or label choice ${part}${dated ? ', and it is not overdue or due-soon' : ''}; its states: ${def.states.map((s) => s.id).join(', ')}; its facts: ${facts.join(', ')}${def.labels.some((l) => l.choices) ? `; its choices: ${def.labels.flatMap((l) => l.choices ?? []).join(', ')}` : ''}`);
+    else throw badRequest(`${kind.prefix} has no state, class, fact, or label choice ${part}${goal ? ', and it is not a year' : ''}${dated ? ', and it is not overdue or due-soon' : ''}; its states: ${def.states.map((s) => s.id).join(', ')}; its facts: ${facts.join(', ')}${def.labels.some((l) => l.choices) ? `; its choices: ${def.labels.flatMap((l) => l.choices ?? []).join(', ')}` : ''}`);
   }
   const total = Object.values(counts).reduce((s, x) => s + x, 0);
   const mirror = await mirrorOfWorkspace(ctx.db, kind.workspace_id);
@@ -135,6 +143,7 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
     `facts: ${(await Promise.all(facts.map(async (f) => `${n((await findItems(ctx, p, { kinds: [kind.prefix], fact: f, limit: 1 })).total)} ${f} (${kind.prefix}#${f}: ${factMeaning(def, f)})`))).join(', ')}`,
     `board: ${boardLink(ctx, await workspaceSlug(ctx, kind.workspace_id), kind.prefix)}`,
     `query: vantage_outline "?kind: ${kind.prefix} owner: me state: open" names any set of its items; guide#queries`,
+    ...(goal ? [`years: ${kind.prefix}#${new Date().getUTCFullYear()} lists one year's goals (a year label, or a period that reaches into it); <key>#measure its measures, <key>#toward what works toward it, <key>#parts its children`] : []),
     `flow and forecast: ${kind.prefix}#flow (cycle time and throughput, by owner and agent), ${kind.prefix}#critical-path (to each milestone, with slack), <key>#forecast (one item)`,
   ];
   const page = await findItems(ctx, p, { kinds: [kind.prefix], ...filter, limit: 40 });
@@ -159,13 +168,14 @@ export async function itemOutline(ctx: AppContext, p: Principal, key: string): P
     ...(c.span ? [`span: ${spanText(c.span)}`] : []),
     ...(c.due ? [`due: ${dueText(c.due)}`] : []),
     ...(c.milestone ? [`milestone: ${rollupText(c.milestone)}`] : []),
+    ...(c.goal ? [`goal: ${goalText(c.goal)}`] : []),
     ...(c.forecast ? [`forecast: ${c.forecast} (${c.key}#forecast)`] : []),
     ...(c.unreadable ?? []).map((u) => `held: ${u}`),
     `link: ${itemLink(ctx, await workspaceSlug(ctx, f.item.workspaceId), c.key)}`,
     ...(c.hasBody ? [`body: ${n(body.length)} chars${hs.length ? '' : ', no headings'}`, ...hs] : []),
     ...(c.related.chain.length ? [`parents: ${c.related.chain.map((x) => x.key).join(' > ')}`] : []),
     ...(c.related.partsTotal ? [`parts: ${c.related.partsTotal}, ${c.related.partsDone} done (${c.key}#parts)`] : []),
-    `reads: ${c.key}#parts ${c.related.partsTotal}, #notes ${c.counts.notes}, #history ${c.counts.events}, #links ${c.counts.links}, #files ${c.counts.files}${c.forecast ? ', #forecast' : ''}`,
+    `reads: ${c.key}#parts ${c.related.partsTotal}, #notes ${c.counts.notes}, #history ${c.counts.events}, #links ${c.counts.links}, #files ${c.counts.files}${c.forecast ? ', #forecast' : ''}${c.goal ? `, #measure ${c.goal.measure.readings}, #toward ${c.goal.toward.total}` : ''}`,
   ].join('\n');
 }
 

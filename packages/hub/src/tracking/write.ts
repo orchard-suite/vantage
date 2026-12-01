@@ -18,14 +18,16 @@ import { classOf, kindByPrefix, startState, type KindDef, type KindRow } from '.
 import { attests, checkMove, membersOf, namedBy, type Members } from './gate.ts';
 import { gradeOfMove } from './grade.ts';
 import { answered, append, lockFeed, PendingStates, stateById, type Actor } from './store.ts';
-import { CLAIM_MINUTES, LABEL_TEXT_MAX, LINK_RELS, NOTE_MAX, TITLE_MAX, type Claim, type EventData, type ItemState, type LabelValue, type LinkRel, type Owner } from './state.ts';
+import { CLAIM_MINUTES, LINK_RELS, NOTE_MAX, TITLE_MAX, type Claim, type EventData, type ItemState, type LabelValue, type LinkRel, type Owner } from './state.ts';
 import { findItem, requireAuthor, type Found } from './access.ts';
-import { linkTarget } from './links.ts';
+import { goalUnderGoal, linkTarget, refuseLoop } from './links.ts';
 import { askCommitCheck, namedCommit } from './commit-check.ts';
 import { requireApp, requirePerson } from './apps.ts';
 import { dependents, rework } from './worked.ts';
 import { placement, type Place, type Placement } from './rank.ts';
 import { checkDates } from './dates.ts';
+import { checkLabels, goalLabels } from './labels.ts';
+import { measureNow } from './measure.ts';
 import { checkScope, defaultsFor, delegationOf, isOwner, ownerOf } from './owner.ts';
 import { noticeWrite, type Appended } from './notify-items.ts';
 import { noticeRefusal, PolicyRefusal, Underway } from './under.ts';
@@ -59,40 +61,6 @@ export function actorOf(p: Principal): Actor {
 /** Whether this call comes from the run that holds the claim: the same person, and the same run (VAN-2009). */
 export function claimedBy(c: Claim, p: Principal): boolean {
   return c.userId === p.userId && c.run === runOf(p);
-}
-
-/** Checks label values against the kind: a declared name, its type, a choice it offers, a size it keeps. `null` removes one. */
-export function checkLabels(def: KindDef, labels: Readonly<Record<string, unknown>>): Record<string, LabelValue | null> {
-  const out: Record<string, LabelValue | null> = {};
-  for (const [name, value] of Object.entries(labels)) {
-    const l = def.labels.find((x) => x.name === name);
-    if (!l) throw badRequest(`${def.prefix} has no label ${name}; its labels: ${def.labels.map((x) => `${x.name} (${x.type})`).join(', ') || 'none'}`);
-    if (value === null) {
-      out[name] = null;
-      continue;
-    }
-    switch (l.type) {
-      case 'number':
-      case 'money':
-        if (typeof value !== 'number' || !Number.isFinite(value)) throw badRequest(`label ${name} is a ${l.type}; give a number`);
-        if ((l.min !== undefined && value < l.min) || (l.max !== undefined && value > l.max)) throw badRequest(`label ${name} is a number from ${l.min ?? 'any'} to ${l.max ?? 'any'}`);
-        out[name] = value;
-        break;
-      case 'date':
-        if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(value))) throw badRequest(`label ${name} is a date; give it as 2026-03-01`);
-        out[name] = value;
-        break;
-      case 'choice':
-        if (typeof value !== 'string' || !l.choices!.includes(value)) throw badRequest(`label ${name} is one of ${l.choices!.join(', ')}`);
-        out[name] = value;
-        break;
-      case 'text':
-        if (typeof value !== 'string' || value.length > LABEL_TEXT_MAX) throw badRequest(`label ${name} is text of at most ${LABEL_TEXT_MAX} characters; a nested value or a document is never a label`);
-        out[name] = value;
-        break;
-    }
-  }
-  return out;
 }
 
 /** A write sent again answers what it answered the first time, before any read: the item may have moved out of the caller's sight since. */
@@ -259,7 +227,7 @@ export async function put(ctx: AppContext, p: Principal, input: PutInput, key: s
   let found: Found | undefined;
   if (input.item) found = await findItem(ctx, p, input.item);
   else if (input.ref && input.kind) found = await findItem(ctx, p, `${input.kind.toUpperCase()}:${input.ref}`).catch((err: unknown) => (err instanceof HttpError && err.status === 404 ? undefined : Promise.reject(err)));
-  if (found) return change(ctx, p, found, input, key);
+  if (found) return measured(ctx, p.orgId, await change(ctx, p, found, input, key), input);
   if (!input.kind) throw badRequest('a new item names its kind by prefix (kind: VAN); to change one, name it (item: VAN-12)');
   const kind = await kindByPrefix(ctx.db, p.orgId, input.kind);
   if (!kind) throw new HttpError(404, `no kind ${input.kind}; a kind is a document with a kind block (guide#kinds-and-items)`);
@@ -278,6 +246,7 @@ export async function put(ctx: AppContext, p: Principal, input: PutInput, key: s
   if (input.body !== undefined && def.owner) throw badRequest(`${kind.prefix} items are kept by ${def.owner}; the hub holds no body for them, only their state`);
   if (input.edits) throw badRequest('a new item has no body to edit; send its body');
   const labels = Object.fromEntries(Object.entries(checkLabels(def, input.labels ?? {})).filter((e): e is [string, LabelValue] => e[1] !== null));
+  goalLabels(def, `a new ${kind.prefix} item`, labels);
   checkDates(def, labels);
   const parent = input.parent ? await parentLink(ctx, p, kind, input.parent) : undefined;
   const members = await membersOf(ctx.db, p.orgId, def);
@@ -288,7 +257,7 @@ export async function put(ctx: AppContext, p: Principal, input: PutInput, key: s
   // A proposal's changes resolve against the plan now, or it is refused; it records the plan it was made against.
   const plan = isProposal(def) ? await planOfProposal(ctx, p, input.body ?? '') : undefined;
   const id = randomId();
-  return commit({ ctx, p, key }, undefined, async (tx) => {
+  const made = await commit({ ctx, p, key }, undefined, async (tx) => {
     const n = await tx.query<{ number: number }>('update item_kinds set next_number = next_number + 1 where id = $1 returning next_number - 1 as number', [kind.id]);
     const number = Number(n[0]!.number);
     const itemKey = `${kind.prefix}-${number}`;
@@ -304,6 +273,15 @@ export async function put(ctx: AppContext, p: Principal, input: PutInput, key: s
     ];
     return { events, line: `created ${itemKey}: ${input.title!.trim()} (${start.text})${placed ? `, placed ${placed.words}` : ''}`, key: itemKey, named: (s) => namedBy(def, s, members) };
   });
+  return measured(ctx, p.orgId, made, input);
+}
+
+/** A goal whose measure now reads a source takes its value from it at once (VAN-3085), and the answer says so. */
+async function measured(ctx: AppContext, orgId: string, a: WriteAnswer, input: PutInput): Promise<WriteAnswer> {
+  if (a.status !== 'done' || !input.labels || !('reads' in input.labels || 'measure' in input.labels)) return a;
+  const s = await maybe<{ id: string; workspace_id: string; labels: Record<string, LabelValue> }>(ctx.db, 'select id, workspace_id, labels from items where org_id = $1 and key = $2', [orgId, a.key]);
+  const keys = s ? await measureNow(ctx, { id: s.id, workspaceId: s.workspace_id, labels: s.labels }) : [];
+  return keys.length ? { ...a, line: `${a.line}; measured from its source` } : a;
 }
 
 async function change(ctx: AppContext, p: Principal, f: Found, input: PutInput, key: string | undefined): Promise<WriteAnswer> {
@@ -313,7 +291,7 @@ async function change(ctx: AppContext, p: Principal, f: Found, input: PutInput, 
   if ((input.body !== undefined || input.edits) && def.owner) throw badRequest(`${f.item.key} is kept by ${def.owner}; the hub holds no body for it`);
   if (input.body !== undefined && input.edits) throw badRequest('send the body or edits to it, not both');
   const labels = checkLabels(def, input.labels ?? {});
-  const parent = input.parent !== undefined ? await parentLink(ctx, p, f.kind, input.parent) : undefined;
+  const parent = input.parent !== undefined ? await parentLink(ctx, p, f.kind, input.parent, f.item) : undefined;
   const members = await membersOf(ctx.db, p.orgId, def);
   const owner = input.owner === undefined ? undefined : input.owner === null ? null : input.owner === STEWARD ? await scopeSteward(ctx, p, f) : await ownerOf(ctx.db, p, input.owner);
   const scope = input.scope === undefined ? undefined : input.scope === null ? null : await checkScope(ctx.db, p.orgId, input.scope);
@@ -328,6 +306,7 @@ async function change(ctx: AppContext, p: Principal, f: Found, input: PutInput, 
     const set: { title?: string; labels?: Record<string, LabelValue | null>; revision?: string; bodyId?: string } = {};
     if (input.title !== undefined && input.title.trim() !== s.title) set.title = input.title.trim();
     const changedLabels = Object.fromEntries(Object.entries(labels).filter(([k, v]) => (v === null ? s.labels[k] !== undefined : s.labels[k] !== v)));
+    goalLabels(def, s.key, changedLabels);
     if (Object.keys(changedLabels).length) set.labels = changedLabels;
     if (input.revision !== undefined && input.revision !== s.revision) set.revision = input.revision;
     if (input.body !== undefined || input.edits) {
@@ -419,9 +398,10 @@ export async function saveBody(tx: Db, itemId: string, text: string): Promise<st
 }
 
 /** The parent an item may be part of: a kind that lists this kind among its parts. */
-async function parentLink(ctx: AppContext, p: Principal, kind: KindRow, parent: string): Promise<string> {
+async function parentLink(ctx: AppContext, p: Principal, kind: KindRow, parent: string, child?: { readonly id: string; readonly key: string }): Promise<string> {
   const f = await findItem(ctx, p, parent);
-  if (!f.kind.definition.parts.includes(kind.prefix)) throw badRequest(`a ${kind.prefix} item cannot be part of ${f.item.key}: kind ${f.kind.prefix} lists ${f.kind.definition.parts.join(', ') || 'no kinds'} as its parts`);
+  if (child) await refuseLoop(ctx, child, f);
+  if (!goalUnderGoal(kind, f.kind) && !f.kind.definition.parts.includes(kind.prefix)) throw badRequest(`a ${kind.prefix} item cannot be part of ${f.item.key}: kind ${f.kind.prefix} lists ${f.kind.definition.parts.join(', ') || 'no kinds'} as its parts`);
   return f.item.id;
 }
 
@@ -533,7 +513,8 @@ export async function watch(ctx: AppContext, p: Principal, ref: string, on: bool
   });
 }
 
-export async function note(ctx: AppContext, p: Principal, ref: string, text: string, key: string | undefined): Promise<WriteAnswer> {
+/** A note, and where it came from when another place wrote it: a link (VAN-3085). */
+export async function note(ctx: AppContext, p: Principal, ref: string, text: string, key: string | undefined, from?: string): Promise<WriteAnswer> {
   const again = await repeat(ctx, p, key);
   if (again) return again;
   const f = await findItem(ctx, p, ref);
@@ -541,8 +522,9 @@ export async function note(ctx: AppContext, p: Principal, ref: string, text: str
   const t = text.trim();
   if (!t) throw badRequest('a note has text');
   if (t.length > NOTE_MAX) throw badRequest(`a note is at most ${NOTE_MAX} characters; attach a longer text as a file`);
+  if (from !== undefined && !/^https?:\/\/\S{1,2000}$/.test(from)) throw badRequest('from is the link to where the note came from, an http or https URL');
   const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
-  return commit({ ctx, p, key }, f.item.id, async (_tx, before) => ({ events: [{ id: before!.id, data: { type: 'noted', text: t } }], line: `noted on ${before!.key}`, key: before!.key, named: (x) => namedBy(f.kind.definition, x, members) }));
+  return commit({ ctx, p, key }, f.item.id, async (_tx, before) => ({ events: [{ id: before!.id, data: { type: 'noted', text: t, ...(from ? { from } : {}) } }], line: `noted on ${before!.key}${from ? `, from ${from}` : ''}`, key: before!.key, named: (x) => namedBy(f.kind.definition, x, members) }));
 }
 
 /** The largest file an item takes: a tracker's own ceiling (Jira's is 2 GB), so a copy of its attachments loses none (VAN-3078). */

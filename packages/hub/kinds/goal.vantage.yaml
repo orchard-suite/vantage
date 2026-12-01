@@ -1,0 +1,42 @@
+vantage: 1
+title: Goal
+description: The kind of goal the hub ships (VAN-3085). A goal is not work. It names a year or a period, a weight (its share of its parent, or of its workspace's year, in percent), a baseline and a target with a unit, and a due date or a quarter. Its measure is manual, set with a note, or read from a connector's counted fact (reads, connector:entity#fact). Only a measure sets current. It links part-of to a goal in any workspace, and work links toward it. A workspace builds on it with a kind block of its own (prefix, name, base goal).
+kind:
+  prefix: GOAL
+  name: Goal
+  labels:
+    - { name: year, type: number, title: Year, min: 2000, max: 2100 }
+    - { name: start, type: date, title: Starts }
+    - { name: end, type: date, title: Ends }
+    - { name: weight, type: number, title: Weight, min: 0, max: 100 }
+    - { name: baseline, type: number, title: Baseline }
+    - { name: target, type: number, title: Target }
+    - { name: unit, type: text, title: Unit }
+    - { name: due, type: date, title: Due }
+    - { name: quarter, type: choice, title: Quarter, choices: [Q1, Q2, Q3, Q4] }
+    - { name: measure, type: choice, title: Measure, choices: [manual, source] }
+    - { name: reads, type: text, title: Reads }
+    - { name: current, type: number, title: Current }
+  lifecycle: lifecycle
+views:
+  - id: lifecycle
+    kind: lifecycle
+    title: How a goal moves
+    question: Who moves a goal, and what does each move need?
+    direction: down
+    states:
+      - { id: draft, text: Draft, class: not-started, description: "Written, and not yet agreed" }
+      - { id: active, text: Active, class: in-progress, description: "Agreed, and measured through its period" }
+      - { id: achieved, text: Achieved, class: done, description: It reached its target }
+      - { id: missed, text: Missed, class: parked, description: Its period ended short of its target }
+      - { id: dropped, text: Dropped, class: parked, description: It no longer matters }
+    moves:
+      - { from: draft, to: active, label: agree }
+      - { from: active, to: draft, label: rework, needs: [note] }
+      - { from: active, to: achieved, label: achieve, needs: [note] }
+      - { from: active, to: missed, label: miss, needs: [note] }
+      - { from: draft, to: dropped, label: drop, needs: [note] }
+      - { from: active, to: dropped, label: drop, needs: [note] }
+      - { from: achieved, to: active, label: reopen, needs: [note] }
+      - { from: missed, to: active, label: reopen, needs: [note] }
+      - { from: dropped, to: draft, label: restore, needs: [note] }

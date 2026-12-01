@@ -13,6 +13,7 @@ import { randomId } from '../crypto.ts';
 import { badRequest } from '../http.ts';
 import { attach, hold, link, move, note, put, release, watch, type WriteAnswer } from '../tracking/write.ts';
 import { ask, claim, finish, renew } from '../tracking/work.ts';
+import { measure } from '../tracking/measure.ts';
 import type { HandOutInput } from '../tracking/handout.ts';
 import { commandText, runCommand } from '../tracking/command.ts';
 import type { Place } from '../tracking/rank.ts';
@@ -26,6 +27,8 @@ interface Action {
   readonly command?: string | undefined;
   readonly move?: string | undefined;
   readonly note?: string | undefined;
+  readonly from?: string | undefined;
+  readonly measure?: number | undefined;
   readonly revision?: string | undefined;
   readonly on?: string | undefined;
   readonly hold?: string | undefined;
@@ -45,7 +48,7 @@ interface Action {
   readonly key?: string | undefined;
 }
 
-/** Runs one action: exactly one of move, hold, release, watch, place, delegate, link, unlink, attach, or a note alone. */
+/** Runs one action: exactly one of move, hold, release, watch, place, delegate, measure, link, unlink, attach, or a note alone. */
 export async function runAction(ctx: AppContext, p: Principal, a: Action): Promise<WriteAnswer> {
   const key = a.key ?? randomId();
   if (a.command !== undefined) {
@@ -55,10 +58,11 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
   }
   if (!a.item) throw badRequest('an action names its item, or is a command');
   const item = a.item;
-  const verbs = (['move', 'hold', 'release', 'place', 'link', 'unlink', 'attach', 'claim', 'renew', 'finish', 'ask', 'delegate', 'watch', 'accept'] as const).filter((v) => a[v] !== undefined && (a[v] !== false || v === 'delegate' || v === 'watch'));
+  const verbs = (['move', 'hold', 'release', 'place', 'link', 'unlink', 'attach', 'claim', 'renew', 'finish', 'ask', 'delegate', 'watch', 'accept', 'measure'] as const).filter((v) => a[v] !== undefined && (a[v] !== false || v === 'delegate' || v === 'watch'));
   if (verbs.length > 1) throw badRequest(`one action does one thing; ${verbs.join(' and ')} go in separate actions`);
   if (a.revision !== undefined && !a.move) throw badRequest('revision goes with a move; to set it alone, the owner puts the item');
   if (a.on !== undefined && !a.move) throw badRequest('on goes with a report-done move: the day the work was done');
+  if (a.from !== undefined && (verbs.length || a.note === undefined)) throw badRequest('from goes with a note alone: the link to where the note came from');
   if (a.handout !== undefined && !a.claim) throw badRequest("handout goes with a claim: what the run was handed, sent with its first claim");
   switch (verbs[0]) {
     case 'move':
@@ -90,13 +94,15 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
     }
     case 'ask':
       return ask(ctx, p, a.item, a.ask!, key);
+    case 'measure':
+      return measure(ctx, p, a.item, { value: a.measure!, note: a.note }, key);
     case 'attach': {
       const body = Uint8Array.from(Buffer.from(a.attach!.data, 'base64'));
       return attach(ctx, p, a.item, { name: a.attach!.name, contentType: a.attach!.contentType ?? 'application/octet-stream', body }, key);
     }
   }
-  if (a.note === undefined) throw badRequest('an action names what to do: move, hold, release, watch, place, note, attach, link, or unlink');
-  return note(ctx, p, a.item, a.note, key);
+  if (a.note === undefined) throw badRequest('an action names what to do: move, hold, release, watch, place, measure, note, attach, link, or unlink');
+  return note(ctx, p, a.item, a.note, key, a.from);
 }
 
 /** An answer with each thing it names linked once, as the reader may open it (VAN-0005). */

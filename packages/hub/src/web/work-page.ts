@@ -17,6 +17,7 @@ import { bulkBar, filterForm, pickBox, WORK_BULK_CSS, type WorkFilters } from '.
 import type { SavedQuery } from '../tracking/saved-query.ts';
 import { itemRow } from './inbox.ts';
 import { isRequest } from '../tracking/risk.ts';
+import { isGoal } from '../tracking/goal.ts';
 import { WORK_EVIDENCE_CSS } from './work-evidence.ts';
 import { flowHref } from './flow-page.ts';
 
@@ -102,7 +103,7 @@ export function workTab(ws: AccessibleWorkspace, m: WorkTabModel): string {
   const lookNames: Record<WorkLook, string> = { list: 'List', roadmap: 'Roadmap' };
   const lookBar = `<div class="reg-filters" role="group" aria-label="Show as">${(['list', 'roadmap'] as const).map((l) => chip(tabQ(m.state, l, m.due), lookNames[l], undefined, m.look === l)).join('')}</div>`;
   const narrow = filterForm(ws, cur, m.filters, { state: m.state, look: m.look, due: m.due, fact: m.fact }, m.saved, m.error);
-  const flowLinks = `<div class="reg-filters" role="group" aria-label="Flow"><a class="chip" href="${escapeHtml(flowHref(ws.slug, cur.prefix))}">How ${escapeHtml(cur.prefix)} flows</a>${m.author ? `<a class="chip" href="/w/${encodeURIComponent(ws.slug)}/flow/new">New kind of work</a>` : ''}</div>`;
+  const flowLinks = `<div class="reg-filters" role="group" aria-label="Flow"><a class="chip" href="${escapeHtml(flowHref(ws.slug, cur.prefix))}">How ${escapeHtml(cur.prefix)} flows</a>${isGoal(cur.definition) ? `<a class="chip" href="/w/${encodeURIComponent(ws.slug)}/goals">Goals by year</a>` : ''}${m.author ? `<a class="chip" href="/w/${encodeURIComponent(ws.slug)}/flow/new">New kind of work</a>` : ''}</div>`;
   const bar = `<div class="reg-bar">${kinds}${flowLinks}<div class="reg-filters" role="group" aria-label="Filter by state">${chip(tabQ(undefined, m.look, m.due), 'All', all, !m.state)}${states.join('')}</div>${dueBar}${factBar}${lookBar}</div>${narrow}${m.author ? bulkBar(cur) : ''}`;
   const stateText = new Map(cur.definition.states.map((s) => [s.id, s.text]));
   const more = m.total > m.rows.length ? `<p class="none-here">${m.total - m.rows.length} more; pick a state to narrow the list.</p>` : '';
@@ -153,11 +154,12 @@ export const WORK_SCRIPT = `
     if (err) { err.textContent = j.message || j.error || 'That did not land; try again.'; err.hidden = false; }
   };
   document.addEventListener('submit', (e) => {
-    const f = e.target.closest('form.work-move, form.work-accept, form.work-note[data-api], form.work-part');
+    const f = e.target.closest('form.work-move, form.work-accept, form.work-note[data-api], form.work-part, form.work-measure');
     if (!f) return;
     e.preventDefault();
     if (f.classList.contains('work-move')) { const note = f.querySelector('[name=note]')?.value; return call(f, f.dataset.api, { to: f.dataset.to, ...(note ? { note } : {}) }); }
     if (f.classList.contains('work-accept')) { const ids = [...f.querySelectorAll('[name=change]:checked')].map((x) => x.value); if (ids.length) call(f, f.dataset.api, { accept: ids.length === Number(f.dataset.total) ? true : ids }); return; }
+    if (f.classList.contains('work-measure')) { const note = f.querySelector('[name=note]').value.trim(); return call(f, f.dataset.api, { value: Number(f.querySelector('[name=value]').value), ...(note ? { note } : {}) }); }
     if (f.classList.contains('work-part')) { const part = f.querySelector('[name=part]').value.trim().toUpperCase(); return call(f, '/api/v1/items/' + encodeURIComponent(part) + '/links', { rel: 'part-of', target: f.dataset.parent }); }
     call(f, f.dataset.api, { text: f.querySelector('[name=text]').value });
   });

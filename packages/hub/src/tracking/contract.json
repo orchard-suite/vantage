@@ -221,8 +221,44 @@
     ],
     "query": [],
     "body": [
-      "text"
+      "text",
+      "from"
     ]
+  },
+  {
+    "method": "post",
+    "path": "/items/:item/measure",
+    "params": [
+      "item"
+    ],
+    "query": [],
+    "body": [
+      "value",
+      "note"
+    ]
+  },
+  {
+    "method": "get",
+    "path": "/items/:item/measure",
+    "params": [
+      "item"
+    ],
+    "query": [
+      "before",
+      "limit"
+    ],
+    "body": []
+  },
+  {
+    "method": "get",
+    "path": "/workspaces/:workspace/goals",
+    "params": [
+      "workspace"
+    ],
+    "query": [
+      "year"
+    ],
+    "body": []
   },
   {
     "method": "post",

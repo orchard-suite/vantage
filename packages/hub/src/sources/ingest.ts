@@ -11,6 +11,7 @@ import { randomId } from '../crypto.ts';
 import { documentsBindingAny, documentsBoundTo } from '../documents/repo.ts';
 import { enqueueDraw } from '../worker/jobs.ts';
 import { reworkSource } from '../tracking/worked.ts';
+import { measureFromSource } from '../tracking/measure.ts';
 import { keepDeployments, readNewDeployments } from '../tracking/deployments.ts';
 import { linkCommits } from '../tracking/commits.ts';
 import { settleChecks } from '../tracking/commit-check.ts';
@@ -114,6 +115,12 @@ export async function ingestBatch(ctx: AppContext, input: IngestInput): Promise<
   // A ticket this connector reads may be a roadmap item's proof: the item moves when the ticket opens or closes.
   const reworked = await reworkSource(ctx, source.org_id, source.id);
   if (reworked.length) log.info('ingest.items.reworked', { items: reworked });
+  // A goal whose measure reads this connector's facts takes the value it just stored (VAN-3085).
+  const measured = await measureFromSource(ctx, source).catch((err: unknown) => {
+    log.warn('ingest.goals.failed', { error: (err as Error).message });
+    return [] as string[];
+  });
+  if (measured.length) log.info('ingest.goals.measured', { items: measured });
   log.info('ingest.end', { runId, modelVersion, ...counts, warnings: warnings.length, overlayJobs: overlayJobs.length });
   return { runId, counts, warnings, modelVersion, overlayJobs };
 }

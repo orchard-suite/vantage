@@ -165,7 +165,7 @@ function eventNotices(input: NoticeInput): Notice[] {
       const told = new Set(waits.flatMap((w) => w.to));
       if (after.owner) out.push({ kind: 'assigned', to: ownerPeople(after.owner, teams).filter((u) => !told.has(u)), title: `${by} gave you ${k}: ${title}`, text: `You own ${k} now: you approve it, answer its questions, and hear when it slips.` });
       out.push(...waits);
-      if (typeof after.labels['due'] === 'string') due();
+      due();
       break;
     }
     case 'assigned':
@@ -175,7 +175,8 @@ function eventNotices(input: NoticeInput): Notice[] {
       if (data.to) out.push({ kind: 'delegated', to: data.to.userId ? [data.to.userId] : ownerPeople(after.owner, teams), title: `${by} handed ${k} to your agents: ${title}`, text: data.to.agentId ? `One of your agents may take ${k} from its queue now.` : `Any agent acting for you may take ${k} from its queue now.` });
       break;
     case 'changed':
-      if (data.labels && typeof data.labels['due'] === 'string') due();
+      // A due day comes from `due`, or a goal's quarter in its year (VAN-3085).
+      if (data.labels && ['due', 'quarter', 'year'].some((l) => data.labels![l] !== undefined && data.labels![l] !== null)) due();
       break;
     case 'noted':
       mention(data.text);

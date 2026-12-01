@@ -199,7 +199,7 @@ describe('a milestone gathers items to one date', () => {
     await put(t.ctx, p, { kind: 'RM', title: 'Late', labels: { end: '2026-03-10' } }, 'r2');
     await put(t.ctx, p, { kind: 'RM', title: 'Waits on the late one', labels: { end: '2026-02-20' } }, 'r3');
     await put(t.ctx, p, { kind: 'SW', title: 'No end' }, 'w1');
-    expect((await refused(link(t.ctx, p, 'RM-2', { rel: 'toward', target: 'RM-1' }, 'x1'))).message).toContain('RM-1 is not a milestone');
+    expect((await refused(link(t.ctx, p, 'RM-2', { rel: 'toward', target: 'RM-1' }, 'x1'))).message).toContain('RM-1 is neither a milestone nor a goal');
     for (const [i, k] of ['RM-1', 'RM-2', 'RM-3', 'SW-1'].entries()) expect((await link(t.ctx, p, k, { rel: 'toward', target: 'RMM-1' }, `l${i}`)).line).toStartWith(`${k} toward RMM-1`);
     await link(t.ctx, p, 'RM-3', { rel: 'waits-on', target: 'RM-2' }, 'w2');
     const c = await card(s, 'RMM-1');
