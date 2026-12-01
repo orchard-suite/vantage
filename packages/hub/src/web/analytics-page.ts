@@ -87,9 +87,11 @@ function shippedChart(a: AnalyticsAnswer): string {
 }
 
 function sizeChart(a: AnalyticsAnswer): string {
-  const most = Math.max(1, ...a.bySize.map((s) => s.p50 ?? 0));
-  const rows = a.bySize.map((s) => `<div class="an-hb"><span>${escapeHtml(s.size)}</span><div class="t"><i style="width:${(((s.p50 ?? 0) / most) * 100).toFixed(1)}%"></i></div><span>${escapeHtml(took(s.p50))}</span></div>`).join('');
-  return `<section class="runs-box"><h2>Median claim to shipped, by size</h2>${rows || '<p class="runs-empty">Nothing shipped this week.</p>'}</section>`;
+  // Each kind's sizes under its own name, in its own order: a size means what its kind says.
+  const most = Math.max(1, ...a.bySize.flatMap((k) => k.sizes.map((s) => s.p50 ?? 0)));
+  const bar = (s: AnalyticsAnswer['bySize'][number]['sizes'][number]): string => `<div class="an-hb" title="${escapeHtml(`${s.n} shipped`)}"><span>${escapeHtml(s.size)}</span><div class="t"><i style="width:${(((s.p50 ?? 0) / most) * 100).toFixed(1)}%"></i></div><span>${escapeHtml(took(s.p50))}</span></div>`;
+  const kinds = a.bySize.map((k) => `<h3 class="run-sec">${escapeHtml(`${k.prefix} ${k.name}`)}</h3>${k.sizes.map(bar).join('')}`).join('');
+  return `<section class="runs-box"><h2>Median claim to shipped, by size</h2>${kinds || '<p class="runs-empty">Nothing shipped this week.</p>'}</section>`;
 }
 
 function table(title: string, rows: readonly Row[], all: number, more: string | undefined, machine: boolean): string {

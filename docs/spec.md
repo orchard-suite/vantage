@@ -1483,7 +1483,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
 - **Analytics.** One set of counted facts (`work_facts`), each on its day
   in the estate's time zone with its workspace, scope, person, and agent:
   runs and the items they worked, items shipped with the time from the
-  cycle's first claim, releases that carried an item, items that came
+  cycle's first claim (read by size under each kind, in that kind's own
+  size order), releases that carried an item, items that came
   back after shipping, asks and approvals with how long they waited, and
   run cost. A day is recounted whole from the log: the hub recounts the
   days of events written since its mark, and today, before a read and

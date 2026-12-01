@@ -15,6 +15,9 @@
  *   item waited in the state it left (ref: the move).
  * - `spend`: what a run record cost (ref: the record; unit: its currency).
  *
+ * Each fact on an item keeps the item's kind, so a size is read in its
+ * own kind's order.
+ *
  * A day is recounted whole: its rows are deleted and counted again from
  * the log, so a recount always agrees with a first count. The hub
  * recounts the days of the events written since its mark, and today; the
@@ -42,7 +45,7 @@ const DAY = '(e.at at time zone $4)::date';
 /** Events of the org in the days [$2, $3), the days read in the zone $4. */
 const IN_DAYS = "e.org_id = $1 and e.at >= ($2::date::timestamp at time zone $4) and e.at < ($3::date::timestamp at time zone $4)";
 const ITEM = `from item_events e join items i on i.id = e.item_id join item_kinds k on k.id = i.kind_id`;
-const COLS = 'insert into work_facts (org_id, day, fact, workspace_id, scope, item_id, user_id, agent_id, size, ref, value, unit)';
+const COLS = 'insert into work_facts (org_id, day, fact, workspace_id, scope, item_id, user_id, agent_id, size, ref, value, unit, kind_id)';
 /** The class the item stood in before the event. */
 const PREV_CLASS = `left join lateral (select p.data ->> 'class' as class from item_events p where p.item_id = e.item_id and p.position < e.position and p.type in ('created', 'moved', 'restated', 'mirrored') and p.data ? 'class' order by p.position desc limit 1) prev on true`;
 /** The last claim before the event: whose work it was. */
@@ -53,32 +56,32 @@ const MS = (to: string, from: string): string => `greatest(0, extract(epoch from
 
 /** One insert per fact, each over the events of the days it recounts. */
 const COUNTS: Readonly<Record<Fact, string>> = {
-  run: `${COLS} select distinct $1, ${DAY}, 'run', i.workspace_id, ${SCOPE}, null::text, r.user_id, r.agent_id, null::text, r.id, null::double precision, null::text
+  run: `${COLS} select distinct $1, ${DAY}, 'run', i.workspace_id, ${SCOPE}, null::text, r.user_id, r.agent_id, null::text, r.id, null::double precision, null::text, null::text
     ${ITEM} join runs r on r.org_id = e.org_id and r.id = e.run
     where ${IN_DAYS} and e.run is not null and e.actor_id is not distinct from r.user_id and ${WORK}`,
-  worked: `${COLS} select distinct $1, ${DAY}, 'worked', i.workspace_id, ${SCOPE}, i.id, r.user_id, r.agent_id, i.labels ->> 'size', i.id, null::double precision, null::text
+  worked: `${COLS} select distinct $1, ${DAY}, 'worked', i.workspace_id, ${SCOPE}, i.id, r.user_id, r.agent_id, i.labels ->> 'size', i.id, null::double precision, null::text, i.kind_id
     ${ITEM} join runs r on r.org_id = e.org_id and r.id = e.run
     where ${IN_DAYS} and e.run is not null and e.type <> 'created' and e.actor_id is not distinct from r.user_id and ${WORK}`,
   shipped: `${COLS} select $1, ${DAY}, 'shipped', i.workspace_id, ${SCOPE}, i.id, coalesce(c.actor_id, case when e.actor_kind = 'person' then e.actor_id end), c.agent_id, i.labels ->> 'size', e.id,
-      case when c.at is null then null else ${MS("coalesce(least((e.data ->> 'proven')::timestamptz, e.at), e.at)", 'c.at')} end, 'ms'
+      case when c.at is null then null else ${MS("coalesce(least((e.data ->> 'proven')::timestamptz, e.at), e.at)", 'c.at')} end, 'ms', i.kind_id
     ${ITEM} ${PREV_CLASS}
     left join lateral (select max(d.position) as pos from item_events d where d.item_id = e.item_id and d.position < e.position and d.type in ('created', 'moved', 'restated', 'mirrored') and d.data ->> 'class' = 'done') ld on true
     left join lateral (select c.at, c.actor_id, coalesce(c.data ->> 'agentId', c.agent_id) as agent_id from item_events c where c.item_id = e.item_id and c.type = 'claimed' and c.position < e.position and c.position > coalesce(ld.pos, 0) order by c.position limit 1) c on true
     where ${IN_DAYS} and e.type = 'moved' and e.data ->> 'class' = 'done' and coalesce(prev.class, '') <> 'done' and ${WORK}`,
-  release: `${COLS} select $1, ${DAY}, 'release', i.workspace_id, ${SCOPE}, i.id, lc.actor_id, lc.agent_id, i.labels ->> 'size', regexp_replace(e.data ->> 'target', '^release:([^@]+)@(.+)@[^@]+@[0-9a-f]+$', '\\1@\\2'), null::double precision, null::text
+  release: `${COLS} select $1, ${DAY}, 'release', i.workspace_id, ${SCOPE}, i.id, lc.actor_id, lc.agent_id, i.labels ->> 'size', regexp_replace(e.data ->> 'target', '^release:([^@]+)@(.+)@[^@]+@[0-9a-f]+$', '\\1@\\2'), null::double precision, null::text, i.kind_id
     ${ITEM} ${LAST_CLAIM}
     where ${IN_DAYS} and e.type = 'linked' and e.data ->> 'rel' = 'proof' and e.data ->> 'target' like 'release:%' and ${WORK}`,
-  'came-back': `${COLS} select $1, ${DAY}, 'came-back', i.workspace_id, ${SCOPE}, i.id, lc.actor_id, lc.agent_id, i.labels ->> 'size', e.id, null::double precision, null::text
+  'came-back': `${COLS} select $1, ${DAY}, 'came-back', i.workspace_id, ${SCOPE}, i.id, lc.actor_id, lc.agent_id, i.labels ->> 'size', e.id, null::double precision, null::text, i.kind_id
     ${ITEM} ${PREV_CLASS} ${LAST_CLAIM}
     where ${IN_DAYS} and e.type = 'moved' and e.data ->> 'class' <> 'done' and prev.class = 'done' and ${WORK}`,
-  ask: `${COLS} select $1, ${DAY}, 'ask', i.workspace_id, ${SCOPE}, i.id, pm.actor_id, pm.agent_id, i.labels ->> 'size', e.id, ${MS('e.at', 'pm.at')}, 'ms'
+  ask: `${COLS} select $1, ${DAY}, 'ask', i.workspace_id, ${SCOPE}, i.id, pm.actor_id, pm.agent_id, i.labels ->> 'size', e.id, ${MS('e.at', 'pm.at')}, 'ms', i.kind_id
     ${ITEM} ${PREV_MOVE}
     where ${IN_DAYS} and e.type = 'moved' and (pm.data ->> 'question')::boolean is true`,
-  approval: `${COLS} select $1, ${DAY}, 'approval', i.workspace_id, ${SCOPE}, i.id, pm.actor_id, pm.agent_id, i.labels ->> 'size', e.id, ${MS('e.at', 'pm.at')}, 'ms'
+  approval: `${COLS} select $1, ${DAY}, 'approval', i.workspace_id, ${SCOPE}, i.id, pm.actor_id, pm.agent_id, i.labels ->> 'size', e.id, ${MS('e.at', 'pm.at')}, 'ms', i.kind_id
     ${ITEM} ${PREV_MOVE}
     where ${IN_DAYS} and e.type = 'moved' and pm.data ->> 'to' = e.data ->> 'from'
       and exists (select 1 from jsonb_array_elements(coalesce(k.definition -> 'moves', '[]'::jsonb)) m where m ->> 'from' = e.data ->> 'from' and m ->> 'to' = e.data ->> 'to' and (m ->> 'approval')::boolean is true)`,
-  spend: `${COLS} select $1, ${DAY}, 'spend', i.workspace_id, ${SCOPE}, i.id, e.actor_id, e.agent_id, i.labels ->> 'size', e.id, (e.data -> 'run' -> 'cost' ->> 'amount')::double precision, e.data -> 'run' -> 'cost' ->> 'currency'
+  spend: `${COLS} select $1, ${DAY}, 'spend', i.workspace_id, ${SCOPE}, i.id, e.actor_id, e.agent_id, i.labels ->> 'size', e.id, (e.data -> 'run' -> 'cost' ->> 'amount')::double precision, e.data -> 'run' -> 'cost' ->> 'currency', i.kind_id
     ${ITEM}
     where ${IN_DAYS} and e.type = 'ran' and e.data -> 'run' ? 'cost'`,
 };

@@ -29,12 +29,12 @@ function totalsText(t: Counts, b: Counts): string[] {
     `- runs: ${t.runs} (${change(t.runs, b.runs)} the week before); items worked: ${t.worked}`,
     `- items shipped: ${t.shipped} (${change(t.shipped, b.shipped)} the week before); claim to shipped: median ${took(t.ship50)}, 85% within ${took(t.ship85)}`,
     `- releases: ${t.releases}; items that came back after shipping: ${t.cameBack}`,
-    `- asks answered: ${t.asks}; approvals decided: ${t.approvals}; median wait ${took(t.wait50)}, ${took(t.waited)} in all`,
+    `- asks answered: ${t.asks}; approvals decided: ${t.approvals}; ${t.asks + t.approvals ? `median wait ${took(t.wait50)}, ${took(t.waited)} in all` : 'no waits'}`,
   ];
 }
 
 function rowText(r: Row): string {
-  return `- ${r.name}${r.machine ? ` on ${r.machine}` : ''}: ${plural(r.runs, 'run')}, ${r.shipped} shipped${r.ship50 !== null ? ` (median ${took(r.ship50)})` : ''}, ${r.cameBack} came back, ${r.asks + r.approvals} waits (${took(r.waited)} in all)`;
+  return `- ${r.name}${r.machine ? ` on ${r.machine}` : ''}: ${plural(r.runs, 'run')}, ${r.shipped} shipped${r.ship50 !== null ? ` (median ${took(r.ship50)})` : ''}, ${r.cameBack} came back, ${r.asks + r.approvals ? `${plural(r.asks + r.approvals, 'wait')} (${took(r.waited)} in all)` : 'no waits'}`;
 }
 
 const TITLES: Readonly<Record<Breakdown, string>> = { agents: 'By agent', people: 'By person', scopes: 'By scope', workspaces: 'By workspace' };
@@ -68,9 +68,9 @@ export function analyticsText(a: AnalyticsAnswer): string {
     '',
     ...a.byDay.map((d) => `- ${dayText(d.day)}: ${plural(d.runs, 'run')}, ${d.shipped} shipped, ${plural(d.releases, 'release')}, ${d.cameBack} came back`),
     '',
-    '## Claim to shipped, by size',
+    '## Claim to shipped, by size, under each kind',
     '',
-    ...(a.bySize.length ? a.bySize.map((s) => `- ${s.size}: ${plural(s.n, 'item')}, median ${took(s.p50)}, 85% within ${took(s.p85)}`) : ['Nothing shipped.']),
+    ...(a.bySize.length ? a.bySize.flatMap((k) => [`- ${k.prefix} ${k.name}`, ...k.sizes.map((s) => `  - ${s.size}: ${plural(s.n, 'item')}, median ${took(s.p50)}, 85% within ${took(s.p85)}`)]) : ['Nothing shipped.']),
     '',
     ...(['agents', 'people', 'scopes', 'workspaces'] as const).flatMap((b) => [...breakdownText(a, b, address), '']),
     `The same facts as tables for Orrery datasets: ${TABLES.map((t) => t.id).join(', ')}; GET /api/v1/analytics/tables (guide#analytics).`,

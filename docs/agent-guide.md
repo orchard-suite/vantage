@@ -2490,7 +2490,10 @@ same rows, so a chart and an insight never disagree.
 
 - `vantage_read analytics/<zoom>` answers the week under way: totals
   against the week before, each day, claim to shipped by size (median
-  and 85%), and the first rows by agent, person, scope, and workspace.
+  and 85%) under each kind, its sizes in the order the kind's own size
+  label lists them (a size means what its kind says, so two kinds'
+  sizes never share a list), and the first rows by agent, person, scope,
+  and workspace.
   `<zoom>` is a workspace slug, a scope id (a program, with every scope
   under it), `~` for every workspace you belong to, or `estate` for every
   workspace, which is for org admins and org readers.
