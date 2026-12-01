@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.75.0](https://github.com/orchard-suite/vantage/compare/v4.74.0...v4.75.0) (2026-12-01)
+
+### Features
+
+* **vantage:** link runs and analytics in the sidebar ([441f30d](https://github.com/orchard-suite/vantage/commit/441f30df941d22fe1f29065977b8a3d43fbc7fb5))
+
 ## [4.74.0](https://github.com/orchard-suite/vantage/compare/v4.73.1...v4.74.0) (2026-12-01)
 
 ### Features
