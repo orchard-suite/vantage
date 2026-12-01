@@ -37,6 +37,8 @@ import { relatedOf, type Related } from './related.ts';
 import { mirrorFields, mirroredSource, type ItemSource, type MirrorFields } from './mirrored.ts';
 import type { Grade } from './grade.ts';
 import { hasFact } from './facts.ts';
+import { lineupPlaces, lineupSql } from '../steering/load.ts';
+import { lineupOf } from '../steering/rules.ts';
 import { claimText, RENEWALS_SQL, UNRENEWED_SQL, type Renewals } from './renewals.ts';
 
 export interface Card {
@@ -354,6 +356,12 @@ async function orderOf(ctx: AppContext, p: Principal, q: FindQuery, params: unkn
       const fc = await forecastOf(ctx.db, p.orgId);
       params.push(Object.entries(fc.items).sort((a, b) => a[1].p85.localeCompare(b[1].p85) || a[1].p50.localeCompare(b[1].p50)).map(([id]) => id));
       return `${turn(`array_position($${params.length}::text[], i.id)`, 'asc')}, i.key`;
+    }
+    case 'lineup': {
+      // A scope's lineup (VAN-3086), spread down the parts of each lined-up item; the rest after it, newest first.
+      if (!q.scope) throw badRequest('sort: lineup orders by one scope\'s lineup; name the scope with scope: <id> (guide#steering-a-department)');
+      const places = await lineupPlaces(ctx.db, await lineupOf(ctx.db, p.orgId, q.scope));
+      return `${lineupSql(places, params, !!q.sort?.desc)}, i.updated_at desc, i.key`;
     }
     case 'rank': {
       if (q.kinds?.length !== 1) return 'i.updated_at desc, i.key';

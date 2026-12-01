@@ -18,7 +18,12 @@ work has its roadmap from its first item: its Work tab opens on All work,
 every kind it defines, the items at the top drawn with their parts, the
 levels joined by `part-of`. It is the query `workspace: <slug> parent:
 none`, so `GET /roadmap?query=workspace:shop parent:none` reads it, and
-any other query (`saved: <slug>` too) reads as a roadmap the same way. A
+any other query (`saved: <slug>` too) reads as a roadmap the same way.
+A department's workspace (one whose owner scope has scopes under it)
+opens on its whole scope instead, `scope: <dept> parent: none`: the
+department's goals with every program's roadmap under them. Its Lineup
+look is `scope: <dept> state: open sort: lineup`, where a drag places an
+item in the department's lineup (guide#steering-a-department). A
 kind's definition is setup: its prefix, lifecycle, labels, and delivery
 path are listed under the workspace's Settings and edited in its flow,
 never shown as a roadmap among the documents. Every other roadmap is a

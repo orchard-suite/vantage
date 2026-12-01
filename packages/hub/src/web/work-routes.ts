@@ -77,9 +77,10 @@ import { COMMENT_SCRIPT } from './record-page.ts';
 
 export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonly KindRow[], q: Record<string, string>, workspace: string): Promise<WorkTabModel> {
   const none: WorkTabModel = { kinds, counts: {}, rows: [], total: 0, factCounts: {}, look: 'list', roadmapLook: 'lanes', author: false, filters: {}, saved: [] };
-  if (!kinds.length) return none;
-  // With no kind picked the tab opens on the workspace's own roadmap: every kind, the top items with their parts (VAN-3068).
-  if (!q['kind']) return allModel(ctx, p, kinds, q, workspace, none);
+  const dept = await departmentOf(ctx, p.orgId, workspace);
+  if (!kinds.length && !dept) return none;
+  // With no kind picked the tab opens on the workspace's own roadmap: every kind, the top items with their parts (VAN-3068); a department's, on its whole scope (VAN-3086).
+  if (!q['kind']) return allModel(ctx, p, kinds, q, workspace, none, dept);
   const current = kinds.find((k) => k.prefix === q['kind']) ?? kinds[0]!;
   const state = current.definition.states.some((s) => s.id === q['state']) ? q['state'] : undefined;
   // A kind that reads due dates can be narrowed to the items overdue or due soon, with a count of each.
@@ -123,9 +124,12 @@ export async function kindSetup(ctx: AppContext, p: Principal, workspace: string
 }
 
 /** The tab across every kind: the workspace's roadmap, or the same items as a list, narrowed by the bar's query. */
-async function allModel(ctx: AppContext, p: Principal, kinds: readonly KindRow[], q: Record<string, string>, workspace: string, none: WorkTabModel): Promise<WorkTabModel> {
+async function allModel(ctx: AppContext, p: Principal, kinds: readonly KindRow[], q: Record<string, string>, workspace: string, none: WorkTabModel, dept: string | undefined): Promise<WorkTabModel> {
   const filters = filtersOf(q);
-  const query = `workspace: ${workspace} parent: none${filters.query ? ` ${filters.query}` : ''}`;
+  // A department's lineup is every open item under its scope in the order it steers them; its drag writes the lineup.
+  const lineup = dept !== undefined && q['look'] === 'lineup';
+  const base = lineup ? `scope: ${dept} state: open sort: lineup` : dept ? `scope: ${dept} parent: none` : `workspace: ${workspace} parent: none`;
+  const query = `${base}${filters.query ? ` ${filters.query}` : ''}`;
   const look: WorkLook = q['look'] === 'list' ? 'list' : 'roadmap';
   const asked = q['look'] ?? '';
   const named: RoadmapLook | undefined = (ROADMAP_LOOKS as readonly string[]).includes(asked) ? (asked as RoadmapLook) : undefined;
@@ -135,7 +139,13 @@ async function allModel(ctx: AppContext, p: Principal, kinds: readonly KindRow[]
     return { rows: [], total: 0 };
   });
   const author = (await accessibleWorkspaces(ctx.db, p)).some((w) => w.slug === workspace && w.role === 'author');
-  return { ...none, all: { query }, rows: page.rows, total: page.total, look, roadmapLook: named ?? 'lanes', author, filters, saved: (await listSaved(ctx, p, 20)).queries, ...(error ? { error } : {}) };
+  return { ...none, all: { query, base, ...(dept ? { dept } : {}), ...(lineup ? { lineup: true as const } : {}) }, rows: page.rows, total: page.total, look, roadmapLook: named ?? 'lanes', author, filters, saved: (await listSaved(ctx, p, 20)).queries, ...(error ? { error } : {}) };
+}
+
+/** The scope a department's workspace opens on: its owner scope, when scopes sit under it (VAN-3086). */
+async function departmentOf(ctx: AppContext, orgId: string, workspace: string): Promise<string | undefined> {
+  const r = await ctx.dbRead.query<{ scope: string }>('select w.scope from workspaces w where w.org_id = $1 and w.slug = $2 and w.scope is not null and exists (select 1 from scopes s where s.org_id = $1 and s.parent = w.scope)', [orgId, workspace]);
+  return r[0]?.scope;
 }
 
 /** The live stream of the document that defines the kind, told of the kind's items: an open roadmap reads again when they move. */

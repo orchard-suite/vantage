@@ -40,7 +40,10 @@ a clock (`guide#events-on-the-broker`).
 3. **Read the card or a part only when a job needs it:** `vantage_outline
    program/<scope>` for health and counts, then a part
    (`program/<scope>#risks`) only when the card says it holds more. At a
-   department, climb down the worst of `#programs`.
+   department, climb down the worst of `#programs`. A steering
+   department's rows say each program's load against its cap, its last
+   touch, its share against its target, and `quiet`
+   (`guide#steering-a-department`).
 4. **Do the jobs below** that the change calls for, in that order. A
    state, a link, a note, an ask, and a delegate are actions:
    `vantage_tool` with tool `vantage_item`, several in one call. A label,
@@ -104,7 +107,12 @@ a clock (`guide#events-on-the-broker`).
   them to publish.
 - **Feed the queue** (act `delegate`). Hand ready items to agents: open,
   in `now`, nothing open they wait on, an owner, and a clear outcome. An
-  item with no clear outcome gets a question, not a delegate.
+  item with no clear outcome gets a question, not a delegate. At a
+  steering department, a quiet program or one far under its share needs
+  ready, delegated work more than a busy one does. The lineup and the
+  limits are the steward's: propose a change to them on an item (an
+  `ask` naming the move in `steering`), never write `steering` under
+  your delegation.
 - **Ask only what the data cannot answer**, on the item it is about
   (`ask`), one question per decision. Never ask leave to propose: the
   proposal is the question, and its owner answers it by accepting or

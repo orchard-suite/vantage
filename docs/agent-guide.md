@@ -2510,7 +2510,10 @@ does not match. A comma names any of several: `state: doing,review`,
 The answer is shaped by four more: `sort:` (`rank`, the kind's order and
 the default for one kind; `updated`, newest first and the default across
 kinds; `created`; `age`, longest in its state first; `key`; `forecast`,
-soonest first; `-` before one turns it round), `columns:` (any of
+soonest first; `lineup`, the order of the lineup of the scope `scope:`
+names, each lined-up item before its parts and the rest after, newest
+first (guide#steering-a-department); `-` before one turns it round),
+`columns:` (any of
 `parent`, `parts`, `waits-on`, `toward`, `decision`, `relates`, `proof`,
 `owner`, `scope`, `asker`, `created`, `moved`, `forecast`), `limit:` (at
 most 100, 40 by default), and `page:`.
@@ -2567,6 +2570,15 @@ a command sent twice makes each change once.
   delegated is never offered; you take work a person kept only when they
   ask you to. An item that waits on a ticket in another tracker is not
   offered until that ticket is closed.
+- Where a scope above the items steers (guide#steering-a-department),
+  the queue offers them in its order, not oldest first: a program below
+  its floor first, then the lineup, then each program in turn, the one
+  served longest ago first. New work in a program at its cap is not
+  offered; the answer counts it (`3 more wait: their program is at its
+  cap`). Take the first card: the order already spreads agents across
+  programs, and each card counts as taken, so the list reads the way
+  claims in a row would go. Over HTTP the answer carries `steered` and
+  `held`.
 - What to read first is addresses with their sizes, never text: the item,
   its state's page, then a climb to the item's parent and each roadmap
   item above it (up to four), every decision the item and that chain link
@@ -3018,7 +3030,12 @@ work has its roadmap from its first item: its Work tab opens on All work,
 every kind it defines, the items at the top drawn with their parts, the
 levels joined by `part-of`. It is the query `workspace: <slug> parent:
 none`, so `GET /roadmap?query=workspace:shop parent:none` reads it, and
-any other query (`saved: <slug>` too) reads as a roadmap the same way. A
+any other query (`saved: <slug>` too) reads as a roadmap the same way.
+A department's workspace (one whose owner scope has scopes under it)
+opens on its whole scope instead, `scope: <dept> parent: none`: the
+department's goals with every program's roadmap under them. Its Lineup
+look is `scope: <dept> state: open sort: lineup`, where a drag places an
+item in the department's lineup (guide#steering-a-department). A
 kind's definition is setup: its prefix, lifecycle, labels, and delivery
 path are listed under the workspace's Settings and edited in its flow,
 never shown as a roadmap among the documents. Every other roadmap is a
@@ -3424,6 +3441,16 @@ A program is a scope in the tree. Start from one read, at
   work overdue, a departure with no exception, or a risk exposed 15 or
   more), then watch (anything else that waits), then on track, the
   heaviest first within each. Climb down with `program/<child>`.
+- **A steering scope's programs.** When the scope steers
+  (guide#steering-a-department), each `#programs` row also says its
+  items in progress against its cap, the day it was last touched, and
+  its share of this month's claims against its target:
+  `p2 Billing: watch; 2 in progress of 2, floor 1; touched 2026-11-30;
+  34% of this month's claims against 30%`. A program untouched for the
+  scope's `quiet_days` says `quiet: untouched 9 days`, and the part's
+  head counts the quiet ones. Act on a quiet program or one far off its
+  share by moving its work up the lineup, or by asking the steward to
+  change its limits.
 - **What changed.** The card's first line counts what changed since you
   last read the program. `vantage_read program/<scope>#since` answers
   those changes by item, with the status editions published since, and
@@ -3436,6 +3463,58 @@ A program is a scope in the tree. Start from one read, at
   (guide#delegations-and-proposals). The skill `vantage-program` walks
   through a run.
 - People read the same card at `/program/<scope>` on the hub.
+
+### Steering a department
+
+A department that runs many programs with few people steers work across
+all of them at once, so agents spread across programs instead of
+draining one (VAN-3086). It has three controls that change apart: goals
+say why (a top roadmap kind whose parts are the programs' roadmap
+kinds), limits say how much, and a lineup says what is next. Limits and
+the lineup are text at `steering`:
+
+```yaml
+scopes:
+  delivery:            # the steering scope, by its id
+    cap: 2             # every program under it: at most 2 items in progress at once
+    floor: 1           # and at least 1 moving while it has ready work
+    quiet_days: 7      # a program untouched this long is flagged
+    programs:          # a program (a scope directly under it), over the defaults
+      billing: { cap: 3, share: 30 }   # share: its target, in percent of this month's claims
+      ledger: { share: 10 }
+    lineup: [PLAN-4, LED-2, PLAN-7]    # open items under it, any kind, in the order work is taken
+```
+
+- A program is a scope directly under the steering scope; an item belongs
+  to the program whose tree holds its scope (its own, else its
+  workspace's). In progress counts work items (not roadmap items,
+  milestones, risks, requests, proposals, or insights) in an in-progress
+  state or under a live claim. Served is a program's newest claim; share
+  is its part of the scope's claims this month, in the estate's time zone.
+- An item under a lined-up item takes its place, so lining up a feature
+  lines up its parts. Each reader sees only the open items they may see
+  in a lineup; a write keeps the ones it could not see where they stood,
+  and an item that finishes leaves it.
+- The queue walks it (guide#agents-on-items): floors, the lineup, then
+  the rest by rotation, skipping new work in a program at its cap. An item
+  already in progress is never held back. A cap holds at every steering
+  scope above an item; the nearest one sets the order. Items under no
+  steering scope rotate as one group of their own, and with no steering
+  anywhere the queue is oldest first, as before.
+- Who changes a scope's steering: its steward, a steward of a scope above
+  it, or an admin. An agent in a session writes what its person may; an
+  agent under a standing delegation changes none of it. `vantage_patch`
+  changes one part (`op: set, path: scopes.delivery.lineup, value:
+  [...]`); each save keeps an audit entry.
+- Read the lineup as rows with `vantage_outline "?scope: delivery state:
+  open sort: lineup"`. People drag it on the department's Work tab, in
+  its Lineup look. Over HTTP: `GET` and `PUT /steering` (`{"text":
+  "..."}`), and `POST /steering/<scope>/lineup` with `{"item": "SW-12",
+  "place": "first" | "last" | "out" | {"before": "PLAN-3"} | {"after":
+  "PLAN-3"}}`. A place beside an item not yet lined up lines that item up
+  too, at the end.
+- The department's card says how each program stands against it
+  (guide#running-a-program).
 
 ### Events on the broker
 

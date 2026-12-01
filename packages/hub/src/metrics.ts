@@ -37,6 +37,7 @@ export interface HubMetrics {
   /** One per ruling on a proposed record, by `outcome` (accepted, declined). */
   readonly decisionRulings: Counter;
   readonly policyChanges: Counter;
+  readonly steeringChanges: Counter;
   readonly governanceFindings: Counter;
   /** One per voice walkthrough saved, refused, or deleted, by `outcome`. */
   readonly recordings: Counter;
@@ -79,6 +80,7 @@ export function createHubMetrics(meter: Meter = hubMeter()): HubMetrics {
     presence: meter.createCounter('vantage.presence.events', { description: 'Readers joining, leaving, and following each other in a document, by event and reader kind.' }),
     decisionRulings: meter.createCounter('vantage.decision.rulings', { description: 'Rulings on proposed records, by outcome and by who acted (person, deputy, agent, admin).' }),
     policyChanges: meter.createCounter('vantage.policy.changes', { description: 'Ruling policy layers and deputies changed (VAN-2016).' }),
+    steeringChanges: meter.createCounter('vantage.steering.changes', { description: 'Scopes whose steering changed: caps, floors, shares, or lineup (VAN-3086).' }),
     governanceFindings: meter.createCounter('vantage.governance.findings', { description: 'Governance findings the hub worked out, by kind (VAN-2017).' }),
     recordings: meter.createCounter('vantage.recordings', { description: 'Voice walkthroughs saved, refused, or deleted, by outcome.' }),
     recordingBytes: meter.createCounter('vantage.recording.bytes', { unit: 'By', description: 'Audio bytes voice walkthroughs stored in and released from the blob store, by action.' }),

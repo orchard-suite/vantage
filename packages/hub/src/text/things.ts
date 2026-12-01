@@ -24,6 +24,7 @@ import { documentLink, pageLink, recordLink } from './links.ts';
 import { scopesState, scopesText, scopesVersion } from '../scopes/text.ts';
 import { settingsThing, standardThing } from '../standards/text.ts';
 import { policiesThing } from '../decisions/policy-text.ts';
+import { steeringThing } from '../steering/text.ts';
 import { governanceThing } from '../governance/text.ts';
 import { favoritesThing } from '../favorites/text.ts';
 import { conflictsThing, conflictThing } from '../standards/conflicts.ts';
@@ -109,6 +110,8 @@ export async function readThing(ctx: AppContext, p: Principal, given: Address): 
       return { ...(await settingsThing(ctx, p)), kind: 'yaml' };
     case 'policies':
       return { ...(await policiesThing(ctx, p)), kind: 'yaml' };
+    case 'steering':
+      return { ...(await steeringThing(ctx, p)), kind: 'yaml' };
     case 'governance':
       return { ...(await governanceThing(ctx, p)), kind: 'markdown' };
     case 'favorites':

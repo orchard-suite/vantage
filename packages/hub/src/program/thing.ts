@@ -16,6 +16,7 @@ import { programFacts } from './facts.ts';
 import { healthOf, worstFirst, type ProgramRow } from './rollup.ts';
 import { programCard, programPart, PROGRAM_PARTS, type ProgramPart, type ProgramView } from './card.ts';
 import { readSince, sinceLine } from './since.ts';
+import { programSteering } from '../steering/card.ts';
 import { keysIn } from '@vantage/model';
 import { linkKeys, linksFor } from '../text/links.ts';
 
@@ -32,13 +33,14 @@ export async function programView(ctx: AppContext, p: Principal, id: string, now
   const scope = state.scopes.find((s) => s.id === id);
   if (!scope) throw new HttpError(404, `no scope ${id}; vantage_outline scopes lists them, and a program is read at program/<scope>`);
   const under = state.scopes.filter((s) => s.parent === id).slice(0, PROGRAMS_MAX);
-  const [facts, since, up, rows] = await Promise.all([
+  const [facts, since, up, rows, steer] = await Promise.all([
     programFacts(ctx, p, id, now),
     sinceLine(ctx, p, id),
     lineage(ctx.db, p.orgId, id),
     Promise.all(under.map(async (s): Promise<ProgramRow> => ({ scope: s.id, name: s.name, health: healthOf(await programFacts(ctx, p, s.id, now)) }))),
+    programSteering(ctx, p, id, under.map((s) => s.id), now),
   ]);
-  return { scope: { id: scope.id, name: scope.name, kind: scope.kind, steward: scope.steward ?? null }, profile: resolveProfile(up, [...new Set([...state.setting.profile, ...up.flatMap((s) => Object.keys(s.profile))])]), facts, health: healthOf(facts), programs: worstFirst(rows), since, link: programLink(ctx, id) };
+  return { scope: { id: scope.id, name: scope.name, kind: scope.kind, steward: scope.steward ?? null }, profile: resolveProfile(up, [...new Set([...state.setting.profile, ...up.flatMap((s) => Object.keys(s.profile))])]), facts, health: healthOf(facts), programs: worstFirst(rows.map((r) => (steer?.has(r.scope) ? { ...r, steer: steer.get(r.scope)! } : r))), ...(steer ? { steered: true } : {}), since, link: programLink(ctx, id) };
 }
 
 /** The card as a thing's text, with a version a held read compares. */

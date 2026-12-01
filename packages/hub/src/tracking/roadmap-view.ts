@@ -27,6 +27,9 @@ import { horizonOf, orderSql } from './rank.ts';
 import type { LabelValue } from './state.ts';
 import type { Grade } from './grade.ts';
 import { factWhere } from './facts.ts';
+import { lineupPlaces, lineupSql } from '../steering/load.ts';
+import { lineupOf } from '../steering/rules.ts';
+import { maySteer } from '../steering/text.ts';
 
 /** The most items one roadmap draws; a kind past it is read as a list. */
 export const ROADMAP_MAX = 400;
@@ -121,7 +124,10 @@ async function drawn(ctx: AppContext, p: Principal, reach: ReachOf, kinds: reado
   const horizons = lists.length && lists.every((h) => h) ? [...new Set(lists.flatMap((h) => [...h!]))] : undefined;
   const { where, params } = await itemWhere(ctx, p, find, reach);
   if (horizons) params.push(horizons);
-  const order = orderSql(horizons ? params.length : undefined);
+  // A roadmap sorted by a scope's lineup (VAN-3086) draws each lane in the lineup's order; its drag writes the lineup.
+  const lineup = find.sort?.by === 'lineup' && find.scope ? find.scope : undefined;
+  const ahead = lineup ? `${lineupSql(await lineupPlaces(ctx.db, await lineupOf(ctx.db, p.orgId, lineup)), params)}, ` : '';
+  const order = `${ahead}${orderSql(horizons ? params.length - (lineup ? 3 : 0) : undefined)}`;
   const rows = await ctx.dbRead.query<ItemRow>(
     `select i.id, i.kind_id, i.key, i.title, i.state, i.class, i.labels, i.state_since, i.began, i.attested::text as attested, i.grade, ${factWhere('unproven')} as awaits,
             (select w.slug from workspaces w where w.id = i.workspace_id) as workspace,
@@ -185,7 +191,8 @@ async function drawn(ctx: AppContext, p: Principal, reach: ReachOf, kinds: reado
   const milestone = await milestoneOf(ctx, reach, p.orgId, kinds.map((k) => k.id), keyOf, toward);
   return {
     kind: title,
-    author: kinds.length > 0 && kinds.every((k) => reach.roles.get(k.workspace_id) === 'author'),
+    author: lineup ? await maySteer(ctx, p, lineup) : kinds.length > 0 && kinds.every((k) => reach.roles.get(k.workspace_id) === 'author'),
+    ...(lineup ? { lineup } : {}),
     byHorizon: horizons !== undefined,
     lanes: horizons ? horizons.map((h) => ({ id: h, text: capital(h) })) : CLASS_LANES,
     items,

@@ -15,6 +15,21 @@ import { coveredSql } from './standing.ts';
 import { reachOf, withinWhere } from './access.ts';
 import { clockOf, dayOf } from '../day.ts';
 import { inService } from '../in-service.ts';
+import { steered } from '../steering/queue.ts';
+import { anySteering } from '../steering/rules.ts';
+
+/** The most rows the queue orders under steering before it cuts to the limit. */
+const CANDIDATES = 1000;
+
+/** What the queue answers: the cards, how many the caller may take now, and under steering how many a cap holds back. */
+export interface QueueAnswer {
+  readonly cards: QueueCard[];
+  readonly total: number;
+  /** The order is the steering's (VAN-3086), not oldest first. */
+  readonly steered?: true;
+  /** New work held back because its program is at its cap. */
+  readonly held?: number;
+}
 
 /** One item an agent may take, with what to read first. */
 export interface QueueCard {
@@ -35,11 +50,13 @@ export interface QueueCard {
  * of an owner the caller is or belongs to, or to the caller's own agent
  * (VAN-3024), waiting on a role the caller holds, or in a scope or a kind
  * a standing delegation in force gives the agent (VAN-2010). An item
- * nobody delegated is never offered. Oldest first, so nothing starves. An
- * automation token is offered only what lies in the workspaces its scope
- * covers (VAN-2014).
+ * nobody delegated is never offered. Oldest first, so nothing starves,
+ * unless a scope above the items steers (VAN-3086): then floors, its
+ * lineup, and a rotation across its programs set the order, and a program
+ * at its cap holds back new work. An automation token is offered only
+ * what lies in the workspaces its scope covers (VAN-2014).
  */
-export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: readonly string[]; limit?: number } = {}): Promise<{ cards: QueueCard[]; total: number }> {
+export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: readonly string[]; limit?: number } = {}): Promise<QueueAnswer> {
   const params: unknown[] = [p.orgId, p.agent?.id ?? '', p.userId, [...p.teamIds], runOf(p), dayOf()];
   let kinds = '';
   if (opts.kinds?.length) {
@@ -58,11 +75,15 @@ export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: reado
         or ($2 <> '' and ${coveredSql(1, 2, 6)}))`;
   const total = Number((await ctx.db.query<{ n: number }>(`select count(*)::int as n from items i join item_kinds k on k.id = i.kind_id where ${where}`, params))[0]?.n ?? 0);
   const limit = Math.min(Math.max(1, opts.limit ?? 5), 20);
-  const rows = await ctx.db.query<{ id: string; key: string; title: string; state: string; prefix: string; files: number; definition: KindDef; document_id: string; parent_id: string | null; workspace_id: string; scope: string | null; resume_until: Date | null }>(
-    `select i.id, i.key, i.title, i.state, k.prefix, i.files, k.definition, k.document_id, i.parent_id, i.workspace_id, i.scope, case when i.resume_agent = $2 and i.resume_until > now() then i.resume_until end as resume_until
-       from items i join item_kinds k on k.id = i.kind_id where ${where} order by (i.resume_agent = $2 and i.resume_until > now()) desc nulls last, i.updated_at asc, i.key limit ${limit}`,
+  const steers = await anySteering(ctx.db, p.orgId);
+  const found = await ctx.db.query<{ id: string; key: string; title: string; state: string; class: string; prefix: string; files: number; definition: KindDef; document_id: string; parent_id: string | null; workspace_id: string; scope: string | null; serves: string | null; resume_until: Date | null }>(
+    `select i.id, i.key, i.title, i.state, i.class, k.prefix, i.files, k.definition, k.document_id, i.parent_id, i.workspace_id, i.scope, coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id)) as serves, case when i.resume_agent = $2 and i.resume_until > now() then i.resume_until end as resume_until
+       from items i join item_kinds k on k.id = i.kind_id where ${where} order by (i.resume_agent = $2 and i.resume_until > now()) desc nulls last, i.updated_at asc, i.key limit ${steers ? CANDIDATES : limit}`,
     params,
   );
+  // Under steering the order is worked out over every row the agent may take, then cut to the limit.
+  const steer = steers ? await steered(ctx.db, p.orgId, found.map((r) => ({ ...r, scope: r.serves, resume: r.resume_until !== null, row: r })), limit) : undefined;
+  const rows = steer ? steer.picked.map((x) => x.row) : found;
   const cards: QueueCard[] = [];
   const reach = rows.length ? await climbReach(ctx, p) : undefined;
   for (const r of rows) {
@@ -78,13 +99,15 @@ export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: reado
     const last = await maybe<{ data: { run: { handoff?: string } } }>(ctx.db, "select data from item_events where item_id = $1 and type = 'ran' order by position desc limit 1", [r.id]);
     cards.push({ key: r.key, title: r.title, state: r.state, kind: r.prefix, read, ...(last?.data.run.handoff ? { handoff: last.data.run.handoff } : {}), ...(r.resume_until ? { resume: clockOf(r.resume_until) } : {}) });
   }
-  return { cards, total };
+  return { cards, total: total - (steer?.held ?? 0), ...(steer ? { steered: true, held: steer.held } : {}) };
 }
 
 /** A queue answer as an agent reads it: one card a few lines long, and the call that takes one. */
-export function queueText(q: { cards: readonly QueueCard[]; total: number }): string {
-  if (!q.cards.length) return 'nothing to pick up: every item you may take is done, waiting for a person, or claimed';
-  const lines = [`${q.total} item${q.total === 1 ? '' : 's'} you may pick up, oldest first:`];
+export function queueText(q: QueueAnswer): string {
+  const held = q.held ? `${q.held} more wait: their program is at its cap (vantage_read steering)` : '';
+  if (!q.cards.length) return held ? `nothing to pick up now; ${held}` : 'nothing to pick up: every item you may take is done, waiting for a person, or claimed';
+  const lines = [`${q.total} item${q.total === 1 ? '' : 's'} you may pick up, ${q.steered ? 'in the order steering sets: programs below their floor, then the lineup, then each program in turn' : 'oldest first'}:`];
+  if (held) lines.push(held);
   for (const c of q.cards) {
     lines.push('', `${c.key}  ${c.state}  ${c.title}`, `  read first: ${c.read.join('; ')}`);
     if (c.resume) lines.push(`  yours to resume first, until ${c.resume}: a run of yours stopped on it before it finished, and claiming it reads where it stood`);
