@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.76.0](https://github.com/orchard-suite/vantage/compare/v4.75.0...v4.76.0) (2026-12-01)
+
+### Features
+
+* **vantage:** say the mission on the front door ([b661760](https://github.com/orchard-suite/vantage/commit/b6617604aad6821adc0a3c2e1f47a767b64ccef4))
+
 ## [4.75.0](https://github.com/orchard-suite/vantage/compare/v4.74.0...v4.75.0) (2026-12-01)
 
 ### Features
