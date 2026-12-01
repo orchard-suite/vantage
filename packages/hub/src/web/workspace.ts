@@ -31,10 +31,12 @@ import type { AuthorityView } from '../governance/workspace-authority.ts';
 import { hrefOn, runsHtml, type RunsView } from './runs-page.ts';
 import { analyticsHref, analyticsHtml, type AnalyticsView } from './analytics-page.ts';
 import { overviewHtml, type SpaceOverview } from './space-overview.ts';
+import { JOURNAL_SCRIPT, journalTab, type JournalView } from './journal-page.ts';
+import { keepsJournal } from '../journal/text.ts';
 import type { Crumb, SpaceLink } from './frame.ts';
 import type { IconName } from './icons.ts';
 
-export type WorkspaceTab = 'overview' | 'documents' | 'decisions' | 'work' | 'runs' | 'analytics' | 'connectors' | 'publications' | 'members' | 'activity' | 'settings';
+export type WorkspaceTab = 'overview' | 'journal' | 'documents' | 'decisions' | 'work' | 'runs' | 'analytics' | 'connectors' | 'publications' | 'members' | 'activity' | 'settings';
 
 export interface WorkspaceModel {
   readonly nonce: string;
@@ -79,6 +81,8 @@ export interface WorkspaceModel {
   readonly scope?: WorkspaceScope;
   /** The program the workspace serves, with its profile; absent when it serves none. */
   readonly program?: WorkspaceScope;
+  /** The Journal tab (VAN-3083): the day open, its versions, and the month's calendar. */
+  readonly journal?: JournalView;
   /** The landing's bar, lanes, and recent records. */
   readonly overview?: SpaceOverview;
   /** Its tracker mirror, its sister, and the mirrors under it (VAN-3076). */
@@ -289,6 +293,7 @@ export function workspaceHtml(m: WorkspaceModel): string {
   const lock = source ? lockLine(ws, source) : '';
   const parts: [WorkspaceTab, string, IconName, number | undefined][] = [
     ['overview', 'Overview', 'overview', undefined],
+    ...(keepsJournal(ws) ? [['journal', 'Journal', 'book', undefined] as [WorkspaceTab, string, IconName, undefined]] : []),
     ['documents', 'Documents', 'diagram', mine.length],
     ...(m.decisionCount !== undefined ? [['decisions', 'Records', 'record', m.decisionCount] as [WorkspaceTab, string, IconName, number]] : []),
     ...(m.workCount !== undefined ? [['work', 'Work', 'road', m.workCount] as [WorkspaceTab, string, IconName, number], ['runs', 'Runs', 'play', undefined] as [WorkspaceTab, string, IconName, undefined], ['analytics', 'Analytics', 'chart', undefined] as [WorkspaceTab, string, IconName, undefined]] : []),
@@ -309,11 +314,11 @@ export function workspaceHtml(m: WorkspaceModel): string {
   const scopes = scopesHtml(m, about);
   const body = m.tab === 'overview' && m.overview
     ? overviewHtml(ws, m.overview, landing, mine, scopes, [m.user.name, m.user.email].filter((x): x is string => !!x))
-    : `${m.tab === 'decisions' || m.tab === 'work' ? visit + lock : partHead}${m.tab === 'decisions' && m.decisions ? decisionsTab(ws, m.decisions) : m.tab === 'work' && m.work ? workTab(ws, m.work) : m.tab === 'runs' && m.runs ? runsHtml(m.runs, hrefOn(tabUrl(ws, 'runs')), { here: { label: ws.name, base: tabUrl(ws, 'runs') } }) : m.tab === 'analytics' && m.analytics ? analyticsHtml(m.analytics, analyticsHref({ zoom: ws.slug, base: tabUrl(ws, 'analytics') })) : m.tab === 'connectors' ? connectors(m, now) : m.tab === 'publications' ? publications(m, now) : m.tab === 'members' && ws.granted === 'author' ? members(m) : m.tab === 'activity' ? activity(m, now) : m.tab === 'settings' ? settingsTab(ws, m.setup ?? [], source ? sourceSettings(ws, source, m.user) : '', m.authority ? authoritySection(m.authority) : '') : documentsTab(m, mine, now)}`;
+    : `${m.tab === 'decisions' || m.tab === 'work' ? visit + lock : partHead}${m.tab === 'decisions' && m.decisions ? decisionsTab(ws, m.decisions) : m.tab === 'work' && m.work ? workTab(ws, m.work) : m.tab === 'runs' && m.runs ? runsHtml(m.runs, hrefOn(tabUrl(ws, 'runs')), { here: { label: ws.name, base: tabUrl(ws, 'runs') } }) : m.tab === 'journal' && m.journal ? journalTab(m.journal) : m.tab === 'analytics' && m.analytics ? analyticsHtml(m.analytics, analyticsHref({ zoom: ws.slug, base: tabUrl(ws, 'analytics') })) : m.tab === 'connectors' ? connectors(m, now) : m.tab === 'publications' ? publications(m, now) : m.tab === 'members' && ws.granted === 'author' ? members(m) : m.tab === 'activity' ? activity(m, now) : m.tab === 'settings' ? settingsTab(ws, m.setup ?? [], source ? sourceSettings(ws, source, m.user) : '', m.authority ? authoritySection(m.authority) : '', isWorkspaceOwner({ userId: m.user.id, admin: m.user.admin }, ws)) : documentsTab(m, mine, now)}`;
   const toast = '<div class="toast toast-float" id="toast" role="status" hidden><span></span></div>';
   const { spaces, shared, starred } = frameWorkspaces(m.workspaces, m.documents, m.user.id);
   return appPage(
     { title: name, nonce: m.nonce, ...(m.csrf ? { csrf: m.csrf } : {}), user: m.user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: m.visiting ? { kind: 'admin' } : { kind: 'workspace', slug: ws.slug }, agents: m.agents, crumbs, spaceNav, body: `${body}${toast}`, ...(ws.role === 'author' && m.tab === 'documents' ? { importHref: `/import/${encodeURIComponent(ws.slug)}`, newHref: `/new?in=${encodeURIComponent(ws.slug)}` } : {}) },
-    RUN_SCRIPT + LIBRARY_SCRIPT + (m.tab === 'settings' ? MIRROR_SCRIPT + POLICY_SCRIPT : '') + (m.tab === 'work' ? ROADMAP_LOADER + BULK_SCRIPT + SAVE_QUERY_SCRIPT : '') + (m.decisions?.ruleable?.size ? RULE_SCRIPT : '') + (m.tab === 'decisions' ? RECORD_FILTER_SCRIPT : ''),
+    RUN_SCRIPT + LIBRARY_SCRIPT + (m.tab === 'settings' ? MIRROR_SCRIPT + POLICY_SCRIPT : '') + (m.tab === 'journal' ? JOURNAL_SCRIPT : '') + (m.tab === 'work' ? ROADMAP_LOADER + BULK_SCRIPT + SAVE_QUERY_SCRIPT : '') + (m.decisions?.ruleable?.size ? RULE_SCRIPT : '') + (m.tab === 'decisions' ? RECORD_FILTER_SCRIPT : ''),
   );
 }

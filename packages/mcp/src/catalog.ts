@@ -17,6 +17,35 @@ export const GROUPS: Readonly<Record<string, { readonly about: string; readonly 
   work: { about: 'tracked items: queue, claims, moves, questions, runs, tracker imports; leases and notes on any thing', tools: ['vantage_queue', 'vantage_item', 'vantage_lease', 'vantage_work_import'] },
 };
 
+/**
+ * The tools that only read (VAN-5016). Each is listed with
+ * `readOnlyHint: true`, so a client shows it without asking; every other
+ * tool changes something and never says so. vantage_tool calls any tool,
+ * so it is a write.
+ */
+export const READS: ReadonlySet<string> = new Set([
+  'vantage_outline',
+  'vantage_find',
+  'vantage_read',
+  'vantage_render',
+  'vantage_validate',
+  'vantage_explore',
+  'vantage_export',
+  'vantage_icons',
+  'vantage_history',
+  'vantage_diff',
+  'vantage_comments',
+  'vantage_people',
+  'vantage_mentions',
+  'vantage_recordings',
+  'vantage_decision_next',
+  'vantage_connectors',
+  'vantage_sources',
+  'vantage_drift',
+  'vantage_publications',
+  'vantage_queue',
+]);
+
 export function groupOf(tool: string): string | undefined {
   return Object.entries(GROUPS).find(([, g]) => g.tools.includes(tool))?.[0];
 }

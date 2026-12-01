@@ -22,6 +22,8 @@ import { workspaceAt } from './workspace-at.ts';
 import { recordText } from './record-text.ts';
 import { blankUrl, itemHays, placeAddress } from './items.ts';
 import { documentLink, recordLink } from './links.ts';
+import { dayText, journalDays, JOURNAL } from '../journal/store.ts';
+import { dayLink, journalWorkspace, rangeOf } from '../journal/text.ts';
 
 /** Where a thing stands in an answer across many: records first, then documents and their pages. */
 const TIER = { record: 0, document: 1 } as const;
@@ -40,6 +42,8 @@ interface Hay {
 const SCAN_ALL = 40;
 /** How many things the search index picks for a search with no narrower scope. */
 const SHORTLIST = 12;
+/** The most journal days one find looks through. */
+const JOURNAL_SCAN = 400;
 
 const hay = (address: string, text: string, o: { first?: number; link?: string | undefined; tier?: Tier } = {}): Hay => ({ address, text, first: o.first ?? 1, link: o.link, tier: o.tier ?? TIER.document });
 
@@ -79,6 +83,7 @@ async function haystack(ctx: AppContext, p: Principal, given: Address, query: st
       return { hays: partOf(a) === undefined ? await documentHays(ctx, p, a) : [await thingHay(ctx, p, a)] };
     case 'item':
     case 'page':
+    case 'journal-day':
     case 'record':
     case 'schema':
     case 'scopes':
@@ -105,6 +110,13 @@ async function haystack(ctx: AppContext, p: Principal, given: Address, query: st
       return { hays: [await thingHay(ctx, p, a)] };
     case 'registry':
       return { hays: await registryHays(ctx, p, a.prefix) };
+    case 'journal': {
+      const ws = await journalWorkspace(ctx, p, a.workspace, 'viewer');
+      const days = await journalDays(ctx, ws.id, rangeOf(a.part), JOURNAL_SCAN);
+      const hays: Hay[] = [];
+      for (const d of days) hays.push(hay(`${ws.slug}/${JOURNAL}/${d.day}`, (await dayText(ctx, ws, d.day)).text, { link: dayLink(ctx, ws.slug, d.day) }));
+      return { hays, ...(days.length === JOURNAL_SCAN ? { picked: `the newest ${JOURNAL_SCAN} days; name a range (${ws.slug}/${JOURNAL}#2026-11) for older ones` } : {}) };
+    }
     case 'workspace': {
       const ws = await workspaceAt(ctx, p, a.workspace, 'viewer');
       const docs = await listDocuments(ctx.db, ws.id);

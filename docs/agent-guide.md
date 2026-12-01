@@ -1649,6 +1649,41 @@ one. A registry keeps its prefix, so its citations never change. Moving
 follows the delete rule where the document is, and needs author where it
 goes.
 
+## Journal
+
+A personal workspace keeps a journal: one Markdown page a day, addressed
+by its date. A team workspace keeps one only when its owner turns it on in
+Settings, and nobody writes a team journal yet; it only reads.
+
+- `vantage_outline ~/journal` lists the days written, newest first, with
+  each day's size and revision. Name a range as the part: a year
+  (`~/journal#2026`), a month (`~/journal#2026-11`), or from..to
+  (`~/journal#2026-11-01..2026-11-30`, either end open). A long journal
+  answers a page of days and names the call for the days before.
+- `vantage_read ~/journal/2026-12-01` reads one day. A day with no page
+  reads as empty. Its version is the day's revision: the first 12 hex
+  digits of the SHA-256 of its trimmed text, the same revision the journal
+  plugin uses. A large day reads a page at a time, and the answer names
+  the lines to read next (`#L240-1700`).
+- `vantage_write` writes a day's whole text, against the revision you read.
+  When the day moved since, nothing is saved, and the answer hands you the
+  day as it stands: write again from that text. A day you never read is
+  refused until you read it. A day holds up to 256 KB; a larger one is
+  refused with its size.
+- `vantage_patch` changes part of a day by old and new, inside a heading or
+  a run of lines (`~/journal/2026-12-01#L1500-1520`), so a long day never
+  travels whole.
+- Every write is a version of that day alone, with who wrote it and
+  through which agent. `vantage_read ~/journal/2026-12-01#versions` lists
+  them, and `#version:<id>` reads one. A person compares versions and
+  rolls back to any one on the workspace's Journal tab; a rollback is a new
+  version, so nothing is lost.
+- The journal's other pages (follow-ups, decisions, projects, people) are
+  pages of the workspace's `ops` document, at the journal's own paths:
+  `vantage_write` to `~/ops/projects/alpha.md` makes the document and the
+  page's view when they are missing. A path inside `journal/` is refused;
+  a day is written at `~/journal/<date>`.
+
 ## Comments in a hub
 
 The comment tools are called through `vantage_tool`. People leave

@@ -20,6 +20,7 @@ import { slug as slugOf } from '@vantage/model';
 import { badRequest, conflict } from '../http.ts';
 import { enqueueDraw } from '../worker/jobs.ts';
 import { headVersion, type DocumentRow } from './repo.ts';
+import { JOURNAL } from '../journal/store.ts';
 import type { WorkspaceRow } from '../authz.ts';
 
 export interface MoveActor {
@@ -40,6 +41,7 @@ export async function moveDocument(ctx: AppContext, actor: MoveActor, document: 
   const to = target.workspace;
   const slug = target.slug ?? document.slug;
   if (slugOf(slug) !== slug) throw badRequest(`${slug} is not a slug: lower case letters, digits, and single dashes${slugOf(slug) ? `; try ${slugOf(slug)}` : ''}`);
+  if (slug === JOURNAL) throw badRequest(`${JOURNAL} is the address of a workspace's journal; pick another slug`);
   const across = to.id !== document.workspace_id;
   if (!across && slug === document.slug) return document;
   const head = across ? await headVersion(ctx.db, document) : undefined;

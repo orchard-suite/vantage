@@ -7,6 +7,8 @@
  * its events (VAN-3010), so nothing here writes an item. A run's reads are
  * kept so a write made from one carries the version it read.
  */
+import { dayLink, journalWorkspace } from '../journal/text.ts';
+import { dayText, JOURNAL } from '../journal/store.ts';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
@@ -26,7 +28,7 @@ export const READ_HOURS = 24;
 
 /** A thing a lease, a read, or a note can name. */
 export interface Thing {
-  /** `doc:<id>`, `doc:<id>/pages/<path>`, `doc:<id>#views.<id>`, `record:<id>`, or `item:<id>`. */
+  /** `doc:<id>`, `doc:<id>/pages/<path>`, `doc:<id>#views.<id>`, `record:<id>`, `item:<id>`, or `journal:<workspace id>/<day>`. */
   readonly key: string;
   /** What a version of it is kept under: a page and a view share their document's. */
   readonly versionKey: string;
@@ -72,6 +74,13 @@ export async function thingAt(ctx: AppContext, p: Principal, a: Address): Promis
     const view = /^views\.([^.#]+)$/.exec(partOf(a) ?? '')?.[1];
     if (view) return { key: `${doc}#views.${view}`, versionKey: doc, address: `${base}#views.${view}`, workspaceId: at.ws.id, owner, link: `${link}#${encodeURIComponent(view)}` };
     return { key: doc, versionKey: doc, address: base, workspaceId: at.ws.id, owner, link };
+  }
+  if (a.kind === 'journal-day') {
+    // A day is a thing once it has a page; before that a write names no revision.
+    const ws = await journalWorkspace(ctx, p, a.workspace, 'viewer');
+    if (!(await dayText(ctx, ws, a.day)).head) return undefined;
+    const key = `journal:${ws.id}/${a.day}`;
+    return { key, versionKey: key, address: `${ws.slug}/${JOURNAL}/${a.day}`, workspaceId: ws.id, owner: ws.owner_user_id, link: dayLink(ctx, ws.slug, a.day) };
   }
   if (a.kind === 'record') {
     const { row, registry, workspace } = await requireDecision(ctx, p, a.ref, 'viewer');

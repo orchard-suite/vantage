@@ -111,8 +111,9 @@ export async function headVersion(db: Db, doc: DocumentRow): Promise<VersionRow 
   return doc.head_version_id ? versionById(db, doc.head_version_id) : undefined;
 }
 
-export async function listVersions(db: Db, documentId: string, limit = 50): Promise<VersionSummary[]> {
-  return db.query<VersionSummary>(`${VER_SUMMARY} where document_id = $1 order by created_at desc limit $2`, [documentId, limit]);
+/** A document's versions, newest first; `range` keeps those made between two instants, and `skip` pages on. */
+export async function listVersions(db: Db, documentId: string, limit = 50, range: { readonly after: Date | null; readonly before: Date | null } = { after: null, before: null }, skip = 0): Promise<VersionSummary[]> {
+  return db.query<VersionSummary>(`${VER_SUMMARY} where document_id = $1 and ($3::timestamptz is null or created_at >= $3) and ($4::timestamptz is null or created_at < $4) order by created_at desc limit $2 offset $5`, [documentId, limit, range.after, range.before, skip]);
 }
 
 export async function artifactsFor(db: Db, hash: string): Promise<ArtifactRow[]> {

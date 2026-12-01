@@ -6,6 +6,7 @@
  * exception, the standing delegations and one delegation, the caller's
  * own work, a scope's status editions, a program, agent runs, a set of items named by
  * a query (`?owner: me state: open`), the saved queries and one of them,
+ * a workspace's journal and one of its days,
  * the guide, or the schema.
  * A part after `#` names a piece of it. Prefixes are upper case and
  * workspace slugs lower case, so an address needs no type beside it; a
@@ -14,6 +15,7 @@
  */
 import { PREFIX_PATTERN, isUlid } from '@vantage/model';
 import { badRequest } from '../http.ts';
+import { JOURNAL, requireDay } from '../journal/store.ts';
 
 export type Address =
   | { readonly kind: 'root' }
@@ -63,6 +65,10 @@ export type Address =
   | { readonly kind: 'workspace'; readonly workspace: string }
   | { readonly kind: 'document'; readonly workspace: string; readonly document: string; readonly part?: string }
   | { readonly kind: 'page'; readonly workspace: string; readonly document: string; readonly page: string; readonly part?: string }
+  /** A workspace's journal (VAN-3083): its days, newest first; `#2026-11` or `#2026-11-01..2026-11-30` narrows to a range of days. */
+  | { readonly kind: 'journal'; readonly workspace: string; readonly part?: string }
+  /** One day of a workspace's journal, `<workspace>/journal/YYYY-MM-DD`; a day with no page reads as empty. */
+  | { readonly kind: 'journal-day'; readonly workspace: string; readonly day: string; readonly part?: string }
   | { readonly kind: 'registry'; readonly prefix: string; readonly part?: string }
   | { readonly kind: 'record'; readonly ref: string; readonly part?: string }
   /** A kind's prefix, once the hub knows it names a kind and not a registry. */
@@ -134,6 +140,11 @@ export function parseAddress(text: string | undefined): Address {
     return { kind: 'workspace', workspace };
   }
   if (!document) throw badRequest(`${raw} is not an address`);
+  if (document === JOURNAL) {
+    if (!rest.length) return { kind: 'journal', workspace, ...withPart };
+    if (rest.length === 1) return { kind: 'journal-day', workspace, day: requireDay(rest[0]!), ...withPart };
+    throw badRequest(`${raw} is not an address; a journal day is ${workspace}/${JOURNAL}/YYYY-MM-DD`);
+  }
   if (rest.length) return { kind: 'page', workspace, document, page: rest.join('/'), ...withPart };
   return { kind: 'document', workspace, document, ...withPart };
 }
@@ -192,6 +203,10 @@ export function thingAddress(a: Address): string {
       return `${a.workspace}/${a.document}`;
     case 'page':
       return `${a.workspace}/${a.document}/${a.page}`;
+    case 'journal':
+      return `${a.workspace}/${JOURNAL}`;
+    case 'journal-day':
+      return `${a.workspace}/${JOURNAL}/${a.day}`;
     case 'registry':
       return a.prefix;
     case 'record':

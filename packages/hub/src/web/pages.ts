@@ -76,6 +76,8 @@ import { listTokens } from '../auth/tokens.ts';
 import { listGrants } from '../auth/oauth.ts';
 import { listAgents } from '../auth/agents.ts';
 import { cardPicture } from './card-picture.ts';
+import { journalView } from './journal-page.ts';
+import { keepsJournal } from '../journal/text.ts';
 
 export const GUEST_LIMIT = { requests: 120, windowMs: 60_000 };
 
@@ -161,7 +163,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const documents = await homeDocuments(ctx.dbRead, visiting ? [...workspaces, workspace] : workspaces, p.userId);
     const asked = c.req.query('tab');
     const registries = await listRegistries(ctx, p, workspace.slug);
-    const tab: WorkspaceTab = asked === 'decisions' || asked === 'work' || asked === 'runs' || asked === 'analytics' || asked === 'connectors' || asked === 'publications' || asked === 'activity' || asked === 'settings' || (asked === 'members' && workspace.granted === 'author') || asked === 'documents' ? asked : c.req.query('folder') ? 'documents' : 'overview';
+    const tab: WorkspaceTab = asked === 'journal' && keepsJournal(workspace) ? 'journal' : asked === 'decisions' || asked === 'work' || asked === 'runs' || asked === 'analytics' || asked === 'connectors' || asked === 'publications' || asked === 'activity' || asked === 'settings' || (asked === 'members' && workspace.granted === 'author') || asked === 'documents' ? asked : c.req.query('folder') ? 'documents' : 'overview';
     // Counts on the tabs come with every tab; the lists are cheap at workspace scale.
     const [sources, publications, members] = await Promise.all([workspaceSources(ctx, workspace), workspacePublications(ctx.db, workspace), workspace.granted === 'author' ? workspaceMembers(ctx.db, workspace) : Promise.resolve(undefined)]);
     const activity = tab === 'activity' ? await workspaceActivity(ctx.db, workspace) : undefined;
@@ -178,6 +180,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     // A kind's definition is setup, listed under Settings, never as a roadmap among the documents (VAN-3068).
     const setup = kinds.length ? await kindSetup(ctx, p, workspace.slug, kinds) : undefined;
     const authority = tab === 'settings' && workspace.kind === 'team' ? await workspaceAuthority(ctx.dbRead, p, workspace) : undefined;
+    const journal = tab === 'journal' ? await journalView(ctx, workspace, c.req.query()) : undefined;
     const overview = tab === 'overview' ? await spaceOverview(ctx, p, kinds, registries, decisionCount ?? 0) : undefined;
     const [scope, program] = await Promise.all([workspaceScope(ctx, p.orgId, workspace.scope), workspaceScope(ctx, p.orgId, workspace.program)]);
     const source = await mirrorView(ctx, workspace);
@@ -207,6 +210,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
       ...(decisionCount !== undefined ? { decisionCount } : {}),
       ...(decisions ? { decisions } : {}),
       ...(overview ? { overview } : {}),
+      ...(journal ? { journal } : {}),
       ...(workCount !== undefined ? { workCount } : {}),
       ...(setup ? { setup } : {}),
       ...(authority ? { authority } : {}),

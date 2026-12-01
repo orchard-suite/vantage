@@ -201,7 +201,7 @@ interface MentionRow {
 }
 
 /** Where the person was mentioned, newest first, in documents and records they may still read; the text names people, not ids. */
-export async function listMentions(ctx: AppContext, p: Principal, limit = 50): Promise<MentionItem[]> {
+export async function listMentions(ctx: AppContext, p: Principal, limit = 50, range: { readonly after: Date | null; readonly before: Date | null } = { after: null, before: null }, skip = 0): Promise<MentionItem[]> {
   const readable = new Set((await accessibleWorkspaces(ctx.db, p)).map((w) => w.id));
   const rows = await ctx.db.query<MentionRow>(
     `select m.comment_id, m.created_at, c.text, c.view_id, c.targets, c.resolved_at, c.author_user_id,
@@ -213,10 +213,10 @@ export async function listMentions(ctx: AppContext, p: Principal, limit = 50): P
        left join decisions r on r.id = m.decision_id
        left join decision_registries g on g.id = r.registry_id
        join workspaces w on w.id = coalesce(d.workspace_id, g.workspace_id)
-      where m.user_id = $1
+      where m.user_id = $1 and ($3::timestamptz is null or m.created_at >= $3) and ($4::timestamptz is null or m.created_at < $4)
       order by m.created_at desc
-      limit $2`,
-    [p.userId, Math.min(Math.max(limit, 1), 200)],
+      limit $2 offset $5`,
+    [p.userId, Math.min(Math.max(limit, 1), 201), range.after, range.before, skip],
   );
   const kept = rows.filter((r) => readable.has(r.workspace_id));
   const labels = await userLabels(ctx.db, kept.flatMap((r) => [r.author_user_id, ...mentionTokens(r.text)]));

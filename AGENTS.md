@@ -57,6 +57,11 @@ same pass.
   Every move passes the one gate in `gate.ts`. A feature callers need is a
   change to the nine verbs (VAN-5001); moving an item route's
   shape means `VANTAGE_WRITE_CONTRACT=1` on purpose, with a new version.
+- Every hub tool passes `packages/hub/src/mcp/client-schema.test.ts`
+  (VAN-5016). A tool that only reads goes in `READS`
+  (`packages/mcp/src/catalog.ts`). A change to a write tool's name,
+  description, or schema resets every person's approval of it: move its
+  pin with `VANTAGE_WRITE_PIN=1` on purpose, and say so in the commit.
 - Connectors and publish targets are plugin interfaces
   (`packages/connectors/src/connector.ts`, `packages/publish/src/target.ts`).
   A new source or destination is one file plus fixture tests; never a special

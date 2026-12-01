@@ -841,6 +841,22 @@ export interface IndexTarget {
   answer each view's layout score.
 - The head version's page text joins the document's search index when it
   is drawn: every heading, and the body up to a bound.
+- A workspace's journal (VAN-3083): one Markdown page a day at
+  `<workspace>/journal/<YYYY-MM-DD>`, kept by every personal workspace and
+  by a team workspace whose owner turns it on (`settings.journal: on`,
+  off by default; nobody writes a team journal until the workspace agent's
+  journal job ships). Each day keeps its own versions (`journal_versions`,
+  text in the page store by hash; `journal_days` holds the head), each with
+  its author, the agent it came through, and its surface. A day's revision
+  is the first 12 hex digits of the SHA-256 of its trimmed text; a write
+  names the revision it read, and one against a moved day saves nothing
+  and answers the day as it stands. A day holds up to 256 KB. A rollback
+  writes the old text as a new version. The five verbs reach it with no
+  verb of its own, `/workspaces/:workspace/journal` serves it over HTTP,
+  and the workspace's Journal tab reads it by day and calendar and edits it
+  by hand. No document takes the slug `journal`. The journal's companion
+  pages are pages of the workspace's `ops` document, which the first one
+  makes.
 - An edit is a list of path operations applied in order to the version it
   names and saved as one version; if one fails, nothing is saved and the
   answer names it. Lines the operations do not touch keep their text and
@@ -2035,6 +2051,16 @@ Required additions, in order:
   flow) it also lists the hub's own tools and passes their calls to the
   hub's `/mcp` with that machine's token; the local tools keep working
   when the hub cannot be reached.
+- Every tool the hub's `/mcp` serves fits the strictest client (VAN-5016):
+  no input schema uses a multi-type `type`, a `$ref`, or a numeric
+  `exclusiveMinimum`, and no optional is typed as null; a tool that only
+  reads is listed with `readOnlyHint: true` (the list is `READS` in
+  `packages/mcp/src/catalog.ts`) and no other tool is; a listed schema
+  names no `$schema` dialect. Each write tool's name, description, and
+  schema are pinned in `packages/hub/src/mcp/write-tools.pin.json`, so a
+  change, which resets every person's approval of it, is made on purpose
+  and said in the release. A list over dates takes `from` and `to` days
+  and names the call for its next page.
 - Skills: `vantage-brief`, `vantage-author`, `vantage-review`, plus
   `vantage-connect` (configure a connector and mapping from a description
   of a source), `vantage-publish` (set up a publication), `decide`

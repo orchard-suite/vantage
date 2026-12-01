@@ -27,6 +27,8 @@ const Settings = z
     guestLinks: z.boolean().optional(),
     /** Who may delete diagrams besides the owner and org admins; only they may change it. */
     deleteDiagrams: z.enum(DELETE_RULES).optional(),
+    /** A team workspace's journal (VAN-3083): off by default; only its owner and org admins turn it on. */
+    journal: z.enum(['off', 'on']).optional(),
     /** Where drift, review, and publication failures go; secrets by name. */
     notifications: NotificationSettingsSchema.optional(),
   })
@@ -58,12 +60,14 @@ export function workspaceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
     return c.json({ id: ws.id, slug: ws.slug, name: ws.name, kind: ws.kind, role: ws.role, settings: ws.settings, disabledAt: ws.disabled_at, purgeAfter: ws.purge_after, standard, ...(await mirrorFacts(ctx, ws)), ...(grants ? { grants } : {}) });
   });
 
-  reg.add({ method: 'patch', path: '/workspaces/:workspace', summary: 'Rename a workspace or change its settings (retention, freshness threshold, guest links, notifications, who may delete diagrams). Only the workspace owner and org admins change deleteDiagrams', tag: 'workspaces', params: ['workspace'], body: { name: 'display name', settings: 'retentionVersions, freshnessDays, guestLinks, deleteDiagrams: authors|makers|owner, notifications: { to: [{ person: email } | { group: slug } | { chain: slug }], kinds }' }, auth: 'author', responses: { '200': 'changed', '403': 'deleteDiagrams changed by someone other than the owner or an org admin' } });
+  reg.add({ method: 'patch', path: '/workspaces/:workspace', summary: 'Rename a workspace or change its settings (retention, freshness threshold, guest links, notifications, who may delete diagrams, the team journal). Only the workspace owner and org admins change deleteDiagrams and journal', tag: 'workspaces', params: ['workspace'], body: { name: 'display name', settings: 'retentionVersions, freshnessDays, guestLinks, deleteDiagrams: authors|makers|owner, journal: off|on (a team workspace), notifications: { to: [{ person: email } | { group: slug } | { chain: slug }], kinds }' }, auth: 'author', responses: { '200': 'changed', '403': 'deleteDiagrams changed by someone other than the owner or an org admin' } });
   app.patch('/workspaces/:workspace', async (c) => {
     const p = principal(c);
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author');
     const input = await body(c, z.object({ name: Name.optional(), settings: Settings.optional() }));
     if (input.settings?.deleteDiagrams !== undefined && input.settings.deleteDiagrams !== deleteRule(ws) && !isWorkspaceOwner(p, ws)) throw forbidden('only the workspace owner and org admins decide who may delete diagrams');
+    if (input.settings?.journal !== undefined && !isWorkspaceOwner(p, ws)) throw forbidden('only the workspace owner and org admins turn its journal on or off');
+    if (input.settings?.journal !== undefined && ws.kind !== 'team') throw badRequest('a personal workspace always keeps its journal');
     const settings = { ...ws.settings, ...(input.settings ?? {}) };
     await ctx.db.query('update workspaces set name = $2, settings = $3 where id = $1', [ws.id, input.name ?? ws.name, JSON.stringify(settings)]);
     await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'workspace.update', surface: p.surface, target: `workspace:${ws.id}`, details: { name: input.name ?? null, settings: input.settings ?? null } });

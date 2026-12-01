@@ -46,6 +46,8 @@ import { runsThing } from '../tracking/runs-text.ts';
 import { analyticsThing } from '../analytics/text.ts';
 import { askText, queriesText, savedOutline } from './query-text.ts';
 import { isSeamPart, seamText } from '../conflicts/sweep.ts';
+import { dayOutline, journalOutline, keepsJournal } from '../journal/text.ts';
+import { countDays, JOURNAL } from '../journal/store.ts';
 
 const n = (x: number): string => x.toLocaleString('en-US');
 const plural = (count: number, word: string): string => `${n(count)} ${word}${count === 1 ? '' : 's'}`;
@@ -109,6 +111,7 @@ async function workspace(ctx: AppContext, p: Principal, slug: string): Promise<s
   const lines = [`${ws.slug}: ${ws.name} (${ws.kind}, you are ${ws.role}), ${n(docs.length)} document${docs.length === 1 ? '' : 's'}`, ...(scope.length ? scope : ['scope: none, so the whole estate (vantage_outline scopes)'])];
   const leased = await leasesAt(ctx.db, p.orgId, docs.map((d) => `${ws.slug}/${d.slug}`));
   for (const d of docs) lines.push(`  ${ws.slug}/${d.slug}  ${d.name}${d.form ? `  (${d.form})` : ''}  ${d.chars === null ? 'no version yet' : `${n(d.chars)} chars`}${d.pages ? `, ${d.pages} page${d.pages === 1 ? '' : 's'}` : ''}  updated ${dayOf(d.updated_at)}${leasesText(leased, `${ws.slug}/${d.slug}`, p)}`);
+  if (keepsJournal(ws)) lines.push(`  ${ws.slug}/${JOURNAL}  the journal, ${plural(await countDays(ctx, ws.id), 'day')} written (outline it for its days)`);
   for (const r of registries) lines.push(`  registry ${r.prefix}  ${r.name}  ${n(await countDecisions(ctx.db, [r.id]))} records`);
   for (const k of (await kindsFor(ctx, p)).filter((x) => x.workspace_id === ws.id)) lines.push(`  kind ${k.prefix}  ${k.name}  (outline ${k.prefix} for its items)`);
   return fit(lines, `vantage_find with in: ${ws.slug}`);
@@ -282,6 +285,10 @@ export async function outline(ctx: AppContext, p: Principal, given: Address): Pr
       return document(ctx, p, a);
     case 'page':
       return page(ctx, p, a);
+    case 'journal':
+      return journalOutline(ctx, p, a.workspace, a.part);
+    case 'journal-day':
+      return fit((await dayOutline(ctx, p, a.workspace, a.day)).split('\n'), `vantage_read ${a.workspace}/${JOURNAL}/${a.day}#L1-200`);
     case 'record':
       return record(ctx, p, a.ref);
     case 'registry':

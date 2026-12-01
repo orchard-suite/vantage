@@ -28,6 +28,9 @@ import { clockOf } from '../day.ts';
 import { publishStyle, styleAddress, styleEditions, styleImpact } from '../documents/styles.ts';
 import { writeDeckFrom } from '../documents/deck-from.ts';
 import { documentLink } from '../text/links.ts';
+import { journalWorkspace, versionLine } from '../journal/text.ts';
+import { dayVersions } from '../journal/store.ts';
+import { DATED, inWindow, nextPage, windowOf, type Dated } from './dated.ts';
 
 
 interface Ref {
@@ -108,12 +111,12 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
         connector: z.string().min(1).optional().describe('For mirror: the slug of a jira-mirror connector in the workspace'),
         kind: z.string().min(1).optional().describe("For mirror: the prefix of the workspace's kind its tickets become"),
         mapping: z.string().min(1).max(200_000).optional().describe("For mirror: the import's mapping file, as YAML (vantage_work_import writes a starter)"),
-        sister: z.string().min(1).nullable().optional().describe('For mirror and sister: the native workspace it sits under; null for none'),
+        sister: z.string().min(1).optional().describe('For mirror and sister: the native workspace it sits under; none for no sister'),
         on: z.boolean().optional().describe('For readOnly: true locks it, false opens it'),
         once: z.enum(['cut', 'archive']).optional().describe('For mirror: copy the project once (VAN-3078); after the first full read the hub cuts it over, and with archive archives it. An archived Jira project is read issue by issue by key'),
       },
     },
-    guarded<{ action?: 'list' | 'create' | 'members' | 'mirror' | 'cutover' | 'sister' | 'readOnly' | 'archive' | undefined; name?: string | undefined; slug?: string | undefined; members?: Member[] | undefined; replace?: boolean | undefined; connector?: string | undefined; kind?: string | undefined; mapping?: string | undefined; sister?: string | null | undefined; on?: boolean | undefined; once?: 'cut' | 'archive' | undefined }>('vantage_workspaces', async (args) => {
+    guarded<{ action?: 'list' | 'create' | 'members' | 'mirror' | 'cutover' | 'sister' | 'readOnly' | 'archive' | undefined; name?: string | undefined; slug?: string | undefined; members?: Member[] | undefined; replace?: boolean | undefined; connector?: string | undefined; kind?: string | undefined; mapping?: string | undefined; sister?: string | undefined; on?: boolean | undefined; once?: 'cut' | 'archive' | undefined }>('vantage_workspaces', async (args) => {
       if (args.action === 'create') {
         if (!args.name) return text('name is required to make a workspace', true);
         const made = await createTeamWorkspace(ctx, p, who, { name: args.name, slug: args.slug });
@@ -121,7 +124,7 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
       }
       if (args.action && args.action !== 'list') {
         if (!args.slug) return text(`slug names the workspace to ${args.action}`, true);
-        return text(await workspaceAct(ctx, p, args.slug, { ...args, action: args.action }));
+        return text(await workspaceAct(ctx, p, args.slug, { ...args, action: args.action, ...(args.sister !== undefined ? { sister: args.sister === 'none' ? null : args.sister } : {}) }));
       }
       const rows = await memberWorkspaces(ctx.db, p);
       const slugOf = new Map(rows.map((w) => [w.id, w.slug]));
@@ -154,17 +157,33 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
 
   server.registerTool(
     'vantage_history',
-    { description: 'The versions of a document or the revisions of a decision record, newest first: when, who, and why.', inputSchema: { address: z.string().describe('workspace/document, or a record such as SHOP-2001'), limit: z.number().int().min(1).max(200).optional() } },
-    guarded<{ address: string; limit?: number | undefined }>('vantage_history', async ({ address, limit }) => {
-      const a = parseAddress(address);
+    {
+      description: 'The versions of a document or a journal day, or the revisions of a decision record, newest first: when, who, and why. from and to keep the days between; a long history answers a page and names the call for the next.',
+      inputSchema: { address: z.string().describe('workspace/document, a journal day such as ~/journal/2026-12-01, or a record such as SHOP-2001'), limit: z.number().int().min(1).max(200).optional(), ...DATED },
+    },
+    guarded<{ address: string; limit?: number | undefined } & Dated>('vantage_history', async (args) => {
+      const a = parseAddress(args.address);
+      const w = windowOf(args);
+      const limit = args.limit ?? 20;
+      const skip = args.skip ?? 0;
+      const page = <T>(rows: readonly T[], line: (r: T) => string, none: string) => {
+        const shown = rows.slice(0, limit);
+        const more = rows.length > limit ? [nextPage('vantage_history', { address: args.address, ...(args.limit ? { limit } : {}) }, args, shown.length)] : [];
+        return text([...shown.map(line), ...more].join('\n') || none);
+      };
       if (a.kind === 'record') {
-        const revs = (await decisionHistory(ctx, p, a.ref)).slice(0, limit ?? 20);
-        return text(revs.map((r) => `${r.createdAt}  ${r.author ?? '-'} (${r.surface})  ${r.message}`).join('\n') || 'no history');
+        const revs = (await decisionHistory(ctx, p, a.ref)).filter((r) => inWindow(w, new Date(r.createdAt))).slice(skip, skip + limit + 1);
+        return page(revs, (r) => `${clockOf(r.createdAt)}  ${r.author ?? '-'} (${r.surface})  ${r.message}`, 'no history');
       }
-      if (a.kind !== 'document') return text('history is kept for a document (workspace/document) and for a record (SHOP-2001)', true);
+      if (a.kind === 'journal-day') {
+        const ws = await journalWorkspace(ctx, p, a.workspace, 'viewer');
+        const versions = (await dayVersions(ctx, ws.id, a.day, 1000)).filter((v) => inWindow(w, v.createdAt)).slice(skip, skip + limit + 1);
+        return page(versions, versionLine, 'no versions');
+      }
+      if (a.kind !== 'document') return text('history is kept for a document (workspace/document), a journal day (~/journal/2026-12-01), and a record (SHOP-2001)', true);
       const { d } = await doc(a.workspace, a.document, 'viewer');
-      const versions = await listVersions(ctx.db, d.id, limit ?? 20);
-      return text(versions.map((v) => `${v.id}  ${clockOf(v.created_at)}  ${v.surface}  ${v.author_user_id ?? '-'}  ${v.message || '(no message)'}${v.parent_id ? '' : '  [root]'}`).join('\n') || 'no versions');
+      const versions = await listVersions(ctx.db, d.id, limit + 1, w, skip);
+      return page(versions, (v) => `${v.id}  ${clockOf(v.created_at)}  ${v.surface}  ${v.author_user_id ?? '-'}  ${v.message || '(no message)'}${v.parent_id ? '' : '  [root]'}`, 'no versions');
     }),
   );
 

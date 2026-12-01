@@ -9,7 +9,7 @@ export { bindingOf, restOf, textApiOf, type Fetch, type Rest } from './hub-http.
 export { age, cachedStandards, refreshStandard, staleCopies, standardCacheDir, standardCacheRoot, type StandardHub } from './standard-copy.ts';
 export { hubConfigPath, loginToHub, readHubLink, removeHubLink, writeHubLink, type DeviceStart, type HubLink, type LoginOptions } from './hub.ts';
 export { BUDGET } from './budget.ts';
-export { CORE, GROUPS, LAPTOP_CORE, groupOf } from './catalog.ts';
+export { CORE, GROUPS, LAPTOP_CORE, READS, groupOf } from './catalog.ts';
 export { agentInstructions, INSTRUCTIONS_LEAD } from './instructions.ts';
 export { createFront, firstOf, inProcess, TOOL_DOOR, type Backend, type ClosableBackend, type CallMeasure, type FrontOptions } from './front.ts';
 export { countLines, headingOutline, headingSlug, headings, lineRange, markdownRange, sliceLines, type Heading, type Range } from './markdown.ts';

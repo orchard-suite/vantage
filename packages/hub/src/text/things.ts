@@ -36,6 +36,7 @@ import { programThing } from '../program/thing.ts';
 import { runsLink, runsThing } from '../tracking/runs-text.ts';
 import { analyticsLink, analyticsThing } from '../analytics/text.ts';
 import { askText, queriesText, savedThing } from './query-text.ts';
+import { dayThing } from '../journal/text.ts';
 
 /** One thing's text as it stands, and the version to send back with a change to it. */
 export interface TextThing {
@@ -158,6 +159,8 @@ export async function readThing(ctx: AppContext, p: Principal, given: Address): 
       if (body === undefined) throw new HttpError(404, `no page ${a.page} in ${ws.slug}/${doc.slug}; its pages: ${pagePaths(head).join(', ') || 'none'}`);
       return { address: `${ws.slug}/${doc.slug}/${a.page}`, version: head.id, text: body, kind: 'markdown', link: pageLink(ctx, ws.slug, doc.slug, head.yaml, a.page) };
     }
+    case 'journal-day':
+      return dayThing(ctx, p, a.workspace, a.day);
     case 'record': {
       const { decision, version } = await recordAt(ctx, p, a.ref);
       const link = recordLink(ctx, decision.workspace, decision.ref);

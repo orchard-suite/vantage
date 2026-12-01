@@ -10,7 +10,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { CallToolRequestSchema, ListToolsRequestSchema, type CallToolResult, type Tool } from '@modelcontextprotocol/sdk/types.js';
-import { GROUPS, groupOf } from './catalog.ts';
+import { GROUPS, READS, groupOf } from './catalog.ts';
 import { BUDGET } from './budget.ts';
 
 /** Whatever holds the tools: an MCP server in this process, a hub over HTTP, or both. */
@@ -99,11 +99,21 @@ function sizes(result: CallToolResult): { charsOut: number; binaryOut: number } 
   return { charsOut, binaryOut };
 }
 
+/**
+ * A tool as a client is shown it (VAN-5016): a tool that only reads says
+ * so, and no other tool does; its schema names no dialect, which every
+ * client reads alike and which costs each tool in the standing list.
+ */
+function listed(t: Tool): Tool {
+  const { $schema: _dialect, ...inputSchema } = t.inputSchema as Tool['inputSchema'] & { $schema?: unknown };
+  return { ...t, inputSchema, ...(READS.has(t.name) ? { annotations: { ...t.annotations, readOnlyHint: true } } : {}) };
+}
+
 export function createFront(backend: Backend, opts: FrontOptions): Server {
   const server = new Server({ name: opts.name, version: opts.version }, { capabilities: { tools: {} }, instructions: opts.instructions });
 
   server.setRequestHandler(ListToolsRequestSchema, async () => {
-    const every = await backend.listTools();
+    const every = (await backend.listTools()).map(listed);
     if (opts.all) return { tools: every };
     const core = opts.core.map((n) => every.find((t) => t.name === n)).filter((t): t is Tool => t !== undefined);
     return { tools: [...core, DOOR] };
