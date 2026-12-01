@@ -2506,6 +2506,61 @@ same rows, so a chart and an insight never disagree.
   and a person sees it on the Analytics tab of a workspace and at
   `/analytics/<zoom>`, with one picker for the zoom and one switch for
   mine or everyone.
+- **Reports stay in Orrery** (ORC-0053). Vantage keeps no reports: it
+  publishes the same facts as summarised tables, and an estate's Orrery
+  reads each as a dataset, where saved queries, reports, schedules, and
+  sending live. `GET /api/v1/analytics/tables` lists them:
+  - `vantage_runs_weekly`: a row a week, agent, and person: `runs`,
+    `items_worked`, `shipped`, `came_back`;
+  - `vantage_shipped_weekly`: a row a week and scope: `shipped`,
+    `median_hours` and `p85_hours` from claim to shipped, `releases`,
+    `came_back`;
+  - `vantage_waits_weekly`: a row a week and scope: `asks`, `approvals`,
+    `median_hours`, `waited_hours`.
+- `GET /api/v1/analytics/tables/<id>?weeks=12` answers one as
+  `{ columns, rows }`, each column with its type (`string`, `number`,
+  `datetime`) and each row its cells in the columns' order, the newest
+  week first. It counts only workspaces the caller may open: an org
+  admin's token reads the estate, anyone else's the workspaces they may
+  open, and `zoom` narrows it to a workspace, a scope, or `~`. `weeks` is
+  from 1 to 52. The answer stays under 60,000 bytes, what one tool call
+  carries: past that it keeps the newest weeks that fit, and
+  `X-Vantage-Weeks` says how many it kept of how many were asked.
+- **Wiring a dataset in Orrery.** Make the runner its own automation
+  token at org reader reach: an org admin or an org reader makes a viewer
+  token over the whole estate (`{"kind": "automation", "workspace":
+  "estate", "role": "viewer"}`). It writes nothing, and it reads the
+  estate only while its maker still does. A token over `*` reads only the
+  workspaces its maker belongs to. Keep it
+  in the estate's secret store beside the runner's other secrets, and
+  give it to the runner as `VANTAGE_URL` and `VANTAGE_TOKEN`. Orrery's
+  telemetry runner reads a table with `/vantage-read <table> --weeks 12`
+  (`runs-weekly`, `shipped-weekly`, `waits-weekly`). Define one dataset
+  a table, on the hub's Self-service page or with `PUT /v1/actions/<id>`:
+
+  ```yaml
+  id: vantage_runs_weekly
+  title: Vantage runs by week and agent
+  description: Agent runs a week, by agent and person, from Vantage.
+  tool: { tier: read }
+  dataset:
+    fresh: 1h
+    columns:
+      - { id: week, title: Week, type: datetime }
+      - { id: agent, title: Agent }
+      - { id: machine, title: Machine }
+      - { id: person, title: Person }
+      - { id: runs, title: Runs, type: number }
+      - { id: items_worked, title: Items worked, type: number }
+      - { id: shipped, title: Shipped, type: number }
+      - { id: came_back, title: Came back, type: number }
+  backend: { type: runner, runner: telemetry-runner, command: [/vantage-read, runs-weekly, --weeks, "12"], timeout: 30s }
+  ```
+
+  Leave out `access` to keep a dataset to Orrery's admins, or name the
+  audiences that may read it. A query reads it as the source
+  `$data:vantage_runs_weekly`. A column change here is a change to that
+  contract: the estate's dataset definitions move with it.
 
 ### Delegations and proposals
 

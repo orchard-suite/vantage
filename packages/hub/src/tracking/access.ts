@@ -35,9 +35,9 @@ export interface Reach {
   readonly within?: readonly string[];
 }
 
-/** The workspaces an automation token's scope covers: the ones it names, or every one its maker opens. */
+/** The workspaces an automation token's scope covers: the ones it names, or every one its maker opens (at the estate's reach, every workspace). */
 function covered(scope: TokenScope, open: readonly string[]): readonly string[] {
-  if (scope.reach === 'maker') return open;
+  if (scope.reach) return open;
   return scope.workspaceIds ?? (scope.workspaceId ? [scope.workspaceId] : []);
 }
 

@@ -6,23 +6,24 @@ export type Role = 'viewer' | 'author';
 
 /**
  * What an automation token reaches (VAN-2014): one workspace, a set of
- * workspaces, or every workspace its maker is a member of, each at one
- * role and never past what its maker holds there. Exactly one of
- * workspaceId, workspaceIds, and reach is set.
+ * workspaces, every workspace its maker is a member of, or, made by an org
+ * admin or an org reader, every workspace in the organization as a viewer
+ * (VAN-3081), each at one role and never past what its maker holds there.
+ * Exactly one of workspaceId, workspaceIds, and reach is set.
  */
 export interface TokenScope {
   /** The one workspace it may touch. */
   readonly workspaceId?: string;
   /** The workspaces it may touch. */
   readonly workspaceIds?: readonly string[];
-  /** Every workspace its maker is a member of, as they change. */
-  readonly reach?: 'maker';
+  /** maker: every workspace its maker is a member of, as they change. estate: every workspace in the organization, a viewer token at org reader reach, while its maker is an org admin or an org reader. */
+  readonly reach?: 'maker' | 'estate';
   readonly role?: Role;
 }
 
 /** Whether a token's scope reaches a workspace; its maker's own membership is checked beside it. */
 export function scopeReaches(scope: TokenScope, workspaceId: string): boolean {
-  if (scope.reach === 'maker') return true;
+  if (scope.reach) return true;
   if (scope.workspaceIds) return scope.workspaceIds.includes(workspaceId);
   return scope.workspaceId === workspaceId;
 }

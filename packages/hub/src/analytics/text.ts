@@ -10,6 +10,7 @@ import type { Principal } from '../auth/principal.ts';
 import { badRequest } from '../http.ts';
 import { dayText } from '../day.ts';
 import { tookText } from '../tracking/runs-text.ts';
+import { TABLES } from './tables.ts';
 import { analyticsOf, lensOf, lensPart, zoomOf, PART_ROWS, type AnalyticsAnswer, type Breakdown, type Counts, type Row } from './read.ts';
 
 const DAY_MS = 86_400_000;
@@ -72,7 +73,7 @@ export function analyticsText(a: AnalyticsAnswer): string {
     ...(a.bySize.length ? a.bySize.map((s) => `- ${s.size}: ${plural(s.n, 'item')}, median ${took(s.p50)}, 85% within ${took(s.p85)}`) : ['Nothing shipped.']),
     '',
     ...(['agents', 'people', 'scopes', 'workspaces'] as const).flatMap((b) => [...breakdownText(a, b, address), '']),
-    'The same facts as tables for Orrery datasets: GET /api/v1/analytics/tables (guide#analytics).',
+    `The same facts as tables for Orrery datasets: ${TABLES.map((t) => t.id).join(', ')}; GET /api/v1/analytics/tables (guide#analytics).`,
   ].join('\n');
 }
 

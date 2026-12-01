@@ -6,7 +6,7 @@ import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { body, principal, who } from './common.ts';
 import { createToken, listTokens, publicToken, revokeToken } from '../auth/tokens.ts';
-import { mayCreateTeamWorkspace, memberWorkspaces, requireWorkspace } from '../authz.ts';
+import { mayCreateTeamWorkspace, memberWorkspaces, readsEstate, requireWorkspace } from '../authz.ts';
 import { audit } from '../audit.ts';
 import { listGrants, revokeGrant } from '../auth/oauth.ts';
 import { agentLabel, createAgent, listAgents, revokeAgent } from '../auth/agents.ts';
@@ -17,6 +17,8 @@ import { NOTIFICATION_KINDS, heardKinds, setHeardKinds } from '../notify/notify.
 
 /** The workspace an automation token names to reach every workspace its maker is a member of (VAN-2014). */
 const EVERY_WORKSPACE = '*';
+/** The workspace an org admin's or an org reader's viewer token names to read every workspace in the organization, at org reader reach (VAN-3081). */
+const ESTATE = 'estate';
 /** The most workspaces one token names; past this, every workspace (*) is the scope. */
 const MAX_WORKSPACES = 50;
 
@@ -59,7 +61,7 @@ export function tokenRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     return c.json({ tokens: (await listTokens(ctx.db, p.orgId, all ? null : p.userId)).map(publicToken) });
   });
 
-  reg.add({ method: 'post', path: '/tokens', summary: 'Create a personal token, or an automation token scoped to one workspace (workspace), a set (workspaces), or every workspace the caller may open (workspace *; for an org reader, every workspace in the org), at one role that never passes the caller\'s own there; a viewer token for more than one workspace never writes (VAN-2014); with agent, the automation token signs in a new agent acting for the caller (VAN-2009), so what it does reads as that agent; the secret is returned once', tag: 'tokens', body: { name: 'label', kind: 'personal|automation', workspace: 'slug, or * for every workspace the caller is a member of (automation)', workspaces: 'slugs, in place of workspace (automation)', role: 'viewer|author (automation)', agent: "optional (automation): the name of the agent it signs in, such as a service's own name", expiresInDays: 'optional' }, responses: { '201': 'created with token' } });
+  reg.add({ method: 'post', path: '/tokens', summary: 'Create a personal token, or an automation token scoped to one workspace (workspace), a set (workspaces), or every workspace the caller may open (workspace *; for an org reader, every workspace in the org), or for an org admin or an org reader a viewer token over the whole estate at org reader reach (workspace estate), at one role that never passes the caller\'s own there; a viewer token for more than one workspace never writes (VAN-2014); with agent, the automation token signs in a new agent acting for the caller (VAN-2009), so what it does reads as that agent; the secret is returned once', tag: 'tokens', body: { name: 'label', kind: 'personal|automation', workspace: 'slug, * for every workspace the caller is a member of, or estate for every workspace as a viewer (automation; org admins and org readers)', workspaces: 'slugs, in place of workspace (automation)', role: 'viewer|author (automation)', agent: "optional (automation): the name of the agent it signs in, such as a service's own name", expiresInDays: 'optional' }, responses: { '201': 'created with token' } });
   app.post('/tokens', async (c) => {
     const p = principal(c);
     if (p.via === 'token' && p.token?.kind !== 'personal') throw forbidden('only a person or a personal token may mint tokens');
@@ -81,6 +83,10 @@ export function tokenRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
         scope = { workspaceIds: ids, role };
       } else if (input.workspace === EVERY_WORKSPACE) {
         scope = { reach: 'maker', role };
+      } else if (input.workspace === ESTATE) {
+        if (!readsEstate(p)) throw forbidden('a token over the whole estate is for org admins and org readers; * reaches every workspace you are a member of');
+        if (role !== 'viewer') throw forbidden('a token over the whole estate reads and never writes; make it a viewer');
+        scope = { reach: 'estate', role };
       } else {
         scope = { workspaceId: (await requireWorkspace(ctx.db, p, input.workspace!, role)).id, role };
       }
