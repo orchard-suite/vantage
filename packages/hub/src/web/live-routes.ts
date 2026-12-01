@@ -1,7 +1,9 @@
 /**
  * The viewer's live routes: the event stream per document, which carries
  * saves and renders as plain messages and presence beats as `presence`
- * events, and the beat a viewer posts to say where it is. Both resolve the
+ * events, and the beat a viewer posts to say where it is. Beside them, a
+ * person's own stream (VAN-3080): it says `items` when an item they own,
+ * hold, claim, or watch moves, or a run of theirs starts or ends. Both resolve the
  * document the way the bundle does, so a guest link works on them too.
  */
 import { Hono, type Context } from 'hono';
@@ -17,6 +19,7 @@ import { BeatSchema, forReader, nameCache, PRESENCE_CHANNEL_PREFIX, publishBeat,
 import { GUEST_LIMIT } from './pages.ts';
 import { reachOf } from '../tracking/access.ts';
 import { kindByPrefix } from '../tracking/kinds.ts';
+import { PERSON_EVENTS_PATH } from './live-page.ts';
 
 /** Beats per session per minute: a presenter sends at most five a second, with room for bursts. */
 export const BEAT_LIMIT = { requests: 600, windowMs: 60_000 };
@@ -24,7 +27,7 @@ export const BEAT_LIMIT = { requests: 600, windowMs: 60_000 };
 const GUEST_BEAT_LIMIT = { requests: 3_000, windowMs: 60_000 };
 const PING_MS = 25_000;
 
-export function liveRoutes(ctx: AppContext, live: Live, presence: Live, kinds: Live): Hono<HubEnv> {
+export function liveRoutes(ctx: AppContext, live: Live, presence: Live, kinds: Live, people: Live): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
   const guestLimiter = createRateLimiter(GUEST_LIMIT.requests, GUEST_LIMIT.windowMs);
   const guestBeats = createRateLimiter(GUEST_BEAT_LIMIT.requests, GUEST_BEAT_LIMIT.windowMs);
@@ -86,6 +89,45 @@ export function liveRoutes(ctx: AppContext, live: Live, presence: Live, kinds: L
   };
   app.get('/api/events', (c) => events(c, c.req.query('file')));
   app.get('/w/:workspace/:doc/api/events', (c) => events(c, `${c.req.param('workspace')}/${c.req.param('doc')}`));
+
+  // A person's own stream: their open pages read again when something of theirs moves; it never says what.
+  app.get(PERSON_EVENTS_PATH, (c) => {
+    const p = c.get('principal');
+    if (!p) throw new HttpError(401, 'sign in to hear your own work move');
+    const enc = new TextEncoder();
+    let unsubscribe: (() => Promise<void>) | undefined;
+    let ping: ReturnType<typeof setInterval> | undefined;
+    const stop = (): void => {
+      clearInterval(ping);
+      unsubscribe?.().catch((err: unknown) => ctx.log.debug('live.person.unsubscribe.failed', { error: err }));
+      unsubscribe = undefined;
+    };
+    const stream = new ReadableStream({
+      async start(controller) {
+        controller.enqueue(enc.encode(': connected\n\nretry: 1000\n\n'));
+        const write = (text: string): void => {
+          try {
+            controller.enqueue(enc.encode(text));
+          } catch {
+            // the stream closed between the notify and this write
+          }
+        };
+        const end = (): void => {
+          stop();
+          try {
+            controller.close();
+          } catch {
+            // already closed by the client
+          }
+        };
+        unsubscribe = await people.subscribe(p.userId, () => write('event: items\ndata: {}\n\n'), end);
+        ping = setInterval(() => write(': ping\n\n'), PING_MS);
+        c.req.raw.signal.addEventListener('abort', end);
+      },
+      cancel: stop,
+    });
+    return new Response(stream, { headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' } });
+  });
 
   const beat = async (c: Context<HubEnv>, file: string | undefined): Promise<Response> => {
     const resolved = await resolveFile(ctx, c, file, guestBeats, { recordGuestOpen: false });

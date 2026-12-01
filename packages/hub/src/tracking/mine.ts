@@ -27,6 +27,8 @@ export interface Mine {
   readonly owned: MineList;
   /** Items an agent acting for the person works now, under a live claim. */
   readonly running: MineList;
+  /** Items an agent of theirs stopped on before it finished, held for it to resume (VAN-3080). */
+  readonly stopped: MineList;
   /** Items that wait on the person, each with what it waits for, and the proposed records they accept or decline. */
   readonly waiting: MineList & { readonly why: Readonly<Record<string, readonly string[]>>; readonly records: { readonly rows: readonly WaitingRecord[]; readonly total: number }; readonly conflicts: { readonly rows: readonly WaitingConflict[]; readonly total: number } };
   /** Items the person watches. */
@@ -80,6 +82,7 @@ export async function mine(ctx: AppContext, p: Principal, limit = MINE_PAGE): Pr
   const list = async (rows: { rows: Row[]; total: number }): Promise<MineList> => ({ rows: rows.rows, total: rows.total });
   const owned = await list(await find(ctx, p, { owner: 'me', open: true, ...page }));
   const running = await list(await find(ctx, p, { working: 'me', ...page }));
+  const stopped = await list(await find(ctx, p, { resuming: 'me', ...page }));
   const w = await waitingOnMe(ctx, p, WAIT_SCAN);
   // A key it waits on that the person may not see is left out by find, as every list leaves it out.
   const waitRows = w.keys.length ? await find(ctx, p, { keys: w.keys, limit: Math.min(w.keys.length, 100) }) : { rows: [], total: 0 };
@@ -94,10 +97,10 @@ export async function mine(ctx: AppContext, p: Principal, limit = MINE_PAGE): Pr
   const soon = theirs.length ? await find(ctx, p, { keys: theirs, due: 'soon', limit }) : { rows: [], total: 0 };
   const due = { rows: [...overdue.rows, ...soon.rows].slice(0, limit), total: overdue.total + soon.total };
   const elsewhere = await asked;
-  return { owned, running, waiting, watched, due, ...(elsewhere ? { elsewhere } : {}) };
+  return { owned, running, stopped, waiting, watched, due, ...(elsewhere ? { elsewhere } : {}) };
 }
 
-const rowLine = (r: Row, why?: readonly string[]): string => `  ${r.key}  ${r.state}  ${r.title}  in ${r.workspace}${r.owner ? `  owner ${r.owner}` : ''}${r.run ? `  working: ${r.run}` : ''}${why?.length ? `  waits for you to ${why.join(' or ')}` : ''}${r.due?.overdue ? `  OVERDUE ${r.due.date}` : r.due?.soon ? `  due soon ${r.due.date}` : ''}`;
+const rowLine = (r: Row, why?: readonly string[]): string => `  ${r.key}  ${r.state}  ${r.title}  in ${r.workspace}${r.owner ? `  owner ${r.owner}` : ''}${r.run ? `  working: ${r.run}` : ''}${r.resume ? `  ${r.resume}` : ''}${why?.length ? `  waits for you to ${why.join(' or ')}` : ''}${r.due?.overdue ? `  OVERDUE ${r.due.date}` : r.due?.soon ? `  due soon ${r.due.date}` : ''}`;
 
 const recordLine = (r: WaitingRecord, root: string): string => `  ${r.ref}  proposed  ${r.title}  in ${r.workspace}${changesOf(r) ? `  ${changesOf(r)}` : ''}  waits for you to accept or decline it  ${root}${r.url}`;
 
@@ -129,6 +132,7 @@ export function mineText(m: Mine, root = ''): string {
     ...elsewhereText(m.elsewhere),
     '',
     ...section('Your agents work now', m.running, 'GET /api/v1/items?working=me'),
+    ...(m.stopped.total ? ['', ...section('Your agents stopped before they finished, held for them to resume', m.stopped, 'GET /api/v1/items?resuming=me')] : []),
     '',
     ...section('You own, not done', m.owned, 'GET /api/v1/items?owner=me'),
     '',

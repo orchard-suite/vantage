@@ -13,7 +13,7 @@ import { climb, climbReach } from './climb.ts';
 import { TICKET_NOT_CLOSED } from './tickets.ts';
 import { coveredSql } from './standing.ts';
 import { reachOf, withinWhere } from './access.ts';
-import { dayOf } from '../day.ts';
+import { clockOf, dayOf } from '../day.ts';
 import { inService } from '../in-service.ts';
 
 /** One item an agent may take, with what to read first. */
@@ -24,6 +24,8 @@ export interface QueueCard {
   readonly kind: string;
   readonly read: readonly string[];
   readonly handoff?: string;
+  /** Held for this agent to resume after its run before ended unfinished (VAN-3080), until when. */
+  readonly resume?: string;
 }
 
 /**
@@ -48,6 +50,7 @@ export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: reado
   params.push(...within.params);
   const where = `i.org_id = $1 and i.class in ('not-started', 'in-progress')${kinds} and ${within.sql} and ${inService('i.workspace_id')}
       and (i.claim_until is null or i.claim_until < now() or (i.claim_user = $3 and coalesce(i.claim_run, 'user:' || i.claim_user) = $5))
+      and (i.resume_until is null or i.resume_until < now() or i.resume_agent = $2)
       and not exists (select 1 from jsonb_array_elements(k.definition -> 'states') st where st ->> 'id' = i.state and coalesce((st ->> 'waits')::boolean, false))
       and not exists (select 1 from item_links l where l.item_id = i.id and l.rel = 'waits-on' and l.target like 'ticket:%' and ${TICKET_NOT_CLOSED})
       and ((i.delegated_by is not null and ((i.delegated_agent is null and ((i.owner_kind = 'user' and i.owner_id = $3) or (i.owner_kind = 'team' and i.owner_id = any($4::text[])))) or i.delegated_agent = $2))
@@ -55,8 +58,9 @@ export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: reado
         or ($2 <> '' and ${coveredSql(1, 2, 6)}))`;
   const total = Number((await ctx.db.query<{ n: number }>(`select count(*)::int as n from items i join item_kinds k on k.id = i.kind_id where ${where}`, params))[0]?.n ?? 0);
   const limit = Math.min(Math.max(1, opts.limit ?? 5), 20);
-  const rows = await ctx.db.query<{ id: string; key: string; title: string; state: string; prefix: string; files: number; definition: KindDef; document_id: string; parent_id: string | null; workspace_id: string; scope: string | null }>(
-    `select i.id, i.key, i.title, i.state, k.prefix, i.files, k.definition, k.document_id, i.parent_id, i.workspace_id, i.scope from items i join item_kinds k on k.id = i.kind_id where ${where} order by i.updated_at asc, i.key limit ${limit}`,
+  const rows = await ctx.db.query<{ id: string; key: string; title: string; state: string; prefix: string; files: number; definition: KindDef; document_id: string; parent_id: string | null; workspace_id: string; scope: string | null; resume_until: Date | null }>(
+    `select i.id, i.key, i.title, i.state, k.prefix, i.files, k.definition, k.document_id, i.parent_id, i.workspace_id, i.scope, case when i.resume_agent = $2 and i.resume_until > now() then i.resume_until end as resume_until
+       from items i join item_kinds k on k.id = i.kind_id where ${where} order by (i.resume_agent = $2 and i.resume_until > now()) desc nulls last, i.updated_at asc, i.key limit ${limit}`,
     params,
   );
   const cards: QueueCard[] = [];
@@ -72,7 +76,7 @@ export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: reado
     read.push(...(await climb(ctx, p, reach!, { id: r.id, parentId: r.parent_id, workspaceId: r.workspace_id, scope: r.scope })));
     if (r.files) read.push(`${r.key}#files (${r.files})`);
     const last = await maybe<{ data: { run: { handoff?: string } } }>(ctx.db, "select data from item_events where item_id = $1 and type = 'ran' order by position desc limit 1", [r.id]);
-    cards.push({ key: r.key, title: r.title, state: r.state, kind: r.prefix, read, ...(last?.data.run.handoff ? { handoff: last.data.run.handoff } : {}) });
+    cards.push({ key: r.key, title: r.title, state: r.state, kind: r.prefix, read, ...(last?.data.run.handoff ? { handoff: last.data.run.handoff } : {}), ...(r.resume_until ? { resume: clockOf(r.resume_until) } : {}) });
   }
   return { cards, total };
 }
@@ -83,6 +87,7 @@ export function queueText(q: { cards: readonly QueueCard[]; total: number }): st
   const lines = [`${q.total} item${q.total === 1 ? '' : 's'} you may pick up, oldest first:`];
   for (const c of q.cards) {
     lines.push('', `${c.key}  ${c.state}  ${c.title}`, `  read first: ${c.read.join('; ')}`);
+    if (c.resume) lines.push(`  yours to resume first, until ${c.resume}: a run of yours stopped on it before it finished, and claiming it reads where it stood`);
     if (c.handoff) lines.push(`  last handoff: ${c.handoff}`);
   }
   lines.push('', 'take one: vantage_item {"actions":[{"item":"<key>","claim":true}]}');

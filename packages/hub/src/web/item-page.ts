@@ -55,6 +55,8 @@ export interface ItemPageModel {
   readonly flowUrl?: string | undefined;
   /** The kinds its kind takes as parts; a person who writes it adds one of these. */
   readonly partKinds: readonly string[];
+  /** Who an agent's live claim is for, when the reader may stop its run: `me`, or that person's address for an author (VAN-3080). */
+  readonly stops?: string | undefined;
 }
 
 const STANDS: Record<Card['class'], string> = { 'not-started': 'has not started', 'in-progress': 'is under way', done: 'is done', parked: 'is parked' };
@@ -120,7 +122,9 @@ export function itemBody(ws: AccessibleWorkspace | undefined, wsName: string, m:
     row('Status', `${ring(c.class)}<b>${escapeHtml(c.stateText)}</b><span class="since">since ${escapeHtml(dayText(c.since))}</span>`),
     row('Owner', c.owner ? `${people([c.owner])}${ownerAlso(c)}` : '<span class="none">Nobody</span>'),
     ...(c.holders.some((h) => h !== c.owner) ? [row('Held by', people(c.holders))] : []),
-    ...(c.working ? [row('Working', `${agentFace(c.working.by, true)}<span>${escapeHtml(`${c.working.by}, until ${whenText(c.working.until)}`)}</span>`)] : []),
+    // A run whose bridge beats works it now; one with no bridge holds it until its claim runs out (VAN-3080).
+    ...(c.working ? [row('Working', `${agentFace(c.working.by, !!c.working.seen)}<span>${escapeHtml(c.working.seen ? `${c.working.by}, working now` : `${c.working.by}, until ${whenText(c.working.until)}`)}</span>`)] : []),
+    ...(c.resume ? [row('Working', `${agentFace(c.resume.agent, false)}<span>${escapeHtml(`Stopped before it finished; held for ${c.resume.agent} to resume until ${whenText(c.resume.until)}`)}</span>`)] : []),
     ...(c.delegated ? [row('Delegated', escapeHtml(c.delegated))] : []),
     ...(c.due ? [row('Due', `${escapeHtml(dueText(c.due))}${c.due.overdue ? ' <span class="pill bad">Overdue</span>' : ''}`)] : []),
     ...Object.entries(c.labels).filter(([k]) => !(c.due && k === 'due')).map(([k, v]) => row(escapeHtml(labelName(k)), keyedHtml(String(v), m.keys))),
@@ -139,10 +143,12 @@ export function itemBody(ws: AccessibleWorkspace | undefined, wsName: string, m:
   const holdBtn = m.author ? `<button role="menuitem" type="button" data-work="${escapeHtml(api)}/${m.held ? 'release' : 'hold'}">${m.held ? 'Let go of it' : 'Hold it'}</button>` : '';
   const watchBtn = `<button role="menuitem" type="button" data-work="${escapeHtml(api)}/${m.watching ? 'release' : 'hold'}" data-body='{"watch":true}' title="${m.watching ? 'Stop hearing about it' : 'Hear about its questions, answers, due dates, and lapsed runs without holding it'}">${m.watching ? 'Stop watching' : 'Watch'}</button>`;
   const moves = m.moves.map((o) => moveHtml(api, o)).join('');
+  // A person stops an agent's run by letting go of its claim for it (VAN-3080): the claim ends, and the run changes the item no more.
+  const stopBtn = m.stops ? `<button class="btn sm" type="button" data-work="${escapeHtml(api)}/release" data-body="${escapeHtml(JSON.stringify({ person: m.stops }))}" title="End the claim; the run's next change to this item is refused">Stop this run</button>` : '';
   const more = `<details class="item-more"><summary class="btn sm" aria-label="More acts">${ico('more', 15)}</summary><div class="menu" role="menu">${holdBtn}${watchBtn}</div></details>`;
-  const actions = `<section class="rl-sec work-actions item-acts" aria-label="Moves open to you">${moves || '<p class="rl-none">No move is open to you from here.</p>'}${more}<p class="work-error" role="alert" hidden></p></section>`;
+  const actions = `<section class="rl-sec work-actions item-acts" aria-label="Moves open to you">${moves || '<p class="rl-none">No move is open to you from here.</p>'}${stopBtn}${more}<p class="work-error" role="alert" hidden></p></section>`;
   const when = c.outlook ? whenSection(c.outlook, m.keys, c.related) : '';
-  const rail = `<aside class="rec-rail" aria-label="About this item"><dl class="rec-props">${props.join('')}</dl>${actions}${when}</aside>`;
+  const rail = `<aside class="rec-rail" aria-label="About this item" data-live="rail"><dl class="rec-props">${props.join('')}</dl>${actions}${when}</aside>`;
   const noteForm = m.author ? `<form class="work-note item-say" data-api="${escapeHtml(api)}/notes"><label class="sr-only" for="work-note">Add a note</label><textarea class="field" id="work-note" name="text" rows="2" maxlength="4000" placeholder="Add a note" required></textarea><button class="btn sm">Add note</button></form>` : '';
   const notes = m.notes.map((n) => `<li class="note"><div class="dec-body">${bodyHtml(`${c.key}-n`, n, m.keys)}</div></li>`).join('');
   const files = m.files.length ? `<h2>Files</h2><ul class="dec-links">${m.files.map((f) => `<li><a href="${escapeHtml(api)}/files/${encodeURIComponent(f.id)}">${escapeHtml(f.name)}</a> <span class="caps">${f.size.toLocaleString('en-US')} bytes</span></li>`).join('')}</ul>` : '';
@@ -150,7 +156,7 @@ export function itemBody(ws: AccessibleWorkspace | undefined, wsName: string, m:
   const linkWords = (t: string): string => t.replace(/\blinked part of$/, parent ? `made it a part of ${parent.key}` : 'linked it as a part').replace(/\b(un)?linked (waits on|came from|relates|duplicates|decision|proof|box|view|toward|threatens|became|adds|changes|retires)$/, (_, un: string | undefined, rel: string) => `${un ? 'removed' : 'added'} a "${rel}" link`);
   const events = m.history.map((x) => { const h = historyLine(x); return `<li>${h.at ? `<time>${escapeHtml(h.at)}</time>` : ''}<span>${keyedHtml(linkWords(h.text), m.keys)}</span></li>`; }).join('');
   // One stream, as a person follows the work: what happened, the notes on it, and the note they add next.
-  const activity = events || notes || noteForm ? `<h2>Activity</h2><ol class="item-history">${events}${notes}</ol>${noteForm}` : '';
+  const activity = events || notes || noteForm ? `<h2>Activity</h2><ol class="item-history" data-live="history">${events}${notes}</ol>${noteForm}` : '';
   const body = c.hasBody ? `<section class="work-body rec-body" aria-label="The work"><h2>About this work</h2>${m.body.trim() ? bodyHtml(`${c.key}-b`, m.body, m.keys) : '<p class="none">No description yet.</p>'}</section>` : '';
   const proposal = c.proposal ? `<article class="dec-body">${proposalSection(api, c.proposal, !!m.accepts)}</article>` : '';
   const standing = m.evidence?.length || m.barred?.length ? standingSection(m.evidence ?? [], m.barred ?? []) : '<div class="work-live" data-runs></div>';

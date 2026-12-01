@@ -1412,9 +1412,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   none, and the watchers), a question answered (the person whose run
   asked it, and the watchers), a mention in a note (`@email` or
   `<@email>`, a person who may read the workspace), due soon and overdue
-  (the owner, the holders, and the watchers), and a run whose claim
-  lapsed before it finished (the claim's person, the owner, and the
-  watchers), and a move the hub made on the item's proof, when it landed
+  (the owner, the holders, and the watchers), and a run that stopped
+  before it finished, lost, lapsed, or exited (the claim's person, the
+  owner, and the watchers), and a move the hub made on the item's proof, when it landed
   or reopened (the owner, the holders, and the watchers, beside anyone a
   move out of the new state waits for), told once the transaction that
   moved it commits, from a write, a commit, a connector run, a drift
@@ -1422,8 +1422,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   goes to its person. A watch is an event like a hold: `watched` and
   `unwatched`, through hold and release. Due soon and overdue are found
   by a daily job at `DUE_NOTICE_CRON` (default 07:00) in the hub's time
-  zone, from the day it last ran, and on any change to `due`; a sweep
-  every five minutes finds lapsed claims. Each is sent once per person
+  zone, from the day it last ran, and on any change to `due`; a run that
+  stops before it finishes is told as its claim ends. Each is sent once per person
   and per item and date, or per run and claim end. A person picks the
   kinds they hear on the Account page (`PUT /me/notifications`); a
   workspace's settings still choose its kinds and routes. Every kind
@@ -1548,7 +1548,21 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   is refused, and a document save over the API names `expectedVersion`.
   Any record, page, document, view, or item can be leased by a run for
   20 minutes, renewed by any call it makes on the thing; an item's lease
-  is its claim. Reads, outlines, and the viewer show who holds it and
+  is its claim.
+- **Live runs.** A bridged run beats every 15 seconds for its whole
+  session, with where it stands in git; a beat is a row on the run, never
+  an item event. Its claims last while the beats arrive. A worker pass
+  every 15 seconds ends the claims of a run unheard for 45 seconds as
+  `lost`, and claims past their end as `lapsed`, with the notice; a
+  session that closes ends its claims as `exited` at once; a person stops
+  a run by letting go of its claim (`stopped`), and the run's next write
+  to the item is refused. A lost run that beats again takes back each
+  claim nobody took. While a run's claim holds, another agent run's
+  writes to the item are refused. After an unfinished end the item is
+  held two minutes for the same agent, and the next claim answers a
+  resume card. A person's pages (the Inbox, My work, an item) listen on
+  their own stream, `/api/me/events`, and read again when something of
+  theirs moves (VAN-3080). Reads, outlines, and the viewer show who holds it and
   since when, and a lease never blocks a write. A note or question on a
   thing goes on the broker naming its leaseholder and owner, and each
   person named is told through Dispatch (VAN-3066).

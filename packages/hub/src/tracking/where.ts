@@ -16,6 +16,7 @@ import { dayOf } from '../day.ts';
 import type { ItemState, LinkRel } from './state.ts';
 import type { Sort } from './query.ts';
 import { personByAddress } from '../auth/people.ts';
+import { RUN_GONE_SQL } from './liveness.ts';
 
 export interface FindQuery {
   readonly kinds?: readonly string[];
@@ -38,6 +39,8 @@ export interface FindQuery {
   readonly watcher?: string;
   /** `me`, or a person's email: the items an agent of theirs works now, under a live claim. */
   readonly working?: string;
+  /** `me`, or a person's email: the items held for an agent of theirs to resume, after its run ended unfinished (VAN-3080). */
+  readonly resuming?: string;
   /** Only items not done and not parked. */
   readonly open?: boolean;
   /** Only these items, by key. */
@@ -96,7 +99,9 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
   else if (q.holder) add((n) => `i.holders ? $${n}`, await person(q.holder));
   if (q.asker) add((n) => `i.asker_id = $${n}`, await person(q.asker));
   if (q.watcher) add((n) => `i.watchers ? $${n}`, await person(q.watcher));
-  if (q.working) add((n) => `(i.claim_user = $${n} and i.claim_agent is not null and i.claim_until > now())`, await person(q.working));
+  // A run that ended or went quiet works nothing, though the pass has not yet ended its claim (VAN-3080).
+  if (q.resuming) add((n) => `(i.resume_until > now() and (i.claim_user is null or i.claim_until <= now()) and exists (select 1 from agents a where a.id = i.resume_agent and a.user_id = $${n}))`, await person(q.resuming));
+  if (q.working) add((n) => `(i.claim_user = $${n} and i.claim_agent is not null and i.claim_until > now() and not exists (select 1 from runs r where r.org_id = i.org_id and r.id = i.claim_run and ${RUN_GONE_SQL}))`, await person(q.working));
   if (q.open) where.push("i.class not in ('done', 'parked')");
   if (q.keys) add((n) => `i.key = any($${n}::text[])`, [...q.keys]);
   if (q.ids) add((n) => `i.id = any($${n}::text[])`, [...q.ids]);

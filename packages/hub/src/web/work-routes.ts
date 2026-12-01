@@ -25,7 +25,9 @@ import { appPage } from './frame.ts';
 import { frameWorkspaces } from './home.ts';
 import { homeDocuments } from './home-data.ts';
 import { spaceName } from './library.ts';
-import { findItem } from '../tracking/access.ts';
+import { findItem, type Found } from '../tracking/access.ts';
+import { claimHolds } from '../tracking/liveness.ts';
+import { LIVE_SCRIPT } from './live-page.ts';
 import { membersOf, openMoves } from '../tracking/gate.ts';
 import { barredApprovals, evidenceRows } from './work-evidence.ts';
 import { flowHref } from './flow-page.ts';
@@ -130,6 +132,15 @@ async function eventsOf(ctx: AppContext, kind: KindRow): Promise<string | undefi
   return d ? `/w/${encodeURIComponent(d.ws)}/${encodeURIComponent(d.slug)}/api/events?kinds=${encodeURIComponent(kind.prefix)}` : undefined;
 }
 
+/** Whom the reader names to stop the agent run that claims an item: themselves, or, as an author, the person it works for (VAN-3080). */
+async function stopsFor(ctx: AppContext, p: Principal, f: Found): Promise<string | undefined> {
+  const c = f.item.claim;
+  if (!c?.agentId || !(await claimHolds(ctx.dbRead, p.orgId, c))) return undefined;
+  if (c.userId === p.userId) return 'me';
+  if (f.caller.role !== 'author') return undefined;
+  return (await maybe<{ email: string | null }>(ctx.dbRead, 'select email from users where id = $1', [c.userId]))?.email ?? undefined;
+}
+
 export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise<HomeUser>, agents: AgentSetup): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
 
@@ -143,7 +154,7 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const csrf = c.get('csrf');
     const names = new Map(workspaces.map((w) => [w.slug, spaceName(w, p.userId)]));
     const body = mineBody(await mine(ctx, p), await personNotifications(ctx, p.userId, 20), Date.now(), (slug) => names.get(slug) ?? slug);
-    return c.html(appPage({ title: 'My work', nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'work' }, agents, body }, RULE_SCRIPT + INBOX_SCRIPT + WORK_SCRIPT + COMMENT_SCRIPT + APPROVAL_SCRIPT));
+    return c.html(appPage({ title: 'My work', nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'work' }, agents, body }, RULE_SCRIPT + INBOX_SCRIPT + WORK_SCRIPT + COMMENT_SCRIPT + APPROVAL_SCRIPT + LIVE_SCRIPT));
   });
 
   // One approval that waits on the reader in another system (VAN-5013), read again from the catalog: the pane, or a page.
@@ -320,10 +331,11 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
       barred: barredApprovals(f.kind.definition, f.item, f.caller, members),
       flowUrl: ws ? flowHref(ws.slug, f.kind.prefix) : undefined,
       partKinds: f.kind.definition.parts,
+      stops: await stopsFor(ctx, p, f),
     });
     // The Inbox's pane asks for the item alone.
     if (c.req.query('pane')) return c.html(`<div class="pane">${html}</div>`);
-    return c.html(appPage({ title: `${card.key} ${card.title}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: workspace ? { kind: 'workspace', slug: workspace.slug } : { kind: 'home' }, agents, body: html }, WORK_SCRIPT));
+    return c.html(appPage({ title: `${card.key} ${card.title}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: workspace ? { kind: 'workspace', slug: workspace.slug } : { kind: 'home' }, agents, body: html }, WORK_SCRIPT + LIVE_SCRIPT));
   });
 
   // An item's plan (VAN-5011): the roadmap surface over the item and every item below it.

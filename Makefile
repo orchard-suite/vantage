@@ -20,8 +20,13 @@ check:
 # never against main as it is now: a landing that moves main while this
 # check runs changes origin/main, and none of its changes are this tree's
 # to judge.
-EVAL_INPUTS = skills evals .claude-plugin .mcp.json
+# The gate's own record of each case's scores is no input: committing it
+# after a pass does not make the landing judge the skills again.
+EVAL_INPUTS = skills evals .claude-plugin .mcp.json ':(exclude)evals/baseline.json'
 EVAL_PASSED ?= $(HOME)/.cache/vantage/evals-passed
+# The gate judges each case against its own recent scores in
+# evals/baseline.json, checks a low case again before it fails it, and on a
+# pass records the scores there for the lander to commit (VAN-5014).
 evals:
 	@base=$$(git merge-base HEAD origin/main); \
 	if git diff --quiet $$base -- $(EVAL_INPUTS); then \
@@ -31,7 +36,7 @@ evals:
 		if [ -f "$(EVAL_PASSED)/$$inputs" ] && git diff --quiet HEAD -- $(EVAL_INPUTS); then \
 			echo "evals: these skills and evals passed on this machine already ($$inputs)"; \
 		else \
-			claude plugin eval . --runs 3 --concurrency 8 --judge-model sonnet --threshold 0.8 --ablation none --trust-plugin --no-publish \
+			bun scripts/eval-gate.ts \
 				&& mkdir -p "$(EVAL_PASSED)" && touch "$(EVAL_PASSED)/$$inputs"; \
 		fi; \
 	fi

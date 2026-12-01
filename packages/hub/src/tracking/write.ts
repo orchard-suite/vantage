@@ -35,6 +35,8 @@ import { isRequest } from './risk.ts';
 import { actOnInsights } from '../insights/insight.ts';
 import { queueDetectors } from '../insights/queue.ts';
 import { personByAddress } from '../auth/people.ts';
+import { clockOf } from '../day.ts';
+import { claimHolds, freesText, holderLabel, holderText, releaseHow } from './liveness.ts';
 
 /** What a write answers: one line, and the item as it stands after. */
 export interface WriteAnswer {
@@ -153,6 +155,31 @@ async function refuseLocked(tx: Db, p: Principal, workspaceId: string | undefine
   if (refused) throw forbidden(refused);
 }
 
+/**
+ * A live claim fences its item (VAN-3080): another agent run's change to it
+ * is refused and names the holder. A note and a watch still land: the item
+ * is where others talk to the run that works it (VAN-3066). A claim takes
+ * its own refusal, which also says when it frees. A person is not fenced
+ * here; a person may stop the run.
+ */
+/** The events that only talk on an item, which a claim never fences. */
+const TALK: readonly EventData['type'][] = ['noted', 'watched', 'unwatched'];
+
+async function fence(tx: Db, p: Principal, s: ItemState | undefined, events: readonly Pending[]): Promise<void> {
+  if (!s || !isAgent(p) || p.module) return;
+  if (events.every((e) => e.id !== s.id || TALK.includes(e.data.type))) return;
+  if (s.claim && !claimedBy(s.claim, p) && (await claimHolds(tx, p.orgId, s.claim))) throw new HttpError(409, `${s.key} is claimed by ${await holderText(tx, p, s.claim)}; only the run that holds it writes to it, and vantage_queue offers it again ${await freesText(tx, p.orgId, s.claim)}`);
+  // A run a person stopped on this item writes to it no more; another run may take it.
+  const stopped = await maybe<{ at: Date }>(
+    tx,
+    `select e.at from item_events e where e.item_id = $1 and e.type = 'released' and e.data ->> 'how' = 'stopped'
+        and (select c.data ->> 'run' from item_events c where c.item_id = e.item_id and c.type = 'claimed' and c.position < e.position order by c.position desc limit 1) = $2
+      order by e.position desc limit 1`,
+    [s.id, runOf(p)],
+  );
+  if (stopped) throw new HttpError(409, `a person stopped your run on ${s.key} at ${clockOf(stopped.at)}; stop working on it, and say so to your person`);
+}
+
 async function written(c: Commit, itemId: string | undefined, act: Parameters<typeof commit>[2], appended: Appended[]): Promise<WriteAnswer> {
   return c.ctx.db.transaction(async (tx) => {
     await lockFeed(tx, c.p.orgId);
@@ -160,6 +187,7 @@ async function written(c: Commit, itemId: string | undefined, act: Parameters<ty
     if (prior) return { status: 'repeat' as const, line: prior.answer, key: prior.key };
     const before = itemId ? await stateById(tx, itemId, true) : undefined;
     const out = await act(tx, before);
+    await fence(tx, c.p, before, out.events);
     // Any call the claiming run makes on its item renews the claim once half of it has run, so no model spends a turn on a heartbeat.
     const claimed = before?.claim;
     if (claimed && claimedBy(claimed, c.p) && Date.parse(claimed.until) - Date.now() < (CLAIM_MINUTES * 60_000) / 2 && Date.parse(claimed.until) > Date.now() && !out.events.some((e) => e.data.type === 'claimed' || e.data.type === 'renewed' || (e.data.type === 'released' && e.data.userId === c.p.userId))) {
@@ -478,7 +506,9 @@ export async function release(ctx: AppContext, p: Principal, ref: string, person
     const s = before!;
     const name = userId === p.userId ? 'you' : person!;
     if (!s.holders.includes(userId)) return { events: [], line: `unchanged: ${name} do not hold ${s.key}`, key: s.key, named: (x) => namedBy(f.kind.definition, x, members) };
-    return { events: [{ id: s.id, data: { type: 'released', userId } }], line: `${s.key} is released by ${name}`, key: s.key, named: (x) => namedBy(f.kind.definition, x, members) };
+    // A person who lets go of an agent's claim stops its run (VAN-3080): its next write to the item is refused.
+    const how = releaseHow(s.claim, p, userId);
+    return { events: [{ id: s.id, data: { type: 'released', userId, ...(how ? { how } : {}) } }], line: how === 'stopped' ? `${s.key}: the run of ${await holderLabel(_tx, s.claim!)} is stopped, and the item is free` : `${s.key} is released by ${name}`, key: s.key, named: (x) => namedBy(f.kind.definition, x, members) };
   });
   // Letting go of shipped work nobody reported done leaves it short of shipped for good; the one letting go hears it now (VAN-3071).
   return out.status === 'done' ? { ...out, line: `${out.line}${await unreportedHint(ctx.db, f.item.id, out.key)}` } : out;

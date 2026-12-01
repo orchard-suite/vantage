@@ -16,7 +16,7 @@ import type { Live } from '../live.ts';
 import { createLive } from '../live.ts';
 import { liveRoutes } from './live-routes.ts';
 import { PRESENCE_CHANNEL_PREFIX } from '../presence.ts';
-import { KIND_CHANNEL_PREFIX } from '../tracking/store.ts';
+import { KIND_CHANNEL_PREFIX, PERSON_CHANNEL_PREFIX } from '../tracking/store.ts';
 import type { OidcProvider } from '../auth/oidc.ts';
 import { HUB_VERSION } from '../version.ts';
 
@@ -38,6 +38,7 @@ export function createHubApp(ctx: AppContext, opts: HubAppOptions = {}): Hono<Hu
   const live = opts.live ?? createLive(ctx.db, ctx.log);
   const presence = opts.presence ?? createLive(ctx.db, ctx.log, PRESENCE_CHANNEL_PREFIX);
   const kinds = createLive(ctx.db, ctx.log, KIND_CHANNEL_PREFIX);
+  const people = createLive(ctx.db, ctx.log, PERSON_CHANNEL_PREFIX);
   app.onError(errorHandler(ctx));
   // A stopping pod tells each client to close its connection after this answer, so the next
   // request opens one to a pod that stays, not to a socket that vanishes with this pod.
@@ -80,7 +81,7 @@ export function createHubApp(ctx: AppContext, opts: HubAppOptions = {}): Hono<Hu
   app.route('/', oauthRoutes(ctx));
   app.route('/', mcpRoutes(ctx));
   app.route('/', browserTelemetryRoutes(ctx));
-  app.route('/', liveRoutes(ctx, live, presence, kinds));
+  app.route('/', liveRoutes(ctx, live, presence, kinds, people));
   app.route('/', pageRoutes(ctx, api.routes));
   app.notFound((c) => (isPageRequest(c) ? pageError(c, ctx.config, 404) : c.json({ error: 'not found', path: c.req.path }, 404)));
   return app;

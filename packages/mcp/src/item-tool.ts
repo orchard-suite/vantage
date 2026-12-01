@@ -36,7 +36,7 @@ const action = {
     .union([z.enum(['first', 'last']), z.object({ before: z.string() }).strict(), z.object({ after: z.string() }).strict()])
     .optional()
     .describe('Put the item in order among its kind in its horizon: first, last, or beside another item there'),
-  claim: z.union([z.boolean(), z.number().int().min(1).max(240)]).optional().describe('Take the item for a while (true: 20 minutes, or a number of minutes); any call you make on it renews the claim'),
+  claim: z.union([z.boolean(), z.number().int().min(1).max(240)]).optional().describe('Take the item. On a laptop the claim lasts while your session beats; with no bridge, for a while (true: 20 minutes, or a number of minutes), and any call you make on it renews it'),
   handout: z
     .object({
       name: z.string().max(80).optional().describe('A short name for what this run was handed, shown on its lane'),

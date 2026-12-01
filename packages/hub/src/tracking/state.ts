@@ -38,6 +38,8 @@ export interface ItemState {
   readonly links: readonly { readonly rel: LinkRel; readonly target: string }[];
   /** Who claims the item and until when; a claim past its end holds nothing. */
   readonly claim: Claim | null;
+  /** Who may resume it first, after a run ended unfinished (VAN-3080): that run's agent, until a short time after. */
+  readonly resume: Resume | null;
   /** Who answers for it (VAN-3024): a person or a team, set by assigning it. */
   readonly owner: Owner | null;
   /** Who the owner handed it to: the owner's agents, or one named agent. */
@@ -77,6 +79,27 @@ export interface ItemState {
 export interface Claim {
   readonly userId: string;
   readonly agentId: string | null;
+  readonly run: string;
+  readonly until: string;
+}
+
+/**
+ * How a claim ended (VAN-3080): the run finished or let go; its session
+ * exited; its beats stopped; it ran past its end with no bridge to beat; a
+ * person stopped it.
+ */
+export const RELEASE_HOWS = ['finished', 'released', 'exited', 'lost', 'lapsed', 'stopped'] as const;
+export type ReleaseHow = (typeof RELEASE_HOWS)[number];
+
+/** The ends that leave work unfinished, after which the same agent may resume first. */
+export const UNFINISHED: readonly ReleaseHow[] = ['exited', 'lost', 'lapsed'];
+
+/** How long, after a run ends unfinished, its item is held for the same agent to resume. */
+export const RESUME_MINUTES = 2;
+
+/** The agent an item is held for after a run ended unfinished, the run that ended, and until when. */
+export interface Resume {
+  readonly agentId: string;
   readonly run: string;
   readonly until: string;
 }
@@ -122,12 +145,14 @@ export type EventData =
   | { readonly type: 'restated'; readonly from: string; readonly to: string; readonly class: StateClass; readonly version: string }
   /** Its proof now earns a done item another grade, with no move (VAN-3079): a part it waits on was certified. Only the hub writes one. */
   | { readonly type: 'graded'; readonly grade: Grade; readonly note?: string }
-  | { readonly type: 'claimed'; readonly userId: string; readonly until: string; readonly agentId?: string | null; readonly run?: string }
+  /** `back` marks a run taking back a claim its beats lost, once they come again (VAN-3080). */
+  | { readonly type: 'claimed'; readonly userId: string; readonly until: string; readonly agentId?: string | null; readonly run?: string; readonly back?: true }
   | { readonly type: 'renewed'; readonly until: string }
   | { readonly type: 'ran'; readonly run: RunRecord }
   | { readonly type: 'erased'; readonly reason: string }
   | { readonly type: 'held'; readonly userId: string }
-  | { readonly type: 'released'; readonly userId: string }
+  /** `how` says how the claim it ends ended (VAN-3080); absent on a release from before it was kept, or one that ends a hold alone. */
+  | { readonly type: 'released'; readonly userId: string; readonly how?: ReleaseHow }
   | { readonly type: 'watched'; readonly userId: string }
   | { readonly type: 'unwatched'; readonly userId: string }
   | { readonly type: 'noted'; readonly text: string; readonly said?: Said }
@@ -227,6 +252,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       enteredFrom: null,
       holders: [],
       claim: null,
+      resume: null,
       owner: d.owner ?? null,
       delegate: null,
       scope: d.scope ?? null,
@@ -292,14 +318,18 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       return before.class === 'done' ? { ...s, grade: d.grade } : s;
     case 'held':
       return before.holders.includes(d.userId) ? s : { ...s, holders: [...before.holders, d.userId], workedBy: worked(d.userId), workedIn: workedIn(d.userId) };
-    case 'released':
-      return { ...s, holders: before.holders.filter((h) => h !== d.userId), claim: before.claim?.userId === d.userId ? null : before.claim };
+    case 'released': {
+      const ends = before.claim?.userId === d.userId ? before.claim : null;
+      // A run that ended unfinished leaves its item held for its agent a short time (VAN-3080).
+      const resume = ends?.agentId && d.how && UNFINISHED.includes(d.how) ? { agentId: ends.agentId, run: ends.run, until: new Date(Date.parse(e.at) + RESUME_MINUTES * 60_000).toISOString() } : ends ? null : before.resume;
+      return { ...s, holders: before.holders.filter((h) => h !== d.userId), claim: ends ? null : before.claim, resume };
+    }
     case 'watched':
       return before.watchers.includes(d.userId) ? s : { ...s, watchers: [...before.watchers, d.userId] };
     case 'unwatched':
       return { ...s, watchers: before.watchers.filter((w) => w !== d.userId) };
     case 'claimed':
-      return { ...s, holders: before.holders.includes(d.userId) ? before.holders : [...before.holders, d.userId], workedBy: worked(d.userId), workedIn: workedIn(d.userId), claim: { userId: d.userId, agentId: d.agentId ?? null, run: d.run ?? `user:${d.userId}`, until: d.until } };
+      return { ...s, holders: before.holders.includes(d.userId) ? before.holders : [...before.holders, d.userId], workedBy: worked(d.userId), workedIn: workedIn(d.userId), claim: { userId: d.userId, agentId: d.agentId ?? null, run: d.run ?? `user:${d.userId}`, until: d.until }, resume: null };
     case 'renewed':
       return { ...s, claim: before.claim ? { ...before.claim, until: d.until } : null };
     case 'ran':

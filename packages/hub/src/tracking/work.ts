@@ -19,22 +19,19 @@ import { requirePerson } from './apps.ts';
 import { clockOf } from '../day.ts';
 import { actorOf, claimedBy, commit, repeat, type WriteAnswer } from './write.ts';
 import { handoutOf, keepHandout, type HandOutInput } from './handout.ts';
+import { claimHolds, freesText, holderText, runBeats } from './liveness.ts';
+import { resumeCard } from './resume.ts';
 
-const live = (claim: ItemState['claim'], now = Date.now()): boolean => !!claim && Date.parse(claim.until) > now;
 const until = (minutes: number): string => new Date(Date.now() + minutes * 60_000).toISOString();
 
-/** Who holds a live claim, as a refusal names it: another person, or another run of the caller's own. */
-async function holderText(tx: Db, p: Principal, c: Claim): Promise<string> {
-  if (c.userId !== p.userId) return 'another person';
-  const agent = c.agentId ? (await agentLabels(tx, [c.agentId])).get(c.agentId) : undefined;
-  return `another run of yours${agent ? ` (${agent})` : ''}`;
-}
 
 /**
  * Takes an item for a set time (VAN-3010). Two claims on one
  * item cannot both hold: the row lock and the feed lock order them, and the
- * second finds the first. A claim past its end holds nothing; the next
- * claim lets the lapsed claimant go first.
+ * second finds the first. A claim past its end, or one whose run ended or
+ * went quiet, holds nothing, and the next claim ends it with how it ended
+ * (VAN-3080). After a run ends unfinished, its item is held a short time
+ * for the same agent; a claim after it answers where that run stood.
  */
 export async function claim(ctx: AppContext, p: Principal, ref: string, minutes: number | undefined, key: string | undefined, handout?: HandOutInput): Promise<WriteAnswer> {
   requirePerson(p, 'a claim');
@@ -52,12 +49,24 @@ export async function claim(ctx: AppContext, p: Principal, ref: string, minutes:
     const s = before!;
     const named = (x: ItemState): ReturnType<typeof namedBy> => namedBy(f.kind.definition, x, members);
     if (s.class === 'done' || s.class === 'parked') throw new HttpError(409, `${s.key} is ${s.state}; there is no work to claim`);
-    if (s.claim && live(s.claim) && !claimedBy(s.claim, p)) throw new HttpError(409, `${s.key} is claimed by ${await holderText(tx, p, s.claim)} until ${clockOf(s.claim.until)}; vantage_queue offers it again when the claim runs out`);
+    const holds = !!s.claim && (await claimHolds(tx, p.orgId, s.claim));
+    if (s.claim && holds && !claimedBy(s.claim, p)) {
+      throw new HttpError(409, `${s.key} is claimed by ${await holderText(tx, p, s.claim)}; vantage_queue offers it again ${await freesText(tx, p.orgId, s.claim)}`);
+    }
+    if (s.resume && Date.parse(s.resume.until) > Date.now() && s.resume.agentId !== p.agent?.id) {
+      const agent = (await agentLabels(tx, [s.resume.agentId])).get(s.resume.agentId) ?? 'its agent';
+      throw new HttpError(409, `${s.key} is held for ${agent} to resume until ${clockOf(s.resume.until)}; vantage_queue offers it again then`);
+    }
     const events: { id: string; data: EventData }[] = [];
-    if (s.claim && !live(s.claim) && s.claim.userId !== p.userId) events.push({ id: s.id, data: { type: 'released', userId: s.claim.userId } });
-    events.push({ id: s.id, data: { type: 'claimed', userId: p.userId, until: until(mins), agentId: p.agent?.id ?? null, run: runOf(p) } });
+    // A claim that no longer holds ends with how it ended, so the history says the run before stopped (VAN-3080).
+    if (s.claim && !holds && !claimedBy(s.claim, p)) events.push({ id: s.id, data: { type: 'released', userId: s.claim.userId, how: Date.parse(s.claim.until) <= Date.now() ? 'lapsed' : 'lost' } });
+    const run = runOf(p);
+    events.push({ id: s.id, data: { type: 'claimed', userId: p.userId, until: until(mins), agentId: p.agent?.id ?? null, run } });
     if (given) await keepHandout(tx, p.orgId, actor, given);
-    return { events, line: `${s.key} is claimed by you for ${mins} minutes; any call you make on it renews the claim${given ? `; run ${actor.run} keeps its hand-out (runs/${actor.run})` : ''}`, key: s.key, named };
+    // A run taking a claim it did not hold reads where the run before stopped; renewing its own reads nothing new.
+    const card = s.claim && claimedBy(s.claim, p) ? '' : await resumeCard(tx, s.id, run);
+    const term = (await runBeats(tx, p.orgId, run)) ? 'while your session beats' : `for ${mins} minutes; any call you make on it renews the claim`;
+    return { events, line: `${s.key} is claimed by you ${term}; note each milestone on it in a line${given ? `; run ${actor.run} keeps its hand-out (runs/${actor.run})` : ''}${card}`, key: s.key, named };
   });
 }
 
@@ -97,7 +106,7 @@ export async function finish(ctx: AppContext, p: Principal, ref: string, input: 
   if (!mine) requireWorker(f, members);
   const out = await commit({ ctx, p, key }, f.item.id, async (tx, before) => {
     const s = before!;
-    if (s.claim && live(s.claim) && !claimedBy(s.claim, p)) throw new HttpError(409, `${s.key} is claimed by ${await holderText(tx, p, s.claim)} until ${clockOf(s.claim.until)}; the run that holds it finishes it`);
+    if (s.claim && !claimedBy(s.claim, p) && (await claimHolds(tx, p.orgId, s.claim))) throw new HttpError(409, `${s.key} is claimed by ${await holderText(tx, p, s.claim)}; the run that holds it finishes it`);
     const events: { id: string; data: EventData }[] = [{ id: s.id, data: { type: 'ran', run: { summary: r.summary.trim(), proof: r.proof, ...(r.handoff?.trim() ? { handoff: r.handoff.trim() } : {}), ...(r.seconds !== undefined ? { seconds: r.seconds } : {}), ...(r.cost ? { cost: r.cost } : {}) } } }];
     let moved = '';
     if (input.move && input.move !== s.state) {
@@ -106,7 +115,7 @@ export async function finish(ctx: AppContext, p: Principal, ref: string, input: 
       events.push({ id: s.id, data: { type: 'moved', from: s.state, to: input.move, class: classOf(def, input.move)!, note: r.summary.trim(), ...(attests(def, gate.move) ? { submits: { userId: p.userId, agentId: p.agent?.id ?? null } } : {}), ...(classOf(def, input.move) === 'done' ? { grade: gradeOfMove(gate.move) } : {}) } });
       moved = `, moved ${s.state} → ${input.move}`;
     }
-    if (s.holders.includes(p.userId) || s.claim?.userId === p.userId) events.push({ id: s.id, data: { type: 'released', userId: p.userId } });
+    if (s.holders.includes(p.userId) || s.claim?.userId === p.userId) events.push({ id: s.id, data: { type: 'released', userId: p.userId, ...(s.claim?.userId === p.userId ? { how: 'finished' as const } : {}) } });
     return { events, line: `${s.key} run recorded${moved}, and released`, key: s.key, named: (x) => namedBy(def, x, members) };
   });
   return out.status === 'done' ? { ...out, line: `${out.line}${await unreportedHint(ctx.db, f.item.id, out.key)}` } : out;

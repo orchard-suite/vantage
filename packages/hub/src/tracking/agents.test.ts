@@ -61,8 +61,8 @@ describe('agents on items', () => {
   test('one claim holds an item; the queue passes it over, and offers it again when the claim runs out', async () => {
     const { t, me, other } = await seeded();
     expect((await queue(t.ctx, other.principal)).cards.map((c) => c.key)).toEqual(['SW-1', 'SW-2', 'SW-3']);
-    expect((await claim(t.ctx, me.principal, 'SW-1', undefined, 'c1')).line).toBe('SW-1 is claimed by you for 20 minutes; any call you make on it renews the claim');
-    expect((await refusal(claim(t.ctx, other.principal, 'SW-1', undefined, 'c2'))).message).toContain('is claimed by another person until');
+    expect((await claim(t.ctx, me.principal, 'SW-1', undefined, 'c1')).line).toBe('SW-1 is claimed by you for 20 minutes; any call you make on it renews the claim; note each milestone on it in a line');
+    expect((await refusal(claim(t.ctx, other.principal, 'SW-1', undefined, 'c2'))).message).toContain('is claimed by another person; vantage_queue offers it again when the claim runs out at');
     expect((await queue(t.ctx, other.principal)).cards.map((c) => c.key)).toEqual(['SW-2', 'SW-3']);
     await lapse(t, 'SW-1');
     expect((await queue(t.ctx, other.principal)).cards.map((c) => c.key)).toContain('SW-1');
@@ -77,7 +77,7 @@ describe('agents on items', () => {
     const first = { ...other.principal, run: 'run-1' };
     const second = { ...other.principal, run: 'run-2' };
     await claim(t.ctx, first, 'SW-1', undefined, 'c1');
-    expect((await refusal(claim(t.ctx, second, 'SW-1', undefined, 'c2'))).message).toContain('is claimed by another run of yours until');
+    expect((await refusal(claim(t.ctx, second, 'SW-1', undefined, 'c2'))).message).toContain('is claimed by another run of yours; vantage_queue offers it again when the claim runs out at');
     expect((await queue(t.ctx, second)).cards.map((c) => c.key)).not.toContain('SW-1');
     expect((await queue(t.ctx, first)).cards.map((c) => c.key)).toContain('SW-1');
     expect((await refusal(renew(t.ctx, second, 'SW-1', 'r2'))).message).toContain('you hold no claim on SW-1');
@@ -216,21 +216,6 @@ describe('agents on items', () => {
     expect((await refusal(finish(t.ctx, helper.principal, 'SW-1', { run: { summary: 'I did it.', proof: [] } }, 'f1'))).status).toBe(403);
     expect((await refusal(claim(t.ctx, helper.principal, 'SW-1', undefined, 'c1'))).status).toBe(403);
     expect(Number((await t.ctx.db.query<{ n: number }>("select count(*)::int as n from item_events e join items i on i.id = e.item_id where i.key = 'SW-1' and e.type = 'ran'"))[0]!.n)).toBe(0);
-  });
-
-  test('the bridge keeps a claim alive while its session lives, and stops when it ends', async () => {
-    const { t, me } = await seeded();
-    const lap = await laptop(t, { url: 'http://hub.test', token: me.token }, { renewEveryMs: 150 });
-    expect(await lap.call('vantage_item', { actions: [{ item: 'SW-3', claim: true }] })).toContain('is claimed by you');
-    await new Promise((r) => setTimeout(r, 500));
-    const renewals = async () => Number((await t.ctx.db.query<{ n: number }>("select count(*)::int as n from item_events e join items i on i.id = e.item_id where i.key = 'SW-3' and e.type = 'renewed'"))[0]!.n);
-    const alive = await renewals();
-    expect(alive).toBeGreaterThan(0);
-    await lap.client.close();
-    await new Promise((r) => setTimeout(r, 300));
-    const stopped = await renewals();
-    await new Promise((r) => setTimeout(r, 400));
-    expect(await renewals()).toBe(stopped);
   });
 
   test('an agent with a disk checks a kind out as files, edits one, makes one, and syncs both', async () => {

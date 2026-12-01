@@ -1,0 +1,221 @@
+/**
+ * A run's life (VAN-3080). A bridged run beats: one call for its whole
+ * session, every few seconds, that keeps its seen time and its git facts.
+ * A beating run unheard for long enough is lost, and the hub's pass ends
+ * its claims as `lost`; a claim past its end from a run that never beat
+ * ends as `lapsed`; a session that closes ends its claims as `exited`. A
+ * lost run that beats again takes back each claim nobody took. A beat is
+ * a row update on the run, never an item event: the history grows only
+ * when a claim starts or ends.
+ */
+import type { AppContext } from '../context.ts';
+import type { Db } from '../db/db.ts';
+import { channelName, maybe } from '../db/db.ts';
+import { HttpError } from '../http.ts';
+import { runOf, type Principal } from '../auth/principal.ts';
+import { agentLabels } from '../auth/agents.ts';
+import { inService } from '../in-service.ts';
+import { clockOf } from '../day.ts';
+import { append, HUB, lockFeed, PERSON_CHANNEL_PREFIX, stateById, type Actor } from './store.ts';
+import { CLAIM_MINUTES, type Claim, type EventData, type ItemState, type ReleaseHow } from './state.ts';
+import { membersOf, namedBy } from './gate.ts';
+import { kindById } from './kinds.ts';
+import { actorOf } from './write.ts';
+import { noticeUnfinished } from './notify-items.ts';
+
+/** How often the bridge beats. */
+export const BEAT_SECONDS = 15;
+/** How long a beating run may go unheard before it is lost: three beats. */
+export const LOST_SECONDS = 45;
+/** How often the hub's pass looks for lost runs and lapsed claims. */
+export const PASS_SECONDS = 15;
+
+/** Where the session stood when it last beat: its repository, branch, commit, and how many files were not committed. */
+export interface GitFacts {
+  readonly repository?: string | undefined;
+  readonly branch?: string | undefined;
+  readonly commit?: string | undefined;
+  readonly uncommitted?: number | undefined;
+}
+
+/** The SQL that says a run's claim no longer holds though its end has not come: the run ended, or it beats and went unheard. `r` is the run's row. */
+export const RUN_GONE_SQL = `(r.ended is not null or (r.beats and greatest(r.seen_at, r.last_at) < now() - make_interval(secs => ${LOST_SECONDS})))`;
+
+/** Whether a claim holds now: before its end, and its run neither ended nor, when it beats, gone quiet. */
+export async function claimHolds(db: Db, orgId: string, c: Claim): Promise<boolean> {
+  if (Date.parse(c.until) <= Date.now()) return false;
+  const gone = await maybe<{ gone: boolean }>(db, `select ${RUN_GONE_SQL} as gone from runs r where r.org_id = $1 and r.id = $2`, [orgId, c.run]);
+  return !gone?.gone;
+}
+
+/** Whether a run beats: its bridge keeps it alive, so its claims end with it, not with their timer. */
+export async function runBeats(db: Db, orgId: string, run: string): Promise<boolean> {
+  return !!(await maybe<{ beats: boolean }>(db, 'select beats from runs where org_id = $1 and id = $2', [orgId, run]))?.beats;
+}
+
+/** Appends the events `make` answers on one item, as `actor`, under the feed lock; answers the state after, or undefined when nothing changed. */
+async function appendOn(tx: Db, orgId: string, itemId: string, actor: Actor, make: (s: ItemState) => EventData[], answer: (s: ItemState) => string): Promise<{ before: ItemState; after: ItemState } | undefined> {
+  const before = await stateById(tx, itemId, true);
+  if (!before) return undefined;
+  const events = make(before);
+  if (!events.length) return undefined;
+  const kind = await kindById(tx, before.kindId);
+  if (!kind) return undefined;
+  const members = await membersOf(tx, orgId, kind.definition);
+  let s = before;
+  for (const data of events) s = await append(tx, { orgId, itemId, before: s, data, actor, key: undefined, answer: answer(s), named: (x) => namedBy(kind.definition, x, members) });
+  return { before, after: s };
+}
+
+/** What a beat answers the bridge: the claims a lost run took back, and those another run took while it was gone. */
+export interface BeatAnswer {
+  readonly back: readonly string[];
+  readonly taken: readonly { readonly item: string; readonly by: string }[];
+}
+
+/**
+ * One beat of a run: keeps its seen time and its facts, renews its claims
+ * once half of each has run, and, when the run was lost, takes back each
+ * claim nobody took since. The first beat makes the run's row, so its first
+ * claim already lasts while it beats; a run is listed only once it acts on
+ * an item. A run id another person's run holds is left as it is.
+ */
+export async function beat(ctx: AppContext, p: Principal, facts: GitFacts | undefined): Promise<BeatAnswer> {
+  if (!p.agent) throw new HttpError(403, 'only an agent beats; its run is the session its bridge keeps');
+  const run = runOf(p);
+  const row = await maybe<{ was: string | null; kept: number }>(
+    ctx.db,
+    `with old as (select ended from runs where org_id = $1 and id = $2),
+          kept as (insert into runs (org_id, id, user_id, agent_id, started_at, last_at, events, seen_at, beats, facts) values ($1, $2, $3, $5, now(), now(), 0, now(), true, $4::jsonb)
+                     on conflict (org_id, id) do update set seen_at = now(), beats = true, facts = coalesce(excluded.facts, runs.facts), agent_id = coalesce(runs.agent_id, excluded.agent_id),
+                       ended = case when runs.ended = 'lost' then null else runs.ended end, ended_at = case when runs.ended = 'lost' then null else runs.ended_at end
+                     where runs.user_id is not distinct from excluded.user_id returning 1)
+     select (select ended from old) as was, (select count(*)::int from kept) as kept`,
+    [p.orgId, run, p.userId, facts ? JSON.stringify(facts) : null, p.agent.id],
+  );
+  if (!row?.kept) return { back: [], taken: [] };
+  const back: string[] = [];
+  const taken: { item: string; by: string }[] = [];
+  const actor = actorOf(p);
+  const until = (): string => new Date(Date.now() + CLAIM_MINUTES * 60_000).toISOString();
+  // Its own live claims, renewed once half of each has run, as a call on the item renews it.
+  const half = await ctx.db.query<{ id: string }>(`select id from items where org_id = $1 and claim_run = $2 and claim_user = $3 and claim_until > now() and claim_until < now() + make_interval(mins => ${CLAIM_MINUTES / 2})`, [p.orgId, run, p.userId]);
+  for (const { id } of half) {
+    await ctx.db.transaction(async (tx) => {
+      await lockFeed(tx, p.orgId);
+      await appendOn(tx, p.orgId, id, actor, (s) => (s.claim?.run === run && s.claim.userId === p.userId ? [{ type: 'renewed', until: until() }] : []), (s) => `${s.key} is claimed by you for ${CLAIM_MINUTES} more minutes`);
+    });
+  }
+  if (row.was !== 'lost') return { back, taken };
+  // The run was lost and beats again: each claim the pass ended as lost is its own again, unless another run took it.
+  const lost = await ctx.db.query<{ id: string; key: string }>(
+    `select distinct i.id, i.key from item_events e join items i on i.id = e.item_id
+      where e.org_id = $1 and e.type = 'released' and e.data ->> 'how' = 'lost' and e.data ->> 'userId' = $3
+        and exists (select 1 from item_events c where c.item_id = e.item_id and c.type = 'claimed' and c.data ->> 'run' = $2 and c.position < e.position)
+        and not exists (select 1 from item_events c where c.item_id = e.item_id and c.type = 'claimed' and c.position > e.position and c.data ->> 'run' = $2)
+        and e.at > now() - interval '1 day'`,
+    [p.orgId, run, p.userId],
+  );
+  for (const r of lost) {
+    await ctx.db.transaction(async (tx) => {
+      await lockFeed(tx, p.orgId);
+      const s = await stateById(tx, r.id, true);
+      if (!s || s.class === 'done' || s.class === 'parked') return;
+      if (s.claim && (await claimHolds(tx, p.orgId, s.claim))) {
+        if (s.claim.run !== run) taken.push({ item: s.key, by: await holderLabel(tx, s.claim) });
+        return;
+      }
+      await appendOn(tx, p.orgId, r.id, actor, () => [{ type: 'claimed', userId: p.userId, until: until(), agentId: p.agent?.id ?? null, run, back: true }], (x) => `${x.key} is claimed by you again, as your run beats again`);
+      back.push(s.key);
+    });
+  }
+  await tellPerson(ctx.db, p.userId);
+  ctx.log.info('run.back', { run, back: back.length, taken: taken.length });
+  return { back, taken };
+}
+
+/** Ends a run as its session closes: each claim it holds ends as `exited`, and its person and the owner hear of work left open. */
+export async function endRun(ctx: AppContext, p: Principal): Promise<{ released: readonly string[] }> {
+  if (!p.agent) throw new HttpError(403, 'only an agent ends its run');
+  const run = runOf(p);
+  const ended = await ctx.db.query<{ id: string }>("update runs set ended = 'exited', ended_at = now() where org_id = $1 and id = $2 and user_id = $3 and ended is null returning id", [p.orgId, run, p.userId]);
+  const released = await endClaims(ctx, p.orgId, `claim_run = $2 and claim_user = $3 and claim_until > now()`, [run, p.userId], actorOf(p), 'exited');
+  if (ended.length || released.length) await tellPerson(ctx.db, p.userId);
+  ctx.log.info('run.ended', { run, how: 'exited', released: released.length });
+  return { released };
+}
+
+/**
+ * The hub's pass: marks each beating run gone quiet as lost, ends its
+ * claims as `lost`, and ends each claim past its end as `lapsed`, telling
+ * the people each one names as it does. Safe on every worker at once: each
+ * claim is read again under its row lock before it ends.
+ */
+export async function runsPass(ctx: AppContext): Promise<{ lost: number; lapsed: number }> {
+  const gone = await ctx.db.query<{ org_id: string; id: string; user_id: string | null }>(
+    `update runs r set ended = 'lost', ended_at = now() where r.ended is null and r.beats and greatest(r.seen_at, r.last_at) < now() - make_interval(secs => ${LOST_SECONDS}) returning r.org_id, r.id, r.user_id`,
+  );
+  let lost = 0;
+  let lapsed = 0;
+  for (const g of gone) {
+    lost += (await endClaims(ctx, g.org_id, 'claim_run = $2 and claim_until > now()', [g.id], HUB, 'lost')).length;
+    if (g.user_id) await tellPerson(ctx.db, g.user_id);
+  }
+  const orgs = await ctx.db.query<{ org_id: string }>(`select distinct org_id from items where claim_user is not null and claim_until <= now() and ${inService('items.workspace_id')}`);
+  for (const o of orgs) lapsed += (await endClaims(ctx, o.org_id, `claim_user is not null and claim_until <= now() and ${inService('items.workspace_id')}`, [], HUB, 'lapsed')).length;
+  if (gone.length || lapsed) ctx.log.info('run.pass', { lost, lapsed, runs: gone.length });
+  return { lost, lapsed };
+}
+
+/** Ends the claims `where` finds in one organization as `how`, one item at a time, and tells of each unfinished one; answers the keys it ended. */
+async function endClaims(ctx: AppContext, orgId: string, where: string, params: unknown[], actor: Actor, how: 'exited' | 'lost' | 'lapsed'): Promise<string[]> {
+  const rows = await ctx.db.query<{ id: string }>(`select id from items where org_id = $1 and ${where} order by key limit 500`, [orgId, ...params]);
+  const out: string[] = [];
+  for (const { id } of rows) {
+    const done = await ctx.db.transaction(async (tx) => {
+      await lockFeed(tx, orgId);
+      const s = await stateById(tx, id, true);
+      const c = s?.claim;
+      if (!s || !c) return undefined;
+      // Read again under the lock: a lapse is a claim past its end; a loss or an exit is a claim its run no longer keeps.
+      const ends = how === 'lapsed' ? Date.parse(c.until) <= Date.now() : !(await claimHolds(tx, orgId, c)) || how === 'exited';
+      if (!ends) return undefined;
+      const r = await appendOn(tx, orgId, id, actor, () => [{ type: 'released', userId: c.userId, how }], (x) => `${x.key} is released: its run ${how === 'exited' ? 'exited' : how === 'lost' ? 'stopped answering' : 'lapsed'}`);
+      return r ? { s: r.before, c } : undefined;
+    });
+    if (!done) continue;
+    out.push(done.s.key);
+    if (done.s.class !== 'done' && done.s.class !== 'parked') await noticeUnfinished(ctx, done.s, done.c, how, new Date().toISOString());
+  }
+  return out;
+}
+
+/** Tells a person's open pages that a run of theirs started, ended, or came back. */
+async function tellPerson(db: Db, userId: string): Promise<void> {
+  await db.query('select pg_notify($1, $2)', [channelName(PERSON_CHANNEL_PREFIX, userId), '{"runs":true}']);
+}
+
+/** Who holds a claim, as "<agent> for <person>". */
+export async function holderLabel(db: Db, c: Claim): Promise<string> {
+  const person = (await maybe<{ label: string }>(db, 'select coalesce(email, display_name, subject) as label from users where id = $1', [c.userId]))?.label ?? 'a person';
+  const agent = c.agentId ? (await agentLabels(db, [c.agentId])).get(c.agentId) : undefined;
+  return agent ? `${agent} for ${person}` : person;
+}
+
+/** Who holds a live claim, as a refusal names it to the caller: another person, or another run of the caller's own. */
+export async function holderText(db: Db, p: Principal, c: Claim): Promise<string> {
+  if (c.userId !== p.userId) return 'another person';
+  const agent = c.agentId ? (await agentLabels(db, [c.agentId])).get(c.agentId) : undefined;
+  return `another run of yours${agent ? ` (${agent})` : ''}`;
+}
+
+/** When a live claim frees, as a refusal says it: a beating run's goes with its run, any other's at its end. */
+export async function freesText(db: Db, orgId: string, c: Claim): Promise<string> {
+  return (await runBeats(db, orgId, c.run)) ? `within a minute of its run going quiet` : `when the claim runs out at ${clockOf(c.until)}`;
+}
+
+/** How a release ends the claim the caller names: a person ending an agent's run stops it; anyone else lets go. */
+export function releaseHow(c: Claim | null, p: Principal, userId: string): ReleaseHow | undefined {
+  if (!c || c.userId !== userId) return undefined;
+  return c.agentId && !p.agent ? 'stopped' : 'released';
+}

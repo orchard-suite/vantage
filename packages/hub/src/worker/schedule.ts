@@ -1,8 +1,8 @@
 /**
  * The cron matcher: once per minute, every worker asks which publications,
  * workspace reviews, and pool connectors are due and enqueues them, with the
- * daily due pass and the sweep for lapsed claims that tell people about
- * their items (VAN-6001), the nightly net of the detectors (VAN-3032), and
+ * daily due pass that tells people about their items (VAN-6001), the
+ * nightly net of the detectors (VAN-3032), and
  * the net under the broker's outbox every few minutes (VAN-6002); the
  * shared runner pool, outside the hub, runs the connectors. The job
  * table's schedule key makes the second worker's enqueue a no-op, so one
@@ -17,15 +17,15 @@ import { dueAt, queueConnectorRun, runRefusal } from '../sources/runs.ts';
 import { dayOf } from '../day.ts';
 import { waitingOutboxes } from '../events/outbox.ts';
 
-/** How often the sweep looks for runs whose claim lapsed before they finished. */
-const LAPSE_CRON = parseCron('*/5 * * * *');
+/** How often the net under the broker's outbox runs. */
+const NET_CRON = parseCron('*/5 * * * *');
 
 export interface ScheduleOutcome {
   readonly minute: string;
   readonly publications: number;
   readonly reviews: number;
   readonly connectors: number;
-  /** Organizations whose item notices were enqueued this minute: the due pass, the lapse sweep, or both. */
+  /** Organizations whose due pass was enqueued this minute. */
   readonly notices: number;
   /** Due jobs another worker had already enqueued for this minute. */
   readonly duplicates: number;
@@ -65,21 +65,15 @@ export async function scheduleDue(ctx: AppContext, at: Date): Promise<ScheduleOu
     }
     log.info('schedule.reviews', { workspaces: workspaces.length, enqueued: reviews });
   }
-  const due = cronMatches(parseCron(ctx.config.DUE_NOTICE_CRON), at);
-  const lapse = cronMatches(LAPSE_CRON, at);
-  if (due || lapse) {
+  if (cronMatches(parseCron(ctx.config.DUE_NOTICE_CRON), at)) {
     const day = dayOf(at);
     for (const o of await ctx.db.query<{ id: string }>('select id from orgs')) {
-      const ids = [
-        ...(due ? [await enqueue(ctx.db, { orgId: o.id, kind: 'due-notices', payload: { day }, scheduleKey: `due-notices:${o.id}:${day}` })] : []),
-        ...(lapse ? [await enqueue(ctx.db, { orgId: o.id, kind: 'lapse-notices', payload: {}, scheduleKey: `lapse-notices:${o.id}:${minute}` })] : []),
-      ];
-      // A second worker's enqueue of the same minute or day is a no-op, and is not counted.
-      if (ids.some(Boolean)) notices++;
+      // A second worker's enqueue of the same day is a no-op, and is not counted.
+      if (await enqueue(ctx.db, { orgId: o.id, kind: 'due-notices', payload: { day }, scheduleKey: `due-notices:${o.id}:${day}` })) notices++;
     }
   }
   // The net under the broker's outbox (VAN-6002): a delivery for any organization whose events wait, should its queued one be gone.
-  if (ctx.config.BROKER && lapse) for (const orgId of await waitingOutboxes(ctx.db, at)) await enqueue(ctx.db, { orgId, kind: 'broker', payload: {}, dedupeKey: `broker:${orgId}` });
+  if (ctx.config.BROKER && cronMatches(NET_CRON, at)) for (const orgId of await waitingOutboxes(ctx.db, at)) await enqueue(ctx.db, { orgId, kind: 'broker', payload: {}, dedupeKey: `broker:${orgId}` });
   for (const s of await scheduledConnectors(ctx.db)) {
     if (!dueAt(s, at)) continue;
     const refused = runRefusal(s, ctx);

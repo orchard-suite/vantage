@@ -12,6 +12,9 @@ import { readHubLink } from './hub.ts';
 import { createBridge, createLocalDoor, handoutFrom } from './bridge.ts';
 import { costCommand } from './run-cost.ts';
 
+/** How long a stopping server waits for the hub to hear its run ended. */
+const END_GRACE_MS = 2_000;
+
 export interface McpOptions {
   /** Allow file path arguments; the stdio server on a laptop says yes, the hub says no. */
   readonly files?: boolean;
@@ -36,5 +39,16 @@ export async function startMcp(env: Record<string, string | undefined> = process
   const costOf = costCommand(process.env.VANTAGE_RUN_COST, (line) => process.stderr.write(`${line}\n`));
   // What this session was handed, when whoever started it says (VAN-3074): it rides on the session's first claim.
   const handout = handoutFrom(env['VANTAGE_HANDOUT']);
-  await (await createBridge(link, { all, ...(costOf ? { costOf } : {}), ...(handout ? { handout } : {}) })).connect(new StdioServerTransport());
+  const bridge = await createBridge(link, { all, ...(costOf ? { costOf } : {}), ...(handout ? { handout } : {}) });
+  // A host that stops the server with a signal still ends its run, so the hub lets its claims go at once (VAN-3080).
+  for (const sig of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const) {
+    process.once(sig, () => {
+      const exit = setTimeout(() => process.exit(0), END_GRACE_MS);
+      void bridge.endRun().finally(() => {
+        clearTimeout(exit);
+        process.exit(0);
+      });
+    });
+  }
+  await bridge.connect(new StdioServerTransport());
 }
