@@ -64,11 +64,22 @@ export const INDEX_SCHEMAS: Readonly<Record<IndexCollection, IndexSchema>> = {
 export const collectionOf = (kind: IndexKind): IndexCollection => (kind === 'item' ? 'work' : 'documents');
 
 /**
- * One grant on an item: a person by their Vantage user id, or the group of
- * a team workspace's members by the workspace's id. The target maps each to
- * the index's own identities.
+ * One grant on an item, in the identity provider's own terms, so the
+ * target only maps it to its index's: a person by their object id, an
+ * identity-provider group by its id, or the group of a workspace's members
+ * that the target keeps for the index (`syncMembers`).
  */
-export type AccessEntry = { readonly kind: 'person'; readonly userId: string } | { readonly kind: 'members'; readonly workspaceId: string };
+export type AccessEntry =
+  | { readonly kind: 'person'; readonly objectId: string }
+  | { readonly kind: 'group'; readonly groupId: string }
+  | { readonly kind: 'members'; readonly workspaceId: string };
+
+/** A change to the people in one workspace's members group, by object id. */
+export interface MembersChange {
+  readonly workspaceId: string;
+  readonly add: readonly string[];
+  readonly remove: readonly string[];
+}
 
 export interface IndexProperties {
   readonly title: string;
@@ -115,6 +126,10 @@ export interface IndexTarget<C = unknown> {
   register(ctx: TargetContext<C>, schemas: readonly IndexSchema[]): Promise<void>;
   /** Applies changes in the order given. A thrown error fails all of them. */
   apply(ctx: TargetContext<C>, changes: readonly IndexChange[]): Promise<IndexResult>;
+  /** Makes each workspace's members group exist in every collection and adds and removes the people named. Done and failed name workspace ids. */
+  syncMembers(ctx: TargetContext<C>, changes: readonly MembersChange[]): Promise<IndexResult>;
+  /** Which of these ids the index holds in a collection, so a nightly pass compares both sides. */
+  held(ctx: TargetContext<C>, collection: IndexCollection, ids: readonly string[]): Promise<ReadonlySet<string>>;
 }
 
 export class IndexTargetRegistry {
