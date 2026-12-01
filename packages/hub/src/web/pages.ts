@@ -385,12 +385,12 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
   app.get('/roadmap.js', (c) => c.body(roadmapScript(), 200, { 'content-type': 'text/javascript', 'cache-control': 'public, max-age=3600' }));
 
   app.get('/w/:workspace/:doc', async (c) => {
-    // A document that moved to another workspace is sent there from its old address.
+    // A document that moved to another workspace is sent there from its old address, with the view or box the link named.
     const p = c.get('principal');
     const here = p ? await workspaceBySlug(ctx.db, p.orgId, c.req.param('workspace')) : undefined;
     if (here && !(await documentBySlug(ctx.db, here.id, c.req.param('doc')))) {
       const moved = await movedTo(ctx.db, here.id, c.req.param('doc'));
-      if (moved) return c.redirect(`/w/${moved.split('/').map(encodeURIComponent).join('/')}`, 301);
+      if (moved) return c.redirect(`/w/${moved.split('/').map(encodeURIComponent).join('/')}${new URL(c.req.url).search}`, 301);
     }
     const file = `${c.req.param('workspace')}/${c.req.param('doc')}`;
     const { document } = await resolveFile(ctx, c, file, guestLimiter, { recordGuestOpen: false });
