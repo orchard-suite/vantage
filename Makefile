@@ -33,6 +33,8 @@ EVAL_PASSED ?= $(HOME)/.cache/vantage/evals-passed
 # case again before it fails it, and on a pass records the scores on this
 # machine, outside the tree, so the check never changes what it proves;
 # evals/baseline.json seeds a case this machine has no scores for (VAN-5014).
+# A fault of the machinery (a usage limit, a failed judge call, a run cut
+# short) stops the gate before it judges a case, with exit 75.
 evals:
 	@base=$$(git merge-base HEAD origin/main); \
 	if git diff --quiet $$base -- $(EVAL_INPUTS); then \

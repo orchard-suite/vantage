@@ -8,6 +8,13 @@
  * the check never changes what it proves. `evals/baseline.json` seeds a
  * case that record does not hold yet.
  *
+ * A fault of the machinery is never a score. A run stopped by the Claude
+ * usage limit, an overloaded or failed API call, or a process that could not
+ * start, a mocked answer changed on its way to the run, a grader whose judge
+ * call threw, and a suite cut short each stop the gate as a fault before it
+ * judges anything: no case fails, no case runs
+ * again, and no score is kept. The landing is simply run again later.
+ *
  *   bun scripts/eval-gate.ts            run the suite and judge it
  */
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -22,6 +29,17 @@ export const FLOOR = 0.5;
 export const KEEP = 5;
 /** How many runs a case gets at first, and again when it looks low. */
 export const RUNS = 3;
+/** The exit status of a gate stopped by a fault (EX_TEMPFAIL): the landing can run again as it is. */
+export const FAULT_EXIT = 75;
+/**
+ * A run error that the machinery raised, not the skill under test: a limit
+ * or a failed call to the model, a child that could not start, a run cut
+ * short, or a mocked answer the trace does not hold (Claude Code changed it
+ * on the way, as its tool-search schema hint does to a tool error).
+ */
+const MACHINERY = /hit your .*limit|usage limit|rate.?limit|\b429\b|\b529\b|overloaded|api error|E2BIG|ENOMEM|out of memory|posix_spawn|interrupted|not one the harness gave/i;
+/** How the harness marks a grader that never reached a verdict. */
+const THREW = 'grader threw:';
 
 /** Each case's recent passing scores, oldest first. */
 export type Baseline = Readonly<Record<string, readonly number[]>>;
@@ -42,8 +60,21 @@ export interface Verdict {
   readonly ok: boolean;
 }
 
+interface Grader {
+  readonly name: string;
+  readonly explanation: string;
+}
+
+interface Run {
+  readonly score: number;
+  readonly error?: string | null;
+  readonly graders?: readonly Grader[];
+}
+
 interface Aggregate {
-  readonly cases: readonly { readonly name: string; readonly arms: { readonly with: readonly { readonly score: number; readonly error?: string | null }[] } }[];
+  readonly partial?: boolean;
+  readonly partialReason?: string;
+  readonly cases: readonly { readonly name: string; readonly arms: { readonly with: readonly Run[] } }[];
 }
 
 const mean = (xs: readonly number[]): number | undefined => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : undefined);
@@ -52,6 +83,17 @@ const round = (x: number): number => Math.round(x * 100) / 100;
 /** Each case's finished runs, from the harness's result. */
 export function runsOf(result: Aggregate): CaseRuns[] {
   return result.cases.map((c) => ({ name: c.name, scores: c.arms.with.filter((r) => !r.error).map((r) => r.score) }));
+}
+
+/** Each fault of the machinery in the harness's result: none when every run was judged. */
+export function faultsOf(result: Aggregate): string[] {
+  const faults = result.partial ? [`the eval run stopped before it finished (${result.partialReason ?? 'no reason given'})`] : [];
+  for (const c of result.cases)
+    c.arms.with.forEach((r, i) => {
+      if (r.error && MACHINERY.test(r.error)) faults.push(`${c.name} run ${i + 1}: ${r.error}`);
+      for (const g of r.graders ?? []) if (g.explanation.startsWith(THREW)) faults.push(`${c.name} run ${i + 1}, grader ${g.name}: ${g.explanation}`);
+    });
+  return faults;
 }
 
 /** The score a case must reach: its baseline less the margin, never under the floor; the floor alone for a case with no scores yet. */
@@ -108,7 +150,14 @@ function own(): Baseline | undefined {
   }
 }
 
-/** Runs the suite, or one case, and answers each case's finished runs. */
+/** A fault of the machinery: the gate stops on it without judging a case. */
+class Fault extends Error {
+  constructor(readonly faults: readonly string[]) {
+    super(faults.join('; '));
+  }
+}
+
+/** Runs the suite, or one case, and answers each case's finished runs; a fault in the run throws. */
 function evaluate(only?: string): CaseRuns[] {
   const out = join(mkdtempSync(join(tmpdir(), 'vantage-eval-')), 'result.json');
   const filter = only ? ['--case', only] : [];
@@ -118,12 +167,25 @@ function evaluate(only?: string): CaseRuns[] {
   try {
     text = readFileSync(out, 'utf8');
   } catch {
-    throw new Error(`the eval run wrote no result (exit ${run.exitCode})`);
+    throw new Fault([`the eval run wrote no result (exit ${run.exitCode})`]);
   }
-  return runsOf(JSON.parse(text) as Aggregate);
+  const result = JSON.parse(text) as Aggregate;
+  const faults = faultsOf(result);
+  if (faults.length) throw new Fault(faults);
+  return runsOf(result);
 }
 
 function main(): number {
+  try {
+    return gate();
+  } catch (e) {
+    if (!(e instanceof Fault)) throw e;
+    console.log(`\neval gate: a fault in the eval machinery, not in a skill, stopped the run; no case was judged and no score was kept:\n${e.faults.map((f) => `  ${f}`).join('\n')}\nRun the landing again once the fault has passed.`);
+    return FAULT_EXIT;
+  }
+}
+
+function gate(): number {
   const baseline = historyOf(JSON.parse(readFileSync(SEED, 'utf8')) as Baseline, own());
   const first = evaluate();
   const low = judge(first, baseline).filter((v) => !v.ok).map((v) => v.name);
