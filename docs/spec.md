@@ -1581,10 +1581,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   and per item and date, or per run and claim end. Each kind reaches a
   person on one channel (VAN-6003): email, the inbox alone, or off. Email
   starts only for what waits on them to act and stays waiting until they
-  do: a move they must make, a question, a mention, an act their agent may
-  not take alone, overdue work, and a failed publication. Being given an
-  item, a delegation, an answer, due soon, a lapsed run, an insight, a move
-  by proof, a status update, and a review start in the inbox. Drift starts
+  do: a move they must make, a question, a mention, overdue work, and a
+  failed publication. Being given an item, a delegation, an answer, due
+  soon, a lapsed run, an insight, a move by proof, a status update, a
+  review, and an act refused under a standing delegation start in the
+  inbox; a run's refusals under one delegation are told once, since the
+  agent is told to propose and the proposal is what waits. Drift starts
   off: a reader who turns it on hears it alone, only when a document's
   disagreements with its sources change. A person changes any kind's
   channel on the Account page (`PUT /me/notifications`); a workspace's

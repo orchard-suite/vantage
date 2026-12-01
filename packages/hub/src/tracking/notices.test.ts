@@ -117,7 +117,7 @@ describe('item notices', () => {
     const { t, bob } = await seeded();
     const read = async (): Promise<Record<string, string>> => (await t.json('/api/v1/me/notifications', { headers: bob.headers })).body['channels'] as Record<string, string>;
     expect(await read()).toEqual(DEFAULT_CHANNEL);
-    expect(Object.entries(DEFAULT_CHANNEL).filter(([, c]) => c === 'email').map(([k]) => k).sort()).toEqual(['mention', 'overdue', 'publication-failed', 'question', 'refused', 'waiting']);
+    expect(Object.entries(DEFAULT_CHANNEL).filter(([, c]) => c === 'email').map(([k]) => k).sort()).toEqual(['mention', 'overdue', 'publication-failed', 'question', 'waiting']);
     expect((await t.json('/api/v1/me/notifications', { method: 'PUT', headers: bob.headers, body: JSON.stringify({ channels: { assigned: 'email', insight: 'off' } }) })).body['channels']).toMatchObject({ assigned: 'email', insight: 'off', question: 'email' });
     expect((await t.ctx.db.query<{ notify: unknown }>('select notify from users where id = $1', [bob.principal.userId]))[0]!.notify).toEqual({ assigned: 'email', insight: 'off' });
     // Moving every kind back to its default is no pick at all, so a default changed later reaches them.
