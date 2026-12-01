@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.87.2](https://github.com/orchard-suite/vantage/compare/v4.87.1...v4.87.2) (2026-12-01)
+
+### Bug Fixes
+
+* **vantage:** resend jira mirror files that failed ([d285d48](https://github.com/orchard-suite/vantage/commit/d285d489926e0df7a81ace9ec3c04f5cc8f99fdb))
+
 ## [4.87.1](https://github.com/orchard-suite/vantage/compare/v4.87.0...v4.87.1) (2026-12-01)
 
 ### Bug Fixes
