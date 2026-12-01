@@ -133,6 +133,8 @@ export interface Departure {
 /** A scope that serves a workspace or open work whose steward names nobody on the hub, so what it serves gets no owner (VAN-3024). */
 export interface LostSteward {
   readonly scope: string;
+  /** Its name in the tree, for the words a person reads. */
+  readonly name: string;
   readonly parent: string | null;
   /** The steward as the tree names them; null when it names none. */
   readonly steward: string | null;
