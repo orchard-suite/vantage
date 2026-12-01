@@ -3301,10 +3301,11 @@ program's agent on the event that needs it, not on a clock.
   `/api/v1/events`, signed in as a module app an admin registered for a
   request kind. Its `source` is `app:<client id>` of the app that sends
   it, and nothing else is taken. `type` is `vantage.request.filed`, and
-  `data` is `{ title, body, scope, asker, kind }`: the asker is a person of
-  the hub by email, and `kind` is needed only when the app works more than
-  one request kind. The request is filed by the app, for the asker; the
-  same event sent twice files one.
+  `data` is `{ title, body, scope, asker, kind, labels }`: the asker is a
+  person of the hub by email, `kind` is needed only when the app works more
+  than one request kind, and `labels` are any of the labels the kind
+  declares, checked as a put checks them. The request is filed by the app,
+  for the asker; the same event sent twice files one.
 
 ### Moving in from another tracker
 

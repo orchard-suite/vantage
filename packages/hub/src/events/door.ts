@@ -6,7 +6,9 @@
  * source names that app and no other, and the app works the request kind
  * it files into. The event carries no authority of its own: the request
  * is filed by the app, for the asker it names, who must be a person of
- * the organization. The same event sent twice files one request.
+ * the organization. The event may carry the request kind's labels, such
+ * as what the request is about; the kind checks them as it checks any
+ * put. The same event sent twice files one request.
  */
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
@@ -37,6 +39,8 @@ const RequestData = z
     asker: z.email(),
     /** The request kind to file into, by prefix; needed only when the app works more than one. */
     kind: z.string().min(1).max(12).optional(),
+    /** Labels the request kind declares, checked as a put checks them. */
+    labels: z.record(z.string().min(1).max(64), z.union([z.string().max(500), z.number()])).optional(),
   })
   .strict();
 
@@ -56,7 +60,7 @@ export async function fileRequestEvent(ctx: AppContext, p: Principal, raw: unkno
   }
   if (event.type !== REQUEST_EVENT) throw badRequest(`the event door files requests; send type ${REQUEST_EVENT}, not ${event.type}`);
   const data = RequestData.safeParse(event.data);
-  if (!data.success) throw badRequest(`a ${REQUEST_EVENT} event's data is { title, body, scope, asker, kind }: ${data.error.issues.map((i) => `${i.path.join('.') || 'data'} ${i.message}`).join('; ')}`);
+  if (!data.success) throw badRequest(`a ${REQUEST_EVENT} event's data is { title, body, scope, asker, kind, labels }: ${data.error.issues.map((i) => `${i.path.join('.') || 'data'} ${i.message}`).join('; ')}`);
   const d = data.data;
   const kinds = [];
   for (const prefix of d.kind ? [d.kind.toUpperCase()] : app.kinds) {
@@ -68,7 +72,7 @@ export async function fileRequestEvent(ctx: AppContext, p: Principal, raw: unkno
   const asker = await personByAddress(ctx.db, p.orgId, d.asker);
   if (!asker) throw new HttpError(422, `no person ${d.asker} in this organization; the asker is a person of the hub`);
   const scope = await checkScope(ctx.db, p.orgId, d.scope);
-  const answer = await put(ctx, p, { kind: kinds[0]!.prefix, title: d.title, ...(d.body !== undefined ? { body: d.body } : {}), scope, asker }, `event:${event.source}:${event.id}`.slice(0, 200));
+  const answer = await put(ctx, p, { kind: kinds[0]!.prefix, title: d.title, ...(d.body !== undefined ? { body: d.body } : {}), ...(d.labels !== undefined ? { labels: d.labels } : {}), scope, asker }, `event:${event.source}:${event.id}`.slice(0, 200));
   ctx.log.info('events.door.filed', { client: app.client_id, event: event.id, key: answer.key, status: answer.status });
   return answer;
 }
