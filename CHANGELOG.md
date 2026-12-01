@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.71.0](https://github.com/orchard-suite/vantage/compare/v4.70.0...v4.71.0) (2026-12-01)
+
+### Features
+
+* **vantage:** settle conflicts between any records ([e54913c](https://github.com/orchard-suite/vantage/commit/e54913ce2ef09dcfe77dab1c04850d0b638c0b46))
+
 ## [4.70.0](https://github.com/orchard-suite/vantage/compare/v4.69.1...v4.70.0) (2026-12-01)
 
 ### Features
