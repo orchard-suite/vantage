@@ -118,13 +118,21 @@ export interface AnalyticsAnswer {
   readonly byDay: readonly (Counts & { readonly day: string })[];
   /** Items shipped each day in each workspace. */
   readonly shippedByDay: readonly { readonly day: string; readonly workspace: string; readonly n: number }[];
-  readonly bySize: readonly { readonly size: string; readonly n: number; readonly p50: number | null; readonly p85: number | null }[];
+  /** Claim to shipped by size, under each kind that shipped, its sizes in the kind's own order: a size label means what its kind says, so two kinds' sizes never share a list. */
+  readonly bySize: readonly KindSizes[];
   readonly agents: readonly Row[];
   readonly people: readonly Row[];
   readonly scopes: readonly Row[];
   readonly workspaces: readonly Row[];
   /** How many rows each breakdown has in all. */
   readonly sizes: Readonly<Record<Breakdown, number>>;
+}
+
+/** One kind's items shipped this week, by its own sizes in their order, then items with no size. */
+export interface KindSizes {
+  readonly prefix: string;
+  readonly name: string;
+  readonly sizes: readonly { readonly size: string; readonly n: number; readonly p50: number | null; readonly p85: number | null }[];
 }
 
 interface AggRow {
@@ -134,6 +142,7 @@ interface AggRow {
   readonly user_id: string | null;
   readonly scope: string | null;
   readonly workspace_id: string | null;
+  readonly kind_id: string | null;
   readonly size: string | null;
   readonly runs: string;
   readonly worked: string;
@@ -190,15 +199,15 @@ export function factsWhere(p: Pick<Principal, 'orgId' | 'userId'>, z: Zoom, l: P
   return { sql, params };
 }
 
-// The groupings one read takes, by the bits grouping() gives: a 1 marks a column left out.
-const G_TOTAL = 0b111111;
-const G_DAY = 0b011111;
-const G_AGENT = 0b101111;
-const G_USER = 0b110111;
-const G_SCOPE = 0b111011;
-const G_WORKSPACE = 0b111101;
-const G_SIZE = 0b111110;
-const G_DAY_WORKSPACE = 0b011101;
+// The groupings one read takes, by the bits grouping() gives over (day, agent, person, scope, workspace, kind, size): a 1 marks a column left out.
+const G_TOTAL = 0b1111111;
+const G_DAY = 0b0111111;
+const G_AGENT = 0b1011111;
+const G_USER = 0b1101111;
+const G_SCOPE = 0b1110111;
+const G_WORKSPACE = 0b1111011;
+const G_KIND_SIZE = 0b1111100;
+const G_DAY_WORKSPACE = 0b0111011;
 
 /** The facts of a zoom in a week, summed every way the view draws them. Brings the facts up to the log first. */
 export async function analyticsOf(ctx: AppContext, p: Principal, z: Zoom, l: Lens): Promise<AnalyticsAnswer> {
@@ -206,9 +215,9 @@ export async function analyticsOf(ctx: AppContext, p: Principal, z: Zoom, l: Len
   const days = Array.from({ length: 7 }, (_, i) => addDays(l.week, i));
   const w = factsWhere(p, z, l, 3);
   const rows = await ctx.dbRead.query<AggRow>(
-    `select grouping(to_char(f.day, 'YYYY-MM-DD'), f.agent_id, f.user_id, f.scope, f.workspace_id, f.size) as g, to_char(f.day, 'YYYY-MM-DD') as day, f.agent_id, f.user_id, f.scope, f.workspace_id, f.size, ${AGG}
+    `select grouping(to_char(f.day, 'YYYY-MM-DD'), f.agent_id, f.user_id, f.scope, f.workspace_id, f.kind_id, f.size) as g, to_char(f.day, 'YYYY-MM-DD') as day, f.agent_id, f.user_id, f.scope, f.workspace_id, f.kind_id, f.size, ${AGG}
        from work_facts f where f.day >= $1::date and f.day < $2::date and ${w.sql}
-      group by grouping sets ((), (to_char(f.day, 'YYYY-MM-DD')), (f.agent_id), (f.user_id), (f.scope), (f.workspace_id), (f.size), (to_char(f.day, 'YYYY-MM-DD'), f.workspace_id))`,
+      group by grouping sets ((), (to_char(f.day, 'YYYY-MM-DD')), (f.agent_id), (f.user_id), (f.scope), (f.workspace_id), (f.kind_id, f.size), (to_char(f.day, 'YYYY-MM-DD'), f.workspace_id))`,
     [l.week, addDays(l.week, 7), ...w.params],
   );
   const before = await ctx.dbRead.query<AggRow>(`select 0 as g, ${AGG} from work_facts f where f.day >= $1::date and f.day < $2::date and ${w.sql}`, [addDays(l.week, -7), l.week, ...w.params]);
@@ -233,13 +242,30 @@ export async function analyticsOf(ctx: AppContext, p: Principal, z: Zoom, l: Len
     spend: spend.map((s) => ({ currency: s.unit, amount: Number(s.amount) })),
     byDay,
     shippedByDay: of(G_DAY_WORKSPACE).filter((r) => Number(r.shipped) > 0).map((r) => ({ day: r.day!, workspace: names.workspaces.get(r.workspace_id ?? '') ?? 'a workspace', n: Number(r.shipped) })),
-    bySize: of(G_SIZE).filter((r) => Number(r.shipped) > 0).map((r) => ({ size: r.size ?? 'none', n: Number(r.shipped), p50: r.ship50, p85: r.ship85 })).sort((a, b) => (a.p50 ?? 0) - (b.p50 ?? 0)),
+    bySize: await sizesByKind(ctx, of(G_KIND_SIZE).filter((r) => Number(r.shipped) > 0)),
     agents: cut(agents, 'agents'),
     people: cut(people, 'people'),
     scopes: cut(scopes, 'scopes'),
     workspaces: cut(workspaces, 'workspaces'),
     sizes: { agents: agents.length, people: people.length, scopes: scopes.length, workspaces: workspaces.length },
   };
+}
+
+/** Items shipped by size under each kind, the sizes in the order the kind's own size label lists them, items with no size last; the kind that shipped most first. */
+async function sizesByKind(ctx: AppContext, rows: readonly AggRow[]): Promise<KindSizes[]> {
+  const ids = [...new Set(rows.flatMap((r) => (r.kind_id ? [r.kind_id] : [])))];
+  const kinds = ids.length ? await ctx.dbRead.query<{ id: string; prefix: string; name: string; choices: unknown }>("select id, prefix, name, (select l -> 'choices' from jsonb_array_elements(coalesce(definition -> 'labels', '[]'::jsonb)) l where l ->> 'name' = 'size' limit 1) as choices from item_kinds where id = any($1::text[])", [ids]) : [];
+  return kinds
+    .map((k) => {
+      const order = Array.isArray(k.choices) ? k.choices.map(String) : [];
+      const at = (size: string | null): number => (size === null ? Number.MAX_SAFE_INTEGER : order.indexOf(size) < 0 ? order.length : order.indexOf(size));
+      const sizes = rows
+        .filter((r) => r.kind_id === k.id)
+        .sort((a, b) => at(a.size) - at(b.size) || (a.size ?? '').localeCompare(b.size ?? ''))
+        .map((r) => ({ size: r.size ?? 'none', n: Number(r.shipped), p50: r.ship50, p85: r.ship85 }));
+      return { prefix: k.prefix, name: k.name, sizes };
+    })
+    .sort((a, b) => b.sizes.reduce((n, s) => n + s.n, 0) - a.sizes.reduce((n, s) => n + s.n, 0) || a.prefix.localeCompare(b.prefix));
 }
 
 /** The names behind the ids a read groups by. */

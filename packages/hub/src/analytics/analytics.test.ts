@@ -72,7 +72,7 @@ describe('analytics', () => {
     const a = await analyticsOf(t.ctx, ada.principal, await zoomOf(t.ctx, ada.principal, '~'), lensOf(undefined));
     expect(a.totals).toMatchObject({ runs: 1, worked: 3, shipped: 2, cameBack: 1, asks: 1, approvals: 1 });
     expect(a.agents.map((r) => [r.name, r.machine, r.runs, r.shipped])).toEqual([['ada-agent', 'laptop-1', 1, 2]]);
-    expect(a.bySize.map((s) => [s.size, s.n])).toEqual([['small', 2]]);
+    expect(a.bySize.map((k) => [k.prefix, k.sizes.map((s) => [s.size, s.n])])).toEqual([['SW', [['small', 2]]]]);
     // The detectors read the same facts: the item that came back, and what its run cost.
     const f = await gatherFacts(t.ctx.db, ada.principal.orgId);
     expect(f.cameBack.map((x) => [x.item, x.times, x.agent])).toEqual([['SW-1', 1, 'ada-agent on laptop-1']]);
@@ -146,6 +146,25 @@ describe('analytics', () => {
     const api = await t.json('/api/v1/analytics/~?p=mine', { headers: ada.headers });
     expect(api.status).toBe(200);
     expect(String(api.body['text'])).toStartWith(`analytics/~#mine,week:${week}: your workspaces, your own runs and agents`);
+  });
+
+  test("claim to shipped by size lists each kind's own sizes under that kind, in the kind's order, never one mixed list", async () => {
+    const { t, ada, a, adaAgent } = await seeded();
+    const yaml = 'title: SR work\nkind: { prefix: SR, name: Shop roadmap, base: work-item, labels: [{ name: size, type: choice, choices: [XS, S, M, L] }] }\nviews: []\n';
+    expect((await t.json(`/api/v1/workspaces/${a.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
+    for (const [i, [kind, size]] of ([['SW', 'large'], ['SW', 'small'], ['SR', 'L'], ['SR', 'S'], ['SR', 'L']] as const).entries()) await put(t.ctx, ada.principal, { kind, title: `Item ${i}`, labels: { size } }, `p${i}`);
+    for (const [i, key] of ['SW-1', 'SW-2', 'SR-1', 'SR-2', 'SR-3'].entries()) await ship(t, adaAgent, key, String(i));
+    const answer = await analyticsOf(t.ctx, ada.principal, await zoomOf(t.ctx, ada.principal, '~'), lensOf(undefined));
+    expect(answer.bySize.map((k) => [k.prefix, k.sizes.map((s) => [s.size, s.n])])).toEqual([
+      ['SR', [['S', 1], ['L', 2]]],
+      ['SW', [['small', 1], ['large', 1]]],
+    ]);
+    const text = await analyticsThing(t.ctx, ada.principal, '~', undefined);
+    expect(text).toContain('- SR Shop roadmap\n  - S: 1 item, median');
+    expect(text).toContain('- SW SW work\n  - small: 1 item, median');
+    expect(text).toContain('1 run, 5 shipped');
+    expect(text).toContain('no waits');
+    expect(text).not.toContain('0 waits');
   });
 
   test('a refresh recounts only the days new events fall on, and today', () => {
