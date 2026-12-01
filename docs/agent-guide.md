@@ -2176,7 +2176,7 @@ views: []
   document is never a label. A kind's labels and roles add to its base's;
   a label it names again takes the base label's place.
 - `base` is a kind the hub ships (`agentic-work`, `work-item`,
-  `roadmap-item`, `milestone`, `proposal`, `risk`, `request`, or
+  `roadmap-item`, `milestone`, `goal`, `proposal`, `risk`, `request`, or
   `insight`), or another kind's prefix in any workspace you can read.
   Build a program's work kind on `agentic-work`, the workflow for
   agentic engineering (VAN-3071): it builds on `work-item`, so it keeps
@@ -2438,7 +2438,7 @@ refused on it: note the question on the item instead.
 
   A refused move names the moves open to you and what each needs.
   `link` takes `came-from`, `part-of`, `waits-on`, `toward` (a
-  milestone), `relates` or `duplicates` (another item), from a risk
+  milestone or a goal), `relates` or `duplicates` (another item), from a risk
   `threatens` (an item or a milestone) or `became` (an item, or
   `incident:<id>` on the event desk), `box` or `view`
   (`workspace/document#id`), or `decision` (`SHOP-2001`). On a machine with a disk, `attach` takes the file's path.
@@ -2925,6 +2925,78 @@ kind: { prefix: PAYR, name: Payments risks, base: risk }
   first, and its requests nobody triaged (new, or waiting on the asker),
   oldest first. A module or the estate's broker files a request through
   the event door (guide#events-on-the-broker).
+
+### Goals
+
+A team keeps its goals for a year in a kind built on the shipped `goal`
+(VAN-3085):
+
+```yaml
+kind: { prefix: GOAL, name: Platform goals, base: goal }
+views: []
+```
+
+- A goal is not work: it takes no lane and no forecast. Its labels:
+  `year`, or a period with `start` and `end`; `weight`, its share of its
+  parent or of its workspace's year, in percent (0 to 100); `baseline`,
+  `target`, and `unit`; `due`, or a `quarter` (Q1 to Q4) whose last day
+  in its `year` is its due date; `measure`, `manual` or `source`;
+  `reads`, the fact a source measure reads; and `current`, the value it
+  stands at. Its owner is a person or a team, like any item's.
+- Its lifecycle: `draft`, `active`, `achieved`, `missed`, and `dropped`.
+  A move to achieved, missed, or dropped carries a note.
+- Only a measure sets `current`; a patch of `labels.current` is refused.
+  Measure with a note that says why it moved:
+
+  ```json
+  {"actions": [{"item": "GOAL-3", "measure": 42, "note": "Two teams moved over."}]}
+  ```
+
+  Over HTTP it is `POST /items/GOAL-3/measure` with `{"value": 42,
+  "note": "..."}`. `vantage_read GOAL-3#measure` lists the measures,
+  newest first, each with who set it or the source it came from, and why;
+  `GET /items/GOAL-3/measure` answers the same rows.
+- A source measure names a counted fact of a connector in its own
+  workspace: `measure: source` and `reads: catalog:svc-orders#open_incidents`,
+  the entity as a bound box names it, then `#` and the fact. A fact that
+  is a number, or a list, which counts as its length, is read after each
+  run of the connector, and when `reads` is set; a value that changed is
+  a measure by the hub that names where it came from. A manual measure
+  on such a goal is refused.
+- A goal links up to a goal in any workspace you may read, with
+  `parent: DEPT-4` in its text or a `part-of` link: a person's goal to a
+  department goal, a lead's to their head's. Any goal kind may be a part
+  of any goal kind; a goal under one of its own children is refused.
+- Work links `toward` a goal, as it does a milestone:
+  `{"item": "PLAN-12", "link": {"rel": "toward", "target": "GOAL-3"}}`.
+  `vantage_read GOAL-3#toward` lists what works toward it.
+- The card's `goal:` line is worked out on each read: its progress, the
+  measure's share of the way from baseline to target; with no measure,
+  its children rolled up by weight (a child nothing measures yet adds
+  nothing and keeps its weight; with no child weighted, each counts the
+  same); with neither, the share of the items toward it that are done.
+  It names the measure, the children, the items toward it, and, when a
+  goal's siblings (the goals under one parent, or a workspace's top goals
+  for one year) do not sum to 100, says so. A weight that misses is
+  never refused.
+- `vantage_outline GOAL#2027` lists one year's goals: those whose `year`
+  is 2027 or whose period reaches into it. People read a workspace's
+  goals for a year at `/w/<workspace>/goals?year=2027`, nested under
+  their parents with each one's progress; over HTTP,
+  `GET /workspaces/<workspace>/goals?year=2027`. A goal's page shows its
+  measure chart, a field to measure it, its children by weight, and what
+  works toward it.
+- A note may name where it came from: `{"item": "GOAL-3", "note":
+  "...", "from": "https://..."}` (over HTTP, `from` beside `text`). The
+  notes show the newest note from each place; the history keeps them
+  all.
+- A journal day kept in the hub notes each goal it names by key, as the
+  person who wrote the day: the lines that name the goal, and a link to
+  the day. A save that leaves those lines as they were notes nothing; one
+  that changes them notes again, and the goal shows the newest. A goal
+  the writer may not note is passed over. This is how a year of progress
+  stands behind a goal at review time: read `GOAL-3#notes` and
+  `GOAL-3#measure`.
 
 ### Roadmaps
 

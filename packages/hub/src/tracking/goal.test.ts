@@ -1,0 +1,214 @@
+/** Goals (VAN-3085): a measure sets current with a note, parents cascade across workspaces and roll up by weight, weights warn, work links toward a goal, a source measure follows its connector, a journal day notes the goals it names, and the goals view reads one year. */
+import { describe, expect, test } from 'bun:test';
+import { testApp } from '../testing.ts';
+import { HttpError } from '../http.ts';
+import { workspaceAt } from '../text/workspace-at.ts';
+import { outline } from '../text/outline.ts';
+import { read as readText } from '../text/read.ts';
+import { parseAddress } from '../text/address.ts';
+import { writeDay } from '../journal/store.ts';
+import { connectorIn } from '../sources/repo.ts';
+import { ingestBatch } from '../sources/ingest.ts';
+import { get } from './read.ts';
+import { link, move, note, put } from './write.ts';
+import { measure } from './measure.ts';
+import { measureShare, rollupByWeight, weightsText } from './goal.ts';
+import { goalsView } from './goals-view.ts';
+
+const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
+
+async function seeded() {
+  const t = await testApp();
+  const ada = await t.bearer('ada');
+  const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
+  const team = (await t.json('/api/v1/workspaces', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Checkout Team' }) })).body as { slug: string };
+  const kinds: [string, string][] = [
+    [ws.slug, 'title: Department goals\nkind: { prefix: DEPT, name: Department goals, base: goal }\nviews: []\n'],
+    [team.slug, 'title: Team goals\nkind: { prefix: TEAM, name: Team goals, base: goal }\nviews: []\n'],
+    [ws.slug, 'title: Plan\nkind: { prefix: PLAN, name: Plan, base: roadmap-item }\nviews: []\n'],
+  ];
+  for (const [slug, yaml] of kinds) expect((await t.json(`/api/v1/workspaces/${slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
+  return { t, ada, ws, team };
+}
+
+const card = async (t: Awaited<ReturnType<typeof seeded>>['t'], p: Awaited<ReturnType<typeof seeded>>['ada']['principal'], key: string) => {
+  const [c] = await get(t.ctx, p, [key]);
+  if (!c || !('card' in c)) throw new Error(`no card for ${key}`);
+  return c.card;
+};
+
+describe('goal math', () => {
+  test('a measure is its share of the way from baseline to target, held between 0 and 1', () => {
+    expect(measureShare({ baseline: 10, target: 30, current: 20 })).toBe(0.5);
+    expect(measureShare({ baseline: 100, target: 50, current: 75 })).toBe(0.5);
+    expect(measureShare({ target: 10, current: 40 })).toBe(1);
+    expect(measureShare({ target: 10 })).toBeUndefined();
+  });
+
+  test('children roll up by weight; with none weighted each counts the same; an unmeasured child holds its parent down', () => {
+    expect(rollupByWeight([{ weight: 60, progress: 1 }, { weight: 40, progress: 0.5 }])).toBe(0.8);
+    expect(rollupByWeight([{ progress: 1 }, { progress: 0 }])).toBe(0.5);
+    expect(rollupByWeight([{ weight: 50, progress: 1 }, { weight: 50 }])).toBe(0.5);
+    expect(rollupByWeight([])).toBeUndefined();
+  });
+
+  test('weights that miss 100 warn in words', () => {
+    expect(weightsText([60, 40], 'siblings')).toBeUndefined();
+    expect(weightsText([60, 30], 'siblings')).toBe('siblings sum to 90, not 100');
+    expect(weightsText([60, undefined], 'siblings')).toBe('siblings sum to 60, not 100; 1 has no weight');
+    expect(weightsText([undefined, undefined], 'siblings')).toBeUndefined();
+  });
+});
+
+describe('goals', () => {
+  test('only a measure sets current, with a note, and its history is the goal’s #measure', async () => {
+    const { t, ada } = await seeded();
+    const a = ada.principal;
+    await put(t.ctx, a, { kind: 'DEPT', title: 'Cut cloud spend', labels: { year: 2027, weight: 100, baseline: 40, target: 20, unit: 'k USD' } }, 'g1');
+    expect((await refusal(put(t.ctx, a, { item: 'DEPT-1', labels: { current: 30 } }, 'g2'))).message).toContain('set by a measure');
+    expect((await refusal(put(t.ctx, a, { kind: 'DEPT', title: 'Born measured', labels: { current: 3 } }, 'g3'))).message).toContain('set by a measure');
+    expect((await measure(t.ctx, a, 'DEPT-1', { value: 30, note: 'Reserved instances.' }, 'm1')).line).toBe('DEPT-1 measured 30 k USD toward 20 k USD (50% of the way)');
+    await measure(t.ctx, a, 'DEPT-1', { value: 25, note: 'Idle disks gone.' }, 'm2');
+    const c = await card(t, a, 'DEPT-1');
+    expect(c.labels['current']).toBe(25);
+    expect(c.goal?.progress).toBe(0.75);
+    expect(c.goal?.basis).toBe('measure');
+    const text = (await readText(t.ctx, a, ['DEPT-1#measure'])).text;
+    expect(text).toContain('25 k USD');
+    expect(text).toContain('Idle disks gone.');
+    expect(text.indexOf('Idle disks gone.')).toBeLessThan(text.indexOf('Reserved instances.'));
+    const notes = (await readText(t.ctx, a, ['DEPT-1#notes'])).text;
+    expect(notes).toContain('Measured 25: Idle disks gone.');
+    await put(t.ctx, a, { kind: 'PLAN', title: 'Work' }, 'p1');
+    expect((await refusal(measure(t.ctx, a, 'PLAN-1', { value: 1 }, 'm3'))).message).toContain('PLAN-1 is not a goal');
+  });
+
+  test('a goal sits under a goal in another workspace, and children roll up by weight with a warning when siblings miss 100', async () => {
+    const { t, ada } = await seeded();
+    const a = ada.principal;
+    await put(t.ctx, a, { kind: 'DEPT', title: 'Ship faster', labels: { year: 2027, weight: 100 } }, 'd1');
+    await put(t.ctx, a, { kind: 'TEAM', title: 'Deploy daily', parent: 'DEPT-1', labels: { year: 2027, weight: 60, baseline: 0, target: 10 } }, 't1');
+    await put(t.ctx, a, { kind: 'TEAM', title: 'Halve lead time', labels: { year: 2027, weight: 30, baseline: 0, target: 4 } }, 't2');
+    expect((await link(t.ctx, a, 'TEAM-2', { rel: 'part-of', target: 'DEPT-1' }, 'l1')).line).toBe('TEAM-2 part-of DEPT-1');
+    expect((await refusal(link(t.ctx, a, 'DEPT-1', { rel: 'part-of', target: 'TEAM-1' }, 'l2'))).message).toContain('cannot be part of an item below it');
+    await measure(t.ctx, a, 'TEAM-1', { value: 10 }, 'm1');
+    await measure(t.ctx, a, 'TEAM-2', { value: 2 }, 'm2');
+    const c = await card(t, a, 'DEPT-1');
+    expect(c.goal?.basis).toBe('children');
+    // (60 * 1 + 30 * 0.5) / 90
+    expect(c.goal?.progress).toBeCloseTo(75 / 90, 6);
+    expect(c.goal?.children.rows.map((r) => r.key)).toEqual(['TEAM-1', 'TEAM-2']);
+    const team = await card(t, a, 'TEAM-2');
+    expect(team.goal?.weights).toBe('the weights of the goals under DEPT-1 sum to 90, not 100');
+    const text = (await readText(t.ctx, a, ['DEPT-1'])).text;
+    expect(text).toContain('goal: 83% by children');
+    expect(text).toContain('2 child goals, 83% rolled up by weight');
+  });
+
+  test('work links toward a goal, and a goal with nothing else is as done as what works toward it', async () => {
+    const { t, ada } = await seeded();
+    const a = ada.principal;
+    await put(t.ctx, a, { kind: 'DEPT', title: 'Faster checkout', labels: { year: 2027 } }, 'd1');
+    await put(t.ctx, a, { kind: 'PLAN', title: 'Cache prices' }, 'p1');
+    await put(t.ctx, a, { kind: 'PLAN', title: 'Lazy images' }, 'p2');
+    expect((await link(t.ctx, a, 'PLAN-1', { rel: 'toward', target: 'DEPT-1' }, 'l1')).line).toBe('PLAN-1 toward DEPT-1');
+    await link(t.ctx, a, 'PLAN-2', { rel: 'toward', target: 'DEPT-1' }, 'l2');
+    await move(t.ctx, a, 'PLAN-1', { to: 'reported', note: 'Done.' }, 'v1');
+    const c = await card(t, a, 'DEPT-1');
+    expect(c.goal?.toward).toMatchObject({ total: 2, done: 1 });
+    expect(c.goal?.basis).toBe('toward');
+    expect(c.goal?.progress).toBe(0.5);
+    const toward = (await readText(t.ctx, a, ['DEPT-1#toward'])).text;
+    expect(toward).toContain('2 items, 1 done');
+    expect(toward).toContain('PLAN-2  planned  Lazy images');
+  });
+
+  test('a quarter in a year is a due date', async () => {
+    const { t, ada } = await seeded();
+    const a = ada.principal;
+    await put(t.ctx, a, { kind: 'DEPT', title: 'Old goal', labels: { year: 2020, quarter: 'Q2' } }, 'd1');
+    await move(t.ctx, a, 'DEPT-1', { to: 'active' }, 'v1');
+    expect((await card(t, a, 'DEPT-1')).due).toEqual({ date: '2020-06-30', overdue: true, soon: false });
+    expect(await outline(t.ctx, a, parseAddress('DEPT#overdue'))).toContain('DEPT-1');
+  });
+
+  test('a note names where it came from, and the goal shows the newest note from each place', async () => {
+    const { t, ada } = await seeded();
+    const a = ada.principal;
+    await put(t.ctx, a, { kind: 'DEPT', title: 'Hire two', labels: { year: 2027 } }, 'd1');
+    expect((await refusal(note(t.ctx, a, 'DEPT-1', 'Interviewed.', 'n0', 'not a link'))).message).toContain('http or https');
+    await note(t.ctx, a, 'DEPT-1', 'One offer out.', 'n1', 'https://example.com/day/1');
+    await note(t.ctx, a, 'DEPT-1', 'Two offers out.', 'n2', 'https://example.com/day/1');
+    await note(t.ctx, a, 'DEPT-1', 'Said by hand.', 'n3');
+    const notes = (await readText(t.ctx, a, ['DEPT-1#notes'])).text;
+    expect(notes).toContain('Two offers out.\n\nFrom https://example.com/day/1');
+    expect(notes).not.toContain('One offer out.');
+    expect(notes).toContain('Said by hand.');
+    expect((await readText(t.ctx, a, ['DEPT-1#history'])).text).toContain('One offer out.');
+  });
+
+  test('a journal day notes each goal it names with a link to the day, once for the same lines', async () => {
+    const { t, ada } = await seeded();
+    const a = ada.principal;
+    await put(t.ctx, a, { kind: 'DEPT', title: 'Hire two', labels: { year: 2027 } }, 'd1');
+    await put(t.ctx, a, { kind: 'PLAN', title: 'Not a goal' }, 'p1');
+    const me = await workspaceAt(t.ctx, a, '~', 'author');
+    const day = '2027-03-02';
+    const one = await writeDay(t.ctx, a, me, day, '# Monday\n\n- Sent an offer for DEPT-1.\n- Moved PLAN-1 along.\n', { revision: undefined, surface: 'mcp' });
+    const again = await writeDay(t.ctx, a, me, day, '# Monday\n\n- Sent an offer for DEPT-1.\n- Moved PLAN-1 along.\n\nLunch.\n', { revision: one.state.revision, surface: 'mcp' });
+    let notes = (await readText(t.ctx, a, ['DEPT-1#notes'])).text;
+    expect(notes).toContain('From the journal, 2027-03-02:\n\n- Sent an offer for DEPT-1.');
+    expect(notes).toContain(`?tab=journal&day=${day}`);
+    expect((await card(t, a, 'DEPT-1')).counts.notes).toBe(1);
+    expect((await card(t, a, 'PLAN-1')).counts.notes).toBe(0);
+    await writeDay(t.ctx, a, me, day, '# Monday\n\n- Sent two offers for DEPT-1.\n', { revision: again.state.revision, surface: 'mcp' });
+    notes = (await readText(t.ctx, a, ['DEPT-1#notes'])).text;
+    expect(notes).toContain('- Sent two offers for DEPT-1.');
+    expect(notes).not.toContain('- Sent an offer for DEPT-1.');
+    expect((await card(t, a, 'DEPT-1')).counts.notes).toBe(2);
+  });
+
+  test("a source measure follows its connector's counted fact", async () => {
+    const { t, ada, ws } = await seeded();
+    const a = ada.principal;
+    expect((await t.json(`/api/v1/workspaces/${ws.slug}/connectors`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Catalog', slug: 'catalog', connector: 'push', clientId: 'client-catalog' }) })).status).toBe(201);
+    expect((await refusal(put(t.ctx, a, { kind: 'DEPT', title: 'Fewer incidents', labels: { reads: 'nonsense' } }, 'd0'))).message).toContain('<connector>:<entity>#<fact>');
+    await put(t.ctx, a, { kind: 'DEPT', title: 'Fewer incidents', labels: { year: 2027, baseline: 12, target: 2, measure: 'source', reads: 'catalog:svc-orders#open_incidents' } }, 'd1');
+    expect((await refusal(measure(t.ctx, a, 'DEPT-1', { value: 3 }, 'm1'))).message).toContain('reads its value from catalog:svc-orders#open_incidents');
+    const wsId = (await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [ws.slug]))[0]!.id;
+    const source = (await connectorIn(t.ctx.db, wsId, 'catalog'))!;
+    const push = async (n: number, at: string) => ingestBatch(t.ctx, { source, batch: { source: 'catalog', observed: at, entities: [{ id: 'svc-orders', type: 'service', name: 'Orders', facts: { open_incidents: n } }], relations: [] }, trigger: 'push', startedAt: new Date(), jobId: null, who: 'test' });
+    await push(7, '2027-01-05T00:00:00Z');
+    await push(7, '2027-01-06T00:00:00Z');
+    await push(4, '2027-01-07T00:00:00Z');
+    const c = await card(t, a, 'DEPT-1');
+    expect(c.labels['current']).toBe(4);
+    expect(c.goal?.measure.readings).toBe(2);
+    expect(c.goal?.progress).toBe(0.8);
+    expect((await readText(t.ctx, a, ['DEPT-1#measure'])).text).toContain('read from catalog:svc-orders#open_incidents');
+  });
+
+  test("the goals view reads a workspace's year, nested under parents, with the top goals' weights", async () => {
+    const { t, ada, ws } = await seeded();
+    const a = ada.principal;
+    await put(t.ctx, a, { kind: 'DEPT', title: 'Ship faster', labels: { year: 2027, weight: 70 } }, 'd1');
+    await put(t.ctx, a, { kind: 'DEPT', title: 'Spend less', labels: { start: '2026-07-01', end: '2027-06-30', weight: 20 } }, 'd2');
+    await put(t.ctx, a, { kind: 'DEPT', title: 'Deploy daily', parent: 'DEPT-1', labels: { year: 2027, weight: 100 } }, 'd3');
+    await put(t.ctx, a, { kind: 'DEPT', title: 'Last year', labels: { year: 2026 } }, 'd4');
+    const v = await goalsView(t.ctx, a, ws.slug, 2027);
+    expect(v.goals.map((g) => g.key)).toEqual(['DEPT-1', 'DEPT-2']);
+    expect(v.goals[0]!.children.map((g) => g.key)).toEqual(['DEPT-3']);
+    expect(v.weights).toBe("the weights of this workspace's top goals for 2027 sum to 90, not 100");
+    expect(await outline(t.ctx, a, parseAddress('DEPT#2027'))).toContain('DEPT-2');
+    expect(await outline(t.ctx, a, parseAddress('DEPT#2027'))).not.toContain('DEPT-4');
+    const api = await t.json(`/api/v1/workspaces/${ws.slug}/goals?year=2027`, { headers: ada.headers });
+    expect(api.status).toBe(200);
+    expect((api.body['goals'] as unknown[]).length).toBe(2);
+    // A measure over HTTP sent twice with one key lands once, and its readings answer newest first.
+    const send = () => t.json('/api/v1/items/DEPT-3/measure', { method: 'POST', headers: { ...ada.headers, 'idempotency-key': 'h1' }, body: JSON.stringify({ value: 3, note: 'Three a week.' }) });
+    expect((await send()).body['status']).toBe('done');
+    expect((await send()).body['status']).toBe('repeat');
+    const readings = await t.json('/api/v1/items/DEPT-3/measure', { headers: ada.headers });
+    expect((readings.body['rows'] as { value: number; note: string }[]).map((r) => [r.value, r.note])).toEqual([[3, 'Three a week.']]);
+  });
+});

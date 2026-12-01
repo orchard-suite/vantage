@@ -44,6 +44,10 @@ import { personNotifications } from '../notify/notify.ts';
 import { mineBody } from './mine-page.ts';
 import { defaultLook, itemUrl, WORK_SCRIPT, type WorkLook, type WorkTabModel } from './work-page.ts';
 import { itemBody } from './item-page.ts';
+import { READINGS_MAX, readingsOf } from '../tracking/goal.ts';
+import { goalsView } from '../tracking/goals-view.ts';
+import { goalsBody } from './goal-view.ts';
+import { dayOf } from '../day.ts';
 import { INBOX_SCRIPT } from './inbox.ts';
 import { approvalBody, approvalGone, APPROVAL_SCRIPT } from './approval-page.ts';
 import { approvalFor } from '../catalog/ask.ts';
@@ -341,14 +345,31 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
       evidence: evidenceRows(f.item.links),
       barred: barredApprovals(f.kind.definition, f.item, f.caller, members),
       flowUrl: ws ? flowHref(ws.slug, f.kind.prefix) : undefined,
-      partKinds: f.kind.definition.parts,
+      // A goal takes a goal of any kind as a part (VAN-3085); its own kind is the one to offer.
+      partKinds: card.goal ? [f.kind.prefix, ...f.kind.definition.parts] : f.kind.definition.parts,
       stops: await stopsFor(ctx, p, f),
       scopeText: await scopeWords(ctx, p.orgId, f.item.scope),
       insight,
+      ...(card.goal ? { readings: (await readingsOf(ctx.dbRead, f.item.id, { limit: READINGS_MAX })).rows } : {}),
     });
     // The Inbox's pane asks for the item alone.
     if (c.req.query('pane')) return c.html(`<div class="pane">${html}</div>`);
     return c.html(appPage({ title: `${card.key} ${card.title}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: workspace ? { kind: 'workspace', slug: workspace.slug } : { kind: 'home' }, agents, body: html }, WORK_SCRIPT + LIVE_SCRIPT + (insight?.acts ? RULE_SCRIPT : '')));
+  });
+
+  // A workspace's goals for one year (VAN-3085).
+  app.get('/w/:workspace/goals', async (c) => {
+    const p = c.get('principal');
+    if (!p) throw unauthorized();
+    const asked = Number(c.req.query('year') ?? dayOf().slice(0, 4));
+    const view = await goalsView(ctx, p, c.req.param('workspace'), Number.isInteger(asked) ? asked : Number(dayOf().slice(0, 4)));
+    const workspace = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.slug === view.workspace);
+    const workspaces = await memberWorkspaces(ctx.db, p);
+    const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);
+    const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
+    const csrf = c.get('csrf');
+    const body = goalsBody(view, workspace ? spaceName(workspace, p.userId) : view.workspace);
+    return c.html(appPage({ title: `Goals ${view.year}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: workspace ? { kind: 'workspace', slug: workspace.slug } : { kind: 'home' }, agents, body }));
   });
 
   // An item's plan (VAN-5011): the roadmap surface over the item and every item below it.

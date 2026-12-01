@@ -20,6 +20,10 @@ import { FACTS, isFact } from '../tracking/facts.ts';
 import { attach, hold, link, move, note, put, release, watch, type WriteAnswer } from '../tracking/write.ts';
 import { ask, claim, finish, renew } from '../tracking/work.ts';
 import { queue } from '../tracking/queue.ts';
+import { measure } from '../tracking/measure.ts';
+import { isGoal, readingsOf } from '../tracking/goal.ts';
+import { goalsView } from '../tracking/goals-view.ts';
+import { dayOf } from '../day.ts';
 import { MINE_PAGE, mine } from '../tracking/mine.ts';
 import { importRoadmap } from '../tracking/import.ts';
 import { roadmapOf } from '../tracking/roadmap-view.ts';
@@ -50,7 +54,8 @@ const HoldBody = z.object({ person: z.string().optional(), claim: z.union([z.lit
 const Run = z.object({ summary: z.string(), proof: z.array(z.string()).optional(), handoff: z.string().optional(), seconds: z.number().nonnegative().optional(), cost: z.object({ amount: z.number(), currency: z.string().min(1).max(10), tokens: z.number().int().nonnegative().optional() }).strict().optional() }).strict();
 // Finishing a run is a release that carries the run record, and the move it ends with.
 const ReleaseBody = z.object({ person: z.string().optional(), run: Run.optional(), move: z.string().optional(), watch: z.literal(true).optional() }).strict();
-const NoteBody = z.object({ text: z.string() }).strict();
+const NoteBody = z.object({ text: z.string(), from: z.string().max(2000).optional() }).strict();
+const MeasureBody = z.object({ value: z.number(), note: z.string().optional() }).strict();
 const LinkBody = z.object({ rel: z.string(), target: z.string(), remove: z.boolean().optional() }).strict();
 const AppBody = z.object({ clientId: z.string().min(1).max(200), name: z.string().min(1).max(200), workspace: z.string(), kinds: z.array(z.string()).max(50) }).strict();
 const KindBody = z.object({ yaml: z.string().max(500_000), workspace: z.string().optional() }).strict();
@@ -65,6 +70,7 @@ const BatchBody = z.object({
         ReleaseBody.extend({ verb: z.literal('release'), item: z.string(), key: z.string().min(1).max(200) }),
         NoteBody.extend({ verb: z.literal('note'), item: z.string(), key: z.string().min(1).max(200) }),
         LinkBody.extend({ verb: z.literal('link'), item: z.string(), key: z.string().min(1).max(200) }),
+        MeasureBody.extend({ verb: z.literal('measure'), item: z.string(), key: z.string().min(1).max(200) }),
       ]),
     )
     .min(1)
@@ -193,8 +199,26 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   reg.add({ method: 'post', path: '/items/:item/release', summary: 'release: let go of an item. run: finish a run as you let go, with its record and the move it ends with. watch: stop watching it', tag: 'items', params: ['item'], body: { person: 'optional: me or an email', run: 'optional: {summary, proof, handoff, seconds, cost}', move: 'optional, with run: the state to end in', watch: 'optional: true' }, auth: 'viewer' });
   app.post('/items/:item/release', async (c) => answer(c, await releaseVerb(ctx, principal(c), item(c), await body(c, ReleaseBody), idempotencyKey(c))));
 
-  reg.add({ method: 'post', path: '/items/:item/notes', summary: 'note: a note on the item; a longer text is a file', tag: 'items', params: ['item'], body: { text: 'the note' }, auth: 'author' });
-  app.post('/items/:item/notes', async (c) => answer(c, await note(ctx, principal(c), item(c), (await body(c, NoteBody)).text, idempotencyKey(c))));
+  reg.add({ method: 'post', path: '/items/:item/notes', summary: 'note: a note on the item; a longer text is a file. from: the link to where it came from; the item shows the newest note from each place', tag: 'items', params: ['item'], body: { text: 'the note', from: 'optional: an http or https link to where it came from' }, auth: 'author' });
+  app.post('/items/:item/notes', async (c) => {
+    const b = await body(c, NoteBody);
+    return answer(c, await note(ctx, principal(c), item(c), b.text, idempotencyKey(c), b.from));
+  });
+
+  reg.add({ method: 'post', path: '/items/:item/measure', summary: "measure: a goal's value now, with a note that says why (VAN-3085); only a measure sets its current. A goal whose measure reads a source takes its value from there", tag: 'items', params: ['item'], body: { value: 'a number', note: 'optional: why it moved' }, auth: 'author' });
+  app.post('/items/:item/measure', async (c) => answer(c, await measure(ctx, principal(c), item(c), await body(c, MeasureBody), idempotencyKey(c))));
+
+  reg.add({ method: 'get', path: '/items/:item/measure', summary: "A goal's measures, newest first: each value, when, who set it or the source it was read from, and why; before=<position> reads on", tag: 'items', params: ['item'], query: ['before', 'limit'], auth: 'viewer' });
+  app.get('/items/:item/measure', async (c) => {
+    const f = await findItem(ctx, principal(c), item(c));
+    if (!isGoal(f.kind.definition)) throw badRequest(`${f.item.key} is not a goal`);
+    const before = intParam(c.req.query('before'), 'before');
+    const limit = intParam(c.req.query('limit'), 'limit');
+    return c.json(await readingsOf(ctx.dbRead, f.item.id, { ...(before ? { before } : {}), ...(limit ? { limit } : {}) }));
+  });
+
+  reg.add({ method: 'get', path: '/workspaces/:workspace/goals', summary: "A workspace's goals for one year (VAN-3085), nested under their parents, each with its progress, weight, measure, children rolled up by weight, and what works toward it; weights names siblings that do not sum to 100", tag: 'items', params: ['workspace'], query: ['year'], auth: 'viewer' });
+  app.get('/workspaces/:workspace/goals', async (c) => c.json(await goalsView(ctx, principal(c), c.req.param('workspace'), intParam(c.req.query('year'), 'year') ?? Number(dayOf().slice(0, 4)))));
 
   reg.add({ method: 'post', path: '/items/:item/files', summary: 'attach: a file about the work, sent as the request body; the file is stored before the event', tag: 'items', params: ['item'], query: ['name'], auth: 'author' });
   app.post('/items/:item/files', async (c) => {
@@ -214,10 +238,10 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     return new Response(file.body, { headers: { 'content-type': row.content_type, 'content-length': String(file.size), 'content-disposition': `attachment; filename="${row.name.replace(/"/g, '')}"` } });
   });
 
-  reg.add({ method: 'post', path: '/items/:item/links', summary: 'link: came-from, part-of, waits-on, relates to, or duplicates an item, toward a milestone, a box or a view (workspace/document#id), or a decision record; remove: true takes one away', tag: 'items', params: ['item'], body: { rel: 'came-from, part-of, waits-on, toward, relates, duplicates, box, view, or decision', target: 'what it links to', remove: 'optional' }, auth: 'author' });
+  reg.add({ method: 'post', path: '/items/:item/links', summary: 'link: came-from, part-of, waits-on, relates to, or duplicates an item, toward a milestone or a goal, a box or a view (workspace/document#id), or a decision record; remove: true takes one away', tag: 'items', params: ['item'], body: { rel: 'came-from, part-of, waits-on, toward, relates, duplicates, box, view, or decision', target: 'what it links to', remove: 'optional' }, auth: 'author' });
   app.post('/items/:item/links', async (c) => answer(c, await link(ctx, principal(c), item(c), await body(c, LinkBody), idempotencyKey(c))));
 
-  reg.add({ method: 'post', path: '/items/batch', summary: 'Several writes in one request; each commits alone with its own key, and the answer says in a line each which landed', tag: 'items', body: { actions: '[{verb: put | move | hold | release | note | link, key, ...that verb\'s body, item}]' }, auth: 'user' });
+  reg.add({ method: 'post', path: '/items/batch', summary: 'Several writes in one request; each commits alone with its own key, and the answer says in a line each which landed', tag: 'items', body: { actions: '[{verb: put | move | hold | release | note | link | measure, key, ...that verb\'s body, item}]' }, auth: 'user' });
   app.post('/items/batch', async (c) => {
     const p = principal(c);
     const { actions } = await body(c, BatchBody);
@@ -242,7 +266,9 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
               return releaseVerb(ctx, p, ref, b, key);
             }
             case 'note':
-              return note(ctx, p, a.item, a.text, key);
+              return note(ctx, p, a.item, a.text, key, a.from);
+            case 'measure':
+              return measure(ctx, p, a.item, { value: a.value, note: a.note }, key);
             case 'link':
               return link(ctx, p, a.item, { rel: a.rel, target: a.target, ...(a.remove ? { remove: true } : {}) }, key);
           }

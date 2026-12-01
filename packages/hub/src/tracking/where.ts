@@ -50,6 +50,8 @@ export interface FindQuery {
   /** Only these items, by id: what a forecast clause found. */
   readonly ids?: readonly string[];
   readonly labels?: Readonly<Record<string, string>>;
+  /** A goal's year (VAN-3085): its `year` label, or a period from `start` to `end` that reaches into it. */
+  readonly year?: number;
   /** A label set to anything (true) or not set (false). */
   readonly labelSet?: Readonly<Record<string, boolean>>;
   /** A parent's key, or `none` for items that are part of nothing. */
@@ -122,6 +124,11 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
     return name;
   };
   for (const [name, value] of Object.entries(q.labels ?? {})) add((n) => `i.labels ->> '${labelName(name)}' = $${n}`, value);
+  if (q.year !== undefined) {
+    params.push(String(q.year), `${q.year}-01-01`, `${q.year}-12-31`);
+    const n = params.length;
+    where.push(`(i.labels ->> 'year' = $${n - 2} or (i.labels ->> 'start' <= $${n} and i.labels ->> 'end' >= $${n - 1}))`);
+  }
   for (const [name, set] of Object.entries(q.labelSet ?? {})) where.push(`${set ? '' : 'not '}(i.labels ? '${labelName(name)}')`);
   if (q.parent === 'none') where.push('i.parent_id is null');
   else if (q.parent) {

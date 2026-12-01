@@ -21,6 +21,7 @@ import { spanText } from '../tracking/dates.ts';
 import { rollupText } from '../tracking/milestone.ts';
 import { dueText } from '../tracking/due.ts';
 import { proposalSection } from './proposal-view.ts';
+import { goalSection, type Reading } from './goal-view.ts';
 import { standingSection, type Barred, type EvidenceRow } from './work-evidence.ts';
 import { dayText, whenText } from '../day.ts';
 import { agentFace, historyLine, named, person, ring } from './marks.ts';
@@ -62,6 +63,8 @@ export interface ItemPageModel {
   readonly scopeText?: string | undefined;
   /** For an insight: the line that says what to do, the evidence, and its acts; what is for agents stays out (insight-view.ts). */
   readonly insight?: { readonly lead: string; readonly rest: string; readonly acts: string } | undefined;
+  /** For a goal: its measures, for its chart (VAN-3085). */
+  readonly readings?: readonly Reading[] | undefined;
 }
 
 const STANDS: Record<Card['class'], string> = { 'not-started': 'has not started', 'in-progress': 'is under way', done: 'is done', parked: 'is parked' };
@@ -171,7 +174,10 @@ export function itemBody(ws: AccessibleWorkspace | undefined, wsName: string, m:
     : c.hasBody ? `<section class="work-body rec-body" aria-label="The work"><h2>About this work</h2>${m.body.trim() ? bodyHtml(`${c.key}-b`, m.body, m.keys) : '<p class="none">No description yet.</p>'}</section>` : '';
   const proposal = c.proposal ? `<article class="dec-body">${proposalSection(api, c.proposal, !!m.accepts)}</article>` : '';
   const standing = m.evidence?.length || m.barred?.length ? standingSection(m.evidence ?? [], m.barred ?? []) : '<div class="work-live" data-runs></div>';
-  const tree = `${partsSection(c.key, c.related, m.author, m.partKinds)}${linksSection(c.related)}`;
+  const goal = c.goal ? goalSection(c.key, c.goal, m.readings ?? [], m.author, c.related.workspace) : '';
+  // A goal lists its children in its own section, with their weights; its Parts keep only the way to add one.
+  const parts = c.goal ? { ...c.related, parts: [], partsTotal: 0, partsHidden: 0 } : c.related;
+  const tree = `${goal}${partsSection(c.key, parts, m.author, m.partKinds)}${linksSection(c.related)}`;
   const talk = activity || files ? `<section class="rec-around item-talk">${files}${activity}</section>` : '';
   return `<div class="rec item">${head}${waitWarning(c, m.keys)}${rail}${standing}${proposal}${body}${tree}${talk}</div>`;
 }

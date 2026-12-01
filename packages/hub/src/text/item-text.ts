@@ -13,6 +13,7 @@ import type { LabelValue } from '../tracking/state.ts';
 import { spanText } from '../tracking/dates.ts';
 import { dueText } from '../tracking/due.ts';
 import { rollupText } from '../tracking/milestone.ts';
+import { goalText } from '../tracking/goal.ts';
 import { proposalSummary } from '../tracking/proposal.ts';
 import { relatedFields } from './item-related.ts';
 
@@ -56,6 +57,7 @@ const FIXED: Readonly<Record<string, string>> = {
   moves: 'the moves open to you come from the lifecycle',
   due: "due is the hub's reading of the due label; change labels.due to move it",
   span: "a parent's span is worked out from its parts' start and end; set them on the parts",
+  goal: 'a goal\'s progress is worked out from its measure, its children by weight, and what links toward it; measure it with vantage_item {"actions":[{"item":"<key>","measure":42,"note":"why"}]}',
   milestone: 'a milestone rolls up what links toward it; link one with vantage_item {"actions":[{"item":"VAN-12","link":{"rel":"toward","target":"<key>"}}]}',
   exposure: "a risk's exposure is its likelihood times its impact; change labels.likelihood or labels.impact",
   proposal: "a proposal's changes are its body's proposal block; its owner answers it: vantage_item {\"actions\":[{\"item\":\"<key>\",\"accept\":true}]}",
@@ -90,6 +92,7 @@ export function itemText(c: Card, body: string, url?: string): string {
     ...(c.span ? { span: spanText(c.span) } : {}),
     ...(c.due ? { due: dueText(c.due) } : {}),
     ...(c.milestone ? { milestone: rollupText(c.milestone) } : {}),
+    ...(c.goal ? { goal: goalText(c.goal) } : {}),
     ...(c.proposal ? { proposal: proposalSummary(c.key, c.proposal) } : {}),
     ...(c.exposure ? { exposure: c.exposure } : {}),
     ...(c.forecast ? { forecast: c.forecast } : {}),
@@ -143,7 +146,7 @@ export function parseItemText(text: string): ItemFields {
 
 /** Refuses a write that changes a field only an action or the hub sets, naming the action. */
 /** The fixed fields the hub works out on each read rather than from the item's events: an older read carries older values of them, never a change. */
-export const COMPUTED: ReadonlySet<string> = new Set(['source', READ_ONLY, EDIT_AT, CAME_FROM, 'url', 'counts', 'parents', 'parts', 'links', 'moves', 'due', 'span', 'milestone', 'exposure', 'proposal', 'forecast', 'proof']);
+export const COMPUTED: ReadonlySet<string> = new Set(['source', READ_ONLY, EDIT_AT, CAME_FROM, 'url', 'counts', 'parents', 'parts', 'links', 'moves', 'due', 'span', 'milestone', 'goal', 'exposure', 'proposal', 'forecast', 'proof']);
 
 /** Refuses a write that changes a field only an action or the hub changes; `skip` names fields not compared. */
 export function refuseFixed(before: ItemFields, after: ItemFields, key: string, skip: ReadonlySet<string> = new Set()): void {

@@ -10,7 +10,7 @@ import { z } from 'zod';
 
 const link = z.object({
   rel: z.enum(['came-from', 'part-of', 'waits-on', 'toward', 'relates', 'duplicates', 'threatens', 'became', 'box', 'view', 'decision', 'proof', 'adds', 'changes', 'retires']),
-  target: z.string().describe('An item (VAN-3), workspace/document#box-or-view, or a record (SHOP-2001). proof: an item, a box a connector should see, or a commit with no Work trailer, commit:<host/owner/name>@<sha> (the git connector checks it on its next run and links it with its landing time), or the release pipeline of a commit, pipeline:<host/owner/name>@<sha> (linked, and done proof, once a green pipeline passed release-damnit verify for it). toward: a milestone. relates and duplicates: another item. From a risk, threatens: an item or a milestone; became: the item or incident:<id> it turned into. waits-on, proof, relates, duplicates, came-from: also a ticket in another tracker, ticket:<connector>#<key>'),
+  target: z.string().describe('An item (VAN-3), workspace/document#box-or-view, or a record (SHOP-2001). proof: an item, a box a connector should see, or a commit with no Work trailer, commit:<host/owner/name>@<sha> (the git connector checks it on its next run and links it with its landing time), or the release pipeline of a commit, pipeline:<host/owner/name>@<sha> (linked, and done proof, once a green pipeline passed release-damnit verify for it). toward: a milestone or a goal. part-of: a parent; a goal sits under a goal in any workspace. relates and duplicates: another item. From a risk, threatens: an item or a milestone; became: the item or incident:<id> it turned into. waits-on, proof, relates, duplicates, came-from: also a ticket in another tracker, ticket:<connector>#<key>'),
 });
 
 const action = {
@@ -21,7 +21,9 @@ const action = {
     .optional()
     .describe('In place of item: a query, |, and a change, applied to each item the query found (guide#queries): "kind: SW state: todo label: area=api | label: size=M". A change is move (with note), note, label name=value, owner, scope, parent, delegate, watch, hold, or release; each is its own event through the gate, at most 50 items a call, and the answer names the command for the next 50. It never reports done on a kind its proof moves'),
   move: z.string().optional().describe('The state to move to. A refusal names the moves open to you'),
-  note: z.string().optional().describe('A note; with move, the note the move carries'),
+  note: z.string().optional().describe('A note; with move or measure, the note it carries'),
+  from: z.string().max(2000).optional().describe('With a note alone: the link to where it came from (a journal day, a page); the item shows the newest note from each place'),
+  measure: z.number().optional().describe("A goal's value now (VAN-3085), with a note that says why; only a measure sets its current. A goal whose measure reads a source takes its value from there"),
   revision: z.string().optional().describe('With move: the content revision the move is about'),
   on: z
     .string()
@@ -71,7 +73,7 @@ const action = {
 export const ITEM = {
   name: 'vantage_item',
   description:
-    'Act on tracked items: claim one, change every item a query finds (command), move it, ask a person a question on it, finish a run on it, hold or release it, watch it, place it in order, delegate it to agents, accept a proposal, note, attach, or link, several actions in one call, each landing alone with one line. Read an item with vantage_read VAN-12 (its moves open to you are in its card); change its title, labels, owner, scope, or body with vantage_patch.',
+    'Act on tracked items: claim one, change every item a query finds (command), move it, ask a person a question on it, finish a run on it, hold or release it, watch it, place it in order, delegate it to agents, accept a proposal, measure a goal, note, attach, or link, several actions in one call, each landing alone with one line. Read an item with vantage_read VAN-12 (its moves open to you are in its card); change its title, labels, owner, scope, or body with vantage_patch.',
   shape: {
     actions: z
       .array(z.object({ ...action, attach: z.object({ name: z.string(), data: z.string().describe('The file in base64'), contentType: z.string().optional() }).optional() }).strict())

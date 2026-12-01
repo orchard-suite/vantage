@@ -155,7 +155,10 @@ export type EventData =
   | { readonly type: 'released'; readonly userId: string; readonly how?: ReleaseHow }
   | { readonly type: 'watched'; readonly userId: string }
   | { readonly type: 'unwatched'; readonly userId: string }
-  | { readonly type: 'noted'; readonly text: string; readonly said?: Said }
+  /** `from` is where the note came from, a link: a journal day, a page, another tool (VAN-3085). */
+  | { readonly type: 'noted'; readonly text: string; readonly said?: Said; readonly from?: string }
+  /** A goal's value now (VAN-3085), with why, and where it was read when a connector's fact gave it. Only a measure sets `current`. */
+  | { readonly type: 'measured'; readonly value: number; readonly note?: string; readonly from?: string }
   | { readonly type: 'attached'; readonly fileId: string; readonly name: string; readonly size: number; readonly contentType: string }
   | { readonly type: 'placed'; readonly rank: string | null }
   | { readonly type: 'linked'; readonly rel: LinkRel; readonly target: string }
@@ -338,6 +341,8 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       return { ...s, title: ERASED, labels: {}, ref: null, revision: null, bodyId: null };
     case 'noted':
       return { ...s, notes: before.notes + 1 };
+    case 'measured':
+      return { ...s, labels: { ...before.labels, current: d.value }, notes: before.notes + (d.note ? 1 : 0) };
     case 'attached':
       return { ...s, files: before.files + 1 };
     case 'placed':
@@ -382,6 +387,8 @@ export function blank(d: EventData): EventData {
     }
     case 'noted':
       return { type: 'noted', text: '' };
+    case 'measured':
+      return { type: 'measured', value: 0 };
     case 'attached':
       return { ...d, name: ERASED };
     case 'ran':

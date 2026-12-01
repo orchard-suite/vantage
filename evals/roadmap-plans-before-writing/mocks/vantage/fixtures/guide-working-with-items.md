@@ -108,7 +108,7 @@
 
   A refused move names the moves open to you and what each needs.
   `link` takes `came-from`, `part-of`, `waits-on`, `toward` (a
-  milestone), `relates` or `duplicates` (another item), from a risk
+  milestone or a goal), `relates` or `duplicates` (another item), from a risk
   `threatens` (an item or a milestone) or `became` (an item, or
   `incident:<id>` on the event desk), `box` or `view`
   (`workspace/document#id`), or `decision` (`SHOP-2001`). On a machine with a disk, `attach` takes the file's path.

@@ -17,6 +17,7 @@ import type { EventData, ItemState, LabelValue, LinkRel, ReleaseHow } from './st
 import { proofAtSql, spanFrom, spanOf, spanSql, type Span } from './dates.ts';
 import { horizonOf, orderSql } from './rank.ts';
 import { isMilestone, rollupOf, type Rollup } from './milestone.ts';
+import { goalOf, isGoal, type GoalView } from './goal.ts';
 import { clockOf, dayOf } from '../day.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { claimHolds, RUN_GONE_SQL } from './liveness.ts';
@@ -98,6 +99,8 @@ export interface Card {
   readonly proposal?: ProposalView;
   /** For a risk: likelihood times impact, in words (VAN-3029). */
   readonly exposure?: string;
+  /** For a goal: its progress, measure, children by weight, what works toward it, and its weights (VAN-3085). */
+  readonly goal?: GoalView;
   /** For open work and an open milestone: when it will finish, as a range from measured flow (VAN-3030). */
   readonly forecast?: string;
   /** For open work: the forecast's dates, where they come from, and what it waits on, for its page. */
@@ -125,7 +128,7 @@ export function proofText(p: Proof): string {
 /** An attested day in the words every surface uses for it (VAN-3038). */
 export const attestedText = (day: string): string => `done on ${day}, attested`;
 
-async function people(ctx: AppContext, ids: readonly (string | null)[]): Promise<Map<string, string>> {
+export async function people(ctx: AppContext, ids: readonly (string | null)[]): Promise<Map<string, string>> {
   const want = [...new Set(ids.filter((x): x is string => !!x))];
   if (!want.length) return new Map();
   const rows = await ctx.db.query<{ id: string; label: string }>("select id, coalesce(email, display_name, subject) as label from users where id = any($1::text[])", [want]);
@@ -213,6 +216,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     runs: item.runs,
     ...(span ? { span } : {}),
     ...(isMilestone(def) ? { milestone: await rollupOf(ctx.db, item, forecast.range) } : {}),
+    ...(isGoal(def) ? { goal: await goalOf(ctx, p, item) } : {}),
     ...(forecast.line ? { forecast: forecast.line } : {}),
     ...(forecast.outlook ? { outlook: forecast.outlook } : {}),
     ...(unreadable.length ? { unreadable } : {}),
@@ -445,7 +449,9 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
     case 'unwatched':
       return 'stopped watching it';
     case 'noted':
-      return `noted: ${d.text.split('\n')[0]!.slice(0, 160)}`;
+      return `noted: ${d.text.split('\n')[0]!.slice(0, 160)}${d.from ? ` (from ${d.from})` : ''}`;
+    case 'measured':
+      return `measured ${d.value}${d.from ? ` from ${d.from}` : ''}${d.note ? `: ${d.note.split('\n')[0]!.slice(0, 160)}` : ''}`;
     case 'attached':
       return `attached ${d.name}`;
     case 'placed':
@@ -498,11 +504,14 @@ export async function history(ctx: AppContext, f: Found, opts: { before?: number
   return { lines, total: f.item.events, ...(rows.length === limit && last ? { next: Number(last.position) } : {}) };
 }
 
-/** An item's notes, newest first: the notes and the notes a move carried. */
+/** A note from a place that noted the item again later: the newer note says it now (VAN-3085), and the history keeps both. */
+const RESTATED = "(e.type = 'noted' and e.data ? 'from' and exists (select 1 from item_events n where n.item_id = e.item_id and n.type = 'noted' and n.data ->> 'from' = e.data ->> 'from' and n.position > e.position))";
+
+/** An item's notes, newest first: the notes, the notes a move or a measure carried, and of the notes from one place only the newest. */
 export async function notes(ctx: AppContext, f: Found, opts: { before?: number; limit?: number } = {}): Promise<{ lines: string[]; total: number; next?: number }> {
   const limit = Math.min(Math.max(1, opts.limit ?? PART_PAGE), 100);
   const rows = await ctx.db.query<{ position: string; at: Date; actor_id: string | null; agent_id: string | null; data: EventData }>(
-    `select position, at, actor_id, agent_id, data from item_events where item_id = $1 and (type = 'noted' or (type = 'moved' and data ? 'note'))${opts.before ? ' and position < $2' : ''} order by position desc limit ${limit}`,
+    `select position, at, actor_id, agent_id, data from item_events e where item_id = $1 and (type = 'noted' or (type in ('moved', 'measured') and data ? 'note')) and not ${RESTATED}${opts.before ? ' and position < $2' : ''} order by position desc limit ${limit}`,
     opts.before ? [f.item.id, opts.before] : [f.item.id],
   );
   const who = await people(ctx, rows.map((x) => x.actor_id));
@@ -510,7 +519,7 @@ export async function notes(ctx: AppContext, f: Found, opts: { before?: number; 
   const said = await people(ctx, rows.map((x) => (x.data.type === 'noted' ? (x.data.said?.by ?? null) : null)));
   const lines = rows.map((x) => {
     const d = x.data;
-    const text = d.type === 'noted' ? d.text : d.type === 'moved' ? `Moved from ${d.from} to ${d.to}${d.note ? `: ${d.note}` : '.'}` : '';
+    const text = d.type === 'noted' ? `${d.text}${d.from ? `\n\nFrom ${d.from}` : ''}` : d.type === 'moved' ? `Moved from ${d.from} to ${d.to}${d.note ? `: ${d.note}` : '.'}` : d.type === 'measured' ? `Measured ${d.value}${d.note ? `: ${d.note}` : '.'}` : '';
     // A note an import brought across says who wrote it and when, there; the importer is only who carried it.
     if (d.type === 'noted' && d.said) return `### ${clockOf(new Date(d.said.at))} ${d.said.by ? (said.get(d.said.by) ?? d.said.name) : d.said.name}\n\n${text}`;
     return `### ${clockOf(x.at)} ${x.actor_id ? actingText(who.get(x.actor_id) ?? 'a person', x.agent_id ? (agents.get(x.agent_id) ?? 'an agent') : undefined) : 'the hub'}\n\n${text}`;

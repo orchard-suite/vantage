@@ -15,7 +15,8 @@ import { workspaceAt } from '../text/workspace-at.ts';
 import { ITEM_KEY, OWNER_KEY, findItem, type Found } from './access.ts';
 import type { LinkRel } from './state.ts';
 import { isMilestone } from './milestone.ts';
-import { prefixTaken } from './kinds.ts';
+import { isGoal } from './goal.ts';
+import { prefixTaken, type KindRow } from './kinds.ts';
 import { isRisk } from './risk.ts';
 import { carrierText, commitText, isCarrierTarget, isCommitTarget, isReleaseTarget, isVerifiedTarget, releaseText, verifiedText } from './commit-target.ts';
 import { isTicketTarget, ticketTarget } from './tickets.ts';
@@ -48,8 +49,9 @@ export async function linkTarget(ctx: AppContext, p: Principal, f: Found, rel: L
   if (ITEM_RELS.includes(rel)) {
     const other = await findItem(ctx, p, t);
     if (other.item.id === f.item.id) throw badRequest(`${f.item.key} cannot link to itself`);
-    if (rel === 'toward' && !isMilestone(other.kind.definition)) throw badRequest(`${other.item.key} is not a milestone; toward names an item of a kind built on base: milestone`);
-    if (rel === 'part-of' && !other.kind.definition.parts.includes(f.kind.prefix)) throw badRequest(`a ${f.kind.prefix} item cannot be part of ${other.item.key}: kind ${other.kind.prefix} lists ${other.kind.definition.parts.join(', ') || 'no kinds'} as its parts`);
+    if (rel === 'toward' && !isMilestone(other.kind.definition) && !isGoal(other.kind.definition)) throw badRequest(`${other.item.key} is neither a milestone nor a goal; toward names an item of a kind built on base: milestone or base: goal`);
+    if (rel === 'part-of') await refuseLoop(ctx, f.item, other);
+    if (rel === 'part-of' && !goalUnderGoal(f.kind, other.kind) && !other.kind.definition.parts.includes(f.kind.prefix)) throw badRequest(`a ${f.kind.prefix} item cannot be part of ${other.item.key}: kind ${other.kind.prefix} lists ${other.kind.definition.parts.join(', ') || 'no kinds'} as its parts`);
     return other.item.id;
   }
   if (rel === 'decision') {
@@ -74,6 +76,15 @@ export async function linkTarget(ctx: AppContext, p: Principal, f: Found, rel: L
   if (rel !== 'view' && !model?.nodes.has(id)) throw badRequest(`${m[1]}/${m[2]} has no box ${id}; vantage_outline ${m[1]}/${m[2]} lists its boxes`);
   if (rel === 'view' && !model?.views.some((v) => v.id === id)) throw badRequest(`${m[1]}/${m[2]} has no view ${id}; vantage_outline ${m[1]}/${m[2]} lists its views`);
   return `${at.doc.id}#${id}`;
+}
+
+/** A goal is part of a goal of any kind, in any workspace its writer may read (VAN-3085). */
+export const goalUnderGoal = (child: Pick<KindRow, 'definition'>, parent: Pick<KindRow, 'definition'>): boolean => isGoal(child.definition) && isGoal(parent.definition);
+
+/** An item never sits under itself: its new parent is not one of its own parts, at any depth. */
+export async function refuseLoop(ctx: AppContext, child: { readonly id: string; readonly key: string }, parent: Found): Promise<void> {
+  const below = await ctx.db.query<{ id: string }>('with recursive t(id) as (select $1::text union select c.id from items c join t on c.parent_id = t.id) select id from t', [child.id]);
+  if (below.some((r) => r.id === parent.item.id)) throw badRequest(`${parent.item.key} sits under ${child.key}; an item cannot be part of an item below it`);
 }
 
 /** A kept link target in the words people use: an item's key, workspace/document#id, a record's citation. */

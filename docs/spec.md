@@ -1785,6 +1785,18 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   is triage and accepting one is filing. A module or the estate's
   forwarder may file one through the event door. The program read lists
   a scope's open risks by exposure and its untriaged requests (VAN-3029).
+- **Goals.** The hub ships `goal`, a kind a workspace builds on. A goal
+  has a year or a period, a weight among its siblings in percent, a
+  baseline and a target with a unit, a due date or a quarter, and a
+  measure, manual or read from a connector's counted fact. Only a
+  `measured` event sets its current value, with a note and where it came
+  from, so its history is its chart. It links `part-of` a goal in any
+  workspace, work links `toward` it, and its progress is worked out on
+  each read: by its measure, else its children by weight, else the work
+  toward it. Sibling weights that miss 100 warn and are never refused. A
+  note may name where it came from, and a journal day kept in the hub
+  notes each goal it names with a link back. The hub shows a workspace's
+  goals by year (VAN-3085).
 - **Forecasts.** Flow is measured from item events: cycle time (first
   in progress to done) and weekly throughput per kind, owner, and agent
   over 90 days, or since the organization first tracked work when that

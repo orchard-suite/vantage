@@ -17,7 +17,7 @@ import { findItem, type Found } from './access.ts';
 import { kindByPrefix, rootOf, stateOf, type KindDef, type KindRow } from './kinds.ts';
 import { linkTarget } from './links.ts';
 import { horizonOf, type Place } from './rank.ts';
-import { checkLabels } from './write.ts';
+import { checkLabels } from './labels.ts';
 import { LINK_RELS, type ItemState, type LabelValue, type LinkRel } from './state.ts';
 import { proposalLenses, type Lens } from './proposal-lens.ts';
 
