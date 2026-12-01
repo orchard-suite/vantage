@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.87.1](https://github.com/orchard-suite/vantage/compare/v4.87.0...v4.87.1) (2026-12-01)
+
+### Bug Fixes
+
+* **vantage:** check a held file with one lookup ([6c4a2ca](https://github.com/orchard-suite/vantage/commit/6c4a2caf14eeb94295c2344523b176fc6965d637))
+
 ## [4.87.0](https://github.com/orchard-suite/vantage/compare/v4.86.0...v4.87.0) (2026-12-01)
 
 ### Features
