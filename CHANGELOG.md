@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.86.0](https://github.com/orchard-suite/vantage/compare/v4.85.0...v4.86.0) (2026-12-01)
+
+### Features
+
+* **vantage:** ship goals as a tracked item kind ([9cddf22](https://github.com/orchard-suite/vantage/commit/9cddf22d50a67cb9008834d45fd67793702e03b6))
+
 ## [4.85.0](https://github.com/orchard-suite/vantage/compare/v4.84.3...v4.85.0) (2026-12-01)
 
 ### Features
