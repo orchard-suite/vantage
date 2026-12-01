@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.83.1](https://github.com/orchard-suite/vantage/compare/v4.83.0...v4.83.1) (2026-12-01)
+
+### Bug Fixes
+
+* **vantage:** name a lost steward's scope by name ([add04c9](https://github.com/orchard-suite/vantage/commit/add04c9d9d076f0144468fb92864c3e89ce3a12d))
+
 ## [4.83.0](https://github.com/orchard-suite/vantage/compare/v4.82.0...v4.83.0) (2026-12-01)
 
 ### Features
