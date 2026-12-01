@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.63.0](https://github.com/orchard-suite/vantage/compare/v4.62.2...v4.63.0) (2026-12-01)
+
+### Features
+
+* **vantage:** bench a mirror sync and a dump ([72ccc8d](https://github.com/orchard-suite/vantage/commit/72ccc8d3fa6b9fecae5f5e367e0ad36a0b410cda))
+
+### Bug Fixes
+
+* **vantage:** read item lists by index at scale ([adfacde](https://github.com/orchard-suite/vantage/commit/adfacde1c34f4d38d69bc57a352bec7f161d56ed))
+* **vantage:** analyze a hub after a restore ([fb98120](https://github.com/orchard-suite/vantage/commit/fb981202d1e28a5a0c5cb121b849b17a40952850))
+* **vantage:** write each item once; unindex archives ([ec03353](https://github.com/orchard-suite/vantage/commit/ec033538ac21b2a13ab3ace7da210f27f2228652))
+
 ## [4.62.2](https://github.com/orchard-suite/vantage/compare/v4.62.1...v4.62.2) (2026-11-30)
 
 ### Bug Fixes
