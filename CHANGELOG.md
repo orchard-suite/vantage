@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.69.0](https://github.com/orchard-suite/vantage/compare/v4.68.0...v4.69.0) (2026-12-01)
+
+### Features
+
+* **vantage:** publish counted facts as tables ([e40afb3](https://github.com/orchard-suite/vantage/commit/e40afb312502bad4805c5b133eb0035db8e73f74))
+
+### Bug Fixes
+
+* **vantage:** gate evals on this tree's changes ([7419da8](https://github.com/orchard-suite/vantage/commit/7419da8561a608518838985e8ebfaa228f4c7237))
+
 ## [4.68.0](https://github.com/orchard-suite/vantage/compare/v4.67.0...v4.68.0) (2026-12-01)
 
 ### Features
