@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.89.0](https://github.com/orchard-suite/vantage/compare/v4.88.1...v4.89.0) (2026-12-01)
+
+### Features
+
+* **vantage:** revise accepted records by proposal ([995b6d6](https://github.com/orchard-suite/vantage/commit/995b6d6d527972db22c4de71078426b16fa95e29))
+
 ## [4.88.1](https://github.com/orchard-suite/vantage/compare/v4.88.0...v4.88.1) (2026-12-01)
 
 ### Bug Fixes
