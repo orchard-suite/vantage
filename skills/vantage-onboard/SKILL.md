@@ -68,6 +68,11 @@ that says what you found. Then do what they answer:
    so. Never put a program in the person's own workspace (`~`), and never
    in another shared workspace because its name matches or a key can
    write there.
+   Read the workspace's profile (`vantage_outline <workspace>`) before
+   the first write: its owner, program, level, and audience say whether
+   the repository's docs belong there. Docs that must name credentials or
+   other restricted content go to a restricted workspace, never to one at
+   a lower level.
 4. Size it. A project one session can read whole (a few hundred source
    files) is onboarded here. A large legacy one needs an analysis run
    that reads it unit by unit; say so, write the pointer and the contract

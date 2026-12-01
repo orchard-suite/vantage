@@ -31,6 +31,10 @@ export interface WorkspaceRow {
   readonly scope: string | null;
   /** The program it serves, a second axis beside its owner; null when it serves none (VAN-3017). */
   readonly program: string | null;
+  /** Its classification level; null is internal (VAN-2015). */
+  readonly level: string | null;
+  /** The prefix of the kind that holds its work (VAN-2015). */
+  readonly work_kind: string | null;
   readonly disabled_at: Date | null;
   readonly purge_after: Date | null;
   readonly created_at: Date;

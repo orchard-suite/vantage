@@ -664,6 +664,18 @@ export interface IndexTarget {
   steward, kept in the column `scopes.topics` and, from a catalog, read
   from the field `catalog.topics` names. `packages/hub/src/scopes/topics.ts`
   answers which workspaces hold a topic where.
+- Workspace audience, level, and work kind (VAN-2015): a scope names the
+  identity groups its people sign in with and the scopes it serves; with
+  `access:` in the tree, the hub keeps each team workspace's grants from
+  it (the owner's groups author, the nearest scope of each viewer kind
+  and the program read, a general workspace opens to the organization,
+  a restricted one to its owner alone), on every catalog fill and tree
+  change. A grant carries its origin, hand or tree; the sync never
+  touches a hand-set one. A workspace carries one level (general,
+  internal, restricted; internal when unstated) and may name its work
+  kind, both on its line under `workspaces:`; a document never moves to
+  a lower level. The workspace's outline opens with its profile: level,
+  work kind, and audience.
 - Roles: org admin (everything), org reader, workspace author, workspace
   viewer, and a flag an admin sets on a person: may make team workspaces.
   An org reader (VAN-3081) opens every workspace as a viewer and changes

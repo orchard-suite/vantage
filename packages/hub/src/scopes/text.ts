@@ -12,9 +12,10 @@ import type { Principal } from '../auth/principal.ts';
 import { memberWorkspaces } from '../authz.ts';
 import { sha256 } from '../crypto.ts';
 import { badRequest } from '../http.ts';
-import { listScopes, sortedTopics, workspacePrograms, workspaceScopes, type Scope } from './repo.ts';
+import { listScopes, sortedTopics, workspaceLevels, workspacePrograms, workspaceScopes, workspaceWorkKinds, type Scope } from './repo.ts';
 import { TopicsSchema } from './topics.ts';
-import { CatalogSettingSchema, DEFAULT_PROFILE, ProfileFieldsSchema, scopeSetting, type ScopeSetting } from './setting.ts';
+import { AccessSettingSchema, CatalogSettingSchema, DEFAULT_PROFILE, ProfileFieldsSchema, scopeSetting, type ScopeSetting } from './setting.ts';
+import { LevelSchema } from './level.ts';
 import { ESTATE } from '../standards/model.ts';
 import { FACET_MAX } from '../decisions/types.ts';
 
@@ -28,26 +29,39 @@ export interface ScopesState {
   readonly workspaces: ReadonlyMap<string, string>;
   /** Workspace slug to the program it serves, a second axis beside its owner (VAN-3017). */
   readonly programs: ReadonlyMap<string, string>;
+  /** Workspace slug to the classification level it states (VAN-2015). */
+  readonly levels: ReadonlyMap<string, string>;
+  /** Workspace slug to the prefix of its work kind (VAN-2015). */
+  readonly work: ReadonlyMap<string, string>;
 }
 
 /** The tree as the reader may see it: every scope, and the workspaces of their library that name one. */
 export async function scopesState(ctx: AppContext, p: Principal): Promise<ScopesState> {
   const setting = await scopeSetting(ctx.db, p.orgId);
-  const [scopes, named, serving, mine] = await Promise.all([listScopes(ctx.db, p.orgId, setting.source), workspaceScopes(ctx.db, p.orgId), workspacePrograms(ctx.db, p.orgId), memberWorkspaces(ctx.db, p)]);
+  const [scopes, named, serving, levels, work, mine] = await Promise.all([listScopes(ctx.db, p.orgId, setting.source), workspaceScopes(ctx.db, p.orgId), workspacePrograms(ctx.db, p.orgId), workspaceLevels(ctx.db, p.orgId), workspaceWorkKinds(ctx.db, p.orgId), memberWorkspaces(ctx.db, p)]);
   const seen = new Set(mine.map((w) => w.slug));
-  return { setting, scopes, workspaces: new Map([...named].filter(([slug]) => seen.has(slug))), programs: new Map([...serving].filter(([slug]) => seen.has(slug))) };
+  const mineOnly = (m: ReadonlyMap<string, string>): Map<string, string> => new Map([...m].filter(([slug]) => seen.has(slug)));
+  return { setting, scopes, workspaces: mineOnly(named), programs: mineOnly(serving), levels: mineOnly(levels), work: mineOnly(work) };
 }
 
 export function scopesText(s: ScopesState): string {
   const doc: Record<string, unknown> = { source: s.setting.source };
   if (s.setting.source === 'catalog') doc['catalog'] = s.setting.catalog;
   doc['profile'] = [...s.setting.profile];
+  if (s.setting.access) doc['access'] = s.setting.access;
   const fields = s.setting.profile;
   const profileOf = (x: Scope): Record<string, string> => Object.fromEntries([...fields.filter((f) => x.profile[f] !== undefined), ...Object.keys(x.profile).filter((f) => !fields.includes(f)).sort()].map((f) => [f, x.profile[f]!]));
-  doc['scopes'] = s.scopes.map((x) => ({ id: x.id, name: x.name, kind: x.kind, ...(x.parent ? { parent: x.parent } : {}), ...(x.steward ? { steward: x.steward } : {}), ...(x.facets.length ? { facets: [...x.facets] } : {}), ...(Object.keys(x.topics).length ? { topics: sortedTopics(x.topics) } : {}), ...(x.url ? { url: x.url } : {}), ...(Object.keys(x.profile).length ? { profile: profileOf(x) } : {}) }));
-  // A workspace that serves a program names both; one that only has an owner keeps the plain form.
-  const slugs = [...new Set([...s.workspaces.keys(), ...s.programs.keys()])].sort();
-  doc['workspaces'] = Object.fromEntries(slugs.map((slug) => [slug, s.programs.has(slug) ? { ...(s.workspaces.has(slug) ? { owner: s.workspaces.get(slug) } : {}), program: s.programs.get(slug) } : s.workspaces.get(slug)]));
+  doc['scopes'] = s.scopes.map((x) => ({ id: x.id, name: x.name, kind: x.kind, ...(x.parent ? { parent: x.parent } : {}), ...(x.steward ? { steward: x.steward } : {}), ...(x.facets.length ? { facets: [...x.facets] } : {}), ...(Object.keys(x.topics).length ? { topics: sortedTopics(x.topics) } : {}), ...(x.url ? { url: x.url } : {}), ...(Object.keys(x.profile).length ? { profile: profileOf(x) } : {}), ...(x.groups?.length ? { groups: [...x.groups] } : {}), ...(x.serves?.length ? { serves: [...x.serves] } : {}) }));
+  // A workspace that names only its owner keeps the plain form; one that says more names each part.
+  const slugs = [...new Set([...s.workspaces.keys(), ...s.programs.keys(), ...s.levels.keys(), ...s.work.keys()])].sort();
+  doc['workspaces'] = Object.fromEntries(
+    slugs.map((slug) => {
+      const more = s.programs.has(slug) || s.levels.has(slug) || s.work.has(slug);
+      if (!more) return [slug, s.workspaces.get(slug)];
+      const at = (m: ReadonlyMap<string, string>, k: string): Record<string, string> => (m.has(slug) ? { [k]: m.get(slug)! } : {});
+      return [slug, { ...at(s.workspaces, 'owner'), ...at(s.programs, 'program'), ...at(s.levels, 'level'), ...at(s.work, 'work') }];
+    }),
+  );
   return stringify(doc, { lineWidth: 0 });
 }
 
@@ -66,6 +80,8 @@ const ScopeSchema = z
     url: z.string().optional(),
     profile: z.record(z.string(), z.string().nullish()).default({}).describe('The profile fields it states; one left out shows its nearest ancestor'),
     topics: TopicsSchema.describe('The topics it hands out (VAN-3075): topic to { owner: <scope> } or { workspace: <slug> }, with a steward'),
+    groups: z.array(z.string().min(1)).default([]).describe('The identity groups its people sign in with, as the groups claim names them'),
+    serves: z.array(z.string().min(1)).default([]).describe('The scopes it works for beside its parent'),
   })
   .strict();
 
@@ -74,8 +90,24 @@ const TextSchema = z
     source: z.enum(['hub', 'catalog']),
     catalog: CatalogSettingSchema.optional(),
     profile: ProfileFieldsSchema.default([...DEFAULT_PROFILE]),
+    access: AccessSettingSchema.optional(),
     scopes: z.array(ScopeSchema).nullish(),
-    workspaces: z.record(z.string(), z.union([z.string().min(1), z.object({ owner: z.string().min(1).optional(), program: z.string().min(1) }).strict()])).nullish(),
+    workspaces: z
+      .record(
+        z.string(),
+        z.union([
+          z.string().min(1),
+          z
+            .object({
+              owner: z.string().min(1).optional(),
+              program: z.string().min(1).optional(),
+              level: LevelSchema.optional().describe('general, internal, or restricted (VAN-2015)'),
+              work: z.string().min(1).optional().describe("The prefix of the kind in the workspace that holds its work"),
+            })
+            .strict(),
+        ]),
+      )
+      .nullish(),
   })
   .strict();
 
@@ -91,20 +123,24 @@ export function parseScopesText(text: string): ScopesState {
   const t = r.data;
   if (t.source === 'catalog' && !t.catalog) throw badRequest('source: catalog needs catalog: { connector: workspace/connector }');
   if (t.source === 'hub' && t.catalog) throw badRequest('catalog: is for source: catalog; a tree kept in the hub names no connector');
-  const setting: ScopeSetting = t.source === 'catalog' ? { source: 'catalog', catalog: t.catalog!, profile: t.profile } : { source: 'hub', profile: t.profile };
+  const access = t.access ? { access: t.access } : {};
+  const setting: ScopeSetting = t.source === 'catalog' ? { source: 'catalog', catalog: t.catalog!, profile: t.profile, ...access } : { source: 'hub', profile: t.profile, ...access };
   const scopes = (t.scopes ?? []).map((x): Scope => {
     const stated = Object.entries(x.profile).flatMap(([k, v]) => (typeof v === 'string' && v.trim() ? [[k, v.trim()] as const] : []));
     const stranger = stated.find(([k]) => !t.profile.includes(k));
     // A catalog's copy is read again when the fields change, so only a tree kept here must hold to them.
     if (stranger && t.source === 'hub') throw badRequest(`scope ${x.id} states profile field ${stranger[0]}, which the estate does not name; add it to profile: (${t.profile.join(', ') || 'none'})`);
-    return { id: x.id, name: x.name, kind: x.kind, ...(x.parent ? { parent: x.parent } : {}), ...(x.steward ? { steward: x.steward } : {}), facets: x.facets, ...(x.url ? { url: x.url } : {}), profile: Object.fromEntries(stated.sort(([a], [b]) => a.localeCompare(b))), topics: sortedTopics(x.topics) };
+    return { id: x.id, name: x.name, kind: x.kind, ...(x.parent ? { parent: x.parent } : {}), ...(x.steward ? { steward: x.steward } : {}), facets: x.facets, ...(x.url ? { url: x.url } : {}), profile: Object.fromEntries(stated.sort(([a], [b]) => a.localeCompare(b))), topics: sortedTopics(x.topics), ...(x.groups.length ? { groups: [...new Set(x.groups)].sort() } : {}), ...(x.serves.length ? { serves: [...new Set(x.serves)].sort() } : {}) };
   });
   const named = Object.entries(t.workspaces ?? {});
+  const part = (k: 'program' | 'level' | 'work'): Map<string, string> => new Map(named.flatMap(([slug, v]) => (typeof v !== 'string' && v[k] !== undefined ? [[slug, v[k]!] as const] : [])));
   return {
     setting,
     scopes,
     workspaces: new Map(named.flatMap(([slug, v]) => (typeof v === 'string' ? [[slug, v] as const] : v.owner ? [[slug, v.owner] as const] : []))),
-    programs: new Map(named.flatMap(([slug, v]) => (typeof v === 'string' ? [] : [[slug, v.program] as const]))),
+    programs: part('program'),
+    levels: part('level'),
+    work: new Map([...part('work')].map(([slug, k]) => [slug, k.toUpperCase()])),
   };
 }
 

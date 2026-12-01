@@ -82,7 +82,15 @@ or numbers may take a layout and the organization's style.
    mixed), `order`, `collapse`, `hide`, the gesture, `layers`, `gap`.
    Reordering `nodes` and `relations` in the file is legitimate: text
    order breaks every tie. Never delete story content for a score.
-9. Save to the hub and answer with the link the save gives, as
+9. Place it by the hub's answer before you save. `vantage_outline
+   <workspace>` opens with the workspace's profile: its `level:`, its
+   `audience:`, its owner and program, and what it holds. The document
+   belongs with the team that changes it, and its readers are that
+   audience. Its content goes only into a workspace at its level or
+   higher: a credential, a person's data, a security finding, or a
+   contract's terms is restricted. When the content is above the
+   workspace's level, write it to a workspace at its level, or ask.
+10. Save to the hub and answer with the link the save gives, as
    `[Name](url)`: `vantage_sync` a working copy, `vantage_patch` a saved
    document, or `vantage_write` a new one (`~` is the person's own
    workspace). Only when no hub is connected (`vantage_outline` with no

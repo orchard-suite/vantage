@@ -1,0 +1,27 @@
+/**
+ * A workspace's classification level (VAN-2015): general, internal, or
+ * restricted. A thing goes only into a workspace at its own level or
+ * higher, and a level sets how far the tree's sync opens the workspace.
+ * A workspace that states none is internal.
+ */
+import { z } from 'zod';
+
+
+export const LEVELS = ['general', 'internal', 'restricted'] as const;
+export type Level = (typeof LEVELS)[number];
+export const LevelSchema = z.enum(LEVELS);
+
+export const DEFAULT_LEVEL: Level = 'internal';
+
+/** What each level may hold, as the profile and the guide say it. */
+export const LEVEL_MEANS: Readonly<Record<Level, string>> = {
+  general: 'what anyone in the organization may read',
+  internal: "what its owner, its department, and its program's people may read",
+  restricted: 'what only its owner team may read: credentials, personal data, security findings, contracts',
+};
+
+export const levelOf = (v: string | null | undefined): Level => LEVELS.find((l) => l === v) ?? DEFAULT_LEVEL;
+
+/** Whether a thing at `thing` may sit in a workspace at `workspace`: the workspace is at its level or higher. */
+export const holds = (workspace: Level, thing: Level): boolean => LEVELS.indexOf(workspace) >= LEVELS.indexOf(thing);
+

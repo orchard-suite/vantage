@@ -20,6 +20,8 @@ export interface Member {
   readonly name: string;
   readonly detail: string;
   readonly role: 'viewer' | 'author';
+  /** Where the grant came from: set by hand, or kept by the scope tree's sync, with why (VAN-2015). */
+  readonly origin?: { readonly from: 'hand' } | { readonly from: 'tree'; readonly via: string };
 }
 
 export interface WorkspaceSource {
@@ -50,8 +52,8 @@ export interface Activity {
 }
 
 export async function workspaceMembers(db: Db, ws: AccessibleWorkspace): Promise<Member[]> {
-  const rows = await db.query<{ grant_id: string; subject_id: string; kind: Member['kind']; role: Member['role']; name: string | null; detail: string | null }>(
-    `select g.id as grant_id, g.subject_id, g.subject_kind as kind, g.role,
+  const rows = await db.query<{ grant_id: string; subject_id: string; kind: Member['kind']; role: Member['role']; name: string | null; detail: string | null; origin: 'hand' | 'tree'; via: string | null }>(
+    `select g.id as grant_id, g.subject_id, g.subject_kind as kind, g.role, g.origin, g.via,
             coalesce(u.display_name, u.subject, t.name, o.name) as name,
             coalesce(u.email, t.slug, o.id) as detail
        from grants g
@@ -62,7 +64,7 @@ export async function workspaceMembers(db: Db, ws: AccessibleWorkspace): Promise
       order by (g.role = 'author') desc, g.subject_kind desc, name`,
     [ws.id],
   );
-  const members: Member[] = rows.map((r) => ({ grant: r.grant_id, subject: r.subject_id, kind: r.kind, role: r.role, name: r.name ?? '(unknown)', detail: r.detail ?? '' }));
+  const members: Member[] = rows.map((r) => ({ grant: r.grant_id, subject: r.subject_id, kind: r.kind, role: r.role, name: r.name ?? '(unknown)', detail: r.detail ?? '', origin: r.origin === 'tree' ? { from: 'tree', via: r.via ?? 'the tree' } : { from: 'hand' } }));
   if (ws.kind === 'personal' && ws.owner_user_id) {
     const owner = await db.query<{ name: string | null; email: string | null }>('select coalesce(display_name, subject) as name, email from users where id = $1', [ws.owner_user_id]);
     if (owner[0]) members.unshift({ kind: 'user', role: 'author', name: owner[0].name ?? 'Owner', detail: owner[0].email ?? 'owner' });

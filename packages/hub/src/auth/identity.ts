@@ -234,19 +234,7 @@ export async function memberTeams(db: Db, userId: string): Promise<string[]> {
 /** Groups from the identity provider become teams keyed by external_group; membership mirrors the claim. */
 export async function syncTeams(tx: Db, orgId: string, userId: string, groups: readonly string[], log: Logger): Promise<string[]> {
   const ids: string[] = [];
-  for (const group of groups) {
-    let team = await maybe<{ id: string }>(tx, 'select id from teams where org_id = $1 and external_group = $2', [orgId, group]);
-    if (!team) {
-      const id = randomId();
-      let s = slug(group) || id;
-      for (let i = 2; await maybe(tx, 'select 1 as x from teams where org_id = $1 and slug = $2', [orgId, s]); i++) s = `${slug(group)}-${i}`;
-      await tx.query('insert into teams (id, org_id, name, slug, external_group) values ($1, $2, $3, $4, $5)', [id, orgId, group, s, group]);
-      team = { id };
-      log.info('identity.team.created', { teamId: id, group });
-      await renameFor(tx, orgId, { team: s });
-    }
-    ids.push(team.id);
-  }
+  for (const group of groups) ids.push(await teamForGroup(tx, orgId, group, log));
   const before = await memberTeams(tx, userId);
   const external = new Set((await tx.query<{ id: string }>('select id from teams where org_id = $1 and external_group is not null', [orgId])).map((r) => r.id));
   const removed = before.filter((t) => external.has(t) && !ids.includes(t));
@@ -255,6 +243,19 @@ export async function syncTeams(tx: Db, orgId: string, userId: string, groups: r
   const after = await memberTeams(tx, userId);
   log.debug('identity.teams.synced', { userId, before: before.length, after: after.length, removed: removed.length });
   return after;
+}
+
+/** The team a provider group is, made the first time the group is seen: at a sign-in, or when the scope tree names it (VAN-2015). */
+export async function teamForGroup(tx: Db, orgId: string, group: string, log: Logger): Promise<string> {
+  const team = await maybe<{ id: string }>(tx, 'select id from teams where org_id = $1 and external_group = $2', [orgId, group]);
+  if (team) return team.id;
+  const id = randomId();
+  let s = slug(group) || id;
+  for (let i = 2; await maybe(tx, 'select 1 as x from teams where org_id = $1 and slug = $2', [orgId, s]); i++) s = `${slug(group)}-${i}`;
+  await tx.query('insert into teams (id, org_id, name, slug, external_group) values ($1, $2, $3, $4, $5)', [id, orgId, group, s, group]);
+  log.info('identity.team.created', { teamId: id, group });
+  await renameFor(tx, orgId, { team: s });
+  return id;
 }
 
 export async function userById(db: Db, id: string): Promise<UserRow | undefined> {
