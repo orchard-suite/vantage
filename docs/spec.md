@@ -1420,7 +1420,15 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   it filed, and its events, with the runs before and after. The text space,
   `GET /api/v1/runs/<id>`, a workspace's Runs tab, and `/runs/<id>` give the
   same answer. Every read of an item's events folds claim renewals into the
-  claim they kept (VAN-3074).
+  claim they kept (VAN-3074). Runs read at three zooms (VAN-3081): a scope
+  or workspace, `runs/~` for every workspace the reader may open (their
+  library), and `runs/estate` for every workspace in the organization,
+  which answers org admins and org readers alone. Each takes `#mine` for
+  the reader's own runs; without it, everyone's runs, holding only items
+  the reader may open, so a run that worked nothing they may open is not
+  listed. The Runs tab draws every zoom with one zoom picker and one Mine
+  or Everyone switch, at `/runs/~` and `/runs/estate` beside a
+  workspace's tab and `/runs/<scope>`.
 - **Many writers.** A rewrite of a record, an item, a page, or a document
   that exists merges from the version its writer read: the version a
   write names, or the one the run last read whole. Only what the writer

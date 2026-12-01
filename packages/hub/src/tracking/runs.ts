@@ -4,15 +4,18 @@
  * table the append keeps says who it acted for, its agent, and its
  * hand-out. Two answers come from here, and the text space and the Runs
  * tab both draw them, so a person and an agent read the same answer:
- * a scope's runs in a window of a day or a week, and one run whole.
- * Every read holds only events on items the caller may see.
+ * runs in a window of a day or a week, and one run whole. Runs read at
+ * three zooms (VAN-3081): a scope or a workspace, every workspace the
+ * caller may open (`~`), and the estate, for org admins and org readers.
+ * Each reads everyone's runs or only the caller's own (`mine`). Every
+ * read holds only events on items the caller may see.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { maybe } from '../db/db.ts';
-import { HttpError, badRequest } from '../http.ts';
+import { HttpError, badRequest, forbidden } from '../http.ts';
 import { dayOf, instantOf } from '../day.ts';
-import { accessibleWorkspaces } from '../authz.ts';
+import { accessibleWorkspaces, memberWorkspaces, readsEstate } from '../authz.ts';
 import { reachOf, visibleWhere } from './access.ts';
 import { scopeSql } from './owner.ts';
 import { parseReleaseTarget } from './commit-target.ts';
@@ -34,6 +37,8 @@ export type Span = 'day' | 'week';
 
 export interface Window {
   readonly span: Span;
+  /** Only the caller's own runs, not everyone's. */
+  readonly mine: boolean;
   /** The first day, YYYY-MM-DD, in the estate's time zone. */
   readonly day: string;
   readonly from: Date;
@@ -44,47 +49,76 @@ export interface Window {
 
 const addDays = (day: string, n: number): string => new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
 
-/** The window a part names: `day:2026-11-29`, `week:2026-11-23`, with `,before:<instant>` to read on; today when it names none. */
+/** The window a part names: `day:2026-11-29`, `week:2026-11-23`, with `,before:<instant>` to read on and `mine` for the caller's own runs alone; today and everyone's when it names none. */
 export function windowOf(part: string | undefined, now = new Date()): Window {
   let span: Span = 'day';
   let day = dayOf(now);
   let before: Date | undefined;
+  let mine = false;
   for (const bit of (part ?? '').split(',').map((x) => x.trim()).filter(Boolean)) {
     const m = /^(day|week):(\d{4}-\d{2}-\d{2})$/.exec(bit);
     const b = /^before:(.+)$/.exec(bit);
-    if (m && !Number.isNaN(Date.parse(`${m[2]}T00:00:00Z`))) {
+    if (bit === 'mine' || bit === 'everyone') mine = bit === 'mine';
+    else if (m && !Number.isNaN(Date.parse(`${m[2]}T00:00:00Z`))) {
       span = m[1] as Span;
       day = m[2]!;
     } else if (b && !Number.isNaN(Date.parse(b[1]!))) before = new Date(b[1]!);
-    else throw badRequest(`${bit} is not a window of runs; name day:YYYY-MM-DD or week:YYYY-MM-DD, with ,before:<instant> to read on`);
+    else throw badRequest(`${bit} is not a window of runs; name day:YYYY-MM-DD or week:YYYY-MM-DD, with ,before:<instant> to read on, and mine for your own runs alone`);
   }
   const from = instantOf(Date.parse(`${day}T00:00:00Z`));
   const to = instantOf(Date.parse(`${addDays(day, span === 'day' ? 1 : 7)}T00:00:00Z`));
-  return { span, day, from, to, ...(before ? { before } : {}) };
+  return { span, day, mine, from, to, ...(before ? { before } : {}) };
 }
 
-/** The window as a part again, for the calls an answer names. */
-export const windowPart = (w: Pick<Window, 'span' | 'day'>): string => `${w.span}:${w.day}`;
+/** The window as a part again, for the calls an answer names: `mine,` first when it reads the caller's own runs. */
+export const windowPart = (w: Pick<Window, 'span' | 'day' | 'mine'>): string => `${w.mine ? 'mine,' : ''}${w.span}:${w.day}`;
 
-/** The windows before and after: the day or the week next to it. */
-export function besideOf(w: Pick<Window, 'span' | 'day'>): { earlier: string; later: string } {
+/** The windows before and after: the day or the week next to it, whose runs as this one. */
+export function besideOf(w: Pick<Window, 'span' | 'day' | 'mine'>): { earlier: string; later: string } {
   const n = w.span === 'day' ? 1 : 7;
-  return { earlier: windowPart({ span: w.span, day: addDays(w.day, -n) }), later: windowPart({ span: w.span, day: addDays(w.day, n) }) };
+  return { earlier: windowPart({ ...w, day: addDays(w.day, -n) }), later: windowPart({ ...w, day: addDays(w.day, n) }) };
 }
 
-/** Where runs are read: a scope of the tree and every scope under it, or one workspace. */
-export type Where = { readonly kind: 'scope'; readonly id: string; readonly name: string } | { readonly kind: 'workspace'; readonly id: string; readonly slug: string; readonly name: string };
+/** `runs/~`: every workspace the caller may open. */
+export const MY_WORKSPACES = '~';
+/** `runs/estate`: every workspace in the organization, for org admins and org readers (VAN-3081). */
+export const ESTATE = 'estate';
 
-/** A scope id or a workspace slug, as the caller may read it. */
+/**
+ * Where runs are read: a scope of the tree and every scope under it, one
+ * workspace, the workspaces the caller may open (their library), or the
+ * estate. The estate adds no condition past what the caller may see.
+ */
+export type Where =
+  | { readonly kind: 'scope'; readonly id: string; readonly name: string }
+  | { readonly kind: 'workspace'; readonly id: string; readonly slug: string; readonly name: string }
+  | { readonly kind: 'mine'; readonly id: typeof MY_WORKSPACES; readonly name: string; readonly workspaceIds: readonly string[] }
+  | { readonly kind: 'estate'; readonly id: typeof ESTATE; readonly name: string };
+
+/** The address a where answers at: `runs/<this>`. */
+export const whereAddress = (w: Where): string => (w.kind === 'workspace' ? w.slug : w.id);
+
+/** `~`, `estate`, a scope id, or a workspace slug, as the caller may read it. */
 export async function whereOf(ctx: AppContext, p: Principal, text: string): Promise<Where> {
+  if (text === MY_WORKSPACES) return { kind: 'mine', id: MY_WORKSPACES, name: 'your workspaces', workspaceIds: (await memberWorkspaces(ctx.db, p)).map((w) => w.id) };
+  if (text === ESTATE) {
+    if (!readsEstate(p)) throw forbidden(`runs/${ESTATE} is for org admins and org readers; runs/${MY_WORKSPACES} reads every workspace you may open`);
+    return { kind: 'estate', id: ESTATE, name: 'the estate' };
+  }
   const ws = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.slug === text);
   if (ws) return { kind: 'workspace', id: ws.id, slug: ws.slug, name: ws.name };
   const s = await maybe<{ id: string; name: string }>(ctx.db, 'select id, name from scopes where org_id = $1 and id = $2', [p.orgId, text]);
   if (s) return { kind: 'scope', id: s.id, name: s.name };
-  throw new HttpError(404, `${text} is neither a scope nor a workspace you can read; runs/<scope> takes a scope id (vantage_outline scopes) or a workspace slug`);
+  throw new HttpError(404, `${text} is neither a scope nor a workspace you can read; runs/<scope> takes a scope id (vantage_outline scopes) or a workspace slug, runs/${MY_WORKSPACES} reads every workspace you may open`);
 }
 
-const whereSql = (w: Where, org: number, n: number): string => (w.kind === 'workspace' ? `i.workspace_id = $${n}` : scopeSql(org, n));
+/** The condition a where puts on items (aliased `i`), with the parameters it appends from `$n`. */
+function whereSql(w: Where, org: number, n: number): { sql: string; params: unknown[] } {
+  if (w.kind === 'workspace') return { sql: `i.workspace_id = $${n}`, params: [w.id] };
+  if (w.kind === 'scope') return { sql: scopeSql(org, n), params: [w.id] };
+  if (w.kind === 'mine') return { sql: `i.workspace_id = any($${n}::text[])`, params: [[...w.workspaceIds]] };
+  return { sql: 'true', params: [] };
+}
 
 /** Who a run acted for and through what: the person, the agent, its client, and the machine. */
 export interface RunWho {
@@ -187,23 +221,27 @@ async function releasesOf(ctx: AppContext, keys: readonly string[], orgId: strin
 
 /** The runs that acted in a scope in a window, newest first, each with the items it touched and the releases that carried them. */
 export async function runsIn(ctx: AppContext, p: Principal, where: Where, window: Window): Promise<RunsAnswer> {
-  const vis = visibleWhere(await reachOf(ctx, p), 6);
+  const reach = await reachOf(ctx, p);
   const until = window.before && window.before < window.to ? window.before : window.to;
+  const vis = visibleWhere(reach, 6);
+  const at = whereSql(where, 1, 6 + vis.params.length);
   const runs = await ctx.dbRead.query<RunRow>(
     `select r.id, r.user_id, r.agent_id, r.started_at, r.last_at, r.events, r.handout from runs r
-      where r.org_id = $1 and r.id in (select e.run from item_events e join items i on i.id = e.item_id
-        where e.org_id = $1 and e.run is not null and e.at >= $3 and e.at < $4 and e.actor_id is not distinct from (select x.user_id from runs x where x.org_id = $1 and x.id = e.run) and ${whereSql(where, 1, 2)} and ${vis.sql}
-        group by e.run having max(e.at) < $5)
+      where r.org_id = $1 and (not $5::boolean or r.user_id = $2) and r.id in (select e.run from item_events e join items i on i.id = e.item_id
+        where e.org_id = $1 and e.run is not null and e.at >= $3 and e.at < $4 and e.actor_id is not distinct from (select x.user_id from runs x where x.org_id = $1 and x.id = e.run) and ${at.sql} and ${vis.sql}
+        group by e.run having max(e.at) < $${6 + vis.params.length + at.params.length})
       order by r.last_at desc limit ${RUNS_PAGE + 1}`,
-    [p.orgId, where.id, window.from, window.to, until, ...vis.params],
+    [p.orgId, p.userId, window.from, window.to, window.mine, ...vis.params, ...at.params, until],
   );
   const page = runs.slice(0, RUNS_PAGE);
+  const barVis = visibleWhere(reach, 5);
+  const barAt = whereSql(where, 1, 5 + barVis.params.length);
   const bars = page.length
     ? await ctx.dbRead.query<{ run: string; key: string; title: string; first: Date; last: Date }>(
         `select e.run, i.key, i.title, min(e.at) as first, max(e.at) as last from item_events e join items i on i.id = e.item_id
-          where e.org_id = $1 and e.run = any($3::text[]) and e.at >= $4 and e.at < $5 and ${whereSql(where, 1, 2)} and ${vis.sql}
+          where e.org_id = $1 and e.run = any($2::text[]) and e.at >= $3 and e.at < $4 and ${barAt.sql} and ${barVis.sql}
           group by e.run, i.key, i.title order by min(e.at)`,
-        [p.orgId, where.id, page.map((r) => r.id), window.from, window.to, ...vis.params],
+        [p.orgId, page.map((r) => r.id), window.from, window.to, ...barVis.params, ...barAt.params],
       )
     : [];
   const releases = await releasesOf(ctx, [...new Set(bars.map((b) => b.key))], p.orgId);
@@ -283,7 +321,7 @@ export async function isRun(ctx: AppContext, p: Principal, id: string): Promise<
 }
 
 /** One run whole, or its events after a position when `after` is given. */
-export async function runWhole(ctx: AppContext, p: Principal, id: string, opts: { after?: number; within?: Where } = {}): Promise<RunWhole> {
+export async function runWhole(ctx: AppContext, p: Principal, id: string, opts: { after?: number; within?: Where; mine?: boolean } = {}): Promise<RunWhole> {
   const run = await maybe<RunRow>(ctx.dbRead, 'select id, user_id, agent_id, started_at, last_at, events, handout from runs where org_id = $1 and id = $2', [p.orgId, id]);
   if (!run) throw new HttpError(404, `no run ${id}; runs/<scope> lists the runs in a scope`);
   const vis = visibleWhere(await reachOf(ctx, p), 4);
@@ -316,7 +354,7 @@ export async function runWhole(ctx: AppContext, p: Principal, id: string, opts: 
   const releases = await releasesOf(ctx, items.map((w) => w.key), p.orgId);
   const who = await whoOf(ctx, [run, ...(run.handout ? [{ user_id: run.handout.by, agent_id: null }] : [])]);
   const a = who.agent(run.agent_id);
-  const beside = await besideRuns(ctx, p, run, opts.within);
+  const beside = await besideRuns(ctx, p, run, opts.within, opts.mine === true);
   const page = events.slice(0, limit);
   const last = page[page.length - 1];
   return {
@@ -350,12 +388,13 @@ export async function runWhole(ctx: AppContext, p: Principal, id: string, opts: 
   };
 }
 
-/** The runs just before and just after one, by when they started (read from the run's own row, so a start kept to the microsecond never places a run beside itself), that hold events the caller may see, within a scope when one is given. */
-async function besideRuns(ctx: AppContext, p: Principal, run: RunRow, within: Where | undefined): Promise<Pick<RunWhole, 'before' | 'after'>> {
-  const vis = visibleWhere(await reachOf(ctx, p), within ? 5 : 4);
-  const seen = `exists (select 1 from item_events e join items i on i.id = e.item_id where e.org_id = r.org_id and e.run = r.id and ${vis.sql}${within ? ` and ${whereSql(within, 1, 4)}` : ''})`;
+/** The runs just before and just after one, by when they started (read from the run's own row, so a start kept to the microsecond never places a run beside itself), that hold events the caller may see, within a scope when one is given, and the caller's own alone when `mine`. */
+async function besideRuns(ctx: AppContext, p: Principal, run: RunRow, within: Where | undefined, mine: boolean): Promise<Pick<RunWhole, 'before' | 'after'>> {
+  const vis = visibleWhere(await reachOf(ctx, p), 4);
+  const at = within ? whereSql(within, 1, 4 + vis.params.length) : { sql: 'true', params: [] };
+  const seen = `exists (select 1 from item_events e join items i on i.id = e.item_id where e.org_id = r.org_id and e.run = r.id and ${vis.sql} and ${at.sql})`;
   const near = async (cmp: '<' | '>', order: 'desc' | 'asc'): Promise<Beside | null> => {
-    const r = await maybe<RunRow>(ctx.dbRead, `select r.id, r.user_id, r.agent_id, r.started_at, r.last_at, r.events, r.handout from runs r where r.org_id = $1 and (r.started_at, r.id) ${cmp} ((select x.started_at from runs x where x.org_id = $1 and x.id = $2), $3) and ${seen} order by r.started_at ${order}, r.id ${order} limit 1`, [p.orgId, run.id, run.id, ...(within ? [within.id] : []), ...vis.params]);
+    const r = await maybe<RunRow>(ctx.dbRead, `select r.id, r.user_id, r.agent_id, r.started_at, r.last_at, r.events, r.handout from runs r where r.org_id = $1 and (r.started_at, r.id) ${cmp} ((select x.started_at from runs x where x.org_id = $1 and x.id = $2), $3) and ${seen}${mine ? ` and r.user_id = $${4 + vis.params.length + at.params.length}` : ''} order by r.started_at ${order}, r.id ${order} limit 1`, [p.orgId, run.id, run.id, ...vis.params, ...at.params, ...(mine ? [p.userId] : [])]);
     if (!r) return null;
     const a = (await whoOf(ctx, [r])).agent(r.agent_id);
     return { id: r.id, name: runName(r.id, r.handout, a.agent), started: iso(r.started_at) };

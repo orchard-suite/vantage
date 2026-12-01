@@ -4,7 +4,10 @@
  * releases that carried them as ticks, with earlier and later; and below
  * it, the chosen run whole, as `runs/<run>` answers it, with the runs
  * before and after. A workspace draws it on its Runs tab, a program at
- * /runs/<scope>, and one run at /runs/<run>.
+ * /runs/<scope>, every workspace the reader may open at /runs/~, the
+ * estate at /runs/estate, and one run at /runs/<run>. One zoom picker
+ * moves between them and one switch reads everyone's runs or only the
+ * reader's own (VAN-3081).
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -13,23 +16,33 @@ import { linksFor } from '../text/links.ts';
 import { dayOf, whenText } from '../day.ts';
 import { escapeHtml } from './html.ts';
 import { eventWhat } from '../tracking/read.ts';
-import { besideOf, runsIn, runWhole, windowOf, windowPart, type RunLane, type RunsAnswer, type RunWhole, type Where, type Window } from '../tracking/runs.ts';
+import { besideOf, ESTATE, MY_WORKSPACES, runsIn, runWhole, windowOf, windowPart, type RunLane, type RunsAnswer, type RunWhole, type Where, type Window } from '../tracking/runs.ts';
+import { readsEstate } from '../authz.ts';
 import { tookText, whoText, windowText } from '../tracking/runs-text.ts';
 
 export interface RunsView {
   readonly answer: RunsAnswer;
   readonly chosen: RunWhole | null;
   readonly links: Links;
+  /** Whether the reader may zoom out to the estate: an org admin or an org reader. */
+  readonly estate: boolean;
+}
+
+/** The place a zoom picker offers first, beside your workspaces and the estate: the workspace or scope the page is about. */
+export interface Here {
+  readonly label: string;
+  readonly base: string;
 }
 
 /** The lanes for a window, and the run the reader chose, or the newest. */
 export async function runsView(ctx: AppContext, p: Principal, where: Where, q: { w?: string | undefined; run?: string | undefined; after?: string | undefined }): Promise<RunsView> {
-  const answer = await runsIn(ctx, p, where, windowOf(q.w || undefined));
+  const window = windowOf(q.w || undefined);
+  const answer = await runsIn(ctx, p, where, window);
   const pick = q.run ?? answer.lanes[0]?.id;
   const after = q.after !== undefined && /^\d+$/.test(q.after) ? Number(q.after) : undefined;
-  const chosen = pick ? await runWhole(ctx, p, pick, { within: where, ...(after !== undefined ? { after } : {}) }).catch(() => null) : null;
+  const chosen = pick ? await runWhole(ctx, p, pick, { within: where, mine: window.mine, ...(after !== undefined ? { after } : {}) }).catch(() => null) : null;
   const keys = [...answer.lanes.flatMap((l) => l.bars.map((b) => b.key)), ...(chosen ? [...chosen.items.map((i) => i.key), ...chosen.filed.map((f) => f.key), ...chosen.events.map((e) => e.key), ...(chosen.handout?.items ?? [])] : [])];
-  return { answer, chosen, links: await linksFor(ctx, p, keys) };
+  return { answer, chosen, links: await linksFor(ctx, p, keys), estate: readsEstate(p) };
 }
 
 /** The address of this view with a window and a run. */
@@ -102,23 +115,36 @@ function lane(l: RunLane, w: Window, f: Frame, href: Href, current: boolean): st
   return `<a class="run-lane" href="${escapeHtml(href(windowPart(w), l.id))}"${current ? ' aria-current="page"' : ''}><span class="n"><b>${escapeHtml(l.name)}</b><small>${escapeHtml(where || 'an agent')}</small></span><span class="run-track">${bars}${ticks}</span></a>`;
 }
 
-/** The window's lanes: the bar to step through windows, and one lane per run. */
-export function lanesHtml(v: RunsView, href: Href): string {
+/** The zoom picker: the place the page is about, your workspaces, and the estate for those who read it; each keeps the window. */
+function zoomHtml(v: RunsView, here: Here | undefined): string {
+  const part = windowPart(v.answer.window);
+  const at = v.answer.where.kind;
+  const zooms = [
+    ...(here ? [{ label: here.label, base: here.base, current: at === 'workspace' || at === 'scope' }] : []),
+    { label: 'My workspaces', base: `/runs/${MY_WORKSPACES}`, current: at === 'mine' },
+    ...(v.estate ? [{ label: 'Estate', base: `/runs/${ESTATE}`, current: at === 'estate' }] : []),
+  ];
+  return `<span class="seg" role="group" aria-label="Zoom">${zooms.map((z) => `<a href="${escapeHtml(hrefOn(z.base)(part))}"${z.current ? ' aria-current="page"' : ''}>${escapeHtml(z.label)}</a>`).join('')}</span>`;
+}
+
+/** The window's lanes: the zoom, whose runs, the bar to step through windows, and one lane per run. */
+export function lanesHtml(v: RunsView, href: Href, here?: Here): string {
   const { answer: a } = v;
   const w = a.window;
   const beside = besideOf(w);
   const today = dayOf();
-  const bar = `<div class="runs-bar"><span class="seg" role="group" aria-label="Span"><a href="${escapeHtml(href(`day:${w.day}`))}"${w.span === 'day' ? ' aria-current="page"' : ''}>Day</a><a href="${escapeHtml(href(`week:${w.day}`))}"${w.span === 'week' ? ' aria-current="page"' : ''}>Week</a></span><span class="sp"></span><a class="btn" href="${escapeHtml(href(beside.earlier))}">‹ Earlier</a><span class="when">${escapeHtml(windowText(a))}</span>${w.day === today && w.span === 'day' ? '' : `<a class="btn ghost" href="${escapeHtml(href(`${w.span}:${today}`))}">Today</a>`}<a class="btn" href="${escapeHtml(href(beside.later))}">Later ›</a></div>`;
+  const whose = `<span class="seg" role="group" aria-label="Whose runs"><a href="${escapeHtml(href(windowPart({ ...w, mine: true })))}"${w.mine ? ' aria-current="page"' : ''}>Mine</a><a href="${escapeHtml(href(windowPart({ ...w, mine: false })))}"${w.mine ? '' : ' aria-current="page"'}>Everyone</a></span>`;
+  const bar = `<div class="runs-bar">${zoomHtml(v, here)}${whose}<span class="seg" role="group" aria-label="Span"><a href="${escapeHtml(href(windowPart({ ...w, span: 'day' })))}"${w.span === 'day' ? ' aria-current="page"' : ''}>Day</a><a href="${escapeHtml(href(windowPart({ ...w, span: 'week' })))}"${w.span === 'week' ? ' aria-current="page"' : ''}>Week</a></span><span class="sp"></span><a class="btn" href="${escapeHtml(href(beside.earlier))}">‹ Earlier</a><span class="when">${escapeHtml(windowText(a))}</span>${w.day === today && w.span === 'day' ? '' : `<a class="btn ghost" href="${escapeHtml(href(windowPart({ ...w, day: today })))}">Today</a>`}<a class="btn" href="${escapeHtml(href(beside.later))}">Later ›</a></div>`;
   const chosen = v.chosen?.id;
   const f = frameOf(w, a.lanes);
-  const body = a.lanes.length ? `${axis(f)}${a.lanes.map((l) => lane(l, w, f, href, l.id === chosen)).join('')}` : '<p class="runs-empty">No agent run acted on items you can see in this window. Step earlier, or look at the week.</p>';
+  const body = a.lanes.length ? `${axis(f)}${a.lanes.map((l) => lane(l, w, f, href, l.id === chosen)).join('')}` : `<p class="runs-empty">${w.mine ? 'None of your agent runs' : 'No agent run'} acted on items you can see in this window. Step earlier, or look at the week.</p>`;
   const more = a.more ? `<p class="runs-note">More than ${a.lanes.length} runs acted. <a href="${escapeHtml(href(a.more))}">Read on</a></p>` : '';
   return `${bar}<section class="runs-box" aria-label="Runs"><h2>Who worked what, ${escapeHtml(windowText(a))}</h2>${body}<p class="runs-note">Each row is one run: one agent session and what it was handed. Green ticks are releases. Choose a row to open it.</p>${more}</section>`;
 }
 
 /** One run whole: its hand-out, its tiles, its items, what it filed, and its events, with the runs before and after. */
-export function runHtml(r: RunWhole, links: Links, href: Href, span: Window['span'], after?: number): string {
-  const step = (b: RunWhole['before'], label: string, left: boolean): string => (b ? `<a class="btn" href="${escapeHtml(href(`${span}:${dayOf(b.started)}`, b.id))}" title="${escapeHtml(label)}">${left ? `‹ ${escapeHtml(b.name)}` : `${escapeHtml(b.name)} ›`}</a>` : '');
+export function runHtml(r: RunWhole, links: Links, href: Href, w: Pick<Window, 'span' | 'mine'>, after?: number): string {
+  const step = (b: RunWhole['before'], label: string, left: boolean): string => (b ? `<a class="btn" href="${escapeHtml(href(windowPart({ ...w, day: dayOf(b.started) }), b.id))}" title="${escapeHtml(label)}">${left ? `‹ ${escapeHtml(b.name)}` : `${escapeHtml(b.name)} ›`}</a>` : '');
   const shipped = r.items.filter((i) => i.shipped).length;
   const tags = [...new Set(r.items.flatMap((i) => i.releases))];
   const h = r.handout;
@@ -133,11 +159,11 @@ export function runHtml(r: RunWhole, links: Links, href: Href, span: Window['spa
   const filed = r.filed.length ? `<p>${r.filed.map((f) => keyLink(links, f.key)).join(' · ')}</p>` : '<p class="runs-empty">None.</p>';
   const startDay = dayOf(r.started);
   const feed = r.events.map((e) => `<li><time datetime="${escapeHtml(e.at)}">${escapeHtml(dayOf(e.at) === startDay ? clock(e.at) : whenText(e.at))}</time><span>${keyLink(links, e.key)} ${escapeHtml(eventWhat(e.data, e.renewals))}</span></li>`).join('');
-  const more = r.next ? `<p class="runs-note"><a href="${escapeHtml(href(`${span}:${startDay}`, r.id, r.next))}">More events</a></p>` : '';
+  const more = r.next ? `<p class="runs-note"><a href="${escapeHtml(href(windowPart({ ...w, day: startDay }), r.id, r.next))}">More events</a></p>` : '';
   return `<section class="runs-box" aria-label="Run ${escapeHtml(r.name)}"><div class="run-head"><h2>${escapeHtml(r.name)}</h2><span class="pill">run ${escapeHtml(r.id.slice(0, 8))}</span><span class="sp"></span>${step(r.before, 'The run before', true)}${step(r.after, 'The run after', false)}</div><p class="run-who">${escapeHtml(whoText(r))}${r.client ? ` (${escapeHtml(r.client)})` : ''}. Started ${escapeHtml(whenText(r.started))}, last acted ${escapeHtml(whenText(r.last))}.</p>${handout}${tiles}${items}<h3 class="run-sec">Filed during the run</h3>${filed}<h3 class="run-sec">${after !== undefined ? `Events after ${after}` : `What happened (${r.total} events, claim renewals folded)`}</h3><ol class="run-feed">${feed}</ol>${more}</section>`;
 }
 
 /** The whole tab: the lanes, then the chosen run. */
-export function runsHtml(v: RunsView, href: Href, after?: number): string {
-  return `${lanesHtml(v, href)}${v.chosen ? runHtml(v.chosen, v.links, href, v.answer.window.span, after) : ''}`;
+export function runsHtml(v: RunsView, href: Href, o: { after?: number | undefined; here?: Here | undefined } = {}): string {
+  return `${lanesHtml(v, href, o.here)}${v.chosen ? runHtml(v.chosen, v.links, href, v.answer.window, o.after) : ''}`;
 }
