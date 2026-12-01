@@ -10,7 +10,7 @@ import type { Db } from '../db/db.ts';
 import type { Config } from '../config.ts';
 import type { Logger } from '../log.ts';
 import type { Surface } from '../audit.ts';
-import { ensureUser, memberTeams, userById, type Identity, type SignIn, type UserRow } from './identity.ts';
+import { accountAddress, ensureUser, memberTeams, userById, type Identity, type SignIn, type UserRow } from './identity.ts';
 import { openSession, readCookie, SESSION_COOKIE } from './session.ts';
 import { resolveToken } from './tokens.ts';
 import { decodeJwt } from 'jose';
@@ -101,8 +101,9 @@ export async function authenticate(db: Db, config: Config, log: Logger, req: Req
       log.warn('auth.proxy.refused', { reason: 'not in SIGN_IN_GROUPS', groups: groups.length });
       return {};
     }
-    const email = req.headers.get('x-forwarded-email') ?? (subject.includes('@') ? subject : undefined);
-    const addresses = [email, req.headers.get('x-forwarded-preferred-username'), subject].filter((a): a is string => Boolean(a));
+    const preferred = req.headers.get('x-forwarded-preferred-username') ?? undefined;
+    const email = accountAddress((k) => (k === 'email' ? (req.headers.get('x-forwarded-email') ?? undefined) : k === 'preferred_username' ? preferred : undefined)) ?? (subject.includes('@') ? subject : undefined);
+    const addresses = [email, req.headers.get('x-forwarded-email'), preferred, subject].filter((a): a is string => Boolean(a));
     const { user, teamIds } = await knownUser(db, log, DEFAULT_ORG, { subject, email: email ?? undefined, addresses, groups });
     if (user.disabled_at) return {};
     log.debug('auth.proxy', { userId: user.id, groups: groups.length });

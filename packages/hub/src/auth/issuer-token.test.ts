@@ -139,6 +139,17 @@ describe('a person through any app is one user (VAN-2006)', () => {
     await h.ctx.db.close();
   });
 
+  test("a person is named by their account's sign-in name, not a mail alias, and known by both", async () => {
+    const h = await hub();
+    const signIn = { email: 'Pat@mail.example', upn: 'pat@example.com', preferred_username: 'pat@example.com' };
+    expect(await h.tokens.verify(await h.sign(signIn))).toMatchObject({ signIn: { email: 'pat@example.com', addresses: ['Pat@mail.example', 'pat@example.com', 'pat@example.com'] } });
+    expect(await h.tokens.verify(await h.sign({ email: 'pat@example.com', preferred_username: 'pat' }))).toMatchObject({ signIn: { email: 'pat@example.com' } });
+    expect((await h.app.request('/mcp', post(await h.sign(signIn)))).status).toBe(200);
+    const [user] = await h.ctx.db.query<{ email: string; addresses: string[] }>('select email, array(select address from person_addresses a where a.user_id = u.id order by address) as addresses from users u');
+    expect(user).toEqual({ email: 'pat@example.com', addresses: ['pat@example.com', 'pat@mail.example'] });
+    await h.ctx.db.close();
+  });
+
   test('a token without the person claim is refused', async () => {
     const h = await hub('oid');
     expect(await h.tokens.verify(await h.sign({}))).toEqual({ refused: 'oid missing' });

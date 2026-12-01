@@ -7,6 +7,9 @@ import type { Principal } from '../auth/principal.ts';
 import { mine } from '../tracking/mine.ts';
 import { readDecision } from './read.ts';
 import { ruleDecision } from './rule.ts';
+import { ensureUser } from '../auth/identity.ts';
+import { DEFAULT_ORG } from '../auth/authenticate.ts';
+import { silentLogger } from '../log.ts';
 
 const TREE = `source: hub
 scopes:
@@ -83,6 +86,14 @@ describe('a record has an author and an owner, and is promoted up the scope tree
     expect(await admin.call('vantage_outline', { address: ref })).toContain('owner bob@example.com; written by ada@example.com');
     // A program whose steward is a team scope is owned by that team's steward.
     expect((await readDecision(t.ctx, ada.principal, await write('SHOP', record('Orders keep one schema')))).owner).toBe('bob@example.com');
+  });
+
+  test('a record shows a person by the address their account goes by, whichever alias named them', async () => {
+    await ensureUser(t.ctx.db, silentLogger, DEFAULT_ORG, { subject: 'eve-subject', email: 'eve@example.com', addresses: ['eve@example.com', 'Eve@mail.example'] });
+    const ref = await write('PLAT', record('Tickets close themselves after a month', { authors: ['Eve@mail.example', 'eve@example.com'], owner: 'eve@mail.example' }));
+    const d = await readDecision(t.ctx, ada.principal, ref);
+    expect(d.authors).toEqual(['eve@example.com']);
+    expect(d.owner).toBe('eve@example.com');
   });
 
   test('an owner who has not signed in holds the record, and nobody rules in their place', async () => {

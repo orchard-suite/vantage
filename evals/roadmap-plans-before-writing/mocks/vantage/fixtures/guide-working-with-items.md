@@ -86,7 +86,10 @@
   tree names them by (or, when the catalog names a steward by its own
   key, the addresses their catalog entry lists in the fields the scope
   setting's `addresses` names, `email` and `emails` unless it says), and
-  any an admin added. A steward the tree names
+  any an admin added. The hub shows a person by one of them, the one
+  their account goes by: the UPN, else the preferred username when it is
+  an address, else the email, so a mail alias never names them on a
+  page or a record. A steward the tree names
   who has never signed in is a pending person: they own what serves
   their scope, and their first sign-in makes it theirs. A steward that
   names a scope of the tree (a program's team) is that scope's steward.

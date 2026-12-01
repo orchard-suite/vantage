@@ -54,6 +54,25 @@ export async function addressesOf(db: Db, userId: string): Promise<string[]> {
   return (await db.query<{ address: string }>('select address from person_addresses where user_id = $1 order by learned_at, address', [userId])).map((r) => r.address);
 }
 
+/**
+ * Each of these names as the hub shows it: an address a person holds
+ * becomes the address their account goes by, so one person reads as one
+ * name whichever alias named them; any other name stays as written.
+ */
+export async function accountNames(db: Db, orgId: string, names: readonly string[]): Promise<Map<string, string>> {
+  const want = addressesIn(names);
+  if (!want.length) return new Map();
+  const rows = await db.query<{ address: string; account: string }>(
+    'select a.address, lower(u.email) as account from person_addresses a join users u on u.id = a.user_id where a.org_id = $1 and a.address = any($2::text[]) and u.email is not null',
+    [orgId, want],
+  );
+  const account = new Map(rows.map((r) => [r.address, r.account]));
+  return new Map(names.flatMap((n) => {
+    const a = account.get(normalAddress(n) ?? '');
+    return a ? [[n, a] as const] : [];
+  }));
+}
+
 /** Who holds each of these addresses now, disabled or not, and whether they are pending. */
 export async function holdersOf(db: Db, orgId: string, addresses: readonly string[]): Promise<Map<string, { userId: string; pending: boolean; disabled: boolean }>> {
   if (!addresses.length) return new Map();

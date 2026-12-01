@@ -10,7 +10,7 @@ import { accessibleWorkspaces, requireWorkspace } from '../authz.ts';
 import { searchWorkspaceIds, type SearchScope } from '../search.ts';
 import { HttpError, notFound } from '../http.ts';
 import { maybe } from '../db/db.ts';
-import { knownAs } from '../auth/people.ts';
+import { accountNames, knownAs } from '../auth/people.ts';
 import { machineRef } from '@vantage/model';
 import { categoryName } from './numbering.ts';
 import { scopeName } from '../standards/model.ts';
@@ -107,6 +107,8 @@ export async function present(ctx: AppContext, p: Principal, rows: readonly Plac
   );
   const promoted = [...new Set(rows.map((x) => x.promotion?.registry).filter((x): x is string => !!x))];
   const targets = new Map(promoted.length ? (await ctx.db.query<{ id: string; prefix: string }>('select id, prefix from decision_registries where id = any($1::text[])', [promoted])).map((g) => [g.id, g.prefix]) : []);
+  const named = await accountNames(ctx.db, p.orgId, rows.flatMap((x) => [...x.authors, x.owner, x.promotion?.owner].filter((n): n is string => !!n)));
+  const name = (n: string): string => named.get(n) ?? n;
   const docIds = [...new Set(links.map((l) => l.document_id))];
   const docs = new Map(
     (docIds.length ? await ctx.db.query<{ id: string; slug: string; name: string; workspace_id: string }>('select id, slug, name, workspace_id from documents where id = any($1::text[])', [docIds]) : []).map((d) => [d.id, d]),
@@ -136,9 +138,9 @@ export async function present(ctx: AppContext, p: Principal, rows: readonly Plac
       decidedOn: row.decided_on,
       updatedOn: row.updated_on,
       deciders: row.deciders,
-      authors: row.authors,
-      owner: row.owner,
-      promotion: row.promotion ? { to: targets.get(row.promotion.registry) ?? row.promotion.registry, owner: row.promotion.owner, by: accepters.get(row.promotion.by) ?? null, at: row.promotion.at } : null,
+      authors: [...new Set(row.authors.map(name))],
+      owner: row.owner && name(row.owner),
+      promotion: row.promotion ? { to: targets.get(row.promotion.registry) ?? row.promotion.registry, owner: name(row.promotion.owner), by: accepters.get(row.promotion.by) ?? null, at: row.promotion.at } : null,
       context: row.context,
       decision: row.decision,
       consequences: row.consequences,
