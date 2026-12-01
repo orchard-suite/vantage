@@ -79,8 +79,10 @@ export interface RoadmapMilestone {
 
 export interface RoadmapData {
   readonly kind: { readonly prefix: string; readonly name: string };
-  /** Whether the reader writes the kind's workspace, and so may put its items in order. */
+  /** Whether the reader may put its items in order: writes the kind's workspace, or for a lineup steers its scope. */
   readonly author?: boolean;
+  /** The scope whose lineup orders it (VAN-3086): a drag places the item in that lineup, not among its kind. */
+  readonly lineup?: string;
   /** Whether the lanes are the kind's horizons, which a person moves an item between; else they are its state classes, which only its proof moves. */
   readonly byHorizon?: boolean;
   /** The lanes in order: the horizon's choices, or the state classes. */

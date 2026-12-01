@@ -28,7 +28,15 @@ export interface WorkTabModel {
   readonly kinds: readonly KindRow[];
   readonly current?: KindRow;
   /** With no kind picked: the workspace's own roadmap across its kinds, as the query that names it (VAN-3068). */
-  readonly all?: { readonly query: string };
+  readonly all?: {
+    readonly query: string;
+    /** The query before the bar's words narrow it: what the roadmap falls back to when they do not read. */
+    readonly base: string;
+    /** The department scope it opens on, for a workspace whose owner scope has scopes under it (VAN-3086). */
+    readonly dept?: string;
+    /** It shows the department's lineup. */
+    readonly lineup?: true;
+  };
   readonly counts: Readonly<Record<string, number>>;
   readonly rows: readonly Row[];
   readonly total: number;
@@ -122,17 +130,23 @@ function kindChips(ws: AccessibleWorkspace, kinds: readonly KindRow[], on: strin
   return `<div class="reg-filters" role="group" aria-label="Kinds">${chip(tabHref(ws, undefined), 'All work', on === undefined)}${kinds.map((k) => chip(tabHref(ws, k.prefix), `${escapeHtml(k.prefix)} ${escapeHtml(k.name)}`, k.prefix === on)).join('')}</div>`;
 }
 
-/** The tab across every kind: the workspace's roadmap, levels joined by part-of, or the same top items as a list. */
+/** The tab across every kind: the workspace's roadmap, levels joined by part-of, or the same top items as a list; a department's, its whole scope and its lineup (VAN-3086). */
 function allTab(ws: AccessibleWorkspace, m: WorkTabModel, query: string, intro: string): string {
-  const look = (l: WorkLook): string => {
+  const all = m.all!;
+  const on = all.lineup ? 'lineup' : m.look;
+  const look = (l: WorkLook | 'lineup'): string => {
     const p = new URLSearchParams({ tab: 'work', look: l });
     if (m.filters.query) p.set('query', m.filters.query);
-    return `<a class="chip" href="/w/${encodeURIComponent(ws.slug)}?${escapeHtml(p.toString())}"${m.look === l ? ' aria-pressed="true"' : ''}>${l === 'list' ? 'List' : 'Roadmap'}</a>`;
+    return `<a class="chip" href="/w/${encodeURIComponent(ws.slug)}?${escapeHtml(p.toString())}"${on === l ? ' aria-pressed="true"' : ''}>${l === 'list' ? 'List' : l === 'lineup' ? 'Lineup' : 'Roadmap'}</a>`;
   };
-  const bar = `<div class="reg-bar">${kindChips(ws, m.kinds, undefined)}<div class="reg-filters" role="group" aria-label="Show as">${look('roadmap')}${look('list')}</div></div>${filterForm(ws, undefined, m.filters, { look: m.look }, m.saved, m.error)}`;
-  const lead = `<p class="none-here">Every kind of work here, the outcomes at the top with their parts. A kind's lifecycle is set up in its flow; pick a kind above for its own board.</p>`;
+  const bar = `<div class="reg-bar">${kindChips(ws, m.kinds, undefined)}<div class="reg-filters" role="group" aria-label="Show as">${look('roadmap')}${all.dept ? look('lineup') : ''}${look('list')}</div></div>${filterForm(ws, undefined, m.filters, { look: on }, m.saved, m.error)}`;
+  const lead = all.lineup
+    ? `<p class="none-here">Every open item under ${escapeHtml(all.dept!)}, in the order agents take them: drag one to its place in the lineup, and its parts follow it. Caps, floors, and shares are in steering.</p>`
+    : all.dept
+      ? `<p class="none-here">All the work under ${escapeHtml(all.dept)}, across every program: the outcomes at the top with their parts.</p>`
+      : `<p class="none-here">Every kind of work here, the outcomes at the top with their parts. A kind's lifecycle is set up in its flow; pick a kind above for its own board.</p>`;
   if (m.look === 'roadmap') {
-    const mount = roadmapMount(ws, { prefix: '', name: 'All work' }, m.roadmapLook, m.error ? { query: `workspace: ${ws.slug} parent: none` } : { query }, undefined, m.author);
+    const mount = roadmapMount(ws, { prefix: '', name: all.lineup ? 'Lineup' : 'All work' }, m.roadmapLook, m.error ? { query: all.base } : { query }, undefined, m.author);
     return `<section aria-labelledby="t-head">${intro}${bar}${lead}${mount}</section>`;
   }
   const rows = m.rows.length ? `<div class="ib-list-flat">${m.rows.map(itemRow).join('')}</div>` : `<p class="none-here">${m.filters.query ? 'No item you may see matches the query.' : 'No work here yet.'}</p>`;

@@ -154,7 +154,7 @@ async function checkRulers(db: Db, orgId: string, layer: Layer, x: Policy): Prom
 }
 
 /** Whether an agent holds a standing delegation in force; one that does never changes who rules. */
-async function delegated(db: Db, p: Principal): Promise<boolean> {
+export async function delegated(db: Db, p: Principal): Promise<boolean> {
   if (!p.agent) return false;
   return !!(await maybe(db, 'select 1 from standing_delegations where org_id = $1 and agent_id = $2 and revoked_at is null and ends >= $3::date limit 1', [p.orgId, p.agent.id, dayOf()]));
 }

@@ -7,6 +7,7 @@
  * or on another chain; otherwise it is on track.
  */
 import { HIGH_EXPOSURE, type ProgramFacts } from './facts.ts';
+import type { ProgramSteer } from '../steering/card.ts';
 
 export const GRADES = ['at risk', 'watch', 'on track'] as const;
 export type Grade = (typeof GRADES)[number];
@@ -46,6 +47,8 @@ export interface ProgramRow {
   readonly scope: string;
   readonly name: string;
   readonly health: Health;
+  /** Its load, last touch, and share under the scope's steering (VAN-3086), when the scope steers. */
+  readonly steer?: ProgramSteer;
 }
 
 /** Programs worst first: by grade, then by weight, then by name. */

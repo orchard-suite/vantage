@@ -22,6 +22,8 @@ export interface ProgramView {
   readonly health: Health;
   /** The scopes directly under it, each rolled up over its own tree, worst first. */
   readonly programs: readonly ProgramRow[];
+  /** The scope steers the programs under it (VAN-3086): each row carries its load, last touch, and share. */
+  readonly steered?: true;
   /** How much changed since the caller's bookmark, in a line. */
   readonly since: string;
   readonly link: string;
@@ -76,7 +78,9 @@ function sections(v: ProgramView): Section[] {
     { part: 'standard', title: "Departures from the scope's standard", head: f.departures.total ? plural(f.departures.total, 'departure') : 'none', rows: f.departures.rows.map((d) => one(`- ${d.address}: ${d.line}`)), total: f.departures.total, deeper: `vantage_outline standard/${id}` },
     { part: 'agents', title: 'Agent load and spend', head: `${plural(f.agents.load.length, 'agent')} working now, ${plural(f.agents.delegated, 'item')} delegated to agents; spend in 30 days: ${spend || 'none recorded'}`, rows: f.agents.load.map((a) => one(`- ${a.agent}: ${a.items.join(', ')}`)), total: f.agents.load.length, deeper: 'vantage_outline delegations' },
   ];
-  if (v.programs.length) out.push({ part: 'programs', title: 'Programs under it, worst first', head: plural(v.programs.length, 'scope'), rows: v.programs.map((r) => one(`- ${r.scope} ${r.name}: ${r.health.grade}${r.health.why.length ? ` (${r.health.why.slice(0, 3).join(', ')})` : ''}; vantage_outline program/${r.scope}`)), total: v.programs.length });
+  const quiet = v.programs.filter((r) => r.steer?.quiet).length;
+  const programRow = (r: ProgramRow): string => one(`- ${r.scope} ${r.name}: ${r.health.grade}${r.steer ? `; ${r.steer.text}` : r.health.why.length ? ` (${r.health.why.slice(0, 3).join(', ')})` : ''}; vantage_outline program/${r.scope}`);
+  if (v.programs.length) out.push({ part: 'programs', title: 'Programs under it, worst first', head: `${plural(v.programs.length, 'scope')}${v.steered ? `, steered${quiet ? `; ${quiet} quiet` : ''}` : ''}`, rows: v.programs.map(programRow), total: v.programs.length, ...(v.steered ? { deeper: 'vantage_read steering' } : {}) });
   return out;
 }
 

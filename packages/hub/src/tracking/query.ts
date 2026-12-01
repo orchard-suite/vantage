@@ -20,7 +20,7 @@ type AnswerField = (typeof ANSWER_FIELDS)[number];
 export const CHANGE_FIELDS = ['move', 'note', 'label', 'owner', 'scope', 'parent', 'delegate', 'watch', 'hold', 'release'] as const;
 export type ChangeField = (typeof CHANGE_FIELDS)[number];
 
-export const SORTS = ['rank', 'updated', 'created', 'age', 'key', 'forecast'] as const;
+export const SORTS = ['rank', 'updated', 'created', 'age', 'key', 'forecast', 'lineup'] as const;
 export type Sort = (typeof SORTS)[number];
 
 /** The columns a query may ask for beside each row's own fields. */

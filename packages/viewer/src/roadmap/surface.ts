@@ -192,7 +192,7 @@ export class RoadmapSurface {
   }
 
   private async place(key: string, lane: string | undefined, place: Place): Promise<void> {
-    const why = await this.source.place(key, lane, place);
+    const why = await this.source.place(key, lane, place, this.data?.lineup);
     if (why) return this.say(why);
     await this.load();
   }
