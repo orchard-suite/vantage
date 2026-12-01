@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.71.2](https://github.com/orchard-suite/vantage/compare/v4.71.1...v4.71.2) (2026-12-01)
+
+### Bug Fixes
+
+* **vantage:** page the seam hand-out whole ([0dc1dc0](https://github.com/orchard-suite/vantage/commit/0dc1dc07d868378d97e7cf75dba0ac6f5aef2ed2))
+
 ## [4.71.1](https://github.com/orchard-suite/vantage/compare/v4.71.0...v4.71.1) (2026-12-01)
 
 ### Bug Fixes
