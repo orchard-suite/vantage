@@ -1995,6 +1995,16 @@ Required additions, in order:
   flow) it also lists the hub's own tools and passes their calls to the
   hub's `/mcp` with that machine's token; the local tools keep working
   when the hub cannot be reached.
+- Every tool the hub's `/mcp` serves fits the strictest client (VAN-5016):
+  no input schema uses a multi-type `type`, a `$ref`, or a numeric
+  `exclusiveMinimum`, and no optional is typed as null; a tool that only
+  reads is listed with `readOnlyHint: true` (the list is `READS` in
+  `packages/mcp/src/catalog.ts`) and no other tool is; a listed schema
+  names no `$schema` dialect. Each write tool's name, description, and
+  schema are pinned in `packages/hub/src/mcp/write-tools.pin.json`, so a
+  change, which resets every person's approval of it, is made on purpose
+  and said in the release. A list over dates takes `from` and `to` days
+  and names the call for its next page.
 - Skills: `vantage-brief`, `vantage-author`, `vantage-review`, plus
   `vantage-connect` (configure a connector and mapping from a description
   of a source), `vantage-publish` (set up a publication), `decide`

@@ -68,7 +68,7 @@ export function registerLiveTools(server: McpServer, ctx: AppContext, p: Princip
   server.registerTool(
     'vantage_connector_save',
     {
-      description: "Add a connector to a workspace, or change one. Name an existing connector (slug or id) to change it: only the fields given change. `every` (minutes) runs it in the hub's shared pool; null leaves it to a runner of its own. A secret in config is a Key Vault secret URL its app may read, never a value. Changing kind, client, or config takes back an admin's approval. Authors of the workspace only.",
+      description: "Add a connector to a workspace, or change one. Name an existing connector (slug or id) to change it: only the fields given change. `every` (minutes) runs it in the hub's shared pool; 0 leaves it to a runner of its own. A secret in config is a Key Vault secret URL its app may read, never a value. Changing kind, client, or config takes back an admin's approval. Authors of the workspace only.",
       inputSchema: {
         workspace: ref.workspace,
         connector: z.string().optional().describe('Slug or id of the connector to change; omit to add one'),
@@ -77,13 +77,13 @@ export function registerLiveTools(server: McpServer, ctx: AppContext, p: Princip
         kind: z.string().optional().describe('Connector kind (vantage_connectors lists them), or push'),
         config: z.record(z.string(), z.unknown()).optional(),
         clientId: z.string().optional().describe("The OAuth client id of the connector's own app"),
-        every: z.number().int().nullable().optional().describe('Minutes between runs in the shared pool; null for a runner of its own'),
+        every: z.number().int().min(0).optional().describe('Minutes between runs in the shared pool; 0 for a runner of its own'),
         enabled: z.boolean().optional(),
       },
     },
-    guarded<{ workspace: string; connector?: string | undefined; name?: string | undefined; slug?: string | undefined; kind?: string | undefined; config?: Record<string, unknown> | undefined; clientId?: string | undefined; every?: number | null | undefined; enabled?: boolean | undefined }>('vantage_connector_save', async (args) => {
+    guarded<{ workspace: string; connector?: string | undefined; name?: string | undefined; slug?: string | undefined; kind?: string | undefined; config?: Record<string, unknown> | undefined; clientId?: string | undefined; every?: number | undefined; enabled?: boolean | undefined }>('vantage_connector_save', async (args) => {
       const ws = await requireWorkspace(ctx.db, p, args.workspace, 'author');
-      const given = { name: args.name, slug: args.slug, connector: args.kind, config: args.config, clientId: args.clientId, every: args.every, enabled: args.enabled };
+      const given = { name: args.name, slug: args.slug, connector: args.kind, config: args.config, clientId: args.clientId, every: args.every === 0 ? null : args.every, enabled: args.enabled };
       const set = Object.fromEntries(Object.entries(given).filter(([, v]) => v !== undefined));
       if (args.connector) {
         const s = await connectorIn(ctx.db, ws.id, args.connector);

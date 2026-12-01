@@ -4,6 +4,7 @@
  * and voice walkthroughs. Each call runs as the bearer's principal with the same checks as
  * the API.
  */
+import { DATED, nextPage, windowOf, type Dated } from './dated.ts';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
@@ -112,10 +113,13 @@ export function registerReviewTools(server: McpServer, ctx: AppContext, p: Princ
 
   server.registerTool(
     'vantage_mentions',
-    { description: 'Comments that mention the person you act for, newest first, each with its record, or its document, view, and boxes, and a link that opens it.', inputSchema: { limit: z.number().int().min(1).max(200).optional() } },
-    guarded<{ limit?: number | undefined }>('vantage_mentions', async ({ limit }) => {
-      const rows = await listMentions(ctx, p, limit ?? 20);
-      return text(rows.map((m) => `${m.commentId}  ${m.resolved ? 'resolved' : 'open'}  ${m.record ?? `${m.workspace}/${m.document} view=${m.view ?? '-'} boxes=${m.targets.join(',') || '-'}`}  by ${m.authorLabel ?? '-'}  ${clockOf(m.createdAt)}\n  ${m.text.replace(/\n/g, '\n  ')}\n  ${m.link}`).join('\n') || 'no mentions');
+    { description: 'Comments that mention the person you act for, newest first, each with its record, or its document, view, and boxes, and a link that opens it. from and to keep the days between; a long list answers a page and names the call for the next.', inputSchema: { limit: z.number().int().min(1).max(200).optional(), ...DATED } },
+    guarded<{ limit?: number | undefined } & Dated>('vantage_mentions', async (args) => {
+      const limit = args.limit ?? 20;
+      const found = await listMentions(ctx, p, limit + 1, windowOf(args), args.skip ?? 0);
+      const rows = found.slice(0, limit);
+      const more = found.length > limit ? `\n${nextPage('vantage_mentions', args.limit ? { limit } : {}, args, rows.length)}` : '';
+      return text(rows.map((m) => `${m.commentId}  ${m.resolved ? 'resolved' : 'open'}  ${m.record ?? `${m.workspace}/${m.document} view=${m.view ?? '-'} boxes=${m.targets.join(',') || '-'}`}  by ${m.authorLabel ?? '-'}  ${clockOf(m.createdAt)}\n  ${m.text.replace(/\n/g, '\n  ')}\n  ${m.link}`).join('\n') + more || 'no mentions');
     }),
   );
 
