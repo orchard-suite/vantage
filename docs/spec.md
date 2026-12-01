@@ -1,8 +1,11 @@
 # Vantage platform specification
 
-Vantage is a self-hosted diagramming platform. Diagrams are code; the engine
-draws them; agents and people author them; connectors keep the facts true;
-the hub serves, shares, versions, and publishes them. It replaces Lucidchart
+Vantage is an organization's source of truth for intent, hierarchy, and
+exceptions: its decision records, the standards built from them, and the
+exceptions to them, arranged by who each rule binds. Agents write it;
+people read, steer, and approve. Beside them it holds the estate's
+diagrams. Diagrams are code; the engine draws them; connectors keep the
+facts true; the hub serves, shares, versions, and publishes them. It replaces Lucidchart
 and Visio as the place diagrams are made and read, and replaces Ilograph as
 the interactive multi-view format, for one person and for a whole
 organization alike. It also holds an estate's plan and its work: roadmaps
@@ -597,9 +600,8 @@ diagrams, points an embed at a storage account static site or at the hub.
   carries the role, and a token never holds more than its maker, so it
   never reaches past viewer where only the role lets them in.
 - The hub's pages share one shell (VAN-5010): a sidebar with search on
-  Cmd K, the Inbox, My work, Runs and Analytics (each opening at every
-  workspace the reader may open, VAN-3081), Mentions, All documents,
-  Starred, Shared with you, Admin for admins, Favorites, and the spaces, the open one as a
+  Cmd K, the Inbox, My work, Mentions, All documents, Starred, Shared with
+  you, Admin for admins, Favorites, and the spaces, the open one as a
   tree of its parts; a breadcrumb bar; the page in an inset panel. On a phone a
   floating tab bar carries the Inbox, My work, the spaces, Mentions, and
   search. Home is the Inbox: what waits on the person, their agents at
