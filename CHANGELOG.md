@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.63.1](https://github.com/orchard-suite/vantage/compare/v4.63.0...v4.63.1) (2026-12-01)
+
+### Bug Fixes
+
+* **vantage:** decide approvals in the row on a phone ([554498c](https://github.com/orchard-suite/vantage/commit/554498c39a7457f1fbfb2c858b76386e6f4ddbd0))
+
 ## [4.63.0](https://github.com/orchard-suite/vantage/compare/v4.62.2...v4.63.0) (2026-12-01)
 
 ### Features
