@@ -2494,13 +2494,33 @@ a command sent twice makes each change once.
   one of your person's agents) to that agent alone; `"delegate": false`
   takes it back. A new owner ends the old owner's delegation. The card
   says who owns it, who it is delegated to and by whom, and the live run:
-  which agent works it, for whom, until when.
-- `{"item": "SW-12", "claim": true}` takes the item for 20 minutes. Any
-  call you make on it renews the claim, and on a laptop the bridge renews
-  it while your session lives. A claim that runs out puts the item back
-  in the queue. A claim's end, and every time in an item's history and
-  notes, is given in the hub's time zone with its short name
-  (`2026-11-27 19:20 CST`).
+  which agent works it, for whom, and whether it works now or until when.
+- `{"item": "SW-12", "claim": true}` takes the item. On a laptop the
+  bridge beats for your session every 15 seconds, and the claim lasts
+  while the beats arrive: you never renew it, and never send a heartbeat
+  yourself. A session that closes ends its claims at once; one that goes
+  quiet for 45 seconds (a crash, a closed lid) loses them within a minute.
+  When a laptop wakes, its run takes back each claim nobody took, and the
+  next answer says so, or says who took one: stop work on that item. With
+  no bridge, a claim lasts 20 minutes, and any call you make on the item
+  renews it. A claim that ends puts the item back in the queue. A claim's
+  end, and every time in an item's history and notes, is given in the
+  hub's time zone with its short name (`2026-11-27 19:20 CST`).
+- History says how each claim ended: finished, released, exited, lost
+  (its run stopped answering), lapsed (it ran past its end), or stopped
+  (a person stopped the run). After a run ends unfinished, its item is
+  held two minutes for the same agent: the queue offers it to that agent
+  first, and another agent's claim is refused until then.
+- Note each milestone on the item in one line, as you reach it: what is
+  done and what is next. A claim after a run that did not finish answers
+  a resume card: how that run ended, where its session stood in git (its
+  repository, branch, commit, and uncommitted files), its last notes, and
+  the last handoff. Start from there.
+- While another run's claim holds an item, your changes to it are
+  refused and name the holder; a note still lands, since the item is
+  where others talk to the run that works it. A person may stop a run on
+  the item's page; the stopped run's next change to that item is refused:
+  stop, leave a note of where you stopped, and tell your person.
 - You act as yourself, for your person. Your history reads `vantage on
   laptop-1 for ada@example.com`, and you can do what your person can.
   A claim belongs to your run: on a laptop, the bridge's session, named

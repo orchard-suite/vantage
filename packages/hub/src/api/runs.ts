@@ -10,6 +10,17 @@ import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { principal } from './common.ts';
 import { runsThing } from '../tracking/runs-text.ts';
+import { z } from 'zod';
+import { body } from './common.ts';
+import { beat, endRun } from '../tracking/liveness.ts';
+
+/** Where the bridge's session stood in git when it beat (VAN-3080). */
+const BeatBody = z.object({
+  facts: z
+    .object({ repository: z.string().max(300).optional(), branch: z.string().max(200).optional(), commit: z.string().max(64).optional(), uncommitted: z.number().int().min(0).max(1_000_000).optional() })
+    .strict()
+    .optional(),
+}).strict();
 
 export function runRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
@@ -20,5 +31,9 @@ export function runRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
     const part = events !== undefined ? `events@${events}` : c.req.query('w') || undefined;
     return c.json({ address: `runs/${id}${part ? `#${part}` : ''}`, text: await runsThing(ctx, principal(c), id, part) });
   });
+  reg.add({ method: 'post', path: '/runs/beat', summary: "A bridged run's beat (VAN-3080): the run the run header names is alive, with where its session stands in git. It renews the run's half-spent claims, and when the run was lost it takes back each claim nobody took. Answers the items taken back and those another run took", tag: 'items', auth: 'user', responses: { '200': '{ back, taken }' } });
+  app.post('/runs/beat', async (c) => c.json(await beat(ctx, principal(c), (await body(c, BeatBody)).facts)));
+  reg.add({ method: 'post', path: '/runs/end', summary: "Ends the run the run header names, as its session closes (VAN-3080): each claim it holds ends as exited, and the people its items name hear of work left open", tag: 'items', auth: 'user', responses: { '200': '{ released }' } });
+  app.post('/runs/end', async (c) => c.json(await endRun(ctx, principal(c))));
   return app;
 }

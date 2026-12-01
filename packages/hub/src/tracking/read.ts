@@ -13,12 +13,13 @@ import { membersOf, moveText, openMoves } from './gate.ts';
 import { findItem, reachOf, visibleWhere, type Found, type Reach } from './access.ts';
 import { linkText } from './links.ts';
 import { isWorked, readProof, type Proof } from './worked.ts';
-import type { EventData, ItemState, LabelValue, LinkRel } from './state.ts';
+import type { EventData, ItemState, LabelValue, LinkRel, ReleaseHow } from './state.ts';
 import { proofAtSql, spanFrom, spanOf, spanSql, type Span } from './dates.ts';
 import { horizonOf, orderSql } from './rank.ts';
 import { isMilestone, rollupOf, type Rollup } from './milestone.ts';
 import { clockOf, dayOf } from '../day.ts';
 import { agentLabels } from '../auth/agents.ts';
+import { claimHolds, RUN_GONE_SQL } from './liveness.ts';
 import { delegationText, ownerKey, ownerLabels } from './owner.ts';
 import { itemWhere, type FindQuery } from './where.ts';
 
@@ -79,8 +80,10 @@ export interface Card {
   readonly awaitsProof?: boolean;
   /** The live run: which agent works it, for whom, until when, while the claim holds. */
   readonly claim?: string;
-  /** The same run for its page: who works it, and the instant the claim ends. */
-  readonly working?: { readonly by: string; readonly until: string };
+  /** The same run for its page: who works it, the instant the claim ends, and, for a run whose bridge beats (VAN-3080), when it was last heard. */
+  readonly working?: Working;
+  /** After a run ended unfinished: the agent it is held for, and until when (VAN-3080). */
+  readonly resume?: { readonly agent: string; readonly until: string };
   readonly runs: number;
   /** For a parent: the span its parts give it, from the earliest start to the latest end. */
   readonly span?: Span;
@@ -129,12 +132,32 @@ async function people(ctx: AppContext, ids: readonly (string | null)[]): Promise
 /** "<agent> for <person>", or the person alone for their own act (VAN-2009). */
 export const actingText = (person: string, agent: string | undefined): string => (agent ? `${agent} for ${person}` : person);
 
-/** A live claim in one line: who works it, for whom, until when, and its run. */
-async function claimOf(ctx: AppContext, c: NonNullable<ItemState['claim']>): Promise<{ claim: string; working: { by: string; until: string } }> {
+/** Who works an item now: who, the instant the claim ends, and when a beating run was last heard. */
+export interface Working {
+  readonly by: string;
+  readonly until: string;
+  /** For a run whose bridge beats: when it was last heard; its claim lasts while it beats, not until `until`. */
+  readonly seen?: string;
+}
+
+/** A live claim in one line: who works it, for whom, until when or while it beats, and its run; none when its run ended or went quiet (VAN-3080). */
+async function claimOf(ctx: AppContext, item: ItemState): Promise<{ claim: string; working: Working } | Record<string, never>> {
+  const c = item.claim;
+  if (!c || !(await claimHolds(ctx.dbRead, item.orgId, c))) return {};
   const person = (await people(ctx, [c.userId])).get(c.userId) ?? 'a person';
   const agent = c.agentId ? (await agentLabels(ctx.db, [c.agentId])).get(c.agentId) : undefined;
   const by = actingText(person, agent);
-  return { claim: `${by} until ${clockOf(c.until)}, run ${c.run.replace(/^(user|agent):/, '').slice(0, 8)}`, working: { by, until: c.until } };
+  const run = await maybe<{ seen: Date | null }>(ctx.dbRead, 'select greatest(seen_at, last_at) as seen from runs where org_id = $1 and id = $2 and beats', [item.orgId, c.run]);
+  const short = c.run.replace(/^(user|agent):/, '').slice(0, 8);
+  if (run?.seen) return { claim: `${by}, working now, last heard ${clockOf(run.seen)}, run ${short}`, working: { by, until: c.until, seen: new Date(run.seen).toISOString() } };
+  return { claim: `${by} until ${clockOf(c.until)}, run ${short}`, working: { by, until: c.until } };
+}
+
+/** Who an item is held for after a run ended unfinished, while the hold lasts. */
+async function resumeOf(ctx: AppContext, item: ItemState): Promise<{ resume: { agent: string; until: string } } | Record<string, never>> {
+  const r = item.resume;
+  if (!r || Date.parse(r.until) <= Date.now() || item.claim) return {};
+  return { resume: { agent: (await agentLabels(ctx.dbRead, [r.agentId])).get(r.agentId) ?? 'its agent', until: r.until } };
 }
 
 /** One item's card; `parts` caps the parts it lists, a page by default. */
@@ -195,7 +218,8 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     ...(item.attested ? { attested: item.attested } : {}),
     ...(item.grade ? { grade: item.grade } : {}),
     ...(item.grade && item.grade !== 'proven' && (await hasFact(ctx.db, item.id, 'unproven')) ? { awaitsProof: true } : {}),
-    ...(item.claim && Date.parse(item.claim.until) > Date.now() ? await claimOf(ctx, item.claim) : {}),
+    ...(await claimOf(ctx, item)),
+    ...(await resumeOf(ctx, item)),
     runs: item.runs,
     ...(span ? { span } : {}),
     ...(isMilestone(def) ? { milestone: await rollupOf(ctx.db, item, forecast.range) } : {}),
@@ -244,8 +268,14 @@ export interface Row {
   readonly holders: readonly string[];
   /** Who answers for it. */
   readonly owner?: string;
-  /** The live run, while a claim holds: which agent works it, for whom, until when. */
+  /** The live run, while a claim holds: which agent works it, for whom, and until when, or `working now` while its bridge beats (VAN-3080). */
   readonly run?: string;
+  /** After a run ended unfinished: the agent it is held for to resume, and until when. */
+  readonly resume?: string;
+  /** The live run's bridge beats, so it works now and its claim ends with it (VAN-3080). */
+  readonly beats?: true;
+  /** The agent of the live run, or the one it is held for, by its label. */
+  readonly agent?: string;
   readonly labels: Readonly<Record<string, LabelValue>>;
   readonly updated: string;
   /** When the newest of its parts and the items it names as proof last moved; absent when it has none. */
@@ -283,23 +313,25 @@ export async function find(ctx: AppContext, p: Principal, q: FindQuery, r?: Reac
   }
   const limit = Math.min(Math.max(1, q.limit ?? 20), FIND_LIMIT);
   const order = await orderOf(ctx, p, q, params);
-  const rows = await ctx.dbRead.query<{ key: string; title: string; state: string; class: ItemState['class']; holders: string[]; owner_kind: 'user' | 'team' | null; owner_id: string | null; claim_user: string | null; claim_agent: string | null; claim_until: Date | null; labels: Record<string, LabelValue>; updated_at: Date; proof_at: Date | null; attested: string | null; grade: Grade | null; span: Span | null; root: string | null; workspace: string }>(
+  const rows = await ctx.dbRead.query<{ key: string; title: string; state: string; class: ItemState['class']; holders: string[]; owner_kind: 'user' | 'team' | null; owner_id: string | null; claim_user: string | null; claim_agent: string | null; claim_until: Date | null; claim_beats: boolean | null; resume_agent: string | null; resume_until: Date | null; labels: Record<string, LabelValue>; updated_at: Date; proof_at: Date | null; attested: string | null; grade: Grade | null; span: Span | null; root: string | null; workspace: string }>(
     `select i.key, i.title, i.state, i.class, i.holders, (select w.slug from workspaces w where w.id = i.workspace_id) as workspace, i.owner_kind, i.owner_id, i.labels, i.updated_at, to_char(i.attested, 'YYYY-MM-DD') as attested, i.grade, coalesce(k.definition ->> 'root', k.definition ->> 'base') as root,
-            case when i.claim_until > now() then i.claim_user end as claim_user, case when i.claim_until > now() then i.claim_agent end as claim_agent, i.claim_until,
+            case when i.claim_until > now() and not coalesce(gone.gone, false) then i.claim_user end as claim_user, case when i.claim_until > now() and not coalesce(gone.gone, false) then i.claim_agent end as claim_agent, i.claim_until, gone.beats as claim_beats,
+            case when i.resume_until > now() and i.claim_user is null then i.resume_agent end as resume_agent, i.resume_until,
             ${proofAtSql('i.id', true)} as proof_at,
             ${spanSql('i.id')} as span
-       ${from} order by ${order} limit ${limit} offset ${Math.max(0, q.offset ?? 0)}`,
+       from items i join item_kinds k on k.id = i.kind_id left join lateral (select r.beats, ${RUN_GONE_SQL} as gone from runs r where r.org_id = i.org_id and r.id = i.claim_run) gone on true where ${where.join(' and ')} order by ${order} limit ${limit} offset ${Math.max(0, q.offset ?? 0)}`,
     params,
   );
   const who = await people(ctx, [...rows.flatMap((x) => x.holders), ...rows.map((x) => x.claim_user)]);
   const owners = await ownerLabels(ctx.dbRead, rows.map((x) => (x.owner_kind && x.owner_id ? { kind: x.owner_kind, id: x.owner_id } : null)));
-  const agents = await agentLabels(ctx.dbRead, rows.map((x) => x.claim_agent));
+  const agents = await agentLabels(ctx.dbRead, rows.flatMap((x) => [x.claim_agent, x.resume_agent]));
   return {
     rows: rows.map((x) => {
       const span = spanFrom(x.span);
       const owner = x.owner_kind && x.owner_id ? owners.get(`${x.owner_kind}:${x.owner_id}`) : undefined;
-      const run = x.claim_user && x.claim_until ? `${actingText(who.get(x.claim_user) ?? 'a person', x.claim_agent ? agents.get(x.claim_agent) : undefined)} until ${clockOf(x.claim_until)}` : undefined;
-      return { key: x.key, title: x.title, state: x.state, class: x.class, workspace: x.workspace, holders: x.holders.map((h) => who.get(h) ?? 'a person'), ...(owner ? { owner } : {}), ...(run ? { run } : {}), labels: x.labels, updated: dayOf(x.updated_at), ...(x.proof_at ? { proofAt: dayOf(x.proof_at) } : {}), ...(x.attested ? { attested: x.attested } : {}), ...(x.grade ? { grade: x.grade } : {}), ...(span ? { span } : {}), ...withDue(dueOf(x.root ?? undefined, x.labels, x.class, today, ctx.config.DUE_SOON_DAYS)), ...(x.root === 'risk' && exposureOf(x.labels) !== undefined ? { exposure: exposureOf(x.labels)! } : {}) };
+      const run = x.claim_user && x.claim_until ? `${actingText(who.get(x.claim_user) ?? 'a person', x.claim_agent ? agents.get(x.claim_agent) : undefined)} ${x.claim_beats ? 'working now' : `until ${clockOf(x.claim_until)}`}` : undefined;
+      const resume = x.resume_agent && x.resume_until ? `held for ${agents.get(x.resume_agent) ?? 'its agent'} to resume until ${clockOf(x.resume_until)}` : undefined;
+      return { key: x.key, title: x.title, state: x.state, class: x.class, workspace: x.workspace, holders: x.holders.map((h) => who.get(h) ?? 'a person'), ...(owner ? { owner } : {}), ...(run ? { run } : {}), ...(run && x.claim_beats ? { beats: true as const } : {}), ...(resume ? { resume } : {}), ...(x.claim_agent && run ? { agent: agents.get(x.claim_agent) ?? 'an agent' } : x.resume_agent && resume ? { agent: agents.get(x.resume_agent) ?? 'an agent' } : {}), labels: x.labels, updated: dayOf(x.updated_at), ...(x.proof_at ? { proofAt: dayOf(x.proof_at) } : {}), ...(x.attested ? { attested: x.attested } : {}), ...(x.grade ? { grade: x.grade } : {}), ...(span ? { span } : {}), ...withDue(dueOf(x.root ?? undefined, x.labels, x.class, today, ctx.config.DUE_SOON_DAYS)), ...(x.root === 'risk' && exposureOf(x.labels) !== undefined ? { exposure: exposureOf(x.labels)! } : {}) };
     }),
     total,
   };
@@ -389,6 +421,16 @@ export function eventLine(c: Pick<Change, 'type' | 'data' | 'actor' | 'agent' | 
   return `${clockOf(c.at)} ${c.actor ? actingText(c.actor, c.agent) : 'the hub'}${c.under ? ` under ${c.under}` : ''}${c.proposal ? ` accepting ${c.proposal}` : ''}: ${eventWhat(c.data, c.renewals)}`;
 }
 
+/** How each end of a claim reads in history (VAN-3080). */
+const RELEASED: Record<ReleaseHow, string> = {
+  finished: 'released, its run finished',
+  released: 'released',
+  exited: 'released: its run exited before it finished',
+  lost: 'released: its run stopped answering before it finished',
+  lapsed: 'released: its claim lapsed before it finished',
+  stopped: "stopped the agent's run",
+};
+
 /** What an event did, in a few words, with no one named. */
 export function eventWhat(d: EventData, renewals?: Renewals | null): string {
   switch (d.type) {
@@ -407,7 +449,7 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
     case 'held':
       return 'held';
     case 'released':
-      return 'released';
+      return d.how ? RELEASED[d.how] : 'released';
     case 'watched':
       return 'watched it';
     case 'unwatched':
@@ -423,7 +465,7 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
     case 'unlinked':
       return `unlinked ${d.rel}`;
     case 'claimed':
-      return claimText(d.until, renewals, clockOf);
+      return `${d.back ? 'took back its claim as its run beat again; ' : ''}${claimText(d.until, renewals, clockOf)}`;
     case 'renewed':
       return `renewed the claim until ${clockOf(d.until)}`;
     case 'ran':

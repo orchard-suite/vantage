@@ -51,6 +51,8 @@ export interface Laptop {
   /** Every call the bridge's door measured, in order. */
   readonly calls: CallMeasure[];
   call(name: string, args?: Record<string, unknown>): Promise<string>;
+  /** Ends the session's run, as the bridge does when its session closes. */
+  endRun(): Promise<void>;
 }
 
 /** Gives a token the agent the device flow would have given it, as on a laptop. */
@@ -62,7 +64,7 @@ async function asDevice(t: TestApp, token: string): Promise<void> {
 }
 
 /** The laptop's bridge wired to the in-process hub, as an agent on a machine with a disk sees it. With no app, the hub cannot be reached. */
-export async function laptop(t: TestApp | undefined, link: HubLink, opts: Pick<BridgeOptions, 'renewEveryMs' | 'run' | 'costOf' | 'handout'> & { readonly asPerson?: boolean } = {}): Promise<Laptop> {
+export async function laptop(t: TestApp | undefined, link: HubLink, opts: Pick<BridgeOptions, 'beatEveryMs' | 'facts' | 'run' | 'costOf' | 'handout'> & { readonly asPerson?: boolean } = {}): Promise<Laptop> {
   // A laptop signs in through the device flow, so its token names an agent; asPerson keeps a token a person made by hand.
   const { asPerson, ...bridgeOpts } = opts;
   if (t && !asPerson) await asDevice(t, link.token);
@@ -80,11 +82,11 @@ export async function laptop(t: TestApp | undefined, link: HubLink, opts: Pick<B
     return client;
   };
   // Each test laptop is its own session unless the test names one; the machine running the tests may be an agent session itself.
-  const bridge = await createBridge(link, { connectHub, fetch: fetchViaApp, log: (line) => logs.push(line), onCall: (m) => calls.push(m), run: randomUUID(), ...bridgeOpts });
+  const bridge = await createBridge(link, { connectHub, fetch: fetchViaApp, log: (line) => logs.push(line), onCall: (m) => calls.push(m), run: randomUUID(), facts: async () => undefined, ...bridgeOpts });
   const [a, b] = InMemoryTransport.createLinkedPair();
   await bridge.connect(a);
   const client = new Client({ name: 'agent', version: '0' });
   await client.connect(b);
   const call = async (name: string, args: Record<string, unknown> = {}): Promise<string> => ((await client.callTool({ name, arguments: args })).content as { text?: string }[]).map((c) => c.text ?? '').join('\n');
-  return { client, logs, calls, call };
+  return { client, logs, calls, call, endRun: bridge.endRun };
 }

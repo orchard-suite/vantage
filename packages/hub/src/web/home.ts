@@ -20,6 +20,7 @@ import { RULE_SCRIPT } from './decisions-page.ts';
 import { WORK_SCRIPT } from './work-page.ts';
 import { COMMENT_SCRIPT } from './record-page.ts';
 import { inboxBody, inboxEmpty, INBOX_SCRIPT, type InboxModel } from './inbox.ts';
+import { LIVE_SCRIPT } from './live-page.ts';
 import { APPROVAL_SCRIPT } from './approval-page.ts';
 import { LIBRARY_SCRIPT, isMine, libraryItems, libraryTools, plural, spaceName, type Layout, type LibraryOptions, type Sort } from './library.ts';
 
@@ -185,6 +186,6 @@ export function homeHtml(m: HomeModel): string {
   body = `${body}${toast}`;
   return appPage(
     { title, nonce: m.nonce, ...(m.csrf ? { csrf: m.csrf } : {}), user: m.user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: m.place, agents: m.agents, ...(m.query !== undefined ? { query: m.query } : {}), ...(own && m.place.kind === 'library' ? { importHref: `/import/${encodeURIComponent(own.slug)}`, newHref: `/new?in=${encodeURIComponent(own.slug)}` } : {}), body },
-    FILTER_SCRIPT + LIBRARY_SCRIPT + (m.inbox ? INBOX_SCRIPT + RULE_SCRIPT + WORK_SCRIPT + COMMENT_SCRIPT + APPROVAL_SCRIPT : ''),
+    FILTER_SCRIPT + LIBRARY_SCRIPT + (m.inbox ? INBOX_SCRIPT + RULE_SCRIPT + WORK_SCRIPT + COMMENT_SCRIPT + APPROVAL_SCRIPT + LIVE_SCRIPT : ''),
   );
 }

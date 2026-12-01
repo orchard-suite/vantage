@@ -5,7 +5,8 @@
  * lease on what it runs, takes back jobs whose worker died, and on stop
  * waits a grace period, then hands back what is still running. Schedules
  * the daily gc and purge jobs for every organization, and starts a new
- * release's redraw (release-redraw.ts).
+ * release's redraw (release-redraw.ts). Every few seconds it ends the
+ * claims of runs gone quiet and claims past their end (VAN-3080).
  */
 import { runDetectors } from '../insights/run.ts';
 import type { AppContext } from '../context.ts';
@@ -25,7 +26,8 @@ import { createScheduler } from './schedule.ts';
 import { randomId } from '../crypto.ts';
 import { RENDERER } from '../render/renderer.ts';
 import { endException } from '../standards/exception-write.ts';
-import { duePass, lapsePass, lastDuePass } from '../tracking/notify-items.ts';
+import { duePass, lastDuePass } from '../tracking/notify-items.ts';
+import { PASS_SECONDS, runsPass } from '../tracking/liveness.ts';
 import { deliverOutbox } from '../events/outbox.ts';
 import { pushCatalog } from '../catalog/push.ts';
 
@@ -51,6 +53,13 @@ export function createWorker(ctx: AppContext): Worker {
   let woken = false;
   let busy: Promise<void> = Promise.resolve();
   const scheduler = createScheduler(ctx);
+  // When this worker last ended lost runs and lapsed claims; every worker runs the pass, and each claim is read again under its lock.
+  let lastPass = 0;
+  const passRuns = async (): Promise<void> => {
+    if (Date.now() - lastPass < PASS_SECONDS * 1000) return;
+    lastPass = Date.now();
+    await runsPass(ctx);
+  };
 
   /** Jobs whose lease this worker still keeps: claimed and not yet recorded. */
   const leased = new Set<string>();
@@ -70,7 +79,6 @@ export function createWorker(ctx: AppContext): Worker {
     if (job.kind === 'revise') return runRevise(ctx, job, jlog);
     if (job.kind === 'generate') return runGenerate(ctx, job, jlog);
     if (job.kind === 'due-notices') return lastDuePass(ctx.db, job.org_id, String(job.payload['day'])).then((since) => duePass(ctx, job.org_id, since, String(job.payload['day'])));
-    if (job.kind === 'lapse-notices') return lapsePass(ctx, job.org_id);
     if (job.kind === 'insights') return runDetectors(ctx, job.org_id, job.payload['by'] === 'net' ? 'net' : 'event');
     if (job.kind === 'broker') return deliverOutbox(ctx, job.org_id);
     if (job.kind === 'catalog') return pushCatalog(ctx, job.org_id);
@@ -188,6 +196,7 @@ export function createWorker(ctx: AppContext): Worker {
     while (running) {
       try {
         await scheduler.tick();
+        await passRuns();
         await housekeep();
         await fill();
       } catch (err) {

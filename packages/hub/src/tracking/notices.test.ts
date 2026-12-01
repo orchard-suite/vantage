@@ -10,7 +10,8 @@ import { addDays } from './due.ts';
 import { rebuild } from './store.ts';
 import { hold, move, note, put, watch } from './write.ts';
 import { ask, claim } from './work.ts';
-import { duePass, lapsePass } from './notify-items.ts';
+import { duePass } from './notify-items.ts';
+import { runsPass } from './liveness.ts';
 import { get } from './read.ts';
 
 const WORK = `title: Shop work
@@ -111,10 +112,11 @@ describe('item notices', () => {
     await put(t.ctx, ada.principal, { item: 'SW-1', delegate: true }, 'd1');
     await claim(t.ctx, agent, 'SW-1', 20, 'c1');
     await t.ctx.db.query("update items set claim_until = now() - interval '1 minute' where key = 'SW-1'");
-    expect(await lapsePass(t.ctx, ada.principal.orgId)).toBe(1);
-    expect(await lapsePass(t.ctx, ada.principal.orgId)).toBe(1);
+    // The pass ends the lapsed claim with an event and tells of it once; a second pass finds nothing left to end.
+    expect(await runsPass(t.ctx)).toEqual({ lost: 0, lapsed: 1 });
+    expect(await runsPass(t.ctx)).toEqual({ lost: 0, lapsed: 0 });
     expect((await kinds(ada)).filter((k) => k === 'lapsed')).toEqual(['lapsed']);
-    expect((await told(ada)).find((n) => n.kind === 'lapsed')!.body).toContain('claude-code on laptop-1 held lapsed');
+    expect((await told(ada)).find((n) => n.kind === 'lapsed')!.body).toContain('The claim claude-code on laptop-1 held lapsed');
     // Bob made the item and gave it away; he no longer answers for it and hears nothing of the lapse.
     expect(await kinds(bob)).toEqual([]);
   });

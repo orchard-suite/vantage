@@ -29,6 +29,7 @@ import { checkout, sync } from './workcopy.ts';
 import { restOf, textApiOf } from './hub-http.ts';
 import { staleCopies } from './standard-copy.ts';
 import { sessionRun, type CostOf } from './run-cost.ts';
+import { gitFacts, type GitFacts } from './session-facts.ts';
 
 export interface BridgeOptions {
   /** Where bridge events go; stdout belongs to the protocol, so the CLI passes stderr. */
@@ -40,8 +41,10 @@ export interface BridgeOptions {
   /** List every tool and leave vantage_tool out. */
   readonly all?: boolean;
   readonly onCall?: (m: CallMeasure) => void;
-  /** How often the bridge renews the claims its session holds; tests shorten it. Default every five minutes. */
-  readonly renewEveryMs?: number;
+  /** How often the bridge beats for its session's run (VAN-3080); tests shorten it. Default every fifteen seconds. */
+  readonly beatEveryMs?: number;
+  /** Where the session stands in git, sent with each beat; the folder the bridge runs in by default. */
+  readonly facts?: () => Promise<GitFacts | undefined>;
   /** This session's run; the agent runtime's own session id by default (sessionRun), else a new one. */
   readonly run?: string;
   /** Asks the estate's meter what the run cost, for a finish that names no cost; the CLI passes VANTAGE_RUN_COST's command. */
@@ -66,6 +69,20 @@ export function handoutFrom(env: string | undefined): HandOut | undefined {
 }
 
 const BRIDGE_VERSION = '1.0.0';
+/** How often a bridge beats by default: the hub counts a run lost after three beats go unheard (VAN-3080). */
+const BEAT_EVERY_MS = 15_000;
+
+/** A bridge: the server a session talks to, and the call that ends its run as the session closes. */
+export type Bridge = Server & { readonly endRun: () => Promise<void> };
+
+/** What a beat said came back or was taken while the run was gone, for the session to hear on its next answer. */
+function beatNews(a: { back?: readonly string[]; taken?: readonly { item: string; by: string }[] }): string | undefined {
+  const lines = [
+    ...(a.back?.length ? [`This session went quiet and the hub ended its claims; they are yours again: ${a.back.join(', ')}.`] : []),
+    ...(a.taken ?? []).map((t) => `This session went quiet, and ${t.by} took ${t.item} meanwhile: stop working on it, and tell your person.`),
+  ];
+  return lines.length ? lines.join('\n') : undefined;
+}
 /** The header that names this session's run on every call (VAN-2009), so a claim belongs to this run alone. */
 export const RUN_HEADER = 'x-vantage-run';
 const answer = (t: string, isError = false): CallToolResult => ({ content: [{ type: 'text', text: t }], ...(isError ? { isError } : {}) });
@@ -102,7 +119,7 @@ async function agentlessNotice(link: HubLink, fetchHub: NonNullable<BridgeOption
   }
 }
 
-export async function createBridge(link: HubLink, opts: BridgeOptions = {}): Promise<Server> {
+export async function createBridge(link: HubLink, opts: BridgeOptions = {}): Promise<Bridge> {
   const log = opts.log ?? ((line: string) => process.stderr.write(`${line}\n`));
   const connectHub = opts.connectHub ?? connectHttpHub;
   const fetchHub = opts.fetch ?? fetch;
@@ -111,23 +128,25 @@ export async function createBridge(link: HubLink, opts: BridgeOptions = {}): Pro
   const run = opts.run ?? sessionRun() ?? randomUUID();
   const sent = { [RUN_HEADER]: run };
   let hub: Client | undefined;
-  // Said once, on the session's first answer, when this machine's token names no agent (VAN-3074).
-  let unnamed: string | undefined;
+  // Said once, on the session's next answer: that this machine's token names no agent (VAN-3074), and what a beat brought back (VAN-3080).
+  const tell: string[] = [];
 
   const hubClient = async (): Promise<Client> => {
     if (hub) return hub;
     hub = await connectHub(link, sent);
     log(`vantage: connected to hub ${link.url} as run ${run}`);
-    unnamed = await agentlessNotice(link, fetchHub, sent);
-    if (unnamed) log(`vantage: ${unnamed}`);
+    const unnamed = await agentlessNotice(link, fetchHub, sent);
+    if (unnamed) {
+      tell.push(unnamed);
+      log(`vantage: ${unnamed}`);
+    }
     return hub;
   };
   const callHub = async (name: string, args: Record<string, unknown>): Promise<CallToolResult> => {
     try {
       const r = (await (await hubClient()).callTool({ name, arguments: args })) as CallToolResult;
-      if (!unnamed) return r;
-      const said = unnamed;
-      unnamed = undefined;
+      if (!tell.length) return r;
+      const said = tell.splice(0).join('\n');
       return { ...r, content: [{ type: 'text', text: said }, ...r.content] };
     } catch (err) {
       hub = undefined;
@@ -186,21 +205,48 @@ export async function createBridge(link: HubLink, opts: BridgeOptions = {}): Pro
     }),
   );
 
-  // The claims this session holds: the bridge renews them while it lives, so a claim never costs the model a turn, and lets them run out when it stops.
-  const claims = new Set<string>();
+  // The session's run beats while it lives (VAN-3080): the hub keeps its claims while the beats arrive and renews them, so a claim never costs the model a turn, and ends them soon after the beats stop.
+  const facts = opts.facts ?? (() => gitFacts());
+  let beating = true;
+  let quiet = false;
+  const beatOnce = async (): Promise<void> => {
+    if (!beating) return;
+    try {
+      const where = await facts();
+      const answer = (await (await rest('POST', '/runs/beat', where ? { facts: where } : {})).json()) as Parameters<typeof beatNews>[0];
+      const news = beatNews(answer);
+      if (news) {
+        tell.push(news);
+        log(`vantage: ${news}`);
+      }
+      if (quiet) log('vantage: beating again');
+      quiet = false;
+    } catch (err) {
+      const message = (err as Error).message;
+      // A token that names no agent has no run to beat for: its claims keep the 20-minute timer.
+      if (message.startsWith('403')) {
+        beating = false;
+        clearInterval(beatTimer);
+      }
+      if (!quiet) log(`vantage: the beat did not reach the hub: ${message}`);
+      quiet = true;
+    }
+  };
+  const beatTimer = setInterval(() => void beatOnce(), opts.beatEveryMs ?? BEAT_EVERY_MS);
+  beatTimer.unref?.();
+  void beatOnce();
+  // Ends the run once, as the session closes: its claims end as exited at once, not when the beats are missed.
+  let ended: Promise<void> | undefined;
+  const endRun = (): Promise<void> => {
+    clearInterval(beatTimer);
+    beating = false;
+    ended ??= rest('POST', '/runs/end')
+      .then(() => log(`vantage: run ${run} ended`))
+      .catch((err: unknown) => log(`vantage: ending the run did not reach the hub: ${(err as Error).message}`));
+    return ended;
+  };
   // The session's hand-out rides on its first claim that carries none, until one lands.
   let handout = opts.handout;
-  const renewTimer = setInterval(() => {
-    if (!claims.size) return;
-    void callHub(ITEM.name, { actions: [...claims].map((item) => ({ item, renew: true, key: randomUUID() })) })
-      .then((r) => {
-        const text = r.content.map((c) => (c.type === 'text' ? c.text : '')).join('\n');
-        for (const item of [...claims]) if (text.includes(`no claim on ${item}`)) claims.delete(item);
-        opts.log?.(`renewed ${claims.size} claim(s)`);
-      })
-      .catch((err: unknown) => opts.log?.(`renewing claims failed: ${(err as Error).message}`));
-  }, opts.renewEveryMs ?? 5 * 60_000);
-  renewTimer.unref?.();
   laptop.registerTool(ITEM.name, { description: `${ITEM.description} A file to attach is given by its path.`, inputSchema: ITEM.laptopShape }, (args) =>
     guarded(async () => {
       // A finish that names no cost carries what the estate's meter says the run cost, when it can say.
@@ -224,9 +270,7 @@ export async function createBridge(link: HubLink, opts: BridgeOptions = {}): Pro
       for (const a of args.actions) {
         const said = lines.find((l) => l.startsWith(`${a.item} `)) ?? '';
         if (!a.item) continue;
-        if (a.claim && said.includes('is claimed by you')) claims.add(a.item);
         if (a.claim && said.includes('keeps its hand-out')) handout = undefined;
-        if ((a.finish || a.release === 'me') && !said.includes(': ')) claims.delete(a.item);
       }
       return r;
     }),
@@ -323,13 +367,13 @@ export async function createBridge(link: HubLink, opts: BridgeOptions = {}): Pro
     },
   };
   const front = createFront(backend, { name: 'vantage', version: BRIDGE_VERSION, instructions: agentInstructions({ laptop: true }), core: [...CORE, ...LAPTOP_CORE], all: opts.all, onCall: opts.onCall });
-  // When the session ends the bridge stops renewing, and its claims run out on the hub.
+  // When the session ends the bridge ends its run, and the hub lets its claims go at once.
   const closed = front.onclose;
   front.onclose = () => {
-    clearInterval(renewTimer);
+    void endRun();
     closed?.();
   };
-  return front;
+  return Object.assign(front, { endRun });
 }
 
 async function connectHttpHub(link: HubLink, headers: Readonly<Record<string, string>>): Promise<Client> {

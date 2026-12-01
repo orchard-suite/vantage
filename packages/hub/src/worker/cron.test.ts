@@ -37,12 +37,12 @@ describe('cron', () => {
 
     const at = new Date('2026-10-28T03:30:10Z');
     const first = await scheduleDue(ctx, at);
-    // Every five minutes each organization's sweep for lapsed claims is enqueued too (VAN-6001).
-    expect(first).toMatchObject({ minute: '2026-10-28T03:30', publications: 1, reviews: 0, notices: 1, duplicates: 0, invalid: 1 });
+    // Lapsed claims are no job: the worker's own pass ends them every few seconds (VAN-3080).
+    expect(first).toMatchObject({ minute: '2026-10-28T03:30', publications: 1, reviews: 0, notices: 0, duplicates: 0, invalid: 1 });
     const second = await scheduleDue(ctx, new Date('2026-10-28T03:30:40Z'));
     expect(second).toMatchObject({ publications: 0, notices: 0, duplicates: 1 });
     const jobs = await ctx.db.query<{ kind: string; schedule_key: string; payload: Record<string, unknown> }>('select kind, schedule_key, payload from jobs order by kind');
-    expect(jobs.map((j) => j.kind)).toEqual(['lapse-notices', 'publication-run']);
+    expect(jobs.map((j) => j.kind)).toEqual(['publication-run']);
     // The due pass runs once a day, on its own schedule's minute in the hub's time zone.
     expect(await scheduleDue(ctx, new Date('2026-10-28T07:00:00Z'))).toMatchObject({ notices: 1 });
     expect(await scheduleDue(ctx, new Date('2026-10-28T07:00:30Z'))).toMatchObject({ notices: 0 });
