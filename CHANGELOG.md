@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.76.2](https://github.com/orchard-suite/vantage/compare/v4.76.1...v4.76.2) (2026-12-01)
+
+### Bug Fixes
+
+* **vantage:** keep the view on a moved doc link ([eadec57](https://github.com/orchard-suite/vantage/commit/eadec5791c169b313c840495a2832d09cd180203))
+
 ## [4.76.1](https://github.com/orchard-suite/vantage/compare/v4.76.0...v4.76.1) (2026-12-01)
 
 ### Bug Fixes
