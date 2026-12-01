@@ -1,6 +1,5 @@
 /** Every detector the hub runs, in the order it runs them. A new detector is one file here and its fixture tests. */
 import type { Detector } from '../detector.ts';
-import { ownerLoad } from './owner-load.ts';
 import { ticketHold } from './ticket-hold.ts';
 import { runTrouble } from './run-trouble.ts';
 import { spendRise } from './spend-rise.ts';
@@ -12,4 +11,13 @@ import { standardDeparture } from './standard-departure.ts';
 import { stewardUnresolved } from './steward-unresolved.ts';
 import { staleReference } from './stale-reference.ts';
 
-export const DETECTORS: readonly Detector[] = [ownerLoad, ticketHold, runTrouble, spendRise, cameBack, waitRise, milestoneLate, quietItem, standardDeparture, stewardUnresolved, staleReference];
+export const DETECTORS: readonly Detector[] = [ticketHold, runTrouble, spendRise, cameBack, waitRise, milestoneLate, quietItem, standardDeparture, stewardUnresolved, staleReference];
+
+/**
+ * Detectors the hub no longer runs, each with why. A run ends every open
+ * insight one raised, dismissed with that reason, so a retired detector
+ * leaves nothing in anyone's inbox.
+ */
+export const RETIRED: Readonly<Record<string, string>> = {
+  'owner-load': "A person's load is a fact shown to them on My work, to stewards in analytics, and to their manager in the catalog, never an insight (VAN-3088).",
+};

@@ -9,7 +9,7 @@ import { HttpError } from '../http.ts';
 import { findItem } from '../tracking/access.ts';
 import { link, put } from '../tracking/write.ts';
 import { grantStanding } from '../tracking/standing-write.ts';
-import { BLUEPRINTS, PREFIX } from './kinds.ts';
+import { BLUEPRINTS, PREFIX, personBlueprint } from './kinds.ts';
 import { pushCatalog } from './push.ts';
 import { decideApproval } from './approvals.ts';
 import { writeEdition } from '../standards/repo.ts';
@@ -39,7 +39,7 @@ function catalog() {
   return { fetch, calls, reject: (on: boolean) => (reject = on) };
 }
 
-const PUSH = { url: 'https://catalog.example.com/', token: 'catalog-token', approvals: { blueprint: 'it_approval', person: 'person:{email}', delegate: 'vantage' } };
+const PUSH = { url: 'https://catalog.example.com/', token: 'catalog-token', approvals: { blueprint: 'it_approval', person: 'person:{email}', delegate: 'vantage' }, people: { blueprint: 'person' } };
 
 async function seeded(push: Record<string, unknown> | null = PUSH) {
   const net = catalog();
@@ -71,7 +71,7 @@ describe('the catalog push', () => {
     expect(await pushCatalog(t.ctx, ada.principal.orgId)).toMatchObject({ status: 'pushed' });
     expect(net.calls.every((c) => c.headers['authorization'] === 'Bearer src-123')).toBe(true);
     const offered = sent('/v1/ingest/blueprints')[0]!['blueprints'] as { id: string; group: string }[];
-    expect(offered.map((b) => b.id)).toEqual(BLUEPRINTS.map((b) => b.id));
+    expect(offered.map((b) => b.id)).toEqual([...BLUEPRINTS.map((b) => b.id), `${PREFIX}person`]);
     expect(offered.every((b) => b.id.startsWith(PREFIX) && b.group === 'Vantage')).toBe(true);
     expect(sent('/v1/ingest/runs')[0]).toEqual({ mode: 'snapshot', scope: `vantage/${org}`, write: 'upsert' });
     expect(net.calls.at(-1)!.url).toBe('https://catalog.example.com/v1/ingest/runs/run-1/commit');
@@ -87,6 +87,11 @@ describe('the catalog push', () => {
     expect(one('item', `${org}/PLAN-1`)).toMatchObject({ title: 'PLAN-1 Cache the prices', fields: { state: 'planned', scope: 'payments', owner: 'ada@example.com', labels: ['horizon=now'] }, relations: { kind: `${PREFIX}kind:${org}/kind/PLAN`, boxes: [`${PREFIX}document:${org}/${ws.slug}/checkout`] } });
     expect(typeof one('item', `${org}/PLAN-1`)!.fields['since_at']).toBe('string');
     expect(one('delegation', `${org}/delegation/1`)).toMatchObject({ fields: { scope: 'payments', agent: 'vantage', granted_by: 'ada@example.com', policy: ['file'], state: 'in force' } });
+    // Each person's load goes on a person of its own, related to the estate's people by email (VAN-3088).
+    expect(one('person', `${org}/ada@example.com`)).toMatchObject({ fields: { email: 'ada@example.com', open: 1, mirrored: 0, per_week: 0, over: false }, relations: {} });
+    expect(one('person', `${org}/ada@example.com`)!.fields['weeks_of_work']).toBeUndefined();
+    const person = (sent('/v1/ingest/blueprints')[0]!['blueprints'] as { id: string; relations: Record<string, { target: string }> }[]).find((b) => b.id === `${PREFIX}person`)!;
+    expect(person.relations['person']!.target).toBe('person');
     // A kind's own document is the kind, not a document.
     expect(all.some((e) => e.blueprint === `${PREFIX}document` && e.title === 'Shop plan')).toBe(false);
   });
@@ -100,7 +105,7 @@ describe('the catalog push', () => {
     const team = entities().find((e) => e.key === `${org}/standard/team:payments@1`)!;
     expect(team.relations).toEqual({ builds_on: [`${PREFIX}standard:${org}/standard/organization:acme@1`] });
     // Every link reads, at its first colon, as the kind its relation targets.
-    const targets = new Map(BLUEPRINTS.map((b) => [b.id, b.relations]));
+    const targets = new Map([...BLUEPRINTS, personBlueprint('person')].map((b) => [b.id, b.relations]));
     for (const e of entities())
       for (const [name, v] of Object.entries(e.relations))
         for (const x of v === null ? [] : Array.isArray(v) ? v : [v]) expect(String(x).slice(0, String(x).indexOf(':'))).toBe(targets.get(e.blueprint)![name]!.target);

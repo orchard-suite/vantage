@@ -1,4 +1,4 @@
-/** The hub's catalog settings, checked when the hub starts: where it pushes its inventory and approvals (CATALOG_PUSH, VAN-3021), and where it reads and decides a person's approvals from other systems (CATALOG_ASK, VAN-5013). */
+/** The hub's catalog settings, checked when the hub starts: where it pushes its inventory, approvals, and each person's load (CATALOG_PUSH, VAN-3021, VAN-3088), and where it reads and decides a person's approvals from other systems (CATALOG_ASK, VAN-5013). */
 import { z } from 'zod';
 
 export const CatalogPushSchema = z
@@ -10,6 +10,12 @@ export const CatalogPushSchema = z
         blueprint: z.string().regex(/^[a-z][a-z0-9_]*$/).describe("The estate's approvals kind, such as it_approval"),
         person: z.string().includes('{email}').default('{email}').describe("How the catalog keys a person, over their email: '{email}', or 'person:{email}'"),
         delegate: z.string().min(1).optional().describe("The catalog's delegate for calling Vantage as the person who decides (its AUTH_DELEGATES); with one, the push declares the approve and decline actions"),
+      })
+      .strict()
+      .optional(),
+    people: z
+      .object({
+        blueprint: z.string().regex(/^[a-z][a-z0-9_]*$/).describe("The estate's kind for people, such as person: each vantage_person relates to it, linked by the estate's relation rule on email (VAN-3088)"),
       })
       .strict()
       .optional(),

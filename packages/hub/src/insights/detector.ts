@@ -60,20 +60,6 @@ export interface StaleRef {
   readonly where: string;
 }
 
-/** An owner's open work against their measured throughput. */
-export interface OwnerLoad {
-  /** `user:<id>` or `team:<id>`. */
-  readonly owner: string;
-  readonly name: string;
-  /** The scope most of their open work serves. */
-  readonly scope: string | null;
-  readonly open: number;
-  /** Items they finished per week, on average over the window. */
-  readonly perWeek: number;
-  /** A few of the open items, by key. */
-  readonly items: readonly string[];
-}
-
 /** An open item that waits on an outside ticket not read closed. */
 export interface TicketWait {
   readonly item: string;
@@ -168,7 +154,6 @@ export interface ScopeWaits {
 /** What the detectors read, gathered once per run for one organization. */
 export interface Facts {
   readonly today: string;
-  readonly owners: readonly OwnerLoad[];
   readonly ticketWaits: readonly TicketWait[];
   readonly runs: readonly RunTrouble[];
   readonly spend: readonly ScopeSpend[];

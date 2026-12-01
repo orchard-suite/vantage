@@ -18,6 +18,7 @@ import { changesOf, recordsWaitingOn, type WaitingRecord } from '../decisions/ru
 import { conflictAsk, conflictsWaitingOn, type WaitingConflict } from '../conflicts/waiting.ts';
 import { isInsight } from '../insights/insight.ts';
 import { isStaleCard } from '../insights/settle.ts';
+import { loadOf, loadsOf, loadText, type Load } from '../people/load.ts';
 
 export interface MineList {
   readonly rows: readonly Row[];
@@ -37,6 +38,8 @@ export interface Mine {
   readonly watched: MineList;
   /** Items the person owns, holds, or watches that are overdue, then those due soon. */
   readonly due: MineList;
+  /** Their load (VAN-3088): open items, mirrored ones among them, and the pace they finish at. A fact to read, never an item. */
+  readonly load: Load;
   /** What waits on them in the estate's approvals inbox from other systems (VAN-5013), when the hub reads one. */
   readonly elsewhere?: Elsewhere;
 }
@@ -119,8 +122,9 @@ export async function mine(ctx: AppContext, p: Principal, limit = MINE_PAGE): Pr
   const overdue = theirs.length ? await find(ctx, p, { keys: theirs, due: 'overdue', limit }) : { rows: [], total: 0 };
   const soon = theirs.length ? await find(ctx, p, { keys: theirs, due: 'soon', limit }) : { rows: [], total: 0 };
   const due = { rows: [...overdue.rows, ...soon.rows].slice(0, limit), total: overdue.total + soon.total };
+  const load = (await loadsOf(ctx.dbRead, p.orgId, new Date(), { users: [p.userId] }))[0] ?? loadOf({ userId: p.userId, name: 'you', email: null, open: 0, mirrored: 0, finished: 0 }, 1);
   const elsewhere = await asked;
-  return { owned, running, stopped, waiting, watched, due, ...(elsewhere ? { elsewhere } : {}) };
+  return { owned, running, stopped, waiting, watched, due, load, ...(elsewhere ? { elsewhere } : {}) };
 }
 
 const rowLine = (r: Row, why?: readonly string[]): string => `  ${r.key}  ${r.state}  ${r.title}  in ${r.workspace}${r.owner ? `  owner ${r.owner}` : ''}${r.run ? `  working: ${r.run}` : ''}${r.resume ? `  ${r.resume}` : ''}${why?.length ? `  waits for you to ${why.join(' or ')}` : ''}${r.due?.overdue ? `  OVERDUE ${r.due.date}` : r.due?.soon ? `  due soon ${r.due.date}` : ''}`;
@@ -145,6 +149,7 @@ export function mineText(m: Mine, root = ''): string {
   ];
   return [
     'Your work across every workspace. Act with vantage_item; read one with vantage_read <key>.',
+    `Your load: ${loadText(m.load)}${m.load.over ? '; more than you can finish soon at your pace' : ''}. A fact to read, not an item (VAN-3088).`,
     '',
     ...section('Waits on you: reviews, questions, and moves a role of yours makes', m.waiting, 'GET /api/v1/items?list=mine', m.waiting.why),
     `Records that wait on you to accept or decline them (${rec.total}); only your person rules, at the link or POST /api/v1/decisions/<ref>/rule:`,

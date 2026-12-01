@@ -5,12 +5,12 @@
  * too long) or a run the events missed.
  */
 import type { AppContext } from '../context.ts';
-import { DETECTORS } from './detectors/index.ts';
+import { DETECTORS, RETIRED } from './detectors/index.ts';
 import type { Detector } from './detector.ts';
 import { gatherFacts } from './facts.ts';
 import { raiseFindings } from './raise.ts';
 import { refreshFacts } from '../analytics/count.ts';
-import { endGone } from './insight.ts';
+import { endGone, endRetired } from './insight.ts';
 
 export type RunBy = 'event' | 'net';
 
@@ -29,6 +29,11 @@ export async function runDetectors(ctx: AppContext, orgId: string, by: RunBy, de
       const ended = await endGone(ctx, orgId, d.id, new Set(found.map((f) => f.subject)));
       if (ended.length) ctx.log.info('insights.ended', { orgId, detector: d.id, ended });
     }
+  }
+  // A full run also ends what a retired detector left open.
+  if (detectors === DETECTORS) {
+    const retired = await endRetired(ctx, orgId, RETIRED);
+    if (retired.length) ctx.log.info('insights.retired', { orgId, ended: retired });
   }
   if (by === 'net' && raised.length) ctx.log.warn('insights.net.found', { orgId, raised, note: 'raised by the nightly net, not after an event' });
   ctx.log.info('insights.run', { orgId, by, findings, raised: raised.length });

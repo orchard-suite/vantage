@@ -1,7 +1,8 @@
 /**
  * Pushes one organization's inventory to the estate's catalog (VAN-3021,
  * ORC-0051 point 10): offer the kinds, open a snapshot run under the
- * organization's own scope, send every entity in batches, and commit, so a
+ * organization's own scope, send every entity (each person's load among
+ * them, VAN-3088) in batches, and commit, so a
  * thing Vantage no longer holds leaves the catalog. A push that would send
  * what the last one sent sends nothing. The hub stays the source: the
  * catalog never writes back, and a refused push changes nothing here.
@@ -11,9 +12,10 @@ import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import type { Config } from '../config.ts';
 import { secretResolver } from '../secrets.ts';
-import { approvalsBlueprint, BLUEPRINTS } from './kinds.ts';
+import { approvalsBlueprint, BLUEPRINTS, personBlueprint } from './kinds.ts';
 import { inventoryOf, type Entity } from './inventory.ts';
 import { approvalsOf } from './approvals.ts';
+import { peopleOf } from './people.ts';
 import { CatalogPushSchema, type CatalogPush } from './setting.ts';
 
 /** The most entities one batch carries, as the catalog's ingest takes them. */
@@ -65,7 +67,7 @@ export async function pushCatalog(ctx: AppContext, orgId: string): Promise<Pushe
     return { status: 'off', entities: 0, approvals: 0 };
   }
   const hub = ctx.config.PUBLIC_URL.replace(/\/$/, '');
-  const inventory = await inventoryOf(ctx.dbRead, orgId, hub);
+  const inventory = [...(await inventoryOf(ctx.dbRead, orgId, hub)), ...(await peopleOf(ctx.dbRead, orgId))];
   const approvals = setting.approvals ? await approvalsOf(ctx.dbRead, orgId, hub, setting.approvals) : [];
   const all = [...inventory, ...approvals];
   const hash = hashOf(all);
@@ -82,7 +84,7 @@ export async function pushCatalog(ctx: AppContext, orgId: string): Promise<Pushe
     if (!res.ok) throw new Error(`catalog ${method} ${path}: ${res.status} ${text.slice(0, 300)}`);
     return text ? (JSON.parse(text) as Record<string, unknown>) : {};
   };
-  await call('PUT', '/v1/ingest/blueprints', { blueprints: BLUEPRINTS });
+  await call('PUT', '/v1/ingest/blueprints', { blueprints: [...BLUEPRINTS, personBlueprint(setting.people?.blueprint)] });
   if (setting.approvals) {
     // The approvals kind is the estate's: an offer adds only the values Vantage writes, and a refusal leaves the inventory to go on.
     await call('PUT', '/v1/ingest/blueprints', { blueprints: [approvalsBlueprint(setting.approvals.blueprint)] }).catch((err: unknown) => log.warn('catalog.push.approvals-kind', { blueprint: setting.approvals!.blueprint, error: (err as Error).message }));
