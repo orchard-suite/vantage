@@ -22,6 +22,9 @@ check:
 # to judge.
 EVAL_INPUTS = skills evals .claude-plugin .mcp.json
 EVAL_PASSED ?= $(HOME)/.cache/vantage/evals-passed
+# Evals load every tool up front: with tool search on, Claude Code adds a
+# schema hint to an error from a tool not yet loaded, and the eval harness
+# reads the changed result as tampering and throws the run out.
 evals:
 	@base=$$(git merge-base HEAD origin/main); \
 	if git diff --quiet $$base -- $(EVAL_INPUTS); then \
@@ -31,7 +34,7 @@ evals:
 		if [ -f "$(EVAL_PASSED)/$$inputs" ] && git diff --quiet HEAD -- $(EVAL_INPUTS); then \
 			echo "evals: these skills and evals passed on this machine already ($$inputs)"; \
 		else \
-			claude plugin eval . --runs 3 --concurrency 8 --judge-model sonnet --threshold 0.8 --ablation none --trust-plugin --no-publish \
+			ENABLE_TOOL_SEARCH=false claude plugin eval . --runs 3 --concurrency 8 --judge-model sonnet --threshold 0.8 --ablation none --trust-plugin --no-publish \
 				&& mkdir -p "$(EVAL_PASSED)" && touch "$(EVAL_PASSED)/$$inputs"; \
 		fi; \
 	fi
