@@ -42,7 +42,7 @@ async function seeded(once: 'cut' | 'archive') {
 }
 
 describe('a closed project is copied once by its mirror (VAN-3078)', () => {
-  test('the first full read lands, then the hub cuts it over and archives it, with every item and its provenance kept', async () => {
+  test('the run that read every ticket and sent every file lands, then the hub cuts it over and archives it, with every item and its provenance kept', async () => {
     const s = await seeded('archive');
     await s.push({ tickets: [ticket('OLD-1'), ticket('OLD-2', { links: [{ type: 'relates', key: 'OLD-1' }] })] });
     await s.push({ tickets: [ticket('OLD-3')] });

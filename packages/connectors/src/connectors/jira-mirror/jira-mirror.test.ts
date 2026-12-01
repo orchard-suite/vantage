@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
 import { drain, fixtureFetch, testContext, TEST_NOW } from '../../testing.ts';
 import { keptStore } from '../../kept.ts';
 import { splitBatch, type Batch } from '../../batch.ts';
@@ -8,16 +9,20 @@ import { jiraMirrorConnector, JiraMirrorConfigSchema, OVERLAP_MINUTES } from './
 const dir = `${import.meta.dir}/../../trackers/fixtures`;
 const config = JiraMirrorConfigSchema.parse({ url: 'https://example.atlassian.net', project: 'BCN', email: 'ada@example.com', token: 'https://vault.example.com/secrets/jira' });
 
-function site() {
+const [BCN1] = (JSON.parse(readFileSync(`${dir}/jira-search.json`, 'utf8')) as { issues: unknown[] }).issues;
+
+/** The site; `changed: false` answers a search with nothing, `file` is the status the attachment's download answers, `issue` the status BCN-1 answers by key. */
+function site(o: { changed?: boolean; file?: number; issue?: number } = {}) {
   return fixtureFetch(dir, [
-    { match: /\/search\/jql$/, file: 'jira-search.json' },
+    o.changed === false ? { match: /\/search\/jql$/, json: { issues: [], isLast: true } } : { match: /\/search\/jql$/, file: 'jira-search.json' },
     { match: /\/comment\?startAt=1/, json: { comments: [] } },
-    { match: /\/attachment\/content\/20$/, json: 'png!' },
+    { match: /\/attachment\/content\/20$/, json: 'png!', status: o.file ?? 200 },
+    { match: /\/issue\/BCN-1\?fields=/, json: o.issue === 404 ? { errorMessages: ['Issue does not exist'] } : BCN1, status: o.issue ?? 200 },
   ]);
 }
 
-function run(kept = keptStore(), files: Uint8Array[] = []) {
-  const f = site();
+function run(kept = keptStore(), files: Uint8Array[] = [], o: Parameters<typeof site>[0] = {}) {
+  const f = site(o);
   const ctx = { ...testContext(config, f.fetch, { 'https://vault.example.com/secrets/jira': 't' }), kept, files: { put: async (body: ReadableStream<Uint8Array>) => (files.push(new Uint8Array(await new Response(body).arrayBuffer())), 'b'.repeat(64)) } };
   return { f, kept, files, batches: drain(jiraMirrorConnector.discover(ctx)) };
 }
@@ -36,11 +41,46 @@ describe('jira mirror connector (VAN-3076)', () => {
 
   test('a later run reads only what Jira changed since the last, with overlap, and never sends a file twice', async () => {
     const before = new Date(Date.parse(new Date(TEST_NOW).toISOString()) - 60 * 60_000).toISOString();
-    const r = run(keptStore({ 'jira-mirror:since': before, 'jira-mirror:files': { '20': 'c'.repeat(64) } }));
+    const r = run(keptStore({ 'jira-mirror:since': before, 'jira-mirror:files': { '20': 'c'.repeat(64) }, 'jira-mirror:owed': {} }));
     const [batch] = await r.batches;
     expect(JSON.parse(r.f.calls[0]!.body!).jql).toBe(`project = "BCN" AND updated >= -${60 + OVERLAP_MINUTES}m ORDER BY key ASC`);
     expect(r.files).toEqual([]);
     expect(batch!.tickets![0]!.attachments[0]!.sha256).toBe('c'.repeat(64));
+  });
+
+  test('a file that fails is owed: the copy does not say complete, and the next run sends it first though its ticket did not change', async () => {
+    const r1 = run(keptStore(), [], { file: 500 });
+    const [b1] = await r1.batches;
+    expect(b1!.complete).toBeUndefined();
+    expect(b1!.tickets![0]!.attachments[0]!.sha256).toBeUndefined();
+    expect(r1.kept.get('jira-mirror:owed')).toEqual({ 'BCN-1': ['20'] });
+    const r2 = run(keptStore(r1.kept.entries()), [], { changed: false });
+    const [b2] = await r2.batches;
+    expect(r2.f.calls[0]!.url).toContain('/issue/BCN-1?fields=');
+    expect(JSON.parse(r2.f.calls.find((c) => c.url.endsWith('/search/jql'))!.body!).jql).toContain('AND updated >=');
+    expect(r2.files.map((b) => new TextDecoder().decode(b))).toEqual(['"png!"']);
+    expect(b2!.tickets!.map((t) => [t.key, t.attachments[0]?.sha256])).toEqual([['BCN-1', 'b'.repeat(64)]]);
+    expect(r2.kept.get('jira-mirror:owed')).toEqual({});
+    expect(b2!.complete).toBe(true);
+  });
+
+  test('an owed file whose ticket Jira no longer answers is let go, and the copy completes', async () => {
+    const before = new Date(Date.parse(TEST_NOW) - 60 * 60_000).toISOString();
+    const r = run(keptStore({ 'jira-mirror:since': before, 'jira-mirror:files': {}, 'jira-mirror:owed': { 'BCN-1': ['20'] } }), [], { changed: false, issue: 404 });
+    const [batch] = await r.batches;
+    expect(batch!.tickets).toEqual([]);
+    expect(r.kept.get('jira-mirror:owed')).toEqual({});
+    expect(batch!.complete).toBe(true);
+  });
+
+  test('state kept before files were owed reads every ticket once more, so a file it lost is found and sent', async () => {
+    const before = new Date(Date.parse(TEST_NOW) - 60 * 60_000).toISOString();
+    const r = run(keptStore({ 'jira-mirror:since': before, 'jira-mirror:files': {} }));
+    const [batch] = await r.batches;
+    expect(JSON.parse(r.f.calls[0]!.body!).jql).toBe('project = "BCN" ORDER BY key ASC');
+    expect(r.files.length).toBe(1);
+    expect(r.kept.get('jira-mirror:owed')).toEqual({});
+    expect(batch!.complete).toBe(true);
   });
 
   test('a batch of many tickets goes as partial slices, each under the push size', () => {

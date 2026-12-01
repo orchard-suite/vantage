@@ -186,7 +186,7 @@ export const BatchSchema = z
     changes: z.array(ChangesSchema).optional().describe('Recent history of repositories, for sources that read code; the hub keeps the latest per repository'),
     deployments: z.array(DeploymentSchema).max(2000).optional().describe('Deployments a catalog recorded, for a source that reads one (VAN-3059); the hub keeps them per source'),
     tickets: z.array(TicketSchema).max(TICKETS_MAX).optional().describe("A tracker mirror's tickets (VAN-3076): every one on its first read, then those the tracker changed; the hub writes each into the mirror's workspace"),
-    complete: z.boolean().optional().describe("A tracker mirror read every ticket of its project in this run (VAN-3078); said on the run's last push, so a copy finishes once every push before it is written"),
+    complete: z.boolean().optional().describe("A tracker mirror has read every ticket of its project, in this run or the ones before, and owes no file (VAN-3078); said on the run's last push, so a copy finishes once every push before it is written"),
   })
   .strict();
 

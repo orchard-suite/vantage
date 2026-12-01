@@ -207,6 +207,20 @@ async function issueByKey(ctx: Ctx, h: Record<string, string>, key: string): Pro
   }
 }
 
+/** These tickets of the project read one by one, whatever changed; `gone` holds each key Jira no longer answers in this project (deleted, or moved away). */
+export async function readJiraTicketsByKey(ctx: Ctx, keys: readonly string[]): Promise<{ readonly tickets: readonly Ticket[]; readonly gone: readonly string[] }> {
+  if (!keys.length) return { tickets: [], gone: [] };
+  const h = await jiraHeaders(ctx, ctx.config);
+  const tickets: Ticket[] = [];
+  const gone: string[] = [];
+  for (const key of keys) {
+    const issue = await issueByKey(ctx, h, key);
+    if (issue?.key === key) tickets.push(await ticketOf(ctx, h, issue));
+    else gone.push(key);
+  }
+  return { tickets, gone };
+}
+
 /** Walks the project's keys from 1 until `gap` keys in a row past the last one found answer nothing. */
 export async function walkJiraKeys(ctx: Ctx, h: Record<string, string>, opts: { readonly gap?: number } = {}): Promise<KeyWalk> {
   const gap = opts.gap ?? KEY_GAP;

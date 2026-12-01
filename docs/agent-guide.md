@@ -3691,8 +3691,10 @@ to that link.
   read-only by its owner or an admin: `"action": "readOnly", "on": true`.
 - **A copy is a mirror run once.** When a tracker is being retired, a
   project that will never change again is copied once (VAN-3078): turn the
-  mirror on with `"once": "archive"` (or `"cut"`). After its connector's
-  first full read is written, the hub cuts it over and archives it. An
+  mirror on with `"once": "archive"` (or `"cut"`). Once its connector
+  has read every ticket and sent every file, and all of it is written, the
+  hub cuts it over and archives it. A file a run could not send is owed:
+  the next run sends it first, so the copy waits for it. An
   archived Jira project answers no search, so the reader then reads it
   issue by issue by key; it never restores or changes the project. Files
   up to 2 GB come across, Jira's own ceiling.

@@ -5,12 +5,15 @@
  * overlap so a change made while a run read is never missed. Each
  * attachment's bytes go to the hub's file drop once, and the ticket names
  * them by hash; the hub writes the tickets into the mirror's workspace.
- * The connector reports no entities.
+ * A file that could not be sent is owed: the connector keeps it by ticket
+ * and reads that ticket again first on every later run, changed or not,
+ * until the file is sent or Jira says it is gone. The connector reports
+ * no entities.
  */
 import { z } from 'zod';
 import type { Batch } from '../../batch.ts';
-import type { Connector, ConnectorContext } from '../../connector.ts';
-import { jiraReader, JiraSourceSchema, readJiraTickets, type JiraSource } from '../../trackers/jira.ts';
+import { HttpError, type Connector, type ConnectorContext } from '../../connector.ts';
+import { jiraReader, JiraSourceSchema, readJiraTickets, readJiraTicketsByKey, type JiraSource } from '../../trackers/jira.ts';
 import type { Ticket } from '../../trackers/ticket.ts';
 
 export const JiraMirrorConfigSchema = JiraSourceSchema;
@@ -21,26 +24,38 @@ export const OVERLAP_MINUTES = 5;
 
 const SINCE = 'jira-mirror:since';
 const FILES = 'jira-mirror:files';
+const OWED = 'jira-mirror:owed';
 
 const Files = z.record(z.string(), z.string().regex(/^[0-9a-f]{64}$/));
+/** The attachment ids not yet sent, by their ticket's key. */
+const Owed = z.record(z.string(), z.array(z.string()).min(1));
+type Owed = z.output<typeof Owed>;
 
-/** The tickets with each attachment's bytes sent to the hub, by the hashes kept from earlier runs or sent now. */
-async function withFiles(ctx: ConnectorContext<JiraMirrorConfig>, tickets: readonly Ticket[]): Promise<Ticket[]> {
+/** The tickets with each attachment's bytes sent to the hub, by the hashes kept from earlier runs or sent now, and the files still owed. */
+async function withFiles(ctx: ConnectorContext<JiraMirrorConfig>, tickets: readonly Ticket[]): Promise<{ tickets: Ticket[]; owed: Owed }> {
   const kept = Files.safeParse(ctx.kept?.get(FILES));
   const sent: Record<string, string> = kept.success ? { ...kept.data } : {};
+  const owed: Owed = {};
+  const owe = (key: string, id: string): void => void (owed[key] ??= []).push(id);
   const out: Ticket[] = [];
   let failed = 0;
   for (const t of tickets) {
     const attachments: Ticket['attachments'] = [];
     for (const a of t.attachments) {
       let sha = sent[a.id];
-      if (!sha && ctx.files) {
+      if (!sha && !ctx.files) owe(t.key, a.id);
+      else if (!sha && ctx.files) {
         try {
           sha = await ctx.files.put(await jiraReader.download(ctx, a), a.contentType ?? 'application/octet-stream');
           sent[a.id] = sha;
         } catch (err) {
-          failed++;
-          ctx.log.warn('jira mirror file not sent', { ticket: t.key, attachment: a.id, error: (err as Error).message });
+          if (err instanceof HttpError && err.status === 404) {
+            ctx.log.warn('jira mirror file gone', { ticket: t.key, attachment: a.id });
+          } else {
+            failed++;
+            owe(t.key, a.id);
+            ctx.log.warn('jira mirror file not sent', { ticket: t.key, attachment: a.id, error: (err as Error).message });
+          }
         }
       }
       attachments.push(sha ? { ...a, sha256: sha } : a);
@@ -50,7 +65,7 @@ async function withFiles(ctx: ConnectorContext<JiraMirrorConfig>, tickets: reado
   ctx.kept?.set(FILES, sent);
   if (!ctx.files) ctx.log.warn('jira mirror has no file drop; files wait for a run in a runner', { tickets: tickets.length });
   if (failed) ctx.log.warn('jira mirror files failed', { failed });
-  return out;
+  return { tickets: out, owed };
 }
 
 export const jiraMirrorConnector: Connector<JiraMirrorConfig> = {
@@ -59,12 +74,21 @@ export const jiraMirrorConnector: Connector<JiraMirrorConfig> = {
   async *discover(ctx) {
     const began = ctx.now();
     const last = ctx.kept?.get(SINCE);
-    const since = typeof last === 'string' && !Number.isNaN(Date.parse(last)) ? (began.getTime() - Date.parse(last)) / 60_000 + OVERLAP_MINUTES : undefined;
-    const tickets = await withFiles(ctx, await readJiraTickets(ctx, since !== undefined ? { sinceMinutes: since } : {}));
+    const before = Owed.safeParse(ctx.kept?.get(OWED));
+    // State kept before files were owed may have lost one for good: without an owed list, read every ticket once more to find it.
+    const since = before.success && typeof last === 'string' && !Number.isNaN(Date.parse(last)) ? (began.getTime() - Date.parse(last)) / 60_000 + OVERLAP_MINUTES : undefined;
+    // The tickets that owe a file come first, read by key whether or not Jira changed them; a full read holds them already.
+    const again = since === undefined ? { tickets: [], gone: [] } : await readJiraTicketsByKey(ctx, Object.keys(before.success ? before.data : {}));
+    if (again.gone.length) ctx.log.warn('jira mirror owed files gone with their tickets', { tickets: again.gone });
+    const changed = await readJiraTickets(ctx, since !== undefined ? { sinceMinutes: since } : {});
+    const first = new Set(again.tickets.map((t) => t.key));
+    const { tickets, owed } = await withFiles(ctx, [...again.tickets, ...changed.filter((t) => !first.has(t.key))]);
     ctx.kept?.set(SINCE, began.toISOString());
-    ctx.log.info('jira mirror read', { project: ctx.config.project, tickets: tickets.length, full: since === undefined });
-    // A first read is every ticket the project has; a copy finishes once the hub has written them all (VAN-3078).
-    const batch: Batch = { source: 'jira-mirror', observed: began.toISOString(), partial: true, entities: [], relations: [], tickets, ...(since === undefined ? { complete: true } : {}) };
+    ctx.kept?.set(OWED, owed);
+    const owes = Object.values(owed).reduce((n, ids) => n + ids.length, 0);
+    ctx.log.info('jira mirror read', { project: ctx.config.project, tickets: tickets.length, full: since === undefined, retried: again.tickets.length, owed: owes });
+    // Every ticket is read by now, in this run or the ones before; once no file is owed either, a copy finishes when the hub has written them all (VAN-3078).
+    const batch: Batch = { source: 'jira-mirror', observed: began.toISOString(), partial: true, entities: [], relations: [], tickets, ...(owes === 0 ? { complete: true } : {}) };
     yield batch;
   },
 };

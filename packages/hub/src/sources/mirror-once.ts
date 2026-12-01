@@ -1,9 +1,11 @@
 /**
- * A copy is a mirror run once (VAN-3078). Its connector reads every ticket
- * and says so on the run's last push (`complete`). Pushes become ingest
- * jobs that may run out of order or retry, so the copy finishes only once
- * every push the connector sent before that one is written: then the hub
- * cuts the mirror over and, when asked, archives the workspace (VAN-3077).
+ * A copy is a mirror run once (VAN-3078). Its connector says on a run's
+ * last push (`complete`) once it has read every ticket and owes no file,
+ * so a run that could not send a file holds the copy until a later one
+ * sends it. Pushes become ingest jobs that may run out of order or retry,
+ * so the copy finishes only once every push the connector sent before that
+ * one is written: then the hub cuts the mirror over and, when asked,
+ * archives the workspace (VAN-3077).
  * A push that failed for good leaves the mirror live, so the next run
  * reads again and finishes it.
  */

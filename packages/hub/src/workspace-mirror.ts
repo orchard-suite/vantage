@@ -39,7 +39,7 @@ export interface MirrorInput {
   readonly mapping: string;
   /** The native workspace it sits under. */
   readonly sister?: string | undefined;
-  /** A copy rather than a mirror (VAN-3078): after its first full read the hub cuts it over, and with archive archives it. */
+  /** A copy rather than a mirror (VAN-3078): once its connector has read every ticket and sent every file, the hub cuts it over, and with archive archives it. */
   readonly once?: 'cut' | 'archive' | undefined;
 }
 
@@ -130,7 +130,7 @@ export async function workspaceAct(ctx: AppContext, p: Principal, slug: string, 
       if (!a.connector || !a.kind || !a.mapping) throw badRequest('mirror needs connector, kind, and mapping');
       const m = await startMirror(ctx, p, slug, { connector: a.connector, kind: a.kind, mapping: a.mapping, ...(a.sister ? { sister: a.sister } : {}), ...(a.once ? { once: a.once } : {}) });
       return m.once
-        ? `${slug} copies Jira project ${m.project} (${m.site}) once: after its connector's first full read the hub cuts it over${m.once === 'archive' ? ' and archives it' : ''}`
+        ? `${slug} copies Jira project ${m.project} (${m.site}) once: when its connector has read every ticket and sent every file the hub cuts it over${m.once === 'archive' ? ' and archives it' : ''}`
         : `${slug} is a live mirror of Jira project ${m.project} (${m.site}); only its connector writes it until you cut it over`;
     }
     case 'cutover': {

@@ -46,7 +46,7 @@ export interface MirrorRow {
   readonly cut_by: string | null;
   readonly cut_at: Date | null;
   readonly unmapped: Unmapped;
-  /** A copy (VAN-3078): what follows its first full read, cut over or cut over and archived; null for a mirror that stays live. */
+  /** A copy (VAN-3078): what follows once every ticket is read and every file sent: cut over or cut over and archived; null for a mirror that stays live. */
   readonly once: 'cut' | 'archive' | null;
 }
 
