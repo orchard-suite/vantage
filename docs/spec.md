@@ -559,7 +559,7 @@ export interface IndexTarget {
 - **Access.** Each item's access list comes from its workspace: a
   personal workspace grants its owner, a team workspace the group of its
   members. The target maps each grant to the index's own identities.
-- **The feed.** Every save, delete, archive, restore, and mirror switch
+- **The feed.** Every save (a journal day's too), delete, archive, restore, and mirror switch
   queues a row in the index feed in the same transaction, by trigger; a
   store with no trigger queues with `queueIndex`. The worker's `index`
   job takes the rows in order, builds what the index should hold of each

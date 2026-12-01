@@ -92,6 +92,21 @@ describe('the index feed (VAN-3084)', () => {
     expect(s.index.items.size).toBe(3);
   });
 
+  test('a journal day becomes one item in the documents collection, and a save of it reaches the index', async () => {
+    const s = await seeded();
+    const mine = (await s.t.ctx.db.query<{ slug: string; name: string }>("select slug, name from workspaces where kind = 'personal' and owner_user_id = $1", [s.ada.principal.userId]))[0]!;
+    const api = `/api/v1/workspaces/${mine.slug}/journal/2026-11-30`;
+    const one = await s.t.json(api, { method: 'PUT', headers: s.ada.headers, body: JSON.stringify({ text: '# Monday\n\nPicked the processor.\n' }) });
+    expect(one.status).toBe(200);
+    await s.push();
+    const [day] = s.byKind('journal');
+    expect(day).toMatchObject({ collection: 'documents', content: '# Monday\n\nPicked the processor.\n', acl: [{ kind: 'person', userId: s.ada.principal.userId }] });
+    expect(day!.properties).toMatchObject({ title: `${mine.name} journal, 2026-11-30`, url: `http://hub.test/w/${mine.slug}?tab=journal&day=2026-11-30`, workspace: mine.slug, owner: 'ada@example.com', source: 'vantage' });
+    expect((await s.t.json(api, { method: 'PUT', headers: s.ada.headers, body: JSON.stringify({ text: '# Monday\n\nPicked it again.\n', revision: one.body['revision'] }) })).status).toBe(200);
+    await s.push();
+    expect(s.byKind('journal').map((d) => d.content)).toEqual(['# Monday\n\nPicked it again.\n']);
+  });
+
   test('a push the index refuses stays queued with a later try, and goes on its next', async () => {
     const s = await seeded();
     s.index.fail(1);
