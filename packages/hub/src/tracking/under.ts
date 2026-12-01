@@ -98,15 +98,3 @@ export async function noticeRefusal(ctx: AppContext, r: PolicyRefusal): Promise<
     ctx.log.error('delegation.refusal.notice.failed', { error: err as Error });
   }
 }
-
-/**
- * Refuses an act that stays with people to an agent working under a
- * standing delegation over the workspace's scope (VAN-2010): nothing in a
- * policy lets it accept a decision there. Outside every delegation an
- * agent records what its person decided, as before (VAN-2009).
- */
-export async function peopleOnlyUnder(db: Db, p: Principal, workspaceId: string, what: string): Promise<void> {
-  if (!p.agent) return;
-  const cover = await covering(db, p.agent.id, { orgId: p.orgId, kindId: '', scope: null, workspaceId });
-  if (cover.length) throw new HttpError(403, `${what} stays with people: under ${DELEGATIONS}/${cover[0]!.number} an agent never approves, accepts a proposal, grants an exception, or accepts a decision; write it as proposed for a person to accept`);
-}

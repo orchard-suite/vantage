@@ -11,6 +11,7 @@ import type { Principal } from '../auth/principal.ts';
 import { audit } from '../audit.ts';
 import { badRequest } from '../http.ts';
 import { numberProblem } from './numbering.ts';
+import { mustRule } from './authority.ts';
 import { insertDecision, listPlaced, lockRegistry, placedById, refOf, resolveRef, takenNumbers, updateDecisionRow } from './repo.ts';
 import { recordUrl, requireRegistry } from './read.ts';
 import { fieldsOf, remember, whoOf } from './write.ts';
@@ -76,6 +77,10 @@ export async function importDecisions(ctx: AppContext, p: Principal, prefix: str
 
   // An imported record's file names who wrote it; its scope's authority owns it (VAN-3073).
   const owner = await scopeOwner(ctx.db, p.orgId, await workspaceScope(ctx.db, registry.workspace_id));
+  // A record that comes in ruled was ruled by someone who may rule here (VAN-2016).
+  if (keep.some((r) => r.status !== 'proposed')) {
+    await mustRule(ctx.db, p, { id: '', deciders: [], workspace_id: registry.workspace_id, owner, promotion: null, status: 'proposed', position: null }, `the ruled records imported into ${registry.prefix}`, 'accept', 'write');
+  }
   await ctx.db.transaction(async (tx) => {
     await lockRegistry(tx, registry.id);
     const ids = new Map<number, string>(present.map((x) => [x.number, x.id]));

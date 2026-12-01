@@ -30,6 +30,8 @@ import { itemOutline, kindOutline, placeAddress } from './items.ts';
 import { kindsFor } from '../tracking/read.ts';
 import { scopeLines, scopesOutline } from '../scopes/outline.ts';
 import { standardOutline, standardsOutline } from '../standards/outline.ts';
+import { policiesDoc, policiesOutline } from '../decisions/policy-text.ts';
+import { governanceThing } from '../governance/text.ts';
 import { conflictsOutline, conflictThing } from '../standards/conflicts.ts';
 import { exceptionsOutline } from '../standards/exception-text.ts';
 import { readException } from '../standards/exception-write.ts';
@@ -93,7 +95,7 @@ async function root(ctx: AppContext, p: Principal): Promise<string> {
   lines.push('', 'kinds of tracked items (outline one for its items):');
   for (const k of kinds) lines.push(`  ${k.prefix}  ${k.name}  (workspace ${workspaces.find((w) => w.id === k.workspace_id)?.slug ?? 'shared'})`);
   if (!kinds.length) lines.push('  none; a kind is a document with a kind block (guide#kinds-and-items)');
-  lines.push('', 'scopes  the owners in the organization, and the workspace each one owns', "standard  the estate's standard settings, and each scope's built standard", 'conflicts  two lines that reach one scope and cannot both hold, and their rulings', "exceptions  departures from a line its steward granted, with their reasons, safeguards, and ends", 'delegations  standing delegations: what an agent may do alone in a scope or a kind, and what it did', 'status/<scope>  a scope\'s status update: numbered editions of facts the hub filled from proof, and the words around them', 'program/<scope>  how a program is doing and what waits, in one bounded card; at a department or the organization, the programs under it worst first', 'guide  the language and the rules, by topic', 'schema  the JSON Schema of a document, by part');
+  lines.push('', 'scopes  the owners in the organization, and the workspace each one owns', "standard  the estate's standard settings, and each scope's built standard", 'policies  who rules records in each layer of the tree, and the deputies in force', 'governance  who reaches what, every ruling policy, and findings (admins)', 'conflicts  two lines that reach one scope and cannot both hold, and their rulings', "exceptions  departures from a line its steward granted, with their reasons, safeguards, and ends", 'delegations  standing delegations: what an agent may do alone in a scope or a kind, and what it did', 'status/<scope>  a scope\'s status update: numbered editions of facts the hub filled from proof, and the words around them', 'program/<scope>  how a program is doing and what waits, in one bounded card; at a department or the organization, the programs under it worst first', 'guide  the language and the rules, by topic', 'schema  the JSON Schema of a document, by part');
   return fit(lines, 'vantage_outline one workspace or registry');
 }
 
@@ -232,6 +234,10 @@ export async function outline(ctx: AppContext, p: Principal, given: Address): Pr
       return fit(await scopeOutline(ctx, p, a.id), `vantage_read scopes/${a.id}#<field>`);
     case 'standards':
       return fit(await standardsOutline(ctx, p), 'vantage_outline standard/<scope>');
+    case 'policies':
+      return fit(policiesOutline(await policiesDoc(ctx.dbRead, p.orgId)), 'vantage_read policies#<layer>');
+    case 'governance':
+      return fit((await governanceThing(ctx, p)).text.split('\n').filter((l) => l.startsWith('#') || l.startsWith('- high') || l.startsWith('- medium') || /^\d+ finding/.test(l)), 'vantage_read governance#<section>');
     case 'standard':
       return fit(await standardOutline(ctx, p, a.scope), 'vantage_read standard/<scope>#<area>');
     case 'conflicts':

@@ -37,6 +37,7 @@ import { queryRoutes } from './queries.ts';
 import { runRoutes } from './runs.ts';
 import { analyticsRoutes } from './analytics.ts';
 import { delegationRoutes } from './delegations.ts';
+import { policyRoutes } from './policies.ts';
 import { eventRoutes } from './events.ts';
 import { approvalRoutes } from './approvals.ts';
 
@@ -85,6 +86,7 @@ export function apiRoutes(ctx: AppContext): Api {
   app.route('/', analyticsRoutes(ctx, reg));
   app.route('/', itemRoutes(ctx, reg));
   app.route('/', delegationRoutes(ctx, reg));
+  app.route('/', policyRoutes(ctx, reg));
   app.route('/', eventRoutes(ctx, reg));
   app.route('/', approvalRoutes(ctx, reg));
   const doc = reg.document(ctx.config.PUBLIC_URL, API_VERSION);

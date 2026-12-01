@@ -179,10 +179,8 @@ a safeguard. Only the line's steward grants it.
   (people, or `scope:<id>` stewards, who may grant beside the steward).
   A locked line takes one only from the steward of `locked_by`; with none
   named, it takes no exception.
-- Who rules on a proposed record is `rulings` at `standard`, per kind of
-  the record's own scope (`rulings.<kind>`, `rulings.estate` for a record
-  with no scope, or `rulings.default`): `separate` (false; true keeps the
-  person who rules apart from whoever wrote the proposal). An admin's.
+- Who rules on a proposed record is its ruling policy at `policies`
+  (Ruling policies, under Decision records in a hub), not a setting here.
 - In force means granted and not past its end. Then a record that departs
   from the line in that scope may be accepted, the edition carries it
   under `## Exceptions`, and each line says how many bend it. At the start

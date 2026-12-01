@@ -27,6 +27,7 @@ import { listComments, mentionTokens, onRecord } from '../comments.ts';
 import { COMMENT_SCRIPT } from './record-page.ts';
 import { STATUSES, type Registry } from '../decisions/types.ts';
 import { mayRule, ruleableIds, waits } from '../decisions/rule.ts';
+import { workspaceAuthority } from '../governance/workspace-authority.ts';
 import { isAgent } from '../auth/principal.ts';
 import { decisionBody, RULE_SCRIPT, keysOf, recordMarkdown, type DecisionsTabModel } from './decisions-page.ts';
 import { linksFor } from '../text/links.ts';
@@ -171,6 +172,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const workCount = kinds.length ? (await findItems(ctx, p, { kinds: kinds.map((k) => k.prefix), limit: 1 })).total : undefined;
     // A kind's definition is setup, listed under Settings, never as a roadmap among the documents (VAN-3068).
     const setup = kinds.length ? await kindSetup(ctx, p, workspace.slug, kinds) : undefined;
+    const authority = tab === 'settings' && workspace.kind === 'team' ? await workspaceAuthority(ctx.dbRead, p, workspace) : undefined;
     const overview = tab === 'overview' ? await spaceOverview(ctx, p, kinds, registries, decisionCount ?? 0) : undefined;
     const [scope, program] = await Promise.all([workspaceScope(ctx, p.orgId, workspace.scope), workspaceScope(ctx, p.orgId, workspace.program)]);
     const source = await mirrorView(ctx, workspace);
@@ -202,6 +204,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
       ...(overview ? { overview } : {}),
       ...(workCount !== undefined ? { workCount } : {}),
       ...(setup ? { setup } : {}),
+      ...(authority ? { authority } : {}),
       ...(work ? { work } : {}),
       ...(runs ? { runs } : {}),
       ...(analytics ? { analytics } : {}),
@@ -357,6 +360,10 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
       connections: await listGrants(ctx.db, p.userId),
       actors: await listAgents(ctx.db, p.userId),
       delegations: await delegationRows(ctx.db, p.orgId, p.userId),
+      deputies: await ctx.dbRead.query<{ deputy: string; until: string }>(
+        "select coalesce(lower(u.email), u.subject) as deputy, to_char(d.until, 'YYYY-MM-DD') as until from deputies d join users u on u.id = d.deputy_id where d.user_id = $1 and d.until >= current_date order by 1",
+        [p.userId],
+      ),
       heard: await heardKinds(ctx, p.userId),
     }));
   });

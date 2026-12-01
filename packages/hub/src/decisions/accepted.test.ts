@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
 import { mine } from '../tracking/mine.ts';
-import { setStandardSetting, standardSetting } from '../standards/setting.ts';
+import { setLayerPolicy } from './policy.ts';
 import { readThing } from '../text/things.ts';
 import { outline } from '../text/outline.ts';
 import { grant, seeded } from './test-kit.ts';
@@ -54,7 +54,11 @@ describe('who accepted a record', () => {
     await updateDecision(s.t.ctx, s.me.principal, proposed.ref, { context: 'Refined.' });
     expect((await s.read(proposed.ref)).accepted).toEqual(accepted);
 
-    await updateDecision(s.t.ctx, s.me.principal, proposed.ref, { status: 'proposed' });
+    // Taking it out of Accepted is a ruling (VAN-2016): an author who does not rule it may not, its decision maker may.
+    const cy = await s.t.bearer('cy');
+    await grant(s.t, s.ws.id, cy.principal.userId, 'author');
+    await expect(updateDecision(s.t.ctx, cy.principal, proposed.ref, { status: 'proposed' })).rejects.toThrow(/is ruled by bob@example.com/);
+    await updateDecision(s.t.ctx, s.bob.principal, proposed.ref, { status: 'proposed' });
     expect((await s.read(proposed.ref)).accepted).toBeNull();
   });
 
@@ -99,18 +103,18 @@ describe('who accepted a record', () => {
 describe('a rule that keeps who rules apart from who wrote it', () => {
   test('a writer of the proposal is not among the people it waits on, and is refused', async () => {
     const s = await hub();
-    await setStandardSetting(s.t.ctx.db, s.me.principal.orgId, { ...(await standardSetting(s.t.ctx.db, s.me.principal.orgId)), rulings: { estate: { separate: true } } });
+    await setLayerPolicy(s.t.ctx.db, s.me.principal.orgId, 'estate', { separate: true }, s.me.principal.userId);
     const written = await s.create({ status: 'proposed', deciders: ['Avery Example', 'Bob Example'] });
     const refs = async (p: Principal) => (await mine(s.t.ctx, p)).waiting.records.rows.map((r) => r.ref);
     expect(await refs(s.me.principal)).toEqual([]);
     expect(await refs(s.bob.principal)).toEqual([written.ref]);
     const refused = await s.rule(written.ref, { accept: true }, s.me.headers);
     expect(refused.status).toBe(403);
-    expect(String(refused.body['message'] ?? refused.body['error'])).toContain('standard#rulings.estate.separate');
+    expect(String(refused.body['message'] ?? refused.body['error'])).toContain('keeps whoever wrote the proposal out of its ruling (separate)');
     expect((await s.rule(written.ref, { accept: true })).status).toBe(200);
 
     // With the rule off, the writer rules as before.
-    await setStandardSetting(s.t.ctx.db, s.me.principal.orgId, { ...(await standardSetting(s.t.ctx.db, s.me.principal.orgId)), rulings: {} });
+    await setLayerPolicy(s.t.ctx.db, s.me.principal.orgId, 'estate', {}, s.me.principal.userId);
     const again = await s.create({ status: 'proposed', deciders: ['Avery Example'] });
     expect((await s.rule(again.ref, { accept: true }, s.me.headers)).status).toBe(200);
   });

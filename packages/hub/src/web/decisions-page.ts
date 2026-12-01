@@ -126,10 +126,10 @@ export function citedByHtml(b: Backlinks): string {
 export type RulingAs = boolean | 'admin';
 
 function rulingForm(d: Decision, as: RulingAs): string {
-  if (as === 'admin') return `<div class="work-actions dec-rule" aria-label="Rule for the owner"><span>${escapeHtml(`It waits on ${d.promotion?.owner ?? d.owner ?? 'its decision makers'}. As an admin you may ${d.promotion ? `accept or decline its move to ${d.promotion.to}` : 'accept or decline it'} for them; its history will say an admin did.`)}</span>${rulingControls(d.ref, true)}</div>`;
+  if (as === 'admin') return `<div class="work-actions dec-rule" aria-label="Rule for the owner"><span>${escapeHtml(`It waits on ${d.promotion?.owner ?? (d.waitsOn?.rulers.length ? d.waitsOn.rulers.join(', ') : (d.owner ?? 'its decision makers'))}. As an admin you may ${d.promotion ? `accept or decline its move to ${d.promotion.to}` : 'accept or decline it'} for them; its history will say an admin did.`)}</span>${rulingControls(d.ref, true)}</div>`;
   if (d.status === 'accepted' && d.promotion) return `<div class="work-actions dec-rule" aria-label="Rule on this move"><span>This record asks to move to ${escapeHtml(d.promotion.to)} under your authority. Accept moves it, and it binds from your scope; decline leaves it where it stands.</span>${rulingControls(d.ref)}</div>`;
   const changes = [...d.amends.map((a) => `amends ${a.ref}`), ...(d.supersedes ? [`supersedes ${d.supersedes.ref}`] : [])].join(', ');
-  return `<div class="work-actions dec-rule" aria-label="Rule on this record"><span>This proposal waits for you${changes ? ` (it ${escapeHtml(changes)})` : ''}.</span>${rulingControls(d.ref)}</div>`;
+  return `<div class="work-actions dec-rule" aria-label="Rule on this record"><span>This proposal waits for you${changes ? ` (it ${escapeHtml(changes)})` : ''}.${d.waitsOn && d.waitsOn.needs > 1 ? escapeHtml(` It needs ${d.waitsOn.needs} rulers to accept this revision; ${d.waitsOn.approvals.length} ${d.waitsOn.approvals.length === 1 ? 'has' : 'have'}.`) : ''}</span>${rulingControls(d.ref)}</div>`;
 }
 
 /** Accept, and decline with a note: the one act of VAN-3069, wherever a record that waits on the reader shows. */
@@ -182,7 +182,7 @@ export function decisionBody(d: Decision, ws: AccessibleWorkspace, wsName: strin
               ? rulingForm(d, ruling)
               : d.promotion
                 ? `<div class="banner"><span>${escapeHtml(`Moving to ${d.promotion.to}: it waits for its new owner, ${d.promotion.owner}, to accept the move. It stands where it is until then.`)}</span></div>`
-                : `<div class="banner"><span>${escapeHtml(d.owner ? `Proposed: it waits for its owner, ${d.owner}, to accept or decline it.` : 'Proposed: it waits for its decision makers to accept or decline it.')}</span></div>`
+                : `<div class="banner"><span>${escapeHtml(waitingWords(d))}</span></div>`
             : '';
   const cell = (label: string, value: string): string => `<div><span class="caps">${label}</span><b>${value}</b></div>`;
   const meta = [
@@ -192,6 +192,8 @@ export function decisionBody(d: Decision, ws: AccessibleWorkspace, wsName: strin
     cell('Authors', escapeHtml(d.authors.join(', ') || 'Not recorded')),
     ...(d.deciders.length ? [cell('Decision makers', escapeHtml(d.deciders.join(', ')))] : []),
     ...(d.accepted ? [cell('Accepted by', escapeHtml(acceptedText(d.accepted)))] : []),
+    ...(d.waitsOn ? [cell('Waits on', escapeHtml(d.waitsOn.rulers.join(', ') || 'nobody'))] : []),
+    ...(d.waitsOn && d.waitsOn.needs > 1 ? [cell('Approvals', escapeHtml(`${d.waitsOn.approvals.length} of ${d.waitsOn.needs}${d.waitsOn.approvals.length ? `: ${d.waitsOn.approvals.map((a) => (a.for ? `${a.by} for ${a.for}` : a.by)).join(', ')}` : ''}`))] : []),
     ...(d.supersedes ? [cell('Supersedes', stubLink(ws.slug, d.supersedes))] : []),
     ...(d.position ? [cell('Position', escapeHtml(positionText(d.position)))] : []),
     cell('Cite as', `<code>${escapeHtml(d.ref)}</code> · <code>${escapeHtml(d.machineRef)}</code>`),
@@ -204,4 +206,13 @@ export function decisionBody(d: Decision, ws: AccessibleWorkspace, wsName: strin
     : '';
   const body = `<article class="dec-body"><h2>Context</h2>${bodyHtml(`${d.id}-c`, d.context, links)}<h2>Decision</h2>${bodyHtml(`${d.id}-d`, d.decision, links)}<h2>Consequences</h2>${bodyHtml(`${d.id}-q`, d.consequences, links)}<h2>Alternatives considered</h2>${alts}${related}${governs}${citedByHtml(cited)}${around ? aroundHtml(around) : ''}</article>`;
   return `<div class="dec-page">${head}${banner}<div class="dec-meta">${meta.join('')}</div>${body}</div>`;
+}
+
+/** What a proposal waits for, in words: its rulers, how many must accept, and how many have (VAN-2016). */
+export function waitingWords(d: Pick<Decision, 'waitsOn' | 'owner'>): string {
+  const w = d.waitsOn;
+  if (!w) return d.owner ? `Proposed: it waits for its owner, ${d.owner}, to accept or decline it.` : 'Proposed: it waits for its decision makers to accept or decline it.';
+  const who = w.rulers.length ? w.rulers.join(', ') : 'nobody: its ruling policy names no one who can rule, and an admin must fix it';
+  const many = w.needs > 1 ? ` It needs ${w.needs} of them to accept this revision; ${w.approvals.length} ${w.approvals.length === 1 ? 'has' : 'have'}.` : '';
+  return `Proposed: it waits for ${w.needs === 1 && w.rulers.length > 1 ? 'one of ' : ''}${who} to accept or decline it.${many}${w.escalated ? ' It waited past its policy\'s time, so the layer above may rule on it too.' : ''}`;
 }

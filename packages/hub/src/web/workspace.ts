@@ -26,6 +26,8 @@ import { BULK_SCRIPT, SAVE_QUERY_SCRIPT } from './work-bulk.ts';
 import { LIBRARY_SCRIPT, libraryItems, libraryTools, plural, spaceName, when, type Layout, type LibraryOptions, type Sort } from './library.ts';
 import { FORMS } from '../documents/form.ts';
 import { settingsTab, type KindSetup } from './settings-tab.ts';
+import { authoritySection, POLICY_SCRIPT } from './authority.ts';
+import type { AuthorityView } from '../governance/workspace-authority.ts';
 import { hrefOn, runsHtml, type RunsView } from './runs-page.ts';
 import { analyticsHref, analyticsHtml, type AnalyticsView } from './analytics-page.ts';
 import { overviewHtml, type SpaceOverview } from './space-overview.ts';
@@ -71,6 +73,8 @@ export interface WorkspaceModel {
   readonly analytics?: AnalyticsView;
   /** The kinds of work the workspace defines, for its Settings tab (VAN-3068). */
   readonly setup?: readonly KindSetup[];
+  /** Who rules its records and who reads it, for its Settings tab (VAN-2017); team workspaces only. */
+  readonly authority?: AuthorityView;
   /** The scope the workspace belongs to, with its profile; absent when it belongs to the whole estate. */
   readonly scope?: WorkspaceScope;
   /** The program the workspace serves, with its profile; absent when it serves none. */
@@ -308,11 +312,11 @@ export function workspaceHtml(m: WorkspaceModel): string {
   const scopes = scopesHtml(m);
   const body = m.tab === 'overview' && m.overview
     ? `${overviewHtml(ws, m.overview, landing, newestCards(m, mine, now))}${scopes ? `<section class="sp-about" aria-label="About">${scopes}</section>` : ''}`
-    : `${m.tab === 'decisions' || m.tab === 'work' ? visit + lock : partHead}${m.tab === 'decisions' && m.decisions ? decisionsTab(ws, m.decisions) : m.tab === 'work' && m.work ? workTab(ws, m.work) : m.tab === 'runs' && m.runs ? runsHtml(m.runs, hrefOn(tabUrl(ws, 'runs')), { here: { label: ws.name, base: tabUrl(ws, 'runs') } }) : m.tab === 'analytics' && m.analytics ? analyticsHtml(m.analytics, analyticsHref({ zoom: ws.slug, base: tabUrl(ws, 'analytics') })) : m.tab === 'connectors' ? connectors(m, now) : m.tab === 'publications' ? publications(m, now) : m.tab === 'members' && ws.granted === 'author' ? members(m) : m.tab === 'activity' ? activity(m, now) : m.tab === 'settings' ? settingsTab(ws, m.setup ?? [], source ? sourceSettings(ws, source, m.user) : '') : documentsTab(m, mine, now)}`;
+    : `${m.tab === 'decisions' || m.tab === 'work' ? visit + lock : partHead}${m.tab === 'decisions' && m.decisions ? decisionsTab(ws, m.decisions) : m.tab === 'work' && m.work ? workTab(ws, m.work) : m.tab === 'runs' && m.runs ? runsHtml(m.runs, hrefOn(tabUrl(ws, 'runs')), { here: { label: ws.name, base: tabUrl(ws, 'runs') } }) : m.tab === 'analytics' && m.analytics ? analyticsHtml(m.analytics, analyticsHref({ zoom: ws.slug, base: tabUrl(ws, 'analytics') })) : m.tab === 'connectors' ? connectors(m, now) : m.tab === 'publications' ? publications(m, now) : m.tab === 'members' && ws.granted === 'author' ? members(m) : m.tab === 'activity' ? activity(m, now) : m.tab === 'settings' ? settingsTab(ws, m.setup ?? [], source ? sourceSettings(ws, source, m.user) : '', m.authority ? authoritySection(m.authority) : '') : documentsTab(m, mine, now)}`;
   const toast = '<div class="toast toast-float" id="toast" role="status" hidden><span></span></div>';
   const { spaces, shared, starred } = frameWorkspaces(m.workspaces, m.documents, m.user.id);
   return appPage(
     { title: name, nonce: m.nonce, ...(m.csrf ? { csrf: m.csrf } : {}), user: m.user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: m.visiting ? { kind: 'admin' } : { kind: 'workspace', slug: ws.slug }, agents: m.agents, crumbs, spaceNav, body: `${body}${toast}` },
-    RUN_SCRIPT + LIBRARY_SCRIPT + (m.tab === 'settings' ? MIRROR_SCRIPT : '') + (m.tab === 'work' ? ROADMAP_LOADER + BULK_SCRIPT + SAVE_QUERY_SCRIPT : '') + (m.decisions?.ruleable?.size ? RULE_SCRIPT : ''),
+    RUN_SCRIPT + LIBRARY_SCRIPT + (m.tab === 'settings' ? MIRROR_SCRIPT + POLICY_SCRIPT : '') + (m.tab === 'work' ? ROADMAP_LOADER + BULK_SCRIPT + SAVE_QUERY_SCRIPT : '') + (m.decisions?.ruleable?.size ? RULE_SCRIPT : ''),
   );
 }

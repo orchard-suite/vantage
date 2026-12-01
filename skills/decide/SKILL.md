@@ -230,13 +230,16 @@ commit.
 - A real record is never deleted and its number is never reused, not
   even after a move. To retire a decision that was made, set its status
   to `deprecated`; to replace it, supersede it.
-- A proposed record waits on its owner, or on its decision makers when
-  it has none, in their own work (`vantage_outline @me`, Waits on you).
-  Only they accept it or decline it, on its page; an agent never does. Tell your person it waits, with
-  its link. A proposed successor supersedes the old record only once it
-  is accepted. Where the estate keeps who rules apart from who wrote it,
-  the person you write for cannot accept it either; it waits on someone
-  else.
+- Who rules a record is its registry's ruling policy, which the hub
+  holds (`vantage_outline policies`; a record's `waits_on:` names its
+  rulers). Where your person rules it and decided it with you, write it
+  `accepted`: that records their decision. Where they do not rule it, or
+  the policy needs more than one ruler, write it `proposed` and tell your
+  person who it waits on, with its link. Only where the policy says
+  `agents: true` do you take the rule act yourself: accept, decline,
+  supersede, or deprecate as your person decides, and settle a clash by
+  superseding. The hub refuses anything else and says who rules. A
+  proposed successor supersedes the old record only once it is accepted.
 - Discuss a record on the record: `vantage_comment` with `record:` (and
   `reply_to:` to answer a comment), through `vantage_tool`. Read what
   people said with `vantage_comments` and `record:` before you change it.
