@@ -1,14 +1,21 @@
 /**
- * Who may find an indexed item (VAN-3084): exactly who may open it in
- * Vantage, from its workspace. A personal workspace grants its owner; a
- * team workspace grants the group of its members. The target maps each
- * grant to the index's own identities.
+ * Who may find an indexed item (VAN-3084): never anyone Vantage would not
+ * show it to. A personal workspace grants only its owner, by their object
+ * id in the identity provider. A team workspace whose audience is one
+ * identity-provider group (its only group, holding its owner and every
+ * person granted besides) grants that group. Any
+ * other team workspace grants its members group, which the index keeps
+ * equal to the people its grants reach (`syncAccess`). People without an
+ * object id, and disabled people, are in no list; a workspace whose list
+ * would name nobody yields nothing to the index.
  */
-import type { AccessEntry } from '@vantage/publish';
+import type { AccessEntry, IndexTarget, MembersChange } from '@vantage/publish';
+import type { Db } from '../db/db.ts';
 
 /** The workspace fields an access list and an indexed item read. */
 export interface IndexWorkspace {
   readonly id: string;
+  readonly org_id: string;
   readonly slug: string;
   readonly kind: 'personal' | 'team';
   readonly owner_user_id: string | null;
@@ -16,8 +23,116 @@ export interface IndexWorkspace {
   readonly owner_email: string;
 }
 
-/** The access list of everything in a workspace. A personal workspace whose owner is gone lists its members group, which holds no one. */
-export function accessOf(ws: Pick<IndexWorkspace, 'id' | 'kind' | 'owner_user_id'>): readonly AccessEntry[] {
-  if (ws.kind === 'personal' && ws.owner_user_id) return [{ kind: 'person', userId: ws.owner_user_id }];
-  return [{ kind: 'members', workspaceId: ws.id }];
+export interface Access {
+  /** Who may find the workspace's things; empty yields nothing to the index. */
+  readonly acl: readonly AccessEntry[];
+  /** The object ids its members group holds, when the list names that group. */
+  readonly members: readonly string[] | null;
+}
+
+type Ws = Pick<IndexWorkspace, 'id' | 'org_id' | 'kind' | 'owner_user_id'>;
+
+/** The access list of everything in a workspace, worked out from its owner and grants now. */
+export async function accessOf(db: Db, ws: Ws): Promise<Access> {
+  if (ws.kind === 'personal') {
+    const owner = ws.owner_user_id ? (await db.query<{ object_id: string }>('select object_id from users where id = $1 and disabled_at is null and object_id is not null', [ws.owner_user_id]))[0] : undefined;
+    return { acl: owner ? [{ kind: 'person', objectId: owner.object_id }] : [], members: null };
+  }
+  // The audience is one identity-provider group when one such team is its only group, and every person granted besides, its owner too, is in it.
+  const grants = await db.query<{ subject_kind: 'user' | 'team' | 'org'; external_group: string | null; in_team: boolean }>(
+    `with team as (select t.id, t.external_group from grants g join teams t on t.id = g.subject_id where g.workspace_id = $1 and g.subject_kind = 'team')
+     select g.subject_kind, (select external_group from team limit 1) as external_group,
+            (g.subject_kind <> 'user' or exists (select 1 from team_members m where m.team_id = (select id from team limit 1) and m.user_id = g.subject_id)) as in_team
+       from grants g where g.workspace_id = $1
+     union all
+     select 'user', null, exists (select 1 from team_members m where m.team_id = (select id from team limit 1) and m.user_id = $2) where $2::text is not null`,
+    [ws.id, ws.owner_user_id],
+  );
+  const teams = grants.filter((g) => g.subject_kind === 'team');
+  const group = teams.length === 1 && !grants.some((g) => g.subject_kind === 'org') && grants.every((g) => g.in_team) ? teams[0]!.external_group : null;
+  if (group) return { acl: [{ kind: 'group', groupId: group }], members: null };
+  const members = await db.query<{ object_id: string }>(
+    `select distinct u.object_id from users u
+      where u.org_id = $1 and u.disabled_at is null and u.object_id is not null and (
+        u.id = $3
+        or exists (select 1 from grants g where g.workspace_id = $2 and (
+          (g.subject_kind = 'user' and g.subject_id = u.id)
+          or (g.subject_kind = 'org' and g.subject_id = u.org_id)
+          or (g.subject_kind = 'team' and g.subject_id in (select m.team_id from team_members m where m.user_id = u.id)))))
+      order by u.object_id`,
+    [ws.org_id, ws.id, ws.owner_user_id],
+  );
+  return { acl: [{ kind: 'members', workspaceId: ws.id }], members: members.map((m) => m.object_id) };
+}
+
+/** Each workspace's access, worked out once for one pass. */
+export type AccessCache = (ws: Ws) => Promise<Access>;
+
+export function accessCache(db: Db): AccessCache {
+  const seen = new Map<string, Promise<Access>>();
+  return (ws) => {
+    const at = seen.get(ws.id) ?? accessOf(db, ws);
+    seen.set(ws.id, at);
+    return at;
+  };
+}
+
+export interface AccessSynced {
+  /** Workspaces whose access list changed, each with the list to keep once everything in them is pushed again (`keepAccess`). */
+  readonly changed: ReadonlyMap<string, string>;
+  /** Workspaces whose members group the index did not take, each with why. */
+  readonly failed: ReadonlyMap<string, string>;
+}
+
+/**
+ * Brings each workspace's members group in the index in step with its
+ * members, from the hub's own record of whom the group holds, and says
+ * which workspaces' access lists changed since the index last took them.
+ * A workspace out of service keeps nobody in its group. With `full`, every
+ * member is sent again, so a group the index lost is mended.
+ */
+export async function syncAccess(db: Db, orgId: string, target: IndexTarget, tctx: Parameters<IndexTarget['syncMembers']>[0], workspaceIds: readonly string[], cache: AccessCache, full = false): Promise<AccessSynced> {
+  const changed = new Map<string, string>();
+  const failed = new Map<string, string>();
+  const plans: { change: MembersChange; want: readonly string[] }[] = [];
+  for (const id of new Set(workspaceIds)) {
+    const ws = (await db.query<Ws>('select id, org_id, kind, owner_user_id from workspaces where id = $1 and disabled_at is null', [id]))[0];
+    const access = ws ? await cache(ws) : { acl: [], members: null };
+    const acl = JSON.stringify(access.acl);
+    const held = (await db.query<{ acl: string }>('select acl from index_access where workspace_id = $1', [id]))[0];
+    if (held?.acl !== acl) changed.set(id, acl);
+    const want = access.members ?? [];
+    const had = new Set((await db.query<{ object_id: string }>('select object_id from index_members where workspace_id = $1', [id])).map((r) => r.object_id));
+    const add = want.filter((o) => full || !had.has(o));
+    const remove = [...had].filter((o) => !want.includes(o));
+    plans.push({ change: { workspaceId: id, add, remove }, want });
+  }
+  const send = plans.filter((p) => p.change.add.length || p.change.remove.length);
+  let done = new Set(plans.filter((p) => !send.includes(p)).map((p) => p.change.workspaceId));
+  if (send.length) {
+    try {
+      const r = await target.syncMembers(tctx, send.map((p) => p.change));
+      done = new Set([...done, ...r.done]);
+      for (const f of r.failed) failed.set(f.id, f.reason);
+    } catch (err) {
+      for (const p of send) failed.set(p.change.workspaceId, (err as Error).message);
+    }
+  }
+  for (const p of plans) {
+    const id = p.change.workspaceId;
+    if (!done.has(id)) {
+      if (!failed.has(id)) failed.set(id, 'the index did not take its members');
+      continue;
+    }
+    await db.transaction(async (tx) => {
+      await tx.query('delete from index_members where workspace_id = $1', [id]);
+      if (p.want.length) await tx.query('insert into index_members (org_id, workspace_id, object_id) select $1, $2, unnest($3::text[])', [orgId, id, p.want]);
+    });
+  }
+  return { changed, failed };
+}
+
+/** Records the access list the index now holds for a workspace's things. */
+export async function keepAccess(db: Db, orgId: string, workspaceId: string, acl: string): Promise<void> {
+  await db.query('insert into index_access (org_id, workspace_id, acl) values ($1, $2, $3) on conflict (workspace_id) do update set acl = excluded.acl, updated_at = now()', [orgId, workspaceId, acl]);
 }

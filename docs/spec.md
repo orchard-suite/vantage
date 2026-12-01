@@ -541,6 +541,8 @@ export interface IndexTarget {
   readonly configSchema: ZodType;
   register(ctx: TargetContext, schemas: IndexSchema[]): Promise<void>; // resolves once the index is ready
   apply(ctx: TargetContext, changes: IndexChange[]): Promise<IndexResult>; // puts and removals, in order
+  syncMembers(ctx: TargetContext, changes: MembersChange[]): Promise<IndexResult>; // people into and out of members groups
+  held(ctx: TargetContext, collection: IndexCollection, ids: string[]): Promise<Set<string>>; // which ids the index holds
 }
 ```
 
@@ -556,9 +558,21 @@ export interface IndexTarget {
 - **Two collections**, whose schemas are data every target registers:
   `documents` (pages, records, journal days) and `work` (tracked items).
   A schema change is registered again before the next push.
-- **Access.** Each item's access list comes from its workspace: a
-  personal workspace grants its owner, a team workspace the group of its
-  members. The target maps each grant to the index's own identities.
+- **Access.** Each item's access list comes from its workspace, in the
+  identity provider's terms, and never grants anyone Vantage would not
+  show it to. A personal workspace grants its owner by their object id,
+  kept from each sign-in that carries one (`OIDC_OBJECT_ID_CLAIM`). A team
+  workspace whose audience is one identity-provider group (its only
+  group, holding its owner and everyone else granted) grants that group.
+  Any other team workspace grants its members group: a group the index
+  keeps, holding the object id of each person its grants reach (owner,
+  people, teams' members, everyone for an org grant). People without an
+  object id and disabled people are in no list, and a workspace whose
+  list names nobody yields nothing. An org admin's or reader's reach is
+  not indexed. Every change to a grant, a team's members, or a person's
+  object id or standing queues an access row; the worker brings the
+  members group in step from its own record of whom it holds, and when
+  the list itself changed, pushes everything in the workspace again.
 - **The feed.** Every save (a journal day's too), delete, archive, restore, and mirror switch
   queues a row in the index feed in the same transaction, by trigger; a
   store with no trigger queues with `queueIndex`. The worker's `index`
@@ -567,6 +581,15 @@ export interface IndexTarget {
   a ledger of what the index holds. A push the index refuses keeps its
   rows with a later try, 15 seconds doubling to an hour; nothing is
   dropped.
+- **Microsoft Graph connectors** (`targets/graph-connector.ts`,
+  `graph-connector`): one custom synced connection per collection, the
+  app signing in with client credentials (a secret, or a workload
+  identity token file). Before the first push it makes each connection,
+  sends its schema with the semantic labels, and waits until the
+  connection is ready; a schema not ready within the wait is tried again
+  on the next push. Each connection has at most 25 calls in flight, and a
+  429 or 503 waits as told and tries again. A members group is an
+  external group in each connection, named `ws<workspace id>`.
 
 ## The hub (package hub)
 

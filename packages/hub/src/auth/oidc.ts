@@ -68,9 +68,11 @@ export function oidcProviderFrom(client: oidc.Configuration, config: Config, log
       if (!claims) throw new Error('issuer returned no id token');
       const groups = claims[config.OIDC_GROUPS_CLAIM];
       const person = claims[config.OIDC_PERSON_CLAIM];
+      const objectId = claimText(claims, config.OIDC_OBJECT_ID_CLAIM);
       const signIn: SignIn = {
         subject: claims.sub,
         ...(typeof person === 'string' && person ? { person } : {}),
+        ...(objectId ? { objectId } : {}),
         email: accountAddress((k) => claimText(claims, k)),
         addresses: ADDRESS_CLAIMS.flatMap((k) => claimText(claims, k) ?? []),
         name: typeof claims['name'] === 'string' ? claims['name'] : undefined,

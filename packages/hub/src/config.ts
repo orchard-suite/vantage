@@ -63,6 +63,8 @@ export const ConfigSchema = z
     OIDC_API_AUDIENCE: z.string().min(1).optional(),
     /** The claim that names a person the same in every token the issuer signs, for any app: "oid" on Entra, whose sub differs per app (VAN-2006). */
     OIDC_PERSON_CLAIM: z.string().min(1).default('sub'),
+    /** The claim that carries the person's object id in the identity provider ("oid" on Entra), which a search index's access list names them by (VAN-3084). */
+    OIDC_OBJECT_ID_CLAIM: z.string().min(1).default('oid'),
     /** Groups (comma separated) a person must be in to sign in, from the OIDC groups claim or the front door's groups header; empty lets everyone the issuer signs in. */
     SIGN_IN_GROUPS: list,
     /** Who may make team workspaces: everyone, or only admins and the people an admin lets. */
