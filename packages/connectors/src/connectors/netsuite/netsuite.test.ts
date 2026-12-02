@@ -21,7 +21,7 @@ function suiteqlFetch(over: { nonWorking?: number } = {}): { fetch: FetchLike; c
     const body = typeof init?.body === 'string' ? init.body : '';
     calls.push({ url, method: init?.method ?? 'GET', headers: Object.fromEntries(Object.entries((init?.headers ?? {}) as Record<string, string>).map(([k, v]) => [k.toLowerCase(), v])), body });
     const json = (file: string, status = 200): Response => new Response(fixture(file), { status, headers: { 'content-type': 'application/json' } });
-    if (url.endsWith('/oauth2/v1/token')) return json('token.json');
+    if (url.endsWith('/oauth2/v1/token')) return json('oauth-answer.json');
     const q = body ? (JSON.parse(body) as { q: string }).q : '';
     const offset = new URL(url).searchParams.get('offset');
     if (/FROM timebill t WHERE/.test(q) && q.includes("timetype = 'A'") && !q.includes('laborcost')) return json(`hours-${offset}.json`);
