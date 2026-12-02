@@ -1,7 +1,6 @@
 /** Each detector on fixture facts (VAN-3032): what it finds, what it leaves, and the facts it fingerprints. */
 import { describe, expect, test } from 'bun:test';
 import { fingerprint, type Facts } from '../detector.ts';
-import { ownerLoad } from './owner-load.ts';
 import { ticketHold } from './ticket-hold.ts';
 import { runTrouble, tallyRuns } from './run-trouble.ts';
 import { spendRise } from './spend-rise.ts';
@@ -13,31 +12,16 @@ import { standardDeparture } from './standard-departure.ts';
 import { DETECTORS } from './index.ts';
 import { staleReference } from './stale-reference.ts';
 
-const NONE: Facts = { today: '2026-12-01', owners: [], ticketWaits: [], runs: [], spend: [], cameBack: [], waits: [], milestones: [], underWay: [], departures: [], lostStewards: [], stale: [] };
+const NONE: Facts = { today: '2026-12-01', ticketWaits: [], runs: [], spend: [], cameBack: [], waits: [], milestones: [], underWay: [], departures: [], lostStewards: [], stale: [] };
 const facts = (x: Partial<Facts>): Facts => ({ ...NONE, ...x });
 
 describe('detectors', () => {
   test('every detector finds nothing in an estate with nothing wrong, and each has its own id', () => {
     for (const d of DETECTORS) expect(d.detect(NONE)).toEqual([]);
     expect(new Set(DETECTORS.map((d) => d.id)).size).toBe(DETECTORS.length);
-    expect(DETECTORS.length).toBe(11);
-  });
-
-  test('owner-load: an owner with far more open work than their throughput clears', () => {
-    const f = facts({
-      owners: [
-        { owner: 'user:ada', name: 'ada@example.com', scope: 'payments', open: 20, perWeek: 1, items: ['SW-1', 'SW-2'] },
-        { owner: 'user:bob', name: 'bob@example.com', scope: 'payments', open: 12, perWeek: 3, items: ['SW-3'] },
-        { owner: 'user:carol', name: 'carol@example.com', scope: null, open: 9, perWeek: 0, items: ['SW-4'] },
-        { owner: 'user:dan', name: 'dan@example.com', scope: null, open: 5, perWeek: 0, items: [] },
-      ],
-    });
-    const found = ownerLoad.detect(f);
-    expect(found.map((x) => [x.subject, x.severity])).toEqual([['user:ada', 'high'], ['user:carol', 'high']]);
-    expect(found[0]!.title).toBe('ada@example.com holds 20 open items, about 20 weeks of work at their rate');
-    expect(found[0]!.facts).toEqual({ open: 20, perWeek: 1 });
-    expect(found[0]!.evidence[0]!.address).toBe('SW#flow');
-    expect(found[1]!.title).toContain('finished none in the window');
+    expect(DETECTORS.length).toBe(10);
+    // A person's load is a fact shown to them, never an insight (VAN-3088).
+    expect(DETECTORS.map((d) => d.id)).not.toContain('owner-load');
   });
 
   test('ticket-hold: one finding per open ticket that held its chain past two weeks', () => {

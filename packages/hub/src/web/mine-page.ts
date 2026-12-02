@@ -14,6 +14,7 @@ import { ico } from './icons.ts';
 import { conflictLine, elsewhereLines, group, itemLine, listPage, recordLine, runLines, staleLines, type Line, type SpaceNames } from './inbox.ts';
 import { agentFace, forWhom, named, spoken } from './marks.ts';
 import { plural, when } from './library.ts';
+import { loadText } from '../people/load.ts';
 
 function lines(l: MineList, why: (r: Row) => string): Line[] {
   return l.rows.map((r) => itemLine(r, why(r)));
@@ -31,7 +32,7 @@ export function mineBody(m: Mine, notices: readonly NotificationRow[], now = Dat
   const waits = [...w.conflicts.rows.map(conflictLine), ...w.records.rows.map((r) => recordLine(r, names)), ...away.lines, ...lines(w, (r) => `${names(r.workspace)} · waits for you to ${(w.why[r.key] ?? ['look']).join(' or ')}`), ...staleLines(w.stale, names)];
   const running = runLines(m.running.rows, m.stopped.rows, names, (r, live) => agentFace(r.agent ?? 'An agent', live));
   const more = (l: MineList): number => l.total - l.rows.length;
-  const head = `<header class="ib-head"><h1>My work</h1><p>${plural(m.owned.total, 'open item')} you own${m.running.total ? ` · ${plural(m.running.total, 'agent')} at work` : ''}</p></header>`;
+  const head = `<header class="ib-head"><h1>My work</h1><p>${plural(m.owned.total, 'open item')} you own${m.running.total ? ` · ${plural(m.running.total, 'agent')} at work` : ''}</p>${m.load.open ? `<p class="mine-load${m.load.over ? ' over' : ''}" title="Open work items you own in every workspace, mirrored ones too, against the pace you finished items at">Your load: ${escapeHtml(loadText(m.load))}${m.load.over ? '. More than you can finish soon at your pace.' : ''}</p>` : ''}</header>`;
   const groups = [
     group('mine-own', 'You own', lines(m.owned, (r) => names(r.workspace)), more(m.owned)),
     group('mine-wait', 'Waits on you', waits, w.total + w.records.total - w.records.rows.length + w.conflicts.total - w.conflicts.rows.length - w.rows.length + away.more, undefined, away.note),

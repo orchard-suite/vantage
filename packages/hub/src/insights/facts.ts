@@ -1,8 +1,7 @@
 /**
  * The facts the detectors read (VAN-3032), gathered once per run for one
- * organization: open work per owner against their flow, waits on outside
- * tickets, agents' runs on open items, run spend per scope and week, the
- * forecast's milestones, work under way and its last event, the
+ * organization: waits on outside tickets, agents' runs on open items, run
+ * spend per scope and week, the forecast's milestones, work under way and its last event, the
  * editions of standards the machine gate refused for a departure, and the
  * scopes whose steward names nobody.
  */
@@ -10,10 +9,9 @@ import type { Db } from '../db/db.ts';
 import { dayOf } from '../day.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { TICKET_NOT_CLOSED, TICKET_UNREADABLE, parseTicket } from '../tracking/tickets.ts';
-import { flowNow, forecastOf, NOT_WORK } from '../forecast/plan.ts';
-import { ownerNames } from '../forecast/text.ts';
+import { forecastOf, NOT_WORK } from '../forecast/plan.ts';
 import { scopeName } from '../standards/model.ts';
-import type { Facts, LostSteward, OwnerLoad, RunTrouble, StaleRef } from './detector.ts';
+import type { Facts, LostSteward, RunTrouble, StaleRef } from './detector.ts';
 import { cameBackFacts, spendFacts, waitFacts } from './work-facts.ts';
 import { qualifiedRef } from '@vantage/model';
 import type { Retire } from '../decisions/types.ts';
@@ -23,21 +21,6 @@ import { inService } from '../in-service.ts';
 
 const WORK = `coalesce(k.definition ->> 'root', k.definition ->> 'base', '') <> all(array[${NOT_WORK.map((r) => `'${r}'`).join(', ')}])`;
 const SCOPE = 'coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id))';
-async function owners(db: Db, orgId: string, now: Date): Promise<OwnerLoad[]> {
-  const rows = await db.query<{ owner_kind: string; owner_id: string; open: number; scope: string | null; items: string[] }>(
-    `select i.owner_kind, i.owner_id, count(*)::int as open, mode() within group (order by ${SCOPE}) as scope, (array_agg(i.key order by i.created_at))[1:5] as items
-       from items i join item_kinds k on k.id = i.kind_id
-      where i.org_id = $1 and i.class in ('not-started', 'in-progress') and i.owner_id is not null and ${WORK} and ${inService('i.workspace_id')} group by 1, 2`,
-    [orgId],
-  );
-  if (!rows.length) return [];
-  const flow = await flowNow(db, orgId, now);
-  const names = await ownerNames(db, rows.map((r) => `${r.owner_kind}:${r.owner_id}`));
-  return rows.map((r) => {
-    const owner = `${r.owner_kind}:${r.owner_id}`;
-    return { owner, name: names.get(owner) ?? 'a person', scope: r.scope, open: Number(r.open), perWeek: (flow.owner.get(owner)?.done ?? 0) / flow.weeks, items: r.items };
-  });
-}
 
 async function runs(db: Db, orgId: string, now: Date): Promise<RunTrouble[]> {
   const rows = await db.query<{ item_id: string; key: string; scope: string | null; type: RunEvent['type']; at: Date; agent: string | null; claim_agent: string | null; run: string | null; until: string | null; proof: number | null }>(
@@ -158,5 +141,5 @@ export async function gatherFacts(db: Db, orgId: string, now = new Date()): Prom
   const departures = (await db.query<{ scope: string; version: number; problems: string[] }>("select scope, version, problems from standard_editions where org_id = $1 and state = 'refused'", [orgId]))
     .map((r) => ({ scope: scopeName(r.scope), version: Number(r.version), problems: r.problems.filter((x) => x.includes('departs from')) }))
     .filter((d) => d.problems.length);
-  return { today, owners: await owners(db, orgId, now), ticketWaits, runs: await runs(db, orgId, now), spend: await spendFacts(db, orgId, today), cameBack: await cameBackFacts(db, orgId, today), waits: await waitFacts(db, orgId, today), milestones, underWay, departures, lostStewards: await lostStewards(db, orgId), stale: await staleRefs(db, orgId) };
+  return { today, ticketWaits, runs: await runs(db, orgId, now), spend: await spendFacts(db, orgId, today), cameBack: await cameBackFacts(db, orgId, today), waits: await waitFacts(db, orgId, today), milestones, underWay, departures, lostStewards: await lostStewards(db, orgId), stale: await staleRefs(db, orgId) };
 }

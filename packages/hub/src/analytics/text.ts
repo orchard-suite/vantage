@@ -12,6 +12,7 @@ import { dayText } from '../day.ts';
 import { tookText } from '../tracking/runs-text.ts';
 import { TABLES } from './tables.ts';
 import { analyticsOf, lensOf, lensPart, zoomOf, PART_ROWS, type AnalyticsAnswer, type Breakdown, type Counts, type Row } from './read.ts';
+import { loadText } from '../people/load.ts';
 
 const DAY_MS = 86_400_000;
 const addDays = (day: string, n: number): string => new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
@@ -47,6 +48,14 @@ function breakdownText(a: AnalyticsAnswer, b: Breakdown, address: string): strin
   return out;
 }
 
+/** Who owns open work in the zoom now, the heaviest first (VAN-3088): a fact to read, never a finding. */
+function loadSection(a: AnalyticsAnswer, address: string): string[] {
+  const all = a.sizes.load;
+  const out = [`## Load, open now (${all})`, '', ...(a.load.length ? a.load.map((l) => `- ${l.name}: ${loadText(l)}${l.over ? '; over' : ''}`) : ['Nobody owns open work here.'])];
+  if (all > a.load.length) out.push(a.lens.part === 'load' ? `${all - a.load.length} more past the first ${PART_ROWS}; read a narrower zoom` : `${all - a.load.length} more. more: vantage_read ${address}#${lensPart(a.lens, { part: 'load' })}`);
+  return out;
+}
+
 /** A week of a zoom's facts as text, or one breakdown of it read whole. */
 export function analyticsText(a: AnalyticsAnswer): string {
   const address = `analytics/${a.zoom.id}`;
@@ -55,6 +64,7 @@ export function analyticsText(a: AnalyticsAnswer): string {
     `${address}#${lensPart(a.lens)}: ${a.zoom.name}, ${whose}, the week from ${dayText(a.lens.week)} to ${dayText(addDays(a.lens.week, 6))}; counted over ${plural(a.zoom.workspaces.length, 'workspace')} you may open`,
     `earlier: vantage_read ${address}#${lensPart(a.lens, { week: addDays(a.lens.week, -7), part: null })}; later: vantage_read ${address}#${lensPart(a.lens, { week: addDays(a.lens.week, 7), part: null })}; ${a.lens.mine ? 'everyone' : 'yours'}: vantage_read ${address}#${lensPart(a.lens, { mine: !a.lens.mine, part: null })}`,
   ];
+  if (a.lens.part === 'load') return [...head, '', ...loadSection(a, address)].join('\n');
   if (a.lens.part) return [...head, '', ...breakdownText(a, a.lens.part, address)].join('\n');
   return [
     ...head,
@@ -73,6 +83,8 @@ export function analyticsText(a: AnalyticsAnswer): string {
     ...(a.bySize.length ? a.bySize.flatMap((k) => [`- ${k.prefix} ${k.name}`, ...k.sizes.map((s) => `  - ${s.size}: ${plural(s.n, 'item')}, median ${took(s.p50)}, 85% within ${took(s.p85)}`)]) : ['Nothing shipped.']),
     '',
     ...(['agents', 'people', 'scopes', 'workspaces'] as const).flatMap((b) => [...breakdownText(a, b, address), '']),
+    ...loadSection(a, address),
+    '',
     `The same facts as tables for Orrery datasets: ${TABLES.map((t) => t.id).join(', ')}; GET /api/v1/analytics/tables (guide#analytics).`,
   ].join('\n');
 }

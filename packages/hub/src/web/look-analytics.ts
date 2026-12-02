@@ -23,5 +23,6 @@ export const ANALYTICS_CSS = `
 .an-hb .t{height:12px;border-radius:var(--r-xs);background:var(--sunken);position:relative}
 .an-hb .t i{position:absolute;left:0;top:0;bottom:0;border-radius:var(--r-xs);background:var(--art-blue)}
 .an-table td.n,.an-table th.n{text-align:right;font-variant-numeric:tabular-nums}
+.an-table tr.an-over td{color:var(--warn-ink)}
 @media (max-width:720px){.an-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.an-grid{grid-template-columns:minmax(0,1fr)}.an-table .hide-s{display:none}}
 `;

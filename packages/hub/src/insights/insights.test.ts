@@ -110,4 +110,19 @@ describe('insights', () => {
     expect((await findItem(t.ctx, a, 'INS-1')).item.title).toBe('SW-1 has been doing with no event for 20 days');
     expect((await runDetectors(t.ctx, a.orgId, 'net', [quietItem])).raised).toEqual([]);
   });
+
+  test("a full run dismisses what a retired detector left open, with why it was retired (VAN-3088)", async () => {
+    const { t, a } = await seeded();
+    const load: Detector = { id: 'owner-load', about: 'an owner holds far more open work than their measured throughput', detect: () => [{ ...finding({ open: 15 }), subject: `user:${a.userId}`, title: 'ada@example.com holds 16 open items' }] };
+    expect((await runDetectors(t.ctx, a.orgId, 'event', [load])).raised).toEqual(['INS-1']);
+    // A run of some detectors leaves it; the full run ends it.
+    await runDetectors(t.ctx, a.orgId, 'event', [quietItem]);
+    expect((await findItem(t.ctx, a, 'INS-1')).item.state).toBe('open');
+    await runDetectors(t.ctx, a.orgId, 'net');
+    const ended = (await findItem(t.ctx, a, 'INS-1')).item;
+    expect(ended.state).toBe('dismissed');
+    const note = (await t.ctx.db.query<{ note: string }>("select e.data ->> 'note' as note from item_events e join items i on i.id = e.item_id where i.key = 'INS-1' and e.type = 'moved'"))[0]!.note;
+    expect(note).toContain('VAN-3088');
+    expect((await openInsights(t.ctx, a, 'payments')).total).toBe(0);
+  });
 });

@@ -1736,7 +1736,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   whole; it names the weeks beside it and the read for each breakdown it
   cut. Every zoom counts only workspaces the reader may open. The text
   space, `GET /api/v1/analytics/<zoom>`, a workspace's Analytics tab, and
-  `/analytics/<zoom>` give the same answer. The insight detectors that
+  `/analytics/<zoom>` give the same answer. Beside the week, a Load table
+  lists each person who owns open work in the zoom, open now, with `#load`
+  reading it whole (VAN-3088). The insight detectors that
   count the same things read the same rows (VAN-3081). The same facts
   leave as summarised tables for an estate's Orrery datasets, since
   Vantage keeps no reports (ORC-0053): `GET /api/v1/analytics/tables`
@@ -1863,12 +1865,22 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   evidence by address, a scope, an owner (the scope's steward), a
   severity, and a fingerprint of its facts. Detectors are plugin files in
   `packages/hub/src/insights/detectors/`, each a pure function from the
-  facts the hub gathers (owner load against flow, waits on outside
-  tickets, agents' runs, and from the counted facts run spend, items
+  facts the hub gathers (waits on outside tickets, agents' runs, and from the counted facts run spend, items
   that came back, and waits per scope and week, the forecast's
   milestones, work under way, refused standard editions) with fixture
   tests. They run after events, once per burst, and nightly as a net that
-  reports what no event raised. A finding is filed in the insight kind
+  reports what no event raised. A retired detector is named with why, and
+  a full run dismisses what it left open with that reason. A person's
+  load is never an insight (VAN-3088).
+- **Load.** A person's open work items, in every workspace in service,
+  mirrored ones too, against the pace they finished items at: each item
+  on the day it finished, an imported or mirrored ticket on the day its
+  tracker closed it, over ninety days or since the organization's oldest
+  item (VAN-3088). Over is more than eight open and more than eight weeks
+  of work, or more than eight open with none finished. The person reads
+  their own on My work and in `@me`; analytics shows a Load table for the
+  zoom, counted over what the reader may open; the catalog carries it as
+  `vantage_person`. It is a fact to read, never an item. A finding is filed in the insight kind
   nearest its scope and its owner is told. It ends acted on once an item
   links `came-from` it or it links `became` to an item or a record (the
   hub links the other end), or dismissed with a note; the same facts
@@ -1929,7 +1941,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   owner, a move a role of theirs names, less an approval of their own ask
   and a review of their own work), their agents' live runs, what they own and is not
   done, what of theirs (owned, held, or watched) is overdue or due soon,
-  what they watch, and the notices the hub sent them. With `CATALOG_ASK`
+  what they watch, the notices the hub sent them, and their load in one
+  line (VAN-3088). With `CATALOG_ASK`
   set, what waits on them in the estate's approvals inbox from other
   systems joins Waits on you: read live from the catalog for them, kept
   nowhere, and decided under its row or in the pane by running the record's
@@ -1986,9 +1999,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   on each is in the record that decides it (VAN-0002).
 - **Catalog.** The hub pushes an inventory of its workspaces,
   documents, registries, records, standard editions and lines,
-  exceptions, conflicts, kinds, items, and delegations to the estate's
-  catalog under its own prefix, on every change, and what waits on a
-  steward or an owner as the catalog's approvals (VAN-3021). The catalog
+  exceptions, conflicts, kinds, items, delegations, and each person's
+  load (`vantage_person`, VAN-3088) to the estate's catalog under its own
+  prefix, on every change, and what waits on a steward or an owner as the
+  catalog's approvals (VAN-3021). With `people` in `CATALOG_PUSH`, a
+  `vantage_person` relates to the estate's kind for people, which the
+  estate's relation rule links by email and its access rule opens only
+  to that person and their manager. The catalog
   lists them; the hub stays their home.
 - **Not in the hub.** A module's fields, layouts, and exports. What runs
   because an item moved is the hub's own and nothing else: worked state,

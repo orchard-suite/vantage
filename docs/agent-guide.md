@@ -2409,6 +2409,8 @@ refused on it: note the question on the item instead.
   accept or decline, with what it amends or supersedes and its link), what their agents work now
   under a live claim, what they own and is not done, what of theirs is
   overdue or due soon, and what they watch. Each list gives its total.
+  Its second line is their load (see Load), a fact to read, never an
+  item to work.
   Where the hub reads the estate's approvals inbox, it also lists the
   approvals that wait on them in other systems, each with the system
   and its link (VAN-5013). Only your person decides one, in the Inbox
@@ -2758,7 +2760,10 @@ same rows, so a chart and an insight never disagree.
   and 85%) under each kind, its sizes in the order the kind's own size
   label lists them (a size means what its kind says, so two kinds'
   sizes never share a list), and the first rows by agent, person, scope,
-  and workspace.
+  and workspace. Beside the week, `## Load, open now` lists each person
+  who owns open work in the zoom, those over first: open items, how many
+  are mirrored from another tracker, finished a week, and weeks of work
+  (see Load).
   `<zoom>` is a workspace slug, a scope id (a program, with every scope
   under it), `~` for every workspace you belong to, or `estate` for every
   workspace, which is for org admins and org readers.
@@ -2766,8 +2771,8 @@ same rows, so a chart and an insight never disagree.
   whose workspaces you cannot all open counts the ones you can.
 - Name the lens after `#`, comma separated: `mine` keeps the facts of
   your own runs and agents, `week:2026-11-23` names the seven days from
-  that day, and `agents`, `people`, `scopes`, or `workspaces` reads that
-  breakdown whole, up to a hundred rows. The answer names the weeks
+  that day, and `agents`, `people`, `scopes`, `workspaces`, or `load`
+  reads that breakdown whole, up to a hundred rows. The answer names the weeks
   before and after, the switch between yours and everyone's, and the
   read for each breakdown it cut.
 - Over HTTP the same answer is `GET /api/v1/analytics/<zoom>?p=mine,week:2026-11-23`,
@@ -3327,6 +3332,27 @@ anyone for an estimate.
   Work tab's timeline as a dashed band from the 50th to the 85th
   percentile beside the plan's bar.
 
+### Load
+
+A person's load is the open work items they own against the pace they
+finish items at (VAN-3088). It counts every workspace in service,
+mirrored ones too, so a team moving from Jira sees its whole load in
+Vantage. Pace counts each item on the day it finished, and an imported
+or mirrored ticket on the day its tracker closed it, over ninety days,
+or since the organization's oldest item if that is later. A person is
+over with more than eight open items and more than eight weeks of work,
+or more than eight open and none finished.
+
+- The person reads it on My work and in `@me`.
+- A steward reads it in analytics, `#load` (see Analytics), only over
+  the workspaces they may open. Nothing is raised to them.
+- The catalog carries it as `vantage_person`, one per person who owns
+  open work, keyed by organization and email. With `"people":
+  {"blueprint": "person"}` in `CATALOG_PUSH`, it relates to the estate's
+  people; the estate links it by email with a relation rule and opens it
+  only to the person and their manager.
+- It is never an insight. Never file one about how much a person holds.
+
 ### Insights
 
 An insight is a finding from a program's data, with its evidence, that
@@ -3344,8 +3370,6 @@ views: []
   which reports what it raised that no event did. `spend-rise`,
   `came-back`, and `wait-rise` read the counted facts the analytics view
   reads (see Analytics):
-  - `owner-load`: an owner holds more than eight open items and more than
-    eight weeks of work at the rate they finished items;
   - `ticket-hold`: items have waited more than 14 days on an outside
     ticket still open, or one the connector cannot read;
   - `run-trouble`: an agent's runs on one item came to nothing three

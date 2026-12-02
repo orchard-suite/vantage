@@ -15,7 +15,8 @@ import { escapeHtml } from './html.ts';
 import { tookText } from '../tracking/runs-text.ts';
 import { TABLES } from '../analytics/tables.ts';
 import { readsEstate } from '../authz.ts';
-import { analyticsOf, lensOf, lensPart, zoomOf, type AnalyticsAnswer, type Lens, type Row } from '../analytics/read.ts';
+import { analyticsOf, lensOf, lensPart, zoomOf, type AnalyticsAnswer, type Lens, type Part, type Row } from '../analytics/read.ts';
+import { weeksText, type Load } from '../people/load.ts';
 
 /** The address of this view at a zoom and a lens part. */
 export type AnalyticsHref = (zoom: string, part: string) => string;
@@ -101,10 +102,18 @@ function table(title: string, rows: readonly Row[], all: number, more: string | 
   return `<section class="runs-box"><h2>By ${escapeHtml(title.toLowerCase())}</h2>${rows.length ? `<table class="run-items an-table"><thead>${head}</thead><tbody>${body}</tbody></table>` : '<p class="runs-empty">None this week.</p>'}${rest}</section>`;
 }
 
+/** Who owns open work in the zoom, the heaviest first: open now, not this week's. */
+function loadTable(rows: readonly Load[], all: number, more: string | undefined): string {
+  const head = '<tr><th>Person</th><th class="n">Open</th><th class="n hide-s">Mirrored</th><th class="n">A week</th><th class="n">Weeks of work</th></tr>';
+  const body = rows.map((l) => `<tr${l.over ? ' class="an-over"' : ''}><td>${escapeHtml(l.name)}</td><td class="n">${l.open}</td><td class="n hide-s">${l.mirrored}</td><td class="n">${Math.round(l.perWeek * 10) / 10}</td><td class="n">${escapeHtml(weeksText(l))}</td></tr>`).join('');
+  const rest = all > rows.length && more ? `<p class="runs-note"><a href="${escapeHtml(more)}">All ${all}</a></p>` : '';
+  return `<section class="runs-box"><h2>Load</h2><p class="runs-note">Open work items each person owns here now, mirrored ones too, against the pace they finished items at. Marked: more than eight open and more than eight weeks of work.</p>${rows.length ? `<table class="run-items an-table"><thead>${head}</thead><tbody>${body}</tbody></table>` : '<p class="runs-empty">Nobody owns open work here.</p>'}${rest}</section>`;
+}
+
 /** The whole tab. */
 export function analyticsHtml(v: AnalyticsView, href: AnalyticsHref): string {
   const a = v.answer;
-  const more = (b: 'agents' | 'people' | 'scopes' | 'workspaces'): string | undefined => (a.lens.part === b ? undefined : href(a.zoom.id, lensPart(a.lens, { part: b })));
+  const more = (b: Part): string | undefined => (a.lens.part === b ? undefined : href(a.zoom.id, lensPart(a.lens, { part: b })));
   const scope = `${a.zoom.name}, ${a.lens.mine ? 'your own runs and agents' : 'everyone'}, ${a.zoom.workspaces.length} workspace${a.zoom.workspaces.length === 1 ? '' : 's'} you may open`;
-  return `${bar(v, href)}<section class="runs-box"><h2>${escapeHtml(scope)}</h2>${tiles(a)}</section><div class="an-grid">${shippedChart(a)}${sizeChart(a)}</div><div class="an-grid">${table('Agent', a.agents, a.sizes.agents, more('agents'), true)}${table('Person', a.people, a.sizes.people, more('people'), false)}</div><div class="an-grid">${table('Scope', a.scopes, a.sizes.scopes, more('scopes'), false)}${table('Workspace', a.workspaces, a.sizes.workspaces, more('workspaces'), false)}</div><section class="runs-box"><h2>Reports stay in Orrery</h2><p class="runs-note">The same facts leave as tables for the estate's Orrery datasets: ${TABLES.map((x) => `<code>${escapeHtml(x.id)}</code>`).join(', ')}. Saved reports, schedules, and sending are Orrery's.</p></section>`;
+  return `${bar(v, href)}<section class="runs-box"><h2>${escapeHtml(scope)}</h2>${tiles(a)}</section><div class="an-grid">${shippedChart(a)}${sizeChart(a)}</div><div class="an-grid">${table('Agent', a.agents, a.sizes.agents, more('agents'), true)}${table('Person', a.people, a.sizes.people, more('people'), false)}</div><div class="an-grid">${table('Scope', a.scopes, a.sizes.scopes, more('scopes'), false)}${table('Workspace', a.workspaces, a.sizes.workspaces, more('workspaces'), false)}</div>${loadTable(a.load, a.sizes.load, more('load'))}<section class="runs-box"><h2>Reports stay in Orrery</h2><p class="runs-note">The same facts leave as tables for the estate's Orrery datasets: ${TABLES.map((x) => `<code>${escapeHtml(x.id)}</code>`).join(', ')}. Saved reports, schedules, and sending are Orrery's.</p></section>`;
 }

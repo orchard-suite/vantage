@@ -41,6 +41,8 @@
   accept or decline, with what it amends or supersedes and its link), what their agents work now
   under a live claim, what they own and is not done, what of theirs is
   overdue or due soon, and what they watch. Each list gives its total.
+  Its second line is their load (see Load), a fact to read, never an
+  item to work.
   Where the hub reads the estate's approvals inbox, it also lists the
   approvals that wait on them in other systems, each with the system
   and its link (VAN-5013). Only your person decides one, in the Inbox

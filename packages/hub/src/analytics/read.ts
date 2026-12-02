@@ -16,6 +16,7 @@ import { agentLabels } from '../auth/agents.ts';
 import { whereOf } from '../tracking/runs.ts';
 import { weekStart } from '../insights/work-facts.ts';
 import { refreshFacts } from './count.ts';
+import { loadsOf, type Load } from '../people/load.ts';
 
 const DAY_MS = 86_400_000;
 const addDays = (day: string, n: number): string => new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
@@ -26,6 +27,9 @@ export const PART_ROWS = 100;
 /** The breakdowns a part may name. */
 export const BREAKDOWNS = ['agents', 'people', 'scopes', 'workspaces'] as const;
 export type Breakdown = (typeof BREAKDOWNS)[number];
+/** What a part may read whole: a breakdown, or the load table (VAN-3088). */
+export const PARTS = [...BREAKDOWNS, 'load'] as const;
+export type Part = (typeof PARTS)[number];
 
 /** What the facts are summed over: its address, its name, and the workspaces it reads. */
 export interface Zoom {
@@ -55,27 +59,27 @@ export async function zoomOf(ctx: AppContext, p: Principal, id: string): Promise
 export interface Lens {
   readonly week: string;
   readonly mine: boolean;
-  /** A breakdown read whole, in place of the whole answer. */
-  readonly part?: Breakdown;
+  /** A breakdown or the load table read whole, in place of the whole answer. */
+  readonly part?: Part;
 }
 
 /** The part of an address: `mine`, `week:YYYY-MM-DD`, and one breakdown, comma separated; the week under way and everyone's when it names none. */
 export function lensOf(part: string | undefined, now = new Date()): Lens {
   let week = weekStart(dayOf(now));
   let mine = false;
-  let only: Breakdown | undefined;
+  let only: Part | undefined;
   for (const bit of (part ?? '').split(',').map((x) => x.trim()).filter(Boolean)) {
     const m = /^week:(\d{4}-\d{2}-\d{2})$/.exec(bit);
     if (m && !Number.isNaN(Date.parse(`${m[1]}T00:00:00Z`))) week = m[1]!;
     else if (bit === 'mine') mine = true;
-    else if ((BREAKDOWNS as readonly string[]).includes(bit)) only = bit as Breakdown;
-    else throw badRequest(`${bit} is not a part of analytics; name mine, week:YYYY-MM-DD, or one of ${BREAKDOWNS.join(', ')}, comma separated`);
+    else if ((PARTS as readonly string[]).includes(bit)) only = bit as Part;
+    else throw badRequest(`${bit} is not a part of analytics; name mine, week:YYYY-MM-DD, or one of ${PARTS.join(', ')}, comma separated`);
   }
   return { week, mine, ...(only ? { part: only } : {}) };
 }
 
 /** The lens as a part again, for the calls an answer names. */
-export const lensPart = (l: Lens, over: { readonly week?: string; readonly mine?: boolean; readonly part?: Breakdown | null } = {}): string => {
+export const lensPart = (l: Lens, over: { readonly week?: string; readonly mine?: boolean; readonly part?: Part | null } = {}): string => {
   const mine = over.mine ?? l.mine;
   const part = over.part === null ? undefined : (over.part ?? l.part);
   return [...(mine ? ['mine'] : []), `week:${over.week ?? l.week}`, ...(part ? [part] : [])].join(',');
@@ -124,8 +128,10 @@ export interface AnalyticsAnswer {
   readonly people: readonly Row[];
   readonly scopes: readonly Row[];
   readonly workspaces: readonly Row[];
-  /** How many rows each breakdown has in all. */
-  readonly sizes: Readonly<Record<Breakdown, number>>;
+  /** How many rows each breakdown and the load table have in all. */
+  readonly sizes: Readonly<Record<Part, number>>;
+  /** Each person who owns open work in the zoom, the heaviest first: a fact a steward reads when they want it, never a finding (VAN-3088). */
+  readonly load: readonly Load[];
 }
 
 /** One kind's items shipped this week, by its own sizes in their order, then items with no size. */
@@ -232,7 +238,9 @@ export async function analyticsOf(ctx: AppContext, p: Principal, z: Zoom, l: Len
   const scopes = rowsOf(G_SCOPE, 'scope', (id) => ({ name: id ? (names.scopes.get(id) ?? id) : 'no scope' }));
   const workspaces = rowsOf(G_WORKSPACE, 'workspace_id', (id) => ({ name: id ? (names.workspaces.get(id) ?? 'a workspace') : 'none' }));
   const byDay = days.map((day) => ({ day, ...counts(of(G_DAY).find((r) => r.day === day)) }));
-  const cut = (list: Row[], b: Breakdown): Row[] => list.slice(0, l.part === b ? PART_ROWS : BREAKDOWN_ROWS);
+  const cut = <T>(list: readonly T[], b: Part): T[] => list.slice(0, l.part === b ? PART_ROWS : BREAKDOWN_ROWS);
+  // Load counts what is open now in the zoom's workspaces, the reader's own under Mine; it is no week's fact.
+  const load = await loadsOf(ctx.dbRead, p.orgId, new Date(), { workspaces: z.workspaces, ...(z.scope ? { scope: z.scope } : {}), ...(l.mine ? { users: [p.userId] } : {}) });
   return {
     zoom: z,
     lens: l,
@@ -247,7 +255,8 @@ export async function analyticsOf(ctx: AppContext, p: Principal, z: Zoom, l: Len
     people: cut(people, 'people'),
     scopes: cut(scopes, 'scopes'),
     workspaces: cut(workspaces, 'workspaces'),
-    sizes: { agents: agents.length, people: people.length, scopes: scopes.length, workspaces: workspaces.length },
+    sizes: { agents: agents.length, people: people.length, scopes: scopes.length, workspaces: workspaces.length, load: load.length },
+    load: cut(load, 'load'),
   };
 }
 

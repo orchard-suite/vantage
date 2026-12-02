@@ -131,3 +131,32 @@ export async function endByRecord(ctx: AppContext, orgId: string, insightId: str
     return actOnInsights(tx, orgId, [{ id: insightId, data }]);
   });
 }
+
+/**
+ * Ends every open insight a retired detector raised: the hub dismisses it
+ * with the reason the detector was retired. Answers the keys it ended.
+ */
+export async function endRetired(ctx: AppContext, orgId: string, retired: Readonly<Record<string, string>>): Promise<string[]> {
+  const ids = Object.keys(retired);
+  if (!ids.length) return [];
+  const open = await ctx.db.query<{ id: string; detector: string }>(
+    "select i.id, i.labels ->> 'detector' as detector from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and coalesce(k.definition ->> 'root', k.definition ->> 'base') = 'insight' and i.class = 'not-started' and i.labels ->> 'detector' = any($2::text[])",
+    [orgId, ids],
+  );
+  const ended: string[] = [];
+  for (const x of open) {
+    const key = await ctx.db.transaction(async (tx) => {
+      await lockFeed(tx, orgId);
+      const found = await openInsight(tx, x.id);
+      if (!found) return undefined;
+      const { s, def } = found;
+      const to = def.moves.find((m) => m.from === s.state && classOf(def, m.to) === 'parked')?.to;
+      if (!to) return undefined;
+      const members = await membersOf(tx, orgId, def);
+      await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'moved', from: s.state, to, class: 'parked', note: retired[x.detector]! }, actor: HUB, key: undefined, answer: `${s.key} moved ${s.state} → ${to}: its detector was retired`, named: (y) => namedBy(def, y, members) });
+      return s.key;
+    });
+    if (key) ended.push(key);
+  }
+  return ended;
+}

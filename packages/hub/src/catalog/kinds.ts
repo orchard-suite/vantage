@@ -208,3 +208,28 @@ export function approvalsBlueprint(id: string): Pick<Blueprint, 'id' | 'title' |
     },
   };
 }
+
+/**
+ * A person's work in Vantage (VAN-3088): their load, one per person who owns
+ * open work. It relates to the estate's own kind for people, when the push
+ * setting names one, so the estate's relation rule links it by email and
+ * the estate's access rule opens it only to the person and their manager.
+ */
+export function personBlueprint(people?: string): Blueprint {
+  return {
+    id: `${PREFIX}person`,
+    title: 'Person',
+    group: GROUP,
+    description: inventory("one person's work in Vantage: the open items they own, how many are mirrored from another tracker, and the pace they finish at. Show it only to the person and the person they report to."),
+    fields: {
+      email: { type: 'string', title: 'Email', description: 'The address Vantage knows them by, in lowercase; the relation rule to the estate\'s people matches on it.' },
+      open: { type: 'number', title: 'Open items', description: 'Open work items they own, in every workspace in service.' },
+      mirrored: { type: 'number', title: 'Mirrored', description: 'Of their open items, how many are in workspaces mirrored from another tracker.' },
+      per_week: { type: 'number', title: 'Finished a week', description: 'Work items they finished a week over the window, on the day each finished; a mirrored ticket on the day its tracker closed it.' },
+      weeks_of_work: { type: 'number', title: 'Weeks of work', description: 'Open items over their weekly pace; empty when they finished none in the window.' },
+      over: { type: 'boolean', title: 'Over capacity', description: 'More than eight open items and more than eight weeks of work, or none finished in the window.' },
+      window_weeks: { type: 'number', title: 'Window, weeks' },
+    },
+    relations: people ? { person: { target: people, many: false, title: 'Person', inverseTitle: 'Work in Vantage' } } : {},
+  };
+}

@@ -7,6 +7,8 @@ export const INBOX_CSS = `
 .ib-head{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;padding:22px 12px 10px}
 .ib-head h1{margin:0;white-space:nowrap;font:var(--w-strong) var(--fs-2xl)/1.2 var(--font);letter-spacing:var(--tight)}
 .ib-head p{margin:0;color:var(--muted)}
+.ib-head .mine-load{flex-basis:100%}
+.ib-head .mine-load.over{color:var(--warn-ink)}
 .ib-list-flat{display:flex;flex-direction:column;gap:1px}
 .ib-group{display:flex;flex-direction:column;margin-top:14px}
 .ib-group>h2{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:8px;margin:0 0 4px;height:32px;padding:0 12px;border-radius:var(--r-m);background:var(--sunken);font:var(--w-medium) var(--fs-m) var(--font);color:var(--ink2)}
