@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.114.4](https://github.com/orchard-suite/vantage/compare/v4.114.3...v4.114.4) (2026-12-02)
+
+### Bug Fixes
+
+* **vantage:** mirrored timeline reads true ([59569ea](https://github.com/orchard-suite/vantage/commit/59569eaae70f0e03135babbdcadb9d314c22f5ef))
+
 ## [4.114.3](https://github.com/orchard-suite/vantage/compare/v4.114.2...v4.114.3) (2026-12-02)
 
 ### Bug Fixes
