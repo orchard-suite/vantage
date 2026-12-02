@@ -18,6 +18,7 @@
 import { z } from 'zod';
 import type { Batch } from '../../batch.ts';
 import { HttpError, type Connector, type ConnectorContext } from '../../connector.ts';
+import { mediaType } from '../../media-type.ts';
 import { jiraReader, JiraSourceSchema, readJiraTickets, readJiraTicketsByKey } from '../../trackers/jira.ts';
 import type { Ticket } from '../../trackers/ticket.ts';
 
@@ -61,7 +62,7 @@ async function withFiles(ctx: ConnectorContext<JiraMirrorConfig>, tickets: reado
       if (!sha && !ctx.files) owe(t.key, a.id);
       else if (!sha && ctx.files) {
         try {
-          sha = await ctx.files.put(await jiraReader.download(ctx, a), a.contentType ?? 'application/octet-stream');
+          sha = await ctx.files.put(await jiraReader.download(ctx, a), mediaType(a.contentType));
           sent[a.id] = sha;
           ctx.kept?.hold(FILES, sent);
         } catch (err) {

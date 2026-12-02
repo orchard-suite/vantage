@@ -11,7 +11,7 @@
  * that arrives in a later batch is made when it arrives. A ticket deleted
  * in the tracker is never read again and stays as it was.
  */
-import type { Ticket, TicketPerson } from '@vantage/connectors';
+import { mediaType, type Ticket, type TicketPerson } from '@vantage/connectors';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { Db } from '../db/db.ts';
@@ -191,7 +191,7 @@ async function filesFor(r: Run, t: Ticket, itemId: string): Promise<{ events: Ev
     if (size === undefined) continue;
     const id = randomId();
     const name = a.name.replace(/[^\w.\- ]+/g, '_').slice(0, 120) || a.id;
-    const type = a.contentType ?? 'application/octet-stream';
+    const type = mediaType(a.contentType);
     rows.push({ id, name, type, size, key, ref: a.id });
     events.push({ type: 'attached', fileId: id, name, size, contentType: type });
   }

@@ -7,6 +7,7 @@
  */
 import { z } from 'zod';
 import { fetchJson, HttpError, type ConnectorContext } from '../connector.ts';
+import { mediaType } from '../media-type.ts';
 import { jiraHeaders, jiraSite, searchJql, type JiraIssue } from '../connectors/jira/client.ts';
 import { isoOf, linkTypeOf, withInverses, type Ticket, type TicketLink, type TicketPerson, type TicketValue, type TrackerReader } from './ticket.ts';
 
@@ -178,7 +179,7 @@ async function ticketOf(ctx: Ctx, h: Record<string, string>, i: JiraIssue): Prom
       const author = person(c.author);
       return { id: c.id, ...(author ? { author } : {}), at: isoOf(c.created), text: adfText(c.body) };
     }).filter((c) => c.text.trim()),
-    attachments: ((f['attachment'] as { id: string; filename: string; content: string; size?: number; mimeType?: string }[] | undefined) ?? []).map((a) => ({ id: a.id, name: a.filename, url: a.content, ...(a.size !== undefined ? { size: a.size } : {}), ...(a.mimeType ? { contentType: a.mimeType } : {}) })),
+    attachments: ((f['attachment'] as { id: string; filename: string; content: string; size?: number; mimeType?: string }[] | undefined) ?? []).map((a) => ({ id: a.id, name: a.filename, url: a.content, ...(a.size !== undefined ? { size: a.size } : {}), ...(a.mimeType ? { contentType: mediaType(a.mimeType) } : {}) })),
   };
 }
 

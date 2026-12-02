@@ -5,6 +5,7 @@
  * holds the feed lock, appends one event, and answers one line. A write sent
  * twice with the same key answers the first line again and changes nothing.
  */
+import { mediaType } from '@vantage/connectors';
 import { unreportedHint } from './facts.ts';
 import type { AppContext } from '../context.ts';
 import { isAgent, runOf, type Principal } from '../auth/principal.ts';
@@ -541,13 +542,14 @@ export async function attach(ctx: AppContext, p: Principal, ref: string, file: {
   const fileId = randomId();
   const blobKey = `items/${p.orgId}/${f.item.id}/${fileId}`;
   const stream = file.body instanceof Uint8Array ? new Blob([new Uint8Array(file.body)]).stream() : file.body;
-  const size = await ctx.blob.putStream(blobKey, capped(stream, FILE_MAX), file.contentType).catch((err: unknown) => {
+  const contentType = mediaType(file.contentType);
+  const size = await ctx.blob.putStream(blobKey, capped(stream, FILE_MAX), contentType).catch((err: unknown) => {
     throw err instanceof TooLarge ? badRequest(`a file on an item is at most ${FILE_MAX / 1024 ** 3} GB`) : err;
   });
   const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
   return commit({ ctx, p, key }, f.item.id, async (tx, before) => {
-    await tx.query('insert into item_files (id, item_id, name, content_type, size, blob_key) values ($1, $2, $3, $4, $5, $6)', [fileId, before!.id, name, file.contentType, size, blobKey]);
-    return { events: [{ id: before!.id, data: { type: 'attached', fileId, name, size: size, contentType: file.contentType } }], line: `attached ${name} to ${before!.key} (${size} bytes)`, key: before!.key, named: (x) => namedBy(f.kind.definition, x, members) };
+    await tx.query('insert into item_files (id, item_id, name, content_type, size, blob_key) values ($1, $2, $3, $4, $5, $6)', [fileId, before!.id, name, contentType, size, blobKey]);
+    return { events: [{ id: before!.id, data: { type: 'attached', fileId, name, size: size, contentType } }], line: `attached ${name} to ${before!.key} (${size} bytes)`, key: before!.key, named: (x) => namedBy(f.kind.definition, x, members) };
   });
 }
 
