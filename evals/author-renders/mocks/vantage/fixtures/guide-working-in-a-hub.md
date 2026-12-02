@@ -13,6 +13,7 @@ Everything the hub holds is text at an address. Five tools reach all of it.
 | `program/payments` | how a program is doing and what waits, in one card (guide#running-a-program) |
 | `favorites` | the workspaces in Starred, at the top of the person's Spaces panel: `organization` (the `pinned` workspaces, each `at` its position, 0 first, and whether a person may hide one, `hideable`), the person's own in order (`mine`), and the pins they hid (`hidden`). Its outline is the list as the panel draws it. `mine` and `hidden` are the caller's; `organization` is an admin's |
 | `time`, `timesheet` | the organization's expected hours, categories, and charge lines; your week of time by charge line, `timesheet/<day>` another week, `timesheet/<YYYY-MM>` a month (guide#time-and-timesheets) |
+| `analytics-grants` | who reads numbers about people in each workspace and under each scope, and which scopes share them in the dataset tables (guide#analytics) |
 | `guide`, `schema` | this guide and the JSON Schema |
 
 A part comes after `#`: a heading (`SHOP-2001#decision`,
