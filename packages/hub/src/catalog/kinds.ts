@@ -126,10 +126,10 @@ export const BLUEPRINTS: readonly Blueprint[] = [
     id: `${PREFIX}conflict`,
     title: 'Conflict',
     group: GROUP,
-    description: inventory('two lines of a standard that cannot both hold in a scope, and the ruling their stewards gave.'),
+    description: inventory('two lines of a standard that cannot both hold in a scope, and the ruling their stewards gave; or two records that cannot both hold, settled or dismissed by their rulers.'),
     fields: {
       scope,
-      state: { type: 'enum', title: 'State', values: ['open', 'ruled'] },
+      state: { type: 'enum', title: 'State', values: ['open', 'ruled', 'settled', 'dismissed'] },
       stewards: { type: 'array', title: 'Stewards' },
       ruling: { type: 'string', title: 'Ruling' },
       url,
