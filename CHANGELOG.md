@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.106.0](https://github.com/orchard-suite/vantage/compare/v4.105.0...v4.106.0) (2026-12-02)
+
+### Features
+
+* **vantage:** cloudflare static assets destination ([e71bf52](https://github.com/orchard-suite/vantage/commit/e71bf5230a5f0f97b90d255e13db82595973d5f0))
+
 ## [4.105.0](https://github.com/orchard-suite/vantage/compare/v4.104.0...v4.105.0) (2026-12-02)
 
 ### Features
