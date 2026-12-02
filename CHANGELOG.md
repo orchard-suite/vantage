@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.96.1](https://github.com/orchard-suite/vantage/compare/v4.96.0...v4.96.1) (2026-12-02)
+
+### Bug Fixes
+
+* **vantage:** let a chat agent settle where it rules ([77584bd](https://github.com/orchard-suite/vantage/commit/77584bdbdab00fefaf92635a82364ba3d4993ccf))
+* **vantage:** say when an agent may settle ([6c96e17](https://github.com/orchard-suite/vantage/commit/6c96e17ac821f3587ab52e74d4260b25354262a0))
+
 ## [4.96.0](https://github.com/orchard-suite/vantage/compare/v4.95.0...v4.96.0) (2026-12-02)
 
 ### Features
