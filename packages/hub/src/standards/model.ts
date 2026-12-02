@@ -121,6 +121,8 @@ export interface ExceptionPin {
   /** The departing records it lets stand, by citation; none is any record there. */
   readonly records: readonly string[];
   readonly things: readonly string[];
+  /** The rules it bends, as entries of its line's checked_by; absent bends every rule that checks the line, so an edition with none keeps its hash. */
+  readonly rules?: readonly string[];
   /** The last day it is in force. */
   readonly ends: string;
   readonly granted_by: string;

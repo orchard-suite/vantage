@@ -108,7 +108,7 @@ export function registerDecisionTools(server: McpServer, ctx: AppContext, p: Pri
     'vantage_exceptions_import',
     {
       description:
-        "Bring exceptions in from another store: a waiver file, a policy engine's exemptions, a catalog list. Read the store, then send one entry per exception with the store, its own key, the line it bends, the scope it stands at, and what the store knows. One with an owner, a reason, and an end arrives granted by that owner (ended when its end is past); one that lacks any arrives incomplete, as a steward item. One seen before is skipped. Run with dryRun: true first.",
+        "Bring exceptions in from another store: a waiver file, a policy engine's exemptions, a catalog list. Read the store, then send one entry per exception with the store, its own key, the line it bends, the scope it stands at, and what the store knows. One with an owner, a reason, and an end arrives granted by that owner (ended when its end is past); one that lacks any arrives incomplete, as a steward item. One seen before is skipped, but takes the rules an entry names. Run with dryRun: true first.",
       inputSchema: {
         entries: z
           .array(
@@ -120,6 +120,7 @@ export function registerDecisionTools(server: McpServer, ctx: AppContext, p: Pri
                 scope: z.string().min(1).describe('Where it stands: a scope, owner+program, or estate'),
                 records: z.array(z.string()).optional().describe('The departing records it lets stand'),
                 things: z.array(z.string()).optional().describe('The resources it exempts, as the catalog or the engine names them'),
+                rules: z.array(z.string()).optional().describe("The rules it bends, each an entry of the line's checked_by; none bends every rule that checks the line. For one seen before, these replace its rules"),
                 reason: z.string().optional(),
                 safeguard: z.string().optional(),
                 owner: z.string().optional().describe('Who granted it in that store'),

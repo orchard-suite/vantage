@@ -1806,8 +1806,10 @@ by hand, and published in editions (VAN-3018). The code is
   or Keep as is (dismissed, with an optional reason), on the Desk's stage
   or on the card; the Desk groups a workspace's cards into one row.
 - **Exceptions** (`standard_exceptions`, VAN-3020). A numbered hub object
-  with a lasting id: the line it bends, what it covers (a scope and below,
-  departing records, things an engine exempts), reason, safeguard, end,
+  with a lasting id: the line it bends, the rules of the line's
+  `checked_by` it bends (none is every rule; any other is refused), what
+  it covers (a scope and below, departing records, things an engine
+  exempts), reason, safeguard, end,
   who asked and granted, state (`requested`, `incomplete`, `granted`,
   `revoked`, `ended`), and an import's source. The line's steward grants
   under the setting's rule for the kind of the line's scope (longest,
@@ -1815,8 +1817,11 @@ by hand, and published in editions (VAN-3018). The code is
   at the grant ends it at the start of the day after its end and files
   its steward an item and a re-check for each departure it covered.
   Editions carry the ones in force that reach them; each line shows how
-  many bend it. `vantage_exceptions_import` brings other stores' in;
-  `GET /api/v1/exceptions` is what deploy code writes exemptions from.
+  many bend it. A rule the line's `checked_by` later drops stays named,
+  reads as stale, bends nowhere, and files the line's steward an item.
+  `vantage_exceptions_import` brings other stores' in, and sets the rules
+  of one seen before; `GET /api/v1/exceptions` is what deploy code
+  writes exemptions from.
 - **Who reads a standard** (VAN-3093). One check in
   `packages/hub/src/standards/access.ts` decides it, and the web pages,
   `GET /api/v1/standards/<scope>`, `GET /api/v1/exceptions`, and the

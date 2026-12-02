@@ -115,10 +115,10 @@ export async function inventoryOf(db: Db, orgId: string, hub: string): Promise<E
     }
   }
 
-  const exceptions = await db.query<{ number: number; line: string; scope: string; state: string; ends: string | null; things: string[]; reason: string; asked_by: string | null; granted_by: string | null }>('select number, line, scope, state, ends::text as ends, things, reason, asked_by, granted_by from standard_exceptions where org_id = $1 order by number', [orgId]);
+  const exceptions = await db.query<{ number: number; line: string; scope: string; state: string; ends: string | null; things: string[]; rules: string[]; reason: string; asked_by: string | null; granted_by: string | null }>('select number, line, scope, state, ends::text as ends, things, rules, reason, asked_by, granted_by from standard_exceptions where org_id = $1 order by number', [orgId]);
   for (const e of exceptions) {
     const name = scopeName(e.scope);
-    out.push({ blueprint: `${PREFIX}exception`, key: k('exception', e.number), title: `exceptions/${e.number} in ${name}`, fields: kept({ scope: name, state: e.state, ends: e.ends, things: e.things, asked_by: e.asked_by, granted_by: e.granted_by, url: at(`/program/${encodeURIComponent(name)}`) }), relations: { line: recKey.get(e.line) ?? null } });
+    out.push({ blueprint: `${PREFIX}exception`, key: k('exception', e.number), title: `exceptions/${e.number} in ${name}`, fields: kept({ scope: name, state: e.state, ends: e.ends, things: e.things, rules: e.rules, asked_by: e.asked_by, granted_by: e.granted_by, url: at(`/program/${encodeURIComponent(name)}`) }), relations: { line: recKey.get(e.line) ?? null } });
   }
 
   const conflicts = await db.query<{ number: number; kind: string; scope: string; lines: string[]; stewards: { steward: string | null }[]; state: string; ruling: string | null }>('select number, kind, scope, lines, stewards, state, ruling from standard_conflicts where org_id = $1 order by number', [orgId]);

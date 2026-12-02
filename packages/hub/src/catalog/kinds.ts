@@ -140,6 +140,7 @@ export const BLUEPRINTS: readonly Blueprint[] = [
       state: { type: 'enum', title: 'State', values: ['requested', 'incomplete', 'granted', 'revoked', 'ended'] },
       ends: { type: 'string', title: 'Ends', description: 'The last day it is in force.' },
       things: { type: 'array', title: 'Covers' },
+      rules: { type: 'array', title: 'Rules', description: "The rules it bends, of its line's checked by; none is every rule." },
       asked_by: { type: 'user', title: 'Asked by' },
       granted_by: { type: 'user', title: 'Granted by' },
       url,

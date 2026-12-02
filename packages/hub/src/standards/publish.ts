@@ -21,7 +21,7 @@ import { scopeSetting } from '../scopes/setting.ts';
 import { isDomainLine } from './access.ts';
 import { assemble, byFacet, chainOf, changesOf, hashBody, ownPart, passedDown, withConflicts, withDomains, type ClashFacts, type OwnLine } from './build.ts';
 import { fileChecks, type Filing } from './checks.ts';
-import { exceptionRefs, inForceExceptions, pinsFor } from './exceptions.ts';
+import { exceptionRefs, inForceExceptions, pinsFor, staleRules } from './exceptions.ts';
 import { machineGate, type GateFacts } from './gate.ts';
 import { bindingKey, EMPTY_BODY, ESTATE, scopeKey, scopeName, type EditionBody, type EditionState, type Manifest, type PackPin, type ScopeKey, type StandardLine } from './model.ts';
 import { citingPages, clearNext, hasStandards, latestEditions, lockStandards, markingRecords, openConflicts, ownLines, publishPending, teamWorkspaces, workspacePairs, writeEdition } from './repo.ts';
@@ -157,7 +157,7 @@ export async function rebuildStandards(ctx: Pick<AppContext, 'log'>, tx: Db, org
         refused = true;
       } else {
         await write('published', kept, base, version + 1, []);
-        if (setting.checks) filings.push(...checksFor(key, version + 1, base, kept, marking));
+        if (setting.checks) filings.push(...checksFor(key, version + 1, base, kept, marking), ...staleFor(key, version + 1, base, kept, byId));
         base = kept;
         version += 1;
         versions.set(key, version);
@@ -200,7 +200,7 @@ export async function rebuildStandards(ctx: Pick<AppContext, 'log'>, tx: Db, org
     const state: EditionState = problems.length ? 'refused' : 'published';
     await writeEdition(tx, orgId, { scope: key, version, state, hash, body, manifest, changes: changesOf(last?.body ?? EMPTY_BODY, body), problems, by });
     out.push({ scope: scopeName(key), version, state });
-    if (state === 'published' && setting.checks) filings.push(...checksFor(key, version, last?.body ?? EMPTY_BODY, body, marking));
+    if (state === 'published' && setting.checks) filings.push(...checksFor(key, version, last?.body ?? EMPTY_BODY, body, marking), ...staleFor(key, version, last?.body ?? EMPTY_BODY, body, byId));
   }
   if (out.length) ctx.log.info('standards.built', { orgId, editions: out.map((e) => `${e.scope}@${e.version} ${e.state}`) });
   // A published edition can move a line approved work rests on (VAN-3111).
@@ -241,7 +241,29 @@ function checksFor(key: ScopeKey, version: number, last: EditionBody, next: Edit
 async function heldScopes(db: Db, orgId: string, tree: readonly Scope[], gate: boolean): Promise<Set<ScopeKey>> {
   if (gate) return new Set<ScopeKey>(['', ...tree.map((s) => s.id)]);
   const out = new Set<ScopeKey>(['']);
-  for (const s of tree) if (!(await stewardOf(db, orgId, s.id))) out.add(s.id);
+  for (const s of tree) if (!(await stewardOf(db, orgId, s.id))) out.add(s.id);  return out;
+}
+
+/**
+ * What a newly published edition asks a line's steward to set right
+ * (VAN-3020): an exception in force that names a rule its line's
+ * checked_by stopped listing. The exception keeps the name and bends that
+ * rule nowhere; the steward narrows it, or asks for a new one.
+ */
+function staleFor(key: ScopeKey, version: number, last: EditionBody, next: EditionBody, byId: ReadonlyMap<string, Scope>): Filing[] {
+  const edition = `${scopeName(key)}@${version}`;
+  const out: Filing[] = [];
+  for (const x of next.exceptions) {
+    const line = next.lines.find((l) => l.record === x.line_record);
+    const stale = line ? staleRules(x.rules ?? [], line.position.checked_by) : [];
+    if (!line || !stale.length) continue;
+    const before = last.lines.find((l) => l.record === x.line_record);
+    const was = last.exceptions.some((e) => e.exception === x.exception) && before ? staleRules(x.rules ?? [], before.position.checked_by) : [];
+    if (was.length === stale.length) continue;
+    const from = byId.get(line.from);
+    const steward = (line.topic !== undefined ? from?.topics[line.topic]?.steward : undefined) ?? from?.steward;
+    out.push({ subject: `exception-rules:${x.exception}`, cause: edition, title: `Set exceptions/${x.exception} right: ${line.ref} is no longer checked by ${stale.join(', ')}`, body: `exceptions/${x.exception} bends ${line.ref} on ${x.rules!.join(', ')}, and standard/${edition} lists ${line.position.checked_by.length ? line.position.checked_by.join(', ') : 'no rule'} in its checked_by. It bends ${stale.join(', ')} nowhere now.\n\nRead exceptions/${x.exception}. Revoke it and ask for one on the rules that check the line now, or set its line's checked_by back.`, records: [line.record], ...(steward ? { stewards: [steward] } : {}) });
+  }
   return out;
 }
 
