@@ -4,18 +4,22 @@
  * it and every field it changed, old to new. The events are the item's own
  * log (VAN-3006); this file folds them in order, keeping what each field
  * held, so a change reads "Size: not set → M" without a second store.
+ * What a tracker's people did (its history and comments, VAN-3090) reads as
+ * theirs, at the tracker's time, and the stream is in the order things
+ * happened; the mirror's own writes read as the tracker.
  */
 import type { AppContext } from '../context.ts';
 import type { Found } from '../tracking/access.ts';
-import { NEXT_ROUND, type EventData, type LabelValue, type LinkRel, type Owner } from '../tracking/state.ts';
+import { NEXT_ROUND, type EventData, type LabelValue, type LinkRel, type Owner, type Said } from '../tracking/state.ts';
 import { ACTED } from '../tracking/live-run.ts';
 import { people } from '../tracking/read.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { ownerKey, ownerLabels } from '../tracking/owner.ts';
 import { linkText } from '../tracking/links.ts';
+import { trackerName } from '../tracking/mirrored.ts';
 
-/** Who wrote an entry: a person, an agent for a person, or the hub acting on proof. */
-export type TimelineBy = 'person' | 'agent' | 'proof';
+/** Who wrote an entry: a person, an agent for a person, the hub acting on proof, or a tracker's mirror. */
+export type TimelineBy = 'person' | 'agent' | 'proof' | 'tracker';
 
 export interface FieldChange {
   readonly field: string;
@@ -31,6 +35,8 @@ export interface TimelineEntry {
   readonly who: string;
   /** For an agent: the person it acts for. */
   readonly for?: string;
+  /** For a tracker's entry: which tracker, for its mark. */
+  readonly tracker?: string;
   /** What happened, in a few words, with no one named. */
   readonly what: string;
   readonly changes: readonly FieldChange[];
@@ -46,6 +52,8 @@ export interface RawEvent {
   readonly data: EventData;
   readonly actor?: string;
   readonly agent?: string;
+  /** Set when a tracker's mirror wrote it: the tracker. */
+  readonly tracker?: string;
   /** Each link's target as a person reads it, by target. */
   readonly target?: string;
 }
@@ -69,6 +77,9 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
   let labels: Record<string, LabelValue> = {};
   const out: TimelineEntry[] = [];
   const nameOf = (id: string): string => names.get(id) ?? 'a person';
+  let tracker: string | undefined;
+  // A tracker's history says each change with who and when; the mirror's own reads of it would say them twice.
+  const history = events.some((e) => e.data.type === 'tracked');
   const ownerName = (o: Owner | null | undefined): string | undefined => (o ? (owners.get(ownerKey(o)) ?? 'someone') : undefined);
   const setLabels = (next: Readonly<Record<string, LabelValue | null>>): FieldChange[] => {
     const cs: FieldChange[] = [];
@@ -88,11 +99,15 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
   };
   for (const e of events) {
     const d = e.data;
-    const by: TimelineBy = e.agent ? 'agent' : e.actor ? 'person' : 'proof';
-    const who = e.agent ?? e.actor ?? 'Proof';
-    const base = { at: e.at, by, who, ...(e.agent && e.actor ? { for: e.actor } : {}) };
+    const by: TimelineBy = e.tracker ? 'tracker' : e.agent ? 'agent' : e.actor ? 'person' : 'proof';
+    const who = e.tracker ? trackerName(e.tracker) : (e.agent ?? e.actor ?? 'Proof');
+    const base = { at: e.at, by, who, ...(e.agent && e.actor ? { for: e.actor } : {}), ...(e.tracker ? { tracker: e.tracker } : {}) };
     const push = (what: string, changes: FieldChange[] = [], extra: Partial<Pick<TimelineEntry, 'text' | 'proof'>> = {}): void => {
       out.push({ ...base, what, changes, ...extra });
+    };
+    // What a person said or did in the tracker is theirs, at the tracker's time.
+    const theirs = (s: Said, what: string, changes: FieldChange[] = [], extra: Partial<Pick<TimelineEntry, 'text'>> = {}): void => {
+      out.push({ at: s.at, by: 'person', who: s.by ? (names.get(s.by) ?? s.name) : s.name, what, changes, ...extra });
     };
     switch (d.type) {
       case 'created':
@@ -101,6 +116,8 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
         owner = ownerName(d.owner);
         scope = d.scope ?? undefined;
         labels = { ...d.labels };
+        tracker = d.imported?.tracker;
+        if (d.imported && d.askerId) out.push({ at: d.imported.opened, by: 'person', who: nameOf(d.askerId), what: `opened it in ${trackerName(d.imported.tracker ?? 'its tracker')}`, changes: [] });
         push(d.imported ? `brought it in from ${d.imported.ticket}` : 'created it', [...change('State', undefined, d.state), ...(owner ? change('Owner', undefined, owner) : []), ...Object.entries(d.labels).flatMap(([k, v]) => change(fieldName(k), undefined, label(v)))]);
         break;
       case 'changed': {
@@ -124,9 +141,12 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
         if (d.state !== undefined) state = d.state;
         if (d.title !== undefined) title = d.title;
         if (d.owner !== undefined) owner = ownerName(d.owner);
-        push('read a change from its tracker', cs);
+        if (!history) push('read a change from its tracker', cs);
         break;
       }
+      case 'tracked':
+        theirs(d.said, `changed it in ${trackerName(tracker ?? 'its tracker')}`, d.changes.map((c) => ({ field: c.field, ...(c.from !== undefined ? { from: c.from } : {}), ...(c.to !== undefined ? { to: c.to } : {}) })));
+        break;
       case 'relabeled':
         push('relabeled it, as its kind changed', setLabels(d.labels));
         break;
@@ -151,7 +171,8 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
         push('stopped watching it');
         break;
       case 'noted':
-        push(d.to ? (d.to === NEXT_ROUND ? 'wrote to its next run' : `wrote to run ${d.to}`) : 'noted', [], { text: `${d.text}${d.from ? `\n\nFrom ${d.from}` : ''}` });
+        if (d.said) theirs(d.said, `commented in ${trackerName(tracker ?? 'its tracker')}`, [], { text: d.text });
+        else push(d.to ? (d.to === NEXT_ROUND ? 'wrote to its next run' : `wrote to run ${d.to}`) : 'noted', [], { text: `${d.text}${d.from ? `\n\nFrom ${d.from}` : ''}` });
         break;
       // A run's steps live in its runs panel; the timeline keeps its start, its end, and what a person did about it (VAN-3065).
       case 'run-started':
@@ -201,7 +222,26 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
         break;
     }
   }
-  return out;
+  // In the order things happened: a tracker's entries carry its own times, the rest the hub's.
+  return out.map((e, i) => ({ e, i })).sort((a, b) => a.e.at.localeCompare(b.e.at) || a.i - b.i).map((x) => x.e);
+}
+
+/** The people an event names beyond who wrote it: a holder, an asker, or who said it in a tracker. */
+function peopleIn(d: EventData): (string | null)[] {
+  switch (d.type) {
+    case 'claimed':
+    case 'held':
+    case 'released':
+      return [d.userId];
+    case 'created':
+      return [d.askerId];
+    case 'noted':
+      return [d.said?.by ?? null];
+    case 'tracked':
+      return [d.said.by];
+    default:
+      return [];
+  }
 }
 
 /** The most events a page folds; an item with more starts its timeline at the newest of them. */
@@ -213,7 +253,9 @@ export async function timelineOf(ctx: AppContext, f: Found): Promise<{ entries: 
     `select * from (select at, actor_id, agent_id, data, position from item_events where item_id = $1 order by position desc limit ${TIMELINE_MAX}) e order by position`,
     [f.item.id],
   );
-  const ids = rows.flatMap((r) => [r.actor_id, ...(r.data.type === 'claimed' || r.data.type === 'held' || r.data.type === 'released' ? [r.data.userId] : [])]);
+  const ids = rows.flatMap((r) => [r.actor_id, ...peopleIn(r.data)]);
+  const source = rows.find((r) => r.data.type === 'created')?.data;
+  const tracker = source?.type === 'created' ? source.imported?.tracker : undefined;
   const [names, agents, owners] = await Promise.all([
     people(ctx, ids),
     agentLabels(ctx.dbRead, rows.map((r) => r.agent_id)),
@@ -226,7 +268,7 @@ export async function timelineOf(ctx: AppContext, f: Found): Promise<{ entries: 
   const events = rows.map((r): RawEvent => ({
     at: new Date(r.at).toISOString(),
     data: r.data,
-    ...(r.actor_id ? { actor: names.get(r.actor_id) ?? 'a person' } : {}),
+    ...(tracker && r.actor_id?.startsWith('connector:') ? { tracker } : r.actor_id ? { actor: names.get(r.actor_id) ?? 'a person' } : {}),
     ...(r.agent_id ? { agent: agents.get(r.agent_id) ?? 'an agent' } : {}),
     ...(r.data.type === 'linked' || r.data.type === 'unlinked' ? { target: targets.get(r.data.target) ?? r.data.target } : {}),
   }));

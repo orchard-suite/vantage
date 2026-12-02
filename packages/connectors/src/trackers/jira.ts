@@ -1,7 +1,7 @@
 /**
  * Reads a Jira Cloud project for an import, with the jira connector's own
  * client: every issue by JQL, with its fields, links, parent, comments,
- * and attachments. Jira writes rich text as a document tree (ADF); the
+ * attachments, and change log (VAN-3090). Jira writes rich text as a document tree (ADF); the
  * reader turns it into Markdown. Every entry reads through the site's gate
  * (`jiraSite`), so a busy site is waited out, not a failed run.
  */
@@ -9,7 +9,7 @@ import { z } from 'zod';
 import { fetchJson, HttpError, type ConnectorContext } from '../connector.ts';
 import { mediaType } from '../media-type.ts';
 import { jiraHeaders, jiraSite, searchJql, type JiraIssue } from '../connectors/jira/client.ts';
-import { isoOf, linkTypeOf, withInverses, type Ticket, type TicketLink, type TicketPerson, type TicketValue, type TrackerReader } from './ticket.ts';
+import { HISTORY_CHANGES_MAX, historyValue, isoOf, linkTypeOf, withInverses, type Ticket, type TicketHistory, type TicketLink, type TicketPerson, type TicketValue, type TrackerReader } from './ticket.ts';
 import { extraValue, NO_EXTRA, resolveFields, siteFields, type ExtraFields } from './jira-fields.ts';
 
 /** The most fields a source names beyond the usual ones: room for a mapping that places every custom field a busy site has. */
@@ -72,10 +72,12 @@ interface JiraUser {
   accountId?: string;
   emailAddress?: string;
   displayName?: string;
+  /** `app` for an app's own account, such as Jira's automation: the tracker's own changes, never a person's. */
+  accountType?: string;
 }
 
 const person = (u: JiraUser | null | undefined): TicketPerson | undefined =>
-  u ? { ...(u.accountId ? { login: u.accountId } : {}), ...(u.emailAddress ? { email: u.emailAddress } : {}), ...(u.displayName ? { name: u.displayName } : {}) } : undefined;
+  u ? { ...(u.accountId ? { login: u.accountId } : {}), ...(u.emailAddress ? { email: u.emailAddress } : {}), ...(u.displayName ? { name: u.displayName } : {}), ...(u.accountType === 'app' ? { system: true as const } : {}) } : undefined;
 
 const FIELDS = ['summary', 'description', 'status', 'issuetype', 'priority', 'assignee', 'reporter', 'created', 'updated', 'resolutiondate', 'statuscategorychangedate', 'labels', 'components', 'duedate', 'parent', 'issuelinks', 'comment', 'attachment', 'fixVersions', 'versions', 'timeoriginalestimate', 'timeestimate', 'timespent'];
 
@@ -171,7 +173,86 @@ async function commentsOf(ctx: Ctx, h: Record<string, string>, i: JiraIssue): Pr
   return got;
 }
 
-async function ticketOf(ctx: Ctx, h: Record<string, string>, i: JiraIssue, extra: ExtraFields): Promise<Ticket> {
+interface JiraHistory {
+  id: string;
+  author?: JiraUser;
+  /** An ISO time, or milliseconds since the epoch from the bulk read. */
+  created: string | number;
+  items?: { field: string; fromString?: string | null; toString?: string | null }[];
+}
+
+/** Jira's words for the system fields its change log names by id. */
+const HISTORY_FIELDS: Readonly<Record<string, string>> = {
+  summary: 'Summary',
+  description: 'Description',
+  status: 'Status',
+  resolution: 'Resolution',
+  assignee: 'Assignee',
+  reporter: 'Reporter',
+  priority: 'Priority',
+  duedate: 'Due date',
+  labels: 'Labels',
+  issuetype: 'Issue Type',
+  timeoriginalestimate: 'Original Estimate',
+  timeestimate: 'Remaining Estimate',
+  timespent: 'Time Spent',
+  WorklogId: 'Worklog',
+};
+
+/** One change log entry as a ticket keeps it. */
+function historyOf(c: JiraHistory): TicketHistory {
+  const by = person(c.author);
+  return {
+    id: c.id,
+    ...(by ? { by } : {}),
+    at: typeof c.created === 'number' ? new Date(c.created).toISOString() : isoOf(c.created),
+    changes: (c.items ?? []).slice(0, HISTORY_CHANGES_MAX).map((x) => {
+      const from = historyValue(x.fromString);
+      const to = historyValue(x.toString);
+      return { field: HISTORY_FIELDS[x.field] ?? x.field, ...(from !== undefined ? { from } : {}), ...(to !== undefined ? { to } : {}) };
+    }),
+  };
+}
+
+/** Issues one change log read takes. */
+const CHANGELOG_ISSUES = 100;
+
+/**
+ * The change log of each issue, by issue id, oldest first, read in bulk a
+ * hundred issues at a time. A site that will not answer it gives none, and
+ * the tickets carry no history rather than fail the run.
+ */
+async function historiesOf(ctx: Ctx, h: Record<string, string>, issues: readonly JiraIssue[]): Promise<Map<string, TicketHistory[]> | undefined> {
+  const ids = issues.flatMap((i) => (i.id ? [i.id] : []));
+  const out = new Map<string, TicketHistory[]>(ids.map((id) => [id, []]));
+  try {
+    for (let at = 0; at < ids.length; at += CHANGELOG_ISSUES) {
+      let next: string | undefined;
+      do {
+        const body = { issueIdsOrKeys: ids.slice(at, at + CHANGELOG_ISSUES), maxResults: 1000, ...(next !== undefined ? { nextPageToken: next } : {}) };
+        const page = await fetchJson<{ issueChangeLogs?: { issueId: string; changeHistories?: JiraHistory[] }[]; nextPageToken?: string }>(ctx, `${ctx.config.url.replace(/\/$/, '')}/rest/api/3/changelog/bulkfetch`, { method: 'POST', headers: h, body: JSON.stringify(body) });
+        for (const l of page.issueChangeLogs ?? []) out.get(l.issueId)?.push(...(l.changeHistories ?? []).map(historyOf));
+        next = page.nextPageToken;
+      } while (next !== undefined);
+    }
+  } catch (err) {
+    if (!(err instanceof HttpError) || ![400, 403, 404].includes(err.status)) throw err;
+    ctx.log.warn('jira change log not read', { project: ctx.config.project, status: err.status });
+    return undefined;
+  }
+  for (const list of out.values()) list.sort((a, b) => a.at.localeCompare(b.at));
+  return out;
+}
+
+/** The tickets for one page of issues, with the page's change logs read in one go. */
+async function ticketsOf(ctx: Ctx, h: Record<string, string>, issues: readonly JiraIssue[], extra: ExtraFields): Promise<Ticket[]> {
+  const logs = await historiesOf(ctx, h, issues);
+  const out: Ticket[] = [];
+  for (const i of issues) out.push(await ticketOf(ctx, h, i, extra, logs && i.id ? logs.get(i.id) : undefined));
+  return out;
+}
+
+async function ticketOf(ctx: Ctx, h: Record<string, string>, i: JiraIssue, extra: ExtraFields, history: readonly TicketHistory[] | undefined): Promise<Ticket> {
   const f = i.fields;
   const reporter = person(f['reporter'] as JiraUser | null);
   // A status in the done category is closed even when the workflow sets no resolution.
@@ -192,6 +273,7 @@ async function ticketOf(ctx: Ctx, h: Record<string, string>, i: JiraIssue, extra
       return { id: c.id, ...(author ? { author } : {}), at: isoOf(c.created), text: adfText(c.body) };
     }).filter((c) => c.text.trim()),
     attachments: ((f['attachment'] as { id: string; filename: string; content: string; size?: number; mimeType?: string }[] | undefined) ?? []).map((a) => ({ id: a.id, name: a.filename, url: a.content, ...(a.size !== undefined ? { size: a.size } : {}), ...(a.mimeType ? { contentType: mediaType(a.mimeType) } : {}) })),
+    ...(history ? { history: [...history] } : {}),
   };
 }
 
@@ -227,7 +309,7 @@ export async function readJiraTickets(given: Ctx, opts: { readonly sinceMinutes?
   const since = opts.sinceMinutes !== undefined ? ` AND updated >= -${Math.max(1, Math.ceil(opts.sinceMinutes))}m` : '';
   const read: Ticket[] = [];
   for await (const page of searchJql(ctx, ctx.config.url, h, { jql: `project = "${ctx.config.project}"${since} ORDER BY key ASC`, fields: fieldsFor(extra), pageSize: ctx.config.pageSize })) {
-    for (const i of page) read.push(await ticketOf(ctx, h, i, extra));
+    read.push(...(await ticketsOf(ctx, h, page, extra)));
   }
   ctx.log.info('jira project read', { project: ctx.config.project, issues: read.length, ...(opts.sinceMinutes !== undefined ? { sinceMinutes: opts.sinceMinutes } : {}) });
   // A full read that finds nothing may be an archived project, which answers no search: read it key by key.
@@ -293,11 +375,13 @@ export async function readJiraTicketsByKey(given: Ctx, keys: readonly string[], 
     const chunk = keys.slice(at, at + BULK);
     const bulk = await fetchJson<{ issues?: JiraIssue[] }>(ctx, `${ctx.config.url.replace(/\/$/, '')}/rest/api/3/issue/bulkfetch`, { method: 'POST', headers: h, body: JSON.stringify({ issueIdsOrKeys: chunk, fields: fieldsFor(extra) }) });
     const answered = new Map((bulk.issues ?? []).map((i) => [i.key, i]));
+    const found: JiraIssue[] = [];
     for (const key of chunk) {
       const issue = answered.get(key) ?? (await issueByKey(ctx, h, key, extra));
-      if (issue?.key === key) tickets.push(await ticketOf(ctx, h, issue, extra));
+      if (issue?.key === key) found.push(issue);
       else gone.push(key);
     }
+    tickets.push(...(await ticketsOf(ctx, h, found, extra)));
   }
   ctx.log.info('jira tickets read by key', { project: ctx.config.project, keys: keys.length, tickets: tickets.length, gone: gone.length });
   return { tickets, gone };
@@ -316,13 +400,15 @@ export async function walkJiraKeys(given: Ctx, h: Record<string, string>, opts: 
   while (next - 1 - last < gap) {
     const keys = Array.from({ length: LANES }, (_, i) => next + i);
     const issues = await Promise.all(keys.map((n) => issueByKey(ctx, h, `${project}-${n}`, extra)));
+    const here: JiraIssue[] = [];
     for (const [i, issue] of issues.entries()) {
       if (!issue) continue;
       const n = keys[i]!;
       last = Math.max(last, n);
       if (issue.key !== `${project}-${n}`) moved++;
-      else found.push(await ticketOf(ctx, h, issue, extra));
+      else here.push(issue);
     }
+    found.push(...(await ticketsOf(ctx, h, here, extra)));
     next += LANES;
   }
   const missing = last - found.length - moved;

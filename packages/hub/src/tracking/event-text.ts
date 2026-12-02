@@ -32,7 +32,9 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
     case 'moved':
       return `${d.question ? 'asked' : d.answer !== undefined ? 'answered' : 'moved'} ${d.from} → ${d.to}${d.grade ? `, done, ${d.grade}` : ''}${d.note ? `: ${line(d.note)}` : ''}${d.options ? ` (${d.options.join(' / ')})` : ''}`;
     case 'mirrored':
-      return `mirrored from its tracker${d.state !== undefined ? `, in ${d.state}` : ''}${[d.title !== undefined ? 'title' : '', d.labels ? 'labels' : '', d.owner !== undefined ? 'owner' : '', d.bodyId ? 'body' : ''].filter(Boolean).map((x, i) => `${i ? ',' : ';'} ${x}`).join('')}`;
+      return `mirrored from its tracker${d.state !== undefined ? `, in ${d.state}` : ''}${[d.title !== undefined ? 'title' : '', d.labels ? 'labels' : '', d.owner !== undefined ? 'owner' : '', d.askerId !== undefined ? 'asker' : '', d.bodyId ? 'body' : ''].filter(Boolean).map((x, i) => `${i ? ',' : ';'} ${x}`).join('')}`;
+    case 'tracked':
+      return `changed ${d.changes.map((c) => c.field).join(', ') || 'it'} in its tracker`;
     case 'restated':
       return d.from === d.to ? `restated: ${d.to} is now ${d.class}, as its kind changed` : `restated ${d.from} → ${d.to}, as its kind moved onto another lifecycle`;
     case 'relabeled':

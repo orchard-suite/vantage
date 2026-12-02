@@ -73,7 +73,8 @@ export interface MirrorStarted {
  * lock keeps everyone else from adding it. A cut-over workspace is armed again only when no item there was ever made
  * or changed by anyone but its mirror's connector (VAN-3078). A mirror armed again, or put again with another mapping
  * or kind, owes a full read (`read_all`): its next run reads every ticket, meets each item it wrote by the ticket's
- * key, gives it what the mapping now says, and sends every file still owed.
+ * key, gives it what the mapping now says, and sends every file still owed. A new mapping or kind starts the list of
+ * what the mapping could not place again (VAN-3090).
  */
 export async function startMirror(ctx: AppContext, p: Principal, slug: string, input: MirrorInput): Promise<MirrorStarted> {
   const ws = await owned(ctx, p, slug);
@@ -99,7 +100,8 @@ export async function startMirror(ctx: AppContext, p: Principal, slug: string, i
   await ctx.db.query(
     `insert into workspace_mirrors (workspace_id, org_id, source_id, tracker, site, project, kind_id, mapping, live, started_by, once) values ($1, $2, $3, 'jira', $4, $5, $6, $7, true, $8, $9)
      on conflict (workspace_id) do update set source_id = excluded.source_id, site = excluded.site, project = excluded.project, kind_id = excluded.kind_id, mapping = excluded.mapping, once = excluded.once, live = true, cut_by = null, cut_at = null,
-       read_all = workspace_mirrors.read_all or $10::boolean or workspace_mirrors.mapping is distinct from excluded.mapping or workspace_mirrors.kind_id is distinct from excluded.kind_id`,
+       read_all = workspace_mirrors.read_all or $10::boolean or workspace_mirrors.mapping is distinct from excluded.mapping or workspace_mirrors.kind_id is distinct from excluded.kind_id,
+       unmapped = case when workspace_mirrors.mapping is distinct from excluded.mapping or workspace_mirrors.kind_id is distinct from excluded.kind_id then '{}'::jsonb else workspace_mirrors.unmapped end`,
     [ws.id, p.orgId, found.id, site, config.data.project, kind.id, input.mapping, p.userId.startsWith('connector:') ? null : p.userId, input.once ?? null, rearm],
   );
   if (input.sister !== undefined) await setSister(ctx, p, ws.slug, input.sister);

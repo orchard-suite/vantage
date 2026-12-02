@@ -15,9 +15,9 @@ import { cutMirror, mirrorsOf, setReadOnly, setSister, startMirror } from '../wo
 import { MEMBERS_MAX, MemberSchema, setMembers } from '../workspace-members.ts';
 import { mirrorOfWorkspace, type MirrorRow } from '../sources/mirror.ts';
 
-/** A mirror as the API answers it. */
-export function mirrorJson(m: MirrorRow): Record<string, unknown> {
-  return { tracker: m.tracker, site: m.site, project: m.project, live: m.live, ...(m.once ? { once: m.once } : {}), ...(m.read_all ? { readAll: true } : {}), startedAt: m.started_at, ...(m.cut_at ? { cutAt: m.cut_at } : {}), unmapped: m.unmapped };
+/** A mirror as the API answers it; `withMapping` adds its mapping file, which only the mirror's own answer carries (VAN-3090). */
+export function mirrorJson(m: MirrorRow, withMapping = false): Record<string, unknown> {
+  return { tracker: m.tracker, site: m.site, project: m.project, live: m.live, ...(m.once ? { once: m.once } : {}), ...(m.read_all ? { readAll: true } : {}), startedAt: m.started_at, ...(m.cut_at ? { cutAt: m.cut_at } : {}), ...(withMapping ? { mapping: m.mapping } : {}), unmapped: m.unmapped };
 }
 
 /** What a workspace's answer says of its lock, its mirror, its sister, and the mirrors under it. */
@@ -33,11 +33,11 @@ export function mirrorRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
   const app = new Hono<HubEnv>();
   const path = '/workspaces/:workspace/mirror';
 
-  reg.add({ method: 'get', path, summary: "The workspace's mirror (VAN-3076): its tracker, project, whether it is live, and what its mapping could not place", tag: 'workspaces', params: ['workspace'], auth: 'viewer', responses: { '200': 'its mirror', '404': 'it mirrors nothing' } });
+  reg.add({ method: 'get', path, summary: "The workspace's mirror (VAN-3076): its tracker, project, whether it is live, its mapping, and what the mapping could not place since it last changed (VAN-3090)", tag: 'workspaces', params: ['workspace'], auth: 'viewer', responses: { '200': 'its mirror', '404': 'it mirrors nothing' } });
   app.get(path, async (c) => {
     const ws = await requireWorkspace(ctx.db, c.get('principal'), c.req.param('workspace'), 'viewer');
     const m = await mirrorOfWorkspace(ctx.db, ws.id);
-    return m ? c.json(mirrorJson(m)) : c.json({ error: `${ws.slug} mirrors nothing` }, 404);
+    return m ? c.json(mirrorJson(m, true)) : c.json({ error: `${ws.slug} mirrors nothing` }, 404);
   });
 
   reg.add({ method: 'put', path, summary: "Make the workspace a live mirror of the Jira project its jira-mirror connector reads (VAN-3076): from then on only that connector writes it. A cut-over workspace is armed again when nothing but its mirror's connector ever wrote an item there (VAN-3078): it owes a full read, so its next run reads every ticket, meets the items it wrote by ticket key, and sends every file still owed. Put again with another mapping or kind, a live mirror owes the same full read, which gives the items already mirrored what the mapping now says. Each label the mapping fills that a kind it places tickets into lacks is declared on that kind first (declared, in the answer): a number for a time field, a choice for values mapped to choices, a date for a date, else text, a field with several values joined by a comma. Owner or org admin", tag: 'workspaces', params: ['workspace'], body: { connector: 'the slug of a jira-mirror connector in the workspace', kind: "the prefix of the workspace's kind its tickets become", mapping: "the import's mapping file, as YAML", sister: 'optional: the native workspace it sits under', once: 'optional: cut or archive, a copy run once (VAN-3078): once every ticket is pushed and written and no file is owed the hub cuts it over, and with archive archives it' }, auth: 'user', responses: { '200': 'live', '409': 'it was cut over and someone else wrote an item there; the answer names the first such write' } });

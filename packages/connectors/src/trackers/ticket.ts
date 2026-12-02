@@ -9,6 +9,20 @@
 import { z } from 'zod';
 import type { ConnectorContext } from '../connector.ts';
 
+/** What an import's dry run counts, among what it could not place, for each person its real run makes a pending person (VAN-3090). */
+export const PENDING_PEOPLE = 'people (pending until they sign in)';
+
+/** The most field changes one history entry keeps. */
+export const HISTORY_CHANGES_MAX = 50;
+/** The longest value a history change copies; a longer one, or one of several lines, is named by its field alone. */
+export const HISTORY_VALUE_MAX = 160;
+
+/** A history value as a ticket keeps it: one short line, or left out. */
+export const historyValue = (v: string | null | undefined): string | undefined => {
+  const t = v?.trim();
+  return t && t.length <= HISTORY_VALUE_MAX && !t.includes('\n') ? t : undefined;
+};
+
 /** A person as a tracker names them; `system` marks an account the tracker uses for its own changes. */
 export const TicketPersonSchema = z
   .object({
@@ -52,6 +66,19 @@ export const TicketSchema = z
     comments: z.array(z.object({ id: z.string(), author: TicketPersonSchema.optional(), at: z.string(), text: z.string() }).strict()),
     attachments: z.array(z.object({ id: z.string(), name: z.string(), url: z.string(), size: z.number().optional(), contentType: z.string().optional(), sha256: z.string().regex(/^[0-9a-f]{64}$/).optional().describe("Set when a mirror's connector already sent the file's bytes to the hub (VAN-3076)") }).strict()),
     formerKeys: z.array(z.string()).optional().describe('Keys it had before it moved from another project'),
+    history: z
+      .array(
+        z
+          .object({
+            id: z.string().min(1),
+            by: TicketPersonSchema.optional(),
+            at: z.string(),
+            changes: z.array(z.object({ field: z.string().min(1), from: z.string().optional(), to: z.string().optional() }).strict()).max(HISTORY_CHANGES_MAX),
+          })
+          .strict(),
+      )
+      .optional()
+      .describe("Who changed what and when, from the tracker's change log, oldest first (VAN-3090); a reader that cannot read it leaves it out"),
   })
   .strict();
 
@@ -59,6 +86,7 @@ export type TicketPerson = z.output<typeof TicketPersonSchema>;
 export type TicketValue = z.output<typeof TicketValueSchema>;
 export type TicketLink = Ticket['links'][number];
 export type TicketAttachment = Ticket['attachments'][number];
+export type TicketHistory = NonNullable<Ticket['history']>[number];
 export type Ticket = z.output<typeof TicketSchema>;
 
 /**

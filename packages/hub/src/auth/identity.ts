@@ -199,11 +199,8 @@ export async function learnAddresses(tx: Db, log: Logger, orgId: string, userId:
     const h = held.get(address);
     if (h?.userId === userId) continue;
     if (h?.pending && !h.disabled) {
-      const items = await handOver(tx, orgId, h.userId, userId);
-      await tx.query('update person_addresses set user_id = $2 where user_id = $1', [h.userId, userId]);
-      await tx.query('update users set disabled_at = now() where id = $1', [h.userId]);
+      await mergePending(tx, log, orgId, h.userId, userId, source);
       for (const [a, x] of held) if (x.userId === h.userId) held.set(a, { userId, pending: false, disabled: false });
-      log.info('identity.pending.merged', { pendingId: h.userId, userId, items, source });
       learned.push(address);
       continue;
     }
@@ -216,6 +213,18 @@ export async function learnAddresses(tx: Db, log: Logger, orgId: string, userId:
   }
   if (learned.length) log.info('identity.addresses.learned', { userId, source, count: learned.length });
   return learned;
+}
+
+/**
+ * Brings a pending person into the person who turned out to be them: each
+ * open item they own or hold is handed over by its own events, every address
+ * they were known by moves across, and the pending row is closed. Call inside a transaction.
+ */
+export async function mergePending(tx: Db, log: Logger, orgId: string, pendingId: string, userId: string, source: AddressSource): Promise<void> {
+  const items = await handOver(tx, orgId, pendingId, userId);
+  await tx.query('update person_addresses set user_id = $2 where user_id = $1', [pendingId, userId]);
+  await tx.query('update users set disabled_at = now() where id = $1', [pendingId]);
+  log.info('identity.pending.merged', { pendingId, userId, items, source });
 }
 
 async function createPersonalWorkspace(tx: Db, orgId: string, user: UserRow, log: Logger): Promise<void> {

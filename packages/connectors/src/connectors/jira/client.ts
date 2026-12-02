@@ -27,6 +27,8 @@ export async function jiraHeaders(ctx: Pick<ConnectorContext, 'secrets'>, s: Jir
 }
 
 export interface JiraIssue {
+  /** Jira's own id: the change log is read by it. */
+  id?: string;
   key: string;
   fields: Record<string, unknown> & {
     summary?: string;

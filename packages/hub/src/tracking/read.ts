@@ -131,12 +131,18 @@ export function proofText(p: Proof): string {
 /** An attested day in the words every surface uses for it (VAN-3038). */
 export const attestedText = (day: string): string => `done on ${day}, attested`;
 
+/** Who each actor is: a person by their address or name, or a connector that wrote as its own app by its name. */
 export async function people(ctx: AppContext, ids: readonly (string | null)[]): Promise<Map<string, string>> {
   const want = [...new Set(ids.filter((x): x is string => !!x))];
   if (!want.length) return new Map();
   const rows = await ctx.db.query<{ id: string; label: string }>("select id, coalesce(email, display_name, subject) as label from users where id = any($1::text[])", [want]);
-  return new Map(rows.map((r) => [r.id, r.label]));
+  const connectors = want.filter((id) => id.startsWith(CONNECTOR)).map((id) => id.slice(CONNECTOR.length));
+  const apps = connectors.length ? await ctx.db.query<{ id: string; name: string }>('select id, name from sources where id = any($1::text[])', [connectors]) : [];
+  return new Map([...rows.map((r) => [r.id, r.label] as const), ...apps.map((r) => [`${CONNECTOR}${r.id}`, r.name] as const)]);
 }
+
+/** How the log names a connector that wrote as its own app. */
+const CONNECTOR = 'connector:';
 
 /** "<agent> for <person>", or the person alone for their own act (VAN-2009). */
 export const actingText = (person: string, agent: string | undefined): string => (agent ? `${agent} for ${person}` : person);

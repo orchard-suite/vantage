@@ -8,13 +8,15 @@
  *
  * A steward the scope tree names who has never signed in is a pending
  * person: a user with only that address. They own what names them, and
- * their first sign-in by any of their addresses makes the row theirs.
+ * their first sign-in by any of their addresses makes the row theirs. A
+ * person a tracker names who has never signed in is one too (VAN-3090),
+ * known by their tracker account and shown by the name the tracker gives.
  */
 import type { Db } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 
 /** Where the hub learned an address. */
-export type AddressSource = 'sign-in' | 'scope-tree' | 'admin';
+export type AddressSource = 'sign-in' | 'scope-tree' | 'admin' | 'tracker';
 
 /** An address as the hub keys it: lower case, a `person:` prefix dropped; undefined when it is no address. */
 export function normalAddress(raw: string | null | undefined): string | undefined {
@@ -110,5 +112,46 @@ export async function pendingPerson(tx: Db, orgId: string, addresses: readonly s
   const made = await tx.query<{ id: string }>('insert into users (id, org_id, subject, email, pending_since) values ($1, $2, $3, $4, now()) on conflict (org_id, subject) do nothing returning id', [id, orgId, `pending:${first}`, first]);
   if (!made.length) return undefined;
   for (const address of [first, ...rest]) await tx.query("insert into person_addresses (org_id, address, user_id, source) values ($1, $2, $3, 'scope-tree') on conflict do nothing", [orgId, address, id]);
+  return id;
+}
+
+/**
+ * A tracker account as the hub keys it (VAN-3090): `tracker:<site host>/<account id>`,
+ * from the URL of a ticket on that site; undefined when the URL does not read.
+ */
+export function trackerAddress(ticketUrl: string, account: string): string | undefined {
+  const id = account.trim().toLowerCase();
+  if (!id) return undefined;
+  try {
+    return `tracker:${new URL(ticketUrl).host.toLowerCase()}/${id}`;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Who holds a tracker account now, when anyone does. */
+export async function trackerHolder(db: Db, orgId: string, address: string): Promise<{ userId: string; pending: boolean; disabled: boolean } | undefined> {
+  const row = await db.query<{ user_id: string; pending: boolean; disabled: boolean }>(
+    'select a.user_id, u.pending_since is not null as pending, u.disabled_at is not null as disabled from person_addresses a join users u on u.id = a.user_id where a.org_id = $1 and a.address = $2',
+    [orgId, address],
+  );
+  return row[0] ? { userId: row[0].user_id, pending: row[0].pending, disabled: row[0].disabled } : undefined;
+}
+
+/**
+ * A pending person for a tracker account nobody holds, shown by the name the
+ * tracker gives and known by their email too when it is given and free;
+ * answers their id, or the id of whoever made them first. Call inside a transaction.
+ */
+export async function pendingTrackerPerson(tx: Db, orgId: string, who: { readonly address: string; readonly email?: string | undefined; readonly name?: string | undefined }): Promise<string> {
+  const email = normalAddress(who.email);
+  const free = email && !(await holdersOf(tx, orgId, [email])).size ? email : undefined;
+  const id = randomId();
+  const made = await tx.query<{ id: string }>(
+    'insert into users (id, org_id, subject, email, display_name, pending_since) values ($1, $2, $3, $4, $5, now()) on conflict (org_id, subject) do nothing returning id',
+    [id, orgId, `pending:${who.address}`, free ?? null, who.name?.trim() || null],
+  );
+  if (!made.length) return (await tx.query<{ id: string }>('select id from users where org_id = $1 and subject = $2', [orgId, `pending:${who.address}`]))[0]!.id;
+  for (const address of [who.address, ...(free ? [free] : [])]) await tx.query("insert into person_addresses (org_id, address, user_id, source) values ($1, $2, $3, 'tracker') on conflict do nothing", [orgId, address, id]);
   return id;
 }

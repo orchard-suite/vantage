@@ -6,6 +6,8 @@
  * the agent.
  */
 
+import { PENDING_PEOPLE } from '@vantage/connectors';
+
 export interface ImportCounts {
   readonly tickets: number;
   /** Tickets that become new items. */
@@ -142,7 +144,13 @@ export function starterMapping(names: FieldNames, kind: string, u: Counted, stat
   }
   if (names.owner) lines.push(`owner: ${q(names.owner)}`);
   const people = Object.keys(u['people'] ?? {});
-  lines.push(people.length ? 'people:  # each login or email to a person\'s email in the hub, team:<slug>, or ~' : 'people: {}', ...people.map((p) => `  ${q(p)}: ~`));
+  const pending = Object.keys(u[PENDING_PEOPLE] ?? {});
+  lines.push(
+    people.length ? 'people:  # each login or email to a person\'s email in the hub, team:<slug>, or ~ to leave them out' : 'people: {}  # each login or email to a person\'s email in the hub, team:<slug>, or ~ to leave them out',
+    ...people.map((p) => `  ${q(p)}: ~`),
+    // A person the hub does not know yet comes in as a pending person; an email joins them to their account when they sign in.
+    ...pending.map((p) => `  # ${q(p)}: "<their email>"  # comes in as a pending person`),
+  );
   const fields = Object.keys(u['fields with no mapping'] ?? {});
   lines.push(fields.length ? 'labels:  # each field, custom fields among them, to { label: <name> }, { scope: { <value>: <scope id> } }, { section: <heading> } for prose, or ~ to leave it out' : 'labels: {}', ...fields.map((f) => `  ${q(f)}: ~`));
   lines.push('dates: {}  # { created: <date label>, closed: <date label> } keeps when each ticket was opened and closed');
