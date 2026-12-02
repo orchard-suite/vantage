@@ -4,7 +4,7 @@
  * dragged to order them) with the starred documents under them; then every
  * space they may open, flat under one heading per scope (shell-groups.ts),
  * each heading the scope's team space; then what they hid. The open space
- * shows its lines: Room, its Boards (one per kind, folded), Records, Docs, and its other parts
+ * shows its lines: Room, its Boards (one per kind, folded), Goals, Records, Standard, Docs, and its other parts
  * folded under More. At its foot, a new team workspace and how to connect
  * an agent.
  */
@@ -70,16 +70,19 @@ function spaceLines(c: Ctx, w: FrameWorkspace, s: ShellSpace | undefined): strin
   const n = c.node;
   // Inside the space, a kind reads by its job when the space keeps one kind for it (VAN-3103), else by its name without the space's own.
   const kindLabel = (k: ShellSpace['kinds'][number]): string => `<span class="key">${esc(k.prefix)}</span>${esc((k.job && ONE_PER_SPACE[k.job]) ?? shortKind(k.name, w.name))}`;
-  const kinds = s?.kinds ?? [];
+  // Goals are not work (VAN-3085): their kinds leave the Boards for one Goals line.
+  const kinds = (s?.kinds ?? []).filter((k) => !k.goal);
+  const goals = (s?.kinds ?? []).filter((k) => k.goal);
   const regs = s?.registries ?? [];
   let h = line(ico('layers', 14), 'Room', base, n === 'room');
   if (kinds.length === 1) h += line(ico('board', 14), kindLabel(kinds[0]!), tab('work', `&kind=${encodeURIComponent(kinds[0]!.prefix)}`), n === 'work' || n === `work:${kinds[0]!.prefix}`, kinds[0]!.count);
   else if (kinds.length > 1) {
     // Boards folds like More, open while the page is one of them.
-    const onBoard = n === 'work' || (n?.startsWith('work:') ?? false);
+    const onBoard = n === 'work' || kinds.some((k) => n === `work:${k.prefix}`);
     const rows = kinds.map((k) => line('', kindLabel(k), tab('work', `&kind=${encodeURIComponent(k.prefix)}`), n === `work:${k.prefix}`, k.count)).join('');
     h += `<details class="tn tn-more"${onBoard ? ' open' : ''}><summary class="nv">${ico('right', 12).replace('<svg', '<svg class="tw"')}${ico('board', 14)}<span class="t">Boards</span><span class="ct">${kinds.length}</span></summary><div class="tree">${rows}${line('', 'All boards', tab('work'), n === 'work')}</div></details>`;
   }
+  if (goals.length) h += line(ico('target', 14), 'Goals', `${base}/goals`, n === 'goals' || goals.some((k) => n === `work:${k.prefix}`), goals.reduce((t, k) => t + k.count, 0));
   const seal = '<span class="seal" aria-hidden="true"></span>';
   const records = (prefix?: string): string => `${base}/records${prefix ? `?registry=${encodeURIComponent(prefix)}` : ''}`;
   if (regs.length === 1) h += line(seal, `Records <span class="key">${esc(regs[0]!.prefix)}</span>`, records(), n === 'records' || n === `records:${regs[0]!.prefix}`, regs[0]!.count);

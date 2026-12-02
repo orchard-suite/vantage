@@ -16,6 +16,7 @@ import { dayOf } from '../day.ts';
 import { normalAddress } from '../auth/people.ts';
 import { agentLabel } from '../auth/agents.ts';
 import { floorRuns, type FloorRun } from '../floor/read.ts';
+import { goalsView, type GoalsView } from '../tracking/goals-view.ts';
 
 export const CLASSES = ['not-started', 'in-progress', 'done', 'parked'] as const;
 
@@ -137,4 +138,15 @@ export async function roomModel(ctx: AppContext, p: Principal, ws: { readonly id
     proposed: all.filter((d) => d.status === 'proposed').length,
     away,
   };
+}
+
+/**
+ * The goals the Room shows (VAN-3085): this year's, or next year's while
+ * this year holds none, so a space that plans ahead shows its plan.
+ */
+export async function roomGoals(ctx: AppContext, p: Principal, slug: string, year = Number(dayOf().slice(0, 4))): Promise<GoalsView> {
+  const now = await goalsView(ctx, p, slug, year);
+  if (now.goals.length) return now;
+  const next = await goalsView(ctx, p, slug, year + 1);
+  return next.goals.length ? next : now;
 }

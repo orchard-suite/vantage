@@ -271,7 +271,8 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
     const csrf = c.get('csrf');
     const body = goalsBody(view, workspace ? spaceName(workspace, p.userId) : view.workspace);
-    return c.html(appPage({ title: `Goals ${view.year}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: workspace ? { kind: 'workspace', slug: workspace.slug } : { kind: 'home' }, agents, body }));
+    const crumbs = workspace ? [{ label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` }, { label: `Goals ${view.year}` }] : [{ label: `Goals ${view.year}` }];
+    return c.html(appPage({ title: `Goals ${view.year}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: workspace ? { kind: 'workspace', slug: workspace.slug } : { kind: 'home' }, node: 'goals', crumbs, agents, body }));
   });
 
   // An item's plan (VAN-5011): the roadmap surface over the item and every item below it.

@@ -101,5 +101,6 @@ export const GOAL_CSS = `
 .gl-kids .t,.gl-row .t{flex:1;min-width:min(200px,100%)}
 .gl-kids .m,.gl-row .m{color:var(--muted);font-size:var(--fs-s)}
 .gl-row .gl-warn{flex-basis:100%;margin:0}
+.gl-boards{display:flex;flex-wrap:wrap;gap:4px 16px;margin:8px 0 0;font-size:var(--fs-s)}
 @media (max-width:640px){.gl-tiles{grid-template-columns:1fr}.gl-row{margin-left:calc(var(--depth) * 10px)}}
 `;

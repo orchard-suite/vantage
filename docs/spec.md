@@ -712,7 +712,9 @@ export interface IndexTarget {
   in starts hidden; hidden spaces wait under Show hidden at the foot,
   and search, the palette, and links still find them. The open space shows its Room; its Boards, one per kind,
   named without the space's own name and folded unless the page is one of
-  them; its Records, its Standard, its Docs (one line to the space's
+  them; its Goals (one line
+  for every kind built on goal, which leaves the Boards, to
+  `/w/<slug>/goals`); its Records, its Standard, its Docs (one line to the space's
   documents in the Library), and its other parts under More, each with its count
   (items, records, the standard's edition, documents) from one count the
   pages share. The panel folds from the rail or
@@ -784,8 +786,10 @@ export interface IndexTarget {
   notices of the week fold under From the hub, and `/work` and
   `/?show=mentions` land on the Desk. On a phone it is one review card at
   a time, its acts full width, then what comes next. A
-  workspace opens on its Room (`/w/<slug>`): its items by class as one
-  bar, then who holds what now, one row per person and per agent with the
+  workspace opens on its Room (`/w/<slug>`): its goals for the year
+  (next year's while this year holds none), together by weight and the
+  heaviest as cards, each with its progress (VAN-3085); its work by class
+  as one bar, never counting goals, then who holds what now, one row per person and per agent with the
   open items each holds, and each agent that worked there lately but holds
   nothing there now with the run it works elsewhere (from the Floor), then
   what is next and nobody holds, what it

@@ -49,6 +49,10 @@ export const ROOM_CSS = `
 .rm-lane time,.rm-m{flex:none;color:var(--muted);font-size:var(--fs-s)}
 .rm-about{padding-top:8px;border-top:1px solid var(--line)}
 .rm-ico{display:inline-grid;place-items:center;color:var(--muted)}
+.rm-gsum{display:flex;align-items:center;gap:10px;margin:0 0 10px;color:var(--muted);font-size:var(--fs-s)}
+.rm-gcards{padding:0}
+.rm-goals{padding-bottom:20px;border-bottom:1px solid var(--line)}
+.rm-goals .rm-next-year{margin-left:12px}
 @container main (max-width:1000px){.rm-lanes{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.rm-lanes>.rm-lane:first-child{grid-column:1/-1}}
 @container main (max-width:720px){
 .rm-row{grid-template-columns:minmax(0,1fr)}
