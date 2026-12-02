@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.95.0](https://github.com/orchard-suite/vantage/compare/v4.94.0...v4.95.0) (2026-12-02)
+
+### Features
+
+* **vantage:** declare product areas and features ([0bc6044](https://github.com/orchard-suite/vantage/commit/0bc604446b2468de632b13a08ef9f3784c25f751))
+
 ## [4.94.0](https://github.com/orchard-suite/vantage/compare/v4.93.1...v4.94.0) (2026-12-02)
 
 ### Features
