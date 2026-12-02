@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.128.1](https://github.com/orchard-suite/vantage/compare/v4.128.0...v4.128.1) (2026-12-02)
+
+### Bug Fixes
+
+* **vantage:** lineup look reads its steering scope ([c1c01cf](https://github.com/orchard-suite/vantage/commit/c1c01cfe668e34d0fdb12ed2639e04ced7ecb88f))
+
 ## [4.128.0](https://github.com/orchard-suite/vantage/compare/v4.127.1...v4.128.0) (2026-12-02)
 
 ### Features
