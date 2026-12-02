@@ -30,7 +30,8 @@ describe('the frame', () => {
   test('a rail place lights its rail button and no row; a page in a space lights its row and no rail button', async () => {
     const cases: [string, string][] = [
       ['/', 'Desk'],
-      ['/runs/~', 'Floor'],
+      ['/floor', 'Floor'],
+      ['/agents', 'Floor'],
       ['/?show=all', 'Library'],
       ['/?q=beacon', 'Search'],
       ['/account', ''],

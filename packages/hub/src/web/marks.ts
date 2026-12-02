@@ -1,6 +1,7 @@
 /** The small marks every list shares (VAN-5010): a work item's ring, a record's seal, and an agent's face. */
 import type { Row } from '../tracking/read.ts';
 import { escapeHtml } from './html.ts';
+import { agentFace as grammarAgentFace } from './grammar.ts';
 import { familyFor, initials } from './people-faces.ts';
 import { nameOf } from './people.ts';
 import { namesIn } from '../auth/people.ts';
@@ -16,9 +17,9 @@ export function seal(status: 'proposed' | 'accepted' | 'superseded' | 'deprecate
   return `<span class="seal ${status}" aria-hidden="true"></span>`;
 }
 
-/** An agent's face: the mark's colors in a rounded square, with a dot while it works. */
+/** An agent's face wherever a row shows who works (VAN-5017): the grammar's square face with its two letters, a dot while it works. */
 export function agentFace(label: string, live: boolean): string {
-  return `<span class="agent-face${live ? ' live' : ''}" title="${escapeHtml(label)}" aria-hidden="true"></span>`;
+  return grammarAgentFace(label, live, 'sm');
 }
 
 /** A person's face alone, in a row, their name on hover. */

@@ -17,7 +17,7 @@ import type { FrameOptions, FramePlace } from './frame.ts';
 /** Where each rail place opens. */
 export const RAIL = {
   desk: '/',
-  floor: '/runs/~',
+  floor: '/floor',
   library: '/?show=all',
   settings: '/account',
 } as const;

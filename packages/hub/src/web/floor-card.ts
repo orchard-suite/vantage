@@ -20,7 +20,7 @@ export const agentName = (a: Pick<FloorRun['agent'], 'name' | 'host'>): string =
 /** An instant as a dense line says it: the time alone today, else its day and time; the zone is in the title. */
 export function shortWhen(at: string): string {
   const w = whenText(at).replace(/ [A-Z]{2,5}$/, '');
-  return w.startsWith('Today, ') ? w.slice(7) : w;
+  return /^today, /i.test(w) ? w.slice(7) : w;
 }
 
 /** A sum of money: dollars as $1.84, any other currency by its code. */

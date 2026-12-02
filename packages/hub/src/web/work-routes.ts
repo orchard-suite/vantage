@@ -6,9 +6,7 @@
  */
 import { programPartText, programThing } from '../program/thing.ts';
 import { programBody } from './program-page.ts';
-import { hrefOn, runHtml, runsHtml, runsView } from './runs-page.ts';
 import { analyticsHref, analyticsHtml, analyticsView } from './analytics-page.ts';
-import { isRun, runWhole, whereOf } from '../tracking/runs.ts';
 import { escapeHtml } from './html.ts';
 import { Hono } from 'hono';
 import type { AppContext } from '../context.ts';
@@ -271,31 +269,6 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
     const csrf = c.get('csrf');
     return c.html(appPage({ title: `program/${id}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'work' }, agents, body: programBody(id, text, part, await linksFor(ctx, p, keysOf(text))) }));
-  });
-
-  // Runs (VAN-3074, VAN-3081): a scope's, a workspace's, your workspaces' (~), or the estate's lanes with the chosen run, or one run whole, as runs/<id> answers it.
-  app.get('/runs/:id', async (c) => {
-    const p = c.get('principal');
-    if (!p) throw unauthorized();
-    const id = c.req.param('id');
-    const after = c.req.query('after');
-    let body: string;
-    if (await isRun(ctx, p, id)) {
-      const r = await runWhole(ctx, p, id, after && /^\d+$/.test(after) ? { after: Number(after) } : {});
-      const links = await linksFor(ctx, p, [...r.items.map((i) => i.key), ...r.filed.map((f) => f.key), ...r.events.map((e) => e.key), ...(r.handout?.items ?? [])]);
-      body = `<header class="part-head"><h1>Run</h1></header>${runHtml(r, links, (_w, run, next) => `/runs/${encodeURIComponent(run ?? id)}${next !== undefined ? `?after=${next}` : ''}`, { span: 'day', mine: false }, after ? Number(after) : undefined)}`;
-    } else {
-      const where = await whereOf(ctx, p, id);
-      const v = await runsView(ctx, p, where, { w: c.req.query('w'), run: c.req.query('run'), after });
-      const base = `/runs/${encodeURIComponent(id)}`;
-      const here = where.kind === 'workspace' || where.kind === 'scope' ? { label: where.name, base } : undefined;
-      body = `<header class="part-head"><h1>Runs in ${escapeHtml(where.name)}</h1></header>${runsHtml(v, hrefOn(base), { after: after ? Number(after) : undefined, here })}`;
-    }
-    const workspaces = await memberWorkspaces(ctx.db, p);
-    const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);
-    const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
-    const csrf = c.get('csrf');
-    return c.html(appPage({ title: `runs/${id}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'runs' }, agents, body }));
   });
 
   // Analytics (VAN-3081): a week of counted facts at any zoom, as analytics/<zoom> answers it.

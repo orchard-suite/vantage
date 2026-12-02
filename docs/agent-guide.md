@@ -2751,9 +2751,10 @@ runs.
   `runs/<run>#events@<position>`.
 - Over HTTP the same answers are `GET /api/v1/runs/<scope>?w=day:2026-11-29`
   (`w=mine,day:2026-11-29` for their own) and `GET /api/v1/runs/<run>`,
-  and a person sees them on the Runs tab of a workspace and at
-  `/runs/<scope>`, `/runs/~`, and `/runs/estate`, with one zoom picker and
-  one Mine or Everyone switch.
+  and a person sees them on the Floor (`/floor`): one card per run at
+  work, the runs that stopped before they finished, and today's finished
+  runs, with each run's page at `/runs/<run>` and each agent's at
+  `/agents/<agent>`.
 
 ### Analytics
 

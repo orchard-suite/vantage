@@ -41,6 +41,8 @@ export const ITEM_CSS = `
 .item-talk h2:not(:first-child){margin-top:26px}
 .item-history{list-style:none;margin:0;padding:0 0 0 18px;border-left:1px solid var(--line2);display:flex;flex-direction:column;gap:10px;font-size:var(--fs-s);color:var(--ink2)}
 .item-history li{position:relative;display:flex;flex-direction:column;gap:1px;line-height:1.5;overflow-wrap:anywhere}
+.item-history .item-said{display:flex;gap:6px;align-items:flex-start}
+.item-history .item-said>.avatar,.item-history .item-said>.ag-face,.item-history .item-said>.sysface{margin-top:2px}
 .item-history time{font-size:var(--fs-xs);color:var(--muted);font-variant-numeric:tabular-nums}
 .item-history li::before{content:"";position:absolute;left:-22.5px;top:6px;width:8px;height:8px;border-radius:var(--r-pill);background:var(--panel);border:1.5px solid var(--line2)}
 .item-history li:first-child::before{border-color:var(--accent);background:var(--accent)}

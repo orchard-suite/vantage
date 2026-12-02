@@ -116,8 +116,10 @@ describe('the account page', () => {
   test('the Floor is a rail place, and Analytics and every place the rail leaves out are a command in the palette', async () => {
     const t = await testApp();
     const me = await t.bearer('reader');
-    const runs = await (await t.app.request('/runs/~', { headers: me.headers })).text();
-    expect(runs).toContain('<a class="rb" href="/runs/~" data-rail="floor" aria-current="page"');
+    const old = await t.app.request('/runs/~', { headers: me.headers });
+    expect([old.status, old.headers.get('location')]).toEqual([301, '/floor']);
+    const runs = await (await t.app.request('/floor', { headers: me.headers })).text();
+    expect(runs).toContain('<a class="rb" href="/floor" data-rail="floor" aria-current="page"');
     const analytics = await t.app.request('/analytics/~', { headers: me.headers });
     expect(analytics.status).toBe(200);
     const html = await analytics.text();

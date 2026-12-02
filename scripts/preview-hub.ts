@@ -152,6 +152,19 @@ async function seed(t: TestApp): Promise<void> {
   await call(t, triage('run-stopped'), 'POST', `/items/${keys[2]}/move`, { to: 'doing' });
   await call(t, triage('run-stopped'), 'POST', '/runs/end', {});
   await call(t, ada.headers, 'PUT', '/items', { item: keys[4], delegate: true });
+  // The Floor: a run Ada steers, one she stopped that still beats, another finished with its cost, and a standing delegation.
+  await call(t, ada.headers, 'POST', '/runs/run-live/steer', { text: 'Keep the old view until the new one ships.' });
+  await call(t, vantage('run-paused'), 'POST', '/runs/beat', {});
+  await call(t, vantage('run-paused'), 'POST', `/items/${keys[5]}/hold`, { claim: 120 });
+  await call(t, vantage('run-paused'), 'POST', `/items/${keys[5]}/move`, { to: 'doing' });
+  await call(t, vantage('run-paused'), 'POST', `/items/${keys[5]}/notes`, { text: 'The cards draw; the spend line is next.' });
+  await call(t, ada.headers, 'POST', '/runs/run-paused/stop');
+  await call(t, vantage('run-early'), 'POST', `/items/${keys[6]}/hold`, { claim: 60 });
+  await call(t, vantage('run-early'), 'POST', `/items/${keys[6]}/release`, { run: { summary: 'Steering reaches the run as a note on its item.', proof: ['commit 7d1e0aa'], seconds: 2400, cost: { amount: 2.4, currency: 'USD' } } });
+  const vantageId = (await t.ctx.db.query<{ id: string }>("select id from agents where name = 'beacon'"))[0]!.id;
+  await call(t, ada.headers, 'POST', '/delegations', { agent: vantageId, scope: 'beacon', policy: ['file', 'link', 'order', 'status'], never: ['close'], ends: `${new Date().getUTCFullYear() + 1}-01-15` });
+  // The runs that still work beat while the preview runs, as a bridge would.
+  setInterval(() => void Promise.all(['run-live', 'run-paused'].map((r) => call(t, vantage(r), 'POST', '/runs/beat', {}).catch(() => undefined))), 15_000).unref?.();
 
   // Records: accepted ones, one that binds (the standard), two proposed that wait on Ada, and a clash between two.
   await call(t, ada.headers, 'POST', `/workspaces/${beacon.slug}/registries`, { prefix: 'BEA', name: 'Beacon decisions' });

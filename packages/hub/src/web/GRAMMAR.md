@@ -101,8 +101,10 @@ bun scripts/preview-hub.ts 4400   # then open http://localhost:4400
 It holds the scope tree Acme > Technology > Platform and Payments, with the
 programs Beacon and Comet; the spaces Beacon, Comet, Platform, Payments,
 and Ada's own; the kind `BCN` (Beacon roadmap) with 34 items in every
-state, owned and held by people; three agents (one working now, one that
-finished, one stopped before it finished, and an item delegated to them);
+state, owned and held by people; three agents (one working now that Ada
+steered, one she stopped that still beats, runs that finished with their
+cost, one whose session closed before it finished, an item delegated to
+them, and a standing delegation over Beacon);
 three questions waiting on Ada; two proposed records she owns; a conflict
 between two records; a record that binds (a line of the standard); a
 diagram, a page, and a deck; a starred document; and two starred spaces.

@@ -24,7 +24,9 @@ import { proposalSection } from './proposal-view.ts';
 import { goalSection, type Reading } from './goal-view.ts';
 import { standingSection, type Barred, type EvidenceRow } from './work-evidence.ts';
 import { dayText, whenText } from '../day.ts';
-import { agentFace, historyLine, named, person, ring } from './marks.ts';
+import { historyLine, named, person, ring } from './marks.ts';
+import { agentFace } from './grammar.ts';
+import { writerFace } from './writer.ts';
 import { itemCrumbs, linksSection, partsSection, planHref, setsDateHtml } from './item-tree.ts';
 import type { Related } from '../tracking/related.ts';
 import { AGENT_LABELS } from './insight-view.ts';
@@ -166,7 +168,7 @@ export function itemBody(ws: AccessibleWorkspace | undefined, wsName: string, m:
   const files = m.files.length ? `<h2>Files</h2><ul class="dec-links">${m.files.map((f) => `<li><a href="${escapeHtml(api)}/files/${encodeURIComponent(f.id)}">${escapeHtml(f.name)}</a> <span class="caps">${f.size.toLocaleString('en-US')} bytes</span></li>`).join('')}</ul>` : '';
   // A link's line names its relation alone; a part-of link names the parent the page knows.
   const linkWords = (t: string): string => t.replace(/\blinked part of$/, parent ? `made it a part of ${parent.key}` : 'linked it as a part').replace(/\b(un)?linked (waits on|came from|relates|duplicates|decision|proof|box|view|toward|threatens|became|adds|changes|retires)$/, (_, un: string | undefined, rel: string) => `${un ? 'removed' : 'added'} a "${rel}" link`);
-  const events = m.history.map((x) => { const h = historyLine(x); return `<li>${h.at ? `<time>${escapeHtml(h.at)}</time>` : ''}<span>${keyedHtml(linkWords(h.text), m.keys)}</span></li>`; }).join('');
+  const events = m.history.map((x) => { const h = historyLine(x); const face = writerFace(x.replace(/^\d{4}-\d\d-\d\d \d\d:\d\d(?: [A-Z]{2,5})? /, '')); return `<li>${h.at ? `<time>${escapeHtml(h.at)}</time>` : ''}<span class="item-said">${face}<span>${keyedHtml(linkWords(h.text), m.keys)}</span></span></li>`; }).join('');
   // One stream, as a person follows the work: what happened, the notes on it, and the note they add next.
   const activity = events || notes || noteForm ? `<h2>Activity</h2><ol class="item-history" data-live="history">${events}${notes}</ol>${noteForm}` : '';
   const body = m.insight
