@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.130.0](https://github.com/orchard-suite/vantage/compare/v4.129.0...v4.130.0) (2026-12-02)
+
+### Features
+
+* **vantage:** goals offer only years that hold goals ([0b0b5d7](https://github.com/orchard-suite/vantage/commit/0b0b5d71df46f7ff2c19a76e82b2afd5ad4a2a95))
+
 ## [4.129.0](https://github.com/orchard-suite/vantage/compare/v4.128.2...v4.129.0) (2026-12-02)
 
 ### Features
