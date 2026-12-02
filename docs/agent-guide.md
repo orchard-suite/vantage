@@ -2967,6 +2967,77 @@ policy.
   The person must write each item a change touches. An agent never
   accepts or declines one.
 
+### Routines
+
+A routine sets a delegation's agent to work on its own: a standing
+delegation with a trigger. The hub fires it, and the agent's runtime
+runs. The person who granted the delegation, or an admin, makes one with
+a `vantage_write` to `routines`, or `POST /api/v1/routines`; an agent
+never does:
+
+```markdown
+---
+delegation: 3              # the standing delegation it sits on
+name: Take what starts
+on: moved                  # moved, delegated, event, or schedule
+kind: PLAN                 # moved: a card dropped into this state of this kind
+to: building
+handout: one               # one item a run, or pack (with pack: 10)
+---
+
+Pick up whatever starts building.
+```
+
+- `on: moved` fires when an item of `kind` moves into `to`; `on:
+  delegated` when an owner delegates an item to its agent by name; `on:
+  event` on the item events in `events: [created, moved]` whose item
+  matches `query: "label: size=large"`; `on: schedule` on a five-field
+  `cron` in the estate's time zone, with the open items its `query`
+  matches then, or with none for work that needs no item (a weekly
+  status). A schedule never stands in for an event that says the same.
+- It fires only on items its delegation gives the agent (an item handed
+  to the agent by name is the one exception), never on an event its own
+  agent made, and not again on an item it handed in the last 15
+  minutes or that its agent holds now.
+- Each fire puts one `vantage.routine.fired` event on the broker, naming
+  the routine, its items, and `run`: the run id the hub made. The
+  runtime starts a session that sends that id as its run and
+  `routine:<number>` as its run kind, so every claim, change, and cost
+  of the run reads back to the routine.
+- `vantage_read routines/3` shows one; `routines/3#runs` lists each run
+  it fired, newest first, with its items, its state, and its cost, or
+  why it held back. A patch of its header changes its terms, and `state:
+  paused`, `on`, or `ended` pauses, resumes, or ends it. The agent's
+  person may pause or end it too.
+
+A budget caps what an agent or a routine spends: money in a currency,
+tokens, runs, or items, a day, a week, or a month. `vantage_read budgets`
+lists the ones you may read with what each used; a write of its lines
+sets them, and a line left out is lifted. An agent's person sets its
+budget; a routine's delegation's grantor sets the routine's:
+
+```markdown
+- agent runner on box-1 (agt_...): 20 USD a month
+- routine 3: 10 runs a day
+```
+
+At a budget, the queue gives you nothing and says which budget you
+reached, a claim of a new item is refused, and a routine holds back. Note
+on each item you hold what you did so far, and stop; the people who
+answer for you are told once in the window. Spend is read from what you
+report: put your run's cost and tokens in `finish`.
+
+A person takes back what a run changed in one act: `{"undo": {"run":
+"<run>", "preview": true}}` in `vantage_item`, or `POST
+/api/v1/runs/<run>/undo`. Each change becomes a new event that reverses
+it; nothing is erased. A change someone made since to the same field is
+left, and the preview names its position: send `positions: [n]` to undo
+it anyway. A move goes back only where the lifecycle draws the move and
+you may make it, an item the run filed is dropped, and notes, files, and
+the run's own claims and record stay. Each item it touches takes a note
+naming the run. The run's person, the delegation's grantor, or an admin
+undoes it; an agent never does.
+
 ### Risks and requests
 
 A program keeps its risks and its front door beside its work, in kinds

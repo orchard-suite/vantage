@@ -101,6 +101,9 @@ async function haystack(ctx: AppContext, p: Principal, given: Address, query: st
     case 'exception':
     case 'delegations':
     case 'delegation':
+    case 'routines':
+    case 'routine':
+    case 'budgets':
     case 'ask':
     case 'queries':
     case 'query':

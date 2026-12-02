@@ -1900,6 +1900,22 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   policy. An item its owner handed to the agent one by one is worked
   under that hand-off. The queue offers an agent every open item a
   delegation in force gives it (VAN-2010).
+- **Routines, budgets, and undo** (VAN-3054). A routine is a standing
+  delegation with a trigger: a move of a kind's item into a state, an
+  item delegated to the delegation's agent by name, item events whose
+  item matches a query, or a cron schedule. The delegation's grantor makes
+  one at `routines` in the text verbs or `/api/v1/routines`. The hub fires
+  it from a job that reads the item events since its bookmark, never on
+  its own agent's events, and keeps each fire: one `vantage.routine.fired`
+  event on the broker names the routine, its items, and the run id the
+  runtime works them under. A hand-out rule on the routine (one item a
+  run, or a pack) says how items group into runs. A budget on an agent or
+  a routine, at `budgets`, caps money, tokens, runs, or items in a day, a
+  week, or a month: the queue gives nothing past it, a new claim is
+  refused, a routine holds back, and the people who answer for it are
+  told once in the window. A person undoes a run, or picked changes of
+  it, as new events that reverse each one; a change someone made since
+  to the same field is shown and left unless named.
 - **Proposals.** A change a background run may not make alone, or one a
   person puts before others to accept, is an item of the shipped kind
   `proposal`, and an agent in a session never proposes to its own person

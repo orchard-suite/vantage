@@ -32,6 +32,10 @@ import { exceptionsThing } from '../standards/exception-text.ts';
 import { readException } from '../standards/exception-write.ts';
 import { scopeThing } from '../scopes/profile.ts';
 import { readStanding, standingsOutline } from '../tracking/standing-text.ts';
+import { readRoutine, routinesOutline } from '../tracking/routine-text.ts';
+import { ROUTINES } from '../tracking/routine.ts';
+import { BUDGETS, readBudgets } from '../tracking/budget-text.ts';
+import { sha256 } from '../crypto.ts';
 import { statusThing } from '../status/write.ts';
 import { programThing } from '../program/thing.ts';
 import { runsLink, runsThing } from '../tracking/runs-text.ts';
@@ -131,6 +135,16 @@ export async function readThing(ctx: AppContext, p: Principal, given: Address): 
     case 'delegation': {
       const { text, standing } = await readStanding(ctx, p, a.number);
       return { address: `delegations/${a.number}`, version: String(standing.position), text, kind: 'markdown' };
+    }
+    case 'routines':
+      return { address: ROUTINES, version: String(Date.now()), text: (await routinesOutline(ctx, p)).join('\n'), kind: 'markdown' };
+    case 'routine': {
+      const { text, routine } = await readRoutine(ctx, p, a.number);
+      return { address: `${ROUTINES}/${a.number}`, version: `${routine.position}.${(await sha256(text)).slice(0, 8)}`, text, kind: 'markdown' };
+    }
+    case 'budgets': {
+      const text = await readBudgets(ctx, p);
+      return { address: BUDGETS, version: (await sha256(text)).slice(0, 16), text, kind: 'markdown' };
     }
     case 'status':
       return { ...(await statusThing(ctx, p, a.at)), kind: 'markdown' };
