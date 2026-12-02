@@ -18,7 +18,7 @@ import { lockedItemText } from './mirrored.ts';
 import { classOf, kindByPrefix, startState, type KindDef, type KindRow } from './kinds.ts';
 import { attests, checkMove, membersOf, namedBy, type Members } from './gate.ts';
 import { gradeOfMove } from './grade.ts';
-import { answered, append, lockFeed, PendingStates, stateById, type Actor } from './store.ts';
+import { answered, append, lockFeed, PendingStates, stateById, type Actor, type ActorKind } from './store.ts';
 import { CLAIM_MINUTES, LINK_RELS, NEXT_ROUND, NOTE_MAX, TITLE_MAX, working, type Claim, type EventData, type ItemState, type LabelValue, type LinkRel, type Owner } from './state.ts';
 import { findItem, requireAuthor, type Found } from './access.ts';
 import { goalUnderGoal, heldLink, linkTarget, refuseLoop } from './links.ts';
@@ -54,9 +54,12 @@ export function actorOf(p: Principal): Actor {
   if (p.module) return { userId: `app:${p.module.clientId}`, kind: 'app', agentId: null, surface: `app:${p.module.clientId}` };
   // A person who acted through a module's client is the actor, and the module is where it came from. An agent acts for its person, and both are recorded.
   // An agent's act names its run (VAN-3074): the one it sent, else its agent's own; a person's own act names none.
+  // A person is only a person's own sign-in: a key with no agent, or an issuer bearer from no named client, is a token, since a script holds one as easily as a person.
   const agent = isAgent(p);
   const run = agent ? (p.run ?? (p.agent ? runOf(p) : null)) : null;
-  return { userId: p.userId, kind: agent ? 'agent' : 'person', agentId: p.agent?.id ?? null, ...(run ? { run } : {}), surface: p.client ? `${p.surface}:${p.client}` : p.surface };
+  const key = !agent && (p.via === 'token' || (p.via === 'issuer' && !p.client));
+  const kind: ActorKind = p.importing ? 'import' : agent ? 'agent' : key ? 'token' : 'person';
+  return { userId: p.userId, kind, agentId: p.agent?.id ?? null, ...(run ? { run } : {}), ...(p.token ? { tokenId: p.token.id } : {}), surface: p.client ? `${p.surface}:${p.client}` : p.surface };
 }
 
 /** Whether this call comes from the run that holds the claim: the same person, and the same run (VAN-2009). */

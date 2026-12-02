@@ -9,7 +9,7 @@
  */
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
-import { NOT_WORK } from '../forecast/plan.ts';
+import { NOT_WORK } from '../forecast/not-work.ts';
 import { inService } from '../in-service.ts';
 
 /** The fewest open items that can be too many. */
