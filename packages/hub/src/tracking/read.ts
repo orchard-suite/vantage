@@ -4,6 +4,7 @@
  * files are parts read in pages. A list is asked for by field and by page,
  * filled after the access check in its own query, and answers its total.
  */
+import { TIME_SEEN } from './time-seen.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { maybe, type Db } from '../db/db.ts';
@@ -411,12 +412,14 @@ export async function changes(ctx: AppContext, p: Principal, opts: { after?: num
     params.push(opts.kinds.map((k) => k.toUpperCase()));
     kinds = ` and k.prefix = any($${params.length}::text[])`;
   }
+  params.push(p.userId);
+  const seen = TIME_SEEN('e', params.length);
   const vis = visibleWhere(reach, params.length + 1);
   params.push(...vis.params);
   const limit = Math.min(Math.max(1, opts.limit ?? 100), CHANGES_LIMIT);
   // The feed reads the primary: a reader that saw a position must never miss an event a replica has not caught up to.
   const rows = await ctx.db.query<{ position: string; key: string; prefix: string; type: EventData['type']; at: Date; actor_id: string | null; agent_id: string | null; under_delegation: string | null; proposal: string | null; actor_kind: string; surface: string; data: EventData }>(
-    `select e.position, i.key, k.prefix, e.type, e.at, e.actor_id, e.agent_id, e.under_delegation, (select key from items p where p.id = e.proposal) as proposal, e.actor_kind, e.surface, e.data from item_events e join items i on i.id = e.item_id join item_kinds k on k.id = i.kind_id where e.org_id = $1 and e.position > $2${kinds} and ${vis.sql} order by e.position limit ${limit}`,
+    `select e.position, i.key, k.prefix, e.type, e.at, e.actor_id, e.agent_id, e.under_delegation, (select key from items p where p.id = e.proposal) as proposal, e.actor_kind, e.surface, e.data from item_events e join items i on i.id = e.item_id join item_kinds k on k.id = i.kind_id where e.org_id = $1 and e.position > $2${kinds} and ${seen} and ${vis.sql} order by e.position limit ${limit}`,
     params,
   );
   const who = await people(ctx, rows.map((x) => x.actor_id));
@@ -444,8 +447,8 @@ export const PART_PAGE = 20;
 export async function history(ctx: AppContext, f: Found, opts: { before?: number; limit?: number } = {}): Promise<{ lines: string[]; total: number; next?: number }> {
   const limit = Math.min(Math.max(1, opts.limit ?? PART_PAGE), 100);
   const rows = await ctx.db.query<{ position: string; type: EventData['type']; at: Date; actor_id: string | null; agent_id: string | null; under_delegation: string | null; proposal: string | null; data: EventData; renewals: Renewals | null }>(
-    `select e.position, e.type, e.at, e.actor_id, e.agent_id, e.under_delegation, (select key from items p where p.id = e.proposal) as proposal, e.data, ${RENEWALS_SQL('e')} as renewals from item_events e where e.item_id = $1 and ${UNRENEWED_SQL('e')}${opts.before ? ' and e.position < $2' : ''} order by e.position desc limit ${limit}`,
-    opts.before ? [f.item.id, opts.before] : [f.item.id],
+    `select e.position, e.type, e.at, e.actor_id, e.agent_id, e.under_delegation, (select key from items p where p.id = e.proposal) as proposal, e.data, ${RENEWALS_SQL('e')} as renewals from item_events e where e.item_id = $1 and ${UNRENEWED_SQL('e')} and ${TIME_SEEN('e', 2)}${opts.before ? ' and e.position < $3' : ''} order by e.position desc limit ${limit}`,
+    opts.before ? [f.item.id, f.caller.userId, opts.before] : [f.item.id, f.caller.userId],
   );
   const who = await people(ctx, rows.map((x) => x.actor_id));
   const agents = await agentLabels(ctx.db, rows.map((x) => x.agent_id));

@@ -20,6 +20,7 @@ import { setWorkspaceProgram } from '../packages/hub/src/scopes/repo.ts';
 import { setTimeZone } from '../packages/hub/src/day.ts';
 import { seedDocuments } from './preview-seed-docs.ts';
 import { seedStandard } from './preview-seed-standard.ts';
+import { seedTime } from './preview-seed-time.ts';
 
 const port = Number(process.argv[2] ?? 4400);
 if (!Number.isInteger(port) || port <= 0) throw new Error('usage: bun scripts/preview-hub.ts <port>');
@@ -236,6 +237,7 @@ async function seed(t: TestApp): Promise<void> {
   await call(t, ada.headers, 'PUT', '/admin/limits', { house: { amount: 300, currency: 'USD' }, people: [{ person: sam.id, amount: 50, currency: 'USD' }] });
   await call(t, ada.headers, 'PUT', '/admin/prefs', { 'dates.clock': '24' });
   await call(t, ada.headers, 'POST', '/workspaces', { name: 'Atlas' });
+  await seedTime(t, (h, m, path, b) => call(t, h, m, path, b), ada, keys);
   await createWorker(t.ctx).drain();
 }
 

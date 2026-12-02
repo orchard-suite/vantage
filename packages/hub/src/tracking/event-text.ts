@@ -83,6 +83,8 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
       return d.to ? (d.to.agentId ? 'delegated it to one agent' : "delegated it to the owner's agents") : 'took the delegation back';
     case 'scoped':
       return d.scope ? `put it in scope ${d.scope}` : "put it back in its workspace's scope";
+    case 'timed':
+      return d.hours ? `logged ${d.hours} h for ${d.day}${d.note ? `: ${line(d.note)}` : ''}` : `took back the time logged for ${d.day}`;
     case 'against':
       return `proposed against the plan as it stood for ${Object.keys(d.items).length} item${Object.keys(d.items).length === 1 ? '' : 's'}`;
   }

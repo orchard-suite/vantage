@@ -7,6 +7,9 @@
 import { programPartText, programThing } from '../program/thing.ts';
 import { programBody } from './program-page.ts';
 import { analyticsHref, analyticsHtml, analyticsView } from './analytics-page.ts';
+import { timeBody, TIME_SCRIPT } from './time-page.ts';
+import { timesheetThing } from '../time/text.ts';
+import { timeSetting } from '../time/settings.ts';
 import { escapeHtml } from './html.ts';
 import { Hono } from 'hono';
 import type { AppContext } from '../context.ts';
@@ -199,6 +202,21 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
     const csrf = c.get('csrf');
     return c.html(appPage({ title: `analytics/${id}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'analytics' }, agents, body }));
+  });
+
+  // A timesheet (VAN-3095): the week or month timesheet/<period> answers, drawn; ?person= reads another person's, for whoever may.
+  app.get('/time/:period?', async (c) => {
+    const p = c.get('principal');
+    if (!p) throw unauthorized();
+    const person = c.req.query('person') || undefined;
+    const t = await timesheetThing(ctx, p, c.req.param('period') || undefined, person);
+    const categories = (await timeSetting(ctx.dbRead, p.orgId)).categories.map((x) => ({ id: x.id, name: x.name }));
+    const body = timeBody({ t, own: t.sheet.userId === p.userId, ...(person ? { person } : {}), today: dayOf(), categories });
+    const workspaces = await memberWorkspaces(ctx.db, p);
+    const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);
+    const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
+    const csrf = c.get('csrf');
+    return c.html(appPage({ title: 'Timesheet', nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'other' }, agents, crumbs: [{ label: 'Timesheet' }], body }, TIME_SCRIPT));
   });
 
   app.get('/w/:workspace/work/:key', async (c) => {
