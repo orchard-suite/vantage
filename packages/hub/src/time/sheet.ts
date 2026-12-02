@@ -4,12 +4,14 @@
  * expects and the days that fall short, planned time beside logged time,
  * totals by program, and what Vantage suggests from what the person held.
  * A week runs Sunday to Saturday; a month is its days. Hours about a person
- * show to that person and to org admins (VAN-3094 widens it with the
- * analytics grant).
+ * show whole to that person, their manager, org admins, and org readers; a
+ * holder of an analytics grant reads the entries in the workspaces and
+ * under the scopes the grant covers (VAN-3094).
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { HttpError, forbidden } from '../http.ts';
+import { peopleReach, readerOf } from '../authz.ts';
 import { dayOf } from '../day.ts';
 import { personByAddress } from '../auth/people.ts';
 import { scopeNamed } from '../scopes/repo.ts';
@@ -74,15 +76,25 @@ export interface Sheet {
   readonly categories: ReadonlyMap<string, string>;
 }
 
-/** Whether the caller may read a person's hours. */
-export const readsTimeOf = (p: Principal, userId: string): boolean => p.userId === userId || p.admin;
+/** What of a person's hours the caller reads: all of them, the entries their analytics grants cover, or none. */
+export type TimeReach = 'all' | { readonly workspaces: ReadonlySet<string>; readonly scopes: ReadonlySet<string> } | undefined;
+
+export async function timeReachOf(ctx: AppContext, p: Principal, userId: string): Promise<TimeReach> {
+  const r = await peopleReach(ctx.dbRead, readerOf(p));
+  if (r.estate || r.people.includes(userId)) return 'all';
+  return r.workspaces.length || r.scopes.length ? { workspaces: new Set(r.workspaces), scopes: new Set(r.scopes) } : undefined;
+}
+
+/** Whether a reach covers one entry: its item's workspace, or a scope it is charged under. */
+const covers = (reach: Exclude<TimeReach, undefined>, e: Logged): boolean =>
+  reach === 'all' || (e.workspaceId !== undefined && reach.workspaces.has(e.workspaceId)) || [...(e.scopes ?? []), ...(e.program ? [e.program] : [])].some((s) => reach.scopes.has(s));
 
 /** The person a timesheet address names: the caller with none, or a person by address the caller may read. */
 export async function sheetPerson(ctx: AppContext, p: Principal, who: string | undefined): Promise<string> {
   if (!who) return p.userId;
   const id = await personByAddress(ctx.db, p.orgId, who);
   if (!id) throw new HttpError(404, `no person ${who} in this organization`);
-  if (!readsTimeOf(p, id)) throw forbidden(`a person's hours show to them and to org admins (VAN-3094); ${who}'s timesheet is theirs to read`);
+  if (!(await timeReachOf(ctx, p, id))) throw forbidden(`a person's hours show to them, their manager, org admins, org readers, and holders of an analytics grant (VAN-3094); ${who}'s timesheet is not yours to read`);
   return id;
 }
 
@@ -93,7 +105,12 @@ export async function sheetOf(ctx: AppContext, p: Principal, userId: string, day
   const from = days[0]!;
   const to = addDays(days[days.length - 1]!, 1);
   const setting = await timeSetting(ctx.db, p.orgId);
-  const [entries, planned, person] = await Promise.all([entriesOf(ctx, p.orgId, userId, from, to), plannedOf(ctx.dbRead, p.orgId, userId, from, to), ctx.dbRead.query<{ label: string }>('select coalesce(email, display_name, subject) as label from users where id = $1', [userId])]);
+  const reach = userId === p.userId ? 'all' : await timeReachOf(ctx, p, userId);
+  if (!reach) throw forbidden(`a person's hours show to them, their manager, org admins, org readers, and holders of an analytics grant (VAN-3094)`);
+  const [all, plans, person] = await Promise.all([entriesOf(ctx, p.orgId, userId, from, to), plannedOf(ctx.dbRead, p.orgId, userId, from, to), ctx.dbRead.query<{ label: string }>('select coalesce(email, display_name, subject) as label from users where id = $1', [userId])]);
+  // A grant holder reads the entries their grants cover; planned time names no workspace, so it shows only to those who read it all.
+  const entries = all.filter((e) => covers(reach, e));
+  const planned = reach === 'all' ? plans : [];
   const at = new Map(days.map((d, i) => [d, i]));
   const finder = new LineFinder(ctx.dbRead, p.orgId, setting);
   const rows = new Map<string, { key: string; kind: SheetRow['kind']; scope: string | null; line: LineFields | null; ref: string | null; category?: string; hours: number[]; planned: number[]; entries: Logged[]; pick?: readonly string[] }>();

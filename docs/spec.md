@@ -2034,8 +2034,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   its author's email (a sign-in, an admin's, or a git identity the
   person's catalog entry lists in the scope setting's `gitIdentities`
   fields). Commits show in the totals and each day as context; a
-  person's own count shows in the rows by person only to them and to org
-  admins. No lines changed are kept. A day is recounted whole from the log: the hub recounts the
+  person's own count shows in the rows by person only to those who may
+  read numbers about them (VAN-3094). No lines changed are kept. A day is recounted whole from the log: the hub recounts the
   days of events written since its mark, and today, before a read and
   before the detectors run; the nightly net recounts the last five weeks.
   `analytics/<zoom>` answers a week of them for a workspace, a scope with
@@ -2534,9 +2534,11 @@ timesheet in the time system's own shape (`packages/hub/src/time/`).
   logged time by project and task.
 - **Text.** `timesheet[/<day>|/<YYYY-MM>][/<person>]`: a week's YAML has
   `entries` (a write sets them), `suggested`, and `sheet`; a month reads
-  only. A person writes only their own; another's hours read only to
-  them and to org admins, and item history, the change feed, run events,
-  and program changes leave out another person's `timed` events.
+  only. A person writes only their own; another's hours read whole to
+  their manager, org admins, and org readers, and to an analytics grant
+  holder for the entries in the workspaces and under the scopes the grant
+  covers (VAN-3094). Item history, the change feed, run events, and
+  program changes leave out a `timed` event the reader may not see.
 - **Submission** (VAN-3096): `time.submit` (`on`, `endpoint`, `secret`)
   is an admin's; off, nothing is sent. `status: submitted` on a week, or
   `POST /time/submit`, posts it in schema version 1

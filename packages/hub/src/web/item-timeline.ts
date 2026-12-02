@@ -8,7 +8,7 @@
  * theirs, at the tracker's time, and the stream is in the order things
  * happened; the mirror's own writes read as the tracker.
  */
-import { TIME_SEEN } from '../tracking/time-seen.ts';
+import { TIME_SEEN, timeSeenBy } from '../tracking/time-seen.ts';
 import type { AppContext } from '../context.ts';
 import type { Found } from '../tracking/access.ts';
 import { NEXT_ROUND, type EventData, type LabelValue, type LinkRel, type Owner, type Said } from '../tracking/state.ts';
@@ -255,7 +255,7 @@ const TIMELINE_MAX = 500;
 export async function timelineOf(ctx: AppContext, f: Found): Promise<{ entries: TimelineEntry[]; older: number }> {
   const rows = await ctx.dbRead.query<{ at: Date; actor_id: string | null; agent_id: string | null; data: EventData }>(
     `select * from (select at, actor_id, agent_id, data, position from item_events e where item_id = $1 and ${TIME_SEEN('e', 2)} order by position desc limit ${TIMELINE_MAX}) e order by position`,
-    [f.item.id, f.caller.userId],
+    [f.item.id, await timeSeenBy(ctx.dbRead, { orgId: f.item.orgId, userId: f.caller.userId, teamIds: f.caller.teamIds, estate: f.caller.estate === true })],
   );
   const ids = rows.flatMap((r) => [r.actor_id, ...peopleIn(r.data)]);
   const source = rows.find((r) => r.data.type === 'created')?.data;

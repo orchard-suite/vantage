@@ -277,25 +277,46 @@ export async function readsPeopleUnder(db: Db, p: Principal, scope: string): Pro
   return row !== undefined;
 }
 
-export async function personReach(db: Db, p: Principal, workspaces: readonly string[]): Promise<PersonReach> {
-  if (readsEstate(p)) return { everyone: true, workspaces: [...workspaces], people: [] };
-  const reports = await db.query<{ user_id: string }>('select user_id from person_managers where org_id = $1 and manager_id = $2', [p.orgId, p.userId]);
-  const people = [p.userId, ...reports.map((r) => r.user_id)];
-  const granted = workspaces.length
-    ? await db.query<{ id: string }>(
-        `with recursive held as (
-           select workspace_id, scope from analytics_grants
-            where org_id = $1 and ((subject_kind = 'user' and subject_id = $2) or (subject_kind = 'team' and subject_id = any($3::text[])))
-         ), under(id) as (
-           select s.id from scopes s join held h on h.scope = s.id where s.org_id = $1
-           union select s.id from scopes s join under u on s.parent = u.id where s.org_id = $1
-         )
-         select w.id from workspaces w
-          where w.org_id = $1 and w.id = any($4::text[])
-            and (w.id in (select workspace_id from held where workspace_id is not null) or w.scope in (select id from under))`,
-        [p.orgId, p.userId, [...p.teamIds], [...workspaces]],
-      )
+/** Who a reader is, for whose numbers they see: a principal, or an item's caller. */
+export interface Reader {
+  readonly orgId: string;
+  readonly userId: string;
+  readonly teamIds: readonly string[];
+  /** An org admin or an org reader. */
+  readonly estate: boolean;
+}
+
+/** Whose numbers about people a reader sees anywhere (VAN-3094): every workspace their analytics grants cover, the scopes under a scope grant, and their own and their reports'. */
+export interface PeopleReach {
+  readonly estate: boolean;
+  readonly people: readonly string[];
+  readonly workspaces: readonly string[];
+  readonly scopes: readonly string[];
+}
+
+export const readerOf = (p: Principal): Reader => ({ orgId: p.orgId, userId: p.userId, teamIds: p.teamIds, estate: readsEstate(p) });
+
+export async function peopleReach(db: Db, r: Reader): Promise<PeopleReach> {
+  const reports = await db.query<{ user_id: string }>('select user_id from person_managers where org_id = $1 and manager_id = $2', [r.orgId, r.userId]);
+  const people = [r.userId, ...reports.map((x) => x.user_id)];
+  if (r.estate) return { estate: true, people, workspaces: [], scopes: [] };
+  const held = await db.query<{ workspace_id: string | null; scope: string | null }>(
+    "select workspace_id, scope from analytics_grants where org_id = $1 and ((subject_kind = 'user' and subject_id = $2) or (subject_kind = 'team' and subject_id = any($3::text[])))",
+    [r.orgId, r.userId, [...r.teamIds]],
+  );
+  const roots = held.flatMap((h) => (h.scope ? [h.scope] : []));
+  const scopes = roots.length
+    ? (await db.query<{ id: string }>('with recursive under(id) as (select id from scopes where org_id = $1 and id = any($2::text[]) union select s.id from scopes s join under u on s.parent = u.id where s.org_id = $1) select id from under', [r.orgId, roots])).map((x) => x.id)
     : [];
-  const open = granted.map((r) => r.id);
-  return { everyone: open.length === workspaces.length && workspaces.length > 0, workspaces: open, people };
+  const byScope = scopes.length ? (await db.query<{ id: string }>('select id from workspaces where org_id = $1 and scope = any($2::text[])', [r.orgId, scopes])).map((x) => x.id) : [];
+  const workspaces = [...new Set([...held.flatMap((h) => (h.workspace_id ? [h.workspace_id] : [])), ...byScope])];
+  return { estate: false, people, workspaces, scopes };
+}
+
+export async function personReach(db: Db, p: Principal, workspaces: readonly string[]): Promise<PersonReach> {
+  const r = await peopleReach(db, readerOf(p));
+  if (r.estate) return { everyone: true, workspaces: [...workspaces], people: [] };
+  const covered = new Set(r.workspaces);
+  const open = workspaces.filter((w) => covered.has(w));
+  return { everyone: open.length === workspaces.length && workspaces.length > 0, workspaces: open, people: [...r.people] };
 }

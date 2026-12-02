@@ -114,13 +114,24 @@ entries:
     expect(await adaAgent.call('vantage_write', { writes: [{ address: `timesheet/${MONDAY}`, text: t1.text }] })).toContain('unchanged');
   });
 
-  test('a person\'s hours show only to them and to org admins', async () => {
+  test("a person's hours show to them, their manager, org admins, org readers, and analytics grant holders (VAN-3094)", async () => {
     const f = await findItem(t.ctx, bob.principal, 'SW-1');
     expect((await history(t.ctx, f)).lines.join('\n')).not.toContain('logged');
     expect((await history(t.ctx, await findItem(t.ctx, ada.principal, 'SW-1'))).lines.join('\n')).toContain('logged 6 h');
     const bobAgent = await agent(t, bob.headers);
-    expect((await bobAgent.attempt('vantage_read', { addresses: [`timesheet/${MONDAY}/ada@example.com`] })).text).toContain('show to them and to org admins');
+    expect((await bobAgent.attempt('vantage_read', { addresses: [`timesheet/${MONDAY}/ada@example.com`] })).text).toContain('not yours to read');
     expect(await admin.call('vantage_read', { addresses: [`timesheet/${MONDAY}/ada@example.com`] })).toContain('Storefront rebuild');
+    // Her manager, as the catalog relates them, reads it all.
+    await t.ctx.db.query('insert into person_managers (org_id, user_id, manager_id) values ($1, $2, $3)', [ada.principal.orgId, ada.principal.userId, bob.principal.userId]);
+    expect((await history(t.ctx, f)).lines.join('\n')).toContain('logged 6 h');
+    expect(await bobAgent.call('vantage_read', { addresses: [`timesheet/${MONDAY}/ada@example.com`] })).toContain('Storefront rebuild');
+    await t.ctx.db.query('delete from person_managers where org_id = $1', [ada.principal.orgId]);
+    // A grant on the workspace opens the time on its items.
+    await adaAgent.call('vantage_write', { writes: [{ address: 'analytics-grants', text: 'workspaces:\n  shop: [bob@example.com]\n' }] });
+    expect((await history(t.ctx, f)).lines.join('\n')).toContain('logged 6 h');
+    expect(await bobAgent.call('vantage_read', { addresses: [`timesheet/${MONDAY}/ada@example.com`] })).toContain('SW-1');
+    await adaAgent.call('vantage_write', { writes: [{ address: 'analytics-grants', text: '{}\n' }] });
+    expect((await history(t.ctx, f)).lines.join('\n')).not.toContain('logged');
     // A person writes only their own sheet.
     expect((await admin.attempt('vantage_write', { writes: [{ address: `timesheet/${MONDAY}/ada@example.com`, text: `week: ${SUNDAY}\nperson: x\nentries: []\n` }] })).text).toContain('only their own');
   });

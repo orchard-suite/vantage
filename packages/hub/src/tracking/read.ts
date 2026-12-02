@@ -4,7 +4,8 @@
  * files are parts read in pages. A list is asked for by field and by page,
  * filled after the access check in its own query, and answers its total.
  */
-import { TIME_SEEN } from './time-seen.ts';
+import { TIME_SEEN, timeSeenBy } from './time-seen.ts';
+import { readerOf } from '../authz.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { maybe, type Db } from '../db/db.ts';
@@ -414,7 +415,7 @@ export async function changes(ctx: AppContext, p: Principal, opts: { after?: num
     params.push(opts.kinds.map((k) => k.toUpperCase()));
     kinds = ` and k.prefix = any($${params.length}::text[])`;
   }
-  params.push(p.userId);
+  params.push(await timeSeenBy(ctx.db, readerOf(p)));
   const seen = TIME_SEEN('e', params.length);
   const vis = visibleWhere(reach, params.length + 1);
   params.push(...vis.params);
@@ -450,7 +451,7 @@ export async function history(ctx: AppContext, f: Found, opts: { before?: number
   const limit = Math.min(Math.max(1, opts.limit ?? PART_PAGE), 100);
   const rows = await ctx.db.query<{ position: string; type: EventData['type']; at: Date; actor_id: string | null; agent_id: string | null; under_delegation: string | null; proposal: string | null; data: EventData; renewals: Renewals | null }>(
     `select e.position, e.type, e.at, e.actor_id, e.agent_id, e.under_delegation, (select key from items p where p.id = e.proposal) as proposal, e.data, ${RENEWALS_SQL('e')} as renewals from item_events e where e.item_id = $1 and ${UNRENEWED_SQL('e')} and ${TIME_SEEN('e', 2)}${opts.before ? ' and e.position < $3' : ''} order by e.position desc limit ${limit}`,
-    opts.before ? [f.item.id, f.caller.userId, opts.before] : [f.item.id, f.caller.userId],
+    [f.item.id, await timeSeenBy(ctx.db, { orgId: f.item.orgId, userId: f.caller.userId, teamIds: f.caller.teamIds, estate: f.caller.estate === true }), ...(opts.before ? [opts.before] : [])],
   );
   const who = await people(ctx, rows.map((x) => x.actor_id));
   const agents = await agentLabels(ctx.db, rows.map((x) => x.agent_id));

@@ -2832,8 +2832,8 @@ same rows, so a chart and an insight never disagree.
   their catalog entry lists (see The scope tree); an author nobody holds
   counts for nobody, and counts for them once they are known. The totals
   and each day show commits to every reader as context, never a target.
-  A person's own count, in the rows by person, shows only to that person
-  and to org admins. Vantage keeps no lines changed, no impact score, and
+  A person's own count, in the rows by person, shows only to those who
+  may read numbers about them (below). Vantage keeps no lines changed, no impact score, and
   no lines per hour.
 - **Numbers about a person need more than a view** (VAN-3094). Flow,
   throughput, and the rest of a workspace's work numbers open to whoever
@@ -2959,7 +2959,7 @@ its person's week; no agent's own work is ever logged as time.
   before today under its expected hours). `timesheet/<YYYY-MM-DD>` is
   the week holding that day; `timesheet/<YYYY-MM>` a month, its lines,
   and its totals by program; `/<person>` after either reads someone
-  else's, which only that person and org admins may.
+  else's, as far as numbers about people open to you (below).
 - `vantage_read timesheet/<day>` answers a week as YAML: `entries` (what
   counts), `suggested` (what Vantage works out from what you held), and
   `sheet` (the grid, planned time beside logged, and totals by program).
@@ -3009,9 +3009,12 @@ its person's week; no agent's own work is ever logged as time.
   must sit on a charge line, and a line with more than one fitting needs
   its pick, or the submission is refused and names what to fix. An
   endpoint that fails changes nothing: submit again when it is back.
-- A person's hours show only to them and to org admins: an item's
-  history, the change feed, a run's events, and a program's changes leave
-  out another person's time.
+- A person's hours are numbers about them (VAN-3094): they read whole to
+  the person, their manager, org admins, and org readers, and to an
+  analytics grant holder for the entries in the workspaces and under the
+  scopes the grant covers (see Analytics). An item's history, the change
+  feed, a run's events, and a program's changes leave out time the reader
+  may not see.
 - Over HTTP: `GET /api/v1/time/sheets/<period>?person=`,
   `POST /api/v1/time/entries` with `{ entries }`,
   `POST /api/v1/time/copy` with `{ from, to }`, and
