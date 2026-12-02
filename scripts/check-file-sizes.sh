@@ -5,12 +5,12 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 cap=600
 fail=0
-while IFS= read -r f; do
-  lines=$(wc -l < "$f")
+while read -r lines f; do
+  [ "$f" = total ] && continue
   if [ "$lines" -gt "$cap" ]; then
     if head -1 "$f" | grep -q "@file-size-exception"; then continue; fi
     echo "too long ($lines > $cap): $f"
     fail=1
   fi
-done < <(find packages -name '*.ts' -not -path '*/node_modules/*' -not -path '*/dist/*' -not -name '*.d.ts')
+done < <(find packages \( -name node_modules -o -name dist \) -prune -o -name '*.ts' -not -name '*.d.ts' -print0 | xargs -0 wc -l)
 exit $fail

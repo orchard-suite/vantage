@@ -10,10 +10,10 @@
   ],
   "scripts": {
     "build": "bun run --filter @vantage/viewer build",
-    "test": "bun test --timeout 30000",
+    "test": "bun scripts/test.ts",
     "typecheck": "tsc -p tsconfig.json",
     "lint:sizes": "scripts/check-file-sizes.sh",
-    "check": "bun run typecheck && bun run test && bun run lint:sizes",
+    "check": "bun scripts/check.ts",
     "goldens": "bun scripts/update-goldens.ts"
   },
   "devDependencies": {
