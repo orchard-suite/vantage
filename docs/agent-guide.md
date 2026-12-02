@@ -4431,6 +4431,7 @@ team, a program. The tree is text at the address `scopes`:
 ```yaml
 source: hub              # or catalog: read from a catalog connector, edits refused
 profile: [description, mission]   # the fields a scope's profile has; description by default
+homes: [department]      # optional: the kinds of scope that get a home workspace with a front page
 scopes:
   - id: acme
     name: Acme
@@ -4442,6 +4443,7 @@ scopes:
     kind: department
     parent: acme         # one parent; never a second
     rules_from: acme     # optional: where it takes house lines from, when not its parent (see Topics)
+    home: payments       # optional: its home workspace, for a kind under homes: (see Who reads a standard)
     steward: ada@example.com
     facets: [moves-money]
     profile:
@@ -4808,6 +4810,23 @@ its steward and the stewards above), org readers, and admins. A reader
 outside the scope gets the rest, with a line that says what is withheld;
 an exception on a line they cannot read answers as no such exception. The
 web, the API, and these tools answer the same.
+
+- **A department's home** (VAN-3093). `homes:` in `scopes` names the kinds
+  of scope that get a home workspace. An admin binds one the scope owns
+  with `home: <slug>` under the scope, or the hub makes one for a scope
+  that has none (Make its home on the Governance screen, or `POST
+  /api/v1/governance/domains/homes`). Its people reach it from the tree
+  as any workspace's do. `scopes/<id>` names its `home` and `front`.
+- **The front page**, `/scopes/<scope>` (`GET /api/v1/scopes/<scope>/front`),
+  opens to every signed-in person: the domains the scope holds with their
+  lines, its people, its programs, and the names of its workspaces, and
+  nothing else. Its work, documents, and house lines keep the workspace's
+  level and grants.
+- **The standards library**, `/standards` (`GET /api/v1/library/standards`
+  and `/standards/<scope>`), lists every scope; for one, each line that
+  binds it, why (its own, inherited, or by a domain), and every scope it
+  reaches, under the same rule as every other read. `vantage_outline
+  standard` is its text form.
 
 ### Exceptions
 

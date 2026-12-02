@@ -25,7 +25,7 @@ export function governanceRoutes(ctx: AppContext, frameUser: (p: Principal) => P
     const workspaces = await memberWorkspaces(ctx.db, p);
     const { spaces, shared, starred } = frameWorkspaces(workspaces, await homeDocuments(ctx.dbRead, workspaces, p.userId), p.userId);
     const csrf = c.get('csrf');
-    return c.html(appPage({ title: 'Governance', nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'home' }, agents, body: governanceHtml(view) }, view.governs.length ? GOVERNANCE_SCRIPT : ''));
+    return c.html(appPage({ title: 'Governance', nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'home' }, agents, body: governanceHtml(view) }, view.governs.length || view.admin ? GOVERNANCE_SCRIPT : ''));
   });
   return app;
 }

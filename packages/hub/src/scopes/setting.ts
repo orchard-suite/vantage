@@ -59,11 +59,15 @@ export const AccessSettingSchema = z
 
 export type AccessSetting = z.output<typeof AccessSettingSchema>;
 
-export type ScopeSetting = ({ readonly source: 'hub' } | { readonly source: 'catalog'; readonly catalog: CatalogSetting }) & { readonly profile: readonly string[]; readonly access?: AccessSetting };
+/** The kinds of scope that get a home workspace, such as [department] (VAN-3093). */
+export const HomesSchema = z.array(z.string().min(1)).max(20).describe('The kinds of scope that get a home workspace with a front page every signed-in person reads, such as [department]');
+
+export type ScopeSetting = ({ readonly source: 'hub' } | { readonly source: 'catalog'; readonly catalog: CatalogSetting }) & { readonly profile: readonly string[]; readonly access?: AccessSetting; readonly homes?: readonly string[] };
 
 const profile = ProfileFieldsSchema.default([...DEFAULT_PROFILE]);
 const access = AccessSettingSchema.optional();
-const StoredSchema = z.union([z.object({ source: z.literal('hub'), profile, access }).strict(), z.object({ source: z.literal('catalog'), catalog: CatalogSettingSchema, profile, access }).strict()]);
+const homes = HomesSchema.optional();
+const StoredSchema = z.union([z.object({ source: z.literal('hub'), profile, access, homes }).strict(), z.object({ source: z.literal('catalog'), catalog: CatalogSettingSchema, profile, access, homes }).strict()]);
 
 const KEY = 'scopes';
 
@@ -72,8 +76,8 @@ export async function scopeSetting(db: Db, orgId: string): Promise<ScopeSetting>
   const row = await maybe<{ settings: Record<string, unknown> }>(db, 'select settings from orgs where id = $1', [orgId]);
   const parsed = StoredSchema.safeParse(row?.settings[KEY]);
   if (!parsed.success) return { source: 'hub', profile: [...DEFAULT_PROFILE] };
-  const { access, ...rest } = parsed.data;
-  return access ? { ...rest, access } : rest;
+  const { access, homes: kinds, ...rest } = parsed.data;
+  return { ...rest, ...(access ? { access } : {}), ...(kinds?.length ? { homes: kinds } : {}) };
 }
 
 export async function setScopeSetting(db: Db, orgId: string, setting: ScopeSetting): Promise<void> {

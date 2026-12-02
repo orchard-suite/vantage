@@ -42,15 +42,18 @@ export async function writeScopes(ctx: AppContext, p: Principal, text: string, s
   const next = parseScopesText(text);
   const now = await scopesState(ctx, p);
   const said: string[] = [];
-  const { profile: wasFields, access: wasAccess, ...wasSource } = now.setting;
-  const { profile: fields, access, ...source } = next.setting;
+  const { profile: wasFields, access: wasAccess, homes: wasHomes, ...wasSource } = now.setting;
+  const { profile: fields, access, homes, ...source } = next.setting;
+  const homesMoved = JSON.stringify(wasHomes ?? []) !== JSON.stringify(homes ?? []);
   const sourceMoved = JSON.stringify(wasSource) !== JSON.stringify(source);
   const profileMoved = JSON.stringify(wasFields) !== JSON.stringify(fields);
   const accessMoved = JSON.stringify(wasAccess ?? null) !== JSON.stringify(access ?? null);
   if (sourceMoved) requireAdmin(p, 'where the scope tree comes from');
   if (profileMoved) requireAdmin(p, 'the profile fields a scope carries');
   if (accessMoved) requireAdmin(p, 'who reads a workspace from the tree');
-  if (sourceMoved || profileMoved || accessMoved) await setScopeSetting(ctx.db, p.orgId, next.setting);
+  if (homesMoved) requireAdmin(p, 'the kinds of scope that get a home');
+  if (sourceMoved || profileMoved || accessMoved || homesMoved) await setScopeSetting(ctx.db, p.orgId, next.setting);
+  if (homesMoved) said.push(`homes for: ${homes?.join(', ') || 'no kind'}`);
   if (profileMoved) said.push(`profile fields: ${fields.join(', ') || 'none'}`);
   if (accessMoved) said.push(access ? `access from the tree: viewers ${access.viewers.join(', ') || 'none'}` : 'access from the tree is off; only grants set by hand stay');
   if (next.setting.source === 'catalog') {
@@ -74,12 +77,6 @@ export async function writeScopes(ctx: AppContext, p: Principal, text: string, s
       const c = await replaceScopes(ctx.db, p.orgId, 'hub', next.scopes, ctx.log);
       said.push(`scopes: ${c.added} added, ${c.changed} changed, ${c.removed} removed${c.pending ? `; ${c.pending} steward${c.pending === 1 ? '' : 's'} named before signing in, each a pending person who owns what names them` : ''}`);
     }
-  }
-  // Topics and rules_from are the hub's for any tree source: what the text says of them is a governance change (VAN-3091).
-  const governed = governanceChanges(await listScopes(ctx.db, p.orgId, next.setting.source), next.scopes);
-  if (governed.length) {
-    const answer = await changeGovernance(ctx, p, governed, surface);
-    if (answer.status !== 'unchanged') said.push(answerText(answer));
   }
   const ids = new Set((await listScopes(ctx.db, p.orgId, next.setting.source)).map((s) => s.id));
   for (const slug of new Set([...now.workspaces.keys(), ...next.workspaces.keys()])) {
@@ -120,6 +117,12 @@ export async function writeScopes(ctx: AppContext, p: Principal, text: string, s
     }
     await setWorkspaceWorkKind(ctx.db, p.orgId, ws.id, want);
     said.push(want === null ? `${slug} names no work kind` : `${slug} keeps its work in ${want}`);
+  }
+  // Topics, rules_from, and homes are the hub's for any tree source: what the text says of them is a governance change (VAN-3091); after the workspaces, so a home names a workspace its scope already owns.
+  const governed = governanceChanges(await listScopes(ctx.db, p.orgId, next.setting.source), next.scopes);
+  if (governed.length) {
+    const answer = await changeGovernance(ctx, p, governed, surface);
+    if (answer.status !== 'unchanged') said.push(answerText(answer));
   }
   // Who reads each workspace follows the tree, its places, and its levels.
   if (said.length) {

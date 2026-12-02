@@ -77,6 +77,7 @@ export function scopeText(v: ScopeView): string {
     ...(workOf(v).length ? { work: Object.fromEntries(workOf(v)) } : {}),
     ...(s.groups?.length ? { groups: [...s.groups] } : {}),
     ...(s.url ? { url: s.url } : {}),
+    ...(s.home !== undefined ? { home: s.home, front: `/scopes/${s.id}` } : {}),
     standard: `standard/${s.id}`,
   };
   const body = v.profile.flatMap((f) => ['', `## ${fieldTitle(f.field)}`, '', f.value, ...(f.from ? ['', `Inherited from ${f.from}.`] : [])]);

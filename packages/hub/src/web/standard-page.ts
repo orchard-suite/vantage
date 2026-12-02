@@ -91,7 +91,7 @@ export function standardHtml(m: StandardModel, spaceName: string): string {
   const others = m.editions.filter((x) => x.state === 'published' && x.version !== e.version);
   const compareHref = (v: number): string => `${base(m)}?${new URLSearchParams({ ...(m.newest !== undefined ? { edition: String(e.version) } : {}), compare: String(v) }).toString()}`;
   const compare = others.length ? menuButton({ label: 'Compare editions', ariaLabel: 'Compare this edition with another', items: others.map((x) => ({ label: `With edition ${x.version}`, href: compareHref(x.version), ...(m.compare ? { checked: m.compare.version === x.version } : {}) })) }) : '';
-  const head = pageHeader({ tile: { form: 'standard' }, title: `The standard for ${spaceName}`, sub, actions: `${compare}${propose}` });
+  const head = pageHeader({ tile: { form: 'standard' }, title: `The standard for ${spaceName}`, sub: [...sub, '<a class="link" href="/standards">Every standard</a>'], actions: `${compare}${propose}` });
   const old = m.newest !== undefined ? `<div class="banner"><span>You read edition ${e.version}. <a href="${escapeHtml(base(m))}">Edition ${m.newest}</a> is the newest.</span></div>` : '';
   const withheld = m.withheld ? `<div class="banner"><span>${escapeHtml(WITHHELD)} You read its domain lines.</span></div>` : '';
   const binds = `<section class="sd-card" aria-labelledby="sd-b"><h2 id="sd-b">Who it binds</h2><p class="sd-who"><b>${escapeHtml(spaceName)}</b><span>This space, and every agent that works in it, reads this edition before it builds.</span></p></section>`;
