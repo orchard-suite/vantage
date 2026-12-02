@@ -1,10 +1,13 @@
 /**
- * Each person's manager, as the catalog relates them (VAN-3088, VAN-3094).
+ * Each person's manager, as the catalog relates them (VAN-3088, VAN-3094),
+ * and each person's id in the time system, as the catalog carries it
+ * (VAN-3097).
  * The scope setting's `people` names the catalog's kind for people and the
  * relation from a person to their manager; each catalog fill reads every
  * present person of that kind, matches both ends to people in the hub by
  * the addresses their entries list, and replaces the organization's rows
- * whole. A person the hub does not know yet is left out until they are.
+ * whole; the same for the field that holds their time system id. A person
+ * the hub does not know yet is left out until they are.
  */
 import type { ObservedModel } from '@vantage/connectors';
 import type { Db } from '../db/db.ts';
@@ -14,6 +17,7 @@ import { addressesIn, peopleByAddress } from '../auth/people.ts';
 export interface PeopleSetting {
   readonly kind: string;
   readonly manager?: string | undefined;
+  readonly timeId?: string | undefined;
 }
 
 /** The addresses an entity's fields list, by the fields the setting names. */
@@ -35,6 +39,33 @@ export function managersInModel(model: ObservedModel, people: PeopleSetting, fie
     const to = present.get(r.to);
     return from && to ? [{ person: addressesOf(from.facts, fields), manager: addressesOf(to.facts, fields) }] : [];
   });
+}
+
+/** Each present person of the kind with a time system id, as their addresses and that id. */
+export function timeIdsInModel(model: ObservedModel, people: PeopleSetting, fields: readonly string[]): { person: string[]; timeId: string }[] {
+  const field = people.timeId;
+  if (!field) return [];
+  return Object.values(model.entities).flatMap((e) => {
+    if (e.missingSince !== undefined || (e.type !== people.kind && !e.tags.includes(people.kind))) return [];
+    const v = e.facts[field];
+    const id = typeof v === 'string' || typeof v === 'number' ? String(v).trim() : '';
+    return id ? [{ person: addressesOf(e.facts, fields), timeId: id }] : [];
+  });
+}
+
+/** Replaces the organization's time system ids with the ones whose person the hub knows; answers how many it kept. */
+export async function replaceTimeIds(db: Db, orgId: string, pairs: readonly { person: readonly string[]; timeId: string }[]): Promise<number> {
+  const known = await peopleByAddress(db, orgId, pairs.flatMap((x) => x.person));
+  const rows = new Map<string, string>();
+  for (const x of pairs) {
+    const user = x.person.map((a) => known.get(a)).find((id) => id !== undefined);
+    if (user) rows.set(x.timeId, user);
+  }
+  await db.transaction(async (tx) => {
+    await tx.query('delete from person_time_ids where org_id = $1', [orgId]);
+    for (const [timeId, user] of rows) await tx.query('insert into person_time_ids (org_id, time_id, user_id) values ($1, $2, $3)', [orgId, timeId, user]);
+  });
+  return rows.size;
 }
 
 /** Replaces the organization's managers with the pairs whose two ends the hub knows; answers how many it kept. */

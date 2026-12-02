@@ -19,6 +19,7 @@ import { keepHistory } from './history.ts';
 import { keepCommits } from '../analytics/commits.ts';
 import { mirrorTickets } from './mirror.ts';
 import { fillFromCatalog } from '../scopes/catalog.ts';
+import { keepTime } from '../time/system.ts';
 import { activeMapping, recordRun, updateObservedModel, type RunCounts, type RunTrigger, type SourceRow } from './repo.ts';
 
 export interface IngestInput {
@@ -69,6 +70,11 @@ export async function ingestBatch(ctx: AppContext, input: IngestInput): Promise<
     const fresh = await keepDeployments(ctx.db, source, input.batch.deployments);
     const queued = await readNewDeployments(ctx, source.org_id, fresh);
     log.info('ingest.deployments.kept', { deployments: input.batch.deployments.length, repositories: fresh.length, readersQueued: queued });
+  }
+  if (input.batch.time) {
+    // A time system's whole periods replace what the source held for them (VAN-3097).
+    const kept = await keepTime(ctx.db, source, input.batch.time);
+    log.info('ingest.time.kept', { system: input.batch.time.system, periods: input.batch.time.periods.length, ...kept });
   }
   let batch: Batch = input.batch.source === source.slug ? input.batch : { ...input.batch, source: source.slug };
   if (input.batch.source !== source.slug) log.debug('ingest.source.renamed', { from: input.batch.source, to: source.slug });

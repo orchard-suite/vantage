@@ -261,6 +261,22 @@ export interface PersonReach {
   readonly people: readonly string[];
 }
 
+/** Whether the reader sees everyone's numbers under a scope: an org admin or reader, or a holder of an analytics grant on it or a scope above it. */
+export async function readsPeopleUnder(db: Db, p: Principal, scope: string): Promise<boolean> {
+  if (readsEstate(p)) return true;
+  const row = await maybe<{ x: number }>(
+    db,
+    `with recursive up(id, parent, n) as (
+       select id, parent, 0 from scopes where org_id = $1 and id = $4
+       union select s.id, s.parent, up.n + 1 from scopes s join up on s.id = up.parent where s.org_id = $1 and up.n < 50
+     )
+     select 1 as x from analytics_grants g join up on g.scope = up.id
+      where g.org_id = $1 and ((g.subject_kind = 'user' and g.subject_id = $2) or (g.subject_kind = 'team' and g.subject_id = any($3::text[]))) limit 1`,
+    [p.orgId, p.userId, [...p.teamIds], scope],
+  );
+  return row !== undefined;
+}
+
 export async function personReach(db: Db, p: Principal, workspaces: readonly string[]): Promise<PersonReach> {
   if (readsEstate(p)) return { everyone: true, workspaces: [...workspaces], people: [] };
   const reports = await db.query<{ user_id: string }>('select user_id from person_managers where org_id = $1 and manager_id = $2', [p.orgId, p.userId]);

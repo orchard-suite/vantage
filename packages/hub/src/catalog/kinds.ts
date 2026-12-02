@@ -186,6 +186,19 @@ export const BLUEPRINTS: readonly Blueprint[] = [
     },
     relations: { kind: rel('kind', 'Kind', 'Delegations') },
   },
+  {
+    id: `${PREFIX}labor`,
+    title: 'Labor cost',
+    group: GROUP,
+    description: inventory("a program's labor cost for one month, summed from the cost the organization's time system computed for the projects the program lists. It names no person and no rate (ORC-4012)."),
+    fields: {
+      scope,
+      month: { type: 'string', title: 'Month', description: 'YYYY-MM' },
+      amount: { type: 'number', title: 'Labor cost' },
+      currency: { type: 'string', title: 'Currency' },
+    },
+    relations: {},
+  },
 ];
 
 /** The approval kinds Vantage writes into the estate's approvals kind: what a steward or an owner decides. */

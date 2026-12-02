@@ -72,6 +72,8 @@ export type Address =
   | { readonly kind: 'time'; readonly part?: string }
   /** A timesheet (VAN-3095): `timesheet` the caller's week now, `timesheet/<YYYY-MM-DD>` the week holding a day, `timesheet/<YYYY-MM>` a month; `/<person>` after it reads another person's, for whoever may. */
   | { readonly kind: 'timesheet'; readonly period?: string; readonly person?: string; readonly part?: string }
+  /** Utilization (VAN-3097): `utilization/<zoom>` hours from the time system over capacity, a month or a week (`#month:YYYY-MM`, `#week:YYYY-MM-DD`, `#people`). */
+  | { readonly kind: 'utilization'; readonly id: string; readonly part?: string }
   /** The caller's own work across every workspace: what they own, what their agents work now, what waits on them, what they watch, and what is due. */
   | { readonly kind: 'mine' }
   /** A set of items named by the item query (VAN-3042): `?owner: me state: open`. Its `#` is part of the query. */
@@ -142,6 +144,7 @@ export function parseAddress(text: string | undefined): Address {
   if (head.startsWith('program/') && head.length > 'program/'.length) return { kind: 'program', scope: head.slice('program/'.length), ...withPart };
   if (head.startsWith('runs/') && head.length > 'runs/'.length) return { kind: 'runs', id: head.slice('runs/'.length), ...withPart };
   if (head.startsWith('analytics/') && head.length > 'analytics/'.length) return { kind: 'analytics', id: head.slice('analytics/'.length), ...withPart };
+  if (head.startsWith('utilization/') && head.length > 'utilization/'.length) return { kind: 'utilization', id: head.slice('utilization/'.length), ...withPart };
   // No workspace slug starts with @, so the caller's own work never shadows one.
   if (head === MINE) {
     if (part !== undefined) throw badRequest(`${MINE} has no parts; vantage_outline ${MINE} lists your work`);
@@ -251,6 +254,8 @@ export function thingAddress(a: Address): string {
       return `runs/${a.id}`;
     case 'analytics':
       return `analytics/${a.id}`;
+    case 'utilization':
+      return `utilization/${a.id}`;
     case 'workspace':
       return a.workspace;
     case 'document':

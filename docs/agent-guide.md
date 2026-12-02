@@ -3018,6 +3018,70 @@ its person's week; no agent's own work is ever logged as time.
   `POST /api/v1/time/submit` with `{ day }`. A person sees it at
   `/time`, from the menu under their face.
 
+#### Time and utilization
+
+Hours, capacity, and planned time come from the organization's time
+system through a read connector (VAN-3097); NetSuite (`netsuite`) is the
+first. Time a person logs on an item is a separate source, kept in the
+item's history; the two never mix.
+
+- **The connector reads whole months.** Each run reads the months its
+  config asks for (`months`, 3 by default, the month under way among
+  them), one push a month, and each push replaces everything the hub held
+  for that month: hours and planned hours by person, charge line, and
+  day; each project's labor cost for the month as the time system
+  computes it; and the people, charge lines (project, task, task code,
+  project id, service item), and working calendars they name. It writes
+  nothing, and no rate or cost by person ever leaves the time system.
+- **A NetSuite connector** signs in with token-based authentication or
+  OAuth 2.0 client credentials and reads through SuiteQL:
+
+  ```yaml
+  connector: netsuite
+  account: "1234567"
+  auth: { kind: tba, consumerKey: ns-consumer-key, consumerSecret: ns-consumer-secret, tokenId: ns-token-id, tokenSecret: ns-token-secret }
+  # or auth: { kind: m2m, clientId: ns-client-id, certificateId: <the certificate's id>, privateKey: ns-private-key }
+  months: 3
+  currency: USD
+  expected: { hoursPerDay: 8, workdays: [1, 2, 3, 4, 5] }
+  taskCode: custevent_task_code   # the project task field that holds its code, if any
+  ```
+
+  Each value under `auth` is a secret reference. Every query is SuiteQL
+  the config may replace under `queries` (`people`, `calendars`,
+  `nonWorking`, `hours`, `planned`, `labor`, `projects`, `tasks`,
+  `items`), with `{from}` and `{to}` for the month's first day and the day
+  after its last, for an account whose records differ.
+- **Programs list their charge lines.** A program's `charge_lines`
+  profile field lists project ids, or a project id and a task code as
+  `PRJ-1042/DEV`; a line goes to the program that lists its project and
+  task code, then to the one that lists its project. Name `charge_lines`
+  in the tree's `profile:` so the catalog's copy keeps it. Hours on a line
+  no program lists count only at `estate`.
+- **People match through the catalog,** by the time system id its people
+  carry (`people: { timeId: netsuite_id }` in the catalog setting, under
+  Scopes), or else by their work email.
+- **Capacity** is each working day's hours from the person's calendar,
+  less the days it names off; a person with none keeps the organization's
+  `expected` week. A working day never holds less than `expected.hoursPerDay`.
+- `vantage_read utilization/<zoom>` answers the month under way:
+  hours over capacity in all, each week, by program, and by person,
+  beside the items shipped in the same window. `#month:2026-10` or
+  `#week:2026-10-05` names the window, and `people` or `programs` reads
+  that breakdown whole. A program's utilization is its hours over the
+  capacity of the people who charged it. A zoom reads the hours of the
+  programs under it: a scope and the scopes under it, a workspace's
+  program, `~` your workspaces' programs, and `estate` every hour.
+  Hours by person open as numbers about people do (above); totals by
+  program and scope open to whoever may read the zoom. Over HTTP it is
+  `GET /api/v1/utilization/<zoom>?p=month:2026-10`, and the Analytics tab
+  draws the week's under Utilization.
+- **Labor cost leaves as a program total.** Vantage pushes
+  `vantage_labor` to the catalog: one per program, month, and currency,
+  the sum of the labor cost of the projects the program lists (ORC-4012).
+  It names no person and no rate; the catalog's access on the kind decides
+  who reads it.
+
 ### Delegations and proposals
 
 A program runs on a standing delegation: a scope's steward, or a kind's
@@ -4532,8 +4596,9 @@ team's own scope (VAN-3075).
   `groupClaim: name` (or `id`, the id in the group's catalog key), and
   `serves: { team: [develops, tests] }`. With `groupClaim: name`, the
   connector must read the groups too, so each one's name is known.
-- `people: { kind: person, manager: manager }` names the catalog's kind
-  for people and the relation to each one's manager. Each fill matches
+- `people: { kind: person, manager: manager, timeId: netsuite_id }`
+  names the catalog's kind for people, the relation to each one's
+  manager, and the field that holds their id in the time system. Each fill matches
   both ends to people by the fields `addresses` names, and a manager then
   reads their report's numbers in analytics (VAN-3094). The connector must
   read the people too.

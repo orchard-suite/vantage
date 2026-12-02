@@ -44,6 +44,7 @@ import { statusThing } from '../status/write.ts';
 import { programThing } from '../program/thing.ts';
 import { runsLink, runsThing } from '../tracking/runs-text.ts';
 import { analyticsLink, analyticsThing } from '../analytics/text.ts';
+import { utilizationThing } from '../time/utilization-text.ts';
 import { askText, queriesText, savedThing } from './query-text.ts';
 import { dayThing } from '../journal/text.ts';
 
@@ -159,6 +160,8 @@ export async function readThing(ctx: AppContext, p: Principal, given: Address): 
       return { address: `runs/${a.id}`, version: String(Date.now()), text: await runsThing(ctx, p, a.id, a.part), kind: 'markdown', link: runsLink(ctx, a.id) };
     case 'analytics':
       return { address: `analytics/${a.id}`, version: String(Date.now()), text: await analyticsThing(ctx, p, a.id, a.part), kind: 'markdown', link: analyticsLink(ctx, a.id, a.part) };
+    case 'utilization':
+      return { address: `utilization/${a.id}`, version: String(Date.now()), text: await utilizationThing(ctx, p, a.id, a.part), kind: 'markdown', link: analyticsLink(ctx, a.id) };
     case 'ask':
       return { address: `?${a.text}`, version: String(Date.now()), text: await askText(ctx, p, a.text), kind: 'markdown' };
     case 'queries':

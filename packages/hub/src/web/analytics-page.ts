@@ -19,6 +19,8 @@ import { readsEstate } from '../authz.ts';
 import { analyticsOf, lensOf, lensPart, zoomOf, type AnalyticsAnswer, type Lens, type Part, type Row } from '../analytics/read.ts';
 import { weeksText, type Load } from '../people/load.ts';
 import { reachNote } from '../analytics/text.ts';
+import { utilizationOf, windowOf, type TimeAnswer } from '../time/utilization.ts';
+import { useText } from '../time/utilization-text.ts';
 
 /** The address of this view at a zoom and a lens part. */
 export type AnalyticsHref = (zoom: string, part: string) => string;
@@ -31,13 +33,16 @@ export interface AnalyticsView {
   /** The zoom the reader came from: a workspace or a scope; absent at ~ and estate. */
   readonly home?: { readonly id: string; readonly name: string };
   readonly estate: boolean;
+  /** The week's hours from the time system, when one is connected (VAN-3097). */
+  readonly time?: TimeAnswer;
 }
 
 /** A zoom's answer for a lens part, and the zooms its picker offers. */
 export async function analyticsView(ctx: AppContext, p: Principal, id: string, part: string | undefined): Promise<AnalyticsView> {
   const zoom = await zoomOf(ctx, p, id);
   const answer = await analyticsOf(ctx, p, zoom, lensOf(part));
-  return { answer, ...(zoom.kind === 'workspace' || zoom.kind === 'scope' ? { home: { id: zoom.id, name: zoom.name } } : {}), estate: readsEstate(p) };
+  const time = await utilizationOf(ctx, p, zoom, windowOf(`week:${answer.lens.week}`));
+  return { answer, ...(time.sources.length ? { time } : {}), ...(zoom.kind === 'workspace' || zoom.kind === 'scope' ? { home: { id: zoom.id, name: zoom.name } } : {}), estate: readsEstate(p) };
 }
 
 const DAY_MS = 86_400_000;
@@ -112,11 +117,20 @@ function loadTable(rows: readonly Load[], all: number, more: string | undefined,
   return `<section class="runs-box"><h2>Load</h2><p class="runs-note">Open work items each person owns here now, mirrored ones too, against the pace they finished items at. Marked: more than eight open and more than eight weeks of work.</p>${note ? `<p class="runs-note">${escapeHtml(note)}</p>` : ''}${rows.length ? `<table class="run-items an-table"><thead>${head}</thead><tbody>${body}</tbody></table>` : '<p class="runs-empty">Nobody owns open work here.</p>'}${rest}</section>`;
 }
 
+/** The week's hours over capacity, by program and by person (VAN-3097); numbers by person only as the reader may see them. */
+function timeSection(t: TimeAnswer, zoom: string): string {
+  const pct = (u: number | null): string => (u === null ? '' : `${Math.round(u * 100)}%`);
+  const rows = (xs: readonly { name: string; hours: number; capacity: number; utilization: number | null }[]): string => xs.map((x) => `<tr><td>${escapeHtml(x.name)}</td><td class="n">${x.hours}</td><td class="n hide-s">${x.capacity}</td><td class="n">${pct(x.utilization)}</td></tr>`).join('');
+  const table = (title: string, xs: Parameters<typeof rows>[0], note?: string): string => `<section class="runs-box"><h2>${escapeHtml(title)}</h2>${note ? `<p class="runs-note">${escapeHtml(note)}</p>` : ''}${xs.length ? `<table class="run-items an-table"><thead><tr><th>${escapeHtml(title.slice(3))}</th><th class="n">Hours</th><th class="n hide-s">Capacity</th><th class="n">Used</th></tr></thead><tbody>${rows(xs)}</tbody></table>` : '<p class="runs-empty">No hours this week.</p>'}</section>`;
+  const note = reachNote(t);
+  return `<section class="runs-box"><h2>Utilization</h2><p class="runs-note">Hours charged in the time system this week: ${escapeHtml(useText(t.totals))}, beside ${t.shipped} item${t.shipped === 1 ? '' : 's'} shipped. An agent reads the month at <code>utilization/${escapeHtml(zoom)}</code>.</p></section><div class="an-grid">${table('By program', t.programs)}${table('By person', t.people, note)}</div>`;
+}
+
 /** The whole tab. */
 export function analyticsHtml(v: AnalyticsView, href: AnalyticsHref): string {
   const a = v.answer;
   const more = (b: Part): string | undefined => (a.lens.part === b ? undefined : href(a.zoom.id, lensPart(a.lens, { part: b })));
   const note = reachNote(a);
   const scope = `${a.zoom.name}, ${a.lens.mine ? 'your own runs and agents' : 'everyone'}, ${a.zoom.workspaces.length} workspace${a.zoom.workspaces.length === 1 ? '' : 's'} you may open`;
-  return `${bar(v, href)}<section class="runs-box"><h2>${escapeHtml(scope)}</h2>${tiles(a)}</section><div class="an-grid">${shippedChart(a)}${sizeChart(a)}</div><div class="an-grid">${table('Agent', a.agents, a.sizes.agents, more('agents'), true)}${table('Person', a.people, a.sizes.people, more('people'), false, note)}</div><div class="an-grid">${table('Scope', a.scopes, a.sizes.scopes, more('scopes'), false)}${table('Workspace', a.workspaces, a.sizes.workspaces, more('workspaces'), false)}</div>${loadTable(a.load, a.sizes.load, more('load'), note)}<section class="runs-box"><h2>Reports stay in Orrery</h2><p class="runs-note">The same facts leave as tables for the estate's Orrery datasets: ${TABLES.map((x) => `<code>${escapeHtml(x.id)}</code>`).join(', ')}. Saved reports, schedules, and sending are Orrery's.</p></section>`;
+  return `${bar(v, href)}<section class="runs-box"><h2>${escapeHtml(scope)}</h2>${tiles(a)}</section><div class="an-grid">${shippedChart(a)}${sizeChart(a)}</div><div class="an-grid">${table('Agent', a.agents, a.sizes.agents, more('agents'), true)}${table('Person', a.people, a.sizes.people, more('people'), false, note)}</div><div class="an-grid">${table('Scope', a.scopes, a.sizes.scopes, more('scopes'), false)}${table('Workspace', a.workspaces, a.sizes.workspaces, more('workspaces'), false)}</div>${loadTable(a.load, a.sizes.load, more('load'), note)}${v.time ? timeSection(v.time, a.zoom.id) : ''}<section class="runs-box"><h2>Reports stay in Orrery</h2><p class="runs-note">The same facts leave as tables for the estate's Orrery datasets: ${TABLES.map((x) => `<code>${escapeHtml(x.id)}</code>`).join(', ')}. Saved reports, schedules, and sending are Orrery's.</p></section>`;
 }

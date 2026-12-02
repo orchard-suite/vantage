@@ -388,6 +388,11 @@ the source type, `metadata.name` the id, `metadata.annotations` facts,
 
 ### Connector interface
 
+A time system is a `TimeSource` (`packages/connectors/src/time.ts`): it
+reads one period, and `timeConnector` turns it into a connector that
+reads the months its config asks for, one push a month, each push a
+batch's `time` (VAN-3097). NetSuite is the first, through SuiteQL.
+
 ```ts
 export interface Connector {
   readonly id: string;                       // orrery, azure-resource-graph, kubectl, cloudflare, http
@@ -2060,6 +2065,23 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   order, newest week first, counted over what the caller may open and
   kept under 60,000 bytes by dropping the oldest weeks, with
   `X-Vantage-Weeks` saying how many it kept.
+- **Time and utilization.** A time system connector reads whole periods,
+  read only: hours and planned hours by person, charge line, and day,
+  each project's labor cost by month as the time system computes it, and
+  the people, charge lines, and working calendars they name; each push
+  replaces what the hub held for its periods (VAN-3097). These are the
+  daily counts of time from the time system. Time a person logs on an
+  item is a separate source, kept in the item log; the two never mix.
+  People match by the catalog's time system id, then by work email; a
+  charge line goes to the program whose `charge_lines` profile field
+  lists its project and task code, then its project. Capacity is each
+  working day's hours from the person's calendar, or the organization's
+  expected hours, never under the expected hours on a working day.
+  `utilization/<zoom>` answers hours over capacity by program, person,
+  and week for a month or a week, beside the items shipped in the window;
+  hours by person open as numbers about people do (VAN-3094). Labor cost
+  leaves for the catalog as `vantage_labor`, one per program and month,
+  with no person and no rate (ORC-4012).
 - **Many writers.** A rewrite of a record, an item, a page, or a document
   that exists merges from the version its writer read: the version a
   write names, or the one the run last read whole. Only what the writer

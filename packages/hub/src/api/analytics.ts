@@ -11,6 +11,7 @@ import type { OpenApiRegistry } from './openapi.ts';
 import { principal } from './common.ts';
 import { analyticsThing } from '../analytics/text.ts';
 import { TABLES, tableOf } from '../analytics/tables.ts';
+import { utilizationThing } from '../time/utilization-text.ts';
 
 export function analyticsRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
@@ -23,6 +24,12 @@ export function analyticsRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
     const t = await tableOf(ctx, principal(c), c.req.param('id'), { ...(zoom ? { zoom } : {}), ...(weeks ? { weeks: Number(weeks) } : {}) });
     c.header('X-Vantage-Weeks', `${t.weeks.kept} of ${t.weeks.asked}`);
     return c.json({ columns: t.columns, rows: t.rows });
+  });
+  reg.add({ method: 'get', path: '/utilization/:zoom', summary: "Hours from the organization's time system over capacity as text (VAN-3097): totals, each week, by program, and by person, beside the items shipped in the same window. Hours by person open only to the person, their manager, org admins, org readers, and analytics grant holders (VAN-3094). p=month:YYYY-MM or week:YYYY-MM-DD, and people or programs to read one whole; the month under way by default", tag: 'analytics', params: ['zoom'], query: ['p'], auth: 'user', responses: { '200': '{ address, text }', '403': 'estate, read by someone who is neither an org admin nor an org reader' } });
+  app.get('/utilization/:zoom', async (c) => {
+    const zoom = c.req.param('zoom');
+    const part = c.req.query('p') || undefined;
+    return c.json({ address: `utilization/${zoom}${part ? `#${part}` : ''}`, text: await utilizationThing(ctx, principal(c), zoom, part) });
   });
   reg.add({ method: 'get', path: '/analytics/:zoom', summary: "A week of counted facts as text (VAN-3081): runs and their items, items shipped and claim to shipped by size, releases, items that came back, and how long asks and approvals waited, by day, agent, person, scope, and workspace, counted only over workspaces the caller may open. The zoom is a workspace slug, a scope id, ~ for every workspace the caller belongs to, or estate for org admins and org readers; p=mine,week:YYYY-MM-DD,agents names the lens, the week under way and everyone's by default", tag: 'analytics', params: ['zoom'], query: ['p'], auth: 'user', responses: { '200': '{ address, text }', '403': 'estate, read by someone who is neither an org admin nor an org reader' } });
   app.get('/analytics/:zoom', async (c) => {
