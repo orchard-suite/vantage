@@ -1,5 +1,5 @@
 /** The test Db over PGlite: in-memory Postgres with LISTEN and NOTIFY. */
-import { PGlite, type Transaction } from '@electric-sql/pglite';
+import { PGlite, type PGliteInterface, type Transaction } from '@electric-sql/pglite';
 import type { Db, Row } from './db.ts';
 
 /** The in-memory databases this process has started, closed, and seen the collector free. */
@@ -27,7 +27,7 @@ export function outOfRoom(e: unknown, now: Held = held): unknown {
   return new Error(`an in-memory Postgres could not start (${text}): this process has started ${now.started} in-memory databases, closed ${now.closed}, and the collector has freed ${now.freed}`, { cause: e });
 }
 
-export function connectPglite(pg: PGlite = new PGlite()): Db {
+export function connectPglite(pg: PGliteInterface = new PGlite()): Db {
   held.started++;
   collected.register(pg, undefined);
   return wrap(pg, pg);
@@ -42,7 +42,7 @@ async function named<T>(call: () => Promise<T>): Promise<T> {
   }
 }
 
-function wrap(root: PGlite, exec: PGlite | Transaction): Db {
+function wrap(root: PGliteInterface, exec: PGliteInterface | Transaction): Db {
   return {
     query: async <T extends object>(text: string, params: readonly unknown[] = []) => {
       const res = await named(() => exec.query<T>(text, [...params]));
