@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.131.2](https://github.com/orchard-suite/vantage/compare/v4.131.1...v4.131.2) (2026-12-02)
+
+### Bug Fixes
+
+* **vantage:** one refused item never ends the index pass ([50d3d79](https://github.com/orchard-suite/vantage/commit/50d3d7959029ccc0f3c0b05f803ca6c8a072b2c3))
+
 ## [4.131.1](https://github.com/orchard-suite/vantage/compare/v4.131.0...v4.131.1) (2026-12-02)
 
 ### Bug Fixes
