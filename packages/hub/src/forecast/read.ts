@@ -12,7 +12,8 @@ import { waitsOnPerson, waitsOnProof } from '../tracking/worked.ts';
 import { hasDeliveryPath } from '../tracking/delivery.ts';
 import type { ItemState } from '../tracking/state.ts';
 import { measureFlow } from './flow.ts';
-import { flowDays, flowLogs, forecastOf, NOT_WORK } from './plan.ts';
+import { flowDays, flowLogs, forecastOf } from './plan.ts';
+import { NOT_WORK } from './not-work.ts';
 import type { Forecast, ItemForecast, MilestoneForecast, PathStep } from './simulate.ts';
 import { basisSentence, flowText, itemForecastPart, itemForecastText, milestoneForecastPart, milestoneForecastText, ownerNames } from './text.ts';
 

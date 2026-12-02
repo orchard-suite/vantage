@@ -8,6 +8,7 @@
  */
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
+import { NOT_WORK } from './not-work.ts';
 import { dayOf } from '../day.ts';
 import { HUB_VERSION } from '../version.ts';
 import { TICKET_NOT_CLOSED, parseTicket } from '../tracking/tickets.ts';
@@ -18,8 +19,6 @@ import { waitsOnPerson, waitsOnProof } from '../tracking/worked.ts';
 import type { KindDef } from '../tracking/kinds.ts';
 import { inService } from '../in-service.ts';
 
-/** The shipped kinds whose items are not work a lane finishes: a forecast neither measures nor forecasts them. */
-export const NOT_WORK = ['milestone', 'goal', 'risk', 'request', 'proposal', 'insight'] as const;
 
 const ROOT = "coalesce(k.definition ->> 'root', k.definition ->> 'base', '')";
 const WORK = `${ROOT} <> all(array[${NOT_WORK.map((r) => `'${r}'`).join(', ')}])`;

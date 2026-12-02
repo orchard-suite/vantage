@@ -14,7 +14,8 @@ import { TICKET_NOT_CLOSED, TICKET_UNREADABLE, parseTicket, waitsText } from '..
 import { rollupOf } from '../tracking/milestone.ts';
 import { openRisks, untriagedRequests, type RequestRow, type RiskRow } from '../tracking/risk.ts';
 import { openInsights, type InsightRow } from '../insights/insight.ts';
-import { forecastOf, NOT_WORK } from '../forecast/plan.ts';
+import { forecastOf } from '../forecast/plan.ts';
+import { NOT_WORK } from '../forecast/not-work.ts';
 import type { PathStep } from '../forecast/simulate.ts';
 import { scopeName } from '../standards/model.ts';
 import { factWhere } from '../tracking/facts.ts';

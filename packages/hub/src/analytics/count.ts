@@ -28,7 +28,7 @@
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { dayOf, timeZone } from '../day.ts';
-import { NOT_WORK } from '../forecast/plan.ts';
+import { NOT_WORK } from '../forecast/not-work.ts';
 import { countTime, TIMED_DAYS } from '../time/count.ts';
 
 /** The facts a row may hold. */
