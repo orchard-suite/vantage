@@ -2912,12 +2912,34 @@ its person's week; no agent's own work is ever logged as time.
 - **Copy from week.** Read the earlier week and write its entries into
   this one, each to the same weekday; the page's Copy from week does
   that for every line still empty.
+- **Submitting a week** (VAN-3096). An org admin sets where weeks go at
+  `time`: `submit: { on: true, endpoint: https://..., secret: <name> }`.
+  Until it is on with an endpoint, nothing is sent. The endpoint is the
+  organization's own service, never a vendor's system: it takes the week
+  in Vantage's schema, published and versioned at
+  `GET /api/v1/time/schema/1` (a new version is published beside it,
+  never in its place), with `X-Vantage-Schema: time-submission/1`, and,
+  when `secret` names a secret in the hub's store, `X-Vantage-Signature:
+  sha256=<HMAC of the body>`. It answers `{ status: accepted | rejected,
+  reason?, ref? }`, and later posts `{ status: approved | rejected,
+  reason }` to the submission's `callback.url` with `Authorization:
+  Bearer <callback.token>`; a rejection carries its reason.
+- A week's text carries `status` (`open`, `submitted`, `accepted`,
+  `rejected`, `approved`), the `reason` and `ref` the time system gave,
+  and `history`, every state with its time. To submit, set `status:
+  submitted`: a person sets only that, and the time system the rest. A
+  week that is submitted, accepted, or approved takes no more time until
+  the time system rejects it; then change it and submit again. Every hour
+  must sit on a charge line, and a line with more than one fitting needs
+  its pick, or the submission is refused and names what to fix. An
+  endpoint that fails changes nothing: submit again when it is back.
 - A person's hours show only to them and to org admins: an item's
   history, the change feed, a run's events, and a program's changes leave
   out another person's time.
 - Over HTTP: `GET /api/v1/time/sheets/<period>?person=`,
-  `POST /api/v1/time/entries` with `{ entries }`, and
-  `POST /api/v1/time/copy` with `{ from, to }`. A person sees it at
+  `POST /api/v1/time/entries` with `{ entries }`,
+  `POST /api/v1/time/copy` with `{ from, to }`, and
+  `POST /api/v1/time/submit` with `{ day }`. A person sees it at
   `/time`, from the menu under their face.
 
 ### Delegations and proposals

@@ -20,7 +20,7 @@ import { setWorkspaceProgram } from '../packages/hub/src/scopes/repo.ts';
 import { setTimeZone } from '../packages/hub/src/day.ts';
 import { seedDocuments } from './preview-seed-docs.ts';
 import { seedStandard } from './preview-seed-standard.ts';
-import { seedTime } from './preview-seed-time.ts';
+import { seedTime, timeEndpoint } from './preview-seed-time.ts';
 
 const port = Number(process.argv[2] ?? 4400);
 if (!Number.isInteger(port) || port <= 0) throw new Error('usage: bun scripts/preview-hub.ts <port>');
@@ -242,7 +242,7 @@ async function seed(t: TestApp): Promise<void> {
 }
 
 const started = performance.now();
-const t = await testApp({ env: { PUBLIC_URL: `http://localhost:${port}`, TIME_ZONE: 'America/Chicago' } });
+const t = await testApp({ env: { PUBLIC_URL: `http://localhost:${port}`, TIME_ZONE: 'America/Chicago' }, fetch: timeEndpoint });
 // The hub reads its days and times in the estate's zone, as main.ts sets it at start; the preview's is Central.
 setTimeZone(t.ctx.config.TIME_ZONE);
 await seed(t);

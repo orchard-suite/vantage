@@ -42,6 +42,15 @@ export const TIME_CSS = `
 .ts-add{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .ts-add .field{width:160px}
 .ts-add .ts-h{width:80px}
+.ts-status .ts-st{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+.ts-status .ts-st b{font-weight:590}
+.ts-reason,.ts-ref{color:var(--muted);font-size:var(--fs-s)}
+.ts-status.st-rejected{border-color:var(--warn-line);background:var(--warn-bg)}
+.ts-status.st-rejected .ts-reason{color:var(--warn-ink)}
+.ts-status.st-approved,.ts-status.st-accepted{border-color:var(--ok-line)}
+.ts-status.st-approved b,.ts-status.st-accepted b{color:var(--ok-ink)}
+.ts-hist{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:4px 16px;color:var(--muted);font-size:var(--fs-xs)}
+.ts-hist .st-rejected{color:var(--warn-ink)}
 .ts-say{margin:10px 0 0;color:var(--warn-ink)}
 .ts-pr{grid-template-columns:minmax(80px,180px) minmax(0,1fr) 64px}
 .ts-pr .t i{background:var(--accent)}

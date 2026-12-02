@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "vantage:time-submission/1",
+  "title": "Vantage time submission, version 1",
+  "description": "A week of one person's time, as Vantage posts it to the endpoint an organization configures (VAN-3096). The endpoint answers { status: accepted | rejected, reason?, ref? }, and later posts { status: approved | rejected, reason? } to callback.url with Authorization: Bearer callback.token. A new version is published beside this one and never changes it.",
+  "type": "object",
+  "required": ["schema", "version", "id", "person", "week", "submitted_at", "rows", "total", "callback"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "type": "string", "description": "Where this schema is published." },
+    "version": { "const": 1 },
+    "id": { "type": "string", "description": "The submission's id; a week submitted again after a rejection has a new one." },
+    "person": {
+      "type": "object",
+      "required": ["email"],
+      "additionalProperties": false,
+      "properties": { "email": { "type": "string", "description": "The person's work email, how the time system matches them." } }
+    },
+    "week": {
+      "type": "object",
+      "required": ["start", "end"],
+      "additionalProperties": false,
+      "properties": {
+        "start": { "type": "string", "format": "date", "description": "The Sunday the week starts on." },
+        "end": { "type": "string", "format": "date", "description": "The Saturday it ends on." }
+      }
+    },
+    "submitted_at": { "type": "string", "format": "date-time" },
+    "rows": {
+      "type": "array",
+      "description": "One row a charge line, with the line's keys as the time system names them.",
+      "items": {
+        "type": "object",
+        "required": ["project", "hours", "total"],
+        "additionalProperties": false,
+        "properties": {
+          "project": { "type": "string" },
+          "task": { "type": "string" },
+          "code": { "type": "string" },
+          "project_id": { "type": "string" },
+          "service_item": { "type": "string" },
+          "program": { "type": "string", "description": "The Vantage scope that names the line." },
+          "category": { "type": "string", "description": "For time off an item with a line of its own: its category." },
+          "hours": {
+            "type": "object",
+            "description": "Hours by day, YYYY-MM-DD, for the days that hold any.",
+            "propertyNames": { "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+            "additionalProperties": { "type": "number", "minimum": 0, "maximum": 24 }
+          },
+          "total": { "type": "number", "minimum": 0 },
+          "notes": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "total": { "type": "number", "minimum": 0 },
+    "callback": {
+      "type": "object",
+      "required": ["url", "token"],
+      "additionalProperties": false,
+      "properties": {
+        "url": { "type": "string", "description": "Where the time system posts approved or rejected later." },
+        "token": { "type": "string", "description": "The bearer token that callback takes, for this submission only." }
+      }
+    }
+  }
+}

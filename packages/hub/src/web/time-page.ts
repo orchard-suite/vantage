@@ -5,7 +5,8 @@
  * the items and categories under each line as rows a person edits, planned
  * time beside logged, the hours each day expects with the short days
  * marked, what Vantage suggests from what the person held, copy from week,
- * and totals by program. A month shows its days, its lines, and its
+ * and totals by program, and where its submission stands (VAN-3096),
+ * with the act that submits it. A month shows its days, its lines, and its
  * programs. It draws what `timesheet/<period>` answers.
  */
 import type { SheetThing } from '../time/text.ts';
@@ -14,6 +15,12 @@ import { addDays, hoursText, rowName, weekOf, type Sheet, type SheetRow } from '
 import type { Logged } from '../time/log.ts';
 import { escapeHtml } from './html.ts';
 import { keyChip, menuButton, pageHeader, segmented } from './grammar.ts';
+import { clockOf } from '../day.ts';
+
+/** The states that keep a week's cells shut: it waits on the time system, or the time system took it. */
+const SHUT = ['submitted', 'accepted', 'approved'];
+
+const STATE_WORDS: Readonly<Record<string, string>> = { submitted: 'Submitted, waiting for the time system', accepted: 'Accepted by the time system, waiting for approval', approved: 'Approved', rejected: 'Rejected' };
 
 const attr = escapeHtml;
 const h = (n: number): string => (n ? hoursText(n) : '');
@@ -27,6 +34,8 @@ export interface TimeView {
   readonly t: SheetThing;
   /** The reader's own sheet, so its cells take changes. */
   readonly own: boolean;
+  /** The organization sends weeks to its endpoint (VAN-3096). */
+  readonly submitOn: boolean;
   /** The person's address, when it is someone else's sheet. */
   readonly person?: string;
   readonly today: string;
@@ -42,13 +51,14 @@ function entryLabel(e: Logged, s: Sheet): string {
 /** One item or category in a line, with a cell for each day. */
 function entryRow(v: TimeView, r: SheetRow, slot: Logged, cells: readonly Logged[]): string {
   const s = v.t.sheet;
+  const open = v.own && !SHUT.includes(v.t.submission?.status ?? '');
   const ident = slot.item ? `data-item="${attr(slot.item)}"` : `data-category="${attr(slot.category!)}"${slot.program ? ` data-program="${attr(slot.program)}"` : ''}`;
   const tds = s.days
     .map((d, i) => {
       const e = cells.find((x) => x.day === d);
       const val = e ? hoursText(e.hours) : '';
       const line = e?.line ?? r.ref ?? '';
-      return `<td class="n${s.short[i] ? ' short' : ''}">${v.own ? `<input class="ts-in" inputmode="decimal" aria-label="${attr(`${slot.item ?? slot.category} on ${longDay(d)}`)}" value="${attr(val)}" data-day="${d}" ${ident}${line ? ` data-line="${attr(line)}"` : ''}${e?.note ? ` title="${attr(e.note)}"` : ''}>` : `<span${e?.note ? ` title="${attr(e.note)}"` : ''}>${val}</span>`}</td>`;
+      return `<td class="n${s.short[i] ? ' short' : ''}">${open ? `<input class="ts-in" inputmode="decimal" aria-label="${attr(`${slot.item ?? slot.category} on ${longDay(d)}`)}" value="${attr(val)}" data-day="${d}" ${ident}${line ? ` data-line="${attr(line)}"` : ''}${e?.note ? ` title="${attr(e.note)}"` : ''}>` : `<span${e?.note ? ` title="${attr(e.note)}"` : ''}>${val}</span>`}</td>`;
     })
     .join('');
   const total = cells.reduce((a, e) => a + e.hours, 0);
@@ -81,9 +91,21 @@ function weekGrid(v: TimeView): string {
   return `<div class="ts-scroll"><table class="ts-grid"><thead><tr><th>Charge line</th>${heads}<th class="n">Total</th><th class="n">Planned</th></tr></thead><tbody>${body}</tbody><tfoot><tr class="ts-sum"><td>Logged</td>${logged}<td class="n"><b>${hoursText(s.total)}</b></td><td class="n ts-plan">${h(s.plannedTotal)}</td></tr><tr class="ts-exp"><td>Expected</td>${expected}<td class="n">${hoursText(s.expectedTotal)}</td><td></td></tr></tfoot></table></div>`;
 }
 
+/** Where the week's submission stands, every state it went through, and the act that submits it. */
+function statusBox(v: TimeView): string {
+  const sub = v.t.submission;
+  if (!sub && !v.submitOn) return '';
+  const status = sub?.status ?? 'open';
+  const can = v.own && v.submitOn && !SHUT.includes(status) && v.t.sheet.total > 0;
+  const act = can ? `<button type="button" class="btn primary" data-submit>${status === 'rejected' ? 'Submit again' : 'Submit week'}</button>` : '';
+  const head = sub ? `<b>${escapeHtml(STATE_WORDS[status] ?? status)}</b>${sub.reason ? `<span class="ts-reason">${escapeHtml(sub.reason)}</span>` : ''}${sub.ref ? `<span class="ts-ref">${escapeHtml(sub.ref)}</span>` : ''}` : `<b>Not submitted</b><span class="ts-reason">${v.t.sheet.total ? `${hoursText(v.t.sheet.total)} h ready to send to the time system` : 'Log time first, then submit it'}</span>`;
+  const hist = sub ? `<ol class="ts-hist">${sub.history.map((h) => `<li class="st-${h.status}"><time datetime="${h.at}">${escapeHtml(clockOf(h.at))}</time> ${escapeHtml(h.status)}${h.reason ? `: ${escapeHtml(h.reason)}` : ''}</li>`).join('')}</ol>` : '';
+  return `<section class="runs-box ts-status st-${status}"><div class="ts-bh"><div class="ts-st">${head}</div>${act}</div>${hist}</section>`;
+}
+
 function suggestionsBox(v: TimeView): string {
   const s = v.t.sheet;
-  if (!v.own || !s.suggestions.length) return '';
+  if (!v.own || !s.suggestions.length || SHUT.includes(v.t.submission?.status ?? '')) return '';
   const rows = s.suggestions
     .map((x) => `<li data-suggest data-day="${x.day}" data-item="${attr(x.item)}"><span class="ts-sd">${escapeHtml(longDay(x.day))}</span>${keyChip(x.item)}<span class="ts-t">${escapeHtml(x.title)}</span><span class="ts-why">held active ${Math.floor(x.minutes / 60)}h ${x.minutes % 60}m</span><input class="ts-in" inputmode="decimal" aria-label="${attr(`Hours for ${x.item} on ${longDay(x.day)}`)}" value="${hoursText(x.hours)}"><button type="button" class="btn" data-confirm>Confirm</button></li>`)
     .join('');
@@ -91,7 +113,7 @@ function suggestionsBox(v: TimeView): string {
 }
 
 function addBox(v: TimeView): string {
-  if (!v.own) return '';
+  if (!v.own || SHUT.includes(v.t.submission?.status ?? '')) return '';
   const s = v.t.sheet;
   const today = s.days.includes(v.today) ? v.today : s.days[1]!;
   const days = menuButton({ label: longDay(today), name: 'ts-day', items: s.days.map((d) => ({ label: longDay(d), value: d, checked: d === today })) });
@@ -134,7 +156,7 @@ export function timeBody(v: TimeView): string {
   const sub = [escapeHtml(s.person), week ? `Week of ${escapeHtml(longDay(pd.start))}` : escapeHtml(new Date(`${pd.month}-15T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })), `${hoursText(s.total)} of ${hoursText(s.expectedTotal)} h`, ...(shortDays ? [`<span class="ts-warn">${shortDays} short day${shortDays === 1 ? '' : 's'}</span>`] : []), `<code>${escapeHtml(v.t.address)}</code>`];
   const head = pageHeader({ tile: { form: 'icon', icon: 'clock' }, title: 'Timesheet', sub, actions: `${views}${copy}` });
   const bar = `<div class="runs-bar">${steps}</div>`;
-  const body = week ? `<section class="runs-box ts-box">${weekGrid(v)}</section>${suggestionsBox(v)}${addBox(v)}${programsBox(s)}` : monthBody(v);
+  const body = week ? `${statusBox(v)}<section class="runs-box ts-box">${weekGrid(v)}</section>${suggestionsBox(v)}${addBox(v)}${programsBox(s)}` : monthBody(v);
   return `<div class="ts" data-week="${week ? pd.start : ''}">${head}${bar}${body}<p class="ts-say" role="status" hidden></p></div>`;
 }
 
@@ -154,6 +176,7 @@ root.addEventListener('change',function(ev){var el=ev.target;if(!el.matches||!el
 root.addEventListener('click',function(ev){var b=ev.target.closest('[data-confirm],[data-confirm-all]');if(!b)return;var lis=b.hasAttribute('data-confirm-all')?root.querySelectorAll('[data-suggest]'):[b.closest('[data-suggest]')];var out=[];lis.forEach(function(li){var v=num(li.querySelector('input').value);if(v>0)out.push({day:li.getAttribute('data-day'),item:li.getAttribute('data-item'),hours:Math.round(v*100)/100})});if(!out.length)return;b.disabled=true;send(out)});
 var add=root.querySelector('[data-add]');if(add){var what='';add.addEventListener('vt-pick',function(ev){var s=ev.target.closest('.select');if(!s)return;var n=s.getAttribute('data-name');if(n==='ts-day')add.setAttribute('data-day',ev.detail.value);if(n==='ts-what'){what=ev.detail.value;add.item.hidden=!!what;add.item.required=!what;add.program.hidden=!what}});add.item.required=true;
 add.addEventListener('submit',function(ev){ev.preventDefault();var v=num(add.hours.value);if(!(v>0)){fail({message:'Hours are a number above 0, such as 7.5 or 7:30.'});return}var e={day:add.getAttribute('data-day'),hours:Math.round(v*100)/100};if(what){e.category=what;if(add.program.value.trim())e.program=add.program.value.trim()}else e.item=add.item.value.trim();if(add.note.value.trim())e.note=add.note.value.trim();send([e])})}
+var sb=root.querySelector('[data-submit]');if(sb)sb.addEventListener('click',function(){sb.disabled=true;vtSend('POST','/api/v1/time/submit',{day:root.getAttribute('data-week')}).then(function(){location.reload()}).catch(function(x){sb.disabled=false;fail(x)})});
 root.addEventListener('vt-pick',function(ev){var s=ev.target.closest('.select');if(!s||s.getAttribute('data-name')!=='ts-copy')return;vtSend('POST','/api/v1/time/copy',{from:ev.detail.value,to:root.getAttribute('data-week')}).then(function(r){if(r&&r.logged&&!r.logged.length){say.textContent='Nothing to copy: every line of that week is already filled here.';say.hidden=false;return}location.reload()}).catch(fail)});
 })();`;
 

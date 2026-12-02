@@ -4,7 +4,9 @@
  * month, and `/<person>` after either reads someone else's, for whoever
  * may. A week's text is YAML: its entries, which a write sets, then what
  * Vantage works out from them (the suggestions and the sheet), which a
- * write leaves as it finds them. A month reads only.
+ * write leaves as it finds them, and its submission (VAN-3096): `status`
+ * reads where the week stands, and setting it to `submitted` sends it. A
+ * month reads only.
  */
 import { parse, stringify } from 'yaml';
 import { z } from 'zod';
@@ -16,6 +18,7 @@ import { sha256 } from '../crypto.ts';
 import { entrySlot, logTime, type Entry, type Logged } from './log.ts';
 import { addDays, hoursText, monthDays, rowName, sheetOf, sheetPerson, weekDays, weekOf, type Sheet } from './sheet.ts';
 import { WEEKDAYS } from './settings.ts';
+import { guardOpen, statusLines, submissionOf, submitWeek, type Submission } from './submit.ts';
 
 export const TIMESHEET = 'timesheet';
 
@@ -63,11 +66,12 @@ function sheetOut(s: Sheet, week: boolean): Record<string, unknown> {
 }
 
 /** The week or month as text, and the submission it stands in. */
-export function sheetText(s: Sheet, pd: Period): string {
+export function sheetText(s: Sheet, pd: Period, sub: Submission | undefined): string {
   if (pd.kind === 'month') return stringify({ person: s.person, month: pd.month, weeks: [...new Set(s.days.map(weekOf))], sheet: sheetOut(s, false) }, { lineWidth: 0 });
   const doc = {
     person: s.person,
     week: pd.start,
+    ...statusLines(sub),
     entries: s.entries.map(entryOut),
     ...(s.suggestions.length ? { suggested: s.suggestions.map((x) => ({ day: x.day, item: x.item, hours: x.hours, why: `held active ${Math.floor(x.minutes / 60)}h${String(x.minutes % 60).padStart(2, '0')} that day: ${x.title}` })) } : {}),
     sheet: sheetOut(s, true),
@@ -81,14 +85,16 @@ export interface SheetThing {
   readonly text: string;
   readonly sheet: Sheet;
   readonly period: Period;
+  readonly submission: Submission | undefined;
 }
 
 export async function timesheetThing(ctx: AppContext, p: Principal, period: string | undefined, who: string | undefined): Promise<SheetThing> {
   const pd = periodOf(period);
   const userId = await sheetPerson(ctx, p, who);
   const sheet = await sheetOf(ctx, p, userId, daysOf(pd));
-  const text = sheetText(sheet, pd);
-  return { address: sheetAddress(pd, who), version: (await sha256(text)).slice(0, 16), text, sheet, period: pd };
+  const submission = pd.kind === 'week' ? await submissionOf(ctx.dbRead, p.orgId, userId, pd.start) : undefined;
+  const text = sheetText(sheet, pd, submission);
+  return { address: sheetAddress(pd, who), version: (await sha256(text)).slice(0, 16), text, sheet, period: pd, submission };
 }
 
 const cell = (h: number): string => (h ? hoursText(h) : '.').padStart(5);
@@ -98,7 +104,7 @@ export function sheetOutline(t: SheetThing): string[] {
   const s = t.sheet;
   const week = t.period.kind === 'week';
   const head = `${t.address}: ${s.person}, ${week ? `week of ${s.days[0]}` : `month ${periodText(t.period)}`}, ${hoursText(s.total)} of ${hoursText(s.expectedTotal)} h${s.short.some(Boolean) ? `, short ${s.days.filter((_, i) => s.short[i]).map((d) => (week ? wd(d) : d.slice(5))).join(' ')}` : ''}${s.suggestions.length ? `; ${s.suggestions.length} suggested, confirm by adding them to entries` : ''}`;
-  const out = [head];
+  const out = [head, ...(t.submission ? [`status  ${t.submission.status}${t.submission.reason ? `: ${t.submission.reason}` : ''}`] : week ? ['status  open: set status: submitted to send it, when submission is on'] : [])];
   if (week) {
     out.push(`${'line'.padEnd(36)}${s.days.map((d) => wd(d).padStart(5)).join('')}  total`);
     for (const r of s.rows) out.push(`${rowName(r, s.categories).slice(0, 35).padEnd(36)}${r.hours.map(cell).join('')}  ${hoursText(r.total)}${r.plannedTotal ? ` (planned ${hoursText(r.plannedTotal)})` : ''}`);
@@ -124,7 +130,7 @@ const EntrySchema = z
   .strict();
 
 const WeekSchema = z
-  .object({ person: z.string(), week: z.union([z.string(), z.date()]).transform((d) => (d instanceof Date ? d.toISOString().slice(0, 10) : d)), entries: z.array(EntrySchema).nullish(), suggested: z.unknown().optional(), sheet: z.unknown().optional() })
+  .object({ person: z.string(), week: z.union([z.string(), z.date()]).transform((d) => (d instanceof Date ? d.toISOString().slice(0, 10) : d)), status: z.string().optional(), entries: z.array(EntrySchema).nullish(), suggested: z.unknown().optional(), sheet: z.unknown().optional() })
   .passthrough();
 
 /**
@@ -152,7 +158,10 @@ export async function writeTimesheet(ctx: AppContext, p: Principal, period: stri
   const kept = new Set(next.map(entrySlot));
   const changes: Entry[] = [...next, ...before.sheet.entries.filter((e) => !kept.has(entrySlot(e))).map((e) => ({ day: e.day, hours: 0, ...(e.item ? { item: e.item } : { category: e.category!, ...(e.program ? { program: e.program } : {}) }) }))];
   const address = sheetAddress(pd, who);
-  const said = await logTime(ctx, p, changes);
+  const lines = await logTime(ctx, p, changes, (touched) => guardOpen(ctx, p, touched));
+  const wants = r.data.status?.trim();
+  const sent = wants && wants !== (before.submission?.status ?? 'open') ? await submitWeek(ctx, p, pd.start, wants) : undefined;
+  const said = [...lines, ...(sent ? [sent] : [])];
   return said.length ? { status: 'saved', address, message: `saved ${address}: ${said.join('; ')}` } : { status: 'unchanged', address, message: `unchanged: ${address}` };
 }
 
@@ -171,7 +180,7 @@ export async function copyWeek(ctx: AppContext, p: Principal, from: string, to: 
   const copies: Entry[] = a.entries
     .map((e): Entry => ({ day: addDays(e.day, shift), hours: e.hours, ...(e.item ? { item: e.item } : { category: e.category!, ...(e.program ? { program: e.program } : {}) }), ...(e.line ? { line: e.line } : {}), ...(e.note ? { note: e.note } : {}) }))
     .filter((e) => !taken.has(entrySlot(e)));
-  return logTime(ctx, p, copies);
+  return logTime(ctx, p, copies, (touched) => guardOpen(ctx, p, touched));
 }
 
 /** The page a timesheet is drawn on. */

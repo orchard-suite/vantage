@@ -2,7 +2,9 @@
  * The preview hub's time (VAN-3095): the organization's expected hours,
  * categories, and the programs' charge lines; Ada's last week filled and
  * this week partly filled, with one day short; and planned time from the
- * time system beside it. Ada's held items give the suggestions.
+ * time system beside it. Ada's held items give the suggestions. Weeks
+ * go to a stand-in for the organization's endpoint, which accepts them;
+ * last week's was approved through its callback.
  */
 import type { TestApp } from '../packages/hub/src/testing.ts';
 import { DEFAULT_ORG } from '../packages/hub/src/auth/authenticate.ts';
@@ -23,7 +25,22 @@ charge-lines:
     - { id: support, project: Beacon platform, task: Support, code: '4150', project-id: P-210, service-item: Support }
   comet:
     - { id: build, project: Comet rollout, task: Build, code: '4300', project-id: P-305, service-item: Engineering }
+submit: { on: true, endpoint: 'https://time.example.com/vantage' }
 `;
+
+/** The callback of the last week the stand-in took, so the seed can approve it as the time system would. */
+let lastCallback: { url: string; token: string } | undefined;
+
+/** A stand-in for the organization's time endpoint: it accepts every week (VAN-3096). The preview reaches nothing else. */
+export const timeEndpoint: typeof fetch = Object.assign(
+  async (input: string | URL | Request, init?: RequestInit) => {
+    if (typeof init?.body === 'string') lastCallback = (JSON.parse(init.body) as { callback?: { url: string; token: string } }).callback;
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    if (!url.startsWith('https://time.example.com/')) return new Response('no network in the preview', { status: 599 });
+    return new Response(JSON.stringify({ status: 'accepted', ref: `TS-${1000 + Math.floor(Math.random() * 9000)}` }), { status: 200, headers: { 'content-type': 'application/json' } });
+  },
+  { preconnect: () => undefined },
+);
 
 export async function seedTime(t: TestApp, call: Call, ada: { headers: Record<string, string>; id: string }, keys: readonly string[]): Promise<void> {
   await call(ada.headers, 'POST', '/text/write', { writes: [{ address: 'time', text: SETTINGS }] });
@@ -36,7 +53,7 @@ export async function seedTime(t: TestApp, call: Call, ada: { headers: Record<st
     entries.push({ day, item: keys[0], hours: 5, line: 'beacon/build', note: 'Queue read and the Floor card' });
     entries.push({ day, category: 'meetings', program: 'beacon', hours: 1 });
     entries.push({ day, item: keys[12], hours: i === 4 ? 2 : 1.5 });
-    if (i === 2) entries.push({ day, category: 'admin', hours: 0.5 });
+    if (i === 2) entries.push({ day, category: 'admin', program: 'comet', hours: 0.5 });
   }
   // This week: Monday full, Tuesday short; the rest is today and what Vantage suggests.
   const [mon, tue] = week(sunday, '9999-12-31');
@@ -49,4 +66,8 @@ export async function seedTime(t: TestApp, call: Call, ada: { headers: Record<st
     { userId: ada.id, day, project: 'Comet rollout', task: 'Build', hours: 2 },
   ]);
   await replacePlanned(t.ctx.db, DEFAULT_ORG, last, addDays(sunday, 7), planned);
+  // Last week went in and the time system approved it through the callback.
+  await call(ada.headers, 'POST', '/time/submit', { day: last });
+  const cb = lastCallback!;
+  await t.json(new URL(cb.url).pathname, { method: 'POST', headers: { authorization: `Bearer ${cb.token}` }, body: JSON.stringify({ status: 'approved' }) });
 }

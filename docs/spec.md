@@ -2397,11 +2397,22 @@ timesheet in the time system's own shape (`packages/hub/src/time/`).
   only. A person writes only their own; another's hours read only to
   them and to org admins, and item history, the change feed, run events,
   and program changes leave out another person's `timed` events.
+- **Submission** (VAN-3096): `time.submit` (`on`, `endpoint`, `secret`)
+  is an admin's; off, nothing is sent. `status: submitted` on a week, or
+  `POST /time/submit`, posts it in schema version 1
+  (`time/time-submission-v1.json`, served at `/time/schema/1`, pinned by
+  its hash so it never changes; a new version goes beside it), signed
+  with the named secret. `time_submissions` keeps what was sent, its
+  callback token only as a hash; `time_submission_events` appends each
+  state (submitted, accepted, rejected, approved) with its reason. The
+  callback `POST /time/submissions/:id/status` takes that token alone. A
+  week submitted, accepted, or approved takes no time until rejected.
 - **Page** `/time/<period>`: the week by charge line with editable cells
   per item and category, planned beside logged, short days marked,
   suggestions to confirm, add, copy from week, and totals by program; a
-  month's calendar, lines, and programs. HTTP: `GET /time/sheets/:period`,
-  `POST /time/entries`, `POST /time/copy`.
+  month's calendar, lines, and programs; the week's submission state and
+  its Submit act. HTTP: `GET /time/sheets/:period`, `POST /time/entries`,
+  `POST /time/copy`, `POST /time/submit`.
 
 ### Freshness, drift, review
 

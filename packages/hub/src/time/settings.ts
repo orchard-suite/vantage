@@ -2,9 +2,9 @@
  * The organization's time settings (VAN-3095), text at the address `time`:
  * the hours a workday expects, the categories time off an item logs to,
  * and the charge lines each program names for each period, as the
- * organization's time system names them. Everyone in the organization
- * reads it; an org admin writes it, and a scope's steward may change that
- * scope's own charge lines.
+ * organization's time system names them, and where a week is submitted
+ * (VAN-3096). Everyone in the organization reads it; an org admin writes
+ * it, and a scope's steward may change that scope's own charge lines.
  */
 import { parse, stringify } from 'yaml';
 import { z } from 'zod';
@@ -50,11 +50,27 @@ const CategorySchema = z
   .object({ id: SLUG, name: z.string().min(1).max(80), line: z.object(LineKeys).strict().optional().describe('The charge line time in this category goes to when it is against no program') })
   .strict();
 
+/** Where weeks are submitted (VAN-3096): nothing is sent until an admin sets the endpoint and turns it on. */
+const SubmitSchema = z
+  .object({
+    on: z.boolean().default(false),
+    endpoint: z
+      .string()
+      .url()
+      .refine((u) => u.startsWith('https://') || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(u), 'the endpoint is https, or http on localhost for a trial')
+      .optional()
+      .describe("The organization's own service that takes a week in Vantage's schema (/api/v1/time/schema/1)"),
+    secret: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_.:/-]{0,199}$/).optional().describe('A secret in the hub\'s store: each post is signed with it in X-Vantage-Signature'),
+  })
+  .strict()
+  .refine((s) => !s.on || !!s.endpoint, 'submit: on needs an endpoint');
+
 export const TimeSettingSchema = z
   .object({
     expected: z.object(Object.fromEntries(WEEKDAYS.map((d) => [d, HOURS.optional()])) as Record<Weekday, z.ZodOptional<typeof HOURS>>).strict().default({}).describe('Hours a workday expects; a day left out takes the default'),
     categories: z.array(CategorySchema).default([]),
     'charge-lines': z.record(z.string().min(1), z.array(LineSchema)).default({}).describe('Scope id to the charge lines it names, each for its period'),
+    submit: SubmitSchema.default({ on: false }),
   })
   .strict();
 
@@ -84,7 +100,7 @@ export const lineOn = (l: ChargeLine, day: string): boolean => (!l.from || l.fro
 /** The text form: every expected hour spelled out, so a reader sees the defaults it runs on. */
 export function timeText(s: TimeSetting): string {
   const expected = Object.fromEntries(WEEKDAYS.map((d) => [d, s.expected[d] ?? DEFAULT_EXPECTED[d]]));
-  return stringify({ expected, categories: s.categories, 'charge-lines': s['charge-lines'] }, { lineWidth: 0 });
+  return stringify({ expected, categories: s.categories, 'charge-lines': s['charge-lines'], submit: s.submit }, { lineWidth: 0 });
 }
 
 export async function timeThing(ctx: AppContext, p: Principal): Promise<{ address: string; version: string; text: string }> {
@@ -99,6 +115,7 @@ export function timeOutline(s: TimeSetting): string[] {
     `expected  ${WEEKDAYS.map((d) => `${d} ${s.expected[d] ?? DEFAULT_EXPECTED[d]}`).join(', ')}`,
     `categories  ${s.categories.length ? s.categories.map((c) => c.id).join(', ') : 'none'}`,
     `charge-lines  ${lines.length ? lines.map(([scope, ls]) => `${scope} (${ls.length})`).join(', ') : 'none yet'}`,
+    `submit  ${s.submit.on ? `on, to ${s.submit.endpoint}${s.submit.secret ? ', signed' : ''}` : 'off: nothing is sent'}`,
   ];
 }
 
@@ -141,7 +158,7 @@ export async function writeTime(ctx: AppContext, p: Principal, text: string, sur
   const version = (await sha256(timeText(next))).slice(0, 16);
   if (timeText(next) === timeText(before)) return { status: 'unchanged', version, message: `unchanged: ${TIME}` };
   if (!p.admin) {
-    if (!same(next.expected, before.expected) || !same(next.categories, before.categories)) throw forbidden('only an org admin changes the expected hours and the categories; a steward changes their own scope\'s charge lines');
+    if (!same(next.expected, before.expected) || !same(next.categories, before.categories) || !same(next.submit, before.submit)) throw forbidden('only an org admin changes the expected hours, the categories, and submission; a steward changes their own scope\'s charge lines');
     const changed = [...new Set([...Object.keys(next['charge-lines']), ...Object.keys(before['charge-lines'])])].filter((k) => !same(next['charge-lines'][k], before['charge-lines'][k]));
     const scopes = new Map((await listScopes(ctx.db, p.orgId, (await scopeSetting(ctx.db, p.orgId)).source)).map((s) => [s.id, s]));
     for (const id of changed) {
