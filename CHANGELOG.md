@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.114.0](https://github.com/orchard-suite/vantage/compare/v4.113.0...v4.114.0) (2026-12-02)
+
+### Features
+
+* **vantage:** tracker people and history ([3bf8569](https://github.com/orchard-suite/vantage/commit/3bf8569cba24de0f3318416579a376299de1da52))
+
 ## [4.113.0](https://github.com/orchard-suite/vantage/compare/v4.112.0...v4.113.0) (2026-12-02)
 
 ### Features
