@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.92.2](https://github.com/orchard-suite/vantage/compare/v4.92.1...v4.92.2) (2026-12-02)
+
+### Bug Fixes
+
+* **vantage:** send mail attachments with bare type ([00acb13](https://github.com/orchard-suite/vantage/commit/00acb134d106b8f7d1a2c45f3ac2b3ccbc45d573))
+
 ## [4.92.1](https://github.com/orchard-suite/vantage/compare/v4.92.0...v4.92.1) (2026-12-02)
 
 ### Bug Fixes
