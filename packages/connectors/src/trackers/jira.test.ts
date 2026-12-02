@@ -68,7 +68,7 @@ describe('jira reader', () => {
         {
           issueId: '501',
           changeHistories: [
-            { id: 'h2', author: { accountId: 'app-1', displayName: 'Automation for Jira', accountType: 'app' }, created: Date.parse('2026-01-02T09:00:00.000Z'), items: [{ field: 'status', fromString: 'Backlog', toString: 'In Progress' }] },
+            { id: 'h2', author: { accountId: 'app-1', displayName: 'Automation for Jira', accountType: 'app' }, created: Date.parse('2026-01-02T09:00:00.000Z'), items: [{ field: 'status', fromString: 'Backlog', toString: 'In Progress' }, { field: 'timeestimate', fromString: 3600, toString: { seconds: 7200 } }] },
             { id: 'h1', author: { accountId: '1001', displayName: 'Ada Example', accountType: 'atlassian' }, created: '2026-01-01T09:00:00.000+0000', items: [{ field: 'duedate', fromString: null, toString: '2026-03-01 00:00:00.0' }, { field: 'description', fromString: null, toString: long }] },
           ],
         },
@@ -79,7 +79,7 @@ describe('jira reader', () => {
     expect(JSON.parse(f.calls.find((c) => c.url.endsWith('/changelog/bulkfetch'))!.body!).issueIdsOrKeys).toEqual(['501', '502']);
     expect(epic!.history).toEqual([
       { id: 'h1', by: { login: '1001', name: 'Ada Example' }, at: '2026-01-01T09:00:00.000Z', changes: [{ field: 'Due date', to: '2026-03-01 00:00:00.0' }, { field: 'Description' }] },
-      { id: 'h2', by: { login: 'app-1', name: 'Automation for Jira', system: true }, at: '2026-01-02T09:00:00.000Z', changes: [{ field: 'Status', from: 'Backlog', to: 'In Progress' }] },
+      { id: 'h2', by: { login: 'app-1', name: 'Automation for Jira', system: true }, at: '2026-01-02T09:00:00.000Z', changes: [{ field: 'Status', from: 'Backlog', to: 'In Progress' }, { field: 'Remaining Estimate', from: '3600' }] },
     ]);
     expect(story!.history).toEqual([]);
   });
