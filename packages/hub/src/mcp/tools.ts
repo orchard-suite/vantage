@@ -16,6 +16,7 @@ import { inSession } from '../areas/area.ts';
 import { workspaceAct } from '../workspace-mirror.ts';
 import { MEMBERS_MAX, MemberSchema, type Member } from '../workspace-members.ts';
 import { moveDocument } from '../documents/move.ts';
+import { reorganize, reorganizeText, undoReorganization } from '../identity/reorganize.ts';
 import { intoDocument, splitViews } from '../documents/split.ts';
 import { moveRegistry } from '../decisions/registry-move.ts';
 import { kindOfDocument } from '../tracking/kinds.ts';
@@ -42,6 +43,19 @@ interface Ref {
   readonly workspace: string;
   readonly document: string;
 }
+
+type MoveArgs = {
+  address?: string | undefined;
+  to?: string | undefined;
+  slug?: string | undefined;
+  views?: string[] | undefined;
+  into?: string | undefined;
+  passage?: string | undefined;
+  plan?: { thing: string; to?: string | undefined; slug?: string | undefined; registry?: string | undefined; number?: number | undefined; category?: number | undefined }[] | undefined;
+  undo?: string | undefined;
+  dryRun?: boolean | undefined;
+  message?: string | undefined;
+};
 
 export function registerHubTools(server: McpServer, ctx: AppContext, p: Principal): void {
   const log = ctx.log.child({ surface: 'mcp', userId: p.userId });
@@ -73,24 +87,50 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
     'vantage_move',
     {
       description:
-        "Move a document to another workspace, give it a new slug, or both; split some of its views into another document; or move a whole decision registry to another workspace. A program keeps its diagrams, decisions, roadmap, and work in a workspace of its own; this is how they get there. A document keeps its id, versions, comments, guest links, and every link to its boxes; when it defines a kind of item, the kind and its items go with it; its old address stays an alias that sends people and tools to the new one. A new slug follows the rule a new document's does, and is refused when the workspace already has a document there. A split (views and into) is how views leave a document: write each view into the other document first, with what it draws, then split; the views are taken out of this one in one version, and an old link that names one by ?view= opens the other document. A split already done by hand is recorded the same way. A registry keeps its prefix, so every citation still resolves. The caller must be able to delete the document where it is (the workspace's delete rule) and author where it goes. With passage, a passage of a journal day moves into the same day of the workspace to names.",
+        "Move a document to another workspace, give it a new slug, or both; split some of its views into another document; or move a whole decision registry to another workspace. A program keeps its diagrams, decisions, roadmap, and work in a workspace of its own; this is how they get there. A document keeps its id, versions, comments, guest links, and every link to its boxes; when it defines a kind of item, the kind and its items go with it; its old address stays an alias that sends people and tools to the new one. A new slug follows the rule a new document's does, and is refused when the workspace already has a document there. A split (views and into) is how views leave a document: write each view into the other document first, with what it draws, then split; the views are taken out of this one in one version, and an old link that names one by ?view= opens the other document. A split already done by hand is recorded the same way. A registry keeps its prefix, so every citation still resolves. The caller must be able to delete the document where it is (the workspace's delete rule) and author where it goes. With passage, a passage of a journal day moves into the same day of the workspace to names. A reorganization (plan, in place of address) moves many records and documents in one act: each step names a thing by any address it had and where it goes (a record: registry, number, category; a document: to, slug); every link the hub knows is rewritten once per source, old addresses stay aliases, and the answer names the act's id. Draft it with dryRun: true; a person applies it; undo with the act's id applies its inverse.",
       inputSchema: {
-        address: z.string().min(1).describe('workspace/document, or a registry prefix (KD)'),
+        address: z.string().min(1).optional().describe('workspace/document, or a registry prefix (KD); absent with plan or undo'),
         to: z.string().min(1).optional().describe('Slug of the workspace it goes to; default the one it is in. Required for a registry'),
         slug: z.string().min(1).optional().describe('For a document: the slug it takes; default the one it has'),
         views: z.array(z.string().min(1)).min(1).max(200).optional().describe('A split, with into and in place of to and slug: the view ids that now live in into'),
         into: z.string().min(3).optional().describe('With views: workspace/document that already holds each view'),
         passage: z.string().min(1).max(100_000).optional().describe('With a journal day as address and to: the passage that moves, exactly as it reads on the day and found once'),
+        plan: z
+          .array(
+            z
+              .object({
+                thing: z.string().min(1).describe('SHOP-2001, workspace/document, or x/<id>'),
+                to: z.string().min(1).optional().describe('A document: the workspace it goes to'),
+                slug: z.string().min(1).optional().describe('A document: the slug it takes'),
+                registry: z.string().min(1).optional().describe('A record: the registry it goes to'),
+                number: z.number().int().optional().describe('A record: its exact new number'),
+                category: z.number().int().optional().describe('A record: its new category'),
+              })
+              .strict(),
+          )
+          .min(1)
+          .max(500)
+          .optional()
+          .describe('A reorganization: many things, each to a new place, in one act'),
+        undo: z.string().min(1).optional().describe('The id of a reorganization to undo by its inverse'),
+        dryRun: z.boolean().optional().describe('With plan or undo: report every move and rewrite, and change nothing'),
+        message: z.string().max(500).optional().describe('With plan: for the history'),
       },
     },
-    guarded<{ address: string; to?: string | undefined; slug?: string | undefined; views?: string[] | undefined; into?: string | undefined; passage?: string | undefined }>('vantage_move', async ({ address, to, slug, views, into, passage }) => {
+    guarded<MoveArgs>('vantage_move', async ({ address, to, slug, views, into, passage, plan, undo, dryRun, message }) => {
+      if (plan || undo) {
+        if (address || views || into || passage !== undefined) return text('a reorganization takes plan (or undo) alone; name each thing in its steps', true);
+        const r = undo ? await undoReorganization(ctx, p, undo, dryRun === true) : await reorganize(ctx, p, { steps: plan!.map(({ to: ws, ...s }) => ({ ...s, ...(ws !== undefined ? { workspace: ws } : {}) })), dryRun: dryRun === true, ...(message !== undefined ? { message } : {}) });
+        return text(reorganizeText(r));
+      }
       if (passage !== undefined) {
-        const a = parseAddress(address);
+        const a = parseAddress(address ?? '');
         if (a.kind !== 'journal-day' || !to || slug || views || into) return text('a passage moves from a journal day (address: <workspace>/journal/YYYY-MM-DD) to a workspace (to), and takes nothing else', true);
         const r = await movePassage(ctx, p, a.workspace, a.day, passage, to);
         await passageAct(ctx, p, r.area, r.back);
         return text(`moved the passage (${passage.length} characters) from ${address} into ${r.area.slug}'s day ${a.day}`);
       }
+      if (!address) return text('name the thing to move (address), or a reorganization (plan)', true);
       const slash = address.indexOf('/');
       if (views || into) {
         if (!views || !into) return text('a split names both the views that move (views) and the document they go to (into)', true);

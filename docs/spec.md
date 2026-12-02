@@ -1248,6 +1248,27 @@ export interface IndexTarget {
   may open and how it links, and `/api/v1/things` answers the same as
   `linkedFrom`. A source in a workspace the reader cannot open is a
   count, never a name.
+- **Reorganize at any size, in one act.** A reorganization is a plan of
+  many steps, each a thing by any address it had and its new place: a
+  record to a number, a category, or a registry in the same scope; a
+  document to a workspace, a slug, or both (`POST /api/v1/reorganizations`,
+  or `vantage_move` with `plan`). A dry run reports every move, every
+  source it rewrites, every source the mover cannot write, and the
+  inverse plan. Applied, it moves every thing (records in one
+  transaction under their registries' locks), rewrites every link the
+  index knows once per source (a page that cites ten moved records and
+  names a renamed document saves one version), keeps every old address as
+  an alias, writes one audit entry (`reorganize`) for the act, and keeps
+  the plan, its inverse, and its report (`reorganizations`). Each thing it
+  rewrote keeps its own new version or revision. It undoes by applying its
+  inverse as an act of its own, which the first names. An agent drafts
+  and dry-runs a plan; a person applies and undoes it. A record that
+  would move to another scope is a promotion (VAN-3073) and moves alone.
+  A page names only documents of its own workspace, so one that names a
+  document the plan moves to another workspace is reported, not
+  rewritten; the moved one's old address still resolves for tools and
+  links. The move of one record (`vantage_decision_move`) and of one
+  document (`vantage_move`) use the same moves and rewrites.
 
 ### Documents and versions
 

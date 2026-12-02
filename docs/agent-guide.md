@@ -1852,6 +1852,17 @@ registry keeps its prefix, so its citations never change. Moving
 follows the delete rule where the document is, and needs author where it
 goes.
 
+To reshape a library, move many things in one act: `vantage_move` with
+`plan`, a list of steps that each name a thing by any address it had
+(`SHOP-2001`, `workspace/document`, `x/<id>`) and where it goes (a record:
+`registry`, `number`, or `category`; a document: `to`, `slug`). Run it
+with `dryRun: true` and give the report to a person: it lists every move,
+every page and record it rewrites, and every source it cannot. A person
+applies it; every link the hub knows is rewritten, every old address
+still finds its thing, and `vantage_move` with `undo: <id>` puts it back.
+Every thing also has a permanent address, `x/<id>`, which never changes;
+an outline ends with it and with what links to the thing.
+
 A split moves some of a document's views into another document: write
 each view there first, with the boxes, relations, and page it draws, then
 call `vantage_move` with the source's address, `views`, and `into`
