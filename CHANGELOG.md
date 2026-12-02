@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.96.0](https://github.com/orchard-suite/vantage/compare/v4.95.0...v4.96.0) (2026-12-02)
+
+### Features
+
+* **vantage:** map jira prose to body sections ([8a708a9](https://github.com/orchard-suite/vantage/commit/8a708a939dcfd421ada8de3e0e453c4784e8b5e4))
+
 ## [4.95.0](https://github.com/orchard-suite/vantage/compare/v4.94.0...v4.95.0) (2026-12-02)
 
 ### Features
