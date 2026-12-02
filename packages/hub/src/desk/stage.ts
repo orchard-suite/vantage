@@ -107,6 +107,9 @@ async function movesOf(ctx: AppContext, p: Principal, f: Found): Promise<MoveOpt
 const doneMove = (f: Found, moves: readonly MoveOption[]): MoveOption | undefined => moves.find((m) => classOf(f.kind.definition, m.to) === 'done');
 const backMove = (f: Found, moves: readonly MoveOption[]): MoveOption | undefined => moves.find((m) => { const c = classOf(f.kind.definition, m.to); return c === 'not-started' || c === 'in-progress'; });
 
+/** The act that makes one move: the note box fills its note, and a move its lifecycle says needs a note waits for words. */
+const moveAct = (api: string, m: MoveOption, act: Pick<Act, 'label' | 'key' | 'icon' | 'primary'>): Act => ({ ...act, method: 'POST', api, body: { to: m.to }, note: 'note', ...(m.needs.includes('note') ? { needsNote: true } : {}) });
+
 /** The newest question the item waits on, who asked it, and when. */
 async function questionOf(ctx: AppContext, f: Found): Promise<{ text: string; by: Asker; at: string }> {
   const e = (await ctx.dbRead.query<{ at: Date; actor_id: string | null; agent_id: string | null; note: string | null }>(
@@ -189,7 +192,7 @@ async function itemStage(ctx: AppContext, p: Principal, row: DeskRow): Promise<S
     const first = wanted[0] ?? moves[0];
     const back = backMove(f, moves.filter((m) => m !== first));
     const acts: Act[] = [
-      ...(first ? [{ label: first.label[0]!.toUpperCase() + first.label.slice(1), key: 'a' as const, icon: 'check' as const, method: 'POST' as const, api: move, body: { to: first.to }, note: 'note', primary: true }] : []),
+      ...(first ? [moveAct(move, first, { label: first.label[0]!.toUpperCase() + first.label.slice(1), key: 'a', icon: 'check', primary: true })] : []),
       ...(back ? [{ label: 'Send back with a note', key: 'd' as const, icon: 'left' as const, method: 'POST' as const, api: move, body: { to: back.to }, note: 'note', needsNote: true }] : []),
     ];
     return { form: 'move', row, item, moves: wanted.map((m) => m.label), acts };
@@ -199,7 +202,7 @@ async function itemStage(ctx: AppContext, p: Principal, row: DeskRow): Promise<S
   const back = backMove(f, moves);
   const acts: Act[] = [];
   if (row.form === 'unproven' && back) acts.push({ label: 'Reopen', key: 'd', icon: 'left', method: 'POST', api: move, body: { to: back.to }, note: 'note', needsNote: true });
-  else if (done) acts.push({ label: 'Report done', key: 'a', icon: 'check', method: 'POST', api: move, body: { to: done.to }, note: 'note', primary: true });
+  else if (done) acts.push(moveAct(move, done, { label: 'Report done', key: 'a', icon: 'check', primary: true }));
   if (row.form === 'stopped' && f.item.holders.includes(p.userId)) acts.push({ label: 'Let it go', icon: 'close', method: 'POST', api: itemApi(row.key, 'release'), body: {} });
   const proof = f.item.links.filter((l) => l.rel === 'proof').map((l) => l.target);
   return { form: 'check', row, item, run: await runOf(ctx, f), proof, acts };

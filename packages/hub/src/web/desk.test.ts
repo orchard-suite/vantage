@@ -164,6 +164,21 @@ describe('the Desk', () => {
     expect(await runHistory(s.t.ctx, s.ada.principal, asked)).toBeNull();
   });
 
+  test('dismisses an insight only with a reason, which the stage asks for', async () => {
+    const s = await seeded();
+    const ws = ((await s.t.json('/api/v1/workspaces', { headers: s.ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
+    await s.call(s.ada.headers, 'POST', `/workspaces/${ws.slug}/documents`, { yaml: 'title: Shop insights\nkind: { prefix: SI, name: Shop insights, base: insight }\nviews: []\n' });
+    await s.call(s.ada.headers, 'PUT', '/items', { kind: 'SI', title: 'The cache misses half its reads', owner: 'ada@example.com' });
+    expect(await s.page('/')).toContain('data-row="item:SI-1"');
+    const html = await s.stage('item:SI-1');
+    const [dismiss] = actsOf(html);
+    expect(dismiss).toMatchObject({ api: '/api/v1/items/SI-1/move', body: { to: 'dismissed' }, note: 'note', needsNote: true });
+    expect(html).toContain('Why (needed)');
+    expect((await s.send(dismiss!)).status).toBe(409);
+    expect((await s.send(dismiss!, 'The misses are the warm-up after a deploy.')).status).toBe(200);
+    expect(((await s.t.json('/api/v1/items/SI-1', { headers: s.ada.headers })).body['card'] as { state: string }).state).toBe('dismissed');
+  });
+
   test('says a row that stopped waiting no longer waits', async () => {
     const s = await seeded();
     expect(await s.stage('item:SW-99')).toContain('This no longer waits on you.');
