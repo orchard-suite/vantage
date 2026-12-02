@@ -64,7 +64,7 @@ const COUNTS: Readonly<Record<Exclude<Fact, 'time'>, string>> = {
   worked: `${COLS} select distinct $1, ${DAY}, 'worked', i.workspace_id, ${SCOPE}, i.id, r.user_id, r.agent_id, i.labels ->> 'size', i.id, null::double precision, null::text, i.kind_id
     ${ITEM} join runs r on r.org_id = e.org_id and r.id = e.run
     where ${IN_DAYS} and e.run is not null and e.type <> 'created' and e.actor_id is not distinct from r.user_id and ${WORK}`,
-  shipped: `${COLS} select $1, ${DAY}, 'shipped', i.workspace_id, ${SCOPE}, i.id, coalesce(c.actor_id, case when e.actor_kind = 'person' then e.actor_id end), c.agent_id, i.labels ->> 'size', e.id,
+  shipped: `${COLS} select $1, ${DAY}, 'shipped', i.workspace_id, ${SCOPE}, i.id, coalesce(c.actor_id, case when e.actor_kind in ('person', 'token') then e.actor_id end), c.agent_id, i.labels ->> 'size', e.id,
       case when c.at is null then null else ${MS("coalesce(least((e.data ->> 'proven')::timestamptz, e.at), e.at)", 'c.at')} end, 'ms', i.kind_id
     ${ITEM} ${PREV_CLASS}
     left join lateral (select max(d.position) as pos from item_events d where d.item_id = e.item_id and d.position < e.position and d.type in ('created', 'moved', 'restated', 'mirrored') and d.data ->> 'class' = 'done') ld on true

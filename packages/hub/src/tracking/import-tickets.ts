@@ -167,7 +167,9 @@ async function existing(ctx: AppContext, hub: Hub, tickets: readonly Ticket[], a
 }
 
 /** Runs one batch of an import: the items pass or the links pass, dry or real. */
-export async function importTickets(ctx: AppContext, p: Principal, input: TicketImport): Promise<ImportAnswer> {
+export async function importTickets(ctx: AppContext, caller: Principal, input: TicketImport): Promise<ImportAnswer> {
+  // What an import writes is the import's (VAN-3102): the history it brings already happened, and the caller only ran it.
+  const p: Principal = { ...caller, importing: true };
   if (!input.tickets.length) throw badRequest('an import needs tickets; a reader yields them');
   const u: Unmapped = {};
   const hub = await hubFor(ctx, p, input, u);

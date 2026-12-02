@@ -54,6 +54,8 @@ export interface Principal {
   readonly run?: string;
   /** A background run, as the caller sent it in the run kind header (RUN_KIND_HEADER in @vantage/mcp): a standing delegation's or a routine's (VAN-2018). Absent for a session a person started. */
   readonly background?: { readonly kind: 'delegation' | 'routine'; readonly ref: string };
+  /** The call is an import's (VAN-3027): the import verb, or a call the importer marks with the import header. What it writes is the import's. */
+  readonly importing?: true;
   /** A person's pick of light or dark, read with the rest of their row; absent follows their system. */
   readonly theme?: 'light' | 'dark';
   /** An org admin views the hub as this person (VAN-2019): by is the admin's own user id. Such a principal only reads. */

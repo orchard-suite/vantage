@@ -17,7 +17,7 @@ import { decodeJwt } from 'jose';
 import { isJwt, type IssuerTokens } from './issuer-token.ts';
 import type { ConnectorTokens } from './connector-token.ts';
 import type { Principal } from './principal.ts';
-import { RUN_HEADER, RUN_KIND_HEADER, TOKEN_HEADER } from '@vantage/mcp';
+import { IMPORT_HEADER, RUN_HEADER, RUN_KIND_HEADER, TOKEN_HEADER } from '@vantage/mcp';
 import { agentById, agentLabel } from './agents.ts';
 
 export const DEFAULT_ORG = 'default';
@@ -159,7 +159,7 @@ async function knownUser(db: Db, log: Logger, orgId: string, signIn: SignIn): Pr
 async function bearerSignIn(db: Db, config: Config, log: Logger, req: Request, surface: Surface, bearer: string, issuer?: IssuerTokens, connectors?: ConnectorTokens): Promise<Authenticated> {
   if (isJwt(bearer)) {
     if (connectors && appToken(bearer)) return connectorBearer(log, connectors, bearer);
-    if (issuer) return withRunKind(await issuerBearer(db, config, log, issuer, bearer, surface), req);
+    if (issuer) return withCallerHeaders(await issuerBearer(db, config, log, issuer, bearer, surface), req);
     log.debug('auth.bearer.rejected', { reason: 'a JWT, and no issuer is configured for it' });
     return {};
   }
@@ -194,6 +194,7 @@ async function bearerSignIn(db: Db, config: Config, log: Logger, req: Request, s
       ...(agent ? { agent: { id: agent.id, label: agentLabel(agent) } } : {}),
       ...(run ? { run } : {}),
       ...(background ? { background } : {}),
+      ...(importing(req) ? { importing: true as const } : {}),
       ...pick(user),
       // A token at the estate's reach reads as an org reader while its maker still reads the estate (VAN-3081); its viewer role keeps it from writing.
       ...(token.kind === 'automation' && token.scope.reach === 'estate' && (user.is_admin || user.is_reader) ? { reader: true as const } : {}),
@@ -219,11 +220,15 @@ function runHeader(req: Request): string | undefined {
   return raw && /^[\w.:-]{1,100}$/.test(raw) ? raw : undefined;
 }
 
-/** A person signed in through the issuer, with the background run their bearer says it is. */
-function withRunKind(a: Authenticated, req: Request): Authenticated {
+/** A person signed in through the issuer, with the background run their bearer says it is and whether the call is an import's. */
+function withCallerHeaders(a: Authenticated, req: Request): Authenticated {
   const background = runKind(req);
-  return a.principal && background ? { ...a, principal: { ...a.principal, background } } : a;
+  if (!a.principal || (!background && !importing(req))) return a;
+  return { ...a, principal: { ...a.principal, ...(background ? { background } : {}), ...(importing(req) ? { importing: true as const } : {}) } };
 }
+
+/** Whether the caller marks the call as an import's (VAN-3027). It only says who wrote, never lets a call do more. */
+const importing = (req: Request): boolean => req.headers.get(IMPORT_HEADER)?.trim() === '1';
 
 /** The background run a bearer says it is (VAN-2018): delegation:<number> or routine:<id>; none for a session a person started. */
 function runKind(req: Request): Principal['background'] {

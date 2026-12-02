@@ -18,7 +18,15 @@ import { ulid } from '../decisions/ulid.ts';
 import { toOutbox } from '../events/outbox.ts';
 import { itemOutboxEvent } from '../events/item-events.ts';
 
-export type ActorKind = 'person' | 'agent' | 'app' | 'system';
+/**
+ * Who made a change, as far as the credential proves it. A person is a
+ * person's own sign-in; an agent is a token or grant that names one, or the
+ * MCP door; a token is a key with no agent behind it, which a script or an
+ * agent may hold as well as a person; an import brings history that
+ * already happened; an app is a connector or a module; the system is the
+ * hub itself.
+ */
+export type ActorKind = 'person' | 'agent' | 'token' | 'import' | 'app' | 'system';
 
 export interface Actor {
   readonly userId: string | null;
@@ -27,6 +35,8 @@ export interface Actor {
   readonly agentId: string | null;
   /** The run an agent's act belongs to (VAN-3074): one working session of one agent. Absent for a person's own act, an app's, and the hub's. */
   readonly run?: string | null;
+  /** The key the change came through; absent for a sign-in with no key of the hub's. */
+  readonly tokenId?: string | null;
   /** Where the change came from: a surface, with the client a person acted through when it was another app's, or a module's own app. */
   readonly surface: Surface | `${Surface}:${string}` | `app:${string}`;
 }
@@ -217,8 +227,8 @@ export async function append(tx: Db, input: AppendInput, pending?: PendingStates
   const kindId = input.data.type === 'created' ? input.data.kindId : input.before!.kindId;
   const row = (
     await tx.query<{ position: string | number; at: Date }>(
-      'insert into item_events (id, org_id, item_id, kind_id, type, actor_id, actor_kind, surface, data, idempotency_key, answer, agent_id, under_delegation, proposal, run) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) returning position, at',
-      [id, input.orgId, input.itemId, kindId, input.data.type, input.actor.userId, input.actor.kind, input.actor.surface, JSON.stringify(input.data), input.key ?? null, input.answer, input.actor.agentId, input.under ?? null, input.proposal ?? null, input.actor.run ?? null],
+      'insert into item_events (id, org_id, item_id, kind_id, type, actor_id, actor_kind, surface, data, idempotency_key, answer, agent_id, under_delegation, proposal, run, token_id) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) returning position, at',
+      [id, input.orgId, input.itemId, kindId, input.data.type, input.actor.userId, input.actor.kind, input.actor.surface, JSON.stringify(input.data), input.key ?? null, input.answer, input.actor.agentId, input.under ?? null, input.proposal ?? null, input.actor.run ?? null, input.actor.tokenId ?? null],
     )
   )[0]!;
   if (input.actor.run) await keepRun(tx, input.orgId, input.actor, row.at);

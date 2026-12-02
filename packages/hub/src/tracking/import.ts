@@ -62,7 +62,9 @@ export function parseRoadmap(text: string): Row[] {
 const keyFor = (prefix: string, title: string, step: string): string => `import:${prefix}:${createHash('sha256').update(title).digest('hex').slice(0, 24)}:${step}`;
 
 /** Makes an item of the kind for each row, or with dryRun says what it would make. One line per row. */
-export async function importRoadmap(ctx: AppContext, p: Principal, prefix: string, text: string, dryRun: boolean): Promise<string[]> {
+export async function importRoadmap(ctx: AppContext, caller: Principal, prefix: string, text: string, dryRun: boolean): Promise<string[]> {
+  // What an import writes is the import's (VAN-3102): the history it brings already happened, and the caller only ran it.
+  const p: Principal = { ...caller, importing: true };
   const kind = await kindByPrefix(ctx.db, p.orgId, prefix);
   if (!kind) throw new HttpError(404, `no kind ${prefix}`);
   const rows = parseRoadmap(text);

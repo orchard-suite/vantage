@@ -99,6 +99,8 @@ describe('work comes in from another tracker once, item by item', () => {
     const dry = await s.run({ mapping });
     const real = await s.run({ mapping, dryRun: false });
     expect(real.counts).toEqual(dry.counts);
+    // What an import writes is the import's, whoever ran it (VAN-3102).
+    expect(await s.t.ctx.db.query<{ actor_kind: string }>('select distinct actor_kind from item_events')).toEqual([{ actor_kind: 'import' }]);
     expect(real.items.map((i) => [i.ticket, i.item])).toEqual([['BCN-1', 'PLAN-1'], ['BCN-2', 'SW-1'], ['BCN-3', 'SW-2']]);
     const card = (await findItem(s.t.ctx, s.p, 'SW:BCN-2')).item;
     expect(card).toMatchObject({ key: 'SW-1', ref: 'BCN-2', state: 'done', labels: { priority: 'medium', size: 'medium', opened: '2026-01-01', closed: '2026-02-01' } });

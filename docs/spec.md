@@ -907,8 +907,10 @@ export interface IndexTarget {
     (a database round trip, jobs due and not taken, the search index's
     lag, memory, uptime; request times go to the telemetry collector and
     are not kept in the process); counts of workspaces, people, agents, records,
-    diagrams, and bytes; acts on work items per day for 30 days by people
-    and by agents; the disk by kind; what needs an admin first (the
+    diagrams, and bytes; acts on work items per day for 30 days by people,
+    agents, and tokens, each counted by what its credential proves
+    (VAN-3102), from the day the log starts, with imports, connectors, and
+    the hub's own acts counted beside; the disk by kind; what needs an admin first (the
     governance findings, approvals waiting, failed runs, purges coming);
     and the latest admin acts from the audit log.
   - Workspaces (`/admin/workspaces`): a map of every workspace sized by
@@ -1901,6 +1903,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the person. A second run is refused while a claim lives, even for the
   same person. A move that says `people: true` is refused to an agent
   (VAN-2009).
+- **Who acted.** Every event is labeled by what its credential proves
+  (VAN-3102): a person's own sign-in is a person; a token or grant that
+  names an agent, or the MCP door, is an agent; a key with no agent is a
+  token; what the import verb writes, and a call the importer marks with
+  the `x-vantage-import` header (a ticket's files), is an import; a
+  connector or module is an app; the hub is the system. Every event keeps
+  the key it came through, and the change feed shows it as `token`.
 - **Runs.** Every item event an agent makes names its run; a person's own
   act names none. A run may carry its hand-out, sent with its first
   claim: who handed it out, the words, and the items or the query it
