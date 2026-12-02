@@ -6,7 +6,7 @@
 import type { Db } from '../db/db.ts';
 import { lineupPlaces, rollUp, scopeFacts } from './load.ts';
 import { steer, type Candidate, type ProgramLoad } from './order.ts';
-import { limitsOf, parentsOf, seatKey, seatsOf, steeringOf } from './rules.ts';
+import { limitsOf, seatKey, seatsOf, steeringOf, treeOf } from './rules.ts';
 
 /** A row the queue may offer, as steering reads it. */
 export interface QueueRow {
@@ -21,10 +21,10 @@ export interface QueueRow {
 export async function steered<T extends QueueRow>(db: Db, orgId: string, rows: readonly T[], limit: number): Promise<{ picked: readonly T[]; held: number } | undefined> {
   const steering = await steeringOf(db, orgId);
   if (!steering.size) return undefined;
-  const parents = await parentsOf(db, orgId);
+  const tree = await treeOf(db, orgId);
   const places = new Map(await Promise.all([...steering.values()].map(async (s) => [s.scope, await lineupPlaces(db, s.lineup)] as const)));
   const cands = rows.map((r) => {
-    const seats = seatsOf(r.scope, parents, steering);
+    const seats = seatsOf(r.scope, tree, steering);
     const pos = seats[0] ? places.get(seats[0].dept)?.get(r.id)?.pos : undefined;
     return { row: r, id: r.id, started: r.class === 'in-progress', resume: r.resume, seats, ...(pos !== undefined ? { lineup: pos } : {}) } satisfies Candidate & { row: T };
   });
@@ -33,7 +33,7 @@ export async function steered<T extends QueueRow>(db: Db, orgId: string, rows: r
   for (const s of cands.flatMap((c) => c.seats)) {
     const k = seatKey(s);
     if (programs.has(k) || s.program === undefined) continue;
-    const f = rollUp(facts, parents, s.program);
+    const f = rollUp(facts, tree.parents, s.program);
     const l = limitsOf(steering.get(s.dept)!.rules, s.program);
     programs.set(k, { ...(l.cap !== undefined ? { cap: l.cap } : {}), ...(l.floor !== undefined ? { floor: l.floor } : {}), load: f.load, served: f.served });
   }

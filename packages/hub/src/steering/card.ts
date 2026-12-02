@@ -9,7 +9,7 @@ import type { Principal } from '../auth/principal.ts';
 import { dayOf } from '../day.ts';
 import { reachOf, visibleWhere } from '../tracking/access.ts';
 import { rollUp, scopeFacts } from './load.ts';
-import { limitsOf, parentsOf, steeringOf } from './rules.ts';
+import { limitsOf, parentsOf, type Steering } from './rules.ts';
 
 const DAY = 86_400_000;
 
@@ -20,10 +20,9 @@ export interface ProgramSteer {
   readonly quiet: boolean;
 }
 
-/** Each program's line, by scope id; undefined when the scope does not steer. */
-export async function programSteering(ctx: AppContext, p: Principal, dept: string, programs: readonly string[], now = new Date()): Promise<Map<string, ProgramSteer> | undefined> {
-  const s = (await steeringOf(ctx.dbRead, p.orgId)).get(dept);
-  if (!s) return undefined;
+/** Each program's line, by scope id, for a scope that steers. */
+export async function programSteering(ctx: AppContext, p: Principal, s: Steering, programs: readonly string[], now = new Date()): Promise<Map<string, ProgramSteer>> {
+  const dept = s.scope;
   const vis = visibleWhere(await reachOf(ctx, p), 2);
   const [facts, parents] = await Promise.all([scopeFacts(ctx.dbRead, p.orgId, vis), parentsOf(ctx.dbRead, p.orgId)]);
   const whole = rollUp(facts, parents, dept).month;

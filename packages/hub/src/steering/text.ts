@@ -22,7 +22,7 @@ import { lineage } from '../scopes/repo.ts';
 import { delegated } from '../decisions/policy-text.ts';
 import { whoOf } from '../decisions/write.ts';
 import { reachOf, visibleWhere } from '../tracking/access.ts';
-import { LINEUP_MAX, limitsOf, parentsOf, RulesSchema, steeringOf, type Rules, type Steering } from './rules.ts';
+import { LINEUP_MAX, limitsOf, programsOf, RulesSchema, steeringOf, treeOf, type Rules, type Steering } from './rules.ts';
 
 /** The address of every scope's steering. */
 export const STEERING = 'steering';
@@ -91,10 +91,10 @@ export function parseSteeringText(text: string): SteeringDoc {
   return r.data;
 }
 
-/** Refuses limits that cannot hold: a program that is not directly under the scope, a floor over its cap, or shares past the whole. */
-function checkRules(id: string, rules: Rules, children: ReadonlySet<string>): void {
-  for (const program of Object.keys(rules.programs ?? {})) if (!children.has(program)) throw badRequest(`scopes.${id}.programs.${program}: ${program} is not a scope directly under ${id}; the scopes under it are ${[...children].join(', ') || 'none'}`);
-  for (const program of ['', ...children]) {
+/** Refuses limits that cannot hold: a program the scope does not steer, a floor over its cap, or shares past the whole. */
+function checkRules(id: string, rules: Rules, programs: readonly string[]): void {
+  for (const program of Object.keys(rules.programs ?? {})) if (!programs.includes(program)) throw badRequest(`scopes.${id}.programs.${program}: ${program} is not a program under ${id}; its programs are ${programs.join(', ') || 'none'} (guide#steering-a-department)`);
+  for (const program of ['', ...programs]) {
     const l = program ? limitsOf(rules, program) : { cap: rules.cap, floor: rules.floor };
     if (l.cap !== undefined && l.floor !== undefined && l.floor > l.cap) throw badRequest(`scopes.${id}${program ? `.programs.${program}` : ''}: a floor of ${l.floor} is over its cap of ${l.cap}`);
   }
@@ -159,11 +159,10 @@ export async function changeSteering(ctx: AppContext, p: Principal, given: Steer
     return { status: 'unchanged', version: v, message: `unchanged: ${STEERING} is still version ${v}` };
   }
   if (await delegated(ctx.db, p)) throw forbidden('an agent under a standing delegation never changes steering; tell the person it acts for');
-  const scopes = await ctx.db.query<{ id: string; parent: string | null }>('select id, parent from scopes where org_id = $1', [p.orgId]);
-  const parents = await parentsOf(ctx.db, p.orgId);
+  const tree = await treeOf(ctx.db, p.orgId);
   const writes: { id: string; rules: Rules; lineup: string[] | null }[] = [];
   for (const id of changed) {
-    if (!scopes.some((s) => s.id === id)) throw badRequest(`scopes.${id}: no scope ${id} in the tree (vantage_outline scopes)`);
+    if (!tree.parents.has(id)) throw badRequest(`scopes.${id}: no scope ${id} in the tree (vantage_outline scopes)`);
     if (!(await maySteer(ctx, p, id))) throw forbidden(`only the steward of ${id}, a steward above it, or an admin steers ${id}`);
     const x = next[id];
     if (!x) {
@@ -171,8 +170,8 @@ export async function changeSteering(ctx: AppContext, p: Principal, given: Steer
       continue;
     }
     const { lineup, ...rules } = x;
-    checkRules(id, rules, new Set(scopes.filter((s) => s.parent === id).map((s) => s.id)));
-    writes.push({ id, rules, lineup: await lineupIds(ctx, p, id, lineup ?? [], stored.get(id)?.lineup ?? [], parents) });
+    checkRules(id, rules, programsOf(id, tree));
+    writes.push({ id, rules, lineup: await lineupIds(ctx, p, id, lineup ?? [], stored.get(id)?.lineup ?? [], tree.parents) });
   }
   await ctx.db.transaction(async (tx) => {
     for (const w of writes) {
