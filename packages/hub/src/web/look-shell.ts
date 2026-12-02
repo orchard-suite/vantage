@@ -59,7 +59,7 @@ export const FRAME_CSS = `
 .sp-star[aria-pressed=true]{color:var(--ink2)}.sp-star[aria-pressed=true] svg{fill:currentColor}
 .side-row.dragging{opacity:.5}
 .side-hint{margin:0;padding:2px 8px 4px;color:var(--muted);font-size:var(--fs-xs)}
-.src-mark{flex:none;color:var(--muted);display:inline-flex;margin-top:1px}
+.sp-row .src-mark{flex:none;color:var(--muted);display:inline-flex;margin-top:1px}
 .spx-foot{margin-top:auto;padding-top:12px;display:flex;flex-direction:column;gap:1px}
 .spx-foot .nv>svg:last-child{margin-left:auto;transform:rotate(-90deg);transition:transform var(--d-1) var(--ease)}
 .spx-foot details[open]>.nv>svg:last-child{transform:none}

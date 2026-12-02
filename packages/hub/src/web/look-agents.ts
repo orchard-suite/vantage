@@ -1,6 +1,6 @@
 /** The Floor's pages (floor-routes.ts): the Floor, the agents list, an agent's page, a run, and the delegation editor. */
 export const AGENTS_CSS = `
-.fl-page{display:flex;flex-direction:column;gap:20px;min-width:0}
+.fl-page{display:flex;flex-direction:column;gap:20px;min-width:0;max-width:1240px}
 .fl-filters{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center}
 .fl-fl{display:flex;align-items:center;gap:10px;min-width:0;max-width:100%}
 .fl-fl>span{color:var(--muted);font-size:var(--fs-s)}
