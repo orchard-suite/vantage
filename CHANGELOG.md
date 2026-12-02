@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.108.0](https://github.com/orchard-suite/vantage/compare/v4.107.0...v4.108.0) (2026-12-02)
+
+### Features
+
+* **vantage:** settings under one nav with prefs ([903fde3](https://github.com/orchard-suite/vantage/commit/903fde3aa19db7b0fe4cff2a5d769124c884dca9))
+
 ## [4.107.0](https://github.com/orchard-suite/vantage/compare/v4.106.0...v4.107.0) (2026-12-02)
 
 ### Features
