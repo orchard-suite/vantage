@@ -30,7 +30,7 @@ async function seeded() {
   await setWorkspaceScope(t.ctx.db, ada.principal.orgId, wsId, 'payments');
   const a = ada.principal;
   const row = await createAgent(t.ctx.db, { orgId: a.orgId, userId: a.userId, name: 'vantage', client: 'vantage', host: 'laptop-1' });
-  const bot: Principal = { ...a, agent: { id: row.id, label: 'vantage on laptop-1' }, surface: 'mcp' };
+  const bot: Principal = { ...a, agent: { id: row.id, label: 'vantage on laptop-1' }, surface: 'mcp', background: { kind: 'delegation', ref: '1' } };
   // What happened: one item shipped with a run's proof and cost, one started, one waits on a question, a risk raised, and a milestone with no date.
   await put(t.ctx, a, { kind: 'SW', title: 'Pay page' }, 's1');
   await move(t.ctx, a, 'SW-1', { to: 'doing' }, 'g1');

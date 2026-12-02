@@ -7,6 +7,7 @@
  * rebuilt from them. Revoking one is an event that ends it at once.
  */
 import type { Db } from '../db/db.ts';
+import type { Principal } from '../auth/principal.ts';
 import { maybe } from '../db/db.ts';
 import { ulid } from '../decisions/ulid.ts';
 import { lineage } from '../scopes/repo.ts';
@@ -189,6 +190,16 @@ export interface Reached {
   readonly kindId: string;
   readonly scope: string | null;
   readonly workspaceId: string;
+}
+
+/**
+ * The agent a standing delegation binds on this call: a background run's,
+ * under a delegation or a routine (VAN-2020). An agent in a session its
+ * person started acts as that person, and no delegation it holds widens or
+ * narrows what it may do there.
+ */
+export function boundAgent(p: Pick<Principal, 'agent' | 'background'>): string | undefined {
+  return p.background && p.agent ? p.agent.id : undefined;
 }
 
 /**

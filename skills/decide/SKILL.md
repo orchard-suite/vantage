@@ -81,7 +81,8 @@ does, naming the related records and why they do not.
   sentences that change. Last updated moves. Send `minor: true` only for
   a date or wording fix.
 - The decision stands, but you may not change it alone (its policy
-  names other rulers, or your delegation does not let you rule): send the
+  names other rulers, or, in a background run, your delegation does not
+  let you rule): send the
   same patch with a `message` that says why. The hub keeps it as a
   **proposed revision** under the same number, and its rulers accept it
   in place or decline it. Tell your person it waits, with its link. A
@@ -312,7 +313,10 @@ commit.
 - Who rules a record is its registry's ruling policy, which the hub
   holds (`vantage_outline policies`; a record's `waits_on:` names its
   rulers). Where your person rules it and decided it with you, write it
-  `accepted`: that records their decision. Where they do not rule it, or
+  `accepted` at once, in a session whatever delegation you hold: that
+  records their decision, and a later record amends or supersedes it.
+  Write only what your person decided in the conversation; never a
+  decision they did not make. Where they do not rule it, or
   the policy needs more than one ruler, write it `proposed` and tell your
   person who it waits on, with its link. Only where the policy says
   `agents: true` do you take the rule act yourself: accept, decline,

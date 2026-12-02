@@ -392,10 +392,11 @@ deputies:
   count again, and one decline declines it. A write cannot accept such a
   record; it is ruled on.
 - `separate`: whoever wrote a revision of the proposal does not rule on it.
-- `agents`: an agent acting for a ruler may take the rule act, and under a
-  standing delegation whose policy lists `rule`. Without it, an agent only
-  records its person's own decision by writing it, and never rules under
-  a delegation.
+- `agents`: an agent acting for a ruler may take the rule act, and a
+  background run under a standing delegation whose policy lists `rule`.
+  Without it, an agent only records its person's own decision by writing
+  it, and a background run never rules. A delegation never stops an
+  agent in a session from writing its person's decision accepted.
 - `escalate_days`: after a proposal waits this long, the rulers of the
   layer above may rule on it too.
 - `deputies`: a ruler names someone who rules in their place until a day;
@@ -403,7 +404,7 @@ deputies:
   anyone's; an agent never does.
 - An admin sets any layer; a scope's steward that scope; a workspace's
   owner that workspace. An agent in a session writes what its person may;
-  an agent under a standing delegation changes no policy. Every save
+  a background run under a standing delegation changes no policy. Every save
   answers who gains and who loses the right to rule, one line per
   workspace, and `PUT /api/v1/policies` with `dryRun: true` answers that
   and saves nothing. Each change keeps an audit entry with what it was

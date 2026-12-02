@@ -19,7 +19,7 @@ import { sha256 } from '../crypto.ts';
 import { audit } from '../audit.ts';
 import { lineage } from '../scopes/repo.ts';
 import { actsFor } from '../standards/steward.ts';
-import { covering, DELEGATIONS } from '../tracking/standing.ts';
+import { boundAgent, covering, DELEGATIONS } from '../tracking/standing.ts';
 import { clip } from '../tracking/notices.ts';
 import { notify, notifyPerson } from '../notify/notify.ts';
 import { agentLabels } from '../auth/agents.ts';
@@ -103,15 +103,16 @@ export async function statusOutline(ctx: AppContext, p: Principal, at: string): 
   return lines.join('\n');
 }
 
-/** Who may write the words: an agent under a delegation over the scope whose policy lists status, or the steward, the owner, or an admin. */
+/** Who may write the words: a background run under a delegation over the scope whose policy lists status, or the steward, the owner, or an admin, or an agent in a session for one of them (VAN-2020). */
 async function mayWrite(ctx: AppContext, p: Principal, scope: ScopeRow, e: StatusEdition): Promise<void> {
-  if (isAgent(p) && p.agent) {
-    const cover = await covering(ctx.db, p.agent.id, { orgId: p.orgId, kindId: '', scope: scope.id, workspaceId: '' });
+  const bound = boundAgent(p);
+  if (bound) {
+    const cover = await covering(ctx.db, bound, { orgId: p.orgId, kindId: '', scope: scope.id, workspaceId: '' });
     if (cover.some((s) => s.policy.includes('status'))) return;
     throw forbidden(`an agent writes ${STATUS}/${scope.id} under a standing delegation over the scope whose policy lists status${cover.length ? `; ${DELEGATIONS}/${cover[0]!.number} lists ${cover[0]!.policy.join(', ') || 'nothing'}` : ', and none covers it'}`);
   }
   if (e.ownerId === p.userId || (await actsFor(ctx.db, p, scope.steward ?? undefined))) return;
-  throw forbidden(`only the steward of ${scope.id}${scope.steward ? ` (${scope.steward})` : ''}, the edition's owner, an admin, or an agent under a delegation that lists status writes its status`);
+  throw forbidden(`only the steward of ${scope.id}${scope.steward ? ` (${scope.steward})` : ''}, the edition's owner, an admin, an agent in a session for one of them, or a background run under a delegation that lists status writes its status`);
 }
 
 /** The people a written header's watchers name, by email; a person changes only their own watch unless they act for the scope. */

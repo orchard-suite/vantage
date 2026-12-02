@@ -190,12 +190,13 @@ describe('agents', () => {
     await expect(updateDecision(s.t.ctx, await s.agentOf(s.cara), r.ref, { status: 'accepted' })).rejects.toThrow(/is ruled by bob@example.com/);
   });
 
-  test('under a standing delegation an agent rules only with agents: true and rule in its policy', async () => {
+  test('in a background run under a standing delegation an agent rules only with agents: true and rule in its policy; in a session it records its person\'s decision', async () => {
     const s = await hub();
     await s.t.ctx.db.query("insert into scopes (org_id, id, name, kind, facets, profile, origin) values ($1, 'shop', 'Shop', 'program', '{}', '{}', 'hub')", [s.me.principal.orgId]);
     await s.t.ctx.db.query("update workspaces set scope = 'shop' where id = $1", [s.ws.id]);
     await s.policy({ rulers: ['person:bob@example.com'], agents: true });
-    const agent = await s.agentOf(s.bob);
+    const session = await s.agentOf(s.bob);
+    const agent: Principal = { ...session, background: { kind: 'delegation', ref: '1' } };
     const grantWith = async (policy: string[]) =>
       s.t.ctx.db.query(
         `insert into standing_delegations (id, org_id, number, agent_id, agent_user, granted_by, scope, policy, quiet_days, ends, granted_at, position)
@@ -205,6 +206,9 @@ describe('agents', () => {
     await grantWith(['file']);
     const p = await s.create({ status: 'proposed' });
     await expect(updateDecision(s.t.ctx, agent, p.ref, { status: 'accepted' })).rejects.toThrow(/delegation lists rule/);
+    // The same agent in a session its person started writes the person's decision accepted (VAN-2020).
+    const own = await s.create({ status: 'proposed' });
+    expect((await updateDecision(s.t.ctx, session, own.ref, { status: 'accepted' })).status).toBe('accepted');
     await s.t.ctx.db.query('update standing_delegations set policy = $1', [JSON.stringify(['file', 'rule'])]);
     expect((await ruleDecision(s.t.ctx, agent, p.ref, { accept: true })).status).toBe('accepted');
   });

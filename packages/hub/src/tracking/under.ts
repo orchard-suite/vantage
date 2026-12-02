@@ -1,6 +1,6 @@
 /**
- * An agent's write under a standing delegation (VAN-2010). Before an
- * agent's event is appended, the delegations in force that give it the
+ * An agent's write under a standing delegation (VAN-2010). Before a
+ * background run's event is appended (VAN-2020), the delegations in force that give it the
  * item judge what the event is: a listed act passes and the event names
  * the delegation; any other is refused, the agent is told it may propose,
  * and the grantor hears of it. An item its owner handed to the agent one by
@@ -16,7 +16,7 @@ import { itemLink, workspaceSlug } from '../text/links.ts';
 import { clip } from './notices.ts';
 import { kindById, type KindDef } from './kinds.ts';
 import { actsOf, checkPolicy, underText } from './gate.ts';
-import { covering, DELEGATIONS, type Standing } from './standing.ts';
+import { boundAgent, covering, DELEGATIONS, type Standing } from './standing.ts';
 import type { EventData, ItemState } from './state.ts';
 
 /** A refused act, carrying what the grantor is told once the write is undone. */
@@ -51,7 +51,7 @@ export class Underway {
 
   /** The delegation the event is made under, undefined when none gives the agent the item; throws a PolicyRefusal when every one refuses it. */
   async judge(itemId: string, prior: ItemState | undefined, data: EventData, write: readonly { id: string; data: EventData }[]): Promise<string | undefined> {
-    const agentId = this.p.agent?.id;
+    const agentId = boundAgent(this.p);
     if (!agentId || (prior && handedOver(prior, this.p))) return undefined;
     const at = prior ?? (data.type === 'created' ? { orgId: this.p.orgId, kindId: data.kindId, scope: data.scope ?? null, workspaceId: data.workspaceId } : undefined);
     if (!at) return undefined;

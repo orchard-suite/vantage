@@ -1206,9 +1206,10 @@ the systems they decide about (VAN-3001).
   record, except an admin acting as a person, never through an agent,
   whose write ends its revision's message with `(by an admin, for
   <rulers>)` as VAN-3073's rulings for an owner do. An agent takes the rule act only where `agents: true`, and
-  under a standing delegation only where its policy also lists `rule`; in
-  a session, an agent writing a record accepted records its person's own
-  decision where they rule it. A declined record keeps its body and
+  in a background run under a standing delegation only where its policy
+  also lists `rule`; in a session, an agent writing a record accepted
+  records its person's own decision where they rule it, whatever
+  delegation it holds (VAN-2020). A declined record keeps its body and
   number, its note is its revision's message, and it sets no line; it
   may be proposed again. A proposed successor supersedes nothing until it
   is accepted: accepting it marks the old record Superseded by it, and
@@ -1238,7 +1239,8 @@ the systems they decide about (VAN-3001).
   admin sets any layer, a scope's steward that scope, a workspace's
   owner that workspace; a layer under a locked one is refused; a person
   names their own deputies, an admin anyone's; an agent never names a
-  deputy, and an agent under a standing delegation changes no policy. A
+  deputy, and a background run under a standing delegation changes no
+  policy. A
   ruler a layer names who resolves to nobody is refused. Each save answers
   who gains and who loses the right to rule a new record in each workspace
   that keeps records, keeps an audit entry with each layer before and
@@ -1811,7 +1813,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   dates, horizon, triage, risk, status, ask, delegate, and close (an item
   with no proof and no change for the delegation's stated days). A
   delegation is a hub record of its own, its events the truth and its row
-  their fold, like an item. A person grants and revokes one, on the
+  their fold, like an item. It binds only a background run, one that
+  says so in its run kind (a delegation's or a routine's); in a session
+  its person started, the same agent acts with that person's authority,
+  and no delegation widens or narrows it (VAN-2020). A person grants and
+  revokes one, on the
   Account page, at `delegations` in the text verbs, or at
   `/api/v1/delegations`; an agent never grants. Every move and change an
   agent makes on an item a delegation gives it passes that policy in the
@@ -1823,8 +1829,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   policy. An item its owner handed to the agent one by one is worked
   under that hand-off. The queue offers an agent every open item a
   delegation in force gives it (VAN-2010).
-- **Proposals.** A change an agent may not make alone is an item of the
-  shipped kind `proposal`: its body's `proposal` block lists changes
+- **Proposals.** A change a background run may not make alone, or one a
+  person puts before others to accept, is an item of the shipped kind
+  `proposal`, and an agent in a session never proposes to its own person
+  (VAN-2020). Its body's `proposal` block lists changes
   (create, a label or a date, a horizon, an order, a link, a drop) with
   a reason and evidence addresses, each resolved against the plan when
   it is written. It records the plan it was made against, as an event,
@@ -1911,9 +1919,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   proof, started, slipped against plan and forecast, milestones at risk,
   risks raised and realized, decisions accepted, open asks of people, and
   run spend, each with an id. The words cite facts by id; a write that
-  changes a fact or cites an unknown one is refused. An agent writes the
+  changes a fact or cites an unknown one is refused. A background run writes the
   words under a delegation that lists `status`; the steward, the owner,
-  or an admin edits and publishes. Publishing tells the watchers, the
+  or an admin edits and publishes, and an agent in a session for one of
+  them edits. Publishing tells the watchers, the
   owner, the steward, and each serving workspace's notification `to`
   through the event desk, and every saved edition is an event on the
   estate's broker, a published one with its words and facts. A published

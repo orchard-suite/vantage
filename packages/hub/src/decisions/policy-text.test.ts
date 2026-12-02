@@ -101,7 +101,9 @@ describe('policies as text', () => {
        values ('sd-1', $1, 1, $2, $3, $3, 'shop', '["file"]', 30, current_date + 10, now(), 1)`,
       [bob.principal.orgId, laptop.id, bob.principal.userId],
     );
-    await expect(changeLayer(t.ctx, asAgent, { kind: 'scope', name: 'shop' }, { separate: true }, 'mcp')).rejects.toThrow(/under a standing delegation never changes who rules/);
+    await expect(changeLayer(t.ctx, { ...asAgent, background: { kind: 'delegation', ref: '1' } }, { kind: 'scope', name: 'shop' }, { separate: true }, 'mcp')).rejects.toThrow(/under a standing delegation never changes who rules/);
+    // The delegation binds its background runs alone; the same agent in a session still writes what its person may (VAN-2020).
+    expect((await changeLayer(t.ctx, asAgent, { kind: 'scope', name: 'shop' }, { separate: true }, 'mcp')).status).toBe('saved');
     const deleted = await t.json('/api/v1/deputies/cara@example.com', { method: 'DELETE', headers: bob.headers });
     expect(deleted.status).toBe(200);
     expect((await policiesDoc(t.ctx.db, ada.principal.orgId)).deputies).toBeUndefined();

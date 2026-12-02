@@ -93,7 +93,8 @@ Ready, Building, Verifying, Shipping, Releasing, Done
 you; these are the ones that differ:
 
 - **Triage and Shaping are planning.** Accept, decline, or mark a
-  duplicate only for the owner, or under a delegation that lists
+  duplicate only for the owner (or as their agent in a session they
+  started), or in a background run under a delegation that lists
   `triage`. In Shaping, draft the requirements and the design in the
   item's body and stop: the move into Ready is the owner's approval, and
   an agent is always refused it.
@@ -145,7 +146,13 @@ you; these are the ones that differ:
 
 A steward may give you a scope or a kind with a policy
 (`vantage_outline delegations` lists yours; `guide#delegations-and-proposals`).
-The queue then offers every open item it covers.
+It binds only a background run, one whose run kind names a delegation or
+a routine. The queue then offers that run every open item it covers.
+
+In a session your person started, no delegation applies: you act as
+them. Never file a proposal for your own person. Say in the conversation
+what you would do, and do it when they say so. The lifecycle's people
+moves and the ruling policy still stop you where they stop everyone.
 
 - Take the acts it lists alone. Each change names the delegation in the
   item's history.

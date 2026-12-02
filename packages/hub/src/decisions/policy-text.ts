@@ -25,6 +25,7 @@ import { sha256 } from '../crypto.ts';
 import { dayOf } from '../day.ts';
 import { actsFor } from '../standards/steward.ts';
 import { lineage } from '../scopes/repo.ts';
+import { boundAgent } from '../tracking/standing.ts';
 import { personNamed, scopeOwner, workspaceScope } from './owner.ts';
 import { authorityOf } from './authority.ts';
 import { chainOf, heldChain, PolicySchema, policyRows, setLayerPolicy, type Layer, type Policy } from './policy.ts';
@@ -153,10 +154,11 @@ async function checkRulers(db: Db, orgId: string, layer: Layer, x: Policy): Prom
   }
 }
 
-/** Whether an agent holds a standing delegation in force; one that does never changes who rules. */
+/** Whether a background run's agent holds a standing delegation in force; one that does never changes who rules. A session acts as its person (VAN-2020). */
 export async function delegated(db: Db, p: Principal): Promise<boolean> {
-  if (!p.agent) return false;
-  return !!(await maybe(db, 'select 1 from standing_delegations where org_id = $1 and agent_id = $2 and revoked_at is null and ends >= $3::date limit 1', [p.orgId, p.agent.id, dayOf()]));
+  const bound = boundAgent(p);
+  if (!bound) return false;
+  return !!(await maybe(db, 'select 1 from standing_delegations where org_id = $1 and agent_id = $2 and revoked_at is null and ends >= $3::date limit 1', [p.orgId, bound, dayOf()]));
 }
 
 /** Refuses a change to a layer the caller may not set, or one a layer above it locks. */

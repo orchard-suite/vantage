@@ -11,7 +11,7 @@ import { maybe } from '../db/db.ts';
 import type { KindDef } from './kinds.ts';
 import { climb, climbReach } from './climb.ts';
 import { TICKET_NOT_CLOSED } from './tickets.ts';
-import { coveredSql } from './standing.ts';
+import { boundAgent, coveredSql } from './standing.ts';
 import { reachOf, withinWhere } from './access.ts';
 import { clockOf, dayOf } from '../day.ts';
 import { inService } from '../in-service.ts';
@@ -65,14 +65,16 @@ export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: reado
   }
   const within = withinWhere(await reachOf(ctx, p), params.length + 1);
   params.push(...within.params);
+  // A standing delegation offers its items to a background run alone (VAN-2020).
+  params.push(boundAgent(p) ?? '');
+  const covered = `\n        or ($${params.length} <> '' and ${coveredSql(1, params.length, 6)})`;
   const where = `i.org_id = $1 and i.class in ('not-started', 'in-progress')${kinds} and ${within.sql} and ${inService('i.workspace_id')}
       and (i.claim_until is null or i.claim_until < now() or (i.claim_user = $3 and coalesce(i.claim_run, 'user:' || i.claim_user) = $5))
       and (i.resume_until is null or i.resume_until < now() or i.resume_agent = $2)
       and not exists (select 1 from jsonb_array_elements(k.definition -> 'states') st where st ->> 'id' = i.state and coalesce((st ->> 'waits')::boolean, false))
       and not exists (select 1 from item_links l where l.item_id = i.id and l.rel = 'waits-on' and l.target like 'ticket:%' and ${TICKET_NOT_CLOSED})
       and ((i.delegated_by is not null and ((i.delegated_agent is null and ((i.owner_kind = 'user' and i.owner_id = $3) or (i.owner_kind = 'team' and i.owner_id = any($4::text[])))) or i.delegated_agent = $2))
-        or exists (select 1 from item_named n where n.item_id = i.id and n.why like 'role:%' and ((n.subject_kind = 'user' and n.subject_id = $3) or (n.subject_kind = 'team' and n.subject_id = any($4::text[]))))
-        or ($2 <> '' and ${coveredSql(1, 2, 6)}))`;
+        or exists (select 1 from item_named n where n.item_id = i.id and n.why like 'role:%' and ((n.subject_kind = 'user' and n.subject_id = $3) or (n.subject_kind = 'team' and n.subject_id = any($4::text[]))))${covered})`;
   const total = Number((await ctx.db.query<{ n: number }>(`select count(*)::int as n from items i join item_kinds k on k.id = i.kind_id where ${where}`, params))[0]?.n ?? 0);
   const limit = Math.min(Math.max(1, opts.limit ?? 5), 20);
   const steers = await anySteering(ctx.db, p.orgId);
