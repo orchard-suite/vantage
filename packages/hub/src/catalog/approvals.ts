@@ -13,7 +13,7 @@ import type { Principal } from '../auth/principal.ts';
 import { badRequest } from '../http.ts';
 import { scopeKey, scopeName, type Manifest } from '../standards/model.ts';
 import { move } from '../tracking/write.ts';
-import { readException, rewriteException } from '../standards/exception-write.ts';
+import { wholeException, rewriteException } from '../standards/exception-write.ts';
 import { conflictText, ruleConflict, RULINGS } from '../standards/conflicts.ts';
 import { conflictOf } from '../standards/repo.ts';
 import { publishEdition } from '../standards/publish.ts';
@@ -154,7 +154,7 @@ export async function decideApproval(ctx: AppContext, p: Principal, key: string,
   }
   if (k.kind === 'vantage exception') {
     const n = Number(k.ref);
-    const now = await readException(ctx, p, n);
+    const now = await wholeException(ctx, p, n);
     return (await rewriteException(ctx, p, n, withHeader(now.text, 'state', d.decision === 'approve' ? 'granted' : 'revoked'), 'api')).message;
   }
   if (k.kind === 'vantage conflict') {

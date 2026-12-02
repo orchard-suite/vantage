@@ -12,6 +12,7 @@ import { ico } from './icons.ts';
 import { keyChip, menuButton, pageHeader, personLine, segmented } from './grammar.ts';
 import { plural } from './library.ts';
 import { BOTH, type StandardLine } from '../standards/model.ts';
+import { WITHHELD } from '../standards/access.ts';
 import { originOf, ownLine, type LineChange, type StandardModel } from './standard-data.ts';
 
 /** The binding word as a chip: must solid, should bordered, may dashed. */
@@ -90,10 +91,11 @@ export function standardHtml(m: StandardModel, spaceName: string): string {
   const compare = others.length ? menuButton({ label: 'Compare editions', ariaLabel: 'Compare this edition with another', items: others.map((x) => ({ label: `With edition ${x.version}`, href: compareHref(x.version), ...(m.compare ? { checked: m.compare.version === x.version } : {}) })) }) : '';
   const head = pageHeader({ tile: { form: 'standard' }, title: `The standard for ${spaceName}`, sub, actions: `${compare}${propose}` });
   const old = m.newest !== undefined ? `<div class="banner"><span>You read edition ${e.version}. <a href="${escapeHtml(base(m))}">Edition ${m.newest}</a> is the newest.</span></div>` : '';
+  const withheld = m.withheld ? `<div class="banner"><span>${escapeHtml(WITHHELD)} You read its domain lines.</span></div>` : '';
   const binds = `<section class="sd-card" aria-labelledby="sd-b"><h2 id="sd-b">Who it binds</h2><p class="sd-who"><b>${escapeHtml(spaceName)}</b><span>This space, and every agent that works in it, reads this edition before it builds.</span></p></section>`;
   const conflictCard = conflicts.length ? `<section class="sd-card bad" aria-labelledby="sd-c"><h2 id="sd-c"><span class="rc-dot bad" aria-hidden="true"></span>Open conflicts<span class="ct">${conflicts.length}</span></h2>${conflicts.map((c) => `<p>Line ${number.get(c.lines[0]) ?? c.lines[0]} and line ${number.get(c.lines[1]) ?? c.lines[1]} clash. ${c.holds === BOTH ? 'Both hold until the ruling.' : `${escapeHtml(c.holds)} holds until the ruling.`} Decided by ${c.lines.map((r) => keyChip(r, recordUrl(m.ws.slug, r))).join(' and ')}.</p><a class="btn sm" href="/conflicts/${c.conflict}">Open conflict ${c.conflict}${ico('right', 12)}</a>`).join('')}</section>` : '';
   const excCard = e.body.exceptions.length ? `<section class="sd-card" aria-labelledby="sd-e"><h2 id="sd-e">Exceptions in force<span class="ct">${e.body.exceptions.length}</span></h2><ul class="sd-list">${e.body.exceptions.map((x) => `<li>${ico('shield', 14)}<div><a href="${escapeHtml(exceptionHref(m, x.exception))}">Exception ${x.exception} to ${escapeHtml(x.line)}</a><span>Line ${number.get(x.line) ?? x.line}, ends ${escapeHtml(calendarDay(x.ends))}</span></div></li>`).join('')}</ul></section>` : '';
   const eds = m.editions.filter((x) => x.state === 'published').slice(0, 6);
   const edCard = eds.length ? `<section class="sd-card" aria-labelledby="sd-ed"><h2 id="sd-ed">Editions</h2><ul class="sd-list">${eds.map((x) => `<li><div><a href="${escapeHtml(`${base(m)}?edition=${x.version}`)}"${x.version === e.version ? ' aria-current="page"' : ''}>Edition ${x.version}</a><span>${escapeHtml(`${x.published_at ? `${calendarDay(dayOf(x.published_at))}, ` : ''}${plural(x.lines, 'line')}, ${plural(x.changes, 'change')}`)}</span></div></li>`).join('')}</ul></section>` : '';
-  return `<div class="standard">${head}${old}${m.compare ? compareSection(m, e.version, m.compare) : ''}<div class="sd-body"><div class="sd-main">${filters ? `<div class="sd-bar">${filters}</div>` : ''}${groups.join('') || '<p class="none-here">No line comes from there.</p>'}</div><aside class="sd-side" aria-label="About this standard">${binds}${conflictCard}${excCard}${edCard}</aside></div></div>`;
+  return `<div class="standard">${head}${old}${withheld}${m.compare ? compareSection(m, e.version, m.compare) : ''}<div class="sd-body"><div class="sd-main">${filters ? `<div class="sd-bar">${filters}</div>` : ''}${groups.join('') || '<p class="none-here">No line comes from there.</p>'}</div><aside class="sd-side" aria-label="About this standard">${binds}${conflictCard}${excCard}${edCard}</aside></div></div>`;
 }

@@ -13,6 +13,7 @@ import { placedByIds, refOf } from '../decisions/repo.ts';
 import { dayOf } from '../day.ts';
 import { exceptionOf, EXCEPTIONS, inForce, listExceptions, type ExceptionFilter, type ExceptionRow, type ExceptionState } from './exceptions.ts';
 import { scopeName } from './model.ts';
+import { readableExceptions, standardReader, WITHHELD, type StandardReader } from './access.ts';
 
 /** What a write of an exception's text says: the terms a writer may change, its state, and the fields only the hub keeps. */
 export interface ExceptionFields {
@@ -75,7 +76,10 @@ async function refsOf(db: Db, orgId: string, rows: readonly ExceptionRow[]): Pro
 /** The state as a reader needs it: granted but past its end reads as ending, until the hub ends it. */
 const stateText = (e: ExceptionRow): ExceptionState | 'past its end' => (e.state === 'granted' && !inForce(e) ? 'past its end' : e.state);
 
-export async function exceptionText(db: Db, orgId: string, e: ExceptionRow, steward: string): Promise<string> {
+/** An exception with its reason, safeguard, and things taken out, for a reader outside the scope it covers (VAN-3093). */
+export const withoutDetail = (e: ExceptionRow): ExceptionRow => ({ ...e, reason: '', safeguard: '', things: [] });
+
+export async function exceptionText(db: Db, orgId: string, e: ExceptionRow, steward: string, detail = true): Promise<string> {
   const refs = await refsOf(db, orgId, [e]);
   const header = {
     exception: e.number,
@@ -83,7 +87,7 @@ export async function exceptionText(db: Db, orgId: string, e: ExceptionRow, stew
     state: e.state,
     line: refs.get(e.line) ?? e.line,
     covers: { scope: scopeName(e.scope), ...(e.records.length ? { records: e.records.map((r) => refs.get(r) ?? r) } : {}), ...(e.things.length ? { things: e.things } : {}) },
-    safeguard: e.safeguard,
+    ...(detail ? { safeguard: e.safeguard } : {}),
     ...(e.ends ? { ends: e.ends } : {}),
     steward,
     ...(e.asked_by ? { asked_by: e.asked_by } : {}),
@@ -93,12 +97,12 @@ export async function exceptionText(db: Db, orgId: string, e: ExceptionRow, stew
     ...(e.closed_at ? { closed: when(e.closed_at) } : {}),
     ...(e.source_store ? { source: { store: e.source_store, ref: e.source_ref } } : {}),
   };
-  return `---\n${stringify(header, { lineWidth: 0 })}---\n\n${e.reason.trim() || '_No reason given yet._'}\n`;
+  return `---\n${stringify(header, { lineWidth: 0 })}---\n\n${detail ? e.reason.trim() || '_No reason given yet._' : WITHHELD}\n`;
 }
 
 /** One line per exception, newest first, and the count on each line: what `exceptions` reads and outlines. */
-export async function exceptionsLines(db: Db, orgId: string): Promise<string[]> {
-  const rows = await listExceptions(db, orgId);
+export async function exceptionsLines(db: Db, orgId: string, r: StandardReader): Promise<string[]> {
+  const rows = (await readableExceptions(db, orgId, r, await listExceptions(db, orgId))).map((x) => x.row);
   const refs = await refsOf(db, orgId, rows);
   const pressure = new Map<string, number>();
   for (const e of rows) if (inForce(e)) pressure.set(refs.get(e.line) ?? e.line, (pressure.get(refs.get(e.line) ?? e.line) ?? 0) + 1);
@@ -124,12 +128,12 @@ Why the line cannot hold here, for now.
 `;
 
 export async function exceptionsThing(ctx: AppContext, p: Principal): Promise<{ address: string; version: string; text: string }> {
-  const text = `${(await exceptionsLines(ctx.db, p.orgId)).join('\n')}\n`;
+  const text = `${(await exceptionsLines(ctx.db, p.orgId, await standardReader(ctx.db, p))).join('\n')}\n`;
   return { address: EXCEPTIONS, version: (await sha256(text)).slice(0, 16), text };
 }
 
 export async function exceptionsOutline(ctx: AppContext, p: Principal): Promise<string[]> {
-  return [...(await exceptionsLines(ctx.db, p.orgId)), '', `A new exception: vantage_write to ${EXCEPTIONS} with this text, filled in:`, ...EXCEPTION_TEMPLATE.trimEnd().split('\n'), `The line's steward grants with a vantage_patch of ${EXCEPTIONS}/<n>: state: granted. Bring others in with vantage_tool vantage_exceptions_import.`];
+  return [...(await exceptionsLines(ctx.db, p.orgId, await standardReader(ctx.db, p))), '', `A new exception: vantage_write to ${EXCEPTIONS} with this text, filled in:`, ...EXCEPTION_TEMPLATE.trimEnd().split('\n'), `The line's steward grants with a vantage_patch of ${EXCEPTIONS}/<n>: state: granted. Bring others in with vantage_tool vantage_exceptions_import.`];
 }
 
 /** The JSON a deploy writes an engine's exemption from: its id, what it covers, its end, and the line with what enforces and checks it. */
@@ -148,8 +152,8 @@ export interface ExceptionJson {
   readonly source: { readonly store: string; readonly ref: string | null } | null;
 }
 
-export async function exceptionsJson(db: Db, orgId: string, filter: ExceptionFilter): Promise<ExceptionJson[]> {
-  const rows = await listExceptions(db, orgId, filter, 1000);
+export async function exceptionsJson(db: Db, orgId: string, r: StandardReader, filter: ExceptionFilter): Promise<ExceptionJson[]> {
+  const rows = (await readableExceptions(db, orgId, r, await listExceptions(db, orgId, filter, 1000))).map((x) => (x.detail ? x.row : withoutDetail(x.row)));
   const records = new Map((await placedByIds(db, orgId, [...new Set(rows.flatMap((e) => [e.line, ...e.records]))])).map((r) => [r.id, r]));
   const ref = (id: string): string => (records.has(id) ? refOf(records.get(id)!) : id);
   return rows.map((e) => {
@@ -171,9 +175,11 @@ export async function exceptionsJson(db: Db, orgId: string, filter: ExceptionFil
   });
 }
 
-export async function exceptionThing(ctx: AppContext, p: Principal, n: number, stewardOf: (e: ExceptionRow) => Promise<string>): Promise<{ address: string; version: string; text: string }> {
-  const e = await exceptionOf(ctx.db, p.orgId, n);
-  if (!e) throw new HttpError(404, `no ${EXCEPTIONS}/${n}; vantage_outline ${EXCEPTIONS} lists them`);
-  const text = await exceptionText(ctx.db, p.orgId, e, await stewardOf(e));
+/** One exception as the reader may read it: the whole of it, without its detail, or not at all, which reads as no such exception (VAN-3093). */
+export async function exceptionThing(ctx: AppContext, p: Principal, n: number, stewardOf: (e: ExceptionRow) => Promise<string>, r: StandardReader): Promise<{ address: string; version: string; text: string }> {
+  const found = await exceptionOf(ctx.db, p.orgId, n);
+  const seen = found ? (await readableExceptions(ctx.db, p.orgId, r, [found]))[0] : undefined;
+  if (!seen) throw new HttpError(404, `no ${EXCEPTIONS}/${n}; vantage_outline ${EXCEPTIONS} lists them`);
+  const text = await exceptionText(ctx.db, p.orgId, seen.detail ? seen.row : withoutDetail(seen.row), await stewardOf(seen.row), seen.detail);
   return { address: `${EXCEPTIONS}/${n}`, version: (await sha256(text)).slice(0, 16), text };
 }
