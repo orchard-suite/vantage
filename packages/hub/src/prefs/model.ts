@@ -20,6 +20,8 @@ export function knownZone(name: string): boolean {
 export const PREFS = {
   /** The Spaces panel beside the rail: open, or folded away. */
   'spaces.open': { schema: z.boolean(), fallback: true },
+  /** Spaces the person hid from the Spaces panel, and mirrors they chose to show, by slug; a mirror they hold nothing in starts hidden (VAN-5017). */
+  'spaces.hidden': { schema: z.object({ hide: z.array(z.string().max(63)).max(500), show: z.array(z.string().max(63)).max(500) }).strict(), fallback: { hide: [], show: [] } },
   /** The view each list opens on, by place (prefs/display.ts). */
   'display.view': { schema: PlacedViewsSchema, fallback: {} },
   /** Each view's grouping, ordering, properties, and density, by place: one name per view. */

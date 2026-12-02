@@ -3,7 +3,8 @@
  * bar, and `[` (remembered per person beside the page on a wide screen, a
  * sheet over it on a narrow one); the filter over its rows; the reader's
  * menu; copy buttons; the new team workspace form; the look picker; and
- * Starred, whose own rows are dragged, or moved with Alt and an arrow.
+ * Starred, whose own rows are dragged, or moved with Alt and an arrow; and
+ * hiding a space, or showing it again.
  * The palette and create bring their own scripts (palette.ts, create.ts).
  */
 
@@ -30,6 +31,11 @@ document.addEventListener('click',function(e){var b=e.target.closest('[data-them
 function show(v){if(v==='light'||v==='dark')r.setAttribute('data-theme',v);else r.removeAttribute('data-theme');document.querySelectorAll('[data-theme-pick]').forEach(function(x){x.setAttribute('aria-pressed',String(x.getAttribute('data-theme-pick')===(v||'system')))})}
 show(t);vtSend('PUT','/api/v1/me/theme',{theme:t}).catch(function(){show(was)})});
 })();`;
+
+/** Hide and show in the Spaces panel (VAN-5017): the reader's choice is saved to their preferences and the page draws the new panel. */
+export const HIDE_SCRIPT = `document.addEventListener('click',function(e){var b=e.target.closest('[data-space-act]');if(!b)return;e.preventDefault();var p=document.querySelector('[data-spaces-hidden]');if(!p)return;
+var h=JSON.parse(p.getAttribute('data-spaces-hidden')||'{"hide":[],"show":[]}'),s=b.getAttribute('data-space-slug'),hide=b.getAttribute('data-space-act')==='hide',no=function(x){return x!==s};
+h.hide=h.hide.filter(no);h.show=h.show.filter(no);(hide?h.hide:h.show).push(s);b.disabled=true;vtSend('PUT','/api/v1/me/prefs',{'spaces.hidden':h}).then(function(){location.reload()}).catch(function(){b.disabled=false})});`;
 
 /** Starred (VAN-5012): a star adds, removes, hides, or shows a space again, and the page draws the new lists; the reader's own are dragged, or moved with Alt and an arrow, and their order is saved. */
 export const FAVORITES_SCRIPT = `(function(){function send(mine,hidden){var b={mine:mine};if(hidden)b.hidden=hidden;return vtSend('PUT','/api/v1/me/favorites',b)}
