@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.104.0](https://github.com/orchard-suite/vantage/compare/v4.103.0...v4.104.0) (2026-12-02)
+
+### Features
+
+* **vantage:** open a space on its room ([8da0bf0](https://github.com/orchard-suite/vantage/commit/8da0bf0dec4e18f090521e617f6b7f81c9f760eb))
+* **vantage:** fit tests to the room and case files ([7a365c3](https://github.com/orchard-suite/vantage/commit/7a365c30287cd8f6336776caadebff2c37795362))
+* **vantage:** name the person an agent works for ([f87fdf9](https://github.com/orchard-suite/vantage/commit/f87fdf99a7a92dcd00779e83243e57b412e739ec))
+* **vantage:** room docs open the library ([c479502](https://github.com/orchard-suite/vantage/commit/c479502663b922cd1209f5af961c213cff290cc7))
+
 ## [4.103.0](https://github.com/orchard-suite/vantage/compare/v4.102.0...v4.103.0) (2026-12-02)
 
 ### Features
