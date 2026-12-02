@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.105.0](https://github.com/orchard-suite/vantage/compare/v4.104.0...v4.105.0) (2026-12-02)
+
+### Features
+
+* **vantage:** hand an item to an agent template ([5adb563](https://github.com/orchard-suite/vantage/commit/5adb563ab6702e439f672c23dd684e719e60dfa8))
+
 ## [4.104.0](https://github.com/orchard-suite/vantage/compare/v4.103.0...v4.104.0) (2026-12-02)
 
 ### Features
