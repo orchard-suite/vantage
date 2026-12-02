@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.101.0](https://github.com/orchard-suite/vantage/compare/v4.100.0...v4.101.0) (2026-12-02)
+
+### Features
+
+* **vantage:** draw every work view from one engine ([8acfbaa](https://github.com/orchard-suite/vantage/commit/8acfbaa236f75baa4c63537f687a9285b2f5af09))
+
 ## [4.100.0](https://github.com/orchard-suite/vantage/compare/v4.99.0...v4.100.0) (2026-12-02)
 
 ### Features
