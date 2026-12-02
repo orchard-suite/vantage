@@ -6,6 +6,7 @@
  */
 import { closedAnswer, goneAnswer } from '../identity/reach.ts';
 import { resolve } from '../identity/resolve.ts';
+import { reachesOf } from '../standards/reach.ts';
 import { authorityOf, waits } from './authority.ts';
 import { approvalsFor } from './approvals.ts';
 import type { AppContext } from '../context.ts';
@@ -126,6 +127,7 @@ export async function present(ctx: AppContext, p: Principal, rows: readonly Plac
     (docIds.length ? await ctx.db.query<{ id: string; slug: string; name: string; workspace_id: string }>('select id, slug, name, workspace_id from documents where id = any($1::text[])', [docIds]) : []).map((d) => [d.id, d]),
   );
   const waiting = await waitsOnOf(ctx.db, p.orgId, rows.filter(waits));
+  const reaches = await reachesOf(ctx.db, p.orgId, rows.filter((r) => r.status === 'proposed'));
   const out = rows.map((row): Decision => {
     const registry = registries.get(row.registry_id) ?? own.get(row.registry_id);
     const governs: Governs[] = [];
@@ -175,6 +177,7 @@ export async function present(ctx: AppContext, p: Principal, rows: readonly Plac
       governs,
       accepted: row.accepted_at ? { by: row.accepted_by ? (accepters.get(row.accepted_by) ?? null) : null, via: row.accepted_via, at: row.accepted_at.toISOString() } : null,
       waitsOn: waiting.get(row.id) ?? null,
+      ...(reaches.has(row.id) ? { reach: reaches.get(row.id)! } : {}),
     };
   });
   // A pending revision shows against the record in force, and is stale once that record moved from what it was made against (VAN-3087).

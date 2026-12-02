@@ -4434,12 +4434,13 @@ scopes:
   - id: acme
     name: Acme
     kind: organization   # the estate's own word for the level
-    topics:              # optional: the topics this scope hands out (see Topics)
-      platform: { owner: platform-eng, steward: pam@example.com }
+    topics:              # optional: the domains this scope hands out (see Topics); kept by the hub
+      platform: { owner: platform-eng, steward: pam@example.com, applies: when you build on or change the cloud platform }
   - id: payments
     name: Payments
     kind: department
     parent: acme         # one parent; never a second
+    rules_from: acme     # optional: where it takes house lines from, when not its parent (see Topics)
     steward: ada@example.com
     facets: [moves-money]
     profile:
@@ -4491,7 +4492,6 @@ workspaces:
     facets: facets                # the field that holds facets
     addresses: [email, emails]    # a steward's own entry: the fields that list their addresses
     gitIdentities: [git]          # a person's entry: the fields that list the emails they commit as
-    topics: delegations           # optional: the field that holds the topics a scope hands out
   ```
 
   The connector's containment relations give each scope its parent, and
@@ -4525,10 +4525,41 @@ team's own scope (VAN-3075).
 - A scope names the topics it hands out under `topics:`, each to an
   `owner: <scope>` (held by every workspace that scope or one below it
   owns) or a `workspace: <slug>` (that workspace alone), with an optional
-  `steward:`, who rules for the topic. With none, the scope's steward
-  does. A topic name is lower case letters, digits, and dashes. With
-  `source: catalog`, `catalog.topics` names the field of a scope's entry
-  that holds the same map, or that map as JSON text.
+  `steward:`, who rules for the topic, and `applies:`, one sentence that
+  says when a reader is in the domain ("when you build on or change the
+  cloud platform"). With no steward, the scope's steward rules. A topic
+  name is lower case letters, digits, and dashes. Topics are the hub's
+  governance for a tree from the catalog too (VAN-3091): name them under
+  the scope in `scopes`, or change them on the Governance screen.
+- **Domain lines and house lines** (VAN-3092). A line that names its topic
+  is a domain line: it binds everyone in the domain, every scope under
+  the one that handed it out, above or beside its owner. A line with no
+  topic is a house line: the practice of the scope that wrote it, binding
+  that scope, the scopes below it, and the scopes that take house lines
+  from it. Name a topic only for a rule of the domain; a team's own way of
+  working stays a house line.
+- **rules_from**. A scope takes house lines from its parent, unless it
+  names `rules_from: <scope>`. Then its house lines come down from that
+  scope, while domain lines and the estate's own lines still come down its
+  parent. Who reads a workspace still follows the parent. A loop of
+  parents and `rules_from` is refused.
+- An edition groups its domain lines first, one `## Domain <topic>` part
+  each, with the scope that handed it out, who holds it, its steward, and
+  its `applies`; then its house lines by area.
+- A proposed record's outline says whom its line would bind, `reach if
+  accepted: binds all of acme, by the platform domain` or `binds payments
+  and every scope below it, as a house line`, and its page says the same.
+- **The Governance screen**, `/governance`, draws the tree with each
+  domain handed out and each `rules_from`. An admin changes any of it;
+  a steward changes their scope and those under it; org readers read it.
+  Preview names the lines that would come into or leave each scope and
+  the editions that would change, before anything saves. Each change is
+  kept with who made it and when, and each one undoes in one act. The API
+  is `GET /api/v1/governance/domains`, `POST
+  /api/v1/governance/domains/changes` (`dry_run: true` to preview), and
+  `POST /api/v1/governance/domains/undo`. A write of `scopes` that changes
+  a topic or `rules_from` makes the same change, and its answer names the
+  lines that moved.
 - A line names its topic in its position: `topic: platform`. When the
   tree hands that topic to the line's workspace at a scope, the line
   belongs to that scope: it is in that scope's edition and every edition

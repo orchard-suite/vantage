@@ -2,8 +2,7 @@
  * Settings, under its one nav (settings-nav.ts): the home that lists every
  * page, the reader's Preferences, Notifications, and Tokens and
  * connections, and each space's settings. The old addresses answer here:
- * /account sends to Tokens and connections, and /governance to Admin's
- * Governance.
+ * /account sends to Tokens and connections.
  */
 import { Hono, type Context } from 'hono';
 import type { AppContext } from '../context.ts';
@@ -56,7 +55,6 @@ export function settingsRoutes(ctx: AppContext, frameUser: (p: Principal) => Pro
   };
 
   app.get('/account', (c) => c.redirect('/settings/tokens', 301));
-  app.get('/governance', (c) => c.redirect('/admin/governance', 301));
 
   app.get('/settings', async (c) => {
     const p = signedIn(c);

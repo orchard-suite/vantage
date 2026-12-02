@@ -79,9 +79,11 @@ export function standardHtml(m: StandardModel, spaceName: string): string {
     const l0 = list[0]!;
     const by = setter(l0);
     const scope = m.scopes.get(l0.from) ?? l0.from;
-    return `<section class="sd-band" aria-label="${escapeHtml(`${l0.topic} topic, set by ${by}`)}"><header><h2>${escapeHtml(cap(l0.topic!))} <span class="sd-topic">topic</span> handed to ${escapeHtml(by)}<span class="ct">${plural(list.length, 'line')}</span></h2><p>${escapeHtml(`${scope} hands its ${l0.topic} topic to ${by}. A line ${by} files under that topic binds everyone in ${scope}; its other lines bind only ${by}.`)}</p></header>${byArea(list).join('')}</section>`;
+    const pin = e.body.domains?.find((d) => d.topic === l0.topic && d.scope === l0.from);
+    return `<section class="sd-band" aria-label="${escapeHtml(`${l0.topic} topic, set by ${by}`)}"><header><h2>${escapeHtml(cap(l0.topic!))} <span class="sd-topic">topic</span> handed to ${escapeHtml(by)}<span class="ct">${plural(list.length, 'line')}</span></h2><p>${escapeHtml(`${scope} hands its ${l0.topic} topic to ${by}. A line ${by} files under that topic binds everyone in ${scope}; its other lines bind only ${by}.${pin?.applies ? ` It applies ${pin.applies.replace(/[.\s]+$/, '')}.` : ''}`)}</p></header>${byArea(list).join('')}</section>`;
   });
-  const groups = [...byArea(shown.filter((l) => !handed(l))), ...bands];
+  // Domain lines first, by domain, with when each applies; then the house lines by area (VAN-3092).
+  const groups = [...bands, ...byArea(shown.filter((l) => !handed(l)))];
   const steward = e.manifest.steward ? personLine(e.manifest.steward) : '';
   const from = origins.filter((o) => !o.startsWith('set:'));
   const tally = [`${plural(own, 'line')} of its own`, ...(from.length ? [`${from.reduce((n, o) => n + count(o), 0)} from ${plural(from.length, 'scope')} above`] : []), ...origins.filter((o) => o.startsWith('set:')).map((o) => `${count(o)} ${originName(o).replace(/^Set/, 'set')}`)];

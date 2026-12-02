@@ -3,7 +3,6 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { stringify } from 'yaml';
 import { testApp, type TestApp } from '../testing.ts';
 import { agent, type Agent } from '../mcp/testing.ts';
-import { topicsOf } from '../scopes/catalog.ts';
 import { lineHomes } from '../scopes/topics.ts';
 import type { Scope } from '../scopes/repo.ts';
 
@@ -146,11 +145,5 @@ describe('where a line reaches from', () => {
     expect(lineHomes('platform', { slug: 'tools', scope: 'pe' }, tree)).toEqual({ homes: [{ scope: 'acme', topic: 'platform' }, { scope: 'lab', topic: 'platform' }], own: false });
     expect(lineHomes('platform', { slug: 'tools', scope: null }, tree).own).toBe(true);
     expect(lineHomes(undefined, { slug: 'tools', scope: 'pe' }, tree)).toEqual({ homes: [], own: true });
-  });
-
-  test('a catalog field maps to topics, as a map or as JSON text, and an entry that does not read is left out', () => {
-    expect(topicsOf({ platform: { owner: 'pe', steward: 'pam@example.com' }, Bad: { owner: 'x' }, data: { owner: 'a', workspace: 'b' } })).toEqual({ platform: { owner: 'pe', steward: 'pam@example.com' } });
-    expect(topicsOf('{"security":{"workspace":"sec"}}')).toEqual({ security: { workspace: 'sec' } });
-    expect(topicsOf('not json')).toEqual({});
   });
 });

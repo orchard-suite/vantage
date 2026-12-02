@@ -7,6 +7,7 @@ import type { Db } from '../db/db.ts';
 import { stewardPeople } from '../auth/identity.ts';
 import { silentLogger, type Logger } from '../log.ts';
 import type { TopicGrant } from './topics.ts';
+import { governanceState, type GovernanceState } from './governance.ts';
 
 export type ScopeOrigin = 'catalog' | 'hub';
 
@@ -28,8 +29,10 @@ export interface Scope {
   readonly profile: Readonly<Record<string, string>>;
   /** Facets the catalog gave it that are longer than a line can name; kept aside, never reached. */
   readonly refusedFacets?: readonly string[];
-  /** The topics it hands out, by name (VAN-3075). */
+  /** The topics it hands out, by name (VAN-3075): the hub's governance, read beside the tree (VAN-3091). */
   readonly topics: Readonly<Record<string, TopicGrant>>;
+  /** The scope it takes house lines from, when it names one beside its parent (VAN-3092): the hub's governance too. */
+  readonly rulesFrom?: string;
   /** The identity groups its people sign in with, as the sign-in's groups claim names them. */
   readonly groups?: readonly string[];
   /** The scopes it works for beside its parent, such as the programs a team builds. */
@@ -47,7 +50,6 @@ interface ScopeRow {
   readonly url: string | null;
   readonly profile: Record<string, string>;
   readonly refused_facets?: string[];
-  readonly topics?: Record<string, TopicGrant>;
   readonly groups?: string[];
   readonly serves?: string[];
 }
@@ -64,20 +66,26 @@ const fromRow = (r: ScopeRow): Scope => ({
   // Keys in one order, so a copy read back compares equal to the one written.
   profile: Object.fromEntries(Object.entries(r.profile ?? {}).sort(([a], [b]) => a.localeCompare(b))),
   ...(r.refused_facets?.length ? { refusedFacets: r.refused_facets } : {}),
-  topics: sortedTopics(r.topics ?? {}),
+  topics: {},
   ...(r.groups?.length ? { groups: r.groups } : {}),
   ...(r.serves?.length ? { serves: r.serves } : {}),
 });
 
 /** Topics in name order, each grant's keys in one order, so a copy read back compares equal to the one written. */
 export function sortedTopics(t: Readonly<Record<string, TopicGrant>>): Record<string, TopicGrant> {
-  return Object.fromEntries(Object.keys(t).sort().map((k) => [k, { ...(t[k]!.owner !== undefined ? { owner: t[k]!.owner } : {}), ...(t[k]!.workspace !== undefined ? { workspace: t[k]!.workspace } : {}), ...(t[k]!.steward !== undefined ? { steward: t[k]!.steward } : {}) }]));
+  return Object.fromEntries(Object.keys(t).sort().map((k) => [k, { ...(t[k]!.owner !== undefined ? { owner: t[k]!.owner } : {}), ...(t[k]!.workspace !== undefined ? { workspace: t[k]!.workspace } : {}), ...(t[k]!.steward !== undefined ? { steward: t[k]!.steward } : {}), ...(t[k]!.applies !== undefined ? { applies: t[k]!.applies } : {}) }]));
 }
 
-/** The tree of one origin, parents before children, then by name. */
+/** The tree of one origin, parents before children, then by name, with the governance the hub keeps for each scope laid over it (VAN-3091). */
 export async function listScopes(db: Db, orgId: string, origin: ScopeOrigin): Promise<Scope[]> {
-  const rows = await db.query<ScopeRow>('select id, name, kind, parent, steward, steward_addresses, facets, url, profile, refused_facets, topics, groups, serves from scopes where org_id = $1 and origin = $2 order by name, id', [orgId, origin]);
-  return depthFirst(rows.map(fromRow));
+  const [rows, g] = await Promise.all([db.query<ScopeRow>('select id, name, kind, parent, steward, steward_addresses, facets, url, profile, refused_facets, groups, serves from scopes where org_id = $1 and origin = $2 order by name, id', [orgId, origin]), governanceState(db, orgId)]);
+  return depthFirst(rows.map((r) => withGovernance(fromRow(r), g)));
+}
+
+/** A chart's scope with the topics it hands out and where it takes house lines from. */
+export function withGovernance(s: Scope, g: GovernanceState): Scope {
+  const from = g.rulesFrom.get(s.id);
+  return { ...s, topics: sortedTopics(g.topics.get(s.id) ?? {}), ...(from !== undefined ? { rulesFrom: from } : {}) };
 }
 
 /** Parents before their children; a scope whose parent is not in the tree is a root. */
@@ -107,7 +115,7 @@ export function depthFirst(scopes: readonly Scope[]): Scope[] {
 /** Replaces one origin's tree with `next`, in one transaction. */
 export async function replaceScopes(db: Db, orgId: string, origin: ScopeOrigin, next: readonly Scope[], log: Logger = silentLogger): Promise<{ added: number; changed: number; removed: number; pending: number }> {
   return db.transaction(async (tx) => {
-    const before = new Map((await tx.query<ScopeRow>('select id, name, kind, parent, steward, steward_addresses, facets, url, profile, refused_facets, topics, groups, serves from scopes where org_id = $1 and origin = $2', [orgId, origin])).map((r) => [r.id, JSON.stringify(fromRow(r))]));
+    const before = new Map((await tx.query<ScopeRow>('select id, name, kind, parent, steward, steward_addresses, facets, url, profile, refused_facets, groups, serves from scopes where org_id = $1 and origin = $2', [orgId, origin])).map((r) => [r.id, JSON.stringify(fromRow(r))]));
     // Another origin's rows give way: the tree has one source at a time.
     await tx.query('delete from scopes where org_id = $1 and origin <> $2', [orgId, origin]);
     let added = 0;
@@ -116,12 +124,13 @@ export async function replaceScopes(db: Db, orgId: string, origin: ScopeOrigin, 
       const was = before.get(s.id);
       before.delete(s.id);
       if (was === JSON.stringify(fromRow(toRow(s)))) continue;
+      // The chart alone: topics and rules_from are governance the hub keeps apart (VAN-3091).
       if (was === undefined) added += 1;
       else changed += 1;
       await tx.query(
-        `insert into scopes (org_id, id, name, kind, parent, steward, facets, origin, url, profile, refused_facets, steward_addresses, topics, groups, serves) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
-         on conflict (org_id, id) do update set name = excluded.name, kind = excluded.kind, parent = excluded.parent, steward = excluded.steward, facets = excluded.facets, origin = excluded.origin, url = excluded.url, profile = excluded.profile, refused_facets = excluded.refused_facets, steward_addresses = excluded.steward_addresses, topics = excluded.topics, groups = excluded.groups, serves = excluded.serves, updated_at = now()`,
-        [orgId, s.id, s.name, s.kind, s.parent ?? null, s.steward ?? null, [...s.facets], origin, s.url ?? null, JSON.stringify(s.profile), [...(s.refusedFacets ?? [])], [...(s.stewardAddresses ?? [])], JSON.stringify(sortedTopics(s.topics)), [...(s.groups ?? [])], [...(s.serves ?? [])]],
+        `insert into scopes (org_id, id, name, kind, parent, steward, facets, origin, url, profile, refused_facets, steward_addresses, groups, serves) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+         on conflict (org_id, id) do update set name = excluded.name, kind = excluded.kind, parent = excluded.parent, steward = excluded.steward, facets = excluded.facets, origin = excluded.origin, url = excluded.url, profile = excluded.profile, refused_facets = excluded.refused_facets, steward_addresses = excluded.steward_addresses, groups = excluded.groups, serves = excluded.serves, updated_at = now()`,
+        [orgId, s.id, s.name, s.kind, s.parent ?? null, s.steward ?? null, [...s.facets], origin, s.url ?? null, JSON.stringify(s.profile), [...(s.refusedFacets ?? [])], [...(s.stewardAddresses ?? [])], [...(s.groups ?? [])], [...(s.serves ?? [])]],
       );
     }
     const gone = [...before.keys()];
@@ -137,7 +146,7 @@ export async function adoptScopes(db: Db, orgId: string, origin: ScopeOrigin): P
   await db.query('update scopes set origin = $2, updated_at = now() where org_id = $1', [orgId, origin]);
 }
 
-const toRow = (s: Scope): ScopeRow => ({ id: s.id, name: s.name, kind: s.kind, parent: s.parent ?? null, steward: s.steward ?? null, steward_addresses: [...(s.stewardAddresses ?? [])], facets: [...s.facets], url: s.url ?? null, profile: { ...s.profile }, refused_facets: [...(s.refusedFacets ?? [])], topics: { ...s.topics }, groups: [...(s.groups ?? [])], serves: [...(s.serves ?? [])] });
+const toRow = (s: Scope): ScopeRow => ({ id: s.id, name: s.name, kind: s.kind, parent: s.parent ?? null, steward: s.steward ?? null, steward_addresses: [...(s.stewardAddresses ?? [])], facets: [...s.facets], url: s.url ?? null, profile: { ...s.profile }, refused_facets: [...(s.refusedFacets ?? [])], groups: [...(s.groups ?? [])], serves: [...(s.serves ?? [])] });
 
 /** Each workspace that names a scope, by slug. */
 export async function workspaceScopes(db: Db, orgId: string): Promise<Map<string, string>> {
@@ -161,7 +170,8 @@ export async function setWorkspaceScope(db: Db, orgId: string, workspaceId: stri
 
 /** A scope and the scopes above it, nearest first: what a workspace in it inherits from. */
 export async function lineage(db: Db, orgId: string, id: string): Promise<Scope[]> {
-  const all = new Map((await db.query<ScopeRow>('select id, name, kind, parent, steward, facets, url, profile, topics, groups, serves from scopes where org_id = $1', [orgId])).map((r) => [r.id, fromRow(r)]));
+  const g = await governanceState(db, orgId);
+  const all = new Map((await db.query<ScopeRow>('select id, name, kind, parent, steward, facets, url, profile, groups, serves from scopes where org_id = $1', [orgId])).map((r) => [r.id, withGovernance(fromRow(r), g)]));
   const out: Scope[] = [];
   for (let at = all.get(id); at && !out.some((s) => s.id === at!.id); at = at.parent ? all.get(at.parent) : undefined) out.push(at);
   return out;

@@ -135,6 +135,14 @@ a record each.
   binding word, who it binds; `guide#standards`). The hub builds the
   scope's standard from these and publishes it at once. A one-off choice
   has none. Say how it stands against another standard in its Context.
+- **Domain or house**: when the workspace holds a topic (its outline
+  names `holds topics`), ask the person whether the line binds everyone
+  in that domain, across the organization, or only their own team. Name
+  `topic:` in the position only for the first: a domain line binds every
+  scope under the one that handed the domain out. Leave it out for the
+  team's own practice, a house line. The record's outline says its reach
+  in words (`reach if accepted`) while it is proposed; read it back to the
+  person before it is accepted (`guide#topics`).
 - **Inherits**: read `standard/<scope>` for the record's own scope, and
   mark each line there it touches in `inherits:` as `builds`, `refines`
   (a stricter line of its own), or `departs`, with the edition you read

@@ -18,7 +18,8 @@ import { stewardOf } from '../tracking/owner.ts';
 import { listScopes, type Scope } from '../scopes/repo.ts';
 import { lineHomes } from '../scopes/topics.ts';
 import { scopeSetting } from '../scopes/setting.ts';
-import { assemble, byFacet, chainOf, changesOf, hashBody, ownPart, passedDown, withConflicts, type ClashFacts, type OwnLine } from './build.ts';
+import { isDomainLine } from './access.ts';
+import { assemble, byFacet, chainOf, changesOf, hashBody, ownPart, passedDown, withConflicts, withDomains, type ClashFacts, type OwnLine } from './build.ts';
 import { fileChecks, type Filing } from './checks.ts';
 import { exceptionRefs, inForceExceptions, pinsFor } from './exceptions.ts';
 import { machineGate, type GateFacts } from './gate.ts';
@@ -36,6 +37,33 @@ export interface Built {
 const ESTATE_SCOPE: Scope = { id: '', name: 'The whole estate', kind: ESTATE, facets: [], profile: {}, topics: {} };
 
 const asLine = (l: OwnLine): StandardLine => ({ ...l, path: [] });
+
+/** What comes down to a scope: from its parent, every line; with rules_from elsewhere, only the domain lines and the estate's own from the parent, and the house lines and packs from the scope it names (VAN-3092). */
+export function linesDown(parent: ScopeKey, rules: ScopeKey, effective: ReadonlyMap<ScopeKey, EditionBody>): { lines: StandardLine[]; packs: PackPin[] } {
+  const fromParent = passedDown(parent, effective.get(parent) ?? EMPTY_BODY);
+  if (rules === parent) return fromParent;
+  const fromRules = passedDown(rules, effective.get(rules) ?? EMPTY_BODY);
+  const house = (l: StandardLine): boolean => !isDomainLine(l) && l.from !== '';
+  return { lines: [...fromParent.lines.filter((l) => !house(l)), ...fromRules.lines.filter(house)], packs: fromRules.packs };
+}
+
+/** Each scope after its parent and the scope it takes house lines from, so both editions are built first. */
+export function buildOrder(tree: readonly Scope[]): Scope[] {
+  const byId = new Map(tree.map((s) => [s.id, s]));
+  const out: Scope[] = [];
+  const done = new Set<string>();
+  const visiting = new Set<string>();
+  const visit = (s: Scope): void => {
+    if (done.has(s.id) || visiting.has(s.id)) return;
+    visiting.add(s.id);
+    for (const dep of [s.parent, s.rulesFrom]) if (dep !== undefined && byId.has(dep)) visit(byId.get(dep)!);
+    visiting.delete(s.id);
+    done.add(s.id);
+    out.push(s);
+  };
+  for (const s of tree) visit(s);
+  return out;
+}
 
 /** Rebuilds the organization's standards inside `tx` and answers each edition it wrote. */
 export async function rebuildStandards(ctx: Pick<AppContext, 'log'>, tx: Db, orgId: string, by: string): Promise<Built[]> {
@@ -88,17 +116,20 @@ export async function rebuildStandards(ctx: Pick<AppContext, 'log'>, tx: Db, org
   const effective = new Map<ScopeKey, EditionBody>();
   const versions = new Map([...published].map(([key, e]) => [key, e.version]));
   const out: Built[] = [];
-  for (const scope of [ESTATE_SCOPE, ...tree]) {
+  for (const scope of [ESTATE_SCOPE, ...buildOrder(tree)]) {
     const key = scope.id;
     const parent = key === '' ? undefined : scope.parent !== undefined && byId.has(scope.parent) ? scope.parent : '';
+    // House lines come from rules_from where the scope names one; domain lines and the estate's own come down the parent (VAN-3092).
+    const rules = key === '' ? undefined : scope.rulesFrom !== undefined && byId.has(scope.rulesFrom) ? scope.rulesFrom : parent;
     const ancestors = new Set<ScopeKey>();
-    for (let at = parent; at !== undefined; at = at === '' ? undefined : (byId.get(at)?.parent ?? '')) {
-      if (ancestors.has(at)) break;
-      ancestors.add(at);
-    }
-    const down = parent === undefined ? { lines: [], packs: [] } : passedDown(parent, effective.get(parent) ?? EMPTY_BODY);
+    for (const start of [parent, rules])
+      for (let at = start; at !== undefined; at = at === '' ? undefined : (byId.get(at)?.parent ?? '')) {
+        if (ancestors.has(at)) break;
+        ancestors.add(at);
+      }
+    const down = parent === undefined ? { lines: [], packs: [] } : linesDown(parent, rules!, effective);
     const facet = byFacet(scope, ancestors, ownInForce);
-    const body = (mine: { lines: readonly StandardLine[]; packs: readonly PackPin[] }): EditionBody => excepting(key, withConflicts(assemble({ own: mine.lines, down: down.lines, facet, packs: [...mine.packs, ...down.packs], pages }), key, ancestors, open, clash));
+    const body = (mine: { lines: readonly StandardLine[]; packs: readonly PackPin[] }): EditionBody => withDomains(excepting(key, withConflicts(assemble({ own: mine.lines, down: down.lines, facet, packs: [...mine.packs, ...down.packs], pages }), key, ancestors, open, clash)), byId);
     const holds = held.has(key);
     const kept = body(part(inForce, key));
     const wanted = holds ? body(part(current, key)) : kept;
@@ -108,7 +139,7 @@ export async function rebuildStandards(ctx: Pick<AppContext, 'log'>, tx: Db, org
       name: scope.name,
       kind: scope.kind,
       ...(scope.steward ? { steward: scope.steward } : {}),
-      builds_on: [...new Set([...(parent !== undefined ? [parent] : []), ...facet.map((l) => l.path[0]!)])].filter((k) => versions.has(k)).map((k) => ({ scope: scopeName(k), version: versions.get(k)! })),
+      builds_on: [...new Set([...(parent !== undefined ? [parent] : []), ...(rules !== undefined && rules !== parent ? [rules] : []), ...facet.map((l) => l.path[0]!)])].filter((k) => versions.has(k)).map((k) => ({ scope: scopeName(k), version: versions.get(k)! })),
     };
     const write = async (state: EditionState, b: EditionBody, base: EditionBody, version: number, problems: readonly string[]): Promise<void> => {
       await writeEdition(tx, orgId, { scope: key, version, state, hash: await hashBody(b), body: b, manifest, changes: changesOf(base, b), problems, by });
@@ -150,7 +181,7 @@ export async function rebuildStandards(ctx: Pick<AppContext, 'log'>, tx: Db, org
     const down = o.lines.map((l) => ({ ...l, path: [owner, ...l.path] }));
     const through = g.lines.filter((l) => !l.path.length || l.facet !== undefined).map((l) => ({ ...l, path: [program.id, ...l.path], program: program.id }));
     const packs = [...o.packs, ...g.packs.filter((x) => x.from === program.id)];
-    const body = excepting(key, withConflicts(assemble({ own: [], down, facet: through, packs, pages }), key, new Set(chainOf(owner, byId)), open, clash));
+    const body = withDomains(excepting(key, withConflicts(assemble({ own: [], down, facet: through, packs, pages }), key, new Set(chainOf(owner, byId)), open, clash)), byId);
     const last = published.get(key);
     const hash = await hashBody(body);
     if (hash === (last?.hash ?? empty)) {

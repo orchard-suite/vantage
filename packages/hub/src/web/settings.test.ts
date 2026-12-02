@@ -33,12 +33,13 @@ describe('settings', () => {
     expect((await page(t, '/admin/spend', me.headers)).status).toBe(403);
   });
 
-  test('old addresses redirect: the account, governance, the console search, and the workspace tabs that are settings now', async () => {
+  test('old addresses redirect: the account, the console search, and the workspace tabs that are settings now', async () => {
     const t = await testApp();
     const me = await t.bearer('ada', { admin: true });
     await t.json('/api/v1/workspaces', { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Beacon' }) });
     expect((await page(t, '/account', me.headers)).location).toBe('/settings/tokens');
-    expect((await page(t, '/governance', me.headers)).location).toBe('/admin/governance');
+    // Governance is its own screen now (VAN-3091), no longer a way into the admin page.
+    expect((await page(t, '/governance', me.headers)).status).toBe(200);
     expect((await page(t, '/admin?q=bea', me.headers)).location).toBe('/admin/workspaces?q=bea');
     for (const [tab, at] of [['members', 'sp-members'], ['connectors', 'sp-connectors'], ['publications', 'sp-pubs'], ['settings', 'sp-general'], ['activity', 'sp-activity']]) {
       const r = await page(t, `/w/beacon?tab=${tab}`, me.headers);

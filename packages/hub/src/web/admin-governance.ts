@@ -94,7 +94,7 @@ function standard(g: Governance): string {
 export function adminGovernanceHtml(m: GovernanceModel, script = ''): string {
   const g = m.g;
   const high = g.findings.filter((f) => f.severity === 'high').length;
-  const head = `${pageHeader({ tile: { form: 'icon', icon: 'org' }, title: 'Governance', sub: ['Findings, who rules each workspace, and records waiting on a ruling.'] })}<p class="adm-sum">${plural(g.findings.length, 'finding')}${high ? `, <b>${high} high</b>` : ''}. ${plural(g.workspaces.length, 'workspace')} keep records, and ${plural(g.waiting.length, 'proposal')} ${g.waiting.length === 1 ? 'waits' : 'wait'}.</p>`;
+  const head = `${pageHeader({ tile: { form: 'icon', icon: 'org' }, title: 'Governance', sub: ['Findings, who rules each workspace, and records waiting on a ruling.', 'Domains and where each scope takes its house lines from are on <a class="link" href="/governance">Governance</a>.'] })}<p class="adm-sum">${plural(g.findings.length, 'finding')}${high ? `, <b>${high} high</b>` : ''}. ${plural(g.workspaces.length, 'workspace')} keep records, and ${plural(g.waiting.length, 'proposal')} ${g.waiting.length === 1 ? 'waits' : 'wait'}.</p>`;
   const body = `${head}
 <section class="adm-sec" aria-labelledby="s-find"><h2 class="sec" id="s-find">Findings <span class="tally">${g.findings.length}</span></h2>${findings(g.findings)}</section>
 <section class="adm-sec" aria-labelledby="s-ws"><h2 class="sec" id="s-ws">Who rules each workspace's records <span class="tally">${g.workspaces.length}</span></h2><p class="sec-note">Worked out by the same gate that refuses a ruling: a new record's rulers, with each workspace's policy.</p>${workspaces(g)}</section>

@@ -111,7 +111,7 @@ export function readableEdition(r: StandardReader, e: Edition): Edition {
   const conflicts = e.body.conflicts?.filter((c) => c.lines.every((ref) => refs.has(ref)));
   return {
     ...e,
-    body: { lines, packs: [], exceptions, pages: e.body.pages.filter((pg) => pg.cites.some((ref) => refs.has(ref))), ...(conflicts?.length ? { conflicts } : {}) },
+    body: { lines, packs: [], exceptions, pages: e.body.pages.filter((pg) => pg.cites.some((ref) => refs.has(ref))), ...(conflicts?.length ? { conflicts } : {}), ...(e.body.domains ? { domains: e.body.domains } : {}) },
     changes: e.changes.filter((c) => c.what === 'line' && refs.has(c.ref)),
     problems: [],
   };
