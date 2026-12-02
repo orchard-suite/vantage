@@ -1,0 +1,125 @@
+/** The Floor (VAN-5017): runs read by where they stand, and a person's stop, resume, and steer, which the run hears on its next beat. */
+import { describe, expect, test } from 'bun:test';
+import { testApp } from '../testing.ts';
+import type { HttpError } from '../http.ts';
+import { createAgent } from '../auth/agents.ts';
+import type { Principal } from '../auth/principal.ts';
+import { put } from '../tracking/write.ts';
+import { claim, finish } from '../tracking/work.ts';
+import { beat, endRun } from '../tracking/liveness.ts';
+import { resumeRun, steerRun, stopRun } from './control.ts';
+import { floorGroups, floorRuns, spendOf } from './read.ts';
+import { agentCards, agentWhole } from './agents.ts';
+
+const WORK = `title: Shop work
+kind: { prefix: SW, name: Shop work, base: work-item }
+views: []
+`;
+
+async function seeded() {
+  const t = await testApp();
+  const me = await t.bearer('author');
+  const other = await t.bearer('stranger');
+  const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
+  expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: WORK }) })).status).toBe(201);
+  for (const [i, title] of ['Cache the prices', 'Read through the cache', 'Warm the cache'].entries()) await put(t.ctx, me.principal, { kind: 'SW', title, owner: 'me' }, `p${i}`);
+  const agent = await createAgent(t.ctx.db, { orgId: me.principal.orgId, userId: me.principal.userId, name: 'shop', client: 'claude-code', host: 'laptop-1' });
+  const run = (id: string): Principal => ({ ...me.principal, agent: { id: agent.id, label: 'shop on laptop-1' }, surface: 'mcp', run: id });
+  return { t, me, other, agent, run };
+}
+
+const refusal = (p: Promise<unknown>): Promise<HttpError> => p.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
+
+describe('the Floor reads runs by where they stand', () => {
+  test('a run at work, one a person stopped, and one that finished, with its spend', async () => {
+    const { t, me, other, agent, run } = await seeded();
+    const a = run('run-a');
+    await beat(t.ctx, a, undefined);
+    await claim(t.ctx, a, 'SW-1', undefined, 'c1');
+    const b = run('run-b');
+    await claim(t.ctx, b, 'SW-2', undefined, 'c2');
+    await finish(t.ctx, b, 'SW-2', { run: { summary: 'Reads go through the cache.', proof: ['commit 4242abc'], cost: { amount: 1.5, currency: 'USD' } } }, 'f1');
+    const c = run('run-c');
+    await beat(t.ctx, c, undefined);
+    await claim(t.ctx, c, 'SW-3', undefined, 'c3');
+    expect(await stopRun(t.ctx, me.principal, 'run-c')).toEqual({ stopped: ['SW-3'] });
+    const runs = await floorRuns(t.ctx, me.principal);
+    const by = new Map(runs.map((r) => [r.id, r]));
+    expect(by.get('run-a')).toMatchObject({ state: 'working', live: true, item: { key: 'SW-1' }, agent: { name: 'shop', host: 'laptop-1' }, person: { name: 'author' } });
+    expect(by.get('run-b')).toMatchObject({ state: 'finished', spend: { amount: 1.5, currency: 'USD' }, summary: 'Reads go through the cache.' });
+    expect(by.get('run-c')).toMatchObject({ state: 'stopped', stop: { how: 'stopped', by: 'author', resumable: true }, item: { key: 'SW-3' } });
+    const g = floorGroups(runs);
+    expect([g.working.map((r) => r.id), g.stopped.map((r) => r.id), g.finished.map((r) => r.id)]).toEqual([['run-a'], ['run-c'], ['run-b']]);
+    expect(spendOf(runs)).toEqual([{ currency: 'USD', amount: 1.5 }]);
+    // A person who reads none of its items sees none of its runs, and not the agent.
+    expect(await floorRuns(t.ctx, other.principal)).toEqual([]);
+    expect(await agentCards(t.ctx, other.principal)).toEqual([]);
+    expect((await refusal(agentWhole(t.ctx, other.principal, agent.id))).status).toBe(404);
+    const card = (await agentCards(t.ctx, me.principal))[0]!;
+    expect(card).toMatchObject({ name: 'shop', working: 1, stopped: 1, holds: ['SW-1'], month: { amount: 1.5, currency: 'USD' } });
+    expect((await agentWhole(t.ctx, me.principal, agent.id)).runs.map((r) => r.id).sort()).toEqual(['run-a', 'run-b', 'run-c']);
+  });
+
+  test('a run whose session exited leaves its work stopped before it finished, and cannot be resumed', async () => {
+    const { t, me, run } = await seeded();
+    const a = run('run-a');
+    await beat(t.ctx, a, undefined);
+    await claim(t.ctx, a, 'SW-1', undefined, 'c1');
+    await endRun(t.ctx, a);
+    const [r] = await floorRuns(t.ctx, me.principal);
+    expect(r).toMatchObject({ state: 'stopped', live: false, stop: { how: 'exited', resumable: false } });
+    expect(r!.stop?.heldUntil).toBeDefined();
+    expect((await refusal(resumeRun(t.ctx, me.principal, 'run-a'))).message).toContain('no longer beats');
+  });
+});
+
+describe('a person stops, resumes, and steers a run, and the run hears it on its next beat', () => {
+  test('stop fences the run; resume lifts the fence and tells it what to take back', async () => {
+    const { t, me, run } = await seeded();
+    const a = run('run-a');
+    await beat(t.ctx, a, undefined);
+    await claim(t.ctx, a, 'SW-1', undefined, 'c1');
+    await stopRun(t.ctx, me.principal, 'run-a');
+    expect(await beat(t.ctx, a, undefined)).toEqual({ back: [], taken: [], stopped: [{ item: 'SW-1', by: 'author' }] });
+    // Told once.
+    expect(await beat(t.ctx, a, undefined)).toEqual({ back: [], taken: [] });
+    expect((await refusal(claim(t.ctx, a, 'SW-1', undefined, 'c2'))).message).toContain('a person stopped your run on SW-1');
+    expect((await refusal(stopRun(t.ctx, me.principal, 'run-a'))).message).toContain('holds no item now');
+    expect(await resumeRun(t.ctx, me.principal, 'run-a')).toEqual({ items: ['SW-1'] });
+    expect(await beat(t.ctx, a, undefined)).toEqual({ back: [], taken: [], resumed: { by: 'author', items: ['SW-1'] } });
+    expect((await claim(t.ctx, a, 'SW-1', undefined, 'c3')).line).toContain('SW-1 is claimed by you');
+    expect((await floorRuns(t.ctx, me.principal))[0]).toMatchObject({ state: 'working', stop: null });
+  });
+
+  test('a steer is a note on the item the run works, heard once on its next beat', async () => {
+    const { t, me, run } = await seeded();
+    const a = run('run-a');
+    await beat(t.ctx, a, undefined);
+    await claim(t.ctx, a, 'SW-2', undefined, 'c1');
+    expect((await steerRun(t.ctx, me.principal, 'run-a', 'Keep the old reads until the cache is warm.')).line).toBe('noted on SW-2');
+    expect(await beat(t.ctx, a, undefined)).toEqual({ back: [], taken: [], heard: [{ item: 'SW-2', by: 'author', text: 'Keep the old reads until the cache is warm.' }] });
+    expect(await beat(t.ctx, a, undefined)).toEqual({ back: [], taken: [] });
+  });
+
+  test('only a person acts on a run, and someone who does not write the item may not stop another person\'s run', async () => {
+    const { t, other, run } = await seeded();
+    const a = run('run-a');
+    await beat(t.ctx, a, undefined);
+    await claim(t.ctx, a, 'SW-1', undefined, 'c1');
+    expect((await refusal(stopRun(t.ctx, a, 'run-a'))).status).toBe(403);
+    expect((await refusal(stopRun(t.ctx, other.principal, 'run-a'))).status).toBeGreaterThanOrEqual(400);
+    expect((await refusal(stopRun(t.ctx, other.principal, 'no-such-run'))).status).toBe(404);
+  });
+
+  test('the routes answer as the service does', async () => {
+    const { t, me, run } = await seeded();
+    const a = run('run-a');
+    await beat(t.ctx, a, undefined);
+    await claim(t.ctx, a, 'SW-1', undefined, 'c1');
+    const post = (path: string, body?: unknown) => t.json(`/api/v1/runs/run-a/${path}`, { method: 'POST', headers: me.headers, ...(body ? { body: JSON.stringify(body) } : {}) });
+    expect((await post('steer', { text: 'Smaller steps.' })).body).toMatchObject({ status: 'done', key: 'SW-1' });
+    expect((await post('stop')).body).toEqual({ stopped: ['SW-1'] });
+    expect((await post('resume')).body).toEqual({ items: ['SW-1'] });
+    expect((await post('steer', { text: '' })).status).toBe(400);
+  });
+});

@@ -2665,8 +2665,13 @@ a command sent twice makes each change once.
 - While another run's claim holds an item, your changes to it are
   refused and name the holder; a note still lands, since the item is
   where others talk to the run that works it. A person may stop a run on
-  the item's page; the stopped run's next change to that item is refused:
-  stop, leave a note of where you stopped, and tell your person.
+  the item's page or the Floor; the stopped run's next change to that item
+  is refused: stop, leave a note of where you stopped, and tell your person.
+- On a laptop, your next answer after a beat says what people did to your
+  run since the beat before: a stop, a resume (claim the item again and
+  go on where you stopped), and each note a person left on an item you
+  claim, which is how they steer you from the Floor. Take a steer as an
+  instruction from that person for the rest of the item.
 - You act as yourself, for your person. Your history reads `vantage on
   laptop-1 for ada@example.com`, and you can do what your person can.
   A claim belongs to your run: on a laptop, the bridge's session, named

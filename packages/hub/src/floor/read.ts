@@ -1,0 +1,212 @@
+/**
+ * The Floor, read (VAN-5017): every agent run the reader may see that is
+ * at work now, stopped before it finished, or finished lately, each with
+ * the item it works, what it did last, how long it has run, and what it
+ * cost. A run is seen through its events on items the reader may see
+ * (VAN-3074), so the Floor never shows a run the reader could not read.
+ * The Floor page, the Desk's Floor column, and an agent's page draw this.
+ */
+import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
+import { dayOf, instantOf } from '../day.ts';
+import { reachOf, visibleWhere } from '../tracking/access.ts';
+import { scopeSql } from '../tracking/owner.ts';
+import { eventWhat } from '../tracking/read.ts';
+import { RUN_GONE_SQL } from '../tracking/liveness.ts';
+import { runName } from '../tracking/runs.ts';
+import type { HandOut } from '../tracking/handout.ts';
+import type { StateClass } from '@vantage/model';
+import type { EventData, ReleaseHow } from '../tracking/state.ts';
+
+/** Where a run stands: working now, stopped before it finished, or finished. */
+export type FloorState = 'working' | 'stopped' | 'finished';
+
+/** An item as a Floor card names it. */
+export interface FloorItem {
+  readonly key: string;
+  /** The slug of the workspace that holds it, for its page. */
+  readonly workspace: string;
+  readonly title: string;
+  readonly state: string;
+  readonly class: StateClass;
+}
+
+/** How a run that did not finish ended: a person stopped it, its session exited, its beats stopped, or its claim lapsed. */
+export interface FloorStop {
+  readonly how: Exclude<ReleaseHow, 'finished' | 'released'>;
+  readonly at: string;
+  /** The person who stopped it. */
+  readonly by?: string;
+  /** A person stopped it and it still beats, so it can be resumed. */
+  readonly resumable: boolean;
+  /** Its item is held for its agent until then (VAN-3080). */
+  readonly heldUntil?: string;
+}
+
+export interface FloorRun {
+  readonly id: string;
+  readonly name: string;
+  readonly agent: { readonly id: string; readonly name: string; readonly host: string | null; readonly client: string };
+  readonly person: { readonly id: string | null; readonly name: string };
+  readonly state: FloorState;
+  /** It beats now: a bridged session that is alive. */
+  readonly live: boolean;
+  /** The item it claims now, else the last item it acted on. */
+  readonly item: FloorItem | null;
+  /** It claims that item now. */
+  readonly claimed: boolean;
+  /** How many items it touched. */
+  readonly items: number;
+  /** Its last act, in a few words, and when. */
+  readonly last: { readonly what: string; readonly at: string } | null;
+  readonly started: string;
+  /** When the hub last heard from it: a beat or an act. */
+  readonly heard: string;
+  readonly ended: string | null;
+  readonly stop: FloorStop | null;
+  /** What its finishes say it cost, summed; null when none named a cost. */
+  readonly spend: { readonly amount: number; readonly currency: string } | null;
+  /** The item it claims waits on an answer to a question, and from whom. */
+  readonly asks: { readonly owner: string | null } | null;
+  /** What its last finish said it did. */
+  readonly summary: string | null;
+  /** A person resumed it after a stop, and it has not claimed again yet. */
+  readonly resumed: boolean;
+}
+
+export interface FloorFilter {
+  /** Only runs acting for this person. */
+  readonly person?: string | undefined;
+  /** Only this agent's runs. */
+  readonly agent?: string | undefined;
+  /** Only runs on items under this scope. */
+  readonly scope?: string | undefined;
+  /** Only runs on items in this workspace. */
+  readonly workspace?: string | undefined;
+  /** Runs that acted since then; runs at work now are always in. */
+  readonly since?: Date | undefined;
+  readonly limit?: number | undefined;
+}
+
+/** The start of today in the estate's time zone. */
+export const startOfToday = (): Date => instantOf(Date.parse(`${dayOf()}T00:00:00Z`));
+
+const DAY = 86_400_000;
+/** How far back the Floor looks for runs that stopped or finished. */
+export const FLOOR_DAYS = 3;
+const SLUG = '(select w.slug from workspaces w where w.id = i.workspace_id) as workspace';
+const iso = (d: Date | string): string => new Date(d).toISOString();
+
+interface RunRow {
+  readonly id: string;
+  readonly user_id: string | null;
+  readonly agent_id: string;
+  readonly started_at: Date;
+  readonly last_at: Date;
+  readonly heard: Date;
+  readonly beats: boolean;
+  readonly gone: boolean;
+  readonly ended_at: Date | null;
+  readonly handout: HandOut | null;
+  readonly resumed_at: Date | null;
+}
+
+/** The runs the reader may see that match, newest first, each read whole for its card. */
+export async function floorRuns(ctx: AppContext, p: Principal, f: FloorFilter = {}): Promise<FloorRun[]> {
+  const params: unknown[] = [p.orgId, f.since ?? new Date(Date.now() - FLOOR_DAYS * DAY)];
+  const at = (v: unknown): string => `$${params.push(v)}`;
+  const vis = visibleWhere(await reachOf(ctx, p), params.length + 1);
+  params.push(...vis.params);
+  const where = [vis.sql, ...(f.scope ? [scopeSql(1, params.push(f.scope))] : []), ...(f.workspace ? [`i.workspace_id = ${at(f.workspace)}`] : [])].join(' and ');
+  const runs = await ctx.dbRead.query<RunRow>(
+    `select r.id, r.user_id, r.agent_id, r.started_at, r.last_at, greatest(r.seen_at, r.last_at) as heard, r.beats, ${RUN_GONE_SQL} as gone, r.ended_at, r.handout, r.resumed_at
+       from runs r where r.org_id = $1 and r.agent_id is not null
+        and (r.last_at >= $2 or greatest(r.seen_at, r.last_at) >= $2 or exists (select 1 from items c where c.org_id = $1 and c.claim_run = r.id and c.claim_until > now()))
+        and exists (select 1 from item_events e join items i on i.id = e.item_id where e.org_id = $1 and e.run = r.id and ${where})
+        ${f.person ? `and r.user_id = ${at(f.person)}` : ''} ${f.agent ? `and r.agent_id = ${at(f.agent)}` : ''}
+      order by greatest(r.seen_at, r.last_at) desc limit ${Math.min(Math.max(1, f.limit ?? 100), 200)}`,
+    params,
+  );
+  if (!runs.length) return [];
+  const ids = runs.map((r) => r.id);
+  const seen = visibleWhere(await reachOf(ctx, p), 3);
+  const q = <T extends object>(sql: string): Promise<T[]> => ctx.dbRead.query<T>(sql, [p.orgId, ids, ...seen.params]);
+  const [claims, lasts, spends, counts, ends, people, agents] = await Promise.all([
+    q<FloorItem & { run: string; owner_id: string | null; asked: boolean }>(
+      `select i.claim_run as run, i.key, ${SLUG}, i.title, i.state, i.class, i.owner_id,
+              coalesce((select (m.data ->> 'question')::boolean and m.data ->> 'to' = i.state from item_events m where m.item_id = i.id and m.type = 'moved' order by m.position desc limit 1), false) as asked
+         from items i where i.org_id = $1 and i.claim_run = any($2::text[]) and i.claim_until > now() and ${seen.sql} order by i.updated_at desc`,
+    ),
+    q<FloorItem & { run: string; data: EventData; at: Date }>(`select distinct on (e.run) e.run, i.key, ${SLUG}, i.title, i.state, i.class, e.data, e.at from item_events e join items i on i.id = e.item_id where e.org_id = $1 and e.run = any($2::text[]) and e.type <> 'renewed' and ${seen.sql} order by e.run, e.position desc`),
+    q<{ run: string; amount: number; currency: string; summary: string | null }>(
+      `select e.run, coalesce(sum((e.data -> 'run' -> 'cost' ->> 'amount')::double precision), 0) as amount, coalesce(min(e.data -> 'run' -> 'cost' ->> 'currency'), '') as currency, (array_agg(e.data -> 'run' ->> 'summary' order by e.position desc))[1] as summary
+         from item_events e join items i on i.id = e.item_id where e.org_id = $1 and e.run = any($2::text[]) and e.type = 'ran' and ${seen.sql} group by e.run`,
+    ),
+    q<{ run: string; n: number }>(`select e.run, count(distinct e.item_id)::int as n from item_events e join items i on i.id = e.item_id where e.org_id = $1 and e.run = any($2::text[]) and ${seen.sql} group by e.run`),
+    q<{ run: string; how: FloorStop['how']; at: Date; by: string | null; class: StateClass; taken: boolean; resume_agent: string | null; resume_until: Date | null }>(
+      `select x.* from (select (select c.data ->> 'run' from item_events c where c.item_id = e.item_id and c.type = 'claimed' and c.position < e.position order by c.position desc limit 1) as run,
+              e.data ->> 'how' as how, e.at, case when e.data ->> 'how' = 'stopped' then (select coalesce(u.display_name, u.email, u.subject) from users u where u.id = e.actor_id) end as by, i.class,
+              exists (select 1 from item_events c where c.item_id = e.item_id and c.type = 'claimed' and c.position > e.position) as taken, i.resume_agent, i.resume_until
+         from item_events e join items i on i.id = e.item_id
+        where e.org_id = $1 and e.type = 'released' and e.data ->> 'how' in ('stopped', 'exited', 'lost', 'lapsed') and ${seen.sql}
+          and e.item_id in (select c.item_id from item_events c where c.org_id = $1 and c.run = any($2::text[]))) x
+        where x.run = any($2::text[]) order by x.at desc`,
+    ),
+    ctx.dbRead.query<{ id: string; name: string }>("select id, coalesce(display_name, email, subject, 'a person') as name from users where id = any($1::text[])", [[...new Set(runs.flatMap((r) => (r.user_id ? [r.user_id] : [])))]]),
+    ctx.dbRead.query<{ id: string; name: string; host: string | null; client: string }>('select id, name, host, client from agents where id = any($1::text[])', [[...new Set(runs.map((r) => r.agent_id))]]),
+  ]);
+  const name = new Map(people.map((x) => [x.id, x.name]));
+  const agent = new Map(agents.map((x) => [x.id, x]));
+  return runs.map((r): FloorRun => {
+    const a = agent.get(r.agent_id) ?? { id: r.agent_id, name: 'an agent', host: null, client: 'unknown' };
+    const claim = claims.find((c) => c.run === r.id);
+    const last = lasts.find((l) => l.run === r.id);
+    const spend = spends.find((s) => s.run === r.id);
+    // The newest end that left work unfinished, on an item nobody took since and that is not done.
+    const end = ends.find((e) => e.run === r.id && !e.taken && e.class !== 'done' && e.class !== 'parked');
+    const resumed = !!(end && end.how === 'stopped' && r.resumed_at && r.resumed_at > end.at);
+    const stop: FloorStop | null =
+      !claim && end && !resumed
+        ? { how: end.how, at: iso(end.at), ...(end.by ? { by: end.by } : {}), resumable: end.how === 'stopped' && !r.gone, ...(end.resume_agent === r.agent_id && end.resume_until && end.resume_until > new Date() ? { heldUntil: iso(end.resume_until) } : {}) }
+        : null;
+    const live = r.beats && !r.gone;
+    const state: FloorState = claim || (live && !stop) ? 'working' : stop ? 'stopped' : 'finished';
+    const item = claim ?? last;
+    return {
+      id: r.id,
+      name: runName(r.id, r.handout, a.name),
+      agent: { id: a.id, name: a.name, host: a.host, client: a.client },
+      person: { id: r.user_id, name: (r.user_id && name.get(r.user_id)) || 'a person' },
+      state,
+      live,
+      item: item ? { key: item.key, workspace: item.workspace, title: item.title, state: item.state, class: item.class } : null,
+      claimed: !!claim,
+      items: counts.find((c) => c.run === r.id)?.n ?? 0,
+      last: last ? { what: eventWhat(last.data), at: iso(last.at) } : null,
+      started: iso(r.started_at),
+      heard: iso(r.heard),
+      ended: r.ended_at ? iso(r.ended_at) : null,
+      stop,
+      spend: spend && spend.currency ? { amount: Number(spend.amount), currency: spend.currency } : null,
+      asks: claim?.asked ? { owner: claim.owner_id } : null,
+      summary: spend?.summary ?? null,
+      resumed,
+    };
+  });
+}
+
+/** The Floor's runs in their three groups: at work, stopped before they finished, and finished today. */
+export function floorGroups(runs: readonly FloorRun[], today = startOfToday()): { working: FloorRun[]; stopped: FloorRun[]; finished: FloorRun[] } {
+  return {
+    working: runs.filter((r) => r.state === 'working'),
+    stopped: runs.filter((r) => r.state === 'stopped'),
+    finished: runs.filter((r) => r.state === 'finished' && Date.parse(r.heard) >= today.getTime()),
+  };
+}
+
+/** Spend summed by currency: "$13.24", or each currency's own when they differ. */
+export function spendOf(runs: readonly Pick<FloorRun, 'spend'>[]): { amount: number; currency: string }[] {
+  const by = new Map<string, number>();
+  for (const r of runs) if (r.spend) by.set(r.spend.currency, (by.get(r.spend.currency) ?? 0) + r.spend.amount);
+  return [...by].map(([currency, amount]) => ({ currency, amount }));
+}

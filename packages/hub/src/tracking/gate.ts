@@ -304,15 +304,17 @@ export type PolicyAnswer = { readonly ok: true } | { readonly ok: false; readonl
 /**
  * Lets an agent's act under a standing delegation through, or refuses it
  * (VAN-2010): a listed act passes, and a close only on an item with no
- * proof and no change for the delegation's stated time. Anything else the
- * agent may propose, and a move for people never passes.
+ * proof and no change for the delegation's stated time. An act it lists as
+ * never is refused with no proposal offered. Anything else the agent may
+ * propose, and a move for people never passes.
  */
-export function checkPolicy(acts: readonly Act[], s: Pick<Standing, 'number' | 'policy' | 'quietDays'>, grantor: string, before: ItemState | undefined, now = Date.now()): PolicyAnswer {
+export function checkPolicy(acts: readonly Act[], s: Pick<Standing, 'number' | 'policy' | 'quietDays'> & { readonly never?: Standing['never'] }, grantor: string, before: ItemState | undefined, now = Date.now()): PolicyAnswer {
   const under = underText(s, grantor);
   for (const act of acts) {
     if (act === 'work') continue;
     if (act === 'people') return { ok: false, act, why: `that move is for people only: under ${under} an agent never approves, accepts a proposal, grants an exception, or accepts a decision; ask a person to make it` };
     if (act === 'edit') return { ok: false, act, why: `no policy lets an agent change an item's title, body, owner, scope, or labels other than its dates and horizon alone; under ${under} you may propose it in a proposal (guide#delegations-and-proposals)` };
+    if (s.never?.includes(act)) return { ok: false, act, why: `${under} says you never ${ACT_WORDS[act]}, not even in a proposal; leave it, and tell your person` };
     if (!s.policy.includes(act)) return { ok: false, act, why: `the policy of ${under} does not let you ${ACT_WORDS[act]} alone (it lists ${s.policy.join(', ') || 'nothing'}); you may propose it in a proposal (guide#delegations-and-proposals)` };
     if (act === 'close' && before) {
       const quiet = now - Date.parse(before.updatedAt) >= s.quietDays * DAY;

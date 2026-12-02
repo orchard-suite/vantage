@@ -135,11 +135,12 @@ async function fence(tx: Db, p: Principal, s: ItemState | undefined, events: rea
   if (!s || !isAgent(p) || p.module) return;
   if (events.every((e) => e.id !== s.id || TALK.includes(e.data.type))) return;
   if (s.claim && !claimedBy(s.claim, p) && (await claimHolds(tx, p.orgId, s.claim))) throw new HttpError(409, `${s.key} is claimed by ${await holderText(tx, p, s.claim)}; only the run that holds it writes to it, and vantage_queue offers it again ${await freesText(tx, p.orgId, s.claim)}`);
-  // A run a person stopped on this item writes to it no more; another run may take it.
+  // A run a person stopped on this item writes to it no more, until a person resumes it; another run may take it.
   const stopped = await maybe<{ at: Date }>(
     tx,
     `select e.at from item_events e where e.item_id = $1 and e.type = 'released' and e.data ->> 'how' = 'stopped'
         and (select c.data ->> 'run' from item_events c where c.item_id = e.item_id and c.type = 'claimed' and c.position < e.position order by c.position desc limit 1) = $2
+        and e.at > coalesce((select r.resumed_at from runs r where r.org_id = e.org_id and r.id = $2), '-infinity'::timestamptz)
       order by e.position desc limit 1`,
     [s.id, runOf(p)],
   );

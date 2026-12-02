@@ -13,6 +13,9 @@ import { runsThing } from '../tracking/runs-text.ts';
 import { z } from 'zod';
 import { body } from './common.ts';
 import { beat, endRun } from '../tracking/liveness.ts';
+import { resumeRun, steerRun, stopRun, STEER_MAX } from '../floor/control.ts';
+
+const SteerBody = z.object({ text: z.string().min(1).max(STEER_MAX) }).strict();
 
 /** Where the bridge's session stood in git when it beat (VAN-3080). */
 const BeatBody = z.object({
@@ -31,9 +34,16 @@ export function runRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
     const part = events !== undefined ? `events@${events}` : c.req.query('w') || undefined;
     return c.json({ address: `runs/${id}${part ? `#${part}` : ''}`, text: await runsThing(ctx, principal(c), id, part) });
   });
-  reg.add({ method: 'post', path: '/runs/beat', summary: "A bridged run's beat (VAN-3080): the run the run header names is alive, with where its session stands in git. It renews the run's half-spent claims, and when the run was lost it takes back each claim nobody took. Answers the items taken back and those another run took", tag: 'items', auth: 'user', responses: { '200': '{ back, taken }' } });
+  reg.add({ method: 'post', path: '/runs/beat', summary: "A bridged run's beat (VAN-3080): the run the run header names is alive, with where its session stands in git. It renews the run's half-spent claims, and when the run was lost it takes back each claim nobody took. Answers the items taken back and those another run took, and what people said and did to the run since its beat before: notes on the items it claims (heard), stops (stopped), and a resume (resumed)", tag: 'items', auth: 'user', responses: { '200': '{ back, taken, heard?, stopped?, resumed? }' } });
   app.post('/runs/beat', async (c) => c.json(await beat(ctx, principal(c), (await body(c, BeatBody)).facts)));
   reg.add({ method: 'post', path: '/runs/end', summary: "Ends the run the run header names, as its session closes (VAN-3080): each claim it holds ends as exited, and the people its items name hear of work left open", tag: 'items', auth: 'user', responses: { '200': '{ released }' } });
   app.post('/runs/end', async (c) => c.json(await endRun(ctx, principal(c))));
+  // A person's acts on a run from the Floor (VAN-5017): each is the hub's own write on the run's items, and the run hears it on its next beat.
+  reg.add({ method: 'post', path: '/runs/:run/stop', summary: "Stop an agent's run: every claim it holds ends as stopped, and its next change to those items is refused. The run's person stops it; anyone else must write the item", tag: 'floor', params: ['run'], auth: 'user', responses: { '200': '{ stopped }' } });
+  app.post('/runs/:run/stop', async (c) => c.json(await stopRun(ctx, principal(c), c.req.param('run'))));
+  reg.add({ method: 'post', path: '/runs/:run/resume', summary: 'Resume a run a person stopped, while it still beats: it may claim those items again, and hears so on its next beat', tag: 'floor', params: ['run'], auth: 'user', responses: { '200': '{ items }' } });
+  app.post('/runs/:run/resume', async (c) => c.json(await resumeRun(ctx, principal(c), c.req.param('run'))));
+  reg.add({ method: 'post', path: '/runs/:run/steer', summary: 'Steer a run with a line: a note on the item it works now, which it hears on its next beat', tag: 'floor', params: ['run'], body: { text: 'what the run should know' }, auth: 'user', responses: { '200': '{ status, line, key }' } });
+  app.post('/runs/:run/steer', async (c) => c.json(await steerRun(ctx, principal(c), c.req.param('run'), (await body(c, SteerBody)).text)));
   return app;
 }

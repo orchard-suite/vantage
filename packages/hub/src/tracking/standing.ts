@@ -53,7 +53,10 @@ export interface Standing {
   readonly agentUser: string;
   readonly grantedBy: string;
   readonly over: Over;
+  /** The acts it may take alone. */
   readonly policy: readonly PolicyAct[];
+  /** The acts it may never take, not even in a proposal; every act in neither list it asks first. */
+  readonly never: readonly PolicyAct[];
   readonly quietDays: number;
   /** The last day it is in force, in the estate's time zone. */
   readonly ends: string;
@@ -65,8 +68,23 @@ export interface Standing {
 }
 
 export type StandingData =
-  | { readonly type: 'granted'; readonly number: number; readonly agentId: string; readonly agentUser: string; readonly over: Over; readonly policy: readonly PolicyAct[]; readonly quietDays: number; readonly ends: string; readonly note: string }
+  | { readonly type: 'granted'; readonly number: number; readonly agentId: string; readonly agentUser: string; readonly over: Over; readonly policy: readonly PolicyAct[]; readonly never?: readonly PolicyAct[]; readonly quietDays: number; readonly ends: string; readonly note: string }
+  /** New terms for one in force: what it may do alone, what never, how long an item is quiet, and its last day. */
+  | { readonly type: 'changed'; readonly policy: readonly PolicyAct[]; readonly never: readonly PolicyAct[]; readonly quietDays: number; readonly ends: string }
   | { readonly type: 'revoked'; readonly reason?: string };
+
+/** How an act stands under a delegation: taken alone, asked first (proposed), or never. */
+export type ActStand = 'alone' | 'ask' | 'never';
+
+/** How each act stands under a delegation's lists. */
+export function actStands(s: Pick<Standing, 'policy' | 'never'>): Record<PolicyAct, ActStand> {
+  return Object.fromEntries(POLICY_ACTS.map((a) => [a, s.policy.includes(a) ? 'alone' : s.never.includes(a) ? 'never' : 'ask'])) as Record<PolicyAct, ActStand>;
+}
+
+/** The lists a choice per act writes: the acts alone, and the acts never; every other act asks first. */
+export function listsOf(stands: Partial<Record<PolicyAct, ActStand>>): { policy: PolicyAct[]; never: PolicyAct[] } {
+  return { policy: POLICY_ACTS.filter((a) => stands[a] === 'alone'), never: POLICY_ACTS.filter((a) => stands[a] === 'never') };
+}
 
 export interface StandingEvent {
   readonly position: number;
@@ -82,9 +100,10 @@ export function foldStanding(before: Standing | undefined, e: StandingEvent, org
   const d = e.data;
   if (d.type === 'granted') {
     if (before) throw new Error(`delegation ${e.delegationId} is granted twice`);
-    return { id: e.delegationId, orgId, number: d.number, agentId: d.agentId, agentUser: d.agentUser, grantedBy: e.actorId ?? '', over: d.over, policy: d.policy, quietDays: d.quietDays, ends: d.ends, note: d.note, grantedAt: e.at, revokedAt: null, revokedBy: null, position: e.position };
+    return { id: e.delegationId, orgId, number: d.number, agentId: d.agentId, agentUser: d.agentUser, grantedBy: e.actorId ?? '', over: d.over, policy: d.policy, never: d.never ?? [], quietDays: d.quietDays, ends: d.ends, note: d.note, grantedAt: e.at, revokedAt: null, revokedBy: null, position: e.position };
   }
   if (!before) throw new Error(`event ${e.id} comes before delegation ${e.delegationId} was granted`);
+  if (d.type === 'changed') return { ...before, policy: d.policy, never: d.never, quietDays: d.quietDays, ends: d.ends, position: e.position };
   return { ...before, revokedAt: before.revokedAt ?? e.at, revokedBy: before.revokedBy ?? e.actorId, position: e.position };
 }
 
@@ -107,6 +126,7 @@ interface Row {
   readonly scope: string | null;
   readonly kind_id: string | null;
   readonly policy: PolicyAct[];
+  readonly never: PolicyAct[] | null;
   readonly quiet_days: number;
   readonly ends: string | Date;
   readonly note: string;
@@ -127,6 +147,7 @@ const fromRow = (r: Row): Standing => ({
   grantedBy: r.granted_by,
   over: r.scope !== null ? { scope: r.scope } : { kindId: r.kind_id! },
   policy: r.policy,
+  never: r.never ?? [],
   quietDays: Number(r.quiet_days),
   ends: dateText(r.ends),
   note: r.note,
@@ -160,9 +181,9 @@ export async function appendStanding(tx: Db, orgId: string, delegationId: string
   const id = ulid();
   const row = (await tx.query<{ position: string | number; at: Date }>('insert into standing_delegation_events (id, org_id, delegation_id, type, actor_id, agent_id, data) values ($1, $2, $3, $4, $5, $6, $7) returning position, at', [id, orgId, delegationId, data.type, actor.userId, actor.agentId, JSON.stringify(data)]))[0]!;
   const after = foldStanding(before, { position: Number(row.position), id, delegationId, actorId: actor.userId, at: new Date(row.at).toISOString(), data }, orgId);
-  const v = [after.id, after.orgId, after.number, after.agentId, after.agentUser, after.grantedBy, 'scope' in after.over ? after.over.scope : null, 'kindId' in after.over ? after.over.kindId : null, JSON.stringify(after.policy), after.quietDays, after.ends, after.note, after.grantedAt, after.revokedAt, after.revokedBy, after.position];
-  if (before) await tx.query('update standing_delegations set revoked_at = $2, revoked_by = $3, position = $4 where id = $1', [after.id, after.revokedAt, after.revokedBy, after.position]);
-  else await tx.query('insert into standing_delegations (id, org_id, number, agent_id, agent_user, granted_by, scope, kind_id, policy, quiet_days, ends, note, granted_at, revoked_at, revoked_by, position) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)', v);
+  const v = [after.id, after.orgId, after.number, after.agentId, after.agentUser, after.grantedBy, 'scope' in after.over ? after.over.scope : null, 'kindId' in after.over ? after.over.kindId : null, JSON.stringify(after.policy), after.quietDays, after.ends, after.note, after.grantedAt, after.revokedAt, after.revokedBy, after.position, JSON.stringify(after.never)];
+  if (before) await tx.query('update standing_delegations set revoked_at = $2, revoked_by = $3, position = $4, policy = $5, never = $6, quiet_days = $7, ends = $8 where id = $1', [after.id, after.revokedAt, after.revokedBy, after.position, JSON.stringify(after.policy), JSON.stringify(after.never), after.quietDays, after.ends]);
+  else await tx.query('insert into standing_delegations (id, org_id, number, agent_id, agent_user, granted_by, scope, kind_id, policy, quiet_days, ends, note, granted_at, revoked_at, revoked_by, position, never) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)', v);
   // The estate's broker hears of it once this transaction commits (VAN-6002).
   const subject = `${DELEGATIONS}/${after.number}`;
   await toOutbox(tx, orgId, {
@@ -171,7 +192,7 @@ export async function appendStanding(tx: Db, orgId: string, delegationId: string
     subject,
     time: new Date(row.at).toISOString(),
     suite: { actor: actor.agentId ? `agent:${actor.agentId}` : `person:${actor.userId}`, authority: `person:${actor.userId}`, cause: 'request', effects: [subject] },
-    data: { delegation: after.number, agent: `agent:${after.agentId}`, for: `user:${after.agentUser}`, grantedBy: `user:${after.grantedBy}`, ...after.over, policy: after.policy, ends: after.ends, revoked: after.revokedAt !== null },
+    data: { delegation: after.number, agent: `agent:${after.agentId}`, for: `user:${after.agentUser}`, grantedBy: `user:${after.grantedBy}`, ...after.over, policy: after.policy, never: after.never, ends: after.ends, revoked: after.revokedAt !== null },
   });
   return after;
 }

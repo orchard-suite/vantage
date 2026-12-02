@@ -1,7 +1,7 @@
 /**
  * Standing delegations over HTTP (VAN-2010): list the ones the caller
  * granted or their agents hold, grant one, read one with what was done
- * under it, and revoke one at once. The text verbs and the Account page
+ * under it, change its terms, and revoke one at once. The text verbs and the Account page
  * call the same service.
  */
 import { Hono } from 'hono';
@@ -12,7 +12,7 @@ import type { OpenApiRegistry } from './openapi.ts';
 import { body, principal } from './common.ts';
 import { badRequest } from '../http.ts';
 import { POLICY_ACTS, standingsFor, standingState, type Standing } from '../tracking/standing.ts';
-import { grantStanding, revokeStanding } from '../tracking/standing-write.ts';
+import { changeStanding, grantStanding, revokeStanding } from '../tracking/standing-write.ts';
 import { readStanding, standingActs } from '../tracking/standing-text.ts';
 
 const GrantBody = z
@@ -21,13 +21,23 @@ const GrantBody = z
     scope: z.string().min(1).max(200).optional(),
     kind: z.string().min(1).max(12).optional(),
     policy: z.array(z.enum(POLICY_ACTS)).min(1).max(POLICY_ACTS.length),
+    never: z.array(z.enum(POLICY_ACTS)).max(POLICY_ACTS.length).optional(),
     ends: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     quiet: z.number().int().min(1).max(365).optional(),
     note: z.string().max(2_000).optional(),
   })
   .strict();
 
-const json = (s: Standing): Record<string, unknown> => ({ number: s.number, id: s.id, agent: s.agentId, for: s.agentUser, grantedBy: s.grantedBy, over: s.over, policy: s.policy, quiet: s.quietDays, ends: s.ends, state: standingState(s), grantedAt: s.grantedAt, revokedAt: s.revokedAt });
+const ChangeBody = z
+  .object({
+    policy: z.array(z.enum(POLICY_ACTS)).min(1).max(POLICY_ACTS.length),
+    never: z.array(z.enum(POLICY_ACTS)).max(POLICY_ACTS.length).optional(),
+    ends: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    quiet: z.number().int().min(1).max(365).optional(),
+  })
+  .strict();
+
+const json = (s: Standing): Record<string, unknown> => ({ number: s.number, id: s.id, agent: s.agentId, for: s.agentUser, grantedBy: s.grantedBy, over: s.over, policy: s.policy, never: s.never, quiet: s.quietDays, ends: s.ends, state: standingState(s), grantedAt: s.grantedAt, revokedAt: s.revokedAt });
 
 const number = (raw: string): number => {
   const n = Number(raw);
@@ -61,6 +71,12 @@ export function delegationRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hu
   app.get('/delegations/:delegation/acts', async (c) => {
     const before = c.req.query('before');
     return c.json({ acts: await standingActs(ctx, principal(c), number(c.req.param('delegation')), before ? Number(before) : undefined) });
+  });
+
+  reg.add({ method: 'patch', path: '/delegations/:delegation', summary: 'Change the terms of a delegation in force: the acts its agent takes alone (policy), the acts it never takes, not even in a proposal (never), its last day, and its quiet days; every other act it asks first', tag: 'delegations', body: { policy: POLICY_ACTS.join('|'), never: POLICY_ACTS.join('|'), ends: 'YYYY-MM-DD', quiet: 'days before close' } });
+  app.patch('/delegations/:delegation', async (c) => {
+    const r = await changeStanding(ctx, principal(c), number(c.req.param('delegation')), await body(c, ChangeBody));
+    return c.json({ ...json(r.standing), changed: r.changed });
   });
 
   reg.add({ method: 'delete', path: '/delegations/:delegation', summary: 'Revoke a standing delegation now: its agent acts under it no more', tag: 'delegations' });

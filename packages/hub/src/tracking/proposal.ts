@@ -20,6 +20,7 @@ import { horizonOf, type Place } from './rank.ts';
 import { checkLabels } from './labels.ts';
 import { LINK_RELS, type ItemState, type LabelValue, type LinkRel } from './state.ts';
 import { proposalLenses, type Lens } from './proposal-lens.ts';
+import { refuseNever } from './proposal-never.ts';
 
 export function isProposal(def: KindDef): boolean {
   return rootOf(def) === 'proposal';
@@ -106,7 +107,9 @@ export async function resolveProposal(ctx: AppContext, p: Principal, block: Bloc
 
 /** The items a proposal's text changes, once each change resolves against the plan now; a text that does not resolve is refused. */
 export async function planOfProposal(ctx: AppContext, p: Principal, body: string): Promise<string[]> {
-  return changedIds(await resolveProposal(ctx, p, parseProposal(body)));
+  const resolved = await resolveProposal(ctx, p, parseProposal(body));
+  await refuseNever(ctx, p, resolved);
+  return changedIds(resolved);
 }
 
 /** The ids of the items a proposal changes. */
