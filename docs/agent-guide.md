@@ -3796,6 +3796,32 @@ schedule is only a bridge while a team waits to move.
     Launch Date: { label: launch }
     Reviewer: { label: reviewer }                 # a user field, through people
   ```
+
+  Prose belongs in the body, not a label. A rich text field (Acceptance
+  Criteria, Scope of Work, Root Cause, Test plan) maps to a section of
+  the item's body with `{ section: <heading> }`, by its display name or
+  its id. The body keeps the ticket's description first, then each
+  section under its own `## <heading>`, in the mapping's order, each
+  turned from Jira's rich text to Markdown as the description is, then
+  the line that says where the item came from. A field that holds
+  nothing adds no section. A mirror put again with sections reads every
+  ticket again, so each item already mirrored gains them in its one
+  body:
+
+  ```yaml
+  labels:
+    Acceptance Criteria: { section: Acceptance Criteria }
+    customfield_10300: { section: Root Cause }    # a rich text field, by its id
+    Project Number: { label: project_number }
+  ```
+
+  A value that does not fit never stops a ticket: the item is written
+  without it, and the run's warnings say what was lost. A text longer
+  than a label holds (1,000 characters) is cut to fit and ends in `…
+  (cut)`; map that field as a section to keep it whole. A value the
+  kind refuses (one outside its choices, a word in a number label) is
+  left out and counted, as any value the mapping does not place. A kind
+  takes as many labels as its mapping fills.
 - Each ticket becomes an item in the state the mapping names, made there
   by the import and never moved through the lifecycle to get there. Its
   key is the item's `ref` (`SW:BCN-12` finds it); its body is the
@@ -3874,7 +3900,9 @@ to that link.
   ```
 
   Put again, it owes a full read, so every item already mirrored gets
-  the values. A name the site does not have is listed in the run's
+  the values. Map a field of prose as `{ section: <heading> }` instead,
+  and it fills its own section of the item's body (see the import's
+  mapping above). A name the site does not have is listed in the run's
   warnings (`the mapping names Jira field Project Numbr: the site has
   no such field`) and the rest of the run goes on.
 - **A new mapping.** Put the mirror again with the new mapping (the same

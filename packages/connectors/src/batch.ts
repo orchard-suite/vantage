@@ -76,11 +76,21 @@ export const BatchRelationSchema = z
   })
   .strict();
 
-/** The most characters of one file's change a batch carries; the rest is cut with a marker. */
 /** The most tickets one push carries, whatever their bytes. */
 export const TICKETS_MAX = 5_000;
 
+/** The most characters of one file's change a batch carries; the rest is cut with a marker. */
 export const PATCH_MAX = 4_000;
+
+/** The most warnings one batch carries, and the longest each may be. */
+export const WARNINGS_MAX = 50;
+export const WARNING_MAX = 500;
+
+/** A run's warnings as a batch carries them: each cut to fit, and past the most, one line that counts the rest. A warning never refuses its push. */
+export function batchWarnings(all: readonly string[]): string[] {
+  const fit = [...new Set(all)].map((w) => (w.length > WARNING_MAX ? `${w.slice(0, WARNING_MAX - 1)}…` : w)).filter((w) => w.trim().length);
+  return fit.length <= WARNINGS_MAX ? fit : [...fit.slice(0, WARNINGS_MAX - 1), `and ${fit.length - WARNINGS_MAX + 1} more warnings`];
+}
 
 /** An item's key as a commit names it, in any form, such as SW-12 (VAN-3059). */
 export const WORK_KEY = /^[A-Z][A-Z0-9]{1,11}-\d{1,9}$/;
@@ -188,7 +198,7 @@ export const BatchSchema = z
     tickets: z.array(TicketSchema).max(TICKETS_MAX).optional().describe("A tracker mirror's tickets (VAN-3076): every one on its first read, then those the tracker changed; the hub writes each into the mirror's workspace"),
     complete: z.boolean().optional().describe("A tracker mirror has read every ticket of its project, in this run or the ones before, and owes no file (VAN-3078); said on the run's last push, so a copy finishes once every push before it is written"),
     full: z.boolean().optional().describe("A tracker mirror read every ticket of its project in this run, not only those changed since the last (VAN-3078): it supersedes every push of an earlier run, so a copy whose push failed for good finishes on such a run"),
-    warnings: z.array(z.string().min(1).max(500)).max(50).optional().describe("What the run read short of what it was asked, such as a field its tracker does not have; the hub keeps them in the run's warnings"),
+    warnings: z.array(z.string().min(1).max(WARNING_MAX)).max(WARNINGS_MAX).optional().describe("What the run read short of what it was asked, such as a field its tracker does not have; the hub keeps them in the run's warnings"),
   })
   .strict();
 
@@ -257,8 +267,8 @@ export function mergeBatches(batches: readonly Batch[], observed: string): Batch
     for (const i of b.items ?? []) items.set(batchItemKey(b.source, i), i);
   }
   // A tracker mirror's word on its read holds for the run, whichever slice said it.
-  const warned = [...new Set(batches.flatMap((b) => b.warnings ?? []))];
-  const said = { ...(batches.some((b) => b.complete) ? { complete: true } : {}), ...(batches.some((b) => b.full) ? { full: true } : {}), ...(warned.length ? { warnings: warned.slice(0, 50) } : {}) };
+  const warned = batchWarnings(batches.flatMap((b) => b.warnings ?? []));
+  const said = { ...(batches.some((b) => b.complete) ? { complete: true } : {}), ...(batches.some((b) => b.full) ? { full: true } : {}), ...(warned.length ? { warnings: warned } : {}) };
   return { source: first.source, observed, entities: [...entities.values()], relations: [...relations.values()], ...said, ...(items.size ? { items: [...items.values()] } : {}), ...(changes.size ? { changes: [...changes.values()] } : {}), ...(deployments.size ? { deployments: [...deployments.values()] } : {}), ...(tickets.size ? { tickets: [...tickets.values()] } : {}) };
 }
 

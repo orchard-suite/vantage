@@ -20,7 +20,7 @@
  * The connector reports no entities.
  */
 import { z } from 'zod';
-import type { Batch } from '../../batch.ts';
+import { batchWarnings, type Batch } from '../../batch.ts';
 import { HttpError, type Connector, type ConnectorContext } from '../../connector.ts';
 import { mediaType } from '../../media-type.ts';
 import { jiraExtraFields, jiraReader, JiraSourceSchema, readJiraTickets, readJiraTicketsByKey } from '../../trackers/jira.ts';
@@ -115,7 +115,7 @@ export const jiraMirrorConnector: Connector<JiraMirrorConfig> = {
     const owes = Object.values(owed).reduce((n, ids) => n + ids.length, 0);
     ctx.log.info('jira mirror read', { project: ctx.config.project, tickets: tickets.length, full: since === undefined, retried: again.tickets.length, owed: owes });
     // Every ticket is read by now, in this run or the ones before; once no file is owed either, a copy finishes when the hub has written them all (VAN-3078).
-    const batch: Batch = { source: 'jira-mirror', observed: began.toISOString(), partial: true, entities: [], relations: [], tickets, ...(owes === 0 ? { complete: true } : {}), ...(since === undefined ? { full: true } : {}), ...(extra.missing.length ? { warnings: extra.missing.map((m) => `the mapping names Jira field ${m}`) } : {}) };
+    const batch: Batch = { source: 'jira-mirror', observed: began.toISOString(), partial: true, entities: [], relations: [], tickets, ...(owes === 0 ? { complete: true } : {}), ...(since === undefined ? { full: true } : {}), ...(extra.missing.length ? { warnings: batchWarnings(extra.missing.map((m) => `the mapping names Jira field ${m}`)) } : {}) };
     yield batch;
   },
 };

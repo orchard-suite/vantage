@@ -1,7 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 import type { Ticket } from '@vantage/connectors';
 import { starterMapping } from '@vantage/mcp';
-import { mappedPerson, minutesOf, parseMapping, placeTicket, type Unmapped } from './import-map.ts';
+import { keepLabels, mappedPerson, minutesOf, parseMapping, placeTicket, type Unmapped } from './import-map.ts';
+import { bodyOf } from './import-tickets.ts';
+import { CUT_MARK } from './labels.ts';
+import type { KindDef } from './kinds.ts';
+import { LABEL_TEXT_MAX } from './state.ts';
 
 const MAPPING = `
 connector: youtrack
@@ -39,7 +43,7 @@ describe('an import mapping', () => {
       Domain: { type: 'choice', values: ['Payments'] },
       'Story points': { type: 'number', value: 3 },
     }, { resolved: '2026-02-01T00:00:00.000Z' }), 'SW', u);
-    expect(placed).toEqual({ kind: 'SW', from: 'Done', state: 'done', owner: { login: 'bob' }, holders: [], labels: { priority: 'medium', size: 'medium', spent: 24, due: '2026-02-01', opened: '2026-01-02', closed: '2026-02-01' }, scope: { id: 'payments', from: 'Domain Payments' } });
+    expect(placed).toEqual({ kind: 'SW', from: 'Done', state: 'done', owner: { login: 'bob' }, holders: [], labels: { priority: 'medium', size: 'medium', spent: 24, due: '2026-02-01', opened: '2026-01-02', closed: '2026-02-01' }, scope: { id: 'payments', from: 'Domain Payments' }, sections: [] });
     expect(u).toEqual({});
   });
 
@@ -109,5 +113,35 @@ labels:
     expect(text).toContain('  "Priority": ~');
     expect(text).toContain('defaults: {}');
     expect(() => parseMapping(text.replaceAll(': ""', ': open').replace(/connector: .*\n/, ''))).not.toThrow();
+  });
+
+  test('fills a body section per prose field, in the mapping\'s order, after the description; an empty field adds none', () => {
+    const m = parseMapping(`
+state: State
+states: { SW: { New: open } }
+labels:
+  customfield_10200: { section: Scope of Work }
+  Acceptance Criteria: { section: Acceptance Criteria }
+  Root Cause: { section: Root Cause }
+`);
+    const u: Unmapped = {};
+    const t = ticket({ State: { type: 'choice', values: ['New'] }, 'Acceptance Criteria': { type: 'text', value: '- [ ] it saves\n- [ ] it says so' }, customfield_10200: { type: 'text', value: 'The **card** form.' }, 'Root Cause': { type: 'text', value: '  ' } }, { body: 'What to do.' });
+    const placed = placeTicket(m, t, 'SW', u);
+    expect(placed.sections).toEqual([{ heading: 'Scope of Work', text: 'The **card** form.' }, { heading: 'Acceptance Criteria', text: '- [ ] it saves\n- [ ] it says so' }]);
+    expect(placed.labels).toEqual({});
+    expect(u).toEqual({});
+    expect(bodyOf(t, 'Jira', placed.sections)).toBe('What to do.\n\n## Scope of Work\n\nThe **card** form.\n\n## Acceptance Criteria\n\n- [ ] it saves\n- [ ] it says so\n\n---\nCame from [BCN-2](https://tracker.example.com/issue/BCN-2) in Jira, opened 2026-01-02.\n');
+    expect(() => parseMapping('state: State\nstates: {}\nlabels:\n  Root Cause: { section: "" }\n')).toThrow(/section/);
+  });
+
+  test('keeps every label that fits, cuts a long text with a mark, and leaves out a refused value, never the ticket', () => {
+    const def = { prefix: 'SW', labels: [{ name: 'notes', type: 'text' }, { name: 'tier', type: 'choice', choices: ['gold'] }, { name: 'points', type: 'number' }] } as unknown as KindDef;
+    const u: Unmapped = {};
+    const kept = keepLabels(def, { notes: 'x'.repeat(LABEL_TEXT_MAX + 500), tier: 'platinum', points: 3, gone: 'a' }, 'BCN-2', u);
+    expect(kept['points']).toBe(3);
+    expect(String(kept['notes']).length).toBeLessThanOrEqual(LABEL_TEXT_MAX);
+    expect(String(kept['notes']).endsWith(CUT_MARK)).toBe(true);
+    expect(kept).not.toHaveProperty('tier');
+    expect(u).toEqual({ [`SW label notes (cut to ${LABEL_TEXT_MAX} characters; map the field as a section to keep it whole)`]: { 'BCN-2': 1 }, 'SW label tier': { platinum: 1 }, 'SW label gone': { a: 1 } });
   });
 });

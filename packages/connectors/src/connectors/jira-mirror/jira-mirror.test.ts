@@ -4,7 +4,7 @@ import { drain, fixtureFetch, testContext, TEST_NOW } from '../../testing.ts';
 import { keptStore } from '../../kept.ts';
 import { memoryLogger, type FetchLike } from '../../connector.ts';
 import { hubFiles } from '../../runner.ts';
-import { splitBatch, type Batch } from '../../batch.ts';
+import { BatchSchema, splitBatch, WARNINGS_MAX, type Batch } from '../../batch.ts';
 import type { Ticket } from '../../trackers/ticket.ts';
 import { jiraMirrorConnector, JiraMirrorConfigSchema, OVERLAP_MINUTES } from './jira-mirror.ts';
 
@@ -166,6 +166,22 @@ describe('jira mirror connector (VAN-3076)', () => {
     expect(JSON.parse(f.calls.find((c) => c.url.endsWith('/bulkfetch'))!.body!).fields).toContain('customfield_10042');
     expect(batch!.tickets![0]!.fields['Project Number']).toEqual({ type: 'text', value: '4417' });
     expect(batch!.warnings).toEqual(['the mapping names Jira field Client Programme: the site has no such field']);
+  });
+
+  test('a mapping that names hundreds of fields, many the site lacks, still reads and sends a batch the hub takes', async () => {
+    const names = [...Array.from({ length: 190 }, (_, i) => `customfield_${20000 + i}`), ...Array.from({ length: 60 }, (_, i) => `Retired field ${i} ${'x'.repeat(500)}`)];
+    const named = JiraMirrorConfigSchema.parse(jiraMirrorConnector.readFields!(config, names));
+    const fields = names.slice(0, 190).map((id) => ({ id, name: id, custom: true, schema: { type: 'string' } }));
+    const f = fixtureFetch(dir, [
+      { match: /\/rest\/api\/3\/field$/, json: fields },
+      { match: /\/search\/jql$/, json: { issues: [], isLast: true } },
+    ]);
+    const ctx = { ...testContext(named, f.fetch, { 'https://vault.example.com/secrets/jira': 't' }), kept: keptStore({ 'jira-mirror:since': new Date(Date.parse(TEST_NOW) - 60_000).toISOString(), 'jira-mirror:files': {}, 'jira-mirror:owed': {} }), files: { put: async () => 'b'.repeat(64) } };
+    const [batch] = await drain(jiraMirrorConnector.discover(ctx));
+    expect(JSON.parse(f.calls.find((c) => c.url.endsWith('/search/jql'))!.body!).fields).toContain('customfield_20189');
+    expect(BatchSchema.safeParse(batch).success).toBe(true);
+    expect(batch!.warnings!.length).toBe(WARNINGS_MAX);
+    expect(batch!.warnings!.at(-1)).toBe('and 11 more warnings');
   });
 
   test('a run whose mapping names only the usual fields reads no field list and warns of nothing', async () => {

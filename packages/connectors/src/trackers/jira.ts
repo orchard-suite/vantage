@@ -12,6 +12,9 @@ import { jiraHeaders, jiraSite, searchJql, type JiraIssue } from '../connectors/
 import { isoOf, linkTypeOf, withInverses, type Ticket, type TicketLink, type TicketPerson, type TicketValue, type TrackerReader } from './ticket.ts';
 import { extraValue, NO_EXTRA, resolveFields, siteFields, type ExtraFields } from './jira-fields.ts';
 
+/** The most fields a source names beyond the usual ones: room for a mapping that places every custom field a busy site has. */
+export const FIELDS_MAX = 500;
+
 export const JiraSourceSchema = z
   .object({
     url: z.string().url().describe('Site base URL, for example https://example.atlassian.net'),
@@ -20,7 +23,7 @@ export const JiraSourceSchema = z
     token: z.string().min(1).describe('Secret reference for the API token; on a laptop, the path of the file that holds it'),
     pageSize: z.number().int().min(1).max(100).default(50),
     fields: z
-      .union([z.array(z.string().min(1)).max(200), z.literal('custom')])
+      .union([z.array(z.string().min(1)).max(FIELDS_MAX), z.literal('custom')])
       .optional()
       .describe('Fields to read beyond the usual ones, each by its display name or as customfield_NNNNN; custom reads every custom field, for a starter mapping'),
   })

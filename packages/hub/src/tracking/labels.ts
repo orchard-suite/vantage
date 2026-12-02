@@ -43,6 +43,35 @@ export function checkLabels(def: KindDef, labels: Readonly<Record<string, unknow
   return out;
 }
 
+/** What ends a text label cut to fit. */
+export const CUT_MARK = ' … (cut)';
+
+/** Label values as a writer that must not fail keeps them: each checked alone, a text over the limit cut to fit with a mark, one the kind refuses left out. */
+export interface FitLabels {
+  readonly labels: Record<string, LabelValue>;
+  readonly cut: readonly string[];
+  readonly refused: readonly { readonly name: string; readonly value: LabelValue; readonly why: string }[];
+}
+
+export function fitLabels(def: KindDef, labels: Readonly<Record<string, LabelValue>>): FitLabels {
+  const out: Record<string, LabelValue> = {};
+  const cut: string[] = [];
+  const refused: { name: string; value: LabelValue; why: string }[] = [];
+  for (const [name, value] of Object.entries(labels)) {
+    const long = typeof value === 'string' && value.length > LABEL_TEXT_MAX && def.labels.find((l) => l.name === name)?.type === 'text';
+    const kept = long ? `${value.slice(0, LABEL_TEXT_MAX - CUT_MARK.length).trimEnd()}${CUT_MARK}` : value;
+    try {
+      const v = checkLabels(def, { [name]: kept })[name];
+      if (v === null || v === undefined) continue;
+      out[name] = v;
+      if (long) cut.push(name);
+    } catch (err) {
+      refused.push({ name, value, why: (err as Error).message });
+    }
+  }
+  return { labels: out, cut, refused };
+}
+
 /** Refuses a change to a goal's labels that only a measure makes, or a `reads` that names no counted fact. */
 export function goalLabels(def: Pick<KindDef, 'base' | 'root'>, key: string, changed: Readonly<Record<string, LabelValue | null>>): void {
   if (!isGoal(def)) return;

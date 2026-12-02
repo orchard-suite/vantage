@@ -24,13 +24,12 @@ import { randomId } from '../crypto.ts';
 import { classOf, kindByPrefix, stateOf, type KindRow } from './kinds.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { commit, saveBody } from './write.ts';
-import { checkLabels } from './labels.ts';
 import { checkScope, defaultsFor, ownerOf } from './owner.ts';
 import { connectorBySlug, keptTicket } from './tickets.ts';
 import { isWorked } from './worked.ts';
 import { stateById } from './store.ts';
 import { NOTE_MAX, TITLE_MAX, type EventData, type ItemState, type LabelValue, type LinkRel, type Owner } from './state.ts';
-import { addUnmapped, mappedPerson, personKey, placeTicket, type Mapping, type Unmapped } from './import-map.ts';
+import { addUnmapped, keepLabels, mappedPerson, personKey, placeTicket, type Mapping, type Section, type Unmapped } from './import-map.ts';
 import { BLOCKING } from '@vantage/mcp';
 
 export interface TicketImport {
@@ -147,11 +146,16 @@ const count = (r: Record<string, number>, k: string, n = 1): void => {
   r[k] = (r[k] ?? 0) + n;
 };
 
-/** The body an imported item keeps: the ticket's text, then where it came from. */
-export function bodyOf(t: Ticket, from: string): string {
+/** The longest body an imported item keeps; the text before where it came from is cut to fit. */
+const BODY_MAX = 200_000;
+
+/** The body an imported item keeps: the ticket's text, then each section the mapping fills under its heading, then where it came from. */
+export function bodyOf(t: Ticket, from: string, sections: readonly Section[] = []): string {
   const dates = `opened ${t.created.slice(0, 10)}${t.resolved ? `, closed ${t.resolved.slice(0, 10)}` : ''}`;
   const aka = t.formerKeys?.length ? ` It was ${t.formerKeys.join(', ')} before it moved.` : '';
-  return `${t.body.trim() ? `${t.body.trim()}\n\n` : ''}---\nCame from [${t.key}](${t.url}) in ${from}, ${dates}.${aka}\n`.slice(0, 200_000);
+  const foot = `---\nCame from [${t.key}](${t.url}) in ${from}, ${dates}.${aka}\n`;
+  const text = [t.body.trim(), ...sections.map((s) => `## ${s.heading}\n\n${s.text}`)].filter((x) => x.length).join('\n\n');
+  return `${text ? `${text.slice(0, BODY_MAX - foot.length - 2)}\n\n` : ''}${foot}`.slice(0, BODY_MAX);
 }
 
 /** The items tickets already came from, by every key a ticket has had. */
@@ -218,14 +222,7 @@ export async function importTickets(ctx: AppContext, p: Principal, input: Ticket
       addUnmapped(u, `state ${placed.kind}`, `${placed.from} → ${state} (a ${placed.kind} item is done only by its proof; map it to reported)`);
       state = undefined;
     }
-    const labels: Record<string, LabelValue> = {};
-    for (const [name, value] of Object.entries(placed.labels)) {
-      try {
-        Object.assign(labels, checkLabels(def, { [name]: value }));
-      } catch {
-        addUnmapped(u, `${placed.kind} label ${name}`, String(value));
-      }
-    }
+    const labels = keepLabels(def, placed.labels, t.key, u);
     let scope: string | null = null;
     if (placed.scope) {
       scope = (await scopeFor(ctx, p, hub, placed.scope.id)) ?? null;
@@ -267,7 +264,7 @@ export async function importTickets(ctx: AppContext, p: Principal, input: Ticket
           const n = await tx.query<{ number: number }>('update item_kinds set next_number = next_number + 1 where id = $1 returning next_number - 1 as number', [kind.id]);
           const number = Number(n[0]!.number);
           const itemKey = `${kind.prefix}-${number}`;
-          const bodyId = def.owner ? null : await saveBody(tx, id, bodyOf(t, input.from));
+          const bodyId = def.owner ? null : await saveBody(tx, id, bodyOf(t, input.from, placed.sections));
           const title = (t.title.trim() || t.key).slice(0, TITLE_MAX);
           const events: { id: string; data: EventData }[] = [
             { id, data: { type: 'created', key: itemKey, number, kindId: kind.id, workspaceId: kind.workspace_id, ref: t.key, title, state: stateId, class: classOf(def, stateId)!, askerId: asker?.kind === 'user' ? asker.id : p.userId, labels, revision: null, bodyId, owner: owner ? { kind: owner.kind, id: owner.id } : at.steward, scope: at.scope, imported: { ticket: t.key, url: t.url, opened: t.created, ...(t.resolved ? { closed: t.resolved } : {}) } } },

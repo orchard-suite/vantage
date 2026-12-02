@@ -50,7 +50,7 @@ export function shapesOf(tickets: readonly Ticket[]): Record<string, TicketValue
 export function mappedLabels(m: Mapping, seen: FieldShapes = {}): KindLabel[] {
   const out = new Map<string, KindLabel>();
   for (const [field, map] of Object.entries(m.labels)) {
-    if (!map || 'scope' in map) continue;
+    if (!map || 'scope' in map || 'section' in map) continue;
     const l = labelOf(map, SHAPES[field] ?? seen[field]);
     if (l && !out.has(l.name)) out.set(l.name, l);
   }
@@ -119,6 +119,6 @@ export async function declareMirrorLabels(ctx: AppContext, p: Principal, workspa
  */
 export async function declareSeenLabels(ctx: AppContext, p: Principal, workspaceId: string, home: KindRow, m: Mapping, tickets: readonly Ticket[]): Promise<string[]> {
   const seen = shapesOf(tickets);
-  const late = Object.entries(m.labels).some(([field, map]) => map && !('scope' in map) && !(field in SHAPES) && field in seen);
+  const late = Object.entries(m.labels).some(([field, map]) => map && !('scope' in map) && !('section' in map) && !(field in SHAPES) && field in seen);
   return late ? declareMirrorLabels(ctx, p, workspaceId, home, m, seen) : [];
 }

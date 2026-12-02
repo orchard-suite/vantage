@@ -1534,7 +1534,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   or `customfield_NNNNN`: each run resolves the names to ids once from the site's
   field list and asks its searches and bulk reads for exactly those, a name the
   site lacks is a warning on the run, and a custom field's label is declared by
-  the first value a run brings, since only Jira knows its type. While it mirrors,
+  the first value a run brings, since only Jira knows its type. A field mapped
+  as `{ section: <heading> }` fills a section of the item's body under its own
+  heading, after the description, in mapping order; one that holds nothing adds
+  none. A label value that does not fit never fails a ticket or a push: a text
+  over the label limit is cut with a mark, a value the kind refuses is left out,
+  and the run's warnings say so; a batch's warnings are cut to fit what a push
+  carries. While it mirrors,
   each item carries `source` (the system and key), `read only in Vantage:
   true`, and `edit at` (the tracker's link) on its card, its page, its
   text form, and every MCP read; its indexed text starts with "Mirrored

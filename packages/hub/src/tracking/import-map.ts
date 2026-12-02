@@ -7,14 +7,18 @@
  * mapped to ~ leaves its tickets out: closed work stays in the old
  * tracker, its archive. `defaults` places what a ticket leaves unplaced:
  * an owner when its owner field names no one the hub knows, a scope when
- * its scope field is empty. Planning a ticket here is pure: the hub checks the answer against its kinds,
+ * its scope field is empty. A field of prose (a rich text field such as
+ * acceptance criteria) maps to a section of the item's body under its own
+ * heading, after the ticket's description, in the mapping's order. Planning a ticket here is pure: the hub checks the answer against its kinds,
  * people, and scopes in `import-tickets.ts`.
  */
 import { parse } from 'yaml';
 import { z } from 'zod';
 import type { Ticket, TicketPerson, TicketValue } from '@vantage/connectors';
 import { badRequest } from '../http.ts';
-import { LIST_SEPARATOR, type LabelValue } from './state.ts';
+import type { KindDef } from './kinds.ts';
+import { fitLabels } from './labels.ts';
+import { LABEL_TEXT_MAX, LIST_SEPARATOR, type LabelValue } from './state.ts';
 
 const LabelMap = z
   .object({
@@ -25,6 +29,7 @@ const LabelMap = z
   })
   .strict();
 const ScopeMap = z.object({ scope: z.record(z.string(), z.string()).describe('Its values to scopes in the scope tree') }).strict();
+const SectionMap = z.object({ section: z.string().trim().min(1).max(200).regex(/^[^\r\n]+$/, 'one line').describe('The heading of the body section it fills, for prose too long or too rich for a label') }).strict();
 
 export const MappingSchema = z
   .object({
@@ -36,7 +41,7 @@ export const MappingSchema = z
     owner: z.string().min(1).optional().describe('The people field whose first person owns the item'),
     holder: z.string().min(1).optional().describe('A people field whose people hold the item'),
     people: z.record(z.string(), z.string().nullable()).default({}).describe('A login or an email to a person\'s email in the hub or team:<slug>; ~ leaves them out'),
-    labels: z.record(z.string(), z.union([LabelMap, ScopeMap, z.null()])).default({}).describe('Every other field: to a label, to a scope, or ~ to leave it out'),
+    labels: z.record(z.string(), z.union([LabelMap, ScopeMap, SectionMap, z.null()])).default({}).describe('Every other field: to a label, to a scope, to a section of the body under its own heading, or ~ to leave it out'),
     dates: z.object({ created: z.string().optional(), closed: z.string().optional() }).strict().default({}).describe('Date labels that keep when the ticket was opened and closed'),
     defaults: z
       .object({
@@ -93,6 +98,41 @@ export interface Placed {
   readonly labels: Readonly<Record<string, LabelValue>>;
   /** The scope a field maps to, and the field and value it came from. */
   readonly scope: { readonly id: string; readonly from: string } | undefined;
+  /** The body sections the mapping fills, in its order; a field that holds nothing fills none. */
+  readonly sections: readonly Section[];
+}
+
+/** One section of an item's body: a heading and the field's text under it, Markdown as the tracker's rich text gives it. */
+export interface Section {
+  readonly heading: string;
+  readonly text: string;
+}
+
+/** The text a field gives a body section: prose as it is, a list joined, a person by name. */
+function sectionText(v: TicketValue): string {
+  switch (v.type) {
+    case 'text':
+      return v.value.trim();
+    case 'choice':
+      return v.values.join(LIST_SEPARATOR).trim();
+    case 'people':
+      return v.people.map((p) => p.name ?? personKey(p)).join(LIST_SEPARATOR);
+    case 'number':
+      return String(v.value);
+    case 'date':
+      return v.date;
+    case 'period':
+      return `${v.minutes} minutes`;
+  }
+}
+
+/** The body sections a ticket fills, in the mapping's order. */
+function sectionsOf(m: Mapping, t: Ticket): Section[] {
+  return Object.entries(m.labels).flatMap(([field, map]) => {
+    const v = map && 'section' in map ? t.fields[field] : undefined;
+    const text = v ? sectionText(v) : '';
+    return text ? [{ heading: (map as { section: string }).section, text }] : [];
+  });
 }
 
 /**
@@ -155,7 +195,7 @@ export function placeTicket(m: Mapping, t: Ticket, kind: string, u: Unmapped, re
   const mapped = from !== undefined ? m.states[k]?.[from] : undefined;
   // A starter leaves "" where a state is still to choose: it places nothing yet.
   const state = mapped === '' ? undefined : mapped;
-  if (state === null) return { kind: k, from, state, owner: undefined, holders: [], labels: {}, scope: undefined };
+  if (state === null) return { kind: k, from, state, owner: undefined, holders: [], labels: {}, scope: undefined, sections: [] };
   if (from === undefined) addUnmapped(u, `state ${k}`, '(no value)');
   else if (state === undefined) {
     addUnmapped(u, `state ${k}`, from);
@@ -175,7 +215,7 @@ export function placeTicket(m: Mapping, t: Ticket, kind: string, u: Unmapped, re
       continue;
     }
     const map = m.labels[field];
-    if (map === null || map === undefined) continue;
+    if (map === null || map === undefined || 'section' in map) continue;
     if ('scope' in map) {
       const value = first(v);
       const id = value !== undefined ? map.scope[value] : undefined;
@@ -190,7 +230,7 @@ export function placeTicket(m: Mapping, t: Ticket, kind: string, u: Unmapped, re
   }
   if (m.dates.created) labels[m.dates.created] = t.created.slice(0, 10);
   if (m.dates.closed && t.resolved) labels[m.dates.closed] = t.resolved.slice(0, 10);
-  return { kind: k, from, state, owner: people(m.owner)[0], holders: people(m.holder), labels, scope };
+  return { kind: k, from, state, owner: people(m.owner)[0], holders: people(m.holder), labels, scope, sections: sectionsOf(m, t) };
 }
 
 /** The name a person goes by in the mapping's people: their login, else their email. */
@@ -203,3 +243,22 @@ export function mappedPerson(m: Mapping, p: TicketPerson): string | null | undef
   return p.email;
 }
 
+
+/** A refused value as the unmapped count names it: short enough to read in a warning. */
+const shown = (v: LabelValue): string => {
+  const text = String(v);
+  return text.length > 80 ? `${text.slice(0, 80)}…` : text;
+};
+
+/**
+ * The labels a placed ticket keeps on its kind, for a writer that must never
+ * fail for one value (an import, a mirror): a text over the limit is cut to
+ * fit, counted by ticket, and a value the kind refuses is left out, counted
+ * by value. The item is written either way.
+ */
+export function keepLabels(def: KindDef, labels: Readonly<Record<string, LabelValue>>, ticket: string, u: Unmapped): Record<string, LabelValue> {
+  const fit = fitLabels(def, labels);
+  for (const name of fit.cut) addUnmapped(u, `${def.prefix} label ${name} (cut to ${LABEL_TEXT_MAX} characters; map the field as a section to keep it whole)`, ticket);
+  for (const r of fit.refused) addUnmapped(u, `${def.prefix} label ${r.name}`, shown(r.value));
+  return fit.labels;
+}

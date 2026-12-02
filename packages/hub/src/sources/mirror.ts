@@ -21,12 +21,11 @@ import { HttpError } from '../http.ts';
 import { classOf, kindById, kindByPrefix, startState, stateOf, type KindRow } from '../tracking/kinds.ts';
 import { membersOf, namedBy } from '../tracking/gate.ts';
 import { commit, saveBody } from '../tracking/write.ts';
-import { checkLabels } from '../tracking/labels.ts';
 import { defaultsFor, ownerOf } from '../tracking/owner.ts';
 import { isWorked } from '../tracking/worked.ts';
 import { stateById } from '../tracking/store.ts';
 import { bodyOf } from '../tracking/import-tickets.ts';
-import { addUnmapped, mappedPerson, parseMapping, personKey, placeTicket, type Mapping, type Unmapped } from '../tracking/import-map.ts';
+import { addUnmapped, keepLabels, mappedPerson, parseMapping, personKey, placeTicket, type Mapping, type Unmapped } from '../tracking/import-map.ts';
 import { NOTE_MAX, TITLE_MAX, type EventData, type ItemState, type LabelValue, type LinkRel, type Owner } from '../tracking/state.ts';
 import { connectorFileKey } from '../api/push.ts';
 import type { SourceRow } from './repo.ts';
@@ -141,14 +140,8 @@ async function wanted(r: Run, t: Ticket): Promise<Wanted | undefined> {
     addUnmapped(r.u, `state ${kind.prefix}`, `${placed.from} → ${state} (a ${kind.prefix} item is done only by its proof)`);
     state = undefined;
   }
-  const labels: Record<string, LabelValue> = {};
-  for (const [name, value] of Object.entries(placed.labels)) {
-    try {
-      for (const [k, v] of Object.entries(checkLabels(def, { [name]: value }))) if (v !== null) labels[k] = v;
-    } catch {
-      addUnmapped(r.u, `${kind.prefix} label ${name}`, String(value));
-    }
-  }
+  // A value that does not fit its label is cut or left out, never the ticket: the item lands, and the run says what it lost.
+  const labels = keepLabels(def, placed.labels, t.key, r.u);
   const owner = (await personFor(r, placed.owner)) ?? (r.mapping.defaults.owner !== undefined ? await personFor(r, { email: r.mapping.defaults.owner }) : undefined) ?? null;
   const holders: string[] = [];
   for (const h of placed.holders) {
@@ -161,7 +154,7 @@ async function wanted(r: Run, t: Ticket): Promise<Wanted | undefined> {
     const text = c.text.length > NOTE_MAX ? `${c.text.slice(0, NOTE_MAX - 80)}\n\n(cut here; the whole comment is on ${t.url})` : c.text;
     comments.push({ ref: c.id, by: by?.kind === 'user' ? by.id : null, name: c.author?.name ?? (c.author ? personKey(c.author) : 'someone'), at: c.at, text });
   }
-  return { kind, title: (t.title.trim() || t.key).slice(0, TITLE_MAX), state, labels, owner, holders, body: bodyOf(t, mirrorFrom(r.m)), comments };
+  return { kind, title: (t.title.trim() || t.key).slice(0, TITLE_MAX), state, labels, owner, holders, body: bodyOf(t, mirrorFrom(r.m), placed.sections), comments };
 }
 
 const sameLabels = (a: Readonly<Record<string, LabelValue>>, b: Readonly<Record<string, LabelValue>>): boolean => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
