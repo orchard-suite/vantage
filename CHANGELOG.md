@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.92.1](https://github.com/orchard-suite/vantage/compare/v4.92.0...v4.92.1) (2026-12-02)
+
+### Bug Fixes
+
+* **vantage:** push every conflict state to orrery ([594430d](https://github.com/orchard-suite/vantage/commit/594430d5e502b97005efcc7c06b2481b09c4f749))
+
 ## [4.92.0](https://github.com/orchard-suite/vantage/compare/v4.91.1...v4.92.0) (2026-12-02)
 
 ### Features
