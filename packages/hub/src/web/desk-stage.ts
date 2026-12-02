@@ -61,7 +61,7 @@ function actButton(a: Act): string {
 
 /** The act bar: the acts, Open, and the keys that step. */
 function bar(s: Stage, open: string): string {
-  return `<div class="st-bar">${s.acts.map(actButton).join('')}<a class="btn" href="${escapeHtml(s.row.href)}" data-open>${ico('out', 14)}<span class="lbl">${escapeHtml(open)}</span><kbd>Enter</kbd></a><span class="st-keys">J / K next</span></div><p class="st-err" role="alert" hidden></p>`;
+  return `<div class="sg-bar">${s.acts.map(actButton).join('')}<a class="btn" href="${escapeHtml(s.row.href)}" data-open>${ico('out', 14)}<span class="lbl">${escapeHtml(open)}</span><kbd>Enter</kbd></a><span class="sg-keys">J / K next</span></div><p class="sg-err" role="alert" hidden></p>`;
 }
 
 /** The note box; when the first act cannot go without words, it asks for the reason by that act's name. */
@@ -70,60 +70,60 @@ function noteBox(s: Stage, placeholder: string): string {
   const first = s.acts[0];
   const why = (s.form === 'move' || s.form === 'check') && first?.needsNote ? first.label : undefined;
   const label = s.form === 'question' || s.form === 'mention' ? 'Your answer' : why ? 'Why (needed)' : 'A note';
-  return `<label class="st-note"><span class="st-nl">${label}</span><textarea class="field" data-desk-note rows="3" maxlength="4000" placeholder="${escapeHtml(why ? `Why you ${why.toLowerCase()} it; ${why} needs a reason` : placeholder)}"></textarea></label>`;
+  return `<label class="sg-note"><span class="sg-nl">${label}</span><textarea class="field" data-desk-note rows="3" maxlength="4000" placeholder="${escapeHtml(why ? `Why you ${why.toLowerCase()} it; ${why} needs a reason` : placeholder)}"></textarea></label>`;
 }
 
 function itemCard(i: ItemFacts): string {
   const who = [i.owner ? `owner ${escapeHtml(named(i.owner))}` : 'no owner', ...(i.holders.length ? [`held by ${escapeHtml(i.holders.map(named).join(', '))}`] : [])];
-  return `<section class="st-card"><header>${keyChip(i.key, i.href, { title: i.title, mark: { ring: 'in-progress' } })}<span class="st-pill">${escapeHtml(i.state)}</span></header><p class="st-t">${escapeHtml(i.title)}</p><p class="st-meta">${who.map((x) => `<span>${x}</span>`).join('')}</p>${i.excerpt ? `<p class="st-ex">${escapeHtml(i.excerpt)}</p>` : ''}</section>`;
+  return `<section class="sg-card"><header>${keyChip(i.key, i.href, { title: i.title, mark: { ring: 'in-progress' } })}<span class="sg-pill">${escapeHtml(i.state)}</span></header><p class="sg-t">${escapeHtml(i.title)}</p><p class="sg-meta">${who.map((x) => `<span>${x}</span>`).join('')}</p>${i.excerpt ? `<p class="sg-ex">${escapeHtml(i.excerpt)}</p>` : ''}</section>`;
 }
 
 function changeCard(c: ChangeCard, tick: boolean): string {
-  const what = c.kind === 'new' ? `<span class="st-new">new</span>` : c.key ? `<span class="key">${escapeHtml(c.key)}</span>` : '';
-  const diff = c.from !== undefined && c.to !== undefined ? `<span class="st-diff"><span>${escapeHtml(c.field ?? '')}</span><del>${escapeHtml(c.from)}</del>${ico('right', 12)}<ins>${escapeHtml(c.to)}</ins></span>` : c.to || c.field ? `<span class="st-diff"><span>${escapeHtml(c.field ?? '')}</span>${c.to ? `<ins>${escapeHtml(c.to)}</ins>` : ''}</span>` : '';
+  const what = c.kind === 'new' ? `<span class="sg-new">new</span>` : c.key ? `<span class="key">${escapeHtml(c.key)}</span>` : '';
+  const diff = c.from !== undefined && c.to !== undefined ? `<span class="sg-diff"><span>${escapeHtml(c.field ?? '')}</span><del>${escapeHtml(c.from)}</del>${ico('right', 12)}<ins>${escapeHtml(c.to)}</ins></span>` : c.to || c.field ? `<span class="sg-diff"><span>${escapeHtml(c.field ?? '')}</span>${c.to ? `<ins>${escapeHtml(c.to)}</ins>` : ''}</span>` : '';
   const box = tick ? `<input type="checkbox" data-tick value="${escapeHtml(c.id)}" checked aria-label="Keep change ${escapeHtml(c.id)}">` : '';
-  return `<label class="st-change ch-${c.kind}">${box}<span class="st-ch"><span class="st-cl">${what}<span class="st-id">${escapeHtml(c.id)}</span></span><span class="st-ct">${escapeHtml(c.title)}</span>${diff}</span></label>`;
+  return `<label class="sg-change ch-${c.kind}">${box}<span class="sg-ch"><span class="sg-cl">${what}<span class="sg-id">${escapeHtml(c.id)}</span></span><span class="sg-ct">${escapeHtml(c.title)}</span>${diff}</span></label>`;
 }
 
 function body(s: Stage): string {
   switch (s.form) {
     case 'record': {
-      const pos = s.position ? `<section class="st-std"><h3>${ico('standard', 14)}If you accept, the standard gains a line</h3><p class="st-line"><span class="st-pill">${escapeHtml(s.position.binding)}</span>${escapeHtml(s.position.line)}</p><p class="st-meta"><span>binds ${escapeHtml(s.position.binds.join(', '))}</span></p></section>` : '<section class="st-std"><h3>If you accept</h3><p class="st-meta"><span>It sets no line in the standard; it is recorded as accepted.</span></p></section>';
-      const changes = s.changes.length ? `<ul class="st-list">${s.changes.map((c) => `<li>${escapeHtml(c)}</li>`).join('')}</ul>` : '';
-      return `${s.rest ? `<div class="st-prose">${bodyHtml(`desk-${s.row.key}`, s.rest, s.links)}</div>` : ''}${pos}${changes}`;
+      const pos = s.position ? `<section class="sg-std"><h3>${ico('standard', 14)}If you accept, the standard gains a line</h3><p class="sg-line"><span class="sg-pill">${escapeHtml(s.position.binding)}</span>${escapeHtml(s.position.line)}</p><p class="sg-meta"><span>binds ${escapeHtml(s.position.binds.join(', '))}</span></p></section>` : '<section class="sg-std"><h3>If you accept</h3><p class="sg-meta"><span>It sets no line in the standard; it is recorded as accepted.</span></p></section>';
+      const changes = s.changes.length ? `<ul class="sg-list">${s.changes.map((c) => `<li>${escapeHtml(c)}</li>`).join('')}</ul>` : '';
+      return `${s.rest ? `<div class="sg-prose">${bodyHtml(`desk-${s.row.key}`, s.rest, s.links)}</div>` : ''}${pos}${changes}`;
     }
     case 'conflict': {
       const v = s.view;
       const sides = v.records.map((r) => {
         const quotes = (v.c.passages ?? []).filter((p) => p.record === r.row.id).map((p) => `<blockquote>${escapeHtml(p.quote)}</blockquote>`).join('');
-        return `<section class="st-side"><header>${keyChip(refOf(r.row), recordUrl(r.workspace, refOf(r.row)))}<span>${escapeHtml(r.row.decided_on ? `Accepted ${r.row.decided_on}` : r.row.status)}</span></header><p class="st-t">${escapeHtml(r.row.title)}</p>${quotes || `<p class="st-ex">${escapeHtml(r.row.decision.slice(0, 300))}</p>`}</section>`;
+        return `<section class="sg-side"><header>${keyChip(refOf(r.row), recordUrl(r.workspace, refOf(r.row)))}<span>${escapeHtml(r.row.decided_on ? `Accepted ${r.row.decided_on}` : r.row.status)}</span></header><p class="sg-t">${escapeHtml(r.row.title)}</p>${quotes || `<p class="sg-ex">${escapeHtml(r.row.decision.slice(0, 300))}</p>`}</section>`;
       }).join('');
       const p = v.c.pick;
-      const pick = p ? `<section class="st-pick"><h3>The agent's pick<span class="st-pill">${escapeHtml(p.way)}</span><span class="st-pill">${escapeHtml(p.confidence)}</span></h3>${p.old || p.new ? `<div class="st-patch">${p.old ? `<del>${escapeHtml(p.old)}</del>` : ''}${p.new ? `<ins>${escapeHtml(p.new)}</ins>` : ''}</div>` : ''}${p.reason ? `<div class="st-prose">${bodyHtml(`desk-cf-${v.c.number}`, p.reason, v.links)}</div>` : ''}</section>` : '';
-      const against = v.c.against ? `<section class="st-against"><h3>${ico('chat', 14)}The case against</h3><div class="st-prose">${bodyHtml(`desk-cf-${v.c.number}-ag`, v.c.against, v.links)}</div></section>` : '';
-      const waits = v.rules ? '' : `<p class="st-meta"><span>It waits on the people who rule both records: ${escapeHtml(v.rulers.join(', ') || 'nobody on the hub')}.</span></p>`;
-      return `<div class="st-sides">${sides}</div>${pick}${against}${waits}`;
+      const pick = p ? `<section class="sg-pick"><h3>The agent's pick<span class="sg-pill">${escapeHtml(p.way)}</span><span class="sg-pill">${escapeHtml(p.confidence)}</span></h3>${p.old || p.new ? `<div class="sg-patch">${p.old ? `<del>${escapeHtml(p.old)}</del>` : ''}${p.new ? `<ins>${escapeHtml(p.new)}</ins>` : ''}</div>` : ''}${p.reason ? `<div class="sg-prose">${bodyHtml(`desk-cf-${v.c.number}`, p.reason, v.links)}</div>` : ''}</section>` : '';
+      const against = v.c.against ? `<section class="sg-against"><h3>${ico('chat', 14)}The case against</h3><div class="sg-prose">${bodyHtml(`desk-cf-${v.c.number}-ag`, v.c.against, v.links)}</div></section>` : '';
+      const waits = v.rules ? '' : `<p class="sg-meta"><span>It waits on the people who rule both records: ${escapeHtml(v.rulers.join(', ') || 'nobody on the hub')}.</span></p>`;
+      return `<div class="sg-sides">${sides}</div>${pick}${against}${waits}`;
     }
     case 'question':
-      return `<section class="st-ctx"><h3>What it is asking about</h3>${itemCard(s.item)}</section>`;
+      return `<section class="sg-ctx"><h3>What it is asking about</h3>${itemCard(s.item)}</section>`;
     case 'proposal': {
       const tick = s.acts.some((a) => a.ticks);
-      const stale = s.stale.length ? `<p class="st-warn">${ico('warn', 14)}<span>${escapeHtml(`${s.stale.join(', ')} moved since this was proposed, so it cannot be accepted. Send it back to be proposed again.`)}</span></p>` : '';
-      const why = s.reason ? `<section class="st-why"><h3>Why it asks</h3><p>${escapeHtml(s.reason)}</p>${s.evidence.length ? `<p class="st-meta"><span>Evidence: ${s.evidence.map(escapeHtml).join(', ')}</span></p>` : ''}</section>` : '';
-      return `${stale}<section class="st-board"><header><b>${escapeHtml(s.item.key.slice(0, s.item.key.lastIndexOf('-')))} plan</b><span>${escapeHtml(`${s.cards.length} change${s.cards.length === 1 ? '' : 's'}${tick ? ', tick the ones to keep' : ''}`)}</span></header><div class="st-changes">${s.cards.map((c) => changeCard(c, tick)).join('')}</div></section>${why}`;
+      const stale = s.stale.length ? `<p class="sg-warn">${ico('warn', 14)}<span>${escapeHtml(`${s.stale.join(', ')} moved since this was proposed, so it cannot be accepted. Send it back to be proposed again.`)}</span></p>` : '';
+      const why = s.reason ? `<section class="sg-why"><h3>Why it asks</h3><p>${escapeHtml(s.reason)}</p>${s.evidence.length ? `<p class="sg-meta"><span>Evidence: ${s.evidence.map(escapeHtml).join(', ')}</span></p>` : ''}</section>` : '';
+      return `${stale}<section class="sg-board"><header><b>${escapeHtml(s.item.key.slice(0, s.item.key.lastIndexOf('-')))} plan</b><span>${escapeHtml(`${s.cards.length} change${s.cards.length === 1 ? '' : 's'}${tick ? ', tick the ones to keep' : ''}`)}</span></header><div class="sg-changes">${s.cards.map((c) => changeCard(c, tick)).join('')}</div></section>${why}`;
     }
     case 'move':
-      return `${itemCard(s.item)}${s.moves.length ? `<p class="st-meta"><span>${escapeHtml(`It waits for you to ${s.moves.join(' or ')}.`)}</span></p>` : ''}`;
+      return `${itemCard(s.item)}${s.moves.length ? `<p class="sg-meta"><span>${escapeHtml(`It waits for you to ${s.moves.join(' or ')}.`)}</span></p>` : ''}`;
     case 'approval': {
       const a = s.approval;
       const facts = [...(a.kind ? [['Kind', a.kind]] : []), ...(a.requester ? [['Asked by', a.requester]] : []), ...(a.needed ? [['Approvals', `${a.approvedBy.length} of ${a.needed}`]] : []), ...(a.round ? [['Round', String(a.round)]] : [])];
-      return `<dl class="st-facts">${facts.map(([k, v]) => `<dt>${escapeHtml(k!)}</dt><dd>${escapeHtml(v!)}</dd>`).join('')}</dl>${a.reason ? `<section class="st-why"><h3>Why</h3><div class="st-prose">${bodyHtml('desk-ap', a.reason, new Map())}</div></section>` : ''}${s.elsewhere && a.url ? `<p class="st-meta"><span>Some of its acts ask for more than a line. <a class="link" href="${escapeHtml(a.url)}" target="_blank" rel="noopener">Open it in ${escapeHtml(a.source)}</a>.</span></p>` : ''}`;
+      return `<dl class="sg-facts">${facts.map(([k, v]) => `<dt>${escapeHtml(k!)}</dt><dd>${escapeHtml(v!)}</dd>`).join('')}</dl>${a.reason ? `<section class="sg-why"><h3>Why</h3><div class="sg-prose">${bodyHtml('desk-ap', a.reason, new Map())}</div></section>` : ''}${s.elsewhere && a.url ? `<p class="sg-meta"><span>Some of its acts ask for more than a line. <a class="link" href="${escapeHtml(a.url)}" target="_blank" rel="noopener">Open it in ${escapeHtml(a.source)}</a>.</span></p>` : ''}`;
     }
     case 'mention':
-      return `<blockquote class="st-quote">${escapeHtml(s.mention.text)}</blockquote><p class="st-meta"><span>${escapeHtml(`In ${s.mention.documentName}`)}</span><a class="link" href="${escapeHtml(s.mention.link)}">Open the thread</a></p>`;
+      return `<blockquote class="sg-quote">${escapeHtml(s.mention.text)}</blockquote><p class="sg-meta"><span>${escapeHtml(`In ${s.mention.documentName}`)}</span><a class="link" href="${escapeHtml(s.mention.link)}">Open the thread</a></p>`;
     case 'check': {
-      const run = s.run ? `<section class="st-why"><h3>What its last run said</h3><p>${escapeHtml(s.run.summary)}</p>${s.run.proof.length ? `<p class="st-meta"><span>Proof: ${s.run.proof.map(escapeHtml).join(', ')}</span></p>` : ''}</section>` : '';
-      const proof = s.proof.length ? `<p class="st-meta"><span>Proof it names: ${s.proof.map(escapeHtml).join(', ')}</span></p>` : '';
+      const run = s.run ? `<section class="sg-why"><h3>What its last run said</h3><p>${escapeHtml(s.run.summary)}</p>${s.run.proof.length ? `<p class="sg-meta"><span>Proof: ${s.run.proof.map(escapeHtml).join(', ')}</span></p>` : ''}</section>` : '';
+      const proof = s.proof.length ? `<p class="sg-meta"><span>Proof it names: ${s.proof.map(escapeHtml).join(', ')}</span></p>` : '';
       return `${itemCard(s.item)}${run}${proof}`;
     }
   }
@@ -133,9 +133,9 @@ function body(s: Stage): string {
 export function historyHtml(h: RunHistory | null): string {
   if (!h) return '';
   const facts = [`${h.steps} step${h.steps === 1 ? '' : 's'}`, tookText(h.ms), ...(h.spend ? [`${money(h.spend.amount, h.spend.currency)} spent`] : [])];
-  const steps = h.events.map((e, i) => `<li><span class="st-n">${i + 1}</span><span class="st-step">${keyChip(e.key)} ${escapeHtml(eventWhat(e.data, e.renewals))}</span><time datetime="${escapeHtml(e.at)}" title="${escapeHtml(whenText(e.at))}">${escapeHtml(shortWhen(e.at))}</time></li>`).join('');
-  const more = h.steps > h.events.length ? `<p class="st-meta"><span>${escapeHtml(`${h.steps - h.events.length} more steps on the run's page`)}</span></p>` : '';
-  return `<details class="st-how"><summary>${ico('right', 12)}<b>How it got here</b>${facts.map((f) => `<span>${escapeHtml(f)}</span>`).join('')}</summary><ol class="st-steps">${steps}</ol>${more}<p class="st-meta"><a class="link" href="${escapeHtml(runHref(h.id))}">${escapeHtml(`Open ${h.name}`)}</a></p></details>`;
+  const steps = h.events.map((e, i) => `<li><span class="sg-n">${i + 1}</span><span class="sg-step">${keyChip(e.key)} ${escapeHtml(eventWhat(e.data, e.renewals))}</span><time datetime="${escapeHtml(e.at)}" title="${escapeHtml(whenText(e.at))}">${escapeHtml(shortWhen(e.at))}</time></li>`).join('');
+  const more = h.steps > h.events.length ? `<p class="sg-meta"><span>${escapeHtml(`${h.steps - h.events.length} more steps on the run's page`)}</span></p>` : '';
+  return `<details class="sg-how"><summary>${ico('right', 12)}<b>How it got here</b>${facts.map((f) => `<span>${escapeHtml(f)}</span>`).join('')}</summary><ol class="sg-steps">${steps}</ol>${more}<p class="sg-meta"><a class="link" href="${escapeHtml(runHref(h.id))}">${escapeHtml(`Open ${h.name}`)}</a></p></details>`;
 }
 
 const PLACEHOLDER: Record<Stage['form'], string> = {
@@ -154,13 +154,13 @@ export function stageHtml(s: Stage, place: { readonly at: number; readonly of: n
   const r = s.row;
   const key = r.also ? `${keyChip(r.key, r.keyHref)}<span>and</span>${keyChip(r.also.key, r.also.href)}` : keyChip(r.key, r.keyHref);
   const by = s.form === 'question' ? s.by : r.who;
-  const head = `<header class="st-head"><span class="st-by">${askerLine(by)}<span>${escapeHtml(VERB[r.form])}</span><time datetime="${escapeHtml(s.form === 'question' ? s.at : r.at)}">${escapeHtml(ageOf(s.form === 'question' ? s.at : r.at, now))}</time></span><span class="st-key">${key}</span><span class="st-of">${place.at} of ${place.of}</span><span class="dq-lane lane-${r.lane}">${r.lane}</span></header>`;
+  const head = `<header class="sg-head"><span class="sg-by">${askerLine(by)}<span>${escapeHtml(VERB[r.form])}</span><time datetime="${escapeHtml(s.form === 'question' ? s.at : r.at)}">${escapeHtml(ageOf(s.form === 'question' ? s.at : r.at, now))}</time></span><span class="sg-key">${key}</span><span class="sg-of">${place.at} of ${place.of}</span><span class="dq-lane lane-${r.lane}">${r.lane}</span></header>`;
   const title = s.form === 'record' ? s.lead : s.form === 'question' ? s.question : r.title;
   const open = r.form === 'record' || r.form === 'conflict' || r.form === 'approval' || r.form === 'mention' ? 'Open' : `Open ${r.key}`;
-  return `<article class="stage" data-row="${escapeHtml(r.id)}" data-href="${escapeHtml(r.href)}" aria-label="${escapeHtml(`${r.lane}: ${r.title}`)}">${head}<h2 class="st-title">${escapeHtml(title)}</h2>${body(s)}${'item' in s ? historyHtml(s.item.history) : ''}${noteBox(s, PLACEHOLDER[s.form])}${bar(s, open)}</article>`;
+  return `<article class="stage" data-row="${escapeHtml(r.id)}" data-href="${escapeHtml(r.href)}" aria-label="${escapeHtml(`${r.lane}: ${r.title}`)}">${head}<h2 class="sg-title">${escapeHtml(title)}</h2>${body(s)}${'item' in s ? historyHtml(s.item.history) : ''}${noteBox(s, PLACEHOLDER[s.form])}${bar(s, open)}</article>`;
 }
 
 /** What the stage shows when nothing is selected: all clear, or a row that stopped waiting. */
 export function stageEmpty(gone: boolean): string {
-  return `<article class="stage st-empty"><h2 class="st-title">${gone ? 'This no longer waits on you.' : 'All clear.'}</h2><p class="st-meta"><span>${gone ? 'Someone answered it, or it moved. Pick another row.' : 'Nothing waits on you. Your agents keep working on the Floor.'}</span></p></article>`;
+  return `<article class="stage sg-empty"><h2 class="sg-title">${gone ? 'This no longer waits on you.' : 'All clear.'}</h2><p class="sg-meta"><span>${gone ? 'Someone answered it, or it moved. Pick another row.' : 'Nothing waits on you. Your agents keep working on the Floor.'}</span></p></article>`;
 }

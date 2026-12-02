@@ -3,6 +3,7 @@ import { syncBroker } from './events/outbox.ts';
 import { syncCatalogPush } from './catalog/push.ts';
 import { syncIndexPush } from './indexing/feed.ts';
 import { trace } from '@opentelemetry/api';
+import { PGlite, type PGliteOptions } from '@electric-sql/pglite';
 import { connectPglite } from './db/pglite.ts';
 import { scoped } from './db/test-scope.ts';
 import { migrate } from './db/migrate.ts';
@@ -104,10 +105,45 @@ export interface TestOptions {
   readonly indexTargets?: readonly IndexTarget[];
 }
 
+interface Template {
+  /** The migrated database's files, which every copy starts from. */
+  readonly dump: Blob;
+  /** Postgres compiled once, so a copy only loads the files. */
+  readonly options: PGliteOptions;
+}
+
+let template: Promise<Template> | undefined;
+
+/**
+ * One migrated database per process, which each test context starts a copy
+ * of. A copy costs a fraction of starting a database and running every
+ * migration, and a test still gets a database of its own.
+ */
+function migratedTemplate(): Promise<Template> {
+  template ??= (async () => {
+    const file = (name: string) => Bun.file(new URL(name, import.meta.resolve('@electric-sql/pglite')));
+    const [pglite, initdb, data] = await Promise.all([file('pglite.wasm').arrayBuffer(), file('initdb.wasm').arrayBuffer(), file('pglite.data').arrayBuffer()]);
+    const options: PGliteOptions = { pgliteWasmModule: await WebAssembly.compile(pglite), initdbWasmModule: await WebAssembly.compile(initdb), fsBundle: new Blob([data]) };
+    const pg = await PGlite.create(options);
+    await migrate(connectPglite(pg), silentLogger);
+    // Written out, a copy starts without replaying the migrations' log.
+    await pg.exec('checkpoint');
+    const dump = await pg.dumpDataDir('none');
+    await pg.close();
+    return { dump, options };
+  })();
+  return template;
+}
+
+/** A database of the test's own, started from the migrated template. */
+async function migratedCopy(): Promise<PGlite> {
+  const { dump, options } = await migratedTemplate();
+  return PGlite.create({ ...options, loadDataDir: dump });
+}
+
 export async function testContext(opts: TestOptions = {}): Promise<AppContext> {
   const config: Config = loadConfig({ ...TEST_ENV, ...(opts.env ?? {}) });
-  const db = scoped(connectPglite());
-  await migrate(db, silentLogger);
+  const db = scoped(connectPglite(await migratedCopy()));
   await syncBroker(db, config);
   await syncCatalogPush(db, config);
   await syncIndexPush(db, config);

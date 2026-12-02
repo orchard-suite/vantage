@@ -47,7 +47,7 @@ describe("a space's pages", () => {
 
   test('every count of a space comes from one place, so the panel and the pages agree', async () => {
     const html = await page('/w/beacon');
-    expect(html).toMatch(/<span class="key">BCN<\/span>Beacon roadmap<\/span><span class="ct">3<\/span>/);
+    expect(html).toMatch(/<span class="key">BCN<\/span>Roadmap<\/span><span class="ct">3<\/span>/);
     expect(html).toMatch(/Records <span class="key">BEA<\/span><\/span><span class="ct">3<\/span>/);
     expect(html).toContain('aria-label="3 items: 2 not started, 1 in progress"');
     const records = await page('/w/beacon/records');

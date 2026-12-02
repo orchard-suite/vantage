@@ -2,6 +2,73 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.122.0](https://github.com/orchard-suite/vantage/compare/v4.121.0...v4.122.0) (2026-12-02)
+
+### Features
+
+* **vantage:** log time on items and keep timesheets ([b44fe2c](https://github.com/orchard-suite/vantage/commit/b44fe2c05bc8f3a6d02f9783520f0dff29acdd74))
+* **vantage:** submit a week to the org's endpoint ([0e88de3](https://github.com/orchard-suite/vantage/commit/0e88de31f191a2fe671addbe156cea7adfcc8dcf))
+
+## [4.121.0](https://github.com/orchard-suite/vantage/compare/v4.120.0...v4.121.0) (2026-12-02)
+
+### Features
+
+* **vantage:** goals in the spaces panel and room ([449922a](https://github.com/orchard-suite/vantage/commit/449922a9f6e2c5a8b528d04a5e86c739369bd8ff))
+
+## [4.120.0](https://github.com/orchard-suite/vantage/compare/v4.119.0...v4.120.0) (2026-12-02)
+
+### Features
+
+* **vantage:** one kind per job in a space ([c93c1de](https://github.com/orchard-suite/vantage/commit/c93c1de6a1614622f663de37a87f839655ccb0ea))
+
+## [4.119.0](https://github.com/orchard-suite/vantage/compare/v4.118.0...v4.119.0) (2026-12-02)
+
+### Features
+
+* **vantage:** boards in the panel, handed lines named ([4ce76b5](https://github.com/orchard-suite/vantage/commit/4ce76b509a94db9161b8b9388d1ceccc899b913a))
+
+## [4.118.0](https://github.com/orchard-suite/vantage/compare/v4.117.1...v4.118.0) (2026-12-02)
+
+### Features
+
+* **vantage:** one board with shared views ([2aceae5](https://github.com/orchard-suite/vantage/commit/2aceae5ce56d46e93f7bb516a33b80a21b1c726c))
+
+## [4.117.1](https://github.com/orchard-suite/vantage/compare/v4.117.0...v4.117.1) (2026-12-02)
+
+### Bug Fixes
+
+* **vantage:** hold a stewardless scope for admins ([6960dbc](https://github.com/orchard-suite/vantage/commit/6960dbc65f1a387f331e3723c60ebb18e6133f75))
+
+## [4.117.0](https://github.com/orchard-suite/vantage/compare/v4.116.3...v4.117.0) (2026-12-02)
+
+### Features
+
+* **vantage:** run the test suite on every core ([5f14740](https://github.com/orchard-suite/vantage/commit/5f14740b65d8d3266fa2150f17a12779866a3b1b))
+
+## [4.116.3](https://github.com/orchard-suite/vantage/compare/v4.116.2...v4.116.3) (2026-12-02)
+
+### Bug Fixes
+
+* **vantage:** one owner per class in the hub sheet ([3f4b62a](https://github.com/orchard-suite/vantage/commit/3f4b62ae3470dccf84d8611dc4684d17e69458e7))
+
+## [4.116.2](https://github.com/orchard-suite/vantage/compare/v4.116.1...v4.116.2) (2026-12-02)
+
+### Bug Fixes
+
+* **vantage:** floor cards name the item of each line ([51e08b0](https://github.com/orchard-suite/vantage/commit/51e08b080c78980290035a9353244fb0dad6b8dc))
+
+## [4.116.1](https://github.com/orchard-suite/vantage/compare/v4.116.0...v4.116.1) (2026-12-02)
+
+### Bug Fixes
+
+* **vantage:** floor lists only the reader's programs ([9f55283](https://github.com/orchard-suite/vantage/commit/9f5528396ac954cab9f5aa305d92187b8042ccbb))
+
+## [4.116.0](https://github.com/orchard-suite/vantage/compare/v4.115.0...v4.116.0) (2026-12-02)
+
+### Features
+
+* **vantage:** flat spaces panel with hiding ([074c143](https://github.com/orchard-suite/vantage/commit/074c14326c7666948cb8cd138519ea3709a5448b))
+
 ## [4.115.0](https://github.com/orchard-suite/vantage/compare/v4.114.6...v4.115.0) (2026-12-02)
 
 ### Features

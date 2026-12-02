@@ -7,8 +7,8 @@
  * one routine, the budgets, the caller's
  * own work, a scope's status editions, a program, agent runs, a set of items named by
  * a query (`?owner: me state: open`), the saved queries and one of them,
- * a workspace's journal and one of its days,
- * the guide, or the schema.
+ * a workspace's journal and one of its days, the organization's time settings and a
+ * person's timesheet (VAN-3095), the guide, or the schema.
  * A part after `#` names a piece of it. Prefixes are upper case and
  * workspace slugs lower case, so an address needs no type beside it; a
  * prefix is a registry's or a kind's, never both, and placeAddress asks the
@@ -63,6 +63,10 @@ export type Address =
   | { readonly kind: 'runs'; readonly id: string; readonly part?: string }
   /** Analytics (VAN-3081): `analytics/<zoom>` a week of counted facts for a scope, a workspace, `~`, or `estate` (`#mine`, `#week:YYYY-MM-DD`, `#agents`). */
   | { readonly kind: 'analytics'; readonly id: string; readonly part?: string }
+  /** The organization's time settings (VAN-3095): expected hours, categories, and each program's charge lines. */
+  | { readonly kind: 'time'; readonly part?: string }
+  /** A timesheet (VAN-3095): `timesheet` the caller's week now, `timesheet/<YYYY-MM-DD>` the week holding a day, `timesheet/<YYYY-MM>` a month; `/<person>` after it reads another person's, for whoever may. */
+  | { readonly kind: 'timesheet'; readonly period?: string; readonly person?: string; readonly part?: string }
   /** The caller's own work across every workspace: what they own, what their agents work now, what waits on them, what they watch, and what is due. */
   | { readonly kind: 'mine' }
   /** A set of items named by the item query (VAN-3042): `?owner: me state: open`. Its `#` is part of the query. */
@@ -116,6 +120,12 @@ export function parseAddress(text: string | undefined): Address {
   if (head === 'favorites') return { kind: 'favorites', ...withPart };
   if (head.startsWith('standard/')) return { kind: 'standard', scope: head.slice('standard/'.length), ...withPart };
   if (head === 'conflicts') return { kind: 'conflicts', ...withPart };
+  if (head === 'time') return { kind: 'time', ...withPart };
+  if (head === 'timesheet' || head.startsWith('timesheet/')) {
+    const [period, person, ...more] = head.split('/').slice(1);
+    if (more.length) throw badRequest(`${raw} is not an address; a timesheet is timesheet/<period> or timesheet/<period>/<person>`);
+    return { kind: 'timesheet', ...(period ? { period } : {}), ...(person ? { person } : {}), ...withPart };
+  }
   if (head === 'queries') return { kind: 'queries' };
   if (head.startsWith('queries/') && head.length > 'queries/'.length) return { kind: 'query', slug: head.slice('queries/'.length) };
   if (head.startsWith('status/') && head.length > 'status/'.length) return { kind: 'status', at: head.slice('status/'.length), ...withPart };
@@ -208,6 +218,10 @@ export function thingAddress(a: Address): string {
       return a.kind;
     case 'routine':
       return `routines/${a.number}`;
+    case 'time':
+      return 'time';
+    case 'timesheet':
+      return ['timesheet', a.period, a.person].filter(Boolean).join('/');
     case 'mine':
       return MINE;
     case 'ask':

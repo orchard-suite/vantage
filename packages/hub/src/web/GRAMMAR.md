@@ -17,7 +17,7 @@ What a page passes in `FrameOptions`:
 | Field | What it does |
 |---|---|
 | `place` | Where the page is. A rail place (`home`, `work`, `mentions` light Desk; `runs` Floor; `library`, `shared`, `starred` Library; `account`, `admin` Settings) lights its rail button. `{ kind: 'workspace', slug }` lights a row in the Spaces panel instead. Never both. |
-| `node` | The row of the open space: `room`, `work`, `work:<PREFIX>`, `records`, `records:<PREFIX>`, `standard`, `docs`, `doc:<slug>` (a document in the Docs tree), or `part:<tab>` (Runs, Settings, and the rest under More). With none, the space's own row is lit. |
+| `node` | The row of the open space: `room`, `work`, `work:<PREFIX>`, `records`, `records:<PREFIX>`, `standard`, `docs` (the Docs line, and every document of the space), or `part:<tab>` (Runs, Settings, and the rest under More). With none, the space's own row is lit. |
 | `docs` | The open space's documents (`{ slug, name, icon }`): the Docs line opens into their tree. |
 | `crumbs` | The page's own steps after the scope path, which the frame adds (the program or team, then the space). A label shaped like a key (`BCN-12`) or a kind (`BCN Beacon roadmap`) draws as a key chip. |
 | `actions` | Up to three acts in the top bar: icon buttons (`{ label, icon, href }` or `{ label, icon, copy }`), or one `primary` act with its words. A toggle adds `pressed` and the `data` its page script reads (a star: `{ pressed, data: { star: id } }`). |
@@ -71,6 +71,9 @@ inherits them without asking:
   keep the full name.
 - **Key hints.** The shell carries `data-keys="off"`; a `kbd` inside a
   button hides.
+- **Hidden spaces.** `spaces.hidden` holds the spaces the reader hid and
+  the mirrors they chose to show; a mirror they hold nothing in starts
+  hidden (`shell-groups.ts`).
 - **The rail.** Desk, Floor, and Library leave the rail, and Starred the
   Spaces panel, when the reader hides them; Desk and Floor may show only
   while their badge counts something (`rail-badges.ts`, read once with
@@ -119,7 +122,7 @@ with `detail.value`.
 | Segmented control | `segmented(label, options, name?)` | Two to five views or modes. Fits its content on a desktop, fills the width on a phone. Options with `href` are links for a choice the page reads from its address; an option with a `count` draws it under its label, as the Desk's tabs do. |
 | Peek | `peekSplit(listHtml)` | A list whose rows open beside it: each row carries `data-peek="<url>"`; the peek loads the thing's pane (`<url>?pane=1`). J and K step, Enter opens the full page, Esc closes. Below 1100px it lays over the page; on a phone it is a full sheet. |
 | Display popover | `displayPop(id, contents, label?)` | The container of a view's Display options: a bordered button opening a `role=dialog`. The list engine fills it (`displayPopover` in `list/engine.ts`). |
-| Floor card | `floorCard(run, { reader })` in `floor-card.ts` | One agent run, wherever it shows: the Floor, the Desk's Floor column, an agent's page (CONSISTENCY rule 12). Takes a `FloorRun` from `floorRuns()` (`../floor/read.ts`). Its face, the item, its last act, time running, spend, and Steer and Stop while it works, Resume when a person stopped it. The acts post to `/api/v1/runs/<run>/{steer,stop,resume}`; the script is on every page. Lay cards in `.fcards`. |
+| Floor card | `floorCard(run, { reader })` in `floor-card.ts` | One agent run, wherever it shows: the Floor, the Desk's Floor column, an agent's page (CONSISTENCY rule 12). Takes a `FloorRun` from `floorRuns()` (`../floor/read.ts`). Its face, the item its line is about (the claim, the item a stopped run left unfinished, or the last one it acted on), its last act with that act's key when it was on another item, time running, spend, and Steer and Stop while it works, Resume when a person stopped it. The acts post to `/api/v1/runs/<run>/{steer,stop,resume}`; the script is on every page. Lay cards in `.fcards`. |
 | View tabs | `viewTabs(label, tabs, { menuApart? })`, `viewMenu(label, tabs)` (`view-tabs.ts`) | The views of one thing as quiet links, the current one pressed, a rule (`sep`) before a group that is not a view of the same rows. On a phone the row folds to one "View: Board" menu button; `viewMenu` sets that button among a header's actions instead. |
 
 ## The list engine (`list/`)

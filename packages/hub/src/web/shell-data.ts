@@ -11,7 +11,9 @@ import type { Principal } from '../auth/principal.ts';
 import { memberWorkspaces, type AccessibleWorkspace } from '../authz.ts';
 import { scopeSetting } from '../scopes/setting.ts';
 import { listScopes } from '../scopes/repo.ts';
-import { kindsIn } from '../tracking/kinds.ts';
+import { jobOf, kindsIn } from '../tracking/kinds.ts';
+import type { BaseKind } from '@vantage/model';
+import { isGoal } from '../tracking/goal.ts';
 import { listRegistries } from '../decisions/read.ts';
 import { keepsJournal } from '../journal/text.ts';
 import { readPrefs } from '../prefs/repo.ts';
@@ -54,8 +56,8 @@ export interface ShellSpace {
   /** The scope it belongs to and the program it serves; either may be absent. */
   readonly scope?: string;
   readonly program?: string;
-  /** Its kinds of work, by prefix and name, with how many items of each the reader may see. */
-  readonly kinds: readonly { readonly prefix: string; readonly name: string; readonly count: number }[];
+  /** Its kinds, by prefix and name, with how many items of each the reader may see, the job a kind does when the space keeps one kind for it (VAN-3103), and `goal` for a kind built on the shipped goal (VAN-3085), which the panel shows as Goals, not as a board. */
+  readonly kinds: readonly { readonly prefix: string; readonly name: string; readonly count: number; readonly job?: BaseKind; readonly goal: boolean }[];
   /** Its decision registries, by prefix and name, with how many records each holds and the categories a record is filed under. */
   readonly registries: readonly { readonly prefix: string; readonly name: string; readonly count: number; readonly categories: readonly { readonly digit: number; readonly name: string }[] }[];
   /** The newest published edition of the standard that binds it, by number; absent while none is published. */
@@ -66,6 +68,12 @@ export interface ShellSpace {
   readonly journal: boolean;
   /** The reader owns it: their personal space, or a team space they hold. */
   readonly own: boolean;
+  /** A person's own space, not a team's. */
+  readonly personal: boolean;
+  /** A live mirror of another tracker (VAN-3076). */
+  readonly mirror: boolean;
+  /** The reader owns, asked, or is named on an item here; read only for mirrors, which start hidden without it. */
+  readonly held: boolean;
 }
 
 /** A document the reader starred, for Starred in the Spaces panel: one star for any kind of thing. */
@@ -101,7 +109,14 @@ export function scopesAbove(all: readonly ShellScope[], ids: Iterable<string>): 
   return all.filter((s) => keep.has(s.id));
 }
 
-function spaceOf(w: AccessibleWorkspace, userId: string, kinds: ShellSpace['kinds'], registries: ShellSpace['registries'], standard: number | undefined): ShellSpace {
+/** The scopes the reader's spaces sit under, and the programs they serve, parents first: the tree as this reader sees it. */
+export async function readerScopes(ctx: AppContext, orgId: string, workspaces: readonly AccessibleWorkspace[]): Promise<ShellScope[]> {
+  const setting = await scopeSetting(ctx.dbRead, orgId);
+  const all = (await listScopes(ctx.dbRead, orgId, setting.source)).map((s) => ({ id: s.id, name: s.name, kind: s.kind, ...(s.parent !== undefined ? { parent: s.parent } : {}) }));
+  return scopesAbove(all, workspaces.flatMap((w) => [w.scope, w.program]).filter((x): x is string => x !== null));
+}
+
+function spaceOf(w: AccessibleWorkspace, userId: string, kinds: ShellSpace['kinds'], registries: ShellSpace['registries'], standard: number | undefined, held: boolean): ShellSpace {
   return {
     slug: w.slug,
     ...(standard !== undefined ? { standard } : {}),
@@ -112,37 +127,54 @@ function spaceOf(w: AccessibleWorkspace, userId: string, kinds: ShellSpace['kind
     author: w.role === 'author',
     journal: keepsJournal(w),
     own: w.owner_user_id === userId,
+    personal: w.kind === 'personal',
+    mirror: w.mirror_live,
+    held,
   };
 }
 
 /** The reader's frame model. A caller with no person behind it (a connector) gets the empty one. */
 export async function shellNav(ctx: AppContext, p: Principal): Promise<ShellNav> {
   const workspaces = await memberWorkspaces(ctx.db, p);
-  const [setting, prefs, kinds, registries, starred, badges] = await Promise.all([
-    scopeSetting(ctx.dbRead, p.orgId),
+  const [scopes, prefs, kinds, registries, starred, badges] = await Promise.all([
+    readerScopes(ctx, p.orgId, workspaces),
     readPrefs(ctx.dbRead, p.userId),
     kindsIn(ctx.dbRead, p.orgId, workspaces.map((w) => w.id)),
     listRegistries(ctx, p),
     starredDocuments(ctx, p.userId, workspaces),
     railBadges(ctx, p),
   ]);
-  const all = (await listScopes(ctx.dbRead, p.orgId, setting.source)).map((s) => ({ id: s.id, name: s.name, kind: s.kind, ...(s.parent !== undefined ? { parent: s.parent } : {}) }));
+  const held = await heldIn(ctx, p, workspaces.filter((w) => w.mirror_live).map((w) => w.id));
   const counts = await spaceCounts(ctx, p, kinds.map((k) => k.prefix), registries.map((r) => r.id));
-  const ids = new Set(all.map((s) => s.id));
-  const used = workspaces.flatMap((w) => [w.scope, w.program]).filter((x): x is string => x !== null);
+  const ids = new Set(scopes.map((s) => s.id));
   const spaces = Object.fromEntries(
     workspaces.map((w) => [
       w.slug,
       spaceOf(
         w,
         p.userId,
-        kinds.filter((k) => k.workspace_id === w.id).map((k) => ({ prefix: k.prefix, name: k.name, count: counts.items[k.prefix] ?? 0 })),
+        kinds.filter((k) => k.workspace_id === w.id).map((k) => {
+          const job = jobOf(k.definition);
+          return { prefix: k.prefix, name: k.name, count: counts.items[k.prefix] ?? 0, goal: isGoal(k.definition), ...(job ? { job } : {}) };
+        }),
         registries.filter((r) => r.workspaceId === w.id).map((r) => ({ prefix: r.prefix, name: r.name, count: counts.records.get(r.id) ?? 0, categories: r.categories.map((c) => ({ digit: c.digit, name: c.name })) })),
         counts.editions.get(bindingKey(w.scope !== null && ids.has(w.scope) ? w.scope : '', w.program !== null && ids.has(w.program) ? w.program : null)),
+        held.has(w.id),
       ),
     ]),
   );
-  return { prefs, starred, scopes: scopesAbove(all, used), spaces, badges };
+  return { prefs, starred, scopes, spaces, badges };
+}
+
+/** The workspaces among `ids` where the reader owns, holds, asked, or is delegated an item. */
+async function heldIn(ctx: AppContext, p: Principal, ids: readonly string[]): Promise<Set<string>> {
+  if (!ids.length) return new Set();
+  const rows = await ctx.dbRead.query<{ id: string }>(
+    // item_named holds every person an item names: its owner, asker, delegate, and holders.
+    "select distinct i.workspace_id as id from item_named n join items i on i.id = n.item_id where n.subject_kind = 'user' and n.subject_id = $2 and i.org_id = $1 and i.workspace_id = any($3::text[])",
+    [p.orgId, p.userId, [...ids]],
+  );
+  return new Set(rows.map((r) => r.id));
 }
 
 /** At most this many starred documents ride in the panel; the Library's Starred holds every one. */

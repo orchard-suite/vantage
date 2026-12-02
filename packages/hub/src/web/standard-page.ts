@@ -12,7 +12,7 @@ import { ico } from './icons.ts';
 import { keyChip, menuButton, pageHeader, personLine, segmented } from './grammar.ts';
 import { plural } from './library.ts';
 import { BOTH, type StandardLine } from '../standards/model.ts';
-import { ownLine, type LineChange, type StandardModel } from './standard-data.ts';
+import { originOf, ownLine, type LineChange, type StandardModel } from './standard-data.ts';
 
 /** The binding word as a chip: must solid, should bordered, may dashed. */
 export function bindingChip(word: string): string {
@@ -20,6 +20,7 @@ export function bindingChip(word: string): string {
   return `<span class="bind ${w === 'must' ? 'must' : w === 'should' ? 'should' : 'may'}">${escapeHtml(w.toUpperCase())}</span>`;
 }
 
+const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 const base = (m: StandardModel): string => `/w/${encodeURIComponent(m.ws.slug)}/standard`;
 const exceptionHref = (m: StandardModel, n: number): string => `${base(m)}/exceptions/${n}`;
 
@@ -41,11 +42,15 @@ export function standardHtml(m: StandardModel, spaceName: string): string {
   if (!e) return `<div class="standard">${pageHeader({ tile: { form: 'standard' }, title: `The standard for ${spaceName}`, sub: [escapeHtml(m.title)], actions: propose })}<p class="none-here"><b>No edition binds ${escapeHtml(spaceName)} yet.</b> A line is the position of an accepted record; the hub publishes an edition when one reaches this space.</p></div>`;
   const lines = e.body.lines;
   const number = new Map(lines.map((l, i) => [l.ref, i + 1]));
-  const origins = [...new Set(lines.filter((l) => !ownLine(l, m.ws.slug)).map((l) => l.from))];
-  const own = lines.filter((l) => ownLine(l, m.ws.slug)).length;
-  const shown = m.from === 'own' ? lines.filter((l) => ownLine(l, m.ws.slug)) : m.from !== undefined ? lines.filter((l) => l.from === m.from && !ownLine(l, m.ws.slug)) : lines;
+  const origin = (l: StandardLine): string => originOf(l, m.ws.slug);
+  const origins = [...new Set(lines.map(origin).filter((o) => o !== 'own'))];
+  const own = lines.filter((l) => origin(l) === 'own').length;
+  const count = (o: string): number => lines.filter((l) => origin(l) === o).length;
+  const setter = (l: StandardLine): string => m.spaces.get(l.workspace) ?? l.workspace;
+  const originName = (o: string): string => (o.startsWith('set:') ? `Set by ${m.spaces.get(o.slice(4)) ?? o.slice(4)}` : `From ${m.scopes.get(o) ?? o}`);
+  const shown = m.from !== undefined ? lines.filter((l) => origin(l) === m.from) : lines;
   const at = (q: string | undefined): string => `${base(m)}${q !== undefined || m.newest !== undefined ? `?${new URLSearchParams({ ...(q !== undefined ? { from: q } : {}), ...(m.newest !== undefined ? { edition: String(e.version) } : {}) }).toString()}` : ''}`;
-  const filters = origins.length ? segmented('Where lines come from', [{ label: `All ${lines.length}`, href: at(undefined), pressed: m.from === undefined }, ...(own ? [{ label: `Its own ${own}`, href: at('own'), pressed: m.from === 'own' }] : []), ...origins.map((o) => ({ label: `From ${m.scopes.get(o) ?? o} ${lines.filter((l) => l.from === o && !ownLine(l, m.ws.slug)).length}`, href: at(o), pressed: m.from === o }))]) : '';
+  const filters = origins.length ? segmented('Where lines come from', [{ label: `All ${lines.length}`, href: at(undefined), pressed: m.from === undefined }, ...(own ? [{ label: `Its own ${own}`, href: at('own'), pressed: m.from === 'own' }] : []), ...origins.map((o) => ({ label: `${originName(o)} ${count(o)}`, href: at(o), pressed: m.from === o }))]) : '';
   const conflicts = e.body.conflicts ?? [];
   const bentBy = (l: StandardLine) => e.body.exceptions.filter((x) => x.line_record === l.record);
   const lineRow = (l: StandardLine): string => {
@@ -56,17 +61,30 @@ export function standardHtml(m: StandardModel, spaceName: string): string {
     });
     const bent = bentBy(l).map((x) => `<a class="pill warn" href="${escapeHtml(exceptionHref(m, x.exception))}">Exception ${x.exception} until ${escapeHtml(calendarDay(x.ends))}</a>`);
     const held = l.held !== undefined ? `<span class="pill">Held back until conflict ${l.held} is ruled</span>` : '';
-    const where = ownLine(l, m.ws.slug) ? escapeHtml(spaceName) : escapeHtml(`From ${m.scopes.get(l.from) ?? l.from}`);
-    return `<li class="sd-line" id="line-${n}"><span class="sd-n">${n}</span>${bindingChip(l.position.binding)}<div class="sd-t"><p>${escapeHtml(l.position.line)}</p><div class="sd-meta">${keyChip(l.ref, recordUrl(l.workspace, l.ref), { title: l.title, mark: { seal: 'accepted' } })}<span>${where}</span><span>Binds ${escapeHtml(l.position.binds.join(', '))}</span>${against.join('')}${bent.join('')}${held}</div></div></li>`;
+    // A line set through a handed topic names the space that set it; on that space's own page, how far it reaches.
+    const where = ownLine(l, m.ws.slug) ? escapeHtml(spaceName) : l.topic !== undefined ? `<b class="sd-by">${escapeHtml(`Set by ${setter(l)}`)}</b>` : escapeHtml(`From ${m.scopes.get(l.from) ?? l.from}`);
+    const reach = l.topic !== undefined && ownLine(l, m.ws.slug) ? `<span class="pill">${escapeHtml(`Binds all of ${m.scopes.get(l.from) ?? l.from}: ${l.topic} topic`)}</span>` : '';
+    return `<li class="sd-line" id="line-${n}"><span class="sd-n">${n}</span>${bindingChip(l.position.binding)}<div class="sd-t"><p>${escapeHtml(l.position.line)}</p><div class="sd-meta">${keyChip(l.ref, recordUrl(l.workspace, l.ref), { title: l.title, mark: { seal: 'accepted' } })}<span>${where}</span>${reach}<span>Binds ${escapeHtml(l.position.binds.join(', '))}</span>${against.join('')}${bent.join('')}${held}</div></div></li>`;
   };
-  const areas = [...new Set(shown.map((l) => l.area))];
-  const groups = areas.map((a) => {
-    const list = shown.filter((l) => l.area === a);
-    return `<details class="sd-area" open><summary><span class="tw" aria-hidden="true">${ico('chevron', 12)}</span><b>${escapeHtml(a)}</b><span class="ct">${plural(list.length, 'line')}</span></summary><ol>${list.map(lineRow).join('')}</ol></details>`;
+  const byArea = (list: readonly StandardLine[]): string[] =>
+    [...new Set(list.map((l) => l.area))].map((a) => {
+      const these = list.filter((l) => l.area === a);
+      return `<details class="sd-area" open><summary><span class="tw" aria-hidden="true">${ico('chevron', 12)}</span><b>${escapeHtml(a)}</b><span class="ct">${plural(these.length, 'line')}</span></summary><ol>${these.map(lineRow).join('')}</ol></details>`;
+    });
+  // Lines another space set through a handed topic stand apart from the scope's own and inherited lines: they are that space's, binding here by the topic.
+  const handed = (l: StandardLine): boolean => l.topic !== undefined && !ownLine(l, m.ws.slug);
+  const bands = [...new Set(shown.filter(handed).map(origin))].map((o) => {
+    const list = shown.filter((l) => origin(l) === o);
+    const l0 = list[0]!;
+    const by = setter(l0);
+    const scope = m.scopes.get(l0.from) ?? l0.from;
+    return `<section class="sd-band" aria-label="${escapeHtml(`${l0.topic} topic, set by ${by}`)}"><header><h2>${escapeHtml(cap(l0.topic!))} <span class="sd-topic">topic</span> handed to ${escapeHtml(by)}<span class="ct">${plural(list.length, 'line')}</span></h2><p>${escapeHtml(`${scope} hands its ${l0.topic} topic to ${by}. A line ${by} files under that topic binds everyone in ${scope}; its other lines bind only ${by}.`)}</p></header>${byArea(list).join('')}</section>`;
   });
+  const groups = [...byArea(shown.filter((l) => !handed(l))), ...bands];
   const steward = e.manifest.steward ? personLine(e.manifest.steward) : '';
-  const scopesFrom = new Set(lines.map((l) => l.from)).size;
-  const sub = [escapeHtml(m.title), escapeHtml(`Edition ${e.version}${e.publishedAt ? `, published ${calendarDay(dayOf(e.publishedAt))}` : ''}`), escapeHtml(`${plural(lines.length, 'line')} from ${plural(scopesFrom, 'scope')}`), steward ? `Steward ${steward}` : ''];
+  const from = origins.filter((o) => !o.startsWith('set:'));
+  const tally = [`${plural(own, 'line')} of its own`, ...(from.length ? [`${from.reduce((n, o) => n + count(o), 0)} from ${plural(from.length, 'scope')} above`] : []), ...origins.filter((o) => o.startsWith('set:')).map((o) => `${count(o)} ${originName(o).replace(/^Set/, 'set')}`)];
+  const sub = [escapeHtml(m.title), escapeHtml(`Edition ${e.version}${e.publishedAt ? `, published ${calendarDay(dayOf(e.publishedAt))}` : ''}`), escapeHtml(tally.join(', ')), steward ? `Steward ${steward}` : ''];
   const others = m.editions.filter((x) => x.state === 'published' && x.version !== e.version);
   const compareHref = (v: number): string => `${base(m)}?${new URLSearchParams({ ...(m.newest !== undefined ? { edition: String(e.version) } : {}), compare: String(v) }).toString()}`;
   const compare = others.length ? menuButton({ label: 'Compare editions', ariaLabel: 'Compare this edition with another', items: others.map((x) => ({ label: `With edition ${x.version}`, href: compareHref(x.version), ...(m.compare ? { checked: m.compare.version === x.version } : {}) })) }) : '';

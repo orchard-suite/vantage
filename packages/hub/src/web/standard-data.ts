@@ -31,6 +31,8 @@ export interface StandardModel {
   readonly editions: readonly EditionSummary[];
   /** Scope names by key, for where each line came from. */
   readonly scopes: ReadonlyMap<string, string>;
+  /** Space names by slug, for the space that set a line through a handed topic. */
+  readonly spaces: ReadonlyMap<string, string>;
   /** The origin filter: `own`, or a scope key the lines came from. */
   readonly from?: string;
   /** An earlier edition the page compares the shown one against, and what changed between them. */
@@ -77,13 +79,25 @@ export function bindingTitle(key: ScopeKey, names: ReadonlyMap<string, string>):
 /** Whether a line is the space's own: its record is kept in the space's own registries. */
 export const ownLine = (l: StandardLine, slug: string): boolean => l.workspace === slug;
 
+/**
+ * Where a line comes from, as the page groups and filters it: the space's
+ * own; set by another space through a topic a scope handed it (VAN-3075),
+ * keyed `set:<slug>`; or inherited from a scope above, keyed by that scope.
+ */
+export function originOf(l: StandardLine, slug: string): string {
+  if (ownLine(l, slug)) return 'own';
+  return l.topic !== undefined ? `set:${l.workspace}` : l.from;
+}
+
 export async function standardModel(ctx: AppContext, p: Principal, ws: AccessibleWorkspace, version: number | undefined, from: string | undefined, against?: number): Promise<StandardModel> {
   const key = await bindingOf(ctx.dbRead, p.orgId, ws.id);
   const [names, edition, editions] = await Promise.all([scopeNames(ctx, p.orgId), editionOf(ctx.dbRead, p.orgId, key, version), editionsOf(ctx.dbRead, p.orgId, key)]);
   const newest = editions.find((e) => e.state === 'published')?.version;
   const older = edition && against !== undefined && against !== edition.version ? await editionOf(ctx.dbRead, p.orgId, key, against) : undefined;
+  const slugs = [...new Set((edition?.body.lines ?? []).filter((l) => l.topic !== undefined).map((l) => l.workspace))];
+  const spaces = new Map(slugs.length ? (await ctx.dbRead.query<{ slug: string; name: string }>('select slug, name from workspaces where org_id = $1 and slug = any($2::text[])', [p.orgId, slugs])).map((r) => [r.slug, r.name] as [string, string]) : []);
   const compare = edition && older ? { version: older.version, changes: older.version < edition.version ? compareEditions(older.body, edition.body) : compareEditions(edition.body, older.body) } : undefined;
-  return { ws, key, ...(compare ? { compare } : {}), title: bindingTitle(key, names), ...(edition ? { edition } : {}), ...(newest !== undefined && edition && newest !== edition.version ? { newest } : {}), editions, scopes: names, ...(from ? { from } : {}) };
+  return { ws, key, ...(compare ? { compare } : {}), title: bindingTitle(key, names), ...(edition ? { edition } : {}), ...(newest !== undefined && edition && newest !== edition.version ? { newest } : {}), editions, scopes: names, spaces, ...(from ? { from } : {}) };
 }
 
 export interface ExceptionModel {

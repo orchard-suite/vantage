@@ -20,6 +20,7 @@ import { setWorkspaceProgram } from '../packages/hub/src/scopes/repo.ts';
 import { setTimeZone } from '../packages/hub/src/day.ts';
 import { seedDocuments } from './preview-seed-docs.ts';
 import { seedStandard } from './preview-seed-standard.ts';
+import { seedTime, timeEndpoint } from './preview-seed-time.ts';
 
 const port = Number(process.argv[2] ?? 4400);
 if (!Number.isInteger(port) || port <= 0) throw new Error('usage: bun scripts/preview-hub.ts <port>');
@@ -99,17 +100,21 @@ async function seed(t: TestApp): Promise<void> {
   const comet = (await call(t, ada.headers, 'POST', '/workspaces', { name: 'Comet' })) as { slug: string; id: string };
   const platform = (await call(t, ada.headers, 'POST', '/workspaces', { name: 'Platform' })) as { slug: string };
   const payments = (await call(t, sam.headers, 'POST', '/workspaces', { name: 'Payments' })) as { slug: string };
+  // The organization's own space and a department's team space: each heads its scope in the Spaces panel.
+  const acme = (await call(t, ada.headers, 'POST', '/workspaces', { name: 'Acme' })) as { slug: string };
+  const technology = (await call(t, ada.headers, 'POST', '/workspaces', { name: 'Technology' })) as { slug: string };
   await call(t, ada.headers, 'PUT', '/scopes', {
     source: 'hub',
     scopes: [
-      { id: 'acme', name: 'Acme', kind: 'organization' },
+      // Acme hands its platform topic to the Platform team: Platform's lines on it bind everyone.
+      { id: 'acme', name: 'Acme', kind: 'organization', topics: { platform: { owner: 'platform', steward: ada.email } } },
       { id: 'technology', name: 'Technology', kind: 'department', parent: 'acme' },
       { id: 'platform', name: 'Platform', kind: 'team', parent: 'technology', steward: ada.email },
       { id: 'payments', name: 'Payments', kind: 'team', parent: 'technology', steward: sam.email },
       { id: 'beacon', name: 'Beacon', kind: 'program', parent: 'platform', steward: ada.email },
       { id: 'comet', name: 'Comet', kind: 'program', parent: 'platform', steward: ada.email },
     ],
-    workspaces: { [beacon.slug]: 'platform', [comet.slug]: 'platform', [platform.slug]: 'platform', [payments.slug]: 'payments' },
+    workspaces: { [acme.slug]: 'acme', [technology.slug]: 'technology', [beacon.slug]: 'platform', [comet.slug]: 'platform', [platform.slug]: 'platform', [payments.slug]: 'payments' },
   });
   for (const [ws, program] of [[beacon, 'beacon'], [comet, 'comet']] as const) await setWorkspaceProgram(t.ctx.db, DEFAULT_ORG, ws.id, program);
   for (const ws of [beacon.slug, comet.slug, platform.slug]) for (const who of [sam, bob, cy, dee]) await call(t, ada.headers, 'POST', `/workspaces/${ws}/grants`, { role: 'author', subjectKind: 'user', subjectId: who.id });
@@ -233,11 +238,12 @@ async function seed(t: TestApp): Promise<void> {
   await call(t, ada.headers, 'PUT', '/admin/limits', { house: { amount: 300, currency: 'USD' }, people: [{ person: sam.id, amount: 50, currency: 'USD' }] });
   await call(t, ada.headers, 'PUT', '/admin/prefs', { 'dates.clock': '24' });
   await call(t, ada.headers, 'POST', '/workspaces', { name: 'Atlas' });
+  await seedTime(t, (h, m, path, b) => call(t, h, m, path, b), ada, keys);
   await createWorker(t.ctx).drain();
 }
 
 const started = performance.now();
-const t = await testApp({ env: { PUBLIC_URL: `http://localhost:${port}`, TIME_ZONE: 'America/Chicago' } });
+const t = await testApp({ env: { PUBLIC_URL: `http://localhost:${port}`, TIME_ZONE: 'America/Chicago' }, fetch: timeEndpoint });
 // The hub reads its days and times in the estate's zone, as main.ts sets it at start; the preview's is Central.
 setTimeZone(t.ctx.config.TIME_ZONE);
 await seed(t);

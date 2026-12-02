@@ -46,7 +46,7 @@ export const ITEM_CSS = `
 .item-history time{font-size:var(--fs-xs);color:var(--muted);font-variant-numeric:tabular-nums}
 .item-history li::before{content:"";position:absolute;left:-22.5px;top:6px;width:8px;height:8px;border-radius:var(--r-pill);background:var(--panel);border:1.5px solid var(--line2)}
 .item-history li:first-child::before{border-color:var(--accent);background:var(--accent)}
-.work-body{padding:0;border:0;background:none}
+.work-body{padding:0;border:0;background:none;margin-bottom:8px}
 .item-progress{display:flex;align-items:center;gap:10px;margin:0 0 10px;color:var(--muted);font-size:var(--fs-s)}
 .item-progress progress{flex:1 1 auto;max-width:320px;height:6px;border:0;border-radius:var(--r-pill);background:var(--line);overflow:hidden;appearance:none}
 .item-progress progress::-webkit-progress-bar{background:var(--line);border-radius:var(--r-pill)}
@@ -64,7 +64,7 @@ export const ITEM_CSS = `
 .item-parts .m.sets{color:var(--warn-ink)}
 .work-part{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .work-part .field{height:30px;min-width:min(200px,100%)}
-.item-links{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px 18px}
+.item-links{display:flex;flex-direction:column;gap:14px}
 .item-links h3{margin:0 0 4px;font-size:var(--fs-s);font-weight:600;color:var(--muted)}
 .item-links ul{list-style:none;margin:0;padding:0}
 .item-links li{margin:2px 0;overflow-wrap:anywhere}
@@ -101,5 +101,6 @@ export const GOAL_CSS = `
 .gl-kids .t,.gl-row .t{flex:1;min-width:min(200px,100%)}
 .gl-kids .m,.gl-row .m{color:var(--muted);font-size:var(--fs-s)}
 .gl-row .gl-warn{flex-basis:100%;margin:0}
+.gl-boards{display:flex;flex-wrap:wrap;gap:4px 16px;margin:8px 0 0;font-size:var(--fs-s)}
 @media (max-width:640px){.gl-tiles{grid-template-columns:1fr}.gl-row{margin-left:calc(var(--depth) * 10px)}}
 `;

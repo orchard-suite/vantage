@@ -14,7 +14,7 @@ const line = (text: string): string => text.split('\n')[0]!.slice(0, 160);
 
 /** How each end of a claim reads in history (VAN-3080). */
 const RELEASED: Record<ReleaseHow, string> = {
-  finished: 'released, its run finished',
+  finished: 'released: the run finished its work on it',
   released: 'released',
   exited: 'released: its run exited before it finished',
   lost: 'released: its run stopped answering before it finished',
@@ -83,6 +83,8 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
       return d.to ? (d.to.agentId ? 'delegated it to one agent' : "delegated it to the owner's agents") : 'took the delegation back';
     case 'scoped':
       return d.scope ? `put it in scope ${d.scope}` : "put it back in its workspace's scope";
+    case 'timed':
+      return d.hours ? `logged ${d.hours} h for ${d.day}${d.note ? `: ${line(d.note)}` : ''}` : `took back the time logged for ${d.day}`;
     case 'against':
       return `proposed against the plan as it stood for ${Object.keys(d.items).length} item${Object.keys(d.items).length === 1 ? '' : 's'}`;
   }

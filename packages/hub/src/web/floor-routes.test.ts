@@ -23,7 +23,7 @@ async function seeded() {
   const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string; id: string }[])[0]!;
   expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: WORK }) })).status).toBe(201);
   const wsId = (await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [ws.slug]))[0]!.id;
-  await replaceScopes(t.ctx.db, me.principal.orgId, 'hub', [{ id: 'shop', name: 'Shop', kind: 'program', steward: 'ada@example.com', facets: [], profile: {}, topics: {} }]);
+  await replaceScopes(t.ctx.db, me.principal.orgId, 'hub', [{ id: 'shop', name: 'Shop', kind: 'program', steward: 'ada@example.com', facets: [], profile: {}, topics: {} }, { id: 'yard', name: 'Yard', kind: 'program', facets: [], profile: {}, topics: {} }]);
   await setWorkspaceScope(t.ctx.db, me.principal.orgId, wsId, 'shop');
   for (const [i, title] of ['Cache the prices', 'Read through the cache'].entries()) await put(t.ctx, me.principal, { kind: 'SW', title, owner: 'me' }, `p${i}`);
   const agent = await createAgent(t.ctx.db, { orgId: me.principal.orgId, userId: me.principal.userId, name: 'shop', client: 'claude-code', host: 'laptop-1' });
@@ -53,6 +53,16 @@ describe("the Floor's pages", () => {
     expect((await get('/floor?owner=me')).html).toContain('data-run="run-a"');
     expect((await get('/floor?scope=shop')).html).toContain('data-run="run-a"');
     expect((await get('/floor?scope=elsewhere')).html).toContain('No agent is at work here right now.');
+  });
+
+  test("the Program row holds only the programs the reader's own spaces sit under", async () => {
+    const { get, other } = await seeded();
+    const mine = (await get('/floor')).html;
+    expect(mine).toContain('href="/floor?scope=shop"');
+    expect(mine).not.toContain('href="/floor?scope=yard"');
+    const theirs = (await get('/floor', other)).html;
+    expect(theirs).not.toContain('scope=shop');
+    expect(theirs).not.toContain('<span>Program</span>');
   });
 
   test('a reader who sees none of its items sees no run and no agent', async () => {

@@ -7,6 +7,9 @@
 import { programPartText, programThing } from '../program/thing.ts';
 import { programBody } from './program-page.ts';
 import { analyticsHref, analyticsHtml, analyticsView } from './analytics-page.ts';
+import { timeBody, TIME_SCRIPT } from './time-page.ts';
+import { timesheetThing } from '../time/text.ts';
+import { timeSetting } from '../time/settings.ts';
 import { escapeHtml } from './html.ts';
 import { Hono } from 'hono';
 import type { AppContext } from '../context.ts';
@@ -32,7 +35,7 @@ import { flowHref } from './flow-page.ts';
 import { bodyOf, cardOf, filesOf, find } from '../tracking/read.ts';
 import { relatedOf } from '../tracking/related.ts';
 import { planBody } from './item-tree.ts';
-import { classOf, kindByPrefix, type KindRow } from '../tracking/kinds.ts';
+import { classOf, kindByPrefix, requestKindOf, type KindRow } from '../tracking/kinds.ts';
 import { isRequest } from '../tracking/risk.ts';
 import { requestBody, REQUEST_SCRIPT } from './request-page.ts';
 import { DUE_FILTERS, readsDue, type DueFilter } from '../tracking/due.ts';
@@ -130,12 +133,14 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     return c.html(appPage({ title: q.name, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'work' }, agents, body: queryBody(q, a, slug, board, look) }, look === 'roadmap' ? ROADMAP_LOADER : ''));
   });
 
-  // A program's front door (VAN-3029): anyone in the organization files a request of a kind built on the shipped request.
-  app.get('/request/:prefix', async (c) => {
+  // A space's front door (VAN-3029, VAN-3103): anyone in the organization files a request at /request/<space>, the space's one
+  // request kind; /request/<PREFIX> names the kind itself. Prefixes and workspace slugs share one namespace, so neither shadows the other.
+  app.get('/request/:at', async (c) => {
     const p = c.get('principal');
     if (!p) throw unauthorized();
-    const kind = await kindByPrefix(ctx.db, p.orgId, c.req.param('prefix'));
-    if (!kind || !isRequest(kind.definition)) throw new HttpError(404, `no kind of request ${c.req.param('prefix')}`);
+    const named = c.req.param('at');
+    const kind = (await kindByPrefix(ctx.db, p.orgId, named)) ?? (await requestKindOf(ctx.db, p.orgId, named));
+    if (!kind || !isRequest(kind.definition)) throw new HttpError(404, `no space or kind of request ${named}`);
     const at = await maybe<{ slug: string; scope: string | null }>(ctx.db, 'select slug, scope from workspaces where id = $1', [kind.workspace_id]);
     const workspaces = await memberWorkspaces(ctx.db, p);
     const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);
@@ -199,6 +204,22 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
     const csrf = c.get('csrf');
     return c.html(appPage({ title: `analytics/${id}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'analytics' }, agents, body }));
+  });
+
+  // A timesheet (VAN-3095): the week or month timesheet/<period> answers, drawn; ?person= reads another person's, for whoever may.
+  app.get('/time/:period?', async (c) => {
+    const p = c.get('principal');
+    if (!p) throw unauthorized();
+    const person = c.req.query('person') || undefined;
+    const t = await timesheetThing(ctx, p, c.req.param('period') || undefined, person);
+    const setting = await timeSetting(ctx.dbRead, p.orgId);
+    const categories = setting.categories.map((x) => ({ id: x.id, name: x.name }));
+    const body = timeBody({ t, own: t.sheet.userId === p.userId, submitOn: setting.submit.on && !!setting.submit.endpoint, ...(person ? { person } : {}), today: dayOf(), categories });
+    const workspaces = await memberWorkspaces(ctx.db, p);
+    const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);
+    const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
+    const csrf = c.get('csrf');
+    return c.html(appPage({ title: 'Timesheet', nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'other' }, agents, crumbs: [{ label: 'Timesheet' }], body }, TIME_SCRIPT));
   });
 
   app.get('/w/:workspace/work/:key', async (c) => {
@@ -269,7 +290,8 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
     const csrf = c.get('csrf');
     const body = goalsBody(view, workspace ? spaceName(workspace, p.userId) : view.workspace);
-    return c.html(appPage({ title: `Goals ${view.year}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: workspace ? { kind: 'workspace', slug: workspace.slug } : { kind: 'home' }, agents, body }));
+    const crumbs = workspace ? [{ label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` }, { label: `Goals ${view.year}` }] : [{ label: `Goals ${view.year}` }];
+    return c.html(appPage({ title: `Goals ${view.year}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: workspace ? { kind: 'workspace', slug: workspace.slug } : { kind: 'home' }, node: 'goals', crumbs, agents, body }));
   });
 
   // An item's plan (VAN-5011): the roadmap surface over the item and every item below it.

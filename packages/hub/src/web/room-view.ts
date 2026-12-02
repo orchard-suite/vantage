@@ -1,6 +1,6 @@
 /**
  * The Room's page (room.ts reads its model): the space's header with who is
- * in it, the work by class as one bar, then who holds what now, one row per
+ * in it, its goals for the year with their progress, the work by class as one bar, then who holds what now, one row per
  * person and per agent, and under it what is next, what was decided
  * lately, and the space's newest documents. Every key is a chip that links
  * to its thing; the boards by state are one switch away.
@@ -22,6 +22,9 @@ import { plural } from './library.ts';
 import { CLASSES, DECIDED_DAYS, type RoomAway, type RoomMember, type RoomModel } from './room.ts';
 import { money, runHref } from './floor-card.ts';
 import { tookText } from '../tracking/runs-text.ts';
+import type { GoalRow, GoalsView } from '../tracking/goals-view.ts';
+import { rollupByWeight } from '../tracking/goal.ts';
+import { progressBar } from './goal-view.ts';
 
 /** An agent that holds nothing here: where it works now, its last step, how long, and what it spent, from the Floor. */
 function awayRow(a: RoomAway, now: number, names: ReadonlyMap<string, string>): string {
@@ -41,6 +44,8 @@ export interface RoomPage {
   readonly ws: AccessibleWorkspace;
   readonly name: string;
   readonly room: RoomModel;
+  /** The year's goals, when the space keeps a goal kind (VAN-3085). */
+  readonly goals?: GoalsView;
   readonly docs: readonly HomeDocument[];
   /** The line under the title: "Program in Platform". */
   readonly where?: string;
@@ -68,6 +73,29 @@ function bar(r: RoomModel): string {
   const parts = CLASSES.map((c) => [c, r.counts[c] ?? 0] as const).filter(([, n]) => n);
   const label = parts.map(([c, n]) => `${n} ${CLASS_WORD[c]}`).join(', ');
   return `<div class="rm-bar"><div class="rm-strip" role="img" aria-label="${escapeHtml(`${plural(r.total, 'item')}: ${label}`)}">${parts.map(([c, n]) => `<i class="${c}" style="flex:${n}"></i>`).join('')}</div><p class="rm-legend">${parts.map(([c, n]) => `<span>${ring(c)}${n} ${CLASS_WORD[c]}</span>`).join('')}</p></div>`;
+}
+
+/** How many top goals the Room shows before it sends the reader to the goals page. */
+const GOALS_SHOWN = 8;
+
+/** One top goal as a card: its ring, key, weight, title, progress, and where its parent sits when that is another space's goal. */
+function goalCard(g: GoalRow, ws: string): string {
+  const href = itemUrl(ws, g.key);
+  const weight = g.weight !== undefined ? `<span class="rm-size" title="Its weight">${g.weight}%</span>` : '';
+  const kids = g.children.length ? `<span class="rm-line">${plural(g.children.length, 'goal')} under it</span>` : g.above ? `<span class="rm-line">Part of ${escapeHtml(g.above)}</span>` : '';
+  return `<article class="rm-card"><div class="rm-ch">${ring(g.class)}${keyChip(g.key, href, { title: g.title, mark: { ring: g.class } })}${weight}</div><a class="rm-t" href="${escapeHtml(href)}">${escapeHtml(g.title)}</a>${progressBar(g.goal.progress, g.key)}${kids}</article>`;
+}
+
+/** The year's goals: their progress together by weight, then the heaviest as cards. */
+function goalsPanel(v: GoalsView, ws: AccessibleWorkspace): string {
+  const page = (y: number): string => `${base(ws)}/goals?year=${y}`;
+  const live = v.goals.filter((g) => g.state !== 'dropped');
+  const all = rollupByWeight(live.map((g) => ({ weight: g.weight, progress: g.goal.progress })));
+  const head = `<h2 id="rm-goals">Goals for ${v.year}<span class="ct">${v.goals.length}</span><a class="rm-all" href="${escapeHtml(page(v.year))}">All goals</a><a class="rm-all rm-next-year" href="${escapeHtml(page(v.year + 1))}">${v.year + 1} goals</a></h2>`;
+  if (!v.goals.length) return `<section class="rm-goals" aria-labelledby="rm-goals">${head}<p class="rm-none">No goals for ${v.year} yet.</p></section>`;
+  const sum = live.length ? `<p class="rm-gsum">${progressBar(all, `Goals for ${v.year}`)}<span>together, by weight</span></p>` : '';
+  const rest = v.goals.length > GOALS_SHOWN ? `<a class="btn sm rm-more" href="${escapeHtml(page(v.year))}">${v.goals.length - GOALS_SHOWN} more</a>` : '';
+  return `<section class="rm-goals" aria-labelledby="rm-goals">${head}${sum}<div class="rm-cards rm-gcards">${v.goals.slice(0, GOALS_SHOWN).map((g) => goalCard(g, ws.slug)).join('')}${rest}</div></section>`;
 }
 
 /** One held item as a card: its ring, key, size, and title, and for an agent's run, its step. */
@@ -130,5 +158,5 @@ export function roomHtml(m: RoomPage): string {
   const next = m.hasWork ? lane('rm-next', 'Next, nobody holds it', r.nextTotal, r.next.map(itemLine), r.nextTotal > r.next.length ? { href: work, text: `All ${r.nextTotal}` } : undefined, 'Nothing waits for someone to take it.') : '';
   const decided = lane('rm-dec', 'Decided lately', r.decidedTotal, r.decided.map(recordLine), { href: `${base(m.ws)}/records`, text: r.proposed ? `${plural(r.proposed, 'record')} proposed` : 'All records' }, `Nothing accepted in the last ${DECIDED_DAYS} days.`);
   const docs = lane('rm-docs', 'Docs', m.docsTotal, m.docs.slice(0, 6).map((d) => docLine(slug, d)), m.docsTotal ? { href: `/library?space=${slug}`, text: 'All docs' } : undefined, 'No documents yet. An agent saves one over MCP, or start one with New.');
-  return `<div class="room">${m.above ?? ''}${head}${views}${bar(r)}${holds}<div class="rm-lanes">${next}${decided}${docs}</div>${m.about ? `<section class="rm-about" aria-label="About this space">${m.about}</section>` : ''}</div>`;
+  return `<div class="room">${m.above ?? ''}${head}${views}${m.goals ? goalsPanel(m.goals, m.ws) : ''}${bar(r)}${holds}<div class="rm-lanes">${next}${decided}${docs}</div>${m.about ? `<section class="rm-about" aria-label="About this space">${m.about}</section>` : ''}</div>`;
 }

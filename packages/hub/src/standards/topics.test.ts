@@ -46,11 +46,13 @@ const line = (text: string, topic?: string) => ({ position: { line: text, bindin
 describe('topics a scope hands out', () => {
   let t: TestApp;
   let admin: Agent;
+  let headers: Record<string, string>;
   const read = (address: string): Promise<string> => admin.call('vantage_read', { addresses: [address] });
 
   beforeAll(async () => {
     t = await testApp();
-    admin = await agent(t, (await t.bearer('ada', { admin: true })).headers);
+    headers = (await t.bearer('ada', { admin: true })).headers;
+    admin = await agent(t, headers);
     for (const [name, prefix] of [['Plat', 'PLAT'], ['Pay', 'PAY'], ['Chk', 'CHK'], ['Sec', 'SEC']] as const) {
       await admin.call('vantage_tool', { tool: 'vantage_workspaces', arguments: { action: 'create', name } });
       await admin.call('vantage_tool', { tool: 'vantage_registries', arguments: { action: 'create', workspace: name.toLowerCase(), prefix, name: `${name} decisions` } });
@@ -88,6 +90,18 @@ describe('topics a scope hands out', () => {
     expect(acme).not.toContain('PLAT-2001');
     expect(checkout).not.toContain('PLAT-2001');
     expect(await read('standard/platform')).toContain('PLAT-2001, own');
+  });
+
+  test('the standard page sets a handed line apart and names the space that set it, not the scope that handed the topic', async () => {
+    const html = await (await t.app.request('/w/chk/standard', { headers })).text();
+    expect(html).toContain('Platform <span class="sd-topic">topic</span> handed to Plat');
+    expect(html).toContain('Acme hands its platform topic to Plat.');
+    expect(html).toContain('<b class="sd-by">Set by Plat</b>');
+    expect(html).not.toContain('From Acme');
+    expect(html).toContain('0 lines of its own, 1 set by Plat, 1 set by Sec');
+    expect(html).toContain('?from=set%3Aplat');
+    // On the setting space's own standard, the line says how far it reaches.
+    expect(await (await t.app.request('/w/plat/standard', { headers })).text()).toContain('Binds all of Acme: platform topic');
   });
 
   test('the gate refuses a line on a topic its workspace does not hold', async () => {

@@ -6,6 +6,7 @@
  * editions published since, and moves the bookmark to what it answered.
  * The card only counts them, and moves nothing.
  */
+import { TIME_SEEN } from '../tracking/time-seen.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { maybe } from '../db/db.ts';
@@ -52,11 +53,11 @@ interface Changed {
 
 /** The item events after `from` in the scope's tree the caller may see, oldest first. */
 async function changedAfter(ctx: AppContext, p: Principal, scope: string, from: { position: number } | { at: Date }, limit: number): Promise<Changed[]> {
-  const vis = visibleWhere(await reachOf(ctx, p), 4);
+  const vis = visibleWhere(await reachOf(ctx, p), 5);
   const after = 'position' in from ? 'e.position > $3' : 'e.at > $3';
   return ctx.dbRead.query<Changed>(
-    `select e.position, i.key, i.title, i.state, e.data from item_events e join items i on i.id = e.item_id where e.org_id = $1 and ${after} and ${scopeSql(1, 2)} and ${vis.sql} order by e.position limit ${limit}`,
-    [p.orgId, scope, 'position' in from ? from.position : from.at, ...vis.params],
+    `select e.position, i.key, i.title, i.state, e.data from item_events e join items i on i.id = e.item_id where e.org_id = $1 and ${after} and ${scopeSql(1, 2)} and ${TIME_SEEN('e', 4)} and ${vis.sql} order by e.position limit ${limit}`,
+    [p.orgId, scope, 'position' in from ? from.position : from.at, p.userId, ...vis.params],
   );
 }
 

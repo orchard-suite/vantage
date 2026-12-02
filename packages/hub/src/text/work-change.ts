@@ -1,7 +1,8 @@
 /**
  * Writes to the things that set agents to work on their own (VAN-3054):
  * a routine made at `routines`, one changed at `routines/<n>`, and the
- * budgets at `budgets`. The write and the patch verbs both land here.
+ * budgets at `budgets`; and the time a person works (VAN-3095): the
+ * organization's settings at `time` and a person's week at `timesheet/<day>`. The write and the patch verbs both land here.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -10,13 +11,20 @@ import type { ChangeResult } from './change.ts';
 import { ROUTINES } from '../tracking/routine.ts';
 import { writeRoutine } from '../tracking/routine-text.ts';
 import { BUDGETS, writeBudgets } from '../tracking/budget-text.ts';
+import { TIME, writeTime } from '../time/settings.ts';
+import { writeTimesheet } from '../time/text.ts';
 
 /** The addresses these writes take. */
-export type WorkAddress = Extract<Address, { readonly kind: 'routines' | 'routine' | 'budgets' }>;
+export type WorkAddress = Extract<Address, { readonly kind: 'routines' | 'routine' | 'budgets' | 'time' | 'timesheet' }>;
 
-export const isWorkAddress = (a: Address): a is WorkAddress => a.kind === 'routines' || a.kind === 'routine' || a.kind === 'budgets';
+export const isWorkAddress = (a: Address): a is WorkAddress => a.kind === 'routines' || a.kind === 'routine' || a.kind === 'budgets' || a.kind === 'time' || a.kind === 'timesheet';
 
 export async function commitWork(ctx: AppContext, p: Principal, a: WorkAddress, text: string): Promise<ChangeResult> {
+  if (a.kind === 'time') {
+    const r = await writeTime(ctx, p, text, p.surface);
+    return { address: TIME, status: r.status, version: r.version, message: r.message };
+  }
+  if (a.kind === 'timesheet') return writeTimesheet(ctx, p, a.period, a.person, text);
   if (a.kind === 'budgets') {
     const r = await writeBudgets(ctx, p, text);
     return { address: BUDGETS, status: r.status, message: r.message };

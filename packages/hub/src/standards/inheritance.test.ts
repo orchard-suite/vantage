@@ -20,10 +20,12 @@ scopes:
     name: Finance
     kind: department
     parent: acme
+    steward: fay@example.com
   - id: checkout
     name: Checkout
     kind: team
     parent: payments
+    steward: cal@example.com
 workspaces:
   org: acme
   pay: payments

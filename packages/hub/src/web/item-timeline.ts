@@ -8,6 +8,7 @@
  * theirs, at the tracker's time, and the stream is in the order things
  * happened; the mirror's own writes read as the tracker.
  */
+import { TIME_SEEN } from '../tracking/time-seen.ts';
 import type { AppContext } from '../context.ts';
 import type { Found } from '../tracking/access.ts';
 import { NEXT_ROUND, type EventData, type LabelValue, type LinkRel, type Owner, type Said } from '../tracking/state.ts';
@@ -164,7 +165,7 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
         push('held it', held(holders.includes(d.userId) ? holders : [...holders, d.userId]));
         break;
       case 'released':
-        push(d.how === 'stopped' ? "stopped the agent's run" : d.how && d.how !== 'released' ? `released it: its run ${d.how === 'finished' ? 'finished' : d.how === 'exited' ? 'exited before it finished' : d.how === 'lost' ? 'stopped answering' : 'lapsed'}` : 'released it', held(holders.filter((h) => h !== d.userId)));
+        push(d.how === 'stopped' ? "stopped the agent's run" : d.how && d.how !== 'released' ? `released it: ${d.how === 'finished' ? 'the run finished its work on it' : `its run ${d.how === 'exited' ? 'exited before it finished' : d.how === 'lost' ? 'stopped answering' : 'lapsed'}`}` : 'released it', held(holders.filter((h) => h !== d.userId)));
         break;
       case 'watched':
         push('started watching it');
@@ -253,8 +254,8 @@ const TIMELINE_MAX = 500;
 /** An item's timeline from its log, oldest first. */
 export async function timelineOf(ctx: AppContext, f: Found): Promise<{ entries: TimelineEntry[]; older: number }> {
   const rows = await ctx.dbRead.query<{ at: Date; actor_id: string | null; agent_id: string | null; data: EventData }>(
-    `select * from (select at, actor_id, agent_id, data, position from item_events where item_id = $1 order by position desc limit ${TIMELINE_MAX}) e order by position`,
-    [f.item.id],
+    `select * from (select at, actor_id, agent_id, data, position from item_events e where item_id = $1 and ${TIME_SEEN('e', 2)} order by position desc limit ${TIMELINE_MAX}) e order by position`,
+    [f.item.id, f.caller.userId],
   );
   const ids = rows.flatMap((r) => [r.actor_id, ...peopleIn(r.data)]);
   const source = rows.find((r) => r.data.type === 'created')?.data;

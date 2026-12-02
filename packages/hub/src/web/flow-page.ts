@@ -110,7 +110,6 @@ export function newKindBody(ws: AccessibleWorkspace, wsName: string): string {
 }
 
 export const FLOW_CSS = `${RAIL_CSS}
-.fl-page{display:flex;flex-direction:column;gap:20px;max-width:1240px}
 .fl-summary{font-size:var(--fs-l);margin:6px 0 0;max-width:820px}
 .fl-rules{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;max-width:820px}
 .fl-edit{border:1px solid var(--line);border-radius:var(--r-l);background:var(--panel);padding:4px 20px 18px;display:flex;flex-direction:column;gap:12px}

@@ -16,7 +16,7 @@ import type { FavoriteState } from '../favorites/model.ts';
 import { EMPTY_NAV, type ShellNav } from './shell-data.ts';
 import { rail, railOf, tabBar } from './shell-rail.ts';
 import { spacesPanel } from './shell-panel.ts';
-import { FAVORITES_SCRIPT, FRAME_SCRIPT, SEND_JSON } from './shell-script.ts';
+import { FAVORITES_SCRIPT, FRAME_SCRIPT, HIDE_SCRIPT, SEND_JSON } from './shell-script.ts';
 import { PALETTE_SCRIPT, paletteDialog } from './palette.ts';
 import { CREATE_SCRIPT, createDialog, createSpaces } from './create.ts';
 import { GRAMMAR_SCRIPT } from './grammar-script.ts';
@@ -41,14 +41,8 @@ export type FramePlace = { readonly kind: 'home' } | { readonly kind: 'library' 
  * records (or one registry's), its docs, or another of its parts by tab.
  * A page in a space that names none lights the space's own row.
  */
-export type FrameNode = 'room' | 'work' | `work:${string}` | 'records' | `records:${string}` | 'standard' | 'docs' | `doc:${string}` | `part:${string}`;
+export type FrameNode = 'room' | 'work' | 'goals' | `work:${string}` | 'records' | `records:${string}` | 'standard' | 'docs' | `part:${string}`;
 
-/** One document of the open space, for the Docs tree in the Spaces panel; `doc:<slug>` lights it. */
-export interface FrameDoc {
-  readonly slug: string;
-  readonly name: string;
-  readonly icon: IconName;
-}
 
 /** One step of the breadcrumb; the last one is the page itself. A label shaped like a key draws as a key chip. */
 export interface Crumb {
@@ -105,8 +99,6 @@ export interface FrameOptions {
   readonly crumbs?: readonly Crumb[];
   /** Up to three acts in the top bar. */
   readonly actions?: readonly PageAction[];
-  /** The open space's documents: the Docs line opens into their tree. */
-  readonly docs?: readonly FrameDoc[];
 }
 
 const KEY = /^[A-Z][A-Z0-9]*-[0-9A-Za-z]+$/;
@@ -189,5 +181,5 @@ export function appPage(o: FrameOptions, script = ''): string {
   const create = createDialog(createSpaces(o.workspaces, nav.spaces, open));
   const theme = o.user.theme === 'light' || o.user.theme === 'dark' ? o.user.theme : undefined;
   const html = `<div class="shell${panelOpen ? ' panel-open' : ''}"${shellPrefAttrs(nav.prefs, timeZone())}>${rail(o, here, panelOpen)}${spacesPanel(o, here ? undefined : open, node)}<div class="main">${o.csrf ? `<meta name="csrf" content="${escapeHtml(o.csrf)}">` : ''}${o.user.viewing ? viewingBanner(o.user.viewing) : ''}${topBar(o, list, create !== '')}<main class="wrap" id="main">${body}</main></div></div>${tabBar(here, open !== undefined && !here, nav.badges)}${paletteDialog(o.query ?? '')}${create}`;
-  return page(o.title, html, o.nonce, SEND_JSON + FRAME_SCRIPT + GRAMMAR_SCRIPT + FLOOR_CARD_SCRIPT + PREFS_SCRIPT + PALETTE_SCRIPT + (create ? CREATE_SCRIPT : '') + (o.user.favorites ? FAVORITES_SCRIPT : '') + script, theme);
+  return page(o.title, html, o.nonce, SEND_JSON + FRAME_SCRIPT + HIDE_SCRIPT + GRAMMAR_SCRIPT + FLOOR_CARD_SCRIPT + PREFS_SCRIPT + PALETTE_SCRIPT + (create ? CREATE_SCRIPT : '') + (o.user.favorites ? FAVORITES_SCRIPT : '') + script, theme);
 }

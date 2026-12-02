@@ -1,4 +1,4 @@
-/** The frame (VAN-5017): one "you are here", the Spaces panel and its scope tree, the breadcrumb from the scope path, and the lifted crumbs. */
+/** The frame (VAN-5017): one "you are here", the flat Spaces panel and hiding, the breadcrumb from the scope path, and the lifted crumbs. */
 import { beforeAll, describe, expect, test } from 'bun:test';
 import { SAMPLE_YAML, testApp, type TestApp } from '../testing.ts';
 import { liftedCrumbs } from './frame.ts';
@@ -37,11 +37,11 @@ describe('the frame', () => {
       ['/search?q=beacon', 'Search'],
       ['/settings', ''],
       ['/w/beacon', 'Room'],
-      ['/w/beacon?tab=work&kind=BCN', 'BCN Beacon roadmap 1'],
+      ['/w/beacon?tab=work&kind=BCN', 'BCN Roadmap 1'],
       ['/w/beacon/records', 'Records BEA 1'],
       ['/library?space=beacon', 'Docs 1'],
-      ['/w/beacon/beacon-map', 'Beacon map'],
-      ['/w/beacon/work/BCN-1', 'BCN Beacon roadmap 1'],
+      ['/w/beacon/beacon-map', 'Docs 1'],
+      ['/w/beacon/work/BCN-1', 'BCN Roadmap 1'],
       ['/w/beacon/decisions/BEA-3001', 'Records BEA 1'],
     ];
     for (const [path, label] of cases) {
@@ -52,20 +52,35 @@ describe('the frame', () => {
     expect(await page('/settings')).toContain('<a class="rb" href="/settings" data-rail="settings" aria-current="page"');
   });
 
-  test('the panel shows spaces under the scopes that hold them, a program with one namesake space as that space, and no empty scope', async () => {
+  test('the panel is flat: your space first, one heading per scope that owns a space, programs under the scope they work in', async () => {
     const html = await page('/w/comet');
     const panel = html.slice(html.indexOf('<aside class="spaces"'), html.indexOf('</aside>', html.indexOf('<aside class="spaces"')));
-    expect(panel).toContain('<span class="t">Acme</span>');
-    expect(panel).toContain('<span class="t">Platform</span>');
+    // Acme and Unused own no space: no heading. Platform owns Comet and, through its program, Beacon.
+    expect(panel).not.toContain('<span class="t">Acme</span>');
     expect(panel).not.toContain('Unused');
-    // Beacon the program holds only Beacon the space: one row, the space's.
-    expect(panel.match(/<span class="t">Beacon<\/span>/g)?.length).toBe(1);
-    expect(panel).not.toContain('Beacon program');
-    expect(panel.indexOf('<span class="t">Platform</span>')).toBeLessThan(panel.indexOf('href="/w/comet"'));
+    expect(panel).toContain('<div class="spx-scope" title="Platform">');
+    expect(panel).not.toContain('<details class="tn" open>');
+    expect(panel.indexOf('title="Platform"')).toBeLessThan(panel.indexOf('href="/w/beacon"'));
+    expect(panel.indexOf('href="/w/beacon"')).toBeLessThan(panel.indexOf('href="/w/comet"'));
+    expect(panel.indexOf('<span class="t">Your space</span>')).toBeLessThan(panel.indexOf('Starred'));
     // The open space shows its lines; another space does not.
     expect(panel).toContain('href="/library?space=comet"');
     expect(panel).not.toContain('href="/library?space=beacon"');
-    expect(panel).toContain('<span class="t">Your space</span>');
+  });
+
+  test('a hidden space waits under Show hidden, and a heading opens its namesake team space', async () => {
+    await t.json('/api/v1/me/prefs', { method: 'PUT', headers: ada.headers, body: JSON.stringify({ 'spaces.hidden': { hide: ['beacon'], show: [] } }) });
+    await t.json('/api/v1/workspaces', { method: 'POST', headers: { 'idempotency-key': crypto.randomUUID(), ...ada.headers }, body: JSON.stringify({ name: 'Platform' }) });
+    await t.json('/api/v1/workspaces/platform/scope', { method: 'PUT', headers: ada.headers, body: JSON.stringify({ scope: 'platform' }) });
+    const html = await page('/library');
+    const panel = html.slice(html.indexOf('<aside class="spaces"'), html.indexOf('</aside>', html.indexOf('<aside class="spaces"')));
+    expect(panel).toContain('<a class="nv sp-row sp-head" href="/w/platform" title="Platform">');
+    const hidden = panel.slice(panel.indexOf('spx-hidden'));
+    expect(hidden).toContain('<span class="ct">1</span>');
+    expect(hidden).toContain('href="/w/beacon"');
+    expect(hidden).toContain('data-space-act="show" data-space-slug="beacon"');
+    expect(panel.slice(0, panel.indexOf('spx-hidden'))).not.toContain('href="/w/beacon"');
+    await t.json('/api/v1/me/prefs', { method: 'PUT', headers: ada.headers, body: JSON.stringify({ 'spaces.hidden': { hide: [], show: [] } }) });
   });
 
   test('the breadcrumb is the scope path, a key reads as a key chip, and a phone shows the parent and the name', async () => {

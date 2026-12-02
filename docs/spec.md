@@ -701,12 +701,21 @@ export interface IndexTarget {
   never reaches past viewer where only the role lets them in.
 - The hub's pages share one shell (VAN-5010, VAN-5017): a narrow rail with
   Desk, Floor, Spaces, Library, and Search, and Settings and the person's
-  face at its foot; beside it the Spaces panel: Starred, then every space
-  the person may open under its program and team as the scope tree holds
-  them (a program whose one space shares its name shows as that space, a
-  mirror under its sister, a scope with none of the person's spaces left
-  out). The open space shows its Room, its Work by kind, its Records, its
-  Standard, its Docs, and its other parts under More, each with its count
+  face at its foot; beside it the Spaces panel, a flat list: the
+  person's own space, Starred, then one heading per scope that owns a
+  space they see, the organization first and the rest A to Z, never
+  nested. A heading is the scope's team space, the space it owns that
+  bears its name, and opens its Room. A space serving a program sits
+  under the nearest scope above the program; a space no scope owns sits
+  under the organization; a mirror follows its sister. Each person hides
+  any space from the panel (`spaces.hidden`); a mirror they hold no item
+  in starts hidden; hidden spaces wait under Show hidden at the foot,
+  and search, the palette, and links still find them. The open space shows its Room; its Boards, one per kind,
+  named without the space's own name and folded unless the page is one of
+  them; its Goals (one line
+  for every kind built on goal, which leaves the Boards, to
+  `/w/<slug>/goals`); its Records, its Standard, its Docs (one line to the space's
+  documents in the Library), and its other parts under More, each with its count
   (items, records, the standard's edition, documents) from one count the
   pages share. The panel folds from the rail or
   with `[`, and the hub keeps that per person (the preferences below); at
@@ -737,7 +746,7 @@ export interface IndexTarget {
   thing: starred documents sit in the panel's Starred under the starred
   spaces.
 - A document opens inside the shell (`/w/:space/:doc`): the Spaces panel
-  with the space's Docs tree, the top bar with the document's star and
+  with the space's Docs line lit, the top bar with the document's star and
   link, and the canvas in the rest of the window with the viewer's tools
   floating over it (the view tabs and list at the top left, the document
   tools at the top right). Every viewer feature stays: edit, comments,
@@ -777,8 +786,10 @@ export interface IndexTarget {
   notices of the week fold under From the hub, and `/work` and
   `/?show=mentions` land on the Desk. On a phone it is one review card at
   a time, its acts full width, then what comes next. A
-  workspace opens on its Room (`/w/<slug>`): its items by class as one
-  bar, then who holds what now, one row per person and per agent with the
+  workspace opens on its Room (`/w/<slug>`): its goals for the year
+  (next year's while this year holds none), together by weight and the
+  heaviest as cards, each with its progress (VAN-3085); its work by class
+  as one bar, never counting goals, then who holds what now, one row per person and per agent with the
   open items each holds, and each agent that worked there lately but holds
   nothing there now with the run it works elsewhere (from the Floor), then
   what is next and nobody holds, what it
@@ -1453,7 +1464,8 @@ the systems they decide about (VAN-3001).
   the record out of Accepted clears it too. A record whose `inherits` map
   is not empty does not move to another scope, because the map was read
   for the old one. A move into a scope that names no person who owns its
-  records names the owner itself.
+  records names the owner itself. Into a scope whose steward resolves to
+  nobody, only an admin promotes (VAN-3100).
 - **Admins act for owners (VAN-3073).** An admin may move or promote a
   record, set its owner, and rule for the person it waits on at any layer,
   the ruling with `forOwner: true` and never by an agent. Each such
@@ -1539,7 +1551,9 @@ by hand, and published in editions (VAN-3018). The code is
   refused edition with its reasons; the last stays in force. With the
   steward gate on, a scope's own changes wait as a pending edition for its
   steward or an admin (`vantage_standard_publish`); what comes from above
-  publishes at once.
+  publishes at once. A scope whose steward resolves to nobody, and the
+  estate, hold their own changes that way whatever the setting, for an
+  admin (VAN-3100).
 - **Inheritance** (VAN-3019). Everything that reaches a scope applies;
   combining only adds. A record's `inherits` map marks each inherited line
   it touches as `builds`, `refines`, or `departs`, with the edition of its
@@ -2078,11 +2092,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   or incident it became (a move may need `link:<rel>`). Its lifecycle is
   open, mitigating, accepted, closed, realized. A request is filed by
   anyone in the organization, with its title and body, from
-  `/request/<PREFIX>`, the verbs, or a module; triage names its scope,
+  `/request/<space>` (or `/request/<PREFIX>`), the verbs, or a module; triage names its scope,
   owner, and size (a move may need `owner` and `scope`), or what it
   duplicates, asks the asker when it is unclear, and the work it became
   links `came-from` it. Its lifecycle is new, waiting, triaged,
-  accepted, declined, duplicate. Under a delegation, changing a request
+  accepted, declined, duplicate. A space keeps one kind built on each of
+  request, risk, insight, proposal, and goal (VAN-3103): a kind document
+  that would add a second is refused, naming the one the space has, and
+  the `double-kind` insight finds a space that already holds two. Under a delegation, changing a request
   is triage and accepting one is filing. A module or the estate's
   forwarder may file one through the event door. The program read lists
   a scope's open risks by exposure and its untriaged requests (VAN-3029).
@@ -2364,6 +2381,59 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   document already holds: it takes them out of the source in one version
   and keeps each in `view_aliases`, so the source's page with `?view=` of
   one redirects to the document that holds it.
+
+### Time and timesheets
+
+VAN-3095. A person logs time on items and off them, and reads it as a
+timesheet in the time system's own shape (`packages/hub/src/time/`).
+
+- **Time on an item** is the item event `timed` (`userId`, `day`,
+  `hours`, `note`, `line`), written through the one item commit; it
+  changes no item state, and the newest for a person, an item, and a day
+  counts. Time off an item is `time_log`, under a category the
+  organization defines, against a program or none, appended the same way.
+  Hours 0 takes an entry back.
+- **Counts.** Both join `work_facts` as the fact `time` on the day the
+  entry names; a refresh recounts the days new time events name, and a
+  write of time off an item recounts its days. Analytics reads leave
+  `time` out until numbers by person open by the analytics grant
+  (VAN-3094).
+- **Settings** at `time` (`orgs.settings.time`): expected hours per
+  weekday (8:00 Monday to Friday by default), categories, and each
+  scope's charge lines by period, with the time system's keys (project,
+  task, code, project id, service item). An org admin writes it; a
+  scope's steward that scope's lines.
+- **Charge line.** The nearest scope with lines up the tree from the
+  item's scope, its workspace's program, then its workspace's owner; a
+  pick among several is kept on the entry as `<scope>/<id>`, and an entry
+  with none takes the person's last pick there.
+- **Suggestions** fold from a person's own holds (never an agent's) of
+  items in an in-progress state: the day's expected hours left, shared by
+  time held. They count only when confirmed as entries.
+- **Planned time** (`time_planned`) is read from the time system by a
+  reader that replaces whole periods (`replacePlanned`), and shows beside
+  logged time by project and task.
+- **Text.** `timesheet[/<day>|/<YYYY-MM>][/<person>]`: a week's YAML has
+  `entries` (a write sets them), `suggested`, and `sheet`; a month reads
+  only. A person writes only their own; another's hours read only to
+  them and to org admins, and item history, the change feed, run events,
+  and program changes leave out another person's `timed` events.
+- **Submission** (VAN-3096): `time.submit` (`on`, `endpoint`, `secret`)
+  is an admin's; off, nothing is sent. `status: submitted` on a week, or
+  `POST /time/submit`, posts it in schema version 1
+  (`time/time-submission-v1.json`, served at `/time/schema/1`, pinned by
+  its hash so it never changes; a new version goes beside it), signed
+  with the named secret. `time_submissions` keeps what was sent, its
+  callback token only as a hash; `time_submission_events` appends each
+  state (submitted, accepted, rejected, approved) with its reason. The
+  callback `POST /time/submissions/:id/status` takes that token alone. A
+  week submitted, accepted, or approved takes no time until rejected.
+- **Page** `/time/<period>`: the week by charge line with editable cells
+  per item and category, planned beside logged, short days marked,
+  suggestions to confirm, add, copy from week, and totals by program; a
+  month's calendar, lines, and programs; the week's submission state and
+  its Submit act. HTTP: `GET /time/sheets/:period`, `POST /time/entries`,
+  `POST /time/copy`, `POST /time/submit`.
 
 ### Freshness, drift, review
 

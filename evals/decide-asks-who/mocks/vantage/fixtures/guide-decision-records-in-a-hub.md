@@ -215,7 +215,10 @@ names the link changes it.
   decline leaves it where it was. A record whose `inherits:` map is not
   empty is refused: take the map off, move it, and mark the lines again
   against the new scope's edition. A scope whose steward is no person
-  (an organization with nobody named) needs `owner` on the move.
+  (a team) needs `owner` on the move. A scope whose steward resolves to
+  nobody (an organization with nobody named) takes a promotion only from
+  an admin, who names the owner and keeps the people who decided in
+  `deciders` (VAN-3100); anyone else is refused: ask an admin.
 - An admin may act for an owner at any layer when the owner cannot or
   needs help: move or promote the record, set its owner, and accept or
   decline for them with `forOwner: true` on the ruling (a person's act,

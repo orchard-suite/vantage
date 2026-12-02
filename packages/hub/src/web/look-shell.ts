@@ -58,8 +58,20 @@ export const FRAME_CSS = `
 .sp-star:hover{background:var(--hover);color:var(--ink)}
 .sp-star[aria-pressed=true]{color:var(--ink2)}.sp-star[aria-pressed=true] svg{fill:currentColor}
 .side-row.dragging{opacity:.5}
+.side-row.two>.nv{padding-right:52px}
+.sp-hide{opacity:0;cursor:pointer}.side-row.two>.sp-hide{right:26px}
+.side-row:hover>.sp-hide,.sp-hide:focus-visible{opacity:1}.sp-hide:hover{background:var(--hover);color:var(--ink)}
+.spaces .sp-row .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spaces .sp-head .t{color:var(--ink);font-weight:var(--w-medium)}
+.spaces .sp-you>.avatar{flex:none}
+.spx-groups{gap:8px}
+.spx-grp{display:flex;flex-direction:column;gap:1px}
+.spx-scope{display:flex;align-items:center;gap:7px;min-height:28px;padding:5px 8px;color:var(--muted);font-size:var(--fs-m);font-weight:var(--w-medium)}
+.spx-scope>svg{flex:none}.spx-scope .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.grp-rows{margin-left:12px;display:flex;flex-direction:column;gap:1px}
+@media (hover:none){.sp-hide{display:none}.spx-hidden .sp-hide{display:inline-flex;opacity:1}}
 .side-hint{margin:0;padding:2px 8px 4px;color:var(--muted);font-size:var(--fs-xs)}
-.src-mark{flex:none;color:var(--muted);display:inline-flex;margin-top:1px}
+.sp-row .src-mark{flex:none;color:var(--muted);display:inline-flex;margin-top:1px}
 .spx-foot{margin-top:auto;padding-top:12px;display:flex;flex-direction:column;gap:1px}
 .spx-foot .nv>svg:last-child{margin-left:auto;transform:rotate(-90deg);transition:transform var(--d-1) var(--ease)}
 .spx-foot details[open]>.nv>svg:last-child{transform:none}
@@ -139,7 +151,7 @@ export const FRAME_CSS = `
 .spx-close{display:inline-grid}.spx-head .hint{display:none}
 .spaces .nv{min-height:44px;padding:11px 10px}
 .spx-filter{height:44px}
-.sp-act{top:11px}
+.sp-act{top:0;right:0;width:44px;height:44px}.side-row.two>.sp-hide{right:44px}.side-row>.nv{padding-right:48px}.side-row.two>.nv{padding-right:92px}.spx-filter input{align-self:stretch}.spx-scope{min-height:44px}
 .topbar{flex-wrap:nowrap;padding:4px 8px 4px 12px;min-height:52px}
 .topbar .crumb{display:none}
 .crumb-ph{display:flex;align-items:center;gap:4px;flex:1;min-width:0;font-size:var(--fs-m);color:var(--muted)}

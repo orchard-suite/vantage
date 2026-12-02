@@ -67,7 +67,8 @@ describe('a base that takes a label off', () => {
   test('reaches the kinds built on it: refused while one strands, and its relabel map moves their items', async () => {
     const BASE = 'title: Team goals\nkind: { prefix: TG, name: Team goals, base: goal, labels: [{ name: team, type: text }] }\nviews: []\n';
     const { t, owner, save } = await seeded(BASE);
-    const ws = ((await t.json('/api/v1/workspaces', { headers: owner.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
+    // A space keeps one goal kind (VAN-3103), so the kind built on TG lives in a space of its own.
+    const ws = ((await t.json('/api/v1/workspaces', { method: 'POST', headers: owner.headers, body: JSON.stringify({ name: 'My goals space' }) })).body as { slug: string }).slug;
     expect((await t.json(`/api/v1/workspaces/${ws}/documents`, { method: 'POST', headers: owner.headers, body: JSON.stringify({ yaml: 'title: My goals\nkind: { prefix: MG, name: My goals, base: TG }\nviews: []\n' }) })).status).toBe(201);
     await put(t.ctx, owner.principal, { kind: 'MG', title: 'Learn Go', labels: { team: 'platform', year: 2027 } }, 'p1');
     const dropped = BASE.replace(', labels: [{ name: team, type: text }]', '');

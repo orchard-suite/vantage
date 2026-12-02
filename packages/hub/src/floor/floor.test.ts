@@ -71,6 +71,17 @@ describe('the Floor reads runs by where they stand', () => {
     expect(r!.stop?.heldUntil).toBeDefined();
     expect((await refusal(resumeRun(t.ctx, me.principal, 'run-a'))).message).toContain('no longer beats');
   });
+  test('a run that left one item unfinished and acted on another after shows the unfinished one', async () => {
+    const { t, me, run } = await seeded();
+    const a = run('run-a');
+    await beat(t.ctx, a, undefined);
+    await claim(t.ctx, a, 'SW-1', undefined, 'c1');
+    await stopRun(t.ctx, me.principal, 'run-a');
+    await claim(t.ctx, a, 'SW-2', undefined, 'c2');
+    await finish(t.ctx, a, 'SW-2', { run: { summary: 'Reads go through the cache.', proof: [] } }, 'f1');
+    const [r] = await floorRuns(t.ctx, me.principal);
+    expect(r).toMatchObject({ state: 'stopped', item: { key: 'SW-1' }, last: { key: 'SW-2' } });
+  });
 });
 
 describe('a person stops, resumes, and steers a run, and the run hears it on its next beat', () => {

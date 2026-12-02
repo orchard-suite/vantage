@@ -10,6 +10,7 @@
  * Each reads everyone's runs or only the caller's own (`mine`). Every
  * read holds only events on items the caller may see.
  */
+import { TIME_SEEN } from './time-seen.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { maybe } from '../db/db.ts';
@@ -324,24 +325,24 @@ export async function isRun(ctx: AppContext, p: Principal, id: string): Promise<
 export async function runWhole(ctx: AppContext, p: Principal, id: string, opts: { after?: number; within?: Where; mine?: boolean } = {}): Promise<RunWhole> {
   const run = await maybe<RunRow>(ctx.dbRead, 'select id, user_id, agent_id, started_at, last_at, events, handout from runs where org_id = $1 and id = $2', [p.orgId, id]);
   if (!run) throw new HttpError(404, `no run ${id}; runs/<scope> lists the runs in a scope`);
-  const vis = visibleWhere(await reachOf(ctx, p), 4);
+  const vis = visibleWhere(await reachOf(ctx, p), 5);
   const limit = opts.after !== undefined ? RUN_EVENTS_PAGE : RUN_EVENTS;
-  const own = 'e.org_id = $1 and e.run = $2 and e.actor_id is not distinct from $3';
+  const own = `e.org_id = $1 and e.run = $2 and e.actor_id is not distinct from $3 and ${TIME_SEEN('e', 4)}`;
   const events = await ctx.dbRead.query<{ position: string; at: Date; key: string; type: EventData['type']; data: EventData; renewals: Renewals | null }>(
     `select e.position, e.at, i.key, e.type, e.data, ${RENEWALS_SQL('e')} as renewals from item_events e join items i on i.id = e.item_id
       where ${own} and ${UNRENEWED_SQL('e')} and ${vis.sql}${opts.after !== undefined ? ` and e.position > ${Number(opts.after)}` : ''} order by e.position limit ${limit + 1}`,
-    [p.orgId, id, run.user_id, ...vis.params],
+    [p.orgId, id, run.user_id, p.userId, ...vis.params],
   );
-  const counted = await maybe<{ n: string | number }>(ctx.dbRead, `select count(*) as n from item_events e join items i on i.id = e.item_id where ${own} and ${UNRENEWED_SQL('e')} and ${vis.sql}`, [p.orgId, id, run.user_id, ...vis.params]);
+  const counted = await maybe<{ n: string | number }>(ctx.dbRead, `select count(*) as n from item_events e join items i on i.id = e.item_id where ${own} and ${UNRENEWED_SQL('e')} and ${vis.sql}`, [p.orgId, id, run.user_id, p.userId, ...vis.params]);
   if (!Number(counted?.n ?? 0) && !run.handout) throw new HttpError(404, `no run ${id} you can see; runs/<scope> lists the runs in a scope`);
   const worked = await ctx.dbRead.query<{ id: string; key: string; title: string; state: string; class: string; size: string | null; first: Date; claimed: Date | null; ran: RunRecord | null; only_created: boolean }>(
     `select i.id, i.key, i.title, i.state, i.class, i.labels->>'size' as size, min(e.at) as first, min(e.at) filter (where e.type = 'claimed') as claimed,
             (array_agg(e.data->'run' order by e.position desc) filter (where e.type = 'ran'))[1] as ran, bool_and(e.type = 'created') as only_created
        from item_events e join items i on i.id = e.item_id where ${own} and ${vis.sql}
       group by i.id, i.key, i.title, i.state, i.class, i.labels->>'size' order by min(e.position)`,
-    [p.orgId, id, run.user_id, ...vis.params],
+    [p.orgId, id, run.user_id, p.userId, ...vis.params],
   );
-  const filed = await ctx.dbRead.query<{ key: string; title: string }>(`select i.key, i.title from item_events e join items i on i.id = e.item_id where ${own} and e.type = 'created' and ${vis.sql} order by e.position`, [p.orgId, id, run.user_id, ...vis.params]);
+  const filed = await ctx.dbRead.query<{ key: string; title: string }>(`select i.key, i.title from item_events e join items i on i.id = e.item_id where ${own} and e.type = 'created' and ${vis.sql} order by e.position`, [p.orgId, id, run.user_id, p.userId, ...vis.params]);
   const items = worked.filter((w) => !w.only_created);
   // Shipped is the item's first move into a done state after the run first took it, by anyone: the run itself, or the hub on its proof.
   const shipped = items.length

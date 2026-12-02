@@ -8,7 +8,7 @@ export const GRAMMAR_CSS = `
 .key,a.key{font-family:var(--mono);font-size:var(--fs-s);font-weight:400;color:var(--muted);white-space:nowrap;text-decoration:none}
 a.key{cursor:pointer}
 a.key:hover{text-decoration:underline;text-underline-offset:2px;color:var(--ink2)}
-.v-key,.ib-key,.ref{white-space:nowrap}
+.v-key,.ref{white-space:nowrap}
 .phead{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:4px 12px;align-items:start}
 .ptile{width:28px;height:28px;border-radius:var(--r-m);display:grid;place-items:center;background:var(--sunken);box-shadow:inset 0 0 0 1px var(--line);color:var(--muted);margin-top:2px}
 .ptile .ring{width:16px;height:16px}

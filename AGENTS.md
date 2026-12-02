@@ -21,6 +21,14 @@ same pass.
 
 - Bun monorepo. `bun install`, `bun run build` (viewer bundle), `bun run check`
   (typecheck, tests, file-size gate). Tests sit next to their source.
+- `bun run test` splits the test files across processes (`scripts/test.ts`),
+  balanced by each file's time on the last run, and `bun run check` runs the
+  typecheck beside it. Files run at the same time, so a test file never
+  shares a fixed port, path, or database with another; the real-Postgres
+  proofs that share `VANTAGE_TEST_DATABASE_URL` stay in one process. `bun
+  run test <files>` is plain `bun test` for a few files. A hub test's
+  database is a copy of one migrated template per process
+  (`packages/hub/src/testing.ts`), never a fresh start.
 - The layout engine is the product. A change to `packages/layout` is verified
   by rendering `examples/*/*.vantage.yaml` to PNG and looking at the pictures,
   not only by the metrics. `bun packages/cli/src/main.ts render <file>

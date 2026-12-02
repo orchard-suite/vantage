@@ -2,8 +2,8 @@
  * The facts the detectors read (VAN-3032), gathered once per run for one
  * organization: waits on outside tickets, agents' runs on open items, run
  * spend per scope and week, the forecast's milestones, work under way and its last event, the
- * editions of standards the machine gate refused for a departure, and the
- * scopes whose steward names nobody.
+ * editions of standards the machine gate refused for a departure, the
+ * scopes whose steward names nobody, and the spaces holding two kinds of one job.
  */
 import type { Db } from '../db/db.ts';
 import { dayOf } from '../day.ts';
@@ -11,7 +11,8 @@ import { agentLabels } from '../auth/agents.ts';
 import { TICKET_NOT_CLOSED, TICKET_UNREADABLE, parseTicket } from '../tracking/tickets.ts';
 import { forecastOf, NOT_WORK } from '../forecast/plan.ts';
 import { scopeName } from '../standards/model.ts';
-import type { Facts, LostSteward, RunTrouble, StaleRef } from './detector.ts';
+import type { DoubleKind, Facts, LostSteward, RunTrouble, StaleRef } from './detector.ts';
+import { jobOf, type KindDef } from '../tracking/kinds.ts';
 import { cameBackFacts, spendFacts, waitFacts } from './work-facts.ts';
 import { qualifiedRef } from '@vantage/model';
 import type { Retire } from '../decisions/types.ts';
@@ -42,21 +43,44 @@ async function runs(db: Db, orgId: string, now: Date): Promise<RunTrouble[]> {
   return out.map(({ agentId, ...o }) => ({ ...o, agent: labels.get(agentId) ?? 'an agent' }));
 }
 
-/** The scopes that serve a workspace or open work and whose steward resolves to nobody (VAN-3024). */
+/**
+ * The scopes that serve a workspace or open work and whose steward resolves to nobody (VAN-3024).
+ * A top scope that names no steward is the admins' to hold, not a finding; a scope whose steward
+ * is another such scope folds into that scope's finding (VAN-3100).
+ */
 async function lostStewards(db: Db, orgId: string): Promise<LostSteward[]> {
-  const rows = await db.query<{ id: string; name: string; parent: string | null; steward: string | null; workspaces: string[] | null; ownerless: number }>(
+  const rows = await db.query<{ id: string; name: string; parent: string | null; steward: string | null; workspaces: string[] | null; ownerless: number; names_scope: boolean }>(
     `select s.id, s.name, s.parent, s.steward,
             (select array_agg(w.slug order by w.slug) from workspaces w where w.org_id = s.org_id and w.scope = s.id and w.disabled_at is null) as workspaces,
-            (select count(*)::int from items i where i.org_id = s.org_id and ${SCOPE} = s.id and i.class in ('not-started', 'in-progress') and i.owner_id is null and ${inService('i.workspace_id')}) as ownerless
+            (select count(*)::int from items i where i.org_id = s.org_id and ${SCOPE} = s.id and i.class in ('not-started', 'in-progress') and i.owner_id is null and ${inService('i.workspace_id')}) as ownerless,
+            exists (select 1 from scopes t where t.org_id = s.org_id and t.id = s.steward) as names_scope
        from scopes s where s.org_id = $1
+        and not (s.parent is null and s.steward is null)
         and (exists (select 1 from workspaces w where w.org_id = s.org_id and w.scope = s.id and w.disabled_at is null)
           or exists (select 1 from items i where i.org_id = s.org_id and i.scope = s.id and i.class in ('not-started', 'in-progress') and ${inService('i.workspace_id')}))
       order by s.id`,
     [orgId],
   );
-  const out: LostSteward[] = [];
-  for (const r of rows) if (!(await stewardOf(db, orgId, r.id))) out.push({ scope: r.id, name: r.name, parent: r.parent, steward: r.steward, ownerless: Number(r.ownerless), workspaces: r.workspaces ?? [] });
-  return out;
+  const lost: LostSteward[] = [];
+  for (const r of rows) if (!(await stewardOf(db, orgId, r.id))) lost.push({ scope: r.id, name: r.name, parent: r.parent, steward: r.steward, namesScope: r.names_scope, namedBy: [], ownerless: Number(r.ownerless), workspaces: r.workspaces ?? [] });
+  const byId = new Map(lost.map((s) => [s.scope, s]));
+  // The finding a scope folds into: the end of its chain of scope stewards that are findings too.
+  const rootOf = (s: LostSteward): LostSteward => {
+    const seen = new Set([s.scope]);
+    let at = s;
+    for (let next = at.namesScope && at.steward ? byId.get(at.steward) : undefined; next && !seen.has(next.scope); next = at.namesScope && at.steward ? byId.get(at.steward) : undefined) {
+      seen.add(next.scope);
+      at = next;
+    }
+    return at;
+  };
+  const out = new Map<string, LostSteward>();
+  for (const s of lost) {
+    const root = rootOf(s);
+    const was = out.get(root.scope) ?? root;
+    out.set(root.scope, root === s ? was : { ...was, namedBy: [...was.namedBy, s.name], ownerless: was.ownerless + s.ownerless, workspaces: [...was.workspaces, ...s.workspaces] });
+  }
+  return [...out.values()];
 }
 
 /** Whether record `s` names a record on purpose: in supersedes, amends, or related. */
@@ -141,5 +165,23 @@ export async function gatherFacts(db: Db, orgId: string, now = new Date()): Prom
   const departures = (await db.query<{ scope: string; version: number; problems: string[] }>("select scope, version, problems from standard_editions where org_id = $1 and state = 'refused'", [orgId]))
     .map((r) => ({ scope: scopeName(r.scope), version: Number(r.version), problems: r.problems.filter((x) => x.includes('departs from')) }))
     .filter((d) => d.problems.length);
-  return { today, ticketWaits, runs: await runs(db, orgId, now), spend: await spendFacts(db, orgId, today), cameBack: await cameBackFacts(db, orgId, today), waits: await waitFacts(db, orgId, today), milestones, underWay, departures, lostStewards: await lostStewards(db, orgId), stale: await staleRefs(db, orgId) };
+  return { today, ticketWaits, runs: await runs(db, orgId, now), spend: await spendFacts(db, orgId, today), cameBack: await cameBackFacts(db, orgId, today), waits: await waitFacts(db, orgId, today), milestones, underWay, departures, lostStewards: await lostStewards(db, orgId), stale: await staleRefs(db, orgId), doubles: await doubleKinds(db, orgId) };
+}
+
+/** The spaces in service that hold two or more kinds of one job a space keeps one kind for (VAN-3103). */
+async function doubleKinds(db: Db, orgId: string): Promise<DoubleKind[]> {
+  const rows = await db.query<{ slug: string; name: string; scope: string | null; prefix: string; kind: string; definition: KindDef; items: number; document: string }>(
+    `select w.slug, w.name, w.scope, k.prefix, k.name as kind, k.definition, d.slug as document, (select count(*)::int from items i where i.kind_id = k.id) as items
+       from item_kinds k join workspaces w on w.id = k.workspace_id join documents d on d.id = k.document_id where k.org_id = $1 and ${inService('w.id')} order by w.slug, k.prefix`,
+    [orgId],
+  );
+  const by = new Map<string, DoubleKind>();
+  for (const r of rows) {
+    const job = jobOf(r.definition);
+    if (!job) continue;
+    const key = `${r.slug} ${job}`;
+    const was = by.get(key) ?? { workspace: r.slug, name: r.name, scope: r.scope, job, kinds: [] };
+    by.set(key, { ...was, kinds: [...was.kinds, { prefix: r.prefix, name: r.kind, items: Number(r.items), document: `${r.slug}/${r.document}` }] });
+  }
+  return [...by.values()].filter((d) => d.kinds.length > 1);
 }

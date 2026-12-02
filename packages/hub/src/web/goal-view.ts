@@ -85,10 +85,17 @@ function goalRowHtml(r: GoalRow, workspace: string, depth: number): string {
   return self + r.children.map((c) => goalRowHtml(c, workspace, depth + 1)).join('');
 }
 
+/** Each goal kind's own board, where its items list, sort, and filter like any kind's. */
+function boards(v: GoalsView): string {
+  if (!v.kinds.length) return '';
+  const href = (prefix: string): string => `/w/${encodeURIComponent(v.workspace)}?tab=work&kind=${encodeURIComponent(prefix)}`;
+  return `<p class="gl-boards">${v.kinds.map((k) => `<a class="link" href="${escapeHtml(href(k.prefix))}">${escapeHtml(k.prefix)} ${escapeHtml(k.name)} as a board</a>`).join('')}</p>`;
+}
+
 /** A workspace's goals for one year, with the years either side. */
 export function goalsBody(v: GoalsView, name: string): string {
   const year = (y: number, text: string): string => `<a class="btn ghost sm" href="/w/${encodeURIComponent(v.workspace)}/goals?year=${y}">${escapeHtml(text)}</a>`;
-  const head = `<header class="dec-head"><span class="ref">${escapeHtml(name)} · goals</span><h1>Goals for ${v.year}</h1><div class="ws-meta">${year(v.year - 1, String(v.year - 1))}${year(v.year + 1, String(v.year + 1))}<span>Each goal's progress comes from its measure, its children by weight, or the work toward it.</span></div></header>`;
+  const head = `<header class="dec-head"><span class="ref">${escapeHtml(name)} · goals</span><h1>Goals for ${v.year}</h1><div class="ws-meta">${year(v.year - 1, String(v.year - 1))}${year(v.year + 1, String(v.year + 1))}<span>Each goal's progress comes from its measure, its children by weight, or the work toward it.</span></div>${boards(v)}</header>`;
   if (!v.kinds.length) return `<div class="dec-page">${head}<p class="gl-none">This workspace keeps no goals. A kind built on the shipped goal holds them: <code>kind: { prefix: GOAL, name: Goals, base: goal }</code>.</p></div>`;
   const weights = v.weights ? `<p class="gl-warn" role="note">Weights: ${escapeHtml(v.weights)}.</p>` : '';
   const rows = v.goals.length ? `<ul class="gl-list">${v.goals.map((g) => goalRowHtml(g, v.workspace, 0)).join('')}</ul>` : `<p class="gl-none">No goals for ${v.year} yet.</p>`;
