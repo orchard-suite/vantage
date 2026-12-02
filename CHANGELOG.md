@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.131.1](https://github.com/orchard-suite/vantage/compare/v4.131.0...v4.131.1) (2026-12-02)
+
+### Bug Fixes
+
+* **vantage:** a goal's parts list every goal under it ([ed54d0f](https://github.com/orchard-suite/vantage/commit/ed54d0f056752cf04d2556af08c1a0d13279c77e))
+
 ## [4.131.0](https://github.com/orchard-suite/vantage/compare/v4.130.0...v4.131.0) (2026-12-02)
 
 ### Features
