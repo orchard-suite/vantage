@@ -19,9 +19,9 @@ async function seeded(): Promise<{ t: TestApp; admin: H; pat: H }> {
 const put = (t: TestApp, path: string, headers: H, body: unknown) => t.json(path, { method: 'PUT', headers, body: JSON.stringify(body) });
 const listed = (body: Record<string, unknown>): string[] => (body['favorites'] as { slug: string }[]).map((f) => f.slug);
 
-/** The slugs the sidebar's Favorites list draws, in order. */
+/** The slugs the Spaces panel lists under Starred, in order. */
 function sidebarFavorites(html: string): string[] {
-  const nav = /<nav class="nav" aria-label="Favorites"[^>]*>([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? '';
+  const nav = /<nav class="spx-list" aria-label="Starred"[^>]*>([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? '';
   return [...nav.matchAll(/data-fav="([^"]+)"/g)].map((m) => m[1]!);
 }
 
@@ -33,7 +33,7 @@ describe('favorite workspaces', () => {
     expect(listed(saved.body)).toEqual(['web', 'shop']);
     const html = await (await t.app.request('/', { headers: pat })).text();
     expect(sidebarFavorites(html)).toEqual(['web', 'shop']);
-    const spaces = /<nav class="nav" aria-label="Spaces">([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? '';
+    const spaces = /<nav class="spx-list" aria-label="Spaces">([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? '';
     expect(spaces).toContain('href="/w/web"');
     expect(spaces).toContain('data-fav-act="remove" data-fav-slug="web"');
     expect(spaces).toContain('data-fav-act="add" data-fav-slug="acme"');

@@ -77,5 +77,5 @@ export function importHtml(m: ImportPageModel): string {
 <footer><span class="f-hint">Anything can change later, in the YAML or by steering the layout.</span><button class="btn ghost" type="button" id="imp-again" hidden>Choose another</button><a class="btn" href="/w/${encodeURIComponent(ws.slug)}">Cancel</a><button class="btn primary" type="button" id="imp-go" disabled>Import</button></footer>
 </section>`;
   const { spaces, shared, starred } = frameWorkspaces(m.workspaces, m.documents, m.user.id);
-  return appPage({ title: `Import into ${name}`, nonce: m.nonce, ...(m.csrf ? { csrf: m.csrf } : {}), user: m.user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'workspace', slug: ws.slug }, agents: m.agents, body }, SCRIPT);
+  return appPage({ title: `Import into ${name}`, nonce: m.nonce, ...(m.csrf ? { csrf: m.csrf } : {}), user: m.user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'workspace', slug: ws.slug }, node: 'docs', agents: m.agents, body }, SCRIPT);
 }

@@ -13,7 +13,7 @@ import type { Config } from '../config.ts';
 import { sumDisk, type AdminPerson, type AdminWorkspace, type FoundDiagram, type Footprint } from './admin-data.ts';
 import type { AdminConnector, AdminPublication } from './admin-flows.ts';
 import { escapeHtml } from './html.ts';
-import { avatar } from './frame.ts';
+import { avatar } from './people-faces.ts';
 import { plural, when } from './library.ts';
 import { adminPage, bytes, diskBar, diskKey, treemap, type AdminFrame, type MapTile } from './admin-kit.ts';
 import { flows } from './admin-flows.ts';

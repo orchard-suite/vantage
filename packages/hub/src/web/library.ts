@@ -5,7 +5,7 @@
 import { mayDeleteDocument, type AccessibleWorkspace } from '../authz.ts';
 import type { HomeDocument } from './home-data.ts';
 import { escapeHtml, updatedLabel } from './html.ts';
-import { avatar } from './frame.ts';
+import { avatar } from './people-faces.ts';
 import { MARK } from './look.ts';
 import { ico } from './icons.ts';
 import { clockOf } from '../day.ts';

@@ -1,0 +1,109 @@
+/**
+ * What the palette finds as a person types (VAN-5017): spaces, items,
+ * records, documents, and people the reader may see, a few of each, by
+ * what they have typed so far. A key matches as it begins ("VANR-1"
+ * finds VANR-12); a word matches anywhere in a name or title. Every list
+ * reads through the reader's own access: their workspaces, and the item
+ * reach the tracker's find applies.
+ */
+import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
+import { memberWorkspaces } from '../authz.ts';
+import { likeText } from '../db/db.ts';
+import { find } from '../tracking/read.ts';
+import { refOf } from '../decisions/repo.ts';
+import { recordUrl } from '../decisions/read.ts';
+import { itemUrl } from '../web/work-views.ts';
+import { spaceName } from '../web/library.ts';
+import { familyFor, initials } from '../web/people-faces.ts';
+import type { DocumentForm } from '../documents/form.ts';
+import type { StateClass } from '@vantage/model';
+
+/** How many of each kind one answer holds; the full search page has the rest. */
+export const PALETTE_EACH = 5;
+
+export type PaletteMark =
+  | { readonly ring: StateClass }
+  | { readonly seal: string }
+  | { readonly icon: 'diagram' | 'page' | 'deck' | 'road' | 'gear' }
+  | { readonly space: string; readonly letter: string; readonly fam: string }
+  | { readonly person: string; readonly initials: string; readonly fam: string };
+
+export interface PaletteHit {
+  /** The thing's key, shown as a key chip: an item's or a record's. */
+  readonly key?: string;
+  readonly title: string;
+  readonly href: string;
+  /** Where it lives: its space's name. */
+  readonly where?: string;
+  readonly mark: PaletteMark;
+}
+
+export interface PaletteAnswer {
+  readonly q: string;
+  readonly spaces: readonly PaletteHit[];
+  readonly items: readonly PaletteHit[];
+  readonly records: readonly PaletteHit[];
+  readonly docs: readonly PaletteHit[];
+  readonly people: readonly PaletteHit[];
+}
+
+const FORM_ICON: Record<DocumentForm, 'diagram' | 'page' | 'deck' | 'road' | 'gear'> = { diagram: 'diagram', pages: 'page', deck: 'deck', roadmap: 'road', style: 'gear', kind: 'gear' };
+
+export async function paletteSearch(ctx: AppContext, p: Principal, typed: string): Promise<PaletteAnswer> {
+  const q = typed.trim().slice(0, 100);
+  const empty: PaletteAnswer = { q, spaces: [], items: [], records: [], docs: [], people: [] };
+  if (!q) return empty;
+  const workspaces = await memberWorkspaces(ctx.dbRead, p);
+  const names = new Map(workspaces.map((w) => [w.slug, spaceName(w, p.userId)]));
+  const ids = workspaces.map((w) => w.id);
+  const like = `%${likeText(q)}%`;
+  const starts = `${likeText(q)}%`;
+  const lower = q.toLowerCase();
+
+  const spaces: PaletteHit[] = workspaces
+    .filter((w) => names.get(w.slug)!.toLowerCase().includes(lower) || w.slug.includes(lower))
+    .sort((a, b) => Number(!names.get(a.slug)!.toLowerCase().startsWith(lower)) - Number(!names.get(b.slug)!.toLowerCase().startsWith(lower)) || names.get(a.slug)!.localeCompare(names.get(b.slug)!))
+    .slice(0, PALETTE_EACH)
+    .map((w) => ({ title: names.get(w.slug)!, href: `/w/${encodeURIComponent(w.slug)}`, mark: { space: w.slug, letter: names.get(w.slug)!.replace(/[^\p{L}\p{N}]/gu, '').charAt(0).toUpperCase(), fam: familyFor(w.slug) } }));
+
+  const [items, records, docs, people] = await Promise.all([
+    find(ctx, p, { typed: q, limit: PALETTE_EACH, sort: { by: 'updated', desc: true } }).then((r) => r.rows),
+    ids.length
+      ? ctx.dbRead.query<{ prefix: string; number: number; title: string; status: string; wslug: string }>(
+          `select r.prefix, d.number, d.title, d.status, w.slug as wslug
+             from decisions d join decision_registries r on r.id = d.registry_id join workspaces w on w.id = r.workspace_id
+            where r.workspace_id = any($1::text[]) and (r.prefix || '-' || lpad(d.number::text, 4, '0') ilike $2 or d.title ilike $3)
+            order by (r.prefix || '-' || lpad(d.number::text, 4, '0') ilike $2) desc, d.updated_at desc nulls last limit $4`,
+          [ids, starts, like, PALETTE_EACH],
+        )
+      : Promise.resolve([]),
+    ids.length
+      ? ctx.dbRead.query<{ slug: string; name: string; form: DocumentForm | null; wslug: string }>(
+          `select d.slug, d.name, d.form, w.slug as wslug from documents d join workspaces w on w.id = d.workspace_id
+            where d.workspace_id = any($1::text[]) and (d.name ilike $2 or d.slug ilike $2) and coalesce(d.form, 'diagram') <> 'kind'
+            order by (d.name ilike $3) desc, d.updated_at desc limit $4`,
+          [ids, like, starts, PALETTE_EACH],
+        )
+      : Promise.resolve([]),
+    ctx.dbRead.query<{ id: string; name: string | null; email: string | null }>(
+      `select u.id, btrim(u.display_name) as name, lower(u.email) as email from users u
+        where u.org_id = $1 and u.disabled_at is null and (u.display_name ilike $2 or u.email ilike $2)
+        order by coalesce(u.display_name, u.email) limit $3`,
+      [p.orgId, like, PALETTE_EACH],
+    ),
+  ]);
+
+  return {
+    q,
+    spaces,
+    items: items.map((r) => ({ key: r.key, title: r.title, href: itemUrl(r.workspace, r.key), where: names.get(r.workspace) ?? r.workspace, mark: { ring: r.class } })),
+    records: records.map((r) => ({ key: refOf(r), title: r.title, href: recordUrl(r.wslug, refOf(r)), where: names.get(r.wslug) ?? r.wslug, mark: { seal: r.status } })),
+    docs: docs.map((d) => ({ title: d.name, href: `/w/${encodeURIComponent(d.wslug)}/${encodeURIComponent(d.slug)}`, where: names.get(d.wslug) ?? d.wslug, mark: { icon: FORM_ICON[d.form ?? 'diagram'] } })),
+    // A person's own page is the admin's; anyone else searches for what names them.
+    people: people.map((u) => {
+      const name = u.name || u.email || 'Someone';
+      return { title: name, href: p.admin ? `/admin/people/${encodeURIComponent(u.id)}` : `/?q=${encodeURIComponent(name)}`, mark: { person: u.email ?? name, initials: initials(name), fam: familyFor(name) } };
+    }),
+  };
+}

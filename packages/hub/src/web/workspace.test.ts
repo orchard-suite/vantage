@@ -24,7 +24,7 @@ describe('workspace page', () => {
     expect(at('Diagrams')).toBeGreaterThan(0);
     expect(at('Pages')).toBeGreaterThan(at('Diagrams'));
     expect(at('Decks')).toBeGreaterThan(at('Pages'));
-    expect(html).toContain('<span class="label">Documents</span><span class="n">3</span>');
+    expect(html).toMatch(/tab=documents" aria-current="page">.*?<span class="t">Docs<\/span><span class="ct">3<\/span>/);
     // Each card says what it holds in its form's word, and shows it: a page's opening, a deck's first slide.
     expect(html).toContain('1 page');
     expect(html).toContain('1 slide');

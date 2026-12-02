@@ -42,7 +42,7 @@ describe('the marks lists share', () => {
 
 describe('space monograms', () => {
   test('no two spaces share two letters', async () => {
-    const { monograms } = await import('./frame.ts');
+    const { monograms } = await import('./people-faces.ts');
     const m = monograms([
       { slug: 'shop', name: 'Shop House' },
       { slug: 'shop-platform', name: 'Shop House platform' },

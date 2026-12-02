@@ -1,7 +1,7 @@
 /** The small marks every list shares (VAN-5010): a work item's ring, a record's seal, and an agent's face. */
 import type { Row } from '../tracking/read.ts';
 import { escapeHtml } from './html.ts';
-import { familyFor, initials } from './frame.ts';
+import { familyFor, initials } from './people-faces.ts';
 import { nameOf } from './people.ts';
 import { namesIn } from '../auth/people.ts';
 import { calendarDay, shortDay } from '../day.ts';

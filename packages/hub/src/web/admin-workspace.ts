@@ -12,7 +12,7 @@ import type { AdminDiagram, AdminGrant, AdminWorkspaceDetail } from './admin-dat
 import type { AdminConnector, AdminPublication, FlowPolicy } from './admin-flows.ts';
 import type { DeleteRule } from '../authz.ts';
 import { escapeHtml } from './html.ts';
-import { avatar } from './frame.ts';
+import { avatar } from './people-faces.ts';
 import { plural, when } from './library.ts';
 import { act, adminPage, bytes, diskBar, diskKey, treemap, type AdminFrame } from './admin-kit.ts';
 import { flows } from './admin-flows.ts';

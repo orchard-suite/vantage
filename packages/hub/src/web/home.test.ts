@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { testApp, SAMPLE_YAML } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
-import { familyFor, initials } from './frame.ts';
+import { familyFor, initials } from './people-faces.ts';
 import pkg from '../../../../package.json';
 
 async function seeded() {
@@ -64,22 +64,22 @@ describe('home page', () => {
     const { t, me } = await seeded();
     await createWorker(t.ctx).drain();
     const html = await (await t.app.request('/?q=sample', { headers: me.headers })).text();
-    expect(html).toContain('class="side"');
+    expect(html).toContain('<div class="shell');
+    expect(html).toContain('data-rail="search" aria-current="page"');
     expect(html).toMatch(/1 result for|No results for/);
     expect(html).toContain('Clear search');
   });
 
-  test('a phone opens the sidebar from its tab bar as a drawer, and New diagram sits on the document pages', async () => {
+  test('a phone gets the bottom bar: Desk, Floor, Create, the Spaces sheet, and Search', async () => {
     const { t, me } = await seeded();
     const html = await (await t.app.request('/', { headers: me.headers })).text();
-    expect(html).toContain('id="side"');
-    expect(html).toContain('data-nav="open" aria-controls="side" aria-expanded="false"');
-    expect(html).toContain('aria-label="Close the menu"');
-    expect(html).toContain('<button type="button" data-nav="open" aria-controls="side"><svg');
-    expect(html).toContain('<span>Spaces</span></button>');
-    expect(html).toContain('class="tab-find" type="button" data-cmdk aria-label="Search"');
-    expect(html).not.toContain('<span class="label">New diagram</span>');
-    expect(await (await t.app.request('/?show=all', { headers: me.headers })).text()).toContain('<span class="label">New diagram</span>');
+    const bar = html.slice(html.indexOf('<nav class="tabbar"'), html.indexOf('</nav>', html.indexOf('<nav class="tabbar"')));
+    expect(bar).toContain('<span>Desk</span>');
+    expect(bar).toContain('<span>Floor</span>');
+    expect(bar).toContain('class="tb-create" data-create aria-label="Create"');
+    expect(bar).toContain('data-panel-toggle aria-controls="spaces"');
+    expect(bar).toContain('data-palette');
+    expect(html).toContain('id="spaces"');
   });
 
   test('names keep their initials and color', () => {

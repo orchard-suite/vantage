@@ -122,7 +122,8 @@ describe('a Jira project mirrors into a workspace of its own (VAN-3076)', () => 
     const page = async (path: string): Promise<string> => (await s.t.app.request(path, { headers: s.ada.headers })).text();
     const home = await page(`/w/${s.native}`);
     const at = (slug: string): number => home.indexOf(`href="/w/${slug}"`);
-    expect(home).toContain(`<a href="/w/${s.mirror}" class="nested"`);
+    // In the Spaces panel the mirror's row sits in the tree under its sister's.
+    expect(home).toMatch(new RegExp(`href="/w/${s.native}"[^]*?<div class="tree">[^]*?<a class="nv sp-row" href="/w/${s.mirror}"`));
     expect(at(s.mirror)).toBeGreaterThan(at(s.native));
     expect(home).toContain('aria-label="Live Jira mirror"');
     expect(home).toContain('the mirror of Jira project SHOP');

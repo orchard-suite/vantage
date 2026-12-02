@@ -1,0 +1,123 @@
+# The hub's shell and object grammar
+
+Every hub page sits in one frame and draws its things with one grammar
+(VAN-5017). Use these pieces; never draw your own version of one. If the
+kit lacks something you need, add it here in the same style, in its own
+file, general enough for the next page.
+
+## The frame
+
+`appPage(options, script)` in `frame.ts` draws the whole page: the rail
+(`shell-rail.ts`), the Spaces panel (`shell-panel.ts`), the top bar, the
+phone's bottom bar, the palette (`palette.ts`), and create (`create.ts`).
+Its look is `look-shell.ts`; its behavior `shell-script.ts`.
+
+What a page passes in `FrameOptions`:
+
+| Field | What it does |
+|---|---|
+| `place` | Where the page is. A rail place (`home`, `work`, `mentions` light Desk; `runs` Floor; `library`, `shared`, `starred` Library; `account`, `admin` Settings) lights its rail button. `{ kind: 'workspace', slug }` lights a row in the Spaces panel instead. Never both. |
+| `node` | The row of the open space: `room`, `work`, `work:<PREFIX>`, `records`, `records:<PREFIX>`, `docs`, or `part:<tab>` (Runs, Settings, and the rest under More). With none, the space's own row is lit. |
+| `crumbs` | The page's own steps after the scope path, which the frame adds (the program or team, then the space). A label shaped like a key (`BCN-12`) or a kind (`BCN Beacon roadmap`) draws as a key chip. |
+| `actions` | Up to three acts in the top bar: icon buttons (`{ label, icon, href }` or `{ label, icon, copy }`), or one `primary` act with its words. |
+| `query` | The page is the Search place; the palette opens with these words. |
+| `user.shell` | The reader's preferences, scope tree, and spaces. `frameUser` in `pages.ts` reads it once per request (`shellNav` in `shell-data.ts`). |
+
+Each rail place's address is one constant, `RAIL` in `shell-rail.ts`. A
+part that builds a place repoints it there in one line.
+
+The page body sits in `<main class="wrap">`, inside `.main`, a CSS
+container named `main`. Lay a page out by the room it has with
+`@container main (max-width: ...)`, not the window: the open panel changes
+the width. Use a viewport `@media (max-width: 640px)` only for phone
+changes (type sizes, 44px tap targets, fixed bars).
+
+A page that fills the window with its own scrolling panes (the Inbox) sets
+`.main:has(>.wrap>.yours){height:100dvh}` and lets its wrap flex; never
+subtract a frame height by hand.
+
+### Keys
+
+- `[` folds the Spaces panel (saved per person on a wide screen).
+- `Cmd K` or `/` opens the palette; `C` opens create. Neither fires while
+  the reader types in a field.
+- Esc closes the open menu, popover, peek, dialog, or panel sheet.
+
+### Preferences
+
+A setting that must follow a person to every device is a preference. Add
+it as one line in `PREFS` (`../prefs/model.ts`): a name, a zod schema, and
+a default. `GET /api/v1/me/prefs` answers every name; `PUT` sets the names
+it carries and refuses an unknown name or a value of the wrong shape. The
+frame reads them in `user.shell.prefs`. A page script writes one with
+`vtSend('PUT', '/api/v1/me/prefs', { 'your.name': value })`.
+
+### Scripts every page has
+
+`SEND_JSON` gives every page `vtSend(method, url, body, headers)`, which
+sends JSON with the session's CSRF token and rejects with the hub's error,
+and `vtTyping(target)`. `window.vtPalette()` opens the palette and
+`window.vtCreate({ form, space })` opens create on a form (`item`,
+`record`, `page`, `diagram`) and space.
+
+## The grammar (`grammar.ts`)
+
+Styles are `look-grammar.ts`; behavior is `grammar-script.ts`, on every
+page. A control reports a pick with a `vt-pick` event on itself, bubbling,
+with `detail.value`.
+
+| Piece | Function | When |
+|---|---|---|
+| Key chip | `keyChip(key, href?, card?)` | Every key a page draws, in rows and inside sentences: mono, muted, never wraps, always a link (a key with no page links to its search). With a `card` (`{ title, mark, line }`), hovering or focusing it opens its hover card. Never inside a button or another link. |
+| Mark tile | `markTile(tile)` | The 28px tile at a page's head, by form: `work` board, `records` seal, `standard` bookmark, `exception` shield, `docs` book, a `space` its letter, an `item` its ring, a `record` its seal, a `person` or an `agent` its face. |
+| Page header | `pageHeader({ tile, title, large?, sub?, actions? })` | The head of every page: the tile, the title in the display face, one subtitle line (parts set apart by gaps, never dots), and the actions at the right. |
+| Person | `personFace(raw, size)`, `personLine(raw)` | A round face on the person's family tint; the line adds their full name. Dense rows may use the first name. |
+| Agent | `agentFace(label, live, size)` | A square face with two lowercase letters from the agent's program word (`agentLetters`), a dot while it works. |
+| Another system | `systemFace(name, size)` | Orrery, GitHub, Jira, Dispatch: a square outline with two capitals. |
+| Nobody | `nobody()`, `nobodyFace(size)` | Where no one owns or holds a thing: a dashed face and "Nobody", never blank or "none". |
+| Menu button | `menuButton({ label, items, name?, align? })` | Every choice of one among several, and every short menu: bordered, with a chevron, opening a `role=menu`. Never a native select. An item with `href` is a link; one with `checked` makes the menu pick one. |
+| Segmented control | `segmented(label, options, name?)` | Two to five views or modes. Fits its content on a desktop, fills the width on a phone. Options with `href` are links for a choice the page reads from its address. |
+| Peek | `peekSplit(listHtml)` | A list whose rows open beside it: each row carries `data-peek="<url>"`; the peek loads the thing's pane (`<url>?pane=1`). J and K step, Enter opens the full page, Esc closes. Below 1100px it lays over the page; on a phone it is a full sheet. |
+| Display popover | `displayPop(id, contents, label?)` | The container of a view's Display options: a bordered button opening a `role=dialog`. The contents are the view's own (part VANR-196 builds them). |
+
+Faces take a size: `sm` (16px, 20px on a phone), `md` (20px), `lg` (28px).
+The ring and the seal stay in `marks.ts` (`ring(class)`, `seal(status)`).
+Every color is a token (`packages/render/src/tokens.ts`); a face takes its
+family's tint through the kit's `.fam-<family>` (`familyFor(name)` in
+`people-faces.ts`).
+
+## Preview hub
+
+`scripts/preview-hub.ts` runs the hub in process over PGlite, seeded with
+a believable world from the fixture names, and serves it on the port you
+give, signed in as Ada Example, an org admin:
+
+```sh
+bun run build                     # once: the viewer and telemetry bundles
+bun scripts/preview-hub.ts 4400   # then open http://localhost:4400
+```
+
+It holds the scope tree Acme > Technology > Platform and Payments, with the
+programs Beacon and Comet; the spaces Beacon, Comet, Platform, Payments,
+and Ada's own; the kind `BCN` (Beacon roadmap) with 34 items in every
+state, owned and held by people; three agents (one working now, one that
+finished, one stopped before it finished, and an item delegated to them);
+three questions waiting on Ada; two proposed records she owns; a conflict
+between two records; a record that binds (a line of the standard); a
+diagram, a page, and a deck; a starred document; and two starred spaces.
+
+The sign-in is the script's own: it adds the proxy header `x-forwarded-user`
+to every request that lacks one, so a plain browser and Playwright both
+arrive as Ada. To be someone else, send your own header; the seeded people
+are `ada`, `sam`, `bob`, `cy`, and `dee`:
+
+```js
+const ctx = await browser.newContext({ extraHTTPHeaders: { 'x-forwarded-user': 'sam' } });
+await (await ctx.newPage()).goto('http://localhost:4400/w/beacon');
+```
+
+The hub is in memory and starts fresh each run; stop it with Ctrl-C. A
+code change needs a restart. A part that needs more data adds it to
+`seed()` in the script, through the hub's own API (`call(...)`, with each
+person's own headers) so every write lands as a person's or an agent's
+would; never raw SQL that skips the event log.

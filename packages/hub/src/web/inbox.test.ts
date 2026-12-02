@@ -14,12 +14,12 @@ describe('the Inbox', () => {
 
     const pane = await (await s.t.app.request(`/w/${s.ws.slug}/decisions/${proposed.ref}?pane=1`, { headers: s.me.headers })).text();
     expect(pane.startsWith('<div class="pane">')).toBe(true);
-    expect(pane).not.toContain('<aside class="side"');
+    expect(pane).not.toContain('<aside class="spaces"');
     expect(pane).toContain(proposed.title);
 
     const page = await (await s.t.app.request(`/w/${s.ws.slug}/decisions/${proposed.ref}`, { headers: s.me.headers })).text();
-    const bar = page.slice(page.indexOf('<header class="bar">'), page.indexOf('</header>'));
-    expect(bar).toContain('class="crumbs"');
+    const bar = page.slice(page.indexOf('<header class="topbar">'), page.indexOf('</header>', page.indexOf('<header class="topbar">')));
+    expect(bar).toContain(`<b aria-current="page"><span class="key">${proposed.ref}</span></b>`);
     expect(page.slice(page.indexOf('<main'))).not.toContain('class="crumbs"');
   });
 

@@ -11,7 +11,7 @@ import type { OrgLimits, PersonLimits } from '../revise/limits.ts';
 import type { ModelUse, MonthTotal, PersonUse } from '../revise/usage.ts';
 import { addMonths, monthKey, parseMonth, timeZone } from '../day.ts';
 import { escapeHtml } from './html.ts';
-import { avatar } from './frame.ts';
+import { avatar } from './people-faces.ts';
 import { plural, when } from './library.ts';
 import { adminPage, type AdminFrame } from './admin-kit.ts';
 import { who } from './people.ts';

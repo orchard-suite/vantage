@@ -1478,7 +1478,7 @@ Everything the hub holds is text at an address. Five tools reach all of it.
 | `~` | the person's own workspace |
 | `scopes` | the organization's tree of owners, and each workspace's scope (guide#scopes-and-owners) |
 | `program/payments` | how a program is doing and what waits, in one card (guide#running-a-program) |
-| `favorites` | the workspaces at the top of the person's sidebar: `organization` (the `pinned` workspaces, each `at` its position, 0 first, and whether a person may hide one, `hideable`), the person's own in order (`mine`), and the pins they hid (`hidden`). Its outline is the list as the sidebar draws it. `mine` and `hidden` are the caller's; `organization` is an admin's |
+| `favorites` | the workspaces in Starred, at the top of the person's Spaces panel: `organization` (the `pinned` workspaces, each `at` its position, 0 first, and whether a person may hide one, `hideable`), the person's own in order (`mine`), and the pins they hid (`hidden`). Its outline is the list as the panel draws it. `mine` and `hidden` are the caller's; `organization` is an admin's |
 | `guide`, `schema` | this guide and the JSON Schema |
 
 A part comes after `#`: a heading (`SHOP-2001#decision`,
@@ -3936,7 +3936,7 @@ to that link.
   An address that has not signed in yet is invited. `replace: true` sets
   the whole roster. Members change on a locked workspace like any other.
 - **Sister.** A mirror sits under one native workspace, where the team
-  works from now on: `"action": "sister"`. The sidebar nests it there, and
+  works from now on: `"action": "sister"`. The Spaces panel nests it there, and
   the sister lists its mirrors.
 - **Cutover.** `"action": "cutover"` stops the connector. Every item
   keeps its Jira key and link, and the workspace takes writes at once.
@@ -3988,7 +3988,7 @@ a viewer wherever only the role lets it in. An org admin grants the role
 and takes it away, on the person's admin page or with
 `PATCH /api/v1/admin/users/<user>` and `{"reader": true}`. A reader's
 library stays what they own or were shared; the estate is a zoom
-(`runs/estate`), not their sidebar.
+(`runs/estate`), not their Spaces panel.
 
 An org admin can check what a person sees by viewing the hub as them in
 the browser (VAN-2019). It is for a person at the hub's pages only: a

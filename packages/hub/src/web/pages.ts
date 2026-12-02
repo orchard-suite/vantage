@@ -80,6 +80,7 @@ import { listGrants } from '../auth/oauth.ts';
 import { listAgents } from '../auth/agents.ts';
 import { cardPicture } from './card-picture.ts';
 import { journalView } from './journal-page.ts';
+import { shellNav } from './shell-data.ts';
 import { keepsJournal } from '../journal/text.ts';
 
 export const GUEST_LIMIT = { requests: 120, windowMs: 60_000 };
@@ -101,6 +102,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     theme: readerTheme(p),
     ...(keepsFavorites(p) ? { favorites: await favoriteState(ctx.db, p.orgId, p.userId) } : {}),
     ...(p.viewAs ? { viewing: await viewing(p, p.viewAs.by) } : {}),
+    shell: await shellNav(ctx, p),
   });
   /** The banner's model while an admin views as this person (VAN-2019). */
   const viewing = async (p: Principal, by: string): Promise<Viewing> => ({ id: p.userId, ...(await readerIdentity(ctx.db, p)), people: await viewablePeople(ctx.db, p.orgId, by) });
@@ -261,7 +263,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const body = decisionBody(d!, workspace, spaceName(workspace, p.userId), links, await decisionCitations(ctx, p, refOf(row)), ruling, around);
     // The Inbox's pane asks for the record alone.
     if (c.req.query('pane')) return c.html(`<div class="pane">${body}</div>`);
-    return c.html(appPage({ title: `${d!.ref} ${d!.title}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'workspace', slug: workspace.slug }, agents, body }, `${ruling ? RULE_SCRIPT : ''}${COMMENT_SCRIPT}`));
+    return c.html(appPage({ title: `${d!.ref} ${d!.title}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'workspace', slug: workspace.slug }, node: `records:${row.prefix}`, agents, body }, `${ruling ? RULE_SCRIPT : ''}${COMMENT_SCRIPT}`));
   });
 
   app.route('/admin', adminRoutes(ctx, frameUser, agents));

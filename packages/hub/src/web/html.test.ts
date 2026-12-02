@@ -25,11 +25,10 @@ describe('hub pages', () => {
     expect(updatedLabel(new Date('2026-09-01T00:00:00Z'), now)).toBe('Updated 2026-09-01');
   });
 
-  test('the home page loads the kit and shows the outlined lockup, not a retyped wordmark', () => {
+  test('the home page loads the kit and heads the rail with the drawn mark, not a retyped wordmark', () => {
     const page = homeHtml(EMPTY);
     expect(page).toContain('.btn.primary{');
-    expect(page).toContain('/assets/brand/vantage-lockup-color-ink.svg');
-    expect(page).toContain('alt="Vantage"');
+    expect(page).toContain('<a class="logo" href="/" aria-label="Vantage, your Desk"><svg');
   });
 
   test('the kit page shows every part and carries no dashes a person would read', () => {
@@ -88,7 +87,7 @@ describe('the sidebar foot', () => {
       { client: 'copilot', name: 'Microsoft Copilot', action: { kind: 'open', href: 'https://teams.microsoft.com/l/chat/0/0?users=28:abc', label: 'Open in Teams' } },
       { client: 'claude-code', name: 'Claude Code', action: { kind: 'run', command: 'claude plugin install vantage@example' } },
     ] } });
-    const box = page.slice(page.indexOf('id="agent"'), page.indexOf('<details class="me-menu">'));
+    const box = page.slice(page.indexOf('id="agent"'), page.indexOf('</aside>', page.indexOf('id="agent"')));
     expect(box).toContain('href="https://teams.microsoft.com/l/chat/0/0?users=28:abc" target="_blank" rel="noopener">Open in Teams');
     expect(box).toContain('data-copy="claude plugin install vantage@example"');
     expect(box).toContain('Run this once in a terminal:');
@@ -114,18 +113,17 @@ describe('the account page', () => {
     expect((await t.app.request('/account')).status).toBe(401);
   });
 
-  test('the sidebar opens Runs and Analytics at every workspace the reader may open, and marks the one open', async () => {
+  test('the Floor is a rail place, and Analytics and every place the rail leaves out are a command in the palette', async () => {
     const t = await testApp();
     const me = await t.bearer('reader');
-    for (const [path, label] of [['/runs/~', 'Runs'], ['/analytics/~', 'Analytics']] as const) {
-      const res = await t.app.request(path, { headers: me.headers });
-      expect(res.status).toBe(200);
-      const html = await res.text();
-      const nav = html.slice(html.indexOf('aria-label="Your places"'));
-      expect(nav).toContain('<a href="/runs/~"');
-      expect(nav).toContain('<a href="/analytics/~"');
-      expect(nav).toMatch(new RegExp(`<a href="${path.replace('~', '~')}" aria-current="page">[^]*?<span class="label">${label}</span>`));
-      expect(nav).not.toMatch(/<a href="\/work" aria-current="page">/);
-    }
+    const runs = await (await t.app.request('/runs/~', { headers: me.headers })).text();
+    expect(runs).toContain('<a class="rb" href="/runs/~" data-rail="floor" aria-current="page"');
+    const analytics = await t.app.request('/analytics/~', { headers: me.headers });
+    expect(analytics.status).toBe(200);
+    const html = await analytics.text();
+    expect(html).not.toContain('class="rb" href="/" data-rail="desk" aria-current');
+    const commands = html.slice(html.indexOf('id="pal-data"'));
+    for (const href of ['/analytics/~', '/work', '/?show=mentions', '/?show=shared']) expect(commands).toContain(`"href":"${href}"`);
   });
+
 });

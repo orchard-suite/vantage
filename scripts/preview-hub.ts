@@ -1,0 +1,195 @@
+/**
+ * The preview hub: an in-process hub over PGlite, seeded with a believable
+ * world from the fixture names, served on a port of your choosing, signed
+ * in as Ada Example, an org admin. It never ships in the hub image: the
+ * sign-in is this script's own, a proxy header it adds to every request.
+ *
+ *   bun scripts/preview-hub.ts 4400
+ *
+ * Then open http://localhost:4400. GRAMMAR.md (packages/hub/src/web) says
+ * how to point Playwright at it and how a part adds the seed its pages need.
+ * Everything is seeded through the hub's own API, so every write lands in
+ * the event log as a person's or an agent's would.
+ */
+import { testApp, SAMPLE_YAML, type TestApp } from '../packages/hub/src/testing.ts';
+import { createWorker } from '../packages/hub/src/worker/loop.ts';
+import { createAgent } from '../packages/hub/src/auth/agents.ts';
+import { createToken } from '../packages/hub/src/auth/tokens.ts';
+import { DEFAULT_ORG } from '../packages/hub/src/auth/authenticate.ts';
+import { setWorkspaceProgram } from '../packages/hub/src/scopes/repo.ts';
+
+const port = Number(process.argv[2] ?? 4400);
+if (!Number.isInteger(port) || port <= 0) throw new Error('usage: bun scripts/preview-hub.ts <port>');
+
+/** The person the browser signs in as. */
+export const READER = { subject: 'ada', email: 'ada@example.com', name: 'Ada Example' } as const;
+
+type Headers = Record<string, string>;
+
+/** A call to the hub's API that must work; a refusal stops the seed with what the hub said. */
+async function call(t: TestApp, headers: Headers, method: string, path: string, body?: unknown): Promise<Record<string, unknown>> {
+  const r = await t.json(`/api/v1${path}`, { method, headers: { 'idempotency-key': crypto.randomUUID(), ...headers }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+  if (r.status >= 300) throw new Error(`${method} ${path} answered ${r.status}: ${JSON.stringify(r.body)}`);
+  return r.body;
+}
+
+/** A person: their own token, their display name, and their address. */
+async function person(t: TestApp, subject: string, name: string, admin = false): Promise<{ headers: Headers; email: string; id: string }> {
+  const b = await t.bearer(subject, { admin });
+  await t.ctx.db.query('update users set display_name = $2 where id = $1', [b.principal.userId, name]);
+  return { headers: b.headers, email: `${subject}@example.com`, id: b.principal.userId };
+}
+
+/** An agent working for a person, with a token that names it, as the device flow would give one. */
+async function agentFor(t: TestApp, userId: string, name: string, host: string): Promise<(run: string) => Headers> {
+  const a = await createAgent(t.ctx.db, { orgId: DEFAULT_ORG, userId, name, client: 'claude-code', host });
+  const { plaintext } = await createToken(t.ctx.db, { orgId: DEFAULT_ORG, userId, kind: 'personal', name: `${name} on ${host}`, agentId: a.id });
+  return (run) => ({ authorization: `Bearer ${plaintext}`, 'x-vantage-run': run });
+}
+
+const TITLES = [
+  'A reader sees what waits on them the moment they sign in',
+  'Agents report their spend against the budget a person set',
+  'A scope hands a topic to an owning team',
+  'Records that clash are found when they are written',
+  'A diagram keeps its layout when a box is renamed',
+  'The Floor shows every agent at work with its step and time',
+  'A person steers a run without stopping it',
+  'Imported tickets keep their links to each other',
+  'The palette finds any item by the first letters of its key',
+  'Create takes a title first and asks the rest after',
+  'Boards open by state and remember the reader\'s display',
+  'A deck exports to slides that open in any tool',
+  'Mirrors of a tracker stay read only',
+  'A standard is built from accepted records that bind',
+  'Exceptions to a standard expire on their own',
+  'A run that stops keeps its place for a resume',
+  'Search reads every record a reader may open',
+  'Approvals wait in one queue, never in chat',
+  'An agent page lists what it holds and its runs',
+  'The phone shows one review card at a time',
+  'Docs, diagrams, and decks share one tree',
+  'A key never breaks across two lines',
+  'The Room groups a space by who holds what',
+  'Delegation hands an item to a person\'s agents',
+  'Sign in works behind the estate\'s proxy',
+  'Time reads in the reader\'s own zone',
+  'A page header carries one mark and one line under it',
+  'The hub emits telemetry from its first release',
+  'Every view of a kind shares one list engine',
+  'A record review shows the line it adds to the standard',
+  'Questions to a person wait in their queue',
+  'An item\'s parent names the item, never a kind',
+  'Settings keep one nav for every screen',
+  'The preview hub seeds a believable world',
+];
+
+async function seed(t: TestApp): Promise<void> {
+  const ada = await person(t, READER.subject, READER.name, true);
+  const sam = await person(t, 'sam', 'Sam Sample');
+  const bob = await person(t, 'bob', 'Bob');
+  const cy = await person(t, 'cy', 'Cy');
+  const dee = await person(t, 'dee', 'Dee');
+
+  // The scope tree: Acme, its technology department, the Platform team, and the programs it builds.
+  const beacon = (await call(t, ada.headers, 'POST', '/workspaces', { name: 'Beacon' })) as { slug: string; id: string };
+  const comet = (await call(t, ada.headers, 'POST', '/workspaces', { name: 'Comet' })) as { slug: string; id: string };
+  const platform = (await call(t, ada.headers, 'POST', '/workspaces', { name: 'Platform' })) as { slug: string };
+  const payments = (await call(t, sam.headers, 'POST', '/workspaces', { name: 'Payments' })) as { slug: string };
+  await call(t, ada.headers, 'PUT', '/scopes', {
+    source: 'hub',
+    scopes: [
+      { id: 'acme', name: 'Acme', kind: 'organization' },
+      { id: 'technology', name: 'Technology', kind: 'department', parent: 'acme' },
+      { id: 'platform', name: 'Platform', kind: 'team', parent: 'technology', steward: ada.email },
+      { id: 'payments', name: 'Payments', kind: 'team', parent: 'technology', steward: sam.email },
+      { id: 'beacon', name: 'Beacon', kind: 'program', parent: 'platform', steward: ada.email },
+      { id: 'comet', name: 'Comet', kind: 'program', parent: 'platform', steward: ada.email },
+    ],
+    workspaces: { [beacon.slug]: 'platform', [comet.slug]: 'platform', [platform.slug]: 'platform', [payments.slug]: 'payments' },
+  });
+  for (const [ws, program] of [[beacon, 'beacon'], [comet, 'comet']] as const) await setWorkspaceProgram(t.ctx.db, DEFAULT_ORG, ws.id, program);
+  for (const ws of [beacon.slug, comet.slug, platform.slug]) for (const who of [sam, bob, cy, dee]) await call(t, ada.headers, 'POST', `/workspaces/${ws}/grants`, { role: 'author', subjectKind: 'user', subjectId: who.id });
+  await call(t, sam.headers, 'POST', `/workspaces/${payments.slug}/grants`, { role: 'author', subjectKind: 'user', subjectId: ada.id });
+
+  // A roadmap kind with items in every state, owned and held by people and agents.
+  const kindYaml = 'title: Beacon roadmap\nkind: { prefix: BCN, name: Beacon roadmap, base: work-item, labels: [{ name: size, type: choice, title: Size, choices: [S, M, L, XL] }, { name: horizon, type: choice, title: Horizon, choices: [now, next, later] }] }\nviews: []\n';
+  await call(t, ada.headers, 'POST', `/workspaces/${beacon.slug}/documents`, { name: 'Beacon roadmap kind', yaml: kindYaml });
+  await call(t, sam.headers, 'POST', `/workspaces/${payments.slug}/documents`, { name: 'Payments work kind', yaml: 'title: Payments work\nkind: { prefix: PAY, name: Payments work, base: work-item }\nviews: []\n' });
+  const owners = [ada, sam, bob, cy, ada, dee];
+  const keys: string[] = [];
+  for (const [i, title] of TITLES.entries()) {
+    // The three that will ask Ada a question are hers.
+    const owner = i >= 24 && i < 27 ? ada : owners[i % owners.length]!;
+    const r = (await call(t, ada.headers, 'PUT', '/items', { kind: 'BCN', title, owner: owner.email, labels: { size: ['S', 'M', 'L', 'XL'][i % 4], horizon: ['now', 'next', 'later'][i % 3] } })) as { key: string };
+    keys.push(r.key);
+  }
+  for (const title of ['Card refunds settle the same day', 'A failed charge retries on a schedule', 'Receipts carry the order key']) await call(t, sam.headers, 'PUT', '/items', { kind: 'PAY', title, owner: sam.email });
+  const holders = [sam, bob, cy, dee];
+  const start = async (key: string, who: { headers: Headers; email: string }): Promise<void> => {
+    await call(t, who.headers, 'POST', `/items/${key}/hold`, { person: 'me' });
+    await call(t, who.headers, 'POST', `/items/${key}/move`, { to: 'doing' });
+  };
+  // 0-11 stay open; 12-19 doing; 20-23 in review; 24-26 wait on Ada with a question; 27-31 done; 32-33 dropped.
+  for (let i = 12; i < 34; i++) if (i < 32) await start(keys[i]!, holders[i % holders.length]!);
+  for (let i = 20; i < 24; i++) await call(t, holders[i % holders.length]!.headers, 'POST', `/items/${keys[i]}/move`, { to: 'review', note: 'Ready for a look.' });
+  const questions = ['Should a handed topic keep the old lines until the team writes its own?', 'Is a week the right window for the Floor\'s spend?', 'Do mirrors count toward the space\'s item total?'];
+  for (let i = 24; i < 27; i++) await call(t, holders[i % holders.length]!.headers, 'POST', `/items/${keys[i]}/move`, { ask: questions[i - 24] });
+  for (let i = 27; i < 32; i++) await call(t, holders[i % holders.length]!.headers, 'POST', `/items/${keys[i]}/move`, { to: 'done' });
+  for (let i = 32; i < 34; i++) await call(t, ada.headers, 'POST', `/items/${keys[i]}/move`, { to: 'dropped', note: 'Folded into a larger item.' });
+
+  // Agents: one working now, one that finished, one that stopped before it finished.
+  const vantage = await agentFor(t, ada.id, 'beacon', 'studio-mac');
+  const comets = await agentFor(t, ada.id, 'comet', 'build-box');
+  const triage = await agentFor(t, sam.id, 'triage', 'node-1');
+  await call(t, vantage('run-live'), 'POST', `/items/${keys[0]}/hold`, { claim: 120, handout: { words: 'Take the next open Beacon item.' } });
+  await call(t, vantage('run-live'), 'POST', `/items/${keys[0]}/move`, { to: 'doing' });
+  await call(t, vantage('run-live'), 'POST', '/runs/beat', {});
+  await call(t, comets('run-done'), 'POST', `/items/${keys[1]}/hold`, { claim: 60 });
+  await call(t, comets('run-done'), 'POST', `/items/${keys[1]}/move`, { to: 'doing' });
+  await call(t, comets('run-done'), 'POST', `/items/${keys[1]}/release`, { run: { summary: 'Finished the spend report.', proof: ['commit 4242abc'], seconds: 1500, cost: { amount: 1.84, currency: 'USD' } }, move: 'done' });
+  await call(t, triage('run-stopped'), 'POST', `/items/${keys[2]}/hold`, { claim: 60 });
+  await call(t, triage('run-stopped'), 'POST', `/items/${keys[2]}/move`, { to: 'doing' });
+  await call(t, triage('run-stopped'), 'POST', '/runs/end', {});
+  await call(t, ada.headers, 'PUT', '/items', { item: keys[4], delegate: true });
+
+  // Records: accepted ones, one that binds (the standard), two proposed that wait on Ada, and a clash between two.
+  await call(t, ada.headers, 'POST', `/workspaces/${beacon.slug}/registries`, { prefix: 'BEA', name: 'Beacon decisions' });
+  await call(t, ada.headers, 'POST', `/workspaces/${comet.slug}/registries`, { prefix: 'CMT', name: 'Comet decisions' });
+  const base = { category: 3, decidedOn: '2026-11-20', context: 'Why it was needed.', consequences: 'What follows.' };
+  const record = async (who: Headers, prefix: string, extra: Record<string, unknown>): Promise<string> => ((await call(t, who, 'POST', `/registries/${prefix}/decisions`, { ...base, ...extra })) as { decision: { ref: string } }).decision.ref;
+  const feed = await record(ada.headers, 'BEA', { title: 'Only the change feed leaves the hub', decision: 'Nothing leaves the hub but the change feed.', deciders: [ada.email] });
+  const broker = await record(ada.headers, 'BEA', { title: 'Item events go to the broker', decision: 'Every item event goes onto the broker through an outbox.', deciders: [ada.email] });
+  await record(ada.headers, 'BEA', { title: 'Every release is signed', decision: 'A release carries a signed landing proof.', deciders: [ada.email], position: { line: 'Every release carries a signed landing proof', binding: 'must', binds: ['agents', 'systems'] } });
+  await record(sam.headers, 'BEA', { title: 'Spend is shown against the budget a person set', status: 'proposed', decision: 'Each run shows its spend beside its budget.', owner: ada.email });
+  await record(bob.headers, 'CMT', { title: 'Comet keeps its own release train', status: 'proposed', decision: 'Comet releases on its own schedule.', owner: ada.email });
+  await record(ada.headers, 'CMT', { title: 'Comet reads scopes from the hub', decision: 'Comet asks the hub for the scope tree.', deciders: [ada.email] });
+  const head = { records: [feed, broker], passages: [{ record: feed, quote: 'Nothing leaves the hub but the change feed.' }, { record: broker, quote: 'Every item event goes onto the broker' }], pick: { way: 'none', confidence: 'leaning' } };
+  await call(t, ada.headers, 'POST', '/text/write', { writes: [{ address: 'conflicts', text: `---\n${JSON.stringify(head)}\n---\n\n## Why\n\nOne says only the feed leaves; the other sends events out.\n\n## Evidence\n\nThe code sends events to the broker today.\n\n## Pick\n\nThe newer record is what the code does.\n\n## Against\n\nThe feed alone is simpler to secure.\n` }] });
+
+  // Documents: a diagram, a page, and a deck; a star and favorites.
+  const diagram = (await call(t, ada.headers, 'POST', `/workspaces/${beacon.slug}/documents`, { name: 'Beacon map', yaml: SAMPLE_YAML })) as { document: { id: string } };
+  await call(t, ada.headers, 'POST', `/workspaces/${beacon.slug}/documents`, { name: 'Beacon guide', yaml: 'title: Beacon guide\nviews:\n  - { id: guide, kind: doc, title: Beacon guide, file: pages/guide.md }\n', pages: { 'pages/guide.md': '# Beacon guide\n\nHow Beacon works, and who to ask.\n' } });
+  await call(t, ada.headers, 'POST', `/workspaces/${comet.slug}/documents`, { name: 'Comet deck', yaml: 'title: Comet deck\nviews:\n  - { id: talk, kind: deck, title: Comet deck, file: pages/talk.md }\n', pages: { 'pages/talk.md': '## Comet\n\nWhere Comet stands.\n\n## Next\n\nWhat comes next.\n' } });
+  await call(t, ada.headers, 'PUT', `/documents/${diagram.document.id}/star`);
+  await call(t, ada.headers, 'PUT', '/me/favorites', { mine: [beacon.slug, comet.slug] });
+  await createWorker(t.ctx).drain();
+}
+
+const started = performance.now();
+const t = await testApp({ env: { PUBLIC_URL: `http://localhost:${port}`, TIME_ZONE: 'America/Chicago' } });
+await seed(t);
+Bun.serve({
+  port,
+  idleTimeout: 0,
+  fetch(req) {
+    // The preview's own sign-in: every request is Ada's, as a proxy in front of the hub would say.
+    const headers = new Headers(req.headers);
+    if (!headers.has('x-forwarded-user')) {
+      headers.set('x-forwarded-user', READER.subject);
+      headers.set('x-forwarded-email', READER.email);
+    }
+    return t.app.fetch(new Request(req, { headers }));
+  },
+});
+console.log(`preview hub on http://localhost:${port}, signed in as ${READER.name}, seeded in ${Math.round(performance.now() - started)} ms`);

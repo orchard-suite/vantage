@@ -80,10 +80,10 @@ describe('an item page in plain words', () => {
   test('work it waits on that has not started is a warning, and the forecast reads as two dates', () => {
     setSystemTime(new Date('2026-11-29T18:00:00Z'));
     const html = page(card({ outlook: { p50: '2026-12-02', p85: '2026-12-03', basis: 'Based on how long 82 past items took.', fromParts: false, waits: [{ key: 'SHOP-49', title: 'Build the pipeline kit.', class: 'not-started' }] } }));
-    expect(html).toContain('<b>Waits on <a href="/w/shop/work/SHOP-49">SHOP-49</a></b><a href="/w/shop/work/SHOP-49">SHOP-49</a>, Build the pipeline kit, has not started. This work is under way, but it cannot finish before that does.');
+    expect(html).toContain('<b>Waits on <a class="key" href="/w/shop/work/SHOP-49">SHOP-49</a></b><a class="key" href="/w/shop/work/SHOP-49">SHOP-49</a>, Build the pipeline kit, has not started. This work is under way, but it cannot finish before that does.');
     expect(html).toContain('<small>Likely by</small><strong>Wed, Dec 2</strong>');
     expect(html).toContain('<small>Almost surely by</small><strong>Thu, Dec 3</strong>');
-    expect(html).toContain('Based on how long 82 past items took. Counted from when <a href="/w/shop/work/SHOP-49">SHOP-49</a> finishes.');
+    expect(html).toContain('Based on how long 82 past items took. Counted from when <a class="key" href="/w/shop/work/SHOP-49">SHOP-49</a> finishes.');
   });
 
   test('activity says what a link joined, in words', () => {
@@ -108,7 +108,7 @@ describe('an item page in plain words', () => {
 
   test('labels read as properties, a key in one is a link, and the body sits under its own heading', () => {
     const html = page(card());
-    expect(html).toContain('<dt>From</dt><dd><a href="/w/shop/work/SHOP-5004">SHOP-5004</a></dd>');
+    expect(html).toContain('<dt>From</dt><dd><a class="key" href="/w/shop/work/SHOP-5004">SHOP-5004</a></dd>');
     expect(html).toContain('<h2>About this work</h2>');
   });
 });
