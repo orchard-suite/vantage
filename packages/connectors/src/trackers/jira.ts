@@ -2,11 +2,12 @@
  * Reads a Jira Cloud project for an import, with the jira connector's own
  * client: every issue by JQL, with its fields, links, parent, comments,
  * and attachments. Jira writes rich text as a document tree (ADF); the
- * reader turns it into Markdown.
+ * reader turns it into Markdown. Every entry reads through the site's gate
+ * (`jiraSite`), so a busy site is waited out, not a failed run.
  */
 import { z } from 'zod';
 import { fetchJson, HttpError, type ConnectorContext } from '../connector.ts';
-import { jiraHeaders, searchJql, type JiraIssue } from '../connectors/jira/client.ts';
+import { jiraHeaders, jiraSite, searchJql, type JiraIssue } from '../connectors/jira/client.ts';
 import { isoOf, linkTypeOf, withInverses, type Ticket, type TicketLink, type TicketPerson, type TicketValue, type TrackerReader } from './ticket.ts';
 
 export const JiraSourceSchema = z
@@ -187,7 +188,8 @@ async function ticketOf(ctx: Ctx, h: Record<string, string>, i: JiraIssue): Prom
  * (JQL's relative time, so the site's zone never matters), as a mirror
  * reads after its first run (VAN-3076).
  */
-export async function readJiraTickets(ctx: Ctx, opts: { readonly sinceMinutes?: number } = {}): Promise<Ticket[]> {
+export async function readJiraTickets(given: Ctx, opts: { readonly sinceMinutes?: number } = {}): Promise<Ticket[]> {
+  const ctx = jiraSite(given);
   const h = await jiraHeaders(ctx, ctx.config);
   const since = opts.sinceMinutes !== undefined ? ` AND updated >= -${Math.max(1, Math.ceil(opts.sinceMinutes))}m` : '';
   const read: Ticket[] = [];
@@ -238,22 +240,38 @@ async function issueByKey(ctx: Ctx, h: Record<string, string>, key: string): Pro
   }
 }
 
-/** These tickets of the project read one by one, whatever changed; `gone` holds each key Jira no longer answers in this project (deleted, or moved away). */
-export async function readJiraTicketsByKey(ctx: Ctx, keys: readonly string[]): Promise<{ readonly tickets: readonly Ticket[]; readonly gone: readonly string[] }> {
+/** Keys one bulk read takes, as Jira allows. */
+const BULK = 100;
+
+/**
+ * These tickets of the project, whatever changed: a hundred keys to a bulk
+ * read, and a key it does not answer read on its own, so an archived issue
+ * the bulk read may not see is still found. `gone` holds each key Jira no
+ * longer answers in this project (deleted, or moved away).
+ */
+export async function readJiraTicketsByKey(given: Ctx, keys: readonly string[]): Promise<{ readonly tickets: readonly Ticket[]; readonly gone: readonly string[] }> {
   if (!keys.length) return { tickets: [], gone: [] };
+  const ctx = jiraSite(given);
   const h = await jiraHeaders(ctx, ctx.config);
   const tickets: Ticket[] = [];
   const gone: string[] = [];
-  for (const key of keys) {
-    const issue = await issueByKey(ctx, h, key);
-    if (issue?.key === key) tickets.push(await ticketOf(ctx, h, issue));
-    else gone.push(key);
+  for (let at = 0; at < keys.length; at += BULK) {
+    const chunk = keys.slice(at, at + BULK);
+    const bulk = await fetchJson<{ issues?: JiraIssue[] }>(ctx, `${ctx.config.url.replace(/\/$/, '')}/rest/api/3/issue/bulkfetch`, { method: 'POST', headers: h, body: JSON.stringify({ issueIdsOrKeys: chunk, fields: FIELDS }) });
+    const answered = new Map((bulk.issues ?? []).map((i) => [i.key, i]));
+    for (const key of chunk) {
+      const issue = answered.get(key) ?? (await issueByKey(ctx, h, key));
+      if (issue?.key === key) tickets.push(await ticketOf(ctx, h, issue));
+      else gone.push(key);
+    }
   }
+  ctx.log.info('jira tickets read by key', { project: ctx.config.project, keys: keys.length, tickets: tickets.length, gone: gone.length });
   return { tickets, gone };
 }
 
 /** Walks the project's keys from 1 until `gap` keys in a row past the last one found answer nothing. */
-export async function walkJiraKeys(ctx: Ctx, h: Record<string, string>, opts: { readonly gap?: number } = {}): Promise<KeyWalk> {
+export async function walkJiraKeys(given: Ctx, h: Record<string, string>, opts: { readonly gap?: number } = {}): Promise<KeyWalk> {
+  const ctx = jiraSite(given);
   const gap = opts.gap ?? KEY_GAP;
   const project = ctx.config.project;
   const found: Ticket[] = [];
@@ -285,7 +303,8 @@ export const jiraReader: TrackerReader<JiraSource> = {
   async *read(ctx) {
     yield* withInverses(await readJiraTickets(ctx));
   },
-  async download(ctx, a) {
+  async download(given, a) {
+    const ctx = jiraSite(given);
     const res = await ctx.fetch(a.url, { headers: await jiraHeaders(ctx, ctx.config), signal: ctx.signal });
     if (!res.ok) throw new HttpError(res.status, a.url, await res.text());
     return res.body ?? new Blob([]).stream();

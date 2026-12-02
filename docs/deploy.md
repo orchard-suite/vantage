@@ -415,7 +415,13 @@ pool leases each run over `/api/v1/connector-pool/` with its own app, and
 runs it as the connector's own app: every connector app trusts the pool's
 service account with a federated credential, so the pool's one projected
 token signs in as any of them, and a connector reads exactly what its app
-may read. The hub holds no credential either way.
+may read. The hub holds no credential either way. Each run asks for its
+app's token on every call to the hub and again on a 401, so a run longer
+than a token lives (about an hour) still pushes; give a big copy a
+`--timeout` it needs, not a longer token. Runs in one pool process that
+read one Jira site share its pacing: when the site says it is busy, they
+all wait as it names, so many connectors with one API token slow down
+instead of failing.
 
 A secret a pool connector names is a Key Vault secret URL
 (`https://<vault>.vault.azure.net/secrets/<name>`), which the run reads as

@@ -16,6 +16,15 @@ describe('kept', () => {
     expect(same.entries()).toEqual({ a: 1, c: { etag: '"t"' } });
   });
 
+  test('a run that fails leaves what it began with and what it held, never what it only set', () => {
+    const kept = keptStore({ since: 'old', files: {} });
+    expect(kept.held()).toBeUndefined();
+    kept.set('since', 'new');
+    kept.hold('files', { a: 'sha' });
+    expect(kept.held()).toEqual({ since: 'old', files: { a: 'sha' } });
+    expect(kept.entries()).toEqual({ since: 'new', files: { a: 'sha' } });
+  });
+
   test('round-trips through its stored bytes, and reads unreadable bytes as nothing kept', () => {
     expect(decodeKept(encodeKept({ a: { b: [1, 'x'] } }))).toEqual({ a: { b: [1, 'x'] } });
     expect(decodeKept(new TextEncoder().encode('not gzip'))).toEqual({});

@@ -1,9 +1,18 @@
 /**
  * The Jira Cloud client the jira connector and the jira tracker reader
  * share: how a token signs in, and the enhanced JQL search (REST v3),
- * page by page by its page token.
+ * page by page by its page token. Every call goes through the site's
+ * gate (`siteFetch`): a run waits out a busy site instead of failing, and
+ * the runs of one process that read one site slow down together.
  */
+import { siteFetch } from '../../backoff.ts';
 import { fetchJson, type ConnectorContext } from '../../connector.ts';
+
+/** The context with its fetch through the site's gate; a context already gated is answered as it is. */
+export function jiraSite<C extends { readonly url: string }>(ctx: ConnectorContext<C>): ConnectorContext<C> {
+  const fetch = siteFetch(ctx.fetch, ctx.config.url, ctx);
+  return fetch === ctx.fetch ? ctx : { ...ctx, fetch };
+}
 
 export interface JiraSignIn {
   readonly email?: string | undefined;

@@ -64,7 +64,7 @@ export async function mirrorSync(hubUrl: string, lead: Person, db: Db, issuer: S
   const base = `${hubUrl}/api/v1/connector/${sourceId}`;
 
   // Files first, as a run sends them, each named by its hash.
-  const drop = hubFiles(fetch, `${base}/files`, auth, silentLogger);
+  const drop = hubFiles((url, init = {}) => fetch(url, { ...init, headers: { ...(init.headers as Record<string, string> | undefined), authorization: auth } }), `${base}/files`, silentLogger);
   const all = [...tickets(plan, project)];
   const f0 = performance.now();
   let fileBytesSent = 0;

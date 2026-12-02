@@ -6,8 +6,12 @@
  * attachment's bytes go to the hub's file drop once, and the ticket names
  * them by hash; the hub writes the tickets into the mirror's workspace.
  * A file that could not be sent is owed: the connector keeps it by ticket
- * and reads that ticket again first on every later run, changed or not,
- * until the file is sent or Jira says it is gone. When the hub asks
+ * and reads that ticket again on every later run, changed or not, until
+ * the file is sent or Jira says it is gone; a ticket the run's search
+ * already read is not read again, and the rest are read a hundred at a
+ * time. A run that fails partway keeps each file it sent and each file
+ * still owed (`hold`), but not the time it read from, so the next run
+ * reads the same tickets again and sends only what is missing. When the hub asks
  * (`readAll`, for a copy whose push failed for good), a run reads every
  * ticket again and says so (`full`). The connector reports no entities.
  */
@@ -34,12 +38,20 @@ const Files = z.record(z.string(), z.string().regex(/^[0-9a-f]{64}$/));
 const Owed = z.record(z.string(), z.array(z.string()).min(1));
 type Owed = z.output<typeof Owed>;
 
-/** The tickets with each attachment's bytes sent to the hub, by the hashes kept from earlier runs or sent now, and the files still owed. */
-async function withFiles(ctx: ConnectorContext<JiraMirrorConfig>, tickets: readonly Ticket[]): Promise<{ tickets: Ticket[]; owed: Owed }> {
+/**
+ * The tickets with each attachment's bytes sent to the hub, by the hashes
+ * kept from earlier runs or sent now, and the files still owed. Each file
+ * sent, and each still owed with those owed before, is held as it happens,
+ * so a run stopped here keeps them.
+ */
+async function withFiles(ctx: ConnectorContext<JiraMirrorConfig>, tickets: readonly Ticket[], before: Owed): Promise<{ tickets: Ticket[]; owed: Owed }> {
   const kept = Files.safeParse(ctx.kept?.get(FILES));
   const sent: Record<string, string> = kept.success ? { ...kept.data } : {};
   const owed: Owed = {};
-  const owe = (key: string, id: string): void => void (owed[key] ??= []).push(id);
+  const owe = (key: string, id: string): void => {
+    (owed[key] ??= []).push(id);
+    ctx.kept?.hold(OWED, { ...before, ...owed });
+  };
   const out: Ticket[] = [];
   let failed = 0;
   for (const t of tickets) {
@@ -51,7 +63,9 @@ async function withFiles(ctx: ConnectorContext<JiraMirrorConfig>, tickets: reado
         try {
           sha = await ctx.files.put(await jiraReader.download(ctx, a), a.contentType ?? 'application/octet-stream');
           sent[a.id] = sha;
+          ctx.kept?.hold(FILES, sent);
         } catch (err) {
+          if (ctx.signal.aborted) throw err;
           if (err instanceof HttpError && err.status === 404) {
             ctx.log.warn('jira mirror file gone', { ticket: t.key, attachment: a.id });
           } else {
@@ -81,12 +95,14 @@ export const jiraMirrorConnector: Connector<JiraMirrorConfig> = {
     const before = Owed.safeParse(ctx.kept?.get(OWED));
     // State kept before files were owed may have lost one for good: without an owed list, read every ticket once more to find it.
     const since = !ctx.config.readAll && before.success && typeof last === 'string' && !Number.isNaN(Date.parse(last)) ? (began.getTime() - Date.parse(last)) / 60_000 + OVERLAP_MINUTES : undefined;
-    // The tickets that owe a file come first, read by key whether or not Jira changed them; a full read holds them already.
-    const again = since === undefined ? { tickets: [], gone: [] } : await readJiraTicketsByKey(ctx, Object.keys(before.success ? before.data : {}));
-    if (again.gone.length) ctx.log.warn('jira mirror owed files gone with their tickets', { tickets: again.gone });
+    const owedBefore = before.success ? before.data : {};
     const changed = await readJiraTickets(ctx, since !== undefined ? { sinceMinutes: since } : {});
-    const first = new Set(again.tickets.map((t) => t.key));
-    const { tickets, owed } = await withFiles(ctx, [...again.tickets, ...changed.filter((t) => !first.has(t.key))]);
+    // A ticket that owes a file is read again whether or not Jira changed it; one the search just read, or a full read, holds it already.
+    const read = new Set(changed.map((t) => t.key));
+    const again = since === undefined ? { tickets: [], gone: [] } : await readJiraTicketsByKey(ctx, Object.keys(owedBefore).filter((k) => !read.has(k)));
+    if (again.gone.length) ctx.log.warn('jira mirror owed files gone with their tickets', { tickets: again.gone });
+    const gone = new Set(again.gone);
+    const { tickets, owed } = await withFiles(ctx, [...again.tickets, ...changed], Object.fromEntries(Object.entries(owedBefore).filter(([k]) => !gone.has(k))));
     ctx.kept?.set(SINCE, began.toISOString());
     ctx.kept?.set(OWED, owed);
     const owes = Object.values(owed).reduce((n, ids) => n + ids.length, 0);
