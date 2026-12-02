@@ -19,6 +19,10 @@ export const RECORDS_CSS = `
 .rc-group .tw,.sd-area .tw{display:inline-grid;place-items:center;color:var(--muted);transform:rotate(-90deg)}
 .rc-group[open] .tw,.sd-area[open] .tw{transform:none}
 .sd-area>.sd-domain{margin:0;padding:10px 16px;color:var(--muted);font-size:var(--fs-s);border-bottom:1px solid var(--line)}
+.sd-area>h3{margin:0;padding:10px 16px;font-size:var(--fs-m);background:var(--sunken)}
+.sd-reach{margin:4px 0 0;color:var(--muted);font-size:var(--fs-s)}
+.lib-tree>li{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px}
+.gov-home{margin:8px 0 0;font-size:var(--fs-m);color:var(--muted)}
 .rc-digit{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 4px;border:1px solid var(--line2);border-radius:var(--r-xs);font:var(--fs-xs) var(--mono);color:var(--muted)}
 .rc-row{display:grid;grid-template-columns:16px auto minmax(0,1fr) auto minmax(0,160px);gap:4px 12px;align-items:start;padding:12px 16px;border-top:1px solid var(--line)}
 .rc-waits .rc-row{border-top:1px solid color-mix(in srgb,var(--line) 60%,transparent)}

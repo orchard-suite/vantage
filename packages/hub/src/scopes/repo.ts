@@ -33,6 +33,8 @@ export interface Scope {
   readonly topics: Readonly<Record<string, TopicGrant>>;
   /** The scope it takes house lines from, when it names one beside its parent (VAN-3092): the hub's governance too. */
   readonly rulesFrom?: string;
+  /** The slug of its home workspace, the department's front door (VAN-3093): the hub's governance too. */
+  readonly home?: string;
   /** The identity groups its people sign in with, as the sign-in's groups claim names them. */
   readonly groups?: readonly string[];
   /** The scopes it works for beside its parent, such as the programs a team builds. */
@@ -85,7 +87,8 @@ export async function listScopes(db: Db, orgId: string, origin: ScopeOrigin): Pr
 /** A chart's scope with the topics it hands out and where it takes house lines from. */
 export function withGovernance(s: Scope, g: GovernanceState): Scope {
   const from = g.rulesFrom.get(s.id);
-  return { ...s, topics: sortedTopics(g.topics.get(s.id) ?? {}), ...(from !== undefined ? { rulesFrom: from } : {}) };
+  const home = g.homes.get(s.id);
+  return { ...s, topics: sortedTopics(g.topics.get(s.id) ?? {}), ...(from !== undefined ? { rulesFrom: from } : {}), ...(home !== undefined ? { home } : {}) };
 }
 
 /** Parents before their children; a scope whose parent is not in the tree is a root. */

@@ -715,6 +715,20 @@ export interface IndexTarget {
   steward, applies), and its text and page group domain lines by domain
   ahead of the house lines. A proposed record states its line's reach in
   words on its page and outline.
+- Department homes (VAN-3093). The tree's `homes:` names the kinds of
+  scope that get a home; a scope's home binding is a governance event
+  (`home`) an admin makes, to a team workspace the scope owns, or the hub
+  makes one (`makeHome` in `packages/hub/src/scopes/homes.ts`: a team
+  workspace named for the scope, owned by it, its grants synced from the
+  tree). A home's front page (`/scopes/<scope>`, `GET
+  /api/v1/scopes/<scope>/front`) opens to every signed-in person with the
+  scope's domains and their lines, its people (the steward and the people
+  of its groups and the groups below), its programs (program kinds below
+  it, and the scopes it serves), and its workspaces' names. The standards
+  library (`/standards`, `/standards/<scope>`, `GET
+  /api/v1/library/standards[/<scope>]`, `packages/hub/src/standards/library.ts`)
+  lists every scope and, for one, each line with why it binds and every
+  scope it reaches, read through the one standards check.
 - Workspace audience, level, and work kind (VAN-2015): a scope names the
   identity groups its people sign in with and the scopes it serves; with
   `access:` in the tree, the hub keeps each team workspace's grants from

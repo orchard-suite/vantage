@@ -4,7 +4,8 @@
  * from somewhere other than its parent (VAN-3092). Who may change a scope
  * changes it here: a preview names the lines that would come into or
  * leave each scope and the editions that would change, Save makes it, and
- * each batch in the history undoes in one act. Org readers read it.
+ * each batch in the history undoes in one act. An admin makes a home for
+ * a department that has none (VAN-3093). Org readers read it.
  */
 import type { GovernanceView } from '../scopes/governance-write.ts';
 import type { Scope } from '../scopes/repo.ts';
@@ -57,7 +58,8 @@ function tree(v: GovernanceView): string {
     const from = s.rulesFrom !== undefined ? `<span class="pill warn">${escapeHtml(`house lines from ${nameOf(v, s.rulesFrom)}`)}</span>` : '';
     const count = Object.keys(s.topics).length;
     const sum = `<b>${escapeHtml(s.name)}</b><span class="pill">${escapeHtml(s.kind)}</span>${from}${count ? `<span class="gov-sets">${escapeHtml(`hands out ${plural(count, 'domain')}`)}</span>` : ''}`;
-    return `<li style="--d:${d.get(s.id) ?? 0}"><details${count || s.rulesFrom ? ' open' : ''}><summary>${sum}</summary>${handOffs(v, s)}${governs.has(s.id) ? editor(v, s) : ''}</details></li>`;
+    const home = s.home !== undefined ? `<p class="gov-home">Home: <a class="link" href="/scopes/${encodeURIComponent(s.id)}">${escapeHtml(s.home)}</a>, its front page</p>` : v.admin && v.homeKinds.includes(s.kind) ? `<p class="gov-home"><button class="btn sm" data-gov-home="${escapeHtml(s.id)}">Make its home</button> No home yet: the hub makes a workspace ${escapeHtml(s.name)} owns.</p>` : '';
+    return `<li style="--d:${d.get(s.id) ?? 0}"><details${count || s.rulesFrom || s.home ? ' open' : ''}><summary>${sum}</summary>${home}${handOffs(v, s)}${governs.has(s.id) ? editor(v, s) : ''}</details></li>`;
   });
   return rows.length ? `<ul class="gov-tree">${rows.join('')}</ul>` : '<p class="none-line">No scope tree yet. An admin writes it at scopes.</p>';
 }
@@ -81,7 +83,8 @@ export function governanceHtml(v: GovernanceView): string {
 export const GOVERNANCE_SCRIPT = `(function(){function show(box,j){var m=(j.moves||[]).map(function(x){return x.scope+' edition '+x.edition+(x.added.length?': gains '+x.added.join(', '):'')+(x.removed.length?(x.added.length?';':':')+' loses '+x.removed.join(', '):'')});box.textContent=(j.status==='unchanged'?'Nothing changes.':(j.status==='dry run'?'Would change: ':'Saved: ')+j.changes.join('; ')+'. '+(m.length?m.join('. ')+'.':'No line moves.')+' '+j.editions+' editions build.')}
 function changes(f){var s=f.getAttribute('data-gov-scope'),out=[],rf=f.querySelector('[name=rules_from]');if(rf.value!==(rf.getAttribute('data-was')||''))out.push({what:'rules_from',scope:s,from:rf.value||null});var t=f.querySelector('[name=topic]').value.trim();if(t){var o=f.querySelector('[name=owner]').value,st=f.querySelector('[name=steward]').value.trim(),ap=f.querySelector('[name=applies]').value.trim();out.push({what:'topic',scope:s,topic:t,grant:o?Object.assign({owner:o},st?{steward:st}:{},ap?{applies:ap}:{}):null})}return out}
 document.querySelectorAll('.gov-edit [name=rules_from]').forEach(function(x){x.setAttribute('data-was',x.value)});
-document.addEventListener('click',function(e){var b=e.target.closest('[data-gov-act],[data-gov-undo]');if(!b)return;e.preventDefault();
+document.addEventListener('click',function(e){var b=e.target.closest('[data-gov-act],[data-gov-undo],[data-gov-home]');if(!b)return;e.preventDefault();
+if(b.hasAttribute('data-gov-home')){vtSend('POST','/api/v1/governance/domains/homes',{scope:b.getAttribute('data-gov-home')}).then(function(){location.reload()}).catch(function(x){b.parentNode.textContent=(x&&x.message)||'That did not land; try again.'});return}
 if(b.hasAttribute('data-gov-undo')){var box=document.querySelector('[data-gov-undo-answer]'),dry=!b.hasAttribute('data-armed');vtSend('POST','/api/v1/governance/domains/undo',{batch:b.getAttribute('data-gov-undo'),dry_run:dry}).then(function(j){if(dry){show(box,j);b.setAttribute('data-armed','');b.textContent='Undo it'}else location.reload()}).catch(function(x){box.textContent=(x&&x.message)||'That did not land; try again.'});return}
 var f=b.closest('form'),box=f.querySelector('.gov-answer'),c=changes(f);if(!c.length){box.textContent='Nothing to change yet.';return}var save=b.getAttribute('data-gov-act')==='save';
 vtSend('POST','/api/v1/governance/domains/changes',{changes:c,dry_run:!save}).then(function(j){show(box,j);if(save&&j.status==='saved')setTimeout(function(){location.reload()},900)}).catch(function(x){box.textContent=(x&&x.message)||'That did not land; try again.'})})})();`;

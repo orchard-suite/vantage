@@ -14,7 +14,7 @@ import { sha256 } from '../crypto.ts';
 import { badRequest } from '../http.ts';
 import { listScopes, sortedTopics, workspaceLevels, workspacePrograms, workspaceScopes, workspaceWorkKinds, type Scope } from './repo.ts';
 import { TopicsSchema } from './topics.ts';
-import { AccessSettingSchema, CatalogSettingSchema, DEFAULT_PROFILE, ProfileFieldsSchema, scopeSetting, type ScopeSetting } from './setting.ts';
+import { AccessSettingSchema, CatalogSettingSchema, DEFAULT_PROFILE, HomesSchema, ProfileFieldsSchema, scopeSetting, type ScopeSetting } from './setting.ts';
 import { LevelSchema } from './level.ts';
 import { ESTATE } from '../standards/model.ts';
 import { FACET_MAX } from '../decisions/types.ts';
@@ -49,9 +49,10 @@ export function scopesText(s: ScopesState): string {
   if (s.setting.source === 'catalog') doc['catalog'] = s.setting.catalog;
   doc['profile'] = [...s.setting.profile];
   if (s.setting.access) doc['access'] = s.setting.access;
+  if (s.setting.homes?.length) doc['homes'] = [...s.setting.homes];
   const fields = s.setting.profile;
   const profileOf = (x: Scope): Record<string, string> => Object.fromEntries([...fields.filter((f) => x.profile[f] !== undefined), ...Object.keys(x.profile).filter((f) => !fields.includes(f)).sort()].map((f) => [f, x.profile[f]!]));
-  doc['scopes'] = s.scopes.map((x) => ({ id: x.id, name: x.name, kind: x.kind, ...(x.parent ? { parent: x.parent } : {}), ...(x.steward ? { steward: x.steward } : {}), ...(x.facets.length ? { facets: [...x.facets] } : {}), ...(Object.keys(x.topics).length ? { topics: sortedTopics(x.topics) } : {}), ...(x.rulesFrom !== undefined ? { rules_from: x.rulesFrom } : {}), ...(x.url ? { url: x.url } : {}), ...(Object.keys(x.profile).length ? { profile: profileOf(x) } : {}), ...(x.groups?.length ? { groups: [...x.groups] } : {}), ...(x.serves?.length ? { serves: [...x.serves] } : {}) }));
+  doc['scopes'] = s.scopes.map((x) => ({ id: x.id, name: x.name, kind: x.kind, ...(x.parent ? { parent: x.parent } : {}), ...(x.steward ? { steward: x.steward } : {}), ...(x.facets.length ? { facets: [...x.facets] } : {}), ...(Object.keys(x.topics).length ? { topics: sortedTopics(x.topics) } : {}), ...(x.rulesFrom !== undefined ? { rules_from: x.rulesFrom } : {}), ...(x.home !== undefined ? { home: x.home } : {}), ...(x.url ? { url: x.url } : {}), ...(Object.keys(x.profile).length ? { profile: profileOf(x) } : {}), ...(x.groups?.length ? { groups: [...x.groups] } : {}), ...(x.serves?.length ? { serves: [...x.serves] } : {}) }));
   // A workspace that names only its owner keeps the plain form; one that says more names each part.
   const slugs = [...new Set([...s.workspaces.keys(), ...s.programs.keys(), ...s.levels.keys(), ...s.work.keys()])].sort();
   doc['workspaces'] = Object.fromEntries(
@@ -80,6 +81,7 @@ const ScopeSchema = z
     url: z.string().optional(),
     profile: z.record(z.string(), z.string().nullish()).default({}).describe('The profile fields it states; one left out shows its nearest ancestor'),
     topics: TopicsSchema.describe('The topics it hands out (VAN-3075): topic to { owner: <scope> } or { workspace: <slug> }, with a steward and the sentence that says when it applies; the hub keeps them for any tree source (VAN-3091)'),
+    home: z.string().min(1).optional().describe("The slug of its home workspace, for a kind under homes: (VAN-3093); an admin's, kept by the hub"),
     rules_from: z.string().min(1).optional().describe('The scope it takes house lines from, when not its parent (VAN-3092); the hub keeps it for any tree source'),
     groups: z.array(z.string().min(1)).default([]).describe('The identity groups its people sign in with, as the groups claim names them'),
     serves: z.array(z.string().min(1)).default([]).describe('The scopes it works for beside its parent'),
@@ -92,6 +94,7 @@ const TextSchema = z
     catalog: CatalogSettingSchema.optional(),
     profile: ProfileFieldsSchema.default([...DEFAULT_PROFILE]),
     access: AccessSettingSchema.optional(),
+    homes: HomesSchema.optional(),
     scopes: z.array(ScopeSchema).nullish(),
     workspaces: z
       .record(
@@ -126,14 +129,14 @@ export function parseScopesText(text: string): ScopesState {
   const t = r.data;
   if (t.source === 'catalog' && !t.catalog) throw badRequest('source: catalog needs catalog: { connector: workspace/connector }');
   if (t.source === 'hub' && t.catalog) throw badRequest('catalog: is for source: catalog; a tree kept in the hub names no connector');
-  const access = t.access ? { access: t.access } : {};
+  const access = { ...(t.access ? { access: t.access } : {}), ...(t.homes?.length ? { homes: t.homes } : {}) };
   const setting: ScopeSetting = t.source === 'catalog' ? { source: 'catalog', catalog: t.catalog!, profile: t.profile, ...access } : { source: 'hub', profile: t.profile, ...access };
   const scopes = (t.scopes ?? []).map((x): Scope => {
     const stated = Object.entries(x.profile).flatMap(([k, v]) => (typeof v === 'string' && v.trim() ? [[k, v.trim()] as const] : []));
     const stranger = stated.find(([k]) => !t.profile.includes(k));
     // A catalog's copy is read again when the fields change, so only a tree kept here must hold to them.
     if (stranger && t.source === 'hub') throw badRequest(`scope ${x.id} states profile field ${stranger[0]}, which the estate does not name; add it to profile: (${t.profile.join(', ') || 'none'})`);
-    return { id: x.id, name: x.name, kind: x.kind, ...(x.parent ? { parent: x.parent } : {}), ...(x.steward ? { steward: x.steward } : {}), facets: x.facets, ...(x.url ? { url: x.url } : {}), profile: Object.fromEntries(stated.sort(([a], [b]) => a.localeCompare(b))), topics: sortedTopics(x.topics), ...(x.rules_from !== undefined ? { rulesFrom: x.rules_from } : {}), ...(x.groups.length ? { groups: [...new Set(x.groups)].sort() } : {}), ...(x.serves.length ? { serves: [...new Set(x.serves)].sort() } : {}) };
+    return { id: x.id, name: x.name, kind: x.kind, ...(x.parent ? { parent: x.parent } : {}), ...(x.steward ? { steward: x.steward } : {}), facets: x.facets, ...(x.url ? { url: x.url } : {}), profile: Object.fromEntries(stated.sort(([a], [b]) => a.localeCompare(b))), topics: sortedTopics(x.topics), ...(x.rules_from !== undefined ? { rulesFrom: x.rules_from } : {}), ...(x.home !== undefined ? { home: x.home } : {}), ...(x.groups.length ? { groups: [...new Set(x.groups)].sort() } : {}), ...(x.serves.length ? { serves: [...new Set(x.serves)].sort() } : {}) };
   });
   const named = Object.entries(t.workspaces ?? {});
   const part = (k: 'program' | 'level' | 'work'): Map<string, string> => new Map(named.flatMap(([slug, v]) => (typeof v !== 'string' && v[k] !== undefined ? [[slug, v[k]!] as const] : [])));
