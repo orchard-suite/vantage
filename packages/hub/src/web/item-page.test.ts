@@ -178,3 +178,29 @@ describe("an item's place among the others (VAN-5011)", () => {
     expect(html).not.toContain('/plan');
   });
 });
+
+describe('the agents that work an item (VAN-3065, ORC-0060)', () => {
+  test('its live run, its runs panel, the templates its owner may hand it to, and its delegation sit on the case file', () => {
+    const live = { run: 'g-7', runtime: 'graft', agent: 'brief-writer', stage: 'work', lane: null, round: 1, trigger: 'person', startedAt: '2026-12-01T15:00:00Z', step: 'write the brief', status: 'started' as const, steps: 3, outcome: null, retry: null, endedAt: null, acted: null };
+    const round = { run: 'g-7', runtime: 'graft', agent: 'brief-writer', stage: 'work', lane: null, round: 1, trigger: 'person', at: '2026-12-01T15:00:00Z', position: 4, steps: [{ step: 'write the brief', status: 'started' as const, links: [], at: '2026-12-01T15:01:00Z' }], earlier: 2, end: null, acted: null };
+    const agents = {
+      runs: { api: '/api/v1/items/SHOP-50', rounds: [round], total: 1, live, author: true },
+      offer: { templates: [{ name: 'brief-writer', title: 'brief-writer', discipline: 'work', version: 3, owner: null, model: null, tested: 'passed', agentId: 'agt_1' }], mayHand: true },
+      delegation: { by: 'Ada Example', agent: 'brief-writer', href: '/agents/agt_1/delegations/3', may: ['link items', 'write a status update'], mayNot: ['close an item with no proof'] },
+    };
+    const m: ItemPageModel = { card: card(), body: 'Every app calls the kit.', moves: [], timeline: [], events: 0, files: [], author: true, held: false, watching: false, keys: { get: (k) => ({ url: `/w/shop/work/${k}` }) }, partKinds: [], agents, reader: 'u1' };
+    const html = itemBody(undefined, m);
+    expect(html).toContain('Step 3: write the brief, started');
+    expect(html).toContain('<h2 id="w-runs">Agent runs</h2>');
+    expect(html).toContain('Hand to an agent');
+    expect(html).toContain('data-work="/api/v1/items/SHOP-50/hand"');
+    expect(html).toContain('<b>Ada Example</b> delegated it to <b>brief-writer</b>.');
+    expect(html).toContain('<span class="chip">close an item with no proof</span>');
+    expect(html).toContain('href="/agents/agt_1/delegations/3"');
+    expect(html.indexOf('Step 3')).toBeLessThan(html.indexOf('Agent runs'));
+    // An item no agent works shows none of it.
+    const quiet = itemBody(undefined, { ...m, agents: undefined });
+    expect(quiet).not.toContain('Agent runs');
+    expect(quiet).not.toContain('Hand to an agent');
+  });
+});

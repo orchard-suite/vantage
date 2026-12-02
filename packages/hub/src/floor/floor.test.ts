@@ -96,7 +96,7 @@ describe('a person stops, resumes, and steers a run, and the run hears it on its
     const a = run('run-a');
     await beat(t.ctx, a, undefined);
     await claim(t.ctx, a, 'SW-2', undefined, 'c1');
-    expect((await steerRun(t.ctx, me.principal, 'run-a', 'Keep the old reads until the cache is warm.')).line).toBe('noted on SW-2');
+    expect((await steerRun(t.ctx, me.principal, 'run-a', 'Keep the old reads until the cache is warm.')).line).toBe('noted on SW-2, to run run-a');
     expect(await beat(t.ctx, a, undefined)).toEqual({ back: [], taken: [], heard: [{ item: 'SW-2', by: 'author', text: 'Keep the old reads until the cache is warm.' }] });
     expect(await beat(t.ctx, a, undefined)).toEqual({ back: [], taken: [] });
   });

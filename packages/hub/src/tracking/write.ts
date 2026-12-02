@@ -19,7 +19,7 @@ import { classOf, kindByPrefix, startState, type KindDef, type KindRow } from '.
 import { attests, checkMove, membersOf, namedBy, type Members } from './gate.ts';
 import { gradeOfMove } from './grade.ts';
 import { answered, append, lockFeed, PendingStates, stateById, type Actor } from './store.ts';
-import { CLAIM_MINUTES, LINK_RELS, NOTE_MAX, TITLE_MAX, type Claim, type EventData, type ItemState, type LabelValue, type LinkRel, type Owner } from './state.ts';
+import { CLAIM_MINUTES, LINK_RELS, NEXT_ROUND, NOTE_MAX, TITLE_MAX, working, type Claim, type EventData, type ItemState, type LabelValue, type LinkRel, type Owner } from './state.ts';
 import { findItem, requireAuthor, type Found } from './access.ts';
 import { goalUnderGoal, heldLink, linkTarget, refuseLoop } from './links.ts';
 import { askCommitCheck, namedCommit } from './commit-check.ts';
@@ -515,8 +515,14 @@ export async function watch(ctx: AppContext, p: Principal, ref: string, on: bool
   });
 }
 
-/** A note, and where it came from when another place wrote it: a link (VAN-3085). */
-export async function note(ctx: AppContext, p: Principal, ref: string, text: string, key: string | undefined, from?: string): Promise<WriteAnswer> {
+/**
+ * A note, and where it came from when another place wrote it: a link
+ * (VAN-3085). `to` addresses it to a run (VAN-3065): `run` for the run
+ * working the item now, or for its next round when none works it, or one
+ * run by id. It lands on the item as any note does, and the broker carries
+ * its addressee to the runtime.
+ */
+export async function note(ctx: AppContext, p: Principal, ref: string, text: string, key: string | undefined, from?: string, to?: string): Promise<WriteAnswer> {
   const again = await repeat(ctx, p, key);
   if (again) return again;
   const f = await findItem(ctx, p, ref);
@@ -526,7 +532,12 @@ export async function note(ctx: AppContext, p: Principal, ref: string, text: str
   if (t.length > NOTE_MAX) throw badRequest(`a note is at most ${NOTE_MAX} characters; attach a longer text as a file`);
   if (from !== undefined && !/^https?:\/\/\S{1,2000}$/.test(from)) throw badRequest('from is the link to where the note came from, an http or https URL');
   const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
-  return commit({ ctx, p, key }, f.item.id, async (_tx, before) => ({ events: [{ id: before!.id, data: { type: 'noted', text: t, ...(from ? { from } : {}) } }], line: `noted on ${before!.key}${from ? `, from ${from}` : ''}`, key: before!.key, named: (x) => namedBy(f.kind.definition, x, members) }));
+  if (to !== undefined && !/^[\w:.-]{1,120}$/.test(to)) throw badRequest('to is run, for the run working the item or its next round, or a run by its id');
+  return commit({ ctx, p, key }, f.item.id, async (_tx, before) => {
+    const run = to === 'run' ? (working(before!.live) ? before!.live.run : NEXT_ROUND) : to;
+    const said = run === undefined ? '' : run === NEXT_ROUND ? ', for the next round' : `, to run ${run}`;
+    return { events: [{ id: before!.id, data: { type: 'noted', text: t, ...(from ? { from } : {}), ...(run ? { to: run } : {}) } }], line: `noted on ${before!.key}${said}${from ? `, from ${from}` : ''}`, key: before!.key, named: (x) => namedBy(f.kind.definition, x, members) };
+  });
 }
 
 /** The largest file an item takes: a tracker's own ceiling (Jira's is 2 GB), so a copy of its attachments loses none (VAN-3078). */

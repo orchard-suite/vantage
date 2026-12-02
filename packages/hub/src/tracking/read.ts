@@ -13,7 +13,7 @@ import { membersOf, moveText, openMoves } from './gate.ts';
 import { findItem, reachOf, visibleWhere, type Found, type Reach } from './access.ts';
 import { linkText } from './links.ts';
 import { isWorked, readProof, type Proof } from './worked.ts';
-import type { EventData, ItemState, LabelValue, LinkRel, ReleaseHow } from './state.ts';
+import { NEXT_ROUND, type EventData, type ItemState, type LabelValue, type LinkRel } from './state.ts';
 import { proofAtSql, spanFrom, spanOf, spanSql, type Span } from './dates.ts';
 import { horizonOf, orderSql } from './rank.ts';
 import { isMilestone, rollupOf, type Rollup } from './milestone.ts';
@@ -39,8 +39,8 @@ import type { Grade } from './grade.ts';
 import { hasFact } from './facts.ts';
 import { lineupPlaces, lineupSql } from '../steering/load.ts';
 import { lineupOf } from '../steering/rules.ts';
-import { relabeledText } from './relabel.ts';
-import { claimText, RENEWALS_SQL, UNRENEWED_SQL, type Renewals } from './renewals.ts';
+import { RENEWALS_SQL, UNRENEWED_SQL, type Renewals } from './renewals.ts';
+import { eventWhat } from './event-text.ts';
 
 export interface Card {
   readonly key: string;
@@ -425,73 +425,6 @@ export function eventLine(c: Pick<Change, 'type' | 'data' | 'actor' | 'agent' | 
   return `${clockOf(c.at)} ${c.actor ? actingText(c.actor, c.agent) : 'the hub'}${c.under ? ` under ${c.under}` : ''}${c.proposal ? ` accepting ${c.proposal}` : ''}: ${eventWhat(c.data, c.renewals)}`;
 }
 
-/** How each end of a claim reads in history (VAN-3080). */
-const RELEASED: Record<ReleaseHow, string> = {
-  finished: 'released, its run finished',
-  released: 'released',
-  exited: 'released: its run exited before it finished',
-  lost: 'released: its run stopped answering before it finished',
-  lapsed: 'released: its claim lapsed before it finished',
-  stopped: "stopped the agent's run",
-};
-
-/** What an event did, in a few words, with no one named. */
-export function eventWhat(d: EventData, renewals?: Renewals | null): string {
-  switch (d.type) {
-    case 'created':
-      return `created in ${d.state}`;
-    case 'changed':
-      return `changed ${[d.title !== undefined ? 'title' : '', d.labels ? `labels ${Object.keys(d.labels).join(', ')}` : '', d.revision !== undefined ? `revision ${d.revision}` : '', d.bodyId ? 'body' : ''].filter(Boolean).join(', ')}`;
-    case 'moved':
-      return `${d.question ? 'asked' : 'moved'} ${d.from} → ${d.to}${d.grade ? `, done, ${d.grade}` : ''}${d.note ? `: ${d.note.split('\n')[0]!.slice(0, 160)}` : ''}`;
-    case 'mirrored':
-      return `mirrored from its tracker${d.state !== undefined ? `, in ${d.state}` : ''}${[d.title !== undefined ? 'title' : '', d.labels ? 'labels' : '', d.owner !== undefined ? 'owner' : '', d.bodyId ? 'body' : ''].filter(Boolean).map((x, i) => `${i ? ',' : ';'} ${x}`).join('')}`;
-    case 'restated':
-      return d.from === d.to ? `restated: ${d.to} is now ${d.class}, as its kind changed` : `restated ${d.from} → ${d.to}, as its kind moved onto another lifecycle`;
-    case 'relabeled':
-      return relabeledText(d.labels);
-    case 'graded':
-      return `done, now ${d.grade}, by its proof`;
-    case 'held':
-      return 'held';
-    case 'released':
-      return d.how ? RELEASED[d.how] : 'released';
-    case 'watched':
-      return 'watched it';
-    case 'unwatched':
-      return 'stopped watching it';
-    case 'noted':
-      return `noted: ${d.text.split('\n')[0]!.slice(0, 160)}${d.from ? ` (from ${d.from})` : ''}`;
-    case 'measured':
-      return `measured ${d.value}${d.from ? ` from ${d.from}` : ''}${d.note ? `: ${d.note.split('\n')[0]!.slice(0, 160)}` : ''}`;
-    case 'attached':
-      return `attached ${d.name}`;
-    case 'placed':
-      return d.rank === null ? 'left its place' : 'placed';
-    case 'linked':
-      return `linked ${d.rel}`;
-    case 'unlinked':
-      return `unlinked ${d.rel}`;
-    case 'claimed':
-      return `${d.back ? 'took back its claim as its run beat again; ' : ''}${claimText(d.until, renewals, clockOf)}`;
-    case 'renewed':
-      return `renewed the claim until ${clockOf(d.until)}`;
-    case 'ran':
-      return `ran: ${d.run.summary.split('\n')[0]!.slice(0, 160)}`;
-    case 'erased':
-      return `erased: ${d.reason.split('\n')[0]!.slice(0, 160)}`;
-    case 'assigned':
-      return d.owner ? 'assigned an owner' : 'left it with no owner';
-    case 'delegated':
-      return d.to ? (d.to.agentId ? 'delegated it to one agent' : "delegated it to the owner's agents") : 'took the delegation back';
-    case 'scoped':
-      return d.scope ? `put it in scope ${d.scope}` : "put it back in its workspace's scope";
-    case 'against':
-      return `proposed against the plan as it stood for ${Object.keys(d.items).length} item${Object.keys(d.items).length === 1 ? '' : 's'}`;
-  }
-}
-
-/** Each standing delegation by id, as an event names it: `delegations/3 from ada@example.com`. */
 export async function underLabels(db: AppContext['db'], ids: readonly (string | null)[]): Promise<Map<string, string>> {
   const want = [...new Set(ids.filter((x): x is string => !!x))];
   if (!want.length) return new Map();
@@ -531,7 +464,8 @@ export async function notes(ctx: AppContext, f: Found, opts: { before?: number; 
   const said = await people(ctx, rows.map((x) => (x.data.type === 'noted' ? (x.data.said?.by ?? null) : null)));
   const lines = rows.map((x) => {
     const d = x.data;
-    const text = d.type === 'noted' ? `${d.text}${d.from ? `\n\nFrom ${d.from}` : ''}` : d.type === 'moved' ? `Moved from ${d.from} to ${d.to}${d.note ? `: ${d.note}` : '.'}` : d.type === 'measured' ? `Measured ${d.value}${d.note ? `: ${d.note}` : '.'}` : '';
+    const to = d.type === 'noted' && d.to ? `To ${d.to === NEXT_ROUND ? 'its next run' : `run ${d.to}`}: ` : '';
+    const text = d.type === 'noted' ? `${to}${d.text}${d.from ? `\n\nFrom ${d.from}` : ''}` : d.type === 'moved' ? `${d.question ? 'Asked' : d.answer !== undefined ? `Answered ${d.answer}, back` : 'Moved'} from ${d.from} to ${d.to}${d.note ? `: ${d.note}` : '.'}${d.options ? ` Answers: ${d.options.join(' / ')}.` : ''}` : d.type === 'measured' ? `Measured ${d.value}${d.note ? `: ${d.note}` : '.'}` : '';
     // A note an import brought across says who wrote it and when, there; the importer is only who carried it.
     if (d.type === 'noted' && d.said) return `### ${clockOf(new Date(d.said.at))} ${d.said.by ? (said.get(d.said.by) ?? d.said.name) : d.said.name}\n\n${text}`;
     return `### ${clockOf(x.at)} ${x.actor_id ? actingText(who.get(x.actor_id) ?? 'a person', x.agent_id ? (agents.get(x.agent_id) ?? 'an agent') : undefined) : 'the hub'}\n\n${text}`;

@@ -1,3 +1,5 @@
+import { RUNS_CSS } from './item-runs-view.ts';
+
 /** The case file an item and a record share (item-page.ts, record-view.ts): the header chips, the body and its side column of cards, the timeline, and the bar of acts at the foot. */
 export const CASE_CSS = `
 .psub>span>a{display:inline-flex;align-items:center;min-height:24px}
@@ -95,4 +97,4 @@ export const CASE_CSS = `
 .cs-files h2{margin:0 0 6px;font:var(--w-strong) var(--fs-l) var(--font)}
 @container main (max-width:960px){.cs-body{grid-template-columns:minmax(0,1fr)}.cs-side{position:static;order:-1}.rec-case .cs-side{order:0}}
 @media (max-width:640px){.cs-paper{padding:16px}.cs-lead{font-size:19px}.cs-acts{margin:0 -8px;border-radius:var(--r-m)}.cs-btns{width:100%}.cs-btns>*{flex:1 1 auto}.cs-chip,.cs-state,.cs-statebtn .selbtn{min-height:36px}}
-`;
+${RUNS_CSS}`;

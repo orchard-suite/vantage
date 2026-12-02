@@ -181,6 +181,7 @@
       "revision",
       "on",
       "ask",
+      "options",
       "accept"
     ]
   },
@@ -222,7 +223,64 @@
     "query": [],
     "body": [
       "text",
-      "from"
+      "from",
+      "to"
+    ]
+  },
+  {
+    "method": "post",
+    "path": "/items/:item/runs",
+    "params": [
+      "item"
+    ],
+    "query": [],
+    "body": [
+      "event",
+      "run",
+      "runtime",
+      "agent",
+      "stage",
+      "lane",
+      "round",
+      "trigger",
+      "step",
+      "status",
+      "links",
+      "outcome",
+      "retry",
+      "summary",
+      "commits",
+      "pulls",
+      "pipelines",
+      "tests",
+      "evidence",
+      "files",
+      "seconds",
+      "cost"
+    ]
+  },
+  {
+    "method": "post",
+    "path": "/items/:item/answer",
+    "params": [
+      "item"
+    ],
+    "query": [],
+    "body": [
+      "option",
+      "text"
+    ]
+  },
+  {
+    "method": "post",
+    "path": "/items/:item/runs/act",
+    "params": [
+      "item"
+    ],
+    "query": [],
+    "body": [
+      "act",
+      "text"
     ]
   },
   {

@@ -1,0 +1,135 @@
+/** The live run on an item (VAN-3065): a runtime reports it as it goes, a note reaches it through the broker, a question offers answers, and a failed run asks for a person. */
+import { describe, expect, test } from 'bun:test';
+import { testApp } from '../testing.ts';
+import { createAgent } from '../auth/agents.ts';
+import type { Principal } from '../auth/principal.ts';
+import { HttpError } from '../http.ts';
+import { findItem } from './access.ts';
+import { rebuild } from './store.ts';
+import { move, note, put } from './write.ts';
+import { ask, claim } from './work.ts';
+import { actOnRun, answerQuestion, reportRun } from './live-run.ts';
+import { read } from '../text/read.ts';
+import { itemAgents } from '../web/item-runs-data.ts';
+import { grantStanding } from './standing-write.ts';
+import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
+
+const WORK = `title: Shop work
+kind: { prefix: SW, name: Shop work, base: work-item }
+views: []
+`;
+
+const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
+
+async function seeded() {
+  const t = await testApp({ env: { BROKER: 'http', BROKER_CONFIG: JSON.stringify({ url: 'https://events.example.com/in', secret: 'broker-token' }) } });
+  const ada = await t.bearer('ada');
+  const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
+  expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: WORK }) })).status).toBe(201);
+  const row = await createAgent(t.ctx.db, { orgId: ada.principal.orgId, userId: ada.principal.userId, name: 'brief-writer', client: 'token' });
+  /** The runtime, signed in as the template's agent. */
+  const runtime: Principal = { ...ada.principal, agent: { id: row.id, label: 'brief-writer' }, surface: 'mcp' };
+  await put(t.ctx, ada.principal, { kind: 'SW', title: 'A brief for Example Ltd', owner: 'me' }, 'p1');
+  await move(t.ctx, ada.principal, 'SW-1', { to: 'doing' }, 'm1');
+  const item = async () => (await findItem(t.ctx, ada.principal, 'SW-1')).item;
+  const broker = () => t.ctx.db.query<{ type: string; data: Record<string, unknown> }>("select type, data from event_outbox where type like 'vantage.item.%' order by created_at, id");
+  return { t, ada, runtime, agentId: row.id, item, broker };
+}
+
+describe('the live run on an item', () => {
+  test('a runtime reports its start, steps, and end; the item folds the newest run and the broker hears each', async () => {
+    const { t, ada, runtime, item, broker } = await seeded();
+    expect((await refusal(reportRun(t.ctx, ada.principal, 'SW-1', { event: 'started', runtime: 'graft', trigger: 'person' }, 'r0'))).status).toBe(403);
+    expect((await reportRun(t.ctx, runtime, 'SW-1', { event: 'started', run: 'g-7', runtime: 'graft', agent: 'brief-writer', stage: 'work', trigger: 'person' }, 'r1')).line).toBe('run g-7 started on SW-1, round 1, work');
+    expect((await refusal(reportRun(t.ctx, runtime, 'SW-1', { event: 'stepped', run: 'g-6', step: 'read the files', status: 'done' }, 'r2'))).status).toBe(409);
+    await reportRun(t.ctx, runtime, 'SW-1', { event: 'stepped', run: 'g-7', step: 'read the files', status: 'done' }, 'r3');
+    await reportRun(t.ctx, runtime, 'SW-1', { event: 'stepped', run: 'g-7', step: 'write the brief', status: 'started', links: ['https://graft.example.com/runs/7'] }, 'r4');
+    expect((await item()).live).toMatchObject({ run: 'g-7', runtime: 'graft', round: 1, step: 'write the brief', status: 'started', steps: 2, outcome: null });
+    const ended = await reportRun(t.ctx, runtime, 'SW-1', { event: 'ended', run: 'g-7', outcome: 'failed', retry: true, summary: 'The model refused the customer file.', evidence: [{ line: 'A brief exists', proof: [] }], cost: { amount: 0.4, currency: 'USD', tokens: 1200 } }, 'r5');
+    expect(ended.line).toBe('run g-7 on SW-1 ended failed; it asks for a person');
+    expect((await item()).live).toMatchObject({ outcome: 'failed', retry: true, acted: null });
+    expect((await refusal(reportRun(t.ctx, runtime, 'SW-1', { event: 'ended', run: 'g-7', outcome: 'done' }, 'r6'))).message).toContain('already ended failed');
+    // A new round counts on from the last.
+    await reportRun(t.ctx, runtime, 'SW-1', { event: 'started', run: 'g-8', runtime: 'graft', trigger: 'person' }, 'r7');
+    expect((await item()).live).toMatchObject({ run: 'g-8', round: 2, steps: 0 });
+    const heard = (await broker()).filter((e) => e.type.startsWith('vantage.item.run-'));
+    expect(heard.map((e) => [e.type, e.data['run']])).toEqual([['vantage.item.run-started', 'g-7'], ['vantage.item.run-stepped', 'g-7'], ['vantage.item.run-stepped', 'g-7'], ['vantage.item.run-ended', 'g-7'], ['vantage.item.run-started', 'g-8']]);
+    expect(heard[3]!.data).toMatchObject({ outcome: 'failed', retry: true });
+    const { folded, stored } = await rebuild(t.ctx.db, (await item()).id);
+    expect(folded).toEqual(stored!);
+    // An agent reads the rounds as text, newest first.
+    const text = (await read(t.ctx, ada.principal, ['SW-1#runs'])).text;
+    expect(text).toContain('SW-1 runs: 2 rounds, newest first');
+    expect(text).toContain('round 1, run g-7 on graft, brief-writer, stage work, by person');
+    expect(text).toContain('  started write the brief (https://graft.example.com/runs/7)');
+    expect(text).toContain('cost 0.40 USD, 1200 tokens');
+    expect(text).toContain('  evidence: A brief exists: none yet');
+    expect(text.indexOf('run g-8')).toBeLessThan(text.indexOf('run g-7'));
+  });
+
+  test('a note to the run goes to the one working it, or waits for the next round; the broker carries its addressee', async () => {
+    const { t, ada, runtime, broker } = await seeded();
+    expect((await note(t.ctx, ada.principal, 'SW-1', 'Use the new logo.', 'n1', undefined, 'run')).line).toBe('noted on SW-1, for the next round');
+    await reportRun(t.ctx, runtime, 'SW-1', { event: 'started', run: 'g-7', runtime: 'graft', trigger: 'person' }, 'r1');
+    expect((await note(t.ctx, ada.principal, 'SW-1', 'And the blue one.', 'n2', undefined, 'run')).line).toBe('noted on SW-1, to run g-7');
+    await note(t.ctx, ada.principal, 'SW-1', 'A plain note.', 'n3');
+    expect((await broker()).filter((e) => e.type === 'vantage.item.noted').map((e) => e.data['to'] ?? null)).toEqual(['next', 'g-7', null]);
+  });
+
+  test('a question offers answers; a person picks one, which moves the item back to where it was asked', async () => {
+    const { t, ada, runtime, agentId, item, broker } = await seeded();
+    // The owner hands the item to the template's agent, whose run holds it while it asks.
+    await put(t.ctx, ada.principal, { item: 'SW-1', delegate: agentId }, 'd1');
+    const run = { ...runtime, run: 'g-7' };
+    await claim(t.ctx, run, 'SW-1', undefined, 'c1');
+    expect((await refusal(ask(t.ctx, run, 'SW-1', 'Which logo?', 'a0', ['Blue']))).message).toContain('2 to 8 answers');
+    expect((await ask(t.ctx, run, 'SW-1', 'Which logo?', 'a1', ['Blue', 'Green'])).line).toBe('SW-1 waits in waiting for an answer: Blue, Green');
+    expect((await refusal(answerQuestion(t.ctx, run, 'SW-1', { option: 'Blue' }, 'q0'))).status).toBe(403);
+    expect((await refusal(answerQuestion(t.ctx, ada.principal, 'SW-1', { option: 'Red' }, 'q1'))).message).toContain('offers Blue, Green');
+    expect((await answerQuestion(t.ctx, ada.principal, 'SW-1', { option: 'Green', text: 'The one from spring.' }, 'q2')).line).toBe('SW-1 answered: Green, back in doing');
+    expect((await item()).state).toBe('doing');
+    const moved = (await broker()).filter((e) => e.type === 'vantage.item.moved').map((e) => e.data);
+    expect(moved.at(-2)).toMatchObject({ to: 'waiting', options: ['Blue', 'Green'] });
+    expect(moved.at(-1)).toMatchObject({ from: 'waiting', to: 'doing', answer: 'Green' });
+    expect((await refusal(answerQuestion(t.ctx, ada.principal, 'SW-1', { text: 'again' }, 'q3'))).status).toBe(409);
+  });
+
+  test('a failed run asks for a person, who retries, refines, or withdraws it once; each goes onto the broker', async () => {
+    const { t, ada, runtime, item, broker } = await seeded();
+    await reportRun(t.ctx, runtime, 'SW-1', { event: 'started', run: 'g-7', runtime: 'graft', trigger: 'person' }, 'r1');
+    expect((await refusal(actOnRun(t.ctx, ada.principal, 'SW-1', 'retry', undefined, 'x0'))).message).toContain('still works');
+    await reportRun(t.ctx, runtime, 'SW-1', { event: 'ended', run: 'g-7', outcome: 'failed', retry: true }, 'r2');
+    expect((await refusal(actOnRun(t.ctx, runtime, 'SW-1', 'retry', undefined, 'x1'))).status).toBe(403);
+    expect((await refusal(actOnRun(t.ctx, ada.principal, 'SW-1', 'refine', undefined, 'x2'))).status).toBe(400);
+    expect((await actOnRun(t.ctx, ada.principal, 'SW-1', 'refine', 'Cite the contract, not the email.', 'x3')).line).toBe('run g-7 on SW-1 refined, and retried');
+    expect((await item()).live).toMatchObject({ outcome: 'failed', acted: 'refine' });
+    expect((await refusal(actOnRun(t.ctx, ada.principal, 'SW-1', 'withdraw', undefined, 'x4'))).message).toContain('already refined');
+    const out = (await broker()).filter((e) => e.type === 'vantage.item.noted' || e.type === 'vantage.item.run-acted').map((e) => [e.type, e.data['to'] ?? e.data['act']]);
+    // Both are written in one act, so the broker holds them in no set order between them.
+    expect(out.map((x) => x.join(' ')).sort()).toEqual(['vantage.item.noted next', 'vantage.item.run-acted refine']);
+    await reportRun(t.ctx, runtime, 'SW-1', { event: 'started', run: 'g-8', runtime: 'graft', trigger: 'person' }, 'r3');
+    await reportRun(t.ctx, runtime, 'SW-1', { event: 'ended', run: 'g-8', outcome: 'budget' }, 'r4');
+    expect((await actOnRun(t.ctx, ada.principal, 'SW-1', 'withdraw', undefined, 'x5')).line).toBe('run g-8 on SW-1 withdrawn');
+  });
+
+  test("the item page reads its rounds, the question it waits on, and what its agent's delegation lets it do", async () => {
+    const { t, ada, runtime, agentId } = await seeded();
+    const wsId = (await t.ctx.db.query<{ id: string }>('select workspace_id as id from items where key = $1', ['SW-1']))[0]!.id;
+    await replaceScopes(t.ctx.db, ada.principal.orgId, 'hub', [{ id: 'shop', name: 'shop', kind: 'team', steward: 'ada@example.com', facets: [], profile: {}, topics: {} }]);
+    await setWorkspaceScope(t.ctx.db, ada.principal.orgId, wsId, 'shop');
+    await grantStanding(t.ctx, ada.principal, { agent: agentId, scope: 'shop', policy: ['link', 'status'], never: ['close'], ends: `${new Date().getUTCFullYear() + 1}-06-30` });
+    await put(t.ctx, ada.principal, { item: 'SW-1', delegate: agentId }, 'd1');
+    const run = { ...runtime, run: 'g-7' };
+    await claim(t.ctx, run, 'SW-1', undefined, 'c1');
+    await reportRun(t.ctx, run, 'SW-1', { event: 'started', runtime: 'graft', trigger: 'person' }, 'r1');
+    await ask(t.ctx, run, 'SW-1', 'Which logo?', 'a1', ['Blue', 'Green']);
+    const f = await findItem(t.ctx, ada.principal, 'SW-1');
+    const got = await itemAgents(t.ctx, ada.principal, f, true);
+    expect(got.runs.rounds.map((r) => r.run)).toEqual(['g-7']);
+    expect(got.runs.question).toEqual({ note: 'Which logo?', options: ['Blue', 'Green'] });
+    expect(got.delegation).toMatchObject({ agent: 'brief-writer', may: ['link items', expect.stringContaining('status update')], mayNot: [expect.stringContaining('close an item')] });
+    expect(got.delegation!.href).toBe(`/agents/${agentId}/delegations/1`);
+    // The hub reads no catalog here, so it offers no template.
+    expect(got.offer).toBeUndefined();
+  });
+});

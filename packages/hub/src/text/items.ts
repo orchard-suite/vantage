@@ -20,6 +20,7 @@ import { goalText, isGoal } from '../tracking/goal.ts';
 import { proposalText } from '../tracking/proposal.ts';
 import { findItem } from '../tracking/access.ts';
 import { attestedText, bodyOf, cardOf, describeKind, filesOf, kindsFor, find as findItems, history, notes, type Row } from '../tracking/read.ts';
+import { runsPart } from '../tracking/item-runs.ts';
 import { put } from '../tracking/write.ts';
 import type { Address } from './address.ts';
 import { COMPUTED, itemTemplate, itemText, parseItemText, refuseFixed } from './item-text.ts';
@@ -53,14 +54,14 @@ export async function itemThing(ctx: AppContext, p: Principal, key: string): Pro
   return { address: f.item.key, version: String(f.item.position), text: itemText(card, await bodyOf(ctx, f.item), link), kind: 'markdown', link };
 }
 
-const PARTS = ['parts', 'notes', 'history', 'links', 'files', 'diff', 'forecast', 'measure', 'toward'] as const;
+const PARTS = ['parts', 'notes', 'history', 'runs', 'links', 'files', 'diff', 'forecast', 'measure', 'toward'] as const;
 
 /** The most parts one `#parts` read lists. */
 const PARTS_MAX = 500;
 
-/** A part of an item that is not a run of its text: its notes, history, links, or files, a page at a time. `history<120` reads on before position 120. */
+/** A part of an item that is not a run of its text: its notes, history, runs, links, or files, a page at a time. `history<120` reads on before position 120. */
 export async function itemPart(ctx: AppContext, p: Principal, key: string, part: string): Promise<string | undefined> {
-  const m = /^(parts|notes|history|links|files|diff|forecast|measure|toward)(?:<(\d+))?$/.exec(part);
+  const m = /^(parts|notes|history|runs|links|files|diff|forecast|measure|toward)(?:<(\d+))?$/.exec(part);
   if (!m) return undefined;
   const f = await findItem(ctx, p, key);
   const before = m[2] ? Number(m[2]) : undefined;
@@ -73,6 +74,8 @@ export async function itemPart(ctx: AppContext, p: Principal, key: string, part:
       const r = await history(ctx, f, before ? { before } : {});
       return [`${f.item.key} history: ${r.total} events, newest first, claim renewals folded into their claim`, ...r.lines, ...(r.next ? [`more: vantage_read ${f.item.key}#history<${r.next}`] : [])].join('\n');
     }
+    case 'runs':
+      return runsPart(ctx, f, before);
     case 'parts':
       return partsText(f.item.key, await relatedOf(ctx, p, f, PARTS_MAX));
     case 'links':

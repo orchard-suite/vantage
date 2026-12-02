@@ -11,7 +11,7 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { badRequest } from '../http.ts';
 import { clockOf, dayText } from '../day.ts';
-import { eventWhat } from './read.ts';
+import { eventWhat } from './event-text.ts';
 import { besideOf, isRun, runsIn, runWhole, whereAddress, whereOf, windowOf, windowPart, type RunLane, type RunsAnswer, type RunWhole, type RunWho, RUNS_PAGE } from './runs.ts';
 
 /** Where the hub draws runs: one scope's or workspace's, or one run. */

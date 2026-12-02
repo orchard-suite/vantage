@@ -44,6 +44,8 @@ export interface ItemState {
   readonly owner: Owner | null;
   /** Who the owner handed it to: the owner's agents, or one named agent. */
   readonly delegate: Delegation | null;
+  /** The newest run a runtime reported on it (VAN-3065): working, or how it ended and what a person did about it. */
+  readonly live: LiveRun | null;
   /** The scope it serves, from the scope tree; null serves its workspace's. */
   readonly scope: string | null;
   /** Everyone who held or claimed it, in the order they first did; a review is never theirs. */
@@ -121,6 +123,94 @@ export interface Delegation {
   readonly by: string;
 }
 
+/**
+ * A run as a runtime reports it on the item (VAN-3065), in the suite's run
+ * shape (ORC-4007), one for every runtime: Vantage holds no field for one.
+ */
+export const RUN_OUTCOMES = ['done', 'failed', 'waiting', 'aborted', 'budget'] as const;
+export type RunOutcome = (typeof RUN_OUTCOMES)[number];
+/** The ends that ask for a person: retry, refine, or withdraw. */
+export const NEEDS_SOMEONE: readonly RunOutcome[] = ['failed', 'budget'];
+export const STEP_STATUSES = ['started', 'done', 'failed', 'skipped'] as const;
+export type StepStatus = (typeof STEP_STATUSES)[number];
+/** What a person does about a run that ended asking for them; refine is a note to the next round, then retry. */
+export const RUN_ACTS = ['retry', 'refine', 'withdraw'] as const;
+export type RunAct = (typeof RUN_ACTS)[number];
+
+/** A run starts: its runtime, agent, stage, lane, round, and what started it. */
+export interface RunStart {
+  readonly run: string;
+  readonly runtime: string;
+  readonly agent?: string;
+  readonly stage?: string;
+  readonly lane?: string;
+  readonly round: number;
+  /** What started it: person, event, or clock (ORC-4007). */
+  readonly trigger: string;
+}
+
+/** One step of a run: its name, its status, and where to see it. */
+export interface RunStep {
+  readonly run: string;
+  readonly step: string;
+  readonly status: StepStatus;
+  readonly links?: readonly string[];
+}
+
+/** The evidence a run brings for one line of the item's done-when list. */
+export interface Evidence {
+  readonly line: string;
+  /** Links, item keys, or file ids on the item that prove it. */
+  readonly proof: readonly string[];
+}
+
+/** A run ends: its outcome, whether trying again can help, and what it made, proved, and cost. */
+export interface RunEnd {
+  readonly run: string;
+  readonly outcome: RunOutcome;
+  /** Whether trying again can help (ORC-4007); asked of a run that failed. */
+  readonly retry?: boolean;
+  readonly summary?: string;
+  readonly commits?: readonly string[];
+  readonly pulls?: readonly string[];
+  readonly pipelines?: readonly string[];
+  readonly tests?: { readonly passed: number; readonly failed: number };
+  readonly evidence?: readonly Evidence[];
+  /** File ids on the item: screenshots and other proof. */
+  readonly files?: readonly string[];
+  readonly seconds?: number;
+  readonly cost?: { readonly amount: number; readonly currency: string; readonly tokens?: number };
+}
+
+/** The newest run on an item, folded from its run events. */
+export interface LiveRun {
+  readonly run: string;
+  readonly runtime: string;
+  readonly agent: string | null;
+  readonly stage: string | null;
+  readonly lane: string | null;
+  readonly round: number;
+  readonly trigger: string;
+  readonly startedAt: string;
+  /** The newest step and its status; null before the first. */
+  readonly step: string | null;
+  readonly status: StepStatus | null;
+  readonly steps: number;
+  /** How it ended; null while it works. */
+  readonly outcome: RunOutcome | null;
+  readonly retry: boolean | null;
+  readonly endedAt: string | null;
+  /** What a person did about how it ended; null until one did. */
+  readonly acted: RunAct | null;
+}
+
+/** Whether the item's newest run ended asking for a person, and nobody has answered it yet. */
+export const needsSomeone = (live: LiveRun | null): boolean => !!live && live.outcome !== null && NEEDS_SOMEONE.includes(live.outcome) && live.acted === null;
+/** A note's addressee when no run works the item: the next round. */
+export const NEXT_ROUND = 'next';
+/** Whether a run works the item now: started, and not ended. */
+export const working = (live: LiveRun | null): live is LiveRun => !!live && live.outcome === null;
+
 /** Who submitted work for approval: a person, the agent acting for them, or neither when the hub read it from a commit. */
 export interface Submitter {
   readonly userId: string | null;
@@ -140,7 +230,8 @@ export type EventData =
   /** `on` is the day the mover attests the work was done, on a report-done move only (VAN-3038). */
   /** `submits` names who submitted the work, on a move into the state that waits on proof: a report done, a finish, or a closing commit the hub read (VAN-2013). */
   /** `grade` is how sure a move into a done state is (VAN-3079); a move made before grades is graded from who made it. */
-  | { readonly type: 'moved'; readonly from: string; readonly to: string; readonly class: StateClass; readonly note?: string; readonly revision?: string; readonly question?: true; readonly accepted?: readonly string[]; readonly on?: string; readonly proven?: string; readonly submits?: Submitter; readonly grade?: Grade }
+  /** `options` are the answers a question offers; `answer` is the one a person picked, on the move that answers it (VAN-3065). */
+  | { readonly type: 'moved'; readonly from: string; readonly to: string; readonly class: StateClass; readonly note?: string; readonly revision?: string; readonly question?: true; readonly options?: readonly string[]; readonly answer?: string; readonly accepted?: readonly string[]; readonly on?: string; readonly proven?: string; readonly submits?: Submitter; readonly grade?: Grade }
   /** Its kind moved onto another lifecycle (VAN-3071): the state it stood in is no longer drawn, and the kind's restate map put it here; or the state it stands in changed class, and `from` and `to` are the same (VAN-3079). No gate is passed; the save of the kind is the act. */
   | { readonly type: 'restated'; readonly from: string; readonly to: string; readonly class: StateClass; readonly version: string }
   /** Its kind no longer has a label it held (VAN-3085): the kind's relabel map moved the value to another label, or took it off (null). No gate is passed; the save of the kind is the act. */
@@ -157,8 +248,14 @@ export type EventData =
   | { readonly type: 'released'; readonly userId: string; readonly how?: ReleaseHow }
   | { readonly type: 'watched'; readonly userId: string }
   | { readonly type: 'unwatched'; readonly userId: string }
-  /** `from` is where the note came from, a link: a journal day, a page, another tool (VAN-3085). */
-  | { readonly type: 'noted'; readonly text: string; readonly said?: Said; readonly from?: string }
+  /** `from` is where the note came from, a link: a journal day, a page, another tool (VAN-3085). `to` addresses it to a run: the one working, or `next` for the next round (VAN-3065). */
+  | { readonly type: 'noted'; readonly text: string; readonly said?: Said; readonly from?: string; readonly to?: string }
+  /** A runtime reports its run as it goes (VAN-3065). */
+  | ({ readonly type: 'run-started' } & RunStart)
+  | ({ readonly type: 'run-stepped' } & RunStep)
+  | ({ readonly type: 'run-ended' } & RunEnd)
+  /** A person retries, refines, or withdraws a run that ended asking for them. */
+  | { readonly type: 'run-acted'; readonly run: string; readonly act: RunAct }
   /** A goal's value now (VAN-3085), with why, and where it was read when a connector's fact gave it. Only a measure sets `current`. */
   | { readonly type: 'measured'; readonly value: number; readonly note?: string; readonly from?: string }
   | { readonly type: 'attached'; readonly fileId: string; readonly name: string; readonly size: number; readonly contentType: string }
@@ -262,6 +359,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       resume: null,
       owner: d.owner ?? null,
       delegate: null,
+      live: null,
       scope: d.scope ?? null,
       workedBy: [],
       workedIn: {},
@@ -367,6 +465,14 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       return { ...s, owner: d.owner };
     case 'delegated':
       return { ...s, delegate: d.to };
+    case 'run-started':
+      return { ...s, live: { run: d.run, runtime: d.runtime, agent: d.agent ?? null, stage: d.stage ?? null, lane: d.lane ?? null, round: d.round, trigger: d.trigger, startedAt: e.at, step: null, status: null, steps: 0, outcome: null, retry: null, endedAt: null, acted: null } };
+    case 'run-stepped':
+      return before.live?.run === d.run ? { ...s, live: { ...before.live, step: d.step, status: d.status, steps: before.live.steps + 1 } } : s;
+    case 'run-ended':
+      return before.live?.run === d.run ? { ...s, live: { ...before.live, outcome: d.outcome, retry: d.retry ?? null, endedAt: e.at } } : s;
+    case 'run-acted':
+      return before.live?.run === d.run ? { ...s, live: { ...before.live, acted: d.act } } : s;
     case 'scoped':
       return { ...s, scope: d.scope };
     case 'against':
@@ -407,6 +513,12 @@ export function blank(d: EventData): EventData {
       return { ...d, name: ERASED };
     case 'ran':
       return { type: 'ran', run: { summary: '', proof: [] } };
+    case 'run-ended': {
+      const { summary: _summary, evidence: _evidence, ...rest } = d;
+      return rest;
+    }
+    case 'run-stepped':
+      return { ...d, step: ERASED };
     default:
       return d;
   }

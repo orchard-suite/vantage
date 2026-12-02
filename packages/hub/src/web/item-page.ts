@@ -32,6 +32,8 @@ import { AGENT_LABELS } from './insight-view.ts';
 import { agentFace, keyChip, menuButton, nobody, pageHeader, personFace, personLine } from './grammar.ts';
 import type { TimelineEntry } from './item-timeline.ts';
 import { timelineHtml } from './item-timeline-view.ts';
+import type { ItemAgents } from './item-runs-data.ts';
+import { delegationSection, handMenu, liveStrip, runsSection, RUNS_SCRIPT } from './item-runs-view.ts';
 
 export interface ItemPageModel {
   readonly card: Card;
@@ -70,6 +72,10 @@ export interface ItemPageModel {
   readonly insight?: { readonly lead: string; readonly rest: string; readonly acts: string } | undefined;
   /** For a goal: its measures, for its chart (VAN-3085). */
   readonly readings?: readonly Reading[] | undefined;
+  /** The agents that work it: its live run, its rounds, the templates it may be handed to, and its delegation (VAN-3065, ORC-0060). */
+  readonly agents?: ItemAgents | undefined;
+  /** The reader's user id, to say a run's question waits on them. */
+  readonly reader?: string | undefined;
 }
 
 const STANDS: Record<Card['class'], string> = { 'not-started': 'has not started', 'in-progress': 'is under way', done: 'is done', parked: 'is parked' };
@@ -126,7 +132,7 @@ function stateButton(api: string, c: Card, moves: readonly MoveOption[]): { butt
 
 /** The state button's picks: a move with a note opens its form, any other moves now. */
 export const STATE_SCRIPT = `document.addEventListener('vt-pick',function(e){var s=e.target.closest('[data-moves] .select');if(!s)return;var box=s.closest('.case'),f=box&&box.querySelector('form.work-move[data-to="'+e.detail.value+'"]');if(!f)return;box.querySelectorAll('form.cs-note').forEach(function(x){x.hidden=x!==f});if(f.querySelector('[name=note]')){f.hidden=false;f.querySelector('[name=note]').focus()}else if(f.requestSubmit)f.requestSubmit();else f.querySelector('button').click()});
-document.addEventListener('click',function(e){var b=e.target.closest('[data-note-cancel]');if(b)b.closest('form').hidden=true});`;
+document.addEventListener('click',function(e){var b=e.target.closest('[data-note-cancel]');if(b)b.closest('form').hidden=true});${RUNS_SCRIPT}`;
 
 /** The page body of one item; the route wraps it in the app frame. */
 export function itemBody(ws: AccessibleWorkspace | undefined, m: ItemPageModel): string {
@@ -147,7 +153,7 @@ export function itemBody(ws: AccessibleWorkspace | undefined, m: ItemPageModel):
   const watchBtn = `<button role="menuitem" type="button" data-work="${escapeHtml(api)}/${m.watching ? 'release' : 'hold'}" data-body='{"watch":true}' title="${m.watching ? 'Stop hearing about it' : 'Hear about its questions, answers, due dates, and lapsed runs without holding it'}">${m.watching ? 'Stop watching' : 'Watch'}</button>`;
   const more = `<details class="item-more"><summary class="btn sm" aria-label="More acts">${ico('more', 15)}</summary><div class="menu" role="menu">${holdBtn}${watchBtn}</div></details>`;
   const owner = c.owner ? personLine(c.owner) : nobody();
-  const chips = `<div class="cs-chips work-actions item-acts" aria-label="Where it stands">${state.button}<span class="cs-chip">${owner}</span>${typeof c.labels['horizon'] === 'string' ? `<span class="cs-chip">${escapeHtml(c.labels['horizon'])}</span>` : ''}${typeof c.labels['size'] === 'string' ? `<span class="cs-chip">${escapeHtml(c.labels['size'])}</span>` : ''}${stopBtn}${more}${state.forms}<p class="work-error" role="alert" hidden></p></div>`;
+  const chips = `<div class="cs-chips work-actions item-acts" aria-label="Where it stands">${state.button}<span class="cs-chip">${owner}</span>${typeof c.labels['horizon'] === 'string' ? `<span class="cs-chip">${escapeHtml(c.labels['horizon'])}</span>` : ''}${typeof c.labels['size'] === 'string' ? `<span class="cs-chip">${escapeHtml(c.labels['size'])}</span>` : ''}${stopBtn}${handMenu(api, m.agents?.offer)}${more}${state.forms}<p class="work-error" role="alert" hidden></p></div>`;
   const row = (label: string, value: string): string => `<dt>${label}</dt><dd>${value}</dd>`;
   const people = (names: readonly string[]): string => names.map((n) => personLine(n)).join('');
   const shownLabels = Object.entries(c.labels).filter(([k]) => !(c.due && k === 'due') && !(m.insight && AGENT_LABELS.has(k)));
@@ -185,14 +191,16 @@ export function itemBody(ws: AccessibleWorkspace | undefined, m: ItemPageModel):
   ];
   const group = (id: string, title: string, rows: readonly string[], open: boolean): string => (rows.length ? `<details class="cs-group" ${open ? 'open' : ''}><summary>${ico('chevron', 12)}<b id="${id}">${title}</b><span>${rows.length}</span></summary><dl class="rec-props">${rows.join('')}</dl></details>` : '');
   const when = c.outlook ? whenSection(c.outlook, m.keys, c.related) : '';
-  const side = `<aside class="cs-side" aria-label="About this item" data-live="rail"><section class="cs-card cs-props"><h2>Properties</h2>${group('g-who', 'People', who, true)}${group('g-plan', 'Plan', planRows, true)}${group('g-src', 'Where it comes from', whence, false)}</section>${when}</aside>`;
+  const side = `<aside class="cs-side" aria-label="About this item" data-live="rail"><section class="cs-card cs-props"><h2>Properties</h2>${group('g-who', 'People', who, true)}${group('g-plan', 'Plan', planRows, true)}${group('g-src', 'Where it comes from', whence, false)}</section>${delegationSection(m.agents?.delegation)}${when}</aside>`;
   const noteForm = m.author ? `<form class="work-note item-say" data-api="${escapeHtml(api)}/notes"><label class="sr-only" for="work-note">Add a note</label><textarea class="field" id="work-note" name="text" rows="2" maxlength="4000" placeholder="Add a note" required></textarea><button class="btn sm">Add note</button></form>` : '';
   const files = m.files.length ? `<section class="cs-files"><h2>Files</h2><ul class="dec-links">${m.files.map((f) => `<li><a href="${escapeHtml(api)}/files/${encodeURIComponent(f.id)}">${escapeHtml(f.name)}</a> <span class="caps">${f.size.toLocaleString('en-US')} bytes</span></li>`).join('')}</ul></section>` : '';
   const body = m.insight
     ? `<section class="work-body rec-body ins-card" aria-label="What it found">${m.insight.lead ? `<p class="ins-lead">${keyedHtml(m.insight.lead, m.keys)}</p>` : ''}${m.insight.acts}${m.insight.rest ? bodyHtml(`${c.key}-b`, m.insight.rest, m.keys) : ''}</section>`
     : c.hasBody ? `<section class="work-body rec-body" aria-label="The work"><h2>What the work is</h2>${m.body.trim() ? bodyHtml(`${c.key}-b`, m.body, m.keys) : '<p class="none">No description yet.</p>'}</section>` : '';
   const proposal = c.proposal ? `<article class="dec-body">${proposalSection(api, c.proposal, !!m.accepts)}</article>` : '';
-  const standing = m.evidence?.length || m.barred?.length ? standingSection(m.evidence ?? [], m.barred ?? []) : '<div class="work-live" data-runs></div>';
+  const standing = m.evidence?.length || m.barred?.length ? standingSection(m.evidence ?? [], m.barred ?? []) : '';
+  const runs = m.agents ? runsSection(m.agents.runs) : '';
+  const strip = m.agents ? liveStrip(m.agents.floor, m.agents.runs.live, m.reader ?? '') : '';
   const goal = c.goal ? goalSection(c.key, c.goal, m.readings ?? [], m.author, c.related.workspace) : '';
   // A goal lists its children in its own section, with their weights; its Parts keep only the way to add one.
   const parts = c.goal ? { ...c.related, parts: [], partsTotal: 0, partsHidden: 0 } : c.related;
@@ -200,5 +208,5 @@ export function itemBody(ws: AccessibleWorkspace | undefined, m: ItemPageModel):
   // An insight's agent labels stay out of its timeline as they stay out of its properties.
   const entries = m.insight ? m.timeline.map((e) => ({ ...e, changes: e.changes.filter((x) => !AGENT_LABELS.has(x.field.toLowerCase())) })) : m.timeline;
   const timeline = timelineHtml(entries, m.events, m.keys, noteForm);
-  return `<div class="case item-case">${partOf}${head}${chips}<div class="cs-body"><div class="cs-main">${waitWarning(c, m.keys)}${standing}${proposal}${body}${tree}${files}${timeline}</div>${side}</div></div>`;
+  return `<div class="case item-case">${partOf}${head}${chips}<div class="cs-body"><div class="cs-main">${strip}${waitWarning(c, m.keys)}${runs}${standing}${proposal}${body}${tree}${files}${timeline}</div>${side}</div></div>`;
 }

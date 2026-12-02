@@ -1,0 +1,64 @@
+/**
+ * What an item's page shows of the agents that work it (VAN-3065, VAN-5017,
+ * ORC-0060): the run working it now as the Floor reads it, its rounds as
+ * runtimes reported them, the question it waits on, the templates its owner
+ * may hand it to, and what the delegation lets its agent do alone.
+ */
+import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
+import type { Found } from '../tracking/access.ts';
+import { floorRuns, type FloorRun } from '../floor/read.ts';
+import { roundsOf } from '../tracking/item-runs.ts';
+import { questionOf } from '../tracking/live-run.ts';
+import { offerFor, type Offer } from '../catalog/templates.ts';
+import { ACT_WORDS, POLICY_ACTS, covering } from '../tracking/standing.ts';
+import { agentLabels } from '../auth/agents.ts';
+import { people } from '../tracking/read.ts';
+import type { RunsPanel } from './item-runs-view.ts';
+
+/** What an item's delegation lets its agent do: alone, never, and the rest it asks first. */
+export interface DelegationBox {
+  readonly by: string;
+  readonly agent: string;
+  /** The standing delegation that sets its acts, for its editor; absent when none covers the item. */
+  readonly href?: string;
+  readonly may: readonly string[];
+  readonly mayNot: readonly string[];
+}
+
+export interface ItemAgents {
+  readonly runs: RunsPanel;
+  /** The run working it now, or stopped on it, as the Floor reads it. */
+  readonly floor?: FloorRun;
+  readonly offer?: Offer;
+  readonly delegation?: DelegationBox;
+}
+
+/** The delegation in words: who handed it to which agent, and the acts the agent's standing delegation over it opens and shuts. */
+async function delegationOf(ctx: AppContext, f: Found): Promise<DelegationBox | undefined> {
+  const d = f.item.delegate;
+  if (!d?.agentId) return undefined;
+  const [names, agents, standing] = await Promise.all([people(ctx, [d.by]), agentLabels(ctx.db, [d.agentId]), covering(ctx.db, d.agentId, f.item)]);
+  const s = standing[0];
+  const base = { by: names.get(d.by) ?? 'a person', agent: agents.get(d.agentId) ?? 'an agent' };
+  if (!s) return { ...base, may: [], mayNot: [] };
+  return { ...base, href: `/agents/${encodeURIComponent(d.agentId)}/delegations/${s.number}`, may: s.policy.map((a) => ACT_WORDS[a]), mayNot: POLICY_ACTS.filter((a) => s.never.includes(a)).map((a) => ACT_WORDS[a]) };
+}
+
+/** Everything the item page shows of its agents, read for the reader. */
+export async function itemAgents(ctx: AppContext, p: Principal, f: Found, author: boolean): Promise<ItemAgents> {
+  const [rounds, question, floor, offer, delegation] = await Promise.all([
+    roundsOf(ctx, f),
+    questionOf(ctx.db, f.item.id, f.item.state),
+    floorRuns(ctx, p, { item: f.item.id, limit: 5 }),
+    offerFor(ctx, p, f.item),
+    delegationOf(ctx, f),
+  ]);
+  const working = floor.find((r) => r.state === 'working' && r.item?.key === f.item.key) ?? floor.find((r) => r.state === 'stopped' && r.item?.key === f.item.key);
+  return {
+    runs: { api: `/api/v1/items/${encodeURIComponent(f.item.key)}`, rounds: rounds.rounds, total: rounds.total, live: f.item.live, author, ...(question ? { question } : {}) },
+    ...(working ? { floor: working } : {}),
+    ...(offer ? { offer } : {}),
+    ...(delegation ? { delegation } : {}),
+  };
+}
