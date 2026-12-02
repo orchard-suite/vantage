@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.99.0](https://github.com/orchard-suite/vantage/compare/v4.98.0...v4.99.0) (2026-12-02)
+
+### Features
+
+* **vantage:** one library and documents in the frame ([7e548d0](https://github.com/orchard-suite/vantage/commit/7e548d0c13a47c1fc39d0563e770f6d63de770dd))
+
 ## [4.98.0](https://github.com/orchard-suite/vantage/compare/v4.97.0...v4.98.0) (2026-12-02)
 
 ### Features
