@@ -22,6 +22,7 @@ import { membersOf, namedBy } from './gate.ts';
 import { kindById } from './kinds.ts';
 import { actorOf } from './write.ts';
 import { noticeUnfinished } from './notify-items.ts';
+import { newsOf, type RunNews } from '../floor/news.ts';
 
 /** How often the bridge beats. */
 export const BEAT_SECONDS = 15;
@@ -67,8 +68,8 @@ async function appendOn(tx: Db, orgId: string, itemId: string, actor: Actor, mak
   return { before, after: s };
 }
 
-/** What a beat answers the bridge: the claims a lost run took back, and those another run took while it was gone. */
-export interface BeatAnswer {
+/** What a beat answers the bridge: the claims a lost run took back, those another run took while it was gone, and what people said and did to the run since its beat before (VAN-5017). */
+export interface BeatAnswer extends Partial<RunNews> {
   readonly back: readonly string[];
   readonly taken: readonly { readonly item: string; readonly by: string }[];
 }
@@ -106,7 +107,15 @@ export async function beat(ctx: AppContext, p: Principal, facts: GitFacts | unde
       await appendOn(tx, p.orgId, id, actor, (s) => (s.claim?.run === run && s.claim.userId === p.userId ? [{ type: 'renewed', until: until() }] : []), (s) => `${s.key} is claimed by you for ${CLAIM_MINUTES} more minutes`);
     });
   }
-  if (row.was !== 'lost') return { back, taken };
+  if (row.was === 'lost') await takeBack(ctx, p, run, back, taken);
+  const news = await newsOf(ctx.db, p.orgId, run);
+  return { back, taken, ...(news.heard.length ? { heard: news.heard } : {}), ...(news.stopped.length ? { stopped: news.stopped } : {}), ...(news.resumed ? { resumed: news.resumed } : {}) };
+}
+
+/** A lost run beats again: each claim the pass ended as lost is its own again, unless another run took it. */
+async function takeBack(ctx: AppContext, p: Principal, run: string, back: string[], taken: { item: string; by: string }[]): Promise<void> {
+  const actor = actorOf(p);
+  const until = (): string => new Date(Date.now() + CLAIM_MINUTES * 60_000).toISOString();
   // The run was lost and beats again: each claim the pass ended as lost is its own again, unless another run took it.
   const lost = await ctx.db.query<{ id: string; key: string }>(
     `select distinct i.id, i.key from item_events e join items i on i.id = e.item_id
@@ -131,7 +140,6 @@ export async function beat(ctx: AppContext, p: Principal, facts: GitFacts | unde
   }
   await tellPerson(ctx.db, p.userId);
   ctx.log.info('run.back', { run, back: back.length, taken: taken.length });
-  return { back, taken };
 }
 
 /** Ends a run as its session closes: each claim it holds ends as `exited`, and its person and the owner hear of work left open. */

@@ -1763,7 +1763,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   person, times, hand-out, the items it worked with size, time from first
   claim to shipped, release, and the proof its run record names, the items
   it filed, and its events, with the runs before and after. The text space,
-  `GET /api/v1/runs/<id>`, a workspace's Runs tab, and `/runs/<id>` give the
+  `GET /api/v1/runs/<id>`, and the run's page at `/runs/<run>` give the
   same answer. Every read of an item's events folds claim renewals into the
   claim they kept (VAN-3074). Runs read at three zooms (VAN-3081): a scope
   or workspace, `runs/~` for every workspace the reader may open (their
@@ -1771,9 +1771,26 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   which answers org admins and org readers alone. Each takes `#mine` for
   the reader's own runs; without it, everyone's runs, holding only items
   the reader may open, so a run that worked nothing they may open is not
-  listed. The Runs tab draws every zoom with one zoom picker and one Mine
-  or Everyone switch, at `/runs/~` and `/runs/estate` beside a
-  workspace's tab and `/runs/<scope>`.
+  listed.
+- **The Floor and agents as members (VAN-5017).** `/floor` shows every
+  run the reader may see at work now, one Floor card each, grouped by its
+  agent, then the runs that stopped before they finished, then today's
+  finished runs folded; it narrows by the person the agents act for, a
+  program's scope, or a space. The old Runs addresses (`/runs/~`,
+  `/runs/estate`, `/runs/<scope>`, a workspace's Runs tab) lead there. A
+  person steers a run (a note on the item it claims), stops it (every
+  claim it holds ends as `stopped`), or resumes one a person stopped while
+  it still beats (its fence lifts and it may claim those items again),
+  through `POST /api/v1/runs/<run>/steer|stop|resume`; the run hears each
+  on its next beat, once. `/agents` lists every agent the reader may see
+  (theirs, those whose runs they can read, every one for an admin) with
+  what it holds, how it stands, and this month's spend; `/agents/<agent>`
+  shows its runs, its spend by day, and its standing delegations. A
+  delegation's terms set each of its acts Alone (its policy), Ask first,
+  or Never (its never list, refused even in a proposal), and change by a
+  `changed` event (`PATCH /api/v1/delegations/<n>`); the editor holds
+  ruling at Ask first where the ruling policy keeps agents from ruling.
+  Activity lines show who wrote them: a person, an agent, or proof.
 - **Analytics.** One set of counted facts (`work_facts`), each on its day
   in the estate's time zone with its workspace, scope, person, and agent:
   runs and the items they worked, items shipped with the time from the

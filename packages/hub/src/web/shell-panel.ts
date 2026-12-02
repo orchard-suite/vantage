@@ -73,7 +73,7 @@ function spaceLines(c: Ctx, w: FrameWorkspace, s: ShellSpace | undefined): strin
     ['activity', 'Activity'],
   ];
   const inMore = parts.some(([t]) => n === `part:${t}`);
-  h += `<details class="tn tn-more"${inMore ? ' open' : ''}><summary class="nv">${ico('right', 12).replace('<svg', '<svg class="tw"')}<span class="t">More</span></summary><div class="tree">${parts.map(([t, label]) => line('', label, tab(t), n === `part:${t}`)).join('')}</div></details>`;
+  h += `<details class="tn tn-more"${inMore ? ' open' : ''}><summary class="nv">${ico('right', 12).replace('<svg', '<svg class="tw"')}<span class="t">More</span></summary><div class="tree">${parts.map(([t, label]) => line('', label, t === 'runs' ? `/floor?space=${encodeURIComponent(w.slug)}` : tab(t), n === `part:${t}`)).join('')}</div></details>`;
   if (s?.author) h += `<button type="button" class="nv add" data-create data-create-space="${esc(w.slug)}">${ico('plus', 14)}<span class="t">Add</span></button>`;
   return `<div class="tree">${h}</div>`;
 }

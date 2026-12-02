@@ -27,6 +27,8 @@ export interface GrantInput {
   /** A kind's prefix. */
   readonly kind?: string | undefined;
   readonly policy: readonly string[];
+  /** The acts it may never take, not even in a proposal. */
+  readonly never?: readonly string[] | undefined;
   /** The last day it is in force. */
   readonly ends: string;
   /** Days an item has had no change before the agent may close it. */
@@ -59,15 +61,42 @@ async function agentOf(db: Db, p: Principal, name: string): Promise<{ id: string
   throw badRequest(`${named.length ? 'more than one' : 'no'} agent ${name}; name it by its id (${mine.map((a) => `${a.id} ${agentLabel(a)}`).join(', ') || 'you have no agents'})`);
 }
 
-export function policyOf(list: readonly string[]): PolicyAct[] {
+/** The acts a list names, each once; `what` names the list in a refusal. */
+function actsIn(list: readonly string[], what: string): PolicyAct[] {
   const out: PolicyAct[] = [];
   for (const a of list) {
-    if (!(POLICY_ACTS as readonly string[]).includes(a)) throw badRequest(`policy: ${a} is not an act a delegation lists; the acts are ${POLICY_ACTS.join(', ')}`);
+    if (!(POLICY_ACTS as readonly string[]).includes(a)) throw badRequest(`${what}: ${a} is not an act a delegation lists; the acts are ${POLICY_ACTS.join(', ')}`);
     if (!out.includes(a as PolicyAct)) out.push(a as PolicyAct);
   }
+  return out;
+}
+
+export function policyOf(list: readonly string[]): PolicyAct[] {
+  const out = actsIn(list, 'policy');
   if (!out.length) throw badRequest(`a policy lists at least one act: ${POLICY_ACTS.join(', ')}`);
   return out;
 }
+
+/** The acts never taken, none of them also in the policy. */
+export function neverOf(list: readonly string[] | undefined, policy: readonly PolicyAct[]): PolicyAct[] {
+  const out = actsIn(list ?? [], 'never');
+  const both = out.filter((a) => policy.includes(a));
+  if (both.length) throw badRequest(`never: ${both.join(', ')} ${both.length === 1 ? 'is' : 'are'} also in the policy; an act is taken alone, asked first, or never`);
+  return out;
+}
+
+/** A last day, checked: written YYYY-MM-DD, and today or later. */
+function endsOf(ends: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ends) || Number.isNaN(Date.parse(ends))) throw badRequest(`ends: ${ends} is not a day; write it as YYYY-MM-DD`);
+  if (ends < dayOf()) throw badRequest(`ends: ${ends} is past; a delegation ends today or later`);
+  return ends;
+}
+
+const quietOf = (quiet: number | undefined): number => {
+  const q = quiet ?? QUIET_DAYS;
+  if (!Number.isInteger(q) || q < 1 || q > 365) throw badRequest('quiet is a whole number of days, 1 to 365');
+  return q;
+};
 
 /** Grants a standing delegation and answers its number. */
 export async function grantStanding(ctx: AppContext, p: Principal, input: GrantInput): Promise<Standing> {
@@ -82,19 +111,52 @@ export async function grantStanding(ctx: AppContext, p: Principal, input: GrantI
   }
   if (!(await answersFor(ctx, p, over))) throw forbidden('scope' in over ? `only the steward of scope ${over.scope}, or an admin, grants a delegation over it` : `only a person who writes the workspace that holds kind ${input.kind}, or an admin, grants a delegation over it`);
   const policy = policyOf(input.policy);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.ends) || Number.isNaN(Date.parse(input.ends))) throw badRequest(`ends: ${input.ends} is not a day; write it as YYYY-MM-DD`);
-  if (input.ends < dayOf()) throw badRequest(`ends: ${input.ends} is past; a delegation ends today or later`);
-  const quiet = input.quiet ?? QUIET_DAYS;
-  if (!Number.isInteger(quiet) || quiet < 1 || quiet > 365) throw badRequest('quiet is a whole number of days, 1 to 365');
+  const never = neverOf(input.never, policy);
+  const ends = endsOf(input.ends);
+  const quiet = quietOf(input.quiet);
   const note = (input.note ?? '').trim();
   if (note.length > GRANT_NOTE_MAX) throw badRequest(`a delegation's note is at most ${GRANT_NOTE_MAX} characters`);
   const agent = await agentOf(ctx.db, p, input.agent.trim());
   return ctx.db.transaction(async (tx) => {
     await tx.query("select pg_advisory_xact_lock(hashtext('vantage.delegations.' || $1))", [p.orgId]);
     const number = Number((await tx.query<{ n: number }>('select coalesce(max(number), 0) + 1 as n from standing_delegations where org_id = $1', [p.orgId]))[0]!.n);
-    const s = await appendStanding(tx, p.orgId, `delegation:${ulid()}`, undefined, { type: 'granted', number, agentId: agent.id, agentUser: agent.userId, over, policy, quietDays: quiet, ends: input.ends, note }, { userId: p.userId, agentId: null });
+    const s = await appendStanding(tx, p.orgId, `delegation:${ulid()}`, undefined, { type: 'granted', number, agentId: agent.id, agentUser: agent.userId, over, policy, ...(never.length ? { never } : {}), quietDays: quiet, ends, note }, { userId: p.userId, agentId: null });
     ctx.log.info('delegation.granted', { number, agent: agent.id, policy: policy.length });
     return s;
+  });
+}
+
+/** New terms for a delegation in force. */
+export interface ChangeInput {
+  readonly policy: readonly string[];
+  readonly never?: readonly string[] | undefined;
+  readonly ends?: string | undefined;
+  readonly quiet?: number | undefined;
+}
+
+/**
+ * Changes the terms of a delegation in force: what its agent may do alone,
+ * what never, how long an item is quiet before it may close it, and its
+ * last day. Whoever may grant one over what it covers changes it, and the
+ * grantor; what it covers and its agent stay, so a new reach is a new grant.
+ */
+export async function changeStanding(ctx: AppContext, p: Principal, n: number, input: ChangeInput): Promise<{ standing: Standing; changed: boolean }> {
+  people(p, 'changing a standing delegation');
+  const s = await standingByNumber(ctx.db, p.orgId, n);
+  if (!s) throw new HttpError(404, `no ${DELEGATIONS}/${n}`);
+  if (!(s.grantedBy === p.userId || (await answersFor(ctx, p, s.over)))) throw forbidden(`${DELEGATIONS}/${n} is changed by the person who granted it, the steward or owner of what it covers, or an admin`);
+  const policy = policyOf(input.policy);
+  const never = neverOf(input.never, policy);
+  const ends = input.ends !== undefined ? endsOf(input.ends) : s.ends;
+  const quiet = input.quiet !== undefined ? quietOf(input.quiet) : s.quietDays;
+  return ctx.db.transaction(async (tx) => {
+    const before = (await standingById(tx, s.id, true))!;
+    if (before.revokedAt || before.ends < dayOf()) throw badRequest(`${DELEGATIONS}/${n} is no longer in force; grant a new one`);
+    const same = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((x) => b.includes(x));
+    if (same(before.policy, policy) && same(before.never, never) && before.ends === ends && before.quietDays === quiet) return { standing: before, changed: false };
+    const after = await appendStanding(tx, p.orgId, s.id, before, { type: 'changed', policy, never, quietDays: quiet, ends }, { userId: p.userId, agentId: null });
+    ctx.log.info('delegation.changed', { number: n, policy: policy.length, never: never.length });
+    return { standing: after, changed: true };
   });
 }
 

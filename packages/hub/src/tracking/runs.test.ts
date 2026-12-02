@@ -150,25 +150,21 @@ describe('runs', () => {
     expect(await runsThing(t.ctx, me.principal, 'session-9', undefined)).toContain('name: Cache bundle');
   });
 
-  test('the Runs tab draws the same answer: a lane per run with its bars, the chosen run below with its neighbors, and one run at /runs/<run>', async () => {
+  test("a run's page draws the same answer: what it was handed, its steps folded, what it changed, its proof, and the runs beside it; the Runs tab leads to the Floor", async () => {
     const { t, me, ws, a, b } = await seeded();
     await claim(t.ctx, b, 'SW-3', undefined, 'c0');
     await claim(t.ctx, a, 'SW-1', undefined, 'c1', { name: 'Cache bundle', words: 'SW-1 first.', items: ['SW-1'] });
     await move(t.ctx, a, 'SW-1', { to: 'doing' }, 'm1');
     await finish(t.ctx, a, 'SW-1', { move: 'done', run: { summary: 'Cached the prices.', proof: ['12 tests'] } }, 'f1');
-    const page = await (await t.app.request(`/w/${ws.slug}?tab=runs`, { headers: me.headers })).text();
-    expect(page).toContain('>Runs<');
-    expect(page.match(/class="run-lane"/g)).toHaveLength(2);
-    expect(page).toContain('aria-current="page"><span class="n"><b>Cache bundle</b><small>claude-code · laptop-1</small>');
-    expect(page).toContain('>SW-1</span>');
-    expect(page).toContain('Handed out by <span title="author@example.com">author</span>');
-    expect(page).toContain('<b>1 of 1</b><span>items shipped</span>');
-    expect(page).toContain('<td>12 tests</td>');
-    expect(page).toContain(`href="/w/${ws.slug}?tab=runs&amp;w=day%3A${dayOf()}&amp;run=run-bbbb2222"`);
     const one = await t.app.request('/runs/run-aaaa1111', { headers: me.headers });
     expect(one.status).toBe(200);
-    expect(await one.text()).toContain('href="/runs/run-bbbb2222"');
-    expect((await t.app.request(`/runs/${ws.slug}`, { headers: me.headers })).status).toBe(200);
+    const page = await one.text();
+    expect(page).toContain('<h1>Cache bundle</h1>');
+    expect(page).toContain('What it was handed');
+    expect(page).toContain('SW-1 first.');
+    expect(page).toContain('<code>12 tests</code>');
+    expect(page).toContain('href="/runs/run-bbbb2222"');
+    expect((await t.app.request(`/w/${ws.slug}?tab=runs`, { headers: me.headers })).headers.get('location')).toBe(`/floor?space=${ws.slug}`);
     expect((await t.app.request('/runs/nothing-here', { headers: me.headers })).status).toBe(404);
   });
 

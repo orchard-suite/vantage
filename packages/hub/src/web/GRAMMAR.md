@@ -79,6 +79,7 @@ with `detail.value`.
 | Segmented control | `segmented(label, options, name?)` | Two to five views or modes. Fits its content on a desktop, fills the width on a phone. Options with `href` are links for a choice the page reads from its address. |
 | Peek | `peekSplit(listHtml)` | A list whose rows open beside it: each row carries `data-peek="<url>"`; the peek loads the thing's pane (`<url>?pane=1`). J and K step, Enter opens the full page, Esc closes. Below 1100px it lays over the page; on a phone it is a full sheet. |
 | Display popover | `displayPop(id, contents, label?)` | The container of a view's Display options: a bordered button opening a `role=dialog`. The contents are the view's own (part VANR-196 builds them). |
+| Floor card | `floorCard(run, { reader })` in `floor-card.ts` | One agent run, wherever it shows: the Floor, the Desk's Floor column, an agent's page (CONSISTENCY rule 12). Takes a `FloorRun` from `floorRuns()` (`../floor/read.ts`). Its face, the item, its last act, time running, spend, and Steer and Stop while it works, Resume when a person stopped it. The acts post to `/api/v1/runs/<run>/{steer,stop,resume}`; the script is on every page. Lay cards in `.fcards`. |
 
 Faces take a size: `sm` (16px, 20px on a phone), `md` (20px), `lg` (28px).
 The ring and the seal stay in `marks.ts` (`ring(class)`, `seal(status)`).
@@ -100,8 +101,10 @@ bun scripts/preview-hub.ts 4400   # then open http://localhost:4400
 It holds the scope tree Acme > Technology > Platform and Payments, with the
 programs Beacon and Comet; the spaces Beacon, Comet, Platform, Payments,
 and Ada's own; the kind `BCN` (Beacon roadmap) with 34 items in every
-state, owned and held by people; three agents (one working now, one that
-finished, one stopped before it finished, and an item delegated to them);
+state, owned and held by people; three agents (one working now that Ada
+steered, one she stopped that still beats, runs that finished with their
+cost, one whose session closed before it finished, an item delegated to
+them, and a standing delegation over Beacon);
 three questions waiting on Ada; two proposed records she owns; a conflict
 between two records; a record that binds (a line of the standard); a
 diagram, a page, and a deck; a starred document; and two starred spaces.

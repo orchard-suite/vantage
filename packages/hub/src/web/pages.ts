@@ -3,7 +3,6 @@
  * (the event stream and presence are live-routes.ts), the embed route, guest link entry, the kit page, and
  * the font and brand files the pages load.
  */
-import { runsView } from './runs-page.ts';
 import { analyticsView } from './analytics-page.ts';
 import { workspaceScope } from '../scopes/outline.ts';
 import { Hono, type Context } from 'hono';
@@ -49,6 +48,7 @@ import { kitHtml } from './kit.ts';
 import { kindsIn } from '../tracking/kinds.ts';
 import { find as findItems } from '../tracking/read.ts';
 import { kindSetup, workRoutes, workTabModel } from './work-routes.ts';
+import { floorRoutes } from './floor-routes.ts';
 import { flowRoutes } from './flow-routes.ts';
 import { conflictRoutes } from './conflict-routes.ts';
 import { mine } from '../tracking/mine.ts';
@@ -170,8 +170,10 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const visiting = !workspaces.some((w) => w.id === workspace.id);
     const documents = await homeDocuments(ctx.dbRead, visiting ? [...workspaces, workspace] : workspaces, p.userId);
     const asked = c.req.query('tab');
+    // The Runs tab became the Floor, narrowed to this space (VAN-5017).
+    if (asked === 'runs') return c.redirect(`/floor?space=${encodeURIComponent(workspace.slug)}`, 301);
     const registries = await listRegistries(ctx, p, workspace.slug);
-    const tab: WorkspaceTab = asked === 'journal' && keepsJournal(workspace) ? 'journal' : asked === 'decisions' || asked === 'work' || asked === 'runs' || asked === 'analytics' || asked === 'connectors' || asked === 'publications' || asked === 'activity' || asked === 'settings' || (asked === 'members' && workspace.granted === 'author') || asked === 'documents' ? asked : c.req.query('folder') ? 'documents' : 'overview';
+    const tab: WorkspaceTab = asked === 'journal' && keepsJournal(workspace) ? 'journal' : asked === 'decisions' || asked === 'work' || asked === 'analytics' || asked === 'connectors' || asked === 'publications' || asked === 'activity' || asked === 'settings' || (asked === 'members' && workspace.granted === 'author') || asked === 'documents' ? asked : c.req.query('folder') ? 'documents' : 'overview';
     // Counts on the tabs come with every tab; the lists are cheap at workspace scale.
     const [sources, publications, members] = await Promise.all([workspaceSources(ctx, workspace), workspacePublications(ctx.db, workspace), workspace.granted === 'author' ? workspaceMembers(ctx.db, workspace) : Promise.resolve(undefined)]);
     const activity = tab === 'activity' ? await workspaceActivity(ctx.db, workspace) : undefined;
@@ -182,7 +184,6 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const decisionCount = registries.length || tab === 'decisions' ? await countDecisions(ctx.dbRead, registries.map((r) => r.id)) : undefined;
     const kinds = await kindsIn(ctx.db, p.orgId, [workspace.id]);
     const work = tab === 'work' ? await workTabModel(ctx, p, kinds, c.req.query(), workspace.slug) : undefined;
-    const runs = tab === 'runs' && kinds.length ? await runsView(ctx, p, { kind: 'workspace', id: workspace.id, slug: workspace.slug, name: workspace.name }, { w: c.req.query('w'), run: c.req.query('run'), after: c.req.query('after') }) : undefined;
     const analytics = tab === 'analytics' && kinds.length ? await analyticsView(ctx, p, workspace.slug, c.req.query('p')) : undefined;
     const workCount = kinds.length ? (await findItems(ctx, p, { kinds: kinds.map((k) => k.prefix), limit: 1 })).total : undefined;
     // A kind's definition is setup, listed under Settings, never as a roadmap among the documents (VAN-3068).
@@ -223,7 +224,6 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
       ...(setup ? { setup } : {}),
       ...(authority ? { authority } : {}),
       ...(work ? { work } : {}),
-      ...(runs ? { runs } : {}),
       ...(analytics ? { analytics } : {}),
       ...(scope ? { scope } : {}),
       ...(program ? { program } : {}),
@@ -268,6 +268,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
 
   app.route('/admin', adminRoutes(ctx, frameUser, agents));
   app.route('/', workRoutes(ctx, frameUser, agents));
+  app.route('/', floorRoutes(ctx, frameUser, agents));
   app.route('/', flowRoutes(ctx, frameUser, agents));
   app.route('/', conflictRoutes(ctx, frameUser, agents));
 

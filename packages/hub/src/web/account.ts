@@ -20,7 +20,7 @@ import { escapeHtml } from './html.ts';
 import { ico } from './icons.ts';
 import { dayOf } from '../day.ts';
 import { DEFAULT_CHANNEL, KIND_WORDS, NOTIFICATION_KINDS, type Channel, type NotificationKind } from '../notify/notify.ts';
-import { DELEGATION_SCRIPT, delegationsSection, type DelegationRow } from './account-delegations.ts';
+import { delegationsSection, type DelegationRow } from './account-delegations.ts';
 import { DEPUTY_SCRIPT, deputiesSection, type MyDeputy } from './account-deputies.ts';
 
 export interface AccountModel {
@@ -114,5 +114,5 @@ ${agents}${delegationsSection(m.delegations, m.actors)}${deputiesSection(m.deput
 <form class="hear" data-heard>${hearGroup('Asks you to act', 'email', m.channels)}${hearGroup('News', 'inbox', m.channels)}${hearGroup('Starts off', 'off', m.channels)}<p class="f-hint" role="status"></p></form></section>
 <section class="acct-sec" aria-labelledby="sub-h"><header><h2 id="sub-h">Sign-in ID</h2><p>The ID your sign-in service gave you. You will not need it day to day. An admin may ask for it to find your account.</p></header><div class="url"><code>${escapeHtml(m.subject)}</code><button class="btn ghost sm icon" type="button" data-copy="${escapeHtml(m.subject)}" aria-label="Copy your sign-in ID">${ico('copy', 14)}</button></div></section>`;
   const { spaces, shared, starred } = frameWorkspaces(m.workspaces, m.documents, m.user.id);
-  return appPage({ title: 'Account', nonce: m.nonce, ...(m.csrf ? { csrf: m.csrf } : {}), user: m.user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'account' }, agents: m.agents, body }, SCRIPT + DELEGATION_SCRIPT + DEPUTY_SCRIPT);
+  return appPage({ title: 'Account', nonce: m.nonce, ...(m.csrf ? { csrf: m.csrf } : {}), user: m.user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'account' }, agents: m.agents, body }, SCRIPT + DEPUTY_SCRIPT);
 }
