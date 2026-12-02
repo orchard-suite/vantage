@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.128.2](https://github.com/orchard-suite/vantage/compare/v4.128.1...v4.128.2) (2026-12-02)
+
+### Bug Fixes
+
+* **vantage:** say who sets delegated standards plainly ([4d86776](https://github.com/orchard-suite/vantage/commit/4d867761826167459814acba8b050c8323c5e064))
+
 ## [4.128.1](https://github.com/orchard-suite/vantage/compare/v4.128.0...v4.128.1) (2026-12-02)
 
 ### Bug Fixes
