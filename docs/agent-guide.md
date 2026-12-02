@@ -2495,6 +2495,18 @@ refused on it: note the question on the item instead.
   and `place` moves it there in one write. A horizon changed alone puts
   the item after the placed ones there. On the board a person drags a
   card, or uses its Up and Down buttons, which call the same put.
+- A workspace has one board per kind, and its columns are the kind's
+  lifecycle for everyone (VAN-3101); no display changes them. A board
+  carries shared named views that everyone picks from: each sets a query,
+  swimlanes, card fields, order, and density, and may fold states into
+  named columns that together hold every state once. Read them with
+  `GET /api/v1/workspaces/<ws>/boards/<KIND>`; an author of the workspace
+  (also of a locked mirror) saves one with `PUT .../boards/<KIND>/views/<id>`
+  and `{"name": "Client review", "query": "state: waiting", "columns":
+  [{"name": "Waiting", "states": ["waiting"]}, ...]}`, and removes it with
+  `DELETE`. A link opens a view with `bv=<id>` (`bv=all` for the whole
+  board) and the reader's own items with `mine=1`. To slice items for
+  yourself, use a query, not a view.
 - `{"item": "SW-12", "watch": true}` watches the item for your person:
   they hear its questions, its answers, its due dates, a lapsed run, and
   a move its proof made, without holding it. `"watch": false` stops. A watch is an event on the

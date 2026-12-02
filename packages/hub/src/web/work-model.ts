@@ -5,7 +5,9 @@
  * verbs, so a person sees what an agent or a module would, and hands the
  * list engine its source. A board by state reads each state as its own
  * column, its done columns only this week's (VAN-3060); a backlog reads
- * what has not started; a tree reads each top row's parts.
+ * what has not started; a tree reads each top row's parts. A board's
+ * columns are the lifecycle, and a shared view of it narrows and shapes it
+ * for everyone alike (VAN-3101).
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -32,6 +34,7 @@ import type { WorkTabModel } from './work-page.ts';
 import { isView, resolveDisplay, VIEW_TEXT, VIEWS, type Display, type ViewId } from './list/display.ts';
 import type { ListSource } from './list/model.ts';
 import { itemGroupings, itemOptions, itemProps, itemRowOf, type ItemRow } from './work-source.ts';
+import { boardViewsFor, foldColumns, MINE_QUERY, withView } from './work-board-views.ts';
 
 const DAY_MS = 86_400_000;
 const WEEK_DAYS = 7;
@@ -79,9 +82,13 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const props = itemProps(def);
   const options = itemOptions(current, views, props, itemGroupings(def, [], {}));
   const asked = q['view'] ?? (q['look'] ? LEGACY[q['look']] : undefined);
-  const mine = mineAt(await readPrefs(ctx.db, p.userId), place);
+  const prefs = await readPrefs(ctx.db, p.userId);
+  const mine = mineAt(prefs, place);
   const shared = sharedAt(ws.settings, place);
-  const display = resolveDisplay(options, { view: asked, mine, shared });
+  const settled = resolveDisplay(options, { view: asked, mine, shared });
+  // A board opens on a shared view, or the whole board, and the reader's own slice when they ask (VAN-3101).
+  const boardViews = settled.view === 'board' && !lineup ? await boardViewsFor(ctx, ws, place, current, q, prefs) : undefined;
+  const display = withView(settled, options, boardViews?.active, mine.views?.board?.density);
   const everyone = resolveDisplay(options, { shared });
   const groupText = (d: Display): string => options.groups.find((g) => g.id === d.group)?.text.toLowerCase() ?? d.group;
   const sharedWords = `${VIEW_TEXT[everyone.view]}${everyone.view === 'board' || everyone.view === 'list' ? `, by ${groupText(everyone)}` : ''}`;
@@ -98,7 +105,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   let error: string | undefined;
   const read = async (extra: FindQuery, limit: number): Promise<{ rows: readonly Row[]; total: number }> => {
     const q2: FindQuery = { ...within, ...extra, ...(sort && !lineup ? { sort } : {}) };
-    const text = [base, filters.query].filter(Boolean).join(' ');
+    const text = [base, boardViews?.active?.query, boardViews?.mine ? MINE_QUERY : undefined, filters.query].filter(Boolean).join(' ');
     if (!text) return find(ctx, p, { ...q2, limit });
     return runQuery(ctx, p, text, { within: q2, limit }).catch(async (err: unknown) => {
       error = (err as Error).message;
@@ -167,7 +174,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const mountQuery = current ? { ...(state ? { state } : {}), ...(due ? { due } : {}), ...(fact ? { fact } : {}), ...(filters.query && !error ? { query: filters.query } : {}) } : { query: error ? base : [base, filters.query].filter(Boolean).join(' ') };
   const mount = (v: ViewId): string => roadmapMount(ws, current ? { prefix: current.prefix, name: current.name } : { prefix: '', name: `${ws.name} work` }, v as RoadmapLook, mountQuery, events, author, true);
   const ranked = (order: string): boolean => Boolean(current) && order === 'rank' && !/\bsort:/.test(filters.query ?? '');
-  const source: ListSource = {
+  const drawn: ListSource = {
     label: current ? `Views of ${current.prefix}` : 'Views of the work',
     rows: items.map((r) => itemRowOf(def, r, kinds)),
     total: matched,
@@ -181,12 +188,14 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
     empty: allItems ? (filters.query || state || due || fact ? 'No item you may see matches the filter.' : display.view === 'backlog' ? 'Nothing waits to start.' : 'No item here yet.') : current ? `<b>${current.prefix} has no items yet.</b> Agents make one with <code>vantage_write</code> to <code>${current.prefix}</code>.` : 'No work here yet.',
     ...(byState ? {} : { more: `${Math.max(0, matched - items.length)} more; narrow it with the filter.` }),
   };
+  const source = current && display.view === 'board' ? foldColumns(drawn, current, boardViews?.active) : drawn;
   const lineupMount = lineup ? roadmapMount(ws, { prefix: '', name: 'Lineup' }, 'lanes', { query: error ? base : [base, filters.query].filter(Boolean).join(' ') }, undefined, author, true) : undefined;
   return {
     kinds,
     ...(current ? { current } : { all: { query: base, ...(dept ? { dept } : {}), ...(lineup ? { lineup: true as const } : {}) } }),
     source,
     display,
+    ...(boardViews ? { boardViews } : {}),
     place,
     sharedWords,
     ...(author ? { sharedApi: `/api/v1/workspaces/${encodeURIComponent(ws.slug)}/displays/${encodeURIComponent(current?.prefix ?? 'all')}` } : {}),

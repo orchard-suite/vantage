@@ -4,6 +4,8 @@
  * layers. The address wins, so a link opens on what it names; then the
  * reader's own; then the default an author set for everyone; then the
  * list's built-in one. The shapes they are kept in are prefs/display.ts.
+ * A board's columns are no layer's choice: they are the lifecycle
+ * (VAN-3101), so every reader of a board sees the same columns.
  */
 import { isView, type Density, type PlaceDisplay, type ViewDisplay, type ViewId } from '../../prefs/display.ts';
 
@@ -22,6 +24,8 @@ export interface DisplayOptions {
   readonly groups: readonly Choice[];
   readonly orders: readonly Choice[];
   readonly props: readonly Choice[];
+  /** The grouping a board's columns always are: the lifecycle (VAN-3101). */
+  readonly columns: string;
   /** The view it opens on, and each view's choices when nobody set them. */
   readonly fallback: { readonly view: ViewId; readonly base: { readonly group: string; readonly lanes?: string; readonly order: string; readonly props: readonly string[]; readonly density: Density }; readonly views?: Readonly<Partial<Record<ViewId, ViewDisplay>>> };
 }
@@ -49,7 +53,7 @@ export function resolveDisplay(o: DisplayOptions, layers: { readonly view?: stri
   const mine = layers.mine?.views?.[view];
   const shared = layers.shared?.views?.[view];
   const has = (xs: readonly Choice[]) => (id: string) => xs.some((x) => x.id === id);
-  const group = first(has(o.groups), mine?.group, shared?.group, built.group) ?? 'none';
+  const group = view === 'board' ? o.columns : (first(has(o.groups), mine?.group, shared?.group, built.group) ?? 'none');
   const order = first(has(o.orders), mine?.order, shared?.order, built.order) ?? o.orders[0]?.id ?? 'rank';
   // Lanes group by anything the columns do not.
   const lanes = first((l: string) => l !== group && (l === 'none' || has(o.groups)(l)), mine?.lanes, shared?.lanes, built.lanes) ?? 'none';

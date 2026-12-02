@@ -11,6 +11,7 @@ const options: DisplayOptions = {
   groups: [{ id: 'state', text: 'State' }, { id: 'owner', text: 'Owner' }, { id: 'none', text: 'None' }],
   orders: [{ id: 'rank', text: 'By hand' }, { id: 'updated', text: 'Updated' }],
   props: [{ id: 'size', text: 'Size' }, { id: 'owner', text: 'Owner' }],
+  columns: 'state',
   fallback: { view: 'board', base: { group: 'state', order: 'rank', props: ['size'], density: 'comfortable' }, views: { table: { props: ['size', 'owner'] } } },
 };
 

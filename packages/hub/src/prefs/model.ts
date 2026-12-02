@@ -5,7 +5,7 @@
  * picked stays on their account (theme.ts).
  */
 import { z } from 'zod';
-import { PlacedDisplaysSchema, PlacedViewsSchema } from './display.ts';
+import { PlacedBoardViewsSchema, PlacedDisplaysSchema, PlacedViewsSchema } from './display.ts';
 
 /** Whether the runtime knows a time zone by this IANA name. */
 export function knownZone(name: string): boolean {
@@ -22,6 +22,8 @@ export const PREFS = {
   'spaces.open': { schema: z.boolean(), fallback: true },
   /** The view each list opens on, by place (prefs/display.ts). */
   'display.view': { schema: PlacedViewsSchema, fallback: {} },
+  /** The shared board view a person opened last, by place (VAN-3101). */
+  'board.view': { schema: PlacedBoardViewsSchema, fallback: {} },
   /** Each view's grouping, ordering, properties, and density, by place: one name per view. */
   'display.list': { schema: PlacedDisplaysSchema, fallback: {} },
   'display.board': { schema: PlacedDisplaysSchema, fallback: {} },

@@ -51,6 +51,9 @@ const placed = <T extends z.ZodType>(value: T) => z.record(PlaceSchema, value).r
 /** The view each place opens on: what `display.view` holds. */
 export const PlacedViewsSchema = placed(z.enum(VIEWS));
 
+/** The shared board view each place opened on last, by its id, or `all` for the whole board (VAN-3101): what `board.view` holds. */
+export const PlacedBoardViewsSchema = placed(z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/));
+
 /** One view's choices at every place a person set them: what each `display.<view>` holds. */
 export const PlacedDisplaysSchema = placed(ViewDisplaySchema);
 
