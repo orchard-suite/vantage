@@ -168,16 +168,19 @@ describe('a run is live while its bridge beats', () => {
     expect(item).toContain('>Stop this run</button>');
     expect(item).toContain('data-live="history"');
     expect(item).toContain("new EventSource('/api/me/events')");
-    const inbox = await (await t.app.request('/', { headers: me.headers })).text();
-    expect(inbox).toContain('vantage on laptop-1 is working on it now');
-    expect(inbox).toContain('data-live="list"');
+    const desk = await (await t.app.request('/', { headers: me.headers })).text();
+    expect(desk).toContain('<article class="fcard" data-run="run-a"');
+    expect(desk).toContain('data-run-act="stop"');
+    expect(desk).toContain('data-live="floor"');
     const stream = await t.app.request('/api/me/events', { headers: me.headers });
     expect(stream.headers.get('content-type')).toBe('text/event-stream');
     await stream.body?.cancel();
     await quiet(t, 'run-a');
     await runsPass(t.ctx);
     const after = await (await t.app.request('/', { headers: me.headers })).text();
-    expect(after).toContain('stopped before it finished; held for vantage on laptop-1 to resume until');
+    expect(after).toContain('<article class="fcard stopped" data-run="run-a"');
+    expect(after).toContain('held for vantage on laptop-1 to resume until');
+    expect(after).toContain('data-row="check:SW-1"');
   });
 
   test('the bridge beats for its session, ends its run as it closes, and tells the session what came back', async () => {

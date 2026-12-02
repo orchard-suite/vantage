@@ -1,4 +1,4 @@
-/** A stale-reference card as a person meets it (VAN-3072): plain words, grouped in the Inbox, two acts on the row and in the pane, and the same facts and acts for an agent as text. */
+/** A stale-reference card as a person meets it (VAN-3072): plain words, grouped on the Desk, two acts on the row and in the pane, and the same facts and acts for an agent as text. */
 import { describe, expect, test } from 'bun:test';
 import { testApp } from '../testing.ts';
 import { agent } from '../mcp/testing.ts';
@@ -38,13 +38,13 @@ async function seeded() {
 }
 
 describe('stale-reference cards for a person', () => {
-  test('one Inbox row per workspace opens them one by one; the pane reads in plain words with the two acts; each act ends its card', async () => {
+  test('one Desk row per workspace opens them one by one; the pane reads in plain words with the two acts; each act ends its card', async () => {
     const { t, ada, ws, page, settle, record } = await seeded();
     expect((await runDetectors(t.ctx, ada.principal.orgId, 'event')).raised).toEqual(['INS-1', 'INS-2']);
 
     const home = await page('/');
-    expect(home).toContain('2 old links in records');
-    expect(home).toContain(`href="/w/${ws}/work/INS-1" data-pane`);
+    expect(home).toContain('2 records link to things that changed since they were written.');
+    expect(home).toContain('data-row="stale:INS-1"');
     expect(home).not.toContain('waits for you to dismiss');
 
     const pane = await page(`/w/${ws}/work/INS-1?pane=1`);

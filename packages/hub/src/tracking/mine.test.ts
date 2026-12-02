@@ -76,13 +76,13 @@ describe('my work', () => {
     expect((r.body['waiting'] as { rows: { key: string }[] }).rows.map((x) => x.key)).toEqual(['SW-3']);
     expect((await t.json('/api/v1/items?watcher=me', { headers: ada.headers })).body['total']).toBe(1);
 
-    const page = await (await t.app.request('/work', { headers: ada.headers })).text();
-    expect(page).toContain('<h1>My work</h1>');
+    // A person reads the same on the Desk: the question under Answer, with its rail place lit and the palette's command to it.
+    const page = await (await t.app.request('/?tab=answer', { headers: ada.headers })).text();
+    expect(page).toContain('data-row="item:SW-4"');
     expect(page).toContain('Bob asks me');
-    expect(page).toContain('waits for you to answer its question');
-    // My work is part of the Desk: its rail place is lit, and the palette keeps it a command.
+    expect(page).toContain('waits on your answer');
     expect(page).toContain('<a class="rb" href="/" data-rail="desk" aria-current="page"');
-    expect(page).toContain('"href":"/work"');
+    expect(page).toContain('"href":"/?tab=answer"');
   });
 
   test('an item relates to or duplicates another item', async () => {

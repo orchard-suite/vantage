@@ -58,6 +58,7 @@ import { mine } from '../tracking/mine.ts';
 import { spacePages, recordsHref, recordListOrder } from './space-routes.ts';
 import { recordSteps, stepsMark, STEP_SCRIPT } from './records-page.ts';
 import { personNotifications } from '../notify/notify.ts';
+import { deskPage, deskRoutes } from './desk-routes.ts';
 import { apiHtml } from './api-page.ts';
 import { API_VERSION } from '../api/index.ts';
 import type { RouteDoc } from '../api/openapi.ts';
@@ -123,12 +124,15 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
       const slug = prefs['start.page'].startsWith('space:') ? prefs['start.page'].slice(6) : undefined;
       if (slug && c.req.header('sec-fetch-site') === 'none' && workspaces.some((w) => w.slug === slug)) return c.redirect(`/w/${encodeURIComponent(slug)}`);
     }
-    const place: FramePlace = show === 'mentions' ? { kind: 'mentions' } : { kind: 'home' };
-    const mentions = await listMentions(ctx, p);
-    const inbox = place.kind === 'home' ? { mine: await mine(ctx, p), told: await personNotifications(ctx, p.userId, 20), mentions } : undefined;
+    // Mentions are the Desk's now: the ones that ask something wait under Answer, the rest under Mentioned.
+    if (show === 'mentions') return c.redirect('/?tab=mentioned', 301);
+    const place: FramePlace = { kind: 'home' };
     const csrf = c.get('csrf');
+    const desk = await deskPage(ctx, p, { nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces, documents, agents, ...(c.req.query('tab') ? { tab: c.req.query('tab')! } : {}), ...(c.req.query('open') ? { open: c.req.query('open')! } : {}) });
+    if (desk) return c.html(desk);
     // A first run, with nothing on the Desk and nowhere to work yet, meets the Welcome instead (first-run.ts).
-    if (inbox && firstRun(workspaces, documents, inbox, prefs['welcome.seen'])) return c.html(welcomeHtml({ nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces, documents, agents }));
+    const holds = { mine: await mine(ctx, p), told: await personNotifications(ctx, p.userId, 20), mentions: await listMentions(ctx, p) };
+    if (firstRun(workspaces, documents, holds, prefs['welcome.seen'])) return c.html(welcomeHtml({ nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces, documents, agents }));
     ctx.log.debug('shell.render', { userId: p.userId, workspaces: workspaces.length, documents: documents.length, place: place.kind });
     return c.html(homeHtml({
       nonce: c.get('nonce'),
@@ -138,8 +142,6 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
       documents,
       place,
       agents,
-      mentions,
-      ...(inbox ? { inbox } : {}),
     }));
   });
 
@@ -232,7 +234,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const csrf = c.get('csrf');
     const user = await frameUser(p);
     const body = decisionBody(d!, workspace, links, await decisionCitations(ctx, p, refOf(row)), ruling, around);
-    // The Inbox's pane asks for the record alone.
+    // A peek asks for the record alone.
     if (c.req.query('pane')) return c.html(`<div class="pane">${body}</div>`);
     // J and K step through the records in the order the space's list draws them.
     const steps = recordSteps(await recordListOrder(ctx, p, workspace.slug, row.prefix), d!.ref);
@@ -247,6 +249,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
   app.route('/', floorRoutes(ctx, frameUser, agents));
   app.route('/', flowRoutes(ctx, frameUser, agents));
   app.route('/', conflictRoutes(ctx, frameUser, agents));
+  app.route('/', deskRoutes(ctx));
 
   app.get('/import/:workspace', async (c) => {
     const p = c.get('principal');

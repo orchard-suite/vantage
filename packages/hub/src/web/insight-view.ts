@@ -39,15 +39,15 @@ export interface NextCard {
 }
 
 /** The two acts on a stale-reference card, as forms the rule script posts: under its row in a list, or in its pane. */
-export function staleActs(key: string, subject: string, next?: NextCard, row = false): string {
+export function staleActs(key: string, subject: string, next?: NextCard): string {
   const api = escapeHtml(`/api/v1/insights/${encodeURIComponent(key)}/settle`);
   const then = next ? ` data-next="${escapeHtml(next.href)}"` : '';
-  return `<div class="work-actions dec-rule ${row ? 'dec-row-rule' : 'ins-acts'}" aria-label="End ${escapeHtml(key)}"><form class="dec-ruling" data-api="${api}" data-rule="settle" data-body='{"update":true}'${then}><button class="btn sm primary" data-act="accept">${ico('check', 14)}${updateLabel(subject)}</button></form><details class="dec-decline"><summary class="btn sm" data-act="decline">Keep as is</summary><form class="dec-ruling" data-api="${api}" data-rule="settle" data-body='{"keep":""}' data-note="keep"${then}><input class="field" name="note" maxlength="500" placeholder="Why it stays (optional)" aria-label="Why ${escapeHtml(key)} stays as it is"><button class="btn sm">Keep it</button></form></details><p class="work-error" role="alert" hidden></p></div>`;
+  return `<div class="work-actions dec-rule ins-acts" aria-label="End ${escapeHtml(key)}"><form class="dec-ruling" data-api="${api}" data-rule="settle" data-body='{"update":true}'${then}><button class="btn sm primary" data-act="accept">${ico('check', 14)}${updateLabel(subject)}</button></form><details class="dec-decline"><summary class="btn sm" data-act="decline">Keep as is</summary><form class="dec-ruling" data-api="${api}" data-rule="settle" data-body='{"keep":""}' data-note="keep"${then}><input class="field" name="note" maxlength="500" placeholder="Why it stays (optional)" aria-label="Why ${escapeHtml(key)} stays as it is"><button class="btn sm">Keep it</button></form></details><p class="work-error" role="alert" hidden></p></div>`;
 }
 
 /** Where a card sits among the open cards of its workspace, and the link to the next. */
 export function placeLine(next: NextCard): string {
-  return `<p class="ins-place">${escapeHtml(`Old link ${next.at} of ${next.of} in this workspace`)} <a class="link" href="${escapeHtml(next.href)}" data-pane-link>Next</a></p>`;
+  return `<p class="ins-place">${escapeHtml(`Old link ${next.at} of ${next.of} in this workspace`)} <a class="link" href="${escapeHtml(next.href)}">Next</a></p>`;
 }
 
 /** An insight's page as a person reads it; a stale reference open to the reader's dismiss offers its two acts and its place among the open cards of its workspace. */

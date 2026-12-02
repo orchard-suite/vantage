@@ -127,7 +127,7 @@ describe('tokens and connections', () => {
     const html = await analytics.text();
     expect(html).not.toContain('class="rb" href="/" data-rail="desk" aria-current');
     const commands = html.slice(html.indexOf('id="pal-data"'));
-    for (const href of ['/analytics/~', '/work', '/?show=mentions', '/library?show=shared']) expect(commands).toContain(`"href":"${href}"`);
+    for (const href of ['/analytics/~', '/?tab=answer', '/?tab=mentioned', '/library?show=shared']) expect(commands).toContain(`"href":"${href}"`);
   });
 
 });

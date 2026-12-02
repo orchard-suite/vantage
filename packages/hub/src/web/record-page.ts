@@ -55,7 +55,7 @@ export function commentsHtml(around: Pick<RecordAround, 'comments' | 'labels' | 
   return `<h2 id="comments">Comments</h2>${threads.length ? threads.join('') : '<p class="none">No comments yet.</p>'}${form(around.api, 'Comment')}<p class="work-error dec-say-error" role="alert" hidden></p>`;
 }
 
-/** The comment forms: each posts once per form until it fails, then shows the record as it stands. It listens once on the page, so a record the Inbox's pane loads later works too. */
+/** The comment forms: each posts once per form until it fails, then shows the record as it stands. It listens once on the page, so a record a peek loads later works too. */
 export const COMMENT_SCRIPT = `
 (() => {
   const csrf = document.querySelector('meta[name=csrf]')?.content ?? '';

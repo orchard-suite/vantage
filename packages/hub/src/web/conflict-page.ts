@@ -74,7 +74,7 @@ function settleHtml(v: ConflictView): string {
 export function conflictBody(v: ConflictView): string {
   const c = v.c;
   const names = v.records.map((r) => refOf(r.row)).join(' and ');
-  const crumbs = `<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Inbox</a>${ico('right', 12)}<span aria-current="page">conflicts/${c.number}</span></nav>`;
+  const crumbs = `<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Desk</a>${ico('right', 12)}<span aria-current="page">conflicts/${c.number}</span></nav>`;
   const head = `<header class="dec-head">${crumbs}<span class="ref">conflicts/${c.number}</span><h1>${escapeHtml(`${names} clash`)}</h1><div class="ws-meta"><span class="cf-role">${escapeHtml(c.state)}</span><span>${escapeHtml(`Filed ${dayOf(c.filed_at)}${c.filed_by ? ` by ${c.filed_by}` : ''}`)}</span></div></header>`;
   const sides = `<div class="cf-sides">${v.records.map((r) => side(v, r)).join('')}</div>`;
   const body = `<article class="dec-body cf-body"><h2>Why they clash</h2>${bodyHtml(`cf-${c.number}-why`, c.why, v.links)}${pickHtml(v)}<h2>Evidence</h2>${bodyHtml(`cf-${c.number}-ev`, c.evidence ?? '', v.links)}<h2>The case against the pick</h2>${bodyHtml(`cf-${c.number}-ag`, c.against ?? '', v.links)}</article>`;

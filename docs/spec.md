@@ -759,10 +759,22 @@ export interface IndexTarget {
   /api/v1/me/prefs`, each name with its own shape, an unknown name or a
   value of the wrong shape refused. The first is `spaces.open`; the look
   stays on the account (`/api/v1/me/theme`).
-- Home is the Inbox: what waits on the person, their agents at
-  work, and the mentions and notices of the last week, as one list; a
-  record or an item opens in a pane beside it, and a proposed record is
-  ruled on from its row, which says what it decides (keys a and d). A
+- Home is the Desk (VAN-5017): a queue of what waits on the person by
+  what they must do, with tabs and counts (Decide: proposed records and
+  conflicts they rule on; Approve: proposals, moves that wait on their
+  yes, and approvals from other systems; Answer: questions on items and
+  mentions that ask them something; Check: work released and not
+  reported, done on a word without proof, runs that stopped, old links,
+  and what is due); a review stage that draws the selected row on what it
+  changes, with one-key acts (j and k step, a approves, d declines or
+  sends back, r goes to the note, Enter opens the page), each the hub's
+  own call (a ruling, a settle, a move that accepts the ticked parts of a
+  proposal, an answer, a reply); and the Floor of their agents at work,
+  each card with Steer (a note on the item) and Stop (letting go of the
+  claim). Mentions that ask nothing sit under a Mentioned filter, the
+  notices of the week fold under From the hub, and `/work` and
+  `/?show=mentions` land on the Desk. On a phone it is one review card at
+  a time, its acts full width, then what comes next. A
   workspace opens on its Room (`/w/<slug>`): its items by class as one
   bar, then who holds what now, one row per person and per agent with the
   open items each holds, and each agent that worked there lately but holds
@@ -1174,8 +1186,8 @@ export interface IndexTarget {
   alone, with a deep link to the view and the first box; when the workspace
   is connected to Dispatch it is sent there as a `vantage.mention` event
   addressed to their own email, without the request waiting on it. Workspace
-  notification lists leave person-addressed rows out. The Mentions page
-  (`/?show=mentions`, `GET /api/v1/me/mentions`, `vantage_mentions`) lists
+  notification lists leave person-addressed rows out. The Desk's Mentioned filter
+  (`/?tab=mentioned`, `GET /api/v1/me/mentions`, `vantage_mentions`) lists
   where the signed-in person was mentioned, in documents and records they
   may still read.
 - Reactions for review sessions: a reader puts a thumbs up, "looks wrong",
@@ -1577,8 +1589,8 @@ by hand, and published in editions (VAN-3018). The code is
   carries the one patch that fixes it, and it ends by itself once the
   record no longer says it. A person ends one with Update the link (that
   patch as a wording fix, through `POST /api/v1/insights/<key>/settle`)
-  or Keep as is (dismissed, with an optional reason), on its Inbox row or
-  in the pane; the Inbox groups a workspace's cards into one row.
+  or Keep as is (dismissed, with an optional reason), on the Desk's stage
+  or on the card; the Desk groups a workspace's cards into one row.
 - **Exceptions** (`standard_exceptions`, VAN-3020). A numbered hub object
   with a lasting id: the line it bends, what it covers (a scope and below,
   departing records, things an engine exempts), reason, safeguard, end,
@@ -1945,7 +1957,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   claim nobody took. While a run's claim holds, another agent run's
   writes to the item are refused. After an unfinished end the item is
   held two minutes for the same agent, and the next claim answers a
-  resume card. A person's pages (the Inbox, My work, an item) listen on
+  resume card. A person's pages (the Desk, an item) listen on
   their own stream, `/api/me/events`, and read again when something of
   theirs moves (VAN-3080). Reads, outlines, and the viewer show who holds it and
   since when, and a lease never blocks a write. A note or question on a
@@ -2106,7 +2118,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   tracker closed it, over ninety days or since the organization's oldest
   item (VAN-3088). Over is more than eight open and more than eight weeks
   of work, or more than eight open with none finished. The person reads
-  their own on My work and in `@me`; analytics shows a Load table for the
+  their own on the Desk and in `@me`; analytics shows a Load table for the
   zoom, counted over what the reader may open; the catalog carries it as
   `vantage_person`. It is a fact to read, never an item. A finding is filed in the insight kind
   nearest its scope and its owner is told. It ends acted on once an item
@@ -2164,8 +2176,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   `vantage.request.filed` files a request for the asker it names, a
   person of the hub, in the scope it names; one source and id files once
   (VAN-3029).
-- **My work.** A person's own page at `/work`, a command in the palette of every
-  page, drawn as the Inbox's list and pane: what waits on them (a proposed record they rule on, VAN-3069,
+- **My work.** A person's own work, drawn on the Desk (VAN-5017): what waits on them (a proposed record they rule on, VAN-3069,
   naming what it amends or supersedes; a review, a question for the
   owner, a move a role of theirs names, less an approval of their own ask
   and a review of their own work), their agents' live runs, what they own and is not
@@ -2174,9 +2185,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   line (VAN-3088). With `CATALOG_ASK`
   set, what waits on them in the estate's approvals inbox from other
   systems joins Waits on you: read live from the catalog for them, kept
-  nowhere, and decided under its row or in the pane by running the record's
+  nowhere, and decided on the Desk's stage by running the record's
   own row action for them, so the owning system's rules decide (VAN-5013).
-  A row draws the acts whose inputs are text; the pane draws the rest. An agent reads the
+  The stage draws the acts that ask nothing or one line of words; the rest open in the owning system. An agent reads the
   same as `vantage_outline @me`, and HTTP as `GET /items?list=mine`
   (the records under `waiting.records`, the other systems' approvals
   under `elsewhere`); the

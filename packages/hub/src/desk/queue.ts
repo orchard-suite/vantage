@@ -1,0 +1,167 @@
+/**
+ * The Desk's queue (VAN-5017): everything that waits on the reader, grouped
+ * by what they must do. Decide: proposed records they rule on and conflicts
+ * between records they settle. Approve: proposals and moves that wait on
+ * their yes, and approvals from other systems. Answer: questions agents and
+ * people asked them, on items and in comments. Check: work nobody reported
+ * done, work done on a word that its proof has not certified, runs that
+ * stopped before they finished, old links in records, and what is due.
+ * The queue keeps nothing of its own: it is one pure fold over what the hub
+ * already answers (My work, the mentions, the facts), so a row is always a
+ * real thing and leaves the queue when the thing stops waiting.
+ */
+import type { Mine } from '../tracking/mine.ts';
+import type { Row } from '../tracking/read.ts';
+import type { MentionItem } from '../mentions.ts';
+import type { WaitingRecord } from '../decisions/rule.ts';
+import type { WaitingConflict } from '../conflicts/waiting.ts';
+import type { Approval } from '../catalog/ask.ts';
+
+export const LANES = ['decide', 'approve', 'answer', 'check'] as const;
+export type Lane = (typeof LANES)[number];
+
+/** What a row is, which picks the stage that draws it. */
+export type RowForm = 'record' | 'conflict' | 'proposal' | 'move' | 'approval' | 'question' | 'mention' | 'unreported' | 'unproven' | 'stopped' | 'stale' | 'due';
+
+/** Who wants the reader's act: a person, an agent, another system, or the hub itself. */
+export type Asker = { readonly kind: 'person'; readonly name: string } | { readonly kind: 'agent'; readonly name: string; readonly live: boolean } | { readonly kind: 'system'; readonly name: string } | { readonly kind: 'hub' };
+
+export interface DeskRow {
+  /** `<form group>:<ref>`, the row's address on the Desk: `/?open=<id>`. */
+  readonly id: string;
+  readonly lane: Lane;
+  readonly form: RowForm;
+  /** The key the row's chip shows: an item's or record's key, `conflicts/3`, or a system's name. */
+  readonly key: string;
+  /** Where the key chip links. */
+  readonly keyHref: string;
+  /** A second key, for a conflict's other record. */
+  readonly also?: { readonly key: string; readonly href: string };
+  /** What it asks, as a sentence. */
+  readonly title: string;
+  /** What kind of ask, in two or three words. */
+  readonly what: string;
+  readonly who: Asker;
+  /** A line under the asker: where it sits, or what it waits on. */
+  readonly where: string;
+  /** When it began to wait, as an ISO instant or a day. */
+  readonly at: string;
+  /** Its own page, for Enter and Open. */
+  readonly href: string;
+  /** A mention that asks the reader nothing: listed only under the Mentioned filter. */
+  readonly plain?: true;
+}
+
+export interface DeskInput {
+  readonly mine: Mine;
+  /** Keys among the items that wait on the reader whose kind is a proposal (VAN-3028). */
+  readonly proposals: ReadonlySet<string>;
+  /** Mentions the reader has not answered: open, recent, and with no reply of theirs. */
+  readonly mentions: readonly MentionItem[];
+  /** Items the reader owns that a release carried and nobody reported done. */
+  readonly unreported: readonly Row[];
+  /** Items the reader owns, done on a word, whose named proof has not certified them. */
+  readonly unproven: readonly Row[];
+  /** A space's name for its slug. */
+  readonly names: (slug: string) => string;
+}
+
+export interface Desk {
+  /** The rows to act on, by lane, newest first in each; plain mentions are left out. */
+  readonly rows: readonly DeskRow[];
+  /** Mentions that ask nothing, for the Mentioned filter. */
+  readonly mentioned: readonly DeskRow[];
+  readonly counts: Readonly<Record<Lane | 'all', number>>;
+  /** Rows that wait but were not read, past each list's page. */
+  readonly more: number;
+}
+
+const itemHref = (r: Pick<Row, 'workspace' | 'key'>): string => `/w/${encodeURIComponent(r.workspace)}/work/${encodeURIComponent(r.key)}`;
+
+/** Who works or holds an item: its agent, else its first holder, else the hub. */
+function itemAsker(r: Row): Asker {
+  if (r.agent) return { kind: 'agent', name: r.agent, live: !!r.beats };
+  const h = r.holders[0];
+  return h ? { kind: 'person', name: h } : { kind: 'hub' };
+}
+
+/** A mention asks the reader something when its words ask a question. */
+export const asksSomething = (text: string): boolean => text.includes('?');
+
+function recordRow(r: WaitingRecord, names: DeskInput['names']): DeskRow {
+  const what = r.revision ? 'revision' : r.promotion ? 'move' : 'proposed record';
+  return { id: `record:${r.ref}`, lane: 'decide', form: 'record', key: r.ref, keyHref: r.url, title: r.lead || r.title, what, who: r.by ? { kind: 'person', name: r.by } : { kind: 'hub' }, where: names(r.workspace), at: r.updated, href: r.url };
+}
+
+function conflictRow(c: WaitingConflict): DeskRow {
+  const [a = `conflicts/${c.number}`, b] = c.records;
+  const title = c.declined ? 'These records clash and the last pick was declined; it waits for a better one.' : c.way === 'none' ? 'These records may clash; the pick says they do not, and you settle it.' : `These records clash. The pick is ${c.way}, ${c.confidence}; you settle it.`;
+  return { id: `conflict:${c.number}`, lane: 'decide', form: 'conflict', key: a, keyHref: `/?q=${encodeURIComponent(a)}`, ...(b ? { also: { key: b, href: `/?q=${encodeURIComponent(b)}` } } : {}), title, what: 'conflict', who: { kind: 'hub' }, where: `conflicts/${c.number}`, at: c.filed, href: c.url };
+}
+
+function approvalRow(a: Approval): DeskRow {
+  const enc = encodeURIComponent(a.key);
+  return { id: `approval:${a.key}`, lane: 'approve', form: 'approval', key: a.source, keyHref: `/approval?key=${enc}`, title: a.title, what: a.kind ?? 'approval', who: a.requester ? { kind: 'person', name: a.requester } : { kind: 'system', name: a.source }, where: a.needed && a.needed > 1 ? `${a.approvedBy.length} of ${a.needed} approvals` : `${a.source} approvals`, at: a.requestedAt, href: `/approval?key=${enc}` };
+}
+
+function waitingRow(r: Row, why: readonly string[], proposal: boolean, names: DeskInput['names']): DeskRow {
+  const base = { key: r.key, keyHref: itemHref(r), title: r.title, who: itemAsker(r), at: r.updated, href: itemHref(r) };
+  if (why.includes('answer its question')) return { ...base, id: `item:${r.key}`, lane: 'answer', form: 'question', what: 'question', where: `${names(r.workspace)}, waits on your answer` };
+  if (proposal) return { ...base, id: `item:${r.key}`, lane: 'approve', form: 'proposal', what: 'plan change', where: `${names(r.workspace)}, waits for you to ${why.join(' or ')}` };
+  return { ...base, id: `item:${r.key}`, lane: 'approve', form: 'move', what: r.state, where: `${names(r.workspace)}, waits for you to ${why.join(' or ')}` };
+}
+
+function mentionRow(m: MentionItem): DeskRow {
+  const plain = !asksSomething(m.text);
+  const key = m.record ?? m.documentName;
+  return { id: `mention:${m.commentId}`, lane: 'answer', form: 'mention', key, keyHref: m.link, title: m.text, what: 'mention', who: m.authorLabel ? { kind: 'person', name: m.authorLabel } : { kind: 'hub' }, where: `in ${m.documentName}`, at: m.createdAt.toISOString(), href: m.link, ...(plain ? { plain: true as const } : {}) };
+}
+
+function checkRow(r: Row, form: 'unreported' | 'unproven' | 'stopped' | 'due', names: DeskInput['names']): DeskRow {
+  const where = names(r.workspace);
+  const words = {
+    unreported: { what: 'unreported', where: `${where}, a release carries it and nobody reported it done` },
+    unproven: { what: 'awaits proof', where: `${where}, done on a word; its proof has not certified it` },
+    stopped: { what: 'stopped', where: `${where}, ${r.resume ?? 'held for its agent to resume'}` },
+    due: { what: r.due?.overdue ? 'overdue' : 'due soon', where: `${where}, due ${r.due?.date ?? ''}`.trim() },
+  }[form];
+  return { id: `check:${r.key}`, lane: 'check', form, key: r.key, keyHref: itemHref(r), title: r.title, what: words.what, who: itemAsker(r), where: words.where, at: r.updated, href: itemHref(r) };
+}
+
+/** Newest first; a day without a time reads as its start. */
+const byAge = (a: DeskRow, b: DeskRow): number => Date.parse(b.at) - Date.parse(a.at);
+
+/** The queue: every row once, by lane in the order a person decides, newest first in each lane. */
+export function deskQueue(i: DeskInput): Desk {
+  const w = i.mine.waiting;
+  const seen = new Set<string>();
+  const once = (rows: readonly DeskRow[]): DeskRow[] =>
+    rows.filter((r) => {
+      const k = r.form === 'record' || r.form === 'conflict' || r.form === 'approval' || r.form === 'mention' ? r.id : r.key;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+  const decide = once([...w.conflicts.rows.map(conflictRow), ...w.records.rows.map((r) => recordRow(r, i.names))]);
+  const approve = once([...w.rows.filter((r) => !(w.why[r.key] ?? []).includes('answer its question')).map((r) => waitingRow(r, w.why[r.key] ?? [], i.proposals.has(r.key), i.names)), ...(i.mine.elsewhere?.rows ?? []).map(approvalRow)]);
+  const mentions = i.mentions.map(mentionRow);
+  const answer = once([...w.rows.filter((r) => (w.why[r.key] ?? []).includes('answer its question')).map((r) => waitingRow(r, w.why[r.key] ?? [], false, i.names)), ...mentions.filter((m) => !m.plain)]);
+  const stale = w.stale.map((g): DeskRow => ({ id: `stale:${g.first.key}`, lane: 'check', form: 'stale', key: g.first.key, keyHref: itemHref(g.first), title: g.total === 1 ? 'A record links to something that changed since it was written.' : `${g.total} records link to things that changed since they were written.`, what: g.total === 1 ? 'old link' : `${g.total} old links`, who: { kind: 'hub' }, where: i.names(g.workspace), at: g.first.updated, href: itemHref(g.first) }));
+  const check = once([...i.unreported.map((r) => checkRow(r, 'unreported', i.names)), ...i.unproven.map((r) => checkRow(r, 'unproven', i.names)), ...i.mine.stopped.rows.map((r) => checkRow(r, 'stopped', i.names)), ...stale, ...i.mine.due.rows.map((r) => checkRow(r, 'due', i.names))]);
+  const lanes: Record<Lane, DeskRow[]> = { decide: decide.sort(byAge), approve: approve.sort(byAge), answer: answer.sort(byAge), check: check.sort(byAge) };
+  const rows = LANES.flatMap((l) => lanes[l]);
+  const counts = { all: rows.length, decide: decide.length, approve: approve.length, answer: answer.length, check: check.length };
+  const more = Math.max(0, w.records.total - w.records.rows.length) + Math.max(0, w.conflicts.total - w.conflicts.rows.length) + Math.max(0, w.total - w.rows.length) + Math.max(0, (i.mine.elsewhere?.total ?? 0) - (i.mine.elsewhere?.rows.length ?? 0)) + Math.max(0, i.mine.stopped.total - i.mine.stopped.rows.length);
+  return { rows, mentioned: mentions.filter((m) => m.plain).sort(byAge), counts, more };
+}
+
+/** How long a row has waited, in its largest unit: 12m, 3h, 4d. */
+export function ageOf(at: string, now = Date.now()): string {
+  const t = Date.parse(at);
+  if (Number.isNaN(t)) return '';
+  const m = Math.max(0, Math.floor((now - t) / 60_000));
+  if (m < 60) return `${Math.max(1, m)}m`;
+  const h = Math.floor(m / 60);
+  if (h < 48) return `${h}h`;
+  return `${Math.floor(h / 24)}d`;
+}

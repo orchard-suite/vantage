@@ -1,4 +1,4 @@
-/** The Inbox shows the approvals that wait on the reader in other systems, and decides them through their own row actions (VAN-5013). */
+/** The Desk shows the approvals that wait on the reader in other systems, and decides them through their own row actions (VAN-5013). */
 import { describe, expect, test } from 'bun:test';
 import { testApp, type FakeCall } from '../testing.ts';
 import { putSecret } from '../secrets.ts';
@@ -45,29 +45,33 @@ async function seeded(opts: { ask?: boolean; down?: boolean; ran?: string } = {}
 }
 
 describe('approvals from other systems', () => {
-  test('wait on the reader in the Inbox and My work, read for them, beside nothing of Vantage twice', async () => {
+  test('wait on the reader on the Desk under Approve, read for them, beside nothing of Vantage twice', async () => {
     const s = await seeded();
     const home = await s.page('/');
     expect(home).toContain('Apply: shop network');
-    expect(home).toContain('href="/approval?key=orrery%2Frun%2Fr1" data-pane');
-    expect(home).toContain('cy@example.com asked · 1 of 2 approvals');
+    expect(home).toContain('data-row="approval:orrery/run/r1"');
+    expect(home).toContain('1 of 2 approvals');
+    expect(home).toContain('cy@example.com');
     expect(home).not.toContain('PLAN-7');
-    expect(home).toContain('1 thing waits on you');
+    expect(home).toContain('1 waits on you');
     const asked = s.net.calls.find((c) => c.url.includes('/v1/mine/approvals'))!;
     expect(asked.url).toBe('https://catalog.example.com/v1/mine/approvals?for=ada%40example.com&rows=50');
     expect(asked.headers['authorization']).toBe('Bearer ask-123');
-    expect(await s.page('/work')).toContain('Apply: shop network');
+    const work = await s.t.app.request('/work', { headers: s.browser });
+    expect(work.status).toBe(301);
+    expect(work.headers.get('location')).toBe('/');
   });
 
-  test('are decided from their row in the list, with the acts a row can draw', async () => {
+  test('are decided on the Desk stage with the acts it can draw; the rest open in the owning system', async () => {
     const s = await seeded();
-    for (const path of ['/', '/work']) {
-      const acts = (await s.page(path)).split('href="/approval?key=orrery%2Frun%2Fr1" data-pane')[1]!.split('class="ib-row"')[0]!;
-      expect(acts).toContain('class="work-actions ap-acts ap-row-acts"');
-      expect(acts).toContain('data-action="approve_in_inbox"');
-      expect(acts).toMatch(/<input class="field" id="[^"]+" name="why" maxlength="2000" placeholder="Why" aria-label="Why" required>/);
-      expect(acts).not.toContain('pick_window');
-    }
+    const stage = await s.page(`/desk/stage?row=${encodeURIComponent('approval:orrery/run/r1')}`);
+    const acts = [...stage.matchAll(/data-desk-act="([^"]+)"/g)].map((m) => JSON.parse(m[1]!.replace(/&quot;/g, '"')) as { api: string; body: { action: string }; note?: string; needsNote?: boolean });
+    expect(acts.map((a) => [a.api, a.body.action, a.note ?? null, a.needsNote ?? false])).toEqual([
+      ['/api/v1/approvals/act', 'approve_in_inbox', null, false],
+      ['/api/v1/approvals/act', 'decline_in_inbox', 'inputs.why', true],
+    ]);
+    expect(stage).not.toContain('pick_window');
+    expect(stage).toContain('Open it in orrery');
   });
 
   test('open in the pane with why, the round, and the acts the reader may draw, and the rest in the owning system', async () => {
@@ -118,7 +122,7 @@ describe('approvals from other systems', () => {
     expect(s.net.calls.some((c) => c.method === 'POST')).toBe(false);
   });
 
-  test('leave the Inbox whole when the catalog does not answer, and say so', async () => {
+  test('leave the Desk whole when the catalog does not answer, and say so', async () => {
     const s = await seeded({ down: true });
     const home = await s.page('/');
     expect(home).toContain('Approvals from other systems are not shown: down for upkeep.');

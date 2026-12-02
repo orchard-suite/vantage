@@ -33,7 +33,7 @@ container named `main`. Lay a page out by the room it has with
 the width. Use a viewport `@media (max-width: 640px)` only for phone
 changes (type sizes, 44px tap targets, fixed bars).
 
-A page that fills the window with its own scrolling panes (the Inbox) sets
+A page that fills the window with its own scrolling panes (the Desk) sets
 `.main:has(>.wrap>.yours){height:100dvh}` and lets its wrap flex; never
 subtract a frame height by hand.
 
@@ -116,7 +116,7 @@ with `detail.value`.
 | Another system | `systemFace(name, size)` | Orrery, GitHub, Jira, Dispatch: a square outline with two capitals. |
 | Nobody | `nobody()`, `nobodyFace(size)` | Where no one owns or holds a thing: a dashed face and "Nobody", never blank or "none". |
 | Menu button | `menuButton({ label, items, name?, align? })` | Every choice of one among several, and every short menu: bordered, with a chevron, opening a `role=menu`. Never a native select. An item with `href` is a link; one with `checked` makes the menu pick one. |
-| Segmented control | `segmented(label, options, name?)` | Two to five views or modes. Fits its content on a desktop, fills the width on a phone. Options with `href` are links for a choice the page reads from its address. |
+| Segmented control | `segmented(label, options, name?)` | Two to five views or modes. Fits its content on a desktop, fills the width on a phone. Options with `href` are links for a choice the page reads from its address; an option with a `count` draws it under its label, as the Desk's tabs do. |
 | Peek | `peekSplit(listHtml)` | A list whose rows open beside it: each row carries `data-peek="<url>"`; the peek loads the thing's pane (`<url>?pane=1`). J and K step, Enter opens the full page, Esc closes. Below 1100px it lays over the page; on a phone it is a full sheet. |
 | Display popover | `displayPop(id, contents, label?)` | The container of a view's Display options: a bordered button opening a `role=dialog`. The list engine fills it (`displayPopover` in `list/engine.ts`). |
 | Floor card | `floorCard(run, { reader })` in `floor-card.ts` | One agent run, wherever it shows: the Floor, the Desk's Floor column, an agent's page (CONSISTENCY rule 12). Takes a `FloorRun` from `floorRuns()` (`../floor/read.ts`). Its face, the item, its last act, time running, spend, and Steer and Stop while it works, Resume when a person stopped it. The acts post to `/api/v1/runs/<run>/{steer,stop,resume}`; the script is on every page. Lay cards in `.fcards`. |
@@ -167,10 +167,13 @@ and Ada's own; the kind `BCN` (Beacon roadmap) with 34 items in every
 state, owned and held by people; three agents (one working now that Ada
 steered, one she stopped that still beats, runs that finished with their
 cost, one whose session closed before it finished, an item delegated to
-them, and a standing delegation over Beacon);
-three questions waiting on Ada; two proposed records she owns; a conflict
-between two records; a standard with lines from Beacon and Platform in several areas, a proposal
-that would add a line, and an exception in force;
+them, and a standing delegation over Beacon); an agent of Ada's held for
+a resume; three questions waiting on Ada; an item in review she approves;
+a plan change (kind `BCNP`) she accepts in parts; an item of hers due
+tomorrow; two mentions of her, one that asks something; two proposed
+records she owns; a conflict between two records; a standard with lines
+from Beacon and Platform in several areas, a proposal that would add a
+line, and an exception in force;
 documents of every form in every space (`scripts/preview-seed-docs.ts`):
 a twelve slide deck with notes, a page three people wrote in turn, a
 large diagram in a folder; three starred documents; and two starred

@@ -178,6 +178,20 @@ async function seed(t: TestApp): Promise<void> {
   await call(t, ada.headers, 'POST', '/delegations', { agent: vantageId, scope: 'beacon', policy: ['file', 'link', 'order', 'status'], never: ['close'], ends: `${new Date().getUTCFullYear() + 1}-01-15` });
   // The runs that still work beat while the preview runs, as a bridge would.
   setInterval(() => void Promise.all(['run-live', 'run-paused'].map((r) => call(t, vantage(r), 'POST', '/runs/beat', {}).catch(() => undefined))), 15_000).unref?.();
+  // One of Ada's agents stopped before it finished: the Desk's Check and its Floor show it held for a resume.
+  await call(t, comets('run-held'), 'POST', `/items/${keys[8]}/hold`, { claim: 60 });
+  await call(t, comets('run-held'), 'POST', `/items/${keys[8]}/move`, { to: 'doing' });
+  await call(t, comets('run-held'), 'POST', '/runs/end', {});
+  // A plan change an agent proposes for Ada to accept in parts, and work of hers coming due.
+  await call(t, ada.headers, 'POST', `/workspaces/${beacon.slug}/documents`, { name: 'Beacon proposals kind', yaml: 'title: Beacon proposals\nkind: { prefix: BCNP, name: Beacon proposals, base: proposal }\nviews: []\n' });
+  const plan = `Move the Desk work up and split it.\n\n\`\`\`proposal\nreason: ${keys[9]} is the next thing people meet, and it is too large for one pass.\nevidence: [${keys[9]}#history]\nchanges:\n  - { id: c1, do: horizon, item: ${keys[9]}, to: now }\n  - { id: c2, do: create, kind: BCN, title: The Desk groups what waits by what the reader must do, labels: { size: S, horizon: now } }\n  - { id: c3, do: create, kind: BCN, title: The review stage draws a proposal on what it changes, labels: { size: M, horizon: next } }\n  - { id: c4, do: label, item: ${keys[10]}, label: size, to: S }\n\`\`\`\n`;
+  await call(t, sam.headers, 'PUT', '/items', { kind: 'BCNP', title: `Move ${keys[9]} to now and split it into parts`, owner: ada.email, body: plan });
+  // Work Sam asked for that Cy finished: it waits in review for Ada, who owns it, to approve.
+  const asked = (await call(t, sam.headers, 'PUT', '/items', { kind: 'BCN', title: 'A key chip opens its hover card on focus', owner: ada.email, labels: { size: 'S', horizon: 'now' } })) as { key: string };
+  await start(asked.key, cy);
+  await call(t, cy.headers, 'POST', `/items/${asked.key}/move`, { to: 'review', note: 'Ready for a look.' });
+  const soon = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+  await call(t, ada.headers, 'PUT', '/items', { kind: 'BCN', title: 'The beta group gets the Desk first', owner: ada.email, labels: { due: soon, size: 'S', horizon: 'now' } });
 
   // Records: accepted ones, one that binds (the standard), two proposed that wait on Ada, and a clash between two.
   await call(t, ada.headers, 'POST', `/workspaces/${beacon.slug}/registries`, { prefix: 'BEA', name: 'Beacon decisions' });
@@ -196,12 +210,16 @@ async function seed(t: TestApp): Promise<void> {
   await seedStandard((h, m, path, b) => call(t, h, m, path, b), { ada: ada.headers, sam: sam.headers }, platform.slug);
 
   // Documents: a diagram, a page, and a deck; a star and favorites.
-  const diagram = (await call(t, ada.headers, 'POST', `/workspaces/${beacon.slug}/documents`, { name: 'Beacon map', yaml: SAMPLE_YAML })) as { document: { id: string } };
+  const diagram = (await call(t, ada.headers, 'POST', `/workspaces/${beacon.slug}/documents`, { name: 'Beacon map', yaml: SAMPLE_YAML })) as { document: { id: string; slug: string } };
   await call(t, ada.headers, 'POST', `/workspaces/${beacon.slug}/documents`, { name: 'Beacon guide', yaml: 'title: Beacon guide\nviews:\n  - { id: guide, kind: doc, title: Beacon guide, file: pages/guide.md }\n', pages: { 'pages/guide.md': '# Beacon guide\n\nHow Beacon works, and who to ask.\n' } });
   await call(t, ada.headers, 'POST', `/workspaces/${comet.slug}/documents`, { name: 'Comet deck', yaml: 'title: Comet deck\nviews:\n  - { id: talk, kind: deck, title: Comet deck, file: pages/talk.md }\n', pages: { 'pages/talk.md': '## Comet\n\nWhere Comet stands.\n\n## Next\n\nWhat comes next.\n' } });
   await call(t, ada.headers, 'PUT', `/documents/${diagram.document.id}/star`);
   const docs = await seedDocuments((h, method, path, body) => call(t, h, method, path, body), { ada, sam, bob, cy }, { beacon: beacon.slug, comet: comet.slug, platform: platform.slug, payments: payments.slug });
   for (const id of docs.starred) await call(t, ada.headers, 'PUT', `/documents/${id}/star`);
+  // Two mentions of Ada on the map: one asks her something, one only tells her.
+  const map = `/workspaces/${beacon.slug}/documents/${diagram.document.slug}/comments`;
+  await call(t, sam.headers, 'POST', map, { text: `<@${ada.email}> should the broker box sit inside the hub's boundary or beside it?` });
+  await call(t, bob.headers, 'POST', map, { text: `<@${ada.email}> I renamed the worker box to match the code.` });
   await call(t, ada.headers, 'PUT', '/me/favorites', { mine: [beacon.slug, comet.slug] });
 
   // Settings: more runs that report a cost (Agent spend), a token of Ada's own, and an empty team space she owns.

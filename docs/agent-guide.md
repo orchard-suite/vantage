@@ -2022,8 +2022,8 @@ one `vantage_patch` edit, sent with `minor: true` so Last updated stays;
 the insight ends by itself once the record no longer says it), or keep
 it as is when the mention is history (move it to `dismissed` with a
 note; it is not raised again until what the record says changes). A
-person has the same two acts on the card's row in the Inbox and in its
-pane, where the Inbox shows a workspace's cards as one row that opens
+person has the same two acts on the Desk and on the card's own
+page, where the Desk shows a workspace's cards as one row that opens
 them one by one.
 
 **Sweep a registry seam by seam.** `vantage_outline <PREFIX>#seams` lists
@@ -2418,10 +2418,10 @@ refused on it: note the question on the item instead.
   item to work.
   Where the hub reads the estate's approvals inbox, it also lists the
   approvals that wait on them in other systems, each with the system
-  and its link (VAN-5013). Only your person decides one, in the Inbox
+  and its link (VAN-5013). Only your person decides one, on the Desk
   or at its link: name it to them, never act on it.
   Over HTTP it is `GET /items?list=mine` (those under `elsewhere`);
-  people read the same at `/work`, with the notices the hub sent them.
+  people read the same on their Desk, with the notices the hub sent them.
 - `vantage_read SW-12` is the item's card, then its body. The card names
   the moves open to you now. It lists the item's place among the others
   (VAN-5011): `parents`, the chain from the top down, each with its link;
@@ -3563,7 +3563,7 @@ or since the organization's oldest item if that is later. A person is
 over with more than eight open items and more than eight weeks of work,
 or more than eight open and none finished.
 
-- The person reads it on My work and in `@me`.
+- The person reads it on the Desk and in `@me`.
 - A steward reads it in analytics, `#load` (see Analytics), only over
   the workspaces they may open. Nothing is raised to them.
 - The catalog carries it as `vantage_person`, one per person who owns

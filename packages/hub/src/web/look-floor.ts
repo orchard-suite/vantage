@@ -26,5 +26,5 @@ export const FLOOR_CARD_CSS = `
 .fcard.asked{border-color:var(--warn-line)}
 .fcard.stopped{background:var(--sunken);border-style:dashed}
 .fcard.done{background:var(--sunken)}
-@media (max-width:640px){.fcard .fact .fc-open{width:44px}}
+@media (max-width:640px){.fcard .fact .fc-open{width:44px}.fcard .on>a.key{display:inline-flex;align-items:center;min-height:44px;min-width:44px}}
 `;

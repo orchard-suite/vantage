@@ -131,10 +131,10 @@ const rowLine = (r: Row, why?: readonly string[]): string => `  ${r.key}  ${r.st
 
 const recordLine = (r: WaitingRecord, root: string): string => `  ${r.ref}  ${r.revision ? 'accepted, revision waits' : r.promotion ? 'accepted, move waits' : 'proposed'}  ${r.title}  in ${r.workspace}${changesOf(r) ? `  ${changesOf(r)}` : ''}  waits for you to accept or decline it  ${root}${r.url}`;
 
-/** Approvals from other systems, for an agent to read and name: only its person decides one, at its link or in the Inbox. */
+/** Approvals from other systems, for an agent to read and name: only its person decides one, at its link or on the Desk. */
 function elsewhereText(e: Elsewhere | undefined): string[] {
   if (!e) return [];
-  const head = `Approvals that wait on you in other systems (${e.total}); only your person decides one, in the Inbox or at its link:`;
+  const head = `Approvals that wait on you in other systems (${e.total}); only your person decides one, on the Desk or at its link:`;
   if (e.error) return [head, `  unknown: ${e.error}`];
   return [head, ...(e.rows.length ? e.rows.map((a) => `  ${a.source}  ${a.title}${a.requester ? `  asked by ${a.requester}` : ''}${a.url ? `  ${a.url}` : ''}`) : ['  none'])];
 }
