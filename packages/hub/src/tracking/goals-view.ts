@@ -12,7 +12,7 @@ import { workspaceAt } from '../text/workspace-at.ts';
 import { findItem } from './access.ts';
 import { goalOf, isGoal, weightsText, type GoalView } from './goal.ts';
 import { kindsIn } from './kinds.ts';
-import { find } from './read.ts';
+import { find, type Row } from './read.ts';
 
 /** The most goals one view reads; a workspace with more is narrowed by kind. */
 export const VIEW_MAX = 200;
@@ -21,7 +21,7 @@ export interface GoalRow {
   readonly key: string;
   readonly title: string;
   readonly state: string;
-  readonly class: string;
+  readonly class: Row['class'];
   readonly owner?: string;
   readonly weight?: number;
   /** Its parent's key when the parent is outside this view: another workspace's goal. */

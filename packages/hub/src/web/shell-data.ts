@@ -13,6 +13,7 @@ import { scopeSetting } from '../scopes/setting.ts';
 import { listScopes } from '../scopes/repo.ts';
 import { jobOf, kindsIn } from '../tracking/kinds.ts';
 import type { BaseKind } from '@vantage/model';
+import { isGoal } from '../tracking/goal.ts';
 import { listRegistries } from '../decisions/read.ts';
 import { keepsJournal } from '../journal/text.ts';
 import { readPrefs } from '../prefs/repo.ts';
@@ -55,8 +56,8 @@ export interface ShellSpace {
   /** The scope it belongs to and the program it serves; either may be absent. */
   readonly scope?: string;
   readonly program?: string;
-  /** Its kinds of work, by prefix and name, with how many items of each the reader may see, and the job a kind does when the space keeps one kind for it (VAN-3103). */
-  readonly kinds: readonly { readonly prefix: string; readonly name: string; readonly count: number; readonly job?: BaseKind }[];
+  /** Its kinds, by prefix and name, with how many items of each the reader may see, the job a kind does when the space keeps one kind for it (VAN-3103), and `goal` for a kind built on the shipped goal (VAN-3085), which the panel shows as Goals, not as a board. */
+  readonly kinds: readonly { readonly prefix: string; readonly name: string; readonly count: number; readonly job?: BaseKind; readonly goal: boolean }[];
   /** Its decision registries, by prefix and name, with how many records each holds and the categories a record is filed under. */
   readonly registries: readonly { readonly prefix: string; readonly name: string; readonly count: number; readonly categories: readonly { readonly digit: number; readonly name: string }[] }[];
   /** The newest published edition of the standard that binds it, by number; absent while none is published. */
@@ -154,7 +155,7 @@ export async function shellNav(ctx: AppContext, p: Principal): Promise<ShellNav>
         p.userId,
         kinds.filter((k) => k.workspace_id === w.id).map((k) => {
           const job = jobOf(k.definition);
-          return { prefix: k.prefix, name: k.name, count: counts.items[k.prefix] ?? 0, ...(job ? { job } : {}) };
+          return { prefix: k.prefix, name: k.name, count: counts.items[k.prefix] ?? 0, goal: isGoal(k.definition), ...(job ? { job } : {}) };
         }),
         registries.filter((r) => r.workspaceId === w.id).map((r) => ({ prefix: r.prefix, name: r.name, count: counts.records.get(r.id) ?? 0, categories: r.categories.map((c) => ({ digit: c.digit, name: c.name })) })),
         counts.editions.get(bindingKey(w.scope !== null && ids.has(w.scope) ? w.scope : '', w.program !== null && ids.has(w.program) ? w.program : null)),

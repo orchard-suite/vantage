@@ -3235,8 +3235,9 @@ views: []
   workspace for that year, whatever its prefix, nested under their
   parents, each with its state, weight, owner, the goal above it in
   another workspace, and its progress (`<workspace>#goals` is this year).
-  People read the same at `/w/<workspace>/goals?year=2027`; over HTTP,
-  `GET /workspaces/<workspace>/goals?year=2027`.
+  People read the same at `/w/<workspace>/goals?year=2027`, the space's
+  Goals line in the Spaces panel, and its Room shows the year's goals
+  with their progress; over HTTP, `GET /workspaces/<workspace>/goals?year=2027`.
 - `base: goal` in a query finds every goal you may read, whatever its
   kind's prefix: `vantage_outline {"address": "?base: goal owner: me
   label: year=2026"}` for a person's, `?base: goal workspace: <slug>
