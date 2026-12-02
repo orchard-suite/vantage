@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.93.0](https://github.com/orchard-suite/vantage/compare/v4.92.2...v4.93.0) (2026-12-02)
+
+### Features
+
+* **vantage:** mirror jira custom fields ([834f6c5](https://github.com/orchard-suite/vantage/commit/834f6c5707f2d3e6ce0d072863f345599a586e40))
+
 ## [4.92.2](https://github.com/orchard-suite/vantage/compare/v4.92.1...v4.92.2) (2026-12-02)
 
 ### Bug Fixes
