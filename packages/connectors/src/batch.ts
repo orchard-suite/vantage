@@ -5,6 +5,7 @@
 import { z } from 'zod';
 import { OPEN_ITEM_KINDS, ITEM_SEVERITIES, REPOSITORY } from '@vantage/model';
 import { TicketSchema, type Ticket } from './trackers/ticket.ts';
+import { TimeSchema } from './time.ts';
 
 /** Any JSON value. Facts arrive nested from sources; a mapping flattens them for display. */
 export type FactValue = string | number | boolean | null | FactValue[] | { [key: string]: FactValue };
@@ -200,6 +201,7 @@ export const BatchSchema = z
     tickets: z.array(TicketSchema).max(TICKETS_MAX).optional().describe("A tracker mirror's tickets (VAN-3076): every one on its first read, then those the tracker changed; the hub writes each into the mirror's workspace"),
     complete: z.boolean().optional().describe("A tracker mirror has read every ticket of its project, in this run or the ones before, and owes no file (VAN-3078); said on the run's last push, so a copy finishes once every push before it is written"),
     full: z.boolean().optional().describe("A tracker mirror read every ticket of its project in this run, not only those changed since the last (VAN-3078): it supersedes every push of an earlier run, so a copy whose push failed for good finishes on such a run"),
+    time: TimeSchema.optional().describe("A time system's whole periods (VAN-3097): hours, planned hours, and labor cost by project and month, with the people, charge lines, and calendars they name; the hub replaces what it held for those periods"),
     warnings: z.array(z.string().min(1).max(WARNING_MAX)).max(WARNINGS_MAX).optional().describe("What the run read short of what it was asked, such as a field its tracker does not have; the hub keeps them in the run's warnings"),
   })
   .strict();

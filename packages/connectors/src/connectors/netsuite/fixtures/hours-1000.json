@@ -1,0 +1,23 @@
+{
+  "links": [
+    {
+      "rel": "self",
+      "href": "https://1234567-sb1.suitetalk.api.netsuite.com/services/rest/query/v1/suiteql?limit=1000&offset=1000"
+    }
+  ],
+  "count": 1,
+  "hasMore": false,
+  "offset": 1000,
+  "totalResults": 3,
+  "items": [
+    {
+      "links": [],
+      "person": "102",
+      "project": "502",
+      "task": null,
+      "item": "34",
+      "day": "2026-10-02",
+      "hours": "8"
+    }
+  ]
+}
