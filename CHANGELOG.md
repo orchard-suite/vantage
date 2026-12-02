@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.98.0](https://github.com/orchard-suite/vantage/compare/v4.97.0...v4.98.0) (2026-12-02)
+
+### Features
+
+* **vantage:** add run controls and the floor card ([7a46e18](https://github.com/orchard-suite/vantage/commit/7a46e180e56a4754ae0e0a6e2e475d38cf0b9820))
+* **vantage:** add the floor, agent pages, and editor ([74302f5](https://github.com/orchard-suite/vantage/commit/74302f53992d51e5647295fb6ff114edf7e83f8f))
+
+### Bug Fixes
+
+* **vantage:** test the run page in place of runs tab ([a97c8f7](https://github.com/orchard-suite/vantage/commit/a97c8f706ad0ff12e15ce02e8183072e72ced754))
+
 ## [4.97.0](https://github.com/orchard-suite/vantage/compare/v4.96.1...v4.97.0) (2026-12-02)
 
 ### Features
