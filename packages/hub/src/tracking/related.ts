@@ -203,8 +203,9 @@ export async function relatedOf(ctx: AppContext, p: Principal, f: Found, limit: 
   const [ws, chain, all, partRows, incoming] = await Promise.all([
     ctx.dbRead.query<{ slug: string }>('select slug from workspaces where id = $1', [item.workspaceId]),
     chainOf(ctx, reach, item),
-    ctx.dbRead.query<{ n: number }>('select count(*)::int as n from items where parent_id = $1', [item.id]),
-    ctx.dbRead.query<ItemRow>(`select ${ITEM_COLUMNS} from ${ITEM_FROM} where i.org_id = $1 and i.parent_id = $2 and ${vis.sql} order by i.key`, [item.orgId, item.id, ...vis.params]),
+    // Parts are every item linked part-of this one: a goal is part of several goals (VAN-3104), and work's one link is its parent.
+    ctx.dbRead.query<{ n: number }>("select count(*)::int as n from item_links where rel = 'part-of' and target = $1", [item.id]),
+    ctx.dbRead.query<ItemRow>(`select ${ITEM_COLUMNS} from ${ITEM_FROM} where i.org_id = $1 and i.id in (select l.item_id from item_links l where l.rel = 'part-of' and l.target = $2) and ${vis.sql} order by i.key`, [item.orgId, item.id, ...vis.params]),
     ctx.dbRead.query<{ rel: LinkRel; item_id: string }>("select rel, item_id from item_links where target = $1 and rel <> 'part-of'", [item.id]),
   ]);
   const fc = await forecastOf(ctx.db, item.orgId);
