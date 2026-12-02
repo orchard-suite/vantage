@@ -1916,6 +1916,16 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   told once in the window. A person undoes a run, or picked changes of
   it, as new events that reverse each one; a change someone made since
   to the same field is shown and left unless named.
+- **Agent templates** (ORC-0060). An estate's agent templates are entries
+  of the catalog's `agent_template` blueprint, which the runtime writes,
+  and each is a named agent here. With `CATALOG_ASK`, an item offers its
+  reader the templates offered on its kind whose agent reaches its
+  workspace and that the catalog lets the reader see (`lets-in` with the
+  entity), so a template held for vetting reaches its vetting audience
+  alone (ORY-2005). Its owner hands the item to one, which delegates it
+  to the template's agent: the routines on that delegation fire and the
+  event goes onto the broker. The hub starts no sandbox and calls no
+  runtime.
 - **Proposals.** A change a background run may not make alone, or one a
   person puts before others to accept, is an item of the shipped kind
   `proposal`, and an agent in a session never proposes to its own person

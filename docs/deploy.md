@@ -59,7 +59,7 @@ malformed value stops the process with the variable named.
 | `CATALOG_PUSH` | Where the hub pushes its inventory and its approvals, as JSON (see The catalog's inventory). Unset, it pushes nothing |
 | `INDEX_TARGET`, `INDEX_TARGET_CONFIG` | The enterprise search index the hub keeps equal to what people may open (VAN-3084), by its index target's id, and its settings as JSON (see The search index). Every save queues a push to it. Unset, nothing is queued |
 | `INDEX_RECONCILE_CRON` | Five-field cron for the nightly pass over the search index, on the wall clock in `TIME_ZONE`; default `30 2 * * *`. Runs only while `INDEX_TARGET` is set (see The search index) |
-| `CATALOG_ASK` | Where the hub reads the approvals that wait on a person in other systems, and decides them, as JSON (see Approvals from other systems). Unset, the Inbox shows only the hub's own |
+| `CATALOG_ASK` | Where the hub reads the approvals that wait on a person in other systems, and decides them, and the agent templates an item offers, as JSON (see Approvals from other systems). Unset, the Inbox shows only the hub's own, and an item offers no template |
 | `AI_BASE_URL` | The model API the organization pays for, ending in its version (`https://gateway.example/v1`). Set, authors may revise a document from its open comments and draw a new diagram from a description on the New page; unset, both are off. Claude models are called on `/messages`, the rest on `/responses`, and `/models` lists the models offered |
 | `AI_API_KEY`, `AI_MODEL` | Required with `AI_BASE_URL`: the organization's one key, and the model a revision or a generation uses unless the author picks another |
 | `AI_KEY_HEADER` | Default `x-api-key`; the header the key goes in. `Authorization` sends it as a bearer token |
@@ -719,6 +719,13 @@ The estate's catalog names its approvals kind under Access, gives that
 kind `approvers` and `requester` relations to its people, and declares
 the row actions that decide each system's records. Set `CATALOG_ASK` on
 the web pods.
+
+The same setting offers an item's reader the estate's agent templates:
+the hub lists the `agent_template` entries with the same token, and asks
+`POST /v1/access/lets-in` with `entity` for each one it could offer, so
+a template held for vetting reaches only its vetting audience. Each
+template's agent signs in here with an automation token named for it,
+pinned to the workspace it is offered in.
 
 ## Behind a front door
 

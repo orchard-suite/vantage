@@ -79,7 +79,8 @@ function approvalOf(r: z.output<typeof RowSchema>): Approval {
 
 const isVantage = (key: string): boolean => key.startsWith(`${APPROVAL_KEY}/`);
 
-async function call(ctx: AppContext, p: Principal, setting: CatalogAsk, method: 'GET' | 'POST', path: string, body?: unknown): Promise<unknown> {
+/** One call to the catalog's API with the hub's own token; a refusal keeps its status when it is the catalog's to say. */
+export async function catalogCall(ctx: AppContext, p: Principal, setting: CatalogAsk, method: 'GET' | 'POST', path: string, body?: unknown): Promise<unknown> {
   const token = await secretResolver(ctx.db, ctx.config.SECRETS_KEY, p.orgId, ctx.log)(setting.token);
   const res = await ctx.fetch(`${setting.url}${path}`, { method, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, signal: AbortSignal.timeout(ASK_TIMEOUT_MS), ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   const answer = await res.text();
@@ -99,7 +100,7 @@ export async function waitingElsewhere(ctx: AppContext, p: Principal): Promise<E
   const started = Date.now();
   try {
     const person = await personOf(ctx.db, p);
-    const got = WaitingSchema.parse(await call(ctx, p, setting, 'GET', `/v1/mine/approvals?for=${encodeURIComponent(person)}&rows=${ROWS}`));
+    const got = WaitingSchema.parse(await catalogCall(ctx, p, setting, 'GET', `/v1/mine/approvals?for=${encodeURIComponent(person)}&rows=${ROWS}`));
     const theirs = got.rows.filter((r) => !isVantage(r.key));
     // Vantage's own are counted by the catalog too; past the rows read, the rest are counted as they come.
     const total = Math.max(theirs.length, got.waiting - (got.rows.length - theirs.length));
@@ -137,7 +138,7 @@ export async function actOn(ctx: AppContext, p: Principal, key: string, actionId
   const action = found.approval.actions.find((a) => a.id === actionId);
   if (!action) throw new HttpError(403, 'that act is not open to you on this approval');
   const person = await personOf(ctx.db, p);
-  const run = z.object({ id: z.string(), state: z.string(), link: z.string().nullish(), summary: z.string().nullish(), log: z.array(z.object({ message: z.string() })).default([]) }).loose().parse(await call(ctx, p, setting, 'POST', `/v1/actions/${encodeURIComponent(action.id)}/run`, { entity: { blueprint: found.blueprint, key }, inputs, for: person }));
+  const run = z.object({ id: z.string(), state: z.string(), link: z.string().nullish(), summary: z.string().nullish(), log: z.array(z.object({ message: z.string() })).default([]) }).loose().parse(await catalogCall(ctx, p, setting, 'POST', `/v1/actions/${encodeURIComponent(action.id)}/run`, { entity: { blueprint: found.blueprint, key }, inputs, for: person }));
   const last = run.log.at(-1)?.message;
   ctx.log.info('catalog.ask.acted', { key, action: action.id, run: run.id, state: run.state });
   if (run.state === 'failed') return { state: run.state, message: last ?? `${action.title} did not go through`, ...(found.approval.url ? { link: found.approval.url } : {}) };
