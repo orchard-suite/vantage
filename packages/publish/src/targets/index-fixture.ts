@@ -17,6 +17,10 @@ export interface FixtureIndex extends IndexTarget<Record<string, never>> {
   readonly items: Map<string, IndexedItem>;
   /** Each members group, by workspace id, as the object ids in it. */
   readonly groups: Map<string, Set<string>>;
+  /** Who the identity provider knows, as email to object id; a list of two is an email it holds twice. */
+  readonly directory: Map<string, string[]>;
+  /** Ids a check gives no answer for. */
+  readonly silent: Set<string>;
   /** Refuses the next `n` calls to apply, whole. */
   fail(n: number): void;
   /** Refuses the next `n` calls to syncMembers, whole. */
@@ -40,6 +44,8 @@ export function fixtureIndexTarget(id = 'fixture'): FixtureIndex {
     memberLog: [],
     items: new Map(),
     groups: new Map(),
+    directory: new Map(),
+    silent: new Set(),
     fail(n) {
       failing.apply = n;
     },
@@ -71,7 +77,11 @@ export function fixtureIndexTarget(id = 'fixture'): FixtureIndex {
       return { done: changes.map((c) => c.workspaceId), failed: [] };
     },
     async held(_ctx, collection: IndexCollection, ids) {
-      return new Set(ids.filter((i) => target.items.get(i)?.collection === collection));
+      const asked = ids.filter((i) => !target.silent.has(i));
+      return { held: new Set(asked.filter((i) => target.items.get(i)?.collection === collection)), unknown: new Map(ids.filter((i) => target.silent.has(i)).map((i) => [i, 'the fixture index gave no answer'])) };
+    },
+    async objectIds(_ctx, emails) {
+      return new Map(emails.flatMap((e) => (target.directory.get(e.toLowerCase())?.length === 1 ? [[e, target.directory.get(e.toLowerCase())![0]!] as const] : [])));
     },
   };
   return target;

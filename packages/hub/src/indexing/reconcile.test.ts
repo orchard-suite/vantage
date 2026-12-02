@@ -6,7 +6,8 @@ import { testApp } from '../testing.ts';
 import { observeIndex } from '../metrics.ts';
 import { scheduleDue } from '../worker/schedule.ts';
 import { runIndex } from './feed.ts';
-import { reconcileIndex } from './reconcile.ts';
+import { agent } from '../mcp/testing.ts';
+import { lastReconcile, reconcileIndex } from './reconcile.ts';
 
 const NOTES = { name: 'Notes', yaml: 'title: Notes\nviews:\n  - { id: a, kind: doc, title: A, file: pages/a.md }\n  - { id: b, kind: doc, title: B, file: pages/b.md }\n', pages: { 'pages/a.md': '# A\n', 'pages/b.md': '# B\n' } };
 const KIND = 'title: Shop work\nkind: { prefix: SHOP, name: Shop work, base: work-item, parts: [SHOP] }\nviews: []\n';
@@ -75,12 +76,16 @@ describe('the nightly pass over the index (VAN-3084)', () => {
     expect(s.index.groups.get(s.shopId)).toEqual(new Set(['oid-ada', 'oid-dee']));
   });
 
-  test('runs once a night per organization, and only while the hub keeps an index', async () => {
+  test('runs in each minute its cron names, once per organization however many workers ask, and only while the hub keeps an index', async () => {
     const at = new Date('2026-12-02T02:30:00Z');
-    const on = await seeded({ INDEX_TARGET: 'fixture', INDEX_RECONCILE_CRON: '30 2 * * *' });
+    const on = await seeded({ INDEX_TARGET: 'fixture', INDEX_RECONCILE_CRON: '30 2,14 * * *' });
     await scheduleDue(on.t.ctx, at);
     await scheduleDue(on.t.ctx, new Date(at.getTime() + 10_000));
     expect((await on.t.ctx.db.query("select 1 from jobs where kind = 'index-reconcile'")).length).toBe(1);
+    // The same day's second minute is a pass of its own once the first is done.
+    await on.t.ctx.db.query("update jobs set state = 'done' where kind = 'index-reconcile'");
+    await scheduleDue(on.t.ctx, new Date('2026-12-02T14:30:00Z'));
+    expect((await on.t.ctx.db.query("select 1 from jobs where kind = 'index-reconcile'")).length).toBe(2);
     const off = await seeded({ INDEX_RECONCILE_CRON: '30 2 * * *' });
     await scheduleDue(off.t.ctx, at);
     expect((await off.t.ctx.db.query("select 1 from jobs where kind = 'index-reconcile'")).length).toBe(0);
@@ -106,5 +111,61 @@ describe('the nightly pass over the index (VAN-3084)', () => {
     expect(one('vantage.index.waiting')[0]!.value).toBe(1);
     expect(one('vantage.index.items').map((p) => `${String(p.attributes['collection'])} ${String(p.attributes['side'])} ${p.value}`).sort()).toEqual(['documents held 2', 'documents ledger 2', 'documents vantage 2', 'work held 1', 'work ledger 1', 'work vantage 1']);
     await provider.shutdown();
+  });
+
+  test('an item the index gives no answer for is counted unknown, and the pass finishes everything else', async () => {
+    const s = await seeded();
+    await s.push();
+    const [page, other] = [...s.index.items.values()].filter((i) => i.properties.kind === 'page');
+    s.index.silent.add(page!.id);
+    s.index.items.delete(other!.id);
+    const r = await s.check();
+    expect(r).toMatchObject({ status: 'checked', unknown: 1, lost: 1, parity: { documents: { vantage: 2, ledger: 2, held: 0 }, work: { held: 1 } } });
+    await s.push();
+    expect(s.index.items.has(other!.id)).toBe(true);
+  });
+
+  test('a person with no object id is looked up by email; one the directory cannot name alone stays out', async () => {
+    const s = await seeded();
+    const ben = await s.t.bearer('ben');
+    const cy = await s.t.bearer('cy');
+    for (const who of [s.ada, ben, cy]) await s.t.ctx.db.query('update users set object_id = null where id = $1', [who.principal.userId]);
+    for (const who of [ben, cy]) expect((await s.t.json(`/api/v1/workspaces/${s.shop}/grants`, { method: 'POST', headers: s.ada.headers, body: JSON.stringify({ role: 'viewer', subjectKind: 'user', subjectId: who.principal.userId }) })).status).toBe(201);
+    await s.push();
+    expect(s.index.groups.get(s.shopId)).toEqual(new Set(['oid-dee']));
+    s.index.directory.set('ada@example.com', ['entra-ada']);
+    s.index.directory.set('cy@example.com', ['entra-cy1', 'entra-cy2']);
+    // Ben's id is already another person's: it is never given twice.
+    s.index.directory.set('ben@example.com', ['oid-dee']);
+    const r = await s.check();
+    expect(r.found).toBe(1);
+    const ids = await s.t.ctx.db.query<{ subject: string; object_id: string | null }>("select subject, object_id from users where subject in ('ada', 'ben', 'cy', 'dee') order by subject");
+    expect(ids).toEqual([
+      { subject: 'ada', object_id: 'entra-ada' },
+      { subject: 'ben', object_id: null },
+      { subject: 'cy', object_id: null },
+      { subject: 'dee', object_id: 'oid-dee' },
+    ]);
+    expect(s.index.groups.get(s.shopId)).toEqual(new Set(['entra-ada', 'oid-dee']));
+    // Ada's personal workspace had nobody to grant; once pushed again, it grants her.
+    await s.push();
+    const personal = (await s.t.ctx.db.query<{ id: string }>("select id from workspaces where kind = 'personal' and owner_user_id = $1", [s.ada.principal.userId]))[0];
+    expect(await s.t.ctx.db.query('select acl from index_access where workspace_id = $1', [personal!.id])).toEqual([{ acl: JSON.stringify([{ kind: 'person', objectId: 'entra-ada' }]) }]);
+  });
+
+  test('an org admin or an agent for one runs the pass now; a pass that waits stands for the next, and others may not', async () => {
+    const s = await seeded();
+    const boss = await s.t.bearer('boss', { admin: true });
+    const hub = await agent(s.t, boss.headers, '?tools=all');
+    const first = await hub.call('vantage_index', { run: true });
+    expect(first).toMatch(/^queued the pass as job \w+/);
+    expect(await hub.call('vantage_index', { run: true })).toContain('a pass already waits');
+    expect((await s.t.ctx.db.query("select 1 from jobs where kind = 'index-reconcile'")).length).toBe(1);
+    expect((await lastReconcile(s.t.ctx, s.orgId))?.state).toBe('queued');
+    const dee = await agent(s.t, (await s.t.bearer('dee')).headers, '?tools=all');
+    expect((await dee.attempt('vantage_index', { run: true })).isError).toBe(true);
+    expect((await dee.attempt('vantage_index', {})).isError).toBe(true);
+    expect(await hub.call('vantage_index', {})).toContain('target=fixture');
+    expect((await s.t.ctx.db.query<{ what: string }>("select what from audit where what = 'index.reconcile.queue'")).length).toBe(2);
   });
 });

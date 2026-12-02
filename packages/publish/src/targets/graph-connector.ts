@@ -6,12 +6,14 @@
  * the tenant's app registration and its consent are the estate's.
  *
  * Every call to a connection waits for a place among at most 25 in flight,
- * and a 429 or 503 waits as the answer says and tries again.
+ * and a 429 or any 5xx waits as the answer says, or longer each time, and
+ * tries again. People the hub has no object id for are looked up in the
+ * tenant's directory by email, which needs the app's `User.Read.All`.
  */
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import type { TargetContext } from '../target.ts';
-import { changeId, type AccessEntry, type IndexChange, type IndexCollection, type IndexedItem, type IndexSchema, type IndexTarget, type MembersChange } from '../index-target.ts';
+import { changeId, type AccessEntry, type Held, type IndexChange, type IndexCollection, type IndexedItem, type IndexSchema, type IndexTarget, type MembersChange } from '../index-target.ts';
 
 const Connection = z.object({
   id: z.string().regex(/^[A-Za-z0-9]{3,32}$/).describe('The connection id: 3 to 32 letters and digits'),
@@ -32,7 +34,8 @@ const Config = z
     inFlight: z.number().int().min(1).max(25).default(25).describe('Calls in flight per connection; Graph allows 25'),
     schemaWaitSeconds: z.number().int().min(0).max(3600).default(600).describe('How long a register waits for a schema to be ready before it gives up until the next try'),
     pollSeconds: z.number().min(0).max(60).default(10),
-    tries: z.number().int().min(1).max(10).default(6).describe('Tries per call when Graph says to wait'),
+    tries: z.number().int().min(1).max(10).default(6).describe('Tries per call when Graph throttles or fails (429 or 5xx)'),
+    backoffSeconds: z.number().min(0).max(30).default(2).describe('The first wait before trying a call again when Graph names none; each later wait doubles, up to a minute'),
   })
   .strict();
 
@@ -156,10 +159,10 @@ export function graphConnectorTarget(): IndexTarget<GraphConnectorConfig> {
         });
         const text = await res.text();
         const answer: Answer = { status: res.status, body: parsed(text), location: res.headers.get('location') };
-        if ((res.status === 429 || res.status === 503) && attempt < ctx.config.tries) {
+        if ((res.status === 429 || res.status >= 500) && attempt < ctx.config.tries) {
           const told = res.headers.get('retry-after');
-          const seconds = told !== null && Number.isFinite(Number(told)) && Number(told) >= 0 ? Number(told) : Math.min(60, 2 ** attempt);
-          ctx.log.warn('graph.throttled', { connection, status: res.status, attempt, seconds });
+          const seconds = told !== null && Number.isFinite(Number(told)) && Number(told) >= 0 ? Number(told) : Math.min(60, ctx.config.backoffSeconds * 2 ** (attempt - 1));
+          ctx.log.warn('graph.retry', { connection, method, status: res.status, attempt, seconds, error: why(answer) });
           await sleep(seconds);
           continue;
         }
@@ -267,14 +270,41 @@ export function graphConnectorTarget(): IndexTarget<GraphConnectorConfig> {
       ctx.log.info('graph.members', { groups: changes.length, added: changes.reduce((n, m) => n + m.add.length, 0), removed: changes.reduce((n, m) => n + m.remove.length, 0), failed: failed.length });
       return { done: changes.filter((_, i) => !reasons[i]).map((m) => m.workspaceId), failed };
     },
-    async held(ctx, collection, ids) {
+    async held(ctx, collection, ids): Promise<Held> {
       const conn = ctx.config.connections[collection].id;
       const answers = await Promise.all(ids.map((id) => call(ctx, conn, 'GET', `/external/connections/${conn}/items/${id}`)));
-      const out = new Set<string>();
+      const held = new Set<string>();
+      const unknown = new Map<string, string>();
       answers.forEach((a, i) => {
-        if (a.status < 300) out.add(ids[i]!);
+        if (a.status < 300) held.add(ids[i]!);
+        // Still throttled or failing after every try: no answer for this one, asked again next pass.
+        else if (a.status === 429 || a.status >= 500) unknown.set(ids[i]!, why(a));
+        // Any other refusal is the app's, not the item's, and holds for every item.
         else if (a.status !== 404) throw new Error(`Graph did not say whether it holds ${ids[i]}: ${why(a)}`);
       });
+      if (unknown.size) ctx.log.warn('graph.held.unknown', { connection: conn, asked: ids.length, unknown: unknown.size, first: [...unknown].slice(0, 3).map(([id, reason]) => `${id}: ${reason}`) });
+      return { held, unknown };
+    },
+    async objectIds(ctx, emails) {
+      const out = new Map<string, string>();
+      let none = 0, many = 0, failed = 0;
+      await Promise.all(
+        emails.map(async (email) => {
+          const quoted = email.replace(/'/g, "''");
+          const filter = encodeURIComponent(`mail eq '${quoted}' or userPrincipalName eq '${quoted}'`);
+          const a = await call(ctx, 'directory', 'GET', `/users?$filter=${filter}&$select=id&$top=2`);
+          if (a.status >= 300) {
+            failed++;
+            if (failed === 1) ctx.log.warn('graph.people.failed', { status: a.status, error: why(a) });
+            return;
+          }
+          const found = ((a.body['value'] as { id?: string }[] | undefined) ?? []).filter((u) => typeof u.id === 'string');
+          if (found.length === 1) out.set(email, found[0]!.id!);
+          else if (found.length) many++;
+          else none++;
+        }),
+      );
+      ctx.log.info('graph.people', { asked: emails.length, found: out.size, none, many, failed });
       return out;
     },
   };

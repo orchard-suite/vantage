@@ -15,12 +15,16 @@ interface StandIn {
   readonly peak: Map<string, number>;
   /** The next n item writes answer 429. */
   throttle: number;
+  /** Item ids whose existence check answers 504, each for so many more calls. */
+  readonly failing: Map<string, number>;
+  /** The tenant's people, as their mail, user principal name, and object id. */
+  readonly people: { mail: string; upn: string; id: string }[];
   tokens: number;
 }
 
 /** A Graph that holds what it is sent, takes two polls to provision a schema, and answers slowly enough to count calls in flight. */
 function standIn(): StandIn {
-  const s: StandIn = { connections: new Map(), items: new Map(), groups: new Map(), calls: [], peak: new Map(), throttle: 0, tokens: 0, fetch: undefined as unknown as typeof fetch };
+  const s: StandIn = { connections: new Map(), items: new Map(), groups: new Map(), calls: [], peak: new Map(), throttle: 0, failing: new Map(), people: [], tokens: 0, fetch: undefined as unknown as typeof fetch };
   const active = new Map<string, number>();
   const json = (status: number, body?: unknown, headers: Record<string, string> = {}): Response => new Response(body === undefined ? null : JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } });
   const handle = async (method: string, path: string, body: Record<string, unknown> | undefined): Promise<Response> => {
@@ -52,6 +56,10 @@ function standIn(): StandIn {
         s.throttle--;
         return json(429, { error: { code: 'TooManyRequests' } }, { 'retry-after': '0' });
       }
+      if (method === 'GET' && (s.failing.get(m[2]!) ?? 0) > 0) {
+        s.failing.set(m[2]!, s.failing.get(m[2]!)! - 1);
+        return json(504, { error: { code: 'UnknownError', message: '' } });
+      }
       if (method === 'PUT') s.items.set(key, body!);
       if (method === 'GET') return s.items.has(key) ? json(200, s.items.get(key)) : json(404, { error: { code: 'NotFound' } });
       if (method === 'DELETE') return s.items.delete(key) ? json(204) : json(404, { error: { code: 'NotFound' } });
@@ -71,6 +79,7 @@ function standIn(): StandIn {
     }
     return json(400, { error: { code: 'BadRequest', message: `${method} ${path}` } });
   };
+
   s.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
     const u = new URL(String(url));
     const method = init?.method ?? 'GET';
@@ -88,6 +97,13 @@ function standIn(): StandIn {
     s.peak.set(conn, Math.max(s.peak.get(conn) ?? 0, active.get(conn)!));
     await new Promise((r) => setTimeout(r, 1));
     try {
+      if (u.pathname === '/v1.0/users') {
+        // The one filter the target sends: mail or user principal name equal to an email, case aside.
+        const filter = /^mail eq '(.*)' or userPrincipalName eq '(.*)'$/.exec(u.searchParams.get('$filter') ?? '');
+        expect(filter).not.toBeNull();
+        const email = filter![1]!.replace(/''/g, "'").toLowerCase();
+        return json(200, { value: s.people.filter((p) => p.mail.toLowerCase() === email || p.upn.toLowerCase() === email).map((p) => ({ id: p.id })) });
+      }
       return await handle(method, u.pathname, init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : undefined);
     } finally {
       active.set(conn, active.get(conn)! - 1);
@@ -149,7 +165,7 @@ describe('the Graph connectors target (VAN-3084)', () => {
       properties: page('x').properties,
       content: { type: 'text', value: '# How checkout pays' },
     });
-    expect(await target.held(c, 'documents', ['page_a', 'page_b'])).toEqual(new Set(['page_a']));
+    expect(await target.held(c, 'documents', ['page_a', 'page_b'])).toEqual({ held: new Set(['page_a']), unknown: new Map() });
     await target.apply(c, [{ op: 'remove', id: 'page_a', collection: 'documents' }]);
     expect(g.items.size).toBe(0);
   });
@@ -186,5 +202,23 @@ describe('the Graph connectors target (VAN-3084)', () => {
     expect(await target.syncMembers(c, [{ workspaceId: 'w_1', add: ['oid-ada', 'oid-ben'], remove: [] }])).toEqual({ done: ['w_1'], failed: [] });
     expect(await target.syncMembers(c, [{ workspaceId: 'w_1', add: [], remove: ['oid-ben'] }])).toEqual({ done: ['w_1'], failed: [] });
     for (const conn of ['vantagedocs', 'vantagework']) expect(g.groups.get(`${conn}/${membersGroupId('w_1')}`)).toEqual(new Set(['oid-ada']));
+  });
+
+  test('a 504 on an existence check is tried again, and one that never answers is unknown, not an error', async () => {
+    const g = standIn();
+    const c = ctxOf(g, { backoffSeconds: 0, tries: 3 });
+    await target.register(c, Object.values(INDEX_SCHEMAS));
+    await target.apply(c, [{ op: 'put', item: page('page_a') }, { op: 'put', item: page('page_b') }]);
+    g.failing.set('page_a', 2);
+    g.failing.set('page_b', 3);
+    expect(await target.held(c, 'documents', ['page_a', 'page_b', 'page_c'])).toEqual({ held: new Set(['page_a']), unknown: new Map([['page_b', '504 UnknownError']]) });
+    expect(g.calls.filter((x) => x === 'GET /v1.0/external/connections/vantagedocs/items/page_a')).toHaveLength(3);
+  });
+
+  test('finds a person by mail or user principal name, and leaves out one it cannot name alone', async () => {
+    const g = standIn();
+    g.people.push({ mail: 'ada@example.com', upn: 'ada@example.onmicrosoft.com', id: 'oid-ada' }, { mail: '', upn: "o'neil@example.com", id: 'oid-oneil' }, { mail: 'twin@example.com', upn: 'twin1@example.com', id: 'oid-t1' }, { mail: 'twin@example.com', upn: 'twin2@example.com', id: 'oid-t2' });
+    const found = await target.objectIds(ctxOf(g), ['Ada@Example.com', "o'neil@example.com", 'twin@example.com', 'ghost@example.com']);
+    expect(found).toEqual(new Map([['Ada@Example.com', 'oid-ada'], ["o'neil@example.com", 'oid-oneil']]));
   });
 });

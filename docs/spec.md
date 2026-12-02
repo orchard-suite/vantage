@@ -602,12 +602,20 @@ export interface IndexTarget {
   sends its schema with the semantic labels, and waits until the
   connection is ready; a schema not ready within the wait is tried again
   on the next push. Each connection has at most 25 calls in flight, and a
-  429 or 503 waits as told and tries again. A members group is an
-  external group in each connection, named `ws<workspace id>`.
+  429 or any 5xx waits as told, or longer each time, and tries again. A
+  members group is an external group in each connection, named
+  `ws<workspace id>`. It finds a person's object id by email
+  (`objectIds`), by `mail` or `userPrincipalName`, keeping only a match
+  of exactly one user.
 - **The nightly pass** (`INDEX_RECONCILE_CRON`, the `index-reconcile`
-  job) works out every id the index should hold, compares it with the
-  ledger, and asks the index which of the ledger's ids it holds
-  (`held`). Each thing missing, gone, or lost gets a feed row. Every
+  job, queued in every minute the cron names; `vantage_index` with
+  `run` and `vantage-hub index-reconcile` start it now) first asks the
+  index for the object id of each active person with none, by email,
+  and keeps a match nobody else holds. It works out every id the index
+  should hold, compares it with the ledger, and asks the index which of
+  the ledger's ids it holds (`held`); an id it gives no answer for is
+  unknown, asked again next pass, and never fails the pass. Each thing
+  missing, gone, or lost gets a feed row. Every
   members group is sent whole again, and a changed access list pushes
   its workspace again. Each collection's three counts (vantage, ledger,
   held) are kept in `index_parity`.

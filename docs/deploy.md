@@ -58,7 +58,7 @@ malformed value stops the process with the variable named.
 | `BROKER`, `BROKER_CONFIG` | The estate's broker, `azure-service-bus` or `http`, and its settings as JSON; every item, delegation, and status edition event goes onto it (see Events on the broker). Unset, nothing is kept for one |
 | `CATALOG_PUSH` | Where the hub pushes its inventory and its approvals, as JSON (see The catalog's inventory). Unset, it pushes nothing |
 | `INDEX_TARGET`, `INDEX_TARGET_CONFIG` | The enterprise search index the hub keeps equal to what people may open (VAN-3084), by its index target's id, and its settings as JSON (see The search index). Every save queues a push to it. Unset, nothing is queued |
-| `INDEX_RECONCILE_CRON` | Five-field cron for the nightly pass over the search index, on the wall clock in `TIME_ZONE`; default `30 2 * * *`. Runs only while `INDEX_TARGET` is set (see The search index) |
+| `INDEX_RECONCILE_CRON` | Five-field cron for the pass over the search index, on the wall clock in `TIME_ZONE`; default `30 2 * * *`, once a night. It runs in every minute the cron names, never two at once. Runs only while `INDEX_TARGET` is set (see The search index) |
 | `CATALOG_ASK` | Where the hub reads the approvals that wait on a person in other systems, and decides them, and the agent templates an item offers, as JSON (see Approvals from other systems). Unset, the Desk shows only the hub's own, and an item offers no template |
 | `AI_BASE_URL` | The model API the organization pays for, ending in its version (`https://gateway.example/v1`). Set, authors may revise a document from its open comments and draw a new diagram from a description on the New page; unset, both are off. Claude models are called on `/messages`, the rest on `/responses`, and `/models` lists the models offered |
 | `AI_API_KEY`, `AI_MODEL` | Required with `AI_BASE_URL`: the organization's one key, and the model a revision or a generation uses unless the author picks another |
@@ -671,12 +671,18 @@ Microsoft 365 Copilot and Microsoft Search find it with the same access:
 | `connections` | Optional; each collection's connection `id` (3 to 32 letters and digits) and `name`. Default `vantagedocs` and `vantagework` |
 | `inFlight` | Optional; calls in flight per connection, at most 25 (the default) |
 | `schemaWaitSeconds` | Optional; how long a push waits for a new schema to be ready before it tries again later. Default 600 |
+| `tries`, `backoffSeconds` | Optional; tries per call when Graph throttles or fails (a 429 or any 5xx), default 6, and the first wait when Graph names none, default 2 seconds, doubling up to a minute |
 
 The tenant side is the estate's: an app registration with the Graph
-application permissions `ExternalConnection.ReadWrite.OwnedBy` and
-`ExternalItem.ReadWrite.OwnedBy`, an admin's consent, and the connections
+application permissions `ExternalConnection.ReadWrite.OwnedBy`,
+`ExternalItem.ReadWrite.OwnedBy`, and `User.Read.All`, an admin's consent, and the connections
 turned on for Copilot in the Microsoft 365 admin center once the worker
-has made them. Sign-in must carry the object id claim (`oid`). The groups
+has made them. Sign-in should carry the object id claim (`oid`), which the
+hub keeps on the person. A person who has not signed in since is looked
+up by email in the tenant's directory on each pass, by `mail` or
+`userPrincipalName`, which is what `User.Read.All` is for; a person no
+user or more than one user matches stays out of every access list, and a
+workspace with nobody to grant is not indexed. The groups
 claim may carry group object ids or display names; the sign-in gate and
 team audiences work with either. When a team workspace's audience is one
 identity-provider group and the claim carries that group's object id, its
@@ -689,8 +695,16 @@ Each night (`INDEX_RECONCILE_CRON`) the worker compares both sides: what
 Vantage says the index should hold, the hub's record of what it pushed,
 and which of those the index says it holds. It queues a push for each
 item that is missing, gone, or lost, sends every members group whole
-again, and pushes a workspace whose access list changed. The metrics
-under Telemetry watch it.
+again, and pushes a workspace whose access list changed. An item Graph
+gives no answer for after every try is counted unknown
+(`index.reconcile.unknown` in the worker's log) and asked again next
+pass; the pass finishes the rest. The metrics under Telemetry watch it.
+
+To run the pass now, an org admin's agent calls `vantage_index` with
+`run: true` (the `live` group), which queues it for the worker and, called
+again, says how it ended. An operator runs it in place, printing its
+counts: `kubectl exec deploy/<worker> -- vantage-hub index-reconcile`
+(add an org id for one organization).
 
 ## Approvals from other systems
 
