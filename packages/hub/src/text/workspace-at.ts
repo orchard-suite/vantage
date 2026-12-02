@@ -7,7 +7,9 @@ import type { AppContext } from '../context.ts';
 import type { Principal, Role } from '../auth/principal.ts';
 import { memberWorkspaces, requireWorkspace, type AccessibleWorkspace } from '../authz.ts';
 import { HttpError } from '../http.ts';
-import { PERSONAL } from './address.ts';
+
+/** The person's own workspace, in an address. */
+export const PERSONAL = '~';
 
 /** The caller's own personal workspace, at the role asked. */
 export async function personalWorkspace(ctx: AppContext, p: Principal, role: Role): Promise<AccessibleWorkspace> {

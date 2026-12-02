@@ -103,8 +103,6 @@ export type Address =
 /** The caller's own work across every workspace, in an address. */
 export const MINE = '@me';
 
-/** The person's own workspace, in an address. */
-export const PERSONAL = '~';
 
 /** A workspace's one part: its goals, for this year or a year it names. */
 export const GOALS_PART = /^goals(?::(\d{4}))?$/;

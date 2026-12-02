@@ -14,7 +14,7 @@ import type { Principal } from '../auth/principal.ts';
 import { HttpError } from '../http.ts';
 import { dayOf } from '../day.ts';
 import { memberWorkspaces } from '../authz.ts';
-import { PERSONAL } from '../text/address.ts';
+import { PERSONAL } from '../text/workspace-at.ts';
 import { dayText, isDay, journalDays, writeDay } from '../journal/store.ts';
 import { dayLink, journalWorkspace, keepsJournal } from '../journal/text.ts';
 import { composed, pageText, staleText, writeArgs, writtenText, type Edit } from '../journal/contract.ts';
