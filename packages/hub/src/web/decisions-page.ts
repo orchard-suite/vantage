@@ -38,7 +38,7 @@ export function keysOf(...markdown: readonly string[]): string[] {
   const out = new Set<string>();
   for (const md of markdown) {
     const page = renderDoc('x', md);
-    for (const k of [...page.decisions, ...page.items, ...page.keys]) out.add(k);
+    for (const k of [...page.decisions, ...page.items, ...page.keys, ...page.terms]) out.add(k);
   }
   return [...out];
 }

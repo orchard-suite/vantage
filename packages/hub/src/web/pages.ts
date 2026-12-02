@@ -230,7 +230,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const [d] = await present(ctx, p, [row]);
     // A person it waits on rules; an admin who is not may rule for them, on the record (VAN-3073).
     const ruling = (await mayRule(ctx.dbRead, p, row)) || (p.admin && !isAgent(p) && waits(row) ? ('admin' as const) : false);
-    const links = await linksFor(ctx, p, keysOf(...recordMarkdown(d!)), row.registry_id);
+    const links = await linksFor(ctx, p, keysOf(...recordMarkdown(d!)), row.registry_id, row.workspace_id);
     const comments = await listComments(ctx.dbRead, onRecord(row.id));
     const around = {
       revisions: await revisionsOf(ctx.dbRead, row.id),

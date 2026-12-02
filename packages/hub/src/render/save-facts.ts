@@ -4,7 +4,7 @@
  * the save parses it once, and never on the event loop that answers
  * requests.
  */
-import type { Document, Model } from '@vantage/model';
+import { parseGlossary, type Document, type GlossaryScope, type GlossaryTerm, type Model } from '@vantage/model';
 import { docPages, docText, documentFiles, MapAssetSource, parseDeck, splitAway, type AssetSource } from '@vantage/render';
 import { documentCites, type Cite } from '../decisions/citations.ts';
 import { loadedSources, loadStored, searchText, type ImportMap } from '../documents/model.ts';
@@ -33,6 +33,29 @@ export interface SaveFacts {
   readonly parts: number | undefined;
   /** Its views, boxes, pages, and the pages' sections, each a thing with an id of its own (VAN-3045). */
   readonly things: readonly Part[];
+  /** Its glossary pages and their terms (VAN-3099). */
+  readonly glossaries: readonly GlossaryFacts[];
+}
+
+/** One glossary page of a document: its doc view, its file, where its terms belong, and the terms. */
+export interface GlossaryFacts {
+  readonly view: string;
+  /** The page's file; absent for a page written in the YAML. */
+  readonly file?: string;
+  readonly mode: GlossaryScope;
+  readonly terms: readonly GlossaryTerm[];
+}
+
+/** Each doc view that says it is a glossary, with its page read as terms. */
+function glossariesOf(model: Model, assets: AssetSource): GlossaryFacts[] {
+  const out: GlossaryFacts[] = [];
+  for (const v of model.views) {
+    if (v.kind !== 'doc' || v.glossary === undefined) continue;
+    const text = docText(v, assets);
+    if (text === undefined) continue;
+    out.push({ view: v.id, ...(v.file !== undefined ? { file: v.file } : {}), mode: v.glossary === true ? 'owner' : v.glossary, terms: parseGlossary(text) });
+  }
+  return out;
 }
 
 /** One reference into another document, as the link index keeps it. */
@@ -108,5 +131,6 @@ export function saveFacts(yaml: string, imports: ImportMap, files: Readonly<Reco
     form,
     parts: documentParts(model, form, assets),
     things: model ? partsOf(model, assets) : [],
+    glossaries: model ? glossariesOf(model, assets) : [],
   };
 }

@@ -21,6 +21,8 @@ export interface BundleBox {
   readonly url?: string;
   /** Decision records the YAML cites for this box (SHOP-2001 or adr:<ULID>); a hub resolves them. */
   readonly decisions?: readonly string[];
+  /** Glossary terms the box is about, as written (VAN-3099); a hub links each to its nearest definition. */
+  readonly terms?: readonly string[];
   readonly tags?: readonly string[];
   readonly facts?: readonly BundleFact[];
   readonly bullets?: readonly string[];

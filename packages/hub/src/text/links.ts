@@ -6,7 +6,7 @@
  * keys in its words through `linksFor`. Records are read through the one
  * resolver (VAN-3045), so a number a record held before it moved still links.
  */
-import { keyPrefix, parseDecisionRef, splitKeys, type KeyLink, type KeyLinks } from '@vantage/model';
+import { keyPrefix, parseDecisionRef, splitKeys, TERM_KEY, type KeyLink, type KeyLinks } from '@vantage/model';
 import { parse as parseYaml } from 'yaml';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -15,6 +15,7 @@ import { accessibleWorkspaces } from '../authz.ts';
 import { reachOf, visibleWhere } from '../tracking/access.ts';
 import { refOf } from '../decisions/repo.ts';
 import { resolveRecords } from '../identity/records.ts';
+import { termsNamed, termTitle, visibleTerms, type TermWorkspace } from '../glossary/reach.ts';
 
 const at = (ctx: Pick<AppContext, 'config'>, ...parts: string[]): string => `${ctx.config.PUBLIC_URL}/w/${parts.map(encodeURIComponent).join('/')}`;
 
@@ -46,7 +47,7 @@ export async function workspaceSlug(ctx: AppContext, id: string): Promise<string
 
 /** A thing a key names, for its reader. */
 export interface ThingLink extends KeyLink {
-  readonly kind: 'item' | 'record';
+  readonly kind: 'item' | 'record' | 'term';
   readonly title: string;
 }
 
@@ -64,13 +65,25 @@ export const NO_LINKS: Links = new Map();
  * Each key that names a thing the reader may open, to its page on the hub.
  * Only the org's kinds and registries are matched, so text that only looks
  * like a key never links; an item's key wins over a record's. `home` is the
- * registry a record's local citation (ADR-2001) means.
+ * registry a record's local citation (ADR-2001) means. A term's key
+ * (`term:cost-plus`, VAN-3099) links the nearest term that answers to it
+ * from the workspace `at` names (its id), with its definition as the
+ * title; with no workspace, the widest scope's.
  */
-export async function linksFor(ctx: AppContext, reader: LinkReader, keys: Iterable<string>, home?: string): Promise<Links> {
+export async function linksFor(ctx: AppContext, reader: LinkReader, keys: Iterable<string>, home?: string, at?: string): Promise<Links> {
   const wanted = [...new Set(keys)];
   const out = new Map<string, ThingLink>();
   if (!wanted.length) return out;
   const orgId = reader.orgId;
+  const terms = wanted.filter((k) => k.startsWith(TERM_KEY));
+  if (terms.length) {
+    const from = at ? (await ctx.dbRead.query<TermWorkspace>('select id, slug, scope, program from workspaces where org_id = $1 and id = $2', [orgId, at]))[0] : undefined;
+    const seen = await visibleTerms(ctx, reader, from);
+    for (const k of terms) {
+      const t = termsNamed(seen, k.slice(TERM_KEY.length))[0];
+      if (t) out.set(k, { kind: 'term', url: t.url, title: termTitle(t) });
+    }
+  }
   const [kinds, registries] = await Promise.all([
     ctx.dbRead.query<{ prefix: string }>('select prefix from item_kinds where org_id = $1', [orgId]),
     ctx.dbRead.query<{ prefix: string }>('select prefix from decision_registries where org_id = $1', [orgId]),

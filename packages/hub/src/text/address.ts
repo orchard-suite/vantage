@@ -8,8 +8,9 @@
  * own work, a scope's status editions, a program, agent runs, a set of items named by
  * a query (`?owner: me state: open`), the saved queries and one of them,
  * a workspace's journal and one of its days, the organization's time settings and a
- * person's timesheet (VAN-3095), the guide, or the schema; or any thing by its
- * permanent id, `x/<id>` (VAN-3045).
+ * person's timesheet (VAN-3095), the glossary as it reaches a workspace
+ * (VAN-3099), the guide, or the schema; or any thing by its permanent id,
+ * `x/<id>` (VAN-3045).
  * A part after `#` names a piece of it. Prefixes are upper case and
  * workspace slugs lower case, so an address needs no type beside it; a
  * prefix is a registry's or a kind's, never both, and placeAddress asks the
@@ -74,6 +75,8 @@ export type Address =
   | { readonly kind: 'timesheet'; readonly period?: string; readonly person?: string; readonly part?: string }
   /** Utilization (VAN-3097): `utilization/<zoom>` hours from the time system over capacity, a month or a week (`#month:YYYY-MM`, `#week:YYYY-MM-DD`, `#people`). */
   | { readonly kind: 'utilization'; readonly id: string; readonly part?: string }
+  /** The glossary (VAN-3099): every term the reader sees at `glossary`, the terms that reach a workspace nearest first at `glossary/<workspace>`; `#<word>` reads one word. */
+  | { readonly kind: 'glossary'; readonly workspace?: string; readonly part?: string }
   /** The caller's own work across every workspace: what they own, what their agents work now, what waits on them, what they watch, and what is due. */
   | { readonly kind: 'mine' }
   /** A set of items named by the item query (VAN-3042): `?owner: me state: open`. Its `#` is part of the query. */
@@ -100,8 +103,6 @@ export type Address =
 /** The caller's own work across every workspace, in an address. */
 export const MINE = '@me';
 
-/** The person's own workspace, in an address. */
-export const PERSONAL = '~';
 
 /** A workspace's one part: its goals, for this year or a year it names. */
 export const GOALS_PART = /^goals(?::(\d{4}))?$/;
@@ -138,6 +139,8 @@ export function parseAddress(text: string | undefined): Address {
     if (more.length) throw badRequest(`${raw} is not an address; a timesheet is timesheet/<period> or timesheet/<period>/<person>`);
     return { kind: 'timesheet', ...(period ? { period } : {}), ...(person ? { person } : {}), ...withPart };
   }
+  if (head === 'glossary') return { kind: 'glossary', ...withPart };
+  if (head.startsWith('glossary/') && head.length > 'glossary/'.length) return { kind: 'glossary', workspace: head.slice('glossary/'.length), ...withPart };
   if (head === 'queries') return { kind: 'queries' };
   if (head.startsWith('queries/') && head.length > 'queries/'.length) return { kind: 'query', slug: head.slice('queries/'.length) };
   if (head.startsWith('status/') && head.length > 'status/'.length) return { kind: 'status', at: head.slice('status/'.length), ...withPart };
@@ -238,6 +241,8 @@ export function thingAddress(a: Address): string {
       return 'time';
     case 'timesheet':
       return ['timesheet', a.period, a.person].filter(Boolean).join('/');
+    case 'glossary':
+      return a.workspace ? `glossary/${a.workspace}` : 'glossary';
     case 'mine':
       return MINE;
     case 'ask':

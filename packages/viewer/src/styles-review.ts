@@ -63,4 +63,7 @@ a.v-work-ref[data-class=done] .v-item-state{background:var(--ok-bg);color:var(--
 a.v-decision[href]{color:var(--accent-ink);text-decoration:underline;text-decoration-color:var(--accent-soft)}
 a.v-key[href]{color:var(--accent-ink);text-decoration:underline;text-decoration-color:var(--accent-soft)}
 svg a.v-key{text-decoration:underline;cursor:pointer}
+a.v-term[href]{color:inherit;text-decoration:underline dotted;text-decoration-color:var(--accent-ink);cursor:help}
+.v-terms{display:flex;flex-wrap:wrap;gap:6px}
+.v-terms a.v-term{font-size:var(--fs-s)}
 `;

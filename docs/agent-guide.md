@@ -75,6 +75,9 @@ have to look up, and that is what makes a view worth keeping open.
         size: icon             # a big icon with a caption and no box: the inventory look
 ```
 
+- `terms` names the glossary terms the box is about (`terms: [cost-plus]`);
+  a hub lists them in its panel, each linked to its nearest definition
+  (see Glossary).
 - `facts` are `Label: value` lines inside the box. Use them for ids, cost
   centers, address ranges, SKUs, owners, dates.
 - `value` is one big figure. A box with a value is a card: price, count,
@@ -489,6 +492,7 @@ In the Markdown:
 | `[above](#arrive)` | link a heading of this page |
 | `## The shopper arrives {#arrive}` | give a heading its anchor; without one it takes a slug of its words |
 | `[[decision:SHOP-2001]]` or `[why](decision:SHOP-2001)` | cite a decision record; on a hub it links to the record |
+| `[[term:Cost Plus]]`, `[[term:cost-plus\|our price]]`, or `[our price](term:cost-plus)` | name a glossary term; on a hub it links the nearest definition, shown on hover (see Glossary) |
 | `SW-12` or `SHOP-2001`, written bare | on a hub, a key that names an item or a record the reader may open links to it; any other key, and anything in code or already a link, stays as written |
 | `[[map>orders-api]]`, `[words](view:map>requests)`, `![caption](view:map>requests)` | name a box, link a view or heading, or embed a view of another document of the same workspace: its slug, then `>`, then what you would write in that document |
 
@@ -606,6 +610,92 @@ already attached stays while a page still names it, and goes with the save
 that stops naming it. A page someone else changed since you read it is
 merged line by line; when both changed the same lines the conflict comes
 back and nothing is saved.
+
+### Glossary
+
+A glossary holds the estate's own words: what each means, who may change
+it, and where its meaning comes from (VAN-3099). It is a doc view that
+says it is one, so it is a page like any other: one term per `##`
+heading.
+
+```yaml
+  - id: words
+    kind: doc
+    title: Estimating Words
+    glossary: true          # or owner, program, workspace
+    file: pages/words.md
+```
+
+```markdown
+## Cost Plus {#cost-plus}
+
+A price built from the job's cost and a fixed markup.
+
+- **Other names:** CP, cost-plus pricing
+- **Steward:** Ada Example (ada@example.com)
+- **Source:** SHOP-2001
+
+## Burden Rate {#burden-rate}
+
+- **Status:** not yet defined
+
+Known so far: it covers benefits and payroll tax.
+```
+
+- **A term** is a `##` heading. Its `{#anchor}`, else a slug of its
+  words, is its id; give every term an anchor. The prose under it is the
+  definition.
+- **Fields** are lines that start with a label, plain, bold, or in a
+  list: `Other names` (also `Aliases`, `Also called`, `Abbreviations`;
+  a comma list), `Steward` (the person who may change it, with their
+  address), `Source` (a record, a page, a link, or a person, as
+  written), and `Status`. `Status: not yet defined` marks a meaning that
+  is not settled; the prose is then what is known.
+- **Its scope.** `glossary: true` or `owner` puts the terms at the
+  workspace's owner scope (the whole estate for a workspace with none),
+  `program` at the program the workspace serves, `workspace` at the
+  workspace alone. The organization's words go in a glossary of a
+  workspace the organization owns; a department's in one it owns.
+- **Reading up the tree.** From a workspace, a reader sees its own terms,
+  its owner scope's and each scope above, its program's own, and the
+  estate's, each only where they may open the workspace that holds it.
+  The same word may mean different things at different scopes: the
+  nearest comes first, and the others are listed.
+- **The steward changes it.** A term that names a steward changes only by
+  that steward or an org admin; a save that changes or removes it for
+  anyone else saves nothing and names the term and its steward. A term
+  with no steward is any author's.
+- **Linking.** A page or a record names a term as `[[term:Cost Plus]]`,
+  `[[term:cost-plus|our price]]`, or `[our price](term:cost-plus)`, by its
+  name, another name, or its id; case and punctuation do not matter. A
+  box names its terms in `terms: [cost-plus]`, and its panel lists them.
+  On a hub each opens the nearest definition from the workspace the text
+  sits in, with the definition on hover. A link names a term by its
+  words, so a term you rename keeps its old name under `Other names`
+  while links still use it.
+- **An existing page** shaped this way (one term per heading, with its
+  definition, other names, steward, and source) becomes a glossary with
+  one line: `glossary: true` on its doc view.
+- The check warns on a page where two terms answer to one word
+  (`glossary-duplicate`) and on a term with no definition that is not
+  marked not yet defined (`glossary-empty`). A glossary's sections are
+  never asked to name a box.
+
+In a hub, before you write words the estate defines, look them up:
+
+| Call | Answers |
+|---|---|
+| `vantage_outline glossary/<workspace>` | every term that reaches the workspace, nearest scope first: its other names, scope, steward, and the page section that holds it |
+| `vantage_read glossary/<workspace>#<word>` | one word: the nearest definition, then every other scope's |
+| `vantage_find` with `in: glossary/<workspace>` | lines of the terms that reach it |
+| `vantage_outline glossary` | every term you may see, widest scope first |
+
+The `glossary` address is read only. A term is created, changed, and
+removed on its page: `vantage_patch` its section
+(`shop/words/pages/words.md#cost-plus`, as the outline names it), or
+`vantage_write` the page with its doc view. Each term is also offered to
+the estate's catalog as `vantage_term`, definition and all; Vantage
+never reads a glossary from a catalog.
 
 ### Deck: slides
 

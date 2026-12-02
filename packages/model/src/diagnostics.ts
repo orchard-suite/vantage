@@ -98,6 +98,8 @@ export const DIAGNOSTIC_TOPICS: Readonly<Record<string, string>> = {
   'doc-elsewhere': 'where-a-page-or-deck-lives',
   'deck-elsewhere': 'where-a-page-or-deck-lives',
   'doc-box-unmentioned': 'doc-a-page-of-prose',
+  'glossary-duplicate': 'glossary',
+  'glossary-empty': 'glossary',
   'docs-page-missing': 'docs-that-stay-true',
   'artifact-path': 'docs-that-stay-true',
   'artifact-missing': 'docs-that-stay-true',

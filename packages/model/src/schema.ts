@@ -55,6 +55,7 @@ const nodeBase = z
     tags: z.array(z.string()).optional(),
     url: z.string().optional().describe('Link opened from the viewer'),
     decisions: z.array(z.string()).optional().describe('Decision records that govern this box, cited as PREFIX-NNNN (SHOP-2001) or adr:<ULID>; a hub shows them on the box'),
+    terms: z.array(z.string().min(1)).optional().describe("Glossary terms this box is about, by a term's name, other name, or id (cost-plus); a hub lists them in the box's panel with each definition (VAN-3099)"),
     style: StyleSchema.optional(),
     count: z.number().int().positive().optional().describe('How many of these exist; shown as a badge'),
     facts: z.array(FactSchema).optional().describe('Label: value lines shown in the box, for example "Cost center: 3301"'),
@@ -302,12 +303,17 @@ export const TimelineViewSchema = viewBase
   })
   .strict();
 
+/** Where a glossary's terms belong (VAN-3099): the workspace's owner scope, the program it serves, or the workspace alone. */
+export const GlossaryScopeSchema = z.union([z.literal(true), z.enum(['owner', 'program', 'workspace'])]);
+export type GlossaryScope = 'owner' | 'program' | 'workspace';
+
 export const DocViewSchema = viewBase
   .extend({
     kind: z.literal('doc'),
     file: z.string().optional().describe('The page as a Markdown file, a path relative to the document'),
     text: z.string().optional().describe('The page as Markdown written here, for a short page; use file for a long one'),
     beside: z.string().optional().describe('A view kept beside the prose while it is read; the boxes a passage names light up as it scrolls by'),
+    glossary: GlossaryScopeSchema.optional().describe("The page is a glossary: each ## heading one term (VAN-3099). true or owner puts its terms at the workspace's owner scope, program at the program it serves, workspace at the workspace alone"),
   })
   .strict();
 

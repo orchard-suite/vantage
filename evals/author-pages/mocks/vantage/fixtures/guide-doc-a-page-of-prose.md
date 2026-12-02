@@ -31,5 +31,6 @@ In the Markdown:
 | `[above](#arrive)` | link a heading of this page |
 | `## The shopper arrives {#arrive}` | give a heading its anchor; without one it takes a slug of its words |
 | `[[decision:SHOP-2001]]` or `[why](decision:SHOP-2001)` | cite a decision record; on a hub it links to the record |
+| `[[term:Cost Plus]]`, `[[term:cost-plus\|our price]]`, or `[our price](term:cost-plus)` | name a glossary term; on a hub it links the nearest definition, shown on hover (see Glossary) |
 | `SW-12` or `SHOP-2001`, written bare | on a hub, a key that names an item or a record the reader may open links to it; any other key, and anything in code or already a link, stays as written |
 | `[[map>orders-api]]`, `[words](view:map>requests)`, `![caption](view:map>requests)` | name a box, link a view or heading, or embed a view of another document of the same workspace: its slug, then `>`, then what you would write in that document |
