@@ -701,11 +701,16 @@ export interface IndexTarget {
   never reaches past viewer where only the role lets them in.
 - The hub's pages share one shell (VAN-5010, VAN-5017): a narrow rail with
   Desk, Floor, Spaces, Library, and Search, and Settings and the person's
-  face at its foot; beside it the Spaces panel: Starred, then every space
-  the person may open under its program and team as the scope tree holds
-  them (a program whose one space shares its name shows as that space, a
-  mirror under its sister, a scope with none of the person's spaces left
-  out). The open space shows its Room, its Work by kind, its Records, its
+  face at its foot; beside it the Spaces panel, a flat list: the
+  person's own space, Starred, then one heading per scope that owns a
+  space they see, the organization first and the rest A to Z, never
+  nested. A heading is the scope's team space, the space it owns that
+  bears its name, and opens its Room. A space serving a program sits
+  under the nearest scope above the program; a space no scope owns sits
+  under the organization; a mirror follows its sister. Each person hides
+  any space from the panel (`spaces.hidden`); a mirror they hold no item
+  in starts hidden; hidden spaces wait under Show hidden at the foot,
+  and search, the palette, and links still find them. The open space shows its Room, its Work by kind, its Records, its
   Standard, its Docs, and its other parts under More, each with its count
   (items, records, the standard's edition, documents) from one count the
   pages share. The panel folds from the rail or

@@ -33,7 +33,7 @@ describe('favorite workspaces', () => {
     expect(listed(saved.body)).toEqual(['web', 'shop']);
     const html = await (await t.app.request('/', { headers: pat })).text();
     expect(sidebarFavorites(html)).toEqual(['web', 'shop']);
-    const spaces = /<nav class="spx-list" aria-label="Spaces">([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? '';
+    const spaces = /<nav class="spx-list spx-groups" aria-label="Spaces">([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? '';
     expect(spaces).toContain('href="/w/web"');
     expect(spaces).toContain('data-fav-act="remove" data-fav-slug="web"');
     expect(spaces).toContain('data-fav-act="add" data-fav-slug="acme"');

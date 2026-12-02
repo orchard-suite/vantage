@@ -99,6 +99,9 @@ async function seed(t: TestApp): Promise<void> {
   const comet = (await call(t, ada.headers, 'POST', '/workspaces', { name: 'Comet' })) as { slug: string; id: string };
   const platform = (await call(t, ada.headers, 'POST', '/workspaces', { name: 'Platform' })) as { slug: string };
   const payments = (await call(t, sam.headers, 'POST', '/workspaces', { name: 'Payments' })) as { slug: string };
+  // The organization's own space and a department's team space: each heads its scope in the Spaces panel.
+  const acme = (await call(t, ada.headers, 'POST', '/workspaces', { name: 'Acme' })) as { slug: string };
+  const technology = (await call(t, ada.headers, 'POST', '/workspaces', { name: 'Technology' })) as { slug: string };
   await call(t, ada.headers, 'PUT', '/scopes', {
     source: 'hub',
     scopes: [
@@ -109,7 +112,7 @@ async function seed(t: TestApp): Promise<void> {
       { id: 'beacon', name: 'Beacon', kind: 'program', parent: 'platform', steward: ada.email },
       { id: 'comet', name: 'Comet', kind: 'program', parent: 'platform', steward: ada.email },
     ],
-    workspaces: { [beacon.slug]: 'platform', [comet.slug]: 'platform', [platform.slug]: 'platform', [payments.slug]: 'payments' },
+    workspaces: { [acme.slug]: 'acme', [technology.slug]: 'technology', [beacon.slug]: 'platform', [comet.slug]: 'platform', [platform.slug]: 'platform', [payments.slug]: 'payments' },
   });
   for (const [ws, program] of [[beacon, 'beacon'], [comet, 'comet']] as const) await setWorkspaceProgram(t.ctx.db, DEFAULT_ORG, ws.id, program);
   for (const ws of [beacon.slug, comet.slug, platform.slug]) for (const who of [sam, bob, cy, dee]) await call(t, ada.headers, 'POST', `/workspaces/${ws}/grants`, { role: 'author', subjectKind: 'user', subjectId: who.id });

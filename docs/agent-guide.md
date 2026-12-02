@@ -4118,7 +4118,7 @@ to that link.
   An address that has not signed in yet is invited. `replace: true` sets
   the whole roster. Members change on a locked workspace like any other.
 - **Sister.** A mirror sits under one native workspace, where the team
-  works from now on: `"action": "sister"`. The Spaces panel nests it there, and
+  works from now on: `"action": "sister"`. The Spaces panel lists it after its sister, and
   the sister lists its mirrors.
 - **Cutover.** `"action": "cutover"` stops the connector. Every item
   keeps its Jira key and link, and the workspace takes writes at once.

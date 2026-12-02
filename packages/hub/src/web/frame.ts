@@ -16,7 +16,7 @@ import type { FavoriteState } from '../favorites/model.ts';
 import { EMPTY_NAV, type ShellNav } from './shell-data.ts';
 import { rail, railOf, tabBar } from './shell-rail.ts';
 import { spacesPanel } from './shell-panel.ts';
-import { FAVORITES_SCRIPT, FRAME_SCRIPT, SEND_JSON } from './shell-script.ts';
+import { FAVORITES_SCRIPT, FRAME_SCRIPT, HIDE_SCRIPT, SEND_JSON } from './shell-script.ts';
 import { PALETTE_SCRIPT, paletteDialog } from './palette.ts';
 import { CREATE_SCRIPT, createDialog, createSpaces } from './create.ts';
 import { GRAMMAR_SCRIPT } from './grammar-script.ts';
@@ -189,5 +189,5 @@ export function appPage(o: FrameOptions, script = ''): string {
   const create = createDialog(createSpaces(o.workspaces, nav.spaces, open));
   const theme = o.user.theme === 'light' || o.user.theme === 'dark' ? o.user.theme : undefined;
   const html = `<div class="shell${panelOpen ? ' panel-open' : ''}"${shellPrefAttrs(nav.prefs, timeZone())}>${rail(o, here, panelOpen)}${spacesPanel(o, here ? undefined : open, node)}<div class="main">${o.csrf ? `<meta name="csrf" content="${escapeHtml(o.csrf)}">` : ''}${o.user.viewing ? viewingBanner(o.user.viewing) : ''}${topBar(o, list, create !== '')}<main class="wrap" id="main">${body}</main></div></div>${tabBar(here, open !== undefined && !here, nav.badges)}${paletteDialog(o.query ?? '')}${create}`;
-  return page(o.title, html, o.nonce, SEND_JSON + FRAME_SCRIPT + GRAMMAR_SCRIPT + FLOOR_CARD_SCRIPT + PREFS_SCRIPT + PALETTE_SCRIPT + (create ? CREATE_SCRIPT : '') + (o.user.favorites ? FAVORITES_SCRIPT : '') + script, theme);
+  return page(o.title, html, o.nonce, SEND_JSON + FRAME_SCRIPT + HIDE_SCRIPT + GRAMMAR_SCRIPT + FLOOR_CARD_SCRIPT + PREFS_SCRIPT + PALETTE_SCRIPT + (create ? CREATE_SCRIPT : '') + (o.user.favorites ? FAVORITES_SCRIPT : '') + script, theme);
 }
