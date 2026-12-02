@@ -92,6 +92,8 @@ export function beatNews(a: { back?: readonly string[]; taken?: readonly { item:
 export const RUN_HEADER = 'x-vantage-run';
 /** The header a background run sends on every call (VAN-2018): delegation:<number> or routine:<id>. A person's own session sends none. */
 export const RUN_KIND_HEADER = 'x-vantage-run-kind';
+/** The header that carries a hub token where Authorization cannot: a Claude Code plugin's static header, since a static Authorization, set at all, turns off the client's own sign-in. The hub tries it before Authorization. */
+export const TOKEN_HEADER = 'x-vantage-token';
 const answer = (t: string, isError = false): CallToolResult => ({ content: [{ type: 'text', text: t }], ...(isError ? { isError } : {}) });
 
 type Reply = { content: ({ type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string })[]; isError?: boolean };

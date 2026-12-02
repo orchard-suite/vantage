@@ -111,14 +111,28 @@ vantage` then `/plugin update vantage@vantage`.
 Every release also publishes the plugin on its own, as a zip pushed to the
 public package `ghcr.io/orchard-suite/vantage:plugin-<version>` (an OCI artifact,
 signed like the image). That zip carries the remote MCP wiring: it connects
-to a hosted hub's `/mcp` at `VANTAGE_HUB_URL`, sending your hub token, the
-plugin's `hub_token` setting. Make a token on the hub: open your face at the foot of the rail, then Account and tokens. Claude Code
-asks for it when you turn the plugin on from `/plugin`; to set or change it
-later, run `/plugin configure vantage@<marketplace>` in Claude Code. It is kept
-in the system's secure store, never in a settings file. From a script, pipe
-`{"hub_token": "..."}` to `claude plugin configure vantage@<marketplace>
---values-stdin`. `VANTAGE_HUB_TOKEN` wins over the setting, and with neither
-the plugin sends the token `vantage login` saved in `~/.config/vantage/hub.json`.
+to a hosted hub's `/mcp` at `VANTAGE_HUB_URL`.
+
+Signing in is the default. With no token set, Claude Code shows the server as
+needing authentication: open `/mcp`, pick `vantage`, and choose Authenticate.
+A browser opens on the hub, you sign in and allow Claude Code, and the server
+connects. Nothing to copy or paste.
+
+A token is optional, for a machine with no browser or a script. Make one on
+the hub: open your face at the foot of the rail, then Account and tokens.
+Then set it in any of these ways; the first one set wins:
+
+1. `VANTAGE_HUB_TOKEN` in the environment Claude Code starts with.
+2. The plugin's `hub_token` setting: run `/plugin configure
+   vantage@<marketplace>` in Claude Code, or pipe `{"hub_token": "..."}` to
+   `claude plugin configure vantage@<marketplace> --values-stdin`. It is kept
+   in the system's secure store, never in a settings file.
+3. The token `vantage login` saved in `~/.config/vantage/hub.json`, when that
+   file names the same hub.
+
+A token from the first two that the hub refuses falls back to signing in. A
+saved login the hub refuses stops with an error: run `vantage login` again.
+
 The hub's `/mcp` serves the authoring tools and the hub's own, so the remote
 plugin needs no bun and no checkout. An estate that must not point its
 marketplace at this repository pulls the zip with `oras pull`, hosts it where

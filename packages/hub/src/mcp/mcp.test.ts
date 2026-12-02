@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { BUDGET, CORE, GROUPS, INSTRUCTIONS_LEAD, TOOL_DOOR } from '@vantage/mcp';
+import { BUDGET, CORE, GROUPS, INSTRUCTIONS_LEAD, TOKEN_HEADER, TOOL_DOOR } from '@vantage/mcp';
 import { testApp, SAMPLE_YAML } from '../testing.ts';
 import { agent } from './testing.ts';
 import { JOURNAL_TOOLS } from './journal-tools.ts';
@@ -32,6 +32,23 @@ describe('the agent door over http', () => {
     // Every tool is in the core or in exactly one group, so none is listed under "other".
     const grouped = Object.values(GROUPS).flatMap((g) => g.tools);
     expect(all.filter((n) => !CORE.includes(n) && grouped.filter((g) => g === n).length !== 1)).toEqual([]);
+    await t.ctx.db.close();
+  });
+
+  test('a token in the token header signs in, no token asks the client to sign in, and it wins over Authorization', async () => {
+    const t = await testApp();
+    const me = await t.bearer('agent');
+    const bare = await t.app.request('/mcp', { method: 'POST', body: '{}' });
+    expect(bare.status).toBe(401);
+    expect(bare.headers.get('www-authenticate')).toContain('resource_metadata="http://hub.test/.well-known/oauth-protected-resource/mcp"');
+    expect((await t.app.request('/mcp', { method: 'POST', body: '{}', headers: { [TOKEN_HEADER]: '' } })).status).toBe(401);
+    const a = await agent(t, { [TOKEN_HEADER]: me.token });
+    expect((await a.client.listTools()).tools.map((x) => x.name)).toEqual([...CORE, TOOL_DOOR]);
+    // The token the person set wins; one that fails still lets the client's own sign-in through.
+    const both = await agent(t, { authorization: 'Bearer vt_revoked', [TOKEN_HEADER]: me.token });
+    expect((await both.client.listTools()).tools.length).toBeGreaterThan(0);
+    const stale = await agent(t, { ...me.headers, [TOKEN_HEADER]: 'vt_revoked' });
+    expect((await stale.client.listTools()).tools.length).toBeGreaterThan(0);
     await t.ctx.db.close();
   });
 

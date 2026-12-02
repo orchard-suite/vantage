@@ -17,7 +17,7 @@ import { decodeJwt } from 'jose';
 import { isJwt, type IssuerTokens } from './issuer-token.ts';
 import type { ConnectorTokens } from './connector-token.ts';
 import type { Principal } from './principal.ts';
-import { RUN_HEADER, RUN_KIND_HEADER } from '@vantage/mcp';
+import { RUN_HEADER, RUN_KIND_HEADER, TOKEN_HEADER } from '@vantage/mcp';
 import { agentById, agentLabel } from './agents.ts';
 
 export const DEFAULT_ORG = 'default';
@@ -36,51 +36,13 @@ export interface Authenticated {
 }
 
 export async function authenticate(db: Db, config: Config, log: Logger, req: Request, surface: Surface, issuer?: IssuerTokens, connectors?: ConnectorTokens): Promise<Authenticated> {
-  const auth = req.headers.get('authorization');
-  if (auth?.toLowerCase().startsWith('bearer ')) {
-    const bearer = auth.slice(7).trim();
-    if (isJwt(bearer)) {
-      if (connectors && appToken(bearer)) return connectorBearer(log, connectors, bearer);
-      if (issuer) return withRunKind(await issuerBearer(db, config, log, issuer, bearer, surface), req);
-      log.debug('auth.bearer.rejected', { reason: 'a JWT, and no issuer is configured for it' });
-      return {};
+  const bearers = bearersOf(req);
+  if (bearers.length) {
+    for (const bearer of bearers) {
+      const signedIn = await bearerSignIn(db, config, log, req, surface, bearer, issuer, connectors);
+      if (signedIn.principal) return signedIn;
     }
-    const token = await resolveToken(db, bearer);
-    if (!token) {
-      log.debug('auth.bearer.rejected', { reason: 'unknown, revoked, or expired' });
-      return {};
-    }
-    const user = token.user_id ? await userById(db, token.user_id) : undefined;
-    if (!user || user.disabled_at) {
-      log.debug('auth.bearer.rejected', { reason: 'user missing or disabled', tokenId: token.id });
-      return {};
-    }
-    const agent = token.agent_id ? await agentById(db, token.agent_id) : undefined;
-    if (agent?.revoked_at) {
-      log.debug('auth.bearer.rejected', { reason: 'agent disconnected', tokenId: token.id, agentId: agent.id });
-      return {};
-    }
-    const run = runHeader(req);
-    const background = runKind(req);
-    log.debug('auth.bearer', { tokenId: token.id, kind: token.kind, agentId: agent?.id ?? null });
-    return {
-      principal: {
-        userId: user.id,
-        orgId: token.org_id,
-        subject: user.subject,
-        admin: token.kind === 'personal' && user.is_admin,
-        teamIds: await memberTeams(db, user.id),
-        surface: surface === 'browser' ? 'api' : surface,
-        via: 'token',
-        token: { id: token.id, kind: token.kind, scope: token.scope },
-        ...(agent ? { agent: { id: agent.id, label: agentLabel(agent) } } : {}),
-        ...(run ? { run } : {}),
-        ...(background ? { background } : {}),
-        ...pick(user),
-        // A token at the estate's reach reads as an org reader while its maker still reads the estate (VAN-3081); its viewer role keeps it from writing.
-        ...(token.kind === 'automation' && token.scope.reach === 'estate' && (user.is_admin || user.is_reader) ? { reader: true as const } : {}),
-      },
-    };
+    return {};
   }
 
   const session = await openSession(config.SESSION_SECRET, readCookie(req.headers.get('cookie') ?? undefined, SESSION_COOKIE));
@@ -193,6 +155,65 @@ async function knownUser(db: Db, log: Logger, orgId: string, signIn: SignIn): Pr
 }
 
 /** The run a bearer names: a short id of letters, digits, and dashes, or none. */
+/** Signs in with one bearer token: a connector's or the issuer's JWT, or a Vantage token. */
+async function bearerSignIn(db: Db, config: Config, log: Logger, req: Request, surface: Surface, bearer: string, issuer?: IssuerTokens, connectors?: ConnectorTokens): Promise<Authenticated> {
+  if (isJwt(bearer)) {
+    if (connectors && appToken(bearer)) return connectorBearer(log, connectors, bearer);
+    if (issuer) return withRunKind(await issuerBearer(db, config, log, issuer, bearer, surface), req);
+    log.debug('auth.bearer.rejected', { reason: 'a JWT, and no issuer is configured for it' });
+    return {};
+  }
+  const token = await resolveToken(db, bearer);
+  if (!token) {
+    log.debug('auth.bearer.rejected', { reason: 'unknown, revoked, or expired' });
+    return {};
+  }
+  const user = token.user_id ? await userById(db, token.user_id) : undefined;
+  if (!user || user.disabled_at) {
+    log.debug('auth.bearer.rejected', { reason: 'user missing or disabled', tokenId: token.id });
+    return {};
+  }
+  const agent = token.agent_id ? await agentById(db, token.agent_id) : undefined;
+  if (agent?.revoked_at) {
+    log.debug('auth.bearer.rejected', { reason: 'agent disconnected', tokenId: token.id, agentId: agent.id });
+    return {};
+  }
+  const run = runHeader(req);
+  const background = runKind(req);
+  log.debug('auth.bearer', { tokenId: token.id, kind: token.kind, agentId: agent?.id ?? null });
+  return {
+    principal: {
+      userId: user.id,
+      orgId: token.org_id,
+      subject: user.subject,
+      admin: token.kind === 'personal' && user.is_admin,
+      teamIds: await memberTeams(db, user.id),
+      surface: surface === 'browser' ? 'api' : surface,
+      via: 'token',
+      token: { id: token.id, kind: token.kind, scope: token.scope },
+      ...(agent ? { agent: { id: agent.id, label: agentLabel(agent) } } : {}),
+      ...(run ? { run } : {}),
+      ...(background ? { background } : {}),
+      ...pick(user),
+      // A token at the estate's reach reads as an org reader while its maker still reads the estate (VAN-3081); its viewer role keeps it from writing.
+      ...(token.kind === 'automation' && token.scope.reach === 'estate' && (user.is_admin || user.is_reader) ? { reader: true as const } : {}),
+    },
+  };
+}
+
+/**
+ * The request's bearer tokens, in the order they are tried: the token
+ * header's first, then Authorization's. The token header carries what the
+ * person set for the plugin, and Authorization what the client found on its
+ * own (a login file, or its OAuth sign-in), so a token the person set wins,
+ * and one that fails still lets a sign-in through.
+ */
+function bearersOf(req: Request): string[] {
+  const auth = req.headers.get('authorization');
+  const fromAuth = auth?.toLowerCase().startsWith('bearer ') ? auth.slice(7).trim() : undefined;
+  return [req.headers.get(TOKEN_HEADER)?.trim(), fromAuth].filter((b): b is string => Boolean(b));
+}
+
 function runHeader(req: Request): string | undefined {
   const raw = req.headers.get(RUN_HEADER)?.trim();
   return raw && /^[\w.:-]{1,100}$/.test(raw) ? raw : undefined;

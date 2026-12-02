@@ -11,7 +11,7 @@
     "hub_token": {
       "type": "string",
       "title": "Vantage hub token",
-      "description": "Make one on your Vantage hub: open your name at the foot of the sidebar, then Account and tokens. Kept in your system's secure store.",
+      "description": "Optional. Leave it empty to sign in through the hub from /mcp. For a machine with no browser, make a token on your Vantage hub: open your name at the foot of the sidebar, then Account and tokens. Kept in your system's secure store.",
       "sensitive": true,
       "required": false
     }

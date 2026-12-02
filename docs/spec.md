@@ -1016,6 +1016,11 @@ export interface IndexTarget {
   `/oauth/token` for a personal access token that lasts an hour and a
   refresh token that rotates on every use and lapses after 30 days unused.
   A refresh token shown by another client revokes the grant.
+  A client that cannot send a token in Authorization without turning off
+  its own sign-in (a Claude Code plugin's static header) sends it in
+  `x-vantage-token`. The hub tries that header first, then Authorization,
+  so a token the person set wins, and one the hub refuses still lets the
+  client's sign-in through (VAN-2021).
 - An agent acts as itself for one person (VAN-2009). The hub keeps an
   agent row: the person it acts for, its name (the client's), the client,
   and the host it runs on. Every device-flow token and every OAuth grant

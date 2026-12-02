@@ -2,7 +2,7 @@
   "vantage": {
     "type": "http",
     "url": "${VANTAGE_HUB_URL}/mcp",
-    "headers": { "Authorization": "Bearer ${user_config.hub_token}" },
+    "headers": { "x-vantage-token": "${VANTAGE_HUB_TOKEN:-${user_config.hub_token}}" },
     "headersHelper": "sh '${CLAUDE_PLUGIN_ROOT}/scripts/mcp-headers.sh'"
   }
 }
