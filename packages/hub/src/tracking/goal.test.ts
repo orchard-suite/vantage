@@ -125,6 +125,7 @@ describe('goals', () => {
     expect(team.goal?.parents.map((x) => [x.key, x.share])).toEqual([['DEPT-1', 50], ['DEPT-2', 100]]);
     expect(team.goal?.weights).toBeUndefined();
     expect(team.related.chain.map((x) => x.key)).toEqual(['DEPT-1']);
+    expect((await card(t, a, 'DEPT-2')).related.parts.map((x) => x.key)).toEqual(['TEAM-1']);
     // Linking the same parent again changes the share; the change shows in the parent's warning.
     expect((await link(t.ctx, a, 'TEAM-1', { rel: 'part-of', target: 'DEPT-1', share: 40 }, 'l4')).line).toBe('TEAM-1 part-of DEPT-1, a share of 40');
     expect((await card(t, a, 'TEAM-2')).goal?.weights).toBe('the weights of the goals under DEPT-1 sum to 90, not 100');
