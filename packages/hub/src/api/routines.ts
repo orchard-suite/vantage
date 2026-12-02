@@ -9,7 +9,9 @@ import type { AppContext } from '../context.ts';
 import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { body, principal } from './common.ts';
-import { badRequest } from '../http.ts';
+import { badRequest, forbidden } from '../http.ts';
+import { requireAdmin } from '../authz.ts';
+import { putBudget, type Subject } from '../tracking/budget.ts';
 import { HANDOUTS, routinesFor, routineState, type Routine } from '../tracking/routine.ts';
 import { actOnRoutine, makeRoutine, readableRoutine } from '../tracking/routine-write.ts';
 import { readRoutine, routineRuns } from '../tracking/routine-text.ts';
@@ -32,6 +34,8 @@ const MakeBody = z.object({ delegation: z.number().int().min(1), ...Terms }).str
 const ActBody = z.union([z.object({ change: z.object(Terms).strict() }).strict(), z.object({ pause: z.literal(true) }).strict(), z.object({ resume: z.literal(true) }).strict(), z.object({ end: z.literal(true) }).strict()]);
 const UndoBody = z.object({ positions: z.array(z.number().int().min(1)).max(200).optional(), preview: z.boolean().optional(), key: z.string().max(200).optional() }).strict();
 const BudgetsBody = z.object({ text: z.string().max(20_000) }).strict();
+const Limit = { amount: z.number().positive().max(1_000_000_000).nullable(), currency: z.string().regex(/^[A-Z]{3}$/).default('USD') };
+const LimitsBody = z.object({ house: z.object(Limit).strict().optional(), people: z.array(z.object({ person: z.string().min(1).max(100), ...Limit }).strict()).max(500).optional() }).strict();
 
 const json = (r: Routine): Record<string, unknown> => ({ number: r.number, name: r.name, trigger: r.trigger, handout: r.handout, pack: r.pack, note: r.note, state: routineState(r), madeAt: r.madeAt, endedAt: r.endedAt });
 
@@ -73,6 +77,21 @@ export function routineRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
 
   reg.add({ method: 'put', path: '/budgets', summary: 'Set the budgets a text names, and lift each one the caller may set that it leaves out', tag: 'routines', body: { text: 'the budgets text' } });
   app.put('/budgets', async (c) => c.json(await writeBudgets(ctx, principal(c), (await body(c, BudgetsBody)).text)));
+
+  reg.add({ method: 'put', path: '/admin/limits', summary: "Set or lift the monthly money limits an admin keeps on agents: the house's cap on every agent together, and each person's limit on all their agents together. An amount of null lifts one; a run past one is stopped where an agent's own budget stops it", tag: 'routines', auth: 'admin', body: { house: '{ amount: number | null, currency: "USD" }', people: '[{ person: <user id>, amount: number | null, currency: "USD" }]' }, responses: { '200': '{ saved }', '403': 'not an admin' } });
+  app.put('/admin/limits', async (c) => {
+    const p = requireAdmin(principal(c));
+    if (p.agent || p.module || p.connector) throw forbidden('a limit on agents is set by an admin in person');
+    const b = await body(c, LimitsBody);
+    const ids = new Set((await ctx.db.query<{ id: string }>('select id from users where org_id = $1 and id = any($2::text[])', [p.orgId, (b.people ?? []).map((x) => x.person)])).map((r) => r.id));
+    const unknown = (b.people ?? []).find((x) => !ids.has(x.person));
+    if (unknown) throw badRequest(`${unknown.person} is nobody in this organization`);
+    const put = (subject: Subject, l: { amount: number | null; currency: string }): Promise<void> => putBudget(ctx.db, p.orgId, l.amount === null ? { subject, measure: 'money', amount: null } : { subject, measure: 'money', amount: l.amount, currency: l.currency, span: 'month', setBy: p.userId });
+    if (b.house) await put({ house: true }, b.house);
+    for (const x of b.people ?? []) await put({ person: x.person }, x);
+    ctx.log.info('limits.saved', { userId: p.userId, house: b.house !== undefined, people: b.people?.length ?? 0 });
+    return c.json({ saved: (b.house ? 1 : 0) + (b.people?.length ?? 0) });
+  });
 
   reg.add({ method: 'post', path: '/runs/:run/undo', summary: "Take back what a run changed (VAN-3054): each change a new event that reverses it; one someone changed since is left unless named by position; preview says what it would do", tag: 'routines', body: { positions: 'event positions', preview: 'true', key: 'idempotency key' } });
   app.post('/runs/:run/undo', async (c) => {

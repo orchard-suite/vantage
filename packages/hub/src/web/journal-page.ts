@@ -59,10 +59,10 @@ const tab = (v: Pick<JournalView, 'slug'>, params: Record<string, string>): stri
 
 const longDay = (day: string): string => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
 
-/** The month's calendar, Monday first, with the days written marked and the day open current. */
-function calendar(v: JournalView): string {
+/** The month's calendar, its weeks starting on the reader's first day (their `week.start` preference), with the days written marked and the day open current. */
+function calendar(v: JournalView, sunday: boolean): string {
   const first = new Date(`${v.month}-01T00:00:00Z`);
-  const lead = (first.getUTCDay() + 6) % 7;
+  const lead = sunday ? first.getUTCDay() : (first.getUTCDay() + 6) % 7;
   const length = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
   const cells: string[] = Array.from({ length: lead }, () => '<span></span>');
   for (let d = 1; d <= length; d++) {
@@ -72,7 +72,7 @@ function calendar(v: JournalView): string {
     cells.push(`<a href="${tab(v, { day })}" class="${on ? 'on' : ''}${day === v.today ? ' today' : ''}" aria-label="${escapeHtml(label)}"${day === v.day ? ' aria-current="date"' : ''}>${d}</a>`);
   }
   const title = first.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-  const heads = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map((h) => `<span aria-hidden="true">${h}</span>`).join('');
+  const heads = (sunday ? ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'] : ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']).map((h) => `<span aria-hidden="true">${h}</span>`).join('');
   return `<nav class="jr-cal" aria-label="Days of ${escapeHtml(title)}"><div class="jr-cal-head"><a class="btn sm icon ghost" href="${tab(v, { day: v.day, month: shiftMonth(v.month, -1) })}" aria-label="Month before">${ico('left', 14)}</a><b>${escapeHtml(title)}</b><a class="btn sm icon ghost" href="${tab(v, { day: v.day, month: shiftMonth(v.month, 1) })}" aria-label="Month after">${ico('right', 14)}</a></div><div class="jr-cal-grid">${heads}${cells.join('')}</div><p class="jr-cal-key">${v.written.size} day${v.written.size === 1 ? '' : 's'} written this month</p></nav>`;
 }
 
@@ -106,9 +106,9 @@ function dayBody(v: JournalView): string {
 }
 
 /** The Journal tab's body. */
-export function journalTab(v: JournalView): string {
+export function journalTab(v: JournalView, weekStart: 'monday' | 'sunday' = 'monday'): string {
   const nav = `<div class="jr-nav"><a class="btn sm icon" href="${tab(v, { day: shift(v.day, -1) })}" aria-label="The day before">${ico('left', 14)}</a><h2 id="t-head">${escapeHtml(longDay(v.day))}</h2><a class="btn sm icon" href="${tab(v, { day: shift(v.day, 1) })}" aria-label="The day after">${ico('right', 14)}</a>${v.day === v.today ? '<span class="pill">Today</span>' : `<a class="btn sm" href="${tab(v, {})}">Today</a>`}</div>`;
-  const side = `<aside class="jr-side">${calendar(v)}<section aria-labelledby="jr-vh"><h3 class="sub-head" id="jr-vh">Versions of this day</h3>${versionList(v)}</section></aside>`;
+  const side = `<aside class="jr-side">${calendar(v, weekStart === 'sunday')}<section aria-labelledby="jr-vh"><h3 class="sub-head" id="jr-vh">Versions of this day</h3>${versionList(v)}</section></aside>`;
   const api = `/api/v1/workspaces/${encodeURIComponent(v.slug)}/journal/${v.day}`;
   return `<section class="jr" aria-labelledby="t-head" data-journal-api="${api}" data-revision="${v.state.revision}">${nav}<div class="jr-body"><article class="jr-day">${dayBody(v)}</article>${side}</div></section>`;
 }

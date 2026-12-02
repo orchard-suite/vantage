@@ -3016,15 +3016,19 @@ A budget caps what an agent or a routine spends: money in a currency,
 tokens, runs, or items, a day, a week, or a month. `vantage_read budgets`
 lists the ones you may read with what each used; a write of its lines
 sets them, and a line left out is lifted. An agent's person sets its
-budget; a routine's delegation's grantor sets the routine's:
+budget; a routine's delegation's grantor sets the routine's. An admin
+also limits all of one person's agents together, and every agent in the
+house; you read your person's line and the house's:
 
 ```markdown
 - agent runner on box-1 (agt_...): 20 USD a month
 - routine 3: 10 runs a day
+- person ada@example.com: 50 USD a month
+- house: 300 USD a month
 ```
 
-At a budget, the queue gives you nothing and says which budget you
-reached, a claim of a new item is refused, and a routine holds back. Note
+At a budget, your person's limit, or the house's cap, the queue gives you
+nothing and says which you reached, a claim of a new item is refused, and a routine holds back. Note
 on each item you hold what you did so far, and stop; the people who
 answer for you are told once in the window. Spend is read from what you
 report: put your run's cost and tokens in `finish`.

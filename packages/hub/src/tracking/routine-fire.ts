@@ -102,9 +102,9 @@ export interface Fired {
  */
 export async function fire(ctx: AppContext, r: Routine, s: Standing, items: readonly { readonly id: string; readonly key: string }[], cause: Cause): Promise<Fired> {
   const run = `routine-${r.number}-${ulid().toLowerCase()}`;
-  const over = await reached(ctx.db, r.orgId, { agentId: s.agentId, routineId: r.id });
+  const over = await reached(ctx.db, r.orgId, { agentId: s.agentId, routineId: r.id, personId: s.agentUser });
   const agent = (await agentLabels(ctx.db, [s.agentId])).get(s.agentId) ?? 'its agent';
-  const held = over ? `${over.whose === 'agent' ? agent : `${ROUTINES}/${r.number}`} is at its budget` : undefined;
+  const held = over ? (over.whose === 'person' ? `${agent}'s person is at the limit for their agents` : over.whose === 'house' ? "the house is at its cap for agents" : `${over.whose === 'agent' ? agent : `${ROUTINES}/${r.number}`} is at its budget`) : undefined;
   await ctx.db.transaction(async (tx) => {
     await tx.query('insert into routine_fires (id, org_id, routine_id, run, cause, items, held) values ($1, $2, $3, $4, $5, $6, $7)', [ulid(), r.orgId, r.id, run, JSON.stringify(cause), items.map((i) => i.id), held ?? null]);
     if (held) return;

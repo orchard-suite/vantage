@@ -7,6 +7,16 @@
 import { z } from 'zod';
 import { PlacedDisplaysSchema, PlacedViewsSchema } from './display.ts';
 
+/** Whether the runtime knows a time zone by this IANA name. */
+export function knownZone(name: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: name });
+    return /^[A-Za-z_]+(\/[A-Za-z0-9_+-]+)*$/.test(name);
+  } catch {
+    return false;
+  }
+}
+
 export const PREFS = {
   /** The Spaces panel beside the rail: open, or folded away. */
   'spaces.open': { schema: z.boolean(), fallback: true },
@@ -24,14 +34,19 @@ export const PREFS = {
   'look.density': { schema: z.enum(['comfortable', 'compact']), fallback: 'comfortable' },
   /** What opening the hub shows: the Desk, or one space by slug (`space:<slug>`). */
   'start.page': { schema: z.string().regex(/^(desk|space:[a-z0-9][a-z0-9-]{0,62})$/), fallback: 'desk' },
-  /** Floor and Library in the rail, and Starred in the Spaces panel: shown or hidden. */
-  'rail.floor': { schema: z.enum(['show', 'hide']), fallback: 'show' },
+  /** Desk and Floor in the rail: shown, shown only while they hold something (their badge), or hidden. Library, and Starred in the Spaces panel: shown or hidden. */
+  'rail.desk': { schema: z.enum(['show', 'badged', 'hide']), fallback: 'show' },
+  'rail.floor': { schema: z.enum(['show', 'badged', 'hide']), fallback: 'show' },
   'rail.library': { schema: z.enum(['show', 'hide']), fallback: 'show' },
   'panel.starred': { schema: z.enum(['show', 'hide']), fallback: 'show' },
   /** How a time reads: relative (3h ago), month and day, year first, or day first. */
   'dates.form': { schema: z.enum(['relative', 'month', 'year', 'day']), fallback: 'relative' },
   /** A 12 or 24 hour clock. */
   'dates.clock': { schema: z.enum(['12', '24']), fallback: '12' },
+  /** The zone times read in: the hub's own (its TIME_ZONE), the device's, or an IANA zone such as Europe/Berlin. */
+  'time.zone': { schema: z.string().max(64).refine((v) => v === 'hub' || v === 'device' || knownZone(v), 'an IANA time zone, hub, or device'), fallback: 'hub' },
+  /** The first day of a week the hub draws: a calendar, a week's span. */
+  'week.start': { schema: z.enum(['monday', 'sunday']), fallback: 'monday' },
   /** How a person reads in a row: full name, first name, or face alone. */
   'names.show': { schema: z.enum(['full', 'first', 'face']), fallback: 'full' },
   /** The key beside each act on a wide screen. */

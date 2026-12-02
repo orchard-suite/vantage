@@ -5,6 +5,7 @@
  * registries, so the Spaces panel draws the tree and the open space's
  * lines, and create offers every place the reader may file in.
  */
+import { railBadges, type RailBadges } from './rail-badges.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { memberWorkspaces, type AccessibleWorkspace } from '../authz.ts';
@@ -83,10 +84,12 @@ export interface ShellNav {
   /** The scopes above the reader's spaces, parents first. */
   readonly scopes: readonly ShellScope[];
   readonly spaces: Readonly<Record<string, ShellSpace>>;
+  /** The rail's badges: what waits on the reader, and their agents at work (rail-badges.ts). */
+  readonly badges: RailBadges;
 }
 
 /** The frame's model for a reader with nothing loaded: every preference at its default, no tree. */
-export const EMPTY_NAV: ShellNav = { prefs: defaultPrefs(), starred: [], scopes: [], spaces: {} };
+export const EMPTY_NAV: ShellNav = { prefs: defaultPrefs(), starred: [], scopes: [], spaces: {}, badges: { desk: 0, floor: 0 } };
 
 /** The scopes on the way from the root to any of `ids`, parents first; every other scope is left out. */
 export function scopesAbove(all: readonly ShellScope[], ids: Iterable<string>): ShellScope[] {
@@ -115,12 +118,13 @@ function spaceOf(w: AccessibleWorkspace, userId: string, kinds: ShellSpace['kind
 /** The reader's frame model. A caller with no person behind it (a connector) gets the empty one. */
 export async function shellNav(ctx: AppContext, p: Principal): Promise<ShellNav> {
   const workspaces = await memberWorkspaces(ctx.db, p);
-  const [setting, prefs, kinds, registries, starred] = await Promise.all([
+  const [setting, prefs, kinds, registries, starred, badges] = await Promise.all([
     scopeSetting(ctx.dbRead, p.orgId),
     readPrefs(ctx.dbRead, p.userId),
     kindsIn(ctx.dbRead, p.orgId, workspaces.map((w) => w.id)),
     listRegistries(ctx, p),
     starredDocuments(ctx, p.userId, workspaces),
+    railBadges(ctx, p),
   ]);
   const all = (await listScopes(ctx.dbRead, p.orgId, setting.source)).map((s) => ({ id: s.id, name: s.name, kind: s.kind, ...(s.parent !== undefined ? { parent: s.parent } : {}) }));
   const counts = await spaceCounts(ctx, p, kinds.map((k) => k.prefix), registries.map((r) => r.id));
@@ -138,7 +142,7 @@ export async function shellNav(ctx: AppContext, p: Principal): Promise<ShellNav>
       ),
     ]),
   );
-  return { prefs, starred, scopes: scopesAbove(all, used), spaces };
+  return { prefs, starred, scopes: scopesAbove(all, used), spaces, badges };
 }
 
 /** At most this many starred documents ride in the panel; the Library's Starred holds every one. */

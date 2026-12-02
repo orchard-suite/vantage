@@ -26,7 +26,34 @@ export interface AdminAct {
   readonly at: Date;
 }
 
+/**
+ * How the hub answers now, as this process can measure it: a database
+ * round trip, the jobs due that no worker took yet, how far behind the
+ * search index is, and the process's memory and uptime. The request times
+ * the hub records (metrics.ts) go to the telemetry collector and are not
+ * kept in the process, so the Overview cannot read them.
+ */
+export interface Health {
+  readonly dbMs: number | null;
+  readonly jobsDue: number | null;
+  /** Seconds since the oldest change the search index has not taken; null when the hub keeps no index feed. */
+  readonly indexLag: number | null;
+  readonly rssBytes: number;
+  readonly upSeconds: number;
+}
+
+export async function health(db: Db): Promise<Health> {
+  const t0 = performance.now();
+  const ping = await db.query('select 1 as ok').then(() => Math.round(performance.now() - t0)).catch(() => null);
+  const [jobs, lag] = await Promise.all([
+    db.query<{ n: number }>("select count(*)::int as n from jobs where state = 'queued' and run_at <= now()").then((r) => r[0]?.n ?? 0).catch(() => null),
+    db.query<{ s: number | null }>('select extract(epoch from now() - min(created_at))::float8 as s from index_feed').then((r) => Math.max(0, Math.round(Number(r[0]?.s ?? 0)))).catch(() => null),
+  ]);
+  return { dbMs: ping, jobsDue: jobs, indexLag: lag, rssBytes: process.memoryUsage().rss, upSeconds: Math.round(process.uptime()) };
+}
+
 export interface OverviewFacts {
+  readonly health: Health;
   readonly agents: number;
   readonly records: number;
   readonly acts: readonly DayActs[];
@@ -78,7 +105,8 @@ export async function actsByDay(db: Db, orgId: string, now = new Date()): Promis
 }
 
 export async function overviewFacts(db: Db, orgId: string, now = new Date()): Promise<OverviewFacts> {
-  const [agents, records, acts, recent] = await Promise.all([
+  const [h, agents, records, acts, recent] = await Promise.all([
+    health(db),
     db.query<{ n: number }>('select count(*)::int as n from agents where org_id = $1 and revoked_at is null', [orgId]),
     db.query<{ n: number }>('select count(*)::int as n from decisions where org_id = $1', [orgId]),
     actsByDay(db, orgId, now),
@@ -97,5 +125,5 @@ export async function overviewFacts(db: Db, orgId: string, now = new Date()): Pr
     const m = /^(workspace|user):(.+)$/.exec(t);
     return (m && (m[1] === 'workspace' ? space.get(m[2]!) : user.get(m[2]!))) ?? t;
   };
-  return { agents: agents[0]?.n ?? 0, records: records[0]?.n ?? 0, acts, recent: recent.map((r) => ({ ...r, who: user.get(r.who.split(' ')[0]!) ?? r.who, target: named(r.target) })) };
+  return { health: h, agents: agents[0]?.n ?? 0, records: records[0]?.n ?? 0, acts, recent: recent.map((r) => ({ ...r, who: user.get(r.who.split(' ')[0]!) ?? r.who, target: named(r.target) })) };
 }

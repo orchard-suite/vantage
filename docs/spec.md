@@ -839,16 +839,24 @@ export interface IndexTarget {
   Spaces you own (each space's settings), then Admin for org admins.
   `/settings` lists every page, and on a phone the nav gives way to it.
   - Preferences (`/settings/preferences`): the look (on the account), and
-    in the preference store density, the start page, Floor and Library in
-    the rail and Starred in the Spaces panel, the date form and the
-    clock, how names read in rows, and key hints; each marked default or
-    the person's own, with a way back (`DELETE /api/v1/me/prefs/:name`),
-    and the person's deputy. The hub honors each: the shell carries
-    density, key hints, and the date form, every `<time datetime>` reads
-    in the picked form, a rail place or Starred the person hid leaves the
+    in the preference store density, the start page, Desk, Floor, and
+    Library in the rail (Desk and Floor also "when badged") and Starred in
+    the Spaces panel, the date form, the clock, the time zone (the hub's,
+    the device's, or a named one), the first day of a week, how names
+    read in rows, and key hints; and the person's deputy. A person's own
+    value wins, then the default an admin set for everyone (`?tier=
+    organization`, `/api/v1/admin/prefs`), then the built-in one; each
+    row says which applies, with a way back (`DELETE /api/v1/me/prefs/:name`).
+    The hub honors each: the shell carries density, key hints, the date
+    form, and the zone, every `<time datetime>` reads in the picked form
+    and zone (a date alone stays the day it names), a journal month starts
+    on the picked day, a rail place or Starred the person hid leaves the
     frame, a row's person reads as full name, first name, or face, and
     opening the hub from outside it (a bookmark, a typed address) lands
     on the picked space.
+  - The rail's badges: Desk counts what waits on the reader as My work
+    counts it, read again only when an item event, a record, or a
+    conflict changed; Floor counts the reader's agents at work now.
   - Notifications (`/settings/notifications`): each kind as one row with
     its channel: Desk and email, Desk only, or off.
   - Tokens and connections (`/settings/tokens`): the agents acting for the
@@ -870,7 +878,10 @@ export interface IndexTarget {
   the rendered pictures of every version kept, what connectors observed,
   voice walkthroughs, and workspace icons, summed per diagram, workspace,
   and owner) and what it records.
-  - Overview (`/admin`): counts of workspaces, people, agents, records,
+  - Overview (`/admin`): how the hub answers, as the process measures it
+    (a database round trip, jobs due and not taken, the search index's
+    lag, memory, uptime; request times go to the telemetry collector and
+    are not kept in the process); counts of workspaces, people, agents, records,
     diagrams, and bytes; acts on work items per day for 30 days by people
     and by agents; the disk by kind; what needs an admin first (the
     governance findings, approvals waiting, failed runs, purges coming);
@@ -893,6 +904,11 @@ export interface IndexTarget {
     reported it, by month for 6 or 12 months, then one month by agent,
     by space, and by person; runs that report no cost are counted apart.
     Each agent with budgets (VAN-3054) shows them with what is used now.
+    An admin keeps a monthly cap on every agent in the house and a limit
+    on each person's agents together (`PUT /api/v1/admin/limits`, and
+    `person` and `house` lines at `budgets`); a run past one stops where
+    an agent's own budget stops it: the queue gives no work, a claim is
+    refused, and a routine holds back.
   - A workspace (`/admin/w/:slug`): its bytes and share of the
     deployment, its diagrams as a map, who can do what (each grant
     against open and comment, edit, share, connectors and publications,

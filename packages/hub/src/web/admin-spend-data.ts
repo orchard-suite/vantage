@@ -40,6 +40,38 @@ export interface SpendView {
   readonly byPerson: readonly SpendLine[];
   /** Runs that ended this month without saying what they cost. */
   readonly unpriced: number;
+  /** The house's cap on every agent together and each person's limit on all their agents, a month each, with what is used of it now. */
+  readonly limits: Limits;
+}
+
+/** One money limit a month, and what is used of it in this month. */
+export interface LimitNow {
+  readonly amount: number;
+  readonly currency: string;
+  readonly used: number;
+  readonly reached: boolean;
+}
+
+export interface Limits {
+  readonly house?: LimitNow;
+  /** Everyone whose agents ran this month or who has a limit, by name: their limit when they have one. */
+  readonly people: readonly { readonly id: string; readonly name: string; readonly limit?: LimitNow }[];
+}
+
+/** The limits an admin keeps on agents, read with what each used this month. */
+export async function limitsNow(db: Db, orgId: string, alsoPeople: readonly { readonly id: string; readonly name: string }[], now = new Date()): Promise<Limits> {
+  const limited = await db.query<{ id: string; name: string }>("select u.id, coalesce(lower(u.email), u.display_name, u.subject) as name from budgets b join users u on u.id = substr(b.subject, 8) where b.org_id = $1 and b.subject like 'person:%' and b.measure = 'money'", [orgId]);
+  const people = new Map([...alsoPeople, ...limited].map((x) => [x.id, x.name]));
+  const held = await standings(db, orgId, [{ house: true }, ...[...people.keys()].map((person) => ({ person }))], now);
+  const of = (s: Standing | undefined): LimitNow | undefined => (s && s.budget.measure === 'money' && s.budget.span === 'month' ? { amount: s.budget.amount, currency: s.budget.currency ?? 'USD', used: s.spent, reached: s.reached } : undefined);
+  const house = of(held.find((s) => 'house' in s.budget.subject && s.budget.measure === 'money'));
+  return {
+    ...(house ? { house } : {}),
+    people: [...people].map(([id, name]) => {
+      const limit = of(held.find((s) => 'person' in s.budget.subject && s.budget.subject.person === id && s.budget.measure === 'money'));
+      return { id, name, ...(limit ? { limit } : {}) };
+    }).sort((a, b) => a.name.localeCompare(b.name)),
+  };
 }
 
 interface Row {
@@ -96,6 +128,7 @@ export async function spendView(db: Db, orgId: string, months: number, month?: D
   const agents = group((r) => r.agent_id, (r) => labels.get(r.agent_id ?? '') ?? 'An agent', (r) => r.person ?? '');
   const held = await standings(db, orgId, [...new Set(agents.map((a) => a.id))].map((agent) => ({ agent })), now);
   const budgetsOf = (id: string): Standing[] => held.filter((s) => 'agent' in s.budget.subject && s.budget.subject.agent === id);
+  const byPerson = group((r) => r.actor_id, (r) => r.person ?? 'A person', () => '');
   return {
     month: key,
     months: monthsOut,
@@ -104,7 +137,8 @@ export async function spendView(db: Db, orgId: string, months: number, month?: D
       return own.length ? { ...a, budgets: own.map((s) => ({ text: reachedText(s), reached: s.reached })) } : a;
     }),
     bySpace: group((r) => r.workspace, (r) => r.workspace_name, () => ''),
-    byPerson: group((r) => r.actor_id, (r) => r.person ?? 'A person', () => ''),
+    byPerson,
     unpriced: unpriced[0]?.n ?? 0,
+    limits: await limitsNow(db, orgId, byPerson.map((x) => ({ id: x.id, name: x.name })), now),
   };
 }

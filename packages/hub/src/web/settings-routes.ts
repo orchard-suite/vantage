@@ -14,7 +14,9 @@ import type { HomeUser } from './home.ts';
 import { isWorkspaceOwner, memberWorkspaces, requireWorkspace } from '../authz.ts';
 import { homeDocuments } from './home-data.ts';
 import { unauthorized } from '../http.ts';
-import { readPrefs, prefsSet } from '../prefs/repo.ts';
+import { readLayered, readOrgPrefs, type PrefSource } from '../prefs/repo.ts';
+import { defaultPrefs, PREF_NAMES, type PrefName } from '../prefs/model.ts';
+import { timeZone } from '../day.ts';
 import { readerTheme } from '../theme.ts';
 import { find } from '../tracking/read.ts';
 import { channels } from '../notify/notify.ts';
@@ -64,9 +66,11 @@ export function settingsRoutes(ctx: AppContext, frameUser: (p: Principal) => Pro
   app.get('/settings/preferences', async (c) => {
     const p = signedIn(c);
     const f = await frame(c, p);
-    const [prefs, set, sample, deputies] = await Promise.all([
-      readPrefs(ctx.dbRead, p.userId),
-      prefsSet(ctx.dbRead, p.userId),
+    // An admin may open the organization's defaults instead of their own.
+    const org = c.req.query('tier') === 'organization' && p.admin;
+    const [layered, orgPrefs, sample, deputies] = await Promise.all([
+      readLayered(ctx.dbRead, p.userId),
+      org ? readOrgPrefs(ctx.dbRead, p.orgId) : Promise.resolve({}),
       find(ctx, p, { open: true, limit: 2 }),
       ctx.dbRead.query<{ deputy: string; until: string }>(
         "select coalesce(lower(u.email), u.subject) as deputy, to_char(d.until, 'YYYY-MM-DD') as until from deputies d join users u on u.id = d.deputy_id where d.user_id = $1 and d.until >= current_date order by 1",
@@ -74,7 +78,10 @@ export function settingsRoutes(ctx: AppContext, frameUser: (p: Principal) => Pro
       ),
     ]);
     const spaces = f.workspaces.map((w) => ({ slug: w.slug, name: w.name })).sort((a, b) => a.name.localeCompare(b.name));
-    return c.html(prefsHtml({ ...f, prefs, set, theme: readerTheme(p), spaces, sample: sample.rows, deputies }));
+    const tier = org
+      ? { prefs: { ...defaultPrefs(), ...orgPrefs }, sources: Object.fromEntries(PREF_NAMES.map((n) => [n, n in orgPrefs ? 'organization' : 'default'])) as Record<PrefName, PrefSource> }
+      : layered;
+    return c.html(prefsHtml({ ...f, tier: org ? 'organization' : 'you', prefs: tier.prefs, sources: tier.sources, hubZone: timeZone(), theme: readerTheme(p), spaces, sample: sample.rows, deputies }));
   });
 
   app.get('/settings/notifications', async (c) => {
