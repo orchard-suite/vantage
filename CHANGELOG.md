@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.112.0](https://github.com/orchard-suite/vantage/compare/v4.111.0...v4.112.0) (2026-12-02)
+
+### Features
+
+* **vantage:** make the desk the hub's home ([f7414be](https://github.com/orchard-suite/vantage/commit/f7414be29d13ca417e28b7c87e0acf03e54cc379))
+* **vantage:** show how a desk item got here ([80505f3](https://github.com/orchard-suite/vantage/commit/80505f34b1f847a69a574f1082a4b28e4be23035))
+
+### Bug Fixes
+
+* **vantage:** keep shared class names apart ([b6fa30f](https://github.com/orchard-suite/vantage/commit/b6fa30fea8cf62324f8c603d80259b4dfa308570))
+
 ## [4.111.0](https://github.com/orchard-suite/vantage/compare/v4.110.0...v4.111.0) (2026-12-02)
 
 ### Features
