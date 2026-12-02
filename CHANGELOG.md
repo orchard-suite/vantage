@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.114.2](https://github.com/orchard-suite/vantage/compare/v4.114.1...v4.114.2) (2026-12-02)
+
+### Bug Fixes
+
+* **vantage:** ship every script the plugin hooks call ([1eb4e92](https://github.com/orchard-suite/vantage/commit/1eb4e92179601dc8a1ba4f0b09922a973cb05063))
+
 ## [4.114.1](https://github.com/orchard-suite/vantage/compare/v4.114.0...v4.114.1) (2026-12-02)
 
 ### Bug Fixes
