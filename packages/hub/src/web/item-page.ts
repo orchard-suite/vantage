@@ -133,7 +133,9 @@ export function itemBody(ws: AccessibleWorkspace | undefined, m: ItemPageModel):
   const c = m.card;
   const api = `/api/v1/items/${encodeURIComponent(c.key)}`;
   const parent = c.related.chain[c.related.chain.length - 1];
-  const partOf = parent ? `<p class="cs-part">${ico('layers', 14)}<span>Part of</span>${keyChip(parent.key, parent.url, { title: parent.title })}<a href="${escapeHtml(parent.url)}">${escapeHtml(parent.title)}</a></p>` : '';
+  // The parent names an item, with the chain above it as keys, top first.
+  const above = c.related.chain.slice(0, -1).map((x) => `${keyChip(x.key, x.url, { title: x.title })}${ico('right', 12)}`).join('');
+  const partOf = parent ? `<p class="cs-part">${ico('layers', 14)}<span>Part of</span>${above}${keyChip(parent.key, parent.url, { title: parent.title })}<a href="${escapeHtml(parent.url)}">${escapeHtml(parent.title)}</a></p>` : '';
   const flow = m.flowUrl ? `<a href="${escapeHtml(m.flowUrl)}">How ${escapeHtml(c.kindName)} flows</a>` : m.lifecycleUrl ? `<a href="${escapeHtml(m.lifecycleUrl)}">How ${escapeHtml(c.kindName)} moves</a>` : '';
   const plan = ws && c.related.partsTotal ? `<a href="${escapeHtml(planHref(ws.slug, c.key))}">Open in plan</a>` : '';
   const source = c.source ? `<span>${trackerMark(c.source.tracker, `${c.source.live ? 'Mirrored from' : 'Came from'} ${trackerName(c.source.tracker)} ${c.source.ticket}`)} <a class="link" href="${escapeHtml(c.source.url)}">${escapeHtml(c.source.ticket)}</a></span>` : '';
@@ -153,7 +155,7 @@ export function itemBody(ws: AccessibleWorkspace | undefined, m: ItemPageModel):
     row('Owner', c.owner ? `${personLine(c.owner)}${ownerAlso(c)}` : nobody()),
     row('Held by', c.holders.length ? people(c.holders) : nobody()),
     // A run whose bridge beats works it now; one with no bridge holds it until its claim runs out (VAN-3080).
-    ...(c.working ? [row('Working', `<span class="who-line">${agentFace(c.working.by, !!c.working.seen, 'sm')}<span>${escapeHtml(c.working.seen ? `${c.working.by}, working now` : `${c.working.by}, until ${whenText(c.working.until)}`)}</span></span>`)] : []),
+    ...(c.working ? [row('Working', `<span class="who-line">${agentFace(c.working.by, !!c.working.seen, 'sm')}<span>${escapeHtml(named(c.working.seen ? `${c.working.by}, working now` : `${c.working.by}, until ${whenText(c.working.until)}`))}</span></span>`)] : []),
     ...(c.resume ? [row('Working', `<span class="who-line">${agentFace(c.resume.agent, false, 'sm')}<span>${escapeHtml(`Stopped before it finished; held for ${c.resume.agent} to resume until ${whenText(c.resume.until)}`)}</span></span>`)] : []),
     ...(c.delegated ? [row('Delegated', escapeHtml(named(c.delegated)))] : []),
     ...(c.asker && c.asker !== c.owner ? [row('Asked by', people([c.asker]))] : []),
@@ -176,7 +178,7 @@ export function itemBody(ws: AccessibleWorkspace | undefined, m: ItemPageModel):
     ...(c.unreadable ? [row('Cannot read', escapeHtml(c.unreadable.join('; ')))] : []),
     // A mirrored item says where it is kept and where to change it, while its workspace mirrors (VAN-3076).
     ...(c.mirrored && c.source
-      ? [row('Source', `${escapeHtml(trackerName(c.source.tracker))} <code>${escapeHtml(c.source.ticket)}</code>`), row('Read only here', 'Yes'), row('Edit at', `<a class="link" href="${escapeHtml(c.mirrored.editAt)}">Change it in ${escapeHtml(trackerName(c.source.tracker))}</a>`)]
+      ? [row('Source', `${escapeHtml(trackerName(c.source.tracker))} <code>${escapeHtml(c.source.ticket)}</code>`), row('Read only in Vantage', 'Yes'), row('Edit at', `<a class="link" href="${escapeHtml(c.mirrored.editAt)}">Change it in ${escapeHtml(trackerName(c.source.tracker))}</a>`)]
       : c.ref ? [row("Owner's key", `<code>${escapeHtml(c.ref)}</code>`)] : []),
     ...(c.revision ? [row('Revision', `<code>${escapeHtml(c.revision)}</code>`)] : []),
     ...(m.lifecycleUrl || m.flowUrl ? [] : [row('Lifecycle', escapeHtml(`The hub's ${(m.shipped ?? 'work-item').replace('-', ' ')} lifecycle`))]),
@@ -195,6 +197,8 @@ export function itemBody(ws: AccessibleWorkspace | undefined, m: ItemPageModel):
   // A goal lists its children in its own section, with their weights; its Parts keep only the way to add one.
   const parts = c.goal ? { ...c.related, parts: [], partsTotal: 0, partsHidden: 0 } : c.related;
   const tree = `${goal}${partsSection(c.key, parts, m.author, m.partKinds)}${linksSection(c.related)}`;
-  const timeline = timelineHtml(m.timeline, m.events, m.keys, noteForm);
+  // An insight's agent labels stay out of its timeline as they stay out of its properties.
+  const entries = m.insight ? m.timeline.map((e) => ({ ...e, changes: e.changes.filter((x) => !AGENT_LABELS.has(x.field.toLowerCase())) })) : m.timeline;
+  const timeline = timelineHtml(entries, m.events, m.keys, noteForm);
   return `<div class="case item-case">${partOf}${head}${chips}<div class="cs-body"><div class="cs-main">${waitWarning(c, m.keys)}${standing}${proposal}${body}${tree}${files}${timeline}</div>${side}</div></div>`;
 }

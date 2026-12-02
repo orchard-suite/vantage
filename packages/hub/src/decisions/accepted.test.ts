@@ -135,8 +135,8 @@ describe('the record page', () => {
     expect(page).toContain('<h2>History</h2>');
     expect(page).toContain('Bob Example: accepted');
     expect(page).toContain('Avery Example: created');
-    expect(page).toContain('Work it drives<span>1</span>');
-    expect(page).toContain(`<a class="rl-row" href="/w/${s.ws.slug}/work/REQ-1"><span class="ring not-started" aria-hidden="true"></span><span class="rl-t"><b>Build the orders API</b><span><span class="ib-key">REQ-1</span><span>Asked</span></span></span></a>`);
+    expect(page).toContain('<h3>Drives</h3>');
+    expect(page).toMatch(new RegExp(`<div class="cs-rel"><span class="ring not-started" aria-hidden="true"></span><a class="key" href="/w/${s.ws.slug}/work/REQ-1"[^>]*>REQ-1</a><span class="cs-relt"><a href="/w/${s.ws.slug}/work/REQ-1">Build the orders API</a><span>Asked</span></span></div>`));
   });
 
   test('names its writer by the name they go by, while the record keeps their address', async () => {

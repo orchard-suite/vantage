@@ -271,9 +271,8 @@ export interface Row {
   readonly resume?: string;
   /** The live run's bridge beats, so it works now and its claim ends with it (VAN-3080). */
   readonly beats?: true;
-  /** The agent of the live run, or the one it is held for, by its label. */
+  /** The agent of the live run, or the one it is held for, by its label; `agentFor` names who the live run's agent works for. */
   readonly agent?: string;
-  /** Who the live run's agent works for, by name. */
   readonly agentFor?: string;
   readonly labels: Readonly<Record<string, LabelValue>>;
   readonly updated: string;

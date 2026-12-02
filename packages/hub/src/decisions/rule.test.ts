@@ -88,7 +88,7 @@ describe('proposed records in My work', () => {
     const s = await hub();
     const proposed = await s.create({ status: 'proposed', deciders: ['Bob Example'] });
     const api = `/api/v1/decisions/${proposed.ref}/rule`;
-    const list = `/w/${s.ws.slug}?tab=decisions&status=proposed`;
+    const list = `/w/${s.ws.slug}/records?status=proposed`;
     for (const url of ['/work', list]) {
       const bobs = await (await s.t.app.request(url, { headers: s.bob.headers })).text();
       expect(bobs).toContain(`data-api="${api}" data-rule="accept"`);

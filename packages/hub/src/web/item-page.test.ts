@@ -76,7 +76,7 @@ describe('an item page in plain words', () => {
     expect(html).toContain('<b>Building</b><span class="since">since today</span>');
     expect(html).toMatch(/<dt>Owner<\/dt><dd><span class="who-line"><span class="face-none sm"[^>]*><\/span><span class="nobody">Nobody<\/span><\/span><\/dd>/);
     expect(html).toMatch(/<dt>Held by<\/dt><dd><span class="who-line"><span class="avatar face [^"]*"[^>]*><span aria-hidden="true">US<\/span><\/span><span>user<\/span><\/span><\/dd>/);
-    expect(html).toContain('<span>an agent for user@example.com, until today, 8:40 PM CST</span>');
+    expect(html).toContain('<span>an agent for user, until today, 8:40 PM CST</span>');
   });
 
   test('work it waits on that has not started is a warning, and the forecast reads as two dates', () => {

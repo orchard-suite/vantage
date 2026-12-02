@@ -33,7 +33,7 @@ export const CASE_CSS = `
 .cs-group>summary>svg{color:var(--muted);transform:rotate(-90deg)}
 .cs-group[open]>summary>svg{transform:none}
 .cs-group>summary>span{color:var(--muted)}
-.cs-group>dl{padding:2px 0 10px}
+.cs-group>dl.rec-props{padding:2px 0 10px;border:0;border-radius:0}
 .cs-props dd .who-line+.who-line{margin-left:4px}
 .cs-props dd>a:not(.key){color:var(--ink);text-decoration:none;overflow-wrap:anywhere}
 .cs-props dd>a:not(.key):hover{text-decoration:underline}
