@@ -17,6 +17,7 @@ function boxesOf(layout: Layout): Json[] {
     ...(b.node.description !== undefined ? { description: b.node.description } : {}),
     ...(b.node.url !== undefined ? { url: b.node.url } : {}),
     ...(b.node.decisions?.length ? { decisions: b.node.decisions } : {}),
+    ...(b.node.terms?.length ? { terms: b.node.terms } : {}),
     type: b.node.typeName,
     tags: b.node.tags,
     ...(b.node.facts.length ? { facts: b.node.facts } : {}),

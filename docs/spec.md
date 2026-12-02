@@ -83,6 +83,10 @@ that were made for the operator to confirm or overturn.
   sorted, and filtered, never understood.
 - **Roadmap**: the items of the kind roadmap item in a workspace, and the
   views over them.
+- **Term**: one of the estate's own words, on a glossary page (a doc view
+  with `glossary:`): a heading, its definition, other names, a steward,
+  a source, and a status. It belongs to a scope and is read up the scope
+  tree, nearest first (VAN-3099).
 
 ## Day-one guards
 
@@ -2595,6 +2599,36 @@ timesheet in the time system's own shape (`packages/hub/src/time/`).
   month's calendar, lines, and programs; the week's submission state and
   its Submit act. HTTP: `GET /time/sheets/:period`, `POST /time/entries`,
   `POST /time/copy`, `POST /time/submit`.
+
+### Glossary
+
+VAN-3099. A glossary is a doc view with `glossary: true | owner | program |
+workspace`; its page holds one term per `##` heading, with the prose under
+it as the definition and `Other names`, `Steward`, `Source`, and `Status`
+lines as fields (`parseGlossary` in the model package, which takes the
+same anchors the page draws).
+
+- **Index.** Each save reads the terms on the render thread with the rest
+  of its facts and rewrites the document's rows in `glossary_terms`. The
+  page is the only source; the rows go with the document.
+- **Scope.** Read at query time from the workspace's line in the scope
+  tree: the owner scope (or the estate), the program it serves, or the
+  workspace alone. From a workspace the reach is the workspace, its owner
+  and each scope above, its program's own scope, then the estate, nearest
+  first; from nowhere, widest first. A term is seen only in a workspace
+  the reader may open.
+- **Steward.** A save that changes or removes a term whose steward names
+  an address refuses (403) for anyone but a person known by that address
+  or an org admin. A save with no writer (the hub's own) is not checked.
+- **Links.** `[[term:x]]`, `[[term:x|words]]`, `[words](term:x)` in a page
+  or a record, and a box's `terms:`, resolve through `linksFor` as the key
+  `term:<words>`, from the workspace the text sits in (`/links?at=` or
+  `document=`), to the term's heading, its definition the title.
+- **Text.** `glossary`, `glossary/<workspace>`, and `#<word>` are read
+  only; a term is written on its page.
+- **Catalog.** Each term is a `vantage_term` in the inventory, with its
+  definition, other names, steward, source, status, and scope, related to
+  its document. Vantage reads no glossary from a catalog.
 
 ### Freshness, drift, review
 

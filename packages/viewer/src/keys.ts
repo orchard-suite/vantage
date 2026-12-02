@@ -3,7 +3,9 @@
  * marks each bare key (`a.v-key` with no address), and a picture or a
  * slide shows keys in its words; the viewer asks the hub, as the reader,
  * where each one opens, and links only the ones it answers. A key the hub
- * does not answer, or a reader it refuses, stays plain text.
+ * does not answer, or a reader it refuses, stays plain text. A glossary
+ * term a page or a box names (`a.v-term`, VAN-3099) is asked about the same
+ * way, as its key `term:<word>`, and takes its definition as its title.
  */
 import { KEYS_MAX, keysIn, splitKeys, type KeyLink } from '@vantage/model/keys';
 
@@ -31,8 +33,9 @@ export class KeyLinker {
   /** Links what `root` shows: asks for the keys it has not asked about, then links each one the hub answered. */
   async link(root: ParentNode): Promise<void> {
     const marks = [...root.querySelectorAll<HTMLAnchorElement>('a.v-key[data-key]:not([href])')];
+    const terms = [...root.querySelectorAll<HTMLAnchorElement>('a.v-term[data-term]:not([href])')];
     const words = [...root.querySelectorAll<SVGTextElement>('svg text')].filter((t) => !this.read.has(t));
-    const wanted = toAsk([...marks.map((a) => a.dataset['key'] ?? ''), ...keysIn(...words.map((t) => t.textContent ?? ''))].filter(Boolean), this.asked);
+    const wanted = toAsk([...marks.map((a) => a.dataset['key'] ?? ''), ...terms.map((a) => a.dataset['term'] ?? ''), ...keysIn(...words.map((t) => t.textContent ?? ''))].filter(Boolean), this.asked);
     if (wanted.length && !this.busy) {
       this.busy = true;
       for (const k of wanted) this.asked.add(k);
@@ -46,7 +49,16 @@ export class KeyLinker {
       }
     }
     for (const a of marks) this.mark(a);
+    for (const a of terms) this.term(a);
     for (const t of words) this.words(t);
+  }
+
+  /** A term opens its definition's heading, and shows the definition on hover. */
+  private term(a: HTMLAnchorElement): void {
+    const hit = this.found.get(a.dataset['term'] ?? '');
+    if (!hit) return;
+    a.href = hit.url;
+    if (hit.title) a.title = hit.title;
   }
 
   private mark(a: HTMLAnchorElement): void {

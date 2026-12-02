@@ -3,6 +3,7 @@
  * talks to, where it comes from, and where else it appears. A side sheet
  * on a wide screen, a bottom sheet on a phone.
  */
+import { termKey } from '@vantage/model/glossary';
 import type { Bundle, BundleBox, BundleView } from './bundle.ts';
 import { formatRoute } from './router.ts';
 import { button, h, iconButton } from './dom.ts';
@@ -92,6 +93,17 @@ export function renderPanel(host: HTMLElement, bundle: Bundle, b: BundleBox, vie
   if (b.note) host.appendChild(h('div', 'v-note', b.note));
 
   renderOpenItems(host, b.openItems);
+  if (b.terms?.length) {
+    // Each term opens its nearest definition, with the definition on hover, once the hub answers (VAN-3099).
+    const s = section(host, 'Terms', b.terms.length);
+    const row = h('div', 'v-terms');
+    for (const t of b.terms) {
+      const a = h('a', 'v-term', t);
+      a.dataset['term'] = termKey(t);
+      row.appendChild(a);
+    }
+    s.appendChild(row);
+  }
   if (b.facts?.length) {
     const s = section(host, 'Facts');
     const dl = h('dl', 'v-facts');

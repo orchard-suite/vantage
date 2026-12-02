@@ -23,6 +23,8 @@ export interface ModelNode {
   readonly url?: string;
   /** Decision records the YAML cites for this box, as written (SHOP-2001 or adr:<ULID>). */
   readonly decisions?: readonly string[];
+  /** Glossary terms the box is about, as written (VAN-3099); a hub resolves each for its reader. */
+  readonly terms?: readonly string[];
   readonly tags: readonly string[];
   readonly style: Style;
   readonly count?: number;

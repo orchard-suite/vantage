@@ -11,6 +11,8 @@ import { evidenceText, kindFlow } from './flow.ts';
 import type { Db } from '../db/db.ts';
 import { scopeName, type EditionBody, type Manifest } from '../standards/model.ts';
 import { BLUEPRINTS, PREFIX } from './kinds.ts';
+import type { TermRow } from '../glossary/store.ts';
+import { termScope } from '../glossary/reach.ts';
 
 /** One entity as the catalog's ingest takes it. */
 export interface Entity {
@@ -47,6 +49,21 @@ export async function inventoryOf(db: Db, orgId: string, hub: string): Promise<E
   );
   const docKey = new Map(docs.map((d) => [d.id, k(d.wslug, d.slug)]));
   for (const d of docs) out.push({ blueprint: `${PREFIX}document`, key: k(d.wslug, d.slug), title: d.name, fields: kept({ slug: d.slug, updated_at: iso(d.updated_at), url: at(`/w/${encodeURIComponent(d.wslug)}/${encodeURIComponent(d.slug)}`) }), relations: { workspace: wsKey.get(d.ws) ?? null } });
+
+  // Each glossary term (VAN-3099): its definition travels, since a catalog's glossary is for it.
+  const terms = await db.query<TermRow & { wslug: string; scope: string | null; program: string | null; doc_slug: string }>(
+    `select t.*, w.slug as wslug, w.scope, w.program, d.slug as doc_slug from glossary_terms t join documents d on d.id = t.document_id join workspaces w on w.id = d.workspace_id where t.org_id = $1 and ${TEAM} order by w.slug, d.slug, t.view_id, t.position`,
+    [orgId],
+  );
+  for (const t of terms) {
+    out.push({
+      blueprint: `${PREFIX}term`,
+      key: k(t.wslug, t.doc_slug, 'term', t.view_id, t.term_id),
+      title: t.name,
+      fields: kept({ definition: t.definition, aliases: t.aliases, steward: t.steward, source: t.source, status: t.status, defined: t.defined, scope: termScope(t.scope_mode, { slug: t.wslug, scope: t.scope, program: t.program }), url: at(`/w/${encodeURIComponent(t.wslug)}/${encodeURIComponent(t.doc_slug)}#${encodeURIComponent(t.view_id)}/${encodeURIComponent(t.term_id)}`) }),
+      relations: { document: docKey.get(t.document_id) ?? null },
+    });
+  }
 
   const registries = await db.query<{ id: string; ws: string; wslug: string; prefix: string; name: string }>(`select r.id, r.workspace_id as ws, w.slug as wslug, r.prefix, r.name from decision_registries r join workspaces w on w.id = r.workspace_id where r.org_id = $1 and ${TEAM} order by r.prefix`, [orgId]);
   for (const r of registries) out.push({ blueprint: `${PREFIX}registry`, key: k(r.prefix), title: r.name, fields: kept({ prefix: r.prefix, url: at(`/w/${encodeURIComponent(r.wslug)}/decisions`) }), relations: { workspace: wsKey.get(r.ws) ?? null } });

@@ -134,6 +134,7 @@ function collectNodes(
       ...(n.description !== undefined ? { description: n.description } : {}),
       ...(n.url !== undefined ? { url: n.url } : {}),
       ...(n.decisions?.length ? { decisions: [...new Set(n.decisions)] } : {}),
+      ...(n.terms?.length ? { terms: [...new Set(n.terms.map((t) => t.trim()).filter(Boolean))] } : {}),
       tags: n.tags ?? [],
       style,
       ...(n.count !== undefined ? { count: n.count } : {}),

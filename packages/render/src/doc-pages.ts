@@ -6,7 +6,7 @@
  * would point at nothing. So is a picture path that leaves the document's
  * folder: a page reads only its own document's files.
  */
-import { assetRefs, citableRef, type Diagnostic, type KeyLinks, type Model, type ResolvedProseView, type ResolvedView } from '@vantage/model';
+import { assetRefs, citableRef, glossaryProblems, parseGlossary, type Diagnostic, type KeyLinks, type Model, type ResolvedProseView, type ResolvedView } from '@vantage/model';
 import { assetHref, mimeOf, type AssetSource, type DeckResources } from './hrefs.ts';
 import { renderDoc, type DocAway, type DocPage } from './doc.ts';
 import { awayBox, awayHref, awayPicture, awayView, type AwaySource } from './away.ts';
@@ -155,7 +155,7 @@ export function docDiagnostics(model: Model, res: { readonly assets?: AssetSourc
     const listed = found.slice(0, LISTED).join(', ') + (found.length > LISTED ? ` and ${found.length - LISTED} more` : '');
     out.push({ severity: 'error', code: 'doc-unknown-target', message: `page ${id} points at what does not exist: ${listed}`, hint: 'Name a node id, a view id, a heading anchor, or an attached file that exists, here or as document>id in another document of the workspace, or remove the reference' });
   }
-  return [...out, ...elsewhere(model, pages), ...docCoverage(model, pages)];
+  return [...out, ...glossaryDiagnostics(model, assets), ...elsewhere(model, pages), ...docCoverage(model, pages)];
 }
 
 /** A picture of the model: any view but a page, a deck, or a roadmap. */
@@ -180,6 +180,20 @@ function elsewhere(model: Model, pages: ReadonlyMap<string, DocPage>): Diagnosti
     const page = v.kind === 'doc' && v.beside === undefined && !required.has(v.id) ? pages.get(v.id) : undefined;
     if (!page || page.nodes.length || page.figures.some((f) => pictures.has(f)) || page.links.some((l) => pictures.has(l.view))) continue;
     out.push({ severity: 'warning', code: 'doc-elsewhere', message: `page ${v.id} names none of this document's boxes or pictures`, path: `views.${v.id}`, hint: 'A page about another subject is a document of its own; move it there and link back with [[document>box]]' });
+  }
+  return out;
+}
+
+/** A glossary page's terms that one word names twice, and terms that say nothing (VAN-3099). */
+function glossaryDiagnostics(model: Model, assets: AssetSource | undefined): Diagnostic[] {
+  const out: Diagnostic[] = [];
+  for (const v of model.views) {
+    if (v.kind !== 'doc' || v.glossary === undefined) continue;
+    const text = docText(v, assets);
+    if (text === undefined) continue;
+    for (const p of glossaryProblems(parseGlossary(text))) {
+      out.push({ severity: 'warning', code: p.code, message: `glossary ${v.id}, line ${p.line}: ${p.message}`, path: `views.${v.id}`, hint: p.code === 'glossary-duplicate' ? 'Give each meaning one term on the page; a word that means something else at another scope belongs in that scope\'s glossary' : 'Write what the term means under its heading, or mark it Status: not yet defined with what is known' });
+    }
   }
   return out;
 }

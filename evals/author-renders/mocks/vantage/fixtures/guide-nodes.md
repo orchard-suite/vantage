@@ -55,6 +55,9 @@ have to look up, and that is what makes a view worth keeping open.
         size: icon             # a big icon with a caption and no box: the inventory look
 ```
 
+- `terms` names the glossary terms the box is about (`terms: [cost-plus]`);
+  a hub lists them in its panel, each linked to its nearest definition
+  (see Glossary).
 - `facts` are `Label: value` lines inside the box. Use them for ids, cost
   centers, address ranges, SKUs, owners, dates.
 - `value` is one big figure. A box with a value is a card: price, count,

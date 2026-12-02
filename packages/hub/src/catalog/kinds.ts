@@ -60,6 +60,23 @@ export const BLUEPRINTS: readonly Blueprint[] = [
     relations: { workspace: rel('workspace', 'Workspace', 'Documents') },
   },
   {
+    id: `${PREFIX}term`,
+    title: 'Term',
+    group: GROUP,
+    description: inventory("one of the estate's own words, defined at the scope it belongs to by its steward, on a glossary page (VAN-3099)."),
+    fields: {
+      definition: { type: 'markdown', title: 'Definition' },
+      aliases: { type: 'array', title: 'Other names' },
+      steward: { type: 'string', title: 'Steward', description: 'Who may change it, as the glossary names them.' },
+      source: { type: 'string', title: 'Source', description: 'Where its meaning comes from: a record, a page, a link, or a person.' },
+      status: { type: 'string', title: 'Status' },
+      defined: { type: 'boolean', title: 'Defined', description: 'False while its meaning is not yet settled; its definition is then what is known.' },
+      scope: { type: 'string', title: 'Scope', description: 'The scope it belongs to: a scope id, estate, or workspace:<slug>.' },
+      url,
+    },
+    relations: { document: rel('document', 'Glossary', 'Terms') },
+  },
+  {
     id: `${PREFIX}registry`,
     title: 'Registry',
     group: GROUP,

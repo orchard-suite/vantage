@@ -205,11 +205,13 @@ export class HubClient {
   private readonly base: string;
   private readonly api: string;
   private readonly csrf: string | undefined;
+  private readonly documentId: string;
 
   constructor(hub: BundleHub) {
     this.version = hub.version;
     this.canEdit = hub.canEdit;
     this.base = `${hub.apiBase}/documents/${encodeURIComponent(hub.documentId)}`;
+    this.documentId = hub.documentId;
     this.api = hub.apiBase;
     this.csrf = hub.csrf;
   }
@@ -281,7 +283,8 @@ export class HubClient {
 
   /** Where each key opens for this reader (VAN-0005); a key it may not open is left out. */
   async links(keys: readonly string[]): Promise<{ links: Record<string, KeyLink> }> {
-    const res = await fetch(`${this.api}/links?keys=${encodeURIComponent(keys.join(','))}`, { headers: { accept: 'application/json' }, credentials: 'same-origin' });
+    // A term links the nearest definition from this document's workspace (VAN-3099).
+    const res = await fetch(`${this.api}/links?keys=${encodeURIComponent(keys.join(','))}&document=${encodeURIComponent(this.documentId)}`, { headers: { accept: 'application/json' }, credentials: 'same-origin' });
     if (!res.ok) throw new HubError(res.status, `request failed (${res.status})`, undefined);
     return (await res.json()) as { links: Record<string, KeyLink> };
   }

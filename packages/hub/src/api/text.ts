@@ -5,6 +5,8 @@
  * text the agent verbs answer, read through the same module; here nothing
  * is cut to a size, because a program reads it and no model does.
  */
+import { workspaceRole } from '../authz.ts';
+import { workspaceAt } from '../text/workspace-at.ts';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
@@ -67,11 +69,16 @@ export function textRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     const input = await body(c, WriteBody);
     return c.json({ results: await write(ctx, p, input.writes, input.assets, { message: input.message, surface: p.surface }) });
   });
-  reg.add({ method: 'get', path: '/links', summary: `Where each key opens for the caller (VAN-0005): keys=VAN-12,SHOP-2001 answers { links: { <key>: { url, title, kind } } }. A key that names nothing the caller may open is left out, so it stays plain text. At most ${KEYS_MAX} keys`, tag: 'text', query: ['keys'], auth: 'user' });
+  reg.add({ method: 'get', path: '/links', summary: `Where each key opens for the caller (VAN-0005): keys=VAN-12,SHOP-2001 answers { links: { <key>: { url, title, kind } } }. A key that names nothing the caller may open is left out, so it stays plain text. A term's key (term:cost-plus, VAN-3099) links the nearest term from the workspace at= names (or the one that holds document=<id>), its definition the title. At most ${KEYS_MAX} keys`, tag: 'text', query: ['keys', 'at', 'document'], auth: 'user' });
   app.get('/links', async (c) => {
     const keys = (c.req.query('keys') ?? '').split(',').map((k) => k.trim()).filter(Boolean);
     if (keys.length > KEYS_MAX) throw badRequest(`links reads at most ${KEYS_MAX} keys in one call`);
-    return c.json({ links: Object.fromEntries(await linksFor(ctx, principal(c), keys)) });
+    const p = principal(c);
+    const slug = c.req.query('at');
+    const docId = c.req.query('document');
+    const held = docId ? (await ctx.dbRead.query<{ workspace_id: string }>('select workspace_id from documents where id = $1 and org_id = $2', [docId, p.orgId]))[0]?.workspace_id : undefined;
+    const at = slug ? (await workspaceAt(ctx, p, slug, 'viewer')).id : held && (await workspaceRole(ctx.db, p, held)) ? held : undefined;
+    return c.json({ links: Object.fromEntries(await linksFor(ctx, p, keys, undefined, at)) });
   });
 
   return app;

@@ -58,8 +58,11 @@ export function docCoverage(model: Model, pages: ReadonlyMap<string, DocPage>): 
   const copied: string[] = [];
   const unnamed: string[] = [];
   const named = new Set<string>();
+  // A glossary's terms are words, not parts of the model: its sections name no box by design (VAN-3099).
+  const glossaries = new Set(model.views.flatMap((v) => (v.kind === 'doc' && v.glossary !== undefined ? [v.id] : [])));
   for (const [id, page] of pages) {
     for (const n of page.nodes) named.add(n);
+    if (glossaries.has(id)) continue;
     for (const s of page.sections) {
       for (const f of facts) if (contains(s.text, f.value)) copied.push(`${where(id, s)} types ${f.label ? `${f.label}: ` : ''}${f.value} (box ${f.node})`);
       if (s.words >= PROSE_WORDS && !s.nodes.length && !s.views.length && model.nodes.size) unnamed.push(where(id, s));

@@ -5,6 +5,7 @@
  */
 import { timeThing } from '../time/settings.ts';
 import { timesheetLink, timesheetThing } from '../time/text.ts';
+import { glossaryThing } from '../glossary/text.ts';
 import { STALE, staleOf } from './stale.ts';
 import { mine, mineText } from '../tracking/mine.ts';
 import type { AppContext } from '../context.ts';
@@ -197,6 +198,8 @@ export async function readThing(ctx: AppContext, p: Principal, given: Address): 
       const t = await timesheetThing(ctx, p, a.period, a.person);
       return { address: t.address, version: t.version, text: t.text, kind: 'yaml', link: timesheetLink(ctx, t.period, a.person) };
     }
+    case 'glossary':
+      return { ...(await glossaryThing(ctx, p, a.workspace)), kind: 'markdown' };
     default:
       throw badRequest(`${thingAddress(a) || 'that'} has no text of its own; vantage_outline it for what is inside`);
   }

@@ -17,7 +17,7 @@ import type { Principal } from '../auth/principal.ts';
 import { loadModelFromText, type ResolvedRoadmapView } from '@vantage/model';
 import type { RoadmapData } from '@vantage/layout';
 import { queryRoadmap, roadmapOf } from '../tracking/roadmap-view.ts';
-import { keysIn, type KeyLink } from '@vantage/model';
+import { keysIn, termKeysIn, type KeyLink } from '@vantage/model';
 import { linksFor } from '../text/links.ts';
 
 export interface ProducerInput {
@@ -48,10 +48,10 @@ async function roadmapsFor(ctx: AppContext, yaml: string, reader: Principal | un
  * for, and for a publication, which has none, whatever the organization
  * holds, since the hub still asks each reader who follows a link to sign in.
  */
-async function copyLinks(ctx: AppContext, version: VersionRow, files: Readonly<Record<string, Uint8Array>>, reader: Principal | undefined): Promise<Record<string, KeyLink>> {
+async function copyLinks(ctx: AppContext, version: VersionRow, files: Readonly<Record<string, Uint8Array>>, reader: Principal | undefined, workspaceId: string): Promise<Record<string, KeyLink>> {
   const text = new TextDecoder();
   const words = [version.yaml, ...Object.entries(files).filter(([path]) => /\.md$/i.test(path)).map(([, bytes]) => text.decode(bytes))];
-  const links = await linksFor(ctx, reader ?? { orgId: version.org_id, copy: true }, keysIn(...words));
+  const links = await linksFor(ctx, reader ?? { orgId: version.org_id, copy: true }, [...keysIn(...words), ...termKeysIn(...words)], undefined, workspaceId);
   // A copy leaves the hub, so it carries where each thing opens and nothing it is called.
   return Object.fromEntries([...links].map(([k, l]) => [k, { url: l.url }]));
 }
@@ -78,7 +78,7 @@ export function hubProducer(ctx: AppContext, input: ProducerInput): Producer {
       }
     }
     const roadmaps = await roadmapsFor(ctx, version.yaml, input.reader, input.onWarning);
-    const keys = await copyLinks(ctx, version, resources.files, input.reader);
+    const keys = await copyLinks(ctx, version, resources.files, input.reader, document.workspace_id);
     log.info('produce.start', { formats: publication.formats, views: publication.views ?? [], titleBlock: Boolean(publication.titleBlock), theme: publication.theme ?? null, stored: Object.keys(stored).length });
     const out = await ctx.render.run('produce', {
       yaml: version.yaml,

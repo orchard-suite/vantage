@@ -5,7 +5,10 @@
  * `![caption](view:requests)`), links a heading of any doc view
  * (`[text](view:rules#R-0019)`), and cites a decision record
  * (`[[decision:SHOP-2001]]` or `[text](decision:SHOP-2001)`), which a hub
- * turns into a link to the record. Any of the first three may name another
+ * turns into a link to the record, and names a glossary term
+ * (`[[term:Cost Plus]]`, `[[term:cost-plus|our price]]`, or
+ * `[text](term:cost-plus)`), which a hub links to the nearest definition
+ * with the definition on hover (VAN-3099). Any of the first three may name another
  * document of the workspace with its slug in front (`[[map>catalog]]`,
  * `view:map>seam`), drawn from what `away` answers (VAN-3040). The viewer fills each of those in from the
  * model on the page. A key written bare (`VAN-12`, `SHOP-2001`) links to
@@ -19,7 +22,7 @@
  */
 import MarkdownIt from 'markdown-it';
 import type Token from 'markdown-it/lib/token.mjs';
-import { isDocumentPath, KEYS_MAX, splitKeys, type KeyLinks } from '@vantage/model';
+import { isDocumentPath, KEYS_MAX, splitKeys, termKey, type KeyLinks } from '@vantage/model';
 import { awayHref, splitAway } from './away.ts';
 
 export interface DocHeading {
@@ -52,6 +55,8 @@ export interface DocPage {
   readonly items: readonly string[];
   /** Text shaped like a key, written bare in the prose (VAN-0005), in order of first mention; a hub links the ones that name a thing. */
   readonly keys: readonly string[];
+  /** Glossary terms the page names, as their keys (`term:cost-plus`), in order of first mention (VAN-3099). */
+  readonly terms: readonly string[];
   /** Files attached to the document the page embeds, as paths inside its folder, in order of first mention. */
   readonly files: readonly string[];
   /** Picture paths the page writes that leave the document's folder or are not paths, as written. */
@@ -107,6 +112,7 @@ interface Env {
   readonly decisions: string[];
   readonly items: string[];
   readonly keys: string[];
+  readonly terms: string[];
   /** What each key links to for the reader; undefined when the page is drawn for every reader, and a hub links it later. */
   readonly keyLinks: KeyLinks | undefined;
   readonly files: string[];
@@ -165,7 +171,7 @@ function build(): MarkdownIt {
   md.linkify.set({ fuzzyLink: false });
   const esc = md.utils.escapeHtml;
   const allowed = md.validateLink.bind(md);
-  md.validateLink = (url) => /^(node|view|decision|item):/i.test(url) || allowed(url);
+  md.validateLink = (url) => /^(node|view|decision|item|term):/i.test(url) || allowed(url);
   // An item a page names: the hub's viewer fills in its live state for a reader who may see it, and leaves the key plain for one who may not.
   // A key's link when the page is drawn for one reader: its address and its title, or nothing when the reader may not open it.
   const linked = (env: Env, key: string): string => {
@@ -179,6 +185,14 @@ function build(): MarkdownIt {
   const decision = (env: Env, ref: string, text: string | undefined): string => {
     note(env.decisions, ref, (d) => d === ref);
     return `<a class="v-decision" data-decision="${esc(ref)}"${linked(env, ref)}>${text === undefined ? '' : esc(text || ref)}`;
+  };
+  // A term: the hub links it to the nearest definition, with the definition as its title; one that names nothing the reader may see stays words.
+  const term = (env: Env, words: string, text: string | undefined): string => {
+    const key = termKey(words);
+    note(env.terms, key, (k) => k === key);
+    const hit = env.keyLinks?.get(key);
+    const link = hit ? ` href="${esc(hit.url)}"${hit.title ? ` title="${esc(hit.title)}"` : ''}` : '';
+    return `<a class="v-term" data-term="${esc(key)}"${link}>${text === undefined ? '' : esc(text || words)}`;
   };
   // A bare key: a link for a reader who may open it, plain text for one who may not, and a mark the hub fills in when drawn for every reader.
   md.renderer.rules['keyref'] = (tokens, i, _o, env: Env) => {
@@ -228,6 +242,7 @@ function build(): MarkdownIt {
     const { node, text } = tokens[i]!.meta as { node: string; text: string };
     if (/^decision:/i.test(node)) return `${decision(env, node.slice(9).trim(), text)}</a>`;
     if (/^item:/i.test(node)) return `${item(env, node.slice(5).trim(), text)}</a>`;
+    if (/^term:/i.test(node)) return `${term(env, node.slice(5).trim(), text)}</a>`;
     const away = splitAway(node);
     if (away) return `${awayBox(env, away.document, away.ref, text)}</a>`;
     note(env.nodes, node, (n) => n === node);
@@ -281,6 +296,7 @@ function build(): MarkdownIt {
     const href = t.attrGet('href') ?? '';
     if (/^decision:/i.test(href)) return decision(env, decodeURIComponent(href.slice(9)).trim(), undefined);
     if (/^item:/i.test(href)) return item(env, decodeURIComponent(href.slice(5)).trim(), undefined);
+    if (/^term:/i.test(href)) return term(env, decodeURIComponent(href.slice(5)).trim(), undefined);
     if (/^node:/i.test(href)) {
       const node = decodeURIComponent(href.slice(5));
       const away = splitAway(node);
@@ -345,10 +361,10 @@ let shared: MarkdownIt | undefined;
  */
 export function renderDoc(viewId: string, markdown: string, files?: DocFiles, away?: DocAway, links?: KeyLinks): DocPage {
   shared ??= build();
-  const env: Env = { viewId, headings: [], nodes: [], figures: [], links: [], decisions: [], items: [], keys: [], keyLinks: links, files: [], refused: [], draw: files, taken: new Set(), awayRefs: [], away };
+  const env: Env = { viewId, headings: [], nodes: [], figures: [], links: [], decisions: [], items: [], keys: [], terms: [], keyLinks: links, files: [], refused: [], draw: files, taken: new Set(), awayRefs: [], away };
   const tokens: Token[] = shared.parse(markdown, env);
   const html = shared.renderer.render(tokens, shared.options, env);
-  return { html, headings: env.headings, nodes: env.nodes, figures: env.figures, links: env.links, decisions: env.decisions, items: env.items, keys: env.keys, files: env.files, refused: env.refused, sections: sectionsOf(tokens), away: env.awayRefs };
+  return { html, headings: env.headings, nodes: env.nodes, figures: env.figures, links: env.links, decisions: env.decisions, items: env.items, keys: env.keys, terms: env.terms, files: env.files, refused: env.refused, sections: sectionsOf(tokens), away: env.awayRefs };
 }
 
 /** Cuts the parsed page at its headings, after the heading rule gave each its anchor. */
@@ -385,7 +401,7 @@ function sectionsOf(tokens: readonly Token[]): DocSection[] {
       else if (k.type === 'noderef') {
         const { node, text } = k.meta as { node: string; text: string };
         // A box of another document counts as a box the section names (VAN-3040).
-        if (!/^(decision|item):/i.test(node)) note(cur.nodes, node, (n) => n === node);
+        if (!/^(decision|item|term):/i.test(node)) note(cur.nodes, node, (n) => n === node);
         if (text) cur.text.push(text);
       } else if (k.type === 'link_open' || k.type === 'image') {
         const href = k.attrGet(k.type === 'image' ? 'src' : 'href') ?? '';
