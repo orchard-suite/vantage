@@ -3040,6 +3040,26 @@ the run's own claims and record stay. Each item it touches takes a note
 naming the run. The run's person, the delegation's grantor, or an admin
 undoes it; an agent never does.
 
+### Agent templates
+
+An estate's agent templates are kinds of agent a runtime such as Graft
+runs. Each is an entry of the catalog's `agent_template` blueprint, which
+the runtime writes, and a named agent here that signs in with an
+automation token of its own. With the hub's catalog setting
+(`CATALOG_ASK`), an item offers its reader the templates offered on its
+kind (the entry's `offered` field), whose agent's token reaches its
+workspace, and that the catalog lets the reader see. A template held for
+vetting is seen by its vetting audience alone, so only they are offered
+it.
+
+- `GET /api/v1/items/<key>/templates` lists them, with `mayHand`: only
+  the item's owner hands it over.
+- `POST /api/v1/items/<key>/hand` with `{"template": "<name>"}` asks the
+  catalog again and delegates the item to that template's agent. The
+  delegation goes onto the broker as every item event does, and fires
+  each routine `on: delegated` of that agent. The hub starts no sandbox
+  and calls no runtime: the runtime hears of the item and starts on it.
+
 ### Risks and requests
 
 A program keeps its risks and its front door beside its work, in kinds

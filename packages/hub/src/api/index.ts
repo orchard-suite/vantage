@@ -39,6 +39,7 @@ import { runRoutes } from './runs.ts';
 import { analyticsRoutes } from './analytics.ts';
 import { delegationRoutes } from './delegations.ts';
 import { routineRoutes } from './routines.ts';
+import { templateRoutes } from './templates.ts';
 import { policyRoutes } from './policies.ts';
 import { steeringRoutes } from './steering.ts';
 import { eventRoutes } from './events.ts';
@@ -48,7 +49,7 @@ import { prefRoutes } from './prefs.ts';
 import { displayRoutes } from './displays.ts';
 import { paletteRoutes } from './palette.ts';
 
-export const API_VERSION = '2.8.0';
+export const API_VERSION = '2.9.0';
 
 export interface Api {
   readonly app: Hono<HubEnv>;
@@ -98,6 +99,7 @@ export function apiRoutes(ctx: AppContext): Api {
   app.route('/', itemRoutes(ctx, reg));
   app.route('/', delegationRoutes(ctx, reg));
   app.route('/', routineRoutes(ctx, reg));
+  app.route('/', templateRoutes(ctx, reg));
   app.route('/', policyRoutes(ctx, reg));
   app.route('/', steeringRoutes(ctx, reg));
   app.route('/', eventRoutes(ctx, reg));
