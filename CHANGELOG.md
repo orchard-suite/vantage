@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.127.1](https://github.com/orchard-suite/vantage/compare/v4.127.0...v4.127.1) (2026-12-02)
+
+### Bug Fixes
+
+* **vantage:** capacity is the calendar as it stands ([4d46c10](https://github.com/orchard-suite/vantage/commit/4d46c1088e1dec4a1fe2f2f56dd4d68fa7844797))
+
 ## [4.127.0](https://github.com/orchard-suite/vantage/compare/v4.126.1...v4.127.0) (2026-12-02)
 
 ### Features
