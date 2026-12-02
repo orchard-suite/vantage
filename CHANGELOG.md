@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.91.1](https://github.com/orchard-suite/vantage/compare/v4.91.0...v4.91.1) (2026-12-02)
+
+### Bug Fixes
+
+* **vantage:** wait out busy jira, renew hub token ([443b2b2](https://github.com/orchard-suite/vantage/commit/443b2b2624f622e862bd22bd4420c9bb8ae98d3c))
+
 ## [4.91.0](https://github.com/orchard-suite/vantage/compare/v4.90.0...v4.91.0) (2026-12-02)
 
 ### Features
