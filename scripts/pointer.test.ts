@@ -121,6 +121,8 @@ describe('standard hook', () => {
     const plugin = join(scratch, 'plugin');
     mkdirSync(join(plugin, 'scripts'), { recursive: true });
     for (const f of ['standard-check.sh', 'pointer.sh']) copyFileSync(join(SCRIPTS, f), join(plugin, 'scripts', f));
+    mkdirSync(join(plugin, 'packages', 'cli', 'src'), { recursive: true });
+    writeFileSync(join(plugin, 'packages', 'cli', 'src', 'main.ts'), '');
     // A stand-in bun: it records each call, makes node_modules on install, and answers the standard command with one line.
     const bin = join(scratch, 'bin');
     mkdirSync(bin, { recursive: true });
@@ -132,6 +134,22 @@ describe('standard hook', () => {
     expect(out).toBe('Vantage: one line');
     expect(existsSync(join(plugin, 'node_modules'))).toBe(true);
     expect(readFileSync(calls, 'utf8').split('\n')[0]).toBe('install --frozen-lockfile');
+  });
+
+  test('is silent and runs nothing in an install with no CLI beside it, as from the published zip', () => {
+    const plugin = join(scratch, 'zip-plugin');
+    mkdirSync(join(plugin, 'scripts'), { recursive: true });
+    for (const f of ['standard-check.sh', 'pointer.sh']) copyFileSync(join(SCRIPTS, f), join(plugin, 'scripts', f));
+    const bin = join(scratch, 'zip-bin');
+    mkdirSync(bin, { recursive: true });
+    const calls = join(scratch, 'zip-bun-calls');
+    writeFileSync(join(bin, 'bun'), `#!/bin/sh\necho "$*" >> "${calls}"\necho "Vantage: one line"\n`);
+    chmodSync(join(bin, 'bun'), 0o755);
+    const mapped = repo('git@github.com:acme-tools/widgets.git', 'document: widgets\n');
+    const run = Bun.spawnSync(['sh', join(plugin, 'scripts', 'standard-check.sh')], { env: env({ CLAUDE_PROJECT_DIR: mapped, PATH: `${bin}:${process.env['PATH'] ?? ''}` }) });
+    expect(run.exitCode).toBe(0);
+    expect(run.stdout.toString().trim()).toBe('');
+    expect(existsSync(calls)).toBe(false);
   });
 
   test('says in one line that the mapped hub did not answer and no copy is here yet', () => {

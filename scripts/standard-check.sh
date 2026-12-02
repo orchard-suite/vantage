@@ -6,7 +6,8 @@
 # old the copy is (VAN-5007). The plugin's packages are installed first
 # when they are not yet, as the MCP server's start does, so the first
 # session after an update says its line too. Silent outside a mapped
-# repository, without bun, when the install fails, and when this machine
+# repository, without bun, when the install fails, when the plugin has no
+# CLI beside it (an install from the published zip), and when this machine
 # is signed in to another hub or to none.
 set -u
 dir="${CLAUDE_PROJECT_DIR:-$PWD}"
@@ -19,5 +20,6 @@ hub="$(field hub)"
 workspace="$(field workspace)"
 [ -n "$hub" ] && [ -n "$workspace" ] || exit 0
 command -v bun >/dev/null 2>&1 || exit 0
+[ -f "$here/../packages/cli/src/main.ts" ] || exit 0
 [ -d "$here/../node_modules" ] || (cd "$here/.." && bun install --frozen-lockfile >/dev/null 2>&1) || exit 0
 exec bun "$here/../packages/cli/src/main.ts" standard --hub "$hub" --workspace "$workspace" 2>/dev/null

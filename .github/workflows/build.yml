@@ -57,7 +57,8 @@ jobs:
   #   ghcr.io/orchard-suite/vantage:plugin-<version>
   # signed like the images. It carries the remote MCP wiring, which connects
   # to a hosted hub's /mcp; the repository's own .mcp.json runs the local
-  # bridge from a checkout and is not in the zip.
+  # bridge from a checkout and is not in the zip. scripts/plugin-zip.test.ts
+  # fails when a shipped file names a path this list leaves out.
   plugin:
     runs-on: ubuntu-latest
     permissions:
@@ -77,4 +78,6 @@ jobs:
             scripts/mcp-headers.sh scripts/mcp-headers.sh
             scripts/onboard-check.sh scripts/onboard-check.sh
             scripts/pointer.sh scripts/pointer.sh
+            scripts/standard-check.sh scripts/standard-check.sh
+            scripts/deck-route.sh scripts/deck-route.sh
             hooks hooks
