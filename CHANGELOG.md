@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.127.0](https://github.com/orchard-suite/vantage/compare/v4.126.1...v4.127.0) (2026-12-02)
+
+### Features
+
+* **vantage:** domain and house lines, rules_from ([a5961eb](https://github.com/orchard-suite/vantage/commit/a5961eb4df497ee74731500bfead0ed3f9efbc43))
+
 ## [4.126.1](https://github.com/orchard-suite/vantage/compare/v4.126.0...v4.126.1) (2026-12-02)
 
 ### Bug Fixes
