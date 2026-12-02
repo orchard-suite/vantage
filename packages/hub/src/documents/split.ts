@@ -2,14 +2,13 @@
  * Splitting a document: some of its views now live in another document.
  * What a view needs there (its boxes, its relations, its page) is the
  * author's to write, so the other document must already hold each view.
- * The split takes the views out of this one in one version and remembers
- * where each went (view_aliases), so an old link that names a view by
- * `?view=` opens the document that holds it now (viewMovedTo). A view the
- * document no longer holds is only remembered: that is how a split made
- * by hand is recorded after the fact.
+ * The split takes the views out of this one in one version, and each
+ * view's place here becomes an alias of the view the other document holds
+ * (VAN-3045), so an old link that names a view by `?view=` opens the
+ * document that holds it now. A view the document no longer holds is only
+ * remembered: that is how a split made by hand is recorded after the fact.
  */
 import type { AppContext } from '../context.ts';
-import type { Db } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
 import { requireWorkspace, type WorkspaceRow } from '../authz.ts';
 import { audit } from '../audit.ts';
@@ -18,6 +17,7 @@ import { editDocument } from './edit.ts';
 import { documentsOf } from './model.ts';
 import { documentBySlug, headVersion, type DocumentRow } from './repo.ts';
 import type { MoveActor } from './move.ts';
+import { thingAt } from '../identity/things.ts';
 
 export interface SplitResult {
   /** The views this split took out of the document; the rest it had already lost. */
@@ -76,10 +76,12 @@ export async function splitViews(
   }
   await ctx.db.transaction(async (tx) => {
     for (const v of ids) {
+      const there = await thingAt(tx, actor.orgId, ['view', 'page'], to.id, v);
+      if (!there || there.alias || there.thing.deleted_at !== null) continue;
       await tx.query(
-        `insert into view_aliases (document_id, view_id, to_document_id) values ($1, $2, $3)
-         on conflict (document_id, view_id) do update set to_document_id = excluded.to_document_id, created_at = now()`,
-        [from.id, v, to.id],
+        `insert into thing_aliases (org_id, kind, home_id, name, thing_id) values ($1, $2, $3, $4, $5)
+         on conflict (org_id, kind, home_id, name) do update set thing_id = excluded.thing_id, created_at = now()`,
+        [actor.orgId, there.thing.kind, from.id, v, there.thing.id],
       );
     }
     const details = { documentId: from.id, slug: from.slug, into: to.id, intoSlug: to.slug, views: ids, taken };
@@ -87,17 +89,4 @@ export async function splitViews(
   });
   ctx.log.info('document.split', { documentId: from.id, into: to.id, views: ids, taken, by: actor.userId });
   return { taken, views: ids };
-}
-
-/** Where a view that left this document by a split went, as workspace/document; undefined when none did, or the document holds it again. */
-export async function viewMovedTo(db: Db, document: DocumentRow, viewId: string): Promise<string | undefined> {
-  const rows = await db.query<{ ws: string; slug: string }>(
-    `select w.slug as ws, d.slug from view_aliases a join documents d on d.id = a.to_document_id join workspaces w on w.id = d.workspace_id
-      where a.document_id = $1 and a.view_id = $2`,
-    [document.id, viewId],
-  );
-  const r = rows[0];
-  if (!r) return undefined;
-  const head = await headVersion(db, document);
-  return head && viewIdsOf(head).has(viewId) ? undefined : `${r.ws}/${r.slug}`;
 }

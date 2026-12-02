@@ -23,6 +23,7 @@ import { attestedText, bodyOf, cardOf, describeKind, filesOf, kindsFor, find as 
 import { runsPart } from '../tracking/item-runs.ts';
 import { put } from '../tracking/write.ts';
 import type { Address } from './address.ts';
+import { permanentAddress } from '../identity/permanent.ts';
 import { COMPUTED, itemTemplate, itemText, parseItemText, refuseFixed } from './item-text.ts';
 import type { TextThing } from './things.ts';
 import { boardLink, itemLink, workspaceSlug } from './links.ts';
@@ -38,6 +39,7 @@ const n = (x: number): string => x.toLocaleString('en-US');
 
 /** Turns a prefix or a key the hub knows as a kind's into a kind or an item address. */
 export async function placeAddress(ctx: AppContext, p: Principal, a: Address): Promise<Address> {
+  if (a.kind === 'permanent') return placeAddress(ctx, p, await permanentAddress(ctx, p, a.id, a.part));
   if (a.kind === 'registry' && (await kindByPrefix(ctx.db, p.orgId, a.prefix))) return { kind: 'kind', prefix: a.prefix, ...(a.part !== undefined ? { part: a.part } : {}) };
   if (a.kind === 'record' && !a.ref.startsWith('adr:')) {
     const prefix = a.ref.slice(0, a.ref.lastIndexOf('-'));

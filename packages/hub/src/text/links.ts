@@ -3,9 +3,8 @@
  * turns a key into it (VAN-0005). Every answer that names a thing links it
  * through here, so a document, a record, and an item link the same way
  * from find, outline, and a save; every page, picture, and copy links the
- * keys in its words through `linksFor`. It sits on today's item and record
- * lookups, so the resolver of every address (VAN-3045) can take its place
- * behind the same call.
+ * keys in its words through `linksFor`. Records are read through the one
+ * resolver (VAN-3045), so a number a record held before it moved still links.
  */
 import { keyPrefix, parseDecisionRef, splitKeys, type KeyLink, type KeyLinks } from '@vantage/model';
 import { parse as parseYaml } from 'yaml';
@@ -14,7 +13,8 @@ import type { Principal } from '../auth/principal.ts';
 import { maybe } from '../db/db.ts';
 import { accessibleWorkspaces } from '../authz.ts';
 import { reachOf, visibleWhere } from '../tracking/access.ts';
-import { refOf, resolveRefs } from '../decisions/repo.ts';
+import { refOf } from '../decisions/repo.ts';
+import { resolveRecords } from '../identity/records.ts';
 
 const at = (ctx: Pick<AppContext, 'config'>, ...parts: string[]): string => `${ctx.config.PUBLIC_URL}/w/${parts.map(encodeURIComponent).join('/')}`;
 
@@ -95,7 +95,7 @@ export async function linksFor(ctx: AppContext, reader: LinkReader, keys: Iterab
     return ref !== undefined && (ref.kind !== 'qualified' || regSet.has(ref.prefix)) && (ref.kind !== 'local' || home !== undefined);
   });
   if (records.length) {
-    const found = await resolveRefs(ctx.db, orgId, records, home);
+    const found = await resolveRecords(ctx.db, orgId, records, home);
     const open = isCopy(reader) ? undefined : new Map((await accessibleWorkspaces(ctx.db, reader)).map((w) => [w.id, w.slug]));
     const ids = [...new Set([...found.values()].map((f) => f.row.workspace_id))];
     const slugs = open ?? new Map((await ctx.dbRead.query<{ id: string; slug: string }>('select id, slug from workspaces where id = any($1::text[])', [ids])).map((w) => [w.id, w.slug]));

@@ -181,7 +181,7 @@ describe('roadmap items work out their state from proof', () => {
     expect(plan.items).toEqual([expect.objectContaining({ key: 'PLAN-1', horizon: 'next', effects: [{ rel: 'adds', id: 'cache' }, { rel: 'changes', id: 'api' }] })]);
     expect(plan.lifecycle).toBeUndefined();
     const stranger = await t.bearer('stranger');
-    expect((await t.json(`/api/v1/documents/${shop}/plan`, { headers: stranger.headers })).status).toBe(404);
+    expect((await t.json(`/api/v1/documents/${shop}/plan`, { headers: stranger.headers })).status).toBe(403);
     const roadmapDoc = (await t.ctx.db.query<{ id: string }>("select document_id as id from item_kinds where prefix = 'PLAN'"))[0]!.id;
     expect(((await t.json(`/api/v1/documents/${roadmapDoc}/plan`, { headers: me.headers })).body as { lifecycle?: unknown }).lifecycle).toBeUndefined();
   });

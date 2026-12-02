@@ -49,8 +49,9 @@ import { journalRoutes } from './journal.ts';
 import { prefRoutes } from './prefs.ts';
 import { displayRoutes } from './displays.ts';
 import { paletteRoutes } from './palette.ts';
+import { thingRoutes } from './things.ts';
 
-export const API_VERSION = '2.9.0';
+export const API_VERSION = '2.10.0';
 
 export interface Api {
   readonly app: Hono<HubEnv>;
@@ -79,6 +80,7 @@ export function apiRoutes(ctx: AppContext): Api {
   app.route('/', driftRoutes(ctx, reg));
   app.route('/', secretRoutes(ctx, reg));
   app.route('/', transferRoutes(ctx, reg));
+  app.route('/', thingRoutes(ctx, reg));
   app.route('/', iconRoutes(ctx, reg));
   app.route('/', shareRoutes(ctx, reg));
   app.route('/', previewRoutes(ctx, reg));

@@ -24,7 +24,7 @@ describe('library', () => {
     const starred = await (await t.app.request('/library?show=starred', { headers: ann.headers })).text();
     expect(starred).toContain('aria-pressed="true"');
     expect(starred).toContain('Sample');
-    expect((await t.app.request(`/api/v1/documents/${docId}/star`, { method: 'PUT', headers: bob.headers })).status).toBe(404);
+    expect((await t.app.request(`/api/v1/documents/${docId}/star`, { method: 'PUT', headers: bob.headers })).status).toBe(403);
     expect((await t.app.request(`/api/v1/documents/${docId}/star`, { method: 'DELETE', headers: ann.headers })).status).toBe(204);
     expect(await (await t.app.request('/library?show=starred', { headers: ann.headers })).text()).toContain('No starred documents here.');
   });

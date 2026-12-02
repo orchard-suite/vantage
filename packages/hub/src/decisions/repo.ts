@@ -6,7 +6,8 @@
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
-import { parseDecisionRef, qualifiedRef } from '@vantage/model';
+import { qualifiedRef } from '@vantage/model';
+import { resolveRecord } from '../identity/records.ts';
 import type { Alternative, Category, DecisionStatus, DecisionStub, Inherit, Position, Retire } from './types.ts';
 
 export interface RegistryRow {
@@ -98,7 +99,7 @@ export interface LinkRow {
   readonly target_id: string;
 }
 
-const PLACED = 'select d.*, r.prefix, r.workspace_id from decisions d join decision_registries r on r.id = d.registry_id';
+export const PLACED = 'select d.*, r.prefix, r.workspace_id from decisions d join decision_registries r on r.id = d.registry_id';
 
 export const refOf = (row: { prefix: string; number: number }): string => qualifiedRef(row.prefix, row.number);
 export const stubOf = (row: PlacedRow): DecisionStub => ({ id: row.id, ref: refOf(row), title: row.title, status: row.status });
@@ -137,7 +138,7 @@ export async function countDecisions(db: Db, registryIds: readonly string[]): Pr
 
 /** The numbers the registry holds: its records' numbers and the numbers records held before they moved. A discarded record (discard.ts) leaves no row, so its number is free again; every other number stays taken for good. */
 export async function takenNumbers(db: Db, registryId: string): Promise<number[]> {
-  return (await db.query<{ number: number }>('select number from decisions where registry_id = $1 union select number from decision_aliases where registry_id = $1', [registryId])).map((r) => r.number);
+  return (await db.query<{ number: number }>("select number from decisions where registry_id = $1 union select name::int from thing_aliases where kind = 'record' and home_id = $1", [registryId])).map((r) => r.number);
 }
 
 /** Holds the registry's numbers until the transaction ends, so two writers never take the same one. */
@@ -163,68 +164,9 @@ export async function placedByIds(db: Db, orgId: string, ids: readonly string[])
   return db.query<PlacedRow>(`${PLACED} where d.org_id = $1 and d.id = any($2::text[])`, [orgId, [...ids]]);
 }
 
-/** A record a citation found, and whether the citation is a number the record held before it moved. */
-export interface Resolved {
-  readonly row: PlacedRow;
-  readonly alias: boolean;
-}
-
-/**
- * The record a citation names: SHOP-2001 by prefix and number, adr:<ULID> by id, and ADR-2001 only
- * within `home`, the registry the citing text belongs to. A number a record held before it moved
- * still finds it, as an alias.
- */
-export async function resolveRef(db: Db, orgId: string, text: string, home?: string): Promise<Resolved | undefined> {
-  return (await resolveRefs(db, orgId, [text], home)).get(text);
-}
-
-/**
- * Every citation of a list at once, as resolveRef reads each: a document that cites fifty records
- * costs three queries, not a hundred. The map holds the citations that found a record.
- */
-export async function resolveRefs(db: Db, orgId: string, texts: readonly string[], home?: string): Promise<Map<string, Resolved>> {
-  const out = new Map<string, Resolved>();
-  const machine = new Map<string, string[]>();
-  // The registry each citation looks in, by prefix or (for a local number) by id, and its number.
-  const numbered = new Map<string, { match: 'prefix' | 'id'; key: string; number: number; texts: string[] }>();
-  for (const text of new Set(texts)) {
-    const ref = parseDecisionRef(text);
-    if (!ref) continue;
-    if (ref.kind === 'machine') {
-      machine.set(ref.id, [...(machine.get(ref.id) ?? []), text]);
-      continue;
-    }
-    if (ref.kind === 'local' && !home) continue;
-    const [match, key] = ref.kind === 'local' ? (['id', home!] as const) : (['prefix', ref.prefix] as const);
-    const k = `${match}\0${key}\0${ref.number}`;
-    const entry = numbered.get(k) ?? { match, key, number: ref.number, texts: [] };
-    entry.texts.push(text);
-    numbered.set(k, entry);
-  }
-  if (machine.size) for (const row of await placedByIds(db, orgId, [...machine.keys()])) for (const t of machine.get(row.id) ?? []) out.set(t, { row, alias: false });
-  for (const match of ['prefix', 'id'] as const) {
-    const wanted = [...numbered.values()].filter((e) => e.match === match);
-    if (!wanted.length) continue;
-    const pairs = [wanted.map((e) => e.key), wanted.map((e) => e.number)];
-    const byPlace = (key: string, number: number) => wanted.find((e) => e.key === key && e.number === number);
-    const live = await db.query<PlacedRow & { q_key: string; q_number: number }>(
-      `${PLACED.replace('select d.*', 'select d.*, q.key as q_key, q.number as q_number')} join unnest($2::text[], $3::int[]) as q(key, number) on r.${match} = q.key and d.number = q.number where d.org_id = $1`,
-      [orgId, ...pairs],
-    );
-    for (const { q_key, q_number, ...row } of live) for (const t of byPlace(q_key, q_number)?.texts ?? []) out.set(t, { row, alias: false });
-    const rest = wanted.filter((e) => !out.has(e.texts[0]!));
-    if (!rest.length) continue;
-    const moved = await db.query<PlacedRow & { q_key: string; q_number: number }>(
-      `${PLACED.replace('select d.*', 'select d.*, q.key as q_key, q.number as q_number')} join decision_aliases a on a.decision_id = d.id join decision_registries ar on ar.id = a.registry_id join unnest($2::text[], $3::int[]) as q(key, number) on ar.${match} = q.key and a.number = q.number where d.org_id = $1`,
-      [orgId, rest.map((e) => e.key), rest.map((e) => e.number)],
-    );
-    for (const { q_key, q_number, ...row } of moved) for (const t of byPlace(q_key, q_number)?.texts ?? []) if (!out.has(t)) out.set(t, { row, alias: true });
-  }
-  return out;
-}
-
+/** The record a citation names, through the one resolver (VAN-3045); a number it held before it moved still finds it. */
 export async function placedByRef(db: Db, orgId: string, text: string, home?: string): Promise<PlacedRow | undefined> {
-  return (await resolveRef(db, orgId, text, home))?.row;
+  return (await resolveRecord(db, orgId, text, home))?.row;
 }
 
 export interface AliasRow {
@@ -237,13 +179,14 @@ export interface AliasRow {
 /** The numbers each record held before it moved, oldest first. */
 export async function aliasesOf(db: Db, decisionIds: readonly string[]): Promise<AliasRow[]> {
   if (!decisionIds.length) return [];
-  return db.query<AliasRow>('select a.decision_id, a.registry_id, r.prefix, a.number from decision_aliases a join decision_registries r on r.id = a.registry_id where a.decision_id = any($1::text[]) order by a.created_at, r.prefix, a.number', [[...decisionIds]]);
+  return db.query<AliasRow>(
+    "select a.thing_id as decision_id, a.home_id as registry_id, r.prefix, a.name::int as number from thing_aliases a join decision_registries r on r.id = a.home_id where a.kind = 'record' and a.thing_id = any($1::text[]) order by a.created_at, r.prefix, a.name::int",
+    [[...decisionIds]],
+  );
 }
 
-/** Moves a record to a new registry and number: the old number stays with it as an alias, and an alias of its own at the new number is taken back. */
+/** Moves a record to a new registry and number; the database keeps the old number as its alias (VAN-3045). */
 export async function moveRow(db: Db, row: PlacedRow, to: { registryId: string; number: number }): Promise<void> {
-  await db.query('insert into decision_aliases (org_id, registry_id, number, decision_id) values ($1, $2, $3, $4)', [row.org_id, row.registry_id, row.number, row.id]);
-  await db.query('delete from decision_aliases where registry_id = $1 and number = $2 and decision_id = $3', [to.registryId, to.number, row.id]);
   await db.query('update decisions set registry_id = $2, number = $3, category = $4, updated_at = now() where id = $1', [row.id, to.registryId, to.number, Math.floor(to.number / 1000)]);
 }
 
@@ -331,7 +274,7 @@ export async function reindex(db: Db, id: string): Promise<void> {
   await db.query(
     `update decisions d set search =
         setweight(to_tsvector('simple', r.prefix || '-' || lpad(d.number::text, 4, '0') || ' adr-' || lpad(d.number::text, 4, '0')), 'A')
-     || setweight(to_tsvector('simple', coalesce((select string_agg(ar.prefix || '-' || lpad(a.number::text, 4, '0'), ' ') from decision_aliases a join decision_registries ar on ar.id = a.registry_id where a.decision_id = d.id), '')), 'A')
+     || setweight(to_tsvector('simple', coalesce((select string_agg(ar.prefix || '-' || lpad(a.name, 4, '0'), ' ') from thing_aliases a join decision_registries ar on ar.id = a.home_id where a.kind = 'record' and a.thing_id = d.id), '')), 'A')
      || setweight(to_tsvector('english', d.title), 'A')
      || setweight(to_tsvector('english', d.context || ' ' || d.decision || ' ' || d.consequences || ' ' || coalesce((select string_agg(a->>'option' || ' ' || (a->>'rejected'), ' ') from jsonb_array_elements(d.alternatives) a), '')), 'B')
      || setweight(to_tsvector('simple', coalesce((select string_agg(x, ' ') from jsonb_array_elements_text(d.deciders || d.authors) x), '') || ' ' || coalesce(d.owner, '')), 'C')

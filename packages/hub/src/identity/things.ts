@@ -1,0 +1,207 @@
+/**
+ * Every thing the hub keeps has one permanent id, minted when it is made
+ * and never reused, and one alias history (VAN-3045). The `things` table
+ * holds where each thing is now: its home (what it sits in) and its name
+ * there. Workspaces, documents, records, items, and comments keep their
+ * own rows' ids, and the database keeps their places here as their rows
+ * change. The parts of a document (views, boxes, pages, sections) have no
+ * rows of their own: each save names them, and syncParts keeps their ids.
+ */
+import { formatNumber } from '@vantage/model';
+import type { Db } from '../db/db.ts';
+import { randomId } from '../crypto.ts';
+
+export const THING_KINDS = ['workspace', 'document', 'page', 'section', 'view', 'box', 'record', 'item', 'comment', 'bundle'] as const;
+export type ThingKind = (typeof THING_KINDS)[number];
+
+export interface Thing {
+  readonly id: string;
+  readonly org_id: string;
+  readonly kind: ThingKind;
+  readonly home_id: string;
+  readonly name: string;
+  /** A view's file, when it shows a page. */
+  readonly path: string | null;
+  readonly workspace_id: string | null;
+  readonly created_at: Date;
+  readonly deleted_at: Date | null;
+}
+
+/** A part a document's version holds, as the save reads it. */
+export type Part =
+  | { readonly kind: 'view'; readonly name: string; readonly path?: string | undefined }
+  | { readonly kind: 'box'; readonly name: string }
+  | { readonly kind: 'page'; readonly name: string }
+  /** A heading of a page, by its file, or of a doc view with its text inline, by the view's id. */
+  | { readonly kind: 'section'; readonly name: string; readonly in: { readonly page: string } | { readonly view: string } };
+
+/** The address of a thing by its id alone: it never changes, so a link that must never break names it. */
+export const permanentAddress = (id: string): string => `x/${id}`;
+
+/** The permanent link in the hub's web pages. */
+export const permanentPath = (id: string): string => `/x/${encodeURIComponent(id)}`;
+
+const THING = 'select id, org_id, kind, home_id, name, path, workspace_id, created_at, deleted_at from things';
+
+export async function thingsById(db: Db, orgId: string, ids: readonly string[]): Promise<Thing[]> {
+  if (!ids.length) return [];
+  return db.query<Thing>(`${THING} where org_id = $1 and id = any($2::text[])`, [orgId, [...new Set(ids)]]);
+}
+
+export async function thingById(db: Db, orgId: string, id: string): Promise<Thing | undefined> {
+  return (await thingsById(db, orgId, [id]))[0];
+}
+
+/** The thing at a place now, or the one that held it as an alias, or the newest one that was there and is gone. */
+export async function thingAt(db: Db, orgId: string, kinds: readonly ThingKind[], homeId: string, name: string): Promise<{ thing: Thing; alias: boolean } | undefined> {
+  const live = await db.query<Thing>(`${THING} where org_id = $1 and kind = any($2::text[]) and home_id = $3 and name = $4 and deleted_at is null order by array_position($2::text[], kind) limit 1`, [orgId, [...kinds], homeId, name]);
+  if (live[0]) return { thing: live[0], alias: false };
+  const moved = await db.query<Thing>(
+    `select t.id, t.org_id, t.kind, t.home_id, t.name, t.path, t.workspace_id, t.created_at, t.deleted_at from thing_aliases a join things t on t.id = a.thing_id
+      where a.org_id = $1 and a.kind = any($2::text[]) and a.home_id = $3 and a.name = $4 order by array_position($2::text[], a.kind) limit 1`,
+    [orgId, [...kinds], homeId, name],
+  );
+  if (moved[0]) return { thing: moved[0], alias: true };
+  const gone = await db.query<Thing>(`${THING} where org_id = $1 and kind = any($2::text[]) and home_id = $3 and name = $4 order by deleted_at desc limit 1`, [orgId, [...kinds], homeId, name]);
+  return gone[0] ? { thing: gone[0], alias: false } : undefined;
+}
+
+/** Whether a place is an address another thing held before: it stays that thing's for good (VAN-3045). */
+export async function addressHeld(db: Db, orgId: string, kind: ThingKind, homeId: string, name: string, self?: string): Promise<boolean> {
+  return (await db.query('select 1 as x from thing_aliases a join things t on t.id = a.thing_id where a.org_id = $1 and a.kind = $2 and a.home_id = $3 and a.name = $4 and a.thing_id is distinct from $5 and t.deleted_at is null', [orgId, kind, homeId, name, self ?? null])).length > 0;
+}
+
+/** The places a thing held before, oldest first. */
+export async function aliasesOfThings(db: Db, ids: readonly string[]): Promise<{ thing_id: string; kind: ThingKind; home_id: string; name: string; created_at: Date }[]> {
+  if (!ids.length) return [];
+  return db.query('select thing_id, kind, home_id, name, created_at from thing_aliases where thing_id = any($1::text[]) order by created_at, home_id, name', [[...ids]]);
+}
+
+/**
+ * The address each thing has now, by id: `workspace`, `workspace/document`,
+ * `workspace/document/pages/x.md`, `workspace/document#view-or-box`, a
+ * page's `#heading`, `SHOP-2001`, `SHOP-12`. A comment is named by what it
+ * is on, with `#comment-<id>`. A thing whose home is gone has none.
+ */
+export async function addressesOf(db: Db, orgId: string, things: readonly Thing[]): Promise<Map<string, string>> {
+  const byId = new Map(things.map((t) => [t.id, t]));
+  // Each thing's home, up to the workspace, read a level at a time.
+  for (let wanted = homesWanted(byId); wanted.length; wanted = homesWanted(byId)) {
+    const found = await thingsById(db, orgId, wanted);
+    for (const t of found) byId.set(t.id, t);
+    if (found.length < wanted.length) break;
+  }
+  const records = [...byId.values()].filter((t) => t.kind === 'record').map((t) => t.home_id);
+  const items = [...byId.values()].filter((t) => t.kind === 'item').map((t) => t.home_id);
+  const prefixes = new Map<string, string>();
+  if (records.length) for (const r of await db.query<{ id: string; prefix: string }>('select id, prefix from decision_registries where id = any($1::text[])', [records])) prefixes.set(r.id, r.prefix);
+  if (items.length) for (const r of await db.query<{ id: string; prefix: string }>('select id, prefix from item_kinds where id = any($1::text[])', [items])) prefixes.set(r.id, r.prefix);
+  const memo = new Map<string, string | undefined>();
+  const at = (id: string): string | undefined => {
+    if (memo.has(id)) return memo.get(id);
+    const t = byId.get(id);
+    const home = (): string | undefined => (t ? at(t.home_id) : undefined);
+    let out: string | undefined;
+    if (!t) out = undefined;
+    else if (t.kind === 'workspace') out = t.name;
+    else if (t.kind === 'document') out = joined(home(), '/', t.name);
+    else if (t.kind === 'page') out = joined(home(), '/', t.name);
+    else if (t.kind === 'view' || t.kind === 'box' || t.kind === 'section') out = joined(home(), '#', t.name);
+    else if (t.kind === 'record') out = prefixes.has(t.home_id) ? `${prefixes.get(t.home_id)}-${formatNumber(Number(t.name))}` : undefined;
+    else if (t.kind === 'item') out = prefixes.has(t.home_id) ? `${prefixes.get(t.home_id)}-${t.name}` : undefined;
+    else if (t.kind === 'comment') out = joined(home(), '#comment-', t.id);
+    else out = permanentAddress(t.id);
+    memo.set(id, out);
+    return out;
+  };
+  const out = new Map<string, string>();
+  for (const t of things) {
+    const a = at(t.id);
+    if (a !== undefined) out.set(t.id, a);
+  }
+  return out;
+}
+
+function joined(home: string | undefined, sep: string, name: string): string | undefined {
+  return home === undefined ? undefined : `${home}${sep}${name}`;
+}
+
+/** The kinds whose address starts at their home's. */
+const NESTED: ReadonlySet<ThingKind> = new Set(['document', 'page', 'view', 'box', 'section', 'comment']);
+
+function homesWanted(byId: ReadonlyMap<string, Thing>): string[] {
+  const out = new Set<string>();
+  for (const t of byId.values()) if (NESTED.has(t.kind) && !byId.has(t.home_id)) out.add(t.home_id);
+  return [...out];
+}
+
+export async function addressOf(db: Db, orgId: string, thing: Thing): Promise<string | undefined> {
+  return (await addressesOf(db, orgId, [thing])).get(thing.id);
+}
+
+/**
+ * Keeps the ids of a document's parts as a version becomes its head: a
+ * part it still holds keeps its id, a new one gets one, one that comes
+ * back after it was gone takes its old id again, and one it no longer
+ * holds is gone from now on.
+ */
+export async function syncParts(tx: Db, doc: { readonly id: string; readonly org_id: string; readonly workspace_id: string }, versionId: string, parts: readonly Part[]): Promise<void> {
+  const flat = parts.filter((p): p is Exclude<Part, { kind: 'section' }> => p.kind !== 'section');
+  const pageIds = await placeAll(tx, doc, doc.id, ['view', 'box', 'page'], flat.map((p) => ({ kind: p.kind, name: p.name, path: p.kind === 'view' ? (p.path ?? null) : null })));
+  // A section sits in its page's thing, or in its view's when the page is the view's own text.
+  const byHome = new Map<string, { kind: ThingKind; name: string; path: null }[]>();
+  for (const p of parts) {
+    if (p.kind !== 'section') continue;
+    const home = 'page' in p.in ? pageIds.get(`page\0${p.in.page}`) : pageIds.get(`view\0${p.in.view}`);
+    if (!home) continue;
+    byHome.set(home, [...(byHome.get(home) ?? []), { kind: 'section', name: p.name, path: null }]);
+  }
+  const homes = [...pageIds.values()];
+  for (const home of homes) await placeAll(tx, doc, home, ['section'], byHome.get(home) ?? []);
+  await tx.query('update documents set parts_version_id = $2 where id = $1', [doc.id, versionId]);
+}
+
+/** Places exactly these parts in a home, by kind and name; answers each one's id by `kind\0name`. */
+async function placeAll(tx: Db, doc: { readonly org_id: string; readonly workspace_id: string }, homeId: string, kinds: readonly ThingKind[], wanted: readonly { kind: ThingKind; name: string; path: string | null }[]): Promise<Map<string, string>> {
+  const held = await tx.query<Thing>(`${THING} where home_id = $1 and kind = any($2::text[]) order by deleted_at desc nulls first`, [homeId, [...kinds]]);
+  const key = (kind: string, name: string): string => `${kind}\0${name}`;
+  const live = new Map<string, Thing>();
+  const gone = new Map<string, Thing>();
+  for (const t of held) {
+    const k = key(t.kind, t.name);
+    if (t.deleted_at === null) live.set(k, t);
+    else if (!gone.has(k)) gone.set(k, t);
+  }
+  const out = new Map<string, string>();
+  const fresh: { id: string; kind: ThingKind; name: string; path: string | null }[] = [];
+  const back: string[] = [];
+  const repath: { id: string; path: string | null }[] = [];
+  const seen = new Set<string>();
+  for (const w of wanted) {
+    const k = key(w.kind, w.name);
+    if (seen.has(k)) continue;
+    seen.add(k);
+    const t = live.get(k) ?? gone.get(k);
+    if (!t) {
+      const id = randomId();
+      fresh.push({ id, ...w });
+      out.set(k, id);
+      continue;
+    }
+    out.set(k, t.id);
+    if (t.deleted_at !== null) back.push(t.id);
+    if (t.path !== w.path) repath.push({ id: t.id, path: w.path });
+  }
+  const leaving = [...live.entries()].filter(([k]) => !seen.has(k)).map(([, t]) => t.id);
+  if (leaving.length) await tx.query('select things_gone(id) from unnest($1::text[]) as id', [leaving]);
+  if (back.length) await tx.query('update things set deleted_at = null, workspace_id = $2 where id = any($1::text[])', [back, doc.workspace_id]);
+  if (fresh.length) {
+    await tx.query(
+      `insert into things (id, org_id, kind, home_id, name, path, workspace_id)
+         select t.id, $1, t.kind, $2, t.name, t.path, $3 from jsonb_to_recordset($4::jsonb) as t(id text, kind text, name text, path text)`,
+      [doc.org_id, homeId, doc.workspace_id, JSON.stringify(fresh)],
+    );
+  }
+  for (const r of repath) await tx.query('update things set path = $2 where id = $1', [r.id, r.path]);
+  return out;
+}

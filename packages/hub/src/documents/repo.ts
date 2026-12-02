@@ -77,17 +77,6 @@ export async function documentBySlug(db: Db, workspaceId: string, slug: string):
   return maybe<DocumentRow>(db, `${DOC} where workspace_id = $1 and slug = $2`, [workspaceId, slug]);
 }
 
-/** Where the document that left this address went, as workspace/document; undefined when none did, or one is there again. */
-export async function movedTo(db: Db, workspaceId: string, slug: string): Promise<string | undefined> {
-  const r = await maybe<{ ws: string; slug: string }>(
-    db,
-    `select w.slug as ws, d.slug from document_aliases a join documents d on d.id = a.document_id join workspaces w on w.id = d.workspace_id
-      where a.workspace_id = $1 and a.slug = $2 and not exists (select 1 from documents x where x.workspace_id = $1 and x.slug = $2)`,
-    [workspaceId, slug],
-  );
-  return r ? `${r.ws}/${r.slug}` : undefined;
-}
-
 export async function documentById(db: Db, id: string): Promise<DocumentRow | undefined> {
   return maybe<DocumentRow>(db, `${DOC} where id = $1`, [id]);
 }

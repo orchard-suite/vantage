@@ -17,6 +17,7 @@ import { refreshBindSources } from './documents/save.ts';
 import { relayKinds } from './tracking/register.ts';
 import { backfillGrades } from './tracking/store.ts';
 import { backfillCitations } from './decisions/citations.ts';
+import { backfillParts } from './identity/backfill.ts';
 import { createRenderPool } from './render/pool.ts';
 import { openBlobStore } from './blob/index.ts';
 import type { AppContext } from './context.ts';
@@ -67,10 +68,11 @@ async function migrateHub(ctx: AppContext, config: Config, log: Logger): Promise
   const out = await migrate(ctx.db, log);
   const refreshed = await refreshBindSources(ctx.db, log);
   const cited = await backfillCitations(ctx);
+  const named = await backfillParts(ctx);
   const relaid = await relayKinds(ctx.db, log);
   const graded = await backfillGrades(ctx.db);
   await syncBroker(ctx.db, config);
-  process.stdout.write(`applied ${out.applied.length}, skipped ${out.skipped}, refreshed sources of ${refreshed} documents, indexed citations of ${cited.documents} documents and ${cited.records} records, laid ${relaid} kinds over their bases again, graded ${graded} done items\n`);
+  process.stdout.write(`applied ${out.applied.length}, skipped ${out.skipped}, refreshed sources of ${refreshed} documents, indexed citations of ${cited.documents} documents and ${cited.records} records, named the parts of ${named} documents, laid ${relaid} kinds over their bases again, graded ${graded} done items\n`);
   return out;
 }
 

@@ -9,6 +9,7 @@ import { docPages, docText, documentFiles, MapAssetSource, parseDeck, splitAway,
 import { documentCites, type Cite } from '../decisions/citations.ts';
 import { loadedSources, loadStored, searchText, type ImportMap } from '../documents/model.ts';
 import { documentForm, documentParts, type DocumentForm } from '../documents/form.ts';
+import type { Part } from '../identity/things.ts';
 
 export interface SaveFacts {
   readonly title: string | undefined;
@@ -30,6 +31,8 @@ export interface SaveFacts {
   readonly form: DocumentForm;
   /** How much: picture views, pages, or slides. */
   readonly parts: number | undefined;
+  /** Its views, boxes, pages, and the pages' sections, each a thing with an id of its own (VAN-3045). */
+  readonly things: readonly Part[];
 }
 
 /** One reference into another document, as the link index keeps it. */
@@ -69,6 +72,23 @@ function holdings(model: Model, assets: AssetSource): string[] {
   return out;
 }
 
+/** The parts a version holds: every view and box, each page file, and each page's headings. */
+export function partsOf(model: Model, assets: AssetSource): Part[] {
+  const out: Part[] = [...[...model.nodes.keys()].map((name): Part => ({ kind: 'box', name }))];
+  const files = new Map<string, string>();
+  for (const v of model.views) {
+    const file = v.kind === 'doc' && v.text === undefined ? v.file : undefined;
+    if (file !== undefined) files.set(v.id, file);
+    out.push({ kind: 'view', name: v.id, path: file });
+  }
+  for (const file of new Set(files.values())) out.push({ kind: 'page', name: file });
+  for (const [view, page] of docPages(model, assets)) {
+    const file = files.get(view);
+    for (const h of page.headings) out.push({ kind: 'section', name: h.id, in: file !== undefined ? { page: file } : { view } });
+  }
+  return out;
+}
+
 export function saveFacts(yaml: string, imports: ImportMap, files: Readonly<Record<string, Uint8Array>>): SaveFacts {
   const loaded = loadStored(yaml, imports);
   const model = loaded.model;
@@ -87,5 +107,6 @@ export function saveFacts(yaml: string, imports: ImportMap, files: Readonly<Reco
     holds: model ? holdings(model, assets) : [],
     form,
     parts: documentParts(model, form, assets),
+    things: model ? partsOf(model, assets) : [],
   };
 }
