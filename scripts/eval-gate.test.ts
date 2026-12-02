@@ -37,6 +37,11 @@ describe('the eval gate', () => {
     expect(faultsOf(result)).toEqual([`a run 2: ${altered}`]);
   });
 
+  test('a plugin folder too large for the harness to start a run in is a fault', () => {
+    const large = 'case "a": a plugin directory holds more than 20000 entries to check for eval directories — point the case at a smaller plugin directory';
+    expect(faultsOf({ cases: [{ name: 'a', arms: { with: [{ score: 0, error: large }] } }] })).toEqual([`a run 1: ${large}`]);
+  });
+
   test('noise near a fixed bar passes; a case far under its own scores fails; one with no finished run fails', () => {
     const baseline = { noisy: [0.87, 0.87, 0.8], broken: [1, 1, 0.95] };
     const verdicts = judge([{ name: 'noisy', scores: [0.8, 0.8, 0.8] }, { name: 'broken', scores: [0.4, 0.5, 0.3] }, { name: 'gone', scores: [] }], baseline);

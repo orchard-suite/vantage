@@ -15,9 +15,14 @@
  * judges anything: no case fails, no case runs
  * again, and no score is kept. The landing is simply run again later.
  *
+ * The suite runs in a copy of the tree: the files git tracks and the new
+ * ones it does not ignore, with the checkout's node_modules linked in. The
+ * harness walks the whole plugin folder and refuses a large one, and a
+ * checkout can hold other sessions' worktrees.
+ *
  *   bun scripts/eval-gate.ts            run the suite and judge it
  */
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -37,7 +42,7 @@ export const FAULT_EXIT = 75;
  * short, or a mocked answer the trace does not hold (Claude Code changed it
  * on the way, as its tool-search schema hint does to a tool error).
  */
-const MACHINERY = /hit your .*limit|usage limit|rate.?limit|\b429\b|\b529\b|overloaded|api error|E2BIG|ENOMEM|out of memory|posix_spawn|interrupted|not one the harness gave/i;
+const MACHINERY = /hit your .*limit|usage limit|rate.?limit|\b429\b|\b529\b|overloaded|api error|E2BIG|ENOMEM|out of memory|posix_spawn|interrupted|not one the harness gave|point the case at a smaller plugin directory/i;
 /** How the harness marks a grader that never reached a verdict. */
 const THREW = 'grader threw:';
 
@@ -158,11 +163,28 @@ class Fault extends Error {
 }
 
 /** Runs the suite, or one case, and answers each case's finished runs; a fault in the run throws. */
+/** A copy of the tree to run the suite in: what git tracks or would add, the checkout's node_modules, and the viewer built once. */
+function treeCopy(): string {
+  const dir = join(mkdtempSync(join(tmpdir(), 'vantage-eval-tree-')), 'vantage');
+  const listed = Bun.spawnSync(['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: root });
+  if (listed.exitCode !== 0) throw new Fault([`git ls-files failed: ${listed.stderr.toString().trim()}`]);
+  for (const file of new Set(listed.stdout.toString().split('\0').filter(Boolean))) {
+    if (existsSync(join(root, file))) cpSync(join(root, file), join(dir, file), { recursive: true, verbatimSymlinks: true });
+  }
+  symlinkSync(join(root, 'node_modules'), join(dir, 'node_modules'));
+  const built = Bun.spawnSync(['bun', 'run', 'build'], { cwd: dir, stdout: 'ignore', stderr: 'inherit' });
+  if (built.exitCode !== 0) throw new Fault([`the viewer did not build in the copy of the tree (exit ${built.exitCode})`]);
+  return dir;
+}
+
+let tree: string | undefined;
+
 function evaluate(only?: string): CaseRuns[] {
+  tree ??= treeCopy();
   const out = join(mkdtempSync(join(tmpdir(), 'vantage-eval-')), 'result.json');
   const filter = only ? ['--case', only] : [];
   // Every tool loads up front: with tool search on, Claude Code adds a schema hint to an error from a tool not yet loaded, and the harness throws the run out.
-  const run = Bun.spawnSync(['claude', 'plugin', 'eval', '.', ...filter, '--runs', String(RUNS), '--concurrency', '8', '--judge-model', 'sonnet', '--threshold', '0', '--ablation', 'none', '--trust-plugin', '--no-publish', '--json', out], { cwd: root, env: { ...process.env, ENABLE_TOOL_SEARCH: 'false' }, stdout: 'inherit', stderr: 'inherit' });
+  const run = Bun.spawnSync(['claude', 'plugin', 'eval', '.', ...filter, '--runs', String(RUNS), '--concurrency', '8', '--judge-model', 'sonnet', '--threshold', '0', '--ablation', 'none', '--trust-plugin', '--no-publish', '--json', out], { cwd: tree, env: { ...process.env, ENABLE_TOOL_SEARCH: 'false' }, stdout: 'inherit', stderr: 'inherit' });
   let text: string;
   try {
     text = readFileSync(out, 'utf8');
@@ -182,7 +204,17 @@ function main(): number {
     if (!(e instanceof Fault)) throw e;
     console.log(`\neval gate: a fault in the eval machinery, not in a skill, stopped the run; no case was judged and no score was kept:\n${e.faults.map((f) => `  ${f}`).join('\n')}\nRun the landing again once the fault has passed.`);
     return FAULT_EXIT;
+  } finally {
+    keepReports();
   }
+}
+
+/** Moves the copy's reports into the checkout's evals/results, where a person looks, and removes the copy. */
+function keepReports(): void {
+  if (!tree) return;
+  const results = join(tree, 'evals', 'results');
+  if (existsSync(results)) cpSync(results, join(root, 'evals', 'results'), { recursive: true });
+  rmSync(dirname(tree), { recursive: true, force: true });
 }
 
 function gate(): number {
