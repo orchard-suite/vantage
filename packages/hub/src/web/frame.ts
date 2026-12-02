@@ -39,7 +39,7 @@ export type FramePlace = { readonly kind: 'home' } | { readonly kind: 'library' 
  * records (or one registry's), its docs, or another of its parts by tab.
  * A page in a space that names none lights the space's own row.
  */
-export type FrameNode = 'room' | 'work' | `work:${string}` | 'records' | `records:${string}` | 'docs' | `doc:${string}` | `part:${string}`;
+export type FrameNode = 'room' | 'work' | `work:${string}` | 'records' | `records:${string}` | 'standard' | 'docs' | `doc:${string}` | `part:${string}`;
 
 /** One document of the open space, for the Docs tree in the Spaces panel; `doc:<slug>` lights it. */
 export interface FrameDoc {

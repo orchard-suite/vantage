@@ -273,6 +273,8 @@ export interface Row {
   readonly beats?: true;
   /** The agent of the live run, or the one it is held for, by its label. */
   readonly agent?: string;
+  /** Who the live run's agent works for, by name. */
+  readonly agentFor?: string;
   readonly labels: Readonly<Record<string, LabelValue>>;
   readonly updated: string;
   /** When the newest of its parts and the items it names as proof last moved; absent when it has none. */
@@ -328,7 +330,7 @@ export async function find(ctx: AppContext, p: Principal, q: FindQuery, r?: Reac
       const owner = x.owner_kind && x.owner_id ? owners.get(`${x.owner_kind}:${x.owner_id}`) : undefined;
       const run = x.claim_user && x.claim_until ? `${actingText(who.get(x.claim_user) ?? 'a person', x.claim_agent ? agents.get(x.claim_agent) : undefined)} ${x.claim_beats ? 'working now' : `until ${clockOf(x.claim_until)}`}` : undefined;
       const resume = x.resume_agent && x.resume_until ? `held for ${agents.get(x.resume_agent) ?? 'its agent'} to resume until ${clockOf(x.resume_until)}` : undefined;
-      return { key: x.key, title: x.title, state: x.state, class: x.class, workspace: x.workspace, holders: x.holders.map((h) => who.get(h) ?? 'a person'), ...(owner ? { owner } : {}), ...(run ? { run } : {}), ...(run && x.claim_beats ? { beats: true as const } : {}), ...(resume ? { resume } : {}), ...(x.claim_agent && run ? { agent: agents.get(x.claim_agent) ?? 'an agent' } : x.resume_agent && resume ? { agent: agents.get(x.resume_agent) ?? 'an agent' } : {}), labels: x.labels, updated: dayOf(x.updated_at), ...(x.proof_at ? { proofAt: dayOf(x.proof_at) } : {}), ...(x.attested ? { attested: x.attested } : {}), ...(x.grade ? { grade: x.grade } : {}), ...(span ? { span } : {}), ...withDue(dueOf(x.root ?? undefined, x.labels, x.class, today, ctx.config.DUE_SOON_DAYS)), ...(x.root === 'risk' && exposureOf(x.labels) !== undefined ? { exposure: exposureOf(x.labels)! } : {}) };
+      return { key: x.key, title: x.title, state: x.state, class: x.class, workspace: x.workspace, holders: x.holders.map((h) => who.get(h) ?? 'a person'), ...(owner ? { owner } : {}), ...(run ? { run } : {}), ...(run && x.claim_beats ? { beats: true as const } : {}), ...(resume ? { resume } : {}), ...(x.claim_agent && run ? { agent: agents.get(x.claim_agent) ?? 'an agent', agentFor: who.get(x.claim_user!) ?? 'a person' } : x.resume_agent && resume ? { agent: agents.get(x.resume_agent) ?? 'an agent' } : {}), labels: x.labels, updated: dayOf(x.updated_at), ...(x.proof_at ? { proofAt: dayOf(x.proof_at) } : {}), ...(x.attested ? { attested: x.attested } : {}), ...(x.grade ? { grade: x.grade } : {}), ...(span ? { span } : {}), ...withDue(dueOf(x.root ?? undefined, x.labels, x.class, today, ctx.config.DUE_SOON_DAYS)), ...(x.root === 'risk' && exposureOf(x.labels) !== undefined ? { exposure: exposureOf(x.labels)! } : {}) };
     }),
     total,
   };

@@ -706,7 +706,9 @@ export interface IndexTarget {
   them (a program whose one space shares its name shows as that space, a
   mirror under its sister, a scope with none of the person's spaces left
   out). The open space shows its Room, its Work by kind, its Records, its
-  Docs, and its other parts under More. The panel folds from the rail or
+  Standard, its Docs, and its other parts under More, each with its count
+  (items, records, the standard's edition, documents) from one count the
+  pages share. The panel folds from the rail or
   with `[`, and the hub keeps that per person (the preferences below); at
   1100px and below it lays over the page. One place is current: a rail
   place, or a row in the panel, never both. The top bar holds the
@@ -755,12 +757,24 @@ export interface IndexTarget {
   work, and the mentions and notices of the last week, as one list; a
   record or an item opens in a pane beside it, and a proposed record is
   ruled on from its row, which says what it decides (keys a and d). A
-  workspace opens on its landing: its items by state in one line with a
-  strip that jumps to each group, the records it accepted lately, the work
-  now, next, and shipped, and a rail of its documents. A record's page
-  leads with its decision, with a rail of its properties and what it
-  builds on, the work it drives, and what cites it; an item's page has
-  the same shape, its moves and forecast in the rail.
+  workspace opens on its Room (`/w/<slug>`): its items by class as one
+  bar, then who holds what now, one row per person and per agent with the
+  open items each holds, then what is next and nobody holds, what it
+  accepted lately, and its newest documents; the boards by state are one
+  switch away (VAN-3060). Its records are one list at `/w/<slug>/records`
+  (what waits on the reader first, ruled from its row, then each
+  category), the standard that binds it is `/w/<slug>/standard` (each line
+  with its binding word, record, and the scope it came from, its
+  conflicts, exceptions, and editions), and one exception is
+  `/w/<slug>/standard/exceptions/<n>`, which its steward renews or ends.
+  An old `?tab=decisions` link leads to the records. Items and records
+  read as case files: a record leads with its decision sentence, with a
+  side column for what it changes in the standard, its relations as key
+  chips, and who rules it, and Accept or Decline with a note in a bar at
+  its foot when it waits on the reader; an item has its ring, key, title,
+  and a state button that moves it, one timeline of people, agents, and
+  proof with each field change old to new, and its properties folded into
+  groups beside it.
 - Favorites (VAN-5012) are the panel's Starred, above the spaces: a person's own, starred in
   the panel and ordered by dragging or Alt with an arrow, and the
   workspaces the organization pins for everyone, each at its position (0

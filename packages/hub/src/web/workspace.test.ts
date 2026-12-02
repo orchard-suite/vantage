@@ -61,7 +61,7 @@ describe('workspace page', () => {
     const viewer = await t.bearer('viewer');
     const wsId = (await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [ws.slug]))[0]!.id;
     await t.ctx.db.query("insert into grants (id, org_id, workspace_id, role, subject_kind, subject_id) values ('g1', $1, $2, 'viewer', 'user', $3)", [DEFAULT_ORG, wsId, viewer.principal.userId]);
-    const html = await (await t.app.request(`/w/${ws.slug}?tab=members`, { headers: viewer.headers })).text();
+    const html = await (await t.app.request(`/w/${ws.slug}`, { headers: viewer.headers })).text();
     expect(html).not.toContain('?tab=members"');
     expect(html).toContain('You can view');
     const pubs = await (await t.app.request(`/w/${ws.slug}?tab=publications`, { headers: viewer.headers })).text();

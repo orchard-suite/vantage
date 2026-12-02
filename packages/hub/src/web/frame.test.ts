@@ -37,13 +37,13 @@ describe('the frame', () => {
       ['/search?q=beacon', 'Search'],
       ['/account', ''],
       ['/w/beacon', 'Room'],
-      ['/w/beacon?tab=work&kind=BCN', 'BCN Beacon roadmap'],
-      ['/w/beacon?tab=decisions', 'Records BEA'],
+      ['/w/beacon?tab=work&kind=BCN', 'BCN Beacon roadmap 1'],
+      ['/w/beacon/records', 'Records BEA 1'],
       ['/library?space=beacon', 'Docs 2'],
       ['/w/beacon/beacon-map', 'Beacon map'],
       ['/w/beacon?tab=settings', 'Settings'],
-      ['/w/beacon/work/BCN-1', 'BCN Beacon roadmap'],
-      ['/w/beacon/decisions/BEA-3001', 'Records BEA'],
+      ['/w/beacon/work/BCN-1', 'BCN Beacon roadmap 1'],
+      ['/w/beacon/decisions/BEA-3001', 'Records BEA 1'],
     ];
     for (const [path, label] of cases) {
       const here = heres(await page(path));

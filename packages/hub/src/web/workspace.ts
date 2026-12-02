@@ -1,5 +1,5 @@
 /**
- * The workspace page at /w/:workspace (VAN-5010): its landing (space-overview.ts), its decision records, the connectors its readers
+ * A workspace's parts at /w/:workspace?tab= (VAN-5010): its work, the connectors its readers
  * see, its publications, who holds a role (authors only, as in the API),
  * and recent activity. Tabs are links (?tab=); every write goes through the
  * same API routes and checks as any client.
@@ -10,18 +10,17 @@ import type { WorkspaceScope } from '../scopes/outline.ts';
 import { fieldTitle } from '../scopes/profile.ts';
 import { DELETE_RULES, deleteRule, isWorkspaceOwner, workspaceLock, type AccessibleWorkspace, type DeleteRule } from '../authz.ts';
 import type { MirrorView } from '../workspace-mirror.ts';
-import { lockLine, mirrorHead, MIRROR_SCRIPT, sourceSettings } from './mirror-view.ts';
+import { lockLine, MIRROR_SCRIPT, sourceSettings } from './mirror-view.ts';
 import type { AgentSetup } from '../agents.ts';
 import type { HomeDocument } from './home-data.ts';
 import type { Activity, Member, PendingInvite, WorkspacePublication, WorkspaceSource } from './workspace-data.ts';
 import { escapeHtml } from './html.ts';
 import { appPage } from './frame.ts';
-import { avatar, familyFor, initials, monograms } from './people-faces.ts';
+import { avatar, familyFor, initials } from './people-faces.ts';
 import { frameWorkspaces, type HomeUser } from './home.ts';
 import { ico } from './icons.ts';
 import { blockedReason } from '../publishing/repo.ts';
 import { connectorBlocked as connectorBlockedText } from '../sources/repo.ts';
-import { decisionsTab, RECORD_FILTER_SCRIPT, RULE_SCRIPT, type DecisionsTabModel } from './decisions-page.ts';
 import { workTab, type WorkTabModel } from './work-page.ts';
 import { ROADMAP_LOADER } from './work-views.ts';
 import { BULK_SCRIPT, SAVE_QUERY_SCRIPT } from './work-bulk.ts';
@@ -30,7 +29,6 @@ import { settingsTab, type KindSetup } from './settings-tab.ts';
 import { authoritySection, POLICY_SCRIPT } from './authority.ts';
 import type { AuthorityView } from '../governance/workspace-authority.ts';
 import { analyticsHref, analyticsHtml, type AnalyticsView } from './analytics-page.ts';
-import { overviewHtml, type SpaceOverview } from './space-overview.ts';
 import { JOURNAL_SCRIPT, journalTab, type JournalView } from './journal-page.ts';
 import { keepsJournal } from '../journal/text.ts';
 import type { Crumb, FrameNode } from './frame.ts';
@@ -41,7 +39,7 @@ import { LIST_SCRIPT } from './list/script.ts';
 import { VIEW_TEXT } from './list/display.ts';
 import { dayText } from '../day.ts';
 
-export type WorkspaceTab = 'overview' | 'journal' | 'decisions' | 'work' | 'analytics' | 'connectors' | 'publications' | 'members' | 'activity' | 'settings';
+export type WorkspaceTab = 'journal' | 'work' | 'analytics' | 'connectors' | 'publications' | 'members' | 'activity' | 'settings';
 
 export interface WorkspaceModel {
   readonly nonce: string;
@@ -63,9 +61,6 @@ export interface WorkspaceModel {
   readonly members?: readonly Member[];
   readonly activity?: readonly Activity[];
   readonly invites?: readonly PendingInvite[];
-  /** How many decision records the workspace's registries hold; the Decisions tab shows when it holds a registry. */
-  readonly decisionCount?: number;
-  readonly decisions?: DecisionsTabModel;
   /** How many tracked items the workspace's kinds hold; the Work tab shows when it holds a kind. */
   readonly workCount?: number;
   readonly work?: WorkTabModel;
@@ -83,8 +78,6 @@ export interface WorkspaceModel {
   readonly program?: WorkspaceScope;
   /** The Journal tab (VAN-3083): the day open, its versions, and the month's calendar. */
   readonly journal?: JournalView;
-  /** The landing's bar, lanes, and recent records. */
-  readonly overview?: SpaceOverview;
   /** Its tracker mirror, its sister, and the mirrors under it (VAN-3076). */
   readonly source?: MirrorView;
   readonly now?: number;
@@ -92,7 +85,7 @@ export interface WorkspaceModel {
 
 
 function tabUrl(ws: AccessibleWorkspace, tab: WorkspaceTab): string {
-  return `/w/${encodeURIComponent(ws.slug)}${tab === 'overview' ? '' : `?tab=${tab}`}`;
+  return `/w/${encodeURIComponent(ws.slug)}?tab=${tab}`;
 }
 
 
@@ -233,31 +226,28 @@ function scopeHtml(s: WorkspaceScope, axis: keyof typeof AXIS, shown?: string): 
   return `<section class="ws-scope" aria-label="${label}"><p>${verb} <b>${escapeHtml(s.name)}</b>, a ${escapeHtml(s.kind)}${above}</p>${fields ? `<dl class="ws-profile">${fields}</dl>` : ''}</section>`;
 }
 
-/** The owner's scope and the program's, side by side; a workspace with only an owner shows its one card as before. */
-/** The workspace's level as a pill in its header, with what that level holds (VAN-2015). */
-function levelPill(ws: WorkspaceModel['workspace']): string {
+/** The workspace's level as a pill, with what that level holds (VAN-2015), and what the reader may do there when they may not edit it. */
+export function accessPills(ws: AccessibleWorkspace): string {
   const level = levelOf(ws.level);
   const work = ws.work_kind ? `; its work is filed in ${ws.work_kind}` : '';
-  return `<span class="pill${level === 'restricted' ? ' warn' : ''}" title="${escapeHtml(`Holds ${LEVEL_MEANS[level]}${work}`)}">${escapeHtml(level.charAt(0).toUpperCase() + level.slice(1))}</span>`;
+  const pill = `<span class="pill${level === 'restricted' ? ' warn' : ''}" title="${escapeHtml(`Holds ${LEVEL_MEANS[level]}${work}`)}">${escapeHtml(level.charAt(0).toUpperCase() + level.slice(1))}</span>`;
+  return `${pill}${ws.role === 'author' ? '' : `<span class="pill">${workspaceLock(ws) === 'mirror' ? 'Live mirror' : workspaceLock(ws) ? 'Read-only' : 'You can view'}</span>`}`;
 }
 
-function scopesHtml(m: WorkspaceModel, shown?: string): string {
-  const cards = [m.scope ? scopeHtml(m.scope, 'owner', shown) : '', m.program ? scopeHtml(m.program, 'program', shown) : ''].filter(Boolean);
+/** The owner's scope and the program's with their profiles, side by side; the Room shows them under its lanes. */
+export function scopesHtml(scope: WorkspaceScope | undefined, program: WorkspaceScope | undefined, shown?: string): string {
+  const cards = [scope ? scopeHtml(scope, 'owner', shown) : '', program ? scopeHtml(program, 'program', shown) : ''].filter(Boolean);
   return cards.length > 1 ? `<div class="ws-scopes">${cards.join('')}</div>` : cards.join('');
 }
 
 export function workspaceHtml(m: WorkspaceModel): string {
   const now = m.now ?? Date.now();
   const ws = m.workspace;
-  // A kind's definition is setup, listed under Settings (VAN-3068), never among the documents.
-  const mine = m.documents.filter((d) => d.workspaceId === ws.id && d.form !== 'kind');
   const name = spaceName(ws, m.user.id);
   const source = m.source;
   const lock = source ? lockLine(ws, source) : '';
   const parts: [WorkspaceTab, string, IconName, number | undefined][] = [
-    ['overview', 'Overview', 'overview', undefined],
     ...(keepsJournal(ws) ? [['journal', 'Journal', 'book', undefined] as [WorkspaceTab, string, IconName, undefined]] : []),
-    ...(m.decisionCount !== undefined ? [['decisions', 'Records', 'record', m.decisionCount] as [WorkspaceTab, string, IconName, number]] : []),
     ...(m.workCount !== undefined ? [['work', 'Work', 'road', m.workCount] as [WorkspaceTab, string, IconName, number], ['analytics', 'Analytics', 'chart', undefined] as [WorkspaceTab, string, IconName, undefined]] : []),
     ['connectors', 'Connectors', 'link', m.sources?.length],
     ...(m.publications?.length || m.tab === 'publications' ? [['publications', 'Publications', 'export', m.publications?.length] as [WorkspaceTab, string, IconName, number | undefined]] : []),
@@ -265,26 +255,21 @@ export function workspaceHtml(m: WorkspaceModel): string {
     ['settings', 'Settings', 'gear', undefined],
     ['activity', 'Activity', 'clock', undefined],
   ];
-  const node: FrameNode = m.tab === 'overview' ? 'room' : m.tab === 'decisions' ? (m.decisions?.current ? `records:${m.decisions.current.prefix}` : 'records') : m.tab === 'work' ? (m.work?.current ? `work:${m.work.current.prefix}` : 'work') : m.tab === 'analytics' && m.analyticsKind ? `work:${m.analyticsKind.prefix}` : `part:${m.tab}`;
-  const here = parts.find(([id]) => id === m.tab)?.[1] ?? 'Overview';
+  const node: FrameNode = m.tab === 'work' ? (m.work?.current ? `work:${m.work.current.prefix}` : 'work') : m.tab === 'analytics' && m.analyticsKind ? `work:${m.analyticsKind.prefix}` : `part:${m.tab}`;
+  const here = parts.find(([id]) => id === m.tab)?.[1] ?? 'Settings';
   // The work views and their analytics name the kind and the view after the space (VAN-5017).
   const workKind = m.tab === 'work' ? m.work?.current : m.tab === 'analytics' ? m.analyticsKind : undefined;
   const workHere = m.tab === 'work' ? (m.work?.all?.lineup ? 'Lineup' : m.work?.display ? VIEW_TEXT[m.work.display.view] : 'Work') : 'Analytics';
-  const tail: Crumb[] = m.tab === 'work' || (m.tab === 'analytics' && workKind) ? workCrumbs(ws, workKind && { prefix: workKind.prefix, name: workKind.name }, workHere) : [{ label: m.tab === 'overview' ? name : here }];
-  const crumbs: Crumb[] = [...(m.visiting ? [{ label: 'Admin', href: '/admin' }] : []), ...(m.tab === 'overview' ? [] : [{ label: name, href: tabUrl(ws, 'overview') }]), ...tail];
+  const tail: Crumb[] = m.tab === 'work' || (m.tab === 'analytics' && workKind) ? workCrumbs(ws, workKind && { prefix: workKind.prefix, name: workKind.name }, workHere) : [{ label: here }];
+  const crumbs: Crumb[] = [...(m.visiting ? [{ label: 'Admin', href: '/admin' }] : []), { label: name, href: `/w/${encodeURIComponent(ws.slug)}` }, ...tail];
   const analyticsHead = m.tab === 'analytics' && m.analytics ? workHead({ ...(workKind ? { kind: workKind } : {}), spaceName: name, words: `How work flows, week of ${dayText(m.analytics.answer.lens.week)}`, tabs: workTabs(ws, workKind, viewsOf(workKind), 'analytics') }) : '';
   const visit = m.visiting ? `<div class="banner"><span>You see this ${ws.kind === 'personal' ? 'personal space' : 'workspace'} as an org admin. It is not shared with you, so it stays out of your sidebar. Find it again in Admin, under Workspaces.</span></div>` : '';
-  const about = m.program?.profile.find((f) => f.field === 'description')?.value ?? m.scope?.profile.find((f) => f.field === 'description')?.value;
-  const landing = `${visit}${lock}<header class="sp-head"><span class="ws-mark fam-${familyFor(ws.slug)}" aria-hidden="true">${escapeHtml(monograms(m.workspaces.some((w) => w.slug === ws.slug) ? m.workspaces : [...m.workspaces, ws]).get(ws.slug) ?? '')}</span><div class="sp-words"><h1>${escapeHtml(name)}</h1>${about ? `<p>${escapeHtml(about)}</p>` : ''}<div class="ws-meta">${levelPill(ws)}${ws.role === 'author' ? '' : `<span class="pill">${workspaceLock(ws) === 'mirror' ? 'Live mirror' : workspaceLock(ws) ? 'Read-only' : 'You can view'}</span>`}</div>${source ? mirrorHead(source) : ''}</div></header>`;
   const partHead = `${visit}${lock}<header class="part-head"><h1>${escapeHtml(here)}</h1></header>`;
-  const scopes = scopesHtml(m, about);
-  const body = m.tab === 'overview' && m.overview
-    ? overviewHtml(ws, m.overview, landing, mine, scopes, [m.user.name, m.user.email].filter((x): x is string => !!x))
-    : `${m.tab === 'decisions' || m.tab === 'work' ? visit + lock : m.tab === 'analytics' && analyticsHead ? `${visit}${lock}<div class="work-page">${analyticsHead}</div>` : partHead}${m.tab === 'decisions' && m.decisions ? decisionsTab(ws, m.decisions) : m.tab === 'work' && m.work ? workTab(ws, m.work) : m.tab === 'journal' && m.journal ? journalTab(m.journal) : m.tab === 'analytics' && m.analytics ? analyticsHtml(m.analytics, analyticsHref({ zoom: ws.slug, base: tabUrl(ws, 'analytics') })) : m.tab === 'connectors' ? connectors(m, now) : m.tab === 'publications' ? publications(m, now) : m.tab === 'members' && ws.granted === 'author' ? members(m) : m.tab === 'activity' ? activity(m, now) : m.tab === 'settings' ? settingsTab(ws, m.setup ?? [], source ? sourceSettings(ws, source, m.user) : '', m.authority ? authoritySection(m.authority) : '', isWorkspaceOwner({ userId: m.user.id, admin: m.user.admin }, ws)) : ''}`;
+  const body = `${m.tab === 'work' ? visit + lock : m.tab === 'analytics' && analyticsHead ? `${visit}${lock}<div class="work-page">${analyticsHead}</div>` : partHead}${m.tab === 'work' && m.work ? workTab(ws, m.work) : m.tab === 'journal' && m.journal ? journalTab(m.journal) : m.tab === 'analytics' && m.analytics ? analyticsHtml(m.analytics, analyticsHref({ zoom: ws.slug, base: tabUrl(ws, 'analytics') })) : m.tab === 'connectors' ? connectors(m, now) : m.tab === 'publications' ? publications(m, now) : m.tab === 'members' && ws.granted === 'author' ? members(m) : m.tab === 'activity' ? activity(m, now) : m.tab === 'settings' ? settingsTab(ws, m.setup ?? [], source ? sourceSettings(ws, source, m.user) : '', m.authority ? authoritySection(m.authority) : '', isWorkspaceOwner({ userId: m.user.id, admin: m.user.admin }, ws)) : ''}`;
   const toast = '<div class="toast toast-float" id="toast" role="status" hidden><span></span></div>';
   const { spaces, shared, starred } = frameWorkspaces(m.workspaces, m.documents, m.user.id);
   return appPage(
     { title: name, nonce: m.nonce, ...(m.csrf ? { csrf: m.csrf } : {}), user: m.user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: m.visiting ? { kind: 'admin' } : { kind: 'workspace', slug: ws.slug }, agents: m.agents, crumbs, node, body: `${body}${toast}` },
-    RUN_SCRIPT + LIBRARY_SCRIPT + (m.tab === 'settings' ? MIRROR_SCRIPT + POLICY_SCRIPT : '') + (m.tab === 'journal' ? JOURNAL_SCRIPT : '') + (m.tab === 'work' ? ROADMAP_LOADER + BULK_SCRIPT + SAVE_QUERY_SCRIPT + LIST_SCRIPT : '') + (m.decisions?.ruleable?.size ? RULE_SCRIPT : '') + (m.tab === 'decisions' ? RECORD_FILTER_SCRIPT : ''),
+    RUN_SCRIPT + LIBRARY_SCRIPT + (m.tab === 'settings' ? MIRROR_SCRIPT + POLICY_SCRIPT : '') + (m.tab === 'journal' ? JOURNAL_SCRIPT : '') + (m.tab === 'work' ? ROADMAP_LOADER + BULK_SCRIPT + SAVE_QUERY_SCRIPT + LIST_SCRIPT : ''),
   );
 }

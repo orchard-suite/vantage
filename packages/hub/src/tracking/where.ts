@@ -46,6 +46,8 @@ export interface FindQuery {
   readonly resuming?: string;
   /** Only items not done and not parked. */
   readonly open?: boolean;
+  /** Only items someone holds (true), or only items nobody holds (false). */
+  readonly held?: boolean;
   /** Only these items, by key. */
   readonly keys?: readonly string[];
   /** Only items kept in these workspaces, by id. */
@@ -112,6 +114,7 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
   if (q.resuming) add((n) => `(i.resume_until > now() and (i.claim_user is null or i.claim_until <= now()) and exists (select 1 from agents a where a.id = i.resume_agent and a.user_id = $${n}))`, await person(q.resuming));
   if (q.working) add((n) => `(i.claim_user = $${n} and i.claim_agent is not null and i.claim_until > now() and not exists (select 1 from runs r where r.org_id = i.org_id and r.id = i.claim_run and ${RUN_GONE_SQL}))`, await person(q.working));
   if (q.open) where.push("i.class not in ('done', 'parked')");
+  if (q.held !== undefined) where.push(q.held ? "i.holders <> '[]'::jsonb" : "i.holders = '[]'::jsonb");
   if (q.keys) add((n) => `i.key = any($${n}::text[])`, [...q.keys]);
   if (q.ids) add((n) => `i.id = any($${n}::text[])`, [...q.ids]);
   if (q.workspaces) add((n) => `i.workspace_id = any($${n}::text[])`, [...q.workspaces]);

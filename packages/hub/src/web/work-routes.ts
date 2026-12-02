@@ -29,7 +29,7 @@ import { LIVE_SCRIPT } from './live-page.ts';
 import { membersOf, openMoves } from '../tracking/gate.ts';
 import { barredApprovals, evidenceRows } from './work-evidence.ts';
 import { flowHref } from './flow-page.ts';
-import { bodyOf, cardOf, filesOf, find, history, notes } from '../tracking/read.ts';
+import { bodyOf, cardOf, filesOf, find } from '../tracking/read.ts';
 import { relatedOf } from '../tracking/related.ts';
 import { planBody } from './item-tree.ts';
 import { classOf, kindByPrefix, type KindRow } from '../tracking/kinds.ts';
@@ -41,7 +41,9 @@ import { mine } from '../tracking/mine.ts';
 import { personNotifications } from '../notify/notify.ts';
 import { mineBody } from './mine-page.ts';
 import { itemUrl, WORK_SCRIPT } from './work-page.ts';
-import { itemBody } from './item-page.ts';
+import { itemBody, STATE_SCRIPT } from './item-page.ts';
+import { timelineOf } from './item-timeline.ts';
+import { TIMELINE_SCRIPT } from './item-timeline-view.ts';
 import { READINGS_MAX, readingsOf } from '../tracking/goal.ts';
 import { goalsView } from '../tracking/goals-view.ts';
 import { goalsBody } from './goal-view.ts';
@@ -226,7 +228,7 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     // The page lists every part the reader may see, up to the most one page draws.
     const card = await cardOf(ctx, p, f, ITEM_PAGE_PARTS);
     const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
-    const [n, h, files, body] = await Promise.all([notes(ctx, f), history(ctx, f), filesOf(ctx, f), bodyOf(ctx, f.item)]);
+    const [tl, files, body] = await Promise.all([timelineOf(ctx, f), filesOf(ctx, f), bodyOf(ctx, f.item)]);
     // The lifecycle is drawn in the kind's own file, or in the file of the kind it builds on.
     const drawn = f.kind.definition.drawnIn;
     const drawer = drawn.kind ? await maybe<{ document_id: string }>(ctx.db, 'select document_id from item_kinds where org_id = $1 and prefix = $2', [p.orgId, drawn.kind]) : undefined;
@@ -237,17 +239,16 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
     const csrf = c.get('csrf');
     const lifecycleUrl = drawn.shipped || !lifecycleDoc ? undefined : `/w/${encodeURIComponent(lifecycleDoc.ws)}/${encodeURIComponent(lifecycleDoc.slug)}#${encodeURIComponent(drawn.view)}`;
-    const noteLines = n.lines.map((l) => l.replace(/^### /, '**').replace(/\n\n/, '**\n\n'));
     const moves = openMoves(f.kind.definition, f.item, f.caller, members);
     const insight = isInsight(f.kind.definition) ? await insightView(ctx, f, ws?.slug ?? c.req.param('workspace'), body, moves.some((o) => o.to === 'dismissed')) : undefined;
-    const keys = await linksFor(ctx, p, [...keysOf(body, ...noteLines), ...keysIn(...h.lines, card.parent ?? '', ...Object.values(card.labels).map(String), ...(card.outlook?.waits.map((w) => w.key) ?? []))]);
-    const html = itemBody(workspace, workspace ? spaceName(workspace, p.userId) : '', {
+    const keys = await linksFor(ctx, p, [...keysOf(body, ...tl.entries.flatMap((e) => (e.text ? [e.text] : []))), ...keysIn(...tl.entries.flatMap((e) => [e.what, ...e.changes.map((x) => x.to ?? '')]), card.parent ?? '', ...Object.values(card.labels).map(String), ...(card.outlook?.waits.map((w) => w.key) ?? []))]);
+    const html = itemBody(workspace, {
       card,
       keys,
       body,
       moves,
-      notes: noteLines,
-      history: h.lines,
+      timeline: tl.entries,
+      events: tl.total,
       files,
       author: f.caller.role === 'author',
       held: f.item.holders.includes(p.userId),
@@ -268,7 +269,7 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     });
     // The Inbox's pane asks for the item alone.
     if (c.req.query('pane')) return c.html(`<div class="pane">${html}</div>`);
-    return c.html(appPage({ title: `${card.key} ${card.title}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: workspace ? { kind: 'workspace', slug: workspace.slug } : { kind: 'home' }, node: `work:${card.key.slice(0, card.key.lastIndexOf('-'))}`, agents, body: html }, WORK_SCRIPT + LIVE_SCRIPT + (insight?.acts ? RULE_SCRIPT : '')));
+    return c.html(appPage({ title: `${card.key} ${card.title}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: workspace ? { kind: 'workspace', slug: workspace.slug } : { kind: 'home' }, node: `work:${card.key.slice(0, card.key.lastIndexOf('-'))}`, agents, body: html, crumbs: workspace ? [{ label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` }, { label: `${f.kind.prefix} ${f.kind.name}`, href: `/w/${encodeURIComponent(workspace.slug)}?tab=work&kind=${encodeURIComponent(f.kind.prefix)}` }, { label: card.key }] : [{ label: card.key }] }, WORK_SCRIPT + LIVE_SCRIPT + STATE_SCRIPT + TIMELINE_SCRIPT + (insight?.acts ? RULE_SCRIPT : '')));
   });
 
   // A workspace's goals for one year (VAN-3085).

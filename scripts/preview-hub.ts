@@ -18,6 +18,7 @@ import { createToken } from '../packages/hub/src/auth/tokens.ts';
 import { DEFAULT_ORG } from '../packages/hub/src/auth/authenticate.ts';
 import { setWorkspaceProgram } from '../packages/hub/src/scopes/repo.ts';
 import { seedDocuments } from './preview-seed-docs.ts';
+import { seedStandard } from './preview-seed-standard.ts';
 
 const port = Number(process.argv[2] ?? 4400);
 if (!Number.isInteger(port) || port <= 0) throw new Error('usage: bun scripts/preview-hub.ts <port>');
@@ -187,6 +188,8 @@ async function seed(t: TestApp): Promise<void> {
   await record(ada.headers, 'CMT', { title: 'Comet reads scopes from the hub', decision: 'Comet asks the hub for the scope tree.', deciders: [ada.email] });
   const head = { records: [feed, broker], passages: [{ record: feed, quote: 'Nothing leaves the hub but the change feed.' }, { record: broker, quote: 'Every item event goes onto the broker' }], pick: { way: 'none', confidence: 'leaning' } };
   await call(t, ada.headers, 'POST', '/text/write', { writes: [{ address: 'conflicts', text: `---\n${JSON.stringify(head)}\n---\n\n## Why\n\nOne says only the feed leaves; the other sends events out.\n\n## Evidence\n\nThe code sends events to the broker today.\n\n## Pick\n\nThe newer record is what the code does.\n\n## Against\n\nThe feed alone is simpler to secure.\n` }] });
+
+  await seedStandard((h, m, path, b) => call(t, h, m, path, b), { ada: ada.headers, sam: sam.headers }, platform.slug);
 
   // Documents: a diagram, a page, and a deck; a star and favorites.
   const diagram = (await call(t, ada.headers, 'POST', `/workspaces/${beacon.slug}/documents`, { name: 'Beacon map', yaml: SAMPLE_YAML })) as { document: { id: string } };
