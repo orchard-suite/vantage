@@ -85,7 +85,7 @@ export function keyedHtml(text: string, links: KeyLinks): string {
     .map((p) => {
       if ('text' in p) return escapeHtml(p.text);
       const hit = links.get(p.key);
-      return hit ? `<a href="${escapeHtml(hit.url)}"${hit.title ? ` title="${escapeHtml(`${p.key} ${hit.title}`)}"` : ''}>${p.key}</a>` : p.key;
+      return hit ? `<a class="key" href="${escapeHtml(hit.url)}"${hit.title ? ` title="${escapeHtml(`${p.key} ${hit.title}`)}"` : ''}>${p.key}</a>` : p.key;
     })
     .join('');
 }

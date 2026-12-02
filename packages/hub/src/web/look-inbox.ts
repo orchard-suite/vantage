@@ -1,7 +1,8 @@
 /** The Inbox (inbox.ts): the list and the pane beside it, each scrolling on its own under the bar. */
 export const INBOX_CSS = `
-.wrap:has(>.inbox){max-width:none;padding:0;gap:0}
-.inbox{display:grid;grid-template-columns:minmax(360px,1fr) minmax(0,1.25fr);min-height:0;height:calc(100vh - 64px);height:calc(100dvh - 64px)}
+.main:has(>.wrap>.inbox){height:100vh;height:100dvh}
+.wrap:has(>.inbox){max-width:none;padding:0;gap:0;flex:1 1 0;min-height:0}
+.inbox{display:grid;grid-template-columns:minmax(360px,1fr) minmax(0,1.25fr);min-height:0;height:100%}
 .inbox:not(:has(.ib-pane:not([hidden]))){grid-template-columns:minmax(0,880px)}
 .ib-list{overflow:auto;padding:0 8px 32px;border-right:1px solid var(--line)}
 .ib-head{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;padding:22px 12px 10px}
@@ -70,6 +71,6 @@ export const INBOX_CSS = `
 .ib-pane[aria-busy]{opacity:.55;transition:opacity var(--d-2) var(--ease)}
 .ib-pane>.pane{contain:inline-size;display:flex;flex-direction:column;gap:22px;max-width:860px;padding:22px clamp(20px,4vw,48px) 48px}
 .ib-pane>.pane>.crumbs{position:sticky;top:0;z-index:2;margin:0 calc(-1 * clamp(20px,4vw,48px));padding:12px clamp(20px,4vw,48px);background:var(--panel);border-bottom:1px solid var(--line)}
-@media (max-width:1079px){.inbox{grid-template-columns:minmax(0,1fr);height:auto}.ib-pane{display:none}.ib-list{border-right:none;overflow:visible}}
+@media (max-width:1079px){.main:has(>.wrap>.inbox){height:auto}.inbox{grid-template-columns:minmax(0,1fr);height:auto}.ib-pane{display:none}.ib-list{border-right:none;overflow:visible}}
 @media (max-width:760px){.ib-row{grid-template-columns:16px minmax(0,1fr) auto;padding:12px}.ib-t b{font-size:var(--fs-l)}.ib-item>.dec-row-rule,.ib-item>.ap-row-acts{padding-left:40px}.dec-row-rule .btn{height:36px}}
 `;

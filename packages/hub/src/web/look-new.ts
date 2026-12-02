@@ -111,5 +111,5 @@ export const NEW_CSS = `
 .mem-row .btn{flex:none}
 .mem-row select.field{flex:none;width:auto}
 @media (max-width:640px){.star-btn,.card-more{opacity:1}.starts-grid{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:168px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:4px;margin:0 -16px;padding-left:16px;padding-right:16px}.starts-grid .tile{scroll-snap-align:start}.starts-grid .tile:hover{transform:none}.tile .art{height:68px}}
-@media (max-width:900px){.new-grid{grid-template-columns:1fr}.new-yaml,.new-code{min-height:300px}.new-canvas{min-height:280px}.new-meta{grid-template-columns:1fr}}
+@container main (max-width:900px){.new-grid{grid-template-columns:minmax(0,1fr)}.new-yaml,.new-code{min-height:300px}.new-canvas{min-height:280px}.new-meta{grid-template-columns:minmax(0,1fr)}}
 `;

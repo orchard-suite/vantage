@@ -56,7 +56,7 @@ describe('mentions', () => {
     expect(mine[0]!.link).toBe(`http://hub.test/w/${ws.slug}/sample#context/shop-api`);
     expect(((await t.json('/api/v1/me/mentions', { headers: author.headers })).body['mentions'] as unknown[]).length).toBe(0);
     const page = await (await t.app.request('/?show=mentions', { headers: reader.headers })).text();
-    expect(page).toContain('href="/?show=mentions" aria-current="page"');
+    expect(page).toContain('<a class="rb" href="/" data-rail="desk" aria-current="page"');
     expect(page).toContain(`href="http://hub.test/w/${ws.slug}/sample#context/shop-api"`);
     expect(page).toContain('please check @reader');
     expect(await (await t.app.request('/?show=mentions', { headers: author.headers })).text()).toContain('Nobody has mentioned you yet.');

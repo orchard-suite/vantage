@@ -6,7 +6,7 @@
  */
 import type { AdminMembership, AdminPerson, AdminWorkspace } from './admin-data.ts';
 import { escapeHtml } from './html.ts';
-import { avatar } from './frame.ts';
+import { avatar } from './people-faces.ts';
 import { plural } from './library.ts';
 import { act, adminPage, bytes, diskBar, diskKey, type AdminFrame } from './admin-kit.ts';
 import { workspaceList, wsAdminHref, wsTone } from './admin.ts';

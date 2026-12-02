@@ -7,6 +7,7 @@
  * its own is the workspace page (workspace.ts).
  */
 import type { Viewing } from './view-as-banner.ts';
+import type { ShellNav } from './shell-data.ts';
 import type { ReaderTheme } from '../theme.ts';
 import type { AgentSetup } from '../agents.ts';
 import type { AccessibleWorkspace } from '../authz.ts';
@@ -50,6 +51,8 @@ export interface HomeUser {
   readonly favorites?: FavoriteState;
   /** An org admin views the hub as this person (VAN-2019): the banner names them and offers the switcher and Exit. */
   readonly viewing?: Viewing;
+  /** The reader's preferences, scope tree, and spaces, for the frame (shell-data.ts). */
+  readonly shell?: ShellNav;
 }
 
 export interface HomeModel {
@@ -191,7 +194,7 @@ export function homeHtml(m: HomeModel): string {
   const toast = '<div class="toast toast-float" id="toast" role="status" hidden><span></span></div>';
   body = `${body}${toast}`;
   return appPage(
-    { title, nonce: m.nonce, ...(m.csrf ? { csrf: m.csrf } : {}), user: m.user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: m.place, agents: m.agents, ...(m.query !== undefined ? { query: m.query } : {}), ...(own && m.place.kind === 'library' ? { importHref: `/import/${encodeURIComponent(own.slug)}`, newHref: `/new?in=${encodeURIComponent(own.slug)}` } : {}), body },
+    { title, nonce: m.nonce, ...(m.csrf ? { csrf: m.csrf } : {}), user: m.user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: m.place, agents: m.agents, ...(m.query !== undefined ? { query: m.query } : {}), body },
     FILTER_SCRIPT + LIBRARY_SCRIPT + (m.inbox ? INBOX_SCRIPT + RULE_SCRIPT + WORK_SCRIPT + COMMENT_SCRIPT + APPROVAL_SCRIPT + LIVE_SCRIPT : ''),
   );
 }

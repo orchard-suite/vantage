@@ -80,7 +80,9 @@ describe('my work', () => {
     expect(page).toContain('<h1>My work</h1>');
     expect(page).toContain('Bob asks me');
     expect(page).toContain('waits for you to answer its question');
-    expect(page).toContain('href="/work"');
+    // My work is part of the Desk: its rail place is lit, and the palette keeps it a command.
+    expect(page).toContain('<a class="rb" href="/" data-rail="desk" aria-current="page"');
+    expect(page).toContain('"href":"/work"');
   });
 
   test('an item relates to or duplicates another item', async () => {

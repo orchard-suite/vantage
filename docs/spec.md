@@ -646,7 +646,7 @@ export interface IndexTarget {
 - Workspaces: personal (one per person, created on first sign-in) and team.
   `TEAM_WORKSPACES=granted` keeps team workspaces to admins and the people
   an admin lets, so a hub for a whole organization does not sprawl. The
-  sidebar offers a new team workspace to the people who may make one.
+  Spaces panel offers a new team workspace to the people who may make one.
 - Grants on a workspace: viewer or author, to a person, a team, or the org.
 - Scopes (VAN-3017): the organization's tree of owners. A scope has one
   parent, a kind in the estate's own word (organization, division,
@@ -699,13 +699,39 @@ export interface IndexTarget {
   Make org reader on the person's admin page). Every token of a reader's
   carries the role, and a token never holds more than its maker, so it
   never reaches past viewer where only the role lets them in.
-- The hub's pages share one shell (VAN-5010): a sidebar with search on
-  Cmd K, the Inbox, My work, Runs and Analytics (each opening at every
-  workspace the reader may open, VAN-3081), Mentions, All documents,
-  Starred, Shared with you, Admin for admins, Favorites, and the spaces, the open one as a
-  tree of its parts; a breadcrumb bar; the page in an inset panel. On a phone a
-  floating tab bar carries the Inbox, My work, the spaces, Mentions, and
-  search. Home is the Inbox: what waits on the person, their agents at
+- The hub's pages share one shell (VAN-5010, VAN-5017): a narrow rail with
+  Desk, Floor, Spaces, Library, and Search, and Settings and the person's
+  face at its foot; beside it the Spaces panel: Starred, then every space
+  the person may open under its program and team as the scope tree holds
+  them (a program whose one space shares its name shows as that space, a
+  mirror under its sister, a scope with none of the person's spaces left
+  out). The open space shows its Room, its Work by kind, its Records, its
+  Docs, and its other parts under More. The panel folds from the rail or
+  with `[`, and the hub keeps that per person (the preferences below); at
+  1100px and below it lays over the page. One place is current: a rail
+  place, or a row in the panel, never both. The top bar holds the
+  breadcrumb from the scope path (a key as a key chip), up to three page
+  actions, the search field that opens the palette, and "+ New" that opens
+  create (not on Settings). On a phone a bottom bar holds Desk, Floor, a
+  round Create, Spaces (the panel as a sheet), and Search, and the top bar
+  shows the parent and the page's name.
+- The palette (Cmd K, `/`, or the search field): live results as the
+  person types, a few each of spaces, items, records, documents, and
+  people they may see, from `/api/v1/palette` (a key matches as it
+  begins, a word anywhere in a name or title), then the commands that
+  match (go to a place, create, switch the look, fold the panel). Enter
+  with nothing chosen opens the full search.
+- Create (C anywhere but in a field, "+ New", or the bottom bar): title
+  first, then an item of any kind, a record in a registry, a page, or a
+  diagram, in any space the person writes in, the open one first. An item
+  may be handed to the person's agents as it is made. It writes through
+  the items, records, and documents APIs and opens what it made; the full
+  diagram editor and Import are one link away.
+- A person's preferences follow them to every device: `GET` and `PUT
+  /api/v1/me/prefs`, each name with its own shape, an unknown name or a
+  value of the wrong shape refused. The first is `spaces.open`; the look
+  stays on the account (`/api/v1/me/theme`).
+- Home is the Inbox: what waits on the person, their agents at
   work, and the mentions and notices of the last week, as one list; a
   record or an item opens in a pane beside it, and a proposed record is
   ruled on from its row, which says what it decides (keys a and d). A
@@ -715,15 +741,15 @@ export interface IndexTarget {
   leads with its decision, with a rail of its properties and what it
   builds on, the work it drives, and what cites it; an item's page has
   the same shape, its moves and forecast in the rail.
-- Favorites (VAN-5012) sit above the spaces: a person's own, starred in
-  the sidebar and ordered by dragging or Alt with an arrow, and the
+- Favorites (VAN-5012) are the panel's Starred, above the spaces: a person's own, starred in
+  the panel and ordered by dragging or Alt with an arrow, and the
   workspaces the organization pins for everyone, each at its position (0
   is first). A favorite stays in the spaces list too. A person cannot
   remove a pin, and hides one only when the organization's `hideable` is
   on. An admin keeps the pins on the admin console, at `/api/v1/favorites`,
   and at the text address `favorites`; a person's own are at
   `/api/v1/me/favorites` and the same address.
-- A person's library (sidebar, All documents, Shared with you, search, the API's
+- A person's library (the Spaces panel, All documents, Shared with you, search, the API's
   and MCP's workspace lists) holds the workspaces they own or were shared,
   the same for an org admin as for anyone. An admin reaches every other
   workspace from the admin console, and opening one says they are there as
@@ -849,10 +875,11 @@ export interface IndexTarget {
   signing in through the hub (below), or by pasting one. All tokens are hashed at rest, named, listed, revocable. A person
   makes, sees, and revokes their own on the Account page (`/account`),
   which also shows the ID their sign-in service gave them.
-- The person's menu: their name and email at the foot of the sidebar open
-  one menu with Account and tokens, the API, the look (Auto, Light, Dark),
-  sign out, and the release the hub runs.
-- Connecting an agent: the sidebar's "Connect an agent" fold shows the
+- The person's menu: their face at the foot of the rail opens one menu
+  with their name and email, Account and tokens, the API, Admin and View
+  as for admins, the look (Auto, Light, Dark), sign out, and the release
+  the hub runs.
+- Connecting an agent: the Spaces panel's "Connect an agent" fold shows the
   ways the hub's operators set in `AGENT_SETUP`, one per assistant the
   organization offers: a command to copy (a plugin install for Claude Code)
   or a link to open (the Copilot agent in Teams), or, for Claude Desktop,
@@ -1966,7 +1993,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   `vantage.request.filed` files a request for the asker it names, a
   person of the hub, in the scope it names; one source and id files once
   (VAN-3029).
-- **My work.** A person's own page at `/work`, in the sidebar of every
+- **My work.** A person's own page at `/work`, a command in the palette of every
   page, drawn as the Inbox's list and pane: what waits on them (a proposed record they rule on, VAN-3069,
   naming what it amends or supersedes; a review, a question for the
   owner, a move a role of theirs names, less an approval of their own ask

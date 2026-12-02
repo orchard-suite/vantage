@@ -28,6 +28,11 @@ export async function maybe<T extends object>(db: Db, text: string, params: read
   return (await db.query<T>(text, params))[0];
 }
 
+/** Text a person typed, safe inside an ILIKE pattern: its own backslashes, percent signs, and underscores match only themselves. */
+export function likeText(s: string): string {
+  return s.replace(/[\\%_]/g, (c) => `\\${c}`);
+}
+
 /** Channel names stay short, lower case (LISTEN folds identifiers), and safe. */
 export function channelName(prefix: string, id: string): string {
   return `${prefix}_${id.replace(/[^a-zA-Z0-9_]/g, '_')}`.toLowerCase().slice(0, 63);

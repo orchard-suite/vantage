@@ -256,7 +256,7 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);
     const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
     const csrf = c.get('csrf');
-    return c.html(appPage({ title: `${d.name}: style`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'workspace', slug: ws.slug }, agents, body: styleBuilderBody(`${ws.slug}/${d.slug}`, d.name) }, STYLE_BUILDER_SCRIPT));
+    return c.html(appPage({ title: `${d.name}: style`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'workspace', slug: ws.slug }, node: 'docs', agents, body: styleBuilderBody(`${ws.slug}/${d.slug}`, d.name) }, STYLE_BUILDER_SCRIPT));
   });
 
   // A program's card (VAN-0003), as the text space answers it, and one part whole with ?part=.
@@ -364,7 +364,7 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     });
     // The Inbox's pane asks for the item alone.
     if (c.req.query('pane')) return c.html(`<div class="pane">${html}</div>`);
-    return c.html(appPage({ title: `${card.key} ${card.title}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: workspace ? { kind: 'workspace', slug: workspace.slug } : { kind: 'home' }, agents, body: html }, WORK_SCRIPT + LIVE_SCRIPT + (insight?.acts ? RULE_SCRIPT : '')));
+    return c.html(appPage({ title: `${card.key} ${card.title}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: workspace ? { kind: 'workspace', slug: workspace.slug } : { kind: 'home' }, node: `work:${card.key.slice(0, card.key.lastIndexOf('-'))}`, agents, body: html }, WORK_SCRIPT + LIVE_SCRIPT + (insight?.acts ? RULE_SCRIPT : '')));
   });
 
   // A workspace's goals for one year (VAN-3085).
@@ -399,7 +399,7 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
     const csrf = c.get('csrf');
     const body = planBody(workspace, spaceName(workspace, p.userId), f.kind.prefix, f.item.key, f.item.title, related, look);
-    return c.html(appPage({ title: `${f.item.key} plan`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'workspace', slug: workspace.slug }, agents, body }, ROADMAP_LOADER));
+    return c.html(appPage({ title: `${f.item.key} plan`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'workspace', slug: workspace.slug }, node: `work:${f.kind.prefix}`, agents, body }, ROADMAP_LOADER));
   });
 
   return app;

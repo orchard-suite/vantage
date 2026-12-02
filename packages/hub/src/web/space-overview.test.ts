@@ -33,8 +33,8 @@ describe('the space landing', () => {
     expect(html.indexOf('id="sp-now"')).toBeLessThan(html.indexOf('id="sp-decided"'));
     // The strip under the bar jumps to each group.
     expect(html).toContain('<a href="#sp-now">');
-    // The space's parts sit under it in the sidebar, and the landing is the current one.
-    expect(html).toContain(`<a href="/w/${s.ws.slug}" aria-current="page"><svg`);
-    expect(html).toContain(`href="/w/${s.ws.slug}?tab=decisions"`);
+    // The space's lines sit under it in the Spaces panel, and its Room is the current one.
+    expect(html).toContain(`<a class="nv" href="/w/${s.ws.slug}" aria-current="page"><svg`);
+    expect(html).toContain(`href="/w/${s.ws.slug}?tab=decisions`);
   });
 });

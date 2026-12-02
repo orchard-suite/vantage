@@ -8,7 +8,7 @@ import type { Config } from '../config.ts';
 import type { Approval, PublicationRow } from '../publishing/repo.ts';
 import type { SourceRow } from '../sources/repo.ts';
 import { escapeHtml } from './html.ts';
-import { familyFor, initials } from './frame.ts';
+import { familyFor, initials } from './people-faces.ts';
 import { plural, when } from './library.ts';
 import { act } from './admin-kit.ts';
 import { deploymentsLine, type ReadDeployments } from './admin-work.ts';

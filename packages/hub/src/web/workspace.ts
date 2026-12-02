@@ -15,7 +15,8 @@ import type { AgentSetup } from '../agents.ts';
 import type { HomeDocument } from './home-data.ts';
 import type { Activity, Member, PendingInvite, WorkspaceFolder, WorkspacePublication, WorkspaceSource } from './workspace-data.ts';
 import { escapeHtml } from './html.ts';
-import { appPage, avatar, familyFor, initials, monograms } from './frame.ts';
+import { appPage } from './frame.ts';
+import { avatar, familyFor, initials, monograms } from './people-faces.ts';
 import { frameWorkspaces, type HomeUser } from './home.ts';
 import { ico } from './icons.ts';
 import { blockedReason } from '../publishing/repo.ts';
@@ -34,7 +35,7 @@ import { analyticsHref, analyticsHtml, type AnalyticsView } from './analytics-pa
 import { overviewHtml, type SpaceOverview } from './space-overview.ts';
 import { JOURNAL_SCRIPT, journalTab, type JournalView } from './journal-page.ts';
 import { keepsJournal } from '../journal/text.ts';
-import type { Crumb, SpaceLink } from './frame.ts';
+import type { Crumb, FrameNode } from './frame.ts';
 import type { IconName } from './icons.ts';
 import { who } from './people.ts';
 
@@ -314,7 +315,7 @@ export function workspaceHtml(m: WorkspaceModel): string {
     ['settings', 'Settings', 'gear', undefined],
     ['activity', 'Activity', 'clock', undefined],
   ];
-  const spaceNav: SpaceLink[] = parts.map(([id, label, icon, count]) => ({ label, href: tabUrl(ws, id), icon, ...(count !== undefined ? { count } : {}), current: m.tab === id }));
+  const node: FrameNode = m.tab === 'overview' ? 'room' : m.tab === 'documents' ? 'docs' : m.tab === 'decisions' ? (m.decisions?.current ? `records:${m.decisions.current.prefix}` : 'records') : m.tab === 'work' ? (m.work?.current ? `work:${m.work.current.prefix}` : 'work') : `part:${m.tab}`;
   const here = parts.find(([id]) => id === m.tab)?.[1] ?? 'Overview';
   const crumbs: Crumb[] = [...(m.visiting ? [{ label: 'Admin', href: '/admin' }] : []), ...(m.tab === 'overview' ? [] : [{ label: name, href: tabUrl(ws, 'overview') }]), { label: m.tab === 'overview' ? name : here }];
   const visit = m.visiting ? `<div class="banner"><span>You see this ${ws.kind === 'personal' ? 'personal space' : 'workspace'} as an org admin. It is not shared with you, so it stays out of your sidebar. Find it again in Admin, under Workspaces.</span></div>` : '';
@@ -329,7 +330,7 @@ export function workspaceHtml(m: WorkspaceModel): string {
   const toast = '<div class="toast toast-float" id="toast" role="status" hidden><span></span></div>';
   const { spaces, shared, starred } = frameWorkspaces(m.workspaces, m.documents, m.user.id);
   return appPage(
-    { title: name, nonce: m.nonce, ...(m.csrf ? { csrf: m.csrf } : {}), user: m.user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: m.visiting ? { kind: 'admin' } : { kind: 'workspace', slug: ws.slug }, agents: m.agents, crumbs, spaceNav, body: `${body}${toast}`, ...(ws.role === 'author' && m.tab === 'documents' ? { importHref: `/import/${encodeURIComponent(ws.slug)}`, newHref: `/new?in=${encodeURIComponent(ws.slug)}` } : {}) },
+    { title: name, nonce: m.nonce, ...(m.csrf ? { csrf: m.csrf } : {}), user: m.user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: m.visiting ? { kind: 'admin' } : { kind: 'workspace', slug: ws.slug }, agents: m.agents, crumbs, node, body: `${body}${toast}` },
     RUN_SCRIPT + LIBRARY_SCRIPT + (m.tab === 'settings' ? MIRROR_SCRIPT + POLICY_SCRIPT : '') + (m.tab === 'journal' ? JOURNAL_SCRIPT : '') + (m.tab === 'work' ? ROADMAP_LOADER + BULK_SCRIPT + SAVE_QUERY_SCRIPT : '') + (m.decisions?.ruleable?.size ? RULE_SCRIPT : '') + (m.tab === 'decisions' ? RECORD_FILTER_SCRIPT : ''),
   );
 }

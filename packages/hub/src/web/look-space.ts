@@ -46,7 +46,6 @@ export const SPACE_CSS = `
 .ws-lock svg{flex:none;color:var(--muted)}
 .ws-mirrors{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none;font-size:var(--fs-s);color:var(--ink2)}
 .ws-mirrors li{display:flex;align-items:center;gap:8px}
-.side .nav a.nested{padding-left:28px}
 .set-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 0;border-top:1px solid var(--line)}
 .set-row .t{flex:1 1 320px;display:flex;flex-direction:column;gap:2px;min-width:0}
 .set-row .t span{color:var(--muted);font-size:var(--fs-s)}

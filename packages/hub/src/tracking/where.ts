@@ -7,7 +7,7 @@
 import type { BaseKind } from '@vantage/model';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
-import { maybe } from '../db/db.ts';
+import { likeText, maybe } from '../db/db.ts';
 import { badRequest } from '../http.ts';
 import { findItem, visibleWhere, type Reach } from './access.ts';
 import { checkScope, ownerOf, scopeSql } from './owner.ts';
@@ -69,6 +69,8 @@ export interface FindQuery {
   readonly dates?: readonly { readonly field: 'created' | 'updated' | 'moved'; readonly from?: string; readonly to?: string }[];
   /** Words in the title, the labels, or the body. */
   readonly q?: string;
+  /** What a person has typed so far, as the palette asks it: a key it begins, or words its title holds. */
+  readonly typed?: string;
   /** Only the items due soon, or only the items overdue, today in the hub's time zone. */
   readonly due?: DueFilter;
   /** Only the items with a fact the hub works out (VAN-3071): backlog, stale, blocked, or unreported. */
@@ -163,6 +165,7 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
     add((n) => `(k.prefix > $${n - 1} or (k.prefix = $${n - 1} and i.number > $${n}::int))`, Number(m[2]));
   }
   if (q.q?.trim()) add((n) => `i.search @@ plainto_tsquery('english', $${n})`, q.q.trim());
+  if (q.typed?.trim()) add((n) => `(i.key ilike $${n} || '%' or i.title ilike '%' || $${n} || '%')`, likeText(q.typed.trim()));
   if (q.due) {
     const d = dueWhere(q.due, params.length + 1, dayOf(), ctx.config.DUE_SOON_DAYS);
     params.push(...d.params);

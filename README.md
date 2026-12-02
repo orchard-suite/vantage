@@ -112,7 +112,7 @@ Every release also publishes the plugin on its own, as a zip pushed to the
 public package `ghcr.io/orchard-suite/vantage:plugin-<version>` (an OCI artifact,
 signed like the image). That zip carries the remote MCP wiring: it connects
 to a hosted hub's `/mcp` at `VANTAGE_HUB_URL`, sending your hub token, the
-plugin's `hub_token` setting. Make a token on the hub: open your name at the foot of the sidebar, then Account and tokens. Claude Code
+plugin's `hub_token` setting. Make a token on the hub: open your face at the foot of the rail, then Account and tokens. Claude Code
 asks for it when you turn the plugin on from `/plugin`; to set or change it
 later, run `/plugin configure vantage@<marketplace>` in Claude Code. It is kept
 in the system's secure store, never in a settings file. From a script, pipe

@@ -62,7 +62,7 @@ describe("an item's place among the others (VAN-5011)", () => {
     const { t, me } = await seeded();
     const slug = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
     const page = await (await t.app.request(`/w/${slug}/work/SW-4`, { headers: me.headers })).text();
-    expect(page).toMatch(/SW-1<\/a>.*SW-2<\/a>.*<span aria-current="page">SW-4<\/span>/s);
+    expect(page).toMatch(/SW-1<\/span><\/a>.*SW-2<\/span><\/a>.*<b aria-current="page"><span class="key">SW-4<\/span><\/b>/s);
     const outcome = await (await t.app.request(`/w/${slug}/work/SW-1`, { headers: me.headers })).text();
     expect(outcome).toContain('aria-label="0 of 2 parts done"');
     expect(outcome).toContain('<h3>Relates to</h3>');

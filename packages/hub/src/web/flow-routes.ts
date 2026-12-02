@@ -46,7 +46,7 @@ export function flowRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author');
     const { spaces, shared, starred } = await frame(p);
     const csrf = c.get('csrf');
-    return c.html(appPage({ title: 'A new kind of work', nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'workspace', slug: ws.slug }, agents, body: newKindBody(ws, spaceName(ws, p.userId)) }, FLOW_SCRIPT));
+    return c.html(appPage({ title: 'A new kind of work', nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'workspace', slug: ws.slug }, node: 'part:settings', agents, body: newKindBody(ws, spaceName(ws, p.userId)) }, FLOW_SCRIPT));
   });
 
   app.get('/w/:workspace/flow/:prefix', async (c) => {
@@ -73,7 +73,7 @@ export function flowRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     });
     const { spaces, shared, starred } = await frame(p);
     const csrf = c.get('csrf');
-    return c.html(appPage({ title: `How ${kind.name} flows`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'workspace', slug: ws.slug }, agents, body }, FLOW_SCRIPT));
+    return c.html(appPage({ title: `How ${kind.name} flows`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'workspace', slug: ws.slug }, node: 'part:settings', agents, body }, FLOW_SCRIPT));
   });
 
   return app;
