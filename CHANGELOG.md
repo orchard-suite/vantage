@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.122.0](https://github.com/orchard-suite/vantage/compare/v4.121.0...v4.122.0) (2026-12-02)
+
+### Features
+
+* **vantage:** log time on items and keep timesheets ([b44fe2c](https://github.com/orchard-suite/vantage/commit/b44fe2c05bc8f3a6d02f9783520f0dff29acdd74))
+* **vantage:** submit a week to the org's endpoint ([0e88de3](https://github.com/orchard-suite/vantage/commit/0e88de31f191a2fe671addbe156cea7adfcc8dcf))
+
 ## [4.121.0](https://github.com/orchard-suite/vantage/compare/v4.120.0...v4.121.0) (2026-12-02)
 
 ### Features
