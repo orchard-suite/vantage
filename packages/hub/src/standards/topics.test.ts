@@ -93,14 +93,14 @@ describe('topics a scope hands out', () => {
 
   test('the standard page sets a handed line apart and names the space that set it, not the scope that handed the topic', async () => {
     const html = await (await t.app.request('/w/chk/standard', { headers })).text();
-    expect(html).toContain('Platform <span class="sd-topic">topic</span> handed to Plat');
-    expect(html).toContain('Acme hands its platform topic to Plat.');
+    expect(html).toContain('Platform standards, set by Plat');
+    expect(html).toContain('Acme delegates Plat to set the platform standards. These rules apply to everyone.');
     expect(html).toContain('<b class="sd-by">Set by Plat</b>');
     expect(html).not.toContain('From Acme');
     expect(html).toContain('0 lines of its own, 1 set by Plat, 1 set by Sec');
     expect(html).toContain('?from=set%3Aplat');
     // On the setting space's own standard, the line says how far it reaches.
-    expect(await (await t.app.request('/w/plat/standard', { headers })).text()).toContain('Binds all of Acme: platform topic');
+    expect(await (await t.app.request('/w/plat/standard', { headers })).text()).toContain('Applies to everyone in Acme');
   });
 
   test('the gate refuses a line on a topic its workspace does not hold', async () => {
