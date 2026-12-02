@@ -90,7 +90,7 @@ export async function citingPages(db: Db, orgId: string, records: ReadonlyMap<st
   if (!records.size) return [];
   const rows = await db.query<PageRow>(
     `select c.decision_id, c.place_id as view, w.slug as workspace, d.slug as document, v.id as version_id, v.yaml, v.imports
-       from decision_citations c join documents d on d.id = c.document_id join workspaces w on w.id = d.workspace_id join versions v on v.id = c.version_id
+       from (select case when source_kind = 'document' then source_id end as document_id, case when source_kind = 'record' then source_id end as source_decision_id, version_id, place_kind, place_id, written_as as cited_as, target_id as decision_id, org_id from links where rel = 'cites') c join documents d on d.id = c.document_id join workspaces w on w.id = d.workspace_id join versions v on v.id = c.version_id
       where c.org_id = $1 and c.place_kind = 'page' and c.decision_id = any($2::text[]) and w.kind = 'team' and w.disabled_at is null`,
     [orgId, [...records.keys()]],
   );

@@ -142,7 +142,9 @@ describe('references across a workspace (VAN-3040)', () => {
     await worker.drain();
     expect(await entryOf(t, me.headers, `/w/${slug}/guide/api`, 'guide')).toContain('v-away-broken');
     // Each document's outline says what it links to and what links to it.
-    expect(await outline(t.ctx, me.principal, parseAddress(`${slug}/map`))).toContain(`linked from: ${slug}/guide (3)`);
+    const map = await outline(t.ctx, me.principal, parseAddress(`${slug}/map`));
+    expect(map).toContain('linked from: 1 thing');
+    expect(map).toContain(`  ${slug}/guide: view guide box, view guide figure, view guide link`);
     expect(await outline(t.ctx, me.principal, parseAddress(`${slug}/guide`))).toContain(`links to: ${slug}/map (3)`);
   });
 

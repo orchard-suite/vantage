@@ -1230,6 +1230,24 @@ export interface IndexTarget {
   every answer to them (VAN-2012, today a workspace at the restricted
   level; `hiddenFrom` in `identity/reach.ts` is where a thing that narrows
   its own access answers too); and an id no thing ever had.
+- **One link index.** Every link between things sits in one index, kept
+  by the target's id: `links` holds what the hub reads from text (a
+  document's box `decisions:` and page citations, a record's prose and
+  Related, and what a document's pages and decks name in other documents
+  of its workspace: a box, a view, a heading, a figure), and the view
+  `link_index` reads it with the two link stores of record, an item's
+  links (`item_links`) and a record's governs links (`decision_links`). It
+  replaced `decision_citations` and `document_links`; the migration
+  carries their rows. A link to a part of a document is kept by the
+  document's id and the part's name there. A source that is deleted takes
+  its links with it; a link to a thing that is deleted waits, as a
+  citation that names nothing yet.
+- **What links to a thing.** Every thing shows what links to it: its
+  outline (documents, pages, records, items) ends with its permanent
+  address (`id: x/<id>`) and `linked from:` with each source the reader
+  may open and how it links, and `/api/v1/things` answers the same as
+  `linkedFrom`. A source in a workspace the reader cannot open is a
+  count, never a name.
 
 ### Documents and versions
 
@@ -1625,7 +1643,7 @@ the systems they decide about (VAN-3001).
   `[[decision:SHOP-2001]]`; a save refuses a citation that names no
   record in the organization.
 - **Citation index.** The hub keeps where each record is cited from
-  (`decision_citations`, VAN-3002): every document save
+  (the link index `links`, VAN-3002, VAN-3045): every document save
   indexes the boxes and pages of the head it writes, every record write
   indexes the record's prose and Related, and each row names its target
   by ULID. A record's citation of a number nobody holds yet waits until a

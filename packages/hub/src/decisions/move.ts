@@ -114,7 +114,7 @@ async function targetNumber(db: Db, row: PlacedRow, to: RegistryRow, input: { re
 
 async function plan(ctx: AppContext, p: Principal, row: PlacedRow): Promise<Plan> {
   const rows = await ctx.db.query<{ document_id: string | null; source_decision_id: string | null; place_kind: string; place_id: string; cited_as: string }>(
-    'select document_id, source_decision_id, place_kind, place_id, cited_as from decision_citations where decision_id = $1 and (source_decision_id is null or source_decision_id <> $1)',
+    `select document_id, source_decision_id, place_kind, place_id, cited_as from (select case when source_kind = 'document' then source_id end as document_id, case when source_kind = 'record' then source_id end as source_decision_id, version_id, place_kind, place_id, written_as as cited_as, target_id as decision_id, org_id from links where rel = 'cites') c where decision_id = $1 and (source_decision_id is null or source_decision_id <> $1)`,
     [row.id],
   );
   const machine = (r: { cited_as: string }): boolean => r.cited_as.toLowerCase().startsWith('adr:');

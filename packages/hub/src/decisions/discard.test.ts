@@ -43,7 +43,7 @@ describe('discarding a record', () => {
     const mistake = await create({ title: 'Written by mistake', context: 'Leans on SHOP-2001.', governs: [{ document: `${ws.slug}/${slug}`, box: 'shop-api' }] });
     expect(mistake.ref).toBe('SHOP-2002');
     expect(await rows('decision_links', 'decision_id', mistake.id)).toBe(1);
-    expect(await rows('decision_citations', 'source_decision_id', mistake.id)).toBe(1);
+    expect(await rows('links', 'source_id', mistake.id)).toBe(1);
 
     const r = await discard('SHOP-2002', { message: 'Written by mistake' });
     expect(r.status).toBe(200);
@@ -52,7 +52,7 @@ describe('discarding a record', () => {
     expect((await t.json('/api/v1/decisions/SHOP-2002', { headers: me.headers })).status).toBe(410);
     expect(await rows('decision_links', 'decision_id', mistake.id)).toBe(0);
     expect(await rows('decision_revisions', 'decision_id', mistake.id)).toBe(0);
-    expect(await rows('decision_citations', 'source_decision_id', mistake.id)).toBe(0);
+    expect(await rows('links', 'source_id', mistake.id)).toBe(0);
 
     expect((await t.json('/api/v1/registries/SHOP/next?category=2', { headers: me.headers })).body['ref']).toBe('SHOP-2002');
     const next = await create({ title: 'The real one' });

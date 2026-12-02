@@ -77,7 +77,7 @@ describe('the citation index', () => {
     await create();
     await create({ title: 'Replicas stay private', context: 'Builds on SHOP-2001.' });
     await save('SHOP-2001');
-    await t.ctx.db.query('delete from decision_citations');
+    await t.ctx.db.query("delete from links where rel = 'cites'");
     await t.ctx.db.query('update documents set cites_version_id = null');
     await t.ctx.db.query('update decisions set cites_indexed = false');
     expect((await cited('SHOP-2001')).documents).toHaveLength(0);

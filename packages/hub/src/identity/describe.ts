@@ -9,6 +9,7 @@ import type { Principal } from '../auth/principal.ts';
 import { requireWorkspaceById } from '../authz.ts';
 import { notFound } from '../http.ts';
 import { goneAnswer } from './reach.ts';
+import { linkedFrom, type LinkedFrom } from './linked.ts';
 import { resolve, type Found } from './resolve.ts';
 import { permanentThing, thingPath } from './permanent.ts';
 import { addressesOf, aliasesOfThings, permanentAddress, permanentPath, type Thing, type ThingKind } from './things.ts';
@@ -26,6 +27,8 @@ export interface ThingCard {
   readonly moved: boolean;
   /** Every address it held before, oldest first. */
   readonly aliases: readonly string[];
+  /** What links to it, from the one link index. */
+  readonly linkedFrom: LinkedFrom;
 }
 
 /** The addresses a thing held before, oldest first, as text. */
@@ -59,5 +62,6 @@ async function card(ctx: AppContext, p: Principal, found: Found): Promise<ThingC
     permanentUrl: `${base}${permanentPath(t.id)}`,
     moved: found.moved,
     aliases: await aliasAddresses(ctx, t),
+    linkedFrom: await linkedFrom(ctx, p, t),
   };
 }
