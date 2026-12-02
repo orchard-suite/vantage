@@ -1805,7 +1805,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   zone, from the day it last ran, and on any change to `due`; a run that
   stops before it finishes is told as its claim ends. Each is sent once per person
   and per item and date, or per run and claim end. Each kind reaches a
-  person on one channel (VAN-6003): email, the inbox alone, or off. Email
+  person on one channel (VAN-6003): email, the inbox alone, or off. While an
+  organization names who its notices reach, anyone else hears nothing, and a
+  workspace's list reaches only its people on that list (VAN-6004). Email
   starts only for what waits on them to act and stays waiting until they
   do: a move they must make, a question, a mention, overdue work, and a
   failed publication. Being given an item, a delegation, an answer, due

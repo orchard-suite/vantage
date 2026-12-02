@@ -14,6 +14,7 @@
  * the kinds that ask someone to act; every event also carries the label
  * `workspace`, so a Dispatch subscription can take them without a `to`.
  */
+import { noticeReach, withinReach } from './reach.ts';
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import { randomId } from '../crypto.ts';
@@ -209,17 +210,23 @@ async function record(ctx: AppContext, id: string, delivered: Delivery): Promise
   await ctx.db.query('update notifications set delivered = $2 where id = $1', [id, JSON.stringify([delivered])]);
 }
 
-/** Stores the notification and, for a kind the workspace sends, sends it to Dispatch, addressed to the workspace's `to`; a failure is recorded, never thrown. */
+/**
+ * Stores the notification and, for a kind the workspace sends, sends it to Dispatch, addressed to the workspace's `to`; a failure is recorded, never thrown.
+ * While the organization names who its notices reach (VAN-6004), only the people of `to` on that list are told, never a group or a chain, and a list that leaves no one sends nothing.
+ */
 export async function notify(ctx: AppContext, n: Notification): Promise<NotificationRow> {
   const log = ctx.log.child({ workspaceId: n.workspaceId, kind: n.kind });
   const ws = await workspaceNotifying(ctx, n.workspaceId);
   const wanted = workspaceSends(ws.settings, n.kind);
-  const send = wanted && Boolean(ctx.config.DISPATCH_URL);
-  log.info('notify.start', { title: n.title, to: ws.settings.to?.length ?? 0, wanted, dispatch: Boolean(ctx.config.DISPATCH_URL) });
+  const reach = await noticeReach(ctx.db, n.orgId);
+  const all = ws.settings.to ?? [];
+  const to: readonly Target[] = reach ? (await withinReach(ctx.db, n.orgId, reach, all.flatMap((t) => ('person' in t ? [t.person] : [])))).map((person) => ({ person })) : all;
+  const send = wanted && Boolean(ctx.config.DISPATCH_URL) && (!reach || to.length > 0);
+  log.info('notify.start', { title: n.title, to: to.length, heldBack: all.length - to.length, limited: Boolean(reach), wanted, dispatch: Boolean(ctx.config.DISPATCH_URL) });
   const id = randomId();
   const text = n.link ? `${n.body}\n\n${n.link}` : n.body;
   await ctx.db.query('insert into notifications (id, org_id, workspace_id, kind, title, body) values ($1, $2, $3, $4, $5, $6)', [id, n.orgId, n.workspaceId, n.kind, n.title, text]);
-  if (send) await record(ctx, id, await dispatch(ctx, log, id, n, ws.slug, ws.settings.to ?? []));
+  if (send) await record(ctx, id, await dispatch(ctx, log, id, n, ws.slug, to));
   log.info('notify.end', { id, sent: send });
   return (await maybe<NotificationRow>(ctx.db, `select ${COLUMNS} from notifications where id = $1`, [id]))!;
 }
@@ -253,6 +260,12 @@ export async function notifyPerson(ctx: AppContext, n: PersonNotification): Prom
   const channel = person ? channelOf(person.notify, n.kind) : 'off';
   if (!person || channel === 'off') {
     log.info('notify.person.skipped', { reason: person ? 'kind turned off' : 'no such person, or not signed in yet' });
+    return { row: null, delivery: Promise.resolve() };
+  }
+  // While the organization names who its notices reach, anyone else hears nothing, in the inbox or by email (VAN-6004).
+  const reach = await noticeReach(ctx.db, n.orgId);
+  if (reach && !reach.has(n.userId)) {
+    log.info('notify.person.skipped', { reason: "not on the organization's notice list" });
     return { row: null, delivery: Promise.resolve() };
   }
   const ws = await workspaceNotifying(ctx, n.workspaceId);
