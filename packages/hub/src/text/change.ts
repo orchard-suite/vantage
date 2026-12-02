@@ -33,6 +33,7 @@ import { refuseScopeWrite } from '../scopes/profile.ts';
 import { STANDARD } from '../standards/text.ts';
 import { changePolicies, parsePoliciesText, POLICIES } from '../decisions/policy-text.ts';
 import { changeSteering, parseSteeringText, STEERING } from '../steering/text.ts';
+import { ANALYTICS_GRANTS, changeGrants, parseGrantsText } from '../analytics/grants.ts';
 import { FAVORITES, writeFavoritesText } from '../favorites/text.ts';
 import { CONFLICTS, flagConflict, ruleConflict } from '../standards/conflicts.ts';
 import { EXCEPTIONS } from '../standards/exceptions.ts';
@@ -166,6 +167,11 @@ async function commitStandard(ctx: AppContext, p: Principal, text: string, opts:
   return { address: STANDARD, status: r.status, version: r.version, message: r.message };
 }
 
+async function commitGrants(ctx: AppContext, p: Principal, text: string, opts: ChangeOptions): Promise<ChangeResult> {
+  const r = await changeGrants(ctx, p, parseGrantsText(text), opts.surface);
+  return { address: ANALYTICS_GRANTS, status: r.status, version: r.version, message: r.message };
+}
+
 async function commitFavorites(ctx: AppContext, p: Principal, text: string, opts: ChangeOptions): Promise<ChangeResult> {
   const r = await writeFavoritesText(ctx, p, text, opts.surface);
   return { address: FAVORITES, status: r.status, version: r.version, message: r.message };
@@ -225,6 +231,7 @@ export async function write(ctx: AppContext, p: Principal, writes: readonly Writ
   let policies: string | undefined;
   let steering: string | undefined;
   let favorites: string | undefined;
+  let grants: string | undefined;
   const conflicts: { number: number | undefined; text: string; address: string }[] = [];
   const exceptions: { number: number | undefined; text: string; address: string }[] = [];
   const standings: { number: number | undefined; text: string; address: string }[] = [];
@@ -260,6 +267,7 @@ export async function write(ctx: AppContext, p: Principal, writes: readonly Writ
       else if (a.kind === 'standards') standard = x.text;
       else if (a.kind === 'policies') policies = x.text;
       else if (a.kind === 'steering') steering = x.text;
+      else if (a.kind === 'analytics-grants') grants = x.text;
       else if (a.kind === 'governance') refuseGovernanceWrite();
       else if (a.kind === 'favorites') favorites = x.text;
       else if (a.kind === 'standard') refuseStandardWrite(x.address);
@@ -292,6 +300,7 @@ export async function write(ctx: AppContext, p: Principal, writes: readonly Writ
   if (policies !== undefined) out.push(await settle(() => commitPolicies(ctx, p, policies!, opts), POLICIES, 'decision-records-in-a-hub'));
   if (steering !== undefined) out.push(await settle(() => commitSteering(ctx, p, steering!, opts), STEERING, 'steering-a-department'));
   if (favorites !== undefined) out.push(await settle(() => commitFavorites(ctx, p, favorites!, opts), FAVORITES, 'working-in-a-hub'));
+  if (grants !== undefined) out.push(await settle(() => commitGrants(ctx, p, grants!, opts), ANALYTICS_GRANTS, 'analytics'));
   for (const c of conflicts) out.push(await settle(() => commitConflict(ctx, p, c.number, c.text, opts), c.address, 'standards'));
   for (const x of exceptions) out.push(await settle(() => commitException(ctx, p, x.number, x.text, opts), x.address, 'standards'));
   for (const x of standings) out.push(await settle(() => commitStanding(ctx, p, x.number, x.text), x.address, 'delegations-and-proposals'));
@@ -345,7 +354,7 @@ function swap(text: string, e: Edit, range: Range | undefined, where: string): s
 }
 
 interface Open {
-  readonly kind: 'document' | 'record' | 'item' | 'scopes' | 'standards' | 'policies' | 'steering' | 'favorites' | 'conflict' | 'exception' | 'delegation' | 'routine' | 'budgets' | 'time' | 'timesheet' | 'status' | 'query' | 'journal';
+  readonly kind: 'document' | 'record' | 'item' | 'scopes' | 'standards' | 'policies' | 'steering' | 'analytics-grants' | 'favorites' | 'conflict' | 'exception' | 'delegation' | 'routine' | 'budgets' | 'time' | 'timesheet' | 'status' | 'query' | 'journal';
   readonly key: string;
   failed?: string;
   doc?: { at: DocumentAt; yaml: string; pages: Map<string, string>; touched: Set<string>; yamlTouched: boolean };
@@ -362,8 +371,8 @@ export async function patch(ctx: AppContext, p: Principal, edits: readonly Edit[
     if (a.kind === 'standard') refuseStandardWrite(thingAddress(a));
     if (a.kind === 'scope') refuseScopeWrite(thingAddress(a));
     if (a.kind === 'governance') refuseGovernanceWrite();
-    if (a.kind !== 'document' && a.kind !== 'page' && a.kind !== 'record' && a.kind !== 'item' && a.kind !== 'scopes' && a.kind !== 'standards' && a.kind !== 'policies' && a.kind !== 'steering' && a.kind !== 'favorites' && a.kind !== 'conflict' && a.kind !== 'exception' && a.kind !== 'delegation' && a.kind !== 'routine' && a.kind !== 'budgets' && a.kind !== 'time' && a.kind !== 'timesheet' && a.kind !== 'status' && a.kind !== 'query' && a.kind !== 'journal-day') throw badRequest('a patch changes a document, a page, a record, an item, the scope tree, the standard settings, the ruling policies, the steering, the favorites, a conflict, an exception, a delegation, a routine, the budgets, the time settings, a timesheet, a status edition, a saved query, or a journal day; a new thing is a vantage_write');
-    const key = a.kind === 'record' ? a.ref : a.kind === 'item' ? a.key : a.kind === 'scopes' ? SCOPES : a.kind === 'standards' ? STANDARD : a.kind === 'policies' ? POLICIES : a.kind === 'steering' ? STEERING : a.kind === 'favorites' ? FAVORITES : a.kind === 'conflict' ? `${CONFLICTS}/${a.number}` : a.kind === 'exception' ? `${EXCEPTIONS}/${a.number}` : a.kind === 'delegation' ? `${DELEGATIONS}/${a.number}` : a.kind === 'routine' || a.kind === 'budgets' || a.kind === 'time' || a.kind === 'timesheet' ? thingAddress(a) : a.kind === 'status' ? `status/${a.at}` : a.kind === 'query' ? `${QUERIES}/${a.slug}` : a.kind === 'journal-day' ? `${a.workspace}/journal/${a.day}` : `${a.workspace}/${a.document}`;
+    if (a.kind !== 'document' && a.kind !== 'page' && a.kind !== 'record' && a.kind !== 'item' && a.kind !== 'scopes' && a.kind !== 'standards' && a.kind !== 'policies' && a.kind !== 'steering' && a.kind !== 'analytics-grants' && a.kind !== 'favorites' && a.kind !== 'conflict' && a.kind !== 'exception' && a.kind !== 'delegation' && a.kind !== 'routine' && a.kind !== 'budgets' && a.kind !== 'time' && a.kind !== 'timesheet' && a.kind !== 'status' && a.kind !== 'query' && a.kind !== 'journal-day') throw badRequest('a patch changes a document, a page, a record, an item, the scope tree, the standard settings, the ruling policies, the steering, the analytics grants, the favorites, a conflict, an exception, a delegation, a routine, the budgets, the time settings, a timesheet, a status edition, a saved query, or a journal day; a new thing is a vantage_write');
+    const key = a.kind === 'record' ? a.ref : a.kind === 'item' ? a.key : a.kind === 'scopes' ? SCOPES : a.kind === 'standards' ? STANDARD : a.kind === 'policies' ? POLICIES : a.kind === 'steering' ? STEERING : a.kind === 'analytics-grants' ? ANALYTICS_GRANTS : a.kind === 'favorites' ? FAVORITES : a.kind === 'conflict' ? `${CONFLICTS}/${a.number}` : a.kind === 'exception' ? `${EXCEPTIONS}/${a.number}` : a.kind === 'delegation' ? `${DELEGATIONS}/${a.number}` : a.kind === 'routine' || a.kind === 'budgets' || a.kind === 'time' || a.kind === 'timesheet' ? thingAddress(a) : a.kind === 'status' ? `status/${a.at}` : a.kind === 'query' ? `${QUERIES}/${a.slug}` : a.kind === 'journal-day' ? `${a.workspace}/journal/${a.day}` : `${a.workspace}/${a.document}`;
     let o = open.get(key);
     if (o) return o;
     if (a.kind === 'journal-day') {
@@ -372,7 +381,7 @@ export async function patch(ctx: AppContext, p: Principal, edits: readonly Edit[
     } else if (a.kind === 'conflict' || a.kind === 'exception' || a.kind === 'delegation' || a.kind === 'routine' || a.kind === 'budgets' || a.kind === 'status' || a.kind === 'query') {
       const current = (await readThing(ctx, p, a)).text;
       o = { kind: a.kind, key, record: { text: current, current } };
-    } else if (a.kind === 'scopes' || a.kind === 'standards' || a.kind === 'policies' || a.kind === 'steering' || a.kind === 'favorites' || a.kind === 'time' || a.kind === 'timesheet') {
+    } else if (a.kind === 'scopes' || a.kind === 'standards' || a.kind === 'policies' || a.kind === 'steering' || a.kind === 'analytics-grants' || a.kind === 'favorites' || a.kind === 'time' || a.kind === 'timesheet') {
       const current = (await readThing(ctx, p, a)).text;
       o = { kind: a.kind, key, record: { text: current, current } };
     } else if (a.kind === 'item') {
@@ -403,7 +412,7 @@ export async function patch(ctx: AppContext, p: Principal, edits: readonly Edit[
       o = await thing(a);
       if (o.failed) continue;
       const part = partOf(a);
-      if (a.kind === 'scopes' || a.kind === 'standards' || a.kind === 'policies' || a.kind === 'steering' || a.kind === 'favorites' || a.kind === 'time' || a.kind === 'timesheet') {
+      if (a.kind === 'scopes' || a.kind === 'standards' || a.kind === 'policies' || a.kind === 'steering' || a.kind === 'analytics-grants' || a.kind === 'favorites' || a.kind === 'time' || a.kind === 'timesheet') {
         const r = o.record!;
         if (e.op) {
           const path = e.path ?? part;
@@ -473,6 +482,10 @@ export async function patch(ctx: AppContext, p: Principal, edits: readonly Edit[
     }
     if (o.kind === 'steering') {
       out.push(await settle(() => commitSteering(ctx, p, o.record!.text, opts), STEERING, 'steering-a-department'));
+      continue;
+    }
+    if (o.kind === 'analytics-grants') {
+      out.push(await settle(() => commitGrants(ctx, p, o.record!.text, opts), ANALYTICS_GRANTS, 'analytics'));
       continue;
     }
     if (o.kind === 'favorites') {

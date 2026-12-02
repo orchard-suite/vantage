@@ -1493,6 +1493,7 @@ Everything the hub holds is text at an address. Five tools reach all of it.
 | `program/payments` | how a program is doing and what waits, in one card (guide#running-a-program) |
 | `favorites` | the workspaces in Starred, at the top of the person's Spaces panel: `organization` (the `pinned` workspaces, each `at` its position, 0 first, and whether a person may hide one, `hideable`), the person's own in order (`mine`), and the pins they hid (`hidden`). Its outline is the list as the panel draws it. `mine` and `hidden` are the caller's; `organization` is an admin's |
 | `time`, `timesheet` | the organization's expected hours, categories, and charge lines; your week of time by charge line, `timesheet/<day>` another week, `timesheet/<YYYY-MM>` a month (guide#time-and-timesheets) |
+| `analytics-grants` | who reads numbers about people in each workspace and under each scope, and which scopes share them in the dataset tables (guide#analytics) |
 | `guide`, `schema` | this guide and the JSON Schema |
 
 A part comes after `#`: a heading (`SHOP-2001#decision`,
@@ -2834,6 +2835,31 @@ same rows, so a chart and an insight never disagree.
   A person's own count, in the rows by person, shows only to that person
   and to org admins. Vantage keeps no lines changed, no impact score, and
   no lines per hour.
+- **Numbers about a person need more than a view** (VAN-3094). Flow,
+  throughput, and the rest of a workspace's work numbers open to whoever
+  may open it. The rows by person and the Load table open to the person,
+  their manager, org admins, org readers, and holders of an analytics
+  grant on the workspace or on a scope that owns it; anyone else reads
+  only their own and their reports' there, and the answer says so under
+  each table by person. A manager is who the catalog relates a person to
+  (`people:` in the catalog setting, under Scopes).
+- **The analytics grant** sits beside viewer and author, at
+  `analytics-grants`: read it, then write or patch it like any thing.
+  A workspace's grants are its owner's or an org admin's to change; a
+  scope's grants cover every workspace the scope owns and are its
+  steward's, a steward's above it, or an admin's. A grant names a person
+  by email or a team as `team:<slug>`. A scope's `share` says whether
+  its numbers by person go into the dataset tables; the nearest scope
+  that says decides, and none says no. Totals by scope and program always
+  go.
+
+  ```yaml
+  workspaces:
+    shop-payments: [ada@example.com, team:finance]
+  scopes:
+    payments: { grants: [grace@example.com], share: true }
+  ```
+
 - Name the lens after `#`, comma separated: `mine` keeps the facts of
   your own runs and agents, `week:2026-11-23` names the seven days from
   that day, and `agents`, `people`, `scopes`, `workspaces`, or `load`
@@ -2849,7 +2875,10 @@ same rows, so a chart and an insight never disagree.
   reads each as a dataset, where saved queries, reports, schedules, and
   sending live. `GET /api/v1/analytics/tables` lists them:
   - `vantage_runs_weekly`: a row a week, agent, and person: `runs`,
-    `items_worked`, `shipped`, `came_back`;
+    `items_worked`, `shipped`, `came_back`. `person` is empty where the
+    fact's scope does not share its numbers by person, or the token's
+    maker may not read that person's numbers, and those counts go to the
+    row with no person;
   - `vantage_shipped_weekly`: a row a week and scope: `shipped`,
     `median_hours` and `p85_hours` from claim to shipped, `releases`,
     `came_back`;
@@ -3706,8 +3735,10 @@ over with more than eight open items and more than eight weeks of work,
 or more than eight open and none finished.
 
 - The person reads it on the Desk and in `@me`.
-- A steward reads it in analytics, `#load` (see Analytics), only over
-  the workspaces they may open. Nothing is raised to them.
+- In analytics, `#load` (see Analytics), it opens to the person, their
+  manager, org admins, org readers, and holders of an analytics grant,
+  only over the workspaces they may open (VAN-3094). Nothing is raised to
+  anyone.
 - The catalog carries it as `vantage_person`, one per person who owns
   open work, keyed by organization and email. With `"people":
   {"blueprint": "person"}` in `CATALOG_PUSH`, it relates to the estate's
@@ -4501,6 +4532,11 @@ team's own scope (VAN-3075).
   `groupClaim: name` (or `id`, the id in the group's catalog key), and
   `serves: { team: [develops, tests] }`. With `groupClaim: name`, the
   connector must read the groups too, so each one's name is known.
+- `people: { kind: person, manager: manager }` names the catalog's kind
+  for people and the relation to each one's manager. Each fill matches
+  both ends to people by the fields `addresses` names, and a manager then
+  reads their report's numbers in analytics (VAN-3094). The connector must
+  read the people too.
 - Only an admin changes `access:`. A workspace's owner or an admin sets
   its `level` and `work`, as for its scope.
 

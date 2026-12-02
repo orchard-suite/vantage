@@ -1,4 +1,4 @@
-/** A person's load (VAN-3088): open work mirrored or native, pace from the day each item finished, Jira's close day for a mirrored ticket, shown on the Desk and in analytics. */
+/** A person's load (VAN-3088): open work mirrored or native, pace from the day each item finished, Jira's close day for a mirrored ticket, shown on the Desk and, to those who may read it (VAN-3094), in analytics. */
 import { describe, expect, test } from 'bun:test';
 import { f, seeded, ticket, who } from '../sources/mirror-kit.ts';
 import { LOAD_MIN, loadOf, loadsOf, loadText } from './load.ts';
@@ -39,7 +39,7 @@ describe("a person's load", () => {
     expect(loadText(at(9, 0))).toBe('9 open, none finished in 10 weeks');
   });
 
-  test('the person reads it on the Desk; a steward reads everyone in the workspace in analytics, and no one is raised an insight', async () => {
+  test('the person reads it on the Desk; an org admin reads everyone in the workspace in analytics, and no one is raised an insight', async () => {
     const s = await seeded();
     await s.push([...Array.from({ length: 9 }, (_, i) => open(`SHOP-${i + 1}`)), open('SHOP-30', 'acct-bob')]);
     const m = await mine(s.t.ctx, s.ada.principal);

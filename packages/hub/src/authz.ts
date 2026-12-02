@@ -9,6 +9,10 @@
  * admin console or the estate zoom holds the rest. An automation token reaches one workspace, a set, or every
  * workspace its maker is a member of, at its role, never past its maker
  * (VAN-2014).
+ * Numbers about a person (load, pace, time, and utilization by person) need
+ * more than a workspace role (VAN-3094): they open to the person, their
+ * manager, org admins, org readers, and holders of an analytics grant on
+ * the workspace or on a scope that owns it.
  * TEAM_WORKSPACES decides who may make team workspaces. Deleting a
  * diagram takes the author role and the workspace's delete rule.
  */
@@ -241,4 +245,41 @@ export function requireUser(p: Principal | undefined): Principal {
   if (!p) throw unauthorized();
   if (p.connector) throw forbidden('a connector may only read its settings and push');
   return p;
+}
+
+/**
+ * Whose numbers a reader sees in a set of workspaces (VAN-3094): everyone's
+ * in the workspaces where they hold an analytics grant (on the workspace,
+ * or on a scope at or above its owner scope), and their own and their
+ * reports' everywhere. An org admin or an org reader sees everyone's.
+ */
+export interface PersonReach {
+  readonly everyone: boolean;
+  /** The workspaces whose numbers by person open whole. */
+  readonly workspaces: readonly string[];
+  /** The people whose numbers open in every workspace: the reader and their reports. */
+  readonly people: readonly string[];
+}
+
+export async function personReach(db: Db, p: Principal, workspaces: readonly string[]): Promise<PersonReach> {
+  if (readsEstate(p)) return { everyone: true, workspaces: [...workspaces], people: [] };
+  const reports = await db.query<{ user_id: string }>('select user_id from person_managers where org_id = $1 and manager_id = $2', [p.orgId, p.userId]);
+  const people = [p.userId, ...reports.map((r) => r.user_id)];
+  const granted = workspaces.length
+    ? await db.query<{ id: string }>(
+        `with recursive held as (
+           select workspace_id, scope from analytics_grants
+            where org_id = $1 and ((subject_kind = 'user' and subject_id = $2) or (subject_kind = 'team' and subject_id = any($3::text[])))
+         ), under(id) as (
+           select s.id from scopes s join held h on h.scope = s.id where s.org_id = $1
+           union select s.id from scopes s join under u on s.parent = u.id where s.org_id = $1
+         )
+         select w.id from workspaces w
+          where w.org_id = $1 and w.id = any($4::text[])
+            and (w.id in (select workspace_id from held where workspace_id is not null) or w.scope in (select id from under))`,
+        [p.orgId, p.userId, [...p.teamIds], [...workspaces]],
+      )
+    : [];
+  const open = granted.map((r) => r.id);
+  return { everyone: open.length === workspaces.length && workspaces.length > 0, workspaces: open, people };
 }

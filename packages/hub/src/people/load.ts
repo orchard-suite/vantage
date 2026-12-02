@@ -1,8 +1,8 @@
 /**
  * A person's load (VAN-3088): the open work items they own and the pace
- * they finish them at. It is a fact the person reads on My work, a steward
- * reads in analytics, and the catalog carries on the person for their
- * manager; never an insight. Open counts every work item in a workspace in
+ * they finish them at. It is a fact the person reads on My work, whoever
+ * may read numbers about people reads in analytics (VAN-3094), and the
+ * catalog carries on the person for their manager; never an insight. Open counts every work item in a workspace in
  * service, a mirrored one too. Pace counts each item on the day it finished,
  * which for an imported or mirrored ticket is the day its tracker closed it
  * (VAN-3038), so a person's history in another tracker counts as theirs.
@@ -90,8 +90,11 @@ export async function loadsOf(db: Db, orgId: string, now: Date, where: LoadWhere
   return rows
     .map((r) => loadOf({ userId: r.user_id, name: r.name ?? r.email ?? 'a person', email: r.email, open: r.open, mirrored: r.mirrored, finished: r.finished }, weeks))
     .filter((l) => l.open > 0)
-    .sort((a, b) => Number(b.over) - Number(a.over) || (b.weeks ?? Infinity) - (a.weeks ?? Infinity) || b.open - a.open || a.name.localeCompare(b.name));
+    .sort(byLoad);
 }
+
+/** Those over first, then the most weeks of work, then the most open. */
+export const byLoad = (a: Load, b: Load): number => Number(b.over) - Number(a.over) || (b.weeks ?? Infinity) - (a.weeks ?? Infinity) || b.open - a.open || a.name.localeCompare(b.name);
 
 /** One person's load from their counts over a window of `window` weeks. */
 export function loadOf(c: Pick<Load, 'userId' | 'name' | 'email' | 'open' | 'mirrored' | 'finished'>, window: number): Load {

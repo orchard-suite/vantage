@@ -32,6 +32,8 @@ export type Address =
   | { readonly kind: 'favorites'; readonly part?: string }
   /** The estate's standard settings, and the root of every scope's standard. */
   | { readonly kind: 'standards'; readonly part?: string }
+  /** Who reads numbers about people in each workspace and under each scope, and what each scope shares (VAN-3094). */
+  | { readonly kind: 'analytics-grants'; readonly part?: string }
   /** Who rules records, per layer, and the deputies in force (VAN-2016). */
   | { readonly kind: 'policies'; readonly part?: string }
   /** How each scope steers work across the programs under it: caps, floors, shares, and its lineup (VAN-3086). */
@@ -123,6 +125,7 @@ export function parseAddress(text: string | undefined): Address {
   if (head === 'standard') return { kind: 'standards', ...withPart };
   if (head === 'policies') return { kind: 'policies', ...withPart };
   if (head === 'steering') return { kind: 'steering', ...withPart };
+  if (head === 'analytics-grants') return { kind: 'analytics-grants', ...withPart };
   if (head === 'governance') return { kind: 'governance', ...withPart };
   if (head === 'favorites') return { kind: 'favorites', ...withPart };
   if (head.startsWith('standard/')) return { kind: 'standard', scope: head.slice('standard/'.length), ...withPart };
@@ -204,6 +207,7 @@ export function thingAddress(a: Address): string {
       return 'standard';
     case 'policies':
     case 'steering':
+    case 'analytics-grants':
     case 'governance':
       return a.kind;
     case 'favorites':

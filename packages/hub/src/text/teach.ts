@@ -46,6 +46,7 @@ export function topicOf(a: Pick<Address, 'kind'> | undefined): Topic {
     case 'runs':
       return 'runs';
     case 'analytics':
+    case 'analytics-grants':
       return 'analytics';
     case 'journal':
     case 'journal-day':

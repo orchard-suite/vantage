@@ -92,6 +92,7 @@ async function haystack(ctx: AppContext, p: Principal, given: Address, query: st
     case 'standards':
     case 'policies':
     case 'steering':
+    case 'analytics-grants':
     case 'governance':
     case 'favorites':
     case 'standard':

@@ -2042,7 +2042,15 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   space, `GET /api/v1/analytics/<zoom>`, a workspace's Analytics tab, and
   `/analytics/<zoom>` give the same answer. Beside the week, a Load table
   lists each person who owns open work in the zoom, open now, with `#load`
-  reading it whole (VAN-3088). The insight detectors that
+  reading it whole (VAN-3088). Numbers by person (the rows by person and
+  the Load table) open only to the person, their manager as the catalog
+  relates them, org admins, org readers, and holders of an analytics
+  grant on the workspace or on a scope that owns it; anyone else reads
+  their own and their reports' (VAN-3094). The grant sits beside viewer
+  and author, kept as text at `analytics-grants`: a workspace's owner
+  gives it on the workspace, a scope's steward on the scope. A scope's
+  `share` there decides whether its rows by person go into the dataset
+  tables; unset, they do not. The insight detectors that
   count the same things read the same rows (VAN-3081). The same facts
   leave as summarised tables for an estate's Orrery datasets, since
   Vantage keeps no reports (ORC-0053): `GET /api/v1/analytics/tables`
@@ -2237,7 +2245,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   item (VAN-3088). Over is more than eight open and more than eight weeks
   of work, or more than eight open with none finished. The person reads
   their own on the Desk and in `@me`; analytics shows a Load table for the
-  zoom, counted over what the reader may open; the catalog carries it as
+  zoom, counted over what the reader may open, to those who may read
+  numbers about people (VAN-3094); the catalog carries it as
   `vantage_person`. It is a fact to read, never an item. A finding is filed in the insight kind
   nearest its scope and its owner is told. It ends acted on once an item
   links `came-from` it or it links `became` to an item or a record (the

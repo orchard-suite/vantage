@@ -20,5 +20,5 @@ export const DETECTORS: readonly Detector[] = [ticketHold, runTrouble, spendRise
  * leaves nothing in anyone's inbox.
  */
 export const RETIRED: Readonly<Record<string, string>> = {
-  'owner-load': "A person's load is a fact shown to them on My work, to stewards in analytics, and to their manager in the catalog, never an insight (VAN-3088).",
+  'owner-load': "A person's load is a fact shown to them on My work, to those who may read numbers about people in analytics (VAN-3094), and to their manager in the catalog, never an insight (VAN-3088).",
 };

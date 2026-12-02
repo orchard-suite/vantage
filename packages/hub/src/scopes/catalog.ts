@@ -23,6 +23,7 @@ import { owesFullRead } from '../sources/mirror-once.ts';
 import { mirrorFields } from '../sources/mirror.ts';
 import { addressesIn } from '../auth/people.ts';
 import { learnGitIdentities } from './git-identities.ts';
+import { managersInModel, replaceManagers } from '../people/managers.ts';
 
 /** The kind of an observed entity among the kinds that are scopes: its type, or the tag its connector gave it. */
 function kindOf(tags: readonly string[], type: string, kinds: readonly string[]): string | undefined {
@@ -116,7 +117,8 @@ export async function treeFields(ctx: AppContext, source: SourceRow): Promise<Re
   if (setting.source !== 'catalog') return undefined;
   const feeds = await catalogConnector(ctx, source.org_id, setting.catalog);
   if (feeds?.id !== source.id) return undefined;
-  return Object.fromEntries(setting.catalog.kinds.map((k) => [k, [setting.catalog.facets, ...(setting.catalog.topics !== undefined ? [setting.catalog.topics] : []), ...setting.profile]]));
+  const people: [string, string[]][] = setting.catalog.people ? [[setting.catalog.people.kind, [...setting.catalog.addresses]]] : [];
+  return Object.fromEntries([...setting.catalog.kinds.map((k): [string, string[]] => [k, [setting.catalog.facets, ...(setting.catalog.topics !== undefined ? [setting.catalog.topics] : []), ...setting.profile]]), ...people]);
 }
 
 /**
@@ -164,6 +166,8 @@ export async function fillFromCatalog(ctx: AppContext, orgId: string, only?: Sou
   if (!source || (only && only.id !== source.id)) return undefined;
   const model = (await observedModel(ctx.db, source.id)).model;
   const scopes = scopesFromCatalog(model, setting.catalog, setting.profile);
+  // Each person's manager, read beside the tree, so their numbers open to them (VAN-3094).
+  if (setting.catalog.people) ctx.log.info('people.managers.filled', { orgId, managers: await replaceManagers(ctx.db, orgId, managersInModel(model, setting.catalog.people, setting.catalog.addresses)) });
   const counts = await replaceScopes(ctx.db, orgId, 'catalog', scopes, ctx.log);
   // A git identity a person's entry lists is an address of theirs, so their commits count for them (VAN-3098).
   const gits = await learnGitIdentities(ctx.db, orgId, model, setting.catalog);
