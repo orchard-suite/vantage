@@ -20,7 +20,7 @@ export interface ProgramView {
   readonly profile: readonly ProfileField[];
   readonly facts: ProgramFacts;
   readonly health: Health;
-  /** The scopes directly under it, each rolled up over its own tree, worst first. */
+  /** The scopes directly under it, or the programs it steers, each rolled up over its own tree, worst first. */
   readonly programs: readonly ProgramRow[];
   /** The scope steers the programs under it (VAN-3086): each row carries its load, last touch, and share. */
   readonly steered?: true;

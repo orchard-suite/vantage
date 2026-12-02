@@ -2,8 +2,10 @@
  * How a scope steers work across the programs under it (VAN-3086): a cap
  * and a floor for every program, each program's own over them, a target
  * share, how long a program may go untouched, and the lineup. A program is
- * a scope directly under the steering scope; an item belongs to the program
- * whose tree holds its scope (its own, else its workspace's).
+ * a scope of kind `program` anywhere beneath the steering scope, the
+ * outermost one where programs nest; in a tree with no program kinds below
+ * the steering scope, the scopes directly under it. An item belongs to the
+ * program whose tree holds its scope (its own, else its workspace's).
  */
 import { z } from 'zod';
 import type { Db } from '../db/db.ts';
@@ -54,12 +56,71 @@ export function limitsOf(rules: Rules, program: string): ProgramLimits {
   return { ...(cap !== undefined ? { cap } : {}), ...(floor !== undefined ? { floor } : {}), ...(own.share !== undefined ? { share: own.share } : {}) };
 }
 
-/** The tree as parents, for walking up from a scope. */
-export async function parentsOf(db: Db, orgId: string): Promise<Map<string, string | null>> {
-  return new Map((await db.query<{ id: string; parent: string | null }>('select id, parent from scopes where org_id = $1', [orgId])).map((r) => [r.id, r.parent]));
+/** The scope tree: each scope's parent, for walking up, and its kind. */
+export interface Tree {
+  readonly parents: ReadonlyMap<string, string | null>;
+  readonly kinds: ReadonlyMap<string, string>;
 }
 
-/** Where an item sits under one steering scope: the scope, and the program directly under it (none for an item in the scope itself). */
+/** The tree as parents, for walking up from a scope. */
+export async function parentsOf(db: Db, orgId: string): Promise<Map<string, string | null>> {
+  return new Map((await treeOf(db, orgId)).parents);
+}
+
+export async function treeOf(db: Db, orgId: string): Promise<Tree> {
+  const rows = await db.query<{ id: string; parent: string | null; kind: string }>('select id, parent, kind from scopes where org_id = $1', [orgId]);
+  return { parents: new Map(rows.map((r) => [r.id, r.parent])), kinds: new Map(rows.map((r) => [r.id, r.kind])) };
+}
+
+/** The kind that marks a program in the tree. */
+const PROGRAM_KIND = 'program';
+const isProgram = (tree: Tree, id: string): boolean => tree.kinds.get(id)?.trim().toLowerCase() === PROGRAM_KIND;
+
+/** The path from a scope up to, not including, `dept`; undefined when the scope is not under it. */
+function pathUnder(scope: string, dept: string, parents: ReadonlyMap<string, string | null>): string[] | undefined {
+  const path: string[] = [];
+  const seen = new Set<string>();
+  for (let at: string | null | undefined = scope; at && !seen.has(at); at = parents.get(at)) {
+    if (at === dept) return path;
+    seen.add(at);
+    path.push(at);
+  }
+  return undefined;
+}
+
+const kindedCache = new WeakMap<Tree, Map<string, boolean>>();
+
+/** Whether a steering scope finds its programs by kind: some scope of kind `program` lies beneath it. */
+function byKind(dept: string, tree: Tree): boolean {
+  const memo = kindedCache.get(tree) ?? new Map<string, boolean>();
+  kindedCache.set(tree, memo);
+  let kinded = memo.get(dept);
+  if (kinded === undefined) {
+    kinded = [...tree.kinds.keys()].some((id) => id !== dept && isProgram(tree, id) && pathUnder(id, dept, tree.parents) !== undefined);
+    memo.set(dept, kinded);
+  }
+  return kinded;
+}
+
+/** The program a path under `dept` sits in: the outermost `program` scope on it, or the scope directly under `dept` in a tree with none. */
+function programOn(path: readonly string[], kinded: boolean, tree: Tree): string | undefined {
+  if (!kinded) return path[path.length - 1];
+  for (let n = path.length - 1; n >= 0; n--) if (isProgram(tree, path[n]!)) return path[n];
+  return undefined;
+}
+
+/** The programs a steering scope steers, in the tree's order. */
+export function programsOf(dept: string, tree: Tree): string[] {
+  const kinded = byKind(dept, tree);
+  const out: string[] = [];
+  for (const id of tree.parents.keys()) {
+    const path = id === dept ? undefined : pathUnder(id, dept, tree.parents);
+    if (path && programOn(path, kinded, tree) === id) out.push(id);
+  }
+  return out;
+}
+
+/** Where an item sits under one steering scope: the scope, and the program it falls in there (none for an item under no program). */
 export interface Seat {
   readonly dept: string;
   readonly program?: string;
@@ -69,14 +130,17 @@ export interface Seat {
 export const seatKey = (s: Seat): string => `${s.dept}>${s.program ?? ''}`;
 
 /** Every steering scope above a scope, nearest first, each with the program the scope sits in there. */
-export function seatsOf(scope: string | null, parents: ReadonlyMap<string, string | null>, steering: ReadonlyMap<string, Steering>): Seat[] {
+export function seatsOf(scope: string | null, tree: Tree, steering: ReadonlyMap<string, Steering>): Seat[] {
   const out: Seat[] = [];
-  let prev: string | undefined;
+  const path: string[] = [];
   const seen = new Set<string>();
-  for (let at: string | null | undefined = scope; at && !seen.has(at); at = parents.get(at)) {
+  for (let at: string | null | undefined = scope; at && !seen.has(at); at = tree.parents.get(at)) {
     seen.add(at);
-    if (steering.has(at)) out.push(prev === undefined ? { dept: at } : { dept: at, program: prev });
-    prev = at;
+    if (steering.has(at)) {
+      const program = programOn(path, byKind(at, tree), tree);
+      out.push(program === undefined ? { dept: at } : { dept: at, program });
+    }
+    path.push(at);
   }
   return out;
 }

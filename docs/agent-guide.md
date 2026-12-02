@@ -3502,12 +3502,14 @@ A program is a scope in the tree. Start from one read, at
   the card gives up rows, never a part.
 - **At any level.** A department or the organization is read the same
   way. Its card rolls up every scope under it, and `#programs` lists the
-  scopes directly under it, worst first: at risk (a milestone at risk,
+  scopes directly under it (at a steering scope, the programs its
+  steering finds, at any depth), worst first: at risk (a milestone at risk,
   work overdue, a departure with no exception, or a risk exposed 15 or
   more), then watch (anything else that waits), then on track, the
   heaviest first within each. Climb down with `program/<child>`.
 - **A steering scope's programs.** When the scope steers
-  (guide#steering-a-department), each `#programs` row also says its
+  (guide#steering-a-department), `#programs` lists the same programs
+  the queue steers, however deep they sit, and each row also says its
   items in progress against its cap, the day it was last touched, and
   its share of this month's claims against its target:
   `p2 Billing: watch; 2 in progress of 2, floor 1; touched 2026-11-30;
@@ -3544,15 +3546,20 @@ scopes:
     cap: 2             # every program under it: at most 2 items in progress at once
     floor: 1           # and at least 1 moving while it has ready work
     quiet_days: 7      # a program untouched this long is flagged
-    programs:          # a program (a scope directly under it), over the defaults
+    programs:          # a program under it, at any depth, by its scope id, over the defaults
       billing: { cap: 3, share: 30 }   # share: its target, in percent of this month's claims
       ledger: { share: 10 }
     lineup: [PLAN-4, LED-2, PLAN-7]    # open items under it, any kind, in the order work is taken
 ```
 
-- A program is a scope directly under the steering scope; an item belongs
-  to the program whose tree holds its scope (its own, else its
-  workspace's). In progress counts work items (not roadmap items,
+- A program is every scope of kind `program` anywhere beneath the
+  steering scope, however deep: a department of teams steers the programs
+  of all its teams as one lineup. Where a program sits under another, the
+  outer one is the program. A tree that names no scope `program` beneath
+  the steering scope falls back to the scopes directly under it. An item
+  belongs to the program whose tree holds its scope (its own, else its
+  workspace's). `programs:` names these programs by id, and a write that
+  names any other scope is refused with the list. In progress counts work items (not roadmap items,
   milestones, risks, requests, proposals, or insights) in an in-progress
   state or under a live claim. Served is a program's newest claim; share
   is its part of the scope's claims this month, in the estate's time zone.
@@ -3563,9 +3570,12 @@ scopes:
 - The queue walks it (guide#agents-on-items): floors, the lineup, then
   the rest by rotation, skipping new work in a program at its cap. An item
   already in progress is never held back. A cap holds at every steering
-  scope above an item; the nearest one sets the order. Items under no
-  steering scope rotate as one group of their own, and with no steering
-  anywhere the queue is oldest first, as before.
+  scope above an item, each counting its own programs; the nearest one
+  sets the order. Items under a steering scope but in no program (scoped
+  to the department or a team itself) rotate as one group of their own,
+  with no cap and no floor: the limits are per program. Items under no
+  steering scope rotate the same way, and with no steering anywhere the
+  queue is oldest first, as before.
 - Who changes a scope's steering: its steward, a steward of a scope above
   it, or an admin. An agent in a session writes what its person may; an
   agent under a standing delegation changes none of it. `vantage_patch`

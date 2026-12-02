@@ -41,8 +41,9 @@ a clock (`guide#events-on-the-broker`).
    program/<scope>` for health and counts, then a part
    (`program/<scope>#risks`) only when the card says it holds more. At a
    department, climb down the worst of `#programs`. A steering
-   department's rows say each program's load against its cap, its last
-   touch, its share against its target, and `quiet`
+   department's rows are its programs at any depth (every `program`
+   scope beneath it, past its teams), and say each one's load against
+   its cap, its last touch, its share against its target, and `quiet`
    (`guide#steering-a-department`).
 4. **Do the jobs below** that the change calls for, in that order. A
    state, a link, a note, an ask, and a delegate are actions:

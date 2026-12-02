@@ -14,9 +14,10 @@ lifecycle moves it through, and the people and runs that hold it. Read
 1. `vantage_queue` (through `vantage_tool`, group work) lists what you may
    pick up, oldest first: what an item's owner delegated to agents acting
    for your person or to you, and what a role you hold waits on. Where a
-   department steers its programs, the queue offers them in its order
-   instead (a program below its floor, then its lineup, then each program
-   in turn) and holds back new work in a program at its cap; take the
+   department steers its programs (every `program` scope beneath it, at
+   any depth), the queue offers them in its order instead (a program
+   below its floor, then its lineup, then each program in turn) and holds
+   back new work in a program at its cap; take the
    first card, and never reach past it to drain one program
    (`guide#steering-a-department`). Each card
    names what to read first, with sizes, and the last run's handoff note.
