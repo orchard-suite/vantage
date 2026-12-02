@@ -17,3 +17,806 @@ relations:
   - platform/interfaces
 consumes:
 - github/orchard-suite/orrery/catalog
+# What Vantage lets people and agents do (Orchard decision 1011): product
+# areas, and in each the features a person would name as one capability.
+# A feature lists every door to it: its API operations, its pages, the
+# agent tools (the core and those reached through vantage_tool), its
+# commands, and its worker's jobs. A change that adds, removes, or renames
+# one of them changes this list in the same commit.
+areas:
+- id: diagrams
+  title: Diagrams and pages
+- id: decks
+  title: Decks
+- id: review
+  title: Review
+- id: decisions
+  title: Decision records
+- id: standards
+  title: Standards
+- id: work
+  title: Tracked work
+- id: programs
+  title: Programs and roadmaps
+- id: journals
+  title: Journals
+- id: connectors
+  title: Connectors and live docs
+- id: publishing
+  title: Publishing and sharing
+- id: workspaces
+  title: Workspaces
+- id: integrations
+  title: Estate integrations
+- id: agents
+  title: Agent access
+- id: account
+  title: Account
+- id: administration
+  title: Administration
+features:
+# Diagrams and pages
+- id: documents
+  title: Documents
+  area: diagrams
+  status: released
+  surfaces:
+    api:
+    - GET /api/v1/workspaces/:workspace/documents
+    - POST /api/v1/workspaces/:workspace/documents
+    - GET /api/v1/workspaces/:workspace/documents/:doc
+    - PUT /api/v1/workspaces/:workspace/documents/:doc
+    - DELETE /api/v1/workspaces/:workspace/documents/:doc
+    - POST /api/v1/workspaces/:workspace/documents/:doc/edits
+    - DELETE /api/v1/documents/:id
+    - POST /api/v1/documents/:id/move
+    tools: [vantage_delete, vantage_move]
+- id: pages
+  title: Pages
+  area: diagrams
+  status: released
+  surfaces:
+    api:
+    - GET /api/v1/workspaces/:workspace/documents/:doc/pages
+    - PUT /api/v1/workspaces/:workspace/documents/:doc/pages
+- id: editor
+  title: Diagram editor
+  area: diagrams
+  status: released
+  surfaces:
+    api:
+    - GET /api/v1/documents/:id/source
+    - POST /api/v1/documents/:id/source
+    - POST /api/v1/documents/:id/merge
+    - POST /api/v1/documents/:id/preview
+    - POST /api/v1/documents/:id/steer
+- id: checks
+  title: Checks and layout
+  area: diagrams
+  status: released
+  surfaces:
+    api:
+    - POST /api/v1/preview
+    - POST /api/v1/workspaces/:workspace/check
+    - GET /api/v1/guide
+    tools: [vantage_validate, vantage_render, vantage_explore]
+    commands: [vantage lint, vantage explore, vantage schema]
+- id: new-diagram
+  title: New diagrams and generation
+  area: diagrams
+  status: released
+  surfaces:
+    api:
+    - GET /api/v1/generate
+    - POST /api/v1/generations
+    - GET /api/v1/generations/:id
+    pages: [/new]
+    commands: [vantage init]
+    jobs: [generate]
+- id: viewer
+  title: Viewer
+  area: diagrams
+  status: released
+  surfaces:
+    api:
+    - GET /api/bundle
+    - GET /api/bundle/file/:hash
+    - GET /api/bundle/kit
+    - GET /api/bundle/view
+    - GET /api/events
+    - POST /api/presence
+    - GET /w/:workspace/:doc/api/bundle
+    - GET /w/:workspace/:doc/api/bundle/file/:hash
+    - GET /w/:workspace/:doc/api/bundle/kit
+    - GET /w/:workspace/:doc/api/bundle/view
+    - GET /w/:workspace/:doc/api/events
+    - POST /w/:workspace/:doc/api/presence
+    - GET /w/:workspace/:doc/thumb.svg
+    - GET /api/v1/documents/:document/bundle
+    pages: [/w/:workspace/:doc]
+    commands: [vantage serve]
+- id: versions
+  title: Version history
+  area: diagrams
+  status: released
+  surfaces:
+    api:
+    - GET /api/v1/documents/:id/versions
+    - GET /api/v1/documents/:id/diff/:a/:b/:file
+    - POST /api/v1/documents/:id/restore
+    - GET /api/v1/workspaces/:workspace/documents/:doc/versions
+    - GET /api/v1/workspaces/:workspace/documents/:doc/versions/:version
+    - GET /api/v1/workspaces/:workspace/documents/:doc/diff
+    tools: [vantage_history, vantage_diff]
+- id: export
+  title: Rendering and export
+  area: diagrams
+  status: released
+  surfaces:
+    api:
+    - GET /api/v1/documents/:id/export
+    - GET /api/v1/workspaces/:workspace/documents/:doc/artifacts
+    - GET /api/v1/workspaces/:workspace/documents/:doc/artifacts/:kind
+    tools: [vantage_export]
+    commands: [vantage render]
+    jobs: [render, redraw, release-redraw]
+- id: import
+  title: Import and transfer
+  area: diagrams
+  status: released
+  surfaces:
+    api:
+    - POST /api/v1/workspaces/:workspace/drawings
+    - POST /api/v1/workspaces/:workspace/import
+    - GET /api/v1/workspaces/:workspace/export
+    pages: [/import/:workspace]
+    tools: [vantage_import]
+    commands: [vantage import]
+- id: icons
+  title: Icons
+  area: diagrams
+  status: released
+  surfaces:
+    api:
+    - GET /api/v1/workspaces/:workspace/icons
+    - GET /api/v1/workspaces/:workspace/icons/:pack/:name
+    - PUT /api/v1/workspaces/:workspace/icons/:pack/:name
+    - DELETE /api/v1/workspaces/:workspace/icons/:pack/:name
+    tools: [vantage_icons, vantage_workspace_icons]
+    commands: [vantage icons]
+# Decks
+- id: decks
+  title: Decks
+  area: decks
+  status: released
+  surfaces:
+    api: [GET /api/v1/documents/:id/styles]
+    tools: [vantage_deck_from]
+- id: styles
+  title: Style builder
+  area: decks
+  status: released
+  surfaces:
+    api:
+    - GET /api/v1/styles/:workspace/:doc
+    - PUT /api/v1/styles/:workspace/:doc
+    - POST /api/v1/styles/:workspace/:doc/preview
+    - POST /api/v1/styles/:workspace/:doc/publish
+    pages: [/styles/:workspace/:doc]
+    tools: [vantage_styles]
+# Review
+- id: comments
+  title: Comments
+  area: review
+  status: released
+  surfaces:
+    api:
+    - GET /api/v1/documents/:id/comments
+    - POST /api/v1/documents/:id/comments
+    - POST /api/v1/documents/:id/comments/:comment/resolve
+    - GET /api/v1/workspaces/:workspace/documents/:doc/comments
+    - POST /api/v1/workspaces/:workspace/documents/:doc/comments
+    - PATCH /api/v1/workspaces/:workspace/documents/:doc/comments/:comment
+    - DELETE /api/v1/workspaces/:workspace/documents/:doc/comments/:comment
+    - POST /api/v1/workspaces/:workspace/documents/:doc/comments/:comment/resolve
+    - GET /api/v1/decisions/:ref/comments
+    - POST /api/v1/decisions/:ref/comments
+    - PATCH /api/v1/decisions/:ref/comments/:comment
+    - DELETE /api/v1/decisions/:ref/comments/:comment
+    - POST /api/v1/decisions/:ref/comments/:comment/resolve
+    tools: [vantage_comments, vantage_comment, vantage_resolve_comment]
+- id: mentions
+  title: Mentions
+  area: review
+  status: released
+  surfaces:
+    api:
+    - GET /api/v1/me/mentions
+    - GET /api/v1/documents/:id/people
+    - GET /api/v1/workspaces/:workspace/documents/:doc/people
+    - GET /api/v1/decisions/:ref/people
+    pages: ['/?show=mentions']
+    tools: [vantage_mentions, vantage_people]
+- id: reactions
+  title: Reactions
+  area: review
+  status: released
+  surfaces:
+    api:
+    - GET /api/v1/documents/:id/reactions
+    - POST /api/v1/documents/:id/reactions
+    - DELETE /api/v1/documents/:id/reactions
+    - GET /api/v1/workspaces/:workspace/documents/:doc/reactions
+    - POST /api/v1/workspaces/:workspace/documents/:doc/reactions
+    - DELETE /api/v1/workspaces/:workspace/documents/:doc/reactions
+    tools: [vantage_reactions]
+- id: walkthroughs
+  title: Voice walkthroughs
+  area: review
+  status: released
+  surfaces:
+    api:
+    - GET /api/v1/documents/:id/recordings
+    - POST /api/v1/documents/:id/recordings
+    - DELETE /api/v1/documents/:id/recordings/:recording
+    - GET /api/v1/documents/:id/recordings/:recording/audio
+    - GET /api/bundle/recordings
+    - GET /api/bundle/recordings/audio
+    tools: [vantage_recordings]
+- id: revise
+  title: Revise from comments
+  area: review
+  status: released
+  surfaces:
+    api:
+    - GET /api/v1/documents/:id/revise
+    - POST /api/v1/documents/:id/revisions
+    - GET /api/v1/documents/:id/revisions/:revision
+    - GET /api/v1/documents/:id/revisions/:revision/diff/:file
+    - POST /api/v1/documents/:id/revisions/:revision/accept
+    - POST /api/v1/documents/:id/revisions/:revision/reject
+    jobs: [revise]
+- id: nightly-review
+  title: Nightly review
+  area: review
+  status: released
+  surfaces:
+    api: [GET /api/v1/workspaces/:workspace/reviews]
+    jobs: [review]
+# Decision records
+- id: records
+  title: Records
+  area: decisions
+  status: released
+  surfaces:
+    api:
+    - GET /api/v1/registries/:prefix/decisions
+    - POST /api/v1/registries/:prefix/decisions
+    - GET /api/v1/registries/:prefix/next
+    - GET /api/v1/decisions/:ref
+    - PATCH /api/v1/decisions/:ref
+    - GET /api/v1/decisions/:ref/history
+    - GET /api/v1/decisions/:ref/citations
+    - POST /api/v1/decisions/:ref/supersede
+    - POST /api/v1/decisions/:ref/move
+    - POST /api/v1/decisions/:ref/discard
+    - GET /api/v1/documents/:id/decisions
+    pages: [/w/:workspace/decisions/:ref, '/w/:workspace?tab=decisions']
+    tools: [vantage_decision_next, vantage_decision_supersede, vantage_decision_move, vantage_decision_discard]
+- id: registries
+  title: Registries and imports
+  area: decisions
+  status: released
+  surfaces:
+    api:
+    - GET /api/v1/registries
+    - PATCH /api/v1/registries/:prefix
+    - POST /api/v1/workspaces/:workspace/registries
+    - POST /api/v1/registries/:prefix/import
+    tools: [vantage_registries, vantage_decision_import]
+- id: ruling
+  title: Ruling and policies
+  area: decisions
+  status: released
+  surfaces:
+    api:
+    - POST /api/v1/decisions/:ref/rule
+    - POST /api/v1/conflicts/:n/rule
+    - GET /api/v1/policies
+    - PUT /api/v1/policies
+    - PUT /api/v1/policies/layer
+    - POST /api/v1/policies/form
+    - PUT /api/v1/deputies
+    - DELETE /api/v1/deputies/:deputy
+    - GET /api/v1/governance
+    pages: [/conflicts/:n, /admin/governance]
+# Standards
+- id: standards
+  title: Standards
+  area: standards
+  status: released
+  surfaces:
+    api:
+    - GET /api/v1/standards
+    - PUT /api/v1/standards
+    - GET /api/v1/standards/:scope
+    - POST /api/v1/standards/:scope/publish
+    tools: [vantage_standard_publish]
+    commands: [vantage standard]
+- id: exceptions
+  title: Exceptions
+  area: standards
+  status: released
+  surfaces:
+    api: [GET /api/v1/exceptions, GET /api/v1/exceptions/:number]
+    tools: [vantage_exceptions_import]
+    jobs: [exception-end]
+# Tracked work
+- id: items
+  title: Items
+  area: work
+  status: released
+  surfaces:
+    api:
+    - GET /api/v1/items
+    - PUT /api/v1/items
+    - POST /api/v1/items/batch
+    - POST /api/v1/items/command
+    - GET /api/v1/items/:item
+    - DELETE /api/v1/items/:item
+    - GET /api/v1/items/:item/history
+    - GET /api/v1/items/:item/moves
+    - POST /api/v1/items/:item/move
+    - POST /api/v1/items/:item/hold
+    - POST /api/v1/items/:item/release
+    - POST /api/v1/items/:item/links
+    - GET /api/v1/items/:item/notes
+    - POST /api/v1/items/:item/notes
+    - POST /api/v1/items/:item/files
+    - GET /api/v1/items/:item/files/:id
+    pages: [/w/:workspace/work/:key, '/w/:workspace?tab=work']
+    tools: [vantage_item, vantage_lease]
+- id: inbox
+  title: Inbox and my work
+  area: work
+  status: released
+  surfaces:
+    api: [POST /api/v1/approvals/act]
+    pages: [/, /work, /approval]
+    tools: [vantage_queue]
+- id: kinds
+  title: Kinds and flows
+  area: work
+  status: released
+  surfaces:
+    api:
+    - GET /api/v1/kinds
+    - GET /api/v1/kinds/:prefix
+    - PUT /api/v1/kinds/:prefix
+    - POST /api/v1/workspaces/:workspace/kinds
+    - POST /api/v1/kinds/:prefix/flow
+    - POST /api/v1/kinds/:prefix/flow/preview
+    pages: [/w/:workspace/flow/:prefix, /w/:workspace/flow/new]
+- id: queries
+  title: Saved queries
+  area: work
+  status: released
+  surfaces:
+    api: [GET /api/v1/queries, GET /api/v1/queries/:slug, PUT /api/v1/queries/:slug]
+    pages: [/queries/:slug]
+- id: work-imports
+  title: Roadmap and tracker imports
+  area: work
+  status: released
+  surfaces:
+    api: [PUT /api/v1/items/import, PUT /api/v1/items/roadmap]
+    tools: [vantage_work_import]
+- id: tracker-mirror
+  title: Tracker mirror
+  area: work
+  status: released
+  surfaces:
+    api:
+    - GET /api/v1/workspaces/:workspace/mirror
+    - PUT /api/v1/workspaces/:workspace/mirror
+    - DELETE /api/v1/workspaces/:workspace/mirror
+    - PUT /api/v1/workspaces/:workspace/sister
+    jobs: [mirror-once]
+- id: runs
+  title: Agent runs
+  area: work
+  status: released
+  surfaces:
+    api: [GET /api/v1/runs/:id, POST /api/v1/runs/beat, POST /api/v1/runs/end]
+    pages: [/runs/:id, '/w/:workspace?tab=runs']
+- id: module-apps
+  title: Module apps
+  area: work
+  status: released
+  surfaces:
+    api: [GET /api/v1/apps, POST /api/v1/apps, POST /api/v1/events]
+# Programs and roadmaps
+- id: roadmaps
+  title: Roadmaps and plans
+  area: programs
+  status: released
+  surfaces:
+    api:
+    - GET /api/v1/roadmap
+    - GET /api/v1/kinds/:prefix/roadmap
+    - GET /api/v1/documents/:id/plan
+    pages: [/w/:workspace/work/:key/plan]
+- id: goals
+  title: Goals
+  area: programs
+  status: released
+  surfaces:
+    api:
+    - GET /api/v1/workspaces/:workspace/goals
+    - GET /api/v1/items/:item/measure
+    - POST /api/v1/items/:item/measure
+    pages: [/w/:workspace/goals]
+- id: scopes
+  title: Scopes and steering
+  area: programs
+  status: released
+  surfaces:
+    api:
+    - GET /api/v1/scopes
+    - PUT /api/v1/scopes
+    - PUT /api/v1/workspaces/:workspace/scope
+    - GET /api/v1/steering
+    - PUT /api/v1/steering
+    - POST /api/v1/steering/:scope/lineup
+- id: program-pages
+  title: Program status and requests
+  area: programs
+  status: released
+  surfaces:
+    pages: [/program/:scope, /status/:scope, /request/:prefix]
+- id: insights
+  title: Insights
+  area: programs
+  status: released
+  surfaces:
+    api: [POST /api/v1/insights/:item/settle, POST /api/v1/admin/insights/run]
+    jobs: [insights]
+- id: analytics
+  title: Analytics
+  area: programs
+  status: released
+  surfaces:
+    api:
+    - GET /api/v1/analytics/:zoom
+    - GET /api/v1/analytics/tables
+    - GET /api/v1/analytics/tables/:id
+    pages: [/analytics/:id, '/w/:workspace?tab=analytics']
+# Journals
+- id: journal
+  title: Journal
+  area: journals
+  status: released
+  surfaces:
+    api:
+    - GET /api/v1/workspaces/:workspace/journal
+    - GET /api/v1/workspaces/:workspace/journal/:day
+    - PUT /api/v1/workspaces/:workspace/journal/:day
+    - GET /api/v1/workspaces/:workspace/journal/:day/versions
+    - POST /api/v1/workspaces/:workspace/journal/:day/rollback
+    pages: ['/w/:workspace?tab=journal']
+    tools: [estate, read_journal, write_journal]
+- id: journal-pages
+  title: Journal pages
+  area: journals
+  status: released
+  surfaces:
+    tools: [list_pages, read_page, write_page]
+# Connectors and live docs
+- id: connectors
+  title: Connectors
+  area: connectors
+  status: released
+  surfaces:
+    api:
+    - GET /api/v1/connectors
+    - GET /api/v1/workspaces/:workspace/connectors
+    - POST /api/v1/workspaces/:workspace/connectors
+    - GET /api/v1/workspaces/:workspace/connectors/:connector
+    - PUT /api/v1/workspaces/:workspace/connectors/:connector
+    - DELETE /api/v1/workspaces/:workspace/connectors/:connector
+    - GET /api/v1/workspaces/:workspace/connectors/:connector/observed
+    - GET /api/v1/workspaces/:workspace/connectors/:connector/runs
+    - POST /api/v1/workspaces/:workspace/connectors/:connector/run
+    - GET /api/v1/admin/connectors
+    - POST /api/v1/admin/connectors/:connector/approve
+    - POST /api/v1/admin/connectors/:connector/stop
+    pages: ['/w/:workspace?tab=connectors']
+    tools: [vantage_connectors, vantage_sources, vantage_connector_save, vantage_connector_run]
+    jobs: [connector-run]
+- id: mappings
+  title: Mappings
+  area: connectors
+  status: released
+  surfaces:
+    api:
+    - GET /api/v1/mappings/schema
+    - GET /api/v1/workspaces/:workspace/connectors/:connector/mappings
+    - POST /api/v1/workspaces/:workspace/connectors/:connector/mappings
+    - PUT /api/v1/workspaces/:workspace/connectors/:connector/mappings/:mapping
+    - DELETE /api/v1/workspaces/:workspace/connectors/:connector/mappings/:mapping
+- id: push
+  title: Push API
+  area: connectors
+  status: released
+  surfaces:
+    api:
+    - GET /api/v1/connector/me
+    - GET /api/v1/connector/:connector
+    - POST /api/v1/connector/:connector/batches
+    - POST /api/v1/connector/:connector/failures
+    - GET /api/v1/connector/:connector/files/:sha
+    - PUT /api/v1/connector/:connector/files/:sha
+    - GET /api/v1/connector/:connector/kept
+    - PUT /api/v1/connector/:connector/kept
+    jobs: [ingest, overlay]
+- id: connector-pool
+  title: Connector pool
+  area: connectors
+  status: released
+  surfaces:
+    api:
+    - POST /api/v1/connector-pool/lease
+    - POST /api/v1/connector-pool/release
+    - POST /api/v1/connector-pool/jobs/:job/renew
+    - POST /api/v1/connector-pool/jobs/:job/done
+    commands: [vantage connector run, vantage connector pool]
+- id: drift
+  title: Drift
+  area: connectors
+  status: released
+  surfaces:
+    api: [GET /api/v1/documents/:document/drift]
+    tools: [vantage_drift]
+- id: secrets
+  title: Secrets
+  area: connectors
+  status: released
+  surfaces:
+    api: [GET /api/v1/secrets, PUT /api/v1/secrets/:name, DELETE /api/v1/secrets/:name]
+# Publishing and sharing
+- id: publications
+  title: Publications
+  area: publishing
+  status: released
+  surfaces:
+    api:
+    - GET /api/v1/targets
+    - GET /api/v1/workspaces/:workspace/publications
+    - POST /api/v1/workspaces/:workspace/publications
+    - GET /api/v1/workspaces/:workspace/publications/:publication
+    - PUT /api/v1/workspaces/:workspace/publications/:publication
+    - DELETE /api/v1/workspaces/:workspace/publications/:publication
+    - GET /api/v1/workspaces/:workspace/publications/:publication/runs
+    - POST /api/v1/workspaces/:workspace/publications/:publication/run
+    - GET /api/v1/admin/publications
+    - POST /api/v1/admin/publications/:publication/approve
+    - POST /api/v1/admin/publications/:publication/stop
+    pages: ['/w/:workspace?tab=publications']
+    tools: [vantage_publications, vantage_publish]
+    commands: [vantage publish]
+    jobs: [publication-run]
+- id: guest-links
+  title: Guest links and embeds
+  area: publishing
+  status: released
+  surfaces:
+    api:
+    - GET /api/v1/documents/:id/share
+    - POST /api/v1/documents/:id/guest-links
+    - DELETE /api/v1/documents/:id/guest-links/:link
+    - GET /api/v1/workspaces/:workspace/documents/:doc/guest-links
+    - POST /api/v1/workspaces/:workspace/documents/:doc/guest-links
+    - DELETE /api/v1/workspaces/:workspace/documents/:doc/guest-links/:link
+    - POST /g/:token
+    pages: [/g/:token, /embed/:workspace/:doc/:view]
+# Workspaces
+- id: library
+  title: Library and search
+  area: workspaces
+  status: released
+  surfaces:
+    api:
+    - GET /api/v1/search
+    - PUT /api/v1/documents/:id/star
+    - DELETE /api/v1/documents/:id/star
+    - GET /api/v1/workspaces/:workspace/folders
+    - POST /api/v1/workspaces/:workspace/folders
+    - PATCH /api/v1/workspaces/:workspace/folders/:folder
+    - DELETE /api/v1/workspaces/:workspace/folders/:folder
+    - PUT /api/v1/documents/:id/folder
+    pages: ['/?show=all', '/?show=shared', '/?show=starred', '/w/:workspace?tab=documents']
+- id: favorites
+  title: Favorites
+  area: workspaces
+  status: released
+  surfaces:
+    api: [GET /api/v1/favorites, PUT /api/v1/favorites, GET /api/v1/me/favorites, PUT /api/v1/me/favorites]
+- id: workspaces
+  title: Workspaces
+  area: workspaces
+  status: released
+  surfaces:
+    api:
+    - GET /api/v1/workspaces
+    - POST /api/v1/workspaces
+    - GET /api/v1/workspaces/:workspace
+    - PATCH /api/v1/workspaces/:workspace
+    - POST /api/v1/workspaces/:workspace/archive
+    - PUT /api/v1/workspaces/:workspace/read-only
+    pages: [/w/:workspace, '/w/:workspace?tab=activity', '/w/:workspace?tab=settings']
+    tools: [vantage_workspaces]
+- id: members
+  title: Members and invites
+  area: workspaces
+  status: released
+  surfaces:
+    api:
+    - POST /api/v1/workspaces/:workspace/grants
+    - DELETE /api/v1/workspaces/:workspace/grants/:grant
+    - GET /api/v1/workspaces/:workspace/invites
+    - POST /api/v1/workspaces/:workspace/invites
+    - DELETE /api/v1/workspaces/:workspace/invites/:invite
+    - PUT /api/v1/workspaces/:workspace/members
+    pages: ['/w/:workspace?tab=members']
+# Estate integrations
+- id: catalog-feed
+  title: Catalog feed
+  area: integrations
+  status: released
+  surfaces:
+    api: [POST /api/v1/approvals/decide]
+    jobs: [catalog]
+- id: event-feed
+  title: Events and change feed
+  area: integrations
+  status: released
+  surfaces:
+    api: [GET /api/v1/changes]
+    jobs: [broker]
+- id: search-index
+  title: Search index feed
+  area: integrations
+  status: released
+  surfaces:
+    jobs: [index, index-reconcile]
+# Agent access
+- id: addresses
+  title: Read and edit by address
+  area: agents
+  status: released
+  surfaces:
+    api:
+    - GET /api/v1/text/list
+    - GET /api/v1/text/read
+    - GET /api/v1/text/file
+    - POST /api/v1/text/write
+    - GET /api/v1/links
+    tools: [vantage_outline, vantage_find, vantage_read, vantage_patch, vantage_write, vantage_tool, vantage_checkout, vantage_sync]
+- id: agent-sign-in
+  title: Agent sign-in
+  area: agents
+  status: released
+  surfaces:
+    api:
+    - GET /.well-known/oauth-authorization-server
+    - GET /.well-known/oauth-authorization-server/*
+    - GET /.well-known/oauth-protected-resource
+    - GET /.well-known/oauth-protected-resource/mcp
+    - POST /oauth/authorize
+    - POST /oauth/register
+    - POST /oauth/token
+    - POST /auth/device
+    - POST /auth/device/token
+    - POST /auth/device/approve
+    - GET /api/v1/agents
+    - DELETE /api/v1/agents/:agent
+    - GET /api/v1/connections
+    - DELETE /api/v1/connections/:connection
+    pages: [/oauth/authorize, /auth/device/approve]
+    commands: [vantage mcp, vantage login, vantage logout]
+- id: delegations
+  title: Standing delegations
+  area: agents
+  status: released
+  surfaces:
+    api:
+    - GET /api/v1/delegations
+    - POST /api/v1/delegations
+    - GET /api/v1/delegations/:delegation
+    - DELETE /api/v1/delegations/:delegation
+    - GET /api/v1/delegations/:delegation/acts
+# Account
+- id: sign-in
+  title: Sign-in
+  area: account
+  status: released
+  surfaces:
+    pages: [/signin, /auth/login, /auth/logout, /auth/callback]
+- id: profile
+  title: Profile and look
+  area: account
+  status: released
+  surfaces:
+    api: [GET /api/v1/me, PUT /api/v1/me/theme]
+    pages: [/account]
+- id: notifications
+  title: Notifications
+  area: account
+  status: released
+  surfaces:
+    api:
+    - GET /api/v1/me/notifications
+    - PUT /api/v1/me/notifications
+    - GET /api/v1/workspaces/:workspace/notifications
+    - GET /api/me/events
+    jobs: [due-notices]
+- id: tokens
+  title: API and tokens
+  area: account
+  status: released
+  surfaces:
+    api: [GET /api/v1/tokens, POST /api/v1/tokens, DELETE /api/v1/tokens/:token, GET /api/v1/openapi.json]
+    pages: [/api]
+# Administration
+- id: people
+  title: People and teams
+  area: administration
+  status: released
+  surfaces:
+    api:
+    - GET /api/v1/admin/users
+    - PATCH /api/v1/admin/users/:user
+    - GET /api/v1/admin/teams
+    - POST /api/v1/admin/teams
+    - PUT /api/v1/admin/teams/:team/members/:user
+    - DELETE /api/v1/admin/teams/:team/members/:user
+    - GET /api/v1/governance/access
+    pages: [/admin, /admin/people/:user, /admin/access]
+- id: view-as
+  title: View as
+  area: administration
+  status: released
+  surfaces:
+    api: [POST /view-as, POST /view-as/exit]
+- id: retention
+  title: Retention and restore
+  area: administration
+  status: released
+  surfaces:
+    api:
+    - GET /api/v1/admin/retention
+    - POST /api/v1/admin/retention/run
+    - GET /api/v1/admin/restores
+    - POST /api/v1/admin/workspaces/:workspace/disable
+    - POST /api/v1/admin/workspaces/:workspace/restore
+    pages: [/admin/w/:workspace]
+    jobs: [gc, purge, drop-files]
+- id: ai-limits
+  title: AI limits and usage
+  area: administration
+  status: released
+  surfaces:
+    api:
+    - GET /api/v1/admin/ai-limits
+    - PUT /api/v1/admin/ai-limits
+    - PUT /api/v1/admin/ai-limits/users/:user
+    - DELETE /api/v1/admin/ai-limits/users/:user
+    - GET /api/v1/admin/ai-usage
+    - GET /api/v1/admin/ai-usage.csv
+    pages: [/admin/revisions]
+- id: audit
+  title: Audit and jobs
+  area: administration
+  status: released
+  surfaces:
+    api: [GET /api/v1/audit, GET /api/v1/admin/jobs]

@@ -2,4 +2,4 @@ document: vantage
 spine: spine
 decisions: VAN
 roadmap: VANR
-watch: [packages/, deploy/, skills/, scripts/, hooks/, .claude-plugin/, .github/workflows/, docs/, Dockerfile, Makefile, README.md, AGENTS.md, .mcp.json, release-please-config.json]
+watch: [packages/, deploy/, skills/, scripts/, hooks/, .claude-plugin/, .github/workflows/, docs/, Dockerfile, Makefile, README.md, AGENTS.md, .mcp.json, release-please-config.json, orrery.yaml]
