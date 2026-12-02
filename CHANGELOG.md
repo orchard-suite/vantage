@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.126.0](https://github.com/orchard-suite/vantage/compare/v4.125.1...v4.126.0) (2026-12-02)
+
+### Features
+
+* **vantage:** analytics grant for person numbers ([a680597](https://github.com/orchard-suite/vantage/commit/a6805977673b2000f93d04f37ccbe08598c74057))
+* **vantage:** netsuite time system connector ([ea2cd11](https://github.com/orchard-suite/vantage/commit/ea2cd112e1c30f04a176c177eefbae28968950c7))
+* **vantage:** utilization and program labor cost ([56b0e95](https://github.com/orchard-suite/vantage/commit/56b0e95fa8489058d9037fa6c242be41a49b6a9c))
+* **vantage:** time reads follow analytics grant ([b13e216](https://github.com/orchard-suite/vantage/commit/b13e21662a8104e986c94ac529dcd511dd2217cd))
+* **vantage:** netsuite on the org time settings ([ba65422](https://github.com/orchard-suite/vantage/commit/ba6542208c67dfacff449bb934f4cb487133d652))
+
 ## [4.125.1](https://github.com/orchard-suite/vantage/compare/v4.125.0...v4.125.1) (2026-12-02)
 
 ### Bug Fixes
