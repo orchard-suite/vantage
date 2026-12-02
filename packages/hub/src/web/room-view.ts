@@ -91,7 +91,7 @@ function goalsPanel(v: GoalsView, ws: AccessibleWorkspace): string {
   const page = (y: number): string => `${base(ws)}/goals?year=${y}`;
   const live = v.goals.filter((g) => g.state !== 'dropped');
   const all = rollupByWeight(live.map((g) => ({ weight: g.weight, progress: g.goal.progress })));
-  const head = `<h2 id="rm-goals">Goals for ${v.year}<span class="ct">${v.goals.length}</span><a class="rm-all" href="${escapeHtml(page(v.year))}">All goals</a><a class="rm-all rm-next-year" href="${escapeHtml(page(v.year + 1))}">${v.year + 1} goals</a></h2>`;
+  const head = `<h2 id="rm-goals">Goals for ${v.year}<span class="ct">${v.goals.length}</span><a class="rm-all" href="${escapeHtml(page(v.year))}">All goals</a>${v.years.includes(v.year + 1) ? `<a class="rm-all rm-next-year" href="${escapeHtml(page(v.year + 1))}">${v.year + 1} goals</a>` : ''}</h2>`;
   if (!v.goals.length) return `<section class="rm-goals" aria-labelledby="rm-goals">${head}<p class="rm-none">No goals for ${v.year} yet.</p></section>`;
   const sum = live.length ? `<p class="rm-gsum">${progressBar(all, `Goals for ${v.year}`)}<span>together, by weight</span></p>` : '';
   const rest = v.goals.length > GOALS_SHOWN ? `<a class="btn sm rm-more" href="${escapeHtml(page(v.year))}">${v.goals.length - GOALS_SHOWN} more</a>` : '';

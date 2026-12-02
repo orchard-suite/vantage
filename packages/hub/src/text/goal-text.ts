@@ -50,7 +50,7 @@ export async function workspaceGoalsText(ctx: AppContext, p: Principal, slug: st
     `${v.workspace} goals for ${v.year}: ${v.total} in ${kinds}${v.weights ? `; ${v.weights}` : ''}`,
     ...lines,
     ...(v.total > lines.length ? [`${v.total - lines.length} more not shown; page through them with vantage_outline "?workspace: ${v.workspace} base: goal label: year=${v.year}"`] : []),
-    `read one: vantage_read <key>; its measures <key>#measure, its notes <key>#notes, what works toward it <key>#toward. Another year: ${v.workspace}#goals:${v.year + 1}`,
+    `read one: vantage_read <key>; its measures <key>#measure, its notes <key>#notes, what works toward it <key>#toward. ${v.years.length ? `Another year: ${v.years.map((y) => `${v.workspace}#goals:${y}`).join(', ')}` : ''}`,
   ].join('\n');
 }
 
