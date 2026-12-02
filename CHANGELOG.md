@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.103.0](https://github.com/orchard-suite/vantage/compare/v4.102.0...v4.103.0) (2026-12-02)
+
+### Features
+
+* **vantage:** add presenter panel and diff card ([1c13ddf](https://github.com/orchard-suite/vantage/commit/1c13ddf8734a5885e0edcc80b783f50e3f3d9f9b))
+
 ## [4.102.0](https://github.com/orchard-suite/vantage/compare/v4.101.0...v4.102.0) (2026-12-02)
 
 ### Features
