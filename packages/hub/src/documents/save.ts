@@ -43,6 +43,8 @@ export interface SaveInput {
   readonly workspaceId: string;
   /** Existing document id, or undefined to create one. */
   readonly documentId?: string | undefined;
+  /** The id a new document takes: an import keeps the one it had in the hub it came from (VAN-3045). Undefined mints one. */
+  readonly newId?: string | undefined;
   /** Name for a new document; ignored for an existing one unless `rename` is set. */
   readonly name?: string | undefined;
   /** Slug for a new document; defaults to the slug of the name. */
@@ -158,7 +160,7 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     if (!doc) {
       const name = input.name ?? facts.title ?? 'Untitled';
       const slug = await uniqueSlug(tx, input.orgId, input.workspaceId, slugOf(input.slug ?? name) || 'untitled');
-      const id = randomId();
+      const id = input.newId ?? randomId();
       await tx.query('insert into documents (id, org_id, workspace_id, name, slug, created_by) values ($1, $2, $3, $4, $5, $6)', [id, input.orgId, input.workspaceId, name, slug, input.authorUserId]);
       doc = (await maybe<DocumentRow>(tx, 'select * from documents where id = $1', [id]))!;
       log.info('save.document.created', { documentId: id, slug });
