@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.125.0](https://github.com/orchard-suite/vantage/compare/v4.124.0...v4.125.0) (2026-12-02)
+
+### Features
+
+* **vantage:** count commits and read azure devops ([70436d3](https://github.com/orchard-suite/vantage/commit/70436d34a7dfce372076a9bcb795e13877cac33c))
+
 ## [4.124.0](https://github.com/orchard-suite/vantage/compare/v4.123.2...v4.124.0) (2026-12-02)
 
 ### Features
