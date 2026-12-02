@@ -11,7 +11,7 @@ import { OPEN_ITEM_KINDS, type ItemSeverity } from '@vantage/model';
 import type { Batch, BatchItem, ItemTarget } from '../../batch.ts';
 import { HttpError, type Connector, type ConnectorContext } from '../../connector.ts';
 import { ticketItem, unreadableTicketItem } from '../../tickets.ts';
-import { jiraHeaders, searchJql, type JiraIssue } from './client.ts';
+import { jiraHeaders, jiraSite, searchJql, type JiraIssue } from './client.ts';
 import { getPath } from '../../template.ts';
 
 const SeveritySchema = z.enum(['critical', 'high', 'medium', 'low', 'info']);
@@ -147,7 +147,8 @@ export const jiraConnector: Connector<JiraConfig> = {
   id: 'jira',
   configSchema: JiraConfigSchema,
   readTickets: (config, keys) => ({ ...config, tickets: [...new Set([...config.tickets, ...keys])] }),
-  async *discover(ctx: ConnectorContext<JiraConfig>): AsyncIterable<Batch> {
+  async *discover(given: ConnectorContext<JiraConfig>): AsyncIterable<Batch> {
+    const ctx = jiraSite(given);
     const { config, log } = ctx;
     const headers = await jiraHeaders(ctx, config);
     for (const [index, m] of config.mappings.entries()) {

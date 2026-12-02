@@ -154,6 +154,71 @@ describe('connector runner', () => {
     await t.ctx.db.close();
   });
 
+  test('a run longer than its token asks for a new one before it lapses, and a call the hub refuses as signed out goes once more', async () => {
+    const t = await testApp();
+    const author = await t.bearer('author');
+    const ws = ((await t.json('/api/v1/workspaces', { headers: author.headers })).body['workspaces'] as { slug: string }[])[0]!;
+    const created = await t.json(`/api/v1/workspaces/${ws.slug}/connectors`, { method: 'POST', headers: { ...author.headers }, body: JSON.stringify({ name: 'Long', slug: 'long', connector: 'push', clientId: 'app-5' }) });
+    const id = created.body['id'] as string;
+    await t.ctx.db.query("update sources set connector = 'groups', config = $2 where id = $1", [id, JSON.stringify({ rg: 'rg-long' })]);
+    const dir = mkdtempSync(join(tmpdir(), 'vantage-runner-'));
+    writeFileSync(join(dir, 'token'), 'kube-sa-token\n');
+    const access = (await t.connector('app-5')).authorization!.slice(7);
+    let grants = 0;
+    let lapsed = true;
+    const fetchImpl: FetchLike = async (input, init) => {
+      const url = String(input instanceof Request ? input.url : input);
+      // Each token lives a minute, so the runner holds none past the call it asked for.
+      if (url.startsWith('https://login.example/token')) return (grants++, new Response(JSON.stringify({ access_token: access, expires_in: 60 }), { headers: { 'content-type': 'application/json' } }));
+      // The push comes after the token the run began with has lapsed.
+      if (url.endsWith('/batches') && lapsed) return ((lapsed = false), new Response('{"error":"sign in required"}', { status: 401, headers: { 'content-type': 'application/json' } }));
+      return t.app.request(url.replace('https://hub.test', ''), init as RequestInit);
+    };
+    const out = await runConnectorOnce({ hub: 'https://hub.test', connector: id, tokenUrl: 'https://login.example/token', clientId: 'app-5', scope: 'api://hub/.default', assertionFile: join(dir, 'token'), registry: createRegistry([kind as Connector]), log: quiet, fetch: fetchImpl });
+    expect(out).toMatchObject({ connector: 'long', entities: 1 });
+    expect(lapsed).toBe(false);
+    // Settings, kept, the refused push, and the push again: each with a token asked for then.
+    expect(grants).toBeGreaterThanOrEqual(4);
+    await t.ctx.db.close();
+  });
+
+  test('a run that fails stores what it held, over what it began with, and nothing it only set', async () => {
+    const t = await testApp();
+    const author = await t.bearer('author');
+    const ws = ((await t.json('/api/v1/workspaces', { headers: author.headers })).body['workspaces'] as { slug: string }[])[0]!;
+    const created = await t.json(`/api/v1/workspaces/${ws.slug}/connectors`, { method: 'POST', headers: { ...author.headers }, body: JSON.stringify({ name: 'Halfway', slug: 'halfway', connector: 'push', clientId: 'app-6' }) });
+    const id = created.body['id'] as string;
+    await t.ctx.db.query("update sources set connector = 'halfway', config = '{}' where id = $1", [id]);
+    let fail = false;
+    const halfway: Connector<Record<string, never>> = {
+      id: 'halfway',
+      configSchema: z.object({}).strict(),
+      async *discover(ctx) {
+        ctx.kept?.set('since', fail ? 'second' : 'first');
+        if (fail) {
+          ctx.kept?.hold('sent', ['file-1']);
+          throw new Error('429 from the tracker');
+        }
+        yield { source: 'x', observed: ctx.now().toISOString(), entities: [], relations: [] };
+      },
+    };
+    const dir = mkdtempSync(join(tmpdir(), 'vantage-runner-'));
+    writeFileSync(join(dir, 'token'), 'kube-sa-token\n');
+    const access = (await t.connector('app-6')).authorization!.slice(7);
+    const fetchImpl: FetchLike = async (input, init) => {
+      const url = String(input instanceof Request ? input.url : input);
+      if (url.startsWith('https://login.example/token')) return new Response(JSON.stringify({ access_token: access }), { headers: { 'content-type': 'application/json' } });
+      return t.app.request(url.replace('https://hub.test', ''), init as RequestInit);
+    };
+    const run = () => runConnectorOnce({ hub: 'https://hub.test', connector: id, tokenUrl: 'https://login.example/token', clientId: 'app-6', scope: 'api://hub/.default', assertionFile: join(dir, 'token'), registry: createRegistry([halfway as Connector]), log: quiet, fetch: fetchImpl });
+    await run();
+    fail = true;
+    await expect(run()).rejects.toThrow('429 from the tracker');
+    const org = (await t.ctx.db.query<{ org_id: string }>('select org_id from sources where id = $1', [id]))[0]!.org_id;
+    expect(decodeKept((await t.ctx.blob.get(keptKey(org, id)))!)).toEqual({ since: 'first', sent: ['file-1'] });
+    await t.ctx.db.close();
+  });
+
   test('names the status when the hub answers with a page that is not JSON, as a gateway does while the hub restarts', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'vantage-runner-'));
     writeFileSync(join(dir, 'token'), 'kube-sa-token\n');

@@ -13,7 +13,11 @@
  * and stored back after its batch is pushed, when it changed; the hub holds
  * it as bytes it never reads. A run that fails before it pushes is reported
  * to the hub, with the pool's run when it has one, then rethrown, and keeps
- * nothing. A batch too big for one push goes as several (`splitBatch`):
+ * only what it held (`Kept.hold`): its progress, never the mark of a batch
+ * that did not land. Every call to the hub asks the app's sign-in for its
+ * token, which is asked again a minute before it lapses, and a call the hub
+ * refuses as signed out goes once more with a new one, so a run longer
+ * than its token lives still pushes. A batch too big for one push goes as several (`splitBatch`):
  * its repository histories in partial slices, then the full read last.
  * A run that cannot sign in or read its settings cannot report;
  * in the pool, the hub records that failure from the pool's word.
@@ -90,8 +94,13 @@ async function grant(o: ClientCredentials, scope: string, fetchImpl: FetchLike):
   return { token: body.access_token, expiresIn: Number(body.expires_in ?? 3600) };
 }
 
+/** An app's sign-in: an identity, and a way to drop a token a service refused, so the next ask gets a new one. */
+export interface AppSignIn extends AppIdentity {
+  forget(scope: string): void;
+}
+
 /** The app as an identity a run reads with: one token per scope, asked again a minute before it lapses. */
-export function appIdentity(o: ClientCredentials, fetchImpl: FetchLike): AppIdentity {
+export function appIdentity(o: ClientCredentials, fetchImpl: FetchLike): AppSignIn {
   const held = new Map<string, { token: string; until: number }>();
   return {
     async token(scope) {
@@ -101,13 +110,29 @@ export function appIdentity(o: ClientCredentials, fetchImpl: FetchLike): AppIden
       held.set(scope, { token: g.token, until: Date.now() + (g.expiresIn - 60) * 1000 });
       return g.token;
     },
+    forget: (scope) => void held.delete(scope),
+  };
+}
+
+/** A request to the hub, signed in as the app now: with a token that is still good, and once more with a new one when the hub answers 401. */
+export type HubFetch = (url: string, init?: RequestInit) => Promise<Response>;
+
+export function hubFetch(fetchImpl: FetchLike, signIn: AppSignIn, scope: string, log: Logger): HubFetch {
+  const send = async (url: string, init: RequestInit): Promise<Response> => fetchImpl(url, { ...init, headers: { ...(init.headers as Record<string, string> | undefined), authorization: `Bearer ${await signIn.token(scope)}` } });
+  return async (url, init = {}) => {
+    const res = await send(url, init);
+    if (res.status !== 401) return res;
+    await res.body?.cancel().catch(() => undefined);
+    log.info('hub refused the token; signing in again', { url: new URL(url).pathname });
+    signIn.forget(scope);
+    return send(url, init);
   };
 }
 
 /** What the connector kept from its last run; a hub without the route, or a failed read, keeps nothing and the run reads afresh. */
-async function readKept(fetchImpl: FetchLike, url: string, auth: string, log: Logger): Promise<KeptStore> {
+async function readKept(hub: HubFetch, url: string, log: Logger): Promise<KeptStore> {
   try {
-    const res = await fetchImpl(url, { headers: { authorization: auth } });
+    const res = await hub(url);
     if (res.status === 204 || res.status === 404) {
       log.info('connector kept none', { status: res.status });
       return keptStore();
@@ -124,15 +149,10 @@ async function readKept(fetchImpl: FetchLike, url: string, auth: string, log: Lo
 }
 
 /** Stores what the run kept, when it changed; a failure costs the next run its reuse, never this run. */
-async function storeKept(fetchImpl: FetchLike, url: string, auth: string, kept: KeptStore, log: Logger): Promise<void> {
-  if (!kept.changed()) {
-    log.info('connector kept unchanged', { entries: Object.keys(kept.entries()).length });
-    return;
-  }
-  const entries = kept.entries();
+async function storeKept(hub: HubFetch, url: string, entries: Record<string, unknown>, log: Logger): Promise<void> {
   const bytes = encodeKept(entries);
   try {
-    const res = await fetchImpl(url, { method: 'PUT', headers: { authorization: auth, 'content-type': 'application/gzip' }, body: bytes });
+    const res = await hub(url, { method: 'PUT', headers: { 'content-type': 'application/gzip' }, body: bytes });
     if (!res.ok) throw new Error(`${res.status} ${(await res.text()).slice(0, 200)}`);
     log.info('connector kept stored', { entries: Object.keys(entries).length, bytes: bytes.length });
   } catch (err) {
@@ -141,7 +161,7 @@ async function storeKept(fetchImpl: FetchLike, url: string, auth: string, kept: 
 }
 
 /** The hub's file drop for one connector: a file the hub already holds is never sent again. */
-export function hubFiles(fetchImpl: FetchLike, base: string, auth: string, log: Logger): FileDrop {
+export function hubFiles(hub: HubFetch, base: string, log: Logger): FileDrop {
   return {
     // The hash names the file before it is sent, so the file is spooled to the run's disk as it is hashed, then sent from there.
     async put(body, contentType) {
@@ -164,9 +184,9 @@ export function hubFiles(fetchImpl: FetchLike, base: string, auth: string, log: 
         }
         const sha = hash.digest('hex');
         const url = `${base}/${sha}`;
-        const head = await fetchImpl(url, { method: 'HEAD', headers: { authorization: auth } });
+        const head = await hub(url, { method: 'HEAD' });
         if (head.ok) return sha;
-        const res = await fetchImpl(url, { method: 'PUT', headers: { authorization: auth, 'content-type': contentType, 'content-length': String(bytes) }, body: Bun.file(spool) });
+        const res = await hub(url, { method: 'PUT', headers: { 'content-type': contentType, 'content-length': String(bytes) }, body: Bun.file(spool) });
         if (!res.ok) throw new Error(`the hub refused a file of ${bytes} bytes: ${res.status} ${(await res.text()).slice(0, 200)}`);
         log.info('connector file sent', { sha, bytes });
         return sha;
@@ -183,10 +203,9 @@ export async function runConnectorOnce(o: RunnerOptions): Promise<RunnerOutcome>
   const log = o.log;
   log.info('runner start', { hub, connector: o.connector, clientId: o.clientId, pooled: o.pooled ?? false });
   const identity = appIdentity(o, fetchImpl);
-  const token = await identity.token(o.scope);
-  const headers = { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
+  const signedIn = hubFetch(fetchImpl, identity, o.scope, log);
   const call = async (path: string, init: RequestInit = {}): Promise<Record<string, unknown>> => {
-    const res = await fetchImpl(`${hub}/api/v1${path}`, { ...init, headers });
+    const res = await signedIn(`${hub}/api/v1${path}`, { ...init, headers: { 'content-type': 'application/json' } });
     const text = await res.text();
     const what = `${init.method ?? 'GET'} ${path}`;
     // A gateway in front of the hub answers with its own page, not JSON, while the hub restarts.
@@ -201,6 +220,9 @@ export async function runConnectorOnce(o: RunnerOptions): Promise<RunnerOutcome>
     return body;
   };
   const settings = (await call(`/connector/${encodeURIComponent(o.connector)}`)) as unknown as Settings;
+  const keptUrl = `${hub}/api/v1/connector/${encodeURIComponent(settings.id)}/kept`;
+  let kept: KeptStore | undefined;
+  let landed = false;
   try {
     if (settings.blocked) throw new Error(`the hub will not take a batch: ${settings.blocked}`);
     let batch: Batch;
@@ -208,15 +230,14 @@ export async function runConnectorOnce(o: RunnerOptions): Promise<RunnerOutcome>
     const kind = o.registry.get(settings.connector);
     if (!kind) throw new Error(`this runner has no connector kind ${settings.connector}; known: ${o.registry.list().map((c) => c.id).join(', ')}`);
     if (o.pooled && kind.hostIdentity) throw new Error(`a ${kind.id} connector reads as the machine it runs on, so it needs a runner of its own, not the shared pool`);
-    const keptUrl = `${hub}/api/v1/connector/${encodeURIComponent(settings.id)}/kept`;
-    const kept = await readKept(fetchImpl, keptUrl, headers.authorization, log);
+    kept = await readKept(signedIn, keptUrl, log);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(new Error(`connector run exceeded ${o.timeoutSeconds ?? 600}s`)), (o.timeoutSeconds ?? 600) * 1000);
     const stop = (): void => controller.abort(o.signal?.reason ?? new Error('the runner stopped'));
     o.signal?.addEventListener('abort', stop, { once: true });
     try {
       const secrets = o.secrets ?? secretResolver({ identity, fetch: fetchImpl, log, ...(o.pooled ? {} : { env: process.env }) });
-      const files = hubFiles(fetchImpl, `${hub}/api/v1/connector/${encodeURIComponent(settings.id)}/files`, headers.authorization, log);
+      const files = hubFiles(signedIn, `${hub}/api/v1/connector/${encodeURIComponent(settings.id)}/files`, log);
       batch = (await runConnector(kind, { config: settings.config, secrets, log, now: () => new Date(), signal: controller.signal, fetch: fetchImpl, kept, identity, files }, settings.slug)).batch;
     } finally {
       clearTimeout(timer);
@@ -226,13 +247,18 @@ export async function runConnectorOnce(o: RunnerOptions): Promise<RunnerOutcome>
     if (pushes.length > 1) log.info('runner batch split', { pushes: pushes.length, repositories: batch.changes?.length ?? 0 });
     let pushed: Record<string, unknown> = {};
     for (const b of pushes) pushed = await call(`/connector/${encodeURIComponent(settings.id)}/batches`, { method: 'POST', body: JSON.stringify(b) });
-    await storeKept(fetchImpl, keptUrl, headers.authorization, kept, log);
+    landed = true;
+    if (kept.changed()) await storeKept(signedIn, keptUrl, kept.entries(), log);
+    else log.info('connector kept unchanged', { entries: Object.keys(kept.entries()).length });
     const outcome = { connector: settings.slug, kind: settings.connector, entities: batch.entities.length, relations: batch.relations.length, job: typeof pushed['job'] === 'string' ? pushed['job'] : null };
     log.info('runner end', { ...outcome });
     return outcome;
   } catch (err) {
     const message = (err as Error).message;
     log.error('runner failed', { connector: settings.slug, error: message });
+    // What it held is its progress: a batch that did not land leaves the next run that, and nothing it set.
+    const held = landed ? undefined : kept?.held();
+    if (held) await storeKept(signedIn, keptUrl, held, log);
     await call(`/connector/${encodeURIComponent(settings.id)}/failures`, { method: 'POST', body: JSON.stringify({ error: message.slice(0, 4000), ...(o.job ? { job: o.job } : {}) }) }).catch((e: Error) => log.warn('runner could not report the failure', { error: e.message }));
     throw err;
   }

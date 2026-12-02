@@ -5,13 +5,21 @@
  * each time, so it loads the kept entries before a run and stores them
  * after; only what the run read or wrote is stored, so an entry nobody
  * asks for again is let go.
+ * What a run `set`s is stored only with its batch. What it `hold`s is
+ * stored even when the run fails after, over what it started with: a fact
+ * that stays true whether or not the batch lands, such as a file the hub
+ * now holds. So a run that fails partway saves its progress, and never a
+ * mark that says its batch landed.
  */
 import { gunzipSync, gzipSync } from 'node:zlib';
 
 export interface Kept {
   /** The value kept under `key`, or undefined; a connector checks its shape before it trusts it. */
   get(key: string): unknown;
+  /** Kept when the run's batch is pushed. */
   set(key: string, value: unknown): void;
+  /** Kept even when the run fails after: a fact the batch landing does not change. */
+  hold(key: string, value: unknown): void;
 }
 
 export interface KeptStore extends Kept {
@@ -19,11 +27,14 @@ export interface KeptStore extends Kept {
   entries(): Record<string, unknown>;
   /** Whether the entries differ from what the run started with: one was written, or one was let go. */
   changed(): boolean;
+  /** What a run that failed leaves the next one: everything it started with, and what it held; or undefined when it held nothing. */
+  held(): Record<string, unknown> | undefined;
 }
 
 export function keptStore(from: Record<string, unknown> = {}): KeptStore {
   const values = new Map(Object.entries(from));
   const touched = new Set<string>();
+  const holds = new Map<string, unknown>();
   let wrote = false;
   return {
     get(key) {
@@ -35,6 +46,11 @@ export function keptStore(from: Record<string, unknown> = {}): KeptStore {
       touched.add(key);
       wrote = true;
     },
+    hold(key, value) {
+      this.set(key, value);
+      holds.set(key, value);
+    },
+    held: () => (holds.size ? { ...from, ...Object.fromEntries(holds) } : undefined),
     entries: () => Object.fromEntries([...touched].map((k) => [k, values.get(k)])),
     changed: () => wrote || Object.keys(from).some((k) => !touched.has(k)),
   };

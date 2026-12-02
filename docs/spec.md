@@ -443,7 +443,13 @@ what the connector kept (`GET /connector/:id/kept`), and after it pushes it
 stores what the run read or wrote, gzipped, when it changed (`PUT`); the
 hub keeps those bytes as one blob per connector, never reads them, and
 removes them with the connector. An entry the run did not ask for is let
-go. The runner's own scheduler (a
+go. A run that fails before its batch lands stores only what it began
+with and what it held: progress that stays true whether or not the batch
+lands, such as the files the hub now has, never a mark that it read up to
+now; so the next run resumes. Every call a run or the pool makes to the
+hub asks for its token then, which the runner asks the issuer for again a
+minute before it lapses, and a call the hub answers 401 goes once more
+with a new token, so a run of hours still pushes. The runner's own scheduler (a
 Kubernetes CronJob, a pipeline) decides when it runs.
 
 First connectors: Orrery (`/v1/entities`, `/v1/entities/:bp/:key/related`,
@@ -471,7 +477,11 @@ firing alert on the entity the Orrery hub matched it to; Jira (Cloud REST
 v3, `POST /rest/api/3/search/jql`, one JQL per mapping; an issue names its
 thing by a label prefix or a field and points by a key template or a fact;
 basic auth with an email and an API token, or a bearer token, by secret
-reference); GitHub (the open issues list of each repository, pull requests
+reference; a 429 or 503 is waited out as the site names, by `Retry-After`,
+`X-RateLimit-Reset`, or `Beta-Retry-After`, else by doubling waits with
+jitter, a few times within the run's timeout, and every run in one pool
+process that reads one site pauses together and sends it at most four
+requests at once); GitHub (the open issues list of each repository, pull requests
 and issues, pointed at the `repository` fact; it reads with a token by
 secret reference, or as a GitHub App, minting an installation token per
 repository each run from the app's private key, scoped to that repository
@@ -1526,7 +1536,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   with a message that names the item and gives that link. A copy is a mirror
   run once: once every ticket is pushed and written and no file is owed,
   the hub cuts it over and, when asked, archives it; a file a run could
-  not send is kept and sent first by the next run; a push that failed for
+  not send is kept and its ticket read again by the next run, with the
+  ticket's search when it changed, else a hundred at a time by Jira's bulk
+  read; a run that fails partway keeps the files it sent and still owes,
+  never the time it read up to; a push that failed for
   good has the hub ask the connector to read every ticket again until a
   full read lands whole; an archived Jira project is read issue by issue by key
   (VAN-3078). A file on an item streams in and out up to 2 GB, a tracker's

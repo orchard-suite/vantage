@@ -11,9 +11,10 @@ const config = JiraMirrorConfigSchema.parse({ url: 'https://example.atlassian.ne
 
 const [BCN1] = (JSON.parse(readFileSync(`${dir}/jira-search.json`, 'utf8')) as { issues: unknown[] }).issues;
 
-/** The site; `changed: false` answers a search with nothing, `file` is the status the attachment's download answers, `issue` the status BCN-1 answers by key. */
+/** The site; `changed: false` answers a search with nothing, `file` is the status the attachment's download answers, `issue` the status BCN-1 answers by key, in bulk and alone. */
 function site(o: { changed?: boolean; file?: number; issue?: number } = {}) {
   return fixtureFetch(dir, [
+    { match: /\/issue\/bulkfetch$/, json: { issues: o.issue === 404 ? [] : [BCN1], issueErrors: [] } },
     o.changed === false ? { match: /\/search\/jql$/, json: { issues: [], isLast: true } } : { match: /\/search\/jql$/, file: 'jira-search.json' },
     { match: /\/comment\?startAt=1/, json: { comments: [] } },
     { match: /\/attachment\/content\/20$/, json: 'png!', status: o.file ?? 200 },
@@ -66,8 +67,10 @@ describe('jira mirror connector (VAN-3076)', () => {
     expect(r1.kept.get('jira-mirror:owed')).toEqual({ 'BCN-1': ['20'] });
     const r2 = run(keptStore(r1.kept.entries()), [], { changed: false });
     const [b2] = await r2.batches;
-    expect(r2.f.calls[0]!.url).toContain('/issue/BCN-1?fields=');
-    expect(JSON.parse(r2.f.calls.find((c) => c.url.endsWith('/search/jql'))!.body!).jql).toContain('AND updated >=');
+    expect(JSON.parse(r2.f.calls[0]!.body!).jql).toContain('AND updated >=');
+    expect(r2.f.calls[1]!.url).toEndWith('/issue/bulkfetch');
+    expect(JSON.parse(r2.f.calls[1]!.body!).issueIdsOrKeys).toEqual(['BCN-1']);
+    expect(r2.f.calls.some((c) => c.url.includes('/issue/BCN-1?fields='))).toBe(false);
     expect(r2.files.map((b) => new TextDecoder().decode(b))).toEqual(['"png!"']);
     expect(b2!.tickets!.map((t) => [t.key, t.attachments[0]?.sha256])).toEqual([['BCN-1', 'b'.repeat(64)]]);
     expect(r2.kept.get('jira-mirror:owed')).toEqual({});
@@ -78,9 +81,59 @@ describe('jira mirror connector (VAN-3076)', () => {
     const before = new Date(Date.parse(TEST_NOW) - 60 * 60_000).toISOString();
     const r = run(keptStore({ 'jira-mirror:since': before, 'jira-mirror:files': {}, 'jira-mirror:owed': { 'BCN-1': ['20'] } }), [], { changed: false, issue: 404 });
     const [batch] = await r.batches;
+    expect(r.f.calls.map((c) => c.url.replace('https://example.atlassian.net/rest/api/3', ''))).toEqual(['/search/jql', '/issue/bulkfetch', '/issue/BCN-1?fields=' + JSON.parse(r.f.calls[1]!.body!).fields.join(',')]);
     expect(batch!.tickets).toEqual([]);
     expect(r.kept.get('jira-mirror:owed')).toEqual({});
     expect(batch!.complete).toBe(true);
+  });
+
+  test('a ticket that owes a file and that the search read anyway is not read again', async () => {
+    const before = new Date(Date.parse(TEST_NOW) - 60 * 60_000).toISOString();
+    const r = run(keptStore({ 'jira-mirror:since': before, 'jira-mirror:files': {}, 'jira-mirror:owed': { 'BCN-1': ['20'] } }));
+    const [batch] = await r.batches;
+    expect(r.f.calls.some((c) => c.url.endsWith('/bulkfetch') || c.url.includes('?fields='))).toBe(false);
+    expect(batch!.tickets!.map((t) => t.key)).toEqual(['BCN-1', 'BCN-2']);
+    expect(r.files.length).toBe(1);
+    expect(batch!.complete).toBe(true);
+  });
+
+  test('a run that fails partway holds the files it sent and those still owed, never the time it read from, so a copy asked to read all reads all again', async () => {
+    const before = new Date(Date.parse(TEST_NOW) - 60 * 60_000).toISOString();
+    const start = { 'jira-mirror:since': before, 'jira-mirror:files': {}, 'jira-mirror:owed': { 'BCN-7': ['70'] } };
+    const r = run(keptStore(start), [], {}, jiraMirrorConnector.readAll!(config));
+    await r.batches;
+    // The batch never landed: the runner stores only what the run held.
+    const held = r.kept.held()!;
+    expect(held['jira-mirror:since']).toBe(before);
+    expect(held['jira-mirror:files']).toEqual({ '20': 'b'.repeat(64) });
+    expect(held['jira-mirror:owed']).toEqual({ 'BCN-7': ['70'] });
+    const again = run(keptStore(held), [], {}, jiraMirrorConnector.readAll!(config));
+    const [batch] = await again.batches;
+    expect(JSON.parse(again.f.calls[0]!.body!).jql).toBe('project = "BCN" ORDER BY key ASC');
+    expect(again.files).toEqual([]);
+    expect(batch).toMatchObject({ full: true, complete: true });
+  });
+
+  test('a run stopped while it sends a file stops, instead of owing every file after it', async () => {
+    const stop = new AbortController();
+    const f = site();
+    const kept = keptStore();
+    const ctx = { ...testContext(config, f.fetch, { 'https://vault.example.com/secrets/jira': 't' }), signal: stop.signal, kept, files: { put: async () => { stop.abort(new Error('connector run exceeded 7200s')); throw new Error('aborted'); } } };
+    await expect(drain(jiraMirrorConnector.discover(ctx))).rejects.toThrow('aborted');
+    expect(kept.held()).toBeUndefined();
+  });
+
+  test('a busy site is waited out, as it names, and the run goes on', async () => {
+    const f = site();
+    let busy = 2;
+    const fetch: typeof f.fetch = async (input, init) => {
+      if (String(input).endsWith('/search/jql') && busy-- > 0) return new Response('{"errorMessages":["The request has been rate-limited."]}', { status: 429, headers: { 'retry-after': '0', 'ratelimit-reason': 'jira-burst-based' } });
+      return f.fetch(input, init);
+    };
+    const ctx = { ...testContext(config, fetch, { 'https://vault.example.com/secrets/jira': 't' }), kept: keptStore(), files: { put: async () => 'b'.repeat(64) } };
+    const [batch] = await drain(jiraMirrorConnector.discover(ctx));
+    expect(batch!.tickets!.map((t) => t.key)).toEqual(['BCN-1', 'BCN-2']);
+    expect(ctx.log.records.filter((l) => l.message === 'site busy, waiting').map((l) => l.fields?.['status'])).toEqual([429, 429]);
   });
 
   test('state kept before files were owed reads every ticket once more, so a file it lost is found and sent', async () => {
