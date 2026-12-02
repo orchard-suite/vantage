@@ -8,8 +8,8 @@
  *
  * Each kind reaches a person on one channel (VAN-6003): email, through
  * Dispatch, for what waits on them to act; the inbox alone, stored and
- * never sent, for news; or off. A person changes any kind's channel on the
- * Account page. A workspace addresses its own notifications with `to`
+ * never sent, for news; or off. A person changes any kind's channel in their
+ * Notifications settings. A workspace addresses its own notifications with `to`
  * (people by email, groups and chains by slug), and by default sends only
  * the kinds that ask someone to act; every event also carries the label
  * `workspace`, so a Dispatch subscription can take them without a `to`.
@@ -38,7 +38,7 @@ export type Target = z.output<typeof TargetSchema>;
 export const NOTIFICATION_KINDS = ['drift', 'review', 'publication-failed', 'status', ...ITEM_NOTICE_KINDS] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
-/** Each kind in the words the Account page shows a person choosing what they hear. */
+/** Each kind in the words the Notifications settings show a person choosing what they hear. */
 export const KIND_WORDS: Readonly<Record<NotificationKind, string>> = {
   drift: 'A diagram you can read disagrees with its sources in a new way',
   review: 'A workspace review changed something',

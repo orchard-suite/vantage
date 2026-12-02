@@ -1,7 +1,8 @@
 /**
- * The admin console's pages, mounted at /admin, for org admins only: the
- * deployment (or a search of it), one workspace, one person, and what
- * revisions spend.
+ * The admin console's pages, mounted at /admin, for org admins only, each
+ * a section under the Settings nav: the Overview, People and one person,
+ * Workspaces (or a search) and one workspace, Access, Governance, Model
+ * use, Agent spend, Connectors and publications, and Hub settings.
  */
 import { Hono, type Context } from 'hono';
 import type { AppContext } from '../context.ts';
@@ -17,7 +18,12 @@ import { blockedReason, orgPublications } from '../publishing/repo.ts';
 import { connectorBlocked, orgConnectors } from '../sources/repo.ts';
 import { notFound, unauthorized } from '../http.ts';
 import { adminFootprint, adminRevisions, adminWorkspaceDetail, findDiagrams, type Footprint } from './admin-data.ts';
-import { adminHomeHtml } from './admin.ts';
+import { adminFlowsHtml, adminHubHtml, adminPeopleHtml, adminWorkspacesHtml, flowAttention } from './admin.ts';
+import { adminOverviewHtml } from './admin-overview.ts';
+import { overviewFacts } from './admin-overview-data.ts';
+import { adminSpendHtml } from './admin-spend.ts';
+import { spendView } from './admin-spend-data.ts';
+import { parseMonth } from '../day.ts';
 import { adminWorkspaceHtml } from './admin-workspace.ts';
 import { adminPersonHtml } from './admin-person.ts';
 import { adminRevisionsHtml } from './admin-revisions.ts';
@@ -58,10 +64,45 @@ export function adminRoutes(ctx: AppContext, frameUser: (p: Principal) => Promis
 
   app.get('/', async (c) => {
     const p = admin(c);
+    // The console's search lives on Workspaces now.
+    const q = c.req.query('q')?.trim();
+    if (q) return c.redirect(`/admin/workspaces?q=${encodeURIComponent(q)}`);
+    const [f, footprint, g, facts] = await Promise.all([frame(c, p), adminFootprint(ctx.dbRead, p.orgId), governance(ctx.dbRead, p.orgId), overviewFacts(ctx.dbRead, p.orgId)]);
+    const e = await edges(p.orgId, disabled(footprint));
+    return c.html(adminOverviewHtml({ ...f, footprint, facts, findings: g.findings, flows: flowAttention(ctx.config, e.connectors, e.publications) }));
+  });
+
+  app.get('/workspaces', async (c) => {
+    const p = admin(c);
     const q = c.req.query('q')?.trim() ?? '';
     const [f, footprint, found] = await Promise.all([frame(c, p), adminFootprint(ctx.dbRead, p.orgId), q ? findDiagrams(ctx.dbRead, p.orgId, q) : Promise.resolve(undefined)]);
-    const e = await edges(p.orgId, disabled(footprint));
-    return c.html(adminHomeHtml({ ...f, policy: ctx.config, footprint, ...e, favorites: await favoritesSetting(ctx.db, p.orgId), ...(q ? { query: q, found: found ?? [] } : {}) }));
+    return c.html(adminWorkspacesHtml({ ...f, footprint, ...(q ? { query: q, found: found ?? [] } : {}) }));
+  });
+
+  app.get('/people', async (c) => {
+    const p = admin(c);
+    const [f, footprint] = await Promise.all([frame(c, p), adminFootprint(ctx.dbRead, p.orgId)]);
+    return c.html(adminPeopleHtml({ ...f, policy: ctx.config, footprint }));
+  });
+
+  app.get('/flows', async (c) => {
+    const p = admin(c);
+    const [f, footprint] = await Promise.all([frame(c, p), adminFootprint(ctx.dbRead, p.orgId)]);
+    return c.html(adminFlowsHtml({ ...f, policy: ctx.config, ...(await edges(p.orgId, disabled(footprint))) }));
+  });
+
+  app.get('/settings', async (c) => {
+    const p = admin(c);
+    const [f, footprint, favorites] = await Promise.all([frame(c, p), adminFootprint(ctx.dbRead, p.orgId), favoritesSetting(ctx.db, p.orgId)]);
+    return c.html(adminHubHtml({ ...f, policy: ctx.config, footprint, favorites }));
+  });
+
+  app.get('/spend', async (c) => {
+    const p = admin(c);
+    const range = c.req.query('months') === '12' ? 12 : 6;
+    const month = parseMonth(c.req.query('month') ?? '');
+    const [f, spend] = await Promise.all([frame(c, p), spendView(ctx.dbRead, p.orgId, range, month)]);
+    return c.html(adminSpendHtml({ ...f, spend, range }));
   });
 
   app.get('/w/:workspace', async (c) => {

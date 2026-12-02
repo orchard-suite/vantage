@@ -1,18 +1,21 @@
 /**
- * The admin console at /admin, for org admins only. Its front page is the
- * deployment as a map: every workspace a block sized by what it holds on
- * disk, colored by kind, with its owner on it. Under the map, every workspace
- * and every person ranked by bytes, then what comes into the hub through
- * connectors and what goes out through publications (approve or stop each),
- * then the rules the deployment set. A workspace opens its own page
- * (admin-workspace.ts), a person theirs (admin-person.ts). Every button calls
- * the admin API under the same checks as any client.
+ * The admin console's sections under the Settings nav, for org admins only
+ * (the Overview is admin-overview.ts). Workspaces is the deployment as a
+ * map: every workspace a block sized by what it holds on disk, colored by
+ * kind, with its owner on it, then every workspace ranked by bytes, and a
+ * search of workspaces, people, and diagrams. People ranks everyone who
+ * signed in. Connectors and publications holds what comes in and goes out
+ * (approve or stop each). Hub settings holds the organization's pins and
+ * the rules the deployment set. A workspace opens its own page
+ * (admin-workspace.ts), a person theirs (admin-person.ts). Every button
+ * calls the admin API under the same checks as any client.
  */
 import { APPROVAL_RULE } from './admin-work.ts';
 import type { Config } from '../config.ts';
 import { sumDisk, type AdminPerson, type AdminWorkspace, type FoundDiagram, type Footprint } from './admin-data.ts';
 import type { AdminConnector, AdminPublication } from './admin-flows.ts';
 import { escapeHtml } from './html.ts';
+import { pageHeader } from './grammar.ts';
 import { avatar } from './people-faces.ts';
 import { plural, when } from './library.ts';
 import { adminPage, bytes, diskBar, diskKey, treemap, type AdminFrame, type MapTile } from './admin-kit.ts';
@@ -25,16 +28,29 @@ import { who } from './people.ts';
 
 export type AdminPolicy = Pick<Config, 'TEAM_WORKSPACES' | 'PUBLICATION_APPROVAL' | 'CONNECTOR_APPROVAL' | 'GUEST_LINKS' | 'SIGN_IN_GROUPS' | 'AI_BASE_URL' | 'AI_MODEL' | 'TIME_ZONE' | 'REVIEW_CRON'>;
 
-export interface AdminHomeModel extends AdminFrame {
-  readonly policy: AdminPolicy;
+export interface AdminWorkspacesModel extends AdminFrame {
   readonly footprint: Footprint;
-  readonly connectors: readonly AdminConnector[];
-  readonly publications: readonly AdminPublication[];
-  /** The workspaces the organization pins to everyone's Favorites (VAN-5012). */
-  readonly favorites: FavoritesSetting;
-  /** A search from the console's own box: what it found instead of the map. */
+  /** A search from the section's own box: what it found instead of the map. */
   readonly query?: string;
   readonly found?: readonly FoundDiagram[];
+}
+
+export interface AdminPeopleModel extends AdminFrame {
+  readonly policy: Pick<AdminPolicy, 'TEAM_WORKSPACES'>;
+  readonly footprint: Footprint;
+}
+
+export interface AdminFlowsModel extends AdminFrame {
+  readonly policy: AdminPolicy;
+  readonly connectors: readonly AdminConnector[];
+  readonly publications: readonly AdminPublication[];
+}
+
+export interface AdminHubModel extends AdminFrame {
+  readonly policy: AdminPolicy;
+  readonly footprint: Footprint;
+  /** The workspaces the organization pins to everyone's Favorites (VAN-5012). */
+  readonly favorites: FavoritesSetting;
 }
 
 /** A workspace takes a block on the map once it holds at least this share of the deployment; smaller ones are only in the list. */
@@ -121,26 +137,23 @@ function rules(p: AdminPolicy, now: number): string {
   return `<section class="adm-sec" aria-labelledby="s-rules"><h2 class="sec" id="s-rules">How this hub is set</h2><p class="sec-note">The deployment sets these in its settings, not here.</p><dl class="rules">${rule('Team workspaces', p.TEAM_WORKSPACES === 'everyone' ? 'Anyone signed in may make one' : 'Admins and the people you let')}${rule('Publications', p.PUBLICATION_APPROVAL ? 'Run once an admin approves' : 'Run without approval')}${rule('Connectors', p.CONNECTOR_APPROVAL ? 'Send once an admin approves' : 'Send without approval')}${rule('Approving work', escapeHtml(APPROVAL_RULE))}${rule('Guest links', p.GUEST_LINKS ? 'Allowed' : 'Off on this hub')}${rule('AI revisions from comments', p.AI_BASE_URL ? `On, with ${escapeHtml(p.AI_MODEL ?? 'the default model')}` : 'Off on this hub')}${rule('Time zone', `${escapeHtml(p.TIME_ZONE)}: days, months, and schedules count in it`)}${rule('Nightly review', reviewRule(p, now))}${rule('Who signs in', p.SIGN_IN_GROUPS.length ? escapeHtml(p.SIGN_IN_GROUPS.join(', ')) : 'Anyone the identity provider signs in')}</dl></section>`;
 }
 
-/** What needs an admin now: approvals, purges on the way, runs that failed. */
-function attention(m: AdminHomeModel): string {
-  const waitIn = m.policy.CONNECTOR_APPROVAL ? m.connectors.filter((c) => c.row.approval === 'pending' && !c.workspaceOff).length : 0;
-  const waitOut = m.policy.PUBLICATION_APPROVAL ? m.publications.filter((p) => p.row.approval === 'pending' && !p.workspaceOff).length : 0;
-  const purging = m.footprint.workspaces.filter((w) => w.purgeAfter).length;
-  const failed = m.connectors.filter((c) => c.row.last_run?.status === 'failed').length + m.publications.filter((p) => p.row.last_run?.status === 'failed').length;
-  const items = [
-    waitIn ? `<a class="pill warn" href="#f-in">${plural(waitIn, 'connector')} ${waitIn === 1 ? 'waits' : 'wait'} for approval</a>` : '',
-    waitOut ? `<a class="pill warn" href="#f-out">${plural(waitOut, 'publication')} ${waitOut === 1 ? 'waits' : 'wait'} for approval</a>` : '',
-    failed ? `<a class="pill bad" href="#f-in">${plural(failed, 'run')} failed last time</a>` : '',
-    purging ? `<a class="pill bad" href="#s-off">${plural(purging, 'workspace')} deleted, ${purging === 1 ? 'purges' : 'purge'} soon</a>` : '',
+/** What needs an admin now about what flows in and out: approvals and runs that failed; empty when nothing does. */
+export function flowAttention(policy: Pick<AdminPolicy, 'CONNECTOR_APPROVAL' | 'PUBLICATION_APPROVAL'>, connectors: readonly AdminConnector[], publications: readonly AdminPublication[]): string[] {
+  const waitIn = policy.CONNECTOR_APPROVAL ? connectors.filter((c) => c.row.approval === 'pending' && !c.workspaceOff).length : 0;
+  const waitOut = policy.PUBLICATION_APPROVAL ? publications.filter((p) => p.row.approval === 'pending' && !p.workspaceOff).length : 0;
+  const failed = connectors.filter((c) => c.row.last_run?.status === 'failed').length + publications.filter((p) => p.row.last_run?.status === 'failed').length;
+  return [
+    waitIn ? `${plural(waitIn, 'connector')} ${waitIn === 1 ? 'waits' : 'wait'} for approval` : '',
+    waitOut ? `${plural(waitOut, 'publication')} ${waitOut === 1 ? 'waits' : 'wait'} for approval` : '',
+    failed ? `${plural(failed, 'run')} failed last time` : '',
   ].filter(Boolean);
-  return items.length ? `<p class="attn" aria-label="Needs you">${items.join('')}</p>` : '';
 }
 
 function searchBox(q: string): string {
-  return `<form class="adm-find" method="get" action="/admin" role="search"><label class="sr-only" for="adm-q">Find a workspace, person, or diagram</label><input class="field" id="adm-q" name="q" type="search" placeholder="Find anything" value="${escapeHtml(q)}" autocomplete="off"><button class="btn sm">Find</button></form>`;
+  return `<form class="adm-find" method="get" action="/admin/workspaces" role="search"><label class="sr-only" for="adm-q">Find a workspace, person, or diagram</label><input class="field" id="adm-q" name="q" type="search" placeholder="Find anything" value="${escapeHtml(q)}" autocomplete="off"><button class="btn sm">Find</button></form>`;
 }
 
-function results(m: AdminHomeModel, q: string, now: number): string {
+function results(m: AdminWorkspacesModel, q: string, now: number): string {
   const needle = q.toLowerCase();
   const fp = m.footprint;
   const ws = fp.workspaces.filter((w) => w.name.toLowerCase().includes(needle) || w.slug.includes(needle));
@@ -149,9 +162,9 @@ function results(m: AdminHomeModel, q: string, now: number): string {
   const diagrams = found.length
     ? `<ul class="found">${found.map((d) => `<li><a class="link" href="/w/${encodeURIComponent(d.workspaceSlug)}/${encodeURIComponent(d.slug)}"><b>${escapeHtml(d.name)}</b></a><span>in <a class="link" href="${wsAdminHref(d.workspaceSlug)}">${escapeHtml(d.workspaceName)}</a>${d.maker ? `, made by ${who(d.maker)}` : ''}, changed ${when(d.updatedAt, now).toLowerCase()}</span></li>`).join('')}</ul>`
     : '<p class="none-line">No diagram names hold those words.</p>';
-  return `<header class="adm-head"><div><h1>Found for “${escapeHtml(q)}”</h1><p class="adm-sum"><a class="link" href="/admin">Back to the whole deployment</a></p></div>${searchBox(q)}</header>
+  return `${pageHeader({ tile: { form: 'search' }, title: `Found for “${q}”`, sub: ['<a class="link" href="/admin/workspaces">Back to every workspace</a>'], actions: searchBox(q) })}
 <section class="adm-sec"><h2 class="sec">Workspaces <span class="tally">${ws.length}</span></h2>${workspaceList(ws, now)}</section>
-<section class="adm-sec"><h2 class="sec">People <span class="tally">${people.length}</span></h2>${peopleList(people, m.policy.TEAM_WORKSPACES === 'granted')}</section>
+<section class="adm-sec"><h2 class="sec">People <span class="tally">${people.length}</span></h2>${peopleList(people, false)}</section>
 <section class="adm-sec"><h2 class="sec">Diagrams <span class="tally">${found.length}</span></h2>${diagrams}</section>`;
 }
 
@@ -163,26 +176,50 @@ function pinTargets(fp: Footprint): { slug: string; name: string }[] {
     .map((w) => ({ slug: w.slug, name: w.name }));
 }
 
-export function adminHomeHtml(m: AdminHomeModel): string {
+/** Workspaces at /admin/workspaces: the map, every workspace in service by bytes, the archived and deleted, and the search. */
+export function adminWorkspacesHtml(m: AdminWorkspacesModel): string {
   const now = m.now ?? Date.now();
-  if (m.query) return adminPage(m, 'Admin', [[`Find “${m.query}”`, '']], results(m, m.query, now));
+  if (m.query) return adminPage(m, 'workspaces', `Find “${m.query}”`, [[`Find “${m.query}”`, '']], results(m, m.query, now));
   const fp = m.footprint;
   const all = fp.workspaces.reduce((s, w) => s + w.bytes, 0);
   const disk = sumDisk(fp.workspaces.map((w) => w.disk));
   const diagrams = fp.workspaces.reduce((s, w) => s + w.diagrams, 0);
-  const active = fp.people.filter((p) => !p.disabled).length;
-  const head = `<header class="adm-head"><div><h1>Your deployment</h1><p class="adm-sum"><b class="a-num">${bytes(all)}</b> on disk across ${plural(fp.workspaces.length, 'workspace')}, ${plural(diagrams, 'diagram')}, and ${plural(active, 'person', 'people')}.</p></div><div class="adm-tools">${searchBox('')}<a class="btn sm" href="/admin/access">Access</a><a class="btn sm" href="/admin/governance">Governance</a><a class="btn sm" href="/admin/revisions">AI spend</a></div></header>`;
-  const bar = `<div class="adm-disk">${diskBar(disk, all, `${bytes(all)} on disk by kind`)}${diskKey(disk)}</div>`;
-  const granted = m.policy.TEAM_WORKSPACES === 'granted';
   const live = fp.workspaces.filter((w) => !w.disabledAt);
   const off = fp.workspaces.filter((w) => w.disabledAt);
-  const body = `${head}${bar}${attention(m)}
+  const purging = off.filter((w) => w.purgeAfter).length;
+  const body = `${pageHeader({ tile: { form: 'icon', icon: 'spaces' }, title: 'Workspaces', sub: [`<b class="a-num">${bytes(all)}</b> on disk`, plural(fp.workspaces.length, 'workspace'), plural(diagrams, 'diagram')], actions: searchBox('') })}
+<div class="adm-disk">${diskBar(disk, all, `${bytes(all)} on disk by kind`)}${diskKey(disk)}</div>${purging ? `<p class="attn"><a class="pill bad" href="#s-off">${plural(purging, 'workspace')} deleted, ${purging === 1 ? 'purges' : 'purge'} soon</a></p>` : ''}
 <section class="adm-sec" aria-label="Map of the deployment">${deploymentMap(fp.workspaces, all)}</section>
-<section class="adm-sec" aria-labelledby="s-ws"><h2 class="sec" id="s-ws">Workspaces <span class="tally">${live.length}</span></h2><p class="sec-note">Biggest first. People counts everyone who can open it. Your sidebar holds only what you own or were shared; every workspace in service is here.</p>${workspaceList(live, now)}</section>
-${off.length ? `<section class="adm-sec" aria-labelledby="s-off"><h2 class="sec" id="s-off">Archived and deleted <span class="tally">${off.length}</span></h2><p class="sec-note">Out of service: nobody sees these anywhere else, and nothing in them runs. Open one to restore it as it was.</p>${workspaceList(off, now)}</section>` : ''}
-<section class="adm-sec" aria-labelledby="s-people"><h2 class="sec" id="s-people">People <span class="tally">${fp.people.length}</span></h2><p class="sec-note">Everyone who has signed in. Owns counts their workspaces, Diagrams what those hold, Made what they made anywhere. Also opens counts other people's workspaces a grant lets them into. ${granted ? 'Only admins and the people you let make team workspaces.' : 'Anyone signed in may make team workspaces.'}</p>${peopleList(fp.people, granted)}</section>
-${flows(m.connectors, m.publications, m.policy, now, true, { in: 'No connectors yet. They show up when an author adds one to a workspace.', out: 'No publications yet. They show up when an author sets one up.' })}
-${favoritesSettingSection(m.favorites, pinTargets(fp))}
+<section class="adm-sec" aria-labelledby="s-ws"><h2 class="sec" id="s-ws">In service <span class="tally">${live.length}</span></h2><p class="sec-note">Biggest first. People counts everyone who can open it. Your Spaces panel holds only what you own or were shared; every workspace in service is here.</p>${workspaceList(live, now)}</section>
+${off.length ? `<section class="adm-sec" aria-labelledby="s-off"><h2 class="sec" id="s-off">Archived and deleted <span class="tally">${off.length}</span></h2><p class="sec-note">Out of service: nobody sees these anywhere else, and nothing in them runs. Open one to restore it as it was.</p>${workspaceList(off, now)}</section>` : ''}`;
+  return adminPage(m, 'workspaces', 'Workspaces', [], body);
+}
+
+/** People at /admin/people: everyone who signed in, by what they own. */
+export function adminPeopleHtml(m: AdminPeopleModel): string {
+  const fp = m.footprint;
+  const granted = m.policy.TEAM_WORKSPACES === 'granted';
+  const active = fp.people.filter((p) => !p.disabled).length;
+  const body = `${pageHeader({ tile: { form: 'icon', icon: 'users' }, title: 'People', sub: [plural(active, 'person', 'people'), granted ? 'Only admins and the people you let make team workspaces' : 'Anyone signed in may make team workspaces'] })}
+<section class="adm-sec" aria-labelledby="s-people"><h2 class="sec" id="s-people">Everyone who signed in <span class="tally">${fp.people.length}</span></h2><p class="sec-note">Owns counts their workspaces, Diagrams what those hold, Made what they made anywhere. Also opens counts other people's workspaces a grant lets them into.</p>${peopleList(fp.people, granted)}</section>`;
+  return adminPage(m, 'people', 'People', [], body);
+}
+
+/** Connectors and publications at /admin/flows: what comes in and what goes out, each to approve or stop. */
+export function adminFlowsHtml(m: AdminFlowsModel): string {
+  const now = m.now ?? Date.now();
+  const needs = flowAttention(m.policy, m.connectors, m.publications);
+  const body = `${pageHeader({ tile: { form: 'icon', icon: 'updown' }, title: 'Connectors and publications', sub: [plural(m.connectors.length, 'connector'), plural(m.publications.length, 'publication'), m.policy.CONNECTOR_APPROVAL ? 'Connectors send once approved' : 'Connectors send without approval', m.policy.PUBLICATION_APPROVAL ? 'Publications run once approved' : 'Publications run without approval'] })}
+${needs.length ? `<p class="attn" aria-label="Needs you">${needs.map((n) => `<span class="pill warn">${n}</span>`).join('')}</p>` : ''}
+${flows(m.connectors, m.publications, m.policy, now, true, { in: 'No connectors yet. They show up when an author adds one to a workspace.', out: 'No publications yet. They show up when an author sets one up.' })}`;
+  return adminPage(m, 'flows', 'Connectors and publications', [], body);
+}
+
+/** Hub settings at /admin/settings: the organization's pins, and how the deployment is set. */
+export function adminHubHtml(m: AdminHubModel): string {
+  const now = m.now ?? Date.now();
+  const body = `${pageHeader({ tile: { form: 'icon', icon: 'sliders' }, title: 'Hub settings', sub: ['What the organization pins for everyone, and how this deployment is set.'] })}
+${favoritesSettingSection(m.favorites, pinTargets(m.footprint))}
 ${rules(m.policy, now)}`;
-  return adminPage(m, 'Admin', [], body, FAVORITES_ADMIN_SCRIPT);
+  return adminPage(m, 'hub', 'Hub settings', [], body, FAVORITES_ADMIN_SCRIPT);
 }

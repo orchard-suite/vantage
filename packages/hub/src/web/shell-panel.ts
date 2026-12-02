@@ -75,13 +75,11 @@ function spaceLines(c: Ctx, w: FrameWorkspace, s: ShellSpace | undefined): strin
   const parts: [string, string][] = [
     ...(kinds.length ? ([['runs', 'Runs'], ['analytics', 'Analytics']] as [string, string][]) : []),
     ...(s?.journal ? ([['journal', 'Journal']] as [string, string][]) : []),
-    ['connectors', 'Connectors'],
-    ...(s?.author ? ([['members', 'Members']] as [string, string][]) : []),
+    // Its members, connectors, publications, and activity are its settings, under the Settings nav (settings-nav.ts).
     ['settings', 'Settings'],
-    ['activity', 'Activity'],
   ];
   const inMore = parts.some(([t]) => n === `part:${t}`);
-  h += `<details class="tn tn-more"${inMore ? ' open' : ''}><summary class="nv">${ico('right', 12).replace('<svg', '<svg class="tw"')}<span class="t">More</span></summary><div class="tree">${parts.map(([t, label]) => line('', label, t === 'runs' ? `/floor?space=${encodeURIComponent(w.slug)}` : tab(t), n === `part:${t}`)).join('')}</div></details>`;
+  h += `<details class="tn tn-more"${inMore ? ' open' : ''}><summary class="nv">${ico('right', 12).replace('<svg', '<svg class="tw"')}<span class="t">More</span></summary><div class="tree">${parts.map(([t, label]) => line('', label, t === 'runs' ? `/floor?space=${encodeURIComponent(w.slug)}` : t === 'settings' ? `/settings/spaces/${encodeURIComponent(w.slug)}` : tab(t), n === `part:${t}`)).join('')}</div></details>`;
   if (s?.author) h += `<button type="button" class="nv add" data-create data-create-space="${esc(w.slug)}">${ico('plus', 14)}<span class="t">Add</span></button>`;
   return `<div class="tree">${h}</div>`;
 }
@@ -167,6 +165,6 @@ export function spacesPanel(o: FrameOptions, open: string | undefined, node: Fra
   const agent = `<details class="agent-pop"><summary class="nv">${ico('code', 14)}<span class="t">Connect an agent</span>${ico('chevron', 14)}</summary>${agentBox(o.agents)}</details>`;
   return `<aside class="spaces" id="spaces" aria-label="Spaces"><div class="spx-head"><b>Spaces</b><span class="hint"><kbd>[</kbd> to hide</span><button type="button" class="ib spx-close" data-panel-toggle aria-label="Close Spaces">${ico('close', 14)}</button></div>
 <label class="spx-filter">${ico('search', 14)}<input type="search" placeholder="Filter by title" aria-label="Filter spaces by title" data-spaces-filter></label>
-${starred(c, bySlug)}<div class="spx-sec">${scopes.length ? 'Scopes and spaces' : 'Spaces'}</div><nav class="spx-list" aria-label="Spaces">${tree}</nav>
+${nav?.prefs['panel.starred'] === 'hide' ? '' : starred(c, bySlug)}<div class="spx-sec">${scopes.length ? 'Scopes and spaces' : 'Spaces'}</div><nav class="spx-list" aria-label="Spaces">${tree}</nav>
 <div class="spx-foot">${make}${agent}</div></aside>`;
 }

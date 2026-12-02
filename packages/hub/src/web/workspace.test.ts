@@ -26,45 +26,42 @@ describe('workspace page', () => {
     expect((await t.app.request('/w/nope', { headers: me.headers })).status).toBe(404);
   });
 
-  test('connectors, publications, members and activity tabs', async () => {
+  test("a space's settings hold its connectors, publications, members, and activity", async () => {
     const { t, me, ws } = await seeded();
-    const none = await (await t.app.request(`/w/${ws.slug}?tab=connectors`, { headers: me.headers })).text();
-    expect(none).toContain('No connectors in this workspace yet.');
+    const settings = async (): Promise<string> => (await t.app.request(`/settings/spaces/${ws.slug}`, { headers: me.headers })).text();
+    expect(await settings()).toContain('No connectors here yet.');
     await t.json(`/api/v1/workspaces/${ws.slug}/connectors`, { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Azure', connector: 'push', clientId: 'app-azure' }) });
-    const src = await (await t.app.request(`/w/${ws.slug}?tab=connectors`, { headers: me.headers })).text();
-    expect(src).toContain('Signs in as the app <code>app-azure</code>');
+    const src = await settings();
+    expect(src).toContain('Signs in as the app <span class="st-mono">app-azure</span>');
     expect(src).not.toContain('data-run="/api/v1/sources');
 
     const wsId = (await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [ws.slug]))[0]!.id;
     const docId = (await t.ctx.db.query<{ id: string }>('select id from documents where workspace_id = $1', [wsId]))[0]!.id;
     await t.ctx.db.query(`insert into publications (id, org_id, workspace_id, document_id, name, formats, target, config, trigger) values ('p1', $1, $2, $3, 'Wiki page', '["png","pdf"]', 'fs', '{"path":"/tmp/x"}', '{"kind":"on-save"}')`, [DEFAULT_ORG, wsId, docId]);
-    const pubs = await (await t.app.request(`/w/${ws.slug}?tab=publications`, { headers: me.headers })).text();
+    const pubs = await settings();
     expect(pubs).toContain('Wiki page');
-    expect(pubs).toContain('Sample as PNG, PDF to fs');
-    expect(pubs).toContain('On every new version');
+    expect(pubs).toContain('Sample as PNG, PDF');
+    expect(pubs).toContain('fs, on every new version');
     expect(pubs).toContain(`data-run="/api/v1/workspaces/${ws.slug}/publications/p1/run"`);
     const run = await t.app.request(`/api/v1/workspaces/${ws.slug}/publications/p1/run`, { method: 'POST', headers: me.headers });
     expect(run.status).toBe(202);
 
-    const members = await (await t.app.request(`/w/${ws.slug}?tab=members`, { headers: me.headers })).text();
-    expect(members).toContain('Can edit');
-    expect(members).toContain('/grants');
-
-    const act = await (await t.app.request(`/w/${ws.slug}?tab=activity`, { headers: me.headers })).text();
-    expect(act).toContain('saved a new version of');
-    expect(act).toContain('<b>Sample</b>');
-    expect(act).toContain('asked to publish');
+    const all = await settings();
+    expect(all).toContain('Can edit');
+    expect(all).toContain('id="sp-members"');
+    expect(all).toContain('saved a new version of');
+    expect(all).toContain('<b>Sample</b>');
+    expect(all).toContain('asked to publish');
   });
 
-  test('a viewer sees no members tab and no run buttons', async () => {
+  test('a viewer reads the settings with no members and no run buttons', async () => {
     const { t, ws } = await seeded();
     const viewer = await t.bearer('viewer');
     const wsId = (await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [ws.slug]))[0]!.id;
     await t.ctx.db.query("insert into grants (id, org_id, workspace_id, role, subject_kind, subject_id) values ('g1', $1, $2, 'viewer', 'user', $3)", [DEFAULT_ORG, wsId, viewer.principal.userId]);
-    const html = await (await t.app.request(`/w/${ws.slug}`, { headers: viewer.headers })).text();
-    expect(html).not.toContain('?tab=members"');
-    expect(html).toContain('You can view');
-    const pubs = await (await t.app.request(`/w/${ws.slug}?tab=publications`, { headers: viewer.headers })).text();
-    expect(pubs).not.toContain('data-run=');
+    expect((await t.app.request(`/w/${ws.slug}?tab=members`, { headers: viewer.headers, redirect: 'manual' })).headers.get('location')).toBe(`/settings/spaces/${ws.slug}#sp-members`);
+    const html = await (await t.app.request(`/settings/spaces/${ws.slug}`, { headers: viewer.headers })).text();
+    expect(html).not.toContain('id="sp-members"');
+    expect(html).not.toContain('data-run=');
   });
 });

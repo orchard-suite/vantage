@@ -18,7 +18,7 @@ import { toOutbox } from '../events/outbox.ts';
 export const POLICY_ACTS = ['file', 'split', 'link', 'order', 'dates', 'horizon', 'triage', 'risk', 'status', 'ask', 'delegate', 'close', 'rule'] as const;
 export type PolicyAct = (typeof POLICY_ACTS)[number];
 
-/** Each act in the words a refusal and the Account page use. */
+/** Each act in the words a refusal and the delegation pages use. */
 export const ACT_WORDS: Readonly<Record<PolicyAct, string>> = {
   file: 'file an item',
   split: 'split an item into parts',

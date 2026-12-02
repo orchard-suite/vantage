@@ -1,6 +1,6 @@
 /**
  * Ruling policies and governance over HTTP (VAN-2016, VAN-2017). The text
- * verbs, the workspace's Authority settings, the Account page, and the
+ * verbs, the workspace's Authority settings, Preferences, and the
  * admin pages call the same services: `changePolicies` writes, `governance`
  * and `access` read.
  */

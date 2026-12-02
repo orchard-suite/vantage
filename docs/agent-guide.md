@@ -1699,7 +1699,7 @@ Settings, and nobody writes a team journal yet; it only reads.
   (a standing delegation's or a routine's) says so by setting
   `VANTAGE_RUN_KIND` to `delegation:<number>` or `routine:<id>` in the
   bridge's environment, and is refused unless the owner turned on
-  background writers on the workspace's Settings tab. An automation
+  background writers in the space's settings. An automation
   token never writes a journal.
 - Every write is a version of that day alone, with who wrote it and
   through which agent. `vantage_read ~/journal/2026-12-01#versions` lists
@@ -2245,7 +2245,7 @@ views: []
   agent's event goes to its person, who did not make it. Due soon and
   overdue are found once a day in the hub's time zone and on any change
   to `due`, and each is sent once per item and date. A person picks the
-  kinds they hear on the Account page.
+  kinds they hear in their Notifications settings.
 - A kind with items keeps its prefix and every state an item is in. It
   lives in its document's workspace, and moves with it (`vantage_move`).
 - Deleting a kind's document (`vantage_delete`) drops the kind with it.
@@ -2868,7 +2868,7 @@ There you never file a proposal for your person: say in the
 conversation what you would do, and do it when they say so.
 
 - A person grants one with a `vantage_write` to `delegations`, on the
-  Account page, or with `POST /api/v1/delegations`; an agent never
+  agent's page, or with `POST /api/v1/delegations`; an agent never
   grants:
 
   ```markdown
@@ -2909,7 +2909,7 @@ conversation what you would do, and do it when they say so.
   `delegations/3#acts` what was done under it, newest first. A patch of
   its header to `state: revoked` ends it at once; its other terms stay
   as granted, so a change is a new grant. `DELETE
-  /api/v1/delegations/3` and the Account page's Revoke do the same.
+  /api/v1/delegations/3` and the agent page's Revoke do the same.
 
 A change a background run may not make alone is a proposal, and so is a
 change a person puts before others to accept (their manager, a team),

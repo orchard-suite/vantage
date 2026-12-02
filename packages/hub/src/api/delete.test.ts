@@ -69,7 +69,7 @@ describe('deleting diagrams', () => {
     expect((await t.app.request(`/api/v1/documents/${d.id}`, { method: 'DELETE', headers: pat.headers })).status).toBe(204);
     const left = await t.ctx.db.query<{ n: number }>('select (select count(*) from versions where document_id = $1)::int + (select count(*) from comments where document_id = $1)::int as n', [d.id]);
     expect(left[0]!.n).toBe(0);
-    const feed = await (await t.app.request(`/w/${ws.slug}?tab=activity`, { headers: pat.headers })).text();
+    const feed = await (await t.app.request(`/settings/spaces/${ws.slug}`, { headers: pat.headers })).text();
     expect(feed).toContain('deleted <b>Gone</b>');
     await t.ctx.db.close();
   });
@@ -80,9 +80,9 @@ describe('deleting diagrams', () => {
     const page = async (by: Caller, path = `/library?space=${ws.slug}`) => (await t.app.request(path, { headers: by.headers })).text();
     expect(await page(pat)).toContain(`data-delete="/api/v1/documents/${d.id}"`);
     expect(await page(sam)).not.toContain(`data-delete="/api/v1/documents/${d.id}"`);
-    expect(await page(owner, `/w/${ws.slug}?tab=members`)).toContain('data-setting="deleteDiagrams"');
-    const samMembers = await page(sam, `/w/${ws.slug}?tab=members`);
-    expect(samMembers).not.toContain('data-setting="deleteDiagrams"');
+    expect(await (await t.app.request(`/settings/spaces/${ws.slug}`, { headers: owner.headers })).text()).toContain('data-ws-setting="deleteDiagrams"');
+    const samMembers = await (await t.app.request(`/settings/spaces/${ws.slug}`, { headers: sam.headers })).text();
+    expect(samMembers).not.toContain('data-ws-setting="deleteDiagrams"');
     expect(samMembers).toContain('The person who made it');
     await t.ctx.db.close();
   });

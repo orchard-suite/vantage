@@ -829,27 +829,72 @@ export interface IndexTarget {
   observed model. With `CONNECTOR_APPROVAL` a connector's pushes are
   refused until an admin approves it, and a change to its kind, client, or
   settings takes the approval back. An admin may stop any connector.
-- Admin console at `/admin`, built on what the hub keeps on disk: the
-  version YAML with its imports and pins, the rendered pictures of every
-  version kept, what connectors observed, voice walkthroughs, and
-  workspace icons, summed per diagram, workspace, and owner.
-  - The deployment: its bytes by kind, a map of every workspace sized by
+- Settings has one nav (VAN-5017), the same on every settings and admin
+  page: Your account (Preferences, Notifications, Tokens and connections),
+  Spaces you own (each space's settings), then Admin for org admins.
+  `/settings` lists every page, and on a phone the nav gives way to it.
+  - Preferences (`/settings/preferences`): the look (on the account), and
+    in the preference store density, the start page, Floor and Library in
+    the rail and Starred in the Spaces panel, the date form and the
+    clock, how names read in rows, and key hints; each marked default or
+    the person's own, with a way back (`DELETE /api/v1/me/prefs/:name`),
+    and the person's deputy. The hub honors each: the shell carries
+    density, key hints, and the date form, every `<time datetime>` reads
+    in the picked form, a rail place or Starred the person hid leaves the
+    frame, a row's person reads as full name, first name, or face, and
+    opening the hub from outside it (a bookmark, a typed address) lands
+    on the picked space.
+  - Notifications (`/settings/notifications`): each kind as one row with
+    its channel: Desk and email, Desk only, or off.
+  - Tokens and connections (`/settings/tokens`): the agents acting for the
+    person (disconnect one; what each may do alone is on its agent page),
+    tokens (make one and see it once, revoke one), connected apps, how to
+    connect an agent, and the sign-in ID. `/account` redirects here.
+  - A space's settings (`/settings/spaces/:slug`): its name, scope,
+    program, and level, its members and invites (authors), its kinds of
+    work, connectors, publications, journal, Authority, source and
+    access, and activity. The workspace page's old tabs
+    (`?tab=members|connectors|publications|settings|activity`) redirect
+    to their section.
+  - First run: a person with no team space and nothing saved meets the
+    Welcome (the mission and three starting moves) until they skip it,
+    and a space that holds nothing yet opens on what it can hold, each
+    with its next move.
+- Admin console at `/admin`, sections under the Settings nav, built on
+  what the hub keeps on disk (the version YAML with its imports and pins,
+  the rendered pictures of every version kept, what connectors observed,
+  voice walkthroughs, and workspace icons, summed per diagram, workspace,
+  and owner) and what it records.
+  - Overview (`/admin`): counts of workspaces, people, agents, records,
+    diagrams, and bytes; acts on work items per day for 30 days by people
+    and by agents; the disk by kind; what needs an admin first (the
+    governance findings, approvals waiting, failed runs, purges coming);
+    and the latest admin acts from the audit log.
+  - Workspaces (`/admin/workspaces`): a map of every workspace sized by
     its bytes and colored by kind (team, personal, archived or deleted),
-    every workspace in service ranked by bytes with its owner, diagrams, views, and the
-    people who can open it, every person with what they own on disk, the
-    diagrams they own and made, and the other workspaces they can open,
-    every connector coming in and publication going out (approve or stop
-    each), what needs an admin, and the deployment's rules. A search
-    finds workspaces, people, and diagrams by name. Archived and deleted
-    workspaces are listed apart, each with its bytes, including its work
-    items and their files.
+    every workspace in service ranked by bytes with its owner, diagrams,
+    views, and the people who can open it, and the archived and deleted
+    apart, each with its bytes, including its work items and their
+    files. Its search (`?q=`) finds workspaces, people, and diagrams by
+    name; `/admin?q=` redirects there.
+  - People (`/admin/people`): every person with what they own on disk,
+    the diagrams they own and made, and the other workspaces they can
+    open.
+  - Connectors and publications (`/admin/flows`): every connector coming
+    in and publication going out (approve or stop each).
+  - Hub settings (`/admin/settings`): the organization's pins and the
+    deployment's rules.
+  - Agent spend (`/admin/spend`): what agent runs cost as each run
+    reported it, by month for 6 or 12 months, then one month by agent,
+    by space, and by person; runs that report no cost are counted apart.
+    Each agent with budgets (VAN-3054) shows them with what is used now.
   - A workspace (`/admin/w/:slug`): its bytes and share of the
     deployment, its diagrams as a map, who can do what (each grant
     against open and comment, edit, share, connectors and publications,
     delete under the workspace's delete rule, and set the rule), every
     diagram with its bytes, views, score, versions, comments, and who it
     reaches (move or delete each), its connectors and publications, its
-    settings, and its latest versions. Open it, go to its Members page,
+    settings, and its latest versions. Open it, go to its members,
     archive it, delete it, or restore one out of service.
   - A person (`/admin/people/:id`): what they own, the workspaces a grant
     lets them into with the role and the grant, and their rights (admin,
@@ -870,7 +915,7 @@ export interface IndexTarget {
     the person, a switcher, and Exit. A start or switch is audited as
     `view_as.start` in the admin's name; request logs carry `viewAsBy`
     and spans `vantage.view_as.by`. Signing out ends the view.
-  - Governance (`/admin/governance`, VAN-2017): findings by severity, who
+  - Governance (`/admin/governance`, VAN-2017; `/governance` redirects): findings by severity, who
     rules each workspace's records now with its policy, the tree of
     layers with the policy each sets, its lock, and an editor that
     previews who gains and loses before it saves, deputies, proposals
@@ -878,12 +923,12 @@ export interface IndexTarget {
     settings. Both read the functions the gate and the sign-in use;
     findings count in `vantage.governance.findings` by kind. Agents read
     the same at `governance` (admins only).
-  - AI spend (`/admin/revisions`).
-- A team workspace's Settings tab carries its Authority: the ruling policy
+  - Model use (`/admin/revisions`).
+- A team space's settings carry its Authority: the ruling policy
   that applies, each field with the layer it comes from, who rules its
   records now, who reads and authors it, and, for its owner or an admin
   under no lock, a form for the workspace's own layer. A person names
-  their deputies on the Account page.
+  their deputy in their Preferences.
 - Observed model: workspace scoped, through the workspace's connectors.
 
 ### Identity
@@ -913,10 +958,10 @@ export interface IndexTarget {
   meter follows the change feed across workspaces and writes nothing. A connector has no hub token;
   it signs in with its own OAuth client (Connectors, above). Agents obtain a personal token through device code flow, by
   signing in through the hub (below), or by pasting one. All tokens are hashed at rest, named, listed, revocable. A person
-  makes, sees, and revokes their own on the Account page (`/account`),
+  makes, sees, and revokes their own under Tokens and connections (`/settings/tokens`),
   which also shows the ID their sign-in service gave them.
 - The person's menu: their face at the foot of the rail opens one menu
-  with their name and email, Account and tokens, the API, Admin and View
+  with their name and email, Settings, Tokens and connections, the API, Admin and View
   as for admins, the look (Auto, Light, Dark), sign out, and the release
   the hub runs.
 - Connecting an agent: the Spaces panel's "Connect an agent" fold shows the
@@ -940,8 +985,8 @@ export interface IndexTarget {
   agent row: the person it acts for, its name (the client's), the client,
   and the host it runs on. Every device-flow token and every OAuth grant
   names one, and its token carries both the agent and the person. Its
-  reach is the person's. The person sees each agent under Agents on the
-  Account page and disconnects it, which ends its tokens and grants at
+  reach is the person's. The person sees each agent under Tokens and
+  connections and disconnects it, which ends its tokens and grants at
   once. A grant made before agents becomes one on its next refresh.
 - Issuer tokens: with `OIDC_API_SCOPE`, `/mcp` also takes an access token
   the OIDC issuer signed for the hub with that scope, acting as the person,
@@ -1728,7 +1773,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   agent is told to propose and the proposal is what waits. Drift starts
   off: a reader who turns it on hears it alone, only when a document's
   disagreements with its sources change. A person changes any kind's
-  channel on the Account page (`PUT /me/notifications`); a workspace's
+  channel in their Notifications settings (`PUT /me/notifications`); a workspace's
   settings still choose the kinds it sends and its routes. A notice
   carries a title, a text of at most 280 characters a Teams card shows
   whole, a link to the item, and the item's key as a label.
@@ -1909,7 +1954,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   its person started, the same agent acts with that person's authority,
   and no delegation widens or narrows it (VAN-2020). A person grants and
   revokes one, on the
-  Account page, at `delegations` in the text verbs, or at
+  agent's page, at `delegations` in the text verbs, or at
   `/api/v1/delegations`; an agent never grants. Every move and change an
   agent makes on an item a delegation gives it passes that policy in the
   one gate, and the event names the delegation; history reads "under

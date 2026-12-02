@@ -53,6 +53,36 @@ it carries and refuses an unknown name or a value of the wrong shape. The
 frame reads them in `user.shell.prefs`. A page script writes one with
 `vtSend('PUT', '/api/v1/me/prefs', { 'your.name': value })`.
 
+The hub honors each one it stores, so a page that draws lists or times
+inherits them without asking:
+
+- **Density.** The shell carries `data-density="compact"`. A list row
+  shrinks its block padding under `.shell[data-density=compact]` on a
+  wide screen (`look-settings.ts` names the rows that do); a new list
+  adds its row class there.
+- **Dates.** Draw every time as `<time datetime="<ISO>">relative</time>`.
+  The frame rewrites it into the reader's form and clock
+  (`prefs-script.ts`); `data-keep` leaves one alone. A page that swaps
+  part of itself fires `vt-times` on the new part.
+- **Names.** `personLine` draws the full name, the first name, or the
+  face alone, as the reader set `names.show`. Headers and sentences
+  keep the full name.
+- **Key hints.** The shell carries `data-keys="off"`; a `kbd` inside a
+  button hides.
+- **The rail.** Floor and Library leave the rail, and Starred the
+  Spaces panel, when the reader hides them.
+
+### Settings pages
+
+Every settings and admin page draws its body beside the one Settings
+nav through `settingsPage(frame, { title, on, body, ... })`
+(`settings-nav.ts`); an admin page goes through `adminPage` in
+`admin-kit.ts`, which does the same. A section is an `.st-sec` with an
+`.st-h` heading and `.st-row` rows (a label and a control); a control
+that saves a preference sits in `<span class="st-pick" data-pref="name">`
+and saves on its `vt-pick`. A page with no form of its own heads itself
+with `markTile({ form: 'icon', icon })`.
+
 ### Scripts every page has
 
 `SEND_JSON` gives every page `vtSend(method, url, body, headers)`, which

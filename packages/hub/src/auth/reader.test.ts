@@ -56,7 +56,7 @@ describe('automation tokens over many workspaces', () => {
   test('a reader is refused every write: the API, MCP, and pages alike', async () => {
     const { t, ada, personal } = await estate();
     const { headers } = await token(t, ada, { workspace: '*', role: 'viewer' });
-    const page = await (await t.app.request('/account', { headers: { cookie: `vantage_session=${await sealSession(t.ctx.config.SESSION_SECRET, (await t.json('/api/v1/me', { headers: ada })).body['userId'] as string)}` } })).text();
+    const page = await (await t.app.request('/settings/tokens', { headers: { cookie: `vantage_session=${await sealSession(t.ctx.config.SESSION_SECRET, (await t.json('/api/v1/me', { headers: ada })).body['userId'] as string)}` } })).text();
     expect(page).toContain('Every workspace, viewer');
     const writes: [string, string, unknown][] = [
       ['POST', '/api/v1/items/SW-1/notes', { text: 'Mine.' }],

@@ -127,11 +127,11 @@ describe('a Jira project mirrors into a workspace of its own (VAN-3076)', () => 
     expect(at(s.mirror)).toBeGreaterThan(at(s.native));
     expect(home).toContain('aria-label="Live Jira mirror"');
     expect(home).toContain('the mirror of Jira project SHOP');
-    const settings = await page(`/w/${s.mirror}?tab=settings`);
+    const settings = await page(`/settings/spaces/${s.mirror}`);
     expect(settings).toContain('A live mirror of Jira project <b>SHOP</b>');
     expect(settings).toMatch(/data-ws-put="\/api\/v1\/workspaces\/[^"]+\/read-only"[^>]*disabled>Make read-only/);
     expect(settings).toContain('>Cut over</button>');
-    expect(await page(`/w/${s.native}?tab=settings`)).toMatch(/\/read-only"[^>]*aria-pressed="false">Make read-only/);
+    expect(await page(`/settings/spaces/${s.native}`)).toMatch(/\/read-only"[^>]*aria-pressed="false">Make read-only/);
     const item = await page(`/w/${s.mirror}/work/SHOP-1`);
     expect(item).toContain('Mirrored from Jira SHOP-1');
     const text = (await s.t.json('/api/v1/items/SHOP-1', { headers: s.ada.headers })).body;

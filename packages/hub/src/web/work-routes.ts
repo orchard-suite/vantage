@@ -60,7 +60,7 @@ import { listSaved, savedQuery } from '../tracking/saved-query.ts';
 import { parseQuery } from '../tracking/query.ts';
 import { queryBody, type QueryLook } from './query-page.ts';
 import { ROADMAP_LOADER } from './work-views.ts';
-import type { KindSetup } from './settings-tab.ts';
+import type { KindSetup } from './space-settings-parts.ts';
 import { statusOutline, statusThing } from '../status/write.ts';
 import { statusBody } from './status-page.ts';
 import { RULE_SCRIPT } from './decisions-page.ts';

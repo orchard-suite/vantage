@@ -40,7 +40,7 @@ export const WAIT_DAYS = 30;
 
 const GOVERNANCE = '/admin/governance';
 const layerHref = (l: LayerView): string => `${GOVERNANCE}#${encodeURIComponent(l.layer)}`;
-const settingsHref = (slug: string): string => `/w/${encodeURIComponent(slug)}?tab=settings#authority`;
+const settingsHref = (slug: string): string => `/settings/spaces/${encodeURIComponent(slug)}#sp-authority`;
 
 const words = (p: Policy): string[] => [...(p.rulers ?? []), ...(p.lines?.rulers ?? [])];
 

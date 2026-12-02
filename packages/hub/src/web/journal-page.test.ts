@@ -59,9 +59,9 @@ describe('the Journal tab', () => {
     await t.json('/api/v1/workspaces', { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Team', slug: 'team' }) });
     const html = async (q: string): Promise<string> => (await t.app.request(`/w/team${q}`, { headers: me.headers })).text();
     expect(await html('')).not.toContain('?tab=journal" aria-current="page"><span class="t">Journal</span>');
-    const settings = await html('?tab=settings');
-    expect(settings).toContain('data-setting="journal"');
-    expect(settings).toContain('<option value="off" selected>Off</option>');
+    const settings = await (await t.app.request('/settings/spaces/team', { headers: me.headers })).text();
+    expect(settings).toContain('data-ws-setting="journal"');
+    expect(settings).toContain('<button type="button" aria-pressed="true" data-value="off">Off</button>');
     await t.json('/api/v1/workspaces/team', { method: 'PATCH', headers: me.headers, body: JSON.stringify({ settings: { journal: 'on' } }) });
     const journal = await html('?tab=journal');
     expect(journal).toContain('?tab=journal" aria-current="page"><span class="t">Journal</span>');

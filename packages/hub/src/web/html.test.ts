@@ -71,7 +71,8 @@ describe('the sidebar foot', () => {
     const page = homeHtml(EMPTY);
     const menu = page.slice(page.indexOf('<details class="me-menu">'), page.indexOf('</details>', page.indexOf('<details class="me-menu">')));
     expect(menu).toContain('user@example.com');
-    expect(menu).toContain('href="/account"');
+    expect(menu).toContain('href="/settings"');
+    expect(menu).toContain('href="/settings/tokens"');
     expect(menu).toContain('data-theme-pick="dark"');
     expect(menu).toContain('href="/auth/logout"');
     expect(menu).toContain('class="release"');
@@ -96,22 +97,22 @@ describe('the sidebar foot', () => {
   });
 });
 
-describe('the account page', () => {
+describe('tokens and connections', () => {
   test('lists the reader\'s live tokens, never their secret, and shows the sign-in ID in full', async () => {
     const t = await testApp();
     const me = await t.bearer('reader-subject-0123456789');
     const made = await t.json('/api/v1/tokens', { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Claude Code on my laptop' }) });
     const gone = await t.json('/api/v1/tokens', { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Old script' }) });
     await t.app.request(`/api/v1/tokens/${String(gone.body['id'])}`, { method: 'DELETE', headers: me.headers });
-    const res = await t.app.request('/account', { headers: me.headers });
+    const res = await t.app.request('/settings/tokens', { headers: me.headers });
     expect(res.status).toBe(200);
     const html = await res.text();
     expect(html).toContain('Claude Code on my laptop');
     expect(html).not.toContain('Old script');
     expect(html).not.toContain(String(made.body['token']));
     expect(html).toContain('data-copy="reader-subject-0123456789"');
-    expect(html).toContain('aria-current="page">Account');
-    expect((await t.app.request('/account')).status).toBe(401);
+    expect(html).toContain('<b aria-current="page">Tokens and connections</b>');
+    expect((await t.app.request('/settings/tokens')).status).toBe(401);
   });
 
   test('the Floor is a rail place, and Analytics and every place the rail leaves out are a command in the palette', async () => {

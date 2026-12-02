@@ -51,7 +51,7 @@ describe('library', () => {
     expect((await t.app.request(`/api/v1/documents/${docId}/star`, { method: 'PUT', headers: bob.headers })).status).toBe(204);
     const later = await t.json('/api/v1/workspaces/platform/invites', { method: 'POST', headers: ann.headers, body: JSON.stringify({ email: 'cy@example.com', role: 'author' }) });
     expect(later.status).toBe(201);
-    expect((await (await t.app.request('/w/platform?tab=members', { headers: ann.headers })).text())).toContain('cy@example.com');
+    expect((await (await t.app.request('/settings/spaces/platform', { headers: ann.headers })).text())).toContain('cy@example.com');
     const cy = await t.bearer('cy');
     const spaces = (await t.json('/api/v1/workspaces', { headers: cy.headers })).body['workspaces'] as { slug: string; role: string }[];
     expect(spaces.find((w) => w.slug === 'platform')?.role).toBe('author');

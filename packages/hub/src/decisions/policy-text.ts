@@ -242,7 +242,7 @@ export async function changePolicies(ctx: AppContext, p: Principal, next: Polici
   const deputies = [...new Set([...before.keys(), ...after.keys()])].filter((key) => !same(before.get(key), after.get(key)));
   const resolved = new Map<string, { user: string; deputy: string; until: string }>();
   for (const key of deputies) {
-    if (p.agent) throw forbidden('an agent never names a deputy; the person does, on their Account page or here');
+    if (p.agent) throw forbidden('an agent never names a deputy; the person does, in their Preferences or here');
     const d = (after.get(key) ?? before.get(key))!;
     const user = await personNamed(ctx.db, p.orgId, d.for);
     const deputy = await personNamed(ctx.db, p.orgId, d.deputy);

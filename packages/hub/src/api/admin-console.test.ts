@@ -39,13 +39,13 @@ describe('an admin library holds only their own and shared workspaces', () => {
     expect(visitHtml).toContain('as an org admin');
     expect(visitHtml).toContain('Pat private map');
 
-    const consolePage = await (await t.app.request('/admin', { headers: admin.headers })).text();
+    const consolePage = await (await t.app.request('/admin/workspaces', { headers: admin.headers })).text();
     expect(consolePage).toContain(`href="/admin/w/${pat.ws.slug}"`);
     expect(consolePage).toContain(`Personal space of pat`);
-    const found = await (await t.app.request('/admin?q=private', { headers: admin.headers })).text();
+    const found = await (await t.app.request('/admin/workspaces?q=private', { headers: admin.headers })).text();
     expect(found).toContain('Pat private map');
     const wsPage = await (await t.app.request(`/admin/w/${pat.ws.slug}`, { headers: admin.headers })).text();
-    expect(wsPage).toContain(`href="/w/${pat.ws.slug}?tab=members"`);
+    expect(wsPage).toContain(`href="/settings/spaces/${pat.ws.slug}#sp-members"`);
     expect(wsPage).toContain(`/api/v1/documents/${pat.doc.id}/move`);
 
     // Sharing brings it into the admin's library, and the visit banner goes.

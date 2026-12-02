@@ -46,9 +46,9 @@ describe('preferences', () => {
   test('the frame draws the Spaces panel open or folded as the person left it', async () => {
     const t = await testApp();
     const me = await t.bearer('ada');
-    expect(await (await t.app.request('/account', { headers: me.headers })).text()).toContain('<div class="shell panel-open">');
+    expect(await (await t.app.request('/settings', { headers: me.headers })).text()).toContain('<div class="shell panel-open">');
     await t.json('/api/v1/me/prefs', { method: 'PUT', headers: me.headers, body: JSON.stringify({ 'spaces.open': false }) });
-    const html = await (await t.app.request('/account', { headers: me.headers })).text();
+    const html = await (await t.app.request('/settings', { headers: me.headers })).text();
     expect(html).toContain('<div class="shell">');
     expect(html).toContain('data-panel-toggle aria-controls="spaces" aria-pressed="false"');
   });

@@ -12,11 +12,12 @@ import type { AdminDiagram, AdminGrant, AdminWorkspaceDetail } from './admin-dat
 import type { AdminConnector, AdminPublication, FlowPolicy } from './admin-flows.ts';
 import type { DeleteRule } from '../authz.ts';
 import { escapeHtml } from './html.ts';
+import { pageHeader } from './grammar.ts';
 import { avatar } from './people-faces.ts';
 import { plural, when } from './library.ts';
 import { act, adminPage, bytes, diskBar, diskKey, treemap, type AdminFrame } from './admin-kit.ts';
 import { flows } from './admin-flows.ts';
-import { personHref, purgeNote, wsTone } from './admin.ts';
+import { personHref, purgeNote } from './admin.ts';
 import { dayOf } from '../day.ts';
 import { who } from './people.ts';
 
@@ -51,7 +52,7 @@ function accessGrid(d: AdminWorkspaceDetail, ownerName: string | null, ownerId: 
   const owner = ownerName ? row(ownerName, 'Owner', 'owner', ownerId ? personHref(ownerId) : '') : '';
   const grants = d.grants.filter((g) => !(g.kind === 'user' && g.subjectId === ownerId));
   const rule = d.deleteRule === 'authors' ? 'Every author may delete any diagram.' : d.deleteRule === 'makers' ? 'An author may delete the diagrams they made.' : 'Only the owner deletes diagrams.';
-  return `<div class="grid-wrap"><table class="access"><thead><tr><th scope="col">Who</th>${CAPS.map((c) => `<th scope="col">${c}</th>`).join('')}</tr></thead><tbody>${owner}${grants.map(grantRow).join('')}</tbody></table></div><p class="sec-note">${rule} Org admins may do everything in every workspace. Change grants on the workspace's <a class="link" href="/w/${encodeURIComponent(d.workspace.slug)}?tab=members">Members</a> page.</p>`;
+  return `<div class="grid-wrap"><table class="access"><thead><tr><th scope="col">Who</th>${CAPS.map((c) => `<th scope="col">${c}</th>`).join('')}</tr></thead><tbody>${owner}${grants.map(grantRow).join('')}</tbody></table></div><p class="sec-note">${rule} Org admins may do everything in every workspace. Change grants in the space's <a class="link" href="/settings/spaces/${encodeURIComponent(d.workspace.slug)}#sp-members">members settings</a>.</p>`;
 }
 
 function reach(d: AdminDiagram, people: number): string {
@@ -96,11 +97,11 @@ export function adminWorkspaceHtml(m: AdminWorkspaceModel): string {
   const share = m.deploymentBytes ? Math.round((w.bytes / m.deploymentBytes) * 100) : 0;
   const owner = w.kind === 'personal' ? `Personal space of ${w.owner ?? 'someone no longer here'}` : w.owner ? `Team workspace, owned by ${w.owner}` : 'Team workspace with no owner';
   const tools = [
-    w.disabledAt ? '' : `<a class="btn sm" href="/w/${encodeURIComponent(w.slug)}">Open</a><a class="btn sm" href="/w/${encodeURIComponent(w.slug)}?tab=members">Members</a>`,
+    w.disabledAt ? '' : `<a class="btn sm" href="/w/${encodeURIComponent(w.slug)}">Open</a><a class="btn sm" href="/settings/spaces/${encodeURIComponent(w.slug)}#sp-members">Members</a>`,
     w.disabledAt ? act('Restore', 'POST', `${api}/restore`, undefined, 'primary') : w.kind === 'team' ? act('Archive', 'POST', `/api/v1/workspaces/${encodeURIComponent(w.slug)}/archive`, undefined, 'ghost', `Archive ${w.name}? It is kept whole and read-only, and nobody sees it anywhere until an admin restores it here.`) : '',
     w.purgeAfter ? '' : act('Delete', 'POST', `${api}/disable`, undefined, 'ghost', `Delete ${w.name}? Nobody can open it, and it is purged after the grace period unless you restore it.`),
   ].join('');
-  const head = `<header class="adm-head"><div><h1><i class="a-dot tone-${wsTone(w)}" aria-hidden="true"></i>${escapeHtml(w.name)} ${purgeNote(w)}</h1><p class="adm-meta">${who(owner)} · made ${dayOf(w.createdAt)} · ${w.changedAt ? `changed ${when(w.changedAt, now).toLowerCase()}` : 'nothing saved yet'}</p></div><div class="adm-tools">${tools}</div></header>`;
+  const head = `${pageHeader({ tile: { form: 'space', name: w.name, slug: w.slug }, title: w.name, sub: [who(owner), `Made ${dayOf(w.createdAt)}`, w.changedAt ? `Changed ${when(w.changedAt, now).toLowerCase()}` : 'Nothing saved yet', purgeNote(w)], actions: tools })}`;
   const sum = `<p class="adm-sum">Holds <b class="a-num">${bytes(w.bytes)}</b>${share ? `, ${share}% of the deployment,` : ''} in ${plural(w.diagrams, 'diagram')} with ${plural(w.views, 'view')} and ${plural(w.versions, 'version')}${w.items ? `, and ${plural(w.items, 'work item')}` : ''}. ${plural(w.reach, 'person', 'people')} can open it through ${plural(w.grants, 'grant')}.</p>`;
   const disk = `<div class="adm-disk">${diskBar(w.disk, w.bytes, `${bytes(w.bytes)} on disk by kind`)}${diskKey(w.disk)}</div>`;
   const ws = encodeURIComponent(w.slug);
@@ -113,5 +114,5 @@ ${kindsSection(w.slug, m.kinds ?? [], selfApproves(w.settings))}
 ${flows(m.connectors, m.publications, m.policy, now, false, { in: 'No connectors bring data into this workspace.', out: 'Nothing in this workspace is published out of the hub.' })}
 <section class="adm-sec" aria-labelledby="s-set"><h2 class="sec" id="s-set">Settings</h2>${settingsList(m)}</section>
 <section class="adm-sec" aria-labelledby="s-recent"><h2 class="sec" id="s-recent">Latest versions</h2>${recent(m, now)}</section>`;
-  return adminPage(m, `${w.name} · Admin`, [[w.name, '']], body);
+  return adminPage(m, 'workspaces', w.name, [[w.name, '']], body);
 }

@@ -11,6 +11,7 @@ import type { Finding } from '../governance/findings.ts';
 import type { Policy } from '../decisions/policy.ts';
 import type { DeputyRow } from '../governance/access.ts';
 import { escapeHtml } from './html.ts';
+import { pageHeader } from './grammar.ts';
 import { plural } from './library.ts';
 import { adminPage, type AdminFrame } from './admin-kit.ts';
 import { policyForm } from './authority.ts';
@@ -34,7 +35,7 @@ function workspaces(g: Governance): string {
   if (!g.workspaces.length) return '<p class="none-line">No workspace keeps decision records yet.</p>';
   const rows = g.workspaces.map(
     (w) =>
-      `<tr><td><a class="link" href="/w/${encodeURIComponent(w.slug)}?tab=settings#authority"><b>${escapeHtml(w.name)}</b></a><br><span class="pol-from">${escapeHtml(w.registries.join(', '))}</span></td><td>${w.rulers.length ? escapeHtml(w.rulers.join(', ')) : '<span class="pill bad">Nobody</span>'}</td><td>${w.records.needs}</td><td>${yes(w.records.separate)}</td><td>${yes(w.records.agents)}</td><td>${w.lineRulers.join() === w.rulers.join() ? 'The same' : escapeHtml(w.lineRulers.join(', ') || 'Nobody')}</td></tr>`,
+      `<tr><td><a class="link" href="/settings/spaces/${encodeURIComponent(w.slug)}#sp-authority"><b>${escapeHtml(w.name)}</b></a><br><span class="pol-from">${escapeHtml(w.registries.join(', '))}</span></td><td>${w.rulers.length ? escapeHtml(w.rulers.join(', ')) : '<span class="pill bad">Nobody</span>'}</td><td>${w.records.needs}</td><td>${yes(w.records.separate)}</td><td>${yes(w.records.agents)}</td><td>${w.lineRulers.join() === w.rulers.join() ? 'The same' : escapeHtml(w.lineRulers.join(', ') || 'Nobody')}</td></tr>`,
   );
   return `<div class="gov-scroll"><table class="gov-table"><thead><tr><th>Workspace</th><th>Rules its records now</th><th>Needs</th><th>Writer kept out</th><th>Agents rule</th><th>A record that sets a line</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
 }
@@ -65,7 +66,7 @@ function tree(g: Governance): string {
 }
 
 function deputies(list: readonly DeputyRow[]): string {
-  if (!list.length) return '<p class="none-line">No deputies in force. A person names theirs on their Account page, or at policies.</p>';
+  if (!list.length) return '<p class="none-line">No deputies in force. A person names theirs in their Preferences, or at policies.</p>';
   return `<div class="gov-scroll"><table class="gov-table"><thead><tr><th>Rules for</th><th>Deputy</th><th>Until</th></tr></thead><tbody>${list.map((d) => `<tr><td>${who(d.ruler)}</td><td>${who(d.deputy)}</td><td>${escapeHtml(d.until)}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
@@ -93,7 +94,7 @@ function standard(g: Governance): string {
 export function adminGovernanceHtml(m: GovernanceModel, script = ''): string {
   const g = m.g;
   const high = g.findings.filter((f) => f.severity === 'high').length;
-  const head = `<header class="adm-head"><div><h1>Governance</h1><p class="adm-sum">${plural(g.findings.length, 'finding')}${high ? `, <b>${high} high</b>` : ''}. ${plural(g.workspaces.length, 'workspace')} keep records, and ${plural(g.waiting.length, 'proposal')} ${g.waiting.length === 1 ? 'waits' : 'wait'}.</p></div><div class="adm-tools"><a class="btn sm" href="/admin/access">Access</a></div></header>`;
+  const head = `${pageHeader({ tile: { form: 'icon', icon: 'org' }, title: 'Governance', sub: ['Findings, who rules each workspace, and records waiting on a ruling.'] })}<p class="adm-sum">${plural(g.findings.length, 'finding')}${high ? `, <b>${high} high</b>` : ''}. ${plural(g.workspaces.length, 'workspace')} keep records, and ${plural(g.waiting.length, 'proposal')} ${g.waiting.length === 1 ? 'waits' : 'wait'}.</p>`;
   const body = `${head}
 <section class="adm-sec" aria-labelledby="s-find"><h2 class="sec" id="s-find">Findings <span class="tally">${g.findings.length}</span></h2>${findings(g.findings)}</section>
 <section class="adm-sec" aria-labelledby="s-ws"><h2 class="sec" id="s-ws">Who rules each workspace's records <span class="tally">${g.workspaces.length}</span></h2><p class="sec-note">Worked out by the same gate that refuses a ruling: a new record's rulers, with each workspace's policy.</p>${workspaces(g)}</section>
@@ -102,5 +103,5 @@ export function adminGovernanceHtml(m: GovernanceModel, script = ''): string {
 <section class="adm-sec" aria-labelledby="waiting"><h2 class="sec" id="waiting">Proposals waiting <span class="tally">${g.waiting.length}</span></h2><p class="sec-note">Oldest first.</p>${waiting(g)}</section>
 <section class="adm-sec" aria-labelledby="s-changes"><h2 class="sec" id="s-changes">Policy changes</h2>${changes(g)}</section>
 <section class="adm-sec" aria-labelledby="s-std"><h2 class="sec" id="s-std">The standard's settings</h2>${standard(g)}</section>`;
-  return adminPage(m, 'Governance · Admin', [['Governance', '']], body, script);
+  return adminPage(m, 'governance', 'Governance', [], body, script);
 }

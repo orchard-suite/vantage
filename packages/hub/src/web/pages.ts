@@ -13,19 +13,21 @@ import { mayCreateTeamWorkspace, memberWorkspaces, requireWorkspace, workspaceBy
 import { mirrorView } from '../workspace-mirror.ts';
 import type { Principal } from '../auth/principal.ts';
 import { adminRoutes } from './admin-routes.ts';
+import { SETTINGS_TABS, settingsRoutes } from './settings-routes.ts';
+import { readPrefs } from '../prefs/repo.ts';
+import { emptySpaceHtml, firstRun, spaceEmpty, welcomeHtml } from './first-run.ts';
 import { headVersion } from '../documents/repo.ts';
 import { embedHtml, messageHtml, passcodeHtml, viewerHtml } from './html.ts';
 import { homeHtml } from './home.ts';
 import { readerIdentity, homeDocuments, thumbnailArtifacts } from './home-data.ts';
 import type { FramePlace } from './frame.ts';
 import type { HomeUser } from './home.ts';
-import { present, recordUrl, requireDecision } from '../decisions/read.ts';
+import { listRegistries, present, recordUrl, requireDecision } from '../decisions/read.ts';
 import { refOf, revisionsOf } from '../decisions/repo.ts';
 import { itemsOfRecord } from '../decisions/items.ts';
 import { listComments, mentionTokens, onRecord } from '../comments.ts';
 import { COMMENT_SCRIPT } from './record-page.ts';
 import { mayRule, waits } from '../decisions/rule.ts';
-import { workspaceAuthority } from '../governance/workspace-authority.ts';
 import { isAgent } from '../auth/principal.ts';
 import { RULE_SCRIPT, keysOf, recordMarkdown } from './decisions-page.ts';
 import { decisionBody } from './record-view.ts';
@@ -41,13 +43,13 @@ import { importHtml } from './import-page.ts';
 import { newDiagramHtml } from './new-page.ts';
 import { allowance } from '../revise/limits.ts';
 import { starter, starterPicture } from './starters.ts';
-import { workspaceActivity, workspaceInvites, workspaceMembers, workspacePublications, workspaceSources } from './workspace-data.ts';
+import { workspaceMembers } from './workspace-data.ts';
 import { kitHtml } from './kit.ts';
 import { libraryRoutes } from './library-routes.ts';
 import { docRoutes } from './doc-page.ts';
 import { kindsIn } from '../tracking/kinds.ts';
 import { find as findItems } from '../tracking/read.ts';
-import { kindSetup, workRoutes } from './work-routes.ts';
+import { workRoutes } from './work-routes.ts';
 import { workTabModel } from './work-model.ts';
 import { floorRoutes } from './floor-routes.ts';
 import { flowRoutes } from './flow-routes.ts';
@@ -72,12 +74,6 @@ import { readerTheme } from '../theme.ts';
 import { favoriteState } from '../favorites/repo.ts';
 import { keepsFavorites } from '../favorites/write.ts';
 import { agentSetup } from '../agents.ts';
-import { accountHtml } from './account.ts';
-import { delegationRows } from './account-delegations.ts';
-import { channels } from '../notify/notify.ts';
-import { listTokens } from '../auth/tokens.ts';
-import { listGrants } from '../auth/oauth.ts';
-import { listAgents } from '../auth/agents.ts';
 import { cardPicture } from './card-picture.ts';
 import { journalView } from './journal-page.ts';
 import { shellNav } from './shell-data.ts';
@@ -119,10 +115,19 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     // Older links narrowed the home page to one workspace; that is the workspace page now.
     const ws = c.req.query('ws');
     if (ws && workspaces.some((w) => w.slug === ws)) return c.redirect(`/w/${encodeURIComponent(ws)}`);
-    const place: FramePlace = c.req.query('show') === 'mentions' ? { kind: 'mentions' } : { kind: 'home' };
+    const show = c.req.query('show');
+    // Opening the hub from outside it (a bookmark, a typed address) lands on the start page the reader picked; a link inside the hub reaches the Desk.
+    const prefs = await readPrefs(ctx.dbRead, p.userId);
+    if (!show) {
+      const slug = prefs['start.page'].startsWith('space:') ? prefs['start.page'].slice(6) : undefined;
+      if (slug && c.req.header('sec-fetch-site') === 'none' && workspaces.some((w) => w.slug === slug)) return c.redirect(`/w/${encodeURIComponent(slug)}`);
+    }
+    const place: FramePlace = show === 'mentions' ? { kind: 'mentions' } : { kind: 'home' };
     const mentions = await listMentions(ctx, p);
     const inbox = place.kind === 'home' ? { mine: await mine(ctx, p), told: await personNotifications(ctx, p.userId, 20), mentions } : undefined;
     const csrf = c.get('csrf');
+    // A first run, with nothing on the Desk and nowhere to work yet, meets the Welcome instead (first-run.ts).
+    if (inbox && firstRun(workspaces, documents, inbox, prefs['welcome.seen'])) return c.html(welcomeHtml({ nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces, documents, agents }));
     ctx.log.debug('shell.render', { userId: p.userId, workspaces: workspaces.length, documents: documents.length, place: place.kind });
     return c.html(homeHtml({
       nonce: c.get('nonce'),
@@ -141,6 +146,9 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const p = c.get('principal');
     if (!p) throw unauthorized();
     const workspace = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'viewer');
+    // Members, connectors, publications, settings, and activity are the space's settings now (VAN-5017).
+    const moved = SETTINGS_TABS[c.req.query('tab') ?? ''];
+    if (moved) return c.redirect(`/settings/spaces/${encodeURIComponent(workspace.slug)}#${moved}`, 301);
     const workspaces = await memberWorkspaces(ctx.db, p);
     // An admin may open a workspace nobody shared with them; it stays out of their sidebar.
     const visiting = !workspaces.some((w) => w.id === workspace.id);
@@ -148,22 +156,25 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const asked = c.req.query('tab');
     // The Runs tab became the Floor, narrowed to this space (VAN-5017).
     if (asked === 'runs') return c.redirect(`/floor?space=${encodeURIComponent(workspace.slug)}`, 301);
-    const tab: WorkspaceTab | undefined = asked === 'journal' && keepsJournal(workspace) ? 'journal' : asked === 'work' || asked === 'analytics' || asked === 'connectors' || asked === 'publications' || asked === 'activity' || asked === 'settings' || (asked === 'members' && workspace.granted === 'author') ? asked : undefined;
+    const tab: WorkspaceTab | undefined = asked === 'journal' && keepsJournal(workspace) ? 'journal' : asked === 'work' || asked === 'analytics' ? asked : undefined;
     // The records moved to a page of their own; an old link keeps its filters.
     if (asked === 'decisions') return c.redirect(recordsHref(workspace.slug, { registry: c.req.query('registry'), category: c.req.query('category'), status: c.req.query('status'), q: c.req.query('q') }));
     // A space opens on its Room (VAN-5017); an unknown part does too.
-    if (!tab) return asked ? c.redirect(`/w/${encodeURIComponent(workspace.slug)}`) : space.room(c);
-    const [sources, publications, members] = await Promise.all([workspaceSources(ctx, workspace), workspacePublications(ctx.db, workspace), workspace.granted === 'author' ? workspaceMembers(ctx.db, workspace) : Promise.resolve(undefined)]);
-    const activity = tab === 'activity' ? await workspaceActivity(ctx.db, workspace) : undefined;
-    const invites = tab === 'members' && workspace.granted === 'author' ? await workspaceInvites(ctx.db, workspace) : undefined;
+    if (!tab && asked) return c.redirect(`/w/${encodeURIComponent(workspace.slug)}`);
     const kinds = await kindsIn(ctx.db, p.orgId, [workspace.id]);
+    if (!tab) {
+      // A space that holds nothing yet, and mirrors no tracker, opens on what it can hold (first-run.ts).
+      const source = await mirrorView(ctx, workspace);
+      const registries = await listRegistries(ctx, p, workspace.slug);
+      if (source.mirror || source.sister || source.mirrors.length || !spaceEmpty(documents.filter((d) => d.workspaceId === workspace.id).length, kinds.length, registries.length)) return space.room(c);
+      const [scope, program, members] = await Promise.all([workspaceScope(ctx, p.orgId, workspace.scope), workspaceScope(ctx, p.orgId, workspace.program), workspace.granted === 'author' ? workspaceMembers(ctx.db, workspace) : Promise.resolve(undefined)]);
+      const csrf = c.get('csrf');
+      return c.html(emptySpaceHtml({ nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces, documents, agents, workspace, ...(members ? { members } : {}), ...(scope ? { scope } : {}), ...(program ? { program } : {}) }));
+    }
     const work = tab === 'work' ? await workTabModel(ctx, p, kinds, c.req.query(), workspace) : undefined;
     const analytics = tab === 'analytics' && kinds.length ? await analyticsView(ctx, p, workspace.slug, c.req.query('p')) : undefined;
     const analyticsKind = analytics ? kinds.find((k) => k.prefix === c.req.query('kind')) : undefined;
     const workCount = kinds.length ? (await findItems(ctx, p, { kinds: kinds.map((k) => k.prefix), limit: 1 })).total : undefined;
-    // A kind's definition is setup, listed under Settings, never as a roadmap among the documents (VAN-3068).
-    const setup = kinds.length ? await kindSetup(ctx, p, workspace.slug, kinds) : undefined;
-    const authority = tab === 'settings' && workspace.kind === 'team' ? await workspaceAuthority(ctx.dbRead, p, workspace) : undefined;
     const journal = tab === 'journal' ? await journalView(ctx, workspace, c.req.query()) : undefined;
     const [scope, program] = await Promise.all([workspaceScope(ctx, p.orgId, workspace.scope), workspaceScope(ctx, p.orgId, workspace.program)]);
     const source = await mirrorView(ctx, workspace);
@@ -179,17 +190,8 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
       visiting,
       tab,
       agents,
-      sources,
-      publications,
-      approvalRequired: ctx.config.PUBLICATION_APPROVAL,
-      connectorApproval: ctx.config.CONNECTOR_APPROVAL,
-      ...(members ? { members } : {}),
-      ...(activity ? { activity } : {}),
-      ...(invites ? { invites } : {}),
       ...(journal ? { journal } : {}),
       ...(workCount !== undefined ? { workCount } : {}),
-      ...(setup ? { setup } : {}),
-      ...(authority ? { authority } : {}),
       ...(work ? { work } : {}),
       ...(analytics ? { analytics } : {}),
       ...(analyticsKind ? { analyticsKind: { prefix: analyticsKind.prefix, name: analyticsKind.name } } : {}),
@@ -236,6 +238,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
 
   app.route('/admin', adminRoutes(ctx, frameUser, agents));
   app.route('/', space.routes);
+  app.route('/', settingsRoutes(ctx, frameUser, agents));
   app.route('/', workRoutes(ctx, frameUser, agents));
   app.route('/', floorRoutes(ctx, frameUser, agents));
   app.route('/', flowRoutes(ctx, frameUser, agents));
@@ -328,31 +331,6 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
       publicUrl: ctx.config.PUBLIC_URL,
       version: API_VERSION,
       routes: apiReference,
-    }));
-  });
-
-  app.get('/account', async (c) => {
-    const p = c.get('principal');
-    if (!p) throw unauthorized();
-    const workspaces = await memberWorkspaces(ctx.db, p);
-    const csrf = c.get('csrf');
-    return c.html(accountHtml({
-      nonce: c.get('nonce'),
-      ...(csrf ? { csrf } : {}),
-      user: await frameUser(p),
-      subject: p.subject,
-      workspaces,
-      documents: await homeDocuments(ctx.dbRead, workspaces, p.userId),
-      agents,
-      tokens: await listTokens(ctx.db, p.orgId, p.userId),
-      connections: await listGrants(ctx.db, p.userId),
-      actors: await listAgents(ctx.db, p.userId),
-      delegations: await delegationRows(ctx.db, p.orgId, p.userId),
-      deputies: await ctx.dbRead.query<{ deputy: string; until: string }>(
-        "select coalesce(lower(u.email), u.subject) as deputy, to_char(d.until, 'YYYY-MM-DD') as until from deputies d join users u on u.id = d.deputy_id where d.user_id = $1 and d.until >= current_date order by 1",
-        [p.userId],
-      ),
-      channels: await channels(ctx, p.userId),
     }));
   });
 

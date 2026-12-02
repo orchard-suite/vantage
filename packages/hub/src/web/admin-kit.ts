@@ -9,9 +9,9 @@ import type { AgentSetup } from '../agents.ts';
 import type { HomeDocument } from './home-data.ts';
 import { DISK_PARTS, type Disk, type DiskPart } from './admin-data.ts';
 import { escapeHtml } from './html.ts';
-import { ico } from './icons.ts';
-import { appPage } from './frame.ts';
-import { frameWorkspaces, type HomeUser } from './home.ts';
+import type { Crumb } from './frame.ts';
+import type { HomeUser } from './home.ts';
+import { ADMIN_LINKS, settingsPage, type AdminPage } from './settings-nav.ts';
 import { squarify } from './treemap.ts';
 
 /** What every admin page needs to draw its frame. */
@@ -103,14 +103,14 @@ document.addEventListener('submit',function(e){var f=e.target.closest('form[data
 function fit(){document.querySelectorAll('.a-tile').forEach(function(t){if(!t.offsetParent)return;var kids=Array.prototype.slice.call(t.children);kids.forEach(function(k){k.hidden=false});var over=function(){return t.scrollHeight>t.clientHeight+1||t.scrollWidth>t.clientWidth+1};for(var i=kids.length-1;i>=0&&over();i--)kids[i].hidden=true;t.classList.toggle('a-bare',kids.every(function(k){return k.hidden}))})}
 fit();var ft;addEventListener('resize',function(){clearTimeout(ft);ft=setTimeout(fit,80)});if(document.fonts)document.fonts.ready.then(fit);`;
 
-/** The page frame: breadcrumb from Admin down, then the body, then the toast the script fills. */
-export function adminPage(f: AdminFrame, title: string, crumbs: readonly (readonly [string, string])[], body: string, script = ''): string {
-  const trail = [['Admin', '/admin'] as const, ...crumbs];
-  const nav = `<nav class="crumbs" aria-label="Breadcrumb">${trail.map(([label, href], i) => (i === trail.length - 1 ? `<span aria-current="page">${escapeHtml(label)}</span>` : `<a href="${escapeHtml(href)}">${escapeHtml(label)}</a>${ico('right', 12)}`)).join('')}</nav>`;
-  const toast = '<div class="toast toast-float" id="toast" role="status" hidden><span></span></div>';
-  const { spaces, shared, starred } = frameWorkspaces(f.workspaces, f.documents, f.user.id);
-  return appPage(
-    { title, nonce: f.nonce, ...(f.csrf ? { csrf: f.csrf } : {}), user: { ...f.user, admin: true }, workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'admin' }, agents: f.agents, body: `<div class="adm">${nav}${body}</div>${toast}` },
-    ADMIN_SCRIPT + script,
-  );
+/**
+ * An admin page: under the one Settings nav (settings-nav.ts), with Admin
+ * and its section in the breadcrumb, then the body, then the toast the
+ * script fills. `crumbs` are the steps past the section, such as a person.
+ */
+export function adminPage(f: AdminFrame, on: AdminPage, title: string, crumbs: readonly (readonly [string, string])[], body: string, script = '', wide = true): string {
+  const section = ADMIN_LINKS.find(([page]) => page === on)!;
+  const trail: Crumb[] = [{ label: 'Admin', href: '/admin' }, ...(on === 'overview' && !crumbs.length ? [] : [{ label: section[1], href: section[3] }]), ...crumbs.map(([label, href]) => ({ label, ...(href ? { href } : {}) }))];
+  if (on === 'overview' && !crumbs.length) trail.push({ label: 'Overview' });
+  return settingsPage({ ...f, user: { ...f.user, admin: true } }, { title, on: { admin: on }, crumbs: trail, body: `<div class="adm">${body}</div>`, wide, script: ADMIN_SCRIPT + script });
 }

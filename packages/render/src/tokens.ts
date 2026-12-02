@@ -235,3 +235,8 @@ export function tokenCss(dark: 'attribute' | 'system'): string {
 export function systemDark(decl: string): string {
   return `@media (prefers-color-scheme:dark){:root:not([data-theme=light]){${decl}}}:root[data-theme=dark]{${decl}}`;
 }
+
+/** Both looks' surfaces scoped to a selector each, so a preview of a look (a theme pick) draws in that look on any page. */
+export function themeSkins(light: string, dark: string): string {
+  return `${light}{color-scheme:light;${declarations(LIGHT, PATH_COLORS.light, 'light')}}${dark}{color-scheme:dark;${declarations(DARK, PATH_COLORS.dark, 'dark')}}`;
+}

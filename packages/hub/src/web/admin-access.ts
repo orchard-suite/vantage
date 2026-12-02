@@ -4,10 +4,11 @@
  * people and their rights, teams with their members and where they came
  * from, every workspace's grants, tokens and their reach, standing
  * delegations in force, and deputies. Rights are changed where they always
- * were: a person's page, a workspace's Members tab, the Account page.
+ * were: a person's page, a space's Members settings, a person's Preferences.
  */
 import type { Access, Reach } from '../governance/access.ts';
 import { escapeHtml } from './html.ts';
+import { pageHeader } from './grammar.ts';
 import { plural } from './library.ts';
 import { adminPage, type AdminFrame } from './admin-kit.ts';
 import { personHref } from './admin.ts';
@@ -34,7 +35,7 @@ function reach(r: Reach, me: string): string {
   const ws = table(['Workspace', 'Role', 'Through'], r.workspaces.map((w) => `<tr><td><a class="link" href="/w/${encodeURIComponent(w.slug)}">${escapeHtml(w.name)}</a></td><td>${escapeHtml(w.role)}</td><td>${escapeHtml(w.via)}</td></tr>`), 'No workspace.');
   const rules = table(
     ['Workspace', 'Rules'],
-    r.rules.map((x) => `<tr><td><a class="link" href="/w/${encodeURIComponent(x.workspace.slug)}?tab=settings#authority">${escapeHtml(x.workspace.name)}</a></td><td>${x.plain && x.lines ? 'Every record' : x.plain ? 'Records that set no line' : 'Records that set a line'}</td></tr>`),
+    r.rules.map((x) => `<tr><td><a class="link" href="/settings/spaces/${encodeURIComponent(x.workspace.slug)}#sp-authority">${escapeHtml(x.workspace.name)}</a></td><td>${x.plain && x.lines ? 'Every record' : x.plain ? 'Records that set no line' : 'Records that set a line'}</td></tr>`),
     'They rule no workspace’s records.',
   );
   const held = [
@@ -50,7 +51,7 @@ function reach(r: Reach, me: string): string {
 
 export function adminAccessHtml(m: AccessModel): string {
   const a = m.a;
-  const head = `<header class="adm-head"><div><h1>Access</h1><p class="adm-sum">${plural(a.people.filter((p) => !p.disabled).length, 'person', 'people')}, ${plural(a.teams.length, 'team')}, ${plural(a.grants.length, 'grant')}, ${plural(a.tokens.length, 'live token')}, and ${plural(a.delegations.length, 'delegation')} in force.</p></div><div class="adm-tools">${lookup(m)}<a class="btn sm" href="/admin/governance">Governance</a></div></header>`;
+  const head = `${pageHeader({ tile: { form: 'icon', icon: 'shield' }, title: 'Access', actions: lookup(m) })}<p class="adm-sum">${plural(a.people.filter((p) => !p.disabled).length, 'person', 'people')}, ${plural(a.teams.length, 'team')}, ${plural(a.grants.length, 'grant')}, ${plural(a.tokens.length, 'live token')}, and ${plural(a.delegations.length, 'delegation')} in force.</p>`;
   const people = table(
     ['Person', 'Rights', 'Teams', '<span class="sr-only">Look through their eyes</span>'],
     a.people.map((p) => `<tr><td><a class="link" href="${personHref(p.id)}"><b>${escapeHtml(p.name)}</b></a><br><span class="pol-from">${escapeHtml(p.label)}</span></td><td>${[p.admin ? '<span class="pill info">Org admin</span>' : '', p.reader && !p.admin ? '<span class="pill info">Org reader</span>' : '', p.makesWorkspaces ? '<span class="pill">Makes team workspaces</span>' : '', p.disabled ? '<span class="pill bad">Disabled</span>' : '', p.pending ? '<span class="pill">Not signed in yet</span>' : ''].join(' ')}</td><td>${escapeHtml(p.teams.join(', '))}</td><td class="va-cell">${!p.disabled && p.id !== m.user.id ? viewAsButton(p.id, p.name) : ''}</td></tr>`),
@@ -63,7 +64,7 @@ export function adminAccessHtml(m: AccessModel): string {
   );
   const grants = table(
     ['Workspace', 'Role', 'To'],
-    a.grants.map((g) => `<tr><td><a class="link" href="/w/${encodeURIComponent(g.workspace)}?tab=members">${escapeHtml(g.workspaceName)}</a></td><td>${g.role === 'author' ? '<span class="pill info">Author</span>' : '<span class="pill">Viewer</span>'}</td><td>${who(g.who)}</td></tr>`),
+    a.grants.map((g) => `<tr><td><a class="link" href="/settings/spaces/${encodeURIComponent(g.workspace)}#sp-members">${escapeHtml(g.workspaceName)}</a></td><td>${g.role === 'author' ? '<span class="pill info">Author</span>' : '<span class="pill">Viewer</span>'}</td><td>${who(g.who)}</td></tr>`),
     'No grant: every workspace is open to its owner alone.',
   );
   const tokens = table(
@@ -84,5 +85,5 @@ export function adminAccessHtml(m: AccessModel): string {
 <section class="adm-sec" aria-labelledby="s-tokens"><h2 class="sec" id="s-tokens">Tokens <span class="tally">${a.tokens.length}</span></h2>${tokens}</section>
 <section class="adm-sec" aria-labelledby="s-del"><h2 class="sec" id="s-del">Standing delegations <span class="tally">${a.delegations.length}</span></h2><p class="sec-note">What an agent may do alone. Ruling on a decision record needs rule in the delegation and agents: true in the record's ruling policy.</p>${delegations}</section>
 <section class="adm-sec" aria-labelledby="s-dep"><h2 class="sec" id="s-dep">Deputies <span class="tally">${a.deputies.length}</span></h2>${deputies}</section>`;
-  return adminPage(m, 'Access · Admin', [['Access', '']], body);
+  return adminPage(m, 'access', 'Access', [], body);
 }

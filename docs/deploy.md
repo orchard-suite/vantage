@@ -63,7 +63,7 @@ malformed value stops the process with the variable named.
 | `AI_BASE_URL` | The model API the organization pays for, ending in its version (`https://gateway.example/v1`). Set, authors may revise a document from its open comments and draw a new diagram from a description on the New page; unset, both are off. Claude models are called on `/messages`, the rest on `/responses`, and `/models` lists the models offered |
 | `AI_API_KEY`, `AI_MODEL` | Required with `AI_BASE_URL`: the organization's one key, and the model a revision or a generation uses unless the author picks another |
 | `AI_KEY_HEADER` | Default `x-api-key`; the header the key goes in. `Authorization` sends it as a bearer token |
-| `AI_DAILY_TOKENS` | Default 1000000; each person's daily token limit for revisions and generations until an admin sets the limits on the admin console's AI spend page, which then replace them. The page also shows each person's use by month, model, and kind |
+| `AI_DAILY_TOKENS` | Default 1000000; each person's daily token limit for revisions and generations until an admin sets the limits on the admin console's Model use page, which then replace them. The page also shows each person's use by month, model, and kind |
 | `RECORDING_MAX_SECONDS` | Default 900 (15 minutes); the longest voice walkthrough an author may save |
 | `RECORDING_MAX_MB` | Default 50; the largest voice walkthrough an author may save. The front door must let a request body this size through (for ingress-nginx, `nginx.ingress.kubernetes.io/proxy-body-size`); a take is about 4 MB per 15 minutes. Saved, refused, and deleted recordings are counted in `vantage.recordings` by outcome, and their bytes in `vantage.recording.bytes` |
 | `AGENT_SETUP` | Optional; how readers connect an agent, as a JSON array of ways the sidebar's "Connect an agent" fold shows. Each way names a `client` (`claude-code`, `claude-desktop`, `copilot`, `other`) and one of `run` (a command to copy, such as a plugin install) or `open` (an https link, such as the Copilot agent's chat in Teams), with an optional `name`, `hint`, and `label`. A `claude-desktop` way with neither shows the hub's address to paste as a custom connector, which signs in through the hub. Unset, the box shows the MCP address. The chart sets it from `agents` |
@@ -370,7 +370,7 @@ own `/mcp`. The client finds the hub from `/mcp`'s 401 and
 sign in there the way they sign in to every page), and trades the code at
 `/oauth/token`. It gets an hour-long personal token and a refresh token that
 rotates on every use and lapses after 30 days unused. Each person sees the
-apps they connected on their Account page and can disconnect any of them.
+apps they connected under Settings, Tokens and connections, and can disconnect any of them.
 To offer it in the sidebar, add `{ client: claude-desktop }` to `agents`: it
 shows the hub's address to paste, with the steps.
 
@@ -536,7 +536,7 @@ A workspace stores every notification either way; `kinds` only decides
 what it sends to Dispatch.
 
 Each person picks a channel per kind under "What you hear" on the
-Account page (`PUT /me/notifications`): email, the inbox alone, or off
+Notifications settings (`PUT /me/notifications`): email, the inbox alone, or off
 (VAN-6003). Email starts only for what waits on them to act: a move they
 must make, a question, a mention, and overdue work. The rest starts in
 the inbox, a refused act under a standing delegation among it: the agent

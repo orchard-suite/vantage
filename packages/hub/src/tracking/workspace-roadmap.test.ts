@@ -59,9 +59,9 @@ describe("a workspace's roadmap", () => {
 
   test("lists a kind's definition under Settings, with its flow, never among the documents", async () => {
     const { page } = await seeded();
-    const settings = await page('/w/author?tab=settings');
+    const settings = await page('/settings/spaces/author');
     expect(settings).toContain('Kinds of work');
-    expect(settings).toContain('Edit its flow');
+    expect(settings).toContain('Open the flow editor');
     expect(settings).toContain('/w/author/flow/SW');
     const docs = await page('/w/author');
     expect(docs).not.toContain('Roadmaps and work');
