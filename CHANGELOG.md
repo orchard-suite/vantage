@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.94.0](https://github.com/orchard-suite/vantage/compare/v4.93.1...v4.94.0) (2026-12-02)
+
+### Features
+
+* **vantage:** find goals by base and workspace year ([54e673d](https://github.com/orchard-suite/vantage/commit/54e673d811c77bf6655560b358cccaf9713496f5))
+
 ## [4.93.1](https://github.com/orchard-suite/vantage/compare/v4.93.0...v4.93.1) (2026-12-02)
 
 ### Bug Fixes
