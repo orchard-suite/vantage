@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.100.0](https://github.com/orchard-suite/vantage/compare/v4.99.0...v4.100.0) (2026-12-02)
+
+### Features
+
+* **vantage:** routines, budgets, and undo a run ([e7ef2fa](https://github.com/orchard-suite/vantage/commit/e7ef2faa62035f2bb42076bd739944d5d77db69e))
+
 ## [4.99.0](https://github.com/orchard-suite/vantage/compare/v4.98.0...v4.99.0) (2026-12-02)
 
 ### Features
