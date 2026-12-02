@@ -8,14 +8,15 @@
  * collaboration dock stays a column. On a phone the compact layout holds,
  * inside the viewer's own box. The viewer's box contains its layout, so
  * whatever the viewer fixes in place (a drawer, a dialog, the scrim) stays
- * inside the box, under the frame's bars.
+ * inside the box, under the frame's bars, and a drawer tucked away below
+ * the box is clipped there.
  */
 import { WIDE } from './compact.ts';
 
 export const FRAME_STYLES = `
 .v-switch{display:contents}
-.v-tabs{display:none}
-.v-app.v-framed{height:100%;contain:layout;container:vdoc/inline-size;position:relative}
+.v-viewtabs{display:none}
+.v-app.v-framed{height:100%;contain:layout paint;container:vdoc/inline-size;position:relative}
 .v-framed .v-brand,.v-framed .v-doc-path,.v-framed .v-doc-meta,.v-framed .v-up{display:none}
 @media ${WIDE}{
 .v-framed,.v-framed.v-side-hidden{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
@@ -36,22 +37,22 @@ export const FRAME_STYLES = `
 .v-framed .v-switch .v-icon-btn,.v-framed .v-tools .v-icon-btn{width:30px}
 .v-framed .v-tools .v-btn:not(.v-present-btn):not([aria-pressed=true]){border-color:transparent;background:transparent}
 .v-framed .v-tools .v-btn:not(.v-present-btn):hover{background:var(--hover)}
-.v-framed .v-tabs{display:flex;align-items:center;gap:2px;min-width:0;overflow:hidden}
-.v-framed .v-tabs[hidden]{display:none}
+.v-framed .v-viewtabs{display:flex;align-items:center;gap:2px;min-width:0;overflow:hidden}
+.v-framed .v-viewtabs[hidden]{display:none}
 .v-tab{flex:0 1 auto;min-width:0;max-width:200px;height:30px;padding:0 10px;border:none;border-radius:var(--r-m);background:none;color:var(--muted);font-weight:510;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:background-color var(--d-1) var(--ease),color var(--d-1) var(--ease)}
 .v-tab:hover{background:var(--hover);color:var(--ink)}
 .v-tab[aria-current=page]{background:var(--sunken);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
 .v-tab-more{flex:none;color:var(--faint);font-weight:400}
 .v-framed .v-viewcard{top:60px}
-.v-framed:has(.v-tabs[hidden]) .v-viewcard{top:12px;left:62px;max-width:max(240px,calc(100% - 640px))}
+.v-framed:has(.v-viewtabs[hidden]) .v-viewcard{top:12px;left:62px;max-width:max(240px,calc(100% - 640px))}
 .v-framed .v-menu{z-index:8}
-.v-framed .v-read,.v-framed .v-ov{top:56px}
+.v-framed .v-read,.v-framed .v-ov,.v-framed .v-diffview{top:56px}
 }
 @container vdoc (max-width:1100px){
 .v-framed .v-tools .v-btn-label{display:none}
 .v-framed .v-tools .v-btn:not(.v-icon-btn){width:30px;padding:0}
 }
 @container vdoc (max-width:720px){
-.v-framed .v-tabs{display:none}
+.v-framed .v-viewtabs{display:none}
 }
 `;

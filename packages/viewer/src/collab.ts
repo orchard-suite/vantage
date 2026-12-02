@@ -10,6 +10,7 @@ import type { App } from './app.ts';
 import type { ViewerContext } from './bundle.ts';
 import type { Bundle, BundleHub } from './bundle.ts';
 import { button, h } from './dom.ts';
+import { COMPACT } from './compact.ts';
 import { HubClient, HubError, type HubPerson, type ReactionKind } from './hub.ts';
 import { Reactions } from './reactions.ts';
 import { Decisions } from './decisions.ts';
@@ -92,6 +93,10 @@ export class Collab {
       restore: (v) => this.restore(v),
       diffSvgUrl: (a, b, view, theme) => this.client.diffSvgUrl(a, b, view, theme),
       diffChanges: async (a, b, view) => (await this.client.diffChanges(a, b, view)).changes,
+      // On a phone the drawer would cover the diff it opened, so it steps aside.
+      compared: () => {
+        if (matchMedia(COMPACT).matches) app.dockClose.click();
+      },
     });
     const tabs = h('div', 'v-tabs');
     tabs.setAttribute('role', 'tablist');

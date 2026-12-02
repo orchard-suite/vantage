@@ -26,7 +26,7 @@ export class ViewTabs {
     /** Opens the full view list. */
     private readonly onMore: () => void,
   ) {
-    this.el = h('nav', 'v-tabs');
+    this.el = h('nav', 'v-viewtabs');
     this.el.setAttribute('aria-label', 'Views');
   }
 

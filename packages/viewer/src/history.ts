@@ -3,19 +3,23 @@
  * number, its author's face, message, time, and the layout score of the
  * current view. Picking a version compares it with
  * the head; picking another compares the two. The visual diff is drawn over
- * the stage with its narrative; an older version can be restored as a new one.
+ * the stage with its legend and its summary card (diff-card.ts); an older
+ * version can be restored as a new one, from its row or from the card.
  */
 import type { ViewerContext } from './bundle.ts';
 import { button, h } from './dom.ts';
 import { ago, type DiffChange, type HubVersion } from './hub.ts';
 import { initials } from './seat.ts';
 import { familyFor } from '../../render/src/kit.ts';
+import { diffCard, diffLegend, diffSpan } from './diff-card.ts';
 
 export interface HistoryHost {
   readonly canEdit: boolean;
   readonly restore: (version: string) => Promise<void>;
   readonly diffSvgUrl: (a: string, b: string, view: string, theme: 'light' | 'dark') => string;
   readonly diffChanges: (a: string, b: string, view: string) => Promise<readonly DiffChange[]>;
+  /** Two versions are now compared over the stage. */
+  readonly compared?: () => void;
 }
 
 export class HistoryPanel {
@@ -105,9 +109,11 @@ export class HistoryPanel {
     if (!a || !b) return;
     const theme = document.documentElement.dataset['theme'] === 'dark' ? 'dark' : 'light';
     this.overlay.replaceChildren();
+    const span = diffSpan(this.versions, a, b);
     const bar = h('div', 'bar');
-    const said = (v: HubVersion): string => v.message || `the version from ${ago(v.createdAt)}`;
-    bar.appendChild(h('span', undefined, `Comparing ${said(a)} with ${said(b)}`));
+    const when = (v: HubVersion, n: number): string => `v${n}, ${ago(v.createdAt)}`;
+    bar.appendChild(h('span', undefined, `${view.title}: ${when(a, span.from)} to ${when(b, span.to)}`));
+    bar.appendChild(diffLegend());
     bar.appendChild(button('Close', () => {
       this.picked = [];
       if (this.ctx) this.render(this.ctx);
@@ -116,16 +122,26 @@ export class HistoryPanel {
     const img = h('img');
     img.alt = `Visual diff of ${view.title}`;
     img.src = this.host.diffSvgUrl(a.id, b.id, view.id, theme);
-    this.overlay.append(bar, img);
+    const restore = this.host.canEdit && a.id !== this.head ? () => void this.host.restore(a.id) : undefined;
+    let card = diffCard(span, undefined, restore);
+    this.overlay.append(bar, img, card);
     this.overlay.classList.add('show');
+    this.host.compared?.();
     this.story.replaceChildren(h('li', 'v-muted', 'Reading the changes.'));
+    const settle = (changes: Parameters<typeof diffCard>[1]): void => {
+      const next = diffCard(span, changes, restore);
+      card.replaceWith(next);
+      card = next;
+    };
     try {
       const changes = await this.host.diffChanges(a.id, b.id, view.id);
       this.story.replaceChildren();
       if (!changes.length) this.story.appendChild(h('li', 'v-muted', 'No changes in this view.'));
       for (const c of changes) this.story.appendChild(h('li', c.kind, c.text));
+      settle(changes);
     } catch (err) {
       this.story.replaceChildren(h('li', 'v-muted', `The diff could not be read: ${(err as Error).message}`));
+      settle((err as Error).message);
     }
   }
 }
