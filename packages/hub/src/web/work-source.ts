@@ -153,11 +153,13 @@ export function itemOptions(k: KindRow | undefined, views: readonly ViewId[], pr
     groups: groupings.map((g) => ({ id: g.id, text: g.text })),
     orders: itemOrders(def),
     props: props.map((p) => ({ id: p.id, text: p.text })),
+    columns: def ? 'state' : 'class',
     fallback: {
       view: def ? 'board' : 'tree',
       base: { group: def ? 'state' : 'class', order: def ? 'rank' : 'updated', props: base(['l-size', 'l-priority', 'due', 'forecast', 'waits', 'holder']), density: 'comfortable' },
       views: {
-        board: { group: horizon ? 'l-horizon' : def ? 'state' : 'class' },
+        // A roadmap's horizons ride across its lifecycle as swimlanes (VAN-3101).
+        board: { group: def ? 'state' : 'class', ...(horizon ? { lanes: 'l-horizon' } : {}) },
         backlog: { group: horizon ? 'l-horizon' : 'none', order: 'rank', props: base(['l-size', 'l-priority', 'waits']) },
         table: { order: def ? 'rank' : 'updated', props: base(['state', 'owner', 'holder', 'l-size', 'l-priority', 'l-horizon', 'kind', 'due', 'forecast', 'waits', 'updated']) },
         tree: { props: base(['kind', 'state', 'parts', 'holder', 'forecast']) },

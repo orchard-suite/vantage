@@ -2225,12 +2225,18 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
 - **One list engine** (VAN-5017). Every view of the Work tab is one
   engine drawing the same rows: List, Board, Backlog, Table, and Tree on
   the server, Timeline and Path from the roadmap surface. A kind opens on
-  its board, by horizon when it has one, else by state, its done columns
-  only this week's (VAN-3060); all of a space's work opens on its tree.
+  its board, whose columns are its lifecycle for everyone (VAN-3101), with
+  horizons as swimlanes when it has them, its done columns only this
+  week's (VAN-3060); all of a space's work opens on its tree. A board
+  carries shared named views that everyone picks from: each sets a query,
+  swimlanes, card fields, order, and density, and may fold states into
+  named columns that hold every state once; a person keeps only the view
+  they opened last (`board.view`) and their density, and Mine shows them
+  their own items.
   The head carries the view tabs (then Analytics and Lifecycle, which
   wear the same head), one filter bar, and the Display popover: view,
   grouping, swimlanes (a board's second grouping), ordering, properties,
-  and density. A row an agent works now shows its last step, how long it
+  and density; a board's columns are not a choice. A row an agent works now shows its last step, how long it
   has run, and its spend, as the Floor reads them. A person's display is
   theirs, kept per place and view in their preferences (`display.view`
   and one `display.<view>` per view, keyed `<space>/<prefix>`); an author

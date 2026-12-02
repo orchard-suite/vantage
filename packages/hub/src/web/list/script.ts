@@ -26,7 +26,15 @@ var all=[].slice.call(disp.querySelectorAll('[data-prop]')).map(function(x){retu
 if(e.target.closest('[data-display-reset]')){var place=disp.dataset.place,v=disp.dataset.view;prefs().then(function(p){var body={},name='display.'+v,rec=Object.assign({},p[name]||{}),vs=Object.assign({},p['display.view']||{});delete rec[place];delete vs[place];body[name]=rec;body['display.view']=vs;return vtSend('PUT','/api/v1/me/prefs',body)}).then(again).catch(function(err){say(err.message||'That was not reset.')});return}
 if(e.target.closest('[data-display-share]')){vtSend('PUT',disp.dataset.shared,{view:disp.dataset.view,display:JSON.parse(disp.dataset.now)}).then(function(){say('Set as everyone\\'s default. A reader\\'s own choice still wins.')}).catch(function(err){say(err.message||'That was not set.')})}});
 var rem=document.querySelector('[data-remember-view]');if(rem)keep(null,rem.dataset.rememberView).catch(function(){});
+/* A board's shared view the address opened is the one the reader opens next (VAN-3101). */
+var bvr=document.querySelector('[data-remember-board]');if(bvr)prefs().then(function(p){var rec=Object.assign({},p['board.view']||{});rec[disp.dataset.place]=bvr.dataset.rememberBoard;return vtSend('PUT','/api/v1/me/prefs',{'board.view':rec})}).catch(function(){});
 }
+/* An author saves the board as it stands as a shared view, or removes the one open. */
+function goView(id){var u=new URL(location.href);u.searchParams.set('bv',id);location.assign(u.toString())}
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-bv-save]');if(b){var name=(window.prompt('Name this view. Everyone who opens this board can pick it.')||'').trim();if(!name)return;
+var id=name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40)||'view',body=Object.assign({name:name},JSON.parse(b.dataset.bvNow));
+vtSend('PUT',b.dataset.bvSave+'/views/'+id,body).then(function(){goView(id)}).catch(function(err){sayList(err.message||'That view was not saved.')});return}
+var r=e.target.closest&&e.target.closest('[data-bv-remove]');if(r){if(!window.confirm('Remove the view '+r.dataset.bvName+' for everyone?'))return;vtSend('DELETE',r.dataset.bvRemove).then(function(){goView('all')}).catch(function(err){sayList(err.message||'That view was not removed.')})}});
 /* Filter opens the filter bar and puts the cursor in the query. */
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-filter-toggle]');if(!b)return;var bar=document.getElementById(b.getAttribute('aria-controls'));if(!bar)return;var open=bar.hidden;bar.hidden=!open;b.setAttribute('aria-expanded',String(open));if(open){var q=bar.querySelector('input[name=query]');if(q)q.focus()}});
 /* A row in focus opens in the peek on Enter, as a click does. */

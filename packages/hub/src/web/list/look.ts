@@ -17,6 +17,11 @@ export const LIST_CSS = `
 .work-bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;border-bottom:1px solid var(--line);padding-bottom:10px}
 .work-bar .sp{flex:1}
 .ls-say{margin:0;color:var(--bad-ink)}
+.bv-bar{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
+.bv-bar .sp{flex:1}
+.bv-bar .chip{height:26px;padding:0 10px;text-decoration:none}
+.bv-said{color:var(--muted);font-size:var(--fs-s)}
+.pr-fixed{color:var(--muted)}
 .ls{min-width:0}
 .ls-group{border:1px solid var(--line);border-radius:var(--r-l);background:var(--panel);margin:0 0 12px;overflow:hidden}
 .ls-gh{display:flex;align-items:center;gap:8px;padding:9px 14px;border-bottom:1px solid var(--line);background:var(--sunken);font-size:var(--fs-s)}

@@ -25,6 +25,7 @@ import type { ListSource } from './list/model.ts';
 import { LIST_CSS } from './list/look.ts';
 import { viewHref, workHead, workTabs } from './work-head.ts';
 import { whoMenus, type Who } from './work-who.ts';
+import { boardViewsBar, type BoardViews } from './work-board-views.ts';
 
 export { itemUrl };
 
@@ -42,6 +43,8 @@ export interface WorkTabModel {
   /** What the engine draws, and how. */
   readonly source?: ListSource;
   readonly display?: Display & { readonly source: Source };
+  /** A board's shared views, and which is open (VAN-3101). */
+  readonly boardViews?: BoardViews;
   /** Where the display is kept, `<space>/<prefix>`. */
   readonly place: string;
   /** Everyone's default, in words, for the Display popover. */
@@ -124,7 +127,9 @@ export function workTab(ws: AccessibleWorkspace, m: WorkTabModel): string {
   const view = d?.view;
   const kind = cur ? { prefix: cur.prefix, name: cur.name } : undefined;
   const narrowed = Boolean(m.filters.query || m.state || m.due || m.fact);
-  const count = narrowed ? `${m.matched} of ${m.all_items} match the filter` : `${m.all_items} item${m.all_items === 1 ? '' : 's'}`;
+  // A shared view and Mine narrow the board too, and the count says which (VAN-3101).
+  const sliced = m.boardViews && d?.view === 'board' ? [m.boardViews.active ? `in ${m.boardViews.active.name}` : '', m.boardViews.mine ? 'yours' : ''].filter(Boolean).join(', ') : '';
+  const count = narrowed ? `${m.matched} of ${m.all_items} match the filter` : sliced ? `${m.matched} of ${m.all_items} ${sliced}` : `${m.all_items} item${m.all_items === 1 ? '' : 's'}`;
   const words = m.all?.lineup ? `${count}, in the order agents take them` : src && d ? `${count}, ${displayWords(src, d)}` : count;
   const f = facts(ws, m, view);
   // The filter bar folds away until the reader opens it or a filter is in force.
@@ -140,7 +145,8 @@ export function workTab(ws: AccessibleWorkspace, m: WorkTabModel): string {
   const say = '<p class="ls-say" role="alert" hidden></p>';
   if (m.all?.lineup) return `<section class="work-page" aria-label="Work">${head}${bar}<p class="none-here">Every open item under ${escapeHtml(m.all.dept ?? '')}, in the order agents take them: drag one to its place in the lineup, and its parts follow it. Caps, floors, and shares are in steering.</p>${m.lineupMount ?? ''}</section>`;
   if (!src || !d) return `<section class="work-page" aria-label="Work">${head}${bar}</section>`;
-  const body = d.view === 'timeline' || d.view === 'path' ? drawList(src, d) : peekSplit(drawList(src, d));
+  const bvBar = m.boardViews && d.view === 'board' ? boardViewsBar(m.boardViews, (k) => viewHref(ws, cur?.prefix, 'board', { query: m.filters.query, state: m.state, due: m.due, fact: m.fact, ...k }), { query: [m.boardViews.active?.query, m.filters.query].filter(Boolean).join(' '), lanes: d.lanes, props: d.props, order: d.order }) : '';
+  const body = d.view === 'timeline' || d.view === 'path' ? drawList(src, d) : `${bvBar}${peekSplit(drawList(src, d))}`;
   const bulk = cur && src.pick && (d.view === 'list' || d.view === 'board' || d.view === 'backlog' || d.view === 'table') ? bulkBar(cur) : '';
   return `<section class="work-page" aria-label="Work"${remember}>${head}${bar}${door}${say}${body}${bulk}</section>`;
 }
