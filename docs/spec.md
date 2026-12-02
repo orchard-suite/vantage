@@ -1420,8 +1420,9 @@ by hand, and published in editions (VAN-3018). The code is
   proposed record that supersedes a side, or `none`) with its reason and
   confidence (`sure`, `leaning`, `split`), and the case against. It waits
   on everyone who rules every one of its records, under Waits on you, and
-  its page at `/conflicts/<n>` compares the passages side by side. Only a
-  person settles, at that page, `POST /api/v1/conflicts/<n>/rule`, or a
+  its page at `/conflicts/<n>` compares the passages side by side. A
+  person who rules every record settles, or their agent in a session they
+  started where the ruling policy says `agents: true` (VAN-2020), at that page, `POST /api/v1/conflicts/<n>/rule`, or a
   header patch: `accept` applies the pick through the records' own write
   and ruling, `none` closes it and its pair is never filed again,
   `decline` keeps it open for a better pick. The hub runs no model for

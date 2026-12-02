@@ -7,8 +7,9 @@
  * stands; blend accepts the proposed record and marks every side
  * superseded by it; none closes it for good. Every change a settlement
  * makes to a record goes through the record's own write and ruling, so
- * the gate that guards them guards this too. An agent changes a pick and
- * never settles.
+ * the gate that guards them guards this too. An agent changes a pick, and
+ * settles only for a person who rules every record, where the ruling
+ * policy says `agents: true` (VAN-2020).
  */
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
@@ -85,8 +86,8 @@ export async function settleConflict(ctx: AppContext, p: Principal, n: number, i
   if (!c || c.kind !== 'records') throw new HttpError(404, `no conflict between records at conflicts/${n}; vantage_outline conflicts lists them`);
   if (c.state !== 'open') throw new HttpError(409, `conflicts/${n} is ${c.state}; its ruling stands`);
   const rows = await sides(ctx, p, c);
-  if (isAgent(p)) throw forbidden(`settling conflicts/${n} stays with people: an agent files and picks, and tells the person it waits on`);
   if (!(await mayRuleAll(ctx.db, p, rows))) {
+    if (isAgent(p)) throw forbidden(`settling conflicts/${n} stays with people: an agent settles only for a person who rules every record, where the ruling policy says agents: true; otherwise it files and picks, and tells the person it waits on`);
     const { names } = await conflictRulers(ctx.db, p.orgId, rows);
     throw forbidden(`only a person who rules ${rows.map(refOf).join(' and ')} settles conflicts/${n}${names.length ? `: ${names.join(', ')}` : ''}`);
   }

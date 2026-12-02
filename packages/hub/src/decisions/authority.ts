@@ -17,7 +17,7 @@
  */
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
-import type { Principal } from '../auth/principal.ts';
+import { isAgent, type Principal } from '../auth/principal.ts';
 import { normalAddress, peopleByAddress } from '../auth/people.ts';
 import { forbidden } from '../http.ts';
 import { stewardOf } from '../tracking/owner.ts';
@@ -263,7 +263,7 @@ export async function mustRule(db: Db, p: Principal, r: Ruled, ref: string, act:
     const who = owner ? `${ref} waits on its owner, ${owner}, and only they rule on it` : `${ref} is ruled by ${await labels(db, a.rulers)} (${layerWords(a.policy?.from.rulers)})`;
     throw forbidden(`${what} is refused: ${who}${kept}; write it as proposed and they rule on it`);
   }
-  if (p.agent) {
+  if (isAgent(p)) {
     const bound = boundAgent(p);
     const under = bound ? await covering(db, bound, { orgId: p.orgId, kindId: '', scope: null, workspaceId: r.workspace_id }) : [];
     if (under.length && !(a.agents && under.some((s) => s.policy.includes('rule')))) {

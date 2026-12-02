@@ -168,4 +168,17 @@ describe('conflicts between records', () => {
     for (const ref of [a.ref, b.ref]) expect(await bot.call('vantage_read', { addresses: [`${ref}`] })).toContain(`superseded_by: ${by}`);
     expect(await bot.call('vantage_read', { addresses: [by] })).toContain('status: accepted');
   });
+
+  test("an agent in its person's session settles where the ruling policy says agents: true (VAN-2020)", async () => {
+    const a = await record('Logs stay a week', 'Logs are kept seven days.', { changes: 'none' });
+    const b = await record('Logs stay a month', 'Logs are kept thirty days.', { changes: 'none' });
+    const pick = { way: 'amend', keep: b.ref, amend: a.ref, old: 'Logs are kept seven days.', new: `Logs are kept thirty days (${b.ref}).`, confidence: 'sure' };
+    expect(await bot.call('vantage_write', { writes: [{ address: 'conflicts', text: conflictText([a.ref, b.ref], ['kept seven days', 'kept thirty days'], pick) }] })).toContain('filed conflicts/4');
+    const settleAsBot = () => bot.attempt('vantage_patch', { edits: [{ address: 'conflicts/4', old: 'filed:', new: 'ruling: accept\nfiled:' }] });
+    expect((await settleAsBot()).text).toContain('where the ruling policy says agents: true');
+    expect((await t.json('/api/v1/policies/layer', { method: 'PUT', headers: me.headers, body: JSON.stringify({ layer: 'estate', policy: { agents: true } }) })).status).toBe(200);
+    expect((await settleAsBot()).isError).toBe(false);
+    expect(await bot.call('vantage_read', { addresses: [a.ref] })).toContain(`Logs are kept thirty days (${b.ref}).`);
+    expect(await bot.call('vantage_read', { addresses: ['conflicts/4'] })).toContain('state: settled');
+  });
 });

@@ -228,9 +228,12 @@ form of `guide#conflicts-between-records`:
   and the records point different ways.
 - `## Against`: the best case for another way, never empty.
 
-**Never settle one.** Settling is a ruling: only a person who rules every
-record accepts the pick, rules it not a conflict, or declines it, on the
-conflict's page. When they decline, read their note and patch a better
+**Settle one only when your person tells you to.** Settling is a ruling:
+a person who rules every record accepts the pick, rules it not a
+conflict, or declines it, on the conflict's page. Where the ruling
+policy says `agents: true`, you settle it for them in their session, with
+a patch of its header adding `ruling:` (and `note:`); never on your own,
+and never in a background run. When they decline, read their note and patch a better
 pick. Tell your person what you filed, each conflict as its link.
 
 ## 7. Refactor
