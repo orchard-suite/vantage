@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.114.6](https://github.com/orchard-suite/vantage/compare/v4.114.5...v4.114.6) (2026-12-02)
+
+### Bug Fixes
+
+* **vantage:** sign plugin users in through the hub ([dd5a834](https://github.com/orchard-suite/vantage/commit/dd5a8345514a56a06bb8fbbef4ff12ea135002c8))
+* **vantage:** run the eval gate in a copy of the tree ([78a5124](https://github.com/orchard-suite/vantage/commit/78a512422eb7ef00b2ea4f47cdf70aaf4e0cabcc))
+* **vantage:** link package modules in the eval tree ([8e39ea7](https://github.com/orchard-suite/vantage/commit/8e39ea7926f779f05eb550ab8dca507257abf5b7))
+
 ## [4.114.5](https://github.com/orchard-suite/vantage/compare/v4.114.4...v4.114.5) (2026-12-02)
 
 ### Bug Fixes
