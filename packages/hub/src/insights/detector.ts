@@ -124,6 +124,10 @@ export interface LostSteward {
   readonly parent: string | null;
   /** The steward as the tree names them; null when it names none. */
   readonly steward: string | null;
+  /** True when the steward it names is another scope of the tree, which names nobody the hub knows. */
+  readonly namesScope: boolean;
+  /** The scopes folded into this one: each names this scope as its steward and has no steward of its own (VAN-3100). */
+  readonly namedBy: readonly string[];
   /** Its open items with no owner. */
   readonly ownerless: number;
   readonly workspaces: readonly string[];

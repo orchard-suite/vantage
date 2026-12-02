@@ -15,7 +15,7 @@ const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n =
 
 function nextLine(name: string, e: Edition | undefined): string | undefined {
   if (!e) return undefined;
-  if (e.state === 'pending') return `edition ${e.version} waits for the steward: vantage_read ${STANDARD}/${name}@${e.version}, then vantage_tool vantage_standard_publish`;
+  if (e.state === 'pending') return `edition ${e.version} waits for its steward or an admin: vantage_read ${STANDARD}/${name}@${e.version}, then vantage_tool vantage_standard_publish`;
   return `edition ${e.version} refused by the machine gate: ${e.problems[0] ?? 'no reason kept'}${e.problems.length > 1 ? ` (and ${e.problems.length - 1} more)` : ''}`;
 }
 
@@ -60,7 +60,7 @@ export async function standardOutline(ctx: AppContext, p: Principal, name: strin
   } else out.push('  no edition yet: no line reaches it');
   const all = await editionsOf(ctx.db, p.orgId, key);
   const waiting = all.find((x) => x.state !== 'published');
-  if (waiting) out.push(`  ${waiting.state === 'pending' ? `edition ${waiting.version} waits for the steward: vantage_read ${STANDARD}/${name}@${waiting.version}, then vantage_tool vantage_standard_publish` : `edition ${waiting.version} refused by the machine gate: ${waiting.problems.join('; ')}`}`);
+  if (waiting) out.push(`  ${waiting.state === 'pending' ? `edition ${waiting.version} waits for its steward or an admin: vantage_read ${STANDARD}/${name}@${waiting.version}, then vantage_tool vantage_standard_publish` : `edition ${waiting.version} refused by the machine gate: ${waiting.problems.join('; ')}`}`);
   const history = all.filter((x) => x.state === 'published');
   if (history.length) out.push('editions:', ...history.map((x) => `  ${STANDARD}/${name}@${x.version}  ${day(x.published_at)}  ${plural(x.lines, 'line')}, ${plural(x.changes, 'change')}${x.published_by ? `  by ${x.published_by}` : ''}`));
   out.push(`parts: ${STANDARD}/${name}#<area>, #packs, #procedures, #changes-from-edition-<n>`);

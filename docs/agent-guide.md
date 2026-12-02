@@ -1973,7 +1973,10 @@ names the link changes it.
   decline leaves it where it was. A record whose `inherits:` map is not
   empty is refused: take the map off, move it, and mark the lines again
   against the new scope's edition. A scope whose steward is no person
-  (an organization with nobody named) needs `owner` on the move.
+  (a team) needs `owner` on the move. A scope whose steward resolves to
+  nobody (an organization with nobody named) takes a promotion only from
+  an admin, who names the owner and keeps the people who decided in
+  `deciders` (VAN-3100); anyone else is refused: ask an admin.
 - An admin may act for an owner at any layer when the owner cannot or
   needs help: move or promote the record, set its owner, and accept or
   decline for them with `forOwner: true` on the ruling (a person's act,
@@ -3610,7 +3613,9 @@ views: []
     so the machine gate refused the scope's edition.
   - `steward-unresolved`: a scope that serves a workspace or open work
     names a steward who is nobody on the hub, so its items get no owner;
-    filed in the scope above it.
+    filed in the scope above it. One card per missing steward: a scope
+    whose steward is such a scope is named in that scope's card. A top
+    scope that names no steward is the admins' to hold, and raises none.
   - `stale-reference`: an accepted record still points to a record or a
     name a later record replaced (see Conflicts between records).
 - **What one holds.** Labels `detector`, `subject` (what it is about),
@@ -4438,7 +4443,9 @@ position:
   may name it or its rules, such as `azure-policy.azure.<definition>`.
 
 - With `steward_gate: true`, a scope's own change waits as a pending
-  edition; the outline names it. Read it at `standard/<scope>@<n>`, and the
+  edition; the outline names it. A scope whose steward resolves to
+  nobody, and `standard/estate`, always hold their own changes that way,
+  and only an admin publishes them (VAN-3100). Read it at `standard/<scope>@<n>`, and the
   scope's steward or an admin publishes it with
   `vantage_standard_publish` (through `vantage_tool`). A change from
   above publishes at once.

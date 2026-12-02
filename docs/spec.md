@@ -1453,7 +1453,8 @@ the systems they decide about (VAN-3001).
   the record out of Accepted clears it too. A record whose `inherits` map
   is not empty does not move to another scope, because the map was read
   for the old one. A move into a scope that names no person who owns its
-  records names the owner itself.
+  records names the owner itself. Into a scope whose steward resolves to
+  nobody, only an admin promotes (VAN-3100).
 - **Admins act for owners (VAN-3073).** An admin may move or promote a
   record, set its owner, and rule for the person it waits on at any layer,
   the ruling with `forOwner: true` and never by an agent. Each such
@@ -1539,7 +1540,9 @@ by hand, and published in editions (VAN-3018). The code is
   refused edition with its reasons; the last stays in force. With the
   steward gate on, a scope's own changes wait as a pending edition for its
   steward or an admin (`vantage_standard_publish`); what comes from above
-  publishes at once.
+  publishes at once. A scope whose steward resolves to nobody, and the
+  estate, hold their own changes that way whatever the setting, for an
+  admin (VAN-3100).
 - **Inheritance** (VAN-3019). Everything that reaches a scope applies;
   combining only adds. A record's `inherits` map marks each inherited line
   it touches as `builds`, `refines`, or `departs`, with the edition of its

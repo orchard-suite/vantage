@@ -42,21 +42,44 @@ async function runs(db: Db, orgId: string, now: Date): Promise<RunTrouble[]> {
   return out.map(({ agentId, ...o }) => ({ ...o, agent: labels.get(agentId) ?? 'an agent' }));
 }
 
-/** The scopes that serve a workspace or open work and whose steward resolves to nobody (VAN-3024). */
+/**
+ * The scopes that serve a workspace or open work and whose steward resolves to nobody (VAN-3024).
+ * A top scope that names no steward is the admins' to hold, not a finding; a scope whose steward
+ * is another such scope folds into that scope's finding (VAN-3100).
+ */
 async function lostStewards(db: Db, orgId: string): Promise<LostSteward[]> {
-  const rows = await db.query<{ id: string; name: string; parent: string | null; steward: string | null; workspaces: string[] | null; ownerless: number }>(
+  const rows = await db.query<{ id: string; name: string; parent: string | null; steward: string | null; workspaces: string[] | null; ownerless: number; names_scope: boolean }>(
     `select s.id, s.name, s.parent, s.steward,
             (select array_agg(w.slug order by w.slug) from workspaces w where w.org_id = s.org_id and w.scope = s.id and w.disabled_at is null) as workspaces,
-            (select count(*)::int from items i where i.org_id = s.org_id and ${SCOPE} = s.id and i.class in ('not-started', 'in-progress') and i.owner_id is null and ${inService('i.workspace_id')}) as ownerless
+            (select count(*)::int from items i where i.org_id = s.org_id and ${SCOPE} = s.id and i.class in ('not-started', 'in-progress') and i.owner_id is null and ${inService('i.workspace_id')}) as ownerless,
+            exists (select 1 from scopes t where t.org_id = s.org_id and t.id = s.steward) as names_scope
        from scopes s where s.org_id = $1
+        and not (s.parent is null and s.steward is null)
         and (exists (select 1 from workspaces w where w.org_id = s.org_id and w.scope = s.id and w.disabled_at is null)
           or exists (select 1 from items i where i.org_id = s.org_id and i.scope = s.id and i.class in ('not-started', 'in-progress') and ${inService('i.workspace_id')}))
       order by s.id`,
     [orgId],
   );
-  const out: LostSteward[] = [];
-  for (const r of rows) if (!(await stewardOf(db, orgId, r.id))) out.push({ scope: r.id, name: r.name, parent: r.parent, steward: r.steward, ownerless: Number(r.ownerless), workspaces: r.workspaces ?? [] });
-  return out;
+  const lost: LostSteward[] = [];
+  for (const r of rows) if (!(await stewardOf(db, orgId, r.id))) lost.push({ scope: r.id, name: r.name, parent: r.parent, steward: r.steward, namesScope: r.names_scope, namedBy: [], ownerless: Number(r.ownerless), workspaces: r.workspaces ?? [] });
+  const byId = new Map(lost.map((s) => [s.scope, s]));
+  // The finding a scope folds into: the end of its chain of scope stewards that are findings too.
+  const rootOf = (s: LostSteward): LostSteward => {
+    const seen = new Set([s.scope]);
+    let at = s;
+    for (let next = at.namesScope && at.steward ? byId.get(at.steward) : undefined; next && !seen.has(next.scope); next = at.namesScope && at.steward ? byId.get(at.steward) : undefined) {
+      seen.add(next.scope);
+      at = next;
+    }
+    return at;
+  };
+  const out = new Map<string, LostSteward>();
+  for (const s of lost) {
+    const root = rootOf(s);
+    const was = out.get(root.scope) ?? root;
+    out.set(root.scope, root === s ? was : { ...was, namedBy: [...was.namedBy, s.name], ownerless: was.ownerless + s.ownerless, workspaces: [...was.workspaces, ...s.workspaces] });
+  }
+  return [...out.values()];
 }
 
 /** Whether record `s` names a record on purpose: in supersedes, amends, or related. */

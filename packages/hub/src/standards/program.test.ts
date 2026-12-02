@@ -12,6 +12,7 @@ scopes:
   - id: acme
     name: Acme
     kind: organization
+    steward: ada@example.com
   - id: platform
     name: Platform engineering
     kind: department
@@ -21,10 +22,12 @@ scopes:
     name: Development
     kind: department
     parent: acme
+    steward: dev@example.com
   - id: portfolio
     name: Portfolio
     kind: division
     parent: acme
+    steward: pia@example.com
   - id: program:ledger
     name: Ledger program
     kind: program

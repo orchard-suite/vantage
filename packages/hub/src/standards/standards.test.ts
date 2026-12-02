@@ -9,6 +9,7 @@ scopes:
   - id: acme
     name: Acme
     kind: organization
+    steward: ada@example.com
   - id: payments
     name: Payments
     kind: department
@@ -19,6 +20,7 @@ scopes:
     name: Finance
     kind: department
     parent: acme
+    steward: fay@example.com
   - id: checkout
     name: Checkout
     kind: team
@@ -78,6 +80,11 @@ describe('standards built from positions', () => {
         { address: 'FIN', text: record('Payments reconcile daily', { position: { line: 'Every payment is reconciled daily.', binding: 'must', binds: ['people'], reach: { facets: ['moves-money'] } } }) },
       ],
     });
+    // The estate has no steward, so its own line waits for an admin to publish it (VAN-3100).
+    expect(await read('standard/estate')).not.toContain('PLAT-6001');
+    expect(await admin.call('vantage_outline', { address: 'standard/estate' })).toMatch(/edition \d+ waits for its steward or an admin/);
+    expect((await bob.attempt('vantage_tool', { tool: 'vantage_standard_publish', arguments: { scope: 'estate' } })).text).toContain('only the steward of estate or an admin');
+    expect(await admin.call('vantage_tool', { tool: 'vantage_standard_publish', arguments: { scope: 'estate' } })).toContain('published standard/estate');
     const checkout = await read('standard/checkout');
     expect(checkout).toContain('standard: checkout\nname: Checkout\nkind: team\n');
     expect(checkout).toContain('\n## Security\n\n');
@@ -173,7 +180,7 @@ describe('standards built from positions', () => {
   test("with the steward gate on, a scope's own change waits for its steward while a change from above publishes at once", async () => {
     await admin.call('vantage_patch', { edits: [{ address: 'standard', old: 'steward_gate: false', new: 'steward_gate: true' }] });
     await admin.call('vantage_write', { writes: [{ address: 'PAY', text: record('Refunds need two people', { position: { line: 'A refund needs two people.', binding: 'must', binds: ['people'] } }) }] });
-    expect(await admin.call('vantage_outline', { address: 'standard/payments' })).toMatch(/edition \d+ waits for the steward/);
+    expect(await admin.call('vantage_outline', { address: 'standard/payments' })).toMatch(/edition \d+ waits for its steward or an admin/);
     expect(await read('standard/payments')).not.toContain('PAY-2002');
     expect(await read('standard/checkout')).not.toContain('PAY-2002');
 

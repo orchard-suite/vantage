@@ -165,4 +165,22 @@ describe('a person by any of their addresses', () => {
     await runDetectors(t.ctx, DEFAULT_ORG, 'net', [stewardUnresolved]);
     expect(await cards()).toEqual([{ key: 'SI-1', state: 'dismissed' }, { key: 'SI-2', state: 'open' }]);
   });
+  test('a top scope with no steward is the admins\' to hold, and a scope that names a stewardless scope folds into its card (VAN-3100)', async () => {
+    const tree = [scope('org'), scope('devs', undefined, 'org'), { ...scope('site', 'devs', 'devs'), kind: 'program' }];
+    const { t, ada, wsId } = await seeded(tree);
+    const found = async () => stewardUnresolved.detect(await gatherFacts(t.ctx.db, DEFAULT_ORG));
+    await setWorkspaceScope(t.ctx.db, DEFAULT_ORG, wsId, 'org');
+    expect(await found()).toEqual([]);
+    // A program whose steward is a team scope that names nobody: the card names the team scope, not a missing team.
+    await setWorkspaceScope(t.ctx.db, DEFAULT_ORG, wsId, 'site');
+    const alone = await found();
+    expect(alone.map((f) => f.subject)).toEqual(['scopes/site']);
+    expect(alone[0]!.title).toBe('site names the scope devs as its steward, which has none: its new items get no owner');
+    // Once the team scope is a finding of its own, the program folds into it: one card per missing steward.
+    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Pick a lead', scope: 'devs' }, 'p1');
+    const folded = await found();
+    expect(folded.map((f) => ({ subject: f.subject, scope: f.scope, severity: f.severity }))).toEqual([{ subject: 'scopes/devs', scope: 'org', severity: 'high' }]);
+    expect(folded[0]!.evidence.map((e) => e.line)).toContain('site names it as its steward, so it has none either');
+    await t.ctx.db.close();
+  });
 });

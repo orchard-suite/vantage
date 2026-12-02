@@ -10,6 +10,7 @@ import { ruleDecision } from './rule.ts';
 import { ensureUser } from '../auth/identity.ts';
 import { DEFAULT_ORG } from '../auth/authenticate.ts';
 import { silentLogger } from '../log.ts';
+import { grant } from './test-kit.ts';
 
 const TREE = `source: hub
 scopes:
@@ -197,6 +198,20 @@ describe('a record has an author and an owner, and is promoted up the scope tree
     expect(d.owner).toBe('dee@example.com');
     const history = (await t.json(`/api/v1/decisions/${moved}/history`, { headers: ada.headers })).body['revisions'] as { message: string }[];
     expect(history[0]!.message).toContain('(by an admin, for dee@example.com)');
+  });
+
+  test('into a scope with no steward only an admin promotes, even for someone who may author both registries (VAN-3100)', async () => {
+    const eve = await t.bearer('eve');
+    for (const slug of ['plat', 'guild', 'app']) await grant(t, (await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [slug]))[0]!.id, eve.principal.userId, 'author');
+    const ref = await write('PLAT', record('Every team works Fridays', { status: 'accepted', owner: 'bob@example.com' }));
+    const refused = await t.json(`/api/v1/decisions/${ref}/move`, { method: 'POST', headers: eve.headers, body: JSON.stringify({ registry: 'GLD', owner: 'eve@example.com' }) });
+    expect(refused.status).toBe(403);
+    expect(String(refused.body['error'])).toContain('guild has no steward, so only an admin promotes a record into it');
+    expect((await readDecision(t.ctx, ada.principal, ref)).ref).toBe(ref);
+    // Into a scope that has one, the same person may still ask.
+    const asked = await t.json(`/api/v1/decisions/${ref}/move`, { method: 'POST', headers: eve.headers, body: JSON.stringify({ registry: 'APP' }) });
+    expect(asked.status).toBe(200);
+    expect(asked.body['waits']).toBe(true);
   });
 
   test('the person who owns the new scope promotes an accepted record in one act', async () => {
