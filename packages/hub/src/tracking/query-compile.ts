@@ -5,7 +5,7 @@
  * is read as the caller may see it, so a query never reaches past them. A
  * saved query named with `saved:` is read in place, as its reader.
  */
-import { STATE_CLASSES, type StateClass } from '@vantage/model';
+import { BASE_KINDS, STATE_CLASSES, type BaseKind, type StateClass } from '@vantage/model';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { badRequest } from '../http.ts';
@@ -49,6 +49,12 @@ async function clauseQuery(ctx: AppContext, p: Principal, reach: Reach, c: Claus
   switch (c.field) {
     case 'kind':
       return { kinds: list(v).map((k) => k.toUpperCase()) };
+    case 'base': {
+      // A shipped kind: every kind whose chain of bases ends at it, at any depth.
+      const bases = list(v);
+      for (const b of bases) if (!(BASE_KINDS as readonly string[]).includes(b)) throw badRequest(`base: names a shipped kind, ${BASE_KINDS.join(', ')}; a kind's own prefix is kind: ${b.toUpperCase()}`);
+      return { bases: bases as BaseKind[] };
+    }
     case 'key':
       return { keys: list(v).map((k) => k.toUpperCase()) };
     case 'state': {

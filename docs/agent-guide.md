@@ -2518,6 +2518,7 @@ answers an item its reader may not see.
 owner: me state: open sort: age
 kind: SW label: area=api -state: done columns: parent,waits-on
 link: decision=VAN-3042 forecast: <2026-12-15
+base: goal owner: me label: year=2026
 price list kind: SW
 ```
 
@@ -2530,6 +2531,7 @@ does not match. A comma names any of several: `state: doing,review`,
 | Field | Value |
 |---|---|
 | `kind`, `key` | prefixes; keys |
+| `base` | a shipped kind (`goal`, `risk`, `milestone`, `work-item`, ...): every kind built on it, at any depth of its chain of bases |
 | `state` | a state's id, a class (`not-started`, `in-progress`, `done`, `parked`), or `open` (not done and not parked) |
 | `class` | a class |
 | `owner` | `me`, an email, `team:<slug>`, or `none` |
@@ -2559,9 +2561,12 @@ first (guide#steering-a-department); `-` before one turns it round),
 `owner`, `scope`, `asker`, `created`, `moved`, `forecast`), `limit:` (at
 most 100, 40 by default), and `page:`.
 
-- `vantage_outline "?owner: me state: open"` answers a page of rows, the
-  total, and `more:` with the read of the next page, until every match is
-  read. A column that names another item names only one you may see.
+- The query is the address, after `?`:
+  `vantage_outline {"address": "?owner: me state: open"}` answers a page
+  of rows, the total, and `more:` with the read of the next page, until
+  every match is read. A column that names another item names only one
+  you may see. An argument a tool does not take is refused with the call
+  it meant, never dropped.
 - Over HTTP it is `GET /items?query=...` (with `fields` if you like): the
   rows, each with its `columns`, `total`, `page`, `pages`, and `next`, the
   query for the next page.
@@ -3045,11 +3050,18 @@ views: []
   goal's siblings (the goals under one parent, or a workspace's top goals
   for one year) do not sum to 100, says so. A weight that misses is
   never refused.
-- `vantage_outline GOAL#2027` lists one year's goals: those whose `year`
-  is 2027 or whose period reaches into it. People read a workspace's
-  goals for a year at `/w/<workspace>/goals?year=2027`, nested under
-  their parents with each one's progress; over HTTP,
-  `GET /workspaces/<workspace>/goals?year=2027`. A goal's page shows its
+- `vantage_outline GOAL#2027` lists one kind's goals for a year: those
+  whose `year` is 2027 or whose period reaches into it.
+  `vantage_outline <workspace>#goals:2027` reads every goal of the
+  workspace for that year, whatever its prefix, nested under their
+  parents, each with its state, weight, owner, the goal above it in
+  another workspace, and its progress (`<workspace>#goals` is this year).
+  People read the same at `/w/<workspace>/goals?year=2027`; over HTTP,
+  `GET /workspaces/<workspace>/goals?year=2027`.
+- `base: goal` in a query finds every goal you may read, whatever its
+  kind's prefix: `vantage_outline {"address": "?base: goal owner: me
+  label: year=2026"}` for a person's, `?base: goal workspace: <slug>
+  label: year=2026` for a workspace's (guide#queries). A goal's page shows its
   measure chart, a field to measure it, its children by weight, and what
   works toward it.
 - A note may name where it came from: `{"item": "GOAL-3", "note":
@@ -3063,6 +3075,43 @@ views: []
   the writer may not note is passed over. This is how a year of progress
   stands behind a goal at review time: read `GOAL-3#notes` and
   `GOAL-3#measure`.
+
+**Keeping a person's goals.** An assistant keeps them with these calls
+alone, as the person it acts for. Each `vantage_item` call goes through
+`vantage_tool` (`{"tool": "vantage_item", "arguments": {"actions": [...]}}`).
+
+| Job | Call |
+|---|---|
+| Find their goals | `vantage_outline {"address": "?base: goal owner: me label: year=2026"}` (another person: `owner: ada@example.com`) |
+| The goals above one | `vantage_read {"addresses": ["GOAL-3"]}`: its card's `parents` is the chain to the top, across workspaces, each with its link |
+| A workspace's year | `vantage_outline {"address": "<workspace>#goals:2026"}` |
+| Agree a draft | `{"item": "GOAL-3", "move": "active"}` |
+| Measure | `{"item": "GOAL-3", "measure": 42, "note": "Two teams moved over."}` |
+| Note from a place | `{"item": "GOAL-3", "note": "Agreed at the one to one.", "from": "https://..."}` |
+| Attach evidence | `{"item": "GOAL-3", "attach": {"name": "deploys.csv", "data": "<base64>", "contentType": "text/csv"}}`; on a machine with a disk, `{"file": "/path/deploys.csv"}` in place of name and data. A link is a note with `from` |
+| Link work to it | `{"item": "PLAN-12", "link": {"rel": "toward", "target": "GOAL-3"}}` |
+| Write the review | `vantage_read {"addresses": ["GOAL-3#measure", "GOAL-3#notes", "GOAL-3#toward", "GOAL-3#files"]}`, then save the review as a note on the goal |
+| Close the year | `{"item": "GOAL-3", "move": "achieved", "note": "..."}`, or `missed` or `dropped`, each with its note; a draft only drops |
+| Start next year | `vantage_write` to the kind's prefix, a draft under its parent: |
+
+```markdown
+---
+title: Deploy on demand
+owner: ada@example.com
+labels:
+  year: 2027
+  weight: 40
+  baseline: 6
+  target: 10
+  unit: deploys a week
+parent: DEPT-9
+---
+
+Why this goal, and how it will be measured.
+```
+
+A new goal starts in `draft`; `parent:` is the `part-of` link, to a goal
+in any workspace you may read.
 
 ### Roadmaps
 

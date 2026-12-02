@@ -4,6 +4,7 @@
  * a query, and a command narrow the same way, so a filter means the same
  * everywhere; the query language compiles to this and nothing else.
  */
+import type { BaseKind } from '@vantage/model';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { maybe } from '../db/db.ts';
@@ -20,6 +21,8 @@ import { RUN_GONE_SQL } from './liveness.ts';
 
 export interface FindQuery {
   readonly kinds?: readonly string[];
+  /** Kinds built on these shipped kinds, at any depth of their chain of bases. */
+  readonly bases?: readonly BaseKind[];
   readonly state?: string;
   /** Any of these states. */
   readonly states?: readonly string[];
@@ -92,6 +95,8 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
     where.push(sql(params.length));
   };
   if (q.kinds?.length) add((n) => `k.prefix = any($${n}::text[])`, q.kinds.map((k) => k.toUpperCase()));
+  // A definition saved before chains carried their root names its shipped base itself.
+  if (q.bases?.length) add((n) => `coalesce(k.definition ->> 'root', k.definition ->> 'base') = any($${n}::text[])`, [...q.bases]);
   if (q.state) add((n) => `i.state = $${n}`, q.state);
   if (q.states?.length) add((n) => `i.state = any($${n}::text[])`, [...q.states]);
   if (q.class) add((n) => `i.class = $${n}`, q.class);

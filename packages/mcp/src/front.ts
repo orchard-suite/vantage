@@ -86,7 +86,26 @@ export function bounded(result: CallToolResult, tool: string): CallToolResult {
   return cut ? { ...result, content } : result;
 }
 
-const firstSentence = (s: string | undefined): string => (/^.*?[.:](?=\s|$)/.exec(s ?? '')?.[0] ?? s ?? '').trim();
+/**
+ * An argument a tool does not take is refused, never dropped: a dropped
+ * argument changes what the call asks, as an outline that loses its
+ * address answers the root. A schema that takes any argument is not
+ * checked.
+ */
+export function unknownArguments(t: Tool, args: Record<string, unknown>): CallToolResult | undefined {
+  const s = t.inputSchema as { properties?: Record<string, unknown>; additionalProperties?: unknown };
+  if (s.additionalProperties !== undefined && s.additionalProperties !== false) return undefined;
+  const names = Object.keys(s.properties ?? {});
+  const extra = Object.keys(args).filter((k) => !names.includes(k));
+  if (!extra.length) return undefined;
+  const [only] = names;
+  const [wrong] = extra;
+  // One argument given in place of the one the tool takes: name the call it meant.
+  if (only && wrong && names.length === 1 && extra.length === 1 && args[only] === undefined) return text(`${t.name} takes ${only}, not ${wrong}: ${t.name} ${JSON.stringify({ [only]: args[wrong] })}`, true);
+  return text(`${t.name} takes ${names.length ? names.join(', ') : 'no arguments'}; ${extra.join(', ')} ${extra.length === 1 ? 'is not one of them' : 'are not among them'}`, true);
+}
+
+const firstSentence =(s: string | undefined): string => (/^.*?[.:](?=\s|$)/.exec(s ?? '')?.[0] ?? s ?? '').trim();
 
 function sizes(result: CallToolResult): { charsOut: number; binaryOut: number } {
   let charsOut = 0;
@@ -112,12 +131,26 @@ function listed(t: Tool): Tool {
 export function createFront(backend: Backend, opts: FrontOptions): Server {
   const server = new Server({ name: opts.name, version: opts.version }, { capabilities: { tools: {} }, instructions: opts.instructions });
 
+  // The tools as last listed, so a call is checked against its schema without listing them again; a session that never listed lists them once.
+  let known: Map<string, Tool> | undefined;
+  const learn = (tools: readonly Tool[]): Map<string, Tool> => (known = new Map(tools.map((t) => [t.name, t])));
+
   server.setRequestHandler(ListToolsRequestSchema, async () => {
-    const every = (await backend.listTools()).map(listed);
+    const every = [...learn(await backend.listTools()).values()].map(listed);
     if (opts.all) return { tools: every };
     const core = opts.core.map((n) => every.find((t) => t.name === n)).filter((t): t is Tool => t !== undefined);
     return { tools: [...core, DOOR] };
   });
+
+  /** The tool's answer, or its refusal of an argument it does not take, checked against a fresh list before it is refused. */
+  const called = async (name: string, args: Record<string, unknown>): Promise<CallToolResult> => {
+    const tool = (known ?? learn(await backend.listTools())).get(name);
+    if (tool && unknownArguments(tool, args)) {
+      const refused = unknownArguments(learn(await backend.listTools()).get(name) ?? tool, args);
+      if (refused) return refused;
+    }
+    return backend.callTool(name, args);
+  };
 
   const door = async (args: { group?: unknown; tool?: unknown; arguments?: unknown }): Promise<{ result: CallToolResult; called?: string }> => {
     const every = (await backend.listTools()).filter((t) => !opts.core.includes(t.name));
@@ -126,7 +159,8 @@ export function createFront(backend: Backend, opts: FrontOptions): Server {
       const tool = every.find((t) => t.name === args.tool);
       if (!tool) return { result: text(`no tool ${args.tool}; groups: ${Object.keys(GROUPS).join(', ')}`, true) };
       if (args.arguments === undefined) return { result: text(`${tool.name}: ${tool.description ?? ''}\narguments: ${JSON.stringify(tool.inputSchema)}`) };
-      return { result: await backend.callTool(tool.name, (args.arguments ?? {}) as Record<string, unknown>), called: tool.name };
+      const given = (args.arguments ?? {}) as Record<string, unknown>;
+      return { result: unknownArguments(tool, given) ?? (await backend.callTool(tool.name, given)), called: tool.name };
     }
     if (typeof args.group === 'string') {
       const tools = inGroup(args.group);
@@ -145,7 +179,9 @@ export function createFront(backend: Backend, opts: FrontOptions): Server {
     let onDemand = false;
     let result: CallToolResult;
     try {
-      if (name === TOOL_DOOR && !opts.all) {
+      const refused = name === TOOL_DOOR && !opts.all ? unknownArguments(DOOR, args) : undefined;
+      if (refused) result = refused;
+      else if (name === TOOL_DOOR && !opts.all) {
         const d = await door(args);
         result = d.result;
         if (d.called) {
@@ -153,7 +189,7 @@ export function createFront(backend: Backend, opts: FrontOptions): Server {
           onDemand = true;
         }
       } else {
-        result = await backend.callTool(name, args);
+        result = await called(name, args);
       }
     } catch (err) {
       result = text((err as Error).message, true);
