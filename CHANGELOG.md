@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.123.2](https://github.com/orchard-suite/vantage/compare/v4.123.1...v4.123.2) (2026-12-02)
+
+### Bug Fixes
+
+* **vantage:** mend the search index pass ([897d3b0](https://github.com/orchard-suite/vantage/commit/897d3b09c342d67d25dd52ec1a0a44c8325e6740))
+
 ## [4.123.1](https://github.com/orchard-suite/vantage/compare/v4.123.0...v4.123.1) (2026-12-02)
 
 ### Bug Fixes
