@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.93.1](https://github.com/orchard-suite/vantage/compare/v4.93.0...v4.93.1) (2026-12-02)
+
+### Bug Fixes
+
+* **vantage:** let a session act as its person ([a497af8](https://github.com/orchard-suite/vantage/commit/a497af812590e62c68de2f22fb66e9fcfd87999c))
+
 ## [4.93.0](https://github.com/orchard-suite/vantage/compare/v4.92.2...v4.93.0) (2026-12-02)
 
 ### Features
