@@ -15,7 +15,7 @@ import { workspaceRole } from '../authz.ts';
 import { randomId } from '../crypto.ts';
 import { badRequest } from '../http.ts';
 import type { Logger } from '../log.ts';
-import { classOf, isShipped, kindByPrefix, kindOf, prefixTaken, type KindDef, type KindRow } from './kinds.ts';
+import { classOf, isShipped, jobOf, kindByPrefix, kindOf, ONE_PER_SPACE, prefixTaken, type KindDef, type KindRow } from './kinds.ts';
 import { renameKinds } from './roster.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { append, HUB, lockFeed, stateById, type Actor } from './store.ts';
@@ -185,6 +185,13 @@ export async function registerKind(tx: Db, input: Registering): Promise<KindRow 
   }
   if (existing && existing.prefix !== def.prefix && items) throw badRequest(`kind ${existing.prefix} has ${items} item(s), so its prefix never changes; keep prefix: ${existing.prefix}`);
   if (existing && existing.prefix !== def.prefix && dependents.length) throw badRequest(`kinds ${dependents.join(', ')} build on ${existing.prefix}, so its prefix never changes; keep prefix: ${existing.prefix}`);
+  // A space keeps one kind for each front door and inbox (VAN-3103): a second is refused, naming the one it has.
+  const job = jobOf(def);
+  if (job && (!existing || jobOf(existing.definition) !== job || existing.workspace_id !== input.workspaceId)) {
+    const others = await tx.query<KindRow>('select * from item_kinds where org_id = $1 and workspace_id = $2 and document_id <> $3', [input.orgId, input.workspaceId, input.documentId]);
+    const has = others.find((k) => jobOf(k.definition) === job);
+    if (has) throw badRequest(`this space already has a ${job} kind, ${has.prefix} (${has.name}); a space keeps one kind for each of ${Object.keys(ONE_PER_SPACE).join(', ')} (VAN-3103). Add what you need to ${has.prefix}'s kind block instead`, { kind: has.prefix });
+  }
   const taken = await prefixTaken(tx, input.orgId, def.prefix, { kindDocument: input.documentId });
   if (taken) throw badRequest(`the prefix ${def.prefix} is taken in this organization by ${taken === 'registry' ? 'a decision registry' : 'another kind'}; prefixes, registries, and workspace names share one namespace, so pick another`);
   for (const r of counted) {

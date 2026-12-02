@@ -32,7 +32,7 @@ import { flowHref } from './flow-page.ts';
 import { bodyOf, cardOf, filesOf, find } from '../tracking/read.ts';
 import { relatedOf } from '../tracking/related.ts';
 import { planBody } from './item-tree.ts';
-import { classOf, kindByPrefix, type KindRow } from '../tracking/kinds.ts';
+import { classOf, kindByPrefix, requestKindOf, type KindRow } from '../tracking/kinds.ts';
 import { isRequest } from '../tracking/risk.ts';
 import { requestBody, REQUEST_SCRIPT } from './request-page.ts';
 import { DUE_FILTERS, readsDue, type DueFilter } from '../tracking/due.ts';
@@ -130,12 +130,14 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     return c.html(appPage({ title: q.name, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'work' }, agents, body: queryBody(q, a, slug, board, look) }, look === 'roadmap' ? ROADMAP_LOADER : ''));
   });
 
-  // A program's front door (VAN-3029): anyone in the organization files a request of a kind built on the shipped request.
-  app.get('/request/:prefix', async (c) => {
+  // A space's front door (VAN-3029, VAN-3103): anyone in the organization files a request at /request/<space>, the space's one
+  // request kind; /request/<PREFIX> names the kind itself. Prefixes and workspace slugs share one namespace, so neither shadows the other.
+  app.get('/request/:at', async (c) => {
     const p = c.get('principal');
     if (!p) throw unauthorized();
-    const kind = await kindByPrefix(ctx.db, p.orgId, c.req.param('prefix'));
-    if (!kind || !isRequest(kind.definition)) throw new HttpError(404, `no kind of request ${c.req.param('prefix')}`);
+    const named = c.req.param('at');
+    const kind = (await kindByPrefix(ctx.db, p.orgId, named)) ?? (await requestKindOf(ctx.db, p.orgId, named));
+    if (!kind || !isRequest(kind.definition)) throw new HttpError(404, `no space or kind of request ${named}`);
     const at = await maybe<{ slug: string; scope: string | null }>(ctx.db, 'select slug, scope from workspaces where id = $1', [kind.workspace_id]);
     const workspaces = await memberWorkspaces(ctx.db, p);
     const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);

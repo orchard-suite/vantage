@@ -87,6 +87,19 @@ export function rootOf(def: Pick<KindDef, 'base' | 'root'>): BaseKind | undefine
   return def.root ?? (def.base !== undefined && isShipped(def.base) ? def.base : undefined);
 }
 
+/**
+ * The jobs a space keeps one kind for (VAN-3103): its front door and its
+ * inboxes, by the shipped kind each builds on, with what the job reads as
+ * inside its own space.
+ */
+export const ONE_PER_SPACE: Readonly<Partial<Record<BaseKind, string>>> = { request: 'Requests', risk: 'Risks', insight: 'Insights', proposal: 'Proposals', goal: 'Goals' };
+
+/** The job a kind does, when a space keeps one kind for it. */
+export function jobOf(def: Pick<KindDef, 'base' | 'root'>): BaseKind | undefined {
+  const root = rootOf(def);
+  return root !== undefined && ONE_PER_SPACE[root] !== undefined ? root : undefined;
+}
+
 const shippedDefs = new Map<BaseKind, KindDef>();
 
 /** A shipped kind as the hub enforces it. */
@@ -294,6 +307,12 @@ export async function kindById(db: Db, id: string): Promise<KindRow | undefined>
 
 export async function kindsIn(db: Db, orgId: string, workspaceIds: readonly string[]): Promise<KindRow[]> {
   return db.query<KindRow>('select * from item_kinds where org_id = $1 and workspace_id = any($2::text[]) order by prefix', [orgId, [...workspaceIds]]);
+}
+
+/** The one request kind of the space a slug names (VAN-3103), or undefined when the space has none. */
+export async function requestKindOf(db: Db, orgId: string, slug: string): Promise<KindRow | undefined> {
+  const rows = await db.query<KindRow>('select k.* from item_kinds k join workspaces w on w.id = k.workspace_id where k.org_id = $1 and w.slug = $2 and w.disabled_at is null order by k.prefix', [orgId, slug]);
+  return rows.find((k) => jobOf(k.definition) === 'request');
 }
 
 /** Whether a prefix is taken in the organization by a registry or a kind other than `except`. */

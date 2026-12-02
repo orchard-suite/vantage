@@ -18,6 +18,7 @@ import type { ShellSpace } from './shell-data.ts';
 import { panelGroups, type PanelGroup } from './shell-groups.ts';
 import { personFace } from './grammar.ts';
 import type { DocumentForm } from '../documents/form.ts';
+import { ONE_PER_SPACE } from '../tracking/kinds.ts';
 import type { IconName } from './icons.ts';
 
 /** The icon each form of document wears, in the panel, the Library, and the document page. */
@@ -67,8 +68,8 @@ function spaceLines(c: Ctx, w: FrameWorkspace, s: ShellSpace | undefined): strin
   const base = `/w/${encodeURIComponent(w.slug)}`;
   const tab = (t: string, more = ''): string => `${base}?tab=${t}${more}`;
   const n = c.node;
-  // Inside the space, a kind's name drops the space's own name: "Platform Engineering goals" reads "Goals".
-  const kindLabel = (k: { prefix: string; name: string }): string => `<span class="key">${esc(k.prefix)}</span>${esc(shortKind(k.name, w.name))}`;
+  // Inside the space, a kind reads by its job when the space keeps one kind for it (VAN-3103), else by its name without the space's own.
+  const kindLabel = (k: ShellSpace['kinds'][number]): string => `<span class="key">${esc(k.prefix)}</span>${esc((k.job && ONE_PER_SPACE[k.job]) ?? shortKind(k.name, w.name))}`;
   const kinds = s?.kinds ?? [];
   const regs = s?.registries ?? [];
   let h = line(ico('layers', 14), 'Room', base, n === 'room');

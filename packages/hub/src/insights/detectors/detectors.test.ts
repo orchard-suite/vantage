@@ -11,15 +11,16 @@ import { quietItem } from './quiet-item.ts';
 import { standardDeparture } from './standard-departure.ts';
 import { DETECTORS } from './index.ts';
 import { staleReference } from './stale-reference.ts';
+import { doubleKind } from './double-kind.ts';
 
-const NONE: Facts = { today: '2026-12-01', ticketWaits: [], runs: [], spend: [], cameBack: [], waits: [], milestones: [], underWay: [], departures: [], lostStewards: [], stale: [] };
+const NONE: Facts = { today: '2026-12-01', ticketWaits: [], runs: [], spend: [], cameBack: [], waits: [], milestones: [], underWay: [], departures: [], lostStewards: [], stale: [], doubles: [] };
 const facts = (x: Partial<Facts>): Facts => ({ ...NONE, ...x });
 
 describe('detectors', () => {
   test('every detector finds nothing in an estate with nothing wrong, and each has its own id', () => {
     for (const d of DETECTORS) expect(d.detect(NONE)).toEqual([]);
     expect(new Set(DETECTORS.map((d) => d.id)).size).toBe(DETECTORS.length);
-    expect(DETECTORS.length).toBe(10);
+    expect(DETECTORS.length).toBe(11);
     // A person's load is a fact shown to them, never an insight (VAN-3088).
     expect(DETECTORS.map((d) => d.id)).not.toContain('owner-load');
   });
@@ -133,5 +134,17 @@ describe('detectors', () => {
     expect(found[2]!.title).toBe('SHOP-2009 still says people: true, which SHOP-3063 retired');
     expect(found[2]!.fix).toMatchObject({ old: 'people: true', new: 'who: [people]' });
     expect(staleReference.endsWhenGone).toBe('record');
+  });
+
+  test('a space with two kinds of one job raises one finding for its scope, saying which hold nothing', () => {
+    const found = doubleKind.detect({
+      ...NONE,
+      doubles: [{ workspace: 'web', name: 'Web', scope: 'platform', job: 'request', kinds: [{ prefix: 'WEBQ', name: 'Web requests', items: 3, document: 'web/requests' }, { prefix: 'WEBR', name: 'Web asks', items: 0, document: 'web/asks' }] }],
+    });
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({ subject: 'web#request', scope: 'platform', title: 'Web has 2 request kinds: WEBQ, WEBR' });
+    expect(found[0]!.lead).toContain('WEBR holds no items.');
+    expect(found[0]!.evidence.map((e) => e.address)).toEqual(['web/requests', 'web/asks']);
+    expect(doubleKind.endsWhenGone).toBe('reason');
   });
 });
