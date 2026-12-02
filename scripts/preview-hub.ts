@@ -17,6 +17,7 @@ import { createAgent } from '../packages/hub/src/auth/agents.ts';
 import { createToken } from '../packages/hub/src/auth/tokens.ts';
 import { DEFAULT_ORG } from '../packages/hub/src/auth/authenticate.ts';
 import { setWorkspaceProgram } from '../packages/hub/src/scopes/repo.ts';
+import { setTimeZone } from '../packages/hub/src/day.ts';
 import { seedDocuments } from './preview-seed-docs.ts';
 import { seedStandard } from './preview-seed-standard.ts';
 
@@ -237,6 +238,8 @@ async function seed(t: TestApp): Promise<void> {
 
 const started = performance.now();
 const t = await testApp({ env: { PUBLIC_URL: `http://localhost:${port}`, TIME_ZONE: 'America/Chicago' } });
+// The hub reads its days and times in the estate's zone, as main.ts sets it at start; the preview's is Central.
+setTimeZone(t.ctx.config.TIME_ZONE);
 await seed(t);
 Bun.serve({
   port,

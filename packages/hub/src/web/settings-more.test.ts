@@ -76,6 +76,45 @@ describe('rail badges', () => {
   });
 });
 
+describe('the Desk badge', () => {
+  test("is the Desk queue's own All count, and moves with it", async () => {
+    const t = await testApp();
+    const ada = await t.bearer('ada');
+    const bob = await t.bearer('bob');
+    const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
+    await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n' }) });
+    const wsId = (await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [ws.slug]))[0]!.id;
+    await t.ctx.db.query("insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) values ('g1', $1, $2, 'user', $3, 'author')", [ada.principal.orgId, wsId, bob.principal.userId]);
+    const call = async (headers: Record<string, string>, method: string, path: string, body?: unknown): Promise<void> => {
+      const r = await t.json(`/api/v1${path}`, { method, headers: { 'idempotency-key': crypto.randomUUID(), ...headers }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+      if (r.status >= 300) throw new Error(`${method} ${path} answered ${r.status}`);
+    };
+    const ask = async (title: string, key: string): Promise<void> => {
+      await call(ada.headers, 'PUT', '/items', { kind: 'SW', title, owner: 'ada@example.com' });
+      await call(bob.headers, 'POST', `/items/${key}/hold`, { person: 'me' });
+      await call(bob.headers, 'POST', `/items/${key}/move`, { to: 'doing' });
+      await call(bob.headers, 'POST', `/items/${key}/move`, { ask: `Is ${title} done?` });
+    };
+    await ask('Cache the prices', 'SW-1');
+    await call(ada.headers, 'POST', `/workspaces/${ws.slug}/registries`, { prefix: 'SHOP', name: 'Shop decisions' });
+    await call(bob.headers, 'POST', '/registries/SHOP/decisions', { title: 'Prices are cached', status: 'proposed', category: 3, decidedOn: '2026-11-20', context: 'Why.', decision: 'Prices are cached for a day.', consequences: 'What follows.' });
+    const browser = { 'x-forwarded-user': 'ada', 'x-forwarded-email': 'ada@example.com' };
+    const both = async (): Promise<[number, number]> => {
+      const page = await html(t, '/', browser);
+      const desk = Number(/<h1>(\d+) waits? on you<\/h1>/.exec(page)?.[1] ?? '0');
+      const badge = Number(/<span class="rb-badge" aria-label="(\d+) wait on you">/.exec(page)?.[1] ?? '0');
+      return [desk, badge];
+    };
+    const [desk, badge] = await both();
+    expect(desk).toBeGreaterThanOrEqual(2);
+    expect(badge).toBe(desk);
+    await ask('Warm the cache', 'SW-2');
+    const [after, badgeAfter] = await both();
+    expect(after).toBe(desk + 1);
+    expect(badgeAfter).toBe(after);
+  });
+});
+
 describe('limits on agents', () => {
   test("a person's limit and the house's cap stop a claim the way an agent's budget does, and Agent spend shows them", async () => {
     const t = await testApp();
