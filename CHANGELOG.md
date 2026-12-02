@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.116.0](https://github.com/orchard-suite/vantage/compare/v4.115.0...v4.116.0) (2026-12-02)
+
+### Features
+
+* **vantage:** flat spaces panel with hiding ([074c143](https://github.com/orchard-suite/vantage/commit/074c14326c7666948cb8cd138519ea3709a5448b))
+
 ## [4.115.0](https://github.com/orchard-suite/vantage/compare/v4.114.6...v4.115.0) (2026-12-02)
 
 ### Features
