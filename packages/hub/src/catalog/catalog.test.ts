@@ -96,6 +96,14 @@ describe('the catalog push', () => {
     expect(all.some((e) => e.blueprint === `${PREFIX}document` && e.title === 'Shop plan')).toBe(false);
   });
 
+  test('the conflict kind offers every state a conflict can hold, so the catalog takes a settled or dismissed one', async () => {
+    const { t } = await seeded();
+    const check = (await t.ctx.db.query<{ def: string }>("select pg_get_constraintdef(oid) as def from pg_constraint where conname = 'standard_conflicts_state_check'"))[0]!.def;
+    const states = [...check.matchAll(/'([a-z]+)'/g)].map((m) => m[1]!);
+    const offered = BLUEPRINTS.find((b) => b.id === `${PREFIX}conflict`)!.fields['state']!.values;
+    expect([...(offered ?? [])].sort()).toEqual([...states].sort());
+  });
+
   test('a link names its target as an id, so a standard whose scope holds a colon still links the one it builds on', async () => {
     const { t, ada, org, entities } = await seeded();
     const edition = (scope: string, builds_on: { scope: string; version: number }[]) => ({ scope, version: 1, state: 'published' as const, hash: scope, body: EMPTY_BODY, manifest: { scope, name: scope, kind: 'team', builds_on }, changes: [], problems: [], by: 'ada@example.com' });

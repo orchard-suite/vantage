@@ -84,7 +84,9 @@ export async function pushCatalog(ctx: AppContext, orgId: string): Promise<Pushe
     if (!res.ok) throw new Error(`catalog ${method} ${path}: ${res.status} ${text.slice(0, 300)}`);
     return text ? (JSON.parse(text) as Record<string, unknown>) : {};
   };
-  await call('PUT', '/v1/ingest/blueprints', { blueprints: [...BLUEPRINTS, personBlueprint(setting.people?.blueprint)] });
+  const offer = await call('PUT', '/v1/ingest/blueprints', { blueprints: [...BLUEPRINTS, personBlueprint(setting.people?.blueprint)] });
+  // A kind the catalog refuses (its source is not granted it) refuses every entity of it, so the push says which and why.
+  if (Array.isArray(offer['rejected']) && offer['rejected'].length) log.warn('catalog.push.kinds-refused', { rejected: offer['rejected'] });
   if (setting.approvals) {
     // The approvals kind is the estate's: an offer adds only the values Vantage writes, and a refusal leaves the inventory to go on.
     await call('PUT', '/v1/ingest/blueprints', { blueprints: [approvalsBlueprint(setting.approvals.blueprint)] }).catch((err: unknown) => log.warn('catalog.push.approvals-kind', { blueprint: setting.approvals!.blueprint, error: (err as Error).message }));
