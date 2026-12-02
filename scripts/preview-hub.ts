@@ -210,6 +210,9 @@ async function seed(t: TestApp): Promise<void> {
   await call(t, vantage('run-priced'), 'POST', `/items/${keys[5]}/hold`, { claim: 60 });
   await call(t, vantage('run-priced'), 'POST', `/items/${keys[5]}/release`, { run: { summary: 'Drafted the Floor card.', proof: ['commit 77ab01c'], seconds: 2400, cost: { amount: 3.15, currency: 'USD' } } });
   await call(t, ada.headers, 'POST', '/tokens', { name: 'Release pipeline', kind: 'personal', expiresInDays: 90 });
+  // A house cap and a limit on one person's agents (Agent spend), and a default for everyone (Preferences).
+  await call(t, ada.headers, 'PUT', '/admin/limits', { house: { amount: 300, currency: 'USD' }, people: [{ person: sam.id, amount: 50, currency: 'USD' }] });
+  await call(t, ada.headers, 'PUT', '/admin/prefs', { 'dates.clock': '24' });
   await call(t, ada.headers, 'POST', '/workspaces', { name: 'Atlas' });
   await createWorker(t.ctx).drain();
 }

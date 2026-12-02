@@ -61,16 +61,23 @@ inherits them without asking:
   wide screen (`look-settings.ts` names the rows that do); a new list
   adds its row class there.
 - **Dates.** Draw every time as `<time datetime="<ISO>">relative</time>`.
-  The frame rewrites it into the reader's form and clock
-  (`prefs-script.ts`); `data-keep` leaves one alone. A page that swaps
+  The frame rewrites it into the reader's form, clock, and time zone
+  (`prefs-script.ts`); a date alone keeps the day it names, and
+  `data-keep` leaves one alone. A calendar starts its weeks on the
+  reader's `week.start`. A page that swaps
   part of itself fires `vt-times` on the new part.
 - **Names.** `personLine` draws the full name, the first name, or the
   face alone, as the reader set `names.show`. Headers and sentences
   keep the full name.
 - **Key hints.** The shell carries `data-keys="off"`; a `kbd` inside a
   button hides.
-- **The rail.** Floor and Library leave the rail, and Starred the
-  Spaces panel, when the reader hides them.
+- **The rail.** Desk, Floor, and Library leave the rail, and Starred the
+  Spaces panel, when the reader hides them; Desk and Floor may show only
+  while their badge counts something (`rail-badges.ts`, read once with
+  the frame).
+- **Defaults for everyone.** A person's own value wins, then the default
+  an admin set for the organization (`org_prefs`), then the built-in one;
+  `readLayered` says which applies.
 
 ### Settings pages
 

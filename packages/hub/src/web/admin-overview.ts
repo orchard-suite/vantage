@@ -1,5 +1,5 @@
 /**
- * The admin Overview at /admin: what the hub holds, who acts on work each
+ * The admin Overview at /admin: how the hub answers now, what the hub holds, who acts on work each
  * day (people and agents), what the disk holds, what needs an admin first
  * (the governance findings, then approvals and failed runs), and the
  * latest admin acts. It draws only what the hub records.
@@ -7,7 +7,7 @@
 import type { Finding } from '../governance/findings.ts';
 import type { Footprint } from './admin-data.ts';
 import { sumDisk } from './admin-data.ts';
-import { ADMIN_ACT_WORDS, type OverviewFacts } from './admin-overview-data.ts';
+import { ADMIN_ACT_WORDS, type Health, type OverviewFacts } from './admin-overview-data.ts';
 import { adminPage, bytes, diskBar, diskKey, type AdminFrame } from './admin-kit.ts';
 import { escapeHtml } from './html.ts';
 import { pageHeader } from './grammar.ts';
@@ -41,6 +41,23 @@ function actsPanel(f: OverviewFacts): string {
 <div class="st-key"><span><i class="st-k-agents"></i>Agents ${byAgents}</span><span><i class="st-k-people"></i>People ${total - byAgents}</span></div></div>`;
 }
 
+/** Seconds as a person reads a span: 40s, 12m, 3h, 2d. */
+const span = (s: number): string => (s < 60 ? `${s}s` : s < 3600 ? `${Math.round(s / 60)}m` : s < 172_800 ? `${Math.round(s / 3600)}h` : `${Math.round(s / 86_400)}d`);
+
+/** How the hub answers now, from what this process can measure; each part green, amber past its line, red when it does not answer. */
+function healthStrip(h: Health): string {
+  const part = (tone: 'ok' | 'warn' | 'bad', text: string): string => `<span class="st-hp ${tone}"><i aria-hidden="true"></i>${text}</span>`;
+  const parts = [
+    h.dbMs === null ? part('bad', 'Database does not answer') : part(h.dbMs > 250 ? 'warn' : 'ok', `Database ${h.dbMs} ms`),
+    h.jobsDue === null ? part('bad', 'Jobs unread') : part(h.jobsDue > 50 ? 'warn' : 'ok', h.jobsDue ? `${plural(h.jobsDue, 'job')} due, not taken yet` : 'No job waits'),
+    h.indexLag === null ? '' : part(h.indexLag > 600 ? 'warn' : 'ok', h.indexLag ? `Search index ${span(h.indexLag)} behind` : 'Search index current'),
+    part('ok', `Memory ${bytes(h.rssBytes)}`),
+    part('ok', `Up ${span(h.upSeconds)}`),
+  ].filter(Boolean);
+  const bad = parts.some((p) => p.includes(' bad"')) ? 'Something does not answer' : parts.some((p) => p.includes(' warn"')) ? 'Answering, with a lag' : 'Every part answers';
+  return `<div class="st-health" role="status"><b>${bad}</b>${parts.join('')}<small>Response times go to the telemetry collector; this process does not keep them.</small></div>`;
+}
+
 function diskPanel(fp: Footprint): string {
   const all = fp.workspaces.reduce((s, w) => s + w.bytes, 0);
   const disk = sumDisk(fp.workspaces.map((w) => w.disk));
@@ -70,6 +87,7 @@ export function adminOverviewHtml(m: AdminOverviewModel): string {
   const all = fp.workspaces.reduce((s, w) => s + w.bytes, 0);
   const stat = (n: number | string, label: string, href: string): string => `<a href="${href}" class="link"><b>${n}</b>${label}</a>`;
   const body = `${pageHeader({ tile: { form: 'icon', icon: 'layers' }, title: 'Overview', sub: ['How the hub is used, and what needs an admin first.'] })}
+${healthStrip(m.facts.health)}
 <p class="st-stats">${stat(fp.workspaces.filter((w) => !w.disabledAt).length, 'workspaces', '/admin/workspaces')}${stat(fp.people.filter((p) => !p.disabled).length, 'people', '/admin/people')}${stat(m.facts.agents, 'agents', '/admin/spend')}${stat(m.facts.records, 'records', '/admin/governance')}${stat(fp.workspaces.reduce((s, w) => s + w.diagrams, 0), 'diagrams', '/admin/workspaces')}${stat(bytes(all), 'on disk', '/admin/workspaces')}</p>
 <div class="st-grid">${actsPanel(m.facts)}${diskPanel(fp)}</div>
 <div class="st-cols">${needs(m)}${recent(m, now)}</div>`;

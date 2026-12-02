@@ -1,6 +1,8 @@
 /**
  * Budgets (VAN-3054): a limit on an agent or a routine, in money, tokens,
  * runs, or items, over a day, a week, or a month in the estate's time zone.
+ * An admin also sets a limit for all of one person's agents together, and a
+ * cap for the house (every agent in the organization), held the same way.
  * What was spent is read from what runs reported: each run record's cost
  * and tokens, the runs an agent or a routine started, and the items they
  * took. The queue gives no work past a budget, a claim past it is refused,
@@ -20,10 +22,10 @@ export type Measure = (typeof MEASURES)[number];
 export const SPANS = ['day', 'week', 'month'] as const;
 export type BudgetSpan = (typeof SPANS)[number];
 
-/** What a budget limits: an agent by id, or a routine by id. */
-export type Subject = { readonly agent: string } | { readonly routine: string };
+/** What a budget limits: an agent by id, a routine by id, every agent of one person, or every agent in the house. */
+export type Subject = { readonly agent: string } | { readonly routine: string } | { readonly person: string } | { readonly house: true };
 
-export const subjectKey = (s: Subject): string => ('agent' in s ? `agent:${s.agent}` : `routine:${s.routine}`);
+export const subjectKey = (s: Subject): string => ('agent' in s ? `agent:${s.agent}` : 'routine' in s ? `routine:${s.routine}` : 'person' in s ? `person:${s.person}` : 'house');
 
 export interface Budget {
   readonly subject: Subject;
@@ -46,7 +48,7 @@ interface Row {
   readonly set_at: Date;
 }
 
-const subjectOf = (key: string): Subject => (key.startsWith('agent:') ? { agent: key.slice(6) } : { routine: key.slice(8) });
+const subjectOf = (key: string): Subject => (key.startsWith('agent:') ? { agent: key.slice(6) } : key.startsWith('routine:') ? { routine: key.slice(8) } : key.startsWith('person:') ? { person: key.slice(7) } : { house: true });
 const fromRow = (r: Row): Budget => ({ subject: subjectOf(r.subject), measure: r.measure, amount: Number(r.amount), currency: r.currency, span: r.span, setBy: r.set_by, setAt: new Date(r.set_at).toISOString() });
 
 /** The budgets on these subjects. */
@@ -69,14 +71,20 @@ export function windowStart(span: BudgetSpan, at: Date = new Date()): Date {
   return instantOf(Date.UTC(w.getUTCFullYear(), w.getUTCMonth(), w.getUTCDate() - ((w.getUTCDay() + 6) % 7)));
 }
 
-/** The item events a subject's runs made: an agent's own, or the runs a routine fired. */
+/** The item events a subject's runs made: an agent's own, the runs a routine fired, every agent's of one person, or every agent's in the house. */
 function eventsOf(s: Subject): string {
-  return 'agent' in s ? 'e.agent_id = $2' : 'e.run in (select f.run from routine_fires f where f.routine_id = $2 and f.held is null)';
+  if ('agent' in s) return 'e.agent_id = $2';
+  if ('routine' in s) return 'e.run in (select f.run from routine_fires f where f.routine_id = $2 and f.held is null)';
+  if ('person' in s) return 'e.agent_id is not null and e.actor_id = $2';
+  return 'e.agent_id is not null and e.org_id = $2';
 }
+
+/** The id a subject's queries take as $2: the house's is its organization. */
+const idOf = (s: Subject, orgId: string): string => ('agent' in s ? s.agent : 'routine' in s ? s.routine : 'person' in s ? s.person : orgId);
 
 /** What a subject spent of one measure since `from`. */
 export async function spent(db: Db, orgId: string, b: Pick<Budget, 'subject' | 'measure' | 'currency'>, from: Date): Promise<number> {
-  const id = 'agent' in b.subject ? b.subject.agent : b.subject.routine;
+  const id = idOf(b.subject, orgId);
   const run = "e.data -> 'run' -> 'cost'";
   let sql: string;
   const params: unknown[] = [orgId, id, from];
@@ -89,10 +97,14 @@ export async function spent(db: Db, orgId: string, b: Pick<Budget, 'subject' | '
       sql = `select coalesce(sum((${run} ->> 'tokens')::numeric), 0) as n from item_events e where e.org_id = $1 and e.type = 'ran' and ${eventsOf(b.subject)} and e.at >= $3`;
       break;
     case 'runs':
-      sql = 'agent' in b.subject ? 'select count(*) as n from runs r where r.org_id = $1 and r.agent_id = $2 and r.started_at >= $3' : 'select count(*) as n from routine_fires f where f.org_id = $1 and f.routine_id = $2 and f.held is null and f.at >= $3';
+      sql =
+        'agent' in b.subject ? 'select count(*) as n from runs r where r.org_id = $1 and r.agent_id = $2 and r.started_at >= $3'
+        : 'routine' in b.subject ? 'select count(*) as n from routine_fires f where f.org_id = $1 and f.routine_id = $2 and f.held is null and f.at >= $3'
+        : 'person' in b.subject ? 'select count(*) as n from runs r where r.org_id = $1 and r.user_id = $2 and r.agent_id is not null and r.started_at >= $3'
+        : 'select count(*) as n from runs r where r.org_id = $1 and r.org_id = $2 and r.agent_id is not null and r.started_at >= $3';
       break;
     case 'items':
-      sql = 'agent' in b.subject ? "select count(distinct e.item_id) as n from item_events e where e.org_id = $1 and e.type = 'claimed' and e.agent_id = $2 and e.at >= $3" : 'select count(distinct x) as n from routine_fires f, unnest(f.items) x where f.org_id = $1 and f.routine_id = $2 and f.held is null and f.at >= $3';
+      sql = 'routine' in b.subject ? 'select count(distinct x) as n from routine_fires f, unnest(f.items) x where f.org_id = $1 and f.routine_id = $2 and f.held is null and f.at >= $3' : `select count(distinct e.item_id) as n from item_events e where e.org_id = $1 and e.type = 'claimed' and ${eventsOf(b.subject)} and e.at >= $3`;
       break;
   }
   return Number((await maybe<{ n: string | number }>(db, sql, params))?.n ?? 0);
@@ -128,11 +140,24 @@ export async function standings(db: Db, orgId: string, subjects: readonly Subjec
 /** A budget reached, in words: `20 USD this month, and 20.40 USD is spent`. */
 export const reachedText = (s: Standing): string => `${amountText(s.budget.measure, s.budget.amount, s.budget.currency)} ${SPAN_WORDS[s.budget.span]}, and ${amountText(s.budget.measure, s.spent, s.budget.currency)} ${s.budget.measure === 'runs' || s.budget.measure === 'items' ? 'are' : 'is'} used`;
 
-/** The first budget an agent, or the routine its run was fired by, has reached; undefined while both are within theirs. */
-export async function reached(db: Db, orgId: string, who: { readonly agentId?: string | null | undefined; readonly routineId?: string | null | undefined }, at = new Date()): Promise<{ standing: Standing; whose: 'agent' | 'routine' } | undefined> {
-  const subjects: Subject[] = [...(who.agentId ? [{ agent: who.agentId }] : []), ...(who.routineId ? [{ routine: who.routineId }] : [])];
+/** Whose budget a hit is: the agent's, the routine's, its person's limit for all their agents, or the house's cap. */
+export type Whose = 'agent' | 'routine' | 'person' | 'house';
+
+const whoseOf = (s: Subject): Whose => ('agent' in s ? 'agent' : 'routine' in s ? 'routine' : 'person' in s ? 'person' : 'house');
+
+/** The first budget an agent's run has reached: its agent's, the routine's that fired it, its person's limit, or the house's cap; undefined while all are within theirs. */
+export async function reached(db: Db, orgId: string, who: { readonly agentId?: string | null | undefined; readonly routineId?: string | null | undefined; readonly personId?: string | null | undefined }, at = new Date()): Promise<{ standing: Standing; whose: Whose } | undefined> {
+  const subjects: Subject[] = [...(who.agentId ? [{ agent: who.agentId }] : []), ...(who.routineId ? [{ routine: who.routineId }] : []), ...(who.personId ? [{ person: who.personId }] : []), { house: true }];
   const hit = (await standings(db, orgId, subjects, at)).find((s) => s.reached);
-  return hit ? { standing: hit, whose: 'agent' in hit.budget.subject ? 'agent' : 'routine' } : undefined;
+  return hit ? { standing: hit, whose: whoseOf(hit.budget.subject) } : undefined;
+}
+
+/** A hit in a sentence's own words: who reached what. */
+export function hitWords(whose: Whose, agent: string, routine?: string): { readonly what: string; readonly whose: string } {
+  if (whose === 'routine') return { what: `${agent} under ${routine}`, whose: `${routine} reached its budget` };
+  if (whose === 'person') return { what: `${agent}, with every agent of its person`, whose: 'your agents together reached the limit an admin set for them' };
+  if (whose === 'house') return { what: `${agent}, with every agent in the house`, whose: "the house's agents together reached the house's cap" };
+  return { what: agent, whose: 'you reached your budget' };
 }
 
 /**
@@ -163,10 +188,10 @@ export async function tellReached(ctx: AppContext, orgId: string, people: readon
 export async function budgetStop(ctx: AppContext, p: Principal): Promise<string | undefined> {
   if (!p.agent || p.module) return undefined;
   const fired = p.run ? await routineOfRun(ctx.db, p.orgId, p.run) : undefined;
-  const hit = await reached(ctx.db, p.orgId, { agentId: p.agent.id, routineId: fired?.routine.id });
+  const hit = await reached(ctx.db, p.orgId, { agentId: p.agent.id, routineId: fired?.routine.id, personId: p.userId });
   if (!hit) return undefined;
   const grantor = fired ? (await maybe<{ granted_by: string }>(ctx.db, 'select granted_by from standing_delegations where id = $1', [fired.routine.delegationId]))?.granted_by : undefined;
-  const what = hit.whose === 'routine' ? `${p.agent.label} under ${ROUTINES}/${fired!.routine.number}` : p.agent.label;
-  await tellReached(ctx, p.orgId, [p.userId, ...(grantor ? [grantor] : [])], what, hit.standing);
-  return `${hit.whose === 'routine' ? `${ROUTINES}/${fired!.routine.number}` : 'you'} reached ${hit.whose === 'routine' ? 'its' : 'your'} budget of ${reachedText(hit.standing)}`;
+  const words = hitWords(hit.whose, p.agent.label, fired ? `${ROUTINES}/${fired.routine.number}` : undefined);
+  await tellReached(ctx, p.orgId, [p.userId, ...(grantor ? [grantor] : [])], words.what, hit.standing);
+  return `${words.whose} of ${reachedText(hit.standing)}`;
 }

@@ -142,7 +142,8 @@ export function settingsPage(f: SettingsFrame, o: SettingsPageOptions): string {
  * Every settings control saves itself: a `vt-pick` from a segmented control
  * or a menu button with `data-pref` puts that preference, a `.switch` with
  * `data-pref` puts true or false, and `[data-pref-reset]` puts one back on
- * its default. The toast says it saved, and a change that redraws the
+ * its default. They write the reader's own, or the organization's defaults
+ * where the page says so (`data-pref-api`). The toast says it saved, and a change that redraws the
  * frame (the look, the rail) reloads. A `[data-revoke]` button (a token,
  * an app, an agent, a deputy) asks once more, then deletes it through the
  * API (`data-what` names the collection) and takes its row away.
@@ -150,9 +151,10 @@ export function settingsPage(f: SettingsFrame, o: SettingsPageOptions): string {
 export const SETTINGS_SCRIPT = `(function(){var t=document.getElementById('toast');
 window.vtSay=function(s){if(!t)return;t.querySelector('span').textContent=s;t.hidden=false;clearTimeout(t._h);t._h=setTimeout(function(){t.hidden=true},2600)};
 function value(el,v){var k=el.getAttribute('data-kind');return k==='bool'?v==='true':v}
-function put(name,v,reload){var b={};b[name]=v;return vtSend('PUT','/api/v1/me/prefs',b).then(function(){vtSay('Saved.');if(reload)location.reload()}).catch(function(e){vtSay(e.message||'That did not save. Try again.')})}
+function api(){var a=document.querySelector('[data-pref-api]');return a?a.getAttribute('data-pref-api'):'/api/v1/me/prefs'}
+function put(name,v,reload){var b={};b[name]=v;return vtSend('PUT',api(),b).then(function(){vtSay('Saved.');if(reload)location.reload()}).catch(function(e){vtSay(e.message||'That did not save. Try again.')})}
 document.addEventListener('vt-pick',function(e){var el=e.target.closest('[data-pref]');if(!el)return;var name=el.getAttribute('data-pref');put(name,value(el,e.detail.value),el.hasAttribute('data-reload'));document.dispatchEvent(new CustomEvent('vt-pref',{detail:{name:name,value:e.detail.value}}))});
 document.addEventListener('click',function(e){var s=e.target.closest('.switch[data-pref]');if(s){var on=s.getAttribute('aria-checked')!=='true';s.setAttribute('aria-checked',String(on));put(s.getAttribute('data-pref'),on,s.hasAttribute('data-reload'));return}
-var r=e.target.closest('[data-pref-reset]');if(r){vtSend('DELETE','/api/v1/me/prefs/'+encodeURIComponent(r.getAttribute('data-pref-reset'))).then(function(){location.reload()}).catch(function(x){vtSay(x.message||'That did not work.')});return}
+var r=e.target.closest('[data-pref-reset]');if(r){vtSend('DELETE',api()+'/'+encodeURIComponent(r.getAttribute('data-pref-reset'))).then(function(){location.reload()}).catch(function(x){vtSay(x.message||'That did not work.')});return}
 var v=e.target.closest('[data-revoke]');if(!v||v.disabled)return;if(!v.hasAttribute('data-sure')){v.setAttribute('data-sure','');v.classList.add('danger');v.textContent=v.textContent+' it';return}v.disabled=true;
 vtSend('DELETE','/api/v1/'+(v.getAttribute('data-what')||'tokens')+'/'+encodeURIComponent(v.getAttribute('data-revoke'))).then(function(){var row=v.closest('.st-tr,.st-card,li');if(row)row.remove();vtSay('Done.')}).catch(function(x){v.disabled=false;vtSay(x.message||'That did not work.')})})})();`;
