@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.124.0](https://github.com/orchard-suite/vantage/compare/v4.123.2...v4.124.0) (2026-12-02)
+
+### Features
+
+* **vantage:** add in place, limit work in flight ([ec9154e](https://github.com/orchard-suite/vantage/commit/ec9154e2701670663528edad5b9da2f0f518dfa4))
+
 ## [4.123.2](https://github.com/orchard-suite/vantage/compare/v4.123.1...v4.123.2) (2026-12-02)
 
 ### Bug Fixes
