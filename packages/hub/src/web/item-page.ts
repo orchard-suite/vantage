@@ -1,12 +1,13 @@
 /**
- * The page of one tracked item, in the record page's shape (VAN-5010): the
- * work on the left (what it waits on, where its commits went, what the work
- * is, its parts and links, notes, files, and history) and a rail beside it
- * for where it stands, who answers for it and works it, its fields, when it
- * should be done, and the moves open to the reader. On a phone the rail
- * follows the title. Dates and times read on the estate's clock. The page
- * offers only the moves the gate opens to the reader, and every button
- * calls the same verbs the API and the agents call.
+ * The page of one tracked item as a case file (VAN-5017): what it is part
+ * of, a header with its ring, key, title, and a state button that moves
+ * it; what it waits on, its live run, what the work is, its parts and
+ * links; then one timeline of people, agents, and proof with every field
+ * change old to new. Its properties sit in a side column, folded into
+ * groups: who answers for it and works it, its plan, and where it comes
+ * from. On a phone the side column follows the header. The page offers
+ * only the moves the gate opens to the reader, and every button calls the
+ * same verbs the API and the agents call.
  */
 import type { AccessibleWorkspace } from '../authz.ts';
 import type { BaseKind, KeyLinks } from '@vantage/model';
@@ -24,19 +25,21 @@ import { proposalSection } from './proposal-view.ts';
 import { goalSection, type Reading } from './goal-view.ts';
 import { standingSection, type Barred, type EvidenceRow } from './work-evidence.ts';
 import { dayText, whenText } from '../day.ts';
-import { historyLine, named, person, ring } from './marks.ts';
-import { agentFace } from './grammar.ts';
-import { writerFace } from './writer.ts';
-import { itemCrumbs, linksSection, partsSection, planHref, setsDateHtml } from './item-tree.ts';
+import { named, ring } from './marks.ts';
+import { linksSection, partsSection, planHref, setsDateHtml } from './item-tree.ts';
 import type { Related } from '../tracking/related.ts';
 import { AGENT_LABELS } from './insight-view.ts';
+import { agentFace, keyChip, menuButton, nobody, pageHeader, personFace, personLine } from './grammar.ts';
+import type { TimelineEntry } from './item-timeline.ts';
+import { timelineHtml } from './item-timeline-view.ts';
 
 export interface ItemPageModel {
   readonly card: Card;
   readonly body: string;
   readonly moves: readonly MoveOption[];
-  readonly notes: readonly string[];
-  readonly history: readonly string[];
+  /** Its timeline, oldest first, and how many events it has in all. */
+  readonly timeline: readonly TimelineEntry[];
+  readonly events: number;
   readonly files: readonly { id: string; name: string; size: number }[];
   /** Whether the reader writes the workspace: notes and holds are theirs to make. */
   readonly author: boolean;
@@ -92,59 +95,85 @@ function whenSection(o: Outlook, keys: KeyLinks, r: Related): string {
   const open = o.waits.filter((w) => w.class !== 'done');
   const after = open.length ? ` Counted from when ${list(open.map((w) => keyedHtml(w.key, keys)))} ${open.length > 1 ? 'finish' : 'finishes'}.` : '';
   const basis = o.fromParts ? escapeHtml(named(o.basis)).replace(/(\d+ open parts?)/, '<a href="#parts">$1</a>') + setsDateHtml(r) : escapeHtml(named(o.basis));
-  return `<section class="rl-sec item-when" aria-labelledby="w-when"><h2 id="w-when">When it should be done</h2><div class="tiles">${o.p50 === o.p85 ? `<div><small>Almost surely by</small><strong>${escapeHtml(dayText(o.p50))}</strong></div>` : `<div><small>Likely by</small><strong>${escapeHtml(dayText(o.p50))}</strong></div><div><small>Almost surely by</small><strong>${escapeHtml(dayText(o.p85))}</strong></div>`}</div><p>${basis}${after}</p></section>`;
+  return `<section class="cs-card item-when" aria-labelledby="w-when"><h2 id="w-when">When it should be done</h2><div class="tiles">${o.p50 === o.p85 ? `<div><small>Almost surely by</small><strong>${escapeHtml(dayText(o.p50))}</strong></div>` : `<div><small>Likely by</small><strong>${escapeHtml(dayText(o.p50))}</strong></div><div><small>Almost surely by</small><strong>${escapeHtml(dayText(o.p85))}</strong></div>`}</div><p>${basis}${after}</p></section>`;
 }
 
 /** A scope the tree does not name, as a person says it: "program:shop" is "shop, a program". */
 const scopeWords = (scope: string): string => scope.replace(/^([a-z-]+):(.+)$/, (_, kind: string, name: string) => `${name}, a ${kind}`);
 
-/** What else the owner is to the item, as tags beside their name, so the rail names them once. */
+/** What else the owner is to the item, as tags beside their name, so the column names them once. */
 function ownerAlso(c: Card): string {
   const also = [...(c.holders.length === 1 && c.holders[0] === c.owner ? ['Holder'] : []), ...(c.asker && c.asker === c.owner ? ['Asker'] : [])];
   return also.map((a) => `<span class="role">${a}</span>`).join('');
 }
 
-/** A move as one button; a move that needs a note opens its note first. */
-function moveHtml(api: string, o: MoveOption): string {
-  const label = `<span title="Moves it to ${escapeHtml(o.toText)}">${escapeHtml(o.label.charAt(0).toUpperCase() + o.label.slice(1))}</span>`;
-  const primary = o.to === 'done' ? ' primary' : '';
-  if (!o.needs.includes('note')) return `<form class="work-move" data-api="${escapeHtml(api)}/move" data-to="${escapeHtml(o.to)}"><button class="btn sm${primary}">${label}</button></form>`;
-  return `<details class="dec-decline item-mv"><summary class="btn sm${primary}">${label}</summary><form class="work-move" data-api="${escapeHtml(api)}/move" data-to="${escapeHtml(o.to)}"><input class="field" name="note" maxlength="4000" placeholder="Why: ${escapeHtml(o.label)}" aria-label="Note for ${escapeHtml(o.label)}" required><button class="btn sm${primary}">${escapeHtml(`${o.label.charAt(0).toUpperCase()}${o.label.slice(1)}`)}, with this note</button></form></details>`;
+const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+
+/**
+ * The state button: the state it stands in, opening the moves open to the
+ * reader. A move that needs a note opens its note form under the header;
+ * the rest move at once. Each form posts to the item's move verb.
+ */
+function stateButton(api: string, c: Card, moves: readonly MoveOption[]): { button: string; forms: string } {
+  const label = `${c.stateText}`;
+  if (!moves.length) return { button: `<span class="cs-state">${ring(c.class)}${escapeHtml(cap(label))}</span>`, forms: '' };
+  const button = `<div class="cs-statebtn" data-moves>${ring(c.class)}${menuButton({ label: cap(label), ariaLabel: `${cap(label)}: move it`, align: 'left', name: 'move', items: moves.map((o) => ({ label: `${cap(o.label)}, to ${o.toText}`, value: o.to })) })}</div>`;
+  const forms = moves.map((o) => (o.needs.includes('note')
+    ? `<form class="work-move cs-note" data-api="${escapeHtml(api)}/move" data-to="${escapeHtml(o.to)}" hidden><label class="sr-only" for="mv-${escapeHtml(o.to)}">Why: ${escapeHtml(o.label)}</label><input class="field" id="mv-${escapeHtml(o.to)}" name="note" maxlength="4000" placeholder="Why: ${escapeHtml(o.label)}" required><button class="btn sm${o.to === 'done' ? ' primary' : ''}">${escapeHtml(cap(o.label))}, with this note</button><button type="button" class="btn sm ghost" data-note-cancel>Cancel</button></form>`
+    : `<form class="work-move" data-api="${escapeHtml(api)}/move" data-to="${escapeHtml(o.to)}" hidden><button>${escapeHtml(o.label)}</button></form>`)).join('');
+  return { button, forms };
 }
 
-/** A label's name as a heading: its first letter up. */
-const labelName = (name: string): string => name.charAt(0).toUpperCase() + name.slice(1);
+/** The state button's picks: a move with a note opens its form, any other moves now. */
+export const STATE_SCRIPT = `document.addEventListener('vt-pick',function(e){var s=e.target.closest('[data-moves] .select');if(!s)return;var box=s.closest('.case'),f=box&&box.querySelector('form.work-move[data-to="'+e.detail.value+'"]');if(!f)return;box.querySelectorAll('form.cs-note').forEach(function(x){x.hidden=x!==f});if(f.querySelector('[name=note]')){f.hidden=false;f.querySelector('[name=note]').focus()}else if(f.requestSubmit)f.requestSubmit();else f.querySelector('button').click()});
+document.addEventListener('click',function(e){var b=e.target.closest('[data-note-cancel]');if(b)b.closest('form').hidden=true});`;
 
 /** The page body of one item; the route wraps it in the app frame. */
-export function itemBody(ws: AccessibleWorkspace | undefined, wsName: string, m: ItemPageModel): string {
+export function itemBody(ws: AccessibleWorkspace | undefined, m: ItemPageModel): string {
   const c = m.card;
   const api = `/api/v1/items/${encodeURIComponent(c.key)}`;
-  const crumbs = ws ? itemCrumbs(ws, wsName, c.kind, c.key, c.related) : '';
-  // Its own plan when it has parts, and its parent's, where it sits among its siblings.
   const parent = c.related.chain[c.related.chain.length - 1];
-  const plan = `${ws && c.related.partsTotal ? `<a href="${escapeHtml(planHref(ws.slug, c.key))}">Open in plan</a>` : ''}${parent ? `<a href="${escapeHtml(planHref(parent.workspace, parent.key))}">Open ${escapeHtml(parent.key)}'s plan</a>` : ''}`;
-  const flow = m.flowUrl ? `<a href="${escapeHtml(m.flowUrl)}">How ${escapeHtml(c.kindName)} flows</a>` : m.lifecycleUrl ? `<a href="${escapeHtml(m.lifecycleUrl)}">How ${escapeHtml(c.kindName)} moves</a>` : `<span>follows the hub's ${escapeHtml((m.shipped ?? 'work-item').replace('-', ' '))} lifecycle</span>`;
+  // The parent names an item, with the chain above it as keys, top first.
+  const above = c.related.chain.slice(0, -1).map((x) => `${keyChip(x.key, x.url, { title: x.title })}${ico('right', 12)}`).join('');
+  const partOf = parent ? `<p class="cs-part">${ico('layers', 14)}<span>Part of</span>${above}${keyChip(parent.key, parent.url, { title: parent.title })}<a href="${escapeHtml(parent.url)}">${escapeHtml(parent.title)}</a></p>` : '';
+  const flow = m.flowUrl ? `<a href="${escapeHtml(m.flowUrl)}">How ${escapeHtml(c.kindName)} flows</a>` : m.lifecycleUrl ? `<a href="${escapeHtml(m.lifecycleUrl)}">How ${escapeHtml(c.kindName)} moves</a>` : '';
+  const plan = ws && c.related.partsTotal ? `<a href="${escapeHtml(planHref(ws.slug, c.key))}">Open in plan</a>` : '';
   const source = c.source ? `<span>${trackerMark(c.source.tracker, `${c.source.live ? 'Mirrored from' : 'Came from'} ${trackerName(c.source.tracker)} ${c.source.ticket}`)} <a class="link" href="${escapeHtml(c.source.url)}">${escapeHtml(c.source.ticket)}</a></span>` : '';
-  const head = `<header class="rec-head item-head">${crumbs}<p class="rec-kick">${ring(c.class)}<span class="ib-key">${escapeHtml(c.key)}</span><span>${escapeHtml(c.kindName)}</span>${source}</p><h1>${escapeHtml(c.title)}</h1><div class="ws-meta">${flow}${plan}</div></header>`;
+  const head = pageHeader({ tile: { form: 'item', ring: c.class }, title: c.title, large: true, sub: [keyChip(c.key, ws ? `/w/${encodeURIComponent(ws.slug)}/work/${encodeURIComponent(c.key)}` : undefined), escapeHtml(c.kindName), flow, plan, source] });
+  const state = stateButton(api, c, m.moves.filter((o) => !(m.insight?.acts && o.to === 'dismissed')));
+  // A person stops an agent's run by letting go of its claim for it (VAN-3080): the claim ends, and the run changes the item no more.
+  const stopBtn = m.stops ? `<button class="btn sm" type="button" data-work="${escapeHtml(api)}/release" data-body="${escapeHtml(JSON.stringify({ person: m.stops }))}" title="End the claim; the run's next change to this item is refused">${ico('close', 14)}Stop this run</button>` : '';
+  const holdBtn = m.author ? `<button role="menuitem" type="button" data-work="${escapeHtml(api)}/${m.held ? 'release' : 'hold'}">${m.held ? 'Release item' : 'Hold it'}</button>` : '';
+  const watchBtn = `<button role="menuitem" type="button" data-work="${escapeHtml(api)}/${m.watching ? 'release' : 'hold'}" data-body='{"watch":true}' title="${m.watching ? 'Stop hearing about it' : 'Hear about its questions, answers, due dates, and lapsed runs without holding it'}">${m.watching ? 'Stop watching' : 'Watch'}</button>`;
+  const more = `<details class="item-more"><summary class="btn sm" aria-label="More acts">${ico('more', 15)}</summary><div class="menu" role="menu">${holdBtn}${watchBtn}</div></details>`;
+  const owner = c.owner ? personLine(c.owner) : nobody();
+  const chips = `<div class="cs-chips work-actions item-acts" aria-label="Where it stands">${state.button}<span class="cs-chip">${owner}</span>${typeof c.labels['horizon'] === 'string' ? `<span class="cs-chip">${escapeHtml(c.labels['horizon'])}</span>` : ''}${typeof c.labels['size'] === 'string' ? `<span class="cs-chip">${escapeHtml(c.labels['size'])}</span>` : ''}${stopBtn}${more}${state.forms}<p class="work-error" role="alert" hidden></p></div>`;
   const row = (label: string, value: string): string => `<dt>${label}</dt><dd>${value}</dd>`;
-  const people = (names: readonly string[]): string => names.map(person).join('');
-  const props = [
-    row('Status', `${ring(c.class)}<b>${escapeHtml(c.stateText)}</b><span class="since">since ${escapeHtml(dayText(c.since))}</span>`),
-    row('Owner', c.owner ? `${people([c.owner])}${ownerAlso(c)}` : '<span class="none">Nobody</span>'),
-    ...(c.holders.some((h) => h !== c.owner) ? [row('Held by', people(c.holders))] : []),
+  const people = (names: readonly string[]): string => names.map((n) => personLine(n)).join('');
+  const shownLabels = Object.entries(c.labels).filter(([k]) => !(c.due && k === 'due') && !(m.insight && AGENT_LABELS.has(k)));
+  const who = [
+    row('Owner', c.owner ? `${personLine(c.owner)}${ownerAlso(c)}` : nobody()),
+    row('Held by', c.holders.length ? people(c.holders) : nobody()),
     // A run whose bridge beats works it now; one with no bridge holds it until its claim runs out (VAN-3080).
-    ...(c.working ? [row('Working', `${agentFace(c.working.by, !!c.working.seen)}<span>${escapeHtml(c.working.seen ? `${c.working.by}, working now` : `${c.working.by}, until ${whenText(c.working.until)}`)}</span>`)] : []),
-    ...(c.resume ? [row('Working', `${agentFace(c.resume.agent, false)}<span>${escapeHtml(`Stopped before it finished; held for ${c.resume.agent} to resume until ${whenText(c.resume.until)}`)}</span>`)] : []),
-    ...(c.delegated ? [row('Delegated', escapeHtml(c.delegated))] : []),
+    ...(c.working ? [row('Working', `<span class="who-line">${agentFace(c.working.by, !!c.working.seen, 'sm')}<span>${escapeHtml(named(c.working.seen ? `${c.working.by}, working now` : `${c.working.by}, until ${whenText(c.working.until)}`))}</span></span>`)] : []),
+    ...(c.resume ? [row('Working', `<span class="who-line">${agentFace(c.resume.agent, false, 'sm')}<span>${escapeHtml(`Stopped before it finished; held for ${c.resume.agent} to resume until ${whenText(c.resume.until)}`)}</span></span>`)] : []),
+    ...(c.delegated ? [row('Delegated', escapeHtml(named(c.delegated)))] : []),
+    ...(c.asker && c.asker !== c.owner ? [row('Asked by', people([c.asker]))] : []),
+    ...(c.watchers.length ? [row('Watching', `<span class="cs-faces">${c.watchers.map((w) => personFace(w, 'sm')).join('')}</span>`)] : []),
+  ];
+  const planRows = [
+    row('State', `${ring(c.class)}<b>${escapeHtml(c.stateText)}</b><span class="since">since ${escapeHtml(dayText(c.since))}</span>`),
+    ...(parent ? [row('Parent', `${keyChip(parent.key, parent.url)}<a href="${escapeHtml(parent.url)}">${escapeHtml(parent.title)}</a>`)] : []),
     ...(c.due ? [row('Due', `${escapeHtml(dueText(c.due))}${c.due.overdue ? ' <span class="pill bad">Overdue</span>' : ''}`)] : []),
-    ...Object.entries(c.labels).filter(([k]) => !(c.due && k === 'due') && !(m.insight && AGENT_LABELS.has(k))).map(([k, v]) => row(escapeHtml(labelName(k)), keyedHtml(String(v), m.keys))),
+    ...shownLabels.map(([k, v]) => row(escapeHtml(cap(k)), keyedHtml(String(v), m.keys))),
     ...(c.span ? [row('Span', escapeHtml(spanText(c.span)))] : []),
     ...(c.milestone ? [row('Milestone', escapeHtml(rollupText(c.milestone)))] : []),
     ...(c.exposure ? [row('Exposure', escapeHtml(c.exposure))] : []),
     // A milestone's forecast has no outlook yet: its line stays here.
     ...(c.forecast && !c.outlook ? [row('Forecast', keyedHtml(c.forecast, m.keys))] : []),
-    ...(c.asker && c.asker !== c.owner ? [row('Asked by', people([c.asker]))] : []),
-    ...(c.watchers.length ? [row('Watched by', people(c.watchers))] : []),
+    ...(c.proof ? [row('Proof', keyedHtml(c.proof, m.keys))] : []),
+  ];
+  const whence = [
     ...(c.scope ? [row('Scope', escapeHtml(m.scopeText ?? scopeWords(c.scope)))] : []),
     ...(c.unreadable ? [row('Cannot read', escapeHtml(c.unreadable.join('; ')))] : []),
     // A mirrored item says where it is kept and where to change it, while its workspace mirrors (VAN-3076).
@@ -152,34 +181,24 @@ export function itemBody(ws: AccessibleWorkspace | undefined, wsName: string, m:
       ? [row('Source', `${escapeHtml(trackerName(c.source.tracker))} <code>${escapeHtml(c.source.ticket)}</code>`), row('Read only in Vantage', 'Yes'), row('Edit at', `<a class="link" href="${escapeHtml(c.mirrored.editAt)}">Change it in ${escapeHtml(trackerName(c.source.tracker))}</a>`)]
       : c.ref ? [row("Owner's key", `<code>${escapeHtml(c.ref)}</code>`)] : []),
     ...(c.revision ? [row('Revision', `<code>${escapeHtml(c.revision)}</code>`)] : []),
+    ...(m.lifecycleUrl || m.flowUrl ? [] : [row('Lifecycle', escapeHtml(`The hub's ${(m.shipped ?? 'work-item').replace('-', ' ')} lifecycle`))]),
   ];
-  const holdBtn = m.author ? `<button role="menuitem" type="button" data-work="${escapeHtml(api)}/${m.held ? 'release' : 'hold'}">${m.held ? 'Let go of it' : 'Hold it'}</button>` : '';
-  const watchBtn = `<button role="menuitem" type="button" data-work="${escapeHtml(api)}/${m.watching ? 'release' : 'hold'}" data-body='{"watch":true}' title="${m.watching ? 'Stop hearing about it' : 'Hear about its questions, answers, due dates, and lapsed runs without holding it'}">${m.watching ? 'Stop watching' : 'Watch'}</button>`;
-  // An insight with acts of its own offers them in place of the plain dismiss.
-  const moves = m.moves.filter((o) => !(m.insight?.acts && o.to === 'dismissed')).map((o) => moveHtml(api, o)).join('');
-  // A person stops an agent's run by letting go of its claim for it (VAN-3080): the claim ends, and the run changes the item no more.
-  const stopBtn = m.stops ? `<button class="btn sm" type="button" data-work="${escapeHtml(api)}/release" data-body="${escapeHtml(JSON.stringify({ person: m.stops }))}" title="End the claim; the run's next change to this item is refused">Stop this run</button>` : '';
-  const more = `<details class="item-more"><summary class="btn sm" aria-label="More acts">${ico('more', 15)}</summary><div class="menu" role="menu">${holdBtn}${watchBtn}</div></details>`;
-  const actions = `<section class="rl-sec work-actions item-acts" aria-label="Moves open to you">${moves || (m.insight?.acts ? '' : '<p class="rl-none">No move is open to you from here.</p>')}${stopBtn}${more}<p class="work-error" role="alert" hidden></p></section>`;
+  const group = (id: string, title: string, rows: readonly string[], open: boolean): string => (rows.length ? `<details class="cs-group" ${open ? 'open' : ''}><summary>${ico('chevron', 12)}<b id="${id}">${title}</b><span>${rows.length}</span></summary><dl class="rec-props">${rows.join('')}</dl></details>` : '');
   const when = c.outlook ? whenSection(c.outlook, m.keys, c.related) : '';
-  const rail = `<aside class="rec-rail" aria-label="About this item" data-live="rail"><dl class="rec-props">${props.join('')}</dl>${actions}${when}</aside>`;
+  const side = `<aside class="cs-side" aria-label="About this item" data-live="rail"><section class="cs-card cs-props"><h2>Properties</h2>${group('g-who', 'People', who, true)}${group('g-plan', 'Plan', planRows, true)}${group('g-src', 'Where it comes from', whence, false)}</section>${when}</aside>`;
   const noteForm = m.author ? `<form class="work-note item-say" data-api="${escapeHtml(api)}/notes"><label class="sr-only" for="work-note">Add a note</label><textarea class="field" id="work-note" name="text" rows="2" maxlength="4000" placeholder="Add a note" required></textarea><button class="btn sm">Add note</button></form>` : '';
-  const notes = m.notes.map((n) => `<li class="note"><div class="dec-body">${bodyHtml(`${c.key}-n`, n, m.keys)}</div></li>`).join('');
-  const files = m.files.length ? `<h2>Files</h2><ul class="dec-links">${m.files.map((f) => `<li><a href="${escapeHtml(api)}/files/${encodeURIComponent(f.id)}">${escapeHtml(f.name)}</a> <span class="caps">${f.size.toLocaleString('en-US')} bytes</span></li>`).join('')}</ul>` : '';
-  // A link's line names its relation alone; a part-of link names the parent the page knows.
-  const linkWords = (t: string): string => t.replace(/\blinked part of$/, parent ? `made it a part of ${parent.key}` : 'linked it as a part').replace(/\b(un)?linked (waits on|came from|relates|duplicates|decision|proof|box|view|toward|threatens|became|adds|changes|retires)$/, (_, un: string | undefined, rel: string) => `${un ? 'removed' : 'added'} a "${rel}" link`);
-  const events = m.history.map((x) => { const h = historyLine(x); const face = writerFace(x.replace(/^\d{4}-\d\d-\d\d \d\d:\d\d(?: [A-Z]{2,5})? /, '')); return `<li>${h.at ? `<time>${escapeHtml(h.at)}</time>` : ''}<span class="item-said">${face}<span>${keyedHtml(linkWords(h.text), m.keys)}</span></span></li>`; }).join('');
-  // One stream, as a person follows the work: what happened, the notes on it, and the note they add next.
-  const activity = events || notes || noteForm ? `<h2>Activity</h2><ol class="item-history" data-live="history">${events}${notes}</ol>${noteForm}` : '';
+  const files = m.files.length ? `<section class="cs-files"><h2>Files</h2><ul class="dec-links">${m.files.map((f) => `<li><a href="${escapeHtml(api)}/files/${encodeURIComponent(f.id)}">${escapeHtml(f.name)}</a> <span class="caps">${f.size.toLocaleString('en-US')} bytes</span></li>`).join('')}</ul></section>` : '';
   const body = m.insight
     ? `<section class="work-body rec-body ins-card" aria-label="What it found">${m.insight.lead ? `<p class="ins-lead">${keyedHtml(m.insight.lead, m.keys)}</p>` : ''}${m.insight.acts}${m.insight.rest ? bodyHtml(`${c.key}-b`, m.insight.rest, m.keys) : ''}</section>`
-    : c.hasBody ? `<section class="work-body rec-body" aria-label="The work"><h2>About this work</h2>${m.body.trim() ? bodyHtml(`${c.key}-b`, m.body, m.keys) : '<p class="none">No description yet.</p>'}</section>` : '';
+    : c.hasBody ? `<section class="work-body rec-body" aria-label="The work"><h2>What the work is</h2>${m.body.trim() ? bodyHtml(`${c.key}-b`, m.body, m.keys) : '<p class="none">No description yet.</p>'}</section>` : '';
   const proposal = c.proposal ? `<article class="dec-body">${proposalSection(api, c.proposal, !!m.accepts)}</article>` : '';
   const standing = m.evidence?.length || m.barred?.length ? standingSection(m.evidence ?? [], m.barred ?? []) : '<div class="work-live" data-runs></div>';
   const goal = c.goal ? goalSection(c.key, c.goal, m.readings ?? [], m.author, c.related.workspace) : '';
   // A goal lists its children in its own section, with their weights; its Parts keep only the way to add one.
   const parts = c.goal ? { ...c.related, parts: [], partsTotal: 0, partsHidden: 0 } : c.related;
   const tree = `${goal}${partsSection(c.key, parts, m.author, m.partKinds)}${linksSection(c.related)}`;
-  const talk = activity || files ? `<section class="rec-around item-talk">${files}${activity}</section>` : '';
-  return `<div class="rec item">${head}${waitWarning(c, m.keys)}${rail}${standing}${proposal}${body}${tree}${talk}</div>`;
+  // An insight's agent labels stay out of its timeline as they stay out of its properties.
+  const entries = m.insight ? m.timeline.map((e) => ({ ...e, changes: e.changes.filter((x) => !AGENT_LABELS.has(x.field.toLowerCase())) })) : m.timeline;
+  const timeline = timelineHtml(entries, m.events, m.keys, noteForm);
+  return `<div class="case item-case">${partOf}${head}${chips}<div class="cs-body"><div class="cs-main">${waitWarning(c, m.keys)}${standing}${proposal}${body}${tree}${files}${timeline}</div>${side}</div></div>`;
 }

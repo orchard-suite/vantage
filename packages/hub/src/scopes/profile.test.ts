@@ -78,7 +78,7 @@ describe('a profile kept in the hub', () => {
     const html = await page.text();
     expect(html).toContain('Belongs to <b>Checkout</b>, a team in Payments, in Acme');
     // Neither the department's description nor the organization's heads a team's workspace.
-    expect(html).toMatch(/<h1>Beacon<\/h1>(?!<p>)/);
+    expect(html).toMatch(/<h1 class="l">Beacon<\/h1>(?!<p>)/);
     expect(html).not.toContain('Payments moves money in and out.');
     expect(html).not.toContain('Acme sells tools.');
     expect(html).toContain('<dt>Mission</dt><dd>Every tool works the first time.<span class="inherited">Inherited from Acme</span></dd>');

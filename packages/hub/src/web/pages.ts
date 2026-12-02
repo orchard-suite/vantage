@@ -19,16 +19,15 @@ import { homeHtml } from './home.ts';
 import { readerIdentity, homeDocuments, thumbnailArtifacts } from './home-data.ts';
 import type { FramePlace } from './frame.ts';
 import type { HomeUser } from './home.ts';
-import { listDecisions, listRegistries, present, recordUrl, requireDecision } from '../decisions/read.ts';
-import { countDecisions, refOf, revisionsOf } from '../decisions/repo.ts';
+import { present, recordUrl, requireDecision } from '../decisions/read.ts';
+import { refOf, revisionsOf } from '../decisions/repo.ts';
 import { itemsOfRecord } from '../decisions/items.ts';
 import { listComments, mentionTokens, onRecord } from '../comments.ts';
 import { COMMENT_SCRIPT } from './record-page.ts';
-import { STATUSES, type Registry } from '../decisions/types.ts';
-import { mayRule, ruleableIds, waits } from '../decisions/rule.ts';
+import { mayRule, waits } from '../decisions/rule.ts';
 import { workspaceAuthority } from '../governance/workspace-authority.ts';
 import { isAgent } from '../auth/principal.ts';
-import { RULE_SCRIPT, keysOf, recordMarkdown, type DecisionsTabModel } from './decisions-page.ts';
+import { RULE_SCRIPT, keysOf, recordMarkdown } from './decisions-page.ts';
 import { decisionBody } from './record-view.ts';
 import { linksFor } from '../text/links.ts';
 import { decisionCitations } from '../decisions/backlinks.ts';
@@ -54,7 +53,7 @@ import { floorRoutes } from './floor-routes.ts';
 import { flowRoutes } from './flow-routes.ts';
 import { conflictRoutes } from './conflict-routes.ts';
 import { mine } from '../tracking/mine.ts';
-import { spaceOverview } from './space-overview.ts';
+import { spacePages, recordsHref } from './space-routes.ts';
 import { personNotifications } from '../notify/notify.ts';
 import { apiHtml } from './api-page.ts';
 import { API_VERSION } from '../api/index.ts';
@@ -106,23 +105,11 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     shell: await shellNav(ctx, p),
   });
   /** The banner's model while an admin views as this person (VAN-2019). */
+  const space = spacePages(ctx, frameUser, agents);
   const viewing = async (p: Principal, by: string): Promise<Viewing> => ({ id: p.userId, ...(await readerIdentity(ctx.db, p)), people: await viewablePeople(ctx.db, p.orgId, by) });
 
   // The Library and search come first: they send the old addresses they replace on before the home and workspace pages draw.
   app.route('/', libraryRoutes(ctx, frameUser, agents));
-
-  /** The Decisions tab: the registry asked for (or the first), its records, and the filter from the query. */
-  const decisionsTabModel = async (p: Principal, registries: readonly Registry[], q: Record<string, string>): Promise<DecisionsTabModel> => {
-    const current = registries.find((r) => r.prefix === q['registry']) ?? registries[0];
-    const category = q['category'] !== undefined && /^\d$/.test(q['category']) ? Number(q['category']) : undefined;
-    const status = STATUSES.find((s) => s === q['status']);
-    const words = q['q']?.trim() || undefined;
-    if (!current) return { registries, all: [], shown: [], filter: {} };
-    const all = await listDecisions(ctx, p, current.prefix);
-    const shown = category === undefined && !status && !words ? all : await listDecisions(ctx, p, current.prefix, { category, status, query: words });
-    const ruleable = await ruleableIds(ctx.dbRead, p, shown.filter((d) => d.status === 'proposed').map((d) => d.id));
-    return { registries, current, all, shown, ruleable, filter: { registry: current.prefix, category, status, q: words } };
-  };
 
   app.get('/', async (c) => {
     const p = c.get('principal');
@@ -161,14 +148,14 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const asked = c.req.query('tab');
     // The Runs tab became the Floor, narrowed to this space (VAN-5017).
     if (asked === 'runs') return c.redirect(`/floor?space=${encodeURIComponent(workspace.slug)}`, 301);
-    const registries = await listRegistries(ctx, p, workspace.slug);
-    const tab: WorkspaceTab = asked === 'journal' && keepsJournal(workspace) ? 'journal' : asked === 'decisions' || asked === 'work' || asked === 'analytics' || asked === 'connectors' || asked === 'publications' || asked === 'activity' || asked === 'settings' || (asked === 'members' && workspace.granted === 'author') ? asked : 'overview';
-    // Counts on the tabs come with every tab; the lists are cheap at workspace scale.
+    const tab: WorkspaceTab | undefined = asked === 'journal' && keepsJournal(workspace) ? 'journal' : asked === 'work' || asked === 'analytics' || asked === 'connectors' || asked === 'publications' || asked === 'activity' || asked === 'settings' || (asked === 'members' && workspace.granted === 'author') ? asked : undefined;
+    // The records moved to a page of their own; an old link keeps its filters.
+    if (asked === 'decisions') return c.redirect(recordsHref(workspace.slug, { registry: c.req.query('registry'), category: c.req.query('category'), status: c.req.query('status'), q: c.req.query('q') }));
+    // A space opens on its Room (VAN-5017); an unknown part does too.
+    if (!tab) return asked ? c.redirect(`/w/${encodeURIComponent(workspace.slug)}`) : space.room(c);
     const [sources, publications, members] = await Promise.all([workspaceSources(ctx, workspace), workspacePublications(ctx.db, workspace), workspace.granted === 'author' ? workspaceMembers(ctx.db, workspace) : Promise.resolve(undefined)]);
     const activity = tab === 'activity' ? await workspaceActivity(ctx.db, workspace) : undefined;
     const invites = tab === 'members' && workspace.granted === 'author' ? await workspaceInvites(ctx.db, workspace) : undefined;
-    const decisions = tab === 'decisions' ? await decisionsTabModel(p, registries, c.req.query()) : undefined;
-    const decisionCount = registries.length || tab === 'decisions' ? await countDecisions(ctx.dbRead, registries.map((r) => r.id)) : undefined;
     const kinds = await kindsIn(ctx.db, p.orgId, [workspace.id]);
     const work = tab === 'work' ? await workTabModel(ctx, p, kinds, c.req.query(), workspace) : undefined;
     const analytics = tab === 'analytics' && kinds.length ? await analyticsView(ctx, p, workspace.slug, c.req.query('p')) : undefined;
@@ -178,7 +165,6 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const setup = kinds.length ? await kindSetup(ctx, p, workspace.slug, kinds) : undefined;
     const authority = tab === 'settings' && workspace.kind === 'team' ? await workspaceAuthority(ctx.dbRead, p, workspace) : undefined;
     const journal = tab === 'journal' ? await journalView(ctx, workspace, c.req.query()) : undefined;
-    const overview = tab === 'overview' ? await spaceOverview(ctx, p, kinds, registries, decisionCount ?? 0) : undefined;
     const [scope, program] = await Promise.all([workspaceScope(ctx, p.orgId, workspace.scope), workspaceScope(ctx, p.orgId, workspace.program)]);
     const source = await mirrorView(ctx, workspace);
     const csrf = c.get('csrf');
@@ -200,9 +186,6 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
       ...(members ? { members } : {}),
       ...(activity ? { activity } : {}),
       ...(invites ? { invites } : {}),
-      ...(decisionCount !== undefined ? { decisionCount } : {}),
-      ...(decisions ? { decisions } : {}),
-      ...(overview ? { overview } : {}),
       ...(journal ? { journal } : {}),
       ...(workCount !== undefined ? { workCount } : {}),
       ...(setup ? { setup } : {}),
@@ -245,13 +228,14 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
     const csrf = c.get('csrf');
     const user = await frameUser(p);
-    const body = decisionBody(d!, workspace, spaceName(workspace, p.userId), links, await decisionCitations(ctx, p, refOf(row)), ruling, around);
+    const body = decisionBody(d!, workspace, links, await decisionCitations(ctx, p, refOf(row)), ruling, around);
     // The Inbox's pane asks for the record alone.
     if (c.req.query('pane')) return c.html(`<div class="pane">${body}</div>`);
-    return c.html(appPage({ title: `${d!.ref} ${d!.title}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'workspace', slug: workspace.slug }, node: `records:${row.prefix}`, agents, body }, `${ruling ? RULE_SCRIPT : ''}${COMMENT_SCRIPT}`));
+    return c.html(appPage({ title: `${d!.ref} ${d!.title}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'workspace', slug: workspace.slug }, node: `records:${row.prefix}`, agents, body, crumbs: [{ label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` }, { label: `${row.prefix} records`, href: recordsHref(workspace.slug, { registry: row.prefix }) }, { label: d!.ref }] }, `${ruling ? RULE_SCRIPT : ''}${COMMENT_SCRIPT}`));
   });
 
   app.route('/admin', adminRoutes(ctx, frameUser, agents));
+  app.route('/', space.routes);
   app.route('/', workRoutes(ctx, frameUser, agents));
   app.route('/', floorRoutes(ctx, frameUser, agents));
   app.route('/', flowRoutes(ctx, frameUser, agents));

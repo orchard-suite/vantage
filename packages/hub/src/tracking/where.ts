@@ -48,6 +48,8 @@ export interface FindQuery {
   readonly resuming?: string;
   /** Only items not done and not parked. */
   readonly open?: boolean;
+  /** Only items someone holds (true), or only items nobody holds (false). */
+  readonly held?: boolean;
   /** Only these items, by key. */
   readonly keys?: readonly string[];
   /** Only items kept in these workspaces, by id. */
@@ -121,6 +123,7 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
     else add((n) => live(`in (select a.id from agents a where a.org_id = i.org_id and (a.id = $${n} or lower(a.name) = lower($${n})))`), q.agent);
   }
   if (q.open) where.push("i.class not in ('done', 'parked')");
+  if (q.held !== undefined) where.push(q.held ? "i.holders <> '[]'::jsonb" : "i.holders = '[]'::jsonb");
   if (q.keys) add((n) => `i.key = any($${n}::text[])`, [...q.keys]);
   if (q.ids) add((n) => `i.id = any($${n}::text[])`, [...q.ids]);
   if (q.workspaces) add((n) => `i.workspace_id = any($${n}::text[])`, [...q.workspaces]);

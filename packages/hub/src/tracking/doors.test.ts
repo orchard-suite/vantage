@@ -137,9 +137,9 @@ describe('items through the doors', () => {
     const page = await t.app.request(`/w/${ws}/work/SW-1`, { headers: me.headers });
     expect(page.status).toBe(200);
     const html = await page.text();
-    expect(html).toContain('<span title="Moves it to Doing">Start</span>');
-    expect(html).toContain('<span title="Moves it to Dropped">Drop</span>');
-    expect(html).not.toContain('finish → Done');
+    expect(html).toContain('data-value="doing">Start, to Doing</button>');
+    expect(html).toContain('data-value="dropped">Drop, to Dropped</button>');
+    expect(html).not.toContain('Finish, to Done');
     expect(html).toContain('The price list answers from the cache.');
     const stranger = await t.bearer('stranger');
     expect((await t.app.request(`/w/${ws}/work/SW-1`, { headers: stranger.headers })).status).toBe(404);

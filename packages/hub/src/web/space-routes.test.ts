@@ -1,0 +1,93 @@
+/** A space's own pages (VAN-5017): the Room, its records, its standard and an exception, and the old tab links that lead there. */
+import { beforeAll, describe, expect, test } from 'bun:test';
+import { testApp, type TestApp } from '../testing.ts';
+import { createWorker } from '../worker/loop.ts';
+
+describe("a space's pages", () => {
+  let t: TestApp;
+  let ada: { headers: Record<string, string> };
+  let exception = '';
+  const get = (path: string) => t.app.request(path, { headers: ada.headers });
+  const page = async (path: string): Promise<string> => (await get(path)).text();
+  beforeAll(async () => {
+    t = await testApp();
+    ada = await t.bearer('ada', { admin: true });
+    const blake = await t.bearer('blake');
+    const send = async (method: string, path: string, body?: unknown, headers = ada.headers): Promise<Record<string, unknown>> => (await t.json(`/api/v1${path}`, { method, headers: { 'idempotency-key': crypto.randomUUID(), ...headers }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) })).body;
+    await send('POST', '/workspaces', { name: 'Beacon' });
+    await send('PUT', '/scopes', { source: 'hub', scopes: [{ id: 'acme', name: 'Acme', kind: 'organization' }, { id: 'platform', name: 'Platform', kind: 'team', parent: 'acme', steward: 'ada@example.com' }], workspaces: { beacon: 'platform' } });
+    await send('POST', '/workspaces/beacon/grants', { role: 'author', subjectKind: 'user', subjectId: blake.principal.userId });
+    await send('POST', '/workspaces/beacon/documents', { name: 'Beacon roadmap kind', yaml: 'title: Beacon roadmap\nkind: { prefix: BCN, name: Beacon roadmap, base: work-item }\nviews: []\n' });
+    for (const title of ['Held by Ada', 'Held by Blake', 'Nobody holds it']) await send('PUT', '/items', { kind: 'BCN', title });
+    await send('POST', '/items/BCN-1/hold', { person: 'me' });
+    await send('POST', '/items/BCN-2/hold', { person: 'me' }, blake.headers);
+    await send('POST', '/items/BCN-2/move', { to: 'doing' }, blake.headers);
+    await send('POST', '/workspaces/beacon/registries', { prefix: 'BEA', name: 'Beacon decisions' });
+    const base = { decidedOn: '2026-11-20', context: 'Why.', consequences: 'What follows.' };
+    await send('POST', '/registries/BEA/decisions', { ...base, category: 3, title: 'Releases are signed', decision: 'A release carries a signed proof.', deciders: ['ada@example.com'], position: { line: 'Every release carries a signed proof', binding: 'must', binds: ['systems'] } });
+    await send('POST', '/registries/BEA/decisions', { ...base, category: 1, status: 'proposed', owner: 'ada@example.com', title: 'Runs show their spend', decision: 'Each run shows its spend.', position: { line: 'Each run shows its spend beside its budget', binding: 'should', binds: ['agents'] } }, blake.headers);
+    await createWorker(t.ctx).drain();
+    const asked = (await send('POST', '/text/write', { writes: [{ address: 'exceptions', text: '---\nline: BEA-3001\ncovers:\n  scope: platform\nsafeguard: The pipeline checks the proof first.\nends: 2099-01-31\n---\n\nThe signer is down for a week.\n' }] }, blake.headers)) as { results: { message: string }[] };
+    exception = /exceptions\/(\d+)/.exec(asked.results[0]!.message)![1]!;
+  }, 60_000);
+
+  test('a space opens on its Room: who holds what, then what is next, decided, and its docs', async () => {
+    const html = await page('/w/beacon');
+    expect(html).toContain('<h2 id="rm-h">Who holds what now');
+    const ada = html.indexOf('<b>ada <span class="rm-you">You</span></b>');
+    const blake = html.indexOf('<b>blake</b>');
+    expect(ada).toBeGreaterThan(0);
+    expect(blake).toBeGreaterThan(ada);
+    expect(html).toContain('Next, nobody holds it<span class="ct">1</span>');
+    expect(html).toContain('<h2 id="rm-dec">Decided lately');
+    expect(html).toContain('href="/w/beacon?tab=work"');
+    expect(html).toMatch(/aria-current="page"><svg[\s\S]*?<\/svg><span class="t">Room<\/span>/);
+  });
+
+  test('every count of a space comes from one place, so the panel and the pages agree', async () => {
+    const html = await page('/w/beacon');
+    expect(html).toMatch(/<span class="key">BCN<\/span>Beacon roadmap<\/span><span class="ct">3<\/span>/);
+    expect(html).toMatch(/Records <span class="key">BEA<\/span><\/span><span class="ct">2<\/span>/);
+    expect(html).toContain('aria-label="3 items: 2 not started, 1 in progress"');
+    const records = await page('/w/beacon/records');
+    expect(records).toContain('2 records in 2 categories');
+    // A kind's definition is setup, never one of the space's documents.
+    expect(html).not.toMatch(/<span class="t">Docs<\/span><span class="ct">/);
+  });
+
+  test('the records list puts what waits on the reader first, with its ruling, and keeps old links', async () => {
+    const html = await page('/w/beacon/records');
+    expect(html.indexOf('Waits on you')).toBeLessThan(html.indexOf('BEA-3001'));
+    expect(html).toContain('<span class="pill warn">Proposed, waits on you</span>');
+    expect(html).toContain('data-rule="accept"');
+    const old = await get('/w/beacon?tab=decisions&status=accepted');
+    expect(old.status).toBe(302);
+    expect(old.headers.get('location')).toBe('/w/beacon/records?status=accepted');
+    expect(await page('/w/beacon/records?status=accepted')).not.toContain('Waits on you');
+  });
+
+  test('a record says what it changes in the standard and rules from a bar at its foot', async () => {
+    const html = await page('/w/beacon/decisions/BEA-1001');
+    expect(html).toContain('What changes if you accept');
+    expect(html).toContain('<span class="bind should">SHOULD</span><span>Each run shows its spend beside its budget</span>');
+    expect(html).toContain('class="work-actions dec-rule cs-acts"');
+  });
+
+  test('the standard lists each line with its binding word and record, and an exception has its own page', async () => {
+    const html = await page('/w/beacon/standard');
+    expect(html).toContain('<span class="bind must">MUST</span>');
+    expect(html).toMatch(/Every release carries a signed proof<\/p><div class="sd-meta"><a class="key" href="\/w\/beacon\/decisions\/BEA-3001"/);
+    expect(html).toContain('<span class="t">Standard</span><span class="ct">ed. ');
+    const exc = await page(`/w/beacon/standard/exceptions/${exception}`);
+    expect(exc).toContain('An exception to: Every release carries a signed proof');
+    expect(exc).toContain('Asked for, waits on its steward');
+    expect(exc).toContain('The signer is down for a week.');
+    expect((await get('/w/beacon/standard/exceptions/999')).status).toBe(404);
+  });
+
+  test('an unknown part of a space leads back to its Room', async () => {
+    const res = await get('/w/beacon?tab=nope');
+    expect(res.status).toBe(302);
+    expect(res.headers.get('location')).toBe('/w/beacon');
+  });
+});

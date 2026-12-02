@@ -16,6 +16,29 @@ import { keepsJournal } from '../journal/text.ts';
 import { readPrefs } from '../prefs/repo.ts';
 import { defaultPrefs, type Prefs } from '../prefs/model.ts';
 import type { DocumentForm } from '../documents/form.ts';
+import { find } from '../tracking/read.ts';
+import { bindingKey } from '../standards/model.ts';
+
+/**
+ * The counts every page shows for a space, from one place so they always
+ * agree: the items of each kind the reader may see (every state, as the
+ * boards count them), the records each registry holds, and the newest
+ * published edition of each standard.
+ */
+export interface SpaceCounts {
+  readonly items: Readonly<Record<string, number>>;
+  readonly records: ReadonlyMap<string, number>;
+  readonly editions: ReadonlyMap<string, number>;
+}
+
+export async function spaceCounts(ctx: AppContext, p: Principal, prefixes: readonly string[], registryIds: readonly string[]): Promise<SpaceCounts> {
+  const [items, records, editions] = await Promise.all([
+    prefixes.length ? find(ctx, p, { kinds: [...prefixes], countBy: 'kind' }).then((r) => r.counts ?? {}) : Promise.resolve({}),
+    registryIds.length ? ctx.dbRead.query<{ id: string; n: number }>('select registry_id as id, count(*)::int as n from decisions where registry_id = any($1::text[]) group by registry_id', [[...registryIds]]) : Promise.resolve([]),
+    ctx.dbRead.query<{ scope: string; v: number }>("select scope, max(version)::int as v from standard_editions where org_id = $1 and state = 'published' group by scope", [p.orgId]),
+  ]);
+  return { items, records: new Map(records.map((r) => [r.id, Number(r.n)])), editions: new Map(editions.map((e) => [e.scope, Number(e.v)])) };
+}
 
 export interface ShellScope {
   readonly id: string;
@@ -30,10 +53,12 @@ export interface ShellSpace {
   /** The scope it belongs to and the program it serves; either may be absent. */
   readonly scope?: string;
   readonly program?: string;
-  /** Its kinds of work, by prefix and name. */
-  readonly kinds: readonly { readonly prefix: string; readonly name: string }[];
-  /** Its decision registries, by prefix and name, with the categories a record is filed under. */
-  readonly registries: readonly { readonly prefix: string; readonly name: string; readonly categories: readonly { readonly digit: number; readonly name: string }[] }[];
+  /** Its kinds of work, by prefix and name, with how many items of each the reader may see. */
+  readonly kinds: readonly { readonly prefix: string; readonly name: string; readonly count: number }[];
+  /** Its decision registries, by prefix and name, with how many records each holds and the categories a record is filed under. */
+  readonly registries: readonly { readonly prefix: string; readonly name: string; readonly count: number; readonly categories: readonly { readonly digit: number; readonly name: string }[] }[];
+  /** The newest published edition of the standard that binds it, by number; absent while none is published. */
+  readonly standard?: number;
   /** The reader may write here: file items, records, and documents. */
   readonly author: boolean;
   /** It keeps a journal (a personal space, or a team space that turned one on). */
@@ -73,9 +98,10 @@ export function scopesAbove(all: readonly ShellScope[], ids: Iterable<string>): 
   return all.filter((s) => keep.has(s.id));
 }
 
-function spaceOf(w: AccessibleWorkspace, userId: string, kinds: ShellSpace['kinds'], registries: ShellSpace['registries']): ShellSpace {
+function spaceOf(w: AccessibleWorkspace, userId: string, kinds: ShellSpace['kinds'], registries: ShellSpace['registries'], standard: number | undefined): ShellSpace {
   return {
     slug: w.slug,
+    ...(standard !== undefined ? { standard } : {}),
     ...(w.scope !== null ? { scope: w.scope } : {}),
     ...(w.program !== null ? { program: w.program } : {}),
     kinds,
@@ -97,6 +123,8 @@ export async function shellNav(ctx: AppContext, p: Principal): Promise<ShellNav>
     starredDocuments(ctx, p.userId, workspaces),
   ]);
   const all = (await listScopes(ctx.dbRead, p.orgId, setting.source)).map((s) => ({ id: s.id, name: s.name, kind: s.kind, ...(s.parent !== undefined ? { parent: s.parent } : {}) }));
+  const counts = await spaceCounts(ctx, p, kinds.map((k) => k.prefix), registries.map((r) => r.id));
+  const ids = new Set(all.map((s) => s.id));
   const used = workspaces.flatMap((w) => [w.scope, w.program]).filter((x): x is string => x !== null);
   const spaces = Object.fromEntries(
     workspaces.map((w) => [
@@ -104,8 +132,9 @@ export async function shellNav(ctx: AppContext, p: Principal): Promise<ShellNav>
       spaceOf(
         w,
         p.userId,
-        kinds.filter((k) => k.workspace_id === w.id).map((k) => ({ prefix: k.prefix, name: k.name })),
-        registries.filter((r) => r.workspaceId === w.id).map((r) => ({ prefix: r.prefix, name: r.name, categories: r.categories.map((c) => ({ digit: c.digit, name: c.name })) })),
+        kinds.filter((k) => k.workspace_id === w.id).map((k) => ({ prefix: k.prefix, name: k.name, count: counts.items[k.prefix] ?? 0 })),
+        registries.filter((r) => r.workspaceId === w.id).map((r) => ({ prefix: r.prefix, name: r.name, count: counts.records.get(r.id) ?? 0, categories: r.categories.map((c) => ({ digit: c.digit, name: c.name })) })),
+        counts.editions.get(bindingKey(w.scope !== null && ids.has(w.scope) ? w.scope : '', w.program !== null && ids.has(w.program) ? w.program : null)),
       ),
     ]),
   );

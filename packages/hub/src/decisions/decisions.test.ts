@@ -133,7 +133,7 @@ describe('decision records', () => {
     const { t, me, ws, create } = await seeded();
     await create();
     await create({ title: 'Read replicas stay private', context: 'Follows [[decision:ADR-2001]] and SHOP-2001.' });
-    const tab = await (await t.app.request(`/w/${ws.slug}?tab=decisions&status=accepted`, { headers: me.headers })).text();
+    const tab = await (await t.app.request(`/w/${ws.slug}/records?status=accepted`, { headers: me.headers })).text();
     expect(tab).toContain('SHOP-2001');
     expect(tab).toContain('Read replicas stay private');
     const page = await (await t.app.request(`/w/${ws.slug}/decisions/SHOP-2002`, { headers: me.headers })).text();

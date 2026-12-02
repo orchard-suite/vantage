@@ -69,7 +69,8 @@ export function frameWorkspaces(workspaces: readonly AccessibleWorkspace[], docu
     const w = byId.get(d.workspaceId);
     if (!w) continue;
     if (d.starred) starred++;
-    counts.set(w.id, (counts.get(w.id) ?? 0) + 1);
+    // A kind's definition is setup, never one of the space's documents (VAN-3068), so Docs counts what its list shows.
+    if (d.form !== 'kind') counts.set(w.id, (counts.get(w.id) ?? 0) + 1);
     if (!isMine(w, userId)) shared++;
   }
   const spaces = [...workspaces]

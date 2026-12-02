@@ -17,7 +17,7 @@ What a page passes in `FrameOptions`:
 | Field | What it does |
 |---|---|
 | `place` | Where the page is. A rail place (`home`, `work`, `mentions` light Desk; `runs` Floor; `library`, `shared`, `starred` Library; `account`, `admin` Settings) lights its rail button. `{ kind: 'workspace', slug }` lights a row in the Spaces panel instead. Never both. |
-| `node` | The row of the open space: `room`, `work`, `work:<PREFIX>`, `records`, `records:<PREFIX>`, `docs`, `doc:<slug>` (a document in the Docs tree), or `part:<tab>` (Runs, Settings, and the rest under More). With none, the space's own row is lit. |
+| `node` | The row of the open space: `room`, `work`, `work:<PREFIX>`, `records`, `records:<PREFIX>`, `standard`, `docs`, `doc:<slug>` (a document in the Docs tree), or `part:<tab>` (Runs, Settings, and the rest under More). With none, the space's own row is lit. |
 | `docs` | The open space's documents (`{ slug, name, icon }`): the Docs line opens into their tree. |
 | `crumbs` | The page's own steps after the scope path, which the frame adds (the program or team, then the space). A label shaped like a key (`BCN-12`) or a kind (`BCN Beacon roadmap`) draws as a key chip. |
 | `actions` | Up to three acts in the top bar: icon buttons (`{ label, icon, href }` or `{ label, icon, copy }`), or one `primary` act with its words. A toggle adds `pressed` and the `data` its page script reads (a star: `{ pressed, data: { star: id } }`). |
@@ -59,7 +59,9 @@ frame reads them in `user.shell.prefs`. A page script writes one with
 sends JSON with the session's CSRF token and rejects with the hub's error,
 and `vtTyping(target)`. `window.vtPalette()` opens the palette and
 `window.vtCreate({ form, space })` opens create on a form (`item`,
-`record`, `page`, `diagram`) and space.
+`record`, `page`, `diagram`) and space. A button does the same with no
+script: `data-create`, with `data-create-space="<slug>"` and
+`data-create-as="<form>"`.
 
 ## The grammar (`grammar.ts`)
 
@@ -129,7 +131,8 @@ steered, one she stopped that still beats, runs that finished with their
 cost, one whose session closed before it finished, an item delegated to
 them, and a standing delegation over Beacon);
 three questions waiting on Ada; two proposed records she owns; a conflict
-between two records; a record that binds (a line of the standard);
+between two records; a standard with lines from Beacon and Platform in several areas, a proposal
+that would add a line, and an exception in force;
 documents of every form in every space (`scripts/preview-seed-docs.ts`):
 a twelve slide deck with notes, a page three people wrote in turn, a
 large diagram in a folder; three starred documents; and two starred

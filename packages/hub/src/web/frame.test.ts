@@ -37,13 +37,13 @@ describe('the frame', () => {
       ['/search?q=beacon', 'Search'],
       ['/account', ''],
       ['/w/beacon', 'Room'],
-      ['/w/beacon?tab=work&kind=BCN', 'BCN Beacon roadmap'],
-      ['/w/beacon?tab=decisions', 'Records BEA'],
-      ['/library?space=beacon', 'Docs 2'],
+      ['/w/beacon?tab=work&kind=BCN', 'BCN Beacon roadmap 1'],
+      ['/w/beacon/records', 'Records BEA 1'],
+      ['/library?space=beacon', 'Docs 1'],
       ['/w/beacon/beacon-map', 'Beacon map'],
       ['/w/beacon?tab=settings', 'Settings'],
-      ['/w/beacon/work/BCN-1', 'BCN Beacon roadmap'],
-      ['/w/beacon/decisions/BEA-3001', 'Records BEA'],
+      ['/w/beacon/work/BCN-1', 'BCN Beacon roadmap 1'],
+      ['/w/beacon/decisions/BEA-3001', 'Records BEA 1'],
     ];
     for (const [path, label] of cases) {
       const here = heres(await page(path));
@@ -75,7 +75,7 @@ describe('the frame', () => {
     const words = bar.slice(0, bar.indexOf('<div class="crumb-ph"')).replace(/<svg[\s\S]*?<\/svg>/g, ' › ').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
     expect(words).toBe('Platform › Beacon › BEA records › BEA-3001');
     expect(bar).toContain('<b aria-current="page"><span class="key">BEA-3001</span></b>');
-    expect(bar).toContain('<div class="crumb-ph"><a href="/w/beacon?tab=decisions&amp;registry=BEA">');
+    expect(bar).toContain('<div class="crumb-ph"><a href="/w/beacon/records?registry=BEA">');
     expect(bar).toContain('data-palette aria-haspopup="dialog"');
     expect(bar).toContain('Search or run a command');
     // Settings has the same bar without "+ New".

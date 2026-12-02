@@ -164,7 +164,7 @@ describe('a run is live while its bridge beats', () => {
     await claim(t.ctx, a, 'SW-1', undefined, 'c1');
     const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
     const item = await (await t.app.request(`/w/${ws}/work/SW-1`, { headers: me.headers })).text();
-    expect(item).toContain('vantage on laptop-1 for author@example.com, working now');
+    expect(item).toContain('vantage on laptop-1 for author, working now');
     expect(item).toContain('>Stop this run</button>');
     expect(item).toContain('data-live="history"');
     expect(item).toContain("new EventSource('/api/me/events')");

@@ -63,11 +63,13 @@ function spaceLines(c: Ctx, w: FrameWorkspace, s: ShellSpace | undefined): strin
   const kinds = s?.kinds ?? [];
   const regs = s?.registries ?? [];
   let h = line(ico('layers', 14), 'Room', base, n === 'room');
-  if (kinds.length === 1) h += line(ico('board', 14), kindLabel(kinds[0]!), tab('work', `&kind=${encodeURIComponent(kinds[0]!.prefix)}`), n === 'work' || n === `work:${kinds[0]!.prefix}`);
-  else if (kinds.length > 1) h += line(ico('board', 14), 'Work', tab('work'), n === 'work', undefined, `<div class="tree">${kinds.map((k) => line('', kindLabel(k), tab('work', `&kind=${encodeURIComponent(k.prefix)}`), n === `work:${k.prefix}`)).join('')}</div>`);
+  if (kinds.length === 1) h += line(ico('board', 14), kindLabel(kinds[0]!), tab('work', `&kind=${encodeURIComponent(kinds[0]!.prefix)}`), n === 'work' || n === `work:${kinds[0]!.prefix}`, kinds[0]!.count);
+  else if (kinds.length > 1) h += line(ico('board', 14), 'Work', tab('work'), n === 'work', undefined, `<div class="tree">${kinds.map((k) => line('', kindLabel(k), tab('work', `&kind=${encodeURIComponent(k.prefix)}`), n === `work:${k.prefix}`, k.count)).join('')}</div>`);
   const seal = '<span class="seal" aria-hidden="true"></span>';
-  if (regs.length === 1) h += line(seal, `Records <span class="key">${esc(regs[0]!.prefix)}</span>`, tab('decisions', `&registry=${encodeURIComponent(regs[0]!.prefix)}`), n === 'records' || n === `records:${regs[0]!.prefix}`);
-  else if (regs.length > 1) h += line(seal, 'Records', tab('decisions'), n === 'records', undefined, `<div class="tree">${regs.map((r) => line('', `<span class="key">${esc(r.prefix)}</span>${esc(r.name)}`, tab('decisions', `&registry=${encodeURIComponent(r.prefix)}`), n === `records:${r.prefix}`)).join('')}</div>`);
+  const records = (prefix?: string): string => `${base}/records${prefix ? `?registry=${encodeURIComponent(prefix)}` : ''}`;
+  if (regs.length === 1) h += line(seal, `Records <span class="key">${esc(regs[0]!.prefix)}</span>`, records(), n === 'records' || n === `records:${regs[0]!.prefix}`, regs[0]!.count);
+  else if (regs.length > 1) h += line(seal, 'Records', records(), n === 'records', undefined, `<div class="tree">${regs.map((r) => line('', `<span class="key">${esc(r.prefix)}</span>${esc(r.name)}`, records(r.prefix), n === `records:${r.prefix}`, r.count)).join('')}</div>`);
+  if (s?.standard !== undefined) h += line(ico('standard', 14), 'Standard', `${base}/standard`, n === 'standard', `ed. ${s.standard}`);
   const docs = c.o.docs?.length ? `<div class="tree">${c.o.docs.map((d) => line(ico(d.icon, 14), esc(d.name), `${base}/${encodeURIComponent(d.slug)}`, n === `doc:${d.slug}`)).join('')}</div>` : '';
   h += line(ico('book', 14), 'Docs', `/library?space=${encodeURIComponent(w.slug)}`, n === 'docs', w.count || undefined, docs);
   const parts: [string, string][] = [
