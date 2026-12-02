@@ -12,6 +12,7 @@ import type { AgentSetup } from '../agents.ts';
 import type { HomeUser } from './home.ts';
 import { accessibleWorkspaces, memberWorkspaces, requireWorkspace } from '../authz.ts';
 import { maybe } from '../db/db.ts';
+import { workCrumbs } from './work-head.ts';
 import { HttpError, unauthorized } from '../http.ts';
 import { appPage } from './frame.ts';
 import { frameWorkspaces } from './home.ts';
@@ -73,7 +74,7 @@ export function flowRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     });
     const { spaces, shared, starred } = await frame(p);
     const csrf = c.get('csrf');
-    return c.html(appPage({ title: `How ${kind.name} flows`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'workspace', slug: ws.slug }, node: 'part:settings', agents, body }, FLOW_SCRIPT));
+    return c.html(appPage({ title: `How ${kind.name} flows`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'workspace', slug: ws.slug }, node: `work:${kind.prefix}`, crumbs: [{ label: spaceName(ws, p.userId), href: `/w/${encodeURIComponent(ws.slug)}` }, ...workCrumbs(ws, { prefix: kind.prefix, name: kind.name }, 'Lifecycle')], agents, body }, FLOW_SCRIPT));
   });
 
   return app;

@@ -133,7 +133,7 @@ describe('items through the doors', () => {
     const tab = await (await t.app.request(`/w/${ws}?tab=work&kind=SW`, { headers: me.headers })).text();
     expect(tab).toContain('SW-1');
     expect(tab).toContain('Cache the price list');
-    expect(tab).toMatch(/Open<span class="n">1</);
+    expect(tab).toMatch(/<b>Open<\/b><span class="n">1</);
     const page = await t.app.request(`/w/${ws}/work/SW-1`, { headers: me.headers });
     expect(page.status).toBe(200);
     const html = await page.text();

@@ -1728,8 +1728,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   three looks the reader flips between, lanes by horizon, a timeline of
   proof behind today and forecast bands ahead with names and dates
   pinned, and a path by what each item waits on to its milestone. The
-  Work tab's roadmap is the same surface, so a kind reads the same
-  everywhere, and the tab keeps its list. A document that defines a kind
+  Work tab's Timeline and Path are the same surface, so a kind reads the
+  same everywhere. A document that defines a kind
   and has no views gets one, an open roadmap redraws when the kind's
   items move, and an export draws it as a picture (VAN-3036). The hub works out each
   item's state from its proof and shows the proof's age; no surface takes
@@ -2070,10 +2070,26 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   (the records under `waiting.records`, the other systems' approvals
   under `elsewhere`); the
   lists also filter by `watcher`, `working` (live runs of a person's
-  agents), and `open`. The Work tab narrows a kind with the item query and
-  its due chips, and a person who writes the workspace selects many
-  cards to assign, delegate, move, or label: one call per card, each its
-  own event through the same gate. Links between items take `relates`
+  agents), and `open`. The Work tab narrows a kind with the item query,
+  its state and due menus, and the fact chips in its head, and a person
+  who writes the workspace selects many rows to move, assign, delegate,
+  or label: one call per row, each its own event through the same gate.
+- **One list engine** (VAN-5017). Every view of the Work tab is one
+  engine drawing the same rows: List, Board, Backlog, Table, and Tree on
+  the server, Timeline and Path from the roadmap surface. A kind opens on
+  its board, by horizon when it has one, else by state, its done columns
+  only this week's (VAN-3060); all of a space's work opens on its tree.
+  The head carries the view tabs (then Analytics and Lifecycle, which
+  wear the same head), one filter bar, and the Display popover: view,
+  grouping, ordering, properties, and density. A person's display is
+  theirs, kept per place and view in their preferences (`display.view`
+  and one `display.<view>` per view, keyed `<space>/<prefix>`); an author
+  sets the default for everyone (`PUT /workspaces/:ws/displays/:list`),
+  and the reader's own wins over it; Reset drops theirs. A row opens in
+  the peek beside the list. A drag puts a row in its place in the hand
+  order, and a drop on another column moves it to that state or sets
+  that label. On a phone the facts fold to one line and the tabs to one
+  "View" menu. Links between items take `relates`
   and `duplicates` beside `came-from`, `part-of`, `waits-on`, and
   `toward`.
 - **The item query.** One short text names any set of items by any field

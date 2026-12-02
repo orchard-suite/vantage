@@ -32,6 +32,8 @@ export interface SurfaceOptions {
   readonly memory: string;
   /** Cards carry a checkbox for the page's acts on many items. */
   readonly pick?: boolean;
+  /** The page picks the look with its own tabs: the surface shows no switch and keeps no look of its own. */
+  readonly fixed?: boolean;
   /** Told when the reader picks another look, so a page can keep it in its address. */
   readonly onLook?: (look: RoadmapLook) => void;
 }
@@ -85,7 +87,7 @@ export class RoadmapSurface {
     this.sheet.setAttribute('aria-label', 'Item');
     this.el.append(this.bar, this.error, this.body, this.sheet);
     const kept = recall(opts.memory);
-    this.look = LOOKS.find((l) => l.id === kept)?.id ?? opts.look;
+    this.look = opts.fixed ? opts.look : (LOOKS.find((l) => l.id === kept)?.id ?? opts.look);
     this.el.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && !this.sheet.hidden) this.closeSheet();
     });
@@ -119,7 +121,7 @@ export class RoadmapSurface {
     const data = this.data;
     if (!data) return;
     this.bar.querySelectorAll(':scope > .rm-seg, :scope > .rm-fresh').forEach((x) => x.remove());
-    this.bar.appendChild(this.seg('Show as', LOOKS, this.look, (id) => this.pick(id)));
+    if (!this.opts.fixed) this.bar.appendChild(this.seg('Show as', LOOKS, this.look, (id) => this.pick(id)));
     if (this.look === 'timeline') {
       this.scale ??= scaleFor(data);
       this.bar.appendChild(this.seg('Scale', SCALES, this.scale, (id) => ((this.scale = id), this.draw())));

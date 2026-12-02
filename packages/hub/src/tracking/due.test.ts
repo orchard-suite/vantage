@@ -77,9 +77,10 @@ describe('due soon and overdue in the hub', () => {
   test('the Work tab marks overdue items and filters by them', async () => {
     const { t, me, ws } = await seeded();
     const all = await (await t.app.request(`/w/${ws}?tab=work&kind=SW`, { headers: me.headers })).text();
-    expect(all).toContain('aria-label="Filter by due date"');
-    expect(all).toMatch(/Overdue<span class="n">2<\/span>/);
-    expect(all).toContain('class="dec-row overdue"');
+    expect(all).toContain('aria-label="Any due date"');
+    expect(all).toContain('>Overdue 2</a>');
+    expect(all).toContain('>2 overdue</a>');
+    expect(all).toContain('<span class="pill bad"');
     const over = await (await t.app.request(`/w/${ws}?tab=work&kind=SW&due=overdue`, { headers: me.headers })).text();
     expect(over).toContain('SW-2');
     expect(over).not.toContain('SW-3');

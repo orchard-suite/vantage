@@ -114,7 +114,7 @@ async function seed(t: TestApp): Promise<void> {
   await call(t, sam.headers, 'POST', `/workspaces/${payments.slug}/grants`, { role: 'author', subjectKind: 'user', subjectId: ada.id });
 
   // A roadmap kind with items in every state, owned and held by people and agents.
-  const kindYaml = 'title: Beacon roadmap\nkind: { prefix: BCN, name: Beacon roadmap, base: work-item, labels: [{ name: size, type: choice, title: Size, choices: [S, M, L, XL] }, { name: horizon, type: choice, title: Horizon, choices: [now, next, later] }] }\nviews: []\n';
+  const kindYaml = 'title: Beacon roadmap\nkind: { prefix: BCN, name: Beacon roadmap, base: work-item, labels: [{ name: size, type: choice, title: Size, choices: [S, M, L, XL] }, { name: horizon, type: choice, title: Horizon, choices: [now, next, later] }], parts: [BCD] }\nviews: []\n';
   await call(t, ada.headers, 'POST', `/workspaces/${beacon.slug}/documents`, { name: 'Beacon roadmap kind', yaml: kindYaml });
   await call(t, sam.headers, 'POST', `/workspaces/${payments.slug}/documents`, { name: 'Payments work kind', yaml: 'title: Payments work\nkind: { prefix: PAY, name: Payments work, base: work-item }\nviews: []\n' });
   const owners = [ada, sam, bob, cy, ada, dee];
@@ -125,7 +125,12 @@ async function seed(t: TestApp): Promise<void> {
     const r = (await call(t, ada.headers, 'PUT', '/items', { kind: 'BCN', title, owner: owner.email, labels: { size: ['S', 'M', 'L', 'XL'][i % 4], horizon: ['now', 'next', 'later'][i % 3] } })) as { key: string };
     keys.push(r.key);
   }
-  for (const title of ['Card refunds settle the same day', 'A failed charge retries on a schedule', 'Receipts carry the order key']) await call(t, sam.headers, 'PUT', '/items', { kind: 'PAY', title, owner: sam.email });
+  // A kind of delivery parts under the roadmap's items, so the tree and the parts counts have something to show.
+  await call(t, ada.headers, 'POST', `/workspaces/${beacon.slug}/documents`, { name: 'Beacon delivery kind', yaml: 'title: Beacon delivery\nkind: { prefix: BCD, name: Beacon delivery, base: work-item }\nviews: []\n' });
+  const PARTS: readonly (readonly [number, string])[] = [[12, 'Find a clash when a record is written'], [12, 'Compare two records side by side'], [12, 'Settle a clash in one act'], [13, 'Draw the Floor card'], [13, 'Show spend against the budget'], [0, 'Write the first queue read']];
+  const partKeys: string[] = [];
+  for (const [parent, title] of PARTS) partKeys.push(((await call(t, ada.headers, 'PUT', '/items', { kind: 'BCD', title, parent: keys[parent], owner: ada.email })) as { key: string }).key);
+  for (const title of ['Card refunds settle the same day','A failed charge retries on a schedule', 'Receipts carry the order key']) await call(t, sam.headers, 'PUT', '/items', { kind: 'PAY', title, owner: sam.email });
   const holders = [sam, bob, cy, dee];
   const start = async (key: string, who: { headers: Headers; email: string }): Promise<void> => {
     await call(t, who.headers, 'POST', `/items/${key}/hold`, { person: 'me' });
@@ -138,6 +143,8 @@ async function seed(t: TestApp): Promise<void> {
   for (let i = 24; i < 27; i++) await call(t, holders[i % holders.length]!.headers, 'POST', `/items/${keys[i]}/move`, { ask: questions[i - 24] });
   for (let i = 27; i < 32; i++) await call(t, holders[i % holders.length]!.headers, 'POST', `/items/${keys[i]}/move`, { to: 'done' });
   for (let i = 32; i < 34; i++) await call(t, ada.headers, 'POST', `/items/${keys[i]}/move`, { to: 'dropped', note: 'Folded into a larger item.' });
+  for (const k of partKeys.slice(0, 3)) await start(k, ada);
+  for (const k of partKeys.slice(0, 2)) await call(t, ada.headers, 'POST', `/items/${k}/move`, { to: 'done' });
 
   // Agents: one working now, one that finished, one that stopped before it finished.
   const vantage = await agentFor(t, ada.id, 'beacon', 'studio-mac');

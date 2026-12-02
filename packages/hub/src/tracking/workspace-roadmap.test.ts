@@ -47,9 +47,10 @@ describe("a workspace's roadmap", () => {
   test('opens the Work tab with no document made, and a kind still opens on its own', async () => {
     const { page } = await seeded();
     const all = await page('/w/author?tab=work');
-    expect(all).toContain('data-kind=""');
-    expect(all).toContain('workspace: author parent: none');
-    expect(all).toContain('aria-pressed="true">All work</a>');
+    // All of a space's work opens on its tree of outcomes and their parts.
+    expect(all).toContain('class="ls ls-tree');
+    expect(all).toContain('Shoppers check out fast');
+    expect(await page('/w/author?tab=work&view=timeline')).toContain('workspace: author parent: none');
     const list = await page('/w/author?tab=work&look=list');
     expect(list).toContain('Shoppers check out fast');
     expect(list).not.toContain('Cache the price list');

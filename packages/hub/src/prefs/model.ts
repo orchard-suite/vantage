@@ -5,10 +5,21 @@
  * picked stays on their account (theme.ts).
  */
 import { z } from 'zod';
+import { PlacedDisplaysSchema, PlacedViewsSchema } from './display.ts';
 
 export const PREFS = {
   /** The Spaces panel beside the rail: open, or folded away. */
   'spaces.open': { schema: z.boolean(), fallback: true },
+  /** The view each list opens on, by place (prefs/display.ts). */
+  'display.view': { schema: PlacedViewsSchema, fallback: {} },
+  /** Each view's grouping, ordering, properties, and density, by place: one name per view. */
+  'display.list': { schema: PlacedDisplaysSchema, fallback: {} },
+  'display.board': { schema: PlacedDisplaysSchema, fallback: {} },
+  'display.backlog': { schema: PlacedDisplaysSchema, fallback: {} },
+  'display.timeline': { schema: PlacedDisplaysSchema, fallback: {} },
+  'display.path': { schema: PlacedDisplaysSchema, fallback: {} },
+  'display.table': { schema: PlacedDisplaysSchema, fallback: {} },
+  'display.tree': { schema: PlacedDisplaysSchema, fallback: {} },
 } as const satisfies Record<string, { readonly schema: z.ZodType; readonly fallback: unknown }>;
 
 export type PrefName = keyof typeof PREFS;

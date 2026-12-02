@@ -157,7 +157,7 @@ export const RAIL_CSS = `
 .fl-in-progress rect{stroke:var(--accent)}
 .fl-done rect{fill:var(--ok-bg);stroke:var(--ok-line)}
 .fl-done text{fill:var(--ok-ink)}
-.fl-count{fill:var(--muted);font-size:11px;font-weight:400}
+.fl-count{fill:var(--muted);font-size:12px;font-weight:400}
 .fl-chip rect{fill:var(--sunken);stroke:var(--line)}
 .fl-chip text{fill:var(--ink2);font-size:12px}
 .fl-chip-deployment rect,.fl-chip-release rect,.fl-chip-branch rect{fill:var(--accent-soft);stroke:var(--accent)}
