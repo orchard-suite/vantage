@@ -157,6 +157,10 @@ async function seed(t: TestApp): Promise<void> {
   await call(t, comets('run-done'), 'POST', `/items/${keys[1]}/hold`, { claim: 60 });
   await call(t, comets('run-done'), 'POST', `/items/${keys[1]}/move`, { to: 'doing' });
   await call(t, comets('run-done'), 'POST', `/items/${keys[1]}/release`, { run: { summary: 'Finished the spend report.', proof: ['commit 4242abc'], seconds: 1500, cost: { amount: 1.84, currency: 'USD' } }, move: 'done' });
+  // The same agent now works in Payments and holds nothing in Beacon: the Room says where it is.
+  await call(t, comets('run-away'), 'POST', '/items/PAY-1/hold', { claim: 120 });
+  await call(t, comets('run-away'), 'POST', '/items/PAY-1/move', { to: 'doing' });
+  await call(t, comets('run-away'), 'POST', '/runs/beat', {});
   await call(t, triage('run-stopped'), 'POST', `/items/${keys[2]}/hold`, { claim: 60 });
   await call(t, triage('run-stopped'), 'POST', `/items/${keys[2]}/move`, { to: 'doing' });
   await call(t, triage('run-stopped'), 'POST', '/runs/end', {});

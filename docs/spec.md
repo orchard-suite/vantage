@@ -765,13 +765,18 @@ export interface IndexTarget {
   ruled on from its row, which says what it decides (keys a and d). A
   workspace opens on its Room (`/w/<slug>`): its items by class as one
   bar, then who holds what now, one row per person and per agent with the
-  open items each holds, then what is next and nobody holds, what it
+  open items each holds, and each agent that worked there lately but holds
+  nothing there now with the run it works elsewhere (from the Floor), then
+  what is next and nobody holds, what it
   accepted lately, and its newest documents; the boards by state are one
   switch away (VAN-3060). Its records are one list at `/w/<slug>/records`
-  (what waits on the reader first, ruled from its row, then each
-  category), the standard that binds it is `/w/<slug>/standard` (each line
+  (who rules them under the ruling policy, what waits on the reader first,
+  ruled from its row, then each category; J and K step through the rows,
+  and on a record's page to the next and previous record in that order),
+  the standard that binds it is `/w/<slug>/standard` (each line
   with its binding word, record, and the scope it came from, its
-  conflicts, exceptions, and editions), and one exception is
+  conflicts, exceptions, and editions, and any two editions compared line
+  by line), and one exception is
   `/w/<slug>/standard/exceptions/<n>`, which its steward renews or ends.
   An old `?tab=decisions` link leads to the records. Items and records
   read as case files: a record leads with its decision sentence, with a

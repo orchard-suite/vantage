@@ -14,7 +14,7 @@ import { scopeSetting } from '../scopes/setting.ts';
 import { bindingOf } from '../standards/inherit.ts';
 import { editionOf, editionsOf, type EditionSummary } from '../standards/repo.ts';
 import { exceptionOf, inForce, type ExceptionRow } from '../standards/exceptions.ts';
-import { scopeName, splitBinding, type Edition, type ScopeKey, type StandardLine } from '../standards/model.ts';
+import { scopeName, splitBinding, type Edition, type EditionBody, type ScopeKey, type StandardLine } from '../standards/model.ts';
 import { placedByIds, refOf } from '../decisions/repo.ts';
 import { actsFor } from '../standards/steward.ts';
 import { readException } from '../standards/exception-write.ts';
@@ -33,6 +33,32 @@ export interface StandardModel {
   readonly scopes: ReadonlyMap<string, string>;
   /** The origin filter: `own`, or a scope key the lines came from. */
   readonly from?: string;
+  /** An earlier edition the page compares the shown one against, and what changed between them. */
+  readonly compare?: { readonly version: number; readonly changes: readonly LineChange[] };
+}
+
+/** One line that differs between two editions: its record, and the line it held in each. */
+export interface LineChange {
+  readonly change: 'added' | 'removed' | 'changed';
+  readonly ref: string;
+  readonly workspace: string;
+  readonly before?: { readonly binding: string; readonly line: string };
+  readonly after?: { readonly binding: string; readonly line: string };
+}
+
+/** What changed from `older` to `newer`, line by line: added, removed, or changed in its words or binding word, in the newer edition's order. */
+export function compareEditions(older: EditionBody, newer: EditionBody): LineChange[] {
+  const was = new Map(older.lines.map((l) => [l.record, l]));
+  const pos = (l: StandardLine): { binding: string; line: string } => ({ binding: l.position.binding, line: l.position.line });
+  const out: LineChange[] = [];
+  for (const l of newer.lines) {
+    const before = was.get(l.record);
+    was.delete(l.record);
+    if (!before) out.push({ change: 'added', ref: l.ref, workspace: l.workspace, after: pos(l) });
+    else if (before.position.line !== l.position.line || before.position.binding !== l.position.binding) out.push({ change: 'changed', ref: l.ref, workspace: l.workspace, before: pos(before), after: pos(l) });
+  }
+  for (const l of was.values()) out.push({ change: 'removed', ref: l.ref, workspace: l.workspace, before: pos(l) });
+  return out;
 }
 
 /** Each scope's name by id, and the whole estate. */
@@ -51,11 +77,13 @@ export function bindingTitle(key: ScopeKey, names: ReadonlyMap<string, string>):
 /** Whether a line is the space's own: its record is kept in the space's own registries. */
 export const ownLine = (l: StandardLine, slug: string): boolean => l.workspace === slug;
 
-export async function standardModel(ctx: AppContext, p: Principal, ws: AccessibleWorkspace, version: number | undefined, from: string | undefined): Promise<StandardModel> {
+export async function standardModel(ctx: AppContext, p: Principal, ws: AccessibleWorkspace, version: number | undefined, from: string | undefined, against?: number): Promise<StandardModel> {
   const key = await bindingOf(ctx.dbRead, p.orgId, ws.id);
   const [names, edition, editions] = await Promise.all([scopeNames(ctx, p.orgId), editionOf(ctx.dbRead, p.orgId, key, version), editionsOf(ctx.dbRead, p.orgId, key)]);
   const newest = editions.find((e) => e.state === 'published')?.version;
-  return { ws, key, title: bindingTitle(key, names), ...(edition ? { edition } : {}), ...(newest !== undefined && edition && newest !== edition.version ? { newest } : {}), editions, scopes: names, ...(from ? { from } : {}) };
+  const older = edition && against !== undefined && against !== edition.version ? await editionOf(ctx.dbRead, p.orgId, key, against) : undefined;
+  const compare = edition && older ? { version: older.version, changes: older.version < edition.version ? compareEditions(older.body, edition.body) : compareEditions(edition.body, older.body) } : undefined;
+  return { ws, key, ...(compare ? { compare } : {}), title: bindingTitle(key, names), ...(edition ? { edition } : {}), ...(newest !== undefined && edition && newest !== edition.version ? { newest } : {}), editions, scopes: names, ...(from ? { from } : {}) };
 }
 
 export interface ExceptionModel {
