@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.116.1](https://github.com/orchard-suite/vantage/compare/v4.116.0...v4.116.1) (2026-12-02)
+
+### Bug Fixes
+
+* **vantage:** floor lists only the reader's programs ([9f55283](https://github.com/orchard-suite/vantage/commit/9f5528396ac954cab9f5aa305d92187b8042ccbb))
+
 ## [4.116.0](https://github.com/orchard-suite/vantage/compare/v4.115.0...v4.116.0) (2026-12-02)
 
 ### Features
