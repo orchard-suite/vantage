@@ -27,6 +27,7 @@ import { readFileSync } from 'node:fs';
 import { splitBatch, type Batch } from './batch.ts';
 import type { AppIdentity, ConnectorRegistry, FetchLike, FileDrop, Logger } from './connector.ts';
 import { decodeKept, encodeKept, keptStore, type KeptStore } from './kept.ts';
+import { mediaType } from './media-type.ts';
 import { runConnector } from './run.ts';
 import { secretResolver } from './secrets.ts';
 import { mkdtemp, open, rm } from 'node:fs/promises';
@@ -186,7 +187,7 @@ export function hubFiles(hub: HubFetch, base: string, log: Logger): FileDrop {
         const url = `${base}/${sha}`;
         const head = await hub(url, { method: 'HEAD' });
         if (head.ok) return sha;
-        const res = await hub(url, { method: 'PUT', headers: { 'content-type': contentType, 'content-length': String(bytes) }, body: Bun.file(spool) });
+        const res = await hub(url, { method: 'PUT', headers: { 'content-type': mediaType(contentType), 'content-length': String(bytes) }, body: Bun.file(spool) });
         if (!res.ok) throw new Error(`the hub refused a file of ${bytes} bytes: ${res.status} ${(await res.text()).slice(0, 200)}`);
         log.info('connector file sent', { sha, bytes });
         return sha;

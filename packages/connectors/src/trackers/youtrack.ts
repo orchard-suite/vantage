@@ -8,6 +8,7 @@
  */
 import { z } from 'zod';
 import { fetchJson, HttpError, type ConnectorContext } from '../connector.ts';
+import { mediaType } from '../media-type.ts';
 import { isoOf, linkTypeOf, withInverses, type Ticket, type TicketAttachment, type TicketLink, type TicketPerson, type TicketValue, type TrackerReader } from './ticket.ts';
 
 export const YoutrackSourceSchema = z
@@ -182,7 +183,7 @@ async function ticketOf(ctx: Ctx, h: Record<string, string>, i: YtIssue): Promis
       const author = ytPerson(c.author);
       return { id: c.id, ...(author ? { author } : {}), at: isoOf(c.created), text: c.text! };
     }),
-    attachments: attachments.map((a) => ({ id: a.id, name: a.name, url: attachmentUrl(ctx.config.url, a.url), ...(a.size !== undefined ? { size: a.size } : {}), ...(a.mimeType ? { contentType: a.mimeType } : {}) })),
+    attachments: attachments.map((a) => ({ id: a.id, name: a.name, url: attachmentUrl(ctx.config.url, a.url), ...(a.size !== undefined ? { size: a.size } : {}), ...(a.mimeType ? { contentType: mediaType(a.mimeType) } : {}) })),
     ...(former.length ? { formerKeys: former } : {}),
   };
 }

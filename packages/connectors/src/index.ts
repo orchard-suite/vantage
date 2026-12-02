@@ -2,6 +2,7 @@ export * from './batch.ts';
 export * from './backstage.ts';
 export * from './connector.ts';
 export * from './kept.ts';
+export * from './media-type.ts';
 export * from './run.ts';
 export * from './runner.ts';
 export * from './pool.ts';

@@ -2,6 +2,8 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { drain, fixtureFetch, testContext, TEST_NOW } from '../../testing.ts';
 import { keptStore } from '../../kept.ts';
+import { memoryLogger, type FetchLike } from '../../connector.ts';
+import { hubFiles } from '../../runner.ts';
 import { splitBatch, type Batch } from '../../batch.ts';
 import type { Ticket } from '../../trackers/ticket.ts';
 import { jiraMirrorConnector, JiraMirrorConfigSchema, OVERLAP_MINUTES } from './jira-mirror.ts';
@@ -153,5 +155,35 @@ describe('jira mirror connector (VAN-3076)', () => {
     expect(out.length).toBeGreaterThan(2);
     expect(out.flatMap((b) => b.tickets ?? []).map((x) => x.key)).toEqual(batch.tickets!.map((x) => x.key));
     expect(out.slice(0, -1).every((b) => b.partial && Buffer.byteLength(JSON.stringify(b)) <= 4_000)).toBe(true);
+  });
+  test('a mail attachment, typed with its folded MIME header and holding no bytes, still reaches the hub and is owed no more', async () => {
+    const fields = (BCN1 as { fields: Record<string, unknown> }).fields;
+    const mailed = { ...(BCN1 as object), fields: { ...fields, attachment: [{ id: '21', filename: 'image1.jpeg', content: 'https://example.atlassian.net/rest/api/3/attachment/content/21', size: 0, mimeType: 'image/jpeg;\r\n\tname=image1.jpeg;\r\n\tx-apple-part-url=516F0000-AAAA' }] } };
+    const f = fixtureFetch(dir, [
+      { match: /\/search\/jql$/, json: { issues: [mailed], isLast: true } },
+      { match: /\/comment\?startAt=1/, json: { comments: [] } },
+    ]);
+    const jira: FetchLike = async (input, init) => (String(input).endsWith('/attachment/content/21') ? new Response(new Uint8Array()) : f.fetch(input, init));
+    const got: { type: string | null; bytes: number }[] = [];
+    const hub = Bun.serve({
+      port: 0,
+      async fetch(req) {
+        if (req.method === 'HEAD') return new Response(null, { status: 404 });
+        got.push({ type: req.headers.get('content-type'), bytes: (await req.arrayBuffer()).byteLength });
+        return new Response(null, { status: 204 });
+      },
+    });
+    try {
+      const kept = keptStore();
+      const files = hubFiles((url, init) => fetch(url, init), `http://127.0.0.1:${hub.port}/files`, memoryLogger());
+      const ctx = { ...testContext(config, jira, { 'https://vault.example.com/secrets/jira': 't' }), kept, files };
+      const [batch] = await drain(jiraMirrorConnector.discover(ctx));
+      expect(got).toEqual([{ type: 'image/jpeg', bytes: 0 }]);
+      expect(batch!.tickets![0]!.attachments[0]).toMatchObject({ id: '21', contentType: 'image/jpeg', size: 0, sha256: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855' });
+      expect(kept.get('jira-mirror:owed')).toEqual({});
+      expect(batch!.complete).toBe(true);
+    } finally {
+      hub.stop(true);
+    }
   });
 });

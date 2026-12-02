@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { testUser } from '../testing.ts';
 import { sourceById } from './repo.ts';
+import { connectorFileKey } from '../api/push.ts';
 import { f, MAPPING, SHA, seeded, ticket, who } from './mirror-kit.ts';
 
 let n = 0;
@@ -134,5 +135,22 @@ describe('a Jira project mirrors into a workspace of its own (VAN-3076)', () => 
     expect(item).toContain('Mirrored from Jira SHOP-1');
     const text = (await s.t.json('/api/v1/items/SHOP-1', { headers: s.ada.headers })).body;
     expect(JSON.stringify(text)).toContain('https://example.atlassian.net/browse/SHOP-1');
+  });
+  test("a mail attachment's folded MIME type is stored and served bare, and a file with no bytes still attaches", async () => {
+    const s = await seeded();
+    const empty = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
+    const org = (await s.t.ctx.db.query<{ org_id: string }>('select org_id from workspaces where id = $1', [s.workspaceId]))[0]!.org_id;
+    await s.t.ctx.blob.put(connectorFileKey(org, 'jm1', empty), new Uint8Array(), 'application/octet-stream');
+    const folded = 'image/jpeg;\r\n\tname=image1.jpeg;\r\n\tx-apple-part-url=516F0000-AAAA';
+    const r = await s.push([ticket('SHOP-4', { attachments: [{ id: 'att9', name: 'image1.jpeg', url: 'https://example.atlassian.net/att9', size: 0, contentType: folded, sha256: empty }] })]);
+    expect(r).toMatchObject({ created: 1, files: 1 });
+    const row = (await s.t.ctx.db.query<{ id: string; content_type: string; size: number }>("select f.id, f.content_type, f.size from item_files f join items i on i.id = f.item_id where i.key = 'SHOP-4'"))[0]!;
+    expect(row).toMatchObject({ content_type: 'image/jpeg', size: 0 });
+    // A row stored before types were made bare is still served with a header a client takes.
+    await s.t.ctx.db.query('update item_files set content_type = $1 where id = $2', [folded, row.id]);
+    const back = await s.t.app.request(`/api/v1/items/SHOP-4/files/${row.id}`, { headers: s.ada.headers });
+    expect(back.status).toBe(200);
+    expect(back.headers.get('content-type')).toBe('image/jpeg');
+    expect((await back.arrayBuffer()).byteLength).toBe(0);
   });
 });

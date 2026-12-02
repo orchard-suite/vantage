@@ -5,6 +5,7 @@
  * second time. An item is named by its key (VAN-12) or by its kind and the
  * caller's own key (VAN:forms/1842, encoded in the path).
  */
+import { mediaType } from '@vantage/connectors';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
@@ -235,7 +236,7 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     if (!row) throw new HttpError(404, 'no such file on this item');
     const file = await ctx.blob.getStream(row.blob_key);
     if (!file) throw new HttpError(404, 'the file is gone from the store');
-    return new Response(file.body, { headers: { 'content-type': row.content_type, 'content-length': String(file.size), 'content-disposition': `attachment; filename="${row.name.replace(/"/g, '')}"` } });
+    return new Response(file.body, { headers: { 'content-type': mediaType(row.content_type), 'content-length': String(file.size), 'content-disposition': `attachment; filename="${row.name.replace(/"/g, '')}"` } });
   });
 
   reg.add({ method: 'post', path: '/items/:item/links', summary: 'link: came-from, part-of, waits-on, relates to, or duplicates an item, toward a milestone or a goal, a box or a view (workspace/document#id), or a decision record; remove: true takes one away', tag: 'items', params: ['item'], body: { rel: 'came-from, part-of, waits-on, toward, relates, duplicates, box, view, or decision', target: 'what it links to', remove: 'optional' }, auth: 'author' });
