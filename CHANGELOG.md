@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.123.0](https://github.com/orchard-suite/vantage/compare/v4.122.0...v4.123.0) (2026-12-02)
+
+### Features
+
+* **vantage:** one identity and resolver for things ([d766562](https://github.com/orchard-suite/vantage/commit/d7665629ab6dec9384d83835adc4612eb1ad986e))
+
 ## [4.122.0](https://github.com/orchard-suite/vantage/compare/v4.121.0...v4.122.0) (2026-12-02)
 
 ### Features
