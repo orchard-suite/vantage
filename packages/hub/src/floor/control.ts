@@ -8,8 +8,9 @@
  *   is refused. The run's person stops it; anyone else must write the item.
  * - Resume lifts a person's stop on a run that still beats: it may claim
  *   the items it was stopped on again, and hears so on its next beat.
- * - Steer leaves a note on the item the run works, which reaches the run
- *   on its next beat (VAN-3066: the item is where people talk to its run).
+ * - Steer leaves a note addressed to the run on the item it works, which
+ *   reaches the run on its next beat and goes onto the broker for its
+ *   runtime (VAN-3065: the item is where people talk to its run).
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -93,7 +94,8 @@ export async function steerRun(ctx: AppContext, p: Principal, id: string, text: 
     (await maybe<{ key: string }>(ctx.db, 'select key from items where org_id = $1 and claim_run = $2 and claim_until > now() order by updated_at desc limit 1', [p.orgId, id])) ??
     (await maybe<{ key: string }>(ctx.db, 'select i.key from item_events e join items i on i.id = e.item_id where e.org_id = $1 and e.run = $2 order by e.position desc limit 1', [p.orgId, id]));
   if (!on) throw badRequest(`run ${id} has touched no item to leave a note on`);
-  const r = await note(ctx, p, on.key, words, undefined);
+  // The note is addressed to the run, so the broker carries it to the runtime as well as the run's next beat (VAN-3065).
+  const r = await note(ctx, p, on.key, words, undefined, undefined, id);
   ctx.log.info('run.steer', { run: id, item: on.key });
   return r;
 }

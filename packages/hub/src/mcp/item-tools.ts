@@ -46,6 +46,7 @@ interface Action {
   readonly handout?: HandOutInput | undefined;
   readonly finish?: { move?: string | undefined; summary: string; proof?: string[] | undefined; handoff?: string | undefined; seconds?: number | undefined; cost?: { amount: number; currency: string; tokens?: number | undefined } | undefined } | undefined;
   readonly ask?: string | undefined;
+  readonly options?: string[] | undefined;
   readonly delegate?: boolean | string | undefined;
   readonly watch?: boolean | undefined;
   readonly undo?: { run: string; positions?: number[] | undefined; preview?: boolean | undefined } | undefined;
@@ -119,7 +120,7 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
       return finish(ctx, p, a.item, { move: f.move, run: { summary: f.summary, proof: f.proof ?? [], ...(f.handoff !== undefined ? { handoff: f.handoff } : {}), ...(f.seconds !== undefined ? { seconds: f.seconds } : {}), ...(cost ? { cost } : {}) } }, key);
     }
     case 'ask':
-      return ask(ctx, p, a.item, a.ask!, key);
+      return ask(ctx, p, a.item, a.ask!, key, a.options);
     case 'measure':
       return measure(ctx, p, a.item, { value: a.measure!, note: a.note }, key);
     case 'attach': {

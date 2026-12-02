@@ -3040,6 +3040,59 @@ the run's own claims and record stay. Each item it touches takes a note
 naming the run. The run's person, the delegation's grantor, or an admin
 undoes it; an agent never does.
 
+### The live run on an item
+
+A runtime that works an item (Graft, or any other) reports its run on the
+item as it goes, so a person sees what it does and why it stopped. One
+shape serves every runtime. Send each event to `POST
+/api/v1/items/<key>/runs` as the agent or module that works the item,
+with an `Idempotency-Key`:
+
+```json
+{ "event": "started", "run": "g-7", "runtime": "graft", "agent": "brief-writer", "stage": "work", "trigger": "person" }
+{ "event": "stepped", "run": "g-7", "step": "write the brief", "status": "started", "links": ["https://graft.example.com/runs/7"] }
+{ "event": "ended", "run": "g-7", "outcome": "failed", "retry": true, "summary": "...", "evidence": [{ "line": "A brief exists", "proof": [] }], "cost": { "amount": 0.4, "currency": "USD", "tokens": 1200 } }
+```
+
+- `run` names the run, or leave it out to use the run header your
+  session sends. A start counts the next round unless it names `round`.
+  `trigger` is `person`, `event`, or `clock`.
+- A step's `status` is `started`, `done`, `failed`, or `skipped`.
+- An end's `outcome` is `done`, `failed`, `waiting`, `aborted`, or
+  `budget`. Say with `retry` whether trying again can help. An end may
+  carry `commits`, `pulls`, `pipelines`, `tests` (`{passed, failed}`),
+  `evidence` for each done-when line, `files` (ids of files on the item),
+  `seconds`, and `cost`.
+- A run that ends `failed` or `budget` asks for a person. They retry it,
+  refine it (a note to the next round, then retry), or withdraw it, with
+  `POST /api/v1/items/<key>/runs/act` and `{"act": "retry"}`.
+
+Every event goes onto the broker as `vantage.item.<type>`, so the
+runtime hears what people do without polling:
+
+- `vantage.item.noted` with `to`: a note addressed to your run, by its
+  id, or `next` for the next round. Hand it to the live session. A
+  person writes one with `to: "run"` on the note; a steer from the Floor
+  is one too.
+- `vantage.item.moved` with `answer`: the person picked one of the
+  answers your question offered, and the item is back where you asked.
+  Resume the run, or start the next round.
+- `vantage.item.run-acted` with `act`: retry, refine, or withdraw.
+
+Ask with choices: `{"item": "SW-1", "ask": "Which logo?", "options":
+["Blue", "Green"]}` in `vantage_item`. A person answers with one, or in
+words, with `POST /api/v1/items/<key>/answer` and `{"option": "Green"}`.
+
+Read an item's runs with `vantage_read SW-1#runs`: each round newest
+first, its steps, its end, and what a person did about it, five rounds at
+a time.
+
+A person sees the same on the item's page: the run working it under the
+header, with its newest step, Steer, and Stop; the runs panel with the
+newest round open and earlier ones folded; the question with its answers
+as buttons; and, beside the properties, what the agent's delegation lets
+it do alone and never.
+
 ### Agent templates
 
 An estate's agent templates are kinds of agent a runtime such as Graft
@@ -3052,6 +3105,7 @@ workspace, and that the catalog lets the reader see. A template held for
 vetting is seen by its vetting audience alone, so only they are offered
 it.
 
+- On the item's page its owner picks one under Hand to an agent.
 - `GET /api/v1/items/<key>/templates` lists them, with `mayHand`: only
   the item's owner hands it over.
 - `POST /api/v1/items/<key>/hand` with `{"template": "<name>"}` asks the

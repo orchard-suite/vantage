@@ -34,6 +34,28 @@ export function itemSuite(input: ItemEventInput, after: Pick<ItemState, 'key'>):
   return { actor: actorName(a), authority, cause, effects: [after.key] };
 }
 
+/**
+ * What a runtime needs to hear of its run (VAN-3065): the run an event is
+ * about, a note's addressee, and a person's act on a run that ended asking
+ * for them. The runtime reads the item again for the rest.
+ */
+function runFields(d: EventData): Record<string, unknown> {
+  switch (d.type) {
+    case 'noted':
+      return d.to ? { to: d.to } : {};
+    case 'run-started':
+      return { run: d.run, runtime: d.runtime, round: d.round };
+    case 'run-stepped':
+      return { run: d.run, step: d.step, status: d.status };
+    case 'run-ended':
+      return { run: d.run, outcome: d.outcome, ...(d.retry !== undefined ? { retry: d.retry } : {}) };
+    case 'run-acted':
+      return { run: d.run, act: d.act };
+    default:
+      return {};
+  }
+}
+
 /** The broker's copy of one item event. */
 export function itemOutboxEvent(input: ItemEventInput, event: ItemEvent, after: ItemState, named: readonly Named[]): OutboxEvent {
   const agents = [...new Set([after.claim?.agentId, after.delegate?.agentId, input.actor.agentId].filter((x): x is string => !!x))];
@@ -53,7 +75,8 @@ export function itemOutboxEvent(input: ItemEventInput, event: ItemEvent, after: 
       owner: after.owner ? `${after.owner.kind}:${after.owner.id}` : null,
       named: named.map((n) => ({ who: `${n.kind}:${n.id}`, why: n.why })),
       agents: agents.map((x) => `agent:${x}`),
-      ...(event.data.type === 'moved' ? { from: event.data.from, to: event.data.to } : {}),
+      ...(event.data.type === 'moved' ? { from: event.data.from, to: event.data.to, ...(event.data.options ? { options: event.data.options } : {}), ...(event.data.answer !== undefined ? { answer: event.data.answer } : {}) } : {}),
+      ...runFields(event.data),
     },
   };
 }

@@ -12,7 +12,7 @@ import type { Db } from '../db/db.ts';
 import { channelName, maybe } from '../db/db.ts';
 import { HttpError } from '../http.ts';
 import type { Surface } from '../audit.ts';
-import { fold, parentOf, replay, type EventData, type ItemEvent, type ItemState, type LabelValue, type LinkRel, type Submitted } from './state.ts';
+import { fold, parentOf, replay, type EventData, type ItemEvent, type ItemState, type LabelValue, type LinkRel, type LiveRun, type Submitted } from './state.ts';
 import type { Grade } from './grade.ts';
 import { ulid } from '../decisions/ulid.ts';
 import { toOutbox } from '../events/outbox.ts';
@@ -67,6 +67,7 @@ interface ItemRow {
   readonly resume_agent: string | null;
   readonly resume_run: string | null;
   readonly resume_until: Date | null;
+  readonly live: LiveRun | null;
   readonly owner_kind: 'user' | 'team' | null;
   readonly owner_id: string | null;
   readonly delegated_agent: string | null;
@@ -138,6 +139,7 @@ export async function stateById(db: Db, id: string, lock = false): Promise<ItemS
     resume: row.resume_agent && row.resume_run && row.resume_until ? { agentId: row.resume_agent, run: row.resume_run, until: iso(row.resume_until) } : null,
     owner: row.owner_kind && row.owner_id ? { kind: row.owner_kind, id: row.owner_id } : null,
     delegate: row.delegated_by ? { agentId: row.delegated_agent, userId: row.delegated_user, by: row.delegated_by } : null,
+    live: row.live ?? null,
     scope: row.scope,
     workedBy: row.worked_by ?? [],
     workedIn: row.worked_in ?? {},
@@ -269,13 +271,13 @@ export async function indexWorkspaceItems(db: Db, workspaceId: string, on: boole
 }
 
 async function writeState(tx: Db, s: ItemState, fresh: boolean): Promise<void> {
-  const values = [s.id, s.orgId, s.kindId, s.workspaceId, s.number, s.key, s.ref, s.title, s.state, s.class, s.askerId, JSON.stringify(s.holders), JSON.stringify(s.labels), s.revision, s.bodyId, parentOf(s), s.position, s.events, s.notes, s.files, s.stateSince, s.createdAt, s.updatedAt, s.claim?.userId ?? null, s.claim?.until ?? null, s.runs, s.rank, s.claim?.agentId ?? null, s.claim?.run ?? null, s.owner?.kind ?? null, s.owner?.id ?? null, s.delegate?.agentId ?? null, s.delegate?.userId ?? null, s.delegate?.by ?? null, s.scope, JSON.stringify(s.workedBy), JSON.stringify(s.watchers), s.began, s.attested, s.askerAgent, s.submitted ? JSON.stringify(s.submitted) : null, s.enteredFrom, JSON.stringify(s.workedIn), s.grade, s.resume?.agentId ?? null, s.resume?.run ?? null, s.resume?.until ?? null];
+  const values = [s.id, s.orgId, s.kindId, s.workspaceId, s.number, s.key, s.ref, s.title, s.state, s.class, s.askerId, JSON.stringify(s.holders), JSON.stringify(s.labels), s.revision, s.bodyId, parentOf(s), s.position, s.events, s.notes, s.files, s.stateSince, s.createdAt, s.updatedAt, s.claim?.userId ?? null, s.claim?.until ?? null, s.runs, s.rank, s.claim?.agentId ?? null, s.claim?.run ?? null, s.owner?.kind ?? null, s.owner?.id ?? null, s.delegate?.agentId ?? null, s.delegate?.userId ?? null, s.delegate?.by ?? null, s.scope, JSON.stringify(s.workedBy), JSON.stringify(s.watchers), s.began, s.attested, s.askerAgent, s.submitted ? JSON.stringify(s.submitted) : null, s.enteredFrom, JSON.stringify(s.workedIn), s.grade, s.resume?.agentId ?? null, s.resume?.run ?? null, s.resume?.until ?? null, s.live ? JSON.stringify(s.live) : null];
   const search = searchSql('$8', '$6', '$13::jsonb', '$15');
   if (fresh) {
-    await tx.query(`insert into items (id, org_id, kind_id, workspace_id, number, key, ref, title, state, class, asker_id, holders, labels, revision, body_id, parent_id, position, events, notes, files, state_since, created_at, updated_at, claim_user, claim_until, runs, rank, claim_agent, claim_run, owner_kind, owner_id, delegated_agent, delegated_user, delegated_by, scope, worked_by, watchers, began, attested, asker_agent, submitted, entered_from, worked_in, grade, resume_agent, resume_run, resume_until, search) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, $38, $39, $40, $41, $42, $43, $44, $45, $46, $47, ${search})`, values);
+    await tx.query(`insert into items (id, org_id, kind_id, workspace_id, number, key, ref, title, state, class, asker_id, holders, labels, revision, body_id, parent_id, position, events, notes, files, state_since, created_at, updated_at, claim_user, claim_until, runs, rank, claim_agent, claim_run, owner_kind, owner_id, delegated_agent, delegated_user, delegated_by, scope, worked_by, watchers, began, attested, asker_agent, submitted, entered_from, worked_in, grade, resume_agent, resume_run, resume_until, live, search) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, $38, $39, $40, $41, $42, $43, $44, $45, $46, $47, $48, ${search})`, values);
   } else {
     await tx.query(
-      `update items set kind_id = $3, workspace_id = $4, number = $5, key = $6, ref = $7, title = $8, state = $9, class = $10, asker_id = $11, holders = $12, labels = $13, revision = $14, body_id = $15, parent_id = $16, position = $17, events = $18, notes = $19, files = $20, state_since = $21, created_at = $22, updated_at = $23, claim_user = $24, claim_until = $25, runs = $26, rank = $27, claim_agent = $28, claim_run = $29, owner_kind = $30, owner_id = $31, delegated_agent = $32, delegated_user = $33, delegated_by = $34, scope = $35, worked_by = $36, watchers = $37, began = $38, attested = $39, asker_agent = $40, submitted = $41, entered_from = $42, worked_in = $43, grade = $44, resume_agent = $45, resume_run = $46, resume_until = $47, search = ${search} where id = $1 and org_id = $2`,
+      `update items set kind_id = $3, workspace_id = $4, number = $5, key = $6, ref = $7, title = $8, state = $9, class = $10, asker_id = $11, holders = $12, labels = $13, revision = $14, body_id = $15, parent_id = $16, position = $17, events = $18, notes = $19, files = $20, state_since = $21, created_at = $22, updated_at = $23, claim_user = $24, claim_until = $25, runs = $26, rank = $27, claim_agent = $28, claim_run = $29, owner_kind = $30, owner_id = $31, delegated_agent = $32, delegated_user = $33, delegated_by = $34, scope = $35, worked_by = $36, watchers = $37, began = $38, attested = $39, asker_agent = $40, submitted = $41, entered_from = $42, worked_in = $43, grade = $44, resume_agent = $45, resume_run = $46, resume_until = $47, live = $48, search = ${search} where id = $1 and org_id = $2`,
       values,
     );
   }

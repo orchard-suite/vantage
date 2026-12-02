@@ -20,6 +20,8 @@ import { DUE_FILTERS, type DueFilter } from '../tracking/due.ts';
 import { FACTS, isFact } from '../tracking/facts.ts';
 import { attach, hold, link, move, note, put, release, watch, type WriteAnswer } from '../tracking/write.ts';
 import { ask, claim, finish, renew } from '../tracking/work.ts';
+import { actOnRun, answerQuestion, reportRun, RunReportSchema } from '../tracking/live-run.ts';
+import { RUN_ACTS } from '../tracking/state.ts';
 import { queue } from '../tracking/queue.ts';
 import { measure } from '../tracking/measure.ts';
 import { isGoal, readingsOf } from '../tracking/goal.ts';
@@ -48,14 +50,16 @@ const PutBody = z.object({ kind: z.string().optional(), item: z.string().optiona
 // ask is a move whose lifecycle picks the state that waits for a person.
 // accept answers a proposal: every change, or the ones named, land with the move to its accepted state.
 // on is the day the work was done, attested on a report-done move (VAN-3038).
-const MoveBody = z.object({ to: z.string().optional(), note: z.string().optional(), revision: z.string().optional(), on: z.string().max(10).optional(), ask: z.string().optional(), accept: z.union([z.literal(true), z.array(z.string().min(1).max(40)).min(1).max(50)]).optional() }).strict();
+const MoveBody = z.object({ to: z.string().optional(), note: z.string().optional(), revision: z.string().optional(), on: z.string().max(10).optional(), ask: z.string().optional(), options: z.array(z.string().max(200)).max(20).optional(), accept: z.union([z.literal(true), z.array(z.string().min(1).max(40)).min(1).max(50)]).optional() }).strict();
 // A claim is a hold that runs out; renew keeps one; a watch is a hold that hears about the item and does none of the work.
 const HandOutBody = z.object({ name: z.string().max(80).optional(), words: z.string().max(2000), items: z.array(z.string()).max(50).optional(), query: z.string().max(2000).optional(), by: z.string().optional(), from: z.string().max(200).optional() }).strict();
 const HoldBody = z.object({ person: z.string().optional(), claim: z.union([z.literal(true), z.number().int().min(1).max(240)]).optional(), renew: z.literal(true).optional(), watch: z.literal(true).optional(), handout: HandOutBody.optional() }).strict();
 const Run = z.object({ summary: z.string(), proof: z.array(z.string()).optional(), handoff: z.string().optional(), seconds: z.number().nonnegative().optional(), cost: z.object({ amount: z.number(), currency: z.string().min(1).max(10), tokens: z.number().int().nonnegative().optional() }).strict().optional() }).strict();
 // Finishing a run is a release that carries the run record, and the move it ends with.
 const ReleaseBody = z.object({ person: z.string().optional(), run: Run.optional(), move: z.string().optional(), watch: z.literal(true).optional() }).strict();
-const NoteBody = z.object({ text: z.string(), from: z.string().max(2000).optional() }).strict();
+const NoteBody = z.object({ text: z.string(), from: z.string().max(2000).optional(), to: z.string().max(120).optional() }).strict();
+const AnswerBody = z.object({ option: z.string().max(200).optional(), text: z.string().optional() }).strict();
+const RunActBody = z.object({ act: z.enum(RUN_ACTS), text: z.string().optional() }).strict();
 const MeasureBody = z.object({ value: z.number(), note: z.string().optional() }).strict();
 const LinkBody = z.object({ rel: z.string(), target: z.string(), remove: z.boolean().optional() }).strict();
 const AppBody = z.object({ clientId: z.string().min(1).max(200), name: z.string().min(1).max(200), workspace: z.string(), kinds: z.array(z.string()).max(50) }).strict();
@@ -93,8 +97,9 @@ type P = ReturnType<typeof principal>;
 function moveVerb(ctx: Ctx, p: P, ref: string, b: z.infer<typeof MoveBody>, key: string): Promise<WriteAnswer> {
   if (b.ask !== undefined) {
     if (b.to !== undefined || b.revision !== undefined || b.on !== undefined) throw badRequest('ask moves to the state its lifecycle waits in; leave out to, revision, and on');
-    return ask(ctx, p, ref, b.ask, key);
+    return ask(ctx, p, ref, b.ask, key, b.options);
   }
+  if (b.options !== undefined) throw badRequest('options go with ask: the answers a question offers');
   if (!b.to && b.accept === undefined) throw badRequest('a move names the state to go to (to), asks a person a question (ask), or accepts a proposal (accept)');
   return move(ctx, p, ref, { to: b.to ?? '', note: b.note, revision: b.revision, on: b.on, accept: b.accept }, key);
 }
@@ -191,7 +196,7 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   reg.add({ method: 'put', path: '/items/import', summary: "put many: an import (VAN-3027). reader markdown takes a roadmap as text; a tracker reader's tickets come in batches, placed by the mapping file, items first and then their links. Matched by ref, sent twice it makes nothing twice; dryRun answers the same counts and writes nothing", tag: 'items', body: { kind: 'the kind a ticket goes to when the mapping picks no other', reader: 'markdown, youtrack, github, or jira', text: 'for markdown: the roadmap', from: 'where the tickets came from', mapping: 'the mapping file as YAML', tickets: 'a batch of tickets in the ticket shape', known: 'every ticket key the whole import brings', phase: 'items or links', dryRun: 'true answers and writes nothing' }, auth: 'author' });
   app.put('/items/import', async (c) => c.json(await runImport(ctx, principal(c), await body(c, ImportBody))));
 
-  reg.add({ method: 'post', path: '/items/:item/move', summary: 'move: change state through the lifecycle; a refusal (409) names the moves open. ask: a question for a person moves the item to the state its lifecycle waits in', tag: 'items', params: ['item'], body: { to: 'a state id', note: 'optional; some moves need one', revision: 'optional; some moves pin one', on: 'optional, YYYY-MM-DD, on a report-done move only: the day the work was done, attested and never proof', ask: 'optional, in place of to: a question for a person', accept: "for a proposal: true for every change, or the change ids; to may be left out" }, auth: 'viewer', responses: { '409': 'the lifecycle refuses it; details.open lists the moves open' } });
+  reg.add({ method: 'post', path: '/items/:item/move', summary: 'move: change state through the lifecycle; a refusal (409) names the moves open. ask: a question for a person moves the item to the state its lifecycle waits in', tag: 'items', params: ['item'], body: { to: 'a state id', note: 'optional; some moves need one', revision: 'optional; some moves pin one', on: 'optional, YYYY-MM-DD, on a report-done move only: the day the work was done, attested and never proof', ask: 'optional, in place of to: a question for a person', options: 'optional, with ask: 2 to 8 answers a person picks one of', accept: "for a proposal: true for every change, or the change ids; to may be left out" }, auth: 'viewer', responses: { '409': 'the lifecycle refuses it; details.open lists the moves open' } });
   app.post('/items/:item/move', async (c) => answer(c, await moveVerb(ctx, principal(c), item(c), await body(c, MoveBody), idempotencyKey(c))));
 
   reg.add({ method: 'post', path: '/items/:item/hold', summary: 'hold: who has it now; person is me or an email. claim: hold it for a while (true: 20 minutes, or minutes), offered again when it runs out; renew: keep your claim; watch: hear what the people it names hear, without holding it; handout, with a claim: what the run was handed', tag: 'items', params: ['item'], body: { person: 'optional: me or an email', claim: 'optional: true or minutes', renew: 'optional: true', watch: 'optional: true', handout: "optional, with claim: what the caller's run was handed (VAN-3074): { name?, words, items?, query?, by?: me or an email, from?: the run that handed it out }" }, auth: 'viewer' });
@@ -200,10 +205,21 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   reg.add({ method: 'post', path: '/items/:item/release', summary: 'release: let go of an item. run: finish a run as you let go, with its record and the move it ends with. watch: stop watching it', tag: 'items', params: ['item'], body: { person: 'optional: me or an email', run: 'optional: {summary, proof, handoff, seconds, cost}', move: 'optional, with run: the state to end in', watch: 'optional: true' }, auth: 'viewer' });
   app.post('/items/:item/release', async (c) => answer(c, await releaseVerb(ctx, principal(c), item(c), await body(c, ReleaseBody), idempotencyKey(c))));
 
-  reg.add({ method: 'post', path: '/items/:item/notes', summary: 'note: a note on the item; a longer text is a file. from: the link to where it came from; the item shows the newest note from each place', tag: 'items', params: ['item'], body: { text: 'the note', from: 'optional: an http or https link to where it came from' }, auth: 'author' });
+  reg.add({ method: 'post', path: '/items/:item/notes', summary: 'note: a note on the item; a longer text is a file. from: the link to where it came from; the item shows the newest note from each place', tag: 'items', params: ['item'], body: { text: 'the note', from: 'optional: an http or https link to where it came from', to: 'optional: run, to the run working the item (or its next round when none works it), or a run by its id; the broker carries it to the runtime' }, auth: 'author' });
   app.post('/items/:item/notes', async (c) => {
     const b = await body(c, NoteBody);
-    return answer(c, await note(ctx, principal(c), item(c), b.text, idempotencyKey(c), b.from));
+    return answer(c, await note(ctx, principal(c), item(c), b.text, idempotencyKey(c), b.from, b.to));
+  });
+
+  // The live run on an item (VAN-3065): a runtime reports it, and a person answers it and acts on how it ended.
+  reg.add({ method: 'post', path: '/items/:item/runs', summary: "report: a runtime's run on the item as it goes, one event at a time, in one shape for every runtime (ORC-4007). started: runtime, agent, stage, lane, round, trigger. stepped: step, status (started, done, failed, skipped), links. ended: outcome (done, failed, waiting, aborted, budget), retry (whether trying again can help), summary, commits, pulls, pipelines, tests, evidence [{line, proof}], files, seconds, cost. run names it, or the run header the session sends. Only an agent or a module reports", tag: 'items', params: ['item'], body: { event: 'started|stepped|ended', run: 'optional: the run id', runtime: 'started: the runtime, such as graft', agent: 'optional', stage: 'optional', lane: 'optional', round: 'optional: the next by default', trigger: 'optional: person, event, or clock', step: 'stepped: its name', status: 'stepped', links: 'optional', outcome: 'ended', retry: 'optional', summary: 'optional', commits: 'optional', pulls: 'optional', pipelines: 'optional', tests: 'optional: {passed, failed}', evidence: 'optional', files: 'optional: file ids on the item', seconds: 'optional', cost: 'optional: {amount, currency, tokens?}' }, auth: 'author' });
+  app.post('/items/:item/runs', async (c) => answer(c, await reportRun(ctx, principal(c), item(c), await body(c, RunReportSchema), idempotencyKey(c))));
+  reg.add({ method: 'post', path: '/items/:item/answer', summary: 'answer: the question the item waits on, with one of the answers it offers (option), words (text), or both; the item moves back where it was asked from, which resumes the run. A person answers; an agent asks', tag: 'items', params: ['item'], body: { option: 'optional: one of the answers offered', text: 'optional: words' }, auth: 'viewer' });
+  app.post('/items/:item/answer', async (c) => answer(c, await answerQuestion(ctx, principal(c), item(c), await body(c, AnswerBody), idempotencyKey(c))));
+  reg.add({ method: 'post', path: '/items/:item/runs/act', summary: "act on a run that ended asking for a person: retry it, refine it (text: what the next round should do differently, a note to it, then retry), or withdraw it. Each is an event on the broker for the runtime", tag: 'items', params: ['item'], body: { act: 'retry|refine|withdraw', text: 'with refine: what to do differently' }, auth: 'author' });
+  app.post('/items/:item/runs/act', async (c) => {
+    const b = await body(c, RunActBody);
+    return answer(c, await actOnRun(ctx, principal(c), item(c), b.act, b.text, idempotencyKey(c)));
   });
 
   reg.add({ method: 'post', path: '/items/:item/measure', summary: "measure: a goal's value now, with a note that says why (VAN-3085); only a measure sets its current. A goal whose measure reads a source takes its value from there", tag: 'items', params: ['item'], body: { value: 'a number', note: 'optional: why it moved' }, auth: 'author' });
@@ -267,7 +283,7 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
               return releaseVerb(ctx, p, ref, b, key);
             }
             case 'note':
-              return note(ctx, p, a.item, a.text, key, a.from);
+              return note(ctx, p, a.item, a.text, key, a.from, a.to);
             case 'measure':
               return measure(ctx, p, a.item, { value: a.value, note: a.note }, key);
             case 'link':

@@ -7,7 +7,7 @@
 import type { RunWhole } from '../tracking/runs.ts';
 import type { FloorRun } from '../floor/read.ts';
 import type { Links } from '../text/links.ts';
-import { eventWhat } from '../tracking/read.ts';
+import { eventWhat } from '../tracking/event-text.ts';
 import { whenText } from '../day.ts';
 import { tookText } from '../tracking/runs-text.ts';
 import { escapeHtml } from './html.ts';

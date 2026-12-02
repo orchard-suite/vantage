@@ -67,7 +67,7 @@ export function standingSection(rows: readonly EvidenceRow[], barred: readonly B
   const byWhy = new Map<string, string[]>();
   for (const b of barred) byWhy.set(b.why, [...(byWhy.get(b.why) ?? []), b.label]);
   const bars = [...byWhy].map(([why, labels]) => `<p class="work-barred">${labels.map((l) => `<b>${escapeHtml(l)}</b>`).join(' and ')} ${labels.length > 1 ? 'are' : 'is'} not yours to make here: ${escapeHtml(why)}.</p>`).join('');
-  return `<section class="work-standing" aria-labelledby="w-ev"><h2 id="w-ev">Where its commits went</h2>${bars}${evidence}</section><div class="work-live" data-runs></div>`;
+  return `<section class="work-standing" aria-labelledby="w-ev"><h2 id="w-ev">Where its commits went</h2>${bars}${evidence}</section>`;
 }
 
 export const WORK_EVIDENCE_CSS = `
@@ -75,5 +75,4 @@ export const WORK_EVIDENCE_CSS = `
 .work-evidence li{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
 .work-evidence span,.work-evidence time{color:var(--muted);font-size:var(--fs-m)}
 .work-barred{margin:0 0 8px;padding:8px 12px;border-radius:var(--r-m);background:var(--warn-bg);color:var(--warn-ink)}
-.work-live:empty{display:none}
 `;

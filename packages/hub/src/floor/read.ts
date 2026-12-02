@@ -11,7 +11,7 @@ import type { Principal } from '../auth/principal.ts';
 import { dayOf, instantOf } from '../day.ts';
 import { reachOf, visibleWhere } from '../tracking/access.ts';
 import { scopeSql } from '../tracking/owner.ts';
-import { eventWhat } from '../tracking/read.ts';
+import { eventWhat } from '../tracking/event-text.ts';
 import { RUN_GONE_SQL } from '../tracking/liveness.ts';
 import { runName } from '../tracking/runs.ts';
 import type { HandOut } from '../tracking/handout.ts';
@@ -83,6 +83,8 @@ export interface FloorFilter {
   readonly scope?: string | undefined;
   /** Only runs on items in this workspace. */
   readonly workspace?: string | undefined;
+  /** Only runs that acted on this item, by its id. */
+  readonly item?: string | undefined;
   /** Runs that acted since then; runs at work now are always in. */
   readonly since?: Date | undefined;
   readonly limit?: number | undefined;
@@ -117,7 +119,7 @@ export async function floorRuns(ctx: AppContext, p: Principal, f: FloorFilter = 
   const at = (v: unknown): string => `$${params.push(v)}`;
   const vis = visibleWhere(await reachOf(ctx, p), params.length + 1);
   params.push(...vis.params);
-  const where = [vis.sql, ...(f.scope ? [scopeSql(1, params.push(f.scope))] : []), ...(f.workspace ? [`i.workspace_id = ${at(f.workspace)}`] : [])].join(' and ');
+  const where = [vis.sql, ...(f.scope ? [scopeSql(1, params.push(f.scope))] : []), ...(f.workspace ? [`i.workspace_id = ${at(f.workspace)}`] : []), ...(f.item ? [`i.id = ${at(f.item)}`] : [])].join(' and ');
   const runs = await ctx.dbRead.query<RunRow>(
     `select r.id, r.user_id, r.agent_id, r.started_at, r.last_at, greatest(r.seen_at, r.last_at) as heard, r.beats, ${RUN_GONE_SQL} as gone, r.ended_at, r.handout, r.resumed_at
        from runs r where r.org_id = $1 and r.agent_id is not null

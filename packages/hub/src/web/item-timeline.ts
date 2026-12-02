@@ -7,7 +7,8 @@
  */
 import type { AppContext } from '../context.ts';
 import type { Found } from '../tracking/access.ts';
-import type { EventData, LabelValue, LinkRel, Owner } from '../tracking/state.ts';
+import { NEXT_ROUND, type EventData, type LabelValue, type LinkRel, type Owner } from '../tracking/state.ts';
+import { ACTED } from '../tracking/live-run.ts';
 import { people } from '../tracking/read.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { ownerKey, ownerLabels } from '../tracking/owner.ts';
@@ -111,7 +112,7 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
       case 'moved': {
         const cs = change('State', state ?? d.from, d.to);
         state = d.to;
-        push(d.question ? 'asked' : d.grade ? `moved it, done, ${d.grade}` : 'moved it', cs, d.note ? { text: d.note } : {});
+        push(d.question ? (d.options ? `asked, offering ${d.options.join(', ')}` : 'asked') : d.answer !== undefined ? `answered ${d.answer}` : d.grade ? `moved it, done, ${d.grade}` : 'moved it', cs, d.note ? { text: d.note } : {});
         break;
       }
       case 'restated':
@@ -150,7 +151,19 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
         push('stopped watching it');
         break;
       case 'noted':
-        push('noted', [], { text: `${d.text}${d.from ? `\n\nFrom ${d.from}` : ''}` });
+        push(d.to ? (d.to === NEXT_ROUND ? 'wrote to its next run' : `wrote to run ${d.to}`) : 'noted', [], { text: `${d.text}${d.from ? `\n\nFrom ${d.from}` : ''}` });
+        break;
+      // A run's steps live in its runs panel; the timeline keeps its start, its end, and what a person did about it (VAN-3065).
+      case 'run-started':
+        push(`started round ${d.round} on ${d.runtime}${d.stage ? `, ${d.stage}` : ''}`);
+        break;
+      case 'run-stepped':
+        break;
+      case 'run-ended':
+        push(`ended its run ${d.outcome}`, [], { ...(d.summary ? { text: d.summary } : {}), ...(d.commits?.length || d.pulls?.length ? { proof: [...(d.commits ?? []), ...(d.pulls ?? [])] } : {}) });
+        break;
+      case 'run-acted':
+        push(`${ACTED[d.act]} the run`);
         break;
       case 'measured':
         push(`measured ${d.value}`, [], d.note ? { text: d.note } : {});

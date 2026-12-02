@@ -1986,13 +1986,28 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   told once in the window. A person undoes a run, or picked changes of
   it, as new events that reverse each one; a change someone made since
   to the same field is shown and left unless named.
+- **The live run on an item** (VAN-3065). A runtime reports its run on
+  the item as events: started (runtime, agent, stage, lane, round,
+  trigger), stepped (step, status, links), and ended (outcome, whether a
+  retry can help, commits, pulls, pipelines, tests, evidence for each
+  done-when line, files, time, and cost), in one shape for every runtime
+  (ORC-4007). The item folds its newest run. A note may be addressed to
+  the run working it, or to its next round; a question may offer answers,
+  and a person picks one, which moves the item back where it was asked; a
+  run that ends failed or out of budget asks for a person, who retries,
+  refines, or withdraws it. Each is an item event, so the broker carries
+  it to the runtime. An agent reads the rounds at `<key>#runs`. The item
+  page draws the run working it with its newest step, a runs panel with
+  earlier rounds folded, the question's answers as buttons, retry,
+  refine, and withdraw, and what its agent's delegation lets it do alone
+  and never.
 - **Agent templates** (ORC-0060). An estate's agent templates are entries
   of the catalog's `agent_template` blueprint, which the runtime writes,
   and each is a named agent here. With `CATALOG_ASK`, an item offers its
   reader the templates offered on its kind whose agent reaches its
   workspace and that the catalog lets the reader see (`lets-in` with the
   entity), so a template held for vetting reaches its vetting audience
-  alone (ORY-2005). Its owner hands the item to one, which delegates it
+  alone (ORY-2005). Its owner hands the item to one from the item page, which delegates it
   to the template's agent: the routines on that delegation fire and the
   event goes onto the broker. The hub starts no sandbox and calls no
   runtime.

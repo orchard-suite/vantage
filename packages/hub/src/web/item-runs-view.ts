@@ -1,0 +1,167 @@
+/**
+ * The runs panel on an item's page (VAN-3065): the live run step by step,
+ * what it asks, what a failed run needs, and earlier rounds folded below.
+ * A person writes to the run, picks an answer, and retries, refines, or
+ * withdraws a run from here; each button calls the same item verbs the API
+ * and the agents call. The choice of an agent template to hand the item to
+ * sits beside it (ORC-0060).
+ */
+import { escapeHtml } from './html.ts';
+import { ico } from './icons.ts';
+import { whenText } from '../day.ts';
+import { NEEDS_SOMEONE, type LiveRun } from '../tracking/state.ts';
+import type { Round, Step } from '../tracking/item-runs.ts';
+import type { Offer } from '../catalog/templates.ts';
+import { ACTED } from '../tracking/live-run.ts';
+import type { FloorRun } from '../floor/read.ts';
+import { agentFace } from './grammar.ts';
+import { floorCard } from './floor-card.ts';
+import type { DelegationBox } from './item-runs-data.ts';
+
+export interface RunsPanel {
+  /** The item's API, `/api/v1/items/<key>`. */
+  readonly api: string;
+  readonly rounds: readonly Round[];
+  readonly total: number;
+  readonly live: LiveRun | null;
+  /** Whether the reader writes the item: notes and acts are theirs to make. */
+  readonly author: boolean;
+  /** The question the item waits on, when the newest move asked one. */
+  readonly question?: { readonly note: string; readonly options: readonly string[] } | undefined;
+}
+
+const STEP_MARK: Readonly<Record<Step['status'], string>> = { started: 'run-now', done: 'run-ok', failed: 'run-bad', skipped: 'run-skip' };
+const OUTCOME: Readonly<Record<NonNullable<LiveRun['outcome']>, string>> = { done: 'Done', failed: 'Failed', waiting: 'Waiting for a person', aborted: 'Stopped', budget: 'Out of budget' };
+
+const button = (api: string, path: string, body: unknown, label: string, primary = false): string =>
+  `<button class="btn sm${primary ? ' primary' : ''}" type="button" data-work="${escapeHtml(`${api}${path}`)}" data-body="${escapeHtml(JSON.stringify(body))}">${escapeHtml(label)}</button>`;
+
+/** A form that posts its words with the fields in data-body, to the API path it names. */
+const say = (api: string, path: string, body: unknown, id: string, placeholder: string, label: string): string =>
+  `<form class="run-say" data-api="${escapeHtml(`${api}${path}`)}" data-body="${escapeHtml(JSON.stringify(body))}"><label class="sr-only" for="${id}">${escapeHtml(placeholder)}</label><textarea class="field" id="${id}" name="text" rows="2" maxlength="4000" placeholder="${escapeHtml(placeholder)}" required></textarea><button class="btn sm">${escapeHtml(label)}</button></form>`;
+
+function stepsHtml(r: Round): string {
+  const earlier = r.earlier ? `<li class="run-skip">${r.earlier} earlier steps</li>` : '';
+  const steps = r.steps.map((s) => `<li class="${STEP_MARK[s.status]}"><span>${escapeHtml(s.step)}</span><small>${escapeHtml(s.status)}</small>${s.links.map((l) => (/^https?:\/\//.test(l) ? ` <a class="link" href="${escapeHtml(l)}">${escapeHtml(l.replace(/^https?:\/\//, '').slice(0, 60))}</a>` : ` <code>${escapeHtml(l)}</code>`)).join('')}</li>`).join('');
+  return earlier || steps ? `<ol class="run-steps">${earlier}${steps}</ol>` : '';
+}
+
+function endHtml(r: Round): string {
+  const e = r.end;
+  if (!e) return '';
+  const facts = [
+    e.tests ? `${e.tests.passed} tests passed, ${e.tests.failed} failed` : '',
+    e.seconds !== undefined ? `${Math.max(1, Math.round(e.seconds / 60))} min` : '',
+    e.cost ? `${e.cost.amount.toFixed(2)} ${e.cost.currency}` : '',
+  ].filter(Boolean);
+  const links = (['commits', 'pulls', 'pipelines'] as const).flatMap((k) => (e[k] ?? []).map((l) => `<code>${escapeHtml(l)}</code>`));
+  const evidence = e.evidence?.length ? `<ul class="run-evidence">${e.evidence.map((x) => `<li class="${x.proof.length ? 'run-ok' : 'run-bad'}"><span>${escapeHtml(x.line)}</span><small>${x.proof.length ? x.proof.map(escapeHtml).join(', ') : 'not proven yet'}</small></li>`).join('')}</ul>` : '';
+  return `<p class="run-end"><b>${escapeHtml(OUTCOME[e.outcome])}</b>${facts.length ? ` <span>${escapeHtml(facts.join(', '))}</span>` : ''}</p>${e.summary ? `<p>${escapeHtml(e.summary)}</p>` : ''}${links.length ? `<p class="run-links">${links.join(' ')}</p>` : ''}${evidence}`;
+}
+
+function roundHtml(r: Round): string {
+  const by = [r.agent, r.stage ? `stage ${r.stage}` : '', r.lane ? `lane ${r.lane}` : ''].filter(Boolean).join(', ');
+  const acted = r.acted ? `<p class="run-acted">${escapeHtml(`${ACTED[r.acted.act][0]!.toUpperCase()}${ACTED[r.acted.act].slice(1)} by ${r.acted.by}, ${whenText(r.acted.at)}`)}</p>` : '';
+  return `<div class="run-round"><p class="run-head">${ico('play', 13)}<b>Round ${r.round}</b> <span>${escapeHtml(`${by ? `${by} on ` : 'on '}${r.runtime}, started ${whenText(r.at)}`)}</span>${r.end ? '' : ' <span class="pill">Working</span>'}</p>${stepsHtml(r)}${endHtml(r)}${acted}</div>`;
+}
+
+/** What a run that ended asking for a person needs: why, and retry, refine, and withdraw. */
+function needsHtml(p: RunsPanel): string {
+  const live = p.live;
+  if (!live || live.outcome === null || !NEEDS_SOMEONE.includes(live.outcome) || live.acted !== null) return '';
+  const why = live.retry === false ? 'Trying again as it is will not help; refine it or withdraw it.' : 'Retry it, refine it with what to do differently, or withdraw it.';
+  const acts = p.author ? `<div class="run-acts">${live.retry === false ? '' : button(p.api, '/runs/act', { act: 'retry' }, 'Retry', true)}${button(p.api, '/runs/act', { act: 'withdraw' }, 'Withdraw')}</div>${say(p.api, '/runs/act', { act: 'refine' }, 'run-refine', 'What should the next round do differently?', 'Refine and retry')}` : '';
+  return `<div class="run-needs" role="note"><b>Needs someone</b><span>${escapeHtml(`Round ${live.round} ended ${OUTCOME[live.outcome].toLowerCase()}. ${why}`)}</span>${acts}</div>`;
+}
+
+/** The question the item waits on, with its answers as buttons and words as a form. */
+function askHtml(p: RunsPanel): string {
+  const q = p.question;
+  if (!q) return '';
+  const picks = q.options.length ? `<div class="run-acts">${q.options.map((o, i) => button(p.api, '/answer', { option: o }, o, i === 0)).join('')}</div>` : '';
+  return `<div class="run-ask" role="note"><b>The agent asks</b><p>${escapeHtml(q.note)}</p>${picks}${say(p.api, '/answer', {}, 'run-answer', q.options.length ? 'Or answer in words' : 'Your answer', 'Answer')}</div>`;
+}
+
+/** The runs panel: the newest round open, earlier rounds folded below; empty when nothing ran and nothing asks. */
+export function runsSection(p: RunsPanel): string {
+  if (!p.rounds.length && !p.question) return '';
+  const [newest, ...earlier] = p.rounds;
+  const folded = earlier.length ? `<details class="run-earlier"><summary>${ico('chevron', 12)}Earlier rounds <span>${p.total - 1}</span></summary>${earlier.map(roundHtml).join('')}</details>` : '';
+  const write = p.author && p.rounds.length ? say(p.api, '/notes', { to: 'run' }, 'run-note', p.live?.outcome === null ? 'Write to the run working it' : 'Write to its next round', 'Send to the run') : '';
+  return `<section class="cs-card item-runs" id="runs" aria-labelledby="w-runs"><h2 id="w-runs">Agent runs</h2>${needsHtml(p)}${askHtml(p)}${newest ? roundHtml(newest) : ''}${write}${folded}</section>`;
+}
+
+/** The agent templates the owner may hand the item to, as a menu of the act; nothing when it offers none. */
+export function handMenu(api: string, offer: Offer | undefined): string {
+  if (!offer?.mayHand || !offer.templates.length) return '';
+  const items = offer.templates.map((t) => `<button role="menuitem" type="button" data-work="${escapeHtml(`${api}/hand`)}" data-body="${escapeHtml(JSON.stringify({ template: t.name }))}" title="${escapeHtml([t.discipline === 'change' ? 'Changes a repository' : 'Does the work, and you accept it', t.version !== null ? `version ${t.version}` : '', t.tested === 'passed' ? '' : 'its tests have not passed yet'].filter(Boolean).join(', '))}">${escapeHtml(t.title)}</button>`).join('');
+  return `<details class="item-more item-hand"><summary class="btn sm">${ico('play', 14)}Hand to an agent</summary><div class="menu" role="menu">${items}</div></details>`;
+}
+
+/**
+ * The live strip under the item's header: the run working it as the Floor
+ * card draws it, with Steer and Stop, and the step its runtime reported
+ * last. A run only its runtime reports, with no session that beats, shows
+ * its step alone; nothing shows when nothing works the item.
+ */
+export function liveStrip(floor: FloorRun | undefined, live: LiveRun | null, reader: string): string {
+  const working = live && live.outcome === null ? live : null;
+  const done = working ? Math.max(0, working.steps - (working.status === 'started' ? 1 : 0)) : 0;
+  const pips = working ? `<span class="run-pips" aria-hidden="true">${'<span class="d"></span>'.repeat(Math.min(done, 12))}${working.status === 'started' ? '<span class="c"></span>' : ''}</span>` : '';
+  const step = working ? `<p class="run-step">${pips}<span>${escapeHtml(working.step ? `Step ${working.steps}: ${working.step}, ${working.status}` : 'Started, no step yet')}${working.stage ? `, ${escapeHtml(working.stage)}` : ''}, round ${working.round} on ${escapeHtml(working.runtime)}</span></p>` : '';
+  if (floor) return `<div class="item-live">${floorCard(floor, { reader })}${step}</div>`;
+  if (!working) return '';
+  const who = working.agent ?? working.runtime;
+  return `<div class="item-live"><p class="run-head">${agentFace(who, true, 'md')}<b>${escapeHtml(who)}</b><span>${escapeHtml(`working since ${whenText(working.startedAt)}, run ${working.run}`)}</span></p>${step}</div>`;
+}
+
+/** What the agent it is delegated to may do alone, and may not do at all; every other act it asks first. */
+export function delegationSection(d: DelegationBox | undefined): string {
+  if (!d) return '';
+  const chips = (acts: readonly string[]): string => acts.map((a) => `<span class="chip">${escapeHtml(a)}</span>`).join('');
+  const may = d.may.length ? `<span class="muted">May</span><div class="deleg-acts">${chips(d.may)}</div>` : '';
+  const not = d.mayNot.length ? `<span class="muted">May not</span><div class="deleg-acts no">${chips(d.mayNot)}</div>` : '';
+  const none = d.href ? '' : '<span class="muted">No standing delegation covers it, so the agent asks before every act.</span>';
+  const change = d.href ? `<a class="btn sm" href="${escapeHtml(d.href)}">Change delegation</a>` : '';
+  return `<section class="cs-card item-deleg" aria-labelledby="w-deleg"><h2 id="w-deleg">Delegation</h2><p><b>${escapeHtml(d.by)}</b> delegated it to <b>${escapeHtml(d.agent)}</b>.</p>${may}${not}${none}${d.href && (d.may.length || d.mayNot.length) ? '<span class="muted">Every other act, it asks first.</span>' : ''}${change}</section>`;
+}
+
+/** A form of the panel posts its words with the fields its data-body names, under one key until it fails, so a double click lands once. */
+export const RUNS_SCRIPT = `
+document.addEventListener('submit',function(e){var f=e.target.closest('form.run-say');if(!f)return;e.preventDefault();
+if(!f.dataset.key)f.dataset.key=crypto.randomUUID();var csrf=(document.querySelector('meta[name=csrf]')||{}).content||'';
+var body=Object.assign(JSON.parse(f.dataset.body||'{}'),{text:f.querySelector('[name=text]').value});
+fetch(f.dataset.api,{method:'POST',headers:{'content-type':'application/json','x-csrf-token':csrf,'idempotency-key':f.dataset.key},body:JSON.stringify(body)}).then(function(r){if(r.ok)return location.reload();delete f.dataset.key;return r.json().catch(function(){return {}}).then(function(j){var err=document.querySelector('.work-error[role=alert]');if(err){err.textContent=j.message||j.error||'That did not land; try again.';err.hidden=false}})})});
+`;
+
+export const RUNS_CSS = `
+.run-say{display:flex;flex-direction:column;gap:8px;align-items:flex-start;margin:10px 0 0}
+.run-say .field{width:100%;max-width:640px}
+.item-runs .run-round{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
+.item-runs .run-round:first-of-type{border-top:0;margin-top:0}
+.run-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 6px}
+.run-head span{color:var(--muted)}
+.run-steps,.run-evidence{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:4px}
+.run-steps li,.run-evidence li{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;padding-left:14px;position:relative}
+.run-steps li::before,.run-evidence li::before{content:'';position:absolute;left:0;top:.55em;width:7px;height:7px;border-radius:50%;background:var(--muted)}
+.run-steps small,.run-evidence small{color:var(--muted)}
+.run-ok::before{background:var(--ok-ink)!important}
+.run-bad::before{background:var(--bad-ink)!important}
+.run-now::before{background:var(--accent)!important}
+.run-end{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
+.run-needs,.run-ask{display:flex;flex-direction:column;gap:6px;border:1px solid var(--line);border-radius:var(--r-l);padding:10px 12px;margin-bottom:10px}
+.run-needs{border-color:var(--bad-ink)}
+.run-acts{display:flex;flex-wrap:wrap;gap:6px}
+.run-earlier summary{cursor:pointer;display:flex;gap:6px;align-items:center;margin-top:10px}
+.run-acted{color:var(--muted)}
+.item-live{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.run-step{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0;color:var(--muted)}
+.run-pips{display:inline-flex;gap:3px}
+.run-pips span{width:8px;height:8px;border-radius:50%;background:var(--line)}
+.run-pips .d{background:var(--ok-ink)}
+.run-pips .c{background:var(--accent)}
+.item-deleg{display:flex;flex-direction:column;gap:6px}
+.item-deleg p{margin:0}
+.deleg-acts{display:flex;flex-wrap:wrap;gap:4px}
+.deleg-acts.no .chip{text-decoration:line-through}
+`;
