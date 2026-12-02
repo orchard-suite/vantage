@@ -107,6 +107,13 @@ export function scopesAbove(all: readonly ShellScope[], ids: Iterable<string>): 
   return all.filter((s) => keep.has(s.id));
 }
 
+/** The scopes the reader's spaces sit under, and the programs they serve, parents first: the tree as this reader sees it. */
+export async function readerScopes(ctx: AppContext, orgId: string, workspaces: readonly AccessibleWorkspace[]): Promise<ShellScope[]> {
+  const setting = await scopeSetting(ctx.dbRead, orgId);
+  const all = (await listScopes(ctx.dbRead, orgId, setting.source)).map((s) => ({ id: s.id, name: s.name, kind: s.kind, ...(s.parent !== undefined ? { parent: s.parent } : {}) }));
+  return scopesAbove(all, workspaces.flatMap((w) => [w.scope, w.program]).filter((x): x is string => x !== null));
+}
+
 function spaceOf(w: AccessibleWorkspace, userId: string, kinds: ShellSpace['kinds'], registries: ShellSpace['registries'], standard: number | undefined, held: boolean): ShellSpace {
   return {
     slug: w.slug,
@@ -127,8 +134,8 @@ function spaceOf(w: AccessibleWorkspace, userId: string, kinds: ShellSpace['kind
 /** The reader's frame model. A caller with no person behind it (a connector) gets the empty one. */
 export async function shellNav(ctx: AppContext, p: Principal): Promise<ShellNav> {
   const workspaces = await memberWorkspaces(ctx.db, p);
-  const [setting, prefs, kinds, registries, starred, badges] = await Promise.all([
-    scopeSetting(ctx.dbRead, p.orgId),
+  const [scopes, prefs, kinds, registries, starred, badges] = await Promise.all([
+    readerScopes(ctx, p.orgId, workspaces),
     readPrefs(ctx.dbRead, p.userId),
     kindsIn(ctx.dbRead, p.orgId, workspaces.map((w) => w.id)),
     listRegistries(ctx, p),
@@ -136,10 +143,8 @@ export async function shellNav(ctx: AppContext, p: Principal): Promise<ShellNav>
     railBadges(ctx, p),
   ]);
   const held = await heldIn(ctx, p, workspaces.filter((w) => w.mirror_live).map((w) => w.id));
-  const all = (await listScopes(ctx.dbRead, p.orgId, setting.source)).map((s) => ({ id: s.id, name: s.name, kind: s.kind, ...(s.parent !== undefined ? { parent: s.parent } : {}) }));
   const counts = await spaceCounts(ctx, p, kinds.map((k) => k.prefix), registries.map((r) => r.id));
-  const ids = new Set(all.map((s) => s.id));
-  const used = workspaces.flatMap((w) => [w.scope, w.program]).filter((x): x is string => x !== null);
+  const ids = new Set(scopes.map((s) => s.id));
   const spaces = Object.fromEntries(
     workspaces.map((w) => [
       w.slug,
@@ -153,7 +158,7 @@ export async function shellNav(ctx: AppContext, p: Principal): Promise<ShellNav>
       ),
     ]),
   );
-  return { prefs, starred, scopes: scopesAbove(all, used), spaces, badges };
+  return { prefs, starred, scopes, spaces, badges };
 }
 
 /** The workspaces among `ids` where the reader owns, holds, asked, or is delegated an item. */

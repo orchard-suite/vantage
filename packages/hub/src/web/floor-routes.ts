@@ -17,6 +17,7 @@ import { accessibleWorkspaces, memberWorkspaces } from '../authz.ts';
 import { appPage, type Crumb, type PageAction } from './frame.ts';
 import { frameWorkspaces } from './home.ts';
 import { homeDocuments } from './home-data.ts';
+import { readerScopes } from './shell-data.ts';
 import { dayOf } from '../day.ts';
 import { linksFor } from '../text/links.ts';
 import { isRun, runWhole } from '../tracking/runs.ts';
@@ -72,8 +73,9 @@ export function floorRoutes(ctx: AppContext, frameUser: (p: Principal) => Promis
     if (space && !ws) throw new HttpError(404, `no space ${space} you can open`);
     const person = owner === 'me' ? p.userId : owner || undefined;
     const runs = await floorRuns(ctx, p, { person, scope: scope || undefined, workspace: ws?.id });
-    const [cards, programs] = await Promise.all([agentCards(ctx, p), ctx.dbRead.query<{ id: string; name: string }>("select id, name from scopes where org_id = $1 and kind = 'program' order by name limit 6", [p.orgId])]);
-    const choices: FloorChoice[] = programs.map((s) => ({ label: s.name, value: s.id }));
+    const [cards, scopes] = await Promise.all([agentCards(ctx, p), memberWorkspaces(ctx.db, p).then((w) => readerScopes(ctx, p.orgId, w))]);
+    // The programs the reader's own spaces sit under or serve, the same tree the Spaces panel draws.
+    const choices: FloorChoice[] = scopes.filter((s) => s.kind === 'program').sort((a, b) => a.name.localeCompare(b.name)).map((s) => ({ label: s.name, value: s.id }));
     const body = floorBody({ runs, reader: p.userId, owner, scope, space, owners: ownerChoices(cards, runs, p.userId), programs: choices, ...(ws ? { spaceName: ws.name } : {}) });
     return framed(c, p, { title: 'Floor', body, crumbs: [{ label: 'Floor' }], actions: [{ label: 'All agents', icon: 'users', href: '/agents' }] });
   });
