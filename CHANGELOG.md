@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.109.0](https://github.com/orchard-suite/vantage/compare/v4.108.0...v4.109.0) (2026-12-02)
+
+### Features
+
+* **vantage:** show agents away, rulers, and edition diffs ([4ad0dbb](https://github.com/orchard-suite/vantage/commit/4ad0dbb19513f535196a387472ea7ab7a2853b86))
+
 ## [4.108.0](https://github.com/orchard-suite/vantage/compare/v4.107.0...v4.108.0) (2026-12-02)
 
 ### Features
