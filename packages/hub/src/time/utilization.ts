@@ -11,8 +11,7 @@
  *   task, is placed the same way.
  * - Capacity is each working day's hours: the person's calendar where the
  *   time system gives one, otherwise the organization's expected hours at
- *   `time`, and never under what that day expects. A day the calendar
- *   names off holds none.
+ *   `time`. A day the calendar names off holds none.
  * - A program's utilization is its hours over the capacity of the people
  *   who charged it in the window.
  *
@@ -145,13 +144,12 @@ async function zoomScopes(ctx: AppContext, p: Principal, z: Zoom): Promise<Set<s
   return out;
 }
 
-/** A person's capacity over the days: their calendar's working days less its days off, else the organization's expected hours, a working day never under what it expects. */
+/** A person's capacity over the days: their calendar's working days and hours less its days off, else the organization's expected hours (VAN-3097). */
 function capacityOf(days: readonly string[], cal: CalendarRow | undefined, setting: TimeSetting): number {
   let n = 0;
   for (const d of days) {
-    const expected = expectedOn(setting, d);
-    if (!cal) n += expected;
-    else if (cal.workdays.includes(new Date(`${d}T00:00:00Z`).getUTCDay()) && !cal.non_working.includes(d)) n += Math.max(Number(cal.hours_per_day), expected);
+    if (!cal) n += expectedOn(setting, d);
+    else if (cal.workdays.includes(new Date(`${d}T00:00:00Z`).getUTCDay()) && !cal.non_working.includes(d)) n += Number(cal.hours_per_day);
   }
   return n;
 }

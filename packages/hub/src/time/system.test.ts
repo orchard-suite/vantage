@@ -65,17 +65,17 @@ async function seeded() {
 }
 
 describe('hours from a time system', () => {
-  test('a month reads as hours over capacity by program, person, and week; capacity is the calendar, never under the expected hours, less its days off', async () => {
+  test('a month reads as hours over capacity by program, person, and week; capacity is the calendar less its days off, else the expected hours', async () => {
     const { t, root, ada, push, read } = await seeded();
     await push(OCTOBER);
     // Planned time is the plan the person's timesheet shows beside what they logged.
     expect((await sheetOf(t.ctx, ada.principal, ada.principal.userId, weekDays(weekOf('2026-10-02')))).plannedTotal).toBe(8);
     const a = await read(root, 'estate');
-    // October 2026 has 22 weekdays. Ada's calendar holds 7.5 hours, read as 8, and one day off: 168. Bob and Eve have none: 176 each.
-    expect(a.totals).toMatchObject({ hours: 20, planned: 8, capacity: 520, people: 3 });
-    expect(a.people.map((x) => [x.name, x.hours, x.capacity])).toEqual([['Ada Example', 8, 168], ['Bob Sample', 8, 176], ['Eve Sample', 4, 176]]);
+    // October 2026 has 22 weekdays. Ada's calendar holds 7.5 hours and one day off: 157.5. Bob and Eve have none: 176 each.
+    expect(a.totals).toMatchObject({ hours: 20, planned: 8, capacity: 509.5, people: 3 });
+    expect(a.people.map((x) => [x.name, x.hours, x.capacity])).toEqual([['Ada Example', 8, 157.5], ['Bob Sample', 8, 176], ['Eve Sample', 4, 176]]);
     // A task code places a line before its project does.
-    expect(a.programs.map((x) => [x.name, x.hours, x.people, x.capacity])).toEqual([['Beacon', 10, 2, 344], ['Comet', 6, 1, 176], ['no program', 4, 1, 176]]);
+    expect(a.programs.map((x) => [x.name, x.hours, x.people, x.capacity])).toEqual([['Beacon', 10, 2, 333.5], ['Comet', 6, 1, 176], ['no program', 4, 1, 176]]);
     expect(a.unplaced).toBe(4);
     expect(a.weeks.map((w) => [w.from, w.hours])).toEqual([['2026-09-28', 16], ['2026-10-05', 4], ['2026-10-12', 0], ['2026-10-19', 0], ['2026-10-26', 0]]);
   });

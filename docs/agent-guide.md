@@ -3066,8 +3066,9 @@ from the time system is the plan the timesheet shows beside it.
   Scopes), or else by their work email.
 - **Capacity** is each working day's hours from the person's calendar,
   less the days it names off; a person with none keeps the organization's
-  `expected` week at `time`. A working day never holds less than that day
-  expects.
+  `expected` week at `time`. A calendar's hours are the capacity as they
+  stand; the expected week is what a timesheet's day is held to, not a
+  floor on capacity.
 - `vantage_read utilization/<zoom>` answers the month under way:
   hours over capacity in all, each week, by program, and by person,
   beside the items shipped in the same window. `#month:2026-10` or
