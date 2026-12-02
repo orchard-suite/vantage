@@ -535,6 +535,13 @@ all; `to` addresses them directly. A workspace sets it under
 A workspace stores every notification either way; `kinds` only decides
 what it sends to Dispatch.
 
+While an organization rolls the hub out, an admin may name who its
+notices reach (VAN-6004): `PUT /api/v1/admin/notices` with
+`{"only": ["person@example.com"]}`. Anyone else is neither told in their
+inbox nor sent anything, and a workspace's `to` reaches only its people on
+the list, never a group or a chain. `{"only": null}` reaches everyone
+again; nothing held back is sent later. `GET /api/v1/admin/notices` reads it.
+
 Each person picks a channel per kind under "What you hear" on the
 Notifications settings (`PUT /me/notifications`): email, the inbox alone, or off
 (VAN-6003). Email starts only for what waits on them to act: a move they

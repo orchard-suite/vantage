@@ -21,6 +21,7 @@ import { sourceJson } from './sources.ts';
 import { listRestores } from '../restore/restore.ts';
 import { addressesOf, normalAddress } from '../auth/people.ts';
 import { learnAddresses } from '../auth/identity.ts';
+import { NoticesSettingSchema, noticesSetting, setNoticesSetting } from '../notify/reach.ts';
 
 export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
@@ -62,6 +63,19 @@ export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
       await audit(tx, ctx.log, { orgId: p.orgId, who: who(p), what: 'user.update', surface: p.surface, target: `user:${id}`, details: { ...input } });
     });
     return c.json({ ...(await maybe<Record<string, unknown>>(ctx.db, 'select id, subject, email, display_name, is_admin, is_reader, can_create_workspaces, disabled_at, pending_since from users where id = $1', [id])), addresses: await addressesOf(ctx.db, id) });
+  });
+
+  reg.add({ method: 'get', path: '/admin/notices', summary: "Who the organization's notices reach (VAN-6004): only the people named, by address, or everyone when only is null", tag: 'admin', auth: 'admin' });
+  app.get('/admin/notices', async (c) => c.json(await noticesSetting(ctx.db, principal(c).orgId)));
+
+  reg.add({ method: 'put', path: '/admin/notices', summary: "Name who the organization's notices reach while it rolls the hub out (VAN-6004): anyone else is neither told in their inbox nor sent anything, and a workspace's list reaches only its people on this one. only: null reaches everyone again; nothing held back is sent later", tag: 'admin', body: { only: '["person@example.com"] or null' }, auth: 'admin' });
+  app.put('/admin/notices', async (c) => {
+    const p = principal(c);
+    const input = await body(c, NoticesSettingSchema);
+    await setNoticesSetting(ctx.db, p.orgId, input);
+    await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'notices.reach', surface: p.surface, target: `org:${p.orgId}`, details: { only: input.only } });
+    ctx.log.info('admin.notices.reach', { orgId: p.orgId, limited: input.only !== null, people: input.only?.length ?? 0 });
+    return c.json(await noticesSetting(ctx.db, p.orgId));
   });
 
   reg.add({ method: 'get', path: '/admin/teams', summary: 'Teams with their members', tag: 'admin', auth: 'admin' });
