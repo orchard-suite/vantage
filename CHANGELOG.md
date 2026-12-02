@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.126.1](https://github.com/orchard-suite/vantage/compare/v4.126.0...v4.126.1) (2026-12-02)
+
+### Bug Fixes
+
+* **vantage:** commit the netsuite token fixture ([d51cc79](https://github.com/orchard-suite/vantage/commit/d51cc79c5fd4a81dad70f21b09dfe0afc8e818b2))
+
 ## [4.126.0](https://github.com/orchard-suite/vantage/compare/v4.125.1...v4.126.0) (2026-12-02)
 
 ### Features
