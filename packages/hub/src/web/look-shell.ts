@@ -71,7 +71,7 @@ export const FRAME_CSS = `
 .grp-rows{margin-left:12px;display:flex;flex-direction:column;gap:1px}
 @media (hover:none){.sp-hide{display:none}.spx-hidden .sp-hide{display:inline-flex;opacity:1}}
 .side-hint{margin:0;padding:2px 8px 4px;color:var(--muted);font-size:var(--fs-xs)}
-.src-mark{flex:none;color:var(--muted);display:inline-flex;margin-top:1px}
+.sp-row .src-mark{flex:none;color:var(--muted);display:inline-flex;margin-top:1px}
 .spx-foot{margin-top:auto;padding-top:12px;display:flex;flex-direction:column;gap:1px}
 .spx-foot .nv>svg:last-child{margin-left:auto;transform:rotate(-90deg);transition:transform var(--d-1) var(--ease)}
 .spx-foot details[open]>.nv>svg:last-child{transform:none}

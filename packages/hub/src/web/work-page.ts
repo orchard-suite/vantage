@@ -183,6 +183,4 @@ export const WORK_CSS = `${WORK_VIEWS_CSS}${WORK_BULK_CSS}${WORK_EVIDENCE_CSS}${
 .work-note{display:flex;flex-direction:column;gap:8px;align-items:flex-start;margin:0 0 14px}
 .work-note .field{width:100%;max-width:640px}
 .work-error{flex-basis:100%;margin:0;color:var(--bad-ink)}
-.work-body{border:1px solid var(--line);border-radius:var(--r-l);background:var(--panel);padding:2px 18px 6px;margin-bottom:8px}
-.work-body h2{font-size:15px}
 `;
