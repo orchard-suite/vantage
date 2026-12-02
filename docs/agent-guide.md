@@ -2298,6 +2298,11 @@ views:
 
 - Every state is one of four classes: `not-started`, `in-progress`,
   `done`, `parked`. A list or a report reads any kind by them.
+- `limit: 3` on a state caps the work in flight there (VAN-3043). Past
+  it, every board that shows the state marks it, counting every item of
+  the kind whatever a board narrows to; a person's move still lands. The
+  agent queue gives out no not-started item whose every move into work
+  leads into a full state, and says how many wait for that.
 - `who` names `author` (anyone who writes the workspace, the default),
   `holder`, `asker`, `owner` (the person or team that answers for the
   item), or a role the kind declares.
@@ -2506,7 +2511,10 @@ refused on it: note the question on the item instead.
   [{"name": "Waiting", "states": ["waiting"]}, ...]}`, and removes it with
   `DELETE`. A link opens a view with `bv=<id>` (`bv=all` for the whole
   board) and the reader's own items with `mine=1`. To slice items for
-  yourself, use a query, not a view.
+  yourself, use a query, not a view. A view's column may carry its own
+  `limit` across its states. A person who writes the workspace adds an
+  item in place with a column's or a swimlane cell's plus: it is made with
+  that cell's label, then moved to its state through the gate.
 - `{"item": "SW-12", "watch": true}` watches the item for your person:
   they hear its questions, its answers, its due dates, a lapsed run, and
   a move its proof made, without holding it. `"watch": false` stops. A watch is an event on the

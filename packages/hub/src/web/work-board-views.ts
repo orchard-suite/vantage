@@ -72,7 +72,7 @@ export function withView<D extends Display>(d: D, o: DisplayOptions, v: BoardVie
  * holds. A card dropped there moves to the column's first state, or stays
  * when it already sits in one of them.
  */
-export function foldColumns(src: ListSource, kind: KindRow, v: BoardView | undefined): ListSource {
+export function foldColumns(src: ListSource, kind: KindRow, v: BoardView | undefined, totals: Readonly<Record<string, number>>): ListSource {
   if (!v?.columns?.length) return src;
   const states = src.groupings.find((g) => g.id === 'state');
   if (!states) return src;
@@ -86,7 +86,9 @@ export function foldColumns(src: ListSource, kind: KindRow, v: BoardView | undef
     const first = parts[0];
     const count = parts.every((g) => g.count !== undefined) ? parts.reduce((n, g) => n + (g.count ?? 0), 0) : undefined;
     const holds = parts.length > 1 ? `Holds ${parts.map((g) => escapeHtml(g.text)).join(', ')}` : first?.note;
-    return { id, text: c.name, ...(first?.mark ? { mark: first.mark } : {}), ...(count !== undefined ? { count } : {}), ...(holds ? { note: holds } : {}), ...(first?.drop ? { drop: first.drop } : {}), ...(parts.length && parts.every((g) => g.folded) ? { folded: true } : {}), ...(parts.length === 1 && first?.more ? { more: first.more } : {}) };
+    // A column's own limit counts every item of the kind in its states; one state alone keeps that state's limit.
+    const limit = c.limit !== undefined ? { most: c.limit, now: c.states.reduce((n, s) => n + (totals[s] ?? 0), 0) } : parts.length === 1 ? first?.limit : undefined;
+    return { id, text: c.name, ...(first?.mark ? { mark: first.mark } : {}), ...(count !== undefined ? { count } : {}), ...(limit ? { limit } : {}), ...(holds ? { note: holds } : {}), ...(first?.drop ? { drop: first.drop } : {}), ...(parts.length && parts.every((g) => g.folded) ? { folded: true } : {}), ...(parts.length === 1 && first?.more ? { more: first.more } : {}) };
   });
   const folded: Grouping = { ...states, groups };
   return {

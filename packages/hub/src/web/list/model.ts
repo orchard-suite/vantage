@@ -42,6 +42,8 @@ export interface Group {
   readonly mark?: string;
   /** How many rows it holds in all, when that is more than the list shows. */
   readonly count?: number;
+  /** Its limit on work in flight, and how many items of the kind are in it now, whatever the list narrows to (VAN-3043). */
+  readonly limit?: { readonly most: number; readonly now: number };
   /** A line under its head: what its column shows, as a query. */
   readonly note?: string;
   /** Dropping a row here changes the row: the call the page makes, or the calls, for a cell of a column and a lane. */
@@ -80,6 +82,8 @@ export interface ListSource {
   readonly author: boolean;
   /** Rows carry a box for the acts on many. */
   readonly pick: boolean;
+  /** A board's cells make an item of this kind in place, with the cell's values (VAN-3043); absent where the reader may not write. */
+  readonly add?: { readonly kind: string; readonly start: string };
   /** The order a drag writes: only a list in its hand order takes one. */
   readonly ranked: (order: string) => boolean;
   /** What draws a view the engine does not lay out itself: the timeline and the path. */

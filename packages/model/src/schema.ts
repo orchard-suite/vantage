@@ -398,6 +398,7 @@ export const LifecycleStateSchema = z
     waits: z.boolean().optional().describe('Where an item waits for a person to answer a question asked on it; an agent asks by moving it here'),
     evidence: z.array(EvidenceEntrySchema).min(1).max(10).optional().describe('What puts an item here on its own (VAN-3059): any one entry that carries every commit naming the item. A state with evidence is a stage of the kind\'s delivery path'),
     optional: z.boolean().optional().describe('In a binding lifecycle: a kind built on it may leave this state out, joining each proof move into it to the proof moves out of it'),
+    limit: z.number().int().min(1).max(10000).optional().describe('Work in flight this state holds (VAN-3043): past it, every board that shows it is marked, and the agent queue gives out no item whose next step would be into it. A person\'s move still lands'),
     description: z.string().optional(),
   })
   .strict();

@@ -22,6 +22,12 @@ export const LIST_CSS = `
 .bv-bar .chip{height:26px;padding:0 10px;text-decoration:none}
 .bv-said{color:var(--muted);font-size:var(--fs-s)}
 .pr-fixed{color:var(--muted)}
+.bd-add{margin-left:auto;display:grid;place-items:center;width:22px;height:22px;border-radius:var(--r-s);border:1px solid transparent;background:none;color:var(--muted);cursor:pointer}
+.bd-add:hover,.bd-add:focus-visible{border-color:var(--line);color:var(--ink)}
+.bd-cell .bd-add{margin:2px auto 0}
+.bd-lim{font:var(--w-medium) var(--fs-xs) var(--mono);color:var(--muted);padding:0 5px;border-radius:var(--r-xs);box-shadow:inset 0 0 0 1px var(--line)}
+.bd-lim.over{color:var(--bad-ink);background:var(--bad-bg);box-shadow:inset 0 0 0 1px var(--bad-line)}
+.bd-over{box-shadow:inset 0 0 0 1px var(--bad-line)}
 .ls{min-width:0}
 .ls-group{border:1px solid var(--line);border-radius:var(--r-l);background:var(--panel);margin:0 0 12px;overflow:hidden}
 .ls-gh{display:flex;align-items:center;gap:8px;padding:9px 14px;border-bottom:1px solid var(--line);background:var(--sunken);font-size:var(--fs-s)}

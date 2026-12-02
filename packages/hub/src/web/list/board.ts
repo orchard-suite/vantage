@@ -4,8 +4,10 @@
  * change it (a move to that state, or a label set to that value) and drags
  * it up and down to order it. A set-aside column folds to a strip. On a
  * phone one column shows at a time under a row of column tabs. A second
- * grouping draws swimlanes across the columns. Tree: rows
- * under their parents, each parent folding its parts.
+ * grouping draws swimlanes across the columns. A person who may write
+ * adds an item in place with a column's or a cell's plus: it is made with
+ * the values that cell stands for. Tree: rows under their parents, each
+ * parent folding its parts.
  */
 import { escapeHtml } from '../html.ts';
 import { ico } from '../icons.ts';
@@ -14,6 +16,19 @@ import type { Drop, Group, Grouping, ListRow, ListSource } from './model.ts';
 import { grouped, propCells, rowAttrs } from './views.ts';
 
 const attr = (s: string): string => escapeHtml(s);
+
+/** A column's limit on work in flight, marked when it is past it; a person's move still lands. */
+function limitHtml(g: Group): string {
+  if (!g.limit) return '';
+  const over = g.limit.now > g.limit.most;
+  return `<span class="bd-lim${over ? ' over' : ''}" title="${attr(`${g.limit.now} in flight, limit ${g.limit.most}${over ? ': past its limit' : ''}`)}">${g.limit.now}/${g.limit.most}</span>`;
+}
+
+/** The plus that makes an item with a cell's values, when the reader may and the cell stands for a change. */
+function addButton(src: ListSource, drop: Group['drop'], where: string): string {
+  if (!src.add || !drop) return '';
+  return `<button type="button" class="bd-add" data-add="${attr(JSON.stringify(drop))}" data-kind="${attr(src.add.kind)}" data-start="${attr(src.add.start)}" aria-label="${attr(`Add an item to ${where}`)}" title="${attr(`Add an item to ${where}`)}">${ico('plus', 12)}</button>`;
+}
 
 /** The properties a card shows as faces at its top right, beside its key: who holds it and who owns it. */
 const FACES = ['holder', 'owner'];
@@ -36,13 +51,14 @@ export function boardView(src: ListSource, d: Display): string {
   const cols = parts
     .map((p, i) => {
       const n = p.group.count ?? p.rows.length;
-      const head = `<div class="bd-h">${p.group.mark ?? ''}<b>${escapeHtml(p.group.text)}</b><span class="n">${n}</span></div>${p.group.note ? `<p class="bd-note">${p.group.note}</p>` : ''}`;
+      const head = `<div class="bd-h">${p.group.mark ?? ''}<b>${escapeHtml(p.group.text)}</b><span class="n">${n}</span>${limitHtml(p.group)}${addButton(src, p.group.drop, p.group.text)}</div>${p.group.note ? `<p class="bd-note">${p.group.note}</p>` : ''}`;
       const cards = p.rows.map((r) => card(src, d, r, p.group)).join('') || '<p class="bd-empty">Nothing here.</p>';
       const more = p.group.more && n > p.rows.length ? `<a class="btn sm bd-more" href="${attr(p.group.more.href)}">${escapeHtml(p.group.more.text)}</a>` : '';
       const drop = p.group.drop ? ` data-drop="${attr(JSON.stringify(p.group.drop))}"` : '';
       const on = i === firstOpen ? ' on' : '';
       if (p.group.folded) return `<details class="bd-col bd-fold${on}" data-col="${attr(p.group.id)}"${drop}><summary title="${attr(`${p.group.text}, folded`)}">${ico('right', 12)}<span class="vt">${escapeHtml(p.group.text)} ${n}</span></summary><div class="bd-in">${head}${cards}${more}</div></details>`;
-      return `<section class="bd-col${on}" data-col="${attr(p.group.id)}" aria-label="${attr(p.group.text)}"${drop}><div class="bd-in">${head}${cards}${more}</div></section>`;
+      const over = p.group.limit && p.group.limit.now > p.group.limit.most ? ' bd-over' : '';
+      return `<section class="bd-col${on}${over}" data-col="${attr(p.group.id)}" aria-label="${attr(p.group.text)}"${drop}><div class="bd-in">${head}${cards}${more}</div></section>`;
     })
     .join('');
   return `<div class="ls ls-board ${d.density}">${tabs}<div class="bd" tabindex="0" aria-label="${attr(src.label)}">${cols}</div></div>`;
@@ -56,7 +72,7 @@ export function boardView(src: ListSource, d: Display): string {
  */
 function laneBoard(src: ListSource, d: Display, cols: readonly { group: Group; rows: ListRow[] }[], lanes: Grouping): string {
   const tabs = `<div class="bd-tabs" role="tablist" aria-label="Columns">${cols.map((c, i) => `<button type="button" role="tab" data-col="${attr(c.group.id)}" aria-selected="${i === 0}"><span class="n">${c.group.count ?? c.rows.length}</span><span class="lb">${escapeHtml(c.group.text)}</span></button>`).join('')}</div>`;
-  const heads = cols.map((c, i) => `<div class="bd-colh bd-col${i === 0 ? ' on' : ''}" data-col="${attr(c.group.id)}">${c.group.mark ?? ''}<b>${escapeHtml(c.group.text)}</b><span class="n">${c.group.count ?? c.rows.length}</span></div>`).join('');
+  const heads = cols.map((c, i) => `<div class="bd-colh bd-col${i === 0 ? ' on' : ''}" data-col="${attr(c.group.id)}">${c.group.mark ?? ''}<b>${escapeHtml(c.group.text)}</b><span class="n">${c.group.count ?? c.rows.length}</span>${limitHtml(c.group)}</div>`).join('');
   const body = grouped(src.rows, lanes)
     .filter((l) => l.rows.length)
     .map((l) => {
@@ -65,7 +81,8 @@ function laneBoard(src: ListSource, d: Display, cols: readonly { group: Group; r
         const drops = [c.group.drop, l.group.drop].flat().filter((x): x is Drop => x !== undefined);
         const at: Group = { ...c.group, ...(drops.length ? { drop: drops } : {}) };
         const cards = c.rows.filter((r) => keys.has(r.key)).map((r) => card(src, d, r, at)).join('');
-        return `<div class="bd-cell bd-col${i === 0 ? ' on' : ''}" data-col="${attr(c.group.id)}"${drops.length ? ` data-drop="${attr(JSON.stringify(drops))}"` : ''}>${cards}</div>`;
+        const add = drops.length ? addButton(src, drops, `${c.group.text}, ${l.group.text}`) : '';
+        return `<div class="bd-cell bd-col${i === 0 ? ' on' : ''}" data-col="${attr(c.group.id)}"${drops.length ? ` data-drop="${attr(JSON.stringify(drops))}"` : ''}>${cards}${add}</div>`;
       });
       return `<div class="bd-lane-h">${l.group.mark ?? ''}<b>${escapeHtml(l.group.text)}</b><span class="n">${l.rows.length}</span></div>${cells.join('')}`;
     })

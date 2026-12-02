@@ -2224,7 +2224,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   swimlanes, card fields, order, and density, and may fold states into
   named columns that hold every state once; a person keeps only the view
   they opened last (`board.view`) and their density, and Mine shows them
-  their own items.
+  their own items. A writer adds an item in place with a column's or a
+  cell's plus. A state's `limit` (or a view column's) caps work in flight:
+  past it every board marks it, a person's move still lands, and the agent
+  queue gives out no item whose work would start in a full state.
   The head carries the view tabs (then Analytics and Lifecycle, which
   wear the same head), one filter bar, and the Display popover: view,
   grouping, swimlanes (a board's second grouping), ordering, properties,

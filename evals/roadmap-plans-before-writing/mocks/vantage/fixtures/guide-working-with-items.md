@@ -133,7 +133,10 @@
   [{"name": "Waiting", "states": ["waiting"]}, ...]}`, and removes it with
   `DELETE`. A link opens a view with `bv=<id>` (`bv=all` for the whole
   board) and the reader's own items with `mine=1`. To slice items for
-  yourself, use a query, not a view.
+  yourself, use a query, not a view. A view's column may carry its own
+  `limit` across its states. A person who writes the workspace adds an
+  item in place with a column's or a swimlane cell's plus: it is made with
+  that cell's label, then moved to its state through the gate.
 - `{"item": "SW-12", "watch": true}` watches the item for your person:
   they hear its questions, its answers, its due dates, a lapsed run, and
   a move its proof made, without holding it. `"watch": false` stops. A watch is an event on the

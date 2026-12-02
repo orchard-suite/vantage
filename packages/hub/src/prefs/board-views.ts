@@ -22,7 +22,7 @@ export const VIEW_COLUMNS_MAX = 30;
 export const ViewIdSchema = z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/, 'a view id is lower case letters, digits, and dashes');
 
 /** One column of a view that folds states: its name and the states it holds. */
-export const ViewColumnSchema = z.object({ name: z.string().trim().min(1).max(40), states: z.array(z.string().min(1).max(64)).min(1).max(100) }).strict();
+export const ViewColumnSchema = z.object({ name: z.string().trim().min(1).max(40), states: z.array(z.string().min(1).max(64)).min(1).max(100), limit: z.number().int().min(1).max(10000).optional().describe('Work in flight the column holds across its states; past it the column is marked') }).strict();
 export type ViewColumn = z.output<typeof ViewColumnSchema>;
 
 /** What a person sends to make or change a view. */
@@ -93,5 +93,5 @@ export const viewIdOf = (name: string): string =>
 export function orderedColumns(def: KindDef, columns: readonly ViewColumn[]): ViewColumn[] {
   const at = new Map(def.states.map((s, i) => [s.id, i]));
   const pos = (s: string): number => at.get(s) ?? Number.MAX_SAFE_INTEGER;
-  return columns.map((c) => ({ name: c.name, states: [...c.states].sort((a, b) => pos(a) - pos(b)) })).sort((a, b) => pos(a.states[0]!) - pos(b.states[0]!));
+  return columns.map((c) => ({ ...c, states: [...c.states].sort((a, b) => pos(a) - pos(b)) })).sort((a, b) => pos(a.states[0]!) - pos(b.states[0]!));
 }
