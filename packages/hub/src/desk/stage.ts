@@ -26,6 +26,7 @@ import { keysOf } from '../web/decisions-page.ts';
 import { linksFor } from '../text/links.ts';
 import type { KeyLinks } from '@vantage/model';
 import type { Asker, DeskRow } from './queue.ts';
+import { runHistory, type RunHistory } from './history.ts';
 
 /** One act on the stage: the call it makes, and what the reader adds to it. */
 export interface Act {
@@ -53,6 +54,8 @@ export interface ItemFacts {
   readonly holders: readonly string[];
   /** The start of its body, as plain words. */
   readonly excerpt: string;
+  /** The newest agent run that acted on it: its steps, time, and spend. */
+  readonly history: RunHistory | null;
 }
 
 /** One proposed change drawn on what it changes: the item, the field, old to new. */
@@ -79,7 +82,7 @@ export type Stage =
 const itemApi = (key: string, verb: string): string => `/api/v1/items/${encodeURIComponent(key)}/${verb}`;
 const EXCERPT = 600;
 
-async function factsOf(ctx: AppContext, f: Found, href: string): Promise<ItemFacts> {
+async function factsOf(ctx: AppContext, p: Principal, f: Found, href: string): Promise<ItemFacts> {
   const s = f.item;
   const ids = [...(s.owner?.kind === 'user' ? [s.owner.id] : []), ...s.holders];
   const named = await people(ctx, ids);
@@ -92,6 +95,7 @@ async function factsOf(ctx: AppContext, f: Found, href: string): Promise<ItemFac
     owner: s.owner ? (s.owner.kind === 'user' ? (named.get(s.owner.id) ?? null) : `team ${s.owner.id}`) : null,
     holders: s.holders.map((h) => named.get(h) ?? h),
     excerpt: body.length > EXCERPT ? `${body.slice(0, EXCERPT - 3).trimEnd()}...` : body,
+    history: await runHistory(ctx, p, s.id),
   };
 }
 
@@ -146,7 +150,7 @@ export function changeCard(r: Resolved): ChangeCard {
 
 async function itemStage(ctx: AppContext, p: Principal, row: DeskRow): Promise<Stage> {
   const f = await findItem(ctx, p, row.key);
-  const item = await factsOf(ctx, f, row.href);
+  const item = await factsOf(ctx, p, f, row.href);
   const moves = await movesOf(ctx, p, f);
   const move = itemApi(row.key, 'move');
   if (row.form === 'question') {
@@ -244,7 +248,7 @@ export async function stageOf(ctx: AppContext, p: Principal, row: DeskRow, m: Mi
     case 'stale': {
       const f = await findItem(ctx, p, row.key);
       const api = `/api/v1/insights/${encodeURIComponent(row.key)}/settle`;
-      return { form: 'check', row, item: await factsOf(ctx, f, row.href), run: null, proof: [], acts: [{ label: 'Update the link', key: 'a', icon: 'check', method: 'POST', api, body: { update: true }, primary: true }, { label: 'Keep as is', key: 'd', icon: 'close', method: 'POST', api, body: { keep: '' }, note: 'keep' }] };
+      return { form: 'check', row, item: await factsOf(ctx, p, f, row.href), run: null, proof: [], acts: [{ label: 'Update the link', key: 'a', icon: 'check', method: 'POST', api, body: { update: true }, primary: true }, { label: 'Keep as is', key: 'd', icon: 'close', method: 'POST', api, body: { keep: '' }, note: 'keep' }] };
     }
     default:
       return itemStage(ctx, p, row);

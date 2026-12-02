@@ -17,6 +17,11 @@ import { ico } from './icons.ts';
 import { agentFace, keyChip, personFace, systemFace } from './grammar.ts';
 import { named } from './marks.ts';
 import { bodyHtml } from './decisions-page.ts';
+import type { RunHistory } from '../desk/history.ts';
+import { eventWhat } from '../tracking/read.ts';
+import { tookText } from '../tracking/runs-text.ts';
+import { whenText } from '../day.ts';
+import { money, runHref, shortWhen } from './floor-card.ts';
 
 /** An asker's face and name. */
 export function askerLine(a: Asker, size: 'sm' | 'md' = 'sm'): string {
@@ -120,6 +125,15 @@ function body(s: Stage): string {
   }
 }
 
+/** How it got here: the run that acted on the item, folded, with its steps, time, and spend, and each step in order. */
+export function historyHtml(h: RunHistory | null): string {
+  if (!h) return '';
+  const facts = [`${h.steps} step${h.steps === 1 ? '' : 's'}`, tookText(h.ms), ...(h.spend ? [`${money(h.spend.amount, h.spend.currency)} spent`] : [])];
+  const steps = h.events.map((e, i) => `<li><span class="st-n">${i + 1}</span><span class="st-step">${keyChip(e.key)} ${escapeHtml(eventWhat(e.data, e.renewals))}</span><time datetime="${escapeHtml(e.at)}" title="${escapeHtml(whenText(e.at))}">${escapeHtml(shortWhen(e.at))}</time></li>`).join('');
+  const more = h.steps > h.events.length ? `<p class="st-meta"><span>${escapeHtml(`${h.steps - h.events.length} more steps on the run's page`)}</span></p>` : '';
+  return `<details class="st-how"><summary>${ico('right', 12)}<b>How it got here</b>${facts.map((f) => `<span>${escapeHtml(f)}</span>`).join('')}</summary><ol class="st-steps">${steps}</ol>${more}<p class="st-meta"><a class="link" href="${escapeHtml(runHref(h.id))}">${escapeHtml(`Open ${h.name}`)}</a></p></details>`;
+}
+
 const PLACEHOLDER: Record<Stage['form'], string> = {
   record: 'Why you decline it, or a note for the history',
   conflict: 'Why they do not clash, or what is wrong with the pick',
@@ -139,7 +153,7 @@ export function stageHtml(s: Stage, place: { readonly at: number; readonly of: n
   const head = `<header class="st-head"><span class="st-who">${askerLine(by)}<span>${escapeHtml(VERB[r.form])}</span><time datetime="${escapeHtml(s.form === 'question' ? s.at : r.at)}">${escapeHtml(ageOf(s.form === 'question' ? s.at : r.at, now))}</time></span><span class="st-key">${key}</span><span class="st-of">${place.at} of ${place.of}</span><span class="dq-lane lane-${r.lane}">${r.lane}</span></header>`;
   const title = s.form === 'record' ? s.lead : s.form === 'question' ? s.question : r.title;
   const open = r.form === 'record' || r.form === 'conflict' || r.form === 'approval' || r.form === 'mention' ? 'Open' : `Open ${r.key}`;
-  return `<article class="stage" data-row="${escapeHtml(r.id)}" data-href="${escapeHtml(r.href)}" aria-label="${escapeHtml(`${r.lane}: ${r.title}`)}">${head}<h2 class="st-title">${escapeHtml(title)}</h2>${body(s)}${noteBox(s, PLACEHOLDER[s.form])}${bar(s, open)}</article>`;
+  return `<article class="stage" data-row="${escapeHtml(r.id)}" data-href="${escapeHtml(r.href)}" aria-label="${escapeHtml(`${r.lane}: ${r.title}`)}">${head}<h2 class="st-title">${escapeHtml(title)}</h2>${body(s)}${'item' in s ? historyHtml(s.item.history) : ''}${noteBox(s, PLACEHOLDER[s.form])}${bar(s, open)}</article>`;
 }
 
 /** What the stage shows when nothing is selected: all clear, or a row that stopped waiting. */

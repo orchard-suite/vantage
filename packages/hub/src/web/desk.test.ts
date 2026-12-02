@@ -3,6 +3,8 @@ import { describe, expect, test } from 'bun:test';
 import { SAMPLE_YAML, testApp } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import { createToken } from '../auth/tokens.ts';
+import { runHistory } from '../desk/history.ts';
+import { historyHtml } from './desk-stage.ts';
 
 const KINDS = [
   'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n',
@@ -61,7 +63,7 @@ async function seeded() {
     if (a.ticks && ticked) body[a.ticks] = ticked;
     return t.json(a.api, { method: 'POST', headers: { ...browser, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify(body) });
   };
-  return { t, ada, browser, page, stage, send };
+  return { t, ada, browser, page, stage, send, run, call };
 }
 
 describe('the Desk', () => {
@@ -143,6 +145,23 @@ describe('the Desk', () => {
     expect(home).toContain('Nothing waits on you');
     expect(home).toContain('All clear.');
     expect(home).toContain('href="/library"');
+  });
+
+  test('says how an item got here: the run that acted on it, its steps, time, and spend', async () => {
+    const s = await seeded();
+    await s.call(s.run, 'POST', '/items/SW-2/release', { run: { summary: 'Read through the cache.', proof: ['commit 4242abc'], seconds: 600, cost: { amount: 1.25, currency: 'USD' } } });
+    const id = (await s.t.ctx.db.query<{ id: string }>("select id from items where key = 'SW-2'"))[0]!.id;
+    const h = (await runHistory(s.t.ctx, s.ada.principal, id))!;
+    expect(h).toMatchObject({ id: 'run-1', spend: { amount: 1.25, currency: 'USD' } });
+    expect(h.steps).toBe(h.events.length);
+    expect(h.events.map((e) => e.type)).toEqual(['claimed', 'moved', 'ran', 'released']);
+    const html = historyHtml(h);
+    expect(html).toContain('<b>How it got here</b><span>4 steps</span>');
+    expect(html).toContain('<span>$1.25 spent</span>');
+    expect(html).toContain('href="/runs/run-1"');
+    // A thing no agent run touched says nothing of a run.
+    const asked = (await s.t.ctx.db.query<{ id: string }>("select id from items where key = 'SW-1'"))[0]!.id;
+    expect(await runHistory(s.t.ctx, s.ada.principal, asked)).toBeNull();
   });
 
   test('says a row that stopped waiting no longer waits', async () => {

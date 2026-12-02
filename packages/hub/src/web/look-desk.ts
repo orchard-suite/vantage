@@ -92,6 +92,17 @@ export const DESK_CSS = `
 .st-facts{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:8px 16px;margin:0;font-size:var(--fs-s)}
 .st-facts dt{color:var(--muted)}.st-facts dd{margin:0;color:var(--ink2);overflow-wrap:anywhere}
 .st-quote{margin:0;padding:4px 0 4px 14px;border-left:3px solid var(--line2);font-size:var(--fs-l);line-height:1.5;overflow-wrap:anywhere}
+.st-how{border:1px solid var(--line);border-radius:var(--r-l);background:var(--panel);min-width:0}
+.st-how>summary{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;min-height:44px;padding:8px 16px;box-sizing:border-box;cursor:pointer;list-style:none;color:var(--muted);font-size:var(--fs-s)}
+.st-how>summary::-webkit-details-marker{display:none}
+.st-how>summary b{color:var(--ink);font-weight:var(--w-medium)}
+.st-how[open]>summary>svg{transform:rotate(90deg)}
+.st-steps{list-style:none;margin:0;padding:0 16px 8px;display:flex;flex-direction:column;gap:6px}
+.st-steps li{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:8px;align-items:baseline;font-size:var(--fs-s)}
+.st-n{color:var(--muted);font-variant-numeric:tabular-nums}
+.st-step{min-width:0;overflow-wrap:anywhere;color:var(--ink2)}
+.st-steps time{color:var(--muted);white-space:nowrap}
+.st-how>.st-meta{padding:0 16px 12px}
 .st-note{display:flex;flex-direction:column;gap:6px}
 .st-nl{font-size:var(--fs-s);font-weight:var(--w-medium);color:var(--ink2)}
 .st-note textarea{width:100%;box-sizing:border-box;min-height:84px;resize:vertical}
@@ -131,6 +142,7 @@ export const DESK_CSS = `
 .st-bar .btn{width:100%;min-height:48px;justify-content:center}
 .st-bar kbd,.st-keys{display:none}
 .st-err{margin:0}
-.desk :is(.fc-item,.st-key,.st-side>header,.st-card>header,.st-meta,.df-head) a{display:inline-flex;align-items:center;min-height:44px;min-width:44px}
+.st-steps li{align-items:center}.st-step{display:flex;flex-wrap:wrap;align-items:center;column-gap:6px}
+.desk :is(.fc-item,.st-key,.st-side>header,.st-card>header,.st-meta,.st-step,.df-head) a{display:inline-flex;align-items:center;min-height:44px;min-width:44px}
 }
 `;

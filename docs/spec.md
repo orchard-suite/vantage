@@ -766,7 +766,9 @@ export interface IndexTarget {
   mentions that ask them something; Check: work released and not
   reported, done on a word without proof, runs that stopped, old links,
   and what is due); a review stage that draws the selected row on what it
-  changes, with one-key acts (j and k step, a approves, d declines or
+  changes, and how it got here (the newest agent run that acted on its
+  item: its steps, how long it ran, and what it cost, as the run's page
+  reads them), with one-key acts (j and k step, a approves, d declines or
   sends back, r goes to the note, Enter opens the page), each the hub's
   own call (a ruling, a settle, a move that accepts the ticked parts of a
   proposal, an answer, a reply); and the Floor of their agents at work,
