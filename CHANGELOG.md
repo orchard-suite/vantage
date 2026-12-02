@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.128.0](https://github.com/orchard-suite/vantage/compare/v4.127.1...v4.128.0) (2026-12-02)
+
+### Features
+
+* **vantage:** department homes, standards library ([7552c73](https://github.com/orchard-suite/vantage/commit/7552c73f680b81604419b22e7053d7ec73f307b4))
+
 ## [4.127.1](https://github.com/orchard-suite/vantage/compare/v4.127.0...v4.127.1) (2026-12-02)
 
 ### Bug Fixes
