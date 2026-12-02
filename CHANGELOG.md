@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.97.0](https://github.com/orchard-suite/vantage/compare/v4.96.1...v4.97.0) (2026-12-02)
+
+### Features
+
+* **vantage:** build the hub's shell and grammar kit ([032dfdf](https://github.com/orchard-suite/vantage/commit/032dfdf815663e0e1710d7f8cf22c686e45dbd0c))
+
 ## [4.96.1](https://github.com/orchard-suite/vantage/compare/v4.96.0...v4.96.1) (2026-12-02)
 
 ### Bug Fixes
