@@ -3,11 +3,12 @@
  * guest) into the document the caller may read, checking grants or the
  * guest link on the way.
  */
+import { documentFollowing } from '../identity/documents.ts';
 import type { Context } from 'hono';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
 import { requireWorkspace, type AccessibleWorkspace } from '../authz.ts';
-import { documentById, documentBySlug, type DocumentRow } from '../documents/repo.ts';
+import { documentById, type DocumentRow } from '../documents/repo.ts';
 import { checkPasscode, recordOpen, resolveGuestLink, type GuestLinkRow } from '../guest.ts';
 import { badRequest, forbidden, notFound } from '../http.ts';
 import { readCookie } from '../auth/session.ts';
@@ -30,9 +31,10 @@ export async function resolveFile(ctx: AppContext, c: Context<HubEnv>, file: str
   const [a, b, extra] = file.split('/');
   if (!a || !b || extra !== undefined) throw badRequest('file must be workspace/document');
   if (a === 'g') return resolveGuest(ctx, c, b, guestLimiter, opts);
-  const workspace = await requireWorkspace(ctx.db, c.get('principal'), a, 'viewer');
-  const document = await documentBySlug(ctx.db, workspace.id, b);
-  if (!document) throw notFound('document');
+  const p = c.get('principal');
+  const here = await requireWorkspace(ctx.db, p, a, 'viewer');
+  // An old address finds the document where it is now (VAN-3045).
+  const { workspace, document } = await documentFollowing(ctx.db, p!, here, b, 'viewer');
   return { document, workspace };
 }
 

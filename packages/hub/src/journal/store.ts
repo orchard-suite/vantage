@@ -21,26 +21,11 @@ import { clockOf } from '../day.ts';
 import { journalWriter, type JournalHome } from './writers.ts';
 import { noteGoals } from './goal-notes.ts';
 
-/** The address segment a journal lives at: `<workspace>/journal/<date>`. No document takes this slug. */
-export const JOURNAL = 'journal';
+/** The journal's address words live beside the address parser; the store answers them too. */
+export { JOURNAL, isDay, requireDay } from './day.ts';
 
 /** The most bytes a day's page holds. */
 export const JOURNAL_DAY_MAX = 256 * 1024;
-
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
-
-/** Whether a text is a calendar day, YYYY-MM-DD, that exists. */
-export function isDay(text: string): boolean {
-  if (!DATE.test(text)) return false;
-  const d = new Date(`${text}T00:00:00Z`);
-  return !Number.isNaN(+d) && d.toISOString().slice(0, 10) === text;
-}
-
-/** The day a text names, or a refusal that says the form. */
-export function requireDay(text: string): string {
-  if (!isDay(text)) throw badRequest(`${text} is not a day; a journal day is YYYY-MM-DD, such as 2026-12-01`);
-  return text;
-}
 
 /** The journal contract's revision of a page: the first 12 hex digits of the SHA-256 of its trimmed text. */
 export function journalRevision(text: string): string {

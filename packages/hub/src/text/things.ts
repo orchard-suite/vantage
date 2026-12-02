@@ -10,7 +10,8 @@ import { mine, mineText } from '../tracking/mine.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal, Role } from '../auth/principal.ts';
 import type { AccessibleWorkspace } from '../authz.ts';
-import { documentBySlug, headVersion, movedTo, type DocumentRow, type VersionRow } from '../documents/repo.ts';
+import { documentBySlug, headVersion, type DocumentRow, type VersionRow } from '../documents/repo.ts';
+import { documentFollowing } from '../identity/documents.ts';
 import { readPage } from '../documents/pages.ts';
 import { readDecision, requireDecision } from '../decisions/read.ts';
 import { revisionsOf, type RevisionRow } from '../decisions/repo.ts';
@@ -70,13 +71,12 @@ export async function documentAt(ctx: AppContext, p: Principal, a: { workspace: 
 }
 
 export async function requireDocumentAt(ctx: AppContext, p: Principal, a: { workspace: string; document: string }, role: Role): Promise<DocumentAt & { head: VersionRow }> {
-  const at = await documentAt(ctx, p, a, role);
-  if (!at) {
-    const ws = await workspaceAt(ctx, p, a.workspace, 'viewer');
-    const moved = await movedTo(ctx.db, ws.id, a.document);
-    if (moved) throw new HttpError(404, `${a.workspace}/${a.document} moved to ${moved}; use that address`);
-    throw new HttpError(404, `no document ${a.workspace}/${a.document}; vantage_outline ${a.workspace} lists the documents there`);
-  }
+  // Every address a document ever had finds it where it is now, and the answer names that place (VAN-3045).
+  const here = await workspaceAt(ctx, p, a.workspace, role);
+  const { workspace: ws, document: doc } = await documentFollowing(ctx.db, p, here, a.document, role).catch((err: unknown) => {
+    throw err instanceof HttpError && err.status === 404 ? new HttpError(404, `no document ${a.workspace}/${a.document}; vantage_outline ${a.workspace} lists the documents there`) : err;
+  });
+  const at = { ws, doc, head: await headVersion(ctx.db, doc) };
   if (!at.head) throw new HttpError(404, `${a.workspace}/${a.document} has no saved version yet`);
   return { ...at, head: at.head };
 }

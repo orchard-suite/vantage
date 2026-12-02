@@ -1,0 +1,27 @@
+/**
+ * A document by the address a reader named (VAN-3045): the one at that
+ * slug now, or the one that left it, wherever it is now, at the role
+ * asked there. A document that was deleted says so; a slug no document
+ * ever had is not found.
+ */
+import type { Db } from '../db/db.ts';
+import type { Principal, Role } from '../auth/principal.ts';
+import { requireWorkspace, type AccessibleWorkspace } from '../authz.ts';
+import { notFound } from '../http.ts';
+import { documentBySlug, type DocumentRow } from '../documents/repo.ts';
+import { goneAnswer } from './reach.ts';
+import { thingAt, addressOf } from './things.ts';
+
+export async function documentFollowing(db: Db, p: Principal, workspace: AccessibleWorkspace, slug: string, role: Role): Promise<{ readonly workspace: AccessibleWorkspace; readonly document: DocumentRow }> {
+  const here = await documentBySlug(db, workspace.id, slug);
+  if (here) return { workspace, document: here };
+  const at = await thingAt(db, p.orgId, ['document'], workspace.id, slug);
+  if (!at) throw notFound(`document ${workspace.slug}/${slug}`);
+  if (at.thing.deleted_at) throw await goneAnswer(db, at.thing, `${workspace.slug}/${slug}`);
+  const [ws, doc] = ((await addressOf(db, p.orgId, at.thing)) ?? '').split('/');
+  if (!ws || !doc) throw notFound(`document ${workspace.slug}/${slug}`);
+  const there = ws === workspace.slug ? workspace : await requireWorkspace(db, p, ws, role);
+  const document = await documentBySlug(db, there.id, doc);
+  if (!document) throw notFound(`document ${workspace.slug}/${slug}`);
+  return { workspace: there, document };
+}

@@ -8,7 +8,8 @@
  * own work, a scope's status editions, a program, agent runs, a set of items named by
  * a query (`?owner: me state: open`), the saved queries and one of them,
  * a workspace's journal and one of its days, the organization's time settings and a
- * person's timesheet (VAN-3095), the guide, or the schema.
+ * person's timesheet (VAN-3095), the guide, or the schema; or any thing by its
+ * permanent id, `x/<id>` (VAN-3045).
  * A part after `#` names a piece of it. Prefixes are upper case and
  * workspace slugs lower case, so an address needs no type beside it; a
  * prefix is a registry's or a kind's, never both, and placeAddress asks the
@@ -16,10 +17,12 @@
  */
 import { PREFIX_PATTERN, isUlid } from '@vantage/model';
 import { badRequest } from '../http.ts';
-import { JOURNAL, requireDay } from '../journal/store.ts';
+import { JOURNAL, requireDay } from '../journal/day.ts';
 
 export type Address =
   | { readonly kind: 'root' }
+  /** Any thing by its permanent id (VAN-3045): it reads as the address the thing has now. */
+  | { readonly kind: 'permanent'; readonly id: string; readonly part?: string }
   | { readonly kind: 'guide' | 'schema'; readonly part?: string }
   /** The organization's tree of owner scopes, and the workspace each one owns. */
   | { readonly kind: 'scopes'; readonly part?: string }
@@ -99,6 +102,9 @@ export const PERSONAL = '~';
 /** A workspace's one part: its goals, for this year or a year it names. */
 export const GOALS_PART = /^goals(?::(\d{4}))?$/;
 
+/** A thing's permanent address: x/ and its id. */
+const PERMANENT = /^x\/[A-Za-z0-9_-]{8,64}$/;
+
 /** A record's citation or an item's key: they share one namespace of prefixes, and the hub tells them apart by the prefix. */
 const RECORD = /^[A-Z][A-Z0-9]{1,11}-\d{1,9}$/;
 
@@ -111,6 +117,7 @@ export function parseAddress(text: string | undefined): Address {
   const part = hash < 0 ? undefined : raw.slice(hash + 1).trim() || undefined;
   const withPart = part === undefined ? {} : { part };
   if (head === 'guide' || head === 'schema') return { kind: head, ...withPart };
+  if (PERMANENT.test(head)) return { kind: 'permanent', id: head.slice(2), ...withPart };
   if (head === 'scopes') return { kind: 'scopes', ...withPart };
   if (head.startsWith('scopes/')) return { kind: 'scope', id: head.slice('scopes/'.length), ...withPart };
   if (head === 'standard') return { kind: 'standards', ...withPart };
@@ -185,6 +192,8 @@ export function thingAddress(a: Address): string {
   switch (a.kind) {
     case 'root':
       return '';
+    case 'permanent':
+      return `x/${a.id}`;
     case 'guide':
     case 'schema':
     case 'scopes':

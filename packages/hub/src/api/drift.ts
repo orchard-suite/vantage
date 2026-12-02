@@ -4,6 +4,7 @@
  * for self-refreshing HTML, and the drift report with its rendered view.
  * Both answer only readers whose grants reach the document.
  */
+import { closedAnswer } from '../identity/reach.ts';
 import { Hono } from 'hono';
 import type { Context } from 'hono';
 import type { DriftInput } from '@vantage/layout';
@@ -47,7 +48,7 @@ export function driftRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     const role = await workspaceRole(ctx.db, p, doc.workspace_id);
     if (!role) {
       ctx.log.info('document.denied', { documentId: doc.id, userId: p.userId });
-      throw notFound('document');
+      throw await closedAnswer(ctx.db, doc.workspace_id, 'the document');
     }
     return { doc, head: await headVersion(ctx.db, doc) };
   };

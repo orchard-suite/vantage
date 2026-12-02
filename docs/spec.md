@@ -1044,6 +1044,51 @@ export interface IndexTarget {
   so an agent platform set up by hand to sign people in with the issuer
   (Copilot Studio) needs no Vantage token.
 
+### Things, addresses, and links (VAN-3045)
+
+- **One identity.** Every thing the hub keeps (a workspace, a document, a
+  page, a section, a view, a box, a record, an item, a comment, and later
+  a bundle) has a permanent id in one table (`things`), minted when it is
+  made, never reused, and carrying no meaning. Workspaces, documents,
+  records, items, and comments keep their own rows' ids; database triggers
+  keep each one's place (its home and its name there) as its row changes,
+  so no write path can forget. A document's parts have no rows of their
+  own: every save names its views, boxes, pages (by file), and each page's
+  sections (by heading id), and a part keeps its id across saves. A part a
+  save drops is gone from then on; one that comes back takes its id again.
+  Migrations give existing things their ids, and a backfill after them
+  names the parts of every document's head.
+- **One alias history.** A rename, a renumber, or a move appends the old
+  place to `thing_aliases`, the one alias table for every kind, which
+  replaced `decision_aliases`, `document_aliases`, and `view_aliases`.
+  A place a thing holds now wins over another thing's alias there. An old
+  address is never given to another thing: a new document named like one
+  that moved away takes the next free slug, and a move to it is refused.
+  The one exception is the number of a record its writer discarded while
+  nothing pointed to it (VAN-3023).
+- **One resolver.** `identity/resolve.ts` answers any address a thing ever
+  had (`ws`, `ws/doc`, `ws/doc/pages/x.md`, `ws/doc#view-or-box`, a page's
+  `#heading`, `SHOP-2001`, `adr:<ULID>`, `SHOP-12`, `#comment-<id>`) with
+  the thing and where it is now. Citations, the text space, the document
+  page, a split view, and the away links of pages all read through it. A
+  tool that reads an old address reads the thing where it is now, and its
+  answer names that address.
+- **Permanent link.** `x/<id>` names any thing by its id alone: a tool
+  reads it as the address the thing has now, `/x/<id>` opens its page, and
+  `GET /api/v1/x/<id>` and `GET /api/v1/things?address=` answer its id,
+  kind, address, permanent link, and every address it held before.
+- **Never not found for a thing that exists.** Access follows the thing's
+  current place (VAN-2008). A reader who may not open its workspace gets a
+  403 that says it exists, in which workspace, and who can grant access
+  (the workspace's owner and authors), on every surface that opens a
+  workspace, a document, a page, a record, or an item. A deleted thing
+  answers 410 with the day it went. Three answer not found, as if nothing
+  were there: a thing in a workspace out of service, for everyone, admins
+  too (VAN-3077); a thing restricted from the reader, which stays out of
+  every answer to them (VAN-2012, today a workspace at the restricted
+  level; `hiddenFrom` in `identity/reach.ts` is where a thing that narrows
+  its own access answers too); and an id no thing ever had.
+
 ### Documents and versions
 
 - A set is a document: YAML text, imports, attachments (the pictures,
@@ -1444,7 +1489,7 @@ the systems they decide about (VAN-3001).
   can open; the rest are a count, never a name.
 - **Moves.** A record takes a new number, the next number in another
   category, or a number in another registry, and keeps its ULID. Its old
-  citation stays an alias that resolves (`decision_aliases`): old links
+  citation stays an alias that resolves (`thing_aliases`): old links
   redirect, search finds it, and a save accepts it and answers the
   citation it names now. No other record ever takes an old number. A move
   rewrites every citation the index knows of, as new document versions and
@@ -2372,11 +2417,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   own. `vantage_workspaces` makes one; `vantage_move` moves a document (with
   the kind it defines and its items) or a registry there. The same move
   gives a document a new slug, in its own workspace or the new one. A moved
-  or renamed document's old address is kept in `document_aliases`: its
-  page redirects, and a tool that names it is told the new address. A
+  or renamed document's old address is kept as its alias (`thing_aliases`):
+  its page redirects, and a tool that names it reads it where it is now. A
   split (`vantage_move` with `views` and `into`) moves views that another
   document already holds: it takes them out of the source in one version
-  and keeps each in `view_aliases`, so the source's page with `?view=` of
+  and keeps each view's old place as its alias, so the source's page with `?view=` of
   one redirects to the document that holds it.
 
 ### Time and timesheets

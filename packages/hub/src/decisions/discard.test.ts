@@ -48,7 +48,8 @@ describe('discarding a record', () => {
     const r = await discard('SHOP-2002', { message: 'Written by mistake' });
     expect(r.status).toBe(200);
     expect(r.body).toMatchObject({ dryRun: false, discarded: true, ref: 'SHOP-2002', id: mistake.id, pointers: [] });
-    expect((await t.json('/api/v1/decisions/SHOP-2002', { headers: me.headers })).status).toBe(404);
+    // Its number answers that it was deleted until another record takes it (VAN-3045).
+    expect((await t.json('/api/v1/decisions/SHOP-2002', { headers: me.headers })).status).toBe(410);
     expect(await rows('decision_links', 'decision_id', mistake.id)).toBe(0);
     expect(await rows('decision_revisions', 'decision_id', mistake.id)).toBe(0);
     expect(await rows('decision_citations', 'source_decision_id', mistake.id)).toBe(0);

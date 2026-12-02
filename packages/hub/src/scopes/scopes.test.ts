@@ -67,7 +67,7 @@ describe('scopes kept in the hub', () => {
     expect(await author.call('vantage_outline', { address: 'beacon' })).toContain('scope: checkout (team) < payments (department) < acme (organization)');
     expect(await author.call('vantage_outline', { address: 'scopes' })).toContain('checkout  Checkout  team  workspaces beacon');
     const outsider = await agent(t, (await t.bearer('cy')).headers);
-    expect((await outsider.attempt('vantage_patch', { edits: [{ address: 'scopes', old: 'workspaces: {}', new: 'workspaces:\n  beacon: acme' }] })).text).toContain('workspace not found');
+    expect((await outsider.attempt('vantage_patch', { edits: [{ address: 'scopes', old: 'workspaces: {}', new: 'workspaces:\n  beacon: acme' }] })).text).toContain('workspace beacon exists');
   });
 
   test('a removed scope leaves its workspace to the whole estate', async () => {

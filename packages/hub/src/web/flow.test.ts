@@ -83,7 +83,7 @@ describe('the flow pages', () => {
     expect(await (await t.app.request(`/w/${ws}?tab=work&kind=SHOP`, { headers: me.headers })).text()).toContain(`/w/${ws}/flow/SHOP`);
     // A reader who does not write the workspace sees the picture and no editor.
     const stranger = await t.bearer('stranger');
-    expect((await t.app.request(`/w/${ws}/flow/SHOP`, { headers: stranger.headers })).status).toBe(404);
+    expect((await t.app.request(`/w/${ws}/flow/SHOP`, { headers: stranger.headers })).status).toBe(403);
   });
 
   test('a save from the editor writes the kind document, and the kind follows the new path', async () => {

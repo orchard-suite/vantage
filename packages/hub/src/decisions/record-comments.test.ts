@@ -56,7 +56,7 @@ describe('comments on a record', () => {
     expect((await s.say({ text: 'x', view: 'context' })).status).toBe(400);
     expect((await s.say({ text: `<@${s.outsider.principal.userId}>` })).status).toBe(400);
     expect((await s.say({ text: 'x', replyTo: 'nope' })).status).toBe(400);
-    expect((await s.say({ text: 'x' }, s.outsider.headers)).status).toBe(404);
+    expect((await s.say({ text: 'x' }, s.outsider.headers)).status).toBe(403);
     expect((await s.t.ctx.db.query('select id from comments')).length).toBe(0);
   });
 

@@ -128,7 +128,7 @@ export function errorHandler(ctx: AppContext) {
   return (err: Error, c: Context<HubEnv>): Response => {
     if (err instanceof HttpError) {
       ctx.log.info('request.error', { requestId: c.get('requestId'), status: err.status, message: err.message, page: isPageRequest(c) });
-      if (isPageRequest(c)) return pageError(c, ctx.config, err.status);
+      if (isPageRequest(c)) return pageError(c, ctx.config, err.status, err.details?.['exists'] === true ? err.message : undefined);
       return c.json({ error: err.message, ...(err.details ? { details: err.details } : {}) }, err.status as 400);
     }
     if (err instanceof PoolBusyError) {

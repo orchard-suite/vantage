@@ -14,7 +14,8 @@ import { HttpError } from '../http.ts';
 import type { CheckOutput, Finding } from '../render/tasks.ts';
 import { resourceInputs, type Attachment } from './assets.ts';
 import type { ImportMap } from './model.ts';
-import { refOf, resolveRefs } from '../decisions/repo.ts';
+import { refOf } from '../decisions/repo.ts';
+import { resolveRecords } from '../identity/records.ts';
 
 /** What every route that writes a version says about the check it passes. */
 export const REFUSES = 'A version with errors (text that does not parse, a type neither built in nor declared, a name that points at nothing) is refused with 422 and saves nothing; details.errors lists each with its code, message, path, and line. Warnings save';
@@ -50,7 +51,7 @@ export async function checkDocument(ctx: AppContext, scope: CheckScope, text: Ch
   const out = await ctx.render.run('check', { yaml: text.yaml, imports: text.imports, resources, scores: text.scores, save: text.save });
   lap('check.document');
   // Every citation in one lookup: a record cited by its old number passes with a warning, one that is nowhere fails.
-  const found = await resolveRefs(ctx.db, scope.orgId, out.decisions);
+  const found = await resolveRecords(ctx.db, scope.orgId, out.decisions);
   const missing = out.decisions.filter((cited) => !found.has(cited));
   const moved: Finding[] = [];
   for (const cited of out.decisions) {

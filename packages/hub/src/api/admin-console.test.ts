@@ -66,7 +66,7 @@ describe('moving a diagram between workspaces', () => {
 
     // Pat may not write in Platform.
     const refused = await t.json(`/api/v1/documents/${pat.doc.id}/move`, { method: 'POST', headers: pat.me.headers, body: JSON.stringify({ workspace: team.slug }) });
-    expect(refused.status).toBe(404);
+    expect(refused.status).toBe(403);
 
     const moved = await t.json(`/api/v1/documents/${pat.doc.id}/move`, { method: 'POST', headers: admin.headers, body: JSON.stringify({ workspace: team.slug }) });
     expect(moved.status).toBe(200);
@@ -79,10 +79,11 @@ describe('moving a diagram between workspaces', () => {
     const activity = await t.ctx.db.query<{ target: string }>("select target from audit where what = 'document.move'");
     expect(activity.length).toBe(2);
 
-    // A second diagram at the same slug cannot land on the first.
+    // A second diagram at the same slug cannot land on the first. A new one here takes another slug: the old address stays the moved one's (VAN-3045).
     await t.json(`/api/v1/workspaces/${pat.ws.slug}/documents`, { method: 'POST', headers: pat.me.headers, body: JSON.stringify({ yaml: SAMPLE_YAML, name: 'Pat private map' }) });
-    const again = ((await t.json(`/api/v1/workspaces/${pat.ws.slug}/documents`, { headers: pat.me.headers })).body['documents'] as { id: string }[])[0]!;
-    const clash = await t.json(`/api/v1/documents/${again.id}/move`, { method: 'POST', headers: admin.headers, body: JSON.stringify({ workspace: team.slug }) });
+    const again = ((await t.json(`/api/v1/workspaces/${pat.ws.slug}/documents`, { headers: pat.me.headers })).body['documents'] as { id: string; slug: string }[])[0]!;
+    expect(again.slug).not.toBe(pat.doc.slug);
+    const clash = await t.json(`/api/v1/documents/${again.id}/move`, { method: 'POST', headers: admin.headers, body: JSON.stringify({ workspace: team.slug, slug: pat.doc.slug }) });
     expect(clash.status).toBe(409);
     await t.ctx.db.close();
   });

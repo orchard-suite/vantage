@@ -1,10 +1,11 @@
 /** Helpers every API module uses: typed JSON bodies and the document lookup with a role check. */
+import { documentFollowing } from '../identity/documents.ts';
 import type { Context } from 'hono';
 import { z, type ZodType } from 'zod';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from '../web/env.ts';
 import { requireWorkspace, requireWorkspaceById, type AccessibleWorkspace } from '../authz.ts';
-import { documentById, documentBySlug, type DocumentRow } from '../documents/repo.ts';
+import { documentById, type DocumentRow } from '../documents/repo.ts';
 import { badRequest, notFound } from '../http.ts';
 import type { Principal, Role } from '../auth/principal.ts';
 import { requireUser } from '../authz.ts';
@@ -29,9 +30,9 @@ export interface DocumentScope {
 /** The document at /:workspace/:doc, with the caller holding at least `role` there. */
 export async function scopedDocument(ctx: AppContext, c: Context<HubEnv>, role: Role): Promise<DocumentScope> {
   const p = principal(c);
-  const workspace = await requireWorkspace(ctx.db, p, c.req.param('workspace') ?? '', role);
-  const document = await documentBySlug(ctx.db, workspace.id, c.req.param('doc') ?? '');
-  if (!document) throw notFound('document');
+  const here = await requireWorkspace(ctx.db, p, c.req.param('workspace') ?? '', role);
+  // An old address finds the document where it is now (VAN-3045).
+  const { workspace, document } = await documentFollowing(ctx.db, p, here, c.req.param('doc') ?? '', role);
   return { p, workspace, document };
 }
 
