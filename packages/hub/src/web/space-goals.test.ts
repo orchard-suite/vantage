@@ -50,11 +50,14 @@ describe("a space's goals", () => {
     const html = await page('/w/harbor');
     expect(html).toContain(`<h2 id="rm-goals">Goals for ${YEAR + 1}`);
     expect(html).toContain('href="/w/harbor/work/HGL-1"');
+    expect(html).not.toContain(`${YEAR + 2} goals</a>`);
   });
 
   test('the goals page lights the Goals line and links each goal kind as a board', async () => {
     const html = await page(`/w/beacon/goals?year=${YEAR}`);
     expect(html).toContain('href="/w/beacon/goals" aria-current="page"');
+    expect(html).toContain(`href="/w/beacon/goals?year=${YEAR + 1}"`);
+    expect(html).not.toContain(`href="/w/beacon/goals?year=${YEAR - 1}"`);
     expect(html).toContain('href="/w/beacon?tab=work&amp;kind=BGL">BGL Beacon goals as a board</a>');
   });
 });

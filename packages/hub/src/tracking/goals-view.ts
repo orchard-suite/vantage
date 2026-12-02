@@ -8,6 +8,7 @@
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { badRequest } from '../http.ts';
+import { dayOf } from '../day.ts';
 import { workspaceAt } from '../text/workspace-at.ts';
 import { findItem } from './access.ts';
 import { goalOf, isGoal, weightsText, type GoalView } from './goal.ts';
@@ -40,6 +41,25 @@ export interface GoalsView {
   readonly total: number;
   /** The top goals' weights against 100, in words, when they miss it. */
   readonly weights?: string;
+  /** The other years a reader may turn to: each year the workspace holds goals in, and this year and next, to plan ahead. */
+  readonly years: readonly number[];
+}
+
+/** The years a workspace's goal kinds hold goals in: a goal's year, or each year its period reaches into. */
+async function goalYears(ctx: AppContext, workspaceId: string, kindIds: readonly string[]): Promise<number[]> {
+  const rows = await ctx.dbRead.query<{ y: number }>(
+    `select distinct y from items i, lateral (
+       select (i.labels ->> 'year')::int as y where jsonb_typeof(i.labels -> 'year') = 'number'
+       union select generate_series(left(i.labels ->> 'start', 4)::int, left(i.labels ->> 'end', 4)::int) where i.labels ? 'start' and i.labels ? 'end'
+     ) ys where i.workspace_id = $1 and i.kind_id = any($2::text[])`,
+    [workspaceId, [...kindIds]],
+  );
+  return rows.map((r) => Number(r.y));
+}
+
+/** The years to offer beside `year`: those that hold goals, and this year and next, in order. */
+export function otherYears(held: readonly number[], year: number, now = Number(dayOf().slice(0, 4))): number[] {
+  return [...new Set([...held, now, now + 1])].filter((y) => y !== year).sort((a, b) => a - b);
 }
 
 /** The heaviest goal first, then in the order they were made. */
@@ -49,7 +69,7 @@ export async function goalsView(ctx: AppContext, p: Principal, slug: string, yea
   if (!Number.isInteger(year) || year < 2000 || year > 2100) throw badRequest('a year is four digits, 2000 to 2100');
   const ws = await workspaceAt(ctx, p, slug, 'viewer');
   const kinds = (await kindsIn(ctx.db, p.orgId, [ws.id])).filter((k) => isGoal(k.definition));
-  if (!kinds.length) return { workspace: slug, year, kinds: [], goals: [], total: 0 };
+  if (!kinds.length) return { workspace: slug, year, kinds: [], goals: [], total: 0, years: otherYears([], year) };
   const page = await find(ctx, p, { kinds: kinds.map((k) => k.prefix), workspaces: [ws.id], year, limit: VIEW_MAX });
   const flat = await Promise.all(
     page.rows.map(async (r) => {
@@ -71,5 +91,6 @@ export async function goalsView(ctx: AppContext, p: Principal, slug: string, yea
   const goals = await build(undefined);
   const top = goals.filter((g) => !g.above && g.state !== 'dropped');
   const weights = weightsText(top.map((g) => g.weight), `the weights of this workspace's top goals for ${year}`);
-  return { workspace: slug, year, kinds: kinds.map((k) => ({ prefix: k.prefix, name: k.name })), goals, total: page.total, ...(weights ? { weights } : {}) };
+  const years = otherYears(await goalYears(ctx, ws.id, kinds.map((k) => k.id)), year);
+  return { workspace: slug, year, kinds: kinds.map((k) => ({ prefix: k.prefix, name: k.name })), goals, total: page.total, ...(weights ? { weights } : {}), years };
 }

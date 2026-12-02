@@ -3468,6 +3468,8 @@ views: []
   workspace for that year, whatever its prefix, nested under their
   first parents, each with its state, weight, owner, the goals it is
   part of with their shares, and its progress (`<workspace>#goals` is this year).
+  It names the other years to read: each year the workspace holds goals
+  in, and this year and next.
   People read the same at `/w/<workspace>/goals?year=2027`, the space's
   Goals line in the Spaces panel, and its Room shows the year's goals
   with their progress; over HTTP, `GET /workspaces/<workspace>/goals?year=2027`.
