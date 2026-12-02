@@ -24,6 +24,16 @@ function familyVars(theme: 'light' | 'dark'): string {
 }
 
 /** `.fam-blue` and friends point the generic `--f-*` slots at one family. */
+/** Families a name may wear: everything but red, which reads as an error in chrome. */
+const WEARABLE = ['amber', 'violet', 'emerald', 'teal', 'blue', 'pink', 'slate'] as const;
+
+/** A stable family for a name, so a person or a space keeps its color everywhere: the hub's pages and the viewer alike. */
+export function familyFor(name: string): string {
+  let h = 0;
+  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return WEARABLE[h % WEARABLE.length]!;
+}
+
 const FAMILY_HELPERS = FAMILIES.map((f) => `.fam-${f}{--f-fill:var(--${f}-fill);--f-stroke:var(--${f}-stroke);--f-text:var(--${f}-text)}`).join('');
 
 const PARTS = `

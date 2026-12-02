@@ -1,7 +1,7 @@
 /**
  * The Spaces panel beside the rail (VAN-5017): Starred (the reader's
  * favorite spaces and the organization's pins, VAN-5012, dragged to order
- * them), then every space the reader may open under its program and team
+ * them) with the starred documents under them, then every space the reader may open under its program and team
  * as the scope tree holds them, a mirror under its sister. The open space
  * shows its lines: Room, Work by kind, Records, Docs, and its other parts
  * folded under More. At its foot, a new team workspace and how to connect
@@ -14,6 +14,11 @@ import { agentBox } from './agent-box.ts';
 import { favoriteList, type Favorite } from '../favorites/model.ts';
 import type { FrameNode, FrameOptions, FrameWorkspace } from './frame.ts';
 import type { ShellScope, ShellSpace } from './shell-data.ts';
+import type { DocumentForm } from '../documents/form.ts';
+import type { IconName } from './icons.ts';
+
+/** The icon each form of document wears, in the panel, the Library, and the document page. */
+export const FORM_ICON: Record<DocumentForm, IconName> = { diagram: 'diagram', pages: 'page', deck: 'deck', roadmap: 'road', style: 'gear', kind: 'gear' };
 
 const cur = (on: boolean): string => (on ? ' aria-current="page"' : '');
 const esc = escapeHtml;
@@ -63,7 +68,8 @@ function spaceLines(c: Ctx, w: FrameWorkspace, s: ShellSpace | undefined): strin
   const seal = '<span class="seal" aria-hidden="true"></span>';
   if (regs.length === 1) h += line(seal, `Records <span class="key">${esc(regs[0]!.prefix)}</span>`, tab('decisions', `&registry=${encodeURIComponent(regs[0]!.prefix)}`), n === 'records' || n === `records:${regs[0]!.prefix}`);
   else if (regs.length > 1) h += line(seal, 'Records', tab('decisions'), n === 'records', undefined, `<div class="tree">${regs.map((r) => line('', `<span class="key">${esc(r.prefix)}</span>${esc(r.name)}`, tab('decisions', `&registry=${encodeURIComponent(r.prefix)}`), n === `records:${r.prefix}`)).join('')}</div>`);
-  h += line(ico('book', 14), 'Docs', tab('documents'), n === 'docs', w.count || undefined);
+  const docs = c.o.docs?.length ? `<div class="tree">${c.o.docs.map((d) => line(ico(d.icon, 14), esc(d.name), `${base}/${encodeURIComponent(d.slug)}`, n === `doc:${d.slug}`)).join('')}</div>` : '';
+  h += line(ico('book', 14), 'Docs', `/library?space=${encodeURIComponent(w.slug)}`, n === 'docs', w.count || undefined, docs);
   const parts: [string, string][] = [
     ...(kinds.length ? ([['runs', 'Runs'], ['analytics', 'Analytics']] as [string, string][]) : []),
     ...(s?.journal ? ([['journal', 'Journal']] as [string, string][]) : []),
@@ -123,9 +129,11 @@ function starred(c: Ctx, bySlug: ReadonlyMap<string, FrameWorkspace>): string {
       return `<div class="side-row" data-fav="${esc(f.slug)}"${f.pinned ? ' data-pinned' : ' data-own draggable="true"'}><a class="nv sp-row" href="/w/${encodeURIComponent(w.slug)}">${spaceTile(w)}<span class="t">${esc(w.name)}</span></a>${starButton(f.slug, w.name, f, false)}</div>`;
     })
     .join('');
-  const docs = c.o.starredCount ? `<a class="nv" href="/?show=starred">${ico('star', 14)}<span class="t">Starred documents</span><span class="ct" data-starred-count>${c.o.starredCount}</span></a>` : '';
+  // One star for any kind of thing: the starred documents sit under the starred spaces, each with its space beside it.
+  const stars = c.o.user.shell?.starred ?? [];
+  const docs = stars.length ? `<nav class="spx-list" aria-label="Starred documents">${stars.map((d) => `<a class="nv" href="${esc(d.href)}">${ico(FORM_ICON[d.form], 14)}<span class="t">${esc(d.name)} <span class="sub">${esc(d.space)}</span></span></a>`).join('')}</nav>` : '';
   const hidden = esc(state.setting.hideable ? state.own.hidden.join(' ') : '');
-  const body = rows ? `<nav class="spx-list" aria-label="Starred" data-favorites data-hidden="${hidden}">${rows}</nav>` : `<p class="side-hint" data-favorites data-hidden="${hidden}">Star a space below to keep it here.</p>`;
+  const body = rows ? `<nav class="spx-list" aria-label="Starred" data-favorites data-hidden="${hidden}">${rows}</nav>` : stars.length ? `<div data-favorites data-hidden="${hidden}"></div>` : `<p class="side-hint" data-favorites data-hidden="${hidden}">Star a space or a document to keep it here.</p>`;
   return `<div class="spx-sec">Starred</div>${body}${docs}`;
 }
 

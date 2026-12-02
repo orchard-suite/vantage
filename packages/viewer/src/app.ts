@@ -5,7 +5,7 @@ import { PanZoom } from './panzoom.ts';
 import { ZOOM_STEP } from './wheel.ts';
 import { Highlighter } from './highlight.ts';
 import { morph } from './morph.ts';
-import { STYLES } from './styles.ts';
+import { FRAMED_STYLES, STYLES } from './styles.ts';
 import { downloadSvg, h } from './dom.ts';
 import { Tip, wireEdgeTips } from './tip.ts';
 import { aheadRequest, Reshaper } from './reshape.ts';
@@ -98,7 +98,7 @@ export class App {
     this.shaper = new Reshaper(bundle, engine);
     document.documentElement.dataset['theme'] = initialTheme(bundle);
     const style = document.createElement('style');
-    style.textContent = STYLES + (bundle.fontCss ?? '');
+    style.textContent = (mount.hasAttribute('data-frame') ? FRAMED_STYLES : STYLES) + (bundle.fontCss ?? '');
     document.head.appendChild(style);
     document.title = bundle.title;
     this.root = h('div', 'v-app');
@@ -128,9 +128,9 @@ export class App {
       this.dock = h('aside', 'v-dock');
       this.dock.setAttribute('aria-label', 'Collaboration');
     }
-    this.shell = new Shell(this.root, side, this.dock, () => this.side.search.focus(), () => requestAnimationFrame(() => this.relayout()));
+    this.shell = new Shell(this.root, this.side, this.dock, () => this.side.search.focus(), () => requestAnimationFrame(() => this.relayout()), mount.hasAttribute('data-frame'));
     this.dockClose = this.shell.dockClose;
-    this.header = new Header(this.shell.menuBtn, this.detail.el, {
+    this.header = new Header(this.shell.switcher, this.detail.el, {
       fit: () => this.panzoom.fit(true),
       zoom: (f) => this.panzoom.zoomBy(f),
       present: () => this.presenter.toggle(),
@@ -535,7 +535,7 @@ export class App {
   private escape(): void {
     if (this.help.open) return this.help.close();
     if (this.picker?.escape() || this.header.dismiss()) return;
-    if (this.shell.narrow && this.root.querySelector('.v-side.open, .v-dock.open')) return this.shell.closeAll();
+    if (this.root.querySelector('.v-side.open, .v-dock.open')) return this.shell.closeAll();
     if (this.hl.focusedId) return this.select(undefined);
     if (this.presenter.active) return this.presenter.exit();
     if (this.zoom && this.current) go({ view: this.current.id });
@@ -565,10 +565,10 @@ export class App {
       case 'v':
         return this.shell.toggleSide();
       case '/':
+        if (this.root.classList.contains('v-framed')) return; // inside the hub's frame, its palette takes it
         e.preventDefault();
         this.shell.openSide();
-        this.side.search.focus();
-        this.side.search.select();
+        this.side.find();
         return;
       case '?':
         return this.help.toggle();

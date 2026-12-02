@@ -62,7 +62,10 @@ export const DOCK_STYLES = `
 .v-resolved{margin:6px 0}
 .v-resolved summary{font-size:var(--fs-s);color:var(--muted);cursor:pointer;padding:4px 0;border-radius:var(--r-xs)}
 .v-versions{list-style:none;margin:0 -8px;padding:0}
-.v-versions li{padding:9px 8px;border-radius:var(--r-m);position:relative;transition:background-color var(--d-1) var(--ease)}
+.v-versions li{padding:9px 8px 9px 44px;border-radius:var(--r-m);position:relative;transition:background-color var(--d-1) var(--ease)}
+.v-versions li:not(:last-child)::before{content:'';position:absolute;left:21px;top:34px;bottom:-12px;width:1px;background:var(--line)}
+.v-versions .v-face{position:absolute;left:10px;top:9px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--f-fill);color:var(--f-text);box-shadow:inset 0 0 0 1px var(--f-stroke);font:600 9px/1 var(--font);letter-spacing:.02em}
+.v-versions .n{font:510 var(--fs-xs) var(--mono);color:var(--muted);flex:none;font-variant-numeric:tabular-nums}
 .v-versions li+li{margin-top:2px}
 .v-versions li:hover{background:var(--hover)}
 .v-versions li.picked{background:var(--accent-soft)}

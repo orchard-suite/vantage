@@ -720,7 +720,27 @@ export interface IndexTarget {
   people they may see, from `/api/v1/palette` (a key matches as it
   begins, a word anywhere in a name or title), then the commands that
   match (go to a place, create, switch the look, fold the panel). Enter
-  with nothing chosen opens the full search.
+  with nothing chosen opens the full search, `/search?q=`: everything the
+  words find by kind (items, records, documents, people, spaces), each
+  kind with its count, narrowed to a space on request; documents and
+  records match by name and by their text, with the passage under the
+  title. It replaced the home page's `/?q=`, which is sent there.
+- The Library (`/library`) holds every document the person may open,
+  grouped by the space that holds it, as picture cards or rows, narrowed
+  by kind, space, owner, starred, and shared with them. It replaced All
+  documents, Starred, and Shared with you (`/?show=all|starred|shared`)
+  and each space's Documents tab (`/w/:space?tab=documents`); each old
+  address is sent there. Narrowed to a space it is that space's Docs:
+  its folders, Download all, and Import. One star serves every kind of
+  thing: starred documents sit in the panel's Starred under the starred
+  spaces.
+- A document opens inside the shell (`/w/:space/:doc`): the Spaces panel
+  with the space's Docs tree, the top bar with the document's star and
+  link, and the canvas in the rest of the window with the viewer's tools
+  floating over it (the view tabs and list at the top left, the document
+  tools at the top right). Every viewer feature stays: edit, comments,
+  follow, export, presence, present, and keys. A guest link (`/g/:token`)
+  and an embed keep the viewer's own bare page.
 - Create (C anywhere but in a field, "+ New", or the bottom bar): title
   first, then an item of any kind, a record in a registry, a page, or a
   diagram, in any space the person writes in, the open one first. An item
@@ -749,7 +769,7 @@ export interface IndexTarget {
   on. An admin keeps the pins on the admin console, at `/api/v1/favorites`,
   and at the text address `favorites`; a person's own are at
   `/api/v1/me/favorites` and the same address.
-- A person's library (the Spaces panel, All documents, Shared with you, search, the API's
+- A person's library (the Spaces panel, the Library, search, the API's
   and MCP's workspace lists) holds the workspaces they own or were shared,
   the same for an org admin as for anyone. An admin reaches every other
   workspace from the admin console, and opening one says they are there as

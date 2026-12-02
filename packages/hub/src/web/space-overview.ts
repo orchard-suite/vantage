@@ -109,7 +109,7 @@ const FORM_WORD: Record<DocumentForm, string> = { diagram: 'Diagram', pages: 'Pa
 /** The rail: the space's newest documents as one line each, then what the space is about. */
 function rail(slug: string, docs: readonly HomeDocument[], about: string): string {
   const rows = docs.slice(0, 8).map((d) => `<a class="rl-row" href="/w/${slug}/${encodeURIComponent(d.slug)}"><span class="rl-ico">${ico(FORM_ICON[d.form], 14)}</span><span class="rl-t"><b>${escapeHtml(d.name)}</b><span>${FORM_WORD[d.form]}${d.views > 1 ? ` · ${d.views} views` : ''}</span></span></a>`).join('');
-  const list = `<section class="rl-sec" aria-labelledby="sp-docs"><h2 id="sp-docs">Documents<span>${docs.length}</span>${docs.length ? `<a class="sp-more" href="/w/${slug}?tab=documents">All</a>` : ''}</h2>${rows || '<p class="rl-none">No documents yet. An agent saves one over MCP, or start one with New diagram.</p>'}</section>`;
+  const list = `<section class="rl-sec" aria-labelledby="sp-docs"><h2 id="sp-docs">Documents<span>${docs.length}</span>${docs.length ? `<a class="sp-more" href="/library?space=${slug}">All</a>` : ''}</h2>${rows || '<p class="rl-none">No documents yet. An agent saves one over MCP, or start one with New diagram.</p>'}</section>`;
   return `<aside class="sp-rail" aria-label="About this space">${list}${about ? `<section class="rl-sec sp-about" aria-label="About">${about}</section>` : ''}</aside>`;
 }
 

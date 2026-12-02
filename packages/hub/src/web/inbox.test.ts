@@ -23,12 +23,12 @@ describe('the Inbox', () => {
     expect(page.slice(page.indexOf('<main'))).not.toContain('class="crumbs"');
   });
 
-  test('says all clear when nothing waits, and the library moves to All documents', async () => {
+  test('says all clear when nothing waits, and the Library is a rail place', async () => {
     const s = await seeded();
     const record = await s.create();
     expect((await s.save(record.ref)).status).toBe(201);
     const home = await (await s.t.app.request('/', { headers: s.me.headers })).text();
     expect(home).toContain('Nothing waits on you');
-    expect(home).toContain('href="/?show=all"');
+    expect(home).toContain('href="/library"');
   });
 });

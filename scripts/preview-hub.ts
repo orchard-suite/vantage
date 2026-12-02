@@ -17,6 +17,7 @@ import { createAgent } from '../packages/hub/src/auth/agents.ts';
 import { createToken } from '../packages/hub/src/auth/tokens.ts';
 import { DEFAULT_ORG } from '../packages/hub/src/auth/authenticate.ts';
 import { setWorkspaceProgram } from '../packages/hub/src/scopes/repo.ts';
+import { seedDocuments } from './preview-seed-docs.ts';
 
 const port = Number(process.argv[2] ?? 4400);
 if (!Number.isInteger(port) || port <= 0) throw new Error('usage: bun scripts/preview-hub.ts <port>');
@@ -185,6 +186,8 @@ async function seed(t: TestApp): Promise<void> {
   await call(t, ada.headers, 'POST', `/workspaces/${beacon.slug}/documents`, { name: 'Beacon guide', yaml: 'title: Beacon guide\nviews:\n  - { id: guide, kind: doc, title: Beacon guide, file: pages/guide.md }\n', pages: { 'pages/guide.md': '# Beacon guide\n\nHow Beacon works, and who to ask.\n' } });
   await call(t, ada.headers, 'POST', `/workspaces/${comet.slug}/documents`, { name: 'Comet deck', yaml: 'title: Comet deck\nviews:\n  - { id: talk, kind: deck, title: Comet deck, file: pages/talk.md }\n', pages: { 'pages/talk.md': '## Comet\n\nWhere Comet stands.\n\n## Next\n\nWhat comes next.\n' } });
   await call(t, ada.headers, 'PUT', `/documents/${diagram.document.id}/star`);
+  const docs = await seedDocuments((h, method, path, body) => call(t, h, method, path, body), { ada, sam, bob, cy }, { beacon: beacon.slug, comet: comet.slug, platform: platform.slug, payments: payments.slug });
+  for (const id of docs.starred) await call(t, ada.headers, 'PUT', `/documents/${id}/star`);
   await call(t, ada.headers, 'PUT', '/me/favorites', { mine: [beacon.slug, comet.slug] });
   await createWorker(t.ctx).drain();
 }
@@ -205,4 +208,6 @@ Bun.serve({
     return t.app.fetch(new Request(req, { headers }));
   },
 });
+// The worker keeps drawing what a page or an agent saves while the preview runs, as the hub's own worker would.
+void createWorker(t.ctx).start();
 console.log(`preview hub on http://localhost:${port}, signed in as ${READER.name}, seeded in ${Math.round(performance.now() - started)} ms`);

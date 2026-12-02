@@ -5,7 +5,7 @@ import { agentFace, agentLetters, keyChip, markTile, menuButton, nobody, pageHea
 describe('the grammar', () => {
   test('a key chip is always a link, never breaks, and carries its card when given one', () => {
     expect(keyChip('BCN-12', '/w/beacon/work/BCN-12')).toBe('<a class="key" href="/w/beacon/work/BCN-12">BCN-12</a>');
-    expect(keyChip('BCN-12')).toBe('<a class="key" href="/?q=BCN-12">BCN-12</a>');
+    expect(keyChip('BCN-12')).toBe('<a class="key" href="/search?q=BCN-12">BCN-12</a>');
     expect(keyChip('BEA-3001', '/r', { title: 'Only "the" feed', mark: { seal: 'accepted' } })).toBe('<a class="key" href="/r" data-card-title="Only &quot;the&quot; feed" data-card-mark="seal accepted">BEA-3001</a>');
   });
 

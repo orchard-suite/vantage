@@ -19,14 +19,14 @@ describe('library', () => {
     docId = (doc.body['document'] as { id: string }).id;
   });
 
-  test('a star is the reader\'s own and shows on home', async () => {
+  test('a star is the reader\'s own and shows in the Library', async () => {
     expect((await t.app.request(`/api/v1/documents/${docId}/star`, { method: 'PUT', headers: ann.headers })).status).toBe(204);
-    const starred = await (await t.app.request('/?show=starred', { headers: ann.headers })).text();
+    const starred = await (await t.app.request('/library?show=starred', { headers: ann.headers })).text();
     expect(starred).toContain('aria-pressed="true"');
     expect(starred).toContain('Sample');
     expect((await t.app.request(`/api/v1/documents/${docId}/star`, { method: 'PUT', headers: bob.headers })).status).toBe(404);
     expect((await t.app.request(`/api/v1/documents/${docId}/star`, { method: 'DELETE', headers: ann.headers })).status).toBe(204);
-    expect(await (await t.app.request('/?show=starred', { headers: ann.headers })).text()).toContain('No stars yet.');
+    expect(await (await t.app.request('/library?show=starred', { headers: ann.headers })).text()).toContain('No starred documents here.');
   });
 
   test('folders hold diagrams, refuse a second name, and leave them behind when removed', async () => {
@@ -37,7 +37,7 @@ describe('library', () => {
     expect((await t.json(`/api/v1/documents/${docId}/folder`, { method: 'PUT', headers: ann.headers, body: JSON.stringify({ folderId: id }) })).status).toBe(200);
     const list = await t.json('/api/v1/workspaces/platform/folders', { headers: ann.headers });
     expect(list.body['folders']).toMatchObject([{ id, name: 'Networks', documents: 1 }]);
-    const page = await (await t.app.request(`/w/platform?folder=${id}`, { headers: ann.headers })).text();
+    const page = await (await t.app.request(`/library?space=platform&folder=${id}`, { headers: ann.headers })).text();
     expect(page).toContain('Remove folder');
     expect(page).toContain(`data-folder="${id}" aria-current="true"`);
     expect((await t.app.request(`/api/v1/workspaces/platform/folders/${id}`, { method: 'DELETE', headers: ann.headers })).status).toBe(204);

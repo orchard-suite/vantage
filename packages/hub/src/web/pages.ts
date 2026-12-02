@@ -13,14 +13,13 @@ import { mayCreateTeamWorkspace, memberWorkspaces, requireWorkspace, workspaceBy
 import { mirrorView } from '../workspace-mirror.ts';
 import type { Principal } from '../auth/principal.ts';
 import { adminRoutes } from './admin-routes.ts';
-import { documentBySlug, headVersion, movedTo } from '../documents/repo.ts';
-import { viewMovedTo } from '../documents/split.ts';
+import { headVersion } from '../documents/repo.ts';
 import { embedHtml, messageHtml, passcodeHtml, viewerHtml } from './html.ts';
 import { homeHtml } from './home.ts';
 import { readerIdentity, homeDocuments, thumbnailArtifacts } from './home-data.ts';
 import type { FramePlace } from './frame.ts';
-import type { HomeUser, ShellResult } from './home.ts';
-import { listDecisions, listRegistries, present, recordUrl, requireDecision, searchDecisions } from '../decisions/read.ts';
+import type { HomeUser } from './home.ts';
+import { listDecisions, listRegistries, present, recordUrl, requireDecision } from '../decisions/read.ts';
 import { countDecisions, refOf, revisionsOf } from '../decisions/repo.ts';
 import { itemsOfRecord } from '../decisions/items.ts';
 import { listComments, mentionTokens, onRecord } from '../comments.ts';
@@ -34,7 +33,7 @@ import { decisionBody } from './record-view.ts';
 import { linksFor } from '../text/links.ts';
 import { decisionCitations } from '../decisions/backlinks.ts';
 import { appPage } from './frame.ts';
-import { VIEW_AS_CSS, viewingBanner, type Viewing } from './view-as-banner.ts';
+import type { Viewing } from './view-as-banner.ts';
 import { viewablePeople } from '../auth/view-as.ts';
 import { frameWorkspaces } from './home.ts';
 import { spaceName } from './library.ts';
@@ -43,8 +42,10 @@ import { importHtml } from './import-page.ts';
 import { newDiagramHtml } from './new-page.ts';
 import { allowance } from '../revise/limits.ts';
 import { starter, starterPicture } from './starters.ts';
-import { workspaceActivity, workspaceFolders, workspaceInvites, workspaceMembers, workspacePublications, workspaceSources } from './workspace-data.ts';
+import { workspaceActivity, workspaceInvites, workspaceMembers, workspacePublications, workspaceSources } from './workspace-data.ts';
 import { kitHtml } from './kit.ts';
+import { libraryRoutes } from './library-routes.ts';
+import { docRoutes } from './doc-page.ts';
 import { kindsIn } from '../tracking/kinds.ts';
 import { find as findItems } from '../tracking/read.ts';
 import { kindSetup, workRoutes, workTabModel } from './work-routes.ts';
@@ -63,7 +64,6 @@ import { readerAudio, readerRecordings } from '../api/recordings.ts';
 import { bundleResponse, fileResponse, headBundle, viewEntryResponse, viewKitResponse } from './bundle-serve.ts';
 import { createRateLimiter } from '../ratelimit.ts';
 import { HttpError, notFound, unauthorized } from '../http.ts';
-import { searchDocuments } from '../search.ts';
 import { listMentions, userLabels } from '../mentions.ts';
 import { checkPasscode, resolveGuestLink } from '../guest.ts';
 import { cookieHeader, readCookie } from '../auth/session.ts';
@@ -107,12 +107,8 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
   /** The banner's model while an admin views as this person (VAN-2019). */
   const viewing = async (p: Principal, by: string): Promise<Viewing> => ({ id: p.userId, ...(await readerIdentity(ctx.db, p)), people: await viewablePeople(ctx.db, p.orgId, by) });
 
-  /** Diagrams and decision records in one list, best match first. */
-  const searchEverything = async (p: Principal, q: string): Promise<ShellResult[]> => {
-    const [docs, decisions] = await Promise.all([searchDocuments(ctx.dbRead, p, q, 20), searchDecisions(ctx, p, q, 20)]);
-    const hits: { rank: number; r: ShellResult }[] = [...docs.map((d) => ({ rank: d.rank, r: d })), ...decisions.map((d) => ({ rank: d.rank, r: { workspaceSlug: d.workspaceSlug, documentSlug: '', href: recordUrl(d.workspaceSlug, d.ref), name: `${d.ref} ${d.title}`, headline: d.headline } }))];
-    return hits.sort((a, b) => b.rank - a.rank).slice(0, 20).map((h) => h.r);
-  };
+  // The Library and search come first: they send the old addresses they replace on before the home and workspace pages draw.
+  app.route('/', libraryRoutes(ctx, frameUser, agents));
 
   /** The Decisions tab: the registry asked for (or the first), its records, and the filter from the query. */
   const decisionsTabModel = async (p: Principal, registries: readonly Registry[], q: Record<string, string>): Promise<DecisionsTabModel> => {
@@ -132,18 +128,14 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     if (!p) throw unauthorized();
     const workspaces = await memberWorkspaces(ctx.db, p);
     const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);
-    const q = c.req.query('q')?.trim();
-    const results = q ? await searchEverything(p, q) : undefined;
     // Older links narrowed the home page to one workspace; that is the workspace page now.
     const ws = c.req.query('ws');
     if (ws && workspaces.some((w) => w.slug === ws)) return c.redirect(`/w/${encodeURIComponent(ws)}`);
-    const show = c.req.query('show');
-    const place: FramePlace = show === 'shared' ? { kind: 'shared' } : show === 'starred' ? { kind: 'starred' } : show === 'mentions' ? { kind: 'mentions' } : show === 'all' ? { kind: 'library' } : { kind: 'home' };
-    const inboxed = place.kind === 'home' && !q;
-    const mentions = place.kind === 'mentions' || inboxed ? await listMentions(ctx, p) : undefined;
-    const inbox = inboxed ? { mine: await mine(ctx, p), told: await personNotifications(ctx, p.userId, 20), mentions: mentions ?? [] } : undefined;
+    const place: FramePlace = c.req.query('show') === 'mentions' ? { kind: 'mentions' } : { kind: 'home' };
+    const mentions = await listMentions(ctx, p);
+    const inbox = place.kind === 'home' ? { mine: await mine(ctx, p), told: await personNotifications(ctx, p.userId, 20), mentions } : undefined;
     const csrf = c.get('csrf');
-    ctx.log.debug('shell.render', { userId: p.userId, workspaces: workspaces.length, documents: documents.length, place: place.kind, query: q ?? null, results: results?.length ?? null });
+    ctx.log.debug('shell.render', { userId: p.userId, workspaces: workspaces.length, documents: documents.length, place: place.kind });
     return c.html(homeHtml({
       nonce: c.get('nonce'),
       ...(csrf ? { csrf } : {}),
@@ -151,12 +143,8 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
       workspaces,
       documents,
       place,
-      sort: c.req.query('sort') === 'name' ? 'name' : 'recent',
-      layout: c.req.query('layout') === 'grid' ? 'grid' : 'list',
       agents,
-      filter: { ...(c.req.query('in') ? { in: c.req.query('in')! } : {}), ...(c.req.query('by') ? { by: c.req.query('by')! } : {}) },
-      ...(q ? { query: q, results: results ?? [] } : {}),
-      ...(mentions ? { mentions } : {}),
+      mentions,
       ...(inbox ? { inbox } : {}),
     }));
   });
@@ -173,13 +161,11 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     // The Runs tab became the Floor, narrowed to this space (VAN-5017).
     if (asked === 'runs') return c.redirect(`/floor?space=${encodeURIComponent(workspace.slug)}`, 301);
     const registries = await listRegistries(ctx, p, workspace.slug);
-    const tab: WorkspaceTab = asked === 'journal' && keepsJournal(workspace) ? 'journal' : asked === 'decisions' || asked === 'work' || asked === 'analytics' || asked === 'connectors' || asked === 'publications' || asked === 'activity' || asked === 'settings' || (asked === 'members' && workspace.granted === 'author') || asked === 'documents' ? asked : c.req.query('folder') ? 'documents' : 'overview';
+    const tab: WorkspaceTab = asked === 'journal' && keepsJournal(workspace) ? 'journal' : asked === 'decisions' || asked === 'work' || asked === 'analytics' || asked === 'connectors' || asked === 'publications' || asked === 'activity' || asked === 'settings' || (asked === 'members' && workspace.granted === 'author') ? asked : 'overview';
     // Counts on the tabs come with every tab; the lists are cheap at workspace scale.
     const [sources, publications, members] = await Promise.all([workspaceSources(ctx, workspace), workspacePublications(ctx.db, workspace), workspace.granted === 'author' ? workspaceMembers(ctx.db, workspace) : Promise.resolve(undefined)]);
     const activity = tab === 'activity' ? await workspaceActivity(ctx.db, workspace) : undefined;
-    const folders = tab === 'documents' ? await workspaceFolders(ctx.db, workspace) : undefined;
     const invites = tab === 'members' && workspace.granted === 'author' ? await workspaceInvites(ctx.db, workspace) : undefined;
-    const folder = c.req.query('folder');
     const decisions = tab === 'decisions' ? await decisionsTabModel(p, registries, c.req.query()) : undefined;
     const decisionCount = registries.length || tab === 'decisions' ? await countDecisions(ctx.dbRead, registries.map((r) => r.id)) : undefined;
     const kinds = await kindsIn(ctx.db, p.orgId, [workspace.id]);
@@ -204,8 +190,6 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
       documents,
       visiting,
       tab,
-      sort: c.req.query('sort') === 'name' ? 'name' : 'recent',
-      layout: c.req.query('layout') === 'grid' ? 'grid' : 'list',
       agents,
       sources,
       publications,
@@ -213,8 +197,6 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
       connectorApproval: ctx.config.CONNECTOR_APPROVAL,
       ...(members ? { members } : {}),
       ...(activity ? { activity } : {}),
-      ...(folders ? { folders } : {}),
-      ...(folders && folder && folders.some((f) => f.id === folder) ? { folder } : {}),
       ...(invites ? { invites } : {}),
       ...(decisionCount !== undefined ? { decisionCount } : {}),
       ...(decisions ? { decisions } : {}),
@@ -397,23 +379,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
   app.get('/editor.js', (c) => c.body(editorScript(), 200, { 'content-type': 'text/javascript', 'cache-control': 'public, max-age=3600' }));
   app.get('/roadmap.js', (c) => c.body(roadmapScript(), 200, { 'content-type': 'text/javascript', 'cache-control': 'public, max-age=3600' }));
 
-  app.get('/w/:workspace/:doc', async (c) => {
-    // A document that moved is sent there from its old address, with the view or box the link named. A view that
-    // left by a split is sent to the document that holds it now; that answer can change, so it is not cached.
-    const p = c.get('principal');
-    const here = p ? await workspaceBySlug(ctx.db, p.orgId, c.req.param('workspace')) : undefined;
-    const there = here ? await documentBySlug(ctx.db, here.id, c.req.param('doc')) : undefined;
-    const view = c.req.query('view');
-    const moved = here && !there ? await movedTo(ctx.db, here.id, c.req.param('doc')) : there && view ? await viewMovedTo(ctx.db, there, view) : undefined;
-    if (moved) return c.redirect(`/w/${moved.split('/').map(encodeURIComponent).join('/')}${new URL(c.req.url).search}`, there ? 302 : 301);
-    const file = `${c.req.param('workspace')}/${c.req.param('doc')}`;
-    const { document } = await resolveFile(ctx, c, file, guestLimiter, { recordGuestOpen: false });
-    // A style with no views of its own opens in its builder (VAN-3034).
-    const head = p && here ? await headVersion(ctx.db, document) : undefined;
-    if (head && /^style:/m.test(head.yaml) && !/^views:/m.test(head.yaml)) return c.redirect(`/styles/${file.split('/').map(encodeURIComponent).join('/')}`, 302);
-    const banner = p?.viewAs ? `<style>${VIEW_AS_CSS}</style>${viewingBanner(await viewing(p, p.viewAs.by), 'va-float')}` : '';
-    return c.html(viewerHtml(file, document.name, c.get('nonce'), banner));
-  });
+  app.route('/', docRoutes(ctx, frameUser, agents, viewing, guestLimiter));
 
   const bundle = async (c: Context<HubEnv>, file: string | undefined): Promise<Response> => {
     const resolved = await resolveFile(ctx, c, file, guestLimiter, { recordGuestOpen: Boolean(file?.startsWith('g/')) });

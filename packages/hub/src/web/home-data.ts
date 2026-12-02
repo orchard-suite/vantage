@@ -35,6 +35,8 @@ export interface HomeDocument {
   readonly drift: number;
   /** The person who made it, for the workspace's delete rule. */
   readonly createdBy: string | null;
+  /** That person's name: the document's owner in the Library. */
+  readonly owner: string | null;
   /** What it holds, which decides its section in the workspace (VAN-3041). */
   readonly form: DocumentForm;
   /** How much, in its form's word: picture views, pages, or slides; null until it is saved or drawn again. */
@@ -53,6 +55,7 @@ interface Row {
   bind_sources: string[] | null;
   scores: Record<string, number> | null;
   author: string | null;
+  owner: string | null;
   rendered: boolean;
   has_thumb: boolean;
   drift: { missing?: number; undeclared?: number; mismatched?: number } | null;
@@ -68,12 +71,14 @@ export async function homeDocuments(db: Db, workspaces: readonly AccessibleWorks
   const rows = await db.query<Row>(
     `select d.id, d.folder_id, exists (select 1 from stars s where s.document_id = d.id and s.user_id = $3) as starred, d.workspace_id, d.created_by, d.slug, d.name, d.updated_at, d.bind_sources, d.form, d.parts, d.head_version_id, v.scores,
             coalesce(u.display_name, u.subject) as author,
+            coalesce(o.display_name, o.subject) as owner,
             exists (select 1 from artifacts a where a.version_hash = v.hash and a.kind = 'bundle') as rendered,
             exists (select 1 from artifacts a where a.version_hash = v.hash and a.kind in ('view', 'svg') and a.view_id <> '') as has_thumb,
             dr.counts as drift
        from documents d
        left join versions v on v.id = d.head_version_id
        left join users u on u.id = v.author_user_id
+       left join users o on o.id = d.created_by
        left join drift_reports dr on dr.document_id = d.id and dr.version_id = d.head_version_id
       where d.workspace_id = any($1::text[])
       order by d.updated_at desc, d.name
@@ -94,6 +99,7 @@ export async function homeDocuments(db: Db, workspaces: readonly AccessibleWorks
     updatedAt: r.updated_at,
     views: r.scores ? Object.keys(r.scores).length : 0,
     author: r.author,
+    owner: r.owner,
     rendered: Boolean(r.rendered),
     hasThumb: Boolean(r.has_thumb),
     sources: r.bind_sources ?? [],

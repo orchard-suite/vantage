@@ -1,6 +1,6 @@
 /** The frame (VAN-5017): one "you are here", the Spaces panel and its scope tree, the breadcrumb from the scope path, and the lifted crumbs. */
 import { beforeAll, describe, expect, test } from 'bun:test';
-import { testApp, type TestApp } from '../testing.ts';
+import { SAMPLE_YAML, testApp, type TestApp } from '../testing.ts';
 import { liftedCrumbs } from './frame.ts';
 import { scopesAbove } from './shell-data.ts';
 
@@ -23,6 +23,7 @@ describe('the frame', () => {
     await send('PUT', '/scopes', { source: 'hub', scopes: [{ id: 'acme', name: 'Acme', kind: 'organization' }, { id: 'platform', name: 'Platform', kind: 'team', parent: 'acme' }, { id: 'beacon', name: 'Beacon', kind: 'program', parent: 'platform' }, { id: 'unused', name: 'Unused', kind: 'team', parent: 'acme' }], workspaces: { beacon: 'beacon', comet: 'platform' } });
     await send('POST', '/workspaces/beacon/documents', { name: 'Beacon roadmap kind', yaml: 'title: Beacon roadmap\nkind: { prefix: BCN, name: Beacon roadmap, base: work-item }\nviews: []\n' });
     await send('PUT', '/items', { kind: 'BCN', title: 'A reader sees what waits on them' });
+    await send('POST', '/workspaces/beacon/documents', { name: 'Beacon map', yaml: SAMPLE_YAML });
     await send('POST', '/workspaces/beacon/registries', { prefix: 'BEA', name: 'Beacon decisions' });
     await send('POST', '/registries/BEA/decisions', { title: 'Only the feed leaves', category: 3, decidedOn: '2026-11-20', context: '', decision: 'Nothing else leaves.', consequences: '' });
   }, 30_000);
@@ -32,13 +33,14 @@ describe('the frame', () => {
       ['/', 'Desk'],
       ['/floor', 'Floor'],
       ['/agents', 'Floor'],
-      ['/?show=all', 'Library'],
-      ['/?q=beacon', 'Search'],
+      ['/library', 'Library'],
+      ['/search?q=beacon', 'Search'],
       ['/account', ''],
       ['/w/beacon', 'Room'],
       ['/w/beacon?tab=work&kind=BCN', 'BCN Beacon roadmap'],
       ['/w/beacon?tab=decisions', 'Records BEA'],
-      ['/w/beacon?tab=documents', 'Docs 1'],
+      ['/library?space=beacon', 'Docs 2'],
+      ['/w/beacon/beacon-map', 'Beacon map'],
       ['/w/beacon?tab=settings', 'Settings'],
       ['/w/beacon/work/BCN-1', 'BCN Beacon roadmap'],
       ['/w/beacon/decisions/BEA-3001', 'Records BEA'],
@@ -62,8 +64,8 @@ describe('the frame', () => {
     expect(panel).not.toContain('Beacon program');
     expect(panel.indexOf('<span class="t">Platform</span>')).toBeLessThan(panel.indexOf('href="/w/comet"'));
     // The open space shows its lines; another space does not.
-    expect(panel).toContain('href="/w/comet?tab=documents"');
-    expect(panel).not.toContain('href="/w/beacon?tab=documents"');
+    expect(panel).toContain('href="/library?space=comet"');
+    expect(panel).not.toContain('href="/library?space=beacon"');
     expect(panel).toContain('<span class="t">Your space</span>');
   });
 

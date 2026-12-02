@@ -1,6 +1,7 @@
 /**
  * The chrome around the picture, in three parts:
- * - the app bar (`el`): the view list toggle, the mark, the document's
+ * - the app bar (`el`): the switcher (the view list toggle, and inside the
+ *   hub's frame the view tabs), the mark, the document's
  *   name, and the document tools (collaborate, present, More); on a phone
  *   it also carries the view's title, so the card over the stage is only
  *   the question;
@@ -61,7 +62,7 @@ export class Header {
   private readonly themeItem: HTMLButtonElement;
   private readonly scoreItem: HTMLElement;
 
-  constructor(menuBtn: HTMLButtonElement, detail: HTMLElement, private readonly actions: HeaderActions) {
+  constructor(switcher: HTMLElement, detail: HTMLElement, private readonly actions: HeaderActions) {
     this.el = h('header', 'v-head');
     this.brand = h('span', 'v-brand');
     this.brand.innerHTML = markSvg(24, 'vb');
@@ -136,7 +137,7 @@ export class Header {
     const more = h('div', 'v-more');
     more.append(this.moreBtn, this.menu);
     this.tools.append(this.presentBtn, more);
-    this.el.append(menuBtn, this.brand, doc, this.tools);
+    this.el.append(switcher, this.brand, doc, this.tools);
     this.card.append(titles, this.notes);
     document.addEventListener('click', (e) => {
       if (!more.contains(e.target as Node)) this.closeMenu();

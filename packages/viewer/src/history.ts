@@ -1,12 +1,15 @@
 /**
- * The History panel: versions newest first with author, message, time, and
- * the layout score of the current view. Picking a version compares it with
+ * The History panel: a timeline of versions, newest first, each with its
+ * number, its author's face, message, time, and the layout score of the
+ * current view. Picking a version compares it with
  * the head; picking another compares the two. The visual diff is drawn over
  * the stage with its narrative; an older version can be restored as a new one.
  */
 import type { ViewerContext } from './bundle.ts';
 import { button, h } from './dom.ts';
 import { ago, type DiffChange, type HubVersion } from './hub.ts';
+import { initials } from './seat.ts';
+import { familyFor } from '../../render/src/kit.ts';
 
 export interface HistoryHost {
   readonly canEdit: boolean;
@@ -46,9 +49,16 @@ export class HistoryPanel {
     if (!view) return;
     this.el.appendChild(h('p', 'v-muted', this.picked.length === 2 ? 'Showing what changed in this view. Pick a version again to drop it.' : 'Pick a version to see what changed in this view since then.'));
     const list = h('ol', 'v-versions');
-    for (const v of this.versions) {
+    list.setAttribute('aria-label', `${this.versions.length} version${this.versions.length === 1 ? '' : 's'}`);
+    for (const [i, v] of this.versions.entries()) {
       const li = h('li', this.picked.includes(v.id) ? 'picked' : undefined);
+      const who = v.authorLabel ?? 'someone';
+      const face = h('span', `v-face fam-${familyFor(who)}`, initials(who));
+      face.title = who;
+      face.setAttribute('aria-hidden', 'true');
+      li.append(face);
       const top = h('div', 'top');
+      top.appendChild(h('span', 'n', `v${this.versions.length - i}`));
       const pick = button(v.message || '(no message)', () => this.toggle(v.id), `Pick version from ${ago(v.createdAt)}`, 'v-link msg');
       top.appendChild(pick);
       const side = this.side(v.id);
@@ -57,7 +67,7 @@ export class HistoryPanel {
       const score = v.scores[view.id];
       if (score !== undefined) top.appendChild(h('span', 'score', `layout ${score}`));
       const meta = h('div', 'meta');
-      meta.appendChild(h('span', undefined, `${v.authorLabel ?? 'someone'}, ${ago(v.createdAt)}`));
+      meta.appendChild(h('span', undefined, `${who}, ${ago(v.createdAt)}`));
       if (this.host.canEdit && v.id !== this.head) meta.appendChild(button('Restore', () => void this.host.restore(v.id), 'Save this version as the new head', 'v-link'));
       li.append(top, meta);
       list.appendChild(li);

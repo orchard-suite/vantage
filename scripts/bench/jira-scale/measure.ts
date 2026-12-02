@@ -68,7 +68,7 @@ export async function reads(hub: string, who: Person, door: Door, s: ReadSubject
     await timed('item search: words, in the kind', runs, (i) => page(hub, who, `/api/v1/items?kind=${s.kind}&q=${encodeURIComponent(w(i))}&limit=20`)),
     await timed('item search: words, across every item the reader sees', runs, (i) => page(hub, who, `/api/v1/items?q=${encodeURIComponent(w(i))}&limit=20`)),
     await timed('one item: its page', runs, (i) => page(hub, who, `/w/${ws}/work/${k(i)}`)),
-    await timed('hub search page: documents', runs, (i) => page(hub, who, `/?q=${encodeURIComponent(w(i))}`)),
+    await timed('hub search page: everything', runs, (i) => page(hub, who, `/search?q=${encodeURIComponent(w(i))}`)),
     await timed('MCP vantage_find: across the hub', runs, (i) => mcp('vantage_find', { query: w(i) })),
     await timed('MCP vantage_find: in the kind', runs, (i) => mcp('vantage_find', { query: w(i), in: s.kind })),
     await timed('MCP vantage_outline: the kind', runs, () => mcp('vantage_outline', { address: s.kind })),
