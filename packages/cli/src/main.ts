@@ -43,7 +43,7 @@ const HELP = `vantage <command> [options]
   import <path>   Read a draw.io (.drawio, .xml) or Visio (.vsdx; Lucidchart exports it) drawing with pins, or an Ilograph, Mermaid (.mmd), PlantUML (.puml), or Markdown file with mermaid or plantuml blocks, or a folder of them, into <name>.vantage.yaml beside a copy of the original. --out <dir> --page <n>
   lint <file>     Validate and report layout quality per view. --json
   explore <file>  Lay a relation view out several ways; writes a contact sheet PNG. --view <id> --limit 4 --out <dir>
-  publish <file>  Render and push to a target. --target fs|azure-blob|git|webhook|sharepoint|confluence|teams --formats html,png --config '{...json}' --to <dir> (fs) --views a,b --version <v> --live <url>
+  publish <file>  Render and push to a target. --target fs|azure-blob|cloudflare|git|webhook|sharepoint|confluence|teams --formats html,png --config '{...json}' --to <dir> (fs) --views a,b --version <v> --live <url>
   serve <file>    Live viewer with reload. --port 4747
   schema          Print the JSON schema of the document format
   icons <query>   Search icon ids. --pack azure

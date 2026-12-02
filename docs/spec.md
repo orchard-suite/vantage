@@ -512,7 +512,7 @@ Mappings are per org, editable in the hub, versioned.
 
 ```ts
 export interface Target {
-  readonly id: string;                      // azure-blob, sharepoint, git, confluence, s3, webhook, teams, email
+  readonly id: string;                      // azure-blob, cloudflare, sharepoint, git, confluence, s3, webhook, teams, email
   readonly configSchema: ZodType;
   publish(ctx: TargetContext, artifacts: Artifact[]): Promise<PublishResult>;
 }

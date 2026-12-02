@@ -74,3 +74,74 @@ describe('publishing', () => {
     expect(existsSync('/nonexistent-vantage')).toBe(false);
   });
 });
+
+describe('cloudflare target', () => {
+  type Call = { url: string; method: string; auth: string; body: unknown };
+  const json = (result: unknown, status = 200) => new Response(JSON.stringify({ success: status < 400, errors: status < 400 ? [] : [{ code: 10000, message: 'Authentication error' }], result }), { status });
+  const recorder = (session: { jwt: string; buckets: string[][] }, opts: { refuse?: boolean } = {}) => {
+    const calls: Call[] = [];
+    const fake = (async (url: string | URL | Request, init?: RequestInit) => {
+      const u = String(url);
+      const auth = String((init?.headers as Record<string, string> | undefined)?.['authorization'] ?? '');
+      const body = init?.body instanceof FormData ? [...init.body.keys()] : init?.body ? JSON.parse(String(init.body)) : undefined;
+      calls.push({ url: u, method: init?.method ?? 'GET', auth, body });
+      if (opts.refuse) return json(null, 403);
+      if (u.endsWith('/assets-upload-session')) return json(session);
+      if (u.includes('/workers/assets/upload')) return json({ jwt: 'done-jwt' }, 201);
+      return json({ id: 'site' });
+    }) as unknown as typeof fetch;
+    return { calls, fake };
+  };
+  const site = (): Artifact[] => [
+    { kind: 'html', filename: 'index.html', contentType: 'text/html', bytes: new TextEncoder().encode('<h1>home</h1>') as Uint8Array<ArrayBuffer>, stamp },
+    { kind: 'html', filename: 'orrery/index.html', contentType: 'text/html', bytes: new TextEncoder().encode('<h1>orrery</h1>') as Uint8Array<ArrayBuffer>, stamp },
+  ];
+  const pub = PublicationSchema.parse({ id: 'p', document: 'harbor', formats: ['html'], target: 'cloudflare', config: { account: 'acct', script: 'docs-site', endpoint: 'https://cf.example/v4' } });
+
+  test('a first deploy sends the manifest, uploads what Cloudflare asks for, and deploys with the completion token', async () => {
+    const files = site();
+    const probe = recorder({ jwt: 'x', buckets: [] });
+    await runPublication(pub, stamp, async () => files, defaultTargets(), ctx(probe.fake));
+    const manifest = (probe.calls[0]!.body as { manifest: Record<string, { hash: string; size: number }> }).manifest;
+    expect(Object.keys(manifest)).toEqual(['/index.html', '/orrery/index.html']);
+    expect(manifest['/index.html']!.hash).toMatch(/^[0-9a-f]{32}$/);
+    expect(manifest['/index.html']!.size).toBe(13);
+    const hashes = Object.values(manifest).map((m) => m.hash);
+
+    const { calls, fake } = recorder({ jwt: 'upload-jwt', buckets: [hashes] });
+    const r = await runPublication(pub, stamp, async () => files, defaultTargets(), ctx(fake));
+    expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
+      'POST https://cf.example/v4/accounts/acct/workers/scripts/docs-site/assets-upload-session',
+      'POST https://cf.example/v4/accounts/acct/workers/assets/upload?base64=true',
+      'PUT https://cf.example/v4/accounts/acct/workers/scripts/docs-site',
+    ]);
+    expect(calls[0]!.auth).toBe('Bearer secret-token');
+    expect(calls[1]!.auth).toBe('Bearer upload-jwt');
+    expect(calls[1]!.body).toEqual(hashes);
+    expect(calls[2]!.auth).toBe('Bearer secret-token');
+    expect(calls[2]!.body).toEqual(['metadata']);
+    expect(r.written.map((w) => w.location)).toEqual(['docs-site/index.html', 'docs-site/orrery/index.html']);
+    expect(r.skipped).toEqual([]);
+  });
+
+  test('a deploy with nothing new uploads nothing and deploys with the session token', async () => {
+    const { calls, fake } = recorder({ jwt: 'complete-already', buckets: [] });
+    const r = await runPublication(pub, stamp, async () => site(), defaultTargets(), ctx(fake));
+    expect(calls.map((c) => c.method)).toEqual(['POST', 'PUT']);
+    expect(r.written).toHaveLength(2);
+  });
+
+  test('a file left out of the artifacts is left out of the manifest, so it leaves the site', async () => {
+    const { calls, fake } = recorder({ jwt: 'complete-already', buckets: [] });
+    await runPublication(pub, stamp, async () => site().slice(0, 1), defaultTargets(), ctx(fake));
+    expect(Object.keys((calls[0]!.body as { manifest: object }).manifest)).toEqual(['/index.html']);
+  });
+
+  test('a refused token deploys nothing and reports every file skipped with the reason', async () => {
+    const { calls, fake } = recorder({ jwt: 'x', buckets: [] }, { refuse: true });
+    const r = await runPublication(pub, stamp, async () => site(), defaultTargets(), ctx(fake));
+    expect(calls).toHaveLength(1);
+    expect(r.written).toEqual([]);
+    expect(r.skipped.map((s) => s.reason)).toEqual(['upload session: 403 10000 Authentication error', 'upload session: 403 10000 Authentication error']);
+  });
+});
