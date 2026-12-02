@@ -40,7 +40,7 @@ describe('deleting diagrams', () => {
     expect(refused.status).toBe(403);
     expect(((await refused.json()) as { error: string }).error).toContain('the person who made this diagram');
     expect(await del(pat, pats)).toBe(204);
-    expect((await read(pat)).status).toBe(404);
+    expect((await read(pat)).status).toBe(410); // A deleted document says so (VAN-3045).
 
     expect(await del(owner, await make(sam, 'Sams'))).toBe(204);
     expect(await del(admin, await make(sam, 'Again'))).toBe(204);

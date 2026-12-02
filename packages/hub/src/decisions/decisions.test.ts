@@ -113,11 +113,13 @@ describe('decision records', () => {
     expect(JSON.stringify(bad.body)).toContain('decision SHOP-2999 is not a record');
   });
 
-  test('someone with no access to the workspace cannot see the registry or its records', async () => {
+  test('someone with no access to the workspace cannot see the registry or its records, and is told only that the record exists', async () => {
     const { t, create } = await seeded();
     await create();
     const other = await t.bearer('stranger');
-    expect((await t.json('/api/v1/decisions/SHOP-2001', { headers: other.headers })).status).toBe(404);
+    const closed = await t.json('/api/v1/decisions/SHOP-2001', { headers: other.headers });
+    expect(closed.status).toBe(403);
+    expect(closed.body['error']).toContain('exists in');
     expect(((await t.json('/api/v1/registries', { headers: other.headers })).body['registries'] as unknown[]).length).toBe(0);
   });
 

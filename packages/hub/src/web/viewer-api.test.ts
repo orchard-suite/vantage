@@ -91,7 +91,7 @@ describe('viewer api by document id', () => {
     expect(r.status).toBe(403);
     const stranger = await t.bearer('stranger');
     const hidden = await t.json(`/api/v1/documents/${id}/comments`, { headers: stranger.headers });
-    expect(hidden.status).toBe(404);
+    expect(hidden.status).toBe(403);
     await t.ctx.db.close();
   });
 

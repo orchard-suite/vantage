@@ -12,7 +12,8 @@ import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { readAttachments, type Attachment } from '../documents/assets.ts';
 import { loadStored, type ImportMap } from '../documents/model.ts';
-import { placedById, refOf, resolveRefs, type PlacedRow } from './repo.ts';
+import { placedById, refOf, type PlacedRow } from './repo.ts';
+import { resolveRecords } from '../identity/records.ts';
 
 /** What the index needs from the hub: the database it writes and the blob store a page is read from. */
 export type IndexContext = Pick<AppContext, 'db' | 'log' | 'blob'>;
@@ -82,7 +83,7 @@ interface Row {
 
 async function resolveAll(db: Db, orgId: string, cites: readonly Cite[], home?: string): Promise<Row[]> {
   const refs = cites.map((cite) => ({ cite, ref: canonicalRef(cite.text, home) })).filter((c): c is { cite: Cite; ref: string } => c.ref !== undefined);
-  const found = await resolveRefs(db, orgId, refs.map((c) => c.ref));
+  const found = await resolveRecords(db, orgId, refs.map((c) => c.ref));
   return refs.map(({ cite, ref }) => ({ cite, ref, target: found.get(ref)?.row, alias: found.get(ref)?.alias ?? false }));
 }
 

@@ -82,7 +82,7 @@ describe('auth and grants', () => {
     await t.ctx.db.close();
   });
 
-  test('grants: strangers get 404, viewers read but cannot write, team grants work, org grant opens to all', async () => {
+  test('grants: strangers are told the workspace exists, viewers read but cannot write, team grants work, org grant opens to all', async () => {
     const t = await testApp();
     const owner = await t.bearer('owner');
     const viewer = await t.bearer('viewer');
@@ -92,8 +92,9 @@ describe('auth and grants', () => {
     await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: owner.headers, body: JSON.stringify({ yaml: SAMPLE_YAML }) });
     const path = `/api/v1/workspaces/${ws.slug}/documents/sample`;
 
-    expect((await t.json(path, { headers: stranger.headers })).status).toBe(404);
-    expect((await t.json(path, { headers: viewer.headers })).status).toBe(404);
+    // A stranger is told the workspace exists and who can grant access (VAN-3045).
+    expect((await t.json(path, { headers: stranger.headers })).status).toBe(403);
+    expect((await t.json(path, { headers: viewer.headers })).status).toBe(403);
 
     await t.json(`/api/v1/workspaces/${ws.slug}/grants`, { method: 'POST', headers: owner.headers, body: JSON.stringify({ role: 'viewer', subjectKind: 'user', subjectId: viewer.principal.userId }) });
     expect((await t.json(path, { headers: viewer.headers })).status).toBe(200);
@@ -103,7 +104,7 @@ describe('auth and grants', () => {
     const team = (await t.ctx.db.query<{ id: string }>("select id from teams where external_group = 'platform'"))[0]!;
     await t.json(`/api/v1/workspaces/${ws.slug}/grants`, { method: 'POST', headers: owner.headers, body: JSON.stringify({ role: 'author', subjectKind: 'team', subjectId: team.id }) });
     expect((await t.json(path, { method: 'PUT', headers: teammate.headers, body: JSON.stringify({ yaml: SAMPLE_YAML.replace('Sample', 'Team edit'), expectedVersion: await headVersionOf(t, ws.slug, 'sample') }) })).status).toBe(200);
-    expect((await t.json(path, { headers: stranger.headers })).status).toBe(404);
+    expect((await t.json(path, { headers: stranger.headers })).status).toBe(403);
 
     await t.json(`/api/v1/workspaces/${ws.slug}/grants`, { method: 'POST', headers: owner.headers, body: JSON.stringify({ role: 'viewer', subjectKind: 'org', subjectId: 'default' }) });
     expect((await t.json(path, { headers: stranger.headers })).status).toBe(200);

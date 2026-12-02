@@ -25,7 +25,7 @@ describe('publications', () => {
       expect((await t.json(base, { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'x', document: doc.slug, formats: ['png'], target: 'nowhere', config: {} }) })).status).toBe(400);
       expect((await t.json(base, { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'x', document: doc.slug, formats: ['png'], target: 'fs', config: {} }) })).status).toBe(400);
       expect((await t.json(base, { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'x', document: doc.slug, formats: ['png'], target: 'fs', config: { path: dir }, trigger: { kind: 'schedule', cron: 'daily' } }) })).status).toBe(400);
-      expect((await t.json(base, { method: 'POST', headers: viewer.headers, body: JSON.stringify({ name: 'x', document: doc.slug, formats: ['png'], target: 'fs', config: { path: dir } }) })).status).toBe(404);
+      expect((await t.json(base, { method: 'POST', headers: viewer.headers, body: JSON.stringify({ name: 'x', document: doc.slug, formats: ['png'], target: 'fs', config: { path: dir } }) })).status).toBe(403);
       const created = await t.json(base, { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Share folder', document: doc.slug, formats: ['html', 'png', 'svg', 'pdf', 'drawio', 'vsdx'], target: 'fs', config: { path: dir } }) });
       expect(created.status).toBe(201);
       const pubId = created.body['id'] as string;
@@ -47,7 +47,7 @@ describe('publications', () => {
       expect(svg).toContain('published');
       expect(readFileSync(join(dir, 'sample.context.png')).byteLength).toBeGreaterThan(1000);
       const runs = await t.json(`${base}/${pubId}/runs`, { headers: viewer.headers });
-      expect(runs.status).toBe(404);
+      expect(runs.status).toBe(403);
       const history = (await t.json(`${base}/${pubId}/runs`, { headers: me.headers })).body['runs'] as { status: string; trigger: string; version: string; written: unknown[] }[];
       expect(history.length).toBe(1);
       expect(history[0]).toMatchObject({ status: 'ok', trigger: 'manual', version: v1 });

@@ -29,6 +29,7 @@ import { brokenLinks, indexLinks, linkingDocuments, strandedItems, type BrokenLi
 import { registerKind } from '../tracking/register.ts';
 import { rebuildStandards } from '../standards/publish.ts';
 import { checkDocument, refuseErrors } from './check.ts';
+import { addressHeld, syncParts } from '../identity/things.ts';
 
 
 export interface SaveInput {
@@ -142,7 +143,7 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     refuseErrors(ctx, scope, checked);
     if (!doc) {
       const name = input.name ?? facts.title ?? 'Untitled';
-      const slug = await uniqueSlug(tx, input.workspaceId, slugOf(input.slug ?? name) || 'untitled');
+      const slug = await uniqueSlug(tx, input.orgId, input.workspaceId, slugOf(input.slug ?? name) || 'untitled');
       const id = randomId();
       await tx.query('insert into documents (id, org_id, workspace_id, name, slug, created_by) values ($1, $2, $3, $4, $5, $6)', [id, input.orgId, input.workspaceId, name, slug, input.authorUserId]);
       doc = (await maybe<DocumentRow>(tx, 'select * from documents where id = $1', [id]))!;
@@ -172,6 +173,8 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     const name = input.name && input.documentId === undefined ? input.name : facts.title ?? doc.name;
     const binds = facts.binds;
     await tx.query("update documents set head_version_id = $2, name = $3, search = to_tsvector('english', $4), bind_sources = $5, form = $6, parts = $7, updated_at = now() where id = $1", [doc.id, id, name, `${name}${facts.searchAfterName}`, JSON.stringify(binds), facts.form, facts.parts ?? null]);
+    // Every view, box, page, and section keeps its id across saves (VAN-3045).
+    await syncParts(tx, { id: doc.id, org_id: input.orgId, workspace_id: doc.workspace_id }, id, facts.things);
     phases.lap('head');
     const moved = await indexDocument(tx, input.orgId, doc.id, id, facts.cites);
     // A page that cites a line is one of its procedures: the editions that carry it follow the save.
@@ -181,7 +184,7 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     await registerKind(tx, { orgId: input.orgId, workspaceId: input.workspaceId, documentId: doc.id, versionId: id, doc: facts.kindDocument, writer: input.writer });
     phases.lap('kind');
     // What its pages name elsewhere in the workspace, and the pages elsewhere that name what it took away (VAN-3040).
-    await indexLinks(tx, input.workspaceId, doc.id, facts.away);
+    await indexLinks(tx, input.orgId, input.workspaceId, doc.id, facts.away);
     const broken = await brokenLinks(tx, doc.id, facts.holds);
     if (broken.length) log.info('save.links.broken', { documentId: doc.id, broken: broken.length });
     const stranded = await strandedItems(tx, doc.id, facts.holds);
@@ -225,9 +228,9 @@ export async function refreshBindSources(db: Db, log: Logger): Promise<number> {
   return changed;
 }
 
-async function uniqueSlug(tx: Db, workspaceId: string, base: string): Promise<string> {
+async function uniqueSlug(tx: Db, orgId: string, workspaceId: string, base: string): Promise<string> {
   let s = base;
-  // The journal's address is no document's slug (VAN-3083).
-  for (let i = 2; s === JOURNAL || (await maybe(tx, 'select 1 as x from documents where workspace_id = $1 and slug = $2', [workspaceId, s])); i++) s = `${base}-${i}`;
+  // The journal's address is no document's slug (VAN-3083), and an address another document held stays its own (VAN-3045).
+  for (let i = 2; s === JOURNAL || (await maybe(tx, 'select 1 as x from documents where workspace_id = $1 and slug = $2', [workspaceId, s])) || (await addressHeld(tx, orgId, 'document', workspaceId, s)); i++) s = `${base}-${i}`;
   return s;
 }

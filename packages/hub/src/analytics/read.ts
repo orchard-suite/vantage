@@ -45,7 +45,7 @@ export interface Zoom {
 export async function zoomOf(ctx: AppContext, p: Principal, id: string): Promise<Zoom> {
   const where = await whereOf(ctx, p, id).catch((err: unknown) => {
     if (!(err instanceof HttpError)) throw err;
-    if (err.status === 403) throw new HttpError(403, 'analytics/estate is for org admins and org readers; analytics/~ reads every workspace you belong to');
+    if (err.status === 403 && !err.details?.['exists']) throw new HttpError(403, 'analytics/estate is for org admins and org readers; analytics/~ reads every workspace you belong to');
     throw err.status === 404 ? new HttpError(404, `${id} is neither a scope nor a workspace you can read; analytics/<scope> takes a scope id, a workspace slug, ~, or estate`) : err;
   });
   if (where.kind === 'workspace') return { id, kind: 'workspace', name: where.name, workspaces: [where.id] };

@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.123.1](https://github.com/orchard-suite/vantage/compare/v4.123.0...v4.123.1) (2026-12-02)
+
+### Bug Fixes
+
+* **vantage:** count who acted by credential ([2edf8b6](https://github.com/orchard-suite/vantage/commit/2edf8b6f86dc43fd07dd6ba1ae3d6daa3715b84c))
+* **vantage:** break the import cycle on NOT_WORK ([bda6e29](https://github.com/orchard-suite/vantage/commit/bda6e291390278399e308eee6bc9f78b4302c4d1))
+
+## [4.123.0](https://github.com/orchard-suite/vantage/compare/v4.122.0...v4.123.0) (2026-12-02)
+
+### Features
+
+* **vantage:** one identity and resolver for things ([d766562](https://github.com/orchard-suite/vantage/commit/d7665629ab6dec9384d83835adc4612eb1ad986e))
+
 ## [4.122.0](https://github.com/orchard-suite/vantage/compare/v4.121.0...v4.122.0) (2026-12-02)
 
 ### Features

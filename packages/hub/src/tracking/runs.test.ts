@@ -47,7 +47,7 @@ describe('runs', () => {
       { key: 'SW-1', type: 'claimed', run: 'run-aaaa1111', actor_kind: 'agent' },
       { key: 'SW-1', type: 'noted', run: 'run-aaaa1111', actor_kind: 'agent' },
       { key: 'SW-3', type: 'claimed', run: 'run-bbbb2222', actor_kind: 'agent' },
-      { key: 'SW-2', type: 'noted', run: null, actor_kind: 'person' },
+      { key: 'SW-2', type: 'noted', run: null, actor_kind: 'token' },
     ]);
     const runs = await t.ctx.db.query<{ id: string; events: number; agent_id: string | null }>('select id, events, agent_id from runs order by id');
     expect(runs.map((r) => [r.id, r.events, !!r.agent_id])).toEqual([['run-aaaa1111', 2, true], ['run-bbbb2222', 1, true]]);

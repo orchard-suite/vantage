@@ -27,18 +27,19 @@ export function isPageRequest(c: Context<HubEnv>): boolean {
 const MESSAGES: Record<number, { readonly title: string; readonly text: string }> = {
   401: { title: 'Sign in to continue', text: 'You are not signed in to this hub. Sign in, then open the link again.' },
   403: { title: 'No access', text: 'You are signed in, but you do not have access to this. Ask the owner of the workspace to add you.' },
-  404: { title: 'Not found', text: 'This diagram or workspace does not exist, or you do not have access to it. Ask the person who shared the link to add you to the workspace.' },
+  404: { title: 'Not found', text: 'Nothing is at this address that you can open. Ask the person who shared the link where it is now.' },
+  410: { title: 'Deleted', text: 'This was deleted. Ask the person who shared the link where its content went.' },
   429: { title: 'Too many requests', text: 'This hub is getting a lot of requests from you. Wait a minute, then try again.' },
   503: { title: 'Busy', text: 'The hub is busy drawing. Try again in a few seconds.' },
 };
 const FAULT = { title: 'Something went wrong', text: 'The hub could not open this page. Try again in a moment.' };
 
-/** The page a browser gets for an error status: sign-in for 401 under OIDC, otherwise a message. */
-export function pageError(c: Context<HubEnv>, config: Pick<Config, 'AUTH_MODE'>, status: number): Response {
+/** The page a browser gets for an error status: sign-in for 401 under OIDC, otherwise a message; `said` is the hub's own words when they name what exists and who grants access (VAN-3045). */
+export function pageError(c: Context<HubEnv>, config: Pick<Config, 'AUTH_MODE'>, status: number, said?: string): Response {
   if (status === 401 && config.AUTH_MODE === 'oidc') {
     const url = new URL(c.req.url);
     return c.redirect(signInUrl(`${url.pathname}${url.search}`));
   }
   const { title, text } = MESSAGES[status] ?? FAULT;
-  return c.html(messageHtml(title, text, c.get('nonce')), status as 400);
+  return c.html(messageHtml(title, said ? `${said.charAt(0).toUpperCase()}${said.slice(1)}.` : text, c.get('nonce')), status as 400);
 }

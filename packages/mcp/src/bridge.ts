@@ -92,6 +92,8 @@ export function beatNews(a: { back?: readonly string[]; taken?: readonly { item:
 export const RUN_HEADER = 'x-vantage-run';
 /** The header a background run sends on every call (VAN-2018): delegation:<number> or routine:<id>. A person's own session sends none. */
 export const RUN_KIND_HEADER = 'x-vantage-run-kind';
+/** The header an import's own calls send beside the import verb, such as a ticket's files (VAN-3027): what they write is the import's, not a person's or an agent's. */
+export const IMPORT_HEADER = 'x-vantage-import';
 /** The header that carries a hub token where Authorization cannot: a Claude Code plugin's static header, since a static Authorization, set at all, turns off the client's own sign-in. The hub tries it before Authorization. */
 export const TOKEN_HEADER = 'x-vantage-token';
 const answer = (t: string, isError = false): CallToolResult => ({ content: [{ type: 'text', text: t }], ...(isError ? { isError } : {}) });
@@ -304,7 +306,7 @@ export async function createBridge(link: HubLink, opts: BridgeOptions = {}): Pro
         {
           importBatch: async (body) => (await rest('PUT', '/items/import', body)).json(),
           attach: async (item, name, contentType, body, key) => {
-            const res = await fetchHub(`${link.url}/api/v1/items/${encodeURIComponent(item)}/files?name=${encodeURIComponent(name)}`, { method: 'POST', headers: { authorization: `Bearer ${link.token}`, ...sent, 'content-type': contentType, 'idempotency-key': key }, body, duplex: 'half' } as RequestInit);
+            const res = await fetchHub(`${link.url}/api/v1/items/${encodeURIComponent(item)}/files?name=${encodeURIComponent(name)}`, { method: 'POST', headers: { authorization: `Bearer ${link.token}`, ...sent, [IMPORT_HEADER]: '1', 'content-type': contentType, 'idempotency-key': key }, body, duplex: 'half' } as RequestInit);
             if (!res.ok) throw new Error(`${res.status}: the hub refused the file`);
           },
         },

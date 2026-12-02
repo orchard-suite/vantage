@@ -3,6 +3,7 @@
  * (the event stream and presence are live-routes.ts), the embed route, guest link entry, the kit page, and
  * the font and brand files the pages load.
  */
+import { describe } from '../identity/describe.ts';
 import { analyticsView } from './analytics-page.ts';
 import { workspaceScope } from '../scopes/outline.ts';
 import { Hono, type Context } from 'hono';
@@ -203,6 +204,14 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     }));
   });
 
+  // A permanent link opens the thing wherever it is now (VAN-3045).
+  app.get('/x/:id', async (c) => {
+    const p = c.get('principal');
+    if (!p) throw unauthorized();
+    const card = await describe(ctx, p, `x/${c.req.param('id')}`);
+    return c.redirect(card.url.slice(ctx.config.PUBLIC_URL.length) || '/', 302);
+  });
+
   app.get('/w/:workspace/decisions/:ref', async (c) => {
     const p = c.get('principal');
     if (!p) throw unauthorized();
@@ -212,7 +221,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     if (wsSlug !== c.req.param('workspace') || ref !== refOf(row)) return c.redirect(recordUrl(wsSlug, refOf(row)));
     // Its owner may read it from a workspace they cannot open (VAN-3073); the page then frames it as that workspace, to read.
     const workspace = await requireWorkspace(ctx.db, p, wsSlug, 'viewer').catch(async (err: unknown) => {
-      const ws = err instanceof HttpError && err.status === 404 ? await workspaceBySlug(ctx.db, p.orgId, wsSlug) : undefined;
+      const ws = err instanceof HttpError && (err.status === 404 || err.status === 403) ? await workspaceBySlug(ctx.db, p.orgId, wsSlug) : undefined;
       if (!ws) throw err;
       return { ...ws, role: 'viewer' as const, granted: 'viewer' as const, mirror_live: false };
     });

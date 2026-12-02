@@ -13,7 +13,8 @@ import type { Db } from '../db/db.ts';
 import { badRequest } from '../http.ts';
 import { documentBySlug, headVersion } from '../documents/repo.ts';
 import { CITATION_TOKEN, pageBytes } from '../decisions/citations.ts';
-import { refOf, resolveRefs, type PlacedRow } from '../decisions/repo.ts';
+import { refOf, type PlacedRow } from '../decisions/repo.ts';
+import { resolveRecords } from '../identity/records.ts';
 
 /** The document in a registry's workspace that holds its spine. */
 export const SPINE = 'spine';
@@ -83,7 +84,7 @@ export async function spineSeams(ctx: Pick<AppContext, 'blob' | 'log'>, db: Db, 
     .sort()
     .flatMap((page) => seamBlocks(new TextDecoder().decode(pages[page])).map((b) => ({ ...b, page })));
   const tokens = blocks.map((b) => [...b.text.matchAll(CITATION_TOKEN)].map((m) => m[1]!));
-  const found = await resolveRefs(db, orgId, tokens.flat());
+  const found = await resolveRecords(db, orgId, tokens.flat());
   const seams: Seam[] = [];
   blocks.forEach((b, i) => {
     const ids = [...new Set(tokens[i]!.flatMap((t) => (found.has(t) ? [found.get(t)!.row.id] : [])))];
@@ -108,7 +109,7 @@ export interface SeamWrite {
 export async function seamNeighbours(ctx: AppContext, db: Db, orgId: string, workspaceId: string, w: SeamWrite): Promise<{ seams: Seam[]; records: PlacedRow[] }> {
   const seams = await spineSeams(ctx, db, orgId, workspaceId);
   if (!seams.length) return { seams: [], records: [] };
-  const cited = [...(await resolveRefs(db, orgId, [...w.prose.matchAll(CITATION_TOKEN)].map((m) => m[1]!))).values()].map((r) => r.row.id);
+  const cited = [...(await resolveRecords(db, orgId, [...w.prose.matchAll(CITATION_TOKEN)].map((m) => m[1]!))).values()].map((r) => r.row.id);
   const anchors = new Set([...(w.id ? [w.id] : []), ...w.names, ...cited]);
   const touched = seams.filter((s) => s.ids.some((id) => anchors.has(id)));
   const answered = new Set([...(w.id ? [w.id] : []), ...w.names]);

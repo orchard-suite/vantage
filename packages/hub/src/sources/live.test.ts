@@ -65,7 +65,7 @@ describe('connectors', () => {
     expect((await t.json(base, { method: 'POST', headers: author.headers, body: JSON.stringify({ name: 'Catalog', slug: 'catalog', connector: 'nope', clientId: 'client-catalog' }) })).status).toBe(400);
     expect((await t.json(base, { method: 'POST', headers: author.headers, body: JSON.stringify({ name: 'Catalog', slug: 'catalog', connector: 'fixture', config: { bogus: 1 }, clientId: 'client-catalog' }) })).status).toBe(400);
     expect((await t.json(base, { method: 'POST', headers: author.headers, body: JSON.stringify({ name: 'Catalog', slug: 'catalog', connector: 'fixture' }) })).status).toBe(400);
-    expect((await t.json(`/api/v1/workspaces/${other.slug}/connectors`, { method: 'POST', headers: author.headers, body: JSON.stringify({ name: 'X', connector: 'push', clientId: 'c' }) })).status).toBe(404);
+    expect((await t.json(`/api/v1/workspaces/${other.slug}/connectors`, { method: 'POST', headers: author.headers, body: JSON.stringify({ name: 'X', connector: 'push', clientId: 'c' }) })).status).toBe(403);
     const created = await t.json(base, { method: 'POST', headers: author.headers, body: JSON.stringify({ name: 'Catalog', slug: 'catalog', connector: 'fixture', config: { label: 'shop' }, clientId: 'client-catalog' }) });
     expect(created.status).toBe(201);
     expect(created.body['approval']).toBe('pending');
@@ -74,7 +74,7 @@ describe('connectors', () => {
     const connectorId = created.body['id'] as string;
 
     // Readers of another workspace never see it; its readers do.
-    expect((await t.json(`/api/v1/workspaces/${ws.slug}/connectors`, { headers: stranger.headers })).status).toBe(404);
+    expect((await t.json(`/api/v1/workspaces/${ws.slug}/connectors`, { headers: stranger.headers })).status).toBe(403);
     expect((await t.json(`/api/v1/workspaces/${other.slug}/connectors`, { headers: stranger.headers })).body['connectors']).toEqual([]);
     // The same slug may be taken again in another workspace, even by the same OAuth app.
     const twin = await t.json(`/api/v1/workspaces/${other.slug}/connectors`, { method: 'POST', headers: stranger.headers, body: JSON.stringify({ name: 'Catalog', slug: 'catalog', connector: 'push', clientId: 'client-catalog' }) });
@@ -92,7 +92,7 @@ describe('connectors', () => {
 
     const mapping = await t.json(`${base}/catalog/mappings`, { method: 'POST', headers: author.headers, body: JSON.stringify({ name: 'software', yaml: 'source: catalog\nprofile: software\ntypes:\n  component:service: service\n  system: system\n' }) });
     expect(mapping.status).toBe(201);
-    expect((await t.json(`${base}/catalog/mappings`, { method: 'POST', headers: stranger.headers, body: JSON.stringify({ name: 'x', yaml: 'source: catalog\nprofile: software\n' }) })).status).toBe(404);
+    expect((await t.json(`${base}/catalog/mappings`, { method: 'POST', headers: stranger.headers, body: JSON.stringify({ name: 'x', yaml: 'source: catalog\nprofile: software\n' }) })).status).toBe(403);
 
     await t.json(`/api/v1/workspaces/${ws.slug}`, { method: 'PATCH', headers: author.headers, body: JSON.stringify({ settings: { notifications: { to: [{ chain: 'platform-oncall' }] } } }) });
     const saved = await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: author.headers, body: JSON.stringify({ yaml: BOUND_YAML }) });
@@ -131,7 +131,7 @@ describe('connectors', () => {
     expect(first.warnings.some((w) => w.includes('unknown type'))).toBe(true);
     const observed = await t.json(`${base}/catalog/observed?entities=true`, { headers: author.headers });
     expect((observed.body['model'] as { entities: Record<string, { type: string }> }).entities['catalog:component:default/checkout']?.type).toBe('service');
-    expect((await t.json(`${base}/catalog/observed`, { headers: stranger.headers })).status).toBe(404);
+    expect((await t.json(`${base}/catalog/observed`, { headers: stranger.headers })).status).toBe(403);
 
     // The twin in the other workspace, same slug and same app, saw nothing of this push.
     expect((await t.json(`/api/v1/workspaces/${other.slug}/connectors/catalog/observed`, { headers: stranger.headers })).body['entities']).toBe(0);
@@ -150,7 +150,7 @@ describe('connectors', () => {
     expect(counts.observedNotDeclared).toBeGreaterThanOrEqual(3);
     const png = await t.app.request(`/api/v1/documents/${doc.id}/drift?format=png`, { headers: author.headers });
     expect(png.headers.get('content-type')).toBe('image/png');
-    expect((await t.json(`/api/v1/documents/${doc.id}/drift`, { headers: stranger.headers })).status).toBe(404);
+    expect((await t.json(`/api/v1/documents/${doc.id}/drift`, { headers: stranger.headers })).status).toBe(403);
     expect((await t.json(`/api/v1/documents/${doc.id}/bundle`, { headers: client })).status).toBe(403);
     expect(dispatch.calls.length).toBe(1);
     const drift = JSON.parse(dispatch.calls[0]!.body!) as { kind: string; severity: string; labels: Record<string, string>; to: unknown[] };

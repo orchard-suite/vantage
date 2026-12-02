@@ -12,6 +12,7 @@
  * TEAM_WORKSPACES decides who may make team workspaces. Deleting a
  * diagram takes the author role and the workspace's delete rule.
  */
+import { closedAnswer } from './identity/reach.ts';
 import type { Db } from './db/db.ts';
 import { maybe } from './db/db.ts';
 import { scopeReaches, type Principal, type Role } from './auth/principal.ts';
@@ -169,13 +170,17 @@ async function checked(db: Db, ws: AccessibleWorkspace, role: Role, o: RoleCheck
   throw forbidden(`${role} role required`);
 }
 
-/** Throws 401 or 403 or 404 unless the principal holds at least `role` on the workspace. */
+/**
+ * Throws 401 or 403 or 404 unless the principal holds at least `role` on the workspace. A workspace
+ * that exists but is not theirs is a 403 that names who can grant access, never not found, unless it
+ * is out of service or hides what it holds (VAN-3045).
+ */
 export async function requireWorkspace(db: Db, p: Principal | undefined, slug: string, role: Role, o: RoleCheck = {}): Promise<AccessibleWorkspace> {
   if (!p) throw unauthorized();
   const row = await workspaceBySlug(db, p.orgId, slug);
   if (!row) throw notFound('workspace');
   const ws = (await accessibleWorkspaces(db, p)).find((w) => w.id === row.id);
-  if (!ws) throw notFound('workspace');
+  if (!ws) throw await closedAnswer(db, row.id, `workspace ${row.slug}`);
   return checked(db, ws, role, o);
 }
 
@@ -183,7 +188,7 @@ export async function requireWorkspace(db: Db, p: Principal | undefined, slug: s
 export async function requireWorkspaceById(db: Db, p: Principal, workspaceId: string, role: Role, o: RoleCheck = {}): Promise<AccessibleWorkspace> {
   const all = await accessibleWorkspaces(db, p);
   const ws = all.find((w) => w.id === workspaceId);
-  if (!ws) throw notFound('workspace');
+  if (!ws) throw await closedAnswer(db, workspaceId, 'the workspace');
   return checked(db, ws, role, o);
 }
 

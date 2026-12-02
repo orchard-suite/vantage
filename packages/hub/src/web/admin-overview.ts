@@ -1,13 +1,13 @@
 /**
  * The admin Overview at /admin: how the hub answers now, what the hub holds, who acts on work each
- * day (people and agents), what the disk holds, what needs an admin first
+ * day (people, agents, and tokens), what the disk holds, what needs an admin first
  * (the governance findings, then approvals and failed runs), and the
  * latest admin acts. It draws only what the hub records.
  */
 import type { Finding } from '../governance/findings.ts';
 import type { Footprint } from './admin-data.ts';
 import { sumDisk } from './admin-data.ts';
-import { ADMIN_ACT_WORDS, type Health, type OverviewFacts } from './admin-overview-data.ts';
+import { ADMIN_ACT_WORDS, type DayActs, type Health, type OverviewFacts } from './admin-overview-data.ts';
 import { adminPage, bytes, diskBar, diskKey, type AdminFrame } from './admin-kit.ts';
 import { escapeHtml } from './html.ts';
 import { pageHeader } from './grammar.ts';
@@ -27,18 +27,25 @@ const FIRST = 4;
 
 const SEVERITY_ORDER = { high: 0, medium: 1, low: 2 } as const;
 
+const n = (x: number): string => x.toLocaleString('en-US');
+
+/** Who acted on work, by what each credential proves (VAN-3102): people, agents, and tokens drawn by day; imports, connectors, and the hub named beside, since none of them is work done that day. Days before the log starts are left out, not drawn as zero. */
 function actsPanel(f: OverviewFacts): string {
-  const top = Math.max(1, ...f.acts.map((d) => d.people + d.agents));
-  const last = f.acts[f.acts.length - 1];
-  const total = f.acts.reduce((s, d) => s + d.people + d.agents, 0);
-  const byAgents = f.acts.reduce((s, d) => s + d.agents, 0);
-  const share = total ? Math.round((byAgents / total) * 100) : 0;
-  const bars = f.acts.map((d) => `<i style="height:${(((d.people + d.agents) / top) * 100).toFixed(1)}%" title="${escapeHtml(`${d.day}: ${d.people} by people, ${d.agents} by agents`)}"><b class="a" style="flex:${d.agents}"></b><b class="p" style="flex:${d.people}"></b></i>`).join('');
-  const label = `Acts on work items per day for ${f.acts.length} days: ${total} in all, ${share}% by agents.`;
-  const big = last ? `${last.people + last.agents}<small>today, ${last.people + last.agents ? Math.round((last.agents / (last.people + last.agents)) * 100) : 0}% by agents</small>` : '0';
-  return `<div class="st-panel"><h3>Who acts on work<small>Acts on items per day, last ${f.acts.length} days</small></h3><div class="st-big">${big}</div>
-<div class="st-bars" role="img" aria-label="${escapeHtml(label)}">${bars}</div><div class="st-axis"><span>${escapeHtml(f.acts[0]?.day.slice(5) ?? '')}</span><span>${escapeHtml(f.acts[f.acts.length - 1]?.day.slice(5) ?? '')}</span></div>
-<div class="st-key"><span><i class="st-k-agents"></i>Agents ${byAgents}</span><span><i class="st-k-people"></i>People ${total - byAgents}</span></div></div>`;
+  const a = f.acts;
+  const days = a.since ? a.days.filter((d) => d.day >= a.since!) : a.days;
+  const sum = (d: DayActs): number => d.people + d.agents + d.tokens;
+  const top = Math.max(1, ...days.map(sum));
+  const by = (k: 'people' | 'agents' | 'tokens'): number => days.reduce((s, d) => s + d[k], 0);
+  const [people, agents, tokens] = [by('people'), by('agents'), by('tokens')];
+  const last = days[days.length - 1];
+  const bars = days.map((d) => `<i style="height:${((sum(d) / top) * 100).toFixed(1)}%" title="${escapeHtml(`${d.day}: ${d.people} by people, ${d.agents} by agents, ${d.tokens} by tokens`)}"><b class="a" style="flex:${d.agents}"></b><b class="t" style="flex:${d.tokens}"></b><b class="p" style="flex:${d.people}"></b></i>`).join('');
+  const span = a.since ? `${plural(days.length, 'day')}, since the log starts` : `last ${days.length} days`;
+  const label = `Acts on work items per day, ${span}: ${n(people)} by people, ${n(agents)} by agents, ${n(tokens)} by tokens.`;
+  const big = last ? `${n(sum(last))}<small>today: ${n(last.people)} by people, ${n(last.agents)} by agents, ${n(last.tokens)} by tokens</small>` : '0';
+  const apart = [a.imports ? `${n(a.imports)} by imports` : '', a.apps ? `${n(a.apps)} by connectors and modules` : '', a.hub ? `${n(a.hub)} by the hub` : ''].filter(Boolean);
+  return `<div class="st-panel"><h3>Who acts on work<small>Acts on items per day, ${escapeHtml(span)}</small></h3><div class="st-big">${big}</div>
+<div class="st-bars" role="img" aria-label="${escapeHtml(label)}">${bars}</div><div class="st-axis"><span>${escapeHtml(days[0]?.day.slice(5) ?? '')}</span><span>${escapeHtml(last?.day.slice(5) ?? '')}</span></div>
+<div class="st-key"><span>In ${escapeHtml(span)}:</span><span><i class="st-k-people"></i>People ${n(people)}</span><span><i class="st-k-agents"></i>Agents ${n(agents)}</span><span><i class="st-k-tokens"></i>Tokens ${n(tokens)}</span></div>${apart.length ? `<p class="st-note">Not drawn: ${escapeHtml(apart.join(', '))}.</p>` : ''}</div>`;
 }
 
 /** Seconds as a person reads a span: 40s, 12m, 3h, 2d. */

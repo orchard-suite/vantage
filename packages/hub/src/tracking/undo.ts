@@ -183,7 +183,7 @@ export async function undoPlan(ctx: AppContext, p: Principal, run: string, picke
       continue;
     }
     const later = log.find((e) => e.position > position && runs.get(e.position) !== run && fields(e.data).some((f) => f === '*' || touched.includes(f) || touched.includes('*')));
-    const since = later ? `changed since at ${clockOf(later.at)}${later.by === 'person' ? ' by a person' : later.by === 'agent' ? ' by another run' : ''}` : undefined;
+    const since = later ? `changed since at ${clockOf(later.at)}${later.by === 'person' ? ' by a person' : later.by === 'agent' ? ' by another run' : later.by === 'token' ? ' by a key' : later.by === 'import' ? ' by an import' : ''}` : undefined;
     if (since && !picked?.includes(position)) {
       changes.push({ ...base, since });
       continue;

@@ -6,6 +6,7 @@
  */
 import type { StateClass } from '@vantage/model';
 import type { Grade } from './grade.ts';
+import type { ActorKind } from './store.ts';
 
 export const LINK_RELS = ['came-from', 'part-of', 'waits-on', 'toward', 'relates', 'duplicates', 'threatens', 'became', 'box', 'view', 'decision', 'proof', 'adds', 'changes', 'retires'] as const;
 export type LinkRel = (typeof LINK_RELS)[number];
@@ -328,7 +329,7 @@ export interface ItemEvent {
   readonly at: string;
   readonly data: EventData;
   /** What kind of actor made it: the hub's own (`system`) move grades an old move into done as proven (VAN-3079). */
-  readonly by?: 'person' | 'agent' | 'app' | 'system';
+  readonly by?: ActorKind;
 }
 
 /** The grade of a move into done (VAN-3079): the one it names, or for a move made before grades, proven when the hub made it on its own and attested otherwise. */

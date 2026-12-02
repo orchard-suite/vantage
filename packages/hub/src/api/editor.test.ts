@@ -90,7 +90,7 @@ describe('editing YAML in the viewer', () => {
     expect((await t.json(`/api/v1/documents/${id}/preview`, { method: 'POST', headers: viewer.headers, body: JSON.stringify({ yaml: YAML }) })).status).toBe(403);
     expect((await t.json(`/api/v1/documents/${id}/source`, { method: 'POST', headers: viewer.headers, body: JSON.stringify({ yaml: YAML, expectedVersion: v1 }) })).status).toBe(403);
     const stranger = await t.bearer('stranger');
-    expect((await t.json(`/api/v1/documents/${id}/source`, { headers: stranger.headers })).status).toBe(404);
+    expect((await t.json(`/api/v1/documents/${id}/source`, { headers: stranger.headers })).status).toBe(403);
     await t.ctx.db.close();
   });
 });

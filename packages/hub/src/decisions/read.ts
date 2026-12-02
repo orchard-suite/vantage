@@ -4,6 +4,8 @@
  * search, history, and what a document's boxes are governed by. A record
  * in a registry the reader cannot open shows as its citation alone.
  */
+import { closedAnswer, goneAnswer } from '../identity/reach.ts';
+import { resolve } from '../identity/resolve.ts';
 import { authorityOf, waits } from './authority.ts';
 import { approvalsFor } from './approvals.ts';
 import type { AppContext } from '../context.ts';
@@ -16,7 +18,8 @@ import { accountNames, knownAs } from '../auth/people.ts';
 import { machineRef } from '@vantage/model';
 import { categoryName } from './numbering.ts';
 import { scopeName } from '../standards/model.ts';
-import { aliasesOf, linksOf, linksToDocument, listPlaced, placedByIds, placedByRef, refOf, relatedTo, resolveRefs, registriesIn, registryByPrefix, revisionsOf, stubOf, type ListFilter, type PlacedRow, type RegistryRow } from './repo.ts';
+import { aliasesOf, linksOf, linksToDocument, listPlaced, placedByIds, placedByRef, refOf, relatedTo, registriesIn, registryByPrefix, revisionsOf, stubOf, type ListFilter, type PlacedRow, type RegistryRow } from './repo.ts';
+import { resolveRecords } from '../identity/records.ts';
 import type { Decision, DecisionRevision, DecisionStub, Governs, Registry, WaitsOn } from './types.ts';
 import { contentText, diffText } from './revision-text.ts';
 import type { Db } from '../db/db.ts';
@@ -47,7 +50,7 @@ export async function requireRegistry(ctx: AppContext, p: Principal, prefix: str
   const row = await registryByPrefix(ctx.db, p.orgId, prefix);
   if (!row) throw notFound(`registry ${prefix}`);
   const ws = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === row.workspace_id);
-  if (!ws) throw notFound(`registry ${prefix}`);
+  if (!ws) throw await closedAnswer(ctx.db, row.workspace_id, `registry ${row.prefix}`);
   await requireWorkspace(ctx.db, p, ws.slug, role);
   return { row, workspace: ws.slug };
 }
@@ -59,12 +62,17 @@ export async function requireRegistry(ctx: AppContext, p: Principal, prefix: str
 export async function requireDecision(ctx: AppContext, p: Principal, ref: string, role: Role, home?: string): Promise<{ row: PlacedRow; registry: RegistryRow; workspace: string }> {
   const homeRow = home ? await registryByPrefix(ctx.db, p.orgId, home) : undefined;
   const row = await placedByRef(ctx.db, p.orgId, ref, homeRow?.id);
-  if (!row) throw notFound(`decision ${ref}`);
+  if (!row) {
+    // A record that was discarded says so (VAN-3045).
+    const gone = await resolve(ctx.db, p.orgId, ref, { home: homeRow?.id });
+    if (gone?.thing.kind === 'record' && gone.thing.deleted_at) throw await goneAnswer(ctx.db, gone.thing, `decision ${ref}`);
+    throw notFound(`decision ${ref}`);
+  }
   try {
     const { row: registry, workspace } = await requireRegistry(ctx, p, row.prefix, role);
     return { row, registry, workspace };
   } catch (err) {
-    if (role !== 'viewer' || !(err instanceof HttpError) || err.status !== 404 || !(await ownsRecord(ctx, p, row))) throw err;
+    if (role !== 'viewer' || !(err instanceof HttpError) || (err.status !== 404 && err.status !== 403) || !(await ownsRecord(ctx, p, row))) throw err;
     // Its owner reaches a record wherever it sits, but never in a workspace out of service (VAN-3077).
     const ws = await maybe<{ slug: string }>(ctx.db, 'select slug from workspaces w where id = $1 and w.disabled_at is null', [row.workspace_id]);
     if (!ws) throw err;
@@ -267,7 +275,7 @@ export async function documentDecisions(ctx: AppContext, p: Principal, documentI
 
 /** Citations a document makes that name no record in the organization; a save refuses them. */
 export async function unknownCitations(ctx: AppContext, orgId: string, refs: readonly string[]): Promise<string[]> {
-  const found = await resolveRefs(ctx.db, orgId, refs);
+  const found = await resolveRecords(ctx.db, orgId, refs);
   return refs.filter((ref) => !found.has(ref));
 }
 

@@ -10,8 +10,9 @@
  *
  * A document that defines a kind of item takes the kind and its items with
  * it: a program's roadmap and work live where its diagrams do. The old
- * address stays an alias, so a link or a tool that names it is sent to the
- * new one (movedTo). A new slug follows the rule a new document's does.
+ * address stays the document's alias for good, kept by the database as
+ * the row changes, so a link or a tool that names it is sent to the new
+ * one (VAN-3045). A new slug follows the rule a new document's does.
  * A move never lowers a thing's level: it goes only to a workspace at its
  * old workspace's level or higher.
  */
@@ -26,6 +27,7 @@ import { JOURNAL } from '../journal/store.ts';
 import type { WorkspaceRow } from '../authz.ts';
 import { maybe } from '../db/db.ts';
 import { holds, levelOf } from '../scopes/level.ts';
+import { addressHeld } from '../identity/things.ts';
 
 export interface MoveActor {
   readonly orgId: string;
@@ -61,6 +63,8 @@ export async function moveDocument(ctx: AppContext, actor: MoveActor, document: 
   const moved = await ctx.db.transaction(async (tx) => {
     const taken = await tx.query('select 1 as x from documents where workspace_id = $1 and slug = $2', [to.id, slug]);
     if (taken.length) throw conflict(`${to.name} already has a diagram at ${slug}; pick another slug or rename that one first`);
+    // An address another document held before stays that document's for good (VAN-3045).
+    if (await addressHeld(tx, actor.orgId, 'document', to.id, slug, document.id)) throw conflict(`${to.slug}/${slug} was another document's address, and an old address always finds the thing that had it; pick another slug`);
     const icons = await tx.query<{ id: string }>('select id from workspace_icons where workspace_id = $1', [document.workspace_id]);
     const named = icons.map((i) => i.id).filter((id) => text.includes(id));
     if (named.length) {
@@ -80,12 +84,6 @@ export async function moveDocument(ctx: AppContext, actor: MoveActor, document: 
     await tx.query('update revisions set workspace_id = $2 where document_id = $1 and workspace_id is not null', [document.id, to.id]);
     const kinds = await tx.query<{ id: string }>('update item_kinds set workspace_id = $2 where document_id = $1 returning id', [document.id, to.id]);
     const items = kinds.length ? await tx.query('update items set workspace_id = $2 where kind_id = any($1::text[]) returning id', [kinds.map((k) => k.id), to.id]) : [];
-    await tx.query('delete from document_aliases where workspace_id = $1 and slug = $2', [to.id, slug]);
-    await tx.query(
-      `insert into document_aliases (workspace_id, slug, document_id) values ($1, $2, $3)
-       on conflict (workspace_id, slug) do update set document_id = excluded.document_id, created_at = now()`,
-      [document.workspace_id, document.slug, document.id],
-    );
     const details = { documentId: document.id, slug: document.slug, newSlug: slug, name: document.name, from: document.workspace_id, to: to.id, icons: named.length, items: items.length };
     await audit(tx, ctx.log, { orgId: actor.orgId, who: actor.who, what: 'document.move', surface: actor.surface, target: `workspace:${document.workspace_id}`, details });
     if (across) await audit(tx, ctx.log, { orgId: actor.orgId, who: actor.who, what: 'document.move', surface: actor.surface, target: `workspace:${to.id}`, details });

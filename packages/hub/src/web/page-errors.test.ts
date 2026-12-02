@@ -32,9 +32,10 @@ describe('browser pages never answer with JSON', () => {
   test('a signed-in reader without access sees a page that says so, not JSON', async () => {
     const { t, path } = await diagram();
     const outsider = await t.app.request(path, { headers: { ...PAGE, 'x-forwarded-user': 'outsider@example.com' } });
-    expect(outsider.status).toBe(404);
+    // It exists, so the page says where and who can grant access, never not found (VAN-3045).
+    expect(outsider.status).toBe(403);
     expect(outsider.headers.get('content-type')).toContain('text/html');
-    expect(await outsider.text()).toContain('you do not have access to it');
+    expect(await outsider.text()).toContain('which you cannot open; ask author@example.com for access');
     const owner = await t.app.request(path, { headers: { ...PAGE, 'x-forwarded-user': 'author' } });
     expect(owner.status).toBe(200);
     await t.ctx.db.close();

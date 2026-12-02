@@ -46,10 +46,10 @@ describe('agents act for a person', () => {
     expect(history).toContain('claude-code on laptop-1 for ada@example.com: noted');
     const feed = (await t.json('/api/v1/changes', { headers: ada.headers })).body['changes'] as { actor: string; agent?: string }[];
     expect(feed[0]).toMatchObject({ actor: 'ada@example.com', agent: 'claude-code on laptop-1' });
-    // The person's own act records no agent.
+    // The person's own key records no agent, and a key with no agent is a token, never a person (VAN-3102).
     await t.json('/api/v1/items/SW-1/notes', { method: 'POST', headers: { ...ada.headers, 'idempotency-key': 'own' }, body: JSON.stringify({ text: 'Mine.' }) });
     const own = await t.ctx.db.query<{ agent_id: string | null; actor_kind: string }>('select agent_id, actor_kind from item_events order by position desc limit 1');
-    expect(own[0]).toEqual({ agent_id: null, actor_kind: 'person' });
+    expect(own[0]).toEqual({ agent_id: null, actor_kind: 'token' });
   });
 
   test('disconnecting an agent in Tokens and connections ends its token at once', async () => {

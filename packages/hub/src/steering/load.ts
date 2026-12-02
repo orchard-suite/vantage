@@ -5,7 +5,7 @@
  * under each lined-up item, so lining up a feature lines up its parts.
  */
 import type { Db } from '../db/db.ts';
-import { NOT_WORK } from '../forecast/plan.ts';
+import { NOT_WORK } from '../forecast/not-work.ts';
 import { timeZone } from '../day.ts';
 
 /** Kinds whose items never count as work in flight: outcomes move from their parts, and the rest are not work. */

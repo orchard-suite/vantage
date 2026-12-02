@@ -9,7 +9,8 @@ import { assetRefs } from '@vantage/model';
 import type { AppContext } from '../context.ts';
 import { readAttachments, type Attachment } from './assets.ts';
 import { loadStored, type ImportMap } from './model.ts';
-import { documentBySlug, movedTo, versionById } from './repo.ts';
+import { documentBySlug, versionById } from './repo.ts';
+import { documentMovedTo } from '../identity/resolve.ts';
 
 /** One other document as a render thread reads it. */
 export interface AwayData {
@@ -44,7 +45,7 @@ export async function awayInputs(ctx: AppContext, scope: { orgId: string; worksp
   const out: Record<string, AwayData> = {};
   for (const slug of awaySlugs(scope.yaml, scope.files)) {
     if (slug === scope.self) continue;
-    const moved = (await documentBySlug(ctx.db, scope.workspaceId, slug)) ? undefined : await movedTo(ctx.db, scope.workspaceId, slug);
+    const moved = (await documentBySlug(ctx.db, scope.workspaceId, slug)) ? undefined : await documentMovedTo(ctx.db, scope.orgId, scope.workspaceId, slug);
     const now = moved?.split('/')[1] ?? slug;
     const doc = await documentBySlug(ctx.db, scope.workspaceId, now);
     const head = doc?.head_version_id ? await versionById(ctx.db, doc.head_version_id) : undefined;

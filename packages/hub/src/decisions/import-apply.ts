@@ -12,7 +12,8 @@ import { audit } from '../audit.ts';
 import { badRequest } from '../http.ts';
 import { numberProblem } from './numbering.ts';
 import { mustRule } from './authority.ts';
-import { insertDecision, listPlaced, lockRegistry, placedById, refOf, resolveRef, takenNumbers, updateDecisionRow } from './repo.ts';
+import { insertDecision, listPlaced, lockRegistry, placedById, refOf, takenNumbers, updateDecisionRow } from './repo.ts';
+import { resolveRecord } from '../identity/records.ts';
 import { recordUrl, requireRegistry } from './read.ts';
 import { fieldsOf, remember, whoOf } from './write.ts';
 import { dayOf } from '../day.ts';
@@ -58,7 +59,7 @@ export async function importDecisions(ctx: AppContext, p: Principal, prefix: str
       continue;
     }
     // A record that moved since an earlier run is found by the number it held, as an alias.
-    const there = byNumber.get(r.number) ?? (taken.includes(r.number) ? (await resolveRef(ctx.db, p.orgId, qualifiedRef(registry.prefix, r.number)))?.row : undefined);
+    const there = byNumber.get(r.number) ?? (taken.includes(r.number) ? (await resolveRecord(ctx.db, p.orgId, qualifiedRef(registry.prefix, r.number)))?.row : undefined);
     if (there && there.title.trim().toLowerCase() === r.title.trim().toLowerCase()) {
       existing.push({ path: r.path, ref: refOf(there), url: recordUrl(workspace, refOf(there)), title: there.title, status: there.status });
       continue;

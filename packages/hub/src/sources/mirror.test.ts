@@ -86,7 +86,7 @@ describe('a Jira project mirrors into a workspace of its own (VAN-3076)', () => 
   test('the read-only switch is refused on a live mirror and locks any other workspace until it is turned off', async () => {
     const s = await seeded();
     expect((await s.t.json(`/api/v1/workspaces/${s.mirror}/read-only`, { method: 'PUT', headers: s.ada.headers, body: JSON.stringify({ on: true }) })).status).toBe(409);
-    expect((await s.t.json(`/api/v1/workspaces/${s.native}/read-only`, { method: 'PUT', headers: s.bob.headers, body: JSON.stringify({ on: true }) })).status).toBe(404);
+    expect((await s.t.json(`/api/v1/workspaces/${s.native}/read-only`, { method: 'PUT', headers: s.bob.headers, body: JSON.stringify({ on: true }) })).status).toBe(403);
     expect((await s.t.json(`/api/v1/workspaces/${s.native}/read-only`, { method: 'PUT', headers: s.ada.headers, body: JSON.stringify({ on: true }) })).status).toBe(204);
     const doc = await s.t.json(`/api/v1/workspaces/${s.native}/documents`, { method: 'POST', headers: s.ada.headers, body: JSON.stringify({ yaml: 'title: Notes\nnodes: [{ name: A }]\nviews: []\n' }) });
     expect(doc.status).toBe(403);
@@ -113,7 +113,7 @@ describe('a Jira project mirrors into a workspace of its own (VAN-3076)', () => 
     expect((await s.t.json(`/api/v1/items?kind=SHOP`, { headers: s.bob.headers })).status).toBe(200);
     const replaced = await s.t.json(`/api/v1/workspaces/${s.mirror}/members`, { method: 'PUT', headers: s.ada.headers, body: JSON.stringify({ members: [{ who: 'cy@example.com', role: 'viewer' }], replace: true }) });
     expect(replaced.body).toMatchObject({ granted: 1, invited: 0, removed: 2 });
-    expect((await s.t.json(`/api/v1/workspaces/${s.mirror}`, { headers: s.bob.headers })).status).toBe(404);
+    expect((await s.t.json(`/api/v1/workspaces/${s.mirror}`, { headers: s.bob.headers })).status).toBe(403);
   });
 
   test('the panel hides a mirror its reader holds nothing in and lists it after its sister once shown; the pages show its lock and disable read-only on it', async () => {

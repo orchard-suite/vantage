@@ -37,7 +37,7 @@ export async function newsOf(db: Db, orgId: string, run: string): Promise<RunNew
   const since = r.told ?? r.started;
   const heard = await db.query<{ item: string; by: string; text: string }>(
     `select i.key as item, ${PERSON} as by, e.data ->> 'text' as text from item_events e join items i on i.id = e.item_id left join users u on u.id = e.actor_id
-      where e.org_id = $1 and e.type = 'noted' and e.actor_kind = 'person' and e.at > $3 and e.at <= $4 and i.claim_run = $2 and i.claim_until > now() order by e.position limit 20`,
+      where e.org_id = $1 and e.type = 'noted' and e.actor_kind in ('person', 'token') and e.at > $3 and e.at <= $4 and i.claim_run = $2 and i.claim_until > now() order by e.position limit 20`,
     [orgId, run, since, r.now],
   );
   const stopped = await db.query<{ item: string; by: string }>(

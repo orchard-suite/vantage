@@ -180,8 +180,8 @@ describe('a record has an author and an owner, and is promoted up the scope tree
   test('an admin rules for an owner who cannot, only when they say so, and the history says an admin did', async () => {
     const ref = await write('APP', record('Visitors sign in at the desk', { owner: 'zed@example.com' }));
     await expect(ruleDecision(t.ctx, ada.principal, ref, { accept: true })).rejects.toThrow(/as an admin you may rule for them with forOwner: true/);
-    // forOwner is an admin's: anyone else is refused, here before they can even open it.
-    await expect(ruleDecision(t.ctx, bob.principal, ref, { accept: true, forOwner: true })).rejects.toThrow(/not found/);
+    // forOwner is an admin's: anyone else is refused, here before they can even open it, told only that it exists (VAN-3045).
+    await expect(ruleDecision(t.ctx, bob.principal, ref, { accept: true, forOwner: true })).rejects.toThrow(/exists in App/);
     const page = await (await t.app.request(`/w/app/decisions/${ref}`, { headers: ada.headers })).text();
     expect(page).toContain('data-for="owner"');
     const d = await ruleDecision(t.ctx, ada.principal, ref, { accept: true, forOwner: true });
@@ -218,8 +218,8 @@ describe('a record has an author and an owner, and is promoted up the scope tree
     const carol = await t.bearer('carol');
     const ref = await write('PLAT', record('Images are signed', { status: 'accepted', owner: 'ada@example.com' }));
     const r = await t.json(`/api/v1/decisions/${ref}/move`, { method: 'POST', headers: carol.headers, body: JSON.stringify({ registry: 'APP' }) });
-    // Carol neither opens Plat nor owns this record, so she cannot even see it; a person who will own it moves it in one act.
-    expect(r.status).toBe(404);
+    // Carol neither opens Plat nor owns this record, so she is told only that it exists (VAN-3045); a person who will own it moves it in one act.
+    expect(r.status).toBe(403);
     const moved = await t.json(`/api/v1/decisions/${ref}/move`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ registry: 'APP', owner: 'ada@example.com' }) });
     expect(moved.body['waits']).toBe(false);
     expect((await readDecision(t.ctx, ada.principal, ref)).ref).toMatch(/^APP-/);

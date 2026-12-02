@@ -1,11 +1,13 @@
 /**
  * What the admin Overview reads beyond the footprint: how many agents and
- * records the hub holds, who acted on work each day (people or agents, from
- * the items' event log), and the latest admin acts from the audit log.
+ * records the hub holds, who acted on work each day (from the items' event
+ * log, by what each credential proves: VAN-3102), and the latest admin acts
+ * from the audit log.
  * Days are the estate's, in TIME_ZONE.
  */
 import type { Db } from '../db/db.ts';
 import { timeZone } from '../day.ts';
+import type { ActorKind } from '../tracking/store.ts';
 
 /** How many days the acts chart spans. */
 export const ACT_DAYS = 30;
@@ -13,8 +15,22 @@ export const ACT_DAYS = 30;
 export interface DayActs {
   /** YYYY-MM-DD in the estate's zone. */
   readonly day: string;
+  /** A person's own sign-in. */
   readonly people: number;
   readonly agents: number;
+  /** A key with no agent behind it: a script, a service, or anyone holding one. */
+  readonly tokens: number;
+}
+
+/** Who acted on work in the window: by day for people, agents, and tokens; the rest as totals; and where the log starts. */
+export interface Acts {
+  readonly days: readonly DayActs[];
+  /** Imports, connectors and modules, and the hub itself: work did not happen by these hands, so they are counted apart. */
+  readonly imports: number;
+  readonly apps: number;
+  readonly hub: number;
+  /** The first event the hub holds, when it falls inside the window: the days before it hold no log, not no work. */
+  readonly since: string | null;
 }
 
 export interface AdminAct {
@@ -56,7 +72,7 @@ export interface OverviewFacts {
   readonly health: Health;
   readonly agents: number;
   readonly records: number;
-  readonly acts: readonly DayActs[];
+  readonly acts: Acts;
   readonly recent: readonly AdminAct[];
 }
 
@@ -87,21 +103,28 @@ export const ADMIN_ACT_WORDS: Readonly<Record<(typeof ADMIN_ACTS)[number], strin
 
 export const ADMIN_ACTS = ['grant.set', 'grant.remove', 'team.create', 'team.member.add', 'team.member.remove', 'user.update', 'policy.change', 'ai.limits.set', 'ai.limits.user.set', 'ai.limits.user.clear', 'favorites.organization', 'workspace.archive', 'workspace.disable', 'workspace.restore', 'workspace.purge', 'connection.approve', 'standard.settings', 'scopes.write', 'secret.put', 'secret.delete'] as const;
 
-/** Every day of the window, oldest first, with the acts on work items that day by people and by agents; a quiet day counts zero. */
-export async function actsByDay(db: Db, orgId: string, now = new Date()): Promise<DayActs[]> {
+/** Every day of the window, oldest first, with the acts on work items that day by people, agents, and tokens (a quiet day counts zero); the other kinds as totals; and where the log starts. */
+export async function actsByDay(db: Db, orgId: string, now = new Date()): Promise<Acts> {
   const tz = timeZone();
-  const rows = await db.query<{ day: string; kind: string; n: number }>(
-    `select to_char((at at time zone $2)::date, 'YYYY-MM-DD') as day, actor_kind as kind, count(*)::int as n
-       from item_events where org_id = $1 and at >= $3 and actor_kind in ('person', 'agent') group by 1, 2`,
-    [orgId, tz, new Date(now.getTime() - ACT_DAYS * 86_400_000)],
-  );
+  const from = new Date(now.getTime() - ACT_DAYS * 86_400_000);
+  const dayOf = (at: Date): string => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
+  const [rows, first] = await Promise.all([
+    db.query<{ day: string; kind: ActorKind; n: number }>(
+      `select to_char((at at time zone $2)::date, 'YYYY-MM-DD') as day, actor_kind as kind, count(*)::int as n
+         from item_events where org_id = $1 and at >= $3 group by 1, 2`,
+      [orgId, tz, from],
+    ),
+    db.query<{ at: Date }>('select at from item_events where org_id = $1 order by position limit 1', [orgId]),
+  ]);
   const days: DayActs[] = [];
   for (let i = ACT_DAYS - 1; i >= 0; i--) {
-    const day = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(now.getTime() - i * 86_400_000));
-    const of = (kind: string): number => rows.find((r) => r.day === day && r.kind === kind)?.n ?? 0;
-    days.push({ day, people: of('person'), agents: of('agent') });
+    const day = dayOf(new Date(now.getTime() - i * 86_400_000));
+    const of = (kind: ActorKind): number => rows.find((r) => r.day === day && r.kind === kind)?.n ?? 0;
+    days.push({ day, people: of('person'), agents: of('agent'), tokens: of('token') });
   }
-  return days;
+  const total = (kind: ActorKind): number => rows.filter((r) => r.kind === kind).reduce((s, r) => s + r.n, 0);
+  const start = first[0] ? new Date(first[0].at) : undefined;
+  return { days, imports: total('import'), apps: total('app'), hub: total('system'), since: start && start > from ? dayOf(start) : null };
 }
 
 export async function overviewFacts(db: Db, orgId: string, now = new Date()): Promise<OverviewFacts> {
