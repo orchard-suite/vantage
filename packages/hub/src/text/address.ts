@@ -64,7 +64,8 @@ export type Address =
   | { readonly kind: 'queries' }
   /** One saved query, `queries/<slug>`: its read is its text, its outline its items. */
   | { readonly kind: 'query'; readonly slug: string }
-  | { readonly kind: 'workspace'; readonly workspace: string }
+  /** A workspace; its one part is its goals for a year (VAN-3085), `#goals` for this year or `#goals:2027`. */
+  | { readonly kind: 'workspace'; readonly workspace: string; readonly part?: string }
   | { readonly kind: 'document'; readonly workspace: string; readonly document: string; readonly part?: string }
   | { readonly kind: 'page'; readonly workspace: string; readonly document: string; readonly page: string; readonly part?: string }
   /** A workspace's journal (VAN-3083): its days, newest first; `#2026-11` or `#2026-11-01..2026-11-30` narrows to a range of days. */
@@ -83,6 +84,9 @@ export const MINE = '@me';
 
 /** The person's own workspace, in an address. */
 export const PERSONAL = '~';
+
+/** A workspace's one part: its goals, for this year or a year it names. */
+export const GOALS_PART = /^goals(?::(\d{4}))?$/;
 
 /** A record's citation or an item's key: they share one namespace of prefixes, and the hub tells them apart by the prefix. */
 const RECORD = /^[A-Z][A-Z0-9]{1,11}-\d{1,9}$/;
@@ -139,8 +143,8 @@ export function parseAddress(text: string | undefined): Address {
   const [workspace, document, ...rest] = head.split('/');
   if (!workspace) throw badRequest(`${raw} is not an address`);
   if (document === undefined) {
-    if (part !== undefined) throw badRequest(`a workspace has no parts; name a document: ${workspace}/<document>#${part}`);
-    return { kind: 'workspace', workspace };
+    if (part !== undefined && !GOALS_PART.test(part)) throw badRequest(`a workspace has one part, its goals for a year: ${workspace}#goals:${new Date().getUTCFullYear()} (guide#goals); for anything else name a document: ${workspace}/<document>#${part}`);
+    return { kind: 'workspace', workspace, ...withPart };
   }
   if (!document) throw badRequest(`${raw} is not an address`);
   if (document === JOURNAL) {

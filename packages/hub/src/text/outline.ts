@@ -50,6 +50,8 @@ import { askText, queriesText, savedOutline } from './query-text.ts';
 import { isSeamPart, seamText } from '../conflicts/sweep.ts';
 import { dayOutline, journalOutline, keepsJournal } from '../journal/text.ts';
 import { countDays, JOURNAL } from '../journal/store.ts';
+import { isGoal } from '../tracking/goal.ts';
+import { workspaceGoalsText } from './goal-text.ts';
 
 const n = (x: number): string => x.toLocaleString('en-US');
 const plural = (count: number, word: string): string => `${n(count)} ${word}${count === 1 ? '' : 's'}`;
@@ -115,7 +117,9 @@ async function workspace(ctx: AppContext, p: Principal, slug: string): Promise<s
   for (const d of docs) lines.push(`  ${ws.slug}/${d.slug}  ${d.name}${d.form ? `  (${d.form})` : ''}  ${d.chars === null ? 'no version yet' : `${n(d.chars)} chars`}${d.pages ? `, ${d.pages} page${d.pages === 1 ? '' : 's'}` : ''}  updated ${dayOf(d.updated_at)}${leasesText(leased, `${ws.slug}/${d.slug}`, p)}`);
   if (keepsJournal(ws)) lines.push(`  ${ws.slug}/${JOURNAL}  the journal, ${plural(await countDays(ctx, ws.id), 'day')} written (outline it for its days)`);
   for (const r of registries) lines.push(`  registry ${r.prefix}  ${r.name}  ${n(await countDecisions(ctx.db, [r.id]))} records`);
-  for (const k of (await kindsFor(ctx, p)).filter((x) => x.workspace_id === ws.id)) lines.push(`  kind ${k.prefix}  ${k.name}  (outline ${k.prefix} for its items)`);
+  const kinds = (await kindsFor(ctx, p)).filter((x) => x.workspace_id === ws.id);
+  for (const k of kinds) lines.push(`  kind ${k.prefix}  ${k.name}  (outline ${k.prefix} for its items)`);
+  if (kinds.some((k) => isGoal(k.definition))) lines.push(`  ${ws.slug}#goals:${dayOf().slice(0, 4)}  its goals for a year, nested, with progress`);
   return fit(lines, `vantage_find with in: ${ws.slug}`);
 }
 
@@ -285,7 +289,7 @@ export async function outline(ctx: AppContext, p: Principal, given: Address): Pr
     case 'mine':
       return fit(mineText(await mine(ctx, p), ctx.config.PUBLIC_URL).split('\n'), 'GET /api/v1/items?list=mine');
     case 'workspace':
-      return workspace(ctx, p, a.workspace);
+      return a.part ? fit((await workspaceGoalsText(ctx, p, a.workspace, a.part)).split('\n'), `vantage_outline "?workspace: ${a.workspace} base: goal"`) : workspace(ctx, p, a.workspace);
     case 'document':
       return document(ctx, p, a);
     case 'page':

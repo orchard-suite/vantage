@@ -1858,7 +1858,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   toward it. Sibling weights that miss 100 warn and are never refused. A
   note may name where it came from, and a journal day kept in the hub
   notes each goal it names with a link back. The hub shows a workspace's
-  goals by year (VAN-3085).
+  goals by year, to people and to agents at `<workspace>#goals:<year>`,
+  and the item query's `base: goal` finds every goal a reader may see,
+  whatever its kind's prefix (VAN-3085). An agent keeps a person's goals
+  through MCP alone: find, measure, note, attach, review, close the year,
+  and draft the next.
 - **Forecasts.** Flow is measured from item events: cycle time (first
   in progress to done) and weekly throughput per kind, owner, and agent
   over 90 days, or since the organization first tracked work when that
@@ -1972,7 +1976,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   and `duplicates` beside `came-from`, `part-of`, `waits-on`, and
   `toward`.
 - **The item query.** One short text names any set of items by any field
-  the hub knows (kind, state and class, owner, holder, scope, labels,
+  the hub knows (kind, the shipped kind it builds on, state and class, owner, holder, scope, labels,
   dates, parent, links, proof, forecast, words), compiled to the one
   filter every list narrows by, so it never answers an item its reader may
   not see (VAN-3042). The list verb (`GET /items?query=`), the text space
@@ -1983,7 +1987,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   organization opens it as themselves, only its owner changes it, and a
   roadmap view names it as its items. A query, `|`, and a change is a
   command: each change an event through the gate, fifty items a call in
-  key order, never a report of done on a kind its proof moves.
+  key order, never a report of done on a kind its proof moves. An agent
+  tool refuses an argument it does not take, so a query sent under the
+  wrong name is never answered as something else.
 - **Access.** A workspace grant, or being named on the item: the person
   who asked, a holder, or a person a waiting move's role resolves to.
   Being named shows that item only, and a role's person may also claim

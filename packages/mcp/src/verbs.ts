@@ -13,7 +13,7 @@ export const OUTLINE = {
   name: 'vantage_outline',
   description:
     'What is at an address, as names and sizes, never the text: a workspace\'s documents, a document\'s views, boxes, and pages, a page\'s headings, a record\'s sections, a registry\'s records, the guide\'s topics. Start here, then vantage_find a line or vantage_read one part (address#part), then vantage_patch.',
-  shape: { address: z.string().optional().describe(`${ADDRESS}. Leave it out for your workspaces and registries.`) },
+  shape: { address: z.string().optional().describe(`${ADDRESS}, or ?<query>. Leave it out for your workspaces and registries.`) },
 };
 
 export const FIND = {
