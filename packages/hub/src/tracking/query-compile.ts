@@ -83,6 +83,8 @@ async function clauseQuery(ctx: AppContext, p: Principal, reach: Reach, c: Claus
       return { watcher: v };
     case 'working':
       return { working: v };
+    case 'agent':
+      return { agent: v };
     case 'scope':
       return { scope: v };
     case 'delegated':

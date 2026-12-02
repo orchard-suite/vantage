@@ -46,23 +46,25 @@ export interface FilterKeep {
 }
 
 /** A menu of links the bar offers beside the query, the one in force checked. */
-export type FilterMenu = readonly { readonly label: string; readonly href: string; readonly checked: boolean }[];
+export type FilterMenu = readonly { readonly label: string; readonly href: string; readonly checked: boolean; readonly lead?: string }[];
 
 /**
  * The one filter bar: the item query as a plain GET that keeps the view and
  * the narrowing in force, a menu of the kind's states, a menu of due dates
  * for a kind that reads them, the saved queries, and saving the one typed.
  */
-export function filterForm(ws: AccessibleWorkspace, k: KindRow | undefined, f: WorkFilters, keep: FilterKeep, saved: readonly SavedQuery[], menus: { readonly states?: FilterMenu; readonly due?: FilterMenu; readonly clear?: string; readonly folded?: boolean }, error?: string): string {
+export function filterForm(ws: AccessibleWorkspace, k: KindRow | undefined, f: WorkFilters, keep: FilterKeep, saved: readonly SavedQuery[], menus: { readonly states?: FilterMenu; readonly due?: FilterMenu; readonly owner?: FilterMenu; readonly holder?: FilterMenu; readonly clear?: string; readonly folded?: boolean }, error?: string): string {
   const hidden = Object.entries({ tab: 'work', kind: k?.prefix, view: keep.view, look: keep.look, state: keep.state, due: keep.due, fact: keep.fact }).filter(([, v]) => v).map(([n, v]) => `<input type="hidden" name="${n}" value="${escapeHtml(String(v))}">`).join('');
   const base = `/w/${encodeURIComponent(ws.slug)}?tab=work${k ? `&kind=${encodeURIComponent(k.prefix)}` : ''}${keep.view ? `&view=${encodeURIComponent(keep.view)}` : ''}${keep.look ? `&look=${encodeURIComponent(keep.look)}` : ''}`;
-  const menu = (label: string, items: FilterMenu): string => menuButton({ label: items.find((i) => i.checked)?.label ?? label, ariaLabel: label, align: 'left', items: items.map((i) => ({ label: i.label, href: i.href })) });
+  const menu = (label: string, items: FilterMenu): string => menuButton({ label: items.find((i) => i.checked)?.label ?? label, ariaLabel: label, align: 'left', items: items.map((i) => ({ label: i.label, href: i.href, ...(i.lead ? { lead: i.lead } : {}) })) });
   const states = menus.states?.length ? menu('Any state', menus.states) : '';
   const due = menus.due?.length ? menu('Any due date', menus.due) : '';
+  const owner = menus.owner?.length ? menu('Any owner', menus.owner) : '';
+  const holder = menus.holder?.length ? menu('Anyone holds it', menus.holder) : '';
   const savedMenu = saved.length ? menuButton({ label: 'Saved queries', ariaLabel: 'Saved queries', align: 'left', items: saved.map((x) => ({ label: x.name, href: `${base}&query=${encodeURIComponent(`saved: ${x.slug}`)}` })) }) : '';
   const save = f.query ? `<form class="wf wq-save" data-save-query aria-label="Save this query"><input type="hidden" name="query" value="${escapeHtml(f.query)}"><input class="field" name="name" placeholder="Name it to save it" aria-label="Name for the saved query" required><button class="btn sm">Save</button><span class="wq-say" role="status"></span></form>` : '';
   const clear = menus.clear ? `<a class="btn ghost sm" href="${escapeHtml(menus.clear)}">Clear</a>` : '';
-  return `<div class="work-bar" id="work-bar" role="search"${menus.folded ? " hidden" : ""}><form class="wf" method="get" action="/w/${encodeURIComponent(ws.slug)}" aria-label="Filter the items">${hidden}<label class="wq"><span class="sr-only">Query</span><input class="field" id="wq" name="query" value="${escapeHtml(f.query ?? '')}" placeholder="owner: me label: size=L sort: age" spellcheck="false"></label><button class="btn sm">Filter</button></form>${states}${due}${savedMenu}${clear}${save}${error ? `<p class="wq-err" role="alert">${escapeHtml(error)}</p>` : ''}</div>`;
+  return `<div class="work-bar" id="work-bar" role="search"${menus.folded ? " hidden" : ""}><form class="wf" method="get" action="/w/${encodeURIComponent(ws.slug)}" aria-label="Filter the items">${hidden}<label class="wq"><span class="sr-only">Query</span><input class="field" id="wq" name="query" value="${escapeHtml(f.query ?? '')}" placeholder="owner: me label: size=L sort: age" spellcheck="false"></label><button class="btn sm">Filter</button></form>${states}${owner}${holder}${due}${savedMenu}${clear}${save}${error ? `<p class="wq-err" role="alert">${escapeHtml(error)}</p>` : ''}</div>`;
 }
 
 /** Saves the typed query under a slug made from its name, then opens it by its link. */
