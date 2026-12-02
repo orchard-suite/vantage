@@ -3634,9 +3634,14 @@ views: []
   links the other end and moves it to `acted`, in the same write. Nobody
   moves it to `acted` by hand. Or its owner dismisses it, with a note that
   says why: `{"item": "PAYI-4", "move": "dismissed", "note": "..."}`.
+  A finding about how things are set up (a steward that names nobody)
+  ends itself: once it no longer holds, the hub dismisses it with that
+  reason, and nobody needs to act.
 - **Never raised twice.** While one of a detector and subject is open, no
-  second is raised. Once one is dismissed or acted on, the same facts
-  never raise it again; it comes back only when its fingerprint changes.
+  second is raised. Once one is acted on or a person dismisses it, the
+  same facts never raise it again; it comes back only when its
+  fingerprint changes. One the hub dismissed because it no longer held
+  comes back as soon as it holds again.
   A detector steps a fact that drifts (an open count in fives, a rise as
   1.5x, 2x, 3x), so a small change does not bring it back.
 - **An agent files one** like any item, `vantage_write` to the kind's

@@ -35,6 +35,6 @@ export function staleFinding(s: StaleRef): Finding {
 export const staleReference: Detector = {
   id: 'stale-reference',
   about: 'an accepted record cites a record or uses a name a later record replaced',
-  endsWhenGone: true,
+  endsWhenGone: 'record',
   detect: (f) => f.stale.map(staleFinding),
 };

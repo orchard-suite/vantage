@@ -9,6 +9,8 @@ import type { Detector } from '../detector.ts';
 export const stewardUnresolved: Detector = {
   id: 'steward-unresolved',
   about: "a scope's steward names nobody on the hub, so what it serves gets no owner",
+  // Once the steward names someone, nothing is left to do: the hub ends the card itself.
+  endsWhenGone: 'reason',
   detect(f) {
     return f.lostStewards.map((s) => ({
       subject: `scopes/${s.scope}`,

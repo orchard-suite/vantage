@@ -18,6 +18,7 @@ import type { EventData, ItemState } from '../tracking/state.ts';
 import { dayOf } from '../day.ts';
 import { lockFeed } from '../tracking/store.ts';
 import { placedByRef } from '../decisions/repo.ts';
+import type { Detector } from './detector.ts';
 
 export function isInsight(def: Pick<KindDef, 'base' | 'root'>): boolean {
   return rootOf(def) === 'insight';
@@ -97,18 +98,22 @@ export async function openInsights(ctx: AppContext, p: Principal, scope: string,
 }
 
 /**
- * Ends the open insights of a detector whose finding is gone, for a
- * detector that says so: the record its subject names (the subject starts
- * with its citation) is what it became, so it ends as acted on. Answers
- * the keys it ended.
+ * Ends the open insights of a detector whose finding is gone, the way the
+ * detector says: by the record its subject names (the subject starts with
+ * its citation), as acted on; or dismissed by the hub with the reason that
+ * it no longer holds. Answers the keys it ended.
  */
-export async function endGone(ctx: AppContext, orgId: string, detector: string, found: ReadonlySet<string>): Promise<string[]> {
+export async function endGone(ctx: AppContext, orgId: string, detector: Pick<Detector, 'id' | 'about' | 'endsWhenGone'>, found: ReadonlySet<string>): Promise<string[]> {
+  if (!detector.endsWhenGone) return [];
   const open = await ctx.db.query<{ id: string; subject: string }>(
     "select i.id, i.labels ->> 'subject' as subject from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and coalesce(k.definition ->> 'root', k.definition ->> 'base') = 'insight' and i.class = 'not-started' and i.labels ->> 'detector' = $2",
-    [orgId, detector],
+    [orgId, detector.id],
   );
   const ended: string[] = [];
-  for (const x of open.filter((o) => !found.has(o.subject))) ended.push(...(await endByRecord(ctx, orgId, x.id, x.subject)));
+  for (const x of open.filter((o) => !found.has(o.subject))) {
+    if (detector.endsWhenGone === 'record') ended.push(...(await endByRecord(ctx, orgId, x.id, x.subject)));
+    else ended.push(...(await dismissByHub(ctx, orgId, x.id, `It no longer holds: the hub no longer finds that ${detector.about}.`, 'it no longer holds')));
+  }
   return ended;
 }
 
@@ -144,19 +149,26 @@ export async function endRetired(ctx: AppContext, orgId: string, retired: Readon
     [orgId, ids],
   );
   const ended: string[] = [];
-  for (const x of open) {
-    const key = await ctx.db.transaction(async (tx) => {
-      await lockFeed(tx, orgId);
-      const found = await openInsight(tx, x.id);
-      if (!found) return undefined;
-      const { s, def } = found;
-      const to = def.moves.find((m) => m.from === s.state && classOf(def, m.to) === 'parked')?.to;
-      if (!to) return undefined;
-      const members = await membersOf(tx, orgId, def);
-      await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'moved', from: s.state, to, class: 'parked', note: retired[x.detector]! }, actor: HUB, key: undefined, answer: `${s.key} moved ${s.state} → ${to}: its detector was retired`, named: (y) => namedBy(def, y, members) });
-      return s.key;
-    });
-    if (key) ended.push(key);
-  }
+  for (const x of open) ended.push(...(await dismissByHub(ctx, orgId, x.id, retired[x.detector]!, 'its detector was retired')));
   return ended;
+}
+
+/**
+ * The hub dismisses one open insight with a reason. A finding the hub
+ * dismissed is raised again when it comes back (raise.ts); only a
+ * person's dismissal keeps the same facts from being raised again.
+ * Answers its key, or nothing when it was not open.
+ */
+async function dismissByHub(ctx: AppContext, orgId: string, insightId: string, note: string, why: string): Promise<string[]> {
+  return ctx.db.transaction(async (tx) => {
+    await lockFeed(tx, orgId);
+    const found = await openInsight(tx, insightId);
+    if (!found) return [];
+    const { s, def } = found;
+    const to = def.moves.find((m) => m.from === s.state && classOf(def, m.to) === 'parked')?.to;
+    if (!to) return [];
+    const members = await membersOf(tx, orgId, def);
+    await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'moved', from: s.state, to, class: 'parked', note }, actor: HUB, key: undefined, answer: `${s.key} moved ${s.state} → ${to}: ${why}`, named: (y) => namedBy(def, y, members) });
+    return [s.key];
+  });
 }

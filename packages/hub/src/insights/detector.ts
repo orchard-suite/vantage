@@ -172,8 +172,13 @@ export interface Detector {
   /** What it finds, in one line. */
   readonly about: string;
   detect(facts: Facts): Finding[];
-  /** Whether an open finding it no longer finds has ended: the hub ends it as acted on, by the record its subject names. */
-  readonly endsWhenGone?: boolean;
+  /**
+   * How an open finding it no longer finds ends: `record`, as acted on, by
+   * the record its subject names; `reason`, dismissed by the hub with the
+   * reason that it no longer holds, and raised again if it comes back.
+   * Absent, it stays open until its owner acts or dismisses it.
+   */
+  readonly endsWhenGone?: 'record' | 'reason';
 }
 
 /** A finding's fingerprint: its detector, its subject, and its facts in a fixed order. */

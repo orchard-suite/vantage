@@ -2133,7 +2133,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   nearest its scope and its owner is told. It ends acted on once an item
   links `came-from` it or it links `became` to an item or a record (the
   hub links the other end), or dismissed with a note; the same facts
-  never raise it again. `openInsights` lists a scope's open ones for the
+  never raise it again. A detector of how things are set up (a steward
+  that names nobody) ends its own card once the finding is gone: the hub
+  dismisses it with that reason, and raises it again if it comes back. `openInsights` lists a scope's open ones for the
   program read.
 - **Status editions.** A scope's status update is an edition at
   `status/<scope>`, numbered from 1 and kept, edition n at

@@ -12,6 +12,7 @@ import { runCommand } from '../tracking/command.ts';
 import { actsFor } from '../standards/steward.ts';
 import { gatherFacts } from '../insights/facts.ts';
 import { stewardUnresolved } from '../insights/detectors/steward-unresolved.ts';
+import { runDetectors } from '../insights/run.ts';
 import type { KindDef } from '../tracking/kinds.ts';
 import type { ObservedModel } from '@vantage/connectors';
 import { scopesFromCatalog } from '../scopes/catalog.ts';
@@ -142,5 +143,26 @@ describe('a person by any of their addresses', () => {
     const found = stewardUnresolved.detect(await gatherFacts(t.ctx.db, DEFAULT_ORG));
     expect(found.map((f) => ({ subject: f.subject, scope: f.scope, severity: f.severity }))).toEqual([{ subject: 'scopes/ops', scope: 'estate', severity: 'high' }]);
     expect(found[0]!.title).toBe('Operations names team:nobody as its steward, who is nobody on the hub: 1 open item has no owner');
+  });
+
+  test('a steward card ends itself once the steward names someone, and comes back if it breaks again', async () => {
+    const tree = (steward: string) => [scope('estate', 'person:ada@example.com'), { ...scope('ops', steward, 'estate'), name: 'Operations' }];
+    const { t, ada, wsId } = await seeded(tree('team:nobody'));
+    const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
+    expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: 'title: Shop insights\nkind: { prefix: SI, name: Shop insights, base: insight }\nviews: []\n' }) })).status).toBe(201);
+    await setWorkspaceScope(t.ctx.db, DEFAULT_ORG, wsId, 'ops');
+    const cards = async () => t.ctx.db.query<{ key: string; state: string }>("select key, state from items where labels ->> 'detector' = 'steward-unresolved' order by number");
+    await runDetectors(t.ctx, DEFAULT_ORG, 'net', [stewardUnresolved]);
+    expect(await cards()).toEqual([{ key: 'SI-1', state: 'open' }]);
+    // The tree is mended: the card ends with the hub's reason, and nobody has to dismiss it.
+    await replaceScopes(t.ctx.db, DEFAULT_ORG, 'hub', tree('person:ada@example.com'));
+    await runDetectors(t.ctx, DEFAULT_ORG, 'net', [stewardUnresolved]);
+    expect(await cards()).toEqual([{ key: 'SI-1', state: 'dismissed' }]);
+    const moved = (await t.ctx.db.query<{ actor_kind: string; note: string }>("select e.actor_kind, e.data ->> 'note' as note from item_events e join items i on i.id = e.item_id where i.key = 'SI-1' and e.type = 'moved'"))[0]!;
+    expect(moved).toEqual({ actor_kind: 'system', note: expect.stringContaining('It no longer holds') });
+    // It breaks the same way again: the same facts raise a new card, since no person chose to keep it.
+    await replaceScopes(t.ctx.db, DEFAULT_ORG, 'hub', tree('team:nobody'));
+    await runDetectors(t.ctx, DEFAULT_ORG, 'net', [stewardUnresolved]);
+    expect(await cards()).toEqual([{ key: 'SI-1', state: 'dismissed' }, { key: 'SI-2', state: 'open' }]);
   });
 });
