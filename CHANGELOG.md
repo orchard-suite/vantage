@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.117.0](https://github.com/orchard-suite/vantage/compare/v4.116.3...v4.117.0) (2026-12-02)
+
+### Features
+
+* **vantage:** run the test suite on every core ([5f14740](https://github.com/orchard-suite/vantage/commit/5f14740b65d8d3266fa2150f17a12779866a3b1b))
+
 ## [4.116.3](https://github.com/orchard-suite/vantage/compare/v4.116.2...v4.116.3) (2026-12-02)
 
 ### Bug Fixes
