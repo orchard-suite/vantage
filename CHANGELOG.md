@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.120.0](https://github.com/orchard-suite/vantage/compare/v4.119.0...v4.120.0) (2026-12-02)
+
+### Features
+
+* **vantage:** one kind per job in a space ([c93c1de](https://github.com/orchard-suite/vantage/commit/c93c1de6a1614622f663de37a87f839655ccb0ea))
+
 ## [4.119.0](https://github.com/orchard-suite/vantage/compare/v4.118.0...v4.119.0) (2026-12-02)
 
 ### Features
