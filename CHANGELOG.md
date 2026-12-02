@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.107.0](https://github.com/orchard-suite/vantage/compare/v4.106.0...v4.107.0) (2026-12-02)
+
+### Features
+
+* **vantage:** add swimlanes and run steps to work ([12c9da3](https://github.com/orchard-suite/vantage/commit/12c9da3e7b1b16db331e92232db0a6abab96e11c))
+
 ## [4.106.0](https://github.com/orchard-suite/vantage/compare/v4.105.0...v4.106.0) (2026-12-02)
 
 ### Features
