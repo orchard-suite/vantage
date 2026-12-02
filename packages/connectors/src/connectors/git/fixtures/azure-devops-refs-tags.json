@@ -1,0 +1,6 @@
+{
+  "value": [
+    { "name": "refs/tags/v1.0.0", "objectId": "9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a", "peeledObjectId": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3", "url": "https://dev.azure.com/acme/platform/_apis/git/repositories/5febef5a-833d-4e14-b9c0-14cb638f91e6/refs?filter=tags%2Fv1.0.0" }
+  ],
+  "count": 1
+}

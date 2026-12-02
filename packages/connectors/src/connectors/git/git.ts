@@ -1,6 +1,6 @@
 /**
- * Reads the recent history of repositories on one branch, from GitHub or
- * GitLab: each commit, when it landed, the files it changed with the start
+ * Reads the recent history of repositories on one branch, from GitHub,
+ * GitLab, or Azure DevOps: each commit, when it landed, who wrote it, the files it changed with the start
  * of each diff, and the items it names in any common form, in its message,
  * its pull or merge request, and that request's branch (VAN-3059). It
  * reports no entities; the hub keeps the history per repository, reads
@@ -16,10 +16,13 @@
  * VAN-3059), and keeps each once found. For a commit named as a pipeline,
  * it reads whether the commit's pipeline passed release-damnit verify
  * (`./pipelines.ts`, VAN-3070). Each repository's history is bounded in size (`./bound.ts`),
- * in the batch and in what is kept.
+ * in the batch and in what is kept. The changes say whether the branch is
+ * the repository's default branch, where the hub counts each commit for
+ * its author by day (VAN-3098); no number of lines changed is read.
  *
  * Each forge signs in its own way: GitHub with a token or as a GitHub App
- * (`./github.ts`), GitLab with a token (`./gitlab.ts`).
+ * (`./github.ts`), GitLab with a token (`./gitlab.ts`), Azure DevOps with a
+ * personal access token (`./azure-devops.ts`).
  */
 import { z } from 'zod';
 import type { Batch, Changes, CheckedCommit } from '../../batch.ts';
@@ -29,6 +32,7 @@ import { githubSignIn, ONE_SIGN_IN, oneSignIn } from '../github/app.ts';
 import type { Forge, ForgeCommit, RepositoryReader } from './forge.ts';
 import { githubForge, repositoryHost } from './github.ts';
 import { gitlabForge, gitlabHost } from './gitlab.ts';
+import { azureDevopsForge, azureDevopsHost } from './azure-devops.ts';
 import { namedKeys } from './keys.ts';
 import { boundHistory } from './bound.ts';
 import { firstRelease, releasesOn, type Release } from './releases.ts';
@@ -40,13 +44,14 @@ const TAGS_MAX = 1000;
 
 export { GIT_PERMISSIONS, repositoryHost } from './github.ts';
 export { gitlabHost } from './gitlab.ts';
+export { azureDevopsHost } from './azure-devops.ts';
 export { namedKeys } from './keys.ts';
 
-export const FORGES = ['github', 'gitlab'] as const;
+export const FORGES = ['github', 'gitlab', 'azure-devops'] as const;
 export type ForgeName = (typeof FORGES)[number];
 
-/** The API a forge answers on when no url is given. */
-export const FORGE_URLS: Readonly<Record<ForgeName, string>> = { github: 'https://api.github.com', gitlab: 'https://gitlab.com/api/v4' };
+/** The API a forge answers on when no url is given; Azure DevOps has none, since every organization has its own. */
+export const FORGE_URLS: Readonly<Partial<Record<ForgeName, string>>> = { github: 'https://api.github.com', gitlab: 'https://gitlab.com/api/v4' };
 
 /** The word in `releases` that makes each commit landing on the branch its own release (VAN-3057). */
 export const LANDING = 'landing';
@@ -55,7 +60,7 @@ const RELEASES = z
   .union([z.string().min(1).max(200), z.literal(false)])
   .describe(`How the repository releases (VAN-3057): a glob of the tags that are releases; false for none; or ${LANDING}, where landing on the branch is the release, so each commit that names an item is its own release, named after the branch and cut when it landed. A release that carries every commit of an item reported done ships it`);
 
-const REPOSITORY = z.string().regex(/^[^/\s]+(\/[^/\s]+)+$/, 'owner/name, or group/subgroup/name on GitLab');
+const REPOSITORY = z.string().regex(/^[^/\s]+(\/[^/\s]+)+$/, 'owner/name, group/subgroup/name on GitLab, or project/name on Azure DevOps');
 
 /** A repository as the config names it: its path alone, or its path with its own releases rule. */
 const RepositoryEntry = z.union([REPOSITORY, z.object({ repository: REPOSITORY, releases: RELEASES.optional() }).strict()]);
@@ -66,13 +71,13 @@ export const repositoryOf = (entry: RepositoryEntry): string => (typeof entry ==
 
 export const GitConfigSchema = z
   .object({
-    forge: z.enum(FORGES).default('github').describe('Where the repositories live: github (github.com or GitHub Enterprise) or gitlab (gitlab.com or self-hosted, API v4)'),
-    url: z.string().url().optional().describe('API base URL; default https://api.github.com for github and https://gitlab.com/api/v4 for gitlab. A GitHub Enterprise server is https://host/api/v3, a self-hosted GitLab https://host/api/v4'),
+    forge: z.enum(FORGES).default('github').describe('Where the repositories live: github (github.com or GitHub Enterprise), gitlab (gitlab.com or self-hosted, API v4), or azure-devops (Azure DevOps Services or Server)'),
+    url: z.string().url().optional().describe('API base URL; default https://api.github.com for github and https://gitlab.com/api/v4 for gitlab. A GitHub Enterprise server is https://host/api/v3, a self-hosted GitLab https://host/api/v4. Azure DevOps needs it: https://dev.azure.com/<organization>, or a server\'s collection URL'),
     ...githubSignIn,
     repositories: z
       .array(RepositoryEntry)
       .min(1)
-      .describe(`Repositories as owner/name, a GitLab project by its full path; or {repository, releases} to give one its own releases rule, such as {"repository": "acme/deploy", "releases": "${LANDING}"}`),
+      .describe(`Repositories as owner/name, a GitLab project by its full path, an Azure DevOps repository as project/name; or {repository, releases} to give one its own releases rule, such as {"repository": "acme/deploy", "releases": "${LANDING}"}`),
     branch: z.string().min(1).optional().describe("The branch merges land on; default each repository's own default branch"),
     depth: z.number().int().min(1).max(1000).default(200).describe('How many commits back to read; a tie checked at an older commit is reported as unknown'),
     paths: z.array(z.string().min(1)).optional().describe('Keep only files these paths watch: globs (packages/**, *.md), folders (src/), or exact files, the way vantage.yaml watch names them'),
@@ -91,13 +96,14 @@ export const GitConfigSchema = z
   })
   .strict()
   .refine(oneSignIn, ONE_SIGN_IN)
-  .refine((c) => c.forge === 'github' || c.app === undefined, { message: 'app signs in to GitHub only; GitLab signs in with token' })
-  .refine((c) => c.forge === 'gitlab' || c.repositories.every((r) => repositoryOf(r).split('/').length === 2), { message: 'a GitHub repository is owner/name' });
+  .refine((c) => c.forge === 'github' || c.app === undefined, { message: 'app signs in to GitHub only; GitLab and Azure DevOps sign in with token' })
+  .refine((c) => c.forge !== 'azure-devops' || c.url !== undefined, { message: 'an Azure DevOps connector names its organization: url https://dev.azure.com/<organization>' })
+  .refine((c) => c.forge === 'gitlab' || c.repositories.every((r) => repositoryOf(r).split('/').length === 2), { message: 'a GitHub repository is owner/name, an Azure DevOps one project/name' });
 
 export type GitConfig = z.output<typeof GitConfigSchema>;
 
-/** How kept commits are read: a commit kept by an older reader is read again once. */
-const READ = 2;
+/** How kept commits are read: a commit kept by an older reader is read again once. 3 reads the author (VAN-3098). */
+const READ = 3;
 
 /** A commit as the connector keeps it: `work` is always set, and `read` says which reader read it. */
 type KeptCommit = Changes['commits'][number] & { work: string[]; read: number };
@@ -130,15 +136,19 @@ export function watches(paths: readonly string[] | undefined, file: string): boo
   return paths.some((p) => (GLOB.test(p) ? new Bun.Glob(p).match(file) : file === p || file.startsWith(p.endsWith('/') ? p : `${p}/`)));
 }
 
-const baseOf = (config: Pick<GitConfig, 'url' | 'forge'>): string => (config.url ?? FORGE_URLS[config.forge]).replace(/\/$/, '');
+const baseOf = (config: Pick<GitConfig, 'url' | 'forge'>): string => (config.url ?? FORGE_URLS[config.forge] ?? '').replace(/\/$/, '');
 
 function forgeOf(ctx: ConnectorContext<GitConfig>): Promise<Forge> {
   const base = baseOf(ctx.config);
-  return ctx.config.forge === 'gitlab' ? gitlabForge(ctx, base) : githubForge(ctx, base);
+  if (ctx.config.forge === 'gitlab') return gitlabForge(ctx, base);
+  return ctx.config.forge === 'azure-devops' ? azureDevopsForge(ctx, base) : githubForge(ctx, base);
 }
 
 /** The host the config's repositories are named under, as a batch names them. */
-export const gitHost = (config: Pick<GitConfig, 'url' | 'forge'>): string => (config.forge === 'gitlab' ? gitlabHost(baseOf(config)) : repositoryHost(baseOf(config)));
+export function gitHost(config: Pick<GitConfig, 'url' | 'forge'>): string {
+  if (config.forge === 'gitlab') return gitlabHost(baseOf(config));
+  return config.forge === 'azure-devops' ? azureDevopsHost(baseOf(config)) : repositoryHost(baseOf(config));
+}
 
 /** One commit a person named, checked: the forge has it, and the branch holds it (VAN-3037). */
 async function checkCommit(reader: RepositoryReader, repository: string, branch: string, sha: string, now: Date, landing: boolean, releases: readonly Release[], fromOf: (sha: string) => number, evidence: Omit<Parameters<typeof evidenceOf>[2], 'repository' | 'branch'>, pipeline: boolean): Promise<CheckedCommit> {
@@ -175,7 +185,8 @@ export const gitConnector: Connector<GitConfig> = {
       const rule = typeof entry === 'string' ? config.releases : (entry.releases ?? config.releases);
       const landing = rule === LANDING;
       const reader = await forge.repository(repo);
-      const branch = config.branch ?? (await reader.defaultBranch());
+      const main = await reader.defaultBranch();
+      const branch = config.branch ?? main;
       const listed = await reader.list(branch, config.depth);
       let read = 0;
       let named = 0;
@@ -188,7 +199,7 @@ export const gitConnector: Connector<GitConfig> = {
         if (!c) {
           const d = await reader.commit(sha);
           const named = namedKeys({ message: d.message, pulls: await reader.pulls(d.sha) });
-          c = { sha: d.sha, ...(d.at ? { at: new Date(d.at).toISOString() } : {}), title: d.message.split('\n')[0]!.slice(0, 500), files: d.files.slice(0, 300).map((f) => ({ path: f.path, ...(cut(f.patch) !== undefined ? { patch: cut(f.patch)! } : {}) })), work: named.work, ...(named.closes.length ? { closes: named.closes } : {}), read: READ };
+          c = { sha: d.sha, ...(d.at ? { at: new Date(d.at).toISOString() } : {}), ...(d.author ? { author: d.author } : {}), title: d.message.split('\n')[0]!.slice(0, 500), files: d.files.slice(0, 300).map((f) => ({ path: f.path, ...(cut(f.patch) !== undefined ? { patch: cut(f.patch)! } : {}) })), work: named.work, ...(named.closes.length ? { closes: named.closes } : {}), read: READ };
           read++;
         }
         if (ofKinds(c.work, config.delivery?.kinds).length) named++;
@@ -251,7 +262,7 @@ export const gitConnector: Connector<GitConfig> = {
       const head = commits[commits.length - 1]?.sha;
       log.info('git history read', { forge: config.forge, repository: repo, branch, commits: commits.length, read, naming: named, checked: checked.length, verified: checked.filter((k) => k.verify?.state === 'verified').length, releases: releases.length, landing, shipped: shipped.size, carried: carriedNew, dropped: bounded.dropped, diffsCut: bounded.cut });
       if (head === undefined) continue;
-      yield { source: 'git', observed: ctx.now().toISOString(), partial: true, entities: [], relations: [], changes: [{ repository, branch, head, commits, ...(checked.length ? { checked } : {}) }] };
+      yield { source: 'git', observed: ctx.now().toISOString(), partial: true, entities: [], relations: [], changes: [{ repository, branch, ...(branch === main ? { counted: true } : {}), head, commits, ...(checked.length ? { checked } : {}) }] };
     }
   },
 };

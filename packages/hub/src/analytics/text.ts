@@ -3,7 +3,8 @@
  * week of the counted facts, its totals against the week before, each day,
  * time to ship by size, and the first rows of each breakdown, and names
  * the calls that read a breakdown whole, the weeks beside it, and the
- * reader's own. The Analytics tab draws the same answer.
+ * reader's own. A person's commits show in their row only to them and to
+ * org admins (VAN-3098). The Analytics tab draws the same answer.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -31,11 +32,12 @@ function totalsText(t: Counts, b: Counts): string[] {
     `- items shipped: ${t.shipped} (${change(t.shipped, b.shipped)} the week before); claim to shipped: median ${took(t.ship50)}, 85% within ${took(t.ship85)}`,
     `- releases: ${t.releases}; items that came back after shipping: ${t.cameBack}`,
     `- asks answered: ${t.asks}; approvals decided: ${t.approvals}; ${t.asks + t.approvals ? `median wait ${took(t.wait50)}, ${took(t.waited)} in all` : 'no waits'}`,
+    `- commits on default branches: ${t.commits} (${change(t.commits, b.commits)} the week before); context, never a target`,
   ];
 }
 
 function rowText(r: Row): string {
-  return `- ${r.name}${r.machine ? ` on ${r.machine}` : ''}: ${plural(r.runs, 'run')}, ${r.shipped} shipped${r.ship50 !== null ? ` (median ${took(r.ship50)})` : ''}, ${r.cameBack} came back, ${r.asks + r.approvals ? `${plural(r.asks + r.approvals, 'wait')} (${took(r.waited)} in all)` : 'no waits'}`;
+  return `- ${r.name}${r.machine ? ` on ${r.machine}` : ''}: ${plural(r.runs, 'run')}, ${r.shipped} shipped${r.ship50 !== null ? ` (median ${took(r.ship50)})` : ''}, ${r.cameBack} came back, ${r.asks + r.approvals ? `${plural(r.asks + r.approvals, 'wait')} (${took(r.waited)} in all)` : 'no waits'}${r.commits ? `, ${plural(r.commits, 'commit')}` : ''}`;
 }
 
 const TITLES: Readonly<Record<Breakdown, string>> = { agents: 'By agent', people: 'By person', scopes: 'By scope', workspaces: 'By workspace' };
@@ -76,7 +78,7 @@ export function analyticsText(a: AnalyticsAnswer): string {
     '',
     '## By day',
     '',
-    ...a.byDay.map((d) => `- ${dayText(d.day)}: ${plural(d.runs, 'run')}, ${d.shipped} shipped, ${plural(d.releases, 'release')}, ${d.cameBack} came back`),
+    ...a.byDay.map((d) => `- ${dayText(d.day)}: ${plural(d.runs, 'run')}, ${d.shipped} shipped, ${plural(d.releases, 'release')}, ${d.cameBack} came back, ${plural(d.commits, 'commit')}`),
     '',
     '## Claim to shipped, by size, under each kind',
     '',

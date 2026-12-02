@@ -22,6 +22,7 @@ import { checksFor } from '../tracking/commit-check.ts';
 import { owesFullRead } from '../sources/mirror-once.ts';
 import { mirrorFields } from '../sources/mirror.ts';
 import { addressesIn } from '../auth/people.ts';
+import { learnGitIdentities } from './git-identities.ts';
 
 /** The kind of an observed entity among the kinds that are scopes: its type, or the tag its connector gave it. */
 function kindOf(tags: readonly string[], type: string, kinds: readonly string[]): string | undefined {
@@ -155,14 +156,18 @@ export async function catalogConnector(ctx: AppContext, orgId: string, setting: 
   return ws ? connectorIn(ctx.db, ws.id, connector) : undefined;
 }
 
-/** Refills the organization's tree from its catalog connector; a no-op unless the setting names `only` (when given) as that connector. */
+/** Refills the organization's tree, and the git identities its people commit as, from its catalog connector; a no-op unless the setting names `only` (when given) as that connector. */
 export async function fillFromCatalog(ctx: AppContext, orgId: string, only?: SourceRow): Promise<{ scopes: number } | undefined> {
   const setting = await scopeSetting(ctx.db, orgId);
   if (setting.source !== 'catalog') return undefined;
   const source = await catalogConnector(ctx, orgId, setting.catalog);
   if (!source || (only && only.id !== source.id)) return undefined;
-  const scopes = scopesFromCatalog((await observedModel(ctx.db, source.id)).model, setting.catalog, setting.profile);
+  const model = (await observedModel(ctx.db, source.id)).model;
+  const scopes = scopesFromCatalog(model, setting.catalog, setting.profile);
   const counts = await replaceScopes(ctx.db, orgId, 'catalog', scopes, ctx.log);
+  // A git identity a person's entry lists is an address of theirs, so their commits count for them (VAN-3098).
+  const gits = await learnGitIdentities(ctx.db, orgId, model, setting.catalog);
+  if (gits) ctx.log.info('scopes.catalog.git-identities', { orgId, learned: gits });
   const refused = scopes.flatMap((s) => (s.refusedFacets ?? []).map((f) => `${s.id}: ${f}`));
   ctx.log.info('scopes.catalog.filled', { orgId, source: setting.catalog.connector, scopes: scopes.length, ...counts, ...(refused.length ? { refusedFacets: refused, facetMax: FACET_MAX } : {}) });
   if (counts.added || counts.changed || counts.removed) await rebuildNow(ctx, orgId, `connector:${source.id}`);

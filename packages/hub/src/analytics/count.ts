@@ -15,6 +15,10 @@
  *   item waited in the state it left (ref: the move).
  * - `spend`: what a run record cost (ref: the record; unit: its currency).
  * - `time`: hours a person logged, on the day they name (VAN-3095; `time/count.ts`).
+ * - `commit`: a commit landed on a repository's default branch (VAN-3098),
+ *   counted for the person its author's email names, in the workspace of
+ *   the connector that read it (ref: repository@sha). A count is context,
+ *   never a target, and no number of lines changed is kept.
  *
  * Each fact on an item keeps the item's kind, so a size is read in its
  * own kind's order.
@@ -32,7 +36,7 @@ import { NOT_WORK } from '../forecast/not-work.ts';
 import { countTime, TIMED_DAYS } from '../time/count.ts';
 
 /** The facts a row may hold. */
-export const FACTS = ['run', 'worked', 'shipped', 'release', 'came-back', 'ask', 'approval', 'spend', 'time'] as const;
+export const FACTS = ['run', 'worked', 'shipped', 'release', 'came-back', 'ask', 'approval', 'spend', 'time', 'commit'] as const;
 export type Fact = (typeof FACTS)[number];
 
 /** How many days back the nightly net recounts. */
@@ -86,6 +90,9 @@ const COUNTS: Readonly<Record<Exclude<Fact, 'time'>, string>> = {
   spend: `${COLS} select $1, ${DAY}, 'spend', i.workspace_id, ${SCOPE}, i.id, e.actor_id, e.agent_id, i.labels ->> 'size', e.id, (e.data -> 'run' -> 'cost' ->> 'amount')::double precision, e.data -> 'run' -> 'cost' ->> 'currency', i.kind_id
     ${ITEM}
     where ${IN_DAYS} and e.type = 'ran' and e.data -> 'run' ? 'cost'`,
+  commit: `${COLS} select $1, (c.at at time zone $4)::date, 'commit', c.workspace_id, (select w.scope from workspaces w where w.id = c.workspace_id), null::text, a.user_id, null::text, null::text, c.repository || '@' || c.sha, null::double precision, null::text, null::text
+    from repository_commits c left join person_addresses a on a.org_id = c.org_id and a.address = c.author_email
+    where c.org_id = $1 and c.at >= ($2::date::timestamp at time zone $4) and c.at < ($3::date::timestamp at time zone $4)`,
 };
 
 /** Counts the days [from, to) again for one organization. Call inside the refresh's transaction. */
@@ -105,6 +112,16 @@ export function spans(days: readonly string[]): [string, string][] {
     else out.push([d, addDays(d, 1)]);
   }
   return out;
+}
+
+/** Counts these days again for one organization, as a refresh does, without moving its mark: the days new commits landed on (VAN-3098). */
+export async function recountDays(db: Db, orgId: string, days: readonly string[]): Promise<number> {
+  if (!days.length) return 0;
+  return db.transaction(async (tx) => {
+    await tx.query('select pg_advisory_xact_lock(hashtext($1))', [`vantage.facts.${orgId}`]);
+    for (const [a, b] of spans(days)) await recount(tx, orgId, a, b);
+    return new Set(days).size;
+  });
 }
 
 export interface Refreshed {

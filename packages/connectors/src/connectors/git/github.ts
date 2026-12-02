@@ -6,11 +6,11 @@
  */
 import { fetchJson, fetchOk, HttpError, type ConnectorContext } from '../../connector.ts';
 import { githubSigner, type GithubApp, type GithubPermissions } from '../github/app.ts';
-import { listed, type Forge, type RunState } from './forge.ts';
+import { authorOf, listed, type Forge, type RunState } from './forge.ts';
 
 interface CommitDetail {
   sha: string;
-  commit: { message: string; committer?: { date?: string } | null };
+  commit: { message: string; author?: { name?: string; email?: string } | null; committer?: { date?: string } | null };
   files?: { filename: string; patch?: string }[];
 }
 
@@ -93,7 +93,8 @@ export async function githubForge(ctx: ConnectorContext<{ token?: string | undef
         async commit(sha) {
           const d = await get<CommitDetail>(`/commits/${sha}`);
           const at = d.commit.committer?.date;
-          return { sha: d.sha, ...(at ? { at } : {}), message: d.commit.message, files: (d.files ?? []).map((f) => ({ path: f.filename, ...(f.patch !== undefined ? { patch: f.patch } : {}) })) };
+          const author = authorOf(d.commit.author?.name, d.commit.author?.email);
+          return { sha: d.sha, ...(at ? { at } : {}), message: d.commit.message, ...(author ? { author } : {}), files: (d.files ?? []).map((f) => ({ path: f.filename, ...(f.patch !== undefined ? { patch: f.patch } : {}) })) };
         },
       };
     },

@@ -1,0 +1,9 @@
+{
+  "id": "1c6d2a8f-6b4e-4a5f-9c3d-2e1f0a9b8c7d",
+  "records": [
+    { "id": "0d1e2f3a-0000-0000-0000-000000000001", "type": "Stage", "name": "Release", "state": "completed", "result": "succeeded", "log": null },
+    { "id": "0d1e2f3a-0000-0000-0000-000000000002", "type": "Job", "name": "Test", "state": "completed", "result": "succeeded", "log": { "id": 4, "type": "Container" } },
+    { "id": "0d1e2f3a-0000-0000-0000-000000000003", "type": "Job", "name": "Release", "state": "completed", "result": "succeeded", "log": { "id": 7, "type": "Container" } },
+    { "id": "0d1e2f3a-0000-0000-0000-000000000004", "type": "Task", "name": "Checkout", "state": "completed", "result": "succeeded", "log": { "id": 8, "type": "Container" } }
+  ]
+}

@@ -1,0 +1,3 @@
+2026-11-03T10:07:59.0000000Z ##[section]Starting: Release
+2026-11-03T10:08:00.0000000Z release-damnit verify: c3c3c3c3c3c3 landed by ada@example.com at 2026-11-03 10:00 UTC: "make check" passed on tree 4b825dc642cb
+2026-11-03T10:08:01.0000000Z ##[section]Finishing: Release

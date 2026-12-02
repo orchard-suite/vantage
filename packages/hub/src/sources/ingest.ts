@@ -16,6 +16,7 @@ import { keepDeployments, readNewDeployments } from '../tracking/deployments.ts'
 import { linkCommits } from '../tracking/commits.ts';
 import { settleChecks } from '../tracking/commit-check.ts';
 import { keepHistory } from './history.ts';
+import { keepCommits } from '../analytics/commits.ts';
 import { mirrorTickets } from './mirror.ts';
 import { fillFromCatalog } from '../scopes/catalog.ts';
 import { activeMapping, recordRun, updateObservedModel, type RunCounts, type RunTrigger, type SourceRow } from './repo.ts';
@@ -52,6 +53,9 @@ export async function ingestBatch(ctx: AppContext, input: IngestInput): Promise<
   }
   if (input.batch.changes?.length) {
     await keepHistory(ctx, source.org_id, source.slug, input.batch.observed, input.batch.changes);
+    // Every commit on a default branch counts for its author by day (VAN-3098), named item or not.
+    const counted = await keepCommits(ctx.db, source, input.batch.changes);
+    if (counted.kept) log.info('ingest.commits.counted', { kept: counted.kept, days: counted.days });
     // A commit's Work trailers link it to its items as proof (VAN-3026); a key no item has is this run's warning.
     const commits = await linkCommits(ctx, source.org_id, input.batch.changes, input.batch.observed);
     warnings.push(...commits.unknown);

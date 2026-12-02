@@ -5,7 +5,7 @@ import { keptStore } from '../../kept.ts';
 import { drain, fixtureFetch, testContext } from '../../testing.ts';
 import { gitConnector, GitConfigSchema, repositoryHost, watches } from './git.ts';
 
-const detail = (sha: string, date: string, title: string, files: { filename: string; patch?: string }[], trailers = '') => ({ sha, commit: { message: `${title}\n\nbody${trailers ? `\n\n${trailers}` : ''}`, committer: { date } }, files });
+const detail = (sha: string, date: string, title: string, files: { filename: string; patch?: string }[], trailers = '') => ({ sha, commit: { message: `${title}\n\nbody${trailers ? `\n\n${trailers}` : ''}`, author: { name: 'Ada Example', email: 'ada@example.com', date }, committer: { date } }, files });
 
 function api() {
   return fixtureFetch('', [{ match: '/pulls?', json: [] }, { match: '/tags?per_page', json: [] },
@@ -24,7 +24,8 @@ describe('git connector', () => {
     const [batch] = await drain(gitConnector.discover(testContext(config, f.fetch, { T: 'ghs' })));
     expect(BatchSchema.safeParse(batch).success).toBe(true);
     const changes = batch!.changes![0]!;
-    expect([changes.repository, changes.branch, changes.head]).toEqual(['github.com/acme/shop', 'main', 'ccc3333']);
+    expect([changes.repository, changes.branch, changes.counted, changes.head]).toEqual(['github.com/acme/shop', 'main', true, 'ccc3333']);
+    expect(changes.commits.every((c) => c.author?.email === 'ada@example.com' && c.author.name === 'Ada Example')).toBe(true);
     expect(changes.commits.map((c) => [c.sha, c.title, c.files.map((x) => x.path)])).toEqual([
       ['aaa1111', 'feat(orders): start', ['src/orders/api.ts']],
       ['bbb2222', 'docs: readme', ['README.md']],
@@ -34,13 +35,22 @@ describe('git connector', () => {
     expect(f.calls.every((c) => c.headers.authorization === 'Bearer ghs')).toBe(true);
   });
 
+  test('3098: a named branch that is not the default is read but its commits are not counted', async () => {
+    const f = fixtureFetch('', [{ match: '/pulls?', json: [] }, { match: '/tags?per_page', json: [] }, { match: /repos\/acme\/shop$/, json: { default_branch: 'main' } },
+      { match: 'repos/acme/shop/commits?sha=release', json: [{ sha: 'aaa1111' }] },
+      { match: 'commits/aaa1111', json: detail('aaa1111', '2026-11-01T10:00:00Z', 'feat(orders): start', []) }]);
+    const [batch] = await drain(gitConnector.discover(testContext(GitConfigSchema.parse({ repositories: ['acme/shop'], branch: 'release' }), f.fetch)));
+    expect([batch!.changes![0]!.branch, batch!.changes![0]!.counted]).toEqual(['release', undefined]);
+    expect(batch!.changes![0]!.commits[0]!.author).toEqual({ name: 'Ada Example', email: 'ada@example.com' });
+  });
+
   test('reads a commit once: the next run takes it from what it kept, and paths narrow the files', async () => {
     const kept = keptStore();
     const config = GitConfigSchema.parse({ repositories: ['acme/shop'], branch: 'main', paths: ['src/'] });
     await drain(gitConnector.discover({ ...testContext(config, api().fetch), kept }));
     const again = api();
     const [batch] = await drain(gitConnector.discover({ ...testContext(config, again.fetch), kept: keptStore(kept.entries()) }));
-    expect(again.calls.map((c) => c.url)).toEqual(['https://api.github.com/repos/acme/shop/commits?sha=main&per_page=100&page=1', 'https://api.github.com/repos/acme/shop/tags?per_page=100&page=1']);
+    expect(again.calls.map((c) => c.url)).toEqual(['https://api.github.com/repos/acme/shop', 'https://api.github.com/repos/acme/shop/commits?sha=main&per_page=100&page=1', 'https://api.github.com/repos/acme/shop/tags?per_page=100&page=1']);
     expect(batch!.changes![0]!.commits.map((c) => c.files.length)).toEqual([1, 0, 1]);
   });
 
@@ -180,7 +190,7 @@ describe('git connector', () => {
     expect(commits[2]!.release).toEqual({ tag: 'v1.0.0', at: '2026-11-03T10:00:00.000Z' });
     expect(commits[0]!.release).toBeUndefined();
     expect(BatchSchema.safeParse(batch).success).toBe(true);
-    const again = fixtureFetch('', [{ match: '/tags?per_page', json: [{ name: 'v1.0.0', commit: { sha: 'ccc3333' } }] }, { match: 'commits?sha=main', json: [{ sha: 'ccc3333' }, { sha: 'bbb2222' }, { sha: 'aaa1111' }] }]);
+    const again = fixtureFetch('', [{ match: /repos\/acme\/shop$/, json: { default_branch: 'main' } }, { match: '/tags?per_page', json: [{ name: 'v1.0.0', commit: { sha: 'ccc3333' } }] }, { match: 'commits?sha=main', json: [{ sha: 'ccc3333' }, { sha: 'bbb2222' }, { sha: 'aaa1111' }] }]);
     const [second] = await drain(gitConnector.discover({ ...testContext(config, again.fetch), kept: keptStore(kept.entries()) }));
     expect(second!.changes![0]!.commits[2]!.release?.tag).toBe('v1.0.0');
     expect(again.calls.some((c) => c.url.includes('compare'))).toBe(false);

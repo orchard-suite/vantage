@@ -7,12 +7,14 @@
  * subgroups included.
  */
 import { fetchJson, fetchOk, HttpError, type ConnectorContext } from '../../connector.ts';
-import { listed, PAGE, type Forge, type RunState } from './forge.ts';
+import { authorOf, listed, PAGE, type Forge, type RunState } from './forge.ts';
 
 interface ListedCommit {
   id: string;
   message: string;
   committed_date?: string;
+  author_name?: string | null;
+  author_email?: string | null;
 }
 
 interface FileDiff {
@@ -102,7 +104,8 @@ export async function gitlabForge(ctx: ConnectorContext<{ token?: string | undef
         async commit(sha) {
           const c = seen.get(sha) ?? (await get<ListedCommit>(`/repository/commits/${sha}`));
           const files = await listed(FILES_MAX, (n) => get<FileDiff[]>(`/repository/commits/${sha}/diff?per_page=${PAGE}&page=${n}`));
-          return { sha: c.id, ...(c.committed_date ? { at: c.committed_date } : {}), message: c.message, files: files.map((f) => ({ path: f.new_path, ...(f.diff ? { patch: f.diff } : {}) })) };
+          const author = authorOf(c.author_name, c.author_email);
+          return { sha: c.id, ...(c.committed_date ? { at: c.committed_date } : {}), message: c.message, ...(author ? { author } : {}), files: files.map((f) => ({ path: f.new_path, ...(f.diff ? { patch: f.diff } : {}) })) };
         },
       };
     },

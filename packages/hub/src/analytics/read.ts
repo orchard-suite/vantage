@@ -6,6 +6,11 @@
  * reader may open count, so a person and an admin read the same view over
  * what each may see. `mine` keeps the facts the reader's own runs and
  * agents made. The text space and the Analytics tab draw the same answer.
+ *
+ * Commits on default branches (VAN-3098) count in the totals and each day
+ * as context, never a target. A person's own count is a number about that
+ * person: in the rows by person it shows only to them and to org admins
+ * until the analytics grant (VAN-3094) opens it wider.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -101,10 +106,13 @@ export interface Counts {
   readonly wait50: number | null;
   /** How long asks and approvals waited, all told. */
   readonly waited: number;
+  /** Commits that landed on default branches (VAN-3098). */
+  readonly commits: number;
 }
 
-/** One row of a breakdown: who or where, and its counts. */
-export interface Row extends Counts {
+/** One row of a breakdown: who or where, and its counts; a person's commits are null to a reader who may not see them. */
+export interface Row extends Omit<Counts, 'commits'> {
+  readonly commits: number | null;
   readonly id: string | null;
   readonly name: string;
   /** For an agent: its machine. */
@@ -161,6 +169,7 @@ interface AggRow {
   readonly approvals: string;
   readonly wait50: number | null;
   readonly waited: number | null;
+  readonly commits: string;
 }
 
 const AGG = `count(distinct ref) filter (where fact = 'run') as runs,
@@ -173,7 +182,8 @@ const AGG = `count(distinct ref) filter (where fact = 'run') as runs,
   count(*) filter (where fact = 'ask') as asks,
   count(*) filter (where fact = 'approval') as approvals,
   percentile_cont(0.5) within group (order by value) filter (where fact in ('ask', 'approval')) as wait50,
-  sum(value) filter (where fact in ('ask', 'approval')) as waited`;
+  sum(value) filter (where fact in ('ask', 'approval')) as waited,
+  count(distinct ref) filter (where fact = 'commit') as commits`;
 
 const counts = (r: AggRow | undefined): Counts => ({
   runs: Number(r?.runs ?? 0),
@@ -187,7 +197,14 @@ const counts = (r: AggRow | undefined): Counts => ({
   approvals: Number(r?.approvals ?? 0),
   wait50: r?.wait50 ?? null,
   waited: Number(r?.waited ?? 0),
+  commits: Number(r?.commits ?? 0),
 });
+
+/** Whether a row holds nothing but commits: an agent's breakdown leaves such a row out, since no agent lands a commit. */
+const onlyCommits = (c: Row): boolean => (c.commits ?? 0) > 0 && !c.runs && !c.worked && !c.shipped && !c.releases && !c.cameBack && !c.asks && !c.approvals;
+
+/** Whether a reader sees this person's own commits: the person, and org admins (VAN-3098, until the analytics grant of VAN-3094). */
+export const seesCommitsOf = (p: Pick<Principal, 'userId' | 'admin'>, userId: string | null): boolean => p.admin || (userId !== null && userId === p.userId);
 
 /** The condition every read of a zoom puts on `work_facts f`, from parameter `next`. */
 export function factsWhere(p: Pick<Principal, 'orgId' | 'userId'>, z: Zoom, l: Pick<Lens, 'mine'>, next: number): { sql: string; params: unknown[] } {
@@ -234,8 +251,8 @@ export async function analyticsOf(ctx: AppContext, p: Principal, z: Zoom, l: Len
   const rank = (a: Row, b: Row): number => b.runs + b.shipped - (a.runs + a.shipped) || a.name.localeCompare(b.name);
   const rowsOf = (g: number, key: 'agent_id' | 'user_id' | 'scope' | 'workspace_id', name: (id: string | null) => { name: string; machine?: string }): Row[] =>
     of(g).map((r) => ({ id: r[key], ...name(r[key]), ...counts(r) })).sort(rank);
-  const agents = rowsOf(G_AGENT, 'agent_id', (id) => (id ? (names.agents.get(id) ?? { name: 'an agent' }) : { name: 'no agent' }));
-  const people = rowsOf(G_USER, 'user_id', (id) => ({ name: id ? (names.people.get(id) ?? 'a person') : 'nobody' }));
+  const agents = rowsOf(G_AGENT, 'agent_id', (id) => (id ? (names.agents.get(id) ?? { name: 'an agent' }) : { name: 'no agent' })).filter((r) => !onlyCommits(r));
+  const people = rowsOf(G_USER, 'user_id', (id) => ({ name: id ? (names.people.get(id) ?? 'a person') : 'nobody' })).map((r): Row => (seesCommitsOf(p, r.id) ? r : { ...r, commits: null }));
   const scopes = rowsOf(G_SCOPE, 'scope', (id) => ({ name: id ? (names.scopes.get(id) ?? id) : 'no scope' }));
   const workspaces = rowsOf(G_WORKSPACE, 'workspace_id', (id) => ({ name: id ? (names.workspaces.get(id) ?? 'a workspace') : 'none' }));
   const byDay = days.map((day) => ({ day, ...counts(of(G_DAY).find((r) => r.day === day)) }));

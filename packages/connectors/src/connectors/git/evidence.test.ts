@@ -63,6 +63,7 @@ describe('delivery evidence (VAN-3059)', () => {
       { match: `compare/${D1}...${c1}`, json: { status: 'behind' } },
       { match: 'repos/acme/shop/commits?sha=main', json: [{ sha: c1 }] },
       { match: `commits/${c1}`, json: detail },
+      { match: /repos\/acme\/shop$/, json: { default_branch: 'main' } },
     ]);
     const served = gitConnector.withDelivery!(GitConfigSchema.parse({ repositories: ['acme/shop'], branch: 'main' }), {
       branches: ['release/*'],
@@ -80,7 +81,7 @@ describe('delivery evidence (VAN-3059)', () => {
     expect([c.work, c.closes]).toEqual([['SW-12', 'PLAN-3'], ['SW-12']]);
     expect(c.branches!.map((b) => b.name)).toEqual(['main', 'release/1']);
     expect(c.deployed).toEqual([{ environment: 'production', at: '2026-11-02T00:00:00Z', revision: D1 }]);
-    const again = fixtureFetch('', [{ match: '/tags?per_page', json: [] }, { match: '/branches?per_page', json: [{ name: 'main' }, { name: 'release/1' }] }, { match: 'repos/acme/shop/commits?sha=main', json: [{ sha: c1 }] }]);
+    const again = fixtureFetch('', [{ match: /repos\/acme\/shop$/, json: { default_branch: 'main' } }, { match: '/tags?per_page', json: [] }, { match: '/branches?per_page', json: [{ name: 'main' }, { name: 'release/1' }] }, { match: 'repos/acme/shop/commits?sha=main', json: [{ sha: c1 }] }]);
     const [second] = await drain(gitConnector.discover({ ...testContext(served, again.fetch), kept: keptStore(kept.entries()) }));
     expect(second!.changes![0]!.commits[0]!.deployed).toEqual(c.deployed);
     expect(again.calls.some((x) => x.url.includes('compare') || x.url.includes('/pulls'))).toBe(false);

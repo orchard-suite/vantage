@@ -1,0 +1,10 @@
+{
+  "id": "5febef5a-833d-4e14-b9c0-14cb638f91e6",
+  "name": "relay",
+  "url": "https://dev.azure.com/acme/platform/_apis/git/repositories/5febef5a-833d-4e14-b9c0-14cb638f91e6",
+  "project": { "id": "6ce954b1-ce1f-45d1-b94d-e6bf2464ba2c", "name": "platform", "state": "wellFormed" },
+  "defaultBranch": "refs/heads/main",
+  "size": 1024,
+  "remoteUrl": "https://acme@dev.azure.com/acme/platform/_git/relay",
+  "webUrl": "https://dev.azure.com/acme/platform/_git/relay"
+}

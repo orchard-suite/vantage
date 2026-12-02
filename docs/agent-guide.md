@@ -1394,12 +1394,24 @@ repository files at this commit. A folder ends in `/`; `*` is one path
 segment and `**` any depth.
 
 A `git` connector reads a repository's history from GitHub (github.com
-or an Enterprise server) or from GitLab (gitlab.com or a self-hosted
-server, API v4): `forge: gitlab` picks GitLab, and `url` names a server
-of your own. GitLab signs in with `token`, a secret reference to an
-access token that may read the API; GitHub with `token` or `app`. A
-GitLab project is named by its full path, groups included
-(`acme/platform/relay`, read as `gitlab.com/acme/platform/relay`).
+or an Enterprise server), from GitLab (gitlab.com or a self-hosted
+server, API v4), or from Azure DevOps (Services or a server):
+`forge: gitlab` picks GitLab, `forge: azure-devops` Azure DevOps, and
+`url` names a server of your own. GitLab signs in with `token`, a secret
+reference to an access token that may read the API; GitHub with `token`
+or `app`; Azure DevOps with `token`, a personal access token with Code
+(Read), and Build (Read) for pipelines. A GitLab project is named by its
+full path, groups included (`acme/platform/relay`, read as
+`gitlab.com/acme/platform/relay`). An Azure DevOps connector needs `url`,
+its organization (`https://dev.azure.com/acme`), and names a repository
+`project/name` (`platform/relay`, read as
+`dev.azure.com/acme/platform/relay`). Azure DevOps gives no diff text,
+so its commits list their files without the start of each diff.
+
+Every commit on a repository's default branch counts for its author on
+the day it landed, whether or not it names an item (VAN-3098): see
+Analytics. A `branch` other than the default is read for proof and
+staleness, but its commits are not counted.
 
 With `docs.repository` set and a `git` connector reading that repository,
 `workspace/document/stale` lists every tie a later commit touched, with
@@ -2790,7 +2802,8 @@ counts for: runs and the items they worked, items shipped with the time
 from the first claim of that cycle to shipped, releases that carried an
 item, items that came back after they shipped (a move out of a done
 state), how long asks and approvals waited (an approval is a move its
-lifecycle marks `approval`), and what run records cost. The facts are
+lifecycle marks `approval`), what run records cost, and commits that
+landed on a repository's default branch (VAN-3098). The facts are
 kept counted, not counted again on every read: the hub recounts the days
 new events fall on, and the nightly net the last five weeks. The
 analytics view, the insight detectors, and the dataset tables read the
@@ -2810,6 +2823,17 @@ same rows, so a chart and an insight never disagree.
   workspace, which is for org admins and org readers.
 - Counts cover only workspaces you may open, at every zoom. A program
   whose workspaces you cannot all open counts the ones you can.
+- **Commits are counted, not measured** (VAN-3098). Every commit a `git`
+  connector reads on a repository's default branch counts once, on the
+  day it landed, in the connector's workspace and its scope, named item
+  or not. It counts for the person whose address is its author's email:
+  their sign-in or work email, one an admin added, or a git identity
+  their catalog entry lists (see The scope tree); an author nobody holds
+  counts for nobody, and counts for them once they are known. The totals
+  and each day show commits to every reader as context, never a target.
+  A person's own count, in the rows by person, shows only to that person
+  and to org admins. Vantage keeps no lines changed, no impact score, and
+  no lines per hour.
 - Name the lens after `#`, comma separated: `mine` keeps the facts of
   your own runs and agents, `week:2026-11-23` names the seven days from
   that day, and `agents`, `people`, `scopes`, `workspaces`, or `load`
@@ -4365,6 +4389,7 @@ workspaces:
     steward: { department: head, team: lead, program: team }
     facets: facets                # the field that holds facets
     addresses: [email, emails]    # a steward's own entry: the fields that list their addresses
+    gitIdentities: [git]          # a person's entry: the fields that list the emails they commit as
     topics: delegations           # optional: the field that holds the topics a scope hands out
   ```
 
@@ -4382,6 +4407,12 @@ workspaces:
   reads the people the tree names (its `blueprints` list the person
   kind, filtered to stewards). A steward with no such entry and no
   address resolves to nobody, and the `steward-unresolved` insight says so.
+- A person's entry may list the emails they commit as in the fields
+  `gitIdentities:` names (`git` unless it says). Each becomes an address
+  of whoever holds an address the entry lists, so their commits count for
+  them (VAN-3098); an email someone else holds stays theirs. To match
+  every developer and not only stewards, have the catalog connector read
+  every person, with their `git` field.
 
 ### Topics
 
