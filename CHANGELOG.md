@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.131.0](https://github.com/orchard-suite/vantage/compare/v4.130.0...v4.131.0) (2026-12-02)
+
+### Features
+
+* **vantage:** glossary terms at a scope ([ec3403d](https://github.com/orchard-suite/vantage/commit/ec3403dbf99c1e99a97de5b51f7c648a021bc6a1))
+
+### Bug Fixes
+
+* **vantage:** break the tickets and journal import loop ([3272212](https://github.com/orchard-suite/vantage/commit/327221239fa4f62ca9494ac68b3ec288d45ec522))
+
 ## [4.130.0](https://github.com/orchard-suite/vantage/compare/v4.129.0...v4.130.0) (2026-12-02)
 
 ### Features
