@@ -14,7 +14,7 @@ import { listMentions, type MentionItem } from '../mentions.ts';
 import { deskQueue, type Desk } from './queue.ts';
 
 /** How long a mention stays on the Desk unanswered. */
-const MENTION_DAYS = 7;
+export const MENTION_DAYS = 7;
 
 /** The most rows each check list reads. */
 const CHECK_PAGE = 20;
