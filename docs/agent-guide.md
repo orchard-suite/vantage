@@ -2541,6 +2541,7 @@ does not match. A comma names any of several: `state: doing,review`,
 | `owner` | `me`, an email, `team:<slug>`, or `none` |
 | `holder` | `me`, an email, or `none` |
 | `asker`, `watcher`, `working` | `me` or an email; `working` is a live run of that person's agents |
+| `agent` | `any`, `none`, or an agent's name: the items an agent works now under a live claim, or holds to resume |
 | `scope` | a scope, with every scope under it |
 | `delegated`, `proof` | `yes` or `no`; proof is parts or a link named as proof |
 | `label` | `name=value`, `name=*` for any value, `name=` for none; a text label holding a list joined by `, ` matches any one value |

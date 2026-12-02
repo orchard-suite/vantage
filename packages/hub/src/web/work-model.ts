@@ -22,6 +22,7 @@ import type { Sort } from '../tracking/query.ts';
 import { readPrefs } from '../prefs/repo.ts';
 import { mineAt, placeOf, sharedAt } from '../prefs/display.ts';
 import { dayOf } from '../day.ts';
+import { whoOf } from './work-who.ts';
 import { filtersOf } from './work-bulk.ts';
 import { roadmapMount } from './work-views.ts';
 import { viewHref, viewsOf } from './work-head.ts';
@@ -144,6 +145,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   });
 
   const keep = { query: filters.query, due, fact };
+  const who = await whoOf(ctx, p, current ? [current.prefix] : kinds.map((k) => k.prefix));
   const groupings = itemGroupings(def, items, {
     ...(byState ? { stateCounts } : {}),
     ...(current ? { stateMore: (s: string) => viewHref(ws, current.prefix, 'list', { ...keep, state: s }) } : {}),
@@ -186,6 +188,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
     fact,
     factCounts,
     counts,
+    who,
     author,
     filters,
     saved,

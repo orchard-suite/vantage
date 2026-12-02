@@ -42,6 +42,8 @@ export interface FindQuery {
   readonly watcher?: string;
   /** `me`, or a person's email: the items an agent of theirs works now, under a live claim. */
   readonly working?: string;
+  /** The items an agent works now under a live claim, or holds to resume (VAN-3080): `any`, `none`, or an agent by its name or id. */
+  readonly agent?: string;
   /** `me`, or a person's email: the items held for an agent of theirs to resume, after its run ended unfinished (VAN-3080). */
   readonly resuming?: string;
   /** Only items not done and not parked. */
@@ -111,6 +113,13 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
   // A run that ended or went quiet works nothing, though the pass has not yet ended its claim (VAN-3080).
   if (q.resuming) add((n) => `(i.resume_until > now() and (i.claim_user is null or i.claim_until <= now()) and exists (select 1 from agents a where a.id = i.resume_agent and a.user_id = $${n}))`, await person(q.resuming));
   if (q.working) add((n) => `(i.claim_user = $${n} and i.claim_agent is not null and i.claim_until > now() and not exists (select 1 from runs r where r.org_id = i.org_id and r.id = i.claim_run and ${RUN_GONE_SQL}))`, await person(q.working));
+  if (q.agent) {
+    // An agent holds an item while its claim lives and its run has not gone quiet, or while the item waits for it to resume.
+    const live = (ids: string): string => `((i.claim_agent ${ids} and i.claim_until > now() and not exists (select 1 from runs r where r.org_id = i.org_id and r.id = i.claim_run and ${RUN_GONE_SQL})) or (i.resume_agent ${ids} and i.resume_until > now() and (i.claim_user is null or i.claim_until <= now())))`;
+    if (q.agent === 'any') where.push(live('is not null'));
+    else if (q.agent === 'none') where.push(`not ${live('is not null')}`);
+    else add((n) => live(`in (select a.id from agents a where a.org_id = i.org_id and (a.id = $${n} or lower(a.name) = lower($${n})))`), q.agent);
+  }
   if (q.open) where.push("i.class not in ('done', 'parked')");
   if (q.keys) add((n) => `i.key = any($${n}::text[])`, [...q.keys]);
   if (q.ids) add((n) => `i.id = any($${n}::text[])`, [...q.ids]);

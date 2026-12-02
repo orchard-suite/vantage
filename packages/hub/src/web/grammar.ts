@@ -129,6 +129,8 @@ export interface MenuItem {
   /** The current choice of a menu that picks one. */
   readonly checked?: boolean;
   readonly icon?: IconName;
+  /** A mark drawn before the label in place of an icon, as HTML: a person's face, an agent's. */
+  readonly lead?: string;
 }
 
 /**
@@ -140,7 +142,7 @@ export function menuButton(o: { readonly label: string; readonly items: readonly
   const pick = o.items.some((i) => i.checked !== undefined);
   const items = o.items
     .map((i) => {
-      const icon = i.icon ? ico(i.icon, 14) : '';
+      const icon = i.lead ?? (i.icon ? ico(i.icon, 14) : '');
       if (i.href) return `<a role="menuitem" href="${attr(i.href)}">${icon}${escapeHtml(i.label)}</a>`;
       return `<button type="button" role="${pick ? 'menuitemradio' : 'menuitem'}"${pick ? ` aria-checked="${i.checked === true}"` : ''} data-value="${attr(i.value ?? i.label)}">${icon}${escapeHtml(i.label)}</button>`;
     })

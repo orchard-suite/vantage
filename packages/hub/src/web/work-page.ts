@@ -24,6 +24,7 @@ import type { Display, Source, ViewId } from './list/display.ts';
 import type { ListSource } from './list/model.ts';
 import { LIST_CSS } from './list/look.ts';
 import { viewHref, workHead, workTabs } from './work-head.ts';
+import { whoMenus, type Who } from './work-who.ts';
 
 export { itemUrl };
 
@@ -61,6 +62,8 @@ export interface WorkTabModel {
   readonly fact?: Fact | undefined;
   readonly factCounts: Readonly<Partial<Record<Fact, number>>>;
   readonly counts: Readonly<Record<string, number>>;
+  /** The people and agents the Owner and Holder menus offer. */
+  readonly who?: Who;
   readonly author: boolean;
   readonly filters: WorkFilters;
   readonly saved: readonly SavedQuery[];
@@ -99,13 +102,15 @@ function facts(ws: AccessibleWorkspace, m: WorkTabModel, view: ViewId | undefine
 }
 
 /** The menus beside the query: the kind's states and its due dates, each a link that keeps the rest. */
-function menus(ws: AccessibleWorkspace, m: WorkTabModel, view: ViewId | undefined): { states?: FilterMenu; due?: FilterMenu; clear?: string } {
+function menus(ws: AccessibleWorkspace, m: WorkTabModel, view: ViewId | undefined): { states?: FilterMenu; due?: FilterMenu; owner?: FilterMenu; holder?: FilterMenu; clear?: string } {
   const k = m.current;
   const keep = { query: m.filters.query, fact: m.fact };
   const states: FilterMenu | undefined = k && [{ label: 'Any state', href: viewHref(ws, k.prefix, view, { ...keep, due: m.due }), checked: !m.state }, ...k.definition.states.map((s) => ({ label: `${s.text} ${m.counts[s.id] ?? 0}`, href: viewHref(ws, k.prefix, view, { ...keep, due: m.due, state: s.id }), checked: m.state === s.id }))];
   const due: FilterMenu | undefined = m.dueCounts && [{ label: 'Any due date', href: viewHref(ws, k?.prefix, view, { ...keep, state: m.state }), checked: !m.due }, { label: `Overdue ${m.dueCounts.overdue}`, href: viewHref(ws, k?.prefix, view, { ...keep, state: m.state, due: 'overdue' }), checked: m.due === 'overdue' }, { label: `Due soon ${m.dueCounts.soon}`, href: viewHref(ws, k?.prefix, view, { ...keep, state: m.state, due: 'soon' }), checked: m.due === 'soon' }];
   const narrowed = m.filters.query || m.state || m.due || m.fact;
-  return { ...(states ? { states } : {}), ...(due ? { due } : {}), ...(narrowed ? { clear: viewHref(ws, k?.prefix, view) } : {}) };
+  // People and agents side by side: who owns it, who holds it, which agent works it (VAN-5017).
+  const who = m.who && whoMenus(m.who, m.filters.query, (query) => viewHref(ws, k?.prefix, view, { query, state: m.state, due: m.due, fact: m.fact }));
+  return { ...(states ? { states } : {}), ...(who ? who : {}), ...(due ? { due } : {}), ...(narrowed ? { clear: viewHref(ws, k?.prefix, view) } : {}) };
 }
 
 export function workTab(ws: AccessibleWorkspace, m: WorkTabModel): string {
