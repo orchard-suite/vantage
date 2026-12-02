@@ -136,6 +136,19 @@ export interface ConflictPin {
   readonly holds: string;
 }
 
+/** A domain an edition's lines reach by (VAN-3092): the topic, the scope that handed it out, who holds it, and when a reader is in it. */
+export interface DomainPin {
+  readonly topic: string;
+  /** The scope that handed it out, where its lines reach from. */
+  readonly scope: ScopeKey;
+  /** The scope that holds it, or the one workspace. */
+  readonly owner?: string;
+  readonly workspace?: string;
+  readonly steward?: string;
+  /** When a reader is in the domain, in one sentence. */
+  readonly applies?: string;
+}
+
 export const BOTH = 'both';
 
 export interface EditionBody {
@@ -145,6 +158,8 @@ export interface EditionBody {
   readonly pages: readonly PagePin[];
   /** Present only when a conflict is open, so an edition with none keeps its hash. */
   readonly conflicts?: readonly ConflictPin[];
+  /** The domains its domain lines reach by, in topic order; present only when one does, so an edition with none keeps its hash (VAN-3092). */
+  readonly domains?: readonly DomainPin[];
 }
 
 export const EMPTY_BODY: EditionBody = { lines: [], packs: [], exceptions: [], pages: [] };

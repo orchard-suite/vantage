@@ -14,7 +14,7 @@ import { badRequest, HttpError } from '../http.ts';
 import { lineage, listScopes } from '../scopes/repo.ts';
 import { scopeSetting } from '../scopes/setting.ts';
 import { fieldTitle, resolveProfile, type ProfileField } from '../scopes/profile.ts';
-import type { Change, Edition, PackPin, StandardLine } from './model.ts';
+import type { Change, DomainPin, Edition, PackPin, StandardLine } from './model.ts';
 import { BOTH, ESTATE, scopeKey, scopeName, splitBinding } from './model.ts';
 import { editionOf } from './repo.ts';
 import { StandardSettingSchema, standardSetting, type StandardSetting } from './setting.ts';
@@ -51,6 +51,12 @@ export function lineText(l: StandardLine, bent = 0): string {
     x.checked_by.length ? `checked by ${x.checked_by.join(', ')}` : '',
   ].filter(Boolean);
   return `- ${x.binding} (${x.binds.join(', ')}${x.locked ? ', locked' : ''}): ${x.line} ${l.ref}, ${pathText(l)}${extra.length ? `; ${extra.join('; ')}` : ''}${l.held !== undefined ? `; held back by conflicts/${l.held}` : ''}${bent ? `; bent by ${bent} exception${bent === 1 ? '' : 's'}` : ''}`;
+}
+
+/** Who holds a domain and when it applies, in a sentence or two. */
+export function domainText(d: DomainPin): string {
+  const to = d.owner !== undefined ? `scope ${d.owner}` : `workspace ${d.workspace}`;
+  return `Handed out by ${scopeName(d.scope)} to ${to}${d.steward ? `; steward ${d.steward}` : ''}. ${d.applies ? `It applies ${d.applies.replace(/[.\s]+$/, '')}.` : 'It says nothing yet of when it applies.'} Its lines bind everyone in the domain.`;
 }
 
 export function packText(p: PackPin): string {
@@ -119,10 +125,13 @@ export function standardText(head: ScopeHead, e: Edition | undefined): string {
     ...(b.conflicts?.length ? { conflicts: b.conflicts.length } : {}),
   };
   const out = [`---\n${stringify(header, { lineWidth: 0 })}---`, ...profile];
-  const areas = [...new Set(b.lines.map((l) => l.area))];
   const bent = (l: StandardLine): number => b.exceptions.filter((x) => x.line_record === l.record).length;
-  for (const area of areas) out.push('', `## ${area}`, '', ...b.lines.filter((l) => l.area === area).map((l) => lineText(l, bent(l))));
-  if (!areas.length) out.push('', 'No line reaches this scope.');
+  // Domain lines first, by domain, with who holds it and when it applies; then the house lines by area (VAN-3092).
+  for (const d of b.domains ?? []) out.push('', `## Domain ${d.topic}`, '', domainText(d), '', ...b.lines.filter((l) => l.topic === d.topic && l.from === d.scope).map((l) => lineText(l, bent(l))));
+  const house = b.lines.filter((l) => l.topic === undefined);
+  const areas = [...new Set(house.map((l) => l.area))];
+  for (const area of areas) out.push('', `## ${area}`, '', ...house.filter((l) => l.area === area).map((l) => lineText(l, bent(l))));
+  if (!b.lines.length) out.push('', 'No line reaches this scope.');
   if (b.packs.length) out.push('', '## Packs', '', ...b.packs.map(packText));
   if (b.pages.length) out.push('', '## Procedures', '', ...b.pages.map((p) => `- ${p.page} (${p.title}): ${p.cites.join(', ')}`));
   if (b.exceptions.length) out.push('', '## Exceptions', '', ...b.exceptions.map((x) => `- exceptions/${x.exception} (${x.id}): ${x.line} bends in ${x.scope}${x.records.length ? ` for ${x.records.join(', ')}` : ''}${x.things.length ? `, things ${x.things.join(', ')}` : ''}, until ${x.ends}; granted by ${x.granted_by}; safeguard: ${x.safeguard}`));

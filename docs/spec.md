@@ -687,10 +687,34 @@ export interface IndexTarget {
   `PUT /api/v1/workspaces/:workspace/scope` answer and take the same. The
   tree and its source are an admin's to change; a workspace's scope is its
   owner's. A scope may hand out topics (VAN-3075): `topics:` maps a topic
-  name to `{ owner: <scope> }` or `{ workspace: <slug> }` and an optional
-  steward, kept in the column `scopes.topics` and, from a catalog, read
-  from the field `catalog.topics` names. `packages/hub/src/scopes/topics.ts`
-  answers which workspaces hold a topic where.
+  name to `{ owner: <scope> }` or `{ workspace: <slug> }`, an optional
+  steward, and `applies:`, the sentence that says when a reader is in the
+  domain. `packages/hub/src/scopes/topics.ts` answers which workspaces
+  hold a topic where.
+- Governance the hub keeps (VAN-3091, VAN-3092). The chart (scopes,
+  parents, groups, programs, facets) comes from the catalog when one is
+  connected; the topic hand-offs and each scope's `rules_from` are the
+  hub's for any tree source, kept as events in `governance_events` (who,
+  when, a batch per act, the batch an undo undid) and folded by
+  `packages/hub/src/scopes/governance.ts`; `listScopes` lays them over
+  the chart. `catalog.topics` is retired, and the topics a tree held moved
+  in as the first batch. A change comes from the Governance screen
+  (`/governance`), its API (`/api/v1/governance/domains`, with a dry run
+  that makes the change and builds every standard in a transaction it
+  then rolls back, answering the lines that move per scope and the
+  editions built), or a write of `scopes`. An admin changes any of it, a
+  steward their scope and those under it; org readers read it. Undo is a
+  new batch that sets each thing the batch touched back.
+- Domain lines and house lines (VAN-3092). A line with a topic is a
+  domain line and reaches from the scope that handed the topic out, down
+  the parents. A line with none is a house line: house lines come down
+  `rules_from` where a scope names one, else down the parent; the
+  estate's own lines come down the parent always. Scopes build after both
+  their parent and their `rules_from`. An edition pins the domains its
+  lines reach by (`domains`: topic, handing scope, owner or workspace,
+  steward, applies), and its text and page group domain lines by domain
+  ahead of the house lines. A proposed record states its line's reach in
+  words on its page and outline.
 - Workspace audience, level, and work kind (VAN-2015): a scope names the
   identity groups its people sign in with and the scopes it serves; with
   `access:` in the tree, the hub keeps each team workspace's grants from

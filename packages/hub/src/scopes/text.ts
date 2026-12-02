@@ -51,7 +51,7 @@ export function scopesText(s: ScopesState): string {
   if (s.setting.access) doc['access'] = s.setting.access;
   const fields = s.setting.profile;
   const profileOf = (x: Scope): Record<string, string> => Object.fromEntries([...fields.filter((f) => x.profile[f] !== undefined), ...Object.keys(x.profile).filter((f) => !fields.includes(f)).sort()].map((f) => [f, x.profile[f]!]));
-  doc['scopes'] = s.scopes.map((x) => ({ id: x.id, name: x.name, kind: x.kind, ...(x.parent ? { parent: x.parent } : {}), ...(x.steward ? { steward: x.steward } : {}), ...(x.facets.length ? { facets: [...x.facets] } : {}), ...(Object.keys(x.topics).length ? { topics: sortedTopics(x.topics) } : {}), ...(x.url ? { url: x.url } : {}), ...(Object.keys(x.profile).length ? { profile: profileOf(x) } : {}), ...(x.groups?.length ? { groups: [...x.groups] } : {}), ...(x.serves?.length ? { serves: [...x.serves] } : {}) }));
+  doc['scopes'] = s.scopes.map((x) => ({ id: x.id, name: x.name, kind: x.kind, ...(x.parent ? { parent: x.parent } : {}), ...(x.steward ? { steward: x.steward } : {}), ...(x.facets.length ? { facets: [...x.facets] } : {}), ...(Object.keys(x.topics).length ? { topics: sortedTopics(x.topics) } : {}), ...(x.rulesFrom !== undefined ? { rules_from: x.rulesFrom } : {}), ...(x.url ? { url: x.url } : {}), ...(Object.keys(x.profile).length ? { profile: profileOf(x) } : {}), ...(x.groups?.length ? { groups: [...x.groups] } : {}), ...(x.serves?.length ? { serves: [...x.serves] } : {}) }));
   // A workspace that names only its owner keeps the plain form; one that says more names each part.
   const slugs = [...new Set([...s.workspaces.keys(), ...s.programs.keys(), ...s.levels.keys(), ...s.work.keys()])].sort();
   doc['workspaces'] = Object.fromEntries(
@@ -79,7 +79,8 @@ const ScopeSchema = z
     facets: z.array(z.string().min(1).max(FACET_MAX, `a facet is at most ${FACET_MAX} characters, the most a line's reach.facets can name`)).default([]),
     url: z.string().optional(),
     profile: z.record(z.string(), z.string().nullish()).default({}).describe('The profile fields it states; one left out shows its nearest ancestor'),
-    topics: TopicsSchema.describe('The topics it hands out (VAN-3075): topic to { owner: <scope> } or { workspace: <slug> }, with a steward'),
+    topics: TopicsSchema.describe('The topics it hands out (VAN-3075): topic to { owner: <scope> } or { workspace: <slug> }, with a steward and the sentence that says when it applies; the hub keeps them for any tree source (VAN-3091)'),
+    rules_from: z.string().min(1).optional().describe('The scope it takes house lines from, when not its parent (VAN-3092); the hub keeps it for any tree source'),
     groups: z.array(z.string().min(1)).default([]).describe('The identity groups its people sign in with, as the groups claim names them'),
     serves: z.array(z.string().min(1)).default([]).describe('The scopes it works for beside its parent'),
   })
@@ -118,6 +119,8 @@ export function parseScopesText(text: string): ScopesState {
   } catch (err) {
     throw badRequest(`the scope tree is not YAML: ${(err as Error).message}`);
   }
+  const catalog = (raw as { catalog?: unknown } | null)?.catalog;
+  if (typeof catalog === 'object' && catalog !== null && 'topics' in catalog) throw badRequest('catalog.topics is retired (VAN-3091): the topics a scope hands out are the hub\'s, for a catalog tree too. Take it out of catalog: and name each scope\'s topics: under scopes, or change them on the Governance screen');
   const r = TextSchema.safeParse(raw);
   if (!r.success) throw badRequest(`the scope tree does not read: ${r.error.issues.map((i) => `${i.path.join('.') || 'text'}: ${i.message}`).join('; ')}`);
   const t = r.data;
@@ -130,7 +133,7 @@ export function parseScopesText(text: string): ScopesState {
     const stranger = stated.find(([k]) => !t.profile.includes(k));
     // A catalog's copy is read again when the fields change, so only a tree kept here must hold to them.
     if (stranger && t.source === 'hub') throw badRequest(`scope ${x.id} states profile field ${stranger[0]}, which the estate does not name; add it to profile: (${t.profile.join(', ') || 'none'})`);
-    return { id: x.id, name: x.name, kind: x.kind, ...(x.parent ? { parent: x.parent } : {}), ...(x.steward ? { steward: x.steward } : {}), facets: x.facets, ...(x.url ? { url: x.url } : {}), profile: Object.fromEntries(stated.sort(([a], [b]) => a.localeCompare(b))), topics: sortedTopics(x.topics), ...(x.groups.length ? { groups: [...new Set(x.groups)].sort() } : {}), ...(x.serves.length ? { serves: [...new Set(x.serves)].sort() } : {}) };
+    return { id: x.id, name: x.name, kind: x.kind, ...(x.parent ? { parent: x.parent } : {}), ...(x.steward ? { steward: x.steward } : {}), facets: x.facets, ...(x.url ? { url: x.url } : {}), profile: Object.fromEntries(stated.sort(([a], [b]) => a.localeCompare(b))), topics: sortedTopics(x.topics), ...(x.rules_from !== undefined ? { rulesFrom: x.rules_from } : {}), ...(x.groups.length ? { groups: [...new Set(x.groups)].sort() } : {}), ...(x.serves.length ? { serves: [...new Set(x.serves)].sort() } : {}) };
   });
   const named = Object.entries(t.workspaces ?? {});
   const part = (k: 'program' | 'level' | 'work'): Map<string, string> => new Map(named.flatMap(([slug, v]) => (typeof v !== 'string' && v[k] !== undefined ? [[slug, v[k]!] as const] : [])));
@@ -144,6 +147,25 @@ export function parseScopesText(text: string): ScopesState {
   };
 }
 
+/** Refuses governance that does not hold together on the tree: a topic handed to a scope that is not there, or rules_from that is not there, is the scope itself, or loops back. */
+export function checkGovernance(s: Scope, byId: ReadonlyMap<string, Scope>): void {
+  for (const [topic, g] of Object.entries(s.topics)) if (g.owner !== undefined && !byId.has(g.owner)) throw badRequest(`scope ${s.id} hands topic ${topic} to scope ${g.owner}, which is not in the tree; name a scope, or workspace: <slug>`);
+  if (s.rulesFrom === undefined) return;
+  if (!byId.has(s.rulesFrom)) throw badRequest(`scope ${s.id} takes house lines from ${s.rulesFrom}, which is not in the tree`);
+  if (s.rulesFrom === s.id) throw badRequest(`scope ${s.id} takes house lines from itself; leave rules_from out to take them from its parent`);
+  // A scope builds after its parent and the scope it takes house lines from, so neither may lead back to it.
+  const seen = new Set<string>();
+  const walk = (id: string): void => {
+    if (id === s.id) throw badRequest(`scope ${s.id} takes house lines from ${s.rulesFrom}, which takes them, through its parents or its own rules_from, from ${s.id}; that loop cannot build`);
+    if (seen.has(id)) return;
+    seen.add(id);
+    const at = byId.get(id);
+    if (at?.parent !== undefined) walk(at.parent);
+    if (at?.rulesFrom !== undefined) walk(at.rulesFrom);
+  };
+  walk(s.rulesFrom);
+}
+
 /** Refuses a tree an author keeps that does not hold together: an id twice, a parent that is not there, or a loop. */
 export function checkTree(scopes: readonly Scope[]): void {
   const byId = new Map<string, Scope>();
@@ -154,7 +176,7 @@ export function checkTree(scopes: readonly Scope[]): void {
   }
   for (const s of scopes) {
     if (s.parent !== undefined && !byId.has(s.parent)) throw badRequest(`scope ${s.id} names parent ${s.parent}, which is not in the tree`);
-    for (const [topic, g] of Object.entries(s.topics)) if (g.owner !== undefined && !byId.has(g.owner)) throw badRequest(`scope ${s.id} hands topic ${topic} to scope ${g.owner}, which is not in the tree; name a scope, or workspace: <slug>`);
+    checkGovernance(s, byId);
     const path = new Set<string>();
     for (let at: Scope | undefined = s; at; at = at.parent ? byId.get(at.parent) : undefined) {
       if (path.has(at.id)) throw badRequest(`scope ${s.id} is its own ancestor; a scope has one parent above it, never below`);

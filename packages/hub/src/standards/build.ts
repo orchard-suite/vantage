@@ -7,7 +7,7 @@
 import type { Scope } from '../scopes/repo.ts';
 import { canonicalJson } from '../canonical.ts';
 import { sha256 } from '../crypto.ts';
-import { BOTH, packVersion, splitBinding, type Change, type ConflictPin, type EditionBody, type PackPin, type PagePin, type ScopeKey, type StandardLine } from './model.ts';
+import { BOTH, packVersion, splitBinding, type Change, type ConflictPin, type DomainPin, type EditionBody, type PackPin, type PagePin, type ScopeKey, type StandardLine } from './model.ts';
 import type { ClashRule } from './setting.ts';
 
 /** A record's line as its registry's scope holds it, before it reaches anywhere. */
@@ -127,6 +127,21 @@ export function bindingChain(key: ScopeKey, byId: ReadonlyMap<string, Scope>): S
 export function sharedScope(a: ScopeKey, b: ScopeKey, byId: ReadonlyMap<string, Scope>): ScopeKey {
   const up = new Set(chainOf(b, byId));
   return chainOf(a, byId).find((k) => up.has(k)) ?? '';
+}
+
+/** The body with the domains its lines reach by: each topic and the scope that handed it, as the tree says now. */
+export function withDomains(body: EditionBody, byId: ReadonlyMap<string, Scope>): EditionBody {
+  const { domains: _, ...rest } = body;
+  const seen = new Map<string, DomainPin>();
+  for (const l of body.lines) {
+    if (l.topic === undefined || seen.has(`${l.from} ${l.topic}`)) continue;
+    const s = byId.get(l.from);
+    const g = s?.topics[l.topic];
+    const steward = g?.steward ?? s?.steward;
+    seen.set(`${l.from} ${l.topic}`, { topic: l.topic, scope: l.from, ...(g?.owner !== undefined ? { owner: g.owner } : {}), ...(g?.workspace !== undefined ? { workspace: g.workspace } : {}), ...(steward !== undefined ? { steward } : {}), ...(g?.applies !== undefined ? { applies: g.applies } : {}) });
+  }
+  const domains = [...seen.values()].sort((a, b) => a.topic.localeCompare(b.topic) || a.scope.localeCompare(b.scope));
+  return domains.length ? { ...rest, domains } : rest;
 }
 
 export async function hashBody(body: EditionBody): Promise<string> {

@@ -136,7 +136,7 @@ function changesCard(d: Decision, standard: string, work: readonly RailRow[]): s
   if (!x && !work.length) return '';
   const title = d.status === 'proposed' ? 'What changes if you accept' : 'What it changes';
   const said = x ? (d.status === 'proposed' ? `A line joins <a href="${escapeHtml(standard)}">the standard</a>.` : d.status === 'accepted' ? `It holds a line in <a href="${escapeHtml(standard)}">the standard</a>.` : 'It held a line in the standard.') : '';
-  const line = x ? `<div class="cs-line${d.status === 'proposed' ? ' add' : ''}">${bindingChip(x.binding)}<span>${escapeHtml(x.line)}</span></div><p class="cs-binds">Binds ${escapeHtml(x.binds.join(', '))}${x.locked ? ', locked against departures' : ''}</p>` : '';
+  const line = x ? `<div class="cs-line${d.status === 'proposed' ? ' add' : ''}">${bindingChip(x.binding)}<span>${escapeHtml(x.line)}</span></div><p class="cs-binds">Binds ${escapeHtml(x.binds.join(', '))}${x.locked ? ', locked against departures' : ''}</p>${d.reach ? `<p class="cs-binds">${escapeHtml(`It ${d.reach}.`)}</p>` : ''}` : '';
   const drives = work.length ? `<h3>Drives</h3>${work.map(railRow).join('')}` : '';
   return `<section class="cs-card" aria-labelledby="rl-ch"><h2 id="rl-ch">${title}</h2>${said ? `<p>${said}</p>` : ''}${line}${drives}</section>`;
 }

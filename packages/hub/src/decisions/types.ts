@@ -300,6 +300,8 @@ export interface Decision {
   readonly accepted: Acceptance | null;
   /** Who it waits on while it is proposed or its promotion waits (VAN-2016); null otherwise. */
   readonly waitsOn: WaitsOn | null;
+  /** Whom its position would bind, in words, while it is proposed (VAN-3092). */
+  readonly reach?: string;
 }
 
 /** Who a waiting record waits on: its rulers by address, how many must accept, and the approvals its revision has. */

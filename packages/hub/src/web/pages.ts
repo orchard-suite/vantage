@@ -55,6 +55,7 @@ import { workTabModel } from './work-model.ts';
 import { floorRoutes } from './floor-routes.ts';
 import { flowRoutes } from './flow-routes.ts';
 import { conflictRoutes } from './conflict-routes.ts';
+import { governanceRoutes } from './governance-routes.ts';
 import { mine } from '../tracking/mine.ts';
 import { spacePages, recordsHref, recordListOrder } from './space-routes.ts';
 import { recordSteps, stepsMark, STEP_SCRIPT } from './records-page.ts';
@@ -258,6 +259,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
   app.route('/', floorRoutes(ctx, frameUser, agents));
   app.route('/', flowRoutes(ctx, frameUser, agents));
   app.route('/', conflictRoutes(ctx, frameUser, agents));
+  app.route('/', governanceRoutes(ctx, frameUser, agents));
   app.route('/', deskRoutes(ctx));
 
   app.get('/import/:workspace', async (c) => {

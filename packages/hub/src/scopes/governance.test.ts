@@ -1,0 +1,169 @@
+/** Governance the hub keeps (VAN-3091): domains and rules_from as events, a dry run that names what moves, undo in one act, and the screen (VAN-3092). */
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { stringify } from 'yaml';
+import { testApp, testUser, type TestApp } from '../testing.ts';
+import { agent, type Agent } from '../mcp/testing.ts';
+import { fold, moving, undoOf, type GovernanceEvent } from './governance.ts';
+import { parseScopesText } from './text.ts';
+import { reachText } from '../standards/reach.ts';
+import type { Scope } from './repo.ts';
+
+const TREE = `source: hub
+scopes:
+  - id: acme
+    name: Acme
+    kind: organization
+    steward: dee@example.com
+    topics:
+      platform: { owner: platform, steward: pam@example.com, applies: when you build on or change the cloud platform }
+  - id: platform
+    name: Platform
+    kind: department
+    parent: acme
+    steward: pam@example.com
+  - id: finance
+    name: Finance
+    kind: department
+    parent: acme
+    steward: fay@example.com
+  - id: technology
+    name: Technology
+    kind: department
+    parent: finance
+    steward: tess@example.com
+workspaces:
+  plat: platform
+  fin: finance
+  tech: technology
+`;
+
+function record(title: string, line: string, opts: { topic?: string; status?: string } = {}): string {
+  const position = { line, binding: 'must', binds: ['people'], ...(opts.topic ? { topic: opts.topic } : {}) };
+  return `---\n${stringify({ title, status: opts.status ?? 'accepted', category: 2, decided: '2026-11-01', deciders: ['The maintainers'], position }, { lineWidth: 0 })}---\n\n## Context\n\nWhy.\n\n## Decision\n\nWhat.\n\n## Consequences\n\nWhat follows.\n`;
+}
+
+describe('governance the hub keeps', () => {
+  let t: TestApp;
+  let admin: Agent;
+  let ada: Record<string, string>;
+  const read = (address: string): Promise<string> => admin.call('vantage_read', { addresses: [address] });
+  const post = (path: string, headers: Record<string, string>, body: unknown) => t.json(`/api/v1/governance/domains/${path}`, { method: 'POST', headers, body: JSON.stringify(body) });
+
+  beforeAll(async () => {
+    t = await testApp();
+    ada = (await t.bearer('ada', { admin: true })).headers;
+    admin = await agent(t, ada);
+    for (const [name, prefix] of [['Plat', 'PLAT'], ['Fin', 'FIN'], ['Tech', 'TECH']] as const) {
+      await admin.call('vantage_tool', { tool: 'vantage_workspaces', arguments: { action: 'create', name } });
+      await admin.call('vantage_tool', { tool: 'vantage_registries', arguments: { action: 'create', workspace: name.toLowerCase(), prefix, name: `${name} decisions` } });
+    }
+    await admin.call('vantage_write', { writes: [{ address: 'scopes', text: TREE }] });
+    await admin.call('vantage_write', {
+      writes: [
+        { address: 'PLAT', text: record('Deploy through the pipeline', 'Every workload deploys through the release pipeline.', { topic: 'platform' }) },
+        { address: 'FIN', text: record('Expenses weekly', 'Finance files its expenses every week.') },
+      ],
+    });
+  }, 30_000);
+  afterAll(async () => {
+    await t.ctx.db.close();
+  });
+
+  test('a domain is grouped in the edition with who holds it and when it applies, ahead of the house lines', async () => {
+    const tech = await read('standard/technology');
+    expect(tech).toContain('## Domain platform\n\nHanded out by acme to scope platform; steward pam@example.com. It applies when you build on or change the cloud platform.');
+    expect(tech.indexOf('## Domain platform')).toBeLessThan(tech.indexOf('FIN-2001'));
+    expect(tech).toContain('FIN-2001, from finance');
+  });
+
+  test('a dry run names the lines that move and keeps nothing; saving moves them; undo puts them back in one act', async () => {
+    const change = { changes: [{ what: 'rules_from', scope: 'technology', from: 'acme' }] };
+    const dry = await post('changes', ada, { ...change, dry_run: true });
+    expect(dry.status).toBe(200);
+    expect(dry.body).toMatchObject({ status: 'dry run', changes: ['technology takes house lines from acme'] });
+    expect(dry.body['moves']).toContainEqual(expect.objectContaining({ scope: 'technology', removed: ['FIN-2001'], added: [] }));
+    expect(await read('standard/technology')).toContain('FIN-2001');
+
+    const saved = await post('changes', ada, change);
+    expect(saved.body['status']).toBe('saved');
+    const tech = await read('standard/technology');
+    expect(tech).not.toContain('FIN-2001, from');
+    expect(tech).toContain('- removed FIN-2001');
+    // The domain line still reaches from the scope that handed the domain out.
+    expect(tech).toContain('PLAT-2001');
+    expect(await read('scopes')).toContain('rules_from: acme');
+    // Who reads a workspace still follows the parent.
+    expect(await admin.call('vantage_outline', { address: 'scopes/technology' })).toContain('finance');
+
+    const undone = await post('undo', ada, { batch: saved.body['batch'] });
+    expect(undone.body['moves']).toContainEqual(expect.objectContaining({ scope: 'technology', added: ['FIN-2001'] }));
+    expect(await read('standard/technology')).toContain('FIN-2001');
+    const view = (await t.json('/api/v1/governance/domains', { headers: ada })).body as { history: { changes: string[]; undoes?: string }[] };
+    expect(view.history[0]).toMatchObject({ undoes: saved.body['batch'], changes: ['technology takes house lines from its parent'] });
+  });
+
+  test('a steward changes their own scope; anyone else is refused; an org reader reads the screen and changes nothing', async () => {
+    const tess = (await t.bearer('tess')).headers;
+    const sam = (await t.bearer('sam')).headers;
+    await testUser(t.ctx, 'rita', { reader: true });
+    const rita = (await t.bearer('rita')).headers;
+    const change = { changes: [{ what: 'rules_from', scope: 'technology', from: 'acme' }], dry_run: true };
+    expect((await post('changes', tess, change)).body['status']).toBe('dry run');
+    expect((await post('changes', tess, { changes: [{ what: 'rules_from', scope: 'finance', from: 'platform' }], dry_run: true })).status).toBe(403);
+    expect((await post('changes', sam, change)).status).toBe(403);
+    expect((await post('changes', rita, change)).status).toBe(403);
+    const page = async (h: Record<string, string>) => {
+      const res = await t.app.request('/governance', { headers: h });
+      return { status: res.status, html: await res.text() };
+    };
+    const reader = await page(rita);
+    expect(reader.status).toBe(200);
+    expect(reader.html).toContain('when you build on or change the cloud platform');
+    expect(reader.html).not.toContain('data-gov-scope');
+    expect((await page(ada)).html).toContain('data-gov-scope="technology"');
+    expect((await page(sam)).status).toBe(403);
+  });
+
+  test('a loop of rules_from and parents is refused before anything moves', async () => {
+    const r = await post('changes', ada, { changes: [{ what: 'rules_from', scope: 'finance', from: 'technology' }] });
+    expect(r.status).toBe(400);
+    expect(JSON.stringify(r.body)).toContain('that loop cannot build');
+  });
+
+  test('a proposed record says whom its line would bind, domain or house', async () => {
+    await admin.call('vantage_write', { writes: [{ address: 'FIN', text: record('Receipts kept', 'Receipts are kept seven years.', { status: 'proposed' }) }, { address: 'PLAT', text: record('Images scanned', 'Every image is scanned.', { status: 'proposed', topic: 'platform' }) }] });
+    expect(await admin.call('vantage_outline', { address: 'PLAT-2002' })).toContain('reach if accepted: binds all of Acme, by the platform domain');
+    expect(await admin.call('vantage_outline', { address: 'FIN-2002' })).toContain('reach if accepted: binds Finance and every scope below it, as a house line');
+  });
+});
+
+describe('the governance fold', () => {
+  const ev = (batch: string, change: GovernanceEvent['change'], undoes?: string): GovernanceEvent => ({ seq: 0, batch, at: new Date(0), by: 'a', surface: 'api', change, ...(undoes ? { undoes } : {}) });
+  const events = [ev('b1', { what: 'topic', scope: 'acme', topic: 'data', grant: { owner: 'dept' } }), ev('b2', { what: 'rules_from', scope: 'tech', from: 'acme' }), ev('b2', { what: 'topic', scope: 'acme', topic: 'data', grant: null })];
+
+  test('the last change to a key wins, and null takes it away', () => {
+    const s = fold(events);
+    expect(s.topics.get('acme')).toBeUndefined();
+    expect(s.rulesFrom.get('tech')).toBe('acme');
+  });
+
+  test('undo sets back each key a batch touched to what it held before', () => {
+    expect(undoOf(events, 'b2')).toEqual([{ what: 'rules_from', scope: 'tech', from: null }, { what: 'topic', scope: 'acme', topic: 'data', grant: { owner: 'dept' } }]);
+    expect(undoOf(events, 'nope')).toEqual([]);
+  });
+
+  test('a change that sets what is already there moves nothing', () => {
+    expect(moving(fold(events), [{ what: 'rules_from', scope: 'tech', from: 'acme' }])).toEqual([]);
+  });
+
+  test('catalog.topics is retired with a word on where topics live now', () => {
+    expect(() => parseScopesText('source: catalog\ncatalog: { connector: org/catalog, topics: topics }\n')).toThrow('catalog.topics is retired');
+  });
+
+  test('a house line names the scopes that take house lines from its own', () => {
+    const scope = (id: string, extra: Partial<Scope> = {}): Scope => ({ id, name: id, kind: 'team', facets: [], profile: {}, topics: {}, ...extra });
+    const tree = [scope('acme'), scope('fin', { parent: 'acme' }), scope('tech', { parent: 'fin' }), scope('ops', { parent: 'acme', rulesFrom: 'fin' })];
+    expect(reachText({ reach: { below: true, facets: [], paths: [] } }, { slug: 'f', scope: 'fin' }, tree)).toBe('binds fin and every scope below it, and ops, which takes house lines from it, as a house line');
+    expect(reachText({ reach: { below: false, facets: [], paths: [] } }, { slug: 'f', scope: null }, tree)).toBe('binds the whole estate');
+  });
+});

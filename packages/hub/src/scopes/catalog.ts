@@ -10,8 +10,7 @@ import type { ObservedModel } from '@vantage/connectors';
 import type { AppContext } from '../context.ts';
 import { connectorIn, observedModel, type SourceRow } from '../sources/repo.ts';
 import { workspaceBySlug } from '../authz.ts';
-import { replaceScopes, sortedTopics, type Scope } from './repo.ts';
-import { TopicGrantSchema, TopicName, type TopicGrant } from './topics.ts';
+import { replaceScopes, type Scope } from './repo.ts';
 import { scopeSetting, type CatalogSetting } from './setting.ts';
 import { rebuildNow } from '../standards/publish.ts';
 import { syncAccess } from './access.ts';
@@ -36,24 +35,6 @@ function facetsOf(value: unknown): string[] {
   return [];
 }
 
-/** The topics a catalog field hands out: a map, or that map as JSON text; an entry that does not read is left out. */
-export function topicsOf(value: unknown): Record<string, TopicGrant> {
-  let v = value;
-  if (typeof v === 'string') {
-    try {
-      v = JSON.parse(v);
-    } catch {
-      return {};
-    }
-  }
-  if (typeof v !== 'object' || v === null || Array.isArray(v)) return {};
-  return sortedTopics(Object.fromEntries(Object.entries(v).flatMap(([k, g]) => {
-    const name = TopicName.safeParse(k);
-    const grant = TopicGrantSchema.safeParse(g);
-    return name.success && grant.success ? [[name.data, grant.data] as const] : [];
-  })));
-}
-
 /** A profile field's value as text: a string, a number or a yes or no, or a list of strings; anything else says nothing. */
 function profileText(value: unknown): string | undefined {
   if (typeof value === 'string') return value.trim() || undefined;
@@ -69,7 +50,7 @@ function addressFacts(facts: Readonly<Record<string, unknown>> | undefined, fiel
 }
 
 /** The scopes an observed model holds, by the setting: present entities of its kinds only, each with the profile fields its entry has. */
-export function scopesFromCatalog(model: ObservedModel, setting: Pick<CatalogSetting, 'connector' | 'kinds' | 'steward' | 'facets' | 'addresses'> & Partial<Pick<CatalogSetting, 'groups' | 'groupClaim' | 'serves' | 'topics'>>, fields: readonly string[]): Scope[] {
+export function scopesFromCatalog(model: ObservedModel, setting: Pick<CatalogSetting, 'connector' | 'kinds' | 'steward' | 'facets' | 'addresses'> & Partial<Pick<CatalogSetting, 'groups' | 'groupClaim' | 'serves'>>, fields: readonly string[]): Scope[] {
   const present = Object.values(model.entities).filter((e) => e.missingSince === undefined);
   const picked = present.flatMap((e) => {
     const kind = kindOf(e.tags, e.type, setting.kinds);
@@ -104,7 +85,8 @@ export function scopesFromCatalog(model: ObservedModel, setting: Pick<CatalogSet
       ...(refused.length ? { refusedFacets: refused } : {}),
       ...(e.url !== undefined ? { url: e.url } : {}),
       profile,
-      topics: setting.topics === undefined ? {} : topicsOf(e.facts[setting.topics]),
+      // The topics it hands out are the hub's governance, never the catalog's (VAN-3091).
+      topics: {},
       ...(groups.length ? { groups } : {}),
       ...(serves.length ? { serves } : {}),
     };
@@ -118,7 +100,7 @@ export async function treeFields(ctx: AppContext, source: SourceRow): Promise<Re
   const feeds = await catalogConnector(ctx, source.org_id, setting.catalog);
   if (feeds?.id !== source.id) return undefined;
   const people: [string, string[]][] = setting.catalog.people ? [[setting.catalog.people.kind, [...setting.catalog.addresses, ...(setting.catalog.people.timeId ? [setting.catalog.people.timeId] : [])]]] : [];
-  return Object.fromEntries([...setting.catalog.kinds.map((k): [string, string[]] => [k, [setting.catalog.facets, ...(setting.catalog.topics !== undefined ? [setting.catalog.topics] : []), ...setting.profile]]), ...people]);
+  return Object.fromEntries([...setting.catalog.kinds.map((k): [string, string[]] => [k, [setting.catalog.facets, ...setting.profile]]), ...people]);
 }
 
 /**

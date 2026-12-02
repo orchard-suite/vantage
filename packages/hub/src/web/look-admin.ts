@@ -199,6 +199,7 @@ a.a-row:hover{background:var(--hover)}
 .gov-tree>li{padding:10px 14px 10px calc(14px + var(--d,0) * 18px);box-shadow:0 0 0 .5px var(--line)}
 .gov-tree details summary{cursor:pointer;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px}
 .gov-tree .gov-sets{color:var(--muted);font-size:var(--fs-s)}
+.gov-hand{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px;font-size:var(--fs-m)}
 .gov-table{width:100%;border-collapse:collapse;font-size:var(--fs-m)}
 .gov-table th{font:var(--caps);letter-spacing:var(--caps-track);color:var(--faint);text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
 .gov-table td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
