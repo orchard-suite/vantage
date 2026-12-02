@@ -17,9 +17,9 @@ export const HISTORY_CHANGES_MAX = 50;
 /** The longest value a history change copies; a longer one, or one of several lines, is named by its field alone. */
 export const HISTORY_VALUE_MAX = 160;
 
-/** A history value as a ticket keeps it: one short line, or left out. */
-export const historyValue = (v: string | null | undefined): string | undefined => {
-  const t = v?.trim();
+/** A history value as a ticket keeps it: one short line, or left out. A tracker may send a number, which reads as its digits, or something else, which is left out. */
+export const historyValue = (v: unknown): string | undefined => {
+  const t = typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : undefined;
   return t && t.length <= HISTORY_VALUE_MAX && !t.includes('\n') ? t : undefined;
 };
 

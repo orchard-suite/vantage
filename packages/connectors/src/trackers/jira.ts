@@ -178,7 +178,8 @@ interface JiraHistory {
   author?: JiraUser;
   /** An ISO time, or milliseconds since the epoch from the bulk read. */
   created: string | number;
-  items?: { field: string; fromString?: string | null; toString?: string | null }[];
+  /** Jira's own words for each value; not always a string, so each is checked. */
+  items?: { field: string; fromString?: unknown; toString?: unknown }[];
 }
 
 /** Jira's words for the system fields its change log names by id. */
