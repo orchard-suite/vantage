@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.91.0](https://github.com/orchard-suite/vantage/compare/v4.90.0...v4.91.0) (2026-12-02)
+
+### Features
+
+* **vantage:** show a person their own load ([6c5f4de](https://github.com/orchard-suite/vantage/commit/6c5f4dea30ff4872850f7807b30ad77fb2dfdbdc))
+
 ## [4.90.0](https://github.com/orchard-suite/vantage/compare/v4.89.0...v4.90.0) (2026-12-01)
 
 ### Features
