@@ -1,17 +1,15 @@
 -- What a time system connector reads (VAN-3097): each push replaces whole
--- periods of hours, planned hours, and labor cost, and brings the people,
--- charge lines, and working calendars they name. These are the daily
--- counts of time from the time system, one row per person, charge line,
--- and day; time a person logs on an item is a separate source, kept in
--- the item log. People and programs are matched when the rows are read,
--- so a change to a catalog or a program's charge lines needs no reload.
+-- periods of hours and labor cost, and brings the people, charge lines,
+-- and working calendars they name; its planned time goes to time_planned.
+-- These are the daily counts of time from the time system, one row per
+-- person, charge line, and day; time a person logs in Vantage is a
+-- separate source, kept in the item log and time_log. People and programs
+-- are matched when the rows are read, so a change to a catalog or to the
+-- organization's charge lines needs no reload.
 create table time_sources (
   source_id text primary key references sources(id) on delete cascade,
   org_id text not null references orgs(id) on delete cascade,
   system text not null,
-  -- The organization's expected hours a working day, and its working weekdays (0 Sunday).
-  hours_per_day double precision not null,
-  workdays integer[] not null,
   read_at timestamptz not null default now()
 );
 
@@ -54,8 +52,6 @@ create table time_calendars (
 create table time_hours (
   source_id text not null references sources(id) on delete cascade,
   org_id text not null references orgs(id) on delete cascade,
-  -- actual: hours charged; planned: hours planned.
-  kind text not null check (kind in ('actual', 'planned')),
   person text not null,
   line text not null,
   day date not null,
@@ -83,7 +79,6 @@ create table person_time_ids (
   primary key (org_id, time_id)
 );
 
--- Labor cost by program and month leaves for the catalog (ORC-4012): a new
--- month's cost, or a program's charge lines changing, asks for a push.
+-- Labor cost by program and month leaves for the catalog (ORC-4012): a
+-- month's cost the time system changed asks for a push.
 create trigger catalog_push_time_labor after insert or update or delete on time_labor for each row execute function catalog_push_queue();
-create trigger catalog_push_scope_profile after update of profile on scopes for each row execute function catalog_push_queue();

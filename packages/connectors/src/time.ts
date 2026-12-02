@@ -67,21 +67,12 @@ export const LaborCostSchema = z
   })
   .strict();
 
-/** The organization's expected hours: what a working day holds for a person with no calendar, and the least any working day holds. */
-export const ExpectedSchema = z
-  .object({
-    hoursPerDay: z.number().min(0).max(24).default(8).describe('Hours a working day holds; a calendar that names fewer is read as this many'),
-    workdays: z.array(z.number().int().min(0).max(6)).max(7).default([1, 2, 3, 4, 5]).describe('The working weekdays for a person with no calendar, 0 Sunday to 6 Saturday'),
-  })
-  .strict();
-
 export const TimePeriodSchema = z.object({ from: Day, to: Day.describe('The day after the last') }).strict();
 
 export const TimeSchema = z
   .object({
     system: z.string().min(1).max(50).describe('The time system, such as netsuite'),
     periods: z.array(TimePeriodSchema).min(1).max(24).describe('The whole periods this push replaces'),
-    expected: ExpectedSchema.default({ hoursPerDay: 8, workdays: [1, 2, 3, 4, 5] }),
     people: z.array(TimePersonSchema).max(TIME_ROWS_MAX).default([]),
     lines: z.array(ChargeLineSchema).max(TIME_ROWS_MAX).default([]),
     calendars: z.array(CalendarSchema).max(500).default([]),
@@ -97,7 +88,6 @@ export type Calendar = z.output<typeof CalendarSchema>;
 export type Hours = z.output<typeof HoursSchema>;
 export type LaborCost = z.output<typeof LaborCostSchema>;
 export type TimePeriod = z.output<typeof TimePeriodSchema>;
-export type Expected = z.output<typeof ExpectedSchema>;
 export type Time = z.output<typeof TimeSchema>;
 export type TimeInput = z.input<typeof TimeSchema>;
 
@@ -106,15 +96,13 @@ export interface TimeSource<C> {
   readonly id: string;
   readonly configSchema: z.ZodType<C>;
   /** Everything the period holds; the connector checks it against TimeSchema before it leaves. */
-  read(ctx: ConnectorContext<C>, period: TimePeriod): Promise<Omit<TimeInput, 'system' | 'periods' | 'expected'> & { readonly warnings?: readonly string[] }>;
+  read(ctx: ConnectorContext<C>, period: TimePeriod): Promise<Omit<TimeInput, 'system' | 'periods'> & { readonly warnings?: readonly string[] }>;
 }
 
 /** What every time connector's config carries beside its own. */
 export interface TimeWindow {
   /** How many months back to read, the month under way among them. */
   readonly months: number;
-  /** The organization's expected hours, sent with every push. */
-  readonly expected: Expected;
 }
 
 const DAY_MS = 86_400_000;
@@ -145,7 +133,7 @@ export function timeConnector<C extends TimeWindow>(source: TimeSource<C>): Conn
     async *discover(ctx: ConnectorContext<C>): AsyncIterable<Batch> {
       for (const period of monthsBack(ctx.now(), ctx.config.months)) {
         const { warnings, ...read } = await source.read(ctx, period);
-        const time = TimeSchema.parse({ ...read, system: source.id, periods: [period], expected: ctx.config.expected });
+        const time = TimeSchema.parse({ ...read, system: source.id, periods: [period] });
         ctx.log.info('time period read', { from: period.from, people: time.people.length, lines: time.lines.length, hours: time.hours.length, planned: time.planned.length, labor: time.labor.length });
         yield { source: source.id, observed: ctx.now().toISOString(), partial: true, entities: [], relations: [], time, ...(warnings?.length ? { warnings: batchWarnings(warnings) } : {}) };
       }

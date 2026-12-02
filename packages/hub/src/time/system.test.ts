@@ -10,6 +10,7 @@ import { zoomOf } from '../analytics/read.ts';
 import { laborOf } from '../catalog/labor.ts';
 import { utilizationOf, windowOf } from './utilization.ts';
 import { utilizationThing } from './utilization-text.ts';
+import { sheetOf, weekDays, weekOf } from './sheet.ts';
 
 const OCTOBER: TimeInput = {
   system: 'netsuite',
@@ -20,9 +21,9 @@ const OCTOBER: TimeInput = {
     { id: '103', name: 'Eve Sample', email: 'eve@example.org' },
   ],
   lines: [
-    { id: '501:7001:33', project: '501', projectId: 'PRJ-1042', taskCode: 'DEV' },
-    { id: '502:7002:34', project: '502', projectId: 'PRJ-2001', taskCode: 'DEV' },
-    { id: '502:7003:34', project: '502', projectId: 'PRJ-2001', taskCode: 'QA' },
+    { id: '501:7001:33', project: '501', projectId: 'PRJ-1042', projectName: 'Beacon', taskName: 'Build', taskCode: 'DEV' },
+    { id: '502:7002:34', project: '502', projectId: 'PRJ-2001', projectName: 'Comet', taskName: 'Build', taskCode: 'DEV' },
+    { id: '502:7003:34', project: '502', projectId: 'PRJ-2001', projectName: 'Comet', taskName: 'Review', taskCode: 'QA' },
     { id: '509::', project: '509', projectId: 'PRJ-9999' },
   ],
   calendars: [{ id: '1', hoursPerDay: 7.5, workdays: [1, 2, 3, 4, 5], nonWorking: ['2026-10-12'] }],
@@ -49,9 +50,12 @@ async function seeded() {
   const ws = (await t.ctx.db.query<{ id: string }>("select id from workspaces where slug = 'ada'"))[0]!.id;
   await replaceScopes(t.ctx.db, org, 'hub', [
     { id: 'dept', name: 'Payments', kind: 'department', steward: 'ada@example.com', facets: [], profile: {}, topics: {} },
-    { id: 'beacon', name: 'Beacon', kind: 'program', parent: 'dept', facets: [], profile: { charge_lines: 'PRJ-1042, PRJ-2001/QA' }, topics: {} },
-    { id: 'comet', name: 'Comet', kind: 'program', parent: 'dept', facets: [], profile: { charge_lines: 'PRJ-2001' }, topics: {} },
+    { id: 'beacon', name: 'Beacon', kind: 'program', parent: 'dept', facets: [], profile: {}, topics: {} },
+    { id: 'comet', name: 'Comet', kind: 'program', parent: 'dept', facets: [], profile: {}, topics: {} },
   ]);
+  // The organization's charge lines at `time` (VAN-3095): a task code narrows a line to one program.
+  const lines = { beacon: [{ id: 'beacon', project: 'Beacon', 'project-id': 'PRJ-1042' }, { id: 'comet-qa', project: 'Comet', 'project-id': 'PRJ-2001', code: 'QA' }], comet: [{ id: 'comet', project: 'Comet', 'project-id': 'PRJ-2001' }] };
+  await t.ctx.db.query("update orgs set settings = jsonb_set(settings, '{time}', $2::jsonb) where id = $1", [org, JSON.stringify({ 'charge-lines': lines })]);
   await setWorkspaceScope(t.ctx.db, org, ws, 'dept');
   await t.ctx.db.query("insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) values ('g1', $1, $2, 'user', $3, 'viewer')", [org, ws, carol.principal.userId]);
   await t.ctx.db.query("insert into sources (id, org_id, workspace_id, name, slug, connector, config, client_id, enabled) values ('ns1', $1, $2, 'NetSuite', 'netsuite', 'push', '{}', 'ns-client', true)", [org, ws]);
@@ -62,8 +66,10 @@ async function seeded() {
 
 describe('hours from a time system', () => {
   test('a month reads as hours over capacity by program, person, and week; capacity is the calendar, never under the expected hours, less its days off', async () => {
-    const { root, push, read } = await seeded();
+    const { t, root, ada, push, read } = await seeded();
     await push(OCTOBER);
+    // Planned time is the plan the person's timesheet shows beside what they logged.
+    expect((await sheetOf(t.ctx, ada.principal, ada.principal.userId, weekDays(weekOf('2026-10-02')))).plannedTotal).toBe(8);
     const a = await read(root, 'estate');
     // October 2026 has 22 weekdays. Ada's calendar holds 7.5 hours, read as 8, and one day off: 168. Bob and Eve have none: 176 each.
     expect(a.totals).toMatchObject({ hours: 20, planned: 8, capacity: 520, people: 3 });

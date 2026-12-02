@@ -5,14 +5,14 @@
  * time system's rows:
  *
  * - A person is the hub's person the catalog gives their time system id,
- *   or the one their work email names.
- * - A charge line serves the program whose `charge_lines` profile field
- *   lists its project id, or its project id and task code as
- *   `PRJ-1042/DEV`, the task code first.
+ *   or the one their work email names (`timeUsers`).
+ * - A charge line serves the program whose charge line at `time` names it
+ *   (`programOf`); planned time, which the timesheet keeps by project and
+ *   task, is placed the same way.
  * - Capacity is each working day's hours: the person's calendar where the
- *   time system gives one, otherwise the organization's expected hours,
- *   and never under the expected hours on a working day. A day the
- *   calendar names off holds none.
+ *   time system gives one, otherwise the organization's expected hours at
+ *   `time`, and never under what that day expects. A day the calendar
+ *   names off holds none.
  * - A program's utilization is its hours over the capacity of the people
  *   who charged it in the window.
  *
@@ -29,9 +29,10 @@ import { dayOf } from '../day.ts';
 import { weekStart } from '../insights/work-facts.ts';
 import { refreshFacts } from '../analytics/count.ts';
 import { factsWhere, type Zoom } from '../analytics/read.ts';
+import { expectedOn, timeSetting, type TimeSetting } from './settings.ts';
+import { programOf } from './charge.ts';
+import { timeUsers } from './system.ts';
 
-/** The profile field a program lists its charge lines in. */
-export const CHARGE_LINES = 'charge_lines';
 /** The most rows a breakdown shows in the whole answer; its part reads up to PART_ROWS. */
 export const TIME_ROWS = 10;
 export const TIME_PART_ROWS = 100;
@@ -117,24 +118,18 @@ export interface TimeAnswer {
 const use = (hours: number, planned: number, capacity: number): Use => ({ hours: round(hours), planned: round(planned), capacity: round(capacity), utilization: capacity > 0 ? hours / capacity : null });
 const round = (n: number): number => Math.round(n * 10) / 10;
 
-interface HourRow { source_id: string; kind: 'actual' | 'planned'; person: string; line: string; day: string; hours: number }
-interface PersonRow { source_id: string; id: string; name: string; email: string | null; calendar: string | null }
-interface CalendarRow { source_id: string; id: string; hours_per_day: number; workdays: number[]; non_working: string[] }
-interface LineRow { source_id: string; id: string; project_id: string; task_code: string | null }
-interface SourceRow { source_id: string; system: string; hours_per_day: number; workdays: number[]; read_at: Date }
-
-/** Each charge line's program: the scope whose charge lines list its project and task code, then its project. */
-export async function programsOfLines(ctx: AppContext, orgId: string, lines: readonly Pick<LineRow, 'source_id' | 'id' | 'project_id' | 'task_code'>[]): Promise<Map<string, string>> {
-  const scopes = await ctx.dbRead.query<{ id: string; listed: string }>(`select id, profile ->> '${CHARGE_LINES}' as listed from scopes where org_id = $1 and profile ? '${CHARGE_LINES}'`, [orgId]);
-  const owner = new Map<string, string>();
-  for (const s of scopes) for (const e of s.listed.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean)) if (!owner.has(e)) owner.set(e, s.id);
-  const out = new Map<string, string>();
-  for (const l of lines) {
-    const p = owner.get(`${l.project_id}/${l.task_code ?? ''}`.toLowerCase()) ?? owner.get(l.project_id.toLowerCase());
-    if (p) out.set(`${l.source_id}|${l.id}`, p);
-  }
-  return out;
+/** One row of hours, by person, program, and day: charged from the time system, or planned. */
+interface Spent {
+  /** The hub's person, or the time system's `source|id` when no one in the hub is them. */
+  readonly key: string;
+  readonly userId: string | null;
+  readonly program: string | null;
+  readonly day: string;
+  readonly hours: number;
+  readonly planned: number;
 }
+
+interface CalendarRow { hours_per_day: number; workdays: number[]; non_working: string[] }
 
 /** The scopes a zoom reads hours for; undefined for every hour. */
 async function zoomScopes(ctx: AppContext, p: Principal, z: Zoom): Promise<Set<string> | undefined> {
@@ -150,13 +145,13 @@ async function zoomScopes(ctx: AppContext, p: Principal, z: Zoom): Promise<Set<s
   return out;
 }
 
-/** A person's capacity over the days, from their calendar or the expected hours, never under the expected hours on a working day. */
-function capacityOf(days: readonly string[], cal: CalendarRow | undefined, src: SourceRow): number {
+/** A person's capacity over the days: their calendar's working days less its days off, else the organization's expected hours, a working day never under what it expects. */
+function capacityOf(days: readonly string[], cal: CalendarRow | undefined, setting: TimeSetting): number {
   let n = 0;
   for (const d of days) {
-    const wd = new Date(`${d}T00:00:00Z`).getUTCDay();
-    if (cal ? !cal.workdays.includes(wd) || cal.non_working.includes(d) : !src.workdays.includes(wd)) continue;
-    n += Math.max(cal ? Number(cal.hours_per_day) : 0, Number(src.hours_per_day));
+    const expected = expectedOn(setting, d);
+    if (!cal) n += expected;
+    else if (cal.workdays.includes(new Date(`${d}T00:00:00Z`).getUTCDay()) && !cal.non_working.includes(d)) n += Math.max(Number(cal.hours_per_day), expected);
   }
   return n;
 }
@@ -164,51 +159,59 @@ function capacityOf(days: readonly string[], cal: CalendarRow | undefined, src: 
 /** The hours, capacity, and shipped work of a zoom in a window, worked out from the time system's rows. */
 export async function utilizationOf(ctx: AppContext, p: Principal, z: Zoom, w: Window): Promise<TimeAnswer> {
   const org = p.orgId;
-  const sources = await ctx.dbRead.query<SourceRow>('select source_id, system, hours_per_day, workdays, read_at from time_sources where org_id = $1', [org]);
-  const bySource = new Map(sources.map((s) => [s.source_id, s]));
-  const rows = (await ctx.dbRead.query<HourRow>("select source_id, kind, person, line, to_char(day, 'YYYY-MM-DD') as day, hours from time_hours where org_id = $1 and day >= $2::date and day < $3::date", [org, w.from, w.to])).filter((r) => bySource.has(r.source_id));
-  const lines = await ctx.dbRead.query<LineRow>('select source_id, id, project_id, task_code from time_lines where org_id = $1', [org]);
-  const programOf = await programsOfLines(ctx, org, lines);
+  const setting = await timeSetting(ctx.dbRead, org);
+  const sources = await ctx.dbRead.query<{ system: string; read_at: Date }>('select system, read_at from time_sources where org_id = $1 order by system', [org]);
+  const users = await timeUsers(ctx.dbRead, org);
+  const people = await ctx.dbRead.query<{ source_id: string; id: string; name: string; calendar: string | null }>('select source_id, id, name, calendar from time_people where org_id = $1', [org]);
+  const calendars = new Map((await ctx.dbRead.query<CalendarRow & { source_id: string; id: string }>('select source_id, id, hours_per_day, workdays, non_working from time_calendars where org_id = $1', [org])).map((c) => [`${c.source_id}|${c.id}`, c]));
+  const lines = new Map((await ctx.dbRead.query<{ source_id: string; id: string; project_id: string; project_name: string | null; task_name: string | null; task_code: string | null; service_item: string | null }>('select source_id, id, project_id, project_name, task_name, task_code, service_item from time_lines where org_id = $1', [org])).map((l) => [`${l.source_id}|${l.id}`, l]));
+  const userNames = new Map((await ctx.dbRead.query<{ id: string; label: string }>('select id, coalesce(display_name, email, subject) as label from users where org_id = $1', [org])).map((u) => [u.id, u.label]));
+  // Each person by the key their hours sum under: the hub's person where there is one, with the name and calendar the time system gives.
+  const who = new Map<string, { name: string; calendar?: CalendarRow }>();
+  for (const x of people) {
+    const key = users.get(`${x.source_id}|${x.id}`) ?? `${x.source_id}|${x.id}`;
+    const cal = x.calendar ? calendars.get(`${x.source_id}|${x.calendar}`) : undefined;
+    who.set(key, { name: x.name, ...(cal ? { calendar: cal } : {}) });
+  }
+  const charged = await ctx.dbRead.query<{ source_id: string; person: string; line: string; day: string; hours: number }>("select source_id, person, line, to_char(day, 'YYYY-MM-DD') as day, hours from time_hours where org_id = $1 and day >= $2::date and day < $3::date", [org, w.from, w.to]);
+  const planned = await ctx.dbRead.query<{ user_id: string; day: string; project: string; task: string; hours: number }>("select user_id, to_char(day, 'YYYY-MM-DD') as day, project, task, hours from time_planned where org_id = $1 and day >= $2::date and day < $3::date", [org, w.from, w.to]);
+  const all: Spent[] = [
+    ...charged.map((r): Spent => {
+      const l = lines.get(`${r.source_id}|${r.line}`);
+      const userId = users.get(`${r.source_id}|${r.person}`) ?? null;
+      return { key: userId ?? `${r.source_id}|${r.person}`, userId, program: l ? programOf(setting, { projectId: l.project_id, projectName: l.project_name, taskName: l.task_name, taskCode: l.task_code, serviceItem: l.service_item }, r.day) : null, day: r.day, hours: Number(r.hours), planned: 0 };
+    }),
+    ...planned.map((r): Spent => ({ key: r.user_id, userId: r.user_id, program: programOf(setting, { projectId: r.project, projectName: r.project, taskName: r.task || null }, r.day), day: r.day, hours: 0, planned: Number(r.hours) })),
+  ];
   const scopes = await zoomScopes(ctx, p, z);
-  const inZoom = rows.filter((r) => !scopes || scopes.has(programOf.get(`${r.source_id}|${r.line}`) ?? ''));
-  // People: the catalog's time system id first, then the work email.
-  const people = await ctx.dbRead.query<PersonRow>('select source_id, id, name, email, calendar from time_people where org_id = $1', [org]);
-  const ids = new Map((await ctx.dbRead.query<{ time_id: string; user_id: string }>('select time_id, user_id from person_time_ids where org_id = $1', [org])).map((r) => [r.time_id, r.user_id]));
-  const emails = new Map((await ctx.dbRead.query<{ address: string; user_id: string }>('select a.address, a.user_id from person_addresses a join users u on u.id = a.user_id where a.org_id = $1 and u.disabled_at is null and a.address = any($2::text[])', [org, people.flatMap((x) => (x.email ? [x.email] : []))])).map((r) => [r.address, r.user_id]));
-  const personOf = new Map(people.map((x) => [`${x.source_id}|${x.id}`, x]));
-  const userOf = (key: string): string | null => {
-    const x = personOf.get(key);
-    return ids.get(key.slice(key.indexOf('|') + 1)) ?? (x?.email ? (emails.get(x.email) ?? null) : null);
-  };
-  const calendars = new Map((await ctx.dbRead.query<CalendarRow>('select source_id, id, hours_per_day, workdays, non_working from time_calendars where org_id = $1', [org])).map((c) => [`${c.source_id}|${c.id}`, c]));
+  const inZoom = all.filter((r) => !scopes || scopes.has(r.program ?? ''));
   const days = Array.from({ length: Math.round((Date.parse(w.to) - Date.parse(w.from)) / DAY_MS) }, (_, i) => addDays(w.from, i));
-  const cap = (key: string, within: readonly string[] = days): number => {
-    const x = personOf.get(key);
-    return capacityOf(within, x?.calendar ? calendars.get(`${x.source_id}|${x.calendar}`) : undefined, bySource.get(key.slice(0, key.indexOf('|')))!);
+  const cap = (key: string, within: readonly string[] = days): number => capacityOf(within, who.get(key)?.calendar, setting);
+  const sum = (xs: readonly Spent[]): { hours: number; planned: number } => ({ hours: xs.reduce((n, r) => n + r.hours, 0), planned: xs.reduce((n, r) => n + r.planned, 0) });
+  const useOf = (xs: readonly Spent[], capacity: number): Use => {
+    const s = sum(xs);
+    return use(s.hours, s.planned, capacity);
   };
-  const sum = (xs: readonly HourRow[], kind: HourRow['kind']): number => xs.reduce((n, r) => n + (r.kind === kind ? Number(r.hours) : 0), 0);
-  const keyOf = (r: HourRow): string => `${r.source_id}|${r.person}`;
-  const group = <K>(xs: readonly HourRow[], by: (r: HourRow) => K): Map<K, HourRow[]> => xs.reduce((m, r) => m.set(by(r), [...(m.get(by(r)) ?? []), r]), new Map<K, HourRow[]>());
-  const charged = group(inZoom, keyOf);
+  const group = <K>(xs: readonly Spent[], by: (r: Spent) => K): Map<K, Spent[]> => xs.reduce((m, r) => m.set(by(r), [...(m.get(by(r)) ?? []), r]), new Map<K, Spent[]>());
+  const byPerson = group(inZoom, (r) => r.key);
   // A scope's hours belong to its programs, not its workspaces: a grant on the scope or above opens them.
   const reach = z.scope && (await readsPeopleUnder(ctx.dbRead, p, z.scope)) ? { everyone: true, workspaces: [...z.workspaces], people: [] } : await personReach(ctx.dbRead, p, z.workspaces);
-  const seen = (key: string): boolean => reach.everyone || reach.people.includes(userOf(key) ?? '');
-  const shownPeople = [...charged.entries()]
-    .filter(([key]) => seen(key))
-    .map(([key, xs]): PersonUse => ({ name: personOf.get(key)?.name ?? 'a person', userId: userOf(key), ...use(sum(xs, 'actual'), sum(xs, 'planned'), cap(key)) }))
+  const shownPeople = [...byPerson.entries()]
+    .filter(([, xs]) => reach.everyone || reach.people.includes(xs[0]!.userId ?? ''))
+    .map(([key, xs]): PersonUse => ({ name: who.get(key)?.name ?? userNames.get(key) ?? 'a person', userId: xs[0]!.userId, ...useOf(xs, cap(key)) }))
     .sort((a, b) => b.hours - a.hours || a.name.localeCompare(b.name));
   const scopeNames = new Map((await ctx.dbRead.query<{ id: string; name: string }>('select id, name from scopes where org_id = $1', [org])).map((s) => [s.id, s.name]));
-  const programs = [...group(inZoom, (r) => programOf.get(`${r.source_id}|${r.line}`) ?? null).entries()]
+  const programs = [...group(inZoom, (r) => r.program).entries()]
     .map(([id, xs]): ProgramUse => {
-      const who = [...new Set(xs.map(keyOf))];
-      return { id, name: id ? (scopeNames.get(id) ?? id) : 'no program', people: who.length, ...use(sum(xs, 'actual'), sum(xs, 'planned'), who.reduce((n, k) => n + cap(k), 0)) };
+      const keys = [...new Set(xs.map((r) => r.key))];
+      return { id, name: id ? (scopeNames.get(id) ?? id) : 'no program', people: keys.length, ...useOf(xs, keys.reduce((n, k) => n + cap(k), 0)) };
     })
     .sort((a, b) => b.hours - a.hours || a.name.localeCompare(b.name));
   const weeks: (Use & { from: string })[] = [];
   for (let from = weekStart(w.from); from < w.to; from = addDays(from, 7)) {
     const within = days.filter((d) => d >= from && d < addDays(from, 7));
     const xs = inZoom.filter((r) => r.day >= from && r.day < addDays(from, 7));
-    weeks.push({ from, ...use(sum(xs, 'actual'), sum(xs, 'planned'), [...group(xs, keyOf).keys()].reduce((n, k) => n + cap(k, within), 0)) });
+    weeks.push({ from, ...useOf(xs, [...group(xs, (r) => r.key).keys()].reduce((n, k) => n + cap(k, within), 0)) });
   }
   await refreshFacts(ctx.db, org);
   const f = factsWhere(p, z, { mine: false }, 3);
@@ -217,12 +220,12 @@ export async function utilizationOf(ctx: AppContext, p: Principal, z: Zoom, w: W
   return {
     zoom: z,
     window: w,
-    totals: { people: charged.size, ...use(sum(inZoom, 'actual'), sum(inZoom, 'planned'), [...charged.keys()].reduce((n, k) => n + cap(k), 0)) },
+    totals: { people: byPerson.size, ...useOf(inZoom, [...byPerson.keys()].reduce((n, k) => n + cap(k), 0)) },
     people: cut(shownPeople, 'people'),
     programs: cut(programs, 'programs'),
     weeks,
     shipped,
-    unplaced: round(scopes ? 0 : sum(inZoom.filter((r) => !programOf.has(`${r.source_id}|${r.line}`)), 'actual')),
+    unplaced: round(scopes ? 0 : sum(inZoom.filter((r) => !r.program)).hours),
     sizes: { people: shownPeople.length, programs: programs.length },
     reach,
     sources: sources.map((s) => ({ system: s.system, readAt: s.read_at })),

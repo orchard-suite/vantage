@@ -1,13 +1,15 @@
 /**
  * Labor cost by program and month as the catalog's `vantage_labor`
  * (ORC-4012, VAN-3097): one entity per program, month, and currency, the
- * sum of the labor cost the time system computed for the projects whose
- * charge lines the program lists. It names no person and no rate; who reads
- * it is the catalog's access on the kind. A project no program lists is
- * left out.
+ * sum of the labor cost the time system computed for each project whose
+ * charge line at `time` the program names with no task, code, or service
+ * item under it, since a project's cost cannot be split by task. It names
+ * no person and no rate; who reads it is the catalog's access on the kind.
+ * A project no program names that way is left out.
  */
 import type { AppContext } from '../context.ts';
-import { programsOfLines } from '../time/utilization.ts';
+import { programOf } from '../time/charge.ts';
+import { timeSetting } from '../time/settings.ts';
 import { PREFIX } from './kinds.ts';
 import type { Entity } from './inventory.ts';
 
@@ -15,19 +17,19 @@ import type { Entity } from './inventory.ts';
 export async function laborOf(ctx: AppContext, orgId: string): Promise<Entity[]> {
   const org = (await ctx.dbRead.query<{ slug: string }>('select slug from orgs where id = $1', [orgId]))[0]?.slug;
   if (!org) return [];
-  const costs = await ctx.dbRead.query<{ source_id: string; project: string; month: string; amount: number; currency: string }>('select source_id, project, month, amount, currency from time_labor where org_id = $1', [orgId]);
+  const costs = await ctx.dbRead.query<{ project: string; project_id: string | null; project_name: string | null; month: string; amount: number; currency: string }>(
+    'select c.project, l.project_id, l.project_name, c.month, c.amount, c.currency from time_labor c left join lateral (select project_id, project_name from time_lines l where l.source_id = c.source_id and l.project = c.project limit 1) l on true where c.org_id = $1',
+    [orgId],
+  );
   if (!costs.length) return [];
-  // A project's program is the one that lists its project id; a task code narrows a line, never a project's cost.
-  const projects = await ctx.dbRead.query<{ source_id: string; project: string; project_id: string }>('select distinct source_id, project, project_id from time_lines where org_id = $1', [orgId]);
-  const programOf = await programsOfLines(ctx, orgId, projects.map((x) => ({ source_id: x.source_id, id: x.project, project_id: x.project_id, task_code: null })));
+  const setting = await timeSetting(ctx.dbRead, orgId);
   const names = new Map((await ctx.dbRead.query<{ id: string; name: string }>('select id, name from scopes where org_id = $1', [orgId])).map((s) => [s.id, s.name]));
   const sums = new Map<string, { program: string; month: string; currency: string; amount: number }>();
   for (const c of costs) {
-    const program = programOf.get(`${c.source_id}|${c.project}`);
+    const program = programOf(setting, { projectId: c.project_id ?? c.project, projectName: c.project_name }, `${c.month}-01`, true);
     if (!program) continue;
     const key = `${program}/${c.month}/${c.currency}`;
-    const was = sums.get(key);
-    sums.set(key, { program, month: c.month, currency: c.currency, amount: (was?.amount ?? 0) + Number(c.amount) });
+    sums.set(key, { program, month: c.month, currency: c.currency, amount: (sums.get(key)?.amount ?? 0) + Number(c.amount) });
   }
   return [...sums.entries()]
     .map(([key, s]): Entity => ({

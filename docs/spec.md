@@ -2071,12 +2071,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the people, charge lines, and working calendars they name; each push
   replaces what the hub held for its periods (VAN-3097). These are the
   daily counts of time from the time system. Time a person logs on an
-  item is a separate source, kept in the item log; the two never mix.
-  People match by the catalog's time system id, then by work email; a
-  charge line goes to the program whose `charge_lines` profile field
-  lists its project and task code, then its project. Capacity is each
-  working day's hours from the person's calendar, or the organization's
-  expected hours, never under the expected hours on a working day.
+  item or the timesheet is a separate source, kept in the item log and
+  `time_log`; the two never mix. Its planned time replaces the plan the
+  timesheet shows (VAN-3095). People match by the catalog's time system
+  id, then by work email; a charge line goes to the scope whose line at
+  `time` names its project and agrees on every other key it names, the
+  most keys first. Capacity is each working day's hours from the
+  person's calendar, or the organization's expected hours at `time`,
+  never under what that day expects.
   `utilization/<zoom>` answers hours over capacity by program, person,
   and week for a month or a week, beside the items shipped in the window;
   hours by person open as numbers about people do (VAN-3094). Labor cost

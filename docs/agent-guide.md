@@ -3025,14 +3025,15 @@ its person's week; no agent's own work is ever logged as time.
 
 Hours, capacity, and planned time come from the organization's time
 system through a read connector (VAN-3097); NetSuite (`netsuite`) is the
-first. Time a person logs on an item is a separate source, kept in the
-item's history; the two never mix.
+first. Time a person logs in Vantage (above) is a separate source, kept
+in the item's history and the timesheet; the two never mix. Planned time
+from the time system is the plan the timesheet shows beside it.
 
 - **The connector reads whole months.** Each run reads the months its
   config asks for (`months`, 3 by default, the month under way among
   them), one push a month, and each push replaces everything the hub held
-  for that month: hours and planned hours by person, charge line, and
-  day; each project's labor cost for the month as the time system
+  for that month: hours by person, charge line, and day; the month's
+  planned time; each project's labor cost for the month as the time system
   computes it; and the people, charge lines (project, task, task code,
   project id, service item), and working calendars they name. It writes
   nothing, and no rate or cost by person ever leaves the time system.
@@ -3046,7 +3047,6 @@ item's history; the two never mix.
   # or auth: { kind: m2m, clientId: ns-client-id, certificateId: <the certificate's id>, privateKey: ns-private-key }
   months: 3
   currency: USD
-  expected: { hoursPerDay: 8, workdays: [1, 2, 3, 4, 5] }
   taskCode: custevent_task_code   # the project task field that holds its code, if any
   ```
 
@@ -3055,18 +3055,19 @@ item's history; the two never mix.
   `nonWorking`, `hours`, `planned`, `labor`, `projects`, `tasks`,
   `items`), with `{from}` and `{to}` for the month's first day and the day
   after its last, for an account whose records differ.
-- **Programs list their charge lines.** A program's `charge_lines`
-  profile field lists project ids, or a project id and a task code as
-  `PRJ-1042/DEV`; a line goes to the program that lists its project and
-  task code, then to the one that lists its project. Name `charge_lines`
-  in the tree's `profile:` so the catalog's copy keeps it. Hours on a line
-  no program lists count only at `estate`.
+- **Programs name their charge lines at `time`** (above). The time
+  system's line goes to the scope whose line names its project (by
+  `project-id`, or by `project` against the project's name) and agrees on
+  every other key it names (`task`, `code`, `service-item`) on the day
+  charged; where several agree, the one naming the most keys wins. Hours
+  on a line no program names count only at `estate`.
 - **People match through the catalog,** by the time system id its people
   carry (`people: { timeId: netsuite_id }` in the catalog setting, under
   Scopes), or else by their work email.
 - **Capacity** is each working day's hours from the person's calendar,
   less the days it names off; a person with none keeps the organization's
-  `expected` week. A working day never holds less than `expected.hoursPerDay`.
+  `expected` week at `time`. A working day never holds less than that day
+  expects.
 - `vantage_read utilization/<zoom>` answers the month under way:
   hours over capacity in all, each week, by program, and by person,
   beside the items shipped in the same window. `#month:2026-10` or
@@ -3081,7 +3082,9 @@ item's history; the two never mix.
   draws the week's under Utilization.
 - **Labor cost leaves as a program total.** Vantage pushes
   `vantage_labor` to the catalog: one per program, month, and currency,
-  the sum of the labor cost of the projects the program lists (ORC-4012).
+  the sum of the labor cost of each project the program names at `time`
+  with no task, code, or service item under it, since a project's cost
+  cannot be split by task (ORC-4012).
   It names no person and no rate; the catalog's access on the kind decides
   who reads it.
 

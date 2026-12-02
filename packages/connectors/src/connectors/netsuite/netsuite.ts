@@ -15,7 +15,7 @@
 import { constants, createHmac, createPrivateKey, randomBytes, sign } from 'node:crypto';
 import { z } from 'zod';
 import { HttpError, fetchJson, type ConnectorContext } from '../../connector.ts';
-import { ExpectedSchema, timeConnector, type Calendar, type ChargeLine, type Hours, type LaborCost, type TimePeriod, type TimePerson, type TimeSource } from '../../time.ts';
+import { timeConnector, type Calendar, type ChargeLine, type Hours, type LaborCost, type TimePeriod, type TimePerson, type TimeSource } from '../../time.ts';
 
 const Secret = z.string().min(1).describe('A secret reference');
 
@@ -34,7 +34,6 @@ export const NetsuiteConfigSchema = z
     auth: NetsuiteAuthSchema,
     months: z.number().int().min(1).max(24).default(3).describe('How many months back to read, the month under way among them; each run replaces them whole'),
     currency: z.string().regex(/^[A-Z]{3}$/).default('USD').describe('The currency labor cost is in'),
-    expected: ExpectedSchema.default({ hoursPerDay: 8, workdays: [1, 2, 3, 4, 5] }).describe("The organization's expected hours, for a person with no work calendar and as the least a working day holds"),
     taskCode: z.string().regex(/^[a-z][a-z0-9_]*$/).optional().describe("The project task field that holds its task code, such as custevent_task_code; without it, lines carry none"),
     queries: z.object(Object.fromEntries(QUERIES.map((q) => [q, z.string().min(1).max(4000).optional()])) as Record<QueryName, z.ZodOptional<z.ZodString>>).strict().default({}).describe('SuiteQL that replaces a default query, for an account whose records differ'),
   })
