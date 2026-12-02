@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.113.0](https://github.com/orchard-suite/vantage/compare/v4.112.0...v4.113.0) (2026-12-02)
+
+### Features
+
+* **vantage:** badge the desk with its queue count ([d13a210](https://github.com/orchard-suite/vantage/commit/d13a210b05a448dbbbe456af8d5327fdcaa19d2a))
+
 ## [4.112.0](https://github.com/orchard-suite/vantage/compare/v4.111.0...v4.112.0) (2026-12-02)
 
 ### Features
