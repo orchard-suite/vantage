@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.116.3](https://github.com/orchard-suite/vantage/compare/v4.116.2...v4.116.3) (2026-12-02)
+
+### Bug Fixes
+
+* **vantage:** one owner per class in the hub sheet ([3f4b62a](https://github.com/orchard-suite/vantage/commit/3f4b62ae3470dccf84d8611dc4684d17e69458e7))
+
 ## [4.116.2](https://github.com/orchard-suite/vantage/compare/v4.116.1...v4.116.2) (2026-12-02)
 
 ### Bug Fixes
