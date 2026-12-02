@@ -39,9 +39,9 @@ export interface ItemPageModel {
   readonly card: Card;
   readonly body: string;
   readonly moves: readonly MoveOption[];
-  /** Its timeline, oldest first, and how many events it has in all. */
+  /** Its timeline, oldest first, and how many of its oldest events it leaves out. */
   readonly timeline: readonly TimelineEntry[];
-  readonly events: number;
+  readonly older: number;
   readonly files: readonly { id: string; name: string; size: number }[];
   /** Whether the reader writes the workspace: notes and holds are theirs to make. */
   readonly author: boolean;
@@ -207,6 +207,6 @@ export function itemBody(ws: AccessibleWorkspace | undefined, m: ItemPageModel):
   const tree = `${goal}${partsSection(c.key, parts, m.author, m.partKinds)}${linksSection(c.related)}`;
   // An insight's agent labels stay out of its timeline as they stay out of its properties.
   const entries = m.insight ? m.timeline.map((e) => ({ ...e, changes: e.changes.filter((x) => !AGENT_LABELS.has(x.field.toLowerCase())) })) : m.timeline;
-  const timeline = timelineHtml(entries, m.events, m.keys, noteForm);
+  const timeline = timelineHtml(entries, m.older, m.keys, noteForm);
   return `<div class="case item-case">${partOf}${head}${chips}<div class="cs-body"><div class="cs-main">${strip}${waitWarning(c, m.keys)}${runs}${standing}${proposal}${body}${tree}${files}${timeline}</div>${side}</div></div>`;
 }

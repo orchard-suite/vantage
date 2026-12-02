@@ -17,19 +17,28 @@ import type { TimelineBy, TimelineEntry } from './item-timeline.ts';
 
 const WORD: Record<TimelineBy, string> = { person: 'People', agent: 'Agents', proof: 'Proof', tracker: 'Tracker' };
 
-export function timelineHtml(entries: readonly TimelineEntry[], total: number, keys: KeyLinks, form: string): string {
+export function timelineHtml(entries: readonly TimelineEntry[], older: number, keys: KeyLinks, form: string): string {
   const rows = entries.map((e, i) => {
     const face = e.by === 'agent' ? agentFace(e.who, false) : e.by === 'person' ? personFace(e.who) : e.by === 'tracker' ? trackerMark(e.tracker ?? e.who) : `<span class="tl-proof" aria-hidden="true">${ico('check', 12)}</span>`;
     const name = e.by === 'person' ? nameOf(e.who) : e.who;
-    const changes = e.changes.length ? `<dl class="tl-ch">${e.changes.map((c) => `<dt>${escapeHtml(c.field)}</dt><dd><s>${escapeHtml(c.from !== undefined ? named(c.from) : 'not set')}</s>${ico('right', 12)}<span>${c.to !== undefined ? keyedHtml(named(c.to), keys) : 'not set'}</span></dd>`).join('')}</dl>` : '';
+    const changes = e.changes.length ? `<dl class="tl-ch">${e.changes.map((c) => `<dt>${escapeHtml(c.field)}</dt><dd>${changeHtml(c, keys)}</dd>`).join('')}</dl>` : '';
     const text = e.text ? `<div class="tl-text">${bodyHtml(`tl-${i}`, e.text, keys)}</div>` : '';
     const proof = e.proof?.length ? `<p class="tl-pf">${e.proof.map((x) => `<code>${escapeHtml(x)}</code>`).join(' ')}</p>` : '';
     return `<li data-by="${e.by}">${face}<div class="tl-b"><p class="tl-h"><b>${escapeHtml(name)}</b>${e.for ? `<span class="tl-for">for ${escapeHtml(nameOf(e.for))}</span>` : ''}<span class="tl-tag ${e.by}">${e.by}</span><span class="tl-what">${keyedHtml(e.what, keys)}</span><time datetime="${escapeHtml(e.at)}">${escapeHtml(whenText(e.at))}</time></p>${changes}${text}${proof}</div></li>`;
   });
   const kinds = (['person', 'agent', 'proof', 'tracker'] as const).filter((b) => entries.some((e) => e.by === b));
   const filter = kinds.length > 1 ? segmented('Show', [{ label: 'All', value: 'all', pressed: true }, ...kinds.map((b) => ({ label: WORD[b], value: b }))], 'timeline') : '';
-  const older = total > entries.length ? `<p class="tl-older">It starts at the newest ${entries.length} of ${total} events; an agent reads the rest with <code>vantage_read</code>.</p>` : '';
-  return `<section class="tl" aria-labelledby="tl-h"><div class="tl-head"><h2 id="tl-h">Timeline<span class="ct">${entries.length}</span></h2>${filter}</div>${older}<ol class="tl-list" data-live="history">${rows.join('')}</ol>${form}</section>`;
+  const left = older > 0 ? `<p class="tl-older">It leaves out the oldest ${older} events; an agent reads them with <code>vantage_read</code>.</p>` : '';
+  return `<section class="tl" aria-labelledby="tl-h"><div class="tl-head"><h2 id="tl-h">Timeline<span class="ct">${entries.length}</span></h2>${filter}</div>${left}<ol class="tl-list" data-live="history">${rows.join('')}</ol>${form}</section>`;
+}
+
+/** A day with no time of day, as a tracker writes a date field: the day alone. */
+const dayOnly = (v: string): string => v.replace(/^(\d{4}-\d{2}-\d{2})[ T]00:00:00(?:\.0+)?$/, '$1');
+
+/** One field's change, old to new; a change whose values are too long to keep says only that it changed. */
+function changeHtml(c: TimelineEntry['changes'][number], keys: KeyLinks): string {
+  if (c.from === undefined && c.to === undefined) return '<span>changed</span>';
+  return `<s>${escapeHtml(c.from !== undefined ? named(dayOnly(c.from)) : 'not set')}</s>${ico('right', 12)}<span>${c.to !== undefined ? keyedHtml(named(dayOnly(c.to)), keys) : 'not set'}</span>`;
 }
 
 /** Shows the entries the filter picks. */
