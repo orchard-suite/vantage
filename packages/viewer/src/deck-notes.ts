@@ -1,0 +1,90 @@
+/**
+ * The presenter's panel under a deck's slide (VAN-3033): the slide's
+ * speaker notes, the next slide to click through to, and the time since
+ * the deck opened, restarted with a click. The panel folds from the slide
+ * bar and the choice is remembered; present mode and a phone leave it out,
+ * since the room sees that screen. The clock changes its words once a
+ * second; nothing on it moves.
+ */
+import { button, h, iconButton } from './dom.ts';
+import { recall, remember } from './storage.ts';
+
+const KEY = 'vantage:deck-notes';
+
+/** "4:12" for under an hour, "1:04:12" past it. */
+export function clock(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  const hh = Math.floor(s / 3600);
+  const mm = Math.floor((s % 3600) / 60);
+  const ss = String(s % 60).padStart(2, '0');
+  return hh ? `${hh}:${String(mm).padStart(2, '0')}:${ss}` : `${mm}:${ss}`;
+}
+
+export class SpeakerPanel {
+  readonly el = h('section', 'v-speaker');
+  /** The bar's button that folds the panel. */
+  readonly toggle: HTMLButtonElement;
+  private readonly notes = h('p', 'v-speaker-notes');
+  private readonly next = h('div', 'v-speaker-next');
+  private readonly time = h('b', 'v-speaker-time');
+  private started = Date.now();
+  private timer: ReturnType<typeof setInterval> | undefined;
+
+  constructor(private readonly goNext: () => void) {
+    this.el.setAttribute('aria-label', 'Speaker notes');
+    const col = (label: string, body: HTMLElement, cls: string): HTMLElement => {
+      const d = h('div', cls);
+      d.append(h('h3', 'v-speaker-h', label), body);
+      return d;
+    };
+    const restart = button('Restart', () => this.restart(), 'Start the clock again from zero', 'v-link');
+    const time = h('div');
+    time.append(this.time, restart);
+    this.el.append(col('Speaker notes', this.notes, 'v-speaker-col'), col('Next', this.next, 'v-speaker-col v-speaker-nx'), col('Time', time, 'v-speaker-col v-speaker-tm'));
+    this.toggle = iconButton('notes', 'Speaker notes', () => this.setShown(this.el.hidden), 'v-btn v-icon-btn v-speaker-btn');
+    this.setShown(recall(KEY) !== 'hidden', false);
+  }
+
+  /** Shows a slide's notes and the next slide's picture; `next` is undefined on the last slide. */
+  show(notes: string | undefined, next: SVGSVGElement | undefined, nextTitle: string | undefined): void {
+    this.notes.textContent = notes?.trim() || 'No notes on this slide.';
+    this.notes.classList.toggle('none', !notes?.trim());
+    if (next) {
+      const b = h('button', 'v-speaker-thumb');
+      b.type = 'button';
+      b.title = `Next: ${nextTitle ?? 'the next slide'}`;
+      b.setAttribute('aria-label', b.title);
+      b.append(next);
+      b.addEventListener('click', this.goNext);
+      this.next.replaceChildren(b);
+    } else this.next.replaceChildren(h('span', 'v-speaker-end', 'This is the last slide.'));
+    if (!this.timer) this.start();
+  }
+
+  /** The deck closed: the clock stops, and starts again from zero when one opens. */
+  stop(): void {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = undefined;
+  }
+
+  private start(): void {
+    this.started = Date.now();
+    this.tick();
+    this.timer = setInterval(() => this.tick(), 1000);
+  }
+
+  private restart(): void {
+    this.started = Date.now();
+    this.tick();
+  }
+
+  private tick(): void {
+    this.time.textContent = clock((Date.now() - this.started) / 1000);
+  }
+
+  private setShown(on: boolean, save = true): void {
+    this.el.hidden = !on;
+    this.toggle.setAttribute('aria-pressed', String(on));
+    if (save) remember(KEY, on ? 'shown' : 'hidden');
+  }
+}

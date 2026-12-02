@@ -25,12 +25,27 @@ export const SLIDE_STYLES = `
 .v-slides-stage svg{display:block;width:100%;height:100%;overflow:hidden}
 .v-slides-bar{display:flex;align-items:center;justify-content:center;gap:12px;flex:none}
 .v-slides-count{font:590 var(--fs-s) var(--mono);color:var(--ink2);min-width:72px;text-align:center}
+.v-slides-bar .v-sep{width:1px;height:18px;background:var(--line);margin:0 2px}
+.v-speaker-btn[aria-pressed=true]{background:var(--accent-soft);color:var(--accent-ink);border-color:transparent}
+.v-speaker{flex:none;display:grid;grid-template-columns:minmax(0,1fr) minmax(160px,240px) 120px;gap:20px;padding:14px 18px;border:1px solid var(--line);border-radius:var(--r-l);background:var(--panel);max-height:34%;min-height:0}
+.v-speaker-col{min-width:0;min-height:0;display:flex;flex-direction:column;gap:6px}
+.v-speaker-h{margin:0;font:var(--caps);letter-spacing:var(--caps-track);color:var(--muted)}
+.v-speaker-notes{margin:0;color:var(--ink);font-size:var(--fs-m);line-height:1.55;white-space:pre-wrap;overflow:auto;min-height:0}
+.v-speaker-notes.none{color:var(--muted)}
+.v-speaker-thumb{display:block;width:100%;aspect-ratio:16/9;padding:0;border:1px solid var(--line);border-radius:var(--r-s);overflow:hidden;background:var(--bg);cursor:pointer}
+.v-speaker-thumb:hover{border-color:var(--accent)}
+.v-speaker-thumb svg{display:block;width:100%;height:100%}
+.v-speaker-end{color:var(--muted);font-size:var(--fs-s)}
+.v-speaker-tm>div{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.v-speaker-time{font:600 var(--fs-2xl)/1.1 var(--mono);color:var(--ink);font-variant-numeric:tabular-nums}
+@container vdoc (max-width:760px){.v-speaker{grid-template-columns:minmax(0,1fr) 110px}.v-speaker-nx{display:none}}
 .v-present .v-slides{padding:0}
-.v-present .v-slides-strip,.v-present .v-slides-bar{display:none}
+.v-present .v-slides-strip,.v-present .v-slides-bar,.v-present .v-speaker{display:none}
 @media ${COMPACT}{
 .v-slides{flex-direction:column-reverse;gap:10px;padding:60px 8px 8px}
 .v-slides-strip{width:auto;height:76px;flex-direction:row;overflow-x:auto;overflow-y:hidden;padding:2px}
 .v-slides-strip li{flex:none;width:120px}
 .v-slides-n{display:none}
+.v-speaker,.v-speaker-btn,.v-slides-bar .v-sep{display:none!important}
 }
 `;

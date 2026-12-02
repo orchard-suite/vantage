@@ -2,12 +2,13 @@
  * A deck in its own slide view (VAN-3033), as slide software shows one:
  * one slide at a time, fitted whole, with a strip of every slide beside it
  * (under it on a phone), the slide's number, and buttons, arrow keys, and a
- * swipe to move. A deck never sits on the diagram canvas. The hub sends the
+ * swipe to move; under the slide, the presenter's panel (deck-notes.ts). A deck never sits on the diagram canvas. The hub sends the
  * slides as one stacked picture; each frame here shows one slide of it by
  * reference, so the deck's pictures load once however many frames show it.
  */
 import type { BundleView } from './bundle.ts';
 import { h, iconButton } from './dom.ts';
+import { SpeakerPanel } from './deck-notes.ts';
 
 const SVG = 'http://www.w3.org/2000/svg';
 /** How far a finger moves sideways before a swipe turns the slide. */
@@ -62,6 +63,7 @@ export class SlideShow {
   private readonly count = h('span', 'v-slides-count');
   private readonly prev: HTMLButtonElement;
   private readonly next: HTMLButtonElement;
+  private readonly speaker = new SpeakerPanel(() => this.step(1));
   private view: BundleView | undefined;
   private drawn = '';
   private at = 0;
@@ -71,9 +73,9 @@ export class SlideShow {
     this.prev = iconButton('prev', 'Previous slide', () => this.step(-1), 'v-btn v-icon-btn');
     this.next = iconButton('next', 'Next slide', () => this.step(1), 'v-btn v-icon-btn');
     const bar = h('div', 'v-slides-bar');
-    bar.append(this.prev, this.count, this.next);
+    bar.append(this.prev, this.count, this.next, h('span', 'v-sep'), this.speaker.toggle);
     const main = h('div', 'v-slides-main');
-    main.append(this.stage, bar);
+    main.append(this.stage, bar, this.speaker.el);
     this.strip.setAttribute('aria-label', 'Slides');
     this.el.append(this.strip, main, this.source);
     this.el.setAttribute('aria-roledescription', 'slide view');
@@ -96,6 +98,7 @@ export class SlideShow {
     this.host.root.classList.toggle('v-slideshow', deck !== undefined);
     if (!deck) {
       this.view = undefined;
+      this.speaker.stop();
       return;
     }
     const same = this.view?.id === deck.id;
@@ -166,6 +169,8 @@ export class SlideShow {
     this.next.disabled = i === slides.length - 1;
     this.strip.querySelectorAll('.v-slides-pick').forEach((b, k) => b.setAttribute('aria-current', String(k === i)));
     this.strip.children[i]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const after = slides[i + 1];
+    this.speaker.show(slides[i]!.notes, after ? frame(this.id, view, i + 1) : undefined, after?.title);
     this.host.changed(slides[i]!.id);
   }
 }

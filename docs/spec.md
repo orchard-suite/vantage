@@ -740,7 +740,13 @@ export interface IndexTarget {
   floating over it (the view tabs and list at the top left, the document
   tools at the top right). Every viewer feature stays: edit, comments,
   follow, export, presence, present, and keys. A guest link (`/g/:token`)
-  and an embed keep the viewer's own bare page.
+  and an embed keep the viewer's own bare page. A deck shows the
+  presenter's panel under the slide (its speaker notes, the next slide,
+  and the time since it opened, restarted with a click), folded from the
+  slide bar, left out in present mode and on a phone. History is a
+  timeline of versions; comparing two draws the diff with a legend and a
+  summary card: the span, how many versions and authors lie between, what
+  changed in the view, and Restore for the older one.
 - Create (C anywhere but in a field, "+ New", or the bottom bar): title
   first, then an item of any kind, a record in a registry, a page, or a
   diagram, in any space the person writes in, the open one first. An item

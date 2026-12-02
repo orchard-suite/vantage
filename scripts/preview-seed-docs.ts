@@ -2,7 +2,8 @@
  * The preview hub's documents (VANR-197): several in every space, of every
  * form the Library lists, so the Library groups and filters something real;
  * a deck with speaker notes to present by frame; a page with a few
- * versions by different people, so history has a timeline; a folder; and a
+ * versions by different people and a diagram three people changed, so
+ * history has a timeline and a compare; a folder; and a
  * large diagram, to measure how a heavy document opens.
  */
 type Headers = Record<string, string>;
@@ -67,7 +68,12 @@ export async function seedDocuments(call: Call, people: { ada: Who; sam: Who; bo
   await save(bob, spaces.beacon, handbook, second, handbookYaml, { 'pages/handbook.md': `${first}\n## Who to ask\n\nThe Platform team owns Beacon. Ask in its channel first.\n\n## How a release goes\n\nEvery release carries a signed landing proof.\n` }, 'Add how a release goes');
   await make(cy, spaces.comet, 'Comet services', smallDiagram('Comet services', 'Comet readers', 'Comet API', 'Comet store'));
   await make(cy, spaces.comet, 'Comet runbook', docYaml('Comet runbook', 'runbook', 'doc', 'pages/runbook.md'), { 'pages/runbook.md': '# Comet runbook\n\n## When the API is slow\n\nLook at the store first.\n' });
-  await make(ada, spaces.platform, 'Platform map', smallDiagram('Platform map', 'Teams', 'Platform hub', 'Platform store'));
+  // A diagram three people changed in turn: its history compares versions with a picture and a summary.
+  const mapYaml = smallDiagram('Platform map', 'Teams', 'Platform hub', 'Platform store');
+  const map = await make(ada, spaces.platform, 'Platform map', mapYaml);
+  const grown = mapYaml.replace('relations:', '  - { name: Platform queue, type: queue }\nrelations:').replace('views:', '  - { from: platform-hub, to: platform-queue, label: sends, tags: [main] }\nviews:');
+  const added = await save(bob, spaces.platform, map, map.version, grown, {}, 'Add the queue');
+  await save(cy, spaces.platform, map, added, grown.replace('{ name: Teams, type: users }', '{ name: Teams, type: users, subtitle: every team that ships }'), {}, 'Say who the teams are');
   await make(bob, spaces.platform, 'Platform handbook', docYaml('Platform handbook', 'handbook', 'doc', 'pages/handbook.md'), { 'pages/handbook.md': '# Platform handbook\n\nHow the Platform team works.\n' });
   await make(sam, spaces.payments, 'Payments flow', smallDiagram('Payments flow', 'Shoppers', 'Payments API', 'Ledger'));
   // A folder in Beacon holds its architecture.

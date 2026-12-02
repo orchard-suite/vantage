@@ -76,17 +76,34 @@ export const DOCK_STYLES = `
 .v-versions .score{font:510 var(--fs-xs) var(--mono);color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
 .v-versions .meta{display:flex;gap:8px;font-size:var(--fs-s);color:var(--muted);margin-top:2px}
 .v-versions .meta .v-link{margin-left:auto;font-size:var(--fs-s)}
+.v-versions .msg,.v-versions .meta .v-link{min-height:24px}
 .v-diffview{position:absolute;inset:0;z-index:5;background:var(--bg);display:none;flex-direction:column;overflow:auto}
 .v-diffview.show{display:flex;animation:v-fade var(--d-2) var(--ease)}
+.v-area:has(>.v-diffview.show) .v-viewcard{display:none}
 .v-diffview .bar{display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--panel);font-weight:590;position:sticky;top:0}
 .v-diffview .bar span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .v-diffview img{display:block;max-width:calc(100% - 32px);margin:16px;background:var(--panel);border-radius:var(--r-l);box-shadow:var(--shadow1)}
+.v-diff-legend{display:flex;gap:12px;flex:none;font-weight:510;font-size:var(--fs-s);color:var(--muted)}
+.v-diff-key{display:inline-flex;align-items:center;gap:6px}
+.v-swatch{display:inline-block;width:14px;height:10px;border-radius:var(--r-2xs);border:1.5px solid var(--line2);flex:none}
+.v-swatch.appeared{border-color:var(--path-emerald)}
+.v-swatch.vanished{border-style:dashed;border-color:var(--muted)}
+.v-swatch.moved{border-color:var(--path-amber)}
+.v-swatch.relabelled{border-color:var(--path-violet)}
+.v-diffcard{position:sticky;bottom:16px;align-self:flex-start;margin:auto 16px 16px;width:min(440px,calc(100% - 32px));padding:14px 16px;background:var(--raise);border-radius:var(--r-l);box-shadow:var(--shadow3);display:flex;flex-direction:column;gap:10px}
+.v-diffcard-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+.v-diffcard-h b{font:590 var(--fs-l) var(--font)}
+.v-diffcard-h span{color:var(--muted);font-size:var(--fs-s)}
+.v-diffcard-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:var(--fs-s)}
+.v-diffcard-list li{display:flex;align-items:center;gap:10px}
+.v-diffcard-acts{display:flex;gap:8px}
 .v-story-list{margin:14px 0 0;padding:12px 0 0 18px;font-size:var(--fs-s);line-height:1.5;border-top:1px solid var(--line)}
 .v-story-list li{padding:2px 0}
-.v-story-list .appeared,.v-story-list .edge-appeared{color:var(--path-emerald)}
-.v-story-list .vanished,.v-story-list .edge-vanished{color:var(--path-red)}
-.v-story-list .moved{color:var(--path-amber)}
-.v-story-list .relabelled{color:var(--path-violet)}
+.v-story-list li{color:var(--ink2)}
+.v-story-list .appeared::marker,.v-story-list .edge-appeared::marker{color:var(--path-emerald)}
+.v-story-list .vanished::marker,.v-story-list .edge-vanished::marker{color:var(--path-red)}
+.v-story-list .moved::marker{color:var(--path-amber)}
+.v-story-list .relabelled::marker{color:var(--path-violet)}
 
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media (hover:none){.v-tip{display:none!important}.v-item{min-height:40px}.v-btn{height:38px}.v-icon-btn{width:38px}.v-seg .v-btn{height:36px}.v-menu-item{height:42px}.v-rel{padding:10px 8px}}
@@ -139,6 +156,8 @@ export const DOCK_STYLES = `
 .v-diag{left:8px;right:8px;top:8px;max-width:none}
 .v-dock{position:fixed;left:0;right:0;bottom:0;top:auto;height:72%;z-index:9;border-left:none;border-top:none;border-radius:var(--r-xl) var(--r-xl) 0 0;transform:translateY(104%);transition:transform var(--d-3) var(--ease);box-shadow:var(--shadow3);padding-bottom:env(safe-area-inset-bottom)}
 .v-dock.open{transform:none}
+.v-diff-legend{display:none}
+.v-side:not(.open),.v-dock:not(.open){visibility:hidden;transition:transform var(--d-3) var(--ease),visibility 0s linear var(--d-3)}
 .v-present .v-viewcard{left:12px;right:12px;top:calc(12px + env(safe-area-inset-top))}
 .v-present .v-question{font-size:17px;-webkit-line-clamp:3}
 .v-present .v-story{left:8px;right:8px;width:auto}
