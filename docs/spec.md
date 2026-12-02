@@ -388,6 +388,11 @@ the source type, `metadata.name` the id, `metadata.annotations` facts,
 
 ### Connector interface
 
+A time system is a `TimeSource` (`packages/connectors/src/time.ts`): it
+reads one period, and `timeConnector` turns it into a connector that
+reads the months its config asks for, one push a month, each push a
+batch's `time` (VAN-3097). NetSuite is the first, through SuiteQL.
+
 ```ts
 export interface Connector {
   readonly id: string;                       // orrery, azure-resource-graph, kubectl, cloudflare, http
@@ -2029,8 +2034,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   its author's email (a sign-in, an admin's, or a git identity the
   person's catalog entry lists in the scope setting's `gitIdentities`
   fields). Commits show in the totals and each day as context; a
-  person's own count shows in the rows by person only to them and to org
-  admins. No lines changed are kept. A day is recounted whole from the log: the hub recounts the
+  person's own count shows in the rows by person only to those who may
+  read numbers about them (VAN-3094). No lines changed are kept. A day is recounted whole from the log: the hub recounts the
   days of events written since its mark, and today, before a read and
   before the detectors run; the nightly net recounts the last five weeks.
   `analytics/<zoom>` answers a week of them for a workspace, a scope with
@@ -2042,7 +2047,15 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   space, `GET /api/v1/analytics/<zoom>`, a workspace's Analytics tab, and
   `/analytics/<zoom>` give the same answer. Beside the week, a Load table
   lists each person who owns open work in the zoom, open now, with `#load`
-  reading it whole (VAN-3088). The insight detectors that
+  reading it whole (VAN-3088). Numbers by person (the rows by person and
+  the Load table) open only to the person, their manager as the catalog
+  relates them, org admins, org readers, and holders of an analytics
+  grant on the workspace or on a scope that owns it; anyone else reads
+  their own and their reports' (VAN-3094). The grant sits beside viewer
+  and author, kept as text at `analytics-grants`: a workspace's owner
+  gives it on the workspace, a scope's steward on the scope. A scope's
+  `share` there decides whether its rows by person go into the dataset
+  tables; unset, they do not. The insight detectors that
   count the same things read the same rows (VAN-3081). The same facts
   leave as summarised tables for an estate's Orrery datasets, since
   Vantage keeps no reports (ORC-0053): `GET /api/v1/analytics/tables`
@@ -2052,6 +2065,25 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   order, newest week first, counted over what the caller may open and
   kept under 60,000 bytes by dropping the oldest weeks, with
   `X-Vantage-Weeks` saying how many it kept.
+- **Time and utilization.** A time system connector reads whole periods,
+  read only: hours and planned hours by person, charge line, and day,
+  each project's labor cost by month as the time system computes it, and
+  the people, charge lines, and working calendars they name; each push
+  replaces what the hub held for its periods (VAN-3097). These are the
+  daily counts of time from the time system. Time a person logs on an
+  item or the timesheet is a separate source, kept in the item log and
+  `time_log`; the two never mix. Its planned time replaces the plan the
+  timesheet shows (VAN-3095). People match by the catalog's time system
+  id, then by work email; a charge line goes to the scope whose line at
+  `time` names its project and agrees on every other key it names, the
+  most keys first. Capacity is each working day's hours from the
+  person's calendar, or the organization's expected hours at `time`,
+  never under what that day expects.
+  `utilization/<zoom>` answers hours over capacity by program, person,
+  and week for a month or a week, beside the items shipped in the window;
+  hours by person open as numbers about people do (VAN-3094). Labor cost
+  leaves for the catalog as `vantage_labor`, one per program and month,
+  with no person and no rate (ORC-4012).
 - **Many writers.** A rewrite of a record, an item, a page, or a document
   that exists merges from the version its writer read: the version a
   write names, or the one the run last read whole. Only what the writer
@@ -2237,7 +2269,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   item (VAN-3088). Over is more than eight open and more than eight weeks
   of work, or more than eight open with none finished. The person reads
   their own on the Desk and in `@me`; analytics shows a Load table for the
-  zoom, counted over what the reader may open; the catalog carries it as
+  zoom, counted over what the reader may open, to those who may read
+  numbers about people (VAN-3094); the catalog carries it as
   `vantage_person`. It is a fact to read, never an item. A finding is filed in the insight kind
   nearest its scope and its owner is told. It ends acted on once an item
   links `came-from` it or it links `became` to an item or a record (the
@@ -2503,9 +2536,11 @@ timesheet in the time system's own shape (`packages/hub/src/time/`).
   logged time by project and task.
 - **Text.** `timesheet[/<day>|/<YYYY-MM>][/<person>]`: a week's YAML has
   `entries` (a write sets them), `suggested`, and `sheet`; a month reads
-  only. A person writes only their own; another's hours read only to
-  them and to org admins, and item history, the change feed, run events,
-  and program changes leave out another person's `timed` events.
+  only. A person writes only their own; another's hours read whole to
+  their manager, org admins, and org readers, and to an analytics grant
+  holder for the entries in the workspaces and under the scopes the grant
+  covers (VAN-3094). Item history, the change feed, run events, and
+  program changes leave out a `timed` event the reader may not see.
 - **Submission** (VAN-3096): `time.submit` (`on`, `endpoint`, `secret`)
   is an admin's; off, nothing is sent. `status: submitted` on a week, or
   `POST /time/submit`, posts it in schema version 1

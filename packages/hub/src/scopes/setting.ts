@@ -23,6 +23,15 @@ export const CatalogSettingSchema = z
     groups: z.record(z.string(), z.string().min(1)).default({}).describe("Kind to the relation that names its identity group, such as { team: group }: the group its people sign in with"),
     groupClaim: z.enum(['name', 'id']).default('name').describe("What the sign-in's groups claim carries for a group: its name (the group's entity must be read too) or the id in its catalog key"),
     serves: z.record(z.string(), z.array(z.string().min(1))).default({}).describe('Kind to the relations that name the scopes it works for beside its parent, such as { team: [develops, tests] }'),
+    people: z
+      .object({
+        kind: z.string().min(1).describe("The catalog's kind for people, such as person; their entries list their addresses in the fields addresses names"),
+        manager: z.string().min(1).optional().describe("The relation from a person to their manager, such as manager: who sees that person's numbers (VAN-3094)"),
+        timeId: z.string().min(1).optional().describe("The field that holds a person's id in the time system, such as netsuite_id (VAN-3097)"),
+      })
+      .strict()
+      .optional()
+      .describe('How the catalog names people, read on each fill'),
   })
   .strict();
 

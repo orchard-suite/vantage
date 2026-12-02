@@ -6,7 +6,8 @@
  * editions published since, and moves the bookmark to what it answered.
  * The card only counts them, and moves nothing.
  */
-import { TIME_SEEN } from '../tracking/time-seen.ts';
+import { TIME_SEEN, timeSeenBy } from '../tracking/time-seen.ts';
+import { readerOf } from '../authz.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { maybe } from '../db/db.ts';
@@ -57,7 +58,7 @@ async function changedAfter(ctx: AppContext, p: Principal, scope: string, from: 
   const after = 'position' in from ? 'e.position > $3' : 'e.at > $3';
   return ctx.dbRead.query<Changed>(
     `select e.position, i.key, i.title, i.state, e.data from item_events e join items i on i.id = e.item_id where e.org_id = $1 and ${after} and ${scopeSql(1, 2)} and ${TIME_SEEN('e', 4)} and ${vis.sql} order by e.position limit ${limit}`,
-    [p.orgId, scope, 'position' in from ? from.position : from.at, p.userId, ...vis.params],
+    [p.orgId, scope, 'position' in from ? from.position : from.at, await timeSeenBy(ctx.dbRead, readerOf(p)), ...vis.params],
   );
 }
 

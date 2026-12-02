@@ -10,6 +10,7 @@ import { jiraMirrorConnector } from './jira-mirror/jira-mirror.ts';
 import { githubConnector } from './github/github.ts';
 import { gitConnector } from './git/git.ts';
 import { youtrackConnector } from './youtrack/youtrack.ts';
+import { netsuiteConnector } from './netsuite/netsuite.ts';
 
 export * from './orrery/orrery.ts';
 export * from './kubectl/kubectl.ts';
@@ -22,10 +23,11 @@ export * from './github/app.ts';
 export * from './github/github.ts';
 export * from './git/git.ts';
 export * from './youtrack/youtrack.ts';
+export * from './netsuite/netsuite.ts';
 
 /** Every built-in connector with its default dependencies. */
 export function builtinConnectors(): Connector[] {
-  return [orreryConnector, kubectlConnector, cloudflareConnector, azureResourceGraphConnector, httpConnector, jiraConnector, jiraMirrorConnector, githubConnector, gitConnector, youtrackConnector] as Connector[];
+  return [orreryConnector, kubectlConnector, cloudflareConnector, azureResourceGraphConnector, httpConnector, jiraConnector, jiraMirrorConnector, githubConnector, gitConnector, youtrackConnector, netsuiteConnector] as Connector[];
 }
 
 export function defaultRegistry(): ConnectorRegistry {

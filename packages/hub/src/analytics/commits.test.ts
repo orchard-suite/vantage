@@ -1,4 +1,4 @@
-/** Commits counted by person and day (VAN-3098): kept from a default branch, matched by work email or a catalog git identity, shown by person only to that person and org admins. */
+/** Commits counted by person and day (VAN-3098): kept from a default branch, matched by work email or a catalog git identity, shown by person only to those who may read numbers about that person (VAN-3094). */
 import { describe, expect, test } from 'bun:test';
 import type { Changes, ObservedModel } from '@vantage/connectors';
 import { testApp } from '../testing.ts';
@@ -75,20 +75,20 @@ describe('commit counts (VAN-3098)', () => {
     expect(await whose()).toBe(bob.principal.userId);
   });
 
-  test("a person's commits show in their own row only to them and to org admins; the totals show to every reader", async () => {
+  test("a person's commits show in their row only to those who may read their numbers; the totals show to every reader", async () => {
     const { t, ada, bob, boss, source } = await seeded();
     await keepCommits(t.ctx.db, source, [history(true, [
       { sha: sha('1'), at: at(1), author: { email: 'ada@example.com' }, files: [] },
       { sha: sha('2'), at: at(1), author: { email: 'bob@example.com' }, files: [] },
       { sha: sha('3'), at: at(1), author: { email: 'bob@example.com' }, files: [] },
     ])]);
-    const people = async (who: typeof ada): Promise<[string, number | null][]> => {
+    const people = async (who: typeof ada): Promise<[string, number][]> => {
       const a = await analyticsOf(t.ctx, who.principal, await zoomOf(t.ctx, who.principal, '~'), lensOf(week));
       expect(a.totals.commits).toBe(3);
-      return a.people.map((r) => [r.name.split('@')[0]!, r.commits]).sort() as [string, number | null][];
+      return a.people.map((r) => [r.name.split('@')[0]!, r.commits]).sort() as [string, number][];
     };
-    expect(await people(ada)).toEqual([['ada', 1], ['bob', null]]);
-    expect(await people(bob)).toEqual([['ada', null], ['bob', 2]]);
+    expect(await people(ada)).toEqual([['ada', 1]]);
+    expect(await people(bob)).toEqual([['bob', 2]]);
     expect(await people(boss)).toEqual([['ada', 1], ['bob', 2]]);
     const text = await analyticsThing(t.ctx, bob.principal, '~', `people,${week}`);
     expect(text).toContain('2 commits');

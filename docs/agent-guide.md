@@ -1493,6 +1493,7 @@ Everything the hub holds is text at an address. Five tools reach all of it.
 | `program/payments` | how a program is doing and what waits, in one card (guide#running-a-program) |
 | `favorites` | the workspaces in Starred, at the top of the person's Spaces panel: `organization` (the `pinned` workspaces, each `at` its position, 0 first, and whether a person may hide one, `hideable`), the person's own in order (`mine`), and the pins they hid (`hidden`). Its outline is the list as the panel draws it. `mine` and `hidden` are the caller's; `organization` is an admin's |
 | `time`, `timesheet` | the organization's expected hours, categories, and charge lines; your week of time by charge line, `timesheet/<day>` another week, `timesheet/<YYYY-MM>` a month (guide#time-and-timesheets) |
+| `analytics-grants` | who reads numbers about people in each workspace and under each scope, and which scopes share them in the dataset tables (guide#analytics) |
 | `guide`, `schema` | this guide and the JSON Schema |
 
 A part comes after `#`: a heading (`SHOP-2001#decision`,
@@ -2831,9 +2832,34 @@ same rows, so a chart and an insight never disagree.
   their catalog entry lists (see The scope tree); an author nobody holds
   counts for nobody, and counts for them once they are known. The totals
   and each day show commits to every reader as context, never a target.
-  A person's own count, in the rows by person, shows only to that person
-  and to org admins. Vantage keeps no lines changed, no impact score, and
+  A person's own count, in the rows by person, shows only to those who
+  may read numbers about them (below). Vantage keeps no lines changed, no impact score, and
   no lines per hour.
+- **Numbers about a person need more than a view** (VAN-3094). Flow,
+  throughput, and the rest of a workspace's work numbers open to whoever
+  may open it. The rows by person and the Load table open to the person,
+  their manager, org admins, org readers, and holders of an analytics
+  grant on the workspace or on a scope that owns it; anyone else reads
+  only their own and their reports' there, and the answer says so under
+  each table by person. A manager is who the catalog relates a person to
+  (`people:` in the catalog setting, under Scopes).
+- **The analytics grant** sits beside viewer and author, at
+  `analytics-grants`: read it, then write or patch it like any thing.
+  A workspace's grants are its owner's or an org admin's to change; a
+  scope's grants cover every workspace the scope owns and are its
+  steward's, a steward's above it, or an admin's. A grant names a person
+  by email or a team as `team:<slug>`. A scope's `share` says whether
+  its numbers by person go into the dataset tables; the nearest scope
+  that says decides, and none says no. Totals by scope and program always
+  go.
+
+  ```yaml
+  workspaces:
+    shop-payments: [ada@example.com, team:finance]
+  scopes:
+    payments: { grants: [grace@example.com], share: true }
+  ```
+
 - Name the lens after `#`, comma separated: `mine` keeps the facts of
   your own runs and agents, `week:2026-11-23` names the seven days from
   that day, and `agents`, `people`, `scopes`, `workspaces`, or `load`
@@ -2849,7 +2875,10 @@ same rows, so a chart and an insight never disagree.
   reads each as a dataset, where saved queries, reports, schedules, and
   sending live. `GET /api/v1/analytics/tables` lists them:
   - `vantage_runs_weekly`: a row a week, agent, and person: `runs`,
-    `items_worked`, `shipped`, `came_back`;
+    `items_worked`, `shipped`, `came_back`. `person` is empty where the
+    fact's scope does not share its numbers by person, or the token's
+    maker may not read that person's numbers, and those counts go to the
+    row with no person;
   - `vantage_shipped_weekly`: a row a week and scope: `shipped`,
     `median_hours` and `p85_hours` from claim to shipped, `releases`,
     `came_back`;
@@ -2930,7 +2959,7 @@ its person's week; no agent's own work is ever logged as time.
   before today under its expected hours). `timesheet/<YYYY-MM-DD>` is
   the week holding that day; `timesheet/<YYYY-MM>` a month, its lines,
   and its totals by program; `/<person>` after either reads someone
-  else's, which only that person and org admins may.
+  else's, as far as numbers about people open to you (below).
 - `vantage_read timesheet/<day>` answers a week as YAML: `entries` (what
   counts), `suggested` (what Vantage works out from what you held), and
   `sheet` (the grid, planned time beside logged, and totals by program).
@@ -2980,14 +3009,84 @@ its person's week; no agent's own work is ever logged as time.
   must sit on a charge line, and a line with more than one fitting needs
   its pick, or the submission is refused and names what to fix. An
   endpoint that fails changes nothing: submit again when it is back.
-- A person's hours show only to them and to org admins: an item's
-  history, the change feed, a run's events, and a program's changes leave
-  out another person's time.
+- A person's hours are numbers about them (VAN-3094): they read whole to
+  the person, their manager, org admins, and org readers, and to an
+  analytics grant holder for the entries in the workspaces and under the
+  scopes the grant covers (see Analytics). An item's history, the change
+  feed, a run's events, and a program's changes leave out time the reader
+  may not see.
 - Over HTTP: `GET /api/v1/time/sheets/<period>?person=`,
   `POST /api/v1/time/entries` with `{ entries }`,
   `POST /api/v1/time/copy` with `{ from, to }`, and
   `POST /api/v1/time/submit` with `{ day }`. A person sees it at
   `/time`, from the menu under their face.
+
+#### Time and utilization
+
+Hours, capacity, and planned time come from the organization's time
+system through a read connector (VAN-3097); NetSuite (`netsuite`) is the
+first. Time a person logs in Vantage (above) is a separate source, kept
+in the item's history and the timesheet; the two never mix. Planned time
+from the time system is the plan the timesheet shows beside it.
+
+- **The connector reads whole months.** Each run reads the months its
+  config asks for (`months`, 3 by default, the month under way among
+  them), one push a month, and each push replaces everything the hub held
+  for that month: hours by person, charge line, and day; the month's
+  planned time; each project's labor cost for the month as the time system
+  computes it; and the people, charge lines (project, task, task code,
+  project id, service item), and working calendars they name. It writes
+  nothing, and no rate or cost by person ever leaves the time system.
+- **A NetSuite connector** signs in with token-based authentication or
+  OAuth 2.0 client credentials and reads through SuiteQL:
+
+  ```yaml
+  connector: netsuite
+  account: "1234567"
+  auth: { kind: tba, consumerKey: ns-consumer-key, consumerSecret: ns-consumer-secret, tokenId: ns-token-id, tokenSecret: ns-token-secret }
+  # or auth: { kind: m2m, clientId: ns-client-id, certificateId: <the certificate's id>, privateKey: ns-private-key }
+  months: 3
+  currency: USD
+  taskCode: custevent_task_code   # the project task field that holds its code, if any
+  ```
+
+  Each value under `auth` is a secret reference. Every query is SuiteQL
+  the config may replace under `queries` (`people`, `calendars`,
+  `nonWorking`, `hours`, `planned`, `labor`, `projects`, `tasks`,
+  `items`), with `{from}` and `{to}` for the month's first day and the day
+  after its last, for an account whose records differ.
+- **Programs name their charge lines at `time`** (above). The time
+  system's line goes to the scope whose line names its project (by
+  `project-id`, or by `project` against the project's name) and agrees on
+  every other key it names (`task`, `code`, `service-item`) on the day
+  charged; where several agree, the one naming the most keys wins. Hours
+  on a line no program names count only at `estate`.
+- **People match through the catalog,** by the time system id its people
+  carry (`people: { timeId: netsuite_id }` in the catalog setting, under
+  Scopes), or else by their work email.
+- **Capacity** is each working day's hours from the person's calendar,
+  less the days it names off; a person with none keeps the organization's
+  `expected` week at `time`. A working day never holds less than that day
+  expects.
+- `vantage_read utilization/<zoom>` answers the month under way:
+  hours over capacity in all, each week, by program, and by person,
+  beside the items shipped in the same window. `#month:2026-10` or
+  `#week:2026-10-05` names the window, and `people` or `programs` reads
+  that breakdown whole. A program's utilization is its hours over the
+  capacity of the people who charged it. A zoom reads the hours of the
+  programs under it: a scope and the scopes under it, a workspace's
+  program, `~` your workspaces' programs, and `estate` every hour.
+  Hours by person open as numbers about people do (above); totals by
+  program and scope open to whoever may read the zoom. Over HTTP it is
+  `GET /api/v1/utilization/<zoom>?p=month:2026-10`, and the Analytics tab
+  draws the week's under Utilization.
+- **Labor cost leaves as a program total.** Vantage pushes
+  `vantage_labor` to the catalog: one per program, month, and currency,
+  the sum of the labor cost of each project the program names at `time`
+  with no task, code, or service item under it, since a project's cost
+  cannot be split by task (ORC-4012).
+  It names no person and no rate; the catalog's access on the kind decides
+  who reads it.
 
 ### Delegations and proposals
 
@@ -3706,8 +3805,10 @@ over with more than eight open items and more than eight weeks of work,
 or more than eight open and none finished.
 
 - The person reads it on the Desk and in `@me`.
-- A steward reads it in analytics, `#load` (see Analytics), only over
-  the workspaces they may open. Nothing is raised to them.
+- In analytics, `#load` (see Analytics), it opens to the person, their
+  manager, org admins, org readers, and holders of an analytics grant,
+  only over the workspaces they may open (VAN-3094). Nothing is raised to
+  anyone.
 - The catalog carries it as `vantage_person`, one per person who owns
   open work, keyed by organization and email. With `"people":
   {"blueprint": "person"}` in `CATALOG_PUSH`, it relates to the estate's
@@ -4501,6 +4602,12 @@ team's own scope (VAN-3075).
   `groupClaim: name` (or `id`, the id in the group's catalog key), and
   `serves: { team: [develops, tests] }`. With `groupClaim: name`, the
   connector must read the groups too, so each one's name is known.
+- `people: { kind: person, manager: manager, timeId: netsuite_id }`
+  names the catalog's kind for people, the relation to each one's
+  manager, and the field that holds their id in the time system. Each fill matches
+  both ends to people by the fields `addresses` names, and a manager then
+  reads their report's numbers in analytics (VAN-3094). The connector must
+  read the people too.
 - Only an admin changes `access:`. A workspace's owner or an admin sets
   its `level` and `work`, as for its scope.
 

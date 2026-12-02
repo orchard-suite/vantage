@@ -1,0 +1,34 @@
+{
+  "links": [
+    {
+      "rel": "self",
+      "href": "https://1234567-sb1.suitetalk.api.netsuite.com/services/rest/query/v1/suiteql?limit=1000&offset=0"
+    }
+  ],
+  "count": 2,
+  "hasMore": false,
+  "offset": 0,
+  "totalResults": 2,
+  "items": [
+    {
+      "links": [],
+      "id": "101",
+      "entityid": "E-101",
+      "firstname": "Ada",
+      "lastname": "Example",
+      "email": "Ada@Example.com",
+      "workcalendar": "1",
+      "isinactive": "F"
+    },
+    {
+      "links": [],
+      "id": "102",
+      "entityid": "E-102",
+      "firstname": "Bob",
+      "lastname": "Sample",
+      "email": "bob@example.com",
+      "workcalendar": null,
+      "isinactive": "F"
+    }
+  ]
+}

@@ -9,6 +9,10 @@
  * admin console or the estate zoom holds the rest. An automation token reaches one workspace, a set, or every
  * workspace its maker is a member of, at its role, never past its maker
  * (VAN-2014).
+ * Numbers about a person (load, pace, time, and utilization by person) need
+ * more than a workspace role (VAN-3094): they open to the person, their
+ * manager, org admins, org readers, and holders of an analytics grant on
+ * the workspace or on a scope that owns it.
  * TEAM_WORKSPACES decides who may make team workspaces. Deleting a
  * diagram takes the author role and the workspace's delete rule.
  */
@@ -241,4 +245,78 @@ export function requireUser(p: Principal | undefined): Principal {
   if (!p) throw unauthorized();
   if (p.connector) throw forbidden('a connector may only read its settings and push');
   return p;
+}
+
+/**
+ * Whose numbers a reader sees in a set of workspaces (VAN-3094): everyone's
+ * in the workspaces where they hold an analytics grant (on the workspace,
+ * or on a scope at or above its owner scope), and their own and their
+ * reports' everywhere. An org admin or an org reader sees everyone's.
+ */
+export interface PersonReach {
+  readonly everyone: boolean;
+  /** The workspaces whose numbers by person open whole. */
+  readonly workspaces: readonly string[];
+  /** The people whose numbers open in every workspace: the reader and their reports. */
+  readonly people: readonly string[];
+}
+
+/** Whether the reader sees everyone's numbers under a scope: an org admin or reader, or a holder of an analytics grant on it or a scope above it. */
+export async function readsPeopleUnder(db: Db, p: Principal, scope: string): Promise<boolean> {
+  if (readsEstate(p)) return true;
+  const row = await maybe<{ x: number }>(
+    db,
+    `with recursive up(id, parent, n) as (
+       select id, parent, 0 from scopes where org_id = $1 and id = $4
+       union select s.id, s.parent, up.n + 1 from scopes s join up on s.id = up.parent where s.org_id = $1 and up.n < 50
+     )
+     select 1 as x from analytics_grants g join up on g.scope = up.id
+      where g.org_id = $1 and ((g.subject_kind = 'user' and g.subject_id = $2) or (g.subject_kind = 'team' and g.subject_id = any($3::text[]))) limit 1`,
+    [p.orgId, p.userId, [...p.teamIds], scope],
+  );
+  return row !== undefined;
+}
+
+/** Who a reader is, for whose numbers they see: a principal, or an item's caller. */
+export interface Reader {
+  readonly orgId: string;
+  readonly userId: string;
+  readonly teamIds: readonly string[];
+  /** An org admin or an org reader. */
+  readonly estate: boolean;
+}
+
+/** Whose numbers about people a reader sees anywhere (VAN-3094): every workspace their analytics grants cover, the scopes under a scope grant, and their own and their reports'. */
+export interface PeopleReach {
+  readonly estate: boolean;
+  readonly people: readonly string[];
+  readonly workspaces: readonly string[];
+  readonly scopes: readonly string[];
+}
+
+export const readerOf = (p: Principal): Reader => ({ orgId: p.orgId, userId: p.userId, teamIds: p.teamIds, estate: readsEstate(p) });
+
+export async function peopleReach(db: Db, r: Reader): Promise<PeopleReach> {
+  const reports = await db.query<{ user_id: string }>('select user_id from person_managers where org_id = $1 and manager_id = $2', [r.orgId, r.userId]);
+  const people = [r.userId, ...reports.map((x) => x.user_id)];
+  if (r.estate) return { estate: true, people, workspaces: [], scopes: [] };
+  const held = await db.query<{ workspace_id: string | null; scope: string | null }>(
+    "select workspace_id, scope from analytics_grants where org_id = $1 and ((subject_kind = 'user' and subject_id = $2) or (subject_kind = 'team' and subject_id = any($3::text[])))",
+    [r.orgId, r.userId, [...r.teamIds]],
+  );
+  const roots = held.flatMap((h) => (h.scope ? [h.scope] : []));
+  const scopes = roots.length
+    ? (await db.query<{ id: string }>('with recursive under(id) as (select id from scopes where org_id = $1 and id = any($2::text[]) union select s.id from scopes s join under u on s.parent = u.id where s.org_id = $1) select id from under', [r.orgId, roots])).map((x) => x.id)
+    : [];
+  const byScope = scopes.length ? (await db.query<{ id: string }>('select id from workspaces where org_id = $1 and scope = any($2::text[])', [r.orgId, scopes])).map((x) => x.id) : [];
+  const workspaces = [...new Set([...held.flatMap((h) => (h.workspace_id ? [h.workspace_id] : [])), ...byScope])];
+  return { estate: false, people, workspaces, scopes };
+}
+
+export async function personReach(db: Db, p: Principal, workspaces: readonly string[]): Promise<PersonReach> {
+  const r = await peopleReach(db, readerOf(p));
+  if (r.estate) return { everyone: true, workspaces: [...workspaces], people: [] };
+  const covered = new Set(r.workspaces);
+  const open = workspaces.filter((w) => covered.has(w));
+  return { everyone: open.length === workspaces.length && workspaces.length > 0, workspaces: open, people: [...r.people] };
 }

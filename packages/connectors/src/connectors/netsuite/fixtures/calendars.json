@@ -1,0 +1,27 @@
+{
+  "links": [
+    {
+      "rel": "self",
+      "href": "https://1234567-sb1.suitetalk.api.netsuite.com/services/rest/query/v1/suiteql?limit=1000&offset=0"
+    }
+  ],
+  "count": 1,
+  "hasMore": false,
+  "offset": 0,
+  "totalResults": 1,
+  "items": [
+    {
+      "links": [],
+      "id": "1",
+      "name": "Standard",
+      "workhoursperday": "7.5",
+      "sunday": "F",
+      "monday": "T",
+      "tuesday": "T",
+      "wednesday": "T",
+      "thursday": "T",
+      "friday": "T",
+      "saturday": "F"
+    }
+  ]
+}

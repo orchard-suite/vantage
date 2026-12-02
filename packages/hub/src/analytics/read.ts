@@ -8,20 +8,23 @@
  * agents made. The text space and the Analytics tab draw the same answer.
  *
  * Commits on default branches (VAN-3098) count in the totals and each day
- * as context, never a target. A person's own count is a number about that
- * person: in the rows by person it shows only to them and to org admins
- * until the analytics grant (VAN-3094) opens it wider.
+ * as context, never a target.
+ *
+ * Numbers by person (the people breakdown with its commits, and the Load table) count only
+ * the people the reader may see there (VAN-3094): everyone in a workspace
+ * where they hold an analytics grant, and themselves and their reports
+ * everywhere.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
-import { accessibleWorkspaces } from '../authz.ts';
+import { accessibleWorkspaces, personReach, type PersonReach } from '../authz.ts';
 import { HttpError, badRequest } from '../http.ts';
 import { dayOf } from '../day.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { whereOf } from '../tracking/runs.ts';
 import { weekStart } from '../insights/work-facts.ts';
 import { refreshFacts } from './count.ts';
-import { loadsOf, type Load } from '../people/load.ts';
+import { byLoad, loadsOf, type Load } from '../people/load.ts';
 
 const DAY_MS = 86_400_000;
 const addDays = (day: string, n: number): string => new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
@@ -110,9 +113,8 @@ export interface Counts {
   readonly commits: number;
 }
 
-/** One row of a breakdown: who or where, and its counts; a person's commits are null to a reader who may not see them. */
-export interface Row extends Omit<Counts, 'commits'> {
-  readonly commits: number | null;
+/** One row of a breakdown: who or where, and its counts. */
+export interface Row extends Counts {
   readonly id: string | null;
   readonly name: string;
   /** For an agent: its machine. */
@@ -140,6 +142,8 @@ export interface AnalyticsAnswer {
   readonly sizes: Readonly<Record<Part, number>>;
   /** Each person who owns open work in the zoom, the heaviest first: a fact a steward reads when they want it, never a finding (VAN-3088). */
   readonly load: readonly Load[];
+  /** Whose numbers by person the reader sees here (VAN-3094). */
+  readonly reach: PersonReach;
 }
 
 /** One kind's items shipped this week, by its own sizes in their order, then items with no size. */
@@ -201,10 +205,8 @@ const counts = (r: AggRow | undefined): Counts => ({
 });
 
 /** Whether a row holds nothing but commits: an agent's breakdown leaves such a row out, since no agent lands a commit. */
-const onlyCommits = (c: Row): boolean => (c.commits ?? 0) > 0 && !c.runs && !c.worked && !c.shipped && !c.releases && !c.cameBack && !c.asks && !c.approvals;
+const onlyCommits = (c: Row): boolean => c.commits > 0 && !c.runs && !c.worked && !c.shipped && !c.releases && !c.cameBack && !c.asks && !c.approvals;
 
-/** Whether a reader sees this person's own commits: the person, and org admins (VAN-3098, until the analytics grant of VAN-3094). */
-export const seesCommitsOf = (p: Pick<Principal, 'userId' | 'admin'>, userId: string | null): boolean => p.admin || (userId !== null && userId === p.userId);
 
 /** The condition every read of a zoom puts on `work_facts f`, from parameter `next`. */
 export function factsWhere(p: Pick<Principal, 'orgId' | 'userId'>, z: Zoom, l: Pick<Lens, 'mine'>, next: number): { sql: string; params: unknown[] } {
@@ -223,6 +225,23 @@ export function factsWhere(p: Pick<Principal, 'orgId' | 'userId'>, z: Zoom, l: P
   return { sql, params };
 }
 
+/** The condition that keeps a fact by person to the people the reader may see, from parameter `next`; none when they see everyone. */
+export function personWhere(r: PersonReach, next: number): { sql: string; params: unknown[] } {
+  if (r.everyone) return { sql: 'true', params: [] };
+  return { sql: `(f.workspace_id = any($${next}::text[]) or f.user_id = any($${next + 1}::text[]))`, params: [[...r.workspaces], [...r.people]] };
+}
+
+/** The load of the people the reader may see: everyone's in the workspaces they hold a grant on, and their own and their reports' over the whole zoom. */
+async function loadSeen(ctx: AppContext, p: Principal, z: Zoom, l: Lens, r: PersonReach): Promise<Load[]> {
+  const where = { ...(z.scope ? { scope: z.scope } : {}), ...(l.mine ? { users: [p.userId] } : {}) };
+  const now = new Date();
+  if (r.everyone) return loadsOf(ctx.dbRead, p.orgId, now, { ...where, workspaces: z.workspaces });
+  const own = await loadsOf(ctx.dbRead, p.orgId, now, { ...where, workspaces: z.workspaces, users: l.mine ? [p.userId] : r.people });
+  const granted = r.workspaces.length && !l.mine ? await loadsOf(ctx.dbRead, p.orgId, now, { ...where, workspaces: r.workspaces }) : [];
+  const seen = new Set(own.map((x) => x.userId));
+  return [...own, ...granted.filter((x) => !seen.has(x.userId))].sort(byLoad);
+}
+
 // The groupings one read takes, by the bits grouping() gives over (day, agent, person, scope, workspace, kind, size): a 1 marks a column left out.
 const G_TOTAL = 0b1111111;
 const G_DAY = 0b0111111;
@@ -238,6 +257,9 @@ export async function analyticsOf(ctx: AppContext, p: Principal, z: Zoom, l: Len
   await refreshFacts(ctx.db, p.orgId);
   const days = Array.from({ length: 7 }, (_, i) => addDays(l.week, i));
   const w = factsWhere(p, z, l, 3);
+  const reach = await personReach(ctx.dbRead, p, z.workspaces);
+  const pw = personWhere(reach, 3 + w.params.length);
+  const byUser = await ctx.dbRead.query<AggRow>(`select ${G_USER} as g, f.user_id, ${AGG} from work_facts f where f.day >= $1::date and f.day < $2::date and ${w.sql} and ${pw.sql} group by f.user_id`, [l.week, addDays(l.week, 7), ...w.params, ...pw.params]);
   const rows = await ctx.dbRead.query<AggRow>(
     `select grouping(to_char(f.day, 'YYYY-MM-DD'), f.agent_id, f.user_id, f.scope, f.workspace_id, f.kind_id, f.size) as g, to_char(f.day, 'YYYY-MM-DD') as day, f.agent_id, f.user_id, f.scope, f.workspace_id, f.kind_id, f.size, ${AGG}
        from work_facts f where f.day >= $1::date and f.day < $2::date and ${w.sql}
@@ -246,19 +268,20 @@ export async function analyticsOf(ctx: AppContext, p: Principal, z: Zoom, l: Len
   );
   const before = await ctx.dbRead.query<AggRow>(`select 0 as g, ${AGG} from work_facts f where f.day >= $1::date and f.day < $2::date and ${w.sql}`, [addDays(l.week, -7), l.week, ...w.params]);
   const spend = await ctx.dbRead.query<{ unit: string; amount: number }>(`select f.unit, sum(f.value) as amount from work_facts f where f.fact = 'spend' and f.day >= $1::date and f.day < $2::date and ${w.sql} group by f.unit order by 2 desc`, [l.week, addDays(l.week, 7), ...w.params]);
-  const of = (g: number): AggRow[] => rows.filter((r) => Number(r.g) === g);
-  const names = await namesOf(ctx, p.orgId, rows);
+  // The rows by person come from the read kept to whom the reader may see, never the whole one.
+  const of = (g: number): AggRow[] => (g === G_USER ? byUser : rows).filter((r) => Number(r.g) === g);
+  const names = await namesOf(ctx, p.orgId, [...rows, ...byUser]);
   const rank = (a: Row, b: Row): number => b.runs + b.shipped - (a.runs + a.shipped) || a.name.localeCompare(b.name);
   const rowsOf = (g: number, key: 'agent_id' | 'user_id' | 'scope' | 'workspace_id', name: (id: string | null) => { name: string; machine?: string }): Row[] =>
     of(g).map((r) => ({ id: r[key], ...name(r[key]), ...counts(r) })).sort(rank);
   const agents = rowsOf(G_AGENT, 'agent_id', (id) => (id ? (names.agents.get(id) ?? { name: 'an agent' }) : { name: 'no agent' })).filter((r) => !onlyCommits(r));
-  const people = rowsOf(G_USER, 'user_id', (id) => ({ name: id ? (names.people.get(id) ?? 'a person') : 'nobody' })).map((r): Row => (seesCommitsOf(p, r.id) ? r : { ...r, commits: null }));
+  const people = rowsOf(G_USER, 'user_id', (id) => ({ name: id ? (names.people.get(id) ?? 'a person') : 'nobody' }));
   const scopes = rowsOf(G_SCOPE, 'scope', (id) => ({ name: id ? (names.scopes.get(id) ?? id) : 'no scope' }));
   const workspaces = rowsOf(G_WORKSPACE, 'workspace_id', (id) => ({ name: id ? (names.workspaces.get(id) ?? 'a workspace') : 'none' }));
   const byDay = days.map((day) => ({ day, ...counts(of(G_DAY).find((r) => r.day === day)) }));
   const cut = <T>(list: readonly T[], b: Part): T[] => list.slice(0, l.part === b ? PART_ROWS : BREAKDOWN_ROWS);
   // Load counts what is open now in the zoom's workspaces, the reader's own under Mine; it is no week's fact.
-  const load = await loadsOf(ctx.dbRead, p.orgId, new Date(), { workspaces: z.workspaces, ...(z.scope ? { scope: z.scope } : {}), ...(l.mine ? { users: [p.userId] } : {}) });
+  const load = await loadSeen(ctx, p, z, l, reach);
   return {
     zoom: z,
     lens: l,
@@ -275,6 +298,7 @@ export async function analyticsOf(ctx: AppContext, p: Principal, z: Zoom, l: Len
     workspaces: cut(workspaces, 'workspaces'),
     sizes: { agents: agents.length, people: people.length, scopes: scopes.length, workspaces: workspaces.length, load: load.length },
     load: cut(load, 'load'),
+    reach,
   };
 }
 

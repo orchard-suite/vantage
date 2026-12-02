@@ -3,8 +3,9 @@
  * week of the counted facts, its totals against the week before, each day,
  * time to ship by size, and the first rows of each breakdown, and names
  * the calls that read a breakdown whole, the weeks beside it, and the
- * reader's own. A person's commits show in their row only to them and to
- * org admins (VAN-3098). The Analytics tab draws the same answer.
+ * reader's own. A person's commits show in their row only to those who may
+ * read numbers about them (VAN-3098, VAN-3094). The Analytics tab draws the
+ * same answer.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -42,10 +43,15 @@ function rowText(r: Row): string {
 
 const TITLES: Readonly<Record<Breakdown, string>> = { agents: 'By agent', people: 'By person', scopes: 'By scope', workspaces: 'By workspace' };
 
+/** What a reader who sees not everyone's numbers by person is told, under each table by person (VAN-3094). */
+export const reachNote = (a: Pick<AnalyticsAnswer, 'reach' | 'zoom'>): string | undefined =>
+  a.reach.everyone ? undefined : `Numbers by person here are yours, your reports', and everyone's in ${a.reach.workspaces.length} of ${a.zoom.workspaces.length} workspaces where you hold an analytics grant; the workspace's owner or a scope's steward gives one (guide#analytics).`;
+
 function breakdownText(a: AnalyticsAnswer, b: Breakdown, address: string): string[] {
   const rows = a[b];
   const all = a.sizes[b];
-  const out = [`## ${TITLES[b]} (${all})`, '', ...(rows.length ? rows.map(rowText) : ['None.'])];
+  const note = b === 'people' ? reachNote(a) : undefined;
+  const out = [`## ${TITLES[b]} (${all})`, '', ...(note ? [note, ''] : []), ...(rows.length ? rows.map(rowText) : ['None.'])];
   if (all > rows.length) out.push(a.lens.part === b ? `${all - rows.length} more past the first ${PART_ROWS}; read a narrower zoom` : `${all - rows.length} more. more: vantage_read ${address}#${lensPart(a.lens, { part: b })}`);
   return out;
 }
@@ -53,7 +59,8 @@ function breakdownText(a: AnalyticsAnswer, b: Breakdown, address: string): strin
 /** Who owns open work in the zoom now, the heaviest first (VAN-3088): a fact to read, never a finding. */
 function loadSection(a: AnalyticsAnswer, address: string): string[] {
   const all = a.sizes.load;
-  const out = [`## Load, open now (${all})`, '', ...(a.load.length ? a.load.map((l) => `- ${l.name}: ${loadText(l)}${l.over ? '; over' : ''}`) : ['Nobody owns open work here.'])];
+  const note = reachNote(a);
+  const out = [`## Load, open now (${all})`, '', ...(note ? [note, ''] : []), ...(a.load.length ? a.load.map((l) => `- ${l.name}: ${loadText(l)}${l.over ? '; over' : ''}`) : ['Nobody owns open work here.'])];
   if (all > a.load.length) out.push(a.lens.part === 'load' ? `${all - a.load.length} more past the first ${PART_ROWS}; read a narrower zoom` : `${all - a.load.length} more. more: vantage_read ${address}#${lensPart(a.lens, { part: 'load' })}`);
   return out;
 }
