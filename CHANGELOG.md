@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.125.1](https://github.com/orchard-suite/vantage/compare/v4.125.0...v4.125.1) (2026-12-02)
+
+### Bug Fixes
+
+* **vantage:** one read check for standards ([83d03df](https://github.com/orchard-suite/vantage/commit/83d03df29ca749629bc548b1d831e1dbaf4d4eca))
+
 ## [4.125.0](https://github.com/orchard-suite/vantage/compare/v4.124.0...v4.125.0) (2026-12-02)
 
 ### Features
