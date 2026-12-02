@@ -349,7 +349,8 @@
     "body": [
       "rel",
       "target",
-      "remove"
+      "remove",
+      "share"
     ]
   },
   {

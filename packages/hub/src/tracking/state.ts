@@ -36,7 +36,7 @@ export interface ItemState {
   readonly revision: string | null;
   readonly bodyId: string | null;
   /** Targets by relation: `part-of`, `came-from`, `waits-on`, `toward`, `relates`, `duplicates`, and `threatens` name item ids; `became` names an item id or an `incident:`; `box`, `view`, `adds`, `changes`, and `retires` name document-id#id; `decision` names a record's ULID; `proof` names an item id, a document-id#box, a `ticket:` a connector reads, or a `commit:` a Work trailer named. */
-  readonly links: readonly { readonly rel: LinkRel; readonly target: string }[];
+  readonly links: readonly ItemLink[];
   /** Who claims the item and until when; a claim past its end holds nothing. */
   readonly claim: Claim | null;
   /** Who may resume it first, after a run ended unfinished (VAN-3080): that run's agent, until a short time after. */
@@ -263,7 +263,8 @@ export type EventData =
   | { readonly type: 'measured'; readonly value: number; readonly note?: string; readonly from?: string }
   | { readonly type: 'attached'; readonly fileId: string; readonly name: string; readonly size: number; readonly contentType: string }
   | { readonly type: 'placed'; readonly rank: string | null }
-  | { readonly type: 'linked'; readonly rel: LinkRel; readonly target: string }
+  /** A goal's link up may carry its share of that parent (VAN-3104); linking the same target again with another share changes it. */
+  | { readonly type: 'linked'; readonly rel: LinkRel; readonly target: string; readonly share?: number }
   | { readonly type: 'unlinked'; readonly rel: LinkRel; readonly target: string }
   | { readonly type: 'assigned'; readonly owner: Owner | null }
   | { readonly type: 'delegated'; readonly to: Delegation | null }
@@ -470,8 +471,12 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       return { ...s, files: before.files + 1 };
     case 'placed':
       return { ...s, rank: d.rank };
-    case 'linked':
-      return before.links.some((l) => l.rel === d.rel && l.target === d.target) ? s : { ...s, links: [...before.links, { rel: d.rel, target: d.target }] };
+    case 'linked': {
+      const link: ItemLink = { rel: d.rel, target: d.target, ...(d.share !== undefined ? { share: d.share } : {}) };
+      const at = before.links.findIndex((l) => l.rel === d.rel && l.target === d.target);
+      if (at < 0) return { ...s, links: [...before.links, link] };
+      return d.share === undefined || before.links[at]!.share === d.share ? s : { ...s, links: before.links.map((l, i) => (i === at ? link : l)) };
+    }
     case 'unlinked':
       return { ...s, links: before.links.filter((l) => !(l.rel === d.rel && l.target === d.target)) };
     case 'assigned':
@@ -550,7 +555,14 @@ export function replay(events: readonly ItemEvent[], orgId: string): ItemState |
   return events.reduce<ItemState | undefined>((s, e) => fold(s, e, orgId), undefined);
 }
 
-/** The one item a `part-of` link names, as an item's parent. */
+/** One link an item holds; a goal's `part-of` may carry its share of that parent, 0 to 100 (VAN-3104). */
+export interface ItemLink {
+  readonly rel: LinkRel;
+  readonly target: string;
+  readonly share?: number;
+}
+
+/** The item an item's first `part-of` link names, as its parent: its place in the tree. A goal may hold more (VAN-3104). */
 export function parentOf(s: Pick<ItemState, 'links'>): string | null {
   return s.links.find((l) => l.rel === 'part-of')?.target ?? null;
 }

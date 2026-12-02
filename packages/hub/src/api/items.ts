@@ -61,7 +61,7 @@ const NoteBody = z.object({ text: z.string(), from: z.string().max(2000).optiona
 const AnswerBody = z.object({ option: z.string().max(200).optional(), text: z.string().optional() }).strict();
 const RunActBody = z.object({ act: z.enum(RUN_ACTS), text: z.string().optional() }).strict();
 const MeasureBody = z.object({ value: z.number(), note: z.string().optional() }).strict();
-const LinkBody = z.object({ rel: z.string(), target: z.string(), remove: z.boolean().optional() }).strict();
+const LinkBody = z.object({ rel: z.string(), target: z.string(), remove: z.boolean().optional(), share: z.number().min(0).max(100).optional() }).strict();
 const AppBody = z.object({ clientId: z.string().min(1).max(200), name: z.string().min(1).max(200), workspace: z.string(), kinds: z.array(z.string()).max(50) }).strict();
 const KindBody = z.object({ yaml: z.string().max(500_000), workspace: z.string().optional() }).strict();
 const EraseBody = z.object({ reason: z.string().min(1).max(500) }).strict();
@@ -255,7 +255,7 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     return new Response(file.body, { headers: { 'content-type': mediaType(row.content_type), 'content-length': String(file.size), 'content-disposition': `attachment; filename="${row.name.replace(/"/g, '')}"` } });
   });
 
-  reg.add({ method: 'post', path: '/items/:item/links', summary: 'link: came-from, part-of, waits-on, relates to, or duplicates an item, toward a milestone or a goal, a box or a view (workspace/document#id), or a decision record; remove: true takes one away', tag: 'items', params: ['item'], body: { rel: 'came-from, part-of, waits-on, toward, relates, duplicates, box, view, or decision', target: 'what it links to', remove: 'optional' }, auth: 'author' });
+  reg.add({ method: 'post', path: '/items/:item/links', summary: 'link: came-from, part-of, waits-on, relates to, or duplicates an item, toward a milestone or a goal, a box or a view (workspace/document#id), or a decision record; remove: true takes one away', tag: 'items', params: ['item'], body: { rel: 'came-from, part-of, waits-on, toward, relates, duplicates, box, view, or decision', target: 'what it links to', remove: 'optional', share: 'optional: a goal linked part-of a goal, its share of that parent, 0 to 100 (VAN-3104)' }, auth: 'author' });
   app.post('/items/:item/links', async (c) => answer(c, await link(ctx, principal(c), item(c), await body(c, LinkBody), idempotencyKey(c))));
 
   reg.add({ method: 'post', path: '/items/batch', summary: 'Several writes in one request; each commits alone with its own key, and the answer says in a line each which landed', tag: 'items', body: { actions: '[{verb: put | move | hold | release | note | link | measure, key, ...that verb\'s body, item}]' }, auth: 'user' });
@@ -287,7 +287,7 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
             case 'measure':
               return measure(ctx, p, a.item, { value: a.value, note: a.note }, key);
             case 'link':
-              return link(ctx, p, a.item, { rel: a.rel, target: a.target, ...(a.remove ? { remove: true } : {}) }, key);
+              return link(ctx, p, a.item, { rel: a.rel, target: a.target, ...(a.remove ? { remove: true } : {}), ...(a.share !== undefined ? { share: a.share } : {}) }, key);
           }
         })();
         void verb;

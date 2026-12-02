@@ -105,6 +105,42 @@ describe('goals', () => {
     expect(text).toContain('2 child goals, 83% rolled up by weight');
   });
 
+  test('a goal counts toward several goals, each link up with its share, and each parent rolls up by share (VAN-3104)', async () => {
+    const { t, ada } = await seeded();
+    const a = ada.principal;
+    await put(t.ctx, a, { kind: 'DEPT', title: 'Grow our people', labels: { year: 2027, weight: 40 } }, 'd1');
+    await put(t.ctx, a, { kind: 'DEPT', title: 'Run lean', labels: { year: 2027, weight: 60 } }, 'd2');
+    await put(t.ctx, a, { kind: 'TEAM', title: 'AI for every team', labels: { year: 2027, weight: 70, baseline: 0, target: 10 } }, 't1');
+    await put(t.ctx, a, { kind: 'TEAM', title: 'Mentor two', labels: { year: 2027, weight: 30, baseline: 0, target: 2 } }, 't2');
+    expect((await link(t.ctx, a, 'TEAM-1', { rel: 'part-of', target: 'DEPT-1', share: 50 }, 'l1')).line).toBe('TEAM-1 part-of DEPT-1, a share of 50');
+    expect((await link(t.ctx, a, 'TEAM-1', { rel: 'part-of', target: 'DEPT-2', share: 100 }, 'l2')).line).toBe('TEAM-1 part-of DEPT-2, a share of 100');
+    await link(t.ctx, a, 'TEAM-2', { rel: 'part-of', target: 'DEPT-1', share: 50 }, 'l3');
+    await measure(t.ctx, a, 'TEAM-1', { value: 5 }, 'm1');
+    await measure(t.ctx, a, 'TEAM-2', { value: 2 }, 'm2');
+    // Under DEPT-1: (50 * 0.5 + 50 * 1) / 100. Under DEPT-2: TEAM-1 alone.
+    expect((await card(t, a, 'DEPT-1')).goal?.progress).toBeCloseTo(0.75, 6);
+    expect((await card(t, a, 'DEPT-2')).goal?.progress).toBeCloseTo(0.5, 6);
+    expect((await card(t, a, 'DEPT-1')).goal?.children.rows.map((r) => [r.key, r.weight])).toEqual([['TEAM-1', 50], ['TEAM-2', 50]]);
+    const team = await card(t, a, 'TEAM-1');
+    expect(team.goal?.parents.map((x) => [x.key, x.share])).toEqual([['DEPT-1', 50], ['DEPT-2', 100]]);
+    expect(team.goal?.weights).toBeUndefined();
+    expect(team.related.chain.map((x) => x.key)).toEqual(['DEPT-1']);
+    // Linking the same parent again changes the share; the change shows in the parent's warning.
+    expect((await link(t.ctx, a, 'TEAM-1', { rel: 'part-of', target: 'DEPT-1', share: 40 }, 'l4')).line).toBe('TEAM-1 part-of DEPT-1, a share of 40');
+    expect((await card(t, a, 'TEAM-2')).goal?.weights).toBe('the weights of the goals under DEPT-1 sum to 90, not 100');
+    expect((await readText(t.ctx, a, ['TEAM-1'])).text).toContain('part of DEPT-1 (share 40), DEPT-2 (share 100)');
+  });
+
+  test('a share belongs only on a goal linked up to a goal, and work keeps one parent', async () => {
+    const { t, ada } = await seeded();
+    const a = ada.principal;
+    await put(t.ctx, a, { kind: 'DEPT', title: 'Ship faster', labels: { year: 2027 } }, 'd1');
+    await put(t.ctx, a, { kind: 'PLAN', title: 'Cache prices' }, 'p1');
+    expect((await refusal(link(t.ctx, a, 'PLAN-1', { rel: 'toward', target: 'DEPT-1', share: 10 }, 'l1'))).message).toContain('a share belongs only on a goal');
+    await put(t.ctx, a, { kind: 'TEAM', title: 'Deploy daily', labels: { year: 2027 } }, 't1');
+    expect((await refusal(link(t.ctx, a, 'TEAM-1', { rel: 'part-of', target: 'DEPT-1', share: 120 }, 'l2'))).message).toContain('from 0 to 100');
+  });
+
   test('work links toward a goal, and a goal with nothing else is as done as what works toward it', async () => {
     const { t, ada } = await seeded();
     const a = ada.principal;

@@ -48,7 +48,7 @@ describe("an assistant keeps a person's goals", () => {
     expect(refused.text).toContain('kind: DEPT');
     const year = await hub.call('vantage_outline', { address: `${team}#goals:2026` });
     expect(year).toContain(`${team} goals for 2026: 1 in`);
-    expect(year).toMatch(/MY-1 {2}draft {2}Deploy daily .*under DEPT-1/);
+    expect(year).toMatch(/MY-1 {2}draft {2}Deploy daily .*part of DEPT-1/);
     expect(await hub.call('vantage_read', { addresses: [`${team}#goals:2026`] })).toContain('MY-1');
     expect(await hub.call('vantage_outline', { address: team })).toContain(`${team}#goals:`);
     const wrong = await hub.attempt('vantage_outline', { address: `${team}#nowhere` });
@@ -75,6 +75,6 @@ describe("an assistant keeps a person's goals", () => {
     await item([{ item: 'MY-1', move: 'missed', note: 'Six of ten: the pipeline came late in the year.' }]);
     await hub.call('vantage_write', { writes: [{ address: 'MY', text: '---\ntitle: Deploy on demand\nowner: ada@example.com\nlabels:\n  year: 2027\n  target: 10\nparent: DEPT-2\n---\n\nNext year.\n' }] });
     const next = await hub.call('vantage_outline', { address: `${team}#goals:2027` });
-    expect(next).toMatch(/MY-2 {2}draft {2}Deploy on demand .*under DEPT-2/);
+    expect(next).toMatch(/MY-2 {2}draft {2}Deploy on demand .*part of DEPT-2/);
   });
 });

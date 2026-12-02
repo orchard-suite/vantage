@@ -2263,10 +2263,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   baseline and a target with a unit, a due date or a quarter, and a
   measure, manual or read from a connector's counted fact. Only a
   `measured` event sets its current value, with a note and where it came
-  from, so its history is its chart. It links `part-of` a goal in any
-  workspace, work links `toward` it, and its progress is worked out on
-  each read: by its measure, else its children by weight, else the work
-  toward it. Sibling weights that miss 100 warn and are never refused. A
+  from, so its history is its chart. It links `part-of` goals in any
+  workspace, several when it serves several, each link with its share of
+  that parent (VAN-3104); work links `toward` it, and its progress is
+  worked out on each read: by its measure, else its children by their
+  shares, else the work toward it. Sibling weights that miss 100 warn and are never refused. A
   note may name where it came from, and a journal day kept in the hub
   notes each goal it names with a link back. The hub shows a workspace's
   goals by year, to people and to agents at `<workspace>#goals:<year>`,

@@ -125,7 +125,7 @@ export async function answered(tx: Db, orgId: string, key: string | undefined, a
 export async function stateById(db: Db, id: string, lock = false): Promise<ItemState | undefined> {
   const row = await maybe<ItemRow>(db, `select *, to_char(attested, 'YYYY-MM-DD') as attested_day from items where id = $1${lock ? ' for update' : ''}`, [id]);
   if (!row) return undefined;
-  const links = await db.query<{ rel: LinkRel; target: string }>('select rel, target from item_links where item_id = $1 order by rel, target', [id]);
+  const links = (await db.query<{ rel: LinkRel; target: string; share: number | null }>('select rel, target, share from item_links where item_id = $1 order by ord', [id])).map((l) => ({ rel: l.rel, target: l.target, ...(l.share !== null ? { share: Number(l.share) } : {}) }));
   return {
     id: row.id,
     orgId: row.org_id,
@@ -292,7 +292,7 @@ async function writeState(tx: Db, s: ItemState, fresh: boolean): Promise<void> {
     );
   }
   await tx.query('delete from item_links where item_id = $1', [s.id]);
-  for (const l of s.links) await tx.query('insert into item_links (item_id, rel, target) values ($1, $2, $3)', [s.id, l.rel, l.target]);
+  for (const l of s.links) await tx.query('insert into item_links (item_id, rel, target, share) values ($1, $2, $3, $4)', [s.id, l.rel, l.target, l.share ?? null]);
 }
 
 /** Replaces who an item names; written with each event, and again when its kind's roster resolves differently. */

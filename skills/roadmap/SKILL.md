@@ -134,8 +134,9 @@ Each step is a proposal the person can change, never a silent choice.
    kind built on `goal`, `guide#goals`), link each outcome `toward` the
    goal it serves, so the goal shows what works toward it. Read the year
    with `vantage_outline GOAL#2027`. A goal sits under its parent goal in
-   another workspace with `part-of`; its weight is its share there, and
-   siblings should sum to 100. Measure a goal only with the `measure`
+   another workspace with `part-of`. A goal that serves several parents
+   links each with its `share` of that parent; the shares under one
+   parent should sum to 100. Measure a goal only with the `measure`
    action and a note that says why it moved; never patch `current`.
 
 ## 5. Show it, then write it
