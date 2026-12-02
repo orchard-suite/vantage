@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.115.0](https://github.com/orchard-suite/vantage/compare/v4.114.6...v4.115.0) (2026-12-02)
+
+### Features
+
+* **vantage:** org list of who notices reach ([94466f8](https://github.com/orchard-suite/vantage/commit/94466f82ad6c31bada9ae33d6fbfbc9d5b1b3eaa))
+
 ## [4.114.6](https://github.com/orchard-suite/vantage/compare/v4.114.5...v4.114.6) (2026-12-02)
 
 ### Bug Fixes
