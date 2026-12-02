@@ -39,7 +39,7 @@ describe('the frame', () => {
       ['/w/beacon', 'Room'],
       ['/w/beacon?tab=work&kind=BCN', 'BCN Beacon roadmap 1'],
       ['/w/beacon/records', 'Records BEA 1'],
-      ['/library?space=beacon', 'Docs 2'],
+      ['/library?space=beacon', 'Docs 1'],
       ['/w/beacon/beacon-map', 'Beacon map'],
       ['/w/beacon?tab=settings', 'Settings'],
       ['/w/beacon/work/BCN-1', 'BCN Beacon roadmap 1'],

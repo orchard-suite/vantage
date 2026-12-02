@@ -115,6 +115,6 @@ export function roomHtml(m: RoomPage): string {
     : '';
   const next = m.hasWork ? lane('rm-next', 'Next, nobody holds it', r.nextTotal, r.next.map(itemLine), r.nextTotal > r.next.length ? { href: work, text: `All ${r.nextTotal}` } : undefined, 'Nothing waits for someone to take it.') : '';
   const decided = lane('rm-dec', 'Decided lately', r.decidedTotal, r.decided.map(recordLine), { href: `${base(m.ws)}/records`, text: r.proposed ? `${plural(r.proposed, 'record')} proposed` : 'All records' }, `Nothing accepted in the last ${DECIDED_DAYS} days.`);
-  const docs = lane('rm-docs', 'Docs', m.docsTotal, m.docs.slice(0, 6).map((d) => docLine(slug, d)), m.docsTotal ? { href: `${base(m.ws)}?tab=documents`, text: 'All docs' } : undefined, 'No documents yet. An agent saves one over MCP, or start one with New.');
+  const docs = lane('rm-docs', 'Docs', m.docsTotal, m.docs.slice(0, 6).map((d) => docLine(slug, d)), m.docsTotal ? { href: `/library?space=${slug}`, text: 'All docs' } : undefined, 'No documents yet. An agent saves one over MCP, or start one with New.');
   return `<div class="room">${m.above ?? ''}${head}${views}${bar(r)}${holds}<div class="rm-lanes">${next}${decided}${docs}</div>${m.about ? `<section class="rm-about" aria-label="About this space">${m.about}</section>` : ''}</div>`;
 }
