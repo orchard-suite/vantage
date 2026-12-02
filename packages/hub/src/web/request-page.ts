@@ -1,5 +1,6 @@
 /**
- * A program's front door at /request/<PREFIX> (VAN-3029): anyone who can
+ * A space's front door at /request/<space>, or /request/<PREFIX> (VAN-3029,
+ * VAN-3103): anyone who can
  * see the scope files a request with a title and what they need. It is a
  * put of the kind, through the same verb every door calls; triage sets its
  * scope, owner, and size.

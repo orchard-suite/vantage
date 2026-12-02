@@ -116,6 +116,15 @@ export interface Departure {
   readonly problems: readonly string[];
 }
 
+/** A space that holds two or more kinds of one job a space keeps one kind for (VAN-3103), each with how many items it holds. */
+export interface DoubleKind {
+  readonly workspace: string;
+  readonly name: string;
+  readonly scope: string | null;
+  readonly job: string;
+  readonly kinds: readonly { readonly prefix: string; readonly name: string; readonly items: number; readonly document: string }[];
+}
+
 /** A scope that serves a workspace or open work whose steward names nobody on the hub, so what it serves gets no owner (VAN-3024). */
 export interface LostSteward {
   readonly scope: string;
@@ -168,6 +177,7 @@ export interface Facts {
   readonly departures: readonly Departure[];
   readonly lostStewards: readonly LostSteward[];
   readonly stale: readonly StaleRef[];
+  readonly doubles: readonly DoubleKind[];
 }
 
 export interface Detector {

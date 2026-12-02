@@ -2088,11 +2088,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   or incident it became (a move may need `link:<rel>`). Its lifecycle is
   open, mitigating, accepted, closed, realized. A request is filed by
   anyone in the organization, with its title and body, from
-  `/request/<PREFIX>`, the verbs, or a module; triage names its scope,
+  `/request/<space>` (or `/request/<PREFIX>`), the verbs, or a module; triage names its scope,
   owner, and size (a move may need `owner` and `scope`), or what it
   duplicates, asks the asker when it is unclear, and the work it became
   links `came-from` it. Its lifecycle is new, waiting, triaged,
-  accepted, declined, duplicate. Under a delegation, changing a request
+  accepted, declined, duplicate. A space keeps one kind built on each of
+  request, risk, insight, proposal, and goal (VAN-3103): a kind document
+  that would add a second is refused, naming the one the space has, and
+  the `double-kind` insight finds a space that already holds two. Under a delegation, changing a request
   is triage and accepting one is filing. A module or the estate's
   forwarder may file one through the event door. The program read lists
   a scope's open risks by exposure and its untriaged requests (VAN-3029).

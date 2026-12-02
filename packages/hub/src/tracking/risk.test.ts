@@ -20,9 +20,9 @@ const KINDS = [
   'title: Shop plan\nkind: { prefix: PLAN, name: Shop plan, base: roadmap-item }\nviews: []\n',
   'title: Shop milestones\nkind: { prefix: PLANM, name: Shop milestones, base: milestone }\nviews: []\n',
   'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n',
-  // A kind may build on a kind built on a shipped risk.
-  'title: Vendor risks\nkind: { prefix: VRSK, name: Vendor risks, base: RSK, labels: [{ name: vendor, type: text }] }\nviews: []\n',
 ];
+// A kind may build on a kind built on a shipped risk, in a space of its own: a space keeps one risk kind (VAN-3103).
+const VENDOR_RISKS = 'title: Vendor risks\nkind: { prefix: VRSK, name: Vendor risks, base: RSK, labels: [{ name: vendor, type: text }] }\nviews: []\n';
 
 const scope = (id: string, parent?: string, steward?: string) => ({ id, name: id, kind: 'team', ...(parent ? { parent } : {}), ...(steward ? { steward } : {}), facets: [], profile: {}, topics: {} });
 const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
@@ -34,6 +34,8 @@ async function seeded() {
   const carol = await t.bearer('carol');
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
   for (const yaml of KINDS) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
+  const vendors = (await t.json('/api/v1/workspaces', { method: 'POST', headers: { 'idempotency-key': crypto.randomUUID(), ...ada.headers }, body: JSON.stringify({ name: 'Vendors' }) })).body as { slug: string };
+  expect((await t.json(`/api/v1/workspaces/${vendors.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: VENDOR_RISKS }) })).status).toBe(201);
   const wsId = (await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [ws.slug]))[0]!.id;
   await replaceScopes(t.ctx.db, ada.principal.orgId, 'hub', [scope('payments', undefined, 'ada@example.com'), scope('checkout', 'payments'), scope('ledger')]);
   await setWorkspaceScope(t.ctx.db, ada.principal.orgId, wsId, 'payments');
@@ -99,6 +101,21 @@ describe('requests', () => {
     expect(page).toContain('Ask Shop requests');
     expect(page).toContain(`data-ws="${ws.slug}"`);
     expect((await t.app.request('/request/SW', { headers: carol.headers })).status).toBe(404);
+    // The front door by the space's name opens its one request kind (VAN-3103).
+    expect(await (await t.app.request(`/request/${ws.slug}`, { headers: carol.headers })).text()).toContain('Ask Shop requests');
+    expect((await t.app.request('/request/vendors', { headers: carol.headers })).status).toBe(404);
+  });
+
+  test('a space keeps one kind for each front door and inbox; a second is refused, naming the one it has', async () => {
+    const { t, ada, ws } = await seeded();
+    const post = (yaml: string) => t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) });
+    const second = await post('title: Shop asks\nkind: { prefix: ASK, name: Shop asks, base: request }\nviews: []\n');
+    expect(second.status).toBe(400);
+    expect(JSON.stringify(second.body)).toContain('this space already has a request kind, REQ (Shop requests)');
+    // Through a base chain too: a kind built on RSK is a risk kind.
+    expect((await post(VENDOR_RISKS.replace('VRSK', 'VRS2'))).status).toBe(400);
+    // Work kinds stay as many as a space needs.
+    expect((await post('title: Shop chores\nkind: { prefix: CHORE, name: Shop chores, base: work-item }\nviews: []\n')).status).toBe(201);
   });
 
   test('triage names a scope, an owner, and a size, or what it duplicates; an agent triages under a delegation whose policy lists triage', async () => {

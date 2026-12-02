@@ -14,8 +14,10 @@ async function seeded() {
   const hub = await agent(t, ada.headers);
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
   const team = ((await t.json('/api/v1/workspaces', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Checkout Team' }) })).body as { slug: string }).slug;
+  // A space keeps one goal kind (VAN-3103): the team's goals live in a space of their own, and the person's build on them here.
+  const teamGoals = ((await t.json('/api/v1/workspaces', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Team goals space' }) })).body as { slug: string }).slug;
   await hub.call('vantage_write', { writes: [{ address: `${ws}/department-goals`, text: 'title: Department goals\nkind: { prefix: DEPT, name: Department goals, base: goal }\nviews: []\n' }] });
-  await hub.call('vantage_write', { writes: [{ address: `${team}/team-goals`, text: 'title: Team goals\nkind: { prefix: TEAM, name: Team goals, base: goal }\nviews: []\n' }] });
+  await hub.call('vantage_write', { writes: [{ address: `${teamGoals}/team-goals`, text: 'title: Team goals\nkind: { prefix: TEAM, name: Team goals, base: goal }\nviews: []\n' }] });
   // A kind built on a kind built on goal: base: goal still finds it.
   await hub.call('vantage_write', { writes: [{ address: `${team}/my-goals`, text: 'title: My goals\nkind: { prefix: MY, name: My goals, base: TEAM }\nviews: []\n' }] });
   await hub.call('vantage_write', { writes: [{ address: `${team}/work`, text: 'title: Work\nkind: { prefix: SW, name: Shop work, base: work-item, labels: [{ name: year, type: number }] }\nviews: []\n' }] });

@@ -3136,7 +3136,10 @@ it.
 ### Risks and requests
 
 A program keeps its risks and its front door beside its work, in kinds
-built on the shipped `risk` and `request`:
+built on the shipped `risk` and `request`. A space keeps one kind for
+each of request, risk, insight, proposal, and goal: before you add one,
+outline the space, and add your labels to the kind it has. The hub
+refuses a second and names the first.
 
 ```yaml
 kind: { prefix: PAYR, name: Payments risks, base: risk }
@@ -3152,8 +3155,9 @@ kind: { prefix: PAYR, name: Payments risks, base: risk }
   `realized`, which needs a `became` link to the item or
   `incident:<id>` it turned into.
 - A request is a program's front door. Anyone in the organization files
-  one, with a title and a body: at `/request/<PREFIX>` on the hub (the
-  Work tab links it), with a `vantage_write` to the prefix, or a module's
+  one, with a title and a body: at `/request/<space>` on the hub (the
+  Work tab links it; `/request/<PREFIX>` works too, but a link that
+  names the space survives the kind being replaced), with a `vantage_write` to the prefix, or a module's
   put. Only someone who writes the workspace sets its labels, owner, or
   scope when filing. Its lifecycle: `new`, `waiting` (triage asked the
   asker; the question goes to the person who filed it), `triaged`,
