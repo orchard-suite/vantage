@@ -21,7 +21,7 @@ import type { Principal } from '../auth/principal.ts';
 import { normalAddress, peopleByAddress } from '../auth/people.ts';
 import { forbidden } from '../http.ts';
 import { stewardOf } from '../tracking/owner.ts';
-import { covering } from '../tracking/standing.ts';
+import { boundAgent, covering } from '../tracking/standing.ts';
 import { personNamed } from './owner.ts';
 import { Policies, type Effective, type Layer } from './policy.ts';
 import type { PlacedRow } from './repo.ts';
@@ -248,8 +248,9 @@ export const layerWords = (l: Layer | undefined): string => (l ? (l === 'estate'
 
 /**
  * The gate. Refuses anyone who may not rule the record, and an agent where the policy keeps agents out.
- * An agent in a session for a ruler records its person's decision by writing it (VAN-3022) wherever its person rules;
- * the rule act, and any ruling under a standing delegation, need `agents: true` (VAN-2016).
+ * An agent in a session for a ruler records its person's decision by writing it (VAN-3022) wherever its person rules,
+ * whatever delegation it holds (VAN-2020); the rule act, and any ruling in a background run under a standing
+ * delegation, need `agents: true` (VAN-2016).
  */
 export async function mustRule(db: Db, p: Principal, r: Ruled, ref: string, act: RulingAct, path: RulingPath): Promise<Authority> {
   const a = (await authorityOf(db, p.orgId, [r])).get(r.id)!;
@@ -263,7 +264,8 @@ export async function mustRule(db: Db, p: Principal, r: Ruled, ref: string, act:
     throw forbidden(`${what} is refused: ${who}${kept}; write it as proposed and they rule on it`);
   }
   if (p.agent) {
-    const under = await covering(db, p.agent.id, { orgId: p.orgId, kindId: '', scope: null, workspaceId: r.workspace_id });
+    const bound = boundAgent(p);
+    const under = bound ? await covering(db, bound, { orgId: p.orgId, kindId: '', scope: null, workspaceId: r.workspace_id }) : [];
     if (under.length && !(a.agents && under.some((s) => s.policy.includes('rule')))) {
       throw forbidden(`${what} stays with people: under delegations/${under[0]!.number} an agent rules only where the ruling policy says agents: true and the delegation lists rule; write it as proposed`);
     }

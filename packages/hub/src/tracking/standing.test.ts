@@ -43,7 +43,8 @@ async function seeded() {
   await replaceScopes(t.ctx.db, ada.principal.orgId, 'hub', [scope('payments', undefined, 'ada@example.com'), scope('checkout', 'payments'), scope('ledger', undefined, 'bob@example.com')]);
   await setWorkspaceScope(t.ctx.db, ada.principal.orgId, wsId, 'checkout');
   const row = await createAgent(t.ctx.db, { orgId: ada.principal.orgId, userId: ada.principal.userId, name: 'vantage', client: 'vantage', host: 'laptop-1' });
-  const bot: Principal = { ...ada.principal, agent: { id: row.id, label: 'vantage on laptop-1' }, surface: 'mcp' };
+  // A delegation binds its agent's background runs (VAN-2020).
+  const bot: Principal = { ...ada.principal, agent: { id: row.id, label: 'vantage on laptop-1' }, surface: 'mcp', background: { kind: 'delegation', ref: '1' } };
   return { t, ada, bob, ws, wsId, bot, agentId: row.id };
 }
 
@@ -86,6 +87,22 @@ describe('standing delegations', () => {
     expect(under[0]!.n).toBe(3);
     // The person's own act is never judged by a policy.
     expect((await note(t.ctx, ada.principal, 'SW-1', 'Halfway there.', 'n2')).line).toBe('noted on SW-1');
+  });
+
+  test('the same agent in a session its person started acts as its person: no policy judges it, nothing names the delegation, and the queue offers only what was handed to it', async () => {
+    const { t, ada, bot, agentId } = await seeded();
+    const { background: _, ...person } = bot;
+    const session: Principal = { ...person, run: 'chat-1' };
+    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Settle the payouts' }, 'p0');
+    await grantStanding(t.ctx, ada.principal, { agent: agentId, scope: 'payments', policy: ['file'], ends: nextYear });
+    expect((await refusal(put(t.ctx, bot, { item: 'SW-1', title: 'Settle every payout' }, 'p1'))).message).toContain('you may propose it');
+    expect((await put(t.ctx, session, { item: 'SW-1', title: 'Settle every payout' }, 'p2')).line).toContain('saved SW-1');
+    expect((await note(t.ctx, session, 'SW-1', 'Halfway there.', 'n1')).line).toBe('noted on SW-1');
+    const under = await t.ctx.db.query<{ n: number }>('select count(*)::int as n from item_events where under_delegation is not null');
+    expect(under[0]!.n).toBe(0);
+    expect((await queue(t.ctx, bot)).cards.map((c) => c.key)).toEqual(['SW-1']);
+    expect((await queue(t.ctx, session)).total).toBe(0);
+    expect((await t.ctx.db.query("select id from notifications where user_id = $1 and kind = 'refused'", [ada.principal.userId])).length).toBe(1);
   });
 
   test('a move for people, an approval, and accepting a decision stay with people under any policy', async () => {

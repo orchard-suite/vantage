@@ -33,7 +33,7 @@ async function seeded() {
   await replaceScopes(t.ctx.db, ada.principal.orgId, 'hub', [scope('payments', undefined, 'ada@example.com')]);
   await setWorkspaceScope(t.ctx.db, ada.principal.orgId, wsId, 'payments');
   const row = await createAgent(t.ctx.db, { orgId: ada.principal.orgId, userId: ada.principal.userId, name: 'vantage', client: 'vantage', host: 'laptop-1' });
-  const bot: Principal = { ...ada.principal, agent: { id: row.id, label: 'vantage on laptop-1' }, surface: 'mcp' };
+  const bot: Principal = { ...ada.principal, agent: { id: row.id, label: 'vantage on laptop-1' }, surface: 'mcp', background: { kind: 'delegation', ref: '1' } };
   await grantStanding(t.ctx, ada.principal, { agent: row.id, scope: 'payments', policy: ['file', 'status'], ends: nextYear });
   const a = ada.principal;
   await put(t.ctx, a, { kind: 'PLANM', title: 'Checkout ready', labels: { date: '2026-12-15' } }, 'm1');

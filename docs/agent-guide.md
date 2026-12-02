@@ -2149,10 +2149,11 @@ deputies:
   count again, and one decline declines it. A write cannot accept such a
   record; it is ruled on.
 - `separate`: whoever wrote a revision of the proposal does not rule on it.
-- `agents`: an agent acting for a ruler may take the rule act, and under a
-  standing delegation whose policy lists `rule`. Without it, an agent only
-  records its person's own decision by writing it, and never rules under
-  a delegation.
+- `agents`: an agent acting for a ruler may take the rule act, and a
+  background run under a standing delegation whose policy lists `rule`.
+  Without it, an agent only records its person's own decision by writing
+  it, and a background run never rules. A delegation never stops an
+  agent in a session from writing its person's decision accepted.
 - `escalate_days`: after a proposal waits this long, the rulers of the
   layer above may rule on it too.
 - `deputies`: a ruler names someone who rules in their place until a day;
@@ -2160,7 +2161,7 @@ deputies:
   anyone's; an agent never does.
 - An admin sets any layer; a scope's steward that scope; a workspace's
   owner that workspace. An agent in a session writes what its person may;
-  an agent under a standing delegation changes no policy. Every save
+  a background run under a standing delegation changes no policy. Every save
   answers who gains and who loses the right to rule, one line per
   workspace, and `PUT /api/v1/policies` with `dryRun: true` answers that
   and saves nothing. Each change keeps an audit entry with what it was
@@ -2666,9 +2667,9 @@ a command sent twice makes each change once.
   even a run for the same person, and only your run renews or finishes
   it. A move that says `people: true` is refused to you: ask your person
   to make it.
-- A standing delegation gives you a whole scope, or a kind, with a
-  policy of what you may do there alone (see Delegations and proposals).
-  The queue then offers every open item it covers, though nobody handed
+- A standing delegation gives a background run a whole scope, or a
+  kind, with a policy of what it may do there alone (see Delegations and
+  proposals). The queue then offers that run every open item it covers, though nobody handed
   you one by one, and each change you make there names the delegation.
 - `{"item": "SW-12", "ask": "..."}` moves the item to where it waits for a
   person, carrying the question. It leaves the queue until it is answered.
@@ -2842,6 +2843,14 @@ owner (a person who writes the kind's workspace), gives one agent a
 scope with every scope under it, or a kind, until an end date, with a
 policy of the acts it may take there alone.
 
+A delegation binds only a background run: one whose bridge sets
+`VANTAGE_RUN_KIND` to `delegation:<number>` or `routine:<id>` (see
+Journal). In a session your person started, you act as them: their
+workspace role and the lifecycle decide, no policy judges you, nothing
+names the delegation, and the queue offers only what was handed to you.
+There you never file a proposal for your person: say in the
+conversation what you would do, and do it when they say so.
+
 - A person grants one with a `vantage_write` to `delegations`, on the
   Account page, or with `POST /api/v1/delegations`; an agent never
   grants:
@@ -2886,8 +2895,10 @@ policy of the acts it may take there alone.
   as granted, so a change is a new grant. `DELETE
   /api/v1/delegations/3` and the Account page's Revoke do the same.
 
-A change you may not make alone is a proposal: an item of a kind built
-on the shipped `proposal` (`kind: { prefix: PROP, name: Proposals, base:
+A change a background run may not make alone is a proposal, and so is a
+change a person puts before others to accept (their manager, a team),
+which you may draft for them: an item of a kind built on the shipped
+`proposal` (`kind: { prefix: PROP, name: Proposals, base:
 proposal }`). Filing and changing one is always open to you, under any
 policy.
 
@@ -3448,10 +3459,10 @@ the proof shows.
   changes, adds, or drops one is refused, and so is a citation of a fact
   the edition does not have. Each write of the words fills the facts
   again, so read the draft again after a refusal.
-- **Who writes.** An agent writes the words under a standing delegation
-  over the scope whose policy lists `status`. The scope's steward, the
-  edition's owner (the steward, or whoever started it), or an admin edits
-  them. Only a person publishes, by setting `state: published` with a
+- **Who writes.** A background run writes the words under a standing
+  delegation over the scope whose policy lists `status`. The scope's
+  steward, the edition's owner (the steward, or whoever started it), or
+  an admin edits them, and so does an agent in a session for one of them. Only a person publishes, by setting `state: published` with a
   `vantage_patch` of the header. A published edition never changes; the
   next one starts where it ended.
 - **Who hears.** Publishing tells the edition's readers once: the people
@@ -3577,8 +3588,8 @@ scopes:
   steering scope rotate the same way, and with no steering anywhere the
   queue is oldest first, as before.
 - Who changes a scope's steering: its steward, a steward of a scope above
-  it, or an admin. An agent in a session writes what its person may; an
-  agent under a standing delegation changes none of it. `vantage_patch`
+  it, or an admin. An agent in a session writes what its person may; a
+  background run under a standing delegation changes none of it. `vantage_patch`
   changes one part (`op: set, path: scopes.delivery.lineup, value:
   [...]`); each save keeps an audit entry.
 - Read the lineup as rows with `vantage_outline "?scope: delivery state:
