@@ -4,7 +4,7 @@
  * dragged to order them) with the starred documents under them; then every
  * space they may open, flat under one heading per scope (shell-groups.ts),
  * each heading the scope's team space; then what they hid. The open space
- * shows its lines: Room, Work by kind, Records, Docs, and its other parts
+ * shows its lines: Room, its Boards (one per kind, folded), Records, Docs, and its other parts
  * folded under More. At its foot, a new team workspace and how to connect
  * an agent.
  */
@@ -56,24 +56,36 @@ function line(icon: string, label: string, href: string, on: boolean, ct?: numbe
   return `<a class="nv" href="${esc(href)}"${cur(on)}>${icon}<span class="t">${label}</span>${ct !== undefined ? `<span class="ct">${esc(String(ct))}</span>` : ''}</a>${extra}`;
 }
 
+/** A kind's name inside its own space: the space's name taken off its front, the rest capitalized. */
+export function shortKind(kind: string, space: string): string {
+  const rest = kind.toLowerCase().startsWith(`${space.toLowerCase()} `) ? kind.slice(space.length + 1).trim() : kind;
+  return rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : kind;
+}
+
 /** The open space's lines. */
 function spaceLines(c: Ctx, w: FrameWorkspace, s: ShellSpace | undefined): string {
   const base = `/w/${encodeURIComponent(w.slug)}`;
   const tab = (t: string, more = ''): string => `${base}?tab=${t}${more}`;
   const n = c.node;
-  const kindLabel = (k: { prefix: string; name: string }): string => `<span class="key">${esc(k.prefix)}</span>${esc(k.name)}`;
+  // Inside the space, a kind's name drops the space's own name: "Platform Engineering goals" reads "Goals".
+  const kindLabel = (k: { prefix: string; name: string }): string => `<span class="key">${esc(k.prefix)}</span>${esc(shortKind(k.name, w.name))}`;
   const kinds = s?.kinds ?? [];
   const regs = s?.registries ?? [];
   let h = line(ico('layers', 14), 'Room', base, n === 'room');
   if (kinds.length === 1) h += line(ico('board', 14), kindLabel(kinds[0]!), tab('work', `&kind=${encodeURIComponent(kinds[0]!.prefix)}`), n === 'work' || n === `work:${kinds[0]!.prefix}`, kinds[0]!.count);
-  else if (kinds.length > 1) h += line(ico('board', 14), 'Work', tab('work'), n === 'work', undefined, `<div class="tree">${kinds.map((k) => line('', kindLabel(k), tab('work', `&kind=${encodeURIComponent(k.prefix)}`), n === `work:${k.prefix}`, k.count)).join('')}</div>`);
+  else if (kinds.length > 1) {
+    // Boards folds like More, open while the page is one of them.
+    const onBoard = n === 'work' || (n?.startsWith('work:') ?? false);
+    const rows = kinds.map((k) => line('', kindLabel(k), tab('work', `&kind=${encodeURIComponent(k.prefix)}`), n === `work:${k.prefix}`, k.count)).join('');
+    h += `<details class="tn tn-more"${onBoard ? ' open' : ''}><summary class="nv">${ico('right', 12).replace('<svg', '<svg class="tw"')}${ico('board', 14)}<span class="t">Boards</span><span class="ct">${kinds.length}</span></summary><div class="tree">${rows}${line('', 'All boards', tab('work'), n === 'work')}</div></details>`;
+  }
   const seal = '<span class="seal" aria-hidden="true"></span>';
   const records = (prefix?: string): string => `${base}/records${prefix ? `?registry=${encodeURIComponent(prefix)}` : ''}`;
   if (regs.length === 1) h += line(seal, `Records <span class="key">${esc(regs[0]!.prefix)}</span>`, records(), n === 'records' || n === `records:${regs[0]!.prefix}`, regs[0]!.count);
   else if (regs.length > 1) h += line(seal, 'Records', records(), n === 'records', undefined, `<div class="tree">${regs.map((r) => line('', `<span class="key">${esc(r.prefix)}</span>${esc(r.name)}`, records(r.prefix), n === `records:${r.prefix}`, r.count)).join('')}</div>`);
   if (s?.standard !== undefined) h += line(ico('standard', 14), 'Standard', `${base}/standard`, n === 'standard', `ed. ${s.standard}`);
-  const docs = c.o.docs?.length ? `<div class="tree">${c.o.docs.map((d) => line(ico(d.icon, 14), esc(d.name), `${base}/${encodeURIComponent(d.slug)}`, n === `doc:${d.slug}`)).join('')}</div>` : '';
-  h += line(ico('book', 14), 'Docs', `/library?space=${encodeURIComponent(w.slug)}`, n === 'docs', w.count || undefined, docs);
+  // Docs opens the space's documents in the Library; the ones the reader starred ride in Starred.
+  h += line(ico('book', 14), 'Docs', `/library?space=${encodeURIComponent(w.slug)}`, n === 'docs', w.count || undefined);
   const parts: [string, string][] = [
     ...(kinds.length ? ([['runs', 'Runs'], ['analytics', 'Analytics']] as [string, string][]) : []),
     ...(s?.journal ? ([['journal', 'Journal']] as [string, string][]) : []),

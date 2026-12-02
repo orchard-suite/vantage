@@ -105,7 +105,8 @@ async function seed(t: TestApp): Promise<void> {
   await call(t, ada.headers, 'PUT', '/scopes', {
     source: 'hub',
     scopes: [
-      { id: 'acme', name: 'Acme', kind: 'organization' },
+      // Acme hands its platform topic to the Platform team: Platform's lines on it bind everyone.
+      { id: 'acme', name: 'Acme', kind: 'organization', topics: { platform: { owner: 'platform', steward: ada.email } } },
       { id: 'technology', name: 'Technology', kind: 'department', parent: 'acme' },
       { id: 'platform', name: 'Platform', kind: 'team', parent: 'technology', steward: ada.email },
       { id: 'payments', name: 'Payments', kind: 'team', parent: 'technology', steward: sam.email },

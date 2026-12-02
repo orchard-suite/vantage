@@ -1,6 +1,7 @@
 /** The Spaces panel's groups (VAN-5017): flat headings, the heading is the team space, programs under the scope they work in, and hiding. */
 import { describe, expect, test } from 'bun:test';
 import { isHidden, panelGroups } from './shell-groups.ts';
+import { shortKind } from './shell-panel.ts';
 import type { FrameWorkspace } from './frame.ts';
 import type { ShellScope, ShellSpace } from './shell-data.ts';
 
@@ -95,5 +96,11 @@ describe('the Spaces panel groups', () => {
     expect(isHidden('a', space('a', { mirror: true }), none)).toBe(true);
     expect(isHidden('a', space('a', { mirror: true, held: true }), none)).toBe(false);
     expect(isHidden('a', space('a', { mirror: true }), { hide: [], show: ['a'] })).toBe(false);
+  });
+
+  test('a kind inside its own space drops the space name', () => {
+    expect(shortKind('Platform Engineering goals', 'Platform Engineering')).toBe('Goals');
+    expect(shortKind('Roadmap', 'Platform Engineering')).toBe('Roadmap');
+    expect(shortKind('Platform Engineering', 'Platform Engineering')).toBe('Platform Engineering');
   });
 });
