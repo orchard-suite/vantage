@@ -20,6 +20,7 @@ fresh one is.
 | A wiki page that can embed an iframe (Confluence, Backstage, Notion, a SharePoint embed web part) | The embed URL `/embed/<workspace>/<doc>/<view>` | none |
 | SharePoint pages and libraries | PNG, SVG, PDF in a library; interactive HTML on a storage account static site, embedded | `sharepoint` plus `azure-blob` |
 | A docs repository or GitHub Pages | HTML and PNG committed | `git` |
+| Anyone on the internet, from the edge | The files as one static site; each run replaces the whole site with exactly what it sends | `cloudflare` |
 | A channel that wants to know | A card with the live link | `teams` |
 | A client outside the org | A guest link with expiry, or the standalone HTML; where the hub turns guest links off, an export by hand | hub guest link |
 | Someone who must edit in their tool | `drawio` or `vsdx` | any file target |
