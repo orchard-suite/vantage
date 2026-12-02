@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.121.0](https://github.com/orchard-suite/vantage/compare/v4.120.0...v4.121.0) (2026-12-02)
+
+### Features
+
+* **vantage:** goals in the spaces panel and room ([449922a](https://github.com/orchard-suite/vantage/commit/449922a9f6e2c5a8b528d04a5e86c739369bd8ff))
+
 ## [4.120.0](https://github.com/orchard-suite/vantage/compare/v4.119.0...v4.120.0) (2026-12-02)
 
 ### Features
