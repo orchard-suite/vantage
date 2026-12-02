@@ -35,7 +35,7 @@ describe("the Room's rows (VAN-5017)", () => {
 });
 
 describe('agents that work elsewhere (VAN-5017)', () => {
-  const run = (id: string, agent: string, over: Partial<FloorRun> = {}): FloorRun => ({ id, name: id, agent: { id: agent, name: agent, host: 'laptop', client: 'claude-code' }, person: { id: 'u1', name: 'Avery Example' }, state: 'working', live: true, item: { key: 'SHOP-1', workspace: 'shop', title: 'Ship it', state: 'building', class: 'in-progress' }, claimed: true, items: 1, last: { what: 'moved it', at: '2026-12-01T10:00:00Z' }, started: '2026-12-01T09:00:00Z', heard: '2026-12-01T10:00:00Z', ended: null, stop: null, spend: null, asks: null, summary: null, resumed: false, ...over });
+  const run = (id: string, agent: string, over: Partial<FloorRun> = {}): FloorRun => ({ id, name: id, agent: { id: agent, name: agent, host: 'laptop', client: 'claude-code' }, person: { id: 'u1', name: 'Avery Example' }, state: 'working', live: true, item: { key: 'SHOP-1', workspace: 'shop', title: 'Ship it', state: 'building', class: 'in-progress' }, claimed: true, items: 1, last: { what: 'moved it', key: 'SW-1', workspace: 'w', at: '2026-12-01T10:00:00Z' }, started: '2026-12-01T09:00:00Z', heard: '2026-12-01T10:00:00Z', ended: null, stop: null, spend: null, asks: null, summary: null, resumed: false, ...over });
 
   test('an agent that worked here and holds nothing here shows the run it works in another space', () => {
     const here = [run('r1', 'shop', { state: 'finished', claimed: false })];

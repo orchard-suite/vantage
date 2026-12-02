@@ -164,7 +164,7 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
         push('held it', held(holders.includes(d.userId) ? holders : [...holders, d.userId]));
         break;
       case 'released':
-        push(d.how === 'stopped' ? "stopped the agent's run" : d.how && d.how !== 'released' ? `released it: its run ${d.how === 'finished' ? 'finished' : d.how === 'exited' ? 'exited before it finished' : d.how === 'lost' ? 'stopped answering' : 'lapsed'}` : 'released it', held(holders.filter((h) => h !== d.userId)));
+        push(d.how === 'stopped' ? "stopped the agent's run" : d.how && d.how !== 'released' ? `released it: ${d.how === 'finished' ? 'the run finished its work on it' : `its run ${d.how === 'exited' ? 'exited before it finished' : d.how === 'lost' ? 'stopped answering' : 'lapsed'}`}` : 'released it', held(holders.filter((h) => h !== d.userId)));
         break;
       case 'watched':
         push('started watching it');

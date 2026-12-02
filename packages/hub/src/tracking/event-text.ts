@@ -14,7 +14,7 @@ const line = (text: string): string => text.split('\n')[0]!.slice(0, 160);
 
 /** How each end of a claim reads in history (VAN-3080). */
 const RELEASED: Record<ReleaseHow, string> = {
-  finished: 'released, its run finished',
+  finished: 'released: the run finished its work on it',
   released: 'released',
   exited: 'released: its run exited before it finished',
   lost: 'released: its run stopped answering before it finished',
