@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.102.0](https://github.com/orchard-suite/vantage/compare/v4.101.0...v4.102.0) (2026-12-02)
+
+### Features
+
+* **vantage:** list agents beside people in filters ([02ad210](https://github.com/orchard-suite/vantage/commit/02ad2105e0acb35ec7e35bbec5e28ba0f146fd20))
+
 ## [4.101.0](https://github.com/orchard-suite/vantage/compare/v4.100.0...v4.101.0) (2026-12-02)
 
 ### Features
