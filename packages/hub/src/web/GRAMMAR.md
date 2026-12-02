@@ -17,7 +17,7 @@ What a page passes in `FrameOptions`:
 | Field | What it does |
 |---|---|
 | `place` | Where the page is. A rail place (`home`, `work`, `mentions` light Desk; `runs` Floor; `library`, `shared`, `starred` Library; `account`, `admin` Settings) lights its rail button. `{ kind: 'workspace', slug }` lights a row in the Spaces panel instead. Never both. |
-| `node` | The row of the open space: `room`, `work`, `work:<PREFIX>`, `records`, `records:<PREFIX>`, `standard`, `docs`, `doc:<slug>` (a document in the Docs tree), or `part:<tab>` (Runs, Settings, and the rest under More). With none, the space's own row is lit. |
+| `node` | The row of the open space: `room`, `work`, `work:<PREFIX>`, `records`, `records:<PREFIX>`, `standard`, `docs` (the Docs line, and every document of the space), or `part:<tab>` (Runs, Settings, and the rest under More). With none, the space's own row is lit. |
 | `docs` | The open space's documents (`{ slug, name, icon }`): the Docs line opens into their tree. |
 | `crumbs` | The page's own steps after the scope path, which the frame adds (the program or team, then the space). A label shaped like a key (`BCN-12`) or a kind (`BCN Beacon roadmap`) draws as a key chip. |
 | `actions` | Up to three acts in the top bar: icon buttons (`{ label, icon, href }` or `{ label, icon, copy }`), or one `primary` act with its words. A toggle adds `pressed` and the `data` its page script reads (a star: `{ pressed, data: { star: id } }`). |

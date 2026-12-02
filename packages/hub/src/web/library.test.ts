@@ -137,13 +137,12 @@ describe('the search page', () => {
 });
 
 describe('a document page', () => {
-  test('opens inside the frame with its space\'s Docs tree, its star, and its link', async () => {
+  test('opens inside the frame with its space\'s Docs line lit, its star, and its link', async () => {
     const html = await page(`/w/${mine}/sample`);
     expect(html).toContain('<div class="shell');
     expect(html).toContain('id="vantage" class="vt-doc" data-frame');
     expect(html).toContain('/viewer.js?v=');
-    expect(html).toMatch(/href="\/w\/[^"]+\/sample" aria-current="page">.*?<span class="t">Sample<\/span>/);
-    expect(html).toContain(`href="/w/${mine}/talk"`);
+    expect(html).toMatch(new RegExp(`href="/library\\?space=${mine}" aria-current="page">.*?<span class="t">Docs</span>`));
     expect(html).toMatch(/data-star="[^"]+"/);
     expect(html).toContain('aria-label="Copy the link"');
     expect(html).toContain(`<a href="/library?space=${mine}">Docs</a>`);

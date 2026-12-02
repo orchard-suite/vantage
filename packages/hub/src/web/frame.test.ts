@@ -37,11 +37,11 @@ describe('the frame', () => {
       ['/search?q=beacon', 'Search'],
       ['/settings', ''],
       ['/w/beacon', 'Room'],
-      ['/w/beacon?tab=work&kind=BCN', 'BCN Beacon roadmap 1'],
+      ['/w/beacon?tab=work&kind=BCN', 'BCN Roadmap 1'],
       ['/w/beacon/records', 'Records BEA 1'],
       ['/library?space=beacon', 'Docs 1'],
-      ['/w/beacon/beacon-map', 'Beacon map'],
-      ['/w/beacon/work/BCN-1', 'BCN Beacon roadmap 1'],
+      ['/w/beacon/beacon-map', 'Docs 1'],
+      ['/w/beacon/work/BCN-1', 'BCN Roadmap 1'],
       ['/w/beacon/decisions/BEA-3001', 'Records BEA 1'],
     ];
     for (const [path, label] of cases) {

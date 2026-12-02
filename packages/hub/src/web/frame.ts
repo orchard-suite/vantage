@@ -41,14 +41,8 @@ export type FramePlace = { readonly kind: 'home' } | { readonly kind: 'library' 
  * records (or one registry's), its docs, or another of its parts by tab.
  * A page in a space that names none lights the space's own row.
  */
-export type FrameNode = 'room' | 'work' | `work:${string}` | 'records' | `records:${string}` | 'standard' | 'docs' | `doc:${string}` | `part:${string}`;
+export type FrameNode = 'room' | 'work' | `work:${string}` | 'records' | `records:${string}` | 'standard' | 'docs' | `part:${string}`;
 
-/** One document of the open space, for the Docs tree in the Spaces panel; `doc:<slug>` lights it. */
-export interface FrameDoc {
-  readonly slug: string;
-  readonly name: string;
-  readonly icon: IconName;
-}
 
 /** One step of the breadcrumb; the last one is the page itself. A label shaped like a key draws as a key chip. */
 export interface Crumb {
@@ -105,8 +99,6 @@ export interface FrameOptions {
   readonly crumbs?: readonly Crumb[];
   /** Up to three acts in the top bar. */
   readonly actions?: readonly PageAction[];
-  /** The open space's documents: the Docs line opens into their tree. */
-  readonly docs?: readonly FrameDoc[];
 }
 
 const KEY = /^[A-Z][A-Z0-9]*-[0-9A-Za-z]+$/;

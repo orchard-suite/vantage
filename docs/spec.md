@@ -710,8 +710,10 @@ export interface IndexTarget {
   under the organization; a mirror follows its sister. Each person hides
   any space from the panel (`spaces.hidden`); a mirror they hold no item
   in starts hidden; hidden spaces wait under Show hidden at the foot,
-  and search, the palette, and links still find them. The open space shows its Room, its Work by kind, its Records, its
-  Standard, its Docs, and its other parts under More, each with its count
+  and search, the palette, and links still find them. The open space shows its Room; its Boards, one per kind,
+  named without the space's own name and folded unless the page is one of
+  them; its Records, its Standard, its Docs (one line to the space's
+  documents in the Library), and its other parts under More, each with its count
   (items, records, the standard's edition, documents) from one count the
   pages share. The panel folds from the rail or
   with `[`, and the hub keeps that per person (the preferences below); at
@@ -742,7 +744,7 @@ export interface IndexTarget {
   thing: starred documents sit in the panel's Starred under the starred
   spaces.
 - A document opens inside the shell (`/w/:space/:doc`): the Spaces panel
-  with the space's Docs tree, the top bar with the document's star and
+  with the space's Docs line lit, the top bar with the document's star and
   link, and the canvas in the rest of the window with the viewer's tools
   floating over it (the view tabs and list at the top left, the document
   tools at the top right). Every viewer feature stays: edit, comments,

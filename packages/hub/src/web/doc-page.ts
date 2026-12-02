@@ -18,10 +18,9 @@ import { viewMovedTo } from '../documents/split.ts';
 import { resolveFile } from './resolve.ts';
 import { viewerBoot, viewerHtml } from './html.ts';
 import { HUB_VERSION } from '../version.ts';
-import { appPage, type FrameDoc } from './frame.ts';
+import { appPage } from './frame.ts';
 import { frameWorkspaces, type HomeUser } from './home.ts';
 import { homeDocuments } from './home-data.ts';
-import { FORM_ICON } from './shell-panel.ts';
 import { LIBRARY_SCRIPT } from './library.ts';
 import { VIEW_AS_CSS, viewingBanner, type Viewing } from './view-as-banner.ts';
 
@@ -53,11 +52,9 @@ export function docRoutes(ctx: AppContext, frameUser: FrameUserOf, agents: Agent
       return c.html(viewerHtml(file, document.name, c.get('nonce'), banner));
     }
     const workspaces = await memberWorkspaces(ctx.db, p);
-    const visiting = !workspaces.some((w) => w.id === here.id);
     const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);
     const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
     const mine = documents.filter((d) => d.workspaceId === here.id && d.form !== 'kind');
-    const docs: FrameDoc[] = (visiting ? [] : mine).map((d) => ({ slug: d.slug, name: d.name, icon: FORM_ICON[d.form] }));
     const starredHere = mine.find((d) => d.id === document.id)?.starred ?? false;
     const link = new URL(`/w/${file.split('/').map(encodeURIComponent).join('/')}`, ctx.config.PUBLIC_URL).toString();
     const csrf = c.get('csrf');
@@ -73,8 +70,7 @@ export function docRoutes(ctx: AppContext, frameUser: FrameUserOf, agents: Agent
           sharedCount: shared,
           starredCount: starred,
           place: { kind: 'workspace', slug: here.slug },
-          node: `doc:${document.slug}`,
-          docs,
+          node: 'docs',
           crumbs: [{ label: 'Docs', href: `/library?space=${encodeURIComponent(here.slug)}` }, { label: document.name }],
           actions: [
             { label: starredHere ? `Remove the star from ${document.name}` : `Star ${document.name}`, icon: 'star', pressed: starredHere, data: { star: document.id } },
