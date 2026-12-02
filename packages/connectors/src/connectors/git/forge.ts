@@ -15,7 +15,22 @@ export interface ForgeCommit {
   /** When it landed on the branch, as the forge reports it. */
   readonly at?: string;
   readonly message: string;
+  /** Who wrote it, as git records it (VAN-3098): the hub counts the commit for the person this names. */
+  readonly author?: CommitAuthor;
   readonly files: readonly { readonly path: string; readonly patch?: string }[];
+}
+
+/** A commit's author as git records it: a name and an email, either of which a forge may leave out. */
+export interface CommitAuthor {
+  readonly name?: string;
+  readonly email?: string;
+}
+
+/** The author fields a forge answered, without the empty ones. */
+export function authorOf(name: string | null | undefined, email: string | null | undefined): CommitAuthor | undefined {
+  const n = name?.trim().slice(0, 200);
+  const e = email?.trim().slice(0, 320);
+  return n || e ? { ...(n ? { name: n } : {}), ...(e ? { email: e } : {}) } : undefined;
 }
 
 /** Reads one repository, signed in for it. */
@@ -48,7 +63,7 @@ export interface RepositoryReader {
 /** How a pipeline or a job stands: running until it finishes, then passed, failed, or other (cancelled, skipped, manual). */
 export type RunState = 'running' | 'passed' | 'failed' | 'other';
 
-/** A pipeline the forge ran for a commit: a GitHub Actions workflow run or a GitLab pipeline. */
+/** A pipeline the forge ran for a commit: a GitHub Actions workflow run, a GitLab pipeline, or an Azure Pipelines build. */
 export interface ForgePipeline {
   readonly id: string;
   readonly state: RunState;
@@ -77,7 +92,7 @@ export interface Forge {
   repository(repo: string): Promise<RepositoryReader>;
 }
 
-/** The most commits one list call asks for; both forges cap a page at 100. */
+/** The most commits one list call asks for; GitHub and GitLab cap a page at 100. */
 export const PAGE = 100;
 
 /** Pages through a newest-first list until it has `depth` rows or the forge runs out. */

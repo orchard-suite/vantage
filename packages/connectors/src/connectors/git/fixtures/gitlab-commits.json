@@ -5,6 +5,8 @@
     "title": "fix(relay): retry a dropped hook",
     "message": "fix(relay): retry a dropped hook\n\nA hook that times out is sent again.\n\nWork: SW-12\nWork: PLAN-3\n",
     "committed_date": "2026-11-03T10:00:00.000+00:00",
+    "author_name": "Bob Example",
+    "author_email": "bob@example.com",
     "web_url": "https://gitlab.com/acme/platform/relay/-/commit/c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3"
   },
   {

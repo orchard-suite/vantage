@@ -11,12 +11,14 @@
  * their first sign-in by any of their addresses makes the row theirs. A
  * person a tracker names who has never signed in is one too (VAN-3090),
  * known by their tracker account and shown by the name the tracker gives.
+ * A git identity a person's catalog entry lists is one of their addresses
+ * too (VAN-3098), so a commit by it counts for them.
  */
 import type { Db } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 
 /** Where the hub learned an address. */
-export type AddressSource = 'sign-in' | 'scope-tree' | 'admin' | 'tracker';
+export type AddressSource = 'sign-in' | 'scope-tree' | 'admin' | 'tracker' | 'catalog';
 
 /** An address as the hub keys it: lower case, a `person:` prefix dropped; undefined when it is no address. */
 export function normalAddress(raw: string | null | undefined): string | undefined {

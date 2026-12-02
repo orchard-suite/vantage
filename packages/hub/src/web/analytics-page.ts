@@ -6,7 +6,8 @@
  * one switch between everyone's facts and the reader's own, and the week
  * steps back and forth. Tiles, items shipped a day by workspace, claim to
  * shipped by size, and the breakdowns, every count over what the reader may
- * open. A workspace draws it on its Analytics tab, any zoom at /analytics/<zoom>.
+ * open. Commits on default branches show as context (VAN-3098); a person's
+ * own count only to them and to org admins. A workspace draws it on its Analytics tab, any zoom at /analytics/<zoom>.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -59,7 +60,7 @@ function tiles(a: AnalyticsAnswer): string {
   const t = a.totals;
   const diff = t.shipped - a.before.shipped;
   const tile = (n: string, what: string, extra = ''): string => `<div><b>${escapeHtml(n)}</b><span>${escapeHtml(what)}</span>${extra}</div>`;
-  return `<div class="an-tiles">${tile(String(t.runs), 'runs')}${tile(String(t.shipped), 'items shipped', diff ? `<em class="${diff > 0 ? 'up' : 'down'}">${diff > 0 ? '+' : ''}${diff} on the week before</em>` : '')}${tile(took(t.ship50), 'median claim to shipped')}${tile(String(t.releases), 'releases')}${tile(String(t.cameBack), 'came back')}${tile(took(t.wait50), `median wait, ${t.asks + t.approvals} asks and approvals`)}</div>`;
+  return `<div class="an-tiles">${tile(String(t.runs), 'runs')}${tile(String(t.shipped), 'items shipped', diff ? `<em class="${diff > 0 ? 'up' : 'down'}">${diff > 0 ? '+' : ''}${diff} on the week before</em>` : '')}${tile(took(t.ship50), 'median claim to shipped')}${tile(String(t.releases), 'releases')}${tile(String(t.cameBack), 'came back')}${tile(took(t.wait50), `median wait, ${t.asks + t.approvals} asks and approvals`)}${tile(String(t.commits), 'commits on default branches')}</div>`;
 }
 
 /** Items shipped a day, stacked by workspace: the three that shipped most, and the rest together. */
@@ -96,8 +97,8 @@ function sizeChart(a: AnalyticsAnswer): string {
 }
 
 function table(title: string, rows: readonly Row[], all: number, more: string | undefined, machine: boolean): string {
-  const head = `<tr><th>${escapeHtml(title)}</th>${machine ? '<th class="hide-s">Machine</th>' : ''}<th class="n">Runs</th><th class="n">Shipped</th><th class="n hide-s">Median</th><th class="n">Came back</th><th class="n hide-s">Waited</th></tr>`;
-  const body = rows.map((r) => `<tr><td>${escapeHtml(r.name)}</td>${machine ? `<td class="hide-s">${escapeHtml(r.machine ?? '')}</td>` : ''}<td class="n">${r.runs}</td><td class="n">${r.shipped}</td><td class="n hide-s">${escapeHtml(took(r.ship50))}</td><td class="n">${r.cameBack}</td><td class="n hide-s">${escapeHtml(r.asks + r.approvals ? took(r.waited) : 'none')}</td></tr>`).join('');
+  const head = `<tr><th>${escapeHtml(title)}</th>${machine ? '<th class="hide-s">Machine</th>' : ''}<th class="n">Runs</th><th class="n">Shipped</th><th class="n hide-s">Median</th><th class="n">Came back</th><th class="n hide-s">Waited</th>${machine ? '' : '<th class="n hide-s">Commits</th>'}</tr>`;
+  const body = rows.map((r) => `<tr><td>${escapeHtml(r.name)}</td>${machine ? `<td class="hide-s">${escapeHtml(r.machine ?? '')}</td>` : ''}<td class="n">${r.runs}</td><td class="n">${r.shipped}</td><td class="n hide-s">${escapeHtml(took(r.ship50))}</td><td class="n">${r.cameBack}</td><td class="n hide-s">${escapeHtml(r.asks + r.approvals ? took(r.waited) : 'none')}</td>${machine ? '' : `<td class="n hide-s"${r.commits === null ? ' title="Shown to this person and org admins"' : ''}>${r.commits ?? ''}</td>`}</tr>`).join('');
   const rest = all > rows.length && more ? `<p class="runs-note"><a href="${escapeHtml(more)}">All ${all}</a></p>` : '';
   return `<section class="runs-box"><h2>By ${escapeHtml(title.toLowerCase())}</h2>${rows.length ? `<table class="run-items an-table"><thead>${head}</thead><tbody>${body}</tbody></table>` : '<p class="runs-empty">None this week.</p>'}${rest}</section>`;
 }

@@ -1,0 +1,7 @@
+{
+  "count": 2,
+  "value": [
+    { "id": 812, "buildNumber": "20261103.2", "status": "completed", "result": "succeeded", "sourceBranch": "refs/heads/main", "sourceVersion": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3", "queueTime": "2026-11-03T10:01:00Z", "finishTime": "2026-11-03T10:09:00Z" },
+    { "id": 805, "buildNumber": "20261102.1", "status": "completed", "result": "failed", "sourceBranch": "refs/heads/main", "sourceVersion": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2", "queueTime": "2026-11-02T10:01:00Z", "finishTime": "2026-11-02T10:05:00Z" }
+  ]
+}

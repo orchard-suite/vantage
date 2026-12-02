@@ -57,7 +57,7 @@ export const jobsToRead = (jobs: readonly ForgeJob[]): ForgeJob[] => jobs.filter
 /** A forge that will not show pipelines or logs to this connector's sign-in. */
 const hidden = (err: unknown): boolean => err instanceof HttpError && [401, 403, 404, 410].includes(err.status);
 
-const HIDDEN = 'the forge would not show its pipelines or logs to the connector: a GitHub App needs actions read, a GitLab token read_api';
+const HIDDEN = 'the forge would not show its pipelines or logs to the connector: a GitHub App needs actions read, a GitLab token read_api, an Azure DevOps token Build (Read)';
 
 /** Whether the commit's pipeline passed release-damnit verify, from the forge alone. */
 export async function pipelineVerdict(reader: Pick<RepositoryReader, 'pipelines' | 'jobs' | 'log'>, sha: string, landed: string, now: Date): Promise<Verify> {

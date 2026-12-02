@@ -1,0 +1,33 @@
+{
+  "count": 3,
+  "value": [
+    {
+      "commitId": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+      "author": { "name": "Ada Example", "email": "ada@example.com", "date": "2026-11-03T09:00:00Z" },
+      "committer": { "name": "Ada Example", "email": "ada@example.com", "date": "2026-11-03T10:00:00Z" },
+      "comment": "fix(relay): retry a dropped hook\n\nA hook that times out is sent again.\n\nWork: SW-12",
+      "commentTruncated": true,
+      "changeCounts": { "Add": 0, "Edit": 1, "Delete": 0 },
+      "url": "https://dev.azure.com/acme/platform/_apis/git/repositories/5febef5a-833d-4e14-b9c0-14cb638f91e6/commits/c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+      "remoteUrl": "https://dev.azure.com/acme/platform/_git/relay/commit/c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3"
+    },
+    {
+      "commitId": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+      "author": { "name": "Bob Example", "email": "bob@example.com", "date": "2026-11-02T10:00:00Z" },
+      "committer": { "name": "Bob Example", "email": "bob@example.com", "date": "2026-11-02T10:00:00Z" },
+      "comment": "docs(relay): readme",
+      "changeCounts": { "Add": 0, "Edit": 1, "Delete": 0 },
+      "url": "https://dev.azure.com/acme/platform/_apis/git/repositories/5febef5a-833d-4e14-b9c0-14cb638f91e6/commits/b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+      "remoteUrl": "https://dev.azure.com/acme/platform/_git/relay/commit/b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+    },
+    {
+      "commitId": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "author": { "name": "Ada Example", "email": "ada@example.com", "date": "2026-11-01T10:00:00Z" },
+      "committer": { "name": "Ada Example", "email": "ada@example.com", "date": "2026-11-01T10:00:00Z" },
+      "comment": "feat(relay): start",
+      "changeCounts": { "Add": 1, "Edit": 0, "Delete": 0 },
+      "url": "https://dev.azure.com/acme/platform/_apis/git/repositories/5febef5a-833d-4e14-b9c0-14cb638f91e6/commits/a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "remoteUrl": "https://dev.azure.com/acme/platform/_git/relay/commit/a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+    }
+  ]
+}

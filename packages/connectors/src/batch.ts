@@ -142,6 +142,7 @@ export const CommitSchema = z
     sha: z.string().regex(/^[0-9a-f]{7,64}$/),
     at: z.string().datetime({ offset: true }).optional().describe('When it landed on the branch'),
     title: z.string().max(500).optional().describe('The first line of its message'),
+    author: z.object({ name: z.string().max(200).optional(), email: z.string().max(320).optional() }).strict().optional().describe('Who wrote it, as git records it (VAN-3098): the hub counts the commit for the person whose git identity or work email this is'),
     work: z.array(z.string().regex(WORK_KEY)).max(50).optional().describe('The item keys it names in any form (VAN-3059): its message, its pull or merge request, and that request\'s branch; the hub links the commit to the item of each known kind as proof'),
     closes: z.array(z.string().regex(WORK_KEY)).max(50).optional().describe('The keys among work it says are done: a closing word, or #done'),
     release: ReleaseSchema.optional().describe('The first release that carries it, read for a commit that names an item'),
@@ -179,6 +180,7 @@ export const ChangesSchema = z
   .object({
     repository: z.string().regex(REPOSITORY, 'host/owner/name').describe('The repository as host/owner/name, as a document names it in docs.repository'),
     branch: z.string().min(1),
+    counted: z.boolean().optional().describe("The branch is the repository's default branch (VAN-3098): the hub counts each of its commits for its author, on the day it landed"),
     head: z.string().regex(/^[0-9a-f]{7,64}$/),
     commits: z.array(CommitSchema).max(1000).describe('Oldest first; the head is last'),
     checked: z.array(CheckedSchema).max(200).optional().describe('The commits the hub asked the run to check (VAN-3037), each as asked: on the branch with its full hash and landing time, or why not'),

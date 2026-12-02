@@ -1998,8 +1998,16 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   runs and the items they worked, items shipped with the time from the
   cycle's first claim (read by size under each kind, in that kind's own
   size order), releases that carried an item, items that came
-  back after shipping, asks and approvals with how long they waited, and
-  run cost. A day is recounted whole from the log: the hub recounts the
+  back after shipping, asks and approvals with how long they waited, run
+  cost, and commits (VAN-3098): every commit a git connector reads on a
+  repository's default branch, kept once by the hub with its author so
+  it stays counted after it leaves the history read, counted on the day
+  it landed in the connector's workspace for the person whose address is
+  its author's email (a sign-in, an admin's, or a git identity the
+  person's catalog entry lists in the scope setting's `gitIdentities`
+  fields). Commits show in the totals and each day as context; a
+  person's own count shows in the rows by person only to them and to org
+  admins. No lines changed are kept. A day is recounted whole from the log: the hub recounts the
   days of events written since its mark, and today, before a read and
   before the detectors run; the nightly net recounts the last five weeks.
   `analytics/<zoom>` answers a week of them for a workspace, a scope with
@@ -2382,20 +2390,23 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   (`changes` on a batch) from GitHub, signed in the way the `github`
   connector is, with an app token scoped to contents and metadata, and to
   pull requests and Actions where the installation grants them
-  (VAN-2007), or from GitLab, cloud or self-hosted (API v4), with a token
-  held as the connector's secret. Each commit carries the item keys it
+  (VAN-2007), from GitLab, cloud or self-hosted (API v4), with a token
+  held as the connector's secret, or from Azure DevOps, Services or a
+  server (REST 7.1), with a personal access token held the same way
+  (VAN-3098). Each commit carries its author, and the item keys it
   names in any common form, in its message, branch, or pull request, and
   the hub links it to each item of a known kind as proof, once (VAN-3026,
   VAN-3059); a closing word reports the item done. A person or agent may name a commit as proof by hand,
   `commit:<host/owner/name>@<sha>` with no time; the hub holds no forge
   credential, so it hands the commit to the git connector that reads the
   repository, whose next run checks the commit exists and is on its
-  branch (GitHub's compare, GitLab's refs). A checked commit is linked
+  branch (GitHub's compare, GitLab's refs, Azure DevOps's common commit). A checked commit is linked
   with the landing time the forge reports, in the same target form; one not
   found or off the branch comes back as a note on the item, and a
   repository no connector reads is refused (VAN-3037). A commit named
   as `pipeline:<host/owner/name>@<sha>` is checked the same way, and the
-  run reads the commit's pipelines, GitHub Actions or GitLab, for a green
+  run reads the commit's pipelines, GitHub Actions, GitLab, or Azure
+  Pipelines, for a green
   one whose succeeded job printed `release-damnit verify`'s line for the
   commit; the hub links `verified:<host/owner/name>@<pipeline>@<at>@<sha>`,
   done proof like a finished part, asks again while a pipeline runs, and

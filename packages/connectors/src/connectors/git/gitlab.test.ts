@@ -30,6 +30,7 @@ describe('git connector on GitLab', () => {
       ['b2b2', '2026-11-02T10:00:00.000Z', 'docs(relay): readme', ['README.md'], undefined],
       ['c3c3', '2026-11-03T10:00:00.000Z', 'fix(relay): retry a dropped hook', ['src/hooks.ts', 'src/retry.ts'], ['SW-12', 'PLAN-3']],
     ]);
+    expect([changes.counted, changes.commits[2]!.author, changes.commits[0]!.author]).toEqual([true, { name: 'Bob Example', email: 'bob@example.com' }, undefined]);
     expect(changes.commits[2]!.files[0]!.patch).toContain('+export const retries = 3;');
     expect(changes.commits[2]!.files[1]!.patch).toBeUndefined();
     expect(f.calls.every((c) => c.headers['private-token'] === 'glpat-test' && c.headers.authorization === undefined)).toBe(true);
@@ -60,7 +61,7 @@ describe('git connector on GitLab', () => {
     expect(first!.changes![0]!.repository).toBe('git.example.com/acme/platform/relay');
     const again = api(base);
     const [second] = await drain(gitConnector.discover({ ...testContext(config, again.fetch, { T: 'glpat' }), kept: keptStore(kept.entries()) }));
-    expect(again.calls.map((c) => c.url)).toEqual([`${base}/${project}/repository/commits?ref_name=main&per_page=100&page=1`, `${base}/${project}/repository/tags?per_page=100&page=1`]);
+    expect(again.calls.map((c) => c.url)).toEqual([`${base}/${project}`, `${base}/${project}/repository/commits?ref_name=main&per_page=100&page=1`, `${base}/${project}/repository/tags?per_page=100&page=1`]);
     expect(second!.changes![0]!.commits[2]!.work).toEqual(['SW-12', 'PLAN-3']);
   });
 
