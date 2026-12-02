@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.117.1](https://github.com/orchard-suite/vantage/compare/v4.117.0...v4.117.1) (2026-12-02)
+
+### Bug Fixes
+
+* **vantage:** hold a stewardless scope for admins ([6960dbc](https://github.com/orchard-suite/vantage/commit/6960dbc65f1a387f331e3723c60ebb18e6133f75))
+
 ## [4.117.0](https://github.com/orchard-suite/vantage/compare/v4.116.3...v4.117.0) (2026-12-02)
 
 ### Features
