@@ -1527,7 +1527,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   since the lock keeps everyone else from adding one; a live mirror put with
   another mapping or kind owes the same full read, so items already mirrored
   take the new labels. A ticket field with several values fills one text label
-  joined by ", ", which a label filter matches by any one value. While it mirrors,
+  joined by ", ", which a label filter matches by any one value. The connector
+  reads every field the mapping names, custom fields among them, by display name
+  or `customfield_NNNNN`: each run resolves the names to ids once from the site's
+  field list and asks its searches and bulk reads for exactly those, a name the
+  site lacks is a warning on the run, and a custom field's label is declared by
+  the first value a run brings, since only Jira knows its type. While it mirrors,
   each item carries `source` (the system and key), `read only in Vantage:
   true`, and `edit at` (the tracker's link) on its card, its page, its
   text form, and every MCP read; its indexed text starts with "Mirrored

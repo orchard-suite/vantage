@@ -43,7 +43,7 @@ export async function ingestBatch(ctx: AppContext, input: IngestInput): Promise<
   const { source } = input;
   const log = ctx.log.child({ sourceId: source.id, source: source.slug, trigger: input.trigger });
   log.info('ingest.start', { entities: input.batch.entities.length, relations: input.batch.relations.length, partial: input.batch.partial ?? false });
-  const warnings = [...(input.warnings ?? [])];
+  const warnings = [...(input.warnings ?? []), ...(input.batch.warnings ?? [])];
   if (input.batch.tickets?.length) {
     // A mirror's tickets are written into its workspace (VAN-3076); a ticket that failed is this run's warning.
     const mirrored = await mirrorTickets(ctx, source, input.batch.tickets);

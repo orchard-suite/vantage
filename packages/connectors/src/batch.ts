@@ -188,6 +188,7 @@ export const BatchSchema = z
     tickets: z.array(TicketSchema).max(TICKETS_MAX).optional().describe("A tracker mirror's tickets (VAN-3076): every one on its first read, then those the tracker changed; the hub writes each into the mirror's workspace"),
     complete: z.boolean().optional().describe("A tracker mirror has read every ticket of its project, in this run or the ones before, and owes no file (VAN-3078); said on the run's last push, so a copy finishes once every push before it is written"),
     full: z.boolean().optional().describe("A tracker mirror read every ticket of its project in this run, not only those changed since the last (VAN-3078): it supersedes every push of an earlier run, so a copy whose push failed for good finishes on such a run"),
+    warnings: z.array(z.string().min(1).max(500)).max(50).optional().describe("What the run read short of what it was asked, such as a field its tracker does not have; the hub keeps them in the run's warnings"),
   })
   .strict();
 
@@ -256,7 +257,8 @@ export function mergeBatches(batches: readonly Batch[], observed: string): Batch
     for (const i of b.items ?? []) items.set(batchItemKey(b.source, i), i);
   }
   // A tracker mirror's word on its read holds for the run, whichever slice said it.
-  const said = { ...(batches.some((b) => b.complete) ? { complete: true } : {}), ...(batches.some((b) => b.full) ? { full: true } : {}) };
+  const warned = [...new Set(batches.flatMap((b) => b.warnings ?? []))];
+  const said = { ...(batches.some((b) => b.complete) ? { complete: true } : {}), ...(batches.some((b) => b.full) ? { full: true } : {}), ...(warned.length ? { warnings: warned.slice(0, 50) } : {}) };
   return { source: first.source, observed, entities: [...entities.values()], relations: [...relations.values()], ...said, ...(items.size ? { items: [...items.values()] } : {}), ...(changes.size ? { changes: [...changes.values()] } : {}), ...(deployments.size ? { deployments: [...deployments.values()] } : {}), ...(tickets.size ? { tickets: [...tickets.values()] } : {}) };
 }
 

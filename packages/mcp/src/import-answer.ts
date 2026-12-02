@@ -144,7 +144,7 @@ export function starterMapping(names: FieldNames, kind: string, u: Counted, stat
   const people = Object.keys(u['people'] ?? {});
   lines.push(people.length ? 'people:  # each login or email to a person\'s email in the hub, team:<slug>, or ~' : 'people: {}', ...people.map((p) => `  ${q(p)}: ~`));
   const fields = Object.keys(u['fields with no mapping'] ?? {});
-  lines.push(fields.length ? 'labels:  # each field to { label: <name> }, { scope: { <value>: <scope id> } }, or ~ to leave it out' : 'labels: {}', ...fields.map((f) => `  ${q(f)}: ~`));
+  lines.push(fields.length ? 'labels:  # each field, custom fields among them, to { label: <name> }, { scope: { <value>: <scope id> } }, or ~ to leave it out' : 'labels: {}', ...fields.map((f) => `  ${q(f)}: ~`));
   lines.push('dates: {}  # { created: <date label>, closed: <date label> } keeps when each ticket was opened and closed');
   lines.push('defaults: {}  # { owner: <email or team:slug>, scope: <scope id> } places a ticket with no owner or no scope');
   return `${lines.join('\n')}\n`;

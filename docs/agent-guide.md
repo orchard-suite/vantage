@@ -3650,7 +3650,8 @@ schedule is only a bridge while a team waits to move.
   links, notes, and files, and lists every value the mapping does not
   place. It writes nothing. The real run answers the same counts.
 - The first dry run, with no mapping file at that path, writes a starter
-  there: every field and value it found, each kind's states beside it,
+  there: every field and value it found (for Jira, every custom field
+  that holds a value, each as `~` to fill in), each kind's states beside it,
   `""` where a state is yours to choose, and `~` for a state whose
   tickets the tracker marks resolved. Fill it in and dry-run until
   nothing must still be mapped. Kinds, states, defaults, and the
@@ -3711,6 +3712,29 @@ schedule is only a bridge while a team waits to move.
     Original Estimate: { label: estimate, unit: hours }
     Remaining Estimate: { label: remaining, unit: hours }
     Time Spent: { label: spent, unit: hours }
+  ```
+
+  A Jira custom field maps the same way, named by its display name or
+  by its id (`customfield_10042`, as JQL's `cf[10042]` names it). The
+  reader looks the names up once a run in the site's field list and asks
+  for exactly the fields the mapping places; a field mapped to `~` is not
+  read. Values follow the same rules: a list (a multi-select, a labels
+  field) joins by `, `, an option gives its value (a cascading one
+  `Parent / Child`), a number stays a number, a date or a date and time
+  is a date, and a user field gives each person as `people` maps them
+  for an owner, joined by `, `. `values` and `scope` work as for any
+  field. Name a field by its id when two share a display name. A name
+  the site does not have reads as nothing and is a warning, never a
+  failure:
+
+  ```yaml
+  labels:
+    Project Number: { label: project_number }     # short text; a list stays "4417, 4418"
+    Client Program: { label: client_program, values: { Beacon Rewards: rewards, Harbor Loyalty: loyalty } }
+    customfield_10051: { label: regions }         # a multi-select, by its id
+    Story Points: { label: points }
+    Launch Date: { label: launch }
+    Reviewer: { label: reviewer }                 # a user field, through people
   ```
 - Each ticket becomes an item in the state the mapping names, made there
   by the import and never moved through the lifecycle to get there. Its
@@ -3774,6 +3798,25 @@ to that link.
   carry Labels, Components, and Original Estimate, the mapping says:
   `Labels: { label: tags }`, `Components: { label: components }`, and
   `Original Estimate: { label: estimate, unit: hours }` under `labels`.
+- **Custom fields.** The mirror's connector reads every field its mapping
+  names, custom fields among them (see the import's mapping above): the
+  hub hands it the names, and each run resolves them to Jira's ids once
+  and adds them to its searches and bulk reads. Only Jira knows a custom
+  field's type, so its label is declared when the first run brings a
+  value: a number a number, a date a date, a user or anything else text,
+  and one with `values` a choice at once. To carry a project number and
+  a client program, put the mirror again with:
+
+  ```yaml
+  labels:
+    Project Number: { label: project_number }
+    Client Program: { label: client_program }
+  ```
+
+  Put again, it owes a full read, so every item already mirrored gets
+  the values. A name the site does not have is listed in the run's
+  warnings (`the mapping names Jira field Project Numbr: the site has
+  no such field`) and the rest of the run goes on.
 - **A new mapping.** Put the mirror again with the new mapping (the same
   `"action": "mirror"`). A live mirror put with another mapping or kind
   owes a full read (`"readAll": true`): its next run reads every ticket

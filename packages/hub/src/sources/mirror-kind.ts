@@ -5,12 +5,15 @@
  * each kind the mapping places tickets into every label the mapping fills
  * and the kind lacks, typed by what the field holds: a number for a time
  * field, a choice for a field whose values map to choices or sizes, a date
- * for a date, and text for the rest, a field with several values joined in
- * one. A label the kind already declares stays as it is, and nothing else
- * of the kind changes: its lifecycle, roles, and parts stay its owner's.
+ * for a date, and text for the rest, a field with several values or people
+ * joined in one. A field whose shape only Jira knows (a custom field) is
+ * declared by the first value a run brings: the hub declares it as it
+ * writes that batch. A label the kind already declares stays as it is,
+ * and nothing else of the kind changes: its lifecycle, roles, and parts
+ * stay its owner's.
  */
 import { isMap, isSeq, parseDocument } from 'yaml';
-import { JIRA_FIELDS, type TicketValue } from '@vantage/connectors';
+import { JIRA_FIELDS, type Ticket, type TicketValue } from '@vantage/connectors';
 import type { KindLabel } from '@vantage/model';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -20,26 +23,35 @@ import { saveDocument } from '../documents/save.ts';
 import { kindByPrefix, type KindRow } from '../tracking/kinds.ts';
 import type { Mapping } from '../tracking/import-map.ts';
 
-/** The shape of each field a mirror's tracker reads, by the name the mapping knows it by. */
-const SHAPES: Readonly<Record<string, TicketValue['type']>> = JIRA_FIELDS;
+/** What each field holds, by the name the mapping knows it by. */
+export type FieldShapes = Readonly<Record<string, TicketValue['type']>>;
 
-/** The label one mapped field fills, typed by what the field holds. */
-function labelOf(field: string, map: { readonly label: string; readonly values?: Readonly<Record<string, string>> | undefined; readonly sizes?: Readonly<Record<string, string>> | undefined }): KindLabel | undefined {
-  const shape = SHAPES[field];
-  if (shape === 'people') return undefined;
+/** The shape of each field a mirror's tracker always reads. */
+const SHAPES: FieldShapes = JIRA_FIELDS;
+
+/** The label one mapped field fills, typed by what the field holds; undefined while no ticket has shown what it holds. */
+function labelOf(map: { readonly label: string; readonly values?: Readonly<Record<string, string>> | undefined; readonly sizes?: Readonly<Record<string, string>> | undefined }, shape: TicketValue['type'] | undefined): KindLabel | undefined {
   if (map.sizes) return { name: map.label, type: 'choice', choices: Object.keys(map.sizes) };
   if (map.values) return { name: map.label, type: 'choice', choices: [...new Set(Object.values(map.values))] };
+  if (shape === undefined) return undefined;
   if (shape === 'period' || shape === 'number') return { name: map.label, type: 'number' };
   if (shape === 'date') return { name: map.label, type: 'date' };
   return { name: map.label, type: 'text' };
 }
 
-/** Every label the mapping fills, once each, as the mirror would declare it. */
-export function mappedLabels(m: Mapping): KindLabel[] {
+/** What each field of these tickets holds, by the first ticket that carries it. */
+export function shapesOf(tickets: readonly Ticket[]): Record<string, TicketValue['type']> {
+  const out: Record<string, TicketValue['type']> = {};
+  for (const t of tickets) for (const [field, v] of Object.entries(t.fields)) out[field] ??= v.type;
+  return out;
+}
+
+/** Every label the mapping fills, once each, as the mirror would declare it; a field only `seen` shows the shape of is typed by it. */
+export function mappedLabels(m: Mapping, seen: FieldShapes = {}): KindLabel[] {
   const out = new Map<string, KindLabel>();
   for (const [field, map] of Object.entries(m.labels)) {
     if (!map || 'scope' in map) continue;
-    const l = labelOf(field, map);
+    const l = labelOf(map, SHAPES[field] ?? seen[field]);
     if (l && !out.has(l.name)) out.set(l.name, l);
   }
   for (const name of [m.dates.created, m.dates.closed]) if (name && !out.has(name)) out.set(name, { name, type: 'date' });
@@ -86,9 +98,10 @@ async function declare(ctx: AppContext, p: Principal, kind: KindRow, labels: rea
 /**
  * Declares on each kind the mapping places tickets into the labels it fills
  * and the kind lacks; answers what it declared, as `SHOP: tags (text)`.
+ * `seen` types the fields only a run's tickets show the shape of.
  */
-export async function declareMirrorLabels(ctx: AppContext, p: Principal, workspaceId: string, home: KindRow, m: Mapping): Promise<string[]> {
-  const wanted = mappedLabels(m);
+export async function declareMirrorLabels(ctx: AppContext, p: Principal, workspaceId: string, home: KindRow, m: Mapping, seen: FieldShapes = {}): Promise<string[]> {
+  const wanted = mappedLabels(m, seen);
   const lines: string[] = [];
   for (const kind of await placedKinds(ctx, workspaceId, home, m)) {
     const missing = wanted.filter((l) => !kind.definition.labels.some((x) => x.name === l.name));
@@ -97,4 +110,15 @@ export async function declareMirrorLabels(ctx: AppContext, p: Principal, workspa
     lines.push(`${kind.prefix}: ${missing.map((l) => `${l.name} (${l.type})`).join(', ')}`);
   }
   return lines;
+}
+
+/**
+ * Declares the labels of fields whose shape only these tickets show (a
+ * custom field), as a mirror writes them; nothing, and no read, when the
+ * mapping names no such field these tickets carry.
+ */
+export async function declareSeenLabels(ctx: AppContext, p: Principal, workspaceId: string, home: KindRow, m: Mapping, tickets: readonly Ticket[]): Promise<string[]> {
+  const seen = shapesOf(tickets);
+  const late = Object.entries(m.labels).some(([field, map]) => map && !('scope' in map) && !(field in SHAPES) && field in seen);
+  return late ? declareMirrorLabels(ctx, p, workspaceId, home, m, seen) : [];
 }

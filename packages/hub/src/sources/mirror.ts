@@ -11,7 +11,7 @@
  * that arrives in a later batch is made when it arrives. A ticket deleted
  * in the tracker is never read again and stays as it was.
  */
-import { mediaType, type Ticket, type TicketPerson } from '@vantage/connectors';
+import { mappedFields, mediaType, type Ticket, type TicketPerson } from '@vantage/connectors';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { Db } from '../db/db.ts';
@@ -30,6 +30,7 @@ import { addUnmapped, mappedPerson, parseMapping, personKey, placeTicket, type M
 import { NOTE_MAX, TITLE_MAX, type EventData, type ItemState, type LabelValue, type LinkRel, type Owner } from '../tracking/state.ts';
 import { connectorFileKey } from '../api/push.ts';
 import type { SourceRow } from './repo.ts';
+import { declareSeenLabels } from './mirror-kind.ts';
 
 export interface MirrorRow {
   readonly workspace_id: string;
@@ -301,19 +302,31 @@ async function reconcileLinks(r: Run, keys: readonly string[]): Promise<number> 
 /** The live mirror a source writes, if it is one. */
 export const liveMirrorBySource = (db: Db, sourceId: string): Promise<MirrorRow | undefined> => maybe<MirrorRow>(db, 'select * from workspace_mirrors where source_id = $1 and live', [sourceId]);
 
+/** Every tracker field the source's live mirror's mapping names, custom fields among them, for its connector to read; none when it writes no live mirror. */
+export async function mirrorFields(db: Db, sourceId: string): Promise<string[]> {
+  const m = await liveMirrorBySource(db, sourceId);
+  return m ? mappedFields(parseMapping(m.mapping)) : [];
+}
+
 /** Writes one batch of a mirror's tickets into its workspace (VAN-3076). */
 export async function mirrorTickets(ctx: AppContext, source: SourceRow, tickets: readonly Ticket[]): Promise<MirrorResult> {
   const empty = { created: 0, changed: 0, unchanged: 0, left: 0, notes: 0, files: 0, linked: 0, unmapped: {} };
   const m = await liveMirrorBySource(ctx.db, source.id);
   if (!m) return { ...empty, warnings: [`${source.slug} sent ${tickets.length} tickets, but it writes no live mirror; they were not written`] };
-  const home = await kindById(ctx.db, m.kind_id);
-  if (!home) return { ...empty, warnings: [`the mirror's kind is gone; ${tickets.length} tickets were not written`] };
-  const r: Run = { ctx, p: writerOf(source, m), m, mapping: parseMapping(m.mapping), home, kinds: new Map([[home.prefix, home]]), owners: new Map(), u: {}, source };
+  const found = await kindById(ctx.db, m.kind_id);
+  if (!found) return { ...empty, warnings: [`the mirror's kind is gone; ${tickets.length} tickets were not written`] };
+  const p = writerOf(source, m);
+  const mapping = parseMapping(m.mapping);
+  const warnings: string[] = [];
+  // A custom field's label is declared by the first value Jira sends for it, before any ticket is written with it.
+  const declared = await declareSeenLabels(ctx, p, m.workspace_id, found, mapping, tickets).catch((err: unknown) => (warnings.push(`labels not declared: ${(err as Error).message}`), []));
+  if (declared.length) ctx.log.info('mirror.labels.declared', { workspaceId: m.workspace_id, declared });
+  const home = declared.length ? ((await kindById(ctx.db, m.kind_id)) ?? found) : found;
+  const r: Run = { ctx, p, m, mapping, home, kinds: new Map([[home.prefix, home]]), owners: new Map(), u: {}, source };
   const out = { created: 0, changed: 0, unchanged: 0, left: 0, notes: 0, files: 0 };
   const refs = tickets.flatMap((t) => [t.key, ...(t.formerKeys ?? [])]);
   const rows = await ctx.db.query<{ id: string; ref: string }>('select id, ref from items where workspace_id = $1 and ref = any($2::text[])', [m.workspace_id, refs]);
   const byRef = new Map(rows.map((x) => [x.ref, x.id]));
-  const warnings: string[] = [];
   for (const t of tickets) {
     const w = await wanted(r, t);
     if (!w) {

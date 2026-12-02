@@ -20,6 +20,7 @@ import { namedTickets } from '../tracking/tickets.ts';
 import { deliveryFor } from '../tracking/deployments.ts';
 import { checksFor } from '../tracking/commit-check.ts';
 import { owesFullRead } from '../sources/mirror-once.ts';
+import { mirrorFields } from '../sources/mirror.ts';
 import { addressesIn } from '../auth/people.ts';
 
 /** The kind of an observed entity among the kinds that are scopes: its type, or the tag its connector gave it. */
@@ -124,7 +125,8 @@ export async function treeFields(ctx: AppContext, source: SourceRow): Promise<Re
  * the commits people named as proof when it reads code (VAN-3037), and to
  * find the branches and deployments that carry its commits, where the
  * organization's kinds name them as evidence (VAN-3059), and to read
- * every ticket again when it writes a copy that owes a full read (VAN-3078).
+ * every ticket again when it writes a copy that owes a full read (VAN-3078),
+ * and to read every tracker field its mirror's mapping names.
  */
 export async function servedConfig(ctx: AppContext, source: SourceRow): Promise<unknown> {
   const connector = ctx.connectors.get(source.connector);
@@ -133,15 +135,17 @@ export async function servedConfig(ctx: AppContext, source: SourceRow): Promise<
   const checks = connector?.checkCommits ? await checksFor(ctx.db, source.id) : { commits: [], verify: [] };
   const commits = checks.commits;
   const all = connector?.readAll ? await owesFullRead(ctx.db, source.id) : false;
+  const named = connector?.readFields ? await mirrorFields(ctx.db, source.id) : [];
   const parsed = connector?.configSchema.safeParse(source.config);
   const delivery = connector?.withDelivery && connector.readsRepository && parsed?.success ? await deliveryFor(ctx.db, source, (r) => connector.readsRepository!(parsed.data, r)) : undefined;
-  if (!connector || (!fields && !tickets.length && !commits.length && !delivery && !all)) return source.config;
+  if (!connector || (!fields && !tickets.length && !commits.length && !delivery && !all && !named.length)) return source.config;
   if (!parsed?.success) return source.config;
   const kept = fields && connector.keepFields ? connector.keepFields(parsed.data, fields) : parsed.data;
   const read = tickets.length && connector.readTickets ? connector.readTickets(kept, tickets) : kept;
   const checked = commits.length && connector.checkCommits ? connector.checkCommits(read, commits, checks.verify) : read;
   const delivered = delivery && connector.withDelivery ? connector.withDelivery(checked, delivery) : checked;
-  return all && connector.readAll ? connector.readAll(delivered) : delivered;
+  const fielded = named.length && connector.readFields ? connector.readFields(delivered, named) : delivered;
+  return all && connector.readAll ? connector.readAll(fielded) : fielded;
 }
 
 /** The connector a catalog setting names, when it is there. */

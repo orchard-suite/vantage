@@ -7,11 +7,14 @@
  * an item does not have yet. Tickets the mapping leaves out by their state
  * are dropped from the keys the import brings, so a link to one links back
  * to the ticket. A missing mapping file gets a starter, written from what
- * the dry run could not place.
+ * the dry run could not place. A reader that reads only some fields reads
+ * every field the mapping names; with no mapping yet, every custom field,
+ * so the starter lists each one that holds a value.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { memoryLogger, TRACKER_READERS, type ConnectorContext, type Ticket } from '@vantage/connectors';
+import { parse } from 'yaml';
+import { mappedFields, memoryLogger, TRACKER_READERS, type ConnectorContext, type NamedFields, type Ticket } from '@vantage/connectors';
 import { BLOCKING, importText, starterMapping, sumAnswers, type ImportAnswer } from './import-answer.ts';
 
 /** Tickets per request; well under what the hub takes, so a batch of long tickets still fits. */
@@ -45,10 +48,20 @@ export async function importFromTracker(hub: ImportHub, args: TrackerImportArgs,
   const reader = TRACKER_READERS[args.reader];
   if (!reader) return { text: `no reader ${args.reader}; the readers are markdown, ${Object.keys(TRACKER_READERS).join(', ')}`, isError: true };
   if (!args.mapping) return { text: 'give mapping: the path of the mapping file; a dry run writes a starter there when it is missing', isError: true };
+  const mappingPath = resolve(args.mapping);
+  const mapping = existsSync(mappingPath) ? readFileSync(mappingPath, 'utf8') : undefined;
+  let named: readonly string[] | 'custom' = 'custom';
+  if (mapping !== undefined) {
+    try {
+      named = mappedFields((parse(mapping) ?? {}) as NamedFields);
+    } catch (err) {
+      return { text: `the mapping at ${mappingPath} is not YAML: ${(err as Error).message}`, isError: true };
+    }
+  }
   const parsed = reader.sourceSchema.safeParse({ ...Object.fromEntries(Object.entries(args.source ?? {}).filter(([, v]) => v !== undefined)), ...(args.tokenFile ? { token: resolve(args.tokenFile) } : {}) });
   if (!parsed.success) return { text: `the source for ${reader.id} does not read: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`, isError: true };
   const ctx: ConnectorContext<unknown> = {
-    config: parsed.data,
+    config: reader.withFields ? reader.withFields(parsed.data, named) : parsed.data,
     // A token reference here is the path of a file that holds it.
     secrets: async (ref) => readFileSync(ref, 'utf8').trim(),
     log: memoryLogger(),
@@ -60,8 +73,6 @@ export async function importFromTracker(hub: ImportHub, args: TrackerImportArgs,
   for await (const t of reader.read(ctx)) tickets.push(t);
   if (!tickets.length) return { text: `${reader.describe(parsed.data)} has no tickets this token can read`, isError: true };
   opts.log?.(`vantage: read ${tickets.length} tickets from ${reader.describe(parsed.data)}`);
-  const mappingPath = resolve(args.mapping);
-  const mapping = existsSync(mappingPath) ? readFileSync(mappingPath, 'utf8') : undefined;
   const from = reader.describe(parsed.data);
   let known = tickets.map((t) => t.key);
   const batches: Ticket[][] = [];

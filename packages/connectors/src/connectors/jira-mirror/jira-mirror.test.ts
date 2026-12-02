@@ -148,6 +148,33 @@ describe('jira mirror connector (VAN-3076)', () => {
     expect(batch!.complete).toBe(true);
   });
 
+  test("the mapping's fields are resolved once a run and read by every search and bulk read; one the site lacks is a warning, not a failure", async () => {
+    const before = new Date(Date.parse(TEST_NOW) - 60 * 60_000).toISOString();
+    const named = jiraMirrorConnector.readFields!(config, ['Status', 'Project Number', 'Client Programme']);
+    expect(named.fields).toEqual(['Status', 'Project Number', 'Client Programme']);
+    expect(jiraMirrorConnector.readFields!(named, ['Status', 'Story Points']).fields).toEqual(['Status', 'Project Number', 'Client Programme', 'Story Points']);
+    const f = fixtureFetch(dir, [
+      { match: /\/rest\/api\/3\/field$/, file: 'jira-fields.json' },
+      { match: /\/issue\/bulkfetch$/, json: { issues: [{ ...(BCN1 as object), fields: { ...(BCN1 as { fields: object }).fields, customfield_10042: '4417' } }] } },
+      { match: /\/search\/jql$/, json: { issues: [], isLast: true } },
+      { match: /\/comment\?startAt=1/, json: { comments: [] } },
+    ]);
+    const ctx = { ...testContext(named, f.fetch, { 'https://vault.example.com/secrets/jira': 't' }), kept: keptStore({ 'jira-mirror:since': before, 'jira-mirror:files': { '20': 'c'.repeat(64) }, 'jira-mirror:owed': { 'BCN-1': ['21'] } }), files: { put: async () => 'b'.repeat(64) } };
+    const [batch] = await drain(jiraMirrorConnector.discover(ctx));
+    expect(f.calls.filter((c) => c.url.endsWith('/rest/api/3/field')).length).toBe(1);
+    expect(JSON.parse(f.calls.find((c) => c.url.endsWith('/search/jql'))!.body!).fields).toContain('customfield_10042');
+    expect(JSON.parse(f.calls.find((c) => c.url.endsWith('/bulkfetch'))!.body!).fields).toContain('customfield_10042');
+    expect(batch!.tickets![0]!.fields['Project Number']).toEqual({ type: 'text', value: '4417' });
+    expect(batch!.warnings).toEqual(['the mapping names Jira field Client Programme: the site has no such field']);
+  });
+
+  test('a run whose mapping names only the usual fields reads no field list and warns of nothing', async () => {
+    const r = run(keptStore(), [], {}, jiraMirrorConnector.readFields!(config, ['Status', 'Issue Type', 'Assignee']));
+    const [batch] = await r.batches;
+    expect(r.f.calls.some((c) => c.url.endsWith('/rest/api/3/field'))).toBe(false);
+    expect(batch!.warnings).toBeUndefined();
+  });
+
   test('a batch of many tickets goes as partial slices, each under the push size', () => {
     const t = (key: string): Ticket => ({ key, url: `https://example.atlassian.net/browse/${key}`, title: key, body: 'x'.repeat(400), created: '2026-01-01T00:00:00.000Z', fields: {}, links: [], comments: [], attachments: [] });
     const batch: Batch = { source: 'jira', observed: '2026-01-01T00:00:00.000Z', entities: [], relations: [], tickets: Array.from({ length: 30 }, (_, i) => t(`BCN-${i + 1}`)) };

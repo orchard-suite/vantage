@@ -11,6 +11,7 @@
     "@vantage/connectors": "workspace:*",
     "@vantage/model": "workspace:*",
     "@vantage/server": "workspace:*",
+    "yaml": "^2.9.1",
     "zod": "^4.6.7"
   }
 }

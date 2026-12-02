@@ -51,6 +51,17 @@ describe('batch schema', () => {
     expect(run({ complete: true, full: true })).toMatchObject({ complete: true, full: true });
     expect(run({})).not.toHaveProperty('complete');
     expect(run({})).not.toHaveProperty('full');
+    expect(run({})).not.toHaveProperty('warnings');
+  });
+
+  test("mergeBatches keeps every slice's warnings once, and a split keeps them on the last push", () => {
+    const b = (warnings: string[]): Batch => ({ source: 's', observed: '2026-10-28T10:00:00Z', partial: true, entities: [], relations: [], warnings });
+    expect(mergeBatches([b(['a field is missing']), b(['a field is missing', 'another'])], '2026-10-28T10:00:02Z').warnings).toEqual(['a field is missing', 'another']);
+    const t = (key: string) => ({ key, url: key, title: key, body: 'x'.repeat(400), created: '2026-01-01T00:00:00.000Z', fields: {}, links: [], comments: [], attachments: [] });
+    const pushes = splitBatch({ ...b(['a field is missing']), tickets: Array.from({ length: 20 }, (_, i) => t(`T-${i}`)) }, 2_000);
+    expect(pushes.length).toBeGreaterThan(1);
+    expect(pushes.at(-1)!.warnings).toEqual(['a field is missing']);
+    expect(BatchSchema.safeParse(pushes.at(-1)).success).toBe(true);
   });
 
   test('splitBatch sends a batch that fits whole, and one that does not as history slices then the full read', () => {

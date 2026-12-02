@@ -1,0 +1,99 @@
+[
+  {
+    "id": "summary",
+    "name": "Summary",
+    "custom": false,
+    "schema": {
+      "type": "string"
+    }
+  },
+  {
+    "id": "resolution",
+    "name": "Resolution",
+    "custom": false,
+    "schema": {
+      "type": "resolution"
+    }
+  },
+  {
+    "id": "customfield_10042",
+    "name": "Project Number",
+    "custom": true,
+    "schema": {
+      "type": "string"
+    }
+  },
+  {
+    "id": "customfield_10050",
+    "name": "Client Program",
+    "custom": true,
+    "schema": {
+      "type": "option"
+    }
+  },
+  {
+    "id": "customfield_10051",
+    "name": "Regions",
+    "custom": true,
+    "schema": {
+      "type": "array",
+      "items": "option"
+    }
+  },
+  {
+    "id": "customfield_10016",
+    "name": "Story Points",
+    "custom": true,
+    "schema": {
+      "type": "number"
+    }
+  },
+  {
+    "id": "customfield_10060",
+    "name": "Launch",
+    "custom": true,
+    "schema": {
+      "type": "date"
+    }
+  },
+  {
+    "id": "customfield_10061",
+    "name": "Signed Off",
+    "custom": true,
+    "schema": {
+      "type": "datetime"
+    }
+  },
+  {
+    "id": "customfield_10070",
+    "name": "Reviewer",
+    "custom": true,
+    "schema": {
+      "type": "user"
+    }
+  },
+  {
+    "id": "customfield_10080",
+    "name": "Team",
+    "custom": true,
+    "schema": {
+      "type": "option"
+    }
+  },
+  {
+    "id": "customfield_10081",
+    "name": "Team",
+    "custom": true,
+    "schema": {
+      "type": "string"
+    }
+  },
+  {
+    "id": "customfield_10090",
+    "name": "Empty",
+    "custom": true,
+    "schema": {
+      "type": "string"
+    }
+  }
+]

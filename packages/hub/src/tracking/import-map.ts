@@ -107,8 +107,13 @@ function first(v: TicketValue | undefined): string | undefined {
   return undefined;
 }
 
-/** The label value a field gives, or the reason it gives none. */
-function labelValue(map: z.output<typeof LabelMap>, v: TicketValue): LabelValue | { unmapped: string } {
+/**
+ * The label value a field gives, the reason it gives none, or undefined when
+ * it holds no one the mapping keeps. People map as an owner does, through
+ * `people`, and fill the label with each one's hub name, joined; one the
+ * mapping cannot place is counted in `u`.
+ */
+function labelValue(m: Mapping, map: z.output<typeof LabelMap>, v: TicketValue, u: Unmapped): LabelValue | { unmapped: string } | undefined {
   if (v.type === 'period') {
     if (map.sizes) {
       const sizes = Object.entries(map.sizes).map(([choice, most]) => ({ choice, most: minutesOf(most) })).sort((a, b) => a.most - b.most);
@@ -122,7 +127,14 @@ function labelValue(map: z.output<typeof LabelMap>, v: TicketValue): LabelValue 
     const text = String(v.value);
     return map.values[text] ?? { unmapped: text };
   }
-  if (v.type === 'people') return { unmapped: 'a people field; name it as owner or holder' };
+  if (v.type === 'people') {
+    const names = v.people.flatMap((who) => {
+      const name = mappedPerson(m, who);
+      if (name === undefined) addUnmapped(u, 'people', personKey(who));
+      return name ?? [];
+    });
+    return names.length ? names.join(LIST_SEPARATOR) : undefined;
+  }
   const text = v.type === 'choice' ? v.values.join(LIST_SEPARATOR) : v.value;
   if (!map.values) return text;
   const choice = v.type === 'choice' ? v.values.map((x) => map.values![x]).find((x) => x !== undefined) : map.values[text];
@@ -171,7 +183,8 @@ export function placeTicket(m: Mapping, t: Ticket, kind: string, u: Unmapped, re
       else scope = { id, from: `${field} ${value}` };
       continue;
     }
-    const got = labelValue(map, v);
+    const got = labelValue(m, map, v, u);
+    if (got === undefined) continue;
     if (typeof got === 'object') addUnmapped(u, field, got.unmapped);
     else labels[map.label] = got;
   }

@@ -73,6 +73,12 @@ export interface TrackerReader<S = unknown> {
   readonly fields: { readonly state: string; readonly type?: string; readonly owner?: string };
   /** Where the tracker and project are, in a few words for a person. */
   describe(source: S): string;
+  /**
+   * The source asked to read these fields too, for a tracker that reads only
+   * some of its fields by itself: the ones a mapping names, or `custom` for
+   * every custom field, so a starter mapping can list those that hold values.
+   */
+  withFields?(source: S, fields: readonly string[] | 'custom'): S;
   /** Every ticket of the project, with its comments, links, and attachments. */
   read(ctx: ConnectorContext<S>): AsyncIterable<Ticket>;
   /** One attachment's bytes as a stream, signed as the read was, so a large file is never held whole. */
@@ -118,4 +124,19 @@ export function linkTypeOf(words: string): TicketLinkType | undefined {
   if (w === 'is duplicated by') return 'duplicated-by';
   if (/^relates? to$/.test(w)) return 'relates';
   return undefined;
+}
+
+/** What a mapping names fields with: the one that picks the kind, the state, the owner, the holder, and every field it maps to a label or a scope. */
+export interface NamedFields {
+  readonly type?: string | undefined;
+  readonly state?: string | undefined;
+  readonly owner?: string | undefined;
+  readonly holder?: string | undefined;
+  readonly labels?: Readonly<Record<string, unknown>> | undefined;
+}
+
+/** Every tracker field a mapping places, once each, so a reader that reads only some fields reads these too; a label field mapped to ~ is left out, so it is not read. */
+export function mappedFields(m: NamedFields): string[] {
+  const labels = Object.entries(m.labels ?? {}).flatMap(([field, map]) => (map === null || map === undefined ? [] : [field]));
+  return [...new Set([m.type, m.state, m.owner, m.holder, ...labels].filter((x): x is string => typeof x === 'string' && x.length > 0))];
 }

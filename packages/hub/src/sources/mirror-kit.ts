@@ -1,6 +1,6 @@
 /** What the mirror tests share: a native workspace, a live Jira mirror of project SHOP under it, and a way to push tickets into it as its connector. */
 import { expect } from 'bun:test';
-import type { Ticket } from '@vantage/connectors';
+import type { Connector, Ticket } from '@vantage/connectors';
 import type { IndexTarget } from '@vantage/publish';
 import { testApp } from '../testing.ts';
 import { connectorFileKey } from '../api/push.ts';
@@ -37,7 +37,7 @@ export function ticket(key: string, over: Partial<Ticket> = {}): Ticket {
   return { key, url: `https://example.atlassian.net/browse/${key}`, title: `Ticket ${key}`, body: 'What to do.', created: '2026-01-01T00:00:00.000Z', updated: '2026-01-02T00:00:00.000Z', fields: { 'Issue Type': f('Task'), Status: f('To Do'), Assignee: who('acct-ada'), Priority: f('High') }, links: [], comments: [], attachments: [], ...over };
 }
 
-export async function seeded(opts: { env?: Record<string, string>; indexTargets?: readonly IndexTarget[] } = {}) {
+export async function seeded(opts: { env?: Record<string, string>; indexTargets?: readonly IndexTarget[]; connectors?: readonly Connector[] } = {}) {
   const t = await testApp(opts);
   const ada = await t.bearer('ada');
   const bob = await t.bearer('bob');

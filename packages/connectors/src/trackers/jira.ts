@@ -10,6 +10,7 @@ import { fetchJson, HttpError, type ConnectorContext } from '../connector.ts';
 import { mediaType } from '../media-type.ts';
 import { jiraHeaders, jiraSite, searchJql, type JiraIssue } from '../connectors/jira/client.ts';
 import { isoOf, linkTypeOf, withInverses, type Ticket, type TicketLink, type TicketPerson, type TicketValue, type TrackerReader } from './ticket.ts';
+import { extraValue, NO_EXTRA, resolveFields, siteFields, type ExtraFields } from './jira-fields.ts';
 
 export const JiraSourceSchema = z
   .object({
@@ -18,6 +19,10 @@ export const JiraSourceSchema = z
     email: z.string().min(1).optional().describe('Account the API token belongs to; with it the token goes as basic auth'),
     token: z.string().min(1).describe('Secret reference for the API token; on a laptop, the path of the file that holds it'),
     pageSize: z.number().int().min(1).max(100).default(50),
+    fields: z
+      .union([z.array(z.string().min(1)).max(200), z.literal('custom')])
+      .optional()
+      .describe('Fields to read beyond the usual ones, each by its display name or as customfield_NNNNN; custom reads every custom field, for a starter mapping'),
   })
   .strict();
 
@@ -110,7 +115,7 @@ interface JiraComment {
   created: string;
 }
 
-function fieldsOf(f: JiraIssue['fields']): Record<string, TicketValue> {
+function fieldsOf(f: JiraIssue['fields'], extra: ExtraFields): Record<string, TicketValue> {
   const out: Record<string, TicketValue> = {};
   const name = (v: unknown): string | undefined => (v && typeof v === 'object' && typeof (v as { name?: unknown }).name === 'string' ? (v as { name: string }).name : undefined);
   const status = name(f['status']);
@@ -130,6 +135,10 @@ function fieldsOf(f: JiraIssue['fields']): Record<string, TicketValue> {
   for (const [field, key] of Object.entries(SECONDS)) {
     const seconds = f[key];
     if (typeof seconds === 'number') out[field] = { type: 'period', minutes: Math.round(seconds / 60) };
+  }
+  for (const x of extra.read) {
+    const v = extraValue(f[x.id], x.type, adfText);
+    if (v) out[x.as] = v;
   }
   return out;
 }
@@ -159,7 +168,7 @@ async function commentsOf(ctx: Ctx, h: Record<string, string>, i: JiraIssue): Pr
   return got;
 }
 
-async function ticketOf(ctx: Ctx, h: Record<string, string>, i: JiraIssue): Promise<Ticket> {
+async function ticketOf(ctx: Ctx, h: Record<string, string>, i: JiraIssue, extra: ExtraFields): Promise<Ticket> {
   const f = i.fields;
   const reporter = person(f['reporter'] as JiraUser | null);
   // A status in the done category is closed even when the workflow sets no resolution.
@@ -173,7 +182,7 @@ async function ticketOf(ctx: Ctx, h: Record<string, string>, i: JiraIssue): Prom
     ...(f.updated ? { updated: isoOf(f.updated) } : {}),
     ...(typeof resolved === 'string' ? { resolved: isoOf(resolved) } : {}),
     ...(reporter ? { reporter } : {}),
-    fields: fieldsOf(f),
+    fields: fieldsOf(f, extra),
     links: linksOf(f),
     comments: (await commentsOf(ctx, h, i)).map((c) => {
       const author = person(c.author);
@@ -184,22 +193,42 @@ async function ticketOf(ctx: Ctx, h: Record<string, string>, i: JiraIssue): Prom
 }
 
 /**
+ * The fields the source names beyond the usual ones, resolved to ids from
+ * the site's field list in one read; none, and no read, when it names none.
+ */
+export async function jiraExtraFields(given: Ctx): Promise<ExtraFields> {
+  const wanted = given.config.fields;
+  const names = wanted === 'custom' ? wanted : (wanted ?? []).filter((n) => !(n in JIRA_FIELDS));
+  if (names !== 'custom' && !names.length) return NO_EXTRA;
+  const ctx = jiraSite(given);
+  const extra = resolveFields(await siteFields(ctx, ctx.config.url, await jiraHeaders(ctx, ctx.config)), names);
+  ctx.log.info('jira fields resolved', { project: ctx.config.project, read: extra.read.length, missing: extra.missing.length });
+  for (const m of extra.missing) ctx.log.warn('jira field not read', { field: m });
+  return extra;
+}
+
+/** Every field a read asks Jira for: the usual ones and the extra ones. */
+const fieldsFor = (extra: ExtraFields): string[] => [...FIELDS, ...extra.read.map((x) => x.id)];
+
+/**
  * The project's tickets as Jira holds them, each from its own side: every
  * one, or with `sinceMinutes` only those Jira changed in that many minutes
  * (JQL's relative time, so the site's zone never matters), as a mirror
- * reads after its first run (VAN-3076).
+ * reads after its first run (VAN-3076). `extra` is what the run resolved
+ * of the fields the source names; without it the read resolves them itself.
  */
-export async function readJiraTickets(given: Ctx, opts: { readonly sinceMinutes?: number } = {}): Promise<Ticket[]> {
+export async function readJiraTickets(given: Ctx, opts: { readonly sinceMinutes?: number; readonly extra?: ExtraFields } = {}): Promise<Ticket[]> {
   const ctx = jiraSite(given);
   const h = await jiraHeaders(ctx, ctx.config);
+  const extra = opts.extra ?? (await jiraExtraFields(ctx));
   const since = opts.sinceMinutes !== undefined ? ` AND updated >= -${Math.max(1, Math.ceil(opts.sinceMinutes))}m` : '';
   const read: Ticket[] = [];
-  for await (const page of searchJql(ctx, ctx.config.url, h, { jql: `project = "${ctx.config.project}"${since} ORDER BY key ASC`, fields: FIELDS, pageSize: ctx.config.pageSize })) {
-    for (const i of page) read.push(await ticketOf(ctx, h, i));
+  for await (const page of searchJql(ctx, ctx.config.url, h, { jql: `project = "${ctx.config.project}"${since} ORDER BY key ASC`, fields: fieldsFor(extra), pageSize: ctx.config.pageSize })) {
+    for (const i of page) read.push(await ticketOf(ctx, h, i, extra));
   }
   ctx.log.info('jira project read', { project: ctx.config.project, issues: read.length, ...(opts.sinceMinutes !== undefined ? { sinceMinutes: opts.sinceMinutes } : {}) });
   // A full read that finds nothing may be an archived project, which answers no search: read it key by key.
-  if (!read.length && opts.sinceMinutes === undefined) return [...(await walkJiraKeys(ctx, h)).tickets];
+  if (!read.length && opts.sinceMinutes === undefined) return [...(await walkJiraKeys(ctx, h, { extra })).tickets];
   return read;
 }
 
@@ -232,9 +261,9 @@ export interface KeyWalk {
 }
 
 /** One issue by its key, or undefined when Jira answers that it is not there. */
-async function issueByKey(ctx: Ctx, h: Record<string, string>, key: string): Promise<JiraIssue | undefined> {
+async function issueByKey(ctx: Ctx, h: Record<string, string>, key: string, extra: ExtraFields): Promise<JiraIssue | undefined> {
   try {
-    return await fetchJson<JiraIssue>(ctx, `${ctx.config.url.replace(/\/$/, '')}/rest/api/3/issue/${encodeURIComponent(key)}?fields=${FIELDS.join(',')}`, { headers: h, expected: [404] });
+    return await fetchJson<JiraIssue>(ctx, `${ctx.config.url.replace(/\/$/, '')}/rest/api/3/issue/${encodeURIComponent(key)}?fields=${fieldsFor(extra).join(',')}`, { headers: h, expected: [404] });
   } catch (err) {
     if (err instanceof HttpError && err.status === 404) return undefined;
     throw err;
@@ -250,19 +279,20 @@ const BULK = 100;
  * the bulk read may not see is still found. `gone` holds each key Jira no
  * longer answers in this project (deleted, or moved away).
  */
-export async function readJiraTicketsByKey(given: Ctx, keys: readonly string[]): Promise<{ readonly tickets: readonly Ticket[]; readonly gone: readonly string[] }> {
+export async function readJiraTicketsByKey(given: Ctx, keys: readonly string[], known?: ExtraFields): Promise<{ readonly tickets: readonly Ticket[]; readonly gone: readonly string[] }> {
   if (!keys.length) return { tickets: [], gone: [] };
   const ctx = jiraSite(given);
   const h = await jiraHeaders(ctx, ctx.config);
+  const extra = known ?? (await jiraExtraFields(ctx));
   const tickets: Ticket[] = [];
   const gone: string[] = [];
   for (let at = 0; at < keys.length; at += BULK) {
     const chunk = keys.slice(at, at + BULK);
-    const bulk = await fetchJson<{ issues?: JiraIssue[] }>(ctx, `${ctx.config.url.replace(/\/$/, '')}/rest/api/3/issue/bulkfetch`, { method: 'POST', headers: h, body: JSON.stringify({ issueIdsOrKeys: chunk, fields: FIELDS }) });
+    const bulk = await fetchJson<{ issues?: JiraIssue[] }>(ctx, `${ctx.config.url.replace(/\/$/, '')}/rest/api/3/issue/bulkfetch`, { method: 'POST', headers: h, body: JSON.stringify({ issueIdsOrKeys: chunk, fields: fieldsFor(extra) }) });
     const answered = new Map((bulk.issues ?? []).map((i) => [i.key, i]));
     for (const key of chunk) {
-      const issue = answered.get(key) ?? (await issueByKey(ctx, h, key));
-      if (issue?.key === key) tickets.push(await ticketOf(ctx, h, issue));
+      const issue = answered.get(key) ?? (await issueByKey(ctx, h, key, extra));
+      if (issue?.key === key) tickets.push(await ticketOf(ctx, h, issue, extra));
       else gone.push(key);
     }
   }
@@ -271,9 +301,10 @@ export async function readJiraTicketsByKey(given: Ctx, keys: readonly string[]):
 }
 
 /** Walks the project's keys from 1 until `gap` keys in a row past the last one found answer nothing. */
-export async function walkJiraKeys(given: Ctx, h: Record<string, string>, opts: { readonly gap?: number } = {}): Promise<KeyWalk> {
+export async function walkJiraKeys(given: Ctx, h: Record<string, string>, opts: { readonly gap?: number; readonly extra?: ExtraFields } = {}): Promise<KeyWalk> {
   const ctx = jiraSite(given);
   const gap = opts.gap ?? KEY_GAP;
+  const extra = opts.extra ?? NO_EXTRA;
   const project = ctx.config.project;
   const found: Ticket[] = [];
   let last = 0;
@@ -281,13 +312,13 @@ export async function walkJiraKeys(given: Ctx, h: Record<string, string>, opts: 
   let next = 1;
   while (next - 1 - last < gap) {
     const keys = Array.from({ length: LANES }, (_, i) => next + i);
-    const issues = await Promise.all(keys.map((n) => issueByKey(ctx, h, `${project}-${n}`)));
+    const issues = await Promise.all(keys.map((n) => issueByKey(ctx, h, `${project}-${n}`, extra)));
     for (const [i, issue] of issues.entries()) {
       if (!issue) continue;
       const n = keys[i]!;
       last = Math.max(last, n);
       if (issue.key !== `${project}-${n}`) moved++;
-      else found.push(await ticketOf(ctx, h, issue));
+      else found.push(await ticketOf(ctx, h, issue, extra));
     }
     next += LANES;
   }
@@ -301,6 +332,7 @@ export const jiraReader: TrackerReader<JiraSource> = {
   sourceSchema: JiraSourceSchema,
   fields: { state: 'Status', type: 'Issue Type', owner: 'Assignee' },
   describe: (s) => `Jira ${s.url.replace(/\/$/, '')} project ${s.project}`,
+  withFields: (s, fields) => ({ ...s, fields: fields === 'custom' ? fields : [...fields] }),
   async *read(ctx) {
     yield* withInverses(await readJiraTickets(ctx));
   },

@@ -13,13 +13,17 @@
  * still owed (`hold`), but not the time it read from, so the next run
  * reads the same tickets again and sends only what is missing. When the hub asks
  * (`readAll`, for a copy whose push failed for good), a run reads every
- * ticket again and says so (`full`). The connector reports no entities.
+ * ticket again and says so (`full`). The hub also hands it every field
+ * its mapping names (`readFields`): the run resolves the custom ones to
+ * Jira's ids once and asks its searches and bulk reads for them, and a
+ * name the site does not have is a warning on the run, never a failure.
+ * The connector reports no entities.
  */
 import { z } from 'zod';
 import type { Batch } from '../../batch.ts';
 import { HttpError, type Connector, type ConnectorContext } from '../../connector.ts';
 import { mediaType } from '../../media-type.ts';
-import { jiraReader, JiraSourceSchema, readJiraTickets, readJiraTicketsByKey } from '../../trackers/jira.ts';
+import { jiraExtraFields, jiraReader, JiraSourceSchema, readJiraTickets, readJiraTicketsByKey } from '../../trackers/jira.ts';
 import type { Ticket } from '../../trackers/ticket.ts';
 
 export const JiraMirrorConfigSchema = JiraSourceSchema.extend({
@@ -90,6 +94,7 @@ export const jiraMirrorConnector: Connector<JiraMirrorConfig> = {
   id: 'jira-mirror',
   configSchema: JiraMirrorConfigSchema,
   readAll: (config) => ({ ...config, readAll: true }),
+  readFields: (config, fields) => ({ ...config, fields: config.fields === 'custom' ? 'custom' : [...new Set([...(config.fields ?? []), ...fields])] }),
   async *discover(ctx) {
     const began = ctx.now();
     const last = ctx.kept?.get(SINCE);
@@ -97,10 +102,11 @@ export const jiraMirrorConnector: Connector<JiraMirrorConfig> = {
     // State kept before files were owed may have lost one for good: without an owed list, read every ticket once more to find it.
     const since = !ctx.config.readAll && before.success && typeof last === 'string' && !Number.isNaN(Date.parse(last)) ? (began.getTime() - Date.parse(last)) / 60_000 + OVERLAP_MINUTES : undefined;
     const owedBefore = before.success ? before.data : {};
-    const changed = await readJiraTickets(ctx, since !== undefined ? { sinceMinutes: since } : {});
+    const extra = await jiraExtraFields(ctx);
+    const changed = await readJiraTickets(ctx, { extra, ...(since !== undefined ? { sinceMinutes: since } : {}) });
     // A ticket that owes a file is read again whether or not Jira changed it; one the search just read, or a full read, holds it already.
     const read = new Set(changed.map((t) => t.key));
-    const again = since === undefined ? { tickets: [], gone: [] } : await readJiraTicketsByKey(ctx, Object.keys(owedBefore).filter((k) => !read.has(k)));
+    const again = since === undefined ? { tickets: [], gone: [] } : await readJiraTicketsByKey(ctx, Object.keys(owedBefore).filter((k) => !read.has(k)), extra);
     if (again.gone.length) ctx.log.warn('jira mirror owed files gone with their tickets', { tickets: again.gone });
     const gone = new Set(again.gone);
     const { tickets, owed } = await withFiles(ctx, [...again.tickets, ...changed], Object.fromEntries(Object.entries(owedBefore).filter(([k]) => !gone.has(k))));
@@ -109,7 +115,7 @@ export const jiraMirrorConnector: Connector<JiraMirrorConfig> = {
     const owes = Object.values(owed).reduce((n, ids) => n + ids.length, 0);
     ctx.log.info('jira mirror read', { project: ctx.config.project, tickets: tickets.length, full: since === undefined, retried: again.tickets.length, owed: owes });
     // Every ticket is read by now, in this run or the ones before; once no file is owed either, a copy finishes when the hub has written them all (VAN-3078).
-    const batch: Batch = { source: 'jira-mirror', observed: began.toISOString(), partial: true, entities: [], relations: [], tickets, ...(owes === 0 ? { complete: true } : {}), ...(since === undefined ? { full: true } : {}) };
+    const batch: Batch = { source: 'jira-mirror', observed: began.toISOString(), partial: true, entities: [], relations: [], tickets, ...(owes === 0 ? { complete: true } : {}), ...(since === undefined ? { full: true } : {}), ...(extra.missing.length ? { warnings: extra.missing.map((m) => `the mapping names Jira field ${m}`) } : {}) };
     yield batch;
   },
 };

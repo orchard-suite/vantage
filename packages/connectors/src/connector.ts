@@ -89,6 +89,12 @@ export interface Connector<C = unknown> {
    * copy whose push failed for good (VAN-3078), and the run says `full`.
    */
   readAll?(config: C): C;
+  /**
+   * The config asked to read these tracker fields too, for a kind that
+   * mirrors a tracker and reads only some fields by itself: the hub hands
+   * it every field its mirror's mapping names, custom fields among them.
+   */
+  readFields?(config: C, fields: readonly string[]): C;
   /** For a kind that reads code (VAN-3037): whether this config reads the repository, named host/owner/name. */
   readsRepository?(config: C, repository: string): boolean;
   /**

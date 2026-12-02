@@ -122,4 +122,35 @@ labels: { Priority: ~, Estimation: ~, Spent time: ~, Due Date: { label: due }, D
     const again = await importFromTracker(s.hub, s.args, { fetch: tracker, batch: 1 });
     expect(again.text).toContain('3 tickets, 0 to create, 2 already here (matched by ref), 1 left out');
   });
+
+  test("a jira starter lists the project's custom fields that hold values, each as ~, and a filled mapping reads exactly the custom fields it names", async () => {
+    const s = await seeded();
+    const fixtures = join(import.meta.dir, '../../../connectors/src/trackers/fixtures');
+    const site = JSON.parse(readFileSync(join(fixtures, 'jira-fields.json'), 'utf8')) as unknown[];
+    const search = JSON.parse(readFileSync(join(fixtures, 'jira-search.json'), 'utf8')) as { issues: { fields: Record<string, unknown> }[] };
+    search.issues[0]!.fields = { ...search.issues[0]!.fields, customfield_10042: '4417', customfield_10050: { value: 'Beacon Rewards' }, customfield_10090: null };
+    const asked: string[][] = [];
+    const jira: FetchLike = async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/rest/api/3/field')) return Response.json(site);
+      if (url.endsWith('/search/jql')) {
+        asked.push((JSON.parse(String(init?.body)) as { fields: string[] }).fields.filter((x) => x.startsWith('customfield_')));
+        return Response.json(search);
+      }
+      return Response.json({ comments: [] });
+    };
+    writeFileSync(join(s.dir, 'jira.token'), 'test-token\n');
+    const args = { reader: 'jira', kind: 'SW', source: { url: 'https://example.atlassian.net', project: 'BCN', email: 'ada@example.com' }, tokenFile: join(s.dir, 'jira.token'), mapping: join(s.dir, 'jira.yaml') };
+    const first = await importFromTracker(s.hub, args, { fetch: jira });
+    expect(first.text).toContain('wrote a starter mapping to');
+    expect(asked[0]!.length).toBe(10);
+    const starter = readFileSync(args.mapping, 'utf8');
+    expect(starter).toContain('"Project Number": ~');
+    expect(starter).toContain('"Client Program": ~');
+    expect(starter).not.toContain('"Empty"');
+    expect(starter).not.toContain('"Story Points"');
+    writeFileSync(args.mapping, starter.replace(/^connector: .*$/m, 'connector: youtrack').replace('"Project Number": ~', '"Project Number": { label: project_number }'));
+    await importFromTracker(s.hub, args, { fetch: jira });
+    expect(asked.at(-1)).toEqual(['customfield_10042']);
+  });
 });
