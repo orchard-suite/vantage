@@ -53,7 +53,11 @@ function nowLine(r: FloorRun, itemHref: string | undefined): string {
   if (r.asks) return `Paused on ${itemHref ? `<a href="${escapeHtml(itemHref)}">a question</a>` : 'a question'}.`;
   if (r.resumed) return 'Resumed. It claims its item again on its next call.';
   if (r.state === 'finished' && r.summary) return escapeHtml(r.summary.split('\n')[0]!.slice(0, 200));
-  return r.last ? `<b>${escapeHtml(first(r.last.what.slice(0, 160)))}</b> at ${timeTag(r.last.at)}` : 'Nothing yet.';
+  if (!r.last) return 'Nothing yet.';
+  // The last act may be on another item than the one the card names; then it says which.
+  const elsewhere = r.last.key !== r.item?.key;
+  const what = escapeHtml(elsewhere ? r.last.what.slice(0, 160) : first(r.last.what.slice(0, 160)));
+  return `${elsewhere ? `Last, on ${keyChip(r.last.key, `/w/${encodeURIComponent(r.last.workspace)}/work/${encodeURIComponent(r.last.key)}`)}: ` : ''}<b>${what}</b> at ${timeTag(r.last.at)}`;
 }
 
 export interface FloorCardOptions {

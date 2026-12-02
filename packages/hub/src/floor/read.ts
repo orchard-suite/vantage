@@ -51,14 +51,14 @@ export interface FloorRun {
   readonly state: FloorState;
   /** It beats now: a bridged session that is alive. */
   readonly live: boolean;
-  /** The item it claims now, else the last item it acted on. */
+  /** The item it claims now; else, stopped, the item it left unfinished; else the last item it acted on. */
   readonly item: FloorItem | null;
   /** It claims that item now. */
   readonly claimed: boolean;
   /** How many items it touched. */
   readonly items: number;
-  /** Its last act, in a few words, and when. */
-  readonly last: { readonly what: string; readonly at: string } | null;
+  /** Its last act, in a few words, the item it was on, and when. */
+  readonly last: { readonly what: string; readonly key: string; readonly workspace: string; readonly at: string } | null;
   readonly started: string;
   /** When the hub last heard from it: a beat or an act. */
   readonly heard: string;
@@ -145,9 +145,9 @@ export async function floorRuns(ctx: AppContext, p: Principal, f: FloorFilter = 
          from item_events e join items i on i.id = e.item_id where e.org_id = $1 and e.run = any($2::text[]) and e.type = 'ran' and ${seen.sql} group by e.run`,
     ),
     q<{ run: string; n: number }>(`select e.run, count(distinct e.item_id)::int as n from item_events e join items i on i.id = e.item_id where e.org_id = $1 and e.run = any($2::text[]) and ${seen.sql} group by e.run`),
-    q<{ run: string; how: FloorStop['how']; at: Date; by: string | null; class: StateClass; taken: boolean; resume_agent: string | null; resume_until: Date | null }>(
+    q<FloorItem & { run: string; how: FloorStop['how']; at: Date; by: string | null; taken: boolean; resume_agent: string | null; resume_until: Date | null }>(
       `select x.* from (select (select c.data ->> 'run' from item_events c where c.item_id = e.item_id and c.type = 'claimed' and c.position < e.position order by c.position desc limit 1) as run,
-              e.data ->> 'how' as how, e.at, case when e.data ->> 'how' = 'stopped' then (select coalesce(u.display_name, u.email, u.subject) from users u where u.id = e.actor_id) end as by, i.class,
+              e.data ->> 'how' as how, e.at, case when e.data ->> 'how' = 'stopped' then (select coalesce(u.display_name, u.email, u.subject) from users u where u.id = e.actor_id) end as by, i.key, ${SLUG}, i.title, i.state, i.class,
               exists (select 1 from item_events c where c.item_id = e.item_id and c.type = 'claimed' and c.position > e.position) as taken, i.resume_agent, i.resume_until
          from item_events e join items i on i.id = e.item_id
         where e.org_id = $1 and e.type = 'released' and e.data ->> 'how' in ('stopped', 'exited', 'lost', 'lapsed') and ${seen.sql}
@@ -173,7 +173,8 @@ export async function floorRuns(ctx: AppContext, p: Principal, f: FloorFilter = 
         : null;
     const live = r.beats && !r.gone;
     const state: FloorState = claim || (live && !stop) ? 'working' : stop ? 'stopped' : 'finished';
-    const item = claim ?? last;
+    // A card's title is the item its line is about: the claim, the stop, or the last act.
+    const item = claim ?? (stop && end ? end : last);
     return {
       id: r.id,
       name: runName(r.id, r.handout, a.name),
@@ -184,7 +185,7 @@ export async function floorRuns(ctx: AppContext, p: Principal, f: FloorFilter = 
       item: item ? { key: item.key, workspace: item.workspace, title: item.title, state: item.state, class: item.class } : null,
       claimed: !!claim,
       items: counts.find((c) => c.run === r.id)?.n ?? 0,
-      last: last ? { what: eventWhat(last.data), at: iso(last.at) } : null,
+      last: last ? { what: eventWhat(last.data), key: last.key, workspace: last.workspace, at: iso(last.at) } : null,
       started: iso(r.started_at),
       heard: iso(r.heard),
       ended: r.ended_at ? iso(r.ended_at) : null,
