@@ -231,7 +231,7 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
       body,
       moves,
       timeline: tl.entries,
-      events: tl.total,
+      older: tl.older,
       files,
       author: f.caller.role === 'author',
       held: f.item.holders.includes(p.userId),

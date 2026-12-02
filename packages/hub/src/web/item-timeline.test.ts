@@ -48,4 +48,23 @@ describe("an item's timeline (VAN-5017)", () => {
   test('leaves out what only moves its place in a list', () => {
     expect(foldTimeline([ev({ type: 'placed', rank: 'a0' }), ev({ type: 'renewed', until: '2026-11-30T14:00:00Z' })], names, owners)).toEqual([]);
   });
+
+  test("a mirrored item opens with who opened it in the tracker, even when the mirror learned them later, and reads in the tracker's order (VAN-3090)", () => {
+    const at = (when: string, data: Record<string, unknown>, who: { actor?: string; tracker?: string }): RawEvent => ({ at: when, data: data as unknown as EventData, ...who });
+    const out = foldTimeline(
+      [
+        at('2026-12-01T22:07:00Z', { type: 'created', state: 'open', title: 'Story', labels: {}, askerId: null, imported: { ticket: 'SHOP-7', url: 'https://example.atlassian.net/browse/SHOP-7', opened: '2026-11-25T14:50:00Z', tracker: 'jira' } }, { tracker: 'jira' }),
+        at('2026-12-02T15:40:00Z', { type: 'mirrored', at: '2026-12-01T15:38:00Z', askerId: 'u1' }, { tracker: 'jira' }),
+        at('2026-12-02T15:40:00Z', { type: 'tracked', said: { by: 'u1', name: 'Avery Example', at: '2026-11-25T14:57:00Z', ref: 'h1' }, changes: [{ field: 'Description' }] }, { tracker: 'jira' }),
+      ],
+      names,
+      owners,
+    );
+    expect(out.map((e) => [e.who, e.by, e.what])).toEqual([
+      ['avery@example.com', 'person', 'opened it in Jira'],
+      ['avery@example.com', 'person', 'changed it in Jira'],
+      ['Jira', 'tracker', 'brought it in from SHOP-7'],
+    ]);
+  });
 });
+

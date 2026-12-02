@@ -78,6 +78,8 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
   const out: TimelineEntry[] = [];
   const nameOf = (id: string): string => names.get(id) ?? 'a person';
   let tracker: string | undefined;
+  // Who asked, as the newest word on it says: a mirror may learn the reporter after it brought the item in.
+  const asker = events.reduce<string | null>((a, e) => (e.data.type === 'created' ? e.data.askerId : e.data.type === 'mirrored' && e.data.askerId !== undefined ? e.data.askerId : a), null);
   // A tracker's history says each change with who and when; the mirror's own reads of it would say them twice.
   const history = events.some((e) => e.data.type === 'tracked');
   const ownerName = (o: Owner | null | undefined): string | undefined => (o ? (owners.get(ownerKey(o)) ?? 'someone') : undefined);
@@ -117,7 +119,7 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
         scope = d.scope ?? undefined;
         labels = { ...d.labels };
         tracker = d.imported?.tracker;
-        if (d.imported && d.askerId) out.push({ at: d.imported.opened, by: 'person', who: nameOf(d.askerId), what: `opened it in ${trackerName(d.imported.tracker ?? 'its tracker')}`, changes: [] });
+        if (d.imported && asker) out.push({ at: d.imported.opened, by: 'person', who: nameOf(asker), what: `opened it in ${trackerName(d.imported.tracker ?? 'its tracker')}`, changes: [] });
         push(d.imported ? `brought it in from ${d.imported.ticket}` : 'created it', [...change('State', undefined, d.state), ...(owner ? change('Owner', undefined, owner) : []), ...Object.entries(d.labels).flatMap(([k, v]) => change(fieldName(k), undefined, label(v)))]);
         break;
       case 'changed': {
@@ -234,7 +236,8 @@ function peopleIn(d: EventData): (string | null)[] {
     case 'released':
       return [d.userId];
     case 'created':
-      return [d.askerId];
+    case 'mirrored':
+      return [d.askerId ?? null];
     case 'noted':
       return [d.said?.by ?? null];
     case 'tracked':
@@ -248,7 +251,7 @@ function peopleIn(d: EventData): (string | null)[] {
 const TIMELINE_MAX = 500;
 
 /** An item's timeline from its log, oldest first. */
-export async function timelineOf(ctx: AppContext, f: Found): Promise<{ entries: TimelineEntry[]; total: number }> {
+export async function timelineOf(ctx: AppContext, f: Found): Promise<{ entries: TimelineEntry[]; older: number }> {
   const rows = await ctx.dbRead.query<{ at: Date; actor_id: string | null; agent_id: string | null; data: EventData }>(
     `select * from (select at, actor_id, agent_id, data, position from item_events where item_id = $1 order by position desc limit ${TIMELINE_MAX}) e order by position`,
     [f.item.id],
@@ -272,5 +275,5 @@ export async function timelineOf(ctx: AppContext, f: Found): Promise<{ entries: 
     ...(r.agent_id ? { agent: agents.get(r.agent_id) ?? 'an agent' } : {}),
     ...(r.data.type === 'linked' || r.data.type === 'unlinked' ? { target: targets.get(r.data.target) ?? r.data.target } : {}),
   }));
-  return { entries: foldTimeline(events, names, owners), total: f.item.events };
+  return { entries: foldTimeline(events, names, owners), older: Math.max(0, f.item.events - rows.length) };
 }

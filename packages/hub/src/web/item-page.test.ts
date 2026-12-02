@@ -64,7 +64,7 @@ const card = (over: Partial<Card> = {}): Card => ({
 });
 
 const page = (c: Card, ws?: AccessibleWorkspace, timeline: readonly TimelineEntry[] = [], moves: readonly MoveOption[] = []): string => {
-  const m: ItemPageModel = { card: c, body: 'Every app calls the kit.', moves, timeline, events: timeline.length, files: [], author: true, held: true, watching: false, keys: { get: (k) => ({ url: `/w/shop/work/${k}` }) }, partKinds: ['SHOP', 'OPS'] };
+  const m: ItemPageModel = { card: c, body: 'Every app calls the kit.', moves, timeline, older: 0, files: [], author: true, held: true, watching: false, keys: { get: (k) => ({ url: `/w/shop/work/${k}` }) }, partKinds: ['SHOP', 'OPS'] };
   return itemBody(ws, m);
 };
 
@@ -188,7 +188,7 @@ describe('the agents that work an item (VAN-3065, ORC-0060)', () => {
       offer: { templates: [{ name: 'brief-writer', title: 'brief-writer', discipline: 'work', version: 3, owner: null, model: null, tested: 'passed', agentId: 'agt_1' }], mayHand: true },
       delegation: { by: 'Ada Example', agent: 'brief-writer', href: '/agents/agt_1/delegations/3', may: ['link items', 'write a status update'], mayNot: ['close an item with no proof'] },
     };
-    const m: ItemPageModel = { card: card(), body: 'Every app calls the kit.', moves: [], timeline: [], events: 0, files: [], author: true, held: false, watching: false, keys: { get: (k) => ({ url: `/w/shop/work/${k}` }) }, partKinds: [], agents, reader: 'u1' };
+    const m: ItemPageModel = { card: card(), body: 'Every app calls the kit.', moves: [], timeline: [], older: 0, files: [], author: true, held: false, watching: false, keys: { get: (k) => ({ url: `/w/shop/work/${k}` }) }, partKinds: [], agents, reader: 'u1' };
     const html = itemBody(undefined, m);
     expect(html).toContain('Step 3: write the brief, started');
     expect(html).toContain('<h2 id="w-runs">Agent runs</h2>');
