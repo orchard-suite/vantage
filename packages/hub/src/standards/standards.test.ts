@@ -162,7 +162,7 @@ describe('standards built from positions', () => {
     expect(finance).toContain('Storage is never public. FIN-2002, own; checked by azure-policy.azure.storage-private');
     expect(finance).toContain('- azure-policy brought by source azure_policy, on, from finance');
     expect(finance).toContain('- added pack azure-policy from source azure_policy');
-    const got = await t.json('/api/v1/standards/finance', { headers: (await t.bearer('bob')).headers });
+    const got = await t.json('/api/v1/standards/finance', { headers: (await t.bearer('ada', { admin: true })).headers });
     expect((got.body['edition'] as { body: { packs: unknown[] } }).body.packs).toContainEqual({ pack: 'azure-policy', origin: 'source', source: 'azure_policy', on: true, from: 'finance' });
   });
 

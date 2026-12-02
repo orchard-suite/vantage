@@ -1679,6 +1679,21 @@ by hand, and published in editions (VAN-3018). The code is
   Editions carry the ones in force that reach them; each line shows how
   many bend it. `vantage_exceptions_import` brings other stores' in;
   `GET /api/v1/exceptions` is what deploy code writes exemptions from.
+- **Who reads a standard** (VAN-3093). One check in
+  `packages/hub/src/standards/access.ts` decides it, and the web pages,
+  `GET /api/v1/standards/<scope>`, `GET /api/v1/exceptions`, and the
+  text reads (`standard/<scope>`, `exceptions`, `exceptions/<n>`, their
+  outlines) all call it. A domain line (one that reaches by a topic) and
+  the estate's own lines read to every signed-in person. A house line,
+  a scope's packs, procedure pages, and refusals read to the scope's
+  members: people in its identity groups or a group below it, authors of
+  a workspace it owns or a program it is, and the steward of it or a
+  scope above it; an owner and program binding opens to the members of
+  either. An exception reads where its line does, and its reason,
+  safeguard, and things only to the members of the scope it covers; one
+  a reader may not see answers as no such exception. Org admins and org
+  readers read all of it. A reader outside the scope gets the same lines
+  from every door, and the text says what it withholds.
 - **Checks.** With `checks` naming a kind, the hub files items as itself
   in the write that caused them: a re-check for each record whose map
   marks a line its scope's new edition changed or removed, a check of each

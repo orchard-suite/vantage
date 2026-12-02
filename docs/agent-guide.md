@@ -4659,6 +4659,17 @@ local line never overrides a wider one.
   and facets, and one for each conflict, held by its steward. Take them
   from the queue; close one when the line holds, or flag a conflict.
 
+### Who reads a standard
+
+Every signed-in person reads a scope's domain lines (those that reach by a
+topic) and the estate's own lines. House lines, packs, procedure pages, and
+the reason, safeguard, and things of an exception read only to the scope's
+members (its groups and the groups below, the authors of its workspaces,
+its steward and the stewards above), org readers, and admins. A reader
+outside the scope gets the rest, with a line that says what is withheld;
+an exception on a line they cannot read answers as no such exception. The
+web, the API, and these tools answer the same.
+
 ### Exceptions
 
 An exception lets a line bend in one place, for a while, with a reason and

@@ -28,6 +28,7 @@ import { editionOf, lockStandards } from './repo.ts';
 import { exceptionRule, standardSetting, type ExceptionRule } from './setting.ts';
 import { actsFor, personOf } from './steward.ts';
 import { exceptionThing, readExceptionText, type ExceptionFields } from './exception-text.ts';
+import { everything, standardReader } from './access.ts';
 
 const DAY = 86_400_000;
 const addDays = (day: string, n: number): string => new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10);
@@ -264,11 +265,15 @@ export async function grantsText(db: Db, orgId: string, e: Pick<ExceptionRow, 'l
   return `${scopeName(f.scope)} (${f.steward ?? 'an admin'})${f.rule.grantors.length ? `, or ${f.rule.grantors.join(', ')}` : ''}`;
 }
 
-export const readException = (ctx: AppContext, p: Principal, n: number): Promise<{ address: string; version: string; text: string }> => exceptionThing(ctx, p, n, (e) => grantsText(ctx.db, p.orgId, e));
+/** One exception as the reader may read it (VAN-3093): every door that shows one calls this. */
+export const readException = async (ctx: AppContext, p: Principal, n: number): Promise<{ address: string; version: string; text: string }> => exceptionThing(ctx, p, n, (e) => grantsText(ctx.db, p.orgId, e), await standardReader(ctx.db, p));
+
+/** One exception whole, for a change to it: whether the caller may make that change is the write's own check. */
+export const wholeException = (ctx: AppContext, p: Principal, n: number): Promise<{ address: string; version: string; text: string }> => exceptionThing(ctx, p, n, (e) => grantsText(ctx.db, p.orgId, e), everything);
 
 /** A whole new text for one exception: compared with its text now, and only what differs is changed. */
 export async function rewriteException(ctx: AppContext, p: Principal, n: number, text: string, surface: Surface): Promise<{ status: 'saved' | 'unchanged'; message: string }> {
-  const now = await readException(ctx, p, n);
+  const now = await wholeException(ctx, p, n);
   return changeException(ctx, p, n, readExceptionText(now.text), readExceptionText(text), surface);
 }
 

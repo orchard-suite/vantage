@@ -13,6 +13,7 @@ import { keyChip, nobody, pageHeader, personLine } from './grammar.ts';
 import { bodyHtml } from './decisions-page.ts';
 import { bindingChip } from './standard-page.ts';
 import type { ExceptionModel } from './standard-data.ts';
+import { WITHHELD } from '../standards/access.ts';
 
 const DAY = 86_400_000;
 const daysBetween = (a: string, b: string): number => Math.round((Date.parse(b) - Date.parse(a)) / DAY);
@@ -49,8 +50,8 @@ export function exceptionHtml(m: ExceptionModel, today = dayOf()): string {
   const line = m.position
     ? `<section aria-labelledby="ex-l"><h2 id="ex-l">It departs from</h2><div class="ex-line">${m.number ? `<span class="sd-n">${m.number}</span>` : ''}${bindingChip(m.position.binding)}<div class="sd-t"><p>${escapeHtml(m.position.line)}</p><div class="sd-meta">${keyChip(m.lineRef, lineHref)}<span>Binds ${escapeHtml(m.position.binds.join(', '))}</span></div></div></div></section>`
     : `<section aria-labelledby="ex-l"><h2 id="ex-l">It departs from</h2><p>${keyChip(m.lineRef, lineHref)}</p></section>`;
-  const why = `<section aria-labelledby="ex-w"><h2 id="ex-w">Why</h2>${bodyHtml(`exc-${e.number}`, e.reason, new Map())}</section>`;
-  const guard = `<section aria-labelledby="ex-g"><h2 id="ex-g">Safeguard</h2><p>${escapeHtml(e.safeguard || 'None given.')}</p></section>`;
+  const why = m.withheld ? `<section aria-labelledby="ex-w"><h2 id="ex-w">Why</h2><p>${escapeHtml(WITHHELD)}</p></section>` : `<section aria-labelledby="ex-w"><h2 id="ex-w">Why</h2>${bodyHtml(`exc-${e.number}`, e.reason, new Map())}</section>`;
+  const guard = m.withheld ? '' : `<section aria-labelledby="ex-g"><h2 id="ex-g">Safeguard</h2><p>${escapeHtml(e.safeguard || 'None given.')}</p></section>`;
   const ends = e.ends ? `<section aria-labelledby="ex-e"><h2 id="ex-e">When it ends</h2><p>On <b>${escapeHtml(calendarDay(e.ends))}</b> it ends${m.number ? `, and line ${m.number} binds again` : ', and the line binds again'}. Its steward renews it before then to keep it.</p></section>` : '';
   const row = (label: string, value: string): string => `<dt>${label}</dt><dd>${value}</dd>`;
   const props = `<dl class="ex-props">${[

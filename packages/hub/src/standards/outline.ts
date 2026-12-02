@@ -9,6 +9,7 @@ import { editionOf, editionsOf, latestEditions } from './repo.ts';
 import { standardSetting } from './setting.ts';
 import { editionVersion, scopeHead, settingsThing, STANDARD } from './text.ts';
 import { dayOf } from '../day.ts';
+import { readableEdition, standardReader } from './access.ts';
 
 const day = (d: Date | null): string => (d ? dayOf(d) : 'not yet');
 const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
@@ -24,6 +25,7 @@ export async function standardsOutline(ctx: AppContext, p: Principal): Promise<s
   const settings = await settingsThing(ctx, p);
   const tree = await listScopes(ctx.db, p.orgId, (await scopeSetting(ctx.db, p.orgId)).source);
   const { published, next } = await latestEditions(ctx.db, p.orgId);
+  const r = await standardReader(ctx.db, p);
   const lines = [
     `${STANDARD}: the estate's settings  version ${settings.version}  ${settings.text.length.toLocaleString('en-US')} chars`,
     `  bindings ${s.bindings.join(', ')}; binds ${s.binds.join(', ')}; steward gate ${s.steward_gate ? 'on' : 'off'}; ${plural(s.withhold.length, 'withheld word')}`,
@@ -35,7 +37,8 @@ export async function standardsOutline(ctx: AppContext, p: Principal): Promise<s
     const d = x.id === '' ? 0 : (depth.get(x.parent ?? '') ?? 0) + 1;
     depth.set(x.id, d);
     const name = scopeName(x.id);
-    const e = published.get(x.id);
+    const found = published.get(x.id);
+    const e = found && readableEdition(r, found);
     const own = s.packs[name]?.length ?? 0;
     const now = e ? `edition ${e.version}, ${plural(e.body.lines.length, 'line')}, ${plural(e.body.packs.length, 'pack')}, published ${day(e.publishedAt)}` : 'no edition yet';
     const waits = nextLine(name, next.get(x.id));
@@ -48,7 +51,8 @@ export async function standardsOutline(ctx: AppContext, p: Principal): Promise<s
 export async function standardOutline(ctx: AppContext, p: Principal, name: string): Promise<string[]> {
   const key = scopeKey(name);
   const head = await scopeHead(ctx, p, name);
-  const e = await editionOf(ctx.db, p.orgId, key);
+  const whole = await editionOf(ctx.db, p.orgId, key);
+  const e = whole && readableEdition(await standardReader(ctx.db, p), whole);
   if (!head && !e) throw new HttpError(404, `no scope ${name}; vantage_outline scopes lists them, and ${STANDARD}/${ESTATE} is the whole estate`);
   const title = head?.title ?? e!.manifest.name;
   const out = [`${STANDARD}/${name}: ${title}${head?.steward ? `, steward ${head.steward}` : ''}  version ${editionVersion(e)}`];

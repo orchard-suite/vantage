@@ -10,17 +10,16 @@ import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { principal } from './common.ts';
 import { whoOf } from '../decisions/write.ts';
-import { scopeKey } from '../standards/model.ts';
 import { publishEdition } from '../standards/publish.ts';
-import { editionOf } from '../standards/repo.ts';
 import { standardSetting } from '../standards/setting.ts';
-import { parseStandardName, standardThing } from '../standards/text.ts';
+import { standardRead } from '../standards/text.ts';
 import { writeStandardSettings } from '../standards/write.ts';
 import { badRequest } from '../http.ts';
 import { placedByRef } from '../decisions/repo.ts';
 import { EXCEPTION_STATES, type ExceptionState } from '../standards/exceptions.ts';
 import { exceptionsJson } from '../standards/exception-text.ts';
 import { readException } from '../standards/exception-write.ts';
+import { standardReader } from '../standards/access.ts';
 
 export function standardRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
@@ -34,12 +33,11 @@ export function standardRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
     return c.json(await writeStandardSettings(ctx, p, stringify(await c.req.json()), p.surface));
   });
 
-  reg.add({ method: 'get', path: '/standards/:scope', summary: "A scope's built standard, estate for the whole estate, scope@n for edition n: the edition with its manifest, lines, packs, exceptions, pages, and changes, and its text", tag: 'standards', params: ['scope'], auth: 'user', responses: { '200': '{ edition: { scope, version, state, hash, manifest, body, changes, problems, publishedAt } | null, version, text }', '404': 'no such scope or edition' } });
+  reg.add({ method: 'get', path: '/standards/:scope', summary: "A scope's built standard, estate for the whole estate, scope@n for edition n: the edition with its manifest, lines, packs, exceptions, pages, and changes, and its text. A reader outside the scope gets its domain lines and the exceptions on them without their detail (VAN-3093)", tag: 'standards', params: ['scope'], auth: 'user', responses: { '200': '{ edition: { scope, version, state, hash, manifest, body, changes, problems, publishedAt } | null, version, text }', '404': 'no such scope or edition' } });
   app.get('/standards/:scope', async (c) => {
     const p = principal(c);
-    const thing = await standardThing(ctx, p, c.req.param('scope'));
-    const { name, version } = parseStandardName(c.req.param('scope'));
-    return c.json({ edition: (await editionOf(ctx.db, p.orgId, scopeKey(name), version)) ?? null, version: thing.version, text: thing.text });
+    const { thing, edition } = await standardRead(ctx, p, c.req.param('scope'));
+    return c.json({ edition: edition ?? null, version: thing.version, text: thing.text });
   });
 
   reg.add({ method: 'post', path: '/standards/:scope/publish', summary: "Publish the edition of a scope's standard that waits for its steward; the scope's steward or an admin", tag: 'standards', params: ['scope'], auth: 'user', responses: { '200': '{ message }', '400': 'no edition waits', '403': 'not the steward' } });
@@ -53,7 +51,7 @@ export function standardRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
     const state = c.req.query('state');
     if (state !== undefined && !EXCEPTION_STATES.includes(state as ExceptionState)) throw badRequest(`state is one of ${EXCEPTION_STATES.join(', ')}`);
     const line = c.req.query('line') ? (await placedByRef(ctx.db, p.orgId, c.req.query('line')!))?.id ?? '-' : undefined;
-    const all = await exceptionsJson(ctx.db, p.orgId, { state: state as ExceptionState | undefined, line });
+    const all = await exceptionsJson(ctx.db, p.orgId, await standardReader(ctx.db, p), { state: state as ExceptionState | undefined, line });
     return c.json({ exceptions: c.req.query('inForce') === 'true' ? all.filter((e) => e.inForce) : all });
   });
 
@@ -62,7 +60,7 @@ export function standardRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
     const p = principal(c);
     const n = Number(c.req.param('number'));
     const thing = await readException(ctx, p, n);
-    const json = (await exceptionsJson(ctx.db, p.orgId, {})).find((e) => e.number === n)!;
+    const json = (await exceptionsJson(ctx.db, p.orgId, await standardReader(ctx.db, p), {})).find((e) => e.number === n)!;
     return c.json({ exception: json, text: thing.text });
   });
   return app;

@@ -19,6 +19,7 @@ import { BOTH, ESTATE, scopeKey, scopeName, splitBinding } from './model.ts';
 import { editionOf } from './repo.ts';
 import { StandardSettingSchema, standardSetting, type StandardSetting } from './setting.ts';
 import { dayOf } from '../day.ts';
+import { editionWithheld, readableEdition, standardReader, WITHHELD } from './access.ts';
 
 /** The address of the estate's settings and the root of every scope's standard. */
 export const STANDARD = 'standard';
@@ -153,15 +154,21 @@ async function withProfile(ctx: AppContext, p: Principal, head: ScopeHead): Prom
   return { ...head, ...(pair.owner ? { owner: pair.owner, profile: await of(pair.owner) } : {}), program: pair.program, programProfile: await of(pair.program) };
 }
 
-/** The text and version of one scope's standard, the newest edition or the one named. */
-export async function standardThing(ctx: AppContext, p: Principal, address: string): Promise<{ address: string; version: string; text: string }> {
+/** One scope's standard as the reader may read it (VAN-3093), the newest edition or the one named: its text and the edition behind it. Every door that shows a standard calls this. */
+export async function standardRead(ctx: AppContext, p: Principal, address: string): Promise<{ thing: { address: string; version: string; text: string }; edition: Edition | undefined }> {
   const { name, version } = parseStandardName(address);
-  const e = await editionOf(ctx.db, p.orgId, scopeKey(name), version);
-  const found = (await scopeHead(ctx, p, name)) ?? (e ? { name, title: e.manifest.name, kind: e.manifest.kind } : undefined);
+  const whole = await editionOf(ctx.db, p.orgId, scopeKey(name), version);
+  const found = (await scopeHead(ctx, p, name)) ?? (whole ? { name, title: whole.manifest.name, kind: whole.manifest.kind } : undefined);
   if (!found) throw new HttpError(404, `no scope ${name}; vantage_outline scopes lists them, and standard/estate is the whole estate`);
-  if (version !== undefined && !e) throw new HttpError(404, `${name} has no edition ${version}; vantage_outline ${STANDARD}/${name} lists its editions`);
-  return { address: `${STANDARD}/${version !== undefined ? address : name}`, version: editionVersion(e), text: standardText(await withProfile(ctx, p, found), e) };
+  if (version !== undefined && !whole) throw new HttpError(404, `${name} has no edition ${version}; vantage_outline ${STANDARD}/${name} lists its editions`);
+  const r = await standardReader(ctx.db, p);
+  const e = whole && readableEdition(r, whole);
+  const text = standardText(await withProfile(ctx, p, found), e) + (whole && editionWithheld(r, whole) ? `\n${WITHHELD}\n` : '');
+  return { thing: { address: `${STANDARD}/${version !== undefined ? address : name}`, version: editionVersion(whole), text }, edition: e };
 }
+
+/** The text and version of one scope's standard as the reader may read it. */
+export const standardThing = async (ctx: AppContext, p: Principal, address: string): Promise<{ address: string; version: string; text: string }> => (await standardRead(ctx, p, address)).thing;
 
 export function settingsText(s: StandardSetting): string {
   return stringify(s, { lineWidth: 0 });
