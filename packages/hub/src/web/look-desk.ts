@@ -54,8 +54,8 @@ export const DESK_CSS = `
 .dq-told-t{color:var(--ink2);overflow-wrap:anywhere}.dq-told-w{grid-column:1;overflow-wrap:anywhere}.dq-told time{grid-column:2;grid-row:1}
 .stage{display:flex;flex-direction:column;gap:18px;max-width:980px;margin:0 auto;min-height:100%}
 .st-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-size:var(--fs-s);color:var(--muted)}
-.st-who{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
-.st-who b{color:var(--ink);font-weight:var(--w-medium)}
+.st-by{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
+.st-by b{color:var(--ink);font-weight:var(--w-medium)}
 .st-key{margin-left:auto;display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border:1px solid var(--line);border-radius:var(--r-pill)}
 .st-head .st-of,.st-head .dq-lane{display:none}
 .st-title{margin:0;font:650 var(--fs-2xl)/1.25 var(--display);letter-spacing:-.01em;overflow-wrap:anywhere;text-wrap:pretty}
