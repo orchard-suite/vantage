@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.119.0](https://github.com/orchard-suite/vantage/compare/v4.118.0...v4.119.0) (2026-12-02)
+
+### Features
+
+* **vantage:** boards in the panel, handed lines named ([4ce76b5](https://github.com/orchard-suite/vantage/commit/4ce76b509a94db9161b8b9388d1ceccc899b913a))
+
 ## [4.118.0](https://github.com/orchard-suite/vantage/compare/v4.117.1...v4.118.0) (2026-12-02)
 
 ### Features
