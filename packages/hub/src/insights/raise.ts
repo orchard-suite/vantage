@@ -3,7 +3,8 @@
  * the insight kind nearest the finding's scope, owned by the scope's
  * steward, with its evidence and facts in the body. A finding is not
  * raised while one of the same detector and subject is open, nor again
- * with the same fingerprint once one was dismissed or acted on. Every
+ * with the same fingerprint once one was acted on or a person dismissed
+ * it; one the hub dismissed because it no longer held comes back. Every
  * insight is an event like any other, made by the hub, and its owner hears
  * of it through the same notices.
  */
@@ -38,11 +39,14 @@ export async function insightKindFor(db: Db, orgId: string, scope: string | null
 
 /** Whether a finding waits to be raised: none of its detector and subject is open, and none had these facts. */
 async function wanted(db: Db, orgId: string, detector: string, subject: string, fp: string): Promise<boolean> {
-  const prior = await db.query<{ class: string; fp: string | null }>(
-    `select i.class, i.labels ->> 'fingerprint' as fp from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and ${ROOT} = 'insight' and i.labels ->> 'detector' = $2 and i.labels ->> 'subject' = $3`,
+  // A card the hub dismissed (its finding was gone) does not hold back the same facts; a person's dismissal does.
+  const prior = await db.query<{ class: string; fp: string | null; by_hub: boolean }>(
+    `select i.class, i.labels ->> 'fingerprint' as fp,
+            i.class = 'parked' and exists (select 1 from item_events e where e.item_id = i.id and e.type = 'moved' and e.actor_kind = 'system' and e.data ->> 'to' = i.state) as by_hub
+       from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and ${ROOT} = 'insight' and i.labels ->> 'detector' = $2 and i.labels ->> 'subject' = $3`,
     [orgId, detector, subject],
   );
-  return !prior.some((x) => x.class === 'not-started' || x.class === 'in-progress' || x.fp === fp);
+  return !prior.some((x) => x.class === 'not-started' || x.class === 'in-progress' || (x.fp === fp && !x.by_hub));
 }
 
 /** Where a finding's body turns from what a person reads (its lead and evidence) to what an agent reads (its facts and acts). */
@@ -75,7 +79,7 @@ export function findingBody(detector: Detector, f: Finding, by: 'event' | 'net',
           '',
         ]
       : []),
-    `Found by \`${detector.id}\` on ${today}, ${by === 'net' ? 'by the nightly net' : 'after an event'}. It ends when an item, a risk, or a proposal links \`came-from\` it, or it links \`became\` to what it turned into, a decision record too; or its owner dismisses it with a reason.`,
+    `Found by \`${detector.id}\` on ${today}, ${by === 'net' ? 'by the nightly net' : 'after an event'}. It ends when an item, a risk, or a proposal links \`came-from\` it, or it links \`became\` to what it turned into, a decision record too; or its owner dismisses it with a reason.${detector.endsWhenGone === 'reason' ? ' Once it no longer holds, the hub ends it itself.' : ''}`,
   ].join('\n');
 }
 

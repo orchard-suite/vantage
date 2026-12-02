@@ -26,7 +26,7 @@ export async function runDetectors(ctx: AppContext, orgId: string, by: RunBy, de
     findings += found.length;
     raised.push(...(await raiseFindings(ctx, orgId, d, found, by, now)));
     if (d.endsWhenGone) {
-      const ended = await endGone(ctx, orgId, d.id, new Set(found.map((f) => f.subject)));
+      const ended = await endGone(ctx, orgId, d, new Set(found.map((f) => f.subject)));
       if (ended.length) ctx.log.info('insights.ended', { orgId, detector: d.id, ended });
     }
   }

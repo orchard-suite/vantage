@@ -132,6 +132,6 @@ describe('detectors', () => {
     expect(found[1]!.fix).toMatchObject({ address: 'SHOP-2005', old: '  - SHOP-2004\n', new: '' });
     expect(found[2]!.title).toBe('SHOP-2009 still says people: true, which SHOP-3063 retired');
     expect(found[2]!.fix).toMatchObject({ old: 'people: true', new: 'who: [people]' });
-    expect(staleReference.endsWhenGone).toBe(true);
+    expect(staleReference.endsWhenGone).toBe('record');
   });
 });
