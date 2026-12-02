@@ -18,6 +18,7 @@ import { dueAt, queueConnectorRun, runRefusal } from '../sources/runs.ts';
 import { dayOf } from '../day.ts';
 import { waitingOutboxes } from '../events/outbox.ts';
 import { dueRoutines } from '../tracking/routine-fire.ts';
+import { queueReconcile } from '../indexing/reconcile.ts';
 
 /** How often the net under the broker's outbox runs. */
 const NET_CRON = parseCron('*/5 * * * *');
@@ -67,10 +68,10 @@ export async function scheduleDue(ctx: AppContext, at: Date): Promise<ScheduleOu
     }
     log.info('schedule.reviews', { workspaces: workspaces.length, enqueued: reviews });
   }
-  // The nightly net under the search index (VAN-3084), once a day per organization.
+  // The net under the search index (VAN-3084), in every minute its cron names, per organization.
   if (ctx.config.INDEX_TARGET && cronMatches(parseCron(ctx.config.INDEX_RECONCILE_CRON), at)) {
     for (const o of await ctx.db.query<{ id: string }>('select id from orgs')) {
-      if (await enqueue(ctx.db, { orgId: o.id, kind: 'index-reconcile', payload: {}, scheduleKey: `index-reconcile:${o.id}:${dayOf(at)}` })) notices++;
+      if (await queueReconcile(ctx, o.id, { minute })) notices++;
     }
   }
   if (cronMatches(parseCron(ctx.config.DUE_NOTICE_CRON), at)) {

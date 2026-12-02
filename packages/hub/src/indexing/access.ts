@@ -9,10 +9,13 @@
  * other team workspace grants its members group, which the index keeps
  * equal to the people its grants reach (`syncAccess`). People without an
  * object id, and disabled people, are in no list; a workspace whose list
- * would name nobody yields nothing to the index.
+ * would name nobody yields nothing to the index. A person's object id is
+ * kept at sign-in, or found by email in the index's identity provider
+ * (`fillObjectIds`) when they have not signed in since.
  */
 import type { AccessEntry, IndexTarget, MembersChange } from '@vantage/publish';
 import type { Db } from '../db/db.ts';
+import type { Logger } from '../log.ts';
 
 /** The workspace fields an access list and an indexed item read. */
 export interface IndexWorkspace {
@@ -140,4 +143,32 @@ export async function syncAccess(db: Db, orgId: string, target: IndexTarget, tct
 /** Records the access list the index now holds for a workspace's things. */
 export async function keepAccess(db: Db, orgId: string, workspaceId: string, acl: string): Promise<void> {
   await db.query('insert into index_access (org_id, workspace_id, acl) values ($1, $2, $3) on conflict (workspace_id) do update set acl = excluded.acl, updated_at = now()', [orgId, workspaceId, acl]);
+}
+
+/**
+ * Asks the index's identity provider for the object id of each active
+ * person who has none, by their email, and keeps each one it names alone.
+ * A person it does not name, or names twice, stays out of every list, as
+ * does an id another person already holds. Says how many were kept.
+ */
+export async function fillObjectIds(db: Db, orgId: string, target: IndexTarget, tctx: Parameters<IndexTarget['objectIds']>[0], log: Logger): Promise<number> {
+  const missing = await db.query<{ id: string; email: string }>("select id, email from users where org_id = $1 and disabled_at is null and object_id is null and coalesce(email, '') <> ''", [orgId]);
+  if (!missing.length) return 0;
+  let found: ReadonlyMap<string, string>;
+  try {
+    found = await target.objectIds(tctx, [...new Set(missing.map((m) => m.email))]);
+  } catch (err) {
+    log.warn('index.people.failed', { asked: missing.length, error: err as Error });
+    return 0;
+  }
+  let kept = 0, taken = 0;
+  for (const m of missing) {
+    const oid = found.get(m.email);
+    if (!oid) continue;
+    const rows = await db.query<{ id: string }>('update users set object_id = $3 where id = $1 and object_id is null and not exists (select 1 from users o where o.org_id = $2 and o.object_id = $3) returning id', [m.id, orgId, oid]);
+    if (rows.length) kept++;
+    else taken++;
+  }
+  log.info('index.people', { asked: missing.length, found: found.size, kept, taken });
+  return kept;
 }

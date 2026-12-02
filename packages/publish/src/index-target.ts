@@ -118,6 +118,13 @@ export interface IndexResult {
   readonly failed: readonly { readonly id: string; readonly reason: string }[];
 }
 
+/** What an index answered about the ids it was asked for. */
+export interface Held {
+  readonly held: ReadonlySet<string>;
+  /** Ids it gave no answer for, each with why. */
+  readonly unknown: ReadonlyMap<string, string>;
+}
+
 export interface IndexTarget<C = unknown> {
   readonly id: string;
   readonly description: string;
@@ -128,8 +135,10 @@ export interface IndexTarget<C = unknown> {
   apply(ctx: TargetContext<C>, changes: readonly IndexChange[]): Promise<IndexResult>;
   /** Makes each workspace's members group exist in every collection and adds and removes the people named. Done and failed name workspace ids. */
   syncMembers(ctx: TargetContext<C>, changes: readonly MembersChange[]): Promise<IndexResult>;
-  /** Which of these ids the index holds in a collection, so a nightly pass compares both sides. */
-  held(ctx: TargetContext<C>, collection: IndexCollection, ids: readonly string[]): Promise<ReadonlySet<string>>;
+  /** Which of these ids the index holds in a collection, so a nightly pass compares both sides. An id it would not answer for, after its own retries, is unknown, and is asked again next pass. */
+  held(ctx: TargetContext<C>, collection: IndexCollection, ids: readonly string[]): Promise<Held>;
+  /** Each person's object id in the identity provider, by email, for people the hub has none for. An email with no match, or more than one, is left out: never guessed. */
+  objectIds(ctx: TargetContext<C>, emails: readonly string[]): Promise<ReadonlyMap<string, string>>;
 }
 
 export class IndexTargetRegistry {

@@ -1,13 +1,14 @@
 /**
  * The live-layer tools: a workspace's connectors, their runs, and running one now, connector kinds, drift as text
- * plus a picture, publications and publishing. Each call runs as the
+ * plus a picture, publications and publishing, and the search index's last pass and running it now. Each call runs as the
  * bearer's principal with the same checks as the API.
  */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
-import { requireWorkspace } from '../authz.ts';
+import { readsEstate, requireAdmin, requireWorkspace } from '../authz.ts';
+import { lastReconcile, queueReconcile } from '../indexing/reconcile.ts';
 import { documentBySlug, headVersion } from '../documents/repo.ts';
 import { guardFor } from './run.ts';
 import { connectorBlocked, connectorIn, listRuns, workspaceConnectors } from '../sources/repo.ts';
@@ -152,6 +153,28 @@ export function registerLiveTools(server: McpServer, ctx: AppContext, p: Princip
       }
       const rows = await listPublications(ctx.db, ws.id);
       return text(rows.map((r) => `${r.id}  ${r.name} -> ${r.target} [${r.formats.join(', ')}] trigger=${r.trigger.kind} enabled=${r.enabled} approval=${r.approval} lastRun=${r.last_run ? `${r.last_run.status} at ${r.last_run.at}` : 'never'}`).join('\n') || 'no publications');
+    }),
+  );
+
+  server.registerTool(
+    'vantage_index',
+    { description: "The search index this hub keeps (VAN-3084): its target, the last pass's counts on each side, the changes waiting, and how the last pass ended. With run, queue the pass now instead of waiting for its schedule; a pass that already waits stands for it. Org admins and readers; run is for admins.", inputSchema: { run: z.boolean().optional().describe('Queue the pass over the index now') } },
+    guarded<{ run?: boolean | undefined }>('vantage_index', async ({ run }) => {
+      if (run) requireAdmin(p);
+      else if (!readsEstate(p)) return text('the search index is for org admins and readers', true);
+      if (!ctx.config.INDEX_TARGET) return text('this hub keeps no search index (INDEX_TARGET is not set)', true);
+      let queued = '';
+      if (run) {
+        const jobId = await queueReconcile(ctx, p.orgId, { who });
+        await audit(ctx.db, log, { orgId: p.orgId, who, what: 'index.reconcile.queue', surface: 'mcp', target: `org:${p.orgId}`, details: { jobId: jobId ?? null } });
+        queued = jobId ? `queued the pass as job ${jobId}; call vantage_index again for how it ended\n` : 'a pass already waits; it stands for this one\n';
+      }
+      const parity = await ctx.db.query<{ collection: string; vantage: number; ledger: number; held: number; checked_at: Date }>('select collection, vantage, ledger, held, checked_at from index_parity where org_id = $1 order by collection', [p.orgId]);
+      const feed = (await ctx.db.query<{ n: string; failing: string }>('select count(*)::text as n, count(*) filter (where attempts > 0)::text as failing from index_feed where org_id = $1', [p.orgId]))[0]!;
+      const last = await lastReconcile(ctx, p.orgId);
+      const counts = parity.map((r) => `${r.collection}: vantage=${r.vantage} ledger=${r.ledger} held=${r.held} checked=${clockOf(r.checked_at)}`).join('\n') || 'no pass has counted yet';
+      const ended = last ? `last pass: job ${last.id} ${last.state} at ${clockOf(last.at)} after ${last.attempts} attempt(s)${last.error ? `; error: ${last.error}` : ''}` : 'no pass has run';
+      return text(`${queued}target=${ctx.config.INDEX_TARGET} pass=${ctx.config.INDEX_RECONCILE_CRON}\n${counts}\nfeed: ${feed.n} waiting, ${feed.failing} after a failed push\n${ended}`);
     }),
   );
 

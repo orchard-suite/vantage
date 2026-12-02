@@ -3,16 +3,20 @@
  * feed. It works out every item the index should hold, compares it with
  * the hub's ledger and asks the index which of the ledger's items it
  * holds, then queues a feed row for each thing that is missing, gone, or
- * lost, so the next push mends it. It sends every members group whole
- * again and pushes a workspace whose access list changed. Each
- * collection's three counts are kept for the metrics.
+ * lost, so the next push mends it. An item the index gives no answer for
+ * is counted unknown and asked again next pass; it never ends the pass.
+ * Before the access lists, it asks the index's identity provider for the
+ * object id of each person who has none yet, by email (`fillObjectIds`).
+ * It sends every members group whole again and pushes a workspace whose
+ * access list changed. Each collection's three counts are kept for the
+ * metrics.
  */
 import type { IndexCollection } from '@vantage/publish';
 import type { AppContext } from '../context.ts';
 import { documentById, headVersion } from '../documents/repo.ts';
 import { pagePaths } from '../text/things.ts';
 import { enqueue } from '../worker/jobs.ts';
-import { accessCache, syncAccess } from './access.ts';
+import { accessCache, fillObjectIds, syncAccess } from './access.ts';
 import { indexId, type Leaf, type Thing } from './build.ts';
 import { keptIndex, presentIn } from './feed.ts';
 
@@ -35,6 +39,10 @@ export interface Reconciled {
   readonly missing: number;
   readonly gone: number;
   readonly lost: number;
+  /** Ledger items the index gave no answer for; asked again next pass. */
+  readonly unknown: number;
+  /** People whose object id the identity provider gave this pass. */
+  readonly found: number;
   /** Workspaces whose members group the index would not take. */
   readonly membersFailed: number;
 }
@@ -56,10 +64,11 @@ async function expectedIds(ctx: AppContext, thing: Leaf, id: string): Promise<{ 
 
 export async function reconcileIndex(ctx: AppContext, orgId: string): Promise<Reconciled> {
   const kept = keptIndex(ctx, orgId, 'index-reconcile');
-  if (!kept) return { status: 'off', parity: { documents: ZERO, work: ZERO }, missing: 0, gone: 0, lost: 0, membersFailed: 0 };
+  if (!kept) return { status: 'off', parity: { documents: ZERO, work: ZERO }, missing: 0, gone: 0, lost: 0, unknown: 0, found: 0, membersFailed: 0 };
   const { target, tctx, log } = kept;
   const started = Date.now();
   log.info('index.reconcile.start', {});
+  const found = await fillObjectIds(ctx.db, orgId, target, tctx, log);
   const access = accessCache(ctx.dbRead);
   const live = await ctx.dbRead.query<{ id: string; org_id: string; kind: 'personal' | 'team'; owner_user_id: string | null }>('select id, org_id, kind, owner_user_id from workspaces where org_id = $1 and disabled_at is null', [orgId]);
 
@@ -81,6 +90,7 @@ export async function reconcileIndex(ctx: AppContext, orgId: string): Promise<Re
   let missing = 0;
   let gone = 0;
   let lost = 0;
+  let unknown = 0;
   for (const [id, e] of expected) {
     if (inLedger.has(id)) continue;
     queue.push({ thing: e.thing, id: e.thingId });
@@ -100,9 +110,10 @@ export async function reconcileIndex(ctx: AppContext, orgId: string): Promise<Re
     for (let i = 0; i < ids.length; i += HELD_BATCH) {
       const batch = ids.slice(i, i + HELD_BATCH);
       const has = await target.held(tctx, collection, batch.map((b) => b.id));
-      held += has.size;
+      held += has.held.size;
+      unknown += has.unknown.size;
       for (const b of batch) {
-        if (has.has(b.id)) continue;
+        if (has.held.has(b.id) || has.unknown.has(b.id)) continue;
         queue.push({ thing: b.thing, id: b.thing_id });
         lost++;
       }
@@ -116,6 +127,27 @@ export async function reconcileIndex(ctx: AppContext, orgId: string): Promise<Re
     await ctx.db.query('insert into index_feed (org_id, thing, thing_id) select $1, unnest($2::text[]), unnest($3::text[])', [orgId, rows.map((r) => r.thing), rows.map((r) => r.id)]);
     await enqueue(ctx.db, { orgId, kind: 'index', payload: {}, dedupeKey: `index:${orgId}` });
   }
-  log.info('index.reconcile.end', { parity, missing, gone, lost, queued: rows.length, accessChanged: synced.changed.size, membersFailed: synced.failed.size, ms: Date.now() - started });
-  return { status: 'checked', parity, missing, gone, lost, membersFailed: synced.failed.size };
+  if (unknown) log.warn('index.reconcile.unknown', { unknown });
+  log.info('index.reconcile.end', { parity, missing, gone, lost, unknown, found, queued: rows.length, accessChanged: synced.changed.size, membersFailed: synced.failed.size, ms: Date.now() - started });
+  return { status: 'checked', parity, missing, gone, lost, unknown, found, membersFailed: synced.failed.size };
+}
+
+/** The key every pass of one organization shares, so two never wait or run at once. */
+const passKey = (orgId: string): string => `index-reconcile:${orgId}`;
+
+/**
+ * Queues an organization's pass: from the schedule once in each minute its
+ * cron names, or now, for an operator or an agent. A pass that already
+ * waits stands for this one. Returns the job that will run, or undefined
+ * when one already waits or the minute was already queued.
+ */
+export async function queueReconcile(ctx: AppContext, orgId: string, by: { readonly minute: string } | { readonly who: string }): Promise<string | undefined> {
+  const id = await enqueue(ctx.db, { orgId, kind: 'index-reconcile', payload: 'who' in by ? { who: by.who } : {}, dedupeKey: passKey(orgId), ...('minute' in by ? { scheduleKey: `${passKey(orgId)}:${by.minute}` } : {}) });
+  if ('who' in by) ctx.log.info('index.reconcile.queued', { orgId, who: by.who, jobId: id ?? null });
+  return id;
+}
+
+/** The last pass of an organization, as its job says it ended, or undefined when none ran. */
+export async function lastReconcile(ctx: AppContext, orgId: string): Promise<{ id: string; state: string; attempts: number; at: Date; error: string | null } | undefined> {
+  return (await ctx.db.query<{ id: string; state: string; attempts: number; at: Date; error: string | null }>("select id, state, attempts, updated_at as at, last_error as error from jobs where org_id = $1 and kind = 'index-reconcile' order by created_at desc limit 1", [orgId]))[0];
 }

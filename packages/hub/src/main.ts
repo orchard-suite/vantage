@@ -1,8 +1,9 @@
 #!/usr/bin/env bun
-/** vantage-hub web|worker|migrate|restore */
+/** vantage-hub web|worker|migrate|restore|index-reconcile */
 import { syncBroker } from './events/outbox.ts';
 import { syncCatalogPush } from './catalog/push.ts';
 import { syncIndexPush } from './indexing/feed.ts';
+import { reconcileIndex } from './indexing/reconcile.ts';
 import { ConfigError, loadConfig, type Config } from './config.ts';
 import { setTimeZone } from './day.ts';
 import { createLogger, type Logger } from './log.ts';
@@ -40,6 +41,9 @@ const HELP = `vantage-hub <command>
   restore <dump>
             Load a nightly dump (.sql or .sql.gz) into an empty database, count
             every table against the dump, migrate, and record the restore
+  index-reconcile [org]
+            Run the pass over the search index now, for one organization or
+            every one, and print what it found and queued; the worker pushes it
 `;
 
 async function buildContext(config: Config, log: Logger, cmd: string): Promise<AppContext & { shutdownTelemetry: () => Promise<void> }> {
@@ -154,6 +158,20 @@ export async function main(argv: string[]): Promise<number> {
       await ctx.db.close();
       await ctx.shutdownTelemetry();
       return r.matched ? 0 : 1;
+    }
+    case 'index-reconcile': {
+      const orgs = argv[1] ? [argv[1]] : (await ctx.db.query<{ id: string }>('select id from orgs order by id')).map((o) => o.id);
+      let off = false;
+      for (const orgId of orgs) {
+        const r = await reconcileIndex(ctx, orgId);
+        off ||= r.status === 'off';
+        const counts = (['documents', 'work'] as const).map((c) => `${c} vantage=${r.parity[c].vantage} ledger=${r.parity[c].ledger} held=${r.parity[c].held}`).join(', ');
+        process.stdout.write(`${orgId}: ${r.status}; ${counts}; missing=${r.missing} gone=${r.gone} lost=${r.lost} unknown=${r.unknown} objectIdsFound=${r.found} membersFailed=${r.membersFailed}\n`);
+      }
+      await ctx.render.close();
+      await ctx.db.close();
+      await ctx.shutdownTelemetry();
+      return off ? 1 : 0;
     }
     case 'worker': {
       await syncBroker(ctx.db, config);
