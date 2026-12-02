@@ -116,7 +116,7 @@ export async function mayRule(db: Db, p: Principal, row: PlacedRow): Promise<boo
  * what it decides; a conflict is settled by people, never an agent.
  */
 export async function mayRuleAll(db: Db, p: Principal, rows: readonly PlacedRow[]): Promise<boolean> {
-  if (isAgent(p) || !rows.length) return false;
+  if (!rows.length) return false;
   for (const r of rows) {
     try {
       await mustRule(db, p, r, refOf(r), 'amend', 'rule');

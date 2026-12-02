@@ -2091,7 +2091,10 @@ open conflict shows under Waits on you for each person who rules every
 one of its records, and its page on the hub compares the passages side
 by side with the pick. Anyone who may author improves the pick with a
 `vantage_patch` of its `pick:`, `## Pick`, `## Evidence`, or `## Against`.
-Only a person settles, never an agent: on its page, with `POST
+A person who rules every one of its records settles it. Where the
+ruling policy says `agents: true`, so does their agent in a session they
+started, when they tell it to; a background run never settles. On its
+page, with `POST
 /api/v1/conflicts/<n>/rule`, or with a patch of its header adding
 `ruling:` and `note:`:
 

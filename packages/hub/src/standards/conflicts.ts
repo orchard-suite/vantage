@@ -215,7 +215,7 @@ export async function conflictsOutline(ctx: AppContext, p: Principal): Promise<s
     '',
     `Records that cannot all hold (guide#conflicts-between-records): vantage_write to ${CONFLICTS} with this text, filled in:`,
     ...RECORDS_TEMPLATE.trimEnd().split('\n'),
-    `A person who rules every record settles it with a vantage_patch of ${CONFLICTS}/<n>: ruling: accept (the pick), none (with note: why they do not clash), or decline (with note:). An agent files and picks, never rules.`,
+    `A person who rules every record settles it with a vantage_patch of ${CONFLICTS}/<n>: ruling: accept (the pick), none (with note: why they do not clash), or decline (with note:). An agent files and picks; it rules only when its person tells it to, in their session, where the ruling policy says agents: true.`,
     '',
     `Two standard lines in one scope (guide#standards): vantage_write to ${CONFLICTS} with this text, filled in:`,
     ...CONFLICT_TEMPLATE.trimEnd().split('\n'),
