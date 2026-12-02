@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.92.0](https://github.com/orchard-suite/vantage/compare/v4.91.1...v4.92.0) (2026-12-02)
+
+### Features
+
+* **vantage:** steer programs at any depth ([31d9db4](https://github.com/orchard-suite/vantage/commit/31d9db468ad637006eaaecd5e155a3f76eb6caff))
+
 ## [4.91.1](https://github.com/orchard-suite/vantage/compare/v4.91.0...v4.91.1) (2026-12-02)
 
 ### Bug Fixes
