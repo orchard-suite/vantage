@@ -63,7 +63,6 @@ export const RECORDS_CSS = `
 .sd-band>header h2{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0;font:var(--w-strong) var(--fs-l)/1.3 var(--font)}
 .sd-band>header h2 .ct{color:var(--muted);font-weight:400;font-size:var(--fs-s)}
 .sd-band>header p{margin:4px 0 0;color:var(--muted);font-size:var(--fs-s);line-height:1.45}
-.sd-topic{font:var(--w-medium) var(--fs-xs) var(--mono);padding:1px 6px;border-radius:var(--r-s);background:var(--press);color:var(--ink2)}
 .sd-by{color:var(--ink2);font-weight:var(--w-medium)}
 .sd-area{border:1px solid var(--line);border-radius:var(--r-l);background:var(--panel);overflow:hidden}
 .sd-area>summary{display:flex;align-items:center;gap:8px;padding:10px 16px;font-size:var(--fs-l)}

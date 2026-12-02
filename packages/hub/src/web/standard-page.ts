@@ -64,7 +64,7 @@ export function standardHtml(m: StandardModel, spaceName: string): string {
     const held = l.held !== undefined ? `<span class="pill">Held back until conflict ${l.held} is ruled</span>` : '';
     // A line set through a handed topic names the space that set it; on that space's own page, how far it reaches.
     const where = ownLine(l, m.ws.slug) ? escapeHtml(spaceName) : l.topic !== undefined ? `<b class="sd-by">${escapeHtml(`Set by ${setter(l)}`)}</b>` : escapeHtml(`From ${m.scopes.get(l.from) ?? l.from}`);
-    const reach = l.topic !== undefined && ownLine(l, m.ws.slug) ? `<span class="pill">${escapeHtml(`Binds all of ${m.scopes.get(l.from) ?? l.from}: ${l.topic} topic`)}</span>` : '';
+    const reach = l.topic !== undefined && ownLine(l, m.ws.slug) ? `<span class="pill">${escapeHtml(`Applies to everyone in ${m.scopes.get(l.from) ?? l.from}`)}</span>` : '';
     return `<li class="sd-line" id="line-${n}"><span class="sd-n">${n}</span>${bindingChip(l.position.binding)}<div class="sd-t"><p>${escapeHtml(l.position.line)}</p><div class="sd-meta">${keyChip(l.ref, recordUrl(l.workspace, l.ref), { title: l.title, mark: { seal: 'accepted' } })}<span>${where}</span>${reach}<span>Binds ${escapeHtml(l.position.binds.join(', '))}</span>${against.join('')}${bent.join('')}${held}</div></div></li>`;
   };
   const byArea = (list: readonly StandardLine[]): string[] =>
@@ -80,7 +80,8 @@ export function standardHtml(m: StandardModel, spaceName: string): string {
     const by = setter(l0);
     const scope = m.scopes.get(l0.from) ?? l0.from;
     const pin = e.body.domains?.find((d) => d.topic === l0.topic && d.scope === l0.from);
-    return `<section class="sd-band" aria-label="${escapeHtml(`${l0.topic} topic, set by ${by}`)}"><header><h2>${escapeHtml(cap(l0.topic!))} <span class="sd-topic">topic</span> handed to ${escapeHtml(by)}<span class="ct">${plural(list.length, 'line')}</span></h2><p>${escapeHtml(`${scope} hands its ${l0.topic} topic to ${by}. A line ${by} files under that topic binds everyone in ${scope}; its other lines bind only ${by}.${pin?.applies ? ` It applies ${pin.applies.replace(/[.\s]+$/, '')}.` : ''}`)}</p></header>${byArea(list).join('')}</section>`;
+    const title = `${cap(l0.topic!)} standards, set by ${by}`;
+    return `<section class="sd-band" aria-label="${escapeHtml(title)}"><header><h2>${escapeHtml(title)}<span class="ct">${plural(list.length, 'line')}</span></h2><p>${escapeHtml(`${scope} delegates ${by} to set the ${l0.topic} standards. These rules apply ${pin?.applies ? pin.applies.replace(/[.\s]+$/, '') : 'to everyone'}.`)}</p></header>${byArea(list).join('')}</section>`;
   });
   // Domain lines first, by domain, with when each applies; then the house lines by area (VAN-3092).
   const groups = [...bands, ...byArea(shown.filter((l) => !handed(l)))];
