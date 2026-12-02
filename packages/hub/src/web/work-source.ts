@@ -18,11 +18,14 @@ import { duePill, itemUrl } from './work-views.ts';
 import type { Choice, DisplayOptions, ViewId } from './list/display.ts';
 import type { Group, Grouping, ListRow, Prop } from './list/model.ts';
 import { readsDue } from '../tracking/due.ts';
+import { tookText } from '../tracking/runs-text.ts';
 
 /** A row as the page read it: the item, the columns it asked for, and its forecast. */
 export interface ItemRow extends Row {
   readonly columns?: Readonly<Record<string, string>>;
   readonly forecast?: { readonly p50: string; readonly p85: string };
+  /** The agent run that works it now, as the Floor reads it: its last step, how long it has run, and what it has cost. */
+  readonly working?: { readonly step?: string; readonly ms: number; readonly spend?: string };
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -120,7 +123,9 @@ export function itemRowOf(k: KindDef | undefined, r: ItemRow, kinds: readonly Ki
   }
   const groups: Record<string, string> = { state: r.state, class: r.class, owner: r.owner ?? '', holder: r.agent ?? r.holders[0] ?? '', kind: r.key.slice(0, r.key.lastIndexOf('-')) };
   for (const l of choiceLabels(k)) groups[`l-${l.name}`] = r.labels[l.name] === undefined || r.labels[l.name] === null ? '' : String(r.labels[l.name]);
-  const sub = r.run ? `<span class="live-line">${escapeHtml(r.run)}</span>` : r.resume ? escapeHtml(r.resume) : undefined;
+  // An agent at work shows its step, its time, and its spend, as its Floor card does (VAN-5017).
+  const w = r.working;
+  const sub = w ? `<span class="run-line"><span class="live-line">${escapeHtml(w.step ?? 'Working')}</span><span>${escapeHtml(tookText(w.ms))}</span>${w.spend ? `<span>${escapeHtml(w.spend)} spent</span>` : ''}</span>` : r.run ? `<span class="live-line">${escapeHtml(r.run)}</span>` : r.resume ? escapeHtml(r.resume) : undefined;
   return {
     key: r.key,
     title: r.title,

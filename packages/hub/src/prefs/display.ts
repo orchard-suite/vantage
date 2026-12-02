@@ -21,6 +21,8 @@ const Id = z.string().regex(/^[a-z][a-z0-9_-]{0,39}$/);
 export const ViewDisplaySchema = z
   .object({
     group: Id.optional(),
+    /** A board's swimlanes: a second grouping across its columns. */
+    lanes: Id.optional(),
     order: Id.optional(),
     props: z.array(Id).max(24).optional(),
     density: z.enum(DENSITIES).optional(),

@@ -93,8 +93,9 @@ chip, title, a drawn cell per property, the group it falls in under each
 grouping, and its parent; the groupings with their groups (a group may
 carry the drop a board column stands for: a move, or a label); the
 properties; and the display options. `drawList(source, display)` draws
-List, Board, Backlog, Table, or Tree, and asks the source's `mount` for
-Timeline and Path. Rows open in the peek; wrap the result in
+List, Board (with swimlanes when the display names a second grouping),
+Backlog, Table, or Tree, and asks the source's `mount` for Timeline and
+Path. Rows open in the peek; wrap the result in
 `peekSplit`. `LIST_SCRIPT` (`list/script.ts`) saves Display changes,
 drags rows to their place, drops them on a group, and folds the tree.
 

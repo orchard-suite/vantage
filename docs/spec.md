@@ -2111,7 +2111,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   only this week's (VAN-3060); all of a space's work opens on its tree.
   The head carries the view tabs (then Analytics and Lifecycle, which
   wear the same head), one filter bar, and the Display popover: view,
-  grouping, ordering, properties, and density. A person's display is
+  grouping, swimlanes (a board's second grouping), ordering, properties,
+  and density. A row an agent works now shows its last step, how long it
+  has run, and its spend, as the Floor reads them. A person's display is
   theirs, kept per place and view in their preferences (`display.view`
   and one `display.<view>` per view, keyed `<space>/<prefix>`); an author
   sets the default for everyone (`PUT /workspaces/:ws/displays/:list`),

@@ -33,8 +33,13 @@ function slackLine(key: string, data: RoadmapData): string | undefined {
 function node(i: RoadmapItem, data: RoadmapData, host: PathHost, critical: boolean): HTMLElement {
   const c = card(i, data, host);
   for (const x of c.querySelectorAll('.rm-note,.rm-meter,.rm-meta')) x.remove();
+  // A node keeps a line of its title; the whole of it shows on hover.
+  const title = c.querySelector('b');
+  if (title) title.title = title.textContent ?? '';
   const tone = toneOf(i, data);
-  c.appendChild(h('div', `rm-meta${critical || tone === 'late' ? ' crit' : ''}`, slackLine(i.key, data) ?? finishWords(i)));
+  const meta = h('div', `rm-meta${critical || tone === 'late' ? ' crit' : ''}`, slackLine(i.key, data) ?? finishWords(i));
+  meta.title = meta.textContent ?? '';
+  c.appendChild(meta);
   if (critical) c.classList.add('crit');
   return c;
 }

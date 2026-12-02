@@ -44,8 +44,8 @@ export interface Group {
   readonly count?: number;
   /** A line under its head: what its column shows, as a query. */
   readonly note?: string;
-  /** Dropping a row here changes the row: the call the page makes. */
-  readonly drop?: Drop;
+  /** Dropping a row here changes the row: the call the page makes, or the calls, for a cell of a column and a lane. */
+  readonly drop?: Drop | readonly Drop[];
   /** A set-aside group: a board folds it to a narrow strip. */
   readonly folded?: boolean;
   /** Where the rest of it is, when the list shows only part of it. */

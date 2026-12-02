@@ -30,7 +30,7 @@ const source = (rows: readonly ListRow[]): ListSource => ({
   empty: 'Nothing here.',
 });
 
-const shown = (d: Partial<Display>): Display => ({ view: 'list', group: 'state', order: 'rank', props: ['size'], density: 'comfortable', ...d });
+const shown = (d: Partial<Display>): Display => ({ view: 'list', group: 'state', lanes: 'none', order: 'rank', props: ['size'], density: 'comfortable', ...d });
 
 describe('list rows', () => {
   // A row once laid its key, title, and pills into another list's columns, so the title took the key's 76px and each row grew hundreds of pixels tall.
@@ -63,6 +63,15 @@ describe('views', () => {
     expect(html).toContain('data-col="open"');
     expect(html).toContain(`data-drop="${'{&quot;move&quot;:&quot;done&quot;}'}"`);
     expect(html).toContain('role="tablist"');
+  });
+
+  test('swimlanes draw a lane per group of a second grouping, each cell taking the change of its column and of its lane', async () => {
+    const lanes = { ...src, rows: src.rows.map((r) => ({ ...r, groups: { ...r.groups, size: 'M' } })), groupings: [...src.groupings, { id: 'size', text: 'Size', groups: [{ id: 'M', text: 'M', drop: { label: 'size', value: 'M' } }] }] };
+    const html = drawList(lanes, shown({ view: 'board', lanes: 'size' }));
+    expect(html).toContain('class="bd-lane-h"');
+    expect(html).toContain(`data-drop="${'[{&quot;move&quot;:&quot;open&quot;},{&quot;label&quot;:&quot;size&quot;,&quot;value&quot;:&quot;M&quot;}]'}"`);
+    expect(resolveDisplay(options, { mine: { views: { board: { lanes: 'owner' } } } })).toMatchObject({ group: 'state', lanes: 'owner' });
+    expect(resolveDisplay(options, { mine: { views: { board: { lanes: 'state' } } } })).toMatchObject({ lanes: 'none' });
   });
 
   test('a table names its columns, a tree nests a part under its parent, and the timeline is the source\'s mount', () => {
