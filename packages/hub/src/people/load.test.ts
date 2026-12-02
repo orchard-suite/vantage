@@ -1,9 +1,10 @@
-/** A person's load (VAN-3088): open work mirrored or native, pace from the day each item finished, Jira's close day for a mirrored ticket, shown on My work and in analytics. */
+/** A person's load (VAN-3088): open work mirrored or native, pace from the day each item finished, Jira's close day for a mirrored ticket, shown on the Desk and in analytics. */
 import { describe, expect, test } from 'bun:test';
 import { f, seeded, ticket, who } from '../sources/mirror-kit.ts';
 import { LOAD_MIN, loadOf, loadsOf, loadText } from './load.ts';
 import { mine, mineText } from '../tracking/mine.ts';
-import { mineBody } from '../web/mine-page.ts';
+import { deskQueue } from '../desk/queue.ts';
+import { deskBody } from '../web/desk-page.ts';
 import { analyticsOf, lensOf, zoomOf } from '../analytics/read.ts';
 import { analyticsText } from '../analytics/text.ts';
 
@@ -38,13 +39,13 @@ describe("a person's load", () => {
     expect(loadText(at(9, 0))).toBe('9 open, none finished in 10 weeks');
   });
 
-  test('the person reads it on My work; a steward reads everyone in the workspace in analytics, and no one is raised an insight', async () => {
+  test('the person reads it on the Desk; a steward reads everyone in the workspace in analytics, and no one is raised an insight', async () => {
     const s = await seeded();
     await s.push([...Array.from({ length: 9 }, (_, i) => open(`SHOP-${i + 1}`)), open('SHOP-30', 'acct-bob')]);
     const m = await mine(s.t.ctx, s.ada.principal);
     expect(m.load).toMatchObject({ open: 9, mirrored: 9, over: true });
     expect(mineText(m)).toContain('Your load: 9 open (9 mirrored), none finished in');
-    expect(mineBody(m, [])).toContain('<p class="mine-load over"');
+    expect(deskBody({ desk: deskQueue({ mine: m, proposals: new Set(), mentions: [], unreported: [], unproven: [], names: (x) => x }), mine: m, floor: { working: [], stopped: [], reader: 'u' }, tab: 'all', stage: '', names: (x) => x })).toContain('<p class="dq-load over"');
     const z = await zoomOf(s.t.ctx, s.ada.principal, s.mirror);
     const a = await analyticsOf(s.t.ctx, s.ada.principal, z, lensOf(undefined));
     expect(a.load.map((l) => [l.email, l.open, l.over])).toEqual([['ada@example.com', 9, true], ['bob@example.com', 1, false]]);

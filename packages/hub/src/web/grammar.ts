@@ -169,12 +169,14 @@ export interface SegOption {
   readonly value?: string;
   readonly pressed?: boolean;
   readonly icon?: IconName;
+  /** How many the option holds, drawn under its label: a queue's tabs. */
+  readonly count?: number;
 }
 
 /** A segmented control: fits its content on a desktop and fills the width on a phone. Buttons fire `vt-pick` with `detail.value`. */
 export function segmented(label: string, options: readonly SegOption[], name?: string): string {
   const parts = options.map((o) => {
-    const inner = `${o.icon ? ico(o.icon, 14) : ''}${escapeHtml(o.label)}`;
+    const inner = `${o.icon ? ico(o.icon, 14) : ''}${o.count !== undefined ? `<span class="seg-l">${escapeHtml(o.label)}</span><span class="seg-n">${o.count}</span>` : escapeHtml(o.label)}`;
     return o.href ? `<a href="${attr(o.href)}"${o.pressed ? ' aria-current="page"' : ''}>${inner}</a>` : `<button type="button" aria-pressed="${o.pressed === true}" data-value="${attr(o.value ?? o.label)}">${inner}</button>`;
   });
   return `<div class="seg vt-seg" role="group" aria-label="${attr(label)}"${name ? ` data-name="${attr(name)}"` : ''}>${parts.join('')}</div>`;

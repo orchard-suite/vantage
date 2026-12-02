@@ -12,12 +12,12 @@ export const LIBRARY_CSS = `
 .lstar-h h2{margin:0;font:590 var(--fs-s)/1.3 var(--font);color:var(--ink)}
 .lstar-h .ct{font-variant-numeric:tabular-nums}
 .lstar-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
-.st{display:flex;gap:10px;align-items:flex-start;padding:11px 12px;border:1px solid var(--line);border-radius:var(--r-l);background:var(--panel);text-decoration:none;color:var(--ink);min-width:0;transition:border-color var(--d-1) var(--ease)}
-.st:hover{border-color:var(--line2)}
-.st>svg{color:var(--muted);flex:none;margin-top:2px}
-.st>span:last-child{display:flex;flex-direction:column;min-width:0}
-.st b{font-weight:590;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.st span span{color:var(--muted);font-size:var(--fs-s);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lstar-row>.st{display:flex;gap:10px;align-items:flex-start;padding:11px 12px;border:1px solid var(--line);border-radius:var(--r-l);background:var(--panel);text-decoration:none;color:var(--ink);min-width:0;transition:border-color var(--d-1) var(--ease)}
+.lstar-row>.st:hover{border-color:var(--line2)}
+.lstar-row>.st>svg{color:var(--muted);flex:none;margin-top:2px}
+.lstar-row>.st>span:last-child{display:flex;flex-direction:column;min-width:0}
+.lstar-row>.st b{font-weight:590;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lstar-row>.st span span{color:var(--muted);font-size:var(--fs-s);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 .lgroup{display:flex;flex-direction:column;gap:12px;min-width:0}
 .lg-head{display:flex;align-items:center;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--line);min-width:0}

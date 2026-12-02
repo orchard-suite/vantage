@@ -1,6 +1,6 @@
 /**
  * A person's pages read again when something of theirs moves (VAN-3080).
- * The Inbox, My work, and an item's page mark the parts that can change
+ * The Desk and an item's page mark the parts that can change
  * with `data-live`; the script listens on the person's own stream, reads
  * the page again a moment after a signal, and swaps each marked part for
  * its new copy. A part that holds the reader's focus is left alone, so a

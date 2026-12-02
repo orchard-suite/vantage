@@ -8,7 +8,7 @@ type Listener = (e: FakeEvent) => unknown;
 type FakeEvent = { target: FakeForm; preventDefault: () => void };
 type FakeForm = { dataset: Record<string, string>; classList: { contains: (c: string) => boolean }; closest: (sel: string) => FakeForm | null; querySelector: (sel: string) => { value: string } | null };
 
-/** A page with the given scripts run on it, before any form exists, as the Inbox is when its pane loads a record later. */
+/** A page with the given scripts run on it, before any form exists, as a page is when its peek loads a record later. */
 function page(...scripts: string[]) {
   const listeners: Record<string, Listener[]> = {};
   const posts: { url: string; body: unknown }[] = [];
@@ -39,7 +39,7 @@ function page(...scripts: string[]) {
   };
 }
 
-describe('forms the Inbox pane loads after the page', () => {
+describe('forms a peek loads after the page', () => {
   it('accepts a record from the pane once, with the ruling body', async () => {
     const p = page(LIBRARY_SCRIPT, RULE_SCRIPT, WORK_SCRIPT, COMMENT_SCRIPT);
     await p.submit(['form[data-rule]'], ['dec-ruling'], { api: '/api/v1/decisions/SHOP-2001/rule', rule: 'accept' });

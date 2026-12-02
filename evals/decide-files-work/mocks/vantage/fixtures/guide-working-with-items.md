@@ -45,10 +45,10 @@
   item to work.
   Where the hub reads the estate's approvals inbox, it also lists the
   approvals that wait on them in other systems, each with the system
-  and its link (VAN-5013). Only your person decides one, in the Inbox
+  and its link (VAN-5013). Only your person decides one, on the Desk
   or at its link: name it to them, never act on it.
   Over HTTP it is `GET /items?list=mine` (those under `elsewhere`);
-  people read the same at `/work`, with the notices the hub sent them.
+  people read the same on their Desk, with the notices the hub sent them.
 - `vantage_read SW-12` is the item's card, then its body. The card names
   the moves open to you now. It lists the item's place among the others
   (VAN-5011): `parents`, the chain from the top down, each with its link;

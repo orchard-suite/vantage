@@ -37,9 +37,6 @@ import { isRequest } from '../tracking/risk.ts';
 import { requestBody, REQUEST_SCRIPT } from './request-page.ts';
 import { DUE_FILTERS, readsDue, type DueFilter } from '../tracking/due.ts';
 import { factsOf, isFact } from '../tracking/facts.ts';
-import { mine } from '../tracking/mine.ts';
-import { personNotifications } from '../notify/notify.ts';
-import { mineBody } from './mine-page.ts';
 import { itemUrl, WORK_SCRIPT } from './work-page.ts';
 import { itemBody, STATE_SCRIPT } from './item-page.ts';
 import { itemAgents } from './item-runs-data.ts';
@@ -49,7 +46,6 @@ import { READINGS_MAX, readingsOf } from '../tracking/goal.ts';
 import { goalsView } from '../tracking/goals-view.ts';
 import { goalsBody } from './goal-view.ts';
 import { dayOf } from '../day.ts';
-import { INBOX_SCRIPT } from './inbox.ts';
 import { approvalBody, approvalGone, APPROVAL_SCRIPT } from './approval-page.ts';
 import { approvalFor } from '../catalog/ask.ts';
 import { keysIn, ROADMAP_LOOKS, type RoadmapLook } from '@vantage/model';
@@ -74,7 +70,6 @@ const scopeWords = async (ctx: AppContext, orgId: string, id: string | null): Pr
   const s = id ? await scopeNamed(ctx.db, orgId, id) : undefined;
   return s && scopeText(s);
 };
-import { COMMENT_SCRIPT } from './record-page.ts';
 
 /** Each kind the workspace defines, as its Settings tab lists it: its flow, the file that keeps it, and its count. */
 export async function kindSetup(ctx: AppContext, p: Principal, workspace: string, kinds: readonly KindRow[]): Promise<KindSetup[]> {
@@ -98,19 +93,6 @@ async function stopsFor(ctx: AppContext, p: Principal, f: Found): Promise<string
 
 export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise<HomeUser>, agents: AgentSetup): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
-
-  // A person's own work across every workspace (VAN-3024), and what the hub told them (VAN-6001).
-  app.get('/work', async (c) => {
-    const p = c.get('principal');
-    if (!p) throw unauthorized();
-    const workspaces = await memberWorkspaces(ctx.db, p);
-    const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);
-    const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
-    const csrf = c.get('csrf');
-    const names = new Map(workspaces.map((w) => [w.slug, spaceName(w, p.userId)]));
-    const body = mineBody(await mine(ctx, p), await personNotifications(ctx, p.userId, 20), Date.now(), (slug) => names.get(slug) ?? slug);
-    return c.html(appPage({ title: 'My work', nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'work' }, agents, body }, RULE_SCRIPT + INBOX_SCRIPT + WORK_SCRIPT + COMMENT_SCRIPT + APPROVAL_SCRIPT + LIVE_SCRIPT));
-  });
 
   // One approval that waits on the reader in another system (VAN-5013), read again from the catalog: the pane, or a page.
   app.get('/approval', async (c) => {
@@ -270,7 +252,7 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
       reader: p.userId,
       ...(card.goal ? { readings: (await readingsOf(ctx.dbRead, f.item.id, { limit: READINGS_MAX })).rows } : {}),
     });
-    // The Inbox's pane asks for the item alone.
+    // A peek asks for the item alone.
     if (c.req.query('pane')) return c.html(`<div class="pane">${html}</div>`);
     return c.html(appPage({ title: `${card.key} ${card.title}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: workspace ? { kind: 'workspace', slug: workspace.slug } : { kind: 'home' }, node: `work:${card.key.slice(0, card.key.lastIndexOf('-'))}`, agents, body: html, crumbs: workspace ? [{ label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` }, { label: `${f.kind.prefix} ${f.kind.name}`, href: `/w/${encodeURIComponent(workspace.slug)}?tab=work&kind=${encodeURIComponent(f.kind.prefix)}` }, { label: card.key }] : [{ label: card.key }] }, WORK_SCRIPT + LIVE_SCRIPT + STATE_SCRIPT + TIMELINE_SCRIPT + (insight?.acts ? RULE_SCRIPT : '')));
   });

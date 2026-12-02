@@ -53,6 +53,8 @@ export interface WaitingRecord {
   readonly revision: { readonly why: string; readonly fields: readonly string[] } | null;
   /** The first sentence of its decision, so a row says what accepting it means. */
   readonly lead: string;
+  /** Who wrote it, by the first author it names, so a row says who wants the ruling; null when it names none. */
+  readonly by: string | null;
 }
 
 /** The most proposed records read to find those that wait on a person. */
@@ -84,6 +86,7 @@ export async function recordsWaitingOn(ctx: AppContext, p: Principal, limit: num
     promotion: d.status === 'accepted' ? (d.promotion?.to ?? null) : null,
     revision: d.status === 'accepted' && d.revision ? { why: d.revision.why, fields: d.revision.fields } : null,
     lead: leadOf(d.decision),
+    by: d.authors[0] ?? null,
   }));
   return { rows, total: mine.length };
 }

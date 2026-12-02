@@ -1,4 +1,4 @@
-/** A proposed record waits on its decision makers in My work, and one of them accepts or declines it in one act (VAN-3069). */
+/** A proposed record waits on its decision makers on their Desk, and one of them accepts or declines it in one act (VAN-3069). */
 import { describe, expect, test } from 'bun:test';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -18,7 +18,7 @@ async function hub() {
 
 const waitingRefs = async (s: Awaited<ReturnType<typeof hub>>, p: Principal): Promise<string[]> => (await mine(s.t.ctx, p)).waiting.records.rows.map((r) => r.ref);
 
-describe('proposed records in My work', () => {
+describe('proposed records on the Desk', () => {
   test('wait on each decision maker who is a person on the hub, matched by name or email, and say what they amend', async () => {
     const s = await hub();
     const proposed = await s.create({ status: 'proposed', deciders: ['bob example'], amends: [s.base.ref] });
@@ -31,9 +31,9 @@ describe('proposed records in My work', () => {
     // Agents and the CLI read the same rows over HTTP.
     const r = await s.t.json('/api/v1/items?list=mine', { headers: s.bob.headers });
     expect(((r.body['waiting'] as { records: { rows: { ref: string }[] } }).records.rows).map((x) => x.ref)).toEqual([proposed.ref]);
-    const page = await (await s.t.app.request('/work', { headers: s.bob.headers })).text();
+    const page = await (await s.t.app.request(`/?open=record:${proposed.ref}`, { headers: s.bob.headers })).text();
     expect(page).toContain(`/w/${s.ws.slug}/decisions/${proposed.ref}`);
-    expect(page).toContain(`amends ${s.base.ref}`);
+    expect(page).toContain(`It amends ${s.base.ref}.`);
     // By email too.
     const byEmail = await s.create({ status: 'proposed', deciders: ['BOB@example.com'] });
     expect(await waitingRefs(s, s.bob.principal)).toEqual([byEmail.ref, proposed.ref]);
@@ -84,17 +84,18 @@ describe('proposed records in My work', () => {
     expect(bobs).not.toContain('data-for="owner"');
   });
 
-  test('My work and the workspace list offer accept and decline on the row, only to a person it waits on, and the row accepts it', async () => {
+  test('the Desk and the workspace list offer accept and decline, only to a person it waits on, and the row accepts it', async () => {
     const s = await hub();
     const proposed = await s.create({ status: 'proposed', deciders: ['Bob Example'] });
     const api = `/api/v1/decisions/${proposed.ref}/rule`;
     const list = `/w/${s.ws.slug}/records?status=proposed`;
-    for (const url of ['/work', list]) {
-      const bobs = await (await s.t.app.request(url, { headers: s.bob.headers })).text();
-      expect(bobs).toContain(`data-api="${api}" data-rule="accept"`);
-      expect(bobs).toContain(`data-api="${api}" data-rule="decline"`);
-      expect(bobs).toContain("form[data-rule]");
-    }
+    const desk = await (await s.t.app.request('/', { headers: s.bob.headers })).text();
+    expect(desk).toContain(`data-desk-act="{&quot;api&quot;:&quot;${api}&quot;,&quot;body&quot;:{&quot;accept&quot;:true}`);
+    expect(desk).toContain(`&quot;note&quot;:&quot;decline&quot;,&quot;needsNote&quot;:true`);
+    const bobs = await (await s.t.app.request(list, { headers: s.bob.headers })).text();
+    expect(bobs).toContain(`data-api="${api}" data-rule="accept"`);
+    expect(bobs).toContain(`data-api="${api}" data-rule="decline"`);
+    expect(bobs).toContain("form[data-rule]");
     const mine = await (await s.t.app.request(list, { headers: s.me.headers })).text();
     expect(mine).not.toContain('data-rule=');
     // The row's control is the record page's one act.

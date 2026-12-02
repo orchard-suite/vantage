@@ -145,7 +145,7 @@ export function workTab(ws: AccessibleWorkspace, m: WorkTabModel): string {
   return `<section class="work-page" aria-label="Work"${remember}>${head}${bar}${door}${say}${body}${bulk}</section>`;
 }
 
-/** The item's one script: each move, hold, and note calls the API with one key per control until it fails, so a double click lands once, then shows the item as it stands. It listens once on the page, so an item the Inbox's pane loads later works too. */
+/** The item's one script: each move, hold, and note calls the API with one key per control until it fails, so a double click lands once, then shows the item as it stands. It listens once on the page, so an item a peek loads later works too. */
 export const WORK_SCRIPT = `
 (() => {
   const csrf = document.querySelector('meta[name=csrf]')?.content ?? '';

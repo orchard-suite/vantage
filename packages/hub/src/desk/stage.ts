@@ -1,0 +1,256 @@
+/**
+ * The Desk's review stage (VAN-5017): one queue row read whole, on what it
+ * changes, with the acts that answer it. Each act is a call to the hub's own
+ * API that every other door makes (a ruling, a settle, a move, a release, a
+ * reply), so the Desk holds no rule of its own: the stage only says which
+ * call answers the row, and the hub decides as it always does.
+ */
+import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
+import type { Approval } from '../catalog/ask.ts';
+import type { Mine } from '../tracking/mine.ts';
+import type { MentionItem } from '../mentions.ts';
+import type { RunRecord } from '../tracking/state.ts';
+import type { Position } from '../decisions/types.ts';
+import type { ConflictView } from '../web/conflict-page.ts';
+import { findItem, type Found } from '../tracking/access.ts';
+import { bodyOf, people } from '../tracking/read.ts';
+import { classOf, stateOf } from '../tracking/kinds.ts';
+import { membersOf, openMoves, type MoveOption } from '../tracking/gate.ts';
+import { parseProposal, resolveProposal, staleKeys, againstOf, changedIds, type Resolved } from '../tracking/proposal.ts';
+import { agentLabels } from '../auth/agents.ts';
+import { readDecision } from '../decisions/read.ts';
+import { splitDecision } from '../decisions/lead.ts';
+import { conflictView } from '../web/conflict-routes.ts';
+import { keysOf } from '../web/decisions-page.ts';
+import { linksFor } from '../text/links.ts';
+import type { KeyLinks } from '@vantage/model';
+import type { Asker, DeskRow } from './queue.ts';
+import { runHistory, type RunHistory } from './history.ts';
+
+/** One act on the stage: the call it makes, and what the reader adds to it. */
+export interface Act {
+  readonly label: string;
+  /** The key that runs it on a desktop: a approves, d declines or sends back. */
+  readonly key?: 'a' | 'd' | 'n';
+  readonly icon: 'check' | 'left' | 'close' | 'chat' | 'enter';
+  readonly method: 'POST';
+  readonly api: string;
+  readonly body: Readonly<Record<string, unknown>>;
+  /** The body field the note box fills, as a dotted path; with `needsNote` the act waits for words. */
+  readonly note?: string;
+  readonly needsNote?: boolean;
+  /** The body field the ticked parts fill: `true` when every part is ticked, else their ids. */
+  readonly ticks?: string;
+  readonly primary?: boolean;
+}
+
+export interface ItemFacts {
+  readonly key: string;
+  readonly title: string;
+  readonly state: string;
+  readonly href: string;
+  readonly owner: string | null;
+  readonly holders: readonly string[];
+  /** The start of its body, as plain words. */
+  readonly excerpt: string;
+  /** The newest agent run that acted on it: its steps, time, and spend. */
+  readonly history: RunHistory | null;
+}
+
+/** One proposed change drawn on what it changes: the item, the field, old to new. */
+export interface ChangeCard {
+  readonly id: string;
+  readonly kind: 'new' | 'field' | 'drop' | 'link' | 'order';
+  readonly key?: string;
+  readonly title: string;
+  readonly field?: string;
+  readonly from?: string;
+  readonly to?: string;
+}
+
+export type Stage =
+  | { readonly form: 'record'; readonly row: DeskRow; readonly lead: string; readonly rest: string; readonly links: KeyLinks; readonly position: Position | null; readonly changes: readonly string[]; readonly acts: readonly Act[] }
+  | { readonly form: 'conflict'; readonly row: DeskRow; readonly view: ConflictView; readonly acts: readonly Act[] }
+  | { readonly form: 'question'; readonly row: DeskRow; readonly question: string; readonly by: Asker; readonly at: string; readonly item: ItemFacts; readonly acts: readonly Act[] }
+  | { readonly form: 'proposal'; readonly row: DeskRow; readonly reason: string; readonly evidence: readonly string[]; readonly cards: readonly ChangeCard[]; readonly stale: readonly string[]; readonly item: ItemFacts; readonly acts: readonly Act[] }
+  | { readonly form: 'move'; readonly row: DeskRow; readonly item: ItemFacts; readonly moves: readonly string[]; readonly acts: readonly Act[] }
+  | { readonly form: 'approval'; readonly row: DeskRow; readonly approval: Approval; readonly acts: readonly Act[]; readonly elsewhere: boolean }
+  | { readonly form: 'mention'; readonly row: DeskRow; readonly mention: MentionItem; readonly acts: readonly Act[] }
+  | { readonly form: 'check'; readonly row: DeskRow; readonly item: ItemFacts; readonly run: RunRecord | null; readonly proof: readonly string[]; readonly acts: readonly Act[] };
+
+const itemApi = (key: string, verb: string): string => `/api/v1/items/${encodeURIComponent(key)}/${verb}`;
+const EXCERPT = 600;
+
+async function factsOf(ctx: AppContext, p: Principal, f: Found, href: string): Promise<ItemFacts> {
+  const s = f.item;
+  const ids = [...(s.owner?.kind === 'user' ? [s.owner.id] : []), ...s.holders];
+  const named = await people(ctx, ids);
+  const body = (await bodyOf(ctx, s)).replace(/```[\s\S]*?```/g, '').replace(/[#*_>`]/g, '').replace(/\s+/g, ' ').trim();
+  return {
+    key: s.key,
+    title: s.title,
+    state: stateOf(f.kind.definition, s.state)?.text ?? s.state,
+    href,
+    owner: s.owner ? (s.owner.kind === 'user' ? (named.get(s.owner.id) ?? null) : `team ${s.owner.id}`) : null,
+    holders: s.holders.map((h) => named.get(h) ?? h),
+    excerpt: body.length > EXCERPT ? `${body.slice(0, EXCERPT - 3).trimEnd()}...` : body,
+    history: await runHistory(ctx, p, s.id),
+  };
+}
+
+/** The reader's open moves on an item, and the one that ends it (a done class) and one that sends it back. */
+async function movesOf(ctx: AppContext, p: Principal, f: Found): Promise<MoveOption[]> {
+  return openMoves(f.kind.definition, f.item, f.caller, await membersOf(ctx.dbRead, p.orgId, f.kind.definition));
+}
+
+const doneMove = (f: Found, moves: readonly MoveOption[]): MoveOption | undefined => moves.find((m) => classOf(f.kind.definition, m.to) === 'done');
+const backMove = (f: Found, moves: readonly MoveOption[]): MoveOption | undefined => moves.find((m) => { const c = classOf(f.kind.definition, m.to); return c === 'not-started' || c === 'in-progress'; });
+
+/** The newest question the item waits on, who asked it, and when. */
+async function questionOf(ctx: AppContext, f: Found): Promise<{ text: string; by: Asker; at: string }> {
+  const e = (await ctx.dbRead.query<{ at: Date; actor_id: string | null; agent_id: string | null; note: string | null }>(
+    "select at, actor_id, agent_id, data->>'note' as note from item_events where item_id = $1 and type = 'moved' and (data->>'question') = 'true' order by position desc limit 1",
+    [f.item.id],
+  ))[0];
+  if (!e) return { text: 'It waits on your answer.', by: { kind: 'hub' }, at: f.item.updatedAt };
+  const agent = e.agent_id ? (await agentLabels(ctx.dbRead, [e.agent_id])).get(e.agent_id) : undefined;
+  const person = e.actor_id ? (await people(ctx, [e.actor_id])).get(e.actor_id) : undefined;
+  const by: Asker = agent ? { kind: 'agent', name: agent, live: !!f.item.claim } : person ? { kind: 'person', name: person } : { kind: 'hub' };
+  return { text: e.note ?? 'It waits on your answer.', by, at: new Date(e.at).toISOString() };
+}
+
+/** The newest run record the item carries, and its proof links. */
+async function runOf(ctx: AppContext, f: Found): Promise<RunRecord | null> {
+  const r = (await ctx.dbRead.query<{ run: RunRecord }>("select data->'run' as run from item_events where item_id = $1 and type = 'ran' order by position desc limit 1", [f.item.id]))[0];
+  return r?.run ?? null;
+}
+
+const value = (v: unknown): string => (v === undefined || v === null ? 'none' : String(v));
+
+/** A resolved change as a card on what it changes. */
+export function changeCard(r: Resolved): ChangeCard {
+  const c = r.change;
+  if (c.do === 'create') return { id: c.id, kind: 'new', title: c.title, ...(c.labels && Object.keys(c.labels).length ? { field: Object.entries(c.labels).map(([k, v]) => `${k} ${v}`).join(', ') } : {}), ...(c.parent ? { to: `part of ${c.parent}` } : {}) };
+  const s = r.target!.item;
+  const base = { id: c.id, key: s.key, title: s.title };
+  switch (c.do) {
+    case 'label':
+      return { ...base, kind: 'field', field: c.label, from: value(s.labels[c.label]), to: value(c.to) };
+    case 'horizon':
+      return { ...base, kind: 'field', field: 'horizon', from: value(s.labels['horizon']), to: c.to };
+    case 'order':
+      return { ...base, kind: 'order', to: c.place === 'first' || c.place === 'last' ? `${c.place} in its horizon` : 'before' in c.place ? `before ${c.place.before}` : `after ${c.place.after}` };
+    case 'link':
+      return { ...base, kind: 'link', field: c.rel, to: `${c.remove ? 'no longer ' : ''}${c.target}` };
+    case 'drop':
+      return { ...base, kind: 'drop', field: 'state', from: s.state, to: r.to ?? 'dropped' };
+  }
+}
+
+async function itemStage(ctx: AppContext, p: Principal, row: DeskRow): Promise<Stage> {
+  const f = await findItem(ctx, p, row.key);
+  const item = await factsOf(ctx, p, f, row.href);
+  const moves = await movesOf(ctx, p, f);
+  const move = itemApi(row.key, 'move');
+  if (row.form === 'question') {
+    const q = await questionOf(ctx, f);
+    const back = moves.find((m) => !stateOf(f.kind.definition, m.to)?.waits && classOf(f.kind.definition, m.to) !== 'parked') ?? moves[0];
+    const acts: Act[] = back ? [{ label: 'Send answer', key: 'a', icon: 'enter', method: 'POST', api: move, body: { to: back.to }, note: 'note', needsNote: true, primary: true }] : [];
+    if (f.item.claim) acts.push({ label: 'Stop the run', icon: 'close', method: 'POST', api: itemApi(row.key, 'release'), body: {} });
+    return { form: 'question', row, question: q.text, by: q.by, at: q.at, item, acts };
+  }
+  if (row.form === 'proposal') {
+    let cards: ChangeCard[] = [];
+    let reason = '';
+    let evidence: readonly string[] = [];
+    let stale: string[] = [];
+    try {
+      const block = parseProposal(await bodyOf(ctx, f.item));
+      const resolved = await resolveProposal(ctx, p, block);
+      cards = resolved.map(changeCard);
+      reason = block.reason;
+      evidence = block.evidence;
+      stale = f.item.class === 'not-started' ? await staleKeys(ctx.dbRead, await againstOf(ctx.dbRead, f.item.id), changedIds(resolved)) : [];
+    } catch (err) {
+      reason = `It does not resolve against the plan now: ${(err as Error).message}`;
+    }
+    const decline = moves.find((m) => classOf(f.kind.definition, m.to) === 'parked');
+    const asks = f.kind.definition.moves.some((m) => m.from === f.item.state && stateOf(f.kind.definition, m.to)?.waits);
+    const acts: Act[] = [
+      ...(cards.length && !stale.length && doneMove(f, moves) ? [{ label: 'Approve', key: 'a' as const, icon: 'check' as const, method: 'POST' as const, api: move, body: {}, ticks: 'accept', primary: true }] : []),
+      ...(decline ? [{ label: 'Send back with a note', key: 'd' as const, icon: 'left' as const, method: 'POST' as const, api: move, body: { to: decline.to }, note: 'note', needsNote: true }] : []),
+      ...(asks ? [{ label: 'Ask', icon: 'chat' as const, method: 'POST' as const, api: move, body: {}, note: 'ask', needsNote: true }] : []),
+    ];
+    return { form: 'proposal', row, reason, evidence, cards, stale, item, acts };
+  }
+  if (row.form === 'move') {
+    const wanted = moves.filter((m) => row.where.includes(m.label) || row.where.includes(`move it to ${m.toText}`));
+    const first = wanted[0] ?? moves[0];
+    const back = backMove(f, moves.filter((m) => m !== first));
+    const acts: Act[] = [
+      ...(first ? [{ label: first.label[0]!.toUpperCase() + first.label.slice(1), key: 'a' as const, icon: 'check' as const, method: 'POST' as const, api: move, body: { to: first.to }, note: 'note', primary: true }] : []),
+      ...(back ? [{ label: 'Send back with a note', key: 'd' as const, icon: 'left' as const, method: 'POST' as const, api: move, body: { to: back.to }, note: 'note', needsNote: true }] : []),
+    ];
+    return { form: 'move', row, item, moves: wanted.map((m) => m.label), acts };
+  }
+  // A check: what proves it, and the act that ends it.
+  const done = doneMove(f, moves);
+  const back = backMove(f, moves);
+  const acts: Act[] = [];
+  if (row.form === 'unproven' && back) acts.push({ label: 'Reopen', key: 'd', icon: 'left', method: 'POST', api: move, body: { to: back.to }, note: 'note', needsNote: true });
+  else if (done) acts.push({ label: 'Report done', key: 'a', icon: 'check', method: 'POST', api: move, body: { to: done.to }, note: 'note', primary: true });
+  if (row.form === 'stopped' && f.item.holders.includes(p.userId)) acts.push({ label: 'Let it go', icon: 'close', method: 'POST', api: itemApi(row.key, 'release'), body: {} });
+  const proof = f.item.links.filter((l) => l.rel === 'proof').map((l) => l.target);
+  return { form: 'check', row, item, run: await runOf(ctx, f), proof, acts };
+}
+
+/** The approval's acts the Desk can run: those that ask nothing, or one line of words the note box gives. */
+function approvalActs(a: Approval): Act[] {
+  const out: Act[] = [];
+  a.actions.forEach((act, i) => {
+    const inputs = Object.entries(act.inputs);
+    const text = inputs.length === 1 && !inputs[0]![1].many && ['string', 'text', 'markdown'].includes(inputs[0]![1].type) ? inputs[0]! : undefined;
+    if (inputs.length && !text) return;
+    out.push({ label: act.title, ...(i === 0 ? { key: 'a' as const, primary: true } : i === 1 ? { key: 'd' as const } : {}), icon: i === 0 ? 'check' : 'left', method: 'POST', api: '/api/v1/approvals/act', body: { key: a.key, action: act.id, inputs: {} }, ...(text ? { note: `inputs.${text[0]}`, ...(text[1].required ? { needsNote: true } : {}) } : {}) });
+  });
+  return out;
+}
+
+/** The stage for a row of the reader's queue. */
+export async function stageOf(ctx: AppContext, p: Principal, row: DeskRow, m: Mine, mentions: readonly MentionItem[]): Promise<Stage> {
+  switch (row.form) {
+    case 'record': {
+      const d = await readDecision(ctx, p, row.key);
+      const parts = splitDecision(d.decision);
+      const api = `/api/v1/decisions/${encodeURIComponent(row.key)}/rule`;
+      const changes = [...(d.amends.length ? [`It amends ${d.amends.map((a) => a.ref).join(', ')}.`] : []), ...(d.supersedes ? [`It supersedes ${d.supersedes.ref}.`] : [])];
+      return { form: 'record', row, lead: parts.lead || d.title, rest: parts.rest, links: await linksFor(ctx, p, keysOf(d.decision)), position: d.position ?? null, changes, acts: [{ label: 'Accept', key: 'a', icon: 'check', method: 'POST', api, body: { accept: true }, note: 'note', primary: true }, { label: 'Decline with a note', key: 'd', icon: 'close', method: 'POST', api, body: {}, note: 'decline', needsNote: true }] };
+    }
+    case 'conflict': {
+      const view = await conflictView(ctx, p, Number(row.id.slice('conflict:'.length)));
+      const api = `/api/v1/conflicts/${view.c.number}/rule`;
+      const acts: Act[] = view.rules ? [...(view.c.ruling === 'declined' ? [] : [{ label: 'Settle as picked', key: 'a' as const, icon: 'check' as const, method: 'POST' as const, api, body: { accept: true }, note: 'note', primary: true }]), { label: 'Not a conflict', key: 'n', icon: 'close', method: 'POST', api, body: {}, note: 'none', needsNote: true }, ...(view.c.ruling === 'declined' ? [] : [{ label: 'Decline the pick', key: 'd' as const, icon: 'left' as const, method: 'POST' as const, api, body: {}, note: 'decline', needsNote: true }])] : [];
+      return { form: 'conflict', row, view, acts };
+    }
+    case 'approval': {
+      const a = m.elsewhere?.rows.find((x) => `approval:${x.key}` === row.id);
+      if (!a) throw new Error(`${row.id} no longer waits`);
+      const acts = approvalActs(a);
+      return { form: 'approval', row, approval: a, acts, elsewhere: acts.length < a.actions.length };
+    }
+    case 'mention': {
+      const mention = mentions.find((x) => `mention:${x.commentId}` === row.id);
+      if (!mention) throw new Error(`${row.id} no longer waits`);
+      const api = mention.record ? `/api/v1/decisions/${encodeURIComponent(mention.record)}/comments` : `/api/v1/workspaces/${encodeURIComponent(mention.workspace)}/documents/${encodeURIComponent(mention.document ?? '')}/comments`;
+      return { form: 'mention', row, mention, acts: [{ label: 'Reply', key: 'a', icon: 'enter', method: 'POST', api, body: { replyTo: mention.commentId }, note: 'text', needsNote: true, primary: true }] };
+    }
+    case 'stale': {
+      const f = await findItem(ctx, p, row.key);
+      const api = `/api/v1/insights/${encodeURIComponent(row.key)}/settle`;
+      return { form: 'check', row, item: await factsOf(ctx, p, f, row.href), run: null, proof: [], acts: [{ label: 'Update the link', key: 'a', icon: 'check', method: 'POST', api, body: { update: true }, primary: true }, { label: 'Keep as is', key: 'd', icon: 'close', method: 'POST', api, body: { keep: '' }, note: 'keep' }] };
+    }
+    default:
+      return itemStage(ctx, p, row);
+  }
+}

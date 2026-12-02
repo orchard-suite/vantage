@@ -197,7 +197,7 @@ ${themeSkins('.st-skin-light', '.st-skin-dark')}
 .shell[data-keys=off] :is(.btn,.kbtn,.newbtn,.st-hint) kbd{display:none}
 .rb .ri{position:relative}
 .tabbar>a{position:relative}
-.rb-badge{position:absolute;top:1px;right:2px;min-width:16px;height:16px;padding:0 4px;border-radius:var(--r-pill);background:var(--accent);color:var(--on-accent);font:600 10px/16px var(--font);text-align:center;font-variant-numeric:tabular-nums;box-shadow:0 0 0 2px var(--bg)}
+.rb-badge{position:absolute;top:0;right:1px;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:var(--r-pill);background:var(--accent);color:var(--on-accent);font:600 11px/18px var(--font);text-align:center;font-variant-numeric:tabular-nums;box-shadow:0 0 0 2px var(--bg)}
 .tabbar>a .rb-badge{top:2px;right:calc(50% - 22px)}
 @media (min-width:641px){.shell[data-density=compact] :is(.lrow,.ib-row,.dec-row,.drow,.mem-row,.a-row,.rl-row,.st-tr,.st-find){padding-top:4px;padding-bottom:4px;min-height:28px}}
 @container main (max-width:860px){.st-body{padding:24px 24px 64px}.st-cols{grid-template-columns:minmax(0,1fr)}.st-moves{grid-template-columns:minmax(0,1fr)}.st-ex{grid-template-columns:repeat(2,minmax(0,1fr))}}

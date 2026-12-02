@@ -264,8 +264,8 @@ one `vantage_patch` edit, sent with `minor: true` so Last updated stays;
 the insight ends by itself once the record no longer says it), or keep
 it as is when the mention is history (move it to `dismissed` with a
 note; it is not raised again until what the record says changes). A
-person has the same two acts on the card's row in the Inbox and in its
-pane, where the Inbox shows a workspace's cards as one row that opens
+person has the same two acts on the Desk and on the card's own
+page, where the Desk shows a workspace's cards as one row that opens
 them one by one.
 
 **Sweep a registry seam by seam.** `vantage_outline <PREFIX>#seams` lists

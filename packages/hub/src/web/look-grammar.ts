@@ -48,6 +48,8 @@ a.key:hover{text-decoration:underline;text-underline-offset:2px;color:var(--ink2
 .select .menu [aria-checked=true]::after{content:"";margin-left:auto;width:8px;height:4px;border:solid currentColor;border-width:0 0 1.5px 1.5px;transform:rotate(-45deg) translateY(-2px)}
 .vt-seg{flex-wrap:nowrap;width:max-content;max-width:100%}
 .vt-seg>button,.vt-seg>a{white-space:nowrap;justify-content:center}
+.vt-seg>:has(>.seg-n){flex-direction:column;gap:0;height:auto;min-height:44px;padding:4px 12px;line-height:1.25}
+.vt-seg .seg-n{font:var(--w-medium) var(--fs-m)/1.2 var(--font);font-variant-numeric:tabular-nums;color:var(--ink2)}
 .hcard{position:fixed;z-index:80;max-width:320px;padding:10px 12px;border-radius:var(--r-m);background:var(--raise);box-shadow:var(--shadow3);display:flex;flex-direction:column;gap:4px;pointer-events:none}
 .hcard .hc-h{display:flex;align-items:center;gap:6px}
 .hcard b{font-weight:var(--w-medium);line-height:1.35}

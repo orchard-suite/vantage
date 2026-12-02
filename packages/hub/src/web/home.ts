@@ -1,7 +1,6 @@
 /**
- * The home page: the Inbox (inbox.ts, VAN-5010) and the comments that
- * mention the reader. A first run, with nothing in the Inbox and no
- * document, shows how to get the first diagram in. Every document is the
+ * The first run: with nothing on the Desk and no document, how to get the
+ * first diagram in. Home is the Desk (desk-page.ts); every document is the
  * Library's (library-page.ts); search is its own page (search-page.ts).
  */
 import type { Viewing } from './view-as-banner.ts';
@@ -15,14 +14,6 @@ import type { FavoriteState } from '../favorites/model.ts';
 import { appPage, type FramePlace, type FrameWorkspace } from './frame.ts';
 import { ico } from './icons.ts';
 import { starters } from './starters.ts';
-import { mentionsSection } from './mentions-page.ts';
-import type { MentionItem } from '../mentions.ts';
-import { RULE_SCRIPT } from './decisions-page.ts';
-import { WORK_SCRIPT } from './work-page.ts';
-import { COMMENT_SCRIPT } from './record-page.ts';
-import { inboxBody, inboxEmpty, INBOX_SCRIPT, type InboxModel } from './inbox.ts';
-import { LIVE_SCRIPT } from './live-page.ts';
-import { APPROVAL_SCRIPT } from './approval-page.ts';
 import { LIBRARY_SCRIPT, isMine, plural, spaceName } from './library.ts';
 
 export interface HomeUser {
@@ -52,11 +43,6 @@ export interface HomeModel {
   readonly documents: readonly HomeDocument[];
   readonly place: FramePlace;
   readonly agents: AgentSetup;
-  readonly now?: number;
-  /** On the Mentions page: the comments that name the reader. */
-  readonly mentions?: readonly MentionItem[];
-  /** On the Inbox: what waits on the reader, their agents at work, and what reached them lately. */
-  readonly inbox?: InboxModel;
 }
 
 /** The sidebar's workspaces with their diagram counts, your own space first; and how many diagrams others shared. */
@@ -95,29 +81,18 @@ function firstRun(m: HomeModel, own: AccessibleWorkspace | undefined): string {
 }
 
 export function homeHtml(m: HomeModel): string {
-  const now = m.now ?? Date.now();
   const byId = new Map(m.workspaces.map((w) => [w.id, w]));
   const all = m.documents.filter((d) => byId.has(d.workspaceId));
   const { spaces, shared, starred } = frameWorkspaces(m.workspaces, all, m.user.id);
   const writable = m.workspaces.filter((w) => w.role === 'author');
   const own = writable.find((w) => isMine(w, m.user.id)) ?? writable[0];
 
-  let body: string;
-  let title = 'Vantage';
-  if (m.place.kind === 'mentions') {
-    body = mentionsSection(m.mentions ?? [], now);
-    title = 'Mentions';
-  } else if (m.inbox && !(inboxEmpty(m.inbox, now) && !all.length)) {
-    const names = new Map(m.workspaces.map((w) => [w.slug, spaceName(w, m.user.id)]));
-    body = inboxBody(m.inbox, now, (slug) => names.get(slug) ?? slug);
-    title = 'Inbox';
-  } else {
-    body = `${firstRun(m, own)}${own ? examples(own) : ''}`;
-  }
+  const title = 'Vantage';
+  let body = `${firstRun(m, own)}${own ? examples(own) : ''}`;
   const toast = '<div class="toast toast-float" id="toast" role="status" hidden><span></span></div>';
   body = `${body}${toast}`;
   return appPage(
     { title, nonce: m.nonce, ...(m.csrf ? { csrf: m.csrf } : {}), user: m.user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: m.place, agents: m.agents, body },
-    LIBRARY_SCRIPT + (m.inbox ? INBOX_SCRIPT + RULE_SCRIPT + WORK_SCRIPT + COMMENT_SCRIPT + APPROVAL_SCRIPT + LIVE_SCRIPT : ''),
+    LIBRARY_SCRIPT,
   );
 }

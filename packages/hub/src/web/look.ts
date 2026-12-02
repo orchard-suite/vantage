@@ -6,7 +6,8 @@
  */
 import { chromeFontCss, kitCss, markSvg, tokenCss } from '@vantage/render';
 import { APP_CSS } from './look-app.ts';
-import { INBOX_CSS } from './look-inbox.ts';
+import { ROWS_CSS } from './look-rows.ts';
+import { DESK_CSS } from './look-desk.ts';
 import { SPACE_CSS } from './look-space.ts';
 import { ROOM_CSS } from './look-room.ts';
 import { RECORDS_CSS } from './look-records.ts';
@@ -54,7 +55,7 @@ a{color:inherit}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .lockup-ink{display:none!important}:root:not([data-theme=light]) .lockup-paper{display:block!important}}
 :root[data-theme=dark] .lockup-ink{display:none!important}:root[data-theme=dark] .lockup-paper{display:block!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-${APP_CSS}${INBOX_CSS}${SPACE_CSS}${ROOM_CSS}${RECORDS_CSS}${ADMIN_CSS}${API_CSS}${NEW_CSS}${DECISIONS_CSS}${WORK_CSS}${ITEM_CSS}${GOAL_CSS}${AGENTS_CSS}${ANALYTICS_CSS}${JOURNAL_CSS}${FLOW_CSS}${BRAND_CSS}${STYLE_BUILDER_CSS}${CASE_CSS}${FRAME_CSS}${GRAMMAR_CSS}${VIEW_TABS_CSS}${FLOOR_CARD_CSS}${LIBRARY_CSS}${VIEW_AS_CSS}${SETTINGS_CSS}
+${APP_CSS}${ROWS_CSS}${DESK_CSS}${SPACE_CSS}${ROOM_CSS}${RECORDS_CSS}${ADMIN_CSS}${API_CSS}${NEW_CSS}${DECISIONS_CSS}${WORK_CSS}${ITEM_CSS}${GOAL_CSS}${AGENTS_CSS}${ANALYTICS_CSS}${JOURNAL_CSS}${FLOW_CSS}${BRAND_CSS}${STYLE_BUILDER_CSS}${CASE_CSS}${FRAME_CSS}${GRAMMAR_CSS}${VIEW_TABS_CSS}${FLOOR_CARD_CSS}${LIBRARY_CSS}${VIEW_AS_CSS}${SETTINGS_CSS}
 `;
 
 /** The color mark, for places too small for the lockup. */

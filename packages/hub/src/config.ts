@@ -160,7 +160,7 @@ export const ConfigSchema = z
     BROKER_CONFIG: z.string().min(2).default('{}'),
     /** Where the hub pushes its inventory and its approvals (VAN-3021), as JSON: the catalog's ingest url, the secret holding its source token, and the estate's approvals kind (docs/deploy.md, The catalog's inventory). Unset, it pushes nothing. */
     CATALOG_PUSH: z.string().min(2).optional(),
-    /** Where the hub reads the approvals that wait on a person in other systems, and decides them (VAN-5013), as JSON: the catalog's API url and the secret holding a token with actions.list and actions.ask (docs/deploy.md, Approvals from other systems). Unset, the Inbox shows only the hub's own. */
+    /** Where the hub reads the approvals that wait on a person in other systems, and decides them (VAN-5013), as JSON: the catalog's API url and the secret holding a token with actions.list and actions.ask (docs/deploy.md, Approvals from other systems). Unset, the Desk shows only the hub's own. */
     CATALOG_ASK: z.string().min(2).optional(),
     /** The enterprise search index the hub keeps equal to what people may open (VAN-3084), by its index target's id. Unset, nothing is queued for one. */
     INDEX_TARGET: z.string().min(1).optional(),

@@ -8,7 +8,7 @@
 import type { QueryAnswer } from '../tracking/query-read.ts';
 import type { SavedQuery } from '../tracking/saved-query.ts';
 import { escapeHtml } from './html.ts';
-import { itemRow } from './inbox.ts';
+import { itemRow } from './item-row.ts';
 import { who } from './people.ts';
 
 export type QueryLook = 'roadmap' | 'list';

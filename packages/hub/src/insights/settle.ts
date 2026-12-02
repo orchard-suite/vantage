@@ -1,5 +1,5 @@
 /**
- * The two acts on a stale reference (VAN-3072), for a person in the Inbox
+ * The two acts on a stale reference (VAN-3072), for a person on the Desk
  * and on the card: update the link, which sends the card's one edit to the
  * record through the same patch an agent sends (a wording fix, so the
  * record's Last updated stays) and ends the card; or keep it as is, which
