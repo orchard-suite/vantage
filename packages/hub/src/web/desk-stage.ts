@@ -64,9 +64,13 @@ function bar(s: Stage, open: string): string {
   return `<div class="st-bar">${s.acts.map(actButton).join('')}<a class="btn" href="${escapeHtml(s.row.href)}" data-open>${ico('out', 14)}<span class="lbl">${escapeHtml(open)}</span><kbd>Enter</kbd></a><span class="st-keys">J / K next</span></div><p class="st-err" role="alert" hidden></p>`;
 }
 
+/** The note box; when the first act cannot go without words, it asks for the reason by that act's name. */
 function noteBox(s: Stage, placeholder: string): string {
   if (!s.acts.some((a) => a.note)) return '';
-  return `<label class="st-note"><span class="st-nl">${s.form === 'question' || s.form === 'mention' ? 'Your answer' : 'A note'}</span><textarea class="field" data-desk-note rows="3" maxlength="4000" placeholder="${escapeHtml(placeholder)}"></textarea></label>`;
+  const first = s.acts[0];
+  const why = (s.form === 'move' || s.form === 'check') && first?.needsNote ? first.label : undefined;
+  const label = s.form === 'question' || s.form === 'mention' ? 'Your answer' : why ? 'Why (needed)' : 'A note';
+  return `<label class="st-note"><span class="st-nl">${label}</span><textarea class="field" data-desk-note rows="3" maxlength="4000" placeholder="${escapeHtml(why ? `Why you ${why.toLowerCase()} it; ${why} needs a reason` : placeholder)}"></textarea></label>`;
 }
 
 function itemCard(i: ItemFacts): string {
