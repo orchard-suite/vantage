@@ -169,10 +169,10 @@ describe('standing delegations', () => {
     expect((await standingByNumber(t.ctx.db, ada.principal.orgId, 1))!.revokedAt).not.toBeNull();
     expect((await read(t.ctx, ada.principal, ['delegations/1#acts'])).text).toContain('nothing done under delegations/1');
     void hub;
-    // The Account page lists it, revoked, beside the form that grants one.
+    // The Account page lists it, revoked, beside a link per agent to the delegation editor.
     const page = await (await t.app.request('/account', { headers: ada.headers })).text();
     expect(page).toContain('<h2 id="dg-h">Delegations</h2>');
-    expect(page).toContain('Scope payments and those under it · May file, order alone');
-    expect(page).toContain('data-grant');
+    expect(page).toContain('Scope payments and those under it · Alone: file an item, order items inside a horizon. Everything else it asks first');
+    expect(page).toContain('/delegations/new');
   });
 });

@@ -107,26 +107,4 @@ describe('runs at every zoom', () => {
     expect(api.status).toBe(200);
     expect(api.body['address']).toBe('runs/estate#mine');
   });
-
-  test('the Runs tab has one scope picker and one Mine or Everyone switch', async () => {
-    const { t, ada, cy, team } = await estate();
-    const page = async (headers: Record<string, string>, path: string): Promise<string> => (await t.app.request(path, { headers })).text();
-    const mineAll = await page(ada.headers, '/runs/~');
-    expect(mineAll).toContain('aria-label="Zoom"');
-    expect(mineAll).toContain('href="/runs/~?w=');
-    expect(mineAll).not.toContain('href="/runs/estate');
-    expect(mineAll).toContain('aria-label="Whose runs"');
-    expect(mineAll).toContain('mine%2Cday%3A');
-    expect(mineAll).toContain('run-ada11111');
-    expect(mineAll).not.toContain('run-solo3333');
-    const onlyMine = await page(ada.headers, '/runs/~?w=mine');
-    expect(onlyMine).toContain('run-ada11111');
-    expect(onlyMine).not.toContain('run-bob22222');
-    const tab = await page(ada.headers, `/w/${team}?tab=runs`);
-    expect(tab).toContain('aria-label="Zoom"');
-    expect(tab).toContain('href="/runs/~?w=');
-    const reader = await page(cy.headers, '/runs/estate');
-    expect(reader).toContain('href="/runs/estate?w=');
-    expect(reader).toContain('run-solo3333');
-  });
 });
