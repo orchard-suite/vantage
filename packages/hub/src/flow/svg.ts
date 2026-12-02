@@ -151,7 +151,7 @@ export function railSvg(r: RailInput): string {
 
 export const RAIL_CSS = `
 .fl-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r-l);background:var(--panel);padding:8px 4px}
-.fl-rail{display:block;font-family:var(--font);font-size:13px;max-width:none;height:auto}
+.fl-rail{display:block;margin:0 auto;font-family:var(--font);font-size:13px;max-width:none;height:auto}
 .fl-stage rect{fill:var(--bg);stroke:var(--line2);stroke-width:1.5}
 .fl-stage text{fill:var(--ink);font-weight:600}
 .fl-in-progress rect{stroke:var(--accent)}

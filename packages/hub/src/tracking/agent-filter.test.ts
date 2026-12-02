@@ -45,4 +45,10 @@ describe('agents in the item filters', () => {
     expect(narrowed).toContain('Cache the prices');
     expect(narrowed).not.toContain('Read through the cache');
   });
+
+  test("a row an agent works now shows the agent's step and how long it has run, as the Floor reads them", async () => {
+    const s = await seeded();
+    const html = await (await s.t.app.request(`/w/${s.ws.slug}?tab=work&kind=SW&view=list`, { headers: s.me.headers })).text();
+    expect(html).toMatch(/<span class="run-line"><span class="live-line">[^<]+<\/span><span>under a minute<\/span><\/span>/);
+  });
 });

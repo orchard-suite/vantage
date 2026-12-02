@@ -23,13 +23,15 @@ export interface DisplayOptions {
   readonly orders: readonly Choice[];
   readonly props: readonly Choice[];
   /** The view it opens on, and each view's choices when nobody set them. */
-  readonly fallback: { readonly view: ViewId; readonly base: { readonly group: string; readonly order: string; readonly props: readonly string[]; readonly density: Density }; readonly views?: Readonly<Partial<Record<ViewId, ViewDisplay>>> };
+  readonly fallback: { readonly view: ViewId; readonly base: { readonly group: string; readonly lanes?: string; readonly order: string; readonly props: readonly string[]; readonly density: Density }; readonly views?: Readonly<Partial<Record<ViewId, ViewDisplay>>> };
 }
 
 /** The display a list draws with, every choice settled. */
 export interface Display {
   readonly view: ViewId;
   readonly group: string;
+  /** A board's swimlanes, a second grouping; `none` for none. */
+  readonly lanes: string;
   readonly order: string;
   readonly props: readonly string[];
   readonly density: Density;
@@ -49,8 +51,10 @@ export function resolveDisplay(o: DisplayOptions, layers: { readonly view?: stri
   const has = (xs: readonly Choice[]) => (id: string) => xs.some((x) => x.id === id);
   const group = first(has(o.groups), mine?.group, shared?.group, built.group) ?? 'none';
   const order = first(has(o.orders), mine?.order, shared?.order, built.order) ?? o.orders[0]?.id ?? 'rank';
+  // Lanes group by anything the columns do not.
+  const lanes = first((l: string) => l !== group && (l === 'none' || has(o.groups)(l)), mine?.lanes, shared?.lanes, built.lanes) ?? 'none';
   const props = (first((p: readonly string[]) => p.some(has(o.props)), mine?.props, shared?.props, built.props) ?? []).filter(has(o.props));
   const density = mine?.density ?? shared?.density ?? built.density ?? o.fallback.base.density;
   const source: Source = layers.mine?.view !== undefined || mine ? 'mine' : layers.shared ? 'shared' : 'builtin';
-  return { view, group, order, props, density, source };
+  return { view, group, lanes, order, props, density, source };
 }

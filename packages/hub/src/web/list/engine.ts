@@ -28,7 +28,8 @@ export function drawList(src: ListSource, d: Display): string {
 export function displayWords(src: ListSource, d: Display): string {
   const g = src.options.groups.find((x) => x.id === d.group);
   const by = g && g.id !== 'none' ? g.text.toLowerCase() : undefined;
-  if (d.view === 'board') return `board by ${by ?? 'state'}`;
+  const lanes = d.lanes !== 'none' ? src.options.groups.find((x) => x.id === d.lanes)?.text.toLowerCase() : undefined;
+  if (d.view === 'board') return `board by ${by ?? 'state'}${lanes ? `, lanes by ${lanes}` : ''}`;
   if (d.view === 'list') return by ? `grouped by ${by}` : 'one list';
   if (d.view === 'backlog') return 'ranked by hand';
   if (d.view === 'table') return `sorted by ${(src.options.orders.find((o) => o.id === d.order)?.text ?? d.order).toLowerCase()}`;
@@ -54,13 +55,14 @@ export function displayPopover(src: ListSource, c: PopContext): string {
   const row = (label: string, control: string): string => `<div class="pr"><span>${escapeHtml(label)}</span>${control}</div>`;
   const view = row('Layout', menuButton({ label: VIEW_TEXT[d.view], name: 'view', ariaLabel: 'Layout', items: o.views.map((v) => ({ label: VIEW_TEXT[v], value: v, checked: v === d.view })) }));
   const groups = laid && d.view !== 'table' && d.view !== 'tree' ? row(d.view === 'board' ? 'Columns' : 'Grouping', menuButton({ label: 'Grouping', name: 'group', ariaLabel: 'Grouping', items: o.groups.filter((g) => d.view !== 'board' || g.id !== 'none').map((g) => ({ label: g.text, value: g.id, checked: g.id === d.group })) })) : '';
+  const lanes = d.view === 'board' ? row('Swimlanes', menuButton({ label: 'Swimlanes', name: 'lanes', ariaLabel: 'Swimlanes', items: [{ label: 'None', value: 'none', checked: d.lanes === 'none' }, ...o.groups.filter((g) => g.id !== 'none' && g.id !== d.group && g.id !== 'state' && g.id !== 'class').map((g) => ({ label: `By ${g.text.toLowerCase()}`, value: g.id, checked: g.id === d.lanes }))] })) : '';
   const orders = laid && d.view !== 'backlog' ? row('Ordering', menuButton({ label: 'Ordering', name: 'order', ariaLabel: 'Ordering', items: o.orders.map((x) => ({ label: x.text, value: x.id, checked: x.id === d.order })) })) : '';
   const density = laid ? row('Density', segmented('Density', [{ label: 'Comfortable', value: 'comfortable', pressed: d.density === 'comfortable' }, { label: 'Compact', value: 'compact', pressed: d.density === 'compact' }], 'density')) : '';
   const props = laid ? `<hr><div class="pr"><span>Properties</span></div><div class="props" role="group" aria-label="Properties shown">${o.props.map((p) => `<button type="button" class="chip" data-prop="${attr(p.id)}" aria-pressed="${d.props.includes(p.id)}">${escapeHtml(p.text)}</button>`).join('')}</div>` : '';
   const shared = c.sharedApi ? `<button type="button" class="btn sm" data-display-share>Set default for everyone</button>` : '';
   const note = d.source === 'mine' ? `Yours alone${c.sharedApi ? ' until you set it for everyone' : ''}. Everyone's default: ${escapeHtml(c.sharedWords)}.` : `Everyone's default: ${escapeHtml(c.sharedWords)}. A change here is yours alone.`;
   const foot = `<hr><div class="pf"><button type="button" class="btn sm" data-display-reset${d.source === 'mine' ? '' : ' disabled'}>Reset to default</button>${shared}</div><p class="pnote" role="status">${note}</p>`;
-  const now = { group: d.group, order: d.order, props: d.props, density: d.density };
-  const contents = `<div class="disp" data-place="${attr(c.place)}" data-view="${d.view}" data-now="${attr(JSON.stringify(now))}"${c.sharedApi ? ` data-shared="${attr(c.sharedApi)}"` : ''}>${view}${groups}${orders}${density}${props}${foot}</div>`;
+  const now = { group: d.group, lanes: d.lanes, order: d.order, props: d.props, density: d.density };
+  const contents = `<div class="disp" data-place="${attr(c.place)}" data-view="${d.view}" data-now="${attr(JSON.stringify(now))}"${c.sharedApi ? ` data-shared="${attr(c.sharedApi)}"` : ''}>${view}${groups}${lanes}${orders}${density}${props}${foot}</div>`;
   return displayPop('disp', contents);
 }

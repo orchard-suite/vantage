@@ -22,6 +22,8 @@ import type { Sort } from '../tracking/query.ts';
 import { readPrefs } from '../prefs/repo.ts';
 import { mineAt, placeOf, sharedAt } from '../prefs/display.ts';
 import { dayOf } from '../day.ts';
+import { floorRuns } from '../floor/read.ts';
+import { money } from './floor-card.ts';
 import { whoOf } from './work-who.ts';
 import { filtersOf } from './work-bulk.ts';
 import { roadmapMount } from './work-views.ts';
@@ -137,11 +139,21 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   }
   const keys = rows.map((r) => r.key);
   const [cols, forecasts] = await Promise.all([columnsFor(ctx, p, keys, ['parent', 'parts', 'waits-on']), forecastsFor(ctx, p, keys)]);
+  // The runs at work on these items, read as the Floor reads them, for each row's step and spend.
+  const working = new Map<string, NonNullable<ItemRow['working']>>();
+  if (rows.some((r) => r.run)) {
+    for (const r of await floorRuns(ctx, p, { workspace: ws.id })) {
+      if (r.state !== 'working' || !r.claimed || !r.item || working.has(r.item.key)) continue;
+      const step = r.last?.what.split('\n')[0]?.slice(0, 120);
+      working.set(r.item.key, { ms: Math.max(0, Date.now() - Date.parse(r.started)), ...(step ? { step } : {}), ...(r.spend ? { spend: money(r.spend.amount, r.spend.currency) } : {}) });
+    }
+  }
   const items: ItemRow[] = rows.map((r) => {
     const c = { ...cols.get(r.key) };
     if (parts.has(r.key)) c['parent'] = parts.get(r.key)!;
     const f = forecasts.get(r.key);
-    return { ...r, columns: c, ...(f ? { forecast: f } : {}) };
+    const run = working.get(r.key);
+    return { ...r, columns: c, ...(f ? { forecast: f } : {}), ...(run ? { working: run } : {}) };
   });
 
   const keep = { query: filters.query, due, fact };

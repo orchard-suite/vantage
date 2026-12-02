@@ -3,13 +3,14 @@
  * per row; a person who may change the rows drops a card on a column to
  * change it (a move to that state, or a label set to that value) and drags
  * it up and down to order it. A set-aside column folds to a strip. On a
- * phone one column shows at a time under a row of column tabs. Tree: rows
+ * phone one column shows at a time under a row of column tabs. A second
+ * grouping draws swimlanes across the columns. Tree: rows
  * under their parents, each parent folding its parts.
  */
 import { escapeHtml } from '../html.ts';
 import { ico } from '../icons.ts';
 import type { Display } from './display.ts';
-import type { ListRow, ListSource } from './model.ts';
+import type { Drop, Group, Grouping, ListRow, ListSource } from './model.ts';
 import { grouped, propCells, rowAttrs } from './views.ts';
 
 const attr = (s: string): string => escapeHtml(s);
@@ -17,24 +18,26 @@ const attr = (s: string): string => escapeHtml(s);
 /** The properties a card shows as faces at its top right, beside its key: who holds it and who owns it. */
 const FACES = ['holder', 'owner'];
 
-function card(src: ListSource, d: Display, r: ListRow): string {
+function card(src: ListSource, d: Display, r: ListRow, at?: Group): string {
   const pick = src.pick ? `<input class="wb-pick" type="checkbox" data-key="${attr(r.key)}" aria-label="Select ${attr(r.key)}">` : '';
   const faces = propCells(r, d, { only: FACES });
   const props = propCells(r, d, { except: FACES });
-  return `<article class="bd-card${r.quiet ? ' quiet' : ''}"${rowAttrs(src, d, r)}><div class="bd-l1">${pick}${r.mark}${r.chip}<span class="sp"></span>${faces}</div><span class="ls-t">${escapeHtml(r.title)}</span>${r.sub ? `<span class="ls-sub">${r.sub}</span>` : ''}${props ? `<div class="bd-l3">${props}</div>` : ''}</article>`;
+  return `<article class="bd-card${r.quiet ? ' quiet' : ''}"${rowAttrs(src, d, r, at)}><div class="bd-l1">${pick}${r.mark}${r.chip}<span class="sp"></span>${faces}</div><span class="ls-t">${escapeHtml(r.title)}</span>${r.sub ? `<span class="ls-sub">${r.sub}</span>` : ''}${props ? `<div class="bd-l3">${props}</div>` : ''}</article>`;
 }
 
 /** Board: a column per group of the display's grouping, the kind's states when it groups by state. */
 export function boardView(src: ListSource, d: Display): string {
   const g = src.groupings.find((x) => x.id === d.group) ?? src.groupings[0];
   const parts = grouped(src.rows, g);
+  const lanes = d.lanes !== 'none' ? src.groupings.find((x) => x.id === d.lanes) : undefined;
+  if (lanes) return laneBoard(src, d, parts, lanes);
   const firstOpen = parts.findIndex((p) => !p.group.folded);
   const tabs = `<div class="bd-tabs" role="tablist" aria-label="Columns">${parts.map((p, i) => `<button type="button" role="tab" data-col="${attr(p.group.id)}" aria-selected="${i === firstOpen}"><span class="n">${p.group.count ?? p.rows.length}</span><span class="lb">${escapeHtml(p.group.text)}</span></button>`).join('')}</div>`;
   const cols = parts
     .map((p, i) => {
       const n = p.group.count ?? p.rows.length;
       const head = `<div class="bd-h">${p.group.mark ?? ''}<b>${escapeHtml(p.group.text)}</b><span class="n">${n}</span></div>${p.group.note ? `<p class="bd-note">${p.group.note}</p>` : ''}`;
-      const cards = p.rows.map((r) => card(src, d, r)).join('') || '<p class="bd-empty">Nothing here.</p>';
+      const cards = p.rows.map((r) => card(src, d, r, p.group)).join('') || '<p class="bd-empty">Nothing here.</p>';
       const more = p.group.more && n > p.rows.length ? `<a class="btn sm bd-more" href="${attr(p.group.more.href)}">${escapeHtml(p.group.more.text)}</a>` : '';
       const drop = p.group.drop ? ` data-drop="${attr(JSON.stringify(p.group.drop))}"` : '';
       const on = i === firstOpen ? ' on' : '';
@@ -43,6 +46,31 @@ export function boardView(src: ListSource, d: Display): string {
     })
     .join('');
   return `<div class="ls ls-board ${d.density}">${tabs}<div class="bd" tabindex="0" aria-label="${attr(src.label)}">${cols}</div></div>`;
+}
+
+/**
+ * A board in swimlanes: the columns once across the top, then a lane per
+ * group of the second grouping, a cell per column in each. A card dropped
+ * in a cell takes the column's change and the lane's, when the lane stands
+ * for one; a person's lane stands for none, since a lane names them by name.
+ */
+function laneBoard(src: ListSource, d: Display, cols: readonly { group: Group; rows: ListRow[] }[], lanes: Grouping): string {
+  const tabs = `<div class="bd-tabs" role="tablist" aria-label="Columns">${cols.map((c, i) => `<button type="button" role="tab" data-col="${attr(c.group.id)}" aria-selected="${i === 0}"><span class="n">${c.group.count ?? c.rows.length}</span><span class="lb">${escapeHtml(c.group.text)}</span></button>`).join('')}</div>`;
+  const heads = cols.map((c, i) => `<div class="bd-colh bd-col${i === 0 ? ' on' : ''}" data-col="${attr(c.group.id)}">${c.group.mark ?? ''}<b>${escapeHtml(c.group.text)}</b><span class="n">${c.group.count ?? c.rows.length}</span></div>`).join('');
+  const body = grouped(src.rows, lanes)
+    .filter((l) => l.rows.length)
+    .map((l) => {
+      const keys = new Set(l.rows.map((r) => r.key));
+      const cells = cols.map((c, i) => {
+        const drops = [c.group.drop, l.group.drop].flat().filter((x): x is Drop => x !== undefined);
+        const at: Group = { ...c.group, ...(drops.length ? { drop: drops } : {}) };
+        const cards = c.rows.filter((r) => keys.has(r.key)).map((r) => card(src, d, r, at)).join('');
+        return `<div class="bd-cell bd-col${i === 0 ? ' on' : ''}" data-col="${attr(c.group.id)}"${drops.length ? ` data-drop="${attr(JSON.stringify(drops))}"` : ''}>${cards}</div>`;
+      });
+      return `<div class="bd-lane-h">${l.group.mark ?? ''}<b>${escapeHtml(l.group.text)}</b><span class="n">${l.rows.length}</span></div>${cells.join('')}`;
+    })
+    .join('');
+  return `<div class="ls ls-board ${d.density}">${tabs}<div class="bd bd-lanes" tabindex="0" aria-label="${attr(src.label)}" style="--cols:${cols.length}">${heads}${body}</div></div>`;
 }
 
 /** Tree: each row under its parent, at any depth, a parent folding its parts; rows whose parent the list does not hold stand at the top. */

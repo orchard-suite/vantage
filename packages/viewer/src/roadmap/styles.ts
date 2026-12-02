@@ -62,11 +62,12 @@ export const RM_CSS = `
 .rm-tl-axis{position:sticky}
 .rm-tl-tick{position:absolute;bottom:8px;color:var(--muted);font-size:var(--fs-xs);white-space:nowrap;transform:translateX(4px)}
 .rm-tl-group{grid-column:1 / -1;padding:12px 0 4px;color:var(--muted);font-size:var(--fs-xs);font-weight:700;letter-spacing:.06em;text-transform:uppercase;background:var(--bg)}
-.rm-tl-name{position:sticky;left:0;z-index:2;display:flex;border:0;align-items:center;gap:8px;min-width:0;height:34px;padding:0 12px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--panel);cursor:pointer;text-align:left;font:inherit;color:inherit}
-.rm-tl-name span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rm-tl-name{position:sticky;left:0;z-index:2;display:flex;border:0;align-items:flex-start;gap:8px;min-width:0;min-height:34px;padding:7px 12px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--panel);cursor:pointer;text-align:left;font:inherit;color:inherit}
+.rm-tl-name span{line-height:20px}
+.rm-tl-name span:last-child{min-width:0;overflow-wrap:anywhere}
 .rm-tl-name.crit span:last-child{font-weight:650}
 .rm-tl-name:hover{background:var(--hover)}
-.rm-tl-track{position:relative;height:34px;border-bottom:1px solid var(--line)}
+.rm-tl-track{position:relative;min-height:34px;border-bottom:1px solid var(--line)}
 .rm-tl-line{position:absolute;top:0;bottom:0;border-left:1px solid var(--line)}
 .rm-tl-today{position:absolute;top:0;bottom:0;border-left:2px solid var(--accent);z-index:1}
 .rm-tl-flag{position:absolute;bottom:6px;z-index:1;padding:1px 8px;border-radius:var(--r-pill);background:var(--accent);color:var(--on-accent);font-size:var(--fs-xs);font-weight:700;transform:translateX(-50%)}
@@ -90,7 +91,7 @@ export const RM_CSS = `
 .rm-path{position:relative;margin:16px}
 .rm-path svg{position:absolute;inset:0;overflow:visible;pointer-events:none}
 .rm-path .rm-card{position:absolute;box-sizing:border-box;overflow:hidden;gap:4px;padding:8px 12px 8px 15px}
-.rm-path .rm-card b{font-size:var(--fs-s);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rm-path .rm-card b{font-size:var(--fs-s);line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow-wrap:anywhere}
 .rm-path .crit{border-color:var(--bad-ink)}
 .rm-path .rm-meta{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rm-path .rm-meta.crit{color:var(--bad-ink);font-weight:590}
 .rm-path-note{position:absolute;color:var(--muted);font-size:var(--fs-xs)}
