@@ -622,8 +622,10 @@ export interface IndexTarget {
   index for the object id of each active person with none, by email,
   and keeps a match nobody else holds. It works out every id the index
   should hold, compares it with the ledger, and asks the index which of
-  the ledger's ids it holds (`held`); an id it gives no answer for is
-  unknown, asked again next pass, and never fails the pass. Each thing
+  the ledger's ids it holds (`held`); an id it gives no answer for,
+  even a refusal of that one id, is unknown, asked again next pass, and
+  never fails the pass. Only a failed sign-in or a connection that is
+  gone ends it. Each thing
   missing, gone, or lost gets a feed row. Every
   members group is sent whole again, and a changed access list pushes
   its workspace again. Each collection's three counts (vantage, ledger,

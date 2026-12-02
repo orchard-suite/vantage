@@ -17,6 +17,7 @@ interface StandIn {
   throttle: number;
   /** Item ids whose existence check answers 504, each for so many more calls. */
   readonly failing: Map<string, number>;
+  readonly refused: Set<string>;
   /** The tenant's people, as their mail, user principal name, and object id. */
   readonly people: { mail: string; upn: string; id: string }[];
   tokens: number;
@@ -24,7 +25,7 @@ interface StandIn {
 
 /** A Graph that holds what it is sent, takes two polls to provision a schema, and answers slowly enough to count calls in flight. */
 function standIn(): StandIn {
-  const s: StandIn = { connections: new Map(), items: new Map(), groups: new Map(), calls: [], peak: new Map(), throttle: 0, failing: new Map(), people: [], tokens: 0, fetch: undefined as unknown as typeof fetch };
+  const s: StandIn = { connections: new Map(), items: new Map(), groups: new Map(), calls: [], peak: new Map(), throttle: 0, failing: new Map(), refused: new Set(), people: [], tokens: 0, fetch: undefined as unknown as typeof fetch };
   const active = new Map<string, number>();
   const json = (status: number, body?: unknown, headers: Record<string, string> = {}): Response => new Response(body === undefined ? null : JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } });
   const handle = async (method: string, path: string, body: Record<string, unknown> | undefined): Promise<Response> => {
@@ -56,6 +57,7 @@ function standIn(): StandIn {
         s.throttle--;
         return json(429, { error: { code: 'TooManyRequests' } }, { 'retry-after': '0' });
       }
+      if (method === 'GET' && s.refused.has(m[2]!)) return json(403, { error: { code: 'AccessDenied', message: "The client doesn't have permission to perform the action." } });
       if (method === 'GET' && (s.failing.get(m[2]!) ?? 0) > 0) {
         s.failing.set(m[2]!, s.failing.get(m[2]!)! - 1);
         return json(504, { error: { code: 'UnknownError', message: '' } });
@@ -213,6 +215,28 @@ describe('the Graph connectors target (VAN-3084)', () => {
     g.failing.set('page_b', 3);
     expect(await target.held(c, 'documents', ['page_a', 'page_b', 'page_c'])).toEqual({ held: new Set(['page_a']), unknown: new Map([['page_b', '504 UnknownError']]) });
     expect(g.calls.filter((x) => x === 'GET /v1.0/external/connections/vantagedocs/items/page_a')).toHaveLength(3);
+  });
+
+  test('a 403 on one existence check leaves that item unknown, and the rest are checked', async () => {
+    const g = standIn();
+    const c = ctxOf(g, { backoffSeconds: 0, tries: 3 });
+    await target.register(c, Object.values(INDEX_SCHEMAS));
+    const ids = Array.from({ length: 40 }, (_, i) => `page_${i}`);
+    await target.apply(c, ids.slice(0, 30).map((id) => ({ op: 'put' as const, item: page(id) })));
+    g.refused.add('page_7');
+    expect(await target.held(c, 'documents', ids)).toEqual({
+      held: new Set(ids.slice(0, 30).filter((id) => id !== 'page_7')),
+      unknown: new Map([['page_7', "403 AccessDenied The client doesn't have permission to perform the action."]]),
+    });
+  });
+
+  test('a connection that is gone ends the pass', async () => {
+    const g = standIn();
+    const c = ctxOf(g);
+    await target.register(c, Object.values(INDEX_SCHEMAS));
+    g.refused.add('page_a');
+    g.connections.delete('vantagedocs');
+    await expect(target.held(c, 'documents', ['page_a', 'page_b'])).rejects.toThrow('Graph has no connection vantagedocs');
   });
 
   test('finds a person by mail or user principal name, and leaves out one it cannot name alone', async () => {

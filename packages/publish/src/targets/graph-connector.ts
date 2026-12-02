@@ -7,7 +7,8 @@
  *
  * Every call to a connection waits for a place among at most 25 in flight,
  * and a 429 or any 5xx waits as the answer says, or longer each time, and
- * tries again. People the hub has no object id for are looked up in the
+ * tries again. An existence check that still has no answer, whatever its
+ * status, leaves that one item unknown. People the hub has no object id for are looked up in the
  * tenant's directory by email, which needs the app's `User.Read.All`.
  */
 import { readFileSync } from 'node:fs';
@@ -277,11 +278,14 @@ export function graphConnectorTarget(): IndexTarget<GraphConnectorConfig> {
       const unknown = new Map<string, string>();
       answers.forEach((a, i) => {
         if (a.status < 300) held.add(ids[i]!);
-        // Still throttled or failing after every try: no answer for this one, asked again next pass.
-        else if (a.status === 429 || a.status >= 500) unknown.set(ids[i]!, why(a));
-        // Any other refusal is the app's, not the item's, and holds for every item.
-        else if (a.status !== 404) throw new Error(`Graph did not say whether it holds ${ids[i]}: ${why(a)}`);
+        // Any other answer than held or not held, even a refusal, is no answer for this one item: asked again next pass.
+        else if (a.status !== 404) unknown.set(ids[i]!, why(a));
       });
+      // Only the connection itself, gone, ends the pass; a failed sign-in already threw.
+      if (unknown.size) {
+        const found = await call(ctx, conn, 'GET', `/external/connections/${conn}`);
+        if (found.status === 404) throw new Error(`Graph has no connection ${conn}: ${why(found)}`);
+      }
       if (unknown.size) ctx.log.warn('graph.held.unknown', { connection: conn, asked: ids.length, unknown: unknown.size, first: [...unknown].slice(0, 3).map(([id, reason]) => `${id}: ${reason}`) });
       return { held, unknown };
     },
