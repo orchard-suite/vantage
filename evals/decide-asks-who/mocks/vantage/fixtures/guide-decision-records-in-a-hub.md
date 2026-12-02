@@ -356,7 +356,7 @@ Tell your person what waits on them, with its link.
 
 Who rules records is a ruling policy, set on a layer and inherited down
 the tree (VAN-2016). It is text at `policies`, read and changed with the
-five verbs; a workspace's Settings tab and the admin Governance page edit
+five verbs; a space's settings and the admin Governance page edit
 the same thing.
 
 ```yaml
