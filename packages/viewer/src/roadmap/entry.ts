@@ -18,6 +18,7 @@ function mount(el: HTMLElement): void {
     look,
     memory: d['memory'] ?? `vantage.roadmap.look.work.${d['kind']}`,
     pick: d['pick'] === '1',
+    fixed: d['fixed'] === '1',
     onLook: (l) => {
       const u = new URL(location.href);
       u.searchParams.set('look', l);

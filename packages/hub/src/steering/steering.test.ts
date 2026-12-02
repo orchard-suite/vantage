@@ -10,7 +10,8 @@ import { queryRoadmap } from '../tracking/roadmap-view.ts';
 import { read } from '../text/read.ts';
 import { patch, write } from '../text/change.ts';
 import { claim } from '../tracking/work.ts';
-import { workTabModel } from '../web/work-routes.ts';
+import { workTabModel } from '../web/work-model.ts';
+import { requireWorkspace } from '../authz.ts';
 import type { KindRow } from '../tracking/kinds.ts';
 import { placeInLineup } from './lineup.ts';
 import { steeringDoc } from './text.ts';
@@ -161,10 +162,11 @@ describe("a department workspace's Work tab", () => {
     const s = await seeded();
     await s.t.ctx.db.query("update workspaces set scope = 'dept' where slug = $1", [s.ws.slug]);
     const kinds = await s.t.ctx.db.query<KindRow>('select * from item_kinds where org_id = $1', [s.head.principal.orgId]);
-    expect((await workTabModel(s.t.ctx, s.head.principal, kinds, {}, s.ws.slug)).all?.query).toBe('scope: dept parent: none');
-    expect((await workTabModel(s.t.ctx, s.head.principal, kinds, { look: 'lineup' }, s.ws.slug)).all?.query).toBe('scope: dept state: open sort: lineup');
+    const ws = await requireWorkspace(s.t.ctx.db, s.head.principal, s.ws.slug, 'viewer');
+    expect((await workTabModel(s.t.ctx, s.head.principal, kinds, {}, ws)).all?.query).toBe('scope: dept parent: none');
+    expect((await workTabModel(s.t.ctx, s.head.principal, kinds, { look: 'lineup' }, ws)).all?.query).toBe('scope: dept state: open sort: lineup');
     // A workspace whose scope has none under it keeps its own roadmap.
     await s.t.ctx.db.query("update workspaces set scope = 'p1' where slug = $1", [s.ws.slug]);
-    expect((await workTabModel(s.t.ctx, s.head.principal, kinds, {}, s.ws.slug)).all?.query).toBe(`workspace: ${s.ws.slug} parent: none`);
+    expect((await workTabModel(s.t.ctx, s.head.principal, kinds, {}, ws)).all?.query).toBe(`workspace: ${s.ws.slug} parent: none`);
   });
 });

@@ -14,8 +14,8 @@ views: []
 ```
 
 Nobody makes or keeps a roadmap document (VAN-3068). A workspace that has
-work has its roadmap from its first item: its Work tab opens on All work,
-every kind it defines, the items at the top drawn with their parts, the
+work has its roadmap from its first item: its Work tab opens on all its
+work as a tree, every kind it defines, the items at the top with their parts, the
 levels joined by `part-of`. It is the query `workspace: <slug> parent:
 none`, so `GET /roadmap?query=workspace:shop parent:none` reads it, and
 any other query (`saved: <slug>` too) reads as a roadmap the same way.

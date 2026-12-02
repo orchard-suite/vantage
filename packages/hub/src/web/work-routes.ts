@@ -40,7 +40,7 @@ import { factsOf, isFact } from '../tracking/facts.ts';
 import { mine } from '../tracking/mine.ts';
 import { personNotifications } from '../notify/notify.ts';
 import { mineBody } from './mine-page.ts';
-import { defaultLook, itemUrl, WORK_SCRIPT, type WorkLook, type WorkTabModel } from './work-page.ts';
+import { itemUrl, WORK_SCRIPT } from './work-page.ts';
 import { itemBody } from './item-page.ts';
 import { READINGS_MAX, readingsOf } from '../tracking/goal.ts';
 import { goalsView } from '../tracking/goals-view.ts';
@@ -73,43 +73,6 @@ const scopeWords = async (ctx: AppContext, orgId: string, id: string | null): Pr
 };
 import { COMMENT_SCRIPT } from './record-page.ts';
 
-export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonly KindRow[], q: Record<string, string>, workspace: string): Promise<WorkTabModel> {
-  const none: WorkTabModel = { kinds, counts: {}, rows: [], total: 0, factCounts: {}, look: 'list', roadmapLook: 'lanes', author: false, filters: {}, saved: [] };
-  const dept = await departmentOf(ctx, p.orgId, workspace);
-  if (!kinds.length && !dept) return none;
-  // With no kind picked the tab opens on the workspace's own roadmap: every kind, the top items with their parts (VAN-3068); a department's, on its whole scope (VAN-3086).
-  if (!q['kind']) return allModel(ctx, p, kinds, q, workspace, none, dept);
-  const current = kinds.find((k) => k.prefix === q['kind']) ?? kinds[0]!;
-  const state = current.definition.states.some((s) => s.id === q['state']) ? q['state'] : undefined;
-  // A kind that reads due dates can be narrowed to the items overdue or due soon, with a count of each.
-  const dated = readsDue(current.definition);
-  const due = dated && (DUE_FILTERS as readonly string[]).includes(q['due'] ?? '') ? (q['due'] as DueFilter) : undefined;
-  const counts = (await find(ctx, p, { kinds: [current.prefix], countBy: 'state' })).counts ?? {};
-  // The query narrows the list as it does for an agent (VAN-3042); one it refuses shows its refusal and narrows nothing.
-  const filters = filtersOf(q);
-  // The facts the hub works out (VAN-3071) narrow it the same way, each chip with its count.
-  const facts = factsOf(current.definition);
-  const fact = q['fact'] && isFact(q['fact']) && facts.includes(q['fact']) ? q['fact'] : undefined;
-  const within = { kinds: [current.prefix], ...(state ? { state } : {}), ...(due ? { due } : {}), ...(fact ? { fact } : {}) };
-  let error: string | undefined;
-  const page = filters.query
-    ? await runQuery(ctx, p, filters.query, { within, limit: 100 }).catch(async (err: unknown) => {
-        error = (err as Error).message;
-        return find(ctx, p, { ...within, limit: 100 });
-      })
-    : await find(ctx, p, { ...within, limit: 100 });
-  const saved = (await listSaved(ctx, p, 20)).queries;
-  const factCounts = Object.fromEntries(await Promise.all(facts.map(async (f) => [f, (await find(ctx, p, { kinds: [current.prefix], fact: f, limit: 1 })).total] as const)));
-  const dueCounts = dated ? { overdue: (await find(ctx, p, { kinds: [current.prefix], due: 'overdue', limit: 1 })).total, soon: (await find(ctx, p, { kinds: [current.prefix], due: 'soon', limit: 1 })).total } : undefined;
-  // The roadmap's own looks, and the board and timeline it replaced, open the roadmap on that look; a link made before keeps working.
-  const asked = q['look'] ?? '';
-  const named: RoadmapLook | undefined = asked === 'board' ? 'lanes' : (ROADMAP_LOOKS as readonly string[]).includes(asked) ? (asked as RoadmapLook) : undefined;
-  const look: WorkLook = asked === 'list' ? 'list' : asked === 'roadmap' || named ? 'roadmap' : defaultLook(current);
-  const author = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === current.workspace_id)?.role === 'author';
-  const events = await eventsOf(ctx, current);
-  return { kinds, current, counts, rows: page.rows, total: page.total, state, due, ...(dueCounts ? { dueCounts } : {}), fact, factCounts, look, roadmapLook: named ?? 'lanes', ...(events ? { events } : {}), author, filters, saved, ...(error ? { error } : {}) };
-}
-
 /** Each kind the workspace defines, as its Settings tab lists it: its flow, the file that keeps it, and its count. */
 export async function kindSetup(ctx: AppContext, p: Principal, workspace: string, kinds: readonly KindRow[]): Promise<KindSetup[]> {
   const docs = await ctx.dbRead.query<{ id: string; slug: string }>('select id, slug from documents where id = any($1::text[])', [kinds.map((k) => k.document_id).filter((x): x is string => !!x)]);
@@ -119,38 +82,6 @@ export async function kindSetup(ctx: AppContext, p: Principal, workspace: string
     const doc = k.document_id ? slugOf.get(k.document_id) : undefined;
     return { prefix: k.prefix, name: k.name, flow: flowHref(workspace, k.prefix), ...(doc ? { document: `/w/${encodeURIComponent(workspace)}/${encodeURIComponent(doc)}` } : {}), items: counts[k.prefix] ?? 0 };
   });
-}
-
-/** The tab across every kind: the workspace's roadmap, or the same items as a list, narrowed by the bar's query. */
-async function allModel(ctx: AppContext, p: Principal, kinds: readonly KindRow[], q: Record<string, string>, workspace: string, none: WorkTabModel, dept: string | undefined): Promise<WorkTabModel> {
-  const filters = filtersOf(q);
-  // A department's lineup is every open item under its scope in the order it steers them; its drag writes the lineup.
-  const lineup = dept !== undefined && q['look'] === 'lineup';
-  const base = lineup ? `scope: ${dept} state: open sort: lineup` : dept ? `scope: ${dept} parent: none` : `workspace: ${workspace} parent: none`;
-  const query = `${base}${filters.query ? ` ${filters.query}` : ''}`;
-  const look: WorkLook = q['look'] === 'list' ? 'list' : 'roadmap';
-  const asked = q['look'] ?? '';
-  const named: RoadmapLook | undefined = (ROADMAP_LOOKS as readonly string[]).includes(asked) ? (asked as RoadmapLook) : undefined;
-  let error: string | undefined;
-  const page = await runQuery(ctx, p, query, { limit: 100 }).catch((err: unknown) => {
-    error = (err as Error).message;
-    return { rows: [], total: 0 };
-  });
-  const author = (await accessibleWorkspaces(ctx.db, p)).some((w) => w.slug === workspace && w.role === 'author');
-  return { ...none, all: { query, base, ...(dept ? { dept } : {}), ...(lineup ? { lineup: true as const } : {}) }, rows: page.rows, total: page.total, look, roadmapLook: named ?? 'lanes', author, filters, saved: (await listSaved(ctx, p, 20)).queries, ...(error ? { error } : {}) };
-}
-
-/** The scope a department's workspace opens on: its owner scope, when scopes sit under it (VAN-3086). */
-async function departmentOf(ctx: AppContext, orgId: string, workspace: string): Promise<string | undefined> {
-  const r = await ctx.dbRead.query<{ scope: string }>('select w.scope from workspaces w where w.org_id = $1 and w.slug = $2 and w.scope is not null and exists (select 1 from scopes s where s.org_id = $1 and s.parent = w.scope)', [orgId, workspace]);
-  return r[0]?.scope;
-}
-
-/** The live stream of the document that defines the kind, told of the kind's items: an open roadmap reads again when they move. */
-async function eventsOf(ctx: AppContext, kind: KindRow): Promise<string | undefined> {
-  const doc = await ctx.dbRead.query<{ ws: string; slug: string }>('select w.slug as ws, d.slug from documents d join workspaces w on w.id = d.workspace_id where d.id = $1', [kind.document_id]);
-  const d = doc[0];
-  return d ? `/w/${encodeURIComponent(d.ws)}/${encodeURIComponent(d.slug)}/api/events?kinds=${encodeURIComponent(kind.prefix)}` : undefined;
 }
 
 /** Whom the reader names to stop the agent run that claims an item: themselves, or, as an author, the person it works for (VAN-3080). */

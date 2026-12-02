@@ -178,5 +178,5 @@ export function peekSplit(list: string): string {
 
 /** The Display popover's container: a bordered button that opens a dialog; the contents are the view's own. */
 export function displayPop(id: string, contents: string, label = 'Display'): string {
-  return `<div class="pop-at"><button type="button" class="btn sm" data-pop="${attr(id)}" aria-expanded="false" aria-controls="${attr(id)}">${ico('sort', 14)}${escapeHtml(label)}</button><div class="pop" id="${attr(id)}" role="dialog" aria-label="${attr(`${label} options`)}">${contents}</div></div>`;
+  return `<div class="pop-at"><button type="button" class="btn sm" data-pop="${attr(id)}" aria-expanded="false" aria-controls="${attr(id)}">${ico('sliders', 14)}${escapeHtml(label)}</button><div class="pop" id="${attr(id)}" role="dialog" aria-label="${attr(`${label} options`)}">${contents}</div></div>`;
 }

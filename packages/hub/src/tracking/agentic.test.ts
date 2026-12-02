@@ -143,7 +143,7 @@ describe('an item on the base, end to end', () => {
     expect(outline).toContain('1 stale (TW#stale: open with no event for 14 days)');
     expect(await kindOutline(t.ctx, owner.principal, 'TW', 'blocked')).toContain('TW-3');
     const tab = await (await t.app.request(`/w/${ws}?tab=work&kind=TW&look=list&fact=backlog`, { headers: owner.headers })).text();
-    expect(tab).toContain('aria-label="Filter by what the hub works out"');
+    expect(tab).toContain('aria-pressed="true">1 backlog</a>');
     expect(tab).toContain('TW-1');
     expect(tab).not.toContain('TW-3');
     expect((await runQuery(t.ctx, owner.principal, 'kind: TW is: blocked')).rows.map((r) => r.key)).toEqual(['TW-3']);

@@ -1,9 +1,8 @@
 /**
- * The Work tab's roadmap: the same surface a roadmap view stands on in a
- * document (VAN-3036), mounted here by the roadmap bundle and narrowed by
- * the tab's filters. Lanes by horizon with cards a person who writes the
- * workspace drags to their place, a timeline, and a path, all from one read
- * of the kind's items. The list stays the server's.
+ * The Work tab's timeline and path: the same surface a roadmap view
+ * stands on in a document (VAN-3036), mounted here by the roadmap bundle
+ * and narrowed by the tab's filters, from one read of the kind's items.
+ * The list engine draws every other view on the server.
  */
 import type { RoadmapLook } from '@vantage/model';
 import type { AccessibleWorkspace } from '../authz.ts';
@@ -17,8 +16,8 @@ export const itemUrl = (ws: string, key: string): string => `/w/${encodeURICompo
 /** A pill for an item overdue or due soon, and nothing for one that is neither. */
 export const duePill = (r: Pick<Row, 'due'>): string => (r.due?.overdue ? `<span class="pill bad" title="Due ${escapeHtml(r.due.date)}">Overdue</span>` : r.due?.soon ? `<span class="pill warn" title="Due ${escapeHtml(r.due.date)}">Due soon</span>` : '');
 
-/** Where the roadmap bundle mounts: the kind, the look it opens on, the tab's filters, and the live stream of the kind's document. */
-export function roadmapMount(ws: AccessibleWorkspace, k: Pick<KindRow, 'prefix' | 'name'>, look: RoadmapLook, query: Readonly<Record<string, string>>, events: string | undefined, pick: boolean): string {
+/** Where the roadmap bundle mounts: the kind, the look it opens on, the tab's filters, and the live stream of the kind's document. A fixed mount keeps its look: the page's own view tabs pick it. */
+export function roadmapMount(ws: Pick<AccessibleWorkspace, 'slug'>, k: Pick<KindRow, 'prefix' | 'name'>, look: RoadmapLook, query: Readonly<Record<string, string>>, events: string | undefined, pick: boolean, fixed = false): string {
   const attrs = {
     'data-kind': k.prefix,
     'data-title': k.name,
@@ -27,6 +26,7 @@ export function roadmapMount(ws: AccessibleWorkspace, k: Pick<KindRow, 'prefix' 
     'data-memory': `vantage.roadmap.look.work.${ws.slug}.${k.prefix || 'all'}`,
     ...(events ? { 'data-events': events } : {}),
     ...(pick ? { 'data-pick': '1' } : {}),
+    ...(fixed ? { 'data-fixed': '1' } : {}),
   };
   return `<div class="rm-mount" ${Object.entries(attrs).map(([a, v]) => `${a}="${escapeHtml(v)}"`).join(' ')}><noscript><p class="none-here">The roadmap needs JavaScript; the List shows the same items.</p></noscript></div>`;
 }

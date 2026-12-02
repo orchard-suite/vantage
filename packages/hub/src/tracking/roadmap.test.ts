@@ -159,7 +159,9 @@ describe('roadmap items work out their state from proof', () => {
     expect(bullets.map((r) => `${r.horizon}:${r.done}:${r.title}`)).toEqual(['now:true:Ship the cache', 'now:false:Read through it', 'later:false:Retire the old API']);
     const me = await t.bearer('author');
     const board = await (await t.app.request(`/w/${ws.slug}?tab=work&kind=PLAN`, { headers: me.headers })).text();
-    expect(board).toContain('class="rm-mount"');
+    // A kind with horizons opens on its board by horizon (VAN-3060).
+    expect(board).toContain('class="ls ls-board');
+    expect(board).toContain('data-col="now"');
     const roadmap = await roadmapOf(t.ctx, me.principal, 'PLAN');
     expect(roadmap.items.filter((i) => i.lane === 'now')).toHaveLength(1);
     expect(roadmap.items.map((i) => i.stateText)).toContain('Reported done');

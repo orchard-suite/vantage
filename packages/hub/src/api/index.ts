@@ -44,6 +44,7 @@ import { eventRoutes } from './events.ts';
 import { approvalRoutes } from './approvals.ts';
 import { journalRoutes } from './journal.ts';
 import { prefRoutes } from './prefs.ts';
+import { displayRoutes } from './displays.ts';
 import { paletteRoutes } from './palette.ts';
 
 export const API_VERSION = '2.8.0';
@@ -64,6 +65,7 @@ export function apiRoutes(ctx: AppContext): Api {
   app.route('/', styleRoutes(ctx, reg));
   app.route('/', tokenRoutes(ctx, reg));
   app.route('/', prefRoutes(ctx, reg));
+  app.route('/', displayRoutes(ctx, reg));
   app.route('/', paletteRoutes(ctx, reg));
   app.route('/', adminRoutes(ctx, reg));
   app.route('/', sourceRoutes(ctx, reg));

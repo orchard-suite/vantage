@@ -48,7 +48,8 @@ import { libraryRoutes } from './library-routes.ts';
 import { docRoutes } from './doc-page.ts';
 import { kindsIn } from '../tracking/kinds.ts';
 import { find as findItems } from '../tracking/read.ts';
-import { kindSetup, workRoutes, workTabModel } from './work-routes.ts';
+import { kindSetup, workRoutes } from './work-routes.ts';
+import { workTabModel } from './work-model.ts';
 import { floorRoutes } from './floor-routes.ts';
 import { flowRoutes } from './flow-routes.ts';
 import { conflictRoutes } from './conflict-routes.ts';
@@ -169,8 +170,9 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const decisions = tab === 'decisions' ? await decisionsTabModel(p, registries, c.req.query()) : undefined;
     const decisionCount = registries.length || tab === 'decisions' ? await countDecisions(ctx.dbRead, registries.map((r) => r.id)) : undefined;
     const kinds = await kindsIn(ctx.db, p.orgId, [workspace.id]);
-    const work = tab === 'work' ? await workTabModel(ctx, p, kinds, c.req.query(), workspace.slug) : undefined;
+    const work = tab === 'work' ? await workTabModel(ctx, p, kinds, c.req.query(), workspace) : undefined;
     const analytics = tab === 'analytics' && kinds.length ? await analyticsView(ctx, p, workspace.slug, c.req.query('p')) : undefined;
+    const analyticsKind = analytics ? kinds.find((k) => k.prefix === c.req.query('kind')) : undefined;
     const workCount = kinds.length ? (await findItems(ctx, p, { kinds: kinds.map((k) => k.prefix), limit: 1 })).total : undefined;
     // A kind's definition is setup, listed under Settings, never as a roadmap among the documents (VAN-3068).
     const setup = kinds.length ? await kindSetup(ctx, p, workspace.slug, kinds) : undefined;
@@ -207,6 +209,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
       ...(authority ? { authority } : {}),
       ...(work ? { work } : {}),
       ...(analytics ? { analytics } : {}),
+      ...(analyticsKind ? { analyticsKind: { prefix: analyticsKind.prefix, name: analyticsKind.name } } : {}),
       ...(scope ? { scope } : {}),
       ...(program ? { program } : {}),
     }));

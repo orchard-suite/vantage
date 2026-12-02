@@ -24,5 +24,17 @@ export const ANALYTICS_CSS = `
 .an-hb .t i{position:absolute;left:0;top:0;bottom:0;border-radius:var(--r-xs);background:var(--art-blue)}
 .an-table td.n,.an-table th.n{text-align:right;font-variant-numeric:tabular-nums}
 .an-table tr.an-over td{color:var(--warn-ink)}
+.runs-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px}
+.runs-bar .sp{flex:1}
+.runs-bar .when{font-weight:590}
+.runs-box{border:1px solid var(--line);border-radius:var(--r-l);background:var(--panel);padding:14px 16px;margin:0 0 14px}
+.runs-box h2{margin:0 0 10px;font-size:var(--fs-s);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.runs-note{margin:8px 0 0;color:var(--muted);font-size:var(--fs-s)}
+.runs-empty{margin:0;color:var(--muted)}
+.run-items{width:100%;border-collapse:collapse}
+.run-items th,.run-items td{padding:6px 6px 6px 0;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.run-items th{color:var(--muted);font-size:var(--fs-xs);font-weight:510}
+.run-items td:first-child{white-space:nowrap}
+.run-sec{margin:14px 0 6px;font-size:var(--fs-xs);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 @container main (max-width:720px){.an-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.an-grid{grid-template-columns:minmax(0,1fr)}.an-table .hide-s{display:none}}
 `;

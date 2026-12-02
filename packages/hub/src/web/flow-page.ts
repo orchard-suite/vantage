@@ -13,6 +13,7 @@ import { ico } from './icons.ts';
 import { chipsFor, gateText, railSvg, RAIL_CSS } from '../flow/svg.ts';
 import { templateSpec, type FlowSpec } from '../flow/shape.ts';
 import { who } from './people.ts';
+import { workHead, workTabs, viewsOf } from './work-head.ts';
 
 export interface FlowPageModel {
   readonly kind: KindRow;
@@ -69,10 +70,11 @@ export function flowSummary(states: readonly LifecycleState[], moves: readonly L
 export function flowBody(ws: AccessibleWorkspace, wsName: string, m: FlowPageModel): string {
   const k = m.kind;
   const def = k.definition;
-  const crumbs = `<nav class="crumbs" aria-label="Breadcrumb"><a href="/w/${encodeURIComponent(ws.slug)}">${escapeHtml(wsName)}</a>${ico('right', 12)}<a href="/w/${encodeURIComponent(ws.slug)}?tab=work&amp;kind=${encodeURIComponent(k.prefix)}">${escapeHtml(k.prefix)} work</a>${ico('right', 12)}<span aria-current="page">How it flows</span></nav>`;
   const origin = m.follows ? `Follows the hub's <b>${escapeHtml(m.follows.replace('delivery-', ''))}</b> path; a change gives ${escapeHtml(k.prefix)} a path of its own in its document, on the same base.` : def.drawnIn.shipped ? `Follows the hub's ${escapeHtml(def.drawnIn.shipped.replace('-', ' '))} lifecycle.` : `Drawn from ${m.documentUrl ? `<a class="link" href="${escapeHtml(m.documentUrl)}">its own document</a>` : 'its own document'}.`;
   const self = m.workspaceSelf ? 'This workspace lets a person approve their own submission at every gate.' : 'In this workspace, nobody approves their own submission unless a gate allows it.';
-  const head = `<header class="dec-head">${crumbs}<span class="ref">${escapeHtml(k.prefix)}</span><h1>How ${escapeHtml(k.name)} flows</h1><p class="fl-summary">${flowSummary(def.states, def.moves, def.roles)}</p><div class="ws-meta"><span>${origin}</span><span>${escapeHtml(self)}</span></div></header>`;
+  const kind = { prefix: k.prefix, name: k.name };
+  // The lifecycle wears the head every view of the kind wears (VAN-5017).
+  const head = `<div class="work-page">${workHead({ kind, spaceName: wsName, words: `The ${k.name} kind and its lifecycle`, tabs: workTabs(ws, kind, viewsOf(kind), 'lifecycle') })}</div><p class="fl-summary">${flowSummary(def.states, def.moves, def.roles)}</p><div class="ws-meta"><span>${origin}</span><span>${escapeHtml(self)}</span></div>`;
   const picture = `<section aria-label="The path"><div class="fl-scroll" id="fl-picture">${railSvg({ states: def.states, moves: def.moves, roles: def.roles, counts: m.counts, workspaceSelf: m.workspaceSelf })}</div></section>`;
   const rules = `<section aria-labelledby="fl-rules"><h2 id="fl-rules">Stage by stage</h2><ol class="fl-rules">${stageSentences(def.states, def.moves, def.roles, m.workspaceSelf).map((s) => `<li>${s}</li>`).join('')}</ol><p class="none">The hub refuses any move this picture does not draw, and moves an item through evidence stages on its own. Pipelines never call it.</p></section>`;
   return `<div class="fl-page">${head}${picture}${rules}${m.author ? editor(m) : ''}</div>`;
@@ -113,6 +115,7 @@ export const FLOW_CSS = `${RAIL_CSS}
 .fl-rules{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;max-width:820px}
 .fl-edit{border:1px solid var(--line);border-radius:var(--r-l);background:var(--panel);padding:4px 20px 18px;display:flex;flex-direction:column;gap:12px}
 .fl-templates,.fl-adds,.fl-fixed,.fl-save{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.fl-templates .caps{font-size:var(--fs-s)}
 .fl-stages{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
 .fl-stage-row{border:1px solid var(--line);border-radius:var(--r-m);background:var(--bg);padding:12px;display:grid;grid-template-columns:minmax(160px,220px) 1fr auto;gap:12px;align-items:start}
 .fl-stage-row.gate{border-color:var(--warn-line);background:var(--warn-bg)}

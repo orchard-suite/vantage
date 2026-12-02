@@ -1,0 +1,194 @@
+/**
+ * The Work tab's model (VAN-5017): settles the reader's display for the
+ * place (the address, then theirs, then the space's default, then the
+ * kind's own), reads the rows that display needs through the tracking
+ * verbs, so a person sees what an agent or a module would, and hands the
+ * list engine its source. A board by state reads each state as its own
+ * column, its done columns only this week's (VAN-3060); a backlog reads
+ * what has not started; a tree reads each top row's parts.
+ */
+import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
+import type { AccessibleWorkspace } from '../authz.ts';
+import type { KindRow } from '../tracking/kinds.ts';
+import type { FindQuery } from '../tracking/where.ts';
+import type { RoadmapLook } from '@vantage/model';
+import { find, type Row } from '../tracking/read.ts';
+import { columnsFor, forecastsFor, runQuery } from '../tracking/query-read.ts';
+import { DUE_FILTERS, readsDue, type DueFilter } from '../tracking/due.ts';
+import { factsOf, isFact } from '../tracking/facts.ts';
+import { listSaved } from '../tracking/saved-query.ts';
+import type { Sort } from '../tracking/query.ts';
+import { readPrefs } from '../prefs/repo.ts';
+import { mineAt, placeOf, sharedAt } from '../prefs/display.ts';
+import { dayOf } from '../day.ts';
+import { filtersOf } from './work-bulk.ts';
+import { roadmapMount } from './work-views.ts';
+import { viewHref, viewsOf } from './work-head.ts';
+import type { WorkTabModel } from './work-page.ts';
+import { isView, resolveDisplay, VIEW_TEXT, VIEWS, type Display, type ViewId } from './list/display.ts';
+import type { ListSource } from './list/model.ts';
+import { itemGroupings, itemOptions, itemProps, itemRowOf, type ItemRow } from './work-source.ts';
+
+const DAY_MS = 86_400_000;
+const WEEK_DAYS = 7;
+/** How many rows a page reads at most, and how many each column of a board or section of a list by state. */
+const PAGE = 100;
+const PER_STATE: Partial<Record<ViewId, number>> = { board: 25, list: 20 };
+/** How many top rows of a tree have their parts read, and how many parts each. */
+const TREE_PARENTS = 30;
+const TREE_PARTS = 40;
+
+/** A view a link made before named with `look`: the roadmap's lanes are the board now. */
+const LEGACY: Readonly<Record<string, ViewId>> = { list: 'list', roadmap: 'board', lanes: 'board', board: 'board', timeline: 'timeline', path: 'path' };
+
+/** The item query's order for each ordering the Display popover offers. */
+const sortOf = (order: string): { by: Sort; desc: boolean } | undefined => (['rank', 'updated', 'created', 'age', 'key', 'forecast'].includes(order) ? { by: order as Sort, desc: false } : undefined);
+
+/** The scope a department's space opens on: its owner scope, when scopes sit under it (VAN-3086). */
+async function departmentOf(ctx: AppContext, orgId: string, workspace: string): Promise<string | undefined> {
+  const r = await ctx.dbRead.query<{ scope: string }>('select w.scope from workspaces w where w.org_id = $1 and w.slug = $2 and w.scope is not null and exists (select 1 from scopes s where s.org_id = $1 and s.parent = w.scope)', [orgId, workspace]);
+  return r[0]?.scope;
+}
+
+/** The live stream of the document that defines the kind, told of the kind's items: an open roadmap reads again when they move. */
+async function eventsOf(ctx: AppContext, kind: KindRow): Promise<string | undefined> {
+  const doc = await ctx.dbRead.query<{ ws: string; slug: string }>('select w.slug as ws, d.slug from documents d join workspaces w on w.id = d.workspace_id where d.id = $1', [kind.document_id]);
+  const d = doc[0];
+  return d ? `/w/${encodeURIComponent(d.ws)}/${encodeURIComponent(d.slug)}/api/events?kinds=${encodeURIComponent(kind.prefix)}` : undefined;
+}
+
+export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonly KindRow[], q: Readonly<Record<string, string>>, ws: AccessibleWorkspace): Promise<WorkTabModel> {
+  const filters = filtersOf(q);
+  const saved = (await listSaved(ctx, p, 20)).queries;
+  const dept = await departmentOf(ctx, p.orgId, ws.slug);
+  const empty: WorkTabModel = { kinds, place: placeOf(ws.slug, undefined), sharedWords: '', all_items: 0, matched: 0, factCounts: {}, counts: {}, author: ws.role === 'author', filters, saved };
+  if (!kinds.length && !dept) return empty;
+  const current = q['kind'] ? (kinds.find((k) => k.prefix === q['kind']) ?? kinds[0]) : undefined;
+  const def = current?.definition;
+  const place = placeOf(ws.slug, current?.prefix);
+  const author = ws.role === 'author';
+  // A department's lineup is every open item under its scope in the order it steers them; its drag writes the lineup.
+  const lineup = !current && dept !== undefined && q['look'] === 'lineup';
+  const base = current ? '' : lineup ? `scope: ${dept} state: open sort: lineup` : dept ? `scope: ${dept} parent: none` : `workspace: ${ws.slug} parent: none`;
+
+  const views = [...viewsOf(current)];
+  const props = itemProps(def);
+  const options = itemOptions(current, views, props, itemGroupings(def, [], {}));
+  const asked = q['view'] ?? (q['look'] ? LEGACY[q['look']] : undefined);
+  const mine = mineAt(await readPrefs(ctx.db, p.userId), place);
+  const shared = sharedAt(ws.settings, place);
+  const display = resolveDisplay(options, { view: asked, mine, shared });
+  const everyone = resolveDisplay(options, { shared });
+  const groupText = (d: Display): string => options.groups.find((g) => g.id === d.group)?.text.toLowerCase() ?? d.group;
+  const sharedWords = `${VIEW_TEXT[everyone.view]}${everyone.view === 'board' || everyone.view === 'list' ? `, by ${groupText(everyone)}` : ''}`;
+  const remember = isView(asked) && options.views.includes(asked) && asked !== (mine.view ?? everyone.view) ? asked : undefined;
+
+  // The narrowing in force: a kind's state, due date, and fact chips, then the query (VAN-3042).
+  const state = def?.states.some((s) => s.id === q['state']) ? q['state'] : undefined;
+  const dated = def ? readsDue(def) : false;
+  const due = dated && (DUE_FILTERS as readonly string[]).includes(q['due'] ?? '') ? (q['due'] as DueFilter) : undefined;
+  const facts = def ? factsOf(def) : [];
+  const fact = q['fact'] && isFact(q['fact']) && facts.includes(q['fact']) ? q['fact'] : undefined;
+  const within: FindQuery = current ? { kinds: [current.prefix], ...(state ? { state } : {}), ...(due ? { due } : {}), ...(fact ? { fact } : {}) } : {};
+  const sort = sortOf(display.order);
+  let error: string | undefined;
+  const read = async (extra: FindQuery, limit: number): Promise<{ rows: readonly Row[]; total: number }> => {
+    const q2: FindQuery = { ...within, ...extra, ...(sort && !lineup ? { sort } : {}) };
+    const text = [base, filters.query].filter(Boolean).join(' ');
+    if (!text) return find(ctx, p, { ...q2, limit });
+    return runQuery(ctx, p, text, { within: q2, limit }).catch(async (err: unknown) => {
+      error = (err as Error).message;
+      return base ? runQuery(ctx, p, base, { within: q2, limit }).catch(() => ({ rows: [], total: 0 })) : find(ctx, p, { ...q2, limit });
+    });
+  };
+
+  const counts = current ? ((await find(ctx, p, { kinds: [current.prefix], countBy: 'state' })).counts ?? {}) : {};
+  const allItems = current ? Object.values(counts).reduce((s, x) => s + x, 0) : (await runQuery(ctx, p, base, { limit: 1 }).catch(() => ({ total: 0 }))).total;
+  const factCounts = current ? Object.fromEntries(await Promise.all(facts.map(async (f) => [f, (await find(ctx, p, { kinds: [current.prefix], fact: f, limit: 1 })).total] as const))) : {};
+  const dueCounts = current && dated ? { overdue: (await find(ctx, p, { kinds: [current.prefix], due: 'overdue', limit: 1 })).total, soon: (await find(ctx, p, { kinds: [current.prefix], due: 'soon', limit: 1 })).total } : undefined;
+  const matched = (await read({}, 1)).total;
+
+  // The rows the display draws.
+  const today = dayOf();
+  const weekAgo = new Date(Date.parse(`${today}T00:00:00Z`) - WEEK_DAYS * DAY_MS).toISOString().slice(0, 10);
+  const byState = current && display.group === 'state' && PER_STATE[display.view] !== undefined;
+  let rows: Row[] = [];
+  const parts = new Map<string, string>();
+  const stateCounts: Record<string, number> = {};
+  if (lineup || display.view === 'timeline' || display.view === 'path') rows = [];
+  else if (byState && current) {
+    const each = await Promise.all(current.definition.states.map(async (s) => {
+      const week = display.view === 'board' && s.class === 'done';
+      const got = await read({ state: s.id, ...(week ? { dates: [{ field: 'moved', from: weekAgo }] } : {}) }, PER_STATE[display.view]!);
+      stateCounts[s.id] = got.total;
+      return got.rows;
+    }));
+    rows = each.flat();
+  } else if (display.view === 'backlog') rows = [...(await read({ classes: ['not-started'] }, PAGE)).rows];
+  else rows = [...(await read({}, PAGE)).rows];
+  if (display.view === 'tree') {
+    const cols = await columnsFor(ctx, p, rows.map((r) => r.key), ['parts']);
+    const withParts = rows.filter((r) => (cols.get(r.key)?.['parts'] ?? 'none') !== 'none').slice(0, TREE_PARENTS);
+    const below = await Promise.all(withParts.map(async (r) => ({ parent: r.key, rows: (await find(ctx, p, { parent: r.key, limit: TREE_PARTS })).rows })));
+    const have = new Set(rows.map((r) => r.key));
+    for (const b of below) for (const c of b.rows) if (!have.has(c.key)) { have.add(c.key); rows.push(c); parts.set(c.key, b.parent); }
+  }
+  const keys = rows.map((r) => r.key);
+  const [cols, forecasts] = await Promise.all([columnsFor(ctx, p, keys, ['parent', 'parts', 'waits-on']), forecastsFor(ctx, p, keys)]);
+  const items: ItemRow[] = rows.map((r) => {
+    const c = { ...cols.get(r.key) };
+    if (parts.has(r.key)) c['parent'] = parts.get(r.key)!;
+    const f = forecasts.get(r.key);
+    return { ...r, columns: c, ...(f ? { forecast: f } : {}) };
+  });
+
+  const keep = { query: filters.query, due, fact };
+  const groupings = itemGroupings(def, items, {
+    ...(byState ? { stateCounts } : {}),
+    ...(current ? { stateMore: (s: string) => viewHref(ws, current.prefix, 'list', { ...keep, state: s }) } : {}),
+    ...(byState && display.view === 'board' ? { weekNote: 'Finished this week' } : {}),
+  });
+  const events = current ? await eventsOf(ctx, current) : undefined;
+  const mountQuery = current ? { ...(state ? { state } : {}), ...(due ? { due } : {}), ...(fact ? { fact } : {}), ...(filters.query && !error ? { query: filters.query } : {}) } : { query: error ? base : [base, filters.query].filter(Boolean).join(' ') };
+  const mount = (v: ViewId): string => roadmapMount(ws, current ? { prefix: current.prefix, name: current.name } : { prefix: '', name: `${ws.name} work` }, v as RoadmapLook, mountQuery, events, author, true);
+  const ranked = (order: string): boolean => Boolean(current) && order === 'rank' && !/\bsort:/.test(filters.query ?? '');
+  const source: ListSource = {
+    label: current ? `Views of ${current.prefix}` : 'Views of the work',
+    rows: items.map((r) => itemRowOf(def, r, kinds)),
+    total: matched,
+    props,
+    groupings,
+    options,
+    author,
+    pick: author && Boolean(current),
+    ranked,
+    mount,
+    empty: allItems ? (filters.query || state || due || fact ? 'No item you may see matches the filter.' : display.view === 'backlog' ? 'Nothing waits to start.' : 'No item here yet.') : current ? `<b>${current.prefix} has no items yet.</b> Agents make one with <code>vantage_write</code> to <code>${current.prefix}</code>.` : 'No work here yet.',
+    ...(byState ? {} : { more: `${Math.max(0, matched - items.length)} more; narrow it with the filter.` }),
+  };
+  const lineupMount = lineup ? roadmapMount(ws, { prefix: '', name: 'Lineup' }, 'lanes', { query: error ? base : [base, filters.query].filter(Boolean).join(' ') }, undefined, author, true) : undefined;
+  return {
+    kinds,
+    ...(current ? { current } : { all: { query: base, ...(dept ? { dept } : {}), ...(lineup ? { lineup: true as const } : {}) } }),
+    source,
+    display,
+    place,
+    sharedWords,
+    ...(author ? { sharedApi: `/api/v1/workspaces/${encodeURIComponent(ws.slug)}/displays/${encodeURIComponent(current?.prefix ?? 'all')}` } : {}),
+    ...(remember ? { remember } : {}),
+    ...(lineupMount ? { lineupMount } : {}),
+    all_items: allItems,
+    matched,
+    state,
+    due,
+    ...(dueCounts ? { dueCounts } : {}),
+    fact,
+    factCounts,
+    counts,
+    author,
+    filters,
+    saved,
+    ...(error ? { error } : {}),
+  };
+}

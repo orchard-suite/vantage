@@ -115,33 +115,35 @@ describe('items keep an order inside a horizon', () => {
     const wsId = (await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [ws.slug]))[0]!.id;
     await t.ctx.db.query("insert into grants (id, org_id, workspace_id, role, subject_kind, subject_id) values ('g1', $1, $2, 'viewer', 'user', $3)", [DEFAULT_ORG, wsId, viewer.principal.userId]);
     expect((await refused(put(t.ctx, viewer.principal, { item: 'RM-1', place: 'first' }, 'v1'))).status).toBe(403);
-    // The roadmap answers the items in their place, and says who may move them; only a writer's cards are picked.
+    // The board answers the items in their place, and says who may move them; only a writer's cards are picked and drag.
     const seen = await (await t.app.request(`/w/${ws.slug}?tab=work&kind=RM`, { headers: viewer.headers })).text();
-    expect(seen).toContain('class="rm-mount"');
-    expect(seen).not.toContain('data-pick');
+    expect(seen).toContain('class="ls ls-board');
+    expect(seen).not.toContain('class="wb-pick"');
+    expect(seen).not.toContain('draggable="true"');
     expect((await roadmapOf(t.ctx, viewer.principal, 'RM')).author).toBe(false);
     const mine = await (await t.app.request(`/w/${ws.slug}?tab=work&kind=RM`, { headers: me.headers })).text();
-    expect(mine).toContain('data-pick="1"');
+    expect(mine).toContain('class="wb-pick"');
+    expect(mine).toContain('draggable="true" data-drag');
     const read = await roadmapOf(t.ctx, me.principal, 'RM');
     expect(read.author).toBe(true);
     expect(read.items.map((i) => i.key)).toEqual(['RM-2', 'RM-1']);
   });
 
-  test('a roadmap opens on its roadmap, and its List chip and filter form keep the list', async () => {
+  test('a roadmap opens on its board by horizon, a link made before opens its view, and the filter keeps the view', async () => {
     const { t, p, ws, me } = await seeded();
     await put(t.ctx, p, { kind: 'RM', title: 'The cache ships', labels: { horizon: 'now' } }, 'l1');
     const page = async (q: string): Promise<string> => (await t.app.request(`/w/${ws.slug}?tab=work&kind=RM${q}`, { headers: me.headers })).text();
     const board = await page('');
-    expect(board).toContain('class="rm-mount"');
-    // A link made to the old board or timeline opens the roadmap on that look.
-    expect(await page('&look=board')).toContain('data-look="lanes"');
+    expect(board).toContain('class="ls ls-board');
+    // A link made to the old board or timeline opens that view.
+    expect(await page('&look=board')).toContain('class="ls ls-board');
     expect(await page('&look=timeline')).toContain('data-look="timeline"');
-    const href = board.match(/href="([^"]*look=list[^"]*)"/)?.[1]?.replaceAll('&amp;', '&');
+    const href = board.match(/href="([^"]*view=list[^"]*)"/)?.[1]?.replaceAll('&amp;', '&');
     expect(href).toBeDefined();
     const list = await (await t.app.request(href!, { headers: me.headers })).text();
     expect(list).not.toContain('class="rm-mount"');
-    expect(list).toContain('class="rows"');
-    expect(list).toContain('<input type="hidden" name="look" value="list">');
+    expect(list).toContain('class="ls ls-list');
+    expect(list).toContain('<input type="hidden" name="view" value="list">');
   });
 });
 

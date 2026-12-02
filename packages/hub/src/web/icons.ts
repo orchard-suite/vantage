@@ -51,6 +51,15 @@ const PATHS = {
   desk: 'M2.5 9h2.7l1 1.7h3.6l1-1.7h2.7M3.7 3.5h8.6l1.2 5.5v3.5a.7.7 0 0 1-.7.7H3.2a.7.7 0 0 1-.7-.7V9Z',
   floor: 'M3.5 5.5h9v7a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1ZM8 5.5V3.5M8 2.2h.01M6.3 8.8v.4M9.7 8.8v.4',
   spaces: 'M2.5 2.5h4v4h-4ZM4.5 6.5V12a1 1 0 0 0 1 1h3M4.5 9.5h4M8.5 7.5h5V11h-5Z',
+  rows: 'M2.5 4h11M2.5 8h11M2.5 12h11',
+  timeline: 'M2.5 4h6M5 8h7M3.5 12h5M13.5 2.5v11',
+  path: 'M4 4.5a1.5 1.5 0 1 0 0-.01ZM12 11.5a1.5 1.5 0 1 0 0-.01ZM5.5 4h3a2 2 0 0 1 2 2v4a2 2 0 0 0 2 2',
+  table: 'M2.5 3h11v10h-11ZM2.5 6.5h11M6.5 6.5V13',
+  tree: 'M3 3h4M5 3v8.5h3M5 7h3M10 7h3.5M10 11.5h3.5',
+  flow: 'M2.5 8h3M10.5 8h3M5.5 5.5h5v5h-5ZM13.5 8l-1.5-1.5M13.5 8 12 9.5',
+  filter: 'M2.5 4h11M4.5 8h7M6.5 12h3',
+  flag: 'M4 14V2.5M4 3h7.5l-1.5 2.75L11.5 8.5H4',
+  grip: 'M6 4h.01M10 4h.01M6 8h.01M10 8h.01M6 12h.01M10 12h.01',
   board: 'M2.5 3h3v10h-3ZM6.5 3h3v6.5h-3ZM10.5 3h3v8h-3Z',
   standard: 'M4 2.5h8v11l-4-2.5-4 2.5Z',
   shield: 'M8 2 13 4v4c0 3-2 5-5 6-3-1-5-3-5-6V4ZM6 8l1.5 1.5L10.5 6.5',
@@ -70,6 +79,6 @@ const PATHS = {
 export type IconName = keyof typeof PATHS;
 
 export function ico(name: IconName, size = 16): string {
-  const w = name === 'more' ? 2.4 : 1.5;
+  const w = name === 'more' || name === 'grip' ? 2.4 : 1.5;
   return `<svg width="${size}" height="${size}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${PATHS[name]}"/></svg>`;
 }
