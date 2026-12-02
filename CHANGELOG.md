@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.114.3](https://github.com/orchard-suite/vantage/compare/v4.114.2...v4.114.3) (2026-12-02)
+
+### Bug Fixes
+
+* **vantage:** ask for the reason a desk move needs ([195a0a8](https://github.com/orchard-suite/vantage/commit/195a0a8dd7a1875b338d0297462aaefb2d9685aa))
+
 ## [4.114.2](https://github.com/orchard-suite/vantage/compare/v4.114.1...v4.114.2) (2026-12-02)
 
 ### Bug Fixes
