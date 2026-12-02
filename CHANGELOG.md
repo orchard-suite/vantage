@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.118.0](https://github.com/orchard-suite/vantage/compare/v4.117.1...v4.118.0) (2026-12-02)
+
+### Features
+
+* **vantage:** one board with shared views ([2aceae5](https://github.com/orchard-suite/vantage/commit/2aceae5ce56d46e93f7bb516a33b80a21b1c726c))
+
 ## [4.117.1](https://github.com/orchard-suite/vantage/compare/v4.117.0...v4.117.1) (2026-12-02)
 
 ### Bug Fixes
