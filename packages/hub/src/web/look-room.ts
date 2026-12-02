@@ -32,10 +32,12 @@ export const ROOM_CSS = `
 .rm-card:hover{border-color:var(--line2)}
 .rm-ch{display:flex;align-items:center;gap:8px}
 .rm-size{margin-left:auto;padding:0 6px;border:1px solid var(--line);border-radius:var(--r-xs);font:var(--fs-xs)/18px var(--mono);color:var(--muted)}
-.rm-t{color:var(--ink);text-decoration:none;line-height:1.4;overflow-wrap:anywhere}
+.rm-t{color:var(--ink);text-decoration:none;line-height:1.4;min-height:24px;overflow-wrap:anywhere}
 .rm-t:hover{text-decoration:underline;text-underline-offset:2px}
 .rm-line{color:var(--muted);font-size:var(--fs-s)}
 .rm-more{align-self:center;justify-self:start}
+.rm-away{margin:0;padding:14px 16px;align-self:center;color:var(--ink2);line-height:1.5}
+.rm-away a:not(.key){color:var(--accent-ink)}
 .rm-none{margin:0;color:var(--muted);font-size:var(--fs-s)}
 .rm-lanes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;padding-top:4px}
 .rm-lane ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}

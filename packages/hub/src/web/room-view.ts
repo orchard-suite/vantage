@@ -19,7 +19,18 @@ import { nameOf } from './people.ts';
 import { agentFace, keyChip, pageHeader, personFace, segmented } from './grammar.ts';
 import { itemUrl } from './work-views.ts';
 import { plural } from './library.ts';
-import { CLASSES, DECIDED_DAYS, type RoomMember, type RoomModel } from './room.ts';
+import { CLASSES, DECIDED_DAYS, type RoomAway, type RoomMember, type RoomModel } from './room.ts';
+import { money, runHref } from './floor-card.ts';
+import { tookText } from '../tracking/runs-text.ts';
+
+/** An agent that holds nothing here: where it works now, its last step, how long, and what it spent, from the Floor. */
+function awayRow(a: RoomAway, now: number, names: ReadonlyMap<string, string>): string {
+  const r = a.run;
+  const item = r.item!;
+  const took = tookText(now - Date.parse(r.started));
+  const parts = [r.last ? escapeHtml(r.last.what) : '', escapeHtml(took), r.spend ? escapeHtml(money(r.spend.amount, r.spend.currency)) : ''].filter(Boolean).join(', ');
+  return `<div class="rm-row"><div class="rm-who">${agentFace(a.agent, r.live, 'lg')}<div><b>${escapeHtml(a.agent)}</b><span>Agent for ${escapeHtml(nameOf(a.for))}.</span>${r.live ? '<span class="rm-live">Working now</span>' : ''}</div></div><p class="rm-away">Holds nothing here. Working ${keyChip(item.key, itemUrl(item.workspace, item.key), { title: item.title, mark: { ring: item.class } })} in ${escapeHtml(names.get(item.workspace) ?? item.workspace)}${parts ? `: ${parts}` : ''}. <a href="${escapeHtml(runHref(r.id))}">Open its run</a></p></div>`;
+}
 
 /** How many of a member's items the Room shows before it sends the reader to the board. */
 const SHOWN = 4;
@@ -44,6 +55,9 @@ export interface RoomPage {
   readonly badges?: string;
   /** What the space is about: its scope's and program's profiles, under the lanes. */
   readonly about?: string;
+  readonly now?: number;
+  /** Each space the reader may open by slug, for where an agent works now. */
+  readonly spaceNames?: ReadonlyMap<string, string>;
 }
 
 const base = (ws: AccessibleWorkspace): string => `/w/${encodeURIComponent(ws.slug)}`;
@@ -109,7 +123,7 @@ export function roomHtml(m: RoomPage): string {
   const views = m.hasWork ? `<div class="rm-views">${segmented('View', [{ label: 'Room', icon: 'layers', href: base(m.ws), pressed: true }, { label: 'Boards', icon: 'board', href: work }])}</div>` : '';
   const mine = new Set(m.me.map((x) => x.toLowerCase()));
   const isMe = (x: RoomMember): boolean => x.kind === 'person' && mine.has(x.who.toLowerCase());
-  const rows = r.members.map((x) => memberRow(x, isMe(x), work)).join('');
+  const rows = `${r.members.map((x) => memberRow(x, isMe(x), work)).join('')}${r.away.map((a) => awayRow(a, m.now ?? Date.now(), m.spaceNames ?? new Map())).join('')}`;
   const holds = m.hasWork
     ? `<section class="rm-holds" aria-labelledby="rm-h"><h2 id="rm-h">Who holds what now<span class="rm-by">by person and agent</span></h2>${rows ? `<div class="rm-grid">${rows}</div>` : '<p class="rm-none">Nobody holds anything here now. Open work waits under Next.</p>'}${r.heldTotal > r.members.reduce((n, x) => n + x.held.length, 0) ? `<p class="rm-none">The Room reads the newest held items; <a href="${escapeHtml(work)}">the boards</a> hold every one.</p>` : ''}</section>`
     : '';

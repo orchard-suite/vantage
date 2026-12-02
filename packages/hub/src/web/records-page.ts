@@ -36,6 +36,26 @@ export interface RecordsModel {
   /** Each record in an open clash, with the records it clashes with, by citation. */
   readonly clashes: ReadonlyMap<string, readonly string[]>;
   readonly filter: RecordsFilter;
+  /** Who rules the space's records under its ruling policy, and the layer that names them. */
+  readonly ruledBy?: { readonly people: readonly string[]; readonly by: string };
+}
+
+/**
+ * The records in the order the list draws them: those that wait on the
+ * reader first, then each category in the registry's order, newest first
+ * within it. The record page steps through the same order with J and K.
+ */
+export function recordOrder(all: readonly Decision[], ruleable: ReadonlySet<string>, categories: readonly { readonly digit: number }[]): Decision[] {
+  const waiting = all.filter((d) => ruleable.has(d.id));
+  const rest = all.filter((d) => !ruleable.has(d.id));
+  return [...waiting, ...categories.flatMap((c) => rest.filter((d) => d.category === c.digit)), ...rest.filter((d) => !categories.some((c) => c.digit === d.category))];
+}
+
+/** Who rules, as the header says it: "Ruled by Avery Example and Blake Example". */
+export function ruledByText(r: NonNullable<RecordsModel['ruledBy']>): string {
+  const names = r.people.map((x) => nameOf(x));
+  if (!names.length) return 'Ruled by an admin, as no policy names a ruler';
+  return `Ruled by ${names.length < 3 ? names.join(' and ') : `${names.slice(0, 2).join(', ')}, and ${names.length - 2} more`}`;
 }
 
 /** How many rows a category shows before the rest fold. */
@@ -87,7 +107,7 @@ export function recordsHtml(m: RecordsModel): string {
   if (!cur) return `<div class="records">${pageHeader({ tile: { form: 'records' }, title: 'Decision records' })}<p class="none-here"><b>No decision registry here yet.</b> An author makes one with <code>vantage_registries</code> or <code>POST /api/v1/workspaces/${escapeHtml(m.ws.slug)}/registries</code>.</p></div>`;
   const f = m.filter;
   const cats = cur.categories.filter((c) => m.all.some((d) => d.category === c.digit));
-  const sub = [keyChip(cur.prefix, href(m, {})), escapeHtml(`${plural(m.all.length, 'record')} in ${plural(cats.length, 'category', 'categories')}`)];
+  const sub = [keyChip(cur.prefix, href(m, {})), ...(m.ruledBy ? [`<span title="${escapeHtml(`By ${m.ruledBy.by}`)}">${escapeHtml(ruledByText(m.ruledBy))}</span>`] : []), escapeHtml(`${plural(m.all.length, 'record')} in ${plural(cats.length, 'category', 'categories')}`)];
   const switcher = m.registries.length > 1 ? menuButton({ label: cur.name, ariaLabel: 'Registry', align: 'left', items: m.registries.map((r) => ({ label: `${r.prefix} ${r.name}`, href: href(m, { registry: r.prefix }), checked: r.prefix === cur.prefix })) }) : '';
   const head = pageHeader({ tile: { form: 'records' }, title: m.registries.length > 1 ? cur.name : 'Decision records', sub, actions: create });
   const statuses = (['proposed', 'accepted', 'superseded', 'declined', 'deprecated'] as const).filter((s) => s === f.status || m.all.some((d) => d.status === s));
@@ -112,5 +132,27 @@ export function recordsHtml(m: RecordsModel): string {
 }
 
 /** Narrows the rows as the reader types, by the words each row carries; Enter asks the hub, which reads the whole record. */
-export const RECORDS_SCRIPT = `(function(){var q=document.querySelector('[data-records-filter]'),list=document.querySelector('[data-records]'),none=document.querySelector('[data-records-none]');if(!q||!list)return;
+export const RECORDS_SCRIPT = `(function(){document.addEventListener('keydown',function(e){if(e.metaKey||e.ctrlKey||e.altKey||(e.key!=='j'&&e.key!=='k')||vtTyping(e.target))return;var rows=[].slice.call(document.querySelectorAll('[data-records] .rc-row:not([hidden]) .rc-t>a')).filter(function(a){return a.offsetParent});if(!rows.length)return;e.preventDefault();var i=rows.indexOf(document.activeElement);i=i<0?(e.key==='j'?0:rows.length-1):Math.max(0,Math.min(rows.length-1,i+(e.key==='j'?1:-1)));rows[i].focus();rows[i].closest('.rc-row').scrollIntoView({block:'nearest'})});var q=document.querySelector('[data-records-filter]'),list=document.querySelector('[data-records]'),none=document.querySelector('[data-records-none]');if(!q||!list)return;
 q.addEventListener('input',function(){var w=q.value.trim().toLowerCase().split(/\\s+/).filter(Boolean),seen=0;list.querySelectorAll('.rc-row').forEach(function(r){var hide=w.some(function(x){return r.getAttribute('data-words').indexOf(x)<0});r.hidden=hide;if(!hide)seen++;var n=r.nextElementSibling;if(n&&n.classList.contains('dec-row-rule'))n.hidden=hide});list.querySelectorAll('.rc-more').forEach(function(d){if(w.length)d.open=true});if(none)none.hidden=seen>0||!w.length})})();`;
+
+/** Where a record sits in its list, and the records before and after it, for J and K on its page. */
+export interface RecordSteps {
+  readonly at: number;
+  readonly total: number;
+  readonly prev?: string;
+  readonly next?: string;
+}
+
+export function recordSteps(order: readonly Decision[], ref: string): RecordSteps | undefined {
+  const i = order.findIndex((d) => d.ref === ref);
+  if (i < 0 || order.length < 2) return undefined;
+  const prev = order[i - 1];
+  const next = order[i + 1];
+  return { at: i + 1, total: order.length, ...(prev ? { prev: recordUrl(prev.workspace, prev.ref) } : {}), ...(next ? { next: recordUrl(next.workspace, next.ref) } : {}) };
+}
+
+/** The marker a record page carries for J and K: where it sits, and the pages before and after it. */
+export const stepsMark = (s: RecordSteps): string => `<p class="rc-steps" data-steps${s.prev ? ` data-prev="${escapeHtml(s.prev)}"` : ''}${s.next ? ` data-next="${escapeHtml(s.next)}"` : ''}>${s.at} of ${s.total} in this list<span class="rc-keys"><kbd>J</kbd> <kbd>K</kbd> next and previous</span></p>`;
+
+/** J opens the next record and K the one before, never while the reader types. */
+export const STEP_SCRIPT = `document.addEventListener('keydown',function(e){if(e.metaKey||e.ctrlKey||e.altKey||(e.key!=='j'&&e.key!=='k')||vtTyping(e.target))return;var s=document.querySelector('[data-steps]');var to=s&&s.getAttribute(e.key==='j'?'data-next':'data-prev');if(to){e.preventDefault();location.assign(to)}});`;

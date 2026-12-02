@@ -64,6 +64,21 @@ export const RECORDS_CSS = `
 .sd-t p{margin:0;line-height:22px;overflow-wrap:anywhere}
 .sd-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;color:var(--muted);font-size:var(--fs-s)}
 .sd-meta .pill{text-decoration:none;min-height:24px}
+.rc-steps{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin:0 0 -6px;color:var(--muted);font-size:var(--fs-s)}
+.rc-keys{display:inline-flex;align-items:center;gap:4px}
+@media (max-width:640px){.rc-keys{display:none}}
+.sd-compare{border:1px solid var(--line);border-radius:var(--r-l);background:var(--panel);overflow:hidden}
+.sd-compare h2{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0;padding:10px 16px;background:var(--sunken);font:var(--w-medium) var(--fs-l)/1.4 var(--font)}
+.sd-compare h2 .ct{color:var(--muted);font-weight:400;font-size:var(--fs-s)}
+.sd-compare h2 .btn{margin-left:auto}
+.sd-compare ol{list-style:none;margin:0;padding:0}
+.sd-cmp{display:grid;grid-template-columns:72px minmax(0,1fr);gap:4px 12px;padding:12px 16px;border-top:1px solid var(--line)}
+.sd-cmpw{font-size:var(--fs-s);font-weight:var(--w-medium);line-height:22px}
+.sd-cmp.added .sd-cmpw{color:var(--ok-ink)}
+.sd-cmp.removed .sd-cmpw{color:var(--bad-ink)}
+.sd-cmp.changed .sd-cmpw{color:var(--warn-ink)}
+.sd-cmp .sd-t p{display:flex;gap:10px;align-items:flex-start}
+.sd-cmp.removed .sd-t p span,.sd-was span{text-decoration:line-through;color:var(--muted)}
 .sd-side,.ex-side{display:flex;flex-direction:column;gap:14px;min-width:0}
 .sd-card{display:flex;flex-direction:column;gap:8px;padding:14px 16px;border:1px solid var(--line);border-radius:var(--r-l);background:var(--panel)}
 .sd-card.bad{border-color:var(--bad-line)}

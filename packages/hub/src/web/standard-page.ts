@@ -9,10 +9,10 @@ import { recordUrl } from '../decisions/read.ts';
 import { calendarDay, dayOf } from '../day.ts';
 import { escapeHtml } from './html.ts';
 import { ico } from './icons.ts';
-import { keyChip, pageHeader, personLine, segmented } from './grammar.ts';
+import { keyChip, menuButton, pageHeader, personLine, segmented } from './grammar.ts';
 import { plural } from './library.ts';
 import { BOTH, type StandardLine } from '../standards/model.ts';
-import { ownLine, type StandardModel } from './standard-data.ts';
+import { ownLine, type LineChange, type StandardModel } from './standard-data.ts';
 
 /** The binding word as a chip: must solid, should bordered, may dashed. */
 export function bindingChip(word: string): string {
@@ -22,6 +22,18 @@ export function bindingChip(word: string): string {
 
 const base = (m: StandardModel): string => `/w/${encodeURIComponent(m.ws.slug)}/standard`;
 const exceptionHref = (m: StandardModel, n: number): string => `${base(m)}/exceptions/${n}`;
+
+const CHANGE_WORD: Record<LineChange['change'], string> = { added: 'Added', removed: 'Removed', changed: 'Changed' };
+
+/** What changed between the shown edition and the one picked: each line added, removed, or changed, the old words struck through. */
+function compareSection(m: StandardModel, shown: number, c: NonNullable<StandardModel['compare']>): string {
+  const [from, to] = c.version < shown ? [c.version, shown] : [shown, c.version];
+  const count = (k: LineChange['change']): number => c.changes.filter((x) => x.change === k).length;
+  const said = c.changes.length ? (['added', 'changed', 'removed'] as const).filter((k) => count(k)).map((k) => `${count(k)} ${k}`).join(', ') : 'no line changed';
+  const words = (x: { binding: string; line: string }): string => `${bindingChip(x.binding)}<span>${escapeHtml(x.line)}</span>`;
+  const rows = c.changes.map((x) => `<li class="sd-cmp ${x.change}"><span class="sd-cmpw">${CHANGE_WORD[x.change]}</span><div class="sd-t">${x.before && x.change !== 'added' ? `<p class="sd-was">${words(x.before)}</p>` : ''}${x.after ? `<p>${words(x.after)}</p>` : ''}<div class="sd-meta">${keyChip(x.ref, recordUrl(x.workspace, x.ref))}</div></div></li>`).join('');
+  return `<section class="sd-compare" aria-labelledby="sd-cmp-h"><h2 id="sd-cmp-h">Edition ${to} against edition ${from}<span class="ct">${escapeHtml(said)}</span><a class="btn sm" href="${escapeHtml(m.newest !== undefined ? `${base(m)}?edition=${shown}` : base(m))}">${ico('close', 14)}Close</a></h2>${rows ? `<ol>${rows}</ol>` : ''}</section>`;
+}
 
 export function standardHtml(m: StandardModel, spaceName: string): string {
   const e = m.edition;
@@ -55,12 +67,15 @@ export function standardHtml(m: StandardModel, spaceName: string): string {
   const steward = e.manifest.steward ? personLine(e.manifest.steward) : '';
   const scopesFrom = new Set(lines.map((l) => l.from)).size;
   const sub = [escapeHtml(m.title), escapeHtml(`Edition ${e.version}${e.publishedAt ? `, published ${calendarDay(dayOf(e.publishedAt))}` : ''}`), escapeHtml(`${plural(lines.length, 'line')} from ${plural(scopesFrom, 'scope')}`), steward ? `Steward ${steward}` : ''];
-  const head = pageHeader({ tile: { form: 'standard' }, title: `The standard for ${spaceName}`, sub, actions: propose });
+  const others = m.editions.filter((x) => x.state === 'published' && x.version !== e.version);
+  const compareHref = (v: number): string => `${base(m)}?${new URLSearchParams({ ...(m.newest !== undefined ? { edition: String(e.version) } : {}), compare: String(v) }).toString()}`;
+  const compare = others.length ? menuButton({ label: 'Compare editions', ariaLabel: 'Compare this edition with another', items: others.map((x) => ({ label: `With edition ${x.version}`, href: compareHref(x.version), ...(m.compare ? { checked: m.compare.version === x.version } : {}) })) }) : '';
+  const head = pageHeader({ tile: { form: 'standard' }, title: `The standard for ${spaceName}`, sub, actions: `${compare}${propose}` });
   const old = m.newest !== undefined ? `<div class="banner"><span>You read edition ${e.version}. <a href="${escapeHtml(base(m))}">Edition ${m.newest}</a> is the newest.</span></div>` : '';
   const binds = `<section class="sd-card" aria-labelledby="sd-b"><h2 id="sd-b">Who it binds</h2><p class="sd-who"><b>${escapeHtml(spaceName)}</b><span>This space, and every agent that works in it, reads this edition before it builds.</span></p></section>`;
   const conflictCard = conflicts.length ? `<section class="sd-card bad" aria-labelledby="sd-c"><h2 id="sd-c"><span class="rc-dot bad" aria-hidden="true"></span>Open conflicts<span class="ct">${conflicts.length}</span></h2>${conflicts.map((c) => `<p>Line ${number.get(c.lines[0]) ?? c.lines[0]} and line ${number.get(c.lines[1]) ?? c.lines[1]} clash. ${c.holds === BOTH ? 'Both hold until the ruling.' : `${escapeHtml(c.holds)} holds until the ruling.`} Decided by ${c.lines.map((r) => keyChip(r, recordUrl(m.ws.slug, r))).join(' and ')}.</p><a class="btn sm" href="/conflicts/${c.conflict}">Open conflict ${c.conflict}${ico('right', 12)}</a>`).join('')}</section>` : '';
   const excCard = e.body.exceptions.length ? `<section class="sd-card" aria-labelledby="sd-e"><h2 id="sd-e">Exceptions in force<span class="ct">${e.body.exceptions.length}</span></h2><ul class="sd-list">${e.body.exceptions.map((x) => `<li>${ico('shield', 14)}<div><a href="${escapeHtml(exceptionHref(m, x.exception))}">Exception ${x.exception} to ${escapeHtml(x.line)}</a><span>Line ${number.get(x.line) ?? x.line}, ends ${escapeHtml(calendarDay(x.ends))}</span></div></li>`).join('')}</ul></section>` : '';
   const eds = m.editions.filter((x) => x.state === 'published').slice(0, 6);
   const edCard = eds.length ? `<section class="sd-card" aria-labelledby="sd-ed"><h2 id="sd-ed">Editions</h2><ul class="sd-list">${eds.map((x) => `<li><div><a href="${escapeHtml(`${base(m)}?edition=${x.version}`)}"${x.version === e.version ? ' aria-current="page"' : ''}>Edition ${x.version}</a><span>${escapeHtml(`${x.published_at ? `${calendarDay(dayOf(x.published_at))}, ` : ''}${plural(x.lines, 'line')}, ${plural(x.changes, 'change')}`)}</span></div></li>`).join('')}</ul></section>` : '';
-  return `<div class="standard">${head}${old}<div class="sd-body"><div class="sd-main">${filters ? `<div class="sd-bar">${filters}</div>` : ''}${groups.join('') || '<p class="none-here">No line comes from there.</p>'}</div><aside class="sd-side" aria-label="About this standard">${binds}${conflictCard}${excCard}${edCard}</aside></div></div>`;
+  return `<div class="standard">${head}${old}${m.compare ? compareSection(m, e.version, m.compare) : ''}<div class="sd-body"><div class="sd-main">${filters ? `<div class="sd-bar">${filters}</div>` : ''}${groups.join('') || '<p class="none-here">No line comes from there.</p>'}</div><aside class="sd-side" aria-label="About this standard">${binds}${conflictCard}${excCard}${edCard}</aside></div></div>`;
 }

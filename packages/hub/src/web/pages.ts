@@ -20,7 +20,7 @@ import { headVersion } from '../documents/repo.ts';
 import { embedHtml, messageHtml, passcodeHtml, viewerHtml } from './html.ts';
 import { homeHtml } from './home.ts';
 import { readerIdentity, homeDocuments, thumbnailArtifacts } from './home-data.ts';
-import type { FramePlace } from './frame.ts';
+import type { FramePlace, PageAction } from './frame.ts';
 import type { HomeUser } from './home.ts';
 import { listRegistries, present, recordUrl, requireDecision } from '../decisions/read.ts';
 import { refOf, revisionsOf } from '../decisions/repo.ts';
@@ -55,7 +55,8 @@ import { floorRoutes } from './floor-routes.ts';
 import { flowRoutes } from './flow-routes.ts';
 import { conflictRoutes } from './conflict-routes.ts';
 import { mine } from '../tracking/mine.ts';
-import { spacePages, recordsHref } from './space-routes.ts';
+import { spacePages, recordsHref, recordListOrder } from './space-routes.ts';
+import { recordSteps, stepsMark, STEP_SCRIPT } from './records-page.ts';
 import { personNotifications } from '../notify/notify.ts';
 import { apiHtml } from './api-page.ts';
 import { API_VERSION } from '../api/index.ts';
@@ -233,7 +234,10 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const body = decisionBody(d!, workspace, links, await decisionCitations(ctx, p, refOf(row)), ruling, around);
     // The Inbox's pane asks for the record alone.
     if (c.req.query('pane')) return c.html(`<div class="pane">${body}</div>`);
-    return c.html(appPage({ title: `${d!.ref} ${d!.title}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'workspace', slug: workspace.slug }, node: `records:${row.prefix}`, agents, body, crumbs: [{ label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` }, { label: `${row.prefix} records`, href: recordsHref(workspace.slug, { registry: row.prefix }) }, { label: d!.ref }] }, `${ruling ? RULE_SCRIPT : ''}${COMMENT_SCRIPT}`));
+    // J and K step through the records in the order the space's list draws them.
+    const steps = recordSteps(await recordListOrder(ctx, p, workspace.slug, row.prefix), d!.ref);
+    const stepActs: PageAction[] = steps ? [...(steps.prev ? [{ label: 'Previous record (K)', icon: 'left' as const, href: steps.prev }] : []), ...(steps.next ? [{ label: 'Next record (J)', icon: 'right' as const, href: steps.next }] : [])] : [];
+    return c.html(appPage({ title: `${d!.ref} ${d!.title}`, actions: stepActs, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'workspace', slug: workspace.slug }, node: `records:${row.prefix}`, agents, body: `${steps ? stepsMark(steps) : ''}${body}`, crumbs: [{ label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` }, { label: `${row.prefix} records`, href: recordsHref(workspace.slug, { registry: row.prefix }) }, { label: d!.ref }] }, `${ruling ? RULE_SCRIPT : ''}${COMMENT_SCRIPT}${steps ? STEP_SCRIPT : ''}`));
   });
 
   app.route('/admin', adminRoutes(ctx, frameUser, agents));

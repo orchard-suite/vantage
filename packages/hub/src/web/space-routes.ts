@@ -28,7 +28,9 @@ import { accessPills, scopesHtml } from './workspace.ts';
 import { roomModel } from './room.ts';
 import { roomHtml } from './room-view.ts';
 import { listConflicts } from '../standards/repo.ts';
-import { recordsHtml, RECORDS_SCRIPT, type RecordsModel } from './records-page.ts';
+import { workspaceAuthority } from '../governance/workspace-authority.ts';
+import { recordOrder, recordsHtml, RECORDS_SCRIPT, type RecordsModel } from './records-page.ts';
+import type { Decision } from '../decisions/types.ts';
 import { standardModel, exceptionModel } from './standard-data.ts';
 import { standardHtml } from './standard-page.ts';
 import { exceptionHtml, EXCEPTION_SCRIPT } from './exception-page.ts';
@@ -46,6 +48,14 @@ export function recordsHref(slug: string, q: Readonly<Record<string, string | un
   const p = new URLSearchParams(Object.entries(q).filter((e): e is [string, string] => !!e[1]));
   const s = p.toString();
   return `/w/${encodeURIComponent(slug)}/records${s ? `?${s}` : ''}`;
+}
+
+/** A registry's records in the order its list draws them for this reader, for J and K on a record's page. */
+export async function recordListOrder(ctx: AppContext, p: Principal, slug: string, prefix: string): Promise<Decision[]> {
+  const registry = (await listRegistries(ctx, p, slug)).find((r) => r.prefix === prefix);
+  if (!registry) return [];
+  const all = await listDecisions(ctx, p, prefix);
+  return recordOrder(all, await ruleableIds(ctx.dbRead, p, all.filter((d) => d.status === 'proposed').map((d) => d.id)), registry.categories);
 }
 
 export function spacePages(ctx: AppContext, frameUser: FrameUserOf, agents: AgentSetup): SpacePages {
@@ -90,7 +100,7 @@ export function spacePages(ctx: AppContext, frameUser: FrameUserOf, agents: Agen
     const name = spaceName(ws, p.userId);
     const where = program ? `Program in ${scope?.name ?? program.above[program.above.length - 1]?.name ?? 'the estate'}` : scope ? `${ws.kind === 'personal' ? 'Personal space' : 'Space'} in ${scope.name}` : ws.kind === 'personal' ? 'Your own space' : '';
     const visit = at.visiting ? `<div class="banner"><span>You see this ${ws.kind === 'personal' ? 'personal space' : 'workspace'} as an org admin. It is not shared with you, so it stays out of your sidebar. Find it again in Admin, under Workspaces.</span></div>` : '';
-    const body = roomHtml({ ws, name, room: await roomModel(ctx, p, kinds, registries, me), docs, docsTotal: docs.length, ...(where ? { where } : {}), me, hasWork: kinds.length > 0, above: `${visit}${source ? lockLine(ws, source) : ''}`, badges: `${accessPills(ws)}${source ? mirrorHead(source) : ''}`, about: scopesHtml(scope, program) });
+    const body = roomHtml({ ws, name, room: await roomModel(ctx, p, ws, kinds, registries, me), docs, docsTotal: docs.length, ...(where ? { where } : {}), me, hasWork: kinds.length > 0, above: `${visit}${source ? lockLine(ws, source) : ''}`, badges: `${accessPills(ws)}${source ? mirrorHead(source) : ''}`, about: scopesHtml(scope, program), spaceNames: new Map(at.workspaces.map((w) => [w.slug, spaceName(w, p.userId)])) });
     return framed(c, p, at, { title: name, node: 'room', crumbs: [{ label: name }], body });
   };
 
@@ -110,7 +120,10 @@ export function spacePages(ctx: AppContext, frameUser: FrameUserOf, agents: Agen
     }
     const status = STATUSES.find((s) => s === q['status']);
     const category = q['category'] !== undefined && /^\d$/.test(q['category']) ? Number(q['category']) : undefined;
-    const model: RecordsModel = { ws: at.ws, registries, ...(current ? { current } : {}), all, ruleable, clashes, filter: { ...(status ? { status } : {}), ...(category !== undefined ? { category } : {}), ...(q['q']?.trim() ? { q: q['q'].trim() } : {}) } };
+    const authority = current ? await workspaceAuthority(ctx.dbRead, p, at.ws) : undefined;
+    const policyFrom = authority?.records.from.rulers;
+    const ruledBy = authority ? { people: authority.rulers, by: policyFrom ? `the policy of ${authority.layerNames[policyFrom] ?? policyFrom}` : "the default: the record owner, its decision makers, and the space owner" } : undefined;
+    const model: RecordsModel = { ws: at.ws, registries, ...(ruledBy ? { ruledBy } : {}), ...(current ? { current } : {}), all, ruleable, clashes, filter: { ...(status ? { status } : {}), ...(category !== undefined ? { category } : {}), ...(q['q']?.trim() ? { q: q['q'].trim() } : {}) } };
     const name = spaceName(at.ws, p.userId);
     return framed(c, p, at, { title: `${current?.name ?? 'Records'}`, node: current ? `records:${current.prefix}` : 'records', crumbs: [{ label: name, href: `/w/${encodeURIComponent(at.ws.slug)}` }, { label: 'Records' }], body: recordsHtml(model), script: `${ruleable.size ? RULE_SCRIPT : ''}${RECORDS_SCRIPT}` });
   });
@@ -120,7 +133,7 @@ export function spacePages(ctx: AppContext, frameUser: FrameUserOf, agents: Agen
     if (!p) throw unauthorized();
     const at = await open(p, c.req.param('workspace'));
     const asked = Number(c.req.query('edition'));
-    const m = await standardModel(ctx, p, at.ws, Number.isInteger(asked) && asked > 0 ? asked : undefined, c.req.query('from'));
+    const m = await standardModel(ctx, p, at.ws, Number.isInteger(asked) && asked > 0 ? asked : undefined, c.req.query('from'), Number(c.req.query('compare')) || undefined);
     const name = spaceName(at.ws, p.userId);
     return framed(c, p, at, { title: `Standard for ${name}`, node: 'standard', crumbs: [{ label: name, href: `/w/${encodeURIComponent(at.ws.slug)}` }, { label: 'Standard' }], body: standardHtml(m, name) });
   });

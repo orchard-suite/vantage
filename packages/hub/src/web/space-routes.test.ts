@@ -25,6 +25,7 @@ describe("a space's pages", () => {
     await send('POST', '/workspaces/beacon/registries', { prefix: 'BEA', name: 'Beacon decisions' });
     const base = { decidedOn: '2026-11-20', context: 'Why.', consequences: 'What follows.' };
     await send('POST', '/registries/BEA/decisions', { ...base, category: 3, title: 'Releases are signed', decision: 'A release carries a signed proof.', deciders: ['ada@example.com'], position: { line: 'Every release carries a signed proof', binding: 'must', binds: ['systems'] } });
+    await send('POST', '/registries/BEA/decisions', { ...base, category: 3, title: 'Runs log their cost', decision: 'Every run logs its cost.', deciders: ['ada@example.com'], position: { line: 'Every run logs its cost against its item', binding: 'should', binds: ['agents'] } });
     await send('POST', '/registries/BEA/decisions', { ...base, category: 1, status: 'proposed', owner: 'ada@example.com', title: 'Runs show their spend', decision: 'Each run shows its spend.', position: { line: 'Each run shows its spend beside its budget', binding: 'should', binds: ['agents'] } }, blake.headers);
     await createWorker(t.ctx).drain();
     const asked = (await send('POST', '/text/write', { writes: [{ address: 'exceptions', text: '---\nline: BEA-3001\ncovers:\n  scope: platform\nsafeguard: The pipeline checks the proof first.\nends: 2099-01-31\n---\n\nThe signer is down for a week.\n' }] }, blake.headers)) as { results: { message: string }[] };
@@ -47,10 +48,10 @@ describe("a space's pages", () => {
   test('every count of a space comes from one place, so the panel and the pages agree', async () => {
     const html = await page('/w/beacon');
     expect(html).toMatch(/<span class="key">BCN<\/span>Beacon roadmap<\/span><span class="ct">3<\/span>/);
-    expect(html).toMatch(/Records <span class="key">BEA<\/span><\/span><span class="ct">2<\/span>/);
+    expect(html).toMatch(/Records <span class="key">BEA<\/span><\/span><span class="ct">3<\/span>/);
     expect(html).toContain('aria-label="3 items: 2 not started, 1 in progress"');
     const records = await page('/w/beacon/records');
-    expect(records).toContain('2 records in 2 categories');
+    expect(records).toContain('3 records in 2 categories');
     // A kind's definition is setup, never one of the space's documents.
     expect(html).not.toMatch(/<span class="t">Docs<\/span><span class="ct">/);
   });
@@ -89,5 +90,22 @@ describe("a space's pages", () => {
     const res = await get('/w/beacon?tab=nope');
     expect(res.status).toBe(302);
     expect(res.headers.get('location')).toBe('/w/beacon');
+  });
+
+  test('the records header says who rules them, and J and K step through the list and from record to record', async () => {
+    const list = await page('/w/beacon/records');
+    expect(list).toMatch(/<span title="By [^"]+">Ruled by [^<]+<\/span>/);
+    expect(list).toContain("addEventListener('keydown'");
+    const html = await page('/w/beacon/decisions/BEA-3002');
+    expect(html).toMatch(/<p class="rc-steps" data-steps data-prev="\/w\/beacon\/decisions\/BEA-[0-9]+"( data-next="[^"]+")?>/);
+    expect(html).toContain('aria-label="Previous record (K)"');
+  });
+
+  test('the standard compares its edition with an earlier one, line by line', async () => {
+    const html = await page('/w/beacon/standard');
+    expect(html).toContain('Compare editions');
+    const cmp = await page('/w/beacon/standard?compare=1');
+    expect(cmp).toContain('Edition 2 against edition 1');
+    expect(cmp).toMatch(/<li class="sd-cmp added"><span class="sd-cmpw">Added<\/span>.*Every run logs its cost against its item/);
   });
 });

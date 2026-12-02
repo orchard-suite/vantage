@@ -14,6 +14,8 @@ import { find, FIND_LIMIT } from '../tracking/read.ts';
 import { listDecisions } from '../decisions/read.ts';
 import { dayOf } from '../day.ts';
 import { normalAddress } from '../auth/people.ts';
+import { agentLabel } from '../auth/agents.ts';
+import { floorRuns, type FloorRun } from '../floor/read.ts';
 
 export const CLASSES = ['not-started', 'in-progress', 'done', 'parked'] as const;
 
@@ -44,6 +46,34 @@ export interface RoomModel {
   readonly decidedTotal: number;
   /** Proposed records in the space's registries. */
   readonly proposed: number;
+  /** Agents that worked here lately and hold nothing here now, each with the run it works elsewhere. */
+  readonly away: readonly RoomAway[];
+}
+
+/** An agent that worked in the space lately, holds nothing in it now, and works elsewhere: its run there, from the Floor (VAN-5017). */
+export interface RoomAway {
+  /** The agent's label, as items name it. */
+  readonly agent: string;
+  readonly for: string;
+  readonly run: FloorRun;
+}
+
+/**
+ * The agents that acted in the space within the Floor's window, hold
+ * nothing in it now, and claim an item in another space: each with that
+ * run, newest heard first. An agent idle everywhere is left out; it is on
+ * the Floor.
+ */
+export function awayAgents(here: readonly FloorRun[], everywhere: readonly FloorRun[], members: readonly RoomMember[], slug: string): RoomAway[] {
+  const holding = new Set(members.filter((m) => m.kind === 'agent').map((m) => m.who));
+  const seen = new Map<string, FloorRun>();
+  for (const r of here) if (!holding.has(agentLabel(r.agent)) && !seen.has(r.agent.id)) seen.set(r.agent.id, r);
+  const out: RoomAway[] = [];
+  for (const [id, r] of seen) {
+    const run = everywhere.filter((x) => x.agent.id === id && x.state === 'working' && x.claimed && x.item && x.item.workspace !== slug).sort((a, b) => b.heard.localeCompare(a.heard))[0];
+    if (run) out.push({ agent: agentLabel(r.agent), for: run.person.name, run });
+  }
+  return out.sort((a, b) => b.run.heard.localeCompare(a.run.heard));
 }
 
 /** How far back Decided lately looks. */
@@ -75,7 +105,7 @@ export function groupRoom(rows: readonly Row[], me: readonly string[] = []): Roo
     .map((m) => ({ kind: m.kind, who: m.who, ...(m.for ? { for: m.for } : {}), ...(m.kind === 'agent' ? { live: m.live } : {}), held: m.held }));
 }
 
-export async function roomModel(ctx: AppContext, p: Principal, kinds: readonly KindRow[], registries: readonly Registry[], me: readonly string[]): Promise<RoomModel> {
+export async function roomModel(ctx: AppContext, p: Principal, ws: { readonly id: string; readonly slug: string }, kinds: readonly KindRow[], registries: readonly Registry[], me: readonly string[]): Promise<RoomModel> {
   const prefixes = kinds.map((k) => k.prefix);
   const none = { rows: [] as Row[], total: 0 };
   const [counted, held, nextUp, unheld, records] = await Promise.all([
@@ -85,6 +115,11 @@ export async function roomModel(ctx: AppContext, p: Principal, kinds: readonly K
     prefixes.length ? find(ctx, p, { kinds: prefixes, open: true, held: false, limit: LANE }) : Promise.resolve(none),
     Promise.all(registries.map((r) => listDecisions(ctx, p, r.prefix))),
   ]);
+  const members = groupRoom(held.rows, me);
+  // Only an agent that worked here and holds nothing here now asks where else it works.
+  const here = prefixes.length ? await floorRuns(ctx, p, { workspace: ws.id }) : [];
+  const holding = new Set(members.filter((m) => m.kind === 'agent').map((m) => m.who));
+  const away = here.some((r) => !holding.has(agentLabel(r.agent))) ? awayAgents(here, await floorRuns(ctx, p), members, ws.slug) : [];
   // Next is the next horizon where the kinds keep one, else the open work nobody holds.
   const next = nextUp.rows.length ? nextUp : unheld;
   const since = dayOf(Date.now() - DECIDED_DAYS * 86_400_000);
@@ -93,12 +128,13 @@ export async function roomModel(ctx: AppContext, p: Principal, kinds: readonly K
   return {
     counts: counted.counts ?? {},
     total: counted.total,
-    members: groupRoom(held.rows, me),
+    members,
     heldTotal: held.total,
     next: next.rows,
     nextTotal: next.total,
     decided: recent.slice(0, LANE),
     decidedTotal: recent.length,
     proposed: all.filter((d) => d.status === 'proposed').length,
+    away,
   };
 }
