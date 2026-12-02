@@ -2379,6 +2379,59 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   and keeps each in `view_aliases`, so the source's page with `?view=` of
   one redirects to the document that holds it.
 
+### Time and timesheets
+
+VAN-3095. A person logs time on items and off them, and reads it as a
+timesheet in the time system's own shape (`packages/hub/src/time/`).
+
+- **Time on an item** is the item event `timed` (`userId`, `day`,
+  `hours`, `note`, `line`), written through the one item commit; it
+  changes no item state, and the newest for a person, an item, and a day
+  counts. Time off an item is `time_log`, under a category the
+  organization defines, against a program or none, appended the same way.
+  Hours 0 takes an entry back.
+- **Counts.** Both join `work_facts` as the fact `time` on the day the
+  entry names; a refresh recounts the days new time events name, and a
+  write of time off an item recounts its days. Analytics reads leave
+  `time` out until numbers by person open by the analytics grant
+  (VAN-3094).
+- **Settings** at `time` (`orgs.settings.time`): expected hours per
+  weekday (8:00 Monday to Friday by default), categories, and each
+  scope's charge lines by period, with the time system's keys (project,
+  task, code, project id, service item). An org admin writes it; a
+  scope's steward that scope's lines.
+- **Charge line.** The nearest scope with lines up the tree from the
+  item's scope, its workspace's program, then its workspace's owner; a
+  pick among several is kept on the entry as `<scope>/<id>`, and an entry
+  with none takes the person's last pick there.
+- **Suggestions** fold from a person's own holds (never an agent's) of
+  items in an in-progress state: the day's expected hours left, shared by
+  time held. They count only when confirmed as entries.
+- **Planned time** (`time_planned`) is read from the time system by a
+  reader that replaces whole periods (`replacePlanned`), and shows beside
+  logged time by project and task.
+- **Text.** `timesheet[/<day>|/<YYYY-MM>][/<person>]`: a week's YAML has
+  `entries` (a write sets them), `suggested`, and `sheet`; a month reads
+  only. A person writes only their own; another's hours read only to
+  them and to org admins, and item history, the change feed, run events,
+  and program changes leave out another person's `timed` events.
+- **Submission** (VAN-3096): `time.submit` (`on`, `endpoint`, `secret`)
+  is an admin's; off, nothing is sent. `status: submitted` on a week, or
+  `POST /time/submit`, posts it in schema version 1
+  (`time/time-submission-v1.json`, served at `/time/schema/1`, pinned by
+  its hash so it never changes; a new version goes beside it), signed
+  with the named secret. `time_submissions` keeps what was sent, its
+  callback token only as a hash; `time_submission_events` appends each
+  state (submitted, accepted, rejected, approved) with its reason. The
+  callback `POST /time/submissions/:id/status` takes that token alone. A
+  week submitted, accepted, or approved takes no time until rejected.
+- **Page** `/time/<period>`: the week by charge line with editable cells
+  per item and category, planned beside logged, short days marked,
+  suggestions to confirm, add, copy from week, and totals by program; a
+  month's calendar, lines, and programs; the week's submission state and
+  its Submit act. HTTP: `GET /time/sheets/:period`, `POST /time/entries`,
+  `POST /time/copy`, `POST /time/submit`.
+
 ### Freshness, drift, review
 
 - Every observed value carries `observed`. The viewer dims boxes older than

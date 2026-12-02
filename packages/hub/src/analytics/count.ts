@@ -14,6 +14,7 @@
  * - `approval`: a move its lifecycle marks an approval, with how long the
  *   item waited in the state it left (ref: the move).
  * - `spend`: what a run record cost (ref: the record; unit: its currency).
+ * - `time`: hours a person logged, on the day they name (VAN-3095; `time/count.ts`).
  *
  * Each fact on an item keeps the item's kind, so a size is read in its
  * own kind's order.
@@ -28,9 +29,10 @@ import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { dayOf, timeZone } from '../day.ts';
 import { NOT_WORK } from '../forecast/plan.ts';
+import { countTime, TIMED_DAYS } from '../time/count.ts';
 
 /** The facts a row may hold. */
-export const FACTS = ['run', 'worked', 'shipped', 'release', 'came-back', 'ask', 'approval', 'spend'] as const;
+export const FACTS = ['run', 'worked', 'shipped', 'release', 'came-back', 'ask', 'approval', 'spend', 'time'] as const;
 export type Fact = (typeof FACTS)[number];
 
 /** How many days back the nightly net recounts. */
@@ -55,7 +57,7 @@ const PREV_MOVE = `join lateral (select p.at, p.actor_id, p.agent_id, p.data fro
 const MS = (to: string, from: string): string => `greatest(0, extract(epoch from (${to} - ${from})) * 1000)`;
 
 /** One insert per fact, each over the events of the days it recounts. */
-const COUNTS: Readonly<Record<Fact, string>> = {
+const COUNTS: Readonly<Record<Exclude<Fact, 'time'>, string>> = {
   run: `${COLS} select distinct $1, ${DAY}, 'run', i.workspace_id, ${SCOPE}, null::text, r.user_id, r.agent_id, null::text, r.id, null::double precision, null::text, null::text
     ${ITEM} join runs r on r.org_id = e.org_id and r.id = e.run
     where ${IN_DAYS} and e.run is not null and e.actor_id is not distinct from r.user_id and ${WORK}`,
@@ -90,7 +92,8 @@ const COUNTS: Readonly<Record<Fact, string>> = {
 async function recount(tx: Db, orgId: string, from: string, to: string): Promise<void> {
   const params = [orgId, from, to, timeZone()];
   await tx.query('delete from work_facts where org_id = $1 and day >= $2::date and day < $3::date', params.slice(0, 3));
-  for (const f of FACTS) await tx.query(COUNTS[f], params);
+  for (const sql of Object.values(COUNTS)) await tx.query(sql, params);
+  await countTime(tx, orgId, from, to);
 }
 
 /** Days in order as runs of consecutive days, each [from, to). */
@@ -132,7 +135,8 @@ export async function refreshFacts(db: Db, orgId: string, opts: { net?: boolean;
       for (let d = start; d <= today; d = addDays(d, 1)) days.push(d);
     } else {
       const touched = await tx.query<{ day: string }>("select distinct to_char((at at time zone $3)::date, 'YYYY-MM-DD') as day from item_events where org_id = $1 and position > $2", [orgId, from, timeZone()]);
-      days = [...touched.map((r) => r.day), today];
+      const timed = await tx.query<{ day: string }>(TIMED_DAYS, [orgId, from]);
+      days = [...touched.map((r) => r.day), ...timed.map((r) => r.day), today];
       if (opts.net) for (let i = 0; i < NET_DAYS; i++) days.push(addDays(today, -i));
     }
     const runs = spans(days);

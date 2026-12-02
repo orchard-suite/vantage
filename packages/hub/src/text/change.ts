@@ -296,7 +296,7 @@ export async function write(ctx: AppContext, p: Principal, writes: readonly Writ
   for (const x of exceptions) out.push(await settle(() => commitException(ctx, p, x.number, x.text, opts), x.address, 'standards'));
   for (const x of standings) out.push(await settle(() => commitStanding(ctx, p, x.number, x.text), x.address, 'delegations-and-proposals'));
   for (const x of statuses) out.push(await settle(() => commitStatus(ctx, p, x.at, x.text), x.address, 'status-editions'));
-  for (const x of work) out.push(await settle(() => commitWork(ctx, p, x.a, x.text), x.address, 'routines'));
+  for (const x of work) out.push(await settle(() => commitWork(ctx, p, x.a, x.text), x.address, topicOf(x.a)));
   for (const x of queries) out.push(await settle(() => commitQuery(ctx, p, x.slug, x.text), x.address, 'queries'));
   for (const j of journals) out.push(await settle(() => writeJournalDay(ctx, p, j.workspace, j.day, j.text, { base: j.base, surface: opts.surface, message: opts.message }), j.address, 'journal'));
   await rememberWrites(ctx, p, out);
@@ -345,7 +345,7 @@ function swap(text: string, e: Edit, range: Range | undefined, where: string): s
 }
 
 interface Open {
-  readonly kind: 'document' | 'record' | 'item' | 'scopes' | 'standards' | 'policies' | 'steering' | 'favorites' | 'conflict' | 'exception' | 'delegation' | 'routine' | 'budgets' | 'status' | 'query' | 'journal';
+  readonly kind: 'document' | 'record' | 'item' | 'scopes' | 'standards' | 'policies' | 'steering' | 'favorites' | 'conflict' | 'exception' | 'delegation' | 'routine' | 'budgets' | 'time' | 'timesheet' | 'status' | 'query' | 'journal';
   readonly key: string;
   failed?: string;
   doc?: { at: DocumentAt; yaml: string; pages: Map<string, string>; touched: Set<string>; yamlTouched: boolean };
@@ -362,8 +362,8 @@ export async function patch(ctx: AppContext, p: Principal, edits: readonly Edit[
     if (a.kind === 'standard') refuseStandardWrite(thingAddress(a));
     if (a.kind === 'scope') refuseScopeWrite(thingAddress(a));
     if (a.kind === 'governance') refuseGovernanceWrite();
-    if (a.kind !== 'document' && a.kind !== 'page' && a.kind !== 'record' && a.kind !== 'item' && a.kind !== 'scopes' && a.kind !== 'standards' && a.kind !== 'policies' && a.kind !== 'steering' && a.kind !== 'favorites' && a.kind !== 'conflict' && a.kind !== 'exception' && a.kind !== 'delegation' && a.kind !== 'routine' && a.kind !== 'budgets' && a.kind !== 'status' && a.kind !== 'query' && a.kind !== 'journal-day') throw badRequest('a patch changes a document, a page, a record, an item, the scope tree, the standard settings, the ruling policies, the steering, the favorites, a conflict, an exception, a delegation, a routine, the budgets, a status edition, a saved query, or a journal day; a new thing is a vantage_write');
-    const key = a.kind === 'record' ? a.ref : a.kind === 'item' ? a.key : a.kind === 'scopes' ? SCOPES : a.kind === 'standards' ? STANDARD : a.kind === 'policies' ? POLICIES : a.kind === 'steering' ? STEERING : a.kind === 'favorites' ? FAVORITES : a.kind === 'conflict' ? `${CONFLICTS}/${a.number}` : a.kind === 'exception' ? `${EXCEPTIONS}/${a.number}` : a.kind === 'delegation' ? `${DELEGATIONS}/${a.number}` : a.kind === 'routine' || a.kind === 'budgets' ? thingAddress(a) : a.kind === 'status' ? `status/${a.at}` : a.kind === 'query' ? `${QUERIES}/${a.slug}` : a.kind === 'journal-day' ? `${a.workspace}/journal/${a.day}` : `${a.workspace}/${a.document}`;
+    if (a.kind !== 'document' && a.kind !== 'page' && a.kind !== 'record' && a.kind !== 'item' && a.kind !== 'scopes' && a.kind !== 'standards' && a.kind !== 'policies' && a.kind !== 'steering' && a.kind !== 'favorites' && a.kind !== 'conflict' && a.kind !== 'exception' && a.kind !== 'delegation' && a.kind !== 'routine' && a.kind !== 'budgets' && a.kind !== 'time' && a.kind !== 'timesheet' && a.kind !== 'status' && a.kind !== 'query' && a.kind !== 'journal-day') throw badRequest('a patch changes a document, a page, a record, an item, the scope tree, the standard settings, the ruling policies, the steering, the favorites, a conflict, an exception, a delegation, a routine, the budgets, the time settings, a timesheet, a status edition, a saved query, or a journal day; a new thing is a vantage_write');
+    const key = a.kind === 'record' ? a.ref : a.kind === 'item' ? a.key : a.kind === 'scopes' ? SCOPES : a.kind === 'standards' ? STANDARD : a.kind === 'policies' ? POLICIES : a.kind === 'steering' ? STEERING : a.kind === 'favorites' ? FAVORITES : a.kind === 'conflict' ? `${CONFLICTS}/${a.number}` : a.kind === 'exception' ? `${EXCEPTIONS}/${a.number}` : a.kind === 'delegation' ? `${DELEGATIONS}/${a.number}` : a.kind === 'routine' || a.kind === 'budgets' || a.kind === 'time' || a.kind === 'timesheet' ? thingAddress(a) : a.kind === 'status' ? `status/${a.at}` : a.kind === 'query' ? `${QUERIES}/${a.slug}` : a.kind === 'journal-day' ? `${a.workspace}/journal/${a.day}` : `${a.workspace}/${a.document}`;
     let o = open.get(key);
     if (o) return o;
     if (a.kind === 'journal-day') {
@@ -372,7 +372,7 @@ export async function patch(ctx: AppContext, p: Principal, edits: readonly Edit[
     } else if (a.kind === 'conflict' || a.kind === 'exception' || a.kind === 'delegation' || a.kind === 'routine' || a.kind === 'budgets' || a.kind === 'status' || a.kind === 'query') {
       const current = (await readThing(ctx, p, a)).text;
       o = { kind: a.kind, key, record: { text: current, current } };
-    } else if (a.kind === 'scopes' || a.kind === 'standards' || a.kind === 'policies' || a.kind === 'steering' || a.kind === 'favorites') {
+    } else if (a.kind === 'scopes' || a.kind === 'standards' || a.kind === 'policies' || a.kind === 'steering' || a.kind === 'favorites' || a.kind === 'time' || a.kind === 'timesheet') {
       const current = (await readThing(ctx, p, a)).text;
       o = { kind: a.kind, key, record: { text: current, current } };
     } else if (a.kind === 'item') {
@@ -403,7 +403,7 @@ export async function patch(ctx: AppContext, p: Principal, edits: readonly Edit[
       o = await thing(a);
       if (o.failed) continue;
       const part = partOf(a);
-      if (a.kind === 'scopes' || a.kind === 'standards' || a.kind === 'policies' || a.kind === 'steering' || a.kind === 'favorites') {
+      if (a.kind === 'scopes' || a.kind === 'standards' || a.kind === 'policies' || a.kind === 'steering' || a.kind === 'favorites' || a.kind === 'time' || a.kind === 'timesheet') {
         const r = o.record!;
         if (e.op) {
           const path = e.path ?? part;
@@ -494,9 +494,9 @@ export async function patch(ctx: AppContext, p: Principal, edits: readonly Edit[
       out.push(await settle(() => commitStanding(ctx, p, Number(o.key.slice(DELEGATIONS.length + 1)), r.text), o.key, 'delegations-and-proposals'));
       continue;
     }
-    if (o.kind === 'routine' || o.kind === 'budgets') {
+    if (o.kind === 'routine' || o.kind === 'budgets' || o.kind === 'time' || o.kind === 'timesheet') {
       const a = parseAddress(o.key) as WorkAddress;
-      out.push(await settle(() => commitWork(ctx, p, a, o.record!.text), o.key, 'routines'));
+      out.push(await settle(() => commitWork(ctx, p, a, o.record!.text), o.key, topicOf(a)));
       continue;
     }
     if (o.kind === 'query') {

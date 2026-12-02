@@ -192,7 +192,8 @@ const counts = (r: AggRow | undefined): Counts => ({
 /** The condition every read of a zoom puts on `work_facts f`, from parameter `next`. */
 export function factsWhere(p: Pick<Principal, 'orgId' | 'userId'>, z: Zoom, l: Pick<Lens, 'mine'>, next: number): { sql: string; params: unknown[] } {
   const params: unknown[] = [p.orgId, [...z.workspaces]];
-  let sql = `f.org_id = $${next} and f.workspace_id = any($${next + 1}::text[])`;
+  // A person's hours read on their timesheet, and by person only behind the analytics grant (VAN-3094); these counts leave them out.
+  let sql = `f.org_id = $${next} and f.workspace_id = any($${next + 1}::text[]) and f.fact <> 'time'`;
   if (z.scope) {
     params.push(z.scope);
     const n = next + params.length - 1;

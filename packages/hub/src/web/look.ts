@@ -21,6 +21,7 @@ import { GOAL_CSS, ITEM_CSS } from './look-item.ts';
 import { AGENTS_CSS } from './look-agents.ts';
 import { FLOOR_CARD_CSS } from './look-floor.ts';
 import { ANALYTICS_CSS } from './look-analytics.ts';
+import { TIME_CSS } from './look-time.ts';
 import { FLOW_CSS } from './flow-page.ts';
 import { ADMIN_CSS } from './look-admin.ts';
 import { STYLE_BUILDER_CSS } from './style-builder.ts';
@@ -55,7 +56,7 @@ a{color:inherit}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .lockup-ink{display:none!important}:root:not([data-theme=light]) .lockup-paper{display:block!important}}
 :root[data-theme=dark] .lockup-ink{display:none!important}:root[data-theme=dark] .lockup-paper{display:block!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-${APP_CSS}${ROWS_CSS}${DESK_CSS}${SPACE_CSS}${ROOM_CSS}${RECORDS_CSS}${ADMIN_CSS}${API_CSS}${NEW_CSS}${DECISIONS_CSS}${WORK_CSS}${ITEM_CSS}${GOAL_CSS}${AGENTS_CSS}${ANALYTICS_CSS}${JOURNAL_CSS}${FLOW_CSS}${BRAND_CSS}${STYLE_BUILDER_CSS}${CASE_CSS}${FRAME_CSS}${GRAMMAR_CSS}${VIEW_TABS_CSS}${FLOOR_CARD_CSS}${LIBRARY_CSS}${VIEW_AS_CSS}${SETTINGS_CSS}
+${APP_CSS}${ROWS_CSS}${DESK_CSS}${SPACE_CSS}${ROOM_CSS}${RECORDS_CSS}${ADMIN_CSS}${API_CSS}${NEW_CSS}${DECISIONS_CSS}${WORK_CSS}${ITEM_CSS}${GOAL_CSS}${AGENTS_CSS}${ANALYTICS_CSS}${TIME_CSS}${JOURNAL_CSS}${FLOW_CSS}${BRAND_CSS}${STYLE_BUILDER_CSS}${CASE_CSS}${FRAME_CSS}${GRAMMAR_CSS}${VIEW_TABS_CSS}${FLOOR_CARD_CSS}${LIBRARY_CSS}${VIEW_AS_CSS}${SETTINGS_CSS}
 `;
 
 /** The color mark, for places too small for the lockup. */

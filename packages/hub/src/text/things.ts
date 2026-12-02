@@ -3,6 +3,8 @@
  * as the caller may see it. The verbs, the REST text routes, and the
  * working copy all read through here, so every door answers the same text.
  */
+import { timeThing } from '../time/settings.ts';
+import { timesheetLink, timesheetThing } from '../time/text.ts';
 import { STALE, staleOf } from './stale.ts';
 import { mine, mineText } from '../tracking/mine.ts';
 import type { AppContext } from '../context.ts';
@@ -182,6 +184,12 @@ export async function readThing(ctx: AppContext, p: Principal, given: Address): 
       const { decision, version } = await recordAt(ctx, p, a.ref);
       const link = recordLink(ctx, decision.workspace, decision.ref);
       return { address: decision.ref, version, text: recordText(decision, link), kind: 'markdown', link };
+    }
+    case 'time':
+      return { ...(await timeThing(ctx, p)), kind: 'yaml' };
+    case 'timesheet': {
+      const t = await timesheetThing(ctx, p, a.period, a.person);
+      return { address: t.address, version: t.version, text: t.text, kind: 'yaml', link: timesheetLink(ctx, t.period, a.person) };
     }
     default:
       throw badRequest(`${thingAddress(a) || 'that'} has no text of its own; vantage_outline it for what is inside`);

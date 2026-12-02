@@ -267,6 +267,8 @@ export type EventData =
   | { readonly type: 'assigned'; readonly owner: Owner | null }
   | { readonly type: 'delegated'; readonly to: Delegation | null }
   | { readonly type: 'scoped'; readonly scope: string | null }
+  /** A person's hours on the item for one day (VAN-3095): the newest for a person and day counts, and 0 takes it back. `line` is the charge line they picked when more than one fits. */
+  | { readonly type: 'timed'; readonly userId: string; readonly day: string; readonly hours: number; readonly note?: string; readonly line?: string }
   /** The plan a proposal was made against (VAN-3028): each item it changes, by id, at the position of its last event then. */
   | { readonly type: 'against'; readonly items: Readonly<Record<string, number>> };
 
@@ -487,6 +489,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       return { ...s, scope: d.scope };
     case 'against':
     case 'tracked':
+    case 'timed':
       return s;
   }
 }
@@ -532,6 +535,10 @@ export function blank(d: EventData): EventData {
     }
     case 'run-stepped':
       return { ...d, step: ERASED };
+    case 'timed': {
+      const { note: _note, ...rest } = d;
+      return rest;
+    }
     default:
       return d;
   }

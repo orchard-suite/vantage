@@ -1480,6 +1480,7 @@ Everything the hub holds is text at an address. Five tools reach all of it.
 | `scopes` | the organization's tree of owners, and each workspace's scope (guide#scopes-and-owners) |
 | `program/payments` | how a program is doing and what waits, in one card (guide#running-a-program) |
 | `favorites` | the workspaces in Starred, at the top of the person's Spaces panel: `organization` (the `pinned` workspaces, each `at` its position, 0 first, and whether a person may hide one, `hideable`), the person's own in order (`mine`), and the pins they hid (`hidden`). Its outline is the list as the panel draws it. `mine` and `hidden` are the caller's; `organization` is an admin's |
+| `time`, `timesheet` | the organization's expected hours, categories, and charge lines; your week of time by charge line, `timesheet/<day>` another week, `timesheet/<YYYY-MM>` a month (guide#time-and-timesheets) |
 | `guide`, `schema` | this guide and the JSON Schema |
 
 A part comes after `#`: a heading (`SHOP-2001#decision`,
@@ -2866,6 +2867,95 @@ same rows, so a chart and an insight never disagree.
   audiences that may read it. A query reads it as the source
   `$data:vantage_runs_weekly`. A column change here is a change to that
   contract: the estate's dataset definitions move with it.
+
+### Time and timesheets
+
+A person logs time on the items they work, and off them under a
+category, and reads it as a timesheet in the organization's time system's
+own shape (VAN-3095). Time on an item is an event in the item's log, the
+day it names, the hours, and an optional note; the newest entry for a
+person, an item, and a day is the one that counts, and 0 takes it back.
+It joins the daily counts on the day it names. An agent may read and fill
+its person's week; no agent's own work is ever logged as time.
+
+- `vantage_read time` is the organization's settings, as YAML: the hours
+  each weekday expects (`expected`, 8 Monday to Friday unless set), the
+  categories time off an item logs to (meetings, leave, administration,
+  each with an optional charge line of its own), and `charge-lines`, each
+  scope's lines with the period each may be charged (`from`, `to`) and
+  the keys the time system names them by: `project`, `task`, `code`,
+  `project-id`, `service-item`. An org admin writes it; a scope's steward
+  changes only that scope's lines.
+- An item's time goes to the first line, for its day, of the nearest
+  scope that names lines, up the tree from the item's own scope, then
+  from its workspace's program, then from its workspace's owner. Where
+  more than one fits, an entry names one as `line: <scope>/<id>`; one that
+  names none takes the person's last pick in that scope, and the sheet
+  marks a line still to pick.
+- `vantage_outline timesheet` draws your week now as a grid: a row a
+  charge line, a column a day, Sunday to Saturday, with totals, what was
+  logged and expected each day, and the days that fell short (a day
+  before today under its expected hours). `timesheet/<YYYY-MM-DD>` is
+  the week holding that day; `timesheet/<YYYY-MM>` a month, its lines,
+  and its totals by program; `/<person>` after either reads someone
+  else's, which only that person and org admins may.
+- `vantage_read timesheet/<day>` answers a week as YAML: `entries` (what
+  counts), `suggested` (what Vantage works out from what you held), and
+  `sheet` (the grid, planned time beside logged, and totals by program).
+  Write it back with the entries as they should stand: a new entry is
+  logged, a changed one logged again, a dropped one taken back.
+  `suggested` and `sheet` are worked out; a write leaves them as it
+  finds them. Each entry is `{ day, item, hours, line?, note? }` or
+  `{ day, category, program?, hours, note? }`; a note is at most 500
+  characters.
+
+  ```yaml
+  person: ada@example.com
+  week: 2026-11-29
+  entries:
+    - { day: 2026-11-30, item: SW-12, hours: 6, line: storefront/build, note: cart totals }
+    - { day: 2026-11-30, category: meetings, program: storefront, hours: 1 }
+    - { day: 2026-12-01, category: leave, hours: 8 }
+  ```
+- **Suggestions.** While a person holds an item in an in-progress state,
+  Vantage suggests time for it: each day, what is left of the day's
+  expected hours, shared among the items held active that day by how long
+  each was, never for an item already logged that day. Nothing counts
+  until the person confirms it: to confirm one, add it to `entries`, with
+  the hours changed if they are wrong. An agent's claim, even for its
+  person, suggests nothing.
+- **Copy from week.** Read the earlier week and write its entries into
+  this one, each to the same weekday; the page's Copy from week does
+  that for every line still empty.
+- **Submitting a week** (VAN-3096). An org admin sets where weeks go at
+  `time`: `submit: { on: true, endpoint: https://..., secret: <name> }`.
+  Until it is on with an endpoint, nothing is sent. The endpoint is the
+  organization's own service, never a vendor's system: it takes the week
+  in Vantage's schema, published and versioned at
+  `GET /api/v1/time/schema/1` (a new version is published beside it,
+  never in its place), with `X-Vantage-Schema: time-submission/1`, and,
+  when `secret` names a secret in the hub's store, `X-Vantage-Signature:
+  sha256=<HMAC of the body>`. It answers `{ status: accepted | rejected,
+  reason?, ref? }`, and later posts `{ status: approved | rejected,
+  reason }` to the submission's `callback.url` with `Authorization:
+  Bearer <callback.token>`; a rejection carries its reason.
+- A week's text carries `status` (`open`, `submitted`, `accepted`,
+  `rejected`, `approved`), the `reason` and `ref` the time system gave,
+  and `history`, every state with its time. To submit, set `status:
+  submitted`: a person sets only that, and the time system the rest. A
+  week that is submitted, accepted, or approved takes no more time until
+  the time system rejects it; then change it and submit again. Every hour
+  must sit on a charge line, and a line with more than one fitting needs
+  its pick, or the submission is refused and names what to fix. An
+  endpoint that fails changes nothing: submit again when it is back.
+- A person's hours show only to them and to org admins: an item's
+  history, the change feed, a run's events, and a program's changes leave
+  out another person's time.
+- Over HTTP: `GET /api/v1/time/sheets/<period>?person=`,
+  `POST /api/v1/time/entries` with `{ entries }`,
+  `POST /api/v1/time/copy` with `{ from, to }`, and
+  `POST /api/v1/time/submit` with `{ day }`. A person sees it at
+  `/time`, from the menu under their face.
 
 ### Delegations and proposals
 
