@@ -1,0 +1,132 @@
+/** Settings under one nav: every page and admin section answers beside it, old addresses redirect, and the hub honors each preference it stores. */
+import { describe, expect, test } from 'bun:test';
+import { testApp } from '../testing.ts';
+import { createAgent } from '../auth/agents.ts';
+import { createToken } from '../auth/tokens.ts';
+import { putBudget } from '../tracking/budget.ts';
+
+const page = async (t: Awaited<ReturnType<typeof testApp>>, path: string, headers: Record<string, string>): Promise<{ status: number; html: string; location: string | null }> => {
+  const r = await t.app.request(path, { headers, redirect: 'manual' });
+  return { status: r.status, html: await r.text(), location: r.headers.get('location') };
+};
+
+describe('settings', () => {
+  test('every settings and admin page answers under the one nav', async () => {
+    const t = await testApp();
+    const me = await t.bearer('ada', { admin: true });
+    await t.json('/api/v1/workspaces', { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Beacon' }) });
+    for (const path of ['/settings', '/settings/preferences', '/settings/notifications', '/settings/tokens', '/settings/spaces/beacon', '/admin', '/admin/people', '/admin/workspaces', '/admin/access', '/admin/governance', '/admin/revisions', '/admin/spend', '/admin/flows', '/admin/settings']) {
+      const r = await page(t, path, me.headers);
+      expect(r.status, path).toBe(200);
+      expect(r.html, path).toContain('<nav class="st-nav" aria-label="Settings">');
+      expect(r.html, path).toContain('Spaces you own');
+      expect(r.html, path).toContain('href="/admin/spend"');
+    }
+  });
+
+  test('a person who is not an admin sees no Admin in the nav and is refused its pages', async () => {
+    const t = await testApp();
+    await t.bearer('ada', { admin: true });
+    const me = await t.bearer('sam');
+    const r = await page(t, '/settings', me.headers);
+    expect(r.html).not.toContain('href="/admin/spend"');
+    expect((await page(t, '/admin/spend', me.headers)).status).toBe(403);
+  });
+
+  test('old addresses redirect: the account, governance, the console search, and the workspace tabs that are settings now', async () => {
+    const t = await testApp();
+    const me = await t.bearer('ada', { admin: true });
+    await t.json('/api/v1/workspaces', { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Beacon' }) });
+    expect((await page(t, '/account', me.headers)).location).toBe('/settings/tokens');
+    expect((await page(t, '/governance', me.headers)).location).toBe('/admin/governance');
+    expect((await page(t, '/admin?q=bea', me.headers)).location).toBe('/admin/workspaces?q=bea');
+    for (const [tab, at] of [['members', 'sp-members'], ['connectors', 'sp-connectors'], ['publications', 'sp-pubs'], ['settings', 'sp-general'], ['activity', 'sp-activity']]) {
+      const r = await page(t, `/w/beacon?tab=${tab}`, me.headers);
+      expect(r.status).toBe(301);
+      expect(r.location).toBe(`/settings/spaces/beacon#${at}`);
+    }
+  });
+
+  test("a space's settings list its members for an author and keep them from a reader", async () => {
+    const t = await testApp();
+    const owner = await t.bearer('ada');
+    const reader = await t.bearer('sam');
+    await t.json('/api/v1/workspaces', { method: 'POST', headers: owner.headers, body: JSON.stringify({ name: 'Beacon' }) });
+    await t.json('/api/v1/workspaces/beacon/grants', { method: 'POST', headers: owner.headers, body: JSON.stringify({ role: 'viewer', subjectKind: 'user', subjectId: reader.principal.userId }) });
+    expect((await page(t, '/settings/spaces/beacon', owner.headers)).html).toContain('id="sp-members"');
+    const seen = await page(t, '/settings/spaces/beacon', reader.headers);
+    expect(seen.status).toBe(200);
+    expect(seen.html).not.toContain('id="sp-members"');
+  });
+
+  test('agent spend sums the costs runs report, by agent and by space', async () => {
+    const t = await testApp();
+    const me = await t.bearer('ada', { admin: true });
+    await t.json('/api/v1/workspaces', { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Beacon' }) });
+    await t.json('/api/v1/workspaces/beacon/documents', { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Plan kind', yaml: 'title: Plan\nkind: { prefix: PLN, name: Plan, base: work-item }\nviews: []\n' }) });
+    const item = (await t.json('/api/v1/items', { method: 'PUT', headers: { ...me.headers, 'idempotency-key': 'k1' }, body: JSON.stringify({ kind: 'PLN', title: 'Ship it' }) })).body as { key: string };
+    const agent = await createAgent(t.ctx.db, { orgId: me.principal.orgId, userId: me.principal.userId, name: 'beacon', client: 'claude-code', host: 'laptop' });
+    const { plaintext } = await createToken(t.ctx.db, { orgId: me.principal.orgId, userId: me.principal.userId, kind: 'personal', name: 'beacon on laptop', agentId: agent.id });
+    const run = { authorization: `Bearer ${plaintext}`, 'x-vantage-run': 'r1' };
+    await t.json(`/api/v1/items/${item.key}/hold`, { method: 'POST', headers: { ...run, 'idempotency-key': 'k2' }, body: JSON.stringify({ claim: 60 }) });
+    await t.json(`/api/v1/items/${item.key}/release`, { method: 'POST', headers: { ...run, 'idempotency-key': 'k3' }, body: JSON.stringify({ run: { summary: 'Done.', proof: [], cost: { amount: 2.5, currency: 'USD' } } }) });
+    await putBudget(t.ctx.db, me.principal.orgId, { subject: { agent: agent.id }, measure: 'money', amount: 20, currency: 'USD', span: 'month', setBy: me.principal.userId });
+    const html = (await page(t, '/admin/spend', me.headers)).html;
+    expect(html).toContain('$2.50');
+    expect(html).toContain('Budget 20 USD this month, and 2.50 USD is used');
+    expect(html).toContain('By space');
+    expect(html).toContain('Beacon');
+    expect(html).toContain('beacon on laptop');
+  });
+});
+
+describe('preferences the hub honors', () => {
+  test('density, key hints, and the date form ride on the shell; a hidden rail place leaves the rail', async () => {
+    const t = await testApp();
+    const me = await t.bearer('ada');
+    const plain = (await page(t, '/settings', me.headers)).html;
+    expect(plain).toContain('<div class="shell panel-open">');
+    expect(plain).toContain('data-rail="floor"');
+    await t.json('/api/v1/me/prefs', { method: 'PUT', headers: me.headers, body: JSON.stringify({ 'look.density': 'compact', 'keys.hints': false, 'dates.form': 'year', 'dates.clock': '24', 'rail.floor': 'hide', 'rail.library': 'hide' }) });
+    const html = (await page(t, '/settings', me.headers)).html;
+    expect(html).toContain('data-density="compact" data-keys="off" data-dates="year" data-clock="24"');
+    expect(html).not.toContain('data-rail="floor"');
+    expect(html).not.toContain('data-rail="library"');
+  });
+
+  test('a preference the person set is marked theirs, with a way back to the default', async () => {
+    const t = await testApp();
+    const me = await t.bearer('ada');
+    await t.json('/api/v1/me/prefs', { method: 'PUT', headers: me.headers, body: JSON.stringify({ 'look.density': 'compact' }) });
+    expect((await page(t, '/settings/preferences', me.headers)).html).toContain('data-pref-reset="look.density"');
+    const back = await t.json('/api/v1/me/prefs/look.density', { method: 'DELETE', headers: me.headers });
+    expect(back.status).toBe(200);
+    expect((back.body['prefs'] as Record<string, unknown>)['look.density']).toBe('comfortable');
+    expect((await t.json('/api/v1/me/prefs/look.width', { method: 'DELETE', headers: me.headers })).status).toBe(400);
+  });
+
+  test('the start page opens the space a person picked when they come from outside the hub, and the Desk from inside it', async () => {
+    const t = await testApp();
+    const me = await t.bearer('ada');
+    await t.json('/api/v1/workspaces', { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Beacon' }) });
+    await t.json('/api/v1/me/prefs', { method: 'PUT', headers: me.headers, body: JSON.stringify({ 'start.page': 'space:beacon' }) });
+    expect((await page(t, '/', { ...me.headers, 'sec-fetch-site': 'none' })).location).toBe('/w/beacon');
+    expect((await page(t, '/', { ...me.headers, 'sec-fetch-site': 'same-origin' })).status).toBe(200);
+  });
+
+  test('names read as the person picked in rows', async () => {
+    const t = await testApp();
+    const me = await t.bearer('ada');
+    await t.ctx.db.query("update users set display_name = 'Ada Example' where id = $1", [me.principal.userId]);
+    await t.json('/api/v1/me/prefs', { method: 'PUT', headers: me.headers, body: JSON.stringify({ 'names.show': 'first' }) });
+    expect((await page(t, '/settings/preferences', me.headers)).html).toMatch(/id="st-name"><span class="who-line">.*?<span>Ada<\/span>/);
+  });
+
+  test('a first run meets the Welcome until the person skips it', async () => {
+    const t = await testApp();
+    const me = await t.bearer('newcomer');
+    expect((await page(t, '/', me.headers)).html).toContain('Welcome to Vantage');
+    await t.json('/api/v1/me/prefs', { method: 'PUT', headers: me.headers, body: JSON.stringify({ 'welcome.seen': true }) });
+    expect((await page(t, '/', me.headers)).html).not.toContain('Welcome to Vantage');
+  });
+});

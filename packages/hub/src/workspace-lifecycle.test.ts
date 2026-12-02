@@ -93,7 +93,7 @@ describe('archived workspaces (VAN-3077)', () => {
     const indexed = async (): Promise<number> => (await t.ctx.db.query<{ n: number }>('select count(*)::int as n from items where workspace_id = $1 and search is not null', [ws.id]))[0]!.n;
     expect(await indexed()).toBe(0);
 
-    const console = await t.app.request('/admin', { headers: admin.headers });
+    const console = await t.app.request('/admin/workspaces', { headers: admin.headers });
     const html = await console.text();
     expect(html).toContain('Archived and deleted');
     expect(html).toContain('Closed Project');

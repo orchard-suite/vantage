@@ -20,6 +20,24 @@ export const PREFS = {
   'display.path': { schema: PlacedDisplaysSchema, fallback: {} },
   'display.table': { schema: PlacedDisplaysSchema, fallback: {} },
   'display.tree': { schema: PlacedDisplaysSchema, fallback: {} },
+  /** How tall rows are: comfortable, or compact for more on a screen. */
+  'look.density': { schema: z.enum(['comfortable', 'compact']), fallback: 'comfortable' },
+  /** What opening the hub shows: the Desk, or one space by slug (`space:<slug>`). */
+  'start.page': { schema: z.string().regex(/^(desk|space:[a-z0-9][a-z0-9-]{0,62})$/), fallback: 'desk' },
+  /** Floor and Library in the rail, and Starred in the Spaces panel: shown or hidden. */
+  'rail.floor': { schema: z.enum(['show', 'hide']), fallback: 'show' },
+  'rail.library': { schema: z.enum(['show', 'hide']), fallback: 'show' },
+  'panel.starred': { schema: z.enum(['show', 'hide']), fallback: 'show' },
+  /** How a time reads: relative (3h ago), month and day, year first, or day first. */
+  'dates.form': { schema: z.enum(['relative', 'month', 'year', 'day']), fallback: 'relative' },
+  /** A 12 or 24 hour clock. */
+  'dates.clock': { schema: z.enum(['12', '24']), fallback: '12' },
+  /** How a person reads in a row: full name, first name, or face alone. */
+  'names.show': { schema: z.enum(['full', 'first', 'face']), fallback: 'full' },
+  /** The key beside each act on a wide screen. */
+  'keys.hints': { schema: z.boolean(), fallback: true },
+  /** The person skipped the Welcome a first run shows (web/first-run.ts). */
+  'welcome.seen': { schema: z.boolean(), fallback: false },
 } as const satisfies Record<string, { readonly schema: z.ZodType; readonly fallback: unknown }>;
 
 export type PrefName = keyof typeof PREFS;

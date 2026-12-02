@@ -76,7 +76,7 @@ describe('favorite workspaces', () => {
   test('the admin console shows the pins beside the hub settings and saves through the API', async () => {
     const { t, admin } = await seeded();
     await put(t, '/api/v1/favorites', admin, { pinned: [{ workspace: 'shop', at: 1 }] });
-    const page = await (await t.app.request('/admin', { headers: admin })).text();
+    const page = await (await t.app.request('/admin/settings', { headers: admin })).text();
     expect(page).toContain('Favorites for everyone');
     expect(page).toContain('<option value="shop" selected>');
     expect(page).toContain('value="1"');

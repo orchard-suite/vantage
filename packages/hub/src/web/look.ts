@@ -29,6 +29,7 @@ import { VIEW_TABS_CSS } from './view-tabs.ts';
 import { JOURNAL_CSS } from './journal-page.ts';
 import { VIEW_AS_CSS } from './view-as-banner.ts';
 import { LIBRARY_CSS } from './look-library.ts';
+import { SETTINGS_CSS } from './look-settings.ts';
 
 /** Where the hub serves the font and brand files (see pages.ts). */
 export const FONT_BASE = '/assets/fonts/';
@@ -53,7 +54,7 @@ a{color:inherit}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .lockup-ink{display:none!important}:root:not([data-theme=light]) .lockup-paper{display:block!important}}
 :root[data-theme=dark] .lockup-ink{display:none!important}:root[data-theme=dark] .lockup-paper{display:block!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-${APP_CSS}${INBOX_CSS}${SPACE_CSS}${ROOM_CSS}${RECORDS_CSS}${ADMIN_CSS}${API_CSS}${NEW_CSS}${DECISIONS_CSS}${WORK_CSS}${ITEM_CSS}${GOAL_CSS}${AGENTS_CSS}${ANALYTICS_CSS}${JOURNAL_CSS}${FLOW_CSS}${BRAND_CSS}${STYLE_BUILDER_CSS}${CASE_CSS}${FRAME_CSS}${GRAMMAR_CSS}${VIEW_TABS_CSS}${FLOOR_CARD_CSS}${LIBRARY_CSS}${VIEW_AS_CSS}
+${APP_CSS}${INBOX_CSS}${SPACE_CSS}${ROOM_CSS}${RECORDS_CSS}${ADMIN_CSS}${API_CSS}${NEW_CSS}${DECISIONS_CSS}${WORK_CSS}${ITEM_CSS}${GOAL_CSS}${AGENTS_CSS}${ANALYTICS_CSS}${JOURNAL_CSS}${FLOW_CSS}${BRAND_CSS}${STYLE_BUILDER_CSS}${CASE_CSS}${FRAME_CSS}${GRAMMAR_CSS}${VIEW_TABS_CSS}${FLOOR_CARD_CSS}${LIBRARY_CSS}${VIEW_AS_CSS}${SETTINGS_CSS}
 `;
 
 /** The color mark, for places too small for the lockup. */

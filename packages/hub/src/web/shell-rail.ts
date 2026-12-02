@@ -20,7 +20,7 @@ export const RAIL = {
   floor: '/floor',
   library: '/library',
   search: '/search',
-  settings: '/account',
+  settings: '/settings',
 } as const;
 
 export type RailPlace = 'desk' | 'floor' | 'library' | 'search' | 'settings';
@@ -67,13 +67,16 @@ function meMenu(o: FrameOptions): string {
   const u = o.user;
   const out = u.signOut ? `<div role="separator"></div><a role="menuitem" href="/auth/logout">${ico('out', 15)}Sign out</a>` : '';
   return `<details class="me-menu"><summary class="rb" aria-label="${escapeHtml(u.name)}: your account, look, and sign out" title="${escapeHtml(named(u.name))}"><span class="ri">${personFace(u.name, 'lg')}</span></summary>
-<div class="menu me-pop" role="menu" aria-label="You"><div class="me-who"><b>${escapeHtml(named(u.name))}</b>${u.email && u.email !== u.name ? `<span>${escapeHtml(u.email)}</span>` : ''}</div><a role="menuitem" href="${RAIL.settings}">${ico('user', 15)}Account and tokens</a><a role="menuitem" href="/api">${ico('book', 15)}API</a>${u.admin ? `<a role="menuitem" href="/admin">${ico('layers', 15)}Admin</a><a role="menuitem" href="/admin/access" title="See the hub as someone else sees it, read-only">${ico('users', 15)}View as someone</a>` : ''}<div role="separator"></div><div class="me-look" role="group" aria-label="Look"><span class="caps">Look</span>${themePick(u.theme ?? 'system')}</div>${out}<p class="release" title="The release this hub runs">Vantage ${escapeHtml(HUB_VERSION)}</p></div></details>`;
+<div class="menu me-pop" role="menu" aria-label="You"><div class="me-who"><b>${escapeHtml(named(u.name))}</b>${u.email && u.email !== u.name ? `<span>${escapeHtml(u.email)}</span>` : ''}</div><a role="menuitem" href="${RAIL.settings}">${ico('gear', 15)}Settings</a><a role="menuitem" href="/settings/tokens">${ico('key', 15)}Tokens and connections</a><a role="menuitem" href="/api">${ico('book', 15)}API</a>${u.admin ? `<a role="menuitem" href="/admin">${ico('layers', 15)}Admin</a><a role="menuitem" href="/admin/access" title="See the hub as someone else sees it, read-only">${ico('users', 15)}View as someone</a>` : ''}<div role="separator"></div><div class="me-look" role="group" aria-label="Look"><span class="caps">Look</span>${themePick(u.theme ?? 'system')}</div>${out}<p class="release" title="The release this hub runs">Vantage ${escapeHtml(HUB_VERSION)}</p></div></details>`;
 }
 
 /** The rail beside the Spaces panel. */
 export function rail(o: FrameOptions, on: RailPlace | undefined, panelOpen: boolean): string {
+  // Floor and Library show unless the reader hid them (their rail.* preferences); the place they are on always shows.
+  const prefs = o.user.shell?.prefs;
+  const shown = (place: 'floor' | 'library'): boolean => on === place || prefs?.[`rail.${place}`] !== 'hide';
   return `<nav class="rail" aria-label="Main"><a class="logo" href="${RAIL.desk}" aria-label="Vantage, your Desk">${MARK}</a>
-${railLink('desk', RAIL.desk, 'desk', 'Desk', on)}${railLink('floor', RAIL.floor, 'floor', 'Floor', on)}<button type="button" class="rb" data-panel-toggle aria-controls="spaces" aria-pressed="${panelOpen}" title="Spaces  [ "><span class="ri">${ico('spaces', 18)}</span><span class="lbl">Spaces</span></button>${railLink('library', RAIL.library, 'book', 'Library', on)}<button type="button" class="rb" data-palette data-rail="search"${cur(on === 'search')} title="Search  Cmd K"><span class="ri">${ico('search', 18)}</span><span class="lbl">Search</span></button>
+${railLink('desk', RAIL.desk, 'desk', 'Desk', on)}${shown('floor') ? railLink('floor', RAIL.floor, 'floor', 'Floor', on) : ''}<button type="button" class="rb" data-panel-toggle aria-controls="spaces" aria-pressed="${panelOpen}" title="Spaces  [ "><span class="ri">${ico('spaces', 18)}</span><span class="lbl">Spaces</span></button>${shown('library') ? railLink('library', RAIL.library, 'book', 'Library', on) : ''}<button type="button" class="rb" data-palette data-rail="search"${cur(on === 'search')} title="Search  Cmd K"><span class="ri">${ico('search', 18)}</span><span class="lbl">Search</span></button>
 <div class="foot"><a class="rb" href="${RAIL.settings}" data-rail="settings"${cur(on === 'settings')} title="Settings" aria-label="Settings"><span class="ri">${ico('gear', 18)}</span></a>${meMenu(o)}</div></nav>`;
 }
 

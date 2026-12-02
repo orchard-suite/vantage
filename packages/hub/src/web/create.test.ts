@@ -38,7 +38,7 @@ describe('create', () => {
     const viewer = await t.bearer('viewer');
     await t.ctx.db.query("delete from grants where subject_id = $1", [viewer.principal.userId]);
     await t.ctx.db.query("update workspaces set disabled_at = now() where owner_user_id = $1", [viewer.principal.userId]);
-    const html = await (await t.app.request('/account', { headers: viewer.headers })).text();
+    const html = await (await t.app.request('/settings', { headers: viewer.headers })).text();
     expect(html).not.toContain('id="create"');
     expect(html).not.toContain('aria-label="New, C"');
   });

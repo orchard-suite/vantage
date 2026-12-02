@@ -1,7 +1,7 @@
 /**
  * Standing delegations over HTTP (VAN-2010): list the ones the caller
  * granted or their agents hold, grant one, read one with what was done
- * under it, change its terms, and revoke one at once. The text verbs and the Account page
+ * under it, change its terms, and revoke one at once. The text verbs and Tokens and connections
  * call the same service.
  */
 import { Hono } from 'hono';

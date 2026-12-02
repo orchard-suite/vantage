@@ -132,7 +132,7 @@ describe('revise from comments', () => {
     expect(page).toContain('<b>author</b><span>1 revision, 1 accepted, 0 diagrams drawn');
     expect(page).toContain('claude-test <span class="pill">revise</span> 155');
     expect(page).toContain('<span class="pill">35 cached</span>');
-    const home = await (await t.app.request('/admin', { headers: admin.headers })).text();
+    const home = await (await t.app.request('/admin/settings', { headers: admin.headers })).text();
     expect(home).toContain('<dt>AI revisions from comments</dt><dd>On, with claude-test</dd>');
     await t.ctx.db.close();
   });

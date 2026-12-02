@@ -40,7 +40,7 @@ export interface GrantInput {
 export const GRANT_NOTE_MAX = 2_000;
 
 function people(p: Principal, what: string): void {
-  if (p.module || isAgent(p)) throw forbidden(`${what} is a person's act; an agent or an app never makes it, so ask your person to make it on the Account page`);
+  if (p.module || isAgent(p)) throw forbidden(`${what} is a person's act; an agent or an app never makes it, so ask your person to make it on your page for that agent`);
 }
 
 /** Whether the caller answers for what a delegation covers: the scope's steward, or a person who writes the kind's workspace, or an admin. */

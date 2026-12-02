@@ -4,9 +4,9 @@ import type { AppContext } from '../context.ts';
 import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { body, principal } from './common.ts';
-import { forbidden } from '../http.ts';
-import { PREF_NAMES, PrefsPatchSchema } from '../prefs/model.ts';
-import { readPrefs, writePrefs } from '../prefs/repo.ts';
+import { badRequest, forbidden } from '../http.ts';
+import { isPrefName, PREF_NAMES, PrefsPatchSchema } from '../prefs/model.ts';
+import { clearPref, readPrefs, writePrefs } from '../prefs/repo.ts';
 
 export function prefRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
@@ -21,6 +21,17 @@ export function prefRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     const patch = await body(c, PrefsPatchSchema);
     const prefs = await writePrefs(ctx.db, p.userId, patch);
     ctx.log.info('me.prefs', { userId: p.userId, set: Object.keys(patch) });
+    return c.json({ prefs });
+  });
+
+  reg.add({ method: 'delete', path: '/me/prefs/:name', summary: 'Put one preference back on its default. Only a person has preferences', tag: 'auth', responses: { '200': '{ prefs }', '400': 'a name the hub does not know', '403': 'not a person' } });
+  app.delete('/me/prefs/:name', async (c) => {
+    const p = principal(c);
+    if (p.connector || p.token?.kind === 'automation' || p.module) throw forbidden('only a person has preferences');
+    const name = c.req.param('name');
+    if (!isPrefName(name)) throw badRequest(`${name} is not a preference; the hub knows ${PREF_NAMES.join(', ')}`);
+    const prefs = await clearPref(ctx.db, p.userId, name);
+    ctx.log.info('me.prefs.clear', { userId: p.userId, name });
     return c.json({ prefs });
   });
 

@@ -52,12 +52,12 @@ describe('agents act for a person', () => {
     expect(own[0]).toEqual({ agent_id: null, actor_kind: 'person' });
   });
 
-  test('disconnecting an agent on the Account page ends its token at once', async () => {
+  test('disconnecting an agent in Tokens and connections ends its token at once', async () => {
     const t = await testApp();
     const ada = await t.bearer('ada');
     const token = await deviceToken(t, ada.principal.userId, { name: 'vantage on laptop-1', client: 'vantage', host: 'laptop-1' });
     const cookie = `vantage_session=${await sealSession(t.ctx.config.SESSION_SECRET, ada.principal.userId)}`;
-    const page = await (await t.app.request('/account', { headers: { cookie } })).text();
+    const page = await (await t.app.request('/settings/tokens', { headers: { cookie } })).text();
     expect(page).toContain('vantage on laptop-1');
     expect(page).toContain('data-what="agents"');
     const [listed] = (await t.json('/api/v1/agents', { headers: ada.headers })).body['agents'] as { id: string }[];

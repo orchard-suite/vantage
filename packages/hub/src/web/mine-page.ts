@@ -21,7 +21,7 @@ function lines(l: MineList, why: (r: Row) => string): Line[] {
 }
 
 function told(rows: readonly NotificationRow[], now: number): Line[] {
-  return rows.map((n) => ({ href: '/account', pane: false, mark: `<span class="ib-ico">${ico('chat', 14)}</span>`, title: spoken(forWhom(n.title)), why: spoken(forWhom(n.body.split('\n')[0] ?? '')), side: `<time datetime="${n.created_at.toISOString()}" title="${escapeHtml(clockOf(n.created_at))}">${escapeHtml(when(n.created_at, now))}</time>` }));
+  return rows.map((n) => ({ href: '/settings/notifications', pane: false, mark: `<span class="ib-ico">${ico('chat', 14)}</span>`, title: spoken(forWhom(n.title)), why: spoken(forWhom(n.body.split('\n')[0] ?? '')), side: `<time datetime="${n.created_at.toISOString()}" title="${escapeHtml(clockOf(n.created_at))}">${escapeHtml(when(n.created_at, now))}</time>` }));
 }
 
 /** The page body; the route wraps it in the app frame. */

@@ -199,6 +199,14 @@ async function seed(t: TestApp): Promise<void> {
   const docs = await seedDocuments((h, method, path, body) => call(t, h, method, path, body), { ada, sam, bob, cy }, { beacon: beacon.slug, comet: comet.slug, platform: platform.slug, payments: payments.slug });
   for (const id of docs.starred) await call(t, ada.headers, 'PUT', `/documents/${id}/star`);
   await call(t, ada.headers, 'PUT', '/me/favorites', { mine: [beacon.slug, comet.slug] });
+
+  // Settings: more runs that report a cost (Agent spend), a token of Ada's own, and an empty team space she owns.
+  await call(t, triage('run-priced'), 'POST', `/items/${keys[3]}/hold`, { claim: 60 });
+  await call(t, triage('run-priced'), 'POST', `/items/${keys[3]}/release`, { run: { summary: 'Sorted the new tickets.', proof: [], seconds: 600, cost: { amount: 0.62, currency: 'USD' } } });
+  await call(t, vantage('run-priced'), 'POST', `/items/${keys[5]}/hold`, { claim: 60 });
+  await call(t, vantage('run-priced'), 'POST', `/items/${keys[5]}/release`, { run: { summary: 'Drafted the Floor card.', proof: ['commit 77ab01c'], seconds: 2400, cost: { amount: 3.15, currency: 'USD' } } });
+  await call(t, ada.headers, 'POST', '/tokens', { name: 'Release pipeline', kind: 'personal', expiresInDays: 90 });
+  await call(t, ada.headers, 'POST', '/workspaces', { name: 'Atlas' });
   await createWorker(t.ctx).drain();
 }
 

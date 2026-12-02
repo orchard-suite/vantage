@@ -1,5 +1,5 @@
 /**
- * The Delegations section of the Account page (VAN-2010): the standing
+ * The Delegations section of Tokens and connections (VAN-2010): the standing
  * delegations a person granted and the ones their agents hold, each with
  * what it covers, how each act stands, and its end, with a link to edit it
  * and a revoke button, and a link per agent to grant one in the delegation
@@ -12,7 +12,7 @@ import { escapeHtml } from './html.ts';
 import { ico } from './icons.ts';
 import { who } from './people.ts';
 
-/** One delegation as the Account page lists it. */
+/** One delegation as Tokens and connections lists it. */
 export interface DelegationRow {
   readonly number: number;
   readonly state: string;

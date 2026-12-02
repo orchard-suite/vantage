@@ -35,13 +35,12 @@ describe('the frame', () => {
       ['/agents', 'Floor'],
       ['/library', 'Library'],
       ['/search?q=beacon', 'Search'],
-      ['/account', ''],
+      ['/settings', ''],
       ['/w/beacon', 'Room'],
       ['/w/beacon?tab=work&kind=BCN', 'BCN Beacon roadmap 1'],
       ['/w/beacon/records', 'Records BEA 1'],
       ['/library?space=beacon', 'Docs 1'],
       ['/w/beacon/beacon-map', 'Beacon map'],
-      ['/w/beacon?tab=settings', 'Settings'],
       ['/w/beacon/work/BCN-1', 'BCN Beacon roadmap 1'],
       ['/w/beacon/decisions/BEA-3001', 'Records BEA 1'],
     ];
@@ -50,7 +49,7 @@ describe('the frame', () => {
       expect([path, here.length]).toEqual([path, 1]);
       if (label) expect([path, here[0]]).toEqual([path, label]);
     }
-    expect(await page('/account')).toContain('<a class="rb" href="/account" data-rail="settings" aria-current="page"');
+    expect(await page('/settings')).toContain('<a class="rb" href="/settings" data-rail="settings" aria-current="page"');
   });
 
   test('the panel shows spaces under the scopes that hold them, a program with one namesake space as that space, and no empty scope', async () => {
@@ -80,7 +79,7 @@ describe('the frame', () => {
     expect(bar).toContain('Search or run a command');
     // Settings has the same bar without "+ New".
     expect(await page('/w/beacon')).toContain('aria-label="New, C"');
-    const account = await page('/account');
+    const account = await page('/settings');
     expect(account.slice(account.indexOf('<header class="topbar">'), account.indexOf('</header>', account.indexOf('<header class="topbar">')))).not.toContain('aria-label="New, C"');
   });
 

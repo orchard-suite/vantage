@@ -1,0 +1,131 @@
+/**
+ * Settings, under its one nav (settings-nav.ts): the home that lists every
+ * page, the reader's Preferences, Notifications, and Tokens and
+ * connections, and each space's settings. The old addresses answer here:
+ * /account sends to Tokens and connections, and /governance to Admin's
+ * Governance.
+ */
+import { Hono, type Context } from 'hono';
+import type { AppContext } from '../context.ts';
+import type { HubEnv } from './env.ts';
+import type { Principal } from '../auth/principal.ts';
+import type { AgentSetup } from '../agents.ts';
+import type { HomeUser } from './home.ts';
+import { isWorkspaceOwner, memberWorkspaces, requireWorkspace } from '../authz.ts';
+import { homeDocuments } from './home-data.ts';
+import { unauthorized } from '../http.ts';
+import { readPrefs, prefsSet } from '../prefs/repo.ts';
+import { readerTheme } from '../theme.ts';
+import { find } from '../tracking/read.ts';
+import { channels } from '../notify/notify.ts';
+import { listTokens } from '../auth/tokens.ts';
+import { listGrants } from '../auth/oauth.ts';
+import { listAgents } from '../auth/agents.ts';
+import { delegationRows } from './account-delegations.ts';
+import { kindsIn } from '../tracking/kinds.ts';
+import { kindSetup } from './work-routes.ts';
+import { workspaceActivity, workspaceInvites, workspaceMembers, workspacePublications, workspaceSources } from './workspace-data.ts';
+import { workspaceAuthority } from '../governance/workspace-authority.ts';
+import { workspaceScope } from '../scopes/outline.ts';
+import { mirrorView } from '../workspace-mirror.ts';
+import type { SettingsFrame } from './settings-nav.ts';
+import { settingsHomeHtml } from './settings-home.ts';
+import { prefsHtml } from './settings-prefs.ts';
+import { notifyHtml } from './settings-notify.ts';
+import { tokensHtml } from './settings-tokens.ts';
+import { spaceSettingsHtml } from './space-settings.ts';
+
+/** The workspace tabs whose content is a space's settings now, and the section each one opens. */
+export const SETTINGS_TABS: Readonly<Record<string, string>> = { members: 'sp-members', connectors: 'sp-connectors', publications: 'sp-pubs', settings: 'sp-general', activity: 'sp-activity' };
+
+export function settingsRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise<HomeUser & { readonly admin: boolean }>, agents: AgentSetup): Hono<HubEnv> {
+  const app = new Hono<HubEnv>();
+
+  const signedIn = (c: Context<HubEnv>): Principal => {
+    const p = c.get('principal');
+    if (!p) throw unauthorized();
+    return p;
+  };
+
+  const frame = async (c: Context<HubEnv>, p: Principal): Promise<SettingsFrame> => {
+    const workspaces = await memberWorkspaces(ctx.db, p);
+    const csrf = c.get('csrf');
+    return { nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces, documents: await homeDocuments(ctx.dbRead, workspaces, p.userId), agents };
+  };
+
+  app.get('/account', (c) => c.redirect('/settings/tokens', 301));
+  app.get('/governance', (c) => c.redirect('/admin/governance', 301));
+
+  app.get('/settings', async (c) => {
+    const p = signedIn(c);
+    return c.html(settingsHomeHtml(await frame(c, p)));
+  });
+
+  app.get('/settings/preferences', async (c) => {
+    const p = signedIn(c);
+    const f = await frame(c, p);
+    const [prefs, set, sample, deputies] = await Promise.all([
+      readPrefs(ctx.dbRead, p.userId),
+      prefsSet(ctx.dbRead, p.userId),
+      find(ctx, p, { open: true, limit: 2 }),
+      ctx.dbRead.query<{ deputy: string; until: string }>(
+        "select coalesce(lower(u.email), u.subject) as deputy, to_char(d.until, 'YYYY-MM-DD') as until from deputies d join users u on u.id = d.deputy_id where d.user_id = $1 and d.until >= current_date order by 1",
+        [p.userId],
+      ),
+    ]);
+    const spaces = f.workspaces.map((w) => ({ slug: w.slug, name: w.name })).sort((a, b) => a.name.localeCompare(b.name));
+    return c.html(prefsHtml({ ...f, prefs, set, theme: readerTheme(p), spaces, sample: sample.rows, deputies }));
+  });
+
+  app.get('/settings/notifications', async (c) => {
+    const p = signedIn(c);
+    return c.html(notifyHtml({ ...(await frame(c, p)), channels: await channels(ctx, p.userId) }));
+  });
+
+  app.get('/settings/tokens', async (c) => {
+    const p = signedIn(c);
+    const [f, tokens, connections, actors, delegations] = await Promise.all([frame(c, p), listTokens(ctx.db, p.orgId, p.userId), listGrants(ctx.db, p.userId), listAgents(ctx.db, p.userId), delegationRows(ctx.db, p.orgId, p.userId)]);
+    return c.html(tokensHtml({ ...f, subject: p.subject, setup: agents, tokens, connections, actors, delegations }));
+  });
+
+  app.get('/settings/spaces/:workspace', async (c) => {
+    const p = signedIn(c);
+    const workspace = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'viewer');
+    const author = workspace.granted === 'author';
+    const kinds = await kindsIn(ctx.dbRead, p.orgId, [workspace.id]);
+    const [f, sources, publications, members, invites, activity, setup, authority, source, scope, program] = await Promise.all([
+      frame(c, p),
+      workspaceSources(ctx, workspace),
+      workspacePublications(ctx.db, workspace),
+      author ? workspaceMembers(ctx.db, workspace) : Promise.resolve(undefined),
+      author ? workspaceInvites(ctx.db, workspace) : Promise.resolve(undefined),
+      workspaceActivity(ctx.db, workspace),
+      kinds.length ? kindSetup(ctx, p, workspace.slug, kinds) : Promise.resolve([]),
+      workspace.kind === 'team' ? workspaceAuthority(ctx.dbRead, p, workspace) : Promise.resolve(undefined),
+      mirrorView(ctx, workspace),
+      workspaceScope(ctx, p.orgId, workspace.scope),
+      workspaceScope(ctx, p.orgId, workspace.program),
+    ]);
+    ctx.log.debug('settings.space', { userId: p.userId, workspace: workspace.slug, owner: isWorkspaceOwner(p, workspace) });
+    return c.html(
+      spaceSettingsHtml({
+        ...f,
+        workspace,
+        sources,
+        publications,
+        approvalRequired: ctx.config.PUBLICATION_APPROVAL,
+        connectorApproval: ctx.config.CONNECTOR_APPROVAL,
+        activity,
+        setup,
+        source,
+        ...(members ? { members } : {}),
+        ...(invites ? { invites } : {}),
+        ...(authority ? { authority } : {}),
+        ...(scope ? { scope } : {}),
+        ...(program ? { program } : {}),
+      }),
+    );
+  });
+
+  return app;
+}

@@ -55,9 +55,9 @@ describe('the admin footprint', () => {
     await t.json(`/api/v1/workspaces/${team.slug}/grants`, { method: 'POST', headers: admin.headers, body: JSON.stringify({ role: 'author', subjectKind: 'user', subjectId: pat.principal.userId }) });
     await createWorker(t.ctx).drain();
 
-    const home = await (await t.app.request('/admin', { headers: admin.headers })).text();
+    const home = await (await t.app.request('/admin/workspaces', { headers: admin.headers })).text();
     expect(home).toContain(`class="a-tile team" href="/admin/w/${team.slug}"`);
-    expect(home).toContain('on disk across 3 workspaces, 1 diagram, and 2 people');
+    expect(home).toContain('on disk</span><span>3 workspaces</span><span>1 diagram</span>');
     const page = await (await t.app.request(`/admin/w/${team.slug}`, { headers: admin.headers })).text();
     expect(page).toContain('Who can do what');
     expect(page).toContain('Their own');

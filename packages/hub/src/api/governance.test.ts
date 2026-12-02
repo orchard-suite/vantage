@@ -197,7 +197,7 @@ describe('admin page', () => {
     expect((await t.app.request('/admin', { headers: me.headers })).status).toBe(403);
     const page = await t.app.request('/admin', { headers: admin.headers });
     expect(page.status).toBe(200);
-    const html = await page.text();
+    const html = (await Promise.all(['/admin', '/admin/flows', '/admin/people', '/admin/settings'].map(async (p) => (await t.app.request(p, { headers: admin.headers })).text()))).join('');
     for (const s of ['To the wiki', 'https://wiki.example.test/in', 'Waits for you', '/approve', 'Admins and the people you let', 'Off on this hub', '1 publication waits for approval', 'author@example.com']) expect(html).toContain(s);
     const authorId = (await t.ctx.db.query<{ id: string }>("select id from users where subject = 'author'"))[0]!.id;
     const person = await (await t.app.request(`/admin/people/${authorId}`, { headers: admin.headers })).text();
@@ -207,7 +207,7 @@ describe('admin page', () => {
     const home = await (await t.app.request('/', { headers: admin.headers })).text();
     expect(home).toContain('href="/admin"');
     expect(await (await t.app.request('/', { headers: me.headers })).text()).not.toContain('href="/admin"');
-    const tab = await (await t.app.request(`/w/${ws.slug}?tab=publications`, { headers: me.headers })).text();
+    const tab = await (await t.app.request(`/settings/spaces/${ws.slug}`, { headers: me.headers })).text();
     expect(tab).toContain('Waiting for an admin');
     await t.ctx.db.close();
   });

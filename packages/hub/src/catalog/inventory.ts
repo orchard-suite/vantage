@@ -153,7 +153,7 @@ export async function inventoryOf(db: Db, orgId: string, hub: string): Promise<E
       blueprint: `${PREFIX}delegation`,
       key: k('delegation', d.number),
       title: `delegations/${d.number}: ${d.agent} over ${d.scope ? scopeName(d.scope) : 'a kind'}`,
-      fields: kept({ scope: d.scope ? scopeName(d.scope) : null, agent: d.agent, granted_by: d.granted_by, policy: d.policy, ends: d.ends, state: d.revoked ? 'revoked' : d.ended ? 'ended' : 'in force', url: at('/account') }),
+      fields: kept({ scope: d.scope ? scopeName(d.scope) : null, agent: d.agent, granted_by: d.granted_by, policy: d.policy, ends: d.ends, state: d.revoked ? 'revoked' : d.ended ? 'ended' : 'in force', url: at('/settings/tokens#delegations') }),
       relations: { kind: d.kind_id ? (kindKey.get(d.kind_id) ?? null) : null },
     });
   }

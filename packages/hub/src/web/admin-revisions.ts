@@ -11,6 +11,7 @@ import type { OrgLimits, PersonLimits } from '../revise/limits.ts';
 import type { ModelUse, MonthTotal, PersonUse } from '../revise/usage.ts';
 import { addMonths, monthKey, parseMonth, timeZone } from '../day.ts';
 import { escapeHtml } from './html.ts';
+import { pageHeader } from './grammar.ts';
 import { avatar } from './people-faces.ts';
 import { plural, when } from './library.ts';
 import { adminPage, type AdminFrame } from './admin-kit.ts';
@@ -83,11 +84,11 @@ function personRow(p: PersonUse | undefined, own: PersonLimits | undefined, id: 
 
 /** The Revisions page at /admin/revisions. */
 export function adminRevisionsHtml(f: AdminFrame, policy: Pick<Config, 'AI_BASE_URL'>, r: RevisionsModel | undefined): string {
-  return adminPage(f, 'AI spend · Admin', [['AI spend', '']], revisionsBody(policy, r, f.now ?? Date.now()));
+  return adminPage(f, 'revisions', 'Model use', [], revisionsBody(policy, r, f.now ?? Date.now()));
 }
 
 function revisionsBody(policy: Pick<Config, 'AI_BASE_URL'>, r: RevisionsModel | undefined, now: number): string {
-  const intro = `<div class="tab-intro"><h1 id="t-head">AI spend</h1><p>${policy.AI_BASE_URL ? `Authors may ask the organization's model to carry out open comments on a document, or to draw a new diagram from a description. Everyone shares one key, so the hub counts each person's tokens and holds them to the limits below. A day starts at midnight and a month on the first, in ${escapeHtml(timeZone())}.` : 'Revisions from comments and diagrams drawn from words are off on this hub. The deployment turns them on with a model API and a key.'}</p></div>`;
+  const intro = `${pageHeader({ tile: { form: 'icon', icon: 'chart' }, title: 'Model use', sub: ['What the hub model spent on revisions and drawings, against its limits.'] })}<div class="tab-intro" id="t-head"><p>${policy.AI_BASE_URL ? `Authors may ask the organization's model to carry out open comments on a document, or to draw a new diagram from a description. Everyone shares one key, so the hub counts each person's tokens and holds them to the limits below. A day starts at midnight and a month on the first, in ${escapeHtml(timeZone())}.` : 'Revisions from comments and diagrams drawn from words are off on this hub. The deployment turns them on with a model API and a key.'}</p></div>`;
   if (!r) return `<section aria-labelledby="t-head">${intro}</section>`;
   const month = parseMonth(r.month)!;
   const link = (d: Date): string => `/admin/revisions?month=${monthKey(d)}`;

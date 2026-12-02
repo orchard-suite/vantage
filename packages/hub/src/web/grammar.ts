@@ -9,7 +9,7 @@
 import { escapeHtml } from './html.ts';
 import { ico, type IconName } from './icons.ts';
 import { familyFor, initials } from './people-faces.ts';
-import { nameOf } from './people.ts';
+import { nameOf, nameShow } from './people.ts';
 import { ring, seal } from './marks.ts';
 import type { Row } from '../tracking/read.ts';
 
@@ -41,7 +41,9 @@ export type Tile =
   | { readonly form: 'item'; readonly ring: Row['class'] | 'proposed' }
   | { readonly form: 'record'; readonly seal: 'proposed' | 'accepted' | 'superseded' | 'deprecated' | 'declined' }
   | { readonly form: 'person'; readonly who: string }
-  | { readonly form: 'agent'; readonly label: string; readonly live?: boolean };
+  | { readonly form: 'agent'; readonly label: string; readonly live?: boolean }
+  /** A page with no form of its own (a settings section): its icon. */
+  | { readonly form: 'icon'; readonly icon: IconName };
 
 const TILE_ICON: Record<string, IconName> = { work: 'board', records: 'record', standard: 'standard', exception: 'shield', docs: 'book', desk: 'desk', floor: 'floor', library: 'book', search: 'search', settings: 'gear' };
 
@@ -58,6 +60,8 @@ export function markTile(t: Tile): string {
       return `<span class="ptile face" aria-hidden="true">${personFace(t.who, 'lg')}</span>`;
     case 'agent':
       return `<span class="ptile face" aria-hidden="true">${agentFace(t.label, t.live ?? false, 'lg')}</span>`;
+    case 'icon':
+      return `<span class="ptile" aria-hidden="true">${ico(t.icon, 16)}</span>`;
     default:
       return `<span class="ptile" aria-hidden="true">${ico(TILE_ICON[t.form]!, 16)}</span>`;
   }
@@ -116,9 +120,16 @@ export function nobody(size: FaceSize = 'sm'): string {
   return `<span class="who-line">${nobodyFace(size)}<span class="nobody">Nobody</span></span>`;
 }
 
-/** A person with their face and full name, for headers, properties, and sentences. */
+/**
+ * A person with their face and name, for rows and properties: the full
+ * name, the first name, or the face alone, as the reader set it (their
+ * `names.show` preference); the face alone keeps the name for a reader.
+ */
 export function personLine(raw: string, size: FaceSize = 'sm'): string {
-  return `<span class="who-line">${personFace(raw, size)}<span>${escapeHtml(nameOf(raw))}</span></span>`;
+  const name = nameOf(raw);
+  const show = nameShow();
+  const text = show === 'face' ? `<span class="sr-only">${escapeHtml(name)}</span>` : `<span>${escapeHtml(show === 'first' ? (name.split(/\s+/)[0] ?? name) : name)}</span>`;
+  return `<span class="who-line">${personFace(raw, size)}${text}</span>`;
 }
 
 export interface MenuItem {

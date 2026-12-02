@@ -7,7 +7,7 @@ describe('auth pages', () => {
     const page = signInHtml('n', '/w/team/shop?view=context');
     expect(page).toContain('href="/auth/login?return=%2Fw%2Fteam%2Fshop%3Fview%3Dcontext"');
     expect(page).toContain('vantage-lockup-color-paper.svg');
-    expect(page).toContain('Intent, on the record.');
+    expect(page).toContain('The source of truth for intent, hierarchy, and exceptions.');
     expect(signInHtml('n', '/')).toContain('href="/auth/login"');
     const failed = signInHtml('n', '/', 'Sign-in did not finish <b>x</b>');
     expect(failed).toContain('role="alert"');

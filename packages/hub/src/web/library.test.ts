@@ -102,7 +102,7 @@ describe('the Library', () => {
     expect(await go(`/w/${mine}?folder=f1`)).toBe(`/library?space=${mine}&folder=f1`);
     // Everything else still opens where it did.
     expect((await t.app.request('/', { headers: me.headers })).status).toBe(200);
-    expect((await t.app.request(`/w/${mine}?tab=settings`, { headers: me.headers })).status).toBe(200);
+    expect(await go(`/w/${mine}?tab=settings`)).toBe(`/settings/spaces/${mine}#sp-general`);
     expect(replacedBy('/', { show: 'mentions' })).toBeUndefined();
   });
 
