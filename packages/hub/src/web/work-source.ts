@@ -73,7 +73,7 @@ export function itemOrders(k: KindDef | undefined): Choice[] {
 const choiceLabels = (k: KindDef | undefined) => labelsOf(k).filter((l) => l.type === 'choice' && l.choices?.length);
 
 /** The groupings a list of a kind can make, with the groups of each; counts by state come from the page's own count. */
-export function itemGroupings(k: KindDef | undefined, rows: readonly ItemRow[], opts: { readonly stateCounts?: Readonly<Record<string, number>>; readonly stateMore?: (state: string) => string; readonly weekNote?: string }): Grouping[] {
+export function itemGroupings(k: KindDef | undefined, rows: readonly ItemRow[], opts: { readonly stateCounts?: Readonly<Record<string, number>>; readonly stateTotals?: Readonly<Record<string, number>>; readonly stateMore?: (state: string) => string; readonly weekNote?: string }): Grouping[] {
   const seen = (f: (r: ItemRow) => string): Group[] => [...new Set(rows.map(f))].filter(Boolean).sort().map((v) => ({ id: v, text: v }));
   const owners = seen((r) => r.owner ?? '').map((g) => ({ ...g, mark: personFace(g.id, 'sm'), text: nameOf(g.id) }));
   const holders = seen((r) => r.agent ?? r.holders[0] ?? '').map((g) => ({ ...g, mark: rows.some((r) => r.agent === g.id) ? agentFace(g.id, false, 'sm') : personFace(g.id, 'sm'), text: rows.some((r) => r.agent === g.id) ? g.id : nameOf(g.id) }));
@@ -84,7 +84,9 @@ export function itemGroupings(k: KindDef | undefined, rows: readonly ItemRow[], 
     groups: k.states.map((s) => {
       const count = opts.stateCounts?.[s.id];
       const done = s.class === 'done';
-      return { id: s.id, text: s.text, mark: ring(s.class), drop: { move: s.id }, ...(count !== undefined ? { count } : {}), ...(s.class === 'parked' ? { folded: true } : {}), ...(done && opts.weekNote ? { note: opts.weekNote } : {}), ...(opts.stateMore ? { more: { text: done ? `All ${s.text.toLowerCase()}` : `All ${count ?? ''} ${s.text.toLowerCase()}`.replace(/\s+/g, ' '), href: opts.stateMore(s.id) } } : {}) };
+      // A limit counts every item of the kind in the state, whatever the list narrows to (VAN-3043).
+      const limit = s.limit !== undefined && opts.stateTotals ? { most: s.limit, now: opts.stateTotals[s.id] ?? 0 } : undefined;
+      return { id: s.id, text: s.text, mark: ring(s.class), drop: { move: s.id }, ...(count !== undefined ? { count } : {}), ...(limit ? { limit } : {}), ...(s.class === 'parked' ? { folded: true } : {}), ...(done && opts.weekNote ? { note: opts.weekNote } : {}), ...(opts.stateMore ? { more: { text: done ? `All ${s.text.toLowerCase()}` : `All ${count ?? ''} ${s.text.toLowerCase()}`.replace(/\s+/g, ' '), href: opts.stateMore(s.id) } } : {}) };
     }),
   };
   const classes: Grouping = { id: 'class', text: 'State', groups: CLASSES.map((c) => ({ id: c.id, text: c.text, mark: ring(c.id), ...(c.id === 'parked' ? { folded: true } : {}) })) };

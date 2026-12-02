@@ -32,6 +32,34 @@ export interface QueueAnswer {
   readonly held?: number;
   /** The budget the caller reached (VAN-3054): the queue gives it nothing until the window turns or the budget is raised. */
   readonly budget?: string;
+  /** Items held back because every step that starts their work leads into a state at its limit (VAN-3043). */
+  readonly limited?: number;
+}
+
+/**
+ * The not-started states, as `<kind id>:<state>`, whose items wait because
+ * every move that starts their work leads into an in-progress state at its
+ * limit on work in flight (VAN-3043). Items already in flight are never held.
+ */
+async function fullStarts(ctx: AppContext, orgId: string): Promise<string[]> {
+  const kinds = await ctx.db.query<{ id: string; definition: KindDef }>(
+    "select id, definition from item_kinds where org_id = $1 and exists (select 1 from jsonb_array_elements(definition -> 'states') st where st ? 'limit')",
+    [orgId],
+  );
+  const out: string[] = [];
+  for (const k of kinds) {
+    const held = new Map((await ctx.db.query<{ state: string; n: number }>('select state, count(*)::int as n from items where kind_id = $1 group by state', [k.id])).map((r) => [r.state, r.n]));
+    const byId = new Map(k.definition.states.map((s) => [s.id, s]));
+    const full = (id: string): boolean => {
+      const s = byId.get(id);
+      return s?.limit !== undefined && (held.get(id) ?? 0) >= s.limit;
+    };
+    for (const s of k.definition.states.filter((x) => x.class === 'not-started')) {
+      const starts = k.definition.moves.filter((m) => m.from === s.id && byId.get(m.to)?.class === 'in-progress').map((m) => m.to);
+      if (starts.length && starts.every(full)) out.push(`${k.id}:${s.id}`);
+    }
+  }
+  return out;
 }
 
 /** One item an agent may take, with what to read first. */
@@ -56,8 +84,9 @@ export interface QueueCard {
  * nobody delegated is never offered. Oldest first, so nothing starves,
  * unless a scope above the items steers (VAN-3086): then floors, its
  * lineup, and a rotation across its programs set the order, and a program
- * at its cap holds back new work. An automation token is offered only
- * what lies in the workspaces its scope covers (VAN-2014).
+ * at its cap holds back new work. An item whose work would start in a state
+ * at its limit on work in flight waits (VAN-3043). An automation token is
+ * offered only what lies in the workspaces its scope covers (VAN-2014).
  */
 export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: readonly string[]; limit?: number } = {}): Promise<QueueAnswer> {
   // An agent at its budget, or its routine's, is given no work (VAN-3054).
@@ -74,14 +103,19 @@ export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: reado
   // A standing delegation offers its items to a background run alone (VAN-2020).
   params.push(boundAgent(p) ?? '');
   const covered = `\n        or ($${params.length} <> '' and ${coveredSql(1, params.length, 6)})`;
-  const where = `i.org_id = $1 and i.class in ('not-started', 'in-progress')${kinds} and ${within.sql} and ${inService('i.workspace_id')}
+  const full = await fullStarts(ctx, p.orgId);
+  params.push(full);
+  const limited = `(i.kind_id || ':' || i.state) = any($${params.length}::text[])`;
+  const open = `i.org_id = $1 and i.class in ('not-started', 'in-progress')${kinds} and ${within.sql} and ${inService('i.workspace_id')}
       and (i.claim_until is null or i.claim_until < now() or (i.claim_user = $3 and coalesce(i.claim_run, 'user:' || i.claim_user) = $5))
       and (i.resume_until is null or i.resume_until < now() or i.resume_agent = $2)
       and not exists (select 1 from jsonb_array_elements(k.definition -> 'states') st where st ->> 'id' = i.state and coalesce((st ->> 'waits')::boolean, false))
       and not exists (select 1 from item_links l where l.item_id = i.id and l.rel = 'waits-on' and l.target like 'ticket:%' and ${TICKET_NOT_CLOSED})
       and ((i.delegated_by is not null and ((i.delegated_agent is null and ((i.owner_kind = 'user' and i.owner_id = $3) or (i.owner_kind = 'team' and i.owner_id = any($4::text[])))) or i.delegated_agent = $2))
         or exists (select 1 from item_named n where n.item_id = i.id and n.why like 'role:%' and ((n.subject_kind = 'user' and n.subject_id = $3) or (n.subject_kind = 'team' and n.subject_id = any($4::text[]))))${covered})`;
+  const where = `${open} and not ${limited}`;
   const total = Number((await ctx.db.query<{ n: number }>(`select count(*)::int as n from items i join item_kinds k on k.id = i.kind_id where ${where}`, params))[0]?.n ?? 0);
+  const waiting = full.length ? Number((await ctx.db.query<{ n: number }>(`select count(*)::int as n from items i join item_kinds k on k.id = i.kind_id where ${open} and ${limited}`, params))[0]?.n ?? 0) : 0;
   const limit = Math.min(Math.max(1, opts.limit ?? 5), 20);
   const steers = await anySteering(ctx.db, p.orgId);
   const found = await ctx.db.query<{ id: string; key: string; title: string; state: string; class: string; prefix: string; files: number; definition: KindDef; document_id: string; parent_id: string | null; workspace_id: string; scope: string | null; serves: string | null; resume_until: Date | null }>(
@@ -107,13 +141,13 @@ export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: reado
     const last = await maybe<{ data: { run: { handoff?: string } } }>(ctx.db, "select data from item_events where item_id = $1 and type = 'ran' order by position desc limit 1", [r.id]);
     cards.push({ key: r.key, title: r.title, state: r.state, kind: r.prefix, read, ...(last?.data.run.handoff ? { handoff: last.data.run.handoff } : {}), ...(r.resume_until ? { resume: clockOf(r.resume_until) } : {}) });
   }
-  return { cards, total: total - (steer?.held ?? 0), ...(steer ? { steered: true, held: steer.held } : {}) };
+  return { cards, total: total - (steer?.held ?? 0), ...(steer ? { steered: true, held: steer.held } : {}), ...(waiting ? { limited: waiting } : {}) };
 }
 
 /** A queue answer as an agent reads it: one card a few lines long, and the call that takes one. */
 export function queueText(q: QueueAnswer): string {
   if (q.budget) return `nothing to pick up: ${q.budget}. Note on each item you hold what you did so far, and stop; your owner is told, and a budget is raised at vantage_read budgets`;
-  const held = q.held ? `${q.held} more wait: their program is at its cap (vantage_read steering)` : '';
+  const held = [q.held ? `${q.held} more wait: their program is at its cap (vantage_read steering)` : '', q.limited ? `${q.limited} more wait: the state their work starts in is at its limit on work in flight` : ''].filter(Boolean).join('; ');
   if (!q.cards.length) return held ? `nothing to pick up now; ${held}` : 'nothing to pick up: every item you may take is done, waiting for a person, or claimed';
   const lines = [`${q.total} item${q.total === 1 ? '' : 's'} you may pick up, ${q.steered ? 'in the order steering sets: programs below their floor, then the lineup, then each program in turn' : 'oldest first'}:`];
   if (held) lines.push(held);

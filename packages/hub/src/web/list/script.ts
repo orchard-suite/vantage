@@ -29,6 +29,11 @@ var rem=document.querySelector('[data-remember-view]');if(rem)keep(null,rem.data
 /* A board's shared view the address opened is the one the reader opens next (VAN-3101). */
 var bvr=document.querySelector('[data-remember-board]');if(bvr)prefs().then(function(p){var rec=Object.assign({},p['board.view']||{});rec[disp.dataset.place]=bvr.dataset.rememberBoard;return vtSend('PUT','/api/v1/me/prefs',{'board.view':rec})}).catch(function(){});
 }
+/* A cell's plus makes an item there: made in the kind, given the cell's labels, then moved to its state through the one gate. */
+document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('[data-add]');if(!a)return;var title=(window.prompt('Title of the new item')||'').trim();if(!title)return;
+var drops=JSON.parse(a.dataset.add);drops=Array.isArray(drops)?drops:[drops];var labels={},to=null;drops.forEach(function(d){if(d.move!==undefined)to=d.move;else if(d.value!=='')labels[d.label]=d.value});
+vtSend('PUT','/api/v1/items',{kind:a.dataset.kind,title:title,labels:labels},once()).then(function(made){var key=made.key,start=a.dataset.start;
+if(!to||!key||to===start)return;return vtSend('POST','/api/v1/items/'+encodeURIComponent(key)+'/move',{to:to},once()).catch(function(err){throw new Error(key+' was made in '+start+'; it did not move to '+to+': '+(err.message||'refused'))})}).then(function(){location.reload()}).catch(function(err){sayList(err.message||'That item was not made.')})});
 /* An author saves the board as it stands as a shared view, or removes the one open. */
 function goView(id){var u=new URL(location.href);u.searchParams.set('bv',id);location.assign(u.toString())}
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-bv-save]');if(b){var name=(window.prompt('Name this view. Everyone who opens this board can pick it.')||'').trim();if(!name)return;

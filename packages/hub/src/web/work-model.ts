@@ -167,6 +167,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const who = await whoOf(ctx, p, current ? [current.prefix] : kinds.map((k) => k.prefix));
   const groupings = itemGroupings(def, items, {
     ...(byState ? { stateCounts } : {}),
+    ...(current ? { stateTotals: counts } : {}),
     ...(current ? { stateMore: (s: string) => viewHref(ws, current.prefix, 'list', { ...keep, state: s }) } : {}),
     ...(byState && display.view === 'board' ? { weekNote: 'Finished this week' } : {}),
   });
@@ -183,12 +184,13 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
     options,
     author,
     pick: author && Boolean(current),
+    ...(author && current ? { add: { kind: current.prefix, start: current.definition.states[0]?.id ?? '' } } : {}),
     ranked,
     mount,
     empty: allItems ? (filters.query || state || due || fact ? 'No item you may see matches the filter.' : display.view === 'backlog' ? 'Nothing waits to start.' : 'No item here yet.') : current ? `<b>${current.prefix} has no items yet.</b> Agents make one with <code>vantage_write</code> to <code>${current.prefix}</code>.` : 'No work here yet.',
     ...(byState ? {} : { more: `${Math.max(0, matched - items.length)} more; narrow it with the filter.` }),
   };
-  const source = current && display.view === 'board' ? foldColumns(drawn, current, boardViews?.active) : drawn;
+  const source = current && display.view === 'board' ? foldColumns(drawn, current, boardViews?.active, counts) : drawn;
   const lineupMount = lineup ? roadmapMount(ws, { prefix: '', name: 'Lineup' }, 'lanes', { query: error ? base : [base, filters.query].filter(Boolean).join(' ') }, undefined, author, true) : undefined;
   return {
     kinds,

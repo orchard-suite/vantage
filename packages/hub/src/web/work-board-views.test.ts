@@ -68,4 +68,18 @@ describe("a workspace's one board and its shared views (VAN-3101)", () => {
     await t.ctx.db.query('update workspaces set read_only = true where id = $1', [ws.id]);
     expect((await view(ada, 'large', { name: 'Large work', query: 'label: size=L' })).status).toBe(200);
   });
+
+  test("a writer adds an item in a column or a lane's cell, and a reader or a locked mirror offers no plus", async () => {
+    const { t, ws, page, ada, sam } = await seeded();
+    expect(await page(ada)).toContain('data-add="{&quot;move&quot;:&quot;doing&quot;}" data-kind="SHOP" data-start="open"');
+    expect(await page(sam)).not.toContain('data-add="');
+    // What the plus calls: make the item, then move it to the column's state.
+    const made = (await t.json('/api/v1/items', { method: 'PUT', headers: { ...ada.headers, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify({ kind: 'SHOP', title: 'Made in place', labels: { size: 'S' } }) })).body as { key: string };
+    expect(made.key).toBe('SHOP-3');
+    expect((await t.json(`/api/v1/items/${made.key}/move`, { method: 'POST', headers: { ...ada.headers, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify({ to: 'doing' }) })).status).toBe(200);
+    await t.json('/api/v1/me/prefs', { method: 'PUT', headers: ada.headers, body: JSON.stringify({ 'display.board': { [`${ws.slug}/SHOP`]: { lanes: 'l-size' } } }) });
+    expect(await page(ada)).toContain('data-add="[{&quot;move&quot;:&quot;open&quot;},{&quot;label&quot;:&quot;size&quot;,&quot;value&quot;:&quot;S&quot;}]"');
+    await t.ctx.db.query('update workspaces set read_only = true where id = $1', [ws.id]);
+    expect(await page(ada)).not.toContain('data-add="');
+  });
 });
