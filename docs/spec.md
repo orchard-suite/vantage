@@ -2101,8 +2101,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   id, then by work email; a charge line goes to the scope whose line at
   `time` names its project and agrees on every other key it names, the
   most keys first. Capacity is each working day's hours from the
-  person's calendar, or the organization's expected hours at `time`,
-  never under what that day expects.
+  person's calendar, or the organization's expected hours at `time` for
+  a person with none.
   `utilization/<zoom>` answers hours over capacity by program, person,
   and week for a month or a week, beside the items shipped in the window;
   hours by person open as numbers about people do (VAN-3094). Labor cost
