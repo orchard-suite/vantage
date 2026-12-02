@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.116.2](https://github.com/orchard-suite/vantage/compare/v4.116.1...v4.116.2) (2026-12-02)
+
+### Bug Fixes
+
+* **vantage:** floor cards name the item of each line ([51e08b0](https://github.com/orchard-suite/vantage/commit/51e08b080c78980290035a9353244fb0dad6b8dc))
+
 ## [4.116.1](https://github.com/orchard-suite/vantage/compare/v4.116.0...v4.116.1) (2026-12-02)
 
 ### Bug Fixes
