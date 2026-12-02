@@ -369,8 +369,9 @@ async function orderOf(ctx: AppContext, p: Principal, q: FindQuery, params: unkn
     }
     case 'lineup': {
       // A scope's lineup (VAN-3086), spread down the parts of each lined-up item; the rest after it, newest first.
-      if (!q.scope) throw badRequest('sort: lineup orders by one scope\'s lineup; name the scope with scope: <id> (guide#steering-a-department)');
-      const places = await lineupPlaces(ctx.db, await lineupOf(ctx.db, p.orgId, q.scope));
+      const scope = q.sort?.scope ?? q.scope;
+      if (!scope) throw badRequest('sort: lineup orders by one scope\'s lineup; name the scope with scope: <id> (guide#steering-a-department)');
+      const places = await lineupPlaces(ctx.db, await lineupOf(ctx.db, p.orgId, scope));
       return `${lineupSql(places, params, !!q.sort?.desc)}, i.updated_at desc, i.key`;
     }
     case 'rank': {

@@ -37,7 +37,9 @@ export interface WorkTabModel {
     readonly query: string;
     /** The department scope it opens on, for a space whose owner scope has scopes under it (VAN-3086). */
     readonly dept?: string;
-    /** It shows the department's lineup. */
+    /** The scope whose lineup the Lineup look shows: the space's owner scope when it steers, else the nearest steering scope above it. */
+    readonly steer?: string;
+    /** It shows the Lineup look. */
     readonly lineup?: true;
   };
   /** What the engine draws, and how. */
@@ -130,20 +132,21 @@ export function workTab(ws: AccessibleWorkspace, m: WorkTabModel): string {
   // A shared view and Mine narrow the board too, and the count says which (VAN-3101).
   const sliced = m.boardViews && d?.view === 'board' ? [m.boardViews.active ? `in ${m.boardViews.active.name}` : '', m.boardViews.mine ? 'yours' : ''].filter(Boolean).join(', ') : '';
   const count = narrowed ? `${m.matched} of ${m.all_items} match the filter` : sliced ? `${m.matched} of ${m.all_items} ${sliced}` : `${m.all_items} item${m.all_items === 1 ? '' : 's'}`;
-  const words = m.all?.lineup ? `${count}, in the order agents take them` : src && d ? `${count}, ${displayWords(src, d)}` : count;
+  const words = m.all?.lineup ? (m.all.steer ? `${count}, in the order agents take them` : count) : src && d ? `${count}, ${displayWords(src, d)}` : count;
   const f = facts(ws, m, view);
   // The filter bar folds away until the reader opens it or a filter is in force.
   const open = narrowed || Boolean(m.error);
   const filterBtn = `<button type="button" class="btn sm" data-filter-toggle aria-controls="work-bar" aria-expanded="${open}">${ico('filter', 14)}Filter${narrowed ? ` <span class="n">${[m.filters.query, m.state, m.due, m.fact].filter(Boolean).length}</span>` : ''}</button>`;
   const pop = src && d && !m.all?.lineup ? displayPopover(src, { place: m.place, display: d, sharedWords: m.sharedWords, ...(m.sharedApi ? { sharedApi: m.sharedApi } : {}) }) : '';
-  const tabs = workTabs(ws, kind, src?.options.views ?? [], m.all?.lineup ? 'lineup' : (view ?? 'list'), { lineup: m.all?.dept !== undefined, keep: { query: m.filters.query } });
+  const tabs = workTabs(ws, kind, src?.options.views ?? [], m.all?.lineup ? 'lineup' : (view ?? 'list'), { lineup: m.all?.dept !== undefined || m.all?.steer !== undefined, keep: { query: m.filters.query } });
   const head = workHead({ ...(kind ? { kind } : {}), spaceName: ws.name, words, facts: f.html, factWords: f.words, actions: `${filterBtn}${pop}`, tabs });
   const bar = filterForm(ws, cur, m.filters, { view, state: m.state, due: m.due, fact: m.fact, ...(m.all?.lineup ? { look: 'lineup' } : {}) }, m.saved, { ...menus(ws, m, view), folded: !open }, m.error);
   // A space's request kind has a front door anyone in the organization files through, named for the space (VAN-3029, VAN-3103).
   const door = cur && isRequest(cur.definition) ? `<p class="none-here">Anyone in the organization files a request at <a class="link" href="/request/${encodeURIComponent(ws.slug)}">/request/${escapeHtml(ws.slug)}</a>; send them that link.</p>` : '';
   const remember = m.remember ? ` data-remember-view="${m.remember}"` : '';
   const say = '<p class="ls-say" role="alert" hidden></p>';
-  if (m.all?.lineup) return `<section class="work-page" aria-label="Work">${head}${bar}<p class="none-here">Every open item under ${escapeHtml(m.all.dept ?? '')}, in the order agents take them: drag one to its place in the lineup, and its parts follow it. Caps, floors, and shares are in steering.</p>${m.lineupMount ?? ''}</section>`;
+  if (m.all?.lineup && !m.all.steer) return `<section class="work-page" aria-label="Work">${head}${bar}<p class="none-here"><b>No lineup is set for ${escapeHtml(m.all.dept ?? '')}.</b> A lineup is the order agents take its open items in: its steward, a steward of a scope above it, or an admin sets one at <code>steering</code> (guide#steering-a-department).</p></section>`;
+  if (m.all?.lineup) return `<section class="work-page" aria-label="Work">${head}${bar}<p class="none-here">Every open item under ${escapeHtml(m.all.steer ?? '')}, in the order agents take them: drag one to its place in the lineup, and its parts follow it. Caps, floors, and shares are in steering.</p>${m.lineupMount ?? ''}</section>`;
   if (!src || !d) return `<section class="work-page" aria-label="Work">${head}${bar}</section>`;
   const bvBar = m.boardViews && d.view === 'board' ? boardViewsBar(m.boardViews, (k) => viewHref(ws, cur?.prefix, 'board', { query: m.filters.query, state: m.state, due: m.due, fact: m.fact, ...k }), { query: [m.boardViews.active?.query, m.filters.query].filter(Boolean).join(' '), lanes: d.lanes, props: d.props, order: d.order }) : '';
   const body = d.view === 'timeline' || d.view === 'path' ? drawList(src, d) : `${bvBar}${peekSplit(drawList(src, d))}`;

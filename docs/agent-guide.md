@@ -3539,8 +3539,13 @@ any other query (`saved: <slug>` too) reads as a roadmap the same way.
 A department's workspace (one whose owner scope has scopes under it)
 opens on its whole scope instead, `scope: <dept> parent: none`: the
 department's goals with every program's roadmap under them. Its Lineup
-look is `scope: <dept> state: open sort: lineup`, where a drag places an
-item in the department's lineup (guide#steering-a-department). A
+look is `scope: <steering scope> state: open sort: lineup`, where a drag
+places an item in that scope's lineup (guide#steering-a-department). The
+steering scope is the space's owner scope when it steers, else the
+nearest steering scope above it, so a program's space under a steering
+department shows the department's lineup too. A query that names its own
+`scope:` keeps it. With no steering at or above the space, the look says
+no lineup is set and who may set one. A
 kind's definition is setup: its prefix, lifecycle, labels, and delivery
 path are listed under the workspace's Settings and edited in its flow,
 never shown as a roadmap among the documents. Every other roadmap is a
@@ -4053,8 +4058,10 @@ scopes:
   changes one part (`op: set, path: scopes.delivery.lineup, value:
   [...]`); each save keeps an audit entry.
 - Read the lineup as rows with `vantage_outline "?scope: delivery state:
-  open sort: lineup"`. People drag it on the department's Work tab, in
-  its Lineup look. Over HTTP: `GET` and `PUT /steering` (`{"text":
+  open sort: lineup"`: the lineup is the one the query's top `scope:`
+  names, however the rest of the query is nested. People drag it on the
+  Work tab of the department's space, or of any space under it, in its
+  Lineup look (guide#roadmaps). Over HTTP: `GET` and `PUT /steering` (`{"text":
   "..."}`), and `POST /steering/<scope>/lineup` with `{"item": "SW-12",
   "place": "first" | "last" | "out" | {"before": "PLAN-3"} | {"after":
   "PLAN-3"}}`. A place beside an item not yet lined up lines that item up

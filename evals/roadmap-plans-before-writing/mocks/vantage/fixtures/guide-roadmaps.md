@@ -22,8 +22,13 @@ any other query (`saved: <slug>` too) reads as a roadmap the same way.
 A department's workspace (one whose owner scope has scopes under it)
 opens on its whole scope instead, `scope: <dept> parent: none`: the
 department's goals with every program's roadmap under them. Its Lineup
-look is `scope: <dept> state: open sort: lineup`, where a drag places an
-item in the department's lineup (guide#steering-a-department). A
+look is `scope: <steering scope> state: open sort: lineup`, where a drag
+places an item in that scope's lineup (guide#steering-a-department). The
+steering scope is the space's owner scope when it steers, else the
+nearest steering scope above it, so a program's space under a steering
+department shows the department's lineup too. A query that names its own
+`scope:` keeps it. With no steering at or above the space, the look says
+no lineup is set and who may set one. A
 kind's definition is setup: its prefix, lifecycle, labels, and delivery
 path are listed under the workspace's Settings and edited in its flow,
 never shown as a roadmap among the documents. Every other roadmap is a

@@ -125,7 +125,7 @@ async function drawn(ctx: AppContext, p: Principal, reach: ReachOf, kinds: reado
   const { where, params } = await itemWhere(ctx, p, find, reach);
   if (horizons) params.push(horizons);
   // A roadmap sorted by a scope's lineup (VAN-3086) draws each lane in the lineup's order; its drag writes the lineup.
-  const lineup = find.sort?.by === 'lineup' && find.scope ? find.scope : undefined;
+  const lineup = find.sort?.by === 'lineup' ? (find.sort.scope ?? find.scope) : undefined;
   const ahead = lineup ? `${lineupSql(await lineupPlaces(ctx.db, await lineupOf(ctx.db, p.orgId, lineup)), params)}, ` : '';
   const order = `${ahead}${orderSql(horizons ? params.length - (lineup ? 3 : 0) : undefined)}`;
   const rows = await ctx.dbRead.query<ItemRow>(

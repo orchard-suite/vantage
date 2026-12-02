@@ -83,8 +83,12 @@ export interface FindQuery {
   readonly after?: string;
   /** Items each of these does not match. */
   readonly not?: readonly FindQuery[];
-  /** The order rows come in; by default a kind's order for one kind, else newest first. */
-  readonly sort?: { readonly by: Sort; readonly desc: boolean };
+  /**
+   * The order rows come in; by default a kind's order for one kind, else
+   * newest first. A lineup sort names the scope whose lineup it follows
+   * (VAN-3086), so the order holds however the query around it is nested.
+   */
+  readonly sort?: { readonly by: Sort; readonly desc: boolean; readonly scope?: string };
   readonly limit?: number;
   readonly offset?: number;
   /** Answer counts by this field instead of rows. */

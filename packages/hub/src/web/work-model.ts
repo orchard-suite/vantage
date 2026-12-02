@@ -16,6 +16,7 @@ import type { KindRow } from '../tracking/kinds.ts';
 import type { FindQuery } from '../tracking/where.ts';
 import type { RoadmapLook } from '@vantage/model';
 import { find, type Row } from '../tracking/read.ts';
+import { parseQuery } from '../tracking/query.ts';
 import { columnsFor, forecastsFor, runQuery } from '../tracking/query-read.ts';
 import { DUE_FILTERS, readsDue, type DueFilter } from '../tracking/due.ts';
 import { factsOf, isFact } from '../tracking/facts.ts';
@@ -51,10 +52,38 @@ const LEGACY: Readonly<Record<string, ViewId>> = { list: 'list', roadmap: 'board
 /** The item query's order for each ordering the Display popover offers. */
 const sortOf = (order: string): { by: Sort; desc: boolean } | undefined => (['rank', 'updated', 'created', 'age', 'key', 'forecast'].includes(order) ? { by: order as Sort, desc: false } : undefined);
 
-/** The scope a department's space opens on: its owner scope, when scopes sit under it (VAN-3086). */
-async function departmentOf(ctx: AppContext, orgId: string, workspace: string): Promise<string | undefined> {
-  const r = await ctx.dbRead.query<{ scope: string }>('select w.scope from workspaces w where w.org_id = $1 and w.slug = $2 and w.scope is not null and exists (select 1 from scopes s where s.org_id = $1 and s.parent = w.scope)', [orgId, workspace]);
-  return r[0]?.scope;
+/** How deep a walk up the scope tree goes before it stops. */
+const SCOPE_DEPTH = 64;
+
+/**
+ * Where a space stands among the scopes (VAN-3086): the department it opens
+ * on (its owner scope, when scopes sit under it), and the scope whose lineup
+ * its Lineup look shows (its owner scope when that steers, else the nearest
+ * steering scope above it).
+ */
+async function scopesOf(ctx: AppContext, orgId: string, workspace: string): Promise<{ dept?: string; steer?: string }> {
+  const r = await ctx.dbRead.query<{ dept: string | null; steer: string | null }>(
+    `with recursive up (id, parent, depth) as (
+       select s.id, s.parent, 0 from scopes s join workspaces w on w.org_id = s.org_id and w.scope = s.id where w.org_id = $1 and w.slug = $2
+       union all
+       select s.id, s.parent, up.depth + 1 from scopes s join up on s.id = up.parent where s.org_id = $1 and up.depth < ${SCOPE_DEPTH}
+     )
+     select (select w.scope from workspaces w where w.org_id = $1 and w.slug = $2 and exists (select 1 from scopes s where s.org_id = $1 and s.parent = w.scope)) as dept,
+            (select up.id from up join steering st on st.org_id = $1 and st.scope = up.id order by up.depth limit 1) as steer`,
+    [orgId, workspace],
+  );
+  const row = r[0];
+  return { ...(row?.dept ? { dept: row.dept } : {}), ...(row?.steer ? { steer: row.steer } : {}) };
+}
+
+/** Whether a person's query names the scope itself: then a lineup follows theirs. */
+function namesScope(query: string | undefined): boolean {
+  if (!query) return false;
+  try {
+    return parseQuery(query).clauses.some((c) => c.field === 'scope' && !c.not);
+  } catch {
+    return false;
+  }
 }
 
 /** The live stream of the document that defines the kind, told of the kind's items: an open roadmap reads again when they move. */
@@ -67,16 +96,19 @@ async function eventsOf(ctx: AppContext, kind: KindRow): Promise<string | undefi
 export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonly KindRow[], q: Readonly<Record<string, string>>, ws: AccessibleWorkspace): Promise<WorkTabModel> {
   const filters = filtersOf(q);
   const saved = (await listSaved(ctx, p, 20)).queries;
-  const dept = await departmentOf(ctx, p.orgId, ws.slug);
+  const { dept, steer } = await scopesOf(ctx, p.orgId, ws.slug);
   const empty: WorkTabModel = { kinds, place: placeOf(ws.slug, undefined), sharedWords: '', all_items: 0, matched: 0, factCounts: {}, counts: {}, author: ws.role === 'author', filters, saved };
-  if (!kinds.length && !dept) return empty;
+  if (!kinds.length && !dept && !steer) return empty;
   const current = q['kind'] ? (kinds.find((k) => k.prefix === q['kind']) ?? kinds[0]) : undefined;
   const def = current?.definition;
   const place = placeOf(ws.slug, current?.prefix);
   const author = ws.role === 'author';
-  // A department's lineup is every open item under its scope in the order it steers them; its drag writes the lineup.
-  const lineup = !current && dept !== undefined && q['look'] === 'lineup';
-  const base = current ? '' : lineup ? `scope: ${dept} state: open sort: lineup` : dept ? `scope: ${dept} parent: none` : `workspace: ${ws.slug} parent: none`;
+  // The Lineup look: every open item under the steering scope in the order it steers them, its drag writing the lineup.
+  // A query that names a scope keeps its own; with no steering at or above the space, the look says so and reads nothing.
+  const lineupLook = !current && (dept !== undefined || steer !== undefined) && q['look'] === 'lineup';
+  const lineup = lineupLook && steer !== undefined;
+  const lineupBase = namesScope(filters.query) ? 'state: open sort: lineup' : `scope: ${steer} state: open sort: lineup`;
+  const base = current ? '' : lineup ? lineupBase : lineupLook ? `scope: ${dept} state: open` : dept ? `scope: ${dept} parent: none` : `workspace: ${ws.slug} parent: none`;
 
   const views = [...viewsOf(current)];
   const props = itemProps(def);
@@ -126,7 +158,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   let rows: Row[] = [];
   const parts = new Map<string, string>();
   const stateCounts: Record<string, number> = {};
-  if (lineup || display.view === 'timeline' || display.view === 'path') rows = [];
+  if (lineupLook || display.view === 'timeline' || display.view === 'path') rows = [];
   else if (byState && current) {
     const each = await Promise.all(current.definition.states.map(async (s) => {
       const week = display.view === 'board' && s.class === 'done';
@@ -194,7 +226,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const lineupMount = lineup ? roadmapMount(ws, { prefix: '', name: 'Lineup' }, 'lanes', { query: error ? base : [base, filters.query].filter(Boolean).join(' ') }, undefined, author, true) : undefined;
   return {
     kinds,
-    ...(current ? { current } : { all: { query: base, ...(dept ? { dept } : {}), ...(lineup ? { lineup: true as const } : {}) } }),
+    ...(current ? { current } : { all: { query: base, ...(dept ? { dept } : {}), ...(steer ? { steer } : {}), ...(lineupLook ? { lineup: true as const } : {}) } }),
     source,
     display,
     ...(boardViews ? { boardViews } : {}),

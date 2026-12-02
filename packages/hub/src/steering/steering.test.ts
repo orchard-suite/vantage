@@ -11,6 +11,7 @@ import { read } from '../text/read.ts';
 import { patch, write } from '../text/change.ts';
 import { claim } from '../tracking/work.ts';
 import { workTabModel } from '../web/work-model.ts';
+import { workTab } from '../web/work-page.ts';
 import { requireWorkspace } from '../authz.ts';
 import type { KindRow } from '../tracking/kinds.ts';
 import { placeInLineup } from './lineup.ts';
@@ -164,9 +165,47 @@ describe("a department workspace's Work tab", () => {
     const kinds = await s.t.ctx.db.query<KindRow>('select * from item_kinds where org_id = $1', [s.head.principal.orgId]);
     const ws = await requireWorkspace(s.t.ctx.db, s.head.principal, s.ws.slug, 'viewer');
     expect((await workTabModel(s.t.ctx, s.head.principal, kinds, {}, ws)).all?.query).toBe('scope: dept parent: none');
-    expect((await workTabModel(s.t.ctx, s.head.principal, kinds, { look: 'lineup' }, ws)).all?.query).toBe('scope: dept state: open sort: lineup');
+    expect((await workTabModel(s.t.ctx, s.head.principal, kinds, { look: 'lineup' }, ws)).all?.lineup).toBe(true);
     // A workspace whose scope has none under it keeps its own roadmap.
     await s.t.ctx.db.query("update workspaces set scope = 'p1' where slug = $1", [s.ws.slug]);
     expect((await workTabModel(s.t.ctx, s.head.principal, kinds, {}, ws)).all?.query).toBe(`workspace: ${s.ws.slug} parent: none`);
+  });
+
+  test("its Lineup look reads the department's lineup with an empty query, and a query that names a scope keeps it", async () => {
+    const s = await seeded();
+    const { p1, p2 } = s.keys as Record<'p1' | 'p2', string[]>;
+    await s.t.ctx.db.query("update workspaces set scope = 'dept' where slug = $1", [s.ws.slug]);
+    await write(s.t.ctx, s.head.principal, [{ address: 'steering', text: `scopes:\n  dept:\n    lineup: [${p2[0]!}, ${p1[1]!}]\n` }], undefined, { surface: 'mcp' });
+    const kinds = await s.t.ctx.db.query<KindRow>('select * from item_kinds where org_id = $1', [s.head.principal.orgId]);
+    const ws = await requireWorkspace(s.t.ctx.db, s.head.principal, s.ws.slug, 'viewer');
+    const m = await workTabModel(s.t.ctx, s.head.principal, kinds, { look: 'lineup' }, ws);
+    expect(m.error).toBeUndefined();
+    expect(m.all?.steer).toBe('dept');
+    expect(m.matched).toBe(10);
+    expect(m.lineupMount).toContain(JSON.stringify({ query: 'scope: dept state: open sort: lineup' }).replaceAll('"', '&quot;'));
+    // The person's own scope wins over the department's.
+    const own = await workTabModel(s.t.ctx, s.head.principal, kinds, { look: 'lineup', query: 'scope: p1' }, ws);
+    expect(own.error).toBeUndefined();
+    expect(own.all?.query).toBe('state: open sort: lineup');
+    expect(own.matched).toBe(4);
+    // A program's own workspace lines up by the nearest steering scope above it.
+    await s.t.ctx.db.query("update workspaces set scope = 'p1' where slug = $1", [s.ws.slug]);
+    const below = await workTabModel(s.t.ctx, s.head.principal, kinds, { look: 'lineup' }, ws);
+    expect(below.all?.steer).toBe('dept');
+    expect(below.error).toBeUndefined();
+  });
+
+  test('with no steering at or above it, the Lineup look says no lineup is set and who may set one', async () => {
+    const s = await seeded();
+    await s.t.ctx.db.query("update workspaces set scope = 'dept' where slug = $1", [s.ws.slug]);
+    const kinds = await s.t.ctx.db.query<KindRow>('select * from item_kinds where org_id = $1', [s.head.principal.orgId]);
+    const ws = await requireWorkspace(s.t.ctx.db, s.head.principal, s.ws.slug, 'viewer');
+    const m = await workTabModel(s.t.ctx, s.head.principal, kinds, { look: 'lineup' }, ws);
+    expect(m.error).toBeUndefined();
+    expect(m.lineupMount).toBeUndefined();
+    const html = workTab(ws, m);
+    expect(html).toContain('No lineup is set for dept');
+    expect(html).toContain('its steward, a steward of a scope above it, or an admin');
+    expect(html).not.toContain('name the scope with scope:');
   });
 });

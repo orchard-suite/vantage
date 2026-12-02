@@ -168,7 +168,8 @@ async function compileParsed(ctx: AppContext, p: Principal, reach: Reach, parsed
     find = both(find, c.not ? { not: [part] } : part);
   }
   if (parsed.words.length) find = both(find, { q: parsed.words.join(' ') });
-  if (parsed.sort) find = { ...find, sort: parsed.sort };
+  // A lineup follows the scope the query names at its top, carried on the sort itself.
+  if (parsed.sort) find = { ...find, sort: parsed.sort.by === 'lineup' && find.scope ? { ...parsed.sort, scope: find.scope } : parsed.sort };
   if (parsed.after) find = { ...find, after: parsed.after, sort: { by: 'key', desc: false } };
   return { parsed, find };
 }
