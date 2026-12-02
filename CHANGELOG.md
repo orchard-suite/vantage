@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.129.0](https://github.com/orchard-suite/vantage/compare/v4.128.2...v4.129.0) (2026-12-02)
+
+### Features
+
+* **vantage:** goals serve several goals by share ([3bee284](https://github.com/orchard-suite/vantage/commit/3bee284c802e6b10b27447c8d8090f65cd76dbf8))
+
 ## [4.128.2](https://github.com/orchard-suite/vantage/compare/v4.128.1...v4.128.2) (2026-12-02)
 
 ### Bug Fixes
