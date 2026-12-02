@@ -17,6 +17,7 @@ import { scheduledConnectors } from '../sources/repo.ts';
 import { dueAt, queueConnectorRun, runRefusal } from '../sources/runs.ts';
 import { dayOf } from '../day.ts';
 import { waitingOutboxes } from '../events/outbox.ts';
+import { dueRoutines } from '../tracking/routine-fire.ts';
 
 /** How often the net under the broker's outbox runs. */
 const NET_CRON = parseCron('*/5 * * * *');
@@ -81,6 +82,9 @@ export async function scheduleDue(ctx: AppContext, at: Date): Promise<ScheduleOu
   }
   // The net under the broker's outbox (VAN-6002): a delivery for any organization whose events wait, should its queued one be gone.
   if (ctx.config.BROKER && cronMatches(NET_CRON, at)) for (const orgId of await waitingOutboxes(ctx.db, at)) await enqueue(ctx.db, { orgId, kind: 'broker', payload: {}, dedupeKey: `broker:${orgId}` });
+  // A routine on a schedule fires once in its minute (VAN-3054); the net every few minutes reads any item events a pass missed.
+  for (const r of await dueRoutines(ctx.db, at)) await enqueue(ctx.db, { orgId: r.orgId, kind: 'routines', payload: { routine: r.id, minute }, scheduleKey: `routine:${r.id}:${minute}` });
+  if (cronMatches(NET_CRON, at)) for (const o of await ctx.db.query<{ org_id: string }>("select distinct org_id from routines where ended_at is null and not paused and trigger ->> 'on' <> 'schedule'")) await enqueue(ctx.db, { orgId: o.org_id, kind: 'routines', payload: {}, dedupeKey: `routines:${o.org_id}` });
   for (const s of await scheduledConnectors(ctx.db)) {
     if (!dueAt(s, at)) continue;
     const refused = runRefusal(s, ctx);

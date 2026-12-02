@@ -7,6 +7,7 @@
  * who it names, with the event's copy for the estate's broker. Nothing
  * else writes these tables.
  */
+import { queueRoutines } from './routine.ts';
 import type { Db } from '../db/db.ts';
 import { channelName, maybe } from '../db/db.ts';
 import { HttpError } from '../http.ts';
@@ -229,6 +230,8 @@ export async function append(tx: Db, input: AppendInput, pending?: PendingStates
   }
   // The estate's broker hears of it once this transaction commits (VAN-6002).
   await toOutbox(tx, input.orgId, itemOutboxEvent(input, event, after, named));
+  // A routine that starts on item events reads it once this transaction commits (VAN-3054).
+  await queueRoutines(tx, input.orgId);
   // Says only that the kind moved, never what: each roadmap reads the items again as its own reader.
   await tx.notify(channelName(KIND_CHANNEL_PREFIX, kindId), '{"items":true}');
   // Each person the item names, and whoever its claim is for, hears that something of theirs moved (VAN-3080).

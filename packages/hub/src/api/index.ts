@@ -38,6 +38,7 @@ import { queryRoutes } from './queries.ts';
 import { runRoutes } from './runs.ts';
 import { analyticsRoutes } from './analytics.ts';
 import { delegationRoutes } from './delegations.ts';
+import { routineRoutes } from './routines.ts';
 import { policyRoutes } from './policies.ts';
 import { steeringRoutes } from './steering.ts';
 import { eventRoutes } from './events.ts';
@@ -94,6 +95,7 @@ export function apiRoutes(ctx: AppContext): Api {
   app.route('/', analyticsRoutes(ctx, reg));
   app.route('/', itemRoutes(ctx, reg));
   app.route('/', delegationRoutes(ctx, reg));
+  app.route('/', routineRoutes(ctx, reg));
   app.route('/', policyRoutes(ctx, reg));
   app.route('/', steeringRoutes(ctx, reg));
   app.route('/', eventRoutes(ctx, reg));

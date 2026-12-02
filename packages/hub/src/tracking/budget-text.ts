@@ -1,0 +1,98 @@
+/**
+ * Budgets as text (VAN-3054, VAN-5002), at `budgets`: one line for each
+ * budget on an agent or a routine the caller may read, with what was used
+ * in its window. A write of the text sets the budgets its lines name and
+ * lifts each one the caller may set that it leaves out; the used part of a
+ * line is the hub's and is read past.
+ */
+import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
+import { maybe } from '../db/db.ts';
+import { agentLabel } from '../auth/agents.ts';
+import { badRequest, forbidden, HttpError } from '../http.ts';
+import { ROUTINES, routineByNumber } from './routine.ts';
+import { readableRoutine } from './routine-write.ts';
+import { amountText, MEASURES, putBudget, reachedText, standings, subjectKey, type Budget, type BudgetSpan, type Measure, type Subject } from './budget.ts';
+
+export const BUDGETS = 'budgets';
+
+/** The subjects the caller may read budgets on, and whether they may set each: their own agents, the routines they may read; an admin every one. */
+async function subjectsFor(ctx: AppContext, p: Principal): Promise<{ subject: Subject; label: string; sets: boolean }[]> {
+  const agents = await ctx.db.query<{ id: string; name: string; host: string | null; user_id: string }>(p.admin ? 'select id, name, host, user_id from agents where org_id = $1 and revoked_at is null' : 'select id, name, host, user_id from agents where org_id = $1 and user_id = $2 and revoked_at is null', p.admin ? [p.orgId] : [p.orgId, p.userId]);
+  const routines = await ctx.db.query<{ id: string; number: number; granted_by: string }>(
+    `select r.id, r.number, d.granted_by from routines r join standing_delegations d on d.id = r.delegation_id where r.org_id = $1 and r.ended_at is null${p.admin ? '' : ' and (d.granted_by = $2 or d.agent_user = $2 or r.made_by = $2)'} order by r.number`,
+    p.admin ? [p.orgId] : [p.orgId, p.userId],
+  );
+  return [...agents.map((a) => ({ subject: { agent: a.id }, label: `agent ${agentLabel(a)} (${a.id})`, sets: p.admin || a.user_id === p.userId })), ...routines.map((r) => ({ subject: { routine: r.id }, label: `routine ${r.number}`, sets: p.admin || r.granted_by === p.userId }))];
+}
+
+const SPAN_A: Record<BudgetSpan, string> = { day: 'a day', week: 'a week', month: 'a month' };
+
+/** The budgets the caller may read, one line each. */
+export async function readBudgets(ctx: AppContext, p: Principal): Promise<string> {
+  const subjects = await subjectsFor(ctx, p);
+  const byKey = new Map(subjects.map((s) => [subjectKey(s.subject), s]));
+  const lines = (await standings(ctx.db, p.orgId, subjects.map((s) => s.subject))).map((s) => `- ${byKey.get(subjectKey(s.budget.subject))!.label}: ${amountText(s.budget.measure, s.budget.amount, s.budget.currency)} ${SPAN_A[s.budget.span]}; ${reachedText(s).split(', and ')[1]}`);
+  return [
+    '# Budgets',
+    '',
+    'An agent or a routine at its budget is given no more work, and the people who answer for it are told (VAN-3054). Each line is one budget: `- agent <name> (<id>): 20 USD a month`, `- routine 3: 10 runs a day`; money in a currency, or tokens, runs, or items, a day, a week, or a month. Take a line out to lift it.',
+    '',
+    ...(lines.length ? lines : ['No budgets yet.']),
+  ].join('\n');
+}
+
+const LINE = /^- (agent|routine) (.+?): (\d+(?:\.\d+)?) (\S+) a (day|week|month)\s*(?:;.*)?$/;
+
+/** The subject a line names: an agent by the id in its parentheses or by its name among the caller's own, a routine by number. */
+async function subjectOf(ctx: AppContext, p: Principal, what: 'agent' | 'routine', ref: string): Promise<Subject> {
+  if (what === 'routine') {
+    const n = Number(ref.replace(/^routines\//, ''));
+    const r = Number.isInteger(n) && n > 0 ? await routineByNumber(ctx.db, p.orgId, n) : undefined;
+    if (!r) throw new HttpError(404, `no ${ROUTINES}/${ref}`);
+    await readableRoutine(ctx, p, n);
+    return { routine: r.id };
+  }
+  const id = /\(([\w-]+)\)\s*$/.exec(ref)?.[1];
+  if (id) {
+    const a = await maybe<{ id: string }>(ctx.db, 'select id from agents where org_id = $1 and id = $2', [p.orgId, id]);
+    if (a) return { agent: a.id };
+  }
+  const mine = await ctx.db.query<{ id: string; name: string; host: string | null }>('select id, name, host from agents where user_id = $1 and revoked_at is null', [p.userId]);
+  const named = mine.filter((a) => a.name === ref || agentLabel(a) === ref);
+  if (named.length !== 1) throw badRequest(`${named.length ? 'more than one' : 'no'} agent of yours is ${ref}; name it by its id in parentheses (${mine.map((a) => `${agentLabel(a)} (${a.id})`).join(', ') || 'you have no agents'})`);
+  return { agent: named[0]!.id };
+}
+
+/** Sets the budgets a text names and lifts the ones it leaves out, among those the caller may set. */
+export async function writeBudgets(ctx: AppContext, p: Principal, text: string): Promise<{ status: 'saved' | 'unchanged'; message: string }> {
+  if (p.module || p.agent) throw forbidden("setting a budget is a person's act; an agent never sets its own");
+  const subjects = await subjectsFor(ctx, p);
+  const settable = new Set(subjects.filter((s) => s.sets).map((s) => subjectKey(s.subject)));
+  const want: Budget[] = [];
+  for (const raw of text.split('\n').map((l) => l.trim()).filter((l) => l.startsWith('- '))) {
+    const m = LINE.exec(raw);
+    if (!m) throw badRequest(`${raw} is not a budget line; write - agent <name> (<id>): 20 USD a month, or - routine 3: 10 runs a day`);
+    const subject = await subjectOf(ctx, p, m[1] as 'agent' | 'routine', m[2]!.trim());
+    const unit = m[4]!;
+    const measure: Measure = (MEASURES as readonly string[]).includes(unit) ? (unit as Measure) : /^[A-Z]{3}$/.test(unit) ? 'money' : (() => { throw badRequest(`${unit} is not a measure; a budget counts money in a currency (USD), tokens, runs, or items`); })();
+    if (want.some((w) => subjectKey(w.subject) === subjectKey(subject) && w.measure === measure)) throw badRequest(`${raw}: one budget a measure for each agent or routine`);
+    want.push({ subject, measure, amount: Number(m[3]), currency: measure === 'money' ? unit : null, span: m[5] as BudgetSpan, setBy: p.userId, setAt: '' });
+  }
+  const had = (await standings(ctx.db, p.orgId, subjects.map((s) => s.subject))).map((s) => s.budget);
+  const same = (a: Budget, b: Budget): boolean => a.amount === b.amount && a.currency === b.currency && a.span === b.span;
+  const sets = want.filter((w) => {
+    const h = had.find((x) => subjectKey(x.subject) === subjectKey(w.subject) && x.measure === w.measure);
+    return !h || !same(h, w);
+  });
+  const lifts = had.filter((h) => !want.some((w) => subjectKey(w.subject) === subjectKey(h.subject) && w.measure === h.measure));
+  const refused = [...sets, ...lifts].find((b) => !settable.has(subjectKey(b.subject)));
+  if (refused) throw forbidden(`${'agent' in refused.subject ? "an agent's budget is set by its person" : "a routine's budget is set by the person who granted its delegation"}, or an admin; leave that line as it is`);
+  if (!sets.length && !lifts.length) return { status: 'unchanged', message: `unchanged: ${BUDGETS}` };
+  await ctx.db.transaction(async (tx) => {
+    for (const b of sets) await putBudget(tx, p.orgId, b);
+    for (const b of lifts) await putBudget(tx, p.orgId, { subject: b.subject, measure: b.measure, amount: null });
+  });
+  ctx.log.info('budgets.saved', { set: sets.length, lifted: lifts.length });
+  return { status: 'saved', message: `saved ${BUDGETS}: ${sets.length} set, ${lifts.length} lifted` };
+}

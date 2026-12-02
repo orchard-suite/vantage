@@ -66,6 +66,15 @@ const action = {
   ask: z.string().optional().describe('A question for a person; the item waits for the answer'),
   delegate: z.union([z.boolean(), z.string().min(1)]).optional().describe("The owner hands the item to agents: true for any agent acting for the owner, an agent's id or name for that one, false takes it back. Only a delegated item is in the agent queue"),
   accept: z.union([z.literal(true), z.array(z.string()).min(1).max(50)]).optional().describe("A proposal's owner accepts it: true for every change, or the change ids to accept; each lands as its own event naming the proposal. Never an agent; decline with move declined and a note. With a decision record as the item, its ruler accepts what waits on it (a proposed record, a revision, a move) with true, or declines it with move declined and a note; an agent only where the record's ruling policy says agents: true"),
+  undo: z
+    .object({
+      run: z.string().max(100).describe('The run whose changes to take back, as runs/<run> names it'),
+      positions: z.array(z.number().int().min(1)).max(200).optional().describe("Only these of its changes, by the position the preview names; one someone changed since is undone only when named here"),
+      preview: z.boolean().optional().describe('Say what the undo would do, and change nothing'),
+    })
+    .strict()
+    .optional()
+    .describe("In place of item: take back what a run changed, each change a new event that reverses it (guide#routines). A person's act, never an agent's. Preview first"),
   watch: z.boolean().optional().describe('true watches the item for your person: they hear its questions, answers, due dates, and lapsed runs without holding it; false stops'),
   key: z.string().max(200).optional().describe('Set by the door; leave it out'),
 };
@@ -73,7 +82,7 @@ const action = {
 export const ITEM = {
   name: 'vantage_item',
   description:
-    'Act on tracked items: claim one, change every item a query finds (command), move it, ask a person a question on it, finish a run on it, hold or release it, watch it, place it in order, delegate it to agents, accept a proposal, measure a goal, note, attach, or link, several actions in one call, each landing alone with one line. Read an item with vantage_read VAN-12 (its moves open to you are in its card); change its title, labels, owner, scope, or body with vantage_patch.',
+    'Act on tracked items: claim one, change every item a query finds (command), undo what a run changed (undo), move it, ask a person a question on it, finish a run on it, hold or release it, watch it, place it in order, delegate it to agents, accept a proposal, measure a goal, note, attach, or link, several actions in one call, each landing alone with one line. Read an item with vantage_read VAN-12 (its moves open to you are in its card); change its title, labels, owner, scope, or body with vantage_patch.',
   shape: {
     actions: z
       .array(z.object({ ...action, attach: z.object({ name: z.string(), data: z.string().describe('The file in base64'), contentType: z.string().optional() }).optional() }).strict())

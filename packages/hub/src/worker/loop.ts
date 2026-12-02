@@ -8,6 +8,7 @@
  * release's redraw (release-redraw.ts). Every few seconds it ends the
  * claims of runs gone quiet and claims past their end (VAN-3080).
  */
+import { fireRoutines, fireScheduled } from '../tracking/routine-fire.ts';
 import { runDetectors } from '../insights/run.ts';
 import type { AppContext } from '../context.ts';
 import { SpanStatusCode } from '@opentelemetry/api';
@@ -86,6 +87,8 @@ export function createWorker(ctx: AppContext): Worker {
     if (job.kind === 'catalog') return pushCatalog(ctx, job.org_id);
     if (job.kind === 'index') return runIndex(ctx, job.org_id);
     if (job.kind === 'index-reconcile') return reconcileIndex(ctx, job.org_id);
+    // A routine's schedule fires its one routine for its minute; any other pass reads the item events since the bookmark (VAN-3054).
+    if (job.kind === 'routines') return typeof job.payload['routine'] === 'string' ? fireScheduled(ctx, job.payload['routine'], String(job.payload['minute'])) : fireRoutines(ctx, job.org_id);
     if (job.kind === 'exception-end') return endException(ctx, job.org_id, Number(job.payload['number']), String(job.payload['ends']));
     return Promise.reject(new Error(`unknown job kind ${String(job.kind)}`));
   };

@@ -21,6 +21,7 @@ import { actorOf, claimedBy, commit, repeat, type WriteAnswer } from './write.ts
 import { handoutOf, keepHandout, type HandOutInput } from './handout.ts';
 import { claimHolds, freesText, holderText, runBeats } from './liveness.ts';
 import { resumeCard } from './resume.ts';
+import { budgetStop } from './budget.ts';
 
 const until = (minutes: number): string => new Date(Date.now() + minutes * 60_000).toISOString();
 
@@ -45,6 +46,11 @@ export async function claim(ctx: AppContext, p: Principal, ref: string, minutes:
   const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
   requireWorker(f, members);
   const mins = Math.min(Math.max(1, minutes ?? CLAIM_MINUTES), 240);
+  // An agent at its budget, or its routine's, takes no new item; the run that holds one keeps it (VAN-3054).
+  if (!(f.item.claim && claimedBy(f.item.claim, p))) {
+    const stop = await budgetStop(ctx, p);
+    if (stop) throw new HttpError(409, `${f.item.key} not claimed: ${stop}; note on each item you hold what you did so far, and stop. Your owner is told.`);
+  }
   return commit({ ctx, p, key }, f.item.id, async (tx, before) => {
     const s = before!;
     const named = (x: ItemState): ReturnType<typeof namedBy> => namedBy(f.kind.definition, x, members);

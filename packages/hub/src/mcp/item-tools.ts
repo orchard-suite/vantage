@@ -13,6 +13,7 @@ import { randomId } from '../crypto.ts';
 import { badRequest } from '../http.ts';
 import { attach, hold, link, move, note, put, release, watch, type WriteAnswer } from '../tracking/write.ts';
 import { ask, claim, finish, renew } from '../tracking/work.ts';
+import { undoRun } from '../tracking/undo.ts';
 import { measure } from '../tracking/measure.ts';
 import type { HandOutInput } from '../tracking/handout.ts';
 import { commandText, runCommand } from '../tracking/command.ts';
@@ -47,6 +48,7 @@ interface Action {
   readonly ask?: string | undefined;
   readonly delegate?: boolean | string | undefined;
   readonly watch?: boolean | undefined;
+  readonly undo?: { run: string; positions?: number[] | undefined; preview?: boolean | undefined } | undefined;
   readonly accept?: true | string[] | undefined;
   readonly key?: string | undefined;
 }
@@ -73,6 +75,10 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
     if (a.item !== undefined || Object.entries(a).some(([k, v]) => v !== undefined && k !== 'command' && k !== 'key')) throw badRequest('a command stands alone: its query names the items and its change what to do');
     const r = await runCommand(ctx, p, a.command, key);
     return { status: r.changed ? 'done' : 'unchanged', line: commandText(r), key: '' };
+  }
+  if (a.undo !== undefined) {
+    if (Object.entries(a).some(([k, v]) => v !== undefined && k !== 'undo' && k !== 'key')) throw badRequest('an undo stands alone: it names its run, and the changes it takes back by position');
+    return undoRun(ctx, p, a.undo.run, { positions: a.undo.positions, preview: a.undo.preview }, key);
   }
   if (!a.item) throw badRequest('an action names its item, or is a command');
   const item = a.item;

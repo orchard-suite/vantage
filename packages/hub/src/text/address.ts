@@ -3,7 +3,8 @@
  * a registry, a decision record, a kind, an item, the scope tree, the
  * estate's standard settings, the favorite workspaces, one scope's built standard, the conflicts
  * between lines and one conflict, the exceptions to lines and one
- * exception, the standing delegations and one delegation, the caller's
+ * exception, the standing delegations and one delegation, the routines and
+ * one routine, the budgets, the caller's
  * own work, a scope's status editions, a program, agent runs, a set of items named by
  * a query (`?owner: me state: open`), the saved queries and one of them,
  * a workspace's journal and one of its days,
@@ -48,6 +49,12 @@ export type Address =
   | { readonly kind: 'delegations'; readonly part?: string }
   /** One standing delegation, by its number; a patch of its header revokes it. */
   | { readonly kind: 'delegation'; readonly number: number; readonly part?: string }
+  /** The routines on delegations the caller granted or their agents hold (VAN-3054); a write here makes one. */
+  | { readonly kind: 'routines'; readonly part?: string }
+  /** One routine, by its number; a patch of its header changes, pauses, or ends it; `#runs` lists what it fired. */
+  | { readonly kind: 'routine'; readonly number: number; readonly part?: string }
+  /** The budgets on agents and routines the caller may read (VAN-3054); a write sets them. */
+  | { readonly kind: 'budgets'; readonly part?: string }
   /** A scope's status update (VAN-3031): the draft or the next edition at `status/<scope>`, edition n at `status/<scope>@<n>`. */
   | { readonly kind: 'status'; readonly at: string; readonly part?: string }
   /** A program (VAN-0003): one scope's card at `program/<scope>`, with every scope under it rolled up; `#<part>` reads one part, `#since` the change since the caller last read it. */
@@ -132,6 +139,13 @@ export function parseAddress(text: string | undefined): Address {
     if (!Number.isInteger(n) || n < 1) throw badRequest(`${raw} is not an address; a standing delegation is delegations/<number>`);
     return { kind: 'delegation', number: n, ...withPart };
   }
+  if (head === 'routines') return { kind: 'routines', ...withPart };
+  if (head.startsWith('routines/')) {
+    const n = Number(head.slice('routines/'.length));
+    if (!Number.isInteger(n) || n < 1) throw badRequest(`${raw} is not an address; a routine is routines/<number>`);
+    return { kind: 'routine', number: n, ...withPart };
+  }
+  if (head === 'budgets') return { kind: 'budgets', ...withPart };
   if (head.startsWith('conflicts/')) {
     const n = Number(head.slice('conflicts/'.length));
     if (!Number.isInteger(n) || n < 1) throw badRequest(`${raw} is not an address; a conflict is conflicts/<number>`);
@@ -189,6 +203,11 @@ export function thingAddress(a: Address): string {
       return 'delegations';
     case 'delegation':
       return `delegations/${a.number}`;
+    case 'routines':
+    case 'budgets':
+      return a.kind;
+    case 'routine':
+      return `routines/${a.number}`;
     case 'mine':
       return MINE;
     case 'ask':

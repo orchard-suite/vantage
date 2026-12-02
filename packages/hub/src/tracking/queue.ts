@@ -17,6 +17,7 @@ import { clockOf, dayOf } from '../day.ts';
 import { inService } from '../in-service.ts';
 import { steered } from '../steering/queue.ts';
 import { anySteering } from '../steering/rules.ts';
+import { budgetStop } from './budget.ts';
 
 /** The most rows the queue orders under steering before it cuts to the limit. */
 const CANDIDATES = 1000;
@@ -29,6 +30,8 @@ export interface QueueAnswer {
   readonly steered?: true;
   /** New work held back because its program is at its cap. */
   readonly held?: number;
+  /** The budget the caller reached (VAN-3054): the queue gives it nothing until the window turns or the budget is raised. */
+  readonly budget?: string;
 }
 
 /** One item an agent may take, with what to read first. */
@@ -57,6 +60,9 @@ export interface QueueCard {
  * what lies in the workspaces its scope covers (VAN-2014).
  */
 export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: readonly string[]; limit?: number } = {}): Promise<QueueAnswer> {
+  // An agent at its budget, or its routine's, is given no work (VAN-3054).
+  const stop = await budgetStop(ctx, p);
+  if (stop) return { cards: [], total: 0, budget: stop };
   const params: unknown[] = [p.orgId, p.agent?.id ?? '', p.userId, [...p.teamIds], runOf(p), dayOf()];
   let kinds = '';
   if (opts.kinds?.length) {
@@ -106,6 +112,7 @@ export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: reado
 
 /** A queue answer as an agent reads it: one card a few lines long, and the call that takes one. */
 export function queueText(q: QueueAnswer): string {
+  if (q.budget) return `nothing to pick up: ${q.budget}. Note on each item you hold what you did so far, and stop; your owner is told, and a budget is raised at vantage_read budgets`;
   const held = q.held ? `${q.held} more wait: their program is at its cap (vantage_read steering)` : '';
   if (!q.cards.length) return held ? `nothing to pick up now; ${held}` : 'nothing to pick up: every item you may take is done, waiting for a person, or claimed';
   const lines = [`${q.total} item${q.total === 1 ? '' : 's'} you may pick up, ${q.steered ? 'in the order steering sets: programs below their floor, then the lineup, then each program in turn' : 'oldest first'}:`];
