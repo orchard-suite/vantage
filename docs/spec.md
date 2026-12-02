@@ -1688,7 +1688,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   none. A label value that does not fit never fails a ticket or a push: a text
   over the label limit is cut with a mark, a value the kind refuses is left out,
   and the run's warnings say so; a batch's warnings are cut to fit what a push
-  carries. While it mirrors,
+  carries. Every person a ticket names is a hub person: one nobody holds is a
+  pending person known by their tracker account and shown by the tracker's name
+  for them, joined to their account by an email the mapping or the tracker
+  gives. The reporter is the asker, each comment's note is by its author, and
+  each entry of the tracker's history is one `tracked` event, read in bulk with
+  the tickets, that reports who changed which fields and when without changing
+  the item; the timeline reads in the order things happened (VAN-3090). What the
+  mapping cannot place stays listed until the mapping changes. While it mirrors,
   each item carries `source` (the system and key), `read only in Vantage:
   true`, and `edit at` (the tracker's link) on its card, its page, its
   text form, and every MCP read; its indexed text starts with "Mirrored

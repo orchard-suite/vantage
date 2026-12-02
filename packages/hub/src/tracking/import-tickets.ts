@@ -29,7 +29,8 @@ import { connectorBySlug, keptTicket } from './tickets.ts';
 import { isWorked } from './worked.ts';
 import { stateById } from './store.ts';
 import { NOTE_MAX, TITLE_MAX, type EventData, type ItemState, type LabelValue, type LinkRel, type Owner } from './state.ts';
-import { addUnmapped, keepLabels, mappedPerson, personKey, placeTicket, type Mapping, type Section, type Unmapped } from './import-map.ts';
+import { addUnmapped, keepLabels, personKey, placeTicket, type Mapping, type Section, type Unmapped } from './import-map.ts';
+import { trackedOf, trackerPeople } from './tracker-people.ts';
 import { BLOCKING } from '@vantage/mcp';
 
 export interface TicketImport {
@@ -86,15 +87,6 @@ async function ownerFor(ctx: AppContext, p: Principal, hub: Hub, name: string): 
   return hub.owners.get(name);
 }
 
-/** The hub owner a ticket person maps to; undefined, and counted, when the mapping places them nowhere. */
-async function personFor(ctx: AppContext, p: Principal, hub: Hub, m: Mapping, who: TicketPerson | undefined, u: Unmapped): Promise<(Owner & { readonly name: string }) | undefined> {
-  if (!who) return undefined;
-  const name = mappedPerson(m, who);
-  if (name === null) return undefined;
-  const found = name !== undefined ? await ownerFor(ctx, p, hub, name) : undefined;
-  if (!found) addUnmapped(u, 'people', name !== undefined && name !== who.email ? `${personKey(who)} → ${name}` : personKey(who));
-  return found && name !== undefined ? { ...found, name } : undefined;
-}
 
 /** A ticket's link as it comes into the hub; `held` marks one to a ticket outside this import that the hub already holds as an item. */
 export interface PlannedLink {
@@ -186,6 +178,8 @@ export async function importTickets(ctx: AppContext, p: Principal, input: Ticket
   const held = new Set((await heldElsewhere(ctx, hub, input.tickets, known)).keys());
   if (input.phase === 'links') return linkPass(ctx, p, input, hub, known, held, u, leftOut);
   const resolved: Unmapped = {};
+  // Each person a ticket names is a hub person; a dry run only counts the ones its real run would make (VAN-3090).
+  const people = trackerPeople(ctx, p, input.mapping, u, { make: !input.dryRun });
   const counts = { ...EMPTY_COUNTS, left: {}, kinds: {}, states: {}, owners: {}, links: {} } as { -readonly [K in keyof ImportCounts]: ImportCounts[K] };
   const left = counts.left as Record<string, number>;
   const kinds = counts.kinds as Record<string, number>;
@@ -229,18 +223,19 @@ export async function importTickets(ctx: AppContext, p: Principal, input: Ticket
       if (!scope) addUnmapped(u, 'scopes', `${placed.scope.from} → ${placed.scope.id}`);
     }
     scope ??= hub.defaults.scope ?? null;
-    const owner = (await personFor(ctx, p, hub, input.mapping, placed.owner, u)) ?? hub.defaults.owner;
+    const owner = (await people(placed.owner, t.url)) ?? hub.defaults.owner;
     const holders: string[] = [];
     for (const h of placed.holders) {
-      const o = await personFor(ctx, p, hub, input.mapping, h, u);
+      const o = await people(h, t.url);
       if (o?.kind === 'user') holders.push(o.id);
     }
-    const asker = await personFor(ctx, p, hub, input.mapping, t.reporter, u);
+    const asker = await people(t.reporter, t.url);
     const said: { by: string | null; name: string; at: string; text: string }[] = [];
     for (const c of t.comments) {
-      const by = c.author && !c.author.system ? await personFor(ctx, p, hub, input.mapping, c.author, u) : undefined;
+      const by = await people(c.author, t.url);
       said.push({ by: by?.kind === 'user' ? by.id : null, name: c.author?.name ?? (c.author ? personKey(c.author) : 'someone'), at: c.at, text: c.text.length > NOTE_MAX ? `${c.text.slice(0, NOTE_MAX - 80)}\n\n(cut here; the whole comment is on ${t.url})` : c.text });
     }
+    const tracked = await trackedOf(people, t, input.from.split(' ')[0] ?? 'its tracker');
     const planned = plannedLinks(t, known, held);
     if (!hub.connector && (planned.some((l) => l.ticket) || input.mapping.connector)) addUnmapped(u, 'connector', input.mapping.connector ?? '(none named; a link back to each ticket needs one)');
     if (state === undefined) continue;
@@ -270,6 +265,7 @@ export async function importTickets(ctx: AppContext, p: Principal, input: Ticket
             { id, data: { type: 'created', key: itemKey, number, kindId: kind.id, workspaceId: kind.workspace_id, ref: t.key, title, state: stateId, class: classOf(def, stateId)!, askerId: asker?.kind === 'user' ? asker.id : p.userId, labels, revision: null, bodyId, owner: owner ? { kind: owner.kind, id: owner.id } : at.steward, scope: at.scope, imported: { ticket: t.key, url: t.url, opened: t.created, ...(t.resolved ? { closed: t.resolved } : {}) } } },
             ...holders.map((userId) => ({ id, data: { type: 'held' as const, userId } })),
             ...said.map((s) => ({ id, data: { type: 'noted' as const, text: s.text, said: { by: s.by, name: s.name, at: s.at } } })),
+            ...tracked.map((h) => ({ id, data: { type: 'tracked' as const, said: h.said, changes: h.changes } })),
             ...(hub.connector ? [{ id, data: { type: 'linked' as const, rel: 'came-from' as const, target: keptTicket(hub.connector, t.key) } }] : []),
           ];
           return { events, line: `created ${itemKey} from ${t.key}`, key: itemKey, named: (s) => namedBy(def, s, members) };

@@ -3905,8 +3905,8 @@ schedule is only a bridge while a team waits to move.
   ```
 
   `defaults` places what a ticket leaves unplaced. `owner` (an email or
-  `team:<slug>`) owns a ticket whose owner field names no one the hub
-  knows: no assignee, one mapped to `~`, or one not found. `scope` holds
+  `team:<slug>`) owns a ticket whose owner field names no one: no
+  assignee, or one mapped to `~`. `scope` holds
   a ticket whose scope field is empty, missing, or names no scope.
   Without them a ticket takes its kind's workspace scope, and its owner
   is that scope's steward. A number field matches a `scope` or `values`
@@ -4080,13 +4080,33 @@ to that link.
   name is refused while the mirror is live; cut it over first.
 - **What comes across.** Every issue, as an item of the kind, numbered as
   in Jira when the kind's prefix is the project key: its title, body,
-  state, owner, labels, parent and links, comments as notes, and its
-  attachments as files the hub keeps. While the mirror is live each item's
+  state, owner, asker (its reporter), labels, parent and links, comments
+  as notes by their authors, Jira's history of who changed what and when,
+  and its attachments as files the hub keeps. While the mirror is live each item's
   read carries `source: jira SHOP-7`, `read only in Vantage: true`, and
   `edit at: <its Jira link>`, and its kind's outline says it is mirrored;
   after cutover the item keeps `source` and says `came from: <url>`. After the first run,
   each run reads only what Jira changed. A value the mapping does not
-  place is listed on the workspace's Settings and in the run's warnings.
+  place is listed on the workspace's Settings and in the run's warnings,
+  and stays listed until the mapping changes; the mirror's own answer
+  (`GET /api/v1/workspaces/<slug>/mirror`) gives the mapping and the list.
+- **People.** Every person a ticket names is a person in the hub
+  (VAN-3090). One the mapping or their email names is that person. One
+  nobody holds becomes a pending person, shown by their Jira name and
+  known by their Jira account, so every ticket that names them finds the
+  same person: they own, hold, ask, and comment like anyone, and Load and
+  My work count them. Jira hides most emails, so to join someone to their
+  account, map their account id to their email under `people`; their
+  first sign-in by it makes the pending row theirs, and when someone who
+  already signed in holds that email, the pending person and their items
+  go to them. `~` still leaves a person out. Jira's own automation is
+  never a person.
+- **History.** Each entry of Jira's history becomes one `tracked` event
+  on the item: who, when, and each field from and to (a value longer
+  than a line is named, not copied). It reports and never changes the
+  item. The item's timeline reads in the order things happened, each
+  history entry and comment by its person at Jira's time, and the
+  mirror's own reads show as Jira.
 - **Members.** Nothing syncs from Jira. Read each project's people once
   and seed the mirror's members in bulk:
   `vantage_workspaces {"action": "members", "slug": "shop-jira", "members": [{"who": "ada@example.com", "role": "viewer"}, {"who": "team:shop", "role": "viewer"}]}`.

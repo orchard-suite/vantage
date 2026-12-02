@@ -225,7 +225,9 @@ export interface Submitted extends Submitter {
 export type EventData =
   | { readonly type: 'created'; readonly key: string; readonly number: number; readonly kindId: string; readonly workspaceId: string; readonly ref: string | null; readonly title: string; readonly state: string; readonly class: StateClass; readonly askerId: string | null; readonly labels: Readonly<Record<string, LabelValue>>; readonly revision: string | null; readonly bodyId: string | null; readonly owner?: Owner | null; readonly scope?: string | null; readonly imported?: Imported; readonly askerAgent?: string | null }
   /** A tracker mirror read a change to the ticket (VAN-3076): what it now says, set whole, at the tracker's time of the change. Only the mirror's connector writes one. */
-  | { readonly type: 'mirrored'; readonly at: string; readonly title?: string; readonly state?: string; readonly class?: StateClass; readonly labels?: Readonly<Record<string, LabelValue>>; readonly owner?: Owner | null; readonly bodyId?: string }
+  | { readonly type: 'mirrored'; readonly at: string; readonly title?: string; readonly state?: string; readonly class?: StateClass; readonly labels?: Readonly<Record<string, LabelValue>>; readonly owner?: Owner | null; readonly askerId?: string | null; readonly bodyId?: string }
+  /** One entry of the tracker's own history (VAN-3090): who changed which fields there, and when. It reports; the item's state comes from `mirrored`. */
+  | { readonly type: 'tracked'; readonly said: Said; readonly changes: readonly TrackedChange[] }
   | { readonly type: 'changed'; readonly title?: string; readonly labels?: Readonly<Record<string, LabelValue | null>>; readonly revision?: string; readonly bodyId?: string }
   /** `on` is the day the mover attests the work was done, on a report-done move only (VAN-3038). */
   /** `submits` names who submitted the work, on a move into the state that waits on proof: a report done, a finish, or a closing commit the hub read (VAN-2013). */
@@ -285,11 +287,18 @@ export interface Imported {
 }
 
 /** Who wrote a note that came from another tracker, and when: a hub person by id, or only their name there. */
+/** One field a tracker's history entry changed, in the tracker's words; a value too long for a line is left out. */
+export interface TrackedChange {
+  readonly field: string;
+  readonly from?: string;
+  readonly to?: string;
+}
+
 export interface Said {
   readonly by: string | null;
   readonly name: string;
   readonly at: string;
-  /** The comment's id in the tracker, so a mirror never notes it twice. */
+  /** The comment's or history entry's id in the tracker, so a mirror never writes it twice. */
   readonly ref?: string;
 }
 
@@ -409,6 +418,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
         ...(d.title !== undefined ? { title: d.title } : {}),
         ...(d.labels !== undefined ? { labels: d.labels } : {}),
         ...(d.owner !== undefined ? { owner: d.owner } : {}),
+        ...(d.askerId !== undefined ? { askerId: d.askerId } : {}),
         ...(d.bodyId !== undefined ? { bodyId: d.bodyId } : {}),
         ...(moved ? { state: d.state!, class: d.class ?? before.class, stateSince: d.at, enteredFrom: before.state, began: before.began ?? (d.class === 'in-progress' ? d.at : null), grade: (d.class ?? before.class) === 'done' ? 'attested' : null } : {}),
       };
@@ -476,6 +486,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     case 'scoped':
       return { ...s, scope: d.scope };
     case 'against':
+    case 'tracked':
       return s;
   }
 }
@@ -505,6 +516,8 @@ export function blank(d: EventData): EventData {
     }
     case 'noted':
       return { type: 'noted', text: '' };
+    case 'tracked':
+      return { ...d, changes: d.changes.map((c) => ({ field: c.field })) };
     case 'relabeled':
       return { ...d, labels: Object.fromEntries(Object.keys(d.labels).map((k) => [k, null])) };
     case 'measured':
