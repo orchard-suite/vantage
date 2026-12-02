@@ -2,6 +2,7 @@
 import type { Db } from './db/db.ts';
 import type { Principal } from './auth/principal.ts';
 import { memberWorkspaces } from './authz.ts';
+import type { DocumentForm } from './documents/form.ts';
 
 export interface SearchHit {
   readonly documentId: string;
@@ -10,6 +11,8 @@ export interface SearchHit {
   readonly name: string;
   readonly headline: string;
   readonly rank: number;
+  /** What it holds (VAN-3041); null for one not drawn since forms were kept. */
+  readonly form: DocumentForm | null;
 }
 
 export interface SearchScope {
@@ -26,8 +29,8 @@ export async function searchWorkspaceIds(db: Db, p: Principal, scope: SearchScop
 export async function searchDocuments(db: Db, p: Principal, query: string, limit = 20, scope: SearchScope = {}): Promise<SearchHit[]> {
   const ids = await searchWorkspaceIds(db, p, scope);
   if (!ids.length || !query.trim()) return [];
-  const rows = await db.query<{ id: string; slug: string; wslug: string; name: string; headline: string; rank: number }>(
-    `select d.id, d.slug, w.slug as wslug, d.name,
+  const rows = await db.query<{ id: string; slug: string; wslug: string; name: string; headline: string; rank: number; form: DocumentForm | null }>(
+    `select d.id, d.slug, w.slug as wslug, d.name, d.form,
             ts_headline('english', coalesce(v.yaml, d.name), websearch_to_tsquery('english', $1), 'MaxFragments=1, MaxWords=12, MinWords=4') as headline,
             ts_rank(d.search, websearch_to_tsquery('english', $1)) as rank
        from documents d
@@ -38,5 +41,5 @@ export async function searchDocuments(db: Db, p: Principal, query: string, limit
       limit $3`,
     [query, ids, Math.min(limit, 100)],
   );
-  return rows.map((r) => ({ documentId: r.id, documentSlug: r.slug, workspaceSlug: r.wslug, name: r.name, headline: r.headline, rank: Number(r.rank) }));
+  return rows.map((r) => ({ documentId: r.id, documentSlug: r.slug, workspaceSlug: r.wslug, name: r.name, headline: r.headline, rank: Number(r.rank), form: r.form }));
 }

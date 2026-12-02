@@ -15,6 +15,7 @@ import { listRegistries } from '../decisions/read.ts';
 import { keepsJournal } from '../journal/text.ts';
 import { readPrefs } from '../prefs/repo.ts';
 import { defaultPrefs, type Prefs } from '../prefs/model.ts';
+import type { DocumentForm } from '../documents/form.ts';
 
 export interface ShellScope {
   readonly id: string;
@@ -41,15 +42,26 @@ export interface ShellSpace {
   readonly own: boolean;
 }
 
+/** A document the reader starred, for Starred in the Spaces panel: one star for any kind of thing. */
+export interface ShellStar {
+  readonly name: string;
+  readonly href: string;
+  readonly form: DocumentForm;
+  /** The name of the space that holds it. */
+  readonly space: string;
+}
+
 export interface ShellNav {
   readonly prefs: Prefs;
+  /** The documents the reader starred, newest star first. */
+  readonly starred: readonly ShellStar[];
   /** The scopes above the reader's spaces, parents first. */
   readonly scopes: readonly ShellScope[];
   readonly spaces: Readonly<Record<string, ShellSpace>>;
 }
 
 /** The frame's model for a reader with nothing loaded: every preference at its default, no tree. */
-export const EMPTY_NAV: ShellNav = { prefs: defaultPrefs(), scopes: [], spaces: {} };
+export const EMPTY_NAV: ShellNav = { prefs: defaultPrefs(), starred: [], scopes: [], spaces: {} };
 
 /** The scopes on the way from the root to any of `ids`, parents first; every other scope is left out. */
 export function scopesAbove(all: readonly ShellScope[], ids: Iterable<string>): ShellScope[] {
@@ -77,11 +89,12 @@ function spaceOf(w: AccessibleWorkspace, userId: string, kinds: ShellSpace['kind
 /** The reader's frame model. A caller with no person behind it (a connector) gets the empty one. */
 export async function shellNav(ctx: AppContext, p: Principal): Promise<ShellNav> {
   const workspaces = await memberWorkspaces(ctx.db, p);
-  const [setting, prefs, kinds, registries] = await Promise.all([
+  const [setting, prefs, kinds, registries, starred] = await Promise.all([
     scopeSetting(ctx.dbRead, p.orgId),
     readPrefs(ctx.dbRead, p.userId),
     kindsIn(ctx.dbRead, p.orgId, workspaces.map((w) => w.id)),
     listRegistries(ctx, p),
+    starredDocuments(ctx, p.userId, workspaces),
   ]);
   const all = (await listScopes(ctx.dbRead, p.orgId, setting.source)).map((s) => ({ id: s.id, name: s.name, kind: s.kind, ...(s.parent !== undefined ? { parent: s.parent } : {}) }));
   const used = workspaces.flatMap((w) => [w.scope, w.program]).filter((x): x is string => x !== null);
@@ -96,5 +109,20 @@ export async function shellNav(ctx: AppContext, p: Principal): Promise<ShellNav>
       ),
     ]),
   );
-  return { prefs, scopes: scopesAbove(all, used), spaces };
+  return { prefs, starred, scopes: scopesAbove(all, used), spaces };
+}
+
+/** At most this many starred documents ride in the panel; the Library's Starred holds every one. */
+export const STARRED_IN_PANEL = 12;
+
+/** The documents the reader starred in spaces they may open, newest star first. */
+async function starredDocuments(ctx: AppContext, userId: string, workspaces: readonly AccessibleWorkspace[]): Promise<ShellStar[]> {
+  if (!workspaces.length) return [];
+  const names = new Map(workspaces.map((w) => [w.id, w.kind === 'personal' && w.owner_user_id === userId ? 'Your space' : w.name]));
+  const rows = await ctx.dbRead.query<{ name: string; slug: string; wslug: string; wid: string; form: DocumentForm | null }>(
+    `select d.name, d.slug, w.slug as wslug, w.id as wid, d.form from stars s join documents d on d.id = s.document_id join workspaces w on w.id = d.workspace_id
+      where s.user_id = $1 and d.workspace_id = any($2::text[]) order by s.created_at desc, d.name limit $3`,
+    [userId, workspaces.map((w) => w.id), STARRED_IN_PANEL],
+  );
+  return rows.map((r) => ({ name: r.name, href: `/w/${encodeURIComponent(r.wslug)}/${encodeURIComponent(r.slug)}`, form: r.form ?? 'diagram', space: names.get(r.wid) ?? r.wslug }));
 }

@@ -2,9 +2,10 @@ import { describe, expect, test } from 'bun:test';
 import { snippetHtml, updatedLabel } from './html.ts';
 import { homeHtml, type HomeModel } from './home.ts';
 import { kitHtml } from './kit.ts';
+import { searchBody } from './search-page.ts';
 import { testApp } from '../testing.ts';
 
-const EMPTY: HomeModel = { nonce: 'n', user: { id: 'u', name: 'A User', email: 'user@example.com', signOut: true }, workspaces: [], documents: [], place: { kind: 'home' }, sort: 'recent', layout: 'grid', agents: { mcpUrl: 'https://hub.example/mcp', ways: [] } };
+const EMPTY: HomeModel = { nonce: 'n', user: { id: 'u', name: 'A User', email: 'user@example.com', signOut: true }, workspaces: [], documents: [], place: { kind: 'home' }, agents: { mcpUrl: 'https://hub.example/mcp', ways: [] } };
 
 describe('hub pages', () => {
   test('a search snippet keeps the hit marks and escapes everything else from the source', () => {
@@ -12,8 +13,8 @@ describe('hub pages', () => {
     expect(html).toBe('name: Key <mark>Vault</mark> note: &lt;img src=x onerror=alert(1)&gt;');
   });
 
-  test('the home page renders a hostile snippet as text', () => {
-    const page = homeHtml({ ...EMPTY, query: 'vault', results: [{ workspaceSlug: 'w', documentSlug: 'd', name: 'D', headline: '<script>alert(1)</script> <b>vault</b>' }] });
+  test('the search page renders a hostile snippet as text', () => {
+    const page = searchBody({ q: 'vault', spaces: [], rows: [{ kind: 'docs', title: 'D', href: '/w/w/d', mark: { icon: 'diagram' }, headline: '<script>alert(1)</script> <b>vault</b>' }] });
     expect(page).not.toContain('<script>alert');
     expect(page).toContain('<mark>vault</mark>');
   });
@@ -125,7 +126,7 @@ describe('the account page', () => {
     const html = await analytics.text();
     expect(html).not.toContain('class="rb" href="/" data-rail="desk" aria-current');
     const commands = html.slice(html.indexOf('id="pal-data"'));
-    for (const href of ['/analytics/~', '/work', '/?show=mentions', '/?show=shared']) expect(commands).toContain(`"href":"${href}"`);
+    for (const href of ['/analytics/~', '/work', '/?show=mentions', '/library?show=shared']) expect(commands).toContain(`"href":"${href}"`);
   });
 
 });

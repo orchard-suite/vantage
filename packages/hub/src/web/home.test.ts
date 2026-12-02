@@ -1,8 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { testApp, SAMPLE_YAML } from '../testing.ts';
-import { createWorker } from '../worker/loop.ts';
 import { familyFor, initials } from './people-faces.ts';
-import pkg from '../../../../package.json';
 
 async function seeded() {
   const t = await testApp();
@@ -13,61 +11,12 @@ async function seeded() {
 }
 
 describe('home page', () => {
-  test('a card in All documents links to the viewer, counts the views, and shows the first view once the worker drew it', async () => {
-    const { t, me, ws } = await seeded();
-    const before = await (await t.app.request('/?show=all', { headers: me.headers })).text();
-    expect(before).toContain('Rendering');
-    expect(before).not.toContain('/thumb.svg');
-    await createWorker(t.ctx).drain();
-
-    const html = await (await t.app.request('/?show=all', { headers: me.headers })).text();
-    expect(html).toContain(`href="/w/${ws.slug}/sample"`);
-    expect(html).toContain(`src="/w/${ws.slug}/sample/thumb.svg"`);
-    expect(html).toContain('Your space');
-    expect(html).toMatch(/\d+ views?/);
-    expect(html).toContain('All documents');
-    expect(html).toContain('/mcp');
-    expect(html).toContain(`Vantage ${pkg.version}`);
-
-    const thumb = await t.app.request(`/w/${ws.slug}/sample/thumb.svg`, { headers: me.headers });
-    expect(thumb.status).toBe(200);
-    expect(thumb.headers.get('content-type')).toBe('image/svg+xml');
-    expect(await thumb.text()).toContain('<svg');
-    expect((await t.app.request(`/w/${ws.slug}/sample/thumb.svg`)).status).toBe(401);
-  });
-
-  test('shows only what others shared, switches to the list, and sends old workspace links to the workspace page', async () => {
-    const { t, me, ws } = await seeded();
-    await createWorker(t.ctx).drain();
-    const shared = await (await t.app.request('/?show=shared', { headers: me.headers })).text();
-    expect(shared).toContain('Shared with you');
-    expect(shared).not.toContain(`href="/w/${ws.slug}/sample"`);
-    const list = await (await t.app.request('/?show=all&layout=list&sort=name', { headers: me.headers })).text();
-    expect(list).toContain('class="lrow"');
-    expect(list).toContain('All documents');
-    expect(list).toContain('aria-current="page" aria-label="List"');
-    const old = await t.app.request(`/?ws=${ws.slug}`, { headers: me.headers });
-    expect(old.status).toBe(302);
-    expect(old.headers.get('location')).toBe(`/w/${ws.slug}`);
-    expect(await (await t.app.request('/?ws=nope', { headers: me.headers })).text()).toContain('<h1>Inbox</h1>');
-  });
-
   test('a reader with nothing yet sees how to get the first diagram in', async () => {
     const t = await testApp();
     const me = await t.bearer('newcomer');
     const html = await (await t.app.request('/', { headers: me.headers })).text();
     expect(html).toContain('Nothing here yet.');
     expect(html).toContain('Copy the MCP address');
-  });
-
-  test('search keeps the frame and finds the document', async () => {
-    const { t, me } = await seeded();
-    await createWorker(t.ctx).drain();
-    const html = await (await t.app.request('/?q=sample', { headers: me.headers })).text();
-    expect(html).toContain('<div class="shell');
-    expect(html).toContain('data-rail="search" aria-current="page"');
-    expect(html).toMatch(/1 result for|No results for/);
-    expect(html).toContain('Clear search');
   });
 
   test('a phone gets the bottom bar: Desk, Floor, Create, the Spaces sheet, and Search', async () => {
@@ -78,7 +27,7 @@ describe('home page', () => {
     expect(bar).toContain('<span>Floor</span>');
     expect(bar).toContain('class="tb-create" data-create aria-label="Create"');
     expect(bar).toContain('data-panel-toggle aria-controls="spaces"');
-    expect(bar).toContain('data-palette');
+    expect(bar).toContain('href="/search"');
     expect(html).toContain('id="spaces"');
   });
 

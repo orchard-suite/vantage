@@ -1,0 +1,77 @@
+/**
+ * The preview hub's documents (VANR-197): several in every space, of every
+ * form the Library lists, so the Library groups and filters something real;
+ * a deck with speaker notes to present by frame; a page with a few
+ * versions by different people, so history has a timeline; a folder; and a
+ * large diagram, to measure how a heavy document opens.
+ */
+type Headers = Record<string, string>;
+type Call = (headers: Headers, method: string, path: string, body?: unknown) => Promise<Record<string, unknown>>;
+
+interface Who {
+  readonly headers: Headers;
+}
+
+/** A large system: groups of services, each a box with a store, wired across groups, with a view per group and one of everything. */
+export function largeDiagram(groups = 8, each = 14): string {
+  const words = ['Edge', 'Identity', 'Orders', 'Billing', 'Catalog', 'Search', 'Shipping', 'Insight', 'Notify', 'Ledger'];
+  const lines = ['title: Beacon architecture', 'nodes:'];
+  const rels: string[] = [];
+  const views: string[] = [];
+  for (let g = 0; g < groups; g++) {
+    const area = words[g % words.length]!;
+    const gid = area.toLowerCase();
+    lines.push(`  - name: ${area}`, '    children:');
+    for (let i = 0; i < each; i++) {
+      const store = i % 5 === 4;
+      lines.push(`      - name: ${area} ${store ? 'store' : 'service'} ${i + 1}`, `        type: ${store ? 'database' : 'service'}`, `        subtitle: ${store ? 'keeps the records' : 'answers requests'}`);
+      if (i > 0) rels.push(`  - { from: ${gid}-${store ? 'store' : 'service'}-${i + 1}, to: ${gid}-${(i - 1) % 5 === 4 ? 'store' : 'service'}-${i}, label: calls, tags: [${gid}, all] }`);
+    }
+    if (g > 0) rels.push(`  - { from: ${gid}-service-1, to: ${words[(g - 1) % words.length]!.toLowerCase()}-service-1, label: asks, tags: [all, overview] }`);
+    views.push(`  - id: ${gid}`, `    title: ${area}`, `    question: How does ${area.toLowerCase()} answer a request?`, `    include: { tags: [${gid}] }`);
+  }
+  views.unshift('  - id: overview', '    title: Overview', '    question: Which areas ask which?', '    include: { tags: [overview] }', '  - id: everything', '    title: Everything', '    question: What does the whole system hold?', '    include: { tags: [all] }');
+  return [...lines, 'relations:', ...rels, 'views:', ...views, ''].join('\n');
+}
+
+/** A deck of `n` slides, each with a line of speaker notes. */
+export function deckPages(title: string, n: number): string {
+  const parts = ['Why', 'What we found', 'The plan', 'Risks', 'What we will not build', 'Next steps'];
+  return Array.from({ length: n }, (_, i) => (i === 0 ? `## ${title}\n\nWhere we stand and where we go next.\n\nNotes: Open with the one thing the room should leave with.\n` : `## Part ${i}: ${parts[i % parts.length]}\n\n- One thing to remember about part ${i}\n- A second thing\n\nNotes: Say why slide ${i + 1} matters before you read it out.\n`)).join('\n');
+}
+
+const docYaml = (title: string, id: string, kind: 'doc' | 'deck', file: string): string => `title: ${title}\nviews:\n  - { id: ${id}, kind: ${kind}, title: ${title}, file: ${file} }\n`;
+
+const smallDiagram = (title: string, a: string, b: string, c: string): string => `title: ${title}\nnodes:\n  - { name: ${a}, type: users }\n  - { name: ${b}, type: service, subtitle: answers requests }\n  - { name: ${c}, type: database }\nrelations:\n  - { from: ${slug(a)}, to: ${slug(b)}, label: asks, tags: [main] }\n  - { from: ${slug(b)}, to: ${slug(c)}, label: keeps, tags: [main] }\nviews:\n  - { id: main, title: ${title}, question: Who asks whom?, include: { tags: [main] } }\n`;
+
+function slug(s: string): string {
+  return s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+
+export async function seedDocuments(call: Call, people: { ada: Who; sam: Who; bob: Who; cy: Who }, spaces: { beacon: string; comet: string; platform: string; payments: string }): Promise<{ starred: string[] }> {
+  const { ada, sam, bob, cy } = people;
+  const make = async (who: Who, space: string, name: string, yaml: string, pages?: Record<string, string>): Promise<{ id: string; slug: string; version: string }> => {
+    const r = (await call(who.headers, 'POST', `/workspaces/${space}/documents`, { name, yaml, ...(pages ? { pages } : {}) })) as { document: { id: string; slug: string }; version: { id: string } };
+    return { id: r.document.id, slug: r.document.slug, version: r.version.id };
+  };
+  const save = async (who: Who, space: string, doc: { slug: string }, from: string, yaml: string, pages: Record<string, string>, message: string): Promise<string> =>
+    ((await call(who.headers, 'PUT', `/workspaces/${space}/documents/${doc.slug}`, { yaml, pages, expectedVersion: from, message })) as { version: { id: string } }).version.id;
+
+  const big = await make(ada, spaces.beacon, 'Beacon architecture', largeDiagram());
+  const deck = await make(sam, spaces.beacon, 'Beacon release deck', docYaml('Beacon release deck', 'release', 'deck', 'pages/release.md'), { 'pages/release.md': deckPages('Beacon release', 12) });
+  // A page three people wrote in turn: its history has a timeline.
+  const handbookYaml = docYaml('Beacon handbook', 'handbook', 'doc', 'pages/handbook.md');
+  const first = '# Beacon handbook\n\n## What Beacon is\n\nBeacon shows a reader what waits on them.\n';
+  const handbook = await make(ada, spaces.beacon, 'Beacon handbook', handbookYaml, { 'pages/handbook.md': first });
+  const second = await save(sam, spaces.beacon, handbook, handbook.version, handbookYaml, { 'pages/handbook.md': `${first}\n## Who to ask\n\nThe Platform team owns Beacon.\n` }, 'Add who to ask');
+  await save(bob, spaces.beacon, handbook, second, handbookYaml, { 'pages/handbook.md': `${first}\n## Who to ask\n\nThe Platform team owns Beacon. Ask in its channel first.\n\n## How a release goes\n\nEvery release carries a signed landing proof.\n` }, 'Add how a release goes');
+  await make(cy, spaces.comet, 'Comet services', smallDiagram('Comet services', 'Comet readers', 'Comet API', 'Comet store'));
+  await make(cy, spaces.comet, 'Comet runbook', docYaml('Comet runbook', 'runbook', 'doc', 'pages/runbook.md'), { 'pages/runbook.md': '# Comet runbook\n\n## When the API is slow\n\nLook at the store first.\n' });
+  await make(ada, spaces.platform, 'Platform map', smallDiagram('Platform map', 'Teams', 'Platform hub', 'Platform store'));
+  await make(bob, spaces.platform, 'Platform handbook', docYaml('Platform handbook', 'handbook', 'doc', 'pages/handbook.md'), { 'pages/handbook.md': '# Platform handbook\n\nHow the Platform team works.\n' });
+  await make(sam, spaces.payments, 'Payments flow', smallDiagram('Payments flow', 'Shoppers', 'Payments API', 'Ledger'));
+  // A folder in Beacon holds its architecture.
+  const folder = (await call(ada.headers, 'POST', `/workspaces/${spaces.beacon}/folders`, { name: 'Architecture' })) as { id: string };
+  await call(ada.headers, 'PUT', `/documents/${big.id}/folder`, { folderId: folder.id });
+  return { starred: [deck.id, handbook.id] };
+}

@@ -18,8 +18,10 @@ import { REVIEW_STYLES } from './styles-review.ts';
 import { READ_STYLES } from './styles-read.ts';
 import { SLIDE_STYLES } from './styles-slides.ts';
 import { OVERVIEW_STYLES } from './styles-overview.ts';
+import { FRAME_STYLES } from './styles-frame.ts';
 
-const BASE = `
+/** The page the viewer owns alone: the whole document is its. Inside the hub's frame the same rules hold only inside the viewer (FRAMED_STYLES). */
+const PAGE = `
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:var(--fs-m)/1.45 var(--font);overscroll-behavior:none;overflow:hidden;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;font-feature-settings:"cv11","ss01"}
@@ -29,6 +31,17 @@ button{font:inherit;color:inherit}
 :focus-visible{outline:none;box-shadow:var(--ring)}
 *{scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
 kbd{font:510 var(--fs-xs)/1 var(--mono);color:var(--muted);background:var(--sunken);border:1px solid var(--line);border-bottom-width:2px;border-radius:var(--r-xs);padding:3px 5px;min-width:20px;text-align:center;display:inline-block}
+`;
+
+/** The same rules scoped to the viewer, for a document inside the hub's frame, whose page is the hub's. */
+const IN_FRAME = `
+.v-app{font:var(--fs-m)/1.45 var(--font);color:var(--ink)}
+.v-app button{font:inherit;color:inherit}
+.v-app,.v-app *{scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
+.v-app kbd{font:510 var(--fs-xs)/1 var(--mono);color:var(--muted);background:var(--sunken);border:1px solid var(--line);border-bottom-width:2px;border-radius:var(--r-xs);padding:3px 5px;min-width:20px;text-align:center;display:inline-block}
+`;
+
+const BASE = `
 .v-ico{flex:none;display:block}
 .v-live{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 
@@ -134,6 +147,7 @@ a.v-brand:hover{background:var(--hover)}
 .v-lede.empty{display:none}
 .v-question{flex-basis:100%;margin:0;color:var(--ink2);font-size:13.5px;line-height:20px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .v-question.full{display:block}
+.v-notes-btn{min-height:24px}
 .v-notes{position:absolute;left:0;top:calc(100% + 8px);width:min(600px,calc(100vw - 32px));max-height:55vh;overflow:auto;background:var(--raise);border-radius:var(--r-l);box-shadow:var(--shadow3);padding:14px 18px;display:none}
 .v-notes.show{display:block;animation:v-pop var(--d-2) var(--ease)}
 .v-notes-body{white-space:pre-wrap;font-size:13.5px;line-height:1.6;color:var(--ink2);overflow-wrap:anywhere}
@@ -168,5 +182,10 @@ a.v-brand:hover{background:var(--hover)}
 .v-menu-info b{font:590 var(--fs-s) var(--mono);color:var(--ink);font-variant-numeric:tabular-nums}
 `;
 
+const PARTS = BASE + SIDEBAR + HEADER + STAGE_STYLES + OPEN_STYLES + DOCK_STYLES + DIALOG_STYLES + PRESENCE_STYLES + EDIT_STYLES + TALK_STYLES + REVIEW_STYLES + READ_STYLES + SLIDE_STYLES + OVERVIEW_STYLES;
+
 /** The kit comes before the viewer's own rules, so a v- class always wins where the two meet. */
-export const STYLES = tokenCss('attribute') + kitCss('attribute') + BASE + SIDEBAR + HEADER + STAGE_STYLES + OPEN_STYLES + DOCK_STYLES + DIALOG_STYLES + PRESENCE_STYLES + EDIT_STYLES + TALK_STYLES + REVIEW_STYLES + READ_STYLES + SLIDE_STYLES + OVERVIEW_STYLES;
+export const STYLES = tokenCss('attribute') + kitCss('attribute') + PAGE + PARTS;
+
+/** Inside the hub's frame: the page rules kept to the viewer, and the frame's layout last (styles-frame.ts). */
+export const FRAMED_STYLES = tokenCss('attribute') + kitCss('attribute') + IN_FRAME + PARTS + FRAME_STYLES;

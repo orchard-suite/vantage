@@ -8,3 +8,6 @@ export const COMPACT = '(max-width:900px),(max-height:500px)';
 
 /** A phone held sideways: the compact layout with no bars at all, only a few buttons floating over the picture. */
 export const SHORT = '(max-height:500px) and (orientation:landscape)';
+
+/** The wide layout: everything the compact layout is not. */
+export const WIDE = '(min-width:901px) and (min-height:501px)';

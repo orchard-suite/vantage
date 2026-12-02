@@ -2,15 +2,9 @@
 import { escapeHtml } from './html.ts';
 import { nameOf } from './people.ts';
 
-/** Families a name may wear: everything but red, which reads as an error in chrome. */
-const WEARABLE = ['amber', 'violet', 'emerald', 'teal', 'blue', 'pink', 'slate'] as const;
+import { familyFor } from '@vantage/render';
 
-/** A stable family for a name, so a person or a workspace keeps its color everywhere. */
-export function familyFor(name: string): string {
-  let h = 0;
-  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return WEARABLE[h % WEARABLE.length]!;
-}
+export { familyFor };
 
 /** Up to two initials: "Ada Example" is AE, "local-developer" is LD. */
 export function initials(name: string): string {

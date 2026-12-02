@@ -3,11 +3,14 @@
  * columns; on a phone (the compact layout) they become drawers over the stage with a scrim.
  * On a wide screen both can be tucked away, and those choices are
  * remembered. The dock starts closed: most readers read, and an author
- * who opens it finds it open next time.
+ * who opens it finds it open next time. Inside the hub's frame the frame
+ * holds the way around, so the view list is always a drawer, opened from
+ * the switcher island (the list's button and the view tabs).
  */
 import { h, iconButton } from './dom.ts';
 import { recall, remember } from './storage.ts';
 import { COMPACT } from './compact.ts';
+import type { Sidebar } from './sidebar.ts';
 
 const SIDE_KEY = 'vantage:side';
 const DOCK_KEY = 'vantage:dock';
@@ -16,6 +19,9 @@ export class Shell {
   readonly scrim: HTMLElement;
   readonly menuBtn: HTMLButtonElement;
   readonly dockBtn: HTMLButtonElement;
+  /** The list's button and the view tabs, first in the header. */
+  readonly switcher: HTMLElement;
+  private readonly side: HTMLElement;
   /** Hub mode: the close button the collaboration module puts in its tab strip. */
   readonly dockClose: HTMLButtonElement;
   private readonly dockCount: HTMLElement;
@@ -23,17 +29,25 @@ export class Shell {
 
   constructor(
     private readonly root: HTMLElement,
-    private readonly side: HTMLElement,
+    sidebar: Sidebar,
     private readonly dock: HTMLElement | undefined,
     /** Called after the sidebar opens, so the caller can focus the search box. */
     private readonly onSideOpen: () => void,
     /** Called after a column opens or closes, so the stage can refit. */
     private readonly onLayout: () => void,
+    /** The document sits inside the hub's frame. */
+    private readonly framed = false,
   ) {
+    const side = sidebar.el;
+    this.side = side;
+    root.classList.toggle('v-framed', framed);
     this.scrim = h('div', 'v-scrim');
     this.scrim.addEventListener('click', () => this.closeAll());
     this.menuBtn = iconButton('sidebar', 'Views (V)', () => this.toggleSide(), 'v-btn v-icon-btn v-quiet v-menu-btn');
     this.menuBtn.setAttribute('aria-controls', 'v-side');
+    this.switcher = h('div', 'v-switch');
+    this.switcher.append(this.menuBtn, sidebar.tabs.el);
+    sidebar.openList = () => this.openSide();
     this.dockBtn = iconButton('chat', 'Steer, comments, and history', () => this.toggleDock(), 'v-btn v-dock-btn v-keep', 'Collaborate');
     this.dockCount = h('span', 'v-count');
     this.dockCount.hidden = true;
@@ -47,6 +61,11 @@ export class Shell {
 
   get narrow(): boolean {
     return this.mq.matches;
+  }
+
+  /** The view list is a drawer: on a phone, and always inside the frame. */
+  private get drawer(): boolean {
+    return this.narrow || this.framed;
   }
 
   /** Open comments across the document, shown on the Collaborate button. */
@@ -64,21 +83,21 @@ export class Shell {
       this.side.classList.remove('open');
       this.dock?.classList.remove('open');
       this.scrim.classList.remove('show');
-      this.root.classList.toggle('v-side-hidden', recall(SIDE_KEY) === 'hidden');
+      this.root.classList.toggle('v-side-hidden', !this.framed && recall(SIDE_KEY) === 'hidden');
       this.root.classList.toggle('v-dock-shown', this.dock !== undefined && recall(DOCK_KEY) === 'shown');
     }
     this.sync();
   }
 
   private sync(): void {
-    const sideOpen = this.narrow ? this.side.classList.contains('open') : !this.root.classList.contains('v-side-hidden');
+    const sideOpen = this.drawer ? this.side.classList.contains('open') : !this.root.classList.contains('v-side-hidden');
     this.menuBtn.setAttribute('aria-expanded', String(sideOpen));
     const dockOpen = this.narrow ? Boolean(this.dock?.classList.contains('open')) : this.root.classList.contains('v-dock-shown');
     this.dockBtn.setAttribute('aria-pressed', String(dockOpen));
   }
 
   toggleSide(): void {
-    if (this.narrow) {
+    if (this.drawer) {
       if (this.side.classList.contains('open')) this.closeSide();
       else this.openSide();
       return;
@@ -90,7 +109,7 @@ export class Shell {
   }
 
   openSide(): void {
-    if (!this.narrow) {
+    if (!this.drawer) {
       if (this.root.classList.contains('v-side-hidden')) this.toggleSide();
       return;
     }
@@ -143,8 +162,8 @@ export class Shell {
     this.sync();
   }
 
-  /** On a phone, picking a view closes the drawer so the picture is visible. */
+  /** Where the list is a drawer, picking a view closes it so the picture is visible. */
   afterPick(): void {
-    if (this.narrow) this.closeSide();
+    if (this.drawer) this.closeSide();
   }
 }

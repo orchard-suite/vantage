@@ -18,7 +18,8 @@ import type { FrameOptions, FramePlace } from './frame.ts';
 export const RAIL = {
   desk: '/',
   floor: '/floor',
-  library: '/?show=all',
+  library: '/library',
+  search: '/search',
   settings: '/account',
 } as const;
 
@@ -76,7 +77,7 @@ ${railLink('desk', RAIL.desk, 'desk', 'Desk', on)}${railLink('floor', RAIL.floor
 <div class="foot"><a class="rb" href="${RAIL.settings}" data-rail="settings"${cur(on === 'settings')} title="Settings" aria-label="Settings"><span class="ri">${ico('gear', 18)}</span></a>${meMenu(o)}</div></nav>`;
 }
 
-/** The phone's bottom bar: Desk, Floor, a round Create, Spaces (the panel as a sheet), and Search. */
+/** The phone's bottom bar: Desk, Floor, a round Create, Spaces (the panel as a sheet), and Search, the full page, where a phone has the room the palette lacks. */
 export function tabBar(on: RailPlace | undefined, inSpace: boolean): string {
-  return `<nav class="tabbar" aria-label="Main"><a href="${RAIL.desk}"${cur(on === 'desk')}>${ico('desk', 20)}<span>Desk</span></a><a href="${RAIL.floor}"${cur(on === 'floor')}>${ico('floor', 20)}<span>Floor</span></a><button type="button" class="tb-create" data-create aria-label="Create">${ico('plus', 22)}</button><button type="button" data-panel-toggle aria-controls="spaces"${inSpace ? ' aria-current="page"' : ''}>${ico('spaces', 20)}<span>Spaces</span></button><button type="button" data-palette${cur(on === 'search')}>${ico('search', 20)}<span>Search</span></button></nav>`;
+  return `<nav class="tabbar" aria-label="Main"><a href="${RAIL.desk}"${cur(on === 'desk')}>${ico('desk', 20)}<span>Desk</span></a><a href="${RAIL.floor}"${cur(on === 'floor')}>${ico('floor', 20)}<span>Floor</span></a><button type="button" class="tb-create" data-create aria-label="Create">${ico('plus', 22)}</button><button type="button" data-panel-toggle aria-controls="spaces"${inSpace ? ' aria-current="page"' : ''}>${ico('spaces', 20)}<span>Spaces</span></button><a href="${RAIL.search}"${cur(on === 'search')}>${ico('search', 20)}<span>Search</span></a></nav>`;
 }

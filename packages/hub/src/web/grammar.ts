@@ -29,7 +29,7 @@ export interface KeyCard {
  * With a card, hovering or focusing it opens its hover card.
  */
 export function keyChip(key: string, href?: string, card?: KeyCard): string {
-  const to = href ?? `/?q=${encodeURIComponent(key)}`;
+  const to = href ?? `/search?q=${encodeURIComponent(key)}`;
   const c = card?.title ? ` data-card-title="${attr(card.title)}"${card.line ? ` data-card-line="${attr(card.line)}"` : ''}${card.mark ? ` data-card-mark="${attr('ring' in card.mark ? `ring ${card.mark.ring}` : `seal ${card.mark.seal}`)}"` : ''}` : '';
   return `<a class="key" href="${attr(to)}"${c}>${escapeHtml(key)}</a>`;
 }

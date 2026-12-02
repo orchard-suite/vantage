@@ -1,9 +1,10 @@
-/** The sidebar: on a phone, the way back to the document's workspace; the search box, the overview link, the view list, and the parts switch. The document's name lives in the app bar; its description, on the overview. */
+/** The sidebar: on a phone, the way back to the document's workspace; the search box, the overview link, the view list, and the parts switch; and the first views as tabs, for a document inside the hub's frame. The document's name lives in the app bar; its description, on the overview. */
 import type { Bundle, BundleView } from './bundle.ts';
 import { Picker, type PickerState } from './picker.ts';
 import { h } from './dom.ts';
 import { icon } from './icons.ts';
 import { wirePicker } from './a11y.ts';
+import { ViewTabs } from './view-tabs.ts';
 
 /** "2026-10-27" reads as a date in the reader's own format; anything else is shown as written. */
 function readableDate(s: string | undefined): string | undefined {
@@ -24,6 +25,10 @@ export class Sidebar {
   private readonly partsRow: HTMLElement;
   private readonly partsBox: HTMLInputElement;
   private readonly home: HTMLAnchorElement;
+  /** The first views as tabs, for the switcher a framed document floats over its canvas. */
+  readonly tabs: ViewTabs;
+  /** Opens the whole list; the shell sets it. */
+  openList: () => void = () => undefined;
 
   constructor(
     bundle: Bundle,
@@ -62,6 +67,7 @@ export class Sidebar {
     this.search = search;
     box.append(icon('search'), search, h('kbd', 'v-search-key', '/'));
     this.picker = new Picker(list, `vantage:folds:${bundle.title}`, onPick);
+    this.tabs = new ViewTabs((v) => onPick(v), () => this.openList());
     this.partsRow = h('label', 'v-parts');
     this.partsBox = document.createElement('input');
     this.partsBox.type = 'checkbox';
@@ -98,9 +104,16 @@ export class Sidebar {
     this.picker.setActive(open ? undefined : currentId);
   }
 
+  /** Puts the reader in the search box with its words chosen, to type over them. */
+  find(): void {
+    this.search.focus();
+    this.search.select();
+  }
+
   render(views: readonly BundleView[], state: Omit<PickerState, 'filter'>): void {
     this.partsRow.hidden = !views.some((v) => v.hidden);
     this.partsBox.checked = state.parts;
     this.picker.render(views, { ...state, filter: this.search.value });
+    this.tabs.render(views, state.currentId, state.parts);
   }
 }

@@ -9,7 +9,7 @@ import { PALETTE_EACH, paletteSearch } from '../palette/search.ts';
 export function paletteRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
 
-  reg.add({ method: 'get', path: '/palette', summary: `What the palette finds for what a person has typed so far: up to ${PALETTE_EACH} each of spaces, items, records, documents, and people the caller may see. A key matches as it begins, a word anywhere in a name or title; the full search is /?q=`, tag: 'search', query: ['q'], responses: { '200': '{ q, spaces, items, records, docs, people: [{ key?, title, href, where?, mark }] }' } });
+  reg.add({ method: 'get', path: '/palette', summary: `What the palette finds for what a person has typed so far: up to ${PALETTE_EACH} each of spaces, items, records, documents, and people the caller may see. A key matches as it begins, a word anywhere in a name or title; the full search is /search?q=`, tag: 'search', query: ['q'], responses: { '200': '{ q, spaces, items, records, docs, people: [{ key?, title, href, where?, mark }] }' } });
   app.get('/palette', async (c) => {
     const started = performance.now();
     const answer = await paletteSearch(ctx, principal(c), c.req.query('q') ?? '');

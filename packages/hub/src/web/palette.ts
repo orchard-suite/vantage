@@ -20,10 +20,11 @@ const COMMANDS: readonly Command[] = [
   { label: 'Go to your Desk', icon: 'desk', href: RAIL.desk },
   { label: 'Go to the Floor', icon: 'floor', href: RAIL.floor },
   { label: 'Go to the Library', icon: 'book', href: RAIL.library },
+  { label: 'Open my starred documents', icon: 'star', href: '/library?show=starred' },
   { label: 'Go to Settings', icon: 'gear', href: RAIL.settings },
   { label: 'Open my work', icon: 'check', href: '/work' },
   { label: 'Open mentions of me', icon: 'at', href: '/?show=mentions' },
-  { label: 'Open what others shared with me', icon: 'users', href: '/?show=shared' },
+  { label: 'Open what others shared with me', icon: 'users', href: '/library?show=shared' },
   { label: 'Open analytics across my spaces', icon: 'chart', href: '/analytics/~' },
   { label: 'Create an item', icon: 'plus', act: 'create:item' },
   { label: 'Write a record', icon: 'record', act: 'create:record' },
@@ -58,7 +59,7 @@ function run(r){var href=r.getAttribute('data-href'),act=r.getAttribute('data-ac
 function open(){if(!d.open)d.showModal();input.focus();input.select();ask()}
 window.vtPalette=open;
 input.addEventListener('input',ask);
-input.addEventListener('keydown',function(e){if(e.key==='ArrowDown'){e.preventDefault();pick(Math.min(rows.length-1,sel+1))}else if(e.key==='ArrowUp'){e.preventDefault();pick(Math.max(-1,sel-1))}else if(e.key==='Enter'){e.preventDefault();if(sel>=0)run(rows[sel]);else if(input.value.trim())location.href='/?q='+encodeURIComponent(input.value.trim())}});
+input.addEventListener('keydown',function(e){if(e.key==='ArrowDown'){e.preventDefault();pick(Math.min(rows.length-1,sel+1))}else if(e.key==='ArrowUp'){e.preventDefault();pick(Math.max(-1,sel-1))}else if(e.key==='Enter'){e.preventDefault();if(sel>=0)run(rows[sel]);else if(input.value.trim())location.href='/search?q='+encodeURIComponent(input.value.trim())}});
 res.addEventListener('click',function(e){var r=e.target.closest('.it');if(!r)return;e.preventDefault();run(r)});
 res.addEventListener('mousemove',function(e){var r=e.target.closest('.it');if(r&&rows.indexOf(r)!==sel)pick(rows.indexOf(r))});
 d.addEventListener('click',function(e){if(e.target===d)d.close()});

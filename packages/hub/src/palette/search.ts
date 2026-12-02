@@ -48,9 +48,11 @@ export interface PaletteAnswer {
   readonly people: readonly PaletteHit[];
 }
 
-const FORM_ICON: Record<DocumentForm, 'diagram' | 'page' | 'deck' | 'road' | 'gear'> = { diagram: 'diagram', pages: 'page', deck: 'deck', roadmap: 'road', style: 'gear', kind: 'gear' };
+/** The mark each form of document wears in the palette and on the search page. */
+export const PALETTE_ICON: Record<DocumentForm, 'diagram' | 'page' | 'deck' | 'road' | 'gear'> = { diagram: 'diagram', pages: 'page', deck: 'deck', roadmap: 'road', style: 'gear', kind: 'gear' };
 
-export async function paletteSearch(ctx: AppContext, p: Principal, typed: string): Promise<PaletteAnswer> {
+/** What `typed` finds, `each` of every kind at most: a few for the palette, more for the search page. */
+export async function paletteSearch(ctx: AppContext, p: Principal, typed: string, each: number = PALETTE_EACH): Promise<PaletteAnswer> {
   const q = typed.trim().slice(0, 100);
   const empty: PaletteAnswer = { q, spaces: [], items: [], records: [], docs: [], people: [] };
   if (!q) return empty;
@@ -64,18 +66,18 @@ export async function paletteSearch(ctx: AppContext, p: Principal, typed: string
   const spaces: PaletteHit[] = workspaces
     .filter((w) => names.get(w.slug)!.toLowerCase().includes(lower) || w.slug.includes(lower))
     .sort((a, b) => Number(!names.get(a.slug)!.toLowerCase().startsWith(lower)) - Number(!names.get(b.slug)!.toLowerCase().startsWith(lower)) || names.get(a.slug)!.localeCompare(names.get(b.slug)!))
-    .slice(0, PALETTE_EACH)
+    .slice(0, each)
     .map((w) => ({ title: names.get(w.slug)!, href: `/w/${encodeURIComponent(w.slug)}`, mark: { space: w.slug, letter: names.get(w.slug)!.replace(/[^\p{L}\p{N}]/gu, '').charAt(0).toUpperCase(), fam: familyFor(w.slug) } }));
 
   const [items, records, docs, people] = await Promise.all([
-    find(ctx, p, { typed: q, limit: PALETTE_EACH, sort: { by: 'updated', desc: true } }).then((r) => r.rows),
+    find(ctx, p, { typed: q, limit: each, sort: { by: 'updated', desc: true } }).then((r) => r.rows),
     ids.length
       ? ctx.dbRead.query<{ prefix: string; number: number; title: string; status: string; wslug: string }>(
           `select r.prefix, d.number, d.title, d.status, w.slug as wslug
              from decisions d join decision_registries r on r.id = d.registry_id join workspaces w on w.id = r.workspace_id
             where r.workspace_id = any($1::text[]) and (r.prefix || '-' || lpad(d.number::text, 4, '0') ilike $2 or d.title ilike $3)
             order by (r.prefix || '-' || lpad(d.number::text, 4, '0') ilike $2) desc, d.updated_at desc nulls last limit $4`,
-          [ids, starts, like, PALETTE_EACH],
+          [ids, starts, like, each],
         )
       : Promise.resolve([]),
     ids.length
@@ -83,14 +85,14 @@ export async function paletteSearch(ctx: AppContext, p: Principal, typed: string
           `select d.slug, d.name, d.form, w.slug as wslug from documents d join workspaces w on w.id = d.workspace_id
             where d.workspace_id = any($1::text[]) and (d.name ilike $2 or d.slug ilike $2) and coalesce(d.form, 'diagram') <> 'kind'
             order by (d.name ilike $3) desc, d.updated_at desc limit $4`,
-          [ids, like, starts, PALETTE_EACH],
+          [ids, like, starts, each],
         )
       : Promise.resolve([]),
     ctx.dbRead.query<{ id: string; name: string | null; email: string | null }>(
       `select u.id, btrim(u.display_name) as name, lower(u.email) as email from users u
         where u.org_id = $1 and u.disabled_at is null and (u.display_name ilike $2 or u.email ilike $2)
         order by coalesce(u.display_name, u.email) limit $3`,
-      [p.orgId, like, PALETTE_EACH],
+      [p.orgId, like, each],
     ),
   ]);
 
@@ -99,11 +101,11 @@ export async function paletteSearch(ctx: AppContext, p: Principal, typed: string
     spaces,
     items: items.map((r) => ({ key: r.key, title: r.title, href: itemUrl(r.workspace, r.key), where: names.get(r.workspace) ?? r.workspace, mark: { ring: r.class } })),
     records: records.map((r) => ({ key: refOf(r), title: r.title, href: recordUrl(r.wslug, refOf(r)), where: names.get(r.wslug) ?? r.wslug, mark: { seal: r.status } })),
-    docs: docs.map((d) => ({ title: d.name, href: `/w/${encodeURIComponent(d.wslug)}/${encodeURIComponent(d.slug)}`, where: names.get(d.wslug) ?? d.wslug, mark: { icon: FORM_ICON[d.form ?? 'diagram'] } })),
+    docs: docs.map((d) => ({ title: d.name, href: `/w/${encodeURIComponent(d.wslug)}/${encodeURIComponent(d.slug)}`, where: names.get(d.wslug) ?? d.wslug, mark: { icon: PALETTE_ICON[d.form ?? 'diagram'] } })),
     // A person's own page is the admin's; anyone else searches for what names them.
     people: people.map((u) => {
       const name = u.name || u.email || 'Someone';
-      return { title: name, href: p.admin ? `/admin/people/${encodeURIComponent(u.id)}` : `/?q=${encodeURIComponent(name)}`, mark: { person: u.email ?? name, initials: initials(name), fam: familyFor(name) } };
+      return { title: name, href: p.admin ? `/admin/people/${encodeURIComponent(u.id)}` : `/search?q=${encodeURIComponent(name)}`, mark: { person: u.email ?? name, initials: initials(name), fam: familyFor(name) } };
     }),
   };
 }

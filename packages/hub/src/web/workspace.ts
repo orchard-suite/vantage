@@ -1,5 +1,5 @@
 /**
- * The workspace page at /w/:workspace (VAN-5010): its landing (space-overview.ts), its documents by form, its decision records, the connectors its readers
+ * The workspace page at /w/:workspace (VAN-5010): its landing (space-overview.ts), its decision records, the connectors its readers
  * see, its publications, who holds a role (authors only, as in the API),
  * and recent activity. Tabs are links (?tab=); every write goes through the
  * same API routes and checks as any client.
@@ -13,7 +13,7 @@ import type { MirrorView } from '../workspace-mirror.ts';
 import { lockLine, mirrorHead, MIRROR_SCRIPT, sourceSettings } from './mirror-view.ts';
 import type { AgentSetup } from '../agents.ts';
 import type { HomeDocument } from './home-data.ts';
-import type { Activity, Member, PendingInvite, WorkspaceFolder, WorkspacePublication, WorkspaceSource } from './workspace-data.ts';
+import type { Activity, Member, PendingInvite, WorkspacePublication, WorkspaceSource } from './workspace-data.ts';
 import { escapeHtml } from './html.ts';
 import { appPage } from './frame.ts';
 import { avatar, familyFor, initials, monograms } from './people-faces.ts';
@@ -25,8 +25,7 @@ import { decisionsTab, RECORD_FILTER_SCRIPT, RULE_SCRIPT, type DecisionsTabModel
 import { workTab, type WorkTabModel } from './work-page.ts';
 import { ROADMAP_LOADER } from './work-views.ts';
 import { BULK_SCRIPT, SAVE_QUERY_SCRIPT } from './work-bulk.ts';
-import { LIBRARY_SCRIPT, libraryItems, libraryTools, plural, spaceName, when, type Layout, type LibraryOptions, type Sort } from './library.ts';
-import { FORMS } from '../documents/form.ts';
+import { LIBRARY_SCRIPT, plural, spaceName, when } from './library.ts';
 import { settingsTab, type KindSetup } from './settings-tab.ts';
 import { authoritySection, POLICY_SCRIPT } from './authority.ts';
 import type { AuthorityView } from '../governance/workspace-authority.ts';
@@ -38,7 +37,7 @@ import type { Crumb, FrameNode } from './frame.ts';
 import type { IconName } from './icons.ts';
 import { who } from './people.ts';
 
-export type WorkspaceTab = 'overview' | 'journal' | 'documents' | 'decisions' | 'work' | 'analytics' | 'connectors' | 'publications' | 'members' | 'activity' | 'settings';
+export type WorkspaceTab = 'overview' | 'journal' | 'decisions' | 'work' | 'analytics' | 'connectors' | 'publications' | 'members' | 'activity' | 'settings';
 
 export interface WorkspaceModel {
   readonly nonce: string;
@@ -50,8 +49,6 @@ export interface WorkspaceModel {
   /** An admin opened a workspace nobody shared with them: the page says so and sits under the admin console. */
   readonly visiting?: boolean;
   readonly tab: WorkspaceTab;
-  readonly sort: Sort;
-  readonly layout: Layout;
   readonly agents: AgentSetup;
   readonly sources?: readonly WorkspaceSource[];
   readonly publications?: readonly WorkspacePublication[];
@@ -61,9 +58,6 @@ export interface WorkspaceModel {
   readonly connectorApproval?: boolean;
   readonly members?: readonly Member[];
   readonly activity?: readonly Activity[];
-  readonly folders?: readonly WorkspaceFolder[];
-  /** The folder the diagrams tab shows, by id; absent shows every diagram. */
-  readonly folder?: string;
   readonly invites?: readonly PendingInvite[];
   /** How many decision records the workspace's registries hold; the Decisions tab shows when it holds a registry. */
   readonly decisionCount?: number;
@@ -95,52 +89,6 @@ function tabUrl(ws: AccessibleWorkspace, tab: WorkspaceTab): string {
   return `/w/${encodeURIComponent(ws.slug)}${tab === 'overview' ? '' : `?tab=${tab}`}`;
 }
 
-/** The folder chips over the list: every diagram, each folder, and (for authors) a new one. */
-function folderBar(m: WorkspaceModel, all: number): string {
-  const folders = m.folders ?? [];
-  const author = m.workspace.role === 'author';
-  if (!folders.length && !author) return '';
-  const base = tabUrl(m.workspace, 'documents');
-  const chip = (href: string, label: string, n: number, on: boolean): string => `<a class="chip" href="${href}"${on ? ' aria-pressed="true" aria-current="page"' : ''}>${label}<span class="n">${n}</span></a>`;
-  const api = `/api/v1/workspaces/${encodeURIComponent(m.workspace.slug)}/folders`;
-  const make = author ? `<details class="new-folder"><summary class="chip">${ico('plus', 13)}New folder</summary><form class="inline-form" data-submit="${api}" data-next="folder"><input class="field" name="name" maxlength="80" placeholder="Folder name" aria-label="Folder name" required><button class="btn primary sm">Make it</button></form></details>` : '';
-  const current = folders.find((f) => f.id === m.folder);
-  const manage = author && current ? `<div class="folder-manage"><form class="inline-form" data-submit="${api}/${encodeURIComponent(current.id)}" data-method="PATCH"><input class="field" name="name" maxlength="80" value="${escapeHtml(current.name)}" aria-label="Folder name" required><button class="btn sm">Rename</button></form><button class="btn ghost sm" type="button" data-delete="${api}/${encodeURIComponent(current.id)}" data-next="${base}">${ico('trash', 14)}Remove folder</button><span class="f-hint">Removing a folder keeps its diagrams in the workspace.</span></div>` : '';
-  return `<div class="folders"><div class="folder-chips" role="group" aria-label="Folders">${chip(base, `${ico('grid', 13)}All documents`, all, !m.folder)}${folders.map((f) => chip(`${base}&folder=${encodeURIComponent(f.id)}`, `${ico('layers', 13)}${escapeHtml(f.name)}`, f.count, f.id === m.folder)).join('')}${make}</div>${manage}</div>`;
-}
-
-/** The workspace's documents, a section per form, or one folder's. */
-/** The landing's few newest documents as cards; the Documents part holds every one with its folders and switches. */
-function documentsTab(m: WorkspaceModel, mine: readonly HomeDocument[], now: number): string {
-  const shown = m.folder ? mine.filter((d) => d.folderId === m.folder) : mine;
-  const folder = m.folders?.find((f) => f.id === m.folder);
-  const lib: LibraryOptions = {
-    documents: shown,
-    workspaces: new Map([[m.workspace.id, m.workspace]]),
-    userId: m.user.id,
-    admin: m.user.admin,
-    sort: m.sort,
-    layout: m.layout,
-    href: (change) => {
-      const p = new URLSearchParams();
-      const sort = change.sort ?? m.sort;
-      const layout = change.layout ?? m.layout;
-      if (m.folder) p.set('folder', m.folder);
-      if (sort !== 'recent') p.set('sort', sort);
-      if (layout !== 'list') p.set('layout', layout);
-      const q = p.toString();
-      return `${tabUrl(m.workspace, 'documents')}${q ? `&${q}` : ''}`;
-    },
-    empty: folder ? '<b>This folder is empty.</b> Move a diagram here from the menu on its card.' : m.workspace.role === 'author' ? '<b>Nothing here yet.</b> Start a diagram with New diagram, import a drawing, or let an agent save a diagram, pages, or a deck.' : '<b>Nothing here yet.</b> Diagrams, pages, and decks appear when an author saves one.',
-    now,
-    ...(m.workspace.role === 'author' ? { folders: m.folders ?? [] } : {}),
-  };
-  if (folder || !shown.length) return `${folderBar(m, mine.length)}<section class="lib" aria-labelledby="t-head"><div class="lib-head"><h2 id="t-head">${folder ? escapeHtml(folder.name) : plural(mine.length, 'document')}</h2>${libraryTools(lib)}</div>${libraryItems(lib)}</section>`;
-  // A section per form the workspace holds, in one order: diagrams, pages, decks, roadmaps, styles (VAN-3041).
-  const sections = FORMS.map(([form, heading]) => ({ form, heading, docs: shown.filter((d) => d.form === form) })).filter((x) => x.docs.length);
-  const body = sections.map((x, i) => `<section class="lib" aria-labelledby="t-${x.form}"><div class="lib-head"><h2 id="t-${x.form}">${x.heading} <span class="tally">${x.docs.length}</span></h2>${i === 0 ? libraryTools(lib) : ''}</div>${libraryItems({ ...lib, documents: x.docs })}</section>`).join('');
-  return `${folderBar(m, mine.length)}${body}`;
-}
 
 function stat(label: string, value: string): string {
   return `<div class="stat"><span class="caps">${label}</span><b>${value}</b></div>`;
@@ -303,7 +251,6 @@ export function workspaceHtml(m: WorkspaceModel): string {
   const parts: [WorkspaceTab, string, IconName, number | undefined][] = [
     ['overview', 'Overview', 'overview', undefined],
     ...(keepsJournal(ws) ? [['journal', 'Journal', 'book', undefined] as [WorkspaceTab, string, IconName, undefined]] : []),
-    ['documents', 'Documents', 'diagram', mine.length],
     ...(m.decisionCount !== undefined ? [['decisions', 'Records', 'record', m.decisionCount] as [WorkspaceTab, string, IconName, number]] : []),
     ...(m.workCount !== undefined ? [['work', 'Work', 'road', m.workCount] as [WorkspaceTab, string, IconName, number], ['analytics', 'Analytics', 'chart', undefined] as [WorkspaceTab, string, IconName, undefined]] : []),
     ['connectors', 'Connectors', 'link', m.sources?.length],
@@ -312,18 +259,17 @@ export function workspaceHtml(m: WorkspaceModel): string {
     ['settings', 'Settings', 'gear', undefined],
     ['activity', 'Activity', 'clock', undefined],
   ];
-  const node: FrameNode = m.tab === 'overview' ? 'room' : m.tab === 'documents' ? 'docs' : m.tab === 'decisions' ? (m.decisions?.current ? `records:${m.decisions.current.prefix}` : 'records') : m.tab === 'work' ? (m.work?.current ? `work:${m.work.current.prefix}` : 'work') : `part:${m.tab}`;
+  const node: FrameNode = m.tab === 'overview' ? 'room' : m.tab === 'decisions' ? (m.decisions?.current ? `records:${m.decisions.current.prefix}` : 'records') : m.tab === 'work' ? (m.work?.current ? `work:${m.work.current.prefix}` : 'work') : `part:${m.tab}`;
   const here = parts.find(([id]) => id === m.tab)?.[1] ?? 'Overview';
   const crumbs: Crumb[] = [...(m.visiting ? [{ label: 'Admin', href: '/admin' }] : []), ...(m.tab === 'overview' ? [] : [{ label: name, href: tabUrl(ws, 'overview') }]), { label: m.tab === 'overview' ? name : here }];
   const visit = m.visiting ? `<div class="banner"><span>You see this ${ws.kind === 'personal' ? 'personal space' : 'workspace'} as an org admin. It is not shared with you, so it stays out of your sidebar. Find it again in Admin, under Workspaces.</span></div>` : '';
-  const acts = `<div class="ws-acts"><a class="btn" href="/api/v1/workspaces/${encodeURIComponent(ws.slug)}/export" download>${ico('export')}Download all</a>${ws.role === 'author' ? `<a class="btn" href="/import/${encodeURIComponent(ws.slug)}">${ico('import')}Import</a><a class="btn primary" href="/new?in=${encodeURIComponent(ws.slug)}">${ico('plus')}New diagram</a>` : ''}</div>`;
   const about = m.program?.profile.find((f) => f.field === 'description')?.value ?? m.scope?.profile.find((f) => f.field === 'description')?.value;
   const landing = `${visit}${lock}<header class="sp-head"><span class="ws-mark fam-${familyFor(ws.slug)}" aria-hidden="true">${escapeHtml(monograms(m.workspaces.some((w) => w.slug === ws.slug) ? m.workspaces : [...m.workspaces, ws]).get(ws.slug) ?? '')}</span><div class="sp-words"><h1>${escapeHtml(name)}</h1>${about ? `<p>${escapeHtml(about)}</p>` : ''}<div class="ws-meta">${levelPill(ws)}${ws.role === 'author' ? '' : `<span class="pill">${workspaceLock(ws) === 'mirror' ? 'Live mirror' : workspaceLock(ws) ? 'Read-only' : 'You can view'}</span>`}</div>${source ? mirrorHead(source) : ''}</div></header>`;
-  const partHead = `${visit}${lock}<header class="part-head"><h1>${escapeHtml(here)}</h1>${m.tab === 'documents' ? acts : ''}</header>`;
+  const partHead = `${visit}${lock}<header class="part-head"><h1>${escapeHtml(here)}</h1></header>`;
   const scopes = scopesHtml(m, about);
   const body = m.tab === 'overview' && m.overview
     ? overviewHtml(ws, m.overview, landing, mine, scopes, [m.user.name, m.user.email].filter((x): x is string => !!x))
-    : `${m.tab === 'decisions' || m.tab === 'work' ? visit + lock : partHead}${m.tab === 'decisions' && m.decisions ? decisionsTab(ws, m.decisions) : m.tab === 'work' && m.work ? workTab(ws, m.work) : m.tab === 'journal' && m.journal ? journalTab(m.journal) : m.tab === 'analytics' && m.analytics ? analyticsHtml(m.analytics, analyticsHref({ zoom: ws.slug, base: tabUrl(ws, 'analytics') })) : m.tab === 'connectors' ? connectors(m, now) : m.tab === 'publications' ? publications(m, now) : m.tab === 'members' && ws.granted === 'author' ? members(m) : m.tab === 'activity' ? activity(m, now) : m.tab === 'settings' ? settingsTab(ws, m.setup ?? [], source ? sourceSettings(ws, source, m.user) : '', m.authority ? authoritySection(m.authority) : '', isWorkspaceOwner({ userId: m.user.id, admin: m.user.admin }, ws)) : documentsTab(m, mine, now)}`;
+    : `${m.tab === 'decisions' || m.tab === 'work' ? visit + lock : partHead}${m.tab === 'decisions' && m.decisions ? decisionsTab(ws, m.decisions) : m.tab === 'work' && m.work ? workTab(ws, m.work) : m.tab === 'journal' && m.journal ? journalTab(m.journal) : m.tab === 'analytics' && m.analytics ? analyticsHtml(m.analytics, analyticsHref({ zoom: ws.slug, base: tabUrl(ws, 'analytics') })) : m.tab === 'connectors' ? connectors(m, now) : m.tab === 'publications' ? publications(m, now) : m.tab === 'members' && ws.granted === 'author' ? members(m) : m.tab === 'activity' ? activity(m, now) : m.tab === 'settings' ? settingsTab(ws, m.setup ?? [], source ? sourceSettings(ws, source, m.user) : '', m.authority ? authoritySection(m.authority) : '', isWorkspaceOwner({ userId: m.user.id, admin: m.user.admin }, ws)) : ''}`;
   const toast = '<div class="toast toast-float" id="toast" role="status" hidden><span></span></div>';
   const { spaces, shared, starred } = frameWorkspaces(m.workspaces, m.documents, m.user.id);
   return appPage(

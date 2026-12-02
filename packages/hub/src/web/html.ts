@@ -1,5 +1,5 @@
 /**
- * The hub's HTML: the shared page head, the viewer page per document, the
+ * The hub's HTML: the shared page head, the viewer's bare page, the
  * embed page per view. The sign in, passcode, device and message pages are
  * auth-pages.ts; the home page is home.ts, inside the app frame of frame.ts. Inline scripts carry the response nonce for the CSP.
  */
@@ -47,10 +47,14 @@ export function updatedLabel(d: Date, now = Date.now()): string {
   return `Updated ${dayOf(d)}`;
 }
 
-/** The viewer page for one document, with the browser telemetry. The boot script pins `?file=` so the viewer's own /api/bundle and /api/events calls name the document. */
-/** The viewer's page; `extra` is markup laid over it, such as the view-as banner (VAN-2019). */
+/** The line every viewer page runs first: it pins `?file=` so the viewer's own /api/bundle and /api/events calls name the document. */
+export function viewerBoot(file: string): string {
+  return `if(!new URLSearchParams(location.search).has('file')){var p=new URLSearchParams(location.search);p.set('file',${JSON.stringify(file)});history.replaceState(null,'',location.pathname+'?'+p.toString()+location.hash);}`;
+}
+
+/** The viewer's bare page, for a reader with no seat in the hub (a guest link); `extra` is markup laid over it, such as the view-as banner (VAN-2019). A signed in reader opens a document inside the frame (doc-page.ts). */
 export function viewerHtml(file: string, title: string, nonce: string, extra = ''): string {
-  const boot = `if(!new URLSearchParams(location.search).has('file')){var p=new URLSearchParams(location.search);p.set('file',${JSON.stringify(file)});history.replaceState(null,'',location.pathname+'?'+p.toString()+location.hash);}`;
+  const boot = viewerBoot(file);
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${escapeHtml(pageTitle(title))}</title>${FAVICON}${INSTALL_TAGS}${telemetryTag(nonce)}</head><body><div id="vantage"></div>${extra}<script nonce="${nonce}">${boot}</script><script nonce="${nonce}" src="/viewer.js?v=${HUB_VERSION}"></script></body></html>`;
 }
 

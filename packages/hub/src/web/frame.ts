@@ -39,7 +39,14 @@ export type FramePlace = { readonly kind: 'home' } | { readonly kind: 'library' 
  * records (or one registry's), its docs, or another of its parts by tab.
  * A page in a space that names none lights the space's own row.
  */
-export type FrameNode = 'room' | 'work' | `work:${string}` | 'records' | `records:${string}` | 'docs' | `part:${string}`;
+export type FrameNode = 'room' | 'work' | `work:${string}` | 'records' | `records:${string}` | 'docs' | `doc:${string}` | `part:${string}`;
+
+/** One document of the open space, for the Docs tree in the Spaces panel; `doc:<slug>` lights it. */
+export interface FrameDoc {
+  readonly slug: string;
+  readonly name: string;
+  readonly icon: IconName;
+}
 
 /** One step of the breadcrumb; the last one is the page itself. A label shaped like a key draws as a key chip. */
 export interface Crumb {
@@ -55,6 +62,10 @@ export interface PageAction {
   /** Text a click copies, such as the page's link. */
   readonly copy?: string;
   readonly primary?: boolean;
+  /** A toggle's state, such as a star: drawn as aria-pressed. */
+  readonly pressed?: boolean;
+  /** Data attributes a page script acts on (`star` becomes data-star). */
+  readonly data?: Readonly<Record<string, string>>;
 }
 
 export interface FrameUser {
@@ -92,6 +103,8 @@ export interface FrameOptions {
   readonly crumbs?: readonly Crumb[];
   /** Up to three acts in the top bar. */
   readonly actions?: readonly PageAction[];
+  /** The open space's documents: the Docs line opens into their tree. */
+  readonly docs?: readonly FrameDoc[];
 }
 
 const KEY = /^[A-Z][A-Z0-9]*-[0-9A-Za-z]+$/;
@@ -149,7 +162,8 @@ export function crumbsOf(o: FrameOptions, open: string | undefined): { list: Cru
 
 function actionHtml(a: PageAction): string {
   if (a.primary) return a.href ? `<a class="btn primary sm" href="${escapeHtml(a.href)}">${ico(a.icon, 14)}${escapeHtml(a.label)}</a>` : `<button type="button" class="btn primary sm"${a.copy ? ` data-copy="${escapeHtml(a.copy)}"` : ''}>${ico(a.icon, 14)}${escapeHtml(a.label)}</button>`;
-  const attrs = `aria-label="${escapeHtml(a.label)}" title="${escapeHtml(a.label)}"`;
+  const data = Object.entries(a.data ?? {}).map(([k, v]) => ` data-${escapeHtml(k)}="${escapeHtml(v)}"`).join('');
+  const attrs = `aria-label="${escapeHtml(a.label)}" title="${escapeHtml(a.label)}"${a.pressed !== undefined ? ` aria-pressed="${a.pressed}"` : ''}${data}`;
   return a.href ? `<a class="ib" href="${escapeHtml(a.href)}" ${attrs}>${ico(a.icon, 16)}</a>` : `<button type="button" class="ib" ${attrs}${a.copy ? ` data-copy="${escapeHtml(a.copy)}"` : ''}>${ico(a.icon, 16)}</button>`;
 }
 
