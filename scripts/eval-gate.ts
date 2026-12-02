@@ -162,16 +162,29 @@ class Fault extends Error {
   }
 }
 
-/** Runs the suite, or one case, and answers each case's finished runs; a fault in the run throws. */
-/** A copy of the tree to run the suite in: what git tracks or would add, the checkout's node_modules, and the viewer built once. */
-function treeCopy(): string {
-  const dir = join(mkdtempSync(join(tmpdir(), 'vantage-eval-tree-')), 'vantage');
-  const listed = Bun.spawnSync(['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: root });
+/**
+ * Copies the tree at `from` into `to`: what git tracks or would add, with
+ * every node_modules of the checkout linked in, the root's and each
+ * workspace package's, so the copy builds and runs as the checkout does.
+ */
+export function copyTree(from: string, to: string): void {
+  const listed = Bun.spawnSync(['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: from });
   if (listed.exitCode !== 0) throw new Fault([`git ls-files failed: ${listed.stderr.toString().trim()}`]);
   for (const file of new Set(listed.stdout.toString().split('\0').filter(Boolean))) {
-    if (existsSync(join(root, file))) cpSync(join(root, file), join(dir, file), { recursive: true, verbatimSymlinks: true });
+    if (existsSync(join(from, file))) cpSync(join(from, file), join(to, file), { recursive: true, verbatimSymlinks: true });
   }
-  symlinkSync(join(root, 'node_modules'), join(dir, 'node_modules'));
+  const workspaces = (JSON.parse(readFileSync(join(from, 'package.json'), 'utf8')) as { workspaces?: string[] }).workspaces ?? [];
+  const packages = workspaces.flatMap((w) => [...new Bun.Glob(w).scanSync({ cwd: from, onlyFiles: false })]);
+  for (const dir of ['.', ...packages]) {
+    const modules = join(from, dir, 'node_modules');
+    if (existsSync(modules) && existsSync(join(to, dir))) symlinkSync(modules, join(to, dir, 'node_modules'));
+  }
+}
+
+/** A copy of the tree to run the suite in, with the viewer built once. */
+function treeCopy(): string {
+  const dir = join(mkdtempSync(join(tmpdir(), 'vantage-eval-tree-')), 'vantage');
+  copyTree(root, dir);
   const built = Bun.spawnSync(['bun', 'run', 'build'], { cwd: dir, stdout: 'ignore', stderr: 'inherit' });
   if (built.exitCode !== 0) throw new Fault([`the viewer did not build in the copy of the tree (exit ${built.exitCode})`]);
   return dir;
@@ -179,6 +192,7 @@ function treeCopy(): string {
 
 let tree: string | undefined;
 
+/** Runs the suite, or one case, and answers each case's finished runs; a fault in the run throws. */
 function evaluate(only?: string): CaseRuns[] {
   tree ??= treeCopy();
   const out = join(mkdtempSync(join(tmpdir(), 'vantage-eval-')), 'result.json');

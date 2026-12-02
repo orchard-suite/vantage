@@ -1,8 +1,9 @@
 /** The eval gate judges each case against its own recent scores (VAN-5014). */
 import { describe, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { barOf, faultsOf, historyOf, judge, pooled, recorded, runsOf, KEEP } from './eval-gate.ts';
+import { barOf, copyTree, faultsOf, historyOf, judge, pooled, recorded, runsOf, KEEP } from './eval-gate.ts';
 
 describe('the eval gate', () => {
   test("a case's bar is its baseline less the margin, never under the floor; a new case answers to the floor", () => {
@@ -75,4 +76,17 @@ describe('the eval gate', () => {
     expect(Object.keys(baseline).sort()).toEqual(cases);
     for (const scores of Object.values(baseline)) expect(scores.length).toBeLessThanOrEqual(KEEP);
   });
+
+  test('the copy of the tree the suite runs in builds the viewer', () => {
+    const base = mkdtempSync(join(tmpdir(), 'vantage-eval-tree-test-'));
+    try {
+      const to = join(base, 'vantage');
+      copyTree(join(import.meta.dir, '..'), to);
+      const built = Bun.spawnSync(['bun', 'run', 'build'], { cwd: to, stdout: 'ignore', stderr: 'pipe' });
+      expect(built.stderr.toString()).not.toContain('Could not resolve');
+      expect(built.exitCode).toBe(0);
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  }, 60000);
 });
