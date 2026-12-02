@@ -11,6 +11,8 @@
  * A move to a registry in another scope is a promotion (VAN-3073): the
  * record takes that scope's owner. A proposed record moves at once; an
  * accepted one stands where it is until its new owner accepts the move.
+ * Into a scope whose steward resolves to nobody, only an admin promotes
+ * (VAN-3100).
  */
 import { z } from 'zod';
 import { formatNumber } from '@vantage/model';
@@ -19,7 +21,8 @@ import type { Principal } from '../auth/principal.ts';
 import type { Db } from '../db/db.ts';
 import { accessibleWorkspaces } from '../authz.ts';
 import { audit } from '../audit.ts';
-import { badRequest, HttpError } from '../http.ts';
+import { badRequest, forbidden, HttpError } from '../http.ts';
+import { stewardOf } from '../tracking/owner.ts';
 import { isAgent } from '../auth/principal.ts';
 import { maybe } from '../db/db.ts';
 import { ownerName, personNamed, scopeOwner, workspaceScope } from './owner.ts';
@@ -206,6 +209,8 @@ export async function moveDecision(ctx: AppContext, p: Principal, ref: string, i
   const fromScope = await workspaceScope(ctx.db, row.workspace_id);
   const toScope = to.workspace_id === row.workspace_id ? fromScope : await workspaceScope(ctx.db, to.workspace_id);
   const promotes = fromScope !== toScope;
+  // Nobody answers for a scope with no steward, so nothing is promoted into it but by an admin.
+  if (promotes && !p.admin && !(toScope && (await stewardOf(ctx.db, p.orgId, toScope)))) throw forbidden(`${toScope ?? 'the estate'} has no steward, so only an admin promotes a record into it; ask one, or name its steward in the scope tree first`);
   const owner = v.owner ? ownerName(v.owner) : (promotes ? await scopeOwner(ctx.db, p.orgId, toScope) : row.owner);
   // A scope whose steward is no person (an organization with nobody named) still needs someone to hold the record's authority.
   if (promotes && !owner) throw badRequest(`${toScope ?? 'the estate'} names no person who owns its records; name the owner the record moves to: owner: <email>`);

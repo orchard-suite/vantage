@@ -236,6 +236,8 @@ export async function fixture(): Promise<Fixture> {
   const scope = /^=== scopes\/shop[^\n]*\n([\s\S]*)$/.exec(await hub.call('vantage_read', { addresses: ['scopes/shop'] }))![1]!;
   await hub.call('vantage_tool', { tool: 'vantage_registries', arguments: { action: 'create', workspace: 'platform', prefix: 'RULE', name: 'Platform rules' } });
   for (const text of RULES) await hub.call('vantage_write', { writes: [{ address: 'RULE', text }] });
+  // The estate has no steward, so its rules wait for an admin to publish them (VAN-3100).
+  await hub.call('vantage_tool', { tool: 'vantage_standard_publish', arguments: { scope: 'estate' } });
   await hub.call('vantage_write', { writes: [{ address: 'conflicts', text: '---\nlines: [RULE-2001, RULE-2003]\nscope: estate\n---\n\nLane 1 and lane 3 share one release, and the two rules cannot both be checked at it.\n' }] });
   const conflict = /^=== conflicts\/1[^\n]*\n([\s\S]*)$/.exec(await hub.call('vantage_read', { addresses: ['conflicts/1'] }))![1]!;
   const conflicts = /^=== conflicts [^\n]*\n([\s\S]*)$/.exec(await hub.call('vantage_read', { addresses: ['conflicts'] }))![1]!;

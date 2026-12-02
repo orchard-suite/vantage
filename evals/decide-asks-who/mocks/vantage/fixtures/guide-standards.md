@@ -83,7 +83,9 @@ position:
   may name it or its rules, such as `azure-policy.azure.<definition>`.
 
 - With `steward_gate: true`, a scope's own change waits as a pending
-  edition; the outline names it. Read it at `standard/<scope>@<n>`, and the
+  edition; the outline names it. A scope whose steward resolves to
+  nobody, and `standard/estate`, always hold their own changes that way,
+  and only an admin publishes them (VAN-3100). Read it at `standard/<scope>@<n>`, and the
   scope's steward or an admin publishes it with
   `vantage_standard_publish` (through `vantage_tool`). A change from
   above publishes at once.

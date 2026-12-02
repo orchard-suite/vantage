@@ -4,7 +4,9 @@
  * transaction where it has one. Scopes build parents first, so a scope's
  * edition is built on its parent's newest one. The machine gate runs on
  * every edition; with the steward gate on, a scope's own changes wait as a
- * pending edition while what comes from above publishes at once.
+ * pending edition while what comes from above publishes at once. A scope
+ * whose steward resolves to nobody, and the whole estate, hold theirs that
+ * way whatever the setting says, for an admin to publish (VAN-3100).
  */
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
@@ -12,6 +14,7 @@ import type { Principal } from '../auth/principal.ts';
 import { audit } from '../audit.ts';
 import { badRequest, forbidden, HttpError } from '../http.ts';
 import { actsFor } from './steward.ts';
+import { stewardOf } from '../tracking/owner.ts';
 import { listScopes, type Scope } from '../scopes/repo.ts';
 import { lineHomes } from '../scopes/topics.ts';
 import { scopeSetting } from '../scopes/setting.ts';
@@ -39,8 +42,8 @@ export async function rebuildStandards(ctx: Pick<AppContext, 'log'>, tx: Db, org
   if (!(await hasStandards(tx, orgId))) return [];
   await lockStandards(tx, orgId);
   const setting = await standardSetting(tx, orgId);
-  const gate = setting.steward_gate;
   const tree = await listScopes(tx, orgId, (await scopeSetting(tx, orgId)).source);
+  const held = await heldScopes(tx, orgId, tree, setting.steward_gate);
   const byId = new Map(tree.map((s) => [s.id, s]));
   const own = await ownLines(tx, orgId);
   const { published, next } = await latestEditions(tx, orgId);
@@ -64,8 +67,9 @@ export async function rebuildStandards(ctx: Pick<AppContext, 'log'>, tx: Db, org
     if (key !== '' && !byId.has(key)) continue;
     current.set(key, { ...part(current, key), packs: packs.map((x) => ({ ...x, from: key })) });
   }
-  // What each scope holds in force of its own: with the steward gate, what its steward last published.
-  const inForce = gate ? new Map([...published].map(([key, e]) => [key, ownPart(key, e.body)])) : current;
+  // What each scope holds in force of its own: where the gate holds it, what was last published.
+  const inForce = new Map([...current].filter(([key]) => !held.has(key)));
+  for (const [key, e] of published) if (held.has(key)) inForce.set(key, ownPart(key, e.body));
   const ownInForce = new Map([...inForce].map(([key, p]) => [key, p.lines]));
 
   const refs = new Map<string, string>();
@@ -95,8 +99,9 @@ export async function rebuildStandards(ctx: Pick<AppContext, 'log'>, tx: Db, org
     const down = parent === undefined ? { lines: [], packs: [] } : passedDown(parent, effective.get(parent) ?? EMPTY_BODY);
     const facet = byFacet(scope, ancestors, ownInForce);
     const body = (mine: { lines: readonly StandardLine[]; packs: readonly PackPin[] }): EditionBody => excepting(key, withConflicts(assemble({ own: mine.lines, down: down.lines, facet, packs: [...mine.packs, ...down.packs], pages }), key, ancestors, open, clash));
-    const held = body(part(inForce, key));
-    const wanted = gate ? body(part(current, key)) : held;
+    const holds = held.has(key);
+    const kept = body(part(inForce, key));
+    const wanted = holds ? body(part(current, key)) : kept;
     const last = published.get(key);
     const manifest: Manifest = {
       scope: scopeName(key),
@@ -112,23 +117,23 @@ export async function rebuildStandards(ctx: Pick<AppContext, 'log'>, tx: Db, org
     let base = last?.body ?? EMPTY_BODY;
     let version = last?.version ?? 0;
     let refused = false;
-    const heldHash = await hashBody(held);
-    if (heldHash !== (last?.hash ?? (await hashBody(EMPTY_BODY)))) {
-      const problems = machineGate(held, facts);
+    const keptHash = await hashBody(kept);
+    if (keptHash !== (last?.hash ?? (await hashBody(EMPTY_BODY)))) {
+      const problems = machineGate(kept, facts);
       if (problems.length) {
-        await write('refused', held, base, version + 1, problems);
+        await write('refused', kept, base, version + 1, problems);
         refused = true;
       } else {
-        await write('published', held, base, version + 1, []);
-        if (setting.checks) filings.push(...checksFor(key, version + 1, base, held, marking));
-        base = held;
+        await write('published', kept, base, version + 1, []);
+        if (setting.checks) filings.push(...checksFor(key, version + 1, base, kept, marking));
+        base = kept;
         version += 1;
         versions.set(key, version);
       }
     }
     effective.set(key, base);
     if (refused) continue;
-    if (gate && (await hashBody(wanted)) !== heldHash) {
+    if (holds && (await hashBody(wanted)) !== keptHash) {
       const problems = machineGate(wanted, facts);
       await write(problems.length ? 'refused' : 'pending', wanted, base, version + 1, problems);
     } else if (next.has(key)) await clearNext(tx, orgId, key);
@@ -195,6 +200,14 @@ function checksFor(key: ScopeKey, version: number, last: EditionBody, next: Edit
       out.push({ subject: `recheck:${m.id}:${line}`, cause: edition, title: `Check ${m.ref} against ${c.ref}, ${c.change} in standard/${edition}`, body: `${m.ref} marks ${c.ref} in its inherits, and standard/${edition} ${c.change === 'removed' ? 'no longer carries it' : `changed it: ${c.line}`}.\n\nRead ${m.ref} and the edition. Update its inherits to name standard/${edition}, change the record if it no longer holds, or flag a conflict at conflicts.`, records: [m.id, line] });
     }
   }
+  return out;
+}
+
+/** The scopes whose own changes wait to be published: every one with the steward gate on, else each whose steward resolves to nobody, and the estate. */
+async function heldScopes(db: Db, orgId: string, tree: readonly Scope[], gate: boolean): Promise<Set<ScopeKey>> {
+  if (gate) return new Set<ScopeKey>(['', ...tree.map((s) => s.id)]);
+  const out = new Set<ScopeKey>(['']);
+  for (const s of tree) if (!(await stewardOf(db, orgId, s.id))) out.add(s.id);
   return out;
 }
 
