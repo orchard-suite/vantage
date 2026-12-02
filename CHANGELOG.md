@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.111.0](https://github.com/orchard-suite/vantage/compare/v4.110.0...v4.111.0) (2026-12-02)
+
+### Features
+
+* **vantage:** org prefs, zones, badges, limits ([4626ae4](https://github.com/orchard-suite/vantage/commit/4626ae4f055845b9e193327903d6d3c951e8154d))
+
 ## [4.110.0](https://github.com/orchard-suite/vantage/compare/v4.109.0...v4.110.0) (2026-12-02)
 
 ### Features
