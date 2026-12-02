@@ -19,10 +19,9 @@ import { classOf, kindByPrefix, startState, type KindDef, type KindRow } from '.
 import { attests, checkMove, membersOf, namedBy, type Members } from './gate.ts';
 import { gradeOfMove } from './grade.ts';
 import { answered, append, lockFeed, PendingStates, stateById, type Actor, type ActorKind } from './store.ts';
-import { CLAIM_MINUTES, LINK_RELS, NEXT_ROUND, NOTE_MAX, TITLE_MAX, working, type Claim, type EventData, type ItemState, type LabelValue, type LinkRel, type Owner } from './state.ts';
+import { CLAIM_MINUTES, NEXT_ROUND, NOTE_MAX, TITLE_MAX, working, type Claim, type EventData, type ItemState, type LabelValue, type Owner } from './state.ts';
 import { findItem, requireAuthor, type Found } from './access.ts';
-import { goalUnderGoal, heldLink, linkTarget, refuseLoop } from './links.ts';
-import { askCommitCheck, namedCommit } from './commit-check.ts';
+import { goalUnderGoal, refuseLoop } from './links.ts';
 import { requireApp, requirePerson } from './apps.ts';
 import { dependents, rework } from './worked.ts';
 import { placement, type Place, type Placement } from './rank.ts';
@@ -568,32 +567,6 @@ export async function attach(ctx: AppContext, p: Principal, ref: string, file: {
   });
 }
 
-/** Links an item to another item, a box, a view, or a decision record; `remove` takes the link away. */
-export async function link(ctx: AppContext, p: Principal, ref: string, input: { rel: string; target: string; remove?: boolean | undefined }, key: string | undefined): Promise<WriteAnswer> {
-  const again = await repeat(ctx, p, key);
-  if (again) return again;
-  const f = await findItem(ctx, p, ref);
-  requireAuthor(f);
-  if (!(LINK_RELS as readonly string[]).includes(input.rel)) throw badRequest(`a link is one of ${LINK_RELS.join(', ')}`);
-  const rel = input.rel as LinkRel;
-  // A commit named by hand is checked by the git connector that reads it before it is proof (VAN-3037).
-  const named = rel === 'proof' && !input.remove ? namedCommit(input.target) : undefined;
-  if (named) return askCommitCheck(ctx, p, f, named);
-  // Taking a link away finds the one the item holds, never the thing it names, which may be gone.
-  const target = input.remove ? await heldLink(ctx, p, f, rel, input.target) : await linkTarget(ctx, p, f, rel, input.target);
-  const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
-  return commit({ ctx, p, key }, f.item.id, async (_tx, before) => {
-    const s = before!;
-    const has = s.links.some((l) => l.rel === rel && l.target === target);
-    const named = (x: ItemState): ReturnType<typeof namedBy> => namedBy(f.kind.definition, x, members);
-    if (input.remove || target === undefined) return has && target !== undefined ? { events: [{ id: s.id, data: { type: 'unlinked', rel, target } }], line: `${s.key} no longer ${rel} ${input.target}`, key: s.key, named } : { events: [], line: `unchanged: ${s.key} has no ${rel} link to ${input.target}`, key: s.key, named };
-    if (has) return { events: [], line: `unchanged: ${s.key} already ${rel} ${input.target}`, key: s.key, named };
-    const events: { id: string; data: EventData }[] = [];
-    const old = rel === 'part-of' ? s.links.find((l) => l.rel === 'part-of') : undefined;
-    if (old) events.push({ id: s.id, data: { type: 'unlinked', rel, target: old.target } });
-    events.push({ id: s.id, data: { type: 'linked', rel, target } });
-    return { events, line: `${s.key} ${rel} ${input.target}`, key: s.key, named };
-  });
-}
-
 export type { Members };
+export { link } from './link-write.ts';
+

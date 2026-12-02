@@ -19,6 +19,9 @@ export interface Reading {
 
 const pct = (x: number): string => `${Math.round(x * 100)}%`;
 
+/** The goals a goal is part of, each with its share of that parent when its link names one (VAN-3104). */
+const parentsText = (ps: GoalView['parents']): string => ps.map((x) => `${x.key}${x.share !== undefined ? ` (${x.share}%)` : ''}`).join(', ');
+
 const BASIS: Record<GoalView['basis'], string> = { measure: 'by its measure', children: 'by its children, rolled up by weight', toward: 'by the work toward it', none: 'nothing measures it yet' };
 
 /** A bar of progress, 0 to 1, with its words; none while nothing measures it. */
@@ -72,15 +75,16 @@ export function goalSection(key: string, g: GoalView, readings: readonly Reading
     ? `<h3>Children${g.children.rolled !== undefined ? `, ${pct(g.children.rolled)} by weight` : ''}</h3><ul class="gl-kids">${g.children.rows.map((c) => `<li><a class="k" href="${escapeHtml(itemUrl(c.workspace, c.key))}">${escapeHtml(c.key)}</a><span class="t">${escapeHtml(c.title)}</span><span class="m">${c.weight !== undefined ? `${c.weight}%` : 'No weight'}</span>${progressBar(c.progress, c.key)}</li>`).join('')}</ul>${g.children.hidden ? `<p class="gl-none">${g.children.hidden} more you may not see.</p>` : ''}`
     : '';
   const toward = g.toward.total ? `<h3>Toward it</h3><p class="gl-toward">${g.toward.total} ${g.toward.total === 1 ? 'item links' : 'items link'} toward it; ${g.toward.done} done. <a href="#links">See them</a></p>` : '';
+  const up = g.parents.length ? `<p class="gl-up">Part of ${g.parents.map((x) => `<a class="link" href="${escapeHtml(itemUrl(x.workspace, x.key))}">${escapeHtml(x.key)}</a> ${escapeHtml(x.title)}${x.share !== undefined ? ` <span class="gl-basis">${x.share}% of it</span>` : ''}`).join('; ')}</p>` : '';
   const year = g.period ? g.period.end.slice(0, 4) : undefined;
   const all = year ? `<a class="gl-all" href="/w/${encodeURIComponent(workspace)}/goals?year=${year}">All goals for ${year}</a>` : '';
-  return `<section class="item-sec gl" id="goal" aria-labelledby="w-goal"><h2 id="w-goal">Goal</h2>${head}${all ? `<p>${all}</p>` : ''}${tiles}${measureChart(readings, m)}${form}${source}${weights}${children}${toward}</section>`;
+  return `<section class="item-sec gl" id="goal" aria-labelledby="w-goal"><h2 id="w-goal">Goal</h2>${head}${up}${all ? `<p>${all}</p>` : ''}${tiles}${measureChart(readings, m)}${form}${source}${weights}${children}${toward}</section>`;
 }
 
 function goalRowHtml(r: GoalRow, workspace: string, depth: number): string {
   // The weights a row answers for are its children's; its own sit with its siblings, said once above them.
   const kidsWarn = r.goal.children.total ? weightsText(r.goal.children.rows.map((c) => c.weight), `the weights of the goals under ${r.key}`) : undefined;
-  const above = r.above ? `<span class="pill" title="Its parent, in another workspace">under ${escapeHtml(r.above)}</span>` : '';
+  const above = r.above ? `<span class="pill" title="The goals it is part of, each with its share">under ${escapeHtml(parentsText(r.goal.parents))}</span>` : '';
   const self = `<li class="gl-row ${escapeHtml(r.class)}" style="--depth:${depth}"><a class="k" href="${escapeHtml(itemUrl(workspace, r.key))}">${escapeHtml(r.key)}</a><span class="t">${escapeHtml(r.title)}</span>${above}<span class="m">${escapeHtml(r.state)}</span><span class="m">${r.weight !== undefined ? `${r.weight}%` : 'No weight'}</span>${progressBar(r.goal.progress, r.key)}${kidsWarn ? `<span class="gl-warn">${escapeHtml(kidsWarn)}</span>` : ''}</li>`;
   return self + r.children.map((c) => goalRowHtml(c, workspace, depth + 1)).join('');
 }

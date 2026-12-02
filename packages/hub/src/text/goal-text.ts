@@ -41,7 +41,7 @@ export async function workspaceGoalsText(ctx: AppContext, p: Principal, slug: st
   const v = await goalsView(ctx, p, slug, asked ? Number(asked) : Number(dayOf().slice(0, 4)));
   if (!v.kinds.length) return `${v.workspace} keeps no kind built on base: goal, so it has no goals; a kind block with base: goal makes one (guide#goals)`;
   const line = (g: GoalRow, depth: number): string[] => [
-    `${'  '.repeat(depth + 1)}${g.key}  ${g.state}  ${g.title}${g.weight !== undefined ? `  weight ${g.weight}` : ''}${g.owner ? `  owner ${g.owner}` : ''}${g.above ? `  under ${g.above}` : ''}  ${goalText(g.goal)}`,
+    `${'  '.repeat(depth + 1)}${g.key}  ${g.state}  ${g.title}${g.weight !== undefined ? `  weight ${g.weight}` : ''}${g.owner ? `  owner ${g.owner}` : ''}  ${goalText(g.goal)}`,
     ...g.children.flatMap((c) => line(c, depth + 1)),
   ];
   const kinds = v.kinds.map((k) => `${k.prefix} (${k.name})`).join(', ');

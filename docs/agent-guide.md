@@ -3439,12 +3439,23 @@ views: []
   `parent: DEPT-4` in its text or a `part-of` link: a person's goal to a
   department goal, a lead's to their head's. Any goal kind may be a part
   of any goal kind; a goal under one of its own children is refused.
+- A goal may serve several goals, each with its share of that parent,
+  0 to 100 (VAN-3104). Link each parent with a `share`; a new parent is
+  added beside the ones the goal has, and linking a parent again with
+  another share changes it:
+  `{"item": "TEAM-4", "link": {"rel": "part-of", "target": "DEPT-2", "share": 25}}`.
+  Its first parent is its place in the tree (`parent`, and where the
+  goals view nests it). A parent counts each child at its link's share,
+  or at the child's own `weight` when the link has none, and the shares
+  under one parent are the siblings that should sum to 100. The card
+  names each parent with its share. Work keeps one parent, and a share
+  anywhere but a goal's link up to a goal is refused.
 - Work links `toward` a goal, as it does a milestone:
   `{"item": "PLAN-12", "link": {"rel": "toward", "target": "GOAL-3"}}`.
   `vantage_read GOAL-3#toward` lists what works toward it.
 - The card's `goal:` line is worked out on each read: its progress, the
   measure's share of the way from baseline to target; with no measure,
-  its children rolled up by weight (a child nothing measures yet adds
+  its children rolled up by weight, each at its link's share (a child nothing measures yet adds
   nothing and keeps its weight; with no child weighted, each counts the
   same); with neither, the share of the items toward it that are done.
   It names the measure, the children, the items toward it, and, when a
@@ -3455,8 +3466,8 @@ views: []
   whose `year` is 2027 or whose period reaches into it.
   `vantage_outline <workspace>#goals:2027` reads every goal of the
   workspace for that year, whatever its prefix, nested under their
-  parents, each with its state, weight, owner, the goal above it in
-  another workspace, and its progress (`<workspace>#goals` is this year).
+  first parents, each with its state, weight, owner, the goals it is
+  part of with their shares, and its progress (`<workspace>#goals` is this year).
   People read the same at `/w/<workspace>/goals?year=2027`, the space's
   Goals line in the Spaces panel, and its Room shows the year's goals
   with their progress; over HTTP, `GET /workspaces/<workspace>/goals?year=2027`.
