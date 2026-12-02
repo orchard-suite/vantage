@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.114.1](https://github.com/orchard-suite/vantage/compare/v4.114.0...v4.114.1) (2026-12-02)
+
+### Bug Fixes
+
+* **vantage:** read jira history values of any type ([3097e32](https://github.com/orchard-suite/vantage/commit/3097e326af0ed17ca18de3f1a02063041e5b74b8))
+
 ## [4.114.0](https://github.com/orchard-suite/vantage/compare/v4.113.0...v4.114.0) (2026-12-02)
 
 ### Features
