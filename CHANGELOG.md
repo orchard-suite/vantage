@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.114.5](https://github.com/orchard-suite/vantage/compare/v4.114.4...v4.114.5) (2026-12-02)
+
+### Bug Fixes
+
+* **vantage:** end a steward card once it holds no more ([baf8189](https://github.com/orchard-suite/vantage/commit/baf818997c18ea4f123531e1cba804cdc736ae34))
+
 ## [4.114.4](https://github.com/orchard-suite/vantage/compare/v4.114.3...v4.114.4) (2026-12-02)
 
 ### Bug Fixes
