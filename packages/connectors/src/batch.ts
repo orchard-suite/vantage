@@ -5,6 +5,7 @@
 import { z } from 'zod';
 import { OPEN_ITEM_KINDS, ITEM_SEVERITIES, REPOSITORY } from '@vantage/model';
 import { TicketSchema, type Ticket } from './trackers/ticket.ts';
+import { TrackerSetupSchema } from './trackers/setup.ts';
 import { TimeSchema } from './time.ts';
 
 /** Any JSON value. Facts arrive nested from sources; a mapping flattens them for display. */
@@ -199,6 +200,7 @@ export const BatchSchema = z
     changes: z.array(ChangesSchema).optional().describe('Recent history of repositories, for sources that read code; the hub keeps the latest per repository'),
     deployments: z.array(DeploymentSchema).max(2000).optional().describe('Deployments a catalog recorded, for a source that reads one (VAN-3059); the hub keeps them per source'),
     tickets: z.array(TicketSchema).max(TICKETS_MAX).optional().describe("A tracker mirror's tickets (VAN-3076): every one on its first read, then those the tracker changed; the hub writes each into the mirror's workspace"),
+    setup: TrackerSetupSchema.optional().describe("A tracker mirror's setup (VAN-3052): its project's statuses and boards, read on every run; the hub makes them the mirror kind's lifecycle and its board's shared views"),
     complete: z.boolean().optional().describe("A tracker mirror has read every ticket of its project, in this run or the ones before, and owes no file (VAN-3078); said on the run's last push, so a copy finishes once every push before it is written"),
     full: z.boolean().optional().describe("A tracker mirror read every ticket of its project in this run, not only those changed since the last (VAN-3078): it supersedes every push of an earlier run, so a copy whose push failed for good finishes on such a run"),
     time: TimeSchema.optional().describe("A time system's whole periods (VAN-3097): hours, planned hours, and labor cost by project and month, with the people, charge lines, and calendars they name; the hub replaces what it held for those periods"),
@@ -272,7 +274,9 @@ export function mergeBatches(batches: readonly Batch[], observed: string): Batch
   }
   // A tracker mirror's word on its read holds for the run, whichever slice said it.
   const warned = batchWarnings(batches.flatMap((b) => b.warnings ?? []));
-  const said = { ...(batches.some((b) => b.complete) ? { complete: true } : {}), ...(batches.some((b) => b.full) ? { full: true } : {}), ...(warned.length ? { warnings: warned } : {}) };
+  // The newest setup a slice carried is the run's.
+  const setup = batches.findLast((b) => b.setup)?.setup;
+  const said = { ...(setup ? { setup } : {}), ...(batches.some((b) => b.complete) ? { complete: true } : {}), ...(batches.some((b) => b.full) ? { full: true } : {}), ...(warned.length ? { warnings: warned } : {}) };
   return { source: first.source, observed, entities: [...entities.values()], relations: [...relations.values()], ...said, ...(items.size ? { items: [...items.values()] } : {}), ...(changes.size ? { changes: [...changes.values()] } : {}), ...(deployments.size ? { deployments: [...deployments.values()] } : {}), ...(tickets.size ? { tickets: [...tickets.values()] } : {}) };
 }
 
@@ -284,15 +288,17 @@ const bytesOf = (v: unknown): number => Buffer.byteLength(JSON.stringify(v));
 /**
  * A run's batch as the pushes that carry it, each at most `max` bytes when
  * its parts allow. A batch that fits goes whole. One that does not sends
- * its repository histories first, packed into partial slices (the hub
- * keeps each repository's history on its own), and the rest last as the
- * full read, so what the run did not see is still marked missing.
+ * a tracker's setup first, then its repository histories and tickets,
+ * packed into partial slices (the hub keeps each repository's history on
+ * its own), and the rest last as the full read, so what the run did not
+ * see is still marked missing.
  */
 export function splitBatch(batch: Batch, max: number = PUSH_SLICE_BYTES): Batch[] {
   if ((!batch.changes?.length && !batch.tickets?.length) || (bytesOf(batch) <= max && (batch.tickets?.length ?? 0) <= TICKETS_MAX)) return [batch];
-  const { changes, tickets, ...rest } = batch;
+  const { changes, tickets, setup, ...rest } = batch;
   const empty: Batch = { source: batch.source, observed: batch.observed, partial: true, entities: [], relations: [] };
-  const out = [...packed(empty, 'changes', changes ?? [], max), ...packed(empty, 'tickets', tickets ?? [], max)];
+  // A tracker's setup goes first, so the hub writes every ticket of the run by the mapping it makes.
+  const out = [...(setup ? [{ ...empty, setup }] : []), ...packed(empty, 'changes', changes ?? [], max), ...packed(empty, 'tickets', tickets ?? [], max)];
   out.push(rest);
   return out;
 }

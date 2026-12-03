@@ -59,7 +59,7 @@ export function mappedLabels(m: Mapping, seen: FieldShapes = {}): KindLabel[] {
 }
 
 /** The kinds of the mirror's workspace the mapping places tickets into: its own kind and each its type field names there. */
-async function placedKinds(ctx: AppContext, workspaceId: string, home: KindRow, m: Mapping): Promise<KindRow[]> {
+export async function placedKinds(ctx: AppContext, workspaceId: string, home: KindRow, m: Mapping): Promise<KindRow[]> {
   const out = new Map([[home.prefix, home]]);
   for (const prefix of new Set(Object.values(m.kinds).map((x) => x.toUpperCase()))) {
     if (out.has(prefix)) continue;

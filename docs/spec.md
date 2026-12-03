@@ -1832,7 +1832,15 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   gives. The reporter is the asker, each comment's note is by its author, and
   each entry of the tracker's history is one `tracked` event, read in bulk with
   the tickets, that reports who changed which fields and when without changing
-  the item; the timeline reads in the order things happened (VAN-3090). What the
+  the item; the timeline reads in the order things happened (VAN-3090). Every run
+  also carries the project's setup, its statuses and boards (VAN-3052): each
+  status is one state of the kind's own lifecycle, with the class the mapping
+  gave it or Jira's category and every move between two states drawn, the
+  mapping maps each status to its own state with one full read owed, and each
+  board is a shared view of the kind's board (VAN-3101), its columns and limits
+  as Jira folds them and its filter as the view's query where it translates; a
+  board of only one person's items that folds like another brings nothing. What
+  does not come across is kept on the mirror (`setup`) and shown with it. What the
   mapping cannot place stays listed until the mapping changes. While it mirrors,
   each item carries `source` (the system and key), `read only in Vantage:
   true`, and `edit at` (the tracker's link) on its card, its page, its

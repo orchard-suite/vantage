@@ -4451,6 +4451,29 @@ to that link.
   place is listed on the workspace's Settings and in the run's warnings,
   and stays listed until the mapping changes; the mirror's own answer
   (`GET /api/v1/workspaces/<slug>/mirror`) gives the mapping and the list.
+- **Workflow and boards.** Every run also reads the project's statuses
+  and boards (VAN-3052, VAN-3101). Each Jira status is one state of the
+  kind, named as Jira names it, in the order Jira's boards show them, then
+  the rest by category. A state keeps the class the mapping already gave
+  its status (Canceled mapped to `dropped` stays parked); a new one takes
+  Jira's category (To Do is not-started, In Progress in-progress, Done
+  done). The kind draws them as its own lifecycle, `tracker-workflow`,
+  with every move between two states, since Jira's transitions are not
+  read. The mapping then maps each status to its own state, and the
+  mirror owes one full read, so every item lands in its exact status.
+  Each board becomes a shared view of the kind's board (`View: <board>`),
+  its columns folding states as Jira folds them, with each column's limit;
+  a state no column holds sits in a last column, `Not on the board`. Its
+  filter is the view's query when it translates: the project, `assignee`
+  (`currentUser()` is `owner: me`), `status`, `statusCategory`, and
+  `resolution`, joined by AND. A board whose filter is only one person's
+  items brings nothing when another board folds the same way, since Mine
+  shows each person their own; when every such board folds the same way,
+  one view named `<PROJECT> board` stands for them. The mirror's views are
+  its connector's and follow Jira on every run; a view a person saves
+  stays. What does not come across (a filter that does not translate or
+  could not be read, a personal board, the transitions) is listed under
+  Settings and in the mirror's answer, as `setup.notCarried`.
 - **People.** Every person a ticket names is a person in the hub
   (VAN-3090). One the mapping or their email names is that person. One
   nobody holds becomes a pending person, shown by their Jira name and

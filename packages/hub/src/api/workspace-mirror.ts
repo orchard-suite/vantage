@@ -17,7 +17,7 @@ import { mirrorOfWorkspace, type MirrorRow } from '../sources/mirror.ts';
 
 /** A mirror as the API answers it; `withMapping` adds its mapping file, which only the mirror's own answer carries (VAN-3090). */
 export function mirrorJson(m: MirrorRow, withMapping = false): Record<string, unknown> {
-  return { tracker: m.tracker, site: m.site, project: m.project, live: m.live, ...(m.once ? { once: m.once } : {}), ...(m.read_all ? { readAll: true } : {}), startedAt: m.started_at, ...(m.cut_at ? { cutAt: m.cut_at } : {}), ...(withMapping ? { mapping: m.mapping } : {}), unmapped: m.unmapped };
+  return { tracker: m.tracker, site: m.site, project: m.project, live: m.live, ...(m.once ? { once: m.once } : {}), ...(m.read_all ? { readAll: true } : {}), startedAt: m.started_at, ...(m.cut_at ? { cutAt: m.cut_at } : {}), ...(withMapping ? { mapping: m.mapping } : {}), unmapped: m.unmapped, ...(m.setup?.read ? { setup: { read: m.setup.read, notCarried: m.setup.lines ?? [] } } : {}) };
 }
 
 /** What a workspace's answer says of its lock, its mirror, its sister, and the mirrors under it. */
@@ -33,7 +33,7 @@ export function mirrorRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
   const app = new Hono<HubEnv>();
   const path = '/workspaces/:workspace/mirror';
 
-  reg.add({ method: 'get', path, summary: "The workspace's mirror (VAN-3076): its tracker, project, whether it is live, its mapping, and what the mapping could not place since it last changed (VAN-3090)", tag: 'workspaces', params: ['workspace'], auth: 'viewer', responses: { '200': 'its mirror', '404': 'it mirrors nothing' } });
+  reg.add({ method: 'get', path, summary: "The workspace's mirror (VAN-3076): its tracker, project, whether it is live, its mapping, what the mapping could not place since it last changed (VAN-3090), and when it last read the tracker's setup, its workflow and boards, with what of it did not come across (setup, VAN-3052)", tag: 'workspaces', params: ['workspace'], auth: 'viewer', responses: { '200': 'its mirror', '404': 'it mirrors nothing' } });
   app.get(path, async (c) => {
     const ws = await requireWorkspace(ctx.db, c.get('principal'), c.req.param('workspace'), 'viewer');
     const m = await mirrorOfWorkspace(ctx.db, ws.id);

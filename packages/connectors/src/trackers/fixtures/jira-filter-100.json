@@ -1,0 +1,5 @@
+{
+ "id": "100",
+ "name": "Filter for board",
+ "jql": "project = BCN ORDER BY Rank ASC"
+}

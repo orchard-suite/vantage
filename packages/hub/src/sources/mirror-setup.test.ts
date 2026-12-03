@@ -1,0 +1,122 @@
+/** A mirror keeps its tracker's setup (VAN-3052, VAN-3101): the workflow is the kind's lifecycle, each board a shared view, and what does not come across is said. */
+import { describe, expect, test } from 'bun:test';
+import type { TrackerSetup } from '@vantage/connectors';
+import { boardViewsAt, keepBoardViews } from '../prefs/board-views.ts';
+import { kindByPrefix } from '../tracking/kinds.ts';
+import { parseMapping } from '../tracking/import-map.ts';
+import { f, seeded, ticket } from './mirror-kit.ts';
+import { mirrorOfWorkspace } from './mirror.ts';
+import { applyTrackerSetup, MOVES_LINE } from './mirror-setup.ts';
+import { WORKFLOW_VIEW } from './mirror-workflow.ts';
+import { sourceById } from './repo.ts';
+
+const status = (id: string, name: string, cls: 'not-started' | 'in-progress' | 'done') => ({ id, name, class: cls, types: ['Task'] });
+const col = (name: string, statuses: string[], max?: number) => ({ name, statuses, ...(max ? { max } : {}) });
+const MAIN = [col('Backlog', ['10']), col('To Do', ['11']), col('Doing', ['3', '12'], 3), col('Client', ['13']), col('Done', ['14'])];
+
+const SETUP: TrackerSetup = {
+  statuses: [status('10', 'Backlog', 'not-started'), status('11', 'To Do', 'not-started'), status('3', 'In Progress', 'in-progress'), status('12', 'QA', 'in-progress'), status('13', 'Waiting for Client', 'in-progress'), status('14', 'Done', 'done'), status('15', 'Canceled', 'done')],
+  boards: [
+    { id: '1', name: 'SHOP board', type: 'kanban', columns: MAIN, filter: 'project = SHOP ORDER BY Rank ASC' },
+    { id: '2', name: "Ada's SHOP board", type: 'kanban', columns: MAIN, filter: 'project = SHOP AND assignee = currentUser() ORDER BY Rank ASC' },
+    { id: '3', name: "Bob's SHOP board", type: 'kanban', columns: MAIN, unread: 'its filter could not be read: Jira answered 403' },
+    { id: '4', name: 'Client view', type: 'kanban', columns: [col('Open', ['10', '11']), col('Working', ['3', '12', '13']), col('Done', ['14'])], filter: 'project = SHOP AND labels = client' },
+  ],
+};
+
+async function mirrored() {
+  const m = await seeded();
+  await m.push([ticket('SHOP-1'), ticket('SHOP-2', { fields: { ...ticket('SHOP-2').fields, Status: f('In Progress') } }), ticket('SHOP-3', { fields: { ...ticket('SHOP-3').fields, Status: f('Done') } })]);
+  const source = (await sourceById(m.t.ctx.db, 'jm1'))!;
+  const states = async () => Object.fromEntries((await m.t.ctx.db.query<{ key: string; state: string }>('select key, state from items where workspace_id = $1 order by key', [m.workspaceId])).map((r) => [r.key, r.state]));
+  const views = async () => boardViewsAt((await m.t.ctx.db.query<{ settings: Record<string, unknown> }>('select settings from workspaces where id = $1', [m.workspaceId]))[0]!.settings, `${m.mirror}/SHOP`);
+  return { ...m, source, states, views };
+}
+
+describe("a mirror keeps its tracker's setup (VAN-3052)", () => {
+  test("the workflow becomes the kind's lifecycle, each status its own state, the items restated and owed a full read", async () => {
+    const m = await mirrored();
+    expect(await m.states()).toEqual({ 'SHOP-1': 'open', 'SHOP-2': 'doing', 'SHOP-3': 'done' });
+    const r = await applyTrackerSetup(m.t.ctx, m.source, SETUP);
+    expect(r).toMatchObject({ drawn: ['SHOP'], remapped: true });
+    const kind = (await kindByPrefix(m.t.ctx.db, m.source.org_id, 'SHOP'))!;
+    expect(kind.definition.drawnIn.view).toBe(WORKFLOW_VIEW);
+    // Board order first, then the rest by class; the classes the mapping chose stand, the rest are Jira's.
+    expect(kind.definition.states.map((s) => [s.id, s.text, s.class])).toEqual([
+      ['backlog', 'Backlog', 'not-started'],
+      ['to-do', 'To Do', 'not-started'],
+      ['in-progress', 'In Progress', 'in-progress'],
+      ['qa', 'QA', 'in-progress'],
+      ['waiting-for-client', 'Waiting for Client', 'in-progress'],
+      ['done', 'Done', 'done'],
+      ['canceled', 'Canceled', 'done'],
+    ]);
+    expect(kind.definition.moves).toHaveLength(7 * 6);
+    expect(kind.definition.labels.some((l) => l.name === 'due')).toBe(true);
+    expect(await m.states()).toEqual({ 'SHOP-1': 'to-do', 'SHOP-2': 'in-progress', 'SHOP-3': 'done' });
+    const mirror = (await mirrorOfWorkspace(m.t.ctx.db, m.workspaceId))!;
+    expect(parseMapping(mirror.mapping).states['SHOP']).toEqual({ Backlog: 'backlog', 'To Do': 'to-do', 'In Progress': 'in-progress', QA: 'qa', 'Waiting for Client': 'waiting-for-client', Done: 'done', Canceled: 'canceled' });
+    expect(parseMapping(mirror.mapping).people).toEqual({ 'acct-ada': 'ada@example.com', 'acct-bob': 'bob@example.com' });
+    expect(mirror.read_all).toBe(true);
+    // A ticket now lands in its exact status.
+    await m.push([ticket('SHOP-1', { updated: '2026-01-05T00:00:00.000Z', fields: { ...ticket('SHOP-1').fields, Status: f('QA') } })]);
+    expect((await m.states())['SHOP-1']).toBe('qa');
+  });
+
+  test("each board is a shared view with its columns, limits, and filter; one person's board brings nothing, and what does not come across is said", async () => {
+    const m = await mirrored();
+    await applyTrackerSetup(m.t.ctx, m.source, SETUP);
+    const views = await m.views();
+    expect(views.map((v) => [v.id, v.name, v.query ?? null, v.by])).toEqual([
+      ['shop-board', 'SHOP board', null, 'connector:jm1'],
+      ['bob-s-shop-board', "Bob's SHOP board", null, 'connector:jm1'],
+      ['client-view', 'Client view', null, 'connector:jm1'],
+    ]);
+    expect(views[0]!.columns).toEqual([
+      { name: 'Backlog', states: ['backlog'] },
+      { name: 'To Do', states: ['to-do'] },
+      { name: 'Doing', states: ['in-progress', 'qa'], limit: 3 },
+      { name: 'Client', states: ['waiting-for-client'] },
+      { name: 'Done', states: ['done'] },
+      { name: 'Not on the board', states: ['canceled'] },
+    ]);
+    const answer = await m.t.json(`/api/v1/workspaces/${m.mirror}/mirror`, { headers: m.ada.headers });
+    expect((answer.body['setup'] as { notCarried: string[] }).notCarried).toEqual([
+      MOVES_LINE,
+      "board Ada's SHOP board: shows one person's items, which Mine shows on every view",
+      "board Bob's SHOP board: its filter could not be read: Jira answered 403; its view shows every item",
+      'board Client view: its filter does not come across, as it filters on labels, which the mirror does not map (labels = client); its view shows every item',
+    ]);
+    const page = await (await m.t.app.request(`/w/${m.mirror}?tab=work&kind=SHOP&view=board&bv=shop-board`, { headers: m.ada.headers })).text();
+    expect(page).toContain('View: SHOP board');
+    expect(page).toContain('Holds In Progress, QA');
+  });
+
+  test('a setup that changed nothing writes nothing, and a view a person made stays', async () => {
+    const m = await mirrored();
+    await applyTrackerSetup(m.t.ctx, m.source, SETUP);
+    const mine = { id: 'my-slice', name: 'My slice', query: 'state: qa', by: m.ada.principal.userId, made: '2026-12-01' };
+    await keepBoardViews(m.t.ctx.db, m.workspaceId, `${m.mirror}/SHOP`, [...(await m.views()), mine]);
+    const version = (await kindByPrefix(m.t.ctx.db, m.source.org_id, 'SHOP'))!.version_id;
+    expect(await applyTrackerSetup(m.t.ctx, m.source, SETUP)).toMatchObject({ drawn: [], remapped: false, views: 3 });
+    expect((await kindByPrefix(m.t.ctx.db, m.source.org_id, 'SHOP'))!.version_id).toBe(version);
+    expect((await m.views()).map((v) => v.id)).toEqual(['my-slice', 'shop-board', 'bob-s-shop-board', 'client-view']);
+    // A board gone from Jira takes its view with it; the person's stays.
+    await applyTrackerSetup(m.t.ctx, m.source, { ...SETUP, boards: SETUP.boards.slice(0, 1) });
+    expect((await m.views()).map((v) => v.id)).toEqual(['my-slice', 'shop-board']);
+  });
+
+  test("boards that are each one person's make one view named for the project; one that folds its own way keeps its person", async () => {
+    const m = await mirrored();
+    const ada = SETUP.boards[1]!;
+    const setup: TrackerSetup = {
+      ...SETUP,
+      boards: [ada, { ...ada, id: '5', name: "Bob's SHOP board", filter: 'project = SHOP AND assignee = acct-bob' }, { ...ada, id: '6', name: "Cy's SHOP board", columns: [...MAIN.slice(0, 4), col('Shipped', ['14', '15'])], filter: 'project = SHOP AND assignee = acct-bob' }],
+    };
+    await applyTrackerSetup(m.t.ctx, m.source, setup);
+    expect((await m.views()).map((v) => [v.name, v.query ?? null])).toEqual([
+      ['SHOP board', null],
+      ["Cy's SHOP board", 'owner: bob@example.com'],
+    ]);
+  });
+});

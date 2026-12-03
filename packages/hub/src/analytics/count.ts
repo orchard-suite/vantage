@@ -154,8 +154,9 @@ export async function refreshFacts(db: Db, orgId: string, opts: { net?: boolean;
       const touched = await tx.query<{ day: string }>("select distinct to_char((at at time zone $3)::date, 'YYYY-MM-DD') as day from item_events where org_id = $1 and position > $2", [orgId, from, timeZone()]);
       const timed = await tx.query<{ day: string }>(TIMED_DAYS, [orgId, from]);
       days = [...touched.map((r) => r.day), ...timed.map((r) => r.day), today];
-      if (opts.net) for (let i = 0; i < NET_DAYS; i++) days.push(addDays(today, -i));
     }
+    // The net reaches back its weeks whether or not a mark was kept: commits land on days no event touched.
+    if (opts.net) for (let i = 0; i < NET_DAYS; i++) days.push(addDays(today, -i));
     const runs = spans(days);
     for (const [a, b] of runs) await recount(tx, orgId, a, b);
     await tx.query('insert into work_fact_marks (org_id, position, counted_at) values ($1, $2, now()) on conflict (org_id) do update set position = excluded.position, counted_at = excluded.counted_at', [orgId, top]);
