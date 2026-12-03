@@ -45,6 +45,15 @@ function setting(name: string, label: string, options: readonly (readonly [strin
 
 const DELETE_RULE_TEXT: Record<DeleteRule, string> = { makers: 'The person who made it', authors: 'Anyone who can edit', owner: 'Only the owner' };
 
+const ROLE_TEXT = { viewer: 'Can view', author: 'Can edit' } as const;
+
+/** A row's role: a picker that sets it through the members call (the organization's grant through its own route), or a pill where it cannot change here. */
+function rolePick(ws: AccessibleWorkspace, role: 'viewer' | 'author', o: { readonly who?: string | undefined; readonly org?: string | undefined; readonly name: string }): string {
+  const target = o.who ? ` data-who="${escapeHtml(o.who)}"` : o.org ? ` data-org="${escapeHtml(o.org)}"` : '';
+  if (!target || ws.granted !== 'author') return `<span class="pill${role === 'author' ? ' info' : ''}">${ROLE_TEXT[role]}</span>`;
+  return `<span class="st-pick" data-ws-role${target}>${menuButton({ label: ROLE_TEXT[role], ariaLabel: `Role for ${o.name}`, items: (['viewer', 'author'] as const).map((r) => ({ label: ROLE_TEXT[r], value: r, checked: r === role })) })}</span>`;
+}
+
 export function membersSection(ws: AccessibleWorkspace, members: readonly Member[], invites: readonly PendingInvite[], owner: boolean, me: string): string {
   const role = menuButton({ label: 'Can edit', ariaLabel: 'Role for the invite', name: 'role', items: [{ label: 'Can view', value: 'viewer', checked: false }, { label: 'Can edit', value: 'author', checked: true }] });
   const invite = ws.kind === 'team'
@@ -53,13 +62,14 @@ export function membersSection(ws: AccessibleWorkspace, members: readonly Member
   const rows = members.map((x) => {
     const face = x.kind === 'user' ? personFace(x.name, 'lg') : `<span class="st-ic" aria-hidden="true">${ico(x.kind === 'team' ? 'users' : 'org', 14)}</span>`;
     const kind = x.kind === 'team' ? 'Team' : x.kind === 'org' ? 'Everyone in the organization' : x.detail;
-    // A grant the tree keeps comes back on its next sync, so only a hand-set one is removed here.
+    // A grant the tree keeps comes back on its next sync, so only a hand-set one is removed here; a role set here makes it hand-set, and the tree leaves it be.
     const tree = x.origin?.from === 'tree' ? x.origin.via : undefined;
-    const how = tree !== undefined ? `From the org chart: ${escapeHtml(tree)}` : x.grant ? 'Named here' : 'Owns it';
-    const remove = x.grant && tree === undefined && !(x.kind === 'user' && x.subject === me) ? `<button class="btn sm" type="button" data-ws-act="DELETE" data-url="${api(ws)}/grants/${encodeURIComponent(x.grant)}" data-confirm="Remove ${escapeHtml(x.name)} from ${escapeHtml(ws.name)}?">Remove</button>` : '';
-    return `<div class="st-tr"><div class="st-td">${face}<span class="st-who"><b>${escapeHtml(x.name)}</b><small>${escapeHtml(kind)}</small></span></div><div class="st-td" data-l="In by">${how}</div><div class="st-td" data-l="Role"><span class="pill${x.role === 'author' ? ' info' : ''}">${x.role === 'author' ? 'Can edit' : 'Can view'}</span></div><div class="st-td end">${remove}</div></div>`;
+    const how = x.owner ? '<span class="pill info">Owner</span>' : tree !== undefined ? `From the org chart: ${escapeHtml(tree)}${ws.granted === 'author' ? '<small>A role set here is kept; the org chart stops changing it.</small>' : ''}` : x.grant ? 'Named here' : 'Owns it';
+    const remove = !x.owner && x.grant && tree === undefined && !(x.kind === 'user' && x.subject === me) ? `<button class="btn sm" type="button" data-ws-act="DELETE" data-url="${api(ws)}/grants/${encodeURIComponent(x.grant)}" data-confirm="Remove ${escapeHtml(x.name)} from ${escapeHtml(ws.name)}?">Remove</button>` : '';
+    const roleCell = x.owner ? `<span class="pill info">${ROLE_TEXT.author}</span>` : rolePick(ws, x.role, { who: x.who, org: x.kind === 'org' ? x.subject : undefined, name: x.name });
+    return `<div class="st-tr"><div class="st-td">${face}<span class="st-who"><b>${escapeHtml(x.name)}</b><small>${escapeHtml(kind)}</small></span></div><div class="st-td" data-l="In by">${how}</div><div class="st-td" data-l="Role">${roleCell}</div><div class="st-td end">${remove}</div></div>`;
   });
-  const waiting = invites.map((i) => `<div class="st-tr"><div class="st-td">${personFace(i.email, 'lg')}<span class="st-who"><b>${escapeHtml(i.email)}</b><small>Invited, not signed in yet</small></span></div><div class="st-td" data-l="In by">An invite</div><div class="st-td" data-l="Role"><span class="pill">${i.role === 'author' ? 'Can edit' : 'Can view'}</span></div><div class="st-td end"><button class="btn sm" type="button" data-ws-act="DELETE" data-url="${api(ws)}/invites/${encodeURIComponent(i.id)}">Withdraw</button></div></div>`);
+  const waiting = invites.map((i) => `<div class="st-tr"><div class="st-td">${personFace(i.email, 'lg')}<span class="st-who"><b>${escapeHtml(i.email)}</b><small>Invited, not signed in yet</small></span></div><div class="st-td" data-l="In by">An invite</div><div class="st-td" data-l="Role">${rolePick(ws, i.role, { who: i.email, name: i.email })}</div><div class="st-td end"><button class="btn sm" type="button" data-ws-act="DELETE" data-url="${api(ws)}/invites/${encodeURIComponent(i.id)}">Withdraw</button></div></div>`);
   const table = `<div class="st-tbl"><div class="st-tr h"><span>Member</span><span>How they are in</span><span>Role</span><span></span></div>${[...rows, ...waiting].join('')}</div>`;
   const rule = deleteRule(ws);
   const del = ws.kind === 'team'
@@ -151,6 +161,10 @@ const SAID: Record<string, string> = {
   'registry.import': 'imported decision records into',
   'grant.set': 'changed who has access',
   'grant.remove': "removed someone's access",
+  'workspace.owner': 'handed the workspace to',
+  'workspace.members': 'changed who has access',
+  'workspace.place': 'changed where the workspace sits',
+  'workspace.archive': 'archived the workspace',
 };
 
 export function activitySection(list: readonly Activity[], now: number): string {

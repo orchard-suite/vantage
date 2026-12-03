@@ -139,7 +139,9 @@ These are built in the first phase they can apply to and never deferred.
     ships a migrator. The JSON Schema is published per version.
 13. **Lifecycle of people.** When a person is disabled, their personal
     workspace gets an owner transfer and their guest links expire. Nothing
-    is deleted on departure.
+    is deleted on departure. A team workspace's owner or an org admin hands
+    it to another person who has signed in and is not disabled; the old
+    owner keeps it as an author.
 14. **Rate limits.** Guest links and the push endpoint are rate limited per
     token and per address.
 15. **Stateless pods.** No local disk that matters, sessions in signed

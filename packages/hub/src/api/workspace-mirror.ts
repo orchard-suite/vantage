@@ -67,7 +67,7 @@ export function mirrorRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv
     return c.body(null, 204);
   });
 
-  reg.add({ method: 'put', path: '/workspaces/:workspace/members', summary: "Set the workspace's members in bulk (VAN-3076): each person by email or team as team:<slug>, with a role; an address that has not signed in is invited. replace: true also removes every other person and team grant and waiting invite", tag: 'workspaces', params: ['workspace'], body: { members: '[{ who, role: viewer|author }]', replace: 'optional: true sets the whole roster' }, auth: 'author', responses: { '200': 'counts: granted, invited, removed, and each entry refused with why' } });
+  reg.add({ method: 'put', path: '/workspaces/:workspace/members', summary: "Set the workspace's members in bulk (VAN-3076): each person by email or team as team:<slug>, given exactly the role named, up or down, and set by hand so the scope tree never changes it; an address that has not signed in is invited. replace: true also removes every other person and team grant and waiting invite", tag: 'workspaces', params: ['workspace'], body: { members: '[{ who, role: viewer|author }]', replace: 'optional: true sets the whole roster' }, auth: 'author', responses: { '200': 'counts: granted, invited, removed, and each entry refused with why' } });
   app.put('/workspaces/:workspace/members', async (c) => {
     const input = await body(c, z.object({ members: z.array(MemberSchema).max(MEMBERS_MAX), replace: z.boolean().optional() }).strict());
     return c.json(await setMembers(ctx, principal(c), c.req.param('workspace'), input.members, input.replace ?? false));

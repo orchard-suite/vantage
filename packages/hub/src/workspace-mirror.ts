@@ -24,6 +24,8 @@ import { connectorChanged, connectorIn, type SourceRow } from './sources/repo.ts
 import type { ConnectorInput } from './sources/save.ts';
 import { setMembers, type Member } from './workspace-members.ts';
 import { archiveWorkspace } from './workspace-lifecycle.ts';
+import { ownerText, transferOwner } from './workspace-owner.ts';
+import { whoOf } from './decisions/write.ts';
 
 /** The connector kind a Jira mirror runs. */
 export const JIRA_MIRROR = 'jira-mirror';
@@ -176,13 +178,16 @@ export async function mirrorsOf(ctx: AppContext, workspaceId: string): Promise<{
 }
 
 /** One act on a workspace's setup, as an agent asks for it through MCP, answered in a line or two. */
-export async function workspaceAct(ctx: AppContext, p: Principal, slug: string, a: { readonly action: 'members' | 'mirror' | 'cutover' | 'sister' | 'readOnly' | 'archive'; readonly members?: readonly Member[] | undefined; readonly replace?: boolean | undefined; readonly connector?: string | undefined; readonly kind?: string | undefined; readonly mapping?: string | undefined; readonly sister?: string | null | undefined; readonly on?: boolean | undefined; readonly once?: 'cut' | 'archive' | undefined }): Promise<string> {
+export async function workspaceAct(ctx: AppContext, p: Principal, slug: string, a: { readonly action: 'members' | 'owner' | 'mirror' | 'cutover' | 'sister' | 'readOnly' | 'archive'; readonly owner?: string | undefined; readonly members?: readonly Member[] | undefined; readonly replace?: boolean | undefined; readonly connector?: string | undefined; readonly kind?: string | undefined; readonly mapping?: string | undefined; readonly sister?: string | null | undefined; readonly on?: boolean | undefined; readonly once?: 'cut' | 'archive' | undefined }): Promise<string> {
   switch (a.action) {
     case 'members': {
       if (!a.members?.length) throw badRequest('members lists who, each { who: email or team:<slug>, role: viewer|author }');
       const r = await setMembers(ctx, p, slug, a.members, a.replace ?? false);
       return `${slug}: granted ${r.granted}, invited ${r.invited} who have not signed in yet${a.replace ? `, removed ${r.removed}` : ''}${r.refused.length ? `\nrefused:\n${r.refused.join('\n')}` : ''}`;
     }
+    case 'owner':
+      if (!a.owner) throw badRequest('owner names the new owner by email');
+      return ownerText(await transferOwner(ctx, p, whoOf(p), slug, a.owner));
     case 'mirror': {
       if (!a.connector || !a.kind || !a.mapping) throw badRequest('mirror needs connector, kind, and mapping');
       const { mirror: m, declared } = await startMirror(ctx, p, slug, { connector: a.connector, kind: a.kind, mapping: a.mapping, ...(a.sister ? { sister: a.sister } : {}), ...(a.once ? { once: a.once } : {}) });
@@ -204,7 +209,7 @@ export async function workspaceAct(ctx: AppContext, p: Principal, slug: string, 
       await setReadOnly(ctx, p, slug, a.on);
       return `${slug} is ${a.on ? 'read-only' : 'open to writes'}`;
     case 'archive':
-      await archiveWorkspace(ctx, p, `user:${p.userId}`, slug);
+      await archiveWorkspace(ctx, p, whoOf(p), slug);
       return `${slug} is archived: kept whole and read-only, and nobody sees it anywhere until an org admin restores it from the admin console`;
   }
 }

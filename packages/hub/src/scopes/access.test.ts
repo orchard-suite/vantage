@@ -152,8 +152,9 @@ describe('the hub keeps grants from the tree', () => {
     const { headers } = await t.bearer('bob');
     expect(await (await t.app.request('/w/vault', { headers })).text()).toContain('<span class="pill warn" title="Who can see it: only its owner team. For passwords, personal data, security findings, and contracts">Restricted</span>');
     const members = await (await t.app.request('/settings/spaces/tills', { headers })).text();
-    expect(members).toContain('<b>checkout-people</b><small>Team</small></span></div><div class="st-td" data-l="In by">From the org chart: owner checkout</div>');
-    expect(members).toContain('Named here');
+    expect(members).toContain('<b>checkout-people</b><small>Team</small></span></div><div class="st-td" data-l="In by">From the org chart: owner checkout<small>A role set here is kept; the org chart stops changing it.</small></div>');
+    // The one hand-set grant is its maker's, who owns it: one row, marked as the owner.
+    expect(members).toContain('data-l="In by"><span class="pill info">Owner</span>');
   });
 
   test("a person in a group opens the workspace at the group's role, and only that", async () => {

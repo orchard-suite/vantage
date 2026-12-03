@@ -3,7 +3,8 @@
  * mirror and its items wear, the line that says why a locked workspace
  * takes no change, the sister and mirrors in its head, and the switches in
  * its Settings: read-only, shown but not usable on a live mirror, the
- * cutover, and what of the tracker's setup did not come across. Every switch calls the same API as any client.
+ * cutover, the workspace a copy sits under, and what of the tracker's
+ * setup did not come across. Every switch calls the same API as any client.
  */
 import { isWorkspaceOwner, workspaceLock, type AccessibleWorkspace } from '../authz.ts';
 import type { MirrorView } from '../workspace-mirror.ts';
@@ -42,7 +43,7 @@ export function mirrorHead(v: MirrorView): string {
 }
 
 /** The Settings tab's source and access part: shown to everyone, usable by the owner and org admins. */
-export function sourceSettings(ws: AccessibleWorkspace, v: MirrorView, user: { readonly id: string; readonly admin: boolean }): string {
+export function sourceSettings(ws: AccessibleWorkspace, v: MirrorView, user: { readonly id: string; readonly admin: boolean }, sisters: readonly { readonly slug: string; readonly name: string }[] = []): string {
   const owner = isWorkspaceOwner({ userId: user.id, admin: user.admin }, ws);
   const api = `/api/v1/workspaces/${encodeURIComponent(ws.slug)}`;
   const m = v.mirror;
@@ -54,7 +55,11 @@ export function sourceSettings(ws: AccessibleWorkspace, v: MirrorView, user: { r
     ? `<div class="set-row"><span class="t"><b>${trackerMark(m.tracker)} ${live ? 'Copied from' : 'Moved from'} ${escapeHtml(trackerName(m.tracker))} project ${escapeHtml(m.project)}</b><span>${escapeHtml(m.site)}${live ? '. It updates from there on a schedule.' : `. Switched over ${m.cutAt ? m.cutAt.toISOString().slice(0, 10) : ''}. Every item keeps its ${escapeHtml(trackerName(m.tracker))} key and link.`}</span>${gaps.length ? `<span>Not copied: ${gaps.map(([what, values]) => `${escapeHtml(what)} (${Object.keys(values).slice(0, 6).map(escapeHtml).join(', ')})`).join('; ')}.</span>` : ''}${m.notCarried.length ? `<details class="ws-setup"><summary>Setup from ${escapeHtml(trackerName(m.tracker))} that did not copy (${m.notCarried.length})</summary><ul>${m.notCarried.map((l) => `<li>${escapeHtml(l)}</li>`).join('')}</ul></details>` : ''}</span>${live && owner ? `<button class="btn primary" type="button" data-ws-put="${api}/mirror" data-ws-method="DELETE" data-ws-confirm="Switch over from ${escapeHtml(trackerName(m.tracker))} ${escapeHtml(m.project)}? Copying stops for good, and you can edit here right away.">Switch over</button>` : ''}</div>`
     : '';
   const archive = ws.kind === 'team' ? `<div class="set-row"><span class="t"><b>Archive</b><span>${escapeHtml(live ? 'Switch over before you archive it.' : owner ? 'Hides it from every list and search, and makes it read-only. An org admin can restore it.' : 'Only its owner or an org admin can archive it.')}</span></span><button class="btn" type="button" data-ws-put="${api}/archive" data-ws-method="POST" data-ws-then="/" data-ws-confirm="Archive ${escapeHtml(ws.name)}? Nobody sees it anywhere, you too, until an org admin restores it."${live || !owner ? ' disabled' : ''}>Archive</button></div>` : '';
-  return `<section class="lib" aria-labelledby="s-source"><div class="lib-head"><h2 id="s-source">Source and access</h2></div>${source}${ro}${archive}</section>`;
+  // A copy sits under the native workspace its team works in; a workspace with copies of its own is a sister, never under one.
+  const sister = owner && (m || v.sister) && !v.mirrors.length
+    ? `<form class="set-row" data-ws-form="PUT" data-url="${api}/sister"><span class="t"><b>Sits under</b><span>${v.sister ? escapeHtml(v.sister.name) : 'No workspace'}. The workspace where this copy's team works now.</span></span><label class="sr-only" for="sp-sister">Sits under</label><select class="field" id="sp-sister" name="sister" data-null><option value="">No workspace</option>${sisters.map((x) => `<option value="${escapeHtml(x.slug)}"${x.slug === v.sister?.slug ? ' selected' : ''}>${escapeHtml(x.name)}</option>`).join('')}</select><button class="btn" type="submit">Save</button></form>`
+    : '';
+  return `<section class="lib" aria-labelledby="s-source"><div class="lib-head"><h2 id="s-source">Source and access</h2></div>${source}${sister}${ro}${archive}</section>`;
 }
 
 /** Sends a switch's request with the session's CSRF token, then reloads, or says why it did not. */

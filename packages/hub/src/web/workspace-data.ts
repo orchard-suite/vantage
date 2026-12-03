@@ -22,6 +22,10 @@ export interface Member {
   readonly role: 'viewer' | 'author';
   /** Where the grant came from: set by hand, or kept by the scope tree's sync, with why (VAN-2015). */
   readonly origin?: { readonly from: 'hand' } | { readonly from: 'tree'; readonly via: string };
+  /** The workspace's owner: one row, whether or not they also hold a grant. */
+  readonly owner?: true;
+  /** How a members call names them: a person's email or team:<slug>; none for the organization or a person known by no email. */
+  readonly who?: string;
 }
 
 export interface WorkspaceSource {
@@ -51,11 +55,15 @@ export interface Activity {
   readonly subject: string | null;
 }
 
+const isEmail = (a: string | null): a is string => a !== null && /^[^\s@:]+@[^\s@:]+$/.test(a);
+
+/** Who holds a role in the workspace, its owner first and once, then authors, then viewers. */
 export async function workspaceMembers(db: Db, ws: AccessibleWorkspace): Promise<Member[]> {
-  const rows = await db.query<{ grant_id: string; subject_id: string; kind: Member['kind']; role: Member['role']; name: string | null; detail: string | null; origin: 'hand' | 'tree'; via: string | null }>(
+  const rows = await db.query<{ grant_id: string; subject_id: string; kind: Member['kind']; role: Member['role']; name: string | null; detail: string | null; email: string | null; origin: 'hand' | 'tree'; via: string | null }>(
     `select g.id as grant_id, g.subject_id, g.subject_kind as kind, g.role, g.origin, g.via,
             coalesce(u.display_name, u.subject, t.name, o.name) as name,
-            coalesce(u.email, t.slug, o.id) as detail
+            coalesce(u.email, t.slug, o.id) as detail,
+            coalesce(u.email, (select min(a.address) from person_addresses a where a.user_id = u.id and a.address like '%@%' and a.address not like '%:%')) as email
        from grants g
        left join users u on g.subject_kind = 'user' and u.id = g.subject_id
        left join teams t on g.subject_kind = 'team' and t.id = g.subject_id
@@ -64,12 +72,17 @@ export async function workspaceMembers(db: Db, ws: AccessibleWorkspace): Promise
       order by (g.role = 'author') desc, g.subject_kind desc, name`,
     [ws.id],
   );
-  const members: Member[] = rows.map((r) => ({ grant: r.grant_id, subject: r.subject_id, kind: r.kind, role: r.role, name: r.name ?? '(unknown)', detail: r.detail ?? '', origin: r.origin === 'tree' ? { from: 'tree', via: r.via ?? 'the tree' } : { from: 'hand' } }));
-  if (ws.kind === 'personal' && ws.owner_user_id) {
-    const owner = await db.query<{ name: string | null; email: string | null }>('select coalesce(display_name, subject) as name, email from users where id = $1', [ws.owner_user_id]);
-    if (owner[0]) members.unshift({ kind: 'user', role: 'author', name: owner[0].name ?? 'Owner', detail: owner[0].email ?? 'owner' });
-  }
-  return members;
+  const whoOf = (r: (typeof rows)[number]): string | undefined => (r.kind === 'team' && r.detail ? `team:${r.detail}` : r.kind === 'user' && isEmail(r.email) ? r.email : undefined);
+  const members: Member[] = rows.map((r) => {
+    const who = whoOf(r);
+    return { grant: r.grant_id, subject: r.subject_id, kind: r.kind, role: r.role, name: r.name ?? '(unknown)', detail: r.detail ?? '', origin: r.origin === 'tree' ? { from: 'tree', via: r.via ?? 'the tree' } : { from: 'hand' }, ...(who ? { who } : {}), ...(r.kind === 'user' && r.subject_id === ws.owner_user_id ? { owner: true as const } : {}) };
+  });
+  const at = members.findIndex((m) => m.owner);
+  if (at >= 0) return [{ ...members[at]!, role: 'author' }, ...members.slice(0, at), ...members.slice(at + 1)];
+  if (!ws.owner_user_id) return members;
+  // An owner holds author by owning it, with or without a grant of their own.
+  const owner = await db.query<{ name: string | null; email: string | null }>('select coalesce(display_name, subject) as name, email from users where id = $1', [ws.owner_user_id]);
+  return owner[0] ? [{ kind: 'user', role: 'author', subject: ws.owner_user_id, name: owner[0].name ?? 'Owner', detail: owner[0].email ?? 'owner', owner: true }, ...members] : members;
 }
 
 export async function workspaceSources(ctx: Pick<AppContext, 'db' | 'connectors' | 'config'>, ws: AccessibleWorkspace, now = new Date()): Promise<WorkspaceSource[]> {
@@ -97,7 +110,7 @@ export async function workspacePublications(db: Db, ws: AccessibleWorkspace): Pr
 export async function workspaceActivity(db: Db, ws: AccessibleWorkspace, limit = 40): Promise<Activity[]> {
   const rows = await db.query<{ at: Date; who: string; what: string; subject: string | null; person: string | null }>(
     `select a.at, a.who, a.what,
-            coalesce(d.name, p.name, a.details->>'ref', a.details->>'name') as subject,
+            coalesce(d.name, p.name, a.details->>'ref', a.details->>'name', a.details->>'owner') as subject,
             coalesce(u.display_name, u.subject) as person
        from audit a
        left join documents d on a.target = 'document:' || d.id

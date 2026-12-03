@@ -1,10 +1,12 @@
 /**
- * A workspace's members, set in bulk (VAN-3076): one call grants each
- * person by address and each team by slug its role, and invites an
- * address that has not signed in yet. With `replace`, every other grant to
- * a person or a team and every other waiting invite goes, so the call sets
- * the whole roster; the owner and the organization grant stay. It answers
- * the authors of the workspace, lock or not: membership is not content.
+ * A workspace's members, set in bulk (VAN-3076): one call gives each
+ * person by address and each team by slug exactly the role it names, up or
+ * down, and invites an address that has not signed in yet. A grant set
+ * here is set by hand, so the scope tree's sync never changes it again
+ * (VAN-2015). With `replace`, every other grant to a person or a team and
+ * every other waiting invite goes, so the call sets the whole roster; the
+ * owner and the organization grant stay. It answers the authors of the
+ * workspace, lock or not: membership is not content.
  */
 import { z } from 'zod';
 import type { AppContext } from './context.ts';
@@ -12,8 +14,8 @@ import type { Principal } from './auth/principal.ts';
 import { audit } from './audit.ts';
 import { requireWorkspace } from './authz.ts';
 import { randomId } from './crypto.ts';
-import { maybe } from './db/db.ts';
-import { grantUser, normalEmail, userByEmail } from './library/invites.ts';
+import { maybe, type Db } from './db/db.ts';
+import { normalEmail, userByEmail } from './library/invites.ts';
 
 export const MemberSchema = z
   .object({
@@ -34,6 +36,14 @@ export interface MembersAnswer {
   readonly refused: readonly string[];
 }
 
+/** One grant at exactly this role, set by hand. */
+async function setGrant(tx: Db, orgId: string, workspaceId: string, kind: 'user' | 'team', subjectId: string, role: Member['role']): Promise<void> {
+  await tx.query(
+    "insert into grants (id, org_id, workspace_id, role, subject_kind, subject_id) values ($1, $2, $3, $4, $5, $6) on conflict (workspace_id, subject_kind, subject_id) do update set role = excluded.role, origin = 'hand', via = null",
+    [randomId(), orgId, workspaceId, role, kind, subjectId],
+  );
+}
+
 export async function setMembers(ctx: AppContext, p: Principal, slug: string, members: readonly Member[], replace = false): Promise<MembersAnswer> {
   const ws = await requireWorkspace(ctx.db, p, slug, 'author', { over: 'membership' });
   let granted = 0;
@@ -51,7 +61,7 @@ export async function setMembers(ctx: AppContext, p: Principal, slug: string, me
           refused.push(`${m.who}: no such team`);
           continue;
         }
-        await tx.query("insert into grants (id, org_id, workspace_id, role, subject_kind, subject_id) values ($1, $2, $3, $4, 'team', $5) on conflict (workspace_id, subject_kind, subject_id) do update set role = excluded.role", [randomId(), p.orgId, ws.id, m.role, team.id]);
+        await setGrant(tx, p.orgId, ws.id, 'team', team.id, m.role);
         keepTeams.push(team.id);
         granted++;
         continue;
@@ -63,8 +73,7 @@ export async function setMembers(ctx: AppContext, p: Principal, slug: string, me
       const email = normalEmail(m.who);
       const user = await userByEmail(tx, p.orgId, email);
       if (user) {
-        await grantUser(tx, p.orgId, ws.id, user.id, m.role);
-        if (replace) await tx.query("update grants set role = $3 where workspace_id = $1 and subject_kind = 'user' and subject_id = $2", [ws.id, user.id, m.role]);
+        await setGrant(tx, p.orgId, ws.id, 'user', user.id, m.role);
         keepUsers.push(user.id);
         granted++;
         continue;

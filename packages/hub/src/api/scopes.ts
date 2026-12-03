@@ -11,14 +11,16 @@ import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import { body, principal } from './common.ts';
 import { scopesState, type ScopesState } from '../scopes/text.ts';
-import { setScopeOf, writeScopes } from '../scopes/write.ts';
+import { setPlaceOf, writeScopes } from '../scopes/write.ts';
+import { LevelSchema } from '../scopes/level.ts';
 
 const json = (s: ScopesState) => ({ source: s.setting.source, ...(s.setting.source === 'catalog' ? { catalog: s.setting.catalog } : {}), scopes: s.scopes, workspaces: Object.fromEntries(s.workspaces) });
 
 /** The tree as JSON is the text form's fields; the write reads the same fields. */
 const TreeBody = z.object({ source: z.enum(['hub', 'catalog']), catalog: z.record(z.string(), z.unknown()).optional(), scopes: z.array(z.record(z.string(), z.unknown())).max(5_000).optional(), workspaces: z.record(z.string(), z.string()).optional() });
 
-const ScopeBody = z.object({ scope: z.string().min(1).nullable() });
+const Part = z.string().min(1).nullable().optional();
+const PlaceBody = z.object({ scope: Part, program: Part, level: LevelSchema.nullable().optional(), workKind: Part }).strict().refine((b) => Object.values(b).some((v) => v !== undefined), 'name scope, program, level, or workKind');
 
 export function scopeRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
@@ -33,11 +35,11 @@ export function scopeRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     return c.json(await writeScopes(ctx, p, stringify(input), p.surface));
   });
 
-  reg.add({ method: 'put', path: '/workspaces/:workspace/scope', summary: 'Set the owner scope of one workspace, or null for the whole estate; the workspace owner or an admin', tag: 'scopes', params: ['workspace'], auth: 'author', body: { scope: 'a scope id, or null' }, responses: { '200': '{ status, version, message }' } });
+  reg.add({ method: 'put', path: '/workspaces/:workspace/scope', summary: 'Set where one workspace sits: its owner scope (null for the whole estate), the program it serves, its level (VAN-2015), and its work kind; a part left out stays. The workspace owner or an admin', tag: 'scopes', params: ['workspace'], auth: 'author', body: { scope: 'a scope id, or null', program: 'a scope id, or null', level: 'general|internal|restricted, or null for internal', workKind: 'a kind prefix in the workspace, or null' }, responses: { '200': '{ status, version, message }' } });
   app.put('/workspaces/:workspace/scope', async (c) => {
     const p = principal(c);
-    const input = await body(c, ScopeBody);
-    return c.json(await setScopeOf(ctx, p, c.req.param('workspace'), input.scope, p.surface));
+    const input = await body(c, PlaceBody);
+    return c.json(await setPlaceOf(ctx, p, c.req.param('workspace'), input, p.surface));
   });
   return app;
 }

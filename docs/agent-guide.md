@@ -4744,7 +4744,9 @@ to that link.
 - **Members.** Nothing syncs from Jira. Read each project's people once
   and seed the mirror's members in bulk:
   `vantage_workspaces {"action": "members", "slug": "shop-jira", "members": [{"who": "ada@example.com", "role": "viewer"}, {"who": "team:shop", "role": "viewer"}]}`.
-  An address that has not signed in yet is invited. `replace: true` sets
+  An address that has not signed in yet is invited. Each person or team
+  named gets exactly that role, up or down, and the grant is set by hand:
+  the scope tree's sync never changes it again. `replace: true` sets
   the whole roster. Members change on a locked workspace like any other.
 - **Sister.** A mirror sits under one native workspace, where the team
   works from now on: `"action": "sister"`. The Spaces panel lists it after its sister, and
@@ -4776,6 +4778,18 @@ to that link.
   connector ever ran is restored by an org admin, armed again with
   `"once": "archive"`, its connector switched on, and run: it archives
   itself again when done.
+
+### A workspace's owner
+
+A team workspace's owner and org admins set its rules: its delete rule,
+journal, level, scope, mirror, read-only switch, and archive. The owner or
+an org admin hands it to someone else:
+`vantage_workspaces {"action": "owner", "slug": "shop", "owner": "ada@example.com"}`.
+The new owner must have signed in here and not be disabled; an address
+nobody holds yet is refused, so invite them as a member first and hand it
+over once they have signed in. The old owner keeps the workspace as an
+author. A personal workspace stays with its person and is never handed
+over. The change shows in the workspace's activity.
 
 ### Archived workspaces
 

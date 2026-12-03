@@ -10,6 +10,7 @@ import { mirrorFacts, mirrorRoutes } from './workspace-mirror.ts';
 import { audit } from '../audit.ts';
 import { createTeamWorkspace } from '../workspace-create.ts';
 import { archiveWorkspace } from '../workspace-lifecycle.ts';
+import { transferOwner } from '../workspace-owner.ts';
 import { randomId } from '../crypto.ts';
 import { badRequest, forbidden, notFound } from '../http.ts';
 import { maybe } from '../db/db.ts';
@@ -55,12 +56,13 @@ export function workspaceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
     return c.json({ ...made, kind: 'team', role: 'author' }, 201);
   });
 
-  reg.add({ method: 'get', path: '/workspaces/:workspace', summary: "One workspace, with the address of the standard that binds it (standard/<scope>, VAN-5007), its level and work kind (VAN-2015); authors also see its grants, each set by hand or kept by the scope tree", tag: 'workspaces', params: ['workspace'], auth: 'viewer' });
+  reg.add({ method: 'get', path: '/workspaces/:workspace', summary: "One workspace, with its owner's email, the address of the standard that binds it (standard/<scope>, VAN-5007), its level and work kind (VAN-2015); authors also see its grants, each set by hand or kept by the scope tree", tag: 'workspaces', params: ['workspace'], auth: 'viewer' });
   app.get('/workspaces/:workspace', async (c) => {
     const ws = await requireWorkspace(ctx.db, c.get('principal'), c.req.param('workspace'), 'viewer');
     const grants = ws.granted === 'author' ? await ctx.db.query('select id, role, subject_kind, subject_id, origin, via, created_at from grants where workspace_id = $1 order by created_at', [ws.id]) : undefined;
     const standard = `${STANDARD}/${scopeName(await bindingOf(ctx.db, principal(c).orgId, ws.id))}`;
-    return c.json({ id: ws.id, slug: ws.slug, name: ws.name, kind: ws.kind, role: ws.role, settings: ws.settings, level: levelOf(ws.level), workKind: ws.work_kind, disabledAt: ws.disabled_at, purgeAfter: ws.purge_after, standard, ...(await mirrorFacts(ctx, ws)), ...(grants ? { grants } : {}) });
+    const owner = ws.owner_user_id ? await maybe<{ email: string | null }>(ctx.db, 'select email from users where id = $1', [ws.owner_user_id]) : undefined;
+    return c.json({ id: ws.id, slug: ws.slug, name: ws.name, kind: ws.kind, role: ws.role, owner: owner?.email ?? null, settings: ws.settings, level: levelOf(ws.level), workKind: ws.work_kind, disabledAt: ws.disabled_at, purgeAfter: ws.purge_after, standard, ...(await mirrorFacts(ctx, ws)), ...(grants ? { grants } : {}) });
   });
 
   reg.add({ method: 'patch', path: '/workspaces/:workspace', summary: 'Rename a workspace or change its settings (retention, freshness threshold, guest links, notifications, who may delete diagrams, the team journal). Only the workspace owner and org admins change deleteDiagrams and journal', tag: 'workspaces', params: ['workspace'], body: { name: 'display name', settings: 'retentionVersions, freshnessDays, guestLinks, deleteDiagrams: authors|makers|owner, journal: off|on (a team workspace), journalBackgroundWriters: off|on (a personal workspace, its owner only), notifications: { to: [{ person: email } | { group: slug } | { chain: slug }], kinds }' }, auth: 'author', responses: { '200': 'changed', '403': 'deleteDiagrams changed by someone other than the owner or an org admin' } });
@@ -83,6 +85,13 @@ export function workspaceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
   app.post('/workspaces/:workspace/archive', async (c) => {
     const p = principal(c);
     return c.json(await archiveWorkspace(ctx, p, who(p), c.req.param('workspace')));
+  });
+
+  reg.add({ method: 'put', path: '/workspaces/:workspace/owner', summary: "Hand a team workspace to a new owner, by email: its owner and org admins only. The new owner must have signed in and not be disabled; the old owner keeps it as an author", tag: 'workspaces', params: ['workspace'], body: { owner: 'the new owner\'s email' }, auth: 'user', responses: { '200': '{ slug, owner, from, changed }', '400': 'a personal space, or a person who has not signed in or is disabled', '403': 'not the owner or an org admin' } });
+  app.put('/workspaces/:workspace/owner', async (c) => {
+    const p = principal(c);
+    const input = await body(c, z.object({ owner: z.string().trim().min(1).max(254) }).strict());
+    return c.json(await transferOwner(ctx, p, who(p), c.req.param('workspace'), input.owner));
   });
 
   reg.add({ method: 'get', path: '/workspaces/:workspace/notifications', summary: 'Notifications sent for this workspace, newest first, with delivery outcomes', tag: 'workspaces', params: ['workspace'], query: ['limit'], auth: 'viewer' });

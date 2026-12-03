@@ -29,6 +29,8 @@ import { workspaceActivity, workspaceInvites, workspaceMembers, workspacePublica
 import { workspaceAuthority } from '../governance/workspace-authority.ts';
 import { workspaceScope } from '../scopes/outline.ts';
 import { mirrorView } from '../workspace-mirror.ts';
+import { scopesState } from '../scopes/text.ts';
+import { maybe } from '../db/db.ts';
 import type { SettingsFrame } from './settings-nav.ts';
 import { settingsHomeHtml } from './settings-home.ts';
 import { prefsHtml } from './settings-prefs.ts';
@@ -120,7 +122,8 @@ export function settingsRoutes(ctx: AppContext, frameUser: (p: Principal) => Pro
     const workspace = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'viewer');
     const author = workspace.granted === 'author';
     const kinds = await kindsIn(ctx.dbRead, p.orgId, [workspace.id]);
-    const [f, sources, publications, members, invites, activity, setup, authority, source, scope, program] = await Promise.all([
+    const owner = isWorkspaceOwner(p, workspace);
+    const [f, sources, publications, members, invites, activity, setup, authority, source, scope, program, ownerPerson, scopes] = await Promise.all([
       frame(c, p),
       workspaceSources(ctx, workspace),
       workspacePublications(ctx.db, workspace),
@@ -132,8 +135,10 @@ export function settingsRoutes(ctx: AppContext, frameUser: (p: Principal) => Pro
       mirrorView(ctx, workspace),
       workspaceScope(ctx, p.orgId, workspace.scope),
       workspaceScope(ctx, p.orgId, workspace.program),
+      workspace.owner_user_id ? maybe<{ name: string; email: string | null }>(ctx.dbRead, 'select coalesce(display_name, email, subject) as name, email from users where id = $1', [workspace.owner_user_id]) : Promise.resolve(undefined),
+      owner ? scopesState(ctx, p).then((s) => s.scopes.map((x) => ({ id: x.id, name: x.name, kind: x.kind }))) : Promise.resolve([]),
     ]);
-    ctx.log.debug('settings.space', { userId: p.userId, workspace: workspace.slug, owner: isWorkspaceOwner(p, workspace) });
+    ctx.log.debug('settings.space', { userId: p.userId, workspace: workspace.slug, owner });
     return c.html(
       spaceSettingsHtml({
         ...f,
@@ -145,6 +150,9 @@ export function settingsRoutes(ctx: AppContext, frameUser: (p: Principal) => Pro
         activity,
         setup,
         source,
+        scopes,
+        guestLinks: ctx.config.GUEST_LINKS,
+        ...(ownerPerson ? { ownerPerson } : {}),
         ...(members ? { members } : {}),
         ...(invites ? { invites } : {}),
         ...(authority ? { authority } : {}),

@@ -138,12 +138,26 @@ export async function writeScopes(ctx: AppContext, p: Principal, text: string, s
   return { status: 'saved', version, message: `saved ${SCOPES} version ${version}: ${said.join('; ')}` };
 }
 
-/** Sets one workspace's scope, for the REST route: the same rule as a line under workspaces. */
-export async function setScopeOf(ctx: AppContext, p: Principal, slug: string, scope: string | null, surface: Surface): Promise<ScopesWrite> {
+/** Where one workspace sits: its owner scope, the program it serves, its level, and its work kind; null clears one, and a part left out stays. */
+export interface Place {
+  readonly scope?: string | null | undefined;
+  readonly program?: string | null | undefined;
+  readonly level?: string | null | undefined;
+  readonly workKind?: string | null | undefined;
+}
+
+/** Sets where one workspace sits, for the REST route and its Settings: the same rules as its line under workspaces, recorded in its activity. */
+export async function setPlaceOf(ctx: AppContext, p: Principal, slug: string, place: Place, surface: Surface): Promise<ScopesWrite> {
   const now = await scopesState(ctx, p);
-  await requireWorkspace(ctx.db, p, slug, 'viewer');
-  const workspaces = new Map(now.workspaces);
-  if (scope === null) workspaces.delete(slug);
-  else workspaces.set(slug, scope);
-  return writeScopes(ctx, p, scopesText({ ...now, workspaces }), surface);
+  const ws = await requireWorkspace(ctx.db, p, slug, 'viewer');
+  const put = (m: ReadonlyMap<string, string>, v: string | null | undefined): ReadonlyMap<string, string> => {
+    if (v === undefined) return m;
+    const next = new Map(m);
+    if (v === null) next.delete(slug);
+    else next.set(slug, v);
+    return next;
+  };
+  const written = await writeScopes(ctx, p, scopesText({ ...now, workspaces: put(now.workspaces, place.scope), programs: put(now.programs, place.program), levels: put(now.levels, place.level), work: put(now.work, place.workKind) }), surface);
+  if (written.status === 'saved') await audit(ctx.db, ctx.log, { orgId: p.orgId, who: whoOf(p), what: 'workspace.place', surface, target: `workspace:${ws.id}`, details: { ...place } });
+  return written;
 }
