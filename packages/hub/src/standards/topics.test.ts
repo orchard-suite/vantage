@@ -124,6 +124,20 @@ describe('topics a scope hands out', () => {
     expect(within).toContain('for the steward of acme (pam@example.com)');
   });
 
+  test('a space that holds two topics shows one band per topic, each by its name and when it applies', async () => {
+    const tree = await read('scopes');
+    await admin.call('vantage_write', { writes: [{ address: 'scopes', text: tree.slice(tree.indexOf('\n') + 1).replace('    topics:\n', '    topics:\n      ai:\n        owner: platform\n        name: AI\n        applies: when you use an AI tool at work\n') }] });
+    await admin.call('vantage_write', { writes: [{ address: 'PLAT', text: record('One assistant', line('Everyone uses the assistant the platform team provides.', 'ai'), 1) }] });
+    const html = await (await t.app.request('/w/chk/standard', { headers })).text();
+    const bands = [...html.matchAll(/<section class="sd-band"[^]*?<\/section>/g)].map((b) => b[0]);
+    expect(bands.map((b) => b.match(/<h2>([^<]*)/)![1])).toEqual(['Platform rules, set by Plat', 'AI rules, set by Plat', 'Security rules, set by Sec']);
+    expect(bands[1]).toContain('Plat sets the AI rules. They apply when you use an AI tool at work.');
+    expect(bands[1]).toContain('PLAT-1003');
+    expect(bands[1]).not.toContain('PLAT-1001');
+    expect(bands[0]).toContain('PLAT-1001');
+    expect(bands[0]).not.toContain('PLAT-1003');
+  });
+
   test('a line whose topic is taken back stays on its workspace scope, and says why', async () => {
     const tree = await read('scopes');
     await admin.call('vantage_write', { writes: [{ address: 'scopes', text: tree.slice(tree.indexOf('\n') + 1).replace(/      platform:\n        owner: platform\n        steward: pam@example.com\n/, '') }] });

@@ -74,14 +74,15 @@ export function standardHtml(m: StandardModel, spaceName: string): string {
     });
   // Lines another space set through a handed topic stand apart from the scope's own and inherited lines: they are that space's, binding here by the topic.
   const handed = (l: StandardLine): boolean => l.topic !== undefined && !ownLine(l, m.ws.slug);
-  const bands = [...new Set(shown.filter(handed).map(origin))].map((o) => {
-    const list = shown.filter((l) => origin(l) === o);
+  // One band per domain: the space that set its lines and the topic they reach by.
+  const domain = (l: StandardLine): string => `${origin(l)} ${l.from} ${l.topic}`;
+  const bands = [...new Set(shown.filter(handed).map(domain))].map((d) => {
+    const list = shown.filter((l) => handed(l) && domain(l) === d);
     const l0 = list[0]!;
     const by = setter(l0);
-    const scope = m.scopes.get(l0.from) ?? l0.from;
-    const pin = e.body.domains?.find((d) => d.topic === l0.topic && d.scope === l0.from);
-    const title = `${cap(l0.topic!)} rules, set by ${by}`;
-    return `<section class="sd-band" aria-label="${escapeHtml(title)}"><header><h2>${escapeHtml(title)}<span class="ct">${plural(list.length, 'rule')}</span></h2><p>${escapeHtml(`${by} sets the ${l0.topic} rules. They apply ${pin?.applies ? pin.applies.replace(/[.\s]+$/, '') : 'to everyone'}.`)}</p></header>${byArea(list).join('')}</section>`;
+    const pin = e.body.domains?.find((x) => x.topic === l0.topic && x.scope === l0.from);
+    const title = `${pin?.name ?? cap(l0.topic!)} rules, set by ${by}`;
+    return `<section class="sd-band" aria-label="${escapeHtml(title)}"><header><h2>${escapeHtml(title)}<span class="ct">${plural(list.length, 'rule')}</span></h2><p>${escapeHtml(`${by} sets the ${pin?.name ?? l0.topic} rules. They apply ${pin?.applies ? pin.applies.replace(/[.\s]+$/, '') : 'to everyone'}.`)}</p></header>${byArea(list).join('')}</section>`;
   });
   // Domain lines first, by domain, with when each applies; then the house lines by area (VAN-3092).
   const groups = [...bands, ...byArea(shown.filter((l) => !handed(l)))];

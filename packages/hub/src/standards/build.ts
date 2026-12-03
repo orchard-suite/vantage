@@ -138,7 +138,7 @@ export function withDomains(body: EditionBody, byId: ReadonlyMap<string, Scope>)
     const s = byId.get(l.from);
     const g = s?.topics[l.topic];
     const steward = g?.steward ?? s?.steward;
-    seen.set(`${l.from} ${l.topic}`, { topic: l.topic, scope: l.from, ...(g?.owner !== undefined ? { owner: g.owner } : {}), ...(g?.workspace !== undefined ? { workspace: g.workspace } : {}), ...(steward !== undefined ? { steward } : {}), ...(g?.applies !== undefined ? { applies: g.applies } : {}) });
+    seen.set(`${l.from} ${l.topic}`, { topic: l.topic, scope: l.from, ...(g?.owner !== undefined ? { owner: g.owner } : {}), ...(g?.workspace !== undefined ? { workspace: g.workspace } : {}), ...(steward !== undefined ? { steward } : {}), ...(g?.name !== undefined ? { name: g.name } : {}), ...(g?.applies !== undefined ? { applies: g.applies } : {}) });
   }
   const domains = [...seen.values()].sort((a, b) => a.topic.localeCompare(b.topic) || a.scope.localeCompare(b.scope));
   return domains.length ? { ...rest, domains } : rest;

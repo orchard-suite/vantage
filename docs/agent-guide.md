@@ -4863,10 +4863,12 @@ team's own scope (VAN-3075).
 - A scope names the topics it hands out under `topics:`, each to an
   `owner: <scope>` (held by every workspace that scope or one below it
   owns) or a `workspace: <slug>` (that workspace alone), with an optional
-  `steward:`, who rules for the topic, and `applies:`, one sentence that
-  says when a reader is in the domain ("when you build on or change the
-  cloud platform"). With no steward, the scope's steward rules. A topic
-  name is lower case letters, digits, and dashes. Topics are the hub's
+  `steward:`, who rules for the topic, `name:`, how a person reads it
+  ("AI" for `ai`), and `applies:`, one sentence that says when a reader
+  is in the domain ("when you build on or change the cloud platform").
+  With no steward, the scope's steward rules; with no name, a page shows
+  the topic with a capital first letter. A topic key is lower case
+  letters, digits, and dashes. Topics are the hub's
   governance for a tree from the catalog too (VAN-3091): name them under
   the scope in `scopes`, or change them on the Governance screen.
 - **Domain lines and house lines** (VAN-3092). A line that names its topic

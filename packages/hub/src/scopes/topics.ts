@@ -17,6 +17,7 @@ export const TopicGrantSchema = z
     owner: z.string().min(1).optional().describe('The scope that holds it, with every scope below; or name one workspace'),
     workspace: z.string().min(1).optional().describe('The one workspace that holds it'),
     steward: z.string().min(1).optional().describe("Who rules for the topic; the delegating scope's steward when none"),
+    name: z.string().trim().min(1).max(40).optional().describe('How a person reads the topic, such as AI; the topic with a capital first letter when none'),
     applies: z.string().trim().min(1).max(200).optional().describe('One sentence that says when a reader is in the domain, such as "when you build on or change the cloud platform" (VAN-3092)'),
   })
   .strict()

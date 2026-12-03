@@ -75,7 +75,7 @@ const fromRow = (r: ScopeRow): Scope => ({
 
 /** Topics in name order, each grant's keys in one order, so a copy read back compares equal to the one written. */
 export function sortedTopics(t: Readonly<Record<string, TopicGrant>>): Record<string, TopicGrant> {
-  return Object.fromEntries(Object.keys(t).sort().map((k) => [k, { ...(t[k]!.owner !== undefined ? { owner: t[k]!.owner } : {}), ...(t[k]!.workspace !== undefined ? { workspace: t[k]!.workspace } : {}), ...(t[k]!.steward !== undefined ? { steward: t[k]!.steward } : {}), ...(t[k]!.applies !== undefined ? { applies: t[k]!.applies } : {}) }]));
+  return Object.fromEntries(Object.keys(t).sort().map((k) => [k, { ...(t[k]!.owner !== undefined ? { owner: t[k]!.owner } : {}), ...(t[k]!.workspace !== undefined ? { workspace: t[k]!.workspace } : {}), ...(t[k]!.steward !== undefined ? { steward: t[k]!.steward } : {}), ...(t[k]!.name !== undefined ? { name: t[k]!.name } : {}), ...(t[k]!.applies !== undefined ? { applies: t[k]!.applies } : {}) }]));
 }
 
 /** The tree of one origin, parents before children, then by name, with the governance the hub keeps for each scope laid over it (VAN-3091). */
