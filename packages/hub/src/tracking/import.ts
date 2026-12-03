@@ -80,7 +80,7 @@ export async function importRoadmap(ctx: AppContext, caller: Principal, prefix: 
     }
     const labels = horizon && r.horizon && horizon.choices?.includes(r.horizon) ? { horizon: r.horizon } : {};
     const body = r.rest.length ? r.rest.join('\n\n') : undefined;
-    const made = await put(ctx, p, { kind: kind.prefix, title, labels, ...(body !== undefined && !kind.definition.owner ? { body } : {}) }, keyFor(kind.prefix, title, 'put'));
+    const made = await put(ctx, p, { kind: kind.prefix, title, copied: true, labels, ...(body !== undefined && !kind.definition.owner ? { body } : {}) }, keyFor(kind.prefix, title, 'put'));
     let line = made.line;
     if (r.done && reported) {
       const moved = await move(ctx, p, made.key, { to: reported.id, note: 'imported as done from a roadmap file; no machine has read proof of it' }, keyFor(kind.prefix, title, 'done')).catch((err: unknown) => ({ line: `kept as it was: ${(err as Error).message}` }));

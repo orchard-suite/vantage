@@ -19,7 +19,7 @@ import { classOf, kindByPrefix, startState, type KindDef, type KindRow } from '.
 import { attests, checkMove, membersOf, namedBy, type Members } from './gate.ts';
 import { gradeOfMove } from './grade.ts';
 import { answered, append, lockFeed, PendingStates, stateById, type Actor, type ActorKind } from './store.ts';
-import { CLAIM_MINUTES, NEXT_ROUND, NOTE_MAX, TITLE_MAX, working, type Claim, type EventData, type ItemState, type LabelValue, type Owner } from './state.ts';
+import { CLAIM_MINUTES, NEXT_ROUND, NOTE_MAX, TITLE_MAX, WRITTEN_TITLE_MAX, working, type Claim, type EventData, type ItemState, type LabelValue, type Owner } from './state.ts';
 import { findItem, requireAuthor, type Found } from './access.ts';
 import { goalUnderGoal, refuseLoop } from './links.ts';
 import { requireApp, requirePerson } from './apps.ts';
@@ -218,6 +218,8 @@ export interface PutInput {
   readonly delegate?: boolean | string | undefined;
   /** For a new item a module files for a person, as the event door does: that person, by id. A person's own put asks for themselves. */
   readonly asker?: string | undefined;
+  /** The title is another system's words (a roadmap import, an event), held to the stored limit, never the written one (VAN-0006). */
+  readonly copied?: boolean | undefined;
 }
 
 /** A put that only delegates: the owner may send it without writing the workspace. */
@@ -227,7 +229,8 @@ const onlyDelegates = (input: PutInput): boolean => input.delegate !== undefined
 export async function put(ctx: AppContext, p: Principal, input: PutInput, key: string | undefined): Promise<WriteAnswer> {
   const again = await repeat(ctx, p, key);
   if (again) return again;
-  if (input.title !== undefined && (!input.title.trim() || input.title.length > TITLE_MAX)) throw badRequest(`a title is 1 to ${TITLE_MAX} characters`);
+  const titleMax = input.copied ? TITLE_MAX : WRITTEN_TITLE_MAX;
+  if (input.title !== undefined && (!input.title.trim() || input.title.length > titleMax)) throw badRequest(input.copied ? `a title is 1 to ${TITLE_MAX} characters` : `a title is 1 to ${WRITTEN_TITLE_MAX} characters: one short line in plain words; the detail goes in the body (guide#writing-for-a-person)`);
   let found: Found | undefined;
   if (input.item) found = await findItem(ctx, p, input.item);
   else if (input.ref && input.kind) found = await findItem(ctx, p, `${input.kind.toUpperCase()}:${input.ref}`).catch((err: unknown) => (err instanceof HttpError && err.status === 404 ? undefined : Promise.reject(err)));

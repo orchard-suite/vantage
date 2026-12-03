@@ -47,7 +47,7 @@ const VERB: Record<DeskRow['form'], string> = {
   approval: 'asks for your approval',
   question: 'asks you',
   mention: 'mentioned you',
-  unreported: 'finished work nobody reported',
+  unreported: 'shipped this, nobody marked it done',
   unproven: "says it's done, nothing shows it yet",
   stopped: 'stopped before it finished',
   stale: 'found an out of date link',
@@ -83,6 +83,27 @@ function noteBox(s: Stage, placeholder: string): string {
 function itemCard(i: ItemFacts): string {
   const who = [i.owner ? `owner ${escapeHtml(named(i.owner))}` : 'no owner', ...(i.holders.length ? [`held by ${escapeHtml(i.holders.map(named).join(', '))}`] : [])];
   return `<section class="sg-card"><header>${keyChip(i.key, i.href, { title: i.title, mark: { ring: 'in-progress' } })}<span class="sg-pill">${escapeHtml(i.state)}</span></header><p class="sg-t">${escapeHtml(i.title)}</p><p class="sg-meta">${who.map((x) => `<span>${x}</span>`).join('')}</p>${i.excerpt ? `<p class="sg-ex">${escapeHtml(i.excerpt)}</p>` : ''}</section>`;
+}
+
+/** The one question a check card asks its reader (VAN-0006). */
+const ASK: Partial<Record<DeskRow['form'], string>> = {
+  unreported: 'It shipped. Is it done?',
+  unproven: 'Marked done, but nothing proves it yet. Is it really done?',
+  stopped: 'The agent stopped before it finished. Pick it up, or give it back?',
+  due: 'This is due soon. Still on track?',
+};
+
+/** A check's item: its key and state, then what done means, or its first lines when it does not say. */
+function checkCard(i: ItemFacts): string {
+  const what = i.done.length ? `<h3>Done when</h3><ul class="sg-list">${i.done.map((d) => `<li>${escapeHtml(d)}</li>`).join('')}</ul>` : i.excerpt ? `<p class="sg-ex">${escapeHtml(i.excerpt)}</p>` : '';
+  return `<section class="sg-card"><header>${keyChip(i.key, i.href, { title: i.title, mark: { ring: 'in-progress' } })}<span class="sg-pill">${escapeHtml(i.state)}</span></header>${what}</section>`;
+}
+
+/** Proof folded to a count, each one a link when it is one. */
+function proofFold(links: readonly string[]): string {
+  if (!links.length) return '';
+  const li = links.map((l) => `<li>${/^https?:\/\//.test(l) ? `<a class="link" href="${escapeHtml(l)}" target="_blank" rel="noopener">${escapeHtml(l)}</a>` : escapeHtml(l)}</li>`).join('');
+  return `<details class="sg-how"><summary>${ico('right', 12)}<b>Proof</b><span>${links.length} link${links.length === 1 ? '' : 's'}</span></summary><ul class="sg-list">${li}</ul></details>`;
 }
 
 function changeCard(c: ChangeCard, tick: boolean): string {
@@ -135,9 +156,9 @@ function body(s: Stage): string {
     case 'mention':
       return `<blockquote class="sg-quote">${escapeHtml(s.mention.text)}</blockquote><p class="sg-meta"><span>${escapeHtml(`In ${s.mention.documentName}`)}</span><a class="link" href="${escapeHtml(s.mention.link)}">Open the thread</a></p>`;
     case 'check': {
-      const run = s.run ? `<section class="sg-why"><h3>What the agent reported</h3><p>${escapeHtml(s.run.summary)}</p></section>` : '';
-      const links = [...new Set([...(s.run?.proof ?? []), ...s.proof])];
-      return `${itemCard(s.item)}${run}${links.length ? `<p class="sg-meta"><span>Links: ${links.map(escapeHtml).join(', ')}</span></p>` : ''}`;
+      const ask = ASK[s.row.form];
+      const run = s.run ? `<section class="sg-why"><h3>What the agent said</h3><p>${escapeHtml(s.run.summary)}</p></section>` : '';
+      return `${ask ? `<p class="sg-lead">${escapeHtml(ask)}</p>` : ''}${checkCard(s.item)}${run}${proofFold([...new Set([...(s.run?.proof ?? []), ...s.proof])])}`;
     }
   }
 }

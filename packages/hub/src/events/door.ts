@@ -72,7 +72,7 @@ export async function fileRequestEvent(ctx: AppContext, p: Principal, raw: unkno
   const asker = await personByAddress(ctx.db, p.orgId, d.asker);
   if (!asker) throw new HttpError(422, `no person ${d.asker} in this organization; the asker is a person of the hub`);
   const scope = await checkScope(ctx.db, p.orgId, d.scope);
-  const answer = await put(ctx, p, { kind: kinds[0]!.prefix, title: d.title, ...(d.body !== undefined ? { body: d.body } : {}), ...(d.labels !== undefined ? { labels: d.labels } : {}), scope, asker }, `event:${event.source}:${event.id}`.slice(0, 200));
+  const answer = await put(ctx, p, { kind: kinds[0]!.prefix, title: d.title, copied: true, ...(d.body !== undefined ? { body: d.body } : {}), ...(d.labels !== undefined ? { labels: d.labels } : {}), scope, asker }, `event:${event.source}:${event.id}`.slice(0, 200));
   ctx.log.info('events.door.filed', { client: app.client_id, event: event.id, key: answer.key, status: answer.status });
   return answer;
 }

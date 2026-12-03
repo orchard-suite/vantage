@@ -56,9 +56,9 @@ const action = {
   finish: z
     .object({
       move: z.string().optional().describe('The state to move to as the run ends'),
-      summary: z.string().describe('What the run did'),
+      summary: z.string().max(400).describe('What the run did, for a person on a phone: at most 400 characters, small words, one fact per sentence (guide#writing-for-a-person)'),
       proof: z.array(z.string()).optional().describe('Where the work can be checked: commits, releases, links, items'),
-      handoff: z.string().optional().describe('What the next run must know'),
+      handoff: z.string().max(400).optional().describe('What the next run must know, at most 400 characters'),
       seconds: z.number().optional(),
       cost: z.object({ amount: z.number(), currency: z.string(), tokens: z.number().optional() }).optional().describe('What the run cost, as its runtime reported it'),
     })

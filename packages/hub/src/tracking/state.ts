@@ -320,8 +320,8 @@ export interface RunRecord {
   readonly cost?: { readonly amount: number; readonly currency: string; readonly tokens?: number };
 }
 
-/** The longest run summary and handoff note; a longer account is a file on the item. */
-export const RUN_TEXT_MAX = 2_000;
+/** The longest run summary and handoff note, a few plain sentences a person reads on the Desk (VAN-0006); a longer account is a file on the item. */
+export const RUN_TEXT_MAX = 400;
 /** How long a claim lasts unless the claimant renews it. */
 export const CLAIM_MINUTES = 20;
 
@@ -347,7 +347,10 @@ export const NOTE_MAX = 4_000;
 export const LABEL_TEXT_MAX = 1_000;
 /** What joins the values of a field with several (a tracker's Labels or Components) into one text label, in the tracker's order. */
 export const LIST_SEPARATOR = ', ';
+/** The longest stored title: room for a title copied from another tracker or system, which is someone else's words. */
 export const TITLE_MAX = 200;
+/** The longest title a person or an agent writes to an item: one short line a person reads at a glance (VAN-0006). */
+export const WRITTEN_TITLE_MAX = 80;
 
 /** Folds one event into the state before it; `undefined` before the first event. */
 export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string): ItemState {

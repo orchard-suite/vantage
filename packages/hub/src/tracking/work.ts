@@ -102,7 +102,7 @@ export async function finish(ctx: AppContext, p: Principal, ref: string, input: 
   if (again) return again;
   const r = input.run;
   if (!r.summary.trim()) throw badRequest('a run record says what the run did');
-  if (r.summary.length > RUN_TEXT_MAX || (r.handoff?.length ?? 0) > RUN_TEXT_MAX) throw badRequest(`a run summary and a handoff note are at most ${RUN_TEXT_MAX} characters each; attach a longer account as a file`);
+  if (r.summary.length > RUN_TEXT_MAX || (r.handoff?.length ?? 0) > RUN_TEXT_MAX) throw badRequest(`a run summary and a handoff note are at most ${RUN_TEXT_MAX} characters each; in plain words; attach a longer account as a file (guide#writing-for-a-person)`);
   if (r.proof.length > 20 || r.proof.some((x) => x.length > 300)) throw badRequest('a run names at most 20 pieces of proof, each a short address or link');
   const f = await findItem(ctx, p, ref);
   const def = f.kind.definition;
