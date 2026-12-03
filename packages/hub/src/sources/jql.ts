@@ -18,6 +18,8 @@ export interface JqlPlace {
   readonly project: string;
   /** A status by its name, lower case, to the state it maps to. */
   readonly states: ReadonlyMap<string, string>;
+  /** Each of Jira's status categories (not-started, in-progress, done) to the states of the statuses it files there, whatever class the mapping gave them. */
+  readonly categories?: ReadonlyMap<string, readonly string[]>;
   /** A Jira account id to the person's email, or null when the mapping leaves them out. */
   readonly people: Readonly<Record<string, string | null>>;
   /** A field the mapping fills as a label, by its name in lower case: the label, and its values to the label's where the mapping maps them. */
@@ -220,7 +222,10 @@ class Reader {
       case 'statuscategory': {
         const classes = values.map((v) => CATEGORIES[v.toLowerCase()]);
         if (classes.some((x) => x === undefined)) return stop(`its status category ${values.join(', ')} is not one Jira has`);
-        return `${not ? '-' : ''}state: ${[...new Set(classes)].join(',')}`;
+        // Jira's own category, as its statuses: Done's holds Canceled, whatever class the mapping gave it.
+        const ids = [...new Set(classes.flatMap((c) => this.at.categories?.get(c!) ?? []))];
+        if (!ids.length) return not;
+        return `${not ? '-' : ''}state: ${ids.join(',')}`;
       }
       case 'resolution': {
         const v = values[0]!.toLowerCase();

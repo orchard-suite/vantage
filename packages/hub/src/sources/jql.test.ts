@@ -6,6 +6,7 @@ import { jqlQuery, type JqlPlace } from './jql.ts';
 const at: JqlPlace = {
   project: 'BCN',
   states: new Map([['to do', 'to-do'], ['in progress', 'in-progress'], ['qa', 'qa']]),
+  categories: new Map([['not-started', ['to-do']], ['in-progress', ['in-progress', 'qa']], ['done', ['done', 'canceled']]]),
   people: { 'acct-ada': 'ada@example.com', 'acct-gone': null },
   labels: new Map([
     ['client program', { label: 'program' }],
@@ -30,7 +31,7 @@ describe('a board filter as a query (VAN-3052)', () => {
 
   test('statuses, their categories, and resolution become states', () => {
     expect(jqlQuery('project = BCN AND status in ("To Do", "In Progress")', at)).toEqual(q('state: to-do,in-progress'));
-    expect(jqlQuery('project = BCN AND statusCategory != Done', at)).toEqual(q('-state: done'));
+    expect(jqlQuery('project = BCN AND statusCategory != Done', at)).toEqual(q('-state: done,canceled'));
     expect(jqlQuery('project = BCN AND resolution = Unresolved', at)).toEqual(q('state: open'));
     expect(jqlQuery('project=BCN AND resolution is EMPTY', at)).toEqual(q('state: open'));
   });
