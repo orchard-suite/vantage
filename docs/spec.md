@@ -829,10 +829,10 @@ export interface IndexTarget {
   what they must do, with tabs and counts (Decide: proposed records and
   conflicts they rule on; Approve: proposals, moves that wait on their
   yes, and approvals from other systems; Answer: questions on items and
-  mentions that ask them something; Check: what the hub noticed (an
+  mentions that ask them something; Review: what the hub noticed (an
   insight, shown with what it means, what it saw, and the item it is
   about, and two choices: follow up in that item, or nothing to do with a
-  reason), work released and not reported, done on a word without proof,
+  reason), work released and not reported, marked done with nothing that shows it works,
   runs that stopped, old links, and what is due); a review stage that draws the selected row on what it
   changes, and how it got here (the newest agent run that acted on its
   item: its steps, how long it ran, and what it cost, as the run's page
@@ -841,8 +841,8 @@ export interface IndexTarget {
   own call (a ruling, a settle, a move that accepts the ticked parts of a
   proposal, an answer, a reply); and the Floor of their agents at work,
   each card with Steer (a note on the item) and Stop (letting go of the
-  claim). Mentions that ask nothing sit under a Mentioned filter, the
-  notices of the week fold under From the hub, and `/work` and
+  claim). Mentions that ask nothing sit under a "Mentions, no reply needed" filter, the
+  notices of the week fold under Updates, and `/work` and
   `/?show=mentions` land on the Desk. On a phone it is one review card at
   a time, its acts full width, then what comes next. A
   workspace opens on its Room (`/w/<slug>`): its goals for the year
@@ -1312,7 +1312,7 @@ export interface IndexTarget {
   alone, with a deep link to the view and the first box; when the workspace
   is connected to Dispatch it is sent there as a `vantage.mention` event
   addressed to their own email, without the request waiting on it. Workspace
-  notification lists leave person-addressed rows out. The Desk's Mentioned filter
+  notification lists leave person-addressed rows out. The Desk's mentions filter
   (`/?tab=mentioned`, `GET /api/v1/me/mentions`, `vantage_mentions`) lists
   where the signed-in person was mentioned, in documents and records they
   may still read.

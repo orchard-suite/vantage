@@ -59,7 +59,7 @@ describe('mentions', () => {
     expect(page).toContain('<a class="rb" href="/" data-rail="desk" aria-current="page"');
     expect(page).toContain(`href="http://hub.test/w/${ws.slug}/sample#context/shop-api"`);
     expect(page).toContain('please check @reader');
-    expect(await (await t.app.request('/?tab=mentioned', { headers: author.headers })).text()).toContain('No mentions that ask nothing.');
+    expect(await (await t.app.request('/?tab=mentioned', { headers: author.headers })).text()).toContain('No mentions here.');
 
     const viewerList = (await t.json(`/api/v1/documents/${String((await t.ctx.db.query<{ id: string }>('select id from documents'))[0]!.id)}/comments`, { headers: reader.headers })).body['comments'] as { mentionLabels: Record<string, string> }[];
     expect(viewerList[0]!.mentionLabels).toEqual({ [reader.principal.userId]: 'reader' });

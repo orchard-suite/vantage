@@ -3,10 +3,10 @@
  * by what they must do. Decide: proposed records they rule on and conflicts
  * between records they settle. Approve: proposals and moves that wait on
  * their yes, and approvals from other systems. Answer: questions agents and
- * people asked them, on items and in comments. Check: what the hub noticed
- * (insights), work nobody reported done, work done on a word that its proof
- * has not certified, runs that stopped before they finished, old links in
- * records, and what is due.
+ * people asked them, on items and in comments. Check (shown as Review): what
+ * Vantage noticed (insights), work nobody reported done, work marked done
+ * that nothing shows works yet, runs that stopped before they finished, old
+ * links in records, and what is due.
  * The queue keeps nothing of its own: it is one pure fold over what the hub
  * already answers (My work, the mentions, the facts), so a row is always a
  * real thing and leaves the queue when the thing stops waiting.
@@ -21,6 +21,9 @@ import type { Approval } from '../catalog/ask.ts';
 export const LANES = ['decide', 'approve', 'answer', 'check'] as const;
 export type Lane = (typeof LANES)[number];
 
+/** Each lane's word, as the tabs, the rows, and the stage show it. */
+export const LANE_WORD: Record<Lane, string> = { decide: 'Decide', approve: 'Approve', answer: 'Answer', check: 'Review' };
+
 /** What a row is, which picks the stage that draws it. */
 export type RowForm = 'record' | 'conflict' | 'proposal' | 'insight' | 'move' | 'approval' | 'question' | 'mention' | 'unreported' | 'unproven' | 'stopped' | 'stale' | 'due';
 
@@ -32,7 +35,7 @@ export interface DeskRow {
   readonly id: string;
   readonly lane: Lane;
   readonly form: RowForm;
-  /** The key the row's chip shows: an item's or record's key, `conflicts/3`, or a system's name. */
+  /** The key the row's chip shows: an item's or record's key, `Conflict 3`, or a system's name. */
   readonly key: string;
   /** Where the key chip links. */
   readonly keyHref: string;
@@ -49,7 +52,7 @@ export interface DeskRow {
   readonly at: string;
   /** Its own page, for Enter and Open. */
   readonly href: string;
-  /** A mention that asks the reader nothing: listed only under the Mentioned filter. */
+  /** A mention that asks the reader nothing: listed only under the mentions filter. */
   readonly plain?: true;
 }
 
@@ -72,7 +75,7 @@ export interface DeskInput {
 export interface Desk {
   /** The rows to act on, by lane, newest first in each; plain mentions are left out. */
   readonly rows: readonly DeskRow[];
-  /** Mentions that ask nothing, for the Mentioned filter. */
+  /** Mentions that ask nothing, for the mentions filter. */
   readonly mentioned: readonly DeskRow[];
   readonly counts: Readonly<Record<Lane | 'all', number>>;
   /** Rows that wait but were not read, past each list's page. */
@@ -97,9 +100,9 @@ function recordRow(r: WaitingRecord, names: DeskInput['names']): DeskRow {
 }
 
 function conflictRow(c: WaitingConflict): DeskRow {
-  const [a = `conflicts/${c.number}`, b] = c.records;
-  const title = c.declined ? 'These records clash and the last pick was declined; it waits for a better one.' : c.way === 'none' ? 'These records may clash; the pick says they do not, and you settle it.' : `These records clash. The pick is ${c.way}, ${c.confidence}; you settle it.`;
-  return { id: `conflict:${c.number}`, lane: 'decide', form: 'conflict', key: a, keyHref: `/?q=${encodeURIComponent(a)}`, ...(b ? { also: { key: b, href: `/?q=${encodeURIComponent(b)}` } } : {}), title, what: 'conflict', who: { kind: 'hub' }, where: `conflicts/${c.number}`, at: c.filed, href: c.url };
+  const [a = `Conflict ${c.number}`, b] = c.records;
+  const title = c.declined ? 'You turned down the last fix. A new one is on the way.' : c.way === 'none' ? 'These may disagree. Check and settle it.' : 'These two records disagree. Pick which one wins.';
+  return { id: `conflict:${c.number}`, lane: 'decide', form: 'conflict', key: a, keyHref: `/?q=${encodeURIComponent(a)}`, ...(b ? { also: { key: b, href: `/?q=${encodeURIComponent(b)}` } } : {}), title, what: 'conflict', who: { kind: 'hub' }, where: `Conflict ${c.number}`, at: c.filed, href: c.url };
 }
 
 function approvalRow(a: Approval): DeskRow {
@@ -114,8 +117,8 @@ function insightRow(r: Row, names: DeskInput['names']): DeskRow {
 function waitingRow(r: Row, why: readonly string[], proposal: boolean, names: DeskInput['names']): DeskRow {
   const base = { key: r.key, keyHref: itemHref(r), title: r.title, who: itemAsker(r), at: r.updated, href: itemHref(r) };
   if (why.includes('answer its question')) return { ...base, id: `item:${r.key}`, lane: 'answer', form: 'question', what: 'question', where: `${names(r.workspace)}, waits on your answer` };
-  if (proposal) return { ...base, id: `item:${r.key}`, lane: 'approve', form: 'proposal', what: 'plan change', where: `${names(r.workspace)}, waits for you to ${why.join(' or ')}` };
-  return { ...base, id: `item:${r.key}`, lane: 'approve', form: 'move', what: r.state, where: `${names(r.workspace)}, waits for you to ${why.join(' or ')}` };
+  if (proposal) return { ...base, id: `item:${r.key}`, lane: 'approve', form: 'proposal', what: 'plan change', where: `${names(r.workspace)}, needs your OK` };
+  return { ...base, id: `item:${r.key}`, lane: 'approve', form: 'move', what: r.state, where: why[0] ? `${names(r.workspace)}, your turn: ${why[0]}` : names(r.workspace) };
 }
 
 function mentionRow(m: MentionItem): DeskRow {
@@ -127,9 +130,9 @@ function mentionRow(m: MentionItem): DeskRow {
 function checkRow(r: Row, form: 'unreported' | 'unproven' | 'stopped' | 'due', names: DeskInput['names']): DeskRow {
   const where = names(r.workspace);
   const words = {
-    unreported: { what: 'unreported', where: `${where}, a release carries it and nobody reported it done` },
-    unproven: { what: 'awaits proof', where: `${where}, done on a word; its proof has not certified it` },
-    stopped: { what: 'stopped', where: `${where}, ${r.resume ?? 'held for its agent to resume'}` },
+    unreported: { what: 'unreported', where: `${where}, shipped, but nobody marked it done` },
+    unproven: { what: 'not checked', where: `${where}, marked done, nothing shows it works yet` },
+    stopped: { what: 'stopped', where: `${where}, ${r.resume ?? 'waiting for its agent to come back'}` },
     due: { what: r.due?.overdue ? 'overdue' : 'due soon', where: `${where}, due ${r.due?.date ?? ''}`.trim() },
   }[form];
   return { id: `check:${r.key}`, lane: 'check', form, key: r.key, keyHref: itemHref(r), title: r.title, what: words.what, who: itemAsker(r), where: words.where, at: r.updated, href: itemHref(r) };

@@ -58,7 +58,7 @@ describe('the Desk queue', () => {
     expect(rec).toMatchObject({ title: 'Prices are cached for a day.', who: { kind: 'person', name: 'bob@example.com' }, where: 'Shop', what: 'proposed record' });
     expect(d.rows.find((r) => r.form === 'conflict')).toMatchObject({ key: 'SHOP-2001', also: { key: 'SHOP-2002' } });
     expect(d.rows.find((r) => r.id === 'check:SW-9')).toMatchObject({ who: { kind: 'agent', name: 'vantage on laptop-1', live: false }, where: 'Shop, held for vantage on laptop-1 to resume until 9:00' });
-    expect(d.rows.find((r) => r.id === 'item:SW-2')!.where).toBe('Shop, waits for you to approve');
+    expect(d.rows.find((r) => r.id === 'item:SW-2')!.where).toBe('Shop, your turn: approve');
   });
 
   test('counts what it did not read past each page, and approvals from other systems wait under Approve', () => {

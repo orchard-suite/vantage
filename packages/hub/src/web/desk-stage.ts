@@ -9,9 +9,10 @@
  */
 import type { Act, ChangeCard, ItemFacts, Stage } from '../desk/stage.ts';
 import type { Asker, DeskRow } from '../desk/queue.ts';
-import { ageOf } from '../desk/queue.ts';
+import { ageOf, LANE_WORD } from '../desk/queue.ts';
 import { refOf } from '../decisions/repo.ts';
 import { recordUrl } from '../decisions/read.ts';
+import type { ConflictPick } from '../standards/repo.ts';
 import { escapeHtml } from './html.ts';
 import { ico } from './icons.ts';
 import { agentFace, keyChip, personFace, systemFace } from './grammar.ts';
@@ -40,18 +41,23 @@ export function askerLine(a: Asker, size: 'sm' | 'md' = 'sm'): string {
 const VERB: Record<DeskRow['form'], string> = {
   record: 'proposes a record you rule on',
   conflict: 'found two records that clash',
-  proposal: 'proposes a plan change it may not make alone',
+  proposal: 'suggests a plan change',
   insight: 'noticed something',
-  move: 'waits for your move',
+  move: 'needs you to act',
   approval: 'asks for your approval',
   question: 'asks you',
   mention: 'mentioned you',
   unreported: 'finished work nobody reported',
-  unproven: 'reported done on a word',
+  unproven: "says it's done, nothing shows it yet",
   stopped: 'stopped before it finished',
-  stale: 'found a link that changed',
+  stale: 'found an out of date link',
   due: 'has work coming due',
 };
+
+/** How a conflict's pick would settle it, in words (conflicts/records.ts WAYS). */
+const WAY: Record<ConflictPick['way'], string> = { amend: 'Edit one record', blend: 'Merge both into one new record', none: 'They do not disagree' };
+/** How sure the pick is (conflicts/records.ts CONFIDENCE). */
+const SURE: Record<ConflictPick['confidence'], string> = { sure: 'Very sure', leaning: 'Fairly sure', split: 'Unsure' };
 
 const KEYS: Record<NonNullable<Act['key']>, string> = { a: 'A', d: 'D', n: 'N' };
 
@@ -70,8 +76,8 @@ function noteBox(s: Stage, placeholder: string): string {
   if (!s.acts.some((a) => a.note)) return '';
   const first = s.acts[0];
   const why = (s.form === 'move' || s.form === 'check') && first?.needsNote ? first.label : undefined;
-  const label = s.form === 'question' || s.form === 'mention' ? 'Your answer' : s.form === 'insight' ? 'Why it is fine' : why ? 'Why (needed)' : 'A note';
-  return `<label class="sg-note"><span class="sg-nl">${label}</span><textarea class="field" data-desk-note rows="3" maxlength="4000" placeholder="${escapeHtml(why ? `Why you ${why.toLowerCase()} it; ${why} needs a reason` : placeholder)}"></textarea></label>`;
+  const label = s.form === 'question' || s.form === 'mention' ? 'Your answer' : s.form === 'insight' ? 'Why it is fine' : why ? 'Why? (needed)' : 'A note';
+  return `<label class="sg-note"><span class="sg-nl">${label}</span><textarea class="field" data-desk-note rows="3" maxlength="4000" placeholder="${escapeHtml(why ? 'Say why' : placeholder)}"></textarea></label>`;
 }
 
 function itemCard(i: ItemFacts): string {
@@ -89,7 +95,7 @@ function changeCard(c: ChangeCard, tick: boolean): string {
 function body(s: Stage): string {
   switch (s.form) {
     case 'record': {
-      const pos = s.position ? `<section class="sg-std"><h3>${ico('standard', 14)}If you accept, the standard gains a line</h3><p class="sg-line"><span class="sg-pill">${escapeHtml(s.position.binding)}</span>${escapeHtml(s.position.line)}</p><p class="sg-meta"><span>binds ${escapeHtml(s.position.binds.join(', '))}</span></p></section>` : '<section class="sg-std"><h3>If you accept</h3><p class="sg-meta"><span>It sets no line in the standard; it is recorded as accepted.</span></p></section>';
+      const pos = s.position ? `<section class="sg-std"><h3>${ico('standard', 14)}If you accept, this becomes a rule</h3><p class="sg-line"><span class="sg-pill">${escapeHtml(s.position.binding)}</span>${escapeHtml(s.position.line)}</p><p class="sg-meta"><span>Applies to ${escapeHtml(s.position.binds.join(', '))}</span></p></section>` : '<section class="sg-std"><h3>If you accept</h3><p class="sg-meta"><span>It is saved as decided.</span></p></section>';
       const changes = s.changes.length ? `<ul class="sg-list">${s.changes.map((c) => `<li>${escapeHtml(c)}</li>`).join('')}</ul>` : '';
       return `${s.rest ? `<div class="sg-prose">${bodyHtml(`desk-${s.row.key}`, s.rest, s.links)}</div>` : ''}${pos}${changes}`;
     }
@@ -100,9 +106,9 @@ function body(s: Stage): string {
         return `<section class="sg-side"><header>${keyChip(refOf(r.row), recordUrl(r.workspace, refOf(r.row)))}<span>${escapeHtml(r.row.decided_on ? `Accepted ${r.row.decided_on}` : r.row.status)}</span></header><p class="sg-t">${escapeHtml(r.row.title)}</p>${quotes || `<p class="sg-ex">${escapeHtml(r.row.decision.slice(0, 300))}</p>`}</section>`;
       }).join('');
       const p = v.c.pick;
-      const pick = p ? `<section class="sg-pick"><h3>The agent's pick<span class="sg-pill">${escapeHtml(p.way)}</span><span class="sg-pill">${escapeHtml(p.confidence)}</span></h3>${p.old || p.new ? `<div class="sg-patch">${p.old ? `<del>${escapeHtml(p.old)}</del>` : ''}${p.new ? `<ins>${escapeHtml(p.new)}</ins>` : ''}</div>` : ''}${p.reason ? `<div class="sg-prose">${bodyHtml(`desk-cf-${v.c.number}`, p.reason, v.links)}</div>` : ''}</section>` : '';
+      const pick = p ? `<section class="sg-pick"><h3>Suggested fix<span class="sg-pill">${escapeHtml(WAY[p.way])}</span><span class="sg-pill">${escapeHtml(SURE[p.confidence])}</span></h3>${p.old || p.new ? `<div class="sg-patch">${p.old ? `<del>${escapeHtml(p.old)}</del>` : ''}${p.new ? `<ins>${escapeHtml(p.new)}</ins>` : ''}</div>` : ''}${p.reason ? `<div class="sg-prose">${bodyHtml(`desk-cf-${v.c.number}`, p.reason, v.links)}</div>` : ''}</section>` : '';
       const against = v.c.against ? `<section class="sg-against"><h3>${ico('chat', 14)}The case against</h3><div class="sg-prose">${bodyHtml(`desk-cf-${v.c.number}-ag`, v.c.against, v.links)}</div></section>` : '';
-      const waits = v.rules ? '' : `<p class="sg-meta"><span>It waits on the people who rule both records: ${escapeHtml(v.rulers.join(', ') || 'nobody on the hub')}.</span></p>`;
+      const waits = v.rules ? '' : `<p class="sg-meta"><span>${escapeHtml(v.rulers.length ? `Waiting for the people who own both records: ${v.rulers.join(', ')}.` : 'Nobody can decide this yet.')}</span></p>`;
       return `<div class="sg-sides">${sides}</div>${pick}${against}${waits}`;
     }
     case 'question':
@@ -116,22 +122,22 @@ function body(s: Stage): string {
     case 'insight': {
       const about = s.about ? `<section class="sg-ctx"><h3>What it is about</h3>${itemCard(s.about)}</section>` : '';
       const seen = s.seen.length ? `<section class="sg-why"><h3>What Vantage saw</h3><ul class="sg-list">${s.seen.map((l) => `<li>${escapeHtml(l)}</li>`).join('')}</ul></section>` : '';
-      const pick = s.about ? `Needs work? Follow up in ${s.about.key}. Fine as it is? Say why, and Vantage stops asking.` : 'Fine as it is? Say why, and Vantage stops asking.';
+      const pick = s.about ? `Fix it in ${s.about.key}, or say why it is fine.` : 'Say why it is fine, and Vantage stops asking.';
       return `${s.lead ? `<p class="sg-lead">${escapeHtml(s.lead)}</p>` : ''}${about}${seen}<p class="sg-meta"><span>${escapeHtml(pick)}</span></p>`;
     }
     case 'move':
-      return `${itemCard(s.item)}${s.moves.length ? `<p class="sg-meta"><span>${escapeHtml(`It waits for you to ${s.moves.join(' or ')}.`)}</span></p>` : ''}`;
+      return `${itemCard(s.item)}${s.moves.length ? `<p class="sg-meta"><span>${escapeHtml(`Choose: ${s.moves.join(' or ')}.`)}</span></p>` : ''}`;
     case 'approval': {
       const a = s.approval;
-      const facts = [...(a.kind ? [['Kind', a.kind]] : []), ...(a.requester ? [['Asked by', a.requester]] : []), ...(a.needed ? [['Approvals', `${a.approvedBy.length} of ${a.needed}`]] : []), ...(a.round ? [['Round', String(a.round)]] : [])];
-      return `<dl class="sg-facts">${facts.map(([k, v]) => `<dt>${escapeHtml(k!)}</dt><dd>${escapeHtml(v!)}</dd>`).join('')}</dl>${a.reason ? `<section class="sg-why"><h3>Why</h3><div class="sg-prose">${bodyHtml('desk-ap', a.reason, new Map())}</div></section>` : ''}${s.elsewhere && a.url ? `<p class="sg-meta"><span>Some of its acts ask for more than a line. <a class="link" href="${escapeHtml(a.url)}" target="_blank" rel="noopener">Open it in ${escapeHtml(a.source)}</a>.</span></p>` : ''}`;
+      const facts = [...(a.kind ? [['Type', a.kind]] : []), ...(a.requester ? [['Asked by', a.requester]] : []), ...(a.needed ? [['Approvals', `${a.approvedBy.length} of ${a.needed}`]] : []), ...(a.round ? [['Try', String(a.round)]] : [])];
+      return `<dl class="sg-facts">${facts.map(([k, v]) => `<dt>${escapeHtml(k!)}</dt><dd>${escapeHtml(v!)}</dd>`).join('')}</dl>${a.reason ? `<section class="sg-why"><h3>Why</h3><div class="sg-prose">${bodyHtml('desk-ap', a.reason, new Map())}</div></section>` : ''}${s.elsewhere && a.url ? `<p class="sg-meta"><span>To do more, <a class="link" href="${escapeHtml(a.url)}" target="_blank" rel="noopener">open it in ${escapeHtml(a.source)}</a>.</span></p>` : ''}`;
     }
     case 'mention':
       return `<blockquote class="sg-quote">${escapeHtml(s.mention.text)}</blockquote><p class="sg-meta"><span>${escapeHtml(`In ${s.mention.documentName}`)}</span><a class="link" href="${escapeHtml(s.mention.link)}">Open the thread</a></p>`;
     case 'check': {
-      const run = s.run ? `<section class="sg-why"><h3>What its last run said</h3><p>${escapeHtml(s.run.summary)}</p>${s.run.proof.length ? `<p class="sg-meta"><span>Proof: ${s.run.proof.map(escapeHtml).join(', ')}</span></p>` : ''}</section>` : '';
-      const proof = s.proof.length ? `<p class="sg-meta"><span>Proof it names: ${s.proof.map(escapeHtml).join(', ')}</span></p>` : '';
-      return `${itemCard(s.item)}${run}${proof}`;
+      const run = s.run ? `<section class="sg-why"><h3>What the agent reported</h3><p>${escapeHtml(s.run.summary)}</p></section>` : '';
+      const links = [...new Set([...(s.run?.proof ?? []), ...s.proof])];
+      return `${itemCard(s.item)}${run}${links.length ? `<p class="sg-meta"><span>Links: ${links.map(escapeHtml).join(', ')}</span></p>` : ''}`;
     }
   }
 }
@@ -150,7 +156,7 @@ const PLACEHOLDER: Record<Stage['form'], string> = {
   conflict: 'Why they do not clash, or what is wrong with the pick',
   question: 'Your answer; Enter in the bar sends it',
   proposal: 'What to change before it comes back',
-  insight: 'Needed for Nothing to do, for example: it was reopened by mistake',
+  insight: 'Why it is fine (for example: reopened by mistake)',
   move: 'A note for the history, or why you send it back',
   approval: 'Why, when the act asks',
   mention: 'Your reply',
@@ -162,10 +168,10 @@ export function stageHtml(s: Stage, place: { readonly at: number; readonly of: n
   const r = s.row;
   const key = r.also ? `${keyChip(r.key, r.keyHref)}<span>and</span>${keyChip(r.also.key, r.also.href)}` : keyChip(r.key, r.keyHref);
   const by = s.form === 'question' ? s.by : r.who;
-  const head = `<header class="sg-head"><span class="sg-by">${askerLine(by)}<span>${escapeHtml(VERB[r.form])}</span><time datetime="${escapeHtml(s.form === 'question' ? s.at : r.at)}">${escapeHtml(ageOf(s.form === 'question' ? s.at : r.at, now))}</time></span><span class="sg-key">${key}</span><span class="sg-of">${place.at} of ${place.of}</span><span class="dq-lane lane-${r.lane}">${r.lane}</span></header>`;
+  const head = `<header class="sg-head"><span class="sg-by">${askerLine(by)}<span>${escapeHtml(VERB[r.form])}</span><time datetime="${escapeHtml(s.form === 'question' ? s.at : r.at)}">${escapeHtml(ageOf(s.form === 'question' ? s.at : r.at, now))}</time></span><span class="sg-key">${key}</span><span class="sg-of">${place.at} of ${place.of}</span></header>`;
   const title = s.form === 'record' ? s.lead : s.form === 'question' ? s.question : r.title;
   const open = r.form === 'record' || r.form === 'conflict' || r.form === 'approval' || r.form === 'mention' || r.form === 'insight' ? 'Open' : `Open ${r.key}`;
-  return `<article class="stage" data-row="${escapeHtml(r.id)}" data-href="${escapeHtml(r.href)}" aria-label="${escapeHtml(`${r.lane}: ${r.title}`)}">${head}<h2 class="sg-title">${escapeHtml(title)}</h2>${body(s)}${'item' in s ? historyHtml(s.item.history) : ''}${noteBox(s, PLACEHOLDER[s.form])}${bar(s, open)}</article>`;
+  return `<article class="stage" data-row="${escapeHtml(r.id)}" data-href="${escapeHtml(r.href)}" aria-label="${escapeHtml(`${LANE_WORD[r.lane]}: ${r.title}`)}">${head}<h2 class="sg-title">${escapeHtml(title)}</h2>${body(s)}${'item' in s ? historyHtml(s.item.history) : ''}${noteBox(s, PLACEHOLDER[s.form])}${bar(s, open)}</article>`;
 }
 
 /** What the stage shows when nothing is selected: all clear, or a row that stopped waiting. */

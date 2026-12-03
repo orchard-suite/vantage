@@ -77,7 +77,7 @@ describe('the Desk', () => {
     expect(home.indexOf('data-row="item:PROP-1"')).toBeLessThan(home.indexOf('data-row="item:SW-1"'));
     // The first row is open on the stage, with what accepting it adds to the standard.
     expect(home).toContain('<li class="dq-row" aria-current="true" data-row="record:SHOP-3001">');
-    expect(home).toContain('If you accept, the standard gains a line');
+    expect(home).toContain('If you accept, this becomes a rule');
     // The Floor shows the agent at work, with Steer and Stop.
     expect(home).toContain('<article class="fcard" data-run="run-1" aria-label="vantage · laptop-1 on SW-2">');
     expect(home).toContain('data-run-act="stop"');

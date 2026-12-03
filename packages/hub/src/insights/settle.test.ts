@@ -45,7 +45,7 @@ describe('stale-reference cards for a person', () => {
     const home = await page('/');
     expect(home).toContain('2 records link to things that changed since they were written.');
     expect(home).toContain('data-row="stale:INS-1"');
-    expect(home).not.toContain('waits for you to dismiss');
+    expect(home).not.toContain('your turn: dismiss');
 
     const pane = await page(`/w/${ws}/work/INS-1?pane=1`);
     expect(pane).toContain('ARC-3002 still points to ARC-3001, which ARC-3004 replaced');

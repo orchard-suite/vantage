@@ -7,7 +7,7 @@
  * script (desk-script.ts) opens rows in place and runs the acts.
  */
 import type { Desk, DeskRow, Lane } from '../desk/queue.ts';
-import { ageOf, LANES } from '../desk/queue.ts';
+import { ageOf, LANES, LANE_WORD } from '../desk/queue.ts';
 import type { Mine } from '../tracking/mine.ts';
 import { escapeHtml } from './html.ts';
 import { ico } from './icons.ts';
@@ -40,7 +40,7 @@ export function toldSection(rows: readonly NotificationRow[], now: number): stri
   }
   if (!folded.size) return '';
   const items = [...folded.values()].slice(0, TOLD_SHOWN).map(({ x, n, count }) => `<li><span class="dq-told-t">${escapeHtml(n.outcome)}</span><span class="dq-told-w">${escapeHtml(`${n.key ? `${n.said ? `${n.said} ` : ''}${n.key}` : n.said || spoken(forWhom(x.body.split('\n')[0] ?? ''))}${count > 1 ? `, ${count} notices` : ''}`)}</span><time datetime="${x.created_at.toISOString()}">${escapeHtml(ageOf(x.created_at.toISOString(), now))}</time></li>`);
-  return `<details class="dq-told"><summary>${ico('chat', 14)}From the hub<span>${folded.size}</span></summary><ul>${items.join('')}</ul></details>`;
+  return `<details class="dq-told"><summary>${ico('chat', 14)}Updates<span>${folded.size}</span></summary><ul>${items.join('')}</ul></details>`;
 }
 
 /** The reader's runs for the Floor column, and who reads it. */
@@ -64,8 +64,6 @@ export interface DeskView {
   readonly names: (slug: string) => string;
   readonly now?: number;
 }
-
-const LANE_WORD: Record<Lane, string> = { decide: 'Decide', approve: 'Approve', answer: 'Answer', check: 'Check' };
 
 /** The rows a tab lists. */
 export function rowsOf(desk: Desk, tab: DeskTab): readonly DeskRow[] {
@@ -122,7 +120,7 @@ export function floorColumn(f: DeskFloor): string {
   const spend = spendOf([...f.working, ...f.stopped]).map((x) => money(x.amount, x.currency)).join(', ');
   const head = `<header class="df-head">${ico('floor', 16)}<h2>Floor</h2><span>${f.working.length ? `${f.working.length} at work` : 'nobody at work'}</span>${spend ? `<span class="df-spend">${escapeHtml(spend)}</span>` : ''}<a class="link" href="${RAIL.floor}">All runs</a></header>`;
   const cards = (runs: readonly FloorRun[]): string => (runs.length ? `<div class="fcards">${runs.map((r) => floorCard(r, { reader: f.reader })).join('')}</div>` : '');
-  const none = !f.working.length && !f.stopped.length ? '<p class="df-none">None of your agents is working now. Hand an item to one from its page, or with C.</p>' : '';
+  const none = !f.working.length && !f.stopped.length ? '<p class="df-none">No agents are working. Open an item and hand it to an agent.</p>' : '';
   return `<aside class="df" aria-label="Floor" data-live="floor">${head}${cards(f.working)}${f.stopped.length ? `<h3 class="df-sub">Stopped before it finished</h3>${cards(f.stopped)}` : ''}${none}</aside>`;
 }
 
@@ -131,12 +129,12 @@ export function deskBody(v: DeskView): string {
   const d = v.desk;
   const list = rowsOf(d, v.tab);
   const at = Math.max(0, list.findIndex((r) => r.id === v.open));
-  const head = `<header class="dq-head"><h1>${d.counts.all ? `${d.counts.all} ${d.counts.all === 1 ? 'waits' : 'wait'} on you` : 'Nothing waits on you'}</h1><span class="dq-sub"><span class="dq-of">${list.length ? `${at + 1} of ${list.length}` : ''}</span><span class="dq-sort">sorted by what it changes</span></span></header>`;
-  const filter = v.tab === 'all' || v.tab === 'mentioned' ? (d.mentioned.length ? `<p class="dq-filter">${v.tab === 'mentioned' ? `<a class="link" href="/">${ico('left', 12)}Everything that waits</a><span>${plural(d.mentioned.length, 'mention')} that ask nothing</span>` : `<a class="link" href="${deskHref('mentioned')}">${ico('at', 12)}Mentioned ${d.mentioned.length}</a><span>mentions that ask nothing</span>`}</p>` : '') : '';
-  const note = d.more ? `<p class="dq-more">${ico('chevron', 12)}${escapeHtml(`${d.more} more wait past the first page of each list`)}</p>` : '';
+  const head = `<header class="dq-head"><h1>${d.counts.all ? `${d.counts.all} ${d.counts.all === 1 ? 'waits' : 'wait'} on you` : 'Nothing waits on you'}</h1><span class="dq-sub"><span class="dq-of">${list.length ? `${at + 1} of ${list.length}` : ''}</span></span></header>`;
+  const filter = v.tab === 'all' || v.tab === 'mentioned' ? (d.mentioned.length ? `<p class="dq-filter">${v.tab === 'mentioned' ? `<a class="link" href="/">${ico('left', 12)}Everything that waits</a><span>${plural(d.mentioned.length, 'mention')}, no reply needed</span>` : `<a class="link" href="${deskHref('mentioned')}">${ico('at', 12)}Mentions, no reply needed ${d.mentioned.length}</a>`}</p>` : '') : '';
+  const note = d.more ? `<p class="dq-more">${ico('chevron', 12)}${escapeHtml(`${d.more} more not shown`)}</p>` : '';
   const elsewhere = v.mine.elsewhere?.error ? `<p class="dq-more" role="status">${ico('warn', 12)}${escapeHtml(`Approvals from other systems are not shown: ${v.mine.elsewhere.error}.`)}</p>` : '';
-  const empty = list.length ? '' : `<p class="dq-none">${v.tab === 'all' ? 'Nothing waits on you.' : v.tab === 'mentioned' ? 'No mentions that ask nothing.' : `Nothing to ${LANE_WORD[v.tab as Lane].toLowerCase()}.`}</p>`;
-  const load = v.mine.load.open ? `<p class="dq-load${v.mine.load.over ? ' over' : ''}" title="Open work items you own in every workspace, mirrored ones too, against the pace you finished items at">${escapeHtml(`Your load: ${loadText(v.mine.load)}${v.mine.load.over ? '. More than you can finish soon at your pace.' : ''}`)}</p>` : '';
-  const queue = `<section class="dq" aria-label="Queue" data-live="queue">${head}${tabs(d, v.tab)}${filter}${list.length > 1 ? '<h2 class="dq-next">Up next</h2>' : ''}<ol class="dq-list" aria-label="${escapeHtml(v.tab === 'all' ? 'Everything that waits on you' : v.tab)}">${list.map((r) => row(r, v.tab, v.open, now)).join('')}</ol>${empty}${note}${elsewhere}${v.tab === 'all' ? toldSection(v.told ?? [], now) : ''}${load}</section>`;
+  const empty = list.length ? '' : `<p class="dq-none">${v.tab === 'all' ? 'Nothing waits on you.' : v.tab === 'mentioned' ? 'No mentions here.' : `Nothing to ${LANE_WORD[v.tab as Lane].toLowerCase()}.`}</p>`;
+  const load = v.mine.load.open ? `<p class="dq-load${v.mine.load.over ? ' over' : ''}" title="Your open items, against how fast you usually finish.">${escapeHtml(`Your load: ${loadText(v.mine.load)}${v.mine.load.over ? '. More than you usually finish soon.' : ''}`)}</p>` : '';
+  const queue = `<section class="dq" aria-label="Queue" data-live="queue">${head}${tabs(d, v.tab)}${filter}${list.length > 1 ? '<h2 class="dq-next">Up next</h2>' : ''}<ol class="dq-list" aria-label="${escapeHtml(v.tab === 'all' ? 'Everything that waits on you' : v.tab === 'mentioned' ? 'Mentions, no reply needed' : LANE_WORD[v.tab])}">${list.map((r) => row(r, v.tab, v.open, now)).join('')}</ol>${empty}${note}${elsewhere}${v.tab === 'all' ? toldSection(v.told ?? [], now) : ''}${load}</section>`;
   return `<div class="desk" data-tab="${escapeHtml(v.tab)}"><div class="ds" id="desk-stage" aria-live="polite">${v.stage}</div>${queue}${floorColumn(v.floor)}</div>`;
 }

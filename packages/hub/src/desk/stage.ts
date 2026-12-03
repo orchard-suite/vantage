@@ -53,7 +53,7 @@ export interface ItemFacts {
   readonly href: string;
   readonly owner: string | null;
   readonly holders: readonly string[];
-  /** The start of its body, as plain words. */
+  /** Its body's first paragraph, as plain words. */
   readonly excerpt: string;
   /** The newest agent run that acted on it: its steps, time, and spend. */
   readonly history: RunHistory | null;
@@ -82,21 +82,33 @@ export type Stage =
   | { readonly form: 'check'; readonly row: DeskRow; readonly item: ItemFacts; readonly run: RunRecord | null; readonly proof: readonly string[]; readonly acts: readonly Act[] };
 
 const itemApi = (key: string, verb: string): string => `/api/v1/items/${encodeURIComponent(key)}/${verb}`;
-const EXCERPT = 600;
+const EXCERPT = 200;
+
+/** The first paragraph of a body, above its first section, as plain words cut to the excerpt's length. */
+export function excerptOf(body: string): string {
+  const top = body.split(/^## /m)[0] ?? '';
+  const para = top.replace(/```[\s\S]*?```/g, '').split(/\n\s*\n/).map((x) => x.replace(/[#*_>`]/g, '').replace(/\s+/g, ' ').trim()).find((x) => x) ?? '';
+  return para.length > EXCERPT ? `${para.slice(0, EXCERPT - 3).trimEnd()}...` : para;
+}
+
+/** A team's name, or a plain word when it is not at hand. */
+async function teamName(ctx: AppContext, p: Principal, id: string): Promise<string> {
+  const t = (await ctx.dbRead.query<{ name: string }>('select name from teams where org_id = $1 and id = $2', [p.orgId, id]))[0];
+  return t ? `team ${t.name}` : 'a team';
+}
 
 async function factsOf(ctx: AppContext, p: Principal, f: Found, href: string): Promise<ItemFacts> {
   const s = f.item;
   const ids = [...(s.owner?.kind === 'user' ? [s.owner.id] : []), ...s.holders];
   const named = await people(ctx, ids);
-  const body = (await bodyOf(ctx, s)).replace(/```[\s\S]*?```/g, '').replace(/[#*_>`]/g, '').replace(/\s+/g, ' ').trim();
   return {
     key: s.key,
     title: s.title,
     state: stateOf(f.kind.definition, s.state)?.text ?? s.state,
     href,
-    owner: s.owner ? (s.owner.kind === 'user' ? (named.get(s.owner.id) ?? null) : `team ${s.owner.id}`) : null,
+    owner: s.owner ? (s.owner.kind === 'user' ? (named.get(s.owner.id) ?? null) : await teamName(ctx, p, s.owner.id)) : null,
     holders: s.holders.map((h) => named.get(h) ?? h),
-    excerpt: body.length > EXCERPT ? `${body.slice(0, EXCERPT - 3).trimEnd()}...` : body,
+    excerpt: excerptOf(await bodyOf(ctx, s)),
     history: await runHistory(ctx, p, s.id),
   };
 }
@@ -180,7 +192,8 @@ async function insightStage(ctx: AppContext, p: Principal, row: DeskRow): Promis
   return { form: 'insight', row, lead, seen, about, acts };
 }
 
-async function itemStage(ctx: AppContext, p: Principal, row: DeskRow): Promise<Stage> {
+/** An item's stage; `why` is what the item waits on the reader to do (Mine's waiting). */
+async function itemStage(ctx: AppContext, p: Principal, row: DeskRow, why: readonly string[]): Promise<Stage> {
   const f = await findItem(ctx, p, row.key);
   const item = await factsOf(ctx, p, f, row.href);
   const moves = await movesOf(ctx, p, f);
@@ -189,7 +202,7 @@ async function itemStage(ctx: AppContext, p: Principal, row: DeskRow): Promise<S
     const q = await questionOf(ctx, f);
     const back = moves.find((m) => !stateOf(f.kind.definition, m.to)?.waits && classOf(f.kind.definition, m.to) !== 'parked') ?? moves[0];
     const acts: Act[] = back ? [{ label: 'Send answer', key: 'a', icon: 'enter', method: 'POST', api: move, body: { to: back.to }, note: 'note', needsNote: true, primary: true }] : [];
-    if (f.item.claim) acts.push({ label: 'Stop the run', icon: 'close', method: 'POST', api: itemApi(row.key, 'release'), body: {} });
+    if (f.item.claim) acts.push({ label: 'Stop the agent', icon: 'close', method: 'POST', api: itemApi(row.key, 'release'), body: {} });
     return { form: 'question', row, question: q.text, by: q.by, at: q.at, item, acts };
   }
   if (row.form === 'proposal') {
@@ -204,8 +217,8 @@ async function itemStage(ctx: AppContext, p: Principal, row: DeskRow): Promise<S
       reason = block.reason;
       evidence = block.evidence;
       stale = f.item.class === 'not-started' ? await staleKeys(ctx.dbRead, await againstOf(ctx.dbRead, f.item.id), changedIds(resolved)) : [];
-    } catch (err) {
-      reason = `It does not resolve against the plan now: ${(err as Error).message}`;
+    } catch {
+      reason = 'This plan change no longer fits the plan.';
     }
     const decline = moves.find((m) => classOf(f.kind.definition, m.to) === 'parked');
     const asks = f.kind.definition.moves.some((m) => m.from === f.item.state && stateOf(f.kind.definition, m.to)?.waits);
@@ -217,7 +230,7 @@ async function itemStage(ctx: AppContext, p: Principal, row: DeskRow): Promise<S
     return { form: 'proposal', row, reason, evidence, cards, stale, item, acts };
   }
   if (row.form === 'move') {
-    const wanted = moves.filter((m) => row.where.includes(m.label) || row.where.includes(`move it to ${m.toText}`));
+    const wanted = moves.filter((m) => why.includes(m.label) || why.includes(`move it to ${m.toText}`));
     const first = wanted[0] ?? moves[0];
     const back = backMove(f, moves.filter((m) => m !== first));
     const acts: Act[] = [
@@ -232,7 +245,7 @@ async function itemStage(ctx: AppContext, p: Principal, row: DeskRow): Promise<S
   const acts: Act[] = [];
   if (row.form === 'unproven' && back) acts.push({ label: 'Reopen', key: 'd', icon: 'left', method: 'POST', api: move, body: { to: back.to }, note: 'note', needsNote: true });
   else if (done) acts.push(moveAct(move, done, { label: 'Report done', key: 'a', icon: 'check', primary: true }));
-  if (row.form === 'stopped' && f.item.holders.includes(p.userId)) acts.push({ label: 'Let it go', icon: 'close', method: 'POST', api: itemApi(row.key, 'release'), body: {} });
+  if (row.form === 'stopped' && f.item.holders.includes(p.userId)) acts.push({ label: 'Give it back', icon: 'close', method: 'POST', api: itemApi(row.key, 'release'), body: {} });
   const proof = f.item.links.filter((l) => l.rel === 'proof').map((l) => l.target);
   return { form: 'check', row, item, run: await runOf(ctx, f), proof, acts };
 }
@@ -285,6 +298,6 @@ export async function stageOf(ctx: AppContext, p: Principal, row: DeskRow, m: Mi
     case 'insight':
       return insightStage(ctx, p, row);
     default:
-      return itemStage(ctx, p, row);
+      return itemStage(ctx, p, row, m.waiting.why[row.key] ?? []);
   }
 }
