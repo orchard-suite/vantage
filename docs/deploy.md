@@ -56,6 +56,7 @@ malformed value stops the process with the variable named.
 | `SLIDE_RENDERER_URL` | The slide renderer that draws a deck's HTML slides (see The slide renderer). Unset, an HTML slide shows as an empty frame |
 | `DISPATCH_URL`, `DISPATCH_TOKEN` | Dispatch's API base and a token its desk issued; together they deliver notifications through Dispatch (see Notifications). Unset, notifications are stored only |
 | `BROKER`, `BROKER_CONFIG` | The estate's broker, `azure-service-bus` or `http`, and its settings as JSON; every item, delegation, and status edition event goes onto it (see Events on the broker). Unset, nothing is kept for one |
+| `JOB_RUNNER` | The agent runtime that runs installed jobs, as JSON (see Jobs an agent runtime runs). Unset, an install can be made and switched but nothing fires |
 | `CATALOG_PUSH` | Where the hub pushes its inventory and its approvals, as JSON (see The catalog's inventory). Unset, it pushes nothing |
 | `INDEX_TARGET`, `INDEX_TARGET_CONFIG` | The enterprise search index the hub keeps equal to what people may open (VAN-3084), by its index target's id, and its settings as JSON (see The search index). Every save queues a push to it. Unset, nothing is queued |
 | `INDEX_RECONCILE_CRON` | Five-field cron for the pass over the search index, on the wall clock in `TIME_ZONE`; default `30 2 * * *`, once a night. It runs in every minute the cron names, never two at once. Runs only while `INDEX_TARGET` is set (see The search index) |
@@ -607,6 +608,43 @@ events from the broker to the hub is such an app, registered like any
 module. Route `/api/v1/events` around the front door with the rest of
 `/api/v1/` (bearer tokens only).
 
+## Jobs an agent runtime runs
+
+With `JOB_RUNNER` set, the hub fires the jobs an admin installs (VAN-3106)
+to the estate's agent runtime, such as Graft. It posts each fired job
+straight to the runtime over HTTPS, the one path in every estate, with or
+without a broker:
+
+```json
+{ "events": "https://graft-events.example.com/v1/events", "token": "env:JOB_RUNNER_TOKEN", "pages": "https://graft.example.com", "reader": "Graft" }
+```
+
+| Setting | What it holds |
+|---|---|
+| `events` | Where each fired job is POSTed, as `application/cloudevents+json` |
+| `token` | The secret that holds the bearer token the runtime takes from the hub: a stored secret's name or `env:NAME` |
+| `pages` | Optional; the runtime's page origin. A personal job that acts as its person is turned on through its consent page there. Unset, such a job turns on with no consent pass |
+| `reader` | The name of the runtime's own agent here; default `Graft` |
+
+Each fire is written in the transaction that decides it and sent once
+that commits. A 202 or a 200 is taken. A 5xx, a 408, a 425, a 429, or no
+answer is tried again with a longer wait each time; any other 4xx is a
+refusal, kept with its reason and never sent again. The run id in the
+event never changes, so a fire sent twice is one run. Set it on the web
+pods (the consent pass) and the workers (the sends).
+
+The runtime needs, in the same estate:
+
+- Its events port reachable from the hub's workers, taking the token.
+- A reader token: an automation token an org admin makes here with the
+  agent name `reader`, pinned to one workspace as a viewer. It reads any
+  install back.
+- For each template, its agent's automation token, made by an org admin
+  with `workspace: installs`.
+- `CATALOG_ASK` on the hub, so the admin's install form lists the
+  catalog's `agent_template` entries and each switch shows a meter from
+  its `agent_run` entries.
+
 ## The catalog's inventory
 
 With `CATALOG_PUSH` set, the hub offers its own kinds to the estate's
@@ -615,9 +653,17 @@ catalog and pushes what it holds as inventory under them (VAN-3021):
 `vantage_decision`, `vantage_standard` (an edition),
 `vantage_standard_line`, `vantage_exception`, `vantage_conflict`,
 `vantage_kind`, `vantage_item` (risks, requests, insights, and proposals
-among them), and `vantage_delegation`, all in the section Vantage. A
-personal workspace and what it holds stay out, and an item carries its
-state and labels, never its text. Every change to one of them queues one
+among them), `vantage_delegation`, and what runs on its own:
+`vantage_agent`, `vantage_routine`, `vantage_install` (a job installed in
+a workspace, with its mode, settings, the people it serves, and who
+turned it on), `vantage_connector`, and `vantage_publication`, all in the
+section Vantage. A workspace carries its kind, owner, scope, and level. A
+personal workspace is listed with its owner and the jobs installed in
+it; nothing else it holds travels. An item carries its state and labels,
+never its text. A thing of another system (a person, the runtime's
+`agent_template`, a model) is a field holding its key, such as an
+install's `template` or `turned_on_by`, which the catalog's relation
+rules join to that system's entry. Every change to one of them queues one
 push per organization a few seconds out, so a burst pushes once; a push
 that would send what the last one sent sends nothing. A push offers the
 kinds, opens a snapshot run under the scope `vantage/<organization>`,

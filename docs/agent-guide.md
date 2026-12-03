@@ -3449,6 +3449,73 @@ it.
   each routine `on: delegated` of that agent. The hub starts no sandbox
   and calls no runtime: the runtime hears of the item and starts on it.
 
+### Jobs
+
+A job is an agent template a runtime such as Graft runs on its own, for a
+workspace or for its people (VAN-3106). An org admin installs a template
+whose `agent_template` entry says it runs as a workspace job or a
+personal job into one workspace, on request; nothing is installed by
+default. The install is the consent. Read them as text:
+
+- `vantage_read installs` lists the installs you can see, one line each:
+  its template, workspace, mode, whether it is on, what fires it, and what
+  it spent this month. `installs/<id>` reads one with its settings, its
+  people, its meter, and its history.
+- Install, change, switch, and remove through `/api/v1/installs` or the
+  pages: Settings, Your jobs (`/settings/jobs`) for each person, and
+  Admin, Jobs (`/admin/jobs`) for an admin. `POST /api/v1/installs`
+  takes `{workspace, template, people, trigger, acts, model, budget,
+  guidance, request}`; naming a request item accepts it with a note.
+
+Who turns it on:
+
+- A workspace job is its workspace owner's switch. A personal job names
+  its people, who must open the workspace, and each turns it on and off
+  for themselves. An admin may switch either, for anyone it names; the
+  history says who did it and for whom.
+- When a personal job acts as its person (its template's tools say
+  `person`), turning it on sends the person through the runtime's
+  consent page (`<pages>/api/consent/<template>`). The job is on only when
+  the runtime sends them back with `graft=granted`; a decline or a
+  refusal leaves it off and shows the reason.
+- An admin stops every job in a workspace with `PUT
+  /api/v1/workspaces/<slug>/jobs` and `{"stopped": true}`, and sets which
+  models an install may name and the organization's monthly cap at
+  `/api/v1/jobs/settings`.
+
+What fires it (`trigger`), each after a plain check, so a clock alone
+never fires a run (ORC-4007):
+
+- `{"on": "journal"}`, a personal job's default: a person's saved
+  journal day fires their run once that day, 30 minutes after the last
+  save.
+- `{"on": "item", "events": ["created", "moved"], "kinds": ["SW"]}`, a
+  workspace job's default: item events in the workspace, 5 minutes after
+  the last one, never on the job's own changes.
+- `{"on": "schedule", "cron": "0 9 * * 1"}` in the estate's time zone,
+  only when something changed in the workspace since the last run.
+
+Each fire past the install's monthly budget or the organization's cap
+holds back and says why. Every other fire is posted straight to the
+runtime as one `vantage.job.fired` CloudEvent: subject `installs/<id>`,
+actor `system:hub`, authority `install:<id>`, and data `{install,
+template, workspace, mode, person, run, trigger}`. The run id is the
+runtime's key, so a fire sent twice is one run. Before each run the
+runtime reads the install back with `GET
+/api/v1/installs/<id>?person=<address>`: `{id, template, workspace, mode,
+model, on, by, person}`, where a stopped workspace reads as off.
+
+The meter beside each switch reads the runtime's `agent_run` entries
+from the catalog: this month's spend against the budget, runs, fires
+sent and held, and proposals accepted and declined.
+
+A template's agent signs in with an automation token an admin makes with
+`workspace: installs`: it reaches each workspace its template is
+installed in, and only there.
+
+The in-hub agent loop VAN-3082 describes, where the hub runs a job on
+its own model key, is not built. Every job runs in the outside runtime.
+
 ### Risks and requests
 
 A program keeps its risks and its front door beside its work, in kinds

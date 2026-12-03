@@ -19,6 +19,7 @@ import type { ConnectorTokens } from './connector-token.ts';
 import type { Principal } from './principal.ts';
 import { IMPORT_HEADER, RUN_HEADER, RUN_KIND_HEADER, TOKEN_HEADER } from '@vantage/mcp';
 import { agentById, agentLabel } from './agents.ts';
+import { installedWorkspaces } from '../jobs/install.ts';
 
 export const DEFAULT_ORG = 'default';
 
@@ -178,6 +179,13 @@ async function bearerSignIn(db: Db, config: Config, log: Logger, req: Request, s
     log.debug('auth.bearer.rejected', { reason: 'agent disconnected', tokenId: token.id, agentId: agent.id });
     return {};
   }
+  // A job template's agent reaches the workspaces its template is installed in now, while an org admin made its token (VAN-3106).
+  const installs = token.kind === 'automation' && token.scope.reach === 'installs';
+  if (installs && (!agent || !user.is_admin)) {
+    log.debug('auth.bearer.rejected', { reason: 'an installs token needs an agent and a maker who is an org admin', tokenId: token.id });
+    return {};
+  }
+  const scope = installs && agent ? { ...token.scope, workspaceIds: await installedWorkspaces(db, token.org_id, agent.name) } : token.scope;
   const run = runHeader(req);
   const background = runKind(req);
   log.debug('auth.bearer', { tokenId: token.id, kind: token.kind, agentId: agent?.id ?? null });
@@ -190,7 +198,7 @@ async function bearerSignIn(db: Db, config: Config, log: Logger, req: Request, s
       teamIds: await memberTeams(db, user.id),
       surface: surface === 'browser' ? 'api' : surface,
       via: 'token',
-      token: { id: token.id, kind: token.kind, scope: token.scope },
+      token: { id: token.id, kind: token.kind, scope },
       ...(agent ? { agent: { id: agent.id, label: agentLabel(agent) } } : {}),
       ...(run ? { run } : {}),
       ...(background ? { background } : {}),

@@ -1,0 +1,159 @@
+/**
+ * How an install reads to a caller: the API's answer, the text form, and
+ * the pages build on one view, with people named by address and the
+ * workspace by slug. The read-back the runtime takes before each run is its
+ * own small answer, and only the runtime's own agent, an admin, or someone
+ * who opens the workspace reads it.
+ */
+import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
+import { accessibleWorkspaces } from '../authz.ts';
+import { notFound } from '../http.ts';
+import { installById, isOn, liveInstalls, type Install, type JobTrigger } from './install.ts';
+import { jobRunner } from './runner.ts';
+import { hubCounts, jobRuns, metersOf, type HubCounts, type InstallMeter } from './meter.ts';
+
+/** User ids to addresses, for every id these installs name. */
+export async function addressesOf(ctx: AppContext, ids: readonly (string | null)[]): Promise<Map<string, string>> {
+  const want = [...new Set(ids.filter((x): x is string => Boolean(x)))];
+  if (!want.length) return new Map();
+  const rows = await ctx.db.query<{ id: string; address: string | null }>('select id, lower(email) as address from users where id = any($1::text[])', [want]);
+  return new Map(rows.map((r) => [r.id, r.address ?? r.id]));
+}
+
+/** One install as an answer gives it. */
+export interface InstallView {
+  readonly id: string;
+  readonly template: string;
+  readonly workspace: string;
+  readonly mode: Install['mode'];
+  readonly acts: Install['acts'];
+  /** Its model, or null to run the template's. */
+  readonly model: string | null;
+  readonly budget: number | null;
+  readonly guidance: string;
+  readonly trigger: JobTrigger;
+  /** A workspace job: whether it is on, who turned it on, and when. */
+  readonly on: boolean;
+  readonly by: string | null;
+  readonly at: string | null;
+  /** A personal job: each person it names, and whether it is on for them. */
+  readonly people: readonly { readonly address: string; readonly on: boolean; readonly by: string | null; readonly at: string | null }[];
+  /** Whether its workspace's owner stopped every job there. */
+  readonly stopped: boolean;
+  readonly request: string | null;
+  readonly installedBy: string;
+  readonly installedAt: string;
+}
+
+export async function viewsOf(ctx: AppContext, installs: readonly Install[]): Promise<InstallView[]> {
+  const who = await addressesOf(ctx, installs.flatMap((i) => [i.onBy, i.installedBy, ...i.people.flatMap((x) => [x.user, x.by])]));
+  const slugs = new Map((await ctx.db.query<{ id: string; slug: string }>('select id, slug from workspaces where id = any($1::text[])', [[...new Set(installs.map((i) => i.workspaceId))]])).map((r) => [r.id, r.slug]));
+  const held = new Set((await ctx.db.query<{ workspace_id: string }>('select workspace_id from job_holds where workspace_id = any($1::text[])', [[...new Set(installs.map((i) => i.workspaceId))]])).map((r) => r.workspace_id));
+  const name = (id: string | null): string | null => (id ? (who.get(id) ?? id) : null);
+  return installs.map((i) => ({
+    id: i.id,
+    template: i.template,
+    workspace: slugs.get(i.workspaceId) ?? i.workspaceId,
+    mode: i.mode,
+    acts: i.acts,
+    model: i.model,
+    budget: i.budget,
+    guidance: i.guidance,
+    trigger: i.trigger,
+    on: i.mode === 'workspace' && isOn(i),
+    by: name(i.onBy),
+    at: i.onAt,
+    people: i.people.map((x) => ({ address: name(x.user)!, on: x.on, by: name(x.by), at: x.at })),
+    stopped: held.has(i.workspaceId),
+    request: i.request,
+    installedBy: name(i.installedBy)!,
+    installedAt: i.installedAt,
+  }));
+}
+
+/** The installs a caller sees: every one for an admin, else those in workspaces they open and those that name them. */
+export async function visibleInstalls(ctx: AppContext, p: Principal, workspaceId?: string): Promise<Install[]> {
+  const all = await liveInstalls(ctx.db, p.orgId, workspaceId);
+  if (p.admin) return all;
+  const opens = new Set((await accessibleWorkspaces(ctx.db, p)).map((w) => w.id));
+  return all.filter((i) => opens.has(i.workspaceId) || i.people.some((x) => x.user === p.userId));
+}
+
+/** An install the caller may see, or not found. */
+export async function visibleInstall(ctx: AppContext, p: Principal, id: string): Promise<Install> {
+  const i = await installById(ctx.db, p.orgId, id);
+  if (!i || i.removedAt) throw notFound(`install ${id}`);
+  if (p.admin || i.people.some((x) => x.user === p.userId)) return i;
+  if ((await accessibleWorkspaces(ctx.db, p)).some((w) => w.id === i.workspaceId)) return i;
+  throw notFound(`install ${id}`);
+}
+
+/** The read-back the runtime takes before each run: what it checks the fired event against. */
+export interface ReadBack {
+  readonly id: string;
+  readonly template: string;
+  readonly workspace: string;
+  readonly mode: Install['mode'];
+  readonly model: string | null;
+  readonly on: boolean;
+  readonly by: string | null;
+  readonly person: { readonly address: string; readonly on: boolean } | null;
+  readonly acts: Install['acts'];
+  readonly guidance: string;
+}
+
+/** Whether the caller is the runtime's own agent, made by an org admin: the one reader beside admins and the workspace's people. */
+async function isRunner(ctx: AppContext, p: Principal): Promise<boolean> {
+  const runner = jobRunner(ctx.config);
+  if (!runner || !p.agent || p.token?.kind !== 'automation') return false;
+  const r = await ctx.db.query<{ ok: boolean }>('select (a.name = $2 and u.is_admin) as ok from agents a join users u on u.id = $3 where a.id = $1', [p.agent.id, runner.reader, p.userId]);
+  return r[0]?.ok === true;
+}
+
+/**
+ * One install as the runtime reads it back, for a person when it is
+ * personal. A workspace whose owner stopped its jobs reads as off. The
+ * runtime's agent reads every install; anyone else reads only one they
+ * may see.
+ */
+export async function readBack(ctx: AppContext, p: Principal, id: string, address: string | undefined): Promise<ReadBack> {
+  const i = (await isRunner(ctx, p)) ? await installById(ctx.db, p.orgId, id) : await visibleInstall(ctx, p, id);
+  if (!i || i.removedAt) throw notFound(`install ${id}`);
+  const [view] = await viewsOf(ctx, [i]);
+  const stopped = view!.stopped;
+  const want = address?.trim().toLowerCase();
+  const named = want ? view!.people.find((x) => x.address === want) : undefined;
+  return {
+    id: i.id,
+    template: i.template,
+    workspace: view!.workspace,
+    mode: i.mode,
+    model: i.model,
+    on: !stopped && (i.mode === 'workspace' ? view!.on : view!.people.some((x) => x.on)),
+    by: i.mode === 'workspace' ? view!.by : null,
+    person: i.mode === 'personal' && named ? { address: named.address, on: named.on && !stopped } : null,
+    acts: i.acts,
+    guidance: i.guidance,
+  };
+}
+
+/** A view with its meter and the hub's own counts beside it. */
+export interface MeteredInstall extends InstallView {
+  readonly meter: InstallMeter | null;
+  readonly counts: HubCounts;
+}
+
+/** Each install with what its runs spent and did; the catalog's error when it did not answer, and whether there is a catalog at all. */
+export async function metered(ctx: AppContext, orgId: string, installs: readonly Install[], now = new Date()): Promise<{ readonly installs: MeteredInstall[]; readonly catalog: boolean; readonly error?: string }> {
+  const [views, runs, counts] = await Promise.all([viewsOf(ctx, installs), jobRuns(ctx, orgId, now), hubCounts(ctx, orgId, installs.map((i) => i.id), now)]);
+  const meters = runs ? metersOf(runs.rows, now) : new Map<string, InstallMeter>();
+  const out = views.map((v) => ({ ...v, meter: meters.get(v.id) ?? null, counts: counts.get(v.id)! }));
+  return { installs: out, catalog: runs !== undefined, ...(runs?.error ? { error: runs.error } : {}) };
+}
+
+/** A meter as JSON: a personal job's people as a list. */
+export function meterJson(m: InstallMeter | null): Record<string, unknown> | null {
+  if (!m) return null;
+  return { runs: m.runs, done: m.done, failed: m.failed, open: m.open, month: m.month, unpriced: m.unpriced, months: m.months, people: [...m.people].map(([address, x]) => ({ address, spent: x.spent, runs: x.runs })) };
+}

@@ -115,6 +115,9 @@ export async function memberWorkspaces(db: Db, p: Principal): Promise<Accessible
   return listWorkspaces(db, p, { reach: false });
 }
 
+/** A job template's agent, which reaches the workspaces its template is installed in and holds its token's role there (VAN-3106). */
+const installsReach = (p: Principal): boolean => p.token?.kind === 'automation' && p.token.scope.reach === 'installs';
+
 const MIRROR_LIVE = 'exists (select 1 from workspace_mirrors m where m.workspace_id = w.id and m.live) as mirror_live';
 
 async function listWorkspaces(db: Db, p: Principal, opts: { reach: boolean }): Promise<AccessibleWorkspace[]> {
@@ -133,15 +136,15 @@ async function listWorkspaces(db: Db, p: Principal, opts: { reach: boolean }): P
        )
       where w.org_id = $1 ${disabled}
       group by w.id
-     ${opts.reach ? '' : `having ${rankSql} > 0`}
+     ${opts.reach || installsReach(p) ? '' : `having ${rankSql} > 0`}
       order by w.kind desc, w.name`,
     [p.orgId, p.userId, [...p.teamIds]],
   );
   const out: AccessibleWorkspace[] = [];
   for (const { rank, ...r } of rows) {
     if (p.token?.kind === 'automation' && !scopeReaches(p.token.scope, r.id)) continue;
-    // An admin holds author everywhere, also in a workspace that shares only viewer with them.
-    const granted = cap(Number(rank) >= 2 || p.admin ? 'author' : 'viewer', p);
+    // An admin holds author everywhere, also in a workspace that shares only viewer with them; a job's install is its template agent's grant (VAN-3106).
+    const granted = cap(Number(rank) >= 2 || p.admin || installsReach(p) ? 'author' : 'viewer', p);
     // A locked workspace takes no change to its content from anyone (VAN-3076): every caller acts there as a viewer.
     if (granted) out.push({ ...r, granted, role: workspaceLock(r) ? 'viewer' : granted });
   }

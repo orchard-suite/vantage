@@ -1,0 +1,55 @@
+/** A hub with a catalog and a job runtime on a fake network, an admin, two people, and a team workspace: what the job tests start from. */
+import { expect } from 'bun:test';
+import { testApp, type FakeCall } from '../testing.ts';
+import { putSecret } from '../secrets.ts';
+import { forgetRuns } from './meter.ts';
+
+const ASK = { url: 'https://catalog.example.com', token: 'catalog-ask' };
+export const RUNNER = { events: 'https://runtime-events.example.com/v1/events', token: 'job-runner', pages: 'https://runtime.example.com/' };
+const template = (key: string, runs: string, tools: string) => ({ blueprint: 'agent_template', key, title: key, fields: { version: 2, owner: 'lead@example.com', runs, tools, model: 'claude-model', tested: 'passed' } });
+export const TEMPLATES = [template('goal-coach', 'personal', 'journal: person; items: machine'), template('tidy-up', 'workspace', 'items: machine'), template('brief-writer', 'item', 'items: machine')];
+
+/** What the fake network answers: the runtime's statuses for each event in turn (202 after they run out), and the catalog's agent_run rows. */
+export interface Net {
+  readonly calls: FakeCall[];
+  statuses: { status: number; error?: string }[];
+  runs: unknown[][];
+  down: boolean;
+}
+
+function network(): Net & { fetch: typeof fetch } {
+  const net: Net = { calls: [], statuses: [], runs: [], down: false };
+  const fetch = Object.assign(
+    async (input: string | URL | Request, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      net.calls.push({ url, method: init?.method ?? 'GET', headers: Object.fromEntries(new Headers(init?.headers).entries()), body: typeof init?.body === 'string' ? init.body : undefined });
+      if (url === RUNNER.events) {
+        if (net.down) throw new TypeError('connection refused');
+        const next = net.statuses.shift() ?? { status: 202 };
+        return Response.json(next.error ? { error: next.error } : { state: 'queued' }, { status: next.status });
+      }
+      if (url.includes('/v1/ingest/')) return Response.json(url.endsWith('/v1/ingest/runs') ? { id: 'run-1' } : {});
+      if (url.includes('/v1/entities')) return Response.json({ entities: TEMPLATES });
+      if (url.includes('/v1/query')) return Response.json({ columns: ['install', 'person', 'state', 'cost_usd', 'requested_at', 'run_id'], rows: net.runs.map((values) => ({ blueprint: 'agent_run', key: String(values[5]), values })) });
+      return new Response('{"error":"no route"}', { status: 404 });
+    },
+    { preconnect: () => undefined },
+  );
+  return Object.assign(net, { fetch });
+}
+
+export async function seeded(env: Readonly<Record<string, string>> = {}) {
+  forgetRuns();
+  const net = network();
+  const t = await testApp({ env: { CATALOG_ASK: JSON.stringify(ASK), JOB_RUNNER: JSON.stringify(RUNNER), ...env }, fetch: net.fetch });
+  const ada = await t.bearer('ada', { admin: true });
+  const bob = await t.bearer('bob');
+  const cy = await t.bearer('cy');
+  await putSecret(t.ctx.db, t.ctx.config.SECRETS_KEY, ada.principal.orgId, 'catalog-ask', 'ask-123');
+  await putSecret(t.ctx.db, t.ctx.config.SECRETS_KEY, ada.principal.orgId, 'job-runner', 'runner-secret');
+  const made = await t.json('/api/v1/workspaces', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Shop floor', slug: 'shop-floor' }) });
+  expect(made.status).toBe(201);
+  const wsId = (await t.ctx.db.query<{ id: string }>("select id from workspaces where slug = 'shop-floor'"))[0]!.id;
+  await t.ctx.db.query("insert into grants (id, org_id, workspace_id, role, subject_kind, subject_id) values ('g-bob', $1, $2, 'author', 'user', $3)", [ada.principal.orgId, wsId, bob.principal.userId]);
+  return { t, net, ada, bob, cy, wsId };
+}

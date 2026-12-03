@@ -1,0 +1,258 @@
+/**
+ * The hub fires installed jobs (ORC-0062 point 6); the runtime runs them.
+ * Three things start one: a day of a person's journal saved, item events in
+ * the install's workspace, and a schedule. Each passes through one queued
+ * check before it fires, so a burst of saves or events is one fire, and a
+ * clock alone never starts a model (ORC-4007): the check counts the work
+ * since the last fire first, and fires only when there is some. A journal
+ * day fires a person's run once, after the day's first quiet spell. A fire
+ * past its install's budget, or the organization's cap, holds back and
+ * keeps why. What a fire sends is its own outbox (runner.ts).
+ */
+import type { AppContext } from '../context.ts';
+import type { Db } from '../db/db.ts';
+import { maybe } from '../db/db.ts';
+import { ulid } from '../decisions/ulid.ts';
+import { randomId } from '../crypto.ts';
+import { enqueue, JOBS_CHANNEL } from '../worker/jobs.ts';
+import { cronMatches } from '../worker/cron.ts';
+import { envelope } from '../events/envelope.ts';
+import { INSTALLS, heldWorkspace, installById, installsNaming, isOn, jobSettings, liveInstalls, type Install, type JobTrigger } from './install.ts';
+import { jobRunner, sendKey } from './runner.ts';
+import { jobRuns, metersOf } from './meter.ts';
+
+/** The type of the event a fire sends. */
+export const JOB_FIRED = 'vantage.job.fired';
+/** How long a journal stays still before its day fires. */
+export const JOURNAL_QUIET_MINUTES = 30;
+/** How long after the first item event a fire waits, so a burst is one run. */
+export const ITEM_QUIET_MINUTES = 5;
+/** How many item events one pass reads. */
+export const PASS_BATCH = 500;
+
+/** What started a fire. */
+export type Cause = { readonly journal: string } | { readonly items: number; readonly first: string } | { readonly schedule: string };
+
+/** What one check did: fired a run, held it back and why, or found nothing to do. */
+export interface Fired {
+  readonly install: string;
+  readonly person: string | null;
+  readonly run?: string;
+  readonly held?: string;
+  readonly skipped?: string;
+}
+
+/** The key that keeps one pass over an organization's item events queued at a time. */
+export const passKey = (orgId: string): string => `job-pass:${orgId}`;
+
+/** Queues a pass over the item events once this transaction commits, when an install starts on them. Call inside the transaction that appends the events. */
+export async function queueJobPass(tx: Db, orgId: string): Promise<void> {
+  const rows = await tx.query<{ id: string }>(
+    `insert into jobs (id, org_id, kind, payload, run_at, max_attempts, dedupe_key)
+     select $1, $2, 'job-pass', '{}'::jsonb, now(), 3, $3 where exists (select 1 from job_installs where org_id = $2 and removed_at is null and trigger ->> 'on' = 'item')
+     on conflict do nothing returning id`,
+    [randomId(), orgId, passKey(orgId)],
+  );
+  if (rows.length) await tx.notify(JOBS_CHANNEL, rows[0]!.id);
+}
+
+/** Queues one check of an install for a person, at `runAt`; with `later`, a check already queued moves to `runAt`, so a burst waits for its quiet spell. */
+async function queueCheck(db: Db, orgId: string, payload: Record<string, unknown>, key: string, runAt: Date, later: boolean): Promise<void> {
+  const rows = await db.query<{ id: string }>(
+    `insert into jobs (id, org_id, kind, payload, run_at, max_attempts, dedupe_key) values ($1, $2, 'job-check', $3, $4, 3, $5)
+     on conflict (dedupe_key) where state = 'queued' do ${later ? 'update set run_at = greatest(jobs.run_at, excluded.run_at), updated_at = now()' : 'nothing'} returning id`,
+    [randomId(), orgId, JSON.stringify(payload), runAt, key],
+  );
+  if (rows.length) await db.notify(JOBS_CHANNEL, rows[0]!.id);
+}
+
+/** A journal day saved by a person: each personal job on for them that starts on their journal checks once the day is quiet. */
+export async function journalSaved(ctx: AppContext, orgId: string, userId: string, day: string, now = new Date()): Promise<number> {
+  if (!jobRunner(ctx.config)) return 0;
+  const installs = (await installsNaming(ctx.db, orgId, userId)).filter((i) => i.trigger.on === 'journal' && isOn(i, userId));
+  for (const i of installs) {
+    // The day fires once: a fire already kept for it needs no check.
+    if (await maybe(ctx.db, 'select 1 as x from job_fires where key = $1', [journalKey(i.id, userId, day)])) continue;
+    await queueCheck(ctx.db, orgId, { install: i.id, person: userId, journal: day }, `job-check:${i.id}:${userId}:${day}`, new Date(now.getTime() + JOURNAL_QUIET_MINUTES * 60_000), true);
+  }
+  return installs.length;
+}
+
+const journalKey = (install: string, person: string, day: string): string => `journal:${install}:${person}:${day}`;
+
+/** The agents named for a template: the job's own agent, whose changes never fire it. */
+async function templateAgents(db: Db, orgId: string, template: string): Promise<string[]> {
+  return (await db.query<{ id: string }>('select id from agents where org_id = $1 and name = $2', [orgId, template])).map((r) => r.id);
+}
+
+/** One pass over the item events since the bookmark: each install they concern checks once its quiet spell is over. */
+export async function jobPass(ctx: AppContext, orgId: string, now = new Date()): Promise<{ read: number; checks: number }> {
+  const installs = (await liveInstalls(ctx.db, orgId)).filter((i) => i.trigger.on === 'item');
+  const mark = await maybe<{ position: string }>(ctx.db, 'select position from job_cursors where org_id = $1', [orgId]);
+  // The first pass starts at the newest event: an install fires on what happens after it, never on history.
+  if (!mark) {
+    await ctx.db.query('insert into job_cursors (org_id, position) select $1, coalesce(max(position), 0) from item_events where org_id = $1 on conflict do nothing', [orgId]);
+    return { read: 0, checks: 0 };
+  }
+  const events = await ctx.db.query<{ position: string; workspace_id: string; actor_id: string | null; agent_id: string | null; type: string; prefix: string }>(
+    `select e.position, i.workspace_id, e.actor_id, e.agent_id, e.type, k.prefix from item_events e join items i on i.id = e.item_id join item_kinds k on k.id = i.kind_id
+      where e.org_id = $1 and e.position > $2 order by e.position limit ${PASS_BATCH}`,
+    [orgId, mark.position],
+  );
+  let checks = 0;
+  if (jobRunner(ctx.config)) {
+    for (const i of installs) {
+      const own = new Set(await templateAgents(ctx.db, orgId, i.template));
+      const hits = events.filter((e) => e.workspace_id === i.workspaceId && matchesItem(i.trigger, e.type, e.prefix) && !(e.agent_id && own.has(e.agent_id)));
+      const people = i.mode === 'workspace' ? (hits.length && isOn(i) ? [null] : []) : [...new Set(hits.map((e) => e.actor_id).filter((u): u is string => !!u && isOn(i, u)))];
+      for (const person of people) {
+        await queueCheck(ctx.db, orgId, { install: i.id, person, items: true }, `job-check:${i.id}:${person ?? 'workspace'}:items`, new Date(now.getTime() + ITEM_QUIET_MINUTES * 60_000), false);
+        checks++;
+      }
+    }
+  }
+  const last = events.at(-1)?.position;
+  if (last) await ctx.db.query('update job_cursors set position = greatest(position, $2) where org_id = $1', [orgId, last]);
+  if (events.length === PASS_BATCH) await enqueue(ctx.db, { orgId, kind: 'job-pass', payload: {}, dedupeKey: passKey(orgId) });
+  return { read: events.length, checks };
+}
+
+function matchesItem(t: JobTrigger, type: string, prefix: string): boolean {
+  return t.on === 'item' && t.events.includes(type as never) && (!t.kinds?.length || t.kinds.includes(prefix));
+}
+
+/** The installs on a schedule due in the minute containing `at`, across organizations. */
+export async function dueInstalls(db: Db, at: Date): Promise<{ id: string; orgId: string }[]> {
+  const rows = await db.query<{ id: string; org_id: string; cron: string }>("select id, org_id, trigger ->> 'cron' as cron from job_installs where removed_at is null and trigger ->> 'on' = 'schedule'");
+  return rows.filter((r) => cronMatches(r.cron, at)).map((r) => ({ id: r.id, orgId: r.org_id }));
+}
+
+/** A schedule's minute: the install checks at once, for the workspace or for each person it is on for. */
+export async function scheduleDue(ctx: AppContext, orgId: string, installId: string, minute: string): Promise<Fired[]> {
+  const i = await installById(ctx.db, orgId, installId);
+  if (!i || i.removedAt || i.trigger.on !== 'schedule') return [];
+  const people = i.mode === 'workspace' ? [null] : i.people.filter((x) => x.on).map((x) => x.user);
+  const out: Fired[] = [];
+  for (const person of people) out.push(await check(ctx, { install: i.id, person, schedule: minute }, orgId));
+  return out;
+}
+
+/** When an install last fired for a person (held fires aside), or when it was turned on for them. */
+async function since(db: Db, i: Install, person: string | null): Promise<Date> {
+  const last = await maybe<{ at: Date }>(db, `select max(at) as at from job_fires where install_id = $1 and ${person ? 'person = $2' : 'person is null'} and held is null`, person ? [i.id, person] : [i.id]);
+  const on = person ? i.people.find((x) => x.user === person)?.at : i.onAt;
+  return new Date(last?.at ?? on ?? i.installedAt);
+}
+
+/**
+ * The plain check (ORC-4007): how much changed for the job since it last
+ * ran, read from the hub's own records with no model. Item events in the
+ * install's workspace (a personal job's person's own, for a personal job),
+ * of the trigger's types and kinds, and journal days saved there; the
+ * job's own agent's changes never count.
+ */
+export async function workSince(ctx: AppContext, i: Install, person: string | null, from: Date): Promise<{ items: number; first: string | null; journal: number }> {
+  const own = await templateAgents(ctx.db, i.orgId, i.template);
+  const t = i.trigger;
+  const types = t.on === 'item' ? [...t.events] : null;
+  const kinds = t.on === 'item' && t.kinds?.length ? [...t.kinds] : null;
+  const items = await ctx.db.query<{ n: number; first: string | null }>(
+    `select count(*)::int as n, min(i.key) as first from item_events e join items i on i.id = e.item_id join item_kinds k on k.id = i.kind_id
+      where e.org_id = $1 and i.workspace_id = $2 and e.at > $3 and (e.agent_id is null or not (e.agent_id = any($4::text[])))
+        and ($5::text is null or e.actor_id = $5) and ($6::text[] is null or e.type = any($6::text[])) and ($7::text[] is null or k.prefix = any($7::text[]))`,
+    [i.orgId, i.workspaceId, from, own, person, types, kinds],
+  );
+  const journal = t.on === 'item' ? 0 : Number((await ctx.db.query<{ n: number }>('select count(*)::int as n from journal_versions where org_id = $1 and created_at > $2 and ($3::text is null or author_user_id = $3) and ($3::text is not null or workspace_id = $4)', [i.orgId, from, person, i.workspaceId]))[0]?.n ?? 0);
+  return { items: Number(items[0]?.n ?? 0), first: items[0]?.first ?? null, journal };
+}
+
+/** One queued check: an item burst, a quiet journal day, or a schedule's minute. It fires only when the work is there. */
+export async function check(ctx: AppContext, payload: Record<string, unknown>, orgId: string): Promise<Fired> {
+  const id = String(payload['install']);
+  const person = typeof payload['person'] === 'string' ? payload['person'] : null;
+  const i = await installById(ctx.db, orgId, id);
+  if (!i) return { install: id, person, skipped: 'no such install' };
+  // An install that may not fire now counts no work.
+  const why = await notEligible(ctx, i, person);
+  if (why) return { install: id, person, skipped: why };
+  if (typeof payload['journal'] === 'string') return fireInstall(ctx, i, person, { journal: payload['journal'] }, journalKey(i.id, person ?? '', payload['journal']));
+  const from = await since(ctx.db, i, person);
+  const work = await workSince(ctx, i, person, from);
+  if (!work.items && !work.journal) {
+    ctx.log.info('jobs.check.idle', { install: i.id, person, since: from.toISOString() });
+    return { install: i.id, person, skipped: `nothing changed since ${from.toISOString()}` };
+  }
+  const cause: Cause = typeof payload['schedule'] === 'string' ? { schedule: payload['schedule'] } : { items: work.items, first: work.first ?? '' };
+  return fireInstall(ctx, i, person, cause);
+}
+
+/** Why a fire for this install and person may not go now, before any budget: off, removed, or stopped. */
+async function notEligible(ctx: AppContext, i: Install, person: string | null): Promise<string | undefined> {
+  if (i.removedAt) return 'the install was removed';
+  if (!isOn(i, person ?? undefined)) return person ? 'the job is off for its person' : 'the job is off';
+  if (await heldWorkspace(ctx.db, i.workspaceId)) return "the workspace's jobs are stopped";
+  return undefined;
+}
+
+/** Why a fire holds back for money: the install is at its budget, the organization at its cap, or the meter cannot say. */
+async function overBudget(ctx: AppContext, i: Install, now: Date): Promise<string | undefined> {
+  const settings = await jobSettings(ctx.db, i.orgId);
+  if (i.budget === null && settings.cap === null) return undefined;
+  const runs = await jobRuns(ctx, i.orgId, now);
+  if (!runs) return 'a budget is set, but this hub reads no catalog to meter it';
+  if (runs.error) return `the meter could not be read: ${runs.error}`;
+  const meters = metersOf(runs.rows, now);
+  if (i.budget !== null && (meters.get(i.id)?.month ?? 0) >= i.budget) return 'the job is at its budget for the month';
+  // The cap counts every job's runs this month, an install removed since among them: the money was spent.
+  const total = [...meters.values()].reduce((s, m) => s + m.month, 0);
+  if (settings.cap !== null && total >= settings.cap) return 'the organization is at its cap for jobs this month';
+  return undefined;
+}
+
+/**
+ * Fires one run of an install for its person (a personal job) or its
+ * workspace: keeps the fire and its event in one transaction, unless a
+ * budget holds it back, and queues its sending. A fire under a key that
+ * fired before is that fire.
+ */
+export async function fireInstall(ctx: AppContext, i: Install, person: string | null, cause: Cause, key?: string, now = new Date()): Promise<Fired> {
+  const log = ctx.log.child({ task: 'jobs.fire', install: i.id });
+  if (!jobRunner(ctx.config)) return { install: i.id, person, skipped: 'JOB_RUNNER is not set' };
+  const why = await notEligible(ctx, i, person);
+  if (why) {
+    log.info('jobs.fire.skipped', { person, why });
+    return { install: i.id, person, skipped: why };
+  }
+  const held = await overBudget(ctx, i, now);
+  const ws = (await ctx.db.query<{ slug: string }>('select slug from workspaces where id = $1', [i.workspaceId]))[0]!.slug;
+  const address = person ? ((await maybe<{ email: string | null }>(ctx.db, 'select lower(email) as email from users where id = $1', [person]))?.email ?? null) : null;
+  if (person && !address) return { install: i.id, person, skipped: 'its person has no sign-in address' };
+  const fireId = ulid();
+  const run = `job-${i.id}-${fireId.toLowerCase()}`;
+  const trigger = 'journal' in cause ? { on: 'journal', day: cause.journal } : 'schedule' in cause ? { on: 'schedule', cron: i.trigger.on === 'schedule' ? i.trigger.cron : '', minute: cause.schedule } : { on: 'item', items: cause.items, first: cause.first };
+  const subject = `${INSTALLS}/${i.id}`;
+  const event = envelope({
+    id: fireId,
+    source: ctx.config.PUBLIC_URL,
+    type: JOB_FIRED,
+    subject,
+    time: now.toISOString(),
+    suite: { actor: 'system:hub', authority: `install:${i.id}`, cause: 'journal' in cause ? `journal:${cause.journal}` : 'schedule' in cause ? `schedule:${cause.schedule}` : `items:${cause.first}`, effects: [subject] },
+    data: { install: i.id, template: i.template, workspace: ws, mode: i.mode, ...(address ? { person: address } : {}), run, trigger, acts: i.acts, ...(i.model ? { model: i.model } : {}), ...(i.guidance ? { guidance: i.guidance } : {}) },
+  });
+  const kept = await ctx.db.transaction(async (tx) => {
+    const rows = await tx.query<{ id: string }>('insert into job_fires (id, org_id, install_id, person, run, key, at, cause, held, event, next_at) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $7) on conflict (key) do nothing returning id', [fireId, i.orgId, i.id, person, run, key ?? null, now, JSON.stringify(cause), held ?? null, JSON.stringify(event)]);
+    if (!rows.length) return false;
+    if (!held) {
+      const job = await tx.query<{ id: string }>("insert into jobs (id, org_id, kind, payload, run_at, max_attempts, dedupe_key) values ($1, $2, 'job-send', '{}'::jsonb, now(), 3, $3) on conflict do nothing returning id", [randomId(), i.orgId, sendKey(i.orgId)]);
+      if (job.length) await tx.notify(JOBS_CHANNEL, job[0]!.id);
+    }
+    return true;
+  });
+  if (!kept) {
+    const was = await maybe<{ run: string; held: string | null }>(ctx.db, 'select run, held from job_fires where key = $1', [key]);
+    return { install: i.id, person, ...(was ? { run: was.run } : {}), ...(was?.held ? { held: was.held } : {}) };
+  }
+  log.info('jobs.fired', { run, person, held: held ?? null, cause });
+  return { install: i.id, person, run, ...(held ? { held } : {}) };
+}

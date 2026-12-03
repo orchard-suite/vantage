@@ -2,7 +2,7 @@
  * Pushes one organization's inventory to the estate's catalog (VAN-3021,
  * ORC-0051 point 10): offer the kinds, open a snapshot run under the
  * organization's own scope, send every entity (each person's load among
- * them, VAN-3088, and each program's labor cost by month, ORC-4012) in
+ * them, VAN-3088, what runs on its own, ORC-0062, and each program's labor cost by month, ORC-4012) in
  * batches, and commit, so a
  * thing Vantage no longer holds leaves the catalog. A push that would send
  * what the last one sent sends nothing. The hub stays the source: the
@@ -18,6 +18,7 @@ import { inventoryOf, type Entity } from './inventory.ts';
 import { approvalsOf } from './approvals.ts';
 import { peopleOf } from './people.ts';
 import { laborOf } from './labor.ts';
+import { runnersOf } from './runners.ts';
 import { CatalogPushSchema, type CatalogPush } from './setting.ts';
 
 /** The most entities one batch carries, as the catalog's ingest takes them. */
@@ -69,7 +70,7 @@ export async function pushCatalog(ctx: AppContext, orgId: string): Promise<Pushe
     return { status: 'off', entities: 0, approvals: 0 };
   }
   const hub = ctx.config.PUBLIC_URL.replace(/\/$/, '');
-  const inventory = [...(await inventoryOf(ctx.dbRead, orgId, hub)), ...(await peopleOf(ctx.dbRead, orgId)), ...(await laborOf(ctx, orgId))];
+  const inventory = [...(await inventoryOf(ctx.dbRead, orgId, hub)), ...(await runnersOf(ctx.dbRead, orgId, hub)), ...(await peopleOf(ctx.dbRead, orgId)), ...(await laborOf(ctx, orgId))];
   const approvals = setting.approvals ? await approvalsOf(ctx.dbRead, orgId, hub, setting.approvals) : [];
   const all = [...inventory, ...approvals];
   const hash = hashOf(all);

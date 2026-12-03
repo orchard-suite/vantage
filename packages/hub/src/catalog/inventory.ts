@@ -2,7 +2,8 @@
  * What one organization offers the catalog as inventory (VAN-3021): every
  * thing of its team workspaces, as entities of the kinds in `kinds.ts`,
  * keyed by the organization's slug so two organizations of one hub never
- * share a key. A personal workspace and everything in it stay out. An
+ * share a key. A personal workspace is listed with its owner, and
+ * of what it holds only its job installs travel. An
  * entity carries what the hub knows of the thing (its state, labels, and
  * links), never its text.
  */
@@ -13,6 +14,7 @@ import { scopeName, type EditionBody, type Manifest } from '../standards/model.t
 import { BLUEPRINTS, PREFIX } from './kinds.ts';
 import type { TermRow } from '../glossary/store.ts';
 import { termScope } from '../glossary/reach.ts';
+import { levelOf } from '../scopes/level.ts';
 
 /** One entity as the catalog's ingest takes it. */
 export interface Entity {
@@ -39,9 +41,13 @@ export async function inventoryOf(db: Db, orgId: string, hub: string): Promise<E
   const at = (path: string): string => `${hub}${path}`;
   const out: Entity[] = [];
 
-  const workspaces = await db.query<{ id: string; slug: string; name: string; scope: string | null }>(`select w.id, w.slug, w.name, w.scope from workspaces w where w.org_id = $1 and ${TEAM} order by w.slug`, [orgId]);
-  const wsKey = new Map(workspaces.map((w) => [w.id, k(w.slug)]));
-  for (const w of workspaces) out.push({ blueprint: `${PREFIX}workspace`, key: k(w.slug), title: w.name, fields: kept({ slug: w.slug, scope: w.scope, url: at(`/w/${encodeURIComponent(w.slug)}`) }), relations: {} });
+  // Every workspace in service, a personal one too (its owner and its installs, never its contents).
+  const workspaces = await db.query<{ id: string; slug: string; name: string; kind: string; scope: string | null; level: string | null; owner: string | null }>(
+    'select w.id, w.slug, w.name, w.kind, w.scope, w.level, (select coalesce(u.email, u.id) from users u where u.id = w.owner_user_id) as owner from workspaces w where w.org_id = $1 and w.disabled_at is null order by w.slug',
+    [orgId],
+  );
+  const wsKey = new Map(workspaces.filter((w) => w.kind === 'team').map((w) => [w.id, k(w.slug)]));
+  for (const w of workspaces) out.push({ blueprint: `${PREFIX}workspace`, key: k(w.slug), title: w.name, fields: kept({ slug: w.slug, kind: w.kind, scope: w.scope, owner: w.owner, level: levelOf(w.level), url: at(`/w/${encodeURIComponent(w.slug)}`) }), relations: {} });
 
   const docs = await db.query<{ id: string; ws: string; wslug: string; slug: string; name: string; updated_at: Date }>(
     `select d.id, d.workspace_id as ws, w.slug as wslug, d.slug, d.name, d.updated_at from documents d join workspaces w on w.id = d.workspace_id where d.org_id = $1 and ${TEAM} and not exists (select 1 from item_kinds ik where ik.document_id = d.id) order by w.slug, d.slug`,
@@ -184,7 +190,7 @@ const RELATIONS = new Map(BLUEPRINTS.map((b) => [b.id, b.relations]));
  * bare key: the catalog reads a key that holds a colon, as a scope's name
  * does, as a kind and a key.
  */
-function withIds(e: Entity): Entity {
+export function withIds(e: Entity): Entity {
   const defs = RELATIONS.get(e.blueprint) ?? {};
   const id = (target: string, key: string): string => `${target}:${key}`;
   const relations = Object.fromEntries(

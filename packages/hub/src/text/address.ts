@@ -4,7 +4,7 @@
  * estate's standard settings, the favorite workspaces, one scope's built standard, the conflicts
  * between lines and one conflict, the exceptions to lines and one
  * exception, the standing delegations and one delegation, the routines and
- * one routine, the budgets, the caller's
+ * one routine, the budgets, the job installs and one install, the caller's
  * own work, a scope's status editions, a program, agent runs, a set of items named by
  * a query (`?owner: me state: open`), the saved queries and one of them,
  * a workspace's journal and one of its days, the organization's time settings and a
@@ -59,6 +59,10 @@ export type Address =
   | { readonly kind: 'routines'; readonly part?: string }
   /** One routine, by its number; a patch of its header changes, pauses, or ends it; `#runs` lists what it fired. */
   | { readonly kind: 'routine'; readonly number: number; readonly part?: string }
+  /** The job installs the caller sees (VAN-3106), each with its meter. */
+  | { readonly kind: 'installs'; readonly part?: string }
+  /** One job install, by id: its settings, whom it serves, its meter, and its history. */
+  | { readonly kind: 'install'; readonly id: string; readonly part?: string }
   /** The budgets on agents and routines the caller may read (VAN-3054); a write sets them. */
   | { readonly kind: 'budgets'; readonly part?: string }
   /** A scope's status update (VAN-3031): the draft or the next edition at `status/<scope>`, edition n at `status/<scope>@<n>`. */
@@ -171,6 +175,12 @@ export function parseAddress(text: string | undefined): Address {
     if (!Number.isInteger(n) || n < 1) throw badRequest(`${raw} is not an address; a routine is routines/<number>`);
     return { kind: 'routine', number: n, ...withPart };
   }
+  if (head === 'installs') return { kind: 'installs', ...withPart };
+  if (head.startsWith('installs/')) {
+    const id = head.slice('installs/'.length);
+    if (!/^ins_[0-9a-z]+$/.test(id)) throw badRequest(`${raw} is not an address; a job install is installs/<id>, such as installs/ins_01h...`);
+    return { kind: 'install', id, ...withPart };
+  }
   if (head === 'budgets') return { kind: 'budgets', ...withPart };
   if (head.startsWith('conflicts/')) {
     const n = Number(head.slice('conflicts/'.length));
@@ -234,7 +244,10 @@ export function thingAddress(a: Address): string {
       return `delegations/${a.number}`;
     case 'routines':
     case 'budgets':
+    case 'installs':
       return a.kind;
+    case 'install':
+      return `installs/${a.id}`;
     case 'routine':
       return `routines/${a.number}`;
     case 'time':

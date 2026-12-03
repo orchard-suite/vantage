@@ -13,6 +13,7 @@ const ACCOUNT_LINE: Record<string, string> = {
   preferences: 'The look, density, dates, names, start page, and your deputy',
   notifications: 'What reaches your email, and what waits on the Desk',
   tokens: 'Your agents, tokens, apps, and how to connect an agent',
+  jobs: 'The agent jobs that work for you or in your spaces, and their switches',
 };
 
 const ADMIN_LINE: Record<AdminPage, string> = {
@@ -23,6 +24,7 @@ const ADMIN_LINE: Record<AdminPage, string> = {
   governance: 'Findings, who rules each workspace, records waiting',
   revisions: 'What the hub model spent, against its limits',
   spend: 'What agent runs cost, by agent and by space',
+  jobs: 'Install agent jobs into workspaces, and what each one spends',
   flows: 'What comes in through connectors and goes out in publications',
   hub: 'Organization pins and how the deployment is set',
 };

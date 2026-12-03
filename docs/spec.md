@@ -2244,6 +2244,24 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   to the template's agent: the routines on that delegation fire and the
   event goes onto the broker. The hub starts no sandbox and calls no
   runtime.
+- **Jobs** (VAN-3106, ORC-0062). A job is an agent template the
+  catalog's `agent_template` says runs as a workspace job or a personal
+  job. Only an org admin installs one into a workspace, on request, and
+  the install is the consent: it names the people a personal job serves,
+  who must open the workspace. A workspace job is its owner's switch; a
+  personal job is each named person's, through the runtime's consent page
+  when it acts as them; an admin switches either for anyone. A trigger
+  (a saved journal day, item events, or a cron schedule) passes a plain
+  check before it fires, so a clock alone never fires a run (ORC-4007).
+  A fire past the install's budget or the organization's cap holds back;
+  any other is posted straight to the runtime's events address with a
+  bearer token as a `vantage.job.fired` CloudEvent, tried again until it
+  is taken or refused, and keyed by its run id. The runtime reads the
+  install back at `/api/v1/installs/<id>?person=`. Each switch shows a
+  meter from the catalog's `agent_run` entries; an admin sees every
+  workspace's and job's spend. A template's agent token made with
+  `workspace: installs` reaches only the workspaces its template is
+  installed in. The in-hub loop of VAN-3082 is not built.
 - **Proposals.** A change a background run may not make alone, or one a
   person puts before others to accept, is an item of the shipped kind
   `proposal`, and an agent in a session never proposes to its own person
@@ -2491,9 +2509,15 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   on each is in the record that decides it (VAN-0002).
 - **Catalog.** The hub pushes an inventory of its workspaces,
   documents, registries, records, standard editions and lines,
-  exceptions, conflicts, kinds, items, delegations, and each person's
-  load (`vantage_person`, VAN-3088) to the estate's catalog under its own
-  prefix, on every change, and what waits on a steward or an owner as the
+  exceptions, conflicts, kinds, items, delegations, each person's load
+  (`vantage_person`, VAN-3088), and what runs on its own (agents,
+  routines, job installs, connectors, and publications, ORC-0062) to the
+  estate's catalog under its own prefix, on every change. Every workspace
+  goes, with its owner and level; a personal one carries only its owner
+  and the jobs installed in it. A job install carries its mode, budget,
+  guidance, model, template, the people it serves, and who turned it on,
+  so one query answers which jobs run where and who turned each on. The
+  push also sends what waits on a steward or an owner as the
   catalog's approvals (VAN-3021). With `people` in `CATALOG_PUSH`, a
   `vantage_person` relates to the estate's kind for people, which the
   estate's relation rule links by email and its access rule opens only

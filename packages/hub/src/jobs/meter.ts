@@ -1,0 +1,189 @@
+/**
+ * Each job's meter (VAN-3082, ORC-0062 point 9). The runtime records every
+ * run in the catalog as an `agent_run` entry naming its workspace, its
+ * install, its person, and its cost; the hub reads those entries through
+ * its catalog setting (CATALOG_ASK) and keeps none of its own. Beside them
+ * it counts what only it knows: the fires it held back and why, and what
+ * each install's runs changed here (the changes, the ones a person undid,
+ * and the proposals accepted and declined), read by the runs' ids.
+ */
+import { z } from 'zod';
+import type { AppContext } from '../context.ts';
+import { secretResolver } from '../secrets.ts';
+import { addMonths, monthKey, monthStart } from '../day.ts';
+import { catalogAsk } from '../catalog/setting.ts';
+import { ASK_TIMEOUT_MS } from '../catalog/ask.ts';
+
+/** The catalog blueprint the runtime records each run in. */
+export const RUN_BLUEPRINT = 'agent_run';
+/** How long one organization's runs, once read, answer again before the catalog is asked anew. */
+export const METER_TTL_MS = 60_000;
+/** How many months a meter reads back. */
+export const METER_MONTHS = 6;
+
+const COLUMNS = ['install', 'person', 'state', 'cost_usd', 'requested_at', 'run_id'] as const;
+
+/** One run of an installed job, as the catalog has it. */
+export interface JobRun {
+  readonly install: string;
+  /** A personal job's person, by address. */
+  readonly person: string | null;
+  readonly state: string;
+  /** Its cost in US dollars, or null while the runtime could not price it. */
+  readonly cost: number | null;
+  readonly at: string;
+  readonly run: string | null;
+}
+
+/** What one install's runs did, over the months the meter reads. */
+export interface InstallMeter {
+  readonly runs: number;
+  readonly done: number;
+  readonly failed: number;
+  /** Runs still going. */
+  readonly open: number;
+  /** Spent this month, and in each month the meter reads, oldest first. */
+  readonly month: number;
+  readonly months: readonly { readonly month: string; readonly spent: number; readonly runs: number }[];
+  /** Runs the runtime could not price. */
+  readonly unpriced: number;
+  /** Spent this month by each person, for a personal job. */
+  readonly people: ReadonlyMap<string, { readonly spent: number; readonly runs: number }>;
+}
+
+/** The runs of an organization, read once a minute at most, or why the catalog did not answer. */
+export interface Runs {
+  readonly rows: readonly JobRun[];
+  readonly error?: string;
+}
+
+const QueryAnswer = z.object({ columns: z.array(z.unknown()).default([]), rows: z.array(z.object({ values: z.array(z.unknown()) }).loose()).default([]), truncated: z.boolean().optional() }).loose();
+
+const cache = new Map<string, { at: number; runs: Runs }>();
+
+/** Forgets what was read, so the next read asks the catalog: a test's fresh start. */
+export const forgetRuns = (): void => cache.clear();
+
+const text = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : Array.isArray(v) && typeof v[0] === 'string' ? v[0] : null);
+const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'string' && v.trim() && Number.isFinite(Number(v)) ? Number(v) : null);
+
+/**
+ * The runs of installed jobs in the months the meter reads, from the
+ * catalog. Undefined when the hub reads no catalog. A catalog that fails
+ * answers no rows and says why; it is asked again on the next read.
+ */
+export async function jobRuns(ctx: AppContext, orgId: string, now = new Date()): Promise<Runs | undefined> {
+  const setting = catalogAsk(ctx.config);
+  if (!setting) return undefined;
+  const hit = cache.get(orgId);
+  if (hit && now.getTime() - hit.at < METER_TTL_MS) return hit.runs;
+  const log = ctx.log.child({ task: 'jobs.meter', orgId });
+  const started = Date.now();
+  const since = addMonths(monthStart(now), -(METER_MONTHS - 1));
+  try {
+    const token = await secretResolver(ctx.db, ctx.config.SECRETS_KEY, orgId, log)(setting.token);
+    const res = await ctx.fetch(`${setting.url}/v1/query`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      signal: AbortSignal.timeout(ASK_TIMEOUT_MS),
+      body: JSON.stringify({ sources: [{ blueprint: RUN_BLUEPRINT, clauses: [{ field: 'install', op: 'exists', value: '' }, { field: 'requested_at', op: 'gte', value: since.toISOString() }] }], columns: COLUMNS }),
+    });
+    const said = await res.text();
+    if (!res.ok) throw new Error(`the catalog answered ${res.status}: ${said.slice(0, 200)}`);
+    const answer = QueryAnswer.parse(said ? JSON.parse(said) : {});
+    // One catalog serves every organization of the hub: each keeps only the runs of its own installs.
+    const ours = new Set((await ctx.db.query<{ id: string }>('select id from job_installs where org_id = $1', [orgId])).map((r) => r.id));
+    const rows: JobRun[] = [];
+    for (const r of answer.rows) {
+      const [install, person, state, cost, at, run] = COLUMNS.map((_, n) => r.values[n]);
+      const id = text(install);
+      const when = text(at);
+      if (!id || !when || !ours.has(id)) continue;
+      rows.push({ install: id, person: text(person)?.toLowerCase() ?? null, state: text(state) ?? 'unknown', cost: num(cost), at: new Date(when).toISOString(), run: text(run) });
+    }
+    if (answer.truncated) log.warn('jobs.meter.truncated', { rows: rows.length });
+    log.info('jobs.meter.read', { rows: rows.length, ms: Date.now() - started });
+    const runs = { rows };
+    cache.set(orgId, { at: now.getTime(), runs });
+    return runs;
+  } catch (err) {
+    const error = (err as Error).name === 'TimeoutError' ? 'the catalog did not answer in time' : (err as Error).message;
+    log.warn('jobs.meter.failed', { error, ms: Date.now() - started });
+    return { rows: [], error };
+  }
+}
+
+const DONE = new Set(['done', 'succeeded', 'accepted', 'landed', 'released']);
+const FAILED = new Set(['failed', 'stalled', 'withdrawn', 'declined', 'refused', 'cancelled']);
+
+/** Folds the runs into one meter per install. */
+export function metersOf(rows: readonly JobRun[], now = new Date()): Map<string, InstallMeter> {
+  const thisMonth = monthKey(now);
+  const months = Array.from({ length: METER_MONTHS }, (_, n) => monthKey(addMonths(monthStart(now), n - (METER_MONTHS - 1))));
+  const out = new Map<string, { runs: number; done: number; failed: number; open: number; month: number; unpriced: number; byMonth: Map<string, { spent: number; runs: number }>; people: Map<string, { spent: number; runs: number }> }>();
+  for (const r of rows) {
+    const m = out.get(r.install) ?? { runs: 0, done: 0, failed: 0, open: 0, month: 0, unpriced: 0, byMonth: new Map(months.map((k) => [k, { spent: 0, runs: 0 }])), people: new Map() };
+    out.set(r.install, m);
+    m.runs++;
+    if (DONE.has(r.state)) m.done++;
+    else if (FAILED.has(r.state)) m.failed++;
+    else m.open++;
+    if (r.cost === null) m.unpriced++;
+    const k = monthKey(r.at);
+    const slot = m.byMonth.get(k);
+    if (slot) {
+      slot.runs++;
+      slot.spent += r.cost ?? 0;
+    }
+    if (k === thisMonth) {
+      m.month += r.cost ?? 0;
+      if (r.person) {
+        const p = m.people.get(r.person) ?? { spent: 0, runs: 0 };
+        p.spent += r.cost ?? 0;
+        p.runs++;
+        m.people.set(r.person, p);
+      }
+    }
+  }
+  return new Map([...out].map(([id, m]) => [id, { runs: m.runs, done: m.done, failed: m.failed, open: m.open, month: m.month, unpriced: m.unpriced, people: m.people, months: [...m.byMonth].map(([month, x]) => ({ month, spent: x.spent, runs: x.runs })) }]));
+}
+
+/** What an install's runs did here, and the fires it held back, this month. */
+export interface HubCounts {
+  readonly fired: number;
+  readonly held: number;
+  /** Why fires held back this month, by reason, most first. */
+  readonly holds: readonly { readonly why: string; readonly n: number }[];
+  readonly refused: number;
+  readonly changes: number;
+  readonly undone: number;
+  readonly accepted: number;
+  readonly declined: number;
+}
+
+/** The hub's own counts for each of these installs, this month. */
+export async function hubCounts(ctx: AppContext, orgId: string, installs: readonly string[], now = new Date()): Promise<Map<string, HubCounts>> {
+  const out = new Map<string, HubCounts>();
+  if (!installs.length) return out;
+  const since = monthStart(now);
+  const fires = await ctx.db.query<{ install_id: string; fired: number; held: number; refused: number }>(
+    "select install_id, count(*) filter (where held is null)::int as fired, count(*) filter (where held is not null)::int as held, count(*) filter (where refused is not null)::int as refused from job_fires where org_id = $1 and install_id = any($2::text[]) and at >= $3 group by install_id",
+    [orgId, installs, since],
+  );
+  const holds = await ctx.db.query<{ install_id: string; held: string; n: number }>('select install_id, held, count(*)::int as n from job_fires where org_id = $1 and install_id = any($2::text[]) and at >= $3 and held is not null group by install_id, held order by n desc', [orgId, installs, since]);
+  const work = await ctx.db.query<{ install_id: string; changes: number; undone: number; accepted: number; declined: number }>(
+    `select f.install_id,
+            (select count(*)::int from item_events e where e.org_id = $1 and e.run = any(array_agg(f.run))) as changes,
+            (select count(*)::int from undone_events u where u.org_id = $1 and u.run = any(array_agg(f.run))) as undone,
+            (select count(*)::int from items i where i.org_id = $1 and i.state = 'accepted' and exists (select 1 from item_events c where c.item_id = i.id and c.type = 'created' and c.run = any(array_agg(f.run)))) as accepted,
+            (select count(*)::int from items i where i.org_id = $1 and i.state = 'declined' and exists (select 1 from item_events c where c.item_id = i.id and c.type = 'created' and c.run = any(array_agg(f.run)))) as declined
+       from job_fires f where f.org_id = $1 and f.install_id = any($2::text[]) and f.at >= $3 and f.held is null group by f.install_id`,
+    [orgId, installs, since],
+  );
+  for (const id of installs) {
+    const f = fires.find((x) => x.install_id === id);
+    const w = work.find((x) => x.install_id === id);
+    out.set(id, { fired: f?.fired ?? 0, held: f?.held ?? 0, refused: f?.refused ?? 0, holds: holds.filter((h) => h.install_id === id).map((h) => ({ why: h.held, n: h.n })), changes: w?.changes ?? 0, undone: w?.undone ?? 0, accepted: w?.accepted ?? 0, declined: w?.declined ?? 0 });
+  }
+  return out;
+}

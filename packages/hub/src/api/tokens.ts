@@ -19,6 +19,8 @@ import { CHANNELS, DEFAULT_CHANNEL, NOTIFICATION_KINDS, channels, setChannels } 
 const EVERY_WORKSPACE = '*';
 /** The workspace an org admin's or an org reader's viewer token names to read every workspace in the organization, at org reader reach (VAN-3081). */
 const ESTATE = 'estate';
+/** The workspace an org admin's token for a job template's agent names to reach every workspace that template is installed in (VAN-3106). */
+const INSTALLS = 'installs';
 /** The most workspaces one token names; past this, every workspace (*) is the scope. */
 const MAX_WORKSPACES = 50;
 
@@ -61,7 +63,7 @@ export function tokenRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     return c.json({ tokens: (await listTokens(ctx.db, p.orgId, all ? null : p.userId)).map(publicToken) });
   });
 
-  reg.add({ method: 'post', path: '/tokens', summary: 'Create a personal token, or an automation token scoped to one workspace (workspace), a set (workspaces), or every workspace the caller may open (workspace *; for an org reader, every workspace in the org), or for an org admin or an org reader a viewer token over the whole estate at org reader reach (workspace estate), at one role that never passes the caller\'s own there; a viewer token for more than one workspace never writes (VAN-2014); with agent, the automation token signs in a new agent acting for the caller (VAN-2009), so what it does reads as that agent; the secret is returned once', tag: 'tokens', body: { name: 'label', kind: 'personal|automation', workspace: 'slug, * for every workspace the caller is a member of, or estate for every workspace as a viewer (automation; org admins and org readers)', workspaces: 'slugs, in place of workspace (automation)', role: 'viewer|author (automation)', agent: "optional (automation): the name of the agent it signs in, such as a service's own name", expiresInDays: 'optional' }, responses: { '201': 'created with token' } });
+  reg.add({ method: 'post', path: '/tokens', summary: 'Create a personal token, or an automation token scoped to one workspace (workspace), a set (workspaces), or every workspace the caller may open (workspace *; for an org reader, every workspace in the org), or for an org admin or an org reader a viewer token over the whole estate at org reader reach (workspace estate), or for an org admin a token for a job template\'s agent that reaches every workspace the template is installed in (workspace installs, with agent the template\'s name; VAN-3106), at one role that never passes the caller\'s own there; a viewer token for more than one workspace never writes (VAN-2014); with agent, the automation token signs in a new agent acting for the caller (VAN-2009), so what it does reads as that agent; the secret is returned once', tag: 'tokens', body: { name: 'label', kind: 'personal|automation', workspace: "slug, * for every workspace the caller is a member of, estate for every workspace as a viewer (automation; org admins and org readers), or installs for every workspace the agent's job template is installed in (automation with agent; org admins)", workspaces: 'slugs, in place of workspace (automation)', role: 'viewer|author (automation)', agent: "optional (automation): the name of the agent it signs in, such as a service's own name", expiresInDays: 'optional' }, responses: { '201': 'created with token' } });
   app.post('/tokens', async (c) => {
     const p = principal(c);
     if (p.via === 'token' && p.token?.kind !== 'personal') throw forbidden('only a person or a personal token may mint tokens');
@@ -83,6 +85,10 @@ export function tokenRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
         scope = { workspaceIds: ids, role };
       } else if (input.workspace === EVERY_WORKSPACE) {
         scope = { reach: 'maker', role };
+      } else if (input.workspace === INSTALLS) {
+        if (!p.admin) throw forbidden("a token over a job template's installs is for org admins");
+        if (input.agent === undefined) throw forbidden("a token over a job template's installs signs in that template's agent: name it as agent, the template's name");
+        scope = { reach: 'installs', role };
       } else if (input.workspace === ESTATE) {
         if (!readsEstate(p)) throw forbidden('a token over the whole estate is for org admins and org readers; * reaches every workspace you are a member of');
         if (role !== 'viewer') throw forbidden('a token over the whole estate reads and never writes; make it a viewer');
