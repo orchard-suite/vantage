@@ -18,7 +18,7 @@ import { kindByPrefix, rootOf, stateOf, type KindDef, type KindRow } from './kin
 import { heldLink, linkTarget } from './links.ts';
 import { horizonOf, type Place } from './rank.ts';
 import { checkLabels } from './labels.ts';
-import { LINK_RELS, type ItemState, type LabelValue, type LinkRel } from './state.ts';
+import { LINK_RELS, WRITTEN_TITLE_MAX, type ItemState, type LabelValue, type LinkRel } from './state.ts';
 import { proposalLenses, type Lens } from './proposal-lens.ts';
 import { refuseNever } from './proposal-never.ts';
 
@@ -30,7 +30,7 @@ const Label = z.union([z.string(), z.number()]);
 const PlaceSchema = z.union([z.enum(['first', 'last']), z.object({ before: z.string() }).strict(), z.object({ after: z.string() }).strict()]);
 const Id = z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/, 'a change id is short: c1, move-cache');
 const ChangeSchema = z.discriminatedUnion('do', [
-  z.object({ id: Id, do: z.literal('create'), kind: z.string(), title: z.string().min(1).max(200), labels: z.record(z.string(), Label).optional(), parent: z.string().optional(), body: z.string().max(20_000).optional() }).strict(),
+  z.object({ id: Id, do: z.literal('create'), kind: z.string(), title: z.string().min(1).max(WRITTEN_TITLE_MAX), labels: z.record(z.string(), Label).optional(), parent: z.string().optional(), body: z.string().max(20_000).optional() }).strict(),
   z.object({ id: Id, do: z.literal('label'), item: z.string(), label: z.string(), to: Label.nullable() }).strict(),
   z.object({ id: Id, do: z.literal('horizon'), item: z.string(), to: z.string() }).strict(),
   z.object({ id: Id, do: z.literal('order'), item: z.string(), place: PlaceSchema }).strict(),

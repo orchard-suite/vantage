@@ -55,6 +55,8 @@ export interface ItemFacts {
   readonly holders: readonly string[];
   /** Its body's first paragraph, as plain words. */
   readonly excerpt: string;
+  /** What done looks like: the bullets under its body's Done when heading, as plain words. */
+  readonly done: readonly string[];
   /** The newest agent run that acted on it: its steps, time, and spend. */
   readonly history: RunHistory | null;
 }
@@ -91,6 +93,13 @@ export function excerptOf(body: string): string {
   return para.length > EXCERPT ? `${para.slice(0, EXCERPT - 3).trimEnd()}...` : para;
 }
 
+/** The bullets under a body's Done when heading, as plain words, at most eight. */
+export function doneOf(body: string): string[] {
+  const part = body.split(/^## /m).find((x) => /^done when\b/i.test(x));
+  if (!part) return [];
+  return part.split('\n').filter((l) => /^\s*[-*] /.test(l)).map((l) => l.replace(/^\s*[-*] /, '').replace(/[*_`]/g, '').trim()).filter((x) => x).slice(0, 8);
+}
+
 /** A team's name, or a plain word when it is not at hand. */
 async function teamName(ctx: AppContext, p: Principal, id: string): Promise<string> {
   const t = (await ctx.dbRead.query<{ name: string }>('select name from teams where org_id = $1 and id = $2', [p.orgId, id]))[0];
@@ -108,7 +117,7 @@ async function factsOf(ctx: AppContext, p: Principal, f: Found, href: string): P
     href,
     owner: s.owner ? (s.owner.kind === 'user' ? (named.get(s.owner.id) ?? null) : await teamName(ctx, p, s.owner.id)) : null,
     holders: s.holders.map((h) => named.get(h) ?? h),
-    excerpt: excerptOf(await bodyOf(ctx, s)),
+    ...(await bodyOf(ctx, s).then((b) => ({ excerpt: excerptOf(b), done: doneOf(b) }))),
     history: await runHistory(ctx, p, s.id),
   };
 }

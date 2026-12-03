@@ -2743,6 +2743,29 @@ and names the command for the next 50 (`after: SW-50`). Over HTTP it is
 `POST /items/command` with `{"command": "..."}` and an Idempotency-Key, so
 a command sent twice makes each change once.
 
+### Writing for a person
+
+People read items on the Desk, often on a phone, and decide from what they
+read (VAN-0006). Write every title, run summary, handoff, note, and
+question for them:
+
+- **A title is one line, at most 80 characters.** Say the outcome a person
+  sees: "Search finds what you may open". The detail goes in the body.
+- **A run summary is at most 400 characters.** What changed, whether it
+  works, and what the reader does next. Small words, short sentences, one
+  fact per sentence. Explain a big word right after you use it.
+- **A handoff is at most 400 characters.** What the next run must know,
+  nothing it can read for itself.
+- **No evidence in the prose.** Commits, runs, and test names go in
+  `proof`; a long account is a file on the item.
+
+The hub refuses a title or a run note past its limit and names this topic.
+
+```text
+Bad:  v4.131.2: the graph-connector target's held check counts any answer for one item other than 200 or 404 as unknown with its reason, never thrown.
+Good: One bad answer from Microsoft no longer stops the nightly check. It marks that item unknown and checks the rest.
+```
+
 ### Agents on items
 
 - `vantage_queue` (through `vantage_tool`) lists what you may pick up,

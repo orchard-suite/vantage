@@ -40,14 +40,15 @@ const text = async (t: Awaited<ReturnType<typeof seeded>>['t'], p: Principal, ad
 describe('the program read', () => {
   test('the card holds every part inside its budget on a large program, and each part names the call that reads more', async () => {
     const { t, a } = await seeded(Array.from({ length: 27 }, (_, i) => `team-${String(i).padStart(2, '0')}`));
+    // Titles copied from another tracker keep the stored limit (VAN-0006), so a large program can still carry long ones.
     const long = (s: string) => `${s} that carries a long title, the way a real roadmap item is written by people who want to be sure every reader knows what it means`;
     let n = 0;
     const key = () => `k${n++}`;
-    for (let i = 0; i < 40; i++) await put(t.ctx, a, { kind: 'SW', title: long(`Overdue work ${i}`), labels: { due: '2026-01-05' }, scope: PROGRAMS[i % 3]! }, key());
-    for (let i = 0; i < 30; i++) await put(t.ctx, a, { kind: 'PLAN', title: long(`Roadmap item ${i}`), labels: { horizon: (['now', 'next', 'later'] as const)[i % 3]! }, scope: PROGRAMS[i % 3]! }, key());
-    for (let i = 0; i < 12; i++) await put(t.ctx, a, { kind: 'PLANM', title: long(`Milestone ${i}`), labels: { date: '2026-02-01' }, scope: 'payments' }, key());
-    for (let i = 0; i < 25; i++) await put(t.ctx, a, { kind: 'RSK', title: long(`Risk ${i}`), labels: { likelihood: 1 + (i % 5), impact: 5 }, scope: 'checkout' }, key());
-    for (let i = 0; i < 25; i++) await put(t.ctx, a, { kind: 'ASK', title: long(`Request ${i}`), scope: 'search' }, key());
+    for (let i = 0; i < 40; i++) await put(t.ctx, a, { kind: 'SW', title: long(`Overdue work ${i}`), copied: true, labels: { due: '2026-01-05' }, scope: PROGRAMS[i % 3]! }, key());
+    for (let i = 0; i < 30; i++) await put(t.ctx, a, { kind: 'PLAN', title: long(`Roadmap item ${i}`), copied: true, labels: { horizon: (['now', 'next', 'later'] as const)[i % 3]! }, scope: PROGRAMS[i % 3]! }, key());
+    for (let i = 0; i < 12; i++) await put(t.ctx, a, { kind: 'PLANM', title: long(`Milestone ${i}`), copied: true, labels: { date: '2026-02-01' }, scope: 'payments' }, key());
+    for (let i = 0; i < 25; i++) await put(t.ctx, a, { kind: 'RSK', title: long(`Risk ${i}`), copied: true, labels: { likelihood: 1 + (i % 5), impact: 5 }, scope: 'checkout' }, key());
+    for (let i = 0; i < 25; i++) await put(t.ctx, a, { kind: 'ASK', title: long(`Request ${i}`), copied: true, scope: 'search' }, key());
     const card = (await read(t.ctx, a, ['program/shop'])).text;
     const body = card.slice(card.indexOf('\n') + 1);
     expect(body.length).toBeLessThanOrEqual(BUDGET.programChars);

@@ -157,7 +157,8 @@ A cell with nothing to say holds `none`, never a dash.
 Then the items that still need an answer from the person, and why. Write
 only after the person says yes, and only what they agreed to:
 
-- A new item: `vantage_write` to the kind's prefix, with `title`,
+- A new item: `vantage_write` to the kind's prefix, with `title` (one
+  plain line, at most 80 characters, `guide#writing-for-a-person`),
   `labels`, `parent` (the item it is part of), and the outcome as its
   body. On a laptop, many items at once: `vantage_checkout` the prefix
   and write files under `work/<KIND>/`, then `vantage_sync`.

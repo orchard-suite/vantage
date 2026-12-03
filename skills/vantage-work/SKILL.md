@@ -193,8 +193,10 @@ One action ends the run: the run record, the move, and the release.
 }}]}
 ```
 
-- `summary` and `handoff` are at most 2,000 characters each; attach a
-  longer account as a file.
+- `summary` and `handoff` are at most 400 characters each, written for a
+  person on a phone: what changed, whether it works, what they do next,
+  in small words and short sentences (`guide#writing-for-a-person`).
+  Commits and runs go in `proof`; a longer account is a file.
 - Report the cost your runtime reported, never an estimate.
 - Proof moves an item only out of a state that waits on proof. A release
   ships an item reported done (VAN-3057); it never moves one still in
