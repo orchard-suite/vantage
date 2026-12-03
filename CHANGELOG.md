@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.137.0](https://github.com/orchard-suite/vantage/compare/v4.136.0...v4.137.0) (2026-12-03)
+
+### Features
+
+* **vantage:** keep work items short and plain ([41cb4cb](https://github.com/orchard-suite/vantage/commit/41cb4cb5c9b790cac9d09950750d890fb3dbc2e1))
+
 ## [4.136.0](https://github.com/orchard-suite/vantage/compare/v4.135.3...v4.136.0) (2026-12-03)
 
 ### Features
