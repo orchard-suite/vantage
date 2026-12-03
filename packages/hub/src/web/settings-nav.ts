@@ -1,8 +1,8 @@
 /**
  * Settings has one nav (VAN-5017): the reader's account (Preferences,
- * Notifications, Tokens and connections), the spaces they own (each one's
+ * Notifications, Tokens and connections, Your jobs), the spaces they own (each one's
  * settings), then Admin for org admins (Overview, People, Workspaces,
- * Access, Governance, Model use, Agent spend, Connectors and
+ * Access, Governance, Model use, Agent spend, Jobs, Connectors and
  * publications, Hub settings). Every settings and admin page draws its
  * body beside it through `settingsPage`, so the nav is the same on each.
  * On a phone the nav gives way to the page; /settings lists it instead.
@@ -27,8 +27,8 @@ export interface SettingsFrame {
   readonly now?: number;
 }
 
-export type AccountPage = 'menu' | 'preferences' | 'notifications' | 'tokens';
-export type AdminPage = 'overview' | 'people' | 'workspaces' | 'access' | 'governance' | 'revisions' | 'spend' | 'flows' | 'hub';
+export type AccountPage = 'menu' | 'preferences' | 'notifications' | 'tokens' | 'jobs';
+export type AdminPage = 'overview' | 'people' | 'workspaces' | 'access' | 'governance' | 'revisions' | 'spend' | 'jobs' | 'flows' | 'hub';
 /** Where a settings page sits in the nav: an account page, a space's settings by slug, or an admin section. */
 export type SettingsOn = { readonly account: AccountPage } | { readonly space: string } | { readonly admin: AdminPage };
 
@@ -36,6 +36,7 @@ export const ACCOUNT_LINKS: readonly (readonly [Exclude<AccountPage, 'menu'>, st
   ['preferences', 'Preferences', 'sun', '/settings/preferences'],
   ['notifications', 'Notifications', 'bell', '/settings/notifications'],
   ['tokens', 'Tokens and connections', 'link', '/settings/tokens'],
+  ['jobs', 'Your jobs', 'play', '/settings/jobs'],
 ];
 
 export const ADMIN_LINKS: readonly (readonly [AdminPage, string, IconName, string])[] = [
@@ -46,6 +47,7 @@ export const ADMIN_LINKS: readonly (readonly [AdminPage, string, IconName, strin
   ['governance', 'Governance', 'org', '/admin/governance'],
   ['revisions', 'Model use', 'chart', '/admin/revisions'],
   ['spend', 'Agent spend', 'coin', '/admin/spend'],
+  ['jobs', 'Jobs', 'play', '/admin/jobs'],
   ['flows', 'Connectors and publications', 'updown', '/admin/flows'],
   ['hub', 'Hub settings', 'sliders', '/admin/settings'],
 ];

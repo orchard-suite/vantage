@@ -20,6 +20,7 @@ import { findItem } from '../tracking/access.ts';
 import { isOwner } from '../tracking/owner.ts';
 import type { ItemState } from '../tracking/state.ts';
 import { put, type WriteAnswer } from '../tracking/write.ts';
+import { installedWorkspaces } from '../jobs/install.ts';
 import { catalogCall } from './ask.ts';
 import { catalogAsk } from './setting.ts';
 
@@ -80,7 +81,9 @@ async function templateAgents(ctx: AppContext, orgId: string, names: readonly st
       )
     : [];
   const out = new Map<string, { id: string; scopes: TokenScope[] }>();
-  for (const r of rows) {
+  for (const row of rows) {
+    // A template agent's installs reach is the workspaces its template is installed in now (VAN-3106).
+    const r = row.scope.reach === 'installs' ? { ...row, scope: { ...row.scope, workspaceIds: await installedWorkspaces(ctx.db, orgId, row.name) } } : row;
     const at = out.get(r.name);
     // The newest agent named for a template is its agent; an older one left behind is not.
     if (!at) out.set(r.name, { id: r.id, scopes: [r.scope] });

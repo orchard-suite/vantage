@@ -9,6 +9,7 @@ import { AgentSetupSchema } from './agents.ts';
 import { zoneProblem } from './day.ts';
 import { BROKERS } from './events/brokers/index.ts';
 import { CatalogAskSchema, CatalogPushSchema } from './catalog/setting.ts';
+import { JobRunnerSchema } from './jobs/runner.ts';
 
 const bool = z
   .enum(['true', 'false', '1', '0'])
@@ -162,6 +163,8 @@ export const ConfigSchema = z
     CATALOG_PUSH: z.string().min(2).optional(),
     /** Where the hub reads the approvals that wait on a person in other systems, and decides them (VAN-5013), as JSON: the catalog's API url and the secret holding a token with actions.list and actions.ask (docs/deploy.md, Approvals from other systems). Unset, the Desk shows only the hub's own. */
     CATALOG_ASK: z.string().min(2).optional(),
+    /** The agent runtime that runs installed jobs (VAN-3106, ORC-0062), as JSON: its events address and the secret holding the bearer token the hub posts each fired job with, its page origin for a person's consent pass, and the name of its own agent that reads installs back (docs/deploy.md, Jobs). Unset, the hub fires no job. */
+    JOB_RUNNER: z.string().min(2).optional(),
     /** The enterprise search index the hub keeps equal to what people may open (VAN-3084), by its index target's id. Unset, nothing is queued for one. */
     INDEX_TARGET: z.string().min(1).optional(),
     /** The index target's settings as JSON, checked against its own schema when the worker pushes. */
@@ -209,6 +212,10 @@ export const ConfigSchema = z
     if (c.CATALOG_ASK) {
       const problem = brokerProblem(CatalogAskSchema, c.CATALOG_ASK);
       if (problem) ctx.addIssue({ code: 'custom', path: ['CATALOG_ASK'], message: `CATALOG_ASK: ${problem}` });
+    }
+    if (c.JOB_RUNNER) {
+      const problem = brokerProblem(JobRunnerSchema, c.JOB_RUNNER);
+      if (problem) ctx.addIssue({ code: 'custom', path: ['JOB_RUNNER'], message: `JOB_RUNNER: ${problem}` });
     }
     if (zoneProblem(c.TIME_ZONE)) ctx.addIssue({ code: 'custom', path: ['TIME_ZONE'], message: `TIME_ZONE: ${zoneProblem(c.TIME_ZONE)}` });
     if (cronProblem(c.REVIEW_CRON)) ctx.addIssue({ code: 'custom', path: ['REVIEW_CRON'], message: `REVIEW_CRON: ${cronProblem(c.REVIEW_CRON)}` });

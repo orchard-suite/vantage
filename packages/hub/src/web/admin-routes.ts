@@ -2,7 +2,7 @@
  * The admin console's pages, mounted at /admin, for org admins only, each
  * a section under the Settings nav: the Overview, People and one person,
  * Workspaces (or a search) and one workspace, Access, Governance, Model
- * use, Agent spend, Connectors and publications, and Hub settings.
+ * use, Agent spend, Jobs, Connectors and publications, and Hub settings.
  */
 import { Hono, type Context } from 'hono';
 import type { AppContext } from '../context.ts';
@@ -23,6 +23,8 @@ import { adminOverviewHtml } from './admin-overview.ts';
 import { overviewFacts } from './admin-overview-data.ts';
 import { adminSpendHtml } from './admin-spend.ts';
 import { spendView } from './admin-spend-data.ts';
+import { adminJobsHtml } from './jobs.ts';
+import { adminJobsData } from './jobs-data.ts';
 import { parseMonth } from '../day.ts';
 import { adminWorkspaceHtml } from './admin-workspace.ts';
 import { adminPersonHtml } from './admin-person.ts';
@@ -103,6 +105,12 @@ export function adminRoutes(ctx: AppContext, frameUser: (p: Principal) => Promis
     const month = parseMonth(c.req.query('month') ?? '');
     const [f, spend] = await Promise.all([frame(c, p), spendView(ctx.dbRead, p.orgId, range, month)]);
     return c.html(adminSpendHtml({ ...f, spend, range }));
+  });
+
+  app.get('/jobs', async (c) => {
+    const p = admin(c);
+    const [f, jobs] = await Promise.all([frame(c, p), adminJobsData(ctx, p)]);
+    return c.html(adminJobsHtml({ ...f, ...jobs }));
   });
 
   app.get('/w/:workspace', async (c) => {

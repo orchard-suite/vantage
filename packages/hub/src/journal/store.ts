@@ -20,6 +20,7 @@ import { HttpError, badRequest } from '../http.ts';
 import { clockOf } from '../day.ts';
 import { journalWriter, type JournalHome } from './writers.ts';
 import { noteGoals } from './goal-notes.ts';
+import { journalSaved } from '../jobs/fire.ts';
 
 /** The journal's address words live beside the address parser; the store answers them too. */
 export { JOURNAL, isDay, requireDay } from './day.ts';
@@ -197,6 +198,8 @@ export async function writeDay(ctx: AppContext, p: Principal, ws: JournalHome, d
   ctx.log.info('journal.write', { workspaceId: ws.id, day, version: id, bytes: data.byteLength, surface: w.surface, agent: agent ?? undefined, rollbackOf: w.rollbackOf });
   // The goals the day names hear of it, with a link back (VAN-3085); a goal that refuses never fails the day.
   await noteGoals(ctx, p, ws, day, text).catch((err: unknown) => ctx.log.warn('journal.goals.failed', { workspaceId: ws.id, day, error: (err as Error).message }));
+  // A personal job that starts on its person's journal checks once the day is quiet (ORC-0062); a job that fails never fails the day.
+  await journalSaved(ctx, ws.org_id, p.userId, day).catch((err: unknown) => ctx.log.warn('journal.jobs.failed', { workspaceId: ws.id, day, error: (err as Error).message }));
   return { status: 'saved', state: await dayText(ctx, ws, day) };
 }
 

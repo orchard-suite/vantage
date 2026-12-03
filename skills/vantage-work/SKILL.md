@@ -164,6 +164,20 @@ moves and the ruling policy still stop you where they stop everyone.
   insights, replan, review risks, draft status, feed the queue), use the
   `vantage-program` skill. It starts from `program/<scope>#since`.
 
+## As an installed job
+
+A run the hub fired for a job install (`guide#jobs`) works for that
+install alone. Your token reaches only the workspaces your template is
+installed in.
+
+- Read `installs/<id>` first: its guidance weighs over your template's,
+  and its `acts` says whether you only suggest (propose every change)
+  or do it (act where the delegation's policy allows).
+- A personal job works for its person: read and change only what they
+  may.
+- Stop when the install reads off, or at its budget, and say so in the
+  run's end.
+
 ## Finish
 
 One action ends the run: the run record, the move, and the release.

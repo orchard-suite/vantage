@@ -39,6 +39,8 @@ import { scopeThing } from '../scopes/profile.ts';
 import { readStanding, standingsOutline } from '../tracking/standing-text.ts';
 import { readRoutine, routinesOutline } from '../tracking/routine-text.ts';
 import { ROUTINES } from '../tracking/routine.ts';
+import { INSTALLS } from '../jobs/install.ts';
+import { installsOutline, readInstall } from '../jobs/install-text.ts';
 import { BUDGETS, readBudgets } from '../tracking/budget-text.ts';
 import { sha256 } from '../crypto.ts';
 import { statusThing } from '../status/write.ts';
@@ -142,6 +144,12 @@ export async function readThing(ctx: AppContext, p: Principal, given: Address): 
     case 'delegation': {
       const { text, standing } = await readStanding(ctx, p, a.number);
       return { address: `delegations/${a.number}`, version: String(standing.position), text, kind: 'markdown' };
+    }
+    case 'installs':
+      return { address: INSTALLS, version: String(Date.now()), text: (await installsOutline(ctx, p)).join('\n'), kind: 'markdown' };
+    case 'install': {
+      const { text, position } = await readInstall(ctx, p, a.id);
+      return { address: `${INSTALLS}/${a.id}`, version: `${position}.${(await sha256(text)).slice(0, 8)}`, text, kind: 'markdown' };
     }
     case 'routines':
       return { address: ROUTINES, version: String(Date.now()), text: (await routinesOutline(ctx, p)).join('\n'), kind: 'markdown' };

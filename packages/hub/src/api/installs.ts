@@ -1,0 +1,96 @@
+/**
+ * Job installs over HTTP (VAN-3106, ORC-0062): the templates an admin may
+ * install, the installs with their meters, installing and removing, the
+ * switches and settings, a workspace's stop, the admin's models and cap,
+ * and the read-back the runtime takes before each run. The text form and
+ * the pages call the same service.
+ */
+import { Hono } from 'hono';
+import { z } from 'zod';
+import type { AppContext } from '../context.ts';
+import type { HubEnv } from '../web/env.ts';
+import type { OpenApiRegistry } from './openapi.ts';
+import { body, principal } from './common.ts';
+import { HttpError } from '../http.ts';
+import { requireAdmin, requireWorkspace } from '../authz.ts';
+import { installEvents, jobSettings } from '../jobs/install.ts';
+import { changeInstall, holdWorkspace, installJob, InstallSchema, JobSettingsSchema, putJobSettings, removeInstall, SettingsSchema, switchInstall } from '../jobs/install-write.ts';
+import { jobTemplates } from '../jobs/templates.ts';
+import { addressesOf, metered, meterJson, readBack, visibleInstall, visibleInstalls, viewsOf } from '../jobs/view.ts';
+
+const ChangeBody = SettingsSchema.extend({ people: z.array(z.string().min(3)).max(500).optional() }).strict();
+const SwitchBody = z.object({ on: z.boolean(), person: z.string().min(3).optional() }).strict();
+const HoldBody = z.object({ stopped: z.boolean() }).strict();
+
+export function installRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
+  const app = new Hono<HubEnv>();
+
+  reg.add({ method: 'get', path: '/jobs/templates', summary: "The job templates an admin may install (VAN-3106): the catalog's agent_template entries that run as a workspace or personal job, which the runtime writes", tag: 'jobs' });
+  app.get('/jobs/templates', async (c) => {
+    const p = requireAdmin(principal(c));
+    const read = await jobTemplates(ctx, p);
+    if (!read) throw new HttpError(503, 'this hub reads no catalog (CATALOG_ASK), so it has no job templates');
+    return c.json({ templates: read.templates, ...(read.error ? { error: read.error } : {}) });
+  });
+
+  reg.add({ method: 'get', path: '/jobs/settings', summary: "The models a job may pick and the organization's monthly cap on what jobs spend", tag: 'jobs' });
+  app.get('/jobs/settings', async (c) => c.json(await jobSettings(ctx.db, principal(c).orgId)));
+
+  reg.add({ method: 'put', path: '/jobs/settings', summary: "Set the models a job may pick and the organization's monthly cap on what jobs spend, in US dollars (admin)", tag: 'jobs', body: { models: 'model names', cap: 'dollars a month, or null for none' } });
+  app.put('/jobs/settings', async (c) => c.json(await putJobSettings(ctx, principal(c), await body(c, JobSettingsSchema))));
+
+  reg.add({ method: 'get', path: '/installs', summary: "The job installs the caller sees, each with its meter: what its runs cost this month and by month, from the runtime's agent_run entries in the catalog, and what they changed here (every install for an admin)", tag: 'jobs', query: ['workspace'] });
+  app.get('/installs', async (c) => {
+    const p = principal(c);
+    const slug = c.req.query('workspace');
+    const ws = slug ? await requireWorkspace(ctx.db, p, slug, 'viewer') : undefined;
+    const read = await metered(ctx, p.orgId, await visibleInstalls(ctx, p, ws?.id));
+    return c.json({ installs: read.installs.map((i) => ({ ...i, meter: meterJson(i.meter) })), catalog: read.catalog, ...(read.error ? { error: read.error } : {}) });
+  });
+
+  reg.add({ method: 'post', path: '/installs', summary: 'Install a job template into one workspace, off (admin; VAN-3106). A personal job names the people it serves, each of whom turns it on; with request, the request item moves to accepted in the same act', tag: 'jobs', body: { workspace: 'slug', template: 'template name', people: 'addresses (personal)', acts: 'suggest|do', model: 'an allowed model, or null for the template\'s', budget: 'dollars a month', guidance: 'text', trigger: '{on: journal} | {on: item, events, kinds} | {on: schedule, cron}', request: 'request item key' }, responses: { '201': 'installed' } });
+  app.post('/installs', async (c) => {
+    const i = await installJob(ctx, principal(c), await body(c, InstallSchema));
+    return c.json((await viewsOf(ctx, [i]))[0], 201);
+  });
+
+  reg.add({ method: 'get', path: '/installs/{id}', summary: "One install as the runtime reads it back before a run: its template, workspace, mode, model, whether it is on and who turned it on, and with person the one it names. The runtime's own agent reads every install; anyone else one they may see", tag: 'jobs', query: ['person'] });
+  app.get('/installs/:id', async (c) => c.json(await readBack(ctx, principal(c), c.req.param('id'), c.req.query('person'))));
+
+  reg.add({ method: 'get', path: '/installs/{id}/history', summary: "An install's history, oldest first: each act, who did it, and for a switch for whom", tag: 'jobs' });
+  app.get('/installs/:id/history', async (c) => {
+    const p = principal(c);
+    const i = await visibleInstall(ctx, p, c.req.param('id'));
+    const events = await installEvents(ctx.db, i.id);
+    const who = await addressesOf(ctx, events.flatMap((e) => [e.actorId, e.data.type === 'switched' ? (e.data.person ?? null) : null]));
+    return c.json({ events: events.map((e) => ({ at: e.at, by: e.actorId ? (who.get(e.actorId) ?? e.actorId) : null, ...e.data, ...(e.data.type === 'switched' && e.data.person ? { person: who.get(e.data.person) ?? e.data.person } : {}) })) });
+  });
+
+  reg.add({ method: 'patch', path: '/installs/{id}', summary: "Change how an install acts: its workspace owner or an admin sets acts, model, budget, and guidance; only an admin sets trigger and people", tag: 'jobs', body: { acts: 'suggest|do', model: 'an allowed model, or null', budget: 'dollars a month, or null', guidance: 'text', trigger: 'trigger (admin)', people: 'addresses (admin, personal)' } });
+  app.patch('/installs/:id', async (c) => {
+    const i = await changeInstall(ctx, principal(c), c.req.param('id'), await body(c, ChangeBody));
+    return c.json((await viewsOf(ctx, [i]))[0]);
+  });
+
+  reg.add({ method: 'post', path: '/installs/{id}/switch', summary: "Turn a job on or off. A workspace job is its owner's switch or an admin's; a personal job is each named person's own, or an admin's for any of them (person). A job that acts as the person answers consent: the runtime's page to pass first, and the job is on once it answers granted", tag: 'jobs', body: { on: 'true|false', person: 'address (admin, personal)' } });
+  app.post('/installs/:id/switch', async (c) => {
+    const input = await body(c, SwitchBody);
+    const r = await switchInstall(ctx, principal(c), c.req.param('id'), input.on, input.person);
+    return c.json('consent' in r ? { consent: r.consent } : (await viewsOf(ctx, [r.install]))[0]);
+  });
+
+  reg.add({ method: 'delete', path: '/installs/{id}', summary: 'Remove an install (admin): it fires no more, and its template agent no longer reaches the workspace through it', tag: 'jobs' });
+  app.delete('/installs/:id', async (c) => {
+    const i = await removeInstall(ctx, principal(c), c.req.param('id'));
+    return c.json({ id: i.id, removedAt: i.removedAt });
+  });
+
+  reg.add({ method: 'put', path: '/workspaces/{slug}/jobs', summary: "Stop every job in a workspace at once, or let them run again: its owner's switch or an admin's", tag: 'jobs', body: { stopped: 'true|false' } });
+  app.put('/workspaces/:slug/jobs', async (c) => {
+    const input = await body(c, HoldBody);
+    const r = await holdWorkspace(ctx, principal(c), c.req.param('slug'), input.stopped);
+    return c.json({ stopped: r.held });
+  });
+
+  return app;
+}

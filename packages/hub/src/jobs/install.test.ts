@@ -1,0 +1,113 @@
+/** Job installs (VAN-3106): who installs and switches, the consent pass, the read-back the runtime takes, and a template agent that reaches only where its template is installed. */
+import { describe, expect, test } from 'bun:test';
+import { seeded } from './fixture.ts';
+import type { HttpError } from '../http.ts';
+import { consented, consentSeal, installJob, switchInstall } from './install-write.ts';
+import { rebuildInstall } from './install.ts';
+import { actsAsPerson } from './templates.ts';
+
+const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
+
+describe('job installs', () => {
+  test("a template's tools say whether it acts as the person", () => {
+    expect(actsAsPerson('journal: person; items: machine')).toBe(true);
+    expect(actsAsPerson('items: machine, every act waits for a person')).toBe(false);
+    expect(actsAsPerson(null)).toBe(false);
+  });
+
+  test('only an admin installs, a template runs as a job, one install a workspace, and a personal job names people who open it', async () => {
+    const { t, ada, bob } = await seeded();
+    expect((await t.json('/api/v1/installs', { method: 'POST', headers: bob.headers, body: JSON.stringify({ workspace: 'shop-floor', template: 'tidy-up' }) })).status).toBe(403);
+    expect((await t.json('/api/v1/installs', { method: 'POST', headers: ada.headers, body: JSON.stringify({ workspace: 'shop-floor', template: 'brief-writer' }) })).status).toBe(404);
+    const made = await t.json('/api/v1/installs', { method: 'POST', headers: ada.headers, body: JSON.stringify({ workspace: 'shop-floor', template: 'tidy-up' }) });
+    expect(made.status).toBe(201);
+    expect(made.body).toMatchObject({ template: 'tidy-up', workspace: 'shop-floor', mode: 'workspace', acts: 'suggest', on: false, model: null, trigger: { on: 'item' } });
+    expect((await t.json('/api/v1/installs', { method: 'POST', headers: ada.headers, body: JSON.stringify({ workspace: 'shop-floor', template: 'tidy-up' }) })).status).toBe(409);
+    expect((await refusal(installJob(t.ctx, ada.principal, { workspace: 'shop-floor', template: 'goal-coach', people: ['cy@example.com'] }))).message).toContain('does not open shop-floor');
+    expect((await refusal(installJob(t.ctx, ada.principal, { workspace: 'shop-floor', template: 'goal-coach', people: ['bob@example.com'], model: 'other-model' }))).message).toContain('not one an admin allows');
+    expect((await refusal(installJob(t.ctx, ada.principal, { workspace: 'shop-floor', template: 'tidy-up', trigger: { on: 'journal' } }))).message).toContain('only a personal job');
+    const coach = await installJob(t.ctx, ada.principal, { workspace: 'shop-floor', template: 'goal-coach', people: ['bob@example.com'] });
+    expect(coach).toMatchObject({ mode: 'personal', trigger: { on: 'journal' }, people: [{ user: bob.principal.userId, on: false }] });
+    const { folded, stored } = await rebuildInstall(t.ctx.db, ada.principal.orgId, coach.id);
+    expect(folded).toEqual(stored!);
+    const listed = await t.json('/api/v1/installs', { headers: bob.headers });
+    expect((listed.body['installs'] as { template: string }[]).map((i) => i.template).sort()).toEqual(['goal-coach', 'tidy-up']);
+  });
+
+  test("a workspace job is its owner's switch; a personal job is its person's, through consent, or an admin's for them, and the history says who and for whom", async () => {
+    const { t, ada, bob, cy } = await seeded();
+    const tidy = (await t.json('/api/v1/installs', { method: 'POST', headers: ada.headers, body: JSON.stringify({ workspace: 'shop-floor', template: 'tidy-up' }) })).body as { id: string };
+    expect((await t.json(`/api/v1/installs/${tidy.id}/switch`, { method: 'POST', headers: bob.headers, body: JSON.stringify({ on: true }) })).status).toBe(403);
+    expect((await t.json(`/api/v1/installs/${tidy.id}/switch`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ on: true }) })).body).toMatchObject({ on: true, by: 'ada@example.com' });
+
+    const coach = await installJob(t.ctx, ada.principal, { workspace: 'shop-floor', template: 'goal-coach', people: ['bob@example.com'] });
+    expect((await refusal(switchInstall(t.ctx, cy.principal, coach.id, true))).status).toBe(404);
+    const asked = await switchInstall(t.ctx, bob.principal, coach.id, true);
+    expect('consent' in asked).toBe(true);
+    const url = new URL((asked as { consent: string }).consent);
+    expect(`${url.origin}${url.pathname}`).toBe('https://runtime.example.com/api/consent/goal-coach');
+    const back = new URL(url.searchParams.get('return')!);
+    expect(back.pathname).toBe(`/jobs/${coach.id}/consented`);
+    const seal = back.searchParams.get('seal')!;
+    expect(seal).toBe(consentSeal(t.ctx, coach.id, bob.principal.userId));
+    expect((await refusal(consented(t.ctx, cy.principal, coach.id, seal, 'granted', ''))).status).toBe(403);
+    expect(await consented(t.ctx, bob.principal, coach.id, seal, 'refused', 'the sign-in gave no grant')).toEqual({ on: false, how: 'refused', reason: 'the sign-in gave no grant' });
+    const granted = await consented(t.ctx, bob.principal, coach.id, seal, 'granted', '');
+    expect(granted.on && granted.install.people[0]).toMatchObject({ user: bob.principal.userId, on: true, by: bob.principal.userId });
+
+    const off = await t.json(`/api/v1/installs/${coach.id}/switch`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ on: false, person: 'bob@example.com' }) });
+    expect(off.body).toMatchObject({ people: [{ address: 'bob@example.com', on: false, by: 'ada@example.com' }] });
+    expect((await t.json(`/api/v1/installs/${coach.id}/switch`, { method: 'POST', headers: bob.headers, body: JSON.stringify({ on: false, person: 'ada@example.com' }) })).status).toBe(403);
+    const history = (await t.json(`/api/v1/installs/${coach.id}/history`, { headers: bob.headers })).body['events'] as Record<string, unknown>[];
+    expect(history.map((e) => [e['type'], e['by'], e['person'] ?? null])).toEqual([
+      ['installed', 'ada@example.com', null],
+      ['switched', 'bob@example.com', 'bob@example.com'],
+      ['switched', 'ada@example.com', 'bob@example.com'],
+    ]);
+  });
+
+  test("the runtime's own agent reads an install back, as the runtime checks it; a stopped workspace reads as off", async () => {
+    const { t, ada, bob, cy } = await seeded();
+    const coach = await installJob(t.ctx, ada.principal, { workspace: 'shop-floor', template: 'goal-coach', people: ['bob@example.com'] });
+    const tidy = await installJob(t.ctx, ada.principal, { workspace: 'shop-floor', template: 'tidy-up' });
+    await switchInstall(t.ctx, ada.principal, tidy.id, true);
+    await switchInstall(t.ctx, ada.principal, coach.id, true, 'bob@example.com');
+    // The runtime's reader token: an admin's, pinned to a workspace of its own, for the agent the setting names.
+    const minted = await t.json('/api/v1/tokens', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'runtime reader', kind: 'automation', workspace: 'shop-floor', role: 'viewer', agent: 'Graft' }) });
+    const reader = { authorization: `Bearer ${minted.body['token'] as string}` };
+    expect((await t.json(`/api/v1/installs/${coach.id}?person=bob@example.com`, { headers: reader })).body).toEqual({ id: coach.id, template: 'goal-coach', workspace: 'shop-floor', mode: 'personal', model: null, on: true, by: null, person: { address: 'bob@example.com', on: true }, acts: 'suggest', guidance: '' });
+    expect((await t.json(`/api/v1/installs/${coach.id}?person=cy@example.com`, { headers: reader })).body).toMatchObject({ person: null });
+    expect((await t.json(`/api/v1/installs/${tidy.id}`, { headers: reader })).body).toMatchObject({ mode: 'workspace', on: true, by: 'ada@example.com', person: null });
+    expect((await t.json(`/api/v1/installs/${tidy.id}`, { headers: cy.headers })).status).toBe(404);
+    // An agent of the same name that an admin did not make reads only what its maker may see.
+    const elsewhere = await t.json('/api/v1/tokens', { method: 'POST', headers: bob.headers, body: JSON.stringify({ name: 'not the runtime', kind: 'automation', workspace: 'shop-floor', role: 'viewer', agent: 'Graft' }) });
+    expect((await t.json(`/api/v1/installs/${tidy.id}`, { headers: { authorization: `Bearer ${elsewhere.body['token'] as string}` } })).status).toBe(200);
+    expect((await t.json('/api/v1/workspaces/shop-floor/jobs', { method: 'PUT', headers: bob.headers, body: JSON.stringify({ stopped: true }) })).status).toBe(403);
+    expect((await t.json('/api/v1/workspaces/shop-floor/jobs', { method: 'PUT', headers: ada.headers, body: JSON.stringify({ stopped: true }) })).body).toEqual({ stopped: true });
+    expect((await t.json(`/api/v1/installs/${tidy.id}`, { headers: reader })).body).toMatchObject({ on: false });
+    expect((await t.json(`/api/v1/installs/${coach.id}?person=bob@example.com`, { headers: reader })).body).toMatchObject({ on: false, person: { on: false } });
+    await t.json(`/api/v1/installs/${tidy.id}`, { method: 'DELETE', headers: ada.headers });
+    expect((await t.json(`/api/v1/installs/${tidy.id}`, { headers: reader })).status).toBe(404);
+  });
+
+  test("a template agent's installs token reaches each workspace its template is installed in, and only there", async () => {
+    const { t, ada, bob } = await seeded();
+    expect((await t.json('/api/v1/tokens', { method: 'POST', headers: bob.headers, body: JSON.stringify({ name: 'tidy', kind: 'automation', workspace: 'installs', role: 'author', agent: 'tidy-up' }) })).status).toBe(403);
+    expect((await t.json('/api/v1/tokens', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'tidy', kind: 'automation', workspace: 'installs', role: 'author' }) })).status).toBe(403);
+    const minted = await t.json('/api/v1/tokens', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'tidy', kind: 'automation', workspace: 'installs', role: 'author', agent: 'tidy-up' }) });
+    expect(minted.status).toBe(201);
+    const agent = { authorization: `Bearer ${minted.body['token'] as string}` };
+    const slugs = async () => ((await t.json('/api/v1/workspaces', { headers: agent })).body['workspaces'] as { slug: string; role: string }[]).map((w) => `${w.slug}:${w.role}`);
+    expect(await slugs()).toEqual([]);
+    // Bob's own workspace, where the admin holds no grant: the install is the agent's grant there.
+    const bobs = ((await t.json('/api/v1/workspaces', { headers: bob.headers })).body['workspaces'] as { slug: string; kind: string }[]).find((w) => w.kind === 'personal')!;
+    const there = await installJob(t.ctx, ada.principal, { workspace: bobs.slug, template: 'tidy-up' });
+    await installJob(t.ctx, ada.principal, { workspace: 'shop-floor', template: 'tidy-up' });
+    expect((await slugs()).sort()).toEqual([`${bobs.slug}:author`, 'shop-floor:author'].sort());
+    await t.json(`/api/v1/installs/${there.id}`, { method: 'DELETE', headers: ada.headers });
+    expect(await slugs()).toEqual(['shop-floor:author']);
+    // Once its maker is no longer an admin, the token signs in no more.
+    await t.ctx.db.query('update users set is_admin = false where id = $1', [ada.principal.userId]);
+    expect((await t.json('/api/v1/workspaces', { headers: agent })).status).toBe(401);
+  });
+});
