@@ -83,6 +83,10 @@ describe('approvals from other systems', () => {
     expect(asks()).toBe(3);
     expect(queries).toBeLessThan(once);
     Object.assign(s.t.ctx, { db, dbRead: db });
+    const ws = ((await s.t.json('/api/v1/workspaces', { headers: s.ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
+    await s.t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: s.ada.headers, body: JSON.stringify({ yaml: 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n' }) });
+    expect(badge(await s.page(`/w/${ws.slug}`))).toBe(1);
+    expect(asks()).toBe(4);
   });
 
   test('are decided on the Desk stage with the acts it can draw; the rest open in the owning system', async () => {
