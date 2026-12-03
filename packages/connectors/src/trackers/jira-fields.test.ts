@@ -38,10 +38,10 @@ describe("a mapping's own Jira fields", () => {
   test('a name resolves by its display name, any case, or by its id; one the site lacks, or several fields share, is said back', () => {
     const got = resolveFields(SITE_FIELDS, ['Project Number', 'client program', 'customfield_10016', 'Resolution', 'Project Numbr', 'Team']);
     expect(got.read).toEqual([
-      { id: 'customfield_10042', as: 'Project Number', type: 'string' },
-      { id: 'customfield_10050', as: 'client program', type: 'option' },
-      { id: 'customfield_10016', as: 'customfield_10016', type: 'number' },
-      { id: 'resolution', as: 'Resolution', type: 'resolution' },
+      { id: 'customfield_10042', name: 'Project Number', as: 'Project Number', type: 'string' },
+      { id: 'customfield_10050', name: 'Client Program', as: 'client program', type: 'option' },
+      { id: 'customfield_10016', name: 'Story Points', as: 'customfield_10016', type: 'number' },
+      { id: 'resolution', name: 'Resolution', as: 'Resolution', type: 'resolution' },
     ]);
     expect(got.missing).toEqual(['Project Numbr: the site has no such field', 'Team: 2 fields share this name (customfield_10080, customfield_10081); name one by its id']);
   });

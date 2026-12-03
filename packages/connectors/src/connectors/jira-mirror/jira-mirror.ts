@@ -120,7 +120,7 @@ export const jiraMirrorConnector: Connector<JiraMirrorConfig> = {
     const owes = Object.values(owed).reduce((n, ids) => n + ids.length, 0);
     ctx.log.info('jira mirror read', { project: ctx.config.project, tickets: tickets.length, full: since === undefined, retried: again.tickets.length, owed: owes });
     const warned: string[] = [];
-    const setup = await readJiraSetup(ctx).catch((err: unknown): TrackerSetup | undefined => {
+    const setup = await readJiraSetup(ctx, extra).catch((err: unknown): TrackerSetup | undefined => {
       if (ctx.signal.aborted) throw err;
       ctx.log.warn('jira mirror setup not read', { error: (err as Error).message });
       warned.push(`the project's statuses and boards were not read: ${(err as Error).message}`.slice(0, 400));

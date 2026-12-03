@@ -2,8 +2,9 @@
  * A tracker's setup as a mirror's connector reads it (VAN-3052): the
  * statuses its project's work moves through and the boards its people look
  * at. The hub makes the statuses the mirror kind's lifecycle and each board
- * a shared view of that kind's board (VAN-3101). It keeps the tracker's own
- * names; the hub decides what each becomes.
+ * a shared view of that kind's board (VAN-3101). With them come the custom
+ * fields the mapping reads, by id and name, as boards' filters name them. It keeps the
+ * tracker's own names; the hub decides what each becomes.
  */
 import { z } from 'zod';
 
@@ -11,6 +12,7 @@ import { z } from 'zod';
 export const SETUP_STATUSES_MAX = 300;
 export const SETUP_BOARDS_MAX = 100;
 export const SETUP_COLUMNS_MAX = 60;
+export const SETUP_FIELDS_MAX = 2000;
 
 export const SetupStatusSchema = z
   .object({
@@ -46,6 +48,11 @@ export const TrackerSetupSchema = z
   .object({
     statuses: z.array(SetupStatusSchema).max(SETUP_STATUSES_MAX),
     boards: z.array(SetupBoardSchema).max(SETUP_BOARDS_MAX),
+    fields: z
+      .array(z.object({ id: z.string().min(1).max(100), name: z.string().min(1).max(300) }).strict())
+      .max(SETUP_FIELDS_MAX)
+      .optional()
+      .describe("The custom fields the mapping reads, each by its id and its name on the site, so a mapping that names a field by its id reads a filter that names it by its name"),
   })
   .strict();
 

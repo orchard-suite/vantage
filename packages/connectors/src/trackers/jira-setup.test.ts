@@ -22,7 +22,8 @@ export function setupRoutes(o: { refused?: number } = {}) {
 describe('jira setup reader (VAN-3052)', () => {
   test('reads each status once with its class and the types that hold it, and each board with its columns, limits, and filter', async () => {
     const f = fixtureFetch(dir, setupRoutes());
-    const setup = TrackerSetupSchema.parse(await readJiraSetup(testContext(config, f.fetch, { 'https://vault.example.com/secrets/jira': 't' })));
+    const extra = { read: [{ id: 'customfield_10050', name: 'Client Program', as: 'customfield_10050', type: 'option' }, { id: 'duedate', name: 'Due date', as: 'Due date', type: 'date' }], missing: [] };
+    const setup = TrackerSetupSchema.parse(await readJiraSetup(testContext(config, f.fetch, { 'https://vault.example.com/secrets/jira': 't' }), extra));
     expect(setup.statuses.map((s) => [s.name, s.class, s.types])).toEqual([
       ['Backlog', 'not-started', ['Task']],
       ['To Do', 'not-started', ['Task', 'Bug']],
@@ -38,5 +39,8 @@ describe('jira setup reader (VAN-3052)', () => {
     expect(setup.boards[2]).toMatchObject({ unread: 'its filter could not be read: Jira answered 403' });
     expect(setup.boards[2]!.filter).toBeUndefined();
     expect(setup.boards[3]!.columns.at(-1)).toEqual({ name: 'Empty', statuses: [] });
+    // The custom fields the run reads, by id and name, and no field Jira ships; no field list is read for them.
+    expect(setup.fields).toEqual([{ id: 'customfield_10050', name: 'Client Program' }]);
+    expect(f.calls.some((c) => c.url.endsWith('/rest/api/3/field'))).toBe(false);
   });
 });

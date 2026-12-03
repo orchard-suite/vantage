@@ -29,10 +29,17 @@ export interface MirrorSetup {
   readonly lines?: readonly string[];
 }
 
-/** Each field the mapping fills as a label, by its name in lower case, as a board's filter names it. */
-function labelFields(mapping: Mapping): Map<string, { label: string; values?: Readonly<Record<string, string>> | undefined }> {
+/** Each field the mapping fills as a label, by its name in lower case as a board's filter names it: as the mapping names it, and a custom field by its id also by its name on the site. */
+function labelFields(mapping: Mapping, setup: TrackerSetup): Map<string, { label: string; values?: Readonly<Record<string, string>> | undefined }> {
+  const names = new Map((setup.fields ?? []).map((f) => [f.id.toLowerCase(), f.name.toLowerCase()]));
   const out = new Map<string, { label: string; values?: Readonly<Record<string, string>> | undefined }>();
-  for (const [field, map] of Object.entries(mapping.labels)) if (map && 'label' in map) out.set(field.toLowerCase(), { label: map.label, ...(map.values ? { values: map.values } : {}) });
+  for (const [field, map] of Object.entries(mapping.labels)) {
+    if (!map || !('label' in map)) continue;
+    const l = { label: map.label, ...(map.values ? { values: map.values } : {}) };
+    out.set(field.toLowerCase(), l);
+    const name = names.get(field.toLowerCase());
+    if (name && !out.has(name)) out.set(name, l);
+  }
   return out;
 }
 
@@ -79,7 +86,7 @@ export async function applyTrackerSetup(ctx: AppContext, source: Pick<SourceRow,
     const place = placeOf(ws.slug, kind.prefix);
     const before = boardViewsAt(ws.settings ?? {}, place);
     const states = new Map(setup.statuses.flatMap((s) => (w.stateOf.has(s.id) ? [[s.name.toLowerCase(), w.stateOf.get(s.id)!] as const] : [])));
-    const made = boardViews(setup, kind, w, { project: m.project, states, people: mapping.people, labels: labelFields(mapping) }, by, dayOf(), before);
+    const made = boardViews(setup, kind, w, { project: m.project, states, people: mapping.people, labels: labelFields(mapping, setup) }, by, dayOf(), before);
     lines.push(...made.lines);
     views += made.views.length;
     const next = mergedViews(before, by, made.views);

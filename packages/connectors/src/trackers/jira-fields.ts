@@ -20,9 +20,10 @@ interface SiteField {
   readonly schema?: { readonly type?: string; readonly items?: string };
 }
 
-/** A field a run reads beyond the usual ones: its Jira id, the name its tickets carry it under, and its type. */
+/** A field a run reads beyond the usual ones: its Jira id, its name on the site, the name its tickets carry it under, and its type. */
 export interface ExtraField {
   readonly id: string;
+  readonly name: string;
   readonly as: string;
   readonly type: string | undefined;
 }
@@ -47,7 +48,7 @@ export function resolveFields(site: readonly SiteField[], wanted: readonly strin
     const custom = site.filter((f) => f.custom === true);
     const count = new Map<string, number>();
     for (const f of custom) count.set(f.name, (count.get(f.name) ?? 0) + 1);
-    return { read: custom.map((f) => ({ id: f.id, as: count.get(f.name)! > 1 ? f.id : f.name, type: f.schema?.type })), missing: [] };
+    return { read: custom.map((f) => ({ id: f.id, name: f.name, as: count.get(f.name)! > 1 ? f.id : f.name, type: f.schema?.type })), missing: [] };
   }
   const read: ExtraField[] = [];
   const missing: string[] = [];
@@ -55,7 +56,7 @@ export function resolveFields(site: readonly SiteField[], wanted: readonly strin
     const byId = CUSTOM_ID.test(name) ? site.filter((f) => f.id === name) : [];
     const exact = byId.length ? byId : site.filter((f) => f.name === name);
     const found = exact.length ? exact : site.filter((f) => f.name.toLowerCase() === name.toLowerCase());
-    if (found.length === 1) read.push({ id: found[0]!.id, as: name, type: found[0]!.schema?.type });
+    if (found.length === 1) read.push({ id: found[0]!.id, name: found[0]!.name, as: name, type: found[0]!.schema?.type });
     else if (!found.length) missing.push(`${name}: the site has no such field`);
     else missing.push(`${name}: ${found.length} fields share this name (${found.map((f) => f.id).join(', ')}); name one by its id`);
   }
