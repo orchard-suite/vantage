@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.133.1](https://github.com/orchard-suite/vantage/compare/v4.133.0...v4.133.1) (2026-12-03)
+
+### Bug Fixes
+
+* **vantage:** a job id may start with a dash ([17b50c3](https://github.com/orchard-suite/vantage/commit/17b50c3efdf8d27d7aaaf79bb883e55f979f6e9e))
+
 ## [4.133.0](https://github.com/orchard-suite/vantage/compare/v4.132.0...v4.133.0) (2026-12-03)
 
 ### Features
