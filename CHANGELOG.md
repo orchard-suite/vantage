@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.139.0](https://github.com/orchard-suite/vantage/compare/v4.138.1...v4.139.0) (2026-12-03)
+
+### Features
+
+* **vantage:** load ledger and admin load page ([1632656](https://github.com/orchard-suite/vantage/commit/16326566a06a25788e906e837c13bb33cfdf1114))
+
 ## [4.138.1](https://github.com/orchard-suite/vantage/compare/v4.138.0...v4.138.1) (2026-12-03)
 
 ### Bug Fixes
