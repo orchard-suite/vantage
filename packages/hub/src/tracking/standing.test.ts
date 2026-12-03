@@ -77,7 +77,7 @@ describe('standing delegations', () => {
     const told = await t.ctx.db.query<{ title: string; body: string }>("select title, body from notifications where user_id = $1 and kind = 'refused' order by created_at", [ada.principal.userId]);
     // Two refusals in one run under one delegation tell the grantor once; another run tells them again.
     expect(told.length).toBe(1);
-    expect(told[0]!.title).toBe('vantage on laptop-1 was refused under delegations/1 on SW-1');
+    expect(told[0]!.title).toBe('vantage on laptop-1 needs your OK on SW-1');
     await refusal(note(t.ctx, { ...bot, run: 'run-2' }, 'SW-1', 'Nearly there.', 'n3'));
     await refusal(note(t.ctx, { ...bot, run: 'run-2' }, 'SW-2', 'Nearly there.', 'n4'));
     expect((await t.ctx.db.query("select id from notifications where user_id = $1 and kind = 'refused'", [ada.principal.userId])).length).toBe(2);
@@ -172,7 +172,7 @@ describe('standing delegations', () => {
     // Tokens and connections lists it, revoked, beside a link per agent to the delegation editor.
     const page = await (await t.app.request('/settings/tokens', { headers: ada.headers })).text();
     expect(page).toContain('<h2 id="dg-h">Delegations</h2>');
-    expect(page).toContain('Scope payments and those under it · Alone: file an item, order items inside a horizon. Everything else it asks first');
+    expect(page).toContain('payments and everything in it · Without asking: file an item, order items inside a horizon. Everything else it asks first');
     expect(page).toContain('/delegations/new');
   });
 });

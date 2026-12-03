@@ -80,7 +80,7 @@ export function floorBody(v: FloorView): string {
   const at = g.working.length ? `<section class="fl-group" aria-labelledby="fl-work"><h2 class="fl-h" id="fl-work">At work <span>${plural(new Set(g.working.map((r) => r.agent.id)).size, 'agent')}, ${plural(g.working.length, 'run')}</span></h2>${byAgent(g.working, v.reader)}</section>` : '';
   const stopped = g.stopped.length ? `<section class="fl-group" aria-labelledby="fl-stop"><h2 class="fl-h" id="fl-stop">Stopped before it finished <span>${g.stopped.length}</span></h2>${byAgent(g.stopped, v.reader)}</section>` : '';
   const finished = g.finished.length ? `<details class="fl-group fl-done"><summary class="fl-h">Finished today <span>${plural(g.finished.length, 'run')}${spendText(g.finished) ? `, ${escapeHtml(spendText(g.finished))}` : ''}</span></summary><ol class="fl-fin">${g.finished.map(finishedRow).join('')}</ol></details>` : '';
-  const empty = !at && !stopped ? `<div class="fl-empty"><p><b>No agent is at work${v.owner || v.scope || v.space ? ' here' : ''} right now.</b> When one claims an item, its card shows here with its step, its time, and what it cost, and you can steer or stop it.</p><a class="btn" href="/agents">See every agent</a></div>` : '';
+  const empty = !at && !stopped ? `<div class="fl-empty"><p><b>No agent is at work${v.owner || v.scope || v.space ? ' here' : ''} right now.</b> Agents at work show up here.</p><a class="btn" href="/agents">See every agent</a></div>` : '';
   const head = pageHeader({ tile: { form: 'floor' }, title: 'Floor', sub: [escapeHtml(floorSentence(v.runs))] });
   return `<div class="fl-page">${head}${filters}${at}${stopped}${empty}${finished}</div>`;
 }

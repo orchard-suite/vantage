@@ -52,7 +52,7 @@ describe('the Floor card', () => {
     const html = floorCard(exited, { reader: 'u1' });
     expect(html).not.toContain('data-run-act');
     expect(html).toContain('Open the run');
-    expect(runStatus(exited, 'u1').text).toBe('exited');
+    expect(runStatus(exited, 'u1').text).toBe('closed');
   });
 
   test('a question waits on the reader when they own the item', () => {

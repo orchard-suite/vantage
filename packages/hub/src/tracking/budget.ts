@@ -172,7 +172,7 @@ export async function tellReached(ctx: AppContext, orgId: string, people: readon
       // A budget is no workspace's: the notice files in the person's own.
       const own = await maybe<{ id: string }>(ctx.db, "select id from workspaces where org_id = $1 and owner_user_id = $2 and kind = 'personal' limit 1", [orgId, userId]);
       if (!own) continue;
-      await notifyPerson(ctx, { orgId, workspaceId: own.id, userId, kind: 'refused', title: `${what} stopped at its budget`, body: `${what} has used its budget of ${reachedText(hit)}. The queue gives it no more work until the window turns or the budget is raised (vantage_read budgets).`, once });
+      await notifyPerson(ctx, { orgId, workspaceId: own.id, userId, kind: 'refused', title: `${what} used up its budget`, body: `${what} has used its budget of ${reachedText(hit)}. It gets no new work until its budget resets or you raise it.`, once });
     } catch (err) {
       ctx.log.error('budget.notice.failed', { error: err as Error });
     }

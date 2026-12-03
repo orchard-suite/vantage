@@ -34,15 +34,15 @@ describe('proof moves tell the people an item names', () => {
     await watch(t.ctx, carol.principal, 'PLAN-1', true, 'w0');
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Cache the price list', parent: 'PLAN-1' }, 'w1');
     await move(t.ctx, ada.principal, 'SW-1', { to: 'doing' }, 'm1');
-    expect((await told(bob)).map((n) => n.title)).toEqual(['PLAN-1 moved to Building by its proof: Prices answer from a cache']);
+    expect((await told(bob)).map((n) => n.title)).toEqual(['PLAN-1 moved to Building: Prices answer from a cache']);
     await hold(t.ctx, ada.principal, 'SW-1', 'me', 'h1');
     await move(t.ctx, ada.principal, 'SW-1', { to: 'done' }, 'm2');
     const shipped = (await told(bob))[1]!;
-    expect(shipped.title).toBe('PLAN-1 moved to Shipped by its proof: Prices answer from a cache');
-    expect(shipped.body).toContain('Its proof moved it from Building to Shipped, on 1 item, 0 boxes.');
-    expect((await told(carol)).map((n) => n.title)).toEqual(['PLAN-1 moved to Building by its proof: Prices answer from a cache', 'PLAN-1 moved to Shipped by its proof: Prices answer from a cache']);
+    expect(shipped.title).toBe('PLAN-1 shipped: Prices answer from a cache');
+    expect(shipped.body).toContain('Vantage moved it from Building to Shipped. Based on: 1 item, 0 boxes.');
+    expect((await told(carol)).map((n) => n.title)).toEqual(['PLAN-1 moved to Building: Prices answer from a cache', 'PLAN-1 shipped: Prices answer from a cache']);
     await move(t.ctx, ada.principal, 'SW-1', { to: 'doing', note: 'The cache misses on a cold start.' }, 'm3');
-    expect((await told(bob))[2]!.title).toBe('PLAN-1 reopened by its proof: Prices answer from a cache');
+    expect((await told(bob))[2]!.title).toBe('PLAN-1 reopened: Prices answer from a cache');
     // The person who moved the part hears nothing of the move the proof made: it is the item's news, not theirs.
     expect(await told(ada)).toEqual([]);
   });
@@ -52,6 +52,6 @@ describe('proof moves tell the people an item names', () => {
     await put(t.ctx, ada.principal, { kind: 'PLAN', title: 'Prices answer from a cache', owner: 'bob@example.com' }, 'r1');
     const linked = await linkCommits(t.ctx, ada.principal.orgId, [{ repository: 'github.com/acme/shop', branch: 'main', head: 'a1b2c3d4e5f6', commits: [{ sha: 'a1b2c3d4e5f6', title: 'feat: cache', work: ['PLAN-1'], at: '2026-11-20T10:00:00Z', files: [] }] }], '2026-11-20T10:05:00Z');
     expect(linked.moved).toEqual(['PLAN-1']);
-    expect((await told(bob)).map((n) => n.title)).toEqual(['PLAN-1 moved to Building by its proof: Prices answer from a cache']);
+    expect((await told(bob)).map((n) => n.title)).toEqual(['PLAN-1 moved to Building: Prices answer from a cache']);
   });
 });

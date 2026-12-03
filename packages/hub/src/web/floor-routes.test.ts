@@ -68,7 +68,7 @@ describe("the Floor's pages", () => {
   test('a reader who sees none of its items sees no run and no agent', async () => {
     const { get, other, agent } = await seeded();
     expect((await get('/floor', other)).html).not.toContain('data-run=');
-    expect((await get('/agents', other)).html).toContain('No agent acts on anything you can see yet.');
+    expect((await get('/agents', other)).html).toContain('No agents yet.');
     expect((await get(`/agents/${agent.id}`, other)).status).toBe(404);
   });
 
@@ -83,7 +83,7 @@ describe("the Floor's pages", () => {
     expect(page).toContain('Acts for ada');
     expect(page).toContain('Stop all runs');
     expect(page).toContain('class="ag-run"');
-    expect(page).toContain('<h4>May, alone</h4>');
+    expect(page).toContain('<h4>Without asking</h4>');
     expect(page).toContain('<h4>Never</h4>');
     expect(page).toContain(`/agents/${agent.id}/delegations/1`);
   });
@@ -94,10 +94,10 @@ describe("the Floor's pages", () => {
     expect(edit.match(/class="dg-act"/g)?.length).toBe(13);
     expect(edit).toContain('data-name="act:close"');
     expect(edit).toContain('data-preset="board"');
-    expect(edit).toContain('may file an item and link items alone in Shop');
-    expect(edit).toContain('It never close an item with no proof and no change for a stated time, not even in a proposal.');
+    expect(edit).toContain('may file an item and link items without asking in Shop');
+    expect(edit).toContain('It may never close an item with no proof and no change for a stated time, not even by asking.');
     // Agents may not rule by default, so ruling is held at Ask first.
-    expect(edit).toContain('The ruling policy here does not let agents rule (by default)');
+    expect(edit).toContain('Rules here keep decisions for people (by default)');
     const fresh = (await get(`/agents/${agent.id}/delegations/new`)).html;
     expect(fresh).toContain('value="scope:shop"');
     expect(fresh).toContain('value="kind:SW"');

@@ -53,7 +53,7 @@ describe('a run is live while its bridge beats', () => {
     expect(await releases(t, 'SW-1')).toEqual(['lost']);
     expect((await history(t.ctx, await findItem(t.ctx, me.principal, 'SW-1'))).lines.join('\n')).toContain('released: its run stopped answering before it finished');
     const told = await t.ctx.db.query<{ kind: string; body: string }>("select kind, body from notifications where user_id = $1 and kind = 'lapsed'", [me.principal.userId]);
-    expect(told.map((n) => n.body)).toEqual([expect.stringContaining('vantage on laptop-1 stopped answering at')]);
+    expect(told.map((n) => n.body)).toEqual([expect.stringContaining('vantage on laptop-1 stopped responding at')]);
   });
 
   test('a clean exit ends the run and its claims at once, and holds the item for the same agent to resume', async () => {

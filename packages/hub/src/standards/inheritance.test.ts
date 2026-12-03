@@ -174,6 +174,6 @@ describe('inherited lines, refinements, departures, and conflicts', () => {
     expect((await items()).match(/Check CHK-2001 against ORG-2001/g)).toHaveLength(1);
     // A conflict is filed for its steward.
     expect(await admin.call('vantage_write', { writes: [{ address: 'conflicts', text: '---\nlines: [PAY-3002, FIN-3001]\nscope: payments\n---\n\nRefunds paid before the daily reconcile.\n' }] })).toContain('filed SC-');
-    expect(await items()).toContain('Rule on conflicts/2: PAY-3002 and FIN-3001 in payments');
+    expect(await items()).toContain('PAY-3002 and FIN-3001 disagree in payments. Pick one.');
   });
 });

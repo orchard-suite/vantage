@@ -57,10 +57,10 @@ export function plainWords(agent: string, where: string, ends: string, stands: R
   const ask = of('ask');
   const never = of('never');
   return [
-    alone.length ? `${agent} may ${listed(alone)} alone in ${where} until ${ends}.` : `${agent} takes no act alone in ${where}.`,
-    ...(ask.length ? [`It asks you first before it would ${listed(ask)}.`] : []),
-    ...(never.length ? [`It never ${listed(never)}, not even in a proposal.`] : []),
-    'It never approves, accepts a proposal, or grants an exception: those stay with people.',
+    alone.length ? `${agent} may ${listed(alone)} without asking in ${where} until ${ends}.` : `${agent} asks before every action in ${where}.`,
+    ...(ask.length ? [`It asks you before it would ${listed(ask)}.`] : []),
+    ...(never.length ? [`It may never ${listed(never)}, not even by asking.`] : []),
+    'Approvals always stay with people.',
   ];
 }
 
@@ -73,7 +73,7 @@ function actRow(a: PolicyAct, stand: ActStand, lock: string | null): string {
 const reachRow = (r: Reach, kind: 'scope' | 'kind', checked: boolean): string =>
   `<label class="dg-reach" style="--d:${r.depth}"><input type="radio" name="over" value="${escapeHtml(`${kind}:${r.value}`)}"${checked ? ' checked' : ''}${r.ruleLocked ? ' data-rule-lock' : ''} data-name="${escapeHtml(r.name)}"><span>${escapeHtml(r.name)}</span><small>${escapeHtml(r.note)}</small></label>`;
 
-const LOCK_WORDS = 'The ruling policy here does not let agents rule';
+const LOCK_WORDS = 'Rules here keep decisions for people';
 
 export function editorBody(v: EditorView): string {
   const name = agentName(v.agent);
@@ -82,15 +82,15 @@ export function editorBody(v: EditorView): string {
   const locked = (a: PolicyAct): string | null => (a === 'rule' && (d ? v.ruleLock !== undefined && v.ruleLock !== null : false) ? `${LOCK_WORDS} (${v.ruleLock})` : null);
   if (d && v.ruleLock && stands.rule === 'alone') stands.rule = 'ask';
   const where = d ? (d.over.kind === 'scope' ? d.over.name : `the kind ${d.over.prefix}`) : 'the place you pick';
-  const head = pageHeader({ tile: { form: 'agent', label: name }, title: d ? 'Standing delegation' : 'A new standing delegation', sub: [d ? `Granted ${escapeHtml(whenText(d.grantedAt).split(', ')[0]!)} by ${escapeHtml(d.grantedBy)}` : `For ${escapeHtml(name)}, acting for ${escapeHtml(v.agent.person.name)}`] });
+  const head = pageHeader({ tile: { form: 'agent', label: name }, title: d ? 'Delegation' : 'A new delegation', sub: [d ? `Granted ${escapeHtml(whenText(d.grantedAt).split(', ')[0]!)} by ${escapeHtml(d.grantedBy)}` : `For ${escapeHtml(name)}, acting for ${escapeHtml(v.agent.person.name)}`] });
   const who = `<section class="dg-sec" aria-labelledby="dg-who"><h2 class="fl-h" id="dg-who">Agent <span>Who may act</span></h2><div class="dg-agent">${agentFace(name, false, 'lg')}<span><b>${escapeHtml(name)}</b><small>for ${escapeHtml(v.agent.person.name)}${v.agent.host ? `, on ${escapeHtml(v.agent.host)}` : ''}</small></span></div></section>`;
   const reach = d
-    ? `<section class="dg-sec" aria-labelledby="dg-where"><h2 class="fl-h" id="dg-where">Where <span>What it covers stays; a new reach is a new delegation</span></h2><p class="dg-fixed">${d.over.kind === 'scope' ? `<b>${escapeHtml(d.over.name)}</b> and every scope and space under it` : `Every item of the kind <b>${escapeHtml(d.over.prefix)}</b> ${escapeHtml(d.over.name)}`}</p></section>`
-    : `<section class="dg-sec" aria-labelledby="dg-where"><h2 class="fl-h" id="dg-where">Where <span>A scope reaches every program and space below it</span></h2><fieldset class="dg-reaches"><legend class="sr-only">What it covers</legend>${v.scopes.map((r, i) => reachRow(r, 'scope', i === 0)).join('')}${v.kinds.length ? `<p class="dg-or">Or one kind of item, wherever it lives</p>${v.kinds.map((r) => reachRow(r, 'kind', false)).join('')}` : ''}</fieldset></section>`;
+    ? `<section class="dg-sec" aria-labelledby="dg-where"><h2 class="fl-h" id="dg-where">Where <span>To cover somewhere else, make a new one</span></h2><p class="dg-fixed">${d.over.kind === 'scope' ? `<b>${escapeHtml(d.over.name)}</b> and everything in it` : `Every item of the kind <b>${escapeHtml(d.over.prefix)}</b> ${escapeHtml(d.over.name)}`}</p></section>`
+    : `<section class="dg-sec" aria-labelledby="dg-where"><h2 class="fl-h" id="dg-where">Where <span>An area covers everything in it</span></h2><fieldset class="dg-reaches"><legend class="sr-only">What it covers</legend>${v.scopes.map((r, i) => reachRow(r, 'scope', i === 0)).join('')}${v.kinds.length ? `<p class="dg-or">Or one kind of item, wherever it lives</p>${v.kinds.map((r) => reachRow(r, 'kind', false)).join('')}` : ''}</fieldset></section>`;
   const presets = `<div class="dg-presets" role="group" aria-label="Start from">${(Object.keys(PRESETS) as (keyof typeof PRESETS)[]).map((k) => `<button class="btn sm" type="button" data-preset="${k}">${escapeHtml(PRESETS[k].label)}</button>`).join('')}</div>`;
   const acts = `<section class="dg-sec" aria-labelledby="dg-acts"><h2 class="fl-h" id="dg-acts">What it may do <span>${POLICY_ACTS.length} acts, each Alone, Ask first, or Never</span></h2>${presets}<div class="dg-acts">${POLICY_ACTS.map((a) => actRow(a, stands[a], locked(a))).join('')}</div></section>`;
   const ends = d?.ends ?? new Date(Date.parse(`${v.today}T12:00:00Z`) + 90 * 86_400_000).toISOString().slice(0, 10);
-  const terms = `<section class="dg-sec" aria-labelledby="dg-terms"><h2 class="fl-h" id="dg-terms">Until <span>Its last day, and how long an item rests before it may close it</span></h2><div class="dg-terms"><label>Last day<input class="field" type="date" name="ends" min="${escapeHtml(v.today)}" value="${escapeHtml(ends)}" required></label><label>Quiet days before a close<input class="field" type="number" name="quiet" min="1" max="365" value="${d?.quietDays ?? QUIET_DAYS}"></label></div></section>`;
+  const terms = `<section class="dg-sec" aria-labelledby="dg-terms"><h2 class="fl-h" id="dg-terms">Until <span>When it ends, and when it may close a quiet item</span></h2><div class="dg-terms"><label>Last day<input class="field" type="date" name="ends" min="${escapeHtml(v.today)}" value="${escapeHtml(ends)}" required></label><label>Days with no change before it may close an item<input class="field" type="number" name="quiet" min="1" max="365" value="${d?.quietDays ?? QUIET_DAYS}"></label></div></section>`;
   const plain = plainWords(name, where, ends, stands);
   const side = `<aside class="dg-side" aria-label="In plain words"><h2 class="fl-h">In plain words</h2><div class="dg-plain" aria-live="polite">${plain.map((p) => `<p>${escapeHtml(p)}</p>`).join('')}</div>${d ? '<h2 class="fl-h">Changed from now</h2><ul class="dg-diff" aria-live="polite"><li class="same">Nothing yet</li></ul>' : ''}</aside>`;
   const act = d
@@ -110,7 +110,7 @@ function list(xs){return xs.length<3?xs.join(' and '):xs.slice(0,-1).join(', ')+
 function where(){if(D.number)return D.where;var o=f.querySelector('input[name=over]:checked');return o?o.getAttribute('data-name'):'the place you pick'}
 function lock(){if(D.number)return;var o=f.querySelector('input[name=over]:checked'),on=!!(o&&o.hasAttribute('data-rule-lock')),r=f.querySelector('.dg-act[data-act=rule]');if(!r)return;r.toggleAttribute('data-locked',on);var al=r.querySelector('[data-value=alone]');if(al)al.disabled=on;var s=r.querySelector('.dg-lock');if(on&&!s){s=document.createElement('small');s.className='dg-lock';s.textContent=D.lock;r.querySelector('.dg-aw').appendChild(s)}if(!on&&s)s.remove();if(on&&stand(r)==='alone')set(r,'ask')}
 function draw(){var p=picks(),of=function(s){return Object.keys(p).filter(function(a){return p[a]===s}).map(function(a){return D.words[a]})},al=of('alone'),ak=of('ask'),nv=of('never'),e=f.querySelector('input[name=ends]').value,w=where(),out=[];
-out.push(al.length?D.name+' may '+list(al)+' alone in '+w+' until '+e+'.':D.name+' takes no act alone in '+w+'.');if(ak.length)out.push('It asks you first before it would '+list(ak)+'.');if(nv.length)out.push('It never '+list(nv)+', not even in a proposal.');out.push('It never approves, accepts a proposal, or grants an exception: those stay with people.');
+out.push(al.length?D.name+' may '+list(al)+' without asking in '+w+' until '+e+'.':D.name+' asks before every action in '+w+'.');if(ak.length)out.push('It asks you before it would '+list(ak)+'.');if(nv.length)out.push('It may never '+list(nv)+', not even by asking.');out.push('Approvals always stay with people.');
 var pl=f.querySelector('.dg-plain');pl.textContent='';out.forEach(function(t){var x=document.createElement('p');x.textContent=t;pl.appendChild(x)});
 var dl=f.querySelector('.dg-diff');if(dl&&D.was){dl.textContent='';var ch=Object.keys(p).filter(function(a){return p[a]!==D.was[a]}),L={alone:'alone',ask:'ask first',never:'never'};if(!ch.length){var n=document.createElement('li');n.className='same';n.textContent='Nothing yet';dl.appendChild(n)}ch.forEach(function(a){[['del',D.was[a]],['add',p[a]]].forEach(function(x){var li=document.createElement('li');li.className=x[0];li.textContent=(x[0]==='del'?'- ':'+ ')+D.words[a]+': '+L[x[1]];dl.appendChild(li)})})}}
 f.addEventListener('click',function(e){var b=e.target.closest('[data-preset]');if(b){var on=D.presets[b.getAttribute('data-preset')];rows().forEach(function(r){var a=r.getAttribute('data-act');if(r.hasAttribute('data-locked')&&on.indexOf(a)>=0)return;set(r,on.indexOf(a)>=0?'alone':stand(r)==='never'?'never':'ask')});draw();return}

@@ -64,7 +64,7 @@ describe('item notices', () => {
     expect(await kinds(carol)).toEqual(['question', 'answered']);
     await move(t.ctx, ada.principal, 'SW-1', { to: 'review', note: 'Done, please look.' }, 'r1');
     expect(await kinds(bob)).toEqual(['assigned', 'question', 'waiting']);
-    expect((await told(bob))[2]!.title).toBe('SW-1 waits for you to approve: Read through the cache');
+    expect((await told(bob))[2]!.title).toBe('SW-1 needs you: Read through the cache');
   });
 
   test('a note that names a person who may read the workspace tells them', async () => {
@@ -108,7 +108,7 @@ describe('item notices', () => {
     expect(await runsPass(t.ctx)).toEqual({ lost: 0, lapsed: 1 });
     expect(await runsPass(t.ctx)).toEqual({ lost: 0, lapsed: 0 });
     expect((await kinds(ada)).filter((k) => k === 'lapsed')).toEqual(['lapsed']);
-    expect((await told(ada)).find((n) => n.kind === 'lapsed')!.body).toContain('The claim claude-code on laptop-1 held lapsed');
+    expect((await told(ada)).find((n) => n.kind === 'lapsed')!.body).toContain('claude-code on laptop-1 stopped at');
     // Bob made the item and gave it away; he no longer answers for it and hears nothing of the lapse.
     expect(await kinds(bob)).toEqual([]);
   });

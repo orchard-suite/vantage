@@ -151,7 +151,7 @@ function eventNotices(input: NoticeInput): Notice[] {
   const waiting = (verb: string, note: string | undefined): Notice[] => {
     const groups = new Map<string, string[]>();
     for (const [u, labels] of waitingFor(input)) groups.set(labels.join(' or '), [...(groups.get(labels.join(' or ')) ?? []), u]);
-    return [...groups].map(([labels, to]) => ({ kind: 'waiting' as const, to, title: `${k} waits for you to ${labels}: ${title}`, text: clip(`${by} ${verb} ${stateOf(def, after.state)?.text ?? after.state}.${note ? ` ${note}` : ''}`) }));
+    return [...groups].map(([labels, to]) => ({ kind: 'waiting' as const, to, title: `${k} needs you: ${title}`, text: clip(`It needs you to ${labels}. ${by} ${verb} ${stateOf(def, after.state)?.text ?? after.state}.${note ? ` ${note}` : ''}`) }));
   };
   switch (data.type) {
     case 'created': {
@@ -163,16 +163,16 @@ function eventNotices(input: NoticeInput): Notice[] {
       // A new item that already waits on someone, a proposal on its owner, tells them so, and that one notice stands for being given it.
       const waits = waiting('made it in', undefined);
       const told = new Set(waits.flatMap((w) => w.to));
-      if (after.owner) out.push({ kind: 'assigned', to: ownerPeople(after.owner, teams).filter((u) => !told.has(u)), title: `${by} gave you ${k}: ${title}`, text: `You own ${k} now: you approve it, answer its questions, and hear when it slips.` });
+      if (after.owner) out.push({ kind: 'assigned', to: ownerPeople(after.owner, teams).filter((u) => !told.has(u)), title: `${by} gave you ${k}: ${title}`, text: `You own ${k} now.` });
       out.push(...waits);
       due();
       break;
     }
     case 'assigned':
-      if (data.owner) out.push({ kind: 'assigned', to: ownerPeople(data.owner, teams), title: `${by} gave you ${k}: ${title}`, text: `You own ${k} now: you approve it, answer its questions, and hear when it slips.` });
+      if (data.owner) out.push({ kind: 'assigned', to: ownerPeople(data.owner, teams), title: `${by} gave you ${k}: ${title}`, text: `You own ${k} now.` });
       break;
     case 'delegated':
-      if (data.to) out.push({ kind: 'delegated', to: data.to.userId ? [data.to.userId] : ownerPeople(after.owner, teams), title: `${by} handed ${k} to your agents: ${title}`, text: data.to.agentId ? `One of your agents may take ${k} from its queue now.` : `Any agent acting for you may take ${k} from its queue now.` });
+      if (data.to) out.push({ kind: 'delegated', to: data.to.userId ? [data.to.userId] : ownerPeople(after.owner, teams), title: `${by} handed ${k} to your agents: ${title}`, text: data.to.agentId ? `One of your agents can start on ${k} now.` : `Your agents can start on ${k} now.` });
       break;
     case 'changed':
       // A due day comes from `due`, or a goal's quarter in its year (VAN-3085).
@@ -196,7 +196,7 @@ function eventNotices(input: NoticeInput): Notice[] {
         const told = new Set(waits.flatMap((w) => w.to));
         const reopened = before && before.class === 'done' && after.class !== 'done';
         const proofOf = /\(([^)]*)\)$/.exec(data.note ?? '');
-        out.push({ kind: 'proof', to: [...ownerPeople(after.owner, teams), ...after.holders, ...after.watchers].filter((u) => !told.has(u)), title: reopened ? `${k} reopened by its proof: ${title}` : `${k} moved to ${into} by its proof: ${title}`, text: clip(`Its proof moved it from ${stateOf(def, data.from)?.text ?? data.from} to ${into}${proofOf ? `, on ${proofOf[1]}` : ''}.`) });
+        out.push({ kind: 'proof', to: [...ownerPeople(after.owner, teams), ...after.holders, ...after.watchers].filter((u) => !told.has(u)), title: reopened ? `${k} reopened: ${title}` : after.class === 'done' ? `${k} shipped: ${title}` : `${k} moved to ${into}: ${title}`, text: clip(`${reopened ? 'Some of its work is open again, so Vantage' : 'Vantage'} moved it from ${stateOf(def, data.from)?.text ?? data.from} to ${into}${proofOf ? `. Based on: ${proofOf[1]}` : ''}.`) });
         out.push(...waits);
       } else out.push(...waiting('moved it to', data.note));
       if (data.note && !actor.hub) mention(data.note);

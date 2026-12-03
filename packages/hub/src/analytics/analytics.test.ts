@@ -134,7 +134,7 @@ describe('analytics', () => {
     const week = weekStart(dayOf());
     const page = await (await t.app.request(`/w/${a.slug}?tab=analytics`, { headers: ada.headers })).text();
     expect(page).toContain('Items shipped a day, by workspace');
-    expect(page).toContain('Median claim to shipped, by size');
+    expect(page).toContain('Typical time from start to ship, by size');
     expect(page).toContain('ada-agent');
     expect(page).toContain(`href="/w/${a.slug}?tab=analytics&amp;p=mine%2Cweek%3A${week}"`);
     expect(page).toContain(`href="/analytics/~?p=week%3A${week}"`);

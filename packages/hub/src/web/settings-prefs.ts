@@ -102,7 +102,7 @@ function appearance(m: PrefsModel): string {
   return `<section class="st-sec st-anchor" id="appearance" aria-labelledby="h-appearance"><div class="st-h"><h2 id="h-appearance">Appearance</h2></div>
 ${you ? `${row('Theme', 'Auto follows your system: light by day, dark by night.', '', m.theme === 'system' ? '<span class="st-def">default</span>' : '<span class="st-yours">yours <button type="button" data-theme-pick="system">Use the default</button></span>')}
 <div class="st-themes" role="group" aria-label="Theme">${(['system', 'light', 'dark'] as const).map((t) => themeCard(t, m.theme)).join('')}</div>` : ''}
-${row('Density', 'Comfortable rows are 40px tall, compact rows 28px. Lists across the hub follow it on a wide screen.', pick('look.density', 'Density', [['comfortable', 'Comfortable'], ['compact', 'Compact']], p['look.density']), mark(m, 'look.density'))}
+${row('Density', 'Comfortable rows are 40px tall, compact rows 28px. Lists across Vantage follow it on a wide screen.', pick('look.density', 'Density', [['comfortable', 'Comfortable'], ['compact', 'Compact']], p['look.density']), mark(m, 'look.density'))}
 ${sampleRows(m)}
 ${row('Start page', 'What opens when you come to Vantage from a bookmark or a typed address, on any device.', `<span class="st-pick" data-pref="start.page">${start}</span>`, mark(m, 'start.page'))}
 ${row('Spaces panel', `Open or folded when a page opens.<span class="st-hint"> <kbd>[</kbd> folds it anywhere.</span>`, pick('spaces.open', 'Spaces panel', [['true', 'Open'], ['false', 'Folded']], String(p['spaces.open']), ' data-kind="bool" data-reload'), mark(m, 'spaces.open'))}
@@ -120,11 +120,11 @@ function time(m: PrefsModel, now: number): string {
   const forms = DATE_FORMS.map(([v, label]) => `<button type="button" data-date="${v}" aria-pressed="${v === p['dates.form']}"><b>${label}</b><span data-example="${v}"></span></button>`).join('');
   const what = m.sample[0] ? `${keyChip(m.sample[0].key, `/w/${encodeURIComponent(m.sample[0].workspace)}/work/${encodeURIComponent(m.sample[0].key)}`)}<span>last changed</span>` : '<span>This page opened</span>';
   return `<section class="st-sec st-anchor" id="time" aria-labelledby="h-time"><div class="st-h"><h2 id="h-time">Language and time</h2></div>
-${row('Dates', 'Pick the form you read fastest. Every time the hub draws follows it.', '', mark(m, 'dates.form'))}
+${row('Dates', 'Pick the form you read fastest. Every date in Vantage follows it.', '', mark(m, 'dates.form'))}
 <div class="st-ex" role="group" aria-label="Dates" data-iso="${escapeHtml(iso)}" data-zone="${escapeHtml(readerZone(p, m.hubZone))}">${forms}</div>
 <div class="st-live">${what}<b><time datetime="${escapeHtml(iso)}" data-keep id="st-when">${escapeHtml(dayOf(new Date(iso)))}</time></b><span>by</span><span id="st-name">${personLine(m.user.email ?? m.user.name)}</span></div>
 ${row('Clock', 'For times of day.', pick('dates.clock', 'Clock', [['12', '12 hour'], ['24', '24 hour']], p['dates.clock']), mark(m, 'dates.clock'))}
-${row('Time zone', `Every time the hub shows reads in it. The hub's own is ${escapeHtml(m.hubZone)}; a due day stays the day it names.`, `<span class="st-pick" data-pref="time.zone" data-reload>${menuButton({ label: "The hub's zone", ariaLabel: 'Time zone', items: [{ label: `The hub's zone, ${m.hubZone}`, value: 'hub', checked: p['time.zone'] === 'hub' }, { label: "Your device's zone", value: 'device', checked: p['time.zone'] === 'device' }, ...[...new Set([...ZONES, ...(p['time.zone'] === 'hub' || p['time.zone'] === 'device' ? [] : [p['time.zone']])])].map((z) => ({ label: z.replace(/_/g, ' '), value: z, checked: p['time.zone'] === z }))] })}</span>`, mark(m, 'time.zone'))}
+${row('Time zone', `Every time in Vantage shows in it. Vantage's own is ${escapeHtml(m.hubZone)}. A due day stays the same day.`, `<span class="st-pick" data-pref="time.zone" data-reload>${menuButton({ label: "Vantage's zone", ariaLabel: 'Time zone', items: [{ label: `Vantage's zone, ${m.hubZone}`, value: 'hub', checked: p['time.zone'] === 'hub' }, { label: "Your device's zone", value: 'device', checked: p['time.zone'] === 'device' }, ...[...new Set([...ZONES, ...(p['time.zone'] === 'hub' || p['time.zone'] === 'device' ? [] : [p['time.zone']])])].map((z) => ({ label: z.replace(/_/g, ' '), value: z, checked: p['time.zone'] === z }))] })}</span>`, mark(m, 'time.zone'))}
 ${row('Week starts', 'For calendars, such as a journal month.', pick('week.start', 'Week starts', [['monday', 'Monday'], ['sunday', 'Sunday']], p['week.start']), mark(m, 'week.start'))}
 ${row('Names', 'How people read in rows and on the Desk. Headers keep the full name.', pick('names.show', 'Names', [['full', 'Full name'], ['first', 'First name'], ['face', 'Face only']], p['names.show']), mark(m, 'names.show'))}
 </section>`;
@@ -140,7 +140,7 @@ ${row('Show key hints', 'Puts the key beside each act, like the buttons below. T
 
 function away(m: PrefsModel): string {
   const list = m.deputies.map((d) => `<div class="st-tr"><div class="st-td">${personLine(d.deputy)}</div><div class="st-td" data-l="Until">Until ${escapeHtml(d.until)}</div><div class="st-td end"><button class="btn sm" type="button" data-revoke="${escapeHtml(d.deputy)}" data-what="deputies">End</button></div></div>`).join('');
-  return `<section class="st-sec st-anchor" id="away" aria-labelledby="h-away"><div class="st-h"><h2 id="h-away">While you are away</h2><p>A deputy accepts and declines decision records in your place, wherever you rule them, until the day you pick. Each record's history says they ruled for you.</p></div>
+  return `<section class="st-sec st-anchor" id="away" aria-labelledby="h-away"><div class="st-h"><h2 id="h-away">While you are away</h2><p>A deputy accepts or declines decisions for you while you are away.</p></div>
 <form class="st-make" data-deputy><label class="sr-only" for="dp-who">Deputy</label><input class="field" id="dp-who" name="deputy" maxlength="200" placeholder="Their address, like dana@example.com" autocomplete="off" required><label class="sr-only" for="dp-until">Last day</label><input class="field" id="dp-until" name="until" type="date" min="${dayOf()}" required><button class="btn primary">Name a deputy</button><p class="st-note bad" role="alert" hidden></p></form>
 ${list ? `<div class="st-tbl" style="--cols:minmax(0,1fr) 160px 80px">${list}</div>` : '<p class="st-note st-pad">No deputy.</p>'}
 </section>`;
@@ -161,7 +161,7 @@ export function prefsHtml(m: PrefsModel): string {
   const org = m.tier === 'organization';
   const tiers = m.user.admin ? segmented('Which defaults', [{ label: 'For you', href: '/settings/preferences', pressed: !org }, { label: 'Default for everyone', href: '/settings/preferences?tier=organization', pressed: org }]) : '';
   const note = org
-    ? `What you set here is the default for everyone who never chose their own, marked <span class="st-yours">set for everyone</span>. What you leave alone follows the hub's built-in default.`
+    ? `What you set here is the default for everyone who never chose their own, marked <span class="st-yours">set for everyone</span>. What you leave alone follows Vantage's built-in default.`
     : `What you leave alone follows the default, marked <span class="st-def">default</span>, or <span class="st-def">set for everyone</span> where an admin chose one. What you change is marked <span class="st-yours">yours</span>, with a way back.`;
   const body = `<div data-pref-api="${org ? '/api/v1/admin/prefs' : '/api/v1/me/prefs'}" hidden></div>${pageHeader({ tile: { form: 'icon', icon: 'sun' }, title: org ? 'Default preferences' : 'Preferences', sub: [org ? 'What everyone in the organization starts with.' : 'How Vantage looks and behaves for you, saved to your account on every device.'], ...(tiers ? { actions: tiers } : {}) })}
 <p class="st-tier">${ico('sliders', 14)}<span>${note}</span></p>

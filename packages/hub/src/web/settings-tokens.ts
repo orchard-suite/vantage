@@ -38,7 +38,7 @@ export interface TokensModel extends SettingsFrame {
 
 /** What an automation token reaches, in a few words (VAN-2014). */
 function reachOf(s: TokenScope): string {
-  const where = s.reach === 'estate' ? 'The whole estate' : s.reach === 'maker' ? 'Every workspace' : s.workspaceIds ? plural(s.workspaceIds.length, 'workspace') : 'One workspace';
+  const where = s.reach === 'estate' ? 'The whole organization' : s.reach === 'maker' ? 'Every workspace' : s.workspaceIds ? plural(s.workspaceIds.length, 'workspace') : 'One workspace';
   return `${where}, ${s.role === 'author' ? 'author' : 'viewer'}`;
 }
 
@@ -74,10 +74,10 @@ export function tokensHtml(m: TokensModel): string {
   // A token or a grant that signs in an agent is listed with the agent, and ends with it.
   const live = m.tokens.filter((t) => t.revoked_at === null && t.grant_id === null && t.agent_id === null);
   const apps = m.connections.filter((g) => g.agent_id === null);
-  const agents = `<section class="st-sec st-anchor" id="agents" aria-labelledby="h-agents"><div class="st-h"><h2 id="h-agents">Your agents</h2><span class="n">${m.actors.length}</span><span class="sp"></span><a class="btn sm" href="/agents">Open Agents${ico('right', 13)}</a><p>Agents such as Claude Code on your laptop act for you once they sign in. Their work is recorded as theirs, for you. What each may do alone is on its agent page. Disconnect one to end its access now.</p></div>
+  const agents = `<section class="st-sec st-anchor" id="agents" aria-labelledby="h-agents"><div class="st-h"><h2 id="h-agents">Your agents</h2><span class="n">${m.actors.length}</span><span class="sp"></span><a class="btn sm" href="/agents">Open Agents${ico('right', 13)}</a><p>Agents act for you. Disconnect one to stop it.</p></div>
 ${m.actors.length ? `<div class="st-tbl" style="--cols:minmax(0,1.6fr) minmax(0,1fr) 112px">${m.actors.map(agentRow).join('')}</div>` : '<p class="st-note st-pad">No agent acts for you yet. Connect one below.</p>'}</section>`;
   const ends = segmented('Ends', [{ label: 'In 30 days', value: '30' }, { label: 'In 90 days', value: '90', pressed: true }, { label: 'In a year', value: '365' }, { label: 'Never', value: '0' }]);
-  const tokens = `<section class="st-sec st-anchor" id="tokens" aria-labelledby="h-tokens"><div class="st-h"><h2 id="h-tokens">Tokens</h2><span class="n">${live.length}</span><p>A token lets a script or an agent act as you on this hub. Anyone who holds it can do what it allows, so keep it like a password.</p></div>
+  const tokens = `<section class="st-sec st-anchor" id="tokens" aria-labelledby="h-tokens"><div class="st-h"><h2 id="h-tokens">Tokens</h2><span class="n">${live.length}</span><p>A token lets a script or an agent act as you in Vantage. Anyone who holds it can do what it allows, so keep it like a password.</p></div>
 <form class="st-make" data-make-token><label class="sr-only" for="tk-name">Token name</label><input class="field" id="tk-name" name="name" maxlength="100" placeholder="What it is for, like the release pipeline" autocomplete="off" required>${ends}<button class="btn primary" type="submit">${ico('plus', 14)}Make the token</button><p class="st-note bad" role="alert" hidden></p></form>
 <div class="st-once" id="st-once" role="status" hidden><span>${ico('check', 14)}<b></b> Copy it now: Vantage shows it this once.</span><div class="st-code"><code></code><button class="btn sm" type="button" data-copy="">Copy</button></div></div>
 <div class="st-tbl" id="st-tokens"${live.length ? '' : ' hidden'}><div class="st-tr h"><span>Token</span><span>Reaches</span><span>Ends</span><span></span></div>${live.map((t) => tokenRow(t, now)).join('')}</div>${live.length ? '' : '<p class="st-note st-pad" id="st-none">No tokens yet.</p>'}</section>`;
@@ -86,7 +86,7 @@ ${m.actors.length ? `<div class="st-tbl" style="--cols:minmax(0,1.6fr) minmax(0,
     : '';
   const connect = `<section class="st-sec st-anchor" id="connect" aria-labelledby="h-connect"><div class="st-h"><h2 id="h-connect">Connect an agent</h2><p>Run this on the machine the agent runs on. It opens your browser once to sign in, then shows up under Your agents.</p></div><div class="st-pad">${agentBox(m.setup)}</div></section>`;
   const subject = `<section class="st-sec" aria-labelledby="h-sub"><div class="st-h"><h2 id="h-sub">Sign-in ID</h2><p>The ID your sign-in service gave you. An admin may ask for it to find your account.</p></div><div class="st-pad"><div class="st-code"><code>${escapeHtml(m.subject)}</code><button class="btn sm" type="button" data-copy="${escapeHtml(m.subject)}">Copy</button></div></div></section>`;
-  const body = `${pageHeader({ tile: { form: 'icon', icon: 'link' }, title: 'Tokens and connections', sub: ['What may act as you on this hub, and the apps you let in.'] })}${agents}<section class="st-sec st-anchor" id="delegations"><div class="st-pad st-wrapped">${delegationsSection(m.delegations, m.actors)}</div></section>${tokens}${connected}${connect}${subject}`;
+  const body = `${pageHeader({ tile: { form: 'icon', icon: 'link' }, title: 'Tokens and connections', sub: ['What can act as you in Vantage, and the apps you let in.'] })}${agents}<section class="st-sec st-anchor" id="delegations"><div class="st-pad st-wrapped">${delegationsSection(m.delegations, m.actors)}</div></section>${tokens}${connected}${connect}${subject}`;
   return settingsPage(m, {
     title: 'Tokens and connections',
     on: { account: 'tokens' },

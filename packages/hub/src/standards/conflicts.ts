@@ -122,7 +122,7 @@ export async function flagConflict(ctx: AppContext, p: Principal, text: string, 
       {
         subject: `conflict:${number}`,
         cause: 'flagged',
-        title: `Rule on conflicts/${number}: ${refOf(a)} and ${refOf(b)} in ${name}`,
+        title: `${refOf(a)} and ${refOf(b)} disagree in ${name}. Pick one.`,
         body: `${refOf(a)} and ${refOf(b)} both reach ${name} and cannot both hold. Read conflicts/${number}, then rule with a patch of its header: ruling: change, narrow, or exception, and a note.\n\n${why}`,
         records: [a.id, b.id],
         stewards: stewards.flatMap((s) => (s.steward ? [s.steward] : [])),

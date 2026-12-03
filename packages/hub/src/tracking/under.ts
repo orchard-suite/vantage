@@ -15,8 +15,8 @@ import { notifyPerson } from '../notify/notify.ts';
 import { itemLink, workspaceSlug } from '../text/links.ts';
 import { clip } from './notices.ts';
 import { kindById, type KindDef } from './kinds.ts';
-import { actsOf, checkPolicy, underText } from './gate.ts';
-import { boundAgent, covering, DELEGATIONS, type Standing } from './standing.ts';
+import { actsOf, checkPolicy } from './gate.ts';
+import { boundAgent, covering, type Standing } from './standing.ts';
 import type { EventData, ItemState } from './state.ts';
 
 /** A refused act, carrying what the grantor is told once the write is undone. */
@@ -76,8 +76,8 @@ export class Underway {
       workspaceId: at.workspaceId,
       grantor: first!.s.grantedBy,
       item: prior?.key,
-      title: `${agent} was refused under ${DELEGATIONS}/${first!.s.number} on ${what}`,
-      text: clip(`${agent} for ${await email(this.tx, this.p.userId)} tried what ${underText(first!.s, first!.grantor)} does not let it do alone: ${first!.why}. It was told to propose instead; more refusals in the same run are not told again.`),
+      title: `${agent} needs your OK on ${what}`,
+      text: clip(`${agent}, acting for ${await email(this.tx, this.p.userId)}, tried something on ${what} that needs your OK. It will ask you instead.`),
       // One notice per run and delegation (VAN-6003): a run that trips the same rule on many items tells it once.
       once: `refused:${first!.s.id}:${this.p.run ?? `${agentId}:${new Date().toISOString().slice(0, 10)}`}`,
     });

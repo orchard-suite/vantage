@@ -146,9 +146,9 @@ export async function lastDuePass(db: Db, orgId: string, today = dayOf()): Promi
 
 /** What a notice says of how a run stopped before it finished (VAN-3080). */
 const STOPPED_TEXT: Record<'exited' | 'lost' | 'lapsed', (by: string, at: string) => string> = {
-  exited: (by, at) => `The session of ${by} ended at ${at} before it finished.`,
-  lost: (by, at) => `${by} stopped answering at ${at} before it finished.`,
-  lapsed: (by, at) => `The claim ${by} held lapsed at ${at} with no finish.`,
+  exited: (by, at) => `${by} closed at ${at} before it finished.`,
+  lost: (by, at) => `${by} stopped responding at ${at} before it finished.`,
+  lapsed: (by, at) => `${by} stopped at ${at} before it finished.`,
 };
 
 /**
@@ -164,8 +164,8 @@ export async function noticeUnfinished(ctx: AppContext, s: Pick<ItemState, 'id' 
     const notice: Notice = {
       kind: 'lapsed',
       to: [...new Set([claim.userId, ...ownerPeople(s.owner, teams), ...s.watchers])],
-      title: `${s.key}: a run stopped before it finished: ${clip(s.title, 120)}`,
-      text: `${STOPPED_TEXT[how](agent ?? 'its run', clockOf(at))} Its agent may resume it first for a short time; then the next run reads its notes, its handoff, and where it stood on the item.`,
+      title: `An agent stopped on ${s.key}: ${clip(s.title, 120)}`,
+      text: `${STOPPED_TEXT[how](agent ?? 'The agent', clockOf(at))} Its agent can pick it up again soon; if not, another one will.`,
       once: `lapsed:${s.id}:${claim.run}:${claim.until}`,
     };
     await sendNotices(ctx, s, [notice]);

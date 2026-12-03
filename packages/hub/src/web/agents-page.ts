@@ -48,13 +48,13 @@ export function agentsSentence(cards: readonly AgentCard[]): string {
   const by = new Map<string, number>();
   for (const c of cards) if (c.month) by.set(c.month.currency, (by.get(c.month.currency) ?? 0) + c.month.amount);
   const spent = [...by].map(([cur, amount]) => money(amount, cur)).join(' and ');
-  return `${cards.length} member${cards.length === 1 ? '' : 's'} of this hub: ${n('working')} at work, ${n('stopped')} stopped, ${n('idle')} idle.${spent ? ` ${spent} spent this month.` : ''}`;
+  return `${cards.length} agent${cards.length === 1 ? '' : 's'}: ${n('working')} at work, ${n('stopped')} stopped, ${n('idle')} idle.${spent ? ` ${spent} spent this month.` : ''}`;
 }
 
 function agentRow(a: AgentCard): string {
   const name = agentName(a);
   const s = statusOf(a);
-  return `<tr><td><a class="ag-who" href="/agents/${encodeURIComponent(a.id)}">${agentFace(name, s === 'working', 'lg')}<span><b>${escapeHtml(name)}</b><small>${escapeHtml(a.client)}</small></span></a></td><td data-label="Acts for">${personLine(a.person.name)}</td><td data-label="Runs on">${escapeHtml(a.host ?? 'the hub')}</td><td data-label="Status"><span class="ag-st">${dot(s)}${escapeHtml(statusText(a))}</span></td><td data-label="Holds">${holdsHtml(a)}</td><td data-label="This month" class="ag-num">${a.month ? escapeHtml(money(a.month.amount, a.month.currency)) : '<span class="nobody">Nothing</span>'}</td></tr>`;
+  return `<tr><td><a class="ag-who" href="/agents/${encodeURIComponent(a.id)}">${agentFace(name, s === 'working', 'lg')}<span><b>${escapeHtml(name)}</b><small>${escapeHtml(a.client)}</small></span></a></td><td data-label="Acts for">${personLine(a.person.name)}</td><td data-label="Runs on">${escapeHtml(a.host ?? 'Vantage')}</td><td data-label="Status"><span class="ag-st">${dot(s)}${escapeHtml(statusText(a))}</span></td><td data-label="Holds">${holdsHtml(a)}</td><td data-label="This month" class="ag-num">${a.month ? escapeHtml(money(a.month.amount, a.month.currency)) : '<span class="nobody">Nothing</span>'}</td></tr>`;
 }
 
 export function agentsBody(v: AgentsView): string {
@@ -63,9 +63,9 @@ export function agentsBody(v: AgentsView): string {
   const statuses = segmented('Status', (['', 'working', 'stopped', 'idle'] as const).map((s) => ({ label: s ? s.charAt(0).toUpperCase() + s.slice(1) : 'All', href: agentsHref(v, { status: s }), pressed: v.status === s })));
   const table = shown.length
     ? `<div class="ag-tablebox"><table class="ag-table"><thead><tr><th>Agent</th><th>Acts for</th><th>Runs on</th><th>Status</th><th>Holds</th><th>This month</th></tr></thead><tbody>${shown.map(agentRow).join('')}</tbody></table></div>`
-    : `<p class="fl-empty">${v.cards.length ? 'No agent matches these filters.' : 'No agent acts on anything you can see yet. Connect one from Account, and it shows here once it acts.'}</p>`;
+    : `<p class="fl-empty">${v.cards.length ? 'No agent matches these filters.' : 'No agents yet. Connect one from Account.'}</p>`;
   const head = pageHeader({ tile: { form: 'floor' }, title: 'Agents', sub: [escapeHtml(agentsSentence(v.cards))] });
-  return `<div class="fl-page">${head}<div class="fl-filters"><div class="fl-fl"><span>Owner</span>${owners}</div><div class="fl-fl"><span>Status</span>${statuses}</div></div>${table}<p class="fl-note">An agent is a member like a person: it holds items, writes on timelines, and asks on a Desk. It acts alone only inside a standing delegation; everything else it asks first.</p></div>`;
+  return `<div class="fl-page">${head}<div class="fl-filters"><div class="fl-fl"><span>Owner</span>${owners}</div><div class="fl-fl"><span>Status</span>${statuses}</div></div>${table}<p class="fl-note">Agents work like teammates. They ask before doing anything you have not allowed.</p></div>`;
 }
 
 /** A run folded to one line on an agent's page: how it stands, its item, when, how long, and its cost. */
@@ -97,7 +97,7 @@ export function delegationCard(d: AgentDelegation, agentId: string, editable: bo
   const ask = (Object.keys(stands) as PolicyAct[]).filter((a) => stands[a] === 'ask');
   const over = d.over.kind === 'scope' ? `<b>${escapeHtml(d.over.name)}</b>` : `the kind ${keyChip(d.over.prefix)} ${escapeHtml(d.over.name)}`;
   const state = d.state === 'in force' ? '' : `<span class="pill warn">${d.state === 'revoked' ? 'Revoked' : 'Ended'}</span>`;
-  return `<article class="ag-dg${d.state === 'in force' ? '' : ' ended'}"><p>${over}, from ${escapeHtml(d.grantedBy)} on ${escapeHtml(whenText(d.grantedAt).split(', ')[0]!)}, until ${escapeHtml(d.ends)} ${state}</p>${d.policy.length ? `<h4>May, alone</h4><div class="ag-acts">${actChips(d.policy, 'alone')}</div>` : ''}${ask.length ? `<h4>Asks first</h4><div class="ag-acts">${actChips(ask, 'ask')}</div>` : ''}${d.never.length ? `<h4>Never</h4><div class="ag-acts">${actChips(d.never, 'never')}</div>` : ''}${editable && d.state === 'in force' ? `<a class="btn sm" href="/agents/${encodeURIComponent(agentId)}/delegations/${d.number}">${ico('sliders', 14)}Edit</a>` : ''}</article>`;
+  return `<article class="ag-dg${d.state === 'in force' ? '' : ' ended'}"><p>${over}, from ${escapeHtml(d.grantedBy)} on ${escapeHtml(whenText(d.grantedAt).split(', ')[0]!)}, until ${escapeHtml(d.ends)} ${state}</p>${d.policy.length ? `<h4>Without asking</h4><div class="ag-acts">${actChips(d.policy, 'alone')}</div>` : ''}${ask.length ? `<h4>Asks first</h4><div class="ag-acts">${actChips(ask, 'ask')}</div>` : ''}${d.never.length ? `<h4>Never</h4><div class="ag-acts">${actChips(d.never, 'never')}</div>` : ''}${editable && d.state === 'in force' ? `<a class="btn sm" href="/agents/${encodeURIComponent(agentId)}/delegations/${d.number}">${ico('sliders', 14)}Edit</a>` : ''}</article>`;
 }
 
 export function agentBody(w: AgentWhole, reader: string, own: boolean): string {
@@ -109,13 +109,13 @@ export function agentBody(w: AgentWhole, reader: string, own: boolean): string {
   const actions = `<span class="ag-st">${dot(s)}${escapeHtml(s === 'working' ? 'working now' : s === 'stopped' ? 'stopped before it finished' : 'idle')}</span>${stopAll.length ? `<button class="btn" type="button" data-stop-all="${escapeHtml(stopAll.join(' '))}">${ico('stop', 14)}Stop all runs</button>` : ''}`;
   const head = pageHeader({ tile: { form: 'agent', label: name, live: s === 'working' }, title: name, sub: [`Acts for ${escapeHtml(a.person.name)}${a.host ? ` on ${escapeHtml(a.host)}` : ''}, through ${escapeHtml(a.client)}.`, `A member since ${escapeHtml(whenText(a.since).split(', ')[0]!)}.`], actions });
   const holds = working.length || a.handed.length
-    ? `${working.length ? `<div class="fcards">${working.map((r) => floorCard(r, { reader, bare: true })).join('')}</div>` : ''}${a.handed.length ? `<ul class="ag-handed">${a.handed.map((h) => `<li>${keyChip(h.key)}<span>${escapeHtml(h.title)}</span><small>handed to it, waits for its next run</small></li>`).join('')}</ul>` : ''}`
+    ? `${working.length ? `<div class="fcards">${working.map((r) => floorCard(r, { reader, bare: true })).join('')}</div>` : ''}${a.handed.length ? `<ul class="ag-handed">${a.handed.map((h) => `<li>${keyChip(h.key)}<span>${escapeHtml(h.title)}</span><small>handed to it, starts on its next run</small></li>`).join('')}</ul>` : ''}`
     : '<p class="fl-note">It holds nothing now.</p>';
   const runs = w.runs.length ? `<ol class="ag-runs">${w.runs.map((r) => runLine(r, reader)).join('')}</ol>` : '<p class="fl-note">No run in the last 30 days acted on anything you can see.</p>';
-  const dgs = w.delegations.length ? w.delegations.map((d) => delegationCard(d, a.id, own)).join('') : '<p class="fl-note">No standing delegation. It acts alone on nothing; it asks first.</p>';
+  const dgs = w.delegations.length ? w.delegations.map((d) => delegationCard(d, a.id, own)).join('') : '<p class="fl-note">It asks before every action.</p>';
   const give = own ? `<a class="btn sm" href="/agents/${encodeURIComponent(a.id)}/delegations/new">${ico('plus', 14)}Give a delegation</a>` : '';
-  const identity = `<dl class="ag-id"><dt>Kind</dt><dd>${escapeHtml(a.client)}</dd><dt>Acts for</dt><dd>${personLine(a.person.name)}</dd><dt>Runs on</dt><dd>${escapeHtml(a.host ?? 'the hub')}</dd><dt>Member since</dt><dd>${escapeHtml(whenText(a.since))}</dd><dt>Last called</dt><dd>${a.lastCalled ? escapeHtml(whenText(a.lastCalled)) : 'never'}</dd></dl>`;
-  return `<div class="fl-page ag-page">${head}<div class="ag-cols"><div class="ag-main"><section aria-labelledby="ag-holds"><h2 class="fl-h" id="ag-holds">Holds now <span>${working.length + a.handed.length} item${working.length + a.handed.length === 1 ? '' : 's'}</span></h2>${holds}</section><section aria-labelledby="ag-runs"><h2 class="fl-h" id="ag-runs">Runs <span>${w.runs.length}, the last 30 days</span></h2>${runs}</section></div><aside class="ag-side"><section aria-labelledby="ag-spend"><h2 class="fl-h" id="ag-spend">Spend this week</h2>${weekBars(w)}</section><section aria-labelledby="ag-dg"><h2 class="fl-h" id="ag-dg">Standing delegations <span>${w.delegations.filter((d) => d.state === 'in force').length} in force</span></h2>${dgs}${give}</section><section aria-labelledby="ag-idh"><h2 class="fl-h" id="ag-idh">Identity</h2>${identity}</section></aside></div></div>`;
+  const identity = `<dl class="ag-id"><dt>Kind</dt><dd>${escapeHtml(a.client)}</dd><dt>Acts for</dt><dd>${personLine(a.person.name)}</dd><dt>Runs on</dt><dd>${escapeHtml(a.host ?? 'Vantage')}</dd><dt>Member since</dt><dd>${escapeHtml(whenText(a.since))}</dd><dt>Last called</dt><dd>${a.lastCalled ? escapeHtml(whenText(a.lastCalled)) : 'never'}</dd></dl>`;
+  return `<div class="fl-page ag-page">${head}<div class="ag-cols"><div class="ag-main"><section aria-labelledby="ag-holds"><h2 class="fl-h" id="ag-holds">Holds now <span>${working.length + a.handed.length} item${working.length + a.handed.length === 1 ? '' : 's'}</span></h2>${holds}</section><section aria-labelledby="ag-runs"><h2 class="fl-h" id="ag-runs">Runs <span>${w.runs.length}, the last 30 days</span></h2>${runs}</section></div><aside class="ag-side"><section aria-labelledby="ag-spend"><h2 class="fl-h" id="ag-spend">Spend this week</h2>${weekBars(w)}</section><section aria-labelledby="ag-dg"><h2 class="fl-h" id="ag-dg">What it may do without asking <span>${w.delegations.filter((d) => d.state === 'in force').length} active</span></h2>${dgs}${give}</section><section aria-labelledby="ag-idh"><h2 class="fl-h" id="ag-idh">Identity</h2>${identity}</section></aside></div></div>`;
 }
 
 /** Stop all runs on an agent's page: one stop per run, then the page again. */

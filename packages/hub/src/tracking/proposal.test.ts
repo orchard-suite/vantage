@@ -66,7 +66,7 @@ describe('proposals', () => {
     expect(diff).toContain('c5  PLAN-3 dropped: planned → dropped (Nobody reads them.)');
     expect(diff).toContain('PLANM-1 Checkout ready: on track → at risk (PLAN-1: it ends 2026-12-20, after 2026-12-15)');
     const told = await t.ctx.db.query<{ kind: string; title: string }>('select kind, title from notifications where user_id = $1 and kind = $2', [ada.principal.userId, 'waiting']);
-    expect(told.map((n) => n.title)).toEqual(['PROP-1 waits for you to accept or decline: Move the cache work']);
+    expect(told.map((n) => n.title)).toEqual(['PROP-1 needs you: Move the cache work']);
     // The item page shows the diff, and its owner a form that accepts the changes they check.
     const slug = (await t.ctx.db.query<{ slug: string }>("select slug from workspaces where scope = 'payments'"))[0]!.slug;
     const page = await (await t.app.request(`/w/${slug}/work/PROP-1`, { headers: ada.headers })).text();

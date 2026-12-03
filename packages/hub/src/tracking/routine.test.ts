@@ -149,7 +149,7 @@ describe('budgets', () => {
     expect((await fireRoutines(t.ctx, ada.principal.orgId)).fired[0]!.held).toBe('runner on box-1 is at its budget');
     expect((await fires())[0]!.held).not.toBeNull();
     const told = await t.ctx.db.query<{ title: string }>("select title from notifications where user_id = $1 and kind = 'refused'", [ada.principal.userId]);
-    expect(told.map((n) => n.title)).toEqual(['runner on box-1 stopped at its budget']);
+    expect(told.map((n) => n.title)).toEqual(['runner on box-1 used up its budget']);
     // Lifting the line lifts the budget.
     expect((await write(t.ctx, ada.principal, [{ address: 'budgets', text: '# Budgets\n' }], undefined, OPTS))[0]).toMatchObject({ status: 'saved' });
     expect((await queue(t.ctx, bot)).cards.map((c) => c.key)).toEqual(['SW-2']);

@@ -99,7 +99,7 @@ function sizeChart(a: AnalyticsAnswer): string {
   const most = Math.max(1, ...a.bySize.flatMap((k) => k.sizes.map((s) => s.p50 ?? 0)));
   const bar = (s: AnalyticsAnswer['bySize'][number]['sizes'][number]): string => `<div class="an-hb" title="${escapeHtml(`${s.n} shipped`)}"><span>${escapeHtml(s.size)}</span><div class="t"><i style="width:${(((s.p50 ?? 0) / most) * 100).toFixed(1)}%"></i></div><span>${escapeHtml(took(s.p50))}</span></div>`;
   const kinds = a.bySize.map((k) => `<h3 class="run-sec">${escapeHtml(`${k.prefix} ${k.name}`)}</h3>${k.sizes.map(bar).join('')}`).join('');
-  return `<section class="runs-box"><h2>Median claim to shipped, by size</h2>${kinds || '<p class="runs-empty">Nothing shipped this week.</p>'}</section>`;
+  return `<section class="runs-box"><h2>Typical time from start to ship, by size</h2>${kinds || '<p class="runs-empty">Nothing shipped this week.</p>'}</section>`;
 }
 
 function table(title: string, rows: readonly Row[], all: number, more: string | undefined, machine: boolean, note?: string): string {
@@ -118,12 +118,12 @@ function loadTable(rows: readonly Load[], all: number, more: string | undefined,
 }
 
 /** The week's hours over capacity, by program and by person (VAN-3097); numbers by person only as the reader may see them. */
-function timeSection(t: TimeAnswer, zoom: string): string {
+function timeSection(t: TimeAnswer): string {
   const pct = (u: number | null): string => (u === null ? '' : `${Math.round(u * 100)}%`);
   const rows = (xs: readonly { name: string; hours: number; capacity: number; utilization: number | null }[]): string => xs.map((x) => `<tr><td>${escapeHtml(x.name)}</td><td class="n">${x.hours}</td><td class="n hide-s">${x.capacity}</td><td class="n">${pct(x.utilization)}</td></tr>`).join('');
   const table = (title: string, xs: Parameters<typeof rows>[0], note?: string): string => `<section class="runs-box"><h2>${escapeHtml(title)}</h2>${note ? `<p class="runs-note">${escapeHtml(note)}</p>` : ''}${xs.length ? `<table class="run-items an-table"><thead><tr><th>${escapeHtml(title.slice(3))}</th><th class="n">Hours</th><th class="n hide-s">Capacity</th><th class="n">Used</th></tr></thead><tbody>${rows(xs)}</tbody></table>` : '<p class="runs-empty">No hours this week.</p>'}</section>`;
   const note = reachNote(t);
-  return `<section class="runs-box"><h2>Utilization</h2><p class="runs-note">Hours charged in the time system this week: ${escapeHtml(useText(t.totals))}, beside ${t.shipped} item${t.shipped === 1 ? '' : 's'} shipped. An agent reads the month at <code>utilization/${escapeHtml(zoom)}</code>.</p></section><div class="an-grid">${table('By program', t.programs)}${table('By person', t.people, note)}</div>`;
+  return `<section class="runs-box"><h2>Utilization</h2><p class="runs-note">Hours charged in the time system this week: ${escapeHtml(useText(t.totals))}, beside ${t.shipped} item${t.shipped === 1 ? '' : 's'} shipped.</p></section><div class="an-grid">${table('By program', t.programs)}${table('By person', t.people, note)}</div>`;
 }
 
 /** The whole tab. */
@@ -132,5 +132,5 @@ export function analyticsHtml(v: AnalyticsView, href: AnalyticsHref): string {
   const more = (b: Part): string | undefined => (a.lens.part === b ? undefined : href(a.zoom.id, lensPart(a.lens, { part: b })));
   const note = reachNote(a);
   const scope = `${a.zoom.name}, ${a.lens.mine ? 'your own runs and agents' : 'everyone'}, ${a.zoom.workspaces.length} workspace${a.zoom.workspaces.length === 1 ? '' : 's'} you may open`;
-  return `${bar(v, href)}<section class="runs-box"><h2>${escapeHtml(scope)}</h2>${tiles(a)}</section><div class="an-grid">${shippedChart(a)}${sizeChart(a)}</div><div class="an-grid">${table('Agent', a.agents, a.sizes.agents, more('agents'), true)}${table('Person', a.people, a.sizes.people, more('people'), false, note)}</div><div class="an-grid">${table('Scope', a.scopes, a.sizes.scopes, more('scopes'), false)}${table('Workspace', a.workspaces, a.sizes.workspaces, more('workspaces'), false)}</div>${loadTable(a.load, a.sizes.load, more('load'), note)}${v.time ? timeSection(v.time, a.zoom.id) : ''}<section class="runs-box"><h2>Reports stay in Orrery</h2><p class="runs-note">The same facts leave as tables for the estate's Orrery datasets: ${TABLES.map((x) => `<code>${escapeHtml(x.id)}</code>`).join(', ')}. Saved reports, schedules, and sending are Orrery's.</p></section>`;
+  return `${bar(v, href)}<section class="runs-box"><h2>${escapeHtml(scope)}</h2>${tiles(a)}</section><div class="an-grid">${shippedChart(a)}${sizeChart(a)}</div><div class="an-grid">${table('Agent', a.agents, a.sizes.agents, more('agents'), true)}${table('Person', a.people, a.sizes.people, more('people'), false, note)}</div><div class="an-grid">${table('Area', a.scopes, a.sizes.scopes, more('scopes'), false)}${table('Workspace', a.workspaces, a.sizes.workspaces, more('workspaces'), false)}</div>${loadTable(a.load, a.sizes.load, more('load'), note)}${v.time ? timeSection(v.time) : ''}<section class="runs-box"><h2>More reports</h2><p class="runs-note">Orrery has these numbers as tables: ${TABLES.map((x) => `<code>${escapeHtml(x.id)}</code>`).join(', ')}. Save, schedule, and send reports there.</p></section>`;
 }

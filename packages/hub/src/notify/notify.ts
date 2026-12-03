@@ -41,22 +41,22 @@ export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
 /** Each kind in the words the Notifications settings show a person choosing what they hear. */
 export const KIND_WORDS: Readonly<Record<NotificationKind, string>> = {
-  drift: 'A diagram you can read disagrees with its sources in a new way',
+  drift: 'A diagram no longer matches what is real',
   review: 'A workspace review changed something',
-  'publication-failed': 'A publication failed',
-  status: 'A status update you read is published',
-  mention: 'Someone mentions you in a comment or a note',
-  assigned: 'You are given an item to own',
+  'publication-failed': 'Something failed to publish',
+  status: 'A status update you follow is out',
+  mention: 'Someone mentions you',
+  assigned: 'You are given an item',
   delegated: 'An item is handed to your agents',
-  waiting: 'An item waits for you: a review, an approval, or a role',
-  question: 'You are asked a question on an item',
-  answered: 'A question you asked is answered',
-  'due-soon': 'An item you own, hold, or watch is due soon',
-  overdue: 'An item you own, hold, or watch is overdue',
-  lapsed: "A run's claim on an item lapsed before it finished",
-  refused: 'An agent tried an act your standing delegation does not let it take alone',
-  insight: 'The hub found something in a scope you answer for',
-  proof: "An item you own, hold, or watch moved by its proof: it shipped or reopened",
+  waiting: 'An item needs you',
+  question: 'Someone asks you a question',
+  answered: 'Your question is answered',
+  'due-soon': 'An item you follow is due soon',
+  overdue: 'An item you follow is late',
+  lapsed: 'An agent stopped before it finished',
+  refused: 'An agent tried something it needs your OK for',
+  insight: 'Vantage noticed something in your area',
+  proof: 'An item you follow shipped or reopened',
 };
 
 /** Where a kind reaches a person: email (and the inbox), the inbox alone, or nowhere. */

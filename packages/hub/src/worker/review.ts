@@ -95,7 +95,7 @@ export async function runReview(ctx: AppContext, job: JobRow, jlog: JobLog): Pro
   await audit(ctx.db, log, { orgId: ws.org_id, who: 'worker', what: 'workspace.review', surface: 'worker', target: `workspace:${ws.id}`, details: { reviewId, documents: docs.length, errors, scoreDelta, driftDelta, changed: changed.length } });
   if (previous && changed.length) {
     const names = changed.map((id) => documents[id]?.name ?? id);
-    await notify(ctx, { orgId: ws.org_id, workspaceId: ws.id, kind: 'review', title: `Review of ${ws.name}: ${changed.length} document${changed.length === 1 ? '' : 's'} changed`, body: `${names.slice(0, 10).join(', ')}${names.length > 10 ? ` and ${names.length - 10} more` : ''}. Errors ${errors}, score delta ${scoreDelta.toFixed(1)}, drift delta ${driftDelta}.`, link: `${ctx.config.PUBLIC_URL}/w/${ws.slug}` });
+    await notify(ctx, { orgId: ws.org_id, workspaceId: ws.id, kind: 'review', title: `Review of ${ws.name}: ${changed.length} document${changed.length === 1 ? '' : 's'} changed`, body: `${names.slice(0, 10).join(', ')}${names.length > 10 ? ` and ${names.length - 10} more` : ''}. ${errors ? `${errors} problem${errors === 1 ? '' : 's'} found.` : 'No problems found.'}`, link: `${ctx.config.PUBLIC_URL}/w/${ws.slug}` });
   } else log.debug('review.quiet', { reason: previous ? 'nothing changed' : 'first review sets the baseline' });
   jlog.add('info', 'review complete', { reviewId, documents: docs.length, errors, scoreDelta, driftDelta, changed: changed.length });
   log.info('review.end', { reviewId, documents: docs.length, errors, scoreDelta, driftDelta, changed: changed.length, notified: Boolean(previous && changed.length), ms: finished.getTime() - started.getTime() });

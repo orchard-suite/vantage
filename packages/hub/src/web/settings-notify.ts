@@ -44,7 +44,7 @@ export function notifyHtml(m: NotifyModel): string {
   });
   const where = `<section class="st-sec" aria-labelledby="h-where"><div class="st-h"><h2 id="h-where">Where each one goes</h2></div>
 <div class="st-row"><div class="st-lab"><b>Desk</b><small>Every notice lands on your Desk, whatever you pick here, unless you turn it off.</small></div><div class="st-ctl"><a class="btn" href="/">Open the Desk</a></div></div>
-<div class="st-row"><div class="st-lab"><b>Email</b><small>${m.user.email ? `To ${escapeHtml(m.user.email)}, your sign-in address, through the estate's Dispatch.` : 'Your account has no email address, so nothing is emailed.'}</small></div><div class="st-ctl"></div></div>
+<div class="st-row"><div class="st-lab"><b>Email</b><small>${m.user.email ? `Sent to ${escapeHtml(m.user.email)}.` : 'Your account has no email address, so nothing is emailed.'}</small></div><div class="st-ctl"></div></div>
 <div class="st-row"><div class="st-lab"><b>Your own agents</b><small>What your agents do never notifies you, unless they ask you something or wait for your review.</small></div><div class="st-ctl"></div></div></section>`;
   const body = `${pageHeader({ tile: { form: 'icon', icon: 'bell' }, title: 'Notifications', sub: ['The Desk holds everything. This says what else reaches you.'] })}${groups.join('')}${where}`;
   return settingsPage(m, { title: 'Notifications', on: { account: 'notifications' }, body, script: SCRIPT });
