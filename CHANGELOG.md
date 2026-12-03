@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.134.0](https://github.com/orchard-suite/vantage/compare/v4.133.1...v4.134.0) (2026-12-03)
+
+### Features
+
+* **vantage:** board filters name custom fields ([9706e68](https://github.com/orchard-suite/vantage/commit/9706e68d31345b790568f28f6d50777906a58a21))
+
 ## [4.133.1](https://github.com/orchard-suite/vantage/compare/v4.133.0...v4.133.1) (2026-12-03)
 
 ### Bug Fixes
