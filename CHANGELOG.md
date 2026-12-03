@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.134.2](https://github.com/orchard-suite/vantage/compare/v4.134.1...v4.134.2) (2026-12-03)
+
+### Bug Fixes
+
+* **vantage:** read the desk's waits in one batch ([ef00dde](https://github.com/orchard-suite/vantage/commit/ef00ddea6a772468190a87ec3bc9ebace1b1f2f0))
+
 ## [4.134.1](https://github.com/orchard-suite/vantage/compare/v4.134.0...v4.134.1) (2026-12-03)
 
 ### Bug Fixes
