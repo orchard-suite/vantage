@@ -20,6 +20,13 @@ export const LEVEL_MEANS: Readonly<Record<Level, string>> = {
   restricted: 'what only its owner team may read: credentials, personal data, security findings, contracts',
 };
 
+/** Who can see a workspace at each level, as its tooltip says it to a person. */
+export const LEVEL_WHO: Readonly<Record<Level, string>> = {
+  general: 'anyone in the organization',
+  internal: "its owner, its department, and its program's people",
+  restricted: 'only its owner team. For passwords, personal data, security findings, and contracts',
+};
+
 export const levelOf = (v: string | null | undefined): Level => LEVELS.find((l) => l === v) ?? DEFAULT_LEVEL;
 
 /** Whether a thing at `thing` may sit in a workspace at `workspace`: the workspace is at its level or higher. */

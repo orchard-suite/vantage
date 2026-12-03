@@ -204,8 +204,8 @@ describe("a department workspace's Work tab", () => {
     expect(m.error).toBeUndefined();
     expect(m.lineupMount).toBeUndefined();
     const html = workTab(ws, m);
-    expect(html).toContain('No lineup is set for dept');
-    expect(html).toContain('its steward, a steward of a scope above it, or an admin');
+    expect(html).toContain('No order set for dept');
+    expect(html).toContain('An admin can set one.');
     expect(html).not.toContain('name the scope with scope:');
   });
 });

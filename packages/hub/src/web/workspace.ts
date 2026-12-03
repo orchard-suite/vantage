@@ -5,7 +5,7 @@
  * Tabs are links (?tab=); every write goes through the same API routes and
  * checks as any client.
  */
-import { LEVEL_MEANS, levelOf } from '../scopes/level.ts';
+import { LEVEL_WHO, levelOf } from '../scopes/level.ts';
 import type { WorkspaceScope } from '../scopes/outline.ts';
 import { fieldTitle } from '../scopes/profile.ts';
 import { workspaceLock, type AccessibleWorkspace } from '../authz.ts';
@@ -69,23 +69,23 @@ function tabUrl(ws: AccessibleWorkspace, tab: WorkspaceTab): string {
 
 
 /** How the page names each axis a scope reaches the workspace on (VAN-3017). */
-const AXIS = { owner: ['Scope', 'Belongs to'], program: ['Program', 'Serves'] } as const;
+const AXIS = { owner: ['Area', 'Part of'], program: ['Program', 'Serves'] } as const;
 
 /** One scope on its axis and its profile; a field the scope leaves empty shows the nearest ancestor's, marked. */
 function scopeHtml(s: WorkspaceScope, axis: keyof typeof AXIS, shown?: string): string {
   const [label, verb] = AXIS[axis];
-  const above = s.above.length ? ` in ${s.above.map((a) => escapeHtml(a.name)).join(', in ')}` : '';
+  const above = s.above.length ? `, in ${s.above.map((a) => escapeHtml(a.name)).join(', in ')}` : '';
   // The description that heads the landing is not said twice.
   const fields = s.profile.filter((f) => !(f.field === 'description' && f.value === shown)).map((f) => `<div><dt>${escapeHtml(fieldTitle(f.field))}</dt><dd>${escapeHtml(f.value)}${f.from ? `<span class="inherited">Inherited from ${escapeHtml(f.from)}</span>` : ''}</dd></div>`).join('');
-  return `<section class="ws-scope" aria-label="${label}"><p>${verb} <b>${escapeHtml(s.name)}</b>, a ${escapeHtml(s.kind)}${above}</p>${fields ? `<dl class="ws-profile">${fields}</dl>` : ''}</section>`;
+  return `<section class="ws-scope" aria-label="${label}"><p>${verb} <b>${escapeHtml(s.name)}</b>${above}</p>${fields ? `<dl class="ws-profile">${fields}</dl>` : ''}</section>`;
 }
 
 /** The workspace's level as a pill, with what that level holds (VAN-2015), and what the reader may do there when they may not edit it. */
 export function accessPills(ws: AccessibleWorkspace): string {
   const level = levelOf(ws.level);
-  const work = ws.work_kind ? `; its work is filed in ${ws.work_kind}` : '';
-  const pill = `<span class="pill${level === 'restricted' ? ' warn' : ''}" title="${escapeHtml(`Holds ${LEVEL_MEANS[level]}${work}`)}">${escapeHtml(level.charAt(0).toUpperCase() + level.slice(1))}</span>`;
-  return `${pill}${ws.role === 'author' ? '' : `<span class="pill">${workspaceLock(ws) === 'mirror' ? 'Live mirror' : workspaceLock(ws) ? 'Read-only' : 'You can view'}</span>`}`;
+  const work = ws.work_kind ? `. Its work goes in ${ws.work_kind}` : '';
+  const pill = `<span class="pill${level === 'restricted' ? ' warn' : ''}" title="${escapeHtml(`Who can see it: ${LEVEL_WHO[level]}${work}`)}">${escapeHtml(level.charAt(0).toUpperCase() + level.slice(1))}</span>`;
+  return `${pill}${ws.role === 'author' ? '' : `<span class="pill">${workspaceLock(ws) === 'mirror' ? 'Copy' : workspaceLock(ws) ? 'Read-only' : 'You can view'}</span>`}`;
 }
 
 /** The owner's scope and the program's with their profiles, side by side; the Room shows them under its lanes. */

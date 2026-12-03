@@ -62,7 +62,7 @@ export function flowSummary(states: readonly LifecycleState[], moves: readonly L
   const done = states.find((s) => s.class === 'done');
   const gates = moves.filter((m) => m.approval && states.findIndex((s) => s.id === m.to) > states.findIndex((s) => s.id === m.from));
   const who = gates.map((g) => `${(g.who ?? []).join(' or ')} approves it at the ${states.find((s) => s.id === g.from)?.text ?? g.from} stage`);
-  if (!done?.evidence?.length) return `This kind draws no delivery path: people's moves${moves.some((m) => (m.who ?? []).includes('proof')) ? ' and its proof' : ''} carry an item to ${escapeHtml(done?.text ?? 'done')}.`;
+  if (!done?.evidence?.length) return `People move items to ${escapeHtml(done?.text ?? 'done')}${moves.some((m) => (m.who ?? []).includes('proof')) ? ', and some move on their own' : ''}.`;
   const ships = chipsFor(done, []).map((c) => c.text);
   return `Work is ${escapeHtml(done.text.toLowerCase())} when ${escapeHtml(join(ships))} carries every commit${who.length ? `, after ${escapeHtml(join(who))}` : ''}.${Object.entries(roles).some(([, v]) => !v.length) && gates.length ? ' <span class="pill bad">A gate has nobody to approve it</span>' : ''}`;
 }
@@ -70,29 +70,29 @@ export function flowSummary(states: readonly LifecycleState[], moves: readonly L
 export function flowBody(ws: AccessibleWorkspace, wsName: string, m: FlowPageModel): string {
   const k = m.kind;
   const def = k.definition;
-  const origin = m.follows ? `Follows the hub's <b>${escapeHtml(m.follows.replace('delivery-', ''))}</b> path; a change gives ${escapeHtml(k.prefix)} a path of its own in its document, on the same base.` : def.drawnIn.shipped ? `Follows the hub's ${escapeHtml(def.drawnIn.shipped.replace('-', ' '))} lifecycle.` : `Drawn from ${m.documentUrl ? `<a class="link" href="${escapeHtml(m.documentUrl)}">its own document</a>` : 'its own document'}.`;
-  const self = m.workspaceSelf ? 'This workspace lets a person approve their own submission at every gate.' : 'In this workspace, nobody approves their own submission unless a gate allows it.';
+  const origin = m.follows ? `Uses the built-in <b>${escapeHtml(m.follows.replace('delivery-', ''))}</b> steps. If you change them, ${escapeHtml(k.prefix)} gets its own copy.` : def.drawnIn.shipped ? `Uses the built-in ${escapeHtml(def.drawnIn.shipped.replace('-', ' '))} steps.` : `Drawn from ${m.documentUrl ? `<a class="link" href="${escapeHtml(m.documentUrl)}">its own document</a>` : 'its own document'}.`;
+  const self = m.workspaceSelf ? 'Here, people can approve their own work at every check.' : 'Here, nobody approves their own work unless a check allows it.';
   const kind = { prefix: k.prefix, name: k.name };
   // The lifecycle wears the head every view of the kind wears (VAN-5017).
-  const head = `<div class="work-page">${workHead({ kind, spaceName: wsName, words: `The ${k.name} kind and its lifecycle`, tabs: workTabs(ws, kind, viewsOf(kind), 'lifecycle') })}</div><p class="fl-summary">${flowSummary(def.states, def.moves, def.roles)}</p><div class="ws-meta"><span>${origin}</span><span>${escapeHtml(self)}</span></div>`;
+  const head = `<div class="work-page">${workHead({ kind, spaceName: wsName, words: `The steps for ${k.name}`, tabs: workTabs(ws, kind, viewsOf(kind), 'lifecycle') })}</div><p class="fl-summary">${flowSummary(def.states, def.moves, def.roles)}</p><div class="ws-meta"><span>${origin}</span><span>${escapeHtml(self)}</span></div>`;
   const picture = `<section aria-label="The path"><div class="fl-scroll" id="fl-picture">${railSvg({ states: def.states, moves: def.moves, roles: def.roles, counts: m.counts, workspaceSelf: m.workspaceSelf })}</div></section>`;
-  const rules = `<section aria-labelledby="fl-rules"><h2 id="fl-rules">Stage by stage</h2><ol class="fl-rules">${stageSentences(def.states, def.moves, def.roles, m.workspaceSelf).map((s) => `<li>${s}</li>`).join('')}</ol><p class="none">The hub refuses any move this picture does not draw, and moves an item through evidence stages on its own. Pipelines never call it.</p></section>`;
+  const rules = `<section aria-labelledby="fl-rules"><h2 id="fl-rules">Stage by stage</h2><ol class="fl-rules">${stageSentences(def.states, def.moves, def.roles, m.workspaceSelf).map((s) => `<li>${s}</li>`).join('')}</ol><p class="none">Items move only along these arrows. Some move on their own when work ships.</p></section>`;
   return `<div class="fl-page">${head}${picture}${rules}${m.author ? editor(m) : ''}</div>`;
 }
 
 function editor(m: FlowPageModel): string {
   const k = m.kind;
   const data = { prefix: k.prefix, version: m.version ?? null, spec: m.spec ?? null, templates: { expedited: templateSpec('expedited'), gated: templateSpec('gated') }, environments: m.environments };
-  const intro = m.spec ? 'Change what puts an item in each stage, add or take out a test gate, and say who approves. The picture above redraws as you go; nothing changes until you save.' : 'This kind\'s lifecycle is not a delivery path, so it is edited in its document. Start a delivery path from a template to replace it.';
+  const intro = m.spec ? 'Change what moves an item into each step, add or remove a test check, and say who approves. Nothing changes until you save.' : 'Edit these steps in their document, or start over from a template.';
   const roles = `<datalist id="fl-roles"><option value="approver"><option value="author" label="anyone who writes the workspace"><option value="owner" label="the item's owner"></datalist>`;
   const envs = `${roles}<datalist id="fl-envs">${m.environments.map((e) => `<option value="${escapeHtml(e)}">`).join('')}</datalist>`;
   return `<section class="fl-edit" aria-labelledby="fl-edit-h"><h2 id="fl-edit-h">Change how it flows</h2><p>${escapeHtml(intro)}${m.documentUrl ? ` <a class="link" href="${escapeHtml(m.documentUrl)}">Open its document</a>.` : ''}</p>
 <div class="fl-templates" role="group" aria-label="Start from a template"><span class="caps">Start from</span><button class="btn sm" type="button" data-template="expedited">Expedited: ships on a production deployment</button><button class="btn sm" type="button" data-template="gated">Gated: tested, approved, then shipped</button></div>
 <div class="fl-fixed"><span class="pill">Planned</span>${ico('right', 12)}<span class="pill">Building</span><span class="none">its commits land</span>${ico('right', 12)}<span class="pill">In delivery</span><span class="none">a person reports it done, or a commit closes it</span></div>
 <ol class="fl-stages" id="fl-stages"></ol>
-<div class="fl-adds"><button class="btn sm" type="button" data-add="gate">${ico('plus', 14)} Add a test gate</button><button class="btn sm" type="button" data-add="stage">${ico('plus', 14)} Add a stage reached by evidence</button></div>
+<div class="fl-adds"><button class="btn sm" type="button" data-add="gate">${ico('plus', 14)} Add a test check</button><button class="btn sm" type="button" data-add="stage">${ico('plus', 14)} Add a step that moves on its own</button></div>
 <p class="fl-problems" role="status" hidden></p><p class="work-error" role="alert" hidden></p>
-<div class="fl-save"><button class="btn primary" type="button" data-save>Save ${escapeHtml(k.prefix)}'s flow</button><span class="none">Saves a new version of the kind's document. Items keep their state; the hub refuses a path that drops a state an item is in.</span></div>
+<div class="fl-save"><button class="btn primary" type="button" data-save>Save ${escapeHtml(k.prefix)}'s flow</button><span class="none">Items keep their step. You cannot remove a step that items are in.</span></div>
 ${envs}<script type="application/json" id="fl-data">${JSON.stringify(data).replace(/</g, '\\u003c')}</script></section>`;
 }
 

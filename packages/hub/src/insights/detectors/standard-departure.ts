@@ -8,7 +8,7 @@ export const standardDeparture: Detector = {
     return f.departures.map((d) => ({
       subject: `standard/${d.scope}`,
       scope: d.scope === 'estate' ? null : d.scope,
-      title: `A change to the ${d.scope} standard was refused`,
+      title: `A change to ${d.scope === 'estate' ? 'the whole organization' : `the ${d.scope}`} standard was refused`,
       lead: `${d.problems.length} line${d.problems.length === 1 ? ' breaks' : 's break'} a rule from another standard, with no exception written down. Fix ${d.problems.length === 1 ? 'it' : 'them'}, or add an exception.`,
       severity: 'high' as const,
       evidence: d.problems.slice(0, 8).map((p) => ({ line: p, address: `standard/${d.scope}` })),

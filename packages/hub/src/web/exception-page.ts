@@ -23,8 +23,8 @@ export function exceptionState(m: Pick<ExceptionModel, 'e' | 'inForce'>): { text
   const e = m.e;
   if (m.inForce) return { text: `In force, ends ${calendarDay(e.ends!)}`, tone: 'warn' };
   if (e.state === 'granted') return { text: `Past its end, ${calendarDay(e.ends!)}`, tone: '' };
-  if (e.state === 'requested') return { text: 'Asked for, waits on its steward', tone: 'info' };
-  if (e.state === 'incomplete') return { text: 'Incomplete, its terms are not all there', tone: '' };
+  if (e.state === 'requested') return { text: 'Waiting for the area lead', tone: 'info' };
+  if (e.state === 'incomplete') return { text: 'Incomplete, some details are missing', tone: '' };
   if (e.state === 'ended') return { text: `Ended ${e.ends ? calendarDay(e.ends) : ''}`.trim(), tone: '' };
   return { text: 'Revoked', tone: 'bad' };
 }
@@ -46,18 +46,18 @@ export function exceptionHtml(m: ExceptionModel, today = dayOf()): string {
   const state = exceptionState(m);
   const lineHref = m.lineWorkspace ? recordUrl(m.lineWorkspace, m.lineRef) : undefined;
   const title = m.position ? `An exception to: ${m.position.line.replace(/[.\s]+$/, '')}` : `An exception to ${m.lineRef}`;
-  const head = pageHeader({ tile: { form: 'exception' }, title, sub: [`<span class="pill ${state.tone}">${escapeHtml(state.text)}</span>`, `Exception ${e.number}, covers ${escapeHtml(m.scopeTitle)}`, m.number ? `Bends line ${m.number} of the standard` : ''] });
+  const head = pageHeader({ tile: { form: 'exception' }, title, sub: [`<span class="pill ${state.tone}">${escapeHtml(state.text)}</span>`, `Exception ${e.number}, covers ${escapeHtml(m.scopeTitle)}`, m.number ? `Exception to rule ${m.number}` : ''] });
   const line = m.position
-    ? `<section aria-labelledby="ex-l"><h2 id="ex-l">It departs from</h2><div class="ex-line">${m.number ? `<span class="sd-n">${m.number}</span>` : ''}${bindingChip(m.position.binding)}<div class="sd-t"><p>${escapeHtml(m.position.line)}</p><div class="sd-meta">${keyChip(m.lineRef, lineHref)}<span>Binds ${escapeHtml(m.position.binds.join(', '))}</span></div></div></div></section>`
-    : `<section aria-labelledby="ex-l"><h2 id="ex-l">It departs from</h2><p>${keyChip(m.lineRef, lineHref)}</p></section>`;
+    ? `<section aria-labelledby="ex-l"><h2 id="ex-l">Exception to</h2><div class="ex-line">${m.number ? `<span class="sd-n">${m.number}</span>` : ''}${bindingChip(m.position.binding)}<div class="sd-t"><p>${escapeHtml(m.position.line)}</p><div class="sd-meta">${keyChip(m.lineRef, lineHref)}<span>Applies to ${escapeHtml(m.position.binds.join(', '))}</span></div></div></div></section>`
+    : `<section aria-labelledby="ex-l"><h2 id="ex-l">Exception to</h2><p>${keyChip(m.lineRef, lineHref)}</p></section>`;
   const why = m.withheld ? `<section aria-labelledby="ex-w"><h2 id="ex-w">Why</h2><p>${escapeHtml(WITHHELD)}</p></section>` : `<section aria-labelledby="ex-w"><h2 id="ex-w">Why</h2>${bodyHtml(`exc-${e.number}`, e.reason, new Map())}</section>`;
   const guard = m.withheld ? '' : `<section aria-labelledby="ex-g"><h2 id="ex-g">Safeguard</h2><p>${escapeHtml(e.safeguard || 'None given.')}</p></section>`;
-  const ends = e.ends ? `<section aria-labelledby="ex-e"><h2 id="ex-e">When it ends</h2><p>On <b>${escapeHtml(calendarDay(e.ends))}</b> it ends${m.number ? `, and line ${m.number} binds again` : ', and the line binds again'}. Its steward renews it before then to keep it.</p></section>` : '';
+  const ends = e.ends ? `<section aria-labelledby="ex-e"><h2 id="ex-e">When it ends</h2><p>On <b>${escapeHtml(calendarDay(e.ends))}</b> it ends${m.number ? `, and rule ${m.number} applies again` : ', and the rule applies again'}. The area lead can renew it before then.</p></section>` : '';
   const row = (label: string, value: string): string => `<dt>${label}</dt><dd>${value}</dd>`;
   const props = `<dl class="ex-props">${[
     row('Asked by', e.asked_by ? personLine(e.asked_by) : nobody()),
     row('Granted by', e.granted_by ? personLine(e.granted_by) : nobody()),
-    row('Line', `${keyChip(m.lineRef, lineHref)}${m.number ? `<span>line ${m.number}</span>` : ''}`),
+    row('Rule', `${keyChip(m.lineRef, lineHref)}${m.number ? `<span>rule ${m.number}</span>` : ''}`),
     row('Covers', escapeHtml(m.scopeTitle)),
     ...(m.records.length ? [row('Records', m.records.map((r) => keyChip(r)).join(' '))] : []),
     ...(e.things.length ? [row('Things', e.things.map((t) => `<code>${escapeHtml(t)}</code>`).join(' '))] : []),
@@ -69,7 +69,7 @@ export function exceptionHtml(m: ExceptionModel, today = dayOf()): string {
   ].join('')}</ol>`;
   const side = `<aside class="ex-side" aria-label="About this exception"><section><h2>Term</h2>${term(m, today)}</section>${props}<section><h2>Activity</h2>${activity}</section></aside>`;
   const acts = m.acts
-    ? `<div class="ex-acts" data-exception="${e.number}" data-version="${escapeHtml(m.acts.version)}"><details class="ex-renew"><summary class="btn primary sm">${ico('clock', 14)}Renew</summary><form data-exception-renew><label for="ex-until">New last day</label><input class="field" id="ex-until" name="ends" type="date" min="${escapeHtml(e.ends && e.ends > today ? e.ends : today)}" required><button class="btn sm primary">Renew it</button></form></details>${m.inForce ? `<details class="ex-end"><summary class="btn sm">${ico('close', 14)}End now</summary><form data-exception-end><p>The line binds again at once. This cannot be undone; a new exception would be asked for again.</p><button class="btn sm">End it now</button></form></details>` : ''}<p class="work-error" role="alert" hidden></p><textarea hidden data-exception-text>${escapeHtml(m.acts.text)}</textarea></div>`
+    ? `<div class="ex-acts" data-exception="${e.number}" data-version="${escapeHtml(m.acts.version)}"><details class="ex-renew"><summary class="btn primary sm">${ico('clock', 14)}Renew</summary><form data-exception-renew><label for="ex-until">New last day</label><input class="field" id="ex-until" name="ends" type="date" min="${escapeHtml(e.ends && e.ends > today ? e.ends : today)}" required><button class="btn sm primary">Renew it</button></form></details>${m.inForce ? `<details class="ex-end"><summary class="btn sm">${ico('close', 14)}End now</summary><form data-exception-end><p>The rule applies again right away. This cannot be undone. You would need to ask for a new exception.</p><button class="btn sm">End it now</button></form></details>` : ''}<p class="work-error" role="alert" hidden></p><textarea hidden data-exception-text>${escapeHtml(m.acts.text)}</textarea></div>`
     : '';
   return `<div class="exception">${head}<div class="ex-body"><div class="ex-main">${line}${why}${guard}${ends}${acts}</div>${side}</div></div>`;
 }

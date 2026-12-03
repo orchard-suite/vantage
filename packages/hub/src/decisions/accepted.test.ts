@@ -135,7 +135,7 @@ describe('the record page', () => {
     expect(page).toContain('<h2>History</h2>');
     expect(page).toContain('Bob Example: accepted');
     expect(page).toContain('Avery Example: created');
-    expect(page).toContain('<h3>Drives</h3>');
+    expect(page).toContain('<h3>Work it led to</h3>');
     expect(page).toMatch(new RegExp(`<div class="cs-rel"><span class="ring not-started" aria-hidden="true"></span><a class="key" href="/w/${s.ws.slug}/work/REQ-1"[^>]*>REQ-1</a><span class="cs-relt"><a href="/w/${s.ws.slug}/work/REQ-1">Build the orders API</a><span>Asked</span></span></div>`));
   });
 

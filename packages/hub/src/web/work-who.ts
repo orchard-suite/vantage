@@ -75,11 +75,11 @@ export function whoMenus(who: Who, query: string | undefined, href: (query: stri
       { label: 'Any owner', href: ownerTo(), checked: !owner && !delegated },
       { label: 'Me', href: ownerTo('owner: me'), checked: owner === 'me' },
       ...who.people.map((x) => ({ label: nameOf(x.name), href: ownerTo(`owner: ${x.email}`), checked: owner === x.email, lead: personFace(x.name, 'sm') })),
-      { label: 'Handed to agents', href: ownerTo('delegated: yes'), checked: delegated === 'yes', lead: agentFace('agents', false, 'sm') },
+      { label: 'Given to agents', href: ownerTo('delegated: yes'), checked: delegated === 'yes', lead: agentFace('agents', false, 'sm') },
       { label: 'Nobody', href: ownerTo('owner: none'), checked: owner === 'none' },
     ],
     holder: [
-      { label: 'Anyone holds it', href: holderTo(), checked: !holder && !agent },
+      { label: 'Anyone', href: holderTo(), checked: !holder && !agent },
       ...who.people.map((x) => ({ label: nameOf(x.name), href: holderTo(`holder: ${x.email}`), checked: holder === x.email, lead: personFace(x.name, 'sm') })),
       { label: 'Any agent', href: holderTo('agent: any'), checked: agent === 'any', lead: agentFace('agents', false, 'sm') },
       ...who.agents.map((a) => ({ label: a.label, href: holderTo(`agent: ${a.value}`), checked: agent === a.value, lead: agentFaceOf(a) })),

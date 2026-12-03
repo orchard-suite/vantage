@@ -34,12 +34,12 @@ describe("a space's pages", () => {
 
   test('a space opens on its Room: who holds what, then what is next, decided, and its docs', async () => {
     const html = await page('/w/beacon');
-    expect(html).toContain('<h2 id="rm-h">Who holds what now');
+    expect(html).toContain('<h2 id="rm-h">Who is working on what');
     const ada = html.indexOf('<b>ada <span class="rm-you">You</span></b>');
     const blake = html.indexOf('<b>blake</b>');
     expect(ada).toBeGreaterThan(0);
     expect(blake).toBeGreaterThan(ada);
-    expect(html).toContain('Next, nobody holds it<span class="ct">1</span>');
+    expect(html).toContain('Up next<span class="ct">1</span>');
     expect(html).toContain('<h2 id="rm-dec">Decided lately');
     expect(html).toContain('href="/w/beacon?tab=work"');
     expect(html).toMatch(/aria-current="page"><svg[\s\S]*?<\/svg><span class="t">Room<\/span>/);
@@ -58,13 +58,13 @@ describe("a space's pages", () => {
 
   test('the records list puts what waits on the reader first, with its ruling, and keeps old links', async () => {
     const html = await page('/w/beacon/records');
-    expect(html.indexOf('Waits on you')).toBeLessThan(html.indexOf('BEA-3001'));
-    expect(html).toContain('<span class="pill warn">Proposed, waits on you</span>');
+    expect(html.indexOf('Needs your approval')).toBeLessThan(html.indexOf('BEA-3001'));
+    expect(html).toContain('<span class="pill warn">Proposed, needs your approval</span>');
     expect(html).toContain('data-rule="accept"');
     const old = await get('/w/beacon?tab=decisions&status=accepted');
     expect(old.status).toBe(302);
     expect(old.headers.get('location')).toBe('/w/beacon/records?status=accepted');
-    expect(await page('/w/beacon/records?status=accepted')).not.toContain('Waits on you');
+    expect(await page('/w/beacon/records?status=accepted')).not.toContain('Needs your approval');
   });
 
   test('a record says what it changes in the standard and rules from a bar at its foot', async () => {
@@ -81,7 +81,7 @@ describe("a space's pages", () => {
     expect(html).toContain('<span class="t">Standard</span><span class="ct">ed. ');
     const exc = await page(`/w/beacon/standard/exceptions/${exception}`);
     expect(exc).toContain('An exception to: Every release carries a signed proof');
-    expect(exc).toContain('Asked for, waits on its steward');
+    expect(exc).toContain('Waiting for the area lead');
     expect(exc).toContain('The signer is down for a week.');
     expect((await get('/w/beacon/standard/exceptions/999')).status).toBe(404);
   });
@@ -94,7 +94,7 @@ describe("a space's pages", () => {
 
   test('the records header says who rules them, and J and K step through the list and from record to record', async () => {
     const list = await page('/w/beacon/records');
-    expect(list).toMatch(/<span title="By [^"]+">Ruled by [^<]+<\/span>/);
+    expect(list).toMatch(/<span title="By [^"]+">Approved by [^<]+<\/span>/);
     expect(list).toContain("addEventListener('keydown'");
     const html = await page('/w/beacon/decisions/BEA-3002');
     expect(html).toMatch(/<p class="rc-steps" data-steps data-prev="\/w\/beacon\/decisions\/BEA-[0-9]+"( data-next="[^"]+")?>/);
@@ -103,9 +103,9 @@ describe("a space's pages", () => {
 
   test('the standard compares its edition with an earlier one, line by line', async () => {
     const html = await page('/w/beacon/standard');
-    expect(html).toContain('Compare editions');
+    expect(html).toContain('Compare versions');
     const cmp = await page('/w/beacon/standard?compare=1');
-    expect(cmp).toContain('Edition 2 against edition 1');
+    expect(cmp).toContain('Version 2 against version 1');
     expect(cmp).toMatch(/<li class="sd-cmp added"><span class="sd-cmpw">Added<\/span>.*Every run logs its cost against its item/);
   });
 });

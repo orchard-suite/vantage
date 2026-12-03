@@ -134,7 +134,7 @@ describe('conflicts between records', () => {
     const html = await page.text();
     expect(page.status).toBe(200);
     expect(html).toContain('Nothing leaves the hub but the change feed.');
-    expect(html).toContain('Settle as picked');
+    expect(html).toContain('Use suggested fix');
     const done = await settle(1, { accept: true });
     expect(done.status).toBe(200);
     expect(String(done.body['message'])).toContain('ARC-3001 amended; ARC-3002 stands');

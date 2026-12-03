@@ -54,8 +54,8 @@ export function recordOrder(all: readonly Decision[], ruleable: ReadonlySet<stri
 /** Who rules, as the header says it: "Ruled by Avery Example and Blake Example". */
 export function ruledByText(r: NonNullable<RecordsModel['ruledBy']>): string {
   const names = r.people.map((x) => nameOf(x));
-  if (!names.length) return 'Ruled by an admin, as no policy names a ruler';
-  return `Ruled by ${names.length < 3 ? names.join(' and ') : `${names.slice(0, 2).join(', ')}, and ${names.length - 2} more`}`;
+  if (!names.length) return 'Approved by: admins';
+  return `Approved by ${names.length < 3 ? names.join(' and ') : `${names.slice(0, 2).join(', ')}, and ${names.length - 2} more`}`;
 }
 
 /** How many rows a category shows before the rest fold. */
@@ -91,10 +91,10 @@ function row(m: RecordsModel, d: Decision, waits: boolean): string {
   const lead = d.status === 'superseded' || d.status === 'declined' ? '' : leadOf(d.decision);
   const clash = m.clashes.get(d.ref);
   const tags = [
-    waits ? '<span class="pill warn">Proposed, waits on you</span>' : d.status === 'proposed' ? '<span class="pill">Proposed</span>' : '',
+    waits ? '<span class="pill warn">Proposed, needs your approval</span>' : d.status === 'proposed' ? '<span class="pill">Proposed</span>' : '',
     d.status === 'superseded' && d.supersededBy ? `<span class="rc-tag">Superseded by ${keyChip(d.supersededBy.ref, recordUrl(d.workspace, d.supersededBy.ref))}</span>` : '',
     clash?.length ? `<span class="pill bad rc-clash">Clashes with ${clash.map((r) => keyChip(r, recordUrl(d.workspace, r))).join(' ')}</span>` : '',
-    d.position ? `<span class="rc-tag">${escapeHtml(d.position.binding.toUpperCase())} line of the standard</span>` : '',
+    d.position ? `<span class="rc-tag">${escapeHtml(d.position.binding.toUpperCase())} rule</span>` : '',
   ].filter(Boolean);
   const on = d.decidedOn ?? d.updatedOn;
   const gone = d.status === 'superseded' || d.status === 'deprecated' || d.status === 'declined';
@@ -104,7 +104,7 @@ function row(m: RecordsModel, d: Decision, waits: boolean): string {
 export function recordsHtml(m: RecordsModel): string {
   const cur = m.current;
   const create = m.ws.role === 'author' && cur ? `<button type="button" class="btn primary sm" data-create data-create-as="record" data-create-space="${escapeHtml(m.ws.slug)}">${ico('plus', 14)}New record</button>` : '';
-  if (!cur) return `<div class="records">${pageHeader({ tile: { form: 'records' }, title: 'Decision records' })}<p class="none-here"><b>No decision registry here yet.</b> An author makes one with <code>vantage_registries</code> or <code>POST /api/v1/workspaces/${escapeHtml(m.ws.slug)}/registries</code>.</p></div>`;
+  if (!cur) return `<div class="records">${pageHeader({ tile: { form: 'records' }, title: 'Decision records' })}<p class="none-here"><b>No decision list yet.</b> Ask an editor to add one.</p></div>`;
   const f = m.filter;
   const cats = cur.categories.filter((c) => m.all.some((d) => d.category === c.digit));
   const sub = [keyChip(cur.prefix, href(m, {})), ...(m.ruledBy ? [`<span title="${escapeHtml(`By ${m.ruledBy.by}`)}">${escapeHtml(ruledByText(m.ruledBy))}</span>`] : []), escapeHtml(`${plural(m.all.length, 'record')} in ${plural(cats.length, 'category', 'categories')}`)];
@@ -118,7 +118,7 @@ export function recordsHtml(m: RecordsModel): string {
   const shown = m.all.filter((d) => (!f.status || d.status === f.status) && (f.category === undefined || d.category === f.category) && matches(d, f.q));
   const waiting = shown.filter((d) => m.ruleable.has(d.id));
   const rest = shown.filter((d) => !m.ruleable.has(d.id));
-  const waits = waiting.length ? `<section class="rc-waits" aria-labelledby="rc-w"><h2 id="rc-w"><span class="rc-dot" aria-hidden="true"></span>Waits on you<span class="ct">${waiting.length === 1 ? 'You rule it' : `You rule these ${waiting.length}`}</span></h2>${waiting.map((d) => row(m, d, true)).join('')}</section>` : '';
+  const waits = waiting.length ? `<section class="rc-waits" aria-labelledby="rc-w"><h2 id="rc-w"><span class="rc-dot" aria-hidden="true"></span>Needs your approval<span class="ct">${waiting.length === 1 ? 'You approve it' : `You approve these ${waiting.length}`}</span></h2>${waiting.map((d) => row(m, d, true)).join('')}</section>` : '';
   const groups = cur.categories
     .map((c) => ({ c, list: rest.filter((d) => d.category === c.digit) }))
     .filter((g) => g.list.length)
@@ -127,7 +127,7 @@ export function recordsHtml(m: RecordsModel): string {
       return `<details class="rc-group" open><summary><span class="tw" aria-hidden="true">${ico('chevron', 12)}</span><span class="rc-digit">${g.c.digit}</span><b>${escapeHtml(g.c.name)}</b><span class="ct">${g.list.length}</span></summary>${g.list.slice(0, SHOWN).map((d) => row(m, d, false)).join('')}${more}</details>`;
     })
     .join('');
-  const empty = !shown.length ? `<p class="none-here">${m.all.length ? 'No record matches this filter.' : `<b>${escapeHtml(cur.prefix)} has no records yet.</b> Agents write one with <code>vantage_write</code> to <code>${escapeHtml(cur.prefix)}</code>, or bring a repository's records in with <code>vantage_decision_import</code>.`}</p>` : '';
+  const empty = !shown.length ? `<p class="none-here">${m.all.length ? 'No record matches this filter.' : `<b>No decisions yet.</b>${create ? ' Click New record.' : ''}`}</p>` : '';
   return `<div class="records">${head}${bar}<div class="rc-list" data-records>${waits}${groups}</div>${empty}<p class="none-here" data-records-none hidden>No record on this page matches. Press Enter to search every field.</p></div>`;
 }
 

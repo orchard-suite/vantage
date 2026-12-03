@@ -43,7 +43,7 @@ function reach(r: Reach, me: string): string {
     ...r.tokens.map((t) => `<li>Token ${escapeHtml(t.name)} (${escapeHtml(t.kind)}): ${escapeHtml(t.reach)}</li>`),
     ...r.deputies.map((d) => `<li>Deputy: ${who(d.deputy)} for ${who(d.ruler)} until ${escapeHtml(d.until)}</li>`),
   ];
-  return `<section class="adm-sec" aria-labelledby="s-reach"><h2 class="sec" id="s-reach">What ${escapeHtml(r.person.name)} reaches</h2><p class="sec-note">${r.person.admin ? 'An org admin: they open every workspace from the admin console, and may rule for an owner with the history saying so. Below is what they reach as themselves.' : 'Worked out by the same checks the hub runs when they act.'} <a class="link" href="${personHref(r.person.id)}">Their page</a></p>${r.person.id !== me ? `<div class="adm-tools">${viewAsButton(r.person.id, r.person.name)}</div>` : ''}
+  return `<section class="adm-sec" aria-labelledby="s-reach"><h2 class="sec" id="s-reach">What ${escapeHtml(r.person.name)} reaches</h2><p class="sec-note">${r.person.admin ? 'An org admin. They can open every space and approve for an owner. Below is what they can reach as themselves.' : 'What they can reach today.'} <a class="link" href="${personHref(r.person.id)}">Their page</a></p>${r.person.id !== me ? `<div class="adm-tools">${viewAsButton(r.person.id, r.person.name)}</div>` : ''}
 <h3 class="pol-h">Opens <span class="tally">${r.workspaces.length}</span></h3>${ws}
 <h3 class="pol-h">Rules records in <span class="tally">${r.rules.length}</span></h3>${rules}
 <h3 class="pol-h">Holds</h3>${held.length ? `<ul class="pol-aud">${held.join('')}</ul>` : '<p class="none-line">No delegation, token, or deputy.</p>'}</section>`;
@@ -59,7 +59,7 @@ export function adminAccessHtml(m: AccessModel): string {
   );
   const teams = table(
     ['Team', 'From', 'Members', 'Workspaces'],
-    a.teams.map((t) => `<tr><td><b>${escapeHtml(t.name)}</b><br><span class="pol-from">team:${escapeHtml(t.slug)}</span></td><td>${t.group ? `identity group ${escapeHtml(t.group)}` : 'kept in the hub'}</td><td>${escapeHtml(t.members.join(', ') || 'Nobody')}</td><td>${t.workspaces}</td></tr>`),
+    a.teams.map((t) => `<tr><td><b>${escapeHtml(t.name)}</b><br><span class="pol-from">team:${escapeHtml(t.slug)}</span></td><td>${t.group ? `identity group ${escapeHtml(t.group)}` : 'kept in Vantage'}</td><td>${escapeHtml(t.members.join(', ') || 'Nobody')}</td><td>${t.workspaces}</td></tr>`),
     'No team. Teams come from the identity provider’s groups, or are kept here.',
   );
   const grants = table(
@@ -80,10 +80,10 @@ export function adminAccessHtml(m: AccessModel): string {
   const deputies = table(['Rules for', 'Deputy', 'Until'], a.deputies.map((d) => `<tr><td>${who(d.ruler)}</td><td>${who(d.deputy)}</td><td>${escapeHtml(d.until)}</td></tr>`), 'No deputy in force.');
   const body = `${head}${m.reach ? reach(m.reach, m.user.id) : ''}
 <section class="adm-sec" aria-labelledby="s-people"><h2 class="sec" id="s-people">People <span class="tally">${a.people.length}</span></h2>${people}</section>
-<section class="adm-sec" aria-labelledby="s-teams"><h2 class="sec" id="s-teams">Teams <span class="tally">${a.teams.length}</span></h2><p class="sec-note">A ruling policy names a team as team:&lt;name&gt;; its members rule as themselves.</p>${teams}</section>
-<section class="adm-sec" aria-labelledby="s-grants"><h2 class="sec" id="s-grants">Grants <span class="tally">${a.grants.length}</span></h2><p class="sec-note">Who reads and authors each team workspace beside its owner. Change one on the workspace's Members tab.</p>${grants}</section>
+<section class="adm-sec" aria-labelledby="s-teams"><h2 class="sec" id="s-teams">Teams <span class="tally">${a.teams.length}</span></h2><p class="sec-note">A team can be named as approvers. Each member then approves as themselves.</p>${teams}</section>
+<section class="adm-sec" aria-labelledby="s-grants"><h2 class="sec" id="s-grants">Grants <span class="tally">${a.grants.length}</span></h2><p class="sec-note">Who can see or edit each team space. Change it on the space's Members tab.</p>${grants}</section>
 <section class="adm-sec" aria-labelledby="s-tokens"><h2 class="sec" id="s-tokens">Tokens <span class="tally">${a.tokens.length}</span></h2>${tokens}</section>
-<section class="adm-sec" aria-labelledby="s-del"><h2 class="sec" id="s-del">Standing delegations <span class="tally">${a.delegations.length}</span></h2><p class="sec-note">What an agent may do alone. Ruling on a decision record needs rule in the delegation and agents: true in the record's ruling policy.</p>${delegations}</section>
+<section class="adm-sec" aria-labelledby="s-del"><h2 class="sec" id="s-del">Standing delegations <span class="tally">${a.delegations.length}</span></h2><p class="sec-note">What an agent may do on its own.</p>${delegations}</section>
 <section class="adm-sec" aria-labelledby="s-dep"><h2 class="sec" id="s-dep">Deputies <span class="tally">${a.deputies.length}</span></h2>${deputies}</section>`;
   return adminPage(m, 'access', 'Access', [], body);
 }

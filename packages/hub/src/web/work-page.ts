@@ -123,7 +123,7 @@ export function workTab(ws: AccessibleWorkspace, m: WorkTabModel): string {
   const cur = m.current;
   if (!cur && !m.all) {
     const make = `<a class="link" href="/w/${encodeURIComponent(ws.slug)}/flow/new">Make one from a template</a>`;
-    return `<section class="work-page" aria-label="Work"><p class="none-here"><b>No kind of work here yet.</b> ${make}, expedited or gated, or save a diagram with a <code>kind</code> block (<code>base: work-item</code> starts from the hub's own lifecycle).</p></section>`;
+    return `<section class="work-page" aria-label="Work"><p class="none-here"><b>No work list yet.</b> ${make}.</p></section>`;
   }
   const d = m.display;
   const src = m.source;
@@ -146,8 +146,8 @@ export function workTab(ws: AccessibleWorkspace, m: WorkTabModel): string {
   const door = cur && isRequest(cur.definition) ? `<p class="none-here">Anyone in the organization files a request at <a class="link" href="/request/${encodeURIComponent(ws.slug)}">/request/${escapeHtml(ws.slug)}</a>; send them that link.</p>` : '';
   const remember = m.remember ? ` data-remember-view="${m.remember}"` : '';
   const say = '<p class="ls-say" role="alert" hidden></p>';
-  if (m.all?.lineup && !m.all.steer) return `<section class="work-page" aria-label="Work">${head}${bar}<p class="none-here"><b>No lineup is set for ${escapeHtml(m.all.dept ?? '')}.</b> A lineup is the order agents take its open items in: its steward, a steward of a scope above it, or an admin sets one at <code>steering</code> (guide#steering-a-department).</p></section>`;
-  if (m.all?.lineup) return `<section class="work-page" aria-label="Work">${head}${bar}<p class="none-here">Every open item under ${escapeHtml(m.all.steer ?? '')}, in the order agents take them: drag one to its place in the lineup, and its parts follow it. Caps, floors, and shares are in steering.</p>${m.lineupMount ?? ''}</section>`;
+  if (m.all?.lineup && !m.all.steer) return `<section class="work-page" aria-label="Work">${head}${bar}<p class="none-here"><b>No order set for ${escapeHtml(m.all.dept ?? '')}.</b> An admin can set one.</p></section>`;
+  if (m.all?.lineup) return `<section class="work-page" aria-label="Work">${head}${bar}<p class="none-here">Every open item under ${escapeHtml(m.all.steer ?? '')}, in the order agents pick them up. Drag one to move it. Its parts move with it.</p>${m.lineupMount ?? ''}</section>`;
   if (!src || !d) return `<section class="work-page" aria-label="Work">${head}${bar}</section>`;
   const bvBar = m.boardViews && d.view === 'board' ? boardViewsBar(m.boardViews, (k) => viewHref(ws, cur?.prefix, 'board', { query: m.filters.query, state: m.state, due: m.due, fact: m.fact, ...k }), { query: allOf(m.boardViews.active?.query, m.filters.query), lanes: d.lanes, props: d.props, order: d.order }) : '';
   const body = d.view === 'timeline' || d.view === 'path' ? drawList(src, d) : `${bvBar}${peekSplit(drawList(src, d))}`;

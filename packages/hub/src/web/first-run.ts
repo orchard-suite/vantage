@@ -58,13 +58,13 @@ export function welcomeHtml(f: Frame): string {
   const own = f.workspaces.find((w) => w.kind === 'personal');
   const into = own ? `?in=${encodeURIComponent(own.slug)}` : '';
   const body = `<div class="st-wel">
-<div class="st-hero">${markSvg(64, 'wel')}<div><h1>Welcome to Vantage</h1><p>The organization's source of truth for intent, hierarchy, and exceptions. People and agents decide here, and the work shows what was decided.</p></div></div>
+<div class="st-hero">${markSvg(64, 'wel')}<div><h1>Welcome to Vantage</h1><p>Where your team records decisions, plans work, and draws its systems.</p></div></div>
 <div class="st-moves">
-${move(`<span class="st-ic">${ico('floor', 14)}</span>`, 'Connect an agent', 'Your coding agent reads and writes here as you. It drafts the first diagrams and records from your repositories, and you approve them.', '<a class="btn primary" href="/settings/tokens#connect">Connect</a>', 'One command', true)}
-${move(`<span class="st-ic">${ico('import', 14)}</span>`, 'Bring your work in', 'Import draw.io, Visio, Lucidchart, Ilograph, or Mermaid drawings; the hub reports what it read before it keeps anything. An agent brings a Jira or YouTrack project in the same way: a dry run first, then the items.', own ? `<a class="btn" href="/import/${encodeURIComponent(own.slug)}">Import a drawing</a>` : '', 'A report before anything is kept')}
-${move(`<span class="st-ic">${ico('diagram', 14)}</span>`, 'Start a diagram', 'Write it as code or describe it to an agent. The layout is drawn for you, and boxes stay bound to what is real.', `<a class="btn" href="/new${into}">New diagram</a>`, '<span class="st-hint">Or press <kbd>C</kbd></span>')}
+${move(`<span class="st-ic">${ico('floor', 14)}</span>`, 'Connect an agent', 'Your coding agent works here for you. It drafts diagrams and decisions from your code. You approve them.', '<a class="btn primary" href="/settings/tokens#connect">Connect</a>', 'One command', true)}
+${move(`<span class="st-ic">${ico('import', 14)}</span>`, 'Bring your work in', 'Import drawings from draw.io, Visio, Lucidchart, or Mermaid. You see what came in before it is saved. Your agent can bring in Jira or YouTrack work too.', own ? `<a class="btn" href="/import/${encodeURIComponent(own.slug)}">Import a drawing</a>` : '', 'You check it first')}
+${move(`<span class="st-ic">${ico('diagram', 14)}</span>`, 'Start a diagram', 'Describe it to your agent, or write it yourself. Vantage lays it out for you.', `<a class="btn" href="/new${into}">New diagram</a>`, '<span class="st-hint">Or press <kbd>C</kbd></span>')}
 </div>
-<p class="st-note">${f.user.makesWorkspaces ? 'A team works in a team workspace: make one from the Spaces panel, and invite people from its settings. ' : ''}<button type="button" class="btn sm" data-skip-welcome>Skip to an empty Desk</button></p>
+<p class="st-note">${f.user.makesWorkspaces ? 'To work with a team, make a team space from the Spaces panel. Then invite people from its settings. ' : ''}<button type="button" class="btn sm" data-skip-welcome>Skip to an empty Desk</button></p>
 </div>`;
   const { spaces, shared, starred } = frameWorkspaces(f.workspaces, f.documents, f.user.id);
   return appPage({ title: 'Welcome', nonce: f.nonce, ...(f.csrf ? { csrf: f.csrf } : {}), user: f.user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'home' }, agents: f.agents, crumbs: [{ label: 'Welcome' }], body }, WELCOME_SCRIPT);
@@ -86,18 +86,18 @@ export function emptySpaceHtml(f: Frame & { readonly workspace: AccessibleWorksp
   const author = ws.role === 'author';
   const form = (icon: string, title: string, text: string, go: string): string => `<div class="st-form"><span class="st-ic">${icon}</span><div><b>${title}</b><p>${text}</p></div><div class="go">${go}</div></div>`;
   const registry = author
-    ? `<form class="st-ctl" data-make-registry data-url="/api/v1/workspaces/${slug}/registries"><label class="sr-only" for="reg-prefix">Prefix</label><input class="field" id="reg-prefix" name="prefix" maxlength="12" placeholder="Prefix, like SHOP" required pattern="[A-Za-z][A-Za-z0-9]{1,11}" style="width:140px"><label class="sr-only" for="reg-name">Name</label><input class="field" id="reg-name" name="name" maxlength="120" placeholder="Name" required style="width:180px"><button class="btn" type="submit">Make a registry</button><p class="st-note bad" role="alert" hidden></p></form>`
+    ? `<form class="st-ctl" data-make-registry data-url="/api/v1/workspaces/${slug}/registries"><label class="sr-only" for="reg-prefix">Prefix</label><input class="field" id="reg-prefix" name="prefix" maxlength="12" placeholder="Prefix, like SHOP" required pattern="[A-Za-z][A-Za-z0-9]{1,11}" style="width:140px"><label class="sr-only" for="reg-name">Name</label><input class="field" id="reg-name" name="name" maxlength="120" placeholder="Name" required style="width:180px"><button class="btn" type="submit">Make a decision list</button><p class="st-note bad" role="alert" hidden></p></form>`
     : '';
   const forms = [
-    form('<span class="seal" aria-hidden="true"></span>', 'Records', 'Decisions about how this space is built. Readers find the rule here; agents cite their keys. Records live in a registry with a prefix of its own.', registry),
-    form(ico('book', 14), 'Docs', 'Diagrams, pages, and decks. An agent can read a repository and draw the first map, with evidence on every box.', author ? `<a class="btn primary" href="/new?in=${slug}">New diagram</a><a class="btn" href="/import/${slug}">Import</a>` : ''),
-    form(ico('board', 14), 'Work', 'A kind of work gives the space a board of its own, with a flow of states that proof moves.', author ? `<a class="btn" href="/w/${slug}/flow/new">Add a kind</a>` : ''),
-    form(ico('link', 14), 'Connectors', 'Connect a repository or a catalog, and commits and deployments become proof, so states move on their own.', `<a class="btn" href="${spaceSettingsHref(ws.slug)}#sp-connectors">Connectors</a>`),
+    form('<span class="seal" aria-hidden="true"></span>', 'Records', 'Decisions about how this space is built. Each one gets an ID, like SHOP-1.', registry),
+    form(ico('book', 14), 'Docs', 'Diagrams, pages, and decks. Your agent can draw the first map from your code.', author ? `<a class="btn primary" href="/new?in=${slug}">New diagram</a><a class="btn" href="/import/${slug}">Import</a>` : ''),
+    form(ico('board', 14), 'Work', 'A work type gives the space a board with its own steps.', author ? `<a class="btn" href="/w/${slug}/flow/new">Add a work type</a>` : ''),
+    form(ico('link', 14), 'Connectors', 'Connect your code or a catalog. Work then moves on its own when it ships.', `<a class="btn" href="${spaceSettingsHref(ws.slug)}#sp-connectors">Connectors</a>`),
   ].join('');
   const people = (f.members ?? []).map((x) => `<div class="st-tr"><div class="st-td">${x.kind === 'user' ? personLine(x.name, 'md') : `<span class="who-line">${ico(x.kind === 'team' ? 'users' : 'org', 14)}<span>${escapeHtml(x.name)}</span></span>`}</div><div class="st-td end"><span class="pill">${x.role === 'author' ? 'Can edit' : 'Can view'}</span></div></div>`).join('');
   const who = people ? `<h2 class="st-hsec">Who is here</h2><div class="st-tbl" style="--cols:minmax(0,1fr) auto;margin:0">${people}</div>` : '';
   const body = `${pageHeader({ tile: { form: 'space', name: ws.name, slug: ws.slug }, title: ws.name, large: true, sub: [accessPills(ws), `${where ? `A space in ${escapeHtml(where.name)}. ` : ''}It holds nothing yet.`], actions: `<a class="btn" href="${spaceSettingsHref(ws.slug)}">${ico('gear', 14)}Space settings</a>` })}
-${scopesHtml(f.scope, f.program)}<h2 class="st-hsec">What this space can hold, and the next move for each</h2><div class="st-forms">${forms}</div>${who}`;
+${scopesHtml(f.scope, f.program)}<h2 class="st-hsec">What you can do here</h2><div class="st-forms">${forms}</div>${who}`;
   const { spaces, shared, starred } = frameWorkspaces(f.workspaces, f.documents, f.user.id);
   return appPage({ title: ws.name, nonce: f.nonce, ...(f.csrf ? { csrf: f.csrf } : {}), user: f.user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'workspace', slug: ws.slug }, node: 'room', agents: f.agents, body: `<div class="st-wel">${body}</div>` }, EMPTY_SCRIPT);
 }

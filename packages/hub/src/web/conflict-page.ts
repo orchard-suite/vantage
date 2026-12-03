@@ -28,8 +28,8 @@ export interface ConflictView {
   readonly links: KeyLinks;
 }
 
-const WAY_WORDS = { amend: 'Keep one, amend the other', blend: 'A blended record supersedes both', none: 'Not a conflict' } as const;
-const SURE_WORDS = { sure: 'Sure', leaning: 'Leaning', split: 'Split' } as const;
+const WAY_WORDS = { amend: 'Keep one, amend the other', blend: 'Merge both into one new record', none: 'Not a conflict' } as const;
+const SURE_WORDS = { sure: 'Very sure', leaning: 'Fairly sure', split: 'Unsure' } as const;
 
 const recordLink = (r: { row: PlacedRow; workspace: string }): string => `<a href="${escapeHtml(recordUrl(r.workspace, refOf(r.row)))}">${escapeHtml(refOf(r.row))}</a>`;
 
@@ -50,34 +50,34 @@ function pickHtml(v: ConflictView): string {
   };
   const what =
     pick.way === 'amend'
-      ? `<p>Keep ${byRef(pick.keep)}. Amend ${byRef(pick.amend)}, which then names ${byRef(pick.keep)} as related:</p><div class="cf-diff"><del>${escapeHtml(pick.old ?? '')}</del><ins>${escapeHtml(pick.new ?? '')}</ins></div>`
+      ? `<p>Keep ${byRef(pick.keep)}. Change ${byRef(pick.amend)} so it links to ${byRef(pick.keep)}:</p><div class="cf-diff"><del>${escapeHtml(pick.old ?? '')}</del><ins>${escapeHtml(pick.new ?? '')}</ins></div>`
       : pick.way === 'blend'
-        ? `<p>Accept ${v.by ? recordLink(v.by) : 'the blended record'}, and mark ${v.records.map(recordLink).join(' and ')} superseded by it.</p>`
-        : '<p>Rule it not a conflict. The pair is never raised again.</p>';
-  return `<section class="cf-pick" aria-labelledby="cf-pick"><h2 id="cf-pick">The pick: ${escapeHtml(WAY_WORDS[pick.way])} <span class="cf-role">${escapeHtml(SURE_WORDS[pick.confidence])}</span></h2>${what}${bodyHtml(`cf-${v.c.number}-pick`, pick.reason, v.links)}</section>`;
+        ? `<p>Accept ${v.by ? recordLink(v.by) : 'the merged record'}. It replaces ${v.records.map(recordLink).join(' and ')}.</p>`
+        : '<p>Mark it as not a conflict. This pair will not come up again.</p>';
+  return `<section class="cf-pick" aria-labelledby="cf-pick"><h2 id="cf-pick">Suggested fix: ${escapeHtml(WAY_WORDS[pick.way])} <span class="cf-role">${escapeHtml(SURE_WORDS[pick.confidence])}</span></h2>${what}${bodyHtml(`cf-${v.c.number}-pick`, pick.reason, v.links)}</section>`;
 }
 
 /** The ways to settle, for a person who rules every record; who it waits on, for anyone else. */
 function settleHtml(v: ConflictView): string {
   const c = v.c;
-  if (c.state === 'settled') return `<div class="banner">${ico('check', 16)}<span>${escapeHtml(`Settled by ${c.ruling ?? 'its pick'} on ${c.ruled_at ? dayOf(c.ruled_at) : 'a day not recorded'}${c.ruled_by ? `, by ${c.ruled_by}` : ''}${c.note ? `: ${c.note}` : '.'}`)}</span></div>`;
-  if (c.state === 'dismissed') return `<div class="banner"><span>${escapeHtml(`Ruled not a conflict on ${c.ruled_at ? dayOf(c.ruled_at) : 'a day not recorded'}${c.ruled_by ? ` by ${c.ruled_by}` : ''}: ${c.note ?? ''}. It is never raised again.`)}</span></div>`;
-  const declined = c.ruling === 'declined' ? `<p class="cf-declined">${escapeHtml(`The last pick was declined: ${c.note ?? ''}. It waits for an agent to patch a better one.`)}</p>` : '';
-  if (!v.rules) return `<div class="banner"><span>${escapeHtml(`It waits on the people who rule ${v.records.map((r) => refOf(r.row)).join(' and ')}: ${v.rulers.join(', ') || 'nobody on the hub'}.`)}</span></div>${declined}`;
+  if (c.state === 'settled') return `<div class="banner">${ico('check', 16)}<span>${escapeHtml(`Settled by ${c.ruling ?? 'the suggested fix'} on ${c.ruled_at ? dayOf(c.ruled_at) : 'a day not recorded'}${c.ruled_by ? `, by ${c.ruled_by}` : ''}${c.note ? `: ${c.note}` : '.'}`)}</span></div>`;
+  if (c.state === 'dismissed') return `<div class="banner"><span>${escapeHtml(`Marked not a conflict on ${c.ruled_at ? dayOf(c.ruled_at) : 'a day not recorded'}${c.ruled_by ? ` by ${c.ruled_by}` : ''}: ${c.note ?? ''}. It will not come up again.`)}</span></div>`;
+  const declined = c.ruling === 'declined' ? `<p class="cf-declined">${escapeHtml(`The last suggested fix was declined: ${c.note ?? ''}. Waiting for an agent to suggest a better one.`)}</p>` : '';
+  if (!v.rules) return `<div class="banner"><span>${escapeHtml(`Waiting for the people who approve ${v.records.map((r) => refOf(r.row)).join(' and ')}: ${v.rulers.join(', ') || 'nobody yet'}.`)}</span></div>${declined}`;
   const api = escapeHtml(`/api/v1/conflicts/${c.number}/rule`);
-  const accept = c.ruling === 'declined' ? '' : `<form class="cf-act" data-api="${api}" data-settle="accept"><button class="btn sm primary">Settle as picked</button><span>${escapeHtml(c.pick?.way === 'none' ? 'Closes it as not a conflict.' : c.pick?.way === 'blend' ? 'Accepts the blended record and supersedes every side.' : 'Amends the record that changes, in one act.')}</span></form>`;
+  const accept = c.ruling === 'declined' ? '' : `<form class="cf-act" data-api="${api}" data-settle="accept"><button class="btn sm primary">Use suggested fix</button><span>${escapeHtml(c.pick?.way === 'none' ? 'Closes it as not a conflict.' : c.pick?.way === 'blend' ? 'Accepts the merged record. It replaces both sides.' : 'Changes the one record that needs it.')}</span></form>`;
   const none = `<form class="cf-act" data-api="${api}" data-settle="none"><input class="field" name="note" maxlength="500" placeholder="Why they do not clash" aria-label="Why they do not clash" required><button class="btn sm">Not a conflict</button></form>`;
-  const decline = c.ruling === 'declined' ? '' : `<form class="cf-act" data-api="${api}" data-settle="decline"><input class="field" name="note" maxlength="500" placeholder="What is wrong with the pick" aria-label="What is wrong with the pick" required><button class="btn sm">Decline the pick</button></form>`;
-  return `<section class="cf-settle work-actions" aria-labelledby="cf-settle"><h2 id="cf-settle">Settle it</h2>${declined}${accept}${none}${decline}<p class="cf-other">Another way, such as keeping the other side or a blended record, is a new pick: ask your agent to patch <code>conflicts/${c.number}</code>.</p><p class="work-error" role="alert" hidden></p></section>`;
+  const decline = c.ruling === 'declined' ? '' : `<form class="cf-act" data-api="${api}" data-settle="decline"><input class="field" name="note" maxlength="500" placeholder="What is wrong with the fix" aria-label="What is wrong with the fix" required><button class="btn sm">Decline the fix</button></form>`;
+  return `<section class="cf-settle work-actions" aria-labelledby="cf-settle"><h2 id="cf-settle">Settle it</h2>${declined}${accept}${none}${decline}<p class="cf-other">Want a different fix? Ask your agent.</p><p class="work-error" role="alert" hidden></p></section>`;
 }
 
 export function conflictBody(v: ConflictView): string {
   const c = v.c;
   const names = v.records.map((r) => refOf(r.row)).join(' and ');
-  const crumbs = `<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Desk</a>${ico('right', 12)}<span aria-current="page">conflicts/${c.number}</span></nav>`;
-  const head = `<header class="dec-head">${crumbs}<span class="ref">conflicts/${c.number}</span><h1>${escapeHtml(`${names} clash`)}</h1><div class="ws-meta"><span class="cf-role">${escapeHtml(c.state)}</span><span>${escapeHtml(`Filed ${dayOf(c.filed_at)}${c.filed_by ? ` by ${c.filed_by}` : ''}`)}</span></div></header>`;
+  const crumbs = `<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Desk</a>${ico('right', 12)}<span aria-current="page">Conflict ${c.number}</span></nav>`;
+  const head = `<header class="dec-head">${crumbs}<span class="ref">Conflict ${c.number}</span><h1>${escapeHtml(`${names} clash`)}</h1><div class="ws-meta"><span class="cf-role">${escapeHtml(c.state)}</span><span>${escapeHtml(`Filed ${dayOf(c.filed_at)}${c.filed_by ? ` by ${c.filed_by}` : ''}`)}</span></div></header>`;
   const sides = `<div class="cf-sides">${v.records.map((r) => side(v, r)).join('')}</div>`;
-  const body = `<article class="dec-body cf-body"><h2>Why they clash</h2>${bodyHtml(`cf-${c.number}-why`, c.why, v.links)}${pickHtml(v)}<h2>Evidence</h2>${bodyHtml(`cf-${c.number}-ev`, c.evidence ?? '', v.links)}<h2>The case against the pick</h2>${bodyHtml(`cf-${c.number}-ag`, c.against ?? '', v.links)}</article>`;
+  const body = `<article class="dec-body cf-body"><h2>Why they clash</h2>${bodyHtml(`cf-${c.number}-why`, c.why, v.links)}${pickHtml(v)}<h2>Evidence</h2>${bodyHtml(`cf-${c.number}-ev`, c.evidence ?? '', v.links)}<h2>The case against the fix</h2>${bodyHtml(`cf-${c.number}-ag`, c.against ?? '', v.links)}</article>`;
   return `<div class="dec-page cf-page">${head}${sides}${settleHtml(v)}${body}</div>`;
 }
 
@@ -98,7 +98,7 @@ export const CONFLICT_SCRIPT = `
     if (res.ok) return location.reload();
     keys.delete(f);
     const j = await res.json().catch(() => ({}));
-    if (err) { err.textContent = j.message || j.error || 'That did not land; try again.'; err.hidden = false; }
+    if (err) { err.textContent = j.message || j.error || 'Could not save. Try again.'; err.hidden = false; }
   });
 })();
 `;

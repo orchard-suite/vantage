@@ -76,7 +76,7 @@ describe('a profile kept in the hub', () => {
     expect(await admin.call('vantage_outline', { address: 'beacon' })).toContain('profile: mission (from acme, 32 chars); vantage_read scopes/checkout');
     const page = await t.app.request('/w/beacon', { headers });
     const html = await page.text();
-    expect(html).toContain('Belongs to <b>Checkout</b>, a team in Payments, in Acme');
+    expect(html).toContain('Part of <b>Checkout</b>, in Payments, in Acme');
     // Neither the department's description nor the organization's heads a team's workspace.
     expect(html).toMatch(/<h1 class="l">Beacon<\/h1>(?!<p>)/);
     expect(html).not.toContain('Payments moves money in and out.');
@@ -89,16 +89,16 @@ describe('a profile kept in the hub', () => {
   test("a workspace that serves a program shows the program's profile beside its owner's, each labeled", async () => {
     expect(await admin.call('vantage_outline', { address: 'ledger' })).toContain('program profile: mission (own, 25 chars); vantage_read scopes/program:ledger');
     const html = await (await t.app.request('/w/ledger', { headers })).text();
-    expect(html).toContain('<div class="ws-scopes"><section class="ws-scope" aria-label="Scope"><p>Belongs to <b>Checkout</b>, a team in Payments, in Acme</p>');
+    expect(html).toContain('<div class="ws-scopes"><section class="ws-scope" aria-label="Area"><p>Part of <b>Checkout</b>, in Payments, in Acme</p>');
     // The organization's description never stands in for the program's.
     expect(html).not.toContain('Acme sells tools.');
-    expect(html).toContain('<section class="ws-scope" aria-label="Program"><p>Serves <b>Ledger program</b>, a program in Acme</p><dl class="ws-profile"><div><dt>Mission</dt><dd>The books always balance.</dd></div></dl></section></div>');
+    expect(html).toContain('<section class="ws-scope" aria-label="Program"><p>Serves <b>Ledger program</b>, in Acme</p><dl class="ws-profile"><div><dt>Mission</dt><dd>The books always balance.</dd></div></dl></section></div>');
   });
 
   test('a program with no profile here or above shows its name and no fields', async () => {
     const html = await (await t.app.request('/w/quiet', { headers })).text();
     expect(html).toContain('<dt>Mission</dt><dd>Every tool works the first time.<span class="inherited">Inherited from Acme</span></dd>');
-    expect(html).toContain('<section class="ws-scope" aria-label="Program"><p>Serves <b>Quiet program</b>, a program</p></section></div>');
+    expect(html).toContain('<section class="ws-scope" aria-label="Program"><p>Serves <b>Quiet program</b></p></section></div>');
   });
 
   test('a field the estate does not name is refused, only an admin names the fields, and a scope address is read-only', async () => {

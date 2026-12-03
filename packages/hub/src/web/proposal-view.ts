@@ -11,7 +11,7 @@ export function proposalSection(api: string, v: ProposalView, answerable: boolea
   const open = answerable && !v.stale.length;
   const rows = v.changes.map((c) => `<li>${open && c.id !== '-' ? `<label><input type="checkbox" name="change" value="${escapeHtml(c.id)}" checked> ` : ''}<code>${escapeHtml(c.line)}</code>${open && c.id !== '-' ? '</label>' : ''}</li>`).join('');
   const lenses = v.lenses.map((l) => `<h3>${escapeHtml(l.name[0]!.toUpperCase() + l.name.slice(1))}</h3><ul class="dec-links">${l.lines.map((x) => `<li>${escapeHtml(x)}</li>`).join('')}</ul>`).join('');
-  const stale = v.stale.length ? `<p class="work-error">Stale: ${escapeHtml(v.stale.join(', '))} moved since this was proposed, so it cannot be accepted. It must be proposed again against the plan now.</p>` : '';
+  const stale = v.stale.length ? `<p class="work-error">Changed since: ${escapeHtml(v.stale.join(', '))}. This cannot be accepted. Propose it again.</p>` : '';
   const why = v.reason ? `<p>${escapeHtml(v.reason)}</p>` : '';
   const evidence = v.evidence.length ? `<p class="caps">Evidence: ${v.evidence.map(escapeHtml).join(', ')}</p>` : '';
   const list = `<ul class="dec-links">${rows}</ul>`;

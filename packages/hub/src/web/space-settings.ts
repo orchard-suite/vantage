@@ -7,7 +7,7 @@
  * open the space may read it, and the old workspace tabs send here.
  */
 import { isWorkspaceOwner, type AccessibleWorkspace } from '../authz.ts';
-import { LEVEL_MEANS, levelOf } from '../scopes/level.ts';
+import { LEVEL_WHO, levelOf } from '../scopes/level.ts';
 import type { WorkspaceScope } from '../scopes/outline.ts';
 import type { MirrorView } from '../workspace-mirror.ts';
 import type { AuthorityView } from '../governance/workspace-authority.ts';
@@ -40,7 +40,7 @@ export interface SpaceSettingsModel extends SettingsFrame {
 }
 
 function where(s: WorkspaceScope): string {
-  return `${escapeHtml(s.name)}, a ${escapeHtml(s.kind)}${s.above.length ? ` in ${s.above.map((a) => escapeHtml(a.name)).join(', in ')}` : ''}`;
+  return `${escapeHtml(s.name)}${s.above.length ? `, in ${s.above.map((a) => escapeHtml(a.name)).join(', in ')}` : ''}`;
 }
 
 function general(m: SpaceSettingsModel, name: string): string {
@@ -52,9 +52,9 @@ function general(m: SpaceSettingsModel, name: string): string {
   const level = levelOf(ws.level);
   const rows = [
     `<div class="st-row"><div class="st-lab"><b>Name</b></div>${rename.startsWith('<form') ? rename : `<div class="st-ctl">${rename}</div>`}</div>`,
-    row('Belongs to', m.scope ? `${where(m.scope)}. People who can read the scope can read the space.` : 'The whole estate. The scope tree places it.', ''),
+    row('Part of', m.scope ? `${where(m.scope)}. People who can see that area can see this space.` : 'The whole organization.', ''),
     ...(m.program ? [row('Serves', `${where(m.program)}.`, '')] : []),
-    row('Level', `Holds ${escapeHtml(LEVEL_MEANS[level])}${ws.work_kind ? `. Its work is filed in ${escapeHtml(ws.work_kind)}` : ''}.`, `<span class="pill${level === 'restricted' ? ' warn' : ''}">${escapeHtml(level.charAt(0).toUpperCase() + level.slice(1))}</span>`),
+    row('Level', `Who can see it: ${escapeHtml(LEVEL_WHO[level])}${ws.work_kind ? `. Its work goes in ${escapeHtml(ws.work_kind)}` : ''}.`, `<span class="pill${level === 'restricted' ? ' warn' : ''}">${escapeHtml(level.charAt(0).toUpperCase() + level.slice(1))}</span>`),
   ];
   return sec('sp-general', 'General', rows.join(''));
 }
@@ -69,7 +69,7 @@ function fail(x){vtSay(x.message||'That did not work.')}
 document.addEventListener('submit',function(e){var f=e.target.closest('form[data-ws-form]');if(!f)return;e.preventDefault();var o={};Array.prototype.forEach.call(f.elements,function(el){if(el.name)o[el.name]=el.value});f.querySelectorAll('.select[data-name]').forEach(function(s){var c=s.querySelector('[aria-checked=true]');if(c)o[s.getAttribute('data-name')]=c.getAttribute('data-value')});
 vtSend(f.getAttribute('data-ws-form'),f.getAttribute('data-url'),o).then(function(){location.reload()}).catch(fail)});
 document.addEventListener('click',function(e){var b=e.target.closest('[data-ws-act]');if(b&&!b.disabled){var c=b.getAttribute('data-confirm');if(c&&!confirm(c))return;b.disabled=true;vtSend(b.getAttribute('data-ws-act'),b.getAttribute('data-url')).then(function(){location.reload()}).catch(function(x){b.disabled=false;fail(x)});return}
-var r=e.target.closest('[data-run]');if(r&&!r.disabled){r.disabled=true;vtSend('POST',r.getAttribute('data-run')).then(function(){vtSay('Queued. It runs in the background; reload to see the result.')}).catch(function(x){r.disabled=false;fail(x)})}});
+var r=e.target.closest('[data-run]');if(r&&!r.disabled){r.disabled=true;vtSend('POST',r.getAttribute('data-run')).then(function(){vtSay('Started. Reload to see the result.')}).catch(function(x){r.disabled=false;fail(x)})}});
 document.addEventListener('vt-pick',function(e){var p=e.target.closest('[data-ws-setting]');if(!p)return;var s={};s[p.getAttribute('data-ws-setting')]=e.detail.value;vtSend('PATCH',api,{settings:s}).then(function(){vtSay('Saved.')}).catch(fail)})})();`;
 
 const SECTIONS: readonly (readonly [string, string])[] = [
@@ -93,7 +93,7 @@ export function spaceSettingsHtml(m: SpaceSettingsModel): string {
   const authority = m.authority ? `<section class="st-sec st-anchor" id="sp-authority"><div class="st-pad st-wrapped">${authoritySection(m.authority)}</div></section>` : '';
   const access = `<section class="st-sec st-anchor" id="sp-access"><div class="st-pad st-wrapped">${sourceSettings(ws, m.source, { id: m.user.id, admin: m.user.admin ?? false })}</div></section>`;
   const sections = SECTIONS.filter(([, id]) => (id !== 'sp-members' || members) && (id !== 'sp-authority' || authority) && (id !== 'sp-journal' || ws.kind === 'team' || owner));
-  const body = `<div data-space-slug="${escapeHtml(ws.slug)}" hidden></div>${pageHeader({ tile: { form: 'space', name: ws.name, slug: ws.slug }, title: name, sub: [owner ? 'Members, work, connectors, publications, and who rules its records.' : 'How this space is set. Its owner and authors change it.'] })}${lockLine(ws, m.source)}
+  const body = `<div data-space-slug="${escapeHtml(ws.slug)}" hidden></div>${pageHeader({ tile: { form: 'space', name: ws.name, slug: ws.slug }, title: name, sub: [owner ? 'Members, work, connectors, publishing, and who approves its decisions.' : 'How this space is set. Its owner and authors change it.'] })}${lockLine(ws, m.source)}
 ${general(m, name)}${members}${kindsSection(ws, m.setup)}${connectorsSection(ws, m.sources, m.connectorApproval, now)}${publicationsSection(ws, m.publications, m.approvalRequired, now)}${ws.kind === 'team' || owner ? journalSection(ws, owner) : ''}${authority}${access}${activitySection(m.activity, now)}`;
   return settingsPage(m, {
     title: `${name} settings`,

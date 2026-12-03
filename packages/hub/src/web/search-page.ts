@@ -118,11 +118,11 @@ export function searchBody(m: SearchModel): string {
   const shown = m.kind ? inSpace.filter((r) => r.kind === m.kind) : inSpace;
   const count = (k: SearchKind): number => inSpace.filter((r) => r.kind === k).length;
   const box = `<form class="sbox" method="get" action="/search" role="search">${ico('search', 18)}<input type="search" name="q" value="${escapeHtml(m.q)}" placeholder="Search items, records, documents, people, and spaces" aria-label="Search" autocomplete="off" spellcheck="false"${m.q ? '' : ' autofocus'}>${m.kind ? `<input type="hidden" name="kind" value="${m.kind}">` : ''}${m.space ? `<input type="hidden" name="space" value="${escapeHtml(m.space)}">` : ''}${m.q ? `<span class="sbox-n">${inSpace.length === 1 ? '1 result' : `${inSpace.length} results`}</span>` : ''}</form>`;
-  if (!m.q) return `<div class="searchpage">${box}<p class="sempty">Type what you are looking for. A key such as <span class="key">BCN-12</span> finds its item as you type its first letters; a word finds any item, record, document, person, or space you may open.</p></div>`;
+  if (!m.q) return `<div class="searchpage">${box}<p class="sempty">Type what you are looking for. Searches names, IDs like <span class="key">BCN-12</span>, and text.</p></div>`;
   const kinds = segmented('Kind', [{ label: `All ${inSpace.length}`, href: href(m, { kind: null }), pressed: !m.kind }, ...SEARCH_KINDS.filter((k) => count(k) || m.kind === k).map((k) => ({ label: `${KIND_WORD[k]} ${count(k)}`, icon: KIND_ICON[k], href: href(m, { kind: k }), pressed: m.kind === k }))]);
   const space = m.spaces.length > 1 || m.space ? menuButton({ label: 'Space', ariaLabel: 'Space', align: 'right', items: [{ label: 'Every space', href: href(m, { space: null }), checked: !m.space }, ...m.spaces.map((s) => ({ label: s.name, href: href(m, { space: s.slug }), checked: m.space === s.slug }))] }) : '';
   const list = shown.length
     ? `<ol class="srs">${shown.map(hitRow).join('')}</ol>`
-    : `<div class="sempty"><b>Nothing you can open matches “${escapeHtml(m.q)}”${m.kind || m.space ? ' here' : ''}.</b><p>Search reads keys, titles, names, and the text of documents and records.${m.kind || m.space ? ` <a class="link" href="${escapeHtml(href(m, { kind: null, space: null }))}">Search everything</a>` : ''}</p></div>`;
-  return `<div class="searchpage">${box}<div class="sfilters">${kinds}<span class="sp"></span>${space}</div><p class="shint">Best matches first: a key or title, then the text.</p>${list}</div>`;
+    : `<div class="sempty"><b>Nothing you can open matches “${escapeHtml(m.q)}”${m.kind || m.space ? ' here' : ''}.</b><p>Searches names, IDs, and text.${m.kind || m.space ? ` <a class="link" href="${escapeHtml(href(m, { kind: null, space: null }))}">Search everything</a>` : ''}</p></div>`;
+  return `<div class="searchpage">${box}<div class="sfilters">${kinds}<span class="sp"></span>${space}</div><p class="shint">Best matches first.</p>${list}</div>`;
 }

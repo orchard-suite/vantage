@@ -29,7 +29,7 @@ describe('workspace page', () => {
   test("a space's settings hold its connectors, publications, members, and activity", async () => {
     const { t, me, ws } = await seeded();
     const settings = async (): Promise<string> => (await t.app.request(`/settings/spaces/${ws.slug}`, { headers: me.headers })).text();
-    expect(await settings()).toContain('No connectors here yet.');
+    expect(await settings()).toContain('No connectors yet.');
     await t.json(`/api/v1/workspaces/${ws.slug}/connectors`, { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Azure', connector: 'push', clientId: 'app-azure' }) });
     const src = await settings();
     expect(src).toContain('Signs in as the app <span class="st-mono">app-azure</span>');

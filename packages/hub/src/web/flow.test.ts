@@ -77,7 +77,7 @@ describe('the flow pages', () => {
     expect(html).toContain('deployed to test');
     expect(html).toContain('approver: ada@example.com');
     expect(html).toContain('the person who submitted it never approves it');
-    expect(html).toContain("Follows the hub's <b>gated</b> path");
+    expect(html).toContain('Uses the built-in <b>gated</b> steps');
     expect(html).toContain('id="fl-data"');
     // The Work tab links to it.
     expect(await (await t.app.request(`/w/${ws}?tab=work&kind=SHOP`, { headers: me.headers })).text()).toContain(`/w/${ws}/flow/SHOP`);
@@ -111,7 +111,7 @@ describe('the flow pages', () => {
     await hub.call('vantage_write', { writes: [{ address: 'SW', text: '---\ntitle: Cache the price list\n---\n\nThe price list answers from the cache.\n' }] });
     const head = await headOf(t, 'SW', me.principal.orgId);
     // The page says this lifecycle is not a delivery path, and offers the templates.
-    expect(await (await t.app.request(`/w/${ws}/flow/SW`, { headers: me.headers })).text()).toContain('is not a delivery path');
+    expect(await (await t.app.request(`/w/${ws}/flow/SW`, { headers: me.headers })).text()).toContain('Edit these steps in their document, or start over from a template.');
     const wrong = await t.json('/api/v1/kinds/SW/flow', { method: 'POST', headers: me.headers, body: JSON.stringify({ stages: [{ id: 'ok', text: 'OK', entry: { by: 'approval', role: 'approver', approvers: [], selfApprove: false, sendBack: false } }], expectedVersion: head.version }) });
     expect(wrong.status).toBe(422);
     expect(String(wrong.body['error'])).toContain('evidence must put an item there');

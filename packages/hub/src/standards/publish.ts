@@ -223,12 +223,12 @@ function checksFor(key: ScopeKey, version: number, last: EditionBody, next: Edit
     if (c.change === 'added') {
       const l = next.lines.find((x) => x.record === line)!;
       if (l.from !== key || l.path.length) continue;
-      out.push({ subject: `line:${line}`, cause: edition, title: `Check ${c.ref}, new in standard/${edition}, against the lines that reach the same scopes and facets`, body: `${c.ref} sets a new line in standard/${edition}: ${c.line}\n\nRead the standards of the scopes it reaches, and of the scopes that carry its facets. Close this when it holds beside every line there, or flag a conflict at conflicts with the two lines and the scope.`, records: [line] });
+      out.push({ subject: `line:${line}`, cause: edition, title: `Check ${c.ref} still fits the other rules`, body: `${c.ref} sets a new line in standard/${edition}: ${c.line}\n\nRead the standards of the scopes it reaches, and of the scopes that carry its facets. Close this when it holds beside every line there, or flag a conflict at conflicts with the two lines and the scope.`, records: [line] });
       continue;
     }
     for (const m of marking) {
       if (!m.inherits.some((i) => i.line === line && i.scope === key)) continue;
-      out.push({ subject: `recheck:${m.id}:${line}`, cause: edition, title: `Check ${m.ref} against ${c.ref}, ${c.change} in standard/${edition}`, body: `${m.ref} marks ${c.ref} in its inherits, and standard/${edition} ${c.change === 'removed' ? 'no longer carries it' : `changed it: ${c.line}`}.\n\nRead ${m.ref} and the edition. Update its inherits to name standard/${edition}, change the record if it no longer holds, or flag a conflict at conflicts.`, records: [m.id, line] });
+      out.push({ subject: `recheck:${m.id}:${line}`, cause: edition, title: `Check ${m.ref} still fits ${c.ref}, which was ${c.change}`, body: `${m.ref} marks ${c.ref} in its inherits, and standard/${edition} ${c.change === 'removed' ? 'no longer carries it' : `changed it: ${c.line}`}.\n\nRead ${m.ref} and the edition. Update its inherits to name standard/${edition}, change the record if it no longer holds, or flag a conflict at conflicts.`, records: [m.id, line] });
     }
   }
   return out;

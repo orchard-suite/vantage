@@ -90,7 +90,7 @@ describe('exceptions', () => {
     expect(text).toMatch(/^id: exception:[0-9A-Z]{26}$/m);
     expect(text).toContain('state: requested');
     expect(text).toContain('steward: acme (dee@example.com)');
-    expect(await admin.call('vantage_outline', { address: 'SC' })).toContain('Grant or refuse exceptions/1');
+    expect(await admin.call('vantage_outline', { address: 'SC' })).toContain('Approve or refuse exception 1');
     expect((await bob.attempt('vantage_patch', { edits: [{ address: 'exceptions/1', old: 'state: requested', new: 'state: granted' }] })).text).toContain('only the steward of acme');
     // An admin acts for any steward, but the rule keeps who grants apart from who asked.
     await admin.call('vantage_write', { writes: [{ address: 'exceptions', text: ask('ORG-2001', 'payments', plus(10)) }] });
@@ -119,7 +119,7 @@ describe('exceptions', () => {
     expect((await dee.attempt('vantage_patch', { edits: [{ address: 'exceptions/1', old: `ends: ${plus(60)}`, new: `ends: ${plus(90)}` }] })).text).toContain('does not renew');
     expect(await dee.call('vantage_patch', { edits: [{ address: 'exceptions/1', old: 'state: granted', new: 'state: revoked' }] })).toContain('revoked exceptions/1');
     expect(await read('standard/checkout')).not.toContain('## Exceptions');
-    expect(await admin.call('vantage_outline', { address: 'SC' })).toContain('Check CHK-2001: exceptions/1 no longer covers its departure from ORG-2001');
+    expect(await admin.call('vantage_outline', { address: 'SC' })).toContain('Exception 1 was revoked. Check CHK-2001.');
     expect((await dee.attempt('vantage_patch', { edits: [{ address: 'exceptions/1', old: 'state: revoked', new: 'state: granted' }] })).text).toContain('is revoked; ask for a new one');
   });
 
@@ -135,7 +135,7 @@ describe('exceptions', () => {
     await t.ctx.db.query('update standard_exceptions set ends = $3::date where org_id = $1 and number = $2', [DEFAULT_ORG, 3, plus(-1)]);
     expect(await endException(t.ctx, DEFAULT_ORG, 3, plus(-1))).toBe('ended');
     expect(await read('exceptions/3')).toContain('state: ended');
-    expect(await admin.call('vantage_outline', { address: 'SC' })).toContain(`exceptions/3 ended on ${plus(-1)}`);
+    expect(await admin.call('vantage_outline', { address: 'SC' })).toContain(`Exception 3 ended on ${plus(-1)}`);
     // A job for an end that has moved does nothing.
     expect(await endException(t.ctx, DEFAULT_ORG, 1, plus(-1))).toBe('moved');
     // Granting queues the end for the day after the last.
@@ -155,7 +155,7 @@ describe('exceptions', () => {
     expect(done).toContain('-> incomplete: ORG-2001 in payments, lacks an owner, an end as exceptions/5');
     expect(await admin.call(TOOL_DOOR, { tool: 'vantage_exceptions_import', arguments: { entries } })).toContain('Imported 0 exceptions; 2 already here');
     expect(await read('exceptions/4')).toContain('source:\n  store: policy\n  ref: exemption/keys-in-build');
-    expect(await admin.call('vantage_outline', { address: 'SC' })).toContain('Complete exceptions/5 from git');
+    expect(await admin.call('vantage_outline', { address: 'SC' })).toContain('Finish exception 5 from git');
   });
 
   test('deploy code reads the exceptions in force as JSON, with what enforces the line and when each ends', async () => {

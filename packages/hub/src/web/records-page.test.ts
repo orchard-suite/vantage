@@ -24,9 +24,9 @@ describe('stepping through records (J and K)', () => {
 
 describe('who rules a space, as its records header says it', () => {
   test('names up to two rulers, then how many more, and says when no policy names one', () => {
-    expect(ruledByText({ people: ['avery@example.com'], by: 'the default' })).toBe('Ruled by avery');
-    expect(ruledByText({ people: ['avery@example.com', 'blake@example.com', 'casey@example.com'], by: 'the default' })).toBe('Ruled by avery, blake, and 1 more');
-    expect(ruledByText({ people: [], by: 'the default' })).toBe('Ruled by an admin, as no policy names a ruler');
+    expect(ruledByText({ people: ['avery@example.com'], by: 'the default' })).toBe('Approved by avery');
+    expect(ruledByText({ people: ['avery@example.com', 'blake@example.com', 'casey@example.com'], by: 'the default' })).toBe('Approved by avery, blake, and 1 more');
+    expect(ruledByText({ people: [], by: 'the default' })).toBe('Approved by: admins');
   });
 });
 

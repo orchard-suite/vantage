@@ -104,7 +104,7 @@ export function goalSection(key: string, g: GoalView, page: GoalPage, workspace:
   const api = `/api/v1/items/${encodeURIComponent(key)}`;
   const form = page.author && m.how === 'manual' ? `<form class="work-measure gl-form" data-api="${escapeHtml(api)}/measure"><label class="sr-only" for="gl-value">Value now</label><input class="field" id="gl-value" name="value" type="number" step="any" required placeholder="${g.own ? 'Your own work now' : 'Value now'}${m.unit ? ` (${escapeHtml(m.unit)})` : ''}"><label class="sr-only" for="gl-note">Why it moved</label><input class="field" id="gl-note" name="note" maxlength="4000" placeholder="Why it moved"><button class="btn sm">Measure</button></form>` : '';
   const attest = page.attests ? `<form class="work-attest gl-form" data-api="${escapeHtml(api)}/attest"><label class="sr-only" for="gl-points">Points to attest</label><input class="field" id="gl-points" name="points" type="number" step="any" min="-100" max="100" required placeholder="Points to add"><label class="sr-only" for="gl-covers">The work it covers</label><input class="field" id="gl-covers" name="note" maxlength="4000" required placeholder="The work it covers"><button class="btn sm ghost">Attest</button></form>` : '';
-  const source = m.how === 'source' ? `<p class="gl-src">Read from <code>${escapeHtml(m.reads ?? 'no source named')}</code> after each run of its connector.</p>` : '';
+  const source = m.how === 'source' ? `<p class="gl-src">Updated from ${escapeHtml(m.reads ?? 'its source')} each time its connector runs.</p>` : '';
   const weights = g.weights ? `<p class="gl-warn" role="note">Weights: ${escapeHtml(g.weights)}.</p>` : '';
   const vouched = page.attestations.length
     ? `<h3>Attested by its owner, ${g.attestations.points} points</h3><ul class="gl-att">${page.attestations.map((x) => `<li><span class="m">${escapeHtml(x.at.slice(0, 10))}</span><b>${x.points > 0 ? '+' : ''}${x.points}</b><span class="t">${escapeHtml(x.note ?? '')}</span></li>`).join('')}</ul>`
@@ -138,8 +138,8 @@ function boards(v: GoalsView): string {
 /** A workspace's goals for one year, with the other years that hold goals, and this year and next. */
 export function goalsBody(v: GoalsView, name: string): string {
   const year = (y: number, text: string): string => `<a class="btn ghost sm" href="/w/${encodeURIComponent(v.workspace)}/goals?year=${y}">${escapeHtml(text)}</a>`;
-  const head = `<header class="dec-head"><span class="ref">${escapeHtml(name)} · goals</span><h1>Goals for ${v.year}</h1><div class="ws-meta">${v.years.map((y) => year(y, String(y))).join('')}<span>Each bar has two parts: attributed, what the record shows, and attested, what its owner vouches for on top.</span></div>${boards(v)}</header>`;
-  if (!v.kinds.length) return `<div class="dec-page">${head}<p class="gl-none">This workspace keeps no goals. A kind built on the shipped goal holds them: <code>kind: { prefix: GOAL, name: Goals, base: goal }</code>.</p></div>`;
+  const head = `<header class="dec-head"><span class="ref">${escapeHtml(name)} · goals</span><h1>Goals for ${v.year}</h1><div class="ws-meta">${v.years.map((y) => year(y, String(y))).join('')}<span>Each bar shows measured progress, plus what the owner adds.</span></div>${boards(v)}</header>`;
+  if (!v.kinds.length) return `<div class="dec-page">${head}<p class="gl-none">No goals here yet.</p></div>`;
   const weights = v.weights ? `<p class="gl-warn" role="note">Weights: ${escapeHtml(v.weights)}.</p>` : '';
   const rows = v.goals.length ? `<ul class="gl-list">${v.goals.map((g) => goalRowHtml(g, v.workspace, 0)).join('')}</ul>` : `<p class="gl-none">No goals for ${v.year} yet.</p>`;
   return `<div class="dec-page">${head}${weights}${rows}</div>`;

@@ -163,15 +163,15 @@ describe('inherited lines, refinements, departures, and conflicts', () => {
     expect(await read('standard')).toContain('checks: SC');
     // A new line in its own scope is checked against the lines around it.
     await admin.call('vantage_write', { writes: [{ address: 'PAY', text: record('Refunds within a day', { position: { line: 'Refunds are paid within a day.', binding: 'must', binds: ['people'] } }, 3) }] });
-    expect(await items()).toContain('Check PAY-3002, new in standard/payments@');
+    expect(await items()).toContain('Check PAY-3002 still fits the other rules');
     // A changed line files a re-check for each record whose map marks it.
     await admin.call('vantage_patch', { edits: [{ address: 'ORG-2001', old: 'Every secret lives in the vault.', new: 'Every secret lives in the vault, never in a file.' }] });
     const list = await items();
-    expect(list).toContain('Check CHK-2001 against ORG-2001, changed in standard/checkout@');
-    expect(list).toContain('Check CHK-2002 against ORG-2001, changed in standard/checkout@');
+    expect(list).toContain('Check CHK-2001 still fits ORG-2001, which was changed');
+    expect(list).toContain('Check CHK-2002 still fits ORG-2001, which was changed');
     // An open check is not filed twice.
     await admin.call('vantage_patch', { edits: [{ address: 'ORG-2001', old: 'never in a file.', new: 'never in a file or a log.' }] });
-    expect((await items()).match(/Check CHK-2001 against ORG-2001/g)).toHaveLength(1);
+    expect((await items()).match(/Check CHK-2001 still fits ORG-2001/g)).toHaveLength(1);
     // A conflict is filed for its steward.
     expect(await admin.call('vantage_write', { writes: [{ address: 'conflicts', text: '---\nlines: [PAY-3002, FIN-3001]\nscope: payments\n---\n\nRefunds paid before the daily reconcile.\n' }] })).toContain('filed SC-');
     expect(await items()).toContain('PAY-3002 and FIN-3001 disagree in payments. Pick one.');

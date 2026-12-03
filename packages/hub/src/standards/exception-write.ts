@@ -124,7 +124,7 @@ async function departuresLeft(tx: Db, orgId: string, e: ExceptionRow, why: strin
     tx,
     orgId,
     (await standardSetting(tx, orgId)).checks,
-    left.map((r) => ({ subject: `recheck:${r.id}:${e.line}`, cause: `${EXCEPTIONS}/${e.number}:${why}`, title: `Check ${refOf(r)}: ${EXCEPTIONS}/${e.number} no longer covers its departure from ${lineRef}`, body: `${EXCEPTIONS}/${e.number} is ${why}, and ${refOf(r)} departs from ${lineRef} under it. Change the record so it builds to the line, ask for a new exception, or deprecate the record.`, records: [r.id, e.line] })),
+    left.map((r) => ({ subject: `recheck:${r.id}:${e.line}`, cause: `${EXCEPTIONS}/${e.number}:${why}`, title: `Exception ${e.number} ${why === 'revoked' ? 'was revoked' : 'ended'}. Check ${refOf(r)}.`, body: `${EXCEPTIONS}/${e.number} is ${why}, and ${refOf(r)} departs from ${lineRef} under it. Change the record so it builds to the line, ask for a new exception, or deprecate the record.`, records: [r.id, e.line] })),
   );
 }
 
@@ -149,7 +149,7 @@ export async function askException(ctx: AppContext, p: Principal, text: string, 
     await lockStandards(tx, p.orgId);
     const number = Number((await tx.query<{ n: number }>('select coalesce(max(number), 0) + 1 as n from standard_exceptions where org_id = $1', [p.orgId]))[0]!.n);
     await tx.query('insert into standard_exceptions (org_id, number, id, line, scope, records, things, reason, safeguard, ends, state, asked_by, asked_by_user) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)', [p.orgId, number, `exception:${ulid()}`, line.id, scope, JSON.stringify(records), JSON.stringify(f.things), f.reason.trim(), f.safeguard.trim(), f.ends, 'requested', who, p.userId]);
-    const filed = await stewardItem(tx, p.orgId, { number, line: line.id }, 'ask', 'asked', `Grant or refuse ${EXCEPTIONS}/${number}: ${refOf(line)} in ${scopeName(scope)}`, `${who} asks for an exception to ${refOf(line)} in ${scopeName(scope)} until ${f.ends}.\n\n${f.reason.trim()}\n\nRead ${EXCEPTIONS}/${number}. Grant it with a patch of its header, state: granted; or set state: revoked to refuse it.`, facts.locked ? facts.lockedBy?.steward : facts.steward);
+    const filed = await stewardItem(tx, p.orgId, { number, line: line.id }, 'ask', 'asked', `Approve or refuse exception ${number}: ${refOf(line)} in ${scopeName(scope)}`, `${who} asks for an exception to ${refOf(line)} in ${scopeName(scope)} until ${f.ends}.\n\n${f.reason.trim()}\n\nRead ${EXCEPTIONS}/${number}. Grant it with a patch of its header, state: granted; or set state: revoked to refuse it.`, facts.locked ? facts.lockedBy?.steward : facts.steward);
     return { number, filed };
   });
   await audit(ctx.db, ctx.log, { orgId: p.orgId, who, what: 'standard.exception.ask', surface, target: `${EXCEPTIONS}/${number}`, details: { line: refOf(line), scope: scopeName(scope), ends: f.ends } });
@@ -248,7 +248,7 @@ export async function endException(ctx: AppContext, orgId: string, n: number, en
     const line = await placedById(tx, orgId, e.line);
     const byId = await treeOf(tx, orgId);
     const facts = line ? await lineFacts(tx, orgId, line, byId, e.scope) : undefined;
-    await stewardItem(tx, orgId, e, 'end', ends, `${EXCEPTIONS}/${n} ended on ${ends}: renew it or let ${line ? refOf(line) : 'its line'} hold`, `${EXCEPTIONS}/${n} let ${line ? refOf(line) : 'a line'} bend in ${scopeName(e.scope)} until ${ends}, and has ended. Renew it with a patch of its ends, if the estate's rule renews, or leave it ended so the line holds again.`, facts?.steward);
+    await stewardItem(tx, orgId, e, 'end', ends, `Exception ${n} ended on ${ends}. Renew it or let ${line ? refOf(line) : 'its rule'} apply.`, `${EXCEPTIONS}/${n} let ${line ? refOf(line) : 'a line'} bend in ${scopeName(e.scope)} until ${ends}, and has ended. Renew it with a patch of its ends, if the estate's rule renews, or leave it ended so the line holds again.`, facts?.steward);
     await departuresLeft(tx, orgId, e, `ended on ${ends}`);
     await rebuildStandards(ctx, tx, orgId, 'hub');
     ctx.log.info('standards.exception_ended', { orgId, exception: n, ends });
@@ -338,7 +338,7 @@ export async function importExceptions(ctx: AppContext, p: Principal, entries: r
         [p.orgId, n, `exception:${ulid()}`, x.line.id, x.scope, JSON.stringify(x.records), JSON.stringify(x.e.things ?? []), (x.e.reason ?? '').trim(), (x.e.safeguard ?? '').trim(), x.e.ends ?? null, x.state, x.e.owner ?? null, granted ? x.e.owner! : null, x.e.store, x.e.ref],
       );
       if (x.state === 'granted') await queueEnd(tx, p.orgId, n, x.e.ends!);
-      if (x.state === 'incomplete') await stewardItem(tx, p.orgId, { number: n, line: x.line.id }, 'complete', 'imported', `Complete ${EXCEPTIONS}/${n} from ${x.e.store}: it lacks ${x.missing.join(', ')}`, `${x.e.store} keeps an exception to ${refOf(x.line)} (${x.e.ref}) with no ${x.missing.join(', no ')}. Read ${EXCEPTIONS}/${n}, fill in what it lacks, and grant it or revoke it.`, x.steward);
+      if (x.state === 'incomplete') await stewardItem(tx, p.orgId, { number: n, line: x.line.id }, 'complete', 'imported', `Finish exception ${n} from ${x.e.store}. It is missing ${x.missing.join(', ')}.`, `${x.e.store} keeps an exception to ${refOf(x.line)} (${x.e.ref}) with no ${x.missing.join(', no ')}. Read ${EXCEPTIONS}/${n}, fill in what it lacks, and grant it or revoke it.`, x.steward);
       made.push(n);
     }
     await rebuildStandards(ctx, tx, p.orgId, who);

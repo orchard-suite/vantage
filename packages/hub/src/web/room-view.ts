@@ -93,7 +93,7 @@ function goalsPanel(v: GoalsView, ws: AccessibleWorkspace): string {
   const all = rollupParts(live.map((g) => ({ weight: g.weight, ...(g.goal.attributed !== undefined ? { attributed: g.goal.attributed } : {}), attested: g.goal.attested })));
   const head = `<h2 id="rm-goals">Goals for ${v.year}<span class="ct">${v.goals.length}</span><a class="rm-all" href="${escapeHtml(page(v.year))}">All goals</a>${v.years.includes(v.year + 1) ? `<a class="rm-all rm-next-year" href="${escapeHtml(page(v.year + 1))}">${v.year + 1} goals</a>` : ''}</h2>`;
   if (!v.goals.length) return `<section class="rm-goals" aria-labelledby="rm-goals">${head}<p class="rm-none">No goals for ${v.year} yet.</p></section>`;
-  const sum = live.length ? `<p class="rm-gsum">${progressBar(all ?? { attested: 0 }, `Goals for ${v.year}`)}<span>together, by weight</span></p>` : '';
+  const sum = live.length ? `<p class="rm-gsum">${progressBar(all ?? { attested: 0 }, `Goals for ${v.year}`)}<span>overall</span></p>` : '';
   const rest = v.goals.length > GOALS_SHOWN ? `<a class="btn sm rm-more" href="${escapeHtml(page(v.year))}">${v.goals.length - GOALS_SHOWN} more</a>` : '';
   return `<section class="rm-goals" aria-labelledby="rm-goals">${head}${sum}<div class="rm-cards rm-gcards">${v.goals.slice(0, GOALS_SHOWN).map((g) => goalCard(g, ws.slug)).join('')}${rest}</div></section>`;
 }
@@ -101,7 +101,7 @@ function goalsPanel(v: GoalsView, ws: AccessibleWorkspace): string {
 /** One held item as a card: its ring, key, size, and title, and for an agent's run, its step. */
 function card(r: Row, agent: boolean): string {
   const size = typeof r.labels['size'] === 'string' ? `<span class="rm-size">${escapeHtml(r.labels['size'])}</span>` : '';
-  const line = agent && r.run ? `<span class="rm-line">${escapeHtml(r.beats ? 'Working now' : 'Holds it, its run quiet')}</span>` : r.state ? `<span class="rm-line">${escapeHtml(r.state)}</span>` : '';
+  const line = agent && r.run ? `<span class="rm-line">${escapeHtml(r.beats ? 'Working now' : 'Agent paused')}</span>` : r.state ? `<span class="rm-line">${escapeHtml(r.state)}</span>` : '';
   return `<article class="rm-card"><div class="rm-ch">${ring(r.class)}${keyChip(r.key, itemUrl(r.workspace, r.key), { title: r.title, mark: { ring: r.class } })}${size}</div><a class="rm-t" href="${escapeHtml(itemUrl(r.workspace, r.key))}">${escapeHtml(r.title)}</a>${line}</article>`;
 }
 
@@ -110,7 +110,7 @@ function memberRow(m: RoomMember, mine: boolean, work: string): string {
   const name = m.kind === 'agent' ? m.who : nameOf(m.who);
   const face = m.kind === 'agent' ? agentFace(m.who, !!m.live, 'lg') : personFace(m.who, 'lg');
   const held = plural(m.held.length, 'item');
-  const line = m.kind === 'agent' ? `Agent for ${escapeHtml(nameOf(m.for ?? 'a person'))}. Holds ${held}.` : `${mine ? 'You hold' : 'Holds'} ${held}.`;
+  const line = m.kind === 'agent' ? `Agent for ${escapeHtml(nameOf(m.for ?? 'a person'))}. Working on ${held}.` : `${mine ? 'You are working on' : 'Working on'} ${held}.`;
   const live = m.kind === 'agent' && m.live ? '<span class="rm-live">Working now</span>' : '';
   const rest = m.held.length > SHOWN ? `<a class="btn sm rm-more" href="${escapeHtml(work)}">${m.held.length - SHOWN} more on the board</a>` : '';
   return `<div class="rm-row"><div class="rm-who">${face}<div><b>${escapeHtml(name)}${mine ? ' <span class="rm-you">You</span>' : ''}</b><span>${line}</span>${live}</div></div><div class="rm-cards">${m.held.slice(0, SHOWN).map((r) => card(r, m.kind === 'agent')).join('')}${rest}</div></div>`;
@@ -127,7 +127,7 @@ function recordLine(d: Decision): string {
 }
 
 const FORM_ICON: Record<DocumentForm, IconName> = { diagram: 'diagram', pages: 'book', deck: 'play', roadmap: 'road', kind: 'road', style: 'gear' };
-const FORM_WORD: Record<DocumentForm, string> = { diagram: 'Diagram', pages: 'Pages', deck: 'Deck', roadmap: 'Roadmap', kind: 'Kind', style: 'Style' };
+const FORM_WORD: Record<DocumentForm, string> = { diagram: 'Diagram', pages: 'Pages', deck: 'Deck', roadmap: 'Roadmap', kind: 'Work type', style: 'Style' };
 
 function docLine(slug: string, d: HomeDocument): string {
   return `<li><span class="rm-ico">${ico(FORM_ICON[d.form], 14)}</span><a href="/w/${slug}/${encodeURIComponent(d.slug)}">${escapeHtml(d.name)}</a><span class="rm-m">${FORM_WORD[d.form]}</span></li>`;
@@ -153,10 +153,10 @@ export function roomHtml(m: RoomPage): string {
   const isMe = (x: RoomMember): boolean => x.kind === 'person' && mine.has(x.who.toLowerCase());
   const rows = `${r.members.map((x) => memberRow(x, isMe(x), work)).join('')}${r.away.map((a) => awayRow(a, m.now ?? Date.now(), m.spaceNames ?? new Map())).join('')}`;
   const holds = m.hasWork
-    ? `<section class="rm-holds" aria-labelledby="rm-h"><h2 id="rm-h">Who holds what now<span class="rm-by">by person and agent</span></h2>${rows ? `<div class="rm-grid">${rows}</div>` : '<p class="rm-none">Nobody holds anything here now. Open work waits under Next.</p>'}${r.heldTotal > r.members.reduce((n, x) => n + x.held.length, 0) ? `<p class="rm-none">The Room reads the newest held items; <a href="${escapeHtml(work)}">the boards</a> hold every one.</p>` : ''}</section>`
+    ? `<section class="rm-holds" aria-labelledby="rm-h"><h2 id="rm-h">Who is working on what<span class="rm-by">by person and agent</span></h2>${rows ? `<div class="rm-grid">${rows}</div>` : '<p class="rm-none">Nobody is working on anything here now. Open work is under Up next.</p>'}${r.heldTotal > r.members.reduce((n, x) => n + x.held.length, 0) ? `<p class="rm-none">Showing the newest. <a href="${escapeHtml(work)}">The board</a> shows all.</p>` : ''}</section>`
     : '';
-  const next = m.hasWork ? lane('rm-next', 'Next, nobody holds it', r.nextTotal, r.next.map(itemLine), r.nextTotal > r.next.length ? { href: work, text: `All ${r.nextTotal}` } : undefined, 'Nothing waits for someone to take it.') : '';
+  const next = m.hasWork ? lane('rm-next', 'Up next', r.nextTotal, r.next.map(itemLine), r.nextTotal > r.next.length ? { href: work, text: `All ${r.nextTotal}` } : undefined, 'Nothing is waiting to be picked up.') : '';
   const decided = lane('rm-dec', 'Decided lately', r.decidedTotal, r.decided.map(recordLine), { href: `${base(m.ws)}/records`, text: r.proposed ? `${plural(r.proposed, 'record')} proposed` : 'All records' }, `Nothing accepted in the last ${DECIDED_DAYS} days.`);
-  const docs = lane('rm-docs', 'Docs', m.docsTotal, m.docs.slice(0, 6).map((d) => docLine(slug, d)), m.docsTotal ? { href: `/library?space=${slug}`, text: 'All docs' } : undefined, 'No documents yet. An agent saves one over MCP, or start one with New.');
+  const docs = lane('rm-docs', 'Docs', m.docsTotal, m.docs.slice(0, 6).map((d) => docLine(slug, d)), m.docsTotal ? { href: `/library?space=${slug}`, text: 'All docs' } : undefined, 'No documents yet. Your agent can make one, or click New.');
   return `<div class="room">${m.above ?? ''}${head}${views}${m.goals ? goalsPanel(m.goals, m.ws) : ''}${bar(r)}${holds}<div class="rm-lanes">${next}${decided}${docs}</div>${m.about ? `<section class="rm-about" aria-label="About this space">${m.about}</section>` : ''}</div>`;
 }

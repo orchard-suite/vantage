@@ -104,7 +104,7 @@ export function boardViewsBar(bv: BoardViews, href: (keep: { bv?: string; mine?:
   const items = [{ label: 'Whole board', href: href({ bv: 'all', ...(bv.mine ? { mine: '1' } : {}) }) }, ...bv.views.map((v) => ({ label: v.name, href: href({ bv: v.id, ...(bv.mine ? { mine: '1' } : {}) }) }))];
   const pick = menuButton({ label: `View: ${a ? a.name : 'Whole board'}`, items, ariaLabel: 'Shared views of this board', align: 'left' });
   const mine = `<a class="chip" href="${escapeHtml(href({ ...(a ? { bv: a.id } : { bv: 'all' }), ...(bv.mine ? {} : { mine: '1' }) }))}" aria-pressed="${bv.mine}">Mine</a>`;
-  const said = a ? `<span class="bv-said">Shared by everyone here. Made by ${escapeHtml(a.byName)}${a.opened ? `, last opened ${escapeHtml(a.opened)}` : ''}.</span>` : '<span class="bv-said">The lifecycle, every item. Views are shared by everyone here.</span>';
+  const said = a ? `<span class="bv-said">Shared by everyone here. Made by ${escapeHtml(a.byName)}${a.opened ? `, last opened ${escapeHtml(a.opened)}` : ''}.</span>` : '<span class="bv-said">All items. Saved views are shared.</span>';
   const save = bv.api ? `<button type="button" class="btn sm" data-bv-save="${escapeHtml(bv.api)}" data-bv-now="${escapeHtml(JSON.stringify({ ...(now.query ? { query: now.query } : {}), ...(now.lanes !== 'none' ? { lanes: now.lanes } : {}), props: now.props, order: now.order }))}">Save as a view</button>` : '';
   const remove = bv.api && a ? `<button type="button" class="btn sm" data-bv-remove="${escapeHtml(`${bv.api}/views/${a.id}`)}" data-bv-name="${escapeHtml(a.name)}">Remove view</button>` : '';
   const remember = bv.remember ? ` data-remember-board="${escapeHtml(bv.remember)}"` : '';

@@ -17,12 +17,12 @@ export const stewardUnresolved: Detector = {
     return f.lostStewards.map((s) => ({
       subject: `scopes/${s.scope}`,
       scope: s.parent,
-      title: `${s.name} has nobody in charge${s.ownerless ? `, so ${s.ownerless} open item${s.ownerless === 1 ? ' has' : 's have'} no owner` : ''}`,
-      lead: `${!s.steward ? 'Nobody is set as its steward' : s.namesScope ? `Its steward is set to ${s.steward}, which has nobody in charge either` : `Its steward is set to ${s.steward}, who is not on the hub`}, so new work here gets no owner. Set a person or a team as its steward.`,
+      title: `${s.name} has no lead${s.ownerless ? `, so ${s.ownerless} open item${s.ownerless === 1 ? ' has' : 's have'} no owner` : ''}`,
+      lead: `${!s.steward ? 'Nobody is set as its lead' : s.namesScope ? `Its lead is set to ${s.steward}, which has no lead either` : `Its lead is set to ${s.steward}, who is not in Vantage`}, so new work here gets no owner. Set a person or a team as its lead.`,
       severity: s.ownerless ? ('high' as const) : ('medium' as const),
       evidence: [
-        { line: !s.steward ? 'no steward is set' : s.namesScope ? `the steward is ${s.steward}, which has nobody in charge` : `the steward is ${s.steward}, which is no person, team, or scope on the hub`, address: `scopes/${s.scope}` },
-        ...s.namedBy.map((n) => ({ line: `${n} points to it for its steward, so it has nobody either`, address: `scopes/${s.scope}` })),
+        { line: !s.steward ? 'no lead is set' : s.namesScope ? `the lead is ${s.steward}, which has no lead` : `the lead is ${s.steward}, which is no person, team, or area in Vantage`, address: `scopes/${s.scope}` },
+        ...s.namedBy.map((n) => ({ line: `${n} points to it for its lead, so it has no lead either`, address: `scopes/${s.scope}` })),
         ...s.workspaces.slice(0, 7).map((w) => ({ line: `space ${w} belongs to it`, address: w })),
       ],
       facts: { steward: s.steward ?? '', ownerless: s.ownerless > 0 ? 'some' : 'none' },

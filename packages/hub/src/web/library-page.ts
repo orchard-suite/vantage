@@ -167,7 +167,7 @@ function folderBar(m: LibraryModel, w: AccessibleWorkspace, count: number): stri
 function filters(m: LibraryModel, kept: readonly HomeDocument[], byId: ReadonlyMap<string, AccessibleWorkspace>): string {
   const q = m.query;
   const count = (f: LibraryForm): number => kept.filter((d) => d.form === f).length;
-  const kinds = segmented('Kind', [{ label: `All ${kept.length}`, href: libraryHref(q, { kind: undefined }), pressed: !q.kind }, ...LIBRARY_FORMS.filter((f) => count(f) || q.kind === f).map((f) => ({ label: `${FORM_WORD[f]} ${count(f)}`, icon: FORM_ICON[f], href: libraryHref(q, { kind: f }), pressed: q.kind === f }))]);
+  const kinds = segmented('Type', [{ label: `All ${kept.length}`, href: libraryHref(q, { kind: undefined }), pressed: !q.kind }, ...LIBRARY_FORMS.filter((f) => count(f) || q.kind === f).map((f) => ({ label: `${FORM_WORD[f]} ${count(f)}`, icon: FORM_ICON[f], href: libraryHref(q, { kind: f }), pressed: q.kind === f }))]);
   const spaces = [...new Set(m.documents.filter((d) => d.form !== 'kind').map((d) => d.workspaceId))].map((id) => byId.get(id)).filter((w): w is AccessibleWorkspace => w !== undefined).sort((a, b) => spaceName(a, m.userId).localeCompare(spaceName(b, m.userId)));
   const owners = [...new Set(m.documents.map((d) => d.owner).filter((o): o is string => Boolean(o)))].sort((a, b) => a.localeCompare(b));
   const spaceMenu = spaces.length > 1 || q.space ? menuButton({ label: `Space: ${q.space ? escapeLabel(spaces.find((w) => w.slug === q.space), m.userId) : 'Any'}`, ariaLabel: 'Space', align: 'right', items: [{ label: 'In any space', href: libraryHref(q, { space: undefined }), checked: !q.space }, ...spaces.map((w) => ({ label: spaceName(w, m.userId), href: libraryHref(q, { space: w.slug }), checked: q.space === w.slug }))] }) : '';
@@ -211,7 +211,7 @@ export function libraryBody(m: LibraryModel): { title: string; body: string } {
   order.sort((a, b) => Number(isMine(b, m.userId)) - Number(isMine(a, m.userId)) || spaceName(a, m.userId).localeCompare(spaceName(b, m.userId)));
   for (const w of order) groups.push(group(w, bySpace.get(w.id)!, m));
   const empty = !all.length
-    ? `<div class="lempty"><b>No documents yet.</b><p>Diagrams, pages, decks, and roadmaps land here when someone saves one, or an agent writes one over MCP.</p>${writable ? `<button type="button" class="btn primary" data-new-doc="${escapeHtml(writable.slug)}">${ico('plus', 14)}New document</button>` : ''}</div>`
+    ? `<div class="lempty"><b>No documents yet.</b><p>Diagrams, pages, decks, and roadmaps show up here. Your agent can make one.</p>${writable ? `<button type="button" class="btn primary" data-new-doc="${escapeHtml(writable.slug)}">${ico('plus', 14)}New document</button>` : ''}</div>`
     : `<div class="lempty"><b>${q.show === 'starred' ? 'No starred documents here.' : q.show === 'shared' ? 'Nothing shared with you here.' : 'Nothing matches these filters.'}</b><p>${q.show === 'starred' ? 'Star a document from its card and it stays here, and in Starred in the Spaces panel.' : 'Try another kind or space.'}</p><a class="btn sm" href="/library">Show everything</a></div>`;
   const folderRow = here ? folderBar(m, here, m.documents.filter((d) => d.workspaceId === here.id && d.form !== 'kind').length) : '';
   const title = q.show === 'starred' ? 'Starred' : q.show === 'shared' ? 'Shared with you' : here ? `${spaceName(here, m.userId)} documents` : 'Library';

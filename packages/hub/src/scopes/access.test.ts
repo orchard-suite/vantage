@@ -150,9 +150,9 @@ describe('the hub keeps grants from the tree', () => {
 
   test('the hub shows the level, and marks each member as kept by the tree or set by hand', async () => {
     const { headers } = await t.bearer('bob');
-    expect(await (await t.app.request('/w/vault', { headers })).text()).toContain('<span class="pill warn" title="Holds what only its owner team may read: credentials, personal data, security findings, contracts">Restricted</span>');
+    expect(await (await t.app.request('/w/vault', { headers })).text()).toContain('<span class="pill warn" title="Who can see it: only its owner team. For passwords, personal data, security findings, and contracts">Restricted</span>');
     const members = await (await t.app.request('/settings/spaces/tills', { headers })).text();
-    expect(members).toContain('<b>checkout-people</b><small>Team</small></span></div><div class="st-td" data-l="In by">From the scope tree: owner checkout</div>');
+    expect(members).toContain('<b>checkout-people</b><small>Team</small></span></div><div class="st-td" data-l="In by">From the org chart: owner checkout</div>');
     expect(members).toContain('Named here');
   });
 

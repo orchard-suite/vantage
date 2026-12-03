@@ -98,7 +98,7 @@ describe('governance', () => {
     expect((await page('/admin/governance', bob.headers)).status).toBe(403);
     const gov = await page('/admin/governance', ada.headers);
     expect(gov.status).toBe(200);
-    expect(gov.html).toContain('Who rules each workspace');
+    expect(gov.html).toContain('Who approves each space');
     expect(gov.html).toContain('data-policy="scope:shop"');
     const acc = await page(`/admin/access?person=${encodeURIComponent(bob.principal.userId)}`, ada.headers);
     expect(acc.html).toContain('What bob reaches');

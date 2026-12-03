@@ -59,7 +59,7 @@ describe('a goal on its page', () => {
     expect(goalSection('DEPT-1', GOAL, { ...PAGE, attests: false }, 'dept')).not.toContain('work-attest');
     const sourced = goalSection('DEPT-1', { ...GOAL, measure: { ...GOAL.measure, how: 'source', reads: 'catalog:svc#open' } }, PAGE, 'dept');
     expect(sourced).not.toContain('work-measure');
-    expect(sourced).toContain('Read from <code>catalog:svc#open</code>');
+    expect(sourced).toContain('Updated from catalog:svc#open each time its connector runs.');
   });
 
   test('nothing measured reads in words, and an attested part alone still draws', () => {
@@ -90,8 +90,8 @@ describe("a workspace's goals for a year", () => {
     expect(html).toContain("Weights: the weights of this workspace's top goals for 2027 sum to 60, not 100.");
   });
 
-  test('a workspace with no goal kind says how to make one', () => {
-    expect(goalsBody({ workspace: 'team', year: 2027, kinds: [], goals: [], total: 0, years: [] }, 'Team')).toContain('base: goal');
+  test('a workspace with no goal kind says it has no goals', () => {
+    expect(goalsBody({ workspace: 'team', year: 2027, kinds: [], goals: [], total: 0, years: [] }, 'Team')).toContain('No goals here yet.');
   });
 });
 

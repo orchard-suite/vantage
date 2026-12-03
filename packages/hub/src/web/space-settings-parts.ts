@@ -55,7 +55,7 @@ export function membersSection(ws: AccessibleWorkspace, members: readonly Member
     const kind = x.kind === 'team' ? 'Team' : x.kind === 'org' ? 'Everyone in the organization' : x.detail;
     // A grant the tree keeps comes back on its next sync, so only a hand-set one is removed here.
     const tree = x.origin?.from === 'tree' ? x.origin.via : undefined;
-    const how = tree !== undefined ? `From the scope tree: ${escapeHtml(tree)}` : x.grant ? 'Named here' : 'Owns it';
+    const how = tree !== undefined ? `From the org chart: ${escapeHtml(tree)}` : x.grant ? 'Named here' : 'Owns it';
     const remove = x.grant && tree === undefined && !(x.kind === 'user' && x.subject === me) ? `<button class="btn sm" type="button" data-ws-act="DELETE" data-url="${api(ws)}/grants/${encodeURIComponent(x.grant)}" data-confirm="Remove ${escapeHtml(x.name)} from ${escapeHtml(ws.name)}?">Remove</button>` : '';
     return `<div class="st-tr"><div class="st-td">${face}<span class="st-who"><b>${escapeHtml(x.name)}</b><small>${escapeHtml(kind)}</small></span></div><div class="st-td" data-l="In by">${how}</div><div class="st-td" data-l="Role"><span class="pill${x.role === 'author' ? ' info' : ''}">${x.role === 'author' ? 'Can edit' : 'Can view'}</span></div><div class="st-td end">${remove}</div></div>`;
   });
@@ -69,10 +69,10 @@ export function membersSection(ws: AccessibleWorkspace, members: readonly Member
 }
 
 export function kindsSection(ws: AccessibleWorkspace, kinds: readonly KindSetup[]): string {
-  const add = ws.role === 'author' ? `<a class="btn sm" href="/w/${encodeURIComponent(ws.slug)}/flow/new">${ico('plus', 14)}Add a kind</a>` : '';
+  const add = ws.role === 'author' ? `<a class="btn sm" href="/w/${encodeURIComponent(ws.slug)}/flow/new">${ico('plus', 14)}Add a work type</a>` : '';
   const cards = kinds.map((k) => `<div class="st-card"><div class="hd"><span class="ring" aria-hidden="true"></span><div><b>${keyChip(k.prefix, `/w/${encodeURIComponent(ws.slug)}?tab=work&kind=${encodeURIComponent(k.prefix)}`)} ${escapeHtml(k.name)}</b><small>${plural(k.items, 'item')}</small></div></div><div class="ft"><span class="sp"></span>${k.document ? `<a class="btn sm" href="${escapeHtml(k.document)}">Its definition</a>` : ''}<a class="btn sm" href="${escapeHtml(k.flow)}">Open the flow editor</a></div></div>`);
-  const body = cards.length ? `<div class="st-cards">${cards.join('')}</div>` : '<p class="st-note st-pad">No kind of work here yet. A kind has its own flow of states, moved by proof.</p>';
-  return sec('sp-kinds', 'Kinds of work', body, { act: add, line: 'Each kind has its own flow of states, and the flow says what proof moves them. Its board is drawn from the items, never by hand.' });
+  const body = cards.length ? `<div class="st-cards">${cards.join('')}</div>` : '<p class="st-note st-pad">No work types yet. Each work type has its own steps.</p>';
+  return sec('sp-kinds', 'Work types', body, { act: add, line: 'Each work type has its own steps.' });
 }
 
 function stat(n: number, label: string): string {
@@ -90,8 +90,8 @@ export function connectorsSection(ws: AccessibleWorkspace, list: readonly Worksp
 <div class="ft">${stat(last?.counts.entities ?? 0, 'boxes')}${stat(last?.counts.relations ?? 0, 'arrows')}${stat(bound, bound === 1 ? 'diagram' : 'diagrams')}</div>${deployments ? `<div class="ft">${deploymentsLine(deployments, now)}</div>` : ''}${last?.status === 'failed' && last.error ? `<div class="banner bad">${ico('error')}<span>${escapeHtml(last.error)}</span></div>` : ''}
 <div class="ft">${pill}<span>${last ? `Last run ${escapeHtml(when(new Date(last.at), now).toLowerCase())}` : 'Never run'}</span><span>${runs}</span><span class="sp"></span>${run}</div></div>`;
   });
-  const body = cards.length ? `<div class="st-cards">${cards.join('')}</div>` : '<p class="st-note st-pad">No connectors here yet. An author adds one through the API or by asking an agent: Azure, Kubernetes, Orrery, Cloudflare, git, any HTTP API, or a push endpoint.</p>';
-  return sec('sp-connectors', 'Connectors', body, { n: list.length ? String(list.length) : '', line: `What this space reads from outside the hub, so its diagrams stay true. Only this space sees what a connector sends.${approval ? ' On this hub a new connector sends once an admin approves it.' : ''}` });
+  const body = cards.length ? `<div class="st-cards">${cards.join('')}</div>` : '<p class="st-note st-pad">No connectors yet. Ask your agent to add one.</p>';
+  return sec('sp-connectors', 'Connectors', body, { n: list.length ? String(list.length) : '', line: `Outside data that keeps this space's diagrams true.${approval ? ' An admin approves each new one.' : ''}` });
 }
 
 function triggerText(t: WorkspacePublication['publication']['trigger']): string {
@@ -108,8 +108,8 @@ export function publicationsSection(ws: AccessibleWorkspace, list: readonly Work
     const run = ws.role === 'author' && !blocked ? `<button class="btn sm" type="button" data-run="${api(ws)}/publications/${encodeURIComponent(p.id)}/run">${last?.status === 'failed' ? 'Retry' : 'Run'}</button>` : '';
     return `<div class="st-tr"><div class="st-td">${systemFace(p.target)}<span class="st-who"><b>${escapeHtml(p.name)}</b><small>${escapeHtml(documentName)} as ${escapeHtml(p.formats.join(', ').toUpperCase())}</small></span></div><div class="st-td" data-l="To">${escapeHtml(p.target)}, ${escapeHtml(triggerText(p.trigger).toLowerCase())}</div><div class="st-td" data-l="Last">${pill}</div><div class="st-td end">${run}</div></div>`;
   });
-  const body = rows.length ? `<div class="st-tbl"><div class="st-tr h"><span>What</span><span>Where</span><span>Last</span><span></span></div>${rows.join('')}</div>` : '<p class="st-note st-pad">Nothing is published from here yet. An author sets one up through the API or by asking an agent.</p>';
-  return sec('sp-pubs', 'Publications', body, { n: list.length ? String(list.length) : '', line: `Where this space's diagrams, pages, and decks are read outside the hub, fresh on every change.${approval ? ' On this hub a new publication runs once an admin approves it.' : ''}` });
+  const body = rows.length ? `<div class="st-tbl"><div class="st-tr h"><span>What</span><span>Where</span><span>Last</span><span></span></div>${rows.join('')}</div>` : '<p class="st-note st-pad">Nothing is published from here yet. Ask your agent to set one up.</p>';
+  return sec('sp-pubs', 'Publications', body, { n: list.length ? String(list.length) : '', line: `Where this space's work is shared outside Vantage.${approval ? ' An admin approves each new one.' : ''}` });
 }
 
 /** A team space's journal (VAN-3083), or a personal space's background writers (VAN-2018); off by default, the owner's to turn on. */
@@ -117,7 +117,7 @@ export function journalSection(ws: AccessibleWorkspace, owner: boolean): string 
   const team = ws.kind === 'team';
   const on = team ? ws.settings['journal'] === 'on' : backgroundWritersOn(ws);
   const name = team ? 'journal' : BACKGROUND_WRITERS;
-  const words = team ? 'A journal of one page a day, written by the workspace agent.' : 'Your own sessions write your journal. Turn this on to let background runs, a standing delegation or a routine, write it too; each version they write names the run.';
+  const words = team ? "One page a day, written by the space's agent." : 'Let agents running in the background write your journal too.';
   const control = owner ? setting(name, team ? 'Journal' : 'Background writers', [['off', 'Off'], ['on', 'On']], on ? 'on' : 'off') : `<span class="pill">${on ? 'On' : 'Off'}</span>`;
   return sec('sp-journal', 'Journal', row(team ? 'Keep a journal' : 'Background writers', `${words}${owner ? '' : ' Only the owner and org admins change this.'}`, control));
 }

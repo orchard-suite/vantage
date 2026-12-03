@@ -91,8 +91,8 @@ export const RULE_SCRIPT = `
 /** What a proposal waits for, in words: its rulers, how many must accept, and how many have (VAN-2016). */
 export function waitingWords(d: Pick<Decision, 'waitsOn' | 'owner'>): string {
   const w = d.waitsOn;
-  if (!w) return d.owner ? `Proposed: it waits for its owner, ${d.owner}, to accept or decline it.` : 'Proposed: it waits for its decision makers to accept or decline it.';
-  const who = w.rulers.length ? w.rulers.join(', ') : 'nobody: its ruling policy names no one who can rule, and an admin must fix it';
-  const many = w.needs > 1 ? ` It needs ${w.needs} of them to accept this revision; ${w.approvals.length} ${w.approvals.length === 1 ? 'has' : 'have'}.` : '';
-  return `Proposed: it waits for ${w.needs === 1 && w.rulers.length > 1 ? 'one of ' : ''}${who} to accept or decline it.${many}${w.escalated ? ' It waited past its policy\'s time, so the layer above may rule on it too.' : ''}`;
+  if (!w) return d.owner ? `Proposed. Waiting for ${d.owner} to accept or decline it.` : 'Proposed. Waiting for its decision makers to accept or decline it.';
+  if (!w.rulers.length) return `Proposed. Nobody can approve this yet. Ask an admin.${w.escalated ? ' It is overdue, so the level above can approve it too.' : ''}`;
+  const many = w.needs > 1 ? ` It needs ${w.needs} approvals and has ${w.approvals.length}.` : '';
+  return `Proposed. Waiting for ${w.needs === 1 && w.rulers.length > 1 ? 'one of ' : ''}${w.rulers.join(', ')} to accept or decline it.${many}${w.escalated ? ' It is overdue, so the level above can approve it too.' : ''}`;
 }

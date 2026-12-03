@@ -164,7 +164,7 @@ describe('a record has an author and an owner, and is promoted up the scope tree
     await move({ ref, registry: 'APP' });
     const page = await t.app.request(`/w/plat/decisions/${ref}`, { headers: carol.headers });
     expect(page.status).toBe(200);
-    expect(await page.text()).toContain('asks to move to APP under your authority');
+    expect(await page.text()).toContain('asks to move to APP. Accept to make it apply to your whole area.');
     const agentFor: Principal = { ...carol.principal, agent: { id: 'a1', label: 'claude-code on laptop' }, surface: 'mcp' };
     await expect(ruleDecision(t.ctx, agentFor, ref, { accept: true })).rejects.toThrow(/stays with people/);
   });

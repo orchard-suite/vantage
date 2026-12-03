@@ -41,7 +41,7 @@ describe("a space's goals", () => {
     expect(html).toContain(`<h2 id="rm-goals">Goals for ${YEAR}`);
     expect(html).toContain('href="/w/beacon/work/BGL-1"');
     expect(html).toContain('60%</span>');
-    expect(html).toContain('together, by weight');
+    expect(html).toContain('overall');
     expect(html).toContain('aria-label="2 items: 2 not started"');
     expect(html).not.toContain('<a href="/w/beacon/work/BGL-2">Spend less</a></li>');
   });
