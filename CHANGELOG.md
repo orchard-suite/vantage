@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.135.3](https://github.com/orchard-suite/vantage/compare/v4.135.2...v4.135.3) (2026-12-03)
+
+### Bug Fixes
+
+* **vantage:** say the desk in plain words ([7a40e10](https://github.com/orchard-suite/vantage/commit/7a40e105cf4b312978d131844da4308d4f0003a7))
+* **vantage:** plain words in notices and agent pages ([e1acb45](https://github.com/orchard-suite/vantage/commit/e1acb45db1e37a8bf018dfbe68b4e224d8deeb7c))
+* **vantage:** say item events and refusals plainly ([115c474](https://github.com/orchard-suite/vantage/commit/115c47416cc7a4083087c8af490e4ef168505f63))
+* **vantage:** plain words on records, standards, rooms ([ec23b98](https://github.com/orchard-suite/vantage/commit/ec23b986c11b794d1f521316bfe85654488b6060))
+* **vantage:** show a refused move's short reason ([94c059d](https://github.com/orchard-suite/vantage/commit/94c059de65e6a17a83531e69ee8219f162538a27))
+
 ## [4.135.2](https://github.com/orchard-suite/vantage/compare/v4.135.1...v4.135.2) (2026-12-03)
 
 ### Bug Fixes
