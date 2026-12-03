@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.134.1](https://github.com/orchard-suite/vantage/compare/v4.134.0...v4.134.1) (2026-12-03)
+
+### Bug Fixes
+
+* **vantage:** a filter's status category is jira's ([0f977f8](https://github.com/orchard-suite/vantage/commit/0f977f8223aa0fc83cd99c928df0c02b72a0ed7f))
+
 ## [4.134.0](https://github.com/orchard-suite/vantage/compare/v4.133.1...v4.134.0) (2026-12-03)
 
 ### Features
