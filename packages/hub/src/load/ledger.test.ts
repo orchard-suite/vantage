@@ -1,6 +1,8 @@
 /** The ledger's arithmetic, and that two flushes of one hour add up in one row (VAN-3107). */
 import { describe, expect, test } from 'bun:test';
-import { BOUNDS, bucketOf, quantile } from './ledger.ts';
+import { BOUNDS, HOUR_MS, Ledger, PENDING_MAX, bucketOf, quantile } from './ledger.ts';
+import type { Db } from '../db/db.ts';
+import { createLogger, type LogFields } from '../log.ts';
 import { newWork, timed, within } from './work.ts';
 import { testContext } from '../testing.ts';
 
@@ -58,5 +60,30 @@ describe('the ledger', () => {
     expect(b[bucketOf(3)]).toBe(2);
     expect(b[bucketOf(700)]).toBe(1);
     await ctx.db.close();
+  });
+});
+
+describe('a store that keeps failing', () => {
+  test('keeps what it could not store, never more than PENDING_MAX rows, letting the oldest hours go first', async () => {
+    const down = { query: () => Promise.reject(new Error('database down')) } as unknown as Db;
+    const warned: LogFields[] = [];
+    const log = createLogger('warn', { write: (line) => void warned.push(JSON.parse(line) as LogFields) });
+    const ledger = new Ledger(down, log);
+    const realNow = Date.now;
+    try {
+      const start = Math.floor(realNow() / HOUR_MS) * HOUR_MS;
+      Date.now = () => start;
+      for (let i = 0; i < PENDING_MAX; i++) ledger.note('route', `GET /old/${i}`, { calls: 1 });
+      await ledger.flush();
+      expect(ledger.held).toBe(PENDING_MAX);
+      Date.now = () => start + HOUR_MS;
+      for (let i = 0; i < 10; i++) ledger.note('route', `GET /new/${i}`, { calls: 1 });
+      await ledger.flush();
+      expect(ledger.held).toBe(PENDING_MAX);
+      expect(ledger.noted('route', 'GET /new/9')?.calls).toBe(1);
+      expect(warned.at(-1)).toMatchObject({ msg: 'load.store.failed', rows: PENDING_MAX + 10, dropped: 10 });
+    } finally {
+      Date.now = realNow;
+    }
   });
 });

@@ -56,9 +56,13 @@ land:
 	release-damnit land $(BRANCH)
 
 # The proofs that need a real Postgres (VAN-3006, VAN-3010, VAN-2009, VAN-0001), on a
-# throwaway container; CI runs them on its own Postgres service.
+# throwaway container; CI runs them on its own Postgres service. A proof is any
+# test file that reads VANTAGE_TEST_DATABASE_URL, so a new one needs no edit here.
+# A query PGlite accepts can still fail on Postgres (the driver binds arrays
+# differently): code that writes typed arrays proves itself here.
 PROOF_PORT ?= 55439
+PROOFS = $(shell git grep -l VANTAGE_TEST_DATABASE_URL -- 'packages/*.test.ts')
 proof:
 	docker run -d --rm --name vantage-proof-pg -e POSTGRES_PASSWORD=proof -e POSTGRES_DB=proof -p $(PROOF_PORT):5432 postgres:17 >/dev/null
 	until docker exec vantage-proof-pg pg_isready -U postgres -d proof >/dev/null 2>&1; do sleep 1; done
-	VANTAGE_TEST_DATABASE_URL=postgres://postgres:proof@localhost:$(PROOF_PORT)/proof bun test --timeout 120000 packages/hub/src/tracking/proof.test.ts packages/hub/src/db/postgres.test.ts packages/hub/src/restore/restore.test.ts; status=$$?; docker stop vantage-proof-pg >/dev/null; exit $$status
+	VANTAGE_TEST_DATABASE_URL=postgres://postgres:proof@localhost:$(PROOF_PORT)/proof bun test --timeout 120000 $(addprefix ./,$(PROOFS)); status=$$?; docker stop vantage-proof-pg >/dev/null; exit $$status

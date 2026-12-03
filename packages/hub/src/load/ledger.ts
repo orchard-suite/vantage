@@ -76,6 +76,8 @@ const NAME_MAX = 200;
 export const SLOW_MS = 2_000;
 /** The slowest kept from one minute of one process. */
 const SLOW_KEEP = 5;
+/** The most rows a process holds unstored; past it, a store that keeps failing lets go of the oldest hours first. */
+export const PENDING_MAX = 5_000;
 /** How long each table keeps what it holds (VAN-3107). */
 export const KEEP_DAYS = { hours: 90, slow: 30, census: 400 } as const;
 
@@ -217,9 +219,24 @@ export class Ledger {
         else this.pending.set(key, sum);
       }
       this.slowest = [...this.slowest, ...slow].sort((a, b) => b.ms - a.ms).slice(0, SLOW_KEEP);
+      const dropped = this.trim();
       this.arm();
-      this.log.warn('load.store.failed', { rows: rows.length, error: error as Error });
+      this.log.warn('load.store.failed', { rows: rows.length, dropped, error: error as Error });
     }
+  }
+
+  /** Lets go of the oldest hours' rows past PENDING_MAX; answers how many it let go. */
+  private trim(): number {
+    const over = this.pending.size - PENDING_MAX;
+    if (over <= 0) return 0;
+    const oldest = [...this.pending.keys()].sort((a, b) => Number(a.slice(0, a.indexOf('\t'))) - Number(b.slice(0, b.indexOf('\t')))).slice(0, over);
+    for (const key of oldest) this.pending.delete(key);
+    return over;
+  }
+
+  /** How many rows this process holds unstored. */
+  get held(): number {
+    return this.pending.size;
   }
 
   /** Lets go of what is older than each table keeps. */

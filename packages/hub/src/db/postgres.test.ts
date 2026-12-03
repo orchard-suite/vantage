@@ -22,6 +22,17 @@ describe.if(Boolean(url))('postgres driver', () => {
     await db.close();
   });
 
+  test('arrays of dates and big integers bind as the arrays the query casts them to', async () => {
+    const db = connectPostgres(url!, silentLogger);
+    const at = new Date('2026-01-02T03:04:05.000Z');
+    const rows = await db.query<{ at: Date | null; n: string }>('select * from unnest($1::timestamptz[], $2::bigint[]) as t(at, n)', [[at, null], [9007199254740993n, 2n]]);
+    expect(rows.map((r) => [r.at?.toISOString() ?? null, String(r.n)])).toEqual([
+      [at.toISOString(), '9007199254740993'],
+      [null, '2'],
+    ]);
+    await db.close();
+  });
+
   test('a notify inside a transaction arrives once the transaction commits', async () => {
     const db = connectPostgres(url!, silentLogger);
     const got: string[] = [];

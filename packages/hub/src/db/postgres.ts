@@ -35,7 +35,7 @@ function wrap(root: Sql, sql: Sql | TransactionSql, log: Logger, tx?: TxState): 
       const read = READ.test(text);
       for (let attempt = 1; ; attempt++) {
         try {
-          const rows = await sql.unsafe(text, params as never[]);
+          const rows = await sql.unsafe(text, params.map(bindable) as never[]);
           return rows as unknown as T[];
         } catch (err) {
           if (tx && dropped(err)) tx.dead = true;
@@ -99,6 +99,17 @@ function wrap(root: Sql, sql: Sql | TransactionSql, log: Logger, tx?: TxState): 
     },
   };
   return db;
+}
+
+/**
+ * The driver names an array parameter's type by its first element, so a
+ * list of dates goes to the server as one timestamp and `$1::timestamptz[]`
+ * fails. Dates and big integers inside an array go as text: the parameter
+ * is then untyped, and the query's own cast decides.
+ */
+export function bindable(param: unknown): unknown {
+  if (!Array.isArray(param)) return param;
+  return param.map((x: unknown) => (x instanceof Date ? x.toISOString() : typeof x === 'bigint' ? String(x) : Array.isArray(x) ? bindable(x) : x));
 }
 
 const RETRIES = 5;
