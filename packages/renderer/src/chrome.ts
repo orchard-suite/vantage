@@ -100,8 +100,9 @@ function prepare(slide: HtmlSlide): { dir: string; out: string; args: string[]; 
 /** The picture Chromium left, or why there is none: how it ended, and the last of what it said. */
 function result(out: string, timedOut: boolean, code: number | null, signal: string | null, err: string): Uint8Array<ArrayBuffer> {
   if (existsSync(out)) return new Uint8Array(readFileSync(out));
-  if (timedOut) throw new Error(`the slide took longer than ${DRAW_TIMEOUT_MS / 1000}s to draw`);
-  throw new Error(`chromium ${signal ? `was killed by ${signal}` : `exited ${code}`}: ${err.trim().split('\n').slice(-ERR_LINES).join(' | ')}`);
+  const said = err.trim().split('\n').slice(-ERR_LINES).join(' | ');
+  if (timedOut) throw new Error(`the slide took longer than ${DRAW_TIMEOUT_MS / 1000}s to draw${said ? `; chromium last said: ${said}` : '; chromium said nothing'}`);
+  throw new Error(`chromium ${signal ? `was killed by ${signal}` : `exited ${code}`}: ${said}`);
 }
 
 /** How many of Chromium's last lines a failure carries. */
