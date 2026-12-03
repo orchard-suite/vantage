@@ -116,15 +116,15 @@ describe('runs', () => {
     expect(text).toMatch(/- SW-1 Cache the prices \(size medium\): took (under a minute|\d+ m), shipped .* checked: commit abc1234; 12 tests/);
     expect(text).toContain('## Items filed (1)\n\n- SW-4 Warm the cache on deploy');
     // Three renewals fold into the one claim's line, and never stand alone.
-    expect(text).toMatch(/SW-1: claimed until .*, renewed 3 times/);
-    expect(text).not.toContain('renewed the claim');
+    expect(text).toMatch(/SW-1: started working on it, until .*, extended 3 times/);
+    expect(text).not.toContain('kept working on it');
     const events = await runsThing(t.ctx, me.principal, 'run-aaaa1111', 'events@0');
     expect(events.split('\n')[0]).toBe('runs/run-aaaa1111#events@0: events of "Cache bundle" after position 0, renewals folded');
     expect((await refusal(runsThing(t.ctx, me.principal, 'run-aaaa1111', 'items'))).status).toBe(400);
     // A person's own history of the item folds them the same way.
     const h = await history(t.ctx, await findItem(t.ctx, me.principal, 'SW-1'));
-    expect(h.lines.filter((l) => l.includes('renewed'))).toHaveLength(1);
-    expect(h.lines.find((l) => l.includes('claimed until'))).toContain('renewed 3 times');
+    expect(h.lines.filter((l) => l.includes('extended'))).toHaveLength(1);
+    expect(h.lines.find((l) => l.includes('started working on it'))).toContain('extended 3 times');
   });
 
   test('over HTTP, GET /runs answers the same text', async () => {

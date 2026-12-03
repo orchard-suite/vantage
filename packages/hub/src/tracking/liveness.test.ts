@@ -51,7 +51,7 @@ describe('a run is live while its bridge beats', () => {
     expect((await find(t.ctx, me.principal, { working: 'me' })).rows).toEqual([]);
     expect(await runsPass(t.ctx)).toEqual({ lost: 1, lapsed: 0 });
     expect(await releases(t, 'SW-1')).toEqual(['lost']);
-    expect((await history(t.ctx, await findItem(t.ctx, me.principal, 'SW-1'))).lines.join('\n')).toContain('released: its run stopped answering before it finished');
+    expect((await history(t.ctx, await findItem(t.ctx, me.principal, 'SW-1'))).lines.join('\n')).toContain('stopped working on it: the agent stopped responding');
     const told = await t.ctx.db.query<{ kind: string; body: string }>("select kind, body from notifications where user_id = $1 and kind = 'lapsed'", [me.principal.userId]);
     expect(told.map((n) => n.body)).toEqual([expect.stringContaining('vantage on laptop-1 stopped responding at')]);
   });
@@ -108,7 +108,7 @@ describe('a run is live while its bridge beats', () => {
     await claim(t.ctx, run(two, 'run-b'), 'SW-2', undefined, 'c3');
     expect(await beat(t.ctx, a, undefined)).toEqual({ back: ['SW-1'], taken: [{ item: 'SW-2', by: 'vantage on laptop-2 for author@example.com' }] });
     expect((await findItem(t.ctx, a, 'SW-1')).item.claim?.run).toBe('run-a');
-    expect((await history(t.ctx, await findItem(t.ctx, a, 'SW-1'))).lines.join('\n')).toContain('took back its claim as its run beat again');
+    expect((await history(t.ctx, await findItem(t.ctx, a, 'SW-1'))).lines.join('\n')).toContain('picked it back up');
     // The woken run is fenced off the item another run took.
     expect((await refusal(put(t.ctx, a, { item: 'SW-2', title: 'Still mine' }, 'u1'))).message).toContain('SW-2 is claimed by another run of yours (vantage on laptop-2); only the run that holds it writes to it');
   });

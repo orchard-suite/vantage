@@ -111,7 +111,7 @@ describe('modules through a port', () => {
     expect(item.state).toBe('doing');
     const { folded, stored } = await rebuild(t.ctx.db, item.id);
     expect(folded).toEqual(stored!);
-    expect((await history(t.ctx, await findItem(t.ctx, admin.principal, 'SW-1'))).lines[0]).toMatch(/: erased: the person asked to be forgotten$/);
+    expect((await history(t.ctx, await findItem(t.ctx, admin.principal, 'SW-1'))).lines[0]).toMatch(/: erased part of its history: the person asked to be forgotten$/);
     const member = await t.bearer('member');
     expect((await send(t, '/api/v1/items/SW-1', 'DELETE', member.headers, { reason: 'no' }, 'e5')).status).toBe(403);
   });

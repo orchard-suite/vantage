@@ -28,7 +28,7 @@ export function timelineHtml(entries: readonly TimelineEntry[], older: number, k
   });
   const kinds = (['person', 'agent', 'proof', 'tracker'] as const).filter((b) => entries.some((e) => e.by === b));
   const filter = kinds.length > 1 ? segmented('Show', [{ label: 'All', value: 'all', pressed: true }, ...kinds.map((b) => ({ label: WORD[b], value: b }))], 'timeline') : '';
-  const left = older > 0 ? `<p class="tl-older">It leaves out the oldest ${older} events; an agent reads them with <code>vantage_read</code>.</p>` : '';
+  const left = older > 0 ? `<p class="tl-older">${older} older event${older === 1 ? ' is' : 's are'} hidden.</p>` : '';
   return `<section class="tl" aria-labelledby="tl-h"><div class="tl-head"><h2 id="tl-h">Timeline<span class="ct">${entries.length}</span></h2>${filter}</div>${left}<ol class="tl-list" data-live="history">${rows.join('')}</ol>${form}</section>`;
 }
 

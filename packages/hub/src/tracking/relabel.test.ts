@@ -56,7 +56,7 @@ describe('moving a kind in use onto another base', () => {
     expect(one.item.labels).toEqual({ due: '2027-06-30' });
     expect(one.item.state).toBe('draft');
     expect((await findItem(t.ctx, a, 'TG-2')).item.labels).toEqual({});
-    expect((await history(t.ctx, one)).lines.join('\n')).toContain('relabeled: due set to 2027-06-30; horizon and promised taken off, as its kind no longer has them');
+    expect((await history(t.ctx, one)).lines.join('\n')).toContain('updated it after its steps changed: due set to 2027-06-30, horizon taken off, promised taken off');
     // Every later change lands, as it would on any goal.
     expect((await put(t.ctx, a, { item: 'TG-1', labels: { year: 2027, weight: 60 } }, 'c1')).status).toBe('done');
     expect((await move(t.ctx, a, 'TG-1', { to: 'active' }, 'm1')).status).toBe('done');

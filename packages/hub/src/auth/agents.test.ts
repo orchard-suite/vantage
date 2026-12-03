@@ -43,7 +43,7 @@ describe('agents act for a person', () => {
     const events = await t.ctx.db.query<{ actor_id: string; agent_id: string | null; actor_kind: string }>("select actor_id, agent_id, actor_kind from item_events order by position");
     expect(events.every((e) => e.actor_id === ada.principal.userId && e.agent_id !== null && e.actor_kind === 'agent')).toBe(true);
     const history = await hub.call('vantage_read', { addresses: ['SW-1#history'] });
-    expect(history).toContain('claude-code on laptop-1 for ada@example.com: noted');
+    expect(history).toContain('claude-code on laptop-1 for ada@example.com: added a note');
     const feed = (await t.json('/api/v1/changes', { headers: ada.headers })).body['changes'] as { actor: string; agent?: string }[];
     expect(feed[0]).toMatchObject({ actor: 'ada@example.com', agent: 'claude-code on laptop-1' });
     // The person's own key records no agent, and a key with no agent is a token, never a person (VAN-3102).

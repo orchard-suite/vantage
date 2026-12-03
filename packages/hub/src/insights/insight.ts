@@ -66,7 +66,8 @@ export async function actOnInsights(tx: Db, orgId: string, events: readonly { re
     }
     const act = def.moves.find((m) => m.from === s.state && classOf(def, m.to) === 'done' && (m.who ?? []).includes('proof'));
     if (!act) continue;
-    await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'moved', from: s.state, to: act.to, class: 'done', note: 'acted on: it links what it became', grade: 'proven' }, actor: HUB, key: undefined, answer: `${s.key} moved ${s.state} → ${act.to} by what it became`, named });
+    const followed = onItem ? (await stateById(tx, other, true))?.key : undefined;
+    await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'moved', from: s.state, to: act.to, class: 'done', note: followed ? `Followed up in ${followed}.` : 'Followed up.', grade: 'proven' }, actor: HUB, key: undefined, answer: `${s.key} moved ${s.state} → ${act.to} by what it became`, named });
     moved.push(s.key);
   }
   return moved;
@@ -132,7 +133,7 @@ export async function endByRecord(ctx: AppContext, orgId: string, insightId: str
     if (!found) return [];
     const members = await membersOf(tx, orgId, found.def);
     const data: EventData = { type: 'linked', rel: 'became', target: `record:${record.id}` };
-    await append(tx, { orgId, itemId: insightId, before: found.s, data, actor: HUB, key: undefined, answer: `${found.s.key} became the record that no longer says it`, named: (s) => namedBy(found.def, s, members) });
+    await append(tx, { orgId, itemId: insightId, before: found.s, data, actor: HUB, key: undefined, answer: `${found.s.key} was fixed in the record`, named: (s) => namedBy(found.def, s, members) });
     return actOnInsights(tx, orgId, [{ id: insightId, data }]);
   });
 }

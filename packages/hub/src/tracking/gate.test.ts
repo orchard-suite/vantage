@@ -36,6 +36,7 @@ describe('the gate judges the person, and a move for people refuses the agent', 
     expect(refused.ok).toBe(false);
     if (refused.ok) return;
     expect(refused.why).toContain('pay is for people only');
+    expect(refused.say).toBe('Only a person can do this.');
     expect(refused.open.map((o) => o.to)).toEqual(['held']);
     expect(openMoves(def, item(), agentForAda, new Map()).map((o) => o.to)).toEqual(['held']);
     expect(openMoves(def, item(), person, new Map()).find((o) => o.to === 'paid')?.people).toBe(true);

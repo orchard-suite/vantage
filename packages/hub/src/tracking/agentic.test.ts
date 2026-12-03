@@ -181,7 +181,7 @@ describe('moving a kind in use onto the base', () => {
     const f = await findItem(t.ctx, owner.principal, 'TW-3');
     expect(f.item.events).toBe(before + 1);
     const lines = (await history(t.ctx, f)).lines.join('\n');
-    expect(lines).toContain('restated review → verifying');
-    expect(lines).toContain('moved doing → review');
+    expect(lines).toContain('updated it after its steps changed, now verifying');
+    expect(lines).toContain('moved it from doing to review');
   });
 });

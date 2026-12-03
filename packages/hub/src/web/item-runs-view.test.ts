@@ -13,11 +13,11 @@ describe('the runs panel', () => {
     const ended = { outcome: 'failed' as const, retry: true, summary: 'The model refused the customer file.', evidence: [{ line: 'A brief exists', proof: [] }], at: '2026-12-01T15:05:00Z' };
     const html = runsSection({ api: API, rounds: [round(2, ended), round(1, { outcome: 'done', at: '2026-12-01T14:00:00Z' })], total: 2, live: live({}), author: true });
     expect(html).toContain('<h2 id="w-runs">Agent runs</h2>');
-    expect(html.indexOf('Round 2')).toBeLessThan(html.indexOf('Earlier rounds'));
+    expect(html.indexOf('Try 2')).toBeLessThan(html.indexOf('Earlier tries'));
     expect(html).toContain('Needs someone');
     expect(html).toContain(`data-work="${API}/runs/act" data-body="{&quot;act&quot;:&quot;retry&quot;}"`);
     expect(html).toContain(`data-api="${API}/runs/act" data-body="{&quot;act&quot;:&quot;refine&quot;}"`);
-    expect(html).toContain('not proven yet');
+    expect(html).toContain('no evidence yet');
     expect(html).toContain(`data-api="${API}/notes" data-body="{&quot;to&quot;:&quot;run&quot;}"`);
     // A reader who does not write the item sees it, and acts on nothing.
     const viewer = runsSection({ api: API, rounds: [round(2, ended)], total: 1, live: live({}), author: false });
@@ -32,7 +32,7 @@ describe('the runs panel', () => {
     const html = runsSection({ api: API, rounds: [round(1, null)], total: 1, live: live({ outcome: null, retry: null, endedAt: null, status: 'started' }), author: true, question: { note: 'Which logo?', options: ['Blue', 'Green'] } });
     expect(html).toContain('The agent asks');
     expect(html).toContain(`data-work="${API}/answer" data-body="{&quot;option&quot;:&quot;Green&quot;}"`);
-    expect(html).toContain('Write to the run working it');
+    expect(html).toContain('Write to the agent');
     expect(html).toContain('Working');
     expect(runsSection({ api: API, rounds: [], total: 0, live: null, author: true })).toBe('');
   });

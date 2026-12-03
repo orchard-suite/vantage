@@ -148,9 +148,9 @@ export function itemBody(ws: AccessibleWorkspace | undefined, m: ItemPageModel):
   const head = pageHeader({ tile: { form: 'item', ring: c.class }, title: c.title, large: true, sub: [keyChip(c.key, ws ? `/w/${encodeURIComponent(ws.slug)}/work/${encodeURIComponent(c.key)}` : undefined), escapeHtml(c.kindName), flow, plan, source] });
   const state = stateButton(api, c, m.moves.filter((o) => !(m.insight?.acts && o.to === 'dismissed')));
   // A person stops an agent's run by letting go of its claim for it (VAN-3080): the claim ends, and the run changes the item no more.
-  const stopBtn = m.stops ? `<button class="btn sm" type="button" data-work="${escapeHtml(api)}/release" data-body="${escapeHtml(JSON.stringify({ person: m.stops }))}" title="End the claim; the run's next change to this item is refused">${ico('close', 14)}Stop this run</button>` : '';
-  const holdBtn = m.author ? `<button role="menuitem" type="button" data-work="${escapeHtml(api)}/${m.held ? 'release' : 'hold'}">${m.held ? 'Release item' : 'Hold it'}</button>` : '';
-  const watchBtn = `<button role="menuitem" type="button" data-work="${escapeHtml(api)}/${m.watching ? 'release' : 'hold'}" data-body='{"watch":true}' title="${m.watching ? 'Stop hearing about it' : 'Hear about its questions, answers, due dates, and lapsed runs without holding it'}">${m.watching ? 'Stop watching' : 'Watch'}</button>`;
+  const stopBtn = m.stops ? `<button class="btn sm" type="button" data-work="${escapeHtml(api)}/release" data-body="${escapeHtml(JSON.stringify({ person: m.stops }))}" title="Stop the agent from changing this item">${ico('close', 14)}Stop this run</button>` : '';
+  const holdBtn = m.author ? `<button role="menuitem" type="button" data-work="${escapeHtml(api)}/${m.held ? 'release' : 'hold'}">${m.held ? 'Stop working on it' : "I'm working on it"}</button>` : '';
+  const watchBtn = `<button role="menuitem" type="button" data-work="${escapeHtml(api)}/${m.watching ? 'release' : 'hold'}" data-body='{"watch":true}' title="${m.watching ? 'Stop hearing about it' : 'Get updates without working on it'}">${m.watching ? 'Stop watching' : 'Watch'}</button>`;
   const more = `<details class="item-more"><summary class="btn sm" aria-label="More acts">${ico('more', 15)}</summary><div class="menu" role="menu">${holdBtn}${watchBtn}</div></details>`;
   const owner = c.owner ? personLine(c.owner) : nobody();
   const chips = `<div class="cs-chips work-actions item-acts" aria-label="Where it stands">${state.button}<span class="cs-chip">${owner}</span>${typeof c.labels['horizon'] === 'string' ? `<span class="cs-chip">${escapeHtml(c.labels['horizon'])}</span>` : ''}${typeof c.labels['size'] === 'string' ? `<span class="cs-chip">${escapeHtml(c.labels['size'])}</span>` : ''}${stopBtn}${handMenu(api, m.agents?.offer)}${more}${state.forms}<p class="work-error" role="alert" hidden></p></div>`;
@@ -159,10 +159,10 @@ export function itemBody(ws: AccessibleWorkspace | undefined, m: ItemPageModel):
   const shownLabels = Object.entries(c.labels).filter(([k]) => !(c.due && k === 'due') && !(m.insight && AGENT_LABELS.has(k)));
   const who = [
     row('Owner', c.owner ? `${personLine(c.owner)}${ownerAlso(c)}` : nobody()),
-    row('Held by', c.holders.length ? people(c.holders) : nobody()),
+    row('Working on it', c.holders.length ? people(c.holders) : nobody()),
     // A run whose bridge beats works it now; one with no bridge holds it until its claim runs out (VAN-3080).
     ...(c.working ? [row('Working', `<span class="who-line">${agentFace(c.working.by, !!c.working.seen, 'sm')}<span>${escapeHtml(named(c.working.seen ? `${c.working.by}, working now` : `${c.working.by}, until ${whenText(c.working.until)}`))}</span></span>`)] : []),
-    ...(c.resume ? [row('Working', `<span class="who-line">${agentFace(c.resume.agent, false, 'sm')}<span>${escapeHtml(`Stopped before it finished; held for ${c.resume.agent} to resume until ${whenText(c.resume.until)}`)}</span></span>`)] : []),
+    ...(c.resume ? [row('Working', `<span class="who-line">${agentFace(c.resume.agent, false, 'sm')}<span>${escapeHtml(`Paused. ${c.resume.agent} can pick it up again until ${whenText(c.resume.until)}.`)}</span></span>`)] : []),
     ...(c.delegated ? [row('Delegated', escapeHtml(named(c.delegated)))] : []),
     ...(c.asker && c.asker !== c.owner ? [row('Asked by', people([c.asker]))] : []),
     ...(c.watchers.length ? [row('Watching', `<span class="cs-faces">${c.watchers.map((w) => personFace(w, 'sm')).join('')}</span>`)] : []),
@@ -172,26 +172,26 @@ export function itemBody(ws: AccessibleWorkspace | undefined, m: ItemPageModel):
     ...(parent ? [row('Parent', `${keyChip(parent.key, parent.url)}<a href="${escapeHtml(parent.url)}">${escapeHtml(parent.title)}</a>`)] : []),
     ...(c.due ? [row('Due', `${escapeHtml(dueText(c.due))}${c.due.overdue ? ' <span class="pill bad">Overdue</span>' : ''}`)] : []),
     ...shownLabels.map(([k, v]) => row(escapeHtml(cap(k)), keyedHtml(String(v), m.keys))),
-    ...(c.span ? [row('Span', escapeHtml(spanText(c.span)))] : []),
+    ...(c.span ? [row('Dates', escapeHtml(spanText(c.span)))] : []),
     ...(c.milestone ? [row('Milestone', escapeHtml(rollupText(c.milestone)))] : []),
-    ...(c.exposure ? [row('Exposure', escapeHtml(c.exposure))] : []),
+    ...(c.exposure ? [row('Risk', escapeHtml(c.exposure))] : []),
     // A milestone's forecast has no outlook yet: its line stays here.
     ...(c.forecast && !c.outlook ? [row('Forecast', keyedHtml(c.forecast, m.keys))] : []),
-    ...(c.proof ? [row('Proof', keyedHtml(c.proof, m.keys))] : []),
+    ...(c.proof ? [row('Shipped in', keyedHtml(c.proof, m.keys))] : []),
   ];
   const whence = [
-    ...(c.scope ? [row('Scope', escapeHtml(m.scopeText ?? scopeWords(c.scope)))] : []),
+    ...(c.scope ? [row('Area', escapeHtml(m.scopeText ?? scopeWords(c.scope)))] : []),
     ...(c.unreadable ? [row('Cannot read', escapeHtml(c.unreadable.join('; ')))] : []),
     // A mirrored item says where it is kept and where to change it, while its workspace mirrors (VAN-3076).
     ...(c.mirrored && c.source
       ? [row('Source', `${escapeHtml(trackerName(c.source.tracker))} <code>${escapeHtml(c.source.ticket)}</code>`), row('Read only in Vantage', 'Yes'), row('Edit at', `<a class="link" href="${escapeHtml(c.mirrored.editAt)}">Change it in ${escapeHtml(trackerName(c.source.tracker))}</a>`)]
-      : c.ref ? [row("Owner's key", `<code>${escapeHtml(c.ref)}</code>`)] : []),
-    ...(c.revision ? [row('Revision', `<code>${escapeHtml(c.revision)}</code>`)] : []),
-    ...(m.lifecycleUrl || m.flowUrl ? [] : [row('Lifecycle', escapeHtml(`The hub's ${(m.shipped ?? 'work-item').replace('-', ' ')} lifecycle`))]),
+      : c.ref ? [row('Their ID', `<code>${escapeHtml(c.ref)}</code>`)] : []),
+    ...(c.revision ? [row('Version', `<code>${escapeHtml(c.revision)}</code>`)] : []),
+    ...(m.lifecycleUrl || m.flowUrl ? [] : [row('Steps', 'Standard')]),
   ];
   const group = (id: string, title: string, rows: readonly string[], open: boolean): string => (rows.length ? `<details class="cs-group" ${open ? 'open' : ''}><summary>${ico('chevron', 12)}<b id="${id}">${title}</b><span>${rows.length}</span></summary><dl class="rec-props">${rows.join('')}</dl></details>` : '');
   const when = c.outlook ? whenSection(c.outlook, m.keys, c.related) : '';
-  const side = `<aside class="cs-side" aria-label="About this item" data-live="rail"><section class="cs-card cs-props"><h2>Properties</h2>${group('g-who', 'People', who, true)}${group('g-plan', 'Plan', planRows, true)}${group('g-src', 'Where it comes from', whence, false)}</section>${delegationSection(m.agents?.delegation)}${when}</aside>`;
+  const side = `<aside class="cs-side" aria-label="About this item" data-live="rail"><section class="cs-card cs-props"><h2>Properties</h2>${group('g-who', 'People', who, true)}${group('g-plan', 'Plan', planRows, true)}${group('g-src', 'Details', whence, false)}</section>${delegationSection(m.agents?.delegation)}${when}</aside>`;
   const noteForm = m.author ? `<form class="work-note item-say" data-api="${escapeHtml(api)}/notes"><label class="sr-only" for="work-note">Add a note</label><textarea class="field" id="work-note" name="text" rows="2" maxlength="4000" placeholder="Add a note" required></textarea><button class="btn sm">Add note</button></form>` : '';
   const files = m.files.length ? `<section class="cs-files"><h2>Files</h2><ul class="dec-links">${m.files.map((f) => `<li><a href="${escapeHtml(api)}/files/${encodeURIComponent(f.id)}">${escapeHtml(f.name)}</a> <span class="caps">${f.size.toLocaleString('en-US')} bytes</span></li>`).join('')}</ul></section>` : '';
   const body = m.insight

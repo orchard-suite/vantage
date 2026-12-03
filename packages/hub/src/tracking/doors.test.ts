@@ -59,7 +59,7 @@ describe('items through the doors', () => {
     const refusal = (await hub.attempt('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'SW-1', move: 'review' }] } })).text;
     expect(refusal).toContain('draws no move from done to review');
     expect(refusal).toContain('reopen → doing (needs note)');
-    expect(await hub.call('vantage_read', { addresses: ['SW-1#history'] })).toContain('moved doing → done');
+    expect(await hub.call('vantage_read', { addresses: ['SW-1#history'] })).toContain('marked it done');
   });
 
   test('over HTTP a write needs a key, a put by the owner\'s own key lands once, and the feed carries on from a bookmark', async () => {

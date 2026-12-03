@@ -89,7 +89,7 @@ describe('proposals', () => {
     expect((await findItem(t.ctx, ada.principal, 'PLAN-4')).item.title).toBe('Warm the cache');
     const prop = (await findItem(t.ctx, ada.principal, 'PROP-1')).item;
     expect(prop.state).toBe('accepted');
-    expect((await history(t.ctx, await findItem(t.ctx, ada.principal, 'PLAN-2'))).lines[0]).toContain('ada@example.com accepting PROP-1: changed labels horizon');
+    expect((await history(t.ctx, await findItem(t.ctx, ada.principal, 'PLAN-2'))).lines[0]).toContain('ada@example.com accepting PROP-1: changed its horizon');
     const named = await t.ctx.db.query<{ n: number }>('select count(*)::int as n from item_events where proposal = $1', [prop.id]);
     expect(named[0]!.n).toBe(3);
   });

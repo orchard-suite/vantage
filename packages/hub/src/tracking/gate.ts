@@ -161,35 +161,35 @@ export function moveText(o: MoveOption): string {
   return `${o.label} → ${o.to}${o.needs.length ? ` (needs ${o.needs.join(', ')})` : ''}`;
 }
 
-export type GateAnswer = { readonly ok: true; readonly move: LifecycleMove } | { readonly ok: false; readonly why: string; readonly open: readonly MoveOption[] };
+export type GateAnswer = { readonly ok: true; readonly move: LifecycleMove } | { readonly ok: false; readonly why: string; readonly open: readonly MoveOption[]; /** The refusal in one short line for a person; `why` keeps the detail an agent needs. */ readonly say: string };
 
 /** Lets a move through, or refuses it naming the moves this caller may make instead. */
 export function checkMove(def: KindDef, item: ItemState, to: string, caller: Caller, members: Members, given: Given): GateAnswer {
   const open = openMoves(def, item, caller, members);
-  const refuse = (why: string): GateAnswer => ({ ok: false, why: `${why}. ${open.length ? `Open to you from ${item.state}: ${open.map(moveText).join('; ')}` : `No move from ${item.state} is open to you`}`, open });
+  const refuse = (why: string, say: string): GateAnswer => ({ ok: false, why: `${why}. ${open.length ? `Open to you from ${item.state}: ${open.map(moveText).join('; ')}` : `No move from ${item.state} is open to you`}`, open, say });
   const target = stateOf(def, to);
-  if (!target) return refuse(`${def.prefix} has no state ${to}`);
+  if (!target) return refuse(`${def.prefix} has no state ${to}`, `There is no step called ${to}.`);
   const move = def.moves.find((m) => m.from === item.state && m.to === to);
-  if (!move) return refuse(`the lifecycle draws no move from ${item.state} to ${to}`);
+  if (!move) return refuse(`the lifecycle draws no move from ${item.state} to ${to}`, `It can't go from ${stateOf(def, item.state)?.text ?? item.state} to ${target.text}.`);
   const bar = approvalBar(move, item, caller);
-  if (bar) return refuse(`${move.label ?? 'this move'} is an approval, and ${bar}`);
-  if (move.independent && workedBefore(item, caller.userId, move.from)) return refuse(`${move.label ?? 'this move'} is a review by someone other than the worker, and you or an agent acting for you worked ${item.key}`);
-  if (move.people && caller.agent) return refuse(`${move.label ?? 'this move'} is for people only; an agent never makes it, so ask your person to make it themselves`);
-  if (!mayMake(move, item, caller, members)) return refuse(`${move.label ?? `the move to ${to}`} is for ${(move.who ?? ['author']).join(' or ')}`);
+  if (bar) return refuse(`${move.label ?? 'this move'} is an approval, and ${bar}`, 'Someone else has to approve this.');
+  if (move.independent && workedBefore(item, caller.userId, move.from)) return refuse(`${move.label ?? 'this move'} is a review by someone other than the worker, and you or an agent acting for you worked ${item.key}`, 'Someone who did not work on it has to review it.');
+  if (move.people && caller.agent) return refuse(`${move.label ?? 'this move'} is for people only; an agent never makes it, so ask your person to make it themselves`, 'Only a person can do this.');
+  if (!mayMake(move, item, caller, members)) return refuse(`${move.label ?? `the move to ${to}`} is for ${(move.who ?? ['author']).join(' or ')}`, "You can't make this move.");
   for (const n of move.needs ?? []) {
-    if (n === 'note' && !given.note?.trim()) return refuse(`${move.label ?? `the move to ${to}`} needs a note`);
-    if (n === 'revision' && !given.revision?.trim()) return refuse(`${move.label ?? `the move to ${to}`} needs the content revision it is about`);
-    if (n.startsWith('label:') && item.labels[n.slice(6)] === undefined) return refuse(`${move.label ?? `the move to ${to}`} needs label ${n.slice(6)} set first`);
-    if (n === 'owner' && !item.owner) return refuse(`${move.label ?? `the move to ${to}`} needs an owner named first (owner: me, an email, or team:<slug>)`);
-    if (n === 'scope' && !item.scope) return refuse(`${move.label ?? `the move to ${to}`} needs a scope named first (scope: <id> from the scope tree)`);
-    if (n.startsWith('link:') && !item.links.some((l) => l.rel === n.slice(5))) return refuse(`${move.label ?? `the move to ${to}`} needs a ${n.slice(5)} link first`);
+    if (n === 'note' && !given.note?.trim()) return refuse(`${move.label ?? `the move to ${to}`} needs a note`, 'Add a note first.');
+    if (n === 'revision' && !given.revision?.trim()) return refuse(`${move.label ?? `the move to ${to}`} needs the content revision it is about`, 'Add the version first.');
+    if (n.startsWith('label:') && item.labels[n.slice(6)] === undefined) return refuse(`${move.label ?? `the move to ${to}`} needs label ${n.slice(6)} set first`, `Set ${n.slice(6)} first.`);
+    if (n === 'owner' && !item.owner) return refuse(`${move.label ?? `the move to ${to}`} needs an owner named first (owner: me, an email, or team:<slug>)`, 'Set an owner first.');
+    if (n === 'scope' && !item.scope) return refuse(`${move.label ?? `the move to ${to}`} needs a scope named first (scope: <id> from the scope tree)`, 'Set an area first.');
+    if (n.startsWith('link:') && !item.links.some((l) => l.rel === n.slice(5))) return refuse(`${move.label ?? `the move to ${to}`} needs a ${n.slice(5)} link first`, 'Add the link it needs first.');
   }
   if (given.on !== undefined) {
-    if (!attests(def, move)) return refuse(`${move.label ?? `the move to ${to}`} takes no day (on); only a report-done move says when the work was done`);
+    if (!attests(def, move)) return refuse(`${move.label ?? `the move to ${to}`} takes no day (on); only a report-done move says when the work was done`, 'This step takes no date.');
     const today = dayOf();
     const t = Date.parse(`${given.on}T00:00:00Z`);
-    if (!DAY_TEXT.test(given.on) || Number.isNaN(t) || new Date(t).toISOString().slice(0, 10) !== given.on) return refuse(`on ${given.on} is not a day; give it as YYYY-MM-DD`);
-    if (given.on > today) return refuse(`on ${given.on} is after today, ${today}; the work was done on a day that has come`);
+    if (!DAY_TEXT.test(given.on) || Number.isNaN(t) || new Date(t).toISOString().slice(0, 10) !== given.on) return refuse(`on ${given.on} is not a day; give it as YYYY-MM-DD`, 'Give the date as YYYY-MM-DD.');
+    if (given.on > today) return refuse(`on ${given.on} is after today, ${today}; the work was done on a day that has come`, "The date can't be in the future.");
   }
   return { ok: true, move };
 }

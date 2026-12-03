@@ -41,8 +41,8 @@ describe("an item's timeline (VAN-5017)", () => {
       ['proof', 'Vantage', undefined],
       ['agent', 'shop on a laptop', 'avery@example.com'],
     ]);
-    expect(out[0]!.changes).toEqual([{ field: 'Held by', from: 'Nobody', to: 'avery@example.com' }]);
-    expect(out[2]!.changes).toEqual([{ field: 'Held by', from: 'avery@example.com', to: 'Nobody' }]);
+    expect(out[0]!.changes).toEqual([{ field: 'Working on it', from: 'Nobody', to: 'avery@example.com' }]);
+    expect(out[2]!.changes).toEqual([{ field: 'Working on it', from: 'avery@example.com', to: 'Nobody' }]);
   });
 
   test('leaves out what only moves its place in a list', () => {

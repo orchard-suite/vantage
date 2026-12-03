@@ -12,12 +12,23 @@ import { TIME_SEEN, timeSeenBy } from '../tracking/time-seen.ts';
 import type { AppContext } from '../context.ts';
 import type { Found } from '../tracking/access.ts';
 import { NEXT_ROUND, type EventData, type LabelValue, type LinkRel, type Owner, type Said } from '../tracking/state.ts';
-import { ACTED } from '../tracking/live-run.ts';
+import { DONE, RELEASED, RUN_ACTED, RUN_ENDED } from '../tracking/event-text.ts';
 import { people } from '../tracking/read.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { ownerKey, ownerLabels } from '../tracking/owner.ts';
 import { linkText } from '../tracking/links.ts';
 import { trackerName } from '../tracking/mirrored.ts';
+
+/** How a new link reads: what it links to, and what that is to this item. */
+function linkedText(rel: LinkRel, target: string): string {
+  if (rel === 'became') return `turned into ${target}`;
+  if (rel === 'came-from') return `linked it to ${target}, where it came from`;
+  if (rel === 'part-of') return `made it part of ${target}`;
+  if (rel === 'waits-on') return `made it wait on ${target}`;
+  if (rel === 'duplicates') return `marked it a copy of ${target}`;
+  if (rel === 'threatens') return `marked it a risk to ${target}`;
+  return `linked it to ${target}`;
+}
 
 /** Who wrote an entry: a person, an agent for a person, the hub acting on proof, or a tracker's mirror. */
 export type TimelineBy = 'person' | 'agent' | 'proof' | 'tracker';
@@ -98,7 +109,7 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
   const held = (next: string[]): FieldChange[] => {
     const from = holders.map(nameOf).join(', ') || undefined;
     holders = next;
-    return change('Held by', from ?? 'Nobody', next.map(nameOf).join(', ') || 'Nobody');
+    return change('Working on it', from ?? 'Nobody', next.map(nameOf).join(', ') || 'Nobody');
   };
   for (const e of events) {
     const d = e.data;
@@ -124,7 +135,7 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
         push(d.imported ? `brought it in from ${d.imported.ticket}` : 'created it', [...change('State', undefined, d.state), ...(owner ? change('Owner', undefined, owner) : []), ...Object.entries(d.labels).flatMap(([k, v]) => change(fieldName(k), undefined, label(v)))]);
         break;
       case 'changed': {
-        const cs = [...(d.title !== undefined ? change('Title', title, d.title) : []), ...(d.labels ? setLabels(d.labels) : []), ...(d.revision !== undefined ? change('Revision', undefined, d.revision) : [])];
+        const cs = [...(d.title !== undefined ? change('Title', title, d.title) : []), ...(d.labels ? setLabels(d.labels) : []), ...(d.revision !== undefined ? change('Version', undefined, d.revision) : [])];
         if (d.title !== undefined) title = d.title;
         push(d.bodyId && !cs.length ? 'edited what the work is' : d.bodyId ? 'changed it and edited what the work is' : 'changed it', cs);
         break;
@@ -132,11 +143,11 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
       case 'moved': {
         const cs = change('State', state ?? d.from, d.to);
         state = d.to;
-        push(d.question ? (d.options ? `asked, offering ${d.options.join(', ')}` : 'asked') : d.answer !== undefined ? `answered ${d.answer}` : d.grade ? `moved it, done, ${d.grade}` : 'moved it', cs, d.note ? { text: d.note } : {});
+        push(d.question ? (d.options ? `asked, offering ${d.options.join(', ')}` : 'asked') : d.answer !== undefined ? `answered ${d.answer}` : d.grade ? DONE[d.grade] : 'moved it', cs, d.note ? { text: d.note } : {});
         break;
       }
       case 'restated':
-        push('restated it, as its kind changed', change('State', state ?? d.from, d.to));
+        push('updated it after its steps changed', change('State', state ?? d.from, d.to));
         state = d.to;
         break;
       case 'mirrored': {
@@ -151,21 +162,21 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
         theirs(d.said, `changed it in ${trackerName(tracker ?? 'its tracker')}`, d.changes.map((c) => ({ field: c.field, ...(c.from !== undefined ? { from: c.from } : {}), ...(c.to !== undefined ? { to: c.to } : {}) })));
         break;
       case 'relabeled':
-        push('relabeled it, as its kind changed', setLabels(d.labels));
+        push('updated it after its steps changed', setLabels(d.labels));
         break;
       case 'graded':
-        push(`graded it ${d.grade}`, [], d.note ? { text: d.note } : {});
+        push(DONE[d.grade], [], d.note ? { text: d.note } : {});
         break;
       case 'claimed':
-        push(d.back ? 'took back its claim' : 'claimed it', held(holders.includes(d.userId) ? holders : [...holders, d.userId]));
+        push(d.back ? 'picked it back up' : 'started working on it', held(holders.includes(d.userId) ? holders : [...holders, d.userId]));
         break;
       case 'renewed':
         break;
       case 'held':
-        push('held it', held(holders.includes(d.userId) ? holders : [...holders, d.userId]));
+        push('started working on it', held(holders.includes(d.userId) ? holders : [...holders, d.userId]));
         break;
       case 'released':
-        push(d.how === 'stopped' ? "stopped the agent's run" : d.how && d.how !== 'released' ? `released it: ${d.how === 'finished' ? 'the run finished its work on it' : `its run ${d.how === 'exited' ? 'exited before it finished' : d.how === 'lost' ? 'stopped answering' : 'lapsed'}`}` : 'released it', held(holders.filter((h) => h !== d.userId)));
+        push(d.how ? RELEASED[d.how] : 'stopped working on it', held(holders.filter((h) => h !== d.userId)));
         break;
       case 'watched':
         push('started watching it');
@@ -175,19 +186,19 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
         break;
       case 'noted':
         if (d.said) theirs(d.said, `commented in ${trackerName(tracker ?? 'its tracker')}`, [], { text: d.text });
-        else push(d.to ? (d.to === NEXT_ROUND ? 'wrote to its next run' : `wrote to run ${d.to}`) : 'noted', [], { text: `${d.text}${d.from ? `\n\nFrom ${d.from}` : ''}` });
+        else push(d.to ? (d.to === NEXT_ROUND ? "wrote to the agent's next try" : 'wrote to the agent') : 'added a note', [], { text: `${d.text}${d.from ? `\n\nFrom ${d.from}` : ''}` });
         break;
       // A run's steps live in its runs panel; the timeline keeps its start, its end, and what a person did about it (VAN-3065).
       case 'run-started':
-        push(`started round ${d.round} on ${d.runtime}${d.stage ? `, ${d.stage}` : ''}`);
+        push(`started try ${d.round}`);
         break;
       case 'run-stepped':
         break;
       case 'run-ended':
-        push(`ended its run ${d.outcome}`, [], { ...(d.summary ? { text: d.summary } : {}), ...(d.commits?.length || d.pulls?.length ? { proof: [...(d.commits ?? []), ...(d.pulls ?? [])] } : {}) });
+        push(`finished its try: ${RUN_ENDED[d.outcome]}`, [], { ...(d.summary ? { text: d.summary } : {}), ...(d.commits?.length || d.pulls?.length ? { proof: [...(d.commits ?? []), ...(d.pulls ?? [])] } : {}) });
         break;
       case 'run-acted':
-        push(`${ACTED[d.act]} the run`);
+        push(`${RUN_ACTED[d.act]} the agent`);
         break;
       case 'measured':
         push(`measured ${d.value}`, [], d.note ? { text: d.note } : {});
@@ -202,10 +213,10 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
       case 'against':
         break;
       case 'linked':
-        push(`added a "${d.rel.replace('-', ' ')}" link to ${e.target ?? d.target}`);
+        push(linkedText(d.rel, e.target ?? d.target));
         break;
       case 'unlinked':
-        push(`removed a "${d.rel.replace('-', ' ')}" link to ${e.target ?? d.target}`);
+        push(`removed the link to ${e.target ?? d.target}`);
         break;
       case 'ran':
         push('reported its run', [], { text: d.run.summary, ...(d.run.proof.length ? { proof: d.run.proof } : {}) });
@@ -220,10 +231,10 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
         break;
       }
       case 'delegated':
-        push(d.to ? (d.to.agentId ? 'delegated it to one agent' : "delegated it to the owner's agents") : 'took the delegation back');
+        push(d.to ? (d.to.agentId ? 'gave it to one agent' : "gave it to the owner's agents") : 'took it back from the agents');
         break;
       case 'scoped':
-        push('moved it to another scope', change('Scope', scope ?? 'its workspace', d.scope ?? 'its workspace'));
+        push('moved it to another area', change('Area', scope ?? 'its workspace', d.scope ?? 'its workspace'));
         scope = d.scope ?? undefined;
         break;
     }

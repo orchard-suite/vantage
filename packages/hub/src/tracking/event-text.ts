@@ -1,95 +1,120 @@
 /**
- * What each item event did, in a few words, for an item's history, a run's
- * events, and the Floor: one wording wherever an event is told.
+ * What each item event did, in a few plain words, for an item's history, a
+ * run's events, the Desk, and the Floor: one wording wherever an event is
+ * told. The item's timeline shares the words here.
  */
-import type { EventData, ReleaseHow } from './state.ts';
+import type { EventData, LinkRel, ReleaseHow, RunAct, RunOutcome } from './state.ts';
 import { NEXT_ROUND } from './state.ts';
+import type { Grade } from './grade.ts';
 import { clockOf } from '../day.ts';
-import { relabeledText } from './relabel.ts';
-import { claimText, type Renewals } from './renewals.ts';
-import { ACTED } from './live-run.ts';
+import type { Renewals } from './renewals.ts';
 
 /** The first line of a text, short enough for one line of history. */
 const line = (text: string): string => text.split('\n')[0]!.slice(0, 160);
 
-/** How each end of a claim reads in history (VAN-3080). */
-const RELEASED: Record<ReleaseHow, string> = {
-  finished: 'released: the run finished its work on it',
-  released: 'released',
-  exited: 'released: its run exited before it finished',
-  lost: 'released: its run stopped answering before it finished',
-  lapsed: 'released: its claim lapsed before it finished',
-  stopped: "stopped the agent's run",
+/** A state as a person reads it: its id with spaces for dashes. */
+export const stateWords = (id: string): string => id.replace(/-/g, ' ');
+
+/** How each way of stopping work on an item reads (VAN-3080). */
+export const RELEASED: Readonly<Record<ReleaseHow, string>> = {
+  finished: 'stopped working on it: the agent finished',
+  released: 'stopped working on it',
+  exited: 'stopped working on it: the agent quit before it finished',
+  lost: 'stopped working on it: the agent stopped responding',
+  lapsed: 'stopped: it timed out',
+  stopped: 'stopped the agent',
 };
+
+/** How each way an item became done reads (VAN-3079). */
+export const DONE: Readonly<Record<Grade, string>> = { proven: 'confirmed it is done', approved: 'approved it as done', attested: 'marked it done' };
+
+/** How a person's act on an agent's try reads. */
+export const RUN_ACTED: Readonly<Record<RunAct, string>> = { retry: 'retried', refine: 'changed and retried', withdraw: 'canceled' };
+
+/** How each end of an agent's try reads. */
+export const RUN_ENDED: Readonly<Record<RunOutcome, string>> = { done: 'done', failed: 'failed', waiting: 'waiting for a person', aborted: 'stopped', budget: 'out of budget' };
+
+/** What a link says its other end is, in a person's words. */
+const relWords = (rel: LinkRel): string => (rel === 'came-from' ? 'where it came from' : rel === 'became' ? 'what it turned into' : rel.replace(/-/g, ' '));
 
 /** What an event did, in a few words, with no one named. */
 export function eventWhat(d: EventData, renewals?: Renewals | null): string {
   switch (d.type) {
     case 'created':
-      return `created in ${d.state}`;
+      return `created it, ${stateWords(d.state)}`;
     case 'changed':
-      return `changed ${[d.title !== undefined ? 'title' : '', d.labels ? `labels ${Object.keys(d.labels).join(', ')}` : '', d.revision !== undefined ? `revision ${d.revision}` : '', d.bodyId ? 'body' : ''].filter(Boolean).join(', ')}`;
-    case 'moved':
-      return `${d.question ? 'asked' : d.answer !== undefined ? 'answered' : 'moved'} ${d.from} → ${d.to}${d.grade ? `, done, ${d.grade}` : ''}${d.note ? `: ${line(d.note)}` : ''}${d.options ? ` (${d.options.join(' / ')})` : ''}`;
-    case 'mirrored':
-      return `mirrored from its tracker${d.state !== undefined ? `, in ${d.state}` : ''}${[d.title !== undefined ? 'title' : '', d.labels ? 'labels' : '', d.owner !== undefined ? 'owner' : '', d.askerId !== undefined ? 'asker' : '', d.bodyId ? 'body' : ''].filter(Boolean).map((x, i) => `${i ? ',' : ';'} ${x}`).join('')}`;
+      return `changed its ${[d.title !== undefined ? 'title' : '', d.labels ? Object.keys(d.labels).join(', ') : '', d.revision !== undefined ? `version to ${d.revision}` : '', d.bodyId ? 'description' : ''].filter(Boolean).join(', ')}`;
+    case 'moved': {
+      const note = d.note ? `: ${line(d.note)}` : '';
+      if (d.question) return `asked${note}${d.options ? ` (${d.options.join(' / ')})` : ''}`;
+      if (d.answer !== undefined) return `answered${note}`;
+      if (d.grade) return `${DONE[d.grade]}${note}`;
+      return `moved it from ${stateWords(d.from)} to ${stateWords(d.to)}${note}`;
+    }
+    case 'mirrored': {
+      const parts = [d.title !== undefined ? 'title' : '', d.labels ? 'labels' : '', d.owner !== undefined ? 'owner' : '', d.askerId !== undefined ? 'who asked' : '', d.bodyId ? 'description' : ''].filter(Boolean);
+      return `updated from its tracker${d.state !== undefined ? `, now ${stateWords(d.state)}` : ''}${parts.length ? `: ${parts.join(', ')}` : ''}`;
+    }
     case 'tracked':
       return `changed ${d.changes.map((c) => c.field).join(', ') || 'it'} in its tracker`;
     case 'restated':
-      return d.from === d.to ? `restated: ${d.to} is now ${d.class}, as its kind changed` : `restated ${d.from} → ${d.to}, as its kind moved onto another lifecycle`;
-    case 'relabeled':
-      return relabeledText(d.labels);
+      return `updated it after its steps changed${d.from === d.to ? '' : `, now ${stateWords(d.to)}`}`;
+    case 'relabeled': {
+      const set = Object.entries(d.labels).filter(([, v]) => v !== null).map(([k, v]) => `${k} set to ${v}`);
+      const off = Object.keys(d.labels).filter((k) => d.labels[k] === null).map((k) => `${k} taken off`);
+      return `updated it after its steps changed: ${[...set, ...off].join(', ')}`;
+    }
     case 'graded':
-      return `done, now ${d.grade}, by its proof`;
+      return DONE[d.grade];
     case 'held':
-      return 'held';
+      return 'started working on it';
     case 'released':
-      return d.how ? RELEASED[d.how] : 'released';
+      return d.how ? RELEASED[d.how] : 'stopped working on it';
     case 'watched':
-      return 'watched it';
+      return 'started watching it';
     case 'unwatched':
       return 'stopped watching it';
     case 'noted':
-      return `${d.to ? (d.to === NEXT_ROUND ? 'wrote to its next run' : `wrote to run ${d.to}`) : 'noted'}: ${line(d.text)}${d.from ? ` (from ${d.from})` : ''}`;
+      return `${d.to ? (d.to === NEXT_ROUND ? "wrote to the agent's next try" : 'wrote to the agent') : 'added a note'}: ${line(d.text)}${d.from ? ` (from ${d.from})` : ''}`;
     case 'run-started':
-      return `started run ${d.run} on ${d.runtime}, round ${d.round}${d.stage ? `, ${d.stage}` : ''}`;
+      return `started try ${d.round}`;
     case 'run-stepped':
-      return `run ${d.run}: ${d.step} ${d.status}`;
+      return `${d.step}: ${d.status}`;
     case 'run-ended':
-      return `run ${d.run} ended ${d.outcome}${d.summary ? `: ${line(d.summary)}` : ''}`;
+      return `finished its try: ${RUN_ENDED[d.outcome]}${d.summary ? `. ${line(d.summary)}` : ''}`;
     case 'run-acted':
-      return `${ACTED[d.act]} run ${d.run}`;
+      return `${RUN_ACTED[d.act]} the agent`;
     case 'attested':
-      return `attested ${d.points > 0 ? '+' : ''}${d.points} points: ${d.note.split('\n')[0]!.slice(0, 160)}`;
+      return `added ${d.points > 0 ? '+' : ''}${d.points} points: ${line(d.note)}`;
     case 'measured':
-      return `measured ${d.value}${d.from ? ` from ${d.from}` : ''}${d.note ? `: ${d.note.split('\n')[0]!.slice(0, 160)}` : ''}`;
+      return `measured ${d.value}${d.from ? ` from ${d.from}` : ''}${d.note ? `: ${line(d.note)}` : ''}`;
     case 'attached':
       return `attached ${d.name}`;
     case 'placed':
-      return d.rank === null ? 'left its place' : 'placed';
+      return d.rank === null ? 'took it out of the list order' : 'moved it in the list';
     case 'linked':
-      return `linked ${d.rel}`;
+      return `linked ${relWords(d.rel)}`;
     case 'unlinked':
-      return `unlinked ${d.rel}`;
+      return `removed the link to ${relWords(d.rel)}`;
     case 'claimed':
-      return `${d.back ? 'took back its claim as its run beat again; ' : ''}${claimText(d.until, renewals, clockOf)}`;
+      return `${d.back ? 'picked it back up' : 'started working on it'}, until ${clockOf(renewals?.n ? (renewals.until ?? d.until) : d.until)}${renewals?.n ? `, extended ${renewals.n} time${renewals.n === 1 ? '' : 's'}` : ''}`;
     case 'renewed':
-      return `renewed the claim until ${clockOf(d.until)}`;
+      return `kept working on it, until ${clockOf(d.until)}`;
     case 'ran':
-      return `ran: ${d.run.summary.split('\n')[0]!.slice(0, 160)}`;
+      return `reported: ${line(d.run.summary)}`;
     case 'erased':
-      return `erased: ${d.reason.split('\n')[0]!.slice(0, 160)}`;
+      return `erased part of its history: ${line(d.reason)}`;
     case 'assigned':
-      return d.owner ? 'assigned an owner' : 'left it with no owner';
+      return d.owner ? 'gave it an owner' : 'left it with no owner';
     case 'delegated':
-      return d.to ? (d.to.agentId ? 'delegated it to one agent' : "delegated it to the owner's agents") : 'took the delegation back';
+      return d.to ? (d.to.agentId ? 'gave it to one agent' : "gave it to the owner's agents") : 'took it back from the agents';
     case 'scoped':
-      return d.scope ? `put it in scope ${d.scope}` : "put it back in its workspace's scope";
+      return d.scope ? `moved it to area ${d.scope}` : 'moved it back to its workspace';
     case 'timed':
       return d.hours ? `logged ${d.hours} h for ${d.day}${d.note ? `: ${line(d.note)}` : ''}` : `took back the time logged for ${d.day}`;
-    case 'against':
-      return `proposed against the plan as it stood for ${Object.keys(d.items).length} item${Object.keys(d.items).length === 1 ? '' : 's'}`;
+    case 'against': {
+      const n = Object.keys(d.items).length;
+      return `proposed a change to the plan, covering ${n} item${n === 1 ? '' : 's'}`;
+    }
   }
 }
-
-/** Each standing delegation by id, as an event names it: `delegations/3 from ada@example.com`. */

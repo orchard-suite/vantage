@@ -14,7 +14,7 @@ describe('the timeline on an item page', () => {
   });
 
   test('says how many of the oldest events it leaves out, and nothing when it shows them all', () => {
-    expect(timelineHtml([entry([])], 12, keys, '')).toContain('It leaves out the oldest 12 events');
+    expect(timelineHtml([entry([])], 12, keys, '')).toContain('12 older events are hidden.');
     expect(timelineHtml([entry([])], 0, keys, '')).not.toContain('tl-older');
   });
 });

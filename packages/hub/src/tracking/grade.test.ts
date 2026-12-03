@@ -115,7 +115,7 @@ describe('done means done for everyone (VAN-3079)', () => {
     await move(t.ctx, p, 'FIN-1', { to: 'closed' }, 'm3');
     const surer = await item('MS-1');
     expect([surer.state, surer.grade]).toEqual(['shipped', 'approved']);
-    expect((await history(t.ctx, await findItem(t.ctx, p, 'MS-1'))).lines.join('\n')).toContain('done, now approved, by its proof');
+    expect((await history(t.ctx, await findItem(t.ctx, p, 'MS-1'))).lines.join('\n')).toContain('the hub: approved it as done');
     const r = await rebuild(t.ctx.db, surer.id);
     expect(r.folded?.grade).toBe('approved');
   });
@@ -131,7 +131,7 @@ describe('done means done for everyone (VAN-3079)', () => {
     expect(saved.status).toBe(200);
     const after = await item('FIN-1');
     expect([after.state, after.class, after.grade, after.stateSince, after.enteredFrom]).toEqual(['review', 'done', 'attested', before.stateSince, before.enteredFrom]);
-    expect((await history(t.ctx, await findItem(t.ctx, p, 'FIN-1'))).lines.join('\n')).toContain('restated: review is now done');
+    expect((await history(t.ctx, await findItem(t.ctx, p, 'FIN-1'))).lines.join('\n')).toContain('updated it after its steps changed');
     const r = await rebuild(t.ctx.db, after.id);
     expect([r.folded?.class, r.folded?.grade, r.folded?.stateSince]).toEqual(['done', 'attested', before.stateSince]);
   });
