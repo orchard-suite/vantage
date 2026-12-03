@@ -4,7 +4,7 @@ import type { TrackerSetup } from '@vantage/connectors';
 import { boardViewsAt, keepBoardViews } from '../prefs/board-views.ts';
 import { kindByPrefix } from '../tracking/kinds.ts';
 import { parseMapping } from '../tracking/import-map.ts';
-import { f, seeded, ticket } from './mirror-kit.ts';
+import { f, MAPPING, seeded, ticket } from './mirror-kit.ts';
 import { mirrorOfWorkspace } from './mirror.ts';
 import { applyTrackerSetup, MOVES_LINE } from './mirror-setup.ts';
 import { WORKFLOW_VIEW } from './mirror-workflow.ts';
@@ -120,6 +120,15 @@ describe("a mirror keeps its tracker's setup (VAN-3052)", () => {
     expect(page).toContain('SHOP-1');
     expect(page).not.toContain('SHOP-4');
     expect(await (await m.t.app.request(`/w/${m.mirror}?tab=work&kind=SHOP&view=board&bv=all`, { headers: m.ada.headers })).text()).toContain('SHOP-4');
+  });
+
+  test('a custom field the mapping names by its id comes across when a filter names it by its name, or as cf[id]', async () => {
+    const m = await mirrored();
+    const mapping = `${MAPPING}  customfield_10050: { label: program }\n`;
+    expect((await m.t.json(`/api/v1/workspaces/${m.mirror}/mirror`, { method: 'PUT', headers: m.ada.headers, body: JSON.stringify({ connector: 'jira', kind: 'SHOP', mapping }) })).status).toBe(200);
+    const board = { ...SETUP.boards[0]!, name: 'Programs', filter: 'project = SHOP AND ("Client Program" = Internal OR cf[10050] = "Beacon Retail")' };
+    await applyTrackerSetup(m.t.ctx, m.source, { ...SETUP, boards: [board], fields: [{ id: 'customfield_10050', name: 'Client Program' }] });
+    expect((await m.views())[0]!.query).toBe('(label: program=Internal or label: "program=Beacon Retail")');
   });
 
   test("boards that are each one person's make one view named for the project; one that folds its own way keeps its person", async () => {

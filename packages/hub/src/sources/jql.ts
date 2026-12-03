@@ -174,7 +174,10 @@ class Reader {
     this.i++;
     // An = written against its field (status=Done) is the field and the operator.
     const glued = f.t === 'word' ? /^(.+?)(!=|=)(.*)$/.exec(f.v) : null;
-    const field = (glued ? glued[1]! : f.v).replace(/\[[^\]]*\]$/, '').trim().toLowerCase();
+    const named = (glued ? glued[1]! : f.v).trim();
+    // cf[11242] is a custom field by its id; Name[Dropdown] names a field with its type.
+    const cf = /^cf\[(\d+)\]$/i.exec(named);
+    const field = cf ? `customfield_${cf[1]}` : named.replace(/\[[^\]]*\]$/, '').trim().toLowerCase();
     let op: Op;
     let values: string[];
     if (glued) {

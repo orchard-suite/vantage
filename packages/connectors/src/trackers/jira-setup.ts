@@ -2,13 +2,14 @@
  * Reads a Jira project's setup for its mirror (VAN-3052): the statuses
  * each issue type's workflow holds, with the category Jira files each in,
  * and every board on the project with its columns, their limits, and its
- * filter's JQL. A board whose filter this account may not read keeps its
+ * filter's JQL, with the custom fields the run reads by id and name. A board whose filter this account may not read keeps its
  * columns and says why its filter is missing. It reads only.
  */
 import { fetchJson, HttpError, type ConnectorContext } from '../connector.ts';
 import { jiraHeaders, jiraSite } from '../connectors/jira/client.ts';
 import type { JiraSource } from './jira.ts';
-import { SETUP_BOARDS_MAX, SETUP_COLUMNS_MAX, type SetupBoard, type SetupStatus, type TrackerSetup } from './setup.ts';
+import type { ExtraFields } from './jira-fields.ts';
+import { SETUP_BOARDS_MAX, SETUP_COLUMNS_MAX, SETUP_FIELDS_MAX, type SetupBoard, type SetupStatus, type TrackerSetup } from './setup.ts';
 
 interface JiraTypeStatuses {
   readonly name: string;
@@ -63,7 +64,7 @@ async function boardOf(ctx: ConnectorContext<JiraSource>, base: string, h: Recor
 }
 
 /** The project's statuses and boards. */
-export async function readJiraSetup(given: ConnectorContext<JiraSource>): Promise<TrackerSetup> {
+export async function readJiraSetup(given: ConnectorContext<JiraSource>, extra?: ExtraFields): Promise<TrackerSetup> {
   const ctx = jiraSite(given);
   const base = ctx.config.url.replace(/\/$/, '');
   const h = await jiraHeaders(ctx, ctx.config);
@@ -78,6 +79,8 @@ export async function readJiraSetup(given: ConnectorContext<JiraSource>): Promis
   }
   const boards: SetupBoard[] = [];
   for (const b of listed.slice(0, SETUP_BOARDS_MAX)) boards.push(await boardOf(ctx, base, h, b));
-  ctx.log.info('jira setup read', { project: ctx.config.project, statuses: statuses.length, boards: boards.length });
-  return { statuses, boards };
+  // The custom fields the run already resolved, so a filter that names one by its name finds the field the mapping names by its id.
+  const fields = (extra?.read ?? []).filter((f) => f.id.startsWith('customfield_')).slice(0, SETUP_FIELDS_MAX).map((f) => ({ id: f.id, name: f.name.slice(0, 300) }));
+  ctx.log.info('jira setup read', { project: ctx.config.project, statuses: statuses.length, boards: boards.length, fields: fields.length });
+  return { statuses, boards, ...(fields.length ? { fields } : {}) };
 }
