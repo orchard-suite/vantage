@@ -19,7 +19,7 @@ import type { EventType } from './state.ts';
 export const ROUTINES = 'routines';
 
 /** The item events a routine of `on: event` may name. */
-export const ROUTINE_EVENTS: readonly EventType[] = ['created', 'changed', 'moved', 'noted', 'attached', 'linked', 'assigned', 'delegated', 'scoped', 'held', 'released', 'ran', 'measured'];
+export const ROUTINE_EVENTS: readonly EventType[] = ['created', 'changed', 'moved', 'noted', 'attached', 'linked', 'assigned', 'delegated', 'scoped', 'held', 'released', 'ran', 'measured', 'attested'];
 
 /** What fires a routine. */
 export type Trigger =

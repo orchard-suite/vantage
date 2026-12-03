@@ -2286,15 +2286,24 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   from, so its history is its chart. It links `part-of` goals in any
   workspace, several when it serves several, each link with its share of
   that parent (VAN-3104); work links `toward` it, and its progress is
-  worked out on each read: by its measure, else its children by their
-  shares, else the work toward it. Sibling weights that miss 100 warn and are never refused. A
+  worked out on each read, in two parts (VAN-3105). Attributed is what
+  the record supports: on a goal with no children, its measure, else the
+  work toward it; on a parent, its children and its owner's own work
+  (one more child, at the goal's `own` share, the same as each child when
+  no shares are set) rolled up by share, so a measure never stops the
+  rollup. Attested is what its owner adds on top: an `attested` event,
+  points of the way with a note naming the work it covers, made only by
+  the owner by hand, never by an agent or a job. The total is the two
+  added, held at the target; a parent rolls up each part on its own, and
+  every view draws one bar in two shades with each part's history. Sibling weights that miss 100 warn and are never refused. A
   note may name where it came from, and a journal day kept in the hub
   notes each goal it names with a link back. The hub shows a workspace's
   goals by year, to people and to agents at `<workspace>#goals:<year>`,
   and the item query's `base: goal` finds every goal a reader may see,
   whatever its kind's prefix (VAN-3085). An agent keeps a person's goals
   through MCP alone: find, measure, note, attach, review, close the year,
-  and draft the next.
+  and draft the next; only the owner attests, in the goal's page or over
+  HTTP.
 - **Forecasts.** Flow is measured from item events: cycle time (first
   in progress to done) and weekly throughput per kind, owner, and agent
   over 90 days, or since the organization first tracked work when that

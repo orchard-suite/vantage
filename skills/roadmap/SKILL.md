@@ -137,7 +137,13 @@ Each step is a proposal the person can change, never a silent choice.
    another workspace with `part-of`. A goal that serves several parents
    links each with its `share` of that parent; the shares under one
    parent should sum to 100. Measure a goal only with the `measure`
-   action and a note that says why it moved; never patch `current`.
+   action and a note that names the evidence; never patch `current`.
+   A goal's progress has two parts (VAN-3105): attributed, from the
+   record, and attested, points its owner vouches for. **Never attest:**
+   only the goal's owner attests, by hand, and the hub refuses an agent
+   or a job. Read `GOAL-3#measure` first and never measure again work an
+   attestation names. On a goal with children, a measure sets only its
+   owner's own part, beside the children.
 
 ## 5. Show it, then write it
 

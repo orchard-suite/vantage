@@ -69,7 +69,7 @@ describe("an assistant keeps a person's goals", () => {
     expect(review).toContain('https://notes.example.com/one-to-one');
     expect(review).toContain('SW-1');
     expect(review).toContain('deploys.csv');
-    expect(await hub.call('vantage_outline', { address: `${team}#goals:2026` })).toContain('60% by measure');
+    expect(await hub.call('vantage_outline', { address: `${team}#goals:2026` })).toContain('60% (60% attributed by measure, 0% attested)');
     const refused = await hub.attempt('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'MY-1', move: 'missed' }] } });
     expect(refused.text).toContain('note');
     await item([{ item: 'MY-1', move: 'missed', note: 'Six of ten: the pipeline came late in the year.' }]);

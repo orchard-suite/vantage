@@ -12,7 +12,7 @@ import { ingestBatch } from '../sources/ingest.ts';
 import { get } from './read.ts';
 import { link, move, note, put } from './write.ts';
 import { measure } from './measure.ts';
-import { measureShare, rollupByWeight, weightsText } from './goal.ts';
+import { measureShare, weightsText } from './goal.ts';
 import { goalsView } from './goals-view.ts';
 
 const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
@@ -43,13 +43,6 @@ describe('goal math', () => {
     expect(measureShare({ baseline: 100, target: 50, current: 75 })).toBe(0.5);
     expect(measureShare({ target: 10, current: 40 })).toBe(1);
     expect(measureShare({ target: 10 })).toBeUndefined();
-  });
-
-  test('children roll up by weight; with none weighted each counts the same; an unmeasured child holds its parent down', () => {
-    expect(rollupByWeight([{ weight: 60, progress: 1 }, { weight: 40, progress: 0.5 }])).toBe(0.8);
-    expect(rollupByWeight([{ progress: 1 }, { progress: 0 }])).toBe(0.5);
-    expect(rollupByWeight([{ weight: 50, progress: 1 }, { weight: 50 }])).toBe(0.5);
-    expect(rollupByWeight([])).toBeUndefined();
   });
 
   test('weights that miss 100 warn in words', () => {
@@ -101,8 +94,8 @@ describe('goals', () => {
     const team = await card(t, a, 'TEAM-2');
     expect(team.goal?.weights).toBe('the weights of the goals under DEPT-1 sum to 90, not 100');
     const text = (await readText(t.ctx, a, ['DEPT-1'])).text;
-    expect(text).toContain('goal: 83% by children');
-    expect(text).toContain('2 child goals, 83% rolled up by weight');
+    expect(text).toContain('goal: 83% (83% attributed by children, 0% attested)');
+    expect(text).toContain('2 child goals, 83% rolled up by share');
   });
 
   test('a goal counts toward several goals, each link up with its share, and each parent rolls up by share (VAN-3104)', async () => {

@@ -3507,12 +3507,18 @@ views: []
   parent or of its workspace's year, in percent (0 to 100); `baseline`,
   `target`, and `unit`; `due`, or a `quarter` (Q1 to Q4) whose last day
   in its `year` is its due date; `measure`, `manual` or `source`;
-  `reads`, the fact a source measure reads; and `current`, the value it
-  stands at. Its owner is a person or a team, like any item's.
+  `reads`, the fact a source measure reads; `current`, the value it
+  stands at; `own`, on a goal with children, its owner's own work's
+  share beside them (0 to 100); and `attested`, the points its owner
+  vouches for. Its owner is a person or a team, like any item's.
 - Its lifecycle: `draft`, `active`, `achieved`, `missed`, and `dropped`.
   A move to achieved, missed, or dropped carries a note.
+- A goal's progress has two parts (VAN-3105). **Attributed** is what the
+  record supports. **Attested** is what its owner adds on top. The total
+  is the two added, held at the target, so a goal at 65% attributed with
+  15 points attested stands at 80%, and new work moves it past that.
 - Only a measure sets `current`; a patch of `labels.current` is refused.
-  Measure with a note that says why it moved:
+  Measure with a note that says why it moved, naming the evidence:
 
   ```json
   {"actions": [{"item": "GOAL-3", "measure": 42, "note": "Two teams moved over."}]}
@@ -3522,6 +3528,19 @@ views: []
   "note": "..."}`. `vantage_read GOAL-3#measure` lists the measures,
   newest first, each with who set it or the source it came from, and why;
   `GET /items/GOAL-3/measure` answers the same rows.
+- **Only the goal's owner attests, by their own hand.** An attestation is
+  points of the way to the target (-100 to 100; a negative takes some
+  back) and a note naming the work it covers: `POST /items/GOAL-3/attest`
+  with `{"points": 15, "note": "The two vendors closed by phone."}`, or
+  the Attest field on the goal's page. Only an attestation sets
+  `attested`; a patch of it is refused. **An agent or a job never
+  attests**: a call made by an agent, a routine or delegation run, an
+  app, or an automation token is refused, and so is anyone who does not
+  own the goal. An agent measures instead, with the evidence in its note.
+  A job that measures from evidence (a person's journal, meetings,
+  decisions) reads the goal's attestations first (`GOAL-3#measure`) and
+  never counts again the work one names; work none names adds to the
+  attributed part.
 - A source measure names a counted fact of a connector in its own
   workspace: `measure: source` and `reads: catalog:svc-orders#open_incidents`,
   the entity as a bound box names it, then `#` and the fact. A fact that
@@ -3547,15 +3566,31 @@ views: []
 - Work links `toward` a goal, as it does a milestone:
   `{"item": "PLAN-12", "link": {"rel": "toward", "target": "GOAL-3"}}`.
   `vantage_read GOAL-3#toward` lists what works toward it.
-- The card's `goal:` line is worked out on each read: its progress, the
-  measure's share of the way from baseline to target; with no measure,
-  its children rolled up by weight, each at its link's share (a child nothing measures yet adds
-  nothing and keeps its weight; with no child weighted, each counts the
-  same); with neither, the share of the items toward it that are done.
-  It names the measure, the children, the items toward it, and, when a
-  goal's siblings (the goals under one parent, or a workspace's top goals
-  for one year) do not sum to 100, says so. A weight that misses is
-  never refused.
+- The card's `goal:` line is worked out on each read: the total, then
+  each part, `80% (65% attributed by measure, 15% attested)`. On a goal
+  with no children, the attributed part is the measure's share of the
+  way from baseline to target, or with no measure the share of the
+  items toward it that are done. **A manager's goals are their
+  department's goals**: on a parent, the owner's own work counts as one
+  more child, at the goal's `own` share (the same as each child when no
+  shares are set), measured by the goal's own measure, or the work
+  toward it; so a measure on a goal with children sets only that part,
+  and the rollup never stops at it. A parent nobody owns and nothing
+  measures directly is its children alone. A parent rolls up each part
+  on its own: each child's attributed part toward its attributed part,
+  each child's attested part toward its attested part, at its link's
+  share; its owner's attestations go on top of the whole. A child or the
+  owner's work nothing measures yet adds nothing and keeps its weight;
+  once any share is set, one with none counts for nothing. The line
+  names the measure, the attestations, the owner's own work beside the
+  children, the items toward it, and, when a goal's siblings (the goals
+  under one parent, its owner's `own` share among them, or a
+  workspace's top goals for one year) do not sum to 100, says so. A
+  weight that misses is never refused.
+- `vantage_read GOAL-3#measure` opens with both parts now and their
+  history (attributed + attested at each change in the goal's tree, on
+  today's tree and shares), then lists each measure and attestation,
+  newest first, with who made it and the work it names.
 - `vantage_outline GOAL#2027` lists one kind's goals for a year: those
   whose `year` is 2027 or whose period reaches into it.
   `vantage_outline <workspace>#goals:2027` reads every goal of the
@@ -3570,9 +3605,13 @@ views: []
 - `base: goal` in a query finds every goal you may read, whatever its
   kind's prefix: `vantage_outline {"address": "?base: goal owner: me
   label: year=2026"}` for a person's, `?base: goal workspace: <slug>
-  label: year=2026` for a workspace's (guide#queries). A goal's page shows its
-  measure chart, a field to measure it, its children by weight, and what
-  works toward it.
+  label: year=2026` for a workspace's (guide#queries). Every view draws a
+  goal as one bar in two shades, attributed then attested: its page, the
+  goals view, and the Room. A goal's page also charts both parts over
+  time, lists its owner's attestations with the work each names, offers
+  a field to measure it and, to its owner alone, a field to attest, and
+  shows its children and its owner's own work by share, and what works
+  toward it.
 - A note may name where it came from: `{"item": "GOAL-3", "note":
   "...", "from": "https://..."}` (over HTTP, `from` beside `text`). The
   notes show the newest note from each place; the history keeps them

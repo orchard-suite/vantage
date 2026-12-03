@@ -1,6 +1,7 @@
 /**
  * Label values against their kind: a declared name, its type, a choice it
- * offers, a size it keeps. A goal's `current` is set only by a measure,
+ * offers, a size it keeps. A goal's `current` is set only by a measure and
+ * its `attested` only by an attestation (VAN-3105),
  * and its `reads` names a counted fact in the form a measure reads
  * (VAN-3085).
  */
@@ -72,9 +73,10 @@ export function fitLabels(def: KindDef, labels: Readonly<Record<string, LabelVal
   return { labels: out, cut, refused };
 }
 
-/** Refuses a change to a goal's labels that only a measure makes, or a `reads` that names no counted fact. */
+/** Refuses a change to a goal's labels that only a measure or an attestation makes, or a `reads` that names no counted fact. */
 export function goalLabels(def: Pick<KindDef, 'base' | 'root'>, key: string, changed: Readonly<Record<string, LabelValue | null>>): void {
   if (!isGoal(def)) return;
+  if ('attested' in changed) throw badRequest(`${key}'s attested points are set only by its owner's attestation, with a note naming the work it covers: POST /items/${key}/attest {"points": 15, "note": "..."}`);
   if ('current' in changed) throw badRequest(`${key}'s current value is set by a measure, with a note: vantage_item {"actions":[{"item":"${key}","measure":42,"note":"why it moved"}]}`);
   if (typeof changed['reads'] === 'string') parseReads(changed['reads']);
 }

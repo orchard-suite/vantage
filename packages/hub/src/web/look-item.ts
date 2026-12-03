@@ -75,7 +75,19 @@ export const ITEM_CSS = `
 export const GOAL_CSS = `
 .gl-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:10px}
 .gl-bar{display:inline-flex;align-items:center;gap:8px;min-width:140px}
-.gl-bar progress{width:120px;height:8px}
+.gl-track{display:inline-flex;width:120px;height:8px;border-radius:var(--r-pill);background:var(--well);overflow:hidden}
+.gl-track i{display:block;height:100%}
+.gl-a,.gl-parts .gl-a{background:var(--accent)}
+.gl-t,.gl-parts .gl-t{background:color-mix(in srgb,var(--accent) 45%,var(--panel))}
+.gl-parts{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0 0 10px;color:var(--muted);font-size:var(--fs-s)}
+.gl-parts i{display:inline-block;width:10px;height:10px;margin-right:6px;vertical-align:-1px;border-radius:var(--r-2xs)}
+.gl-area-a{fill:var(--accent)}
+.gl-area-t{fill:color-mix(in srgb,var(--accent) 45%,var(--panel))}
+.gl-ka{fill:var(--accent)}
+.gl-kt{fill:color-mix(in srgb,var(--accent) 45%,var(--panel))}
+.gl-att{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.gl-att li{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;font-size:var(--fs-s)}
+.gl-att .m{color:var(--muted);font-family:var(--mono)}
 .gl-bar b{font-weight:var(--w-strong);font-size:var(--fs-s)}
 .gl-basis,.gl-none,.gl-src{color:var(--muted);font-size:var(--fs-s)}
 .gl-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 10px}
@@ -83,14 +95,13 @@ export const GOAL_CSS = `
 .gl-tiles small{display:block;color:var(--muted);font-size:var(--fs-xs)}
 .gl-tiles strong{font-size:var(--fs-m);font-weight:var(--w-strong)}
 .gl-chart{display:block;width:100%;max-width:640px;height:auto;margin:4px 0 10px}
-.gl-line{fill:none;stroke:var(--accent);stroke-width:2}
 .gl-dot{fill:var(--accent)}
 .gl-base,.gl-target{stroke:var(--line2);stroke-dasharray:4 4}
 .gl-target{stroke:var(--ok-line)}
 .gl-tick{fill:var(--muted);font-size:11px}
 .gl-form{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 10px}
 .gl-form .field{height:30px;min-width:min(160px,100%)}
-.gl-form [name=value]{flex:0 1 200px}
+.gl-form [name=value],.gl-form [name=points]{flex:0 1 200px}
 .gl-form [name=note]{flex:1;min-width:min(220px,100%)}
 .gl-warn{margin:6px 0;padding:8px 12px;border-radius:var(--r-m);background:var(--warn-bg);color:var(--warn-ink);font-size:var(--fs-s)}
 .gl h3{margin:14px 0 6px;font-size:var(--fs-m)}
