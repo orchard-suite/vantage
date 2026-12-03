@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.140.0](https://github.com/orchard-suite/vantage/compare/v4.139.1...v4.140.0) (2026-12-03)
+
+### Features
+
+* **vantage:** hand over workspaces, settings ui ([9ab427e](https://github.com/orchard-suite/vantage/commit/9ab427ee225c7d11f46bcd56b87415e11fb99f15))
+
 ## [4.139.1](https://github.com/orchard-suite/vantage/compare/v4.139.0...v4.139.1) (2026-12-03)
 
 ### Bug Fixes
