@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.136.0](https://github.com/orchard-suite/vantage/compare/v4.135.3...v4.136.0) (2026-12-03)
+
+### Features
+
+* **vantage:** install agent jobs per workspace ([fad3255](https://github.com/orchard-suite/vantage/commit/fad3255bdcb4fbb0050aed8067d5371552150478))
+* **vantage:** push agents and jobs to the catalog ([9b28734](https://github.com/orchard-suite/vantage/commit/9b28734e06bdab64c947285f6452373c7c916711))
+
 ## [4.135.3](https://github.com/orchard-suite/vantage/compare/v4.135.2...v4.135.3) (2026-12-03)
 
 ### Bug Fixes
