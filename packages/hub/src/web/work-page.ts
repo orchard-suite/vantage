@@ -16,6 +16,7 @@ import { type DueFilter } from '../tracking/due.ts';
 import { FACT_TEXT, type Fact } from '../tracking/facts.ts';
 import { bulkBar, filterForm, WORK_BULK_CSS, type FilterMenu, type WorkFilters } from './work-bulk.ts';
 import type { SavedQuery } from '../tracking/saved-query.ts';
+import { allOf } from '../tracking/query.ts';
 import { isRequest } from '../tracking/risk.ts';
 import { WORK_EVIDENCE_CSS } from './work-evidence.ts';
 import { peekSplit } from './grammar.ts';
@@ -148,7 +149,7 @@ export function workTab(ws: AccessibleWorkspace, m: WorkTabModel): string {
   if (m.all?.lineup && !m.all.steer) return `<section class="work-page" aria-label="Work">${head}${bar}<p class="none-here"><b>No lineup is set for ${escapeHtml(m.all.dept ?? '')}.</b> A lineup is the order agents take its open items in: its steward, a steward of a scope above it, or an admin sets one at <code>steering</code> (guide#steering-a-department).</p></section>`;
   if (m.all?.lineup) return `<section class="work-page" aria-label="Work">${head}${bar}<p class="none-here">Every open item under ${escapeHtml(m.all.steer ?? '')}, in the order agents take them: drag one to its place in the lineup, and its parts follow it. Caps, floors, and shares are in steering.</p>${m.lineupMount ?? ''}</section>`;
   if (!src || !d) return `<section class="work-page" aria-label="Work">${head}${bar}</section>`;
-  const bvBar = m.boardViews && d.view === 'board' ? boardViewsBar(m.boardViews, (k) => viewHref(ws, cur?.prefix, 'board', { query: m.filters.query, state: m.state, due: m.due, fact: m.fact, ...k }), { query: [m.boardViews.active?.query, m.filters.query].filter(Boolean).join(' '), lanes: d.lanes, props: d.props, order: d.order }) : '';
+  const bvBar = m.boardViews && d.view === 'board' ? boardViewsBar(m.boardViews, (k) => viewHref(ws, cur?.prefix, 'board', { query: m.filters.query, state: m.state, due: m.due, fact: m.fact, ...k }), { query: allOf(m.boardViews.active?.query, m.filters.query), lanes: d.lanes, props: d.props, order: d.order }) : '';
   const body = d.view === 'timeline' || d.view === 'path' ? drawList(src, d) : `${bvBar}${peekSplit(drawList(src, d))}`;
   const bulk = cur && src.pick && (d.view === 'list' || d.view === 'board' || d.view === 'backlog' || d.view === 'table') ? bulkBar(cur) : '';
   return `<section class="work-page" aria-label="Work"${remember}>${head}${bar}${door}${say}${body}${bulk}</section>`;

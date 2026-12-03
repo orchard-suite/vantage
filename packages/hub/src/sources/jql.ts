@@ -1,128 +1,255 @@
 /**
- * A Jira board's filter as an item query (VAN-3052, VAN-3042). Only a
- * filter that is clauses joined by AND translates, each on a field the
- * mirror maps: the project, the assignee, the status, its category, and
- * whether it is resolved. Anything else (OR, parentheses, functions but
- * currentUser(), a field the mirror does not map) does not, and the answer
- * says what stopped it; a board's filter is never guessed. The order a
+ * A Jira board's filter as an item query (VAN-3052, VAN-3042). The filter
+ * is read as Jira reads it, AND binding tighter than OR, with parentheses,
+ * and written back with `or` and groups. Each clause names a field the
+ * mirror maps: the project, the assignee, the status, its category,
+ * whether it is resolved, or a field the mapping fills as a label (a
+ * client program, a project number), each value as the mapping maps it.
+ * A clause on another project holds none of this mirror's items, so it
+ * falls away from an OR and empties an AND; what the filter shows of other
+ * projects is named, never guessed. Anything else (NOT, a function but
+ * currentUser(), a field the mirror does not map, an operator such as ~)
+ * stops the translation, and the answer says what stopped it. The order a
  * filter asks for is the board's look, not its slice, and is left out.
  */
 
-/** What the translation needs of the mirror: its project and how it names states and people. */
+/** What the translation needs of the mirror: its project and how it names states, people, and the fields it keeps as labels. */
 export interface JqlPlace {
   readonly project: string;
   /** A status by its name, lower case, to the state it maps to. */
   readonly states: ReadonlyMap<string, string>;
   /** A Jira account id to the person's email, or null when the mapping leaves them out. */
   readonly people: Readonly<Record<string, string | null>>;
+  /** A field the mapping fills as a label, by its name in lower case: the label, and its values to the label's where the mapping maps them. */
+  readonly labels?: ReadonlyMap<string, { readonly label: string; readonly values?: Readonly<Record<string, string>> | undefined }>;
 }
 
 export type JqlQuery =
-  /** The query, empty when the filter is only the project; `person` when it is only one person's items. */
-  | { readonly query: string; readonly person: boolean }
+  /** The query, empty when the filter is only the project; `person` when it is only one person's items; `others`, the projects it also shows. */
+  | { readonly query: string; readonly person: boolean; readonly others: readonly string[] }
   | { readonly problem: string };
 
-interface JqlClause {
-  readonly field: string;
-  readonly op: '=' | '!=' | 'in' | 'not in' | 'is' | 'is not';
-  readonly values: readonly string[];
-}
+type Tok = { readonly t: 'word' | 'str' | 'fn' | '(' | ')' | ','; readonly v: string };
 
-const unquote = (v: string): string => v.trim().replace(/^"(.*)"$/s, '$1').replace(/^'(.*)'$/s, '$1').replace(/\\"/g, '"');
+class Stop extends Error {}
+const stop = (why: string): never => {
+  throw new Stop(why);
+};
 
-/** The filter's clauses, or why it is not clauses joined by AND. */
-function clausesOf(jql: string): JqlClause[] | string {
-  const body = jql.replace(/\s+order\s+by\s+[\s\S]*$/i, '').trim();
-  if (!body) return [];
-  // Words inside quotes never split a clause.
-  const parts: string[] = [];
-  let at = 0;
-  let quote: string | undefined;
-  let depth = 0;
-  for (let i = 0; i < body.length; i++) {
-    const ch = body[i]!;
-    if (quote) {
-      if (ch === quote && body[i - 1] !== '\\') quote = undefined;
-      continue;
-    }
-    if (ch === '"' || ch === "'") quote = ch;
-    else if (ch === '(') depth++;
-    else if (ch === ')') depth--;
-    else if (depth === 0 && /\s/.test(ch)) {
-      const word = /^(and|or)\s/i.exec(body.slice(i + 1));
-      if (word) {
-        if (word[1]!.toLowerCase() === 'or') return 'it joins clauses with OR';
-        parts.push(body.slice(at, i));
-        at = i + 1 + word[0].length;
-        i = at - 1;
-      }
-    }
+function lex(text: string): Tok[] {
+  const out: Tok[] = [];
+  const re = /\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|([(),])|([^\s(),"']+)(\((?:[^()"]|"[^"]*")*\))?)/gy;
+  let m: RegExpExecArray | null;
+  while (re.lastIndex < text.length && (m = re.exec(text)) && m[0].length) {
+    if (m[1] !== undefined || m[2] !== undefined) out.push({ t: 'str', v: (m[1] ?? m[2]!).replace(/\\(.)/g, '$1') });
+    else if (m[3]) out.push({ t: m[3] as '(' | ')' | ',', v: m[3] });
+    else if (m[5]) out.push({ t: 'fn', v: `${m[4]}${m[5]}` });
+    else out.push({ t: 'word', v: m[4]! });
   }
-  parts.push(body.slice(at));
-  const out: JqlClause[] = [];
-  for (const raw of parts) {
-    const part = raw.trim();
-    const m = /^("[^"]+"|[\w.]+)\s*(not\s+in|is\s+not|!=|=|in|is)\s*([\s\S]+)$/i.exec(part);
-    if (!m) return `it says ${part}, which is not a field compared with a value`;
-    const op = m[2]!.toLowerCase().replace(/\s+/g, ' ') as JqlClause['op'];
-    const rest = m[3]!.trim();
-    const list = /^\(([\s\S]*)\)$/.exec(rest);
-    if ((op === 'in' || op === 'not in') !== !!list) return `it says ${part}, which this reading does not follow`;
-    const values = list ? list[1]!.split(',').map(unquote).filter(Boolean) : [unquote(rest)];
-    out.push({ field: unquote(m[1]!).toLowerCase(), op, values });
-  }
+  if (re.lastIndex < text.trimEnd().length) stop(`it says ${text.slice(re.lastIndex).trim()}, which this reading does not follow`);
   return out;
 }
 
+/** A translated part: query text, alternatives, or always (true) or never (false) for this mirror's items. */
+type Part = string | boolean | { readonly or: readonly string[] };
+
+const OPS = ['=', '!=', 'in', 'not in', 'is', 'is not'] as const;
+type Op = (typeof OPS)[number];
+
 const CATEGORIES: Readonly<Record<string, string>> = { 'to do': 'not-started', new: 'not-started', 'in progress': 'in-progress', indeterminate: 'in-progress', done: 'done' };
 
-/** One clause as query words, and whether it names one person; a string says why it does not translate. */
-function clauseQuery(c: JqlClause, at: JqlPlace): { words: string; person?: true } | string | undefined {
-  const not = c.op === '!=' || c.op === 'not in' || c.op === 'is not';
-  const say = `${c.field} ${c.op} ${c.values.join(', ')}`;
-  switch (c.field) {
-    case 'project':
-      if (not || c.values.some((v) => v.toLowerCase() !== at.project.toLowerCase())) return `it names projects beyond ${at.project} (${say})`;
-      return undefined;
-    case 'assignee': {
-      if (c.values.length !== 1 || c.op === 'is' || c.op === 'is not') return `its assignee clause names other than one person (${say})`;
-      const v = c.values[0]!;
-      const who = v.toLowerCase() === 'currentuser()' ? 'me' : at.people[v];
-      if (!who) return `its assignee ${v} is nobody the mirror maps`;
-      return { words: `${not ? '-' : ''}owner: ${who}`, ...(not ? {} : { person: true as const }) };
+/** A part as query text: alternatives in one group. */
+const textOf = (p: Part): string => (typeof p === 'object' ? `(${p.or.join(' or ')})` : typeof p === 'string' ? p : '');
+
+/** Alternatives as one group, nested ones flattened; a branch that always holds makes the group hold always. */
+function anyOf(parts: readonly Part[]): Part {
+  if (parts.includes(true)) return true;
+  const branches = parts.flatMap((p) => (typeof p === 'object' ? p.or : typeof p === 'string' ? [p] : []));
+  if (!branches.length) return false;
+  return branches.length === 1 ? branches[0]! : { or: branches };
+}
+
+function allOfParts(parts: readonly Part[]): Part {
+  if (parts.includes(false)) return false;
+  const kept = parts.filter((p) => p !== true && p !== '');
+  // One part alone stays as it is, so alternatives in it join the alternatives around it.
+  if (kept.length === 1) return kept[0]!;
+  const texts = kept.map(textOf);
+  return texts.length ? texts.join(' ') : true;
+}
+
+const quoted = (v: string): string => (/[\s"()]/.test(v) || v === 'or' ? `"${v.replace(/"/g, '')}"` : v);
+
+class Reader {
+  private i = 0;
+  readonly others = new Set<string>();
+  private persons = 0;
+  private clauses = 0;
+  constructor(private readonly toks: readonly Tok[], private readonly at: JqlPlace) {}
+
+  private peek(): Tok | undefined {
+    return this.toks[this.i];
+  }
+  private word(v: string): boolean {
+    const t = this.peek();
+    return t?.t === 'word' && t.v.toLowerCase() === v;
+  }
+
+  read(): { part: Part; person: boolean } {
+    const part = this.or();
+    if (this.i < this.toks.length) stop(`it says ${this.toks.slice(this.i).map((t) => t.v).join(' ')}, which this reading does not follow`);
+    return { part, person: this.persons === 1 && this.clauses === 1 };
+  }
+
+  private or(): Part {
+    const parts = [this.and()];
+    while (this.word('or')) {
+      this.i++;
+      parts.push(this.and());
     }
-    case 'status': {
-      const ids = c.values.map((v) => at.states.get(v.toLowerCase()));
-      if (ids.some((x) => x === undefined)) return `its status ${c.values.find((_, i) => ids[i] === undefined)} is not a state of the kind`;
-      return { words: `${not ? '-' : ''}state: ${[...new Set(ids)].join(',')}` };
+    return anyOf(parts);
+  }
+
+  private and(): Part {
+    const parts = [this.unary()];
+    while (this.word('and')) {
+      this.i++;
+      parts.push(this.unary());
     }
-    case 'statuscategory': {
-      const classes = c.values.map((v) => CATEGORIES[v.toLowerCase()]);
-      if (classes.some((x) => x === undefined)) return `its status category ${c.values.join(', ')} is not one Jira has`;
-      return { words: `${not ? '-' : ''}state: ${[...new Set(classes)].join(',')}` };
+    return allOfParts(parts);
+  }
+
+  private unary(): Part {
+    if (this.word('not')) stop('it uses NOT, which this reading does not follow');
+    if (this.peek()?.t === '(') {
+      this.i++;
+      const inner = this.or();
+      if (this.peek()?.t !== ')') stop('a ( is never closed');
+      this.i++;
+      return inner;
     }
-    case 'resolution':
-      // Unresolved is open work; is EMPTY says the same.
-      if (c.values.length === 1 && ((c.op === '=' && c.values[0]!.toLowerCase() === 'unresolved') || (c.op === 'is' && c.values[0]!.toLowerCase() === 'empty'))) return { words: 'state: open' };
-      if (c.values.length === 1 && ((c.op === '!=' && c.values[0]!.toLowerCase() === 'unresolved') || (c.op === 'is not' && c.values[0]!.toLowerCase() === 'empty'))) return { words: '-state: open' };
-      return `its resolution clause names a resolution (${say})`;
-    default:
-      return `it filters on ${c.field}, which the mirror does not map (${say})`;
+    return this.clause();
+  }
+
+  private value(): string[] {
+    const t = this.peek();
+    if (t?.t === '(') {
+      this.i++;
+      const out: string[] = [];
+      while (this.peek() && this.peek()!.t !== ')') {
+        const v = this.peek()!;
+        if (v.t === ',') {
+          this.i++;
+          continue;
+        }
+        if (v.t === '(') stop('a list holds a list, which this reading does not follow');
+        out.push(v.v);
+        this.i++;
+      }
+      if (this.peek()?.t !== ')') stop('a list is never closed');
+      this.i++;
+      return out;
+    }
+    if (!t || t.t === ')' || t.t === ',') stop('a clause has no value');
+    this.i++;
+    return [t!.v];
+  }
+
+  private op(): Op {
+    const t = this.peek();
+    if (!t || (t.t !== 'word' && t.t !== 'fn')) return stop('a clause has no operator');
+    const w = t.v.toLowerCase();
+    this.i++;
+    if ((w === 'not' || w === 'is') && this.word(w === 'not' ? 'in' : 'not')) {
+      this.i++;
+      return w === 'not' ? 'not in' : 'is not';
+    }
+    if ((OPS as readonly string[]).includes(w)) return w as Op;
+    return stop(`it compares with ${t.v}, which this reading does not follow`);
+  }
+
+  private clause(): Part {
+    const f = this.peek();
+    if (!f || (f.t !== 'word' && f.t !== 'str')) return stop(`it says ${f?.v ?? 'nothing'} where a field belongs`);
+    this.i++;
+    // An = written against its field (status=Done) is the field and the operator.
+    const glued = f.t === 'word' ? /^(.+?)(!=|=)(.*)$/.exec(f.v) : null;
+    const field = (glued ? glued[1]! : f.v).replace(/\[[^\]]*\]$/, '').trim().toLowerCase();
+    let op: Op;
+    let values: string[];
+    if (glued) {
+      op = glued[2] as Op;
+      values = glued[3] ? [glued[3]] : this.value();
+    } else {
+      op = this.op();
+      values = this.value();
+    }
+    if (field !== 'project') this.clauses++;
+    return this.translate(field, op, values);
+  }
+
+  private translate(field: string, op: Op, values: readonly string[]): Part {
+    const not = op === '!=' || op === 'not in' || op === 'is not';
+    const say = `${field} ${op} ${values.join(', ')}`;
+    const many = op === 'in' || op === 'not in';
+    if (!many && values.length !== 1) stop(`its clause ${say} names a list where one value belongs`);
+    switch (field) {
+      case 'project': {
+        if (op === 'is' || op === 'is not') return stop(`its project clause says ${say}`);
+        const mine = values.some((v) => v.toLowerCase() === this.at.project.toLowerCase());
+        for (const v of values) if (v.toLowerCase() !== this.at.project.toLowerCase()) this.others.add(v);
+        return not ? !mine : mine;
+      }
+      case 'assignee': {
+        if (values.length !== 1 || op === 'is' || op === 'is not') return stop(`its assignee clause names other than one person (${say})`);
+        const v = values[0]!;
+        const who = v.toLowerCase() === 'currentuser()' ? 'me' : this.at.people[v];
+        if (!who) return stop(`its assignee ${v} is nobody the mirror maps`);
+        if (!not) this.persons++;
+        return `${not ? '-' : ''}owner: ${who}`;
+      }
+      case 'status': {
+        const ids = values.map((v) => this.at.states.get(v.toLowerCase()));
+        const missing = values.find((_, i) => ids[i] === undefined);
+        if (missing !== undefined) return stop(`its status ${missing} is not a state of the kind`);
+        return `${not ? '-' : ''}state: ${[...new Set(ids)].join(',')}`;
+      }
+      case 'statuscategory': {
+        const classes = values.map((v) => CATEGORIES[v.toLowerCase()]);
+        if (classes.some((x) => x === undefined)) return stop(`its status category ${values.join(', ')} is not one Jira has`);
+        return `${not ? '-' : ''}state: ${[...new Set(classes)].join(',')}`;
+      }
+      case 'resolution': {
+        const v = values[0]!.toLowerCase();
+        if (values.length === 1 && ((op === '=' && v === 'unresolved') || (op === 'is' && v === 'empty'))) return 'state: open';
+        if (values.length === 1 && ((op === '!=' && v === 'unresolved') || (op === 'is not' && v === 'empty'))) return '-state: open';
+        return stop(`its resolution clause names a resolution (${say})`);
+      }
+      default: {
+        const l = this.at.labels?.get(field);
+        if (!l) return stop(`it filters on ${field}, which the mirror does not map (${say})`);
+        if (op === 'is' || op === 'is not') {
+          if (values[0]!.toLowerCase() !== 'empty') return stop(`its clause ${say} names no value this reading follows`);
+          return `${op === 'is' ? '-' : ''}label: ${l.label}=*`;
+        }
+        const each = values.map((v) => `label: ${quoted(`${l.label}=${l.values?.[v] ?? v}`)}`);
+        return not ? each.map((x) => `-${x}`).join(' ') : anyOf(each);
+      }
+    }
   }
 }
 
 /** A board's filter as an item query, or what stops it. */
 export function jqlQuery(jql: string, at: JqlPlace): JqlQuery {
-  const clauses = clausesOf(jql);
-  if (typeof clauses === 'string') return { problem: clauses };
-  const words: string[] = [];
-  let person = false;
-  for (const c of clauses) {
-    const q = clauseQuery(c, at);
-    if (typeof q === 'string') return { problem: q };
-    if (!q) continue;
-    words.push(q.words);
-    if (q.person) person = true;
+  const body = jql.replace(/\s+order\s+by\s+[^"]*$/i, '').replace(/^\s*order\s+by\s+[^"]*$/i, '').trim();
+  try {
+    if (!body) return { query: '', person: false, others: [] };
+    const r = new Reader(lex(body), at);
+    const { part, person } = r.read();
+    if (part === false) return { problem: `it holds none of ${at.project}'s items` };
+    return { query: part === true ? '' : textOf(part), person, others: [...r.others] };
+  } catch (err) {
+    if (err instanceof Stop) return { problem: err.message };
+    throw err;
   }
-  return { query: words.join(' '), person: person && words.length === 1 };
 }

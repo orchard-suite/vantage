@@ -16,7 +16,7 @@ import type { KindRow } from '../tracking/kinds.ts';
 import type { FindQuery } from '../tracking/where.ts';
 import type { RoadmapLook } from '@vantage/model';
 import { find, type Row } from '../tracking/read.ts';
-import { parseQuery } from '../tracking/query.ts';
+import { allOf, parseQuery } from '../tracking/query.ts';
 import { columnsFor, forecastsFor, runQuery } from '../tracking/query-read.ts';
 import { DUE_FILTERS, readsDue, type DueFilter } from '../tracking/due.ts';
 import { factsOf, isFact } from '../tracking/facts.ts';
@@ -137,7 +137,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   let error: string | undefined;
   const read = async (extra: FindQuery, limit: number): Promise<{ rows: readonly Row[]; total: number }> => {
     const q2: FindQuery = { ...within, ...extra, ...(sort && !lineup ? { sort } : {}) };
-    const text = [base, boardViews?.active?.query, boardViews?.mine ? MINE_QUERY : undefined, filters.query].filter(Boolean).join(' ');
+    const text = allOf(base, boardViews?.active?.query, boardViews?.mine ? MINE_QUERY : undefined, filters.query);
     if (!text) return find(ctx, p, { ...q2, limit });
     return runQuery(ctx, p, text, { within: q2, limit }).catch(async (err: unknown) => {
       error = (err as Error).message;
@@ -204,7 +204,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
     ...(byState && display.view === 'board' ? { weekNote: 'Finished this week' } : {}),
   });
   const events = current ? await eventsOf(ctx, current) : undefined;
-  const mountQuery = current ? { ...(state ? { state } : {}), ...(due ? { due } : {}), ...(fact ? { fact } : {}), ...(filters.query && !error ? { query: filters.query } : {}) } : { query: error ? base : [base, filters.query].filter(Boolean).join(' ') };
+  const mountQuery = current ? { ...(state ? { state } : {}), ...(due ? { due } : {}), ...(fact ? { fact } : {}), ...(filters.query && !error ? { query: filters.query } : {}) } : { query: error ? base : allOf(base, filters.query) };
   const mount = (v: ViewId): string => roadmapMount(ws, current ? { prefix: current.prefix, name: current.name } : { prefix: '', name: `${ws.name} work` }, v as RoadmapLook, mountQuery, events, author, true);
   const ranked = (order: string): boolean => Boolean(current) && order === 'rank' && !/\bsort:/.test(filters.query ?? '');
   const drawn: ListSource = {
@@ -223,7 +223,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
     ...(byState ? {} : { more: `${Math.max(0, matched - items.length)} more; narrow it with the filter.` }),
   };
   const source = current && display.view === 'board' ? foldColumns(drawn, current, boardViews?.active, counts) : drawn;
-  const lineupMount = lineup ? roadmapMount(ws, { prefix: '', name: 'Lineup' }, 'lanes', { query: error ? base : [base, filters.query].filter(Boolean).join(' ') }, undefined, author, true) : undefined;
+  const lineupMount = lineup ? roadmapMount(ws, { prefix: '', name: 'Lineup' }, 'lanes', { query: error ? base : allOf(base, filters.query) }, undefined, author, true) : undefined;
   return {
     kinds,
     ...(current ? { current } : { all: { query: base, ...(dept ? { dept } : {}), ...(steer ? { steer } : {}), ...(lineupLook ? { lineup: true as const } : {}) } }),

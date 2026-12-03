@@ -1,40 +1,66 @@
-/** A Jira board's filter as an item query (VAN-3052): what translates, and what stops it, said plainly. */
+/** A Jira board's filter as an item query (VAN-3052, VAN-3042): what translates, and what stops it, said plainly. */
 import { describe, expect, test } from 'bun:test';
+import { parseQuery } from '../tracking/query.ts';
 import { jqlQuery, type JqlPlace } from './jql.ts';
 
-const at: JqlPlace = { project: 'BCN', states: new Map([['to do', 'to-do'], ['in progress', 'in-progress'], ['qa', 'qa']]), people: { 'acct-ada': 'ada@example.com', 'acct-gone': null } };
+const at: JqlPlace = {
+  project: 'BCN',
+  states: new Map([['to do', 'to-do'], ['in progress', 'in-progress'], ['qa', 'qa']]),
+  people: { 'acct-ada': 'ada@example.com', 'acct-gone': null },
+  labels: new Map([
+    ['client program', { label: 'program' }],
+    ['project number', { label: 'project_number' }],
+    ['priority', { label: 'priority', values: { Highest: 'high' } }],
+  ]),
+};
+
+const q = (query: string, person = false, others: string[] = []) => ({ query, person, others });
 
 describe('a board filter as a query (VAN-3052)', () => {
   test('the project alone is every item, and the order it asks for is the look, not the slice', () => {
-    expect(jqlQuery('project = BCN ORDER BY Rank ASC', at)).toEqual({ query: '', person: false });
-    expect(jqlQuery('project in ("BCN") order by created DESC', at)).toEqual({ query: '', person: false });
+    expect(jqlQuery('project = BCN ORDER BY Rank ASC', at)).toEqual(q(''));
+    expect(jqlQuery('project in ("BCN") order by created DESC', at)).toEqual(q(''));
   });
 
   test("one person's items say so, as the reader or by the mapping's person", () => {
-    expect(jqlQuery('project = BCN AND assignee = currentUser() ORDER BY Rank ASC', at)).toEqual({ query: 'owner: me', person: true });
-    expect(jqlQuery('project = BCN and assignee = "acct-ada"', at)).toEqual({ query: 'owner: ada@example.com', person: true });
-    expect(jqlQuery('project = BCN AND assignee = currentUser() AND status != QA', at)).toEqual({ query: 'owner: me -state: qa', person: false });
+    expect(jqlQuery('project = BCN AND assignee = currentUser() ORDER BY Rank ASC', at)).toEqual(q('owner: me', true));
+    expect(jqlQuery('project = BCN and assignee = "acct-ada"', at)).toEqual(q('owner: ada@example.com', true));
+    expect(jqlQuery('project = BCN AND assignee = currentUser() AND status != QA', at)).toEqual(q('owner: me -state: qa'));
   });
 
   test('statuses, their categories, and resolution become states', () => {
-    expect(jqlQuery('project = BCN AND status in ("To Do", "In Progress")', at)).toEqual({ query: 'state: to-do,in-progress', person: false });
-    expect(jqlQuery('project = BCN AND statusCategory != Done', at)).toEqual({ query: '-state: done', person: false });
-    expect(jqlQuery('project = BCN AND resolution = Unresolved', at)).toEqual({ query: 'state: open', person: false });
-    expect(jqlQuery('project = BCN AND resolution is EMPTY', at)).toEqual({ query: 'state: open', person: false });
+    expect(jqlQuery('project = BCN AND status in ("To Do", "In Progress")', at)).toEqual(q('state: to-do,in-progress'));
+    expect(jqlQuery('project = BCN AND statusCategory != Done', at)).toEqual(q('-state: done'));
+    expect(jqlQuery('project = BCN AND resolution = Unresolved', at)).toEqual(q('state: open'));
+    expect(jqlQuery('project=BCN AND resolution is EMPTY', at)).toEqual(q('state: open'));
+  });
+
+  test('OR and parentheses come across, over the fields the mapping keeps as labels, each value as it maps', () => {
+    const r = jqlQuery('"Client Program" in ("Beacon Retail", Internal) OR "Project Number" = P7634M OR priority = Highest', at);
+    expect(r).toEqual(q('(label: "program=Beacon Retail" or label: program=Internal or label: project_number=P7634M or label: priority=high)'));
+    expect(parseQuery((r as { query: string }).query).any).toHaveLength(1);
+    expect(jqlQuery('project = BCN AND ("Client Program[Dropdown]" = Internal OR status = QA)', at)).toEqual(q('(label: program=Internal or state: qa)'));
+    expect(jqlQuery('"Client Program" not in (Internal, Other) AND "Project Number" is not EMPTY', at)).toEqual(q('-label: program=Internal -label: program=Other label: project_number=*'));
+  });
+
+  test("a filter that reaches other projects keeps this project's part and names the rest", () => {
+    expect(jqlQuery('project in (BCN, SHOP) AND ("Client Program" = Internal) OR project in ("Shop Mobile App") ORDER BY Rank', at)).toEqual(q('label: program=Internal', false, ['SHOP', 'Shop Mobile App']));
+    expect(jqlQuery('project in (BCN, SHOP) ORDER BY Rank ASC', at)).toEqual(q('', false, ['SHOP']));
+    expect(jqlQuery('project = SHOP', at)).toEqual({ problem: "it holds none of BCN's items" });
   });
 
   test('anything else is never guessed: the answer names what stopped it', () => {
-    expect(jqlQuery('project = BCN AND (assignee = currentUser() OR reporter = currentUser())', at)).toMatchObject({ problem: expect.stringContaining('OR') });
-    expect(jqlQuery('project = BCN OR project = SHOP', at)).toEqual({ problem: 'it joins clauses with OR' });
-    expect(jqlQuery('project = SHOP', at)).toEqual({ problem: 'it names projects beyond BCN (project = SHOP)' });
     expect(jqlQuery('project = BCN AND labels = client', at)).toEqual({ problem: 'it filters on labels, which the mirror does not map (labels = client)' });
     expect(jqlQuery('project = BCN AND assignee = acct-gone', at)).toEqual({ problem: 'its assignee acct-gone is nobody the mirror maps' });
     expect(jqlQuery('project = BCN AND status = Rollout', at)).toEqual({ problem: 'its status Rollout is not a state of the kind' });
+    expect(jqlQuery('project = BCN AND NOT status = QA', at)).toEqual({ problem: 'it uses NOT, which this reading does not follow' });
+    expect(jqlQuery('project = BCN AND summary ~ "cache"', at)).toEqual({ problem: 'it compares with ~, which this reading does not follow' });
     expect(jqlQuery('project = BCN AND sprint in openSprints()', at)).toMatchObject({ problem: expect.any(String) });
+    expect(jqlQuery('project = BCN AND (status = QA', at)).toEqual({ problem: 'a ( is never closed' });
   });
 
   test('a value in quotes may hold the words AND and OR', () => {
     const named: JqlPlace = { ...at, states: new Map([...at.states, ['waiting and or ready', 'waiting-and-or-ready']]) };
-    expect(jqlQuery('project = BCN AND status = "Waiting AND or ready"', named)).toEqual({ query: 'state: waiting-and-or-ready', person: false });
+    expect(jqlQuery('project = BCN AND status = "Waiting AND or ready"', named)).toEqual(q('state: waiting-and-or-ready'));
   });
 });

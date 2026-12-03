@@ -16,7 +16,7 @@ import { dayOf } from '../day.ts';
 import { boardViewsAt, keepBoardViews } from '../prefs/board-views.ts';
 import { placeOf } from '../prefs/display.ts';
 import { kindById, type KindRow } from '../tracking/kinds.ts';
-import { parseMapping } from '../tracking/import-map.ts';
+import { parseMapping, type Mapping } from '../tracking/import-map.ts';
 import { placedKinds } from './mirror-kind.ts';
 import { liveMirrorBySource, writerOf } from './mirror.ts';
 import { boardViews, mergedViews } from './mirror-boards.ts';
@@ -27,6 +27,13 @@ import type { SourceRow } from './repo.ts';
 export interface MirrorSetup {
   readonly read?: string;
   readonly lines?: readonly string[];
+}
+
+/** Each field the mapping fills as a label, by its name in lower case, as a board's filter names it. */
+function labelFields(mapping: Mapping): Map<string, { label: string; values?: Readonly<Record<string, string>> | undefined }> {
+  const out = new Map<string, { label: string; values?: Readonly<Record<string, string>> | undefined }>();
+  for (const [field, map] of Object.entries(mapping.labels)) if (map && 'label' in map) out.set(field.toLowerCase(), { label: map.label, ...(map.values ? { values: map.values } : {}) });
+  return out;
 }
 
 /** The line every mirror's setup says: the tracker's transitions are not read. */
@@ -72,7 +79,7 @@ export async function applyTrackerSetup(ctx: AppContext, source: Pick<SourceRow,
     const place = placeOf(ws.slug, kind.prefix);
     const before = boardViewsAt(ws.settings ?? {}, place);
     const states = new Map(setup.statuses.flatMap((s) => (w.stateOf.has(s.id) ? [[s.name.toLowerCase(), w.stateOf.get(s.id)!] as const] : [])));
-    const made = boardViews(setup, kind, w, { project: m.project, states, people: mapping.people }, by, dayOf(), before);
+    const made = boardViews(setup, kind, w, { project: m.project, states, people: mapping.people, labels: labelFields(mapping) }, by, dayOf(), before);
     lines.push(...made.lines);
     views += made.views.length;
     const next = mergedViews(before, by, made.views);

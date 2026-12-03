@@ -1838,7 +1838,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   gave it or Jira's category and every move between two states drawn, the
   mapping maps each status to its own state with one full read owed, and each
   board is a shared view of the kind's board (VAN-3101), its columns and limits
-  as Jira folds them and its filter as the view's query where it translates; a
+  as Jira folds them and its filter as the view's query where it translates (AND,
+  OR, and parentheses over the fields the mapping maps, a filter over other
+  projects keeping this project's part); a
   board of only one person's items that folds like another brings nothing. What
   does not come across is kept on the mirror (`setup`) and shown with it. What the
   mapping cannot place stays listed until the mapping changes. While it mirrors,
@@ -2435,7 +2437,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the hub knows (kind, the shipped kind it builds on, state and class, owner, holder, scope, labels,
   dates, parent, links, proof, forecast, words), compiled to the one
   filter every list narrows by, so it never answers an item its reader may
-  not see (VAN-3042). The list verb (`GET /items?query=`), the text space
+  not see (VAN-3042). Clauses side by side all hold; `or` between them
+  makes alternatives and parentheses group them, compiled to the same one
+  filter. The list verb (`GET /items?query=`), the text space
   (`?<query>`), the Work tab's bar, and every roadmap look take it; an
   answer comes in pages, each naming the next, and asks for any field or
   link as a column. A saved query has a name, an owner, and a link

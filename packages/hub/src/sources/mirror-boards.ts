@@ -77,6 +77,7 @@ export function boardViews(setup: TrackerSetup, kind: KindRow, w: Workflow, at: 
   for (const c of chosen) {
     if (c.w.board.unread) lines.push(`board ${c.w.board.name}: ${c.w.board.unread}; its view shows every item`);
     else if (c.w.q && 'problem' in c.w.q) lines.push(`board ${c.w.board.name}: its filter does not come across, as ${c.w.q.problem}; its view shows every item`);
+    else if (c.w.q && c.query !== undefined && c.w.q.others.length) lines.push(`board ${c.w.board.name}: its view shows ${at.project}'s part; its filter also shows ${c.w.q.others.join(', ')}, which this mirror does not hold`);
   }
   const mineBefore = new Map(before.filter((v) => v.by === by).map((v) => [v.id, v]));
   const taken = new Set(before.filter((v) => v.by !== by).map((v) => v.id));
