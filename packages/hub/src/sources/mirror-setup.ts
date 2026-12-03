@@ -86,7 +86,9 @@ export async function applyTrackerSetup(ctx: AppContext, source: Pick<SourceRow,
     const place = placeOf(ws.slug, kind.prefix);
     const before = boardViewsAt(ws.settings ?? {}, place);
     const states = new Map(setup.statuses.flatMap((s) => (w.stateOf.has(s.id) ? [[s.name.toLowerCase(), w.stateOf.get(s.id)!] as const] : [])));
-    const made = boardViews(setup, kind, w, { project: m.project, states, people: mapping.people, labels: labelFields(mapping, setup) }, by, dayOf(), before);
+    const categories = new Map<string, string[]>();
+    for (const s of setup.statuses) if (w.stateOf.has(s.id)) categories.set(s.class, [...(categories.get(s.class) ?? []), w.stateOf.get(s.id)!]);
+    const made = boardViews(setup, kind, w, { project: m.project, states, categories, people: mapping.people, labels: labelFields(mapping, setup) }, by, dayOf(), before);
     lines.push(...made.lines);
     views += made.views.length;
     const next = mergedViews(before, by, made.views);
