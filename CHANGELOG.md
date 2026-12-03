@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.135.1](https://github.com/orchard-suite/vantage/compare/v4.135.0...v4.135.1) (2026-12-03)
+
+### Bug Fixes
+
+* **vantage:** draw a space's frame once ([62b282c](https://github.com/orchard-suite/vantage/commit/62b282c75f83d0b318144efbeedad0d5c2906fcd))
+
 ## [4.135.0](https://github.com/orchard-suite/vantage/compare/v4.134.5...v4.135.0) (2026-12-03)
 
 ### Features
