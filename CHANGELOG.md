@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.141.0](https://github.com/orchard-suite/vantage/compare/v4.140.0...v4.141.0) (2026-12-03)
+
+### Features
+
+* **vantage:** goal review weights and my goals ([9c426ea](https://github.com/orchard-suite/vantage/commit/9c426ea3c54700a0284c8df01c1ec47ffab9db7f))
+* **vantage:** discard an item made by mistake ([c8e9bbc](https://github.com/orchard-suite/vantage/commit/c8e9bbcfc99cb484d4570c4160d46cb2f88b3543))
+
 ## [4.140.0](https://github.com/orchard-suite/vantage/compare/v4.139.1...v4.140.0) (2026-12-03)
 
 ### Features
