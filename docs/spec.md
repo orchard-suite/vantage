@@ -2509,9 +2509,15 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   on each is in the record that decides it (VAN-0002).
 - **Catalog.** The hub pushes an inventory of its workspaces,
   documents, registries, records, standard editions and lines,
-  exceptions, conflicts, kinds, items, delegations, and each person's
-  load (`vantage_person`, VAN-3088) to the estate's catalog under its own
-  prefix, on every change, and what waits on a steward or an owner as the
+  exceptions, conflicts, kinds, items, delegations, each person's load
+  (`vantage_person`, VAN-3088), and what runs on its own (agents,
+  routines, job installs, connectors, and publications, ORC-0062) to the
+  estate's catalog under its own prefix, on every change. Every workspace
+  goes, with its owner and level; a personal one carries only its owner
+  and the jobs installed in it. A job install carries its mode, budget,
+  guidance, model, template, the people it serves, and who turned it on,
+  so one query answers which jobs run where and who turned each on. The
+  push also sends what waits on a steward or an owner as the
   catalog's approvals (VAN-3021). With `people` in `CATALOG_PUSH`, a
   `vantage_person` relates to the estate's kind for people, which the
   estate's relation rule links by email and its access rule opens only

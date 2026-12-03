@@ -653,9 +653,17 @@ catalog and pushes what it holds as inventory under them (VAN-3021):
 `vantage_decision`, `vantage_standard` (an edition),
 `vantage_standard_line`, `vantage_exception`, `vantage_conflict`,
 `vantage_kind`, `vantage_item` (risks, requests, insights, and proposals
-among them), and `vantage_delegation`, all in the section Vantage. A
-personal workspace and what it holds stay out, and an item carries its
-state and labels, never its text. Every change to one of them queues one
+among them), `vantage_delegation`, and what runs on its own:
+`vantage_agent`, `vantage_routine`, `vantage_install` (a job installed in
+a workspace, with its mode, settings, the people it serves, and who
+turned it on), `vantage_connector`, and `vantage_publication`, all in the
+section Vantage. A workspace carries its kind, owner, scope, and level. A
+personal workspace is listed with its owner and the jobs installed in
+it; nothing else it holds travels. An item carries its state and labels,
+never its text. A thing of another system (a person, the runtime's
+`agent_template`, a model) is a field holding its key, such as an
+install's `template` or `turned_on_by`, which the catalog's relation
+rules join to that system's entry. Every change to one of them queues one
 push per organization a few seconds out, so a burst pushes once; a push
 that would send what the last one sent sends nothing. A push offers the
 kinds, opens a snapshot run under the scope `vantage/<organization>`,

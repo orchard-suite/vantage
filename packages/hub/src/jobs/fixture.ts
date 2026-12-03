@@ -28,6 +28,7 @@ function network(): Net & { fetch: typeof fetch } {
         const next = net.statuses.shift() ?? { status: 202 };
         return Response.json(next.error ? { error: next.error } : { state: 'queued' }, { status: next.status });
       }
+      if (url.includes('/v1/ingest/')) return Response.json(url.endsWith('/v1/ingest/runs') ? { id: 'run-1' } : {});
       if (url.includes('/v1/entities')) return Response.json({ entities: TEMPLATES });
       if (url.includes('/v1/query')) return Response.json({ columns: ['install', 'person', 'state', 'cost_usd', 'requested_at', 'run_id'], rows: net.runs.map((values) => ({ blueprint: 'agent_run', key: String(values[5]), values })) });
       return new Response('{"error":"no route"}', { status: 404 });
@@ -37,10 +38,10 @@ function network(): Net & { fetch: typeof fetch } {
   return Object.assign(net, { fetch });
 }
 
-export async function seeded() {
+export async function seeded(env: Readonly<Record<string, string>> = {}) {
   forgetRuns();
   const net = network();
-  const t = await testApp({ env: { CATALOG_ASK: JSON.stringify(ASK), JOB_RUNNER: JSON.stringify(RUNNER) }, fetch: net.fetch });
+  const t = await testApp({ env: { CATALOG_ASK: JSON.stringify(ASK), JOB_RUNNER: JSON.stringify(RUNNER), ...env }, fetch: net.fetch });
   const ada = await t.bearer('ada', { admin: true });
   const bob = await t.bearer('bob');
   const cy = await t.bearer('cy');
