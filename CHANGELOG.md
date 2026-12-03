@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.135.2](https://github.com/orchard-suite/vantage/compare/v4.135.1...v4.135.2) (2026-12-03)
+
+### Bug Fixes
+
+* **vantage:** seed acme's standard as an admin ([764fb94](https://github.com/orchard-suite/vantage/commit/764fb9421df6eaff396526620d7df9fbb220901c))
+
 ## [4.135.1](https://github.com/orchard-suite/vantage/compare/v4.135.0...v4.135.1) (2026-12-03)
 
 ### Bug Fixes
