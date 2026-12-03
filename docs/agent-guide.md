@@ -2657,7 +2657,11 @@ A clause is `field: value`; quote a value with spaces
 (`label: "team=north east"`). A word with no field is searched for in the
 title, the labels, and the body. A `-` before a clause keeps the items it
 does not match. A comma names any of several: `state: doing,review`,
-`kind: SW,OPS`.
+`kind: SW,OPS`. Clauses side by side must all hold; the word `or` between
+them makes alternatives, and parentheses group them:
+`kind: SW (label: area=api or state: done)`. `or` binds loosest, so
+`a b or c` finds (a and b) or c. A group holds no `sort:`, `columns:`,
+`limit:`, `page:`, or change; quote the word `"or"` to search for it.
 
 | Field | Value |
 |---|---|
@@ -4466,13 +4470,17 @@ to that link.
   a state no column holds sits in a last column, `Not on the board`. Its
   filter is the view's query when it translates: the project, `assignee`
   (`currentUser()` is `owner: me`), `status`, `statusCategory`, and
-  `resolution`, joined by AND. A board whose filter is only one person's
+  `resolution`, and each field the mapping fills as a label (a client
+  program, a project number), each value as the mapping maps it, joined
+  by AND and OR with parentheses, as Jira reads them. A filter over
+  other projects keeps this project's part and names the rest. A board whose filter is only one person's
   items brings nothing when another board folds the same way, since Mine
   shows each person their own; when every such board folds the same way,
   one view named `<PROJECT> board` stands for them. The mirror's views are
   its connector's and follow Jira on every run; a view a person saves
   stays. What does not come across (a filter that does not translate or
-  could not be read, a personal board, the transitions) is listed under
+  could not be read, NOT, `~`, a field the mapping does not keep, other
+  projects, a personal board, the transitions) is listed under
   Settings and in the mirror's answer, as `setup.notCarried`.
 - **People.** Every person a ticket names is a person in the hub
   (VAN-3090). One the mapping or their email names is that person. One

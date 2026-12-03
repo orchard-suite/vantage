@@ -106,6 +106,22 @@ describe("a mirror keeps its tracker's setup (VAN-3052)", () => {
     expect((await m.views()).map((v) => v.id)).toEqual(['my-slice', 'shop-board']);
   });
 
+  test("a filter that joins fields with OR comes across as its view's query, over the fields the mapping keeps as labels, and names the projects this mirror does not hold (VAN-3042)", async () => {
+    const m = await mirrored();
+    await m.push([ticket('SHOP-4', { fields: { ...ticket('SHOP-4').fields, Priority: f('Medium') } })]);
+    const board = { ...SETUP.boards[0]!, name: 'High or QA', filter: 'project in (SHOP, BCN) AND (Priority = High OR status = QA) ORDER BY Rank ASC' };
+    await applyTrackerSetup(m.t.ctx, m.source, { ...SETUP, boards: [board] });
+    const [view] = await m.views();
+    expect(view!.query).toBe('(label: priority=high or state: qa)');
+    const answer = await m.t.json(`/api/v1/workspaces/${m.mirror}/mirror`, { headers: m.ada.headers });
+    expect((answer.body['setup'] as { notCarried: string[] }).notCarried).toContain("board High or QA: its view shows SHOP's part; its filter also shows BCN, which this mirror does not hold");
+    // The view's query narrows the board to what Jira's board shows: the High tickets, not SHOP-4.
+    const page = await (await m.t.app.request(`/w/${m.mirror}?tab=work&kind=SHOP&view=board&bv=high-or-qa`, { headers: m.ada.headers })).text();
+    expect(page).toContain('SHOP-1');
+    expect(page).not.toContain('SHOP-4');
+    expect(await (await m.t.app.request(`/w/${m.mirror}?tab=work&kind=SHOP&view=board&bv=all`, { headers: m.ada.headers })).text()).toContain('SHOP-4');
+  });
+
   test("boards that are each one person's make one view named for the project; one that folds its own way keeps its person", async () => {
     const m = await mirrored();
     const ada = SETUP.boards[1]!;

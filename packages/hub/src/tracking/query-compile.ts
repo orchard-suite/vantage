@@ -17,7 +17,7 @@ import { DUE_FILTERS, type DueFilter } from './due.ts';
 import { FACTS, isFact } from './facts.ts';
 import { LINK_RELS, type LinkRel } from './state.ts';
 import { ITEM_RELS } from './links.ts';
-import { dateRange, parseQuery, type Clause, type ParsedQuery } from './query.ts';
+import { dateRange, parseQuery, type Clause, type ParsedQuery, type QueryBranch } from './query.ts';
 import { savedText } from './saved-query.ts';
 import type { FindQuery } from './where.ts';
 
@@ -160,14 +160,25 @@ export interface Compiled {
   readonly find: FindQuery;
 }
 
-async function compileParsed(ctx: AppContext, p: Principal, reach: Reach, parsed: ParsedQuery, depth: number): Promise<Compiled> {
-  if (depth > SAVED_DEPTH) throw badRequest(`a saved query names saved queries at most ${SAVED_DEPTH} deep`);
+/** A branch's clauses and words all holding, and each group of alternatives once: as not (none of them), the one filter's own words. */
+async function branchFind(ctx: AppContext, p: Principal, reach: Reach, b: QueryBranch, depth: number): Promise<FindQuery> {
   let find: FindQuery = {};
-  for (const c of parsed.clauses) {
+  for (const c of b.clauses) {
     const part = await clauseQuery(ctx, p, reach, c, depth);
     find = both(find, c.not ? { not: [part] } : part);
   }
-  if (parsed.words.length) find = both(find, { q: parsed.words.join(' ') });
+  if (b.words.length) find = both(find, { q: b.words.join(' ') });
+  for (const alts of b.any ?? []) {
+    const each: FindQuery[] = [];
+    for (const alt of alts) each.push(await branchFind(ctx, p, reach, alt, depth));
+    find = both(find, { not: [{ not: each }] });
+  }
+  return find;
+}
+
+async function compileParsed(ctx: AppContext, p: Principal, reach: Reach, parsed: ParsedQuery, depth: number): Promise<Compiled> {
+  if (depth > SAVED_DEPTH) throw badRequest(`a saved query names saved queries at most ${SAVED_DEPTH} deep`);
+  let find = await branchFind(ctx, p, reach, parsed, depth);
   // A lineup follows the scope the query names at its top, carried on the sort itself.
   if (parsed.sort) find = { ...find, sort: parsed.sort.by === 'lineup' && find.scope ? { ...parsed.sort, scope: find.scope } : parsed.sort };
   if (parsed.after) find = { ...find, after: parsed.after, sort: { by: 'key', desc: false } };

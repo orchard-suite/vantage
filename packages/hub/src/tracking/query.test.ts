@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { agent } from '../mcp/testing.ts';
 import { testApp } from '../testing.ts';
-import { parseQuery, queryText } from './query.ts';
+import { allOf, parseQuery, queryText } from './query.ts';
 
 const KIND = `title: Shop work
 kind:
@@ -48,6 +48,37 @@ describe('the item query', () => {
     expect(() => parseQuery('colour: red')).toThrow('colour is not a field a query names');
     expect(() => parseQuery('state: open | colour: red')).toThrow('colour is not a change');
     expect(() => parseQuery('sort: biggest')).toThrow('sort is one of');
+  });
+
+  test('or makes alternatives and parentheses group them; or binds loosest, and the text reads back the same (VAN-3042)', () => {
+    const q = parseQuery('kind: SW (label: area=api or state: done) sort: age');
+    expect(q.clauses).toEqual([{ field: 'kind', value: 'SW', not: false }]);
+    expect(q.any).toEqual([[{ clauses: [{ field: 'label', value: 'area=api', not: false }], words: [] }, { clauses: [{ field: 'state', value: 'done', not: false }], words: [] }]]);
+    expect(queryText(q)).toBe('kind: SW (label: area=api or state: done) sort: age');
+    const top = parseQuery('label: area=api label: size=M or parent: SW-1');
+    expect(top.clauses).toEqual([]);
+    expect(queryText(top)).toBe('(label: area=api label: size=M or parent: SW-1)');
+    expect(parseQuery('(owner: me)').clauses).toEqual([{ field: 'owner', value: 'me', not: false }]);
+    expect(parseQuery('"or" basket').words).toEqual(['or', 'basket']);
+    expect(() => parseQuery('or state: open')).toThrow('or stands between two sets of clauses');
+    expect(() => parseQuery('state: open or')).toThrow('or stands between two sets of clauses');
+    expect(() => parseQuery('(state: open')).toThrow('a ( is never closed');
+    expect(() => parseQuery('state: open)')).toThrow('a ) closes no group');
+    expect(() => parseQuery('()')).toThrow('a group holds clauses');
+    expect(() => parseQuery('(state: open sort: age)')).toThrow('sort shapes the answer; it stands outside parentheses');
+    expect(() => parseQuery('(state: open | move: doing)')).toThrow('a group closes before the |');
+    // Queries joined so each must hold keep their own alternatives to themselves.
+    expect(allOf('kind: SW', 'label: area=api or state: done', 'owner: me')).toBe('kind: SW (label: area=api or state: done) owner: me');
+    expect(allOf('kind: SW', undefined, ' ', 'state: open')).toBe('kind: SW state: open');
+  });
+
+  test('alternatives find what any one of them finds, within what the rest finds', async () => {
+    const { keys } = await seeded();
+    expect(await keys('kind: SW (label: area=web or state: doing)')).toEqual(['SW-1', 'SW-2']);
+    expect(await keys('kind: SW label: area=api parent: none or label: area=web')).toEqual(['SW-1', 'SW-2', 'SW-3']);
+    expect(await keys('kind: SW -state: doing (label: area=web or link: waits-on)')).toEqual(['SW-2', 'SW-3']);
+    expect(await keys('kind: SW (label: area=web or label: size=M) (state: doing or parent: SW-1)')).toEqual(['SW-1', 'SW-2']);
+    expect(await keys('kind: SW (label: area=web or basket)')).toEqual(['SW-2', 'SW-3']);
   });
 
   test('compiles every clause to the one filter: state and class, label, parent, link, owner none, words, and not', async () => {

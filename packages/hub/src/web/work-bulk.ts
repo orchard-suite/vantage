@@ -13,6 +13,7 @@ import type { AccessibleWorkspace } from '../authz.ts';
 import type { KindRow } from '../tracking/kinds.ts';
 import type { DueFilter } from '../tracking/due.ts';
 import type { SavedQuery } from '../tracking/saved-query.ts';
+import { allOf } from '../tracking/query.ts';
 import type { Fact } from '../tracking/facts.ts';
 import { escapeHtml } from './html.ts';
 import { ico } from './icons.ts';
@@ -32,7 +33,7 @@ export function filtersOf(q: Readonly<Record<string, string>>): WorkFilters {
     ...(['owner', 'holder', 'scope'] as const).flatMap((k) => (pick(k) ? [`${k}: ${quote(pick(k)!)}`] : [])),
     ...(label && /^[a-z][a-z0-9_]*:.+$/.test(label) ? [`label: ${quote(`${label.slice(0, label.indexOf(':'))}=${label.slice(label.indexOf(':') + 1)}`)}`] : []),
   ];
-  const query = [pick('query'), ...old].filter(Boolean).join(' ');
+  const query = allOf(pick('query'), ...old);
   return query ? { query } : {};
 }
 
