@@ -11,8 +11,9 @@ own agent identity, so the history names the job beside them.
 1. Read the day: `~/journal/<day>`. A long day reads in parts
    (`#L1-200`). A day with no page, or none that serves a goal, ends the
    run with nothing written.
-2. Find the person's goals for the day's year:
-   `?base: goal owner: me label: year=<year>`, then read each one the
+2. Find the person's goals for the day's year: `~#goals:<year>`,
+   their goals in every workspace, Department and Personal, or
+   `?base: goal owner: me label: year=<year>`. Then read each one the
    day may serve (its card, and `#measure` before any measure).
 3. For each goal the day's work serves, and only those:
    - **Note it** with what the work was and why it counts, from the
@@ -40,6 +41,11 @@ own agent identity, so the history names the job beside them.
   top, so a measure leaves it out.
 - **It never measures a goal whose `measure` is `source`**: a connector
   counts it.
+- **Weight and share are not its to set.** A goal's `weight` is its
+  owner's review weight and a link's `share` is its part of its parent
+  (VAN-3108); the job reads them and changes neither. In the months the
+  kind's `reviews` names (`~#goals` says them), its notes say what the
+  year's evidence shows for each goal, for the review.
 - **It never attests, moves a goal's state, edits its title, body, or
   labels, links work, or writes the journal.** It notes and measures, and
   nothing else. The hub refuses an attestation from it in any case.

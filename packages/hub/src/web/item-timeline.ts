@@ -224,6 +224,12 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
       case 'erased':
         push('erased part of its history', [], { text: d.reason });
         break;
+      case 'discarded':
+        push('discarded it', [], { text: d.note });
+        break;
+      case 'restored':
+        push('restored it', [], d.note ? { text: d.note } : {});
+        break;
       case 'assigned': {
         const next = ownerName(d.owner);
         push(next ? 'gave it an owner' : 'left it with no owner', change('Owner', owner ?? 'Nobody', next ?? 'Nobody'));

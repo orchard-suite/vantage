@@ -72,6 +72,9 @@ function fields(d: EventData): string[] {
     case 'mirrored':
     case 'erased':
       return ['*'];
+    case 'discarded':
+    case 'restored':
+      return ['discarded'];
     default:
       return [];
   }

@@ -63,6 +63,10 @@ same pass.
   only by appending an event through `store.ts`, and one fold in
   `state.ts` turns events into state; a new kind of change is a new event
   type, never a column the history cannot explain (VAN-3006).
+  `items` is a view of `item_rows` that leaves a discarded item out
+  (VAN-3109), so every read hides one with no condition of its own. The
+  store writes `item_rows`, and a lookup by key reads it; a new column
+  goes on `item_rows`, and the view is made again with it.
   Every move passes the one gate in `gate.ts`. A feature callers need is a
   change to the nine verbs (VAN-5001); moving an item route's
   shape means `VANTAGE_WRITE_CONTRACT=1` on purpose, with a new version.

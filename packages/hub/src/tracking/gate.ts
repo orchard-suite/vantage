@@ -294,6 +294,9 @@ export function actsOf(def: KindDef, before: ItemState | undefined, d: EventData
     case 'scoped':
     case 'erased':
       return [own && d.type !== 'erased' ? own : 'edit'];
+    case 'discarded':
+    case 'restored':
+      return ['edit'];
     default:
       return ['work'];
   }

@@ -2484,6 +2484,38 @@ refused on it: note the question on the item instead.
 - Nothing runs because an item moved. A system that acts on a move reads
   the change feed.
 
+### Discarding an item
+
+An item made by mistake (a copy an import made twice, an item filed in
+the wrong kind) is discarded, never deleted (VAN-3109). It is kept whole,
+with its history, read only, and it leaves every list, search, query,
+count, queue, rollup, roadmap, goals page, Room, and notice. A read of
+its key answers one line: that it is discarded, when, by whom, why, and
+the item that replaced it.
+
+```json
+{"item": "PER-7", "discard": {"note": "a copy the import made", "to": "PER-2", "dryRun": true}}
+```
+
+- Send `dryRun: true` first: it says what the discard hides and what
+  blocks it. Then send it without.
+- Only a closed item (done, dropped, declined, and the like) is
+  discarded. Close it first.
+- It is refused while a live item links to it `part-of`, `waits-on`,
+  `toward`, or `proof`, or a decision record or a document cites it.
+  Unlink them, or discard them first. A `relates`, `duplicates`, or
+  `came-from` link to it stays and reads `PER-7 (discarded, see PER-2)`.
+- Its owner, the owner of its kind's workspace, or an org admin discards
+  it. You may for your person in a session; a background run never does.
+- `note` says why; `to` names the item that replaced it.
+- Many at once: a command, at most 50 a call, each its own event:
+  `{"command": "kind: PER state: dropped label: year=2026 | discard note: copies the import made"}`.
+  Over HTTP, `POST /items/PER-7/discard` with the same body.
+- `{"item": "PER-7", "restore": {"note": "it was real"}}` brings it back
+  as it was, by the same people (`POST /items/PER-7/restore`).
+- To move an item between kinds, make it in the right kind with its
+  history in a note, then discard the old one with `to` naming the new.
+
 ### Working with items
 
 - `vantage_outline SW` lists the kind: its states with a live count, its
@@ -3633,16 +3665,38 @@ kind: { prefix: PAYR, name: Payments risks, base: risk }
 ### Goals
 
 A team keeps its goals for a year in a kind built on the shipped `goal`
-(VAN-3085):
+(VAN-3085), and so does a person, in their personal workspace:
 
 ```yaml
 kind: { prefix: GOAL, name: Platform goals, base: goal }
 views: []
 ```
 
+**Three shapes** (VAN-3108). Where a goal lives decides who reads it and
+what it rolls up into; its owner decides whose review it counts for.
+
+- **Department goal**: in a team workspace's goal kind, owned by the
+  department head, linked `part-of` a parent goal with a `share`. A
+  manager's department goals are also their review goals.
+- **Personal goal**: in a goal kind in the person's own personal
+  workspace. It has no parent and never rolls up. A development goal
+  goes here, never into a department's kind.
+- **Contributor goal**: a personal goal linked `part-of` a department
+  goal, which it rolls up into by its link's share.
+
+**Who reads them.** A personal workspace is its owner's alone, with one
+exception: a person's manager (the catalog's person to manager link)
+reads the goals in it, and nothing else there: not the journal, the
+pages, or any other item. The manager reads only: a note, a measure, a
+move, an edit, a link, a watch, or an attestation from them is refused.
+A reader of a parent goal sees each child's key, title, state, share,
+and progress, even a child they may not open; its body, notes, measures,
+and files stay with the child's own readers.
+
 - A goal is not work: it takes no lane and no forecast. Its labels:
-  `year`, or a period with `start` and `end`; `weight`, its share of its
-  parent or of its workspace's year, in percent (0 to 100); `baseline`,
+  `year`, or a period with `start` and `end`; `weight`, its owner's
+  review weight, in percent (0 to 100); `category`, a review system's
+  category; `baseline`,
   `target`, and `unit`; `due`, or a `quarter` (Q1 to Q4) whose last day
   in its `year` is its due date; `measure`, `manual` or `source`;
   `reads`, the fact a source measure reads; `current`, the value it
@@ -3696,11 +3750,17 @@ views: []
   another share changes it:
   `{"item": "TEAM-4", "link": {"rel": "part-of", "target": "DEPT-2", "share": 25}}`.
   Its first parent is its place in the tree (`parent`, and where the
-  goals view nests it). A parent counts each child at its link's share,
-  or at the child's own `weight` when the link has none, and the shares
-  under one parent are the siblings that should sum to 100. The card
-  names each parent with its share. Work keeps one parent, and a share
-  anywhere but a goal's link up to a goal is refused.
+  goals view nests it). **Share alone rolls a goal up** (VAN-3108): a
+  parent counts each child at its link's share; with no share on any
+  child, each counts the same. A child's `weight` never enters a rollup.
+  The shares under one parent are the siblings that should sum to 100.
+  The card names each parent with its share. Work keeps one parent, and
+  a share anywhere but a goal's link up to a goal is refused.
+- **`weight` is the owner's review weight.** One owner's goals for one
+  year, across every workspace, dropped ones left out, should sum to
+  100. The card says when they do not, with the total. To change how
+  much a goal counts toward its parent, set its link's `share`, never
+  its `weight`.
 - Work links `toward` a goal, as it does a milestone:
   `{"item": "PLAN-12", "link": {"rel": "toward", "target": "GOAL-3"}}`.
   `vantage_read GOAL-3#toward` lists what works toward it.
@@ -3718,13 +3778,13 @@ views: []
   on its own: each child's attributed part toward its attributed part,
   each child's attested part toward its attested part, at its link's
   share; its owner's attestations go on top of the whole. A child or the
-  owner's work nothing measures yet adds nothing and keeps its weight;
+  owner's work nothing measures yet adds nothing and keeps its share;
   once any share is set, one with none counts for nothing. The line
   names the measure, the attestations, the owner's own work beside the
-  children, the items toward it, and, when a goal's siblings (the goals
-  under one parent, its owner's `own` share among them, or a
-  workspace's top goals for one year) do not sum to 100, says so. A
-  weight that misses is never refused.
+  children, the items toward it, and says so when the shares under one
+  parent (its owner's `own` share among them) or the owner's review
+  weights for the year do not sum to 100. A share or a weight that
+  misses is never refused.
 - `vantage_read GOAL-3#measure` opens with both parts now and their
   history (attributed + attested at each change in the goal's tree, on
   today's tree and shares), then lists each measure and attestation,
@@ -3740,6 +3800,42 @@ views: []
   People read the same at `/w/<workspace>/goals?year=2027`, the space's
   Goals line in the Spaces panel, and its Room shows the year's goals
   with their progress; over HTTP, `GET /workspaces/<workspace>/goals?year=2027`.
+- **My goals.** On a personal workspace the same view is its owner's
+  goals for the year, in every workspace (VAN-3108), in two groups:
+  Department (goals in team workspaces) and Personal (goals in their own
+  personal workspace). Each row has its review weight and its progress;
+  the view sums the weights and says when they miss 100, names the
+  months of the reviews, and folds dropped goals away
+  (`?dropped=1` shows them). It is the personal workspace's Goals page,
+  its Spaces panel line, and its Room; the answer's `person` block over
+  HTTP, and `~#goals:2027` in the text space. A manager reads each
+  direct report's at the report's personal workspace
+  (`/w/<report>/goals`, `<report>#goals:2027`), read only, and their own
+  page lists their reports. A goal the reader may not open is counted.
+- **A goal kind's `goals:` block** tailors three things, each with a
+  default when absent:
+
+  ```yaml
+  kind:
+    prefix: DEPT
+    name: Department goals
+    base: goal
+    goals:
+      categories: [Growth, Delivery, People]   # any category when absent
+      contributors: true                       # personal goals may link part-of; true when absent
+      reviews: { mid: 6, end: 12 }             # review months; 6 and 12 when absent
+  ```
+
+  A goal whose `category` is not in the list is flagged on its card,
+  never refused. `contributors: false` refuses a personal goal's
+  `part-of` link to the kind's goals. The My goals page and the goals
+  job read `reviews`. Only a kind built on `goal` takes the block.
+- **A goal in the wrong kind** (a personal goal kept in a department's
+  kind, or a copy an import made) moves by being made again in the right
+  kind, linked as it was. Then the old one is dropped and discarded with
+  `to` naming the new (guide#discarding-an-item), so the My goals page,
+  the rollups, and the counts show it once. A copy that children still
+  link `part-of` is refused until they link the new goal.
 - `base: goal` in a query finds every goal you may read, whatever its
   kind's prefix: `vantage_outline {"address": "?base: goal owner: me
   label: year=2026"}` for a person's, `?base: goal workspace: <slug>
@@ -3768,7 +3864,7 @@ alone, as the person it acts for. Each `vantage_item` call goes through
 
 | Job | Call |
 |---|---|
-| Find their goals | `vantage_outline {"address": "?base: goal owner: me label: year=2026"}` (another person: `owner: ada@example.com`) |
+| Find their goals | `vantage_outline {"address": "~#goals:2026"}`, every goal they own in every workspace; or `?base: goal owner: me label: year=2026` (another person: `owner: ada@example.com`) |
 | The goals above one | `vantage_read {"addresses": ["GOAL-3"]}`: its card's `parents` is the chain to the top, across workspaces, each with its link |
 | A workspace's year | `vantage_outline {"address": "<workspace>#goals:2026"}` |
 | Agree a draft | `{"item": "GOAL-3", "move": "active"}` |
@@ -3797,7 +3893,10 @@ Why this goal, and how it will be measured.
 ```
 
 A new goal starts in `draft`; `parent:` is the `part-of` link, to a goal
-in any workspace you may read.
+in any workspace you may read. A department goal goes to its team's
+kind; a personal goal to the kind in the person's own workspace, with
+no `parent:` unless it contributes to a department goal. `weight` is the
+person's review weight; a share of the parent goes on the link.
 
 ### The goals job
 
@@ -3812,8 +3911,9 @@ own agent identity, so the history names the job beside them.
 1. Read the day: `~/journal/<day>`. A long day reads in parts
    (`#L1-200`). A day with no page, or none that serves a goal, ends the
    run with nothing written.
-2. Find the person's goals for the day's year:
-   `?base: goal owner: me label: year=<year>`, then read each one the
+2. Find the person's goals for the day's year: `~#goals:<year>`,
+   their goals in every workspace, Department and Personal, or
+   `?base: goal owner: me label: year=<year>`. Then read each one the
    day may serve (its card, and `#measure` before any measure).
 3. For each goal the day's work serves, and only those:
    - **Note it** with what the work was and why it counts, from the
@@ -3841,6 +3941,11 @@ own agent identity, so the history names the job beside them.
   top, so a measure leaves it out.
 - **It never measures a goal whose `measure` is `source`**: a connector
   counts it.
+- **Weight and share are not its to set.** A goal's `weight` is its
+  owner's review weight and a link's `share` is its part of its parent
+  (VAN-3108); the job reads them and changes neither. In the months the
+  kind's `reviews` names (`~#goals` says them), its notes say what the
+  year's evidence shows for each goal, for the review.
 - **It never attests, moves a goal's state, edits its title, body, or
   labels, links work, or writes the journal.** It notes and measures, and
   nothing else. The hub refuses an attestation from it in any case.

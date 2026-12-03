@@ -145,8 +145,11 @@ describe('work comes in from another tracker once, item by item', () => {
     await s.run({ mapping, dryRun: false, phase: 'links' });
     // The table as it stood before: no dates of its own, and an item that never moved reached its state when the hub made it.
     // Events made before it carried no proof time (VAN-3057), so the migration and the fold both read the move's own time.
+    // The table was items then; it is item_rows under a view now (VAN-3109).
+    await s.t.ctx.db.exec('drop view items; alter table item_rows rename to items');
     await s.t.ctx.db.exec("alter table items drop column began, drop column attested; update items i set state_since = created_at where not exists (select 1 from item_events m where m.item_id = i.id and m.type = 'moved'); update item_events set data = data - 'proven'; update items i set state_since = m.at from (select item_id, max(at) as at from item_events where type = 'moved' group by item_id) m where m.item_id = i.id");
     await s.t.ctx.db.exec(readFileSync(join(MIGRATIONS_DIR, '0055_item_dates.sql'), 'utf8'));
+    await s.t.ctx.db.exec('alter table items rename to item_rows; create view items as select * from item_rows where discarded is null');
     const ids = await s.t.ctx.db.query<{ id: string; key: string }>('select id, key from items order by key');
     for (const { id } of ids) {
       const { folded, stored } = await rebuild(s.t.ctx.db, id);

@@ -308,6 +308,30 @@
     ]
   },
   {
+    "method": "post",
+    "path": "/items/:item/discard",
+    "params": [
+      "item"
+    ],
+    "query": [],
+    "body": [
+      "note",
+      "to",
+      "dryRun"
+    ]
+  },
+  {
+    "method": "post",
+    "path": "/items/:item/restore",
+    "params": [
+      "item"
+    ],
+    "query": [],
+    "body": [
+      "note"
+    ]
+  },
+  {
     "method": "get",
     "path": "/items/:item/measure",
     "params": [

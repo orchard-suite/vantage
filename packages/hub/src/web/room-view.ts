@@ -78,24 +78,33 @@ function bar(r: RoomModel): string {
 /** How many top goals the Room shows before it sends the reader to the goals page. */
 const GOALS_SHOWN = 8;
 
-/** One top goal as a card: its ring, key, weight, title, progress, and where its parent sits when that is another space's goal. */
-function goalCard(g: GoalRow, ws: string): string {
-  const href = itemUrl(ws, g.key);
-  const weight = g.weight !== undefined ? `<span class="rm-size" title="Its weight">${g.weight}%</span>` : '';
-  const kids = g.children.length ? `<span class="rm-line">${plural(g.children.length, 'goal')} under it</span>` : g.above ? `<span class="rm-line">Part of ${escapeHtml(g.above)}</span>` : '';
+/** A goal as the Room's card reads it: a workspace's top goal, or one of a person's goals in any workspace (VAN-3108). */
+type GoalCard = Pick<GoalRow, 'key' | 'title' | 'state' | 'class' | 'weight' | 'goal'> & { readonly workspace?: string; readonly children?: GoalRow['children']; readonly above?: string };
+
+/** One top goal as a card: its ring, key, review weight, title, progress, and where its parent sits when that is another space's goal. */
+function goalCard(g: GoalCard, ws: string): string {
+  const href = itemUrl(g.workspace ?? ws, g.key);
+  const weight = g.weight !== undefined ? `<span class="rm-size" title="Its owner's review weight">${g.weight}%</span>` : '';
+  const kids = g.children?.length ? `<span class="rm-line">${plural(g.children.length, 'goal')} under it</span>` : g.above ? `<span class="rm-line">Part of ${escapeHtml(g.above)}</span>` : g.workspace && g.workspace !== ws ? `<span class="rm-line">In ${escapeHtml(g.workspace)}</span>` : '';
   return `<article class="rm-card"><div class="rm-ch">${ring(g.class)}${keyChip(g.key, href, { title: g.title, mark: { ring: g.class } })}${weight}</div><a class="rm-t" href="${escapeHtml(href)}">${escapeHtml(g.title)}</a>${progressBar(g.goal, g.key)}${kids}</article>`;
 }
 
-/** The year's goals: their progress together by weight, then the heaviest as cards. */
+/**
+ * The year's goals, then the heaviest as cards. On a personal space they
+ * are its owner's goals in every workspace, together by their review
+ * weights (VAN-3108); on a team space, its own, together as equals, since
+ * each owner's review weights sum on their own.
+ */
 function goalsPanel(v: GoalsView, ws: AccessibleWorkspace): string {
   const page = (y: number): string => `${base(ws)}/goals?year=${y}`;
-  const live = v.goals.filter((g) => g.state !== 'dropped');
-  const all = rollupParts(live.map((g) => ({ weight: g.weight, ...(g.goal.attributed !== undefined ? { attributed: g.goal.attributed } : {}), attested: g.goal.attested })));
-  const head = `<h2 id="rm-goals">Goals for ${v.year}<span class="ct">${v.goals.length}</span><a class="rm-all" href="${escapeHtml(page(v.year))}">All goals</a>${v.years.includes(v.year + 1) ? `<a class="rm-all rm-next-year" href="${escapeHtml(page(v.year + 1))}">${v.year + 1} goals</a>` : ''}</h2>`;
-  if (!v.goals.length) return `<section class="rm-goals" aria-labelledby="rm-goals">${head}<p class="rm-none">No goals for ${v.year} yet.</p></section>`;
+  const cards: readonly GoalCard[] = v.person ? [...v.person.department, ...v.person.personal] : v.goals;
+  const live = cards.filter((g) => g.state !== 'dropped');
+  const all = rollupParts(live.map((g) => ({ ...(v.person ? { weight: g.weight } : {}), ...(g.goal.attributed !== undefined ? { attributed: g.goal.attributed } : {}), attested: g.goal.attested })));
+  const head = `<h2 id="rm-goals">${v.person ? 'My goals' : 'Goals'} for ${v.year}<span class="ct">${cards.length}</span><a class="rm-all" href="${escapeHtml(page(v.year))}">All goals</a>${v.years.includes(v.year + 1) ? `<a class="rm-all rm-next-year" href="${escapeHtml(page(v.year + 1))}">${v.year + 1} goals</a>` : ''}</h2>`;
+  if (!cards.length) return `<section class="rm-goals" aria-labelledby="rm-goals">${head}<p class="rm-none">No goals for ${v.year} yet.</p></section>`;
   const sum = live.length ? `<p class="rm-gsum">${progressBar(all ?? { attested: 0 }, `Goals for ${v.year}`)}<span>overall</span></p>` : '';
-  const rest = v.goals.length > GOALS_SHOWN ? `<a class="btn sm rm-more" href="${escapeHtml(page(v.year))}">${v.goals.length - GOALS_SHOWN} more</a>` : '';
-  return `<section class="rm-goals" aria-labelledby="rm-goals">${head}${sum}<div class="rm-cards rm-gcards">${v.goals.slice(0, GOALS_SHOWN).map((g) => goalCard(g, ws.slug)).join('')}${rest}</div></section>`;
+  const rest = cards.length > GOALS_SHOWN ? `<a class="btn sm rm-more" href="${escapeHtml(page(v.year))}">${cards.length - GOALS_SHOWN} more</a>` : '';
+  return `<section class="rm-goals" aria-labelledby="rm-goals">${head}${sum}<div class="rm-cards rm-gcards">${cards.slice(0, GOALS_SHOWN).map((g) => goalCard(g, ws.slug)).join('')}${rest}</div></section>`;
 }
 
 /** One held item as a card: its ring, key, size, and title, and for an agent's run, its step. */

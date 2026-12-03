@@ -1,6 +1,6 @@
 vantage: 1
 title: Goal
-description: The kind of goal the hub ships (VAN-3085). A goal is not work. It names a year or a period, a weight (its share of its parent, or of its workspace's year, in percent), a baseline and a target with a unit, and a due date or a quarter. Its measure is manual, set with a note, or read from a connector's counted fact (reads, connector:entity#fact). Only a measure sets current. Its progress has two parts (VAN-3105), attributed from the record and attested by its owner, who adds points with a note naming the work; only the owner's attestation sets attested. On a goal with children, own is its owner's own work's share beside them. It links part-of to a goal in any workspace, and work links toward it. A workspace builds on it with a kind block of its own (prefix, name, base goal).
+description: The kind of goal the hub ships (VAN-3085). A goal is not work. It names a year or a period, a weight (its owner's review weight, one owner's goals for a year across every workspace summing to 100, VAN-3108), a category (a review system's, which a kind's goals block may list), a baseline and a target with a unit, and a due date or a quarter. Its measure is manual, set with a note, or read from a connector's counted fact (reads, connector:entity#fact). Only a measure sets current. Its progress has two parts (VAN-3105), attributed from the record and attested by its owner, who adds points with a note naming the work; only the owner's attestation sets attested. On a goal with children, own is its owner's own work's share beside them. It links part-of to a goal in any workspace, each link with its share of that parent, which alone rolls it up, and work links toward it. A workspace builds on it with a kind block of its own (prefix, name, base goal).
 kind:
   prefix: GOAL
   name: Goal
@@ -19,6 +19,7 @@ kind:
     - { name: current, type: number, title: Current }
     - { name: own, type: number, title: Owner share, min: 0, max: 100 }
     - { name: attested, type: number, title: Attested, min: 0, max: 100 }
+    - { name: category, type: text, title: Category }
   lifecycle: lifecycle
 views:
   - id: lifecycle

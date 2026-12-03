@@ -14,7 +14,7 @@ import type { Db } from '../db/db.ts';
 import { channelName, maybe } from '../db/db.ts';
 import { HttpError } from '../http.ts';
 import type { Surface } from '../audit.ts';
-import { fold, parentOf, replay, type EventData, type ItemEvent, type ItemLink, type ItemState, type LabelValue, type LinkRel, type LiveRun, type Submitted } from './state.ts';
+import { fold, parentOf, replay, type Discarded, type EventData, type ItemEvent, type ItemLink, type ItemState, type LabelValue, type LinkRel, type LiveRun, type Submitted } from './state.ts';
 import type { Grade } from './grade.ts';
 import { ulid } from '../decisions/ulid.ts';
 import { toOutbox } from '../events/outbox.ts';
@@ -100,6 +100,7 @@ interface ItemRow {
   /** The attested day, read as text so no time zone touches it. */
   readonly attested_day: string | null;
   readonly grade: Grade | null;
+  readonly discarded: Discarded | null;
   readonly created_at: Date;
   readonly updated_at: Date;
 }
@@ -118,7 +119,7 @@ export async function lockFeed(tx: Db, orgId: string): Promise<void> {
  */
 export async function answered(tx: Db, orgId: string, key: string | undefined, actorId: string | null): Promise<{ answer: string; itemId: string; key: string } | undefined> {
   if (!key) return undefined;
-  const row = await maybe<{ answer: string; item_id: string; actor_id: string | null; item_key: string }>(tx, 'select e.answer, e.item_id, e.actor_id, i.key as item_key from item_events e left join items i on i.id = e.item_id where e.org_id = $1 and e.idempotency_key = $2', [orgId, key]);
+  const row = await maybe<{ answer: string; item_id: string; actor_id: string | null; item_key: string }>(tx, 'select e.answer, e.item_id, e.actor_id, i.key as item_key from item_events e left join item_rows i on i.id = e.item_id where e.org_id = $1 and e.idempotency_key = $2', [orgId, key]);
   if (!row) return undefined;
   if (row.actor_id !== actorId) throw new HttpError(409, 'that Idempotency-Key was used by another caller; make a new one for each write');
   return { answer: row.answer, itemId: row.item_id, key: row.item_key ?? '' };
@@ -128,7 +129,7 @@ type LinkRow = { item_id: string; rel: LinkRel; target: string; share: number | 
 const linkOf = (l: LinkRow): ItemLink => ({ rel: l.rel, target: l.target, ...(l.share !== null ? { share: Number(l.share) } : {}) });
 
 export async function stateById(db: Db, id: string, lock = false): Promise<ItemState | undefined> {
-  const row = await maybe<ItemRow>(db, `select *, to_char(attested, 'YYYY-MM-DD') as attested_day from items where id = $1${lock ? ' for update' : ''}`, [id]);
+  const row = await maybe<ItemRow>(db, `select *, to_char(attested, 'YYYY-MM-DD') as attested_day from item_rows where id = $1${lock ? ' for update' : ''}`, [id]);
   if (!row) return undefined;
   const links = await db.query<LinkRow>('select item_id, rel, target, share from item_links where item_id = $1 order by ord', [id]);
   return stateOf(row, links.map(linkOf));
@@ -137,7 +138,7 @@ export async function stateById(db: Db, id: string, lock = false): Promise<ItemS
 /** Many items' states in two reads, in the order of the ids asked; an id with no item is left out. */
 export async function statesByIds(db: Db, ids: readonly string[]): Promise<ItemState[]> {
   if (!ids.length) return [];
-  const rows = await db.query<ItemRow>(`select *, to_char(attested, 'YYYY-MM-DD') as attested_day from items where id = any($1::text[])`, [[...ids]]);
+  const rows = await db.query<ItemRow>(`select *, to_char(attested, 'YYYY-MM-DD') as attested_day from item_rows where id = any($1::text[])`, [[...ids]]);
   const links = new Map<string, ItemLink[]>();
   for (const l of await db.query<LinkRow>('select item_id, rel, target, share from item_links where item_id = any($1::text[]) order by item_id, ord', [[...ids]])) (links.get(l.item_id) ?? links.set(l.item_id, []).get(l.item_id)!).push(linkOf(l));
   const byId = new Map(rows.map((r) => [r.id, r]));
@@ -187,6 +188,7 @@ function stateOf(row: ItemRow, links: ItemLink[]): ItemState {
     began: row.began ? iso(row.began) : null,
     attested: row.attested_day,
     grade: row.grade,
+    discarded: row.discarded ?? null,
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at),
   };
@@ -303,17 +305,17 @@ function searchSql(title: string, key: string, labels: string, bodyId: string): 
  * words are not in the index for a search to read past.
  */
 export async function indexWorkspaceItems(db: Db, workspaceId: string, on: boolean): Promise<void> {
-  await db.query(`update items set search = ${on ? searchSql('title', 'key', 'labels', 'body_id') : 'null'} where workspace_id = $1`, [workspaceId]);
+  await db.query(`update item_rows set search = ${on ? searchSql('title', 'key', 'labels', 'body_id') : 'null'} where workspace_id = $1`, [workspaceId]);
 }
 
 async function writeState(tx: Db, s: ItemState, fresh: boolean): Promise<void> {
-  const values = [s.id, s.orgId, s.kindId, s.workspaceId, s.number, s.key, s.ref, s.title, s.state, s.class, s.askerId, JSON.stringify(s.holders), JSON.stringify(s.labels), s.revision, s.bodyId, parentOf(s), s.position, s.events, s.notes, s.files, s.stateSince, s.createdAt, s.updatedAt, s.claim?.userId ?? null, s.claim?.until ?? null, s.runs, s.rank, s.claim?.agentId ?? null, s.claim?.run ?? null, s.owner?.kind ?? null, s.owner?.id ?? null, s.delegate?.agentId ?? null, s.delegate?.userId ?? null, s.delegate?.by ?? null, s.scope, JSON.stringify(s.workedBy), JSON.stringify(s.watchers), s.began, s.attested, s.askerAgent, s.submitted ? JSON.stringify(s.submitted) : null, s.enteredFrom, JSON.stringify(s.workedIn), s.grade, s.resume?.agentId ?? null, s.resume?.run ?? null, s.resume?.until ?? null, s.live ? JSON.stringify(s.live) : null];
+  const values = [s.id, s.orgId, s.kindId, s.workspaceId, s.number, s.key, s.ref, s.title, s.state, s.class, s.askerId, JSON.stringify(s.holders), JSON.stringify(s.labels), s.revision, s.bodyId, parentOf(s), s.position, s.events, s.notes, s.files, s.stateSince, s.createdAt, s.updatedAt, s.claim?.userId ?? null, s.claim?.until ?? null, s.runs, s.rank, s.claim?.agentId ?? null, s.claim?.run ?? null, s.owner?.kind ?? null, s.owner?.id ?? null, s.delegate?.agentId ?? null, s.delegate?.userId ?? null, s.delegate?.by ?? null, s.scope, JSON.stringify(s.workedBy), JSON.stringify(s.watchers), s.began, s.attested, s.askerAgent, s.submitted ? JSON.stringify(s.submitted) : null, s.enteredFrom, JSON.stringify(s.workedIn), s.grade, s.resume?.agentId ?? null, s.resume?.run ?? null, s.resume?.until ?? null, s.live ? JSON.stringify(s.live) : null, s.discarded ? JSON.stringify(s.discarded) : null];
   const search = searchSql('$8', '$6', '$13::jsonb', '$15');
   if (fresh) {
-    await tx.query(`insert into items (id, org_id, kind_id, workspace_id, number, key, ref, title, state, class, asker_id, holders, labels, revision, body_id, parent_id, position, events, notes, files, state_since, created_at, updated_at, claim_user, claim_until, runs, rank, claim_agent, claim_run, owner_kind, owner_id, delegated_agent, delegated_user, delegated_by, scope, worked_by, watchers, began, attested, asker_agent, submitted, entered_from, worked_in, grade, resume_agent, resume_run, resume_until, live, search) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, $38, $39, $40, $41, $42, $43, $44, $45, $46, $47, $48, ${search})`, values);
+    await tx.query(`insert into item_rows (id, org_id, kind_id, workspace_id, number, key, ref, title, state, class, asker_id, holders, labels, revision, body_id, parent_id, position, events, notes, files, state_since, created_at, updated_at, claim_user, claim_until, runs, rank, claim_agent, claim_run, owner_kind, owner_id, delegated_agent, delegated_user, delegated_by, scope, worked_by, watchers, began, attested, asker_agent, submitted, entered_from, worked_in, grade, resume_agent, resume_run, resume_until, live, discarded, search) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, $38, $39, $40, $41, $42, $43, $44, $45, $46, $47, $48, $49, ${search})`, values);
   } else {
     await tx.query(
-      `update items set kind_id = $3, workspace_id = $4, number = $5, key = $6, ref = $7, title = $8, state = $9, class = $10, asker_id = $11, holders = $12, labels = $13, revision = $14, body_id = $15, parent_id = $16, position = $17, events = $18, notes = $19, files = $20, state_since = $21, created_at = $22, updated_at = $23, claim_user = $24, claim_until = $25, runs = $26, rank = $27, claim_agent = $28, claim_run = $29, owner_kind = $30, owner_id = $31, delegated_agent = $32, delegated_user = $33, delegated_by = $34, scope = $35, worked_by = $36, watchers = $37, began = $38, attested = $39, asker_agent = $40, submitted = $41, entered_from = $42, worked_in = $43, grade = $44, resume_agent = $45, resume_run = $46, resume_until = $47, live = $48, search = ${search} where id = $1 and org_id = $2`,
+      `update item_rows set kind_id = $3, workspace_id = $4, number = $5, key = $6, ref = $7, title = $8, state = $9, class = $10, asker_id = $11, holders = $12, labels = $13, revision = $14, body_id = $15, parent_id = $16, position = $17, events = $18, notes = $19, files = $20, state_since = $21, created_at = $22, updated_at = $23, claim_user = $24, claim_until = $25, runs = $26, rank = $27, claim_agent = $28, claim_run = $29, owner_kind = $30, owner_id = $31, delegated_agent = $32, delegated_user = $33, delegated_by = $34, scope = $35, worked_by = $36, watchers = $37, began = $38, attested = $39, asker_agent = $40, submitted = $41, entered_from = $42, worked_in = $43, grade = $44, resume_agent = $45, resume_run = $46, resume_until = $47, live = $48, discarded = $49, search = ${search} where id = $1 and org_id = $2`,
       values,
     );
   }

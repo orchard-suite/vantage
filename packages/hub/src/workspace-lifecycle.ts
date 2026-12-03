@@ -82,10 +82,10 @@ export async function deleteWorkspace(ctx: AppContext, p: Principal, by: string,
 export async function dropTrackedWork(tx: Db, workspaceId: string): Promise<string[]> {
   const files = await tx.query<{ blob_key: string }>('select f.blob_key from item_files f join items i on i.id = f.item_id where i.workspace_id = $1', [workspaceId]);
   const mine = 'select id from items where workspace_id = $1';
-  await tx.query(`update items set parent_id = null where parent_id in (${mine}) and workspace_id <> $1`, [workspaceId]);
+  await tx.query(`update item_rows set parent_id = null where parent_id in (${mine}) and workspace_id <> $1`, [workspaceId]);
   for (const table of ['item_events', 'item_bodies', 'item_files']) await tx.query(`delete from ${table} where item_id in (${mine})`, [workspaceId]);
-  await tx.query('update items set parent_id = null where workspace_id = $1', [workspaceId]);
-  await tx.query('delete from items where workspace_id = $1', [workspaceId]);
+  await tx.query('update item_rows set parent_id = null where workspace_id = $1', [workspaceId]);
+  await tx.query('delete from item_rows where workspace_id = $1', [workspaceId]);
   await tx.query('delete from item_apps where workspace_id = $1', [workspaceId]);
   await tx.query('delete from item_kinds where workspace_id = $1', [workspaceId]);
   await tx.query('delete from style_editions where version_id in (select v.id from versions v join documents d on d.id = v.document_id where d.workspace_id = $1)', [workspaceId]);

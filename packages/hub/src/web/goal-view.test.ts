@@ -12,10 +12,10 @@ const GOAL: GoalView = {
   own: { share: 20, progress: 0.4 },
   attestations: { count: 1, points: 15, last: '2027-03-02T10:00:00.000Z' },
   measure: { baseline: 40, target: 20, current: 25, unit: 'k USD', share: 0.75, how: 'manual', readings: 2, last: '2027-03-01T10:00:00.000Z' },
-  children: { total: 2, hidden: 1, rolled: 0.5, rows: [{ key: 'TEAM-1', title: 'Deploy daily', state: 'active', workspace: 'team', weight: 60, progress: 1, attributed: 1, attested: 0 }] },
+  children: { total: 2, closed: 1, rolled: 0.5, rows: [{ key: 'TEAM-1', title: 'Deploy daily', state: 'active', workspace: 'team', share: 60, progress: 1, attributed: 1, attested: 0 }, { key: 'PER-4', title: 'Lead the migration', state: 'active', workspace: 'ada', share: 30, progress: 0.4, attributed: 0.4, attested: 0, closed: true }] },
   toward: { total: 3, done: 1, counts: { 'not-started': 1, 'in-progress': 1, done: 1, parked: 0 } },
   parents: [{ key: 'ORG-1', title: 'Grow the business', workspace: 'org', share: 25 }],
-  weights: 'the weights of the goals under DEPT-1 sum to 90, not 100',
+  weights: 'the shares under DEPT-1 sum to 90, not 100',
   period: { start: '2027-01-01', end: '2027-12-31' },
 };
 
@@ -45,9 +45,11 @@ describe('a goal on its page', () => {
     expect(html).toContain('The vendor contract, closed by phone.');
     expect(html).toContain("Its owner's own work</span><span class=\"m\">20%</span>");
     expect(html).toContain('href="/w/team/work/TEAM-1"');
-    expect(html).toContain('1 more you may not see.');
+    // A child the reader may not open shows its title, share, and progress, and no link (VAN-3108).
+    expect(html).toContain('<span class="k" title="Its title and progress show here; you may not open it">PER-4</span><span class="t">Lead the migration</span><span class="m">30%</span>');
+    expect(html).not.toContain('href="/w/ada/work/PER-4"');
     expect(html).toContain('3 items link toward it; 1 done.');
-    expect(html).toContain('Weights: the weights of the goals under DEPT-1 sum to 90, not 100.');
+    expect(html).toContain('Weights: the shares under DEPT-1 sum to 90, not 100.');
     expect(html).toContain('href="/w/dept/goals?year=2027"');
     expect(html).toContain('Part of <a class="link" href="/w/org/work/ORG-1">ORG-1</a> Grow the business <span class="gl-basis">25% of it</span>');
   });
@@ -70,15 +72,14 @@ describe('a goal on its page', () => {
 });
 
 describe("a workspace's goals for a year", () => {
-  test('nests children under parents, marks a parent in another workspace, and warns on weights', () => {
+  test('nests children under parents and marks a parent in another workspace', () => {
     const v: GoalsView = {
       workspace: 'team',
       year: 2027,
       kinds: [{ prefix: 'TEAM', name: 'Team goals' }],
       total: 2,
-      weights: "the weights of this workspace's top goals for 2027 sum to 60, not 100",
       years: [2026],
-      goals: [{ key: 'TEAM-1', title: 'Deploy daily', state: 'active', class: 'in-progress', weight: 60, above: 'DEPT-1', goal: GOAL, children: [{ key: 'TEAM-2', title: 'Fast tests', state: 'draft', class: 'not-started', goal: { basis: 'none', attested: 0, attestations: { count: 0, points: 0 }, measure: { how: 'manual', readings: 0 }, children: { total: 0, hidden: 0, rows: [] }, parents: [], toward: { total: 0, done: 0, counts: { 'not-started': 0, 'in-progress': 0, done: 0, parked: 0 } } }, children: [] }] }],
+      goals: [{ key: 'TEAM-1', title: 'Deploy daily', state: 'active', class: 'in-progress', weight: 60, above: 'DEPT-1', goal: GOAL, children: [{ key: 'TEAM-2', title: 'Fast tests', state: 'draft', class: 'not-started', goal: { basis: 'none', attested: 0, attestations: { count: 0, points: 0 }, measure: { how: 'manual', readings: 0 }, children: { total: 0, closed: 0, rows: [] }, parents: [], toward: { total: 0, done: 0, counts: { 'not-started': 0, 'in-progress': 0, done: 0, parked: 0 } } }, children: [] }] }],
     };
     const html = goalsBody(v, 'Team');
     expect(html).toContain('Goals for 2027');
@@ -87,7 +88,6 @@ describe("a workspace's goals for a year", () => {
     expect(html).toContain('under ORG-1 (25%)');
     expect(html).toContain('style="--depth:1"');
     expect(html).toContain('Not measured yet');
-    expect(html).toContain("Weights: the weights of this workspace's top goals for 2027 sum to 60, not 100.");
   });
 
   test('a workspace with no goal kind says it has no goals', () => {
