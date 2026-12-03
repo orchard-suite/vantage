@@ -287,7 +287,7 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     return c.html(appPage({ title: `${card.key} ${card.title}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: workspace ? { kind: 'workspace', slug: workspace.slug } : { kind: 'home' }, node: `work:${card.key.slice(0, card.key.lastIndexOf('-'))}`, agents, body: html, crumbs: workspace ? [{ label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` }, { label: `${f.kind.prefix} ${f.kind.name}`, href: `/w/${encodeURIComponent(workspace.slug)}?tab=work&kind=${encodeURIComponent(f.kind.prefix)}` }, { label: card.key }] : [{ label: card.key }] }, WORK_SCRIPT + LIVE_SCRIPT + STATE_SCRIPT + TIMELINE_SCRIPT + (insight?.acts ? RULE_SCRIPT : '')));
   });
 
-  // A workspace's goals for one year (VAN-3085).
+  // A workspace's goals for one year (VAN-3085); a personal workspace's are its owner's, in every workspace (VAN-3108).
   app.get('/w/:workspace/goals', async (c) => {
     const p = c.get('principal');
     if (!p) throw unauthorized();
@@ -298,7 +298,9 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);
     const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
     const csrf = c.get('csrf');
-    const body = goalsBody(view, workspace ? spaceName(workspace, p.userId) : view.workspace);
+    // A manager reads a report's goals here without opening the report's workspace (VAN-3108).
+    const name = workspace ? spaceName(workspace, p.userId) : (view.person?.person.name ?? view.workspace);
+    const body = goalsBody(view, name, { dropped: c.req.query('dropped') === '1' });
     const crumbs = workspace ? [{ label: spaceName(workspace, p.userId), href: `/w/${encodeURIComponent(workspace.slug)}` }, { label: `Goals ${view.year}` }] : [{ label: `Goals ${view.year}` }];
     return c.html(appPage({ title: `Goals ${view.year}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: workspace ? { kind: 'workspace', slug: workspace.slug } : { kind: 'home' }, node: 'goals', crumbs, agents, body }));
   });

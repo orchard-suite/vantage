@@ -20,8 +20,8 @@ import { attests, checkMove, membersOf, namedBy, type Members } from './gate.ts'
 import { gradeOfMove } from './grade.ts';
 import { answered, append, lockFeed, PendingStates, stateById, type Actor, type ActorKind } from './store.ts';
 import { CLAIM_MINUTES, NEXT_ROUND, NOTE_MAX, TITLE_MAX, WRITTEN_TITLE_MAX, working, type Claim, type EventData, type ItemState, type LabelValue, type Owner } from './state.ts';
-import { findItem, requireAuthor, type Found } from './access.ts';
-import { goalUnderGoal, refuseLoop } from './links.ts';
+import { findItem, requireAuthor, requireNotManaged, type Found } from './access.ts';
+import { goalUnderGoal, refuseContributor, refuseLoop } from './links.ts';
 import { requireApp, requirePerson } from './apps.ts';
 import { dependents, rework } from './worked.ts';
 import { placement, type Place, type Placement } from './rank.ts';
@@ -255,7 +255,7 @@ export async function put(ctx: AppContext, p: Principal, input: PutInput, key: s
   const labels = Object.fromEntries(Object.entries(checkLabels(def, input.labels ?? {})).filter((e): e is [string, LabelValue] => e[1] !== null));
   goalLabels(def, `a new ${kind.prefix} item`, labels);
   checkDates(def, labels);
-  const parent = input.parent ? await parentLink(ctx, p, kind, input.parent) : undefined;
+  const parent = input.parent ? await parentLink(ctx, p, kind, input.parent, kind.workspace_id) : undefined;
   const members = await membersOf(ctx.db, p.orgId, def);
   // An item serves the scope it names, or its workspace's; with no owner named it takes that scope's steward.
   const at = await defaultsFor(ctx.db, p.orgId, kind.workspace_id, input.scope ? await checkScope(ctx.db, p.orgId, input.scope) : null);
@@ -298,7 +298,7 @@ async function change(ctx: AppContext, p: Principal, f: Found, input: PutInput, 
   if ((input.body !== undefined || input.edits) && def.owner) throw badRequest(`${f.item.key} is kept by ${def.owner}; the hub holds no body for it`);
   if (input.body !== undefined && input.edits) throw badRequest('send the body or edits to it, not both');
   const labels = checkLabels(def, input.labels ?? {});
-  const parent = input.parent !== undefined ? await parentLink(ctx, p, f.kind, input.parent, f.item) : undefined;
+  const parent = input.parent !== undefined ? await parentLink(ctx, p, f.kind, input.parent, f.item.workspaceId, f.item) : undefined;
   const members = await membersOf(ctx.db, p.orgId, def);
   const owner = input.owner === undefined ? undefined : input.owner === null ? null : input.owner === STEWARD ? await scopeSteward(ctx, p, f) : await ownerOf(ctx.db, p, input.owner);
   const scope = input.scope === undefined ? undefined : input.scope === null ? null : await checkScope(ctx.db, p.orgId, input.scope);
@@ -405,9 +405,10 @@ export async function saveBody(tx: Db, itemId: string, text: string): Promise<st
 }
 
 /** The parent an item may be part of: a kind that lists this kind among its parts. */
-async function parentLink(ctx: AppContext, p: Principal, kind: KindRow, parent: string, child?: { readonly id: string; readonly key: string }): Promise<string> {
+async function parentLink(ctx: AppContext, p: Principal, kind: KindRow, parent: string, workspaceId: string, child?: { readonly id: string; readonly key: string }): Promise<string> {
   const f = await findItem(ctx, p, parent);
   if (child) await refuseLoop(ctx, child, f);
+  if (goalUnderGoal(kind, f.kind)) await refuseContributor(ctx.db, workspaceId, f.kind, f.item.key);
   if (!goalUnderGoal(kind, f.kind) && !f.kind.definition.parts.includes(kind.prefix)) throw badRequest(`a ${kind.prefix} item cannot be part of ${f.item.key}: kind ${f.kind.prefix} lists ${f.kind.definition.parts.join(', ') || 'no kinds'} as its parts`);
   return f.item.id;
 }
@@ -427,6 +428,7 @@ export async function move(ctx: AppContext, p: Principal, ref: string, input: Mo
   const again = await repeat(ctx, p, key);
   if (again) return again;
   const f = await findItem(ctx, p, ref);
+  requireNotManaged(f);
   if (input.note !== undefined && input.note.length > NOTE_MAX) throw badRequest(`a note is at most ${NOTE_MAX} characters; attach a longer text as a file`);
   const def = f.kind.definition;
   // A proposal's move to a done state accepts it: its changes land with the move, in one act.
@@ -510,6 +512,7 @@ export async function watch(ctx: AppContext, p: Principal, ref: string, on: bool
   const again = await repeat(ctx, p, key);
   if (again) return again;
   const f = await findItem(ctx, p, ref);
+  requireNotManaged(f);
   const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
   return commit({ ctx, p, key }, f.item.id, async (_tx, before) => {
     const s = before!;

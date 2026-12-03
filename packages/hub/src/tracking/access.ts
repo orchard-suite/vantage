@@ -1,6 +1,8 @@
 /**
  * Who sees an item (VAN-2008): the people its workspace lets
- * in, and the people it names. An automation token sees only inside the
+ * in, and the people it names. A person's manager also reads the goals
+ * in that person's personal workspace, and nothing else there, read only
+ * (VAN-3108). An automation token sees only inside the
  * workspaces its scope covers, so an item that names its maker elsewhere is
  * out of its reach (VAN-2014). Every read path goes through here: one item
  * by its key, and the condition a list puts in its own query, so a page of
@@ -34,6 +36,18 @@ export interface Reach {
   readonly appKinds?: readonly string[];
   /** For an automation token: the workspaces its scope covers (VAN-2014). It sees no item outside them, even one that names its maker. Absent for a person. */
   readonly within?: readonly string[];
+  /** The caller manages someone (VAN-3108): they read the goals in each direct report's personal workspace. */
+  readonly manages?: true;
+}
+
+/** The items (aliased `i`) a manager reads as one (VAN-3108): goals in a direct report's personal workspace, while it is in service. `user` is the parameter that holds the caller's id. */
+const managedSql = (user: string): string =>
+  `(exists (select 1 from workspaces mw join person_managers pm on pm.org_id = mw.org_id and pm.user_id = mw.owner_user_id where mw.id = i.workspace_id and mw.kind = 'personal' and pm.manager_id = ${user}) and exists (select 1 from item_kinds mk where mk.id = i.kind_id and coalesce(mk.definition ->> 'root', mk.definition ->> 'base') = 'goal') and ${inService('i.workspace_id')})`;
+
+/** Whether a person manages anyone the catalog names (VAN-3094); an automation token or an app reads as no manager. */
+async function managesAnyone(ctx: AppContext, p: Principal): Promise<boolean> {
+  if (p.token?.kind === 'automation' || p.module || p.connector) return false;
+  return !!(await maybe(ctx.db, 'select 1 as x from person_managers where org_id = $1 and manager_id = $2 limit 1', [p.orgId, p.userId]));
 }
 
 /** The workspaces an automation token's scope covers: the ones it names, or every one its maker opens (at the estate's reach, every workspace). */
@@ -51,7 +65,8 @@ export async function reachOf(ctx: AppContext, p: Principal): Promise<Reach> {
   const ws = await accessibleWorkspaces(ctx.db, p);
   const roles = new Map(ws.map((w) => [w.id, w.role]));
   const within = p.token?.kind === 'automation' ? covered(p.token.scope, [...roles.keys()]) : undefined;
-  return { roles, userId: p.userId, teamIds: p.teamIds, ...(within ? { within } : {}) };
+  const manages = !within && (await managesAnyone(ctx, p));
+  return { roles, userId: p.userId, teamIds: p.teamIds, ...(within ? { within } : {}), ...(manages ? { manages: true as const } : {}) };
 }
 
 /**
@@ -64,7 +79,7 @@ export function visibleWhere(r: Reach, next: number): { sql: string; params: unk
   // Being named reaches an item only while its workspace is in service (VAN-3077).
   const named = `(exists (select 1 from item_named n where n.item_id = i.id and ((n.subject_kind = 'user' and n.subject_id = $${next + 1}) or (n.subject_kind = 'team' and n.subject_id = any($${next + 2}::text[])))) and ${inService('i.workspace_id')})`;
   const params: unknown[] = [[...r.roles.keys()], r.userId, [...r.teamIds]];
-  if (!r.within) return { sql: `(i.workspace_id = any($${next}::text[]) or ${named})`, params };
+  if (!r.within) return { sql: `(i.workspace_id = any($${next}::text[]) or ${named}${r.manages ? ` or ${managedSql(`$${next + 1}`)}` : ''})`, params };
   return { sql: `(i.workspace_id = any($${next}::text[]) or (i.workspace_id = any($${next + 3}::text[]) and ${named}))`, params: [...params, [...r.within]] };
 }
 
@@ -82,6 +97,8 @@ export interface Found {
   readonly app?: true;
   /** Why the item's workspace takes no change now (VAN-3076): a live mirror, or its owner made it read-only. */
   readonly locked?: string;
+  /** The caller reads it only as its owner's manager (VAN-3108): read only. */
+  readonly managed?: true;
 }
 
 const missing = (ref: string): HttpError => new HttpError(404, `no item ${ref} that you may see; vantage_outline a kind's prefix lists its items`);
@@ -96,7 +113,9 @@ export async function findItem(ctx: AppContext, p: Principal, ref: string, r?: R
   const role = reach.roles.get(item.workspaceId);
   const app = reach.appKinds?.includes(item.kindId) === true;
   if (reach.appKinds && !app) throw missing(ref);
-  if (!app && !role && !(await isNamed(ctx, item, reach))) throw missing(ref);
+  const named = !app && !role && (await isNamed(ctx, item, reach));
+  const managed = !app && !role && !named && (await isManaged(ctx, item, reach));
+  if (!app && !role && !named && !managed) throw missing(ref);
   const kind = await kindById(ctx.db, item.kindId);
   if (!kind) throw missing(ref);
   // A background run may work what a standing delegation in force gives it, as the queue offers it (VAN-2010, VAN-2020).
@@ -106,11 +125,12 @@ export async function findItem(ctx: AppContext, p: Principal, ref: string, r?: R
   const ws = await maybe<{ on: boolean | null; id: string; slug: string; read_only: boolean; disabled_at: Date | null; mirror_live: boolean }>(ctx.db, "select (settings->'approvals'->>'self_approve')::boolean as on, id, slug, read_only, disabled_at, exists (select 1 from workspace_mirrors m where m.workspace_id = w.id and m.live) as mirror_live from workspaces w where id = $1", [item.workspaceId]);
   const selfApprove = ws?.on === true;
   const locked = ws && workspaceLock(ws) !== undefined && p.mirror?.workspaceId !== ws.id ? await lockedItemText(ctx.db, ws, item) : undefined;
-  return { item, kind, caller: { userId: p.userId, teamIds: p.teamIds, ...(readsEstate(p) ? { estate: true as const } : {}), role, agent: isAgent(p), ...(p.agent ? { agentId: p.agent.id } : {}), ...(selfApprove ? { selfApprove } : {}), ...(standing ? { standing } : {}) }, ...(app ? { app: true as const } : {}), ...(locked ? { locked } : {}) };
+  return { item, kind, caller: { userId: p.userId, teamIds: p.teamIds, ...(readsEstate(p) ? { estate: true as const } : {}), role: role ?? (managed ? 'viewer' : undefined), agent: isAgent(p), ...(p.agent ? { agentId: p.agent.id } : {}), ...(selfApprove ? { selfApprove } : {}), ...(standing ? { standing } : {}) }, ...(app ? { app: true as const } : {}), ...(locked ? { locked } : {}), ...(managed ? { managed: true as const } : {}) };
 }
 
 /** Throws 403 unless the caller writes the item's workspace: being named grants moves, and no other write. */
 export function requireAuthor(f: Found): void {
+  requireNotManaged(f);
   if (f.locked) throw forbidden(f.locked);
   if (f.app) return;
   if (f.caller.role === 'viewer') throw forbidden(`you view ${f.item.key}'s workspace and change nothing in it; changes are for people who write it`);
@@ -126,11 +146,23 @@ export function requireAuthor(f: Found): void {
  * holder grants moves alone.
  */
 export function requireWorker(f: Found, members: Members): void {
+  requireNotManaged(f);
   if (f.locked) throw forbidden(f.locked);
   if (f.app || f.caller.role === 'author') return;
   if (worksBy(f.kind.definition, f.item, f.caller, members)) return;
   if (f.caller.role === 'viewer') throw forbidden(`you view ${f.item.key}'s workspace; claiming it and writing its runs are for its workspace's authors and the roles its next moves name`);
   throw forbidden(`${f.item.key} names you, which lets you make the moves its lifecycle gives you; claiming it and writing its runs are for its workspace's authors and the roles its next moves name`);
+}
+
+/** Throws 403 when the caller reads the item only as its owner's manager: they change nothing in it, a watch included (VAN-3108). */
+export function requireNotManaged(f: Pick<Found, 'item' | 'managed'>): void {
+  if (f.managed) throw forbidden(`you read ${f.item.key} as its owner's manager, which changes nothing in it; only its owner and their workspace's writers change it`);
+}
+
+/** Whether the caller reads the item as its owner's manager: a goal in a direct report's personal workspace (VAN-3108). */
+async function isManaged(ctx: AppContext, item: ItemState, r: Reach): Promise<boolean> {
+  if (!r.manages) return false;
+  return !!(await maybe(ctx.db, `select 1 as x from items i where i.id = $1 and ${managedSql('$2')}`, [item.id, r.userId]));
 }
 
 async function isNamed(ctx: AppContext, item: ItemState, r: Reach): Promise<boolean> {

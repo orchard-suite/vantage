@@ -114,5 +114,10 @@ export const GOAL_CSS = `
 .gl-row .gl-warn{flex-basis:100%;margin:0}
 .gl-up{margin:0 0 10px;font-size:var(--fs-s);color:var(--ink2)}
 .gl-boards{display:flex;flex-wrap:wrap;gap:4px 16px;margin:8px 0 0;font-size:var(--fs-s)}
+.gl-total{margin:0 0 10px;font-size:var(--fs-s);color:var(--ink2)}
+.dec-page section > h2 .ct{margin-left:8px;color:var(--muted);font-weight:400}
+.gl-dropped{margin:14px 0 0}
+.gl-dropped summary{cursor:pointer;font-size:var(--fs-s);color:var(--muted)}
+.gl-reports{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 16px}
 @media (max-width:640px){.gl-tiles{grid-template-columns:1fr}.gl-row{margin-left:calc(var(--depth) * 10px)}}
 `;

@@ -477,6 +477,19 @@ export const KindSchema = z
     roles: z.record(z.string().regex(/^[a-z][a-z0-9-]*$/), z.array(z.string().min(1))).optional().describe('Roles a move may name, each to the people (by email) and teams (team:<name>) who hold it'),
     parts: z.array(z.string()).optional().describe('The prefixes of kinds whose items may be parts of one of these'),
     lifecycle: z.string().optional().describe('The id of the lifecycle view in this document that items of the kind follow'),
+    goals: z
+      .object({
+        categories: z.array(z.string().min(1).max(80)).max(50).optional().describe('The values a goal\'s category label may take, as an HR review system names them; a goal with another is flagged on its card, never refused'),
+        contributors: z.boolean().optional().describe('Whether a person\'s own goal may link part-of this kind\'s goals; true when absent'),
+        reviews: z
+          .object({ mid: z.number().int().min(1).max(12).optional(), end: z.number().int().min(1).max(12).optional() })
+          .strict()
+          .optional()
+          .describe('The months the mid-year and year-end reviews are due; 6 and 12 when absent'),
+      })
+      .strict()
+      .optional()
+      .describe('For a kind built on goal (VAN-3108): its review categories, whether personal goals may roll up into its goals, and its review months'),
     stale_days: z.number().int().min(1).max(365).optional().describe('An open item with no event for this many days is stale; the hub works it out and never stores it. Taken from the base unless named here'),
     restate: z
       .record(z.string().regex(/^[a-z][a-z0-9-]*$/), z.string().regex(/^[a-z][a-z0-9-]*$/))

@@ -82,7 +82,8 @@ function spaceLines(c: Ctx, w: FrameWorkspace, s: ShellSpace | undefined): strin
     const rows = kinds.map((k) => line('', kindLabel(k), tab('work', `&kind=${encodeURIComponent(k.prefix)}`), n === `work:${k.prefix}`, k.count)).join('');
     h += `<details class="tn tn-more"${onBoard ? ' open' : ''}><summary class="nv">${ico('right', 12).replace('<svg', '<svg class="tw"')}${ico('board', 14)}<span class="t">Boards</span><span class="ct">${kinds.length}</span></summary><div class="tree">${rows}${line('', 'All boards', tab('work'), n === 'work')}</div></details>`;
   }
-  if (goals.length) h += line(ico('target', 14), 'Goals', `${base}/goals`, n === 'goals' || goals.some((k) => n === `work:${k.prefix}`), goals.reduce((t, k) => t + k.count, 0));
+  // A personal space's Goals line is its owner's goals in every workspace (VAN-3108), so it shows with no goal kind of its own and counts none.
+  if (goals.length || s?.personal) h += line(ico('target', 14), 'Goals', `${base}/goals`, n === 'goals' || goals.some((k) => n === `work:${k.prefix}`), s?.personal ? undefined : goals.reduce((t, k) => t + k.count, 0));
   const seal = '<span class="seal" aria-hidden="true"></span>';
   const records = (prefix?: string): string => `${base}/records${prefix ? `?registry=${encodeURIComponent(prefix)}` : ''}`;
   if (regs.length === 1) h += line(seal, `Records <span class="key">${esc(regs[0]!.prefix)}</span>`, records(), n === 'records' || n === `records:${regs[0]!.prefix}`, regs[0]!.count);

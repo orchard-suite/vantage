@@ -145,8 +145,9 @@ export async function roomModel(ctx: AppContext, p: Principal, ws: { readonly id
  * this year holds none, so a space that plans ahead shows its plan.
  */
 export async function roomGoals(ctx: AppContext, p: Principal, slug: string, year = Number(dayOf().slice(0, 4))): Promise<GoalsView> {
+  const held = (v: GoalsView): boolean => (v.person ? v.person.department.length + v.person.personal.length > 0 : v.goals.length > 0);
   const now = await goalsView(ctx, p, slug, year);
-  if (now.goals.length) return now;
+  if (held(now)) return now;
   const next = await goalsView(ctx, p, slug, year + 1);
-  return next.goals.length ? next : now;
+  return held(next) ? next : now;
 }

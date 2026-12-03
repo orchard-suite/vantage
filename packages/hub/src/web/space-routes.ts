@@ -101,9 +101,9 @@ export function spacePages(ctx: AppContext, frameUser: FrameUserOf, agents: Agen
     const name = spaceName(ws, p.userId);
     const where = program ? `Program in ${scope?.name ?? program.above[program.above.length - 1]?.name ?? 'the estate'}` : scope ? `${ws.kind === 'personal' ? 'Personal space' : 'Space'} in ${scope.name}` : ws.kind === 'personal' ? 'Your own space' : '';
     const visit = at.visiting ? `<div class="banner"><span>You see this ${ws.kind === 'personal' ? 'personal space' : 'workspace'} as an org admin. It is not shared with you, so it stays out of your sidebar. Find it again in Admin, under Workspaces.</span></div>` : '';
-    // Goals are not work (VAN-3085): the Room counts only work, and shows the year's goals on their own.
+    // Goals are not work (VAN-3085): the Room counts only work, and shows the year's goals on their own; a personal Room shows its owner's goals from every workspace (VAN-3108).
     const work = kinds.filter((k) => !isGoal(k.definition));
-    const goals = work.length < kinds.length ? await roomGoals(ctx, p, ws.slug) : undefined;
+    const goals = work.length < kinds.length || ws.kind === 'personal' ? await roomGoals(ctx, p, ws.slug) : undefined;
     const body = roomHtml({ ws, name, room: await roomModel(ctx, p, ws, work, registries, me), ...(goals ? { goals } : {}), docs, docsTotal: docs.length, ...(where ? { where } : {}), me, hasWork: work.length > 0, above: `${visit}${source ? lockLine(ws, source) : ''}`, badges: `${accessPills(ws)}${source ? mirrorHead(source) : ''}`, about: scopesHtml(scope, program), spaceNames: new Map(at.workspaces.map((w) => [w.slug, spaceName(w, p.userId)])) });
     return framed(c, p, at, { title: name, node: 'room', crumbs: [{ label: name }], body, user });
   };

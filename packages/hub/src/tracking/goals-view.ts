@@ -1,17 +1,20 @@
 /**
  * A workspace's goals for one year (VAN-3085): every goal of its goal kinds
  * whose year or period reaches into it, nested under their parents where
- * the parent is in the same view, each with its progress, its weight, and
- * the weights of its siblings, the heaviest first. The API and the hub's goals page read the
- * same view.
+ * the parent is in the same view, each with its progress and its owner's
+ * review weight, the heaviest first. A personal workspace's view is also
+ * its owner's goals in every workspace (VAN-3108), which their manager
+ * reads too, read only. The API, the text space, and the hub's goals page
+ * read the same view.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
-import { badRequest } from '../http.ts';
+import { HttpError, badRequest } from '../http.ts';
 import { dayOf } from '../day.ts';
 import { workspaceAt } from '../text/workspace-at.ts';
 import { findItem } from './access.ts';
-import { goalOf, isGoal, weightsText, type GoalView } from './goal.ts';
+import { goalOf, isGoal, type GoalView } from './goal.ts';
+import { managedWorkspace, personGoals, type PersonGoals } from './my-goals.ts';
 import { kindsIn } from './kinds.ts';
 import { find, type Row } from './read.ts';
 
@@ -39,8 +42,8 @@ export interface GoalsView {
   readonly kinds: readonly { readonly prefix: string; readonly name: string }[];
   readonly goals: readonly GoalRow[];
   readonly total: number;
-  /** The top goals' weights against 100, in words, when they miss it. */
-  readonly weights?: string;
+  /** On a personal workspace: its owner's goals for the year, in every workspace (VAN-3108). */
+  readonly person?: PersonGoals;
   /** The other years a reader may turn to: each year the workspace holds goals in, and this year and next, to plan ahead. */
   readonly years: readonly number[];
 }
@@ -67,9 +70,10 @@ const heaviest = (a: { row: { key: string; weight?: number } }, b: { row: { key:
 
 export async function goalsView(ctx: AppContext, p: Principal, slug: string, year: number): Promise<GoalsView> {
   if (!Number.isInteger(year) || year < 2000 || year > 2100) throw badRequest('a year is four digits, 2000 to 2100');
-  const ws = await workspaceAt(ctx, p, slug, 'viewer');
+  const ws = await goalsWorkspace(ctx, p, slug);
+  const person = ws.owner ? await personGoals(ctx, p, ws.owner, year, ws.managed) : undefined;
   const kinds = (await kindsIn(ctx.db, p.orgId, [ws.id])).filter((k) => isGoal(k.definition));
-  if (!kinds.length) return { workspace: slug, year, kinds: [], goals: [], total: 0, years: otherYears([], year) };
+  if (!kinds.length) return { workspace: ws.slug, year, kinds: [], goals: [], total: 0, years: otherYears([], year), ...(person ? { person } : {}) };
   const page = await find(ctx, p, { kinds: kinds.map((k) => k.prefix), workspaces: [ws.id], year, limit: VIEW_MAX });
   const flat = await Promise.all(
     page.rows.map(async (r) => {
@@ -89,8 +93,23 @@ export async function goalsView(ctx: AppContext, p: Principal, slug: string, yea
         .map(async (x) => ({ ...x.row, ...(parent === undefined && x.parent ? { above: await keyOf(x.parent) } : {}), children: await build(x.id) })),
     );
   const goals = await build(undefined);
-  const top = goals.filter((g) => !g.above && g.state !== 'dropped');
-  const weights = weightsText(top.map((g) => g.weight), `the weights of this workspace's top goals for ${year}`);
   const years = otherYears(await goalYears(ctx, ws.id, kinds.map((k) => k.id)), year);
-  return { workspace: slug, year, kinds: kinds.map((k) => ({ prefix: k.prefix, name: k.name })), goals, total: page.total, ...(weights ? { weights } : {}), years };
+  return { workspace: ws.slug, year, kinds: kinds.map((k) => ({ prefix: k.prefix, name: k.name })), goals, total: page.total, years, ...(person ? { person } : {}) };
+}
+
+/**
+ * The workspace a goals view reads: one the caller opens, or a direct
+ * report's personal workspace, which their manager reads for its goals
+ * alone (VAN-3108). `owner` is set for a personal workspace.
+ */
+async function goalsWorkspace(ctx: AppContext, p: Principal, slug: string): Promise<{ id: string; slug: string; owner?: string; managed: boolean }> {
+  try {
+    const ws = await workspaceAt(ctx, p, slug, 'viewer');
+    return { id: ws.id, slug: ws.slug, ...(ws.kind === 'personal' && ws.owner_user_id ? { owner: ws.owner_user_id } : {}), managed: false };
+  } catch (err) {
+    if (!(err instanceof HttpError) || (err.status !== 404 && err.status !== 403)) throw err;
+    const m = await managedWorkspace(ctx, p, slug);
+    if (!m) throw err;
+    return { id: m.id, slug: m.slug, owner: m.owner, managed: true };
+  }
 }

@@ -14,7 +14,7 @@ import { classOf } from './kinds.ts';
 import { attests, checkMove, membersOf, namedBy } from './gate.ts';
 import { gradeOfMove } from './grade.ts';
 import { CLAIM_MINUTES, NOTE_MAX, RUN_TEXT_MAX, type Claim, type EventData, type ItemState, type RunRecord } from './state.ts';
-import { findItem, requireWorker } from './access.ts';
+import { findItem, requireNotManaged, requireWorker } from './access.ts';
 import { requirePerson } from './apps.ts';
 import { clockOf } from '../day.ts';
 import { actorOf, claimedBy, commit, repeat, type WriteAnswer } from './write.ts';
@@ -151,6 +151,7 @@ export async function ask(ctx: AppContext, p: Principal, ref: string, question: 
   if (q.length > NOTE_MAX) throw badRequest(`a question is at most ${NOTE_MAX} characters`);
   const offered = optionsOf(options);
   const f = await findItem(ctx, p, ref);
+  requireNotManaged(f);
   const def = f.kind.definition;
   const members = await membersOf(ctx.db, p.orgId, def);
   return commit({ ctx, p, key }, f.item.id, async (_tx, before) => {

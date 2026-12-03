@@ -39,6 +39,15 @@ export interface KindDef {
   readonly restate?: Readonly<Record<string, string>>;
   /** Each old label the kind no longer has, to the label its items' value moves to, or `drop` (VAN-3085). */
   readonly relabel?: Readonly<Record<string, string>>;
+  /** A goal kind's own settings (VAN-3108), laid over its base's; the hub's defaults fill what neither names. */
+  readonly goals?: GoalKindSettings;
+}
+
+/** What a goal kind may tailor (VAN-3108): its review categories, whether personal goals roll up into it, and its review months. */
+export interface GoalKindSettings {
+  readonly categories?: readonly string[];
+  readonly contributors?: boolean;
+  readonly reviews?: { readonly mid?: number; readonly end?: number };
 }
 
 export interface KindRow {
@@ -142,6 +151,8 @@ export function kindOf(doc: Document, built?: KindDef): KindDef | undefined {
         ? base!.drawnIn
         : { view: base!.drawnIn.view, kind: base!.prefix };
   const staleDays = k.stale_days ?? base?.staleDays;
+  if (k.goals && root !== 'goal') throw badRequest(`kind ${k.prefix} has a goals block, which only a kind built on goal takes (guide#goals)`);
+  const goals = layGoals(base?.goals, k.goals);
   const def: KindDef = {
     prefix: k.prefix,
     name: k.name,
@@ -158,6 +169,7 @@ export function kindOf(doc: Document, built?: KindDef): KindDef | undefined {
     ...(staleDays !== undefined ? { staleDays } : {}),
     ...(k.restate && Object.keys(k.restate).length ? { restate: k.restate } : {}),
     ...(k.relabel && Object.keys(k.relabel).length ? { relabel: k.relabel } : {}),
+    ...(goals ? { goals } : {}),
   };
   checkKind(def);
   // A kind that draws its own lifecycle over a binding one keeps what binds it.
@@ -165,6 +177,17 @@ export function kindOf(doc: Document, built?: KindDef): KindDef | undefined {
   checkRestate(def);
   checkRelabel(def);
   return def;
+}
+
+/** A kind's goals block laid over its base's: each setting it names takes the base's place. */
+function layGoals(base: GoalKindSettings | undefined, own: NonNullable<Document['kind']>['goals']): GoalKindSettings | undefined {
+  if (!base && !own) return undefined;
+  const categories = own?.categories ?? base?.categories;
+  const contributors = own?.contributors ?? base?.contributors;
+  const mid = own?.reviews?.mid ?? base?.reviews?.mid;
+  const end = own?.reviews?.end ?? base?.reviews?.end;
+  const reviews = { ...(mid !== undefined ? { mid } : {}), ...(end !== undefined ? { end } : {}) };
+  return { ...(categories ? { categories } : {}), ...(contributors !== undefined ? { contributors } : {}), ...(Object.keys(reviews).length ? { reviews } : {}) };
 }
 
 /** What a move keeps from its gate: an approval, people only, an independent review, and proof. */

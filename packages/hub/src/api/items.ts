@@ -240,7 +240,7 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     return c.json(await readingsOf(ctx.dbRead, f.item.id, { ...(before ? { before } : {}), ...(limit ? { limit } : {}) }));
   });
 
-  reg.add({ method: 'get', path: '/workspaces/:workspace/goals', summary: "A workspace's goals for one year (VAN-3085), nested under their parents, each with its progress in two parts, attributed and attested (VAN-3105), weight, measure, children and its owner's own work rolled up by share, and what works toward it; weights names siblings that do not sum to 100", tag: 'items', params: ['workspace'], query: ['year'], auth: 'viewer' });
+  reg.add({ method: 'get', path: '/workspaces/:workspace/goals', summary: "A workspace's goals for one year (VAN-3085), nested under their parents, each with its progress in two parts, attributed and attested (VAN-3105), its owner's review weight, measure, children and its owner's own work rolled up by share, and what works toward it. On a personal workspace, person is its owner's goals in every workspace, Department and Personal, with their review weights summed (VAN-3108); a manager reads a direct report's, read only", tag: 'items', params: ['workspace'], query: ['year'], auth: 'viewer' });
   app.get('/workspaces/:workspace/goals', async (c) => c.json(await goalsView(ctx, principal(c), c.req.param('workspace'), intParam(c.req.query('year'), 'year') ?? Number(dayOf().slice(0, 4)))));
 
   reg.add({ method: 'post', path: '/items/:item/files', summary: 'attach: a file about the work, sent as the request body; the file is stored before the event', tag: 'items', params: ['item'], query: ['name'], auth: 'author' });

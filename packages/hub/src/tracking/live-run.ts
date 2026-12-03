@@ -14,7 +14,7 @@ import { HttpError, badRequest, forbidden } from '../http.ts';
 import { maybe, type Db } from '../db/db.ts';
 import { classOf } from './kinds.ts';
 import { checkMove, membersOf, namedBy } from './gate.ts';
-import { findItem, requireAuthor } from './access.ts';
+import { findItem, requireAuthor, requireNotManaged } from './access.ts';
 import { commit, repeat, type WriteAnswer } from './write.ts';
 import { NEEDS_SOMEONE, NEXT_ROUND, NOTE_MAX, RUN_ACTS, RUN_OUTCOMES, RUN_TEXT_MAX, STEP_STATUSES, needsSomeone, type EventData, type RunAct } from './state.ts';
 
@@ -106,6 +106,7 @@ export async function answerQuestion(ctx: AppContext, p: Principal, ref: string,
   if (!input.option && !words) throw badRequest('an answer picks one of the answers offered (option), or says words (text), or both');
   if (words && words.length > NOTE_MAX) throw badRequest(`an answer is at most ${NOTE_MAX} characters; attach a longer text as a file`);
   const f = await findItem(ctx, p, ref);
+  requireNotManaged(f);
   const def = f.kind.definition;
   const members = await membersOf(ctx.db, p.orgId, def);
   return commit({ ctx, p, key }, f.item.id, async (tx, before) => {

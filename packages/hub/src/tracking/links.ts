@@ -7,7 +7,7 @@
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
-import { maybe } from '../db/db.ts';
+import { maybe, type Db } from '../db/db.ts';
 import { HttpError, badRequest } from '../http.ts';
 import { requireDecision } from '../decisions/read.ts';
 import { loadStored } from '../documents/model.ts';
@@ -17,6 +17,7 @@ import { ITEM_KEY, OWNER_KEY, findItem, type Found } from './access.ts';
 import type { LinkRel } from './state.ts';
 import { isMilestone } from './milestone.ts';
 import { isGoal } from './goal.ts';
+import { goalSettings } from './goal-settings.ts';
 import { prefixTaken, type KindRow } from './kinds.ts';
 import { isRisk } from './risk.ts';
 import { carrierText, commitText, isCarrierTarget, isCommitTarget, isReleaseTarget, isVerifiedTarget, releaseText, verifiedText } from './commit-target.ts';
@@ -91,6 +92,13 @@ export async function heldLink(ctx: AppContext, p: Principal, f: Found, rel: Lin
 
 /** A goal is part of a goal of any kind, in any workspace its writer may read (VAN-3085). */
 export const goalUnderGoal = (child: Pick<KindRow, 'definition'>, parent: Pick<KindRow, 'definition'>): boolean => isGoal(child.definition) && isGoal(parent.definition);
+
+/** Refuses a person's own goal, one in a personal workspace, linking part-of a goal whose kind takes no contributors (VAN-3108). */
+export async function refuseContributor(db: Db, childWorkspaceId: string, parent: Pick<KindRow, 'prefix' | 'definition'>, parentRef: string): Promise<void> {
+  if (goalSettings(parent.definition).contributors) return;
+  const personal = (await db.query<{ kind: string }>('select kind from workspaces where id = $1', [childWorkspaceId]))[0]?.kind === 'personal';
+  if (personal) throw badRequest(`${parentRef}'s kind ${parent.prefix} takes no contributors: a person's own goal may not link part-of it (its goals: block, guide#goals)`);
+}
 
 /** An item never sits under itself: its new parent is not one of its own parts, at any depth. */
 export async function refuseLoop(ctx: AppContext, child: { readonly id: string; readonly key: string }, parent: Found): Promise<void> {

@@ -3,11 +3,14 @@
  * progress as one bar in two shades, both parts over time, a field to
  * measure it, a field for its owner to attest, the attestations with the
  * work each names, its children by share, and what works toward it; and a workspace's goals for one year, nested
- * under their parents. Every change is the same verb the API and the
- * agents call.
+ * under their parents; on a personal workspace, its owner's goals in every
+ * workspace, Department and Personal (VAN-3108). Every change is the same
+ * verb the API and the agents call.
  */
 import type { GoalView } from '../tracking/goal.ts';
 import type { GoalRow, GoalsView } from '../tracking/goals-view.ts';
+import type { PersonGoalRow, PersonGoals } from '../tracking/my-goals.ts';
+import { reviewsText } from '../tracking/goal-settings.ts';
 import { valueText, weightsText } from '../tracking/goal.ts';
 import { totalOf, type Parts, type PartsPoint } from '../tracking/goal-parts.ts';
 import { escapeHtml } from './html.ts';
@@ -106,25 +109,26 @@ export function goalSection(key: string, g: GoalView, page: GoalPage, workspace:
   const attest = page.attests ? `<form class="work-attest gl-form" data-api="${escapeHtml(api)}/attest"><label class="sr-only" for="gl-points">Points to attest</label><input class="field" id="gl-points" name="points" type="number" step="any" min="-100" max="100" required placeholder="Points to add"><label class="sr-only" for="gl-covers">The work it covers</label><input class="field" id="gl-covers" name="note" maxlength="4000" required placeholder="The work it covers"><button class="btn sm ghost">Attest</button></form>` : '';
   const source = m.how === 'source' ? `<p class="gl-src">Updated from ${escapeHtml(m.reads ?? 'its source')} each time its connector runs.</p>` : '';
   const weights = g.weights ? `<p class="gl-warn" role="note">Weights: ${escapeHtml(g.weights)}.</p>` : '';
+  const category = g.category ? `<p class="gl-warn" role="note">${escapeHtml(g.category)}.</p>` : '';
   const vouched = page.attestations.length
     ? `<h3>Attested by its owner, ${g.attestations.points} points</h3><ul class="gl-att">${page.attestations.map((x) => `<li><span class="m">${escapeHtml(x.at.slice(0, 10))}</span><b>${x.points > 0 ? '+' : ''}${x.points}</b><span class="t">${escapeHtml(x.note ?? '')}</span></li>`).join('')}</ul>`
     : '';
   const own = g.own ? `<li><span class="k">Owner</span><span class="t">Its owner's own work</span><span class="m">${g.own.share !== undefined ? `${g.own.share}%` : 'No share'}</span>${progressBar({ ...(g.own.progress !== undefined ? { attributed: g.own.progress } : {}), attested: 0 }, `${key} owner's own work`)}</li>` : '';
   const children = g.children.total
-    ? `<h3>Children${g.children.rolled !== undefined ? `, ${pct(g.children.rolled)} by share` : ''}</h3><ul class="gl-kids">${own}${g.children.rows.map((c) => `<li><a class="k" href="${escapeHtml(itemUrl(c.workspace, c.key))}">${escapeHtml(c.key)}</a><span class="t">${escapeHtml(c.title)}</span><span class="m">${c.weight !== undefined ? `${c.weight}%` : 'No weight'}</span>${progressBar(c, c.key)}</li>`).join('')}</ul>${g.children.hidden ? `<p class="gl-none">${g.children.hidden} more you may not see.</p>` : ''}`
+    ? `<h3>Children${g.children.rolled !== undefined ? `, ${pct(g.children.rolled)} by share` : ''}</h3><ul class="gl-kids">${own}${g.children.rows.map((c) => `<li>${c.closed ? `<span class="k" title="Its title and progress show here; you may not open it">${escapeHtml(c.key)}</span>` : `<a class="k" href="${escapeHtml(itemUrl(c.workspace, c.key))}">${escapeHtml(c.key)}</a>`}<span class="t">${escapeHtml(c.title)}</span><span class="m">${c.share !== undefined ? `${c.share}%` : 'No share'}</span>${progressBar(c, c.key)}</li>`).join('')}</ul>`
     : '';
   const toward = g.toward.total ? `<h3>Toward it</h3><p class="gl-toward">${g.toward.total} ${g.toward.total === 1 ? 'item links' : 'items link'} toward it; ${g.toward.done} done. <a href="#links">See them</a></p>` : '';
   const up = g.parents.length ? `<p class="gl-up">Part of ${g.parents.map((x) => `<a class="link" href="${escapeHtml(itemUrl(x.workspace, x.key))}">${escapeHtml(x.key)}</a> ${escapeHtml(x.title)}${x.share !== undefined ? ` <span class="gl-basis">${x.share}% of it</span>` : ''}`).join('; ')}</p>` : '';
   const year = g.period ? g.period.end.slice(0, 4) : undefined;
   const all = year ? `<a class="gl-all" href="/w/${encodeURIComponent(workspace)}/goals?year=${year}">All goals for ${year}</a>` : '';
-  return `<section class="item-sec gl" id="goal" aria-labelledby="w-goal"><h2 id="w-goal">Goal</h2>${head}${up}${all ? `<p>${all}</p>` : ''}${tiles}${partsChart(page.history)}${form}${attest}${source}${weights}${vouched}${children}${toward}</section>`;
+  return `<section class="item-sec gl" id="goal" aria-labelledby="w-goal"><h2 id="w-goal">Goal</h2>${head}${up}${all ? `<p>${all}</p>` : ''}${tiles}${partsChart(page.history)}${form}${attest}${source}${weights}${category}${vouched}${children}${toward}</section>`;
 }
 
 function goalRowHtml(r: GoalRow, workspace: string, depth: number): string {
   // The weights a row answers for are its children's; its own sit with its siblings, said once above them.
-  const kidsWarn = r.goal.children.total ? weightsText([...(r.goal.own?.share !== undefined ? [r.goal.own.share] : []), ...r.goal.children.rows.map((c) => c.weight)], `the weights of the goals under ${r.key}`) : undefined;
+  const kidsWarn = r.goal.children.total ? weightsText([...(r.goal.own?.share !== undefined ? [r.goal.own.share] : []), ...r.goal.children.rows.map((c) => c.share)], `the shares under ${r.key}`) : undefined;
   const above = r.above ? `<span class="pill" title="The goals it is part of, each with its share">under ${escapeHtml(parentsText(r.goal.parents))}</span>` : '';
-  const self = `<li class="gl-row ${escapeHtml(r.class)}" style="--depth:${depth}"><a class="k" href="${escapeHtml(itemUrl(workspace, r.key))}">${escapeHtml(r.key)}</a><span class="t">${escapeHtml(r.title)}</span>${above}<span class="m">${escapeHtml(r.state)}</span><span class="m">${r.weight !== undefined ? `${r.weight}%` : 'No weight'}</span>${progressBar(r.goal, r.key)}${kidsWarn ? `<span class="gl-warn">${escapeHtml(kidsWarn)}</span>` : ''}</li>`;
+  const self = `<li class="gl-row ${escapeHtml(r.class)}" style="--depth:${depth}"><a class="k" href="${escapeHtml(itemUrl(workspace, r.key))}">${escapeHtml(r.key)}</a><span class="t">${escapeHtml(r.title)}</span>${above}<span class="m">${escapeHtml(r.state)}</span><span class="m" title="Its owner's review weight">${r.weight !== undefined ? `${r.weight}%` : 'No weight'}</span>${progressBar(r.goal, r.key)}${kidsWarn ? `<span class="gl-warn">${escapeHtml(kidsWarn)}</span>` : ''}</li>`;
   return self + r.children.map((c) => goalRowHtml(c, workspace, depth + 1)).join('');
 }
 
@@ -135,12 +139,33 @@ function boards(v: GoalsView): string {
   return `<p class="gl-boards">${v.kinds.map((k) => `<a class="link" href="${escapeHtml(href(k.prefix))}">${escapeHtml(k.prefix)} ${escapeHtml(k.name)} as a board</a>`).join('')}</p>`;
 }
 
-/** A workspace's goals for one year, with the other years that hold goals, and this year and next. */
-export function goalsBody(v: GoalsView, name: string): string {
+/** A workspace's goals for one year, with the other years that hold goals, and this year and next; a personal workspace's are its owner's, in every workspace. */
+export function goalsBody(v: GoalsView, name: string, shown?: { dropped?: boolean }): string {
   const year = (y: number, text: string): string => `<a class="btn ghost sm" href="/w/${encodeURIComponent(v.workspace)}/goals?year=${y}">${escapeHtml(text)}</a>`;
-  const head = `<header class="dec-head"><span class="ref">${escapeHtml(name)} · goals</span><h1>Goals for ${v.year}</h1><div class="ws-meta">${v.years.map((y) => year(y, String(y))).join('')}<span>Each bar shows measured progress, plus what the owner adds.</span></div>${boards(v)}</header>`;
+  const title = v.person ? (v.person.readOnly ? `${v.person.person.name}'s goals for ${v.year}` : `My goals for ${v.year}`) : `Goals for ${v.year}`;
+  const head = `<header class="dec-head"><span class="ref">${escapeHtml(name)} · goals</span><h1>${escapeHtml(title)}</h1><div class="ws-meta">${v.years.map((y) => year(y, String(y))).join('')}<span>Each bar shows measured progress, plus what the owner adds.</span></div>${v.person?.readOnly ? '' : boards(v)}</header>`;
+  if (v.person) return `<div class="dec-page">${head}${personHtml(v.person, v.workspace, shown?.dropped === true)}</div>`;
   if (!v.kinds.length) return `<div class="dec-page">${head}<p class="gl-none">No goals here yet.</p></div>`;
-  const weights = v.weights ? `<p class="gl-warn" role="note">Weights: ${escapeHtml(v.weights)}.</p>` : '';
   const rows = v.goals.length ? `<ul class="gl-list">${v.goals.map((g) => goalRowHtml(g, v.workspace, 0)).join('')}</ul>` : `<p class="gl-none">No goals for ${v.year} yet.</p>`;
-  return `<div class="dec-page">${head}${weights}${rows}</div>`;
+  return `<div class="dec-page">${head}${rows}</div>`;
+}
+
+/** One of a person's goals: its key, title, where it lives, its state, its review weight, and its progress. */
+function personRowHtml(r: PersonGoalRow): string {
+  return `<li class="gl-row ${escapeHtml(r.class)}" style="--depth:0"><a class="k" href="${escapeHtml(itemUrl(r.workspace, r.key))}">${escapeHtml(r.key)}</a><span class="t">${escapeHtml(r.title)}</span><span class="pill" title="The workspace that keeps it">${escapeHtml(r.workspace)}</span><span class="m">${escapeHtml(r.state)}</span><span class="m" title="Review weight">${r.weight !== undefined ? `${r.weight}%` : 'No weight'}</span>${progressBar(r.goal, r.key)}</li>`;
+}
+
+/**
+ * A person's goals for a year (VAN-3108): their review weights summed, the
+ * reviews' months, then Department and Personal, then the dropped goals
+ * folded away, and on their own page, their reports.
+ */
+function personHtml(v: PersonGoals, workspace: string, dropped: boolean): string {
+  const group = (label: string, id: string, rows: readonly PersonGoalRow[], none: string): string => `<section aria-labelledby="gl-${id}"><h2 id="gl-${id}">${label}<span class="ct">${rows.length}</span></h2>${rows.length ? `<ul class="gl-list">${rows.map(personRowHtml).join('')}</ul>` : `<p class="gl-none">${none}</p>`}</section>`;
+  const total = `<p class="gl-total">Review weights: <b>${v.weight}</b> of 100. ${escapeHtml(reviewsText(v.reviews).replace(/^m/, 'M'))}.${v.readOnly ? ' You read these as their manager; only they change them.' : ''}</p>`;
+  const warn = v.weights ? `<p class="gl-warn" role="note">Weights: ${escapeHtml(v.weights)}.</p>` : '';
+  const folded = v.dropped.length ? (dropped ? `<details class="gl-dropped" open><summary>${v.dropped.length} dropped</summary><ul class="gl-list">${v.dropped.map(personRowHtml).join('')}</ul></details>` : `<p class="gl-none"><a class="link" href="/w/${encodeURIComponent(workspace)}/goals?year=${v.year}&amp;dropped=1">Show ${v.dropped.length} dropped</a></p>`) : '';
+  const closed = v.closed ? `<p class="gl-none">${v.closed} more you may not open.</p>` : '';
+  const reports = v.reports.length ? `<section aria-labelledby="gl-reports"><h2 id="gl-reports">Your reports</h2><ul class="gl-reports">${v.reports.map((r) => `<li><a class="link" href="/w/${encodeURIComponent(r.workspace)}/goals?year=${v.year}">${escapeHtml(r.name)}</a></li>`).join('')}</ul></section>` : '';
+  return `${total}${warn}${group('Department', 'dept', v.department, 'No department goals for this year.')}${group('Personal', 'own', v.personal, 'No personal goals for this year.')}${folded}${closed}${reports}`;
 }

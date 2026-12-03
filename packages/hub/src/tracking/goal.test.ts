@@ -1,4 +1,4 @@
-/** Goals (VAN-3085): a measure sets current with a note, parents cascade across workspaces and roll up by weight, weights warn, work links toward a goal, a source measure follows its connector, a journal day notes the goals it names, and the goals view reads one year. */
+/** Goals (VAN-3085, VAN-3108): a measure sets current with a note, parents cascade across workspaces and roll up by share alone, shares warn, work links toward a goal, a source measure follows its connector, a journal day notes the goals it names, and the goals view reads one year. */
 import { describe, expect, test } from 'bun:test';
 import { testApp } from '../testing.ts';
 import { HttpError } from '../http.ts';
@@ -76,7 +76,7 @@ describe('goals', () => {
     expect((await refusal(measure(t.ctx, a, 'PLAN-1', { value: 1 }, 'm3'))).message).toContain('PLAN-1 is not a goal');
   });
 
-  test('a goal sits under a goal in another workspace, and children roll up by weight with a warning when siblings miss 100', async () => {
+  test('a goal sits under a goal in another workspace, and children with no share count the same, whatever their weight (VAN-3108)', async () => {
     const { t, ada } = await seeded();
     const a = ada.principal;
     await put(t.ctx, a, { kind: 'DEPT', title: 'Ship faster', labels: { year: 2027, weight: 100 } }, 'd1');
@@ -88,14 +88,17 @@ describe('goals', () => {
     await measure(t.ctx, a, 'TEAM-2', { value: 2 }, 'm2');
     const c = await card(t, a, 'DEPT-1');
     expect(c.goal?.basis).toBe('children');
-    // (60 * 1 + 30 * 0.5) / 90
-    expect(c.goal?.progress).toBeCloseTo(75 / 90, 6);
-    expect(c.goal?.children.rows.map((r) => r.key)).toEqual(['TEAM-1', 'TEAM-2']);
-    const team = await card(t, a, 'TEAM-2');
-    expect(team.goal?.weights).toBe('the weights of the goals under DEPT-1 sum to 90, not 100');
+    // No link names a share, so each child counts the same: (1 + 0.5) / 2. Their weights, 60 and 30, are review weights and roll up nothing.
+    expect(c.goal?.progress).toBeCloseTo(0.75, 6);
+    expect(c.goal?.children.rows.map((r) => [r.key, r.share])).toEqual([['TEAM-1', undefined], ['TEAM-2', undefined]]);
     const text = (await readText(t.ctx, a, ['DEPT-1'])).text;
-    expect(text).toContain('goal: 83% (83% attributed by children, 0% attested)');
-    expect(text).toContain('2 child goals, 83% rolled up by share');
+    expect(text).toContain('goal: 75% (75% attributed by children, 0% attested)');
+    expect(text).toContain('2 child goals, 75% rolled up by share');
+    // With shares set, the shares decide: (60 * 1 + 30 * 0.5) / 90, and the shares under DEPT-1 warn.
+    await link(t.ctx, a, 'TEAM-1', { rel: 'part-of', target: 'DEPT-1', share: 60 }, 'l3');
+    await link(t.ctx, a, 'TEAM-2', { rel: 'part-of', target: 'DEPT-1', share: 30 }, 'l4');
+    expect((await card(t, a, 'DEPT-1')).goal?.progress).toBeCloseTo(75 / 90, 6);
+    expect((await card(t, a, 'TEAM-2')).goal?.weights).toContain('the shares under DEPT-1 sum to 90, not 100');
   });
 
   test('a goal counts toward several goals, each link up with its share, and each parent rolls up by share (VAN-3104)', async () => {
@@ -113,15 +116,15 @@ describe('goals', () => {
     // Under DEPT-1: (50 * 0.5 + 50 * 1) / 100. Under DEPT-2: TEAM-1 alone.
     expect((await card(t, a, 'DEPT-1')).goal?.progress).toBeCloseTo(0.75, 6);
     expect((await card(t, a, 'DEPT-2')).goal?.progress).toBeCloseTo(0.5, 6);
-    expect((await card(t, a, 'DEPT-1')).goal?.children.rows.map((r) => [r.key, r.weight])).toEqual([['TEAM-1', 50], ['TEAM-2', 50]]);
+    expect((await card(t, a, 'DEPT-1')).goal?.children.rows.map((r) => [r.key, r.share])).toEqual([['TEAM-1', 50], ['TEAM-2', 50]]);
     const team = await card(t, a, 'TEAM-1');
     expect(team.goal?.parents.map((x) => [x.key, x.share])).toEqual([['DEPT-1', 50], ['DEPT-2', 100]]);
-    expect(team.goal?.weights).toBeUndefined();
+    expect(team.goal?.weights ?? '').not.toContain('the shares under');
     expect(team.related.chain.map((x) => x.key)).toEqual(['DEPT-1']);
     expect((await card(t, a, 'DEPT-2')).related.parts.map((x) => x.key)).toEqual(['TEAM-1']);
     // Linking the same parent again changes the share; the change shows in the parent's warning.
     expect((await link(t.ctx, a, 'TEAM-1', { rel: 'part-of', target: 'DEPT-1', share: 40 }, 'l4')).line).toBe('TEAM-1 part-of DEPT-1, a share of 40');
-    expect((await card(t, a, 'TEAM-2')).goal?.weights).toBe('the weights of the goals under DEPT-1 sum to 90, not 100');
+    expect((await card(t, a, 'TEAM-2')).goal?.weights).toContain('the shares under DEPT-1 sum to 90, not 100');
     expect((await readText(t.ctx, a, ['TEAM-1'])).text).toContain('part of DEPT-1 (share 40), DEPT-2 (share 100)');
   });
 
@@ -218,7 +221,7 @@ describe('goals', () => {
     expect((await readText(t.ctx, a, ['DEPT-1#measure'])).text).toContain('read from catalog:svc-orders#open_incidents');
   });
 
-  test("the goals view reads a workspace's year, nested under parents, with the top goals' weights", async () => {
+  test("the goals view reads a workspace's year, nested under parents", async () => {
     const { t, ada, ws } = await seeded();
     const a = ada.principal;
     await put(t.ctx, a, { kind: 'DEPT', title: 'Ship faster', labels: { year: 2027, weight: 70 } }, 'd1');
@@ -228,7 +231,6 @@ describe('goals', () => {
     const v = await goalsView(t.ctx, a, ws.slug, 2027);
     expect(v.goals.map((g) => g.key)).toEqual(['DEPT-1', 'DEPT-2']);
     expect(v.goals[0]!.children.map((g) => g.key)).toEqual(['DEPT-3']);
-    expect(v.weights).toBe("the weights of this workspace's top goals for 2027 sum to 90, not 100");
     expect(await outline(t.ctx, a, parseAddress('DEPT#2027'))).toContain('DEPT-2');
     expect(await outline(t.ctx, a, parseAddress('DEPT#2027'))).not.toContain('DEPT-4');
     const api = await t.json(`/api/v1/workspaces/${ws.slug}/goals?year=2027`, { headers: ada.headers });

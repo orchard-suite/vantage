@@ -2,14 +2,15 @@
  * The link write (VAN-3006): an item links to another item, a box, a view,
  * a decision record, or proof, and takes a link away. A goal links up to
  * several goals, each link with its share of that parent (VAN-3104); work
- * keeps one parent.
+ * keeps one parent. A personal goal links up only to a goal kind that takes
+ * contributors (VAN-3108).
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { badRequest } from '../http.ts';
 import { LINK_RELS, type EventData, type ItemState, type LinkRel } from './state.ts';
 import { findItem, requireAuthor } from './access.ts';
-import { heldLink, linkTarget } from './links.ts';
+import { heldLink, linkTarget, refuseContributor } from './links.ts';
 import { askCommitCheck, namedCommit } from './commit-check.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { isGoal } from './goal.ts';
@@ -30,7 +31,9 @@ export async function link(ctx: AppContext, p: Principal, ref: string, input: { 
   // Taking a link away finds the one the item holds, never the thing it names, which may be gone.
   const target = input.remove ? await heldLink(ctx, p, f, rel, input.target) : await linkTarget(ctx, p, f, rel, input.target);
   // A goal sits under several goals, each link up with its share of that parent (VAN-3104).
-  const goalUp = rel === 'part-of' && !input.remove && target !== undefined && isGoal(f.kind.definition) && (await targetIsGoal(ctx, target));
+  const up = rel === 'part-of' && !input.remove && target !== undefined && isGoal(f.kind.definition) ? await goalKindOf(ctx, target) : undefined;
+  const goalUp = up !== undefined;
+  if (up) await refuseContributor(ctx.db, f.item.workspaceId, up, input.target);
   const share = input.share;
   if (share !== undefined && (input.remove || !goalUp)) throw badRequest('a share belongs only on a goal linked part-of a goal: its share of that parent, 0 to 100 (VAN-3104)');
   if (share !== undefined && !(Number.isFinite(share) && share >= 0 && share <= 100)) throw badRequest(`a share is a number from 0 to 100; got ${share}`);
@@ -53,8 +56,8 @@ export async function link(ctx: AppContext, p: Principal, ref: string, input: { 
   });
 }
 
-/** Whether a kept item id names a goal. */
-async function targetIsGoal(ctx: AppContext, id: string): Promise<boolean> {
-  const row = await ctx.db.query<{ definition: KindRow['definition'] }>('select k.definition from items i join item_kinds k on k.id = i.kind_id where i.id = $1', [id]);
-  return row[0] ? isGoal(row[0].definition) : false;
+/** The goal kind of a kept item id, or undefined when it names no goal. */
+async function goalKindOf(ctx: AppContext, id: string): Promise<Pick<KindRow, 'prefix' | 'definition'> | undefined> {
+  const row = (await ctx.db.query<Pick<KindRow, 'prefix' | 'definition'>>('select k.prefix, k.definition from items i join item_kinds k on k.id = i.kind_id where i.id = $1', [id]))[0];
+  return row && isGoal(row.definition) ? row : undefined;
 }
