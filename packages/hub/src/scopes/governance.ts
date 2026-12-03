@@ -124,5 +124,5 @@ export function changeText(c: GovernanceChange): string {
   if (c.what === 'rules_from') return c.from ? `${c.scope} takes house lines from ${c.from}` : `${c.scope} takes house lines from its parent`;
   if (!c.grant) return `${c.scope} takes back topic ${c.topic}`;
   const to = c.grant.owner !== undefined ? `scope ${c.grant.owner}` : `workspace ${c.grant.workspace}`;
-  return `${c.scope} hands topic ${c.topic} to ${to}${c.grant.steward ? `, steward ${c.grant.steward}` : ''}${c.grant.applies ? `; it applies ${c.grant.applies}` : ''}`;
+  return `${c.scope} hands topic ${c.topic}${c.grant.name ? ` (${c.grant.name})` : ''} to ${to}${c.grant.steward ? `, steward ${c.grant.steward}` : ''}${c.grant.applies ? `; it applies ${c.grant.applies}` : ''}`;
 }

@@ -694,8 +694,8 @@ export interface IndexTarget {
   tree and its source are an admin's to change; a workspace's scope is its
   owner's. A scope may hand out topics (VAN-3075): `topics:` maps a topic
   name to `{ owner: <scope> }` or `{ workspace: <slug> }`, an optional
-  steward, and `applies:`, the sentence that says when a reader is in the
-  domain. `packages/hub/src/scopes/topics.ts` answers which workspaces
+  steward, an optional `name:` a person reads ("AI"), and `applies:`, the
+  sentence that says when a reader is in the domain. `packages/hub/src/scopes/topics.ts` answers which workspaces
   hold a topic where.
 - Governance the hub keeps (VAN-3091, VAN-3092). The chart (scopes,
   parents, groups, programs, facets) comes from the catalog when one is
@@ -718,8 +718,8 @@ export interface IndexTarget {
   estate's own lines come down the parent always. Scopes build after both
   their parent and their `rules_from`. An edition pins the domains its
   lines reach by (`domains`: topic, handing scope, owner or workspace,
-  steward, applies), and its text and page group domain lines by domain
-  ahead of the house lines. A proposed record states its line's reach in
+  steward, name, applies), and its text and page group domain lines by
+  domain ahead of the house lines, one group per domain. A proposed record states its line's reach in
   words on its page and outline.
 - Department homes (VAN-3093). The tree's `homes:` names the kinds of
   scope that get a home; a scope's home binding is a governance event

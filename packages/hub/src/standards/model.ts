@@ -145,6 +145,8 @@ export interface DomainPin {
   readonly owner?: string;
   readonly workspace?: string;
   readonly steward?: string;
+  /** How a person reads the topic, such as AI. */
+  readonly name?: string;
   /** When a reader is in the domain, in one sentence. */
   readonly applies?: string;
 }

@@ -32,7 +32,7 @@ function depths(scopes: readonly Scope[]): Map<string, number> {
 function handOffs(v: GovernanceView, s: Scope): string {
   const rows = Object.entries(s.topics).map(([topic, g]) => {
     const to = g.owner !== undefined ? nameOf(v, g.owner) : `workspace ${g.workspace}`;
-    return `<li><span class="pill info">${escapeHtml(topic)}</span> ${escapeHtml(`to ${to}${g.steward ? `, lead ${g.steward}` : ''}`)}${g.applies ? `<br><span class="pol-from">${escapeHtml(`Applies ${g.applies}`)}</span>` : '<br><span class="pol-from">No "applies when" set yet.</span>'}</li>`;
+    return `<li><span class="pill info">${escapeHtml(g.name ? `${g.name} (${topic})` : topic)}</span> ${escapeHtml(`to ${to}${g.steward ? `, lead ${g.steward}` : ''}`)}${g.applies ? `<br><span class="pol-from">${escapeHtml(`Applies ${g.applies}`)}</span>` : '<br><span class="pol-from">No "applies when" set yet.</span>'}</li>`;
   });
   return rows.length ? `<ul class="gov-hand">${rows.join('')}</ul>` : '';
 }
@@ -46,6 +46,7 @@ function editor(v: GovernanceView, s: Scope): string {
 <label class="pol-f">Topic to hand out, change, or take back<input class="field" name="topic" placeholder="platform" pattern="[a-z][a-z0-9-]{0,39}"></label>
 <label class="pol-f">Given to area<select class="field" name="owner">${options(undefined, 'Take it back')}</select></label>
 <label class="pol-f">Lead<input class="field" name="steward" placeholder="the area's lead when empty"></label>
+<label class="pol-f">Name<input class="field" name="name" maxlength="40" placeholder="the topic with a capital when empty"></label>
 <label class="pol-f pol-wide">Applies<input class="field" name="applies" maxlength="200" placeholder="when you build on or change the cloud platform"></label>
 <div class="pol-acts"><button class="btn sm" data-gov-act="preview">Preview</button><button class="btn sm primary" data-gov-act="save">Save</button></div>
 <p class="pol-out gov-answer" aria-live="polite"></p></form>`;
@@ -81,7 +82,7 @@ export function governanceHtml(v: GovernanceView): string {
 
 /** Preview and Save send one batch from a scope's form; Undo previews, then undoes on a second press. */
 export const GOVERNANCE_SCRIPT = `(function(){function show(box,j){var m=(j.moves||[]).map(function(x){return x.scope+' version '+x.edition+(x.added.length?': gains '+x.added.join(', '):'')+(x.removed.length?(x.added.length?';':':')+' loses '+x.removed.join(', '):'')});box.textContent=(j.status==='unchanged'?'Nothing changes.':(j.status==='dry run'?'Would change: ':'Saved: ')+j.changes.join('; ')+'. '+(m.length?m.join('. ')+'.':'No rule moves.')+' '+j.editions+' versions update.')}
-function changes(f){var s=f.getAttribute('data-gov-scope'),out=[],rf=f.querySelector('[name=rules_from]');if(rf.value!==(rf.getAttribute('data-was')||''))out.push({what:'rules_from',scope:s,from:rf.value||null});var t=f.querySelector('[name=topic]').value.trim();if(t){var o=f.querySelector('[name=owner]').value,st=f.querySelector('[name=steward]').value.trim(),ap=f.querySelector('[name=applies]').value.trim();out.push({what:'topic',scope:s,topic:t,grant:o?Object.assign({owner:o},st?{steward:st}:{},ap?{applies:ap}:{}):null})}return out}
+function changes(f){var s=f.getAttribute('data-gov-scope'),out=[],rf=f.querySelector('[name=rules_from]');if(rf.value!==(rf.getAttribute('data-was')||''))out.push({what:'rules_from',scope:s,from:rf.value||null});var t=f.querySelector('[name=topic]').value.trim();if(t){var o=f.querySelector('[name=owner]').value,st=f.querySelector('[name=steward]').value.trim(),nm=f.querySelector('[name=name]').value.trim(),ap=f.querySelector('[name=applies]').value.trim();out.push({what:'topic',scope:s,topic:t,grant:o?Object.assign({owner:o},st?{steward:st}:{},nm?{name:nm}:{},ap?{applies:ap}:{}):null})}return out}
 document.querySelectorAll('.gov-edit [name=rules_from]').forEach(function(x){x.setAttribute('data-was',x.value)});
 document.addEventListener('click',function(e){var b=e.target.closest('[data-gov-act],[data-gov-undo],[data-gov-home]');if(!b)return;e.preventDefault();
 if(b.hasAttribute('data-gov-home')){vtSend('POST','/api/v1/governance/domains/homes',{scope:b.getAttribute('data-gov-home')}).then(function(){location.reload()}).catch(function(x){b.parentNode.textContent=(x&&x.message)||'Could not save. Try again.'});return}
