@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.138.1](https://github.com/orchard-suite/vantage/compare/v4.138.0...v4.138.1) (2026-12-03)
+
+### Bug Fixes
+
+* **vantage:** one standard band per topic ([62d9a44](https://github.com/orchard-suite/vantage/commit/62d9a44a766f01a530afcab3caf2c9131810b1d4))
+
 ## [4.138.0](https://github.com/orchard-suite/vantage/compare/v4.137.0...v4.138.0) (2026-12-03)
 
 ### Features
