@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.135.0](https://github.com/orchard-suite/vantage/compare/v4.134.5...v4.135.0) (2026-12-03)
+
+### Features
+
+* **vantage:** goals show attributed and attested ([1bcedbf](https://github.com/orchard-suite/vantage/commit/1bcedbfd34fe3a1f94c59a68256a0a0965cd8fef))
+
 ## [4.134.5](https://github.com/orchard-suite/vantage/compare/v4.134.4...v4.134.5) (2026-12-03)
 
 ### Bug Fixes
