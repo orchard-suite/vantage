@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.133.0](https://github.com/orchard-suite/vantage/compare/v4.132.0...v4.133.0) (2026-12-03)
+
+### Features
+
+* **vantage:** queries join alternatives with or ([0f2aded](https://github.com/orchard-suite/vantage/commit/0f2aded168bad7de3c7bf92b64281d369f737c24))
+
 ## [4.132.0](https://github.com/orchard-suite/vantage/compare/v4.131.2...v4.132.0) (2026-12-03)
 
 ### Features
