@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.139.1](https://github.com/orchard-suite/vantage/compare/v4.139.0...v4.139.1) (2026-12-03)
+
+### Bug Fixes
+
+* **vantage:** store load rows on postgres ([07c3850](https://github.com/orchard-suite/vantage/commit/07c3850c46062b6a2525e06a7459eeb0a3599272))
+
 ## [4.139.0](https://github.com/orchard-suite/vantage/compare/v4.138.1...v4.139.0) (2026-12-03)
 
 ### Features
