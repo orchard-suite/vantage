@@ -46,9 +46,9 @@ export async function unansweredMentions(ctx: AppContext, p: Principal, now = Da
   return recent.filter((m) => !replied.has(m.commentId));
 }
 
-/** The reader's Desk, with the work it was folded from for the Floor column. */
-export async function readDesk(ctx: AppContext, p: Principal, names: (slug: string) => string): Promise<{ desk: Desk; mine: Mine }> {
-  const m = await mine(ctx, p);
+/** The reader's Desk, with the work it was folded from for the Floor column. With elsewhere false, only the rows the hub holds. */
+export async function readDesk(ctx: AppContext, p: Principal, names: (slug: string) => string, opts: { readonly elsewhere?: boolean } = {}): Promise<{ desk: Desk; mine: Mine }> {
+  const m = await mine(ctx, p, undefined, opts);
   const [{ proposals, insights }, mentions, unreported, unproven] = await Promise.all([
     formKeys(ctx, p.orgId, m.waiting.rows.map((r) => r.key)),
     unansweredMentions(ctx, p),

@@ -133,8 +133,8 @@ function spaceOf(w: AccessibleWorkspace, userId: string, kinds: ShellSpace['kind
   };
 }
 
-/** The reader's frame model. A caller with no person behind it (a connector) gets the empty one. */
-export async function shellNav(ctx: AppContext, p: Principal): Promise<ShellNav> {
+/** The reader's frame model. A caller with no person behind it (a connector) gets the empty one. desk is the Desk's count when the page read it already. */
+export async function shellNav(ctx: AppContext, p: Principal, desk?: number): Promise<ShellNav> {
   const workspaces = await memberWorkspaces(ctx.db, p);
   const [scopes, prefs, kinds, registries, starred, badges] = await Promise.all([
     readerScopes(ctx, p.orgId, workspaces),
@@ -142,7 +142,7 @@ export async function shellNav(ctx: AppContext, p: Principal): Promise<ShellNav>
     kindsIn(ctx.dbRead, p.orgId, workspaces.map((w) => w.id)),
     listRegistries(ctx, p),
     starredDocuments(ctx, p.userId, workspaces),
-    railBadges(ctx, p),
+    railBadges(ctx, p, desk),
   ]);
   const held = await heldIn(ctx, p, workspaces.filter((w) => w.mirror_live).map((w) => w.id));
   const counts = await spaceCounts(ctx, p, kinds.map((k) => k.prefix), registries.map((r) => r.id));

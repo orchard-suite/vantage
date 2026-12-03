@@ -94,7 +94,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
   const secure = ctx.config.PUBLIC_URL.startsWith('https://');
   const agents = agentSetup(ctx.config.PUBLIC_URL, ctx.config.AGENT_SETUP);
   /** Who the sidebar shows as signed in, and what it offers them. */
-  const frameUser = async (p: Principal): Promise<HomeUser & { readonly admin: boolean }> => ({
+  const frameUser = async (p: Principal, desk?: number): Promise<HomeUser & { readonly admin: boolean }> => ({
     id: p.userId,
     ...(await readerIdentity(ctx.db, p)),
     signOut: p.via === 'session',
@@ -103,7 +103,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     theme: readerTheme(p),
     ...(keepsFavorites(p) ? { favorites: await favoriteState(ctx.db, p.orgId, p.userId) } : {}),
     ...(p.viewAs ? { viewing: await viewing(p, p.viewAs.by) } : {}),
-    shell: await shellNav(ctx, p),
+    shell: await shellNav(ctx, p, desk),
   });
   /** The banner's model while an admin views as this person (VAN-2019). */
   const space = spacePages(ctx, frameUser, agents);
@@ -131,7 +131,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     if (show === 'mentions') return c.redirect('/?tab=mentioned', 301);
     const place: FramePlace = { kind: 'home' };
     const csrf = c.get('csrf');
-    const desk = await deskPage(ctx, p, { nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces, documents, agents, ...(c.req.query('tab') ? { tab: c.req.query('tab')! } : {}), ...(c.req.query('open') ? { open: c.req.query('open')! } : {}) });
+    const desk = await deskPage(ctx, p, { nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: (desk) => frameUser(p, desk), workspaces, documents, agents, ...(c.req.query('tab') ? { tab: c.req.query('tab')! } : {}), ...(c.req.query('open') ? { open: c.req.query('open')! } : {}) });
     if (desk) return c.html(desk);
     // A first run, with nothing on the Desk and nowhere to work yet, meets the Welcome instead (first-run.ts).
     const holds = { mine: await mine(ctx, p), told: await personNotifications(ctx, p.userId, 20), mentions: await listMentions(ctx, p) };

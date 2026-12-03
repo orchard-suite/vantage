@@ -940,7 +940,9 @@ export interface IndexTarget {
     on the picked space.
   - The rail's badges: Desk counts what waits on the reader as My work
     counts it, read again only when an item event, a record, or a
-    conflict changed; Floor counts the reader's agents at work now.
+    conflict changed, with the approvals other systems hold asked live
+    beside it; the Desk page hands in the count it read, so nothing is
+    asked twice. Floor counts the reader's agents at work now.
   - Notifications (`/settings/notifications`): each kind as one row with
     its channel: Desk and email, Desk only, or off.
   - Tokens and connections (`/settings/tokens`): the agents acting for the

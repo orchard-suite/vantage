@@ -62,6 +62,29 @@ describe('approvals from other systems', () => {
     expect(work.headers.get('location')).toBe('/');
   });
 
+  test('are asked once a page, and the rail counts them beside the Desk rows the hub keeps', async () => {
+    const s = await seeded();
+    const asks = (): number => s.net.calls.filter((c) => c.url.includes('/v1/mine/approvals')).length;
+    const badge = (html: string): number => Number(/<span class="rb-badge" aria-label="(\d+) wait on you">/.exec(html)?.[1] ?? '0');
+    const home = await s.page('/');
+    expect(asks()).toBe(1);
+    expect(badge(home)).toBe(1);
+    // Another page asks the catalog for the badge, and reads the hub's own rows only when one moved.
+    let queries = 0;
+    const db = s.t.ctx.db;
+    const counted = { ...db, query: ((text: string, params?: readonly unknown[]) => (queries++, db.query(text, params))) as typeof db.query };
+    Object.assign(s.t.ctx, { db: counted, dbRead: counted });
+    const first = await s.page('/library');
+    const once = queries;
+    queries = 0;
+    const again = await s.page('/library');
+    expect(badge(first)).toBe(1);
+    expect(badge(again)).toBe(1);
+    expect(asks()).toBe(3);
+    expect(queries).toBeLessThan(once);
+    Object.assign(s.t.ctx, { db, dbRead: db });
+  });
+
   test('are decided on the Desk stage with the acts it can draw; the rest open in the owning system', async () => {
     const s = await seeded();
     const stage = await s.page(`/desk/stage?row=${encodeURIComponent('approval:orrery/run/r1')}`);

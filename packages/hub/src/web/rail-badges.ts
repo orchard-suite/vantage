@@ -7,14 +7,17 @@
  * events, records, conflicts, comments, and the day, so its count is kept
  * per person beside the newest of those and read again only when one
  * moved, when the day turns, or when a mention it counts ages off the
- * Desk. A hub that reads approvals from another system counts every time,
- * since that system changes without the hub hearing.
+ * Desk. Approvals another system holds (VAN-5013) change without the hub
+ * hearing, so they are asked live and added to the kept count; a page
+ * that read the Desk already hands its count in, and nothing is asked
+ * twice.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { maybe } from '../db/db.ts';
 import { dayOf } from '../day.ts';
 import { MENTION_DAYS, readDesk } from '../desk/read.ts';
+import { waitingElsewhere } from '../catalog/ask.ts';
 
 export interface RailBadges {
   readonly desk: number;
@@ -38,22 +41,25 @@ async function changeMark(ctx: AppContext, orgId: string): Promise<string> {
   return `${row?.mark ?? ''}|${dayOf()}`;
 }
 
-/** The Desk queue's All count for the reader: the number the Desk's own heading shows. */
-export async function deskCount(ctx: AppContext, p: Principal, now = Date.now()): Promise<number> {
+/** The Desk rows the hub holds itself, kept until something they are folded from moves. */
+async function heldCount(ctx: AppContext, p: Principal, now: number): Promise<number> {
   const key = `${p.orgId}\n${p.userId}`;
   const mark = await changeMark(ctx, p.orgId);
   const kept = deskCounts.get(key);
   if (kept && kept.mark === mark && now < kept.until) return kept.n;
-  const { desk, mine } = await readDesk(ctx, p, (slug) => slug);
-  const n = desk.counts.all;
+  const { desk } = await readDesk(ctx, p, (slug) => slug, { elsewhere: false });
   deskCounts.delete(key);
-  if (mine.elsewhere === undefined) {
-    // A mention leaves the Desk when it ages past its days, with no change to mark it.
-    const ages = [...desk.rows, ...desk.mentioned].filter((r) => r.form === 'mention').map((r) => Date.parse(r.at) + MENTION_DAYS * 86_400_000);
-    deskCounts.set(key, { mark, until: ages.length ? Math.min(...ages) : Number.POSITIVE_INFINITY, n });
-    if (deskCounts.size > KEPT) deskCounts.delete(deskCounts.keys().next().value!);
-  }
-  return n;
+  // A mention leaves the Desk when it ages past its days, with no change to mark it.
+  const ages = [...desk.rows, ...desk.mentioned].filter((r) => r.form === 'mention').map((r) => Date.parse(r.at) + MENTION_DAYS * 86_400_000);
+  deskCounts.set(key, { mark, until: ages.length ? Math.min(...ages) : Number.POSITIVE_INFINITY, n: desk.counts.all });
+  if (deskCounts.size > KEPT) deskCounts.delete(deskCounts.keys().next().value!);
+  return desk.counts.all;
+}
+
+/** The Desk queue's All count for the reader: the number the Desk's own heading shows. Each approval from another system is one row of its own. */
+export async function deskCount(ctx: AppContext, p: Principal, now = Date.now()): Promise<number> {
+  const [held, elsewhere] = await Promise.all([heldCount(ctx, p, now), waitingElsewhere(ctx, p)]);
+  return held + new Set(elsewhere?.rows.map((r) => r.key) ?? []).size;
 }
 
 /** How many of the reader's agents hold a live claim now: one count. */
@@ -62,7 +68,8 @@ export async function floorCount(ctx: AppContext, p: Principal): Promise<number>
   return row?.n ?? 0;
 }
 
-export async function railBadges(ctx: AppContext, p: Principal): Promise<RailBadges> {
-  const [desk, floor] = await Promise.all([deskCount(ctx, p), floorCount(ctx, p)]);
-  return { desk, floor };
+/** The rail's badges; desk is the Desk's count when the page read it already. */
+export async function railBadges(ctx: AppContext, p: Principal, desk?: number): Promise<RailBadges> {
+  const [counted, floor] = await Promise.all([desk ?? deskCount(ctx, p), floorCount(ctx, p)]);
+  return { desk: counted, floor };
 }

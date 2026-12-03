@@ -54,7 +54,8 @@ async function drawStage(ctx: AppContext, p: Principal, desk: Desk, m: Mine, lis
 export interface DeskPageInput {
   readonly nonce: string;
   readonly csrf?: string;
-  readonly user: HomeUser;
+  /** The signed-in reader for the frame, given the Desk's count so the rail's badge reads nothing again. */
+  readonly user: (desk: number) => Promise<HomeUser>;
   readonly workspaces: readonly AccessibleWorkspace[];
   readonly documents: readonly HomeDocument[];
   readonly agents: AgentSetup;
@@ -70,14 +71,13 @@ export async function deskPage(ctx: AppContext, p: Principal, i: DeskPageInput):
   const tab = TABS.find((t) => t === i.tab) ?? 'all';
   const list = rowsOf(desk, tab);
   const row = list.find((r) => r.id === i.open) ?? list[0];
-  const stage = await drawStage(ctx, p, desk, mine, list, row);
+  const [stage, told, runs, user] = await Promise.all([drawStage(ctx, p, desk, mine, list, row), personNotifications(ctx, p.userId, 20), floorRuns(ctx, p, { person: p.userId }), i.user(desk.counts.all)]);
+  const floor = floorGroups(runs);
   const { spaces, shared, starred } = frameWorkspaces(i.workspaces, i.documents, p.userId);
   ctx.log.debug('desk.render', { userId: p.userId, rows: desk.rows.length, tab, open: row?.id ?? null });
-  const told = await personNotifications(ctx, p.userId, 20);
-  const floor = floorGroups(await floorRuns(ctx, p, { person: p.userId }));
   const body = deskBody({ desk, mine, floor: { working: floor.working, stopped: floor.stopped, reader: p.userId }, told, tab, ...(row ? { open: row.id } : {}), stage, names });
   return appPage(
-    { title: desk.counts.all ? `Desk (${desk.counts.all})` : 'Desk', nonce: i.nonce, ...(i.csrf ? { csrf: i.csrf } : {}), user: i.user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'home' }, agents: i.agents, crumbs: [{ label: 'Desk' }], body },
+    { title: desk.counts.all ? `Desk (${desk.counts.all})` : 'Desk', nonce: i.nonce, ...(i.csrf ? { csrf: i.csrf } : {}), user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'home' }, agents: i.agents, crumbs: [{ label: 'Desk' }], body },
     DESK_SCRIPT + LIVE_SCRIPT,
   );
 }
