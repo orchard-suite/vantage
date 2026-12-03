@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.134.3](https://github.com/orchard-suite/vantage/compare/v4.134.2...v4.134.3) (2026-12-03)
+
+### Bug Fixes
+
+* **vantage:** a slide timeout says what chromium said ([8651939](https://github.com/orchard-suite/vantage/commit/8651939e462938527acc1a419fb852d2cae6cb1f))
+
 ## [4.134.2](https://github.com/orchard-suite/vantage/compare/v4.134.1...v4.134.2) (2026-12-03)
 
 ### Bug Fixes
