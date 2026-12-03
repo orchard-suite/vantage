@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.134.4](https://github.com/orchard-suite/vantage/compare/v4.134.3...v4.134.4) (2026-12-03)
+
+### Bug Fixes
+
+* **vantage:** say what an insight means on the desk ([e9f92ba](https://github.com/orchard-suite/vantage/commit/e9f92ba0b1c2e74cf01bc379cc12377f57d53b62))
+
 ## [4.134.3](https://github.com/orchard-suite/vantage/compare/v4.134.2...v4.134.3) (2026-12-03)
 
 ### Bug Fixes
