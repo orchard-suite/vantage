@@ -1,0 +1,27 @@
+{
+ "isLast": true,
+ "startAt": 0,
+ "maxResults": 50,
+ "values": [
+  {
+   "id": 1,
+   "name": "BCN board",
+   "type": "kanban"
+  },
+  {
+   "id": 2,
+   "name": "Ada's BCN board",
+   "type": "kanban"
+  },
+  {
+   "id": 3,
+   "name": "Bob's BCN board",
+   "type": "kanban"
+  },
+  {
+   "id": 4,
+   "name": "Client view",
+   "type": "kanban"
+  }
+ ]
+}

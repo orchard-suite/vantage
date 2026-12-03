@@ -7,15 +7,17 @@ import { hubFiles } from '../../runner.ts';
 import { BatchSchema, splitBatch, WARNINGS_MAX, type Batch } from '../../batch.ts';
 import type { Ticket } from '../../trackers/ticket.ts';
 import { jiraMirrorConnector, JiraMirrorConfigSchema, OVERLAP_MINUTES } from './jira-mirror.ts';
+import { setupRoutes } from '../../trackers/jira-setup.test.ts';
 
 const dir = `${import.meta.dir}/../../trackers/fixtures`;
 const config = JiraMirrorConfigSchema.parse({ url: 'https://example.atlassian.net', project: 'BCN', email: 'ada@example.com', token: 'https://vault.example.com/secrets/jira' });
 
 const [BCN1] = (JSON.parse(readFileSync(`${dir}/jira-search.json`, 'utf8')) as { issues: unknown[] }).issues;
 
-/** The site; `changed: false` answers a search with nothing, `file` is the status the attachment's download answers, `issue` the status BCN-1 answers by key, in bulk and alone. */
-function site(o: { changed?: boolean; file?: number; issue?: number } = {}) {
+/** The site; `setup` is the status its project's statuses answer, `changed: false` answers a search with nothing, `file` is the status the attachment's download answers, `issue` the status BCN-1 answers by key, in bulk and alone. */
+function site(o: { changed?: boolean; file?: number; issue?: number; setup?: number } = {}) {
   return fixtureFetch(dir, [
+    ...setupRoutes(o.setup ? { refused: o.setup } : {}),
     { match: /\/issue\/bulkfetch$/, json: { issues: o.issue === 404 ? [] : [BCN1], issueErrors: [] } },
     o.changed === false ? { match: /\/search\/jql$/, json: { issues: [], isLast: true } } : { match: /\/search\/jql$/, file: 'jira-search.json' },
     { match: /\/comment\?startAt=1/, json: { comments: [] } },
@@ -31,6 +33,25 @@ function run(kept = keptStore(), files: Uint8Array[] = [], o: Parameters<typeof 
 }
 
 describe('jira mirror connector (VAN-3076)', () => {
+  test("every run carries the project's setup after its tickets; a setup Jira refuses is a warning, and the tickets still go (VAN-3052)", async () => {
+    const [batch] = await run().batches;
+    expect(batch!.setup!.statuses).toHaveLength(7);
+    expect(batch!.setup!.boards.map((b) => b.name)).toEqual(['BCN board', "Ada's BCN board", "Bob's BCN board", 'Client view']);
+    expect(BatchSchema.parse(batch).setup).toEqual(batch!.setup!);
+    const [refused] = await run(keptStore(), [], { setup: 403 }).batches;
+    expect(refused!.setup).toBeUndefined();
+    expect(refused!.tickets!.map((t) => t.key)).toEqual(['BCN-1', 'BCN-2']);
+    expect(refused!.warnings!.some((w) => w.startsWith("the project's statuses and boards were not read"))).toBe(true);
+  });
+
+  test('a batch too big for one push sends its setup first, so the hub writes every ticket by the mapping it makes', async () => {
+    const [batch] = await run().batches;
+    const pushes = splitBatch({ ...batch!, tickets: Array.from({ length: 30 }, (_, i) => ({ ...batch!.tickets![0]!, key: `BCN-${i + 10}` })) }, 20_000);
+    expect(pushes.length).toBeGreaterThan(2);
+    expect(pushes[0]!.setup).toEqual(batch!.setup!);
+    expect(pushes.slice(1).every((p) => p.setup === undefined)).toBe(true);
+  });
+
   test('its first run reads every issue and sends each attachment once, naming it by hash', async () => {
     const r = run();
     const [batch] = await r.batches;
@@ -83,7 +104,7 @@ describe('jira mirror connector (VAN-3076)', () => {
     const before = new Date(Date.parse(TEST_NOW) - 60 * 60_000).toISOString();
     const r = run(keptStore({ 'jira-mirror:since': before, 'jira-mirror:files': {}, 'jira-mirror:owed': { 'BCN-1': ['20'] } }), [], { changed: false, issue: 404 });
     const [batch] = await r.batches;
-    expect(r.f.calls.map((c) => c.url.replace('https://example.atlassian.net/rest/api/3', ''))).toEqual(['/search/jql', '/issue/bulkfetch', '/issue/BCN-1?fields=' + JSON.parse(r.f.calls[1]!.body!).fields.join(',')]);
+    expect(r.f.calls.map((c) => c.url.replace('https://example.atlassian.net/rest/api/3', '')).slice(0, 3)).toEqual(['/search/jql', '/issue/bulkfetch', '/issue/BCN-1?fields=' + JSON.parse(r.f.calls[1]!.body!).fields.join(',')]);
     expect(batch!.tickets).toEqual([]);
     expect(r.kept.get('jira-mirror:owed')).toEqual({});
     expect(batch!.complete).toBe(true);
@@ -154,6 +175,7 @@ describe('jira mirror connector (VAN-3076)', () => {
     expect(named.fields).toEqual(['Status', 'Project Number', 'Client Programme']);
     expect(jiraMirrorConnector.readFields!(named, ['Status', 'Story Points']).fields).toEqual(['Status', 'Project Number', 'Client Programme', 'Story Points']);
     const f = fixtureFetch(dir, [
+      ...setupRoutes(),
       { match: /\/rest\/api\/3\/field$/, file: 'jira-fields.json' },
       { match: /\/issue\/bulkfetch$/, json: { issues: [{ ...(BCN1 as object), fields: { ...(BCN1 as { fields: object }).fields, customfield_10042: '4417' } }] } },
       { match: /\/search\/jql$/, json: { issues: [], isLast: true } },
@@ -173,6 +195,7 @@ describe('jira mirror connector (VAN-3076)', () => {
     const named = JiraMirrorConfigSchema.parse(jiraMirrorConnector.readFields!(config, names));
     const fields = names.slice(0, 190).map((id) => ({ id, name: id, custom: true, schema: { type: 'string' } }));
     const f = fixtureFetch(dir, [
+      ...setupRoutes(),
       { match: /\/rest\/api\/3\/field$/, json: fields },
       { match: /\/search\/jql$/, json: { issues: [], isLast: true } },
     ]);
@@ -203,6 +226,7 @@ describe('jira mirror connector (VAN-3076)', () => {
     const fields = (BCN1 as { fields: Record<string, unknown> }).fields;
     const mailed = { ...(BCN1 as object), fields: { ...fields, attachment: [{ id: '21', filename: 'image1.jpeg', content: 'https://example.atlassian.net/rest/api/3/attachment/content/21', size: 0, mimeType: 'image/jpeg;\r\n\tname=image1.jpeg;\r\n\tx-apple-part-url=516F0000-AAAA' }] } };
     const f = fixtureFetch(dir, [
+      ...setupRoutes(),
       { match: /\/search\/jql$/, json: { issues: [mailed], isLast: true } },
       { match: /\/comment\?startAt=1/, json: { comments: [] } },
     ]);

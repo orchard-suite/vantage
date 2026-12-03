@@ -33,6 +33,7 @@ import { NOTE_MAX, TITLE_MAX, type EventData, type ItemState, type LabelValue, t
 import { connectorFileKey } from '../api/push.ts';
 import type { SourceRow } from './repo.ts';
 import { declareSeenLabels } from './mirror-kind.ts';
+import type { MirrorSetup } from './mirror-setup.ts';
 
 export interface MirrorRow {
   readonly workspace_id: string;
@@ -53,6 +54,8 @@ export interface MirrorRow {
   readonly once: 'cut' | 'archive' | null;
   /** A copy whose push failed for good: its connector reads every ticket again until a run that did finishes it (VAN-3078). */
   readonly read_all: boolean;
+  /** What the mirror kept of its tracker's setup (VAN-3052): when it read it, and what did not come across. */
+  readonly setup: MirrorSetup;
 }
 
 export const mirrorOfWorkspace = (db: Db, workspaceId: string): Promise<MirrorRow | undefined> => maybe<MirrorRow>(db, 'select * from workspace_mirrors where workspace_id = $1', [workspaceId]);
@@ -77,7 +80,7 @@ const MIRRORED: readonly LinkRel[] = ['part-of', 'waits-on', 'duplicates', 'rela
 export const mirrorFrom = (m: Pick<MirrorRow, 'tracker' | 'site' | 'project'>): string => `${trackerName(m.tracker)} ${m.site} project ${m.project}`;
 
 /** The connector's app, writing its own workspace: the one writer a live mirror takes. */
-function writerOf(source: SourceRow, m: MirrorRow): Principal {
+export function writerOf(source: Pick<SourceRow, 'id' | 'org_id'>, m: MirrorRow): Principal {
   return { userId: m.started_by ?? `connector:${source.id}`, orgId: source.org_id, subject: `connector:${source.id}`, admin: false, teamIds: [], surface: 'worker', via: 'none', mirror: { sourceId: source.id, workspaceId: m.workspace_id } };
 }
 

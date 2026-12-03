@@ -1,0 +1,64 @@
+{
+ "id": 3,
+ "name": "x",
+ "type": "kanban",
+ "filter": {
+  "id": "102",
+  "self": "https://example.atlassian.net/rest/api/2/filter/102"
+ },
+ "columnConfig": {
+  "columns": [
+   {
+    "name": "Backlog",
+    "statuses": [
+     {
+      "id": "10000",
+      "self": "https://example.atlassian.net/rest/api/2/status/10000"
+     }
+    ]
+   },
+   {
+    "name": "To Do",
+    "statuses": [
+     {
+      "id": "10001",
+      "self": "https://example.atlassian.net/rest/api/2/status/10001"
+     }
+    ]
+   },
+   {
+    "name": "Doing",
+    "statuses": [
+     {
+      "id": "3",
+      "self": "https://example.atlassian.net/rest/api/2/status/3"
+     },
+     {
+      "id": "10002",
+      "self": "https://example.atlassian.net/rest/api/2/status/10002"
+     }
+    ],
+    "max": 3
+   },
+   {
+    "name": "Client",
+    "statuses": [
+     {
+      "id": "10003",
+      "self": "https://example.atlassian.net/rest/api/2/status/10003"
+     }
+    ]
+   },
+   {
+    "name": "Done",
+    "statuses": [
+     {
+      "id": "10004",
+      "self": "https://example.atlassian.net/rest/api/2/status/10004"
+     }
+    ]
+   }
+  ],
+  "constraintType": "issueCount"
+ }
+}

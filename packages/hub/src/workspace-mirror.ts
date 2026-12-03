@@ -211,7 +211,7 @@ export async function workspaceAct(ctx: AppContext, p: Principal, slug: string, 
 
 /** What a workspace's pages show of its source, its sister, and the mirrors under it. */
 export interface MirrorView {
-  readonly mirror?: { readonly tracker: string; readonly site: string; readonly project: string; readonly live: boolean; readonly cutAt?: Date; readonly unmapped: Readonly<Record<string, Readonly<Record<string, number>>>> };
+  readonly mirror?: { readonly tracker: string; readonly site: string; readonly project: string; readonly live: boolean; readonly cutAt?: Date; readonly unmapped: Readonly<Record<string, Readonly<Record<string, number>>>>; readonly notCarried: readonly string[] };
   readonly sister?: { readonly slug: string; readonly name: string };
   readonly mirrors: readonly { readonly slug: string; readonly name: string; readonly tracker: string | null; readonly project: string | null; readonly live: boolean }[];
 }
@@ -219,5 +219,5 @@ export interface MirrorView {
 export async function mirrorView(ctx: AppContext, ws: Pick<AccessibleWorkspace, 'id' | 'sister_id'>): Promise<MirrorView> {
   const m = await mirrorOfWorkspace(ctx.db, ws.id);
   const sister = ws.sister_id ? await maybe<{ slug: string; name: string }>(ctx.db, 'select slug, name from workspaces where id = $1', [ws.sister_id]) : undefined;
-  return { ...(m ? { mirror: { tracker: m.tracker, site: m.site, project: m.project, live: m.live, ...(m.cut_at ? { cutAt: m.cut_at } : {}), unmapped: m.unmapped } } : {}), ...(sister ? { sister } : {}), mirrors: await mirrorsOf(ctx, ws.id) };
+  return { ...(m ? { mirror: { tracker: m.tracker, site: m.site, project: m.project, live: m.live, ...(m.cut_at ? { cutAt: m.cut_at } : {}), unmapped: m.unmapped, notCarried: m.setup?.lines ?? [] } } : {}), ...(sister ? { sister } : {}), mirrors: await mirrorsOf(ctx, ws.id) };
 }

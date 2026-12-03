@@ -1,0 +1,84 @@
+[
+ {
+  "id": "1",
+  "name": "Task",
+  "statuses": [
+   {
+    "id": "10000",
+    "name": "Backlog",
+    "statusCategory": {
+     "key": "new"
+    }
+   },
+   {
+    "id": "10001",
+    "name": "To Do",
+    "statusCategory": {
+     "key": "new"
+    }
+   },
+   {
+    "id": "3",
+    "name": "In Progress",
+    "statusCategory": {
+     "key": "indeterminate"
+    }
+   },
+   {
+    "id": "10002",
+    "name": "QA",
+    "statusCategory": {
+     "key": "indeterminate"
+    }
+   },
+   {
+    "id": "10003",
+    "name": "Waiting for Client",
+    "statusCategory": {
+     "key": "indeterminate"
+    }
+   },
+   {
+    "id": "10004",
+    "name": "Done",
+    "statusCategory": {
+     "key": "done"
+    }
+   },
+   {
+    "id": "10005",
+    "name": "Canceled",
+    "statusCategory": {
+     "key": "done"
+    }
+   }
+  ]
+ },
+ {
+  "id": "2",
+  "name": "Bug",
+  "statuses": [
+   {
+    "id": "10001",
+    "name": "To Do",
+    "statusCategory": {
+     "key": "new"
+    }
+   },
+   {
+    "id": "3",
+    "name": "In Progress",
+    "statusCategory": {
+     "key": "indeterminate"
+    }
+   },
+   {
+    "id": "10004",
+    "name": "Done",
+    "statusCategory": {
+     "key": "done"
+    }
+   }
+  ]
+ }
+]

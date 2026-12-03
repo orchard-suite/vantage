@@ -18,6 +18,7 @@ import { settleChecks } from '../tracking/commit-check.ts';
 import { keepHistory } from './history.ts';
 import { keepCommits } from '../analytics/commits.ts';
 import { mirrorTickets } from './mirror.ts';
+import { applyTrackerSetup } from './mirror-setup.ts';
 import { fillFromCatalog } from '../scopes/catalog.ts';
 import { keepTime } from '../time/system.ts';
 import { activeMapping, recordRun, updateObservedModel, type RunCounts, type RunTrigger, type SourceRow } from './repo.ts';
@@ -46,6 +47,11 @@ export async function ingestBatch(ctx: AppContext, input: IngestInput): Promise<
   const log = ctx.log.child({ sourceId: source.id, source: source.slug, trigger: input.trigger });
   log.info('ingest.start', { entities: input.batch.entities.length, relations: input.batch.relations.length, partial: input.batch.partial ?? false });
   const warnings = [...(input.warnings ?? []), ...(input.batch.warnings ?? [])];
+  if (input.batch.setup) {
+    // A mirror's tracker setup comes first (VAN-3052): its workflow and boards, and the mapping its tickets are written by.
+    const kept = await applyTrackerSetup(ctx, source, input.batch.setup).catch((err: unknown) => (warnings.push(`the tracker's setup was not kept: ${(err as Error).message}`), undefined));
+    if (kept) log.info('ingest.setup', { drawn: kept.drawn, remapped: kept.remapped, views: kept.views, lines: kept.lines.length });
+  }
   if (input.batch.tickets?.length) {
     // A mirror's tickets are written into its workspace (VAN-3076); a ticket that failed is this run's warning.
     const mirrored = await mirrorTickets(ctx, source, input.batch.tickets);

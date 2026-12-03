@@ -17,7 +17,10 @@
  * its mapping names (`readFields`): the run resolves the custom ones to
  * Jira's ids once and asks its searches and bulk reads for them, and a
  * name the site does not have is a warning on the run, never a failure.
- * The connector reports no entities.
+ * Every run also reads the project's setup, its statuses and boards, for
+ * the hub to keep the mirror's lifecycle and board views as Jira has them
+ * (VAN-3052); a setup it could not read is a warning, and the hub keeps
+ * what it had. The connector reports no entities.
  */
 import { z } from 'zod';
 import { batchWarnings, type Batch } from '../../batch.ts';
@@ -25,6 +28,8 @@ import { HttpError, type Connector, type ConnectorContext } from '../../connecto
 import { mediaType } from '../../media-type.ts';
 import { jiraExtraFields, jiraReader, JiraSourceSchema, readJiraTickets, readJiraTicketsByKey } from '../../trackers/jira.ts';
 import type { Ticket } from '../../trackers/ticket.ts';
+import { readJiraSetup } from '../../trackers/jira-setup.ts';
+import type { TrackerSetup } from '../../trackers/setup.ts';
 
 export const JiraMirrorConfigSchema = JiraSourceSchema.extend({
   readAll: z.boolean().optional().describe('Set by the hub: read every ticket this run, not only those changed since the last (VAN-3078)'),
@@ -114,8 +119,15 @@ export const jiraMirrorConnector: Connector<JiraMirrorConfig> = {
     ctx.kept?.set(OWED, owed);
     const owes = Object.values(owed).reduce((n, ids) => n + ids.length, 0);
     ctx.log.info('jira mirror read', { project: ctx.config.project, tickets: tickets.length, full: since === undefined, retried: again.tickets.length, owed: owes });
+    const warned: string[] = [];
+    const setup = await readJiraSetup(ctx).catch((err: unknown): TrackerSetup | undefined => {
+      if (ctx.signal.aborted) throw err;
+      ctx.log.warn('jira mirror setup not read', { error: (err as Error).message });
+      warned.push(`the project's statuses and boards were not read: ${(err as Error).message}`.slice(0, 400));
+      return undefined;
+    });
     // Every ticket is read by now, in this run or the ones before; once no file is owed either, a copy finishes when the hub has written them all (VAN-3078).
-    const batch: Batch = { source: 'jira-mirror', observed: began.toISOString(), partial: true, entities: [], relations: [], tickets, ...(owes === 0 ? { complete: true } : {}), ...(since === undefined ? { full: true } : {}), ...(extra.missing.length ? { warnings: batchWarnings(extra.missing.map((m) => `the mapping names Jira field ${m}`)) } : {}) };
+    const batch: Batch = { source: 'jira-mirror', observed: began.toISOString(), partial: true, entities: [], relations: [], tickets, ...(owes === 0 ? { complete: true } : {}), ...(since === undefined ? { full: true } : {}), ...(setup ? { setup } : {}), ...(extra.missing.length || warned.length ? { warnings: batchWarnings([...extra.missing.map((m) => `the mapping names Jira field ${m}`), ...warned]) } : {}) };
     yield batch;
   },
 };
