@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.141.2](https://github.com/orchard-suite/vantage/compare/v4.141.1...v4.141.2) (2026-12-03)
+
+### Bug Fixes
+
+* **vantage:** queue skips items blocked by items ([1b2889e](https://github.com/orchard-suite/vantage/commit/1b2889e29e795400872d9771b8d52e8e5aa69ac5))
+
 ## [4.141.1](https://github.com/orchard-suite/vantage/compare/v4.141.0...v4.141.1) (2026-12-03)
 
 ### Bug Fixes
