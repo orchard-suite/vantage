@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.138.0](https://github.com/orchard-suite/vantage/compare/v4.137.0...v4.138.0) (2026-12-03)
+
+### Features
+
+* **vantage:** the goals job's guide and eval ([a2c5109](https://github.com/orchard-suite/vantage/commit/a2c51097a4fda7a9152fd663e3344c45f58158a1))
+
+### Bug Fixes
+
+* **vantage:** an outside app acts as an agent ([3b25238](https://github.com/orchard-suite/vantage/commit/3b2523879eecf8ad7fe82cea2bfc6a2c44efe71b))
+* **vantage:** grade the goals job as its guide says ([80cf792](https://github.com/orchard-suite/vantage/commit/80cf792e4335248d2c6d81f1613bb75f7140b029))
+
 ## [4.137.0](https://github.com/orchard-suite/vantage/compare/v4.136.0...v4.137.0) (2026-12-03)
 
 ### Features
