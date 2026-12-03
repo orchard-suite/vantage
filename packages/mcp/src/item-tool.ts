@@ -20,7 +20,7 @@ const action = {
     .string()
     .max(2000)
     .optional()
-    .describe('In place of item: a query, |, and a change, applied to each item the query found (guide#queries): "kind: SW state: todo label: area=api | label: size=M". A change is move (with note), note, label name=value, owner, scope, parent, delegate, watch, hold, or release; each is its own event through the gate, at most 50 items a call, and the answer names the command for the next 50. It never reports done on a kind its proof moves'),
+    .describe('In place of item: a query, |, and a change, applied to each item the query found (guide#queries): "kind: SW state: todo label: area=api | label: size=M". A change is move (with note), note, label name=value, owner, scope, parent, delegate, watch, hold, release, or discard (with note); each is its own event through the gate, at most 50 items a call, and the answer names the command for the next 50. It never reports done on a kind its proof moves'),
   move: z.string().optional().describe('The state to move to. A refusal names the moves open to you'),
   note: z.string().optional().describe('A note; with move or measure, the note it carries'),
   from: z.string().max(2000).optional().describe('With a note alone: the link to where it came from (a journal day, a page); the item shows the newest note from each place'),
@@ -78,13 +78,23 @@ const action = {
     .optional()
     .describe("In place of item: take back what a run changed, each change a new event that reverses it (guide#routines). A person's act, never an agent's. Preview first"),
   watch: z.boolean().optional().describe('true watches the item for your person: they hear its questions, answers, due dates, and lapsed runs without holding it; false stops'),
+  discard: z
+    .object({
+      note: z.string().describe('Why it was a mistake'),
+      to: z.string().optional().describe('The item that replaced it, by key'),
+      dryRun: z.boolean().optional().describe('Say what it would hide and what blocks it, and change nothing'),
+    })
+    .strict()
+    .optional()
+    .describe("Discard a closed item made by mistake (guide#discarding-an-item): kept whole and read only, out of every list, count, rollup, and view; its key answers one line. Its owner, its kind's workspace owner, or an org admin, in a session; never a background run. Refused while a live item needs it or a record or a document cites it. Dry run first"),
+  restore: z.object({ note: z.string().optional() }).strict().optional().describe('Bring a discarded item back as it was'),
   key: z.string().max(200).optional().describe('Set by the door; leave it out'),
 };
 
 export const ITEM = {
   name: 'vantage_item',
   description:
-    'Act on tracked items: claim one, change every item a query finds (command), undo what a run changed (undo), move it, ask a person a question on it, finish a run on it, hold or release it, watch it, place it in order, delegate it to agents, accept a proposal, measure a goal, note, attach, or link, several actions in one call, each landing alone with one line. Read an item with vantage_read VAN-12 (its moves open to you are in its card); change its title, labels, owner, scope, or body with vantage_patch.',
+    'Act on tracked items: claim one, change every item a query finds (command), undo what a run changed (undo), move it, ask a person a question on it, finish a run on it, hold or release it, watch it, place it in order, delegate it to agents, accept a proposal, measure a goal, discard an item made by mistake or restore it, note, attach, or link, several actions in one call, each landing alone with one line. Read an item with vantage_read VAN-12 (its moves open to you are in its card); change its title, labels, owner, scope, or body with vantage_patch.',
   shape: {
     actions: z
       .array(z.object({ ...action, attach: z.object({ name: z.string(), data: z.string().describe('The file in base64'), contentType: z.string().optional() }).optional() }).strict())

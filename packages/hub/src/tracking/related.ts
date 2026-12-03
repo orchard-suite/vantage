@@ -138,6 +138,9 @@ async function chainOf(ctx: AppContext, reach: Reach, item: ItemState): Promise<
 async function targetsOf(ctx: AppContext, p: Principal, reach: Reach, links: readonly { rel: LinkRel; target: string }[]): Promise<{ targets: (LinkTarget | undefined)[]; hidden: number }> {
   const itemIds = links.filter((l) => !l.target.includes(':') && !l.target.includes('#') && l.rel !== 'decision').map((l) => l.target);
   const items = await seenItems(ctx, reach, p.orgId, itemIds);
+  // A discarded item the reader may see is named as discarded, never counted as hidden (VAN-3109).
+  const vis = visibleWhere(reach, 2);
+  const discarded = new Set(itemIds.length ? (await ctx.dbRead.query<{ id: string }>(`select i.id from item_rows i where i.id = any($1::text[]) and i.discarded is not null and ${vis.sql}`, [itemIds, ...vis.params])).map((r) => r.id) : []);
   const open = new Map((await accessibleWorkspaces(ctx.db, p)).map((w) => [w.id, w.slug]));
   const recIds = links.filter((l) => l.rel === 'decision' || l.target.startsWith('record:')).map((l) => l.target.replace(/^record:/, ''));
   const records = recIds.length ? await ctx.dbRead.query<{ id: string; prefix: string; number: number; title: string; workspace_id: string }>('select d.id, g.prefix, d.number, d.title, g.workspace_id from decisions d join decision_registries g on g.id = d.registry_id where d.id = any($1::text[])', [recIds]) : [];
@@ -177,6 +180,7 @@ async function targetsOf(ctx: AppContext, p: Principal, reach: Reach, links: rea
         if (held && !(view ? held.views : held.boxes).has(id)) return { text: `${slug}/${doc.slug}#${id} (${view ? 'view' : 'box'} deleted)`, url: documentLink(ctx, slug, doc.slug) };
         return { text: `${slug}/${doc.slug}#${id}`, url: `${documentLink(ctx, slug, doc.slug)}#${encodeURIComponent(id)}` };
       }
+      if (discarded.has(t)) return { text: await linkText(ctx, l.rel, t) };
       if (!t.includes(':') && !t.includes('#')) return void hidden++;
       // A ticket, an incident: named in the hub's words, with no page of its own here.
       return { text: await linkText(ctx, l.rel, t) };

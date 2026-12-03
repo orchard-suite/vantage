@@ -104,6 +104,10 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
       return `reported: ${line(d.run.summary)}`;
     case 'erased':
       return `erased part of its history: ${line(d.reason)}`;
+    case 'discarded':
+      return `discarded it: ${line(d.note)}`;
+    case 'restored':
+      return `restored it${d.note ? `: ${line(d.note)}` : ''}`;
     case 'assigned':
       return d.owner ? 'gave it an owner' : 'left it with no owner';
     case 'delegated':

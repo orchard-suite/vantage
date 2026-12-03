@@ -274,7 +274,7 @@ async function reconcileLinks(r: Run, keys: readonly string[]): Promise<number> 
   const ws = r.m.workspace_id;
   const named = await r.ctx.db.query<{ from_ref: string }>('select distinct from_ref from workspace_mirror_links where workspace_id = $1 and to_ref = any($2::text[])', [ws, [...keys]]);
   const refs = [...new Set([...keys, ...named.map((x) => x.from_ref)])];
-  const items = await r.ctx.db.query<{ id: string; ref: string }>('select id, ref from items where workspace_id = $1 and ref is not null', [ws]);
+  const items = await r.ctx.db.query<{ id: string; ref: string }>('select id, ref from item_rows where workspace_id = $1 and ref is not null', [ws]);
   const byRef = new Map(items.map((i) => [i.ref, i.id]));
   const mine = new Set(items.map((i) => i.id));
   const rows = await r.ctx.db.query<{ from_ref: string; type: string; to_ref: string }>('select from_ref, type, to_ref from workspace_mirror_links where workspace_id = $1 and from_ref = any($2::text[])', [ws, refs]);
@@ -347,7 +347,7 @@ export async function mirrorTickets(ctx: AppContext, source: SourceRow, tickets:
   const r: Run = { ctx, p, m, mapping, home, kinds: new Map([[home.prefix, home]]), people: trackerPeople(ctx, p, mapping, u, { make: true }), defaults: new Map(), u, source };
   const out = { created: 0, changed: 0, unchanged: 0, left: 0, notes: 0, files: 0 };
   const refs = tickets.flatMap((t) => [t.key, ...(t.formerKeys ?? [])]);
-  const rows = await ctx.db.query<{ id: string; ref: string }>('select id, ref from items where workspace_id = $1 and ref = any($2::text[])', [m.workspace_id, refs]);
+  const rows = await ctx.db.query<{ id: string; ref: string }>('select id, ref from item_rows where workspace_id = $1 and ref = any($2::text[])', [m.workspace_id, refs]);
   const byRef = new Map(rows.map((x) => [x.ref, x.id]));
   for (const t of tickets) {
     const w = await wanted(r, t);

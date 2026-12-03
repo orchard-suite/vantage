@@ -70,6 +70,8 @@ export interface ItemState {
   readonly attested: string | null;
   /** How sure its done is (VAN-3079): proven, approved, or attested, from the move that made it done; null while it is not done. */
   readonly grade: Grade | null;
+  /** Set while it is discarded (VAN-3109): kept whole, read only, and out of every view; null otherwise. */
+  readonly discarded: Discarded | null;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -108,6 +110,9 @@ export interface Resume {
 }
 
 /** Who answers for an item: a person by id, or a team by id. */
+
+/** Why, when, and by whom an item was discarded (VAN-3109), and the item id that replaced it when one was named. */
+export interface Discarded { readonly at: string; readonly by: string; readonly note: string; readonly to?: string }
 export interface Owner {
   readonly kind: 'user' | 'team';
   readonly id: string;
@@ -246,6 +251,9 @@ export type EventData =
   | { readonly type: 'renewed'; readonly until: string }
   | { readonly type: 'ran'; readonly run: RunRecord }
   | { readonly type: 'erased'; readonly reason: string }
+  // A discard and its undo (VAN-3109); `to` is the id of the item that replaced it.
+  | { readonly type: 'discarded'; readonly by: string; readonly note: string; readonly to?: string }
+  | { readonly type: 'restored'; readonly by: string; readonly note?: string }
   | { readonly type: 'held'; readonly userId: string }
   /** `how` says how the claim it ends ended (VAN-3080); absent on a release from before it was kept, or one that ends a hold alone. */
   | { readonly type: 'released'; readonly userId: string; readonly how?: ReleaseHow }
@@ -398,6 +406,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       attested: null,
       // Made done (an imported ticket the tracker closed) on someone's word.
       grade: d.class === 'done' ? 'attested' : null,
+      discarded: null,
       createdAt: e.at,
       updatedAt: e.at,
     };
@@ -466,6 +475,10 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       return { ...s, claim: before.claim ? { ...before.claim, until: d.until } : null };
     case 'ran':
       return { ...s, runs: before.runs + 1 };
+    case 'discarded':
+      return { ...s, discarded: { at: e.at, by: d.by, note: d.note, ...(d.to ? { to: d.to } : {}) } };
+    case 'restored':
+      return { ...s, discarded: null };
     case 'erased':
       return { ...s, title: ERASED, labels: {}, ref: null, revision: null, bodyId: null };
     case 'noted':
@@ -538,6 +551,9 @@ export function blank(d: EventData): EventData {
     }
     case 'noted':
       return { type: 'noted', text: '' };
+    case 'discarded':
+    case 'restored':
+      return { ...d, note: '' };
     case 'tracked':
       return { ...d, changes: d.changes.map((c) => ({ field: c.field })) };
     case 'relabeled':

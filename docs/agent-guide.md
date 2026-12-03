@@ -2484,6 +2484,38 @@ refused on it: note the question on the item instead.
 - Nothing runs because an item moved. A system that acts on a move reads
   the change feed.
 
+### Discarding an item
+
+An item made by mistake (a copy an import made twice, an item filed in
+the wrong kind) is discarded, never deleted (VAN-3109). It is kept whole,
+with its history, read only, and it leaves every list, search, query,
+count, queue, rollup, roadmap, goals page, Room, and notice. A read of
+its key answers one line: that it is discarded, when, by whom, why, and
+the item that replaced it.
+
+```json
+{"item": "PER-7", "discard": {"note": "a copy the import made", "to": "PER-2", "dryRun": true}}
+```
+
+- Send `dryRun: true` first: it says what the discard hides and what
+  blocks it. Then send it without.
+- Only a closed item (done, dropped, declined, and the like) is
+  discarded. Close it first.
+- It is refused while a live item links to it `part-of`, `waits-on`,
+  `toward`, or `proof`, or a decision record or a document cites it.
+  Unlink them, or discard them first. A `relates`, `duplicates`, or
+  `came-from` link to it stays and reads `PER-7 (discarded, see PER-2)`.
+- Its owner, the owner of its kind's workspace, or an org admin discards
+  it. You may for your person in a session; a background run never does.
+- `note` says why; `to` names the item that replaced it.
+- Many at once: a command, at most 50 a call, each its own event:
+  `{"command": "kind: PER state: dropped label: year=2026 | discard note: copies the import made"}`.
+  Over HTTP, `POST /items/PER-7/discard` with the same body.
+- `{"item": "PER-7", "restore": {"note": "it was real"}}` brings it back
+  as it was, by the same people (`POST /items/PER-7/restore`).
+- To move an item between kinds, make it in the right kind with its
+  history in a note, then discard the old one with `to` naming the new.
+
 ### Working with items
 
 - `vantage_outline SW` lists the kind: its states with a live count, its
@@ -3798,6 +3830,12 @@ and files stay with the child's own readers.
   never refused. `contributors: false` refuses a personal goal's
   `part-of` link to the kind's goals. The My goals page and the goals
   job read `reviews`. Only a kind built on `goal` takes the block.
+- **A goal in the wrong kind** (a personal goal kept in a department's
+  kind, or a copy an import made) moves by being made again in the right
+  kind, linked as it was. Then the old one is dropped and discarded with
+  `to` naming the new (guide#discarding-an-item), so the My goals page,
+  the rollups, and the counts show it once. A copy that children still
+  link `part-of` is refused until they link the new goal.
 - `base: goal` in a query finds every goal you may read, whatever its
   kind's prefix: `vantage_outline {"address": "?base: goal owner: me
   label: year=2026"}` for a person's, `?base: goal workspace: <slug>

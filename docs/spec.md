@@ -2301,7 +2301,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   forwarder may file one through the event door. The program read lists
   a scope's open risks by exposure and its untriaged requests (VAN-3029).
 - **Goals.** The hub ships `goal`, a kind a workspace builds on. A goal
-  has a year or a period, a weight among its siblings in percent, a
+  has a year or a period, a weight (its owner's review weight, in
+  percent, VAN-3108), a category, a
   baseline and a target with a unit, a due date or a quarter, and a
   measure, manual or read from a connector's counted fact. Only a
   `measured` event sets its current value, with a note and where it came
@@ -2317,7 +2318,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   points of the way with a note naming the work it covers, made only by
   the owner by hand, never by an agent or a job. The total is the two
   added, held at the target; a parent rolls up each part on its own, and
-  every view draws one bar in two shades with each part's history. Sibling weights that miss 100 warn and are never refused. A
+  every view draws one bar in two shades with each part's history. Share
+  alone rolls a goal up, and with no share set each child counts the
+  same; a child's weight never enters a rollup. The shares under one
+  parent, and one owner's review weights for a year across every
+  workspace, that miss 100 warn and are never refused. A
   note may name where it came from, and a journal day kept in the hub
   notes each goal it names with a link back. The hub shows a workspace's
   goals by year, to people and to agents at `<workspace>#goals:<year>`,
@@ -2325,7 +2330,26 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   whatever its kind's prefix (VAN-3085). An agent keeps a person's goals
   through MCP alone: find, measure, note, attach, review, close the year,
   and draft the next; only the owner attests, in the goal's page or over
-  HTTP.
+  HTTP. A goal has three shapes (VAN-3108): a department goal in a team
+  workspace's kind; a personal goal in the person's own personal
+  workspace; and a contributor goal, a personal goal linked `part-of` a
+  department goal. A person's manager reads the goals in their personal
+  workspace and nothing else there, read only, and a parent's readers
+  see each child's title, share, and progress. A personal workspace's
+  Goals page is My goals: the owner's goals for the year in every
+  workspace, Department and Personal, with their review weights summed
+  and the dropped folded. A goal kind's `goals:` block names its
+  categories, whether personal goals may contribute, and the months of
+  its reviews.
+- **Discard.** An item made by mistake is discarded (VAN-3109): a
+  `discarded` event keeps it whole, read only, and out of every list,
+  search, query, count, queue, rollup, roadmap, goals page, Room, and
+  notice, and a read of its key answers one line naming what replaced
+  it. Only a closed item nothing needs: a live item's `part-of`,
+  `waits-on`, `toward`, or `proof` link to it, or a record or document
+  that cites it, refuses it. Its owner, its kind's workspace owner, or an
+  org admin discards it, never a background run; a `restored` event by
+  the same people brings it back.
 - **Forecasts.** Flow is measured from item events: cycle time (first
   in progress to done) and weekly throughput per kind, owner, and agent
   over 90 days, or since the organization first tracked work when that

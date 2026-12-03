@@ -18,6 +18,7 @@ import { kindById, kindByPrefix, type KindRow } from './kinds.ts';
 import { stateById } from './store.ts';
 import { appOf } from './apps.ts';
 import type { ItemState } from './state.ts';
+import { discardedLine } from './discarded.ts';
 import { worksBy, type Caller, type Members } from './gate.ts';
 import { boundAgent, covering } from './standing.ts';
 import { inService } from '../in-service.ts';
@@ -103,8 +104,13 @@ export interface Found {
 
 const missing = (ref: string): HttpError => new HttpError(404, `no item ${ref} that you may see; vantage_outline a kind's prefix lists its items`);
 
-/** The item a key names, as the caller may see it. An item they may not see is answered exactly as one that does not exist. */
-export async function findItem(ctx: AppContext, p: Principal, ref: string, r?: Reach): Promise<Found> {
+/**
+ * The item a key names, as the caller may see it. An item they may not see
+ * is answered exactly as one that does not exist; a discarded one they may
+ * see answers its one line (410), unless the caller asks for it as
+ * discarded, to restore it (VAN-3109).
+ */
+export async function findItem(ctx: AppContext, p: Principal, ref: string, r?: Reach, discarded?: 'discarded'): Promise<Found> {
   const reach = r ?? (await reachOf(ctx, p));
   const id = await itemIdOf(ctx, p.orgId, ref.trim());
   if (!id) throw missing(ref);
@@ -116,6 +122,7 @@ export async function findItem(ctx: AppContext, p: Principal, ref: string, r?: R
   const named = !app && !role && (await isNamed(ctx, item, reach));
   const managed = !app && !role && !named && (await isManaged(ctx, item, reach));
   if (!app && !role && !named && !managed) throw missing(ref);
+  if (item.discarded && !discarded) throw new HttpError(410, await discardedLine(ctx.db, item.key, item.discarded));
   const kind = await kindById(ctx.db, item.kindId);
   if (!kind) throw missing(ref);
   // A background run may work what a standing delegation in force gives it, as the queue offers it (VAN-2010, VAN-2020).
@@ -172,10 +179,10 @@ async function isNamed(ctx: AppContext, item: ItemState, r: Reach): Promise<bool
 
 /** The id behind a hub key or an owner's key, whoever may see it. */
 export async function itemIdOf(ctx: AppContext, orgId: string, ref: string): Promise<string | undefined> {
-  if (ITEM_KEY.test(ref)) return (await maybe<{ id: string }>(ctx.db, 'select id from items where org_id = $1 and key = $2', [orgId, ref]))?.id;
+  if (ITEM_KEY.test(ref)) return (await maybe<{ id: string }>(ctx.db, 'select id from item_rows where org_id = $1 and key = $2', [orgId, ref]))?.id;
   const m = OWNER_KEY.exec(ref);
   if (!m) throw new HttpError(400, `${ref} is not an item; name one by its key (VAN-12) or its kind and your own key (VAN:forms/1842)`);
   const kind = await kindByPrefix(ctx.db, orgId, m[1]!);
   if (!kind) return undefined;
-  return (await maybe<{ id: string }>(ctx.db, 'select id from items where kind_id = $1 and ref = $2', [kind.id, m[2]!]))?.id;
+  return (await maybe<{ id: string }>(ctx.db, 'select id from item_rows where kind_id = $1 and ref = $2', [kind.id, m[2]!]))?.id;
 }

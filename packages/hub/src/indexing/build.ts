@@ -101,7 +101,8 @@ async function notesOf(ctx: AppContext, itemId: string): Promise<string[]> {
 
 async function trackedItems(ctx: AppContext, id: string, access: AccessCache): Promise<Built[]> {
   const s = await stateById(ctx.dbRead, id);
-  const at = s && (await placed(ctx, s.workspaceId, access));
+  // A discarded item leaves the index with every other view (VAN-3109).
+  const at = s && !s.discarded && (await placed(ctx, s.workspaceId, access));
   if (!s || !at) return [];
   const { ws, acl } = at;
   const body = s.bodyId ? ((await maybe<{ text: string }>(ctx.dbRead, 'select text from item_bodies where id = $1', [s.bodyId]))?.text ?? '') : '';

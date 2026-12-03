@@ -25,6 +25,7 @@ import { RUN_ACTS } from '../tracking/state.ts';
 import { queue } from '../tracking/queue.ts';
 import { measure } from '../tracking/measure.ts';
 import { attest } from '../tracking/attest.ts';
+import { discard, restore } from '../tracking/discard.ts';
 import { isGoal, readingsOf } from '../tracking/goal.ts';
 import { goalsView } from '../tracking/goals-view.ts';
 import { dayOf } from '../day.ts';
@@ -63,6 +64,8 @@ const AnswerBody = z.object({ option: z.string().max(200).optional(), text: z.st
 const RunActBody = z.object({ act: z.enum(RUN_ACTS), text: z.string().optional() }).strict();
 const MeasureBody = z.object({ value: z.number(), note: z.string().optional() }).strict();
 const AttestBody = z.object({ points: z.number(), note: z.string() }).strict();
+const DiscardBody = z.object({ note: z.string(), to: z.string().optional(), dryRun: z.boolean().optional() }).strict();
+const RestoreBody = z.object({ note: z.string().optional() }).strict();
 const LinkBody = z.object({ rel: z.string(), target: z.string(), remove: z.boolean().optional(), share: z.number().min(0).max(100).optional() }).strict();
 const AppBody = z.object({ clientId: z.string().min(1).max(200), name: z.string().min(1).max(200), workspace: z.string(), kinds: z.array(z.string()).max(50) }).strict();
 const KindBody = z.object({ yaml: z.string().max(500_000), workspace: z.string().optional() }).strict();
@@ -230,6 +233,12 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
 
   reg.add({ method: 'post', path: '/items/:item/attest', summary: "attest: the goal's owner adds points of the way on top of what the record shows, with a note naming the work it covers (VAN-3105); a negative takes some back. Only the owner, by their own hand: an agent, a job, or an automation token is refused", tag: 'items', params: ['item'], body: { points: 'points of the way, -100 to 100', note: 'the work it covers' }, auth: 'author' });
   app.post('/items/:item/attest', async (c) => answer(c, await attest(ctx, principal(c), item(c), await body(c, AttestBody), idempotencyKey(c))));
+
+  reg.add({ method: 'post', path: '/items/:item/discard', summary: "discard: an item made by mistake (VAN-3109), kept whole and read only, out of every list, search, query, count, queue, rollup, roadmap, goals page, and Room; a read of its key answers one line. Only a closed item, by its owner, its kind's workspace owner, or an org admin, never a background run; refused while a live item links it part-of, waits-on, toward, or proof, or a record or a document cites it. to names the item that replaced it; dryRun says what it would hide and what blocks it", tag: 'items', params: ['item'], body: { note: 'why', to: 'optional: the item that replaced it', dryRun: 'optional: true changes nothing' }, auth: 'viewer', responses: { '409': 'open, or something still needs it' } });
+  app.post('/items/:item/discard', async (c) => answer(c, await discard(ctx, principal(c), item(c), await body(c, DiscardBody), idempotencyKey(c))));
+
+  reg.add({ method: 'post', path: '/items/:item/restore', summary: 'restore: bring a discarded item back as it was (VAN-3109), by the people who may discard it', tag: 'items', params: ['item'], body: { note: 'optional: why' }, auth: 'viewer' });
+  app.post('/items/:item/restore', async (c) => answer(c, await restore(ctx, principal(c), item(c), await body(c, RestoreBody), idempotencyKey(c))));
 
   reg.add({ method: 'get', path: '/items/:item/measure', summary: "A goal's measures and attestations, newest first: part measured with the value, or part attested with the points, when, who set it or the source it was read from, and why; before=<position> reads on", tag: 'items', params: ['item'], query: ['before', 'limit'], auth: 'viewer' });
   app.get('/items/:item/measure', async (c) => {

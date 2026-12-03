@@ -155,7 +155,7 @@ async function existing(ctx: AppContext, hub: Hub, tickets: readonly Ticket[], a
   const kindIds = [...hub.kinds.values()].flatMap((k) => (k ? [k.id] : []));
   const refs = [...new Set([...tickets.flatMap((t) => [t.key, ...(t.formerKeys ?? [])]), ...also])];
   if (!kindIds.length || !refs.length) return new Map();
-  const rows = await ctx.db.query<{ id: string; key: string; ref: string }>('select id, key, ref from items where kind_id = any($1::text[]) and ref = any($2::text[])', [kindIds, refs]);
+  const rows = await ctx.db.query<{ id: string; key: string; ref: string }>('select id, key, ref from item_rows where kind_id = any($1::text[]) and ref = any($2::text[])', [kindIds, refs]);
   const byRef = new Map(rows.map((r) => [r.ref, { id: r.id, key: r.key }]));
   const out = new Map<string, { id: string; key: string }>();
   for (const t of tickets) {

@@ -15,6 +15,7 @@ import { attach, hold, link, move, note, put, release, watch, type WriteAnswer }
 import { ask, claim, finish, renew } from '../tracking/work.ts';
 import { undoRun } from '../tracking/undo.ts';
 import { measure } from '../tracking/measure.ts';
+import { discard, restore } from '../tracking/discard.ts';
 import type { HandOutInput } from '../tracking/handout.ts';
 import { commandText, runCommand } from '../tracking/command.ts';
 import type { Place } from '../tracking/rank.ts';
@@ -51,6 +52,8 @@ interface Action {
   readonly watch?: boolean | undefined;
   readonly undo?: { run: string; positions?: number[] | undefined; preview?: boolean | undefined } | undefined;
   readonly accept?: true | string[] | undefined;
+  readonly discard?: { note: string; to?: string | undefined; dryRun?: boolean | undefined } | undefined;
+  readonly restore?: { note?: string | undefined } | undefined;
   readonly key?: string | undefined;
 }
 
@@ -69,7 +72,7 @@ async function recordRuling(ctx: AppContext, p: Principal, item: string, verb: s
   return { status: 'done', line: `${d.ref} ${decline ? 'declined what waited on it' : 'accepted'}; it is ${d.status}${d.revision ? ', and a revision still waits' : ''} ${ctx.config.PUBLIC_URL}${recordUrl(d.workspace, d.ref)}`, key: '' };
 }
 
-/** Runs one action: exactly one of move, hold, release, watch, place, delegate, measure, link, unlink, attach, or a note alone. */
+/** Runs one action: exactly one of move, hold, release, watch, place, delegate, measure, discard, restore, link, unlink, attach, or a note alone. */
 export async function runAction(ctx: AppContext, p: Principal, a: Action): Promise<WriteAnswer> {
   const key = a.key ?? randomId();
   if (a.command !== undefined) {
@@ -83,7 +86,7 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
   }
   if (!a.item) throw badRequest('an action names its item, or is a command');
   const item = a.item;
-  const verbs = (['move', 'hold', 'release', 'place', 'link', 'unlink', 'attach', 'claim', 'renew', 'finish', 'ask', 'delegate', 'watch', 'accept', 'measure'] as const).filter((v) => a[v] !== undefined && (a[v] !== false || v === 'delegate' || v === 'watch'));
+  const verbs = (['move', 'hold', 'release', 'place', 'link', 'unlink', 'attach', 'claim', 'renew', 'finish', 'ask', 'delegate', 'watch', 'accept', 'measure', 'discard', 'restore'] as const).filter((v) => a[v] !== undefined && (a[v] !== false || v === 'delegate' || v === 'watch'));
   if (verbs.length > 1) throw badRequest(`one action does one thing; ${verbs.join(' and ')} go in separate actions`);
   if (a.revision !== undefined && !a.move) throw badRequest('revision goes with a move; to set it alone, the owner puts the item');
   if (a.on !== undefined && !a.move) throw badRequest('on goes with a report-done move: the day the work was done');
@@ -123,6 +126,10 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
       return ask(ctx, p, a.item, a.ask!, key, a.options);
     case 'measure':
       return measure(ctx, p, a.item, { value: a.measure!, note: a.note }, key);
+    case 'discard':
+      return discard(ctx, p, a.item, a.discard!, key);
+    case 'restore':
+      return restore(ctx, p, a.item, a.restore!, key);
     case 'attach': {
       const body = Uint8Array.from(Buffer.from(a.attach!.data, 'base64'));
       return attach(ctx, p, a.item, { name: a.attach!.name, contentType: a.attach!.contentType ?? 'application/octet-stream', body }, key);

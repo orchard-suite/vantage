@@ -14,7 +14,8 @@ import { loadStored } from '../documents/model.ts';
 import { documentAt } from '../text/things.ts';
 import { workspaceAt } from '../text/workspace-at.ts';
 import { ITEM_KEY, OWNER_KEY, findItem, type Found } from './access.ts';
-import type { LinkRel } from './state.ts';
+import type { Discarded, LinkRel } from './state.ts';
+import { discardedMark } from './discarded.ts';
 import { isMilestone } from './milestone.ts';
 import { isGoal } from './goal.ts';
 import { goalSettings } from './goal-settings.ts';
@@ -120,7 +121,11 @@ export async function linkText(ctx: AppContext, rel: LinkRel, target: string): P
     const s = await maybe<{ ws: string; slug: string }>(ctx.db, 'select w.slug as ws, s.slug from sources s join workspaces w on w.id = s.workspace_id where s.id = $1', [sourceId]);
     return s ? `ticket:${s.ws}/${s.slug}#${id}` : `ticket ${id}`;
   }
-  if (ITEM_RELS.includes(rel) || rel === 'became' || (rel === 'proof' && !target.includes('#'))) return (await maybe<{ key: string }>(ctx.db, 'select key from items where id = $1', [target]))?.key ?? 'an item';
+  if (ITEM_RELS.includes(rel) || rel === 'became' || (rel === 'proof' && !target.includes('#'))) {
+    const i = await maybe<{ key: string; discarded: Discarded | null }>(ctx.db, 'select key, discarded from item_rows where id = $1', [target]);
+    if (!i) return 'an item';
+    return i.discarded ? discardedMark(ctx.db, i.key, i.discarded) : i.key;
+  }
   if (rel === 'decision') {
     const r = await maybe<{ prefix: string; number: number }>(ctx.db, 'select g.prefix, d.number from decisions d join decision_registries g on g.id = d.registry_id where d.id = $1', [target]);
     return r ? `${r.prefix}-${String(r.number).padStart(4, '0')}` : 'a record';

@@ -166,6 +166,12 @@ and files stay with the child's own readers.
   never refused. `contributors: false` refuses a personal goal's
   `part-of` link to the kind's goals. The My goals page and the goals
   job read `reviews`. Only a kind built on `goal` takes the block.
+- **A goal in the wrong kind** (a personal goal kept in a department's
+  kind, or a copy an import made) moves by being made again in the right
+  kind, linked as it was. Then the old one is dropped and discarded with
+  `to` naming the new (guide#discarding-an-item), so the My goals page,
+  the rollups, and the counts show it once. A copy that children still
+  link `part-of` is refused until they link the new goal.
 - `base: goal` in a query finds every goal you may read, whatever its
   kind's prefix: `vantage_outline {"address": "?base: goal owner: me
   label: year=2026"}` for a person's, `?base: goal workspace: <slug>
