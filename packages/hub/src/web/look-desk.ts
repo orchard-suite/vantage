@@ -127,7 +127,7 @@ export const DESK_CSS = `
 .desk>*,.dq>*{flex-shrink:0}
 .dq{display:contents}
 .dq-head{order:0;padding:18px 16px 10px}.dq>.vt-seg{order:1;margin:0 16px 14px}.dq-filter{order:3;margin:14px 16px 0}
-.dq-of{display:inline}.dq-sort{display:none}
+.dq-of{display:inline}
 .ds{order:2;padding:0 16px;overflow:visible}
 .dq-next{display:block;order:3;margin:22px 16px 8px;font:var(--w-medium) var(--fs-m) var(--font);color:var(--muted)}
 .dq-list{order:4;margin:0 16px;border:1px solid var(--line);border-radius:var(--r-l);overflow:hidden}

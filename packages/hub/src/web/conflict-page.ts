@@ -98,7 +98,7 @@ export const CONFLICT_SCRIPT = `
     if (res.ok) return location.reload();
     keys.delete(f);
     const j = await res.json().catch(() => ({}));
-    if (err) { err.textContent = j.message || j.error || 'Could not save. Try again.'; err.hidden = false; }
+    if (err) { err.textContent = j.details?.say || j.message || j.error || 'Could not save. Try again.'; err.hidden = false; }
   });
 })();
 `;

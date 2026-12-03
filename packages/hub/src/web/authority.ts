@@ -16,7 +16,7 @@ import { who } from './people.ts';
  */
 export const POLICY_SCRIPT = `document.addEventListener('submit',function(e){var f=e.target.closest('form[data-policy]');if(!f)return;e.preventDefault();var b=e.submitter,o={layer:f.getAttribute('data-policy'),dryRun:!!b&&b.value==='preview'},out=f.querySelector('output'),m=document.querySelector('meta[name=csrf]'),h={'content-type':'application/json'};if(m)h['x-csrf-token']=m.content;
 Array.prototype.forEach.call(f.elements,function(el){if(!el.name)return;o[el.name]=el.type==='checkbox'?el.checked:el.type==='number'?(el.value===''?null:Number(el.value)):el.value});if(b)b.disabled=true;out.textContent='';
-fetch('/api/v1/policies/form',{method:'POST',headers:h,credentials:'same-origin',body:JSON.stringify(o)}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||'That did not work.');if(o.dryRun){out.textContent=j.message;if(b)b.disabled=false;return}location.reload()})}).catch(function(x){out.textContent=x.message||'The hub did not answer. Try again.';if(b)b.disabled=false})});`;
+fetch('/api/v1/policies/form',{method:'POST',headers:h,credentials:'same-origin',body:JSON.stringify(o)}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error((j.details&&j.details.say)||j.error||'That did not work.');if(o.dryRun){out.textContent=j.message;if(b)b.disabled=false;return}location.reload()})}).catch(function(x){out.textContent=x.message||'The hub did not answer. Try again.';if(b)b.disabled=false})});`;
 
 const FIELD_WORDS: Readonly<Record<FieldName, string>> = {
   rulers: 'Who rules',

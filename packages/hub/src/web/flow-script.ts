@@ -23,7 +23,7 @@ export const FLOW_SCRIPT = `
       const res = await post(form.dataset.api, { name: f.get('name'), prefix: String(f.get('prefix')).toUpperCase(), template: f.get('template'), approvers: String(f.get('approvers') || '').split(',').map((x) => x.trim()).filter(Boolean) });
       const j = await res.json().catch(() => ({}));
       if (res.ok) return location.assign('/w/' + encodeURIComponent(form.dataset.ws) + '/flow/' + encodeURIComponent(j.prefix));
-      show(form.querySelector('.work-error'), j.message || j.error || 'That did not save; try again.');
+      show(form.querySelector('.work-error'), j.details?.say || j.message || j.error || 'That did not save; try again.');
     });
   }
 
@@ -74,7 +74,7 @@ export const FLOW_SCRIPT = `
   const changed = () => { clearTimeout(timer); timer = setTimeout(async () => {
     const res = await post('/api/v1/kinds/' + encodeURIComponent(data.prefix) + '/flow/preview', { stages: payload() });
     const j = await res.json().catch(() => ({}));
-    if (!res.ok) return show(problems, j.message || j.error || 'The path cannot be drawn yet.');
+    if (!res.ok) return show(problems, j.details?.say || j.message || j.error || 'The path cannot be drawn yet.');
     document.getElementById('fl-picture').innerHTML = j.svg;
     show(problems, (j.problems || []).join(' '));
   }, 250); };
@@ -87,7 +87,7 @@ export const FLOW_SCRIPT = `
     const res = await post('/api/v1/kinds/' + encodeURIComponent(data.prefix) + '/flow', { stages: payload(), expectedVersion: data.version });
     if (res.ok) return location.reload();
     const j = await res.json().catch(() => ({}));
-    show(err, j.message || j.error || 'That did not save; try again.');
+    show(err, j.details?.say || j.message || j.error || 'That did not save; try again.');
   });
   if (stages.length) list.replaceChildren(...stages.map(row));
 })();

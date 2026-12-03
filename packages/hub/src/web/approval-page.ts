@@ -85,7 +85,7 @@ export const APPROVAL_SCRIPT = `
     const j = await res.json().catch(() => ({}));
     if (res.ok && j.state !== 'failed') return (location.href = '/');
     for (const b of f.closest('.ap-acts').querySelectorAll('button')) b.disabled = false;
-    if (err) { err.textContent = (j.message || j.error || 'That did not go through; try again.') + (j.link ? ' ' + j.link : ''); err.hidden = false; }
+    if (err) { err.textContent = (j.details?.say || j.message || j.error || 'That did not go through; try again.') + (j.link ? ' ' + j.link : ''); err.hidden = false; }
   });
 })();
 `;

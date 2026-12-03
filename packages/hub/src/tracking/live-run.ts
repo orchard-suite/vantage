@@ -117,7 +117,7 @@ export async function answerQuestion(ctx: AppContext, p: Principal, ref: string,
     if (!to || !def.moves.some((m) => m.from === s.state && m.to === to)) throw new HttpError(409, `${s.key}'s lifecycle draws no move back from ${s.state} to ${to ?? 'where it was asked'}; move it where the work goes on, with your answer as its note`);
     const note = [input.option, words].filter(Boolean).join(': ');
     const gate = checkMove(def, s, to, f.caller, members, { note });
-    if (!gate.ok) throw new HttpError(409, `${s.key} did not move: ${gate.why}`, { open: gate.open });
+    if (!gate.ok) throw new HttpError(409, `${s.key} did not move: ${gate.why}`, { open: gate.open, say: gate.say });
     return { events: [{ id: s.id, data: { type: 'moved', from: s.state, to, class: classOf(def, to)!, note, ...(input.option !== undefined ? { answer: input.option } : {}) } }], line: `${s.key} answered${input.option ? `: ${input.option}` : ''}, back in ${to}`, key: s.key, named: (x) => namedBy(def, x, members) };
   });
 }

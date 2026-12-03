@@ -129,7 +129,7 @@ export const RUNS_SCRIPT = `
 document.addEventListener('submit',function(e){var f=e.target.closest('form.run-say');if(!f)return;e.preventDefault();
 if(!f.dataset.key)f.dataset.key=crypto.randomUUID();var csrf=(document.querySelector('meta[name=csrf]')||{}).content||'';
 var body=Object.assign(JSON.parse(f.dataset.body||'{}'),{text:f.querySelector('[name=text]').value});
-fetch(f.dataset.api,{method:'POST',headers:{'content-type':'application/json','x-csrf-token':csrf,'idempotency-key':f.dataset.key},body:JSON.stringify(body)}).then(function(r){if(r.ok)return location.reload();delete f.dataset.key;return r.json().catch(function(){return {}}).then(function(j){var err=document.querySelector('.work-error[role=alert]');if(err){err.textContent=j.message||j.error||'That did not land; try again.';err.hidden=false}})})});
+fetch(f.dataset.api,{method:'POST',headers:{'content-type':'application/json','x-csrf-token':csrf,'idempotency-key':f.dataset.key},body:JSON.stringify(body)}).then(function(r){if(r.ok)return location.reload();delete f.dataset.key;return r.json().catch(function(){return {}}).then(function(j){var err=document.querySelector('.work-error[role=alert]');if(err){err.textContent=(j.details&&j.details.say)||j.message||j.error||'That did not land; try again.';err.hidden=false}})})});
 `;
 
 export const RUNS_CSS = `

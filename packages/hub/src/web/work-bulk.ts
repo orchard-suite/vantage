@@ -61,7 +61,7 @@ export function filterForm(ws: AccessibleWorkspace, k: KindRow | undefined, f: W
   const states = menus.states?.length ? menu('Any state', menus.states) : '';
   const due = menus.due?.length ? menu('Any due date', menus.due) : '';
   const owner = menus.owner?.length ? menu('Any owner', menus.owner) : '';
-  const holder = menus.holder?.length ? menu('Anyone holds it', menus.holder) : '';
+  const holder = menus.holder?.length ? menu('Anyone working on it', menus.holder) : '';
   const savedMenu = saved.length ? menuButton({ label: 'Saved queries', ariaLabel: 'Saved queries', align: 'left', items: saved.map((x) => ({ label: x.name, href: `${base}&query=${encodeURIComponent(`saved: ${x.slug}`)}` })) }) : '';
   const save = f.query ? `<form class="wf wq-save" data-save-query aria-label="Save this query"><input type="hidden" name="query" value="${escapeHtml(f.query)}"><input class="field" name="name" placeholder="Name it to save it" aria-label="Name for the saved query" required><button class="btn sm">Save</button><span class="wq-say" role="status"></span></form>` : '';
   const clear = menus.clear ? `<a class="btn ghost sm" href="${escapeHtml(menus.clear)}">Clear</a>` : '';
@@ -82,7 +82,7 @@ export const SAVE_QUERY_SCRIPT = `
     if (!slug) { say.textContent = 'Give it a name with a letter or a digit.'; return; }
     const res = await fetch('/api/v1/queries/' + encodeURIComponent(slug), { method: 'PUT', headers: { 'content-type': 'application/json', 'x-csrf-token': csrf }, body: JSON.stringify({ name, query: form.querySelector('[name=query]').value }) });
     const j = await res.json().catch(() => ({}));
-    if (!res.ok) { say.textContent = j.message || j.error || 'It was not saved.'; return; }
+    if (!res.ok) { say.textContent = j.details?.say || j.message || j.error || 'It was not saved.'; return; }
     say.textContent = 'Saved. Its link: ' + j.url;
   });
 })();

@@ -167,7 +167,7 @@ export const WORK_SCRIPT = `
     keys.delete(el);
     const j = await res.json().catch(() => ({}));
     const err = (el.closest('.pane') ?? document).querySelector('.work-error[role=alert]');
-    if (err) { err.textContent = j.message || j.error || 'That did not land; try again.'; err.hidden = false; }
+    if (err) { err.textContent = j.details?.say || j.message || j.error || 'That did not land; try again.'; err.hidden = false; }
   };
   document.addEventListener('submit', (e) => {
     const f = e.target.closest('form.work-move, form.work-accept, form.work-note[data-api], form.work-part, form.work-measure, form.work-attest');

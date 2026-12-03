@@ -9,7 +9,7 @@
  */
 
 /** Sends JSON with the session's CSRF token and any extra headers (an item write's Idempotency-Key); resolves the parsed answer, rejects on a refusal. */
-export const SEND_JSON = `function vtSend(method,url,body,extra){var m=document.querySelector('meta[name=csrf]'),h=Object.assign({'content-type':'application/json'},extra||{});if(m)h['x-csrf-token']=m.content;return fetch(url,{method:method,headers:h,credentials:'same-origin',body:body===undefined?undefined:JSON.stringify(body)}).then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok)throw new Error(j.error||'That did not work.');return j})})}
+export const SEND_JSON = `function vtSend(method,url,body,extra){var m=document.querySelector('meta[name=csrf]'),h=Object.assign({'content-type':'application/json'},extra||{});if(m)h['x-csrf-token']=m.content;return fetch(url,{method:method,headers:h,credentials:'same-origin',body:body===undefined?undefined:JSON.stringify(body)}).then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok)throw new Error((j.details&&j.details.say)||j.error||'That did not work.');return j})})}
 function vtTyping(t){return t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))}`;
 
 export const FRAME_SCRIPT = `(function(){var shell=document.querySelector('.shell');if(!shell)return;

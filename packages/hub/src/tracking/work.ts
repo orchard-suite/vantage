@@ -117,7 +117,7 @@ export async function finish(ctx: AppContext, p: Principal, ref: string, input: 
     let moved = '';
     if (input.move && input.move !== s.state) {
       const gate = checkMove(def, s, input.move, f.caller, members, { note: r.summary });
-      if (!gate.ok) throw new HttpError(409, `${s.key} did not finish: ${gate.why}`, { open: gate.open });
+      if (!gate.ok) throw new HttpError(409, `${s.key} did not finish: ${gate.why}`, { open: gate.open, say: gate.say });
       events.push({ id: s.id, data: { type: 'moved', from: s.state, to: input.move, class: classOf(def, input.move)!, note: r.summary.trim(), ...(attests(def, gate.move) ? { submits: { userId: p.userId, agentId: p.agent?.id ?? null } } : {}), ...(classOf(def, input.move) === 'done' ? { grade: gradeOfMove(gate.move) } : {}) } });
       moved = `, moved ${s.state} → ${input.move}`;
     }
@@ -159,7 +159,7 @@ export async function ask(ctx: AppContext, p: Principal, ref: string, question: 
     const to = def.moves.find((m) => m.from === s.state && waits.includes(m.to))?.to;
     if (!to) throw new HttpError(409, `${s.key}'s lifecycle draws no move from ${s.state} to a state that waits for a person; note the question instead`);
     const gate = checkMove(def, s, to, f.caller, members, { note: q });
-    if (!gate.ok) throw new HttpError(409, `${s.key} did not move: ${gate.why}`, { open: gate.open });
+    if (!gate.ok) throw new HttpError(409, `${s.key} did not move: ${gate.why}`, { open: gate.open, say: gate.say });
     return { events: [{ id: s.id, data: { type: 'moved', from: s.state, to, class: classOf(def, to)!, note: q, question: true, ...(offered ? { options: offered } : {}) } }], line: `${s.key} waits in ${to} for an answer${offered ? `: ${offered.join(', ')}` : ''}`, key: s.key, named: (x) => namedBy(def, x, members) };
   });
 }

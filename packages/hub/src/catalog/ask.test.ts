@@ -98,7 +98,7 @@ describe('approvals from other systems', () => {
       ['/api/v1/approvals/act', 'decline_in_inbox', 'inputs.why', true],
     ]);
     expect(stage).not.toContain('pick_window');
-    expect(stage).toContain('Open it in orrery');
+    expect(stage).toContain('open it in orrery');
   });
 
   test('open in the pane with why, the round, and the acts the reader may draw, and the rest in the owning system', async () => {

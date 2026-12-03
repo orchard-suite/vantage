@@ -28,7 +28,7 @@ export const REQUEST_SCRIPT = `(() => {
     const res = await fetch('/api/v1/items', { method: 'PUT', headers: { 'content-type': 'application/json', 'x-csrf-token': csrf, 'idempotency-key': key }, body: JSON.stringify({ kind: f.dataset.request, title: f.querySelector('[name=title]').value, body: f.querySelector('[name=body]').value }) });
     const j = await res.json().catch(() => ({}));
     if (res.ok && j.key) return location.assign('/w/' + encodeURIComponent(f.dataset.ws) + '/work/' + encodeURIComponent(j.key));
-    err.textContent = j.message || j.error || 'Could not send. Try again.';
+    err.textContent = j.details?.say || j.message || j.error || 'Could not send. Try again.';
     err.hidden = false;
   });
 })();`;

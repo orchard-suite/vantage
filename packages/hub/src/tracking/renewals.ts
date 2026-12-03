@@ -22,8 +22,3 @@ export const RENEWALS_SQL = (e: string): string =>
 /** The condition that leaves renewals out of a read, since each claim's line carries them. */
 export const UNRENEWED_SQL = (e: string): string => `${e}.type <> 'renewed'`;
 
-/** A claim's words with its renewals folded in. */
-export function claimText(until: string, r: Renewals | null | undefined, clock: (at: string) => string): string {
-  if (!r?.n) return `claimed until ${clock(until)}`;
-  return `claimed until ${clock(r.until ?? until)}, renewed ${r.n} time${r.n === 1 ? '' : 's'}`;
-}

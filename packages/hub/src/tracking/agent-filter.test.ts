@@ -38,7 +38,7 @@ describe('agents in the item filters', () => {
   test('the Work tab offers agents beside people in its Owner and Holder menus, each with its square face', async () => {
     const s = await seeded();
     const html = await (await s.t.app.request(`/w/${s.ws.slug}?tab=work&kind=SW&view=list`, { headers: s.me.headers })).text();
-    expect(html).toContain('aria-label="Anyone holds it"');
+    expect(html).toContain('aria-label="Anyone working on it"');
     expect(html).toMatch(/<a role="menuitem" href="[^"]*agent%3A\+shop[^"]*"><span class="ag-face fam-[a-z]+ sm live"[^>]*><span aria-hidden="true">sh<\/span><\/span>shop on laptop-1<\/a>/);
     expect(html).toMatch(/href="[^"]*delegated%3A\+yes[^"]*"><span class="ag-face[^"]*"[^>]*>.*?<\/span><\/span>Given to agents<\/a>/);
     const narrowed = await (await s.t.app.request(`/w/${s.ws.slug}?tab=work&kind=SW&view=list&query=${encodeURIComponent('agent: shop')}`, { headers: s.me.headers })).text();

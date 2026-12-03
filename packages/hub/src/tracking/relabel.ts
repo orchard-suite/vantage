@@ -76,11 +76,3 @@ export async function relabelItems(tx: Db, orgId: string, kind: Pick<KindRow, 'i
   return ids.length;
 }
 
-const and = (xs: readonly string[]): string => (xs.length < 2 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
-
-/** A relabel in words: the values set, then the labels taken off. */
-export function relabeledText(labels: Readonly<Record<string, LabelValue | null>>): string {
-  const set = Object.entries(labels).filter(([, v]) => v !== null).map(([k, v]) => `${k} set to ${v}`);
-  const off = Object.keys(labels).filter((k) => labels[k] === null);
-  return `relabeled: ${[...set, ...(off.length ? [`${and(off)} taken off, as its kind no longer has ${off.length === 1 ? 'it' : 'them'}`] : [])].join('; ')}`;
-}

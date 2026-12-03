@@ -73,7 +73,7 @@ async function eventsOf(tx: Db, r: Resolved, s: ItemState, labels: Record<string
     case 'drop': {
       if (s.state === r.to) return [];
       const gate = checkMove(def, s, r.to!, f.caller, members, { note: c.note ?? 'dropped by a proposal' });
-      if (!gate.ok) throw new HttpError(409, `change ${c.id}: ${s.key} cannot be dropped: ${gate.why}`, { open: gate.open });
+      if (!gate.ok) throw new HttpError(409, `change ${c.id}: ${s.key} cannot be dropped: ${gate.why}`, { open: gate.open, say: gate.say });
       return [e({ type: 'moved', from: s.state, to: r.to!, class: classOf(def, r.to!)!, note: c.note?.trim() || `dropped by a proposal` })];
     }
     case 'create':
@@ -136,7 +136,7 @@ export async function acceptProposal(ctx: AppContext, p: Principal, f: Found, in
   return commit({ ctx, p, key }, f.item.id, async (tx, before) => {
     const s = before!;
     const gate = checkMove(def, s, to, f.caller, members.get(def.prefix)!, { note: input.note });
-    if (!gate.ok) throw new HttpError(409, `${s.key} was not accepted: ${gate.why}`, { open: gate.open });
+    if (!gate.ok) throw new HttpError(409, `${s.key} was not accepted: ${gate.why}`, { open: gate.open, say: gate.say });
     const stale = await staleKeys(tx, await againstOf(tx, s.id), changedIds(all));
     if (stale.length) throw new HttpError(409, `${s.key} is stale: ${stale.join(', ')} moved since it was proposed, so it cannot be accepted; it must be proposed again against the plan now`);
     const events: Pending[] = [];
