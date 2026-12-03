@@ -23,10 +23,11 @@ import { readDecision } from '../decisions/read.ts';
 import { splitDecision } from '../decisions/lead.ts';
 import { conflictView } from '../web/conflict-routes.ts';
 import { keysOf } from '../web/decisions-page.ts';
-import { linksFor } from '../text/links.ts';
+import { linksFor, workspaceSlug } from '../text/links.ts';
 import type { KeyLinks } from '@vantage/model';
 import type { Asker, DeskRow } from './queue.ts';
 import { runHistory, type RunHistory } from './history.ts';
+import { personBody, subjectKey } from '../web/insight-view.ts';
 
 /** One act on the stage: the call it makes, and what the reader adds to it. */
 export interface Act {
@@ -74,6 +75,7 @@ export type Stage =
   | { readonly form: 'conflict'; readonly row: DeskRow; readonly view: ConflictView; readonly acts: readonly Act[] }
   | { readonly form: 'question'; readonly row: DeskRow; readonly question: string; readonly by: Asker; readonly at: string; readonly item: ItemFacts; readonly acts: readonly Act[] }
   | { readonly form: 'proposal'; readonly row: DeskRow; readonly reason: string; readonly evidence: readonly string[]; readonly cards: readonly ChangeCard[]; readonly stale: readonly string[]; readonly item: ItemFacts; readonly acts: readonly Act[] }
+  | { readonly form: 'insight'; readonly row: DeskRow; readonly lead: string; readonly seen: readonly string[]; readonly about: ItemFacts | null; readonly acts: readonly Act[] }
   | { readonly form: 'move'; readonly row: DeskRow; readonly item: ItemFacts; readonly moves: readonly string[]; readonly acts: readonly Act[] }
   | { readonly form: 'approval'; readonly row: DeskRow; readonly approval: Approval; readonly acts: readonly Act[]; readonly elsewhere: boolean }
   | { readonly form: 'mention'; readonly row: DeskRow; readonly mention: MentionItem; readonly acts: readonly Act[] }
@@ -149,6 +151,33 @@ export function changeCard(r: Resolved): ChangeCard {
     case 'drop':
       return { ...base, kind: 'drop', field: 'state', from: s.state, to: r.to ?? 'dropped' };
   }
+}
+
+/** The item a finding is about, when its subject names one the reader may see. */
+async function subjectItem(ctx: AppContext, p: Principal, subject: unknown): Promise<Found | undefined> {
+  const key = subjectKey(subject);
+  return key ? findItem(ctx, p, key).catch(() => undefined) : undefined;
+}
+
+/**
+ * What the hub noticed, as a person decides it: what it means, what it saw,
+ * the item it is about, and two plain choices. Follow up links that item
+ * came-from the insight, which ends it as acted on (insight.ts); Nothing to
+ * do dismisses it with the reader's reason, so the same facts never raise
+ * it again.
+ */
+async function insightStage(ctx: AppContext, p: Principal, row: DeskRow): Promise<Stage> {
+  const f = await findItem(ctx, p, row.key);
+  const { lead, rest } = personBody(await bodyOf(ctx, f.item));
+  const seen = rest.split('\n').filter((l) => l.startsWith('- ')).map((l) => l.slice(2).trim());
+  const s = await subjectItem(ctx, p, f.item.labels['subject']);
+  const about = s ? await factsOf(ctx, p, s, `/w/${encodeURIComponent(await workspaceSlug(ctx, s.item.workspaceId))}/work/${encodeURIComponent(s.item.key)}`) : null;
+  const dismiss = (await movesOf(ctx, p, f)).find((m) => classOf(f.kind.definition, m.to) === 'parked');
+  const acts: Act[] = [
+    ...(about ? [{ label: `Follow up in ${about.key}`, key: 'a' as const, icon: 'check' as const, method: 'POST' as const, api: itemApi(about.key, 'links'), body: { rel: 'came-from', target: row.key }, primary: true }] : []),
+    ...(dismiss ? [moveAct(itemApi(row.key, 'move'), dismiss, { label: 'Nothing to do', key: 'd', icon: 'close', ...(about ? {} : { primary: true }) })] : []),
+  ];
+  return { form: 'insight', row, lead, seen, about, acts };
 }
 
 async function itemStage(ctx: AppContext, p: Principal, row: DeskRow): Promise<Stage> {
@@ -253,6 +282,8 @@ export async function stageOf(ctx: AppContext, p: Principal, row: DeskRow, m: Mi
       const api = `/api/v1/insights/${encodeURIComponent(row.key)}/settle`;
       return { form: 'check', row, item: await factsOf(ctx, p, f, row.href), run: null, proof: [], acts: [{ label: 'Update the link', key: 'a', icon: 'check', method: 'POST', api, body: { update: true }, primary: true }, { label: 'Keep as is', key: 'd', icon: 'close', method: 'POST', api, body: { keep: '' }, note: 'keep' }] };
     }
+    case 'insight':
+      return insightStage(ctx, p, row);
     default:
       return itemStage(ctx, p, row);
   }

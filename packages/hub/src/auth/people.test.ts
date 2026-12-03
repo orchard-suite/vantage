@@ -142,7 +142,7 @@ describe('a person by any of their addresses', () => {
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Patch the hosts' }, 'p1');
     const found = stewardUnresolved.detect(await gatherFacts(t.ctx.db, DEFAULT_ORG));
     expect(found.map((f) => ({ subject: f.subject, scope: f.scope, severity: f.severity }))).toEqual([{ subject: 'scopes/ops', scope: 'estate', severity: 'high' }]);
-    expect(found[0]!.title).toBe('Operations names team:nobody as its steward, who is nobody on the hub: 1 open item has no owner');
+    expect(found[0]!.title).toBe('Operations has nobody in charge, so 1 open item has no owner');
   });
 
   test('a steward card ends itself once the steward names someone, and comes back if it breaks again', async () => {
@@ -159,7 +159,7 @@ describe('a person by any of their addresses', () => {
     await runDetectors(t.ctx, DEFAULT_ORG, 'net', [stewardUnresolved]);
     expect(await cards()).toEqual([{ key: 'SI-1', state: 'dismissed' }]);
     const moved = (await t.ctx.db.query<{ actor_kind: string; note: string }>("select e.actor_kind, e.data ->> 'note' as note from item_events e join items i on i.id = e.item_id where i.key = 'SI-1' and e.type = 'moved'"))[0]!;
-    expect(moved).toEqual({ actor_kind: 'system', note: expect.stringContaining('It no longer holds') });
+    expect(moved).toEqual({ actor_kind: 'system', note: expect.stringContaining('Vantage no longer sees') });
     // It breaks the same way again: the same facts raise a new card, since no person chose to keep it.
     await replaceScopes(t.ctx.db, DEFAULT_ORG, 'hub', tree('team:nobody'));
     await runDetectors(t.ctx, DEFAULT_ORG, 'net', [stewardUnresolved]);
@@ -175,12 +175,12 @@ describe('a person by any of their addresses', () => {
     await setWorkspaceScope(t.ctx.db, DEFAULT_ORG, wsId, 'site');
     const alone = await found();
     expect(alone.map((f) => f.subject)).toEqual(['scopes/site']);
-    expect(alone[0]!.title).toBe('site names the scope devs as its steward, which has none: its new items get no owner');
+    expect(alone[0]!.title).toBe('site has nobody in charge');
     // Once the team scope is a finding of its own, the program folds into it: one card per missing steward.
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Pick a lead', scope: 'devs' }, 'p1');
     const folded = await found();
     expect(folded.map((f) => ({ subject: f.subject, scope: f.scope, severity: f.severity }))).toEqual([{ subject: 'scopes/devs', scope: 'org', severity: 'high' }]);
-    expect(folded[0]!.evidence.map((e) => e.line)).toContain('site names it as its steward, so it has none either');
+    expect(folded[0]!.evidence.map((e) => e.line)).toContain('site points to it for its steward, so it has nobody either');
     await t.ctx.db.close();
   });
 });

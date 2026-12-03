@@ -38,7 +38,7 @@ describe("an item's timeline (VAN-5017)", () => {
     );
     expect(out.map((e) => [e.by, e.who, e.for])).toEqual([
       ['agent', 'shop on a laptop', 'avery@example.com'],
-      ['proof', 'Proof', undefined],
+      ['proof', 'Vantage', undefined],
       ['agent', 'shop on a laptop', 'avery@example.com'],
     ]);
     expect(out[0]!.changes).toEqual([{ field: 'Held by', from: 'Nobody', to: 'avery@example.com' }]);

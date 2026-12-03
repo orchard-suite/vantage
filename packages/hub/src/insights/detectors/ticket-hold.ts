@@ -11,7 +11,7 @@ export const TICKET_DAYS = 14;
 
 export const ticketHold: Detector = {
   id: 'ticket-hold',
-  about: 'a chain is held by an open outside ticket for longer than two weeks',
+  about: 'work has waited on an outside ticket for over two weeks',
   detect(f) {
     const byTicket = new Map<string, typeof f.ticketWaits[number][]>();
     for (const w of f.ticketWaits) byTicket.set(w.ticket, [...(byTicket.get(w.ticket) ?? []), w]);
@@ -26,8 +26,9 @@ export const ticketHold: Detector = {
         subject: ticket,
         scope: waits[0]!.scope,
         title: `${items.length} item${items.length === 1 ? ' has' : 's have'} waited ${days} days on ${blind ? unreadableText(ticket) : `${ticket}, still open`}`,
+        lead: blind ? `Vantage cannot read ${ticket}, so it cannot tell when it closes. Check the ticket yourself, or fix the connection.` : `The work is stuck until ${ticket} closes. Chase the ticket, or find a way around it.`,
         severity: days > TICKET_DAYS * 3 ? 'high' : 'medium',
-        evidence: [{ line: blind ? `the connector cannot read ${ticket}, so it is not read closed` : `${ticket} is not read closed`, address: `${items[0]}#links` }, ...items.slice(0, 8).map((k) => ({ line: `${k} waits on it`, address: k }))],
+        evidence: [{ line: blind ? `Vantage cannot read ${ticket}` : `${ticket} is still open`, address: `${items[0]}#links` }, ...items.slice(0, 8).map((k) => ({ line: `${k} waits on it`, address: k }))],
         facts: { since, items: items.join(',') },
       });
     }

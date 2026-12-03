@@ -10,6 +10,7 @@ import { mine, type Mine } from '../tracking/mine.ts';
 import { find } from '../tracking/read.ts';
 import { kindByPrefix } from '../tracking/kinds.ts';
 import { isProposal } from '../tracking/proposal.ts';
+import { isInsight } from '../insights/insight.ts';
 import { listMentions, type MentionItem } from '../mentions.ts';
 import { deskQueue, type Desk } from './queue.ts';
 
@@ -19,19 +20,22 @@ export const MENTION_DAYS = 7;
 /** The most rows each check list reads. */
 const CHECK_PAGE = 20;
 
-/** The keys among these whose kind is a proposal, each kind read once. */
-async function proposalKeys(ctx: AppContext, orgId: string, keys: readonly string[]): Promise<Set<string>> {
-  const kinds = new Map<string, boolean>();
-  const out = new Set<string>();
+/** The keys among these whose kind is a proposal, and those whose kind is an insight, each kind read once. */
+async function formKeys(ctx: AppContext, orgId: string, keys: readonly string[]): Promise<{ proposals: Set<string>; insights: Set<string> }> {
+  const kinds = new Map<string, 'proposal' | 'insight' | undefined>();
+  const proposals = new Set<string>();
+  const insights = new Set<string>();
   for (const key of keys) {
     const prefix = key.slice(0, key.lastIndexOf('-'));
     if (!kinds.has(prefix)) {
       const kind = await kindByPrefix(ctx.dbRead, orgId, prefix);
-      kinds.set(prefix, !!kind && isProposal(kind.definition));
+      kinds.set(prefix, !kind ? undefined : isProposal(kind.definition) ? 'proposal' : isInsight(kind.definition) ? 'insight' : undefined);
     }
-    if (kinds.get(prefix)) out.add(key);
+    const form = kinds.get(prefix);
+    if (form === 'proposal') proposals.add(key);
+    else if (form === 'insight') insights.add(key);
   }
-  return out;
+  return { proposals, insights };
 }
 
 /** The open, recent mentions of the reader that they have not replied to in the comment's thread. */
@@ -45,12 +49,12 @@ export async function unansweredMentions(ctx: AppContext, p: Principal, now = Da
 /** The reader's Desk, with the work it was folded from for the Floor column. */
 export async function readDesk(ctx: AppContext, p: Principal, names: (slug: string) => string): Promise<{ desk: Desk; mine: Mine }> {
   const m = await mine(ctx, p);
-  const [proposals, mentions, unreported, unproven] = await Promise.all([
-    proposalKeys(ctx, p.orgId, m.waiting.rows.map((r) => r.key)),
+  const [{ proposals, insights }, mentions, unreported, unproven] = await Promise.all([
+    formKeys(ctx, p.orgId, m.waiting.rows.map((r) => r.key)),
     unansweredMentions(ctx, p),
     find(ctx, p, { owner: 'me', fact: 'unreported', limit: CHECK_PAGE }),
     find(ctx, p, { owner: 'me', fact: 'unproven', limit: CHECK_PAGE }),
   ]);
-  const desk = deskQueue({ mine: m, proposals, mentions, unreported: unreported.rows, unproven: unproven.rows, names });
+  const desk = deskQueue({ mine: m, proposals, insights, mentions, unreported: unreported.rows, unproven: unproven.rows, names });
   return { desk, mine: m };
 }

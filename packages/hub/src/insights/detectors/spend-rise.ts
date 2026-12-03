@@ -13,7 +13,7 @@ const step = (ratio: number): string => (ratio >= 5 ? '5x or more' : ratio >= 3 
 
 export const spendRise: Detector = {
   id: 'spend-rise',
-  about: 'spend on a scope rises beyond its trend',
+  about: 'agents cost more than usual in an area',
   detect(f) {
     const out: Finding[] = [];
     for (const s of f.spend) {
@@ -27,7 +27,8 @@ export const spendRise: Detector = {
       out.push({
         subject: `${s.scope ?? 'estate'}:${s.currency}`,
         scope: s.scope,
-        title: `Run spend on ${s.scope ?? 'the estate'} is ${money(now)} in the week of ${week}, against ${money(mean)} a week before`,
+        title: `Agents cost more than usual in ${s.scope ?? 'the estate'} this week`,
+        lead: `Agent runs cost ${money(now)} this week. A normal week is about ${money(mean)}. The items below cost the most.`,
         severity: now >= mean * 3 ? 'high' : 'medium',
         evidence: [{ line: s.weeks.map((w, i) => `week of ${w}: ${money(s.amounts[i] ?? 0)}`).join('; '), address: s.scope ? `scopes/${s.scope}` : 'scopes' }, ...s.top.slice(0, 5).map((t) => ({ line: `${t.key}: ${money(t.amount)} this week`, address: `${t.key}#history` }))],
         facts: { week, rise: step(now / mean), currency: s.currency },

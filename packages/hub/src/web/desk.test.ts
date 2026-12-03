@@ -169,14 +169,34 @@ describe('the Desk', () => {
     const ws = ((await s.t.json('/api/v1/workspaces', { headers: s.ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
     await s.call(s.ada.headers, 'POST', `/workspaces/${ws.slug}/documents`, { yaml: 'title: Shop insights\nkind: { prefix: SI, name: Shop insights, base: insight }\nviews: []\n' });
     await s.call(s.ada.headers, 'PUT', '/items', { kind: 'SI', title: 'The cache misses half its reads', owner: 'ada@example.com' });
-    expect(await s.page('/')).toContain('data-row="item:SI-1"');
-    const html = await s.stage('item:SI-1');
+    expect(await s.page('/')).toContain('data-row="check:SI-1"');
+    const html = await s.stage('check:SI-1');
+    expect(html).toContain('noticed something');
     const [dismiss] = actsOf(html);
     expect(dismiss).toMatchObject({ api: '/api/v1/items/SI-1/move', body: { to: 'dismissed' }, note: 'note', needsNote: true });
-    expect(html).toContain('Why (needed)');
+    expect(html).toContain('Why it is fine');
     expect((await s.send(dismiss!)).status).toBe(409);
     expect((await s.send(dismiss!, 'The misses are the warm-up after a deploy.')).status).toBe(200);
     expect(((await s.t.json('/api/v1/items/SI-1', { headers: s.ada.headers })).body['card'] as { state: string }).state).toBe('dismissed');
+  });
+
+  test('an insight about an item shows that item, in plain words, and following up in it ends the insight as acted on', async () => {
+    const s = await seeded();
+    const ws = ((await s.t.json('/api/v1/workspaces', { headers: s.ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
+    await s.call(s.ada.headers, 'POST', `/workspaces/${ws.slug}/documents`, { yaml: 'title: Shop insights\nkind: { prefix: SI, name: Shop insights, base: insight }\nviews: []\n' });
+    const body = 'It was marked done, then opened again.\n\n## Evidence\n\n- reopened on 2026-12-01 (`SW-2#history`)\n\n## Facts\n\n- item: SW-2\n';
+    await s.call(s.ada.headers, 'PUT', '/items', { kind: 'SI', title: 'SW-2 was reopened after it was done', owner: 'ada@example.com', labels: { subject: 'SW-2' }, body });
+    const html = await s.stage('check:SI-1');
+    expect(html).toContain('<p class="sg-lead">It was marked done, then opened again.</p>');
+    expect(html).toContain('What it is about');
+    expect(html).toContain('Read through the cache');
+    expect(html).toContain('<li>reopened on 2026-12-01</li>');
+    expect(html).not.toContain('item: SW-2');
+    const [follow, dismiss] = actsOf(html);
+    expect(follow).toMatchObject({ api: '/api/v1/items/SW-2/links', body: { rel: 'came-from', target: 'SI-1' } });
+    expect(dismiss).toMatchObject({ body: { to: 'dismissed' }, needsNote: true });
+    expect((await s.send(follow!)).status).toBe(200);
+    expect(((await s.t.json('/api/v1/items/SI-1', { headers: s.ada.headers })).body['card'] as { state: string }).state).toBe('acted');
   });
 
   test('says a row that stopped waiting no longer waits', async () => {

@@ -1,6 +1,6 @@
 /**
  * An item's timeline on its page (item-timeline.ts folds it): each entry
- * with its face, who, a tag for person, agent, proof, or tracker, its words, its
+ * with its face, who, a tag for an agent or a tracker, its words, its
  * time, and the fields it changed, old to new; a segmented filter shows
  * one kind of writer at a time.
  */
@@ -15,7 +15,7 @@ import { bodyHtml, keyedHtml } from './decisions-page.ts';
 import { trackerMark } from './mirror-view.ts';
 import type { TimelineBy, TimelineEntry } from './item-timeline.ts';
 
-const WORD: Record<TimelineBy, string> = { person: 'People', agent: 'Agents', proof: 'Proof', tracker: 'Tracker' };
+const WORD: Record<TimelineBy, string> = { person: 'People', agent: 'Agents', proof: 'Vantage', tracker: 'Tracker' };
 
 export function timelineHtml(entries: readonly TimelineEntry[], older: number, keys: KeyLinks, form: string): string {
   const rows = entries.map((e, i) => {
@@ -24,7 +24,7 @@ export function timelineHtml(entries: readonly TimelineEntry[], older: number, k
     const changes = e.changes.length ? `<dl class="tl-ch">${e.changes.map((c) => `<dt>${escapeHtml(c.field)}</dt><dd>${changeHtml(c, keys)}</dd>`).join('')}</dl>` : '';
     const text = e.text ? `<div class="tl-text">${bodyHtml(`tl-${i}`, e.text, keys)}</div>` : '';
     const proof = e.proof?.length ? `<p class="tl-pf">${e.proof.map((x) => `<code>${escapeHtml(x)}</code>`).join(' ')}</p>` : '';
-    return `<li data-by="${e.by}">${face}<div class="tl-b"><p class="tl-h"><b>${escapeHtml(name)}</b>${e.for ? `<span class="tl-for">for ${escapeHtml(nameOf(e.for))}</span>` : ''}<span class="tl-tag ${e.by}">${e.by}</span><span class="tl-what">${keyedHtml(e.what, keys)}</span><time datetime="${escapeHtml(e.at)}">${escapeHtml(whenText(e.at))}</time></p>${changes}${text}${proof}</div></li>`;
+    return `<li data-by="${e.by}">${face}<div class="tl-b"><p class="tl-h"><b>${escapeHtml(name)}</b>${e.for ? `<span class="tl-for">for ${escapeHtml(nameOf(e.for))}</span>` : ''}${e.by === 'agent' || e.by === 'tracker' ? `<span class="tl-tag ${e.by}">${e.by}</span>` : ''}<span class="tl-what">${keyedHtml(e.what, keys)}</span><time datetime="${escapeHtml(e.at)}">${escapeHtml(whenText(e.at))}</time></p>${changes}${text}${proof}</div></li>`;
   });
   const kinds = (['person', 'agent', 'proof', 'tracker'] as const).filter((b) => entries.some((e) => e.by === b));
   const filter = kinds.length > 1 ? segmented('Show', [{ label: 'All', value: 'all', pressed: true }, ...kinds.map((b) => ({ label: WORD[b], value: b }))], 'timeline') : '';

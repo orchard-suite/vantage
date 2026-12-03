@@ -92,9 +92,9 @@ describe('an item page in plain words', () => {
     const html = page(card(), undefined, [
       { at: '2026-11-30T12:00:00Z', by: 'person', who: 'user@example.com', what: 'created it', changes: [{ field: 'Size', to: 'M' }] },
       { at: '2026-11-30T12:05:00Z', by: 'agent', who: 'shop on a laptop', for: 'user@example.com', what: 'moved it', changes: [{ field: 'State', from: 'planned', to: 'building' }] },
-      { at: '2026-11-30T13:00:00Z', by: 'proof', who: 'Proof', what: 'graded it proven', changes: [] },
+      { at: '2026-11-30T13:00:00Z', by: 'proof', who: 'Vantage', what: 'graded it proven', changes: [] },
     ]);
-    expect(html).toContain('<span class="tl-tag person">person</span><span class="tl-what">created it</span>');
+    expect(html).toContain('</b><span class="tl-what">created it</span>');
     expect(html).toContain('<dt>Size</dt><dd><s>not set</s>');
     expect(html).toContain('<b>shop on a laptop</b><span class="tl-for">for user</span><span class="tl-tag agent">agent</span>');
     expect(html).toMatch(/<dt>State<\/dt><dd><s>planned<\/s><svg[\s\S]*?<\/svg><span>building<\/span>/);

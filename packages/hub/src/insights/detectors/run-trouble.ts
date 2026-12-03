@@ -64,7 +64,7 @@ export function tallyRuns(events: readonly RunEvent[], now: string): Map<string,
 
 export const runTrouble: Detector = {
   id: 'run-trouble',
-  about: "an agent's runs on one item lapse or fail again and again",
+  about: 'an agent keeps failing on one item',
   detect(f) {
     const out: Finding[] = [];
     for (const r of f.runs) {
@@ -73,11 +73,12 @@ export const runTrouble: Detector = {
       out.push({
         subject: `${r.item}:${r.agent}`,
         scope: r.scope,
-        title: `${r.agent} came to nothing ${n} times on ${r.item}`,
+        title: `${r.agent} failed ${n} times on ${r.item}`,
+        lead: 'The agent keeps taking this item and getting nothing done. It may need clearer steps, or a person.',
         severity: n >= TROUBLE_RUNS * 2 ? 'high' : 'medium',
         evidence: [
-          { line: `${r.lapsed} claim${r.lapsed === 1 ? '' : 's'} lapsed before a run record`, address: `${r.item}#history` },
-          { line: `${r.failed} run${r.failed === 1 ? '' : 's'} finished with no proof`, address: `${r.item}#history` },
+          { line: `${r.lapsed} time${r.lapsed === 1 ? '' : 's'} it stopped without saying what it did`, address: `${r.item}#history` },
+          { line: `${r.failed} time${r.failed === 1 ? '' : 's'} it finished with nothing to show`, address: `${r.item}#history` },
         ],
         facts: { item: r.item, agent: r.agent, runs: n },
       });

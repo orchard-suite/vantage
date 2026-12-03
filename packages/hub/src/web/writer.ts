@@ -24,6 +24,6 @@ export function writerOf(text: string): Writer | undefined {
 export function writerFace(text: string): string {
   const w = writerOf(text);
   if (!w) return '';
-  if (w.kind === 'proof') return systemFace('Proof', 'sm');
+  if (w.kind === 'proof') return systemFace('Vantage', 'sm');
   return w.kind === 'agent' ? agentFace(w.label, false, 'sm') : personFace(w.label, 'sm');
 }

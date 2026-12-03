@@ -3,16 +3,17 @@ import type { Detector } from '../detector.ts';
 
 export const milestoneLate: Detector = {
   id: 'milestone-late',
-  about: "a milestone's forecast passes its date",
+  about: 'a milestone will probably be late',
   detect(f) {
     return f.milestones
       .filter((m) => m.p85 > m.date)
       .map((m) => ({
         subject: m.key,
         scope: m.scope,
-        title: `${m.key} is forecast to land by ${m.p85} at the 85th percentile, after its date ${m.date}`,
+        title: `${m.key} will probably be late`,
+        lead: `It is due ${m.date}. At the pace work is going, it will most likely finish by ${m.p85}. Move the date, or cut or speed up the work.`,
         severity: 'high' as const,
-        evidence: [{ line: `forecast 85% by ${m.p85}; due ${m.date}`, address: `${m.key}#forecast` }],
+        evidence: [{ line: `due ${m.date}; likely done by ${m.p85}`, address: `${m.key}#forecast` }],
         facts: { date: m.date, p85: m.p85 },
       }));
   },

@@ -112,7 +112,7 @@ export async function endGone(ctx: AppContext, orgId: string, detector: Pick<Det
   const ended: string[] = [];
   for (const x of open.filter((o) => !found.has(o.subject))) {
     if (detector.endsWhenGone === 'record') ended.push(...(await endByRecord(ctx, orgId, x.id, x.subject)));
-    else ended.push(...(await dismissByHub(ctx, orgId, x.id, `It no longer holds: the hub no longer finds that ${detector.about}.`, 'it no longer holds')));
+    else ended.push(...(await dismissByHub(ctx, orgId, x.id, `Fixed: Vantage no longer sees that ${detector.about}.`, 'it no longer holds')));
   }
   return ended;
 }

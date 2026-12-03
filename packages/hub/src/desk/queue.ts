@@ -3,9 +3,10 @@
  * by what they must do. Decide: proposed records they rule on and conflicts
  * between records they settle. Approve: proposals and moves that wait on
  * their yes, and approvals from other systems. Answer: questions agents and
- * people asked them, on items and in comments. Check: work nobody reported
- * done, work done on a word that its proof has not certified, runs that
- * stopped before they finished, old links in records, and what is due.
+ * people asked them, on items and in comments. Check: what the hub noticed
+ * (insights), work nobody reported done, work done on a word that its proof
+ * has not certified, runs that stopped before they finished, old links in
+ * records, and what is due.
  * The queue keeps nothing of its own: it is one pure fold over what the hub
  * already answers (My work, the mentions, the facts), so a row is always a
  * real thing and leaves the queue when the thing stops waiting.
@@ -21,7 +22,7 @@ export const LANES = ['decide', 'approve', 'answer', 'check'] as const;
 export type Lane = (typeof LANES)[number];
 
 /** What a row is, which picks the stage that draws it. */
-export type RowForm = 'record' | 'conflict' | 'proposal' | 'move' | 'approval' | 'question' | 'mention' | 'unreported' | 'unproven' | 'stopped' | 'stale' | 'due';
+export type RowForm = 'record' | 'conflict' | 'proposal' | 'insight' | 'move' | 'approval' | 'question' | 'mention' | 'unreported' | 'unproven' | 'stopped' | 'stale' | 'due';
 
 /** Who wants the reader's act: a person, an agent, another system, or the hub itself. */
 export type Asker = { readonly kind: 'person'; readonly name: string } | { readonly kind: 'agent'; readonly name: string; readonly live: boolean } | { readonly kind: 'system'; readonly name: string } | { readonly kind: 'hub' };
@@ -56,6 +57,8 @@ export interface DeskInput {
   readonly mine: Mine;
   /** Keys among the items that wait on the reader whose kind is a proposal (VAN-3028). */
   readonly proposals: ReadonlySet<string>;
+  /** Keys among the items that wait on the reader whose kind is an insight (VAN-3032). */
+  readonly insights: ReadonlySet<string>;
   /** Mentions the reader has not answered: open, recent, and with no reply of theirs. */
   readonly mentions: readonly MentionItem[];
   /** Items the reader owns that a release carried and nobody reported done. */
@@ -104,6 +107,10 @@ function approvalRow(a: Approval): DeskRow {
   return { id: `approval:${a.key}`, lane: 'approve', form: 'approval', key: a.source, keyHref: `/approval?key=${enc}`, title: a.title, what: a.kind ?? 'approval', who: a.requester ? { kind: 'person', name: a.requester } : { kind: 'system', name: a.source }, where: a.needed && a.needed > 1 ? `${a.approvedBy.length} of ${a.needed} approvals` : `${a.source} approvals`, at: a.requestedAt, href: `/approval?key=${enc}` };
 }
 
+function insightRow(r: Row, names: DeskInput['names']): DeskRow {
+  return { id: `check:${r.key}`, lane: 'check', form: 'insight', key: r.key, keyHref: itemHref(r), title: r.title, what: 'noticed', who: { kind: 'hub' }, where: `${names(r.workspace)}, Vantage noticed it`, at: r.updated, href: itemHref(r) };
+}
+
 function waitingRow(r: Row, why: readonly string[], proposal: boolean, names: DeskInput['names']): DeskRow {
   const base = { key: r.key, keyHref: itemHref(r), title: r.title, who: itemAsker(r), at: r.updated, href: itemHref(r) };
   if (why.includes('answer its question')) return { ...base, id: `item:${r.key}`, lane: 'answer', form: 'question', what: 'question', where: `${names(r.workspace)}, waits on your answer` };
@@ -143,11 +150,11 @@ export function deskQueue(i: DeskInput): Desk {
       return true;
     });
   const decide = once([...w.conflicts.rows.map(conflictRow), ...w.records.rows.map((r) => recordRow(r, i.names))]);
-  const approve = once([...w.rows.filter((r) => !(w.why[r.key] ?? []).includes('answer its question')).map((r) => waitingRow(r, w.why[r.key] ?? [], i.proposals.has(r.key), i.names)), ...(i.mine.elsewhere?.rows ?? []).map(approvalRow)]);
+  const approve = once([...w.rows.filter((r) => !i.insights.has(r.key) && !(w.why[r.key] ?? []).includes('answer its question')).map((r) => waitingRow(r, w.why[r.key] ?? [], i.proposals.has(r.key), i.names)), ...(i.mine.elsewhere?.rows ?? []).map(approvalRow)]);
   const mentions = i.mentions.map(mentionRow);
   const answer = once([...w.rows.filter((r) => (w.why[r.key] ?? []).includes('answer its question')).map((r) => waitingRow(r, w.why[r.key] ?? [], false, i.names)), ...mentions.filter((m) => !m.plain)]);
   const stale = w.stale.map((g): DeskRow => ({ id: `stale:${g.first.key}`, lane: 'check', form: 'stale', key: g.first.key, keyHref: itemHref(g.first), title: g.total === 1 ? 'A record links to something that changed since it was written.' : `${g.total} records link to things that changed since they were written.`, what: g.total === 1 ? 'old link' : `${g.total} old links`, who: { kind: 'hub' }, where: i.names(g.workspace), at: g.first.updated, href: itemHref(g.first) }));
-  const check = once([...i.unreported.map((r) => checkRow(r, 'unreported', i.names)), ...i.unproven.map((r) => checkRow(r, 'unproven', i.names)), ...i.mine.stopped.rows.map((r) => checkRow(r, 'stopped', i.names)), ...stale, ...i.mine.due.rows.map((r) => checkRow(r, 'due', i.names))]);
+  const check = once([...w.rows.filter((r) => i.insights.has(r.key)).map((r) => insightRow(r, i.names)), ...i.unreported.map((r) => checkRow(r, 'unreported', i.names)), ...i.unproven.map((r) => checkRow(r, 'unproven', i.names)), ...i.mine.stopped.rows.map((r) => checkRow(r, 'stopped', i.names)), ...stale, ...i.mine.due.rows.map((r) => checkRow(r, 'due', i.names))]);
   const lanes: Record<Lane, DeskRow[]> = { decide: decide.sort(byAge), approve: approve.sort(byAge), answer: answer.sort(byAge), check: check.sort(byAge) };
   const rows = LANES.flatMap((l) => lanes[l]);
   const counts = { all: rows.length, decide: decide.length, approve: approve.length, answer: answer.length, check: check.length };

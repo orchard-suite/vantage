@@ -829,9 +829,11 @@ export interface IndexTarget {
   what they must do, with tabs and counts (Decide: proposed records and
   conflicts they rule on; Approve: proposals, moves that wait on their
   yes, and approvals from other systems; Answer: questions on items and
-  mentions that ask them something; Check: work released and not
-  reported, done on a word without proof, runs that stopped, old links,
-  and what is due); a review stage that draws the selected row on what it
+  mentions that ask them something; Check: what the hub noticed (an
+  insight, shown with what it means, what it saw, and the item it is
+  about, and two choices: follow up in that item, or nothing to do with a
+  reason), work released and not reported, done on a word without proof,
+  runs that stopped, old links, and what is due); a review stage that draws the selected row on what it
   changes, and how it got here (the newest agent run that acted on its
   item: its steps, how long it ran, and what it cost, as the run's page
   reads them), with one-key acts (j and k step, a approves, d declines or

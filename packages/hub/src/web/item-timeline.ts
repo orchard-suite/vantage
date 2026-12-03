@@ -103,7 +103,7 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
   for (const e of events) {
     const d = e.data;
     const by: TimelineBy = e.tracker ? 'tracker' : e.agent ? 'agent' : e.actor ? 'person' : 'proof';
-    const who = e.tracker ? trackerName(e.tracker) : (e.agent ?? e.actor ?? 'Proof');
+    const who = e.tracker ? trackerName(e.tracker) : (e.agent ?? e.actor ?? 'Vantage');
     const base = { at: e.at, by, who, ...(e.agent && e.actor ? { for: e.actor } : {}), ...(e.tracker ? { tracker: e.tracker } : {}) };
     const push = (what: string, changes: FieldChange[] = [], extra: Partial<Pick<TimelineEntry, 'text' | 'proof'>> = {}): void => {
       out.push({ ...base, what, changes, ...extra });

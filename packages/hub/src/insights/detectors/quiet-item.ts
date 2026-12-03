@@ -6,7 +6,7 @@ export const QUIET_DAYS = 14;
 
 export const quietItem: Detector = {
   id: 'quiet-item',
-  about: 'an item under way has had no event for two weeks',
+  about: 'an item under way has not changed in two weeks',
   detect(f) {
     return f.underWay
       .filter((x) => daysBetween(x.last, f.today) > QUIET_DAYS)
@@ -15,9 +15,10 @@ export const quietItem: Detector = {
         return {
           subject: x.key,
           scope: x.scope,
-          title: `${x.key} has been ${x.state} with no event for ${days} days`,
+          title: `${x.key} has not changed in ${days} days`,
+          lead: `It is still ${x.state}, but nobody has touched it in over two weeks. It may be stuck or forgotten.`,
           severity: days > QUIET_DAYS * 2 ? ('medium' as const) : ('low' as const),
-          evidence: [{ line: `last event ${x.last}`, address: `${x.key}#history` }],
+          evidence: [{ line: `last changed on ${x.last}`, address: `${x.key}#history` }],
           facts: { last: x.last },
         };
       });

@@ -42,7 +42,7 @@ describe('detectors', () => {
   test('ticket-hold: a ticket the connector cannot read is named as such, never as open', () => {
     const found = ticketHold.detect(facts({ ticketWaits: [{ item: 'SW-4', scope: 'payments', ticket: 'OPS-40', unreadable: true, since: '2026-11-01' }] }));
     expect(found[0]!.title).toBe('1 item has waited 30 days on OPS-40, which the connector cannot read');
-    expect(found[0]!.evidence[0]!.line).toBe('the connector cannot read OPS-40, so it is not read closed');
+    expect(found[0]!.evidence[0]!.line).toBe('Vantage cannot read OPS-40');
   });
 
   test('run-trouble: lapsed claims and runs with no proof since the item last moved', () => {
@@ -80,7 +80,9 @@ describe('detectors', () => {
   test('came-back: an item that left done for an open state in the last two weeks; again only when it comes back again', () => {
     const found = cameBack.detect(facts({ cameBack: [{ item: 'SW-4', scope: 'payments', times: 1, last: '2026-11-28', agent: 'vantage on laptop-1' }, { item: 'SW-5', scope: null, times: 2, last: '2026-11-29', agent: null }] }));
     expect(found.map((x) => [x.subject, x.severity, x.facts['times']])).toEqual([['SW-4', 'low', 1], ['SW-5', 'medium', 2]]);
-    expect(found[0]!.evidence[0]!.line).toBe("came back 2026-11-28; its last claim was vantage on laptop-1's");
+    expect(found[0]!.evidence[0]!.line).toBe('reopened on 2026-11-28; vantage on laptop-1 worked on it last');
+    expect(found[0]!.title).toBe('SW-4 was reopened after it was done');
+    expect(found[1]!.title).toBe('SW-5 was reopened after it was done, 2 times in two weeks');
   });
 
   test('wait-rise: asks and approvals wait twice as long at the median as the four weeks before, with enough waits to tell', () => {
@@ -142,7 +144,7 @@ describe('detectors', () => {
       doubles: [{ workspace: 'web', name: 'Web', scope: 'platform', job: 'request', kinds: [{ prefix: 'WEBQ', name: 'Web requests', items: 3, document: 'web/requests' }, { prefix: 'WEBR', name: 'Web asks', items: 0, document: 'web/asks' }] }],
     });
     expect(found).toHaveLength(1);
-    expect(found[0]).toMatchObject({ subject: 'web#request', scope: 'platform', title: 'Web has 2 request kinds: WEBQ, WEBR' });
+    expect(found[0]).toMatchObject({ subject: 'web#request', scope: 'platform', title: 'Web has 2 request lists where it should have one: WEBQ, WEBR' });
     expect(found[0]!.lead).toContain('WEBR holds no items.');
     expect(found[0]!.evidence.map((e) => e.address)).toEqual(['web/requests', 'web/asks']);
     expect(doubleKind.endsWhenGone).toBe('reason');

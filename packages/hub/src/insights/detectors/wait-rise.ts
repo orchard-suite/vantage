@@ -14,16 +14,17 @@ const step = (ratio: number): string => (ratio >= 5 ? '5x or more' : ratio >= 3 
 
 export const waitRise: Detector = {
   id: 'wait-rise',
-  about: 'asks and approvals wait twice as long as they did',
+  about: 'questions and approvals wait twice as long as they did',
   detect(f) {
     return f.waits
       .filter((w) => w.waits >= WAIT_RISE_MIN && w.before > 0 && w.now >= w.before * 2)
       .map((w) => ({
         subject: `${w.scope ?? 'estate'}:waits`,
         scope: w.scope,
-        title: `Asks and approvals on ${w.scope ?? 'the estate'} waited ${tookText(w.now)} at the median in the week of ${w.week}, against ${tookText(w.before)} before`,
+        title: `Questions and approvals in ${w.scope ?? 'the estate'} wait twice as long now`,
+        lead: `This week a typical one waited ${tookText(w.now)}. Before, it was ${tookText(w.before)}. Someone may be overloaded or away.`,
         severity: w.now >= w.before * 4 ? ('high' as const) : ('medium' as const),
-        evidence: [{ line: `${w.waits} waits this week, ${w.waitsBefore} in the four weeks before`, address: `analytics/${w.scope ?? 'estate'}#week:${w.week}` }],
+        evidence: [{ line: `${w.waits} this week, ${w.waitsBefore} in the four weeks before`, address: `analytics/${w.scope ?? 'estate'}#week:${w.week}` }],
         facts: { week: w.week, rise: step(w.now / w.before) },
       }));
   },

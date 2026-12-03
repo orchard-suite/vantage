@@ -9,7 +9,7 @@ import type { Detector } from '../detector.ts';
 
 export const doubleKind: Detector = {
   id: 'double-kind',
-  about: 'a space holds two kinds of one job it keeps one kind for',
+  about: 'a space has two lists where it should have one',
   endsWhenGone: 'reason',
   detect(f) {
     return f.doubles.map((d) => {
@@ -17,8 +17,8 @@ export const doubleKind: Detector = {
       return {
         subject: `${d.workspace}#${d.job}`,
         scope: d.scope,
-        title: `${d.name} has ${d.kinds.length} ${d.job} kinds: ${d.kinds.map((k) => k.prefix).join(', ')}`,
-        lead: `A space keeps one ${d.job} kind. Pick the one that stays, move what the others hold into it, and delete the others' kind documents.${empty.length && empty.length < d.kinds.length ? ` ${empty.map((k) => k.prefix).join(', ')} ${empty.length === 1 ? 'holds' : 'hold'} no items.` : ''}`,
+        title: `${d.name} has ${d.kinds.length} ${d.job} lists where it should have one: ${d.kinds.map((k) => k.prefix).join(', ')}`,
+        lead: `A space keeps one ${d.job} list. Pick the one to keep, move the items from the others into it, then delete the others.${empty.length && empty.length < d.kinds.length ? ` ${empty.map((k) => k.prefix).join(', ')} ${empty.length === 1 ? 'holds' : 'hold'} no items.` : ''}`,
         severity: 'medium' as const,
         evidence: d.kinds.map((k) => ({ line: `${k.prefix} (${k.name}) holds ${k.items} item${k.items === 1 ? '' : 's'}`, address: k.document })),
         facts: { kinds: d.kinds.map((k) => k.prefix).join(','), held: d.kinds.map((k) => (k.items ? 'some' : 'none')).join(',') },

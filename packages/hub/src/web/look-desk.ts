@@ -69,6 +69,7 @@ export const DESK_CSS = `
 .sg-pill{display:inline-flex;align-items:center;padding:1px 8px;border-radius:var(--r-pill);border:1px solid var(--line);background:var(--sunken);color:var(--ink2);font-size:var(--fs-xs);font-weight:var(--w-medium)}
 .sg-line{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;margin:0;font-size:var(--fs-l);line-height:1.45}
 .sg-list{margin:0;padding-left:18px;color:var(--ink2)}
+.sg-lead{margin:0;font-size:var(--fs-l);line-height:1.5;color:var(--ink);overflow-wrap:anywhere}
 .sg-prose{min-width:0;overflow-wrap:anywhere;color:var(--ink2)}
 .sg-prose>:first-child{margin-top:0}.sg-prose>:last-child{margin-bottom:0}
 .sg-sides{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:12px}

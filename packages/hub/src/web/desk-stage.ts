@@ -33,7 +33,7 @@ export function askerLine(a: Asker, size: 'sm' | 'md' = 'sm'): string {
     case 'system':
       return `${systemFace(a.name, size)}<b>${escapeHtml(a.name)}</b>`;
     case 'hub':
-      return `${systemFace('Vantage', size)}<b>the hub</b>`;
+      return `${systemFace('Vantage', size)}<b>Vantage</b>`;
   }
 }
 
@@ -41,6 +41,7 @@ const VERB: Record<DeskRow['form'], string> = {
   record: 'proposes a record you rule on',
   conflict: 'found two records that clash',
   proposal: 'proposes a plan change it may not make alone',
+  insight: 'noticed something',
   move: 'waits for your move',
   approval: 'asks for your approval',
   question: 'asks you',
@@ -69,7 +70,7 @@ function noteBox(s: Stage, placeholder: string): string {
   if (!s.acts.some((a) => a.note)) return '';
   const first = s.acts[0];
   const why = (s.form === 'move' || s.form === 'check') && first?.needsNote ? first.label : undefined;
-  const label = s.form === 'question' || s.form === 'mention' ? 'Your answer' : why ? 'Why (needed)' : 'A note';
+  const label = s.form === 'question' || s.form === 'mention' ? 'Your answer' : s.form === 'insight' ? 'Why it is fine' : why ? 'Why (needed)' : 'A note';
   return `<label class="sg-note"><span class="sg-nl">${label}</span><textarea class="field" data-desk-note rows="3" maxlength="4000" placeholder="${escapeHtml(why ? `Why you ${why.toLowerCase()} it; ${why} needs a reason` : placeholder)}"></textarea></label>`;
 }
 
@@ -112,6 +113,12 @@ function body(s: Stage): string {
       const why = s.reason ? `<section class="sg-why"><h3>Why it asks</h3><p>${escapeHtml(s.reason)}</p>${s.evidence.length ? `<p class="sg-meta"><span>Evidence: ${s.evidence.map(escapeHtml).join(', ')}</span></p>` : ''}</section>` : '';
       return `${stale}<section class="sg-board"><header><b>${escapeHtml(s.item.key.slice(0, s.item.key.lastIndexOf('-')))} plan</b><span>${escapeHtml(`${s.cards.length} change${s.cards.length === 1 ? '' : 's'}${tick ? ', tick the ones to keep' : ''}`)}</span></header><div class="sg-changes">${s.cards.map((c) => changeCard(c, tick)).join('')}</div></section>${why}`;
     }
+    case 'insight': {
+      const about = s.about ? `<section class="sg-ctx"><h3>What it is about</h3>${itemCard(s.about)}</section>` : '';
+      const seen = s.seen.length ? `<section class="sg-why"><h3>What Vantage saw</h3><ul class="sg-list">${s.seen.map((l) => `<li>${escapeHtml(l)}</li>`).join('')}</ul></section>` : '';
+      const pick = s.about ? `Needs work? Follow up in ${s.about.key}. Fine as it is? Say why, and Vantage stops asking.` : 'Fine as it is? Say why, and Vantage stops asking.';
+      return `${s.lead ? `<p class="sg-lead">${escapeHtml(s.lead)}</p>` : ''}${about}${seen}<p class="sg-meta"><span>${escapeHtml(pick)}</span></p>`;
+    }
     case 'move':
       return `${itemCard(s.item)}${s.moves.length ? `<p class="sg-meta"><span>${escapeHtml(`It waits for you to ${s.moves.join(' or ')}.`)}</span></p>` : ''}`;
     case 'approval': {
@@ -143,6 +150,7 @@ const PLACEHOLDER: Record<Stage['form'], string> = {
   conflict: 'Why they do not clash, or what is wrong with the pick',
   question: 'Your answer; Enter in the bar sends it',
   proposal: 'What to change before it comes back',
+  insight: 'Needed for Nothing to do, for example: it was reopened by mistake',
   move: 'A note for the history, or why you send it back',
   approval: 'Why, when the act asks',
   mention: 'Your reply',
@@ -156,7 +164,7 @@ export function stageHtml(s: Stage, place: { readonly at: number; readonly of: n
   const by = s.form === 'question' ? s.by : r.who;
   const head = `<header class="sg-head"><span class="sg-by">${askerLine(by)}<span>${escapeHtml(VERB[r.form])}</span><time datetime="${escapeHtml(s.form === 'question' ? s.at : r.at)}">${escapeHtml(ageOf(s.form === 'question' ? s.at : r.at, now))}</time></span><span class="sg-key">${key}</span><span class="sg-of">${place.at} of ${place.of}</span><span class="dq-lane lane-${r.lane}">${r.lane}</span></header>`;
   const title = s.form === 'record' ? s.lead : s.form === 'question' ? s.question : r.title;
-  const open = r.form === 'record' || r.form === 'conflict' || r.form === 'approval' || r.form === 'mention' ? 'Open' : `Open ${r.key}`;
+  const open = r.form === 'record' || r.form === 'conflict' || r.form === 'approval' || r.form === 'mention' || r.form === 'insight' ? 'Open' : `Open ${r.key}`;
   return `<article class="stage" data-row="${escapeHtml(r.id)}" data-href="${escapeHtml(r.href)}" aria-label="${escapeHtml(`${r.lane}: ${r.title}`)}">${head}<h2 class="sg-title">${escapeHtml(title)}</h2>${body(s)}${'item' in s ? historyHtml(s.item.history) : ''}${noteBox(s, PLACEHOLDER[s.form])}${bar(s, open)}</article>`;
 }
 
