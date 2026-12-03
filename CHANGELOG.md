@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.141.1](https://github.com/orchard-suite/vantage/compare/v4.141.0...v4.141.1) (2026-12-03)
+
+### Bug Fixes
+
+* **vantage:** a citation never blocks a discard ([28bbceb](https://github.com/orchard-suite/vantage/commit/28bbceb49f17173a8bc7437d78bdf2de0d2b51e3))
+
 ## [4.141.0](https://github.com/orchard-suite/vantage/compare/v4.140.0...v4.141.0) (2026-12-03)
 
 ### Features
