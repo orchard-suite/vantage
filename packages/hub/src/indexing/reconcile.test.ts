@@ -158,7 +158,7 @@ describe('the nightly pass over the index (VAN-3084)', () => {
     const boss = await s.t.bearer('boss', { admin: true });
     const hub = await agent(s.t, boss.headers, '?tools=all');
     const first = await hub.call('vantage_index', { run: true });
-    expect(first).toMatch(/^queued the pass as job \w+/);
+    expect(first).toMatch(/^queued the pass as job [\w-]+;/);
     expect(await hub.call('vantage_index', { run: true })).toContain('a pass already waits');
     expect((await s.t.ctx.db.query("select 1 from jobs where kind = 'index-reconcile'")).length).toBe(1);
     expect((await lastReconcile(s.t.ctx, s.orgId))?.state).toBe('queued');
