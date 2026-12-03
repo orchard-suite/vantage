@@ -12,7 +12,7 @@ import type { Db } from '../db/db.ts';
 import { channelName, maybe } from '../db/db.ts';
 import { HttpError } from '../http.ts';
 import type { Surface } from '../audit.ts';
-import { fold, parentOf, replay, type EventData, type ItemEvent, type ItemState, type LabelValue, type LinkRel, type LiveRun, type Submitted } from './state.ts';
+import { fold, parentOf, replay, type EventData, type ItemEvent, type ItemLink, type ItemState, type LabelValue, type LinkRel, type LiveRun, type Submitted } from './state.ts';
 import type { Grade } from './grade.ts';
 import { ulid } from '../decisions/ulid.ts';
 import { toOutbox } from '../events/outbox.ts';
@@ -122,10 +122,30 @@ export async function answered(tx: Db, orgId: string, key: string | undefined, a
   return { answer: row.answer, itemId: row.item_id, key: row.item_key ?? '' };
 }
 
+type LinkRow = { item_id: string; rel: LinkRel; target: string; share: number | null };
+const linkOf = (l: LinkRow): ItemLink => ({ rel: l.rel, target: l.target, ...(l.share !== null ? { share: Number(l.share) } : {}) });
+
 export async function stateById(db: Db, id: string, lock = false): Promise<ItemState | undefined> {
   const row = await maybe<ItemRow>(db, `select *, to_char(attested, 'YYYY-MM-DD') as attested_day from items where id = $1${lock ? ' for update' : ''}`, [id]);
   if (!row) return undefined;
-  const links = (await db.query<{ rel: LinkRel; target: string; share: number | null }>('select rel, target, share from item_links where item_id = $1 order by ord', [id])).map((l) => ({ rel: l.rel, target: l.target, ...(l.share !== null ? { share: Number(l.share) } : {}) }));
+  const links = await db.query<LinkRow>('select item_id, rel, target, share from item_links where item_id = $1 order by ord', [id]);
+  return stateOf(row, links.map(linkOf));
+}
+
+/** Many items' states in two reads, in the order of the ids asked; an id with no item is left out. */
+export async function statesByIds(db: Db, ids: readonly string[]): Promise<ItemState[]> {
+  if (!ids.length) return [];
+  const rows = await db.query<ItemRow>(`select *, to_char(attested, 'YYYY-MM-DD') as attested_day from items where id = any($1::text[])`, [[...ids]]);
+  const links = new Map<string, ItemLink[]>();
+  for (const l of await db.query<LinkRow>('select item_id, rel, target, share from item_links where item_id = any($1::text[]) order by item_id, ord', [[...ids]])) (links.get(l.item_id) ?? links.set(l.item_id, []).get(l.item_id)!).push(linkOf(l));
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  return ids.flatMap((id) => {
+    const row = byId.get(id);
+    return row ? [stateOf(row, links.get(id) ?? [])] : [];
+  });
+}
+
+function stateOf(row: ItemRow, links: ItemLink[]): ItemState {
   return {
     id: row.id,
     orgId: row.org_id,

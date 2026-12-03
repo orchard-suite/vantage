@@ -12,7 +12,7 @@ import type { Principal } from '../auth/principal.ts';
 import { find, type Row } from './read.ts';
 import { membersOf, type Members } from './gate.ts';
 import { kindById, type KindRow } from './kinds.ts';
-import { stateById } from './store.ts';
+import { statesByIds } from './store.ts';
 import { waitsOn } from './notices.ts';
 import { changesOf, recordsWaitingOn, type WaitingRecord } from '../decisions/rule.ts';
 import { conflictAsk, conflictsWaitingOn, type WaitingConflict } from '../conflicts/waiting.ts';
@@ -70,9 +70,7 @@ async function waitingOnMe(ctx: AppContext, p: Principal, limit: number): Promis
   const keys: string[] = [];
   const stale: string[] = [];
   const why: Record<string, string[]> = {};
-  for (const { id } of ids) {
-    const item = await stateById(ctx.dbRead, id);
-    if (!item) continue;
+  for (const item of await statesByIds(ctx.dbRead, ids.map((r) => r.id))) {
     if (!kinds.has(item.kindId)) {
       const kind = await kindById(ctx.dbRead, item.kindId);
       kinds.set(item.kindId, kind ? { kind, members: await membersOf(ctx.dbRead, p.orgId, kind.definition) } : undefined);

@@ -11,6 +11,8 @@ import { hold, link, move, put, watch } from './write.ts';
 import { claim } from './work.ts';
 import { mine } from './mine.ts';
 import { find } from './read.ts';
+import { stateById, statesByIds } from './store.ts';
+import type { Db } from '../db/db.ts';
 
 const WORK = `title: Shop work
 kind: { prefix: SW, name: Shop work, base: work-item }
@@ -83,6 +85,31 @@ describe('my work', () => {
     expect(page).toContain('waits on your answer');
     expect(page).toContain('<a class="rb" href="/" data-rail="desk" aria-current="page"');
     expect(page).toContain('"href":"/?tab=answer"');
+  });
+
+  test('reads what waits on a person in the same number of queries however many items name them', async () => {
+    const { t, ada } = await seeded();
+    const count = async (): Promise<number> => {
+      let n = 0;
+      const db: Db = { ...t.ctx.db, query: (text, params) => (n++, t.ctx.db.query(text, params)) };
+      await mine({ ...t.ctx, db, dbRead: db }, ada.principal);
+      return n;
+    };
+    await put(t.ctx, ada.principal, { kind: 'SW', title: 'One of mine', owner: 'me' }, 'p0');
+    const one = await count();
+    for (let i = 1; i <= 8; i++) await put(t.ctx, ada.principal, { kind: 'SW', title: `Mine ${i}`, owner: 'me' }, `p${i}`);
+    expect(await count()).toBe(one);
+  });
+
+  test('many items read at once match each read alone, in the order asked, with their links', async () => {
+    const { t, ada } = await seeded();
+    for (const [i, title] of ['One', 'Two', 'Three'].entries()) await put(t.ctx, ada.principal, { kind: 'SW', title }, `p${i}`);
+    await link(t.ctx, ada.principal, 'SW-2', { rel: 'relates', target: 'SW-1' }, 'l1');
+    await link(t.ctx, ada.principal, 'SW-2', { rel: 'duplicates', target: 'SW-3' }, 'l2');
+    const ids = (await t.ctx.db.query<{ id: string }>("select id from items order by key desc")).map((r) => r.id);
+    const each = await Promise.all(ids.map((id) => stateById(t.ctx.db, id)));
+    expect(await statesByIds(t.ctx.db, [...ids, 'no-such-item'])).toEqual(each.map((s) => s!));
+    expect((await statesByIds(t.ctx.db, ids)).find((s) => s.key === 'SW-2')!.links.map((l) => l.rel)).toEqual(['relates', 'duplicates']);
   });
 
   test('an item relates to or duplicates another item', async () => {
