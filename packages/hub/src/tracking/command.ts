@@ -1,7 +1,7 @@
 /**
  * The command form (VAN-3042): a query followed by `|` and a change,
  * applied to each item the query found. Each change is the verb a single
- * act calls (move, put, hold, release, watch, note, link, discard), so it is an
+ * act calls (move, put, hold, release, watch, note, link, discard, restore), so it is an
  * event through the one gate and may make only what a person may make by
  * hand. It never reports work done on a kind whose state comes from proof
  * (VAN-3009): that stays one item at a time, with its note. Items are
@@ -19,7 +19,7 @@ import { compileQuery } from './query-compile.ts';
 import { queryText, type ChangeClause } from './query.ts';
 import { hold, link, move, note, put, release, watch, type WriteAnswer } from './write.ts';
 import { linkText } from './links.ts';
-import { discard } from './discard.ts';
+import { discard, restore } from './discard.ts';
 
 /** The most items one command changes; past it, the answer names the command that reads on. */
 export const COMMAND_PAGE = 50;
@@ -53,9 +53,10 @@ function plan(change: readonly ChangeClause[]): ChangeClause[] {
     if (change.some((c) => c.field !== 'discard' && c.field !== 'note')) throw badRequest('a discard stands alone in a command, with its note: | discard note: made twice by an import');
     if (!change.some((c) => c.value.trim())) throw badRequest('a discard says why: | discard note: made twice by an import');
   }
+  if (change.some((c) => c.field === 'restore') && change.some((c) => c.field !== 'restore' && c.field !== 'note')) throw badRequest('a restore stands alone in a command, with its note if any: is: discarded kind: PER | restore note: they were real');
   for (const c of change) {
     if (c.field === 'label' && c.value.indexOf('=') < 1) throw badRequest('label: in a change is name=value, or name= to clear it');
-    if (!c.value && c.field !== 'note' && c.field !== 'discard') throw badRequest(`${c.field}: needs a value`);
+    if (!c.value && c.field !== 'note' && c.field !== 'discard' && c.field !== 'restore') throw badRequest(`${c.field}: needs a value`);
     if (c.field === 'watch') yes('watch', c.value);
   }
   return [...change];
@@ -103,6 +104,8 @@ async function apply(ctx: AppContext, p: Principal, key: string, c: ChangeClause
       return release(ctx, p, key, c.value, idem);
     case 'discard':
       return discard(ctx, p, key, { note: c.value || noteText || '' }, idem);
+    case 'restore':
+      return restore(ctx, p, key, { note: c.value || noteText }, idem);
   }
 }
 

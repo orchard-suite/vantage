@@ -20,7 +20,7 @@ const action = {
     .string()
     .max(2000)
     .optional()
-    .describe('In place of item: a query, |, and a change, applied to each item the query found (guide#queries): "kind: SW state: todo label: area=api | label: size=M". A change is move (with note), note, label name=value, owner, scope, parent, delegate, watch, hold, release, or discard (with note); each is its own event through the gate, at most 50 items a call, and the answer names the command for the next 50. It never reports done on a kind its proof moves'),
+    .describe('In place of item: a query, |, and a change, applied to each item the query found (guide#queries): "kind: SW state: todo label: area=api | label: size=M". A change is move (with note), note, label name=value, owner, scope, parent, delegate, watch, hold, release, discard (with note), or restore (on a query with is: discarded); each is its own event through the gate, at most 50 items a call, and the answer names the command for the next 50. It never reports done on a kind its proof moves'),
   move: z.string().optional().describe('The state to move to. A refusal names the moves open to you'),
   note: z.string().optional().describe('A note; with move or measure, the note it carries'),
   from: z.string().max(2000).optional().describe('With a note alone: the link to where it came from (a journal day, a page); the item shows the newest note from each place'),
@@ -86,7 +86,7 @@ const action = {
     })
     .strict()
     .optional()
-    .describe("Discard a closed item made by mistake (guide#discarding-an-item): kept whole and read only, out of every list, count, rollup, and view; its key answers one line. Its owner, its kind's workspace owner, or an org admin, in a session; never a background run. Refused while a live item needs it or a record or a document cites it. Dry run first"),
+    .describe("Discard a closed item made by mistake (guide#discarding-an-item): kept whole and read only, out of every list, count, rollup, and view; its key answers one line. Its owner, its kind's workspace owner, or an org admin, in a session; never a background run. Refused only while a live item needs it; a citation is history, never blocks, and reads as the pointer. Dry run first: it names what cites it"),
   restore: z.object({ note: z.string().optional() }).strict().optional().describe('Bring a discarded item back as it was'),
   key: z.string().max(200).optional().describe('Set by the door; leave it out'),
 };

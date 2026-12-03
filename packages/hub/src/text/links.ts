@@ -6,7 +6,7 @@
  * keys in its words through `linksFor`. Records are read through the one
  * resolver (VAN-3045), so a number a record held before it moved still links.
  */
-import { keyPrefix, parseDecisionRef, splitKeys, TERM_KEY, type KeyLink, type KeyLinks } from '@vantage/model';
+import { asideOf, keyPrefix, parseDecisionRef, splitKeys, TERM_KEY, type KeyLink, type KeyLinks } from '@vantage/model';
 import { parse as parseYaml } from 'yaml';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -68,7 +68,9 @@ export const NO_LINKS: Links = new Map();
  * registry a record's local citation (ADR-2001) means. A term's key
  * (`term:cost-plus`, VAN-3099) links the nearest term that answers to it
  * from the workspace `at` names (its id), with its definition as the
- * title; with no workspace, the widest scope's.
+ * title; with no workspace, the widest scope's. A discarded item's key
+ * (VAN-3109) still resolves, as its pointer: `discarded, see SW-9`, opening
+ * the item that replaced it, or its own one line when none did.
  */
 export async function linksFor(ctx: AppContext, reader: LinkReader, keys: Iterable<string>, home?: string, at?: string): Promise<Links> {
   const wanted = [...new Set(keys)];
@@ -91,15 +93,36 @@ export async function linksFor(ctx: AppContext, reader: LinkReader, keys: Iterab
   const kindSet = new Set(kinds.map((k) => k.prefix));
   const items = wanted.filter((k) => kindSet.has(keyPrefix(k)));
   if (items.length) {
-    const params: unknown[] = [orgId, items];
-    let where = '';
-    if (!isCopy(reader)) {
-      const v = visibleWhere(await reachOf(ctx, reader), 3);
-      where = ` and ${v.sql}`;
+    const reach = isCopy(reader) ? undefined : await reachOf(ctx, reader);
+    // Only what the reader may see; a copy that leaves the hub links whatever the organization holds.
+    const seen = (params: unknown[]): string => {
+      if (!reach) return '';
+      const v = visibleWhere(reach, params.length + 1);
       params.push(...v.params);
+      return ` and ${v.sql}`;
+    };
+    const params: unknown[] = [orgId, items];
+    const where = seen(params);
+    // A discarded item stays citable (VAN-3109): its key reads as its pointer and opens the item that replaced it.
+    const rows = await ctx.dbRead.query<{ key: string; title: string; slug: string; to: string | null; gone: boolean }>(
+      `select i.key, i.title, w.slug, i.discarded ->> 'to' as to, i.discarded is not null as gone from item_rows i join workspaces w on w.id = i.workspace_id where i.org_id = $1 and i.key = any($2::text[])${where}`,
+      params,
+    );
+    const live = rows.filter((r) => !r.gone);
+    for (const r of live) out.set(r.key, { kind: 'item', url: itemLink(ctx, r.slug, r.key), title: r.title });
+    const tos = [...new Set(rows.flatMap((r) => (r.gone && r.to ? [r.to] : [])))];
+    const to = new Map<string, { key: string; slug: string }>();
+    if (tos.length) {
+      const toParams: unknown[] = [orgId, tos];
+      const toWhere = seen(toParams);
+      const found = await ctx.dbRead.query<{ id: string; key: string; slug: string }>(`select i.id, i.key, w.slug from items i join workspaces w on w.id = i.workspace_id where i.org_id = $1 and i.id = any($2::text[])${toWhere}`, toParams);
+      for (const r of found) to.set(r.id, r);
     }
-    const rows = await ctx.dbRead.query<{ key: string; title: string; slug: string }>(`select i.key, i.title, w.slug from items i join workspaces w on w.id = i.workspace_id where i.org_id = $1 and i.key = any($2::text[])${where}`, params);
-    for (const r of rows) out.set(r.key, { kind: 'item', url: itemLink(ctx, r.slug, r.key), title: r.title });
+    for (const r of rows.filter((x) => x.gone)) {
+      const next = r.to ? to.get(r.to) : undefined;
+      const aside = `discarded${next ? `, see ${next.key}` : ''}`;
+      out.set(r.key, { kind: 'item', url: next ? itemLink(ctx, next.slug, next.key) : itemLink(ctx, r.slug, r.key), title: aside, aside });
+    }
   }
   const regSet = new Set(registries.map((r) => r.prefix));
   const records = wanted.filter((k) => {
@@ -132,20 +155,22 @@ export function linkKeys(text: string, links: KeyLinks, seen: Set<string> = new 
     .split(/(`[^`\n]*`|\[[^\]\n]*\]\([^)\s]*\)|https?:\/\/\S+)/)
     .map((part, i) => {
       if (i % 2 === 1) return part;
-      return splitKeys(part)
-        .map((p) => {
+      const pieces = splitKeys(part);
+      return pieces
+        .map((p, n) => {
           if ('text' in p) return p.text;
           const hit = links.get(p.key);
           if (!hit || seen.has(p.key)) return p.key;
           seen.add(p.key);
-          return `[${p.key}](${hit.url})`;
+          const next = pieces[n + 1];
+          return `[${p.key}${asideOf(hit, next && 'text' in next ? next.text : '')}](${hit.url})`;
         })
         .join('');
     })
     .join('');
 }
 
-/** A Markdown link back to the key it names, so a text the hub linked compares with the text it holds. */
+/** A Markdown link back to the key it names, its aside dropped, so a text the hub linked compares with the text it holds. */
 export function unlinkKeys(text: string): string {
-  return text.replace(/\[([A-Z][A-Z0-9]{1,11}-\d{1,9})\]\(https?:\/\/[^)\s]+\)/g, '$1');
+  return text.replace(/\[([A-Z][A-Z0-9]{1,11}-\d{1,9})(?: \([^)\]\n]*\))?\]\(https?:\/\/[^)\s]+\)/g, '$1');
 }

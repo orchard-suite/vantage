@@ -19,7 +19,7 @@ export const ANSWER_FIELDS = ['sort', 'columns', 'limit', 'page', 'after'] as co
 type AnswerField = (typeof ANSWER_FIELDS)[number];
 
 /** What a command may change on each item it found. */
-export const CHANGE_FIELDS = ['move', 'note', 'label', 'owner', 'scope', 'parent', 'delegate', 'watch', 'hold', 'release', 'discard'] as const;
+export const CHANGE_FIELDS = ['move', 'note', 'label', 'owner', 'scope', 'parent', 'delegate', 'watch', 'hold', 'release', 'discard', 'restore'] as const;
 export type ChangeField = (typeof CHANGE_FIELDS)[number];
 
 export const SORTS = ['rank', 'updated', 'created', 'age', 'key', 'forecast', 'lineup'] as const;
@@ -190,9 +190,10 @@ export function parseQuery(text: string): ParsedQuery {
     for (const t of toks.slice(at.i + 1)) {
       if (t.mark === '|') throw badRequest('a query has one | before its change');
       if (t.mark) throw badRequest(`after | comes a change as field: value; "${t.mark}" is not one`);
-      // A discard needs no value: its note says why (VAN-3109).
-      if (!t.field && t.value.trim() === 'discard') {
-        change.push({ field: 'discard', value: '' });
+      // A discard and a restore need no value: the note says why (VAN-3109).
+      const bare = t.value.trim();
+      if (!t.field && (bare === 'discard' || bare === 'restore')) {
+        change.push({ field: bare, value: '' });
         continue;
       }
       if (!t.field) throw badRequest(`after | comes a change as field: value; "${t.value}" is not one. A change is ${CHANGE_FIELDS.join(', ')}`);

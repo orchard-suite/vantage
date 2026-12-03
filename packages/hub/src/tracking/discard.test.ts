@@ -6,34 +6,16 @@
  */
 import { describe, expect, test } from 'bun:test';
 import { testApp } from '../testing.ts';
-import { HttpError } from '../http.ts';
-import { workspaceAt } from '../text/workspace-at.ts';
 import { read as readText } from '../text/read.ts';
 import { findItem } from './access.ts';
 import { find, get } from './read.ts';
 import { link, move, put } from './write.ts';
+import { refusal, world } from './discard-test-kit.ts';
 import { discard, restore } from './discard.ts';
 import { runCommand } from './command.ts';
 import { goalsView } from './goals-view.ts';
 
-const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
-
 type T = Awaited<ReturnType<typeof testApp>>;
-
-/** Ada keeps her goals in her own workspace; an import put two of them there twice. */
-async function world() {
-  const t = await testApp();
-  const ada = await t.bearer('ada');
-  const a = ada.principal;
-  const mine = (await workspaceAt(t.ctx, a, '~', 'author')).slug;
-  expect((await t.json(`/api/v1/workspaces/${mine}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: 'title: My goals\nkind: { prefix: PER, name: My goals, base: goal }\nviews: []\n' }) })).status).toBe(201);
-  await put(t.ctx, a, { kind: 'PER', title: 'Learn Go', owner: 'me', labels: { year: 2027, weight: 40 } }, 'p1');
-  await put(t.ctx, a, { kind: 'PER', title: 'Speak once', owner: 'me', labels: { year: 2027, weight: 60 } }, 'p2');
-  await put(t.ctx, a, { kind: 'PER', title: 'Learn Go', owner: 'me', labels: { year: 2027, weight: 40 } }, 'p3');
-  await put(t.ctx, a, { kind: 'PER', title: 'Speak once', owner: 'me', labels: { year: 2027, weight: 60 } }, 'p4');
-  for (const key of ['PER-3', 'PER-4']) await move(t.ctx, a, key, { to: 'dropped', note: 'A copy the import made.' }, `drop-${key}`);
-  return { t, ada, a, mine };
-}
 
 const keysOf = async (t: T, p: Awaited<ReturnType<T['bearer']>>['principal'], q: Parameters<typeof find>[2] = { kinds: ['PER'] }) => (await find(t.ctx, p, q)).rows.map((r) => r.key).sort();
 
@@ -78,7 +60,7 @@ describe('discard (VAN-3109)', () => {
     expect(no.status).toBe(409);
     expect(no.message).toContain('PER-5 (part-of)');
     await link(t.ctx, a, 'PER-1', { rel: 'relates', target: 'PER-3' }, 'l1');
-    expect((await discard(t.ctx, a, 'PER-3', { note: 'A copy.', to: 'PER-1' }, 'd1')).line).toBe('PER-3 discarded; see PER-1; these links to it stay and read "discarded, see PER-1": PER-1 (relates)');
+    expect((await discard(t.ctx, a, 'PER-3', { note: 'A copy.', to: 'PER-1' }, 'd1')).line).toBe('PER-3 discarded; see PER-1; these links to it stay and read "PER-3 (discarded, see PER-1)": PER-1 (relates)');
     expect((await readText(t.ctx, a, ['PER-1#links'])).text).toContain('Relates to:\n  PER-3 (discarded, see PER-1)');
   });
 

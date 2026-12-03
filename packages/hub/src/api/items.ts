@@ -82,6 +82,8 @@ const BatchBody = z.object({
         LinkBody.extend({ verb: z.literal('link'), item: z.string(), key: z.string().min(1).max(200) }),
         MeasureBody.extend({ verb: z.literal('measure'), item: z.string(), key: z.string().min(1).max(200) }),
         AttestBody.extend({ verb: z.literal('attest'), item: z.string(), key: z.string().min(1).max(200) }),
+        DiscardBody.extend({ verb: z.literal('discard'), item: z.string(), key: z.string().min(1).max(200) }),
+        RestoreBody.extend({ verb: z.literal('restore'), item: z.string(), key: z.string().min(1).max(200) }),
       ]),
     )
     .min(1)
@@ -234,7 +236,7 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   reg.add({ method: 'post', path: '/items/:item/attest', summary: "attest: the goal's owner adds points of the way on top of what the record shows, with a note naming the work it covers (VAN-3105); a negative takes some back. Only the owner, by their own hand: an agent, a job, or an automation token is refused", tag: 'items', params: ['item'], body: { points: 'points of the way, -100 to 100', note: 'the work it covers' }, auth: 'author' });
   app.post('/items/:item/attest', async (c) => answer(c, await attest(ctx, principal(c), item(c), await body(c, AttestBody), idempotencyKey(c))));
 
-  reg.add({ method: 'post', path: '/items/:item/discard', summary: "discard: an item made by mistake (VAN-3109), kept whole and read only, out of every list, search, query, count, queue, rollup, roadmap, goals page, and Room; a read of its key answers one line. Only a closed item, by its owner, its kind's workspace owner, or an org admin, never a background run; refused while a live item links it part-of, waits-on, toward, or proof, or a record or a document cites it. to names the item that replaced it; dryRun says what it would hide and what blocks it", tag: 'items', params: ['item'], body: { note: 'why', to: 'optional: the item that replaced it', dryRun: 'optional: true changes nothing' }, auth: 'viewer', responses: { '409': 'open, or something still needs it' } });
+  reg.add({ method: 'post', path: '/items/:item/discard', summary: "discard: an item made by mistake (VAN-3109), kept whole and read only, out of every list, search, query, count, queue, rollup, roadmap, goals page, and Room; a read of its key answers one line. Only a closed item, by its owner, its kind's workspace owner, or an org admin, never a background run; refused only while a live item links it part-of, waits-on, toward, or proof; a record or a document that cites it stays as written and reads as the pointer. to names the item that replaced it; dryRun says what it would hide, what blocks it, and what cites it", tag: 'items', params: ['item'], body: { note: 'why', to: 'optional: the item that replaced it', dryRun: 'optional: true changes nothing' }, auth: 'viewer', responses: { '409': 'open, or something still needs it' } });
   app.post('/items/:item/discard', async (c) => answer(c, await discard(ctx, principal(c), item(c), await body(c, DiscardBody), idempotencyKey(c))));
 
   reg.add({ method: 'post', path: '/items/:item/restore', summary: 'restore: bring a discarded item back as it was (VAN-3109), by the people who may discard it', tag: 'items', params: ['item'], body: { note: 'optional: why' }, auth: 'viewer' });
@@ -273,7 +275,7 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   reg.add({ method: 'post', path: '/items/:item/links', summary: 'link: came-from, part-of, waits-on, relates to, or duplicates an item, toward a milestone or a goal, a box or a view (workspace/document#id), or a decision record; remove: true takes one away', tag: 'items', params: ['item'], body: { rel: 'came-from, part-of, waits-on, toward, relates, duplicates, box, view, or decision', target: 'what it links to', remove: 'optional', share: 'optional: a goal linked part-of a goal, its share of that parent, 0 to 100 (VAN-3104)' }, auth: 'author' });
   app.post('/items/:item/links', async (c) => answer(c, await link(ctx, principal(c), item(c), await body(c, LinkBody), idempotencyKey(c))));
 
-  reg.add({ method: 'post', path: '/items/batch', summary: 'Several writes in one request; each commits alone with its own key, and the answer says in a line each which landed', tag: 'items', body: { actions: '[{verb: put | move | hold | release | note | link | measure | attest, key, ...that verb\'s body, item}]' }, auth: 'user' });
+  reg.add({ method: 'post', path: '/items/batch', summary: 'Several writes in one request; each commits alone with its own key, and the answer says in a line each which landed', tag: 'items', body: { actions: '[{verb: put | move | hold | release | note | link | measure | attest | discard | restore, key, ...that verb\'s body, item}]' }, auth: 'user' });
   app.post('/items/batch', async (c) => {
     const p = principal(c);
     const { actions } = await body(c, BatchBody);
@@ -305,6 +307,10 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
               return attest(ctx, p, a.item, { points: a.points, note: a.note }, key);
             case 'link':
               return link(ctx, p, a.item, { rel: a.rel, target: a.target, ...(a.remove ? { remove: true } : {}), ...(a.share !== undefined ? { share: a.share } : {}) }, key);
+            case 'discard':
+              return discard(ctx, p, a.item, { note: a.note, to: a.to, dryRun: a.dryRun }, key);
+            case 'restore':
+              return restore(ctx, p, a.item, { note: a.note }, key);
           }
         })();
         void verb;

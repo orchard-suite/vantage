@@ -22,7 +22,7 @@
  */
 import MarkdownIt from 'markdown-it';
 import type Token from 'markdown-it/lib/token.mjs';
-import { isDocumentPath, KEYS_MAX, splitKeys, termKey, type KeyLinks } from '@vantage/model';
+import { asideOf, isDocumentPath, KEYS_MAX, splitKeys, termKey, type KeyLinks } from '@vantage/model';
 import { awayHref, splitAway } from './away.ts';
 
 export interface DocHeading {
@@ -178,9 +178,11 @@ function build(): MarkdownIt {
     const hit = env.keyLinks?.get(key);
     return hit ? ` href="${esc(hit.url)}"${hit.title ? ` title="${esc(`${key} ${hit.title}`)}"` : ''}` : '';
   };
+  // A discarded item's pointer, after its words: `(discarded, see SW-9)` (VAN-3109).
+  const aside = (env: Env, key: string, after?: string): string => asideOf(env.keyLinks?.get(key), after);
   const item = (env: Env, key: string, text: string | undefined): string => {
     note(env.items, key, (k) => k === key);
-    return `<a class="v-work-ref" data-item="${esc(key)}"${linked(env, key)}>${text === undefined ? '' : esc(text || key)}`;
+    return `<a class="v-work-ref" data-item="${esc(key)}"${linked(env, key)}>${text === undefined ? '' : esc(`${text || key}${aside(env, key)}`)}`;
   };
   const decision = (env: Env, ref: string, text: string | undefined): string => {
     note(env.decisions, ref, (d) => d === ref);
@@ -199,7 +201,8 @@ function build(): MarkdownIt {
     const key = tokens[i]!.content;
     if (!env.keyLinks) return `<a class="v-key" data-key="${esc(key)}">${esc(key)}</a>`;
     const href = linked(env, key);
-    return href ? `<a class="v-key" data-key="${esc(key)}"${href}>${esc(key)}</a>` : esc(key);
+    const next = tokens[i + 1];
+    return href ? `<a class="v-key" data-key="${esc(key)}"${href}>${esc(`${key}${aside(env, key, next?.type === 'text' ? next.content : '')}`)}</a>` : esc(key);
   };
   // Bare keys in the prose, outside links and code: code is its own token, so only words are read.
   md.core.ruler.push('doc_keys', (state) => {
@@ -290,12 +293,19 @@ function build(): MarkdownIt {
     });
   });
 
+  md.renderer.rules['link_close'] = (tokens, i) => `${esc((tokens[i]!.meta as { aside?: string } | null)?.aside ?? '')}</a>`;
   const linkOpen = md.renderer.rules['link_open'] ?? ((tokens, i, o, _e, self) => self.renderToken(tokens, i, o));
   md.renderer.rules['link_open'] = (tokens, i, o, env: Env, self) => {
     const t = tokens[i]!;
     const href = t.attrGet('href') ?? '';
     if (/^decision:/i.test(href)) return decision(env, decodeURIComponent(href.slice(9)).trim(), undefined);
-    if (/^item:/i.test(href)) return item(env, decodeURIComponent(href.slice(5)).trim(), undefined);
+    if (/^item:/i.test(href)) {
+      const key = decodeURIComponent(href.slice(5)).trim();
+      // The link's words come between; its close carries the pointer of a discarded item.
+      const close = tokens.slice(i + 1).find((k) => k.type === 'link_close' && k.level === t.level);
+      if (close) close.meta = { aside: aside(env, key) };
+      return item(env, key, undefined);
+    }
     if (/^term:/i.test(href)) return term(env, decodeURIComponent(href.slice(5)).trim(), undefined);
     if (/^node:/i.test(href)) {
       const node = decodeURIComponent(href.slice(5));

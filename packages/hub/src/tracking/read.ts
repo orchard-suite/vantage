@@ -305,7 +305,9 @@ export async function find(ctx: AppContext, p: Principal, q: FindQuery, r?: Reac
   const reach = r ?? (await reachOf(ctx, p));
   const { where, params } = await itemWhere(ctx, p, q, reach);
   const today = dayOf();
-  const from = `from items i join item_kinds k on k.id = i.kind_id where ${where.join(' and ')}`;
+  // Discarded items are read only when the query names them (VAN-3109); every other read is of the items view.
+  const table = q.discarded ? 'item_rows' : 'items';
+  const from = `from ${table} i join item_kinds k on k.id = i.kind_id where ${where.join(' and ')}`;
   const total = Number((await ctx.dbRead.query<{ n: number }>(`select count(*)::int as n ${from}`, params))[0]?.n ?? 0);
   if (q.countBy) {
     const col = { state: 'i.state', class: 'i.class', kind: 'k.prefix', holder: "coalesce(i.holders ->> 0, 'nobody')" }[q.countBy];
@@ -325,7 +327,7 @@ export async function find(ctx: AppContext, p: Principal, q: FindQuery, r?: Reac
             case when i.resume_until > now() and i.claim_user is null then i.resume_agent end as resume_agent, i.resume_until,
             ${proofAtSql('i.id', true)} as proof_at,
             ${spanSql('i.id')} as span
-       from items i join item_kinds k on k.id = i.kind_id left join lateral (select r.beats, ${RUN_GONE_SQL} as gone from runs r where r.org_id = i.org_id and r.id = i.claim_run) gone on true where ${where.join(' and ')} order by ${order} limit ${limit} offset ${Math.max(0, q.offset ?? 0)}`,
+       from ${table} i join item_kinds k on k.id = i.kind_id left join lateral (select r.beats, ${RUN_GONE_SQL} as gone from runs r where r.org_id = i.org_id and r.id = i.claim_run) gone on true where ${where.join(' and ')} order by ${order} limit ${limit} offset ${Math.max(0, q.offset ?? 0)}`,
     params,
   );
   const who = await people(ctx, [...rows.flatMap((x) => x.holders), ...rows.map((x) => x.claim_user)]);

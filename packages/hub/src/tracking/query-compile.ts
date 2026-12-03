@@ -114,8 +114,13 @@ async function clauseQuery(ctx: AppContext, p: Principal, reach: Reach, c: Claus
       if (!(DUE_FILTERS as readonly string[]).includes(v)) throw badRequest(`due: is ${DUE_FILTERS.join(' or ')}`);
       return { due: v as DueFilter };
     case 'is':
+      // The discarded items (VAN-3109), which every other query leaves out: what a command restores.
+      if (v === 'discarded') {
+        if (c.not) throw badRequest('is: discarded is never negated; every query leaves discarded items out already');
+        return { discarded: true };
+      }
       // A fact the hub works out (VAN-3071), never a stored field.
-      if (!isFact(v)) throw badRequest(`is: is ${FACTS.join(', ')}`);
+      if (!isFact(v)) throw badRequest(`is: is ${FACTS.join(', ')}, or discarded`);
       return { fact: v };
     case 'created':
     case 'updated':

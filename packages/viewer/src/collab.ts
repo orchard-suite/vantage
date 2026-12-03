@@ -194,6 +194,9 @@ export class Collab {
       const r = await this.client.items(keys);
       // An item's page is found from any workspace's path: the hub sends the reader on to the one that holds it.
       for (const x of r.items) if ('card' in x) this.plan.addState(x.card.key, { state: x.card.stateText, class: x.card.class, title: x.card.title, url: this.client.itemUrl('~', x.card.key) });
+      // A discarded item has no card; its key still reads as its pointer and opens what replaced it (VAN-3109).
+      const gone = r.items.flatMap((x) => ('card' in x ? [] : [x.key]));
+      if (gone.length) for (const [k, l] of Object.entries((await this.client.links(gone)).links)) if (l.aside) this.plan.addState(k, { state: l.aside, class: 'discarded', title: l.aside, url: l.url });
       this.plan.link(this.app.root);
     void this.itemStates();
     } catch {

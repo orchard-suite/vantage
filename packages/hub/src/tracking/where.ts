@@ -83,6 +83,8 @@ export interface FindQuery {
   readonly after?: string;
   /** Items each of these does not match. */
   readonly not?: readonly FindQuery[];
+  /** Only the discarded items (VAN-3109), read from `item_rows`: every other read leaves them out. */
+  readonly discarded?: boolean;
   /**
    * The order rows come in; by default a kind's order for one kind, else
    * newest first. A lineup sort names the scope whose lineup it follows
@@ -127,6 +129,7 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
     else add((n) => live(`in (select a.id from agents a where a.org_id = i.org_id and (a.id = $${n} or lower(a.name) = lower($${n})))`), q.agent);
   }
   if (q.open) where.push("i.class not in ('done', 'parked')");
+  if (q.discarded) where.push('i.discarded is not null');
   if (q.held !== undefined) where.push(q.held ? "i.holders <> '[]'::jsonb" : "i.holders = '[]'::jsonb");
   if (q.keys) add((n) => `i.key = any($${n}::text[])`, [...q.keys]);
   if (q.ids) add((n) => `i.id = any($${n}::text[])`, [...q.ids]);

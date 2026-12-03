@@ -7,7 +7,7 @@
  * term a page or a box names (`a.v-term`, VAN-3099) is asked about the same
  * way, as its key `term:<word>`, and takes its definition as its title.
  */
-import { KEYS_MAX, keysIn, splitKeys, type KeyLink } from '@vantage/model/keys';
+import { asideOf, KEYS_MAX, keysIn, splitKeys, type KeyLink } from '@vantage/model/keys';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -68,6 +68,9 @@ export class KeyLinker {
     a.target = '_blank';
     a.rel = 'noopener';
     if (hit.title) a.title = `${a.dataset['key']} ${hit.title}`;
+    // A discarded item's pointer reads after its key (VAN-3109).
+    const aside = asideOf(hit, a.nextSibling?.textContent ?? '');
+    if (aside) a.textContent = `${a.dataset['key']}${aside}`;
   }
 
   /** Wraps each key a picture's words show that the hub answered, in place: the glyphs stay where they were drawn. */

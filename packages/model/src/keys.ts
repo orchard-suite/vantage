@@ -34,6 +34,28 @@ export function keysIn(...texts: readonly string[]): string[] {
   return [...out];
 }
 
+/**
+ * Whether a text cites a key: the key whole, bounded by what is not part
+ * of a key, as every surface links it. `BR-CFG-001` names no `CFG-1`, and
+ * `CFG-11` is not `CFG-1`. Every search for a key's citations reads text
+ * through this, so it finds exactly the mentions a page draws as links.
+ */
+export function citesKey(text: string, key: string): boolean {
+  return text.includes(key) && splitKeys(text).some((p) => 'key' in p && p.key === key);
+}
+
+/**
+ * What a surface writes after a key it links: ` (discarded, see SW-9)`
+ * when the link carries an aside, unless the words that follow the key
+ * already say it, as the hub's own line about a discarded item does.
+ */
+export function asideOf(link: KeyLink | undefined, after = ''): string {
+  const a = link?.aside;
+  if (!a) return '';
+  const first = a.split(/[\s,]/)[0]!;
+  return new RegExp(`^\\s*\\(?(?:is\\s+)?${first}\\b`).test(after) ? '' : ` (${a})`;
+}
+
 /** The prefix a key is filed under: `VAN` of `VAN-12`. */
 export function keyPrefix(key: string): string {
   return key.slice(0, key.lastIndexOf('-'));
@@ -43,6 +65,13 @@ export function keyPrefix(key: string): string {
 export interface KeyLink {
   readonly url: string;
   readonly title?: string;
+  /**
+   * Words a reader sees after the key wherever its text can grow (a page,
+   * an answer): a discarded item's pointer, `discarded, see SW-9`, whose
+   * link opens the item that replaced it (VAN-3109). A picture, whose
+   * letters are already placed, carries it only as the link.
+   */
+  readonly aside?: string;
 }
 
 /** What a surface links keys through; a key it does not answer stays plain text. */

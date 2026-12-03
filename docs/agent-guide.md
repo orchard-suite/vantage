@@ -2497,22 +2497,33 @@ the item that replaced it.
 {"item": "PER-7", "discard": {"note": "a copy the import made", "to": "PER-2", "dryRun": true}}
 ```
 
-- Send `dryRun: true` first: it says what the discard hides and what
-  blocks it. Then send it without.
+- Send `dryRun: true` first: it says what the discard hides, what
+  blocks it, and what cites it. Then send it without.
 - Only a closed item (done, dropped, declined, and the like) is
   discarded. Close it first.
-- It is refused while a live item links to it `part-of`, `waits-on`,
-  `toward`, or `proof`, or a decision record or a document cites it.
-  Unlink them, or discard them first. A `relates`, `duplicates`, or
-  `came-from` link to it stays and reads `PER-7 (discarded, see PER-2)`.
+- Only a live item's `part-of`, `waits-on`, `toward`, or `proof` link
+  to it refuses it. Unlink them, or discard them first. A `relates`,
+  `duplicates`, or `came-from` link to it stays and reads
+  `PER-7 (discarded, see PER-2)`.
+- A citation never blocks it. A record, a page, or a journal that names
+  `PER-7` is history and stays as written: never edit a citation away to
+  discard. Wherever the key is drawn (a page, a record, an answer, the
+  viewer) it reads `PER-7 (discarded, see PER-2)`, and its link opens
+  PER-2; with no `to`, it opens PER-7's one line. The dry run names
+  what cites it. Only the whole key counts: `BR-PER-007` and `PER-70`
+  never cite `PER-7`.
 - Its owner, the owner of its kind's workspace, or an org admin discards
   it. You may for your person in a session; a background run never does.
 - `note` says why; `to` names the item that replaced it.
 - Many at once: a command, at most 50 a call, each its own event:
   `{"command": "kind: PER state: dropped label: year=2026 | discard note: copies the import made"}`.
-  Over HTTP, `POST /items/PER-7/discard` with the same body.
+  Over HTTP, `POST /items/PER-7/discard` with the same body, or
+  `POST /items/batch` with `{"verb": "discard", "item": "PER-7", "key": "...", "note": "..."}`.
 - `{"item": "PER-7", "restore": {"note": "it was real"}}` brings it back
-  as it was, by the same people (`POST /items/PER-7/restore`).
+  as it was, by the same people (`POST /items/PER-7/restore`, or the
+  batch verb `restore`). Many at once: `is: discarded` finds the
+  discarded items, which every other query leaves out:
+  `{"command": "is: discarded kind: PER | restore note: they were real"}`.
 - To move an item between kinds, make it in the right kind with its
   history in a note, then discard the old one with `to` naming the new.
 
@@ -2713,7 +2724,7 @@ them makes alternatives, and parentheses group them:
 | `under` | an item's key: the item and every item below it, at any depth, in any workspace you may read (VAN-5011) |
 | `link` | a relation (`waits-on`, `toward`, `decision`, `relates`, ...), with `=target` for one target: `link: waits-on=SW-12` |
 | `due` | `soon` or `overdue` |
-| `is` | a fact the hub works out (VAN-3071): `backlog`, `stale`, `blocked`, `unreported`, or `unproven` |
+| `is` | a fact the hub works out (VAN-3071): `backlog`, `stale`, `blocked`, `unreported`, or `unproven`; or `discarded`, the items every other query leaves out, never negated (guide#discarding-an-item) |
 | `created`, `updated`, `moved` | a day, `>=`, `>`, `<`, or `<=` a day, `2026-11-01..2026-11-30`, or `-7d` for the last seven days |
 | `forecast` | the 85% forecast, as a date clause; `none` for open work with no forecast |
 | `saved` | a saved query, read in place |
@@ -2767,7 +2778,8 @@ kind: SW state: open label: area=api sort: age
 A change is `move` (with `note`), `note`, `label: name=value` (`name=`
 clears it), `owner` (or `none`), `scope` (or `none`), `parent` (or
 `none`), `delegate` (`yes`, `no`, or an agent), `watch` (`yes` or `no`),
-`hold`, or `release`. Each is its own event through the same gate as a
+`hold`, `release`, `discard` (with `note`), or `restore` (on a query
+with `is: discarded`). Each is its own event through the same gate as a
 single act, so it makes only what you could make by hand. It never
 reports done on a kind its proof moves; that stays one item at a time,
 with its note. Items are taken in key order, at most 50 a call; the

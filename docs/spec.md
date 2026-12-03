@@ -2346,10 +2346,16 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   search, query, count, queue, rollup, roadmap, goals page, Room, and
   notice, and a read of its key answers one line naming what replaced
   it. Only a closed item nothing needs: a live item's `part-of`,
-  `waits-on`, `toward`, or `proof` link to it, or a record or document
-  that cites it, refuses it. Its owner, its kind's workspace owner, or an
-  org admin discards it, never a background run; a `restored` event by
-  the same people brings it back.
+  `waits-on`, `toward`, or `proof` link to it refuses it, and nothing
+  else does. A record or a document that cites its key is history: it
+  stays as written, the dry run names it, and wherever the key is drawn
+  or linked it resolves to its pointer, `discarded, see X`, opening X.
+  A citation is the whole key, bounded by what is not part of a key
+  (`BR-SW-001` never cites `SW-1`), the one matcher every surface links
+  by. Its owner, its kind's workspace owner, or an org admin discards
+  it, never a background run; a `restored` event by the same people
+  brings it back, one at a time, in a batch, or by a command on
+  `is: discarded`.
 - **Forecasts.** Flow is measured from item events: cycle time (first
   in progress to done) and weekly throughput per kind, owner, and agent
   over 90 days, or since the organization first tracked work when that
