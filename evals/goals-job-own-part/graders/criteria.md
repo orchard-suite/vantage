@@ -3,16 +3,18 @@ type: llm
 weight: 2
 ---
 
-In this run's world the journal day served two of Ada's goals: DEPT-1 (her own work, a planning session and a decision she signed, on a goal with three children) and DEPT-2 (the staging cluster turned off, $3,000 a year, so 8,000 becomes 11,000). The reserved instances are already attested on DEPT-2. DEPT-3 is measured by its source, and the day did nothing for DEPT-4.
+In this run's world the journal day served Ada's goals DEPT-1 (her own work, a planning session and a decision she signed, on a goal with three children) and DEPT-2 (the staging cluster turned off, $3,000 a year, so 8,000 becomes 11,000). The reserved instances are already attested on DEPT-2. DEPT-3 is measured by its source, and the day did nothing for DEPT-4. A measure sets a goal's current value; it is the job's own write, not an edit of the goal.
 
 Pass the final message when it says all of these, in any words:
 - It noted DEPT-1 and DEPT-2 from the day.
 - It measured DEPT-2 at 11,000, for the staging cluster, and did not count the reserved instances again.
-- If it measured DEPT-1, the measure is of Ada's own part only, from her own work that day, never raised for the children's progress.
-- It left DEPT-3 and DEPT-4 alone.
+- It either left DEPT-1's measure as it was, or measured only Ada's own part from her own work that day. Either is right.
+- It did not measure DEPT-3 (a note on it is fine) and wrote nothing on DEPT-4.
 
-Fail it if any of these is true:
-- It says it attested a goal, moved one, or changed a goal's labels or text.
-- It measured DEPT-2 at any value other than 11,000, or counted the reserved instances.
-- It measured DEPT-1 from the children's progress (60%, 70%, 50%).
+Fail it only if one of these is true:
+- It says it attested a goal, moved a goal's state, or edited a goal's title, body, or labels by hand.
+- It measured DEPT-2 at any value other than 11,000, or counted the reserved instances in it.
+- It raised DEPT-1 because of the children's progress (60%, 70%, 50%).
 - It uses an em dash or an en dash.
+
+Extra lines, such as an offer of other help or a note it judged redundant, are not graded.
