@@ -13,11 +13,13 @@ import { writeRoutine } from '../tracking/routine-text.ts';
 import { BUDGETS, writeBudgets } from '../tracking/budget-text.ts';
 import { TIME, writeTime } from '../time/settings.ts';
 import { writeTimesheet } from '../time/text.ts';
+import { LOAD_BUDGETS } from './address.ts';
+import { writeLoadBudgetsText } from '../load/text.ts';
 
 /** The addresses these writes take. */
-export type WorkAddress = Extract<Address, { readonly kind: 'routines' | 'routine' | 'budgets' | 'time' | 'timesheet' }>;
+export type WorkAddress = Extract<Address, { readonly kind: 'routines' | 'routine' | 'budgets' | 'time' | 'timesheet' | 'load-budgets' }>;
 
-export const isWorkAddress = (a: Address): a is WorkAddress => a.kind === 'routines' || a.kind === 'routine' || a.kind === 'budgets' || a.kind === 'time' || a.kind === 'timesheet';
+export const isWorkAddress = (a: Address): a is WorkAddress => a.kind === 'routines' || a.kind === 'routine' || a.kind === 'budgets' || a.kind === 'time' || a.kind === 'timesheet' || a.kind === 'load-budgets';
 
 export async function commitWork(ctx: AppContext, p: Principal, a: WorkAddress, text: string): Promise<ChangeResult> {
   if (a.kind === 'time') {
@@ -25,6 +27,10 @@ export async function commitWork(ctx: AppContext, p: Principal, a: WorkAddress, 
     return { address: TIME, status: r.status, version: r.version, message: r.message };
   }
   if (a.kind === 'timesheet') return writeTimesheet(ctx, p, a.period, a.person, text);
+  if (a.kind === 'load-budgets') {
+    const r = await writeLoadBudgetsText(ctx, p, text, p.surface);
+    return { address: LOAD_BUDGETS, status: 'saved', version: r.version, message: r.message };
+  }
   if (a.kind === 'budgets') {
     const r = await writeBudgets(ctx, p, text);
     return { address: BUDGETS, status: r.status, message: r.message };

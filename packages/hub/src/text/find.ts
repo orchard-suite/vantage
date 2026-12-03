@@ -8,6 +8,7 @@
  * personal workspace; other people's personal workspaces are left out, and
  * naming one in "in" looks there (VAN-5008).
  */
+import { timed } from '../load/work.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { readPage } from '../documents/pages.ts';
@@ -117,6 +118,8 @@ async function haystack(ctx: AppContext, p: Principal, given: Address, query: st
     case 'analytics':
     case 'time':
     case 'timesheet':
+    case 'load':
+    case 'load-budgets':
     case 'permanent':
     case 'utilization':
     case 'glossary':
@@ -234,7 +237,12 @@ export interface FindInput {
   readonly count?: boolean | undefined;
 }
 
-export async function find(ctx: AppContext, p: Principal, input: FindInput): Promise<string> {
+/** Finds lines; its time is counted as search in the load ledger (VAN-3107), the database reads inside it too. */
+export function find(ctx: AppContext, p: Principal, input: FindInput): Promise<string> {
+  return timed('search', () => findLines(ctx, p, input));
+}
+
+async function findLines(ctx: AppContext, p: Principal, input: FindInput): Promise<string> {
   const a = parseAddress(input.in);
   const regex = input.regex ?? false;
   const { hays, picked, rest } = await haystack(ctx, p, a, input.query, regex);

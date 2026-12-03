@@ -24,6 +24,8 @@ import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type JWK } from
 import { connectorTokensFrom } from './auth/connector-token.ts';
 import { issuerTokensFrom } from './auth/issuer-token.ts';
 import { providerFromConfig } from './revise/provider.ts';
+import { Load } from './load/load.ts';
+import { measuredBlob, measuredDb, measuredFetch, measuredRender } from './load/measure.ts';
 
 export const TEST_CONNECTOR_ISSUER = 'https://login.example/tenant/v2.0';
 export const TEST_CONNECTOR_AUDIENCE = 'api://hub-client-id';
@@ -143,13 +145,15 @@ async function migratedCopy(): Promise<PGlite> {
 
 export async function testContext(opts: TestOptions = {}): Promise<AppContext> {
   const config: Config = loadConfig({ ...TEST_ENV, ...(opts.env ?? {}) });
-  const db = scoped(connectPglite(await migratedCopy()));
+  const raw = scoped(connectPglite(await migratedCopy()));
+  const load = new Load(raw, silentLogger);
+  const db = measuredDb(raw, load.ledger);
   await syncBroker(db, config);
   await syncCatalogPush(db, config);
   await syncIndexPush(db, config);
-  const fetchImpl: typeof fetch = opts.fetch ?? noNetwork();
-  const render = createRenderPool({ threads: config.RENDER_THREADS, timeoutMs: config.RENDER_TIMEOUT_SECONDS * 1000, maxQueue: config.RENDER_QUEUE, log: silentLogger });
-  return { config, db, dbRead: db, blob: memoryBlobStore(), log: silentLogger, tracer: trace.getTracer('test'), metrics: createHubMetrics(), connectors: createRegistry(opts.connectors ?? []), targets: defaultTargets(), indexTargets: (opts.indexTargets ?? []).reduce((r, x) => r.register(x), new IndexTargetRegistry()), fetch: fetchImpl, render, ai: providerFromConfig(config, fetchImpl, silentLogger) };
+  const fetchImpl: typeof fetch = measuredFetch(opts.fetch ?? noNetwork(), load.ledger);
+  const render = measuredRender(createRenderPool({ threads: config.RENDER_THREADS, timeoutMs: config.RENDER_TIMEOUT_SECONDS * 1000, maxQueue: config.RENDER_QUEUE, log: silentLogger }), load.ledger);
+  return { config, db, dbRead: db, blob: measuredBlob(memoryBlobStore(), load.ledger), log: silentLogger, tracer: trace.getTracer('test'), metrics: createHubMetrics(), load, connectors: createRegistry(opts.connectors ?? []), targets: defaultTargets(), indexTargets: (opts.indexTargets ?? []).reduce((r, x) => r.register(x), new IndexTargetRegistry()), fetch: fetchImpl, render, ai: providerFromConfig(config, fetchImpl, silentLogger) };
 }
 
 /** A fetch that answers every request with a failure, so a test that reaches the network fails loudly. */

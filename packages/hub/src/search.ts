@@ -1,4 +1,5 @@
 /** Full-text search over documents, scoped to the reader's own library: an admin finds the rest in the admin console. */
+import { timed } from './load/work.ts';
 import type { Db } from './db/db.ts';
 import type { Principal } from './auth/principal.ts';
 import { memberWorkspaces } from './authz.ts';
@@ -26,7 +27,12 @@ export async function searchWorkspaceIds(db: Db, p: Principal, scope: SearchScop
   return (await memberWorkspaces(db, p)).filter((w) => w.kind !== 'personal' || personal === true || (personal === 'own' && w.owner_user_id === p.userId)).map((w) => w.id);
 }
 
-export async function searchDocuments(db: Db, p: Principal, query: string, limit = 20, scope: SearchScope = {}): Promise<SearchHit[]> {
+/** Documents that match; the time is counted as search in the load ledger (VAN-3107). */
+export function searchDocuments(db: Db, p: Principal, query: string, limit = 20, scope: SearchScope = {}): Promise<SearchHit[]> {
+  return timed('search', () => matchDocuments(db, p, query, limit, scope));
+}
+
+async function matchDocuments(db: Db, p: Principal, query: string, limit: number, scope: SearchScope): Promise<SearchHit[]> {
   const ids = await searchWorkspaceIds(db, p, scope);
   if (!ids.length || !query.trim()) return [];
   const rows = await db.query<{ id: string; slug: string; wslug: string; name: string; headline: string; rank: number; form: DocumentForm | null }>(

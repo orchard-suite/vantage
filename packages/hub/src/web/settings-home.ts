@@ -25,6 +25,7 @@ const ADMIN_LINE: Record<AdminPage, string> = {
   revisions: 'What the hub model spent, against its limits',
   spend: 'What agent runs cost, by agent and by space',
   jobs: 'Install agent jobs into workspaces, and what each one spends',
+  load: 'What the hub spends its time on and holds, with budgets',
   flows: 'What comes in through connectors and goes out in publications',
   hub: 'Organization pins and how the deployment is set',
 };
