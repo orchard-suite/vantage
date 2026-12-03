@@ -14,6 +14,8 @@ import { sendFires } from '../jobs/runner.ts';
 import { runDetectors } from '../insights/run.ts';
 import type { AppContext } from '../context.ts';
 import { SpanStatusCode } from '@opentelemetry/api';
+import { within } from '../load/work.ts';
+import { runCensus } from '../load/census.ts';
 import { claim, enqueue, fail, finish, JobLog, JOBS_CHANNEL, reclaimExpired, releaseJobs, renewLeases, type JobRow } from './jobs.ts';
 import { runRender } from './render.ts';
 import { dropFiles, runGc, runPurge } from './gc.ts';
@@ -25,7 +27,7 @@ import { runPublicationJob } from './publication-run.ts';
 import { runReview } from './review.ts';
 import { runRevise } from '../revise/run.ts';
 import { runGenerate } from '../revise/generate.ts';
-import { createScheduler } from './schedule.ts';
+import { createScheduler, queueCensus } from './schedule.ts';
 import { randomId } from '../crypto.ts';
 import { RENDERER } from '../render/renderer.ts';
 import { endException } from '../standards/exception-write.ts';
@@ -68,6 +70,8 @@ export function createWorker(ctx: AppContext): Worker {
 
   /** Jobs whose lease this worker still keeps: claimed and not yet recorded. */
   const leased = new Set<string>();
+  /** The kind of each job this worker runs, by id, so a lost lease is counted by kind. */
+  const kinds = new Map<string, string>();
 
   const runKind = (job: JobRow, jlog: JobLog): Promise<unknown> => {
     if (job.kind === 'render') return runRender(ctx, job, jlog);
@@ -95,20 +99,28 @@ export function createWorker(ctx: AppContext): Worker {
     if (job.kind === 'job-pass') return jobPass(ctx, job.org_id);
     if (job.kind === 'job-check') return typeof job.payload['schedule'] === 'string' ? installDue(ctx, job.org_id, String(job.payload['install']), job.payload['schedule']) : check(ctx, job.payload, job.org_id);
     if (job.kind === 'job-send') return sendFires(ctx, job.org_id);
+    if (job.kind === 'load-census') return runCensus(ctx);
     if (job.kind === 'exception-end') return endException(ctx, job.org_id, Number(job.payload['number']), String(job.payload['ends']));
     return Promise.reject(new Error(`unknown job kind ${String(job.kind)}`));
   };
 
-  /** One job as a root span of its own, so every line it logs, start to end, carries its trace. */
+  /** One job as a root span of its own, so every line it logs, start to end, carries its trace; and one piece of work in the load ledger (VAN-3107). */
   const runJob = async (job: JobRow): Promise<void> => {
     const jlog = new JobLog();
     const started = Date.now();
     leased.add(job.id);
-    await ctx.tracer.startActiveSpan(`job.${job.kind}`, { root: true, attributes: { task: job.kind, 'job.id': job.id, 'job.attempt': job.attempts } }, async (span) => {
+    kinds.set(job.id, job.kind);
+    const sourceId = job.payload['sourceId'];
+    const work = ctx.load.job(job.kind, job.org_id, (job.kind === 'ingest' || job.kind === 'mirror-once') && typeof sourceId === 'string' ? `connector:${sourceId}` : 'hub');
+    let failed = false;
+    await within(work, () => ctx.tracer.startActiveSpan(`job.${job.kind}`, { root: true, attributes: { task: job.kind, 'job.id': job.id, 'job.attempt': job.attempts } }, async (span) => {
       log.info('job.start', { jobId: job.id, kind: job.kind, attempt: job.attempts, max: job.max_attempts });
       try {
         const outcome = await runKind(job, jlog);
-        if (!(await finish(ctx.db, job, jlog.lines))) log.warn('job.lease.lost', { jobId: job.id, kind: job.kind, note: 'finished after another worker took it back' });
+        if (!(await finish(ctx.db, job, jlog.lines))) {
+          log.warn('job.lease.lost', { jobId: job.id, kind: job.kind, note: 'finished after another worker took it back' });
+          ctx.load.lease('lost', job.kind);
+        }
         ctx.metrics.jobs.add(1, { task: job.kind, outcome: 'done' });
         ctx.metrics.jobDuration.record((Date.now() - started) / 1000, { task: job.kind });
         span.setStatus({ code: SpanStatusCode.OK });
@@ -118,6 +130,7 @@ export function createWorker(ctx: AppContext): Worker {
         span.recordException(err as Error);
         span.setStatus({ code: SpanStatusCode.ERROR, message });
         jlog.add('error', message);
+        failed = true;
         ctx.metrics.jobs.add(1, { task: job.kind, outcome: 'failed' });
         ctx.metrics.jobDuration.record((Date.now() - started) / 1000, { task: job.kind });
         try {
@@ -130,8 +143,10 @@ export function createWorker(ctx: AppContext): Worker {
       } finally {
         span.end();
         leased.delete(job.id);
+        kinds.delete(job.id);
+        ctx.load.endJob(work, { kind: job.kind, ms: Date.now() - started, waitMs: Math.max(0, started - Math.max(job.run_at.getTime(), job.created_at.getTime())), failed, retry: job.attempts > 1 });
       }
-    });
+    }));
   };
 
   const tick = async (): Promise<boolean> => {
@@ -175,12 +190,14 @@ export function createWorker(ctx: AppContext): Worker {
       // A job recorded while the renewal ran is done, not lost.
       const lost = ids.filter((j) => !renewed.has(j) && leased.has(j));
       if (lost.length) log.warn('worker.lease.lost', { running: ids.length, lost });
+      for (const j of lost) ctx.load.lease('lost', kinds.get(j) ?? 'unknown');
     }
     if (Date.now() - lastReclaim < leaseMs / 4) return;
     lastReclaim = Date.now();
     for (const r of await reclaimExpired(ctx.db, ctx.config.JOB_LEASE_SECONDS)) {
       log.warn('worker.reclaimed', { jobId: r.id, kind: r.kind, state: r.state, from: r.locked_by });
       ctx.metrics.jobs.add(1, { task: r.kind, outcome: 'reclaimed' });
+      ctx.load.lease('reclaimed', r.kind);
     }
   };
 
@@ -237,6 +254,8 @@ export function createWorker(ctx: AppContext): Worker {
       log.info('worker.start', { poll: ctx.config.WORKER_POLL_SECONDS, concurrency: ctx.config.WORKER_CONCURRENCY, leaseSeconds: ctx.config.JOB_LEASE_SECONDS });
       unlisten = await ctx.db.listen(JOBS_CHANNEL, wakeUp);
       await scheduleMaintenance();
+      // A hub with no census from the last day counts itself now, so the Load page never waits for the night (VAN-3107).
+      if (!(await ctx.db.query('select 1 from load_census where day >= current_date - 1 limit 1')).length) await queueCensus(ctx, `start:${new Date().toISOString().slice(0, 10)}`);
       // A new release redraws in the background what an older one drew, so no save pays for its new cache keys.
       log.info('worker.release.redraw', { release: RENDERER, started: await startReleaseRedraw(ctx) });
       busy = loop();

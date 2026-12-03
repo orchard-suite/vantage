@@ -18,6 +18,12 @@
  */
 import { PREFIX_PATTERN, isUlid } from '@vantage/model';
 import { badRequest } from '../http.ts';
+
+/** The windows the load is read over, by the address's last step. */
+export const LOAD_WINDOWS = { '24h': 24, '7d': 168, '30d': 720 } as const;
+export type LoadHours = (typeof LOAD_WINDOWS)[keyof typeof LOAD_WINDOWS];
+export const LOAD_BUDGETS = 'load/budgets';
+export const loadAddress = (h: LoadHours | undefined): string => (h && h !== 24 ? `load/${Object.entries(LOAD_WINDOWS).find(([, n]) => n === h)![0]}` : 'load');
 import { JOURNAL, requireDay } from '../journal/day.ts';
 
 export type Address =
@@ -73,6 +79,10 @@ export type Address =
   | { readonly kind: 'runs'; readonly id: string; readonly part?: string }
   /** Analytics (VAN-3081): `analytics/<zoom>` a week of counted facts for a scope, a workspace, `~`, or `estate` (`#mine`, `#week:YYYY-MM-DD`, `#agents`). */
   | { readonly kind: 'analytics'; readonly id: string; readonly part?: string }
+  /** The hub's load (VAN-3107): `load` the last day, `load/7d` and `load/30d` longer; admins only. */
+  | { readonly kind: 'load'; readonly hours?: LoadHours; readonly part?: string }
+  /** The load budgets (VAN-3107): calls, changes, and items, each by name with warn and limit. */
+  | { readonly kind: 'load-budgets'; readonly part?: string }
   /** The organization's time settings (VAN-3095): expected hours, categories, and each program's charge lines. */
   | { readonly kind: 'time'; readonly part?: string }
   /** A timesheet (VAN-3095): `timesheet` the caller's week now, `timesheet/<YYYY-MM-DD>` the week holding a day, `timesheet/<YYYY-MM>` a month; `/<person>` after it reads another person's, for whoever may. */
@@ -138,6 +148,13 @@ export function parseAddress(text: string | undefined): Address {
   if (head.startsWith('standard/')) return { kind: 'standard', scope: head.slice('standard/'.length), ...withPart };
   if (head === 'conflicts') return { kind: 'conflicts', ...withPart };
   if (head === 'time') return { kind: 'time', ...withPart };
+  if (head === 'load') return { kind: 'load', ...withPart };
+  if (head === LOAD_BUDGETS) return { kind: 'load-budgets', ...withPart };
+  if (head.startsWith('load/')) {
+    const hours = LOAD_WINDOWS[head.slice('load/'.length) as keyof typeof LOAD_WINDOWS];
+    if (!hours) throw badRequest(`${raw} is not an address; the load is load, load/7d, or load/30d, and its budgets load/budgets`);
+    return { kind: 'load', ...(hours === 24 ? {} : { hours }), ...withPart };
+  }
   if (head === 'timesheet' || head.startsWith('timesheet/')) {
     const [period, person, ...more] = head.split('/').slice(1);
     if (more.length) throw badRequest(`${raw} is not an address; a timesheet is timesheet/<period> or timesheet/<period>/<person>`);
@@ -252,6 +269,10 @@ export function thingAddress(a: Address): string {
       return `routines/${a.number}`;
     case 'time':
       return 'time';
+    case 'load':
+      return loadAddress(a.hours);
+    case 'load-budgets':
+      return LOAD_BUDGETS;
     case 'timesheet':
       return ['timesheet', a.period, a.person].filter(Boolean).join('/');
     case 'glossary':

@@ -12,6 +12,7 @@
  * so a run of hours still renews, pushes, and reports. On stop the pool takes no new run, lets the running ones
  * finish for a grace period, then hands the rest back to the queue.
  */
+import { processSampler } from './process.ts';
 import { hostname } from 'node:os';
 import type { ConnectorRegistry, FetchLike, Logger } from './connector.ts';
 import { appIdentity, hubFetch, runConnectorOnce } from './runner.ts';
@@ -66,8 +67,10 @@ export async function runPool(o: PoolOptions): Promise<void> {
   const running = new Map<string, { done: Promise<void>; stop: AbortController }>();
 
   const signedIn = hubFetch(fetchImpl, pool, o.scope, log);
+  // The pool says how it is with each lease and renewal, so the hub's Load page shows it beside its own processes (VAN-3107).
+  const sample = processSampler();
   const call = async (path: string, body: Record<string, unknown>, signal?: AbortSignal): Promise<Response> => {
-    const init: RequestInit = { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ worker, ...body }) };
+    const init: RequestInit = { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ worker, ...body, ...(path === '/lease' || path.endsWith('/renew') ? { process: sample() } : {}) }) };
     if (signal) init.signal = signal;
     const res = await signedIn(`${hub}/api/v1/connector-pool${path}`, init);
     if (!res.ok && res.status !== 204) throw new Error(`POST ${path}: ${res.status} ${(await res.text()).slice(0, 200)}`);

@@ -7,6 +7,7 @@
  * who it names, with the event's copy for the estate's broker. Nothing
  * else writes these tables.
  */
+import { wrote } from '../load/work.ts';
 import { queueRoutines } from './routine.ts';
 import { queueJobPass } from '../jobs/fire.ts';
 import type { Db } from '../db/db.ts';
@@ -244,6 +245,8 @@ export class PendingStates {
 
 /** Appends one event and writes the state it folds to, or keeps it in `pending` to write with the rest. Call inside a transaction that holds the feed lock. */
 export async function append(tx: Db, input: AppendInput, pending?: PendingStates): Promise<ItemState> {
+  // Counted against its source, and a new item against its workspace; past a limit this refuses, before anything is written (VAN-3107).
+  wrote(input.data.type === 'created' ? input.data.workspaceId : undefined);
   const id = ulid();
   const kindId = input.data.type === 'created' ? input.data.kindId : input.before!.kindId;
   const row = (

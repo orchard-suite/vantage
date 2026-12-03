@@ -2745,6 +2745,15 @@ same anchors the page draws).
   queue. A document has at most one queued overlay. Run history is pruned
   by age; observed items a source stopped reporting are dropped after a
   retention.
+- The hub measures its own load (VAN-3107). Each request, tool call, and
+  job is one piece of work; the database, the file store, drawing, search,
+  and outbound calls add their time to it. Counts go to `load_hours` once
+  a minute per process, never a row per call; the slowest calls keep
+  where their time went. A nightly census counts what the hub holds. An
+  admin reads both on the Load page and at `load`, and sets budgets on
+  calls per caller, item events per source, and items per workspace: past
+  a warning a look is raised, at a limit the hub answers 429 until the hour
+  turns. A person is never refused.
 
 ### Deployment
 

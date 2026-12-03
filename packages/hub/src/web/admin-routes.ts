@@ -24,6 +24,9 @@ import { overviewFacts } from './admin-overview-data.ts';
 import { adminSpendHtml } from './admin-spend.ts';
 import { spendView } from './admin-spend-data.ts';
 import { adminJobsHtml } from './jobs.ts';
+import { adminLoadHtml } from './admin-load.ts';
+import { loadView, windowOf } from '../load/view.ts';
+import { loadSignals } from '../load/signals.ts';
 import { adminJobsData } from './jobs-data.ts';
 import { parseMonth } from '../day.ts';
 import { adminWorkspaceHtml } from './admin-workspace.ts';
@@ -105,6 +108,12 @@ export function adminRoutes(ctx: AppContext, frameUser: (p: Principal) => Promis
     const month = parseMonth(c.req.query('month') ?? '');
     const [f, spend] = await Promise.all([frame(c, p), spendView(ctx.dbRead, p.orgId, range, month)]);
     return c.html(adminSpendHtml({ ...f, spend, range }));
+  });
+
+  app.get('/load', async (c) => {
+    const p = admin(c);
+    const [f, view] = await Promise.all([frame(c, p), loadView(ctx, p.orgId, windowOf(c.req.query('hours')))]);
+    return c.html(adminLoadHtml({ ...f, view, signals: loadSignals(view), zone: ctx.config.TIME_ZONE }));
   });
 
   app.get('/jobs', async (c) => {

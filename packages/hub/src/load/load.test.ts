@@ -1,0 +1,125 @@
+/**
+ * The load ledger end to end (VAN-3107): requests, agent tools, item writes,
+ * and jobs are counted; budgets warn and refuse, never a person; the census
+ * counts what the hub holds; the Load page and the `load` text read it.
+ */
+import { beforeAll, describe, expect, test } from 'bun:test';
+import { testApp, type TestApp } from '../testing.ts';
+import { agent } from '../mcp/testing.ts';
+import { createWorker } from '../worker/loop.ts';
+import { loadView } from './view.ts';
+import { loadSignals } from './signals.ts';
+import { within } from './work.ts';
+import { put } from '../tracking/write.ts';
+import type { Principal } from '../auth/principal.ts';
+
+const WORK = `title: Shop work
+kind: { prefix: SW, name: Shop work, base: work-item }
+views: []
+`;
+
+describe('the load ledger', () => {
+  let t: TestApp;
+  let admin: { headers: Record<string, string>; principal: Principal };
+  let ada: { headers: Record<string, string>; principal: Principal };
+  beforeAll(async () => {
+    t = await testApp();
+    admin = await t.bearer('root', { admin: true });
+    ada = await t.bearer('ada');
+    const a = await agent(t, ada.headers);
+    await a.call('vantage_tool', { tool: 'vantage_workspaces', arguments: { action: 'create', name: 'Shop' } });
+    await a.call('vantage_write', { writes: [{ address: 'shop/work', text: WORK }] });
+  });
+
+  test('a request, an agent tool, an item write, and a job are counted with their time split by part', async () => {
+    expect((await t.json('/api/v1/workspaces', { headers: ada.headers })).status).toBe(200);
+    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Rebuild the cart' }, undefined);
+    await createWorker(t.ctx).drain();
+    const v = await loadView(t.ctx, ada.principal.orgId, 24);
+    const route = v.routes.find((r) => r.name === 'GET /api/v1/workspaces');
+    expect(route?.calls).toBeGreaterThanOrEqual(1);
+    expect(route?.p50).not.toBeNull();
+    expect(route?.bytes).toBeGreaterThan(0);
+    expect(v.tools.some((x) => x.name === 'vantage_write' && x.calls >= 1)).toBe(true);
+    expect(v.callers.some((c) => c.id === `person:${ada.principal.userId}`)).toBe(true);
+    expect(v.areas.people).toBeGreaterThan(0);
+    expect(v.areas.agents).toBeGreaterThan(0);
+    const split = v.split.find((s) => s.work === 'GET /api/v1/workspaces');
+    expect(split?.parts.db).toBeGreaterThan(0);
+    expect(split?.statements).toBeGreaterThan(0);
+    expect(v.jobs.length).toBeGreaterThan(0);
+  });
+
+  test('a connector client past its limit is refused until the hour turns; a person never is', async () => {
+    const saved = await t.json('/api/v1/admin/load/budgets', { method: 'PUT', headers: admin.headers, body: JSON.stringify({ calls: { 'client:shop-app': { warn: 1, limit: 2 }, '*': { limit: 1 } } }) });
+    expect(saved.status).toBe(200);
+    const app = await t.connector('shop-app');
+    const statuses: number[] = [];
+    for (let i = 0; i < 3; i++) statuses.push((await t.app.request('/api/v1/workspaces', { headers: app })).status);
+    expect(statuses.slice(0, 2).every((s) => s !== 429)).toBe(true);
+    const refused = await t.app.request('/api/v1/workspaces', { headers: app });
+    expect(refused.status).toBe(429);
+    expect(Number(refused.headers.get('retry-after'))).toBeGreaterThan(0);
+    expect(((await refused.json()) as { details?: { say?: string } }).details?.say ?? '').toContain('budget');
+    for (let i = 0; i < 3; i++) expect((await t.json('/api/v1/workspaces', { headers: ada.headers })).status).toBe(200);
+
+    const v = await loadView(t.ctx, admin.principal.orgId, 24);
+    const signal = loadSignals(v).find((s) => s.budget?.name === 'client:shop-app');
+    expect(signal?.level).toBe('limit');
+    expect(v.callers.find((c) => c.id === 'client:shop-app')?.refused).toBeGreaterThanOrEqual(1);
+    await t.json('/api/v1/admin/load/budgets', { method: 'PUT', headers: admin.headers, body: JSON.stringify({}) });
+  });
+
+  test('a source past its changes, and a workspace at its items, are refused', async () => {
+    const org = admin.principal.orgId;
+    await t.ctx.load.budgets.save(org, { changes: { 'token:feeder': { limit: 1 } }, items: { shop: { limit: 2 } } });
+    await t.ctx.load.budgets.settle(org);
+    const fed = t.ctx.load.request();
+    t.ctx.load.ask(fed, 'token:feeder', org);
+    await within(fed, () => put(t.ctx, ada.principal, { kind: 'SW', title: 'Price list' }, undefined));
+    await t.ctx.load.budgets.settle(org);
+    const again = t.ctx.load.request();
+    t.ctx.load.ask(again, 'token:feeder', org);
+    await expect(within(again, () => put(t.ctx, ada.principal, { kind: 'SW', title: 'Fix checkout' }, undefined))).rejects.toThrow(/item events this hour/);
+
+    const person = t.ctx.load.request();
+    t.ctx.load.ask(person, `person:${ada.principal.userId}`, org);
+    await expect(within(person, () => put(t.ctx, ada.principal, { kind: 'SW', title: 'Fix checkout' }, undefined))).rejects.toThrow(/holds 2 items/);
+    await t.ctx.load.budgets.save(org, {});
+  });
+
+  test('the census counts what the hub holds, and cleanup names what could go', async () => {
+    expect((await t.json('/api/v1/admin/load/census', { method: 'POST', headers: admin.headers })).status).toBe(202);
+    expect((await t.json('/api/v1/admin/load/census', { method: 'POST', headers: ada.headers })).status).toBe(403);
+    await createWorker(t.ctx).drain();
+    const v = await loadView(t.ctx, admin.principal.orgId, 168);
+    expect(v.census?.database).toBeGreaterThan(0);
+    expect(v.census?.tables.some((x) => x.name === 'item_events')).toBe(true);
+    const shop = v.census?.spaces.find((s) => s.slug === 'shop');
+    expect(shop?.items).toBe(2);
+    expect(shop?.source).toBe('Native');
+    expect(v.census?.sources.find((s) => s.source === 'Native')?.items).toBeGreaterThanOrEqual(2);
+  });
+
+  test('the Load page is an admin\'s', async () => {
+    const page = await t.app.request('/admin/load?hours=168', { headers: admin.headers });
+    expect(page.status).toBe(200);
+    const html = await page.text();
+    for (const words of ['Hub time each hour', 'Needs a look', 'Budgets', 'Routes', 'Agent tools', 'Where the time goes', 'Jobs', 'Database', 'Cleanup']) expect(html).toContain(words);
+    expect(html).toContain('href="/admin/load"');
+    expect((await t.app.request('/admin/load', { headers: ada.headers })).status).not.toBe(200);
+  });
+
+  test('an admin\'s agent reads load by section and writes its budgets; anyone else is refused', async () => {
+    const root = await agent(t, admin.headers);
+    expect(await root.call('vantage_outline', { address: 'load' })).toContain('load#jobs');
+    const jobs = await root.call('vantage_read', { addresses: ['load/7d#jobs'] });
+    expect(jobs).toContain('wait p95');
+    expect(await root.call('vantage_write', { writes: [{ address: 'load/budgets', text: 'calls:\n  "*": { warn: 5000 }\n' }] })).toContain('1 budget');
+    expect(await root.call('vantage_patch', { edits: [{ address: 'load/budgets', old: 'warn: 5000', new: 'warn: 6000' }] })).toContain('load/budgets');
+    expect(await root.call('vantage_read', { addresses: ['load/budgets'] })).toContain('6000');
+    expect((await root.attempt('vantage_write', { writes: [{ address: 'load/budgets', text: 'calls:\n  x: { warn: 9, limit: 3 }\n' }] })).text).toContain('warn must not be above limit');
+    const other = await agent(t, ada.headers);
+    expect((await other.attempt('vantage_read', { addresses: ['load'] })).text).toContain('for admins');
+  });
+});

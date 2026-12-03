@@ -1583,6 +1583,7 @@ Everything the hub holds is text at an address. Five tools reach all of it.
 | `program/payments` | how a program is doing and what waits, in one card (guide#running-a-program) |
 | `favorites` | the workspaces in Starred, at the top of the person's Spaces panel: `organization` (the `pinned` workspaces, each `at` its position, 0 first, and whether a person may hide one, `hideable`), the person's own in order (`mine`), and the pins they hid (`hidden`). Its outline is the list as the panel draws it. `mine` and `hidden` are the caller's; `organization` is an admin's |
 | `time`, `timesheet` | the organization's expected hours, categories, and charge lines; your week of time by charge line, `timesheet/<day>` another week, `timesheet/<YYYY-MM>` a month (guide#time-and-timesheets) |
+| `load`, `load/budgets` | what the hub spends its time on and holds, and what needs a look, for admins; `load/7d` and `load/30d` widen the day; the budgets that warn and refuse (guide#load-and-budgets) |
 | `analytics-grants` | who reads numbers about people in each workspace and under each scope, and which scopes share them in the dataset tables (guide#analytics) |
 | `guide`, `schema` | this guide and the JSON Schema |
 
@@ -3205,6 +3206,53 @@ from the time system is the plan the timesheet shows beside it.
   cannot be split by task (ORC-4012).
   It names no person and no rate; the catalog's access on the kind decides
   who reads it.
+
+### Load and budgets
+
+The hub counts what it spends its time on, once a minute, and what it
+holds, once a night (VAN-3107). An org admin reads both on the Load page
+and at `load`; anyone else is refused.
+
+- `vantage_outline load` lists the sections and how much each holds;
+  `vantage_read load#jobs` reads one. `load` is the last 24 hours,
+  `load/7d` and `load/30d` longer. A section lists its 15 heaviest rows
+  and says how many more the Load page shows.
+- `#needs-a-look` comes first: each line is what we see, why it costs,
+  and what you can do, worst first. A budget passed or neared leads.
+- The time sections: `#routes` and `#agent-tools` (calls, p50, p95, p99,
+  max, total, failed, size each), `#callers` (people, agents, tokens,
+  connector clients, the connector pool), `#where-the-time-goes` (each
+  kind of work, its time split between the database, the file store,
+  drawing, search, calls out, and its own code), `#slowest-calls`,
+  `#jobs` (run and wait times, failures, retries, leases lost, what is
+  due now), `#calls-out` (each host, and how often it said 429),
+  `#file-store`, `#item-changes-by-source`, `#processes` (CPU and memory
+  per process, and its memory day by day). Times are hour buckets, so a
+  p95 is the top of the bucket it falls in, never above the slowest call.
+- What it holds: `#database` (size, each table's rows, size, and dead
+  rows, and the size a week before), `#data` (by source, native or each
+  mirror, and by workspace, with item events a day), `#cleanup` (what
+  could go, what it would free, and what to do). These read the newest
+  census; `POST /api/v1/admin/load/census` counts again now.
+- `load/budgets` is YAML an admin writes or patches:
+
+  ```yaml
+  calls:          # API calls a caller makes in an hour
+    "*": { warn: 20000 }
+    token:01J...: { warn: 5000, limit: 20000 }
+  changes:        # item events a source writes in an hour
+    connector:01J...: { warn: 10000, limit: 50000 }
+  items:          # items a workspace holds, by its slug
+    shop-mirror: { limit: 200000 }
+  ```
+
+  A name is a caller or source id as `#callers` and
+  `#item-changes-by-source` show it, a workspace slug, or `*` for every
+  name. `*` never holds `people`, `agents`, or `hub` among sources; they
+  are held only by a budget of their own name. Past `warn` a look is
+  raised. At `limit` the hub answers 429 with `retry-after`, the seconds
+  until the hour turns; a workspace at its items limit takes no new item.
+  A person in the browser is never refused.
 
 ### Delegations and proposals
 

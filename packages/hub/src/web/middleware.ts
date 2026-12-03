@@ -18,6 +18,7 @@ import { PictureTooLargeError } from '@vantage/render';
 import { readsOnly } from '../auth/principal.ts';
 import { PoolBusyError } from '../render/pool.ts';
 import { isPageRequest, pageError } from './page-errors.ts';
+import { callerOf, currentWork, within } from '../load/work.ts';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
@@ -30,7 +31,9 @@ export function requestLog(ctx: AppContext): MiddlewareHandler<HubEnv> {
     const log = ctx.log.child({ requestId });
     // A caller's traceparent (a browser span, another service) is continued, so one trace spans both.
     const parent = propagation.extract(context.active(), Object.fromEntries(c.req.raw.headers));
-    await ctx.tracer.startActiveSpan(`${c.req.method} ${c.req.path}`, { kind: SpanKind.SERVER, attributes: { 'http.request.method': c.req.method, 'url.path': c.req.path, 'request.id': requestId } }, parent, async (span) => {
+    // The request is one piece of work in the load ledger (VAN-3107); its parts add to it as it runs.
+    const work = ctx.load.request();
+    await within(work, () => ctx.tracer.startActiveSpan(`${c.req.method} ${c.req.path}`, { kind: SpanKind.SERVER, attributes: { 'http.request.method': c.req.method, 'url.path': c.req.path, 'request.id': requestId } }, parent, async (span) => {
       try {
         log.debug('request.start', { method: c.req.method, path: c.req.path });
         await next();
@@ -40,6 +43,8 @@ export function requestLog(ctx: AppContext): MiddlewareHandler<HubEnv> {
         span.setAttributes({ 'http.route': route, 'http.response.status_code': c.res.status });
         span.setStatus({ code: c.res.status >= 500 ? SpanStatusCode.ERROR : SpanStatusCode.OK });
         ctx.metrics.requestDuration.record((Date.now() - started) / 1000, { 'http.route': route, 'http.request.method': c.req.method, 'http.response.status_code': c.res.status });
+        ctx.load.endRequest(work, { method: c.req.method, route, path: c.req.path, status: c.res.status, ms: Date.now() - started, bytes: Number(c.res.headers.get('content-length') ?? 0) || 0 });
+        c.res = ctx.load.sent(c.res, work, c.req.method, route);
         c.res.headers.set('x-request-id', requestId);
         const p = c.get('principal');
         // While an admin views as someone (VAN-2019), every line and span names the admin beside the person.
@@ -52,7 +57,7 @@ export function requestLog(ctx: AppContext): MiddlewareHandler<HubEnv> {
       } finally {
         span.end();
       }
-    });
+    }));
   };
 }
 
@@ -96,6 +101,9 @@ export function authMiddleware(ctx: AppContext): MiddlewareHandler<HubEnv> {
     const { principal, csrf } = await authenticate(ctx.db, ctx.config, ctx.log.child({ requestId: c.get('requestId') }), c.req.raw, surface, ctx.issuerTokens, ctx.connectorTokens);
     if (principal) c.set('principal', principal);
     if (csrf) c.set('csrf', csrf);
+    // Who asked is known now: the ledger counts the request under them, and a token past its budget on calls is refused here (VAN-3107).
+    const work = currentWork();
+    if (work) ctx.load.ask(work, callerOf(principal), principal?.orgId);
     await next();
   };
 }
@@ -129,7 +137,9 @@ export function errorHandler(ctx: AppContext) {
     if (err instanceof HttpError) {
       ctx.log.info('request.error', { requestId: c.get('requestId'), status: err.status, message: err.message, page: isPageRequest(c) });
       if (isPageRequest(c)) return pageError(c, ctx.config, err.status, err.details?.['exists'] === true ? err.message : undefined);
-      return c.json({ error: err.message, ...(err.details ? { details: err.details } : {}) }, err.status as 400);
+      // A refusal that time alone lifts, such as a budget until the hour turns, says when to ask again.
+      const retry = err.details?.['retryAfter'];
+      return c.json({ error: err.message, ...(err.details ? { details: err.details } : {}) }, err.status as 400, typeof retry === 'number' ? { 'retry-after': String(retry) } : {});
     }
     if (err instanceof PoolBusyError) {
       ctx.log.warn('request.busy', { requestId: c.get('requestId'), path: c.req.path, queued: err.queued });

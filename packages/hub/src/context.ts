@@ -11,6 +11,7 @@ import type { RenderPool } from './render/pool.ts';
 import type { IssuerTokens } from './auth/issuer-token.ts';
 import type { ConnectorTokens } from './auth/connector-token.ts';
 import type { ModelProvider } from './revise/provider.ts';
+import type { Load } from './load/load.ts';
 
 export interface AppContext {
   readonly config: Config;
@@ -25,6 +26,8 @@ export interface AppContext {
   readonly log: Logger;
   readonly tracer: Tracer;
   readonly metrics: HubMetrics;
+  /** The load ledger and budgets (VAN-3107): the database, file store, render pool, and fetch here are already measured into it. */
+  readonly load: Load;
   /** The connectors a source may name. */
   readonly connectors: ConnectorRegistry;
   /** The targets a publication may name. */

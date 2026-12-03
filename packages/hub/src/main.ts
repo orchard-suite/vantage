@@ -20,6 +20,8 @@ import { backfillGrades } from './tracking/store.ts';
 import { backfillCitations } from './decisions/citations.ts';
 import { backfillParts } from './identity/backfill.ts';
 import { createRenderPool } from './render/pool.ts';
+import { Load } from './load/load.ts';
+import { measuredBlob, measuredDb, measuredFetch, measuredRender, sampleProcess } from './load/measure.ts';
 import { openBlobStore } from './blob/index.ts';
 import type { AppContext } from './context.ts';
 import { createHubApp, type Lifecycle } from './web/app.ts';
@@ -49,9 +51,13 @@ const HELP = `vantage-hub <command>
 async function buildContext(config: Config, log: Logger, cmd: string): Promise<AppContext & { shutdownTelemetry: () => Promise<void> }> {
   const telemetry = await startTelemetry(log);
   const password = await databasePassword(config);
-  const db = connectPostgres(config.DATABASE_URL, log, { max: config.DB_POOL, password });
-  const dbRead = config.DATABASE_READ_URL ? connectPostgres(config.DATABASE_READ_URL, log, { max: config.DB_POOL, password }) : db;
-  const blob = await openBlobStore(config, log);
+  const primary = connectPostgres(config.DATABASE_URL, log, { max: config.DB_POOL, password });
+  // The ledger stores through the database as it is, so storing it is never counted as work (VAN-3107).
+  const load = new Load(primary, log);
+  const db = measuredDb(primary, load.ledger);
+  const dbRead = config.DATABASE_READ_URL ? measuredDb(connectPostgres(config.DATABASE_READ_URL, log, { max: config.DB_POOL, password }), load.ledger) : db;
+  const blob = measuredBlob(await openBlobStore(config, log), load.ledger);
+  const fetchImpl = measuredFetch(globalThis.fetch, load.ledger);
   const connectors = defaultRegistry();
   const targets = defaultTargets();
   const indexTargets = defaultIndexTargets();
@@ -60,11 +66,11 @@ async function buildContext(config: Config, log: Logger, cmd: string): Promise<A
   observeProcess();
   log.info('hub.plugins', { connectors: connectors.list().map((c) => c.id), targets: targets.list().map((t) => t.id), indexTargets: indexTargets.list().map((t) => t.id) });
   // Migrations draw nothing, so they start no threads.
-  const render = createRenderPool({ threads: cmd === 'migrate' ? 0 : config.RENDER_THREADS, timeoutMs: config.RENDER_TIMEOUT_SECONDS * 1000, maxQueue: config.RENDER_QUEUE, log });
+  const render = measuredRender(createRenderPool({ threads: cmd === 'migrate' ? 0 : config.RENDER_THREADS, timeoutMs: config.RENDER_TIMEOUT_SECONDS * 1000, maxQueue: config.RENDER_QUEUE, log }), load.ledger);
   // Only the web answers requests, so only it checks the issuer's tokens.
   const issuerTokens = cmd === 'web' ? await createIssuerTokens(config, log) : undefined;
   const connectorTokens = cmd === 'web' ? await createConnectorTokens(config, log) : undefined;
-  return { config, db, dbRead, blob, log, tracer: telemetry.tracer, metrics: createHubMetrics(), connectors, targets, indexTargets, fetch: globalThis.fetch, render, ai: providerFromConfig(config, globalThis.fetch, log.child({ component: 'ai' })), issuerTokens, connectorTokens, shutdownTelemetry: telemetry.shutdown };
+  return { config, db, dbRead, blob, log, tracer: telemetry.tracer, metrics: createHubMetrics(), load, connectors, targets, indexTargets, fetch: fetchImpl, render, ai: providerFromConfig(config, fetchImpl, log.child({ component: 'ai' })), issuerTokens, connectorTokens, shutdownTelemetry: telemetry.shutdown };
 }
 
 /** Applies the migrations and the backfills that follow them; what `migrate` runs, and a restore after it loads. */
@@ -110,7 +116,9 @@ export async function main(argv: string[]): Promise<number> {
     loaded = await loadDump(config.DATABASE_URL, file, log, await databasePassword(config));
   }
   const ctx = await buildContext(config, log, cmd === 'restore' ? 'migrate' : cmd);
-  const stops: (() => Promise<void>)[] = [ctx.shutdownTelemetry, () => ctx.db.close(), ...(ctx.dbRead !== ctx.db ? [() => ctx.dbRead.close()] : []), () => ctx.render.close()];
+  // A process that serves or works says how it is each minute; what it noted is stored before it stops.
+  if (cmd === 'web' || cmd === 'worker') sampleProcess(ctx.load.ledger, cmd);
+  const stops: (() => Promise<void>)[] = [ctx.shutdownTelemetry, () => ctx.db.close(), ...(ctx.dbRead !== ctx.db ? [() => ctx.dbRead.close()] : []), () => ctx.render.close(), () => ctx.load.ledger.flush()];
   const shutdown = async (signal: string): Promise<void> => {
     log.info('hub.shutdown.start', { signal });
     for (const stop of stops.reverse()) await stop().catch((err: Error) => log.error('hub.shutdown.step.failed', { error: err }));

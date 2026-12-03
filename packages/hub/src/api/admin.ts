@@ -21,6 +21,9 @@ import { sourceJson } from './sources.ts';
 import { listRestores } from '../restore/restore.ts';
 import { addressesOf, normalAddress } from '../auth/people.ts';
 import { learnAddresses } from '../auth/identity.ts';
+import { queueCensus } from '../worker/schedule.ts';
+import { loadView, windowOf } from '../load/view.ts';
+import { loadSignals } from '../load/signals.ts';
 import { NoticesSettingSchema, noticesSetting, setNoticesSetting } from '../notify/reach.ts';
 
 export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
@@ -206,6 +209,29 @@ export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
   app.get('/admin/jobs', async (c) => {
     const p = principal(c);
     return c.json({ jobs: await listJobs(ctx.db, p.orgId, Number(c.req.query('limit') ?? 100)) });
+  });
+
+  reg.add({ method: 'get', path: '/admin/load', summary: 'What the hub spent its time on over a window of 24, 168, or 720 hours, and what it holds, with what needs a look (VAN-3107); the Load page reads the same', tag: 'admin', query: ['hours'], auth: 'admin' });
+  app.get('/admin/load', async (c) => {
+    const p = principal(c);
+    const view = await loadView(ctx, p.orgId, windowOf(c.req.query('hours')));
+    return c.json({ view, signals: loadSignals(view) });
+  });
+
+  reg.add({ method: 'put', path: '/admin/load/budgets', summary: 'Set every load budget at once (VAN-3107): calls a caller makes in an hour, item events a source writes in an hour, and items a workspace holds, each by name or * for every name, with a warn and a limit. Past warn the Load page raises a look; at the limit the hub refuses until the hour turns. A person in the browser is never refused', tag: 'admin', body: { calls: '{"token:abc": {"warn": 5000, "limit": 20000}}', changes: '{"*": {"warn": 10000}}', items: '{"a-workspace": {"limit": 200000}}' }, auth: 'admin' });
+  app.put('/admin/load/budgets', async (c) => {
+    const p = principal(c);
+    const set = await ctx.load.budgets.save(p.orgId, await c.req.json().catch(() => null));
+    await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'load.budgets', surface: p.surface, target: `org:${p.orgId}`, details: { budgets: set } });
+    return c.json({ budgets: set });
+  });
+
+  reg.add({ method: 'post', path: '/admin/load/census', summary: 'Count what the hub holds now, as it does each night (VAN-3107): the database and its tables, data by workspace and source, the file store, and cleanup; the Load page reads it once the job ends', tag: 'admin', auth: 'admin', responses: { '202': 'queued' } });
+  app.post('/admin/load/census', async (c) => {
+    const p = principal(c);
+    const job = await queueCensus(ctx, `now:${new Date().toISOString().slice(0, 16)}`);
+    await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'load.census', surface: p.surface, target: `org:${p.orgId}`, details: { job } });
+    return c.json({ job }, 202);
   });
 
   reg.add({ method: 'get', path: '/admin/restores', summary: 'Every restore this hub has been through, newest first: the backup, its tables and rows, and whether the database held the same rows once loaded', tag: 'admin', auth: 'admin' });

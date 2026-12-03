@@ -24,6 +24,8 @@ import { queueReconcile } from '../indexing/reconcile.ts';
 
 /** How often the net under the broker's outbox runs. */
 const NET_CRON = parseCron('*/5 * * * *');
+/** When the load census counts what the hub holds (VAN-3107): once a day, at a quiet hour. */
+const CENSUS_CRON = parseCron('20 3 * * *');
 
 export interface ScheduleOutcome {
   readonly minute: string;
@@ -90,6 +92,7 @@ export async function scheduleDue(ctx: AppContext, at: Date): Promise<ScheduleOu
   if (cronMatches(NET_CRON, at)) for (const o of await ctx.db.query<{ org_id: string }>("select distinct org_id from routines where ended_at is null and not paused and trigger ->> 'on' <> 'schedule'")) await enqueue(ctx.db, { orgId: o.org_id, kind: 'routines', payload: {}, dedupeKey: `routines:${o.org_id}` });
   // An install on a schedule checks once in its minute, and fires only when something changed since its last run (ORC-4007); the net every few minutes sends any fire whose delivery is gone.
   for (const i of await dueInstalls(ctx.db, at)) await enqueue(ctx.db, { orgId: i.orgId, kind: 'job-check', payload: { install: i.id, schedule: minute }, scheduleKey: `job:${i.id}:${minute}` });
+  if (cronMatches(CENSUS_CRON, at)) await queueCensus(ctx, `day:${dayOf(at)}`);
   if (ctx.config.JOB_RUNNER && cronMatches(NET_CRON, at)) for (const orgId of await waitingFires(ctx, at)) await enqueue(ctx.db, { orgId, kind: 'job-send', payload: {}, dedupeKey: `job-send:${orgId}` });
   for (const s of await scheduledConnectors(ctx.db)) {
     if (!dueAt(s, at)) continue;
@@ -132,4 +135,11 @@ export function createScheduler(ctx: AppContext, maxCatchUp = 5): { tick(now?: D
       return out;
     },
   };
+}
+
+/** Queues the load census once per key (a day, or a minute an admin asked in); it counts the whole hub, so it is the first organization's job. */
+export async function queueCensus(ctx: AppContext, key: string): Promise<string | undefined> {
+  const org = (await ctx.db.query<{ id: string }>('select id from orgs order by id limit 1'))[0];
+  if (!org) return undefined;
+  return enqueue(ctx.db, { orgId: org.id, kind: 'load-census', payload: {}, scheduleKey: `load-census:${key}` });
 }

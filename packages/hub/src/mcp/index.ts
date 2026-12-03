@@ -11,6 +11,7 @@
  * asking; a GET stream would close with the request and the client would
  * reopen it at once, forever.
  */
+import { currentWork } from '../load/work.ts';
 import { Hono } from 'hono';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { Server } from '@modelcontextprotocol/sdk/server/index.js';
@@ -75,6 +76,7 @@ export function createHubMcpServer(ctx: AppContext, p: Principal, opts: { readon
     ctx.metrics.agentChars.add(m.charsIn, { tool: m.tool, direction: 'in' });
     ctx.metrics.agentChars.add(m.charsOut, { tool: m.tool, direction: 'out' });
     if (m.binaryOut) ctx.metrics.agentChars.add(m.binaryOut, { tool: m.tool, direction: 'binary_out' });
+    ctx.load.tool(currentWork(), { tool: m.tool, ms: m.ms, error: m.isError, chars: m.charsOut + m.binaryOut });
   };
   const server = createFront(backend, { name: 'vantage-hub', version: MCP_SERVER_VERSION, instructions: agentInstructions(), core: opts.journal ? [...CORE, ...JOURNAL_TOOLS] : CORE, all: opts.all, onCall });
   return { server, close: () => backend.close() };

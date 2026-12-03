@@ -22,11 +22,15 @@ import { sourceById } from '../sources/repo.ts';
 import { recordFailedRun } from '../sources/ingest.ts';
 import { maybe } from '../db/db.ts';
 import { runRefusal } from '../sources/runs.ts';
+import { noteProcess } from '../load/measure.ts';
 
 /** The longest a lease request waits at the hub; under the idle timeout of the ingresses in front of it. */
 export const LEASE_WAIT_MAX_SECONDS = 25;
 
 const Worker = z.string().trim().min(1).max(120);
+/** How the pool process is, which it sends with each lease and renewal for the Load page (VAN-3107). */
+const Sample = z.object({ rss: z.number().nonnegative(), cpuMs: z.number().nonnegative(), limit: z.number().positive().optional() }).strict();
+const SAMPLE_DOC = 'how the pool process is: rss bytes, cpuMs since its last sample, and its container memory limit';
 
 const line = (level: JobLogLine['level'], message: string, fields?: Record<string, unknown>): JobLogLine => ({ at: new Date().toISOString(), level, message, ...(fields ? { fields } : {}) });
 
@@ -68,10 +72,11 @@ export function poolRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     return `pool:${p.connector.clientId}:${worker}`;
   };
 
-  reg.add({ method: 'post', path: '/connector-pool/lease', summary: 'Lease the next connector run the hub queued, waiting up to wait seconds for one', tag: 'pool', body: { worker: "the pool runner's name", wait: `seconds to wait for a run, at most ${LEASE_WAIT_MAX_SECONDS}` }, auth: 'pool', responses: { '200': 'a run: its job id, the connector, and the app it signs in as, with the lease seconds', '204': 'no run came while it waited' } });
+  reg.add({ method: 'post', path: '/connector-pool/lease', summary: 'Lease the next connector run the hub queued, waiting up to wait seconds for one', tag: 'pool', body: { worker: "the pool runner's name", wait: `seconds to wait for a run, at most ${LEASE_WAIT_MAX_SECONDS}`, process: SAMPLE_DOC }, auth: 'pool', responses: { '200': 'a run: its job id, the connector, and the app it signs in as, with the lease seconds', '204': 'no run came while it waited' } });
   app.post('/connector-pool/lease', async (c) => {
-    const input = await body(c, z.object({ worker: Worker, wait: z.number().int().min(0).max(LEASE_WAIT_MAX_SECONDS).default(0) }).strict());
+    const input = await body(c, z.object({ worker: Worker, wait: z.number().int().min(0).max(LEASE_WAIT_MAX_SECONDS).default(0), process: Sample.optional() }).strict());
     const by = owner(c, input.worker);
+    if (input.process) noteProcess(ctx.load.ledger, 'pool', input.worker, input.process);
     const until = Date.now() + input.wait * 1000;
     const signal = c.req.raw.signal;
     listen();
@@ -94,10 +99,11 @@ export function poolRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     }
   });
 
-  reg.add({ method: 'post', path: '/connector-pool/jobs/:job/renew', summary: 'Keep the lease on a run this worker holds', tag: 'pool', params: ['job'], body: { worker: "the pool runner's name" }, auth: 'pool', responses: { '200': 'held: false when the hub took the run back' } });
+  reg.add({ method: 'post', path: '/connector-pool/jobs/:job/renew', summary: 'Keep the lease on a run this worker holds', tag: 'pool', params: ['job'], body: { worker: "the pool runner's name", process: SAMPLE_DOC }, auth: 'pool', responses: { '200': 'held: false when the hub took the run back' } });
   app.post('/connector-pool/jobs/:job/renew', async (c) => {
-    const input = await body(c, z.object({ worker: Worker }).strict());
+    const input = await body(c, z.object({ worker: Worker, process: Sample.optional() }).strict());
     const held = (await renewLeases(ctx.db, owner(c, input.worker), [c.req.param('job')])).size > 0;
+    if (input.process) noteProcess(ctx.load.ledger, 'pool', input.worker, input.process);
     if (!held) log.warn('pool.lease.lost', { jobId: c.req.param('job'), worker: input.worker });
     return c.json({ held });
   });
