@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.134.5](https://github.com/orchard-suite/vantage/compare/v4.134.4...v4.134.5) (2026-12-03)
+
+### Bug Fixes
+
+* **vantage:** read the desk once a page ([c7beb8e](https://github.com/orchard-suite/vantage/commit/c7beb8e2210626cd3063845e7a34ba2afbd768b3))
+
 ## [4.134.4](https://github.com/orchard-suite/vantage/compare/v4.134.3...v4.134.4) (2026-12-03)
 
 ### Bug Fixes
