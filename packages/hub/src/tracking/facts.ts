@@ -68,6 +68,9 @@ const UNPROVEN = `(i.class = 'done' and i.grade in ('attested', 'approved') and 
 
 const OPEN = "i.class not in ('done', 'parked')";
 
+/** The item (aliased `i`) waits on an item that is not done or parked, or on a ticket in another tracker that is not closed. The blocked fact and the agent queue read this one rule. */
+export const WAITS = `exists (select 1 from item_links l where l.item_id = i.id and l.rel = 'waits-on' and ((l.target like 'ticket:%' and ${TICKET_NOT_CLOSED}) or exists (select 1 from items w where w.id = l.target and w.class not in ('done', 'parked'))))`;
+
 /** The condition a list of items (aliased `i`, its kind `k`) adds to hold only the items with a fact. */
 export function factWhere(fact: Fact): string {
   switch (fact) {
@@ -76,7 +79,7 @@ export function factWhere(fact: Fact): string {
     case 'stale':
       return `(${OPEN} and k.definition ? 'staleDays' and i.updated_at < now() - make_interval(days => (k.definition ->> 'staleDays')::int))`;
     case 'blocked':
-      return `(${OPEN} and exists (select 1 from item_links l where l.item_id = i.id and l.rel = 'waits-on' and ((l.target like 'ticket:%' and ${TICKET_NOT_CLOSED}) or exists (select 1 from items w where w.id = l.target and w.class not in ('done', 'parked')))))`;
+      return `(${OPEN} and ${WAITS})`;
     case 'unreported':
       return UNREPORTED;
     case 'unproven':

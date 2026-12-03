@@ -2028,7 +2028,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   rises with them. The `unproven` fact finds done items whose named proof
   has not certified them. A state whose class a kind changes restates
   its items in place, keeping when they got there.
-- **Agents.** A queue an agent asks for what it may pick up; a claim that
+- **Agents.** A queue an agent asks for what it may pick up, never an
+  item that is blocked; a claim that
   expires and is renewed while the run works; one run record per run on
   the item, with proof and reported cost; a handoff note; a question that
   makes the item wait for a person (VAN-3010). Every event records the

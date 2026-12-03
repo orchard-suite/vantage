@@ -4,7 +4,7 @@ import { testApp } from '../testing.ts';
 import { servedConfig } from '../scopes/catalog.ts';
 import { sourceById } from '../sources/repo.ts';
 import { findItem } from './access.ts';
-import { link, put } from './write.ts';
+import { link, move, put } from './write.ts';
 import { queue } from './queue.ts';
 import { reworkSource } from './worked.ts';
 import { linksOf } from './read.ts';
@@ -44,6 +44,17 @@ async function seeded() {
   const queued = async () => (await queue(t.ctx, me.principal)).cards.map((c) => c.key);
   return { t, p: me.principal, ws, read, queued };
 }
+
+describe('an item that waits on another item', () => {
+  test('leaves the queue until the item it waits on is done or parked', async () => {
+    const s = await seeded();
+    for (const [i, title] of ['Store cards in the vault', 'Charge stored cards'].entries()) await put(s.t.ctx, s.p, { kind: 'SW', title, owner: 'me', delegate: true }, `p${i}`);
+    await link(s.t.ctx, s.p, 'SW-2', { rel: 'waits-on', target: 'SW-1' }, 'l1');
+    expect(await s.queued()).toEqual(['SW-1']);
+    await move(s.t.ctx, s.p, 'SW-1', { to: 'dropped', note: 'Not needed.' }, 'm1');
+    expect(await s.queued()).toEqual(['SW-2']);
+  });
+});
 
 describe('a ticket in another tracker can hold an item or prove it', () => {
   test('an item that waits on a ticket leaves the queue until a read since the link says the ticket closed', async () => {

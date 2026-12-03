@@ -179,7 +179,9 @@ document.
   nothing twice. A team's tickets come in the same way; see Moving in from
   another tracker.
 - An item that cannot start before another says so with a `waits-on`
-  link to it. The build order is these links, never prose.
+  link to it. The build order is these links, never prose. The item is
+  blocked, and out of the queue, until the one it waits on is done or
+  parked.
 - Work that waits on another team that keeps another tracker waits on
   its ticket: `{"rel": "waits-on", "target": "ticket:jira#OPS-12"}`, a
   connector in the item's workspace (or `ticket:ops/jira#OPS-12` for

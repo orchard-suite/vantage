@@ -10,7 +10,7 @@ import { runOf, type Principal } from '../auth/principal.ts';
 import { maybe } from '../db/db.ts';
 import type { KindDef } from './kinds.ts';
 import { climb, climbReach } from './climb.ts';
-import { TICKET_NOT_CLOSED } from './tickets.ts';
+import { WAITS } from './facts.ts';
 import { boundAgent, coveredSql } from './standing.ts';
 import { reachOf, withinWhere } from './access.ts';
 import { clockOf, dayOf } from '../day.ts';
@@ -110,7 +110,7 @@ export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: reado
       and (i.claim_until is null or i.claim_until < now() or (i.claim_user = $3 and coalesce(i.claim_run, 'user:' || i.claim_user) = $5))
       and (i.resume_until is null or i.resume_until < now() or i.resume_agent = $2)
       and not exists (select 1 from jsonb_array_elements(k.definition -> 'states') st where st ->> 'id' = i.state and coalesce((st ->> 'waits')::boolean, false))
-      and not exists (select 1 from item_links l where l.item_id = i.id and l.rel = 'waits-on' and l.target like 'ticket:%' and ${TICKET_NOT_CLOSED})
+      and not ${WAITS}
       and ((i.delegated_by is not null and ((i.delegated_agent is null and ((i.owner_kind = 'user' and i.owner_id = $3) or (i.owner_kind = 'team' and i.owner_id = any($4::text[])))) or i.delegated_agent = $2))
         or exists (select 1 from item_named n where n.item_id = i.id and n.why like 'role:%' and ((n.subject_kind = 'user' and n.subject_id = $3) or (n.subject_kind = 'team' and n.subject_id = any($4::text[]))))${covered})`;
   const where = `${open} and not ${limited}`;
