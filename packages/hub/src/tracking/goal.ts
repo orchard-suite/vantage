@@ -1,11 +1,11 @@
 /**
- * Goals (VAN-3085). A goal is not work: it names a year or a period, a
- * weight among its siblings, a baseline and a target, and a measure. Its
- * progress is worked out on every read and never stored: the measure's
- * share of the way from baseline to target; with no measure, its children
- * rolled up by weight; with neither, the share of the items toward it that
- * are done. Only a `measured` event sets `current`, so its history is the
- * measure chart.
+ * Goals (VAN-3085, VAN-3105). A goal is not work: it names a year or a
+ * period, a weight among its siblings, a baseline and a target, and a
+ * measure. Its progress is worked out on every read and never stored, in
+ * two parts (goal-parts.ts): attributed, what the record supports, and
+ * attested, what its owner adds on top. Only a `measured` event sets
+ * `current` and only an `attested` event sets `attested`, so each part's
+ * history is its events.
  */
 import type { StateClass } from '@vantage/model';
 import type { AppContext } from '../context.ts';
@@ -15,6 +15,7 @@ import { badRequest } from '../http.ts';
 import { rootOf, type KindDef } from './kinds.ts';
 import { reachOf, visibleWhere } from './access.ts';
 import type { ItemState, LabelValue } from './state.ts';
+import { hasOwnSlot, partsHistory, partsOf, totalOf, type Own, type Parts, type PartsPoint, type Slot, type TreeNode } from './goal-parts.ts';
 
 export function isGoal(def: Pick<KindDef, 'base' | 'root'>): boolean {
   return rootOf(def) === 'goal';
@@ -59,7 +60,10 @@ export interface ChildView {
   readonly state: string;
   readonly workspace: string;
   readonly weight?: number;
+  /** Its total, the two parts added. */
   readonly progress?: number;
+  readonly attributed?: number;
+  readonly attested: number;
 }
 
 /** A goal this one is part of, with its share of it. */
@@ -78,10 +82,18 @@ export interface TowardView {
 }
 
 export interface GoalView {
-  /** 0 to 1, or undefined while nothing measures it. */
+  /** Its total, 0 to 1: the two parts added, held at the target; undefined while neither says anything. */
   readonly progress?: number;
-  /** Where its progress comes from. */
+  /** What the record supports, 0 to 1 (VAN-3105); undefined while nothing measures it. */
+  readonly attributed?: number;
+  /** What its owner vouches for on top, 0 to 1, held at what is left to the target. */
+  readonly attested: number;
+  /** Where its attributed part comes from. */
   readonly basis: 'measure' | 'children' | 'toward' | 'none';
+  /** On a parent: its owner's own work, one more child at its `own` share (VAN-3105). */
+  readonly own?: { readonly share?: number; readonly progress?: number };
+  /** Its owner's attestations: how many, their points in all (0 to 100), and the newest. */
+  readonly attestations: { readonly count: number; readonly points: number; readonly last?: string };
   readonly measure: {
     readonly baseline?: number;
     readonly target?: number;
@@ -93,6 +105,7 @@ export interface GoalView {
     readonly readings: number;
     readonly last?: string;
   };
+  /** Its children, and the total they and its owner's own work roll up to by share. */
   readonly children: { readonly total: number; readonly hidden: number; readonly rolled?: number; readonly rows: readonly ChildView[] };
   /** The goals it is part of, the first its place in the tree, each with its share of that parent (VAN-3104). */
   readonly parents: readonly ParentView[];
@@ -117,25 +130,6 @@ export function yearOf(labels: Readonly<Record<string, LabelValue>>): number | u
   return p ? Number(p.end.slice(0, 4)) : undefined;
 }
 
-/**
- * Children rolled up by weight: each child's progress times its weight,
- * over the weights. With no child weighted, each counts the same. A child
- * nothing measures yet adds nothing and keeps its weight, so an unmeasured
- * child holds its parent down. A dropped child is out.
- */
-export function rollupByWeight(children: readonly { readonly weight?: number | undefined; readonly progress?: number | undefined }[]): number | undefined {
-  if (!children.length) return undefined;
-  const weighted = children.some((c) => c.weight !== undefined);
-  let sum = 0;
-  let weights = 0;
-  for (const c of children) {
-    const w = weighted ? (c.weight ?? 0) : 1;
-    weights += w;
-    sum += w * (c.progress ?? 0);
-  }
-  return weights > 0 ? sum / weights : undefined;
-}
-
 /** Siblings' weights against 100: a warning in words, or undefined when they sum to 100 or none is weighted. */
 export function weightsText(weights: readonly (number | undefined)[], among: string): string | undefined {
   const set = weights.filter((w): w is number => w !== undefined);
@@ -155,10 +149,10 @@ export function towardShare(t: TowardView): number | undefined {
 const DROPPED = 'dropped';
 const GOAL_ROOT = "coalesce(k.definition ->> 'root', k.definition ->> 'base') = 'goal'";
 
-async function childrenOf(db: Db, ids: readonly string[]): Promise<(Omit<ChildRow, 'visible'> & { parent: string; workspace_id: string })[]> {
+async function childrenOf(db: Db, ids: readonly string[]): Promise<(Omit<ChildRow, 'visible'> & { parent: string; workspace_id: string; owned: boolean })[]> {
   if (!ids.length) return [];
   return db.query(
-    `select i.id, i.key, i.title, i.state, i.class, i.labels, i.workspace_id, w.slug as workspace, l.target as parent, l.share
+    `select i.id, i.key, i.title, i.state, i.class, i.labels, i.workspace_id, w.slug as workspace, l.target as parent, l.share, i.owner_id is not null as owned
        from item_links l join items i on i.id = l.item_id join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id
       where l.rel = 'part-of' and l.target = any($1::text[]) and ${GOAL_ROOT} and i.state <> '${DROPPED}'
       order by i.key`,
@@ -178,26 +172,28 @@ async function towardOf(db: Db, ids: readonly string[]): Promise<Map<string, Tow
   return out;
 }
 
-/** Each goal's progress, read down its tree to `DEPTH`: by measure, else children by weight, else toward. */
-async function progressOf(db: Db, goals: readonly { id: string; labels: Readonly<Record<string, LabelValue>> }[], depth = 0): Promise<Map<string, number | undefined>> {
-  const out = new Map<string, number | undefined>();
-  const unmeasured = goals.filter((g) => measureShare(g.labels) === undefined).map((g) => g.id);
-  const kids = depth < DEPTH ? await childrenOf(db, unmeasured) : [];
-  const below = await progressBelow(db, kids, depth);
-  const toward = await towardOf(db, unmeasured);
+/** A goal's own inputs: its owner's own work from evidence, its attestations' points, and its owner's share among its children. */
+export function ownOf(labels: Readonly<Record<string, LabelValue>>, toward: TowardView | undefined, owned: boolean): Own {
+  const attributed = measureShare(labels) ?? (toward ? towardShare(toward) : undefined);
+  return { attributed, points: num(labels['attested']) ?? 0, weight: num(labels['own']), owned };
+}
+
+type GoalParts = Parts & { readonly rolled?: Parts };
+
+/** Each goal's two parts, read down its tree to `DEPTH`: a measure never stops the rollup (VAN-3105). */
+async function partsTree(db: Db, goals: readonly { id: string; labels: Readonly<Record<string, LabelValue>>; owned: boolean }[], depth = 0): Promise<Map<string, GoalParts>> {
+  const out = new Map<string, GoalParts>();
+  if (!goals.length) return out;
+  const ids = [...new Set(goals.map((g) => g.id))];
+  const kids = depth < DEPTH ? await childrenOf(db, ids) : [];
+  const below = await partsTree(db, kids, depth + 1);
+  const toward = await towardOf(db, ids);
   for (const g of goals) {
-    const m = measureShare(g.labels);
-    if (m !== undefined) {
-      out.set(g.id, m);
-      continue;
-    }
-    const mine = kids.filter((k) => k.parent === g.id).map((k) => ({ ...weightUnder(k), progress: below.get(k.id) }));
-    out.set(g.id, rollupByWeight(mine) ?? towardShare(toward.get(g.id)!));
+    const slots: Slot[] = kids.filter((k) => k.parent === g.id).map((k) => ({ ...(below.get(k.id) ?? { attested: 0 }), ...weightUnder(k) }));
+    out.set(g.id, partsOf(ownOf(g.labels, toward.get(g.id), g.owned), slots));
   }
   return out;
 }
-
-const progressBelow = (db: Db, kids: readonly { id: string; labels: Readonly<Record<string, LabelValue>> }[], depth: number): Promise<Map<string, number | undefined>> => (kids.length ? progressOf(db, kids, depth + 1) : Promise.resolve(new Map()));
 
 /** A child's weight under one parent: its link's share of it, else its own weight (VAN-3104). */
 const weightUnder = (k: { labels: Readonly<Record<string, LabelValue>>; share: number | null }): { weight?: number } => {
@@ -210,8 +206,12 @@ async function siblingWeights(db: Db, item: Pick<ItemState, 'id' | 'kindId' | 'w
   const parents = item.links.filter((l) => l.rel === 'part-of').map((l) => l.target);
   if (parents.length) {
     const rows = await childrenOf(db, parents);
-    const keys = new Map((await db.query<{ id: string; key: string }>('select id, key from items where id = any($1::text[])', [parents])).map((r) => [r.id, r.key]));
-    return parents.map((id) => ({ weights: rows.filter((r) => r.parent === id).map((r) => weightUnder(r).weight), among: `the weights of the goals under ${keys.get(id) ?? 'its parent'}` }));
+    const up = new Map((await db.query<{ id: string; key: string; labels: Record<string, LabelValue> }>('select id, key, labels from items where id = any($1::text[])', [parents])).map((r) => [r.id, r]));
+    // A parent's owner's own work is one more sibling once its share is set (VAN-3105).
+    return parents.map((id) => {
+      const own = num(up.get(id)?.labels['own']);
+      return { weights: [...(own !== undefined ? [own] : []), ...rows.filter((r) => r.parent === id).map((r) => weightUnder(r).weight)], among: `the weights of the goals under ${up.get(id)?.key ?? 'its parent'}${own !== undefined ? ', its owner\'s own share among them' : ''}` };
+    });
   }
   const year = yearOf(item.labels);
   if (year === undefined) return [];
@@ -230,22 +230,40 @@ export async function goalOf(ctx: AppContext, p: Principal, item: ItemState): Pr
   const kids = await childrenOf(db, [item.id]);
   const vis = visibleWhere(await reachOf(ctx, p), 2);
   const seen = new Set(kids.length ? (await db.query<{ id: string }>(`select i.id from items i where i.id = any($1::text[]) and ${vis.sql}`, [kids.map((k) => k.id), ...vis.params])).map((r) => r.id) : []);
-  const below = await progressBelow(db, kids, 0);
+  const below = await partsTree(db, kids, 1);
   const toward = (await towardOf(db, [item.id])).get(item.id)!;
-  const children = kids.map((k) => ({ key: k.key, title: k.title, state: k.state, workspace: k.workspace, ...weightUnder(k), ...(below.get(k.id) !== undefined ? { progress: below.get(k.id)! } : {}), visible: seen.has(k.id) }));
-  const rolled = rollupByWeight(children);
+  const children = kids.map((k) => {
+    const parts = below.get(k.id) ?? { attested: 0 };
+    const total = totalOf(parts);
+    return { key: k.key, title: k.title, state: k.state, workspace: k.workspace, ...weightUnder(k), ...(total !== undefined ? { progress: total } : {}), ...parts, visible: seen.has(k.id) };
+  });
+  const own = ownOf(labels, toward, item.owner !== null);
+  const parts = partsOf(own, children);
   const share = measureShare(labels);
-  const tw = towardShare(toward);
-  const basis = share !== undefined ? 'measure' : rolled !== undefined ? 'children' : tw !== undefined ? 'toward' : 'none';
-  const progress = share ?? rolled ?? tw;
-  const readings = await db.query<{ n: number; last: Date | null }>("select count(*)::int as n, max(at) as last from item_events where item_id = $1 and type = 'measured'", [item.id]);
-  const weights = (await siblingWeights(db, item)).map((s) => weightsText(s.weights, s.among)).filter((x): x is string => !!x).join('; ') || undefined;
+  const basis = kids.length ? 'children' : share !== undefined ? 'measure' : own.attributed !== undefined ? 'toward' : 'none';
+  const progress = totalOf(parts);
+  const rolled = parts.rolled ? totalOf(parts.rolled) : undefined;
+  const counts = await db.query<{ type: string; n: number; last: Date | null }>("select type, count(*)::int as n, max(at) as last from item_events where item_id = $1 and type in ('measured', 'attested') group by type", [item.id]);
+  const count = (type: string): { n: number; last?: string } => {
+    const r = counts.find((x) => x.type === type);
+    return { n: Number(r?.n ?? 0), ...(r?.last ? { last: new Date(r.last).toISOString() } : {}) };
+  };
+  const measures = count('measured');
+  const attests = count('attested');
+  const weights = [...(await siblingWeights(db, item)), ...(kids.length && hasOwnSlot(own) && own.weight !== undefined ? [{ weights: [own.weight, ...children.map((c) => c.weight)], among: `the shares under ${item.key}, its owner's own work among them` }] : [])]
+    .map((s) => weightsText(s.weights, s.among))
+    .filter((x): x is string => !!x)
+    .join('; ') || undefined;
   const parents = await parentsOf(db, item);
   const period = periodOf(labels);
   const text = (k: string): string | undefined => (typeof labels[k] === 'string' ? (labels[k] as string) : undefined);
   return {
     ...(progress !== undefined ? { progress } : {}),
+    ...(parts.attributed !== undefined ? { attributed: parts.attributed } : {}),
+    attested: parts.attested,
     basis,
+    ...(kids.length && hasOwnSlot(own) ? { own: { ...(own.weight !== undefined ? { share: own.weight } : {}), ...(own.attributed !== undefined ? { progress: own.attributed } : {}) } } : {}),
+    attestations: { count: attests.n, points: own.points, ...(attests.last ? { last: attests.last } : {}) },
     measure: {
       ...(num(labels['baseline']) !== undefined ? { baseline: num(labels['baseline'])! } : {}),
       ...(num(labels['target']) !== undefined ? { target: num(labels['target'])! } : {}),
@@ -254,8 +272,8 @@ export async function goalOf(ctx: AppContext, p: Principal, item: ItemState): Pr
       ...(share !== undefined ? { share } : {}),
       how: labels['measure'] === 'source' ? 'source' : 'manual',
       ...(text('reads') ? { reads: text('reads')! } : {}),
-      readings: Number(readings[0]?.n ?? 0),
-      ...(readings[0]?.last ? { last: new Date(readings[0].last).toISOString() } : {}),
+      readings: measures.n,
+      ...(measures.last ? { last: measures.last } : {}),
     },
     children: { total: children.length, hidden: children.filter((c) => !c.visible).length, ...(rolled !== undefined ? { rolled } : {}), rows: children.filter((c) => c.visible).slice(0, CHILDREN_MAX).map(({ visible: _v, ...c }) => c) },
     parents,
@@ -264,6 +282,36 @@ export async function goalOf(ctx: AppContext, p: Principal, item: ItemState): Pr
     ...(period ? { period } : {}),
   };
 }
+
+/** A goal's two parts over time, on its tree as it stands now (goal-parts.ts), the newest `READINGS_MAX` points. */
+export async function historyOf(db: Db, item: Pick<ItemState, 'id' | 'labels' | 'owner'>): Promise<PartsPoint[]> {
+  const nodes = new Map<string, TreeNode>();
+  const node = (id: string, labels: Readonly<Record<string, LabelValue>>, owned: boolean): { id: string; children: { id: string; weight?: number }[] } & Omit<TreeNode, 'id' | 'children'> => ({ id, baseline: num(labels['baseline']) ?? 0, target: num(labels['target']), own: num(labels['own']), owned, children: [] });
+  const made = new Map([[item.id, node(item.id, item.labels, item.owner !== null)]]);
+  let frontier = [item.id];
+  for (let depth = 0; depth < DEPTH && frontier.length; depth++) {
+    const rows = await childrenOf(db, frontier);
+    frontier = [];
+    for (const r of rows) {
+      made.get(r.parent)?.children.push({ id: r.id, ...weightUnder(r) });
+      if (!made.has(r.id)) {
+        made.set(r.id, node(r.id, r.labels, r.owned));
+        frontier.push(r.id);
+      }
+    }
+  }
+  const toward = await towardOf(db, [...made.keys()]);
+  for (const [id, n] of made) nodes.set(id, { ...n, toward: towardShare(toward.get(id)!) });
+  const events = await db.query<{ item_id: string; at: Date; type: 'measured' | 'attested'; data: { value?: number; points?: number } }>(
+    `select item_id, at, type, data from item_events where item_id = any($1::text[]) and type in ('measured', 'attested') order by at, position limit ${HISTORY_EVENTS}`,
+    [[...made.keys()]],
+  );
+  const replay = events.map((e) => ({ id: e.item_id, at: new Date(e.at).toISOString(), type: e.type, value: Number(e.type === 'measured' ? e.data.value : e.data.points) || 0 }));
+  return partsHistory(item.id, nodes, replay, DEPTH).slice(-READINGS_MAX);
+}
+
+/** The most measures and attestations a history replays across a goal's tree. */
+const HISTORY_EVENTS = 5000;
 
 /** The goals an item is part of, in the order it was linked to them, each with its share; one the caller may not see is left out by its key alone. */
 async function parentsOf(db: Db, item: Pick<ItemState, 'links'>): Promise<ParentView[]> {
@@ -274,11 +322,6 @@ async function parentsOf(db: Db, item: Pick<ItemState, 'links'>): Promise<Parent
     const r = rows.get(l.target);
     return r ? [{ key: r.key, title: r.title, workspace: r.workspace, ...(l.share !== undefined ? { share: l.share } : {}) }] : [];
   });
-}
-
-/** Goals' progress for a list of them, as the goals view shows each row. */
-export async function progressFor(db: Db, goals: readonly { id: string; labels: Readonly<Record<string, LabelValue>> }[]): Promise<Map<string, number | undefined>> {
-  return goals.length ? progressOf(db, goals) : new Map();
 }
 
 /** `<connector>:<entity>#<fact>`, as a goal's `reads` names a counted fact. */
@@ -296,26 +339,47 @@ const pct = (x: number): string => `${Math.round(x * 100)}%`;
 /** A value with its unit. */
 export const valueText = (v: number, unit: string | undefined): string => `${v.toLocaleString('en-US')}${unit ? ` ${unit}` : ''}`;
 
+/** A goal's two parts in words: "80% (65% attributed by children, 15% attested)". */
+export function partsText(g: Pick<GoalView, 'progress' | 'attributed' | 'attested' | 'basis'>): string {
+  if (g.progress === undefined) return 'not measured yet';
+  const by = g.attributed !== undefined ? `${pct(g.attributed)} attributed by ${g.basis}` : 'nothing attributed yet';
+  return `${pct(g.progress)} (${by}, ${pct(g.attested)} attested)`;
+}
+
 /** A goal in one line, for its text and its outline. */
 export function goalText(g: GoalView): string {
   const m = g.measure;
-  const parts: string[] = [g.progress !== undefined ? `${pct(g.progress)} by ${g.basis}` : 'not measured yet'];
+  const parts: string[] = [partsText(g)];
   if (m.target !== undefined) parts.push(`${m.current !== undefined ? valueText(m.current, m.unit) : 'no value yet'} toward ${valueText(m.target, m.unit)} from ${valueText(m.baseline ?? 0, m.unit)}${m.readings ? `, ${m.readings} measure${m.readings === 1 ? '' : 's'}, last ${m.last!.slice(0, 10)}` : ''}${m.how === 'source' ? `, read from ${m.reads ?? 'no source named'}` : ''}`);
-  if (g.children.total) parts.push(`${g.children.total} child goal${g.children.total === 1 ? '' : 's'}${g.children.rolled !== undefined ? `, ${pct(g.children.rolled)} rolled up by weight` : ''}`);
+  if (g.attestations.count) parts.push(`${g.attestations.count} attestation${g.attestations.count === 1 ? '' : 's'} by its owner, ${g.attestations.points} points in all, last ${g.attestations.last!.slice(0, 10)}`);
+  if (g.children.total) parts.push(`${g.children.total} child goal${g.children.total === 1 ? '' : 's'}${g.own ? `, its owner's own work ${g.own.progress !== undefined ? pct(g.own.progress) : 'not measured yet'}${g.own.share !== undefined ? ` at a share of ${g.own.share}` : ''}` : ''}${g.children.rolled !== undefined ? `, ${pct(g.children.rolled)} rolled up by share` : ''}`);
   if (g.toward.total) parts.push(`${g.toward.total} item${g.toward.total === 1 ? '' : 's'} toward it, ${g.toward.done} done`);
   if (g.parents.length) parts.push(`part of ${g.parents.map((x) => `${x.key}${x.share !== undefined ? ` (share ${x.share})` : ''}`).join(', ')}`);
   if (g.weights) parts.push(`weights: ${g.weights}`);
   return parts.join('; ');
 }
 
-/** A goal's measures, newest first, a page at a time: each value, when, who, and why. */
-export async function readingsOf(db: Db, itemId: string, opts: { before?: number; limit?: number } = {}): Promise<{ rows: { position: number; at: string; value: number; note?: string; from?: string; actor: string | null; agent: string | null }[]; next?: number }> {
+/** One change to a goal's parts: a measure's value, or an attestation's points, each with when, who, and why. */
+export interface GoalReading {
+  readonly position: number;
+  readonly at: string;
+  /** measured: `value` is the goal's value then. attested: `value` is the points its owner added. */
+  readonly part: 'measured' | 'attested';
+  readonly value: number;
+  readonly note?: string;
+  readonly from?: string;
+  readonly actor: string | null;
+  readonly agent: string | null;
+}
+
+/** A goal's measures and attestations, newest first, a page at a time. */
+export async function readingsOf(db: Db, itemId: string, opts: { before?: number; limit?: number } = {}): Promise<{ rows: GoalReading[]; next?: number }> {
   const limit = Math.min(Math.max(1, opts.limit ?? 50), READINGS_MAX);
-  const rows = await db.query<{ position: string; at: Date; data: { value: number; note?: string; from?: string }; actor_id: string | null; agent_id: string | null }>(
-    `select position, at, data, actor_id, agent_id from item_events where item_id = $1 and type = 'measured'${opts.before ? ' and position < $2' : ''} order by position desc limit ${limit}`,
+  const rows = await db.query<{ position: string; at: Date; type: 'measured' | 'attested'; data: { value?: number; points?: number; note?: string; from?: string }; actor_id: string | null; agent_id: string | null }>(
+    `select position, at, type, data, actor_id, agent_id from item_events where item_id = $1 and type in ('measured', 'attested')${opts.before ? ' and position < $2' : ''} order by position desc limit ${limit}`,
     opts.before ? [itemId, opts.before] : [itemId],
   );
-  const out = rows.map((r) => ({ position: Number(r.position), at: new Date(r.at).toISOString(), value: r.data.value, ...(r.data.note ? { note: r.data.note } : {}), ...(r.data.from ? { from: r.data.from } : {}), actor: r.actor_id, agent: r.agent_id }));
+  const out = rows.map((r) => ({ position: Number(r.position), at: new Date(r.at).toISOString(), part: r.type, value: Number(r.type === 'measured' ? r.data.value : r.data.points) || 0, ...(r.data.note ? { note: r.data.note } : {}), ...(r.data.from ? { from: r.data.from } : {}), actor: r.actor_id, agent: r.agent_id }));
   const last = out[out.length - 1];
   return { rows: out, ...(rows.length === limit && last ? { next: last.position } : {}) };
 }

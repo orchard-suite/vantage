@@ -46,6 +46,8 @@ function fields(d: EventData): string[] {
       return Object.keys(d.labels).map((k) => `label:${k}`);
     case 'measured':
       return ['label:current'];
+    case 'attested':
+      return ['label:attested'];
     case 'moved':
     case 'restated':
       return ['state'];
@@ -99,6 +101,8 @@ function reversal(d: EventData, before: ItemState, def: KindDef, now: ItemState,
     }
     case 'measured':
       return { type: 'changed', labels: { current: before.labels['current'] ?? null } };
+    case 'attested':
+      return { type: 'changed', labels: { attested: before.labels['attested'] ?? null } };
     case 'moved': {
       const cls = classOf(def, d.from);
       if (!cls) return { cannot: `${d.from} is no longer a state of its kind` };

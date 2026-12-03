@@ -22,7 +22,7 @@ import { spanText } from '../tracking/dates.ts';
 import { rollupText } from '../tracking/milestone.ts';
 import { dueText } from '../tracking/due.ts';
 import { proposalSection } from './proposal-view.ts';
-import { goalSection, type Reading } from './goal-view.ts';
+import { goalSection, type GoalPage } from './goal-view.ts';
 import { standingSection, type Barred, type EvidenceRow } from './work-evidence.ts';
 import { dayText, whenText } from '../day.ts';
 import { named, ring } from './marks.ts';
@@ -70,8 +70,8 @@ export interface ItemPageModel {
   readonly scopeText?: string | undefined;
   /** For an insight: the line that says what to do, the evidence, and its acts; what is for agents stays out (insight-view.ts). */
   readonly insight?: { readonly lead: string; readonly rest: string; readonly acts: string } | undefined;
-  /** For a goal: its measures, for its chart (VAN-3085). */
-  readonly readings?: readonly Reading[] | undefined;
+  /** For a goal: both parts over time and its owner's attestations, and whether the reader may attest it (VAN-3085, VAN-3105). */
+  readonly goalPage?: Omit<GoalPage, 'author'> | undefined;
   /** The agents that work it: its live run, its rounds, the templates it may be handed to, and its delegation (VAN-3065, ORC-0060). */
   readonly agents?: ItemAgents | undefined;
   /** The reader's user id, to say a run's question waits on them. */
@@ -201,7 +201,7 @@ export function itemBody(ws: AccessibleWorkspace | undefined, m: ItemPageModel):
   const standing = m.evidence?.length || m.barred?.length ? standingSection(m.evidence ?? [], m.barred ?? []) : '';
   const runs = m.agents ? runsSection(m.agents.runs) : '';
   const strip = m.agents ? liveStrip(m.agents.floor, m.agents.runs.live, m.reader ?? '') : '';
-  const goal = c.goal ? goalSection(c.key, c.goal, m.readings ?? [], m.author, c.related.workspace) : '';
+  const goal = c.goal ? goalSection(c.key, c.goal, { history: [], attestations: [], attests: false, ...m.goalPage, author: m.author }, c.related.workspace) : '';
   // A goal lists its children in its own section, with their weights; its Parts keep only the way to add one.
   const parts = c.goal ? { ...c.related, parts: [], partsTotal: 0, partsHidden: 0 } : c.related;
   const tree = `${goal}${partsSection(c.key, parts, m.author, m.partKinds)}${linksSection(c.related)}`;

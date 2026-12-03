@@ -1,6 +1,7 @@
 /**
- * A goal's parts in the text space (VAN-3085): `#measure`, its values over
- * time, each with who set it and why; `#toward`, the items that work
+ * A goal's parts in the text space (VAN-3085, VAN-3105): `#measure`, its
+ * two parts now and over time, then each measure and attestation with who
+ * made it and why; `#toward`, the items that work
  * toward it. Its children are its `#parts`, like any parent's. A
  * workspace's `#goals` is its goals for a year.
  */
@@ -10,7 +11,7 @@ import { badRequest } from '../http.ts';
 import { agentLabels } from '../auth/agents.ts';
 import type { Found } from '../tracking/access.ts';
 import { dayOf } from '../day.ts';
-import { goalText, isGoal, readingsOf, towardItems, valueText } from '../tracking/goal.ts';
+import { goalOf, goalText, historyOf, isGoal, partsText, readingsOf, towardItems, valueText, type GoalReading } from '../tracking/goal.ts';
 import { goalsView, type GoalRow } from '../tracking/goals-view.ts';
 import { actingText, people } from '../tracking/read.ts';
 import { GOALS_PART } from './address.ts';
@@ -19,16 +20,33 @@ function goalOnly(f: Found, part: string): void {
   if (!isGoal(f.kind.definition)) throw badRequest(`${f.item.key} is not a goal; only a goal has #${part}`);
 }
 
-/** A goal's measures, newest first, a page at a time. */
-export async function measurePart(ctx: AppContext, f: Found, before: number | undefined): Promise<string> {
+/** How many points of a goal's history `#measure` names in its head. */
+const HISTORY_SHOWN = 12;
+
+const pct = (x: number): string => `${Math.round(x * 100)}%`;
+
+/** A goal's measures and its owner's attestations, newest first, a page at a time, under both parts and their history (VAN-3105). */
+export async function measurePart(ctx: AppContext, p: Principal, f: Found, before: number | undefined): Promise<string> {
   goalOnly(f, 'measure');
   const r = await readingsOf(ctx.dbRead, f.item.id, before ? { before } : {});
   const who = await people(ctx, r.rows.map((x) => x.actor));
   const agents = await agentLabels(ctx.dbRead, r.rows.map((x) => x.agent));
   const unit = typeof f.item.labels['unit'] === 'string' ? f.item.labels['unit'] : undefined;
-  const lines = r.rows.map((x) => `${x.at.slice(0, 16).replace('T', ' ')}  ${valueText(x.value, unit)}  ${x.from ? `read from ${x.from}` : x.actor ? actingText(who.get(x.actor) ?? 'a person', x.agent ? (agents.get(x.agent) ?? 'an agent') : undefined) : 'the hub'}${x.note ? `: ${x.note.split('\n')[0]}` : ''}`);
+  const by = (x: GoalReading): string => (x.from ? `read from ${x.from}` : x.actor ? actingText(who.get(x.actor) ?? 'a person', x.agent ? (agents.get(x.agent) ?? 'an agent') : undefined) : 'the hub');
+  const lines = r.rows.map((x) => `${x.at.slice(0, 16).replace('T', ' ')}  ${x.part === 'attested' ? `attested ${x.value > 0 ? '+' : ''}${x.value} points` : `measured ${valueText(x.value, unit)}`}  ${by(x)}${x.note ? `: ${x.note.split('\n')[0]}` : ''}`);
   const target = typeof f.item.labels['target'] === 'number' ? `, target ${valueText(f.item.labels['target'], unit)}` : '';
-  return [`${f.item.key} measures, newest first${target}${r.rows.length ? '' : ': none yet; measure it with vantage_item {"actions":[{"item":"' + f.item.key + '","measure":42,"note":"why"}]}'}`, ...lines, ...(r.next ? [`more: vantage_read ${f.item.key}#measure<${r.next}`] : [])].join('\n');
+  const head = `${f.item.key} measures and attestations, newest first${target}${r.rows.length ? '' : ': none yet; measure it with vantage_item {"actions":[{"item":"' + f.item.key + '","measure":42,"note":"why"}]}'}`;
+  const first = before
+    ? []
+    : await (async () => {
+        const g = await goalOf(ctx, p, f.item);
+        const history = (await historyOf(ctx.dbRead, f.item)).slice(-HISTORY_SHOWN);
+        return [
+          `now: ${partsText(g)}${g.own ? `; its owner's own work ${g.own.progress !== undefined ? pct(g.own.progress) : 'not measured yet'}, beside ${g.children.total} child goal${g.children.total === 1 ? '' : 's'} (each child's measures are on its own #measure)` : ''}`,
+          ...(history.length ? [`history, attributed + attested, on today's tree: ${history.map((h) => `${h.at.slice(0, 10)} ${h.attributed !== undefined ? pct(h.attributed) : 'none'} + ${pct(h.attested)}`).join(', ')}`] : []),
+        ];
+      })();
+  return [head, ...first, ...lines, ...(r.next ? [`more: vantage_read ${f.item.key}#measure<${r.next}`] : [])].join('\n');
 }
 
 /**

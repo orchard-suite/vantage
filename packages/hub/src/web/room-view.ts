@@ -23,7 +23,7 @@ import { CLASSES, DECIDED_DAYS, type RoomAway, type RoomMember, type RoomModel }
 import { money, runHref } from './floor-card.ts';
 import { tookText } from '../tracking/runs-text.ts';
 import type { GoalRow, GoalsView } from '../tracking/goals-view.ts';
-import { rollupByWeight } from '../tracking/goal.ts';
+import { rollupParts } from '../tracking/goal-parts.ts';
 import { progressBar } from './goal-view.ts';
 
 /** An agent that holds nothing here: where it works now, its last step, how long, and what it spent, from the Floor. */
@@ -83,17 +83,17 @@ function goalCard(g: GoalRow, ws: string): string {
   const href = itemUrl(ws, g.key);
   const weight = g.weight !== undefined ? `<span class="rm-size" title="Its weight">${g.weight}%</span>` : '';
   const kids = g.children.length ? `<span class="rm-line">${plural(g.children.length, 'goal')} under it</span>` : g.above ? `<span class="rm-line">Part of ${escapeHtml(g.above)}</span>` : '';
-  return `<article class="rm-card"><div class="rm-ch">${ring(g.class)}${keyChip(g.key, href, { title: g.title, mark: { ring: g.class } })}${weight}</div><a class="rm-t" href="${escapeHtml(href)}">${escapeHtml(g.title)}</a>${progressBar(g.goal.progress, g.key)}${kids}</article>`;
+  return `<article class="rm-card"><div class="rm-ch">${ring(g.class)}${keyChip(g.key, href, { title: g.title, mark: { ring: g.class } })}${weight}</div><a class="rm-t" href="${escapeHtml(href)}">${escapeHtml(g.title)}</a>${progressBar(g.goal, g.key)}${kids}</article>`;
 }
 
 /** The year's goals: their progress together by weight, then the heaviest as cards. */
 function goalsPanel(v: GoalsView, ws: AccessibleWorkspace): string {
   const page = (y: number): string => `${base(ws)}/goals?year=${y}`;
   const live = v.goals.filter((g) => g.state !== 'dropped');
-  const all = rollupByWeight(live.map((g) => ({ weight: g.weight, progress: g.goal.progress })));
+  const all = rollupParts(live.map((g) => ({ weight: g.weight, ...(g.goal.attributed !== undefined ? { attributed: g.goal.attributed } : {}), attested: g.goal.attested })));
   const head = `<h2 id="rm-goals">Goals for ${v.year}<span class="ct">${v.goals.length}</span><a class="rm-all" href="${escapeHtml(page(v.year))}">All goals</a>${v.years.includes(v.year + 1) ? `<a class="rm-all rm-next-year" href="${escapeHtml(page(v.year + 1))}">${v.year + 1} goals</a>` : ''}</h2>`;
   if (!v.goals.length) return `<section class="rm-goals" aria-labelledby="rm-goals">${head}<p class="rm-none">No goals for ${v.year} yet.</p></section>`;
-  const sum = live.length ? `<p class="rm-gsum">${progressBar(all, `Goals for ${v.year}`)}<span>together, by weight</span></p>` : '';
+  const sum = live.length ? `<p class="rm-gsum">${progressBar(all ?? { attested: 0 }, `Goals for ${v.year}`)}<span>together, by weight</span></p>` : '';
   const rest = v.goals.length > GOALS_SHOWN ? `<a class="btn sm rm-more" href="${escapeHtml(page(v.year))}">${v.goals.length - GOALS_SHOWN} more</a>` : '';
   return `<section class="rm-goals" aria-labelledby="rm-goals">${head}${sum}<div class="rm-cards rm-gcards">${v.goals.slice(0, GOALS_SHOWN).map((g) => goalCard(g, ws.slug)).join('')}${rest}</div></section>`;
 }

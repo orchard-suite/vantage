@@ -59,6 +59,8 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
       return `run ${d.run} ended ${d.outcome}${d.summary ? `: ${line(d.summary)}` : ''}`;
     case 'run-acted':
       return `${ACTED[d.act]} run ${d.run}`;
+    case 'attested':
+      return `attested ${d.points > 0 ? '+' : ''}${d.points} points: ${d.note.split('\n')[0]!.slice(0, 160)}`;
     case 'measured':
       return `measured ${d.value}${d.from ? ` from ${d.from}` : ''}${d.note ? `: ${d.note.split('\n')[0]!.slice(0, 160)}` : ''}`;
     case 'attached':

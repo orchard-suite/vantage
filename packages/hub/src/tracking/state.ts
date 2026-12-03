@@ -261,6 +261,8 @@ export type EventData =
   | { readonly type: 'run-acted'; readonly run: string; readonly act: RunAct }
   /** A goal's value now (VAN-3085), with why, and where it was read when a connector's fact gave it. Only a measure sets `current`. */
   | { readonly type: 'measured'; readonly value: number; readonly note?: string; readonly from?: string }
+  /** What a goal's owner vouches for on top of what the record shows (VAN-3105): points of the way, a negative takes some back, and a note naming the work it covers. Only an attestation sets `attested`. */
+  | { readonly type: 'attested'; readonly points: number; readonly note: string }
   | { readonly type: 'attached'; readonly fileId: string; readonly name: string; readonly size: number; readonly contentType: string }
   | { readonly type: 'placed'; readonly rank: string | null }
   /** A goal's link up may carry its share of that parent (VAN-3104); linking the same target again with another share changes it. */
@@ -467,6 +469,8 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       return { ...s, notes: before.notes + 1 };
     case 'measured':
       return { ...s, labels: { ...before.labels, current: d.value }, notes: before.notes + (d.note ? 1 : 0) };
+    case 'attested':
+      return { ...s, labels: { ...before.labels, attested: attestedAfter(before.labels['attested'], d.points) }, notes: before.notes + 1 };
     case 'attached':
       return { ...s, files: before.files + 1 };
     case 'placed':
@@ -502,6 +506,12 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
 
 export const ERASED = '(erased)';
 
+/** A goal's attested points after one more attestation, held from 0 to 100. */
+export function attestedAfter(was: LabelValue | undefined, points: number): number {
+  const sum = (typeof was === 'number' ? was : 0) + points;
+  return Math.round(Math.min(100, Math.max(0, sum)) * 100) / 100;
+}
+
 /**
  * An event with what it said blanked, for a hard delete (VAN-3006):
  * every value a person wrote goes, and what the history needs to keep its
@@ -531,6 +541,8 @@ export function blank(d: EventData): EventData {
       return { ...d, labels: Object.fromEntries(Object.keys(d.labels).map((k) => [k, null])) };
     case 'measured':
       return { type: 'measured', value: 0 };
+    case 'attested':
+      return { type: 'attested', points: 0, note: '' };
     case 'attached':
       return { ...d, name: ERASED };
     case 'ran':

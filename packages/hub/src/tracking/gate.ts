@@ -284,6 +284,7 @@ export function actsOf(def: KindDef, before: ItemState | undefined, d: EventData
       return [d.rel === 'part-of' ? 'split' : (own ?? 'link')];
     case 'noted':
     case 'measured':
+    case 'attested':
       return [own ?? 'status'];
     case 'placed':
       return ['order'];

@@ -1,20 +1,23 @@
 /**
- * A goal on the hub's pages (VAN-3085): on its own page, its progress,
- * its measure chart, a field to measure it, its children by weight, and
- * what works toward it; and a workspace's goals for one year, nested
+ * A goal on the hub's pages (VAN-3085, VAN-3105): on its own page, its
+ * progress as one bar in two shades, both parts over time, a field to
+ * measure it, a field for its owner to attest, the attestations with the
+ * work each names, its children by share, and what works toward it; and a workspace's goals for one year, nested
  * under their parents. Every change is the same verb the API and the
  * agents call.
  */
 import type { GoalView } from '../tracking/goal.ts';
 import type { GoalRow, GoalsView } from '../tracking/goals-view.ts';
 import { valueText, weightsText } from '../tracking/goal.ts';
+import { totalOf, type Parts, type PartsPoint } from '../tracking/goal-parts.ts';
 import { escapeHtml } from './html.ts';
 import { itemUrl } from './work-page.ts';
 
-/** One measure as the chart draws it. */
-export interface Reading {
+/** One attestation as the goal's page lists it: when, how many points, and the work it names. */
+export interface AttestationRow {
   readonly at: string;
-  readonly value: number;
+  readonly points: number;
+  readonly note?: string;
 }
 
 const pct = (x: number): string => `${Math.round(x * 100)}%`;
@@ -22,12 +25,22 @@ const pct = (x: number): string => `${Math.round(x * 100)}%`;
 /** The goals a goal is part of, each with its share of that parent when its link names one (VAN-3104). */
 const parentsText = (ps: GoalView['parents']): string => ps.map((x) => `${x.key}${x.share !== undefined ? ` (${x.share}%)` : ''}`).join(', ');
 
-const BASIS: Record<GoalView['basis'], string> = { measure: 'by its measure', children: 'by its children, rolled up by weight', toward: 'by the work toward it', none: 'nothing measures it yet' };
+const BASIS: Record<GoalView['basis'], string> = { measure: 'by its measure', children: "by its children and its owner's own work, by share", toward: 'by the work toward it', none: 'nothing measures it yet' };
 
-/** A bar of progress, 0 to 1, with its words; none while nothing measures it. */
-export function progressBar(progress: number | undefined, label: string): string {
-  if (progress === undefined) return '<span class="gl-none">Not measured yet</span>';
-  return `<span class="gl-bar"><progress max="100" value="${Math.round(progress * 100)}" aria-label="${escapeHtml(label)}: ${pct(progress)}"></progress><b>${pct(progress)}</b></span>`;
+/** The two parts in words, for a bar's label and its title. */
+const partsWords = (p: Parts): string => `${p.attributed !== undefined ? `${pct(p.attributed)} attributed` : 'nothing attributed'}, ${pct(p.attested)} attested`;
+
+/**
+ * One bar in two shades (VAN-3105): the attributed part, what the record
+ * supports, then the attested part its owner adds, together the total held
+ * at the target; none while neither says anything.
+ */
+export function progressBar(p: Parts, label: string): string {
+  const total = totalOf(p);
+  if (total === undefined) return '<span class="gl-none">Not measured yet</span>';
+  const w = (x: number): string => `${(x * 100).toFixed(1)}%`;
+  const words = `${label}: ${pct(total)}, ${partsWords(p)}`;
+  return `<span class="gl-bar" role="img" aria-label="${escapeHtml(words)}" title="${escapeHtml(partsWords(p))}"><span class="gl-track"><i class="gl-a" style="width:${w(p.attributed ?? 0)}"></i>${p.attested > 0 ? `<i class="gl-t" style="width:${w(p.attested)}"></i>` : ''}</span><b>${pct(total)}</b></span>`;
 }
 
 const CHART_W = 560;
@@ -35,57 +48,83 @@ const CHART_H = 160;
 const PAD = 28;
 
 /**
- * The measure over time, oldest left, as steps: a value holds until the
- * next measure. The baseline and the target are lines across it, each
- * named, so the chart reads without a legend.
+ * Both parts over time, oldest left, as steps: a value holds until the next
+ * change. The attributed part fills from the floor and the attested part
+ * stacks on it in its own shade, so the top edge is the total. The target
+ * is the line across the top, named, so the chart reads without a legend.
  */
-export function measureChart(readings: readonly Reading[], g: GoalView['measure']): string {
-  if (!readings.length) return '<p class="gl-none">No measure yet.</p>';
-  const ordered = [...readings].sort((a, b) => a.at.localeCompare(b.at));
-  const values = [...ordered.map((r) => r.value), ...(g.baseline !== undefined ? [g.baseline] : []), ...(g.target !== undefined ? [g.target] : [])];
-  const lo = Math.min(...values);
-  const hi = Math.max(...values);
-  const span = hi - lo || 1;
-  const t0 = Date.parse(ordered[0]!.at);
-  const t1 = Math.max(Date.parse(ordered[ordered.length - 1]!.at), t0 + 1);
+export function partsChart(history: readonly PartsPoint[]): string {
+  if (!history.length) return '<p class="gl-none">No measure or attestation yet.</p>';
+  const t0 = Date.parse(history[0]!.at);
+  const t1 = Math.max(Date.parse(history[history.length - 1]!.at), t0 + 1);
   const x = (at: string): number => PAD + ((Date.parse(at) - t0) / (t1 - t0)) * (CHART_W - 2 * PAD);
-  const y = (v: number): number => CHART_H - PAD - ((v - lo) / span) * (CHART_H - 2 * PAD);
-  let d = `M${x(ordered[0]!.at).toFixed(1)},${y(ordered[0]!.value).toFixed(1)}`;
-  for (const r of ordered.slice(1)) d += ` H${x(r.at).toFixed(1)} V${y(r.value).toFixed(1)}`;
-  d += ` H${(CHART_W - PAD).toFixed(1)}`;
-  const line = (v: number | undefined, name: string, cls: string): string => (v === undefined ? '' : `<line class="${cls}" x1="${PAD}" x2="${CHART_W - PAD}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/><text class="gl-tick" x="${CHART_W - PAD}" y="${(y(v) - 4).toFixed(1)}" text-anchor="end">${escapeHtml(name)} ${escapeHtml(valueText(v, g.unit))}</text>`);
-  const dots = ordered.map((r) => `<circle class="gl-dot" cx="${x(r.at).toFixed(1)}" cy="${y(r.value).toFixed(1)}" r="3"><title>${escapeHtml(`${r.at.slice(0, 10)}: ${valueText(r.value, g.unit)}`)}</title></circle>`).join('');
-  const first = ordered[0]!.at.slice(0, 10);
-  const last = ordered[ordered.length - 1]!.at.slice(0, 10);
-  const words = `${ordered.length} measure${ordered.length === 1 ? '' : 's'} from ${first} to ${last}, now ${valueText(ordered[ordered.length - 1]!.value, g.unit)}`;
-  return `<svg class="gl-chart" viewBox="0 0 ${CHART_W} ${CHART_H}" role="img" aria-label="${escapeHtml(words)}">${line(g.baseline, 'Baseline', 'gl-base')}${line(g.target, 'Target', 'gl-target')}<path class="gl-line" d="${d}"/>${dots}<text class="gl-tick" x="${PAD}" y="${CHART_H - 8}">${escapeHtml(first)}</text>${last !== first ? `<text class="gl-tick" x="${CHART_W - PAD}" y="${CHART_H - 8}" text-anchor="end">${escapeHtml(last)}</text>` : ''}</svg>`;
+  const y = (v: number): number => CHART_H - PAD - v * (CHART_H - 2 * PAD);
+  const right = CHART_W - PAD;
+  // A band between a lower and an upper edge, each a step line across time.
+  const band = (lo: (p: PartsPoint) => number, hi: (p: PartsPoint) => number): string => {
+    let top = `M${x(history[0]!.at).toFixed(1)},${y(hi(history[0]!)).toFixed(1)}`;
+    for (const p of history.slice(1)) top += ` H${x(p.at).toFixed(1)} V${y(hi(p)).toFixed(1)}`;
+    top += ` H${right.toFixed(1)}`;
+    const back = [...history].reverse();
+    let bottom = ` V${y(lo(back[0]!)).toFixed(1)}`;
+    for (let i = 0; i < back.length; i++) {
+      bottom += ` H${x(back[i]!.at).toFixed(1)}`;
+      if (back[i + 1]) bottom += ` V${y(lo(back[i + 1]!)).toFixed(1)}`;
+    }
+    return `${top}${bottom} Z`;
+  };
+  const a = (p: PartsPoint): number => p.attributed ?? 0;
+  const total = (p: PartsPoint): number => totalOf(p) ?? 0;
+  const first = history[0]!.at.slice(0, 10);
+  const last = history[history.length - 1]!;
+  const words = `${history.length} change${history.length === 1 ? '' : 's'} from ${first} to ${last.at.slice(0, 10)}, now ${pct(total(last))}: ${partsWords(last)}`;
+  const target = `<line class="gl-target" x1="${PAD}" x2="${right}" y1="${y(1).toFixed(1)}" y2="${y(1).toFixed(1)}"/><text class="gl-tick" x="${right}" y="${(y(1) - 4).toFixed(1)}" text-anchor="end">Target</text>`;
+  const floor = `<line class="gl-base" x1="${PAD}" x2="${right}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}"/>`;
+  const dots = history.map((p) => `<circle class="gl-dot" cx="${x(p.at).toFixed(1)}" cy="${y(total(p)).toFixed(1)}" r="3"><title>${escapeHtml(`${p.at.slice(0, 10)}: ${pct(total(p))}, ${partsWords(p)}`)}</title></circle>`).join('');
+  const key = `<text class="gl-tick" x="${PAD}" y="14"><tspan class="gl-ka">■</tspan> Attributed <tspan class="gl-kt">■</tspan> Attested</text>`;
+  return `<svg class="gl-chart" viewBox="0 0 ${CHART_W} ${CHART_H}" role="img" aria-label="${escapeHtml(words)}">${floor}${target}<path class="gl-area-a" d="${band(() => 0, a)}"/><path class="gl-area-t" d="${band(a, total)}"/>${dots}${key}<text class="gl-tick" x="${PAD}" y="${CHART_H - 8}">${escapeHtml(first)}</text>${last.at.slice(0, 10) !== first ? `<text class="gl-tick" x="${right}" y="${CHART_H - 8}" text-anchor="end">${escapeHtml(last.at.slice(0, 10))}</text>` : ''}</svg>`;
+}
+
+/** What a goal's page draws beside its card: both parts over time, its owner's attestations, and whether the reader may measure it or attest it. */
+export interface GoalPage {
+  readonly history: readonly PartsPoint[];
+  readonly attestations: readonly AttestationRow[];
+  readonly author: boolean;
+  /** The reader is the goal's owner, by their own hand (VAN-3105). */
+  readonly attests: boolean;
 }
 
 /** A goal's section on its page. */
-export function goalSection(key: string, g: GoalView, readings: readonly Reading[], author: boolean, workspace: string): string {
+export function goalSection(key: string, g: GoalView, page: GoalPage, workspace: string): string {
   const m = g.measure;
   const tile = (label: string, v: number | undefined): string => `<div><small>${label}</small><strong>${v === undefined ? '<span class="gl-none">Not set</span>' : escapeHtml(valueText(v, m.unit))}</strong></div>`;
-  const head = `<div class="gl-head">${progressBar(g.progress, `${key} progress`)}<span class="gl-basis">${escapeHtml(BASIS[g.basis])}</span></div>`;
-  const tiles = m.target !== undefined || m.current !== undefined ? `<div class="gl-tiles">${tile('Baseline', m.baseline)}${tile('Now', m.current)}${tile('Target', m.target)}</div>` : '';
+  const parts = `<p class="gl-parts"><span><i class="gl-a"></i>Attributed ${g.attributed !== undefined ? pct(g.attributed) : '<span class="gl-none">nothing yet</span>'}, ${escapeHtml(BASIS[g.basis])}</span><span><i class="gl-t"></i>Attested ${pct(g.attested)}, by its owner</span></p>`;
+  const head = `<div class="gl-head">${progressBar(g, `${key} progress`)}</div>${parts}`;
+  const tiles = m.target !== undefined || m.current !== undefined ? `<div class="gl-tiles">${tile('Baseline', m.baseline)}${tile(g.own ? 'Owner\'s own, now' : 'Now', m.current)}${tile('Target', m.target)}</div>` : '';
   const api = `/api/v1/items/${encodeURIComponent(key)}`;
-  const form = author && m.how === 'manual' ? `<form class="work-measure gl-form" data-api="${escapeHtml(api)}/measure"><label class="sr-only" for="gl-value">Value now</label><input class="field" id="gl-value" name="value" type="number" step="any" required placeholder="Value now${m.unit ? ` (${escapeHtml(m.unit)})` : ''}"><label class="sr-only" for="gl-note">Why it moved</label><input class="field" id="gl-note" name="note" maxlength="4000" placeholder="Why it moved"><button class="btn sm">Measure</button></form>` : '';
+  const form = page.author && m.how === 'manual' ? `<form class="work-measure gl-form" data-api="${escapeHtml(api)}/measure"><label class="sr-only" for="gl-value">Value now</label><input class="field" id="gl-value" name="value" type="number" step="any" required placeholder="${g.own ? 'Your own work now' : 'Value now'}${m.unit ? ` (${escapeHtml(m.unit)})` : ''}"><label class="sr-only" for="gl-note">Why it moved</label><input class="field" id="gl-note" name="note" maxlength="4000" placeholder="Why it moved"><button class="btn sm">Measure</button></form>` : '';
+  const attest = page.attests ? `<form class="work-attest gl-form" data-api="${escapeHtml(api)}/attest"><label class="sr-only" for="gl-points">Points to attest</label><input class="field" id="gl-points" name="points" type="number" step="any" min="-100" max="100" required placeholder="Points to add"><label class="sr-only" for="gl-covers">The work it covers</label><input class="field" id="gl-covers" name="note" maxlength="4000" required placeholder="The work it covers"><button class="btn sm ghost">Attest</button></form>` : '';
   const source = m.how === 'source' ? `<p class="gl-src">Read from <code>${escapeHtml(m.reads ?? 'no source named')}</code> after each run of its connector.</p>` : '';
   const weights = g.weights ? `<p class="gl-warn" role="note">Weights: ${escapeHtml(g.weights)}.</p>` : '';
+  const vouched = page.attestations.length
+    ? `<h3>Attested by its owner, ${g.attestations.points} points</h3><ul class="gl-att">${page.attestations.map((x) => `<li><span class="m">${escapeHtml(x.at.slice(0, 10))}</span><b>${x.points > 0 ? '+' : ''}${x.points}</b><span class="t">${escapeHtml(x.note ?? '')}</span></li>`).join('')}</ul>`
+    : '';
+  const own = g.own ? `<li><span class="k">Owner</span><span class="t">Its owner's own work</span><span class="m">${g.own.share !== undefined ? `${g.own.share}%` : 'No share'}</span>${progressBar({ ...(g.own.progress !== undefined ? { attributed: g.own.progress } : {}), attested: 0 }, `${key} owner's own work`)}</li>` : '';
   const children = g.children.total
-    ? `<h3>Children${g.children.rolled !== undefined ? `, ${pct(g.children.rolled)} by weight` : ''}</h3><ul class="gl-kids">${g.children.rows.map((c) => `<li><a class="k" href="${escapeHtml(itemUrl(c.workspace, c.key))}">${escapeHtml(c.key)}</a><span class="t">${escapeHtml(c.title)}</span><span class="m">${c.weight !== undefined ? `${c.weight}%` : 'No weight'}</span>${progressBar(c.progress, c.key)}</li>`).join('')}</ul>${g.children.hidden ? `<p class="gl-none">${g.children.hidden} more you may not see.</p>` : ''}`
+    ? `<h3>Children${g.children.rolled !== undefined ? `, ${pct(g.children.rolled)} by share` : ''}</h3><ul class="gl-kids">${own}${g.children.rows.map((c) => `<li><a class="k" href="${escapeHtml(itemUrl(c.workspace, c.key))}">${escapeHtml(c.key)}</a><span class="t">${escapeHtml(c.title)}</span><span class="m">${c.weight !== undefined ? `${c.weight}%` : 'No weight'}</span>${progressBar(c, c.key)}</li>`).join('')}</ul>${g.children.hidden ? `<p class="gl-none">${g.children.hidden} more you may not see.</p>` : ''}`
     : '';
   const toward = g.toward.total ? `<h3>Toward it</h3><p class="gl-toward">${g.toward.total} ${g.toward.total === 1 ? 'item links' : 'items link'} toward it; ${g.toward.done} done. <a href="#links">See them</a></p>` : '';
   const up = g.parents.length ? `<p class="gl-up">Part of ${g.parents.map((x) => `<a class="link" href="${escapeHtml(itemUrl(x.workspace, x.key))}">${escapeHtml(x.key)}</a> ${escapeHtml(x.title)}${x.share !== undefined ? ` <span class="gl-basis">${x.share}% of it</span>` : ''}`).join('; ')}</p>` : '';
   const year = g.period ? g.period.end.slice(0, 4) : undefined;
   const all = year ? `<a class="gl-all" href="/w/${encodeURIComponent(workspace)}/goals?year=${year}">All goals for ${year}</a>` : '';
-  return `<section class="item-sec gl" id="goal" aria-labelledby="w-goal"><h2 id="w-goal">Goal</h2>${head}${up}${all ? `<p>${all}</p>` : ''}${tiles}${measureChart(readings, m)}${form}${source}${weights}${children}${toward}</section>`;
+  return `<section class="item-sec gl" id="goal" aria-labelledby="w-goal"><h2 id="w-goal">Goal</h2>${head}${up}${all ? `<p>${all}</p>` : ''}${tiles}${partsChart(page.history)}${form}${attest}${source}${weights}${vouched}${children}${toward}</section>`;
 }
 
 function goalRowHtml(r: GoalRow, workspace: string, depth: number): string {
   // The weights a row answers for are its children's; its own sit with its siblings, said once above them.
-  const kidsWarn = r.goal.children.total ? weightsText(r.goal.children.rows.map((c) => c.weight), `the weights of the goals under ${r.key}`) : undefined;
+  const kidsWarn = r.goal.children.total ? weightsText([...(r.goal.own?.share !== undefined ? [r.goal.own.share] : []), ...r.goal.children.rows.map((c) => c.weight)], `the weights of the goals under ${r.key}`) : undefined;
   const above = r.above ? `<span class="pill" title="The goals it is part of, each with its share">under ${escapeHtml(parentsText(r.goal.parents))}</span>` : '';
-  const self = `<li class="gl-row ${escapeHtml(r.class)}" style="--depth:${depth}"><a class="k" href="${escapeHtml(itemUrl(workspace, r.key))}">${escapeHtml(r.key)}</a><span class="t">${escapeHtml(r.title)}</span>${above}<span class="m">${escapeHtml(r.state)}</span><span class="m">${r.weight !== undefined ? `${r.weight}%` : 'No weight'}</span>${progressBar(r.goal.progress, r.key)}${kidsWarn ? `<span class="gl-warn">${escapeHtml(kidsWarn)}</span>` : ''}</li>`;
+  const self = `<li class="gl-row ${escapeHtml(r.class)}" style="--depth:${depth}"><a class="k" href="${escapeHtml(itemUrl(workspace, r.key))}">${escapeHtml(r.key)}</a><span class="t">${escapeHtml(r.title)}</span>${above}<span class="m">${escapeHtml(r.state)}</span><span class="m">${r.weight !== undefined ? `${r.weight}%` : 'No weight'}</span>${progressBar(r.goal, r.key)}${kidsWarn ? `<span class="gl-warn">${escapeHtml(kidsWarn)}</span>` : ''}</li>`;
   return self + r.children.map((c) => goalRowHtml(c, workspace, depth + 1)).join('');
 }
 
@@ -99,7 +138,7 @@ function boards(v: GoalsView): string {
 /** A workspace's goals for one year, with the other years that hold goals, and this year and next. */
 export function goalsBody(v: GoalsView, name: string): string {
   const year = (y: number, text: string): string => `<a class="btn ghost sm" href="/w/${encodeURIComponent(v.workspace)}/goals?year=${y}">${escapeHtml(text)}</a>`;
-  const head = `<header class="dec-head"><span class="ref">${escapeHtml(name)} · goals</span><h1>Goals for ${v.year}</h1><div class="ws-meta">${v.years.map((y) => year(y, String(y))).join('')}<span>Each goal's progress comes from its measure, its children by weight, or the work toward it.</span></div>${boards(v)}</header>`;
+  const head = `<header class="dec-head"><span class="ref">${escapeHtml(name)} · goals</span><h1>Goals for ${v.year}</h1><div class="ws-meta">${v.years.map((y) => year(y, String(y))).join('')}<span>Each bar has two parts: attributed, what the record shows, and attested, what its owner vouches for on top.</span></div>${boards(v)}</header>`;
   if (!v.kinds.length) return `<div class="dec-page">${head}<p class="gl-none">This workspace keeps no goals. A kind built on the shipped goal holds them: <code>kind: { prefix: GOAL, name: Goals, base: goal }</code>.</p></div>`;
   const weights = v.weights ? `<p class="gl-warn" role="note">Weights: ${escapeHtml(v.weights)}.</p>` : '';
   const rows = v.goals.length ? `<ul class="gl-list">${v.goals.map((g) => goalRowHtml(g, v.workspace, 0)).join('')}</ul>` : `<p class="gl-none">No goals for ${v.year} yet.</p>`;

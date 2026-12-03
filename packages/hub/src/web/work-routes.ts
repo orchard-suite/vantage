@@ -45,7 +45,8 @@ import { itemBody, STATE_SCRIPT } from './item-page.ts';
 import { itemAgents } from './item-runs-data.ts';
 import { timelineOf } from './item-timeline.ts';
 import { TIMELINE_SCRIPT } from './item-timeline-view.ts';
-import { READINGS_MAX, readingsOf } from '../tracking/goal.ts';
+import { READINGS_MAX, historyOf, readingsOf } from '../tracking/goal.ts';
+import { attestRefusal } from '../tracking/attest.ts';
 import { goalsView } from '../tracking/goals-view.ts';
 import { goalsBody } from './goal-view.ts';
 import { dayOf } from '../day.ts';
@@ -271,7 +272,15 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
       insight,
       agents: working,
       reader: p.userId,
-      ...(card.goal ? { readings: (await readingsOf(ctx.dbRead, f.item.id, { limit: READINGS_MAX })).rows } : {}),
+      ...(card.goal
+        ? {
+            goalPage: {
+              history: await historyOf(ctx.dbRead, f.item),
+              attestations: (await readingsOf(ctx.dbRead, f.item.id, { limit: READINGS_MAX })).rows.filter((r) => r.part === 'attested').map((r) => ({ at: r.at, points: r.value, ...(r.note ? { note: r.note } : {}) })),
+              attests: f.caller.role === 'author' && !f.locked && attestRefusal(p, f.item) === undefined,
+            },
+          }
+        : {}),
     });
     // A peek asks for the item alone.
     if (c.req.query('pane')) return c.html(`<div class="pane">${html}</div>`);

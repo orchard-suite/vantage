@@ -57,7 +57,7 @@ const FIXED: Readonly<Record<string, string>> = {
   moves: 'the moves open to you come from the lifecycle',
   due: "due is the hub's reading of the due label; change labels.due to move it",
   span: "a parent's span is worked out from its parts' start and end; set them on the parts",
-  goal: 'a goal\'s progress is worked out from its measure, its children by weight, and what links toward it; measure it with vantage_item {"actions":[{"item":"<key>","measure":42,"note":"why"}]}',
+  goal: 'a goal\'s progress has two parts (VAN-3105): attributed, from its measure, its children and its owner\'s own work by share, or what links toward it; and attested, points its owner adds by hand. An agent measures with evidence and never attests: vantage_item {"actions":[{"item":"<key>","measure":42,"note":"the work and where it shows"}]}',
   milestone: 'a milestone rolls up what links toward it; link one with vantage_item {"actions":[{"item":"VAN-12","link":{"rel":"toward","target":"<key>"}}]}',
   exposure: "a risk's exposure is its likelihood times its impact; change labels.likelihood or labels.impact",
   proposal: "a proposal's changes are its body's proposal block; its owner answers it: vantage_item {\"actions\":[{\"item\":\"<key>\",\"accept\":true}]}",

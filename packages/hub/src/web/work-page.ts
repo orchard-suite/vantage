@@ -170,11 +170,12 @@ export const WORK_SCRIPT = `
     if (err) { err.textContent = j.message || j.error || 'That did not land; try again.'; err.hidden = false; }
   };
   document.addEventListener('submit', (e) => {
-    const f = e.target.closest('form.work-move, form.work-accept, form.work-note[data-api], form.work-part, form.work-measure');
+    const f = e.target.closest('form.work-move, form.work-accept, form.work-note[data-api], form.work-part, form.work-measure, form.work-attest');
     if (!f) return;
     e.preventDefault();
     if (f.classList.contains('work-move')) { const note = f.querySelector('[name=note]')?.value; return call(f, f.dataset.api, { to: f.dataset.to, ...(note ? { note } : {}) }); }
     if (f.classList.contains('work-accept')) { const ids = [...f.querySelectorAll('[name=change]:checked')].map((x) => x.value); if (ids.length) call(f, f.dataset.api, { accept: ids.length === Number(f.dataset.total) ? true : ids }); return; }
+    if (f.classList.contains('work-attest')) return call(f, f.dataset.api, { points: Number(f.querySelector('[name=points]').value), note: f.querySelector('[name=note]').value.trim() });
     if (f.classList.contains('work-measure')) { const note = f.querySelector('[name=note]').value.trim(); return call(f, f.dataset.api, { value: Number(f.querySelector('[name=value]').value), ...(note ? { note } : {}) }); }
     if (f.classList.contains('work-part')) { const part = f.querySelector('[name=part]').value.trim().toUpperCase(); return call(f, '/api/v1/items/' + encodeURIComponent(part) + '/links', { rel: 'part-of', target: f.dataset.parent }); }
     call(f, f.dataset.api, { text: f.querySelector('[name=text]').value });

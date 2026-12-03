@@ -90,7 +90,7 @@ export async function itemPart(ctx: AppContext, p: Principal, key: string, part:
     case 'forecast':
       return forecastPart(ctx, p, f);
     case 'measure':
-      return measurePart(ctx, f, before);
+      return measurePart(ctx, p, f, before);
     case 'toward':
       return towardPart(ctx, p, f);
     case 'files': {
