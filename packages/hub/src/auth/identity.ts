@@ -51,6 +51,8 @@ export interface SignIn {
   readonly objectId?: string | undefined;
   /** The OAuth client the person signed in through, when a token names one; recorded on what they change through it. */
   readonly client?: string | undefined;
+  /** The name the sign-in provider gives that client, when its token carries one. */
+  readonly clientName?: string | undefined;
 }
 
 /** The claims that carry an address a person is known by: Entra's email, preferred username, and UPN, and the same names other issuers use. */

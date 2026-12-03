@@ -42,6 +42,19 @@ export async function createAgent(db: Db, a: NewAgent): Promise<AgentRow> {
   return (await agentById(db, id))!;
 }
 
+/**
+ * The agent an outside app is for a person, when it brings the person's own
+ * token from the sign-in provider: one row per person and client, made the
+ * first time it calls. A disconnected row is never used again; the next call
+ * through that client makes a new one, because only the sign-in provider ends
+ * an app's reach for a person.
+ */
+export async function agentForClient(db: Db, a: NewAgent): Promise<AgentRow> {
+  const client = clean(a.client, 200);
+  const found = await maybe<AgentRow>(db, 'select * from agents where org_id = $1 and user_id = $2 and client = $3 and revoked_at is null order by created_at limit 1', [a.orgId, a.userId, client]);
+  return found ?? createAgent(db, { ...a, client });
+}
+
 export async function agentById(db: Db, id: string): Promise<AgentRow | undefined> {
   return maybe<AgentRow>(db, 'select * from agents where id = $1', [id]);
 }

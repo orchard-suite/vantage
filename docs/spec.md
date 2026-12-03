@@ -1105,7 +1105,9 @@ export interface IndexTarget {
 - Issuer tokens: with `OIDC_API_SCOPE`, `/mcp` also takes an access token
   the OIDC issuer signed for the hub with that scope, acting as the person,
   so an agent platform set up by hand to sign people in with the issuer
-  (Copilot Studio) needs no Vantage token.
+  (Copilot Studio) needs no Vantage token. A token through a client that
+  is neither the hub's own nor a registered module is an agent for the
+  person (one per person and client), never the person's own hand.
 
 ### Things, addresses, and links (VAN-3045)
 

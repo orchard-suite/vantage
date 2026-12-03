@@ -18,7 +18,8 @@ import { isJwt, type IssuerTokens } from './issuer-token.ts';
 import type { ConnectorTokens } from './connector-token.ts';
 import type { Principal } from './principal.ts';
 import { IMPORT_HEADER, RUN_HEADER, RUN_KIND_HEADER, TOKEN_HEADER } from '@vantage/mcp';
-import { agentById, agentLabel } from './agents.ts';
+import { agentById, agentForClient, agentLabel } from './agents.ts';
+import { appOf } from '../tracking/apps.ts';
 import { installedWorkspaces } from '../jobs/install.ts';
 
 export const DEFAULT_ORG = 'default';
@@ -129,8 +130,36 @@ async function issuerBearer(db: Db, config: Config, log: Logger, issuer: IssuerT
     log.info('auth.issuer_token.refused', { reason: 'user disabled', userId: user.id });
     return {};
   }
-  log.debug('auth.issuer_token', { userId: user.id });
-  return { principal: { userId: user.id, orgId: user.org_id, subject: user.subject, admin: user.is_admin, teamIds, surface: surface === 'browser' ? 'api' : surface, via: 'issuer', ...(verified.signIn.client ? { client: verified.signIn.client } : {}), ...pick(user) } };
+  const agent = await clientAgent(db, config, user, verified.signIn);
+  log.debug('auth.issuer_token', { userId: user.id, agentId: agent?.id ?? null });
+  return {
+    principal: {
+      userId: user.id,
+      orgId: user.org_id,
+      subject: user.subject,
+      admin: user.is_admin,
+      teamIds,
+      surface: surface === 'browser' ? 'api' : surface,
+      via: 'issuer',
+      ...(verified.signIn.client ? { client: verified.signIn.client } : {}),
+      ...(agent ? { agent: { id: agent.id, label: agentLabel(agent) } } : {}),
+      ...pick(user),
+    },
+  };
+}
+
+/**
+ * The agent a person's token from the sign-in provider comes through, or
+ * none when it is the person's own hand: the hub's own client, or a module
+ * an admin registered (VAN-2005), whose acts are its person's. Any other
+ * client, such as an agent platform or a job's agent identity acting on
+ * behalf of the person, is an agent for them (VAN-2009): its history names it
+ * beside the person, and it never does what only a person's own hand may.
+ */
+async function clientAgent(db: Db, config: Config, user: UserRow, signIn: SignIn) {
+  const client = signIn.client;
+  if (!client || client === config.OIDC_CLIENT_ID || (await appOf(db, user.org_id, client))) return undefined;
+  return agentForClient(db, { orgId: user.org_id, userId: user.id, name: signIn.clientName ?? `an app (${client})`, client });
 }
 
 /**

@@ -55,6 +55,25 @@ describe('attesting a goal', () => {
     expect((await readText(t.ctx, a, ['DEPT-1'])).text).toContain('3 attestations by its owner, 15 points in all');
   });
 
+  test("the owner's own token through an outside app is an agent for them: it measures, and is refused an attestation; through a registered module it is their own hand", async () => {
+    const { t, ada, ws } = await seeded();
+    await put(t.ctx, ada.principal, { kind: 'DEPT', title: 'Sign vendors', owner: 'me', labels: { year: 2027 } }, 'g1');
+    const viaJob = await t.actingFor('goals-job-identity', { oid: 'ada-oid', email: 'ada@example.com' });
+    const send = (headers: Record<string, string>, path: string, key: string, body: unknown) => t.json(`/api/v1/items/DEPT-1/${path}`, { method: 'POST', headers: { ...headers, 'idempotency-key': key }, body: JSON.stringify(body) });
+    expect((await send(viaJob, 'measure', 'j1', { value: 40, note: 'Four vendors signed, from the journal.' })).body['status']).toBe('done');
+    const refused = await send(viaJob, 'attest', 'j2', { points: 10, note: 'Closed by phone.' });
+    expect(refused.status).toBe(403);
+    expect(JSON.stringify(refused.body)).toContain("only DEPT-1's owner attests, by their own hand");
+    const agents = await t.ctx.db.query<{ name: string; client: string; user_id: string }>('select name, client, user_id from agents');
+    expect(agents).toEqual([{ name: 'an app (goals-job-identity)', client: 'goals-job-identity', user_id: ada.principal.userId }]);
+    const history = JSON.stringify((await t.json('/api/v1/items/DEPT-1/history', { headers: ada.headers })).body);
+    expect(history).toContain('an app (goals-job-identity)');
+    await t.json('/api/v1/apps', { method: 'POST', headers: ada.headers, body: JSON.stringify({ clientId: 'forms-client', name: 'Forms', workspace: ws.slug, kinds: ['DEPT'] }) });
+    const viaModule = await t.actingFor('forms-client', { oid: 'ada-oid', email: 'ada@example.com' });
+    expect((await send(viaModule, 'attest', 'f1', { points: 10, note: 'Closed by phone.' })).body['status']).toBe('done');
+    expect((await t.ctx.db.query('select id from agents')).length).toBe(1);
+  });
+
   test('an agent, a job, an automation token, or someone else is refused, and a patch of attested is too', async () => {
     const { t, ada } = await seeded();
     const a = ada.principal;

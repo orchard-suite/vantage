@@ -295,6 +295,13 @@ Microsoft Copilot Studio, needs no Vantage token. Expose a scope on the
 hub's app and set `OIDC_API_SCOPE`; `/mcp` then takes the issuer's access
 token for that scope as the person who signed in, the same user their
 browser sign-in made, under the same `SIGN_IN_GROUPS` rule.
+A token through any client but the hub's own and the modules an admin
+registered (see "Modules") is an agent acting for that person: the hub
+makes one agent per person and client the first time it calls, names it
+from the token's `app_displayname` or its client id, and names it beside
+the person on everything it changes. An agent never does what only a
+person's own hand may, such as attesting a goal. A job's agent identity
+acting on behalf of a person through Graft signs in this way.
 The agent platform is set up by hand with the values below; the hub's
 resource metadata names the hub itself (see "Agents that sign in through
 the hub").

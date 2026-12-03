@@ -64,6 +64,7 @@ export function issuerTokensFrom(opts: IssuerTokenOptions, log: Logger): IssuerT
           name: text('name'),
           groups: Array.isArray(groups) ? groups.filter((g): g is string => typeof g === 'string') : undefined,
           client: text('azp') ?? text('appid') ?? text('client_id'),
+          clientName: text('app_displayname'),
         },
       };
     },
