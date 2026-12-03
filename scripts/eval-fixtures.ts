@@ -35,6 +35,7 @@ const TOPICS: Record<string, string[]> = {
   'author-renders': ['nodes', 'relations', 'relation-view', 'paths-numbered-journeys', 'sequence-view', 'working-in-a-hub', 'quality-loop'],
   'author-pages': ['nodes', 'relations', 'doc-a-page-of-prose', 'where-a-page-or-deck-lives', 'working-in-a-hub', 'quality-loop'],
   'review-finds-gaps': ['quality-loop', 'finding-the-story'],
+  'goals-job-own-part': ['the-goals-job', 'goals'],
 };
 
 /** Each case's lint fixtures: the file it writes, and the document it lints. */

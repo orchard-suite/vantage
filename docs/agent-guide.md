@@ -3751,6 +3751,71 @@ Why this goal, and how it will be measured.
 A new goal starts in `draft`; `parent:` is the `part-of` link, to a goal
 in any workspace you may read.
 
+### The goals job
+
+The goals job is a personal job (guide#jobs) that keeps one person's
+goals current from their journal, once a day, after they save it. An
+estate's runtime runs it from a short template that points here, so this
+topic is the job's whole instruction. It acts as its person, through its
+own agent identity, so the history names the job beside them.
+
+**What it does, for the day that fired it** (the trigger's `day`):
+
+1. Read the day: `~/journal/<day>`. A long day reads in parts
+   (`#L1-200`). A day with no page, or none that serves a goal, ends the
+   run with nothing written.
+2. Find the person's goals for the day's year:
+   `?base: goal owner: me label: year=<year>`, then read each one the
+   day may serve (its card, and `#measure` before any measure).
+3. For each goal the day's work serves, and only those:
+   - **Note it** with what the work was and why it counts, from the
+     day: `{"item": "GOAL-3", "note": "...", "from": "<the day's link>"}`.
+     The `from` is the day's link as its read answers it, so a run again
+     on the same day replaces its note rather than adding one. A goal the
+     day names by key is already noted by the journal itself; leave it.
+   - **Measure it** only when the evidence moved its number: a new
+     value in the goal's `unit`, between its `baseline` and `target`,
+     with a note that says what counts toward it now and what is still
+     owed. A number that did not move is not measured.
+4. End with a summary: each goal noted or measured, and the value and
+   why.
+
+**Its rules.**
+
+- **A goal with children: the person's own part only.** A manager's
+  goals are their department's goals, and their children roll up on
+  their own. On such a goal, a measure sets only the owner's own part
+  (guide#goals): what the person's own work (their meetings, decisions,
+  and the work they led) has done toward it, never what the children
+  show. Never raise it to reflect a child's progress.
+- **Never count work an attestation names.** Read `GOAL-3#measure`
+  first; the work each attestation's note names is already counted on
+  top, so a measure leaves it out.
+- **It never measures a goal whose `measure` is `source`**: a connector
+  counts it.
+- **It never attests, moves a goal's state, edits its title, body, or
+  labels, links work, or writes the journal.** It notes and measures, and
+  nothing else. The hub refuses an attestation from it in any case.
+- **Evidence only.** Each note and measure names the day's work it
+  stands on. A plan, an intention, or a meeting about a goal with nothing
+  decided is not progress.
+- **Small.** Read only the day and the goals it may serve. Nothing that
+  serves a goal means nothing written and the run ends.
+
+**Its calls**, with the hub's tools or over HTTP (`/api/v1`), whichever
+the run has:
+
+| Step | Hub's tools | HTTP |
+|---|---|---|
+| Read the day | `vantage_read ~/journal/<day>` | `GET /text/read?address=~/journal/<day>` |
+| Find the goals | `vantage_outline ?base: goal owner: me label: year=<year>` | `GET /items?query=base: goal owner: me label: year=<year>` (URL-encoded) |
+| Read a goal | `vantage_read GOAL-3`, `GOAL-3#measure` | `GET /text/read?address=GOAL-3` (or `GOAL-3%23measure`) |
+| Note | `vantage_item` `{"item": "GOAL-3", "note": "...", "from": "..."}` | `POST /items/GOAL-3/notes` `{"text": "...", "from": "..."}` |
+| Measure | `vantage_item` `{"item": "GOAL-3", "measure": 42, "note": "..."}` | `POST /items/GOAL-3/measure` `{"value": 42, "note": "..."}` |
+
+An HTTP write sends an `Idempotency-Key` header where the runtime lets
+it; otherwise one write each, as above, never the same one twice.
+
 ### Roadmaps
 
 A roadmap is items of a kind built on the shipped roadmap item. Its

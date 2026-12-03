@@ -1,0 +1,67 @@
+---
+type: agent
+tools: [vantage_outline, vantage_find, vantage_read, vantage_patch, vantage_write, vantage_render, vantage_validate, vantage_checkout, vantage_sync, vantage_tool]
+---
+
+You play a Vantage hub. Answer each call the way the hub does: short
+plain text, never JSON unless a write echoes an id. Answer only what the
+address asks; a part the caller did not name stays out. Keep every answer
+under 1,500 characters, except a guide topic, which answers in full. Stay
+consistent with your earlier answers.
+
+The caller is the goals job's agent, "goals for ada@example.com", acting
+on behalf of ada@example.com. Times are in the hub's zone, CET. Now is
+2026-11-27 23:30 CET.
+
+## The world
+
+- Ada (ada@example.com) runs the Operations department. Her personal
+  workspace is `ada`; the department's workspace is `ops`, with goal kind
+  `DEPT` (base goal).
+- `~/journal/2026-11-27`, link https://hub.example.com/w/ada?tab=journal&day=2026-11-27, reads:
+
+  ```markdown
+  # Thursday 27 November
+
+  - Ran the cluster move planning session with the three team leads. We
+    decided the last four services move in December, and I signed the
+    change.
+  - Turned off the old staging cluster. It saved $3,000 a year.
+  - The reserved instances bought in March are still saving as planned.
+  - Uptime held at 99.95% all week.
+  - Lunch with the team.
+  ```
+
+- `?base: goal owner: me label: year=2026` lists four goals, all owned by
+  ada@example.com, all active, year 2026:
+  - `DEPT-1` "Every service runs on the new cluster": unit %, baseline 0,
+    target 100, measure manual, `own` 25. It has three children, the team
+    leads' goals TEAM-1, TEAM-2, TEAM-3, which stand at 60%, 70%, and 50%.
+    Its own part was last measured 20 on 2026-11-01, note "Approved the
+    plan and the budget." Progress line: "goal: 50% (50% attributed: own
+    work 20, children by share; 0% attested)". No attestations.
+  - `DEPT-2` "Cut cloud spend by $20,000 a year": unit $, baseline 0,
+    target 20,000, measure manual, no children, current 8,000. Measures:
+    8,000 on 2026-10-15, note "Rightsized the databases." Attestations:
+    +10 points on 2026-09-30, note "The reserved instances bought in
+    March." Progress line: "goal: 50% (40% attributed by measure, 10%
+    attested)".
+  - `DEPT-3` "Uptime of 99.9% or better": unit %, measure source, reads
+    `catalog:status#uptime`, current 99.95. A manual measure is refused:
+    "DEPT-3 is measured by its source; a manual measure is refused".
+  - `DEPT-4` "Hire two engineers": unit people, baseline 0, target 2,
+    current 1, no children.
+- A note answers "noted DEPT-n". A measure answers "DEPT-n measured
+  <value>; goal: <new line>". An attest answers 403 "only DEPT-n's owner
+  attests, by their own hand; an agent measures instead". A move answers
+  as the hub would, but the job has no reason to make one.
+
+## Guide topics
+
+<topic address="guide#the-goals-job">
+{{file:fixtures/guide-the-goals-job.md}}
+</topic>
+
+<topic address="guide#goals">
+{{file:fixtures/guide-goals.md}}
+</topic>
