@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.132.0](https://github.com/orchard-suite/vantage/compare/v4.131.2...v4.132.0) (2026-12-03)
+
+### Features
+
+* **vantage:** mirror jira's workflow and boards ([b0f325b](https://github.com/orchard-suite/vantage/commit/b0f325bd448ad3e93d0c102b8daebf51a8a841e9))
+
+### Bug Fixes
+
+* **vantage:** the nightly net always reaches back ([7fd1ee9](https://github.com/orchard-suite/vantage/commit/7fd1ee904e4e76471ff1c81904a007fa2dcc70f7))
+
 ## [4.131.2](https://github.com/orchard-suite/vantage/compare/v4.131.1...v4.131.2) (2026-12-02)
 
 ### Bug Fixes
