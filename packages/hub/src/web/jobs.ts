@@ -6,6 +6,8 @@
  * template into a workspace, every install with its spend and what its
  * runs did, by workspace, and the models and cap every job keeps to.
  */
+import type { Rule } from '../jobs/rules.ts';
+import type { Values } from '../jobs/fit.ts';
 import type { MeteredInstall } from '../jobs/view.ts';
 import type { JobTemplate } from '../jobs/templates.ts';
 import type { JobSettings, JobTrigger } from '../jobs/install.ts';
@@ -22,6 +24,7 @@ const usd = (amount: number): string => money({ currency: 'USD', amount });
 export function triggerWords(t: JobTrigger, you = true): string {
   if (t.on === 'journal') return you ? 'runs once a day after you write in your journal' : 'runs once a day after its person writes in their journal';
   if (t.on === 'schedule') return `runs on the schedule ${t.cron} when something changed`;
+  if (t.on === 'times') return `runs at the times ${you ? 'you pick' : 'its person picks'}${t.each ? '' : ' when something changed'}`;
   return `runs when items are ${t.events.join(', ')}${t.kinds?.length ? ` (${t.kinds.join(', ')})` : ''}`;
 }
 
@@ -45,6 +48,17 @@ function meter(i: MeteredInstall, catalog: boolean, scale: number): string {
 
 const sw = (on: boolean, label: string, id: string, person?: string): string =>
   `<button type="button" role="switch" class="switch" aria-checked="${on}" aria-label="${escapeHtml(label)}" data-job-switch="${escapeHtml(id)}"${person ? ` data-person="${escapeHtml(person)}"` : ''}></button>`;
+
+/** The values picked for each setting its template offers (VAN-3112): a pill per choice, any mix, at least one. */
+function pills(i: MeteredInstall, values: Values, person?: string): string {
+  return i.options
+    .map((o) => {
+      const picked = values[o.name] ?? [];
+      const buttons = o.choices.map((c) => `<button type="button" aria-pressed="${picked.includes(c.name)}" data-value="${escapeHtml(c.name)}">${escapeHtml(c.name)}${c.at ? ` <small>${escapeHtml(c.at)}</small>` : ''}</button>`).join('');
+      return `<div class="st-jp"><span>${escapeHtml(o.name)}</span><div class="whoseg" role="group" aria-label="${escapeHtml(`${i.template}: ${o.name}`)}" data-job-values="${escapeHtml(i.id)}" data-setting="${escapeHtml(o.name)}"${person ? ` data-person="${escapeHtml(person)}"` : ''}>${buttons}</div></div>`;
+    })
+    .join('');
+}
 
 /** The settings a workspace job's owner changes: how it acts, its model, its budget, and its guidance. */
 function settingsForm(i: MeteredInstall, models: readonly string[]): string {
@@ -77,7 +91,8 @@ function consentNote(c: JobsModel['consent']): string {
 }
 
 /** The switches, settings, and stop on the page, through the jobs API. */
-const JOBS_SCRIPT = `document.addEventListener('click',function(e){var s=e.target.closest('[data-job-switch]');if(s){var on=s.getAttribute('aria-checked')!=='true',b={on:on},p=s.getAttribute('data-person');if(p)b.person=p;s.disabled=true;
+const JOBS_SCRIPT = `document.addEventListener('click',function(e){var v=e.target.closest('[data-job-values] button');if(v){var g=v.parentNode,on=v.getAttribute('aria-pressed')!=='true',left=g.querySelectorAll('[aria-pressed=true]').length;if(!on&&left<2){vtSay('Keep at least one.');return}v.setAttribute('aria-pressed',String(on));var vals={},pk=[];g.querySelectorAll('[aria-pressed=true]').forEach(function(x){pk.push(x.getAttribute('data-value'))});vals[g.getAttribute('data-setting')]=pk;var vb={values:vals},vp=g.getAttribute('data-person');if(vp)vb.person=vp;
+vtSend('PUT','/api/v1/installs/'+encodeURIComponent(g.getAttribute('data-job-values'))+'/values',vb).catch(function(x){v.setAttribute('aria-pressed',String(!on));vtSay(x.message||'That did not change.')});return}var s=e.target.closest('[data-job-switch]');if(s){var on=s.getAttribute('aria-checked')!=='true',b={on:on},p=s.getAttribute('data-person');if(p)b.person=p;s.disabled=true;
 vtSend('POST','/api/v1/installs/'+encodeURIComponent(s.getAttribute('data-job-switch'))+'/switch',b).then(function(j){if(j.consent){location.href=j.consent;return}location.reload()}).catch(function(x){s.disabled=false;vtSay(x.message||'That did not change.')});return}
 var h=e.target.closest('[data-job-stop]');if(h){h.disabled=true;vtSend('PUT','/api/v1/workspaces/'+encodeURIComponent(h.getAttribute('data-job-stop'))+'/jobs',{stopped:h.getAttribute('data-stopped')!=='true'}).then(function(){location.reload()}).catch(function(x){h.disabled=false;vtSay(x.message||'That did not change.')})}});
 document.addEventListener('submit',function(e){var f=e.target.closest('[data-job-settings]');if(!f)return;e.preventDefault();var o={acts:f.acts.value,model:f.model.value||null,budget:f.budget.value===''?null:Number(f.budget.value),guidance:f.guidance.value};
@@ -91,11 +106,11 @@ export function jobsHtml(m: JobsModel): string {
     const me = i.people.find((x) => x.address === m.me)!;
     const who = me.on ? (me.by && me.by !== m.me ? `Turned on for you by ${escapeHtml(me.by)}` : 'On') : me.by && me.by !== m.me ? `Turned off for you by ${escapeHtml(me.by)}` : 'Off';
     const own = i.meter?.people.get(m.me);
-    return `<div class="st-tr"><div class="st-td"><span class="st-who"><b>${escapeHtml(i.template)}</b><small>Works for you in ${escapeHtml(i.workspace)}; ${escapeHtml(triggerWords(i.trigger))}, and ${actsWords(i.acts)}.</small><small>${who}${i.stopped ? '; the workspace stopped its jobs' : ''}.</small></span></div>${meter({ ...i, meter: i.meter ? { ...i.meter, month: own?.spent ?? 0, runs: own?.runs ?? 0 } : null }, m.catalog, scale)}<div class="st-td end">${sw(me.on, `${i.template} for you`, i.id)}</div></div>`;
+    return `<div class="st-tr"><div class="st-td"><span class="st-who"><b>${escapeHtml(i.template)}</b><small>Works for you in ${escapeHtml(i.workspace)}; ${escapeHtml(triggerWords(i.trigger))}, and ${actsWords(i.acts)}.</small><small>${who}${i.stopped ? '; the workspace stopped its jobs' : ''}.</small>${pills(i, me.values)}</span></div>${meter({ ...i, meter: i.meter ? { ...i.meter, month: own?.spent ?? 0, runs: own?.runs ?? 0 } : null }, m.catalog, scale)}<div class="st-td end">${sw(me.on, `${i.template} for you`, i.id)}</div></div>`;
   });
   const workspace = owned.map((i) => {
     const who = i.on ? `On since ${escapeHtml((i.at ?? '').slice(0, 10))}, by ${escapeHtml(i.by ?? '')}` : 'Off';
-    return `<div class="st-tr"><div class="st-td"><span class="st-who"><b>${escapeHtml(i.template)}</b><small>Works on ${escapeHtml(i.workspace)}; ${escapeHtml(triggerWords(i.trigger))}, and ${actsWords(i.acts)}.</small><small>${who}${i.stopped ? '; stopped with every job here' : ''}.</small>${settingsForm(i, m.settings.models)}</span></div>${meter(i, m.catalog, scale)}<div class="st-td end">${sw(i.on, `${i.template} in ${i.workspace}`, i.id)}</div></div>`;
+    return `<div class="st-tr"><div class="st-td"><span class="st-who"><b>${escapeHtml(i.template)}</b><small>Works on ${escapeHtml(i.workspace)}; ${escapeHtml(triggerWords(i.trigger))}, and ${actsWords(i.acts)}.</small><small>${who}${i.stopped ? '; stopped with every job here' : ''}.</small>${pills(i, i.values)}${settingsForm(i, m.settings.models)}</span></div>${meter(i, m.catalog, scale)}<div class="st-td end">${sw(i.on, `${i.template} in ${i.workspace}`, i.id)}</div></div>`;
   });
   const stops = [...m.owns].filter((slug) => m.installs.some((i) => i.workspace === slug)).map((slug) => {
     const held = m.stopped.has(slug);
@@ -117,11 +132,17 @@ export interface AdminJobsModel extends AdminFrame {
   readonly templates?: { readonly templates: readonly JobTemplate[]; readonly error?: string };
   readonly targets: readonly { readonly slug: string; readonly name: string }[];
   readonly settings: JobSettings;
+  /** The rules that install a template into every workspace of a kind (VAN-3112). */
+  readonly rules: readonly Rule[];
 }
 
+/** A kind of space, in words. */
+const fitWords = (f: string): string => (f === 'personal' ? 'every personal workspace' : f === 'team' ? 'every team workspace' : f === 'program' ? "every program's workspace" : f.startsWith('program:') ? `program ${f.slice(8)}'s workspaces` : f.startsWith('scope:') ? `${f.slice(6)}'s workspaces` : `workspace ${f.slice(10)}`);
+
 /** Installs from the form, then reads the page again. */
-const INSTALL_SCRIPT = `document.addEventListener('submit',function(e){var f=e.target.closest('[data-job-install],[data-job-limits]');if(!f)return;e.preventDefault();var b=f.querySelector('button[type=submit]');b.disabled=true;var list=function(v){return v.split(/[\\s,]+/).map(function(x){return x.trim()}).filter(Boolean)},q;
-if(f.hasAttribute('data-job-install')){var o={workspace:f.workspace.value,template:f.template.value},p=list(f.people.value);if(p.length)o.people=p;if(f.request.value.trim())o.request=f.request.value.trim();q=vtSend('POST','/api/v1/installs',o)}
+const INSTALL_SCRIPT = `document.addEventListener('submit',function(e){var f=e.target.closest('[data-job-install],[data-job-limits],[data-job-rule]');if(!f)return;e.preventDefault();var b=f.querySelector('button[type=submit]');b.disabled=true;var list=function(v){return v.split(/[\\s,]+/).map(function(x){return x.trim()}).filter(Boolean)},q;
+if(f.hasAttribute('data-job-rule'))q=vtSend('POST','/api/v1/jobs/rules',{template:f.template.value,fit:f.fit.value.trim()});
+else if(f.hasAttribute('data-job-install')){var o={workspace:f.workspace.value,template:f.template.value},p=list(f.people.value);if(p.length)o.people=p;if(f.request.value.trim())o.request=f.request.value.trim();q=vtSend('POST','/api/v1/installs',o)}
 else q=vtSend('PUT','/api/v1/jobs/settings',{models:list(f.models.value),cap:f.cap.value===''?null:Number(f.cap.value)});
 q.then(function(){location.reload()}).catch(function(x){b.disabled=false;vtSay(x.message||'That did not work.')})});`;
 
@@ -138,10 +159,15 @@ export function adminJobsHtml(m: AdminJobsModel): string {
 <label><span>Workspace</span><select class="field" name="workspace" required>${m.targets.map((w) => `<option value="${escapeHtml(w.slug)}">${escapeHtml(w.name)}</option>`).join('')}</select></label>
 <label><span>People it serves, for a personal job</span><input class="field" name="people" placeholder="Addresses, comma between"></label>
 <label><span>The request it answers</span><input class="field" name="request" placeholder="Item key, such as REQ-12"></label>
-<button class="btn sm primary" type="submit">Install, off</button></form>`;
+<button class="btn sm primary" type="submit">Install, off</button></form>
+<form class="st-jf" data-job-rule>
+<label><span>Template</span><select class="field" name="template" required>${t.templates.map((x) => `<option value="${escapeHtml(x.name)}">${escapeHtml(x.title)}${x.fits.length ? ` (fits ${escapeHtml(x.fits.join(', '))})` : ''}</option>`).join('')}</select></label>
+<label><span>Into every workspace of a kind</span><input class="field" name="fit" required placeholder="personal, team, program, program:KEY, scope:KEY"></label>
+<button class="btn sm primary" type="submit">Install into each, off</button></form>`;
+  const rules = m.rules.map((r) => `<div class="st-tr"><div class="st-td"><span class="st-who"><b>${escapeHtml(r.template)}</b><small>Into ${escapeHtml(fitWords(r.fit))}, now and as each is made.</small><small>Since ${escapeHtml(r.madeAt.slice(0, 10))}.</small></span></div><div class="st-td end">${act('Remove', 'DELETE', `/api/v1/jobs/rules/${encodeURIComponent(r.id)}`, undefined, 'danger', `Remove ${r.template} from ${fitWords(r.fit)}? The installs it made go too.`)}</div></div>`);
   const rows = m.installs.map((i) => {
     const status = i.mode === 'workspace' ? (i.on ? `On, by ${escapeHtml(i.by ?? '')}` : 'Off') : `On for ${i.people.filter((x) => x.on).length} of the ${i.people.length} it serves: ${i.people.map((x) => `${escapeHtml(x.address)}${x.on ? ' (on)' : ''}`).join(', ')}`;
-    return `<div class="st-tr"><div class="st-td"><span class="st-who"><b>${escapeHtml(i.template)}</b><small>${i.mode === 'workspace' ? 'Workspace' : 'Personal'} job in ${escapeHtml(i.workspace)}; ${escapeHtml(triggerWords(i.trigger, false))}.</small><small>${status}${i.stopped ? '; its workspace stopped its jobs' : ''}.</small><small>Installed by ${escapeHtml(i.installedBy)} on ${escapeHtml(i.installedAt.slice(0, 10))}${i.request ? ` for ${escapeHtml(i.request)}` : ''}.</small></span></div>${meter(i, m.catalog, scale)}<div class="st-td end">${act('Remove', 'DELETE', `/api/v1/installs/${encodeURIComponent(i.id)}`, undefined, 'danger', `Remove ${i.template} from ${i.workspace}? It fires no more.`)}</div></div>`;
+    return `<div class="st-tr"><div class="st-td"><span class="st-who"><b>${escapeHtml(i.template)}</b><small>${i.mode === 'workspace' ? 'Workspace' : 'Personal'} job in ${escapeHtml(i.workspace)}; ${escapeHtml(triggerWords(i.trigger, false))}.</small><small>${status}${i.stopped ? '; its workspace stopped its jobs' : ''}.</small><small>Installed${i.rule ? ' by kind' : ''} by ${escapeHtml(i.installedBy)} on ${escapeHtml(i.installedAt.slice(0, 10))}${i.request ? ` for ${escapeHtml(i.request)}` : ''}.</small></span></div>${meter(i, m.catalog, scale)}<div class="st-td end">${act('Remove', 'DELETE', `/api/v1/installs/${encodeURIComponent(i.id)}`, undefined, 'danger', `Remove ${i.template} from ${i.workspace}? It fires no more.`)}</div></div>`;
   });
   const byWorkspace = [...m.installs.reduce((acc, i) => acc.set(i.workspace, (acc.get(i.workspace) ?? 0) + (i.meter?.month ?? 0)), new Map<string, number>())].sort((a, b) => b[1] - a[1]);
   const wsRows = byWorkspace.map(([slug, spent]) => `<div class="st-tr"><div class="st-td"><b>${escapeHtml(slug)}</b></div><div class="st-td" data-l="Spent"><span class="st-num">${escapeHtml(usd(spent))}</span><span class="st-meter" aria-hidden="true"><i style="width:${((spent / Math.max(1, byWorkspace[0]![1])) * 100).toFixed(1)}%"></i></span></div></div>`);
@@ -149,9 +175,10 @@ export function adminJobsHtml(m: AdminJobsModel): string {
 <label><span>Models a job may pick</span><input class="field" name="models" value="${escapeHtml(m.settings.models.join(', '))}" placeholder="None: each job runs its template's own"></label>
 <label><span>Cap on every job together, USD a month</span><input class="field" type="number" min="0" step="1" name="cap" value="${m.settings.cap ?? ''}" placeholder="No cap"></label>
 <button class="btn sm primary" type="submit">Save</button></form>`;
-  const body = `${pageHeader({ tile: { form: 'icon', icon: 'play' }, title: 'Jobs', sub: ['Agent templates the runtime runs, installed one workspace at a time. Nothing is installed by default, and an install starts off.', m.catalog ? `${escapeHtml(usd(total))} spent this month across ${plural(m.installs.length, 'install')}${m.settings.cap !== null ? ` of a ${escapeHtml(usd(m.settings.cap))} cap` : ''}.` : 'No catalog to meter spend.'] })}
+  const body = `${pageHeader({ tile: { form: 'icon', icon: 'play' }, title: 'Jobs', sub: ['Agent templates the runtime runs, installed into one workspace or into every workspace of a kind. Nothing is installed by default, and an install starts off.', m.catalog ? `${escapeHtml(usd(total))} spent this month across ${plural(m.installs.length, 'install')}${m.settings.cap !== null ? ` of a ${escapeHtml(usd(m.settings.cap))} cap` : ''}.` : 'No catalog to meter spend.'] })}
 ${m.error ? `<p class="st-note st-over">The meter could not be read: ${escapeHtml(m.error)}.</p>` : ''}
 <section class="st-sec" id="install" aria-labelledby="h-install"><div class="st-h"><h2 id="h-install">Install a job</h2><p>A personal job names the people it serves, and each turns it on for themselves. With a request, the request moves to accepted in the same act.</p></div>${offer}</section>
+<section class="st-sec" id="rules" aria-labelledby="h-rules"><div class="st-h"><h2 id="h-rules">Installed by kind</h2><p>A template installed into every workspace of a kind reaches each new one as it is made. Each install starts off.</p></div>${rules.length ? `<div class="st-tbl" style="--cols:minmax(0,1fr) 96px">${rules.join('')}</div>` : '<p class="st-note st-pad">No template is installed by kind.</p>'}</section>
 <section class="st-sec" id="installs" aria-labelledby="h-installs"><div class="st-h"><h2 id="h-installs">Every install</h2></div>${rows.length ? `<div class="st-tbl" style="--cols:minmax(0,1.6fr) minmax(0,1fr) 96px">${rows.join('')}</div>` : '<p class="st-note st-pad">No job is installed yet.</p>'}</section>
 <section class="st-sec" id="by-workspace" aria-labelledby="h-by-workspace"><div class="st-h"><h2 id="h-by-workspace">By workspace</h2><p>What each workspace's jobs spent this month.</p></div>${wsRows.length ? `<div class="st-tbl" style="--cols:minmax(0,1fr) minmax(0,1fr)">${wsRows.join('')}</div>` : '<p class="st-note st-pad">Nothing spent yet.</p>'}</section>
 <section class="st-sec" id="limits" aria-labelledby="h-limits"><div class="st-h"><h2 id="h-limits">Models and cap</h2><p>The models an install may pick in place of its template's, and a cap on what every job spends together in a month. A fire past the cap holds back until the month turns.</p></div>${limits}</section>`;

@@ -2281,6 +2281,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   workspace's and job's spend. A template's agent token made with
   `workspace: installs` reaches only the workspaces its template is
   installed in. The in-hub loop of VAN-3082 is not built.
+  A template names the kinds of space it fits (`fits`), the settings each
+  person picks values for (`settings`), and what counts as work (`work`:
+  `each` runs at every time picked) (VAN-3112). An admin installs it into
+  one workspace that fits, or into every workspace of a kind with a rule
+  that also reaches each workspace made or changed to fit later; taking
+  the rule away removes the installs it made. A template that offers
+  `times` fires at the times each person picked, in the estate's time
+  zone.
 - **Proposals.** A change a background run may not make alone, or one a
   person puts before others to accept, is an item of the shipped kind
   `proposal`, and an agent in a session never proposes to its own person

@@ -1,7 +1,8 @@
 /**
  * The hub fires installed jobs (ORC-0062 point 6); the runtime runs them.
- * Three things start one: a day of a person's journal saved, item events in
- * the install's workspace, and a schedule. Each passes through one queued
+ * Four things start one: a day of a person's journal saved, item events in
+ * the install's workspace, a schedule, and the times each person picked
+ * among its template's (VAN-3112). Each passes through one queued
  * check before it fires, so a burst of saves or events is one fire, and a
  * clock alone never starts a model (ORC-4007): the check counts the work
  * since the last fire first, and fires only when there is some. A journal
@@ -19,6 +20,7 @@ import { cronMatches } from '../worker/cron.ts';
 import { envelope } from '../events/envelope.ts';
 import { INSTALLS, heldWorkspace, installById, installsNaming, isOn, jobSettings, liveInstalls, type Install, type JobTrigger } from './install.ts';
 import { jobRunner, sendKey } from './runner.ts';
+import { defaultValues, timesOf } from './fit.ts';
 import { jobRuns, metersOf } from './meter.ts';
 
 /** The type of the event a fire sends. */
@@ -121,16 +123,36 @@ function matchesItem(t: JobTrigger, type: string, prefix: string): boolean {
   return t.on === 'item' && t.events.includes(type as never) && (!t.kinds?.length || t.kinds.includes(prefix));
 }
 
-/** The installs on a schedule due in the minute containing `at`, across organizations. */
+/** Whether a clock time (`HH:MM`, the estate's) is the minute containing `at`. */
+const atClock = (clock: string, at: Date): boolean => cronMatches(`${Number(clock.slice(3))} ${Number(clock.slice(0, 2))} * * *`, at);
+
+/** Who an install on picked times serves in the minute containing `at`: the workspace (null), or each person on whose picks include it (VAN-3112). */
+export function dueFor(i: Pick<Install, 'mode' | 'options' | 'values' | 'people' | 'onBy'>, at: Date): (string | null)[] {
+  if (i.mode === 'workspace') return i.onBy !== null && timesOf(i.options, i.values).some((c) => atClock(c, at)) ? [null] : [];
+  return i.people.filter((x) => x.on && timesOf(i.options, x.values).some((c) => atClock(c, at))).map((x) => x.user);
+}
+
+/** The installs on a schedule, or on times someone picked, due in the minute containing `at`, across organizations. */
 export async function dueInstalls(db: Db, at: Date): Promise<{ id: string; orgId: string }[]> {
   const rows = await db.query<{ id: string; org_id: string; cron: string }>("select id, org_id, trigger ->> 'cron' as cron from job_installs where removed_at is null and trigger ->> 'on' = 'schedule'");
-  return rows.filter((r) => cronMatches(r.cron, at)).map((r) => ({ id: r.id, orgId: r.org_id }));
+  const times = await db.query<{ id: string; org_id: string; mode: Install['mode']; options: Install['options']; values: Install['values']; people: Install['people']; on_by: string | null }>("select id, org_id, mode, options, \"values\", people, on_by from job_installs where removed_at is null and trigger ->> 'on' = 'times'");
+  return [
+    ...rows.filter((r) => cronMatches(r.cron, at)).map((r) => ({ id: r.id, orgId: r.org_id })),
+    ...times.filter((r) => dueFor({ mode: r.mode, options: r.options, values: r.values, people: r.people, onBy: r.on_by }, at).length).map((r) => ({ id: r.id, orgId: r.org_id })),
+  ];
 }
 
 /** A schedule's minute: the install checks at once, for the workspace or for each person it is on for. */
 export async function scheduleDue(ctx: AppContext, orgId: string, installId: string, minute: string): Promise<Fired[]> {
   const i = await installById(ctx.db, orgId, installId);
-  if (!i || i.removedAt || i.trigger.on !== 'schedule') return [];
+  if (!i || i.removedAt) return [];
+  if (i.trigger.on === 'times') {
+    const out: Fired[] = [];
+    // A template that runs at each time picked fires there and then; any other checks for work first (VAN-3112).
+    for (const person of dueFor(i, new Date(`${minute}:00.000Z`))) out.push(i.trigger.each ? await fireInstall(ctx, i, person, { schedule: minute }, `times:${i.id}:${person ?? 'workspace'}:${minute}`) : await check(ctx, { install: i.id, person, schedule: minute }, orgId));
+    return out;
+  }
+  if (i.trigger.on !== 'schedule') return [];
   const people = i.mode === 'workspace' ? [null] : i.people.filter((x) => x.on).map((x) => x.user);
   const out: Fired[] = [];
   for (const person of people) out.push(await check(ctx, { install: i.id, person, schedule: minute }, orgId));
@@ -229,7 +251,8 @@ export async function fireInstall(ctx: AppContext, i: Install, person: string | 
   if (person && !address) return { install: i.id, person, skipped: 'its person has no sign-in address' };
   const fireId = ulid();
   const run = `job-${i.id}-${fireId.toLowerCase()}`;
-  const trigger = 'journal' in cause ? { on: 'journal', day: cause.journal } : 'schedule' in cause ? { on: 'schedule', cron: i.trigger.on === 'schedule' ? i.trigger.cron : '', minute: cause.schedule } : { on: 'item', items: cause.items, first: cause.first };
+  const values = person ? i.people.find((x) => x.user === person)?.values : i.values;
+  const trigger = 'journal' in cause ? { on: 'journal', day: cause.journal } : 'schedule' in cause && i.trigger.on === 'times' ? { on: 'times', minute: cause.schedule } : 'schedule' in cause ? { on: 'schedule', cron: i.trigger.on === 'schedule' ? i.trigger.cron : '', minute: cause.schedule } : { on: 'item', items: cause.items, first: cause.first };
   const subject = `${INSTALLS}/${i.id}`;
   const event = envelope({
     id: fireId,
@@ -238,7 +261,7 @@ export async function fireInstall(ctx: AppContext, i: Install, person: string | 
     subject,
     time: now.toISOString(),
     suite: { actor: 'system:hub', authority: `install:${i.id}`, cause: 'journal' in cause ? `journal:${cause.journal}` : 'schedule' in cause ? `schedule:${cause.schedule}` : `items:${cause.first}`, effects: [subject] },
-    data: { install: i.id, template: i.template, workspace: ws, mode: i.mode, ...(address ? { person: address } : {}), run, trigger, acts: i.acts, ...(i.model ? { model: i.model } : {}), ...(i.guidance ? { guidance: i.guidance } : {}) },
+    data: { install: i.id, template: i.template, workspace: ws, mode: i.mode, ...(address ? { person: address } : {}), run, trigger, acts: i.acts, ...(i.model ? { model: i.model } : {}), ...(i.guidance ? { guidance: i.guidance } : {}), ...(i.options.length ? { settings: { ...defaultValues(i.options), ...values } } : {}) },
   });
   const kept = await ctx.db.transaction(async (tx) => {
     const rows = await tx.query<{ id: string }>('insert into job_fires (id, org_id, install_id, person, run, key, at, cause, held, event, next_at) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $7) on conflict (key) do nothing returning id', [fireId, i.orgId, i.id, person, run, key ?? null, now, JSON.stringify(cause), held ?? null, JSON.stringify(event)]);

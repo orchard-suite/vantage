@@ -14,6 +14,7 @@ import { maybe } from '../db/db.ts';
 import { ulid } from '../decisions/ulid.ts';
 import { toOutbox } from '../events/outbox.ts';
 import type { EventType } from '../tracking/state.ts';
+import type { Option, Values } from './fit.ts';
 
 /** Where text and links name the installs, and one by id. */
 export const INSTALLS = 'installs';
@@ -34,7 +35,9 @@ export type JobTrigger =
   /** Item events of these types in the install's workspace, on items of these kinds (every kind when none). */
   | { readonly on: 'item'; readonly events: readonly EventType[]; readonly kinds?: readonly string[] }
   /** A five-field cron in the estate's time zone; it fires only when something changed since the last run. */
-  | { readonly on: 'schedule'; readonly cron: string };
+  | { readonly on: 'schedule'; readonly cron: string }
+  /** The times each person picked among its template's (VAN-3112); with each, it runs at every one, and otherwise only when something changed. */
+  | { readonly on: 'times'; readonly each: boolean };
 
 /** One person a personal job names, and whether it is on for them. */
 export interface InstallPerson {
@@ -43,6 +46,8 @@ export interface InstallPerson {
   /** Who last turned it on or off for them: themselves, or an admin. */
   readonly by: string | null;
   readonly at: string | null;
+  /** The values they picked for the template's settings; absent holds each setting's first choice. */
+  readonly values?: Values;
 }
 
 export interface Settings {
@@ -68,10 +73,18 @@ export interface Install extends Settings {
   readonly removedAt: string | null;
   readonly removedBy: string | null;
   readonly position: number;
+  /** The rule that installed it in every workspace of a kind, if one did (VAN-3112). */
+  readonly rule: string | null;
+  /** The settings its template offers. */
+  readonly options: readonly Option[];
+  /** A workspace job's values for them. */
+  readonly values: Values;
 }
 
 export type InstallData =
-  | ({ readonly type: 'installed'; readonly workspaceId: string; readonly template: string; readonly mode: Mode; readonly people: readonly string[]; readonly request: string | null } & Settings)
+  | ({ readonly type: 'installed'; readonly workspaceId: string; readonly template: string; readonly mode: Mode; readonly people: readonly string[]; readonly request: string | null; readonly rule?: string | null; readonly options?: readonly Option[] } & Settings)
+  /** Values picked for the template's settings: the workspace job's, or one person's. */
+  | { readonly type: 'valued'; readonly values: Values; readonly person?: string }
   | ({ readonly type: 'changed' } & Partial<Settings>)
   /** The people a personal job names: those added start off, and those taken away are gone. */
   | { readonly type: 'named'; readonly add: readonly string[]; readonly remove: readonly string[] }
@@ -94,7 +107,7 @@ export function foldInstall(before: Install | undefined, e: InstallEvent, orgId:
   if (d.type === 'installed') {
     if (before) throw new Error(`install ${e.installId} is made twice`);
     const people = d.mode === 'personal' ? d.people.map((user) => ({ user, on: false, by: null, at: null })) : [];
-    return { id: e.installId, orgId, workspaceId: d.workspaceId, template: d.template, mode: d.mode, acts: d.acts, model: d.model, budget: d.budget, guidance: d.guidance, trigger: d.trigger, onBy: null, onAt: null, people, request: d.request, installedBy: e.actorId ?? '', installedAt: e.at, removedAt: null, removedBy: null, position: e.position };
+    return { id: e.installId, orgId, workspaceId: d.workspaceId, template: d.template, mode: d.mode, acts: d.acts, model: d.model, budget: d.budget, guidance: d.guidance, trigger: d.trigger, onBy: null, onAt: null, people, request: d.request, installedBy: e.actorId ?? '', installedAt: e.at, removedAt: null, removedBy: null, position: e.position, rule: d.rule ?? null, options: d.options ?? [], values: {} };
   }
   if (!before) throw new Error(`event ${e.id} comes before install ${e.installId} was made`);
   const s = { ...before, position: e.position };
@@ -111,6 +124,9 @@ export function foldInstall(before: Install | undefined, e: InstallEvent, orgId:
     case 'switched':
       if (d.person === undefined) return { ...s, onBy: d.on ? e.actorId : null, onAt: d.on ? e.at : null };
       return { ...s, people: before.people.map((x) => (x.user === d.person ? { ...x, on: d.on, by: e.actorId, at: e.at } : x)) };
+    case 'valued':
+      if (d.person === undefined) return { ...s, values: d.values };
+      return { ...s, people: before.people.map((x) => (x.user === d.person ? { ...x, values: d.values } : x)) };
     case 'removed':
       return { ...s, removedAt: before.removedAt ?? e.at, removedBy: before.removedBy ?? e.actorId };
   }
@@ -143,6 +159,9 @@ interface Row {
   readonly removed_at: Date | null;
   readonly removed_by: string | null;
   readonly position: string | number;
+  readonly rule: string | null;
+  readonly options: Option[];
+  readonly values: Values;
 }
 
 const iso = (d: Date | null): string | null => (d ? new Date(d).toISOString() : null);
@@ -167,6 +186,9 @@ const fromRow = (r: Row): Install => ({
   removedAt: iso(r.removed_at),
   removedBy: r.removed_by,
   position: Number(r.position),
+  rule: r.rule,
+  options: r.options,
+  values: r.values,
 });
 
 export async function installById(db: Db, orgId: string, id: string, lock = false): Promise<Install | undefined> {
@@ -206,9 +228,9 @@ export async function appendInstall(tx: Db, orgId: string, installId: string, be
   const id = ulid();
   const row = (await tx.query<{ position: string | number; at: Date }>('insert into job_install_events (id, org_id, install_id, type, actor_id, data) values ($1, $2, $3, $4, $5, $6) returning position, at', [id, orgId, installId, data.type, actor.userId, JSON.stringify(data)]))[0]!;
   const a = foldInstall(before, { position: Number(row.position), id, installId, actorId: actor.userId, at: new Date(row.at).toISOString(), data }, orgId);
-  const values = [a.id, a.acts, a.model, a.budget, a.guidance, JSON.stringify(a.trigger), a.onBy, a.onAt, JSON.stringify(a.people), a.removedAt, a.removedBy, a.position];
-  if (before) await tx.query('update job_installs set acts = $2, model = $3, budget = $4, guidance = $5, trigger = $6, on_by = $7, on_at = $8, people = $9, removed_at = $10, removed_by = $11, position = $12 where id = $1', values);
-  else await tx.query('insert into job_installs (id, acts, model, budget, guidance, trigger, on_by, on_at, people, removed_at, removed_by, position, org_id, workspace_id, template, mode, request, installed_by, installed_at) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)', [...values, a.orgId, a.workspaceId, a.template, a.mode, a.request, a.installedBy, a.installedAt]);
+  const values = [a.id, a.acts, a.model, a.budget, a.guidance, JSON.stringify(a.trigger), a.onBy, a.onAt, JSON.stringify(a.people), a.removedAt, a.removedBy, a.position, JSON.stringify(a.values)];
+  if (before) await tx.query('update job_installs set acts = $2, model = $3, budget = $4, guidance = $5, trigger = $6, on_by = $7, on_at = $8, people = $9, removed_at = $10, removed_by = $11, position = $12, "values" = $13 where id = $1', values);
+  else await tx.query('insert into job_installs (id, acts, model, budget, guidance, trigger, on_by, on_at, people, removed_at, removed_by, position, "values", org_id, workspace_id, template, mode, request, installed_by, installed_at, rule, options) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)', [...values, a.orgId, a.workspaceId, a.template, a.mode, a.request, a.installedBy, a.installedAt, a.rule, JSON.stringify(a.options)]);
   const subject = `${INSTALLS}/${a.id}`;
   await toOutbox(tx, orgId, {
     id,

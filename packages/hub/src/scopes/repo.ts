@@ -3,6 +3,7 @@
  * whole for one origin: what the new tree lacks is deleted, and a
  * workspace that named a deleted scope belongs to the whole estate again.
  */
+import { queueRules } from '../jobs/rule-queue.ts';
 import type { Db } from '../db/db.ts';
 import { stewardPeople } from '../auth/identity.ts';
 import { silentLogger, type Logger } from '../log.ts';
@@ -165,10 +166,12 @@ export async function workspacePrograms(db: Db, orgId: string): Promise<Map<stri
 
 export async function setWorkspaceProgram(db: Db, orgId: string, workspaceId: string, program: string | null): Promise<void> {
   await db.query('update workspaces set program = $3 where org_id = $1 and id = $2', [orgId, workspaceId, program]);
+  await queueRules(db, orgId, workspaceId);
 }
 
 export async function setWorkspaceScope(db: Db, orgId: string, workspaceId: string, scope: string | null): Promise<void> {
   await db.query('update workspaces set scope = $3 where org_id = $1 and id = $2', [orgId, workspaceId, scope]);
+  await queueRules(db, orgId, workspaceId);
 }
 
 /** A scope and the scopes above it, nearest first: what a workspace in it inherits from. */

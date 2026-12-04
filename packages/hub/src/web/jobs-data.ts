@@ -3,6 +3,7 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { jobSettings, liveInstalls } from '../jobs/install.ts';
 import { jobTemplates } from '../jobs/templates.ts';
+import { liveRules } from '../jobs/rules.ts';
 import { addressesOf, metered } from '../jobs/view.ts';
 import type { AdminJobsModel, JobsModel } from './jobs.ts';
 
@@ -22,11 +23,12 @@ export async function jobsData(ctx: AppContext, p: Principal, consent?: JobsMode
 
 /** Jobs for the admin: every install with its meter, the templates to install, and the workspaces to install into. */
 export async function adminJobsData(ctx: AppContext, p: Principal): Promise<Omit<AdminJobsModel, keyof import('./admin-kit.ts').AdminFrame>> {
-  const [read, templates, settings, targets] = await Promise.all([
+  const [read, templates, settings, targets, rules] = await Promise.all([
     metered(ctx, p.orgId, await liveInstalls(ctx.db, p.orgId)),
     jobTemplates(ctx, p),
     jobSettings(ctx.db, p.orgId),
     ctx.db.query<{ slug: string; name: string }>('select slug, name from workspaces where org_id = $1 and disabled_at is null order by kind desc, name', [p.orgId]),
+    liveRules(ctx.db, p.orgId),
   ]);
-  return { installs: read.installs, catalog: read.catalog, ...(read.error ? { error: read.error } : {}), ...(templates ? { templates } : {}), settings, targets };
+  return { installs: read.installs, catalog: read.catalog, ...(read.error ? { error: read.error } : {}), ...(templates ? { templates } : {}), settings, targets, rules };
 }

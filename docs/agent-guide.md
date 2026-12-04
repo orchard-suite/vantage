@@ -3637,8 +3637,9 @@ it.
 A job is an agent template a runtime such as Graft runs on its own, for a
 workspace or for its people (VAN-3106). An org admin installs a template
 whose `agent_template` entry says it runs as a workspace job or a
-personal job into one workspace, on request; nothing is installed by
-default. The install is the consent. Read them as text:
+personal job into one workspace, on request, or into every workspace of
+a kind; nothing is installed by default. The install is the consent.
+Read them as text:
 
 - `vantage_read installs` lists the installs you can see, one line each:
   its template, workspace, mode, whether it is on, what fires it, and what
@@ -3649,6 +3650,25 @@ default. The install is the consent. Read them as text:
   Admin, Jobs (`/admin/jobs`) for an admin. `POST /api/v1/installs`
   takes `{workspace, template, people, trigger, acts, model, budget,
   guidance, request}`; naming a request item accepts it with a note.
+
+Templates by kind of space (VAN-3112):
+
+- A template's `fits` names the kinds of space it fits: `personal`,
+  `team`, `program`, `program:<key>`, `scope:<key>`, or
+  `workspace:<slug>`. An install anywhere else is refused; a template
+  with none fits anywhere.
+- `POST /api/v1/jobs/rules` with `{template, fit}` installs it, off, into
+  every workspace of that kind now and into each one made or changed to
+  fit later. `DELETE /api/v1/jobs/rules/<id>` takes the rule away with
+  the installs it made.
+- A template's `settings` offer choices, such as `times: morning 07:00,
+  afternoon 13:00, end of day 17:00`. Each person picks their own with
+  `PUT /api/v1/installs/<id>/values` and `{"values": {"times":
+  ["morning", "end of day"]}}`, or with the pills on Your jobs; until
+  they pick, each setting holds its first choice. A run carries the
+  values in its event's `settings`.
+- Nobody writes their own job. Ask for a change to a template, or a new
+  one, and the platform team builds it.
 
 Who turns it on:
 
@@ -3677,6 +3697,9 @@ never fires a run (ORC-4007):
   the last one, never on the job's own changes.
 - `{"on": "schedule", "cron": "0 9 * * 1"}` in the estate's time zone,
   only when something changed in the workspace since the last run.
+- `{"on": "times"}`, set by a template that offers `times`: at each time
+  its person picked. A template whose `work` is `each`, such as a
+  briefing, runs at every one; any other only when something changed.
 
 Each fire past the install's monthly budget or the organization's cap
 holds back and says why. Every other fire is posted straight to the

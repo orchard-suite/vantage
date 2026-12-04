@@ -5,6 +5,7 @@
  * own small answer, and only the runtime's own agent, an admin, or someone
  * who opens the workspace reads it.
  */
+import { defaultValues, type Option, type Values } from './fit.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { accessibleWorkspaces } from '../authz.ts';
@@ -38,7 +39,12 @@ export interface InstallView {
   readonly by: string | null;
   readonly at: string | null;
   /** A personal job: each person it names, and whether it is on for them. */
-  readonly people: readonly { readonly address: string; readonly on: boolean; readonly by: string | null; readonly at: string | null }[];
+  readonly people: readonly { readonly address: string; readonly on: boolean; readonly by: string | null; readonly at: string | null; readonly values: Values }[];
+  /** The settings its template offers, and a workspace job's values (VAN-3112). */
+  readonly options: readonly Option[];
+  readonly values: Values;
+  /** The rule that installed it into every workspace of a kind, if one did. */
+  readonly rule: string | null;
   /** Whether its workspace's owner stopped every job there. */
   readonly stopped: boolean;
   readonly request: string | null;
@@ -64,7 +70,10 @@ export async function viewsOf(ctx: AppContext, installs: readonly Install[]): Pr
     on: i.mode === 'workspace' && isOn(i),
     by: name(i.onBy),
     at: i.onAt,
-    people: i.people.map((x) => ({ address: name(x.user)!, on: x.on, by: name(x.by), at: x.at })),
+    people: i.people.map((x) => ({ address: name(x.user)!, on: x.on, by: name(x.by), at: x.at, values: { ...defaultValues(i.options), ...x.values } })),
+    options: i.options,
+    values: { ...defaultValues(i.options), ...i.values },
+    rule: i.rule,
     stopped: held.has(i.workspaceId),
     request: i.request,
     installedBy: name(i.installedBy)!,

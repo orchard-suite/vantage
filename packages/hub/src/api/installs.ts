@@ -14,13 +14,15 @@ import { body, principal } from './common.ts';
 import { HttpError } from '../http.ts';
 import { requireAdmin, requireWorkspace } from '../authz.ts';
 import { installEvents, jobSettings } from '../jobs/install.ts';
-import { changeInstall, holdWorkspace, installJob, InstallSchema, JobSettingsSchema, putJobSettings, removeInstall, SettingsSchema, switchInstall } from '../jobs/install-write.ts';
+import { changeInstall, holdWorkspace, installJob, InstallSchema, JobSettingsSchema, putJobSettings, removeInstall, setValues, SettingsSchema, switchInstall } from '../jobs/install-write.ts';
+import { liveRules, makeRule, removeRule, RuleSchema } from '../jobs/rules.ts';
 import { jobTemplates } from '../jobs/templates.ts';
 import { addressesOf, metered, meterJson, readBack, visibleInstall, visibleInstalls, viewsOf } from '../jobs/view.ts';
 
 const ChangeBody = SettingsSchema.extend({ people: z.array(z.string().min(3)).max(500).optional() }).strict();
 const SwitchBody = z.object({ on: z.boolean(), person: z.string().min(3).optional() }).strict();
 const HoldBody = z.object({ stopped: z.boolean() }).strict();
+const ValuesBody = z.object({ values: z.record(z.string(), z.array(z.string().min(1).max(60)).max(20)), person: z.string().min(3).optional() }).strict();
 
 export function installRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
@@ -78,6 +80,21 @@ export function installRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     const r = await switchInstall(ctx, principal(c), c.req.param('id'), input.on, input.person);
     return c.json('consent' in r ? { consent: r.consent } : (await viewsOf(ctx, [r.install]))[0]);
   });
+
+  reg.add({ method: 'put', path: '/installs/{id}/values', summary: "Pick values for the settings a job's template offers (VAN-3112), such as when a briefing runs: a personal job's person their own, or an admin for them (person); a workspace job's owner, or an admin, for the workspace", tag: 'jobs', body: { values: '{setting: [choice names]}', person: 'address (admin, personal)' } });
+  app.put('/installs/:id/values', async (c) => {
+    const input = await body(c, ValuesBody);
+    return c.json((await viewsOf(ctx, [await setValues(ctx, principal(c), c.req.param('id'), input.values, input.person)]))[0]);
+  });
+
+  reg.add({ method: 'get', path: '/jobs/rules', summary: 'The rules that install a template into every workspace of a kind (admin; VAN-3112)', tag: 'jobs' });
+  app.get('/jobs/rules', async (c) => c.json({ rules: await liveRules(ctx.db, requireAdmin(principal(c)).orgId) }));
+
+  reg.add({ method: 'post', path: '/jobs/rules', summary: "Install a template into every workspace of a kind, now and as each is made or changed to fit (admin; VAN-3112). Each install starts off", tag: 'jobs', body: { template: 'template name', fit: 'personal | team | program | program:<key> | scope:<key> | workspace:<slug>', acts: 'suggest|do', model: 'an allowed model, or null', budget: 'dollars a month', guidance: 'text' }, responses: { '201': 'the rule and what it installed' } });
+  app.post('/jobs/rules', async (c) => c.json(await makeRule(ctx, principal(c), await body(c, RuleSchema)), 201));
+
+  reg.add({ method: 'delete', path: '/jobs/rules/{id}', summary: 'Take a rule away (admin), and with it the installs it made; an install made by hand stays', tag: 'jobs' });
+  app.delete('/jobs/rules/:id', async (c) => c.json(await removeRule(ctx, principal(c), c.req.param('id'))));
 
   reg.add({ method: 'delete', path: '/installs/{id}', summary: 'Remove an install (admin): it fires no more, and its template agent no longer reaches the workspace through it', tag: 'jobs' });
   app.delete('/installs/:id', async (c) => {

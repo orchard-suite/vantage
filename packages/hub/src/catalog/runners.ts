@@ -20,6 +20,7 @@ const kept = (fields: Record<string, unknown>): Record<string, unknown> => Objec
 function jobTrigger(t: JobTrigger): string {
   if (t.on === 'journal') return 'a journal day saved';
   if (t.on === 'schedule') return `schedule ${t.cron}`;
+  if (t.on === 'times') return t.each ? 'each time its person picked' : 'the times its person picked, when something changed';
   return `item events ${t.events.join(', ')}${t.kinds?.length ? ` on ${t.kinds.join(', ')}` : ''}`;
 }
 

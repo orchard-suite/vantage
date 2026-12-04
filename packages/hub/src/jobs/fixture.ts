@@ -7,7 +7,8 @@ import { forgetRuns } from './meter.ts';
 const ASK = { url: 'https://catalog.example.com', token: 'catalog-ask' };
 export const RUNNER = { events: 'https://runtime-events.example.com/v1/events', token: 'job-runner', pages: 'https://runtime.example.com/' };
 const template = (key: string, runs: string, tools: string) => ({ blueprint: 'agent_template', key, title: key, fields: { version: 2, owner: 'lead@example.com', runs, tools, model: 'claude-model', tested: 'passed' } });
-export const TEMPLATES = [template('goal-coach', 'personal', 'journal: person; items: machine'), template('tidy-up', 'workspace', 'items: machine'), template('brief-writer', 'item', 'items: machine')];
+const briefing = { blueprint: 'agent_template', key: 'day-brief', title: 'Day brief', fields: { version: 1, owner: 'lead@example.com', runs: 'personal', tools: 'journal: machine', model: 'claude-model', tested: 'passed', fits: 'personal', settings: 'times: morning 07:00, afternoon 13:00, end of day 17:00', work: 'each' } };
+export const TEMPLATES = [template('goal-coach', 'personal', 'journal: person; items: machine'), template('tidy-up', 'workspace', 'items: machine'), template('brief-writer', 'item', 'items: machine'), briefing];
 
 /** What the fake network answers: the runtime's statuses for each event in turn (202 after they run out), and the catalog's agent_run rows. */
 export interface Net {
