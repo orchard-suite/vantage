@@ -151,6 +151,32 @@
   that says why, and the history keeps which were open. The item's page
   and the Desk's check show each criterion with what met it; a person who
   writes the workspace ticks or opens one on the page.
+- Work changes shape in one act each (VAN-0007), through `vantage_item`:
+  - `{"item": "SW-12", "promote": {"criterion": 2}}` makes an open
+    criterion a part: a new item under SW-12, the line's words its title,
+    and the line leaves the list. `kind` picks the part's kind when SW-12's
+    kind takes more than one.
+  - `{"item": "SW-14", "demote": {}}` folds a part with no work of its own
+    (not started, never run or held, nothing met, no proof, no parts) into
+    its parent: its title becomes the parent's last criterion, and it is
+    dropped.
+  - `{"item": "SW-12", "split": {"into": [{"title": "Cache the list
+    prices", "links": [{"rel": "decision", "target": "SHOP-2001"}]},
+    {"title": "Cache the sale prices"}], "note": "why"}}` makes 2 to 10
+    items of its kind under its parent. Each carries a `split` event that
+    names SW-12 and the links of SW-12 it keeps (only links SW-12 holds;
+    link others after), and a came-from link to it. SW-12 is dropped.
+    Move its open parts first.
+  - `{"item": "SW-15", "merge": {"into": "SW-12", "note": "why"}}` carries
+    SW-15's notes and links over to SW-12 of the same kind, links SW-15 to
+    it as `duplicates`, and closes it in the lifecycle's duplicate state, or
+    its drop.
+
+  Each closing move passes the gate. Where the lifecycle draws no parked
+  state from an approved one, the item goes back to be shaped first, with
+  the same note. Reshaped approved work is approved again: a piece starts
+  where a new item of its kind starts, and a kept item that was approved
+  goes back to be shaped. A proposal carries each as a change.
 
 - An item has one owner, who answers for it: they approve it, answer its
   questions, and are told when it waits for them or slips. In the text it is `owner:

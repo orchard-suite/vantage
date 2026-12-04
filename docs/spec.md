@@ -2222,6 +2222,17 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   check's pass, or a move into done that proof does not make) needs a
   note, and its event keeps the criteria that were open. The Desk's
   check shows each criterion with what met it.
+- **Reshaping.** Work changes shape in one act each, through the gate
+  (VAN-0007): an open criterion becomes a part under its item, and a
+  part with no work of its own becomes its parent's last criterion and is
+  dropped. An item splits into 2 to 10 items of its kind under its
+  parent, each with a `split` event naming its source and the links of it
+  the splitter kept; the source closes. Two items of a kind merge: the
+  kept one takes the other's notes and links in a `merged` event, and the
+  other closes with a `duplicates` link. A closing move where the
+  lifecycle has no parked state from an approved one goes back to be
+  shaped first. Reshaped approved work is approved again. A proposal
+  carries each as a change (VAN-3028).
 - **Due dates.** The hub reads the dates a shipped base declares. A work
   item's `due` is when it is owed: overdue when it falls before today,
   due soon from today through `DUE_SOON_DAYS` (default 3) after it, both

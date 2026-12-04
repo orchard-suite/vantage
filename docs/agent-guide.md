@@ -2824,6 +2824,32 @@ the item that replaced it.
   that says why, and the history keeps which were open. The item's page
   and the Desk's check show each criterion with what met it; a person who
   writes the workspace ticks or opens one on the page.
+- Work changes shape in one act each (VAN-0007), through `vantage_item`:
+  - `{"item": "SW-12", "promote": {"criterion": 2}}` makes an open
+    criterion a part: a new item under SW-12, the line's words its title,
+    and the line leaves the list. `kind` picks the part's kind when SW-12's
+    kind takes more than one.
+  - `{"item": "SW-14", "demote": {}}` folds a part with no work of its own
+    (not started, never run or held, nothing met, no proof, no parts) into
+    its parent: its title becomes the parent's last criterion, and it is
+    dropped.
+  - `{"item": "SW-12", "split": {"into": [{"title": "Cache the list
+    prices", "links": [{"rel": "decision", "target": "SHOP-2001"}]},
+    {"title": "Cache the sale prices"}], "note": "why"}}` makes 2 to 10
+    items of its kind under its parent. Each carries a `split` event that
+    names SW-12 and the links of SW-12 it keeps (only links SW-12 holds;
+    link others after), and a came-from link to it. SW-12 is dropped.
+    Move its open parts first.
+  - `{"item": "SW-15", "merge": {"into": "SW-12", "note": "why"}}` carries
+    SW-15's notes and links over to SW-12 of the same kind, links SW-15 to
+    it as `duplicates`, and closes it in the lifecycle's duplicate state, or
+    its drop.
+
+  Each closing move passes the gate. Where the lifecycle draws no parked
+  state from an approved one, the item goes back to be shaped first, with
+  the same note. Reshaped approved work is approved again: a piece starts
+  where a new item of its kind starts, and a kept item that was approved
+  goes back to be shaped. A proposal carries each as a change.
 
 - An item has one owner, who answers for it: they approve it, answer its
   questions, and are told when it waits for them or slips. In the text it is `owner:
@@ -3663,6 +3689,8 @@ policy.
     - { id: c5, do: link, item: PLAN-3, rel: waits-on, target: PLAN-1 }
     - { id: c6, do: drop, item: PLAN-7, note: Nobody reads them. }
     - { id: c7, do: report, item: SW-12, note: The cache warms on deploy and its release shipped., proof: [SW-9] }
+    - { id: c8, do: split, item: SW-14, into: [{ title: Cache the list prices }, { title: Cache the sale prices }] }
+    - { id: c9, do: merge, item: SW-16, into: SW-15 }
   ```
   ````
 
@@ -3675,7 +3703,11 @@ policy.
   takes it). Accepting a report links its proof and makes the item's
   move into done as the person who accepts, through the gate: they
   stand in for a holder nobody is, and the item is attested until its
-  proof certifies it. Each change resolves against the plan when it is written,
+  proof certifies it. `promote` (`criterion`, `kind`), `demote`,
+  `split` (`into`, `note`), and `merge` (`into`, `note`) reshape work as
+  the `vantage_item` actions of the same names do (guide#working-with-items),
+  each as its events naming the proposal.
+  Each change resolves against the plan when it is written,
   and one that names nothing there, or a value its kind refuses, is
   refused with its id.
 - It records the plan it was made against: each item it changes, at its

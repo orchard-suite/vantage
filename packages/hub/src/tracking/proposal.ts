@@ -23,6 +23,7 @@ import { checkLabels } from './labels.ts';
 import { LINK_RELS, WRITTEN_TITLE_MAX, type ItemState, type LabelValue, type LinkRel } from './state.ts';
 import { proposalLenses, type Lens } from './proposal-lens.ts';
 import { refuseNever } from './proposal-never.ts';
+import { planReshape, SPLIT_MAX, type Plan, type Reshape } from './reshape.ts';
 
 export function isProposal(def: KindDef): boolean {
   return rootOf(def) === 'proposal';
@@ -31,6 +32,7 @@ export function isProposal(def: KindDef): boolean {
 const Label = z.union([z.string(), z.number()]);
 const PlaceSchema = z.union([z.enum(['first', 'last']), z.object({ before: z.string() }).strict(), z.object({ after: z.string() }).strict()]);
 const Id = z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/, 'a change id is short: c1, move-cache');
+const PieceSchema = z.object({ title: z.string().min(1).max(WRITTEN_TITLE_MAX), body: z.string().max(20_000).optional(), labels: z.record(z.string(), Label).optional(), links: z.array(z.object({ rel: z.string(), target: z.string() }).strict()).max(50).optional() }).strict();
 const ChangeSchema = z.discriminatedUnion('do', [
   z.object({ id: Id, do: z.literal('create'), kind: z.string(), title: z.string().min(1).max(WRITTEN_TITLE_MAX), labels: z.record(z.string(), Label).optional(), parent: z.string().optional(), body: z.string().max(20_000).optional() }).strict(),
   z.object({ id: Id, do: z.literal('label'), item: z.string(), label: z.string(), to: Label.nullable() }).strict(),
@@ -39,6 +41,10 @@ const ChangeSchema = z.discriminatedUnion('do', [
   z.object({ id: Id, do: z.literal('link'), item: z.string(), rel: z.enum(LINK_RELS), target: z.string(), remove: z.boolean().optional() }).strict(),
   z.object({ id: Id, do: z.literal('drop'), item: z.string(), note: z.string().max(4_000).optional() }).strict(),
   z.object({ id: Id, do: z.literal('report'), item: z.string(), note: z.string().trim().min(1, 'a report says why the work is done').max(4_000), proof: z.array(z.string().max(300)).max(20).default([]) }).strict(),
+  z.object({ id: Id, do: z.literal('promote'), item: z.string(), criterion: z.union([z.number().int().min(1), z.string()]), kind: z.string().optional() }).strict(),
+  z.object({ id: Id, do: z.literal('demote'), item: z.string(), note: z.string().max(4_000).optional() }).strict(),
+  z.object({ id: Id, do: z.literal('split'), item: z.string(), into: z.array(PieceSchema).min(2).max(SPLIT_MAX), note: z.string().max(4_000).optional() }).strict(),
+  z.object({ id: Id, do: z.literal('merge'), item: z.string(), into: z.string(), note: z.string().max(4_000).optional() }).strict(),
 ]);
 const BlockSchema = z.object({ reason: z.string().min(1).max(4_000), evidence: z.array(z.string().max(300)).max(20).default([]), changes: z.array(ChangeSchema).min(1).max(50) }).strict();
 
@@ -76,6 +82,27 @@ export interface Resolved {
   readonly proofs?: readonly string[];
   /** A drop's or a report's target, as the gate reads it (VAN-0007). */
   readonly ground?: Ground;
+  /** A promote, a demote, a split, or a merge, resolved (VAN-0007). */
+  readonly reshape?: Plan;
+}
+
+/** Whether a change closes the item it names: a drop, or a reshape that parks it. */
+export const closes = (c: Change): boolean => ['drop', 'demote', 'split', 'merge'].includes(c.do);
+
+/** A change that reshapes work, as the act it makes. */
+function reshapeOf(c: Change): Reshape | undefined {
+  switch (c.do) {
+    case 'promote':
+      return { do: 'promote', criterion: c.criterion, kind: c.kind };
+    case 'demote':
+      return { do: 'demote', note: c.note };
+    case 'split':
+      return { do: 'split', into: c.into, note: c.note };
+    case 'merge':
+      return { do: 'merge', into: c.into, note: c.note };
+    default:
+      return undefined;
+  }
 }
 
 /** The parked state an item is dropped to: a move out of its state to a parked one, the one labelled drop first. */
@@ -118,7 +145,9 @@ export async function resolveProposal(ctx: AppContext, p: Principal, block: Bloc
     if (c.do === 'label') checkLabels(def, { [c.label]: c.to });
     if (c.do === 'horizon' && !horizonOf(def)) fail(`${target.item.key}'s kind has no horizon`);
     if (c.do === 'horizon') checkLabels(def, { horizon: c.to });
-    if (c.do === 'link') out.push({ change: c, target, linked: c.remove ? await heldLink(ctx, p, target, c.rel as LinkRel, c.target) : await linkTarget(ctx, p, target, c.rel as LinkRel, c.target) });
+    const act = reshapeOf(c);
+    if (act) out.push({ change: c, target, reshape: await planReshape(ctx, p, target, act).catch((err: unknown) => (err instanceof HttpError ? fail(err.message) : Promise.reject(err))) });
+    else if (c.do === 'link') out.push({ change: c, target, linked: c.remove ? await heldLink(ctx, p, target, c.rel as LinkRel, c.target) : await linkTarget(ctx, p, target, c.rel as LinkRel, c.target) });
     else if (c.do === 'drop') out.push({ change: c, target, to: dropMove(def, target.item), ground: await groundOf(ctx, target.item) });
     else if (c.do === 'report') {
       if (target.item.class === 'done') fail(`${target.item.key} is already done`);
@@ -139,7 +168,7 @@ export async function planOfProposal(ctx: AppContext, p: Principal, body: string
 }
 
 /** The ids of the items a proposal changes. */
-export const changedIds = (r: readonly Resolved[]): string[] => [...new Set(r.flatMap((x) => (x.target ? [x.target.item.id] : [])))];
+export const changedIds = (r: readonly Resolved[]): string[] => [...new Set(r.flatMap((x) => [...(x.target ? [x.target.item.id] : []), ...(x.reshape?.also.map((a) => a.f.item.id) ?? [])]))];
 
 const value = (v: LabelValue | null | undefined): string => (v === undefined || v === null ? 'none' : String(v));
 const placeText = (p: Place): string => (p === 'first' || p === 'last' ? `${p} in its horizon` : 'before' in p ? `before ${p.before}` : `after ${p.after}`);
@@ -161,6 +190,14 @@ export function changeLine(r: Resolved): string {
       return `${c.id}  ${s.key} ${c.remove ? 'no longer ' : ''}${c.rel} ${c.target}`;
     case 'drop':
       return `${c.id}  ${s.key} dropped: ${s.state} → ${r.to}${c.note ? ` (${c.note.split('\n')[0]!.slice(0, 120)})` : ''}`;
+    case 'promote':
+      return `${c.id}  ${s.key} criterion ${c.criterion} becomes a part of it`;
+    case 'demote':
+      return `${c.id}  ${s.key} becomes a criterion of ${r.reshape?.also[0]?.f.item.key ?? 'its parent'}, and is dropped`;
+    case 'split':
+      return `${c.id}  ${s.key} splits into ${c.into.length}: ${c.into.map((x) => x.title).join('; ')}`;
+    case 'merge':
+      return `${c.id}  ${s.key} merges into ${c.into.toUpperCase()}, and is dropped`;
     case 'report':
       return `${c.id}  ${s.key} reported done: ${s.state} → ${r.to} (${c.note.split('\n')[0]!.slice(0, 120)})${c.proof.length ? `, proof ${c.proof.join(', ')}` : ''}`;
   }

@@ -173,6 +173,12 @@ only after the person says yes, and only what they agreed to:
   body. On a laptop, many items at once: `vantage_checkout` the prefix
   and write files under `work/<KIND>/`, then `vantage_sync`.
 - A change: `vantage_patch` the title, a label, or the body.
+- A change of shape, in one act each (`guide#working-with-items`): a
+  criterion that is really work becomes a part (`promote`), a part with
+  no work of its own goes back to its parent's Done when (`demote`), an
+  item too big splits into pieces that keep the links you pick
+  (`split`), and near duplicates merge (`merge`). Never remake an item
+  by hand and drop the old one: that loses its history and its links.
   A new body above approved parts is refused until you mark each part
   in the header: `touches: { SW-12: holds }` when it still holds, or
   `reshape` to send it back to be shaped. Read each part first.

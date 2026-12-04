@@ -175,6 +175,11 @@ you; these are the ones that differ:
   evidence: `{"item": "SW-12", "tick": {"criterion": 2, "commit":
   "abc1234"}}`, or `check`, or `note`. A pass with one still open needs a
   note that says why.
+- A criterion that turns out to be work of its own becomes a part
+  (`"promote": {"criterion": 2}`); an item bigger than one sitting is
+  split, not worked past (`"split"`); work that is the same as another
+  item merges into it (`"merge"`). Each needs the owner's approval again
+  when the item was approved (`guide#working-with-items`).
 - A claim that ends before you finish tells your person and the owner.
   Finish, or let go; never leave a claim to run out.
 - An answer that says your session went quiet and another run took an

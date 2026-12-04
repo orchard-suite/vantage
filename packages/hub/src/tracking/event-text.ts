@@ -108,6 +108,10 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
       return `linked ${relWords(d.rel)}`;
     case 'unlinked':
       return `removed the link to ${relWords(d.rel)}`;
+    case 'split':
+      return `split it off from ${d.key}${d.links.length ? `, with ${d.links.length} of its links` : ''}`;
+    case 'merged':
+      return `took in ${d.key}, with its ${d.notes} note${d.notes === 1 ? '' : 's'} and ${d.links.length} link${d.links.length === 1 ? '' : 's'}`;
     case 'claimed':
       return `${d.back ? 'picked it back up' : 'started working on it'}, until ${clockOf(renewals?.n ? (renewals.until ?? d.until) : d.until)}${renewals?.n ? `, extended ${renewals.n} time${renewals.n === 1 ? '' : 's'}` : ''}`;
     case 'renewed':

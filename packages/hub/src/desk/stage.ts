@@ -182,6 +182,14 @@ export function changeCard(r: Resolved): ChangeCard {
       return { ...base, kind: 'drop', field: 'state', from: s.state, to: r.to ?? 'dropped' };
     case 'report':
       return { ...base, kind: 'done', field: 'state', from: s.state, to: r.to ?? 'done', note: c.note, proof: c.proof };
+    case 'promote':
+      return { ...base, kind: 'new', field: 'criterion', to: `criterion ${c.criterion} as a part of it` };
+    case 'demote':
+      return { ...base, kind: 'drop', field: 'state', from: s.state, to: `a criterion of ${r.reshape?.also[0]?.f.item.key ?? 'its parent'}` };
+    case 'split':
+      return { ...base, kind: 'drop', field: 'split', from: s.state, to: c.into.map((x) => x.title).join('; ') };
+    case 'merge':
+      return { ...base, kind: 'drop', field: 'merge', from: s.state, to: `merged into ${c.into.toUpperCase()}` };
   }
 }
 
