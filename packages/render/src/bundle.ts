@@ -20,6 +20,7 @@ import { renderDoc } from './doc.ts';
 
 export type { Json } from './picture.ts';
 import { carried, wanted, type Lendable } from './lent.ts';
+import { splitAway } from './away.ts';
 
 export interface BundleOptions extends DeckResources {
   readonly theme?: ThemeName;
@@ -177,14 +178,18 @@ export function bundleOf(model: Model, views: readonly Json[], opts: BundleOptio
   };
 }
 
-/** Every view laid out and rendered, each relation view after the one before it so shared boxes keep their order. */
-function ownBundle(model: Model, opts: BundleOptions): Json {
+/** Every view laid out and rendered, each relation view after the one before it so shared boxes keep their order; with `only`, just the views it keeps. */
+function ownBundle(model: Model, opts: BundleOptions, only?: (view: ResolvedView) => boolean): Json {
   const draw = bundleDraw(model, opts);
   let previous: Anchors | undefined;
-  const views = model.views.map((view) => {
+  const views = model.views.flatMap((view) => {
+    const kept = !only || only(view);
+    // A relation view is laid out after the one before it, so each is laid out even when it is not kept: the picture is the one its own document shows.
+    if (!kept && view.kind !== 'relation') return [];
     const layout = layoutView(model, view, undefined, previous);
     if (view.kind === 'relation') previous = anchorsOf(layout);
-    return viewBundle(model, view, layout, draw(layout), { ...opts, theme: bundleTheme(model, opts), assets: opts.assets ?? new FileAssetSource() });
+    if (!kept) return [];
+    return [viewBundle(model, view, layout, draw(layout), { ...opts, theme: bundleTheme(model, opts), assets: opts.assets ?? new FileAssetSource() })];
   });
   return bundleOf(model, views, opts);
 }
@@ -192,18 +197,22 @@ function ownBundle(model: Model, opts: BundleOptions): Json {
 /**
  * The whole bundle, as a copy that stands alone reads it. Where the other
  * documents of the workspace are at hand, it carries the pictures its
- * pages walk and the pages that walk its pictures (VAN-3110).
+ * pages walk and the pages that walk its pictures (VAN-3110), and draws
+ * nothing else of those documents.
  */
 export function buildBundle(model: Model, opts: BundleOptions = {}): Json {
   const own = ownBundle(model, opts) as Json & { views: (Json & Lendable)[] };
   const away = opts.away;
   if (!away) return own;
-  const names = new Set([...wanted(own.views).keys(), ...(away.readers?.() ?? [])]);
-  const others = [...names].flatMap((document) => {
-    const theirs = document === away.self ? undefined : away.model(document);
-    if (!theirs) return [];
-    const b = ownBundle(theirs, { ...opts, ...away.resources(document), diagnostics: [], away: { model: (d) => away.model(d), resources: (d) => away.resources(d), self: document } }) as { views: (Json & Lendable)[]; kit?: unknown };
+  const asked = wanted(own.views);
+  const self = away.self;
+  const walksHere = (v: ResolvedView): boolean => v.kind === 'doc' && v.beside !== undefined && self !== undefined && splitAway(v.beside)?.document === self;
+  const others = [...new Set([...asked.keys(), ...(away.readers?.() ?? [])])].flatMap((document) => {
+    const theirs = document === self ? undefined : away.model(document);
+    const ids = asked.get(document);
+    if (!theirs || !theirs.views.some((v) => ids?.has(v.id) || walksHere(v))) return [];
+    const b = ownBundle(theirs, { ...opts, ...away.resources(document), diagnostics: [], away: { model: (d) => away.model(d), resources: (d) => away.resources(d), self: document } }, (v) => Boolean(ids?.has(v.id)) || walksHere(v)) as { views: (Json & Lendable)[]; kit?: unknown };
     return [{ document, views: b.views, kit: b.kit }];
   });
-  return carried(own, away.self, others);
+  return carried(own, self, others);
 }
