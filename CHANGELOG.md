@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.158.0](https://github.com/orchard-suite/vantage/compare/v4.157.0...v4.158.0) (2026-12-04)
+
+### Features
+
+* **vantage:** ship a follow-up kind ([10fd91f](https://github.com/orchard-suite/vantage/commit/10fd91f79c12ca8ba42274dee2921a384eb713ca))
+
 ## [4.157.0](https://github.com/orchard-suite/vantage/compare/v4.156.0...v4.157.0) (2026-12-04)
 
 ### Features
