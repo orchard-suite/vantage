@@ -51,12 +51,13 @@ $$;
 create trigger links_documents after delete on documents for each row execute function links_gone();
 create trigger links_records after delete on decisions for each row execute function links_gone();
 
--- Every link between things, from every store that keeps one.
+-- Every link between things, from every store that keeps one. It reads
+-- item_rows, not the items view, so a migration may drop and remake that view.
 create view link_index as
   select org_id, source_kind, source_id, place_kind, place_id, rel, target_id, target_ref, written_as from links
   union all
   select i.org_id, 'item', l.item_id, 'item', l.rel, l.rel, t.id, case when l.target like '%#%' then split_part(l.target, '#', 2) else l.target end, l.target
-    from item_links l join items i on i.id = l.item_id left join things t on t.id = split_part(l.target, '#', 1)
+    from item_links l join item_rows i on i.id = l.item_id and i.discarded is null left join things t on t.id = split_part(l.target, '#', 1)
   union all
   select d.org_id, 'record', l.decision_id, 'governs', l.target_kind, 'governs', l.document_id, l.target_id, l.target_id
     from decision_links l join decisions d on d.id = l.decision_id;
