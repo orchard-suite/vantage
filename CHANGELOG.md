@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.169.1](https://github.com/orchard-suite/vantage/compare/v4.169.0...v4.169.1) (2026-12-04)
+
+### Bug Fixes
+
+* **vantage:** judge access once a read, not a row ([b46f755](https://github.com/orchard-suite/vantage/commit/b46f75599c3ff16d15392fa4888d6b75a1f64866))
+
 ## [4.169.0](https://github.com/orchard-suite/vantage/compare/v4.168.0...v4.169.0) (2026-12-04)
 
 ### Features
