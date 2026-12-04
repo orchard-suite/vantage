@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.160.0](https://github.com/orchard-suite/vantage/compare/v4.159.1...v4.160.0) (2026-12-04)
+
+### Features
+
+* **vantage:** close shipped work from the desk ([05ca309](https://github.com/orchard-suite/vantage/commit/05ca3095337599c9a56ebcda52135dd03d91785b))
+
 ## [4.159.1](https://github.com/orchard-suite/vantage/compare/v4.159.0...v4.159.1) (2026-12-04)
 
 ### Bug Fixes
