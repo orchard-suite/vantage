@@ -2757,8 +2757,27 @@ the item that replaced it.
 
   ## Done when
 
-  The price list answers from the cache.
+  - The price list answers from the cache.
+  - A price change shows within a minute.
   ```
+
+- The bullets under an item's `## Done when` are its criteria (VAN-0007).
+  They stay text in the body; a wrapped line joins its bullet, and a
+  nested bullet is a detail of it. A criterion is met when someone ticks
+  it with one piece of evidence: `{"item": "SW-12", "tick": {"criterion":
+  2, "commit": "shop@4f2a9c1"}}`, or `check` (the check that showed it, a
+  name or a link), or `note` (how it was met). `criterion` is its place
+  in the list or its words; `open: true` takes a tick back, with a note
+  that says why. Over HTTP it is `POST /items/SW-12/ticks`. A tick names
+  the line's words, so a reworded line is open again until it is ticked
+  as it says now. The card says `criteria: 2 of 3 met (SW-12#criteria)`,
+  and `SW-12#criteria` lists each with its evidence and day. A run's end
+  whose `evidence` names a line with proof ticks it, with that proof as
+  its check. Tick each as you meet it. A pass with one still open (a
+  check's pass, or a move into done that is not proof's) needs a note
+  that says why, and the history keeps which were open. The item's page
+  and the Desk's check show each criterion with what met it; a person who
+  writes the workspace ticks or opens one on the page.
 
 - An item has one owner, who answers for it: they approve it, answer its
   questions, and are told when it waits for them or slips. In the text it is `owner:
@@ -3667,7 +3686,8 @@ with an `Idempotency-Key`:
 - An end's `outcome` is `done`, `failed`, `waiting`, `aborted`, or
   `budget`. Say with `retry` whether trying again can help. An end may
   carry `commits`, `pulls`, `pipelines`, `tests` (`{passed, failed}`),
-  `evidence` for each done-when line, `files` (ids of files on the item),
+  `evidence` for each done-when line (a line with proof ticks that
+  criterion), `files` (ids of files on the item),
   `seconds`, and `cost`.
 - A run that ends `failed` or `budget` asks for a person. They retry it,
   refine it (a note to the next round, then retry), or withdraw it, with

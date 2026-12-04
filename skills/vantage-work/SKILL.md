@@ -154,6 +154,11 @@ you; these are the ones that differ:
   `{"item": "SW-12", "watch": true}`.
 - Note each milestone on the item in one line as you reach it: what is
   done, what is next. If your session dies, the next run resumes from it.
+- The bullets under the item's `## Done when` are its criteria
+  (`SW-12#criteria`). Tick each as you meet it, with one piece of
+  evidence: `{"item": "SW-12", "tick": {"criterion": 2, "commit":
+  "abc1234"}}`, or `check`, or `note`. A pass with one still open needs a
+  note that says why.
 - A claim that ends before you finish tells your person and the owner.
   Finish, or let go; never leave a claim to run out.
 - An answer that says your session went quiet and another run took an

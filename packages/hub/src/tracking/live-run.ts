@@ -17,6 +17,8 @@ import { classOf } from './kinds.ts';
 import { checkMove, membersOf, namedBy } from './gate.ts';
 import { findItem, requireAuthor, requireNotManaged } from './access.ts';
 import { commit, repeat, type WriteAnswer } from './write.ts';
+import { bodyOf } from './read.ts';
+import { runTicks } from './criteria.ts';
 import { NEEDS_SOMEONE, NEXT_ROUND, NOTE_MAX, RUN_ACTS, RUN_OUTCOMES, RUN_TEXT_MAX, STEP_STATUSES, needsSomeone, type EventData, type RunAct } from './state.ts';
 
 const line = z.string().trim().min(1).max(300);
@@ -60,10 +62,12 @@ export async function reportRun(ctx: AppContext, p: Principal, ref: string, repo
   const run = report.run ?? (p.run || (p.agent ? runOf(p) : undefined));
   if (!run) throw badRequest('name the run: run, or the run header your session sends');
   const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
+  const body = report.event === 'ended' && report.evidence?.length ? await bodyOf(ctx, f.item) : '';
   return commit({ ctx, p, key }, f.item.id, async (_tx, before) => {
     const s = before!;
     const live = s.live;
     let data: EventData;
+    let met: EventData[] = [];
     let said: string;
     if (report.event === 'started') {
       const { event: _event, run: _run, round, runtime, trigger, ...rest } = report;
@@ -80,10 +84,11 @@ export async function reportRun(ctx: AppContext, p: Principal, ref: string, repo
       } else {
         const { event: _event, run: _run, outcome, cost, ...rest } = report;
         data = { type: 'run-ended', run, outcome, ...given(rest), ...(cost ? { cost: { amount: cost.amount, currency: cost.currency, ...(cost.tokens !== undefined ? { tokens: cost.tokens } : {}) } } : {}) };
-        said = `run ${run} on ${s.key} ended ${outcome}${NEEDS_SOMEONE.includes(outcome) ? `; it asks for a person${rest.retry === false ? ', and trying again will not help' : ''}` : ''}`;
+        met = runTicks(body, s.ticks, rest.evidence);
+        said = `run ${run} on ${s.key} ended ${outcome}${NEEDS_SOMEONE.includes(outcome) ? `; it asks for a person${rest.retry === false ? ', and trying again will not help' : ''}` : ''}${met.length ? `; its evidence met ${met.length === 1 ? 'a criterion' : `${met.length} criteria`} (${s.key}#criteria)` : ''}`;
       }
     }
-    return { events: [{ id: s.id, data }], line: said, key: s.key, named: (x) => namedBy(f.kind.definition, x, members) };
+    return { events: [{ id: s.id, data }, ...met.map((m) => ({ id: s.id, data: m }))], line: said, key: s.key, named: (x) => namedBy(f.kind.definition, x, members) };
   });
 }
 

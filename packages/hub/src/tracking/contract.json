@@ -346,6 +346,21 @@
     ]
   },
   {
+    "method": "post",
+    "path": "/items/:item/ticks",
+    "params": [
+      "item"
+    ],
+    "query": [],
+    "body": [
+      "criterion",
+      "commit",
+      "check",
+      "note",
+      "open"
+    ]
+  },
+  {
     "method": "get",
     "path": "/items/:item/measure",
     "params": [

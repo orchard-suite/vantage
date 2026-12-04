@@ -23,6 +23,7 @@ import { eventWhat } from '../tracking/event-text.ts';
 import { tookText } from '../tracking/runs-text.ts';
 import { whenText } from '../day.ts';
 import { money, runHref, shortWhen } from './floor-card.ts';
+import { criterionLi, metWords } from './criteria-view.ts';
 
 /** An asker's face and name. */
 export function askerLine(a: Asker, size: 'sm' | 'md' = 'sm'): string {
@@ -97,7 +98,7 @@ const ASK: Partial<Record<DeskRow['form'], string>> = {
 
 /** A check's item: its key and state, then what done means, or its first lines when it does not say. */
 function checkCard(i: ItemFacts): string {
-  const what = i.done.length ? `<h3>Done when</h3><ul class="sg-list">${i.done.map((d) => `<li>${escapeHtml(d)}</li>`).join('')}</ul>` : i.excerpt ? `<p class="sg-ex">${escapeHtml(i.excerpt)}</p>` : '';
+  const what = i.done.length ? `<h3>Done when <span class="ct">${metWords(i.done)}</span></h3><ol class="crit-list">${i.done.map((c) => criterionLi(c)).join('')}</ol>` : i.excerpt ? `<p class="sg-ex">${escapeHtml(i.excerpt)}</p>` : '';
   return `<section class="sg-card"><header>${keyChip(i.key, i.href, { title: i.title, mark: { ring: 'in-progress' } })}<span class="sg-pill">${escapeHtml(i.state)}</span></header>${what}</section>`;
 }
 

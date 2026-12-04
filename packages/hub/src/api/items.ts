@@ -27,6 +27,7 @@ import { measure } from '../tracking/measure.ts';
 import { attest } from '../tracking/attest.ts';
 import { discard, restore } from '../tracking/discard.ts';
 import { holds } from '../tracking/recheck.ts';
+import { tick } from '../tracking/tick.ts';
 import { MARKS } from '../tracking/footing.ts';
 import { isGoal, readingsOf } from '../tracking/goal.ts';
 import { goalsView } from '../tracking/goals-view.ts';
@@ -69,6 +70,7 @@ const AttestBody = z.object({ points: z.number(), note: z.string() }).strict();
 const DiscardBody = z.object({ note: z.string(), to: z.string().optional(), dryRun: z.boolean().optional() }).strict();
 const RestoreBody = z.object({ note: z.string().optional() }).strict();
 const HoldsBody = z.object({ note: z.string().optional(), change: z.string().min(1).max(300).optional(), version: z.string().min(1).max(100).optional() }).strict();
+const TickBody = z.object({ criterion: z.union([z.number().int().min(1), z.string().min(1).max(1000)]), commit: z.string().optional(), check: z.string().optional(), note: z.string().optional(), open: z.boolean().optional() }).strict();
 const LinkBody = z.object({ rel: z.string(), target: z.string(), remove: z.boolean().optional(), share: z.number().min(0).max(100).optional() }).strict();
 const AppBody = z.object({ clientId: z.string().min(1).max(200), name: z.string().min(1).max(200), workspace: z.string(), kinds: z.array(z.string()).max(50) }).strict();
 const KindBody = z.object({ yaml: z.string().max(500_000), workspace: z.string().optional() }).strict();
@@ -88,6 +90,7 @@ const BatchBody = z.object({
         DiscardBody.extend({ verb: z.literal('discard'), item: z.string(), key: z.string().min(1).max(200) }),
         RestoreBody.extend({ verb: z.literal('restore'), item: z.string(), key: z.string().min(1).max(200) }),
         HoldsBody.extend({ verb: z.literal('holds'), item: z.string(), key: z.string().min(1).max(200) }),
+        TickBody.extend({ verb: z.literal('tick'), item: z.string(), key: z.string().min(1).max(200) }),
       ]),
     )
     .min(1)
@@ -247,6 +250,8 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   app.post('/items/:item/restore', async (c) => answer(c, await restore(ctx, principal(c), item(c), await body(c, RestoreBody), idempotencyKey(c))));
   reg.add({ method: 'post', path: '/items/:item/holds', summary: 'holds: a stale item still holds as approved (VAN-3111): what moved under it is judged at the version it has now, and the queue offers it again; 409 when nothing moved. To say it does not, move it back to be shaped with a note', tag: 'items', params: ['item'], body: { note: 'optional: why it still holds', change: 'optional: judge only the thing that moved by this name, as #footing names it', version: 'optional, with change: the version you read, as a recheck run\'s trigger names it; 409 when it moved again since' }, auth: 'viewer' });
   app.post('/items/:item/holds', async (c) => answer(c, await holds(ctx, principal(c), item(c), await body(c, HoldsBody), idempotencyKey(c))));
+  reg.add({ method: 'post', path: '/items/:item/ticks', summary: "tick: a criterion of the item's Done when is met (VAN-0007), with one piece of evidence; open: true takes the tick back, with a note that says why. A criterion is a bullet under the body's ## Done when; a reworded one reads as open until it is ticked again", tag: 'items', params: ['item'], body: { criterion: 'its place in the list, from 1, or its words', commit: 'evidence: the SHA, or repository@sha, that met it', check: 'evidence: the check that showed it, a name or a link', note: 'evidence: how it was met; with open, why it is open again', open: 'optional: true takes the tick back' }, auth: 'viewer' });
+  app.post('/items/:item/ticks', async (c) => answer(c, await tick(ctx, principal(c), item(c), await body(c, TickBody), idempotencyKey(c))));
 
   reg.add({ method: 'get', path: '/items/:item/measure', summary: "A goal's measures and attestations, newest first: part measured with the value, or part attested with the points, when, who set it or the source it was read from, and why; before=<position> reads on", tag: 'items', params: ['item'], query: ['before', 'limit'], auth: 'viewer' });
   app.get('/items/:item/measure', async (c) => {
@@ -281,7 +286,7 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   reg.add({ method: 'post', path: '/items/:item/links', summary: 'link: came-from, part-of, waits-on, relates to, or duplicates an item, toward a milestone or a goal, a box or a view (workspace/document#id), or a decision record; remove: true takes one away', tag: 'items', params: ['item'], body: { rel: 'came-from, part-of, waits-on, toward, relates, duplicates, box, view, or decision', target: 'what it links to', remove: 'optional', share: 'optional: a goal linked part-of a goal, its share of that parent, 0 to 100 (VAN-3104)' }, auth: 'author' });
   app.post('/items/:item/links', async (c) => answer(c, await link(ctx, principal(c), item(c), await body(c, LinkBody), idempotencyKey(c))));
 
-  reg.add({ method: 'post', path: '/items/batch', summary: 'Several writes in one request; each commits alone with its own key, and the answer says in a line each which landed', tag: 'items', body: { actions: '[{verb: put | move | hold | release | note | link | measure | attest | discard | restore | holds, key, ...that verb\'s body, item}]' }, auth: 'user' });
+  reg.add({ method: 'post', path: '/items/batch', summary: 'Several writes in one request; each commits alone with its own key, and the answer says in a line each which landed', tag: 'items', body: { actions: '[{verb: put | move | hold | release | note | link | measure | attest | discard | restore | holds | tick, key, ...that verb\'s body, item}]' }, auth: 'user' });
   app.post('/items/batch', async (c) => {
     const p = principal(c);
     const { actions } = await body(c, BatchBody);
@@ -319,6 +324,8 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
               return restore(ctx, p, a.item, { note: a.note }, key);
             case 'holds':
               return holds(ctx, p, a.item, { note: a.note, change: a.change, version: a.version }, key);
+            case 'tick':
+              return tick(ctx, p, a.item, a, key);
           }
         })();
         void verb;

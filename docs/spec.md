@@ -2043,6 +2043,17 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   start: not started, unclaimed, not stale, with waits-on links that are
   all closed. A move that closes an item names what it freed, and each
   freed item shows on its owner's Desk with no email.
+- **Criteria.** The bullets under an item's `## Done when` are its
+  criteria, read from the body and never kept apart from it (VAN-0007).
+  A tick is an event that names a criterion's words and one piece of
+  evidence (a commit, a check, or a note); `item_rows` keeps the fold.
+  A reworded line reads as open again. A person ticks on the item's
+  page, an agent with the `tick` item action, and a run's end ticks each
+  line its evidence names with proof. The card counts what is met, and
+  `#criteria` lists each with its evidence. A pass with one open (a
+  check's pass, or a move into done that proof does not make) needs a
+  note, and its event keeps the criteria that were open. The Desk's
+  check shows each criterion with what met it.
 - **Due dates.** The hub reads the dates a shipped base declares. A work
   item's `due` is when it is owed: overdue when it falls before today,
   due soon from today through `DUE_SOON_DAYS` (default 3) after it, both

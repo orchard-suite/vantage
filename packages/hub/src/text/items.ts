@@ -40,6 +40,7 @@ import { mirrorOfWorkspace } from '../sources/mirror.ts';
 import { measurePart, towardPart } from './goal-text.ts';
 import { trackerName } from '../tracking/mirrored.ts';
 import { frontierOf, frontierText } from '../tracking/frontier.ts';
+import { criteriaOf, criteriaText } from '../tracking/criteria.ts';
 
 const n = (x: number): string => x.toLocaleString('en-US');
 
@@ -62,14 +63,14 @@ export async function itemThing(ctx: AppContext, p: Principal, key: string): Pro
   return { address: f.item.key, version: String(f.item.position), text: itemText(card, await bodyOf(ctx, f.item), link), kind: 'markdown', link };
 }
 
-const PARTS = ['parts', 'notes', 'history', 'runs', 'links', 'files', 'diff', 'forecast', 'measure', 'toward', 'footing', 'frontier'] as const;
+const PARTS = ['parts', 'notes', 'history', 'runs', 'links', 'files', 'diff', 'forecast', 'measure', 'toward', 'footing', 'frontier', 'criteria'] as const;
 
 /** The most parts one `#parts` read lists. */
 const PARTS_MAX = 500;
 
 /** A part of an item that is not a run of its text: its notes, history, runs, links, or files, a page at a time. `history<120` reads on before position 120. */
 export async function itemPart(ctx: AppContext, p: Principal, key: string, part: string): Promise<string | undefined> {
-  const m = /^(parts|notes|history|runs|links|files|diff|forecast|measure|toward|footing|frontier)(?:<(\d+))?$/.exec(part);
+  const m = /^(parts|notes|history|runs|links|files|diff|forecast|measure|toward|footing|frontier|criteria)(?:<(\d+))?$/.exec(part);
   if (!m) return undefined;
   const f = await findItem(ctx, p, key);
   const before = m[2] ? Number(m[2]) : undefined;
@@ -103,6 +104,8 @@ export async function itemPart(ctx: AppContext, p: Principal, key: string, part:
       return footingPart(ctx, p, f.item);
     case 'frontier':
       return frontierText(await frontierOf(ctx, p, f));
+    case 'criteria':
+      return criteriaText(f.item.key, criteriaOf(await bodyOf(ctx, f.item), f.item.ticks));
     case 'files': {
       const files = await filesOf(ctx, f);
       return [`${f.item.key} files: ${files.length}`, ...files.map((x) => `${x.name}  ${x.contentType}  ${n(x.size)} bytes  ${ctx.config.PUBLIC_URL}/api/v1/items/${f.item.key}/files/${x.id}`)].join('\n');
@@ -202,7 +205,7 @@ export async function itemOutline(ctx: AppContext, p: Principal, key: string): P
     ...(c.hasBody ? [`body: ${n(body.length)} chars${hs.length ? '' : ', no headings'}`, ...hs] : []),
     ...(c.related.chain.length ? [`parents: ${c.related.chain.map((x) => x.key).join(' > ')}`] : []),
     ...(c.related.partsTotal ? [`parts: ${c.related.partsTotal}, ${c.related.partsDone} done (${c.key}#parts)`] : []),
-    `reads: ${c.key}#parts ${c.related.partsTotal}${c.related.partsTotal ? ', #frontier' : ''}, #notes ${c.counts.notes}, #history ${c.counts.events}, #links ${c.counts.links}, #files ${c.counts.files}${c.forecast ? ', #forecast' : ''}${c.goal ? `, #measure ${c.goal.measure.readings}, #toward ${c.goal.toward.total}` : ''}`,
+    `reads: ${c.key}#parts ${c.related.partsTotal}${c.related.partsTotal ? ', #frontier' : ''}${c.criteria ? `, #criteria ${c.criteria.length}` : ''}, #notes ${c.counts.notes}, #history ${c.counts.events}, #links ${c.counts.links}, #files ${c.counts.files}${c.forecast ? ', #forecast' : ''}${c.goal ? `, #measure ${c.goal.measure.readings}, #toward ${c.goal.toward.total}` : ''}`,
   ].join('\n');
 }
 

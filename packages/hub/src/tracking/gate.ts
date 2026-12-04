@@ -72,6 +72,8 @@ export interface Given {
   readonly revision?: string | undefined;
   /** The day the mover attests the work was done, YYYY-MM-DD (VAN-3038). */
   readonly on?: string | undefined;
+  /** The criteria of its Done when not met yet, each as `n. words` (VAN-0007). */
+  readonly open?: readonly string[] | undefined;
 }
 
 /**
@@ -223,6 +225,8 @@ export function checkMove(def: KindDef, item: ItemState, to: string, caller: Cal
     const any = choices.map((x) => needWords(x).why.replace(/ first\b.*$/, '')).join(' or ');
     return refuse(`${move.label ?? `the move to ${to}`} needs ${any} first`, `Add ${any} first.`);
   }
+  // A pass with a criterion still open says why in its note (VAN-0007).
+  if (given.open?.length && passes(def, move) && !given.note?.trim()) return refuse(`${item.key} has ${given.open.length === 1 ? 'a criterion' : `${given.open.length} criteria`} of its Done when open (${given.open.join('; ')}); ${move.label ?? 'this move'} with one open needs a note that says why, or tick each with its evidence first`, 'Say why it passes with a criterion still open.');
   if (given.on !== undefined) {
     if (!attests(def, move)) return refuse(`${move.label ?? `the move to ${to}`} takes no day (on); only a report-done move says when the work was done`, 'This step takes no date.');
     const today = dayOf();
@@ -231,6 +235,16 @@ export function checkMove(def: KindDef, item: ItemState, to: string, caller: Cal
     if (given.on > today) return refuse(`on ${given.on} is after today, ${today}; the work was done on a day that has come`, "The date can't be in the future.");
   }
   return { ok: true, move };
+}
+
+/**
+ * Whether a move passes the item as done when its criteria say
+ * (VAN-0007): a check's pass, made by someone other than the worker, or a
+ * person's or agent's move into done. A move only proof makes reads its
+ * proof instead.
+ */
+export function passes(def: KindDef, move: LifecycleMove): boolean {
+  return !!move.independent || (classOf(def, move.to) === 'done' && !(move.who ?? []).includes('proof'));
 }
 
 /** Who an item names: its asker, its owner, the person whose agent it is delegated to, its holders, and the people and teams a role on a move out of its state resolves to. */
