@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.168.0](https://github.com/orchard-suite/vantage/compare/v4.167.0...v4.168.0) (2026-12-04)
+
+### Features
+
+* **vantage:** bundles share chosen knowledge ([7c49193](https://github.com/orchard-suite/vantage/commit/7c4919354a3f17131530016cd782188ebe8dfa58))
+
 ## [4.167.0](https://github.com/orchard-suite/vantage/compare/v4.166.1...v4.167.0) (2026-12-04)
 
 ### Features
