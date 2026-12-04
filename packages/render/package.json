@@ -8,7 +8,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./engine": "./src/engine.ts",
-    "./lent": "./src/lent.ts"
+    "./lent": "./src/lent.ts",
+    "./restricted": "./src/doc-restricted.ts"
   },
   "dependencies": {
     "@resvg/resvg-js": "^2.6.2",

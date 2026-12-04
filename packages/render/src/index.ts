@@ -18,6 +18,7 @@ export { familyFor, kitCss, markSvg } from './kit.ts';
 export { brandAsset } from './brand.ts';
 export { renderDoc, anchorSlug, type AwayMention, type DocAway, type DocPage, type DocHeading, type DocLink, type DocSection } from './doc.ts';
 export { docCoverage, COVERAGE_CHECKS, type CoverageCheck } from './doc-coverage.ts';
+export { hasRestricted, RESTRICTED_CSS, withoutRestricted } from './doc-restricted.ts';
 export { docAway, docDiagnostics, docEntry, docFileRef, docPage, docPages, docText, documentFiles } from './doc-pages.ts';
 export { deckDiagnostics, deckFiles, deckViews, drawDeck, type DrawnDeck, type DrawnSlide } from './deck/deck.ts';
 export { coverSlide, deckSheet, stackSlides } from './deck/draw.ts';

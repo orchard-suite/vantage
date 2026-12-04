@@ -7,6 +7,7 @@ import type { OpenApiRegistry } from './openapi.ts';
 import { body, scopedDocument, scopedDocumentById, who, type DocumentScope } from './common.ts';
 import { mayDeleteDocument, requireDelete, requireWorkspace } from '../authz.ts';
 import { inSession } from '../areas/area.ts';
+import { openCopy } from '../areas/open-copy.ts';
 import { movedAct } from '../desk/acts.ts';
 import { deleteDocument } from '../documents/delete.ts';
 import { moveDocument } from '../documents/move.ts';
@@ -136,6 +137,13 @@ export function documentRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
     const moved = await moveDocument(ctx, { orgId: scope.p.orgId, userId: scope.p.userId, who: who(scope.p), surface: scope.p.surface, inSession: inSession(scope.p) }, scope.document, { workspace: to, slug: input.slug });
     await movedAct(ctx, scope.p, scope.document, to);
     return c.json({ id: moved.id, slug: moved.slug, workspace: to.slug, url: `/w/${encodeURIComponent(to.slug)}/${encodeURIComponent(moved.slug)}` });
+  });
+
+  reg.add({ method: 'post', path: '/documents/:id/open-copy', summary: "Make the open copy of a document in the caller's own restricted area: a new document in their personal space, without the restricted blocks (`::: restricted` to `:::`) of its pages. Only its person does this, by their own hand; the restricted document stays whole.", tag: 'documents', params: ['id'], auth: 'author' });
+  app.post('/documents/:id/open-copy', async (c) => {
+    const scope = await scopedDocumentById(ctx, c, 'author');
+    const made = await openCopy(ctx, scope.p, who(scope.p), scope.workspace, scope.document);
+    return c.json({ id: made.document.id, slug: made.document.slug, workspace: made.workspace.slug, cut: made.cut, url: `/w/${encodeURIComponent(made.workspace.slug)}/${encodeURIComponent(made.document.slug)}` }, 201);
   });
 
   reg.add({ method: 'get', path: `${base}/:doc/versions`, summary: 'Version history, newest first', tag: 'versions', params: ['workspace', 'doc'], query: ['limit'], auth: 'viewer' });

@@ -13,7 +13,7 @@ describe('the Journal tab', () => {
     const page = async (q: string): Promise<string> => (await t.app.request(`/w/${ws}?tab=journal${q}`, { headers: me.headers })).text();
 
     const today = await page('');
-    expect(today).toContain('?tab=journal" aria-current="page"><span class="t">Journal</span>');
+    expect(today).toMatch(/\?tab=journal" aria-current="page"><svg[^>]*>.*?<\/svg><span class="t">Journal<\/span>/);
     expect(today).toContain(`/journal/${dayOf()}" data-revision="${EMPTY_REVISION}"`);
     expect(today).toContain('<span class="pill">Today</span>');
     expect(today).toContain('Nothing written on this day yet.');
@@ -58,13 +58,13 @@ describe('the Journal tab', () => {
     const me = await t.bearer('ada');
     await t.json('/api/v1/workspaces', { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Team', slug: 'team' }) });
     const html = async (q: string): Promise<string> => (await t.app.request(`/w/team${q}`, { headers: me.headers })).text();
-    expect(await html('')).not.toContain('?tab=journal" aria-current="page"><span class="t">Journal</span>');
+    expect(await html('')).not.toMatch(/\?tab=journal" aria-current="page"><svg[^>]*>.*?<\/svg><span class="t">Journal<\/span>/);
     const settings = await (await t.app.request('/settings/spaces/team', { headers: me.headers })).text();
     expect(settings).toContain('data-ws-setting="journal"');
     expect(settings).toContain('<button type="button" aria-pressed="true" data-value="off">Off</button>');
     await t.json('/api/v1/workspaces/team', { method: 'PATCH', headers: me.headers, body: JSON.stringify({ settings: { journal: 'on' } }) });
     const journal = await html('?tab=journal');
-    expect(journal).toContain('?tab=journal" aria-current="page"><span class="t">Journal</span>');
+    expect(journal).toMatch(/\?tab=journal" aria-current="page"><svg[^>]*>.*?<\/svg><span class="t">Journal<\/span>/);
     expect(journal).toContain('Nothing written on this day.');
     expect(journal).not.toContain('id="jr-text"');
     expect((await t.json(`/api/v1/workspaces/team/journal/${DAY}`, { method: 'PUT', headers: me.headers, body: JSON.stringify({ text: 'x' }) })).status).toBe(403);

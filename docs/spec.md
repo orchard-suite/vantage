@@ -789,8 +789,18 @@ export interface IndexTarget {
   never in a background run. An agent finds the area only by its name.
   Once a run reads it, that run writes only in restricted workspaces until
   its person clears the mark with a reason (`vantage_workspaces` action
-  `unmark`). The area keeps its own journal, and its person's journal day
-  on the hub shows the area's day under its own heading, to them alone.
+  `unmark`). The area keeps its own journal, stored apart. A passage a
+  move puts there is cut from every version of the open day, and the hub
+  keeps where it sat (`area_passages`), so its person's journal day shows
+  it in place as a marked block, to them alone; the rest of what the area
+  wrote that day follows the day. The area's own journal opens on its last
+  written day. A page marks a restricted block with `::: restricted` and
+  `:::`, drawn as a marked block. Its person makes the open copy of a
+  document in their area (`POST /api/v1/documents/:id/open-copy`, or the
+  document's menu): a new document in their personal space without those
+  blocks, by their own hand, never an agent or a background run, audited
+  as `document.open-copy`. Journal is a line of a space's panel beside
+  Room, never under More.
   Turning the area off archives it whole; turning it on again brings it
   back.
 - Roles: org admin (everything), org reader, workspace author, workspace

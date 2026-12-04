@@ -24,6 +24,7 @@ import MarkdownIt from 'markdown-it';
 import type Token from 'markdown-it/lib/token.mjs';
 import { asideOf, isDocumentPath, KEYS_MAX, splitKeys, termKey, type KeyLinks } from '@vantage/model';
 import { awayHref, splitAway } from './away.ts';
+import { restrictedBlocks } from './doc-restricted.ts';
 
 export interface DocHeading {
   /** The heading's anchor: its `{#id}`, else a slug of its text. */
@@ -167,6 +168,7 @@ function sameMention(a: AwayMention): (b: AwayMention) => boolean {
 
 function build(): MarkdownIt {
   const md = new MarkdownIt({ html: false, linkify: true, typographer: false });
+  restrictedBlocks(md);
   // Only written addresses become links: a file name such as README.md is not a site.
   md.linkify.set({ fuzzyLink: false });
   const esc = md.utils.escapeHtml;

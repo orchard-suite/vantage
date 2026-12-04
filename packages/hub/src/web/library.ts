@@ -48,8 +48,8 @@ export function starButton(d: HomeDocument): string {
 }
 
 /** The card's menu: move to a folder (authors, on a workspace page) and delete (as the workspace's rule lets), with a second step to confirm. */
-export function moreMenu(d: HomeDocument, folders: readonly LibraryFolder[] | undefined, deletable: boolean): string {
-  if (!folders && !deletable) return '';
+export function moreMenu(d: HomeDocument, folders: readonly LibraryFolder[] | undefined, deletable: boolean, restricted = false): string {
+  if (!folders && !deletable && !restricted) return '';
   const id = escapeHtml(d.id);
   const name = escapeHtml(d.name);
   let move = '';
@@ -62,7 +62,9 @@ export function moreMenu(d: HomeDocument, folders: readonly LibraryFolder[] | un
   const del = deletable
     ? `${move ? '<div role="separator"></div>' : ''}<button type="button" role="menuitem" class="bad" data-ask-delete>${ico('trash', 14)}<span>Delete diagram</span></button><div class="del-ask" hidden><p>Delete <b>${name}</b> with its history, comments, and links? You cannot undo this.</p><div class="del-acts"><button class="btn ghost sm" type="button" data-ask-cancel>Keep it</button><button class="btn danger sm" type="button" data-delete="/api/v1/documents/${encodeURIComponent(d.id)}">Delete</button></div></div>`
     : '';
-  return `<details class="card-more"><summary class="btn ghost sm icon" aria-label="More for ${name}" title="More">${ico('more', 15)}</summary><div class="menu" role="menu">${move}${del}</div></details>`;
+  // In a person's own restricted area: a copy in their personal space without the restricted blocks (VAN-2025).
+  const open = restricted ? `<button type="button" role="menuitem" data-open-copy="${id}" title="A copy in your space, without the restricted blocks">${ico('copy', 14)}<span>Make an open copy</span></button>${move || del ? '<div role="separator"></div>' : ''}` : '';
+  return `<details class="card-more"><summary class="btn ghost sm icon" aria-label="More for ${name}" title="More">${ico('more', 15)}</summary><div class="menu" role="menu">${open}${move}${del}</div></details>`;
 }
 
 export interface LibraryFolder {
@@ -81,6 +83,7 @@ export interface LibraryFolder {
 export const LIBRARY_SCRIPT = `(function(){var m=document.querySelector('meta[name=csrf]');function call(method,url,body){var h={};if(m)h['x-csrf-token']=m.content;if(body)h['content-type']='application/json';return fetch(url,{method:method,headers:h,credentials:'same-origin',body:body?JSON.stringify(body):undefined}).then(function(r){if(!r.ok)return r.json().then(function(j){throw new Error((j.details&&j.details.say)||j.error||'That did not work.')});return r})}
 function say(t){var x=document.getElementById('toast');if(!x)return;x.querySelector('span').textContent=t;x.hidden=false;setTimeout(function(){x.hidden=true},3500)}
 document.addEventListener('click',function(e){var s=e.target.closest('[data-star]');if(s){e.preventDefault();var on=s.getAttribute('aria-pressed')!=='true';s.setAttribute('aria-pressed',String(on));call(on?'PUT':'DELETE','/api/v1/documents/'+encodeURIComponent(s.getAttribute('data-star'))+'/star').then(function(){s.title=on?'Starred':'Star'}).catch(function(x){s.setAttribute('aria-pressed',String(!on));say(x.message)});return}
+var oc=e.target.closest('[data-open-copy]');if(oc){e.preventDefault();oc.disabled=true;call('POST','/api/v1/documents/'+encodeURIComponent(oc.getAttribute('data-open-copy'))+'/open-copy').then(function(r){return r.json()}).then(function(j){location.href=j.url}).catch(function(x){oc.disabled=false;say(x.message)})}
 var mv=e.target.closest('[data-move]');if(mv){e.preventDefault();var f=mv.getAttribute('data-folder');call('PUT','/api/v1/documents/'+encodeURIComponent(mv.getAttribute('data-move'))+'/folder',{folderId:f||null}).then(function(){location.reload()}).catch(function(x){say(x.message)})}});
 document.addEventListener('submit',function(e){var f=e.target.closest('form[data-submit]');if(!f)return;e.preventDefault();var b={};[].forEach.call(f.elements,function(el){if(el.name)b[el.name]=el.value});var go=f.querySelector('button[type=submit],button:not([type])');if(go)go.disabled=true;
 call(f.getAttribute('data-method')||'POST',f.getAttribute('data-submit'),b).then(function(r){return r.status===204?{}:r.json()}).then(function(j){var next=f.getAttribute('data-next');if(next){location.href=next}else{location.reload()}}).catch(function(x){say(x.message);if(go)go.disabled=false})});

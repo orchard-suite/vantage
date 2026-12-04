@@ -3,6 +3,7 @@
  * names a view to read with. The page's contents list rides at its right,
  * or behind a button where there is no room.
  */
+import { RESTRICTED_CSS } from '@vantage/render/restricted';
 import { COMPACT } from './compact.ts';
 export const READ_STYLES = `
 .v-read{position:absolute;inset:0;z-index:3;display:none;background:var(--bg);min-width:0}
@@ -39,6 +40,7 @@ export const READ_STYLES = `
 .v-prose blockquote{border-left:3px solid var(--line2);padding:2px 0 2px 14px;color:var(--ink2)}
 .v-prose hr{border:none;border-top:1px solid var(--line);margin:2em 0}
 .v-prose img{max-width:100%;border-radius:var(--r-m)}
+${RESTRICTED_CSS}
 .v-table{overflow:auto;border:1px solid var(--line);border-radius:var(--r-m)}
 .v-table table{border-collapse:collapse;width:100%;font-size:var(--fs-m)}
 .v-table th,.v-table td{text-align:left;vertical-align:top;padding:7px 11px;border-bottom:1px solid var(--line)}

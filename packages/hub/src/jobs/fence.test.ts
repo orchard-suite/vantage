@@ -7,8 +7,9 @@ import { requireWorkspace } from '../authz.ts';
 import { makeRule } from './rules.ts';
 import { liveInstalls } from './install.ts';
 import { switchInstall } from './install-write.ts';
-import { dayText, writeDay } from '../journal/store.ts';
+import { dayText, dayVersion, dayVersions, writeDay } from '../journal/store.ts';
 import { movePassage } from '../journal/passage.ts';
+import { interlace } from '../web/journal-page.ts';
 import { openActs } from '../desk/acts.ts';
 
 const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
@@ -46,6 +47,19 @@ describe('a fenced job', () => {
     const moved = { area: await requireWorkspace(t.ctx.db, bob.principal, areaSlug, 'author') };
     expect((await dayText(t.ctx, home, DAY)).text).toBe('## Morning\n\nShipped the board filter.\n\n## Evening\n\nRead the plan.\n');
     expect((await dayText(t.ctx, moved.area, DAY)).text).toBe(`${SECRET}\n`);
+    // No version of the open day still holds the passage (VAN-2025).
+    for (const v of await dayVersions(t.ctx, home.id, DAY)) expect((await dayVersion(t.ctx, home, DAY, v.id)).text).not.toContain('4 percent');
+    // Its person's journal page shows it where it was written, marked, between the parts around it; nobody else's does.
+    const page = await (await t.app.request(`/w/${homeSlug}?tab=journal&day=${DAY}`, { headers: bob.headers })).text();
+    const [morning, pay, evening] = [page.indexOf('Shipped the board filter'), page.indexOf('4 percent'), page.indexOf('Read the plan')];
+    expect(morning).toBeGreaterThan(0);
+    expect(pay).toBeGreaterThan(morning);
+    expect(evening).toBeGreaterThan(pay);
+    expect(page).toContain('class="jr-area-tag"');
+    const admin = await (await t.app.request(`/w/${homeSlug}?tab=journal&day=${DAY}`, { headers: ada.headers })).text();
+    expect(admin).toContain('Shipped the board filter');
+    expect(admin).not.toContain('4 percent');
+    expect(admin).not.toContain('class="jr-area-tag"');
     expect((await refusal(movePassage(t.ctx, job, homeSlug, DAY, 'not on the page', areaSlug))).status).toBe(400);
     expect((await refusal(movePassage(t.ctx, job, homeSlug, DAY, '## Morning', 'shop-floor'))).status).toBe(403);
 
@@ -57,5 +71,13 @@ describe('a fenced job', () => {
     expect(undone.status).toBe(200);
     expect((await dayText(t.ctx, home, DAY)).text).toBe(PAGE);
     expect((await dayText(t.ctx, moved.area, DAY)).text).toBe('');
+    expect((await t.ctx.db.query('select 1 as x from area_passages')).length).toBe(0);
+  });
+
+  test('a passage whose place is gone, and what else the area wrote, reads after the day', () => {
+    const open = 'One.\n\nTwo.\n';
+    const r = interlace(open, 'Kept.\n\nLost.\n\nA report.', [{ text: 'Kept.', anchor: 'One.' }, { text: 'Lost.', anchor: 'Gone words.' }]);
+    expect(r.parts).toEqual([{ restricted: false, text: 'One.' }, { restricted: true, text: 'Kept.' }, { restricted: false, text: 'Two.' }]);
+    expect(r.rest).toBe('Lost.\n\nA report.');
   });
 });

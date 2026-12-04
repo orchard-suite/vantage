@@ -495,6 +495,7 @@ In the Markdown:
 | `[[term:Cost Plus]]`, `[[term:cost-plus\|our price]]`, or `[our price](term:cost-plus)` | name a glossary term; on a hub it links the nearest definition, shown on hover (see Glossary) |
 | `SW-12` or `SHOP-2001`, written bare | on a hub, a key that names an item or a record the reader may open links to it; any other key, and anything in code or already a link, stays as written |
 | `[[map>orders-api]]`, `[words](view:map>requests)`, `![caption](view:map>requests)` | name a box, link a view or heading, or embed a view of another document of the same workspace: its slug, then `>`, then what you would write in that document |
+| `::: restricted` on a line of its own, then the words, then `:::` on a line of its own | mark a restricted block: the page draws it as a marked block, and the open copy its person makes of a document in their restricted area leaves it out. A block nobody closes runs to the end of the page |
 
 ### Pages and decks across documents
 

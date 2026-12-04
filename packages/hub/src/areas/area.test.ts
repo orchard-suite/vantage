@@ -6,7 +6,9 @@ import type { Principal } from '../auth/principal.ts';
 import type { HttpError } from '../http.ts';
 import { guestLinksAllowed } from '../guest.ts';
 import { moveDocument } from '../documents/move.ts';
-import { documentById } from '../documents/repo.ts';
+import { documentById, headVersion } from '../documents/repo.ts';
+import { readPage } from '../documents/pages.ts';
+import { openCopy } from './open-copy.ts';
 import { unmark } from './mark.ts';
 
 const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
@@ -68,6 +70,12 @@ describe('restricted areas', () => {
     expect(await panel(`/w/${home}`)).toContain(`href="/w/${slug}"`);
     expect(await panel('/library')).not.toContain(`href="/w/${slug}"`);
     expect(await panel('/library')).toContain(`href="/w/${home}"`);
+    // Journal is a line of the space beside Room, never under More.
+    const open = await panel(`/w/${home}`);
+    const journal = open.indexOf(`href="/w/${home}?tab=journal"`);
+    expect(journal).toBeGreaterThan(0);
+    expect(open.indexOf('tn-more') < 0 || journal < open.indexOf('tn-more')).toBe(true);
+    expect(open.lastIndexOf('tab=journal')).toBe(open.indexOf('tab=journal'));
     expect(room).toContain(`href="/w/${home}"`);
     expect(room).not.toContain('(restricted)');
     const settings = await (await t.app.request(`/settings/spaces/${slug}`, { headers: bob.headers })).text();
@@ -119,5 +127,32 @@ describe('restricted areas', () => {
     await requireWorkspace(t.ctx.db, agent, home, 'author');
     const why = await t.ctx.db.query<{ details: { why: string } }>("select details from audit where what = 'area.unmark'");
     expect(why[0]!.details.why).toBe('the summary holds nothing from the area');
+  });
+
+  test('its person makes an open copy of a restricted document: a document in their own space without the restricted blocks; nobody else, no agent, and no run does', async () => {
+    const { t, ada, bob, slug, home } = await world();
+    const yaml = 'title: Week 49\nviews:\n  - { id: report, kind: doc, title: Week 49, file: pages/report.md }\n';
+    const page = '# Week 49\n\nShipped the board filter.\n\n::: restricted\nThe raise is 4 percent.\n:::\n\nNext: the plan.\n';
+    const made = await t.json(`/api/v1/workspaces/${slug}/documents`, { method: 'POST', headers: bob.headers, body: JSON.stringify({ name: 'Week 49', yaml, pages: { 'pages/report.md': page } }) });
+    expect(made.status).toBe(201);
+    const id = (await t.ctx.db.query<{ id: string }>("select id from documents where slug = 'week-49'"))[0]!.id;
+
+    expect((await t.json(`/api/v1/documents/${id}/open-copy`, { method: 'POST', headers: ada.headers })).status).toBe(404);
+    const doc = (await documentById(t.ctx.db, id))!;
+    const area = await requireWorkspace(t.ctx.db, bob.principal, slug, 'author');
+    expect((await refusal(openCopy(t.ctx, agentOf(bob.principal), 'bob', area, doc))).status).toBe(403);
+    expect((await refusal(openCopy(t.ctx, { ...bob.principal, background: { kind: 'routine', ref: 'r1' } }, 'bob', area, doc))).status).toBe(403);
+
+    const copy = await t.json(`/api/v1/documents/${id}/open-copy`, { method: 'POST', headers: bob.headers });
+    expect(copy.status).toBe(201);
+    expect(copy.body).toMatchObject({ workspace: home, cut: 1, url: `/w/${home}/week-49` });
+    const open = (await documentById(t.ctx.db, String(copy.body['id'])))!;
+    expect(await readPage(t.ctx, (await headVersion(t.ctx.db, open))!, 'pages/report.md')).toBe('# Week 49\n\nShipped the board filter.\n\nNext: the plan.\n');
+    // The restricted document stays whole, and the copy is in the audit log.
+    expect(await readPage(t.ctx, (await headVersion(t.ctx.db, doc))!, 'pages/report.md')).toBe(page);
+    expect((await t.ctx.db.query("select 1 as x from audit where what = 'document.open-copy'")).length).toBe(1);
+    // Its own library card offers the copy; its home's cards do not.
+    expect(await (await t.app.request(`/library?space=${slug}`, { headers: bob.headers })).text()).toContain('data-open-copy="');
+    expect(await (await t.app.request(`/library?space=${home}`, { headers: bob.headers })).text()).not.toContain('data-open-copy="');
   });
 });
