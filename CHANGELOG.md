@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.156.0](https://github.com/orchard-suite/vantage/compare/v4.155.2...v4.156.0) (2026-12-04)
+
+### Features
+
+* **vantage:** a job reads its workspace as a feed ([13e04bd](https://github.com/orchard-suite/vantage/commit/13e04bd1bdcc559f85c261f36f3298caa5b36c14))
+
 ## [4.155.2](https://github.com/orchard-suite/vantage/compare/v4.155.1...v4.155.2) (2026-12-04)
 
 ### Bug Fixes
