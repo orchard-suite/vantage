@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.163.0](https://github.com/orchard-suite/vantage/compare/v4.162.0...v4.163.0) (2026-12-04)
+
+### Features
+
+* **vantage:** let a space name its request filers ([4750ced](https://github.com/orchard-suite/vantage/commit/4750ced242bf256167ce5c2c49d54ef16c56874e))
+
+### Bug Fixes
+
+* **vantage:** let a delegated run act as the owner ([a32d26b](https://github.com/orchard-suite/vantage/commit/a32d26b7d0004ed3a363bb38ef585bad0777b5f2))
+
 ## [4.162.0](https://github.com/orchard-suite/vantage/compare/v4.161.3...v4.162.0) (2026-12-04)
 
 ### Features
