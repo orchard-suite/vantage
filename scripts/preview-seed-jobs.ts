@@ -3,7 +3,7 @@
  * a catalog with two templates and a job runtime, both stand-ins on the
  * preview's own network; Ada's restricted area; a classifier job that ran
  * by hand last night and moved a journal passage and two pages into it,
- * which wait on her Desk; a day brief she picked times for; and Bob, whose
+ * which wait on her Desk with the run's report; a day brief she picked times for; and Bob, whose
  * brief is on but waits for his next visit, since the runtime holds no
  * grant for him. Every write goes through the hub's API, the job's as its
  * run would make it.
@@ -86,4 +86,6 @@ export async function seedJobs(t: TestApp, call: Call, ada: Person, bob: Person)
   const job = { ...ada.headers, 'x-vantage-run': run, 'x-vantage-run-kind': `routine:${classifier}` };
   await call(job, 'POST', `/workspaces/${home}/journal/${day}/move`, { passage: PAY });
   for (const id of [salary, review]) await call(job, 'POST', `/documents/${id}/move`, { workspace: area });
+  // Its runtime hands in the run's report, which the hub keeps in the area.
+  await call(job, 'POST', `/jobs/runs/${run}/report`, { summary: 'Moved one journal passage and two pages into your restricted area.', review: ['Pay review, in your journal for today', 'Salary bands'] });
 }

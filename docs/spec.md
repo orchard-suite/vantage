@@ -2475,7 +2475,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   it is a background run (`x-vantage-run-kind`), which is how the hub
   finds the fence; `POST /api/v1/workspaces/~/journal/<day>/move` with
   `{passage}` is the passage move over HTTP, and `GET /api/v1/me` names
-  the person's own area as `area`.
+  the person's own area as `area`. The runtime keeps none of a fenced
+  run's words (VAN-2026): when the run ends it hands them in with
+  `POST /api/v1/jobs/runs/<run>/report` (`{summary, left, review,
+  files}`) as the run's person, and the hub keeps them as the run's page
+  in the person's area, in the folder `<template> runs`, with each file
+  as a page beside it. The Desk's run row links the report.
 - **Proposals.** A change a background run may not make alone, or one a
   person puts before others to accept, is an item of the shipped kind
   `proposal`, and an agent in a session never proposes to its own person

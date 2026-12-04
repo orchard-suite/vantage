@@ -17,6 +17,7 @@ import { installEvents, jobSettings } from '../jobs/install.ts';
 import { changeInstall, holdWorkspace, installJob, InstallSchema, JobSettingsSchema, putJobSettings, removeInstall, setValues, SettingsSchema, switchInstall } from '../jobs/install-write.ts';
 import { liveRules, makeRule, removeRule, RuleSchema } from '../jobs/rules.ts';
 import { runNow } from '../jobs/run-now.ts';
+import { keepReport, ReportSchema } from '../jobs/report.ts';
 import { jobTemplates } from '../jobs/templates.ts';
 import { addressesOf, metered, meterJson, readBack, visibleInstall, visibleInstalls, viewsOf } from '../jobs/view.ts';
 
@@ -84,6 +85,9 @@ export function installRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
 
   reg.add({ method: 'post', path: '/installs/{id}/run', summary: "Run a job once, now, by hand: a personal job's person for themselves, or an admin for a person it serves (person); a workspace job's owner or an admin. The job must be on, and a budget still holds it back (held). With ask, the run is told what to do this once", tag: 'jobs', body: { person: 'address (admin, personal)', ask: 'what to do this once, up to 1000 characters' } });
   app.post('/installs/:id/run', async (c) => c.json(await runNow(ctx, principal(c), c.req.param('id'), await body(c, RunBody)), 202));
+
+  reg.add({ method: 'post', path: '/jobs/runs/{run}/report', summary: "Hand in a fenced job's run report (VAN-2026): its runtime keeps none of the run's words, and the hub keeps them as the run's page in its person's restricted area, in a folder named for the job, linked from the Desk. Called as the run's person with the run's headers, for a run this hub fired from a fenced install; a run keeps one report, and a second hand-in answers the first", tag: 'jobs', body: { summary: 'what the run did', left: 'lines: what it left undone', review: 'lines: what its person should look at', files: '[{name, text}]: text files the run left, each kept as a page beside the report' }, responses: { '200': 'kept; the answer names the report page and the file pages', '403': 'not this run, not its install, or not its person', '409': 'its person has no restricted area' } });
+  app.post('/jobs/runs/:run/report', async (c) => c.json(await keepReport(ctx, principal(c), c.req.param('run'), await body(c, ReportSchema))));
 
   reg.add({ method: 'put', path: '/installs/{id}/values', summary: "Pick values for the settings a job's template offers (VAN-3112), such as when a briefing runs: a personal job's person their own, or an admin for them (person); a workspace job's owner, or an admin, for the workspace", tag: 'jobs', body: { values: '{setting: [choice names]}', person: 'address (admin, personal)' } });
   app.put('/installs/:id/values', async (c) => {
