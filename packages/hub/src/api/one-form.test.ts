@@ -88,7 +88,7 @@ describe('one form per document, for the documents a hub already holds (VAN-3110
     expect(await t.ctx.db.query('select 1 from comments where document_id = $1', [shop])).toEqual([]);
 
     // The page names the deck, which was saved after it, and the link is indexed all the same.
-    const links = await t.ctx.db.query<{ a: string; b: string }>("select d.slug as a, o.slug as b from document_links l join documents d on d.id = l.document_id join documents o on o.id = l.target_document_id where l.kind = 'link' order by 1, 2");
+    const links = await t.ctx.db.query<{ a: string; b: string }>("select d.slug as a, o.slug as b from links l join documents d on d.id = l.source_id join documents o on o.id = l.target_id where l.rel = 'link' order by 1, 2");
     expect(links.map((l) => `${l.a}>${l.b}`)).toEqual(expect.arrayContaining(['how-an-order-works>order-talk']));
 
     const filed = await t.ctx.db.query<{ slug: string; folder: string | null }>('select d.slug, f.name as folder from documents d left join folders f on f.id = d.folder_id order by d.slug');

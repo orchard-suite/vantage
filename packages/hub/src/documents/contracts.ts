@@ -22,7 +22,7 @@ const CONTRACT = /^docs:/m;
 export async function contractHolders(tx: Db, scope: { workspaceId: string; documentId?: string | undefined; names: readonly string[] }): Promise<DocumentRow[]> {
   const rows = await tx.query<DocumentRow & { yaml: string }>(
     `select d.*, v.yaml from documents d join versions v on v.id = d.head_version_id
-       where d.workspace_id = $1 and (d.slug = any($2) or d.id in (select target_document_id from document_links where document_id = $3))`,
+       where d.workspace_id = $1 and (d.slug = any($2) or d.id in (select target_id from links where source_id = $3 and source_kind = 'document' and rel <> 'cites'))`,
     [scope.workspaceId, [...scope.names], scope.documentId ?? null],
   );
   return rows.filter((r) => r.id !== scope.documentId && CONTRACT.test(r.yaml)).map(({ yaml: _, ...doc }) => doc);

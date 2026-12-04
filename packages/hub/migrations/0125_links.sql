@@ -5,7 +5,7 @@
 --
 --   source   the thing that links: a document (its head version) or a record
 --   place    where in it: a box, a page or a deck (view), a record's field (body, related)
---   rel      cites (a record), box, link, or figure (another document's box, view, heading, or picture)
+--   rel      cites (a record), box, link, or figure (another document's box, view, heading, or picture), or beside (a page read beside a picture)
 --   target   the thing it links to, by id; null while the text names nothing yet
 --
 -- An item's links (item_links) and a record's governs links
@@ -19,7 +19,7 @@ create table links (
   version_id text,
   place_kind text not null check (place_kind in ('box', 'page', 'view', 'related', 'body')),
   place_id text not null,
-  rel text not null check (rel in ('cites', 'box', 'link', 'figure')),
+  rel text not null check (rel in ('cites', 'box', 'link', 'figure', 'beside')),
   target_id text,
   -- What the source names, in its canonical text: PREFIX-NNNN, adr:<ULID>, or a box, view, or view#heading of the target document.
   target_ref text not null,
