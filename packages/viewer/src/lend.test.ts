@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
-import { pictureById, lentHref, pickerOrder, type Bundle, type BundleView } from './bundle.ts';
+import { baseOf, pictureById, lentHref, pickerOrder, type Bundle, type BundleView } from './bundle.ts';
 import { lend, wanted } from './lend.ts';
+import { storyPair } from './story-switch.ts';
 
 const view = (id: string, kind: BundleView['kind'], beside?: string): BundleView => ({ id, title: id, kind, svg: '<svg/>', width: 1, height: 1, boxes: [], edges: [], metrics: { score: 1, crossings: 0, notes: [] }, ...(beside !== undefined ? { beside } : {}) });
 
@@ -20,5 +21,17 @@ describe('a page read beside a picture of another document (VAN-3110)', () => {
     expect(lentHref(pic)).toBe('map#requests');
     expect(pickerOrder(bundle.views).map((v) => v.id)).toEqual(['story']);
     expect(pictureById(bundle, 'gone')).toBeUndefined();
+  });
+
+  test('a picture and the page that walks it are one pair, wherever the page lives', () => {
+    const lent = lend('map', [view('requests', 'relation')], undefined);
+    const story = view('story', 'doc', 'map>requests');
+    const pages = { title: 'Story', theme: 'light', views: [story], diagnostics: [], lent: [lent] } satisfies Bundle;
+    expect(storyPair(pages, story, baseOf(pages, story))).toEqual({ on: 'story', picture: 'map#requests', stories: [{ title: 'story', href: '#story' }] });
+    // The diagram hears of the page from the hub, and of a page it still holds from itself.
+    const requests = view('requests', 'relation');
+    const map = { title: 'Map', theme: 'light', views: [requests, view('own', 'doc', 'requests'), view('seam', 'relation')], diagnostics: [], hub: { documentId: 'd', version: 'v', canEdit: false, apiBase: '/api/v1', stories: [{ view: 'requests', document: 'how-it-answers', page: 'story', title: 'How it answers' }] } } satisfies Bundle;
+    expect(storyPair(map, requests, requests)).toEqual({ on: 'picture', picture: '#requests', stories: [{ title: 'own', href: '#own' }, { title: 'How it answers', href: 'how-it-answers#story' }] });
+    expect(storyPair(map, map.views[2], map.views[2])).toBeUndefined();
   });
 });

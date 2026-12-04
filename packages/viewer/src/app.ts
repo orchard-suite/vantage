@@ -1,5 +1,5 @@
 /** The viewer: the view list, the header, the stage with its inspector and story card, present mode. */
-import { drawingNote, firstStepRect, firstView, pictureById, pickerOrder, withPicture, type Bundle, type BundleBox, type BundleView, type ViewerContext } from './bundle.ts';
+import { drawingNote, firstStepRect, baseOf, firstView, pictureById, pickerOrder, withPicture, type Bundle, type BundleBox, type BundleView, type ViewerContext } from './bundle.ts';
 import { RoadmapPane } from './roadmap-pane.ts';
 import { PanZoom } from './panzoom.ts';
 import { ZOOM_STEP } from './wheel.ts';
@@ -17,6 +17,7 @@ import { renderPanel } from './panel.ts';
 import { Sheet } from './sheet.ts';
 import { PathStepper, type StepPosition } from './stepper.ts';
 import { DetailControl } from './detail.ts';
+import { storyPair } from './story-switch.ts';
 import { Presenter } from './present.ts';
 import { Minimap } from './minimap.ts';
 import { wireStepBadges, zoomInstead } from './taps.ts';
@@ -322,9 +323,7 @@ export class App {
   private show(view: BundleView | undefined, zoom: string | undefined, keepCamera = false): void {
     if (!view) return;
     const prev = this.drawn;
-    // A walkthrough plays over its base view, and a page is read beside the view it names.
-    const under = view.kind === 'walkthrough' ? view.baseView : view.beside;
-    const base = pictureById(this.bundle, under) ?? view;
+    const base = baseOf(this.bundle, view);
     this.current = view;
     this.base = base;
     this.zoom = zoom !== undefined && this.shaper.canOpen(base, zoom) ? zoom : undefined;
@@ -357,6 +356,7 @@ export class App {
     if (!view) return;
     const name = this.zoom ? this.base?.boxes.find((b) => b.id === this.zoom)?.name ?? this.zoom : undefined;
     this.header.set({
+      pair: storyPair(this.bundle, view, this.base),
       title: view.title,
       question: view.question,
       notes: view.deck ? this.slides.notes() : view.notes,

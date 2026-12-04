@@ -520,6 +520,9 @@ and `![The seam](view:map>seam)` to embed its picture. A reference with no
   document's boxes as `[[map>orders-api]]`; they light up on the picture
   as the reader scrolls, and a click on one selects it there. The reader
   sees the picture `map` shows its own readers, so it is drawn once.
+- A page that walks a picture is that picture's Story. The reader gets
+  one switch on the stage, Picture or Story, on both sides: the picture
+  alone, or the page with the picture beside it.
 
 So a page or a deck does not have to live in the diagram it talks about.
 

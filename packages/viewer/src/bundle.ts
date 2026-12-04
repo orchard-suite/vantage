@@ -183,6 +183,18 @@ export interface BundleHub {
   readonly theme?: 'system' | 'light' | 'dark';
   /** Who leases the document, a page, or a view of it, and since when (VAN-3066); none when nobody does. */
   readonly leases?: readonly BundleLease[];
+  /** The pages in other documents of the workspace read beside this one's pictures (VAN-3110). */
+  readonly stories?: readonly BundleStory[];
+}
+
+/** A page of another document that walks a picture of this one. */
+export interface BundleStory {
+  /** The picture it walks, a view of this document. */
+  readonly view: string;
+  /** The document that holds the page, by its slug, and the page's view id there. */
+  readonly document: string;
+  readonly page: string;
+  readonly title: string;
 }
 
 /** A lease as the viewer shows it: who works on what, since when. */
@@ -233,6 +245,11 @@ export interface BundleLent {
   readonly document: string;
   readonly views: readonly BundleView[];
   readonly kit?: LayoutKit;
+}
+
+/** The picture under a view: a walkthrough plays over its base view, a page is read beside the view it names, and any other view is its own. */
+export function baseOf(bundle: Bundle, view: BundleView): BundleView {
+  return pictureById(bundle, view.kind === 'walkthrough' ? view.baseView : view.beside) ?? view;
 }
 
 /** Where a lent picture opens: its own document, on that view. The address is relative, as a page's links to another document are. */

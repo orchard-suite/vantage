@@ -73,6 +73,25 @@ export async function linkingDocuments(db: Db, documentId: string): Promise<stri
   return (await db.query<{ document_id: string }>('select distinct document_id from document_links where target_document_id = $1', [documentId])).map((r) => r.document_id);
 }
 
+/** A page of another document that is read beside a picture of this one (VAN-3110): the picture's Story. */
+export interface Story {
+  readonly view: string;
+  /** The document that holds the page, by its slug, and the page's view id there. */
+  readonly document: string;
+  readonly page: string;
+  readonly title: string;
+}
+
+/** The Stories of a document's pictures, by the name of the document that holds each. */
+export async function storiesOf(db: Db, documentId: string): Promise<Story[]> {
+  return db.query<Story>(
+    `select l.ref as view, d.slug as document, l.view_id as page, d.name as title from document_links l
+       join documents d on d.id = l.document_id
+       where l.target_document_id = $1 and l.kind = 'beside' order by d.name, l.view_id`,
+    [documentId],
+  );
+}
+
 /** A broken link as one line a writer reads. */
 export function describeBroken(b: BrokenLink): string {
   return `${b.document} ${b.view} names ${b.kind === 'box' ? 'box' : 'view'} ${b.ref}`;

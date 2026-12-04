@@ -157,6 +157,11 @@ a.v-brand:hover{background:var(--hover)}
 .v-toolbar .v-icon-btn{width:30px}
 .v-toolbar .v-quiet:hover{background:var(--hover)}
 .v-zoom{display:inline-flex;align-items:center;gap:2px}
+.v-pair{display:inline-flex;align-items:center;gap:2px;padding:2px;border-radius:var(--r-m);background:var(--sunken)}
+.v-pair[hidden],.v-pair[hidden]+.v-sep-pair{display:none}
+.v-pair-side{display:inline-flex;align-items:center;height:26px;max-width:160px;padding:0 10px;border-radius:var(--r-s);color:var(--ink2);font-size:var(--fs-s);font-weight:510;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:background-color var(--d-1) var(--ease),color var(--d-1) var(--ease)}
+.v-pair-side:hover{color:var(--ink)}
+.v-pair-side[aria-current]{background:var(--raise);color:var(--ink);box-shadow:var(--shadow)}
 .v-sep{width:1px;height:18px;margin:0 4px;background:var(--line);flex:none}
 .v-detail:not(.show)+.v-sep-detail{display:none}
 .v-detail{display:none;align-items:center;gap:8px;height:30px;padding:0 4px 0 8px}

@@ -11,6 +11,7 @@
  * - the toolbar (`toolbar`), floating at the stage's foot: zoom, fit, the
  *   detail steps, the theme, and the shortcuts.
  */
+import { StorySwitch, type StoryPair } from './story-switch.ts';
 import { button, h, iconButton } from './dom.ts';
 import { icon, type IconName } from './icons.ts';
 import { markSvg } from '../../render/src/kit.ts';
@@ -34,6 +35,8 @@ export interface HeaderView {
   /** Set while a container is open in place: the way back and the container's name. */
   readonly crumb?: { readonly back: string; readonly href: string; readonly name: string } | undefined;
   readonly score?: { readonly score: number; readonly notes: readonly string[] } | undefined;
+  /** The picture and the pages that walk it, when the view is one side of such a pair. */
+  readonly pair?: StoryPair | undefined;
 }
 
 export class Header {
@@ -41,6 +44,7 @@ export class Header {
   readonly tools: HTMLElement;
   readonly card: HTMLElement;
   readonly toolbar: HTMLElement;
+  private readonly pair = new StorySwitch();
   private readonly docPath: HTMLElement;
   private readonly docTitle: HTMLElement;
   private readonly docMeta: HTMLElement;
@@ -115,7 +119,7 @@ export class Header {
     );
     this.themeBtn = iconButton('moon', 'Dark theme', actions.theme, 'v-btn v-icon-btn v-quiet v-keep');
     const helpBtn = iconButton('keyboard', 'Keyboard shortcuts (?)', actions.help, 'v-btn v-icon-btn v-quiet v-help-btn');
-    this.toolbar.append(zoom, h('span', 'v-sep'), detail, h('span', 'v-sep v-sep-detail'), this.themeBtn, helpBtn);
+    this.toolbar.append(this.pair.el, h('span', 'v-sep v-sep-pair'), zoom, h('span', 'v-sep'), detail, h('span', 'v-sep v-sep-detail'), this.themeBtn, helpBtn);
     this.presentBtn = iconButton('present', 'Present full screen (P)', () => actions.present(), 'v-btn v-present-btn', 'Present');
     this.moreBtn = iconButton('more', 'More', () => this.toggleMenu(), 'v-btn v-icon-btn v-keep');
     this.moreBtn.setAttribute('aria-haspopup', 'menu');
@@ -161,6 +165,7 @@ export class Header {
   }
 
   set(v: HeaderView): void {
+    this.pair.set(v.pair);
     // A document named for its one view says the name once: the path keeps only the way back to its workspace.
     this.docPath.classList.toggle('same', v.title === this.docTitle.textContent);
     // Inside an opened container the title is the container; the crumb leads back to the view.

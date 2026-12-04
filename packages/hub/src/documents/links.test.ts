@@ -80,6 +80,10 @@ describe('references across a workspace (VAN-3040)', () => {
     expect(entry.beside).toBe('map>seam');
     const links = await t.ctx.db.query<{ kind: string; ref: string }>("select l.kind, l.ref from document_links l join documents d on d.id = l.document_id where d.slug = 'story' order by l.kind");
     expect(links).toEqual([{ kind: 'beside', ref: 'seam' }, { kind: 'box', ref: 'catalog' }]);
+    // The diagram's readers hear of the page as the picture's Story.
+    const res = await t.app.request(`/w/${slug}/map/api/bundle`, { headers: me.headers });
+    const map = withReader(res, (await res.json()) as Record<string, unknown>) as unknown as { hub: { stories?: unknown } };
+    expect(map.hub.stories).toEqual([{ view: 'seam', document: 'story', page: 'story', title: 'Story' }]);
     // Taking the walked picture away names the page that reads beside it.
     const cut = await t.json(`/api/v1/workspaces/${slug}/documents/map`, { method: 'PUT', headers: me.headers, body: JSON.stringify({ yaml: MAP('Catalog', false), expectedVersion: await headVersionOf(t, slug, 'map') }) });
     expect(cut.body['brokenLinks']).toEqual([{ document: `${slug}/story`, view: 'story', kind: 'beside', ref: 'seam' }]);
