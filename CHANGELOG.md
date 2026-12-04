@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.169.0](https://github.com/orchard-suite/vantage/compare/v4.168.0...v4.169.0) (2026-12-04)
+
+### Features
+
+* **vantage:** ready has a contract ([16cb3d0](https://github.com/orchard-suite/vantage/commit/16cb3d0a6781f1d588ed4fb1b3f2c3985248bea0))
+* **vantage:** check sizes against runs ([6ba718a](https://github.com/orchard-suite/vantage/commit/6ba718ad0cde679ddeb689957d949bc2505f4b46))
+* **vantage:** shipped code makes box work stale ([5d14515](https://github.com/orchard-suite/vantage/commit/5d14515147d6f628ae14a7cba9be4b4e4f49c147))
+* **vantage:** split, merge, and reshape criteria ([a0f19a1](https://github.com/orchard-suite/vantage/commit/a0f19a19f05b174fbd746bcc914897496f94438e))
+* **vantage:** chart a foggy outcome ([9c4adec](https://github.com/orchard-suite/vantage/commit/9c4adec9e10eed89952704bd85fb1a7cd3b24f39))
+* **vantage:** start a project in one act ([4a37162](https://github.com/orchard-suite/vantage/commit/4a37162a331b516f7793da53649b91143540430c))
+* **vantage:** start a plan like one that worked ([e8634bd](https://github.com/orchard-suite/vantage/commit/e8634bdad674e2a0ef7c142e3c6a9da495e8ddc8))
+
+### Bug Fixes
+
+* **vantage:** name a test database that cannot start ([cf016b9](https://github.com/orchard-suite/vantage/commit/cf016b927cef2746030f13064efb23818b33b69b))
+* **vantage:** count the task list in a redraw ([4380719](https://github.com/orchard-suite/vantage/commit/43807199c4a9e53c5e14e6fcf1fb3503ffee01b0))
+
 ## [4.168.0](https://github.com/orchard-suite/vantage/compare/v4.167.0...v4.168.0) (2026-12-04)
 
 ### Features
