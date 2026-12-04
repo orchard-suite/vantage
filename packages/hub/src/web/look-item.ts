@@ -15,8 +15,10 @@ export const ITEM_CSS = `
 .item-mv[open]>form{flex-basis:100%;display:flex;flex-direction:column;gap:6px}
 .item-mv .field{width:100%;height:30px}
 .item-more{position:relative;margin-left:auto}
-.item-more>summary{list-style:none;width:28px;padding:0;justify-content:center}
+.item-more>summary{list-style:none}
+.item-more:not(.item-hand)>summary{width:28px;padding:0;justify-content:center}
 .item-more>summary::-webkit-details-marker{display:none}
+.item-hand+.item-more{margin-left:0}
 .item-more>.menu{position:absolute;right:0;top:calc(100% + 4px);z-index:6;min-width:180px}
 .item-quiet>summary{list-style:none;display:inline-flex;align-items:center;gap:6px;min-height:28px;color:var(--muted);font-size:var(--fs-s);cursor:pointer}
 .item-quiet>summary::-webkit-details-marker{display:none}
