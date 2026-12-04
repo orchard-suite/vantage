@@ -229,6 +229,9 @@ work, and open insights below, and names the read for each part.
   back to be shaped),
   `#quiet` (no event in a long time), and `#blocked` items, each with
   the one change that would move it;
+- each `now` outcome's `#frontier`: what under it can be worked now,
+  what waits and on what, and the parts not shaped yet; an outcome
+  whose frontier is empty and not done is stuck;
 - `#unreported` items on each level: their commits all shipped, but
   nobody reported them done, so no release will move them; each needs
   its owner to report it done or say what is left;

@@ -252,7 +252,10 @@ async function itemStage(ctx: AppContext, p: Principal, row: DeskRow, why: reado
   const done = doneMove(f, moves);
   const back = backMove(f, moves);
   const acts: Act[] = [];
-  if (row.form === 'unproven' && back) acts.push({ label: 'Reopen', key: 'd', icon: 'left', method: 'POST', api: move, body: { to: back.to }, note: 'note', needsNote: true });
+  // Free to start: its first move on, short of done or parked, starts it.
+  const start = row.form === 'freed' ? moves.find((m) => !['done', 'parked'].includes(classOf(f.kind.definition, m.to) ?? '')) : undefined;
+  if (start) acts.push(moveAct(move, start, { label: start.label[0]!.toUpperCase() + start.label.slice(1), key: 'a', icon: 'check', primary: true }));
+  else if (row.form === 'unproven' && back) acts.push({ label: 'Reopen', key: 'd', icon: 'left', method: 'POST', api: move, body: { to: back.to }, note: 'note', needsNote: true });
   else if (done) acts.push(moveAct(move, done, { label: 'Report done', key: 'a', icon: 'check', primary: true }));
   if (row.form === 'stopped' && f.item.holders.includes(p.userId)) acts.push({ label: 'Give it back', icon: 'close', method: 'POST', api: itemApi(row.key, 'release'), body: {} });
   const proof = f.item.links.filter((l) => l.rel === 'proof').map((l) => l.target);

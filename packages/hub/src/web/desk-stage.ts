@@ -49,6 +49,7 @@ const VERB: Record<DeskRow['form'], string> = {
   mention: 'mentioned you',
   unreported: 'shipped this, nobody marked it done',
   unproven: "says it's done, nothing shows it yet",
+  freed: 'is free to start: what it waited on is done',
   stopped: 'stopped before it finished',
   stale: 'found an out of date link',
   due: 'has work coming due',
@@ -89,6 +90,7 @@ function itemCard(i: ItemFacts): string {
 const ASK: Partial<Record<DeskRow['form'], string>> = {
   unreported: 'It shipped. Is it done?',
   unproven: 'Marked done, but nothing proves it yet. Is it really done?',
+  freed: 'What this waited on is done. Start it?',
   stopped: 'The agent stopped before it finished. Pick it up, or give it back?',
   due: 'This is due soon. Still on track?',
 };

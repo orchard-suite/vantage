@@ -2032,6 +2032,17 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   values that make the move a person's. Any item waits on one and reads
   blocked until it is answered or dropped, and a person names one from
   an item's page. A forecast does not count it as work.
+- **The frontier.** Where a plan stands is read, never stored
+  (VAN-0007). A parent's `#frontier` takes the open parts under it, at
+  any depth, and the open items they wait on, and splits them: now (not
+  blocked, not stale, unclaimed, shaped, and no open parts), the one
+  that frees the most first; waits, each with what it waits on; and not
+  shaped yet, the parts short of the approval their kind draws. Each
+  list is a page of 50 and says what it leaves out. The item page shows
+  it under the parts. The `freed` fact finds work just made free to
+  start: not started, unclaimed, not stale, with waits-on links that are
+  all closed. A move that closes an item names what it freed, and each
+  freed item shows on its owner's Desk with no email.
 - **Due dates.** The hub reads the dates a shipped base declares. A work
   item's `due` is when it is owed: overdue when it falls before today,
   due soon from today through `DUE_SOON_DAYS` (default 3) after it, both

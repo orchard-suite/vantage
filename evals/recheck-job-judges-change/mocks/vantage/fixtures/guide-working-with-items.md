@@ -30,9 +30,14 @@
   nobody reported it done, so no release will ever move it), and
   `SW#unproven` (done on a person's word, in a state proof moves on to
   another done state, and the proof it names has not certified it yet;
-  an item that names no proof never is, VAN-3079). Letting go of an
+  an item that names no proof never is, VAN-3079), and `SW#freed` (not
+  started, nobody holds or claims it, not stale, and everything it
+  waited on is done or parked: the work just became free to start,
+  VAN-0007). Letting go of an
   unreported item, or finishing a run on it, answers with the call that
-  reports it done. The outline counts each. The query
+  reports it done. A move that closes an item answers with the items it
+  freed (`frees SW-14, free to start now`), and each freed item shows on
+  its owner's Desk, with no email. The outline counts each. The query
   names each as `is: blocked` (and `-is: quiet`), `find` takes `fact`
   (`GET /items?fact=blocked`, and the roadmap's `fact=`), and the Work
   tab has a chip for each. Nobody sets them; move, label, or link
@@ -66,6 +71,16 @@
   decisions, boxes, views, proof), each with its link. A thing you may not
   see is counted, never named. Its parts are read a page at a time:
   `SW-12#parts`, `SW-12#notes`, `SW-12#history`, `SW-12#links`, `SW-12#files`.
+  A parent's `SW-12#frontier` is where its plan stands (VAN-0007): the
+  open parts under it, at any depth, and the open items they wait on (an
+  unknown, most often), split three ways. Now: what can be decided or
+  built now (not blocked, not stale, nobody holds it, and shaped), the
+  one that frees the most first, each with how many it frees (the items
+  it is the last open blocker of). Waits: what is blocked, with what it
+  waits on. Not shaped yet: parts short of the approval their kind
+  draws. Its head line counts each, and the work already held or stale.
+  Nothing is stored: a link or a move changes it. The item's page shows
+  the same, under its parts.
   A stale item's card says what moved, each with its link (`stale:`),
   and `SW-12#footing` lists what its approval rests on and what moved
   since. Its owner, or an agent that writes its workspace, reads what

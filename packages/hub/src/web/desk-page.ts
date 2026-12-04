@@ -100,6 +100,8 @@ function markOf(r: DeskRow): string {
       return `<span class="dq-ico">${ico('clock', 14)}</span>`;
     case 'unproven':
       return ring('done');
+    case 'freed':
+      return ring('not-started');
     default:
       return ring('in-progress');
   }

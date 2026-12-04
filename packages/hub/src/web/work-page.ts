@@ -81,7 +81,7 @@ export function tabHref(ws: Pick<AccessibleWorkspace, 'slug'>, kind: string | un
   return viewHref(ws, kind, view, { query, state, due, fact });
 }
 
-const FACT_TONE: Record<Fact, string> = { blocked: 'bad', stale: 'bad', unreported: 'warn', unproven: 'ok', quiet: 'warn', backlog: '' };
+const FACT_TONE: Record<Fact, string> = { blocked: 'bad', freed: 'ok', stale: 'bad', unreported: 'warn', unproven: 'ok', quiet: 'warn', backlog: '' };
 
 /** The facts the hub works out, each a chip that narrows the list to it, and the same in words for a phone. */
 function facts(ws: AccessibleWorkspace, m: WorkTabModel, view: ViewId | undefined): { html: string; words: string } {

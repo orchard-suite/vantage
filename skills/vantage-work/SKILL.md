@@ -113,8 +113,11 @@ you; these are the ones that differ:
 - **There is no waiting state.** `ask` is refused on the base; put the
   question in a note and name the owner (`@ada@example.com`). An item
   that waits on another links `waits-on`, and the hub shows it blocked.
-- Backlog, stale, quiet, and blocked are facts the hub works out:
-  `vantage_outline SW#blocked` lists them. Nobody sets one. Stale means
+- Backlog, stale, quiet, blocked, and freed are facts the hub works out:
+  `vantage_outline SW#blocked` lists them. Nobody sets one. Freed means
+  all it waited on just closed; a move that closes an item names the
+  items it freed. A parent's `SW-12#frontier` says what under it can be
+  worked now, the one that frees the most first. Stale means
   something the approval rests on moved since (`SW-12#footing` says
   what); quiet means no event for the kind's `stale_days`. When your
   person asks you to judge a stale item, read what moved (the footing

@@ -45,7 +45,7 @@ describe("a person's load", () => {
     const m = await mine(s.t.ctx, s.ada.principal);
     expect(m.load).toMatchObject({ open: 9, mirrored: 9, over: true });
     expect(mineText(m)).toContain('Your load: 9 open (9 mirrored), none finished in');
-    expect(deskBody({ desk: deskQueue({ mine: m, proposals: new Set(), insights: new Set(), mentions: [], unreported: [], unproven: [], names: (x) => x }), mine: m, floor: { working: [], stopped: [], reader: 'u' }, tab: 'all', stage: '', names: (x) => x })).toContain('<p class="dq-load over"');
+    expect(deskBody({ desk: deskQueue({ mine: m, proposals: new Set(), insights: new Set(), mentions: [], unreported: [], unproven: [], freed: [], names: (x) => x }), mine: m, floor: { working: [], stopped: [], reader: 'u' }, tab: 'all', stage: '', names: (x) => x })).toContain('<p class="dq-load over"');
     const z = await zoomOf(s.t.ctx, s.ada.principal, s.mirror);
     const a = await analyticsOf(s.t.ctx, s.ada.principal, z, lensOf(undefined));
     expect(a.load.map((l) => [l.email, l.open, l.over])).toEqual([['ada@example.com', 9, true], ['bob@example.com', 1, false]]);

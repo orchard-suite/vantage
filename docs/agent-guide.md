@@ -2660,9 +2660,14 @@ the item that replaced it.
   nobody reported it done, so no release will ever move it), and
   `SW#unproven` (done on a person's word, in a state proof moves on to
   another done state, and the proof it names has not certified it yet;
-  an item that names no proof never is, VAN-3079). Letting go of an
+  an item that names no proof never is, VAN-3079), and `SW#freed` (not
+  started, nobody holds or claims it, not stale, and everything it
+  waited on is done or parked: the work just became free to start,
+  VAN-0007). Letting go of an
   unreported item, or finishing a run on it, answers with the call that
-  reports it done. The outline counts each. The query
+  reports it done. A move that closes an item answers with the items it
+  freed (`frees SW-14, free to start now`), and each freed item shows on
+  its owner's Desk, with no email. The outline counts each. The query
   names each as `is: blocked` (and `-is: quiet`), `find` takes `fact`
   (`GET /items?fact=blocked`, and the roadmap's `fact=`), and the Work
   tab has a chip for each. Nobody sets them; move, label, or link
@@ -2696,6 +2701,16 @@ the item that replaced it.
   decisions, boxes, views, proof), each with its link. A thing you may not
   see is counted, never named. Its parts are read a page at a time:
   `SW-12#parts`, `SW-12#notes`, `SW-12#history`, `SW-12#links`, `SW-12#files`.
+  A parent's `SW-12#frontier` is where its plan stands (VAN-0007): the
+  open parts under it, at any depth, and the open items they wait on (an
+  unknown, most often), split three ways. Now: what can be decided or
+  built now (not blocked, not stale, nobody holds it, and shaped), the
+  one that frees the most first, each with how many it frees (the items
+  it is the last open blocker of). Waits: what is blocked, with what it
+  waits on. Not shaped yet: parts short of the approval their kind
+  draws. Its head line counts each, and the work already held or stale.
+  Nothing is stored: a link or a move changes it. The item's page shows
+  the same, under its parts.
   A stale item's card says what moved, each with its link (`stale:`),
   and `SW-12#footing` lists what its approval rests on and what moved
   since. Its owner, or an agent that writes its workspace, reads what
@@ -2863,7 +2878,7 @@ them makes alternatives, and parentheses group them:
 | `under` | an item's key: the item and every item below it, at any depth, in any workspace you may read (VAN-5011) |
 | `link` | a relation (`waits-on`, `toward`, `decision`, `relates`, ...), with `=target` for one target: `link: waits-on=SW-12` |
 | `due` | `soon` or `overdue` |
-| `is` | a fact the hub works out (VAN-3071): `backlog`, `stale`, `quiet`, `blocked`, `unreported`, or `unproven`; or `discarded`, the items every other query leaves out, never negated (guide#discarding-an-item) |
+| `is` | a fact the hub works out (VAN-3071): `backlog`, `stale`, `quiet`, `blocked`, `unreported`, `unproven`, or `freed`; or `discarded`, the items every other query leaves out, never negated (guide#discarding-an-item) |
 | `created`, `updated`, `moved` | a day, `>=`, `>`, `<`, or `<=` a day, `2026-11-01..2026-11-30`, or `-7d` for the last seven days |
 | `forecast` | the 85% forecast, as a date clause; `none` for open work with no forecast |
 | `saved` | a saved query, read in place |

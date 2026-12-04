@@ -62,6 +62,7 @@ import { parseQuery } from '../tracking/query.ts';
 import { queryBody, type QueryLook } from './query-page.ts';
 import { ROADMAP_LOADER } from './work-views.ts';
 import type { UnknownKind } from './item-tree.ts';
+import { frontierOf } from '../tracking/frontier.ts';
 import type { KindSetup } from './space-settings-parts.ts';
 import { statusOutline, statusThing } from '../status/write.ts';
 import { statusBody } from './status-page.ts';
@@ -271,6 +272,7 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
       flowUrl: ws ? flowHref(ws.slug, f.kind.prefix) : undefined,
       // A goal takes a goal of any kind as a part (VAN-3085); its own kind is the one to offer.
       partKinds: card.goal ? [f.kind.prefix, ...f.kind.definition.parts] : f.kind.definition.parts,
+      frontier: card.related.partsTotal && !card.goal ? await frontierOf(ctx, p, f) : undefined,
       unknownKind: f.caller.role === 'author' ? unknownOffer(await jobKindOf(ctx.db, p.orgId, { id: f.item.workspaceId }, 'unknown')) : undefined,
       stops: await stopsFor(ctx, p, f),
       scopeText: await scopeWords(ctx, p.orgId, f.item.scope),

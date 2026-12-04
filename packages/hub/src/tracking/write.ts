@@ -44,6 +44,7 @@ import { queueDetectors } from '../insights/queue.ts';
 import { personByAddress } from '../auth/people.ts';
 import { clockOf } from '../day.ts';
 import { claimHolds, freesText, holderLabel, holderText, releaseHow } from './liveness.ts';
+import { withFreed } from './freed.ts';
 
 /** What a write answers: one line, and the item as it stands after. */
 export interface WriteAnswer {
@@ -452,7 +453,7 @@ export async function move(ctx: AppContext, p: Principal, ref: string, input: Mo
   }
   if (input.accept !== undefined) throw badRequest(`${f.item.key} is not a proposal; accept answers a proposal`);
   const members = await membersOf(ctx.db, p.orgId, def);
-  return commit({ ctx, p, key }, f.item.id, async (tx, before) => {
+  const moved = await commit({ ctx, p, key }, f.item.id, async (tx, before) => {
     const s = before!;
     if (s.state === input.to) return { events: [], line: `unchanged: ${s.key} is already ${input.to}`, key: s.key, named: (x) => namedBy(def, x, members) };
     const gate = checkMove(def, s, input.to, f.caller, members, input);
@@ -461,6 +462,7 @@ export async function move(ctx: AppContext, p: Principal, ref: string, input: Mo
     const graded = data.type === 'moved' && data.grade ? `, done, ${data.grade}` : '';
     return { events: [{ id: s.id, data }], line: `${s.key} moved ${s.state} → ${input.to} (${gate.move.label ?? 'move'})${input.on !== undefined ? `, done on ${input.on}, attested` : graded}`, key: s.key, named: (x) => namedBy(def, x, members) };
   });
+  return withFreed(ctx, p, f.item.id, moved);
 }
 
 /** The owner `owner: steward` names: the steward of the scope the item serves (VAN-3024). */
