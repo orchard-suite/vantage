@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.165.2](https://github.com/orchard-suite/vantage/compare/v4.165.1...v4.165.2) (2026-12-04)
+
+### Bug Fixes
+
+* **vantage:** name the call when a text read lacks one ([9c6995d](https://github.com/orchard-suite/vantage/commit/9c6995d5d3c68aa4a335e39f7134c232d177fc94))
+
 ## [4.165.1](https://github.com/orchard-suite/vantage/compare/v4.165.0...v4.165.1) (2026-12-04)
 
 ### Bug Fixes
