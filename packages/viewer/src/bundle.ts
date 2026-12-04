@@ -131,7 +131,9 @@ export interface BundleView extends BundlePicture {
   readonly deck?: BundleDeck;
   readonly beside?: string;
   /** A picture lent by another document of the workspace: the document, and the view's id there. Its own `id` is `document>view`, as a page names it. */
-  readonly away?: { readonly document: string; readonly view: string };
+  readonly away?: { readonly document: string; readonly view: string; /** A copy that stands alone holds the picture, so its link stays in the copy. */ readonly here?: boolean };
+  /** A page another document holds, in a copy of the document whose picture it walks: the slug its prose names that document's boxes with. */
+  readonly asDocument?: string;
   /** Roadmaps: the kind it draws, the look it opens on, and the milestone it ends at; the items come from the hub (VAN-3036). */
   readonly roadmap?: { readonly of: string; readonly look: 'lanes' | 'timeline' | 'path'; readonly toward?: string; readonly query?: string };
 }
@@ -256,7 +258,8 @@ export function baseOf(bundle: Bundle, view: BundleView): BundleView {
 
 /** Where a lent picture opens: its own document, on that view. The address is relative, as a page's links to another document are. */
 export function lentHref(view: BundleView): string | undefined {
-  return view.away ? `${encodeURIComponent(view.away.document)}#${encodeURIComponent(view.away.view)}` : undefined;
+  if (!view.away) return undefined;
+  return view.away.here ? `#${encodeURIComponent(view.id)}` : `${encodeURIComponent(view.away.document)}#${encodeURIComponent(view.away.view)}`;
 }
 
 /** A picture by the id a page or a walkthrough names it with: a view of this document, else one another document lends. */

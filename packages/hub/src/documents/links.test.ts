@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { testApp, withReader, headVersionOf } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
+import { carriedBundle, storedBundle } from './derived.ts';
+import { documentById, headVersion } from './repo.ts';
 import { outline } from '../text/outline.ts';
 import { parseAddress } from '../text/address.ts';
 
@@ -84,6 +86,16 @@ describe('references across a workspace (VAN-3040)', () => {
     const res = await t.app.request(`/w/${slug}/map/api/bundle`, { headers: me.headers });
     const map = withReader(res, (await res.json()) as Record<string, unknown>) as unknown as { hub: { stories?: unknown } };
     expect(map.hub.stories).toEqual([{ view: 'seam', document: 'story', page: 'story', title: 'Story' }]);
+    // A copy that stands alone carries both sides: the page's holds the picture, the diagram's holds the page.
+    const copy = async (doc: string): Promise<{ views: { id: string; beside?: string; asDocument?: string }[]; lent?: { document: string; views: { id: string; away: unknown }[] }[] }> => {
+      const d = (await t.ctx.db.query<{ id: string }>('select id from documents where slug = $1', [doc]))[0]!;
+      const head = (await headVersion(t.ctx.db, (await documentById(t.ctx.db, d.id))!))!;
+      return JSON.parse(await carriedBundle(t.ctx, head, (await storedBundle(t.ctx, head))!.bundle));
+    };
+    const page = await copy('story');
+    expect(page.lent?.map((l) => [l.document, l.views.map((v) => [v.id, v.away])])).toEqual([['map', [['map>seam', { document: 'map', view: 'seam', here: true }]]]]);
+    const diagram = await copy('map');
+    expect(diagram.views.filter((v) => v.asDocument !== undefined).map((v) => [v.id, v.beside, v.asDocument])).toEqual([['story>story', 'seam', 'map']]);
     // Taking the walked picture away names the page that reads beside it.
     const cut = await t.json(`/api/v1/workspaces/${slug}/documents/map`, { method: 'PUT', headers: me.headers, body: JSON.stringify({ yaml: MAP('Catalog', false), expectedVersion: await headVersionOf(t, slug, 'map') }) });
     expect(cut.body['brokenLinks']).toEqual([{ document: `${slug}/story`, view: 'story', kind: 'beside', ref: 'seam' }]);

@@ -107,7 +107,7 @@ export class Reader {
     this.view = doc ? view : undefined;
     const base = this.host.picture(view?.beside);
     this.beside = Boolean(doc && base && !this.host.narrow());
-    this.lender = this.beside ? base?.away?.document : undefined;
+    this.lender = this.beside ? (base?.away?.document ?? view?.asDocument) : undefined;
     this.host.root.classList.toggle('v-reading', this.open);
     this.host.root.classList.toggle('v-reading-beside', this.beside);
     if (!doc || !view) {

@@ -19,6 +19,7 @@ import { docEntry } from './doc-pages.ts';
 import { renderDoc } from './doc.ts';
 
 export type { Json } from './picture.ts';
+import { carried, wanted, type Lendable } from './lent.ts';
 
 export interface BundleOptions extends DeckResources {
   readonly theme?: ThemeName;
@@ -177,7 +178,7 @@ export function bundleOf(model: Model, views: readonly Json[], opts: BundleOptio
 }
 
 /** Every view laid out and rendered, each relation view after the one before it so shared boxes keep their order. */
-export function buildBundle(model: Model, opts: BundleOptions = {}): Json {
+function ownBundle(model: Model, opts: BundleOptions): Json {
   const draw = bundleDraw(model, opts);
   let previous: Anchors | undefined;
   const views = model.views.map((view) => {
@@ -186,4 +187,23 @@ export function buildBundle(model: Model, opts: BundleOptions = {}): Json {
     return viewBundle(model, view, layout, draw(layout), { ...opts, theme: bundleTheme(model, opts), assets: opts.assets ?? new FileAssetSource() });
   });
   return bundleOf(model, views, opts);
+}
+
+/**
+ * The whole bundle, as a copy that stands alone reads it. Where the other
+ * documents of the workspace are at hand, it carries the pictures its
+ * pages walk and the pages that walk its pictures (VAN-3110).
+ */
+export function buildBundle(model: Model, opts: BundleOptions = {}): Json {
+  const own = ownBundle(model, opts) as Json & { views: (Json & Lendable)[] };
+  const away = opts.away;
+  if (!away) return own;
+  const names = new Set([...wanted(own.views).keys(), ...(away.readers?.() ?? [])]);
+  const others = [...names].flatMap((document) => {
+    const theirs = document === away.self ? undefined : away.model(document);
+    if (!theirs) return [];
+    const b = ownBundle(theirs, { ...opts, ...away.resources(document), diagnostics: [], away: { model: (d) => away.model(d), resources: (d) => away.resources(d), self: document } }) as { views: (Json & Lendable)[]; kit?: unknown };
+    return [{ document, views: b.views, kit: b.kit }];
+  });
+  return carried(own, away.self, others);
 }

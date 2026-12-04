@@ -307,7 +307,7 @@ export class App {
 
   private fromHash(): void {
     const route = parseRoute(location.hash);
-    const view = this.bundle.views.find((v) => v.id === route.view) ?? firstView(this.bundle.views);
+    const view = pictureById(this.bundle, route.view) ?? firstView(this.bundle.views);
     if (view?.hidden && !this.parts) {
       this.parts = true;
       this.buildPicker();
