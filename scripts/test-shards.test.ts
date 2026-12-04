@@ -48,20 +48,22 @@ describe('adding up the shards', () => {
     expect(failures('(pass) a > one\n(fail) a > two [3ms]\n 1 fail')).toEqual(['(fail) a > two [3ms]']);
   });
 
-  const printTwice = (lines: string) =>
-    `const { print } = await import(${JSON.stringify(join(import.meta.dir, 'test-shards.ts'))}); await print(${JSON.stringify(lines)}, ''); await print('', '(fail) last'); process.exit(1);`;
+  // The child builds its 500 KB itself: one argument past 128 KB is refused on Linux.
+  const LINES = `'x'.repeat(99).concat('\\n').repeat(5000)`;
   const lines = 'x'.repeat(99).concat('\n').repeat(5000);
+  const printTwice = () =>
+    `const { print } = await import(${JSON.stringify(join(import.meta.dir, 'test-shards.ts'))}); await print(${LINES}, ''); await print('', '(fail) last'); process.exit(1);`;
 
   test("a shard's whole output reaches a slow pipe even when the run exits right after", async () => {
     // The reader starts late, as a CI log does, so nothing the writer left unsent can slip through.
-    const child = Bun.spawn(['sh', '-c', 'bun -e "$0" 2>&1 | (sleep 0.5; cat)', printTwice(lines)], { stdout: 'pipe' });
+    const child = Bun.spawn(['sh', '-c', 'bun -e "$0" 2>&1 | (sleep 0.5; cat)', printTwice()], { stdout: 'pipe' });
     const [out] = await Promise.all([new Response(child.stdout).text(), child.exited]);
     expect(out).toBe(`${lines}(fail) last`);
   });
 
   test('a run sent to a file keeps every write, one after another', async () => {
     const file = join(mkdtempSync(join(tmpdir(), 'vantage-print-')), 'out.log');
-    await Bun.spawn(['sh', '-c', 'bun -e "$0" > "$1" 2>&1', printTwice(lines), file]).exited;
+    await Bun.spawn(['sh', '-c', 'bun -e "$0" > "$1" 2>&1', printTwice(), file]).exited;
     expect(await Bun.file(file).text()).toBe(`${lines}(fail) last`);
   });
 });
