@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.150.2](https://github.com/orchard-suite/vantage/compare/v4.150.1...v4.150.2) (2026-12-04)
+
+### Bug Fixes
+
+* **vantage:** keep the output tests under linux limits ([8c65143](https://github.com/orchard-suite/vantage/commit/8c651438b81a306e56fbfef96bc268a038c7087a))
+
 ## [4.150.1](https://github.com/orchard-suite/vantage/compare/v4.150.0...v4.150.1) (2026-12-04)
 
 ### Bug Fixes
