@@ -1829,7 +1829,10 @@ renames it in place. The slug follows the rule a new document's does, and
 a slug another document holds there is refused. A document keeps its id,
 history, and every link to its boxes; when it defines a kind, the kind and
 its items go with it; its old address sends people and tools to the new
-one. A registry keeps its prefix, so its citations never change. Moving
+one. With `passage`, the exact words of one passage of a journal day
+(`<workspace>/journal/<day>`), it moves that passage into the same day
+of the workspace `to` names; the passage must be on the page once. A
+registry keeps its prefix, so its citations never change. Moving
 follows the delete rule where the document is, and needs author where it
 goes.
 
@@ -3667,6 +3670,9 @@ Templates by kind of space (VAN-3112):
   ["morning", "end of day"]}}`, or with the pills on Your jobs; until
   they pick, each setting holds its first choice. A run carries the
   values in its event's `settings`.
+- A template with `fence: own` is fenced: its run writes only in its
+  person's personal workspace and the workspaces that belong to it,
+  whatever its person may write. A write anywhere else is refused.
 - Nobody writes their own job. Ask for a change to a template, or a new
   one, and the platform team builds it.
 

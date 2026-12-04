@@ -24,6 +24,8 @@ import { jobRunner } from './runner.ts';
 import { visibleInstall } from './view.ts';
 import { jobTemplate, type JobTemplate } from './templates.ts';
 import { checkValues, templateFits, TIMES, type Values } from './fit.ts';
+import { OWN } from './fence.ts';
+import { BACKGROUND_WRITERS } from '../journal/writers.ts';
 
 /** The state a request an install answers moves to. */
 export const REQUEST_DONE = 'accepted';
@@ -185,7 +187,7 @@ export async function installInto(ctx: AppContext, p: Principal, ws: WorkspaceRo
   const installed = await ctx.db.transaction(async (tx) => {
     const there = await tx.query('select id from job_installs where workspace_id = $1 and template = $2 and removed_at is null for update', [ws.id, template.name]);
     if (there.length) throw conflict(`${template.name} is already installed in ${ws.slug}; change that install's settings instead`);
-    return appendInstall(tx, p.orgId, id, undefined, { type: 'installed', workspaceId: ws.id, template: template.name, mode, people, request, rule: made.rule ?? null, options: template.options, ...settings }, p);
+    return appendInstall(tx, p.orgId, id, undefined, { type: 'installed', workspaceId: ws.id, template: template.name, mode, people, request, rule: made.rule ?? null, options: template.options, fence: template.fence, ...settings }, p);
   });
   ctx.log.info('jobs.installed', { install: id, template: template.name, workspace: ws.slug, mode, people: people.length, rule: made.rule ?? null });
   return installed;
@@ -283,6 +285,13 @@ async function flip(ctx: AppContext, p: Principal, id: string, on: boolean, pers
     const x = install.people.find((y) => y.user === person);
     if (!x) throw forbidden(`${install.template} does not name that person`);
     if (x.on === on) return install;
+    // A job fenced to its person's own space moves journal passages for them, so turning it on lets background runs write their journals (VAN-2024, VAN-2018).
+    if (on && install.fence === OWN) {
+      await tx.query(
+        "update workspaces w set settings = w.settings || jsonb_build_object($3::text, 'on') where w.org_id = $1 and w.owner_user_id = $2 and w.disabled_at is null and (w.kind = 'personal' or w.area_of is not null)",
+        [p.orgId, person, BACKGROUND_WRITERS],
+      );
+    }
     return appendInstall(tx, p.orgId, id, install, { type: 'switched', on, person: person! } satisfies InstallData, p);
   });
 }

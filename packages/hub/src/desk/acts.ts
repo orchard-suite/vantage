@@ -6,6 +6,7 @@
  * person's own; Dismiss keeps it and clears it; one left alone stays and
  * counts as accepted. Undos and dismissals are counted per template.
  */
+import { createHash } from 'node:crypto';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
@@ -17,6 +18,7 @@ import { inSession } from '../areas/area.ts';
 import { documentById } from '../documents/repo.ts';
 import { moveDocument } from '../documents/move.ts';
 import { jobRuns } from '../jobs/meter.ts';
+import { passageBack, type PassageBack } from '../journal/passage.ts';
 
 export type ActKind = 'made' | 'moved';
 
@@ -32,7 +34,7 @@ export interface NewAct {
   readonly title: string;
   readonly thing: string;
   readonly workspaceId: string;
-  readonly undo?: MoveBack;
+  readonly undo?: MoveBack | PassageBack;
 }
 
 /** The fire a run came from, when a job started it. */
@@ -60,6 +62,13 @@ export async function movedAct(ctx: Pick<AppContext, 'db' | 'log' | 'metrics'>, 
   await recordAct(ctx, ctx.db, p, { kind: 'moved', title: `Moved ${doc.name} into ${to.name}`, thing: `document:${doc.id}`, workspaceId: to.id, undo: { workspace: doc.workspace_id, slug: doc.slug } });
 }
 
+/** A journal passage a job's run moved into its person's area: an act its person can undo. */
+export async function passageAct(ctx: Pick<AppContext, 'db' | 'log' | 'metrics'>, p: Principal, area: { readonly id: string; readonly name: string }, back: PassageBack): Promise<void> {
+  const words = back.text.trim().split('\n')[0]!.replace(/^#+\s*/, '').slice(0, 80);
+  const digest = createHash('sha256').update(back.text).digest('hex').slice(0, 12);
+  await recordAct(ctx, ctx.db, p, { kind: 'moved', title: `Moved "${words}" from your journal of ${back.day} into ${area.name}`, thing: `passage:${area.id}/${back.day}/${digest}`, workspaceId: area.id, undo: back });
+}
+
 export interface Act {
   readonly id: string;
   readonly run: string;
@@ -82,7 +91,7 @@ interface ActRow {
   readonly title: string;
   readonly thing: string;
   readonly workspace_id: string;
-  readonly undo: MoveBack | null;
+  readonly undo: MoveBack | PassageBack | null;
   readonly at: Date;
   readonly undone_at: Date | null;
   readonly dismissed_at: Date | null;
@@ -95,8 +104,9 @@ async function hrefOf(db: Db, a: ActRow): Promise<string | undefined> {
     const d = await maybe<{ slug: string; wslug: string }>(db, 'select d.slug, w.slug as wslug from documents d join workspaces w on w.id = d.workspace_id where d.id = $1 and w.disabled_at is null', [id]);
     return d ? `/w/${encodeURIComponent(d.wslug)}/${encodeURIComponent(d.slug)}` : undefined;
   }
+  // A journal day, or a passage of one: <workspace>/<day>, and for a passage its digest after that.
   const w = await maybe<{ slug: string }>(db, 'select slug from workspaces where id = $1 and disabled_at is null', [a.workspace_id]);
-  return w ? `/w/${encodeURIComponent(w.slug)}?tab=journal&day=${encodeURIComponent(id.slice(id.indexOf('/') + 1))}` : undefined;
+  return w ? `/w/${encodeURIComponent(w.slug)}?tab=journal&day=${encodeURIComponent(id.split('/')[1] ?? '')}` : undefined;
 }
 
 /** The most acts and runs the Desk lists. */
@@ -166,15 +176,24 @@ async function mine(db: Db, p: Principal, id: string): Promise<ActRow> {
 export async function undoAct(ctx: AppContext, p: Principal, id: string, who: string): Promise<{ href: string }> {
   const a = await mine(ctx.db, p, id);
   if (a.kind !== 'moved' || !a.undo) throw new HttpError(409, 'only a move is undone');
+  if ('text' in a.undo) {
+    const home = await passageBack(ctx, p, a.workspace_id, a.undo);
+    await undone(ctx, p, a);
+    return { href: `/w/${encodeURIComponent(home.slug)}?tab=journal&day=${a.undo.day}` };
+  }
   const doc = await documentById(ctx.db, a.thing.slice('document:'.length));
   if (!doc) throw notFound('the thing it moved');
   await requireWorkspaceById(ctx.db, p, doc.workspace_id, 'author');
   const back = await requireWorkspaceById(ctx.db, p, a.undo.workspace, 'author');
   const moved = await moveDocument(ctx, { orgId: p.orgId, userId: p.userId, who, surface: p.surface, inSession: true }, doc, { workspace: back, slug: a.undo.slug });
+  await undone(ctx, p, a);
+  return { href: `/w/${encodeURIComponent(back.slug)}/${encodeURIComponent(moved.slug)}` };
+}
+
+async function undone(ctx: AppContext, p: Principal, a: ActRow): Promise<void> {
   await ctx.db.query('update job_acts set undone_at = now() where id = $1', [a.id]);
   ctx.metrics.jobActs.add(1, { template: a.template, outcome: 'undone' });
   ctx.log.info('job.act.undone', { act: a.id, template: a.template, by: p.userId });
-  return { href: `/w/${encodeURIComponent(back.slug)}/${encodeURIComponent(moved.slug)}` };
 }
 
 /** Dismisses an act: it stays as the job left it, and leaves the Desk. */

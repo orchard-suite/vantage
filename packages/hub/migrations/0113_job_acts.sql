@@ -29,3 +29,7 @@ create table desk_looks (
   user_id text primary key references users(id) on delete cascade,
   at timestamptz not null
 );
+
+-- Where a job's runs may write (VAN-2024): `own` keeps them to their
+-- person's own space and area. The install keeps what its template said.
+alter table job_installs add column fence text check (fence in ('own'));

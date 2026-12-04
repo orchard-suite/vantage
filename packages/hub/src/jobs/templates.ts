@@ -16,6 +16,7 @@ import { catalogAsk } from '../catalog/setting.ts';
 import { TEMPLATE_BLUEPRINT } from '../catalog/templates.ts';
 import { MODES, type Mode } from './install.ts';
 import { fitsOf, optionsOf, type Fit, type Option } from './fit.ts';
+import { OWN, type Fence } from './fence.ts';
 
 /** The most templates one read takes; an estate keeps a handful. */
 const ROWS = 200;
@@ -25,7 +26,7 @@ const EntitySchema = z
   .object({
     key: z.string().min(1),
     title: z.string().nullish(),
-    fields: z.object({ version: z.number().nullish(), owner: text, runs: text, model: text, tools: text, tested: text, fits: text, settings: text, work: text }).loose().default({ version: null, owner: null, runs: null, model: null, tools: null, tested: null, fits: null, settings: null, work: null }),
+    fields: z.object({ version: z.number().nullish(), owner: text, runs: text, model: text, tools: text, tested: text, fits: text, settings: text, work: text, fence: text }).loose().default({ version: null, owner: null, runs: null, model: null, tools: null, tested: null, fits: null, settings: null, work: null, fence: null }),
     relations: z.record(z.string(), z.unknown()).nullish(),
   })
   .loose();
@@ -49,6 +50,8 @@ export interface JobTemplate {
   readonly options: readonly Option[];
   /** Whether it runs at each time its person picked, work or not; otherwise only when something changed. */
   readonly each: boolean;
+  /** Where its runs may write: `own` is only its person's own space and their area (VAN-2024); null is wherever its person may. */
+  readonly fence: Fence | null;
 }
 
 /** Whether a template's tools line (`id: person; id2: machine, every act waits for a person`) names a tool that acts as the person. */
@@ -70,10 +73,10 @@ export async function jobTemplates(ctx: AppContext, p: Principal): Promise<{ tem
   if (!setting) return undefined;
   const log = ctx.log.child({ task: 'jobs.templates' });
   try {
-    const listed = ListSchema.parse(await catalogCall(ctx, p, setting, 'GET', `/v1/entities?blueprint=${TEMPLATE_BLUEPRINT}&fields=version,owner,runs,model,tools,tested,fits,settings,work&relations=model&limit=${ROWS}`)).entities;
+    const listed = ListSchema.parse(await catalogCall(ctx, p, setting, 'GET', `/v1/entities?blueprint=${TEMPLATE_BLUEPRINT}&fields=version,owner,runs,model,tools,tested,fits,settings,work,fence&relations=model&limit=${ROWS}`)).entities;
     const templates = listed
       .filter((e) => (MODES as readonly string[]).includes(e.fields.runs ?? ''))
-      .map((e): JobTemplate => ({ name: e.key, title: e.title?.trim() || e.key, mode: e.fields.runs as Mode, version: e.fields.version ?? null, owner: e.fields.owner, model: modelOf(e), actsAsPerson: actsAsPerson(e.fields.tools), tested: e.fields.tested, fits: fitsOf(e.fields.fits), options: optionsOf(e.fields.settings), each: e.fields.work?.toLowerCase() === 'each' }))
+      .map((e): JobTemplate => ({ name: e.key, title: e.title?.trim() || e.key, mode: e.fields.runs as Mode, version: e.fields.version ?? null, owner: e.fields.owner, model: modelOf(e), actsAsPerson: actsAsPerson(e.fields.tools), tested: e.fields.tested, fits: fitsOf(e.fields.fits), options: optionsOf(e.fields.settings), each: e.fields.work?.toLowerCase() === 'each', fence: e.fields.fence?.toLowerCase() === OWN ? OWN : null }))
       .sort((a, b) => a.title.localeCompare(b.title));
     log.info('jobs.templates.read', { listed: listed.length, jobs: templates.length });
     return { templates };

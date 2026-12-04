@@ -153,6 +153,8 @@ export interface DayWrite {
   readonly surface: Surface;
   readonly message?: string | undefined;
   readonly rollbackOf?: string | undefined;
+  /** The write is part of an act that says what it did itself, so it leaves no act of its own (VAN-5022). */
+  readonly partOf?: true;
 }
 
 /** What a write did: saved a new version, found the text the same, or found the day moved and saved nothing. */
@@ -197,7 +199,7 @@ export async function writeDay(ctx: AppContext, p: Principal, ws: JournalHome, d
   });
   if (moved) return { status: 'moved', state: await dayText(ctx, ws, day) };
   // A day a job's run writes shows on its person's Desk (VAN-5022).
-  await recordAct(ctx, ctx.db, p, { kind: 'made', title: `Journal, ${day}`, thing: `journal:${ws.id}/${day}`, workspaceId: ws.id });
+  if (!w.partOf) await recordAct(ctx, ctx.db, p, { kind: 'made', title: `Journal, ${day}`, thing: `journal:${ws.id}/${day}`, workspaceId: ws.id });
   ctx.log.info('journal.write', { workspaceId: ws.id, day, version: id, bytes: data.byteLength, surface: w.surface, agent: agent ?? undefined, rollbackOf: w.rollbackOf });
   // The goals the day names hear of it, with a link back (VAN-3085); a goal that refuses never fails the day.
   await noteGoals(ctx, p, ws, day, text).catch((err: unknown) => ctx.log.warn('journal.goals.failed', { workspaceId: ws.id, day, error: (err as Error).message }));

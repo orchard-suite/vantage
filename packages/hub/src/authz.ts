@@ -25,6 +25,7 @@ import { forbidden, notFound, unauthorized } from './http.ts';
 import { liveWorkspace } from './in-service.ts';
 import { randomId } from './crypto.ts';
 import { fenceWrite, markRead, marks } from './areas/mark.ts';
+import { jobFence } from './jobs/fence.ts';
 
 export interface WorkspaceRow {
   readonly id: string;
@@ -228,10 +229,13 @@ export async function requireWorkspaceById(db: Db, p: Principal, workspaceId: st
   return fenced(db, p, await checked(db, ws, role, o), role);
 }
 
-/** An agent run that reads a restricted area is marked, and a marked run writes only in restricted workspaces (VAN-2023). */
+/** An agent run that reads a restricted area is marked, and a marked run writes only in restricted workspaces (VAN-2023). A fenced job's run writes only in its person's own spaces (VAN-2024). */
 async function fenced(db: Db, p: Principal, ws: AccessibleWorkspace, role: Role): Promise<AccessibleWorkspace> {
   if (role === 'viewer') await markRead(db, p, ws);
-  else await fenceWrite(db, p, ws);
+  else {
+    await fenceWrite(db, p, ws);
+    await jobFence(db, p, ws);
+  }
   return ws;
 }
 

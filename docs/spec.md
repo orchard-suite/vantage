@@ -2319,7 +2319,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   that also reaches each workspace made or changed to fit later; taking
   the rule away removes the installs it made. A template that offers
   `times` fires at the times each person picked, in the estate's time
-  zone.
+  zone. A template with `fence: own` is fenced (VAN-2024): the hub lets
+  its run write only in its person's personal workspace and their
+  restricted area, whatever its person may write. Turning a fenced job
+  on lets background runs write the journal of both. A fenced run moves
+  a document, or one passage of a journal day (`vantage_move` with
+  `passage`), into the area; each move is an act on the person's Desk
+  that Undo takes back (VAN-5022), and nothing it does moves out.
 - **Proposals.** A change a background run may not make alone, or one a
   person puts before others to accept, is an item of the shipped kind
   `proposal`, and an agent in a session never proposes to its own person
