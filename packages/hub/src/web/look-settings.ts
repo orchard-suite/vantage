@@ -84,7 +84,7 @@ ${themeSkins('.st-skin-light', '.st-skin-dark')}
 .st-tr:first-child{border-top:0}
 .st-tr.h{font-size:var(--fs-s);color:var(--muted);background:var(--sunken);padding-top:8px;padding-bottom:8px}
 .st-td{display:flex;align-items:center;gap:8px;min-width:0;overflow-wrap:anywhere}
-.st-td.end{justify-content:flex-end}
+.st-td.end{justify-content:flex-end;gap:10px}
 .st-who{display:flex;flex-direction:column;min-width:0}
 .st-who b{font-weight:var(--w-medium)}
 .st-who small{color:var(--muted);font-size:var(--fs-s)}

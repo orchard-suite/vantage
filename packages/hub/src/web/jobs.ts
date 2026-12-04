@@ -52,6 +52,9 @@ function meter(i: MeteredInstall, catalog: boolean, scale: number): string {
 const sw = (on: boolean, label: string, id: string, person?: string): string =>
   `<button type="button" role="switch" class="switch" aria-checked="${on}" aria-label="${escapeHtml(label)}" data-job-switch="${escapeHtml(id)}"${person ? ` data-person="${escapeHtml(person)}"` : ''}></button>`;
 
+/** Runs a job that is on once, now, by hand. */
+const run = (on: boolean, label: string, id: string): string => (on ? `<button type="button" class="btn sm" data-job-run="${escapeHtml(id)}" aria-label="Run ${escapeHtml(label)} now">Run now</button>` : '');
+
 /** The values picked for each setting its template offers (VAN-3112): a pill per choice, any mix, at least one. */
 function pills(i: MeteredInstall, values: Values, person?: string): string {
   return i.options
@@ -97,6 +100,7 @@ function consentNote(c: JobsModel['consent']): string {
 const JOBS_SCRIPT = `document.addEventListener('click',function(e){var v=e.target.closest('[data-job-values] button');if(v){var g=v.parentNode,on=v.getAttribute('aria-pressed')!=='true',left=g.querySelectorAll('[aria-pressed=true]').length;if(!on&&left<2){vtSay('Keep at least one.');return}v.setAttribute('aria-pressed',String(on));var vals={},pk=[];g.querySelectorAll('[aria-pressed=true]').forEach(function(x){pk.push(x.getAttribute('data-value'))});vals[g.getAttribute('data-setting')]=pk;var vb={values:vals},vp=g.getAttribute('data-person');if(vp)vb.person=vp;
 vtSend('PUT','/api/v1/installs/'+encodeURIComponent(g.getAttribute('data-job-values'))+'/values',vb).catch(function(x){v.setAttribute('aria-pressed',String(!on));vtSay(x.message||'That did not change.')});return}var s=e.target.closest('[data-job-switch]');if(s){var on=s.getAttribute('aria-checked')!=='true',b={on:on},p=s.getAttribute('data-person');if(p)b.person=p;s.disabled=true;
 vtSend('POST','/api/v1/installs/'+encodeURIComponent(s.getAttribute('data-job-switch'))+'/switch',b).then(function(j){if(j.consent){location.href=j.consent;return}location.reload()}).catch(function(x){s.disabled=false;vtSay(x.message||'That did not change.')});return}
+var r=e.target.closest('[data-job-run]');if(r){r.disabled=true;vtSend('POST','/api/v1/installs/'+encodeURIComponent(r.getAttribute('data-job-run'))+'/run',{}).then(function(j){vtSay(j.held?'Held back: '+j.held:'Started. Its work shows on your Desk when it is done.');r.disabled=false}).catch(function(x){r.disabled=false;vtSay(x.message||'That did not start.')});return}
 var h=e.target.closest('[data-job-stop]');if(h){h.disabled=true;vtSend('PUT','/api/v1/workspaces/'+encodeURIComponent(h.getAttribute('data-job-stop'))+'/jobs',{stopped:h.getAttribute('data-stopped')!=='true'}).then(function(){location.reload()}).catch(function(x){h.disabled=false;vtSay(x.message||'That did not change.')})}});
 document.addEventListener('submit',function(e){var f=e.target.closest('[data-job-settings]');if(!f)return;e.preventDefault();var o={acts:f.acts.value,model:f.model.value||null,budget:f.budget.value===''?null:Number(f.budget.value),guidance:f.guidance.value};
 vtSend('PATCH','/api/v1/installs/'+encodeURIComponent(f.getAttribute('data-job-settings')),o).then(function(){location.reload()}).catch(function(x){vtSay(x.message||'That did not save.')})});`;
@@ -109,11 +113,11 @@ export function jobsHtml(m: JobsModel): string {
     const me = i.people.find((x) => x.address === m.me)!;
     const who = me.on ? (me.by && me.by !== m.me ? `Turned on for you by ${escapeHtml(me.by)}` : 'On') : me.by && me.by !== m.me ? `Turned off for you by ${escapeHtml(me.by)}` : 'Off';
     const own = i.meter?.people.get(m.me);
-    return `<div class="st-tr"><div class="st-td"><span class="st-who"><b>${escapeHtml(i.template)}</b><small>Works for you in ${escapeHtml(i.workspace)}; ${escapeHtml(triggerWords(i.trigger))}, and ${actsWords(i.acts)}.</small><small>${who}${i.stopped ? '; the workspace stopped its jobs' : ''}.</small>${pills(i, me.values)}</span></div>${meter({ ...i, meter: i.meter ? { ...i.meter, month: own?.spent ?? 0, runs: own?.runs ?? 0 } : null }, m.catalog, scale)}<div class="st-td end">${sw(me.on, `${i.template} for you`, i.id)}</div></div>`;
+    return `<div class="st-tr"><div class="st-td"><span class="st-who"><b>${escapeHtml(i.template)}</b><small>Works for you in ${escapeHtml(i.workspace)}; ${escapeHtml(triggerWords(i.trigger))}, and ${actsWords(i.acts)}.</small><small>${who}${i.stopped ? '; the workspace stopped its jobs' : ''}.</small>${pills(i, me.values)}</span></div>${meter({ ...i, meter: i.meter ? { ...i.meter, month: own?.spent ?? 0, runs: own?.runs ?? 0 } : null }, m.catalog, scale)}<div class="st-td end">${run(me.on && !i.stopped, `${i.template} for you`, i.id)}${sw(me.on, `${i.template} for you`, i.id)}</div></div>`;
   });
   const workspace = owned.map((i) => {
     const who = i.on ? `On since ${escapeHtml((i.at ?? '').slice(0, 10))}, by ${escapeHtml(i.by ?? '')}` : 'Off';
-    return `<div class="st-tr"><div class="st-td"><span class="st-who"><b>${escapeHtml(i.template)}</b><small>Works on ${escapeHtml(i.workspace)}; ${escapeHtml(triggerWords(i.trigger))}, and ${actsWords(i.acts)}.</small><small>${who}${i.stopped ? '; stopped with every job here' : ''}.</small>${pills(i, i.values)}${settingsForm(i, m.settings.models)}</span></div>${meter(i, m.catalog, scale)}<div class="st-td end">${sw(i.on, `${i.template} in ${i.workspace}`, i.id)}</div></div>`;
+    return `<div class="st-tr"><div class="st-td"><span class="st-who"><b>${escapeHtml(i.template)}</b><small>Works on ${escapeHtml(i.workspace)}; ${escapeHtml(triggerWords(i.trigger))}, and ${actsWords(i.acts)}.</small><small>${who}${i.stopped ? '; stopped with every job here' : ''}.</small>${pills(i, i.values)}${settingsForm(i, m.settings.models)}</span></div>${meter(i, m.catalog, scale)}<div class="st-td end">${run(i.on && !i.stopped, `${i.template} in ${i.workspace}`, i.id)}${sw(i.on, `${i.template} in ${i.workspace}`, i.id)}</div></div>`;
   });
   const stops = [...m.owns].filter((slug) => m.installs.some((i) => i.workspace === slug)).map((slug) => {
     const held = m.stopped.has(slug);
