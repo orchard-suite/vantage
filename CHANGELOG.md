@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.148.0](https://github.com/orchard-suite/vantage/compare/v4.147.3...v4.148.0) (2026-12-04)
+
+### Features
+
+* **vantage:** a change marks the work it shakes ([db8eef5](https://github.com/orchard-suite/vantage/commit/db8eef51db739dd3f36027fa6d7a9d9f8ff0f6b3))
+* **vantage:** a recheck job judges stale work ([564d3a5](https://github.com/orchard-suite/vantage/commit/564d3a5d5340cb77bdc3fb76fced0316323af171))
+* **vantage:** a plan names what it does not know ([f2c3f8d](https://github.com/orchard-suite/vantage/commit/f2c3f8d2a846631c15cf85caeb0639a5479c42c7))
+* **vantage:** read a plan's frontier ([5a783b8](https://github.com/orchard-suite/vantage/commit/5a783b815c2ead5f9032354f8ad8d4b90d46b8e8))
+* **vantage:** tick done-when criteria ([1cfb973](https://github.com/orchard-suite/vantage/commit/1cfb973c30fcc13fe6330a5643f3e4fbdc984141))
+
+### Bug Fixes
+
+* **vantage:** keep the stale queue out of loops ([3f9717d](https://github.com/orchard-suite/vantage/commit/3f9717d80119f8c4af804a2ae7dfe7b6187ff3e5))
+* **vantage:** let every module load first ([921b8c1](https://github.com/orchard-suite/vantage/commit/921b8c1d2ac9f3bdad7563197caf76d354c6c314))
+
 ## [4.147.3](https://github.com/orchard-suite/vantage/compare/v4.147.2...v4.147.3) (2026-12-04)
 
 ### Bug Fixes
