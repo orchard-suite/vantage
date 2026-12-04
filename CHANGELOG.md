@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.165.1](https://github.com/orchard-suite/vantage/compare/v4.165.0...v4.165.1) (2026-12-04)
+
+### Bug Fixes
+
+* **vantage:** let a new drawing take the redraw over ([468d8f2](https://github.com/orchard-suite/vantage/commit/468d8f2e4d3c06a6a9ffc9df4fe4130bb864d4c9))
+
 ## [4.165.0](https://github.com/orchard-suite/vantage/compare/v4.164.1...v4.165.0) (2026-12-04)
 
 ### Features
