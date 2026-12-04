@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.151.1](https://github.com/orchard-suite/vantage/compare/v4.151.0...v4.151.1) (2026-12-04)
+
+### Bug Fixes
+
+* **vantage:** keep a picture another doc lends ([4a3bc63](https://github.com/orchard-suite/vantage/commit/4a3bc639b3851641c9a0897a51398410b180f2da))
+
 ## [4.151.0](https://github.com/orchard-suite/vantage/compare/v4.150.3...v4.151.0) (2026-12-04)
 
 ### Features
