@@ -21,6 +21,7 @@ import { retryAfter } from '../events/outbox.ts';
 import { buildThing, type Built, type Leaf, type Thing } from './build.ts';
 import { accessCache, keepAccess, syncAccess } from './access.ts';
 import { journalDaysIn, journalThing } from './journal.ts';
+import { accessView } from '../access/narrowing.ts';
 
 /** How many feed rows one pass takes at a time. */
 export const FEED_BATCH = 100;
@@ -59,7 +60,7 @@ interface FeedRow {
 /** Everything a workspace holds now that the index may: its documents, records, items, and journal days. */
 export async function presentIn(ctx: AppContext, workspaceId: string): Promise<{ thing: Leaf; id: string }[]> {
   const rows = await ctx.db.query<{ thing: Leaf; id: string }>(
-    `select 'document' as thing, id from documents where workspace_id = $1 and not document_hidden(id, '', '{}'::text[])
+    `select 'document' as thing, d.id from documents d ${accessView('array[$1]', "''", "'{}'")} where d.workspace_id = $1 and not document_restricted(d.id, d.folder_id, av)
      union all select 'record', d.id from decisions d join decision_registries r on r.id = d.registry_id where r.workspace_id = $1
      union all select 'item', id from items where workspace_id = $1`,
     [workspaceId],

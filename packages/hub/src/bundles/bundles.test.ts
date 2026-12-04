@@ -3,6 +3,8 @@ import { describe, expect, test } from 'bun:test';
 import { unzipSync } from 'fflate';
 import { agent } from '../mcp/testing.ts';
 import { testApp } from '../testing.ts';
+import { listDocuments } from '../documents/repo.ts';
+import { presentIn } from '../indexing/feed.ts';
 import { runBundleNotices } from './notify.ts';
 
 const YAML = `title: Guide Book
@@ -59,6 +61,31 @@ describe('a bundle shares chosen things', () => {
 
     await a.call('vantage_bundle', { act: 'save', bundle: 'guides', audience: [] });
     expect((await c.attempt('vantage_read', { addresses: [doc] })).text).toMatch(/cannot open/);
+  });
+
+  test('a folder member shares what is in it, and nothing at the top of the workspace', async () => {
+    const { t, ada, a, c, doc, ledger } = await shop();
+    const folder = (await t.json('/api/v1/workspaces/shop/folders', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Guides' }) })).body['id'] as string;
+    const docId = (await t.ctx.db.query<{ id: string }>('select id from documents where slug = $1', [doc.split('/')[1]]))[0]!.id;
+    expect((await t.json(`/api/v1/documents/${docId}/folder`, { method: 'PUT', headers: ada.headers, body: JSON.stringify({ folderId: folder }) })).status).toBe(200);
+    await a.call('vantage_bundle', { act: 'save', bundle: 'guides', name: 'Guides', audience: ['cy@example.com'], members: [{ address: 'shop', folder: 'Guides' }] });
+
+    expect(await c.call('vantage_read', { addresses: [doc] })).toContain('Guide Book');
+    expect(await c.call('vantage_bundle', { act: 'join', bundle: 'guides' })).toContain('joined');
+    expect(await c.call('vantage_find', { query: 'Shoppers' })).toContain('guide-book');
+    const cyId = (await t.ctx.db.query<{ id: string }>("select id from users where email = 'cy@example.com'"))[0]!.id;
+    const wsId = (await t.ctx.db.query<{ id: string }>("select id from workspaces where slug = 'shop'"))[0]!.id;
+    expect((await listDocuments(t.ctx.db, wsId, { userId: cyId, teamIds: [] })).map((d) => d.slug)).toEqual(['guide-book']);
+    expect((await c.attempt('vantage_read', { addresses: [ledger] })).text).toMatch(/no document|not found|may not/i);
+  });
+
+  test('a workspace in a bundle keeps every document in the index', async () => {
+    const { t, a, doc } = await shop();
+    await a.call('vantage_bundle', { act: 'save', bundle: 'guides', name: 'Guides', audience: ['cy@example.com'], members: [{ address: doc }] });
+    const ws = (await t.ctx.db.query<{ id: string }>("select id from workspaces where slug = 'shop'"))[0]!.id;
+    const all = (await t.ctx.db.query<{ id: string }>('select id from documents where workspace_id = $1', [ws])).map((r) => r.id);
+    const indexed = (await presentIn(t.ctx, ws)).filter((x) => x.thing === 'document').map((x) => x.id);
+    expect(indexed.sort()).toEqual(all.sort());
   });
 
   test('only an author of a member workspace adds it, and only a steward changes a bundle', async () => {

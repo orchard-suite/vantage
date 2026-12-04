@@ -5,6 +5,7 @@ import type { Principal } from './auth/principal.ts';
 import { memberWorkspaces } from './authz.ts';
 import { joinedWorkspaceIds } from './bundles/repo.ts';
 import type { DocumentForm } from './documents/form.ts';
+import { accessView, documentShown } from './access/narrowing.ts';
 
 export interface SearchHit {
   readonly documentId: string;
@@ -34,7 +35,7 @@ export function searchDocuments(db: Db, p: Principal, query: string, limit = 20,
 }
 
 async function matchDocuments(db: Db, p: Principal, query: string, limit: number, scope: SearchScope): Promise<SearchHit[]> {
-  // Documents also reach the bundles the reader joined (VAN-3049); there, document_hidden keeps all a bundle of theirs does not hold. Records never travel by bundle.
+  // Documents also reach the bundles the reader joined (VAN-3049); there, the access view keeps all a bundle of theirs does not hold. Records never travel by bundle.
   const ids = [...new Set([...(await searchWorkspaceIds(db, p, scope)), ...(await joinedWorkspaceIds(db, p))])];
   if (!ids.length || !query.trim()) return [];
   const rows = await db.query<{ id: string; slug: string; wslug: string; name: string; headline: string; rank: number; form: DocumentForm | null }>(
@@ -44,7 +45,8 @@ async function matchDocuments(db: Db, p: Principal, query: string, limit: number
        from documents d
        join workspaces w on w.id = d.workspace_id
        left join versions v on v.id = d.head_version_id
-      where d.workspace_id = any($2::text[]) and d.search @@ websearch_to_tsquery('english', $1) and not document_hidden(d.id, $4, $5::text[])
+       ${accessView('$2', '$4', '$5')}
+      where d.workspace_id = any($2::text[]) and d.search @@ websearch_to_tsquery('english', $1) and ${documentShown('d')}
       order by rank desc, d.name
       limit $3`,
     [query, ids, Math.min(limit, 100), p.userId, [...p.teamIds]],
