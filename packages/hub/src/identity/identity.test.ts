@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { testApp, type TestApp } from '../testing.ts';
 import { resolve } from './resolve.ts';
+import { syncParts, type Part } from './things.ts';
+import type { Db } from '../db/db.ts';
 
 const YAML = `title: Guide Book
 nodes:
@@ -149,5 +151,32 @@ describe('every thing keeps one identity (VAN-3045)', () => {
     const taken = await t.json('/api/v1/registries/SHOP/decisions', { method: 'POST', headers, body: JSON.stringify({ ...RECORD, category: undefined, title: 'Another', number: Number(ref.slice(-4)) }) });
     expect(taken.status).toBe(400);
     await t.ctx.db.close();
+  });
+});
+
+describe('a save keeps its parts in a fixed number of statements', () => {
+  test('a document of thirty pages costs the same statements as one of three, and keeps every id', async () => {
+    const { t, doc } = await setUp();
+    const row = (await t.ctx.db.query<{ id: string; org_id: string; workspace_id: string; head_version_id: string }>('select id, org_id, workspace_id, head_version_id from documents where id = $1', [doc.id]))[0]!;
+    const parts = (pages: number, word: string): Part[] =>
+      Array.from({ length: pages }, (_, i): Part[] => [
+        { kind: 'page', name: `pages/p${i}.md` },
+        { kind: 'section', name: `${word}-a`, in: { page: `pages/p${i}.md` } },
+        { kind: 'section', name: `${word}-b`, in: { page: `pages/p${i}.md` } },
+      ]).flat();
+    const statements = async (p: Part[]): Promise<number> => {
+      let n = 0;
+      await t.ctx.db.transaction(async (tx) => {
+        const counted: Db = { ...tx, query: (text, params) => (n++, tx.query(text, params)) };
+        await syncParts(counted, row, row.head_version_id, p);
+      });
+      return n;
+    };
+    expect(await statements(parts(30, 'new'))).toBe(await statements(parts(3, 'old')));
+    const ids = async () => (await t.ctx.db.query<{ id: string; name: string }>('select id, name from things where org_id = $1 and kind = $2 and deleted_at is null order by name', [row.org_id, 'section'])).map((r) => `${r.name}:${r.id}`);
+    await statements(parts(30, 'same'));
+    const first = await ids();
+    expect(await statements(parts(30, 'same'))).toBeLessThan(5);
+    expect(await ids()).toEqual(first);
   });
 });

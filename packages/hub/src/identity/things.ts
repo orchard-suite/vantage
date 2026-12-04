@@ -158,64 +158,90 @@ export async function addressOf(db: Db, orgId: string, thing: Thing): Promise<st
  */
 export async function syncParts(tx: Db, doc: { readonly id: string; readonly org_id: string; readonly workspace_id: string }, versionId: string, parts: readonly Part[]): Promise<void> {
   const flat = parts.filter((p): p is Exclude<Part, { kind: 'section' }> => p.kind !== 'section');
-  const pageIds = await placeAll(tx, doc, doc.id, ['view', 'box', 'page'], flat.map((p) => ({ kind: p.kind, name: p.name, path: p.kind === 'view' ? (p.path ?? null) : null, hash: p.kind === 'box' ? (p.hash ?? null) : null })));
+  const pageIds = (await placeAll(tx, doc, [{ homeId: doc.id, kinds: ['view', 'box', 'page'], wanted: flat.map((p) => ({ kind: p.kind, name: p.name, path: p.kind === 'view' ? (p.path ?? null) : null, hash: p.kind === 'box' ? (p.hash ?? null) : null })) }]))[0] ?? new Map<string, string>();
   // A section sits in its page's thing, or in its view's when the page is the view's own text.
-  const byHome = new Map<string, { kind: ThingKind; name: string; path: null; hash: null }[]>();
+  const byHome = new Map<string, Wanted[]>();
   for (const p of parts) {
     if (p.kind !== 'section') continue;
     const home = 'page' in p.in ? pageIds.get(`page\0${p.in.page}`) : pageIds.get(`view\0${p.in.view}`);
     if (!home) continue;
     byHome.set(home, [...(byHome.get(home) ?? []), { kind: 'section', name: p.name, path: null, hash: null }]);
   }
-  const homes = [...pageIds.values()];
-  for (const home of homes) await placeAll(tx, doc, home, ['section'], byHome.get(home) ?? []);
+  await placeAll(tx, doc, [...pageIds.values()].map((homeId) => ({ homeId, kinds: ['section'], wanted: byHome.get(homeId) ?? [] })));
   await tx.query('update documents set parts_version_id = $2 where id = $1', [doc.id, versionId]);
 }
 
-/** Places exactly these parts in a home, by kind and name; answers each one's id by `kind\0name`. */
-async function placeAll(tx: Db, doc: { readonly org_id: string; readonly workspace_id: string }, homeId: string, kinds: readonly ThingKind[], wanted: readonly { kind: ThingKind; name: string; path: string | null; hash: string | null }[]): Promise<Map<string, string>> {
-  const held = await tx.query<Thing>(`${THING} where home_id = $1 and kind = any($2::text[]) order by deleted_at desc nulls first`, [homeId, [...kinds]]);
+interface Wanted {
+  readonly kind: ThingKind;
+  readonly name: string;
+  readonly path: string | null;
+  readonly hash: string | null;
+}
+
+/** One home's parts of the kinds it keeps, exactly as they should stand. */
+interface Placing {
+  readonly homeId: string;
+  readonly kinds: readonly ThingKind[];
+  readonly wanted: readonly Wanted[];
+}
+
+/**
+ * Places exactly these parts in each home, by kind and name, and answers
+ * each home's ids by `kind\0name`. Every home is read in one statement and
+ * each kind of change is one statement, however many homes a document has.
+ */
+async function placeAll(tx: Db, doc: { readonly org_id: string; readonly workspace_id: string }, homes: readonly Placing[]): Promise<Map<string, string>[]> {
+  if (!homes.length) return [];
+  const kinds = [...new Set(homes.flatMap((h) => h.kinds))];
+  const held = await tx.query<Thing>(`${THING} where home_id = any($1::text[]) and kind = any($2::text[]) order by deleted_at desc nulls first`, [homes.map((h) => h.homeId), kinds]);
   const key = (kind: string, name: string): string => `${kind}\0${name}`;
-  const live = new Map<string, Thing>();
-  const gone = new Map<string, Thing>();
-  for (const t of held) {
-    const k = key(t.kind, t.name);
-    if (t.deleted_at === null) live.set(k, t);
-    else if (!gone.has(k)) gone.set(k, t);
-  }
-  const out = new Map<string, string>();
-  const fresh: { id: string; kind: ThingKind; name: string; path: string | null; hash: string | null }[] = [];
+  const heldBy = new Map<string, Thing[]>();
+  for (const t of held) heldBy.set(t.home_id, [...(heldBy.get(t.home_id) ?? []), t]);
+  const fresh: { id: string; home: string; kind: ThingKind; name: string; path: string | null; hash: string | null }[] = [];
   const back: string[] = [];
+  const leaving: string[] = [];
   const repath: { id: string; path: string | null }[] = [];
   const rehash: { id: string; hash: string | null }[] = [];
-  const seen = new Set<string>();
-  for (const w of wanted) {
-    const k = key(w.kind, w.name);
-    if (seen.has(k)) continue;
-    seen.add(k);
-    const t = live.get(k) ?? gone.get(k);
-    if (!t) {
-      const id = randomId();
-      fresh.push({ id, ...w });
-      out.set(k, id);
-      continue;
+  const answers = homes.map((home) => {
+    const live = new Map<string, Thing>();
+    const gone = new Map<string, Thing>();
+    for (const t of heldBy.get(home.homeId) ?? []) {
+      if (!home.kinds.includes(t.kind)) continue;
+      const k = key(t.kind, t.name);
+      if (t.deleted_at === null) live.set(k, t);
+      else if (!gone.has(k)) gone.set(k, t);
     }
-    out.set(k, t.id);
-    if (t.deleted_at !== null) back.push(t.id);
-    if (t.path !== w.path) repath.push({ id: t.id, path: w.path });
-    if (t.hash !== w.hash) rehash.push({ id: t.id, hash: w.hash });
-  }
-  const leaving = [...live.entries()].filter(([k]) => !seen.has(k)).map(([, t]) => t.id);
+    const out = new Map<string, string>();
+    const seen = new Set<string>();
+    for (const w of home.wanted) {
+      const k = key(w.kind, w.name);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      const t = live.get(k) ?? gone.get(k);
+      if (!t) {
+        const id = randomId();
+        fresh.push({ id, home: home.homeId, ...w });
+        out.set(k, id);
+        continue;
+      }
+      out.set(k, t.id);
+      if (t.deleted_at !== null) back.push(t.id);
+      if (t.path !== w.path) repath.push({ id: t.id, path: w.path });
+      if (t.hash !== w.hash) rehash.push({ id: t.id, hash: w.hash });
+    }
+    for (const [k, t] of live) if (!seen.has(k)) leaving.push(t.id);
+    return out;
+  });
   if (leaving.length) await tx.query('select things_gone(id) from unnest($1::text[]) as id', [leaving]);
   if (back.length) await tx.query('update things set deleted_at = null, workspace_id = $2 where id = any($1::text[])', [back, doc.workspace_id]);
   if (fresh.length) {
     await tx.query(
       `insert into things (id, org_id, kind, home_id, name, path, hash, workspace_id)
-         select t.id, $1, t.kind, $2, t.name, t.path, t.hash, $3 from jsonb_to_recordset($4::jsonb) as t(id text, kind text, name text, path text, hash text)`,
-      [doc.org_id, homeId, doc.workspace_id, JSON.stringify(fresh)],
+         select t.id, $1, t.kind, t.home, t.name, t.path, t.hash, $2 from jsonb_to_recordset($3::jsonb) as t(id text, home text, kind text, name text, path text, hash text)`,
+      [doc.org_id, doc.workspace_id, JSON.stringify(fresh)],
     );
   }
-  for (const r of repath) await tx.query('update things set path = $2 where id = $1', [r.id, r.path]);
-  for (const r of rehash) await tx.query('update things set hash = $2 where id = $1', [r.id, r.hash]);
-  return out;
+  if (repath.length) await tx.query('update things t set path = r.path from jsonb_to_recordset($1::jsonb) as r(id text, path text) where t.id = r.id', [JSON.stringify(repath)]);
+  if (rehash.length) await tx.query('update things t set hash = r.hash from jsonb_to_recordset($1::jsonb) as r(id text, hash text) where t.id = r.id', [JSON.stringify(rehash)]);
+  return answers;
 }
