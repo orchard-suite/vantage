@@ -11,6 +11,7 @@
 import { applyRules } from '../jobs/rules.ts';
 import { fireRoutines, fireScheduled } from '../tracking/routine-fire.ts';
 import { check, jobPass, scheduleDue as installDue } from '../jobs/fire.ts';
+import { stalePass } from '../jobs/stale.ts';
 import { sendFires } from '../jobs/runner.ts';
 import { runDetectors } from '../insights/run.ts';
 import type { AppContext } from '../context.ts';
@@ -98,6 +99,7 @@ export function createWorker(ctx: AppContext): Worker {
     if (job.kind === 'routines') return typeof job.payload['routine'] === 'string' ? fireScheduled(ctx, job.payload['routine'], String(job.payload['minute'])) : fireRoutines(ctx, job.org_id);
     // Installed jobs (ORC-0062): a pass over the item events, one install's check (a burst, a quiet journal day, or a schedule's minute), and sending what fired.
     if (job.kind === 'job-pass') return jobPass(ctx, job.org_id);
+    if (job.kind === 'job-stale') return stalePass(ctx, job.org_id);
     if (job.kind === 'job-check') return typeof job.payload['schedule'] === 'string' ? installDue(ctx, job.org_id, String(job.payload['install']), job.payload['schedule']) : check(ctx, job.payload, job.org_id);
     if (job.kind === 'job-send') return sendFires(ctx, job.org_id);
     // A workspace made, or changed to a kind of space, takes the jobs installed into every workspace of its kind (VAN-3112).

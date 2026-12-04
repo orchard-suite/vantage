@@ -31,6 +31,8 @@ export interface Caller {
   readonly agentId?: string;
   /** The item's workspace lets a person approve their own submission (`approvals.self_approve`, VAN-2013). */
   readonly selfApprove?: boolean;
+  /** A job's agent, signed in by its template's token (VAN-3106): it judges and proposes, and never approves (VAN-3111). */
+  readonly job?: true;
 }
 
 /**
@@ -42,6 +44,7 @@ export interface Caller {
  */
 export function approvalBar(move: LifecycleMove, item: ItemState, caller: Caller): string | undefined {
   if (!move.approval) return undefined;
+  if (caller.job) return `a job never approves ${item.key}; a person in the role does`;
   if (caller.agentId && item.askerAgent === caller.agentId) return `the agent that asked for ${item.key} never approves it`;
   // Before any move submitted work, the request itself is the asker's submission.
   const sub = item.submitted ?? { userId: item.askerId, agentId: item.askerAgent };

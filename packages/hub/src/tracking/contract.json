@@ -340,7 +340,9 @@
     ],
     "query": [],
     "body": [
-      "note"
+      "note",
+      "change",
+      "version"
     ]
   },
   {

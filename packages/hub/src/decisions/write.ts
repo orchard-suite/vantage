@@ -37,6 +37,7 @@ import { applyMarks, requireMarks } from '../tracking/shaken.ts';
 import type { Marks } from '../tracking/footing.ts';
 import { changeText, recordGrounds } from './shakes.ts';
 import { queueDetectors } from '../insights/queue.ts';
+import { queueStalePass } from '../jobs/stale.ts';
 import { recordFields } from './citations.ts';
 import {
   DecisionCreateSchema,
@@ -233,6 +234,7 @@ export async function createDecision(ctx: AppContext, p: Principal, prefix: stri
   ctx.log.info('decision.created', { registry: registry.prefix, id });
   // A record write can leave or end a stale reference (VAN-3072).
   await queueDetectors(ctx, p.orgId);
+  await queueStalePass(ctx.db, p.orgId);
   return (await present(ctx, p, [(await placedById(ctx.db, p.orgId, id))!]))[0]!;
 }
 
@@ -322,6 +324,7 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
   });
   if (shaken.length) await applyMarks(ctx, p, shaken, v.touches, grounds, changeText(row, fields, v.message));
   await queueDetectors(ctx, p.orgId);
+  await queueStalePass(ctx.db, p.orgId);
   return (await present(ctx, p, [(await placedById(ctx.db, p.orgId, row.id))!]))[0]!;
 }
 
@@ -424,6 +427,7 @@ export async function supersedeDecision(ctx: AppContext, p: Principal, ref: stri
   });
   if (shaken.length) await applyMarks(ctx, p, shaken, touches, grounds, `${refOf(old)} is superseded`);
   await queueDetectors(ctx, p.orgId);
+  await queueStalePass(ctx.db, p.orgId);
   const [a, b] = await present(ctx, p, [(await placedById(ctx.db, p.orgId, old.id))!, (await placedById(ctx.db, p.orgId, id))!]);
   return { old: a!, new: b! };
 }

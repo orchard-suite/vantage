@@ -10,6 +10,7 @@
 import { wrote } from '../load/work.ts';
 import { queueRoutines } from './routine.ts';
 import { queueJobPass } from '../jobs/fire.ts';
+import { queueStalePass } from '../jobs/stale.ts';
 import type { Db } from '../db/db.ts';
 import { channelName, maybe } from '../db/db.ts';
 import { HttpError } from '../http.ts';
@@ -275,6 +276,8 @@ export async function append(tx: Db, input: AppendInput, pending?: PendingStates
   await queueRoutines(tx, input.orgId);
   // An install that starts on item events reads it once this transaction commits (ORC-0062).
   await queueJobPass(tx, input.orgId);
+  // An install on stale work reads it once this transaction commits (VAN-3111).
+  await queueStalePass(tx, input.orgId);
   // Says only that the kind moved, never what: each roadmap reads the items again as its own reader.
   await tx.notify(channelName(KIND_CHANNEL_PREFIX, kindId), '{"items":true}');
   // Each person the item names, and whoever its claim is for, hears that something of theirs moved (VAN-3080).

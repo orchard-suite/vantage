@@ -7,6 +7,7 @@
  */
 import { accessibleWorkspaces } from '../authz.ts';
 import { movedUnder } from '../tracking/footing-read.ts';
+import { footingDiffs } from '../tracking/footing-diff.ts';
 import { scopeName } from '../standards/model.ts';
 import type { ItemState } from '../tracking/state.ts';
 import type { AppContext } from '../context.ts';
@@ -110,10 +111,12 @@ export async function itemPart(ctx: AppContext, p: Principal, key: string, part:
 async function footingPart(ctx: AppContext, p: Principal, item: ItemState): Promise<string> {
   const fo = item.footing;
   if (!fo) return `${item.key} has no footing: no approval pinned what it rests on`;
-  const m = await movedUnder(ctx, item, new Set((await accessibleWorkspaces(ctx.db, p)).map((w) => w.id)));
+  const open = new Set((await accessibleWorkspaces(ctx.db, p)).map((w) => w.id));
+  const m = await movedUnder(ctx, item, open);
   const head = `${item.key} footing, pinned ${fo.at}: ${fo.items.length} item${fo.items.length === 1 ? '' : 's'} above it, ${fo.records.length} record${fo.records.length === 1 ? '' : 's'}, ${fo.boxes.length} box${fo.boxes.length === 1 ? '' : 'es'}${fo.standard ? `, standard/${scopeName(fo.standard.scope)}@${fo.standard.v}` : ''}`;
   if (!m.moved.length && !m.hidden) return `${head}\nnothing moved since; it is not stale`;
-  return [head, 'moved since:', ...m.moved.map((x) => `  ${x.name} ${x.change}${x.url ? ` ${x.url}` : ''}`), ...(m.hidden ? [`  ${m.hidden} more where you cannot open`] : [])].join('\n');
+  const diffs = await footingDiffs(ctx, p, fo, open);
+  return [head, 'moved since:', ...m.moved.map((x) => `  ${x.name} ${x.change}${x.url ? ` ${x.url}` : ''}`), ...(m.hidden ? [`  ${m.hidden} more where you cannot open`] : []), ...diffs.map((d) => `\n${d}`)].join('\n');
 }
 
 export const rowLine = (r: Row): string => `  ${r.key}  ${r.state}  ${r.title}${r.owner ? `  owner ${r.owner}` : ''}${r.holders.length ? `  held by ${r.holders.join(', ')}` : ''}${r.run ? `  working: ${r.run}` : ''}${r.proofAt ? `  proof ${r.proofAt}` : ''}${r.attested ? `  ${attestedText(r.attested)}` : r.grade ? `  done, ${r.grade}` : ''}${Object.keys(r.labels).length ? `  ${Object.entries(r.labels).map(([k, v]) => `${k}=${v}`).join(' ')}` : ''}${r.span ? `  span ${r.span.start ?? '?'}..${r.span.end ?? '?'}` : ''}${r.due?.overdue ? '  OVERDUE' : r.due?.soon ? '  due soon' : ''}${r.exposure !== undefined ? `  exposure ${r.exposure}` : ''}`;

@@ -22,6 +22,7 @@ import { INSTALLS, heldWorkspace, installById, installsNaming, isOn, jobSettings
 import { jobRunner, sendKey } from './runner.ts';
 import { defaultValues, timesOf } from './fit.ts';
 import { jobRuns, metersOf } from './meter.ts';
+import { staleRead, type StaleChange } from './stale.ts';
 
 /** The type of the event a fire sends. */
 export const JOB_FIRED = 'vantage.job.fired';
@@ -33,7 +34,7 @@ export const ITEM_QUIET_MINUTES = 5;
 export const PASS_BATCH = 500;
 
 /** What started a fire. */
-export type Cause = { readonly journal: string } | { readonly items: number; readonly first: string } | { readonly schedule: string };
+export type Cause = { readonly journal: string } | { readonly items: number; readonly first: string } | { readonly schedule: string } | { readonly stale: StaleChange };
 
 /** What one check did: fired a run, held it back and why, or found nothing to do. */
 export interface Fired {
@@ -252,7 +253,7 @@ export async function fireInstall(ctx: AppContext, i: Install, person: string | 
   const fireId = ulid();
   const run = `job-${i.id}-${fireId.toLowerCase()}`;
   const values = person ? i.people.find((x) => x.user === person)?.values : i.values;
-  const trigger = 'journal' in cause ? { on: 'journal', day: cause.journal } : 'schedule' in cause && i.trigger.on === 'times' ? { on: 'times', minute: cause.schedule } : 'schedule' in cause ? { on: 'schedule', cron: i.trigger.on === 'schedule' ? i.trigger.cron : '', minute: cause.schedule } : { on: 'item', items: cause.items, first: cause.first };
+  const trigger = 'stale' in cause ? { on: 'stale', ...cause.stale, read: staleRead(cause.stale.change) } : 'journal' in cause ? { on: 'journal', day: cause.journal } : 'schedule' in cause && i.trigger.on === 'times' ? { on: 'times', minute: cause.schedule } : 'schedule' in cause ? { on: 'schedule', cron: i.trigger.on === 'schedule' ? i.trigger.cron : '', minute: cause.schedule } : { on: 'item', items: cause.items, first: cause.first };
   const subject = `${INSTALLS}/${i.id}`;
   const event = envelope({
     id: fireId,
@@ -260,7 +261,7 @@ export async function fireInstall(ctx: AppContext, i: Install, person: string | 
     type: JOB_FIRED,
     subject,
     time: now.toISOString(),
-    suite: { actor: 'system:hub', authority: `install:${i.id}`, cause: 'journal' in cause ? `journal:${cause.journal}` : 'schedule' in cause ? `schedule:${cause.schedule}` : `items:${cause.first}`, effects: [subject] },
+    suite: { actor: 'system:hub', authority: `install:${i.id}`, cause: 'stale' in cause ? `stale:${cause.stale.change}@${cause.stale.version}` : 'journal' in cause ? `journal:${cause.journal}` : 'schedule' in cause ? `schedule:${cause.schedule}` : `items:${cause.first}`, effects: [subject] },
     data: { install: i.id, template: i.template, workspace: ws, mode: i.mode, ...(address ? { person: address } : {}), run, trigger, acts: i.acts, ...(i.model ? { model: i.model } : {}), ...(i.guidance ? { guidance: i.guidance } : {}), ...(i.options.length ? { settings: { ...defaultValues(i.options), ...values } } : {}) },
   });
   const kept = await ctx.db.transaction(async (tx) => {

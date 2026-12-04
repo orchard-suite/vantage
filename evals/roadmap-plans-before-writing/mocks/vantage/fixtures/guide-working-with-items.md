@@ -72,9 +72,12 @@
   moved and says it still holds with the `holds` action
   (`{"item": "SW-12", "holds": {"note": "why"}}`, or `POST
   /items/SW-12/holds`): each thing that moved is judged at the version it
-  has now, and the queue offers it again. An item with nothing moved, or
-  never approved, is refused. When it no longer holds, move it back to
-  `shaping` with a note.
+  has now, and the queue offers it again. `change` judges only the thing
+  of that name, and `version` only the version you read: a refusal says
+  it moved again since. An item with nothing moved, or never approved,
+  is refused. When it no longer holds, move it back to `shaping` with a
+  note. `SW-12#footing` shows, for each record and item above that
+  changed, the text approved beside the text now.
 - Whoever changes the ground says what it shakes (VAN-0007). A change
   that would make approved work stale asks its writer first: a record
   changed in substance, a record accepted on a spine seam beside one the

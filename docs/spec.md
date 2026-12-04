@@ -2003,7 +2003,24 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   proposed revision mark nothing: the work goes stale for its owners,
   and the record's page lists it beside the record before anyone
   accepts it. The item query's `rests-on` field finds the items whose
-  approval rests on a record or an item.
+  approval rests on a record or an item. An item's `#footing` part shows,
+  for each record and item above it that changed, the text approved
+  beside the text now: each record revision keeps the substance the
+  record had once it was written, so the pinned text is found again.
+- **The recheck job.** A workspace job on `{"on": "stale"}` is the net
+  under the writers' marks. Every write that can move what an approval
+  rests on (an item event, a record, a document save, an edition) queues
+  one pass, held back five minutes; the pass fires each install once for
+  each change that left work in its workspace stale, keyed by the
+  change's name and the version it has now, so no version is handed to a
+  run twice. Its trigger names the change, the version, the count, and
+  the read that lists the items. The run's verdict is `holds` with that
+  change and version (refused with 409 once it moved again), or a move
+  back to be shaped. A job's agent never makes an approval move in any
+  kind. The install's counts add its verdicts this month and those a
+  person overturned by sending the item back before another approval.
+  Its instruction is the guide's topic; the runtime's template points
+  there.
 - **Due dates.** The hub reads the dates a shipped base declares. A work
   item's `due` is when it is owed: overdue when it falls before today,
   due soon from today through `DUE_SOON_DAYS` (default 3) after it, both

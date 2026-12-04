@@ -10,7 +10,7 @@
  */
 import type { AppContext } from '../context.ts';
 import { isAgent, type Principal, type Role, type TokenScope } from '../auth/principal.ts';
-import { accessibleWorkspaces, readsEstate, workspaceLock } from '../authz.ts';
+import { accessibleWorkspaces, installsReach, readsEstate, workspaceLock } from '../authz.ts';
 import { lockedItemText } from './mirrored.ts';
 import { maybe } from '../db/db.ts';
 import { HttpError, forbidden } from '../http.ts';
@@ -132,7 +132,7 @@ export async function findItem(ctx: AppContext, p: Principal, ref: string, r?: R
   const ws = await maybe<{ on: boolean | null; id: string; slug: string; read_only: boolean; disabled_at: Date | null; mirror_live: boolean }>(ctx.db, "select (settings->'approvals'->>'self_approve')::boolean as on, id, slug, read_only, disabled_at, exists (select 1 from workspace_mirrors m where m.workspace_id = w.id and m.live) as mirror_live from workspaces w where id = $1", [item.workspaceId]);
   const selfApprove = ws?.on === true;
   const locked = ws && workspaceLock(ws) !== undefined && p.mirror?.workspaceId !== ws.id ? await lockedItemText(ctx.db, ws, item) : undefined;
-  return { item, kind, caller: { userId: p.userId, teamIds: p.teamIds, ...(readsEstate(p) ? { estate: true as const } : {}), role: role ?? (managed ? 'viewer' : undefined), agent: isAgent(p), ...(p.agent ? { agentId: p.agent.id } : {}), ...(selfApprove ? { selfApprove } : {}), ...(standing ? { standing } : {}) }, ...(app ? { app: true as const } : {}), ...(locked ? { locked } : {}), ...(managed ? { managed: true as const } : {}) };
+  return { item, kind, caller: { userId: p.userId, teamIds: p.teamIds, ...(readsEstate(p) ? { estate: true as const } : {}), role: role ?? (managed ? 'viewer' : undefined), agent: isAgent(p), ...(p.agent ? { agentId: p.agent.id } : {}), ...(selfApprove ? { selfApprove } : {}), ...(standing ? { standing } : {}), ...(installsReach(p) ? { job: true as const } : {}) }, ...(app ? { app: true as const } : {}), ...(locked ? { locked } : {}), ...(managed ? { managed: true as const } : {}) };
 }
 
 /** Throws 403 unless the caller writes the item's workspace: being named grants moves, and no other write. */

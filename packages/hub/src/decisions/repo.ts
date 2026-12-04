@@ -323,7 +323,8 @@ export async function stampAcceptance(db: Db, decisionId: string, by: { readonly
 }
 
 export async function addRevision(db: Db, r: { orgId: string; decisionId: string; snapshot: unknown; message: string; authorUserId: string | null; surface: string }): Promise<void> {
-  await db.query('insert into decision_revisions (id, org_id, decision_id, snapshot, message, author_user_id, surface) values ($1, $2, $3, $4, $5, $6, $7)', [
+  // The substance the record has now, after the write this revision keeps (VAN-3111).
+  await db.query('insert into decision_revisions (id, org_id, decision_id, snapshot, message, author_user_id, surface, substance) values ($1, $2, $3, $4, $5, $6, $7, (select substance from decisions where id = $3))', [
     randomId(),
     r.orgId,
     r.decisionId,

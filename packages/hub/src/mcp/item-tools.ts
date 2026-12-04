@@ -55,7 +55,7 @@ interface Action {
   readonly accept?: true | string[] | undefined;
   readonly discard?: { note: string; to?: string | undefined; dryRun?: boolean | undefined } | undefined;
   readonly restore?: { note?: string | undefined } | undefined;
-  readonly holds?: { note?: string | undefined } | undefined;
+  readonly holds?: { note?: string | undefined; change?: string | undefined; version?: string | undefined } | undefined;
   readonly key?: string | undefined;
 }
 
@@ -133,7 +133,7 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
     case 'restore':
       return restore(ctx, p, a.item, a.restore!, key);
     case 'holds':
-      return holds(ctx, p, a.item, { note: a.holds!.note }, key);
+      return holds(ctx, p, a.item, { note: a.holds!.note, change: a.holds!.change, version: a.holds!.version }, key);
     case 'attach': {
       const body = Uint8Array.from(Buffer.from(a.attach!.data, 'base64'));
       return attach(ctx, p, a.item, { name: a.attach!.name, contentType: a.attach!.contentType ?? 'application/octet-stream', body }, key);

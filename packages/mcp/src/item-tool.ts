@@ -89,7 +89,11 @@ const action = {
     .describe("Discard a closed item made by mistake (guide#discarding-an-item): kept whole and read only, out of every list, count, rollup, and view; its key answers one line. Its owner, its kind's workspace owner, or an org admin, in a session; never a background run. Refused only while a live item needs it; a citation is history, never blocks, and reads as the pointer. Dry run first: it names what cites it"),
   restore: z.object({ note: z.string().optional() }).strict().optional().describe('Bring a discarded item back as it was'),
   holds: z
-    .object({ note: z.string().optional().describe('Why it still holds') })
+    .object({
+      note: z.string().optional().describe('Why it still holds'),
+      change: z.string().optional().describe('Judge only the thing that moved by this name, as #footing names it'),
+      version: z.string().optional().describe("With change: the version you read, as a recheck run's trigger names it; refused when it moved again since"),
+    })
     .strict()
     .optional()
     .describe("A stale item still holds as approved (VAN-3111): what moved under it is judged at the version it has now, and the queue offers it again. To say it does not, move it back to be shaped with a note. Read what moved first: vantage_read VAN-12#footing"),

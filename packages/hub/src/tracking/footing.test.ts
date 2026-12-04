@@ -53,7 +53,11 @@ describe('stale means the footing moved', () => {
     const card = (await readThing(s.t.ctx, s.p, parseAddress('TW-2'))).text;
     expect(card).toContain(`${s.one.ref} changed: orders queue first`);
     expect(card).toContain(`/decisions/${s.one.ref}`);
-    expect(await itemPart(s.t.ctx, s.p, 'TW-2', 'footing')).toContain('moved since:');
+    const footing = await itemPart(s.t.ctx, s.p, 'TW-2', 'footing');
+    expect(footing).toContain('moved since:');
+    expect(footing).toContain(`${s.one.ref}, from the version approved to now:`);
+    expect(footing).toContain('-Only the Shop API writes orders, always.');
+    expect(footing).toContain('+Orders go through a queue now.');
   });
 
   test('a parent whose text changed elsewhere, or a box that says something new, makes it stale', async () => {
@@ -62,6 +66,10 @@ describe('stale means the footing moved', () => {
     await e.change('Done when the whole shop answers at once.');
     expect(await s.stale()).toEqual(['TW-3']);
     expect((await readThing(s.t.ctx, s.p, parseAddress('TW-3'))).text).toContain('SUITE-1 its text changed since the approval');
+    const footing = await itemPart(s.t.ctx, s.p, 'TW-3', 'footing');
+    expect(footing).toContain('SUITE-1, from the text approved to now:');
+    expect(footing).toContain('-Done when every page answers in a second.');
+    expect(footing).toContain('+Done when the whole shop answers at once.');
 
     const t2 = await approved();
     const yaml = citingYaml(t2.one.ref).replace('description: Takes orders', 'description: Takes orders and refunds');

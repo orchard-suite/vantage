@@ -124,7 +124,7 @@ export async function memberWorkspaces(db: Db, p: Principal): Promise<Accessible
 }
 
 /** A job template's agent, which reaches the workspaces its template is installed in and holds its token's role there (VAN-3106). */
-const installsReach = (p: Principal): boolean => p.token?.kind === 'automation' && p.token.scope.reach === 'installs';
+export const installsReach = (p: Principal): boolean => p.token?.kind === 'automation' && p.token.scope.reach === 'installs';
 
 /** The restricted workspaces each call has read on purpose, so its audit row is written once a call. */
 const audited = new WeakMap<Principal, Set<string>>();

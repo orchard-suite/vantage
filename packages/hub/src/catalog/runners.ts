@@ -18,6 +18,7 @@ import { withIds, type Entity } from './inventory.ts';
 const kept = (fields: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== null && v !== undefined && v !== '' && !(Array.isArray(v) && !v.length)));
 
 function jobTrigger(t: JobTrigger): string {
+  if (t.on === 'stale') return 'stale work, once for each change';
   if (t.on === 'journal') return 'a journal day saved';
   if (t.on === 'schedule') return `schedule ${t.cron}`;
   if (t.on === 'times') return t.each ? 'each time its person picked' : 'the times its person picked, when something changed';

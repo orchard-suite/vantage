@@ -68,7 +68,7 @@ const MeasureBody = z.object({ value: z.number(), note: z.string().optional() })
 const AttestBody = z.object({ points: z.number(), note: z.string() }).strict();
 const DiscardBody = z.object({ note: z.string(), to: z.string().optional(), dryRun: z.boolean().optional() }).strict();
 const RestoreBody = z.object({ note: z.string().optional() }).strict();
-const HoldsBody = z.object({ note: z.string().optional() }).strict();
+const HoldsBody = z.object({ note: z.string().optional(), change: z.string().min(1).max(300).optional(), version: z.string().min(1).max(100).optional() }).strict();
 const LinkBody = z.object({ rel: z.string(), target: z.string(), remove: z.boolean().optional(), share: z.number().min(0).max(100).optional() }).strict();
 const AppBody = z.object({ clientId: z.string().min(1).max(200), name: z.string().min(1).max(200), workspace: z.string(), kinds: z.array(z.string()).max(50) }).strict();
 const KindBody = z.object({ yaml: z.string().max(500_000), workspace: z.string().optional() }).strict();
@@ -245,7 +245,7 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
 
   reg.add({ method: 'post', path: '/items/:item/restore', summary: 'restore: bring a discarded item back as it was (VAN-3109), by the people who may discard it', tag: 'items', params: ['item'], body: { note: 'optional: why' }, auth: 'viewer' });
   app.post('/items/:item/restore', async (c) => answer(c, await restore(ctx, principal(c), item(c), await body(c, RestoreBody), idempotencyKey(c))));
-  reg.add({ method: 'post', path: '/items/:item/holds', summary: 'holds: a stale item still holds as approved (VAN-3111): what moved under it is judged at the version it has now, and the queue offers it again; 409 when nothing moved. To say it does not, move it back to be shaped with a note', tag: 'items', params: ['item'], body: { note: 'optional: why it still holds' }, auth: 'viewer' });
+  reg.add({ method: 'post', path: '/items/:item/holds', summary: 'holds: a stale item still holds as approved (VAN-3111): what moved under it is judged at the version it has now, and the queue offers it again; 409 when nothing moved. To say it does not, move it back to be shaped with a note', tag: 'items', params: ['item'], body: { note: 'optional: why it still holds', change: 'optional: judge only the thing that moved by this name, as #footing names it', version: 'optional, with change: the version you read, as a recheck run\'s trigger names it; 409 when it moved again since' }, auth: 'viewer' });
   app.post('/items/:item/holds', async (c) => answer(c, await holds(ctx, principal(c), item(c), await body(c, HoldsBody), idempotencyKey(c))));
 
   reg.add({ method: 'get', path: '/items/:item/measure', summary: "A goal's measures and attestations, newest first: part measured with the value, or part attested with the points, when, who set it or the source it was read from, and why; before=<position> reads on", tag: 'items', params: ['item'], query: ['before', 'limit'], auth: 'viewer' });
@@ -318,7 +318,7 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
             case 'restore':
               return restore(ctx, p, a.item, { note: a.note }, key);
             case 'holds':
-              return holds(ctx, p, a.item, { note: a.note }, key);
+              return holds(ctx, p, a.item, { note: a.note, change: a.change, version: a.version }, key);
           }
         })();
         void verb;
