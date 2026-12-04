@@ -7,7 +7,7 @@
  * One Chromium a draw, killed when it overruns.
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, normalize } from 'node:path';
 
@@ -125,7 +125,10 @@ export async function drawHtml(slide: HtmlSlide, chrome: string): Promise<Uint8A
       const start = Date.now();
       const lines: string[] = [];
       let timedOut = false;
+      const full = process.env['DIAG_CHROME_LOG_DIR'] ? join(process.env['DIAG_CHROME_LOG_DIR'], `draw-${start}-${child.pid}.log`) : undefined;
+      if (full) { mkdirSync(dirname(full), { recursive: true }); writeFileSync(full, `${new Date(start).toISOString()} ${chrome} ${args.join(' ')}\n`); }
       child.stderr.on('data', (d: Buffer) => {
+        if (full) for (const line of d.toString().split('\n')) if (line.trim()) appendFileSync(full, `+${Date.now() - start}ms ${line}\n`);
         for (const line of d.toString().split('\n')) if (line.trim()) lines.push(`+${Date.now() - start}ms ${line.slice(0, 300)}`);
         if (lines.length > 4 * ERR_LINES) lines.splice(ERR_LINES, lines.length - 3 * ERR_LINES, '...');
       });
@@ -137,7 +140,7 @@ export async function drawHtml(slide: HtmlSlide, chrome: string): Promise<Uint8A
         clearTimeout(timer);
         setTimeout(() => child.stderr.destroy(), STDERR_GRACE_MS).unref();
       });
-      child.on('close', (c, s) => resolve({ code: c, signal: s, timedOut, err: [...lines, `+${Date.now() - start}ms ${timedOut ? 'killed' : 'exited'}`].join('\n') }));
+      child.on('close', (c, s) => (full && appendFileSync(full, `+${Date.now() - start}ms ${timedOut ? 'killed' : 'exited'} ${c} ${s}\n`), resolve({ code: c, signal: s, timedOut, err: [...lines, `+${Date.now() - start}ms ${timedOut ? 'killed' : 'exited'}`].join('\n') })));
     });
     return result(out, timedOut, code, signal, err);
   } finally {

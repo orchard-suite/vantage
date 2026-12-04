@@ -1,0 +1,63 @@
+name: Diag chrome start
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        leg: [plain-1, plain-2, plain-3, plain-4, plain-5, plain-6, strace-1, strace-2]
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: proof
+          POSTGRES_DB: proof
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d proof"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      VANTAGE_TEST_DATABASE_URL: postgres://postgres:proof@localhost:5432/proof
+      DIAG_CHROME_LOG_DIR: ${{ github.workspace }}/diag/chrome
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - name: where chrome is
+        run: |
+          mkdir -p diag
+          for p in /usr/bin/chromium /usr/bin/chromium-browser /usr/bin/google-chrome; do echo "== $p"; ls -l $p 2>&1; readlink -f $p 2>&1; file -L $p 2>&1 | head -2; head -c 300 $p 2>/dev/null | strings | head -5; done | tee diag/where.txt
+          snap list 2>&1 | tee -a diag/where.txt || true
+          nproc; free -m; cat /proc/cpuinfo | grep "model name" | head -1
+      - name: strace wrapper
+        if: startsWith(matrix.leg, 'strace')
+        run: |
+          sudo apt-get install -y strace >/dev/null 2>&1 || true
+          real=$(node -e "const {findChrome}=require('./packages/renderer/src/chrome.ts');" 2>/dev/null; for p in /usr/bin/chromium /usr/bin/chromium-browser /usr/bin/google-chrome; do [ -e $p ] && { echo $p; break; }; done)
+          cat > $RUNNER_TEMP/chrome <<W
+          #!/bin/sh
+          exec strace -f -tt -T -o $GITHUB_WORKSPACE/diag/strace-\$\$.txt $real "\$@"
+          W
+          chmod +x $RUNNER_TEMP/chrome
+          echo "CHROME_PATH=$RUNNER_TEMP/chrome" >> $GITHUB_ENV
+          cat $RUNNER_TEMP/chrome
+      - name: sampler
+        run: |
+          nohup bash -c 'while true; do echo "=== $(date -u +%H:%M:%S.%N)"; cat /proc/loadavg; echo cpu; cat /proc/pressure/cpu; echo io; cat /proc/pressure/io; echo mem; cat /proc/pressure/memory; vmstat 1 1 | tail -1; ps -eo pid,ppid,pcpu,rss,etimes,stat,args --sort=-pcpu | head -25 | cut -c1-220; sleep 1; done' > diag/sampler.txt 2>&1 &
+      - run: make check
+        continue-on-error: true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: diag-${{ matrix.leg }}
+          path: diag/
