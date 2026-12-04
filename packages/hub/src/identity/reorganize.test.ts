@@ -3,7 +3,7 @@ import { testApp } from '../testing.ts';
 import { agent } from '../mcp/testing.ts';
 
 const RECORD = (title: string, body: string) =>
-  `---\ntitle: ${title}\nstatus: accepted\ncategory: 2\ndecided: 2026-11-01\ndeciders: [A Person]\n---\n\n## Context\n\n${body}\n\n## Decision\n\nOne API writes orders.\n\n## Consequences\n\n### Benefits\n\nOne writer.\n\n### Costs\n\nOne hop.\n\n## Alternatives considered\n\n### Shared database\n\nTwo writers drift.\n`;
+  `---\ntitle: ${title}\nstatus: accepted\ncategory: 2\ndecided: 2026-11-01\ndeciders: [person@example.com]\n---\n\n## Context\n\n${body}\n\n## Decision\n\nOne API writes orders.\n\n## Consequences\n\n### Benefits\n\nOne writer.\n\n### Costs\n\nOne hop.\n\n## Alternatives considered\n\n### Shared database\n\nTwo writers drift.\n`;
 const MAP = 'title: Shop map\nnodes:\n  - name: Orders API\n    type: api\n    decisions: [SHOP-2001]\n  - name: Shoppers\n    type: users\nrelations:\n  - { from: shoppers, to: orders-api, label: buys, tags: [context] }\nviews:\n  - id: context\n    title: Context\n    include: { tags: [context] }\n';
 const GUIDE = 'title: Guide\nnodes:\n  - name: Desk\n    type: users\nviews:\n  - id: guide\n    kind: doc\n    title: Guide\n    file: pages/guide.md\n';
 const PAGE = '## Orders {#orders}\n\nThe [[shop-map>orders-api]] writes orders, as [[decision:SHOP-2001]] and [[decision:SHOP-2002]] say.\n';
