@@ -100,6 +100,11 @@ or numbers may take a layout and the organization's style.
    higher: a credential, a person's data, a security finding, or a
    contract's terms is restricted. When the content is above the
    workspace's level, write it to a workspace at its level, or ask.
+   When only part of a document is for fewer readers (a page, or a
+   section of one), keep it beside the rest and narrow it:
+   `vantage_access` (through `vantage_tool`) with `act: restrict` and
+   the readers. Mark what must never leave the workspace in a bundle
+   with `act: mark`.
 10. Save to the hub and answer with the link the save gives, as
    `[Name](url)`: `vantage_sync` a working copy, `vantage_patch` a saved
    document, or `vantage_write` a new one (`~` is the person's own
