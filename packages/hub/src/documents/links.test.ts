@@ -63,9 +63,26 @@ describe('references across a workspace (VAN-3040)', () => {
     expect((await create({ yaml: GUIDE, pages: { 'pages/guide.md': PAGE } })).status).toBe(201);
     await worker.drain();
     const entry = await entryOf(t, me.headers, `/w/${slug}/guide/api`, 'guide');
-    expect(entry).toContain('class=\\"v-away\\" data-document=\\"map\\" href=\\"map#seam/catalog\\" title=\\"Every service and who owns it.\\">Catalog</a>');
+    expect(entry).toContain('class=\\"v-away\\" data-document=\\"map\\" data-box=\\"catalog\\" href=\\"map#seam/catalog\\" title=\\"Every service and who owns it.\\">Catalog</a>');
     expect(entry).toContain('href=\\"map#seam/catalog\\">the seam</a>');
     expect(entry).toContain('<figure class=\\"v-figure v-fig-away\\" data-document=\\"map\\" data-view=\\"seam\\"><a class=\\"v-figure-pic\\" href=\\"map#seam\\"><svg');
+  });
+
+  test('a page is read beside a picture of another document, and the save checks the picture is there (VAN-3110)', async () => {
+    const { t, me, slug, create, worker } = await setup();
+    const story = (beside: string) => `title: Story\nviews:\n  - { id: story, kind: doc, title: The Story, beside: "${beside}", file: pages/story.md }\n`;
+    const gone = await create({ yaml: story('map>nope'), pages: { 'pages/story.md': 'The [[map>catalog]].' } });
+    expect(gone.status).toBe(422);
+    expect(String(gone.body['error'])).toContain('view map>nope');
+    expect((await create({ yaml: story('map>seam'), pages: { 'pages/story.md': 'The [[map>catalog]].' } })).status).toBe(201);
+    await worker.drain();
+    const entry = JSON.parse(await entryOf(t, me.headers, `/w/${slug}/story/api`, 'story')) as { beside?: string };
+    expect(entry.beside).toBe('map>seam');
+    const links = await t.ctx.db.query<{ kind: string; ref: string }>("select l.kind, l.ref from document_links l join documents d on d.id = l.document_id where d.slug = 'story' order by l.kind");
+    expect(links).toEqual([{ kind: 'beside', ref: 'seam' }, { kind: 'box', ref: 'catalog' }]);
+    // Taking the walked picture away names the page that reads beside it.
+    const cut = await t.json(`/api/v1/workspaces/${slug}/documents/map`, { method: 'PUT', headers: me.headers, body: JSON.stringify({ yaml: MAP('Catalog', false), expectedVersion: await headVersionOf(t, slug, 'map') }) });
+    expect(cut.body['brokenLinks']).toEqual([{ document: `${slug}/story`, view: 'story', kind: 'beside', ref: 'seam' }]);
   });
 
   test('a save refuses a reference to what another document does not hold, or to a document the workspace does not hold', async () => {

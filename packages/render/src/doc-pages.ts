@@ -9,7 +9,7 @@
 import { assetRefs, citableRef, glossaryProblems, parseGlossary, type Diagnostic, type KeyLinks, type Model, type ResolvedProseView, type ResolvedView } from '@vantage/model';
 import { assetHref, mimeOf, type AssetSource, type DeckResources } from './hrefs.ts';
 import { renderDoc, type DocAway, type DocPage } from './doc.ts';
-import { awayBox, awayHref, awayPicture, awayView, type AwaySource } from './away.ts';
+import { awayBox, awayHref, awayPicture, awayView, splitAway, type AwaySource } from './away.ts';
 import type { ThemeName } from './theme.ts';
 import { docCoverage } from './doc-coverage.ts';
 import { deckFiles } from './deck/deck.ts';
@@ -118,6 +118,16 @@ function awayMissing(page: DocPage, away: AwaySource | undefined): string[] {
   return out;
 }
 
+/** The picture a page walks in another document, when it is not there or is no picture; nothing when no source says what the workspace holds. */
+function besideMissing(view: DocView, away: AwaySource | undefined): string[] {
+  const at = view.beside !== undefined ? splitAway(view.beside) : undefined;
+  if (!at || !away) return [];
+  if (!away.model(at.document)) return [`document ${at.document} (no document of this workspace has that slug)`];
+  const walked = awayView(away, at.document, at.ref);
+  if (!walked) return [`view ${view.beside}`];
+  return walked.kind === 'doc' || walked.kind === 'deck' || walked.kind === 'roadmap' || walked.kind === 'walkthrough' ? [`view ${view.beside} as the picture beside the page`] : [];
+}
+
 /** Boxes, views, headings, and files the pages point at that do not exist, here or in another document of the workspace, picture paths that leave the document, and how well the pages cover the model. */
 export function docDiagnostics(model: Model, res: { readonly assets?: AssetSource | undefined; readonly away?: AwaySource | undefined }): Diagnostic[] {
   const assets = res.assets;
@@ -150,7 +160,7 @@ export function docDiagnostics(model: Model, res: { readonly assets?: AssetSourc
       else if (l.kind === 'node' && l.target !== undefined && !model.nodes.has(l.target)) found.push(`box ${l.target} in view ${l.view}`);
       else if (l.kind === 'anchor' && l.target !== undefined && !pages.get(l.view)?.headings.some((h) => h.id === l.target)) found.push(`heading ${l.target} of ${l.view}`);
     }
-    found.push(...awayMissing(page, res.away));
+    found.push(...awayMissing(page, res.away), ...besideMissing(view, res.away));
     if (!found.length) continue;
     const listed = found.slice(0, LISTED).join(', ') + (found.length > LISTED ? ` and ${found.length - LISTED} more` : '');
     out.push({ severity: 'error', code: 'doc-unknown-target', message: `page ${id} points at what does not exist: ${listed}`, hint: 'Name a node id, a view id, a heading anchor, or an attached file that exists, here or as document>id in another document of the workspace, or remove the reference' });

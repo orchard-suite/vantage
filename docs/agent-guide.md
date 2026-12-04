@@ -474,7 +474,7 @@ is an error the checker reports, the way a relation to an unknown node is.
     group: Guides
     question: What happens between a shopper pressing Buy and the money moving?
     file: pages/how-an-order-works.md   # a path relative to the document; or `text:` for a short page
-    beside: requests                    # optional: a view kept beside the prose
+    beside: map>requests                # optional: the picture kept beside the prose, here a view of the document `map`
 ```
 
 In the Markdown:
@@ -515,6 +515,11 @@ and `![The seam](view:map>seam)` to embed its picture. A reference with no
   changes what it reads: a box's name, a view's picture.
 - The outline of a document says what it `links to` and what it is
   `linked from`.
+- `beside` takes the same form (VAN-3110): `beside: map>requests` keeps
+  the view `requests` of the document `map` beside the page. Name that
+  document's boxes as `[[map>orders-api]]`; they light up on the picture
+  as the reader scrolls, and a click on one selects it there. The reader
+  sees the picture `map` shows its own readers, so it is drawn once.
 
 So a page or a deck does not have to live in the diagram it talks about.
 

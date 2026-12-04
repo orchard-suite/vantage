@@ -1,12 +1,13 @@
 /** Viewer entry: boots from the embedded bundle or from the server, which also streams reloads; hub bundles add the collaboration dock, the Export and Share dialogs, presence, and voice walkthroughs. */
 import { App } from './app.ts';
 import { RoadmapPane } from './roadmap-pane.ts';
-import type { Bundle } from './bundle.ts';
+import type { Bundle, BundleLent } from './bundle.ts';
 import { Collab } from './collab.ts';
 import { Talk } from './talk.ts';
 import { wireDocumentActions } from './actions.ts';
 import { startPresence } from './follow.ts';
 import { wireEditor, type EditPanel } from './edit-panel.ts';
+import { lend, wanted } from './lend.ts';
 import { reportError, reportReady } from './report.ts';
 import { LayoutEngine, type EngineSource } from './engine.ts';
 import { LIGHT } from '../../render/src/tokens.ts';
@@ -33,17 +34,22 @@ function engineSource(): EngineSource | undefined {
  * address, which names the entry's digest: the browser keeps an entry it
  * has, so a save brings only the views it changed.
  */
-async function fetchBundle(url: string): Promise<Bundle> {
+async function readBundle(url: string): Promise<Bundle> {
   const res = await fetch(url);
+  if (!res.ok) throw new Error(`bundle answered ${res.status}`);
   const body = JSON.parse(withFiles(await res.text(), url)) as Bundle;
   const reader = res.headers.get('x-vantage-reader');
   const bytes = reader ? Uint8Array.from(atob(reader.replace(/-/g, '+').replace(/_/g, '/')), (ch) => ch.charCodeAt(0)) : undefined;
-  const bundle: Bundle = bytes ? { ...body, ...(JSON.parse(new TextDecoder().decode(bytes)) as Partial<Bundle>) } : body;
-  if (!bundle.lazy) return bundle;
+  return bytes ? { ...body, ...(JSON.parse(new TextDecoder().decode(bytes)) as Partial<Bundle>) } : body;
+}
+
+/** The entries of a bundle's views, all of them or the ones named. */
+async function readViews(bundle: Bundle, url: string, only?: ReadonlySet<string>): Promise<Bundle['views']> {
+  if (!bundle.lazy) return only ? bundle.views.filter((v) => only.has(v.id)) : bundle.views;
   const base = besideBundle(url, 'view');
   const listed = bundle.views as unknown as readonly { id: string; digest: string }[];
-  const views = await Promise.all(
-    listed.map(async (v) => {
+  return Promise.all(
+    listed.filter((v) => !only || only.has(v.id)).map(async (v) => {
       const u = new URL(base);
       u.searchParams.set('view', v.id);
       u.searchParams.set('d', v.digest);
@@ -52,7 +58,42 @@ async function fetchBundle(url: string): Promise<Bundle> {
       return JSON.parse(withFiles(await r.text(), url)) as Bundle['views'][number];
     }),
   );
-  return { ...bundle, views, lazy: false };
+}
+
+async function fetchBundle(url: string): Promise<Bundle> {
+  const bundle = await readBundle(url);
+  const whole: Bundle = { ...bundle, views: await readViews(bundle, url), lazy: false };
+  const lent = await borrow(whole, url);
+  return lent.length ? { ...whole, lent } : whole;
+}
+
+/**
+ * The pictures of other documents this one's pages are read beside
+ * (VAN-3110), each read from its own document's bundle, so it is the
+ * picture that document's readers see. A document this reader may not
+ * open lends nothing, and its page reads alone.
+ */
+async function borrow(bundle: Bundle, url: string): Promise<BundleLent[]> {
+  const asked = wanted(bundle.views);
+  const here = new URL(url, location.href);
+  const [workspace, document, ...rest] = (here.searchParams.get('file') ?? '').split('/');
+  // A guest link names no workspace to read another document from.
+  if (!asked.size || !workspace || !document || rest.length || workspace === 'g') return [];
+  const lent = await Promise.all(
+    [...asked].map(async ([other, ids]): Promise<BundleLent | undefined> => {
+      const at = new URL(here);
+      at.searchParams.set('file', `${workspace}/${other}`);
+      try {
+        const theirs = await readBundle(at.toString());
+        if (theirs.pending) return undefined;
+        return lend(other, await readViews(theirs, at.toString(), ids), theirs.kit);
+      } catch (err) {
+        reportError(err, 'lent');
+        return undefined;
+      }
+    }),
+  );
+  return lent.filter((l): l is BundleLent => l !== undefined);
 }
 
 /** The address beside the bundle's: `/api/bundle` becomes `/api/bundle/<leaf>`. */

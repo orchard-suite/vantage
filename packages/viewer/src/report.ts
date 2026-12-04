@@ -30,7 +30,7 @@ export function reportTalk(action: 'record' | 'save' | 'play', ms: number): void
 }
 
 /** An error the page shows in place of the diagram (`boot`), a picture the layout engine could not draw (`engine`), the YAML editor failing (`editor`), or a voice walkthrough that failed to list, record, or play (`recording`). */
-export function reportError(err: unknown, stage: 'boot' | 'engine' | 'editor' | 'recording'): void {
+export function reportError(err: unknown, stage: 'boot' | 'engine' | 'editor' | 'recording' | 'lent'): void {
   globalThis.faro?.api?.pushError(err instanceof Error ? err : new Error(String(err)), { context: { stage } });
 }
 

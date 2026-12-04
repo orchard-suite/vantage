@@ -62,8 +62,8 @@ function glossariesOf(model: Model, assets: AssetSource): GlossaryFacts[] {
 export interface AwayLink {
   readonly view: string;
   readonly document: string;
-  readonly kind: 'box' | 'link' | 'figure';
-  /** A box id; a view id, `view/box`, or `view#heading`; an embedded view id. */
+  readonly kind: 'box' | 'link' | 'figure' | 'beside';
+  /** A box id; a view id, `view/box`, or `view#heading`; an embedded view id; the view a page is read beside. */
   readonly ref: string;
 }
 
@@ -74,6 +74,9 @@ function awayLinks(model: Model, assets: AssetSource): AwayLink[] {
     for (const m of page.away) out.push({ view, document: m.document, kind: m.kind, ref: m.target === undefined ? m.id : `${m.id}${m.targetKind === 'anchor' ? '#' : '/'}${m.target}` });
   }
   for (const v of model.views) {
+    // The picture a page walks, in another document (VAN-3110): that document's readers find the page as the picture's Story.
+    const walked = v.kind === 'doc' && v.beside !== undefined ? splitAway(v.beside) : undefined;
+    if (walked) out.push({ view: v.id, document: walked.document, kind: 'beside', ref: walked.ref });
     if (v.kind !== 'deck') continue;
     const text = docText(v, assets);
     if (text === undefined) continue;

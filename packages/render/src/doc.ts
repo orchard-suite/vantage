@@ -256,10 +256,10 @@ function build(): MarkdownIt {
     const m: AwayMention = { document, kind: 'box', id };
     note(env.awayRefs, m, sameMention(m));
     const words = (fallback: string): string => (text === undefined ? '' : esc(text || fallback));
-    if (!env.away) return `<a class="v-away" data-document="${esc(document)}" href="${esc(awayHref(document))}">${words(id)}`;
+    if (!env.away) return `<a class="v-away" data-document="${esc(document)}" data-box="${esc(id)}" href="${esc(awayHref(document))}">${words(id)}`;
     const box = env.away.box(document, id);
     if (!box) return `<a class="v-away-broken" data-document="${esc(document)}" title="${esc(`${document} has no box ${id}`)}">${words(id)}`;
-    return `<a class="v-away" data-document="${esc(document)}" href="${esc(box.href)}"${box.description ? ` title="${esc(box.description)}"` : ''}>${words(box.name)}`;
+    return `<a class="v-away" data-document="${esc(document)}" data-box="${esc(id)}" href="${esc(box.href)}"${box.description ? ` title="${esc(box.description)}"` : ''}>${words(box.name)}`;
   };
   const awayLink = (env: Env, document: string, l: DocLink): string => {
     const m: AwayMention = { document, kind: 'link', id: l.view, ...(l.target !== undefined ? { target: l.target } : {}), ...(l.kind !== undefined ? { targetKind: l.kind } : {}) };

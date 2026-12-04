@@ -7,6 +7,7 @@ import { type Document, type FlowStep, type LifecycleView, type RelationView, ty
 import type { ModelNode, ModelRelation, ResolvedPath, ResolvedView, ResolvedRelationView } from './model.ts';
 import type { DiagnosticBag } from './diagnostics.ts';
 import { expandRelation, type RefResolver } from './resolve.ts';
+import { splitAway } from './away.ts';
 
 type Views = Document['views'];
 
@@ -339,8 +340,12 @@ export function resolveViews(
         if ((view.file === undefined) === (view.text === undefined)) {
           bag.error('doc-source', `doc view ${view.id} needs one of file or text`, { path, hint: 'Name a Markdown file with `file:`, or write a short page in `text:`' });
         }
-        if (view.beside !== undefined && !all.some((v) => v.id === view.beside && v.kind !== 'doc' && v.kind !== 'deck' && v.kind !== 'walkthrough')) {
-          bag.error('unknown-view', `doc view ${view.id} sits beside unknown view ${view.beside}`, { path: `${path}.beside`, hint: 'Name a relation, sequence, flow, timeline, or page view' });
+        // A view of another document (`map>requests`) is the hub's to check, against that document's head (VAN-3110).
+        const away = view.beside !== undefined ? splitAway(view.beside) : undefined;
+        if (away && away.ref === '') {
+          bag.error('unknown-view', `doc view ${view.id} sits beside ${view.beside}, which names no view`, { path: `${path}.beside`, hint: 'Write the document, then >, then the view: map>requests' });
+        } else if (view.beside !== undefined && !away && !all.some((v) => v.id === view.beside && v.kind !== 'doc' && v.kind !== 'deck' && v.kind !== 'walkthrough')) {
+          bag.error('unknown-view', `doc view ${view.id} sits beside unknown view ${view.beside}`, { path: `${path}.beside`, hint: 'Name a relation, sequence, flow, timeline, or page view, or one of another document as document>view' });
         }
         out.push({ ...view, tags: view.tags ?? [] });
         break;

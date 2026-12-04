@@ -4,7 +4,7 @@
  * the question it answers, in the picker's groups. It opens at the bare
  * route (`#`) and covers the stage; a card opens its view.
  */
-import { hasOverview, pickerTree, type Bundle, type BundleView, type PickerGroup } from './bundle.ts';
+import { hasOverview, pictureById, pickerTree, type Bundle, type BundleView, type PickerGroup } from './bundle.ts';
 import { h } from './dom.ts';
 import { icon } from './icons.ts';
 import { formatRoute } from './router.ts';
@@ -27,8 +27,8 @@ function sections(groups: readonly PickerGroup[]): { name: string; views: Bundle
 }
 
 /** The picture a card shows: the view's own, or the one a page is read beside. Pages, and roadmaps, which draw from live items, show a glyph. */
-function pictureOf(view: BundleView, views: readonly BundleView[]): BundleView | undefined {
-  const pic = view.kind === 'doc' && view.beside !== undefined ? views.find((v) => v.id === view.beside) : view;
+function pictureOf(view: BundleView, bundle: Bundle): BundleView | undefined {
+  const pic = view.kind === 'doc' && view.beside !== undefined ? pictureById(bundle, view.beside) : view;
   return pic && pic.kind !== 'doc' && pic.kind !== 'roadmap' && pic.svg ? pic : undefined;
 }
 
@@ -84,7 +84,7 @@ export class Overview {
       const section = h('section', 'v-ov-section');
       if (groups.length > 1 || g.name !== 'Views') section.appendChild(h('h2', 'v-ov-group', g.name));
       const grid = h('div', 'v-ov-grid');
-      for (const v of g.views) grid.appendChild(this.card(v, bundle.views));
+      for (const v of g.views) grid.appendChild(this.card(v, bundle));
       section.appendChild(grid);
       parts.push(section);
     }
@@ -110,11 +110,11 @@ export class Overview {
     return prose;
   }
 
-  private card(view: BundleView, views: readonly BundleView[]): HTMLElement {
+  private card(view: BundleView, bundle: Bundle): HTMLElement {
     const card = h('a', 'v-ov-card');
     card.href = formatRoute({ view: view.id });
     const thumb = h('div', 'v-ov-thumb');
-    const pic = pictureOf(view, views);
+    const pic = pictureOf(view, bundle);
     if (pic) {
       const img = h('img');
       img.alt = '';

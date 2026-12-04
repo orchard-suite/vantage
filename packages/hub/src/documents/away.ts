@@ -25,8 +25,8 @@ export interface AwayData {
   readonly key: string;
 }
 
-/** `[[map>`, `node:map>`, `view:map>`: a reference into another document, as a page or a slide writes it. */
-const MENTION = /(?:\[\[|\b(?:node|view):)([a-z0-9][a-z0-9-]*)>/gi;
+/** `[[map>`, `node:map>`, `view:map>`: a reference into another document, as a page or a slide writes it; `beside: map>` is the picture a page walks (VAN-3110). */
+const MENTION = /(?:\[\[|\b(?:node|view):|\bbeside:[ \t]*["']?)([a-z0-9][a-z0-9-]*)>/gi;
 
 /** The slugs of the other documents a version's pages and decks name. */
 export function awaySlugs(yaml: string, files: Readonly<Record<string, Uint8Array>>): string[] {

@@ -26,8 +26,8 @@ describe('reshaping a view in the reader', async () => {
   });
 
   test('groups can open, leaves cannot', () => {
-    expect(shaper.canOpen('rg-prod-web')).toBe(true);
-    expect(shaper.canOpen(base.boxes.find((b) => b.kind === 'leaf')!.id)).toBe(false);
+    expect(shaper.canOpen(base, 'rg-prod-web')).toBe(true);
+    expect(shaper.canOpen(base, base.boxes.find((b) => b.kind === 'leaf')!.id)).toBe(false);
   });
 
   test('a group opens in the worker, and opening a second keeps the first', async () => {

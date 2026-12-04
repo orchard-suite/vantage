@@ -130,6 +130,8 @@ export interface BundleView extends BundlePicture {
   /** Decks: each slide's place in the stacked picture, its title, and its speaker notes. */
   readonly deck?: BundleDeck;
   readonly beside?: string;
+  /** A picture lent by another document of the workspace: the document, and the view's id there. Its own `id` is `document>view`, as a page names it. */
+  readonly away?: { readonly document: string; readonly view: string };
   /** Roadmaps: the kind it draws, the look it opens on, and the milestone it ends at; the items come from the hub (VAN-3036). */
   readonly roadmap?: { readonly of: string; readonly look: 'lanes' | 'timeline' | 'path'; readonly toward?: string; readonly query?: string };
 }
@@ -222,6 +224,26 @@ export interface Bundle {
   readonly lazy?: boolean;
   /** What the viewer lays out with when a reader opens, shuts, or zooms into a group, or changes the depth. */
   readonly kit?: LayoutKit;
+  /** The pictures of other documents this one's pages are read beside (VAN-3110), with what each document lays them out with. */
+  readonly lent?: readonly BundleLent[];
+}
+
+/** What another document lends: the pictures a page here walks, and its layout kit. */
+export interface BundleLent {
+  readonly document: string;
+  readonly views: readonly BundleView[];
+  readonly kit?: LayoutKit;
+}
+
+/** Where a lent picture opens: its own document, on that view. The address is relative, as a page's links to another document are. */
+export function lentHref(view: BundleView): string | undefined {
+  return view.away ? `${encodeURIComponent(view.away.document)}#${encodeURIComponent(view.away.view)}` : undefined;
+}
+
+/** A picture by the id a page or a walkthrough names it with: a view of this document, else one another document lends. */
+export function pictureById(bundle: Bundle, id: string | undefined): BundleView | undefined {
+  if (id === undefined) return undefined;
+  return bundle.views.find((v) => v.id === id) ?? bundle.lent?.flatMap((l) => l.views).find((v) => v.id === id);
 }
 
 /** Views in picker order: grouped by first appearance, in document order within a group. Parts stay out unless asked for. */

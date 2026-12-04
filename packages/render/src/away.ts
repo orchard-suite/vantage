@@ -7,7 +7,7 @@
  * is drawn as a plain link and left for the hub to check.
  */
 import { computeVisible, figureOf, layoutView } from '@vantage/layout';
-import type { Model, ResolvedView } from '@vantage/model';
+import { splitAway, type AwayRef, type Model, type ResolvedView } from '@vantage/model';
 import type { Resources } from './hrefs.ts';
 import { renderSvg } from './render-svg.ts';
 import type { ThemeName } from './theme.ts';
@@ -20,21 +20,7 @@ export interface AwaySource {
   resources(document: string): Resources;
 }
 
-/** A reference as written, split at its document: `map>seam/catalog` is `map` and `seam/catalog`. */
-export interface AwayRef {
-  readonly document: string;
-  readonly ref: string;
-}
-
-const SLUG = /^[a-z0-9][a-z0-9-]*$/i;
-
-/** The document a reference names and what it names there, or undefined for a reference to its own document. */
-export function splitAway(ref: string): AwayRef | undefined {
-  const at = ref.indexOf('>');
-  if (at <= 0) return undefined;
-  const document = ref.slice(0, at).trim();
-  return SLUG.test(document) ? { document, ref: ref.slice(at + 1).trim() } : undefined;
-}
+export { splitAway, type AwayRef };
 
 /** The viewer's address of another document, opened on a view and a box or heading in it. */
 export function awayHref(document: string, view?: string, target?: string): string {
