@@ -21,6 +21,7 @@ import { clockOf } from '../day.ts';
 import { journalWriter, type JournalHome } from './writers.ts';
 import { noteGoals } from './goal-notes.ts';
 import { journalSaved } from '../jobs/fire.ts';
+import { recordAct } from '../desk/acts.ts';
 
 /** The journal's address words live beside the address parser; the store answers them too. */
 export { JOURNAL, isDay, requireDay } from './day.ts';
@@ -195,6 +196,8 @@ export async function writeDay(ctx: AppContext, p: Principal, ws: JournalHome, d
     return true;
   });
   if (moved) return { status: 'moved', state: await dayText(ctx, ws, day) };
+  // A day a job's run writes shows on its person's Desk (VAN-5022).
+  await recordAct(ctx, ctx.db, p, { kind: 'made', title: `Journal, ${day}`, thing: `journal:${ws.id}/${day}`, workspaceId: ws.id });
   ctx.log.info('journal.write', { workspaceId: ws.id, day, version: id, bytes: data.byteLength, surface: w.surface, agent: agent ?? undefined, rollbackOf: w.rollbackOf });
   // The goals the day names hear of it, with a link back (VAN-3085); a goal that refuses never fails the day.
   await noteGoals(ctx, p, ws, day, text).catch((err: unknown) => ctx.log.warn('journal.goals.failed', { workspaceId: ws.id, day, error: (err as Error).message }));

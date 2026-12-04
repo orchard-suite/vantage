@@ -7,6 +7,7 @@ import type { OpenApiRegistry } from './openapi.ts';
 import { body, scopedDocument, scopedDocumentById, who, type DocumentScope } from './common.ts';
 import { mayDeleteDocument, requireDelete, requireWorkspace } from '../authz.ts';
 import { inSession } from '../areas/area.ts';
+import { movedAct } from '../desk/acts.ts';
 import { deleteDocument } from '../documents/delete.ts';
 import { moveDocument } from '../documents/move.ts';
 import { intoDocument, splitViews } from '../documents/split.ts';
@@ -133,6 +134,7 @@ export function documentRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
     }
     const to = input.workspace ? await requireWorkspace(ctx.db, scope.p, input.workspace, 'author') : scope.workspace;
     const moved = await moveDocument(ctx, { orgId: scope.p.orgId, userId: scope.p.userId, who: who(scope.p), surface: scope.p.surface, inSession: inSession(scope.p) }, scope.document, { workspace: to, slug: input.slug });
+    await movedAct(ctx, scope.p, scope.document, to);
     return c.json({ id: moved.id, slug: moved.slug, workspace: to.slug, url: `/w/${encodeURIComponent(to.slug)}/${encodeURIComponent(moved.slug)}` });
   });
 

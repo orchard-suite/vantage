@@ -25,6 +25,8 @@ import type { Mine } from '../tracking/mine.ts';
 import { deskBody, rowsOf, type DeskTab } from './desk-page.ts';
 import { stageEmpty, stageHtml } from './desk-stage.ts';
 import { DESK_SCRIPT } from './desk-script.ts';
+import { DESK_JOBS_SCRIPT } from './desk-jobs.ts';
+import { openActs, runsSince } from '../desk/acts.ts';
 import { LIVE_SCRIPT } from './live-page.ts';
 import { personNotifications } from '../notify/notify.ts';
 import { floorGroups, floorRuns } from '../floor/read.ts';
@@ -71,14 +73,14 @@ export async function deskPage(ctx: AppContext, p: Principal, i: DeskPageInput):
   const tab = TABS.find((t) => t === i.tab) ?? 'all';
   const list = rowsOf(desk, tab);
   const row = list.find((r) => r.id === i.open) ?? list[0];
-  const [stage, told, runs, user] = await Promise.all([drawStage(ctx, p, desk, mine, list, row), personNotifications(ctx, p.userId, 20), floorRuns(ctx, p, { person: p.userId }), i.user(desk.counts.all)]);
+  const [stage, told, runs, user, jobRunsSince, acts] = await Promise.all([drawStage(ctx, p, desk, mine, list, row), personNotifications(ctx, p.userId, 20), floorRuns(ctx, p, { person: p.userId }), i.user(desk.counts.all), runsSince(ctx, p), openActs(ctx, p)]);
   const floor = floorGroups(runs);
   const { spaces, shared, starred } = frameWorkspaces(i.workspaces, i.documents, p.userId);
   ctx.log.debug('desk.render', { userId: p.userId, rows: desk.rows.length, tab, open: row?.id ?? null });
-  const body = deskBody({ desk, mine, floor: { working: floor.working, stopped: floor.stopped, reader: p.userId }, told, tab, ...(row ? { open: row.id } : {}), stage, names });
+  const body = deskBody({ desk, mine, floor: { working: floor.working, stopped: floor.stopped, reader: p.userId }, told, jobs: { runs: jobRunsSince, acts }, tab, ...(row ? { open: row.id } : {}), stage, names });
   return appPage(
     { title: desk.counts.all ? `Desk (${desk.counts.all})` : 'Desk', nonce: i.nonce, ...(i.csrf ? { csrf: i.csrf } : {}), user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'home' }, agents: i.agents, crumbs: [{ label: 'Desk' }], body },
-    DESK_SCRIPT + LIVE_SCRIPT,
+    DESK_SCRIPT + DESK_JOBS_SCRIPT + LIVE_SCRIPT,
   );
 }
 

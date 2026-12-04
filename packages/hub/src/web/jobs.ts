@@ -10,6 +10,7 @@ import type { Rule } from '../jobs/rules.ts';
 import type { Values } from '../jobs/fit.ts';
 import type { MeteredInstall } from '../jobs/view.ts';
 import type { JobTemplate } from '../jobs/templates.ts';
+import type { ActCount } from '../desk/acts.ts';
 import type { JobSettings, JobTrigger } from '../jobs/install.ts';
 import { adminPage, act, type AdminFrame } from './admin-kit.ts';
 import { settingsPage, type SettingsFrame } from './settings-nav.ts';
@@ -134,6 +135,8 @@ export interface AdminJobsModel extends AdminFrame {
   readonly settings: JobSettings;
   /** The rules that install a template into every workspace of a kind (VAN-3112). */
   readonly rules: readonly Rule[];
+  /** What became of each template's moves for people (VAN-5022). */
+  readonly acts: ReadonlyMap<string, ActCount>;
 }
 
 /** A kind of space, in words. */
@@ -169,6 +172,8 @@ export function adminJobsHtml(m: AdminJobsModel): string {
     const status = i.mode === 'workspace' ? (i.on ? `On, by ${escapeHtml(i.by ?? '')}` : 'Off') : `On for ${i.people.filter((x) => x.on).length} of the ${i.people.length} it serves: ${i.people.map((x) => `${escapeHtml(x.address)}${x.on ? ' (on)' : ''}`).join(', ')}`;
     return `<div class="st-tr"><div class="st-td"><span class="st-who"><b>${escapeHtml(i.template)}</b><small>${i.mode === 'workspace' ? 'Workspace' : 'Personal'} job in ${escapeHtml(i.workspace)}; ${escapeHtml(triggerWords(i.trigger, false))}.</small><small>${status}${i.stopped ? '; its workspace stopped its jobs' : ''}.</small><small>Installed${i.rule ? ' by kind' : ''} by ${escapeHtml(i.installedBy)} on ${escapeHtml(i.installedAt.slice(0, 10))}${i.request ? ` for ${escapeHtml(i.request)}` : ''}.</small></span></div>${meter(i, m.catalog, scale)}<div class="st-td end">${act('Remove', 'DELETE', `/api/v1/installs/${encodeURIComponent(i.id)}`, undefined, 'danger', `Remove ${i.template} from ${i.workspace}? It fires no more.`)}</div></div>`;
   });
+  const share = (n: number, of: number): string => `${Math.round((n / Math.max(1, of)) * 100)}%`;
+  const actRows = [...m.acts].sort((a, b) => b[1].undone / Math.max(1, b[1].moved) - a[1].undone / Math.max(1, a[1].moved)).map(([template, c]) => `<div class="st-tr"><div class="st-td"><span class="st-who"><b>${escapeHtml(template)}</b><small>${plural(c.moved, 'move')} for people: ${c.undone} undone (${share(c.undone, c.moved)}), ${c.dismissed} dismissed, ${c.moved - c.undone - c.dismissed} left as they are.</small></span></div><div class="st-td" data-l="Undone"><span class="st-num">${share(c.undone, c.moved)}</span><span class="st-meter" aria-hidden="true"><i style="width:${((c.undone / Math.max(1, c.moved)) * 100).toFixed(1)}%"></i></span></div></div>`);
   const byWorkspace = [...m.installs.reduce((acc, i) => acc.set(i.workspace, (acc.get(i.workspace) ?? 0) + (i.meter?.month ?? 0)), new Map<string, number>())].sort((a, b) => b[1] - a[1]);
   const wsRows = byWorkspace.map(([slug, spent]) => `<div class="st-tr"><div class="st-td"><b>${escapeHtml(slug)}</b></div><div class="st-td" data-l="Spent"><span class="st-num">${escapeHtml(usd(spent))}</span><span class="st-meter" aria-hidden="true"><i style="width:${((spent / Math.max(1, byWorkspace[0]![1])) * 100).toFixed(1)}%"></i></span></div></div>`);
   const limits = `<form class="st-jf" data-job-limits>
@@ -180,6 +185,7 @@ ${m.error ? `<p class="st-note st-over">The meter could not be read: ${escapeHtm
 <section class="st-sec" id="install" aria-labelledby="h-install"><div class="st-h"><h2 id="h-install">Install a job</h2><p>A personal job names the people it serves, and each turns it on for themselves. With a request, the request moves to accepted in the same act.</p></div>${offer}</section>
 <section class="st-sec" id="rules" aria-labelledby="h-rules"><div class="st-h"><h2 id="h-rules">Installed by kind</h2><p>A template installed into every workspace of a kind reaches each new one as it is made. Each install starts off.</p></div>${rules.length ? `<div class="st-tbl" style="--cols:minmax(0,1fr) 96px">${rules.join('')}</div>` : '<p class="st-note st-pad">No template is installed by kind.</p>'}</section>
 <section class="st-sec" id="installs" aria-labelledby="h-installs"><div class="st-h"><h2 id="h-installs">Every install</h2></div>${rows.length ? `<div class="st-tbl" style="--cols:minmax(0,1.6fr) minmax(0,1fr) 96px">${rows.join('')}</div>` : '<p class="st-note st-pad">No job is installed yet.</p>'}</section>
+<section class="st-sec" id="acts" aria-labelledby="h-acts"><div class="st-h"><h2 id="h-acts">What people undid</h2><p>Each move a job makes for a person shows on their Desk with Undo and Dismiss. A high share undone says the job needs tuning.</p></div>${actRows.length ? `<div class="st-tbl" style="--cols:minmax(0,1.6fr) minmax(0,1fr)">${actRows.join('')}</div>` : '<p class="st-note st-pad">No job has moved anything for a person yet.</p>'}</section>
 <section class="st-sec" id="by-workspace" aria-labelledby="h-by-workspace"><div class="st-h"><h2 id="h-by-workspace">By workspace</h2><p>What each workspace's jobs spent this month.</p></div>${wsRows.length ? `<div class="st-tbl" style="--cols:minmax(0,1fr) minmax(0,1fr)">${wsRows.join('')}</div>` : '<p class="st-note st-pad">Nothing spent yet.</p>'}</section>
 <section class="st-sec" id="limits" aria-labelledby="h-limits"><div class="st-h"><h2 id="h-limits">Models and cap</h2><p>The models an install may pick in place of its template's, and a cap on what every job spends together in a month. A fire past the cap holds back until the month turns.</p></div>${limits}</section>`;
   return adminPage(m, 'jobs', 'Jobs', [], body, INSTALL_SCRIPT);

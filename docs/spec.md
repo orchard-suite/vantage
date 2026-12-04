@@ -860,6 +860,18 @@ export interface IndexTarget {
   /api/v1/me/prefs`, each name with its own shape, an unknown name or a
   value of the wrong shape refused. The first is `spaces.open`; the look
   stays on the account (`/api/v1/me/theme`).
+- What jobs did for a person shows on their Desk (VAN-5022), above the
+  Floor: their job runs since they last looked (each with how it ended and
+  what it made, one click to open, and Mark seen), and each move a job
+  made for them with Undo and Dismiss. A job's run that makes a document,
+  writes a journal day, or moves a document to another workspace leaves
+  an act (`job_acts`, `packages/hub/src/desk/acts.ts`), found by the
+  run's fire. Undo moves the thing back as the person's own act (`POST
+  /api/v1/desk/acts/:act/undo`); Dismiss keeps it and clears it
+  (`.../dismiss`); one left alone stays and counts as accepted. The admin
+  Jobs page shows, per template, the share of moves people undid, and
+  the hub counts each act and what became of it (`vantage.job.acts`, by
+  template and outcome).
 - Home is the Desk (VAN-5017): a queue of what waits on the person by
   what they must do, with tabs and counts (Decide: proposed records and
   conflicts they rule on; Approve: proposals, moves that wait on their

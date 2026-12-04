@@ -10,6 +10,7 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { memberWorkspaces, requireDelete, requireWorkspace, workspaceBySlug, workspaceLock } from '../authz.ts';
 import { unmark } from '../areas/mark.ts';
+import { movedAct } from '../desk/acts.ts';
 import { inSession } from '../areas/area.ts';
 import { workspaceAct } from '../workspace-mirror.ts';
 import { MEMBERS_MAX, MemberSchema, type Member } from '../workspace-members.ts';
@@ -109,6 +110,7 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
       const moved = await moveDocument(ctx, { orgId: p.orgId, userId: p.userId, who, surface: 'mcp', inSession: inSession(p) }, d, { workspace: target, slug });
       const from = `${ws.slug}/${d.slug}`;
       if (moved.workspace_id === d.workspace_id && moved.slug === d.slug) return text(`${from} is already there`);
+      await movedAct(ctx, p, d, target);
       const across = target.id !== d.workspace_id;
       const items = kind && across ? Number((await ctx.db.query<{ n: number }>('select count(*)::int as n from items where kind_id = $1', [kind.id]))[0]!.n) : 0;
       return text([`${across ? 'moved' : 'renamed'} ${from} to ${target.slug}/${moved.slug}; ${from} now sends people and tools there. ${documentLink(ctx, target.slug, moved.slug)}`, ...(kind && across ? [`kind ${kind.prefix} and its ${items} items went with it`] : [])].join('\n'));
