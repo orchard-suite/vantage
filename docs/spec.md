@@ -787,7 +787,9 @@ export interface IndexTarget {
   leaves the hub: no guest link, publication, export, or search index. A
   thing leaves it only when its person moves it out in their own session,
   never in a background run. An agent finds the area only by its name.
-  Once a run reads it, that run writes only in restricted workspaces until
+  Once a run reads it, that run writes only in restricted workspaces (a
+  move of a document or a journal passage into one is such a write, and
+  the place it leaves is not checked against the mark) until
   its person clears the mark with a reason (`vantage_workspaces` action
   `unmark`). The area keeps its own journal, stored apart. A passage a
   move puts there is cut from every version of the open day, and the hub

@@ -2,7 +2,9 @@
  * The mark an area leaves on an agent run (VAN-2023). A run that reads a
  * person's restricted area writes nowhere but a restricted workspace from
  * then on, so what it learned there never lands in a place more people
- * read. Its person clears the mark in their own session, and says why;
+ * read. The mark fences where words land, never where a thing leaves
+ * from: a marked run still moves a thing into a restricted workspace
+ * (VAN-2025). Its person clears the mark in their own session, and says why;
  * the audit log keeps the why.
  */
 import type { Db } from '../db/db.ts';
@@ -33,7 +35,7 @@ export async function fenceWrite(db: Db, p: Principal, ws: Pick<WorkspaceRow, 'l
   if (ws.level === RESTRICTED || !marks(p)) return;
   const areas = await marked(db, p);
   if (!areas.length) return;
-  throw forbidden(`this run read ${areas.join(', ')}, a restricted area, so it writes only there: write it in ${areas[0]}. Your person can clear the mark in their own session: vantage_workspaces action unmark, slug ${areas[0]}, and why`);
+  throw forbidden(`this run read ${areas.join(', ')}, a restricted area, so it writes only there: write it in ${areas[0]}, or move a thing there (a move into a restricted workspace is still allowed). Your person can clear the mark in their own session: vantage_workspaces action unmark, slug ${areas[0]}, and why`);
 }
 
 /** Clears a run's mark from one area: its person only, in their own session, saying why. */

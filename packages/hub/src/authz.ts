@@ -201,6 +201,8 @@ export async function workspaceBySlug(db: Db, orgId: string, slug: string): Prom
  */
 export interface RoleCheck {
   readonly over?: 'content' | 'membership';
+  /** The caller takes a thing out of this workspace into another. A marked run may: its mark fences the place the thing goes to, which the caller checks as a write (VAN-2025). */
+  readonly leaving?: boolean;
 }
 
 async function checked(db: Db, ws: AccessibleWorkspace, role: Role, o: RoleCheck): Promise<AccessibleWorkspace> {
@@ -221,7 +223,7 @@ export async function requireWorkspace(db: Db, p: Principal | undefined, slug: s
   if (!row) throw notFound('workspace');
   const ws = (await accessibleWorkspaces(db, p)).find((w) => w.id === row.id);
   if (!ws) throw await closedAnswer(db, row.id, `workspace ${row.slug}`);
-  return fenced(db, p, await checked(db, ws, role, o), role);
+  return fenced(db, p, await checked(db, ws, role, o), role, o);
 }
 
 /** Like requireWorkspace, for a workspace the caller reached through a document id. */
@@ -229,14 +231,14 @@ export async function requireWorkspaceById(db: Db, p: Principal, workspaceId: st
   const all = await accessibleWorkspaces(db, p);
   const ws = all.find((w) => w.id === workspaceId);
   if (!ws) throw await closedAnswer(db, workspaceId, 'the workspace');
-  return fenced(db, p, await checked(db, ws, role, o), role);
+  return fenced(db, p, await checked(db, ws, role, o), role, o);
 }
 
 /** An agent run that reads a restricted area is marked, and a marked run writes only in restricted workspaces (VAN-2023). A fenced job's run writes only in its person's own spaces (VAN-2024). */
-async function fenced(db: Db, p: Principal, ws: AccessibleWorkspace, role: Role): Promise<AccessibleWorkspace> {
+async function fenced(db: Db, p: Principal, ws: AccessibleWorkspace, role: Role, o: RoleCheck): Promise<AccessibleWorkspace> {
   if (role === 'viewer') await markRead(db, p, ws);
   else {
-    await fenceWrite(db, p, ws);
+    if (!o.leaving) await fenceWrite(db, p, ws);
     await jobFence(db, p, ws);
   }
   return ws;
