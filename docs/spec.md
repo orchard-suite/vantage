@@ -2447,8 +2447,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   bearer token as a `vantage.job.fired` CloudEvent, tried again until it
   is taken or refused, and keyed by its run id. The runtime reads the
   install back at `/api/v1/installs/<id>?person=`. Each switch shows a
-  meter from the catalog's `agent_run` entries; an admin sees every
-  workspace's and job's spend. A template's agent token made with
+  meter from the catalog's `agent_run` entries and its last run, with the
+  items that run made. Every space's panel has a Jobs line, with how many
+  are on, that opens the space's jobs at `/w/<slug>/jobs`; Your jobs
+  rolls up a person's switches across spaces from the same card. An
+  admin sees every workspace's and job's spend. A template's agent token made with
   `workspace: installs` reaches only the workspaces its template is
   installed in, and only the install's own workspace on a call that names
   the install in `x-vantage-install`. The in-hub loop of VAN-3082 is not built.
@@ -2461,7 +2464,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   `times` fires at the times each person picked, in the estate's time
   zone. A job that is on also runs once by hand, with no schedule and
   no check for work (`POST /api/v1/installs/<id>/run` with `{person,
-  ask}`, or Run now on Your jobs): its person for themselves, an admin
+  ask}`, or Run now on a space's Jobs page or Your jobs): its person for themselves, an admin
   for a person it serves, a workspace job's owner or an admin; never a
   background run. The fire keeps who asked, its event's trigger is
   `{on: hand, ask}`, and a budget still holds it back. A template with `fence: own` is fenced (VAN-2024): the hub lets

@@ -273,3 +273,17 @@ export async function jobSettings(db: Db, orgId: string): Promise<JobSettings> {
   const r = await maybe<{ models: string[]; cap: string | number | null }>(db, 'select models, cap from job_settings where org_id = $1', [orgId]);
   return { models: r?.models ?? [], cap: r?.cap === null || r?.cap === undefined ? null : Number(r.cap) };
 }
+
+/** For each of `workspaceIds`, the jobs a reader sees there (every workspace job, and the personal ones that name them) and how many of those are on. */
+export async function jobCounts(db: Db, orgId: string, userId: string, workspaceIds: readonly string[]): Promise<Map<string, { readonly installed: number; readonly on: number }>> {
+  if (!workspaceIds.length) return new Map();
+  const named = JSON.stringify([{ user: userId }]);
+  const rows = await db.query<{ workspace_id: string; installed: number; on: number }>(
+    `select workspace_id,
+            count(*) filter (where mode = 'workspace' or people @> $3::jsonb)::int as installed,
+            count(*) filter (where (mode = 'workspace' and on_by is not null) or (mode = 'personal' and people @> $4::jsonb))::int as on
+       from job_installs where org_id = $1 and removed_at is null and workspace_id = any($2::text[]) group by workspace_id`,
+    [orgId, [...workspaceIds], named, JSON.stringify([{ user: userId, on: true }])],
+  );
+  return new Map(rows.filter((r) => r.installed > 0).map((r) => [r.workspace_id, { installed: r.installed, on: r.on }]));
+}

@@ -10,6 +10,7 @@ import { railBadges, type RailBadges } from './rail-badges.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { memberWorkspaces, type AccessibleWorkspace } from '../authz.ts';
+import { jobCounts } from '../jobs/install.ts';
 import { scopeSetting } from '../scopes/setting.ts';
 import { listScopes } from '../scopes/repo.ts';
 import { jobOf, kindsIn } from '../tracking/kinds.ts';
@@ -75,6 +76,8 @@ export interface ShellSpace {
   readonly area: boolean;
   /** A live mirror of another tracker (VAN-3076). */
   readonly mirror: boolean;
+  /** The jobs the reader sees here and how many are on (VAN-3112); absent while none is installed. */
+  readonly jobs?: { readonly installed: number; readonly on: number };
   /** The reader owns, asked, or is named on an item here; read only for mirrors, which start hidden without it. */
   readonly held: boolean;
 }
@@ -119,9 +122,10 @@ export async function readerScopes(ctx: AppContext, orgId: string, workspaces: r
   return scopesAbove(all, workspaces.flatMap((w) => [w.scope, w.program]).filter((x): x is string => x !== null));
 }
 
-function spaceOf(w: AccessibleWorkspace, userId: string, kinds: ShellSpace['kinds'], registries: ShellSpace['registries'], standard: number | undefined, held: boolean): ShellSpace {
+function spaceOf(w: AccessibleWorkspace, userId: string, kinds: ShellSpace['kinds'], registries: ShellSpace['registries'], standard: number | undefined, held: boolean, jobs: ShellSpace['jobs']): ShellSpace {
   return {
     slug: w.slug,
+    ...(jobs ? { jobs } : {}),
     ...(standard !== undefined ? { standard } : {}),
     ...(w.scope !== null ? { scope: w.scope } : {}),
     ...(w.program !== null ? { program: w.program } : {}),
@@ -149,7 +153,7 @@ export async function shellNav(ctx: AppContext, p: Principal, desk?: number): Pr
     railBadges(ctx, p, desk),
   ]);
   const held = await heldIn(ctx, p, workspaces.filter((w) => w.mirror_live).map((w) => w.id));
-  const counts = await spaceCounts(ctx, p, kinds.map((k) => k.prefix), registries.map((r) => r.id));
+  const [counts, jobs] = await Promise.all([spaceCounts(ctx, p, kinds.map((k) => k.prefix), registries.map((r) => r.id)), jobCounts(ctx.dbRead, p.orgId, p.userId, workspaces.map((w) => w.id))]);
   const ids = new Set(scopes.map((s) => s.id));
   const spaces = Object.fromEntries(
     workspaces.map((w) => [
@@ -164,6 +168,7 @@ export async function shellNav(ctx: AppContext, p: Principal, desk?: number): Pr
         registries.filter((r) => r.workspaceId === w.id).map((r) => ({ prefix: r.prefix, name: r.name, count: counts.records.get(r.id) ?? 0, categories: r.categories.map((c) => ({ digit: c.digit, name: c.name })) })),
         counts.editions.get(bindingKey(w.scope !== null && ids.has(w.scope) ? w.scope : '', w.program !== null && ids.has(w.program) ? w.program : null)),
         held.has(w.id),
+        jobs.get(w.id),
       ),
     ]),
   );

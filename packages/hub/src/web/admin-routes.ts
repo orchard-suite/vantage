@@ -119,7 +119,7 @@ export function adminRoutes(ctx: AppContext, frameUser: (p: Principal) => Promis
   app.get('/jobs', async (c) => {
     const p = admin(c);
     const [f, jobs] = await Promise.all([frame(c, p), adminJobsData(ctx, p)]);
-    return c.html(adminJobsHtml({ ...f, ...jobs }));
+    return c.html(adminJobsHtml({ ...f, ...jobs, ...(c.req.query('workspace') ? { into: c.req.query('workspace')! } : {}) }));
   });
 
   app.get('/w/:workspace', async (c) => {
