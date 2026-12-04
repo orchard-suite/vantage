@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.143.3](https://github.com/orchard-suite/vantage/compare/v4.143.2...v4.143.3) (2026-12-04)
+
+### Bug Fixes
+
+* **vantage:** a contract reads pages moved out ([f6bb825](https://github.com/orchard-suite/vantage/commit/f6bb82569dd4ff92310d7bac8624feb93fdf5c3d))
+
 ## [4.143.2](https://github.com/orchard-suite/vantage/compare/v4.143.1...v4.143.2) (2026-12-04)
 
 ### Bug Fixes
