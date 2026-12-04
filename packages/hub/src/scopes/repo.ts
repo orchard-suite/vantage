@@ -22,6 +22,8 @@ export interface Scope {
   readonly steward?: string;
   /** The addresses the steward's own catalog entry lists, when the catalog names them by its key (VAN-3024). */
   readonly stewardAddresses?: readonly string[];
+  /** The name the steward's own catalog entry gives them, read each time the tree is: a pending person goes by it (VAN-3024). Never kept on the row. */
+  readonly stewardName?: string;
   /** The tags that let rules from elsewhere reach it. */
   readonly facets: readonly string[];
   /** The scope's page in the catalog. */
@@ -140,7 +142,7 @@ export async function replaceScopes(db: Db, orgId: string, origin: ScopeOrigin, 
     const gone = [...before.keys()];
     if (gone.length) await tx.query('delete from scopes where org_id = $1 and id = any($2::text[])', [orgId, gone]);
     // Each steward is a person with every address the tree knows them by; one who never signed in is a pending person, so what serves their scope has an owner (VAN-3024).
-    const pending = await stewardPeople(tx, log, orgId, next.map((s) => [...(s.steward ? [s.steward] : []), ...(s.stewardAddresses ?? [])]));
+    const pending = await stewardPeople(tx, log, orgId, next.map((s) => ({ addresses: [...(s.steward ? [s.steward] : []), ...(s.stewardAddresses ?? [])], ...(s.stewardName ? { name: s.stewardName } : {}) })));
     return { added, changed, removed: gone.length, pending };
   });
 }

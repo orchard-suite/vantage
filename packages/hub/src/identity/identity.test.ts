@@ -25,7 +25,7 @@ const PAGE = '## Orders {#orders}\n\nThe [[orders-api]] takes orders.\n';
 const RECORD = {
   title: 'Orders go through one API',
   category: 2,
-  deciders: ['Avery Example'],
+  deciders: ['avery@example.com'],
   decidedOn: '2026-11-01',
   updatedOn: '2026-11-01',
   context: 'Two apps wrote to the orders store.',

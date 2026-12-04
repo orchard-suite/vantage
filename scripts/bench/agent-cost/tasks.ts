@@ -116,7 +116,7 @@ title: Orders go through one API
 status: accepted
 category: 2
 decided: 2026-11-01
-deciders: [The maintainers]
+deciders: [maintainers@example.com]
 ---
 
 ## Context
@@ -153,7 +153,7 @@ const SHARED_RECORDS = [
   ['Orders go through one API', 'Only the Shop API writes orders.', 'Two apps wrote to the orders store, and their rules drifted apart.'],
   ['Prices come from one list', 'The price list is the one source of prices; every app reads it from the cache.', 'Apps kept copies of prices, and a sale showed two prices.'],
   ['Every service logs to one place', 'Every service sends its logs to the shared log store.', 'Apps kept logs on their own hosts, and an outage was read host by host.'],
-].map(([title, decision, context]) => `---\ntitle: ${title}\nstatus: accepted\ncategory: 2\ndecided: 2026-11-01\ndeciders: [The maintainers]\n---\n\n## Context\n\n${context}\n\n## Decision\n\n${decision}\n\n## Consequences\n\nOne place to change it, and one more thing every app depends on.\n`);
+].map(([title, decision, context]) => `---\ntitle: ${title}\nstatus: accepted\ncategory: 2\ndecided: 2026-11-01\ndeciders: [maintainers@example.com]\n---\n\n## Context\n\n${context}\n\n## Decision\n\n${decision}\n\n## Consequences\n\nOne place to change it, and one more thing every app depends on.\n`);
 
 /** The standard a repository is held to: a document whose docs contract names it. */
 const STANDARD = `title: Shop service standard
@@ -172,7 +172,7 @@ views: []
 /** Rules the platform sets for the whole estate, each a record with a position, in three areas. */
 const RULES = Array.from({ length: 12 }, (_, i) => {
   const category = [2, 5, 6][i % 3]!;
-  return `---\ntitle: Rule ${i + 1} holds for every service\nstatus: accepted\ncategory: ${category}\ndecided: 2026-11-01\ndeciders: [The maintainers]\nposition:\n  line: Every service keeps rule ${i + 1} for lane ${i + 1}, checked at each release.\n  binding: ${i % 2 ? 'should' : 'must'}\n  binds: [systems, agents]\n---\n\n## Context\n\nLane ${i + 1} drifted.\n\n## Decision\n\nRule ${i + 1} holds.\n\n## Consequences\n\nOne rule to keep.\n`;
+  return `---\ntitle: Rule ${i + 1} holds for every service\nstatus: accepted\ncategory: ${category}\ndecided: 2026-11-01\ndeciders: [maintainers@example.com]\nposition:\n  line: Every service keeps rule ${i + 1} for lane ${i + 1}, checked at each release.\n  binding: ${i % 2 ? 'should' : 'must'}\n  binds: [systems, agents]\n---\n\n## Context\n\nLane ${i + 1} drifted.\n\n## Decision\n\nRule ${i + 1} holds.\n\n## Consequences\n\nOne rule to keep.\n`;
 });
 
 /** A small tree kept in the hub, whose team leaves its mission to the organization above it. */

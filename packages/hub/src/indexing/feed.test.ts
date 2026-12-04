@@ -7,7 +7,7 @@ import { runIndex } from './feed.ts';
 
 const KIND = 'title: Shop work\nkind: { prefix: SHOP, name: Shop work, base: work-item, parts: [SHOP] }\nviews: []\n';
 const NOTES = { yaml: 'title: Checkout notes\nviews:\n  - { id: notes, kind: doc, title: Notes, file: pages/notes.md }\n', pages: { 'pages/notes.md': '# How checkout pays\n\nThe Shop API takes the card.\n' } };
-const RECORD = { title: 'Orders go through one API', category: 2, deciders: ['Avery Example'], decidedOn: '2026-11-01', updatedOn: '2026-11-01', context: 'Two apps wrote orders.', decision: 'Only the Shop API writes orders.', consequences: 'One writer.', alternatives: [{ option: 'Shared database', rejected: 'Two writers drift.' }] };
+const RECORD = { title: 'Orders go through one API', category: 2, deciders: ['avery@example.com'], decidedOn: '2026-11-01', updatedOn: '2026-11-01', context: 'Two apps wrote orders.', decision: 'Only the Shop API writes orders.', consequences: 'One writer.', alternatives: [{ option: 'Shared database', rejected: 'Two writers drift.' }] };
 
 let n = 0;
 const keyed = (h: Record<string, string>): Record<string, string> => ({ ...h, 'idempotency-key': `ix${++n}` });

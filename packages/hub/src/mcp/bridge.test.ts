@@ -106,7 +106,7 @@ describe('the laptop bridge', () => {
     const ws = /^\s+(\S+)\s/m.exec((await call('vantage_outline', {})).split('\n')[1]!)![1]!;
     await call(TOOL_DOOR, { tool: 'vantage_registries', arguments: { action: 'create', workspace: ws, prefix: 'SHOP', name: 'Shop decisions' } });
     const dir = mkdtempSync(join(tmpdir(), 'vantage-adr-'));
-    const record = (n: string, title: string) => `# ADR-${n}: ${title}\n\n| | |\n|---|---|\n| **Decision Date** | 2026-11-01 |\n| **Decision Maker** | The maintainers |\n\n## Status\n\nAccepted\n\n## Context\n\n${'Two apps wrote to the orders store. '.repeat(40)}\n\n## Decision\n\nOnly the Shop API writes orders.\n\n## Consequences\n\nOne writer.\n`;
+    const record = (n: string, title: string) => `# ADR-${n}: ${title}\n\n| | |\n|---|---|\n| **Decision Date** | 2026-11-01 |\n| **Decision Maker** | maintainers@example.com |\n\n## Status\n\nAccepted\n\n## Context\n\n${'Two apps wrote to the orders store. '.repeat(40)}\n\n## Decision\n\nOnly the Shop API writes orders.\n\n## Consequences\n\nOne writer.\n`;
     writeFileSync(join(dir, '2001-one-writer.md'), record('2001', 'Orders go through one API'));
     writeFileSync(join(dir, '2002-one-reader.md'), record('2002', 'Reports read a copy'));
     const imported = await call(TOOL_DOOR, { tool: 'vantage_decision_import', arguments: { registry: 'SHOP', dir } });
@@ -122,7 +122,7 @@ describe('the laptop bridge', () => {
     // The header carries the record's permanent id, and a sync reads past it.
     expect(readFileSync(path, 'utf8')).toMatch(/^record: SHOP-2001\nid: adr:[0-9A-HJKMNP-TV-Z]{26}\n/m);
     writeFileSync(path, readFileSync(path, 'utf8').replace('Only the Shop API writes orders.', 'Only the Shop API writes orders, through one queue.'));
-    writeFileSync(join(wc, 'decisions', 'SHOP', 'new.md'), '---\ntitle: Refunds go through the same API\nstatus: proposed\ncategory: 2\ndecided: 2026-11-21\ndeciders: [The maintainers]\n---\n\n## Context\n\nRefunds were written by hand.\n\n## Decision\n\nThe Shop API writes refunds.\n\n## Consequences\n\nOne writer.\n');
+    writeFileSync(join(wc, 'decisions', 'SHOP', 'new.md'), '---\ntitle: Refunds go through the same API\nstatus: proposed\ncategory: 2\ndecided: 2026-11-21\ndeciders: [maintainers@example.com]\n---\n\n## Context\n\nRefunds were written by hand.\n\n## Decision\n\nThe Shop API writes refunds.\n\n## Consequences\n\nOne writer.\n');
     const synced = await call('vantage_sync', { dir: wc });
     expect(synced).toContain('saved SHOP-2001 (decision)');
     expect(synced).toContain('created SHOP-2003: Refunds go through the same API');

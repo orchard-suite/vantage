@@ -31,7 +31,7 @@ workspaces:
   beacon: checkout
 `;
 
-const RECORD = `---\n${stringify({ title: 'Orders go through one API', status: 'accepted', category: 1, decided: '2026-11-01', deciders: ['The maintainers'], position: { line: 'Only the Shop API writes orders.', binding: 'must', binds: ['systems'] } }, { lineWidth: 0 })}---\n\n## Context\n\nWhy.\n\n## Decision\n\nWhat.\n\n## Consequences\n\nWhat follows.\n`;
+const RECORD = `---\n${stringify({ title: 'Orders go through one API', status: 'accepted', category: 1, decided: '2026-11-01', deciders: ['maintainers@example.com'], position: { line: 'Only the Shop API writes orders.', binding: 'must', binds: ['systems'] } }, { lineWidth: 0 })}---\n\n## Context\n\nWhy.\n\n## Decision\n\nWhat.\n\n## Consequences\n\nWhat follows.\n`;
 
 const URL = 'http://hub.test';
 const DAY = 86_400_000;

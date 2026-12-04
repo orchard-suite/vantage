@@ -11,7 +11,7 @@ import { raiseFindings } from '../insights/raise.ts';
 import { staleReference } from '../insights/detectors/stale-reference.ts';
 
 const EMPTY: Facts = { today: '2026-12-01', ticketWaits: [], runs: [], spend: [], cameBack: [], waits: [], milestones: [], underWay: [], departures: [], lostStewards: [], stale: [], doubles: [] };
-const BASE = { category: 3, deciders: ['The maintainers'], context: 'Why it was needed.', consequences: 'What follows.', alternatives: [] };
+const BASE = { category: 3, deciders: ['maintainers@example.com'], context: 'Why it was needed.', consequences: 'What follows.', alternatives: [] };
 
 /** A hub with an insight kind and the registry ARC, and a way to write an accepted record to it. */
 async function seeded() {

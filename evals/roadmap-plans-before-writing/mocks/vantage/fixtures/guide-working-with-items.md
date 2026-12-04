@@ -169,7 +169,8 @@
   an address, else the email, so a mail alias never names them on a
   page or a record. A steward the tree names
   who has never signed in is a pending person: they own what serves
-  their scope, and their first sign-in makes it theirs. A steward that
+  their scope, go by the name their catalog entry gives, and their
+  first sign-in makes it theirs. A steward that
   names a scope of the tree (a program's team) is that scope's steward.
 - The title, the labels, the parent, the owner, the scope, and the body
   change with `vantage_patch`, like any text. The state, the holders, and the links

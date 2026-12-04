@@ -9,7 +9,7 @@ import { DecisionPatchSchema, type Decision } from './types.ts';
 const RECORD = {
   title: 'Orders go through one API',
   category: 2,
-  deciders: ['Avery Example'],
+  deciders: ['avery@example.com'],
   decidedOn: '2026-11-01',
   updatedOn: '2026-11-01',
   context: 'Two apps wrote to the orders store.',
@@ -153,10 +153,10 @@ describe('decision tools', () => {
     const door = (tool: string, args: Record<string, unknown>): Promise<string> => a.call(TOOL_DOOR, { tool, arguments: args });
     expect(await a.call(TOOL_DOOR, { group: 'records' })).toContain('vantage_decision_supersede');
 
-    const text = `---\ntitle: ${RECORD.title}\nstatus: accepted\ncategory: 2\ndecided: ${RECORD.decidedOn}\nupdated: ${RECORD.updatedOn}\ndeciders: [Avery Example]\n---\n\n## Context\n\n${RECORD.context}\n\n## Decision\n\n${RECORD.decision}\n\n## Consequences\n\n${RECORD.consequences}\n\n## Alternatives considered\n\n### Shared database\n\nTwo writers drift.\n`;
+    const text = `---\ntitle: ${RECORD.title}\nstatus: accepted\ncategory: 2\ndecided: ${RECORD.decidedOn}\nupdated: ${RECORD.updatedOn}\ndeciders: [avery@example.com]\n---\n\n## Context\n\n${RECORD.context}\n\n## Decision\n\n${RECORD.decision}\n\n## Consequences\n\n${RECORD.consequences}\n\n## Alternatives considered\n\n### Shared database\n\nTwo writers drift.\n`;
     expect(await a.call('vantage_write', { writes: [{ address: 'SHOP', text }] })).toContain('created SHOP-2001');
     const read = await a.call('vantage_read', { addresses: ['SHOP-2001'] });
-    expect(read).toContain('deciders:\n  - Avery Example');
+    expect(read).toContain('deciders:\n  - avery@example.com');
     expect(read).toContain('### Shared database\n\nTwo writers drift.');
     expect(await a.call('vantage_find', { query: 'one writer', in: 'SHOP' })).toContain('SHOP-2001:');
     expect(await a.call('vantage_outline', { address: 'SHOP' })).toContain('SHOP-2001  Accepted');

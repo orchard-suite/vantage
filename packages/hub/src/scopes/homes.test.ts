@@ -30,7 +30,7 @@ workspaces:
 `;
 
 function record(title: string, line: string, topic?: string): string {
-  return `---\n${stringify({ title, status: 'accepted', category: 2, decided: '2026-11-01', deciders: ['The maintainers'], position: { line, binding: 'must', binds: ['people'], ...(topic ? { topic } : {}) } }, { lineWidth: 0 })}---\n\n## Context\n\nWhy.\n\n## Decision\n\nWhat.\n\n## Consequences\n\nWhat follows.\n`;
+  return `---\n${stringify({ title, status: 'accepted', category: 2, decided: '2026-11-01', deciders: ['maintainers@example.com'], position: { line, binding: 'must', binds: ['people'], ...(topic ? { topic } : {}) } }, { lineWidth: 0 })}---\n\n## Context\n\nWhy.\n\n## Decision\n\nWhat.\n\n## Consequences\n\nWhat follows.\n`;
 }
 
 describe('department homes and the standards library', () => {

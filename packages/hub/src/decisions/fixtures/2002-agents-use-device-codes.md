@@ -1,7 +1,7 @@
 ---
 status: Accepted
 date: 2026-05-01
-deciders: Avery Example and Sam Sample
+deciders: avery@example.com and sam@example.com
 ---
 # 2002. Agents use device codes
 

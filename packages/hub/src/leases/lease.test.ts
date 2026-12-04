@@ -16,7 +16,7 @@ title: Prices come from one cache
 status: accepted
 category: 3
 decided: 2026-11-01
-deciders: [The maintainers]
+deciders: [maintainers@example.com]
 ---
 
 ## Context

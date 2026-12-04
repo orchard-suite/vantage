@@ -46,7 +46,7 @@ workspaces:
 `;
 
 function record(title: string, header: Record<string, unknown>, category = 1): string {
-  return `---\n${stringify({ title, status: 'accepted', category, decided: '2026-11-01', deciders: ['The maintainers'], ...header }, { lineWidth: 0 })}---\n\n## Context\n\nWhy.\n\n## Decision\n\nWhat.\n\n## Consequences\n\nWhat follows.\n`;
+  return `---\n${stringify({ title, status: 'accepted', category, decided: '2026-11-01', deciders: ['maintainers@example.com'], ...header }, { lineWidth: 0 })}---\n\n## Context\n\nWhy.\n\n## Decision\n\nWhat.\n\n## Consequences\n\nWhat follows.\n`;
 }
 
 const position = (line: string, binding = 'must') => ({ position: { line, binding, binds: ['systems'] } });

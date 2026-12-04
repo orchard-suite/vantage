@@ -4,7 +4,7 @@
  * links. A dry run reports what would happen and writes nothing. Running
  * it again skips what is already there, so a migration can be repeated.
  */
-import { scopeOwner, workspaceScope } from './owner.ts';
+import { placeEach, scopeOwner, unplaced, workspaceScope } from './owner.ts';
 import { formatNumber, qualifiedRef } from '@vantage/model';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -74,6 +74,10 @@ export async function importDecisions(ctx: AppContext, p: Principal, prefix: str
   }
   const planned = keep.map((r) => ({ path: r.path, ref: refOf({ prefix: registry.prefix, number: r.number! }), url: recordUrl(workspace, refOf({ prefix: registry.prefix, number: r.number! })), title: r.title, status: r.status }));
   const report = (imported: ImportedRecord[]): ImportReport => ({ registry: registry.prefix, dryRun, imported, existing, skipped, notes });
+  // A file names its deciders in words; each is kept as the address of the person it names, and a dry run refuses one it cannot place too.
+  const { placed, misses } = await placeEach(ctx.db, p.orgId, keep.flatMap((r) => r.deciders));
+  if (misses.size) throw unplaced(keep.flatMap((r) => [...new Set(r.deciders)].flatMap((d) => (misses.has(d) ? [`${r.path} deciders: ${misses.get(d)}`] : []))));
+  const deciders = (r: { readonly deciders: readonly string[] }): string[] => [...new Set(r.deciders.map((d) => placed.get(d)!))];
   if (dryRun || !keep.length) return report(dryRun ? planned : []);
 
   // An imported record's file names who wrote it; its scope's authority owns it (VAN-3073).
@@ -98,8 +102,8 @@ export async function importDecisions(ctx: AppContext, p: Principal, prefix: str
         status: r.status,
         decided_on: r.decidedOn ?? null,
         updated_on: r.updatedOn ?? r.decidedOn ?? dayOf(),
-        deciders: r.deciders,
-        authors: r.deciders,
+        deciders: deciders(r),
+        authors: deciders(r),
         owner,
         context: r.context,
         decision: r.decision,

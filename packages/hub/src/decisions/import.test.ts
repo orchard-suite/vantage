@@ -13,7 +13,7 @@ describe('reading Markdown decision records', () => {
     expect(r.title).toBe('Agents sign in through the hub');
     expect(r.decidedOn).toBe('2026-03-02');
     expect(r.updatedOn).toBe('2026-04-10');
-    expect(r.deciders).toEqual(['Avery Example', 'Sam Sample']);
+    expect(r.deciders).toEqual(['avery@example.com', 'sam@example.com']);
     expect(r.status).toBe('superseded');
     expect(r.supersededBy).toEqual([2002]);
     expect(r.related).toEqual([1001]);
@@ -29,7 +29,7 @@ describe('reading Markdown decision records', () => {
     expect(r.title).toBe('Agents use device codes');
     expect(r.status).toBe('accepted');
     expect(r.decidedOn).toBe('2026-05-01');
-    expect(r.deciders).toEqual(['Avery Example', 'Sam Sample']);
+    expect(r.deciders).toEqual(['avery@example.com', 'sam@example.com']);
     expect(r.alternatives).toEqual([
       { option: 'Pasted tokens', rejected: 'they go stale.' },
       { option: 'Browser redirect', rejected: 'agents run with no browser.' },

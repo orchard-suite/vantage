@@ -106,12 +106,12 @@ export async function holdersOf(db: Db, orgId: string, addresses: readonly strin
   return new Map(rows.map((r) => [r.address, { userId: r.user_id, pending: r.pending, disabled: r.disabled }]));
 }
 
-/** A pending person known by these addresses, none of which anyone holds; answers their id. Call inside a transaction. */
-export async function pendingPerson(tx: Db, orgId: string, addresses: readonly string[]): Promise<string | undefined> {
+/** A pending person known by these addresses, none of which anyone holds, by the name the scope tree gives them; answers their id. Call inside a transaction. */
+export async function pendingPerson(tx: Db, orgId: string, addresses: readonly string[], name?: string): Promise<string | undefined> {
   const [first, ...rest] = addressesIn(addresses);
   if (!first) return undefined;
   const id = randomId();
-  const made = await tx.query<{ id: string }>('insert into users (id, org_id, subject, email, pending_since) values ($1, $2, $3, $4, now()) on conflict (org_id, subject) do nothing returning id', [id, orgId, `pending:${first}`, first]);
+  const made = await tx.query<{ id: string }>('insert into users (id, org_id, subject, email, display_name, pending_since) values ($1, $2, $3, $4, $5, now()) on conflict (org_id, subject) do nothing returning id', [id, orgId, `pending:${first}`, first, name?.trim() || null]);
   if (!made.length) return undefined;
   for (const address of [first, ...rest]) await tx.query("insert into person_addresses (org_id, address, user_id, source) values ($1, $2, $3, 'scope-tree') on conflict do nothing", [orgId, address, id]);
   return id;

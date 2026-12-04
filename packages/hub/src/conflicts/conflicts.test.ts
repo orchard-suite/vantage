@@ -6,7 +6,7 @@ import { seamBlocks } from './seams.ts';
 import { paged } from './sweep.ts';
 import type { Decision } from '../decisions/types.ts';
 
-const BASE = { category: 3, deciders: ['The maintainers'], decidedOn: '2026-11-01', context: 'Why it was needed.', consequences: 'What follows.', alternatives: [] };
+const BASE = { category: 3, deciders: ['maintainers@example.com'], decidedOn: '2026-11-01', context: 'Why it was needed.', consequences: 'What follows.', alternatives: [] };
 
 const SPINE_YAML = 'title: Spine\nviews:\n  - { id: spine, kind: doc, title: The Spine, file: pages/spine.md }\n';
 const spinePage = (): string => `# The spine

@@ -66,7 +66,7 @@ describe('a superseded record names its successor', () => {
   test('the successor is a record of the same registry, not the record itself, and no loop forms', async () => {
     const { t, me, a } = await hub();
     const patch = (ref: string, body: Record<string, unknown>) => t.json(`/api/v1/decisions/${ref}`, { method: 'PATCH', headers: me.headers, body: JSON.stringify(body) });
-    await t.json('/api/v1/registries/SHOP/decisions', { method: 'POST', headers: me.headers, body: JSON.stringify({ title: 'Elsewhere', category: 2, deciders: ['Avery Example'], decidedOn: '2026-11-01', context: 'A.', decision: 'B.', consequences: 'C.' }) });
+    await t.json('/api/v1/registries/SHOP/decisions', { method: 'POST', headers: me.headers, body: JSON.stringify({ title: 'Elsewhere', category: 2, deciders: ['avery@example.com'], decidedOn: '2026-11-01', context: 'A.', decision: 'B.', consequences: 'C.' }) });
     expect(((await patch('LEGACY-2001', { supersededBy: 'SHOP-2001' })).body['error'] as string)).toContain('another registry');
     expect(((await patch('LEGACY-2001', { supersededBy: 'LEGACY-2001' })).body['error'] as string)).toContain('cannot supersede itself');
     expect(((await patch('LEGACY-2001', { supersededBy: 'LEGACY-9001' })).body['error'] as string)).toContain('not found');
@@ -74,7 +74,7 @@ describe('a superseded record names its successor', () => {
     expect((await patch('LEGACY-2005', { status: 'superseded', supersededBy: 'LEGACY-2001' })).status).toBe(200);
     expect(((await patch('LEGACY-2001', { supersededBy: 'LEGACY-2005' })).body['error'] as string)).toContain('leads back to LEGACY-2001');
     // A new record is never written with a link: it supersedes through the supersede tool.
-    const text = `---\ntitle: New\nstatus: accepted\ncategory: 2\ndecided: 2026-11-01\ndeciders: [Avery Example]\nsupersedes: LEGACY-2001\n---\n\n## Context\n\nA.\n\n## Decision\n\nB.\n\n## Consequences\n\nC.\n`;
+    const text = `---\ntitle: New\nstatus: accepted\ncategory: 2\ndecided: 2026-11-01\ndeciders: [avery@example.com]\nsupersedes: LEGACY-2001\n---\n\n## Context\n\nA.\n\n## Decision\n\nB.\n\n## Consequences\n\nC.\n`;
     expect((await a.attempt('vantage_write', { writes: [{ address: 'LEGACY', text }] })).text).toContain('vantage_decision_supersede');
   });
 });

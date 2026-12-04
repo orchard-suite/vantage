@@ -1987,12 +1987,20 @@ discarded by its writer gives its number back.
 A record holds a title, a status (Proposed, Accepted, Declined, Deprecated,
 Superseded), the decision date, Last updated, its authors (who drafted
 it), its owner (the one person whose authority it needs), the people who
-decided, by name (`deciders`: ask when you were not told; never guess),
+decided (`deciders`: ask when you were not told; never guess),
 Context, Decision, Consequences (benefits and costs), Alternatives
 considered (each with why it was rejected), related records, an optional
 position (the line it sets for its scope's standard, guide#standards),
 and links to the boxes and views it governs. How a record stands against
 another standard is said in its Context.
+
+A record names every person (its authors, owner, and deciders) by an
+address of theirs or the name the hub shows for them, and keeps each as
+the address their account goes by, so a page shows one person by one
+name. An address nobody holds yet is kept for the person who signs in
+with it. A name that is nobody on the hub, or several people, is
+refused, and the refusal names the people it may mean: write that
+person's address, never a nickname.
 
 A record is text at its citation. Its text form is a header of fields,
 then its sections. A `title` is the rest of its line, colons and `#`
@@ -2006,7 +2014,7 @@ category: 2
 decided: 2026-11-01
 authors: [avery@example.com]
 owner: blake@example.com
-deciders: [Avery Example, Blake Example]
+deciders: [avery@example.com, Blake Example]
 related: [SHOP-2002]
 governs:
   - platform/shop box orders-api
@@ -2816,7 +2824,8 @@ the item that replaced it.
   an address, else the email, so a mail alias never names them on a
   page or a record. A steward the tree names
   who has never signed in is a pending person: they own what serves
-  their scope, and their first sign-in makes it theirs. A steward that
+  their scope, go by the name their catalog entry gives, and their
+  first sign-in makes it theirs. A steward that
   names a scope of the tree (a program's team) is that scope's steward.
 - The title, the labels, the parent, the owner, the scope, and the body
   change with `vantage_patch`, like any text. The state, the holders, and the links

@@ -27,7 +27,7 @@ async function page(w: World, name: string, words: string): Promise<void> {
 /** A decision record whose context names keys as history. */
 async function record(w: World, context: string): Promise<string> {
   expect((await w.t.json(`/api/v1/workspaces/${w.mine}/registries`, { method: 'POST', headers: w.ada.headers, body: JSON.stringify({ prefix: 'GOAL', name: 'Goal decisions' }) })).status).toBe(201);
-  const r = await w.t.json('/api/v1/registries/GOAL/decisions', { method: 'POST', headers: w.ada.headers, body: JSON.stringify({ title: 'One goal list', category: 2, deciders: ['Ada Example'], decidedOn: '2026-11-01', context, decision: 'Goals live in one kind.', consequences: 'One list.' }) });
+  const r = await w.t.json('/api/v1/registries/GOAL/decisions', { method: 'POST', headers: w.ada.headers, body: JSON.stringify({ title: 'One goal list', category: 2, deciders: ['ada@example.com'], decidedOn: '2026-11-01', context, decision: 'Goals live in one kind.', consequences: 'One list.' }) });
   expect(r.status).toBe(201);
   return (r.body['decision'] as { ref: string }).ref;
 }

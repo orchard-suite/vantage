@@ -136,6 +136,32 @@ describe('a person by any of their addresses', () => {
     expect(await ownerOfItem(t, 'SW-1')).toBe(pat.user.id);
   });
 
+  test("a pending steward goes by the name their catalog entry gives, and follows it until they sign in", async () => {
+    const at = '2026-11-01T00:00:00Z';
+    const model = (name: string) =>
+      ({
+        entities: {
+          a: { key: 'c:team:shop', source: 'c', id: 'team:shop', type: 'team', name: 'Shop', facts: {}, tags: [], firstObserved: at, observed: at, provenance: { source: 'c', sourceId: 'team:shop', observed: at } },
+          b: { key: 'c:person:pat', source: 'c', id: 'person:pat', type: 'person', name, facts: { email: 'pat@example.com' }, tags: [], firstObserved: at, observed: at, provenance: { source: 'c', sourceId: 'person:pat', observed: at } },
+        },
+        relations: { r: { key: 'r', source: 'c', from: 'team:shop', to: 'person:pat', label: 'lead', kind: 'manage', firstObserved: at, observed: at, provenance: { source: 'c', sourceId: 'r', observed: at } } },
+      }) as unknown as ObservedModel;
+    const tree = (name: string) => scopesFromCatalog(model(name), { connector: 'w/catalog', kinds: ['team'], steward: { team: 'lead' }, facets: 'facets', addresses: ['email'] }, []);
+    expect(tree('Pat Example')[0]).toMatchObject({ steward: 'person:pat', stewardName: 'Pat Example' });
+    const { t } = await seeded([]);
+    const name = async () => (await t.ctx.db.query<{ display_name: string | null }>("select display_name from users where subject = 'pending:pat@example.com'"))[0]?.display_name;
+    await replaceScopes(t.ctx.db, DEFAULT_ORG, 'catalog', tree('Pat Example'));
+    expect(await name()).toBe('Pat Example');
+    // A pending person made before the tree carried names takes it on the next read.
+    await t.ctx.db.query("update users set display_name = null where subject = 'pending:pat@example.com'");
+    await replaceScopes(t.ctx.db, DEFAULT_ORG, 'catalog', tree('Patricia Example'));
+    expect(await name()).toBe('Patricia Example');
+    // Once they sign in, the name is their own.
+    await ensureUser(t.ctx.db, t.ctx.log, DEFAULT_ORG, { subject: 'pat-sub', email: 'pat@example.com', name: 'Pat Signed' });
+    await replaceScopes(t.ctx.db, DEFAULT_ORG, 'catalog', tree('Pat Example'));
+    expect((await t.ctx.db.query<{ display_name: string }>("select display_name from users where subject = 'pat-sub'"))[0]!.display_name).toBe('Pat Signed');
+  });
+
   test('a scope whose steward names nobody is an insight, filed above it', async () => {
     const { t, ada, wsId } = await seeded([scope('estate'), { ...scope('ops', 'team:nobody', 'estate'), name: 'Operations' }, scope('fine', 'person:ada@example.com', 'estate')]);
     await setWorkspaceScope(t.ctx.db, DEFAULT_ORG, wsId, 'ops');

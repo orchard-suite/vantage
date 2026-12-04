@@ -26,7 +26,7 @@ import { badRequest, forbidden, HttpError } from '../http.ts';
 import { stewardOf } from '../tracking/owner.ts';
 import { isAgent } from '../auth/principal.ts';
 import { maybe } from '../db/db.ts';
-import { ownerName, personNamed, scopeOwner, workspaceScope } from './owner.ts';
+import { personNamed, recordPeople, scopeOwner, workspaceScope } from './owner.ts';
 import { documentById, headVersion } from '../documents/repo.ts';
 import { saveDocument, type SaveResult } from '../documents/save.ts';
 import { incomingFiles } from '../documents/pages.ts';
@@ -216,7 +216,7 @@ export async function moveDecision(ctx: AppContext, p: Principal, ref: string, i
   const promotes = fromScope !== toScope;
   // Nobody answers for a scope with no steward, so nothing is promoted into it but by an admin.
   if (promotes && !p.admin && !(toScope && (await stewardOf(ctx.db, p.orgId, toScope)))) throw forbidden(`${toScope ?? 'the estate'} has no steward, so only an admin promotes a record into it; ask one, or name its steward in the scope tree first`);
-  const owner = v.owner ? ownerName(v.owner) : (promotes ? await scopeOwner(ctx.db, p.orgId, toScope) : row.owner);
+  const owner = v.owner ? (await recordPeople(ctx.db, p.orgId, { owner: [v.owner] })).owner![0]! : (promotes ? await scopeOwner(ctx.db, p.orgId, toScope) : row.owner);
   // A scope whose steward is no person (an organization with nobody named) still needs someone to hold the record's authority.
   if (promotes && !owner) throw badRequest(`${toScope ?? 'the estate'} names no person who owns its records; name the owner the record moves to: owner: <email>`);
   // Its map was read for the scope it leaves; it marks the lines again against the new one.

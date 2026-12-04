@@ -39,7 +39,7 @@ workspaces:
 
 function record(title: string, line: string, opts: { topic?: string; status?: string } = {}): string {
   const position = { line, binding: 'must', binds: ['people'], ...(opts.topic ? { topic: opts.topic } : {}) };
-  return `---\n${stringify({ title, status: opts.status ?? 'accepted', category: 2, decided: '2026-11-01', deciders: ['The maintainers'], position }, { lineWidth: 0 })}---\n\n## Context\n\nWhy.\n\n## Decision\n\nWhat.\n\n## Consequences\n\nWhat follows.\n`;
+  return `---\n${stringify({ title, status: opts.status ?? 'accepted', category: 2, decided: '2026-11-01', deciders: ['maintainers@example.com'], position }, { lineWidth: 0 })}---\n\n## Context\n\nWhy.\n\n## Decision\n\nWhat.\n\n## Consequences\n\nWhat follows.\n`;
 }
 
 describe('governance the hub keeps', () => {

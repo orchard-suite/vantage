@@ -64,6 +64,7 @@ export function scopesFromCatalog(model: ObservedModel, setting: Pick<CatalogSet
     const via = setting.steward[kind];
     const steward = via === undefined ? undefined : relations.find((r) => r.from === e.id && r.label === via)?.to;
     const stewardAddresses = steward === undefined ? [] : addressFacts(byId.get(steward)?.facts, setting.addresses);
+    const stewardName = steward === undefined ? undefined : byId.get(steward)?.name?.trim() || undefined;
     const groupVia = setting.groups?.[kind];
     const groups = groupVia === undefined ? [] : [...new Set(relations.filter((r) => r.from === e.id && r.label === groupVia).flatMap((r) => { const g = groupOf(r.to); return g === undefined ? [] : [g]; }))].sort();
     const servesVia = setting.serves?.[kind] ?? [];
@@ -81,6 +82,7 @@ export function scopesFromCatalog(model: ObservedModel, setting: Pick<CatalogSet
       ...(e.parent !== undefined && ids.has(e.parent) ? { parent: e.parent } : {}),
       ...(steward !== undefined ? { steward } : {}),
       ...(stewardAddresses.length ? { stewardAddresses } : {}),
+      ...(stewardName && stewardName !== steward ? { stewardName } : {}),
       facets: facets.filter((f) => f.length <= FACET_MAX),
       ...(refused.length ? { refusedFacets: refused } : {}),
       ...(e.url !== undefined ? { url: e.url } : {}),

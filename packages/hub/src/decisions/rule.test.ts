@@ -41,7 +41,7 @@ describe('proposed records on the Desk', () => {
 
   test('wait on the workspace owner when no decision maker is a person on the hub', async () => {
     const s = await hub();
-    const proposed = await s.create({ status: 'proposed', deciders: ['Nobody Here'] });
+    const proposed = await s.create({ status: 'proposed', deciders: ['nobody@example.com'] });
     expect(await waitingRefs(s, s.me.principal)).toEqual([proposed.ref]);
     expect(await waitingRefs(s, s.bob.principal)).toEqual([]);
   });

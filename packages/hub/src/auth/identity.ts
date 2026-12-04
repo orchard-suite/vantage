@@ -172,19 +172,21 @@ async function byAddress(tx: Db, orgId: string, addresses: readonly string[], wh
 /**
  * The people the scope tree's stewards are, one group of addresses each
  * (the steward as the tree names them, and the addresses their catalog
- * entry lists). A group someone already holds teaches that person the
- * rest; a group nobody holds is a pending person. Answers how many
- * pending people it made.
+ * entry lists), with the name that entry gives. A group someone already
+ * holds teaches that person the rest; a group nobody holds is a pending
+ * person. A pending person goes by the entry's name until they sign in.
+ * Answers how many pending people it made.
  */
-export async function stewardPeople(tx: Db, log: Logger, orgId: string, groups: readonly (readonly string[])[]): Promise<number> {
+export async function stewardPeople(tx: Db, log: Logger, orgId: string, groups: readonly { readonly addresses: readonly string[]; readonly name?: string }[]): Promise<number> {
   let made = 0;
   for (const group of groups) {
-    const addresses = addressesIn(group);
+    const addresses = addressesIn(group.addresses);
     if (!addresses.length) continue;
     const held = [...(await holdersOf(tx, orgId, addresses)).values()].filter((h) => !h.disabled);
     const person = held.find((h) => !h.pending) ?? held[0];
     if (person) await learnAddresses(tx, log, orgId, person.userId, addresses, 'scope-tree');
-    else if (!(await holdersOf(tx, orgId, addresses)).size && (await pendingPerson(tx, orgId, addresses))) made += 1;
+    else if (!(await holdersOf(tx, orgId, addresses)).size && (await pendingPerson(tx, orgId, addresses, group.name))) made += 1;
+    if (person?.pending && group.name) await tx.query('update users set display_name = $2 where id = $1 and pending_since is not null and display_name is distinct from $2', [person.userId, group.name]);
   }
   if (made) log.info('identity.pending.made', { orgId, count: made });
   return made;

@@ -8,7 +8,7 @@ title: Apps sign in through one identity provider
 status: accepted
 category: 2
 decided: 2026-11-01
-deciders: [The maintainers]
+deciders: [maintainers@example.com]
 ---
 
 ## Context

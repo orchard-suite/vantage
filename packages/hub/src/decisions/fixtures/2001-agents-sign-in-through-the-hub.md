@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Decision Date** | 2026-03-02 |
-| **Decision Maker** | Avery Example, Sam Sample |
+| **Decision Maker** | avery@example.com, sam@example.com |
 | **Last Updated** | 2026-04-10 |
 
 ## Status

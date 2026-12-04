@@ -24,7 +24,7 @@ import { categoryName, categoryOf, nextNumber, schemeText } from './numbering.ts
 import { addRevision, stampAcceptance, insertDecision, linksOf, insertRegistry, lockRegistry, patchRegistry, placedById, placedByRef, refOf, registryByPrefix, reindex, setLinks, setPromotion, setRevision, takenNumbers, updateDecisionRow, type DecisionFields, type LinkRow, type NewDecisionRow, type PlacedRow, type RegistryRow } from './repo.ts';
 import { present, requireDecision, requireRegistry, toRegistry } from './read.ts';
 import { ulid } from './ulid.ts';
-import { ownerName, scopeOwner, workspaceScope, writerName } from './owner.ts';
+import { recordPeople, scopeOwner, workspaceScope, writerName } from './owner.ts';
 import { indexRecord, resolvePending } from './citations.ts';
 import { rebuildNow, rebuildStandards } from '../standards/publish.ts';
 import { standardSetting } from '../standards/setting.ts';
@@ -178,8 +178,10 @@ async function prepare(ctx: AppContext, p: Principal, registry: RegistryRow, wor
   const scope = await bindingOf(ctx.db, p.orgId, registry.workspace_id);
   const inherits = await resolveInherits(ctx.db, p.orgId, { registryId: registry.id, scope, position: v.position ?? null }, v.inherits);
   await checkStanding(ctx.db, p.orgId, { ref: `the new ${registry.prefix} record`, status: v.status, scope, inherits });
-  const owner = v.owner ? ownerName(v.owner) : await scopeOwner(ctx.db, p.orgId, await workspaceScope(ctx.db, registry.workspace_id));
-  const note = await gateNew(ctx.db, p, registry, { status: v.status, owner, deciders: v.deciders, position: v.position ?? null, named: v.owner !== undefined });
+  const people = await recordPeople(ctx.db, p.orgId, { deciders: v.deciders, authors: v.authors, owner: v.owner === undefined ? undefined : [v.owner] });
+  const deciders = people.deciders ?? [];
+  const owner = people.owner?.[0] ?? (await scopeOwner(ctx.db, p.orgId, await workspaceScope(ctx.db, registry.workspace_id)));
+  const note = await gateNew(ctx.db, p, registry, { status: v.status, owner, deciders, position: v.position ?? null, named: v.owner !== undefined });
   const related = await relatedIds(ctx.db, p.orgId, registry, v.related);
   const amends = await relatedIds(ctx.db, p.orgId, registry, v.amends, 'amends');
   // A new record names each record on its seams of the spine that it changes, or says it changes none (VAN-3072).
@@ -194,9 +196,9 @@ async function prepare(ctx: AppContext, p: Principal, registry: RegistryRow, wor
       status: v.status,
       decided_on: v.decidedOn,
       updated_on: v.updatedOn ?? dayOf(),
-      deciders: v.deciders,
+      deciders,
       // The writer drafted it, and its scope's authority owns it, unless the write names others (VAN-3073).
-      authors: v.authors ?? [(await writerName(ctx.db, p.userId)) ?? p.userId],
+      authors: people.authors ?? [(await writerName(ctx.db, p.userId)) ?? p.userId],
       owner,
       context: v.context,
       decision: v.decision,
@@ -257,7 +259,9 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
   const inherits = map ? await resolveInherits(ctx.db, p.orgId, { id: row.id, registryId: registry.id, scope, position }, map) : row.inherits;
   const status = old ? 'superseded' : (v.status ?? row.status);
   if (status !== row.status || v.inherits) await checkStanding(ctx.db, p.orgId, { id: row.id, ref: refOf(row), status, scope, inherits });
-  const next = { status, owner: v.owner === undefined ? row.owner : v.owner && ownerName(v.owner), decision: v.decision, consequences: v.consequences, position: v.position };
+  const people = await recordPeople(ctx.db, p.orgId, { deciders: v.deciders, authors: v.authors, owner: v.owner ? [v.owner] : undefined });
+  const owner = v.owner === undefined ? row.owner : (people.owner?.[0] ?? null);
+  const next = { status, owner, decision: v.decision, consequences: v.consequences, position: v.position };
   let ruledNote = '';
   // A change to an accepted record its writer may not make alone waits as a revision its rulers accept in place (VAN-3087).
   let refusal: HttpError | undefined;
@@ -276,9 +280,9 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
     status,
     decided_on: v.decidedOn ?? row.decided_on,
     updated_on: v.updatedOn ?? (v.minor ? row.updated_on : dayOf()),
-    deciders: v.deciders ?? row.deciders,
-    authors: v.authors ?? row.authors,
-    owner: v.owner === undefined ? row.owner : v.owner && ownerName(v.owner),
+    deciders: people.deciders ?? row.deciders,
+    authors: people.authors ?? row.authors,
+    owner,
     context: v.context ?? row.context,
     decision: v.decision ?? row.decision,
     consequences: v.consequences ?? row.consequences,

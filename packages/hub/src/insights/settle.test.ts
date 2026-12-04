@@ -12,7 +12,7 @@ import { staleRefs } from './facts.ts';
 import { staleFinding, staleReference } from './detectors/stale-reference.ts';
 import { KEPT } from './settle.ts';
 
-const BASE = { category: 3, deciders: ['The maintainers'], context: 'Why it was needed.', consequences: 'What follows.', alternatives: [] };
+const BASE = { category: 3, deciders: ['maintainers@example.com'], context: 'Why it was needed.', consequences: 'What follows.', alternatives: [] };
 
 /** ARC-3002 and ARC-3003 cite ARC-3001, which ARC-3004 replaced, in a workspace that serves the team Payments. */
 async function seeded() {
