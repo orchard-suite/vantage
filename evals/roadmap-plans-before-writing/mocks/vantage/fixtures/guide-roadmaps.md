@@ -19,8 +19,8 @@ work as a tree, every kind it defines, the items at the top with their parts, th
 levels joined by `part-of`. It is the query `workspace: <slug> parent:
 none`, so `GET /roadmap?query=workspace:shop parent:none` reads it, and
 any other query (`saved: <slug>` too) reads as a roadmap the same way.
-A department's workspace (one whose owner scope has scopes under it)
-opens on its whole scope instead, `scope: <dept> parent: none`: the
+A department's workspace (one whose owner scope has scopes under it,
+and that serves no program) opens on its whole scope instead, `scope: <dept> parent: none`: the
 department's goals with every program's roadmap under them. Its Lineup
 look is `scope: <steering scope> state: open sort: lineup`, where a drag
 places an item in that scope's lineup (guide#steering-a-department). The

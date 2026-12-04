@@ -171,6 +171,16 @@ describe("a department workspace's Work tab", () => {
     expect((await workTabModel(s.t.ctx, s.head.principal, kinds, {}, ws)).all?.query).toBe(`workspace: ${s.ws.slug} parent: none`);
   });
 
+  test("a program's space owned by the department opens on its own work, and still lines up by the department", async () => {
+    const s = await seeded();
+    await s.t.ctx.db.query("update workspaces set scope = 'dept', program = 'p1' where slug = $1", [s.ws.slug]);
+    const kinds = await s.t.ctx.db.query<KindRow>('select * from item_kinds where org_id = $1', [s.head.principal.orgId]);
+    const ws = await requireWorkspace(s.t.ctx.db, s.head.principal, s.ws.slug, 'viewer');
+    expect((await workTabModel(s.t.ctx, s.head.principal, kinds, {}, ws)).all?.query).toBe(`workspace: ${s.ws.slug} parent: none`);
+    await write(s.t.ctx, s.head.principal, [{ address: 'steering', text: 'scopes:\n  dept:\n    cap: 2\n' }], undefined, { surface: 'mcp' });
+    expect((await workTabModel(s.t.ctx, s.head.principal, kinds, { look: 'lineup' }, ws)).all?.steer).toBe('dept');
+  });
+
   test("its Lineup look reads the department's lineup with an empty query, and a query that names a scope keeps it", async () => {
     const s = await seeded();
     const { p1, p2 } = s.keys as Record<'p1' | 'p2', string[]>;

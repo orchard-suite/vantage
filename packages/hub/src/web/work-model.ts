@@ -57,7 +57,8 @@ const SCOPE_DEPTH = 64;
 
 /**
  * Where a space stands among the scopes (VAN-3086): the department it opens
- * on (its owner scope, when scopes sit under it), and the scope whose lineup
+ * on (its owner scope, when scopes sit under it and the space serves no
+ * program; a program's space opens on its own work), and the scope whose lineup
  * its Lineup look shows (its owner scope when that steers, else the nearest
  * steering scope above it).
  */
@@ -68,7 +69,7 @@ async function scopesOf(ctx: AppContext, orgId: string, workspace: string): Prom
        union all
        select s.id, s.parent, up.depth + 1 from scopes s join up on s.id = up.parent where s.org_id = $1 and up.depth < ${SCOPE_DEPTH}
      )
-     select (select w.scope from workspaces w where w.org_id = $1 and w.slug = $2 and exists (select 1 from scopes s where s.org_id = $1 and s.parent = w.scope)) as dept,
+     select (select w.scope from workspaces w where w.org_id = $1 and w.slug = $2 and w.program is null and exists (select 1 from scopes s where s.org_id = $1 and s.parent = w.scope)) as dept,
             (select up.id from up join steering st on st.org_id = $1 and st.scope = up.id order by up.depth limit 1) as steer`,
     [orgId, workspace],
   );
