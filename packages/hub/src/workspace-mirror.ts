@@ -181,7 +181,7 @@ export async function mirrorsOf(ctx: AppContext, workspaceId: string): Promise<{
 export async function workspaceAct(ctx: AppContext, p: Principal, slug: string, a: { readonly action: 'members' | 'owner' | 'mirror' | 'cutover' | 'sister' | 'readOnly' | 'archive'; readonly owner?: string | undefined; readonly members?: readonly Member[] | undefined; readonly replace?: boolean | undefined; readonly connector?: string | undefined; readonly kind?: string | undefined; readonly mapping?: string | undefined; readonly sister?: string | null | undefined; readonly on?: boolean | undefined; readonly once?: 'cut' | 'archive' | undefined }): Promise<string> {
   switch (a.action) {
     case 'members': {
-      if (!a.members?.length) throw badRequest('members lists who, each { who: email or team:<slug>, role: viewer|author }');
+      if (!a.members?.length) throw badRequest('members lists who, each { who: email, team:<slug>, or group:<name>, role: viewer|author }');
       const r = await setMembers(ctx, p, slug, a.members, a.replace ?? false);
       return `${slug}: granted ${r.granted}, invited ${r.invited} who have not signed in yet${a.replace ? `, removed ${r.removed}` : ''}${r.refused.length ? `\nrefused:\n${r.refused.join('\n')}` : ''}`;
     }

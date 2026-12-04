@@ -1,7 +1,11 @@
 /**
  * A workspace's members, set in bulk (VAN-3076): one call gives each
  * person by address and each team by slug exactly the role it names, up or
- * down, and invites an address that has not signed in yet. A grant set
+ * down, and invites an address that has not signed in yet. A sign-in group
+ * is named as its groups claim carries it, and grants the team that group
+ * is, made now when nobody in it has signed in yet, so a later sign-in and
+ * the scope tree's sync land in the same team; only an org admin makes a
+ * group's team. A grant set
  * here is set by hand, so the scope tree's sync never changes it again
  * (VAN-2015). With `replace`, every other grant to a person or a team and
  * every other waiting invite goes, so the call sets the whole roster; the
@@ -17,10 +21,11 @@ import { randomId } from './crypto.ts';
 import { maybe, type Db } from './db/db.ts';
 import { normalEmail, userByEmail } from './library/invites.ts';
 import { alone } from './areas/area.ts';
+import { teamForGroup } from './auth/identity.ts';
 
 export const MemberSchema = z
   .object({
-    who: z.string().trim().min(1).max(254).describe('A person by email, or a team as team:<slug>'),
+    who: z.string().trim().min(1).max(254).describe('A person by email, a team as team:<slug>, or a sign-in group as group:<name>, its name exactly as the groups claim carries it, granted before anyone in it signs in'),
     role: z.enum(['viewer', 'author']),
   })
   .strict();
@@ -45,6 +50,21 @@ async function setGrant(tx: Db, orgId: string, workspaceId: string, kind: 'user'
   );
 }
 
+type Found = { readonly id: string } | string;
+
+async function teamBySlug(tx: Db, orgId: string, slug: string): Promise<Found> {
+  return (await maybe<{ id: string }>(tx, 'select id from teams where org_id = $1 and slug = $2', [orgId, slug])) ?? 'no such team';
+}
+
+/** The team a sign-in group is (VAN-2015): found, or made by an org admin before anyone in the group signs in. */
+async function groupTeam(ctx: AppContext, tx: Db, p: Principal, group: string): Promise<Found> {
+  if (!group) return 'no group named';
+  const team = await maybe<{ id: string }>(tx, 'select id from teams where org_id = $1 and external_group = $2', [p.orgId, group]);
+  if (team) return team;
+  if (!p.admin) return 'nobody in this group has signed in yet, and only an org admin grants it first';
+  return { id: await teamForGroup(tx, p.orgId, group, ctx.log) };
+}
+
 export async function setMembers(ctx: AppContext, p: Principal, slug: string, members: readonly Member[], replace = false): Promise<MembersAnswer> {
   const ws = await requireWorkspace(ctx.db, p, slug, 'author', { over: 'membership' });
   alone(ws);
@@ -57,10 +77,10 @@ export async function setMembers(ctx: AppContext, p: Principal, slug: string, me
   const keepInvites: string[] = [];
   await ctx.db.transaction(async (tx) => {
     for (const m of members) {
-      if (m.who.startsWith('team:')) {
-        const team = await maybe<{ id: string }>(tx, 'select id from teams where org_id = $1 and slug = $2', [p.orgId, m.who.slice(5)]);
-        if (!team) {
-          refused.push(`${m.who}: no such team`);
+      if (m.who.startsWith('team:') || m.who.startsWith('group:')) {
+        const team = m.who.startsWith('team:') ? await teamBySlug(tx, p.orgId, m.who.slice(5)) : await groupTeam(ctx, tx, p, m.who.slice(6).trim());
+        if (typeof team === 'string') {
+          refused.push(`${m.who}: ${team}`);
           continue;
         }
         await setGrant(tx, p.orgId, ws.id, 'team', team.id, m.role);
@@ -69,7 +89,7 @@ export async function setMembers(ctx: AppContext, p: Principal, slug: string, me
         continue;
       }
       if (!z.string().email().safeParse(m.who).success) {
-        refused.push(`${m.who}: not an email or team:<slug>`);
+        refused.push(`${m.who}: not an email, team:<slug>, or group:<name>`);
         continue;
       }
       const email = normalEmail(m.who);
