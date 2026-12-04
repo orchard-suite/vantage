@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.164.1](https://github.com/orchard-suite/vantage/compare/v4.164.0...v4.164.1) (2026-12-04)
+
+### Bug Fixes
+
+* **vantage:** say why the runtime refused a fire ([52dec37](https://github.com/orchard-suite/vantage/commit/52dec376eda288273de173a602db10d6ee8a6d4f))
+
 ## [4.164.0](https://github.com/orchard-suite/vantage/compare/v4.163.0...v4.164.0) (2026-12-04)
 
 ### Features
