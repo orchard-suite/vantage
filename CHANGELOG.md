@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.150.3](https://github.com/orchard-suite/vantage/compare/v4.150.2...v4.150.3) (2026-12-04)
+
+### Bug Fixes
+
+* **vantage:** show restricted only in your open space ([3d7556f](https://github.com/orchard-suite/vantage/commit/3d7556f75de52e0cf0cff30ec640cdd7e624b3ca))
+
 ## [4.150.2](https://github.com/orchard-suite/vantage/compare/v4.150.1...v4.150.2) (2026-12-04)
 
 ### Bug Fixes
