@@ -6,6 +6,7 @@ import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
 import { viewAsMiddleware } from '../auth/view-as.ts';
 import { viewAsRoutes } from './view-as-routes.ts';
+import { visitPass } from './visit-pass.ts';
 import { authMiddleware, csrfGuard, errorHandler, readOnlyGuard, requestLog, securityHeaders } from './middleware.ts';
 import { peopleNames } from './people.ts';
 import { pageRoutes } from './pages.ts';
@@ -80,6 +81,7 @@ export function createHubApp(ctx: AppContext, opts: HubAppOptions = {}): Hono<Hu
   app.use('*', csrfGuard(ctx.config.PUBLIC_URL));
   app.use('*', readOnlyGuard());
   app.use('*', peopleNames(ctx));
+  app.use('*', visitPass(ctx));
   app.route('/', authRoutes(ctx, opts.oidc));
   app.route('/', viewAsRoutes(ctx));
   const api = apiRoutes(ctx);

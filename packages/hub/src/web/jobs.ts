@@ -86,20 +86,12 @@ export interface JobsModel extends SettingsFrame {
   readonly owns: ReadonlySet<string>;
   readonly stopped: ReadonlySet<string>;
   readonly settings: JobSettings;
-  /** What the runtime's consent page said, when the reader came back from it. */
-  readonly consent?: { readonly how: string; readonly reason: string; readonly template?: string };
-}
-
-function consentNote(c: JobsModel['consent']): string {
-  if (!c) return '';
-  if (c.how === 'granted') return `<p class="st-note st-ok" role="status">${escapeHtml(c.template ?? 'The job')} is on for you.</p>`;
-  return `<p class="st-note st-over" role="alert">${escapeHtml(c.template ?? 'The job')} stays off: ${escapeHtml(c.reason)}.</p>`;
 }
 
 /** The switches, settings, and stop on the page, through the jobs API. */
 const JOBS_SCRIPT = `document.addEventListener('click',function(e){var v=e.target.closest('[data-job-values] button');if(v){var g=v.parentNode,on=v.getAttribute('aria-pressed')!=='true',left=g.querySelectorAll('[aria-pressed=true]').length;if(!on&&left<2){vtSay('Keep at least one.');return}v.setAttribute('aria-pressed',String(on));var vals={},pk=[];g.querySelectorAll('[aria-pressed=true]').forEach(function(x){pk.push(x.getAttribute('data-value'))});vals[g.getAttribute('data-setting')]=pk;var vb={values:vals},vp=g.getAttribute('data-person');if(vp)vb.person=vp;
 vtSend('PUT','/api/v1/installs/'+encodeURIComponent(g.getAttribute('data-job-values'))+'/values',vb).catch(function(x){v.setAttribute('aria-pressed',String(!on));vtSay(x.message||'That did not change.')});return}var s=e.target.closest('[data-job-switch]');if(s){var on=s.getAttribute('aria-checked')!=='true',b={on:on},p=s.getAttribute('data-person');if(p)b.person=p;s.disabled=true;
-vtSend('POST','/api/v1/installs/'+encodeURIComponent(s.getAttribute('data-job-switch'))+'/switch',b).then(function(j){if(j.consent){location.href=j.consent;return}location.reload()}).catch(function(x){s.disabled=false;vtSay(x.message||'That did not change.')});return}
+vtSend('POST','/api/v1/installs/'+encodeURIComponent(s.getAttribute('data-job-switch'))+'/switch',b).then(function(){location.reload()}).catch(function(x){s.disabled=false;vtSay(x.message||'That did not change.')});return}
 var r=e.target.closest('[data-job-run]');if(r){r.disabled=true;vtSend('POST','/api/v1/installs/'+encodeURIComponent(r.getAttribute('data-job-run'))+'/run',{}).then(function(j){vtSay(j.held?'Held back: '+j.held:'Started. Its work shows on your Desk when it is done.');r.disabled=false}).catch(function(x){r.disabled=false;vtSay(x.message||'That did not start.')});return}
 var h=e.target.closest('[data-job-stop]');if(h){h.disabled=true;vtSend('PUT','/api/v1/workspaces/'+encodeURIComponent(h.getAttribute('data-job-stop'))+'/jobs',{stopped:h.getAttribute('data-stopped')!=='true'}).then(function(){location.reload()}).catch(function(x){h.disabled=false;vtSay(x.message||'That did not change.')})}});
 document.addEventListener('submit',function(e){var f=e.target.closest('[data-job-settings]');if(!f)return;e.preventDefault();var o={acts:f.acts.value,model:f.model.value||null,budget:f.budget.value===''?null:Number(f.budget.value),guidance:f.guidance.value};
@@ -113,7 +105,7 @@ export function jobsHtml(m: JobsModel): string {
     const me = i.people.find((x) => x.address === m.me)!;
     const who = me.on ? (me.by && me.by !== m.me ? `Turned on for you by ${escapeHtml(me.by)}` : 'On') : me.by && me.by !== m.me ? `Turned off for you by ${escapeHtml(me.by)}` : 'Off';
     const own = i.meter?.people.get(m.me);
-    return `<div class="st-tr"><div class="st-td"><span class="st-who"><b>${escapeHtml(i.template)}</b><small>Works for you in ${escapeHtml(i.workspace)}; ${escapeHtml(triggerWords(i.trigger))}, and ${actsWords(i.acts)}.</small><small>${who}${i.stopped ? '; the workspace stopped its jobs' : ''}.</small>${pills(i, me.values)}</span></div>${meter({ ...i, meter: i.meter ? { ...i.meter, month: own?.spent ?? 0, runs: own?.runs ?? 0 } : null }, m.catalog, scale)}<div class="st-td end">${run(me.on && !i.stopped, `${i.template} for you`, i.id)}${sw(me.on, `${i.template} for you`, i.id)}</div></div>`;
+    return `<div class="st-tr"><div class="st-td"><span class="st-who"><b>${escapeHtml(i.template)}</b><small>Works for you in ${escapeHtml(i.workspace)}; ${escapeHtml(triggerWords(i.trigger))}, and ${actsWords(i.acts)}.</small><small>${who}${i.stopped ? '; the workspace stopped its jobs' : ''}${me.waits ? '; it starts after your next visit to the hub' : ''}.</small>${pills(i, me.values)}</span></div>${meter({ ...i, meter: i.meter ? { ...i.meter, month: own?.spent ?? 0, runs: own?.runs ?? 0 } : null }, m.catalog, scale)}<div class="st-td end">${run(me.on && !i.stopped, `${i.template} for you`, i.id)}${sw(me.on, `${i.template} for you`, i.id)}</div></div>`;
   });
   const workspace = owned.map((i) => {
     const who = i.on ? `On since ${escapeHtml((i.at ?? '').slice(0, 10))}, by ${escapeHtml(i.by ?? '')}` : 'Off';
@@ -125,8 +117,8 @@ export function jobsHtml(m: JobsModel): string {
   });
   const tbl = (rows: string[]): string => `<div class="st-tbl" style="--cols:minmax(0,1.6fr) minmax(0,1fr) 72px">${rows.join('')}</div>`;
   const body = `${pageHeader({ tile: { form: 'icon', icon: 'play' }, title: 'Your jobs', sub: ['Agent jobs an admin installed for you or in a space you own. Nothing runs until you turn it on.'] })}
-${consentNote(m.consent)}${m.error ? `<p class="st-note st-over">The meter could not be read: ${escapeHtml(m.error)}.</p>` : ''}
-<section class="st-sec" id="for-you" aria-labelledby="h-for-you"><div class="st-h"><h2 id="h-for-you">Jobs for you</h2><p>Each works for you alone. Only you turn it on; a job that acts as you asks your sign-in first.</p></div>${personal.length ? tbl(personal) : '<p class="st-note st-pad">No job is installed for you yet. An admin installs one when you ask.</p>'}</section>
+${m.error ? `<p class="st-note st-over">The meter could not be read: ${escapeHtml(m.error)}.</p>` : ''}
+<section class="st-sec" id="for-you" aria-labelledby="h-for-you"><div class="st-h"><h2 id="h-for-you">Jobs for you</h2><p>Each works for you alone, and acts as you. You turn it on, or an admin does for you.</p></div>${personal.length ? tbl(personal) : '<p class="st-note st-pad">No job is installed for you yet. An admin installs one when you ask.</p>'}</section>
 <section class="st-sec" id="spaces" aria-labelledby="h-spaces"><div class="st-h"><h2 id="h-spaces">Jobs in your spaces</h2><p>Each works on its space for no one person. You turn it on and set how it acts.</p></div>${workspace.length ? tbl(workspace) : '<p class="st-note st-pad">No job is installed in a space you own.</p>'}${stops.join('')}</section>`;
   return settingsPage(m, { title: 'Your jobs', on: { account: 'jobs' }, body, wide: true, sections: [['Jobs for you', 'for-you'], ['Jobs in your spaces', 'spaces']], script: JOBS_SCRIPT });
 }
@@ -164,7 +156,7 @@ export function adminJobsHtml(m: AdminJobsModel): string {
     : t.error
       ? `<p class="st-note st-pad st-over">The catalog did not answer: ${escapeHtml(t.error)}.</p>`
       : `<form class="st-jf" data-job-install>
-<label><span>Template</span><select class="field" name="template" required>${t.templates.map((x) => `<option value="${escapeHtml(x.name)}">${escapeHtml(x.title)} (${x.mode} job${x.actsAsPerson ? ', acts as the person' : ''})</option>`).join('')}</select></label>
+<label><span>Template</span><select class="field" name="template" required>${t.templates.map((x) => `<option value="${escapeHtml(x.name)}">${escapeHtml(x.title)} (${x.mode} job)</option>`).join('')}</select></label>
 <label><span>Workspace</span><select class="field" name="workspace" required>${m.targets.map((w) => `<option value="${escapeHtml(w.slug)}">${escapeHtml(w.name)}</option>`).join('')}</select></label>
 <label><span>People it serves, for a personal job</span><input class="field" name="people" placeholder="Addresses, comma between"></label>
 <label><span>The request it answers</span><input class="field" name="request" placeholder="Item key, such as REQ-12"></label>
@@ -175,7 +167,7 @@ export function adminJobsHtml(m: AdminJobsModel): string {
 <button class="btn sm primary" type="submit">Install into each, off</button></form>`;
   const rules = m.rules.map((r) => `<div class="st-tr"><div class="st-td"><span class="st-who"><b>${escapeHtml(r.template)}</b><small>Into ${escapeHtml(fitWords(r.fit))}, now and as each is made.</small><small>Since ${escapeHtml(r.madeAt.slice(0, 10))}.</small></span></div><div class="st-td end">${act('Remove', 'DELETE', `/api/v1/jobs/rules/${encodeURIComponent(r.id)}`, undefined, 'danger', `Remove ${r.template} from ${fitWords(r.fit)}? The installs it made go too.`)}</div></div>`);
   const rows = m.installs.map((i) => {
-    const status = i.mode === 'workspace' ? (i.on ? `On, by ${escapeHtml(i.by ?? '')}` : 'Off') : `On for ${i.people.filter((x) => x.on).length} of the ${i.people.length} it serves: ${i.people.map((x) => `${escapeHtml(x.address)}${x.on ? ' (on)' : ''}`).join(', ')}`;
+    const status = i.mode === 'workspace' ? (i.on ? `On, by ${escapeHtml(i.by ?? '')}` : 'Off') : `On for ${i.people.filter((x) => x.on).length} of the ${i.people.length} it serves: ${i.people.map((x) => `${escapeHtml(x.address)}${x.waits ? ' (on, starts after their next visit)' : x.on ? ' (on)' : ''}`).join(', ')}`;
     return `<div class="st-tr"><div class="st-td"><span class="st-who"><b>${escapeHtml(i.template)}</b><small>${i.mode === 'workspace' ? 'Workspace' : 'Personal'} job in ${escapeHtml(i.workspace)}; ${escapeHtml(triggerWords(i.trigger, false))}.</small><small>${status}${i.stopped ? '; its workspace stopped its jobs' : ''}.</small><small>Installed${i.rule ? ' by kind' : ''} by ${escapeHtml(i.installedBy)} on ${escapeHtml(i.installedAt.slice(0, 10))}${i.request ? ` for ${escapeHtml(i.request)}` : ''}.</small></span></div>${meter(i, m.catalog, scale)}<div class="st-td end">${act('Remove', 'DELETE', `/api/v1/installs/${encodeURIComponent(i.id)}`, undefined, 'danger', `Remove ${i.template} from ${i.workspace}? It fires no more.`)}</div></div>`;
   });
   const share = (n: number, of: number): string => `${Math.round((n / Math.max(1, of)) * 100)}%`;

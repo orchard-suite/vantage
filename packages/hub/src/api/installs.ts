@@ -76,11 +76,10 @@ export function installRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     return c.json((await viewsOf(ctx, [i]))[0]);
   });
 
-  reg.add({ method: 'post', path: '/installs/{id}/switch', summary: "Turn a job on or off. A workspace job is its owner's switch or an admin's; a personal job is each named person's own, or an admin's for any of them (person). A job that acts as the person answers consent: the runtime's page to pass first, and the job is on once it answers granted", tag: 'jobs', body: { on: 'true|false', person: 'address (admin, personal)' } });
+  reg.add({ method: 'post', path: '/installs/{id}/switch', summary: "Turn a job on or off. A workspace job is its owner's switch or an admin's; a personal job is each named person's own, or an admin's for any of them (person). It asks no one anything: a personal job whose person the runtime holds no grant for waits for that person's next visit to the hub (people[].waits)", tag: 'jobs', body: { on: 'true|false', person: 'address (admin, personal)' } });
   app.post('/installs/:id/switch', async (c) => {
     const input = await body(c, SwitchBody);
-    const r = await switchInstall(ctx, principal(c), c.req.param('id'), input.on, input.person);
-    return c.json('consent' in r ? { consent: r.consent } : (await viewsOf(ctx, [r.install]))[0]);
+    return c.json((await viewsOf(ctx, [await switchInstall(ctx, principal(c), c.req.param('id'), input.on, input.person)]))[0]);
   });
 
   reg.add({ method: 'post', path: '/installs/{id}/run', summary: "Run a job once, now, by hand: a personal job's person for themselves, or an admin for a person it serves (person); a workspace job's owner or an admin. The job must be on, and a budget still holds it back (held). With ask, the run is told what to do this once", tag: 'jobs', body: { person: 'address (admin, personal)', ask: 'what to do this once, up to 1000 characters' } });

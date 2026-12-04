@@ -20,6 +20,7 @@ import { cronMatches } from '../worker/cron.ts';
 import { envelope } from '../events/envelope.ts';
 import { INSTALLS, heldWorkspace, installById, installsNaming, isOn, jobSettings, liveInstalls, type Install, type JobTrigger } from './install.ts';
 import { jobRunner, sendKey } from './runner.ts';
+import { askGrant, WAITS_ON_VISIT } from './grant.ts';
 import { defaultValues, timesOf } from './fit.ts';
 import { jobRuns, metersOf } from './meter.ts';
 import { ITEM_QUIET_MINUTES, staleRead, type StaleChange } from './stale-queue.ts';
@@ -250,7 +251,8 @@ export async function fireInstall(ctx: AppContext, i: Install, person: string | 
     log.info('jobs.fire.skipped', { person, why });
     return { install: i.id, person, skipped: why };
   }
-  const held = await overBudget(ctx, i, now);
+  // A personal job acts as its person, so it waits while the runtime holds no grant for them (VAN-3114); a runtime that cannot say holds nothing back.
+  const held = (await overBudget(ctx, i, now)) ?? (person && (await askGrant(ctx, i.orgId, person)) === 'none' ? WAITS_ON_VISIT : undefined);
   const ws = (await ctx.db.query<{ slug: string }>('select slug from workspaces where id = $1', [i.workspaceId]))[0]!.slug;
   const address = person ? ((await maybe<{ email: string | null }>(ctx.db, 'select lower(email) as email from users where id = $1', [person]))?.email ?? null) : null;
   if (person && !address) return { install: i.id, person, skipped: 'its person has no sign-in address' };

@@ -66,6 +66,8 @@ export interface Principal {
   readonly importing?: true;
   /** A person's pick of light or dark, read with the rest of their row; absent follows their system. */
   readonly theme?: 'light' | 'dark';
+  /** The job runtime holds no grant for this person, so their next page load passes them (VAN-3114). Absent when it holds one or has not said. */
+  readonly ungranted?: true;
   /** An org admin views the hub as this person (VAN-2019): by is the admin's own user id. Such a principal only reads. */
   readonly viewAs?: { readonly by: string };
 }

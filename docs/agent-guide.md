@@ -3851,11 +3851,13 @@ Who turns it on:
   its people, who must open the workspace, and each turns it on and off
   for themselves. An admin may switch either, for anyone it names; the
   history says who did it and for whom.
-- When a personal job acts as its person (its template's tools say
-  `person`), turning it on sends the person through the runtime's
-  consent page (`<pages>/api/consent/<template>`). The job is on only when
-  the runtime sends them back with `graft=granted`; a decline or a
-  refusal leaves it off and shows the reason.
+- A switch asks no one anything and answers the install. A personal job
+  acts as its person, so the runtime must hold that person's grant from
+  the sign-in provider. When it holds none, the person's line reads
+  `waits: true`, a fire is held with "it starts after its person's next
+  visit to the hub", and their next page load in a browser passes them
+  with no prompt. Never send a person to the runtime; tell them to open
+  the hub.
 - An admin stops every job in a workspace with `PUT
   /api/v1/workspaces/<slug>/jobs` and `{"stopped": true}`, and sets which
   models an install may name and the organization's monthly cap at

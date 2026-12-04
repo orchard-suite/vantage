@@ -630,7 +630,7 @@ without a broker:
 |---|---|
 | `events` | Where each fired job is POSTed, as `application/cloudevents+json` |
 | `token` | The secret that holds the bearer token the runtime takes from the hub: a stored secret's name or `env:NAME` |
-| `pages` | Optional; the runtime's page origin. A personal job that acts as its person is turned on through its consent page there. Unset, such a job turns on with no consent pass |
+| `pages` | Optional; the runtime's page origin. A person's page load passes through `<pages>/api/consent` there, silently and once, when the runtime holds no grant for them (VAN-3114), and the hub asks the runtime `GET /v1/people/<address>/pass` beside `events` with the same token. Unset, the hub asks nothing and sends nobody |
 | `reader` | The name of the runtime's own agent here; default `Graft` |
 
 Each fire is written in the transaction that decides it and sent once
@@ -638,7 +638,7 @@ that commits. A 202 or a 200 is taken. A 5xx, a 408, a 425, a 429, or no
 answer is tried again with a longer wait each time; any other 4xx is a
 refusal, kept with its reason and never sent again. The run id in the
 event never changes, so a fire sent twice is one run. Set it on the web
-pods (the consent pass) and the workers (the sends).
+pods (the visit's pass) and the workers (the sends).
 
 The runtime needs, in the same estate:
 

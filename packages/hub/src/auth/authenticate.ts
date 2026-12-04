@@ -303,8 +303,7 @@ function runKind(req: Request): Principal['background'] {
   return m ? { kind: m[1] as 'delegation' | 'routine', ref: m[2]! } : undefined;
 }
 
-/** The person's look, when they picked one. */
-/** What a person's row adds to every principal made for them: their look, and the org reader role, which every token of theirs carries too (VAN-3081). */
-function pick(user: UserRow): { theme?: 'light' | 'dark'; reader?: true } {
-  return { ...(user.theme ? { theme: user.theme } : {}), ...(user.is_reader ? { reader: true as const } : {}) };
+/** What a person's row adds to every principal made for them: their look, the org reader role, which every token of theirs carries too (VAN-3081), and that the job runtime holds no grant for them (VAN-3114). */
+function pick(user: UserRow): { theme?: 'light' | 'dark'; reader?: true; ungranted?: true } {
+  return { ...(user.theme ? { theme: user.theme } : {}), ...(user.is_reader ? { reader: true as const } : {}), ...(user.runtime_grant === 'none' ? { ungranted: true as const } : {}) };
 }

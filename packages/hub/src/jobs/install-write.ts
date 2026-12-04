@@ -4,10 +4,8 @@
  * with a rule (VAN-3112, rules.ts); nothing is installed by default. A workspace job's owner (or an admin) turns it on and sets
  * how it acts; a personal job names its people, and only each of them
  * turns it on for themselves, or an admin, whose act the history keeps as
- * theirs and for whom. A person whose job acts as them passes through the
- * runtime's consent page first and is on only once it granted.
+ * theirs and for whom. The switch asks no one anything (VAN-3114).
  */
-import { createHmac, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -20,7 +18,7 @@ import { rootOf, stateOf } from '../tracking/kinds.ts';
 import { move } from '../tracking/write.ts';
 import type { EventType } from '../tracking/state.ts';
 import { ACTS, appendInstall, heldWorkspace, installById, INSTALLS, JOB_EVENTS, jobSettings, newInstallId, type Install, type InstallData, type JobTrigger, type Settings } from './install.ts';
-import { jobRunner } from './runner.ts';
+import { queueGrant } from './grant.ts';
 import { visibleInstall } from './view.ts';
 import { jobTemplate, type JobTemplate } from './templates.ts';
 import { checkValues, templateFits, TIMES, type Values } from './fit.ts';
@@ -252,31 +250,25 @@ export async function changeInstall(ctx: AppContext, p: Principal, id: string, i
   });
 }
 
-/** What turning a job on answers: it is on, or the person goes to the runtime's consent page first. */
-export type Switched = { readonly install: Install } | { readonly consent: string };
-
 /**
  * Turns a job on or off. A workspace job is its workspace owner's switch,
  * or an admin's. A personal job is each named person's own; an admin may
- * flip it for any of them. A person turning on a job that acts as them is
- * sent through the runtime's consent page, and the job is on only once it
- * answers granted (`consented`).
+ * flip it for any of them. The switch asks no one anything (VAN-3114): a
+ * personal job turned on asks the runtime whether it holds its person's
+ * grant, and the person's own visit passes them when it does not.
  */
-export async function switchInstall(ctx: AppContext, p: Principal, id: string, on: boolean, person?: string): Promise<Switched> {
+export async function switchInstall(ctx: AppContext, p: Principal, id: string, on: boolean, person?: string): Promise<Install> {
   const found = await visibleInstall(ctx, p, id);
   if (found.mode === 'personal') {
     const userId = person ? await userByAddress(ctx, p.orgId, person) : p.userId;
     if (userId !== p.userId && !p.admin) throw forbidden('only the person a personal job serves turns it on or off for themselves, or an org admin');
     if (!found.people.some((x) => x.user === userId)) throw forbidden(`${found.template} in this workspace does not name ${person ?? 'you'}; an org admin names whom it serves`);
-    // A person's agent gets the same page to hand them: a job turned on with no grant runs and is refused at its first call.
-    if (on && userId === p.userId) {
-      const consent = await consentUrl(ctx, p, found);
-      if (consent) return { consent };
-    }
-    return { install: await flip(ctx, p, id, on, userId) };
+    const flipped = await flip(ctx, p, id, on, userId);
+    if (on) await queueGrant(ctx, ctx.db, p.orgId, userId);
+    return flipped;
   }
   if (person) throw badRequest('a workspace job is on or off for the whole workspace; it takes no person');
-  return { install: await flip(ctx, p, id, on) };
+  return flip(ctx, p, id, on);
 }
 
 /** Records the switch, checked again under the lock. */
@@ -329,36 +321,6 @@ export async function userByAddress(ctx: AppContext, orgId: string, address: str
   const r = await ctx.db.query<{ id: string }>('select id from users where org_id = $1 and lower(email) = $2', [orgId, address.trim().toLowerCase()]);
   if (!r[0]) throw badRequest(`no one signs in here as ${address}`);
   return r[0].id;
-}
-
-/** The seal that ties a consent return to the install and the person it was sent for, so no other page can turn a job on for them. */
-export function consentSeal(ctx: AppContext, installId: string, userId: string): string {
-  return createHmac('sha256', ctx.config.SESSION_SECRET).update(`job-consent:${installId}:${userId}`).digest('base64url');
-}
-
-/** Where the person goes to consent, or undefined when the job acts as no one or the runtime has no consent page. */
-async function consentUrl(ctx: AppContext, p: Principal, i: Install): Promise<string | undefined> {
-  const pages = jobRunner(ctx.config)?.pages;
-  if (!pages) return undefined;
-  const template = await templateOf(ctx, p, i.template);
-  if (!template.actsAsPerson) return undefined;
-  const back = `${ctx.config.PUBLIC_URL}/jobs/${encodeURIComponent(i.id)}/consented?seal=${consentSeal(ctx, i.id, p.userId)}`;
-  return `${pages}/api/consent/${encodeURIComponent(i.template)}?return=${encodeURIComponent(back)}`;
-}
-
-/** What a consent return said. */
-export type Consented = { readonly on: true; readonly install: Install } | { readonly on: false; readonly how: string; readonly reason: string };
-
-/** The runtime's answer from its consent page: granted turns the job on for the person; anything else leaves it off and says why. */
-export async function consented(ctx: AppContext, p: Principal, id: string, seal: string, how: string, reason: string): Promise<Consented> {
-  const want = Buffer.from(consentSeal(ctx, id, p.userId));
-  const got = Buffer.from(seal);
-  if (want.length !== got.length || !timingSafeEqual(want, got)) throw forbidden('this return was not sent for you; turn the job on from its switch again');
-  if (how !== 'granted') {
-    ctx.log.info('jobs.consent.not', { install: id, how, reason });
-    return { on: false, how, reason: reason || (how === 'declined' ? 'you did not pass the sign-in' : 'the runtime did not say why') };
-  }
-  return { on: true, install: await flip(ctx, p, id, true, p.userId) };
 }
 
 /** Stops every job in a workspace at once, or lets them run again: its owner's switch, or an admin's. */

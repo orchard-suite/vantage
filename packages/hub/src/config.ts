@@ -163,7 +163,7 @@ export const ConfigSchema = z
     CATALOG_PUSH: z.string().min(2).optional(),
     /** Where the hub reads the approvals that wait on a person in other systems, and decides them (VAN-5013), as JSON: the catalog's API url and the secret holding a token with actions.list and actions.ask (docs/deploy.md, Approvals from other systems). Unset, the Desk shows only the hub's own. */
     CATALOG_ASK: z.string().min(2).optional(),
-    /** The agent runtime that runs installed jobs (VAN-3106, ORC-0062), as JSON: its events address and the secret holding the bearer token the hub posts each fired job with, its page origin for a person's consent pass, and the name of its own agent that reads installs back (docs/deploy.md, Jobs). Unset, the hub fires no job. */
+    /** The agent runtime that runs installed jobs (VAN-3106, ORC-0062), as JSON: its events address and the secret holding the bearer token the hub posts each fired job with, its page origin for a person's pass on their visit (VAN-3114), and the name of its own agent that reads installs back (docs/deploy.md, Jobs). Unset, the hub fires no job. */
     JOB_RUNNER: z.string().min(2).optional(),
     /** The enterprise search index the hub keeps equal to what people may open (VAN-3084), by its index target's id. Unset, nothing is queued for one. */
     INDEX_TARGET: z.string().min(1).optional(),

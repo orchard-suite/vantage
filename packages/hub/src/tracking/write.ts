@@ -5,6 +5,7 @@
  * holds the feed lock, appends one event, and answers one line. A write sent
  * twice with the same key answers the first line again and changes nothing.
  */
+import { queueGrant } from '../jobs/grant.ts';
 import { pinOf } from './footing-read.ts';
 import type { Marks } from './footing.ts';
 import { applyMarks, requireMarks } from './shaken.ts';
@@ -113,6 +114,8 @@ export async function commit(c: Commit, itemId: string | undefined, act: (tx: Db
   if (appended.length && !c.quiet) await noticeWrite(c.ctx, actorOf(c.p), appended);
   // The detectors look again at what the data shows once the burst of writes settles (VAN-3032).
   if (appended.length) await queueDetectors(c.ctx, c.p.orgId);
+  // An item handed to an agent is worked as its person, so the runtime is asked whether it holds their grant (VAN-3114).
+  for (const a of appended) if (a.data.type === 'delegated' && a.data.to) await queueGrant(c.ctx, c.ctx.db, c.p.orgId, a.data.to.by);
   return answer;
 }
 

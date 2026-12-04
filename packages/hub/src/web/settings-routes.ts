@@ -38,7 +38,6 @@ import { notifyHtml } from './settings-notify.ts';
 import { tokensHtml } from './settings-tokens.ts';
 import { jobsHtml } from './jobs.ts';
 import { jobsData } from './jobs-data.ts';
-import { consented } from '../jobs/install-write.ts';
 import { installById } from '../jobs/install.ts';
 import { spaceSettingsHtml } from './space-settings.ts';
 
@@ -101,20 +100,8 @@ export function settingsRoutes(ctx: AppContext, frameUser: (p: Principal) => Pro
 
   app.get('/settings/jobs', async (c) => {
     const p = signedIn(c);
-    const how = c.req.query('graft');
-    const consent = how ? { how, reason: c.req.query('reason') ?? '', ...(c.req.query('job') ? { template: c.req.query('job')! } : {}) } : undefined;
-    const [f, jobs] = await Promise.all([frame(c, p), jobsData(ctx, p, consent)]);
+    const [f, jobs] = await Promise.all([frame(c, p), jobsData(ctx, p)]);
     return c.html(jobsHtml({ ...f, ...jobs }));
-  });
-
-  // The runtime's consent page sends the person back here: granted turns the job on for them, anything else leaves it off and says why.
-  app.get('/jobs/:id/consented', async (c) => {
-    const p = signedIn(c);
-    const id = c.req.param('id');
-    const r = await consented(ctx, p, id, c.req.query('seal') ?? '', c.req.query('graft') ?? '', c.req.query('reason') ?? '');
-    const template = (await installById(ctx.db, p.orgId, id))?.template ?? '';
-    const q = new URLSearchParams({ graft: r.on ? 'granted' : r.how, job: template, ...(r.on ? {} : { reason: r.reason }) });
-    return c.redirect(`/settings/jobs?${q.toString()}`, 303);
   });
 
   app.get('/settings/spaces/:workspace', async (c) => {

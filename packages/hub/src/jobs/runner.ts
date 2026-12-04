@@ -22,7 +22,7 @@ export const JobRunnerSchema = z
   .object({
     events: z.url().describe("Where each fired job is POSTed as a CloudEvent: the runtime's events port, such as https://graft-events.example.com/v1/events"),
     token: z.string().min(1).describe('The secret that holds the bearer token the hub sends: a store name, or env:<NAME>'),
-    pages: z.url().transform((u) => u.replace(/\/$/, '')).optional().describe("The runtime's page origin, where a person passes through the sign-in provider when they turn on a personal job that acts as them"),
+    pages: z.url().transform((u) => u.replace(/\/$/, '')).optional().describe("The runtime's page origin, where a person's visit to the hub passes through the sign-in provider when the runtime holds no grant for them (VAN-3114)"),
     reader: z.string().min(1).default('Graft').describe("The name of the runtime's own agent here, which reads an install back before each run"),
   })
   .strict();

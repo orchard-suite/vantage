@@ -3,9 +3,7 @@
  * `agent_template` entries that run as a job, which the runtime writes.
  * The hub keeps no list of its own and asks the catalog as itself, since
  * an admin installs for others. A template's `runs` says how it runs
- * (workspace or personal); its `tools` say whether one acts as a person,
- * which is when turning the job on sends that person through the
- * runtime's consent pass. Its `fits`, `settings`, and `work` say where it
+ * (workspace or personal). Its `fits`, `settings`, and `work` say where it
  * may go, what each person picks, and what counts as work (VAN-3112).
  */
 import { z } from 'zod';
@@ -26,7 +24,7 @@ const EntitySchema = z
   .object({
     key: z.string().min(1),
     title: z.string().nullish(),
-    fields: z.object({ version: z.number().nullish(), owner: text, runs: text, model: text, tools: text, tested: text, fits: text, settings: text, work: text, fence: text }).loose().default({ version: null, owner: null, runs: null, model: null, tools: null, tested: null, fits: null, settings: null, work: null, fence: null }),
+    fields: z.object({ version: z.number().nullish(), owner: text, runs: text, model: text, tested: text, fits: text, settings: text, work: text, fence: text }).loose().default({ version: null, owner: null, runs: null, model: null, tested: null, fits: null, settings: null, work: null, fence: null }),
     relations: z.record(z.string(), z.unknown()).nullish(),
   })
   .loose();
@@ -41,8 +39,6 @@ export interface JobTemplate {
   readonly owner: string | null;
   /** Its default model, which an install's model overrides. */
   readonly model: string | null;
-  /** Whether one of its tools acts as the person, so turning it on passes them through the runtime's consent. */
-  readonly actsAsPerson: boolean;
   readonly tested: string | null;
   /** The kinds of space it fits; none fits anywhere (VAN-3112). */
   readonly fits: readonly Fit[];
@@ -52,11 +48,6 @@ export interface JobTemplate {
   readonly each: boolean;
   /** Where its runs may write: `own` is only its person's own space and their area (VAN-2024); null is wherever its person may. */
   readonly fence: Fence | null;
-}
-
-/** Whether a template's tools line (`id: person; id2: machine, every act waits for a person`) names a tool that acts as the person. */
-export function actsAsPerson(tools: string | null): boolean {
-  return (tools ?? '').split(';').some((t) => /^\s*[^:]+:\s*person\b/.test(t));
 }
 
 /** The model a template names: its field, or the key of the model entry it relates to. */
@@ -73,10 +64,10 @@ export async function jobTemplates(ctx: AppContext, p: Principal): Promise<{ tem
   if (!setting) return undefined;
   const log = ctx.log.child({ task: 'jobs.templates' });
   try {
-    const listed = ListSchema.parse(await catalogCall(ctx, p, setting, 'GET', `/v1/entities?blueprint=${TEMPLATE_BLUEPRINT}&fields=version,owner,runs,model,tools,tested,fits,settings,work,fence&relations=model&limit=${ROWS}`)).entities;
+    const listed = ListSchema.parse(await catalogCall(ctx, p, setting, 'GET', `/v1/entities?blueprint=${TEMPLATE_BLUEPRINT}&fields=version,owner,runs,model,tested,fits,settings,work,fence&relations=model&limit=${ROWS}`)).entities;
     const templates = listed
       .filter((e) => (MODES as readonly string[]).includes(e.fields.runs ?? ''))
-      .map((e): JobTemplate => ({ name: e.key, title: e.title?.trim() || e.key, mode: e.fields.runs as Mode, version: e.fields.version ?? null, owner: e.fields.owner, model: modelOf(e), actsAsPerson: actsAsPerson(e.fields.tools), tested: e.fields.tested, fits: fitsOf(e.fields.fits), options: optionsOf(e.fields.settings), each: e.fields.work?.toLowerCase() === 'each', fence: e.fields.fence?.toLowerCase() === OWN ? OWN : null }))
+      .map((e): JobTemplate => ({ name: e.key, title: e.title?.trim() || e.key, mode: e.fields.runs as Mode, version: e.fields.version ?? null, owner: e.fields.owner, model: modelOf(e), tested: e.fields.tested, fits: fitsOf(e.fields.fits), options: optionsOf(e.fields.settings), each: e.fields.work?.toLowerCase() === 'each', fence: e.fields.fence?.toLowerCase() === OWN ? OWN : null }))
       .sort((a, b) => a.title.localeCompare(b.title));
     log.info('jobs.templates.read', { listed: listed.length, jobs: templates.length });
     return { templates };
