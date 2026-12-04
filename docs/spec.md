@@ -2506,7 +2506,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   and milestones, and a realized risk needs a `became` link to the item
   or incident it became (a move may need `link:<rel>`). Its lifecycle is
   open, mitigating, accepted, closed, realized. A request is filed by
-  anyone in the organization, with its title and body, from
+  the space's members and the filers it names (VAN-2027: a filer
+  files and opens nothing else; the organization's filer row, which a
+  space gets with its first request kind, is the open door), with its title and body, from
   `/request/<space>` (or `/request/<PREFIX>`), the verbs, or a module; triage names its scope,
   owner, and size (a move may need `owner` and `scope`), or what it
   duplicates, asks the asker when it is unclear, and the work it became
@@ -2665,7 +2667,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   id>` of the app that signs it, and the app must work the request kind
   it files into, or nothing is filed (Orchard decision 1008, point 4).
   `vantage.request.filed` files a request for the asker it names, a
-  person of the hub, in the scope it names; one source and id files once
+  person of the hub who files into the space (VAN-2027), in the scope it names; one source and id files once
   (VAN-3029).
 - **My work.** A person's own work, drawn on the Desk (VAN-5017): what waits on them (a proposed record they rule on, VAN-3069,
   naming what it amends or supersedes; a review, a question for the

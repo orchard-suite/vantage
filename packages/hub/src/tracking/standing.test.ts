@@ -125,6 +125,29 @@ describe('standing delegations', () => {
     expect((await write(t.ctx, bot, [{ address: 'SHOP', text: text.replace('status: accepted', 'status: proposed') }], undefined, { surface: 'mcp' }))[0]!.status).toBe('created');
   });
 
+  test("an agent under its owner's delegation sorts the owner's inbox whoever runs it, as a workspace job does, and only as the policy lets it (VAN-3071)", async () => {
+    const { t, ada, bob, wsId } = await seeded();
+    const AWORK = 'title: Shop flow\nkind: { prefix: SF, name: Shop flow, base: agentic-work }\nviews: []\n';
+    const slug = (await t.ctx.db.query<{ slug: string }>('select slug from workspaces where id = $1', [wsId]))[0]!.slug;
+    expect((await t.json(`/api/v1/workspaces/${slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: AWORK }) })).status).toBe(201);
+    await t.ctx.db.query("insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) values ('g1', $1, $2, 'user', $3, 'author')", [ada.principal.orgId, wsId, bob.principal.userId]);
+    // The agent runs as bob, as a job's agent runs as the admin who made its token; ada owns the items and grants the delegation.
+    const row = await createAgent(t.ctx.db, { orgId: ada.principal.orgId, userId: bob.principal.userId, name: 'triage', client: 'triage', host: 'runtime' });
+    const job: Principal = { ...bob.principal, agent: { id: row.id, label: 'triage' }, surface: 'mcp', background: { kind: 'delegation', ref: '1' } };
+    await t.bearer('cy');
+    await put(t.ctx, ada.principal, { kind: 'SF', title: 'Settle the payouts', owner: 'ada@example.com' }, 'p1');
+    await put(t.ctx, ada.principal, { kind: 'SF', title: 'Read the ledger', owner: 'cy@example.com' }, 'p2');
+    expect((await refusal(move(t.ctx, job, 'SF-1', { to: 'shaping' }, 'm0'))).message).toContain('accept is for owner');
+    await grantStanding(t.ctx, ada.principal, { agent: row.id, scope: 'payments', policy: ['link'], ends: nextYear });
+    expect((await refusal(move(t.ctx, job, 'SF-1', { to: 'shaping' }, 'm1'))).message).toContain('does not let you triage');
+    await grantStanding(t.ctx, ada.principal, { agent: row.id, scope: 'payments', policy: ['triage'], ends: nextYear });
+    expect((await move(t.ctx, job, 'SF-1', { to: 'shaping' }, 'm2')).line).toContain('SF-1 moved triage → shaping');
+    // Ready is the owner's approval, and stays with people under any delegation.
+    expect((await refusal(move(t.ctx, job, 'SF-1', { to: 'ready' }, 'm3'))).message).toContain('approve is for people only');
+    // Ada's delegation gives the agent nothing of an item another person owns.
+    expect((await refusal(move(t.ctx, job, 'SF-2', { to: 'shaping' }, 'm4'))).message).toContain('accept is for owner');
+  });
+
   test('close only an item with no proof and no change for the stated time', () => {
     const def = kindOf(parseDocumentText(WORK).document!)!;
     const old = { updatedAt: '2026-01-01T00:00:00.000Z', links: [], key: 'SW-1', holders: [] } as never;

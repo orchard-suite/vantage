@@ -3566,6 +3566,12 @@ names the delegation, and the queue offers only what was handed to you.
 There you never file a proposal for your person: say in the
 conversation what you would do, and do it when they say so.
 
+A background run under a delegation that the item's owner granted holds
+the owner's role on that item, whoever the run signs in as (a job's
+agent signs in as the admin who made its token): it makes the owner's
+moves, such as accept out of an inbox, as its policy lists them, and
+never an approval.
+
 - A person grants one with a `vantage_write` to `delegations`, on the
   agent's page, or with `POST /api/v1/delegations`; an agent never
   grants:
@@ -3995,12 +4001,27 @@ kind: { prefix: PAYR, name: Payments risks, base: risk }
   `accepted` (its owner carries it, a person's move), `closed`, and
   `realized`, which needs a `became` link to the item or
   `incident:<id>` it turned into.
-- A request is a program's front door. Anyone in the organization files
-  one, with a title and a body: at `/request/<space>` on the hub (the
+- A request is a program's front door. The space's members and the
+  filers it names file one, with a title and a body: at `/request/<space>` on the hub (the
   Work tab links it; `/request/<PREFIX>` works too, but a link that
   names the space survives the kind being replaced), with a `vantage_write` to the prefix, or a module's
   put. Only someone who writes the workspace sets its labels, owner, or
-  scope when filing. Its lifecycle: `new`, `waiting` (triage asked the
+  scope when filing.
+- A filer (VAN-2027) is a role a space gives like any member's, with
+  `vantage_workspaces {"action": "members", "slug": "shop", "members":
+  [{"who": "lead@example.com", "role": "filer"}]}`: a person, a
+  `team:<slug>`, or a `group:<name>`. A filer files requests into the
+  space and opens nothing else in it: they see only the requests they
+  asked. A subject holds one role, so naming a member a filer takes
+  their grant away. A space gets the organization as a filer with its
+  first request kind; that row is the open door, and removing it on the
+  Members page closes the door to everyone who is not a member or a
+  named filer. A refusal names whom to ask.
+- A request's card says how its asker stands, worked out when it is
+  read: `asker stands: member`, `filer`, or `neither` (their way in was
+  taken away after they filed). A member's request may go straight to
+  work; shape a filer's against the space's standards and records
+  first. Its lifecycle: `new`, `waiting` (triage asked the
   asker; the question goes to the person who filed it), `triaged`,
   `accepted`, `declined`, and `duplicate`.
 - Triage names the request's scope, its owner, and its `size` (small,
@@ -5112,7 +5133,8 @@ program's agent on the event that needs it, not on a clock.
   person of the hub by email, `kind` is needed only when the app works more
   than one request kind, and `labels` are any of the labels the kind
   declares, checked as a put checks them. The request is filed by the app,
-  for the asker; the same event sent twice files one.
+  for the asker, who must be a member or a filer of the space (VAN-2027);
+  the same event sent twice files one.
 
 ### Moving in from another tracker
 

@@ -20,7 +20,7 @@ import { appOf } from './apps.ts';
 import type { ItemState } from './state.ts';
 import { discardedLine } from './discarded.ts';
 import { worksBy, type Caller, type Members } from './gate.ts';
-import { boundAgent, covering } from './standing.ts';
+import { boundAgent, covering, type Standing } from './standing.ts';
 import { inService } from '../in-service.ts';
 
 /** `VAN-12`, the hub's key. */
@@ -127,12 +127,24 @@ export async function findItem(ctx: AppContext, p: Principal, ref: string, r?: R
   if (!kind) throw missing(ref);
   // A background run may work what a standing delegation in force gives it, as the queue offers it (VAN-2010, VAN-2020).
   const bound = app ? undefined : boundAgent(p);
-  const standing = bound ? (await covering(ctx.db, bound, item))[0]?.id : undefined;
+  const covers = bound ? await covering(ctx.db, bound, item) : [];
+  const standing = covers[0]?.id;
+  // Under a delegation its owner granted, the agent holds the owner's role on the item whoever runs it, and the policy judges each act (VAN-2010, VAN-3071).
+  const forOwner = await grantedByOwner(ctx, item, covers);
   // A workspace may let a person approve their own submission (VAN-2013).
   const ws = await maybe<{ on: boolean | null; id: string; slug: string; read_only: boolean; disabled_at: Date | null; mirror_live: boolean }>(ctx.db, "select (settings->'approvals'->>'self_approve')::boolean as on, id, slug, read_only, disabled_at, exists (select 1 from workspace_mirrors m where m.workspace_id = w.id and m.live) as mirror_live from workspaces w where id = $1", [item.workspaceId]);
   const selfApprove = ws?.on === true;
   const locked = ws && workspaceLock(ws) !== undefined && p.mirror?.workspaceId !== ws.id ? await lockedItemText(ctx.db, ws, item) : undefined;
-  return { item, kind, caller: { userId: p.userId, teamIds: p.teamIds, ...(readsEstate(p) ? { estate: true as const } : {}), role: role ?? (managed ? 'viewer' : undefined), agent: isAgent(p), ...(p.agent ? { agentId: p.agent.id } : {}), ...(selfApprove ? { selfApprove } : {}), ...(standing ? { standing } : {}), ...(installsReach(p) ? { job: true as const } : {}) }, ...(app ? { app: true as const } : {}), ...(locked ? { locked } : {}), ...(managed ? { managed: true as const } : {}) };
+  return { item, kind, caller: { userId: p.userId, teamIds: p.teamIds, ...(readsEstate(p) ? { estate: true as const } : {}), role: role ?? (managed ? 'viewer' : undefined), agent: isAgent(p), ...(p.agent ? { agentId: p.agent.id } : {}), ...(selfApprove ? { selfApprove } : {}), ...(standing ? { standing } : {}), ...(forOwner ? { forOwner } : {}), ...(installsReach(p) ? { job: true as const } : {}) }, ...(app ? { app: true as const } : {}), ...(locked ? { locked } : {}), ...(managed ? { managed: true as const } : {}) };
+}
+
+/** Whether a delegation that gives the agent the item was granted by its owner: the person, or one in the owning team. */
+async function grantedByOwner(ctx: AppContext, item: ItemState, covers: readonly Standing[]): Promise<true | undefined> {
+  const owner = item.owner;
+  if (!owner || !covers.length) return undefined;
+  const grantors = covers.map((s) => s.grantedBy);
+  if (owner.kind === 'user') return grantors.includes(owner.id) ? true : undefined;
+  return (await maybe(ctx.db, 'select 1 as x from team_members where team_id = $1 and user_id = any($2::text[]) limit 1', [owner.id, grantors])) ? true : undefined;
 }
 
 /** Throws 403 unless the caller writes the item's workspace: being named grants moves, and no other write. */

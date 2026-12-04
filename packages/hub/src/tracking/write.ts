@@ -14,8 +14,7 @@ import { mediaType } from '@vantage/connectors';
 import { unreportedHint } from './facts.ts';
 import type { AppContext } from '../context.ts';
 import { isAgent, runOf, type Principal } from '../auth/principal.ts';
-import type { Db } from '../db/db.ts';
-import { maybe } from '../db/db.ts';
+import { maybe, type Db } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 import { HttpError, badRequest, forbidden } from '../http.ts';
 import { accessibleWorkspaces, lockText, workspaceLock, type LockedWorkspace } from '../authz.ts';
@@ -41,6 +40,7 @@ import { isProposal, planOfProposal } from './proposal.ts';
 import { capped, TooLarge } from '../blob/blob.ts';
 import { acceptProposal } from './proposal-accept.ts';
 import { isRequest } from './risk.ts';
+import { requireFiles } from '../filers.ts';
 import { actOnInsights } from '../insights/insight.ts';
 import { queueDetectors } from '../insights/queue.ts';
 import { personByAddress } from '../auth/people.ts';
@@ -260,12 +260,13 @@ export async function put(ctx: AppContext, p: Principal, input: PutInput, key: s
   if (p.module) {
     const app = await requireApp(ctx, p);
     if (!app.kinds.includes(kind.prefix)) throw forbidden(`app ${app.name} works ${app.kinds.join(', ') || 'no kinds'}, not ${kind.prefix}`);
+    if (input.asker && isRequest(kind.definition)) await requireFiles(ctx.db, p, kind.workspace_id, { asker: input.asker });
   } else {
     const ws = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === kind.workspace_id);
-    // A request is a program's front door (VAN-3029): anyone in the organization files one, with its title and body; triage sets the rest.
     if (ws?.role !== 'author' && !isRequest(kind.definition)) throw forbidden(`a new ${kind.prefix} item needs the author role in the workspace that holds the kind`);
+    if (!ws) await requireFiles(ctx.db, p, kind.workspace_id);
     const set = (['labels', 'parent', 'place', 'owner', 'scope', 'delegate', 'revision'] as const).filter((k) => input[k] !== undefined);
-    if (ws?.role !== 'author' && set.length) throw forbidden(`anyone files a ${kind.prefix} request with its title and body; its ${set.join(', ')} are set in triage`);
+    if (ws?.role !== 'author' && set.length) throw forbidden(`a ${kind.prefix} request is filed with its title and body; its ${set.join(', ')} are set in triage`);
   }
   if (!input.title?.trim()) throw badRequest('a new item needs a title');
   const def = kind.definition;

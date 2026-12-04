@@ -155,16 +155,17 @@ export async function syncAccess(ctx: Pick<AppContext, 'db' | 'log'>, orgId: str
   return result;
 }
 
-/** A workspace's grants as its profile names them: each role, who, and where it came from. */
+/** A workspace's grants as its profile names them, its filers last (VAN-2027): each role, who, and where it came from. */
 export async function audienceLines(db: Db, workspaceId: string): Promise<string[]> {
-  const rows = await db.query<{ role: Role; kind: string; name: string | null; origin: 'hand' | 'tree'; via: string | null }>(
+  const rows = await db.query<{ role: Role | 'filer'; kind: string; name: string | null; origin: 'hand' | 'tree'; via: string | null }>(
     `select g.role, g.subject_kind as kind, coalesce(u.email, u.display_name, t.name, o.name) as name, g.origin, g.via
-       from grants g
+       from (select subject_kind, subject_id, role, origin, via, workspace_id from grants
+             union all select subject_kind, subject_id, 'filer', 'hand', null, workspace_id from filers) g
        left join users u on g.subject_kind = 'user' and u.id = g.subject_id
        left join teams t on g.subject_kind = 'team' and t.id = g.subject_id
        left join orgs o on g.subject_kind = 'org' and o.id = g.subject_id
       where g.workspace_id = $1
-      order by (g.role = 'author') desc, g.subject_kind, name`,
+      order by (g.role = 'author') desc, (g.role = 'filer'), g.subject_kind, name`,
     [workspaceId],
   );
   return rows.map((r) => `${r.role} ${r.kind === 'org' ? 'the whole organization' : `${r.kind} ${r.name ?? '(unknown)'}`} (${r.origin === 'hand' ? 'set by hand' : `from the tree: ${r.via ?? 'tree'}`})`);

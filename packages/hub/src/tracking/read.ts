@@ -33,7 +33,8 @@ export type { FindQuery } from './where.ts';
 import { dueOf, dueWhere, type Due, type DueFilter } from './due.ts';
 import { DELEGATIONS } from './standing.ts';
 import { isProposal, proposalView, type ProposalView } from './proposal.ts';
-import { exposureOf, exposureText, isRisk } from './risk.ts';
+import { exposureOf, exposureText, isRequest, isRisk } from './risk.ts';
+import { askerStanding, type AskerStanding } from '../filers.ts';
 import { cardForecast, type Outlook } from '../forecast/read.ts';
 import { forecastOf } from '../forecast/plan.ts';
 import { isInsight } from '../insights/insight.ts';
@@ -58,6 +59,8 @@ export interface Card {
   readonly class: ItemState['class'];
   readonly since: string;
   readonly asker: string | null;
+  /** For a request: how its asker stands in its space now, a member, a filer, or neither (VAN-2027). */
+  readonly askerStands?: AskerStanding;
   /** Who answers for it: a person's email, or team:<slug> (VAN-3024). */
   readonly owner: string | null;
   /** The scope it serves; its workspace's when it names none. */
@@ -217,6 +220,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     class: item.class,
     since: dayOf(item.stateSince),
     asker: item.askerId ? (who.get(item.askerId) ?? 'a person') : null,
+    ...(isRequest(def) && item.askerId ? { askerStands: await askerStanding(ctx.db, item.workspaceId, item.askerId) } : {}),
     owner,
     scope,
     ...(delegated ? { delegated } : {}),

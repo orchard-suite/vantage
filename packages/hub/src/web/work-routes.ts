@@ -37,6 +37,7 @@ import { relatedOf } from '../tracking/related.ts';
 import { planBody } from './item-tree.ts';
 import { classOf, jobKindOf, kindByPrefix, type KindRow } from '../tracking/kinds.ts';
 import { isRequest } from '../tracking/risk.ts';
+import { requireFiles } from '../filers.ts';
 import { requestBody, REQUEST_SCRIPT } from './request-page.ts';
 import { DUE_FILTERS, readsDue, type DueFilter } from '../tracking/due.ts';
 import { factsOf, isFact } from '../tracking/facts.ts';
@@ -87,7 +88,7 @@ export async function kindSetup(ctx: AppContext, p: Principal, workspace: string
   const counts = (await find(ctx, p, { kinds: kinds.map((k) => k.prefix), countBy: 'kind' })).counts ?? {};
   return kinds.map((k) => {
     const doc = k.document_id ? slugOf.get(k.document_id) : undefined;
-    return { prefix: k.prefix, name: k.name, flow: flowHref(workspace, k.prefix), ...(doc ? { document: `/w/${encodeURIComponent(workspace)}/${encodeURIComponent(doc)}` } : {}), items: counts[k.prefix] ?? 0 };
+    return { prefix: k.prefix, name: k.name, flow: flowHref(workspace, k.prefix), ...(doc ? { document: `/w/${encodeURIComponent(workspace)}/${encodeURIComponent(doc)}` } : {}), items: counts[k.prefix] ?? 0, ...(isRequest(k.definition) ? { door: true as const } : {}) };
   });
 }
 
@@ -139,7 +140,7 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     return c.html(appPage({ title: q.name, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'work' }, agents, body: queryBody(q, a, slug, board, look) }, look === 'roadmap' ? ROADMAP_LOADER : ''));
   });
 
-  // A space's front door (VAN-3029, VAN-3103): anyone in the organization files a request at /request/<space>, the space's one
+  // A space's front door (VAN-3029, VAN-3103): its members and filers file a request at /request/<space>, the space's one
   // request kind; /request/<PREFIX> names the kind itself. Prefixes and workspace slugs share one namespace, so neither shadows the other.
   app.get('/request/:at', async (c) => {
     const p = c.get('principal');
@@ -147,6 +148,8 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const named = c.req.param('at');
     const kind = (await kindByPrefix(ctx.db, p.orgId, named)) ?? (await jobKindOf(ctx.db, p.orgId, { slug: named }, 'request'));
     if (!kind || !isRequest(kind.definition)) throw new HttpError(404, `no space or kind of request ${named}`);
+    // Its members and the filers it names file here (VAN-2027); anyone else is told whom to ask.
+    if (!(await accessibleWorkspaces(ctx.db, p)).some((w) => w.id === kind.workspace_id)) await requireFiles(ctx.db, p, kind.workspace_id);
     const at = await maybe<{ slug: string; scope: string | null }>(ctx.db, 'select slug, scope from workspaces where id = $1', [kind.workspace_id]);
     const workspaces = await memberWorkspaces(ctx.db, p);
     const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);

@@ -1,6 +1,6 @@
 vantage: 1
 title: Request
-description: The kind of request the hub ships (VAN-3029), a program's front door. Anyone who can see the scope files one, from the hub, a module, or the verbs. Triage names its scope, its owner, and its size, or the request it duplicates, and the work it became links came-from it. A workspace builds on it with a kind block of its own (prefix, name, base request).
+description: The kind of request the hub ships (VAN-3029), a program's front door. The space's members and the filers it names file one, from the hub, a module, or the verbs (VAN-2027). Triage names its scope, its owner, and its size, or the request it duplicates, and the work it became links came-from it. A workspace builds on it with a kind block of its own (prefix, name, base request).
 kind:
   prefix: REQUEST
   name: Request
