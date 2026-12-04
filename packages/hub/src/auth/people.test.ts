@@ -136,7 +136,7 @@ describe('a person by any of their addresses', () => {
     expect(await ownerOfItem(t, 'SW-1')).toBe(pat.user.id);
   });
 
-  test("a pending steward goes by the name their catalog entry gives, and follows it until they sign in", async () => {
+  test("a steward the hub has no name for goes by the name their catalog entry gives, until a sign-in gives one", async () => {
     const at = '2026-11-01T00:00:00Z';
     const model = (name: string) =>
       ({
@@ -156,10 +156,15 @@ describe('a person by any of their addresses', () => {
     await t.ctx.db.query("update users set display_name = null where subject = 'pending:pat@example.com'");
     await replaceScopes(t.ctx.db, DEFAULT_ORG, 'catalog', tree('Patricia Example'));
     expect(await name()).toBe('Patricia Example');
-    // Once they sign in, the name is their own.
-    await ensureUser(t.ctx.db, t.ctx.log, DEFAULT_ORG, { subject: 'pat-sub', email: 'pat@example.com', name: 'Pat Signed' });
+    // A sign-in that gives no name keeps the catalog's; one that gives a name makes it their own.
+    const signed = async () => (await t.ctx.db.query<{ display_name: string | null }>("select display_name from users where subject = 'pat-sub'"))[0]!.display_name;
+    await ensureUser(t.ctx.db, t.ctx.log, DEFAULT_ORG, { subject: 'pat-sub', email: 'pat@example.com' });
+    await t.ctx.db.query("update users set display_name = null where subject = 'pat-sub'");
     await replaceScopes(t.ctx.db, DEFAULT_ORG, 'catalog', tree('Pat Example'));
-    expect((await t.ctx.db.query<{ display_name: string }>("select display_name from users where subject = 'pat-sub'"))[0]!.display_name).toBe('Pat Signed');
+    expect(await signed()).toBe('Pat Example');
+    await ensureUser(t.ctx.db, t.ctx.log, DEFAULT_ORG, { subject: 'pat-sub', email: 'pat@example.com', name: 'Pat Signed' });
+    await replaceScopes(t.ctx.db, DEFAULT_ORG, 'catalog', tree('Patricia Example'));
+    expect(await signed()).toBe('Pat Signed');
   });
 
   test('a scope whose steward names nobody is an insight, filed above it', async () => {
