@@ -8,7 +8,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
-import { memberWorkspaces, requireDelete, requireWorkspace, workspaceBySlug, workspaceLock } from '../authz.ts';
+import { memberWorkspaces, requireDelete, requireWorkspace, workspaceBySlug, workspaceLock, type RoleCheck } from '../authz.ts';
 import { unmark } from '../areas/mark.ts';
 import { movedAct, passageAct } from '../desk/acts.ts';
 import { movePassage } from '../journal/passage.ts';
@@ -47,8 +47,8 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
   const log = ctx.log.child({ surface: 'mcp', userId: p.userId });
   const who = p.token ? `${p.userId} via token ${p.token.id}` : p.userId;
   const guarded = guardFor(log);
-  const doc = async (workspace: string, document: string, role: 'viewer' | 'author'): Promise<{ ws: Awaited<ReturnType<typeof requireWorkspace>>; d: DocumentRow }> => {
-    const ws = await requireWorkspace(ctx.db, p, workspace, role);
+  const doc = async (workspace: string, document: string, role: 'viewer' | 'author', o: RoleCheck = {}): Promise<{ ws: Awaited<ReturnType<typeof requireWorkspace>>; d: DocumentRow }> => {
+    const ws = await requireWorkspace(ctx.db, p, workspace, role, o);
     const d = await documentBySlug(ctx.db, ws.id, document);
     if (!d) throw new HttpError(404, `document ${workspace}/${document} not found`);
     return { ws, d };
@@ -112,7 +112,8 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
         return text(r.from === r.to ? `registry ${r.prefix} is already in ${r.to}` : `moved registry ${r.prefix} (${r.records} records) from ${r.from} to ${r.to}; its citations are unchanged`);
       }
       if (!to && !slug) return text('name the workspace it goes to (to), a new slug (slug), or both', true);
-      const { ws, d } = await doc(address.slice(0, slash), address.slice(slash + 1), 'author');
+      // A move to another workspace is a write there, checked below; only a rename writes here.
+      const { ws, d } = await doc(address.slice(0, slash), address.slice(slash + 1), 'author', { leaving: Boolean(to) });
       requireDelete(p, ws, d.created_by);
       const target = to ? await requireWorkspace(ctx.db, p, to, 'author') : ws;
       const kind = await kindOfDocument(ctx.db, d.id);

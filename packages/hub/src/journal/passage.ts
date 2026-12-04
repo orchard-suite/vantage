@@ -76,7 +76,8 @@ export async function placedPassages(ctx: Pick<AppContext, 'db'>, areaId: string
 /** Moves a passage of a personal journal day into its person's area. Answers the area and what puts it back. */
 export async function movePassage(ctx: AppContext, p: Principal, from: string, day: string, passage: string, to?: string): Promise<{ area: AccessibleWorkspace; back: PassageBack }> {
   if (!isDay(day)) throw badRequest('a passage moves from a journal day: <workspace>/journal/YYYY-MM-DD');
-  const home = await journalWorkspace(ctx, p, from, 'author');
+  // The passage leaves the open day for the area, which the run's mark allows; the area is checked as the write.
+  const home = await journalWorkspace(ctx, p, from, 'author', { leaving: true });
   const named = to ?? (await maybe<{ slug: string }>(ctx.db, 'select slug from workspaces where area_of = $1 and disabled_at is null', [home.id]))?.slug;
   if (!named) throw badRequest(`${home.slug} has no restricted area for a passage to move into`);
   const area = await requireWorkspace(ctx.db, p, named, 'author');

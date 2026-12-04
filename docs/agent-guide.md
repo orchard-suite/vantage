@@ -5488,6 +5488,16 @@ team's own scope (VAN-3075).
   and program, its documents, registries, and kinds. Place a thing by this
   answer: where a decision goes, who will read a document, and whether
   its content may sit there. Keep no copy of it.
+- **A restricted area** is a person's own restricted workspace, a part of
+  their personal space. Once your run reads it, the hub marks the run: from
+  then on it writes only in restricted workspaces, so nothing learned there
+  lands where more people read. A marked run still moves a document or a
+  journal passage into the area (`vantage_move`), since a move in lets
+  nothing out. So read the area only when the work needs it, and do your
+  open writes first. Only your person clears the mark, in their own
+  session, with a reason the audit log keeps: `vantage_workspaces` action
+  `unmark`, `slug` the area, and `why`. Ask them; never try another way
+  around it.
 - **A level** is `general` (anyone in the organization), `internal` (the
   owner, its department, and its program's people), or `restricted` (the
   owner team alone: credentials, personal data, security findings,

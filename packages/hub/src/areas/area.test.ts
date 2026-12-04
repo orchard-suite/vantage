@@ -10,6 +10,8 @@ import { documentById, headVersion } from '../documents/repo.ts';
 import { readPage } from '../documents/pages.ts';
 import { openCopy } from './open-copy.ts';
 import { unmark } from './mark.ts';
+import { movePassage } from '../journal/passage.ts';
+import { writeDay } from '../journal/store.ts';
 
 const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
 
@@ -118,6 +120,16 @@ describe('restricted areas', () => {
     await requireWorkspace(t.ctx.db, agent, slug, 'viewer');
     expect((await refusal(requireWorkspace(t.ctx.db, agent, home, 'author'))).message).toContain(`write it in ${slug}`);
     await requireWorkspace(t.ctx.db, agent, slug, 'author');
+    // The mark fences where a thing lands, never where it leaves: the marked run still moves a document and a journal passage into the area.
+    const made = await t.json(`/api/v1/workspaces/${home}/documents`, { method: 'POST', headers: bob.headers, body: JSON.stringify({ name: 'Pay notes', yaml: SAMPLE_YAML }) });
+    expect(made.status).toBe(201);
+    const leaving = await requireWorkspace(t.ctx.db, agent, home, 'author', { leaving: true });
+    const target = await requireWorkspace(t.ctx.db, agent, slug, 'author');
+    const pay = (await t.ctx.db.query<{ id: string }>("select id from documents where slug = 'pay-notes'"))[0]!.id;
+    const moved = await moveDocument(t.ctx, { orgId: agent.orgId, userId: agent.userId, who: 'bob', surface: 'mcp', inSession: true }, (await documentById(t.ctx.db, pay))!, { workspace: target });
+    expect(moved.workspace_id).toBe(target.id);
+    await writeDay(t.ctx, bob.principal, leaving, '2026-12-02', 'Shipped.\n\nThe raise is 4 percent.\n', { revision: undefined, surface: 'api' });
+    expect((await movePassage(t.ctx, agent, home, '2026-12-02', 'The raise is 4 percent.')).area.slug).toBe(slug);
     // Another run of the same agent carries no mark.
     await requireWorkspace(t.ctx.db, { ...agent, run: 'run-2' }, home, 'author');
     const area = (await t.ctx.db.query<{ id: string; slug: string; area_of: string | null; owner_user_id: string | null }>('select id, slug, area_of, owner_user_id from workspaces where slug = $1', [slug]))[0]!;
