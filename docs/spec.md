@@ -2325,7 +2325,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   on lets background runs write the journal of both. A fenced run moves
   a document, or one passage of a journal day (`vantage_move` with
   `passage`), into the area; each move is an act on the person's Desk
-  that Undo takes back (VAN-5022), and nothing it does moves out.
+  that Undo takes back (VAN-5022), and nothing it does moves out. A
+  runtime's call as the person names its run (`x-vantage-run`) and that
+  it is a background run (`x-vantage-run-kind`), which is how the hub
+  finds the fence; `POST /api/v1/workspaces/~/journal/<day>/move` with
+  `{passage}` is the passage move over HTTP, and `GET /api/v1/me` names
+  the person's own area as `area`.
 - **Proposals.** A change a background run may not make alone, or one a
   person puts before others to accept, is an item of the shipped kind
   `proposal`, and an agent in a session never proposes to its own person

@@ -276,11 +276,12 @@ function runHeader(req: Request): string | undefined {
   return raw && /^[\w.:-]{1,100}$/.test(raw) ? raw : undefined;
 }
 
-/** A person signed in through the issuer, with the background run their bearer says it is and whether the call is an import's. */
+/** A person signed in through the issuer, with the run and the background run their bearer says it is, and whether the call is an import's. */
 function withCallerHeaders(a: Authenticated, req: Request): Authenticated {
   const background = runKind(req);
-  if (!a.principal || (!background && !importing(req))) return a;
-  return { ...a, principal: { ...a.principal, ...(background ? { background } : {}), ...(importing(req) ? { importing: true as const } : {}) } };
+  const run = runHeader(req);
+  if (!a.principal || (!background && !run && !importing(req))) return a;
+  return { ...a, principal: { ...a.principal, ...(run ? { run } : {}), ...(background ? { background } : {}), ...(importing(req) ? { importing: true as const } : {}) } };
 }
 
 /** Whether the caller marks the call as an import's (VAN-3027). It only says who wrote, never lets a call do more. */

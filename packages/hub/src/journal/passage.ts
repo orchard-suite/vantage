@@ -11,6 +11,7 @@ import type { Principal } from '../auth/principal.ts';
 import type { Surface } from '../audit.ts';
 import { requireWorkspace, requireWorkspaceById, type AccessibleWorkspace } from '../authz.ts';
 import { badRequest, HttpError } from '../http.ts';
+import { maybe } from '../db/db.ts';
 import { journalWorkspace } from './text.ts';
 import { dayText, isDay, writeDay } from './store.ts';
 
@@ -34,10 +35,12 @@ async function write(ctx: AppContext, p: Principal, ws: AccessibleWorkspace, day
 }
 
 /** Moves a passage of a personal journal day into its person's area. Answers the area and what puts it back. */
-export async function movePassage(ctx: AppContext, p: Principal, from: string, day: string, passage: string, to: string): Promise<{ area: AccessibleWorkspace; back: PassageBack }> {
+export async function movePassage(ctx: AppContext, p: Principal, from: string, day: string, passage: string, to?: string): Promise<{ area: AccessibleWorkspace; back: PassageBack }> {
   if (!isDay(day)) throw badRequest('a passage moves from a journal day: <workspace>/journal/YYYY-MM-DD');
   const home = await journalWorkspace(ctx, p, from, 'author');
-  const area = await requireWorkspace(ctx.db, p, to, 'author');
+  const named = to ?? (await maybe<{ slug: string }>(ctx.db, 'select slug from workspaces where area_of = $1 and disabled_at is null', [home.id]))?.slug;
+  if (!named) throw badRequest(`${home.slug} has no restricted area for a passage to move into`);
+  const area = await requireWorkspace(ctx.db, p, named, 'author');
   if (area.area_of !== home.id) throw badRequest(`a journal passage moves only into its person's restricted area; ${area.slug} is not ${home.slug}'s`);
   const now = await dayText(ctx, home, day);
   const at = now.text.indexOf(passage);

@@ -11,7 +11,8 @@ import { audit } from '../audit.ts';
 import { listGrants, revokeGrant } from '../auth/oauth.ts';
 import { agentLabel, createAgent, listAgents, revokeAgent } from '../auth/agents.ts';
 import { forbidden, notFound } from '../http.ts';
-import type { TokenScope } from '../auth/principal.ts';
+import type { Principal, TokenScope } from '../auth/principal.ts';
+import { areaOf } from '../areas/area.ts';
 import { READER_THEMES, readerTheme, setReaderTheme } from '../theme.ts';
 import { CHANNELS, DEFAULT_CHANNEL, NOTIFICATION_KINDS, channels, setChannels } from '../notify/notify.ts';
 
@@ -24,13 +25,20 @@ const INSTALLS = 'installs';
 /** The most workspaces one token names; past this, every workspace (*) is the scope. */
 const MAX_WORKSPACES = 50;
 
+/** The caller's own restricted area, by slug, when they have one: a person's alone, never a machine's or a view as another's. */
+async function ownArea(ctx: AppContext, p: Principal): Promise<{ area?: string }> {
+  if (p.token?.kind === 'automation' || p.connector || p.viewAs) return {};
+  const area = await areaOf(ctx.db, p.orgId, p.userId);
+  return area && !area.disabled_at ? { area: area.slug } : {};
+}
+
 export function tokenRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
 
   reg.add({ method: 'get', path: '/me', summary: 'The caller: user, role (admin, and reader for an org reader), whether they may make team workspaces, teams, surface, the look they picked (system, light, or dark), and the CSRF token for cookie sessions', tag: 'auth' });
   app.get('/me', async (c) => {
     const p = principal(c);
-    return c.json({ userId: p.userId, subject: p.subject, admin: p.admin, reader: p.reader === true, canCreateWorkspaces: await mayCreateTeamWorkspace(ctx.db, ctx.config.TEAM_WORKSPACES, p), theme: readerTheme(p), teams: p.teamIds, via: p.via, token: p.token ? { id: p.token.id, kind: p.token.kind, scope: p.token.scope } : null, agent: p.agent ?? null, ...(c.get('csrf') ? { csrf: c.get('csrf') } : {}) });
+    return c.json({ userId: p.userId, subject: p.subject, admin: p.admin, reader: p.reader === true, canCreateWorkspaces: await mayCreateTeamWorkspace(ctx.db, ctx.config.TEAM_WORKSPACES, p), theme: readerTheme(p), teams: p.teamIds, via: p.via, token: p.token ? { id: p.token.id, kind: p.token.kind, scope: p.token.scope } : null, agent: p.agent ?? null, ...(await ownArea(ctx, p)), ...(c.get('csrf') ? { csrf: c.get('csrf') } : {}) });
   });
 
   reg.add({ method: 'put', path: '/me/theme', summary: 'Pick the look of the hub pages and the viewer for the caller, on every device: system follows their system setting', tag: 'auth', body: { theme: 'system|light|dark' } });

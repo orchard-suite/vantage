@@ -9,7 +9,7 @@ import { liveInstalls } from './install.ts';
 import { switchInstall } from './install-write.ts';
 import { dayText, writeDay } from '../journal/store.ts';
 import { movePassage } from '../journal/passage.ts';
-import { openActs, passageAct } from '../desk/acts.ts';
+import { openActs } from '../desk/acts.ts';
 
 const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
 const DAY = '2026-12-02';
@@ -37,8 +37,13 @@ describe('a fenced job', () => {
     expect((await refusal(movePassage(t.ctx, job, homeSlug, DAY, SECRET, areaSlug))).message).toContain('background run');
     await switchInstall(t.ctx, ada.principal, install.id, true, 'bob@example.com');
 
-    const moved = await movePassage(t.ctx, job, homeSlug, DAY, SECRET, areaSlug);
-    await passageAct(t.ctx, job, moved.area, moved.back);
+    // The runtime's call names its run and that it is a background run; the hub reads the fence from the run's fire.
+    const asJob = { ...bob.headers, 'x-vantage-run': 'run-1', 'x-vantage-run-kind': `routine:${install.id}` };
+    expect((await t.json('/api/v1/me', { headers: asJob })).body['area']).toBe(areaSlug);
+    const sent = await t.json(`/api/v1/workspaces/${homeSlug}/journal/${DAY}/move`, { method: 'POST', headers: asJob, body: JSON.stringify({ passage: SECRET }) });
+    expect(sent.status).toBe(200);
+    expect(sent.body).toEqual({ moved: SECRET.length, to: areaSlug });
+    const moved = { area: await requireWorkspace(t.ctx.db, bob.principal, areaSlug, 'author') };
     expect((await dayText(t.ctx, home, DAY)).text).toBe('## Morning\n\nShipped the board filter.\n\n## Evening\n\nRead the plan.\n');
     expect((await dayText(t.ctx, moved.area, DAY)).text).toBe(`${SECRET}\n`);
     expect((await refusal(movePassage(t.ctx, job, homeSlug, DAY, 'not on the page', areaSlug))).status).toBe(400);
