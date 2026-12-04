@@ -39,6 +39,8 @@ async function waitingOn(db: Db, p: Principal, rows: readonly Ruled[]): Promise<
 
 /** A proposed record that waits on a person, as My work lists it. */
 export interface WaitingRecord {
+  /** The record's id, as an item's decision link names it. */
+  readonly id: string;
   readonly ref: string;
   readonly title: string;
   readonly workspace: string;
@@ -76,6 +78,7 @@ export async function recordsWaitingOn(ctx: AppContext, p: Principal, limit: num
   const order = new Map(mine.map((id, i) => [id, i]));
   const placed = (await placedByIds(ctx.dbRead, p.orgId, mine.slice(0, limit))).sort((a, b) => order.get(a.id)! - order.get(b.id)!);
   const rows = (await present(ctx, p, placed)).map((d) => ({
+    id: d.id,
     ref: d.ref,
     title: d.title,
     workspace: d.workspace,

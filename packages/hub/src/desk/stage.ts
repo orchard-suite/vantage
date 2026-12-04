@@ -76,7 +76,7 @@ export interface ChangeCard {
 export type Stage =
   | { readonly form: 'record'; readonly row: DeskRow; readonly lead: string; readonly rest: string; readonly links: KeyLinks; readonly position: Position | null; readonly changes: readonly string[]; readonly acts: readonly Act[] }
   | { readonly form: 'conflict'; readonly row: DeskRow; readonly view: ConflictView; readonly acts: readonly Act[] }
-  | { readonly form: 'question'; readonly row: DeskRow; readonly question: string; readonly by: Asker; readonly at: string; readonly item: ItemFacts; readonly acts: readonly Act[] }
+  | { readonly form: 'question'; readonly row: DeskRow; readonly question: string; readonly by: Asker; readonly at: string; readonly item: ItemFacts; readonly note: LastNote | null; readonly acts: readonly Act[] }
   | { readonly form: 'proposal'; readonly row: DeskRow; readonly reason: string; readonly evidence: readonly string[]; readonly cards: readonly ChangeCard[]; readonly stale: readonly string[]; readonly item: ItemFacts; readonly acts: readonly Act[] }
   | { readonly form: 'insight'; readonly row: DeskRow; readonly lead: string; readonly seen: readonly string[]; readonly about: ItemFacts | null; readonly acts: readonly Act[] }
   | { readonly form: 'move'; readonly row: DeskRow; readonly item: ItemFacts; readonly moves: readonly string[]; readonly acts: readonly Act[] }
@@ -138,6 +138,17 @@ async function questionOf(ctx: AppContext, f: Found): Promise<{ text: string; by
   const person = e.actor_id ? (await people(ctx, [e.actor_id])).get(e.actor_id) : undefined;
   const by: Asker = agent ? { kind: 'agent', name: agent, live: !!f.item.claim } : person ? { kind: 'person', name: person } : { kind: 'hub' };
   return { text: e.note ?? 'It waits on your answer.', by, at: new Date(e.at).toISOString() };
+}
+
+/** The newest note on an item: what an agent that let go says is left (VAN-5024). */
+export interface LastNote {
+  readonly text: string;
+  readonly at: string;
+}
+
+async function lastNoteOf(ctx: AppContext, f: Found): Promise<LastNote | null> {
+  const n = (await ctx.dbRead.query<{ at: Date; text: string }>("select at, data->>'text' as text from item_events where item_id = $1 and type = 'noted' order by position desc limit 1", [f.item.id]))[0];
+  return n?.text ? { text: n.text, at: new Date(n.at).toISOString() } : null;
 }
 
 /** The newest run record the item carries, and its proof links. */
@@ -206,7 +217,7 @@ async function itemStage(ctx: AppContext, p: Principal, row: DeskRow, why: reado
     const back = moves.find((m) => !stateOf(f.kind.definition, m.to)?.waits && classOf(f.kind.definition, m.to) !== 'parked') ?? moves[0];
     const acts: Act[] = back ? [{ label: 'Send answer', key: 'a', icon: 'enter', method: 'POST', api: move, body: { to: back.to }, note: 'note', needsNote: true, primary: true }] : [];
     if (f.item.claim) acts.push({ label: 'Stop the agent', icon: 'close', method: 'POST', api: itemApi(row.key, 'release'), body: {} });
-    return { form: 'question', row, question: q.text, by: q.by, at: q.at, item, acts };
+    return { form: 'question', row, question: q.text, by: q.by, at: q.at, item, note: row.agent === 'stopped' ? await lastNoteOf(ctx, f) : null, acts };
   }
   if (row.form === 'proposal') {
     let cards: ChangeCard[] = [];

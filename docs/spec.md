@@ -895,16 +895,23 @@ export interface IndexTarget {
   Jobs page shows, per template, the share of moves people undid, and
   the hub counts each act and what became of it (`vantage.job.acts`, by
   template and outcome).
-- Home is the Desk (VAN-5017): a queue of what waits on the person by
-  what they must do, with tabs and counts (Decide: proposed records and
-  conflicts they rule on; Approve: proposals, moves that wait on their
-  yes, and approvals from other systems; Answer: questions on items and
-  mentions that ask them something; Review: what the hub noticed (an
+- Home is the Desk (VAN-5017, VAN-5024): a queue of what waits on the
+  person by what they must do, with tabs and counts, in the order that
+  unblocks the most (Approve: approvals from other systems first, then
+  proposals and moves that wait on their yes; Answer: questions on items
+  and mentions that ask them something, each question naming the agent
+  that asked it and whether it still works or stopped; Decide: proposed
+  records and conflicts they rule on; Review: what the hub noticed (an
   insight, shown with what it means, what it saw, and the item it is
   about, and two choices: follow up in that item, or nothing to do with a
   reason), work released and not reported, marked done with nothing that shows it works,
-  runs that stopped, old links, and what is due); a review stage that draws the selected row on what it
-  changes, and how it got here (the newest agent run that acted on its
+  runs that stopped, old links, and what is due). Inside a group the row
+  that moves the most work comes first: the item and every open item it
+  frees along waits-on links, each by its horizon or priority, then the
+  nearest milestone, then the oldest; each row says what it frees, and
+  Review folds the rows nothing waits on. A review stage draws the
+  selected row on why it is here (what it frees, up to the milestone),
+  what it changes, and how it got here (the newest agent run that acted on its
   item: its steps, how long it ran, and what it cost, as the run's page
   reads them), with one-key acts (j and k step, a approves, d declines or
   sends back, r goes to the note, Enter opens the page), each the hub's

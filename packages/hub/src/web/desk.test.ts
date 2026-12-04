@@ -73,11 +73,12 @@ describe('the Desk', () => {
     expect(home).toContain('<div class="desk" data-tab="all">');
     expect(home).toContain('3 wait on you');
     for (const row of ['record:SHOP-3001', 'item:PROP-1', 'item:SW-1']) expect(home).toContain(`data-row="${row}"`);
-    expect(home.indexOf('data-row="record:SHOP-3001"')).toBeLessThan(home.indexOf('data-row="item:PROP-1"'));
+    // Approve, then Answer, then Decide (VAN-5024).
     expect(home.indexOf('data-row="item:PROP-1"')).toBeLessThan(home.indexOf('data-row="item:SW-1"'));
-    // The first row is open on the stage, with what accepting it adds to the standard.
-    expect(home).toContain('<li class="dq-row" aria-current="true" data-row="record:SHOP-3001">');
-    expect(home).toContain('If you accept, this becomes a rule');
+    expect(home.indexOf('data-row="item:SW-1"')).toBeLessThan(home.indexOf('data-row="record:SHOP-3001"'));
+    // The first row is open on the stage, drawn on what it changes.
+    expect(home).toContain('<li class="dq-row" data-row="item:PROP-1" data-lane="approve" aria-current="true">');
+    expect(home).toContain('Warm the cache');
     // The Floor shows the agent at work, with Steer and Stop.
     expect(home).toContain('<article class="fcard" data-run="run-1" aria-label="vantage · laptop-1 on SW-2">');
     expect(home).toContain('data-run-act="stop"');
@@ -90,6 +91,30 @@ describe('the Desk', () => {
       expect(r.status).toBe(301);
       expect(r.headers.get('location')).toBe(to);
     }
+  });
+
+  test('names the agent that asked and let go as stopped, and says what answering frees', async () => {
+    const s = await seeded();
+    // The agent asks on SW-2, then lets go; SW-3 waits on SW-2.
+    await s.call(s.run, 'POST', '/items/SW-2/move', { ask: 'The mail tools failed. Should I try again?' });
+    await s.call(s.run, 'POST', '/items/SW-2/notes', { text: 'What is left: save the draft.' });
+    await s.call(s.run, 'POST', '/items/SW-2/release', {});
+    await s.call(s.ada.headers, 'PUT', '/items', { kind: 'SW', title: 'Send the reply', owner: 'ada@example.com' });
+    await s.call(s.ada.headers, 'POST', '/items/SW-3/links', { rel: 'waits-on', target: 'SW-2' });
+    const home = await s.page('/?tab=answer');
+    const start = home.indexOf('<li class="dq-row" data-row="item:SW-2"');
+    const row = home.slice(start, home.indexOf('</li>', start));
+    expect(row).toContain('<span class="dq-st t-red">Stopped</span>');
+    expect(row).toContain('<b>vantage on laptop-1</b>');
+    expect(row).toContain('The mail tools failed.');
+    expect(row).toContain('Frees 1');
+    // The heavier question comes first in its lane.
+    expect(start).toBeLessThan(home.indexOf('<li class="dq-row" data-row="item:SW-1"'));
+    const html = await s.stage('item:SW-2');
+    expect(html).toContain('The agent stopped and waits on you.');
+    expect(html).toContain('What is left: save the draft.');
+    expect(html).toContain('Why it is here');
+    expect(html).toContain('Send the reply');
   });
 
   test('accepts a record from its stage', async () => {

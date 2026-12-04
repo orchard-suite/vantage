@@ -15,7 +15,9 @@ import { recordUrl } from '../decisions/read.ts';
 import type { ConflictPick } from '../standards/repo.ts';
 import { escapeHtml } from './html.ts';
 import { ico } from './icons.ts';
-import { agentFace, keyChip, personFace, systemFace } from './grammar.ts';
+import { keyChip } from './grammar.ts';
+import { askerLine, glyph, lookOf } from './desk-rows.ts';
+import { whyHtml } from './desk-why.ts';
 import { named } from './marks.ts';
 import { bodyHtml } from './decisions-page.ts';
 import type { RunHistory } from '../desk/history.ts';
@@ -24,20 +26,6 @@ import { tookText } from '../tracking/runs-text.ts';
 import { whenText } from '../day.ts';
 import { money, runHref, shortWhen } from './floor-card.ts';
 import { criterionLi, metWords } from './criteria-view.ts';
-
-/** An asker's face and name. */
-export function askerLine(a: Asker, size: 'sm' | 'md' = 'sm'): string {
-  switch (a.kind) {
-    case 'agent':
-      return `${agentFace(a.name, a.live, size)}<b>${escapeHtml(a.name)}</b>`;
-    case 'person':
-      return `${personFace(a.name, size)}<b>${escapeHtml(named(a.name))}</b>`;
-    case 'system':
-      return `${systemFace(a.name, size)}<b>${escapeHtml(a.name)}</b>`;
-    case 'hub':
-      return `${systemFace('Vantage', size)}<b>Vantage</b>`;
-  }
-}
 
 const VERB: Record<DeskRow['form'], string> = {
   record: 'proposes a record you rule on',
@@ -135,8 +123,12 @@ function body(s: Stage): string {
       const waits = v.rules ? '' : `<p class="sg-meta"><span>${escapeHtml(v.rulers.length ? `Waiting for the people who own both records: ${v.rulers.join(', ')}.` : 'Nobody can decide this yet.')}</span></p>`;
       return `<div class="sg-sides">${sides}</div>${pick}${against}${waits}`;
     }
-    case 'question':
-      return `<section class="sg-ctx"><h3>What it is asking about</h3>${itemCard(s.item)}</section>`;
+    case 'question': {
+      // An agent that asked and let go is not at work: say so, with what it left (VAN-5024).
+      const stopped = s.row.agent === 'stopped' ? `<section class="sg-stop">${glyph('stopped', 'red', 18)}<div><p class="sg-stop-t">The agent stopped and waits on you.</p><p class="sg-stop-d">It asked this, then let go of ${escapeHtml(s.item.key)}. Nothing works on it until you answer.</p></div></section>` : '';
+      const note = s.note ? `<section class="sg-said"><h3 class="sg-h">Its last note<time datetime="${escapeHtml(s.note.at)}">${escapeHtml(shortWhen(s.note.at))}</time></h3><div class="sg-prose">${bodyHtml(`desk-note-${s.item.key}`, s.note.text, new Map())}</div></section>` : '';
+      return `${stopped}${note}<section class="sg-ctx"><h3>What it is asking about</h3>${itemCard(s.item)}</section>`;
+    }
     case 'proposal': {
       const tick = s.acts.some((a) => a.ticks);
       const stale = s.stale.length ? `<p class="sg-warn">${ico('warn', 14)}<span>${escapeHtml(`${s.stale.join(', ')} moved since this was proposed, so it cannot be accepted. Send it back to be proposed again.`)}</span></p>` : '';
@@ -194,8 +186,10 @@ export function stageHtml(s: Stage, place: { readonly at: number; readonly of: n
   const by = s.form === 'question' ? s.by : r.who;
   const head = `<header class="sg-head"><span class="sg-by">${askerLine(by)}<span>${escapeHtml(VERB[r.form])}</span><time datetime="${escapeHtml(s.form === 'question' ? s.at : r.at)}">${escapeHtml(ageOf(s.form === 'question' ? s.at : r.at, now))}</time></span><span class="sg-key">${key}</span><span class="sg-of">${place.at} of ${place.of}</span></header>`;
   const title = s.form === 'record' ? s.lead : s.form === 'question' ? s.question : r.title;
+  const look = lookOf(r);
+  const state = `<p class="sg-state t-${look.tone}">${glyph(look.glyph, look.tone, 14)}<span>${escapeHtml(look.word)}</span></p>`;
   const open = r.form === 'record' || r.form === 'conflict' || r.form === 'approval' || r.form === 'mention' || r.form === 'insight' ? 'Open' : `Open ${r.key}`;
-  return `<article class="stage" data-row="${escapeHtml(r.id)}" data-href="${escapeHtml(r.href)}" aria-label="${escapeHtml(`${LANE_WORD[r.lane]}: ${r.title}`)}">${head}<h2 class="sg-title">${escapeHtml(title)}</h2>${body(s)}${'item' in s ? historyHtml(s.item.history) : ''}${noteBox(s, PLACEHOLDER[s.form])}${bar(s, open)}</article>`;
+  return `<article class="stage" data-row="${escapeHtml(r.id)}" data-href="${escapeHtml(r.href)}" aria-label="${escapeHtml(`${LANE_WORD[r.lane]}: ${r.title}`)}">${head}${state}<h2 class="sg-title">${escapeHtml(title)}</h2>${body(s)}${whyHtml(r, now)}${'item' in s ? historyHtml(s.item.history) : ''}${noteBox(s, PLACEHOLDER[s.form])}${bar(s, open)}</article>`;
 }
 
 /** What the stage shows when nothing is selected: all clear, or a row that stopped waiting. */

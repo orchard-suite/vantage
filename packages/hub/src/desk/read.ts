@@ -7,12 +7,14 @@
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { mine, type Mine } from '../tracking/mine.ts';
-import { find } from '../tracking/read.ts';
+import { find, people, type Row } from '../tracking/read.ts';
 import { kindByPrefix } from '../tracking/kinds.ts';
 import { isProposal } from '../tracking/proposal.ts';
 import { isInsight } from '../insights/insight.ts';
 import { listMentions, type MentionItem } from '../mentions.ts';
-import { deskQueue, type Desk } from './queue.ts';
+import { deskQueue, type Desk, type Question } from './queue.ts';
+import { weighRows } from './weight.ts';
+import { agentLabels } from '../auth/agents.ts';
 
 /** How long a mention stays on the Desk unanswered. */
 export const MENTION_DAYS = 7;
@@ -46,6 +48,34 @@ export async function unansweredMentions(ctx: AppContext, p: Principal, now = Da
   return recent.filter((m) => !replied.has(m.commentId));
 }
 
+/**
+ * The newest question on each item that waits on the reader's answer: its
+ * words, who asked it, and whether a run still holds the item. One read for
+ * the events, one for the agents' names, and one for the people's.
+ */
+export async function questionsOf(ctx: AppContext, orgId: string, rows: readonly Row[]): Promise<Map<string, Question>> {
+  if (!rows.length) return new Map();
+  const asked = await ctx.dbRead.query<{ key: string; agent_id: string | null; actor_id: string | null; note: string | null }>(
+    `select distinct on (e.item_id) i.key, e.agent_id, e.actor_id, e.data->>'note' as note
+       from item_events e join items i on i.id = e.item_id
+      where i.org_id = $1 and i.key = any($2::text[]) and e.type = 'moved' and (e.data->>'question') = 'true'
+      order by e.item_id, e.position desc`,
+    [orgId, rows.map((r) => r.key)],
+  );
+  const agents = await agentLabels(ctx.dbRead, asked.flatMap((a) => (a.agent_id ? [a.agent_id] : [])));
+  const persons = await people(ctx, asked.flatMap((a) => (!a.agent_id && a.actor_id ? [a.actor_id] : [])));
+  const byKey = new Map(rows.map((r) => [r.key, r]));
+  const out = new Map<string, Question>();
+  for (const a of asked) {
+    const working = !!byKey.get(a.key)?.run;
+    const agent = a.agent_id ? agents.get(a.agent_id) : undefined;
+    const person = a.actor_id ? persons.get(a.actor_id) : undefined;
+    const by: Question['by'] = agent ? { kind: 'agent', name: agent, live: working } : person ? { kind: 'person', name: person } : { kind: 'hub' };
+    out.set(a.key, { text: a.note ?? '', by, working });
+  }
+  return out;
+}
+
 /** The reader's Desk, with the work it was folded from for the Floor column. With elsewhere false, only the rows the hub holds. */
 export async function readDesk(ctx: AppContext, p: Principal, names: (slug: string) => string, opts: { readonly elsewhere?: boolean } = {}): Promise<{ desk: Desk; mine: Mine }> {
   const m = await mine(ctx, p, undefined, opts);
@@ -56,6 +86,9 @@ export async function readDesk(ctx: AppContext, p: Principal, names: (slug: stri
     find(ctx, p, { owner: 'me', fact: 'unproven', limit: CHECK_PAGE }),
     find(ctx, p, { owner: 'me', fact: 'freed', limit: CHECK_PAGE }),
   ]);
-  const desk = deskQueue({ mine: m, proposals, insights, mentions, unreported: unreported.rows, unproven: unproven.rows, freed: freed.rows, names });
+  const asking = m.waiting.rows.filter((r) => (m.waiting.why[r.key] ?? []).includes('answer its question'));
+  const keys = [...new Set([...m.waiting.rows, ...unreported.rows, ...unproven.rows, ...freed.rows, ...m.stopped.rows, ...m.due.rows, ...m.waiting.stale.map((g) => g.first)].map((r) => r.key))];
+  const [weights, questions] = await Promise.all([weighRows(ctx, p, keys, m.waiting.records.rows.map((r) => r.id)), questionsOf(ctx, p.orgId, asking)]);
+  const desk = deskQueue({ mine: m, proposals, insights, mentions, unreported: unreported.rows, unproven: unproven.rows, freed: freed.rows, names, weights, questions });
   return { desk, mine: m };
 }
