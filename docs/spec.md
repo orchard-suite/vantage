@@ -2280,7 +2280,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   meter from the catalog's `agent_run` entries; an admin sees every
   workspace's and job's spend. A template's agent token made with
   `workspace: installs` reaches only the workspaces its template is
-  installed in. The in-hub loop of VAN-3082 is not built.
+  installed in, and only the install's own workspace on a call that names
+  the install in `x-vantage-install`. The in-hub loop of VAN-3082 is not built.
 - **Proposals.** A change a background run may not make alone, or one a
   person puts before others to accept, is an item of the shipped kind
   `proposal`, and an agent in a session never proposes to its own person
