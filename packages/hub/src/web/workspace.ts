@@ -11,6 +11,7 @@ import { fieldTitle } from '../scopes/profile.ts';
 import { workspaceLock, type AccessibleWorkspace, type WorkspaceKind } from '../authz.ts';
 import type { MirrorView } from '../workspace-mirror.ts';
 import { lockLine } from './mirror-view.ts';
+import { newProjectIn, startsProjects } from './create.ts';
 import type { AgentSetup } from '../agents.ts';
 import type { HomeDocument } from './home-data.ts';
 import { escapeHtml } from './html.ts';
@@ -120,7 +121,7 @@ export function workspaceHtml(m: WorkspaceModel): string {
   const toast = '<div class="toast toast-float" id="toast" role="status" hidden><span></span></div>';
   const { spaces, shared, starred } = frameWorkspaces(m.workspaces, m.documents, m.user.id);
   return appPage(
-    { title: name, nonce: m.nonce, ...(m.csrf ? { csrf: m.csrf } : {}), user: m.user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: m.visiting ? { kind: 'admin' } : { kind: 'workspace', slug: ws.slug }, agents: m.agents, crumbs, node, body: `${body}${toast}` },
+    { title: name, nonce: m.nonce, ...(m.csrf ? { csrf: m.csrf } : {}), user: m.user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: m.visiting ? { kind: 'admin' } : { kind: 'workspace', slug: ws.slug }, agents: m.agents, crumbs, node, ...(startsProjects(ws, m.visiting === true, Boolean(source?.mirror)) ? { actions: [newProjectIn(ws.slug)] } : {}), body: `${body}${toast}` },
     LIBRARY_SCRIPT + (m.tab === 'journal' ? JOURNAL_SCRIPT : '') + (m.tab === 'work' ? ROADMAP_LOADER + BULK_SCRIPT + SAVE_QUERY_SCRIPT + LIST_SCRIPT : ''),
   );
 }

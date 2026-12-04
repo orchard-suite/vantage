@@ -4,6 +4,7 @@ import { RECORD } from '../decisions/test-kit.ts';
 import { updateDecision } from '../decisions/write.ts';
 import type { Decision } from '../decisions/types.ts';
 import type { HttpError } from '../http.ts';
+import { SHAPED } from '../tracking/footing-kit.ts';
 import { approvalBar } from '../tracking/gate.ts';
 import { holds } from '../tracking/recheck.ts';
 import { find } from '../tracking/read.ts';
@@ -28,7 +29,7 @@ async function world(opts: { on?: boolean } = {}) {
   expect((await call('/api/v1/workspaces/shop-floor/documents', { yaml: TEAM })).status).toBe(201);
   await put(t.ctx, p, { kind: 'TW', title: 'Orders are safe', owner: 'me', body: 'Done when no order is lost.' }, 'w1');
   for (const [n, title] of [[2, 'Queue the orders'], [3, 'Retry a lost order']] as const) {
-    await put(t.ctx, p, { kind: 'TW', title, owner: 'me', parent: 'TW-1', delegate: true }, `w${n}`);
+    await put(t.ctx, p, { kind: 'TW', title, owner: 'me', parent: 'TW-1', delegate: true, labels: { size: 'small' }, body: SHAPED }, `w${n}`);
     await link(t.ctx, p, `TW-${n}`, { rel: 'decision', target: one.ref }, `l${n}`);
     await move(t.ctx, p, `TW-${n}`, { to: 'shaping' }, `s${n}`);
     await move(t.ctx, p, `TW-${n}`, { to: 'ready' }, `r${n}`);

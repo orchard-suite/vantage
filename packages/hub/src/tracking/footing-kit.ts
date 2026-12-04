@@ -18,6 +18,9 @@ export const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then((
 export const edition = (t: TestApp, orgId: string, scope: string, version: number, changes: unknown[]) =>
   t.ctx.db.query("insert into standard_editions (org_id, scope, version, state, hash, body, manifest, changes) values ($1, $2, $3, 'published', $4, '{}', '{}', $5::jsonb)", [orgId, scope, version, `sha256:${version}`, JSON.stringify(changes)]);
 
+/** A body that meets the approval's contract (VAN-0007): its Done when names what done looks like. */
+export const SHAPED = '## Done when\n\n- A price shows in a second.\n';
+
 /** A registry with two records, a document whose Shop API box cites the first, and TW-2 approved under TW-1, resting on both records and the box. Each world it makes goes in `opened`, for the test file to close. */
 export async function approved(opened: TestApp[], opts: { standards?: boolean } = {}) {
   const s = await hubWithRegistry();
@@ -29,7 +32,7 @@ export async function approved(opened: TestApp[], opts: { standards?: boolean } 
   expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: TEAM }) })).status).toBe(201);
   const p = me.principal;
   await put(t.ctx, p, { kind: 'TW', title: 'Prices load fast', owner: 'me', body: 'Done when a price shows in a second.' }, 'p1');
-  await put(t.ctx, p, { kind: 'TW', title: 'Cache the prices', owner: 'me', parent: 'TW-1', delegate: true }, 'p2');
+  await put(t.ctx, p, { kind: 'TW', title: 'Cache the prices', owner: 'me', parent: 'TW-1', delegate: true, labels: { size: 'small' }, body: SHAPED }, 'p2');
   await link(t.ctx, p, 'TW-1', { rel: 'decision', target: one.ref }, 'l1');
   await link(t.ctx, p, 'TW-2', { rel: 'decision', target: two.ref }, 'l2');
   await link(t.ctx, p, 'TW-2', { rel: 'changes', target: `${ws.slug}/shop#shop-api` }, 'l3');
@@ -54,7 +57,7 @@ export async function elsewhere(s: Awaited<ReturnType<typeof approved>>) {
   expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: other.headers, body: JSON.stringify({ yaml: SUITE }) })).status).toBe(201);
   await put(t.ctx, other.principal, { kind: 'SUITE', title: 'The shop answers fast', body: 'Done when every page answers in a second.' }, 's1');
   await grant(t, ws.id, s.p.userId, 'viewer');
-  await put(t.ctx, s.p, { kind: 'TW', title: 'Answer from a cache', owner: 'me', parent: 'SUITE-1', delegate: true }, 'p3');
+  await put(t.ctx, s.p, { kind: 'TW', title: 'Answer from a cache', owner: 'me', parent: 'SUITE-1', delegate: true, labels: { size: 'small' }, body: SHAPED }, 'p3');
   await move(t.ctx, s.p, 'TW-3', { to: 'shaping' }, 'm3');
   await move(t.ctx, s.p, 'TW-3', { to: 'ready' }, 'm4');
   const change = (body: string) => put(t.ctx, other.principal, { item: 'SUITE-1', body }, `s-${body.length}`);

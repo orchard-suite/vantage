@@ -20,15 +20,19 @@ const TIMEOUT = ['--timeout', '30000'];
 const root = join(import.meta.dir, '..');
 const args = process.argv.slice(2);
 
-if (args.length) {
-  const run = Bun.spawn(['bun', 'test', ...TIMEOUT, ...args], { cwd: root, stdio: ['inherit', 'inherit', 'inherit'] });
-  process.exit(await run.exited);
-}
-
 /** Per-file seconds from earlier runs on this machine; never part of the tree. */
 const TIMES = join(homedir(), '.cache', 'vantage', 'test-times.json');
 /** The test processes every run on this machine shares, from every checkout. */
 const SLOTS = join(homedir(), '.cache', 'vantage', 'test-slots');
+const jobs = Number(process.env.VANTAGE_TEST_JOBS) || Math.min(8, Math.max(1, Math.floor(availableParallelism() / 2)));
+const slots = new Slots(SLOTS, jobs, { onWait: () => console.error('bun test: another run holds test processes; each of these starts as one ends') });
+
+// A run of named files is one test process too: it takes a slot, so the machine's memory holds every run at once.
+if (args.length) {
+  const code = await slots.run(() => Bun.spawn(['bun', 'test', ...TIMEOUT, ...args], { cwd: root, stdio: ['inherit', 'inherit', 'inherit'] }).exited);
+  slots.close();
+  process.exit(code);
+}
 /** The real-Postgres proofs share the one database VANTAGE_TEST_DATABASE_URL names, so they run in one process. */
 const SHARED_DATABASE = 'VANTAGE_TEST_DATABASE_URL';
 
@@ -38,13 +42,11 @@ for await (const path of new Bun.Glob('**/*.test.ts').scan({ cwd: root })) {
 }
 const together = new Set(files.filter((f) => readFileSync(join(root, f.path), 'utf8').includes(SHARED_DATABASE)).map((f) => f.path));
 const times = readTimes();
-const jobs = Number(process.env.VANTAGE_TEST_JOBS) || Math.min(8, Math.max(1, Math.floor(availableParallelism() / 2)));
 const plan = shards(units(estimates(files, times), together), jobs);
 
 const reports = mkdtempSync(join(tmpdir(), 'vantage-test-'));
 const started = performance.now();
 const children: Bun.Subprocess[] = [];
-const slots = new Slots(SLOTS, jobs, { onWait: () => console.error('bun test: another run holds test processes; each of these starts as one ends') });
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => {
     for (const c of children) c.kill(signal);

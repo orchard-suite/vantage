@@ -155,8 +155,8 @@ export function crumbsOf(o: FrameOptions, open: string | undefined): { list: Cru
 }
 
 function actionHtml(a: PageAction): string {
-  if (a.primary) return a.href ? `<a class="btn primary sm" href="${escapeHtml(a.href)}">${ico(a.icon, 14)}${escapeHtml(a.label)}</a>` : `<button type="button" class="btn primary sm"${a.copy ? ` data-copy="${escapeHtml(a.copy)}"` : ''}>${ico(a.icon, 14)}${escapeHtml(a.label)}</button>`;
   const data = Object.entries(a.data ?? {}).map(([k, v]) => ` data-${escapeHtml(k)}="${escapeHtml(v)}"`).join('');
+  if (a.primary) return a.href ? `<a class="btn primary sm" href="${escapeHtml(a.href)}">${ico(a.icon, 14)}${escapeHtml(a.label)}</a>` : `<button type="button" class="btn primary sm"${data}${a.copy ? ` data-copy="${escapeHtml(a.copy)}"` : ''}>${ico(a.icon, 14)}${escapeHtml(a.label)}</button>`;
   const attrs = `aria-label="${escapeHtml(a.label)}" title="${escapeHtml(a.label)}"${a.pressed !== undefined ? ` aria-pressed="${a.pressed}"` : ''}${data}`;
   return a.href ? `<a class="ib" href="${escapeHtml(a.href)}" ${attrs}>${ico(a.icon, 16)}</a>` : `<button type="button" class="ib" ${attrs}${a.copy ? ` data-copy="${escapeHtml(a.copy)}"` : ''}>${ico(a.icon, 16)}</button>`;
 }

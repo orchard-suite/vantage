@@ -9,7 +9,7 @@
 import type { AppContext } from '../context.ts';
 import { maybe } from '../db/db.ts';
 import { isMilestone, rollupFrom, towardRows, type Rollup, type TowardRow, type WaitRow } from './milestone.ts';
-import type { Resolved } from './proposal.ts';
+import { closes, type Resolved } from './proposal.ts';
 import { computeForecast, openPlan } from '../forecast/plan.ts';
 import type { Forecast, Plan, PlanItem } from '../forecast/simulate.ts';
 
@@ -54,7 +54,7 @@ async function after(ctx: AppContext, milestoneId: string, date: string | null, 
       nextRows = nextRows.map((x) => (x.id === s.id ? { ...x, end } : x));
       nextWaits = nextWaits.map((w) => (w.key === s.key ? { ...w, end } : w));
     }
-    if (c.do === 'drop') nextRows = nextRows.map((x) => (x.id === s.id ? { ...x, class: 'parked' as const } : x));
+    if (closes(c)) nextRows = nextRows.map((x) => (x.id === s.id ? { ...x, class: 'parked' as const } : x));
     if (c.do === 'link' && c.rel === 'toward' && r.linked === milestoneId) {
       if (c.remove) nextRows = nextRows.filter((x) => x.id !== s.id);
       else if (!nextRows.some((x) => x.id === s.id)) nextRows.push({ id: s.id, key: s.key, class: s.class, end: typeof s.labels['end'] === 'string' ? s.labels['end'] : null });
@@ -97,7 +97,7 @@ export function planAfter(plan: Plan, changes: readonly Resolved[]): Plan {
     if (c.do === 'create' && r.kind) items.push({ id: `new:${c.id}`, key: `${c.id} (new)`, kind: r.kind.prefix, owner: null, class: 'not-started', waits: [], tickets: [], parts: [] });
     const s = r.target?.item;
     if (!s) continue;
-    if (c.do === 'drop') {
+    if (closes(c)) {
       items = items.filter((x) => x.id !== s.id).map((x) => ({ ...x, waits: x.waits.filter((w) => w !== s.id), parts: x.parts.filter((w) => w !== s.id) }));
       milestones = milestones.map((m) => ({ ...m, toward: m.toward.filter((t) => t !== s.id) }));
     }

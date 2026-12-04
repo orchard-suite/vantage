@@ -24,8 +24,13 @@ export function proposedAct(r: Resolved): PolicyAct | undefined {
       return 'order';
     case 'link':
       return c.rel === 'part-of' ? 'split' : 'link';
+    case 'promote':
+    case 'split':
+      return 'split';
     case 'drop':
     case 'report':
+    case 'demote':
+    case 'merge':
       return 'close';
   }
 }

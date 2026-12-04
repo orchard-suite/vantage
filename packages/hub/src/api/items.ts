@@ -28,6 +28,7 @@ import { attest } from '../tracking/attest.ts';
 import { discard, restore } from '../tracking/discard.ts';
 import { holds } from '../tracking/recheck.ts';
 import { tick } from '../tracking/tick.ts';
+import { markStarter, stamp } from '../tracking/stamp.ts';
 import { editNote, retractNote } from '../tracking/note-fix.ts';
 import { MARKS } from '../tracking/footing.ts';
 import { isGoal, readingsOf } from '../tracking/goal.ts';
@@ -94,6 +95,8 @@ const BatchBody = z.object({
         RestoreBody.extend({ verb: z.literal('restore'), item: z.string(), key: z.string().min(1).max(200) }),
         HoldsBody.extend({ verb: z.literal('holds'), item: z.string(), key: z.string().min(1).max(200) }),
         TickBody.extend({ verb: z.literal('tick'), item: z.string(), key: z.string().min(1).max(200) }),
+        z.object({ verb: z.literal('stamp'), item: z.string(), key: z.string().min(1).max(200), start: z.string().optional(), end: z.string().optional(), title: z.string().optional() }).strict(),
+        z.object({ verb: z.literal('starter'), item: z.string(), key: z.string().min(1).max(200), on: z.boolean() }).strict(),
       ]),
     )
     .min(1)
@@ -312,7 +315,7 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   reg.add({ method: 'post', path: '/items/:item/links', summary: 'link: came-from, part-of, waits-on, relates to, or duplicates an item, toward a milestone or a goal, a box or a view (workspace/document#id), or a decision record; remove: true takes one away', tag: 'items', params: ['item'], body: { rel: 'came-from, part-of, waits-on, toward, relates, duplicates, box, view, or decision', target: 'what it links to', remove: 'optional', share: 'optional: a goal linked part-of a goal, its share of that parent, 0 to 100 (VAN-3104)' }, auth: 'author' });
   app.post('/items/:item/links', async (c) => answer(c, await link(ctx, principal(c), item(c), await body(c, LinkBody), idempotencyKey(c))));
 
-  reg.add({ method: 'post', path: '/items/batch', summary: 'Several writes in one request; each commits alone with its own key, and the answer says in a line each which landed', tag: 'items', body: { actions: '[{verb: put | move | hold | release | note | link | measure | attest | discard | restore | holds | tick, key, ...that verb\'s body, item}]' }, auth: 'user' });
+  reg.add({ method: 'post', path: '/items/batch', summary: 'Several writes in one request; each commits alone with its own key, and the answer says in a line each which landed', tag: 'items', body: { actions: '[{verb: put | move | hold | release | note | link | measure | attest | discard | restore | holds | tick | stamp | starter, key, ...that verb\'s body, item}]; stamp: start or end (an anchor date) and title start a plan like the item; starter: on marks it a starter of its space' }, auth: 'user' });
   app.post('/items/batch', async (c) => {
     const p = principal(c);
     const { actions } = await body(c, BatchBody);
@@ -352,6 +355,10 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
               return holds(ctx, p, a.item, { note: a.note, change: a.change, version: a.version }, key);
             case 'tick':
               return tick(ctx, p, a.item, a, key);
+            case 'stamp':
+              return stamp(ctx, p, a.item, { start: a.start, end: a.end, title: a.title }, key);
+            case 'starter':
+              return markStarter(ctx, p, a.item, a.on);
           }
         })();
         void verb;

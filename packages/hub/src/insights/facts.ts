@@ -13,7 +13,7 @@ import { TICKET_NOT_CLOSED, TICKET_UNREADABLE } from '../tracking/sql-rules.ts';
 import { forecastOf } from '../forecast/plan.ts';
 import { NOT_WORK } from '../forecast/not-work.ts';
 import { scopeName } from '../standards/model.ts';
-import type { DoubleKind, Facts, LostSteward, RunTrouble, StaleRef } from './detector.ts';
+import type { DoubleKind, Facts, LostSteward, RunTrouble, SizeFit, StaleRef } from './detector.ts';
 import { jobOf, type KindDef } from '../tracking/kinds.ts';
 import { cameBackFacts, spendFacts, waitFacts } from './work-facts.ts';
 import { qualifiedRef } from '@vantage/model';
@@ -21,6 +21,7 @@ import type { Retire } from '../decisions/types.ts';
 import { stewardOf } from '../tracking/owner.ts';
 import { tallyRuns, type RunEvent } from './detectors/run-trouble.ts';
 import { inService } from '../in-service.ts';
+import { SIZE_DAYS } from '../tracking/sizes.ts';
 
 const WORK = `coalesce(k.definition ->> 'root', k.definition ->> 'base', '') <> all(array[${NOT_WORK.map((r) => `'${r}'`).join(', ')}])`;
 const SCOPE = 'coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id))';
@@ -167,7 +168,7 @@ export async function gatherFacts(db: Db, orgId: string, now = new Date()): Prom
   const departures = (await db.query<{ scope: string; version: number; problems: string[] }>("select scope, version, problems from standard_editions where org_id = $1 and state = 'refused'", [orgId]))
     .map((r) => ({ scope: scopeName(r.scope), version: Number(r.version), problems: r.problems.filter((x) => x.includes('departs from')) }))
     .filter((d) => d.problems.length);
-  return { today, ticketWaits, runs: await runs(db, orgId, now), spend: await spendFacts(db, orgId, today), cameBack: await cameBackFacts(db, orgId, today), waits: await waitFacts(db, orgId, today), milestones, underWay, departures, lostStewards: await lostStewards(db, orgId), stale: await staleRefs(db, orgId), doubles: await doubleKinds(db, orgId) };
+  return { today, ticketWaits, runs: await runs(db, orgId, now), spend: await spendFacts(db, orgId, today), cameBack: await cameBackFacts(db, orgId, today), waits: await waitFacts(db, orgId, today), milestones, underWay, departures, lostStewards: await lostStewards(db, orgId), stale: await staleRefs(db, orgId), doubles: await doubleKinds(db, orgId), sizes: await sizeFits(db, orgId) };
 }
 
 /** The spaces in service that hold two or more kinds of one job a space keeps one kind for (VAN-3103). */
@@ -186,4 +187,17 @@ async function doubleKinds(db: Db, orgId: string): Promise<DoubleKind[]> {
     by.set(key, { ...was, kinds: [...was.kinds, { prefix: r.prefix, name: r.kind, items: Number(r.items), document: `${r.slug}/${r.document}` }] });
   }
   return [...by.values()].filter((d) => d.kinds.length > 1);
+}
+
+/** Per scope, kind, and size, the items finished lately that a run worked, and how many took more than one run (VAN-0007). */
+async function sizeFits(db: Db, orgId: string): Promise<SizeFit[]> {
+  const rows = await db.query<{ scope: string | null; prefix: string; size: string; finished: number; over: number; worst: string[] | null }>(
+    `select ${SCOPE} as scope, k.prefix, i.labels ->> 'size' as size, count(*)::int as finished, count(*) filter (where i.runs > 1)::int as over,
+            (array_agg(i.key || ' ' || i.runs order by i.runs desc, i.key) filter (where i.runs > 1))[1:5] as worst
+       from items i join item_kinds k on k.id = i.kind_id
+      where i.org_id = $1 and i.class = 'done' and i.runs > 0 and i.labels ? 'size' and i.state_since > now() - make_interval(days => $2) and ${inService('i.workspace_id')}
+      group by 1, 2, 3 order by 2, 3`,
+    [orgId, SIZE_DAYS],
+  );
+  return rows.map((r) => ({ scope: r.scope, kind: r.prefix, size: r.size, finished: Number(r.finished), over: Number(r.over), worst: (r.worst ?? []).map((w) => ({ key: w.split(' ')[0]!, runs: Number(w.split(' ')[1]) })) }));
 }

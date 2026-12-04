@@ -13,7 +13,8 @@ import { memberWorkspaces, type AccessibleWorkspace } from '../authz.ts';
 import { jobCounts } from '../jobs/install.ts';
 import { scopeSetting } from '../scopes/setting.ts';
 import { listScopes } from '../scopes/repo.ts';
-import { jobOf, kindsIn } from '../tracking/kinds.ts';
+import { jobOf, kindsIn, rootOf } from '../tracking/kinds.ts';
+import { startersFor } from '../tracking/stamp.ts';
 import type { BaseKind } from '@vantage/model';
 import { isGoal } from '../tracking/goal.ts';
 import { listRegistries } from '../decisions/read.ts';
@@ -62,7 +63,7 @@ export interface ShellSpace {
   readonly scope?: string;
   readonly program?: string;
   /** Its kinds, by prefix and name, with how many items of each the reader may see, the job a kind does when the space keeps one kind for it (VAN-3103), and `goal` for a kind built on the shipped goal (VAN-3085), which the panel shows as Goals, not as a board. */
-  readonly kinds: readonly { readonly prefix: string; readonly name: string; readonly count: number; readonly job?: BaseKind; readonly goal: boolean }[];
+  readonly kinds: readonly { readonly prefix: string; readonly name: string; readonly count: number; readonly job?: BaseKind; readonly goal: boolean; /** Built on the shipped task: a task list (VAN-0007), which create offers first. */ readonly task?: true }[];
   /** Its decision registries, by prefix and name, with how many records each holds and the categories a record is filed under. */
   readonly registries: readonly { readonly prefix: string; readonly name: string; readonly count: number; readonly categories: readonly { readonly digit: number; readonly name: string }[] }[];
   /** The newest published edition of the standard that binds it, by number; absent while none is published. */
@@ -83,6 +84,8 @@ export interface ShellSpace {
   readonly jobs?: { readonly installed: number; readonly on: number };
   /** The reader owns, asked, or is named on an item here; read only for mirrors, which start hidden without it. */
   readonly held: boolean;
+  /** The plans it marks as starters (VAN-0007), which create lists where people add work. */
+  readonly starters?: readonly { readonly key: string; readonly title: string }[];
 }
 
 /** A document the reader starred, for Starred in the Spaces panel: one star for any kind of thing. */
@@ -125,9 +128,10 @@ export async function readerScopes(ctx: AppContext, orgId: string, workspaces: r
   return scopesAbove(all, workspaces.flatMap((w) => [w.scope, w.program]).filter((x): x is string => x !== null));
 }
 
-function spaceOf(w: AccessibleWorkspace, userId: string, kinds: ShellSpace['kinds'], registries: ShellSpace['registries'], standard: number | undefined, held: boolean, jobs: ShellSpace['jobs']): ShellSpace {
+function spaceOf(w: AccessibleWorkspace, userId: string, kinds: ShellSpace['kinds'], registries: ShellSpace['registries'], standard: number | undefined, held: boolean, jobs: ShellSpace['jobs'], starters: ShellSpace['starters']): ShellSpace {
   return {
     slug: w.slug,
+    ...(starters ? { starters } : {}),
     ...(jobs ? { jobs } : {}),
     ...(standard !== undefined ? { standard } : {}),
     ...(w.scope !== null ? { scope: w.scope } : {}),
@@ -156,6 +160,7 @@ export async function shellNav(ctx: AppContext, p: Principal, desk?: number): Pr
     railBadges(ctx, p, desk),
   ]);
   const held = await heldIn(ctx, p, workspaces.filter((w) => w.mirror_live).map((w) => w.id));
+  const starters = await startersFor(ctx.dbRead, workspaces.filter((w) => w.role === 'author'));
   const [counts, jobs] = await Promise.all([spaceCounts(ctx, p, kinds, registries.map((r) => r.id)), jobCounts(ctx.dbRead, p.orgId, p.userId, workspaces.map((w) => w.id))]);
   const ids = new Set(scopes.map((s) => s.id));
   const spaces = Object.fromEntries(
@@ -166,12 +171,13 @@ export async function shellNav(ctx: AppContext, p: Principal, desk?: number): Pr
         p.userId,
         kinds.filter((k) => k.workspace_id === w.id).map((k) => {
           const job = jobOf(k.definition);
-          return { prefix: k.prefix, name: k.name, count: counts.items[k.prefix] ?? 0, goal: isGoal(k.definition), ...(job ? { job } : {}) };
+          return { prefix: k.prefix, name: k.name, count: counts.items[k.prefix] ?? 0, goal: isGoal(k.definition), ...(job ? { job } : {}), ...(rootOf(k.definition) === 'task' ? { task: true as const } : {}) };
         }),
         registries.filter((r) => r.workspaceId === w.id).map((r) => ({ prefix: r.prefix, name: r.name, count: counts.records.get(r.id) ?? 0, categories: r.categories.map((c) => ({ digit: c.digit, name: c.name })) })),
         counts.editions.get(bindingKey(w.scope !== null && ids.has(w.scope) ? w.scope : '', w.program !== null && ids.has(w.program) ? w.program : null)),
         held.has(w.id),
         jobs.get(w.id),
+        starters.get(w.id),
       ),
     ]),
   );

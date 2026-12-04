@@ -159,8 +159,9 @@ export async function importWorkspace(ctx: AppContext, actor: ImportActor, works
       r = await saveDocument(ctx, { orgId: actor.orgId, workspaceId, documentId: existing?.id, newId: place.newId, name, slug, yaml, imports, attachments, message: `import ${file}`, authorUserId: actor.userId, writer: actor.writer, who: actor.who, surface: actor.surface });
     } catch (err) {
       await unseedParts(ctx.db, seeded);
-      if (!(err instanceof HttpError) || err.status !== 422) throw err;
-      const errors = (err.details?.['errors'] ?? []) as readonly Finding[];
+      // A file the hub refuses (its checks, or a kind whose prefix another kind holds) is refused alone; the rest still import.
+      if (!(err instanceof HttpError) || (err.status !== 422 && err.status !== 400)) throw err;
+      const errors = err.status === 422 ? ((err.details?.['errors'] ?? []) as readonly Finding[]) : [{ code: 'refused', message: err.message }];
       results.push({ file, status: 'refused', errors });
       log.info('import.document.refused', { file, errors: errors.length });
       return;

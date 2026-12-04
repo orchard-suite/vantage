@@ -16,6 +16,7 @@ import { keepDeployments, readNewDeployments } from '../tracking/deployments.ts'
 import { linkCommits } from '../tracking/commits.ts';
 import { settleChecks } from '../tracking/commit-check.ts';
 import { keepHistory } from './history.ts';
+import { keepShipments } from '../tracking/shipped.ts';
 import { keepCommits } from '../analytics/commits.ts';
 import { mirrorTickets } from './mirror.ts';
 import { applyTrackerSetup } from './mirror-setup.ts';
@@ -70,6 +71,8 @@ export async function ingestBatch(ctx: AppContext, input: IngestInput): Promise<
     // A commit a person named is proof once this run checked it on its branch (VAN-3037).
     const checked = await settleChecks(ctx, source, input.batch.changes);
     if (checked.linked.length || checked.refused) log.info('ingest.commits.checked', { linked: checked.linked.length, refused: checked.refused });
+    // A release that touched files a box is tied to moves the ground under work approved on that box (VAN-0007).
+    await keepShipments(ctx, source.org_id, input.batch.changes);
   }
   if (input.batch.deployments?.length) {
     // Deployments a catalog recorded are delivery evidence (VAN-3059): kept here, read against commits by the code readers.

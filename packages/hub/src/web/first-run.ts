@@ -39,13 +39,13 @@ export interface DeskHolds {
   readonly mentions: readonly unknown[];
 }
 
-/** Whether a reader meets the Welcome: they never skipped it, may open no team space, have saved nothing, and nothing is on their Desk. */
+/** Whether a reader meets the Welcome: they never skipped it, may open no team space, have saved nothing (the task list the hub gives their space is not theirs), and nothing is on their Desk. */
 export function firstRun(workspaces: readonly AccessibleWorkspace[], documents: readonly HomeDocument[], desk: DeskHolds, seen: boolean): boolean {
   const m = desk.mine;
   const lists = [m.owned, m.running, m.stopped, m.waiting, m.waiting.records, m.waiting.conflicts, m.watched, m.due];
   // A hub that reads another system's approvals shows them on every Desk, so that Desk is never empty.
   const elsewhere = m.elsewhere !== undefined;
-  return !seen && workspaces.every((w) => w.kind !== 'team') && documents.length === 0 && lists.every((l) => l.total === 0) && !m.waiting.stale.length && !desk.told.length && !desk.mentions.length && !elsewhere;
+  return !seen && workspaces.every((w) => w.kind !== 'team') && documents.every((d) => d.form === 'kind') && lists.every((l) => l.total === 0) && !m.waiting.stale.length && !desk.told.length && !desk.mentions.length && !elsewhere;
 }
 
 function move(icon: string, title: string, text: string, acts: string, note: string, lead = false): string {
@@ -63,6 +63,7 @@ export function welcomeHtml(f: Frame): string {
 <div class="st-moves">
 ${move(`<span class="st-ic">${ico('floor', 14)}</span>`, 'Connect an agent', 'Your coding agent works here for you. It drafts diagrams and decisions from your code. You approve them.', '<a class="btn primary" href="/settings/tokens#connect">Connect</a>', 'One command', true)}
 ${move(`<span class="st-ic">${ico('import', 14)}</span>`, 'Bring your work in', 'Import drawings from draw.io, Visio, Lucidchart, or Mermaid. You see what came in before it is saved. Your agent can bring in Jira or YouTrack work too.', own ? `<a class="btn" href="/import/${encodeURIComponent(own.slug)}">Import a drawing</a>` : '', 'You check it first')}
+${move(`<span class="st-ic">${ico('layers', 14)}</span>`, 'Start a project', 'Name it and pick how it starts: a task list, or a plan with outcomes and the tasks under them. Vantage sets up the rest.', '<button type="button" class="btn" data-create data-create-as="project">New project</button>', '')}
 ${move(`<span class="st-ic">${ico('diagram', 14)}</span>`, 'Start a diagram', 'Describe it to your agent, or write it yourself. Vantage lays it out for you.', `<a class="btn" href="/new${into}">New diagram</a>`, '<span class="st-hint">Or press <kbd>C</kbd></span>')}
 </div>
 <p class="st-note">${f.user.makesWorkspaces ? 'To work with a team, make a team space from the Spaces panel. Then invite people from its settings. ' : ''}<button type="button" class="btn sm" data-skip-welcome>Skip to an empty Desk</button></p>
@@ -95,7 +96,7 @@ export function emptySpaceHtml(f: Frame & { readonly workspace: AccessibleWorksp
   const forms = area ? docsForm : [
     form('<span class="seal" aria-hidden="true"></span>', 'Records', 'Decisions about how this space is built. Each one gets an ID, like SHOP-1.', registry),
     docsForm,
-    form(ico('board', 14), 'Work', 'A work type gives the space a board with its own steps.', author ? `<a class="btn" href="/w/${slug}/flow/new">Add a work type</a>` : ''),
+    form(ico('board', 14), 'Work', 'A project gives the space a task list, or a plan with outcomes and the tasks under them. A work type gives it a board with its own steps.', author ? `<button type="button" class="btn primary" data-create data-create-as="project" data-create-space="${escapeHtml(ws.slug)}">New project</button><a class="btn" href="/w/${slug}/flow/new">Add a work type</a>` : ''),
     form(ico('link', 14), 'Connectors', 'Connect your code or a catalog. Work then moves on its own when it ships.', `<a class="btn" href="${spaceSettingsHref(ws.slug)}#sp-connectors">Connectors</a>`),
   ].join('');
   const people = (area ? [] : (f.members ?? [])).map((x) => `<div class="st-tr"><div class="st-td">${x.kind === 'user' ? personLine(x.name, 'md') : `<span class="who-line">${ico(x.kind === 'team' ? 'users' : 'org', 14)}<span>${escapeHtml(x.name)}</span></span>`}</div><div class="st-td end"><span class="pill">${x.role === 'author' ? 'Can edit' : 'Can view'}</span></div></div>`).join('');

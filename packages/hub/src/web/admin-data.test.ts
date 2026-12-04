@@ -35,7 +35,9 @@ describe('the admin footprint', () => {
     expect(p.memberOf).toBe(1);
     expect(fp.memberships.get(pat.principal.userId)).toMatchObject([{ workspace: { slug: team.slug }, role: 'author', via: 'pat' }]);
     const boss = fp.people.find((x) => x.id === admin.principal.userId)!;
-    expect(boss.bytes).toBe(ws.bytes);
+    // What the admin owns: the team space and their own, with its task list.
+    expect(boss.bytes).toBe(fp.workspaces.filter((w) => w.ownerId === admin.principal.userId).reduce((s, w) => s + w.bytes, 0));
+    expect(boss.bytes).toBeGreaterThan(ws.bytes);
     expect(boss.made).toBe(1);
 
     const detail = (await adminWorkspaceDetail(t.ctx.db, fp, team.slug))!;

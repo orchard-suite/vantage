@@ -12,6 +12,7 @@ import { find, history } from './read.ts';
 import { claim } from './work.ts';
 import { runQuery } from './query-read.ts';
 import { hold, link, move, put, release } from './write.ts';
+import { SHAPED } from './footing-kit.ts';
 
 const kind = (yaml: string) => kindOf(parseDocumentText(yaml).document!)!;
 const on = (block: string, view = '') => `title: Team work\nkind:\n  prefix: TW\n  name: Team work\n  base: agentic-work\n${block}views:${view ? `\n${view}` : ' []\n'}`;
@@ -110,7 +111,7 @@ async function seeded(yaml = TEAM) {
 describe('an item on the base, end to end', () => {
   test('an agent is refused the move into ready, the builder the move out of verifying, and a checker who holds it at the check passes it', async () => {
     const { t, owner, builder, checker, ownersAgent } = await seeded();
-    await put(t.ctx, owner.principal, { kind: 'TW', title: 'Cache the prices', owner: 'me' }, 'p1');
+    await put(t.ctx, owner.principal, { kind: 'TW', title: 'Cache the prices', owner: 'me', labels: { size: 'small' }, body: SHAPED }, 'p1');
     await move(t.ctx, ownersAgent, 'TW-1', { to: 'shaping' }, 'm1');
     expect((await refusal(move(t.ctx, ownersAgent, 'TW-1', { to: 'ready' }, 'm2'))).message).toContain('is for people only; an agent never makes it');
     await move(t.ctx, owner.principal, 'TW-1', { to: 'ready' }, 'm3');
@@ -126,7 +127,7 @@ describe('an item on the base, end to end', () => {
 
   test('backlog, stale, and blocked are worked out, as filters and outline parts', async () => {
     const { t, ws, owner } = await seeded();
-    for (const [i, title] of ['Approved, no horizon', 'Approved, for now', 'Waits on the first', 'Quiet for weeks'].entries()) await put(t.ctx, owner.principal, { kind: 'TW', title, owner: 'me' }, `p${i}`);
+    for (const [i, title] of ['Approved, no horizon', 'Approved, for now', 'Waits on the first', 'Quiet for weeks'].entries()) await put(t.ctx, owner.principal, { kind: 'TW', title, owner: 'me', labels: { size: 'small' }, body: SHAPED }, `p${i}`);
     for (const key of ['TW-1', 'TW-2']) {
       await move(t.ctx, owner.principal, key, { to: 'shaping' }, `s${key}`);
       await move(t.ctx, owner.principal, key, { to: 'ready' }, `r${key}`);

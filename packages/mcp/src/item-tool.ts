@@ -108,6 +108,57 @@ const action = {
     .strict()
     .optional()
     .describe("A criterion of the item's Done when is met (VAN-0007), with one piece of evidence: commit, check, or note. Tick each as you meet it; a pass with one still open needs a note that says why"),
+  promote: z
+    .object({
+      criterion: z.union([z.number().int().min(1), z.string()]).describe("Its place in the item's Done when, from 1, or its words"),
+      kind: z.string().optional().describe("The part's kind, by prefix, when the item's kind takes more than one"),
+    })
+    .strict()
+    .optional()
+    .describe("Make an open criterion of the item's Done when a part of it (VAN-0007): a new item under it, the criterion's words its title, and the line leaves the list"),
+  demote: z
+    .object({ note: z.string().optional().describe('Why it is no work of its own') })
+    .strict()
+    .optional()
+    .describe("Fold a part with no work of its own (not started, never run or held, no proof, no parts) into its parent: its title becomes the last criterion of the parent's Done when, and it is dropped"),
+  split: z
+    .object({
+      into: z
+        .array(
+          z
+            .object({
+              title: z.string().min(1).max(80),
+              body: z.string().optional().describe('What this piece is, with its own Done when'),
+              labels: z.record(z.string(), z.union([z.string().min(1), z.number()])).optional(),
+              links: z.array(z.object({ rel: z.string(), target: z.string() }).strict()).optional().describe('The links of the item this piece keeps: its decisions, boxes, and waits, as #links names them'),
+            })
+            .strict(),
+        )
+        .min(2)
+        .max(10),
+      note: z.string().optional().describe('Why it splits'),
+    })
+    .strict()
+    .optional()
+    .describe('Split an open item into 2 to 10 new items of its kind (VAN-0007): each sits under its parent, is marked split from it with the links you chose, and starts as new work, so approved work is approved again. The item is dropped. Move its open parts first'),
+  merge: z
+    .object({
+      into: z.string().describe('The open item of the same kind that takes it in'),
+      note: z.string().optional().describe('Why they are one piece of work'),
+    })
+    .strict()
+    .optional()
+    .describe('Merge the item into another (VAN-0007): its notes and links carry over, and it is dropped with a duplicates link to the one that took it in. A kept item that was approved goes back to be shaped, to be approved again'),
+  stamp: z
+    .object({
+      start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("The new plan's first date: the plan's earliest date moves here, and every date with it"),
+      end: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("Or its last date: the plan's latest date moves here, and every date with it"),
+      title: z.string().min(1).max(80).optional().describe("The new plan's title, in place of the item's"),
+    })
+    .strict()
+    .optional()
+    .describe('Start one like this (VAN-0007): a new plan like an item with parts, the item and every part under it, with their titles, bodies and criteria, labels, owners, and the waits among them; no history, notes, proof, or state. It links back to the plan it came from, and the answer names the new keys'),
+  starter: z.boolean().optional().describe("true marks an item with parts a starter of its space, listed where people add work; false takes the mark off"),
   note_edit: z
     .object({
       id: z.number().int().min(1).describe('The note, by the id vantage_read VAN-12#notes shows'),
@@ -130,7 +181,7 @@ const action = {
 export const ITEM = {
   name: 'vantage_item',
   description:
-    'Act on tracked items: claim one, change every item a query finds (command), undo what a run changed (undo), move it, ask a person a question on it, finish a run on it, hold or release it, watch it, place it in order, delegate it to agents, accept a proposal, measure a goal, say a stale item still holds, tick a criterion of its Done when, discard an item made by mistake or restore it, note, edit or retract a note, attach, or link, several actions in one call, each landing alone with one line. Read an item with vantage_read VAN-12 (its moves open to you are in its card); change its title, labels, owner, scope, or body with vantage_patch.',
+    'Act on tracked items: claim one, change every item a query finds (command), undo what a run changed (undo), move it, ask a person a question on it, finish a run on it, hold or release it, watch it, place it in order, delegate it to agents, accept a proposal, measure a goal, say a stale item still holds, tick a criterion of its Done when, make a criterion a part or a part a criterion, split or merge items, start a new plan like one (stamp) or mark one a starter, discard an item made by mistake or restore it, note, edit or retract a note, attach, or link, several actions in one call, each landing alone with one line. Read an item with vantage_read VAN-12 (its moves open to you are in its card); change its title, labels, owner, scope, or body with vantage_patch.',
   shape: {
     actions: z
       .array(z.object({ ...action, attach: z.object({ name: z.string(), data: z.string().describe('The file in base64'), contentType: z.string().optional() }).optional() }).strict())

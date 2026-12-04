@@ -180,8 +180,18 @@ export const WORK_SCRIPT = `
     const made = await res.json();
     return call(f.querySelector('button'), '/api/v1/items/' + encodeURIComponent(f.dataset.item) + '/links', { rel: 'waits-on', target: made.key });
   };
+  // Start one like this: one batch action, then the new plan opens.
+  const stampIt = async (f) => {
+    if (!keys.has(f)) keys.set(f, crypto.randomUUID());
+    const date = f.querySelector('[name=date]').value, title = f.querySelector('[name=title]').value.trim();
+    const res = await send(f, 'POST', '/api/v1/items/batch', { actions: [{ verb: 'stamp', item: f.dataset.item, key: keys.get(f), ...(title ? { title } : {}), ...(date ? { [f.querySelector('[name=on]').value]: date } : {}) }] });
+    if (!res.ok) return fail(f, res);
+    const r = (await res.json()).results[0];
+    if (r.status === 'refused') return fail(f, { json: async () => ({ message: r.line }) });
+    location.href = f.dataset.open + encodeURIComponent(r.key);
+  };
   document.addEventListener('submit', (e) => {
-    const f = e.target.closest('form.work-move, form.work-accept, form.work-note-edit, form.work-note-retract, form.work-note[data-api], form.work-part, form.work-unknown, form.work-measure, form.work-attest, form.work-tick');
+    const f = e.target.closest('form.work-stamp, form.work-move, form.work-accept, form.work-note-edit, form.work-note-retract, form.work-note[data-api], form.work-part, form.work-unknown, form.work-measure, form.work-attest, form.work-tick');
     if (!f) return;
     e.preventDefault();
     if (f.classList.contains('work-move')) { const note = f.querySelector('[name=note]')?.value; return call(f, f.dataset.api, { to: f.dataset.to, ...(note ? { note } : {}) }); }
@@ -189,6 +199,7 @@ export const WORK_SCRIPT = `
     if (f.classList.contains('work-attest')) return call(f, f.dataset.api, { points: Number(f.querySelector('[name=points]').value), note: f.querySelector('[name=note]').value.trim() });
     if (f.classList.contains('work-measure')) { const note = f.querySelector('[name=note]').value.trim(); return call(f, f.dataset.api, { value: Number(f.querySelector('[name=value]').value), ...(note ? { note } : {}) }); }
     if (f.classList.contains('work-unknown')) return unknown(f);
+    if (f.classList.contains('work-stamp')) return stampIt(f);
     if (f.classList.contains('work-note-edit')) return call(f, f.dataset.api, { text: f.querySelector('[name=text]').value }, 'PATCH');
     if (f.classList.contains('work-note-retract')) { const reason = f.querySelector('[name=reason]').value.trim(); return call(f, f.dataset.api, reason ? { reason } : {}); }
     if (f.classList.contains('work-tick')) return call(f, f.dataset.api, { criterion: Number(f.dataset.n), [f.querySelector('[name=kind]').value]: f.querySelector('[name=value]').value.trim() });

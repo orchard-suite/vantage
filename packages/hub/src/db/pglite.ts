@@ -17,13 +17,14 @@ const collected = new FinalizationRegistry<undefined>(() => {
 /**
  * An error from a database that could not start for lack of memory, named
  * with what the process holds. A bun process holds only about a hundred of
- * these at once, and a closed one counts until the collector frees it, so
- * the counts tell a process that ran out of room from a test that broke.
+ * these at once, and a closed one counts until the collector frees it. A
+ * start with no memory left aborts the WebAssembly runtime. The counts
+ * tell a process that ran out of room from a test that broke.
  * Any other error passes through as it was.
  */
 export function outOfRoom(e: unknown, now: Held = held): unknown {
   const text = String(e);
-  if (!/out of memory|failed to initialize/i.test(text)) return e;
+  if (!/out of memory|failed to initialize|aborted\(\)/i.test(text)) return e;
   return new Error(`an in-memory Postgres could not start (${text}): this process has started ${now.started} in-memory databases, closed ${now.closed}, and the collector has freed ${now.freed}`, { cause: e });
 }
 

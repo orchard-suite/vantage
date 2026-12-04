@@ -12,15 +12,16 @@ import { standardDeparture } from './standard-departure.ts';
 import { DETECTORS } from './index.ts';
 import { staleReference } from './stale-reference.ts';
 import { doubleKind } from './double-kind.ts';
+import { sizeOverrun } from './size-overrun.ts';
 
-const NONE: Facts = { today: '2026-12-01', ticketWaits: [], runs: [], spend: [], cameBack: [], waits: [], milestones: [], underWay: [], departures: [], lostStewards: [], stale: [], doubles: [] };
+const NONE: Facts = { today: '2026-12-01', ticketWaits: [], runs: [], spend: [], cameBack: [], waits: [], milestones: [], underWay: [], departures: [], lostStewards: [], stale: [], doubles: [], sizes: [] };
 const facts = (x: Partial<Facts>): Facts => ({ ...NONE, ...x });
 
 describe('detectors', () => {
   test('every detector finds nothing in an estate with nothing wrong, and each has its own id', () => {
     for (const d of DETECTORS) expect(d.detect(NONE)).toEqual([]);
     expect(new Set(DETECTORS.map((d) => d.id)).size).toBe(DETECTORS.length);
-    expect(DETECTORS.length).toBe(11);
+    expect(DETECTORS.length).toBe(12);
     // A person's load is a fact shown to them, never an insight (VAN-3088).
     expect(DETECTORS.map((d) => d.id)).not.toContain('owner-load');
   });
@@ -148,5 +149,16 @@ describe('detectors', () => {
     expect(found[0]!.lead).toContain('WEBR holds no items.');
     expect(found[0]!.evidence.map((e) => e.address)).toEqual(['web/requests', 'web/asks']);
     expect(doubleKind.endsWhenGone).toBe('reason');
+  });
+
+  test('size-overrun: most items of one size, on enough of them, took more than one run; a tenth of the share is what changes it', async () => {
+    const fit = (size: string, finished: number, over: number) => ({ scope: 'payments', kind: 'SW', size, finished, over, worst: [{ key: 'SW-7', runs: 4 }] });
+    const found = sizeOverrun.detect(facts({ sizes: [fit('small', 6, 4), fit('medium', 6, 3), fit('large', 4, 4)] }));
+    expect(found.map((x) => [x.subject, x.severity, x.facts['share']])).toEqual([['payments:SW:small', 'low', 6]]);
+    expect(found[0]!.title).toBe('4 of 6 SW items sized small took more than one run');
+    expect(found[0]!.lead).toContain('Split items of size small, or change what the size means.');
+    expect(found[0]!.evidence.map((e) => e.address)).toEqual(['SW#sizes', 'SW-7#runs']);
+    expect(await fingerprint('size-overrun', found[0]!)).toBe(await fingerprint('size-overrun', sizeOverrun.detect(facts({ sizes: [fit('small', 8, 5)] }))[0]!));
+    expect(sizeOverrun.detect(facts({ sizes: [fit('small', 8, 7)] }))[0]!.severity).toBe('medium');
   });
 });

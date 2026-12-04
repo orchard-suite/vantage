@@ -410,7 +410,7 @@ export const LifecycleStateSchema = z
   .strict();
 
 /** One need a move names, or several joined by `|`, any one of which meets it. */
-const NEED_ATOM = '(note|revision|owner|scope|label:[a-z][a-z0-9_]*|link:[a-z][a-z-]*)';
+const NEED_ATOM = '(note|revision|owner|scope|criteria|answered|label:[a-z][a-z0-9_]*|link:[a-z][a-z-]*)';
 const NEED = new RegExp(`^${NEED_ATOM}(\\|${NEED_ATOM})*$`);
 
 export const LifecycleMoveSchema = z
@@ -419,7 +419,7 @@ export const LifecycleMoveSchema = z
     to: z.string(),
     label: text.optional().describe('The move as people say it: approve, send back'),
     who: z.array(z.string()).optional().describe('Who may make it: author (anyone who writes the workspace), holder, asker, owner (the person or team that answers for the item), proof (the hub, when the item\'s proof says so), or a role the kind names. Default author'),
-    needs: z.array(z.string().regex(NEED, 'note, revision, owner, scope, label:<name>, or link:<rel>, or several joined by |')).optional().describe('What the move needs: a note, a content revision to pin, an owner or a scope named on the item, a label that must be set, or a link the item must have; needs joined by | ask for any one of them (note|link:decision)'),
+    needs: z.array(z.string().regex(NEED, 'note, revision, owner, scope, criteria, answered, label:<name>, or link:<rel>, or several joined by |')).optional().describe('What the move needs: a note, a content revision to pin, an owner or a scope named on the item, a Done when list (criteria), every unknown it waits on answered or dropped (answered), a label that must be set, or a link the item must have; needs joined by | ask for any one of them (note|link:decision)'),
     approval: z.boolean().optional().describe('An approval (VAN-2013): never made by the agent that asked for the item, nor by a person on their own submission unless self_approve allows it; the person who asked may approve an agent\'s submission'),
     self_approve: z.boolean().optional().describe('On an approval: a person may approve their own submission here (VAN-2013)'),
     people: z.union([z.boolean(), z.record(z.string().regex(/^[a-z][a-z0-9_]*$/), z.array(z.string().min(1)).min(1))]).optional().describe('For people only: an agent never makes it, so a person makes it themselves. true always, or a label and the values that make it so: { by: [talk, prototype] }'),
@@ -465,7 +465,7 @@ export const KindLabelSchema = z
   .strict();
 
 /** The kinds the hub ships, which a kind may build on. */
-export const BASE_KINDS = ['agentic-work', 'work-item', 'roadmap-item', 'milestone', 'goal', 'proposal', 'risk', 'request', 'insight', 'unknown', 'follow-up', 'delivery-expedited', 'delivery-gated'] as const;
+export const BASE_KINDS = ['agentic-work', 'work-item', 'roadmap-item', 'milestone', 'goal', 'proposal', 'risk', 'request', 'insight', 'unknown', 'follow-up', 'task', 'delivery-expedited', 'delivery-gated'] as const;
 export type BaseKind = (typeof BASE_KINDS)[number];
 
 export const KindSchema = z
@@ -473,7 +473,7 @@ export const KindSchema = z
     prefix: z.string().regex(/^[A-Z][A-Z0-9]{1,11}$/, 'a letter, then upper-case letters and digits, two to twelve long').describe('The key prefix: VAN makes VAN-1, VAN-2'),
     name: z.string().min(1).describe('The kind as people say it: Vantage work'),
     base: z
-      .union([z.enum(BASE_KINDS), z.string().regex(/^[A-Z][A-Z0-9]{1,11}$/, 'a shipped kind (agentic-work, work-item, roadmap-item, milestone, goal, proposal, risk, request, insight, unknown, delivery-expedited, delivery-gated) or another kind\'s prefix')])
+      .union([z.enum(BASE_KINDS), z.string().regex(/^[A-Z][A-Z0-9]{1,11}$/, 'a shipped kind (agentic-work, work-item, roadmap-item, milestone, goal, proposal, risk, request, insight, unknown, follow-up, task, delivery-expedited, delivery-gated) or another kind\'s prefix')])
       .optional()
       .describe("The kind to build on: a kind the hub ships (agentic-work, the workflow for agentic engineering; work-item, roadmap-item, milestone, goal, proposal, risk, request, insight, unknown, or a delivery path: delivery-expedited, delivery-gated), or another kind's prefix in any workspace you can read, whose own chain of bases ends at a shipped kind. This kind takes its labels, roles, parts, and lifecycle, unless this file names its own lifecycle"),
     owner: z.string().regex(/^[a-z][a-z0-9-]*$/).optional().describe('The system that keeps the content; absent when the hub does, and then an item has a Markdown body'),

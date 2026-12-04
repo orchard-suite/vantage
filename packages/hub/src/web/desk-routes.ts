@@ -16,6 +16,7 @@ import type { HomeUser } from './home.ts';
 import { memberWorkspaces } from '../authz.ts';
 import { HttpError, unauthorized } from '../http.ts';
 import { appPage } from './frame.ts';
+import { NEW_PROJECT } from './create.ts';
 import { frameWorkspaces } from './home.ts';
 import { spaceName } from './library.ts';
 import { readDesk, unansweredMentions } from '../desk/read.ts';
@@ -69,7 +70,7 @@ export interface DeskPageInput {
 export async function deskPage(ctx: AppContext, p: Principal, i: DeskPageInput): Promise<string | undefined> {
   const names = namesOf(i.workspaces, p.userId);
   const { desk, mine } = await readDesk(ctx, p, names);
-  if (!desk.rows.length && !desk.mentioned.length && !mine.running.total && !mine.stopped.total && !mine.elsewhere?.error && !i.documents.length) return undefined;
+  if (!desk.rows.length && !desk.mentioned.length && !mine.running.total && !mine.stopped.total && !mine.elsewhere?.error && i.documents.every((d) => d.form === 'kind')) return undefined;
   const tab = TABS.find((t) => t === i.tab) ?? 'all';
   const list = rowsOf(desk, tab);
   const row = list.find((r) => r.id === i.open) ?? list[0];
@@ -79,7 +80,7 @@ export async function deskPage(ctx: AppContext, p: Principal, i: DeskPageInput):
   ctx.log.debug('desk.render', { userId: p.userId, rows: desk.rows.length, tab, open: row?.id ?? null });
   const body = deskBody({ desk, mine, floor: { working: floor.working, stopped: floor.stopped, reader: p.userId }, told, jobs: { runs: jobRunsSince, acts }, tab, ...(row ? { open: row.id } : {}), stage, names });
   return appPage(
-    { title: desk.counts.all ? `Desk (${desk.counts.all})` : 'Desk', nonce: i.nonce, ...(i.csrf ? { csrf: i.csrf } : {}), user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'home' }, agents: i.agents, crumbs: [{ label: 'Desk' }], body },
+    { title: desk.counts.all ? `Desk (${desk.counts.all})` : 'Desk', nonce: i.nonce, ...(i.csrf ? { csrf: i.csrf } : {}), user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'home' }, agents: i.agents, crumbs: [{ label: 'Desk' }], actions: [NEW_PROJECT], body },
     DESK_SCRIPT + DESK_JOBS_SCRIPT + LIVE_SCRIPT,
   );
 }

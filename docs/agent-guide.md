@@ -2547,9 +2547,11 @@ views:
   Standing in opens no approval and makes nobody a worker of the item.
 - `needs` is `note`, `revision` (the content revision the move is about),
   `owner` or `scope` (named on the item first), `label:<name>` (a label
-  that must be set first), or `link:<rel>` (a link the item must have,
-  such as `link:duplicates`). Needs joined by `|` ask for any one of
-  them: `note|link:decision` is met by a note or by a decision link.
+  that must be set first), `link:<rel>` (a link the item must have,
+  such as `link:duplicates`), `criteria` (a `## Done when` list in its
+  body), or `answered` (no open unknown it waits on). Needs joined by `|`
+  ask for any one of them: `note|link:decision` is met by a note or by a
+  decision link. A refusal names every need the move lacks at once.
 - `approval: true`: an approval (VAN-2013). The agent that asked for the
   item never makes it. The person who asked may approve an agent's
   submission. A person approves their own submission (the report-done
@@ -2559,7 +2561,12 @@ views:
   does. An approval keeps what the item rests on (VAN-3111), each with
   the version it had: every item above it, every record it and that
   chain link, every box it adds, changes, or retires, and the edition
-  of the standard for its scope. Read it at `SW-12#footing`.
+  of the standard for its scope. Read it at `SW-12#footing`. Code moves
+  a box too: when a release carries a commit that names an item and
+  touched files the box's evidence ties name (guide#docs-that-stay-true),
+  work approved on that box or a box around it reads stale, and
+  `#footing` names the release (`github.com/acme/shop@v1.4.0`) and the
+  items it shipped. An item's own commits never make it stale.
 - `people: true`: a person makes it themselves; an agent acting for them
   is refused. `people: { by: [talk, prototype] }` does so only where the
   item's label `by` holds one of those values; the label is the kind's,
@@ -2578,8 +2585,8 @@ on:
 | State | Class | Who moves it on |
 |---|---|---|
 | `triage` | not started | the owner, or an agent delegated triage: accept, decline (note), duplicate (`link:duplicates`) |
-| `shaping` | not started | an agent drafts; the owner approves into `ready` (people only) |
-| `ready` | not started | an author starts it; back to `shaping` with a note |
+| `shaping` | not started | an agent drafts; the owner approves into `ready` (people only), once it has a Done when, a `size`, and no open unknown it waits on |
+| `ready` | not started | an author starts it, unless it is stale; back to `shaping` with a note |
 | `building` | in progress | its holder asks for a check (note), or sends it back to `shaping` |
 | `verifying` | in progress | an independent checker passes it (note), or fails it to `building` or `shaping` (note) |
 | `shipping` | in progress | proof: a release tag carries every commit |
@@ -2740,15 +2747,19 @@ the item that replaced it.
   Each note names its id, which edits or retracts it
   (guide#notes-on-an-item).
   A parent's `SW-12#frontier` is where its plan stands (VAN-0007): the
-  open parts under it, at any depth, and the open items they wait on (an
-  unknown, most often), split three ways. Now: what can be decided or
+  open parts under it, at any depth, and the open items they and it wait
+  on (an unknown, most often), split three ways. An outcome still being
+  charted has one before it has a part: the unknowns it waits on. Now: what can be decided or
   built now (not blocked, not stale, nobody holds it, and shaped), the
   one that frees the most first, each with how many it frees (the items
   it is the last open blocker of). Waits: what is blocked, with what it
   waits on. Not shaped yet: parts short of the approval their kind
   draws. Its head line counts each, and the work already held or stale.
   Nothing is stored: a link or a move changes it. The item's page shows
-  the same, under its parts.
+  the same, under its parts, and its owner answers an open unknown there
+  in one move. An open outcome whose kind takes parts has Plan this on
+  its owner's view of its page: it delegates the outcome to the owner's agents with a
+  note to the next round to chart it (guide#unknowns).
   A stale item's card says what moved, each with its link (`stale:`),
   and `SW-12#footing` lists what its approval rests on and what moved
   since. Its owner, or an agent that writes its workspace, reads what
@@ -2759,7 +2770,8 @@ the item that replaced it.
   of that name, and `version` only the version you read: a refusal says
   it moved again since. An item with nothing moved, or never approved,
   is refused. When it no longer holds, move it back to `shaping` with a
-  note. `SW-12#footing` shows, for each record and item above that
+  note. A stale item cannot start: its move from a not-started state into
+  work is refused until it holds again or goes back to be shaped. `SW-12#footing` shows, for each record and item above that
   changed, the text approved beside the text now.
 - Whoever changes the ground says what it shakes (VAN-0007). A change
   that would make approved work stale asks its writer first: a record
@@ -2816,6 +2828,48 @@ the item that replaced it.
   that says why, and the history keeps which were open. The item's page
   and the Desk's check show each criterion with what met it; a person who
   writes the workspace ticks or opens one on the page.
+- Work changes shape in one act each (VAN-0007), through `vantage_item`:
+  - `{"item": "SW-12", "promote": {"criterion": 2}}` makes an open
+    criterion a part: a new item under SW-12, the line's words its title,
+    and the line leaves the list. `kind` picks the part's kind when SW-12's
+    kind takes more than one.
+  - `{"item": "SW-14", "demote": {}}` folds a part with no work of its own
+    (not started, never run or held, nothing met, no proof, no parts) into
+    its parent: its title becomes the parent's last criterion, and it is
+    dropped.
+  - `{"item": "SW-12", "split": {"into": [{"title": "Cache the list
+    prices", "links": [{"rel": "decision", "target": "SHOP-2001"}]},
+    {"title": "Cache the sale prices"}], "note": "why"}}` makes 2 to 10
+    items of its kind under its parent. Each carries a `split` event that
+    names SW-12 and the links of SW-12 it keeps (only links SW-12 holds;
+    link others after), and a came-from link to it. SW-12 is dropped.
+    Move its open parts first.
+  - `{"item": "SW-15", "merge": {"into": "SW-12", "note": "why"}}` carries
+    SW-15's notes and links over to SW-12 of the same kind, links SW-15 to
+    it as `duplicates`, and closes it in the lifecycle's duplicate state, or
+    its drop.
+
+  Each closing move passes the gate. Where the lifecycle draws no parked
+  state from an approved one, the item goes back to be shaped first, with
+  the same note. Reshaped approved work is approved again: a piece starts
+  where a new item of its kind starts, and a kept item that was approved
+  goes back to be shaped. A proposal carries each as a change.
+
+- A plan that worked is the template (VAN-0007). `{"item": "PLAN-4",
+  "stamp": {"start": "2026-03-02", "title": "Open the south store"}}`
+  starts a new plan like PLAN-4: PLAN-4 and every part under it, at any
+  depth, as new work in the same kinds, each at its kind's first state.
+  It copies titles, bodies with their Done when, labels, owners, scopes,
+  and the waits-on links among those parts. It copies no history, notes,
+  ticks, proof, holders, or state, and leaves a wait on anything outside
+  the plan behind. `start` moves the plan's earliest date there, or `end`
+  its latest, and every other date moves the same number of days; with
+  neither, the dates stay. The new plan links `came-from` PLAN-4. The
+  answer names the new keys, the first 20, and the read that lists the
+  rest. Dropped parts stay behind; at most 200 items. `{"item": "PLAN-4",
+  "starter": true}` lists it as a starter of its space: create's item
+  form shows the space's starters, each opening its Start one like this.
+  Each is a person who writes the space's act; the page has both.
 
 - An item has one owner, who answers for it: they approve it, answer its
   questions, and are told when it waits for them or slips. In the text it is `owner:
@@ -3072,7 +3126,8 @@ note you may change has Edit or retract under it.
 ### Agents on items
 
 - `vantage_queue` (through `vantage_tool`) lists what you may pick up,
-  oldest first, each with what to read first and the last handoff note:
+  oldest first, each with what to read first, the last handoff note,
+  and a note its owner left for the next run (`for the next run:`):
   the items an owner delegated to agents acting for your person or to you
   by name, and the items a role you hold waits on. An item nobody
   delegated is never offered; you take work a person kept only when they
@@ -3655,6 +3710,8 @@ policy.
     - { id: c5, do: link, item: PLAN-3, rel: waits-on, target: PLAN-1 }
     - { id: c6, do: drop, item: PLAN-7, note: Nobody reads them. }
     - { id: c7, do: report, item: SW-12, note: The cache warms on deploy and its release shipped., proof: [SW-9] }
+    - { id: c8, do: split, item: SW-14, into: [{ title: Cache the list prices }, { title: Cache the sale prices }] }
+    - { id: c9, do: merge, item: SW-16, into: SW-15 }
   ```
   ````
 
@@ -3667,7 +3724,11 @@ policy.
   takes it). Accepting a report links its proof and makes the item's
   move into done as the person who accepts, through the gate: they
   stand in for a holder nobody is, and the item is attested until its
-  proof certifies it. Each change resolves against the plan when it is written,
+  proof certifies it. `promote` (`criterion`, `kind`), `demote`,
+  `split` (`into`, `note`), and `merge` (`into`, `note`) reshape work as
+  the `vantage_item` actions of the same names do (guide#working-with-items),
+  each as its events naming the proposal.
+  Each change resolves against the plan when it is written,
   and one that names nothing there, or a value its kind refuses, is
   refused with its id.
 - It records the plan it was made against: each item it changes, at its
@@ -4086,8 +4147,18 @@ kind: { prefix: SHOPU, name: Shop unknowns, base: unknown }
   before you build on a guess: `{"item": "SW-12", "link": {"rel":
   "waits-on", "target": "SHOPU-3"}}` after you write it to the kind.
 - A person names one from an item's page (Add an unknown it waits on):
-  it files the unknown and links the item to it in one go. You write
-  one to the kind's prefix, with a title that is the question and `by`.
+  it files the unknown and links the item to it in one go, and answers
+  one there, on the item's frontier. You write one to the kind's
+  prefix, with a title that is the question and `by`.
+- Chart an outcome too big to plan in one session before anyone builds
+  it: name where it ends, file each unknown you can state now and link
+  the outcome to it (`waits-on`), link the unknowns that wait on one
+  another, and write what nobody can state yet into its body as not yet
+  known. Build nothing. Its `#frontier` then says what to find out
+  first. A card whose `for the next run:` says to plan it asks for this.
+- Work one unknown as one session: claim it, find the answer (or bring
+  it to the person who can), answer it with a note or a decision link,
+  and file the unknowns and parts the answer made clear.
 - A forecast neither measures nor forecasts an unknown.
 
 ### Follow-ups
@@ -4114,6 +4185,32 @@ kind: { prefix: ADAF, name: Follow-ups, base: follow-up }
   with a `vantage_write` to the kind's prefix, and link the journal
   day's line to its key. A follow-up can be restricted on its own.
 - A forecast neither measures nor forecasts a follow-up.
+
+### Tasks
+
+A task is a thing a person does, with no shaping and no proof behind it
+(VAN-0007). Kinds of tasks build on the shipped `task`: `todo`, `doing`,
+and `done`, any move by the kind's authors or the task's owner, with a
+`due` date the hub reads like any due date.
+
+- Every personal space has a task list from its first day, a kind
+  named Tasks the hub writes for it (`ADAT` for a person whose space is
+  `ada`). When your person asks you to note a thing they must do, file it
+  there with a `vantage_write` to its prefix, with `due` when they gave a
+  date. Outline their space to find the prefix.
+- A space may keep several task lists, one for each project; a task
+  list is no front door, so a space is not limited to one.
+- A person starts a project in one act, from the Desk, a space, or
+  create (C, then Project): a name, and a starter. Blank is one task
+  list named for the project; a plan is outcomes (a kind on
+  `roadmap-item`) with a task list as their parts, and the space's
+  unknowns. From the Desk it makes a new space named for the project.
+  The hub writes the kinds; nobody writes a file. `POST
+  /api/v1/projects` with `{name, starter: tasks|plan, space?}` does the
+  same. You make a kind for a person with a `vantage_write` of its file,
+  as before.
+- From any page, C opens create with the page's space, or the person's
+  own, and its task list first: a title and Enter add a task.
 
 ### Goals
 
@@ -4802,6 +4899,12 @@ anyone for an estimate.
   that is sooner, per kind, per owner, and per agent (an item counts for
   every agent that claimed it), with the 50th and 85th percentiles. Read a
   kind's flow, by owner and agent: `vantage_outline PLAN#flow`.
+- **Sizes against runs.** A size promises an item fits one sitting
+  (VAN-0007), and each run record (`finish`) counts on the item.
+  `vantage_outline SW#sizes` reads, for each size of the kind, how many
+  items finished in the last 90 days with a run record, how many took
+  more than one run and the median, and the open items already past
+  one. Read it before you size new work.
   Milestones, risks, requests, proposals, and insights are not work a
   lane finishes; flow and forecasts leave them out.
 - **An item's forecast.** Every open work item gets a range, `50% by
@@ -4899,6 +5002,11 @@ views: []
   - `run-trouble`: an agent's runs on one item came to nothing three
     times since it last moved (a claim that lapsed or was let go with no
     run record, or a run record with no proof);
+  - `size-overrun`: most of a kind's items of one size finished in a
+    scope in the last 90 days (five or more, with a run record) took
+    more than one run. A size promises one sitting; its act is to split
+    items of that size, or change what the size means there. It ends
+    on its own once the share falls back;
   - `spend-rise`: the week under way's run cost on a scope is more than
     half again the mean of the four weeks before, and more than any of
     them;
@@ -5016,7 +5124,8 @@ A program is a scope in the tree. Start from one read, at
   owner; the roadmap by horizon with each item's state; milestones on
   track or at risk with their forecasts; the critical path and its
   slack; chains held by an open wait; overdue and aging work (in
-  progress with no move for 14 days); questions and reviews waiting on
+  progress with no move for 14 days); open work that took more than
+  one run (a size promises one sitting); questions and reviews waiting on
   people; open risks by exposure; requests not triaged; proposals
   waiting; open insights; departures from the scope's standard (lines
   refused for a departure, and exceptions in force); and agent load and
@@ -5028,7 +5137,7 @@ A program is a scope in the tree. Start from one read, at
   program/<scope>#<part>`, which answers the part whole (up to 20 rows a
   list, with its total and the call that reads past it). The parts:
   `#outcome`, `#roadmap`, `#milestones`, `#critical-path`, `#waits`,
-  `#late`, `#unreported`, `#unproven`, `#asks`, `#risks`, `#requests`, `#proposals`, `#insights`,
+  `#late`, `#overruns`, `#unreported`, `#unproven`, `#asks`, `#risks`, `#requests`, `#proposals`, `#insights`,
   `#standard`, `#agents`, `#programs`, and `#since`. On a large program
   the card gives up rows, never a part.
 - **At any level.** A department or the organization is read the same

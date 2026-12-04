@@ -71,7 +71,8 @@ describe('moving a diagram between workspaces', () => {
     const moved = await t.json(`/api/v1/documents/${pat.doc.id}/move`, { method: 'POST', headers: admin.headers, body: JSON.stringify({ workspace: team.slug }) });
     expect(moved.status).toBe(200);
     expect(moved.body['url']).toBe(`/w/${team.slug}/${pat.doc.slug}`);
-    expect((await t.json(`/api/v1/workspaces/${pat.ws.slug}/documents`, { headers: pat.me.headers })).body['documents']).toEqual([]);
+    // Only the task list the hub gave the space stays.
+    expect(((await t.json(`/api/v1/workspaces/${pat.ws.slug}/documents`, { headers: pat.me.headers })).body['documents'] as { slug: string }[]).map((d) => d.slug)).toEqual(['tasks']);
     const there = (await t.json(`/api/v1/workspaces/${team.slug}/documents/${pat.doc.slug}/versions`, { headers: admin.headers })).body['versions'] as unknown[];
     expect(there.length).toBe(1);
     const pubs = (await t.json(`/api/v1/workspaces/${team.slug}/publications`, { headers: admin.headers })).body['publications'] as { name: string }[];

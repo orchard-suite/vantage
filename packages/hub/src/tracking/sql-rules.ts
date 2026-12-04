@@ -33,6 +33,10 @@ const SEAM_MOVED = `select 1 from jsonb_to_recordset(i.footing -> 'records') f(i
   where r.status = 'accepted' and r.accepted_at > (i.footing ->> 'at')::timestamptz and not (i.footing -> 'records') @> jsonb_build_array(jsonb_build_object('id', r.id))
     and not exists (select 1 from item_links il where il.item_id = i.id and il.rel = 'decision' and il.target = r.id)`;
 
+/** A release that shipped code under a pinned box since the pin, by a commit that does not name the item, that no verdict judged (VAN-0007). */
+const CODE_MOVED = `select 1 from jsonb_to_recordset(i.footing -> 'boxes') f(id text, v text) join box_shipments s on s.thing_id = f.id
+  where s.at > (i.footing ->> 'at')::timestamptz and not (i.key = any(s.items)) and not coalesce(i.footing -> 'shipped', '[]'::jsonb) ? (s.repository || '@' || s.tag)`;
+
 /** The item (aliased `i`, its kind `k`) is open and past the approval that pinned its footing: no approval leaves the state it stands in. */
 export const PINNED = `(i.footing is not null and i.class not in ('done', 'parked')
   and not exists (select 1 from jsonb_array_elements(k.definition -> 'moves') sm where sm ->> 'from' = i.state and coalesce((sm ->> 'approval')::boolean, false)))`;
@@ -44,4 +48,4 @@ export const PINNED = `(i.footing is not null and i.class not in ('done', 'parke
  * queue, and a claim read this one rule.
  */
 export const STALE = `(${PINNED}
-  and (exists (${ITEM_MOVED}) or exists (${RECORD_MOVED}) or exists (${BOX_MOVED}) or exists (${STANDARD_MOVED}) or exists (${SEAM_MOVED})))`;
+  and (exists (${ITEM_MOVED}) or exists (${RECORD_MOVED}) or exists (${BOX_MOVED}) or exists (${STANDARD_MOVED}) or exists (${SEAM_MOVED}) or exists (${CODE_MOVED})))`;

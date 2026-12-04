@@ -9,6 +9,7 @@ import type { Db } from '../db/db.ts';
 import type { Role } from '../auth/principal.ts';
 import { dayOf } from '../day.ts';
 import { classOf, rootOf, stateOf, type KindDef } from './kinds.ts';
+import type { Ground } from './ground.ts';
 import type { EventData, ItemState } from './state.ts';
 import type { Named } from './store.ts';
 import { isOwner } from './owner.ts';
@@ -74,8 +75,8 @@ export interface Given {
   readonly revision?: string | undefined;
   /** The day the mover attests the work was done, YYYY-MM-DD (VAN-3038). */
   readonly on?: string | undefined;
-  /** The criteria of its Done when not met yet, each as `n. words` (VAN-0007). */
-  readonly open?: readonly string[] | undefined;
+  /** What the item stands on (VAN-0007): its criteria, the unknowns it waits on, and whether it is stale. */
+  readonly ground: Ground;
 }
 
 /**
@@ -103,14 +104,16 @@ export function peopleOnly(move: LifecycleMove, labels: Readonly<Record<string, 
 }
 
 /** One need as a refusal says it, and the line for a person. */
-function needWords(n: string): { readonly why: string; readonly say: string } {
+function needWords(n: string, ground: Ground): { readonly why: string; readonly say: string } {
   if (n.startsWith('label:')) return { why: `label ${n.slice(6)} set first`, say: `Set ${n.slice(6)} first.` };
   if (n.startsWith('link:')) return { why: `a ${n.slice(5)} link first`, say: 'Add the link it needs first.' };
+  if (n === 'answered') return { why: `every unknown it waits on answered or dropped first (${ground.unknowns.join(', ')})`, say: 'Answer what it waits on first.' };
   const words: Readonly<Record<string, { why: string; say: string }>> = {
     note: { why: 'a note', say: 'Add a note first.' },
     revision: { why: 'the content revision it is about', say: 'Add the version first.' },
     owner: { why: 'an owner named first (owner: me, an email, or team:<slug>)', say: 'Set an owner first.' },
     scope: { why: 'a scope named first (scope: <id> from the scope tree)', say: 'Set an area first.' },
+    criteria: { why: 'a Done when list first: the bullets under a "## Done when" heading in its body are its criteria', say: 'Say what done looks like first.' },
   };
   return words[n] ?? { why: n, say: `Add ${n} first.` };
 }
@@ -123,6 +126,8 @@ function met(n: string, item: ItemState, given: Given): boolean {
   if (n === 'scope') return !!item.scope;
   if (n.startsWith('label:')) return item.labels[n.slice(6)] !== undefined;
   if (n.startsWith('link:')) return item.links.some((l) => l.rel === n.slice(5));
+  if (n === 'criteria') return given.ground.criteria > 0;
+  if (n === 'answered') return given.ground.unknowns.length === 0;
   return true;
 }
 
@@ -235,19 +240,20 @@ export function checkMove(def: KindDef, item: ItemState, to: string, caller: Cal
   if (peopleOnly(move, item.labels) && caller.agent) return refuse(`${move.label ?? 'this move'} is for people only; an agent never makes it, so ask your person to make it themselves`, 'Only a person can do this.');
   if (!mayMake(move, item, caller, members)) return refuse(`${move.label ?? `the move to ${to}`} is for ${(move.who ?? ['author']).join(' or ')}`, "You can't make this move.");
   if (closesForHolder(def, move, item, caller, members) && !given.note?.trim()) return refuse(`nobody holds ${item.key}, so you ${move.label ?? 'close'} it for its holder as its owner, and that needs a note that says why it is done (VAN-3117)`, 'Say why it is done.');
-  for (const n of move.needs ?? []) {
+  // Every need it lacks, named at once, so one answer says all that is missing.
+  const lacks = (move.needs ?? []).filter((n) => !n.split('|').some((x) => met(x, item, given))).map((n) => {
     const choices = n.split('|');
-    if (choices.some((x) => met(x, item, given))) continue;
-    if (choices.length === 1) {
-      const w = needWords(n);
-      return refuse(`${move.label ?? `the move to ${to}`} needs ${w.why}`, w.say);
-    }
+    if (choices.length === 1) return needWords(n, given.ground);
     // A choice of needs reads as one: a note or a decision link first.
-    const any = choices.map((x) => needWords(x).why.replace(/ first\b.*$/, '')).join(' or ');
-    return refuse(`${move.label ?? `the move to ${to}`} needs ${any} first`, `Add ${any} first.`);
-  }
+    const any = choices.map((x) => needWords(x, given.ground).why.replace(/ first\b.*$/, '')).join(' or ');
+    return { why: `${any} first`, say: `Add ${any} first.` };
+  });
+  if (lacks.length) return refuse(`${move.label ?? `the move to ${to}`} needs ${lacks.map((w) => w.why).join('; and ')}`, lacks[0]!.say);
+  // Work starts only on ground that still holds (VAN-0007): a stale item is judged before anyone builds it.
+  if (given.ground.stale && classOf(def, item.state) === 'not-started' && classOf(def, to) === 'in-progress') return refuse(`${item.key} is stale: what its approval rests on moved since (read ${item.key}#footing), so it cannot start until its owner says it still holds (holds) or sends it back to be shaped`, 'What it rests on changed. Check it still holds first.');
   // A pass with a criterion still open says why in its note (VAN-0007).
-  if (given.open?.length && passes(def, move) && !given.note?.trim()) return refuse(`${item.key} has ${given.open.length === 1 ? 'a criterion' : `${given.open.length} criteria`} of its Done when open (${given.open.join('; ')}); ${move.label ?? 'this move'} with one open needs a note that says why, or tick each with its evidence first`, 'Say why it passes with a criterion still open.');
+  const unmet = given.ground.open;
+  if (unmet.length && passes(def, move) && !given.note?.trim()) return refuse(`${item.key} has ${unmet.length === 1 ? 'a criterion' : `${unmet.length} criteria`} of its Done when open (${unmet.join('; ')}); ${move.label ?? 'this move'} with one open needs a note that says why, or tick each with its evidence first`, 'Say why it passes with a criterion still open.');
   if (given.on !== undefined) {
     if (!attests(def, move)) return refuse(`${move.label ?? `the move to ${to}`} takes no day (on); only a report-done move says when the work was done`, 'This step takes no date.');
     const today = dayOf();

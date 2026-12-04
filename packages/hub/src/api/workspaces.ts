@@ -21,6 +21,7 @@ import { listReviews } from '../worker/review.ts';
 import { levelOf } from '../scopes/level.ts';
 import { alone } from '../areas/area.ts';
 import { setRole } from '../workspace-members.ts';
+import { PROJECT_STARTERS, startProject, type ProjectStarter } from '../tracking/projects.ts';
 
 const Settings = z
   .object({
@@ -57,7 +58,14 @@ export function workspaceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
     return c.json({ ...made, kind: 'team', role: 'author' }, 201);
   });
 
-  reg.add({ method: 'get', path: '/workspaces/:workspace', summary: "One workspace, with its owner's email, the address of the standard that binds it (standard/<scope>, VAN-5007), its level and work kind (VAN-2015); authors also see its grants, each set by hand or kept by the scope tree, and its filers (VAN-2027)", tag: 'workspaces', params: ['workspace'], auth: 'viewer' });
+  reg.add({ method: 'post', path: '/projects', summary: 'Start a project in one act (VAN-0007): its name and a starter (tasks, a task list; plan, outcomes with tasks under them and unknowns), in a space the caller writes or, with no space, in a new team workspace named for it. The hub writes the kinds behind it', tag: 'workspaces', body: { name: 'the project', starter: 'tasks | plan', space: 'optional workspace slug' }, responses: { '201': 'started: the space and the kinds made, the one to open first leading', '403': 'not allowed to write the space or to make a team workspace' } });
+  app.post('/projects', async (c) => {
+    const p = principal(c);
+    const input = await body(c, z.object({ name: Name, starter: z.enum(PROJECT_STARTERS.map((s) => s.id) as [ProjectStarter, ...ProjectStarter[]]), space: Slug.optional() }));
+    return c.json(await startProject(ctx, p, who(p), input), 201);
+  });
+
+  reg.add({ method: 'get', path: '/workspaces/:workspace', summary: "One workspace, with its owner's email, the address of the standard that binds it (standard/<scope>, VAN-5007), its level and work kind (VAN-2015); authors also see its grants, each set by hand or kept by the scope tree", tag: 'workspaces', params: ['workspace'], auth: 'viewer' });
   app.get('/workspaces/:workspace', async (c) => {
     const ws = await requireWorkspace(ctx.db, c.get('principal'), c.req.param('workspace'), 'viewer');
     const grants = ws.granted === 'author' ? await ctx.db.query("select id, role, subject_kind, subject_id, origin, via, created_at from grants where workspace_id = $1 union all select id, 'filer', subject_kind, subject_id, 'hand', null, created_at from filers where workspace_id = $1 order by created_at", [ws.id]) : undefined;

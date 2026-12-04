@@ -1,7 +1,7 @@
 ---
 name: roadmap
 description: "Plan a roadmap in Vantage at your level and the ones above and below it: outcomes, sizes, order, parts. Use to plan, prioritise, or sequence work, or to check a roadmap's health (--review)."
-argument-hint: "[--review] [kind or program]"
+argument-hint: "[--review | --chart <item>] [kind or program]"
 ---
 
 # Roadmap
@@ -11,10 +11,13 @@ workspace. Read `guide#roadmaps` and `guide#working-with-items` once per
 session: they hold the text form, the labels, and the links. Vantage is
 the ledger. There is no local copy to sync and no tracker to write.
 
-Two modes, never mixed in one pass:
+Three modes, never mixed in one pass:
 
 - **Plan** (`/roadmap`, the default): shape what the roadmap should say,
   show it, and write it once the person says yes.
+- **Chart** (`/roadmap --chart <item>`): map an outcome too big for one
+  session before anyone plans its parts (step 9). It also answers a
+  card whose `for the next run:` note says to plan the item.
 - **Review** (`/roadmap --review`): read only. Report what is unhealthy and
   write nothing.
 
@@ -71,6 +74,12 @@ and plan around it.
   strategy, a stale list). Never ask again for what is already there.
 - Search before you make anything: `vantage_find` the outcome's key words
   `in:` the kind. Running the skill twice must never make an item twice.
+- When the work repeats a plan that ran before (a store install, an
+  onboarding, a month-end close), start from it instead of shaping anew:
+  one `vantage_item` action, `{"item": "PLAN-4", "stamp": {"start":
+  "2026-03-02"}}`, with the anchor date the person gave
+  (`guide#working-with-items`). Then shape only what differs. Mark a plan
+  that should be reused `starter: true` when the person asks.
 
 ## 4. Shape the plan
 
@@ -84,7 +93,9 @@ Each step is a proposal the person can change, never a silent choice.
    words a person outside the team could check: what they see, count, or
    can now do. When an item has none, ask until it does, or cut it: What
    does done look like? Who notices when it lands? What breaks if it
-   never does?
+   never does? Write it as a `## Done when` list: on an agentic work
+   kind, approval into ready needs one, a `size`, and every unknown the
+   item waits on answered (VAN-0007).
 3. **Argue against the plan.** Reread it as a contrarian. Merge near
    duplicates. Cut scope the outcome does not need. Name an item larger
    than its outcome. Flag one that boils the ocean.
@@ -94,7 +105,9 @@ Each step is a proposal the person can change, never a silent choice.
    across a service and its pages; `XL` architecture across several
    surfaces. Work people do by hand is sized by its owner, never on these
    bands. A parent's size is its parts', so a parent with parts carries
-   none. With nothing better: an undecomposed outcome is `XL`.
+   none. Read `<WORKKIND>#sizes` first: what each size took in runs
+   there. A size most of whose items took more than one run no longer
+   fits one sitting; size down, or split. With nothing better: an undecomposed outcome is `XL`.
 5. **Break up every `XL`.** It is an outcome wearing a task's name.
    Propose its parts, in the kind below, as rows of the table you show,
    each sized. Propose them even while its outcome is still a question:
@@ -169,6 +182,12 @@ only after the person says yes, and only what they agreed to:
   body. On a laptop, many items at once: `vantage_checkout` the prefix
   and write files under `work/<KIND>/`, then `vantage_sync`.
 - A change: `vantage_patch` the title, a label, or the body.
+- A change of shape, in one act each (`guide#working-with-items`): a
+  criterion that is really work becomes a part (`promote`), a part with
+  no work of its own goes back to its parent's Done when (`demote`), an
+  item too big splits into pieces that keep the links you pick
+  (`split`), and near duplicates merge (`merge`). Never remake an item
+  by hand and drop the old one: that loses its history and its links.
   A new body above approved parts is refused until you mark each part
   in the header: `touches: { SW-12: holds }` when it still holds, or
   `reshape` to send it back to be shaped. Read each part first.
@@ -216,6 +235,9 @@ work, and open insights below, and names the read for each part.
 - items with no outcome, or an outcome no one outside could check;
 - `now` items with no size, or with no parts when they are `L` or `XL`;
 - an `XL` with no parts;
+- open items past one run (`program/<scope>#overruns`), and sizes that
+  no longer fit one sitting (`<WORKKIND>#sizes`, a `size-overrun`
+  insight), each with the split or the resize that would fix it;
 - a `waits-on` that loops, or points at something dropped or shipped late;
 - a `now` item waiting on a `later` one, or placed before an item it
   waits on;
@@ -256,6 +278,35 @@ What changed, level by level: made, changed, linked, left alone, and what
 still needs the person. Give the board's link, the `board:` line of the
 kind's outline. Say plainly
 whether running the skill again would change anything.
+
+## 9. Chart a foggy outcome
+
+An outcome nobody can break into parts yet is charted first, never
+built on a guess (VAN-0007). Its owner may hand it to you with Plan this
+on its page; the card then says so for the next run.
+
+1. Read the outcome, its links, and `<ITEM>#frontier`. Find the space's
+   unknown kind (`vantage_outline` the workspace: a kind on `base:
+   unknown`). With none, say so and stop: making one is its owner's call.
+2. **Name the destination.** Make sure the body says what done looks
+   like, as a `## Done when` list. When it does not, write the draft
+   and say so.
+3. **File what you can state.** Each question the plan cannot answer yet
+   is one unknown: its title is the question, and its `by` says how it
+   gets answered (`talk`, `research`, `prototype`, `errand`). Search the
+   kind first, so a second run files nothing twice. Link the outcome
+   `waits-on` each one, and an unknown that cannot be answered before
+   another `waits-on` that one.
+4. **Write the rest down.** What nobody can state as a question yet goes
+   into the body under `## Not yet known`, in plain words.
+5. **Build nothing, and file no parts** the unknowns would change. A part
+   that is clear now, and stays clear whatever the answers, may be filed.
+6. **Answer what is yours.** A `research` or `errand` unknown you can
+   answer now in a few reads, answer with a note. Leave `talk` and
+   `prototype` to people.
+7. Read `<ITEM>#frontier` again and end with it: what to find out first,
+   and who holds each `talk` unknown. A delegated run ends with a handoff
+   that says the same.
 
 ## Gaps
 

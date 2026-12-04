@@ -51,6 +51,32 @@ export function partsSection(key: string, r: Related, author: boolean, partKinds
 export interface UnknownKind {
   readonly prefix: string;
   readonly by: readonly string[];
+  /** Its answer move, from where an open unknown stands to where an answer takes it. */
+  readonly answer?: { readonly from: string; readonly to: string } | undefined;
+}
+
+/** What Plan this hands the owner's agents with an outcome (VAN-0007): the roadmap skill's chart mode, which builds nothing. */
+export const CHART_NOTE = 'Plan this: chart it with the roadmap skill in chart mode. Name the destination, file each unknown you can state now and link what waits on what, and write the rest into the body as not yet known. Build nothing.';
+
+/** Plan this (VAN-0007): its owner hands the outcome to their agents with the chart note for the next run, two writes in one batch. `stamp` makes each press its own. */
+export function chartButton(key: string, stamp: number): string {
+  const body = { actions: [{ verb: 'put', item: key, delegate: true, key: `chart-${key}-${stamp}-d` }, { verb: 'note', item: key, text: CHART_NOTE, to: 'next', key: `chart-${key}-${stamp}-n` }] };
+  return `<button class="btn sm" type="button" data-work="/api/v1/items/batch" data-body="${escapeHtml(JSON.stringify(body))}" title="Hand it to your agents to chart: its destination, its unknowns, and what waits on what">${ico('layers', 14)}Plan this</button>`;
+}
+
+/** Start one like this (VAN-0007): a new plan like this one, its dates moved to one anchor; and the mark that lists it among its space's starters. */
+export function stampForm(key: string, workspace: string, starter: boolean): string {
+  const mark = { actions: [{ verb: 'starter', item: key, on: !starter, key: `starter-${key}-${!starter}` }] };
+  const toggle = `<button class="btn sm" type="button" data-work="/api/v1/items/batch" data-body="${escapeHtml(JSON.stringify(mark))}">${starter ? 'Stop listing it as a starter' : 'List it as a starter'}</button>`;
+  const form = `<form class="work-stamp" data-item="${escapeHtml(key)}" data-open="/w/${encodeURIComponent(workspace)}/work/"><label class="sr-only" for="stamp-title">The new plan's title</label><input class="field" id="stamp-title" name="title" maxlength="80" placeholder="The new plan's title"><label class="sr-only" for="stamp-on">Which date you know</label><select class="field" id="stamp-on" name="on"><option value="start">Starts on</option><option value="end">Ends on</option></select><label class="sr-only" for="stamp-date">The date</label><input class="field" type="date" id="stamp-date" name="date"><button class="btn sm primary">Start one like this</button></form>`;
+  const how = `<p class="none">A copy of ${escapeHtml(key)} and every part under it, as new work: titles, descriptions, labels, owners, and what waits on what. Every date moves with the one you give.${starter ? ' Its space lists it as a starter where people add work.' : ''}</p>`;
+  return `<details class="item-quiet" id="stamp"><summary>${ico('layers', 14)}Start one like this</summary>${form}${how}<p class="work-actions">${toggle}</p></details>`;
+}
+
+/** Answer an open unknown in place, with the note that says what was found. */
+function answerForm(key: string, to: string): string {
+  const id = `answer-${key}`;
+  return `<details class="item-quiet"><summary>Answer</summary><form class="work-move cs-note" data-api="/api/v1/items/${encodeURIComponent(key)}/move" data-to="${escapeHtml(to)}"><label class="sr-only" for="${escapeHtml(id)}">What the answer is</label><input class="field" id="${escapeHtml(id)}" name="note" maxlength="4000" placeholder="What the answer is" required><button class="btn sm primary">Answer ${escapeHtml(key)}</button></form></details>`;
 }
 
 /** A quiet line to name what the plan does not know yet (VAN-0007): it files an unknown in the space's kind, and the item waits on it. */
@@ -62,17 +88,17 @@ export function unknownForm(key: string, kind: UnknownKind | undefined): string 
 }
 
 /** A frontier row: its key and title as links, and what it says beside. */
-function frontierLi(x: FrontierRow, aside: string): string {
+function frontierLi(x: FrontierRow, aside: string, act = ''): string {
   const href = `/w/${encodeURIComponent(x.row.workspace)}/work/${encodeURIComponent(x.row.key)}`;
-  return `<li>${a(href, x.row.key)} <span class="t">${escapeHtml(x.row.title)}</span>${aside ? ` <span class="m">${escapeHtml(aside)}</span>` : ''}</li>`;
+  return `<li>${a(href, x.row.key)} <span class="t">${escapeHtml(x.row.title)}</span>${aside ? ` <span class="m">${escapeHtml(aside)}</span>` : ''}${act}</li>`;
 }
 
-/** The Frontier section (VAN-0007): what under the item can be worked now, the one that frees the most first; what waits, and on what; and what is not shaped yet. */
-export function frontierSection(f: Frontier | undefined): string {
+/** The Frontier section (VAN-0007): what under the item can be worked now, the one that frees the most first, with an Answer beside each open unknown when `unknown` is the reader's to answer; what waits, and on what; and what is not shaped yet. */
+export function frontierSection(f: Frontier | undefined, unknown?: UnknownKind): string {
   if (!f || !(f.now.length || f.waits.length || f.fog.length)) return '';
   const group = (title: string, items: string[]): string => (items.length ? `<div><h3>${title}</h3><ul>${items.join('')}</ul></div>` : '');
   const groups = [
-    group('Can be worked now', f.now.map((x) => frontierLi(x, x.frees ? `frees ${x.frees}` : ''))),
+    group('Can be worked now', f.now.map((x) => frontierLi(x, x.frees ? `frees ${x.frees}` : '', unknown?.answer && x.row.key.startsWith(`${unknown.prefix}-`) && x.row.state === unknown.answer.from ? answerForm(x.row.key, unknown.answer.to) : ''))),
     group('Waits', f.waits.map((x) => frontierLi(x, `on ${x.on.join(', ')}`))),
     group('Not shaped yet', f.fog.map((x) => frontierLi(x, x.row.state))),
   ].join('');

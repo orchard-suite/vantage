@@ -294,6 +294,10 @@ export type EventData =
   /** A goal's link up may carry its share of that parent (VAN-3104); linking the same target again with another share changes it. */
   | { readonly type: 'linked'; readonly rel: LinkRel; readonly target: string; readonly share?: number }
   | { readonly type: 'unlinked'; readonly rel: LinkRel; readonly target: string }
+  /** A piece an item split into (VAN-0007): its source, by id and key, and the links the splitter chose for it. */
+  | { readonly type: 'split'; readonly from: string; readonly key: string; readonly links: readonly ItemLink[] }
+  /** An item took another in (VAN-0007): the other, by id and key, the links it carried over, and how many notes. */
+  | { readonly type: 'merged'; readonly from: string; readonly key: string; readonly links: readonly ItemLink[]; readonly notes: number }
   | { readonly type: 'assigned'; readonly owner: Owner | null }
   | { readonly type: 'delegated'; readonly to: Delegation | null }
   | { readonly type: 'scoped'; readonly scope: string | null }
@@ -529,6 +533,11 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     }
     case 'unlinked':
       return { ...s, links: before.links.filter((l) => !(l.rel === d.rel && l.target === d.target)) };
+    case 'split':
+    case 'merged': {
+      const add = [...(d.type === 'split' ? [{ rel: 'came-from' as const, target: d.from }] : []), ...d.links];
+      return { ...s, links: [...before.links, ...add.filter((l, i) => !before.links.some((b) => b.rel === l.rel && b.target === l.target) && add.findIndex((x) => x.rel === l.rel && x.target === l.target) === i)] };
+    }
     case 'assigned':
       return { ...s, owner: d.owner };
     case 'delegated':

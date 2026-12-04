@@ -73,7 +73,8 @@ describe('documents api', () => {
     expect(team.status).toBe(201);
     const imported = await t.json('/api/v1/workspaces/platform/import', { method: 'POST', headers: { ...me.headers, 'content-type': 'application/zip' }, body: bytes });
     expect(imported.status).toBe(200);
-    expect((imported.body['results'] as { status: string; document: string }[]).map((r) => `${r.document}:${r.status}`)).toEqual(['sample:saved']);
+    // The person's own task list does not copy: its prefix is theirs. The rest imports.
+    expect((imported.body['results'] as { file: string; status: string; document?: string }[]).map((r) => `${r.document ?? r.file}:${r.status}`)).toEqual(['sample:saved', 'tasks/tasks.vantage.yaml:refused']);
     const single = await t.json('/api/v1/workspaces/platform/import?name=Second', { method: 'POST', headers: { ...me.headers, 'content-type': 'application/yaml' }, body: SAMPLE_YAML });
     expect((single.body['results'] as { document: string }[])[0]!.document).toBe('second');
     const docs = await t.json('/api/v1/workspaces/platform/documents', { headers: me.headers });

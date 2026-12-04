@@ -46,7 +46,7 @@ views:
       - { from: triage, to: shaping, label: accept, who: [owner] }
       - { from: triage, to: declined, label: decline, who: [owner], needs: [note] }
       - { from: triage, to: duplicate, label: duplicate, who: [owner], needs: ['link:duplicates'] }
-      - { from: shaping, to: ready, label: approve, who: [owner], approval: true, self_approve: true, people: true }
+      - { from: shaping, to: ready, label: approve, who: [owner], approval: true, self_approve: true, people: true, needs: [criteria, 'label:size', answered] }
       - { from: shaping, to: declined, label: decline, who: [owner], needs: [note] }
       - { from: ready, to: shaping, label: reshape, who: [owner, author], needs: [note] }
       - { from: ready, to: building, label: start, who: [author] }

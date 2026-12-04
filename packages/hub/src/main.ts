@@ -16,6 +16,7 @@ import { loadDump, recordRestore, type Loaded } from './restore/restore.ts';
 import { FILE_MAX } from './tracking/write.ts';
 import { refreshBindSources } from './documents/save.ts';
 import { relayKinds } from './tracking/register.ts';
+import { backfillTaskLists } from './tracking/projects.ts';
 import { backfillGrades } from './tracking/store.ts';
 import { backfillShares } from './tracking/goal-shares.ts';
 import { backfillCitations } from './decisions/citations.ts';
@@ -83,8 +84,9 @@ async function migrateHub(ctx: AppContext, config: Config, log: Logger): Promise
   const relaid = await relayKinds(ctx.db, log);
   const graded = await backfillGrades(ctx.db);
   const shared = await backfillShares(ctx.db);
+  const listed = await backfillTaskLists(ctx.db);
   await syncBroker(ctx.db, config);
-  process.stdout.write(`applied ${out.applied.length}, skipped ${out.skipped}, refreshed sources of ${refreshed} documents, indexed citations of ${cited.documents} documents and ${cited.records} records, named the parts of ${named} documents, laid ${relaid} kinds over their bases again, graded ${graded} done items, gave ${shared} goal links their child's weight as a share\n`);
+  process.stdout.write(`applied ${out.applied.length}, skipped ${out.skipped}, refreshed sources of ${refreshed} documents, indexed citations of ${cited.documents} documents and ${cited.records} records, named the parts of ${named} documents, laid ${relaid} kinds over their bases again, graded ${graded} done items, gave ${shared} goal links their child's weight as a share, queued task lists for ${listed} personal spaces\n`);
   return out;
 }
 

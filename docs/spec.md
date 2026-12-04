@@ -2106,7 +2106,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
 - **The base for agentic work.** The hub ships `agentic-work`, built on
   the work item: triage, shaping, ready, building, verifying, shipping,
   releasing (optional), done, declined, duplicate (VAN-3071). The move
-  into ready is the owner's approval and people only; the move out of
+  into ready is the owner's approval and people only, and a contract
+  (VAN-0007): it needs a Done when, a size, and every unknown the item
+  waits on answered or dropped. Stale work cannot start until its owner
+  says it still holds or sends it back to shaping. The move out of
   verifying is independent, judged by where each person first held or
   claimed the item, so a checker who takes it at verifying may pass it;
   shipping, releasing, and done move by proof. Its lifecycle is binding:
@@ -2133,8 +2136,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   moves: each item above it (its body), each record it and that chain
   link (a hash of what the record decides, left alone by a minor
   write), each box it adds, changes, or retires (a hash of the box's
-  words), and the edition of its scope's standard. The spine's seams are
-  indexed on every save of the spine. A stale item is left out of the
+  words), and the edition of its scope's standard. Code moves the ground
+  too: when a release carries a commit, one that names an item, that
+  touched files a box's evidence ties name, the box and every box inside
+  it moved, and work approved on it reads stale, naming the release and
+  the items it shipped. An item's own commits never shake it. Kept at
+  ingest in `box_shipments`; a verdict names the releases it judged. The
+  spine's seams are indexed on every save of the spine. A stale item is left out of the
   queue and a claim of it is refused with what moved; its card and
   `#footing` part say what moved, each with its link. A `rechecked`
   event moves the versions a verdict judged forward (VAN-3111): the
@@ -2184,7 +2192,15 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   `people: { by: [talk, prototype] }`: `people` may name a label's
   values that make the move a person's. Any item waits on one and reads
   blocked until it is answered or dropped, and a person names one from
-  an item's page. A forecast does not count it as work.
+  an item's page and answers one on its frontier. A forecast does not
+  count it as work.
+- **Charting.** An outcome too big for one session is charted before it
+  is built (VAN-0007): its destination named, the unknowns that can be
+  stated filed and waited on, the rest written into its body as not yet
+  known. An open outcome whose kind takes parts shows its owner Plan
+  this: one batch that delegates it to the owner's agents
+  and leaves a note to the next round. The queue card carries that note
+  (`for the next run`), and the roadmap skill's chart mode answers it.
 - **Follow-ups.** A person's promises are items (VAN-3116): the hub
   ships a base kind `follow-up`, which a space keeps one kind of: open,
   done (done), and dropped (parked), with `way` (owe, waiting), `who`,
@@ -2192,9 +2208,34 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   is overdue. A person's own decisions are records in their own
   workspace's registry; neither is a companion page. A forecast does not
   count a follow-up as work.
+- **Start one like this.** Any item with parts copies as a new plan
+  (VAN-0007): the item and its parts, with titles, bodies and criteria,
+  labels, owners, and the waits among them, and none of their history,
+  notes, ticks, proof, or state. One anchor date, a start or an end,
+  moves every date by the same number of days, and the copy links
+  `came-from` its plan. A space marks plans as its starters (its
+  `starters` setting, set by the `starter` item action), and create lists
+  them where people add work. The item page and the `stamp` item action
+  do it; the batch route takes both verbs.
+- **Tasks and projects.** The hub ships a base kind `task` (VAN-0007):
+  todo, doing, done, with a `due` date, any move by authors or the
+  owner. A space may keep several. Every personal space has one, named
+  Tasks, from its first day: making the space queues a `task-list` job
+  that writes the kind's file, and after the migrations the hub queues
+  one for every personal space that keeps none. New project (the Desk,
+  the empty Desk, the Welcome, a space's Room and pages, and create's
+  Project form) takes a name and a starter, blank (one task list) or a
+  plan (outcomes on `roadmap-item` whose parts are a task list, and an
+  unknowns kind when the space keeps none), in a new team space or one
+  the person writes: `POST /api/v1/projects`. Prefixes grow from the
+  name and take the next free number. Kind files stay out of every list
+  of documents, and the one the hub gave a space does not end a first
+  run. Create offers a space's task lists first, so one line adds a
+  task from any page. Done tasks are no shipped facts.
 - **The frontier.** Where a plan stands is read, never stored
   (VAN-0007). A parent's `#frontier` takes the open parts under it, at
-  any depth, and the open items they wait on, and splits them: now (not
+  any depth, and the open items they and it wait on, and splits them,
+  so an outcome being charted has one before it has a part: now (not
   blocked, not stale, unclaimed, shaped, and no open parts), the one
   that frees the most first; waits, each with what it waits on; and not
   shaped yet, the parts short of the approval their kind draws. Each
@@ -2214,6 +2255,17 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   check's pass, or a move into done that proof does not make) needs a
   note, and its event keeps the criteria that were open. The Desk's
   check shows each criterion with what met it.
+- **Reshaping.** Work changes shape in one act each, through the gate
+  (VAN-0007): an open criterion becomes a part under its item, and a
+  part with no work of its own becomes its parent's last criterion and is
+  dropped. An item splits into 2 to 10 items of its kind under its
+  parent, each with a `split` event naming its source and the links of it
+  the splitter kept; the source closes. Two items of a kind merge: the
+  kept one takes the other's notes and links in a `merged` event, and the
+  other closes with a `duplicates` link. A closing move where the
+  lifecycle has no parked state from an approved one goes back to be
+  shaped first. Reshaped approved work is approved again. A proposal
+  carries each as a change (VAN-3028).
 - **Due dates.** The hub reads the dates a shipped base declares. A work
   item's `due` is when it is owed: overdue when it falls before today,
   due soon from today through `DUE_SOON_DAYS` (default 3) after it, both
@@ -2718,7 +2770,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   milestone runs through `waits-on` links and parts with each item's
   slack. Forecasts are cached per organization against the feed's last
   position, the day, and the release that made them, and never write an item's dates. Agents read them at
-  `<key>#forecast`, `<KIND>#flow`, and `<KIND>#critical-path`; the
+  `<key>#forecast`, `<KIND>#flow`, and `<KIND>#critical-path`, and what
+  each size took in run records at `<KIND>#sizes` (VAN-0007); the
   proposal diff reads them before and after; the item page and the
   timeline show the range (VAN-3030).
 - **Insights.** A shipped kind, `insight` (VAN-3032): a finding with its
@@ -2727,7 +2780,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   `packages/hub/src/insights/detectors/`, each a pure function from the
   facts the hub gathers (waits on outside tickets, agents' runs, and from the counted facts run spend, items
   that came back, and waits per scope and week, the forecast's
-  milestones, work under way, refused standard editions) with fixture
+  milestones, work under way, refused standard editions, and what each
+  size of a kind took in run records) with fixture
   tests. They run after events, once per burst, and nightly as a net that
   reports what no event raised. A retired detector is named with why, and
   a full run dismisses what it left open with that reason. A person's
@@ -2768,7 +2822,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   outline and read and never written (VAN-0003, VAN-5002): its outcome
   and owner, the roadmap by horizon, milestones with forecasts, the
   critical path and slack, chains held by an open wait, overdue and aging
-  work, questions and reviews waiting on people, open risks by exposure,
+  work, open work past one run, questions and reviews waiting on people, open risks by exposure,
   untriaged requests, proposals waiting, open insights, departures from
   the scope's standard, and agent load and spend, inside
   `BUDGET.programChars`. Each part reads whole at `#<part>` and is named

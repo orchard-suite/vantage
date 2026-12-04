@@ -51,6 +51,43 @@ export function criteriaLines(body: string): string[] {
   return out.map(criterionText).filter((x) => x).slice(0, CRITERIA_MAX);
 }
 
+/** Where each bullet of a body's Done when list sits, as line ranges, read the way `criteriaLines` reads them. */
+function bulletRanges(lines: readonly string[]): { readonly end: number; readonly bullets: { start: number; end: number }[] } | undefined {
+  const head = lines.findIndex((l) => /^#{1,2} done when\b/i.test(l));
+  if (head < 0) return undefined;
+  const next = lines.findIndex((l, i) => i > head && /^#{1,2} /.test(l));
+  const end = next < 0 ? lines.length : next;
+  const bullets: { start: number; end: number }[] = [];
+  let open = false;
+  for (let i = head + 1; i < end; i++) {
+    const l = lines[i]!;
+    if (/^[-*] /.test(l)) {
+      bullets.push({ start: i, end: i + 1 });
+      open = true;
+    } else if (open && /^\s+\S/.test(l)) bullets[bullets.length - 1]!.end = i + 1;
+    else open = false;
+  }
+  return { end, bullets };
+}
+
+/** A body with the `n`th criterion of its Done when list taken out, with its wrapped lines and details. */
+export function withoutCriterion(body: string, n: number): string {
+  const lines = body.split('\n');
+  const b = bulletRanges(lines)?.bullets.filter((x) => criterionText(lines[x.start]!.slice(2)))[n - 1];
+  if (!b) return body;
+  return [...lines.slice(0, b.start), ...lines.slice(b.end)].join('\n');
+}
+
+/** A body with one more criterion at the end of its Done when list, which it gains when it has none. */
+export function withCriterion(body: string, text: string): string {
+  const lines = body.split('\n');
+  const r = bulletRanges(lines);
+  if (!r) return `${body.trimEnd()}${body.trim() ? '\n\n' : ''}## Done when\n\n- ${text}\n`;
+  const at = r.bullets.length ? r.bullets[r.bullets.length - 1]!.end : lines.findIndex((l) => /^#{1,2} done when\b/i.test(l)) + 1;
+  const blank = !r.bullets.length && lines[at] !== '' ? [''] : [];
+  return [...lines.slice(0, at), ...blank, `- ${text}`, ...lines.slice(at)].join('\n');
+}
+
 /** Each criterion of a body, with the tick that met it when one did. */
 export function criteriaOf(body: string, ticks: readonly Tick[]): Criterion[] {
   const met = new Map(ticks.map((t) => [t.text, t]));
