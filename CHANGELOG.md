@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.167.0](https://github.com/orchard-suite/vantage/compare/v4.166.1...v4.167.0) (2026-12-04)
+
+### Features
+
+* **vantage:** cut sections from a page ([8fe4327](https://github.com/orchard-suite/vantage/commit/8fe4327f5af14b7b4255594efacdb6169d12bc72))
+* **vantage:** list the access tool ([f224fcc](https://github.com/orchard-suite/vantage/commit/f224fcce0d57153a3becfcb32f719a9f41a1d2b6))
+* **vantage:** access narrows inside a workspace ([709bdbf](https://github.com/orchard-suite/vantage/commit/709bdbfdd583db0bb6f37309bf12a16116e36ba9))
+
+### Bug Fixes
+
+* **vantage:** keep the tool list in its budget ([d5725ba](https://github.com/orchard-suite/vantage/commit/d5725ba4b42d1f96c9c2f811b3cc1f0b91a9de30))
+
 ## [4.166.1](https://github.com/orchard-suite/vantage/compare/v4.166.0...v4.166.1) (2026-12-04)
 
 ### Bug Fixes
