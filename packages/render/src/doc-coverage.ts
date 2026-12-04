@@ -7,6 +7,7 @@
  */
 import type { Diagnostic, DocsCheck, Model } from '@vantage/model';
 import type { DocPage, DocSection } from './doc.ts';
+import type { ReaderPage } from './doc-readers.ts';
 
 /** The coverage checks a docs contract can make errors: the contract's name for each, and the code it answers. */
 export const COVERAGE_CHECKS = {
@@ -48,16 +49,22 @@ function where(page: string, s: DocSection): string {
   return s.id ? `${page}#${s.id}` : page;
 }
 
-/** Coverage findings for every doc page of the model; the checks the document's contract lists are errors, the rest notes. */
-export function docCoverage(model: Model, pages: ReadonlyMap<string, DocPage>): Diagnostic[] {
+/**
+ * Coverage findings for every doc page of the model, and for the pages of
+ * other documents its contract counts (`readers`, VAN-3110); the checks the
+ * document's contract lists are errors, the rest notes.
+ */
+export function docCoverage(model: Model, own: ReadonlyMap<string, DocPage>, readers: ReadonlyMap<string, ReaderPage> = new Map()): Diagnostic[] {
   const strict = new Set<DocsCheck>(model.docs?.checks ?? []);
-  const ties = evidenceFindings(model, pages, strict.has('evidence'));
-  if (!pages.size) return ties;
+  const ties = evidenceFindings(model, own, readers, strict.has('evidence'));
+  if (!own.size && !readers.size) return ties;
+  // A page elsewhere that only names a box says the box is explained; the checks read the pages the contract holds.
+  const pages = new Map([...own, ...[...readers].filter(([, r]) => r.held).map(([id, r]) => [id, r.page] as const)]);
   const severity = (check: CoverageCheck): Diagnostic['severity'] => (strict.has(check) ? 'error' : 'info');
   const facts = [...model.nodes.values()].flatMap((n) => n.facts.filter((f) => distinctive(f.value)).map((f) => ({ node: n.id, label: f.label, value: f.value.trim() })));
   const copied: string[] = [];
   const unnamed: string[] = [];
-  const named = new Set<string>();
+  const named = new Set<string>([...readers.values()].flatMap((r) => r.page.nodes));
   // A glossary's terms are words, not parts of the model: its sections name no box by design (VAN-3099).
   const glossaries = new Set(model.views.flatMap((v) => (v.kind === 'doc' && v.glossary !== undefined ? [v.id] : [])));
   for (const [id, page] of pages) {
@@ -88,8 +95,10 @@ export function docCoverage(model: Model, pages: ReadonlyMap<string, DocPage>): 
  * A tie to a box covers the boxes inside it; a tie to a page covers its
  * sections.
  */
-function evidenceFindings(model: Model, pages: ReadonlyMap<string, DocPage>, required: boolean): Diagnostic[] {
+function evidenceFindings(model: Model, own: ReadonlyMap<string, DocPage>, readers: ReadonlyMap<string, ReaderPage>, required: boolean): Diagnostic[] {
   const out: Diagnostic[] = [];
+  const held = [...readers].filter(([, r]) => r.held);
+  const pages = new Map([...own, ...held.map(([id, r]) => [id, r.page] as const)]);
   const unknown = model.evidence
     .map((e, i) => ({ e, i }))
     .filter(({ e }) => {
@@ -104,7 +113,14 @@ function evidenceFindings(model: Model, pages: ReadonlyMap<string, DocPage>, req
     return false;
   };
   const boxes = [...model.nodes.values()].filter((n) => !n.childIds.length && !covered(n.id)).map((n) => n.id);
-  const sections = [...pages].flatMap(([id, page]) => (tied.has(id) ? [] : page.sections.filter((s) => s.id && s.words >= PROSE_WORDS && !tied.has(`${id}#${s.id}`)).map((s) => `${id}#${s.id}`)));
+  // A page elsewhere is tied here as document>page#section, or in its own document as page#section.
+  const theirs = new Map(held.map(([id, r]) => [id, r.tied] as const));
+  const local = (id: string): string => id.slice(id.indexOf('>') + 1);
+  const covers = (id: string, section?: string): boolean => {
+    const at = section !== undefined ? `#${section}` : '';
+    return tied.has(`${id}${at}`) || (theirs.get(id)?.has(`${local(id)}${at}`) ?? false);
+  };
+  const sections = [...pages].flatMap(([id, page]) => (covers(id) ? [] : page.sections.filter((s) => s.id && s.words >= PROSE_WORDS && !covers(id, s.id)).map((s) => `${id}#${s.id}`)));
   const missing = [...boxes, ...sections];
   if (missing.length) out.push({ severity: 'error', code: 'evidence-missing', message: `the contract asks for evidence, and nothing ties ${missing.length === 1 ? 'this' : `these ${missing.length}`} to the files ${missing.length === 1 ? 'it' : 'they'} came from: ${listed(missing)}`, hint: 'Add an evidence entry for each: to (box, view, or page#anchor), files, and the commit you read them at' });
   return out;

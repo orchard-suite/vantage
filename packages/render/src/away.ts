@@ -18,6 +18,10 @@ export interface AwaySource {
   model(document: string): Model | undefined;
   /** What a view of that document is drawn with: its icons, and its pictures. */
   resources(document: string): Resources;
+  /** The slug of the document being read, when it has one. */
+  readonly self?: string | undefined;
+  /** The other documents whose pages name this one: the pages its docs contract counts (VAN-3110). */
+  readers?(): readonly string[];
 }
 
 export { splitAway, type AwayRef };

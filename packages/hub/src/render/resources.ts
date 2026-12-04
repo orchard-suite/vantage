@@ -27,6 +27,8 @@ export interface ResourceData {
   readonly others?: Readonly<Record<string, AwayData & { readonly addresses?: FileAddresses }>>;
   /** The document's own slug: a page that names it with `self>` reads this version, not the head. */
   readonly self?: string;
+  /** The other documents whose pages name this one, by slug, when it holds a docs contract that counts them (VAN-3110). */
+  readonly readers?: readonly string[];
   /** Where each key the document's words name opens, for a copy that leaves the hub (VAN-0005); a render for readers in the hub has none, and the viewer links them for each reader. */
   readonly keys?: Readonly<Record<string, KeyLink>>;
 }
@@ -80,5 +82,5 @@ function awaySource(self: Model, own: Required<Resources>, data: ResourceData, p
     }
     return loaded.get(slug);
   };
-  return { model: (slug) => get(slug)?.model, resources: (slug) => get(slug)?.res ?? {} };
+  return { model: (slug) => get(slug)?.model, resources: (slug) => get(slug)?.res ?? {}, self: data.self, readers: () => data.readers ?? [] };
 }

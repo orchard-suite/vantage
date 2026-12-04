@@ -2,6 +2,7 @@
  * Turns a validated Document (plus its imports) into a Model. Reports every
  * unresolved reference with its YAML path so an agent can fix it.
  */
+import { splitAway } from './away.ts';
 import { ARTIFACT_DIR } from './schema-docs.ts';
 import { BUILTIN_TYPES, DEFAULT_TYPE, type NodeType } from './types.ts';
 import { PROFILES, profileTypes } from './profiles.ts';
@@ -287,7 +288,8 @@ function artifactPath(file: string): boolean {
 function checkDocs(doc: Document, nodes: ReadonlyMap<string, ModelNode>, views: readonly { id: string; kind: string }[], bag: DiagnosticBag): void {
   const kinds = new Map(views.map((v) => [v.id, v.kind]));
   (doc.docs?.pages ?? []).forEach((id, i) => {
-    if (kinds.get(id) !== 'doc') bag.error('docs-page-missing', `the contract asks for page ${id}, and the document has no doc view ${id}`, { path: `docs.pages[${i}]`, hint: `Write the page as a kind: doc view with id ${id}, or take it out of docs.pages. Doc views here: ${views.filter((v) => v.kind === 'doc').map((v) => v.id).join(', ') || 'none'}` });
+    // A page of another document (`guide>overview`) is the hub's to check, against that document's head (VAN-3110).
+    if (!splitAway(id) && kinds.get(id) !== 'doc') bag.error('docs-page-missing', `the contract asks for page ${id}, and the document has no doc view ${id}`, { path: `docs.pages[${i}]`, hint: `Write the page as a kind: doc view with id ${id}, or take it out of docs.pages. Doc views here: ${views.filter((v) => v.kind === 'doc').map((v) => v.id).join(', ') || 'none'}` });
   });
   (doc.artifacts ?? []).forEach((a, i) => {
     if (!artifactPath(a.file)) bag.error('artifact-path', `artifact ${a.file} is not a path under ${ARTIFACT_DIR}`, { path: `artifacts[${i}].file`, hint: `Keep artifacts in the document's ${ARTIFACT_DIR} folder, such as ${ARTIFACT_DIR}SPEC.md; no .. and no leading /` });
@@ -295,7 +297,7 @@ function checkDocs(doc: Document, nodes: ReadonlyMap<string, ModelNode>, views: 
   (doc.evidence ?? []).forEach((e, i) => {
     const hash = e.to.indexOf('#');
     const view = hash >= 0 ? e.to.slice(0, hash) : e.to;
-    const known = hash >= 0 ? kinds.get(view) === 'doc' || kinds.get(view) === 'deck' : nodes.has(e.to) || kinds.has(e.to);
+    const known = splitAway(view) !== undefined || (hash >= 0 ? kinds.get(view) === 'doc' || kinds.get(view) === 'deck' : nodes.has(e.to) || kinds.has(e.to));
     if (!known) bag.error('evidence-unknown-target', `evidence ${i} points at ${e.to}, which is not a box, a view, or a section of a page`, { path: `evidence[${i}].to`, hint: 'Give a box id, a view id, or a page section as page#anchor' });
     e.files.forEach((f, j) => {
       if (f.startsWith('/') || f.split('/').some((p) => p === '..')) bag.error('evidence-path', `evidence ${i} names ${f}, which is not a path inside the repository`, { path: `evidence[${i}].files[${j}]`, hint: 'Write repository paths from its root, such as src/orders/ or src/api.ts' });

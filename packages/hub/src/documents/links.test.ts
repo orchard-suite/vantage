@@ -150,3 +150,27 @@ describe('references across a workspace (VAN-3040)', () => {
     expect(String(reach.body['error'])).toContain('document far');
   });
 });
+
+describe('a diagram\'s docs contract counts the pages of other documents (VAN-3110)', () => {
+  const HELD = `${MAP()}docs:\n  kind: system\n  pages: ["story>story"]\n  checks: [name-every-box]\n`;
+  const story = 'title: Story\nviews:\n  - { id: story, kind: doc, title: The Story, beside: "map>seam", file: pages/story.md }\n';
+  const BOTH = 'The [[map>users]] read the [[map>catalog]].';
+
+  test('the contract is met by a page elsewhere, and a save of that page that would break it saves nothing', async () => {
+    const { t, me, slug, create } = await setup();
+    const put = async (doc: string, body: Record<string, unknown>) => t.json(`/api/v1/workspaces/${slug}/documents/${doc}`, { method: 'PUT', headers: me.headers, body: JSON.stringify({ ...body, expectedVersion: await headVersionOf(t, slug, doc) }) });
+    // With no page yet the contract cannot be met: the page it asks for is nowhere, and no page names a box.
+    const early = await put('map', { yaml: HELD });
+    expect(early.status).toBe(422);
+    expect(String(early.body['error'])).toContain('docs-page-missing');
+    expect((await create({ yaml: story, pages: { 'pages/story.md': BOTH } })).status).toBe(201);
+    expect((await put('map', { yaml: HELD })).status).toBe(200);
+    // The page drops the only mention of a box: the diagram's contract would fail, so the page does not save.
+    const drop = await put('story', { yaml: story, pages: { 'pages/story.md': 'Only the [[map>catalog]].' } });
+    expect(drop.status).toBe(422);
+    expect(String(drop.body['error'])).toContain('docs contract');
+    expect(String(drop.body['error'])).toContain('users');
+    // A change that leaves the contract whole saves.
+    expect((await put('story', { yaml: story, pages: { 'pages/story.md': `${BOTH} And again.` } })).status).toBe(200);
+  });
+});

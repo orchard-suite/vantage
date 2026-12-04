@@ -25,6 +25,7 @@ import { DOC_CHANNEL_PREFIX } from '../worker/artifacts.ts';
 import { keptAttachments, overlayAttachments, type Attachment } from './assets.ts';
 import type { FileMerge } from './pages.ts';
 import { indexDocument, movedCitationsOf, type MovedCitation } from '../decisions/citations.ts';
+import { contractFailures, contractHolders, holdContracts } from './contracts.ts';
 import { brokenLinks, indexLinks, linkingDocuments, strandedItems, type BrokenLink, type StrandedLink } from './links.ts';
 import { registerKind } from '../tracking/register.ts';
 import { rebuildStandards } from '../standards/publish.ts';
@@ -142,6 +143,10 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
       throw badRequest(`nothing was saved: no doc view or page names ${unnamed.join(', ')}. A page needs a doc view whose file is its path; a picture needs the YAML or a page that embeds it; an artifact needs an artifacts entry`, { paths: unnamed });
     }
     refuseErrors(ctx, scope, checked);
+    // The docs contracts these pages serve, as they stand before the save (VAN-3110).
+    const txCtx = { ...ctx, db: tx };
+    const holders = await contractHolders(tx, { workspaceId: input.workspaceId, documentId: doc?.id, names: [...new Set(facts.away.map((l) => l.document))] });
+    const held = await contractFailures(txCtx, holders);
     // A stewarded term changes only by its steward (VAN-3099).
     await checkStewards(tx, input.writer, doc?.id, facts.glossaries);
     if (!doc) {
@@ -188,6 +193,7 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     phases.lap('kind');
     // What its pages name elsewhere in the workspace, and the pages elsewhere that name what it took away (VAN-3040).
     await indexLinks(tx, input.orgId, input.workspaceId, doc.id, facts.away);
+    holdContracts(ctx, holders, held, await contractFailures(txCtx, holders));
     const terms = await indexGlossary(tx, input.orgId, doc.id, facts.glossaries);
     if (terms) log.info('save.glossary', { documentId: doc.id, terms });
     const broken = await brokenLinks(tx, doc.id, facts.holds);
