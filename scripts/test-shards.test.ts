@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'bun:test';
-import { estimates, fileTimes, shards, tally, units } from './test-shards.ts';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { estimates, failures, fileTimes, shards, tally, units } from './test-shards.ts';
 
 describe('splitting the suite across processes', () => {
   test('a file the last run saw keeps its time; a new one gets the median of the known', () => {
@@ -39,5 +42,26 @@ describe('adding up the shards', () => {
   test("sums each file's cases from a JUnit report", () => {
     const xml = '<testcase name="one" classname="s" time="1.5" file="a.test.ts" line="1" /><testcase name="two" classname="s" time="0.5" file="a.test.ts" line="2" /><testcase name="x" classname="s" time="2" file="b.test.ts" line="1" />';
     expect(fileTimes(xml)).toEqual({ 'a.test.ts': 2, 'b.test.ts': 2 });
+  });
+
+  test('a failed test is named again at the end, whichever stream it came on', () => {
+    expect(failures('(pass) a > one\n(fail) a > two [3ms]\n 1 fail')).toEqual(['(fail) a > two [3ms]']);
+  });
+
+  const printTwice = (lines: string) =>
+    `const { print } = await import(${JSON.stringify(join(import.meta.dir, 'test-shards.ts'))}); await print(${JSON.stringify(lines)}, ''); await print('', '(fail) last'); process.exit(1);`;
+  const lines = 'x'.repeat(99).concat('\n').repeat(5000);
+
+  test("a shard's whole output reaches a slow pipe even when the run exits right after", async () => {
+    // The reader starts late, as a CI log does, so nothing the writer left unsent can slip through.
+    const child = Bun.spawn(['sh', '-c', 'bun -e "$0" 2>&1 | (sleep 0.5; cat)', printTwice(lines)], { stdout: 'pipe' });
+    const [out] = await Promise.all([new Response(child.stdout).text(), child.exited]);
+    expect(out).toBe(`${lines}(fail) last`);
+  });
+
+  test('a run sent to a file keeps every write, one after another', async () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'vantage-print-')), 'out.log');
+    await Bun.spawn(['sh', '-c', 'bun -e "$0" > "$1" 2>&1', printTwice(lines), file]).exited;
+    expect(await Bun.file(file).text()).toBe(`${lines}(fail) last`);
   });
 });

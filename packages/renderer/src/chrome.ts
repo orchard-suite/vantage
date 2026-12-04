@@ -109,6 +109,9 @@ function result(out: string, timedOut: boolean, code: number | null, signal: str
   throw new Error(`chromium ${signal ? `was killed by ${signal}` : `exited ${code}`}: ${said}`);
 }
 
+/** How long after Chromium exits its last lines may still arrive. */
+const STDERR_GRACE_MS = 1000;
+
 /** How many of Chromium's first lines, and of its last, a failure carries. */
 const ERR_LINES = 12;
 
@@ -128,7 +131,13 @@ export async function drawHtml(slide: HtmlSlide, chrome: string): Promise<Uint8A
       });
       const timer = setTimeout(() => ((timedOut = true), child.kill('SIGKILL')), DRAW_TIMEOUT_MS);
       child.on('error', (e) => (clearTimeout(timer), reject(e)));
-      child.on('exit', (c, s) => (clearTimeout(timer), resolve({ code: c, signal: s, timedOut, err: [...lines, `+${Date.now() - start}ms ${timedOut ? 'killed' : 'exited'}`].join('\n') })));
+      // Its last lines can still be in the pipe when it exits; 'close' comes once they are read. A helper it
+      // left running may hold the pipe open, so reading stops a moment after the exit.
+      child.on('exit', () => {
+        clearTimeout(timer);
+        setTimeout(() => child.stderr.destroy(), STDERR_GRACE_MS).unref();
+      });
+      child.on('close', (c, s) => resolve({ code: c, signal: s, timedOut, err: [...lines, `+${Date.now() - start}ms ${timedOut ? 'killed' : 'exited'}`].join('\n') }));
     });
     return result(out, timedOut, code, signal, err);
   } finally {

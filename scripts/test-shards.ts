@@ -54,6 +54,26 @@ export interface Tally {
   readonly files: number;
 }
 
+/** Each failed test's line, as bun prints it, so the run can name them again at its end. */
+export function failures(output: string): string[] {
+  return output.split('\n').filter((l) => l.startsWith('(fail) '));
+}
+
+let sinks: { out: Bun.FileSink; err: Bun.FileSink } | undefined;
+
+/**
+ * Writes a shard's output and waits until it is out. A write to a pipe that
+ * is not awaited is lost past the pipe's buffer when the process exits; a
+ * sink appends, so a file keeps every write too.
+ */
+export async function print(out: string, err: string): Promise<void> {
+  sinks ??= { out: Bun.stdout.writer(), err: Bun.stderr.writer() };
+  sinks.out.write(out);
+  await sinks.out.flush();
+  sinks.err.write(err);
+  await sinks.err.flush();
+}
+
 export function tally(output: string): Tally | undefined {
   const count = (word: string) => Number(output.match(new RegExp(`^\\s*(\\d+) ${word}$`, 'm'))?.[1] ?? 0);
   const ran = output.match(/^Ran (\d+) tests? across (\d+) files?\./m);

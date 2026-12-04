@@ -35,4 +35,22 @@ describe('the slide renderer', () => {
     const failed = drawHtml({ html: '<p>x</p>', path: 'a.html', files: {}, width: 10, height: 10, scale: 1 }, fake);
     await expect(failed).rejects.toThrow(/^chromium exited 3: \+\d+ms starting \| \+\d+ms no display \| \+\d+ms exited$/);
   });
+
+  const fakeChrome = (script: string) => {
+    const fake = join(mkdtempSync(join(tmpdir(), 'fake-chrome-')), 'chrome');
+    writeFileSync(fake, `#!/bin/sh\n${script}\n`);
+    chmodSync(fake, 0o755);
+    return fake;
+  };
+  const draw = (chrome: string) => drawHtml({ html: '<p>x</p>', path: 'a.html', files: {}, width: 10, height: 10, scale: 1 }, chrome);
+
+  test('a line still in the pipe when the browser exits is in the failure', async () => {
+    await expect(draw(fakeChrome('(sleep 0.2; echo last words >&2) &\nexit 3'))).rejects.toThrow(/\+\d+ms last words/);
+  });
+
+  test('a helper that keeps the pipe open does not keep the draw waiting', async () => {
+    const started = Date.now();
+    await expect(draw(fakeChrome('sleep 30 >&2 &\nexit 3'))).rejects.toThrow(/^chromium exited 3/);
+    expect(Date.now() - started).toBeLessThan(5000);
+  });
 });

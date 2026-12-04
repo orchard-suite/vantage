@@ -11,7 +11,7 @@
 import { availableParallelism, homedir, tmpdir } from 'node:os';
 import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { estimates, fileTimes, shards, tally, units, type Tally } from './test-shards.ts';
+import { estimates, failures, fileTimes, print, shards, tally, units, type Tally } from './test-shards.ts';
 
 const TIMEOUT = ['--timeout', '30000'];
 const root = join(import.meta.dir, '..');
@@ -49,6 +49,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
 
 console.error(`bun test: ${files.length} files across ${plan.length} processes`);
 const results = await Promise.all(plan.map((shard, i) => runShard(shard, join(reports, `${i}.xml`))));
+for (const r of results) await print(r.out, r.err);
 
 let failed = false;
 const sum = { pass: 0, fail: 0, skip: 0, todo: 0, tests: 0, files: 0 };
@@ -66,17 +67,17 @@ rmSync(reports, { recursive: true, force: true });
 
 const seconds = ((performance.now() - started) / 1000).toFixed(2);
 const counts = (['pass', 'skip', 'todo', 'fail'] as const).filter((k) => k === 'pass' || k === 'fail' || sum[k]).map((k) => ` ${sum[k]} ${k}`);
-console.error(`\n${counts.join('\n')}\nRan ${sum.tests} tests across ${sum.files} files. [${seconds}s]`);
+const failedTests = results.flatMap((r) => failures(`${r.out}\n${r.err}`));
+const named = failedTests.length ? `\n\n${failedTests.join('\n')}` : '';
+await print('', `${named}\n${counts.join('\n')}\nRan ${sum.tests} tests across ${sum.files} files. [${seconds}s]\n`);
 process.exit(failed ? 1 : 0);
 
-/** Runs one shard and prints its whole output at once, so no two shards' lines interleave. */
-async function runShard(shard: readonly string[], report: string): Promise<{ code: number; tally: Tally | undefined }> {
+/** Runs one shard and keeps its whole output, printed after all finish so no two shards' lines interleave. */
+async function runShard(shard: readonly string[], report: string): Promise<{ code: number; tally: Tally | undefined; out: string; err: string }> {
   const child = Bun.spawn(['bun', 'test', ...TIMEOUT, '--reporter=junit', `--reporter-outfile=${report}`, ...shard.map((f) => `./${f}`)], { cwd: root, stdout: 'pipe', stderr: 'pipe' });
   children.push(child);
   const [out, err, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
-  process.stdout.write(out);
-  process.stderr.write(err);
-  return { code, tally: tally(err) ?? tally(out) };
+  return { code, tally: tally(err) ?? tally(out), out, err };
 }
 
 function readTimes(): Record<string, number> {
