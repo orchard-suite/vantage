@@ -65,7 +65,7 @@ export function shortKind(kind: string, space: string): string {
 }
 
 /** The open space's lines. */
-function spaceLines(c: Ctx, w: FrameWorkspace, s: ShellSpace | undefined): string {
+function spaceLines(c: Ctx, w: FrameWorkspace, s: ShellSpace | undefined, inner = ''): string {
   const base = `/w/${encodeURIComponent(w.slug)}`;
   const tab = (t: string, more = ''): string => `${base}?tab=${t}${more}`;
   const n = c.node;
@@ -92,6 +92,7 @@ function spaceLines(c: Ctx, w: FrameWorkspace, s: ShellSpace | undefined): strin
   if (s?.standard !== undefined) h += line(ico('standard', 14), 'Standard', `${base}/standard`, n === 'standard', `ed. ${s.standard}`);
   // Docs opens the space's documents in the Library; the ones the reader starred ride in Starred.
   h += line(ico('book', 14), 'Docs', `/library?space=${encodeURIComponent(w.slug)}`, n === 'docs', w.count || undefined);
+  h += inner;
   const parts: [string, string][] = [
     ...(kinds.length ? ([['runs', 'Runs'], ['analytics', 'Analytics']] as [string, string][]) : []),
     ...(s?.journal ? ([['journal', 'Journal']] as [string, string][]) : []),
@@ -104,6 +105,17 @@ function spaceLines(c: Ctx, w: FrameWorkspace, s: ShellSpace | undefined): strin
   return `<div class="tree">${h}</div>`;
 }
 
+/** The panel with no line lit: the person's own lines while the page is in their area. */
+function quiet(c: Ctx): Ctx {
+  const { node: _node, ...rest } = c;
+  return rest;
+}
+
+/** The restricted area's line among its person's own (VAN-2025): shown only while their space or the area is open, and its own lines under it while it is open. */
+function areaLine(c: Ctx, area: FrameWorkspace, open: boolean): string {
+  return `${line(ico('lock', 14), AREA_NAME, `/w/${encodeURIComponent(area.slug)}`, open && c.node === undefined)}${open ? spaceLines(c, area, c.spaces[area.slug]) : ''}`;
+}
+
 /** The act beside a space that puts it out of sight, or brings it back. */
 function hideButton(slug: string, name: string, hidden: boolean): string {
   const label = esc(`${hidden ? 'Show' : 'Hide'} ${name}${hidden ? ' in your Spaces' : ' from your Spaces'}`);
@@ -111,13 +123,14 @@ function hideButton(slug: string, name: string, hidden: boolean): string {
 }
 
 /** A space's row with its acts, then its lines when it is the open space; `lead` draws in place of its tile. */
-function spaceRow(c: Ctx, w: FrameWorkspace, opts: { readonly cls?: string; readonly lead?: string; readonly label?: string; readonly hidden?: boolean } = {}): string {
-  const open = c.open === w.slug;
+function spaceRow(c: Ctx, w: FrameWorkspace, opts: { readonly cls?: string; readonly lead?: string; readonly label?: string; readonly hidden?: boolean; readonly area?: FrameWorkspace } = {}): string {
+  const inArea = opts.area !== undefined && c.open === opts.area.slug;
+  const open = c.open === w.slug || inArea;
   const star = c.o.user.favorites && !opts.hidden ? starButton(w.slug, w.name, c.favs.get(w.slug), c.hidden.has(w.slug)) : '';
   const hide = opts.lead === undefined ? hideButton(w.slug, w.name, opts.hidden === true) : '';
   const name = opts.label ?? w.name;
-  const row = `<div class="side-row${star && hide ? ' two' : ''}"><a class="nv sp-row${opts.cls ? ` ${opts.cls}` : ''}" href="/w/${encodeURIComponent(w.slug)}" title="${esc(name)}"${cur(open && c.node === undefined)}>${opts.lead ?? spaceTile(w)}<span class="t">${esc(name)}</span></a>${hide}${star}</div>`;
-  return `${row}${open ? spaceLines(c, w, c.spaces[w.slug]) : ''}`;
+  const row = `<div class="side-row${star && hide ? ' two' : ''}"><a class="nv sp-row${opts.cls ? ` ${opts.cls}` : ''}" href="/w/${encodeURIComponent(w.slug)}" title="${esc(name)}"${cur(c.open === w.slug && c.node === undefined)}>${opts.lead ?? spaceTile(w)}<span class="t">${esc(name)}</span></a>${hide}${star}</div>`;
+  return `${row}${open ? spaceLines(inArea ? quiet(c) : c, w, c.spaces[w.slug], opts.area ? areaLine(c, opts.area, inArea) : '') : ''}`;
 }
 
 const SCOPE_ICON = { organization: 'org', department: 'users', team: 'users' } as const;
@@ -160,8 +173,7 @@ export function spacesPanel(o: FrameOptions, open: string | undefined, node: Fra
   const hand = nav?.prefs['spaces.hidden'] ?? { hide: [], show: [] };
   const p = panelGroups(o.workspaces, c.spaces, nav?.scopes ?? [], hand, open);
   // The restricted area is a part of the reader's own space (VAN-2025): it rides under it, never under a heading.
-  const area = p.area ? `<div class="grp-rows">${spaceRow(c, p.area, { cls: 'sp-area', lead: ico('lock', 14), label: AREA_NAME })}</div>` : '';
-  const you = p.yours ? `${spaceRow(c, p.yours, { cls: 'sp-you', lead: personFace(o.user.name, 'sm'), label: 'Your space' })}${area}` : '';
+  const you = p.yours ? spaceRow(c, p.yours, { cls: 'sp-you', lead: personFace(o.user.name, 'sm'), label: 'Your space', ...(p.area ? { area: p.area } : {}) }) : '';
   const out = p.hidden.length
     ? `<details class="tn spx-hidden"><summary class="nv">${ico('eye', 14)}<span class="t">Show hidden</span><span class="ct">${p.hidden.length}</span></summary><div class="grp-rows">${p.hidden.map((w) => spaceRow(c, w, { hidden: true })).join('')}</div></details>`
     : '';
