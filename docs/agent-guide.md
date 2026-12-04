@@ -3674,7 +3674,10 @@ sent and held, and proposals accepted and declined.
 
 A template's agent signs in with an automation token an admin makes with
 `workspace: installs`: it reaches each workspace its template is
-installed in, and only there.
+installed in, and only there. A run that sends the header
+`x-vantage-install: <id>` with it reaches that install's workspace alone,
+so one fire never touches another workspace the template is installed
+in; an install of another template, or one removed, signs nothing in.
 
 The in-hub agent loop VAN-3082 describes, where the hub runs a job on
 its own model key, is not built. Every job runs in the outside runtime.
