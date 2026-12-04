@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.155.0](https://github.com/orchard-suite/vantage/compare/v4.154.0...v4.155.0) (2026-12-04)
+
+### Features
+
+* **vantage:** pass a person on their own visit ([11b0af0](https://github.com/orchard-suite/vantage/commit/11b0af0de1d5ad01f87a2195cd150ac193ee3fa1))
+
 ## [4.154.0](https://github.com/orchard-suite/vantage/compare/v4.153.2...v4.154.0) (2026-12-04)
 
 ### Features
