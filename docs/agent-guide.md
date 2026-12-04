@@ -5393,7 +5393,12 @@ to that link.
 - **Members.** Nothing syncs from Jira. Read each project's people once
   and seed the mirror's members in bulk:
   `vantage_workspaces {"action": "members", "slug": "shop-jira", "members": [{"who": "ada@example.com", "role": "viewer"}, {"who": "team:shop", "role": "viewer"}]}`.
-  An address that has not signed in yet is invited. Each person or team
+  An address that has not signed in yet is invited. A sign-in group is
+  `group:<name>`, its name exactly as the groups claim carries it
+  (`{"who": "group:Shop Engineering", "role": "viewer"}`): its team is
+  found, or made when nobody in it has signed in yet, and each person's
+  first sign-in with the group joins that same team. Only an org admin
+  makes a group's team. Each person, team, or group
   named gets exactly that role, up or down, and the grant is set by hand:
   the scope tree's sync never changes it again. `replace: true` sets
   the whole roster. Members change on a locked workspace like any other.
