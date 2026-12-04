@@ -567,7 +567,9 @@ VAN-3110). Its form is read from what it holds:
   (`doc-elsewhere`, `deck-elsewhere`). An admin moves every one at once
   with `POST /api/v1/admin/one-form`: a dry run by default, which lists
   each page and deck with the document it becomes; `{"dryRun": false}`
-  moves them. Each page keeps its view id, its comments, and its links:
+  moves them. The pieces sit in the diagram's folder; a diagram at the
+  root of a workspace that holds other documents takes a folder of its
+  own name first. Each page keeps its view id, its comments, and its links:
   an old link to it opens the document that holds it now.
 - A person's own workspace (`~`) holds what is theirs alone: their
   journal, the `ops` pages document (the operating pages with no folder,
