@@ -14,7 +14,7 @@ import type { FavoriteState } from '../favorites/model.ts';
 import { appPage, type FramePlace, type FrameWorkspace } from './frame.ts';
 import { ico } from './icons.ts';
 import { starters } from './starters.ts';
-import { LIBRARY_SCRIPT, isMine, plural, spaceName } from './library.ts';
+import { LIBRARY_SCRIPT, isMine, isOwn, plural, spaceName } from './library.ts';
 
 export interface HomeUser {
   readonly id: string;
@@ -57,7 +57,7 @@ export function frameWorkspaces(workspaces: readonly AccessibleWorkspace[], docu
     if (d.starred) starred++;
     // A kind's definition is setup, never one of the space's documents (VAN-3068), so Docs counts what its list shows.
     if (d.form !== 'kind') counts.set(w.id, (counts.get(w.id) ?? 0) + 1);
-    if (!isMine(w, userId)) shared++;
+    if (!isOwn(w, userId)) shared++;
   }
   const spaces = [...workspaces]
     .sort((a, b) => Number(isMine(b, userId)) - Number(isMine(a, userId)) || a.name.localeCompare(b.name))

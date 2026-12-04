@@ -78,6 +78,9 @@ const SECTIONS: readonly (readonly [string, string])[] = [
   ['Activity', 'sp-activity'],
 ];
 
+/** The settings a restricted area keeps: its name and place, its journal, and what happened in it. */
+const AREA_SECTIONS: ReadonlySet<string> = new Set(['sp-general', 'sp-journal', 'sp-activity']);
+
 export function spaceSettingsHtml(m: SpaceSettingsModel): string {
   const now = m.now ?? Date.now();
   const ws = m.workspace;
@@ -87,9 +90,15 @@ export function spaceSettingsHtml(m: SpaceSettingsModel): string {
   const authority = m.authority ? `<section class="st-sec st-anchor" id="sp-authority"><div class="st-pad st-wrapped">${authoritySection(m.authority)}</div></section>` : '';
   const sisters = m.workspaces.filter((w) => w.id !== ws.id && w.kind === 'team' && !w.sister_id).map((w) => ({ slug: w.slug, name: w.name }));
   const access = `<section class="st-sec st-anchor" id="sp-access"><div class="st-pad st-wrapped">${sourceSettings(ws, m.source, { id: m.user.id, admin: m.user.admin ?? false }, sisters)}</div></section>`;
-  const sections = SECTIONS.filter(([, id]) => (id !== 'sp-members' || members) && (id !== 'sp-authority' || authority) && (id !== 'sp-journal' || ws.kind === 'team' || owner));
-  const body = `<div data-space-slug="${escapeHtml(ws.slug)}" hidden></div>${pageHeader({ tile: { form: 'space', name: ws.name, slug: ws.slug }, title: name, sub: [owner ? 'Members, work, connectors, publishing, and who approves its decisions.' : 'How this space is set. Its owner and authors change it.'] })}${lockLine(ws, m.source)}
-${generalSection({ workspace: ws, name, owner, scopes: m.scopes, setup: m.setup, guestLinks: m.guestLinks, ...(m.ownerPerson ? { ownerPerson: m.ownerPerson } : {}), ...(m.scope ? { scope: m.scope } : {}), ...(m.program ? { program: m.program } : {}) })}${members}${kindsSection(ws, m.setup)}${connectorsSection(ws, m.sources, m.connectorApproval, now)}${publicationsSection(ws, m.publications, m.approvalRequired, now)}${notificationsSection(ws)}${ws.kind === 'team' || owner ? journalSection(ws, owner) : ''}${authority}${access}${activitySection(m.activity, now)}`;
+  // The restricted area is a part of its person's space (VAN-2025): none of a team space's setup, and nothing that sends its content out.
+  const area = ws.kind === 'area';
+  const sections = SECTIONS.filter(([, id]) => (area ? AREA_SECTIONS.has(id) : (id !== 'sp-members' || members) && (id !== 'sp-authority' || authority)) && (id !== 'sp-journal' || ws.kind === 'team' || owner));
+  const general = generalSection({ workspace: ws, name, owner, scopes: m.scopes, setup: m.setup, guestLinks: m.guestLinks, ...(m.ownerPerson ? { ownerPerson: m.ownerPerson } : {}), ...(m.scope ? { scope: m.scope } : {}), ...(m.program ? { program: m.program } : {}) });
+  const journal = ws.kind === 'team' || owner ? journalSection(ws, owner) : '';
+  const parts = area ? `${general}${journal}${activitySection(m.activity, now)}` : `${general}${members}${kindsSection(ws, m.setup)}${connectorsSection(ws, m.sources, m.connectorApproval, now)}${publicationsSection(ws, m.publications, m.approvalRequired, now)}${notificationsSection(ws)}${journal}${authority}${access}${activitySection(m.activity, now)}`;
+  const sub = area ? 'Only you and your own agents see this area. An org admin turns it on and off.' : owner ? 'Members, work, connectors, publishing, and who approves its decisions.' : 'How this space is set. Its owner and authors change it.';
+  const body = `<div data-space-slug="${escapeHtml(ws.slug)}" hidden></div>${pageHeader({ tile: { form: 'space', name, slug: ws.slug }, title: name, sub: [sub] })}${lockLine(ws, m.source)}
+${parts}`;
   return settingsPage(m, {
     title: `${name} settings`,
     on: { space: ws.slug },

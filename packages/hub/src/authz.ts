@@ -27,10 +27,13 @@ import { randomId } from './crypto.ts';
 import { fenceWrite, markRead, marks } from './areas/mark.ts';
 import { jobFence } from './jobs/fence.ts';
 
+/** A person's own space, a team's, or the restricted area inside a person's space (VAN-2025). */
+export type WorkspaceKind = 'personal' | 'team' | 'area';
+
 export interface WorkspaceRow {
   readonly id: string;
   readonly org_id: string;
-  readonly kind: 'personal' | 'team';
+  readonly kind: WorkspaceKind;
   readonly name: string;
   readonly slug: string;
   readonly owner_user_id: string | null;

@@ -70,6 +70,8 @@ function placeRows(m: GeneralModel): string[] {
   const url = `${api(ws)}/scope`;
   const level = levelOf(ws.level);
   const pill = `<span class="pill${level === 'restricted' ? ' warn' : ''}">${escapeHtml(cap(level))}</span>`;
+  // The restricted area sits inside its person's space, restricted, under no scope (VAN-2025): nothing here to pick.
+  if (ws.kind === 'area') return [row('Part of', 'Your own space. Only you and your own agents see what is here, and nothing in it leaves you.', pill)];
   if (!m.owner) {
     return [
       row('Part of', m.scope ? `${where(m.scope)}. People who can see that area can see this space.` : 'The whole organization.', ''),
@@ -103,7 +105,9 @@ function keepingRows(m: GeneralModel): string[] {
   return [
     `<div class="st-row"><div class="st-lab"><b>Versions kept</b><small>${keep ? `The last ${keep} versions of each diagram.` : 'As many as the hub keeps.'} Older ones are cleared.</small></div>${form({ method: 'PATCH', url: api(ws), id: 'sp-keep', label: 'Versions kept', field: num('sp-keep', 'settings.retentionVersions', keep, 1, 1000, 'Versions'), button: 'Save' })}</div>`,
     `<div class="st-row"><div class="st-lab"><b>Values go stale after</b><small>${fresh ? `${fresh} days.` : 'The hub default.'} A value read from a source dims in every picture after this many days.</small></div>${form({ method: 'PATCH', url: api(ws), id: 'sp-fresh', label: 'Days before a value goes stale', field: num('sp-fresh', 'settings.freshnessDays', fresh, 1, 365, 'Days'), button: 'Save' })}</div>`,
-    m.guestLinks
+    ws.kind === 'area'
+      ? row('Guest links', 'Never. Nothing in a restricted area leaves you.', '')
+      : m.guestLinks
       ? row('Guest links', 'Let authors share a diagram with someone who has no account.', `<span class="st-pick" data-ws-setting="guestLinks">${segmented('Guest links', [{ label: 'Allowed', value: 'true', pressed: guest }, { label: 'Off', value: 'false', pressed: !guest }])}</span>`)
       : row('Guest links', 'Off on this hub. An org admin turns them on for the whole hub.', ''),
   ];

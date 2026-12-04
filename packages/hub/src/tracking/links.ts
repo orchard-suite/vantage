@@ -97,7 +97,7 @@ export const goalUnderGoal = (child: Pick<KindRow, 'definition'>, parent: Pick<K
 /** Refuses a person's own goal, one in a personal workspace, linking part-of a goal whose kind takes no contributors (VAN-3108). */
 export async function refuseContributor(db: Db, childWorkspaceId: string, parent: Pick<KindRow, 'prefix' | 'definition'>, parentRef: string): Promise<void> {
   if (goalSettings(parent.definition).contributors) return;
-  const personal = (await db.query<{ kind: string }>('select kind from workspaces where id = $1', [childWorkspaceId]))[0]?.kind === 'personal';
+  const personal = (await db.query<{ kind: string }>('select kind from workspaces where id = $1', [childWorkspaceId]))[0]?.kind !== 'team';
   if (personal) throw badRequest(`${parentRef}'s kind ${parent.prefix} takes no contributors: a person's own goal may not link part-of it (its goals: block, guide#goals)`);
 }
 

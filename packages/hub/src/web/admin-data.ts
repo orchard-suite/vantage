@@ -12,7 +12,7 @@
 import type { Config } from '../config.ts';
 import type { Db } from '../db/db.ts';
 import type { RevisionsModel } from './admin-revisions.ts';
-import { deleteRule, type DeleteRule } from '../authz.ts';
+import { deleteRule, type DeleteRule, type WorkspaceKind } from '../authz.ts';
 import { orgLimits, personLimits } from '../revise/limits.ts';
 import { monthlyTotals, usageForMonth } from '../revise/usage.ts';
 import { monthKey, monthStart, parseMonth } from '../day.ts';
@@ -27,7 +27,7 @@ export interface AdminWorkspace {
   readonly id: string;
   readonly slug: string;
   readonly name: string;
-  readonly kind: 'personal' | 'team';
+  readonly kind: WorkspaceKind;
   readonly ownerId: string | null;
   readonly owner: string | null;
   readonly settings: Record<string, unknown>;
@@ -189,7 +189,7 @@ export async function adminFootprint(db: Db, orgId: string): Promise<Footprint> 
     db.query<{ id: string; name: string }>('select id, name from teams where org_id = $1', [orgId]),
     db.query<{ team_id: string; user_id: string }>('select team_id, user_id from team_members where org_id = $1', [orgId]),
     db.query<{ id: string; workspace_id: string; role: Role; subject_kind: 'user' | 'team' | 'org'; subject_id: string }>('select id, workspace_id, role, subject_kind, subject_id from grants where org_id = $1 order by created_at', [orgId]),
-    db.query<{ id: string; slug: string; name: string; kind: 'personal' | 'team'; owner_user_id: string | null; settings: Record<string, unknown>; disabled_at: Date | null; purge_after: Date | null; created_at: Date; changed_at: Date | null; diagrams: number; views: number; versions: number; items: number; connectors: number; publications: number; waiting: number }>(
+    db.query<{ id: string; slug: string; name: string; kind: WorkspaceKind; owner_user_id: string | null; settings: Record<string, unknown>; disabled_at: Date | null; purge_after: Date | null; created_at: Date; changed_at: Date | null; diagrams: number; views: number; versions: number; items: number; connectors: number; publications: number; waiting: number }>(
       `select w.id, w.slug, w.name, w.kind, w.owner_user_id, w.settings, w.disabled_at, w.purge_after, w.created_at,
               (select max(d.updated_at) from documents d where d.workspace_id = w.id) as changed_at,
               (select count(*) from documents d where d.workspace_id = w.id)::int as diagrams,

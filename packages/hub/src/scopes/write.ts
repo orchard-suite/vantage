@@ -21,6 +21,7 @@ import { setScopeSetting } from './setting.ts';
 import { checkTree, parseScopesText, scopesState, scopesText, scopesVersion, SCOPES } from './text.ts';
 import { rebuildNow } from '../standards/publish.ts';
 import { builtText } from '../standards/write.ts';
+import { unplaced } from '../areas/area.ts';
 
 export interface ScopesWrite {
   readonly status: 'saved' | 'unchanged';
@@ -84,6 +85,7 @@ export async function writeScopes(ctx: AppContext, p: Principal, text: string, s
     if ((now.workspaces.get(slug) ?? null) === want) continue;
     const ws = await workspaceAt(ctx, p, slug, 'author');
     if (!isWorkspaceOwner(p, ws)) throw forbidden(`only the owner of ${slug} or an admin sets its scope`);
+    unplaced(ws, 'scope');
     if (want !== null && !ids.has(want)) throw badRequest(`workspace ${slug} names scope ${want}, which is not in the tree`);
     await setWorkspaceScope(ctx.db, p.orgId, ws.id, want);
     said.push(want === null ? `${slug} belongs to the whole estate` : `${slug} belongs to ${want}`);
@@ -93,6 +95,7 @@ export async function writeScopes(ctx: AppContext, p: Principal, text: string, s
     if ((now.programs.get(slug) ?? null) === want) continue;
     const ws = await workspaceAt(ctx, p, slug, 'author');
     if (!isWorkspaceOwner(p, ws)) throw forbidden(`only the owner of ${slug} or an admin sets the program it serves`);
+    unplaced(ws, 'program');
     if (want !== null && !ids.has(want)) throw badRequest(`workspace ${slug} serves program ${want}, which is not in the tree`);
     if (want !== null && want === (next.workspaces.get(slug) ?? null)) throw badRequest(`workspace ${slug} names ${want} as its owner and its program; a workspace serves a program it does not belong to, or names it only as its owner`);
     await setWorkspaceProgram(ctx.db, p.orgId, ws.id, want);
@@ -103,6 +106,7 @@ export async function writeScopes(ctx: AppContext, p: Principal, text: string, s
     if ((now.levels.get(slug) ?? null) === want) continue;
     const ws = await workspaceAt(ctx, p, slug, 'author');
     if (!isWorkspaceOwner(p, ws)) throw forbidden(`only the owner of ${slug} or an admin sets its level`);
+    unplaced(ws, 'level of its own');
     await setWorkspaceLevel(ctx.db, p.orgId, ws.id, want);
     said.push(want === null ? `${slug} is internal, the level a workspace has when it states none` : `${slug} is ${want}`);
   }

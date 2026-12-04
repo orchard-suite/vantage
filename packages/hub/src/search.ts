@@ -24,7 +24,7 @@ export interface SearchScope {
 /** The workspace ids a search looks in: the reader's library, with the personal workspaces the scope lets in. */
 export async function searchWorkspaceIds(db: Db, p: Principal, scope: SearchScope = {}): Promise<string[]> {
   const personal = scope.personal ?? true;
-  return (await memberWorkspaces(db, p)).filter((w) => w.kind !== 'personal' || personal === true || (personal === 'own' && w.owner_user_id === p.userId)).map((w) => w.id);
+  return (await memberWorkspaces(db, p)).filter((w) => w.kind === 'team' || personal === true || (personal === 'own' && w.owner_user_id === p.userId)).map((w) => w.id);
 }
 
 /** Documents that match; the time is counted as search in the load ledger (VAN-3107). */

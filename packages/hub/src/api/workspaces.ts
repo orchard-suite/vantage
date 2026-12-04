@@ -73,7 +73,7 @@ export function workspaceRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<Hub
     const input = await body(c, z.object({ name: Name.optional(), settings: Settings.optional() }));
     if (input.settings?.deleteDiagrams !== undefined && input.settings.deleteDiagrams !== deleteRule(ws) && !isWorkspaceOwner(p, ws)) throw forbidden('only the workspace owner and org admins decide who may delete diagrams');
     if (input.settings?.journal !== undefined && !isWorkspaceOwner(p, ws)) throw forbidden('only the workspace owner and org admins turn its journal on or off');
-    if (input.settings?.journal !== undefined && ws.kind !== 'team') throw badRequest('a personal workspace always keeps its journal');
+    if (input.settings?.journal !== undefined && ws.kind !== 'team') throw badRequest('a personal space and its restricted area always keep their journal');
     if (input.settings?.journalBackgroundWriters !== undefined && ws.kind !== 'personal') throw badRequest("background writers is a personal workspace's setting; a team journal is written by its workspace agent");
     if (input.settings?.journalBackgroundWriters !== undefined && ws.owner_user_id !== p.userId) throw forbidden('only the owner of a personal workspace lets background runs write its journal');
     const settings = { ...ws.settings, ...(input.settings ?? {}) };

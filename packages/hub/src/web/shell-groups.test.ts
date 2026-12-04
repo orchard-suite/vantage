@@ -14,7 +14,7 @@ const scopes: ShellScope[] = [
 ];
 
 function space(slug: string, o: Partial<ShellSpace> = {}): ShellSpace {
-  return { slug, kinds: [], registries: [], author: true, journal: false, own: false, personal: false, mirror: false, held: false, ...o };
+  return { slug, kinds: [], registries: [], author: true, journal: false, own: false, personal: false, area: false, mirror: false, held: false, ...o };
 }
 
 const ws = (slug: string, name: string, more: Partial<FrameWorkspace> = {}): FrameWorkspace => ({ slug, name, count: 0, ...more });
@@ -96,6 +96,16 @@ describe('the Spaces panel groups', () => {
     expect(isHidden('a', space('a', { mirror: true }), none)).toBe(true);
     expect(isHidden('a', space('a', { mirror: true, held: true }), none)).toBe(false);
     expect(isHidden('a', space('a', { mirror: true }), { hide: [], show: ['a'] })).toBe(false);
+  });
+
+  test('the restricted area rides under your space, never under the organization, even hidden by hand', () => {
+    const area = ws('mine-restricted', 'Restricted');
+    const all = [...workspaces, area];
+    const withArea = { ...spaces, 'mine-restricted': space('mine-restricted', { area: true, own: true }) };
+    const p = panelGroups(all, withArea, scopes, { hide: ['mine-restricted'], show: [] }, undefined);
+    expect(p.area?.slug).toBe('mine-restricted');
+    expect(p.groups.flatMap((g) => names(g))).not.toContain('mine-restricted');
+    expect(p.hidden.map((w) => w.slug)).not.toContain('mine-restricted');
   });
 
   test('a kind inside its own space drops the space name', () => {

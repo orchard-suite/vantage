@@ -16,7 +16,7 @@ export async function profileLines(db: Db, ws: { readonly id: string; readonly k
   const fits = LEVELS.slice(0, LEVELS.indexOf(level) + 1).join(' or ');
   const out = [`level: ${level}${ws.level === null ? ' (states none)' : ''}, ${LEVEL_MEANS[level]}; a thing goes here only when it is ${fits} (VAN-2015)`];
   if (ws.work_kind) out.push(`work kind: ${ws.work_kind}; its work is filed there (outline ${ws.work_kind})`);
-  const audience = ws.kind === 'personal' ? ['its owner alone'] : await audienceLines(db, ws.id);
+  const audience = ws.kind !== 'team' ? ['its owner alone'] : await audienceLines(db, ws.id);
   const shown = audience.slice(0, AUDIENCE_MAX);
   out.push(`audience: ${shown.join('; ') || 'nobody but admins'}${audience.length > shown.length ? `; and ${audience.length - shown.length} more` : ''}`);
   return out;

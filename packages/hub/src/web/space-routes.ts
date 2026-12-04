@@ -24,7 +24,7 @@ import { RULE_SCRIPT } from './decisions-page.ts';
 import { workspaceScope } from '../scopes/outline.ts';
 import { mirrorView } from '../workspace-mirror.ts';
 import { lockLine, mirrorHead } from './mirror-view.ts';
-import { accessPills, scopesHtml } from './workspace.ts';
+import { accessPills, KIND_WORD, scopesHtml } from './workspace.ts';
 import { roomGoals, roomModel } from './room.ts';
 import { isGoal } from '../tracking/goal.ts';
 import { roomHtml } from './room-view.ts';
@@ -99,13 +99,15 @@ export function spacePages(ctx: AppContext, frameUser: FrameUserOf, agents: Agen
     const me = [user.name, user.email].filter((x): x is string => !!x);
     const docs = documents.filter((d) => d.form !== 'kind');
     const name = spaceName(ws, p.userId);
-    const where = program ? `Program in ${scope?.name ?? program.above[program.above.length - 1]?.name ?? 'the estate'}` : scope ? `${ws.kind === 'personal' ? 'Personal space' : 'Space'} in ${scope.name}` : ws.kind === 'personal' ? 'Your own space' : '';
-    const visit = at.visiting ? `<div class="banner"><span>You see this ${ws.kind === 'personal' ? 'personal space' : 'workspace'} as an org admin. It is not shared with you, so it stays out of your sidebar. Find it again in Admin, under Workspaces.</span></div>` : '';
+    // The restricted area is a part of its person's space (VAN-2025): its crumbs start at that space.
+    const home = ws.kind === 'area' ? at.workspaces.find((w) => w.id === ws.area_of) : undefined;
+    const where = ws.kind === 'area' ? 'Only you and your own agents see this. Nothing in it leaves you.' : program ? `Program in ${scope?.name ?? program.above[program.above.length - 1]?.name ?? 'the estate'}` : scope ? `${ws.kind === 'personal' ? 'Personal space' : 'Space'} in ${scope.name}` : ws.kind === 'personal' ? 'Your own space' : '';
+    const visit = at.visiting ? `<div class="banner"><span>You see this ${KIND_WORD[ws.kind]} as an org admin. It is not shared with you, so it stays out of your sidebar. Find it again in Admin, under Workspaces.</span></div>` : '';
     // Goals are not work (VAN-3085): the Room counts only work, and shows the year's goals on their own; a personal Room shows its owner's goals from every workspace (VAN-3108).
     const work = kinds.filter((k) => !isGoal(k.definition));
     const goals = work.length < kinds.length || ws.kind === 'personal' ? await roomGoals(ctx, p, ws.slug) : undefined;
     const body = roomHtml({ ws, name, room: await roomModel(ctx, p, ws, work, registries, me), ...(goals ? { goals } : {}), docs, docsTotal: docs.length, ...(where ? { where } : {}), me, hasWork: work.length > 0, above: `${visit}${source ? lockLine(ws, source) : ''}`, badges: `${accessPills(ws)}${source ? mirrorHead(source) : ''}`, about: scopesHtml(scope, program), spaceNames: new Map(at.workspaces.map((w) => [w.slug, spaceName(w, p.userId)])) });
-    return framed(c, p, at, { title: name, node: 'room', crumbs: [{ label: name }], body, user });
+    return framed(c, p, at, { title: name, node: 'room', crumbs: [...(home ? [{ label: spaceName(home, p.userId), href: `/w/${encodeURIComponent(home.slug)}` }] : []), { label: name }], body, user });
   };
 
   app.get('/w/:workspace/records', async (c) => {

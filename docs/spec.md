@@ -777,8 +777,12 @@ export interface IndexTarget {
   leaves a `restricted.read` audit row, and the owner is not told. An
   admin turns on a person's restricted area (`PATCH
   /api/v1/admin/users/:user` with `area`, or the person's admin page): a
-  restricted workspace the person owns, tied to their personal one. It
-  takes no grants and no new owner. It is in no admin list. Nothing in it
+  restricted workspace the person owns, a part of their personal space
+  (VAN-2025). Its kind is `area`, never a team space: it sits under no
+  scope, its level never changes, and only the admin's switch archives
+  it. Its person sees it only under Your space in the Spaces panel, named
+  Restricted, and its Room and settings keep none of a team space's
+  setup. It takes no grants and no new owner. It is in no admin list. Nothing in it
   leaves the hub: no guest link, publication, export, or search index. A
   thing leaves it only when its person moves it out in their own session,
   never in a background run. An agent finds the area only by its name.
