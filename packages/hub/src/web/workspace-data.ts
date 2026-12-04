@@ -7,6 +7,7 @@ import { FOLDER_SEP, folderPaths, folderTree, foldersOf } from '../documents/fol
 import type { Db } from '../db/db.ts';
 import type { AccessibleWorkspace } from '../authz.ts';
 import type { AppContext } from '../context.ts';
+import { agentLabel } from '../auth/agents.ts';
 import { workspaceConnectors, type SourceRow } from '../sources/repo.ts';
 import { nextRunAt, pendingRuns, runRefusal } from '../sources/runs.ts';
 import { deploymentsBySource, type ReadDeployments } from './admin-work.ts';
@@ -107,25 +108,33 @@ export async function workspacePublications(db: Db, ws: AccessibleWorkspace): Pr
   return pubs.map((publication) => ({ publication, documentName: byId.get(publication.document_id) ?? 'a deleted diagram' }));
 }
 
-/** Audit lines about the workspace, its diagrams and its publications, newest first; who is a person's name where we know it. */
+/** Audit lines about the workspace, its diagrams and its publications, newest first; who is a person's name where we know it, with the job or the agent that acted for them before it (VAN-2009). */
 export async function workspaceActivity(db: Db, ws: AccessibleWorkspace, limit = 40): Promise<Activity[]> {
-  const rows = await db.query<{ at: Date; who: string; what: string; subject: string | null; person: string | null }>(
+  const rows = await db.query<{ at: Date; who: string; what: string; subject: string | null; person: string | null; job: string | null; agent: string | null; host: string | null }>(
     `select a.at, a.who, a.what,
             coalesce(d.name, p.name, a.details->>'ref', a.details->>'name', a.details->>'owner') as subject,
-            coalesce(u.display_name, u.subject) as person
+            coalesce(u.display_name, u.subject) as person,
+            ji.template as job, ag.name as agent, ag.host
        from audit a
        left join documents d on a.target = 'document:' || d.id
        left join publications p on a.target = 'publication:' || p.id
        left join decisions dc on a.target = 'decision:' || dc.id
        left join decision_registries dr on dr.id = dc.registry_id
        left join users u on u.id = split_part(a.who, ' ', 1)
+       left join agents ag on ag.id = a.agent
+       left join job_fires jf on jf.org_id = a.org_id and jf.run = a.run
+       left join job_installs ji on ji.id = jf.install_id
       where a.org_id = $1
         and (a.target = $2 or d.workspace_id = $3 or p.workspace_id = $3 or dr.workspace_id = $3)
       order by a.at desc
       limit $4`,
     [ws.org_id, `workspace:${ws.id}`, ws.id, limit],
   );
-  return rows.map((r) => ({ at: r.at, who: r.person ?? (r.who.split(' ')[0] || 'Someone'), what: r.what, subject: r.subject }));
+  return rows.map((r) => {
+    const person = r.person ?? (r.who.split(' ')[0] || 'Someone');
+    const actor = r.job ? `The ${r.job} job` : r.agent ? agentLabel({ name: r.agent, host: r.host }) : undefined;
+    return { at: r.at, who: actor ? `${actor} for ${person}` : person, what: r.what, subject: r.subject };
+  });
 }
 
 export interface WorkspaceFolder {

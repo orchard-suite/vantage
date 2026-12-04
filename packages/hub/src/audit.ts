@@ -2,6 +2,7 @@
  * The audit log: every write and every guest-link open records who did
  * what, from which surface, to which target.
  */
+import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Db } from './db/db.ts';
 import { randomId } from './crypto.ts';
 import type { Logger } from './log.ts';
@@ -17,8 +18,33 @@ export interface AuditEntry {
   readonly details?: Record<string, unknown>;
 }
 
-export async function audit(db: Db, log: Logger, entry: AuditEntry): Promise<void> {
-  await db.query('insert into audit (id, org_id, who, what, surface, target, details) values ($1, $2, $3, $4, $5, $6, $7)', [
+/** Who makes a call beside the person: the agent acting for them, the run it belongs to, and a background run's kind and ref (VAN-2009). */
+export interface Caller {
+  readonly agent?: { readonly id: string };
+  readonly run?: string;
+  readonly background?: { readonly kind: string; readonly ref: string };
+}
+
+const calling = new AsyncLocalStorage<Caller>();
+
+/** Runs `fn` as a call of this caller's: every audit row written inside names its agent and run, whatever the write passes in. */
+export function calledBy<T>(caller: Caller | undefined, fn: () => T): T {
+  return caller ? calling.run(caller, fn) : fn();
+}
+
+/** The caller's agent, run, and run kind as an audit row and a log line carry them; empty for a person's own act. */
+export function callerFields(caller: Caller | undefined = calling.getStore()): { agent?: string; run?: string; runKind?: string } {
+  return {
+    ...(caller?.agent ? { agent: caller.agent.id } : {}),
+    ...(caller?.run ? { run: caller.run } : {}),
+    ...(caller?.background ? { runKind: `${caller.background.kind}:${caller.background.ref}` } : {}),
+  };
+}
+
+/** Writes one audit row, naming the caller's agent and run beside the person; answers what it named. */
+export async function auditRow(db: Db, entry: AuditEntry): Promise<ReturnType<typeof callerFields>> {
+  const by = callerFields();
+  await db.query('insert into audit (id, org_id, who, what, surface, target, details, agent, run, run_kind) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)', [
     randomId(),
     entry.orgId,
     entry.who,
@@ -26,8 +52,16 @@ export async function audit(db: Db, log: Logger, entry: AuditEntry): Promise<voi
     entry.surface,
     entry.target,
     JSON.stringify(entry.details ?? {}),
+    by.agent ?? null,
+    by.run ?? null,
+    by.runKind ?? null,
   ]);
-  log.info('audit', { who: entry.who, what: entry.what, surface: entry.surface, target: entry.target });
+  return by;
+}
+
+export async function audit(db: Db, log: Logger, entry: AuditEntry): Promise<void> {
+  const by = await auditRow(db, entry);
+  log.info('audit', { who: entry.who, what: entry.what, surface: entry.surface, target: entry.target, ...by });
 }
 
 export interface AuditRow {
@@ -37,6 +71,9 @@ export interface AuditRow {
   readonly surface: string;
   readonly target: string;
   readonly details: Record<string, unknown>;
+  readonly agent: string | null;
+  readonly run: string | null;
+  readonly run_kind: string | null;
   readonly at: Date;
 }
 
@@ -52,5 +89,5 @@ export async function listAudit(db: Db, orgId: string, opts: { target?: string; 
     where += ` and at < $${params.length}`;
   }
   params.push(Math.min(opts.limit ?? 100, 500));
-  return db.query<AuditRow>(`select id, who, what, surface, target, details, at from audit where ${where} order by at desc limit $${params.length}`, params);
+  return db.query<AuditRow>(`select id, who, what, surface, target, details, agent, run, run_kind, at from audit where ${where} order by at desc limit $${params.length}`, params);
 }

@@ -23,6 +23,7 @@ import { scopeReaches, type Principal, type Role } from './auth/principal.ts';
 import type { Config } from './config.ts';
 import { forbidden, notFound, unauthorized } from './http.ts';
 import { liveWorkspace } from './in-service.ts';
+import { auditRow } from './audit.ts';
 import { randomId } from './crypto.ts';
 import { fenceWrite, markRead, marks } from './areas/mark.ts';
 import { jobFence } from './jobs/fence.ts';
@@ -137,7 +138,7 @@ async function auditRestricted(db: Db, p: Principal, ws: WorkspaceRow): Promise<
   const seen = audited.get(p) ?? new Set<string>();
   if (seen.has(ws.id)) return;
   audited.set(p, seen.add(ws.id));
-  await db.query("insert into audit (id, org_id, who, what, surface, target, details) values ($1, $2, $3, 'restricted.read', $4, $5, $6)", [randomId(), p.orgId, p.userId, p.surface, `workspace:${ws.id}`, JSON.stringify({ slug: ws.slug, via: p.via })]);
+  await auditRow(db, { orgId: p.orgId, who: p.userId, what: 'restricted.read', surface: p.surface, target: `workspace:${ws.id}`, details: { slug: ws.slug, via: p.via } });
 }
 
 const MIRROR_LIVE = 'exists (select 1 from workspace_mirrors m where m.workspace_id = w.id and m.live) as mirror_live';
