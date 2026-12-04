@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.161.2](https://github.com/orchard-suite/vantage/compare/v4.161.1...v4.161.2) (2026-12-04)
+
+### Bug Fixes
+
+* **vantage:** log what a refused request asked ([588bcc0](https://github.com/orchard-suite/vantage/commit/588bcc015984b389a85b5e13e685d0e3847080d1))
+
 ## [4.161.1](https://github.com/orchard-suite/vantage/compare/v4.161.0...v4.161.1) (2026-12-04)
 
 ### Bug Fixes
