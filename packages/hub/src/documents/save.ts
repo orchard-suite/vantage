@@ -6,6 +6,8 @@
  * line. Each save logs one `save.phases` line with the milliseconds of
  * every phase, whatever its outcome.
  */
+import { refuseHiddenChange } from '../access/narrowing.ts';
+import { holdIfSensitive } from '../access/guard.ts';
 import { JOURNAL } from '../journal/store.ts';
 import { slug as slugOf } from '@vantage/model';
 import type { Db } from '../db/db.ts';
@@ -139,6 +141,8 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
       return { status: 'conflict', document: doc, head, ...files.conflict } satisfies SaveResult;
     }
     const offered = overlayAttachments(head?.attachments ?? [], files.attachments);
+    // What the writer cannot see stays as it is (VAN-2012).
+    if (doc && head && input.writer) await refuseHiddenChange(tx, input.writer, doc, head, { yaml, attachments: offered });
     // The text as it would be stored, after any merge, checked and read once on a render thread: a version with errors is never written, whichever way it came. Its reads go through this transaction.
     const scope = { orgId: input.orgId, workspaceId: input.workspaceId, attachments: offered, self: doc?.slug, together: input.together };
     const checked = await checkDocument({ ...ctx, db: tx }, scope, { yaml, imports, save: true }, (phase) => phases.lap(phase));
@@ -193,6 +197,8 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     await tx.query("update documents set head_version_id = $2, name = $3, search = to_tsvector('english', $4), bind_sources = $5, form = $6, parts = $7, updated_at = now() where id = $1", [doc.id, id, name, `${name}${facts.searchAfterName}`, JSON.stringify(binds), facts.form, facts.parts ?? null]);
     // Every view, box, page, and section keeps its id across saves (VAN-3045).
     await syncParts(tx, { id: doc.id, org_id: input.orgId, workspace_id: doc.workspace_id }, id, facts.things);
+    // A line that matches the workspace's patterns holds this version from bundle readers (VAN-2012).
+    await holdIfSensitive(ctx, tx, doc, { id, yaml, attachments }, head);
     phases.lap('head');
     const moved = await indexDocument(tx, input.orgId, doc.id, id, facts.cites);
     // A spine's seams are what an approved item's records sit on (VAN-3111).

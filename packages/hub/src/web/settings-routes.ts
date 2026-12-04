@@ -56,7 +56,7 @@ export function settingsRoutes(ctx: AppContext, frameUser: (p: Principal) => Pro
   const frame = async (c: Context<HubEnv>, p: Principal): Promise<SettingsFrame> => {
     const workspaces = await memberWorkspaces(ctx.db, p);
     const csrf = c.get('csrf');
-    return { nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces, documents: await homeDocuments(ctx.dbRead, workspaces, p.userId), agents };
+    return { nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces, documents: await homeDocuments(ctx.dbRead, workspaces, p), agents };
   };
 
   app.get('/account', (c) => c.redirect('/settings/tokens', 301));

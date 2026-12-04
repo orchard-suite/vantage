@@ -3,13 +3,14 @@
  * plus a picture, publications and publishing, and the search index's last pass and running it now. Each call runs as the
  * bearer's principal with the same checks as the API.
  */
+import { shownDocument } from '../access/narrowing.ts';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { readsEstate, requireAdmin, requireWorkspace } from '../authz.ts';
 import { lastReconcile, queueReconcile } from '../indexing/reconcile.ts';
-import { documentBySlug, headVersion } from '../documents/repo.ts';
+import { headVersion } from '../documents/repo.ts';
 import { guardFor } from './run.ts';
 import { connectorBlocked, connectorIn, listRuns, workspaceConnectors } from '../sources/repo.ts';
 import { blockedReason, listPublicationRuns, listPublications, publicationById } from '../publishing/repo.ts';
@@ -126,7 +127,7 @@ export function registerLiveTools(server: McpServer, ctx: AppContext, p: Princip
     { description: 'Where a document disagrees with what its sources observe: each disagreement as a sentence, and the drift view of one view as a picture.', inputSchema: { ...ref, view: z.string().optional().describe('View id; default the first view'), picture: z.boolean().optional().describe('Include the PNG; default true') } },
     guarded<{ workspace: string; document: string; view?: string | undefined; picture?: boolean | undefined }>('vantage_drift', async (args) => {
       const ws = await requireWorkspace(ctx.db, p, args.workspace, 'viewer');
-      const d = await documentBySlug(ctx.db, ws.id, args.document);
+      const d = await shownDocument(ctx.db, p, ws.id, args.document);
       if (!d) return text(`document ${args.workspace}/${args.document} not found`, true);
       const head = await headVersion(ctx.db, d);
       if (!head) return text('the document has no versions', true);

@@ -73,7 +73,7 @@ export function spacePages(ctx: AppContext, frameUser: FrameUserOf, agents: Agen
 
   /** The page in the frame, lit at its row of the space. */
   const framed = async (c: Context<HubEnv>, p: Principal, at: { ws: AccessibleWorkspace; workspaces: AccessibleWorkspace[]; visiting: boolean }, o: { title: string; node?: FrameNode; crumbs: Crumb[]; body: string; script?: string; user?: HomeUser }): Promise<Response> => {
-    const documents = await homeDocuments(ctx.dbRead, at.workspaces, p.userId);
+    const documents = await homeDocuments(ctx.dbRead, at.workspaces, p);
     const { spaces, shared, starred } = frameWorkspaces(at.workspaces, documents, p.userId);
     const csrf = c.get('csrf');
     return c.html(
@@ -95,7 +95,7 @@ export function spacePages(ctx: AppContext, frameUser: FrameUserOf, agents: Agen
       workspaceScope(ctx, p.orgId, ws.scope),
       workspaceScope(ctx, p.orgId, ws.program),
       mirrorView(ctx, ws),
-      homeDocuments(ctx.dbRead, [ws], p.userId),
+      homeDocuments(ctx.dbRead, [ws], p),
     ]);
     const user = await frameUser(p);
     const me = [user.name, user.email].filter((x): x is string => !!x);

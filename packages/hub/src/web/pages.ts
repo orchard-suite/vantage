@@ -117,7 +117,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const p = c.get('principal');
     if (!p) throw unauthorized();
     const workspaces = await memberWorkspaces(ctx.db, p);
-    const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);
+    const documents = await homeDocuments(ctx.dbRead, workspaces, p);
     // Older links narrowed the home page to one workspace; that is the workspace page now.
     const ws = c.req.query('ws');
     if (ws && workspaces.some((w) => w.slug === ws)) return c.redirect(`/w/${encodeURIComponent(ws)}`);
@@ -159,7 +159,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const workspaces = await memberWorkspaces(ctx.db, p);
     // An admin may open a workspace nobody shared with them; it stays out of their sidebar.
     const visiting = !workspaces.some((w) => w.id === workspace.id);
-    const documents = await homeDocuments(ctx.dbRead, visiting ? [...workspaces, workspace] : workspaces, p.userId);
+    const documents = await homeDocuments(ctx.dbRead, visiting ? [...workspaces, workspace] : workspaces, p);
     const asked = c.req.query('tab');
     // The Runs tab became the Floor, narrowed to this space (VAN-5017).
     if (asked === 'runs') return c.redirect(`/floor?space=${encodeURIComponent(workspace.slug)}`, 301);
@@ -242,7 +242,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
       shaken: await shakenByRuling(ctx, p, { id: row.id, ref: refOf(row), status: row.status, revision: !!row.revision }),
     };
     const workspaces = await memberWorkspaces(ctx.db, p);
-    const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);
+    const documents = await homeDocuments(ctx.dbRead, workspaces, p);
     const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
     const csrf = c.get('csrf');
     const user = await frameUser(p);
@@ -278,7 +278,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
       user: await frameUser(p),
       workspace,
       workspaces,
-      documents: await homeDocuments(ctx.dbRead, workspaces, p.userId),
+      documents: await homeDocuments(ctx.dbRead, workspaces, p),
       agents,
     }));
   });
@@ -301,7 +301,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
       user: await frameUser(p),
       workspace,
       workspaces,
-      documents: await homeDocuments(ctx.dbRead, workspaces, p.userId),
+      documents: await homeDocuments(ctx.dbRead, workspaces, p),
       starter: starter(c.req.query('from')),
       agents,
       describe: ctx.ai ? { models: await ctx.ai.models(), defaultModel: ctx.ai.defaultModel, allowance: await allowance(ctx.db, ctx.config, p.orgId, p.userId) } : undefined,
@@ -348,7 +348,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
       ...(csrf ? { csrf } : {}),
       user: await frameUser(p),
       workspaces,
-      documents: await homeDocuments(ctx.dbRead, workspaces, p.userId),
+      documents: await homeDocuments(ctx.dbRead, workspaces, p),
       agents,
       publicUrl: ctx.config.PUBLIC_URL,
       version: API_VERSION,
@@ -390,7 +390,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
   app.get('/embed/:workspace/:doc/:view', async (c) => {
     const resolved = await resolveFile(ctx, c, `${c.req.param('workspace')}/${c.req.param('doc')}`, guestLimiter, { recordGuestOpen: false });
     if (resolved.onlyView !== undefined && resolved.onlyView !== c.req.param('view')) throw notFound('view');
-    const stored = await headBundle(ctx, resolved, { onlyView: c.req.param('view') });
+    const stored = await headBundle(ctx, resolved, { onlyView: c.req.param('view'), reader: c.get('principal') });
     if (!stored) throw notFound('view (not rendered yet?)');
     const data = JSON.parse(stored.json) as Record<string, unknown>;
     if (!(data['views'] as unknown[]).length) throw notFound('view');

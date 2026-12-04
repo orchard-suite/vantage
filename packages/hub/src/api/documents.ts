@@ -1,4 +1,6 @@
 /** Documents, versions, diffs, and artifacts. */
+import { narrowPage } from '../access/narrow.ts';
+import { readerNarrowing } from '../access/narrowing.ts';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
@@ -51,8 +53,9 @@ export function documentRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
 
   reg.add({ method: 'get', path: base, summary: 'Documents in a workspace', tag: 'documents', params: ['workspace'], auth: 'viewer' });
   app.get(base, async (c) => {
-    const ws = await requireWorkspace(ctx.db, c.get('principal'), c.req.param('workspace'), 'viewer');
-    const docs = await listDocuments(ctx.db, ws.id);
+    const p = c.get('principal')!;
+    const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'viewer');
+    const docs = await listDocuments(ctx.db, ws.id, p);
     return c.json({ documents: docs.map((d) => ({ id: d.id, slug: d.slug, name: d.name, headVersion: d.head_version_id, updatedAt: d.updated_at })) });
   });
 
@@ -165,12 +168,14 @@ export function documentRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
 
   reg.add({ method: 'get', path: `${base}/:doc/pages`, summary: 'The pages of the head version (or ?version=): the Markdown files its doc views read. With ?path= it answers that page as Markdown text', tag: 'documents', params: ['workspace', 'doc'], query: ['version', 'path'], auth: 'viewer' });
   app.get(`${base}/:doc/pages`, async (c) => {
-    const { document } = await scopedDocument(ctx, c, 'viewer');
+    const { p, document } = await scopedDocument(ctx, c, 'viewer');
     const v = c.req.query('version') ? await versionById(ctx.db, c.req.query('version')!) : await headVersion(ctx.db, document);
     if (!v || v.document_id !== document.id) throw notFound('version');
+    const n = await readerNarrowing(ctx.db, p, document);
     const path = c.req.query('path');
-    if (path === undefined) return c.json({ version: v.id, pages: v.attachments.filter((a) => /\.md$/i.test(a.path)).map((a) => ({ path: a.path, hash: a.hash, bytes: a.size })) });
-    const text = await readPage(ctx, v, path);
+    if (path === undefined) return c.json({ version: v.id, pages: v.attachments.filter((a) => /\.md$/i.test(a.path) && !n?.pages.has(a.path)).map((a) => ({ path: a.path, hash: a.hash, bytes: a.size })) });
+    const read = await readPage(ctx, v, path);
+    const text = read === undefined ? undefined : narrowPage(n, path, read);
     if (text === undefined) throw notFound('page');
     return c.text(text, 200, { 'content-type': 'text/markdown; charset=utf-8', 'x-vantage-version': v.id });
   });

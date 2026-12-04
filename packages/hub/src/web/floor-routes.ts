@@ -54,7 +54,7 @@ export function floorRoutes(ctx: AppContext, frameUser: (p: Principal) => Promis
   /** The page in the frame, lighting the Floor on the rail. */
   const framed = async (c: Context<HubEnv>, p: Principal, o: { title: string; body: string; crumbs?: Crumb[]; actions?: PageAction[]; script?: string }) => {
     const workspaces = await memberWorkspaces(ctx.db, p);
-    const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);
+    const documents = await homeDocuments(ctx.dbRead, workspaces, p);
     const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
     const csrf = c.get('csrf');
     return c.html(appPage({ title: o.title, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'runs' }, agents, body: o.body, ...(o.crumbs ? { crumbs: o.crumbs } : {}), ...(o.actions ? { actions: o.actions } : {}) }, o.script ?? ''));

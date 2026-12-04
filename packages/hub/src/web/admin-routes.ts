@@ -53,7 +53,7 @@ export function adminRoutes(ctx: AppContext, frameUser: (p: Principal) => Promis
   const frame = async (c: Context<HubEnv>, p: Principal): Promise<AdminFrame> => {
     const workspaces = await memberWorkspaces(ctx.db, p);
     const csrf = c.get('csrf');
-    return { nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces, documents: await homeDocuments(ctx.dbRead, workspaces, p.userId), agents };
+    return { nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces, documents: await homeDocuments(ctx.dbRead, workspaces, p), agents };
   };
 
   /** Every connector and publication; `off` holds the ids of disabled workspaces. */

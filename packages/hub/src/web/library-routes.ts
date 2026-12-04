@@ -64,7 +64,7 @@ export function libraryRoutes(ctx: AppContext, frameUser: FrameUserOf, agents: A
     const p = c.get('principal');
     if (!p) throw unauthorized();
     const workspaces = await memberWorkspaces(ctx.db, p);
-    const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);
+    const documents = await homeDocuments(ctx.dbRead, workspaces, p);
     const query = libraryQuery(c.req.query());
     const here = query.space ? workspaces.find((w) => w.slug === query.space) : undefined;
     const folders = here ? await workspaceFolders(ctx.db, here) : undefined;
@@ -87,7 +87,7 @@ export function libraryRoutes(ctx: AppContext, frameUser: FrameUserOf, agents: A
     const q = c.req.query('q')?.trim() ?? '';
     const started = performance.now();
     const [found, workspaces] = await Promise.all([searchRows(ctx, p, q), memberWorkspaces(ctx.db, p)]);
-    const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);
+    const documents = await homeDocuments(ctx.dbRead, workspaces, p);
     const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
     const csrf = c.get('csrf');
     ctx.log.debug('search.render', { userId: p.userId, chars: q.length, hits: found.rows.length, ms: Math.round(performance.now() - started) });

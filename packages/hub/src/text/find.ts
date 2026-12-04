@@ -8,11 +8,14 @@
  * personal workspace; other people's personal workspaces are left out, and
  * naming one in "in" looks there (VAN-5008).
  */
+import { narrowPage, narrowYaml, shownPages } from '../access/narrow.ts';
+import { readerNarrowing } from '../access/narrowing.ts';
+import { shownDocument } from '../access/narrowing.ts';
 import { timed } from '../load/work.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { readPage } from '../documents/pages.ts';
-import { documentBySlug, headVersion, listDocuments } from '../documents/repo.ts';
+import { headVersion, listDocuments } from '../documents/repo.ts';
 import { listDecisions, listRegistries, searchDecisions } from '../decisions/read.ts';
 import { searchDocuments } from '../search.ts';
 import { badRequest } from '../http.ts';
@@ -60,8 +63,9 @@ async function documentHays(ctx: AppContext, p: Principal, a: { workspace: strin
   const { ws, doc, head } = await requireDocumentAt(ctx, p, a, 'viewer');
   const base = `${ws.slug}/${doc.slug}`;
   const link = documentLink(ctx, ws.slug, doc.slug);
-  const out = [hay(base, head.yaml, { link })];
-  for (const path of pagePaths(head)) out.push(hay(`${base}/${path}`, (await readPage(ctx, head, path)) ?? '', { link }));
+  const n = await readerNarrowing(ctx.db, p, doc);
+  const out = [hay(base, narrowYaml(n, head.yaml), { link })];
+  for (const path of shownPages(n, pagePaths(head))) out.push(hay(`${base}/${path}`, narrowPage(n, path, (await readPage(ctx, head, path)) ?? '') ?? '', { link }));
   return out;
 }
 
@@ -135,7 +139,7 @@ async function haystack(ctx: AppContext, p: Principal, given: Address, query: st
     }
     case 'workspace': {
       const ws = await workspaceAt(ctx, p, a.workspace, 'viewer');
-      const docs = await listDocuments(ctx.db, ws.id);
+      const docs = await listDocuments(ctx.db, ws.id, p);
       const hays: Hay[] = [];
       for (const r of await listRegistries(ctx, p, ws.slug)) hays.push(...(await registryHays(ctx, p, r.prefix)));
       if (docs.length <= SCAN_ALL) {
@@ -156,14 +160,15 @@ async function haystack(ctx: AppContext, p: Principal, given: Address, query: st
       const mine: Hay[] = [];
       for (const h of docs) {
         const ws = await workspaceAt(ctx, p, h.workspaceSlug, 'viewer');
-        const doc = await documentBySlug(ctx.db, ws.id, h.documentSlug);
+        const doc = await shownDocument(ctx.db, p, ws.id, h.documentSlug);
         const head = doc ? await headVersion(ctx.db, doc) : undefined;
         if (!doc || !head) continue;
         const link = documentLink(ctx, ws.slug, doc.slug);
         const tier = ws.kind !== 'team' ? TIER.mine : TIER.document;
         const into = tier === TIER.mine ? mine : hays;
-        into.push(hay(`${ws.slug}/${doc.slug}`, head.yaml, { link, tier }));
-        for (const path of pagePaths(head)) into.push(hay(`${ws.slug}/${doc.slug}/${path}`, (await readPage(ctx, head, path)) ?? '', { link, tier }));
+        const n = await readerNarrowing(ctx.db, p, doc);
+        into.push(hay(`${ws.slug}/${doc.slug}`, narrowYaml(n, head.yaml), { link, tier }));
+        for (const path of shownPages(n, pagePaths(head))) into.push(hay(`${ws.slug}/${doc.slug}/${path}`, narrowPage(n, path, (await readPage(ctx, head, path)) ?? '') ?? '', { link, tier }));
       }
       return { hays: [...hays, ...mine], picked: 'best matches, yours last' };
     }

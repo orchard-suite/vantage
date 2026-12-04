@@ -4,6 +4,7 @@
  * person named on an item sees the same item an agent or a module would,
  * and a person who may not see it is answered as if it did not exist.
  */
+import { shownDocument } from '../access/narrowing.ts';
 import { programPartText, programThing } from '../program/thing.ts';
 import { programBody } from './program-page.ts';
 import { analyticsHref, analyticsHtml, analyticsView } from './analytics-page.ts';
@@ -18,7 +19,7 @@ import type { Principal } from '../auth/principal.ts';
 import type { AgentSetup } from '../agents.ts';
 import type { HomeUser } from './home.ts';
 import { memberWorkspaces, accessibleWorkspaces, requireWorkspace } from '../authz.ts';
-import { documentBySlug } from '../documents/repo.ts';
+
 import { styleBuilderBody, STYLE_BUILDER_SCRIPT } from './style-builder.ts';
 import { maybe } from '../db/db.ts';
 import { HttpError, unauthorized } from '../http.ts';
@@ -113,7 +114,7 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const html = found ? approvalBody(found.approval) : approvalGone();
     if (c.req.query('pane')) return c.html(`<div class="pane">${html}</div>`);
     const workspaces = await memberWorkspaces(ctx.db, p);
-    const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);
+    const documents = await homeDocuments(ctx.dbRead, workspaces, p);
     const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
     const csrf = c.get('csrf');
     return c.html(appPage({ title: found?.approval.title ?? 'Approval', nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'home' }, agents, body: `<div class="pane ap-page">${html}</div>` }, APPROVAL_SCRIPT));
@@ -134,7 +135,7 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const at = kind ? (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === kind.workspace_id) : undefined;
     const board = kind && at ? `/w/${encodeURIComponent(at.slug)}?tab=work&kind=${encodeURIComponent(kind.prefix)}&query=${encodeURIComponent(`saved: ${slug}`)}` : undefined;
     const workspaces = await memberWorkspaces(ctx.db, p);
-    const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);
+    const documents = await homeDocuments(ctx.dbRead, workspaces, p);
     const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
     const csrf = c.get('csrf');
     return c.html(appPage({ title: q.name, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'work' }, agents, body: queryBody(q, a, slug, board, look) }, look === 'roadmap' ? ROADMAP_LOADER : ''));
@@ -152,7 +153,7 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     if (!(await accessibleWorkspaces(ctx.db, p)).some((w) => w.id === kind.workspace_id)) await requireFiles(ctx.db, p, kind.workspace_id);
     const at = await maybe<{ slug: string; scope: string | null }>(ctx.db, 'select slug, scope from workspaces where id = $1', [kind.workspace_id]);
     const workspaces = await memberWorkspaces(ctx.db, p);
-    const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);
+    const documents = await homeDocuments(ctx.dbRead, workspaces, p);
     const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
     const csrf = c.get('csrf');
     const body = requestBody(kind, at?.slug ?? '', at?.scope ? ((await scopeNamed(ctx.db, p.orgId, at.scope))?.name ?? at.scope) : null);
@@ -167,7 +168,7 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const thing = await statusThing(ctx, p, at);
     const editions = (await statusOutline(ctx, p, at)).split('\n').slice(1).map((l) => l.trim());
     const workspaces = await memberWorkspaces(ctx.db, p);
-    const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);
+    const documents = await homeDocuments(ctx.dbRead, workspaces, p);
     const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
     const csrf = c.get('csrf');
     return c.html(appPage({ title: thing.address, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'work' }, agents, body: statusBody(thing.address, thing.text, editions, await linksFor(ctx, p, keysOf(thing.text))) }));
@@ -178,10 +179,10 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const p = c.get('principal');
     if (!p) throw unauthorized();
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'viewer');
-    const d = await documentBySlug(ctx.db, ws.id, c.req.param('doc'));
+    const d = await shownDocument(ctx.db, p, ws.id, c.req.param('doc'));
     if (!d) throw new HttpError(404, 'document not found');
     const workspaces = await memberWorkspaces(ctx.db, p);
-    const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);
+    const documents = await homeDocuments(ctx.dbRead, workspaces, p);
     const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
     const csrf = c.get('csrf');
     return c.html(appPage({ title: `${d.name}: style`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'workspace', slug: ws.slug }, node: 'docs', agents, body: styleBuilderBody(`${ws.slug}/${d.slug}`, d.name) }, STYLE_BUILDER_SCRIPT));
@@ -195,7 +196,7 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const part = c.req.query('part') || undefined;
     const text = part ? await programPartText(ctx, p, id, part) : (await programThing(ctx, p, id)).text;
     const workspaces = await memberWorkspaces(ctx.db, p);
-    const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);
+    const documents = await homeDocuments(ctx.dbRead, workspaces, p);
     const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
     const csrf = c.get('csrf');
     return c.html(appPage({ title: `program/${id}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'work' }, agents, body: programBody(id, text, part, await linksFor(ctx, p, keysOf(text))) }));
@@ -209,7 +210,7 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const v = await analyticsView(ctx, p, id, c.req.query('p') || undefined);
     const body = `<header class="part-head"><h1>Analytics: ${escapeHtml(v.answer.zoom.name)}</h1></header>${analyticsHtml(v, analyticsHref())}`;
     const workspaces = await memberWorkspaces(ctx.db, p);
-    const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);
+    const documents = await homeDocuments(ctx.dbRead, workspaces, p);
     const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
     const csrf = c.get('csrf');
     return c.html(appPage({ title: `analytics/${id}`, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'analytics' }, agents, body }));
@@ -225,7 +226,7 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const categories = setting.categories.map((x) => ({ id: x.id, name: x.name }));
     const body = timeBody({ t, own: t.sheet.userId === p.userId, submitOn: setting.submit.on && !!setting.submit.endpoint, ...(person ? { person } : {}), today: dayOf(), categories });
     const workspaces = await memberWorkspaces(ctx.db, p);
-    const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);
+    const documents = await homeDocuments(ctx.dbRead, workspaces, p);
     const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
     const csrf = c.get('csrf');
     return c.html(appPage({ title: 'Timesheet', nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'other' }, agents, crumbs: [{ label: 'Timesheet' }], body }, TIME_SCRIPT));
@@ -248,7 +249,7 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const lifecycleDoc = await maybe<{ slug: string; ws: string }>(ctx.db, 'select d.slug, w.slug as ws from documents d join workspaces w on w.id = d.workspace_id where d.id = $1', [drawer?.document_id ?? f.kind.document_id]);
     const workspace = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === f.item.workspaceId);
     const workspaces = await memberWorkspaces(ctx.db, p);
-    const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);
+    const documents = await homeDocuments(ctx.dbRead, workspaces, p);
     const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
     const csrf = c.get('csrf');
     const lifecycleUrl = drawn.shipped || !lifecycleDoc ? undefined : `/w/${encodeURIComponent(lifecycleDoc.ws)}/${encodeURIComponent(lifecycleDoc.slug)}#${encodeURIComponent(drawn.view)}`;
@@ -305,7 +306,7 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const view = await goalsView(ctx, p, c.req.param('workspace'), Number.isInteger(asked) ? asked : Number(dayOf().slice(0, 4)));
     const workspace = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.slug === view.workspace);
     const workspaces = await memberWorkspaces(ctx.db, p);
-    const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);
+    const documents = await homeDocuments(ctx.dbRead, workspaces, p);
     const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
     const csrf = c.get('csrf');
     // A manager reads a report's goals here without opening the report's workspace (VAN-3108).
@@ -328,7 +329,7 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
     const asked = c.req.query('look') ?? '';
     const look: RoadmapLook = (ROADMAP_LOOKS as readonly string[]).includes(asked) ? (asked as RoadmapLook) : 'path';
     const workspaces = await memberWorkspaces(ctx.db, p);
-    const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);
+    const documents = await homeDocuments(ctx.dbRead, workspaces, p);
     const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
     const csrf = c.get('csrf');
     const body = planBody(workspace, spaceName(workspace, p.userId), f.kind.prefix, f.item.key, f.item.title, related, look);

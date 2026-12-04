@@ -83,9 +83,9 @@ export async function paletteSearch(ctx: AppContext, p: Principal, typed: string
     ids.length
       ? ctx.dbRead.query<{ slug: string; name: string; form: DocumentForm | null; wslug: string }>(
           `select d.slug, d.name, d.form, w.slug as wslug from documents d join workspaces w on w.id = d.workspace_id
-            where d.workspace_id = any($1::text[]) and (d.name ilike $2 or d.slug ilike $2) and coalesce(d.form, 'diagram') <> 'kind'
+            where d.workspace_id = any($1::text[]) and (d.name ilike $2 or d.slug ilike $2) and coalesce(d.form, 'diagram') <> 'kind' and not document_hidden(d.id, $5, $6::text[])
             order by (d.name ilike $3) desc, d.updated_at desc limit $4`,
-          [ids, like, starts, each],
+          [ids, like, starts, each, p.userId, [...p.teamIds]],
         )
       : Promise.resolve([]),
     ctx.dbRead.query<{ id: string; name: string | null; email: string | null }>(

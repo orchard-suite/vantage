@@ -17,6 +17,9 @@
  * for the same digest, so a reader's browser keeps it, and a save sends
  * only the views it changed.
  */
+import { NO_ONE, readerNarrowing } from '../access/narrowing.ts';
+import { narrowedBundle } from './narrowed-bundle.ts';
+import type { Principal } from '../auth/principal.ts';
 import { createHash } from 'node:crypto';
 import type { Context } from 'hono';
 import { leasesInDocument } from '../leases/lease.ts';
@@ -52,7 +55,16 @@ export async function bundleResponse(ctx: AppContext, c: Context<HubEnv>, resolv
   const shownLeases = leases.map((l) => ({ on: l.address === doc ? '' : l.address.slice(doc.length).replace(/^\//, ''), by: l.label, since: l.since }));
   const stories = ws && p ? await storiesOf(ctx.dbRead, resolved.document.id) : [];
   const moved = ws && p ? await movedViews(ctx.dbRead, p.orgId, resolved.document.id) : {};
+  // A reader from whom part of the document is kept reads a copy drawn for them (VAN-2012); a guest is named by no restriction.
+  const narrowing = await readerNarrowing(ctx.dbRead, p ?? NO_ONE, resolved.document);
   const hub = ws && p ? { hub: { documentId: resolved.document.id, version: head.id, canEdit: ws.role === 'author', canDelete: mayDeleteDocument(p, ws, resolved.document.created_by), workspace: { name: spaceName(ws, p.userId), url: `/w/${encodeURIComponent(ws.slug)}` }, apiBase: '/api/v1', theme: readerTheme(p), ...(opts.csrf ? { csrf: opts.csrf } : {}), ...(shownLeases.length ? { leases: shownLeases } : {}), ...(stories.length ? { stories } : {}), ...(Object.keys(moved).length ? { moved } : {}) } } : {};
+  if (narrowing) {
+    const json = await narrowedBundle(ctx, resolved.document, head, narrowing);
+    if (json === undefined) return c.json(pending(resolved, 'this document does not draw as you may read it', { ...hub }));
+    const extra = { live: true, presence: true, recordings: true, version: head.id, ...hub };
+    const body = resolved.onlyView !== undefined ? await ctx.render.run('oneView', { bundle: json, view: resolved.onlyView, extra }) : `${json.slice(0, -1)},${JSON.stringify(extra).slice(1)}`;
+    return c.body(body, 200, { 'content-type': 'application/json', 'cache-control': 'private, no-store' });
+  }
   const shown = await shownBundle(ctx, resolved.document.id, head);
   if (!shown) {
     ctx.log.info('bundle.pending', { documentId: resolved.document.id, versionId: head.id });
@@ -92,6 +104,8 @@ export async function viewEntryResponse(ctx: AppContext, c: Context<HubEnv>, res
   const digest = c.req.query('d');
   if (!viewId || !digest) throw new HttpError(400, 'view and d are required');
   if (resolved.onlyView !== undefined && resolved.onlyView !== viewId) throw notFound('view');
+  // A narrowed reader's bundle carries its entries; the stored ones hold what is kept from them.
+  if (await readerNarrowing(ctx.dbRead, c.get('principal') ?? NO_ONE, resolved.document)) throw notFound('view');
   const file = (await storedEntry(ctx.dbRead, ctx, resolved.document.id, viewId, digest)) ?? (await storedEntry(ctx.db, ctx, resolved.document.id, viewId, digest));
   if (!file) throw notFound('view');
   return send(c, file, { 'content-type': 'application/json', 'cache-control': 'private, max-age=31536000, immutable', vary: 'accept-encoding' });
@@ -119,6 +133,7 @@ export async function viewKitResponse(ctx: AppContext, c: Context<HubEnv>, resol
   if (!versionId) throw new HttpError(400, 'version is required');
   const version = await versionById(ctx.dbRead, versionId);
   if (!version || version.document_id !== resolved.document.id) throw notFound('version');
+  if (await readerNarrowing(ctx.dbRead, c.get('principal') ?? NO_ONE, resolved.document)) throw notFound('kit');
   const { input } = await renderInput(ctx, resolved.document, version, { forReaders: true });
   const text = await ctx.render.run('kit', input);
   if (text === undefined) throw notFound('kit');
@@ -176,11 +191,13 @@ function acceptsGzip(c: Context<HubEnv>): boolean {
 }
 
 /** The head version's bundle as JSON text, or cut to one view; for copies that stand alone. */
-export async function headBundle(ctx: AppContext, resolved: Pick<ResolvedDocument, 'document'>, opts: { onlyView?: string | undefined } = {}): Promise<{ versionId: string; json: string } | undefined> {
+export async function headBundle(ctx: AppContext, resolved: Pick<ResolvedDocument, 'document'>, opts: { onlyView?: string | undefined; reader?: Pick<Principal, 'userId' | 'teamIds'> | undefined } = {}): Promise<{ versionId: string; json: string } | undefined> {
   const head = await headVersion(ctx.dbRead, resolved.document);
   if (!head) return undefined;
-  const stored = await storedBundle(ctx, head);
-  if (!stored) return undefined;
-  const json = opts.onlyView !== undefined ? await ctx.render.run('oneView', { bundle: stored.bundle, view: opts.onlyView }) : stored.bundle;
+  // A copy goes to its reader as they may read it (VAN-2012); with no reader named, as no one named on a restriction may.
+  const narrowing = await readerNarrowing(ctx.dbRead, opts.reader ?? NO_ONE, resolved.document);
+  const bundle = narrowing ? await narrowedBundle(ctx, resolved.document, head, narrowing) : (await storedBundle(ctx, head))?.bundle;
+  if (bundle === undefined) return undefined;
+  const json = opts.onlyView !== undefined ? await ctx.render.run('oneView', { bundle, view: opts.onlyView }) : bundle;
   return { versionId: head.id, json };
 }

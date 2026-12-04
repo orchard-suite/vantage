@@ -3,6 +3,9 @@
  * as the caller may see it. The verbs, the REST text routes, and the
  * working copy all read through here, so every door answers the same text.
  */
+import { narrowPage, narrowYaml, shownPages } from '../access/narrow.ts';
+import { readerNarrowing } from '../access/narrowing.ts';
+import { shownDocument } from '../access/narrowing.ts';
 import { timeThing } from '../time/settings.ts';
 import { timesheetLink, timesheetThing } from '../time/text.ts';
 import { glossaryThing } from '../glossary/text.ts';
@@ -11,7 +14,7 @@ import { mine, mineText } from '../tracking/mine.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal, Role } from '../auth/principal.ts';
 import type { AccessibleWorkspace } from '../authz.ts';
-import { documentBySlug, headVersion, type DocumentRow, type VersionRow } from '../documents/repo.ts';
+import { headVersion, type DocumentRow, type VersionRow } from '../documents/repo.ts';
 import { documentFollowing } from '../identity/documents.ts';
 import { readPage } from '../documents/pages.ts';
 import { readDecision, requireDecision } from '../decisions/read.ts';
@@ -72,7 +75,7 @@ export interface DocumentAt {
 /** The document an address names, or undefined when the workspace has none by that slug. */
 export async function documentAt(ctx: AppContext, p: Principal, a: { workspace: string; document: string }, role: Role): Promise<DocumentAt | undefined> {
   const ws = await workspaceAt(ctx, p, a.workspace, role);
-  const doc = await documentBySlug(ctx.db, ws.id, a.document);
+  const doc = await shownDocument(ctx.db, p, ws.id, a.document);
   return doc ? { ws, doc, head: await headVersion(ctx.db, doc) } : undefined;
 }
 
@@ -182,7 +185,8 @@ export async function readThing(ctx: AppContext, p: Principal, given: Address): 
       return { address: MINE, version: String(Date.now()), text: mineText(await mine(ctx, p), ctx.config.PUBLIC_URL), kind: 'markdown' };
     case 'document': {
       const { ws, doc, head } = await requireDocumentAt(ctx, p, a, 'viewer');
-      return { address: `${ws.slug}/${doc.slug}`, version: head.id, text: head.yaml, kind: 'yaml', link: documentLink(ctx, ws.slug, doc.slug) };
+      const n = await readerNarrowing(ctx.db, p, doc);
+      return { address: `${ws.slug}/${doc.slug}`, version: head.id, text: narrowYaml(n, head.yaml), kind: 'yaml', link: documentLink(ctx, ws.slug, doc.slug) };
     }
     case 'page': {
       const { ws, doc, head } = await requireDocumentAt(ctx, p, a, 'viewer');
@@ -190,8 +194,10 @@ export async function readThing(ctx: AppContext, p: Principal, given: Address): 
         const s = await staleOf(ctx, doc.org_id, `${ws.slug}/${doc.slug}`, head.yaml);
         return { address: `${ws.slug}/${doc.slug}/${STALE}`, version: `${head.id}.${s.head?.slice(0, 12) ?? 'none'}`, text: s.text, kind: 'markdown', link: documentLink(ctx, ws.slug, doc.slug) };
       }
-      const body = await readPage(ctx, head, a.page);
-      if (body === undefined) throw new HttpError(404, `no page ${a.page} in ${ws.slug}/${doc.slug}; its pages: ${pagePaths(head).join(', ') || 'none'}`);
+      const n = await readerNarrowing(ctx.db, p, doc);
+      const read = await readPage(ctx, head, a.page);
+      const body = read === undefined ? undefined : narrowPage(n, a.page, read);
+      if (body === undefined) throw new HttpError(404, `no page ${a.page} in ${ws.slug}/${doc.slug}; its pages: ${shownPages(n, pagePaths(head)).join(', ') || 'none'}`);
       return { address: `${ws.slug}/${doc.slug}/${a.page}`, version: head.id, text: body, kind: 'markdown', link: pageLink(ctx, ws.slug, doc.slug, head.yaml, a.page) };
     }
     case 'journal-day':

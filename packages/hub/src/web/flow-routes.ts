@@ -37,7 +37,7 @@ export function flowRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
 
   const frame = async (p: Principal) => {
     const workspaces = await memberWorkspaces(ctx.db, p);
-    const documents = await homeDocuments(ctx.dbRead, workspaces, p.userId);
+    const documents = await homeDocuments(ctx.dbRead, workspaces, p);
     return frameWorkspaces(workspaces, documents, p.userId);
   };
 

@@ -22,7 +22,7 @@ export function homesRoutes(ctx: AppContext, frameUser: (p: Principal) => Promis
   const app = new Hono<HubEnv>();
   const page = async (c: Context<HubEnv>, p: Principal, title: string, body: string): Promise<Response> => {
     const workspaces = await memberWorkspaces(ctx.db, p);
-    const { spaces, shared, starred } = frameWorkspaces(workspaces, await homeDocuments(ctx.dbRead, workspaces, p.userId), p.userId);
+    const { spaces, shared, starred } = frameWorkspaces(workspaces, await homeDocuments(ctx.dbRead, workspaces, p), p.userId);
     const csrf = c.get('csrf');
     return c.html(appPage({ title, nonce: c.get('nonce'), ...(csrf ? { csrf } : {}), user: await frameUser(p), workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'home' }, agents, body }));
   };

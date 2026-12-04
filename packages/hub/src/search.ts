@@ -42,10 +42,10 @@ async function matchDocuments(db: Db, p: Principal, query: string, limit: number
        from documents d
        join workspaces w on w.id = d.workspace_id
        left join versions v on v.id = d.head_version_id
-      where d.workspace_id = any($2::text[]) and d.search @@ websearch_to_tsquery('english', $1)
+      where d.workspace_id = any($2::text[]) and d.search @@ websearch_to_tsquery('english', $1) and not document_hidden(d.id, $4, $5::text[])
       order by rank desc, d.name
       limit $3`,
-    [query, ids, Math.min(limit, 100)],
+    [query, ids, Math.min(limit, 100), p.userId, [...p.teamIds]],
   );
   return rows.map((r) => ({ documentId: r.id, documentSlug: r.slug, workspaceSlug: r.wslug, name: r.name, headline: r.headline, rank: Number(r.rank), form: r.form }));
 }

@@ -433,3 +433,33 @@ function sectionsOf(tokens: readonly Token[]): DocSection[] {
       return { id: s.id, heading: s.heading.trim(), nodes: s.nodes, views: s.views, text, words: text ? text.split(' ').length : 0 };
     });
 }
+
+/**
+ * The page with each named section cut out: its heading and everything
+ * under it, up to the next heading of the same or a higher level. A
+ * heading is named by the anchor renderDoc gives it, so a cut matches the
+ * page's links. `mark` stands where each cut section was; with none, the
+ * section leaves no trace.
+ */
+export function cutSections(markdown: string, anchors: ReadonlySet<string>, mark?: (heading: DocHeading) => string): string {
+  if (!anchors.size) return markdown;
+  shared ??= build();
+  const env: Env = { viewId: '', headings: [], nodes: [], figures: [], links: [], decisions: [], items: [], keys: [], terms: [], keyLinks: undefined, files: [], refused: [], draw: undefined, taken: new Set(), awayRefs: [], away: undefined };
+  const tokens: Token[] = shared.parse(markdown, env);
+  const lines = markdown.split('\n');
+  const starts: { line: number; heading: DocHeading }[] = [];
+  let h = 0;
+  for (const t of tokens) if (t.type === 'heading_open' && t.map) starts.push({ line: t.map[0], heading: env.headings[h++]! });
+  const out: string[] = [];
+  let at = 0;
+  for (let i = 0; i < starts.length; i++) {
+    const s = starts[i]!;
+    if (!anchors.has(s.heading.id) || s.line < at) continue;
+    const next = starts.slice(i + 1).find((n) => n.heading.level <= s.heading.level);
+    out.push(...lines.slice(at, s.line));
+    if (mark) out.push(mark(s.heading), '');
+    at = next ? next.line : lines.length;
+  }
+  out.push(...lines.slice(at));
+  return out.join('\n');
+}

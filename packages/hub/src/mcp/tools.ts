@@ -4,6 +4,7 @@
  * are the five verbs in text-tools.ts; review tools (comments, people,
  * mentions, reactions, recordings) are in review-tools.ts. Each call runs as the bearer's principal.
  */
+import { shownDocument } from '../access/narrowing.ts';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
@@ -22,7 +23,7 @@ import { moveRegistry } from '../decisions/registry-move.ts';
 import { kindOfDocument } from '../tracking/kinds.ts';
 import { createTeamWorkspace } from '../workspace-create.ts';
 import { deleteDocument } from '../documents/delete.ts';
-import { documentBySlug, headVersion, listVersions, versionById, type DocumentRow } from '../documents/repo.ts';
+import { headVersion, listVersions, versionById, type DocumentRow } from '../documents/repo.ts';
 import { deleteWorkspaceIcon, iconType, listWorkspaceIcons, putWorkspaceIcon, ICON_TYPES } from '../workspace-icons.ts';
 import { unifiedDiff } from '../documents/merge.ts';
 import { HttpError } from '../http.ts';
@@ -63,7 +64,7 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
   const guarded = guardFor(log);
   const doc = async (workspace: string, document: string, role: 'viewer' | 'author', o: RoleCheck = {}): Promise<{ ws: Awaited<ReturnType<typeof requireWorkspace>>; d: DocumentRow }> => {
     const ws = await requireWorkspace(ctx.db, p, workspace, role, o);
-    const d = await documentBySlug(ctx.db, ws.id, document);
+    const d = await shownDocument(ctx.db, p, ws.id, document);
     if (!d) throw new HttpError(404, `document ${workspace}/${document} not found`);
     return { ws, d };
   };

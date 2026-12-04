@@ -13,6 +13,8 @@
  * number, and old address; a thing whose id this hub already gives to
  * another is refused, and a document whose id is taken comes in as a copy.
  */
+import { hiddenIn, NOTHING_HIDDEN, readerNarrowing, shownDocument } from './access/narrowing.ts';
+import { narrowFiles, narrowYaml } from './access/narrow.ts';
 import { unzipSync, zipSync } from 'fflate';
 import type { AppContext } from './context.ts';
 import { artifactsFor, headVersion, listDocuments, documentById, documentBySlug, type DocumentRow } from './documents/repo.ts';
@@ -23,7 +25,7 @@ import { loadStored, type ImportMap } from './documents/model.ts';
 import { readAttachments, storeAssets } from './documents/assets.ts';
 import { storedBundle } from './documents/derived.ts';
 import { documentFiles } from '@vantage/render';
-import { HttpError } from './http.ts';
+import { forbidden, HttpError } from './http.ts';
 import type { Finding } from './render/tasks.ts';
 import { buildManifest, exportedDocumentId, MANIFEST_PATH, restoreAliases, seedParts, unseedParts, type Manifest } from './transfer/manifest.ts';
 import { exportRecords, importRecords, reindexRecords } from './transfer/records.ts';
@@ -45,7 +47,10 @@ export interface ExportOutcome {
 export async function exportWorkspace(ctx: AppContext, workspaceId: string, opts: { documentSlug?: string | undefined; reader?: Principal | undefined } = {}): Promise<ExportOutcome> {
   const log = ctx.log.child({ task: 'export', workspaceId });
   log.info('export.start', { document: opts.documentSlug ?? null });
-  const docs = opts.documentSlug ? [await documentBySlug(ctx.db, workspaceId, opts.documentSlug)].filter((d) => d !== undefined) : await listDocuments(ctx.db, workspaceId);
+  // A whole export carries every thing's id and every comment, to move the workspace to another hub: its reader must see all of it.
+  if (!opts.documentSlug && opts.reader && (await hiddenIn(ctx.db, opts.reader, workspaceId)) !== NOTHING_HIDDEN) throw forbidden('part of this workspace is restricted from you, and a whole export carries all of it (VAN-2012); export its documents one at a time');
+  // An export is a way out like any other: what is restricted away from its reader stays out (VAN-2012).
+  const docs = opts.documentSlug ? [opts.reader ? await shownDocument(ctx.db, opts.reader, workspaceId, opts.documentSlug) : await documentBySlug(ctx.db, workspaceId, opts.documentSlug)].filter((d) => d !== undefined) : await listDocuments(ctx.db, workspaceId, opts.reader);
   const files: Record<string, Uint8Array> = {};
   const enc = new TextEncoder();
   for (const doc of docs) {
@@ -54,10 +59,16 @@ export async function exportWorkspace(ctx: AppContext, workspaceId: string, opts
       log.debug('export.skip', { documentId: doc.id, reason: 'no versions' });
       continue;
     }
-    files[`${doc.slug}/${doc.slug}.vantage.yaml`] = enc.encode(head.yaml);
+    const n = opts.reader ? await readerNarrowing(ctx.db, opts.reader, doc) : undefined;
+    files[`${doc.slug}/${doc.slug}.vantage.yaml`] = enc.encode(narrowYaml(n, head.yaml));
     for (const [path, text] of Object.entries(head.imports)) files[`${doc.slug}/imports/${path}`] = enc.encode(text);
     if (Object.keys(head.pins).length) files[`${doc.slug}/pins.json`] = enc.encode(JSON.stringify(head.pins, null, 2));
-    for (const [path, bytes] of Object.entries(await readAttachments(ctx, head.org_id, head.attachments))) files[`${doc.slug}/${path}`] = bytes;
+    for (const [path, bytes] of Object.entries(narrowFiles(n, await readAttachments(ctx, head.org_id, head.attachments)))) files[`${doc.slug}/${path}`] = bytes;
+    // What the hub drew holds every page whole, so a narrowed document goes out as its text alone.
+    if (n) {
+      log.info('export.narrowed', { documentId: doc.id, pages: n.pages.size, sectionPages: n.sections.size });
+      continue;
+    }
     const bundle = await storedBundle(ctx, head);
     if (bundle) files[`${doc.slug}/artifacts/bundle.json`] = enc.encode(bundle.bundle);
     for (const a of await artifactsFor(ctx.db, head.hash)) {
