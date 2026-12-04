@@ -185,4 +185,15 @@ describe('a diagram\'s docs contract counts the pages of other documents (VAN-31
     // A change that leaves the contract whole saves.
     expect((await put('story', { yaml: story, pages: { 'pages/story.md': `${BOTH} And again.` } })).status).toBe(200);
   });
+  test('the contract finds a page that never names the diagram, and a section that only points at another page passes', async () => {
+    const { t, me, slug, create } = await setup();
+    const put = async (doc: string, body: Record<string, unknown>) => t.json(`/api/v1/workspaces/${slug}/documents/${doc}`, { method: 'PUT', headers: me.headers, body: JSON.stringify({ ...body, expectedVersion: await headVersionOf(t, slug, doc) }) });
+    const more = `${BOTH}\n\n## Reading on {#more}\n\n[The guide](view:guide>guide) says how the team keeps the map true, who changes it, when a change is reviewed, and what a reader does when a box is wrong or out of date.\n`;
+    expect((await create({ yaml: GUIDE, pages: { 'pages/guide.md': '# Guide\n\nShort.\n' } })).status).toBe(201);
+    expect((await create({ yaml: story, pages: { 'pages/story.md': more } })).status).toBe(201);
+    const asked = `${MAP()}docs:\n  kind: system\n  pages: ["story>story", "guide>guide"]\n  checks: [name-every-box, sections-name-boxes]\n`;
+    const saved = await put('map', { yaml: asked });
+    expect(String(saved.body['error'] ?? '')).toBe('');
+    expect(saved.status).toBe(200);
+  });
 });
