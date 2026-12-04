@@ -93,7 +93,8 @@
   of that name, and `version` only the version you read: a refusal says
   it moved again since. An item with nothing moved, or never approved,
   is refused. When it no longer holds, move it back to `shaping` with a
-  note. `SW-12#footing` shows, for each record and item above that
+  note. A stale item cannot start: its move from a not-started state into
+  work is refused until it holds again or goes back to be shaped. `SW-12#footing` shows, for each record and item above that
   changed, the text approved beside the text now.
 - Whoever changes the ground says what it shakes (VAN-0007). A change
   that would make approved work stale asks its writer first: a record

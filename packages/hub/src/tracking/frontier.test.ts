@@ -5,6 +5,7 @@ import { readDesk } from '../desk/read.ts';
 import { itemPart } from '../text/items.ts';
 import { find } from './read.ts';
 import { hold, link, move, put } from './write.ts';
+import { SHAPED } from './footing-kit.ts';
 
 const KINDS = [
   'title: Team work\nkind: { prefix: TW, name: Team work, base: agentic-work, parts: [TW] }\nviews: []\n',
@@ -19,7 +20,7 @@ async function world() {
   for (const yaml of KINDS) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
   const p = ada.principal;
   const titles = ['Orders are safe', 'Queue the orders', 'Write the order worker', 'Retry a lost order', 'Drain the old writer', 'Pick the retry limit', 'Alert on a lost order', 'Load test the queue'];
-  for (const [i, title] of titles.entries()) await put(t.ctx, p, { kind: 'TW', title, owner: 'me', ...(i ? { parent: 'TW-1' } : {}) }, `w${i}`);
+  for (const [i, title] of titles.entries()) await put(t.ctx, p, { kind: 'TW', title, owner: 'me', ...(i ? { parent: 'TW-1', labels: { size: 'small' }, body: SHAPED } : {}) }, `w${i}`);
   await put(t.ctx, p, { kind: 'UNK', title: 'Which queue do orders use', owner: 'me', labels: { by: 'research' } }, 'u1');
   for (const key of ['TW-2', 'TW-3', 'TW-4', 'TW-5', 'TW-6', 'TW-8']) await move(t.ctx, p, key, { to: 'shaping' }, `s-${key}`);
   for (const key of ['TW-2', 'TW-3', 'TW-4', 'TW-5', 'TW-8']) await move(t.ctx, p, key, { to: 'ready' }, `r-${key}`);

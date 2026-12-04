@@ -410,7 +410,7 @@ export const LifecycleStateSchema = z
   .strict();
 
 /** One need a move names, or several joined by `|`, any one of which meets it. */
-const NEED_ATOM = '(note|revision|owner|scope|label:[a-z][a-z0-9_]*|link:[a-z][a-z-]*)';
+const NEED_ATOM = '(note|revision|owner|scope|criteria|answered|label:[a-z][a-z0-9_]*|link:[a-z][a-z-]*)';
 const NEED = new RegExp(`^${NEED_ATOM}(\\|${NEED_ATOM})*$`);
 
 export const LifecycleMoveSchema = z
@@ -419,7 +419,7 @@ export const LifecycleMoveSchema = z
     to: z.string(),
     label: text.optional().describe('The move as people say it: approve, send back'),
     who: z.array(z.string()).optional().describe('Who may make it: author (anyone who writes the workspace), holder, asker, owner (the person or team that answers for the item), proof (the hub, when the item\'s proof says so), or a role the kind names. Default author'),
-    needs: z.array(z.string().regex(NEED, 'note, revision, owner, scope, label:<name>, or link:<rel>, or several joined by |')).optional().describe('What the move needs: a note, a content revision to pin, an owner or a scope named on the item, a label that must be set, or a link the item must have; needs joined by | ask for any one of them (note|link:decision)'),
+    needs: z.array(z.string().regex(NEED, 'note, revision, owner, scope, criteria, answered, label:<name>, or link:<rel>, or several joined by |')).optional().describe('What the move needs: a note, a content revision to pin, an owner or a scope named on the item, a Done when list (criteria), every unknown it waits on answered or dropped (answered), a label that must be set, or a link the item must have; needs joined by | ask for any one of them (note|link:decision)'),
     approval: z.boolean().optional().describe('An approval (VAN-2013): never made by the agent that asked for the item, nor by a person on their own submission unless self_approve allows it; the person who asked may approve an agent\'s submission'),
     self_approve: z.boolean().optional().describe('On an approval: a person may approve their own submission here (VAN-2013)'),
     people: z.union([z.boolean(), z.record(z.string().regex(/^[a-z][a-z0-9_]*$/), z.array(z.string().min(1)).min(1))]).optional().describe('For people only: an agent never makes it, so a person makes it themselves. true always, or a label and the values that make it so: { by: [talk, prototype] }'),

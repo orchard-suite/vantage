@@ -14,8 +14,7 @@ import { agentLabels } from '../auth/agents.ts';
 import { HttpError, badRequest } from '../http.ts';
 import { classOf } from './kinds.ts';
 import { attests, checkMove, membersOf, namedBy, passes } from './gate.ts';
-import { openCriteria } from './criteria.ts';
-import { bodyOf } from './read.ts';
+import { groundOf } from './ground.ts';
 import { gradeOfMove } from './grade.ts';
 import { CLAIM_MINUTES, NOTE_MAX, RUN_TEXT_MAX, type Claim, type EventData, type ItemState, type RunRecord } from './state.ts';
 import { findItem, requireNotManaged, requireWorker } from './access.ts';
@@ -119,16 +118,16 @@ export async function finish(ctx: AppContext, p: Principal, ref: string, input: 
   const mine = !!f.item.claim && claimedBy(f.item.claim, p);
   // The claimant may finish what it took, even when its move already left the state the role was named on.
   if (!mine) requireWorker(f, members);
-  const open = input.move ? openCriteria(await bodyOf(ctx, f.item), f.item.ticks) : [];
+  const ground = await groundOf(ctx, f.item);
   const out = await commit({ ctx, p, key }, f.item.id, async (tx, before) => {
     const s = before!;
     if (s.claim && !claimedBy(s.claim, p) && (await claimHolds(tx, p.orgId, s.claim))) throw new HttpError(409, `${s.key} is claimed by ${await holderText(tx, p, s.claim)}; the run that holds it finishes it`);
     const events: { id: string; data: EventData }[] = [{ id: s.id, data: { type: 'ran', run: { summary: r.summary.trim(), proof: r.proof, ...(r.handoff?.trim() ? { handoff: r.handoff.trim() } : {}), ...(r.seconds !== undefined ? { seconds: r.seconds } : {}), ...(r.cost ? { cost: r.cost } : {}) } } }];
     let moved = '';
     if (input.move && input.move !== s.state) {
-      const gate = checkMove(def, s, input.move, f.caller, members, { note: r.summary, open });
+      const gate = checkMove(def, s, input.move, f.caller, members, { note: r.summary, ground });
       if (!gate.ok) throw new HttpError(409, `${s.key} did not finish: ${gate.why}`, { open: gate.open, say: gate.say });
-      events.push({ id: s.id, data: { type: 'moved', from: s.state, to: input.move, class: classOf(def, input.move)!, note: r.summary.trim(), ...(attests(def, gate.move) ? { submits: { userId: p.userId, agentId: p.agent?.id ?? null } } : {}), ...(classOf(def, input.move) === 'done' ? { grade: gradeOfMove(gate.move) } : {}), ...(open.length && passes(def, gate.move) ? { open } : {}) } });
+      events.push({ id: s.id, data: { type: 'moved', from: s.state, to: input.move, class: classOf(def, input.move)!, note: r.summary.trim(), ...(attests(def, gate.move) ? { submits: { userId: p.userId, agentId: p.agent?.id ?? null } } : {}), ...(classOf(def, input.move) === 'done' ? { grade: gradeOfMove(gate.move) } : {}), ...(ground.open.length && passes(def, gate.move) ? { open: ground.open } : {}) } });
       moved = `, moved ${s.state} → ${input.move}`;
     }
     if (s.holders.includes(p.userId) || s.claim?.userId === p.userId) events.push({ id: s.id, data: { type: 'released', userId: p.userId, ...(s.claim?.userId === p.userId ? { how: 'finished' as const } : {}) } });
@@ -164,12 +163,13 @@ export async function ask(ctx: AppContext, p: Principal, ref: string, question: 
   requireNotManaged(f);
   const def = f.kind.definition;
   const members = await membersOf(ctx.db, p.orgId, def);
+  const ground = await groundOf(ctx, f.item);
   return commit({ ctx, p, key }, f.item.id, async (_tx, before) => {
     const s = before!;
     const waits = def.states.filter((x) => x.waits).map((x) => x.id);
     const to = def.moves.find((m) => m.from === s.state && waits.includes(m.to))?.to;
     if (!to) throw new HttpError(409, `${s.key}'s lifecycle draws no move from ${s.state} to a state that waits for a person; note the question instead`);
-    const gate = checkMove(def, s, to, f.caller, members, { note: q });
+    const gate = checkMove(def, s, to, f.caller, members, { note: q, ground });
     if (!gate.ok) throw new HttpError(409, `${s.key} did not move: ${gate.why}`, { open: gate.open, say: gate.say });
     return { events: [{ id: s.id, data: { type: 'moved', from: s.state, to, class: classOf(def, to)!, note: q, question: true, ...(offered ? { options: offered } : {}) } }], line: `${s.key} waits in ${to} for an answer${offered ? `: ${offered.join(', ')}` : ''}`, key: s.key, named: (x) => namedBy(def, x, members) };
   });

@@ -15,6 +15,7 @@ import { badRequest, forbidden, HttpError } from '../http.ts';
 import { clockOf } from '../day.ts';
 import { classOf, type KindDef } from './kinds.ts';
 import { checkMove, membersOf, namedBy, type Members } from './gate.ts';
+import { groundOf } from './ground.ts';
 import { findItem, type Found } from './access.ts';
 import { logOf } from './store.ts';
 import { commit, repeat, type Pending, type WriteAnswer } from './write.ts';
@@ -200,7 +201,7 @@ export async function undoPlan(ctx: AppContext, p: Principal, run: string, picke
       continue;
     }
     if (rev.type === 'moved') {
-      const gate = checkMove(it.found.kind.definition, it.now, rev.to, it.found.caller, it.members, { note: `undoing run ${run}` });
+      const gate = checkMove(it.found.kind.definition, it.now, rev.to, it.found.caller, it.members, { note: `undoing run ${run}`, ground: await groundOf(ctx, it.now) });
       if (!gate.ok) {
         changes.push({ ...base, cannot: gate.why });
         continue;

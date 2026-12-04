@@ -2547,9 +2547,11 @@ views:
   Standing in opens no approval and makes nobody a worker of the item.
 - `needs` is `note`, `revision` (the content revision the move is about),
   `owner` or `scope` (named on the item first), `label:<name>` (a label
-  that must be set first), or `link:<rel>` (a link the item must have,
-  such as `link:duplicates`). Needs joined by `|` ask for any one of
-  them: `note|link:decision` is met by a note or by a decision link.
+  that must be set first), `link:<rel>` (a link the item must have,
+  such as `link:duplicates`), `criteria` (a `## Done when` list in its
+  body), or `answered` (no open unknown it waits on). Needs joined by `|`
+  ask for any one of them: `note|link:decision` is met by a note or by a
+  decision link. A refusal names every need the move lacks at once.
 - `approval: true`: an approval (VAN-2013). The agent that asked for the
   item never makes it. The person who asked may approve an agent's
   submission. A person approves their own submission (the report-done
@@ -2578,8 +2580,8 @@ on:
 | State | Class | Who moves it on |
 |---|---|---|
 | `triage` | not started | the owner, or an agent delegated triage: accept, decline (note), duplicate (`link:duplicates`) |
-| `shaping` | not started | an agent drafts; the owner approves into `ready` (people only) |
-| `ready` | not started | an author starts it; back to `shaping` with a note |
+| `shaping` | not started | an agent drafts; the owner approves into `ready` (people only), once it has a Done when, a `size`, and no open unknown it waits on |
+| `ready` | not started | an author starts it, unless it is stale; back to `shaping` with a note |
 | `building` | in progress | its holder asks for a check (note), or sends it back to `shaping` |
 | `verifying` | in progress | an independent checker passes it (note), or fails it to `building` or `shaping` (note) |
 | `shipping` | in progress | proof: a release tag carries every commit |
@@ -2759,7 +2761,8 @@ the item that replaced it.
   of that name, and `version` only the version you read: a refusal says
   it moved again since. An item with nothing moved, or never approved,
   is refused. When it no longer holds, move it back to `shaping` with a
-  note. `SW-12#footing` shows, for each record and item above that
+  note. A stale item cannot start: its move from a not-started state into
+  work is refused until it holds again or goes back to be shaped. `SW-12#footing` shows, for each record and item above that
   changed, the text approved beside the text now.
 - Whoever changes the ground says what it shakes (VAN-0007). A change
   that would make approved work stale asks its writer first: a record

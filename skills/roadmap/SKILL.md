@@ -84,7 +84,9 @@ Each step is a proposal the person can change, never a silent choice.
    words a person outside the team could check: what they see, count, or
    can now do. When an item has none, ask until it does, or cut it: What
    does done look like? Who notices when it lands? What breaks if it
-   never does?
+   never does? Write it as a `## Done when` list: on an agentic work
+   kind, approval into ready needs one, a `size`, and every unknown the
+   item waits on answered (VAN-0007).
 3. **Argue against the plan.** Reread it as a contrarian. Merge near
    duplicates. Cut scope the outcome does not need. Name an item larger
    than its outcome. Flag one that boils the ocean.

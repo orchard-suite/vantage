@@ -18,6 +18,7 @@ import { checkMove, membersOf, namedBy } from './gate.ts';
 import { findItem, requireAuthor, requireNotManaged } from './access.ts';
 import { commit, repeat, type WriteAnswer } from './write.ts';
 import { bodyOf } from './read.ts';
+import { groundOf } from './ground.ts';
 import { runTicks } from './criteria.ts';
 import { NEEDS_SOMEONE, NEXT_ROUND, NOTE_MAX, RUN_ACTS, RUN_OUTCOMES, RUN_TEXT_MAX, STEP_STATUSES, needsSomeone, type EventData, type RunAct } from './state.ts';
 
@@ -117,6 +118,7 @@ export async function answerQuestion(ctx: AppContext, p: Principal, ref: string,
   requireNotManaged(f);
   const def = f.kind.definition;
   const members = await membersOf(ctx.db, p.orgId, def);
+  const ground = await groundOf(ctx, f.item);
   return commit({ ctx, p, key }, f.item.id, async (tx, before) => {
     const s = before!;
     const q = await questionOf(tx, s.id, s.state);
@@ -125,7 +127,7 @@ export async function answerQuestion(ctx: AppContext, p: Principal, ref: string,
     const to = s.enteredFrom;
     if (!to || !def.moves.some((m) => m.from === s.state && m.to === to)) throw new HttpError(409, `${s.key}'s lifecycle draws no move back from ${s.state} to ${to ?? 'where it was asked'}; move it where the work goes on, with your answer as its note`);
     const note = [input.option, words].filter(Boolean).join(': ');
-    const gate = checkMove(def, s, to, f.caller, members, { note });
+    const gate = checkMove(def, s, to, f.caller, members, { note, ground });
     if (!gate.ok) throw new HttpError(409, `${s.key} did not move: ${gate.why}`, { open: gate.open, say: gate.say });
     return { events: [{ id: s.id, data: { type: 'moved', from: s.state, to, class: classOf(def, to)!, note, ...(input.option !== undefined ? { answer: input.option } : {}), ...(gate.move.approval ? { pin: await pinOf(tx, p.orgId, s) } : {}) } }], line: `${s.key} answered${input.option ? `: ${input.option}` : ''}, back in ${to}`, key: s.key, named: (x) => namedBy(def, x, members) };
   });

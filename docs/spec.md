@@ -2106,7 +2106,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
 - **The base for agentic work.** The hub ships `agentic-work`, built on
   the work item: triage, shaping, ready, building, verifying, shipping,
   releasing (optional), done, declined, duplicate (VAN-3071). The move
-  into ready is the owner's approval and people only; the move out of
+  into ready is the owner's approval and people only, and a contract
+  (VAN-0007): it needs a Done when, a size, and every unknown the item
+  waits on answered or dropped. Stale work cannot start until its owner
+  says it still holds or sends it back to shaping. The move out of
   verifying is independent, judged by where each person first held or
   claimed the item, so a checker who takes it at verifying may pass it;
   shipping, releasing, and done move by proof. Its lifecycle is binding:

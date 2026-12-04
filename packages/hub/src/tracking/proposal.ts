@@ -16,8 +16,8 @@ import { badRequest, HttpError } from '../http.ts';
 import { findItem, type Found } from './access.ts';
 import { kindByPrefix, rootOf, stateOf, type KindDef, type KindRow } from './kinds.ts';
 import { heldLink, linkTarget } from './links.ts';
-import { openCriteria } from './criteria.ts';
 import { bodyOf } from './read.ts';
+import { groundOf, type Ground } from './ground.ts';
 import { horizonOf, type Place } from './rank.ts';
 import { checkLabels } from './labels.ts';
 import { LINK_RELS, WRITTEN_TITLE_MAX, type ItemState, type LabelValue, type LinkRel } from './state.ts';
@@ -74,8 +74,8 @@ export interface Resolved {
   readonly to?: string;
   /** A report's proof, each in the form the hub keeps. */
   readonly proofs?: readonly string[];
-  /** A report's criteria of its Done when not met yet, each as `n. words` (VAN-0007). */
-  readonly open?: readonly string[];
+  /** A drop's or a report's target, as the gate reads it (VAN-0007). */
+  readonly ground?: Ground;
 }
 
 /** The parked state an item is dropped to: a move out of its state to a parked one, the one labelled drop first. */
@@ -119,12 +119,12 @@ export async function resolveProposal(ctx: AppContext, p: Principal, block: Bloc
     if (c.do === 'horizon' && !horizonOf(def)) fail(`${target.item.key}'s kind has no horizon`);
     if (c.do === 'horizon') checkLabels(def, { horizon: c.to });
     if (c.do === 'link') out.push({ change: c, target, linked: c.remove ? await heldLink(ctx, p, target, c.rel as LinkRel, c.target) : await linkTarget(ctx, p, target, c.rel as LinkRel, c.target) });
-    else if (c.do === 'drop') out.push({ change: c, target, to: dropMove(def, target.item) });
+    else if (c.do === 'drop') out.push({ change: c, target, to: dropMove(def, target.item), ground: await groundOf(ctx, target.item) });
     else if (c.do === 'report') {
       if (target.item.class === 'done') fail(`${target.item.key} is already done`);
       const proofs: string[] = [];
       for (const t of c.proof) proofs.push(await linkTarget(ctx, p, target, 'proof', t).catch((err: unknown) => (err instanceof HttpError ? fail(`proof ${t}: ${err.message}`) : Promise.reject(err))));
-      out.push({ change: c, target, to: reportMove(def, target.item), proofs, open: openCriteria(await bodyOf(ctx, target.item), target.item.ticks) });
+      out.push({ change: c, target, to: reportMove(def, target.item), proofs, ground: await groundOf(ctx, target.item) });
     }
     else out.push({ change: c, target });
   }

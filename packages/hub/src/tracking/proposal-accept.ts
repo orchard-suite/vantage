@@ -21,6 +21,7 @@ import { checkDates } from './dates.ts';
 import { placement } from './rank.ts';
 import { defaultsFor } from './owner.ts';
 import { bodyOf } from './read.ts';
+import { groundOf } from './ground.ts';
 import { stateById, type Named } from './store.ts';
 import type { EventData, ItemState, LabelValue } from './state.ts';
 import { againstOf, changedIds, parseProposal, resolveProposal, staleKeys, type Resolved } from './proposal.ts';
@@ -73,15 +74,15 @@ async function eventsOf(tx: Db, r: Resolved, s: ItemState, labels: Record<string
     }
     case 'drop': {
       if (s.state === r.to) return [];
-      const gate = checkMove(def, s, r.to!, f.caller, members, { note: c.note ?? 'dropped by a proposal' });
+      const gate = checkMove(def, s, r.to!, f.caller, members, { note: c.note ?? 'dropped by a proposal', ground: r.ground! });
       if (!gate.ok) throw new HttpError(409, `change ${c.id}: ${s.key} cannot be dropped: ${gate.why}`, { open: gate.open, say: gate.say });
       return [e({ type: 'moved', from: s.state, to: r.to!, class: classOf(def, r.to!)!, note: c.note?.trim() || `dropped by a proposal` })];
     }
     case 'report': {
       if (s.class === 'done') return [];
       const linked = (r.proofs ?? []).filter((t) => !s.links.some((l) => l.rel === 'proof' && l.target === t)).map((target) => e({ type: 'linked', rel: 'proof', target }));
-      const open = r.open ?? [];
-      const gate = checkMove(def, s, r.to!, f.caller, members, { note: c.note, open });
+      const open = r.ground!.open;
+      const gate = checkMove(def, s, r.to!, f.caller, members, { note: c.note, ground: r.ground! });
       if (!gate.ok) throw new HttpError(409, `change ${c.id}: ${s.key} cannot be reported done: ${gate.why}`, { open: gate.open, say: gate.say });
       const into = classOf(def, r.to!)!;
       return [...linked, e({ type: 'moved', from: s.state, to: r.to!, class: into, note: c.note.trim(), ...(attests(def, gate.move) ? { submits: { userId: f.caller.userId, agentId: null } } : {}), ...(into === 'done' ? { grade: gradeOfMove(gate.move) } : {}), ...(open.length && passes(def, gate.move) ? { open } : {}) })];
@@ -143,9 +144,10 @@ export async function acceptProposal(ctx: AppContext, p: Principal, f: Found, in
   }
   const defaults = new Map<string, { scope: string | null; steward: ItemState['owner'] }>();
   for (const r of resolved) if (r.kind) defaults.set(r.change.id, await defaultsFor(ctx.db, p.orgId, r.kind.workspace_id, null));
+  const ground = await groundOf(ctx, f.item);
   return commit({ ctx, p, key }, f.item.id, async (tx, before) => {
     const s = before!;
-    const gate = checkMove(def, s, to, f.caller, members.get(def.prefix)!, { note: input.note });
+    const gate = checkMove(def, s, to, f.caller, members.get(def.prefix)!, { note: input.note, ground });
     if (!gate.ok) throw new HttpError(409, `${s.key} was not accepted: ${gate.why}`, { open: gate.open, say: gate.say });
     const stale = await staleKeys(tx, await againstOf(tx, s.id), changedIds(all));
     if (stale.length) throw new HttpError(409, `${s.key} is stale: ${stale.join(', ')} moved since it was proposed, so it cannot be accepted; it must be proposed again against the plan now`);
