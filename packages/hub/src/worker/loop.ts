@@ -5,7 +5,7 @@
  * lease on what it runs, takes back jobs whose worker died, and on stop
  * waits a grace period, then hands back what is still running. Schedules
  * the daily gc and purge jobs for every organization, and starts a new
- * release's redraw (release-redraw.ts). Every few seconds it ends the
+ * drawing's redraw (release-redraw.ts). Every few seconds it ends the
  * claims of runs gone quiet and claims past their end (VAN-3080).
  */
 import { applyRules } from '../jobs/rules.ts';
@@ -267,7 +267,7 @@ export function createWorker(ctx: AppContext): Worker {
       await scheduleMaintenance();
       // A hub with no census from the last day counts itself now, so the Load page never waits for the night (VAN-3107).
       if (!(await ctx.db.query('select 1 from load_census where day >= current_date - 1 limit 1')).length) await queueCensus(ctx, `start:${new Date().toISOString().slice(0, 10)}`);
-      // A new release redraws in the background what an older one drew, so no save pays for its new cache keys.
+      // A new drawing redraws in the background what an older one drew, so no save pays for its new cache keys.
       log.info('worker.release.redraw', { release: RENDERER, started: await startReleaseRedraw(ctx) });
       busy = loop();
     },

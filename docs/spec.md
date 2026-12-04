@@ -1317,13 +1317,15 @@ export interface IndexTarget {
   A render writes into its own folder and swaps its rows in one
   transaction. A view's SVG and PNG and the standalone HTML are made on
   first request. Serving reads artifacts, never lays out again.
-- A render records the release that drew it; a reader opening a document
-  drawn by an older release queues its redraw. Every view's digest names
-  the release, so a new release would make the next save of each document
-  lay out every view again. Instead the first worker of a new release
-  redraws every document an older one drew, one at a time, in the
-  background, before people save; it runs once per release and goes on
-  where it stopped after a restart.
+- A render records the drawing that made it: a digest of the code and
+  files that shape a picture, never the release number, so a release that
+  changes none of them redraws nothing. A reader opening a document made
+  by an older drawing queues its redraw. Every view's digest names the
+  drawing, so a new drawing would make the next save of each document lay
+  out every view again. Instead the first worker of a new drawing redraws
+  every document an older one made, one at a time, in the background,
+  before people save; it runs once per drawing and goes on where it
+  stopped after a restart.
 - A render takes the last render of the document as a cache: each view has
   a digest of what its picture reads, and a view whose digest matches is
   taken as it was, its stored entry and all. A save lays out only the views

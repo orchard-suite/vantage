@@ -1,8 +1,9 @@
 /**
- * A new release redraws every document an older release drew, before a
- * person's save has to. Each view's digest names the release that drew it,
- * so the first draw under a new release lays every view out again; done
- * here in the background, the next save reuses them.
+ * A release with a new drawing (renderer.ts) redraws every document an
+ * older drawing drew, before a person's save has to. Each view's digest
+ * names the drawing that made it, so the first draw under a new one lays
+ * every view out again; done here in the background, the next save reuses
+ * them. A release that leaves the drawing as it was redraws nothing.
  *
  * One driver job per organization and release, started by every worker
  * and kept unique by its schedule key. Each run queues the next document

@@ -854,9 +854,12 @@ nightly checks.
   the entry's digest. Opened, folded,
   zoomed, and depth pictures are laid out by the reader's browser from the
   bundle's layout kit, in a worker loaded from `/engine.js`.
-- A render records the release that drew it. Opening a document drawn by
-  an older release queues its redraw, so after an upgrade every document
-  a reader opens is drawn again by the new release, even when an old
+- A render records the drawing that made it: a digest of the code and
+  files that shape a picture (the model, layout, and render packages, the
+  hub's render tasks, and the locked dependencies). A release that leaves
+  them as they were keeps every picture. Opening a document made by an
+  older drawing queues its redraw, so after an upgrade that changes the
+  drawing every document a reader opens is drawn again, even when an old
   worker took the upgrade's own redraw jobs during the rollout.
 - A save lays out only the views it changed: every other view is taken from
   the document's last render. Until the new version's pictures are stored,
