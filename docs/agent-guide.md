@@ -534,7 +534,7 @@ VAN-3110). Its form is read from what it holds:
 | Form | What it holds |
 |---|---|
 | diagram | a model and picture views of one system, and nothing else |
-| pages | doc views only: a guide, a strategy, a runbook, a set of topic pages |
+| pages | one doc view: a page of a guide, a strategy, a runbook, a topic |
 | deck | deck views only: a talk |
 | roadmap | roadmap views: a perspective someone made |
 | kind | a `kind:` block that draws no view of its own: the kind's setup (VAN-3068) |
@@ -550,6 +550,10 @@ VAN-3110). Its form is read from what it holds:
 - A page about a topic (a strategy, a quality bar, a set of rules) is a
   pages document too. It names the boxes and embeds the pictures it
   needs the same way.
+- One page, one document. A guide of ten pages is ten documents in one
+  folder. Folders nest, and they are the only way to group pages: a
+  workspace's outline names the folder each document sits in. A page
+  links another as `[the runbook](view:runbook>runbook)`.
 - A deck is a document of its own: one talk, for one audience. It embeds
   the diagram's views with `![](view:map>seam)`.
 - Split a diagram when its pictures stop sharing boxes: two systems are
@@ -571,12 +575,20 @@ VAN-3110). Its form is read from what it holds:
   root of a workspace that holds other documents takes a folder of its
   own name first. Each page keeps its view id, its comments, and its links:
   an old link to it opens the document that holds it now.
+- A document from before this rule that holds many pages, and nothing
+  else, warns too (`doc-many`). The same call moves it: each page
+  becomes a document of its own, the document becomes a folder of its
+  name where it sat, and each `group` of its pages becomes a folder
+  inside that one. The document itself is gone, and its publications go
+  with it; the dry run counts them. Its old address opens the folder,
+  and an old link to one of its pages opens that page.
 - A person's own workspace (`~`) holds what is theirs alone: their
-  journal, the `ops` pages document (the operating pages with no folder,
-  and `_system/`), one pages document per operating folder (`projects`,
-  `people`, `briefings`, `status`), and one pages document per private
-  area of their own (`career`, `leadership`). The journal plugin's page
-  path names the document by its first folder (see Journal).
+  journal, and their operating pages, each a document of its own: in the
+  folder `Ops` (the pages with no folder, and `_system/`), in one folder
+  per operating area (`projects`, `people`, `briefings`, `status`), and
+  in one per private area of their own (`career`, `leadership`). The
+  journal plugin's page path names the folder by its first part (see
+  Journal).
 - Writing other people read never goes in a personal workspace. It goes to
   the workspace its readers work in, merged into the document that already
   covers its subject; a new document only when none does.
@@ -590,7 +602,8 @@ notes for agents (where its source lives, who edits it) go in the
 repository's `AGENTS.md`.
 
 The check warns on every page (`doc-elsewhere`) and every deck
-(`deck-elsewhere`) that sits in a diagram's document: that is the old
+(`deck-elsewhere`) that sits in a diagram's document, and on a document
+that holds more than one page or deck (`doc-many`): that is the old
 shape. Move it to a document of its own: write the new document with the
 page or the deck, with the diagram's slug in front of each box and view
 it names, then write the diagram without it. Use `vantage_move` with
@@ -1882,15 +1895,20 @@ Settings, and nobody writes a team journal yet; it only reads.
   rolls back to any one on the workspace's Journal tab; a rollback is a new
   version, so nothing is lost.
 - The journal's other pages (follow-ups, decisions, projects, people, and
-  any area of a person's own) live in pages documents: documents of doc
-  views only. The journal plugin names a page by a path, and the path's
-  first folder names the document: `projects/alpha.md` is
-  `~/projects/pages/alpha.md`, and `career/goals/2027.md` is
-  `~/career/pages/goals/2027.md`. A page with no folder, and `_system/`,
-  live in `ops`: `follow-ups.md` is `~/ops/pages/follow-ups.md`. A page
-  written to a pages document gets its view; in a personal workspace the
-  first page written to a new document makes it a pages document. A path
-  inside `journal/` is refused; a day is written at `~/journal/<date>`.
+  any area of a person's own) are each a document of its own, in a
+  folder (VAN-3110). The journal plugin names a page by a path. The
+  path's first folder names a top folder of the workspace, and the rest
+  is the page's file in its document: `projects/alpha.md` is the
+  document in the folder `projects` whose page is `pages/alpha.md`, and
+  `career/goals/2027.md` is the one in `career` whose page is
+  `pages/goals/2027.md`. A page with no folder, and `_system/`, live in
+  the folder `Ops`. `write_page` makes a new page's document and the
+  folders its path names; the workspace's outline lists each with its
+  address and its folder. A page is found anywhere inside its top
+  folder, so a person may sort it into a folder there. A pages document
+  that still holds many pages is read and written where it stands until
+  the hub's move splits it. A path inside `journal/` is refused; a day
+  is written at `~/journal/<date>`.
 - The hub's own door also serves the journal plugin's six tools, with
   its names, arguments, and words, against your personal workspace. A
   client connected at `/mcp?tools=journal` sees them listed beside the
@@ -3723,7 +3741,10 @@ sent and held, and proposals accepted and declined.
 
 A template's agent signs in with an automation token an admin makes with
 `workspace: installs`: it reaches each workspace its template is
-installed in, and only there.
+installed in, and only there. A run that sends the header
+`x-vantage-install: <id>` with it reaches that install's workspace alone,
+so one fire never touches another workspace the template is installed
+in; an install of another template, or one removed, signs nothing in.
 
 The in-hub agent loop VAN-3082 describes, where the hub runs a job on
 its own model key, is not built. Every job runs in the outside runtime.

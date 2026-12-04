@@ -15,6 +15,7 @@ import type { RateLimiter } from '../ratelimit.ts';
 import { memberWorkspaces, workspaceBySlug } from '../authz.ts';
 import { documentBySlug, headVersion } from '../documents/repo.ts';
 import { documentMovedTo, viewMovedTo } from '../identity/resolve.ts';
+import { goneDocument, gonePage } from './gone-document.ts';
 import { resolveFile } from './resolve.ts';
 import { viewerBoot, viewerHtml } from './html.ts';
 import { HUB_VERSION } from '../version.ts';
@@ -42,6 +43,9 @@ export function docRoutes(ctx: AppContext, frameUser: FrameUserOf, agents: Agent
     const view = c.req.query('view');
     const moved = here && !there ? await documentMovedTo(ctx.db, here.org_id, here.id, c.req.param('doc')) : there && view ? await viewMovedTo(ctx.db, there.org_id, there.id, view) : undefined;
     if (moved) return c.redirect(`/w/${moved.split('/').map(encodeURIComponent).join('/')}${new URL(c.req.url).search}`, there ? 302 : 301);
+    // A document that became a folder (VAN-3110): a page it held opens where it is now, and the document's own address opens the folder.
+    const gone = here && !there ? await goneDocument(ctx.db, here, c.req.param('doc')) : undefined;
+    if (gone) return view && gone.views[view] ? c.redirect(`${gone.views[view]}${new URL(c.req.url).search}`, 302) : c.html(gonePage(gone, c.get('nonce')));
     const file = `${c.req.param('workspace')}/${c.req.param('doc')}`;
     const { document } = await resolveFile(ctx, c, file, guestLimiter, { recordGuestOpen: false });
     // A style with no views of its own opens in its builder (VAN-3034).

@@ -104,6 +104,9 @@ describe('doc pages', () => {
     expect(codes(YAML.replace('    beside: requests\n', ''), 'Our strategy, in words.')).toContain('doc-elsewhere');
     // A document of pages alone holds one form.
     expect(codes('title: Guide\nviews:\n  - { id: guide, kind: doc, title: Guide, file: pages/guide.md }\n', 'Our strategy, in words.')).not.toContain('doc-elsewhere');
+    // One page is one document (VAN-3110): a document of two pages warns, and one page does not.
+    expect(codes('title: Guide\nviews:\n  - { id: guide, kind: doc, title: Guide, file: pages/guide.md }\n  - { id: more, kind: doc, title: More, text: More. }\n', 'Our strategy, in words.')).toContain('doc-many');
+    expect(codes('title: Guide\nviews:\n  - { id: guide, kind: doc, title: Guide, file: pages/guide.md }\n', 'Our strategy, in words.')).not.toContain('doc-many');
   });
 
   test('a doc view needs one source and a real view beside it', () => {

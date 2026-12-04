@@ -96,6 +96,8 @@ export const RUN_KIND_HEADER = 'x-vantage-run-kind';
 export const RESTRICTED_HEADER = 'x-vantage-restricted';
 /** The header an import's own calls send beside the import verb, such as a ticket's files (VAN-3027): what they write is the import's, not a person's or an agent's. */
 export const IMPORT_HEADER = 'x-vantage-import';
+/** The header a job's runtime sends with its template agent's installs token (VAN-3106): the install a run works for. The token then reaches that install's workspace alone. */
+export const INSTALL_HEADER = 'x-vantage-install';
 /** The header that carries a hub token where Authorization cannot: a Claude Code plugin's static header, since a static Authorization, set at all, turns off the client's own sign-in. The hub tries it before Authorization. */
 export const TOKEN_HEADER = 'x-vantage-token';
 const answer = (t: string, isError = false): CallToolResult => ({ content: [{ type: 'text', text: t }], ...(isError ? { isError } : {}) });

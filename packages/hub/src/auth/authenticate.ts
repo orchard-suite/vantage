@@ -17,10 +17,10 @@ import { decodeJwt } from 'jose';
 import { isJwt, type IssuerTokens } from './issuer-token.ts';
 import type { ConnectorTokens } from './connector-token.ts';
 import type { Principal } from './principal.ts';
-import { IMPORT_HEADER, RESTRICTED_HEADER, RUN_HEADER, RUN_KIND_HEADER, TOKEN_HEADER } from '@vantage/mcp';
+import { IMPORT_HEADER, INSTALL_HEADER, RESTRICTED_HEADER, RUN_HEADER, RUN_KIND_HEADER, TOKEN_HEADER } from '@vantage/mcp';
 import { agentById, agentForClient, agentLabel } from './agents.ts';
 import { appOf } from '../tracking/apps.ts';
-import { installedWorkspaces } from '../jobs/install.ts';
+import { installById, installedWorkspaces } from '../jobs/install.ts';
 
 export const DEFAULT_ORG = 'default';
 
@@ -233,7 +233,17 @@ async function bearerSignIn(db: Db, config: Config, log: Logger, req: Request, s
     log.debug('auth.bearer.rejected', { reason: 'an installs token needs an agent and a maker who is an org admin', tokenId: token.id });
     return {};
   }
-  const scope = installs && agent ? { ...token.scope, workspaceIds: await installedWorkspaces(db, token.org_id, agent.name) } : token.scope;
+  const named = req.headers.get(INSTALL_HEADER)?.trim();
+  let scope = installs && agent ? { ...token.scope, workspaceIds: await installedWorkspaces(db, token.org_id, agent.name) } : token.scope;
+  // A run that names its install reaches that install's workspace alone, so one fire never reaches another workspace its template is installed in.
+  if (installs && agent && named) {
+    const install = await installById(db, token.org_id, named);
+    if (!install || install.removedAt || install.template !== agent.name) {
+      log.debug('auth.bearer.rejected', { reason: "the install it names is not its template's, or is removed", tokenId: token.id });
+      return {};
+    }
+    scope = { ...scope, workspaceIds: [install.workspaceId] };
+  }
   const run = runHeader(req);
   const background = runKind(req);
   log.debug('auth.bearer', { tokenId: token.id, kind: token.kind, agentId: agent?.id ?? null });

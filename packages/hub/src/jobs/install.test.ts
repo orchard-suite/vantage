@@ -104,8 +104,15 @@ describe('job installs', () => {
     const there = await installJob(t.ctx, ada.principal, { workspace: bobs.slug, template: 'tidy-up' });
     await installJob(t.ctx, ada.principal, { workspace: 'shop-floor', template: 'tidy-up' });
     expect((await slugs()).sort()).toEqual([`${bobs.slug}:author`, 'shop-floor:author'].sort());
+    // A run that names its install reaches that install's workspace alone; an install of another template, or none, signs nothing in.
+    const one = async (install: string) => t.json('/api/v1/workspaces', { headers: { ...agent, 'x-vantage-install': install } });
+    expect(((await one(there.id)).body['workspaces'] as { slug: string }[]).map((w) => w.slug)).toEqual([bobs.slug]);
+    const coach = await installJob(t.ctx, ada.principal, { workspace: 'shop-floor', template: 'goal-coach', people: ['bob@example.com'] });
+    expect((await one(coach.id)).status).toBe(401);
+    expect((await one('ins_nothing')).status).toBe(401);
     await t.json(`/api/v1/installs/${there.id}`, { method: 'DELETE', headers: ada.headers });
     expect(await slugs()).toEqual(['shop-floor:author']);
+    expect((await one(there.id)).status).toBe(401);
     // Once its maker is no longer an admin, the token signs in no more.
     await t.ctx.db.query('update users set is_admin = false where id = $1', [ada.principal.userId]);
     expect((await t.json('/api/v1/workspaces', { headers: agent })).status).toBe(401);

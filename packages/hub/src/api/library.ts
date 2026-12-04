@@ -23,6 +23,7 @@ const FolderName = z.string().trim().min(1).max(80);
 interface FolderRow {
   readonly id: string;
   readonly name: string;
+  readonly parent_id: string | null;
   readonly created_at: Date;
 }
 
@@ -44,23 +45,25 @@ export function libraryRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
   });
 
   const folders = '/workspaces/:workspace/folders';
-  reg.add({ method: 'get', path: folders, summary: 'Folders in a workspace with how many diagrams each holds', tag: 'library', params: ['workspace'], auth: 'viewer' });
+  reg.add({ method: 'get', path: folders, summary: 'Folders in a workspace, each with the folder it sits in and how many documents it holds itself', tag: 'library', params: ['workspace'], auth: 'viewer' });
   app.get(folders, async (c) => {
     const ws = await requireWorkspace(ctx.db, principal(c), c.req.param('workspace'), 'viewer');
-    const rows = await ctx.db.query<FolderRow & { n: string }>('select f.id, f.name, f.created_at, count(d.id)::text as n from folders f left join documents d on d.folder_id = f.id where f.workspace_id = $1 group by f.id order by lower(f.name)', [ws.id]);
-    return c.json({ folders: rows.map((r) => ({ id: r.id, name: r.name, documents: Number(r.n), createdAt: r.created_at })) });
+    const rows = await ctx.db.query<FolderRow & { n: string }>('select f.id, f.name, f.parent_id, f.created_at, count(d.id)::text as n from folders f left join documents d on d.folder_id = f.id where f.workspace_id = $1 group by f.id order by lower(f.name)', [ws.id]);
+    return c.json({ folders: rows.map((r) => ({ id: r.id, name: r.name, parent: r.parent_id, documents: Number(r.n), createdAt: r.created_at })) });
   });
 
-  reg.add({ method: 'post', path: folders, summary: 'Make a folder', tag: 'library', params: ['workspace'], body: { name: 'up to 80 characters, unique in the workspace' }, auth: 'author', responses: { '201': 'created', '409': 'the name is taken' } });
+  reg.add({ method: 'post', path: folders, summary: 'Make a folder', tag: 'library', params: ['workspace'], body: { name: 'up to 80 characters, unique among the folders beside it', parent: 'the folder it sits in, by id; leave out for the top' }, auth: 'author', responses: { '201': 'created', '409': 'the name is taken' } });
   app.post(folders, async (c) => {
     const p = principal(c);
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author');
-    const { name } = await body(c, z.object({ name: FolderName }));
-    if (await maybe(ctx.db, 'select 1 as x from folders where workspace_id = $1 and lower(name) = lower($2)', [ws.id, name])) throw new HttpError(409, `there is already a folder called ${name}`);
+    const { name, parent } = await body(c, z.object({ name: FolderName, parent: z.string().min(1).nullish() }));
+    const inside = parent ?? null;
+    if (inside !== null && !(await maybe(ctx.db, 'select 1 as x from folders where id = $1 and workspace_id = $2', [inside, ws.id]))) throw badRequest('that folder is not in this workspace');
+    if (await maybe(ctx.db, "select 1 as x from folders where workspace_id = $1 and coalesce(parent_id, '') = coalesce($3, '') and lower(name) = lower($2)", [ws.id, name, inside])) throw new HttpError(409, `there is already a folder called ${name}`);
     const id = randomId();
-    await ctx.db.query('insert into folders (id, org_id, workspace_id, name) values ($1, $2, $3, $4)', [id, p.orgId, ws.id, name]);
-    await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'folder.create', surface: p.surface, target: `workspace:${ws.id}`, details: { folderId: id, name } });
-    return c.json({ id, name, documents: 0 }, 201);
+    await ctx.db.query('insert into folders (id, org_id, workspace_id, parent_id, name) values ($1, $2, $3, $4, $5)', [id, p.orgId, ws.id, inside, name]);
+    await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'folder.create', surface: p.surface, target: `workspace:${ws.id}`, details: { folderId: id, name, ...(inside !== null ? { parent: inside } : {}) } });
+    return c.json({ id, name, parent: inside, documents: 0 }, 201);
   });
 
   reg.add({ method: 'patch', path: `${folders}/:folder`, summary: 'Rename a folder', tag: 'library', params: ['workspace', 'folder'], body: { name: 'the new name' }, auth: 'author' });
@@ -68,14 +71,14 @@ export function libraryRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     const p = principal(c);
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author');
     const { name } = await body(c, z.object({ name: FolderName }));
-    if (await maybe(ctx.db, 'select 1 as x from folders where workspace_id = $1 and lower(name) = lower($2) and id <> $3', [ws.id, name, c.req.param('folder')])) throw new HttpError(409, `there is already a folder called ${name}`);
+    if (await maybe(ctx.db, "select 1 as x from folders f join folders me on me.id = $3 where f.workspace_id = $1 and coalesce(f.parent_id, '') = coalesce(me.parent_id, '') and lower(f.name) = lower($2) and f.id <> $3", [ws.id, name, c.req.param('folder')])) throw new HttpError(409, `there is already a folder called ${name}`);
     const rows = await ctx.db.query('update folders set name = $3 where workspace_id = $1 and id = $2 returning id', [ws.id, c.req.param('folder'), name]);
     if (!rows.length) throw notFound('folder');
     await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'folder.update', surface: p.surface, target: `workspace:${ws.id}`, details: { folderId: c.req.param('folder'), name } });
     return c.json({ id: c.req.param('folder'), name });
   });
 
-  reg.add({ method: 'delete', path: `${folders}/:folder`, summary: 'Remove a folder; its diagrams stay in the workspace, outside any folder', tag: 'library', params: ['workspace', 'folder'], auth: 'author', responses: { '204': 'removed' } });
+  reg.add({ method: 'delete', path: `${folders}/:folder`, summary: 'Remove a folder and the folders inside it; their documents stay in the workspace, outside any folder', tag: 'library', params: ['workspace', 'folder'], auth: 'author', responses: { '204': 'removed' } });
   app.delete(`${folders}/:folder`, async (c) => {
     const p = principal(c);
     const ws = await requireWorkspace(ctx.db, p, c.req.param('workspace'), 'author');

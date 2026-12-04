@@ -3,6 +3,7 @@
  * is the first rung of the climb: an agent reads an outline, then asks for
  * the one part it needs.
  */
+import { FOLDER_SEP, folderPaths, foldersOf } from '../documents/folders.ts';
 import { timeOutline, timeSetting } from '../time/settings.ts';
 import { sheetOutline, timesheetThing } from '../time/text.ts';
 import { glossaryAddress, glossaryOutline } from '../glossary/text.ts';
@@ -87,16 +88,22 @@ interface DocLine {
   readonly pages: number;
   readonly updated_at: Date;
   readonly form: string | null;
+  /** The folder it sits in, as its names from the top down; empty at the top of the workspace. */
+  readonly folder: string;
 }
 
 async function documentLines(ctx: AppContext, workspaceId: string): Promise<DocLine[]> {
-  return ctx.db.query<DocLine>(
-    `select d.slug, d.name, length(v.yaml) as chars, d.updated_at, d.form,
+  const paths = folderPaths(await foldersOf(ctx.db, workspaceId));
+  const rows = await ctx.db.query<Omit<DocLine, 'folder'> & { folder_id: string | null }>(
+    `select d.slug, d.name, d.folder_id, length(v.yaml) as chars, d.updated_at, d.form,
             (select count(*)::int from jsonb_array_elements(coalesce(v.attachments, '[]'::jsonb)) a where a->>'path' ilike '%.md') as pages
        from documents d left join versions v on v.id = d.head_version_id
       where d.workspace_id = $1 order by d.name`,
     [workspaceId],
   );
+  // The documents at the top first, then each folder's together.
+  const lines = rows.map((r) => ({ ...r, folder: (r.folder_id !== null ? paths.get(r.folder_id) : undefined)?.join(FOLDER_SEP) ?? '' }));
+  return lines.sort((a, b) => a.folder.toLowerCase().localeCompare(b.folder.toLowerCase()));
 }
 
 async function root(ctx: AppContext, p: Principal): Promise<string> {
@@ -123,7 +130,7 @@ async function workspace(ctx: AppContext, p: Principal, slug: string): Promise<s
   const scope = await scopeLines(ctx, p.orgId, ws);
   const lines = [`${ws.slug}: ${ws.name} (${ws.kind}, you are ${ws.role}), ${n(docs.length)} document${docs.length === 1 ? '' : 's'}`, ...(await profileLines(ctx.db, ws)), ...(scope.length ? scope : ['scope: none, so the whole estate (vantage_outline scopes)'])];
   const leased = await leasesAt(ctx.db, p.orgId, docs.map((d) => `${ws.slug}/${d.slug}`));
-  for (const d of docs) lines.push(`  ${ws.slug}/${d.slug}  ${d.name}${d.form ? `  (${d.form})` : ''}  ${d.chars === null ? 'no version yet' : `${n(d.chars)} chars`}${d.pages ? `, ${d.pages} page${d.pages === 1 ? '' : 's'}` : ''}  updated ${dayOf(d.updated_at)}${leasesText(leased, `${ws.slug}/${d.slug}`, p)}`);
+  for (const d of docs) lines.push(`  ${ws.slug}/${d.slug}  ${d.name}${d.form ? `  (${d.form})` : ''}  ${d.chars === null ? 'no version yet' : `${n(d.chars)} chars`}${d.pages ? `, ${d.pages} page${d.pages === 1 ? '' : 's'}` : ''}  updated ${dayOf(d.updated_at)}${d.folder ? `  in ${d.folder}` : ''}${leasesText(leased, `${ws.slug}/${d.slug}`, p)}`);
   if (keepsJournal(ws)) lines.push(`  ${ws.slug}/${JOURNAL}  the journal, ${plural(await countDays(ctx, ws.id), 'day')} written (outline it for its days)`);
   for (const r of registries) lines.push(`  registry ${r.prefix}  ${r.name}  ${n(await countDecisions(ctx.db, [r.id]))} records`);
   const kinds = (await kindsFor(ctx, p)).filter((x) => x.workspace_id === ws.id);
