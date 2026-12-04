@@ -13,6 +13,7 @@ import { fireRoutines, fireScheduled } from '../tracking/routine-fire.ts';
 import { check, jobPass, scheduleDue as installDue } from '../jobs/fire.ts';
 import { stalePass } from '../jobs/stale.ts';
 import { sendFires } from '../jobs/runner.ts';
+import { askGrant } from '../jobs/grant.ts';
 import { runDetectors } from '../insights/run.ts';
 import type { AppContext } from '../context.ts';
 import { SpanStatusCode } from '@opentelemetry/api';
@@ -104,6 +105,8 @@ export function createWorker(ctx: AppContext): Worker {
     if (job.kind === 'job-send') return sendFires(ctx, job.org_id);
     // A workspace made, or changed to a kind of space, takes the jobs installed into every workspace of its kind (VAN-3112).
     if (job.kind === 'job-rules') return applyRules(ctx, job.org_id, String(job.payload['workspace']));
+    // What the runtime says of one person's grant, kept on the person (VAN-3114).
+    if (job.kind === 'job-grant') return askGrant(ctx, job.org_id, String(job.payload['user']));
     if (job.kind === 'load-census') return runCensus(ctx);
     if (job.kind === 'exception-end') return endException(ctx, job.org_id, Number(job.payload['number']), String(job.payload['ends']));
     return Promise.reject(new Error(`unknown job kind ${String(job.kind)}`));

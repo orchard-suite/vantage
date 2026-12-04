@@ -24,8 +24,9 @@ export async function openSession(secret: string, cookie: string | undefined): P
   return s.exp > Date.now() ? s : undefined;
 }
 
-export function cookieHeader(name: string, value: string, opts: { maxAge: number; secure: boolean; path?: string }): string {
-  return `${name}=${value}; Path=${opts.path ?? '/'}; HttpOnly; SameSite=Lax; Max-Age=${opts.maxAge}${opts.secure ? '; Secure' : ''}`;
+/** With no maxAge the cookie lasts until the browser closes. */
+export function cookieHeader(name: string, value: string, opts: { maxAge?: number; secure: boolean; path?: string }): string {
+  return `${name}=${value}; Path=${opts.path ?? '/'}; HttpOnly; SameSite=Lax${opts.maxAge === undefined ? '' : `; Max-Age=${opts.maxAge}`}${opts.secure ? '; Secure' : ''}`;
 }
 
 export function readCookie(header: string | undefined, name: string): string | undefined {

@@ -11,16 +11,17 @@ const briefing = { blueprint: 'agent_template', key: 'day-brief', title: 'Day br
 const classifier = { blueprint: 'agent_template', key: 'classifier', title: 'Classifier', fields: { version: 1, owner: 'lead@example.com', runs: 'personal', tools: 'vantage: machine', model: 'claude-model', tested: 'passed', fits: 'personal', fence: 'own' } };
 export const TEMPLATES = [template('goal-coach', 'personal', 'journal: person; items: machine'), template('tidy-up', 'workspace', 'items: machine'), template('brief-writer', 'item', 'items: machine'), briefing, classifier];
 
-/** What the fake network answers: the runtime's statuses for each event in turn (202 after they run out), and the catalog's agent_run rows. */
+/** What the fake network answers: the runtime's statuses for each event in turn (202 after they run out), the catalog's agent_run rows, and whether the runtime holds each person's grant (a person it does not name gets no answer, as from a runtime that knows no pass). */
 export interface Net {
   readonly calls: FakeCall[];
   statuses: { status: number; error?: string }[];
   runs: unknown[][];
+  grants: Map<string, boolean>;
   down: boolean;
 }
 
 function network(): Net & { fetch: typeof fetch } {
-  const net: Net = { calls: [], statuses: [], runs: [], down: false };
+  const net: Net = { calls: [], statuses: [], runs: [], grants: new Map(), down: false };
   const fetch = Object.assign(
     async (input: string | URL | Request, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
@@ -30,6 +31,8 @@ function network(): Net & { fetch: typeof fetch } {
         const next = net.statuses.shift() ?? { status: 202 };
         return Response.json(next.error ? { error: next.error } : { state: 'queued' }, { status: next.status });
       }
+      const pass = /^https:\/\/runtime-events\.example\.com\/v1\/people\/([^/]+)\/pass$/.exec(url);
+      if (pass && net.grants.has(decodeURIComponent(pass[1]!))) return Response.json({ held: net.grants.get(decodeURIComponent(pass[1]!)) });
       if (url.includes('/v1/ingest/')) return Response.json(url.endsWith('/v1/ingest/runs') ? { id: 'run-1' } : {});
       if (url.includes('/v1/entities')) return Response.json({ entities: TEMPLATES });
       if (url.includes('/v1/query')) return Response.json({ columns: ['install', 'person', 'state', 'cost_usd', 'requested_at', 'run_id'], rows: net.runs.map((values) => ({ blueprint: 'agent_run', key: String(values[5]), values })) });

@@ -9,7 +9,7 @@ import { addressesOf, metered } from '../jobs/view.ts';
 import type { AdminJobsModel, JobsModel } from './jobs.ts';
 
 /** Your jobs: the personal jobs that name the reader, and every job in a space they own. */
-export async function jobsData(ctx: AppContext, p: Principal, consent?: JobsModel['consent']): Promise<Omit<JobsModel, keyof import('./settings-nav.ts').SettingsFrame>> {
+export async function jobsData(ctx: AppContext, p: Principal): Promise<Omit<JobsModel, keyof import('./settings-nav.ts').SettingsFrame>> {
   const owned = await ctx.db.query<{ id: string; slug: string }>('select id, slug from workspaces where org_id = $1 and owner_user_id = $2 and disabled_at is null', [p.orgId, p.userId]);
   const ownedIds = new Set(owned.map((w) => w.id));
   const all = (await liveInstalls(ctx.db, p.orgId)).filter((i) => ownedIds.has(i.workspaceId) || i.people.some((x) => x.user === p.userId));
@@ -19,7 +19,7 @@ export async function jobsData(ctx: AppContext, p: Principal, consent?: JobsMode
     addressesOf(ctx, [p.userId]),
     ctx.db.query<{ slug: string }>('select w.slug from job_holds h join workspaces w on w.id = h.workspace_id where h.workspace_id = any($1::text[])', [[...ownedIds]]),
   ]);
-  return { installs: read.installs, catalog: read.catalog, ...(read.error ? { error: read.error } : {}), me: me.get(p.userId) ?? '', owns: new Set(owned.map((w) => w.slug)), stopped: new Set(stopped.map((r) => r.slug)), settings, ...(consent ? { consent } : {}) };
+  return { installs: read.installs, catalog: read.catalog, ...(read.error ? { error: read.error } : {}), me: me.get(p.userId) ?? '', owns: new Set(owned.map((w) => w.slug)), stopped: new Set(stopped.map((r) => r.slug)), settings };
 }
 
 /** Jobs for the admin: every install with its meter, the templates to install, and the workspaces to install into. */

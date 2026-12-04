@@ -7,7 +7,7 @@
 import type { Db } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 
-export type JobKind = 'render' | 'gc' | 'purge' | 'ingest' | 'overlay' | 'redraw' | 'release-redraw' | 'publication-run' | 'review' | 'drop-files' | 'revise' | 'generate' | 'connector-run' | 'exception-end' | 'due-notices' | 'insights' | 'broker' | 'catalog' | 'mirror-once' | 'index' | 'index-reconcile' | 'routines' | 'job-pass' | 'job-stale' | 'job-check' | 'job-send' | 'job-rules' | 'load-census';
+export type JobKind = 'render' | 'gc' | 'purge' | 'ingest' | 'overlay' | 'redraw' | 'release-redraw' | 'publication-run' | 'review' | 'drop-files' | 'revise' | 'generate' | 'connector-run' | 'exception-end' | 'due-notices' | 'insights' | 'broker' | 'catalog' | 'mirror-once' | 'index' | 'index-reconcile' | 'routines' | 'job-pass' | 'job-stale' | 'job-check' | 'job-send' | 'job-rules' | 'job-grant' | 'load-census';
 
 /** Who claims a job: the hub's own worker, or the shared connector pool, which holds the connectors' sign-in and runs connector runs only. */
 export type JobLane = 'hub' | 'pool';
@@ -46,7 +46,7 @@ export const JOBS_CHANNEL = 'vantage_jobs';
  * failed run, and its schedule runs it again. Rendering, a pushed batch's
  * ingest, a release's redraws, and maintenance retry.
  */
-export const DEFAULT_ATTEMPTS: Record<JobKind, number> = { render: 3, gc: 3, purge: 3, ingest: 3, overlay: 3, redraw: 2, 'release-redraw': 3, 'publication-run': 1, review: 2, 'drop-files': 3, revise: 1, generate: 1, 'connector-run': 1, 'exception-end': 3, 'due-notices': 3, insights: 1, broker: 3, catalog: 3, 'mirror-once': 3, index: 3, 'index-reconcile': 2, routines: 3, 'job-pass': 3, 'job-stale': 3, 'job-check': 3, 'job-send': 3, 'job-rules': 3, 'load-census': 2 };
+export const DEFAULT_ATTEMPTS: Record<JobKind, number> = { render: 3, gc: 3, purge: 3, ingest: 3, overlay: 3, redraw: 2, 'release-redraw': 3, 'publication-run': 1, review: 2, 'drop-files': 3, revise: 1, generate: 1, 'connector-run': 1, 'exception-end': 3, 'due-notices': 3, insights: 1, broker: 3, catalog: 3, 'mirror-once': 3, index: 3, 'index-reconcile': 2, routines: 3, 'job-pass': 3, 'job-stale': 3, 'job-check': 3, 'job-send': 3, 'job-rules': 3, 'job-grant': 3, 'load-census': 2 };
 
 export interface NewJob {
   readonly orgId: string;

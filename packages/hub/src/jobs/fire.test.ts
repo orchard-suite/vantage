@@ -25,11 +25,7 @@ async function withWork() {
 }
 
 /** A workspace job turned on, as it stands after. */
-async function turnedOn(ctx: AppContext, p: Principal, i: Install): Promise<Install> {
-  const r = await switchInstall(ctx, p, i.id, true);
-  if (!('install' in r)) throw new Error('a workspace job asks no consent');
-  return r.install;
-}
+const turnedOn = (ctx: AppContext, p: Principal, i: Install): Promise<Install> => switchInstall(ctx, p, i.id, true);
 
 const later = (minutes: number): Date => new Date(Date.now() + minutes * 60_000);
 

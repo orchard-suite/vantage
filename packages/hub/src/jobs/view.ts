@@ -38,8 +38,8 @@ export interface InstallView {
   readonly on: boolean;
   readonly by: string | null;
   readonly at: string | null;
-  /** A personal job: each person it names, and whether it is on for them. */
-  readonly people: readonly { readonly address: string; readonly on: boolean; readonly by: string | null; readonly at: string | null; readonly values: Values }[];
+  /** A personal job: each person it names, whether it is on for them, and whether it waits for their next visit because the runtime holds no grant for them (VAN-3114). */
+  readonly people: readonly { readonly address: string; readonly on: boolean; readonly waits: boolean; readonly by: string | null; readonly at: string | null; readonly values: Values }[];
   /** The settings its template offers, and a workspace job's values (VAN-3112). */
   readonly options: readonly Option[];
   readonly values: Values;
@@ -57,6 +57,7 @@ export async function viewsOf(ctx: AppContext, installs: readonly Install[]): Pr
   const slugs = new Map((await ctx.db.query<{ id: string; slug: string }>('select id, slug from workspaces where id = any($1::text[])', [[...new Set(installs.map((i) => i.workspaceId))]])).map((r) => [r.id, r.slug]));
   const held = new Set((await ctx.db.query<{ workspace_id: string }>('select workspace_id from job_holds where workspace_id = any($1::text[])', [[...new Set(installs.map((i) => i.workspaceId))]])).map((r) => r.workspace_id));
   const name = (id: string | null): string | null => (id ? (who.get(id) ?? id) : null);
+  const ungranted = new Set((await ctx.db.query<{ id: string }>("select id from users where id = any($1::text[]) and runtime_grant = 'none'", [[...new Set(installs.flatMap((i) => i.people.map((x) => x.user)))]])).map((r) => r.id));
   return installs.map((i) => ({
     id: i.id,
     template: i.template,
@@ -70,7 +71,7 @@ export async function viewsOf(ctx: AppContext, installs: readonly Install[]): Pr
     on: i.mode === 'workspace' && isOn(i),
     by: name(i.onBy),
     at: i.onAt,
-    people: i.people.map((x) => ({ address: name(x.user)!, on: x.on, by: name(x.by), at: x.at, values: { ...defaultValues(i.options), ...x.values } })),
+    people: i.people.map((x) => ({ address: name(x.user)!, on: x.on, waits: x.on && ungranted.has(x.user), by: name(x.by), at: x.at, values: { ...defaultValues(i.options), ...x.values } })),
     options: i.options,
     values: { ...defaultValues(i.options), ...i.values },
     rule: i.rule,

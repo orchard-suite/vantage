@@ -1,20 +1,13 @@
-/** Job installs (VAN-3106): who installs and switches, the consent pass, the read-back the runtime takes, and a template agent that reaches only where its template is installed. */
+/** Job installs (VAN-3106): who installs and switches, the read-back the runtime takes, and a template agent that reaches only where its template is installed. */
 import { describe, expect, test } from 'bun:test';
 import { seeded } from './fixture.ts';
 import type { HttpError } from '../http.ts';
-import { consented, consentSeal, installJob, switchInstall } from './install-write.ts';
+import { installJob, switchInstall } from './install-write.ts';
 import { rebuildInstall } from './install.ts';
-import { actsAsPerson } from './templates.ts';
 
 const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
 
 describe('job installs', () => {
-  test("a template's tools say whether it acts as the person", () => {
-    expect(actsAsPerson('journal: person; items: machine')).toBe(true);
-    expect(actsAsPerson('items: machine, every act waits for a person')).toBe(false);
-    expect(actsAsPerson(null)).toBe(false);
-  });
-
   test('only an admin installs, a template runs as a job, one install a workspace, and a personal job names people who open it', async () => {
     const { t, ada, bob } = await seeded();
     expect((await t.json('/api/v1/installs', { method: 'POST', headers: bob.headers, body: JSON.stringify({ workspace: 'shop-floor', template: 'tidy-up' }) })).status).toBe(403);
@@ -34,7 +27,7 @@ describe('job installs', () => {
     expect((listed.body['installs'] as { template: string }[]).map((i) => i.template).sort()).toEqual(['goal-coach', 'tidy-up']);
   });
 
-  test("a workspace job is its owner's switch; a personal job is its person's, through consent, or an admin's for them, and the history says who and for whom", async () => {
+  test("a workspace job is its owner's switch; a personal job is its person's, or an admin's for them, and asks no one anything, and the history says who and for whom", async () => {
     const { t, ada, bob, cy } = await seeded();
     const tidy = (await t.json('/api/v1/installs', { method: 'POST', headers: ada.headers, body: JSON.stringify({ workspace: 'shop-floor', template: 'tidy-up' }) })).body as { id: string };
     expect((await t.json(`/api/v1/installs/${tidy.id}/switch`, { method: 'POST', headers: bob.headers, body: JSON.stringify({ on: true }) })).status).toBe(403);
@@ -42,20 +35,10 @@ describe('job installs', () => {
 
     const coach = await installJob(t.ctx, ada.principal, { workspace: 'shop-floor', template: 'goal-coach', people: ['bob@example.com'] });
     expect((await refusal(switchInstall(t.ctx, cy.principal, coach.id, true))).status).toBe(404);
-    const asked = await switchInstall(t.ctx, bob.principal, coach.id, true);
-    expect('consent' in asked).toBe(true);
-    // Their own agent is asked the same, so it hands them the page and turns nothing on by itself.
-    expect('consent' in (await switchInstall(t.ctx, { ...bob.principal, agent: { id: 'agent-1', label: 'An agent' } }, coach.id, true))).toBe(true);
-    const url = new URL((asked as { consent: string }).consent);
-    expect(`${url.origin}${url.pathname}`).toBe('https://runtime.example.com/api/consent/goal-coach');
-    const back = new URL(url.searchParams.get('return')!);
-    expect(back.pathname).toBe(`/jobs/${coach.id}/consented`);
-    const seal = back.searchParams.get('seal')!;
-    expect(seal).toBe(consentSeal(t.ctx, coach.id, bob.principal.userId));
-    expect((await refusal(consented(t.ctx, cy.principal, coach.id, seal, 'granted', ''))).status).toBe(403);
-    expect(await consented(t.ctx, bob.principal, coach.id, seal, 'refused', 'the sign-in gave no grant')).toEqual({ on: false, how: 'refused', reason: 'the sign-in gave no grant' });
-    const granted = await consented(t.ctx, bob.principal, coach.id, seal, 'granted', '');
-    expect(granted.on && granted.install.people[0]).toMatchObject({ user: bob.principal.userId, on: true, by: bob.principal.userId });
+    // The switch is plain (VAN-3114): the person, their agent, or an admin turns it on, and none is sent anywhere.
+    const mine = await t.json(`/api/v1/installs/${coach.id}/switch`, { method: 'POST', headers: bob.headers, body: JSON.stringify({ on: true }) });
+    expect(mine.body).toMatchObject({ people: [{ address: 'bob@example.com', on: true, by: 'bob@example.com' }] });
+    expect(mine.body['consent']).toBeUndefined();
 
     const off = await t.json(`/api/v1/installs/${coach.id}/switch`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ on: false, person: 'bob@example.com' }) });
     expect(off.body).toMatchObject({ people: [{ address: 'bob@example.com', on: false, by: 'ada@example.com' }] });

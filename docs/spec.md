@@ -2409,8 +2409,16 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   job. Only an org admin installs one into a workspace, on request, and
   the install is the consent: it names the people a personal job serves,
   who must open the workspace. A workspace job is its owner's switch; a
-  personal job is each named person's, through the runtime's consent page
-  when it acts as them; an admin switches either for anyone. A trigger
+  personal job is each named person's; an admin switches either for
+  anyone, and a switch asks no one anything. A personal job acts as its
+  person, so the runtime must hold their grant from the sign-in provider
+  (VAN-3114): the hub keeps what the runtime last said as a flag on the
+  person, asked when a personal job is turned on, before each personal
+  fire, and when an item is handed to an agent. A fire for a person with
+  no grant holds back, and the job says it starts after their next visit.
+  That visit passes them: a signed-in person's page load with the flag
+  at none goes through the runtime's silent pass and back to the same
+  page, once per browser session. A trigger
   (a saved journal day, item events, or a cron schedule) passes a plain
   check before it fires, so a clock alone never fires a run (ORC-4007).
   A fire past the install's budget or the organization's cap holds back;

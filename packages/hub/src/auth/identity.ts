@@ -33,6 +33,8 @@ export interface UserRow {
   readonly pending_since: Date | null;
   /** The look they picked; null follows their system. */
   readonly theme: 'light' | 'dark' | null;
+  /** What the job runtime last said of their grant (VAN-3114); null while it has not said. */
+  readonly runtime_grant: 'held' | 'none' | null;
   readonly disabled_at: Date | null;
   /** Their object id in the identity provider, from their last sign-in that carried one. */
   readonly object_id: string | null;
