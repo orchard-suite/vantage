@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.155.2](https://github.com/orchard-suite/vantage/compare/v4.155.1...v4.155.2) (2026-12-04)
+
+### Bug Fixes
+
+* **vantage:** count a request that ends in its ms ([6d7eb7b](https://github.com/orchard-suite/vantage/commit/6d7eb7b15dd16ee203f37af2d9ed8f18175825e1))
+* **vantage:** start the browser once before tests ([7fdf2b3](https://github.com/orchard-suite/vantage/commit/7fdf2b349d24c0c3b10f163457fca29d8eac3e90))
+
 ## [4.155.1](https://github.com/orchard-suite/vantage/compare/v4.155.0...v4.155.1) (2026-12-04)
 
 ### Bug Fixes
