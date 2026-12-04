@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.153.0](https://github.com/orchard-suite/vantage/compare/v4.152.1...v4.153.0) (2026-12-04)
+
+### Features
+
+* **vantage:** run an installed job by hand ([c93625f](https://github.com/orchard-suite/vantage/commit/c93625ffcc837b2ca07becb3db3d25c251920467))
+
 ## [4.152.1](https://github.com/orchard-suite/vantage/compare/v4.152.0...v4.152.1) (2026-12-04)
 
 ### Bug Fixes
