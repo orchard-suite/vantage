@@ -2209,6 +2209,12 @@ back, and the write is refused until it names those it changes. Add
 read for that write and never kept. A wording fix (`minor: true`) is not
 checked. A clash you cannot settle by naming is a conflict.
 
+**Say what it shakes.** A change to what a record decides, or its
+acceptance, can move approved work that rests on it. The write is refused
+until its header marks each such item you write, `touches: { SW-12:
+holds }` or `reshape`, and it is read for that write and never kept
+(guide#working-with-items).
+
 **Stale references come on their own.** On every record write the hub's
 `stale-reference` detector files an insight for each accepted record
 that cites a superseded record in its prose, names a declined or
@@ -2508,7 +2514,8 @@ views:
 - `needs` is `note`, `revision` (the content revision the move is about),
   `owner` or `scope` (named on the item first), `label:<name>` (a label
   that must be set first), or `link:<rel>` (a link the item must have,
-  such as `link:duplicates`).
+  such as `link:duplicates`). Needs joined by `|` ask for any one of
+  them: `note|link:decision` is met by a note or by a decision link.
 - `approval: true`: an approval (VAN-2013). The agent that asked for the
   item never makes it. The person who asked may approve an agent's
   submission. A person approves their own submission (the report-done
@@ -2520,7 +2527,9 @@ views:
   chain link, every box it adds, changes, or retires, and the edition
   of the standard for its scope. Read it at `SW-12#footing`.
 - `people: true`: a person makes it themselves; an agent acting for them
-  is refused.
+  is refused. `people: { by: [talk, prototype] }` does so only where the
+  item's label `by` holds one of those values; the label is the kind's,
+  and the values its choices.
 - `independent: true`: a review by someone other than the worker. Anyone
   who held or claimed the item before it reached the state the move
   leaves, and any agent acting for them, is refused. A checker who holds
@@ -2653,9 +2662,14 @@ the item that replaced it.
   nobody reported it done, so no release will ever move it), and
   `SW#unproven` (done on a person's word, in a state proof moves on to
   another done state, and the proof it names has not certified it yet;
-  an item that names no proof never is, VAN-3079). Letting go of an
+  an item that names no proof never is, VAN-3079), and `SW#freed` (not
+  started, nobody holds or claims it, not stale, and everything it
+  waited on is done or parked: the work just became free to start,
+  VAN-0007). Letting go of an
   unreported item, or finishing a run on it, answers with the call that
-  reports it done. The outline counts each. The query
+  reports it done. A move that closes an item answers with the items it
+  freed (`frees SW-14, free to start now`), and each freed item shows on
+  its owner's Desk, with no email. The outline counts each. The query
   names each as `is: blocked` (and `-is: quiet`), `find` takes `fact`
   (`GET /items?fact=blocked`, and the roadmap's `fact=`), and the Work
   tab has a chip for each. Nobody sets them; move, label, or link
@@ -2689,9 +2703,46 @@ the item that replaced it.
   decisions, boxes, views, proof), each with its link. A thing you may not
   see is counted, never named. Its parts are read a page at a time:
   `SW-12#parts`, `SW-12#notes`, `SW-12#history`, `SW-12#links`, `SW-12#files`.
+  A parent's `SW-12#frontier` is where its plan stands (VAN-0007): the
+  open parts under it, at any depth, and the open items they wait on (an
+  unknown, most often), split three ways. Now: what can be decided or
+  built now (not blocked, not stale, nobody holds it, and shaped), the
+  one that frees the most first, each with how many it frees (the items
+  it is the last open blocker of). Waits: what is blocked, with what it
+  waits on. Not shaped yet: parts short of the approval their kind
+  draws. Its head line counts each, and the work already held or stale.
+  Nothing is stored: a link or a move changes it. The item's page shows
+  the same, under its parts.
   A stale item's card says what moved, each with its link (`stale:`),
   and `SW-12#footing` lists what its approval rests on and what moved
-  since. Its owner says it still holds, or sends it back to `shaping`.
+  since. Its owner, or an agent that writes its workspace, reads what
+  moved and says it still holds with the `holds` action
+  (`{"item": "SW-12", "holds": {"note": "why"}}`, or `POST
+  /items/SW-12/holds`): each thing that moved is judged at the version it
+  has now, and the queue offers it again. `change` judges only the thing
+  of that name, and `version` only the version you read: a refusal says
+  it moved again since. An item with nothing moved, or never approved,
+  is refused. When it no longer holds, move it back to `shaping` with a
+  note. `SW-12#footing` shows, for each record and item above that
+  changed, the text approved beside the text now.
+- Whoever changes the ground says what it shakes (VAN-0007). A change
+  that would make approved work stale asks its writer first: a record
+  changed in substance, a record accepted on a spine seam beside one the
+  work rests on, an accepted successor of a record it rests on, and an
+  item given a new body above work approved under it. The write is
+  refused with up to eight of the items, each with its link, the count,
+  and the read that lists every one
+  (`?rests-on: SHOP-2001 state: open`). Read each, then mark it in the
+  header of the same write, `touches: { SW-12: holds, SW-14: reshape }`
+  (on a record, an item, `vantage_decision_supersede`, or a `put`):
+  `holds` when it still holds as approved, which judges only what your
+  change moved; `reshape` to send it back to `shaping` with a note that
+  names your change, or, where that move is not yours, a note for its
+  owner. The answer says what each mark did. Name only the items the
+  write shakes. Work in a workspace you do not write goes stale for its
+  owner, as does work under a wording fix (`minor`), a ruling on a
+  record's page, or a proposed revision; a person sees the list on the
+  record's page before they accept it.
 - An item's page shows the same: its parent chain in the breadcrumb, a
   Parts section with a bar of done of total, and a Links section. Its plan,
   `/w/<workspace>/work/SW-12/plan`, is the roadmap (lanes, timeline, path)
@@ -2708,8 +2759,27 @@ the item that replaced it.
 
   ## Done when
 
-  The price list answers from the cache.
+  - The price list answers from the cache.
+  - A price change shows within a minute.
   ```
+
+- The bullets under an item's `## Done when` are its criteria (VAN-0007).
+  They stay text in the body; a wrapped line joins its bullet, and a
+  nested bullet is a detail of it. A criterion is met when someone ticks
+  it with one piece of evidence: `{"item": "SW-12", "tick": {"criterion":
+  2, "commit": "shop@4f2a9c1"}}`, or `check` (the check that showed it, a
+  name or a link), or `note` (how it was met). `criterion` is its place
+  in the list or its words; `open: true` takes a tick back, with a note
+  that says why. Over HTTP it is `POST /items/SW-12/ticks`. A tick names
+  the line's words, so a reworded line is open again until it is ticked
+  as it says now. The card says `criteria: 2 of 3 met (SW-12#criteria)`,
+  and `SW-12#criteria` lists each with its evidence and day. A run's end
+  whose `evidence` names a line with proof ticks it, with that proof as
+  its check. Tick each as you meet it. A pass with one still open (a
+  check's pass, or a move into done that is not proof's) needs a note
+  that says why, and the history keeps which were open. The item's page
+  and the Desk's check show each criterion with what met it; a person who
+  writes the workspace ticks or opens one on the page.
 
 - An item has one owner, who answers for it: they approve it, answer its
   questions, and are told when it waits for them or slips. In the text it is `owner:
@@ -2825,10 +2895,11 @@ them makes alternatives, and parentheses group them:
 | `delegated`, `proof` | `yes` or `no`; proof is parts or a link named as proof |
 | `label` | `name=value`, `name=*` for any value, `name=` for none; a text label holding a list joined by `, ` matches any one value |
 | `parent` | an item's key, or `none` |
+| `rests-on` | a record (`SHOP-2001`) or an item's key: the approved items whose approval rests on it (VAN-3111) |
 | `under` | an item's key: the item and every item below it, at any depth, in any workspace you may read (VAN-5011) |
 | `link` | a relation (`waits-on`, `toward`, `decision`, `relates`, ...), with `=target` for one target: `link: waits-on=SW-12` |
 | `due` | `soon` or `overdue` |
-| `is` | a fact the hub works out (VAN-3071): `backlog`, `stale`, `blocked`, `unreported`, or `unproven`; or `discarded`, the items every other query leaves out, never negated (guide#discarding-an-item) |
+| `is` | a fact the hub works out (VAN-3071): `backlog`, `stale`, `quiet`, `blocked`, `unreported`, `unproven`, or `freed`; or `discarded`, the items every other query leaves out, never negated (guide#discarding-an-item) |
 | `created`, `updated`, `moved` | a day, `>=`, `>`, `<`, or `<=` a day, `2026-11-01..2026-11-30`, or `-7d` for the last seven days |
 | `forecast` | the 85% forecast, as a date clause; `none` for open work with no forecast |
 | `saved` | a saved query, read in place |
@@ -3617,7 +3688,8 @@ with an `Idempotency-Key`:
 - An end's `outcome` is `done`, `failed`, `waiting`, `aborted`, or
   `budget`. Say with `retry` whether trying again can help. An end may
   carry `commits`, `pulls`, `pipelines`, `tests` (`{passed, failed}`),
-  `evidence` for each done-when line, `files` (ids of files on the item),
+  `evidence` for each done-when line (a line with proof ticks that
+  criterion), `files` (ids of files on the item),
   `seconds`, and `cost`.
 - A run that ends `failed` or `budget` asks for a person. They retry it,
   refine it (a note to the next round, then retry), or withdraw it, with
@@ -3741,6 +3813,12 @@ never fires a run (ORC-4007):
 - `{"on": "times"}`, set by a template that offers `times`: at each time
   its person picked. A template whose `work` is `each`, such as a
   briefing, runs at every one; any other only when something changed.
+- `{"on": "stale"}`, for a workspace job: once for each change that left
+  approved work in the workspace stale (VAN-3111), at the version the
+  change has now, 5 minutes after the write that made it, and never again
+  for that version. Its trigger names `change`, `version`, `items`, and
+  `read`. Turning it on judges what is stale there now
+  (guide#the-recheck-job).
 
 Each fire past the install's monthly budget or the organization's cap
 holds back and says why. Every other fire is posted straight to the
@@ -3754,7 +3832,12 @@ model, on, by, person}`, where a stopped workspace reads as off.
 
 The meter beside each switch reads the runtime's `agent_run` entries
 from the catalog: this month's spend against the budget, runs, fires
-sent and held, and proposals accepted and declined.
+sent and held, and proposals accepted and declined. A job on stale work
+also counts its verdicts that work still holds, and how many of those a
+person overturned by sending the item back to be shaped.
+
+A job's agent never makes an approval move, in any kind: it judges and
+proposes, and a person approves.
 
 A template's agent signs in with an automation token an admin makes with
 `workspace: installs`: it reaches each workspace its template is
@@ -3770,7 +3853,7 @@ its own model key, is not built. Every job runs in the outside runtime.
 
 A program keeps its risks and its front door beside its work, in kinds
 built on the shipped `risk` and `request`. A space keeps one kind for
-each of request, risk, insight, proposal, and goal: before you add one,
+each of request, risk, insight, proposal, goal, and unknown: before you add one,
 outline the space, and add your labels to the kind it has. The hub
 refuses a second and names the first.
 
@@ -3808,6 +3891,35 @@ kind: { prefix: PAYR, name: Payments risks, base: risk }
   first, and its requests nobody triaged (new, or waiting on the asker),
   oldest first. A module or the estate's broker files a request through
   the event door (guide#events-on-the-broker).
+
+### Unknowns
+
+An unknown is a thing a plan cannot answer yet (VAN-0007): which queue,
+whether finance accepts a batch, what a vendor charges. It is not work,
+and it has no building state, so nobody builds the product on one. A
+space keeps one kind for it, built on the shipped `unknown`:
+
+```yaml
+kind: { prefix: SHOPU, name: Shop unknowns, base: unknown }
+```
+
+- Its label `by` says how it gets answered: `talk` (a person asks
+  someone), `research` (reading, by a person or an agent), `prototype`
+  (something small is built to find out), or `errand` (someone goes and
+  gets the fact).
+- Its lifecycle: `open`, `answered` (done), and `dropped` (parked: the
+  plan no longer needs the answer). `answer` needs the answer as a
+  note, or a `decision` link to the record it became. Where `by` is
+  `talk` or `prototype`, only a person answers it; you may still drop
+  one with a note, and answer research or an errand yourself.
+- Any item waits on one with a `waits-on` link, and reads blocked
+  (`?is: blocked`) until it is answered or dropped. Name the unknown
+  before you build on a guess: `{"item": "SW-12", "link": {"rel":
+  "waits-on", "target": "SHOPU-3"}}` after you write it to the kind.
+- A person names one from an item's page (Add an unknown it waits on):
+  it files the unknown and links the item to it in one go. You write
+  one to the kind's prefix, with a title that is the question and `by`.
+- A forecast neither measures nor forecasts an unknown.
 
 ### Goals
 
@@ -4115,6 +4227,79 @@ the run has:
 
 An HTTP write sends an `Idempotency-Key` header where the runtime lets
 it; otherwise one write each, as above, never the same one twice.
+
+### The recheck job
+
+The recheck job is a workspace job (guide#jobs) on stale work, `{"on":
+"stale"}`. It is the net under each writer's own marks
+(guide#working-with-items): when a change leaves approved work stale,
+because a person ruled on a record, a box or a standard moved, or the
+writer could not mark it, it judges that work once for the change. An
+estate's runtime runs it from a short template that points here, so this
+topic is the job's whole instruction. It acts as its template's own
+agent, in its install's workspace alone.
+
+**What fired it.** The trigger names one change: `change`, the thing
+that moved, as an item's `#footing` names it (`SHOP-2001`, `SW-3`,
+`shop/store box orders`, `standard/shop@4`); `version`, the version it
+has now; `items`, how many items it left stale here; and `read`, the
+read that lists them.
+
+**What it does:**
+
+1. List the work: `vantage_outline` the trigger's `read`. A long list
+   comes in pages. Work a page at a time and stop at your budget: what
+   you leave stays stale for its owner, and nothing is lost.
+2. For each item, read its card (`vantage_read SW-12`) and its footing
+   (`SW-12#footing`): what moved under it, with the text it was approved
+   against beside the text now for a record or an item. Leave an item
+   whose footing does not name the change.
+3. Judge one question: does the item, as approved, still hold with the
+   change in place? It holds when its outcome, its done-when lines, and
+   the way it is shaped to be built are all still true and allowed. It
+   does not hold when the change forbids, replaces, or reshapes any of
+   them.
+4. Say so:
+   - **It holds:** `{"item": "SW-12", "holds": {"change": "<change>",
+     "version": "<version>", "note": "..."}}`, the note naming what in
+     the change leaves it standing. It judges only that change at that
+     version. A refusal that it moved again means a newer run judges it:
+     leave the item.
+   - **It does not hold:** move it back to the state its approval left
+     (its card names the move, such as `shaping`), with a note that names
+     the change and what no longer holds. Where that move is not yours,
+     note it for its owner instead.
+   - **You cannot tell:** leave it stale, and note on the item what a
+     person must decide.
+5. End with a summary: each item, its verdict, and its link.
+
+**Its rules.**
+
+- **It never approves.** It never moves an item forward, edits an item's
+  text, labels, or links, or changes a record. The hub refuses an
+  approval from a job in any case.
+- **One change.** Judge only the change that fired it; another change on
+  the same item fires its own run.
+- **Evidence only.** Each verdict's note names what in the change decides
+  it.
+- **Small.** Read the list, each card, and each footing, and nothing
+  else unless a footing points to it.
+
+The install's meter counts its verdicts this month, and how many a person
+overturned by sending the item back to be shaped (`installs/<id>`).
+
+**Its calls**, with the hub's tools or over HTTP (`/api/v1`), whichever
+the run has:
+
+| Step | Hub's tools | HTTP |
+|---|---|---|
+| List the work | `vantage_outline` the `read` | `GET /items?query=<read without the ?>` (URL-encoded) |
+| Read an item | `vantage_read SW-12`, `SW-12#footing` | `GET /text/read?address=SW-12` (or `SW-12%23footing`) |
+| It holds | `vantage_item` `{"item": "SW-12", "holds": {"change": "...", "version": "...", "note": "..."}}` | `POST /items/SW-12/holds` `{"change": "...", "version": "...", "note": "..."}` |
+| It does not | `vantage_item` `{"item": "SW-12", "move": "shaping", "note": "..."}` | `POST /items/SW-12/move` `{"to": "shaping", "note": "..."}` |
+| Leave a note | `vantage_item` `{"item": "SW-12", "note": "..."}` | `POST /items/SW-12/notes` `{"text": "..."}` |
+
+An HTTP write sends an `Idempotency-Key` header.
 
 ### Roadmaps
 

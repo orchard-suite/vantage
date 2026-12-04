@@ -13,7 +13,7 @@ import { body, principal } from './common.ts';
 import { badRequest } from '../http.ts';
 import { requireAdmin } from '../authz.ts';
 import { changeLayer, changePolicies, parsePoliciesText, policiesDoc, policiesThing, type PoliciesDoc } from '../decisions/policy-text.ts';
-import { PolicySchema, type Policy } from '../decisions/policy.ts';
+import { PolicySchema, type Policy } from '../decisions/policy-schema.ts';
 import { governance } from '../governance/model.ts';
 import { access, reachOf } from '../governance/access.ts';
 import { writerName } from '../decisions/owner.ts';

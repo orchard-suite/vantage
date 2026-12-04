@@ -6,6 +6,9 @@
  * twice with the same key answers the first line again and changes nothing.
  */
 import { pinOf } from './footing-read.ts';
+import type { Marks } from './footing.ts';
+import { applyMarks, requireMarks } from './shaken.ts';
+import { bodyOf } from './read.ts';
 import { mediaType } from '@vantage/connectors';
 import { unreportedHint } from './facts.ts';
 import type { AppContext } from '../context.ts';
@@ -17,7 +20,8 @@ import { HttpError, badRequest, forbidden } from '../http.ts';
 import { accessibleWorkspaces, lockText, workspaceLock, type LockedWorkspace } from '../authz.ts';
 import { lockedItemText } from './mirrored.ts';
 import { classOf, kindByPrefix, startState, type KindDef, type KindRow } from './kinds.ts';
-import { attests, checkMove, membersOf, namedBy, type Members } from './gate.ts';
+import { attests, checkMove, membersOf, namedBy, passes, type Members } from './gate.ts';
+import { openCriteria } from './criteria.ts';
 import { gradeOfMove } from './grade.ts';
 import { answered, append, lockFeed, PendingStates, stateById, type Actor, type ActorKind } from './store.ts';
 import { CLAIM_MINUTES, NEXT_ROUND, NOTE_MAX, TITLE_MAX, WRITTEN_TITLE_MAX, working, type Claim, type EventData, type ItemState, type LabelValue, type Owner } from './state.ts';
@@ -41,6 +45,7 @@ import { queueDetectors } from '../insights/queue.ts';
 import { personByAddress } from '../auth/people.ts';
 import { clockOf } from '../day.ts';
 import { claimHolds, freesText, holderLabel, holderText, releaseHow } from './liveness.ts';
+import { withFreed } from './freed.ts';
 
 /** What a write answers: one line, and the item as it stands after. */
 export interface WriteAnswer {
@@ -221,6 +226,8 @@ export interface PutInput {
   readonly asker?: string | undefined;
   /** The title is another system's words (a roadmap import, an event), held to the stored limit, never the written one (VAN-0006). */
   readonly copied?: boolean | undefined;
+  /** The writer's mark on each approved item a new body would make stale, by key (VAN-3111). */
+  readonly touches?: Marks | undefined;
 }
 
 /** A put that only delegates: the owner may send it without writing the workspace. */
@@ -235,7 +242,15 @@ export async function put(ctx: AppContext, p: Principal, input: PutInput, key: s
   let found: Found | undefined;
   if (input.item) found = await findItem(ctx, p, input.item);
   else if (input.ref && input.kind) found = await findItem(ctx, p, `${input.kind.toUpperCase()}:${input.ref}`).catch((err: unknown) => (err instanceof HttpError && err.status === 404 ? undefined : Promise.reject(err)));
-  if (found) return measured(ctx, p.orgId, await change(ctx, p, found, input, key), input);
+  if (found) {
+    // A new body for an item approved work rests on marks each item it shakes (VAN-3111).
+    const grounds = input.edits || (input.body !== undefined && input.body !== (await bodyOf(ctx, found.item))) ? [{ kind: 'item' as const, id: found.item.id, key: found.item.key }] : [];
+    const shaken = grounds.length || input.touches ? await requireMarks(ctx, p, `${found.item.key}'s new text`, grounds, input.touches) : [];
+    const a = await measured(ctx, p.orgId, await change(ctx, p, found, input, key), input);
+    if (shaken.length && a.status === 'done') await applyMarks(ctx, p, shaken, input.touches, grounds, `${found.item.key}'s text changed`);
+    return a;
+  }
+  if (input.touches) throw badRequest('a new item makes no approved work stale; touches goes on a change to an item that work rests on');
   if (!input.kind) throw badRequest('a new item names its kind by prefix (kind: VAN); to change one, name it (item: VAN-12)');
   const kind = await kindByPrefix(ctx.db, p.orgId, input.kind);
   if (!kind) throw new HttpError(404, `no kind ${input.kind}; a kind is a document with a kind block (guide#kinds-and-items)`);
@@ -439,15 +454,17 @@ export async function move(ctx: AppContext, p: Principal, ref: string, input: Mo
   }
   if (input.accept !== undefined) throw badRequest(`${f.item.key} is not a proposal; accept answers a proposal`);
   const members = await membersOf(ctx.db, p.orgId, def);
-  return commit({ ctx, p, key }, f.item.id, async (tx, before) => {
+  const open = openCriteria(await bodyOf(ctx, f.item), f.item.ticks);
+  const moved = await commit({ ctx, p, key }, f.item.id, async (tx, before) => {
     const s = before!;
     if (s.state === input.to) return { events: [], line: `unchanged: ${s.key} is already ${input.to}`, key: s.key, named: (x) => namedBy(def, x, members) };
-    const gate = checkMove(def, s, input.to, f.caller, members, input);
+    const gate = checkMove(def, s, input.to, f.caller, members, { ...input, open });
     if (!gate.ok) throw new HttpError(409, `${s.key} did not move: ${gate.why}`, { open: gate.open, say: gate.say });
-    const data: EventData = { type: 'moved', from: s.state, to: input.to, class: classOf(def, input.to)!, ...(input.note?.trim() ? { note: input.note.trim() } : {}), ...(input.revision ? { revision: input.revision } : {}), ...(input.on !== undefined ? { on: input.on } : {}), ...(attests(def, gate.move) ? { submits: { userId: p.userId, agentId: p.agent?.id ?? null } } : {}), ...(classOf(def, input.to) === 'done' ? { grade: gradeOfMove(gate.move) } : {}), ...(gate.move.approval ? { pin: await pinOf(tx, p.orgId, s) } : {}) };
+    const data: EventData = { type: 'moved', from: s.state, to: input.to, class: classOf(def, input.to)!, ...(input.note?.trim() ? { note: input.note.trim() } : {}), ...(input.revision ? { revision: input.revision } : {}), ...(input.on !== undefined ? { on: input.on } : {}), ...(attests(def, gate.move) ? { submits: { userId: p.userId, agentId: p.agent?.id ?? null } } : {}), ...(classOf(def, input.to) === 'done' ? { grade: gradeOfMove(gate.move) } : {}), ...(gate.move.approval ? { pin: await pinOf(tx, p.orgId, s) } : {}), ...(open.length && passes(def, gate.move) ? { open } : {}) };
     const graded = data.type === 'moved' && data.grade ? `, done, ${data.grade}` : '';
     return { events: [{ id: s.id, data }], line: `${s.key} moved ${s.state} → ${input.to} (${gate.move.label ?? 'move'})${input.on !== undefined ? `, done on ${input.on}, attested` : graded}`, key: s.key, named: (x) => namedBy(def, x, members) };
   });
+  return withFreed(ctx, p, f.item.id, moved);
 }
 
 /** The owner `owner: steward` names: the steward of the scope the item serves (VAN-3024). */

@@ -1984,7 +1984,76 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   indexed on every save of the spine. A stale item is left out of the
   queue and a claim of it is refused with what moved; its card and
   `#footing` part say what moved, each with its link. A `rechecked`
-  event moves the versions a verdict judged forward (VAN-3111).
+  event moves the versions a verdict judged forward (VAN-3111): the
+  `holds` verb (`POST /items/:item/holds`, the item tool's `holds`
+  action), given by anyone who writes the item's workspace, judges
+  everything that moved, and is refused with 409 when nothing did.
+- **What a change shakes.** Whoever changes the ground says what it
+  shakes (VAN-0007). A record's change in substance, its acceptance on a
+  seam beside a record approved work rests on, an accepted successor, and
+  an item's new body each find the approved, open items not yet stale
+  that they would make stale. Each one in a workspace the writer writes
+  must be marked in the same write (`touches: {KEY: holds | reshape}`, a
+  header read for that write and never kept); otherwise the write is
+  refused with up to eight as links, the count, and the `rests-on` query
+  that lists every one. `holds` judges only what the write moved;
+  `reshape` moves the item to the state its approval left, with a note
+  naming the change, or leaves its owner a note where that move is not
+  the writer's. A minor write, a ruling from a record's page, and a
+  proposed revision mark nothing: the work goes stale for its owners,
+  and the record's page lists it beside the record before anyone
+  accepts it. The item query's `rests-on` field finds the items whose
+  approval rests on a record or an item. An item's `#footing` part shows,
+  for each record and item above it that changed, the text approved
+  beside the text now: each record revision keeps the substance the
+  record had once it was written, so the pinned text is found again.
+- **The recheck job.** A workspace job on `{"on": "stale"}` is the net
+  under the writers' marks. Every write that can move what an approval
+  rests on (an item event, a record, a document save, an edition) queues
+  one pass, held back five minutes; the pass fires each install once for
+  each change that left work in its workspace stale, keyed by the
+  change's name and the version it has now, so no version is handed to a
+  run twice. Its trigger names the change, the version, the count, and
+  the read that lists the items. The run's verdict is `holds` with that
+  change and version (refused with 409 once it moved again), or a move
+  back to be shaped. A job's agent never makes an approval move in any
+  kind. The install's counts add its verdicts this month and those a
+  person overturned by sending the item back before another approval.
+  Its instruction is the guide's topic; the runtime's template points
+  there.
+- **Unknowns.** A plan names what it does not know (VAN-0007): the hub
+  ships a base kind `unknown`, which a space keeps one kind of. It has
+  no building state: open, answered (done), and dropped (parked), with a
+  `by` label (talk, research, prototype, errand). Answering needs the
+  answer as a note or a decision link to the record it became, a need
+  written `note|link:decision`: needs joined by `|` ask for any one. A
+  talk or a prototype is answered only by a person, a move written
+  `people: { by: [talk, prototype] }`: `people` may name a label's
+  values that make the move a person's. Any item waits on one and reads
+  blocked until it is answered or dropped, and a person names one from
+  an item's page. A forecast does not count it as work.
+- **The frontier.** Where a plan stands is read, never stored
+  (VAN-0007). A parent's `#frontier` takes the open parts under it, at
+  any depth, and the open items they wait on, and splits them: now (not
+  blocked, not stale, unclaimed, shaped, and no open parts), the one
+  that frees the most first; waits, each with what it waits on; and not
+  shaped yet, the parts short of the approval their kind draws. Each
+  list is a page of 50 and says what it leaves out. The item page shows
+  it under the parts. The `freed` fact finds work just made free to
+  start: not started, unclaimed, not stale, with waits-on links that are
+  all closed. A move that closes an item names what it freed, and each
+  freed item shows on its owner's Desk with no email.
+- **Criteria.** The bullets under an item's `## Done when` are its
+  criteria, read from the body and never kept apart from it (VAN-0007).
+  A tick is an event that names a criterion's words and one piece of
+  evidence (a commit, a check, or a note); `item_rows` keeps the fold.
+  A reworded line reads as open again. A person ticks on the item's
+  page, an agent with the `tick` item action, and a run's end ticks each
+  line its evidence names with proof. The card counts what is met, and
+  `#criteria` lists each with its evidence. A pass with one open (a
+  check's pass, or a move into done that proof does not make) needs a
+  note, and its event keeps the criteria that were open. The Desk's
+  check shows each criterion with what met it.
 - **Due dates.** The hub reads the dates a shipped base declares. A work
   item's `due` is when it is owed: overdue when it falls before today,
   due soon from today through `DUE_SOON_DAYS` (default 3) after it, both
@@ -2380,7 +2449,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   duplicates, asks the asker when it is unclear, and the work it became
   links `came-from` it. Its lifecycle is new, waiting, triaged,
   accepted, declined, duplicate. A space keeps one kind built on each of
-  request, risk, insight, proposal, and goal (VAN-3103): a kind document
+  request, risk, insight, proposal, goal, and unknown (VAN-3103): a kind document
   that would add a second is refused, naming the one the space has, and
   the `double-kind` insight finds a space that already holds two. Under a delegation, changing a request
   is triage and accepting one is filing. A module or the estate's

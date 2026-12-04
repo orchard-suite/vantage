@@ -8,7 +8,8 @@
  */
 import type { Db } from '../db/db.ts';
 import { authorityOf, RULED, type Ruled } from '../decisions/authority.ts';
-import { chainOf, heldChain, policyRows, resolve, type Effective, type Layer, type Policy } from '../decisions/policy.ts';
+import { chainOf, heldChain, policyRows, resolve, type Effective, type Layer } from '../decisions/policy.ts';
+import { type Policy } from '../decisions/policy-schema.ts';
 import { scopeOwner, workspaceScope } from '../decisions/owner.ts';
 import { recordUrl } from '../decisions/read.ts';
 import { refOf } from '../decisions/repo.ts';

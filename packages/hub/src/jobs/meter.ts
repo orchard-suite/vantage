@@ -159,7 +159,13 @@ export interface HubCounts {
   readonly undone: number;
   readonly accepted: number;
   readonly declined: number;
+  /** Stale items its runs said still hold (VAN-3111), and how many of those a person sent back to be shaped before anyone approved them again. */
+  readonly verdicts: number;
+  readonly overturned: number;
 }
+
+/** A person's own move (aliased `m`, by hand or with their own token) that sends an item of kind `k` back to a state an approval leaves. */
+const SENT_BACK = "m.type = 'moved' and m.actor_kind in ('person', 'token') and exists (select 1 from jsonb_array_elements(k.definition -> 'moves') sm where sm ->> 'from' = m.data ->> 'to' and coalesce((sm ->> 'approval')::boolean, false))";
 
 /** The hub's own counts for each of these installs, this month. */
 export async function hubCounts(ctx: AppContext, orgId: string, installs: readonly string[], now = new Date()): Promise<Map<string, HubCounts>> {
@@ -171,19 +177,24 @@ export async function hubCounts(ctx: AppContext, orgId: string, installs: readon
     [orgId, installs, since],
   );
   const holds = await ctx.db.query<{ install_id: string; held: string; n: number }>('select install_id, held, count(*)::int as n from job_fires where org_id = $1 and install_id = any($2::text[]) and at >= $3 and held is not null group by install_id, held order by n desc', [orgId, installs, since]);
-  const work = await ctx.db.query<{ install_id: string; changes: number; undone: number; accepted: number; declined: number }>(
+  const work = await ctx.db.query<{ install_id: string; changes: number; undone: number; accepted: number; declined: number; verdicts: number; overturned: number }>(
     `select f.install_id,
             (select count(*)::int from item_events e where e.org_id = $1 and e.run = any(array_agg(f.run))) as changes,
             (select count(*)::int from undone_events u where u.org_id = $1 and u.run = any(array_agg(f.run))) as undone,
             (select count(*)::int from items i where i.org_id = $1 and i.state = 'accepted' and exists (select 1 from item_events c where c.item_id = i.id and c.type = 'created' and c.run = any(array_agg(f.run)))) as accepted,
-            (select count(*)::int from items i where i.org_id = $1 and i.state = 'declined' and exists (select 1 from item_events c where c.item_id = i.id and c.type = 'created' and c.run = any(array_agg(f.run)))) as declined
+            (select count(*)::int from items i where i.org_id = $1 and i.state = 'declined' and exists (select 1 from item_events c where c.item_id = i.id and c.type = 'created' and c.run = any(array_agg(f.run)))) as declined,
+            (select count(*)::int from item_events e where e.org_id = $1 and e.type = 'rechecked' and e.run = any(array_agg(f.run))) as verdicts,
+            (select count(*)::int from item_events e join item_rows i on i.id = e.item_id join item_kinds k on k.id = i.kind_id
+              where e.org_id = $1 and e.type = 'rechecked' and e.run = any(array_agg(f.run))
+                and exists (select 1 from item_events m where m.item_id = e.item_id and m.position > e.position and ${SENT_BACK}
+                  and not exists (select 1 from item_events a where a.item_id = e.item_id and a.type = 'moved' and a.position > e.position and a.position < m.position and a.data ? 'pin'))) as overturned
        from job_fires f where f.org_id = $1 and f.install_id = any($2::text[]) and f.at >= $3 and f.held is null group by f.install_id`,
     [orgId, installs, since],
   );
   for (const id of installs) {
     const f = fires.find((x) => x.install_id === id);
     const w = work.find((x) => x.install_id === id);
-    out.set(id, { fired: f?.fired ?? 0, held: f?.held ?? 0, refused: f?.refused ?? 0, holds: holds.filter((h) => h.install_id === id).map((h) => ({ why: h.held, n: h.n })), changes: w?.changes ?? 0, undone: w?.undone ?? 0, accepted: w?.accepted ?? 0, declined: w?.declined ?? 0 });
+    out.set(id, { fired: f?.fired ?? 0, held: f?.held ?? 0, refused: f?.refused ?? 0, holds: holds.filter((h) => h.install_id === id).map((h) => ({ why: h.held, n: h.n })), changes: w?.changes ?? 0, undone: w?.undone ?? 0, accepted: w?.accepted ?? 0, declined: w?.declined ?? 0, verdicts: w?.verdicts ?? 0, overturned: w?.overturned ?? 0 });
   }
   return out;
 }

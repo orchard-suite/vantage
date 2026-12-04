@@ -23,6 +23,7 @@ const usd = (amount: number): string => money({ currency: 'USD', amount });
 
 /** What fires a job, in words. */
 export function triggerWords(t: JobTrigger, you = true): string {
+  if (t.on === 'stale') return 'runs once for each change that leaves approved work here stale';
   if (t.on === 'journal') return you ? 'runs once a day after you write in your journal' : 'runs once a day after its person writes in their journal';
   if (t.on === 'schedule') return `runs on the schedule ${t.cron} when something changed`;
   if (t.on === 'times') return `runs at the times ${you ? 'you pick' : 'its person picks'}${t.each ? '' : ' when something changed'}`;
@@ -43,6 +44,7 @@ function meter(i: MeteredInstall, catalog: boolean, scale: number): string {
     i.counts.held ? `${plural(i.counts.held, 'fire')} held back: ${escapeHtml(i.counts.holds[0]?.why ?? '')}` : '',
     i.counts.refused ? `${plural(i.counts.refused, 'fire')} the runtime refused` : '',
     i.counts.changes ? `${plural(i.counts.changes, 'change')} here, ${i.counts.undone} undone; ${i.counts.accepted} accepted, ${i.counts.declined} declined` : '',
+    i.counts.verdicts ? `${plural(i.counts.verdicts, 'verdict')} that stale work still holds, ${i.counts.overturned} overturned by a person` : '',
   ].filter(Boolean);
   return `<div class="st-td" data-l="This month"><span class="st-jmeter"><span class="st-jsum"><span class="st-num${over ? ' st-over' : ''}">${escapeHtml(usd(spent))}${i.budget !== null ? ` of ${escapeHtml(usd(i.budget))}` : ''}</span><span class="st-meter" aria-hidden="true"><i style="width:${pct.toFixed(1)}%"></i></span></span>${lines.map((l) => `<small>${l}</small>`).join('')}</span></div>`;
 }

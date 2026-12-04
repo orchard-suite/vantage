@@ -70,18 +70,6 @@ export async function unreadableLines(db: Db, item: { readonly id: string; reado
   return out;
 }
 
-/**
- * SQL for whether the ticket an `item_links` row (aliased `l`) names is
- * not known to be closed: the connector still reports it, open or
- * unreadable, or has not read since the item named it. A ticket is closed
- * only when a run that finished after the link no longer reports it.
- */
-export const TICKET_NOT_CLOSED = `(exists (select 1 from observed_items o where o.source_id = split_part(l.target, ':', 2) and strpos(o.key, ':' || substr(l.target, length(split_part(l.target, ':', 2)) + 9) || '@') > 0)
-  or not exists (select 1 from source_runs r where r.source_id = split_part(l.target, ':', 2) and r.status = 'ok' and r.finished_at > coalesce((select max(e.at) from item_events e where e.item_id = l.item_id and e.type = 'linked' and e.data ->> 'rel' = l.rel and e.data ->> 'target' = l.target), now())))`;
-
-/** SQL for whether the ticket an `item_links` row (aliased `l`) names is one its connector last reported it cannot read. */
-export const TICKET_UNREADABLE = `exists (select 1 from observed_items o where o.source_id = split_part(l.target, ':', 2) and strpos(o.key, ':' || substr(l.target, length(split_part(l.target, ':', 2)) + 9) || '@${UNREADABLE_TICKET_FACT}=') > 0)`;
-
 /** One ticket link's state, by the same rule as `TICKET_NOT_CLOSED`, with the time it last changed. */
 export async function ticketState(db: Db, itemId: string, rel: LinkRel, kept: string): Promise<{ state: TicketState; status?: string; at: string }> {
   const t = parseTicket(kept);

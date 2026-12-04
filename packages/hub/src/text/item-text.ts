@@ -17,6 +17,7 @@ import { rollupText } from '../tracking/milestone.ts';
 import { goalText } from '../tracking/goal.ts';
 import { proposalSummary } from '../tracking/proposal.ts';
 import { movedLines } from '../tracking/footing-read.ts';
+import { marksOf, type Marks } from '../tracking/footing.ts';
 import { relatedFields } from './item-related.ts';
 
 export interface ItemFields {
@@ -27,6 +28,8 @@ export interface ItemFields {
   readonly owner: string | undefined;
   readonly scope: string | undefined;
   readonly body: string;
+  /** Write only: the writer's mark on each approved item a new body would make stale (VAN-3111). */
+  readonly touches?: Marks | undefined;
   /** The fields a write may not change, as the text gave them, to compare with the item. */
   readonly fixed: Readonly<Record<string, unknown>>;
 }
@@ -63,6 +66,7 @@ const FIXED: Readonly<Record<string, string>> = {
   milestone: 'a milestone rolls up what links toward it; link one with vantage_item {"actions":[{"item":"VAN-12","link":{"rel":"toward","target":"<key>"}}]}',
   exposure: "a risk's exposure is its likelihood times its impact; change labels.likelihood or labels.impact",
   proposal: "a proposal's changes are its body's proposal block; its owner answers it: vantage_item {\"actions\":[{\"item\":\"<key>\",\"accept\":true}]}",
+  criteria: 'criteria are the bullets under the body\'s ## Done when; change them in the body, and tick one with vantage_item {"actions":[{"item":"<key>","tick":{"criterion":2,"commit":"<sha>"}}]}',
   stale: "stale is the hub's: what the item was approved against moved since (VAN-3111). vantage_read <key>#footing lists it; its owner says it still holds, or moves it back to be shaped",
   forecast: "a forecast is the hub's, from measured flow and the waits; it never sets an item's dates. vantage_read <key>#forecast says why",
   proof: 'proof is read from the parts and the proof links; link one with vantage_item {"actions":[{"item":"<key>","link":{"rel":"proof","target":"VAN-12"}}]}, or a commit as commit:<host/owner/name>@<sha>, or its release pipeline as pipeline:<host/owner/name>@<sha>, done proof once it passed release-damnit verify; a day you attest rides on the report-done move as on',
@@ -98,6 +102,7 @@ export function itemText(c: Card, body: string, url?: string): string {
     ...(c.goal ? { goal: goalText(c.goal) } : {}),
     ...(c.proposal ? { proposal: proposalSummary(c.key, c.proposal) } : {}),
     ...(c.exposure ? { exposure: c.exposure } : {}),
+    ...(c.criteria ? { criteria: `${c.criteria.filter((x) => x.tick).length} of ${c.criteria.length} met (${c.key}#criteria)` } : {}),
     ...(c.stale ? { stale: movedLines(c.stale, c.key) } : {}),
     ...(c.forecast ? { forecast: c.forecast } : {}),
     ...(c.unreadable ? { unreadable: [...c.unreadable] } : {}),
@@ -130,7 +135,7 @@ export function parseItemText(text: string): ItemFields {
   }
   if (typeof head !== 'object' || Array.isArray(head)) throw badRequest("the item's fields are a YAML map");
   // The live run is shown for as long as its claim holds, and a write never sets it, so a copy read while it held still writes.
-  const known = new Set(['title', 'labels', 'parent', 'owner', 'scope', 'claim', ...Object.keys(FIXED)]);
+  const known = new Set(['title', 'labels', 'parent', 'owner', 'scope', 'claim', 'touches', ...Object.keys(FIXED)]);
   const stray = Object.keys(head).filter((k) => !known.has(k));
   if (stray.length) throw badRequest(`an item has no field ${stray.join(', ')}; its fields: title, labels, parent, owner, scope`);
   const labels = head['labels'] ?? {};
@@ -144,6 +149,7 @@ export function parseItemText(text: string): ItemFields {
     owner: typeof head['owner'] === 'string' ? head['owner'] : undefined,
     scope: typeof head['scope'] === 'string' ? head['scope'] : undefined,
     body: m[2]!.replace(/^\n/, '').replace(/\n$/, ''),
+    ...(head['touches'] !== undefined ? { touches: marksOf(head['touches']) } : {}),
     fixed,
   };
 }

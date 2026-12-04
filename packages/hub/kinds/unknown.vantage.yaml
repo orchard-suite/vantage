@@ -1,0 +1,24 @@
+vantage: 1
+title: Unknown
+description: The kind of unknown the hub ships (VAN-0007). An unknown is a thing a plan cannot answer yet. It is not work, and it has no building state, so nobody builds the product on one. Its by label says how it gets answered (talk, research, prototype, or errand). It is answered with the answer as a note, or with a decision link to the record it became; where by is talk or prototype, only a person answers it. Any item can wait on one, and reads blocked until it is answered or dropped. A workspace builds on it with a kind block of its own (prefix, name, base unknown).
+kind:
+  prefix: UNKNOWN
+  name: Unknown
+  labels:
+    - { name: by, type: choice, title: Answered by, choices: [talk, research, prototype, errand] }
+  lifecycle: lifecycle
+views:
+  - id: lifecycle
+    kind: lifecycle
+    title: How an unknown moves
+    question: Who answers an unknown, and what does an answer need?
+    direction: down
+    states:
+      - { id: open, text: Open, class: not-started, description: "Named, and not answered yet" }
+      - { id: answered, text: Answered, class: done, description: "Its answer is its note, or the decision record it links" }
+      - { id: dropped, text: Dropped, class: parked, description: "The plan no longer needs the answer" }
+    moves:
+      - { from: open, to: answered, label: answer, who: [author, owner], needs: [note|link:decision], people: { by: [talk, prototype] } }
+      - { from: open, to: dropped, label: drop, who: [author, owner], needs: [note] }
+      - { from: answered, to: open, label: reopen, who: [author, owner], needs: [note] }
+      - { from: dropped, to: open, label: reopen, who: [author, owner], needs: [note] }

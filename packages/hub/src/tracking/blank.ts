@@ -18,7 +18,7 @@ export function blank(d: EventData): EventData {
     case 'changed':
       return { type: 'changed', ...(d.title !== undefined ? { title: ERASED } : {}), ...(d.labels ? { labels: Object.fromEntries(Object.keys(d.labels).map((k) => [k, null])) } : {}) };
     case 'moved': {
-      const { note: _note, revision: _revision, ...rest } = d;
+      const { note: _note, revision: _revision, open: _open, ...rest } = d;
       return rest;
     }
     case 'noted':
@@ -27,6 +27,10 @@ export function blank(d: EventData): EventData {
       const { note: _note, ...rest } = d;
       return rest;
     }
+    case 'ticked':
+      return { type: 'ticked', text: ERASED, evidence: { note: ERASED } };
+    case 'unticked':
+      return { type: 'unticked', text: ERASED };
     case 'discarded':
     case 'restored':
       return { ...d, note: '' };

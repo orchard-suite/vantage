@@ -15,7 +15,8 @@
 import { constants, createHmac, createPrivateKey, randomBytes, sign } from 'node:crypto';
 import { z } from 'zod';
 import { HttpError, fetchJson, type ConnectorContext } from '../../connector.ts';
-import { timeConnector, type Calendar, type ChargeLine, type Hours, type LaborCost, type TimePeriod, type TimePerson, type TimeSource } from '../../time.ts';
+import { timeConnector, type TimeSource } from '../../time.ts';
+import type { Calendar, ChargeLine, Hours, LaborCost, TimePeriod, TimePerson } from '../../time-schema.ts';
 
 const Secret = z.string().min(1).describe('A secret reference');
 

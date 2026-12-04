@@ -5,7 +5,8 @@
  * before it saves, and a workspace's Authority section on its Settings tab.
  * The form posts to /api/v1/policies/form, the same service the text verbs call.
  */
-import type { Effective, FieldName, Policy } from '../decisions/policy.ts';
+import type { Effective } from '../decisions/policy.ts';
+import type { FieldName, Policy } from '../decisions/policy-schema.ts';
 import type { AuthorityView } from '../governance/workspace-authority.ts';
 import { escapeHtml } from './html.ts';
 import { who } from './people.ts';

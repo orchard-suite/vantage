@@ -7,6 +7,7 @@
 import type { StateClass } from '@vantage/model';
 import type { Grade } from './grade.ts';
 import { rechecked, type Footing, type Judged, type Pin } from './footing.ts';
+import { ticked, type TickEvidence, type Tick } from './criteria.ts';
 import type { ActorKind } from './store.ts';
 
 export const LINK_RELS = ['came-from', 'part-of', 'waits-on', 'toward', 'relates', 'duplicates', 'threatens', 'became', 'box', 'view', 'decision', 'proof', 'adds', 'changes', 'retires'] as const;
@@ -75,6 +76,8 @@ export interface ItemState {
   readonly discarded: Discarded | null;
   /** What its newest approval pinned, as last judged (VAN-3111); null for an item never approved. */
   readonly footing: Footing | null;
+  /** The criteria of its Done when someone ticked, each by its words, with what met it (VAN-0007). */
+  readonly ticks: readonly Tick[];
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -243,9 +246,12 @@ export type EventData =
   /** `grade` is how sure a move into a done state is (VAN-3079); a move made before grades is graded from who made it. */
   /** `options` are the answers a question offers; `answer` is the one a person picked, on the move that answers it (VAN-3065). */
   /** `pin` is what an approval keeps: the item's climb, each thing with its version (VAN-3111). */
-  | { readonly type: 'moved'; readonly from: string; readonly to: string; readonly class: StateClass; readonly note?: string; readonly revision?: string; readonly question?: true; readonly options?: readonly string[]; readonly answer?: string; readonly accepted?: readonly string[]; readonly on?: string; readonly proven?: string; readonly submits?: Submitter; readonly grade?: Grade; readonly pin?: Pin }
+  | { readonly type: 'moved'; readonly from: string; readonly to: string; readonly class: StateClass; readonly note?: string; readonly revision?: string; readonly question?: true; readonly options?: readonly string[]; readonly answer?: string; readonly accepted?: readonly string[]; readonly on?: string; readonly proven?: string; readonly submits?: Submitter; readonly grade?: Grade; readonly pin?: Pin; readonly open?: readonly string[] }
   /** A verdict that an approved item still holds on what moved under it (VAN-3111): the versions it judged, which no longer make it stale. */
   | { readonly type: 'rechecked'; readonly judged: Judged; readonly note?: string }
+  /** A criterion of its Done when met, by its words, with what met it; and one opened again, with why (VAN-0007). */
+  | { readonly type: 'ticked'; readonly text: string; readonly evidence: TickEvidence }
+  | { readonly type: 'unticked'; readonly text: string; readonly note?: string }
   /** Its kind moved onto another lifecycle (VAN-3071): the state it stood in is no longer drawn, and the kind's restate map put it here; or the state it stands in changed class, and `from` and `to` are the same (VAN-3079). No gate is passed; the save of the kind is the act. */
   | { readonly type: 'restated'; readonly from: string; readonly to: string; readonly class: StateClass; readonly version: string }
   /** Its kind no longer has a label it held (VAN-3085): the kind's relabel map moved the value to another label, or took it off (null). No gate is passed; the save of the kind is the act. */
@@ -414,6 +420,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       grade: d.class === 'done' ? 'attested' : null,
       discarded: null,
       footing: null,
+      ticks: [],
       createdAt: e.at,
       updatedAt: e.at,
     };
@@ -462,6 +469,10 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       }
       return { ...s, labels };
     }
+    case 'ticked':
+      return { ...s, ticks: ticked(before.ticks, d.text, { text: d.text, evidence: d.evidence, at: e.at }) };
+    case 'unticked':
+      return { ...s, ticks: ticked(before.ticks, d.text, null), notes: before.notes + (d.note ? 1 : 0) };
     case 'rechecked':
       return before.footing ? { ...s, footing: rechecked(before.footing, d.judged), notes: before.notes + (d.note ? 1 : 0) } : s;
     case 'graded':

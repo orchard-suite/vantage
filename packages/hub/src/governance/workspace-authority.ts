@@ -7,7 +7,8 @@
 import type { Db } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
 import { authorityOf } from '../decisions/authority.ts';
-import { chainOf, heldChain, policyRows, resolve, PolicySchema, type Effective, type Layer, type Policy } from '../decisions/policy.ts';
+import { chainOf, heldChain, policyRows, resolve, type Effective, type Layer } from '../decisions/policy.ts';
+import { PolicySchema, type Policy } from '../decisions/policy-schema.ts';
 import { scopeOwner, workspaceScope } from '../decisions/owner.ts';
 
 export interface AuthorityView {

@@ -134,6 +134,7 @@
       "revision",
       "body",
       "edits",
+      "touches",
       "parent",
       "place",
       "owner",
@@ -329,6 +330,34 @@
     "query": [],
     "body": [
       "note"
+    ]
+  },
+  {
+    "method": "post",
+    "path": "/items/:item/holds",
+    "params": [
+      "item"
+    ],
+    "query": [],
+    "body": [
+      "note",
+      "change",
+      "version"
+    ]
+  },
+  {
+    "method": "post",
+    "path": "/items/:item/ticks",
+    "params": [
+      "item"
+    ],
+    "query": [],
+    "body": [
+      "criterion",
+      "commit",
+      "check",
+      "note",
+      "open"
     ]
   },
   {

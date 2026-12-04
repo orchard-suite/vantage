@@ -4,7 +4,7 @@
  * auth-pages.ts; the home page is home.ts, inside the app frame of frame.ts. Inline scripts carry the response nonce for the CSP.
  */
 import { FAVICON } from '@vantage/render';
-import { SHELL_CSS } from './look.ts';
+import { shellCss } from './look.ts';
 import { HUB_VERSION } from '../version.ts';
 import { INSTALL_TAGS } from './install.ts';
 import { dayOf } from '../day.ts';
@@ -25,7 +25,7 @@ function telemetryTag(nonce: string): string {
 
 /** A hub page: the shared head (title, icons, the install tags, the shell stylesheet, the browser telemetry), the body, and an optional nonce'd script. A light or dark `theme` is the reader's pick; without one the page follows their system. */
 export function page(title: string, body: string, nonce: string, script = '', theme?: 'light' | 'dark'): string {
-  return `<!doctype html><html lang="en"${theme ? ` data-theme="${theme}"` : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${escapeHtml(pageTitle(title))}</title>${FAVICON}${INSTALL_TAGS}${telemetryTag(nonce)}<style>${SHELL_CSS}</style></head><body>${body}${script ? `<script nonce="${nonce}">${script}</script>` : ''}</body></html>`;
+  return `<!doctype html><html lang="en"${theme ? ` data-theme="${theme}"` : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${escapeHtml(pageTitle(title))}</title>${FAVICON}${INSTALL_TAGS}${telemetryTag(nonce)}<style>${shellCss()}</style></head><body>${body}${script ? `<script nonce="${nonce}">${script}</script>` : ''}</body></html>`;
 }
 
 /**

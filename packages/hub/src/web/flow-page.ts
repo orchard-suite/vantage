@@ -10,7 +10,7 @@ import type { KindRow } from '../tracking/kinds.ts';
 import type { LifecycleMove, LifecycleState } from '@vantage/model';
 import { escapeHtml } from './html.ts';
 import { ico } from './icons.ts';
-import { chipsFor, gateText, railSvg, RAIL_CSS } from '../flow/svg.ts';
+import { chipsFor, gateText, railSvg } from '../flow/svg.ts';
 import { templateSpec, type FlowSpec } from '../flow/shape.ts';
 import { who } from './people.ts';
 import { workHead, workTabs, viewsOf } from './work-head.ts';
@@ -109,7 +109,7 @@ export function newKindBody(ws: AccessibleWorkspace, wsName: string): string {
 <p class="work-error" role="alert" hidden></p><button class="btn primary">Make the kind</button></form></div>`;
 }
 
-export const FLOW_CSS = `${RAIL_CSS}
+export const FLOW_CSS = `
 .fl-summary{font-size:var(--fs-l);margin:6px 0 0;max-width:820px}
 .fl-rules{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;max-width:820px}
 .fl-edit{border:1px solid var(--line);border-radius:var(--r-l);background:var(--panel);padding:4px 20px 18px;display:flex;flex-direction:column;gap:12px}

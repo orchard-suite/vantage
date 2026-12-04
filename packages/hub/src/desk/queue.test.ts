@@ -36,7 +36,7 @@ describe('the Desk queue', () => {
       due: { rows: [row('SW-7', '2026-11-28T08:00:00Z', { due: { date: '2026-12-02', overdue: false, soon: true } }), row('SW-2', '2026-11-30T12:00:00Z')], total: 2 },
     });
     const withRecords: Mine = { ...m, waiting: { ...m.waiting, records: { rows: [{ ref: 'SHOP-2001', title: 'Cache prices', workspace: 'shop', url: '/w/shop/decisions/SHOP-2001', updated: '2026-11-29', amends: [], supersedes: null, promotion: null, revision: null, lead: 'Prices are cached for a day.', by: 'bob@example.com' }], total: 1 }, conflicts: { rows: [{ number: 3, records: ['SHOP-2001', 'SHOP-2002'], way: 'amend', confidence: 'sure', declined: false, filed: '2026-11-30', url: '/conflicts/3' }], total: 1 } } };
-    const d = deskQueue({ mine: withRecords, proposals: new Set(['PROP-1']), insights: new Set(), mentions: [mention('c1', 'Should the cache live a week?', '2026-11-30T13:00:00Z'), mention('c2', 'Nice picture, <@ada>.', '2026-11-30T14:00:00Z')], unreported: [row('SW-5', '2026-11-27T08:00:00Z')], unproven: [], names: (s) => (s === 'shop' ? 'Shop' : s) });
+    const d = deskQueue({ mine: withRecords, proposals: new Set(['PROP-1']), insights: new Set(), mentions: [mention('c1', 'Should the cache live a week?', '2026-11-30T13:00:00Z'), mention('c2', 'Nice picture, <@ada>.', '2026-11-30T14:00:00Z')], unreported: [row('SW-5', '2026-11-27T08:00:00Z')], unproven: [], freed: [], names: (s) => (s === 'shop' ? 'Shop' : s) });
     expect(d.rows.map((r) => [r.lane, r.form, r.id])).toEqual([
       ['decide', 'conflict', 'conflict:3'],
       ['decide', 'record', 'record:SHOP-2001'],
@@ -64,7 +64,7 @@ describe('the Desk queue', () => {
   test('counts what it did not read past each page, and approvals from other systems wait under Approve', () => {
     const m = mine({ stopped: { rows: [], total: 4 } });
     const away: Mine = { ...m, elsewhere: { blueprint: 'it_approval', total: 3, rows: [{ key: 'orrery/run/r1', title: 'Apply: shop network', source: 'orrery', kind: 'action run', reason: undefined, url: undefined, round: undefined, needed: 2, approvedBy: ['bo@example.com'], requester: 'cy@example.com', requestedAt: '2026-11-30T17:48:00Z', actions: [] }] } };
-    const d = deskQueue({ mine: away, proposals: new Set(), insights: new Set(), mentions: [], unreported: [], unproven: [], names: (s) => s });
+    const d = deskQueue({ mine: away, proposals: new Set(), insights: new Set(), mentions: [], unreported: [], unproven: [], freed: [], names: (s) => s });
     expect(d.rows.map((r) => [r.lane, r.form, r.key, r.where])).toEqual([['approve', 'approval', 'orrery', '1 of 2 approvals']]);
     expect(d.more).toBe(2 + 4);
   });

@@ -26,6 +26,7 @@ import { machineGate, type GateFacts } from './gate.ts';
 import { bindingKey, EMPTY_BODY, ESTATE, scopeKey, scopeName, type EditionBody, type EditionState, type Manifest, type PackPin, type ScopeKey, type StandardLine } from './model.ts';
 import { citingPages, clearNext, hasStandards, latestEditions, lockStandards, markingRecords, openConflicts, ownLines, publishPending, teamWorkspaces, workspacePairs, writeEdition } from './repo.ts';
 import { standardSetting } from './setting.ts';
+import { queueStalePass } from '../jobs/stale-queue.ts';
 
 export interface Built {
   readonly scope: string;
@@ -202,6 +203,8 @@ export async function rebuildStandards(ctx: Pick<AppContext, 'log'>, tx: Db, org
     if (state === 'published' && setting.checks) filings.push(...checksFor(key, version, last?.body ?? EMPTY_BODY, body, marking));
   }
   if (out.length) ctx.log.info('standards.built', { orgId, editions: out.map((e) => `${e.scope}@${e.version} ${e.state}`) });
+  // A published edition can move a line approved work rests on (VAN-3111).
+  if (out.some((e) => e.state === 'published')) await queueStalePass(tx, orgId);
   const filed = await fileChecks(tx, orgId, setting.checks, filings);
   if (filed.length) ctx.log.info('standards.checks_filed', { orgId, items: filed });
   return out;
@@ -258,6 +261,7 @@ export async function publishEdition(ctx: AppContext, p: Principal, name: string
     await lockStandards(tx, p.orgId);
     const version = await publishPending(tx, p.orgId, key, who);
     if (version === undefined) throw badRequest(`no edition of ${name} waits for its steward; vantage_outline standard/${name} says where it stands`);
+    await queueStalePass(tx, p.orgId);
     return { version, built: await rebuildStandards(ctx, tx, p.orgId, who) };
   });
   await audit(ctx.db, ctx.log, { orgId: p.orgId, who, what: 'standard.publish', surface: p.surface, target: `standard:${name}`, details: { version, built: built.map((b) => `${b.scope}@${b.version} ${b.state}`) } });

@@ -21,13 +21,15 @@
  *   ticket, a commit, or a pipeline) that has not certified it yet
  *   (VAN-3079). An item that names no proof is never unproven: nothing
  *   more will come, and its grade says so.
+ * - freed: not started, nobody holds or claims it, not stale, and it
+ *   waited on items that are now all done or parked (VAN-0007): free to
+ *   start. It stays until someone starts it.
  */
 import type { Db } from '../db/db.ts';
 import type { KindDef } from './kinds.ts';
-import { TICKET_NOT_CLOSED } from './tickets.ts';
-import { STALE } from './footing-read.ts';
+import { STALE, TICKET_NOT_CLOSED } from './sql-rules.ts';
 
-export const FACTS = ['backlog', 'stale', 'quiet', 'blocked', 'unreported', 'unproven'] as const;
+export const FACTS = ['backlog', 'stale', 'quiet', 'blocked', 'freed', 'unreported', 'unproven'] as const;
 export type Fact = (typeof FACTS)[number];
 
 /** Whether a word names a fact. */
@@ -78,6 +80,12 @@ const OPEN = "i.class not in ('done', 'parked')";
 /** The item (aliased `i`) waits on an item that is not done or parked, or on a ticket in another tracker that is not closed. The blocked fact and the agent queue read this one rule. */
 export const WAITS = `exists (select 1 from item_links l where l.item_id = i.id and l.rel = 'waits-on' and ((l.target like 'ticket:%' and ${TICKET_NOT_CLOSED}) or exists (select 1 from items w where w.id = l.target and w.class not in ('done', 'parked'))))`;
 
+/** Nobody holds the item (aliased `i`) and no claim on it is live. */
+export const UNCLAIMED = "(i.holders = '[]'::jsonb and not (i.claim_until is not null and i.claim_until > now()))";
+
+/** Free to start: not started, nobody at it, not stale, and every item it waits on done or parked, with at least one (VAN-0007). */
+const FREED = `(i.class = 'not-started' and ${UNCLAIMED} and not ${WAITS} and not ${STALE} and exists (select 1 from item_links l join items w on w.id = l.target where l.item_id = i.id and l.rel = 'waits-on'))`;
+
 /** The condition a list of items (aliased `i`, its kind `k`) adds to hold only the items with a fact. */
 export function factWhere(fact: Fact): string {
   switch (fact) {
@@ -89,6 +97,8 @@ export function factWhere(fact: Fact): string {
       return `(${OPEN} and k.definition ? 'staleDays' and i.updated_at < now() - make_interval(days => (k.definition ->> 'staleDays')::int))`;
     case 'blocked':
       return `(${OPEN} and ${WAITS})`;
+    case 'freed':
+      return FREED;
     case 'unreported':
       return UNREPORTED;
     case 'unproven':
@@ -97,7 +107,7 @@ export function factWhere(fact: Fact): string {
 }
 
 /** A fact as a person says it. */
-export const FACT_TEXT: Readonly<Record<Fact, string>> = { backlog: 'Backlog', stale: 'Stale', quiet: 'Quiet', blocked: 'Blocked', unreported: 'Released, not reported', unproven: 'Awaits proof' };
+export const FACT_TEXT: Readonly<Record<Fact, string>> = { backlog: 'Backlog', stale: 'Stale', quiet: 'Quiet', blocked: 'Blocked', freed: 'Free to start', unreported: 'Released, not reported', unproven: 'Awaits proof' };
 
 /** What a fact means for a kind, in one line, for an outline or a refusal. */
 export function factMeaning(def: Pick<KindDef, 'states' | 'moves' | 'staleDays'>, fact: Fact): string {
@@ -110,6 +120,8 @@ export function factMeaning(def: Pick<KindDef, 'states' | 'moves' | 'staleDays'>
       return `open with no event for ${def.staleDays} days`;
     case 'blocked':
       return 'open and waiting on an item or a ticket that is not closed';
+    case 'freed':
+      return 'not started, unheld, its waits all closed';
     case 'unreported':
       return 'under way, nobody holds it, and a release carries every commit that names it, but nobody reported it done';
     case 'unproven':

@@ -8,6 +8,7 @@
 import { stringify } from 'yaml';
 import { parseHeader } from './header.ts';
 import { badRequest } from '../http.ts';
+import { marksOf as touchesOf, type Marks } from '../tracking/footing.ts';
 import { InheritSchema, PositionSchema, RetireSchema, type Retire, type Alternative, type Decision, type DecisionCreate, type DecisionPatch, type DecisionStatus, type GovernsInput, type InheritInput, type Position } from '../decisions/types.ts';
 
 const SECTIONS = ['Context', 'Decision', 'Consequences', 'Alternatives considered'] as const;
@@ -36,6 +37,8 @@ export interface RecordFields {
   readonly retires: readonly Retire[];
   /** Write only: the writer changes none of the records on its seams it does not name (VAN-3072). */
   readonly changes: 'none' | undefined;
+  /** Write only: the writer's mark on each approved item the write would make stale (VAN-3111). */
+  readonly touches: Marks | undefined;
   /** Kept by the records that name this one; a write never changes them. */
   readonly amendedBy: readonly string[];
   readonly refinedBy: readonly string[];
@@ -263,6 +266,7 @@ export function parseRecordText(text: string): RecordFields {
     inherits: inheritsOf(header['inherits']),
     retires: retiresOf(header['retires']),
     changes: changesOf(header['changes']),
+    touches: touchesOf(header['touches']),
     amendedBy: strings(header['amended_by'], 'amended_by'),
     refinedBy: strings(header['refined_by'], 'refined_by'),
     departedBy: strings(header['departed_by'], 'departed_by'),
@@ -300,6 +304,8 @@ export function changedFields(current: RecordFields, next: RecordFields): Decisi
   if (!same(next.alternatives, current.alternatives)) patch['alternatives'] = next.alternatives;
   // changes: none answers the seam check of this write only; it is never kept, so it alone changes nothing.
   if (next.changes && Object.keys(patch).length) patch['changes'] = next.changes;
+  // touches answers the footing check of this write only, the same way (VAN-3111).
+  if (next.touches && Object.keys(patch).length) patch['touches'] = next.touches;
   return patch as DecisionPatch;
 }
 
@@ -309,6 +315,7 @@ export function createInput(f: RecordFields): DecisionCreate {
   if (f.status !== 'proposed' && f.status !== 'accepted') throw badRequest('a new record is proposed or accepted');
   if (!f.decidedOn) throw badRequest("a new record's header names the day it was decided: decided: YYYY-MM-DD");
   for (const [k, key, kept] of BACK) if (f[k].length) throw badRequest(`${key} is kept by the records that name this one, in their ${kept}; a new record has none`);
+  if (f.touches) throw badRequest('a new record makes no approved work stale yet; touches goes on a change to a record that work rests on');
   if (f.supersedes !== undefined || f.supersededBy !== undefined) throw badRequest('a new record that replaces another is written with vantage_tool vantage_decision_supersede; an existing one names its successor with superseded_by');
   return {
     category: f.category,

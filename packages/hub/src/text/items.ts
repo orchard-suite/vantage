@@ -7,6 +7,7 @@
  */
 import { accessibleWorkspaces } from '../authz.ts';
 import { movedUnder } from '../tracking/footing-read.ts';
+import { footingDiffs } from '../tracking/footing-diff.ts';
 import { scopeName } from '../standards/model.ts';
 import type { ItemState } from '../tracking/state.ts';
 import type { AppContext } from '../context.ts';
@@ -38,6 +39,8 @@ import { linksText, partsText } from './item-related.ts';
 import { mirrorOfWorkspace } from '../sources/mirror.ts';
 import { measurePart, towardPart } from './goal-text.ts';
 import { trackerName } from '../tracking/mirrored.ts';
+import { frontierOf, frontierText } from '../tracking/frontier.ts';
+import { criteriaOf, criteriaText } from '../tracking/criteria.ts';
 
 const n = (x: number): string => x.toLocaleString('en-US');
 
@@ -60,14 +63,14 @@ export async function itemThing(ctx: AppContext, p: Principal, key: string): Pro
   return { address: f.item.key, version: String(f.item.position), text: itemText(card, await bodyOf(ctx, f.item), link), kind: 'markdown', link };
 }
 
-const PARTS = ['parts', 'notes', 'history', 'runs', 'links', 'files', 'diff', 'forecast', 'measure', 'toward', 'footing'] as const;
+const PARTS = ['parts', 'notes', 'history', 'runs', 'links', 'files', 'diff', 'forecast', 'measure', 'toward', 'footing', 'frontier', 'criteria'] as const;
 
 /** The most parts one `#parts` read lists. */
 const PARTS_MAX = 500;
 
 /** A part of an item that is not a run of its text: its notes, history, runs, links, or files, a page at a time. `history<120` reads on before position 120. */
 export async function itemPart(ctx: AppContext, p: Principal, key: string, part: string): Promise<string | undefined> {
-  const m = /^(parts|notes|history|runs|links|files|diff|forecast|measure|toward|footing)(?:<(\d+))?$/.exec(part);
+  const m = /^(parts|notes|history|runs|links|files|diff|forecast|measure|toward|footing|frontier|criteria)(?:<(\d+))?$/.exec(part);
   if (!m) return undefined;
   const f = await findItem(ctx, p, key);
   const before = m[2] ? Number(m[2]) : undefined;
@@ -99,6 +102,10 @@ export async function itemPart(ctx: AppContext, p: Principal, key: string, part:
       return towardPart(ctx, p, f);
     case 'footing':
       return footingPart(ctx, p, f.item);
+    case 'frontier':
+      return frontierText(await frontierOf(ctx, p, f));
+    case 'criteria':
+      return criteriaText(f.item.key, criteriaOf(await bodyOf(ctx, f.item), f.item.ticks));
     case 'files': {
       const files = await filesOf(ctx, f);
       return [`${f.item.key} files: ${files.length}`, ...files.map((x) => `${x.name}  ${x.contentType}  ${n(x.size)} bytes  ${ctx.config.PUBLIC_URL}/api/v1/items/${f.item.key}/files/${x.id}`)].join('\n');
@@ -110,10 +117,12 @@ export async function itemPart(ctx: AppContext, p: Principal, key: string, part:
 async function footingPart(ctx: AppContext, p: Principal, item: ItemState): Promise<string> {
   const fo = item.footing;
   if (!fo) return `${item.key} has no footing: no approval pinned what it rests on`;
-  const m = await movedUnder(ctx, item, new Set((await accessibleWorkspaces(ctx.db, p)).map((w) => w.id)));
+  const open = new Set((await accessibleWorkspaces(ctx.db, p)).map((w) => w.id));
+  const m = await movedUnder(ctx, item, open);
   const head = `${item.key} footing, pinned ${fo.at}: ${fo.items.length} item${fo.items.length === 1 ? '' : 's'} above it, ${fo.records.length} record${fo.records.length === 1 ? '' : 's'}, ${fo.boxes.length} box${fo.boxes.length === 1 ? '' : 'es'}${fo.standard ? `, standard/${scopeName(fo.standard.scope)}@${fo.standard.v}` : ''}`;
   if (!m.moved.length && !m.hidden) return `${head}\nnothing moved since; it is not stale`;
-  return [head, 'moved since:', ...m.moved.map((x) => `  ${x.name} ${x.change}${x.url ? ` ${x.url}` : ''}`), ...(m.hidden ? [`  ${m.hidden} more where you cannot open`] : [])].join('\n');
+  const diffs = await footingDiffs(ctx, p, fo, open);
+  return [head, 'moved since:', ...m.moved.map((x) => `  ${x.name} ${x.change}${x.url ? ` ${x.url}` : ''}`), ...(m.hidden ? [`  ${m.hidden} more where you cannot open`] : []), ...diffs.map((d) => `\n${d}`)].join('\n');
 }
 
 export const rowLine = (r: Row): string => `  ${r.key}  ${r.state}  ${r.title}${r.owner ? `  owner ${r.owner}` : ''}${r.holders.length ? `  held by ${r.holders.join(', ')}` : ''}${r.run ? `  working: ${r.run}` : ''}${r.proofAt ? `  proof ${r.proofAt}` : ''}${r.attested ? `  ${attestedText(r.attested)}` : r.grade ? `  done, ${r.grade}` : ''}${Object.keys(r.labels).length ? `  ${Object.entries(r.labels).map(([k, v]) => `${k}=${v}`).join(' ')}` : ''}${r.span ? `  span ${r.span.start ?? '?'}..${r.span.end ?? '?'}` : ''}${r.due?.overdue ? '  OVERDUE' : r.due?.soon ? '  due soon' : ''}${r.exposure !== undefined ? `  exposure ${r.exposure}` : ''}`;
@@ -126,7 +135,7 @@ function orderWords(def: KindDef): string {
 /** The parts of a kind's outline that list its items by their due date, for a kind that reads one. */
 const DUE_PARTS: Readonly<Record<string, DueFilter>> = { overdue: 'overdue', 'due-soon': 'soon' };
 
-/** A kind's outline: its states with live counts, its labels, how many are overdue and due soon, the facts the hub works out (VAN-3071), and its items as rows in the kind's order. A part names a state, a class, a fact (backlog, stale, quiet, blocked, unreported, unproven), a label choice, or overdue or due-soon. */
+/** A kind's outline: its states with live counts, its labels, how many are overdue and due soon, the facts the hub works out (VAN-3071), and its items as rows in the kind's order. A part names a state, a class, a fact (backlog, stale, quiet, blocked, unreported, unproven, freed), a label choice, or overdue or due-soon. */
 export async function kindOutline(ctx: AppContext, p: Principal, prefix: string, part: string | undefined): Promise<string> {
   const { kind, counts } = await describeKind(ctx, p, prefix);
   const def = kind.definition;
@@ -196,7 +205,7 @@ export async function itemOutline(ctx: AppContext, p: Principal, key: string): P
     ...(c.hasBody ? [`body: ${n(body.length)} chars${hs.length ? '' : ', no headings'}`, ...hs] : []),
     ...(c.related.chain.length ? [`parents: ${c.related.chain.map((x) => x.key).join(' > ')}`] : []),
     ...(c.related.partsTotal ? [`parts: ${c.related.partsTotal}, ${c.related.partsDone} done (${c.key}#parts)`] : []),
-    `reads: ${c.key}#parts ${c.related.partsTotal}, #notes ${c.counts.notes}, #history ${c.counts.events}, #links ${c.counts.links}, #files ${c.counts.files}${c.forecast ? ', #forecast' : ''}${c.goal ? `, #measure ${c.goal.measure.readings}, #toward ${c.goal.toward.total}` : ''}`,
+    `reads: ${c.key}#parts ${c.related.partsTotal}${c.related.partsTotal ? ', #frontier' : ''}${c.criteria ? `, #criteria ${c.criteria.length}` : ''}, #notes ${c.counts.notes}, #history ${c.counts.events}, #links ${c.counts.links}, #files ${c.counts.files}${c.forecast ? ', #forecast' : ''}${c.goal ? `, #measure ${c.goal.measure.readings}, #toward ${c.goal.toward.total}` : ''}`,
   ].join('\n');
 }
 
@@ -257,7 +266,9 @@ export interface ItemChange {
 export async function commitItem(ctx: AppContext, p: Principal, target: { create: true; prefix: string } | { create: false; key: string }, text: string, base: string | undefined, read?: string): Promise<ItemChange> {
   const key = randomId();
   let next = parseItemText(text);
+  const touches = next.touches;
   if (target.create) {
+    if (touches) throw badRequest('a new item makes no approved work stale; touches goes on a change to an item that work rests on');
     const kind = await kindByPrefix(ctx.db, p.orgId, target.prefix);
     if (!kind) throw new HttpError(404, `no kind ${target.prefix}`);
     const r = await put(ctx, p, { kind: kind.prefix, ...(next.title !== undefined ? { title: next.title } : {}), labels: next.labels, ...(next.parent ? { parent: next.parent } : {}), ...(next.owner && next.owner !== 'none' ? { owner: next.owner } : {}), ...(next.scope ? { scope: next.scope } : {}), ...(kind.definition.owner ? {} : { body: next.body }) }, key);
@@ -291,6 +302,7 @@ export async function commitItem(ctx: AppContext, p: Principal, target: { create
       ...(next.owner !== before.owner ? { owner: next.owner === undefined || next.owner === 'none' ? null : next.owner } : {}),
       ...(next.scope !== before.scope ? { scope: next.scope ?? null } : {}),
       ...(!f.kind.definition.owner && next.body !== before.body ? { body: next.body } : {}),
+      ...(touches ? { touches } : {}),
     },
     key,
   );

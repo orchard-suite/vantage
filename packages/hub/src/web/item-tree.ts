@@ -7,6 +7,7 @@
  */
 import type { AccessibleWorkspace } from '../authz.ts';
 import type { LinkTarget, PartRow, Related } from '../tracking/related.ts';
+import type { Frontier, FrontierRow } from '../tracking/frontier.ts';
 import { escapeHtml } from './html.ts';
 import { ico } from './icons.ts';
 import { tabHref } from './work-page.ts';
@@ -44,6 +45,39 @@ export function partsSection(key: string, r: Related, author: boolean, partKinds
   // With no parts yet, adding one is a quiet line, not a section.
   if (!r.partsTotal && !r.partsHidden) return `<details class="item-quiet" id="parts"><summary>${ico('plus', 14)}Add a part</summary>${add}</details>`;
   return `<section class="item-sec" id="parts" aria-labelledby="w-parts"><h2 id="w-parts">Parts</h2>${bar}${rows}${more}${hidden}${add}</section>`;
+}
+
+/** The space's unknown kind, as the item page offers it: its prefix and how one may be answered. */
+export interface UnknownKind {
+  readonly prefix: string;
+  readonly by: readonly string[];
+}
+
+/** A quiet line to name what the plan does not know yet (VAN-0007): it files an unknown in the space's kind, and the item waits on it. */
+export function unknownForm(key: string, kind: UnknownKind | undefined): string {
+  if (!kind) return '';
+  const by = kind.by.length ? `<label class="sr-only" for="work-unknown-by">Answered by</label><select class="field" id="work-unknown-by" name="by"><option value="">Answered by</option>${kind.by.map((b) => `<option>${escapeHtml(b)}</option>`).join('')}</select>` : '';
+  const form = `<form class="work-unknown" data-item="${escapeHtml(key)}" data-kind="${escapeHtml(kind.prefix)}"><label class="sr-only" for="work-unknown">What the plan does not know yet</label><input class="field" id="work-unknown" name="title" maxlength="80" placeholder="What the plan does not know yet" required>${by}<button class="btn sm">Add unknown</button></form>`;
+  return `<details class="item-quiet" id="unknowns"><summary>${ico('plus', 14)}Add an unknown it waits on</summary>${form}</details>`;
+}
+
+/** A frontier row: its key and title as links, and what it says beside. */
+function frontierLi(x: FrontierRow, aside: string): string {
+  const href = `/w/${encodeURIComponent(x.row.workspace)}/work/${encodeURIComponent(x.row.key)}`;
+  return `<li>${a(href, x.row.key)} <span class="t">${escapeHtml(x.row.title)}</span>${aside ? ` <span class="m">${escapeHtml(aside)}</span>` : ''}</li>`;
+}
+
+/** The Frontier section (VAN-0007): what under the item can be worked now, the one that frees the most first; what waits, and on what; and what is not shaped yet. */
+export function frontierSection(f: Frontier | undefined): string {
+  if (!f || !(f.now.length || f.waits.length || f.fog.length)) return '';
+  const group = (title: string, items: string[]): string => (items.length ? `<div><h3>${title}</h3><ul>${items.join('')}</ul></div>` : '');
+  const groups = [
+    group('Can be worked now', f.now.map((x) => frontierLi(x, x.frees ? `frees ${x.frees}` : ''))),
+    group('Waits', f.waits.map((x) => frontierLi(x, `on ${x.on.join(', ')}`))),
+    group('Not shaped yet', f.fog.map((x) => frontierLi(x, x.row.state))),
+  ].join('');
+  const tail = [f.more ? `${f.more} more; <code>vantage_read ${escapeHtml(f.key)}#frontier</code> reads it whole.` : '', f.hidden ? `${f.hidden} more you may not see.` : ''].filter(Boolean).map((t) => `<p class="none">${t}</p>`).join('');
+  return `<section class="item-sec" id="frontier" aria-labelledby="w-frontier"><h2 id="w-frontier">Frontier</h2><div class="item-links">${groups}</div>${tail}</section>`;
 }
 
 const targetHtml = (t: LinkTarget): string => `<li>${t.url ? a(t.url, t.text) : escapeHtml(t.text)}${t.title ? ` <span class="t">${escapeHtml(t.title)}</span>` : ''}</li>`;

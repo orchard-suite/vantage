@@ -30,9 +30,14 @@
   nobody reported it done, so no release will ever move it), and
   `SW#unproven` (done on a person's word, in a state proof moves on to
   another done state, and the proof it names has not certified it yet;
-  an item that names no proof never is, VAN-3079). Letting go of an
+  an item that names no proof never is, VAN-3079), and `SW#freed` (not
+  started, nobody holds or claims it, not stale, and everything it
+  waited on is done or parked: the work just became free to start,
+  VAN-0007). Letting go of an
   unreported item, or finishing a run on it, answers with the call that
-  reports it done. The outline counts each. The query
+  reports it done. A move that closes an item answers with the items it
+  freed (`frees SW-14, free to start now`), and each freed item shows on
+  its owner's Desk, with no email. The outline counts each. The query
   names each as `is: blocked` (and `-is: quiet`), `find` takes `fact`
   (`GET /items?fact=blocked`, and the roadmap's `fact=`), and the Work
   tab has a chip for each. Nobody sets them; move, label, or link
@@ -66,9 +71,46 @@
   decisions, boxes, views, proof), each with its link. A thing you may not
   see is counted, never named. Its parts are read a page at a time:
   `SW-12#parts`, `SW-12#notes`, `SW-12#history`, `SW-12#links`, `SW-12#files`.
+  A parent's `SW-12#frontier` is where its plan stands (VAN-0007): the
+  open parts under it, at any depth, and the open items they wait on (an
+  unknown, most often), split three ways. Now: what can be decided or
+  built now (not blocked, not stale, nobody holds it, and shaped), the
+  one that frees the most first, each with how many it frees (the items
+  it is the last open blocker of). Waits: what is blocked, with what it
+  waits on. Not shaped yet: parts short of the approval their kind
+  draws. Its head line counts each, and the work already held or stale.
+  Nothing is stored: a link or a move changes it. The item's page shows
+  the same, under its parts.
   A stale item's card says what moved, each with its link (`stale:`),
   and `SW-12#footing` lists what its approval rests on and what moved
-  since. Its owner says it still holds, or sends it back to `shaping`.
+  since. Its owner, or an agent that writes its workspace, reads what
+  moved and says it still holds with the `holds` action
+  (`{"item": "SW-12", "holds": {"note": "why"}}`, or `POST
+  /items/SW-12/holds`): each thing that moved is judged at the version it
+  has now, and the queue offers it again. `change` judges only the thing
+  of that name, and `version` only the version you read: a refusal says
+  it moved again since. An item with nothing moved, or never approved,
+  is refused. When it no longer holds, move it back to `shaping` with a
+  note. `SW-12#footing` shows, for each record and item above that
+  changed, the text approved beside the text now.
+- Whoever changes the ground says what it shakes (VAN-0007). A change
+  that would make approved work stale asks its writer first: a record
+  changed in substance, a record accepted on a spine seam beside one the
+  work rests on, an accepted successor of a record it rests on, and an
+  item given a new body above work approved under it. The write is
+  refused with up to eight of the items, each with its link, the count,
+  and the read that lists every one
+  (`?rests-on: SHOP-2001 state: open`). Read each, then mark it in the
+  header of the same write, `touches: { SW-12: holds, SW-14: reshape }`
+  (on a record, an item, `vantage_decision_supersede`, or a `put`):
+  `holds` when it still holds as approved, which judges only what your
+  change moved; `reshape` to send it back to `shaping` with a note that
+  names your change, or, where that move is not yours, a note for its
+  owner. The answer says what each mark did. Name only the items the
+  write shakes. Work in a workspace you do not write goes stale for its
+  owner, as does work under a wording fix (`minor`), a ruling on a
+  record's page, or a proposed revision; a person sees the list on the
+  record's page before they accept it.
 - An item's page shows the same: its parent chain in the breadcrumb, a
   Parts section with a bar of done of total, and a Links section. Its plan,
   `/w/<workspace>/work/SW-12/plan`, is the roadmap (lanes, timeline, path)
@@ -85,8 +127,27 @@
 
   ## Done when
 
-  The price list answers from the cache.
+  - The price list answers from the cache.
+  - A price change shows within a minute.
   ```
+
+- The bullets under an item's `## Done when` are its criteria (VAN-0007).
+  They stay text in the body; a wrapped line joins its bullet, and a
+  nested bullet is a detail of it. A criterion is met when someone ticks
+  it with one piece of evidence: `{"item": "SW-12", "tick": {"criterion":
+  2, "commit": "shop@4f2a9c1"}}`, or `check` (the check that showed it, a
+  name or a link), or `note` (how it was met). `criterion` is its place
+  in the list or its words; `open: true` takes a tick back, with a note
+  that says why. Over HTTP it is `POST /items/SW-12/ticks`. A tick names
+  the line's words, so a reworded line is open again until it is ticked
+  as it says now. The card says `criteria: 2 of 3 met (SW-12#criteria)`,
+  and `SW-12#criteria` lists each with its evidence and day. A run's end
+  whose `evidence` names a line with proof ticks it, with that proof as
+  its check. Tick each as you meet it. A pass with one still open (a
+  check's pass, or a move into done that is not proof's) needs a note
+  that says why, and the history keeps which were open. The item's page
+  and the Desk's check show each criterion with what met it; a person who
+  writes the workspace ticks or opens one on the page.
 
 - An item has one owner, who answers for it: they approve it, answer its
   questions, and are told when it waits for them or slips. In the text it is `owner:

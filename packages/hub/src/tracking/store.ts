@@ -10,6 +10,7 @@
 import { wrote } from '../load/work.ts';
 import { queueRoutines } from './routine.ts';
 import { queueJobPass } from '../jobs/fire.ts';
+import { queueStalePass } from '../jobs/stale-queue.ts';
 import type { Db } from '../db/db.ts';
 import { channelName, maybe } from '../db/db.ts';
 import { HttpError } from '../http.ts';
@@ -17,6 +18,7 @@ import type { Surface } from '../audit.ts';
 import { fold, parentOf, replay, type Discarded, type EventData, type ItemEvent, type ItemLink, type ItemState, type LabelValue, type LinkRel, type LiveRun, type Submitted } from './state.ts';
 import type { Grade } from './grade.ts';
 import type { Footing } from './footing.ts';
+import type { Tick } from './criteria.ts';
 import { ulid } from '../decisions/ulid.ts';
 import { toOutbox } from '../events/outbox.ts';
 import { itemOutboxEvent } from '../events/item-events.ts';
@@ -103,6 +105,7 @@ interface ItemRow {
   readonly grade: Grade | null;
   readonly discarded: Discarded | null;
   readonly footing: Footing | null;
+  readonly ticks: readonly Tick[] | null;
   readonly created_at: Date;
   readonly updated_at: Date;
 }
@@ -192,6 +195,7 @@ function stateOf(row: ItemRow, links: ItemLink[]): ItemState {
     grade: row.grade,
     discarded: row.discarded ?? null,
     footing: row.footing ?? null,
+    ticks: row.ticks ?? [],
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at),
   };
@@ -275,6 +279,8 @@ export async function append(tx: Db, input: AppendInput, pending?: PendingStates
   await queueRoutines(tx, input.orgId);
   // An install that starts on item events reads it once this transaction commits (ORC-0062).
   await queueJobPass(tx, input.orgId);
+  // An install on stale work reads it once this transaction commits (VAN-3111).
+  await queueStalePass(tx, input.orgId);
   // Says only that the kind moved, never what: each roadmap reads the items again as its own reader.
   await tx.notify(channelName(KIND_CHANNEL_PREFIX, kindId), '{"items":true}');
   // Each person the item names, and whoever its claim is for, hears that something of theirs moved (VAN-3080).
@@ -312,13 +318,13 @@ export async function indexWorkspaceItems(db: Db, workspaceId: string, on: boole
 }
 
 async function writeState(tx: Db, s: ItemState, fresh: boolean): Promise<void> {
-  const values = [s.id, s.orgId, s.kindId, s.workspaceId, s.number, s.key, s.ref, s.title, s.state, s.class, s.askerId, JSON.stringify(s.holders), JSON.stringify(s.labels), s.revision, s.bodyId, parentOf(s), s.position, s.events, s.notes, s.files, s.stateSince, s.createdAt, s.updatedAt, s.claim?.userId ?? null, s.claim?.until ?? null, s.runs, s.rank, s.claim?.agentId ?? null, s.claim?.run ?? null, s.owner?.kind ?? null, s.owner?.id ?? null, s.delegate?.agentId ?? null, s.delegate?.userId ?? null, s.delegate?.by ?? null, s.scope, JSON.stringify(s.workedBy), JSON.stringify(s.watchers), s.began, s.attested, s.askerAgent, s.submitted ? JSON.stringify(s.submitted) : null, s.enteredFrom, JSON.stringify(s.workedIn), s.grade, s.resume?.agentId ?? null, s.resume?.run ?? null, s.resume?.until ?? null, s.live ? JSON.stringify(s.live) : null, s.discarded ? JSON.stringify(s.discarded) : null, s.footing ? JSON.stringify(s.footing) : null];
+  const values = [s.id, s.orgId, s.kindId, s.workspaceId, s.number, s.key, s.ref, s.title, s.state, s.class, s.askerId, JSON.stringify(s.holders), JSON.stringify(s.labels), s.revision, s.bodyId, parentOf(s), s.position, s.events, s.notes, s.files, s.stateSince, s.createdAt, s.updatedAt, s.claim?.userId ?? null, s.claim?.until ?? null, s.runs, s.rank, s.claim?.agentId ?? null, s.claim?.run ?? null, s.owner?.kind ?? null, s.owner?.id ?? null, s.delegate?.agentId ?? null, s.delegate?.userId ?? null, s.delegate?.by ?? null, s.scope, JSON.stringify(s.workedBy), JSON.stringify(s.watchers), s.began, s.attested, s.askerAgent, s.submitted ? JSON.stringify(s.submitted) : null, s.enteredFrom, JSON.stringify(s.workedIn), s.grade, s.resume?.agentId ?? null, s.resume?.run ?? null, s.resume?.until ?? null, s.live ? JSON.stringify(s.live) : null, s.discarded ? JSON.stringify(s.discarded) : null, s.footing ? JSON.stringify(s.footing) : null, JSON.stringify(s.ticks)];
   const search = searchSql('$8', '$6', '$13::jsonb', '$15');
   if (fresh) {
-    await tx.query(`insert into item_rows (id, org_id, kind_id, workspace_id, number, key, ref, title, state, class, asker_id, holders, labels, revision, body_id, parent_id, position, events, notes, files, state_since, created_at, updated_at, claim_user, claim_until, runs, rank, claim_agent, claim_run, owner_kind, owner_id, delegated_agent, delegated_user, delegated_by, scope, worked_by, watchers, began, attested, asker_agent, submitted, entered_from, worked_in, grade, resume_agent, resume_run, resume_until, live, discarded, footing, search) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, $38, $39, $40, $41, $42, $43, $44, $45, $46, $47, $48, $49, $50, ${search})`, values);
+    await tx.query(`insert into item_rows (id, org_id, kind_id, workspace_id, number, key, ref, title, state, class, asker_id, holders, labels, revision, body_id, parent_id, position, events, notes, files, state_since, created_at, updated_at, claim_user, claim_until, runs, rank, claim_agent, claim_run, owner_kind, owner_id, delegated_agent, delegated_user, delegated_by, scope, worked_by, watchers, began, attested, asker_agent, submitted, entered_from, worked_in, grade, resume_agent, resume_run, resume_until, live, discarded, footing, ticks, search) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, $38, $39, $40, $41, $42, $43, $44, $45, $46, $47, $48, $49, $50, $51, ${search})`, values);
   } else {
     await tx.query(
-      `update item_rows set kind_id = $3, workspace_id = $4, number = $5, key = $6, ref = $7, title = $8, state = $9, class = $10, asker_id = $11, holders = $12, labels = $13, revision = $14, body_id = $15, parent_id = $16, position = $17, events = $18, notes = $19, files = $20, state_since = $21, created_at = $22, updated_at = $23, claim_user = $24, claim_until = $25, runs = $26, rank = $27, claim_agent = $28, claim_run = $29, owner_kind = $30, owner_id = $31, delegated_agent = $32, delegated_user = $33, delegated_by = $34, scope = $35, worked_by = $36, watchers = $37, began = $38, attested = $39, asker_agent = $40, submitted = $41, entered_from = $42, worked_in = $43, grade = $44, resume_agent = $45, resume_run = $46, resume_until = $47, live = $48, discarded = $49, footing = $50, search = ${search} where id = $1 and org_id = $2`,
+      `update item_rows set kind_id = $3, workspace_id = $4, number = $5, key = $6, ref = $7, title = $8, state = $9, class = $10, asker_id = $11, holders = $12, labels = $13, revision = $14, body_id = $15, parent_id = $16, position = $17, events = $18, notes = $19, files = $20, state_since = $21, created_at = $22, updated_at = $23, claim_user = $24, claim_until = $25, runs = $26, rank = $27, claim_agent = $28, claim_run = $29, owner_kind = $30, owner_id = $31, delegated_agent = $32, delegated_user = $33, delegated_by = $34, scope = $35, worked_by = $36, watchers = $37, began = $38, attested = $39, asker_agent = $40, submitted = $41, entered_from = $42, worked_in = $43, grade = $44, resume_agent = $45, resume_run = $46, resume_until = $47, live = $48, discarded = $49, footing = $50, ticks = $51, search = ${search} where id = $1 and org_id = $2`,
       values,
     );
   }

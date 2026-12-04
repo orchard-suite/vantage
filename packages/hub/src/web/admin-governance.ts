@@ -8,7 +8,7 @@
  */
 import type { Governance } from '../governance/model.ts';
 import type { Finding } from '../governance/findings.ts';
-import type { Policy } from '../decisions/policy.ts';
+import type { Policy } from '../decisions/policy-schema.ts';
 import type { DeputyRow } from '../governance/access.ts';
 import { escapeHtml } from './html.ts';
 import { pageHeader } from './grammar.ts';

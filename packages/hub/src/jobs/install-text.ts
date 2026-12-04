@@ -13,7 +13,7 @@ const dollars = (n: number): string => `$${n.toFixed(2)}`;
 
 function trigger(i: MeteredInstall): string {
   const t = i.trigger;
-  return t.on === 'journal' ? 'journal day' : t.on === 'schedule' ? `schedule ${t.cron}` : t.on === 'times' ? `times picked${t.each ? '' : ', when something changed'}` : `items ${t.events.join(', ')}${t.kinds?.length ? ` of ${t.kinds.join(', ')}` : ''}`;
+  return t.on === 'stale' ? 'stale work, once for each change' : t.on === 'journal' ? 'journal day' : t.on === 'schedule' ? `schedule ${t.cron}` : t.on === 'times' ? `times picked${t.each ? '' : ', when something changed'}` : `items ${t.events.join(', ')}${t.kinds?.length ? ` of ${t.kinds.join(', ')}` : ''}`;
 }
 
 function state(i: MeteredInstall): string {
@@ -58,6 +58,7 @@ export async function readInstall(ctx: AppContext, p: Principal, id: string): Pr
     ...(m ? [`- by month: ${m.months.map((x) => `${x.month} ${dollars(x.spent)}`).join(', ')}`] : []),
     `- fires: ${i.counts.fired} sent, ${i.counts.held} held${i.counts.holds.length ? ` (${i.counts.holds.map((h) => `${h.n} ${h.why}`).join('; ')})` : ''}, ${i.counts.refused} refused`,
     `- changes here: ${i.counts.changes}, ${i.counts.undone} undone; proposals ${i.counts.accepted} accepted, ${i.counts.declined} declined`,
+    ...(i.trigger.on === 'stale' ? [`- verdicts: ${i.counts.verdicts} stale items it said still hold, ${i.counts.overturned} of them sent back to be shaped by a person`] : []),
     '',
     '## History',
     '',

@@ -7,6 +7,7 @@ import type { EventData, LinkRel, ReleaseHow, RunAct, RunOutcome } from './state
 import { NEXT_ROUND } from './state.ts';
 import type { Grade } from './grade.ts';
 import { clockOf } from '../day.ts';
+import { evidenceText } from './criteria.ts';
 import type { Renewals } from './renewals.ts';
 
 /** The first line of a text, short enough for one line of history. */
@@ -48,9 +49,14 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
       const note = d.note ? `: ${line(d.note)}` : '';
       if (d.question) return `asked${note}${d.options ? ` (${d.options.join(' / ')})` : ''}`;
       if (d.answer !== undefined) return `answered${note}`;
-      if (d.grade) return `${DONE[d.grade]}${note}`;
-      return `moved it from ${stateWords(d.from)} to ${stateWords(d.to)}${d.pin ? ', and kept what it rests on' : ''}${note}`;
+      const open = d.open?.length ? `, with ${d.open.length === 1 ? 'a criterion' : `${d.open.length} criteria`} open` : '';
+      if (d.grade) return `${DONE[d.grade]}${open}${note}`;
+      return `moved it from ${stateWords(d.from)} to ${stateWords(d.to)}${d.pin ? ', and kept what it rests on' : ''}${open}${note}`;
     }
+    case 'ticked':
+      return `met "${line(d.text)}": ${evidenceText(d.evidence)}`;
+    case 'unticked':
+      return `opened "${line(d.text)}" again${d.note ? `: ${line(d.note)}` : ''}`;
     case 'rechecked':
       return `checked it still holds after what it rests on changed${d.note ? `: ${line(d.note)}` : ''}`;
     case 'mirrored': {

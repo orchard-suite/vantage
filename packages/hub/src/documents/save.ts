@@ -22,6 +22,7 @@ import { loadStored, loadedSources, type ImportMap } from './model.ts';
 import { mergeYaml, unifiedDiff } from './merge.ts';
 import { versionById, type DocumentRow, type VersionRow } from './repo.ts';
 import { enqueueDraw } from '../worker/jobs.ts';
+import { queueStalePass } from '../jobs/stale-queue.ts';
 import { DOC_CHANNEL_PREFIX } from '../worker/artifacts.ts';
 import { keptAttachments, overlayAttachments, type Attachment } from './assets.ts';
 import type { FileMerge } from './pages.ts';
@@ -211,6 +212,8 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     if (stranded.length) log.info('save.links.stranded', { documentId: doc.id, stranded: stranded.length });
     phases.lap('links');
     const jobId = await enqueueDraw(tx, { orgId: input.orgId, kind: 'render', documentId: doc.id, payload: { versionId: id } });
+    // A box that says something new, or a seam of the spine, can move what approved work rests on (VAN-3111).
+    await queueStalePass(tx, input.orgId);
     // A page elsewhere that reads this document draws again; a view whose digest stays the same is taken as it was.
     for (const other of await linkingDocuments(tx, doc.id)) await enqueueDraw(tx, { orgId: input.orgId, kind: 'overlay', documentId: other, payload: { reason: 'a document it names changed' } });
     // A diagram this one's pages name reads them for its docs contract, so its notes are worked out again.

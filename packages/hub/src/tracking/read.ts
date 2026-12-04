@@ -45,6 +45,7 @@ import { lineupPlaces, lineupSql } from '../steering/load.ts';
 import { lineupOf } from '../steering/rules.ts';
 import { RENEWALS_SQL, UNRENEWED_SQL, type Renewals } from './renewals.ts';
 import { eventWhat } from './event-text.ts';
+import { criteriaOf, type Criterion } from './criteria.ts';
 
 export interface Card {
   readonly key: string;
@@ -89,6 +90,8 @@ export interface Card {
   readonly grade?: Grade;
   /** Done on a person's word, and the proof it names has not certified it yet (VAN-3079). */
   readonly awaitsProof?: boolean;
+  /** The criteria of its Done when, each with the tick that met it (VAN-0007); absent for a body with none. */
+  readonly criteria?: readonly Criterion[];
   /** What moved under an approved item since its approval (VAN-3111), each named with its link; absent while nothing did. */
   readonly stale?: StaleCard;
   /** The live run: which agent works it, for whom, until when, while the claim holds. */
@@ -233,6 +236,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     ...(item.attested ? { attested: item.attested } : {}),
     ...(item.grade ? { grade: item.grade } : {}),
     ...(item.grade && item.grade !== 'proven' && (await hasFact(ctx.db, item.id, 'unproven')) ? { awaitsProof: true } : {}),
+    ...(await criteriaCard(ctx, item, !def.owner)),
     ...(await staleOf(ctx, p, item)),
     ...(await claimOf(ctx, item)),
     ...(await resumeOf(ctx, item)),
@@ -255,6 +259,11 @@ const withDue = (due: Due | undefined): { due?: Due } => (due ? { due } : {});
 export async function bodyOf(ctx: AppContext, item: Pick<ItemState, 'bodyId'>): Promise<string> {
   if (!item.bodyId) return '';
   return (await maybe<{ text: string }>(ctx.db, 'select text from item_bodies where id = $1', [item.bodyId]))?.text ?? '';
+}
+
+async function criteriaCard(ctx: AppContext, item: ItemState, hasBody: boolean): Promise<{ criteria?: Criterion[] }> {
+  const criteria = hasBody ? criteriaOf(await bodyOf(ctx, item), item.ticks) : [];
+  return criteria.length ? { criteria } : {};
 }
 
 /** One or many items by key, as cards. An item the caller holds at `held` answers as unchanged. */

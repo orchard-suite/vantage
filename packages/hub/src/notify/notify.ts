@@ -20,7 +20,7 @@ import type { AppContext } from '../context.ts';
 import { randomId } from '../crypto.ts';
 import { maybe } from '../db/db.ts';
 import type { Logger } from '../log.ts';
-import { ITEM_NOTICE_KINDS } from '../tracking/notices.ts';
+import { ITEM_NOTICE_KINDS } from '../tracking/notice-kinds.ts';
 import { inService } from '../in-service.ts';
 import { displayNames, namesIn } from '../auth/people.ts';
 

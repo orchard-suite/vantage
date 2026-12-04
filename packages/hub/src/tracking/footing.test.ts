@@ -1,8 +1,7 @@
 /** An approved item pins what it rests on, and reads stale when that moves (VAN-3111). */
 import { afterEach, describe, expect, test } from 'bun:test';
-import { citingYaml, seeded as hubWithRegistry } from '../decisions/test-kit.ts';
+import { citingYaml } from '../decisions/test-kit.ts';
 import { updateDecision } from '../decisions/write.ts';
-import type { HttpError } from '../http.ts';
 import { readThing } from '../text/things.ts';
 import { parseAddress } from '../text/address.ts';
 import { itemPart } from '../text/items.ts';
@@ -14,45 +13,15 @@ import { queue } from './queue.ts';
 import { find } from './read.ts';
 import { replay, type ItemEvent } from './state.ts';
 import { claim } from './work.ts';
-import { link, move, put } from './write.ts';
-
-const TEAM = 'title: Team work\nkind: { prefix: TW, name: Team work, base: agentic-work, parts: [TW] }\nviews: []\n';
-const SPINE = 'title: Spine\nviews:\n  - { id: spine, kind: doc, title: The Spine, file: pages/spine.md }\n';
+import { link, move } from './write.ts';
+import { approved as kit, edition, elsewhere, refusal, SPINE } from './footing-kit.ts';
 
 const opened: TestApp[] = [];
 afterEach(async () => {
   for (const t of opened.splice(0)) await t.ctx.db.close();
 });
 
-const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
-
-/** A published edition of a scope's standard, with what it changed. */
-const edition = (t: TestApp, orgId: string, scope: string, version: number, changes: unknown[]) =>
-  t.ctx.db.query("insert into standard_editions (org_id, scope, version, state, hash, body, manifest, changes) values ($1, $2, $3, 'published', $4, '{}', '{}', $5::jsonb)", [orgId, scope, version, `sha256:${version}`, JSON.stringify(changes)]);
-
-/** A registry with two records, a document whose Shop API box cites the first, and TW-2 approved under TW-1, resting on both records and the box. */
-async function approved(opts: { standards?: boolean } = {}) {
-  const s = await hubWithRegistry();
-  opened.push(s.t);
-  const { t, me, ws } = s;
-  const one = await s.create();
-  const two = await s.create({ title: 'Prices are cached for a minute' });
-  expect((await s.save(one.ref)).status).toBe(201);
-  expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: TEAM }) })).status).toBe(201);
-  const p = me.principal;
-  await put(t.ctx, p, { kind: 'TW', title: 'Prices load fast', owner: 'me', body: 'Done when a price shows in a second.' }, 'p1');
-  await put(t.ctx, p, { kind: 'TW', title: 'Cache the prices', owner: 'me', parent: 'TW-1', delegate: true }, 'p2');
-  await link(t.ctx, p, 'TW-1', { rel: 'decision', target: one.ref }, 'l1');
-  await link(t.ctx, p, 'TW-2', { rel: 'decision', target: two.ref }, 'l2');
-  await link(t.ctx, p, 'TW-2', { rel: 'changes', target: `${ws.slug}/shop#shop-api` }, 'l3');
-  if (opts.standards) await edition(t, p.orgId, 'elsewhere', 1, []);
-  await move(t.ctx, p, 'TW-2', { to: 'shaping' }, 'm1');
-  const ok = await move(t.ctx, p, 'TW-2', { to: 'ready' }, 'm2');
-  expect(ok.line).toContain('shaping → ready');
-  const stale = async () => (await find(t.ctx, p, { kinds: ['TW'], fact: 'stale' })).rows.map((r) => r.key);
-  const item = async () => (await findItem(t.ctx, p, 'TW-2')).item;
-  return { ...s, one, two, p, stale, item };
-}
+const approved = (opts: { standards?: boolean } = {}) => kit(opened, opts);
 
 describe('the pin an approval keeps', () => {
   test('holds the item above, every record the chain links, the boxes it changes, each with its version', async () => {
@@ -79,19 +48,28 @@ describe('stale means the footing moved', () => {
     const s = await approved();
     await updateDecision(s.t.ctx, s.p, s.one.ref, { decision: 'Only the Shop API writes orders, always.', minor: true });
     expect(await s.stale()).toEqual([]);
-    await updateDecision(s.t.ctx, s.p, s.one.ref, { decision: 'Orders go through a queue now.', message: 'orders queue first' });
+    await s.ruled(s.one.ref, { decision: 'Orders go through a queue now.', message: 'orders queue first' });
     expect(await s.stale()).toEqual(['TW-2']);
     const card = (await readThing(s.t.ctx, s.p, parseAddress('TW-2'))).text;
     expect(card).toContain(`${s.one.ref} changed: orders queue first`);
     expect(card).toContain(`/decisions/${s.one.ref}`);
-    expect(await itemPart(s.t.ctx, s.p, 'TW-2', 'footing')).toContain('moved since:');
+    const footing = await itemPart(s.t.ctx, s.p, 'TW-2', 'footing');
+    expect(footing).toContain('moved since:');
+    expect(footing).toContain(`${s.one.ref}, from the version approved to now:`);
+    expect(footing).toContain('-Only the Shop API writes orders, always.');
+    expect(footing).toContain('+Orders go through a queue now.');
   });
 
-  test('a parent whose text changed, or a box that says something new, makes it stale', async () => {
+  test('a parent whose text changed elsewhere, or a box that says something new, makes it stale', async () => {
     const s = await approved();
-    await put(s.t.ctx, s.p, { item: 'TW-1', body: 'Done when a price shows at once.' }, 'b1');
-    expect(await s.stale()).toEqual(['TW-2']);
-    expect((await readThing(s.t.ctx, s.p, parseAddress('TW-2'))).text).toContain('TW-1 its text changed since the approval');
+    const e = await elsewhere(s);
+    await e.change('Done when the whole shop answers at once.');
+    expect(await s.stale()).toEqual(['TW-3']);
+    expect((await readThing(s.t.ctx, s.p, parseAddress('TW-3'))).text).toContain('SUITE-1 its text changed since the approval');
+    const footing = await itemPart(s.t.ctx, s.p, 'TW-3', 'footing');
+    expect(footing).toContain('SUITE-1, from the text approved to now:');
+    expect(footing).toContain('-Done when every page answers in a second.');
+    expect(footing).toContain('+Done when the whole shop answers at once.');
 
     const t2 = await approved();
     const yaml = citingYaml(t2.one.ref).replace('description: Takes orders', 'description: Takes orders and refunds');
@@ -106,7 +84,7 @@ describe('stale means the footing moved', () => {
     const page = `# The spine\n\n- **Orders** sit on [[decision:${s.one.ref}]] and [[decision:${third.ref}]].\n`;
     expect((await s.t.json(`/api/v1/workspaces/${s.ws.slug}/documents`, { method: 'POST', headers: s.me.headers, body: JSON.stringify({ name: 'spine', yaml: SPINE, pages: { 'pages/spine.md': page } }) })).status).toBe(201);
     expect(await s.stale()).toEqual([]);
-    await updateDecision(s.t.ctx, s.p, third.ref, { status: 'accepted', changes: 'none' });
+    await s.ruled(third.ref, { status: 'accepted', changes: 'none' });
     expect(await s.stale()).toEqual(['TW-2']);
     expect((await readThing(s.t.ctx, s.p, parseAddress('TW-2'))).text).toContain(`${third.ref} was accepted on the seam Orders, beside ${s.one.ref}`);
     await link(s.t.ctx, s.p, 'TW-2', { rel: 'decision', target: third.ref }, 'l9');
@@ -128,7 +106,7 @@ describe('stale means the footing moved', () => {
 
   test('an item moved back to be shaped is not stale, and the next approval pins the new footing', async () => {
     const s = await approved();
-    await updateDecision(s.t.ctx, s.p, s.two.ref, { decision: 'Prices are cached for an hour.' });
+    await s.ruled(s.two.ref, { decision: 'Prices are cached for an hour.' });
     expect(await s.stale()).toEqual(['TW-2']);
     await move(s.t.ctx, s.p, 'TW-2', { to: 'shaping', note: 'The cache rule changed.' }, 'back');
     expect(await s.stale()).toEqual([]);
@@ -149,7 +127,7 @@ describe('a stale item is not offered', () => {
     const s = await approved();
     const queued = async () => (await queue(s.t.ctx, s.p)).cards.map((c) => c.key);
     expect(await queued()).toContain('TW-2');
-    await updateDecision(s.t.ctx, s.p, s.one.ref, { decision: 'Orders go through a queue now.' });
+    await s.ruled(s.one.ref, { decision: 'Orders go through a queue now.' });
     expect(await isStale(s.t.ctx.db, (await s.item()).id)).toBe(true);
     expect(await queued()).not.toContain('TW-2');
     const no = await refusal(claim(s.t.ctx, s.p, 'TW-2', undefined, 'c1'));

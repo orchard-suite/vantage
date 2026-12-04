@@ -23,6 +23,7 @@ import { eventWhat } from '../tracking/event-text.ts';
 import { tookText } from '../tracking/runs-text.ts';
 import { whenText } from '../day.ts';
 import { money, runHref, shortWhen } from './floor-card.ts';
+import { criterionLi, metWords } from './criteria-view.ts';
 
 /** An asker's face and name. */
 export function askerLine(a: Asker, size: 'sm' | 'md' = 'sm'): string {
@@ -49,6 +50,7 @@ const VERB: Record<DeskRow['form'], string> = {
   mention: 'mentioned you',
   unreported: 'shipped this, nobody marked it done',
   unproven: "says it's done, nothing shows it yet",
+  freed: 'is free to start: what it waited on is done',
   stopped: 'stopped before it finished',
   stale: 'found an out of date link',
   due: 'has work coming due',
@@ -89,13 +91,14 @@ function itemCard(i: ItemFacts): string {
 const ASK: Partial<Record<DeskRow['form'], string>> = {
   unreported: 'It shipped. Is it done?',
   unproven: 'Marked done, but nothing proves it yet. Is it really done?',
+  freed: 'What this waited on is done. Start it?',
   stopped: 'The agent stopped before it finished. Pick it up, or give it back?',
   due: 'This is due soon. Still on track?',
 };
 
 /** A check's item: its key and state, then what done means, or its first lines when it does not say. */
 function checkCard(i: ItemFacts): string {
-  const what = i.done.length ? `<h3>Done when</h3><ul class="sg-list">${i.done.map((d) => `<li>${escapeHtml(d)}</li>`).join('')}</ul>` : i.excerpt ? `<p class="sg-ex">${escapeHtml(i.excerpt)}</p>` : '';
+  const what = i.done.length ? `<h3>Done when <span class="ct">${metWords(i.done)}</span></h3><ol class="crit-list">${i.done.map((c) => criterionLi(c)).join('')}</ol>` : i.excerpt ? `<p class="sg-ex">${escapeHtml(i.excerpt)}</p>` : '';
   return `<section class="sg-card"><header>${keyChip(i.key, i.href, { title: i.title, mark: { ring: 'in-progress' } })}<span class="sg-pill">${escapeHtml(i.state)}</span></header>${what}</section>`;
 }
 

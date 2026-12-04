@@ -1,0 +1,135 @@
+/**
+ * Whoever changes the ground says what it shakes (VAN-0007). A change to a
+ * record's substance, the acceptance of a record on a spine seam, or a new
+ * body for an item would make approved work stale (VAN-3111). Before it
+ * lands, the writer marks each such item they write: `holds`, a verdict
+ * that it still holds, or `reshape`, which sends it back to be shaped. The
+ * hub runs no model for any of it; the writer already holds the change.
+ */
+import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
+import { accessibleWorkspaces } from '../authz.ts';
+import { HttpError, badRequest } from '../http.ts';
+import { itemLink } from '../text/links.ts';
+import { findItem } from './access.ts';
+import { membersOf, openMoves } from './gate.ts';
+import { MOVED_MAX } from './footing-read.ts';
+import { PINNED, STALE } from './sql-rules.ts';
+import { holds } from './recheck.ts';
+import { move, note } from './write.ts';
+import type { Marks } from './footing.ts';
+
+/** What a write moves: a record whose substance changes or that is accepted, or an item whose body changes. */
+export type Ground =
+  | { readonly kind: 'record'; readonly id: string; readonly ref: string; readonly changes: boolean; readonly accepts: boolean }
+  | { readonly kind: 'item'; readonly id: string; readonly key: string };
+
+/** An approved item a write would make stale. */
+export interface Shaken {
+  readonly id: string;
+  readonly key: string;
+  readonly title: string;
+  readonly url: string;
+  readonly ws: string;
+}
+
+const RESTS_ON_RECORD = "(i.footing -> 'records') @> (select jsonb_build_array(jsonb_build_object('id', d.id, 'v', d.substance)) from decisions d where d.id = $2)";
+const BESIDE_ON_A_SEAM = `exists (select 1 from jsonb_to_recordset(i.footing -> 'records') f(id text, v text) join spine_seams a on a.decision_id = f.id join spine_seams b on b.workspace_id = a.workspace_id and b.n = a.n where b.decision_id = $2 and f.id <> $2)
+  and not (i.footing -> 'records') @> jsonb_build_array(jsonb_build_object('id', $2::text))
+  and not exists (select 1 from item_links il where il.item_id = i.id and il.rel = 'decision' and il.target = $2)`;
+const RESTS_ON_ITEM = "(i.footing -> 'items') @> (select jsonb_build_array(jsonb_build_object('id', u.id, 'v', u.body_id)) from item_rows u where u.id = $2)";
+
+function condition(g: Ground): string | undefined {
+  if (g.kind === 'item') return RESTS_ON_ITEM;
+  const any = [...(g.changes ? [RESTS_ON_RECORD] : []), ...(g.accepts ? [`(${BESIDE_ON_A_SEAM})`] : [])];
+  return any.length ? `(${any.join(' or ')})` : undefined;
+}
+
+/** The approved, open items that are not stale now and that the write would make stale. */
+export async function shakenBy(ctx: Pick<AppContext, 'db' | 'config'>, orgId: string, grounds: readonly Ground[]): Promise<Shaken[]> {
+  const out = new Map<string, Shaken>();
+  for (const g of grounds) {
+    const cond = condition(g);
+    if (!cond) continue;
+    const rows = await ctx.db.query<{ id: string; key: string; title: string; ws: string; ws_id: string }>(
+      `select i.id, i.key, i.title, w.slug as ws, w.id as ws_id from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id
+       where i.org_id = $1 and ${PINNED} and not ${STALE} and ${cond} order by i.number, i.key`,
+      [orgId, g.id],
+    );
+    for (const r of rows) out.set(r.id, { id: r.id, key: r.key, title: r.title, url: itemLink(ctx, r.ws, r.key), ws: r.ws_id });
+  }
+  return [...out.values()];
+}
+
+/** What accepting what waits on a record would shake, for a reader: a proposed record by its acceptance, a pending revision by its change. */
+export async function shakenByRuling(ctx: AppContext, p: Principal, record: { readonly id: string; readonly ref: string; readonly status: string; readonly revision: boolean }): Promise<{ items: Shaken[]; hidden: number } | undefined> {
+  const proposed = record.status === 'proposed';
+  if (!proposed && !(record.status === 'accepted' && record.revision)) return undefined;
+  const all = await shakenBy(ctx, p.orgId, [{ kind: 'record', id: record.id, ref: record.ref, changes: true, accepts: proposed }]);
+  const open = new Set((await accessibleWorkspaces(ctx.db, p)).map((w) => w.id));
+  const items = all.filter((s) => open.has(s.ws));
+  return { items, hidden: all.length - items.length };
+}
+
+/** The ids a write moves, which a `holds` mark judges. */
+const groundIds = (grounds: readonly Ground[]): Set<string> => new Set(grounds.map((g) => g.id));
+
+/** What a write would shake that its writer may change, with the state a reshape sends each back to. */
+export interface Writable extends Shaken {
+  readonly back: string | undefined;
+}
+
+async function writable(ctx: AppContext, p: Principal, shaken: readonly Shaken[]): Promise<Writable[]> {
+  const authored = new Set((await accessibleWorkspaces(ctx.db, p)).filter((w) => w.role === 'author').map((w) => w.id));
+  const out: Writable[] = [];
+  for (const s of shaken.filter((x) => authored.has(x.ws))) {
+    const f = await findItem(ctx, p, s.key);
+    const def = f.kind.definition;
+    const shaping = new Set(def.moves.filter((m) => m.approval).map((m) => m.from));
+    const back = openMoves(def, f.item, f.caller, await membersOf(ctx.db, p.orgId, def)).find((o) => shaping.has(o.to))?.to;
+    out.push({ ...s, back });
+  }
+  return out;
+}
+
+/**
+ * Refuses a write that would make approved work stale until its writer
+ * marks each item of it they write. Items in workspaces they do not write
+ * go stale for their owners. Answers the marked items, to act on once the
+ * write lands.
+ */
+export async function requireMarks(ctx: AppContext, p: Principal, what: string, grounds: readonly Ground[], marks: Marks | undefined): Promise<Writable[]> {
+  const shaken = await writable(ctx, p, await shakenBy(ctx, p.orgId, grounds));
+  const given = marks ?? {};
+  const keys = new Set(shaken.map((s) => s.key));
+  const stray = Object.keys(given).filter((k) => !keys.has(k));
+  if (stray.length) throw badRequest(`touches names ${stray.join(', ')}, which ${what} leaves standing; name only the items it shakes`);
+  const unmarked = shaken.filter((s) => !given[s.key]);
+  if (unmarked.length) {
+    const named = unmarked.slice(0, MOVED_MAX).map((s) => `${s.key} ${s.title} ${s.url}`);
+    const more = unmarked.length > MOVED_MAX ? `; ${unmarked.length - MOVED_MAX} more` : '';
+    const reads = grounds.map((g) => `rests-on: ${g.kind === 'record' ? g.ref : g.key}`).join(' or ');
+    throw badRequest(
+      `${what} moves what ${unmarked.length === 1 ? '1 approved item rests' : `${unmarked.length} approved items rest`} on: ${named.join('; ')}${more}. Read each, then mark it in the header: touches: { ${unmarked[0]!.key}: holds } when it still holds as approved, or reshape to send it back to be shaped. vantage_outline {"address": "?${reads} state: open"} lists every one.`,
+      { items: unmarked.map((s) => s.key) },
+    );
+  }
+  return shaken;
+}
+
+/** Acts on the writer's marks once the write has landed; a reshape the writer may not move leaves a note for the item's owner instead. */
+export async function applyMarks(ctx: AppContext, p: Principal, shaken: readonly Writable[], marks: Marks | undefined, grounds: readonly Ground[], change: string): Promise<void> {
+  const only = groundIds(grounds);
+  for (const s of shaken) {
+    const mark = marks?.[s.key];
+    try {
+      if (mark === 'holds') await holds(ctx, p, s.key, { note: `${change}; it still holds`, only }, undefined);
+      else if (mark === 'reshape' && s.back) await move(ctx, p, s.key, { to: s.back, note: `${change}; sent back to be shaped` }, undefined);
+      else if (mark === 'reshape') await note(ctx, p, s.key, `${change}; its writer says it no longer holds as approved. Its owner sends it back to be shaped.`, undefined);
+    } catch (err) {
+      // The write has landed; an item that changed in between stays stale, and its owner judges it.
+      if (!(err instanceof HttpError)) throw err;
+      ctx.log.warn('footing.mark_failed', { item: s.key, mark, status: err.status, message: err.message });
+    }
+  }
+}

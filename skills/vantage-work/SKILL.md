@@ -113,10 +113,23 @@ you; these are the ones that differ:
 - **There is no waiting state.** `ask` is refused on the base; put the
   question in a note and name the owner (`@ada@example.com`). An item
   that waits on another links `waits-on`, and the hub shows it blocked.
-- Backlog, stale, quiet, and blocked are facts the hub works out:
-  `vantage_outline SW#blocked` lists them. Nobody sets one. Stale means
+- Backlog, stale, quiet, blocked, and freed are facts the hub works out:
+  `vantage_outline SW#blocked` lists them. Nobody sets one. Freed means
+  all it waited on just closed; a move that closes an item names the
+  items it freed. A parent's `SW-12#frontier` says what under it can be
+  worked now, the one that frees the most first. Stale means
   something the approval rests on moved since (`SW-12#footing` says
-  what); quiet means no event for the kind's `stale_days`.
+  what); quiet means no event for the kind's `stale_days`. When your
+  person asks you to judge a stale item, read what moved (the footing
+  shows the text approved beside the text now), then say it still holds
+  with the `holds` action and a note that says why, or move it back to
+  be shaped.
+- **Say what your change shakes.** A change to a record's decision, a
+  record's acceptance, or an item's body can make approved work stale.
+  The hub then refuses it with the items it would shake. Read each one,
+  and mark it in the header of the same write: `touches: { SW-12: holds
+  }` when it still holds as approved, `reshape` to send it back to be
+  shaped. Never mark one you did not read.
 
 ## While you work
 
@@ -141,6 +154,11 @@ you; these are the ones that differ:
   `{"item": "SW-12", "watch": true}`.
 - Note each milestone on the item in one line as you reach it: what is
   done, what is next. If your session dies, the next run resumes from it.
+- The bullets under the item's `## Done when` are its criteria
+  (`SW-12#criteria`). Tick each as you meet it, with one piece of
+  evidence: `{"item": "SW-12", "tick": {"criterion": 2, "commit":
+  "abc1234"}}`, or `check`, or `note`. A pass with one still open needs a
+  note that says why.
 - A claim that ends before you finish tells your person and the owner.
   Finish, or let go; never leave a claim to run out.
 - An answer that says your session went quiet and another run took an

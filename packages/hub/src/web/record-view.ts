@@ -156,7 +156,10 @@ export function decisionBody(d: Decision, ws: AccessibleWorkspace, links: KeyLin
   const governs = d.governs.map((g): RailRow => ({ href: `/w/${encodeURIComponent(g.workspace)}/${encodeURIComponent(g.document)}${g.view ? `#${encodeURIComponent(g.view)}` : ''}`, mark: `<span class="rl-ico">${ico('diagram', 14)}</span>`, key: g.box ? `box ${g.box}` : `view ${g.view ?? ''}`, title: g.documentName }));
   const hidden = cited.hidden ? `<p class="rl-hidden">${cited.hidden} more in places you cannot open.</p>` : '';
   const standard = `/w/${encodeURIComponent(ws.slug)}/standard`;
-  const relations = `${railList('rl-on', 'Relations', buildsOn(d))}${railList('rl-gov', 'Used in', governs)}${railList('rl-by', 'Cited by', citedBy(d, cited), hidden) || '<section class="cs-card"><h2>Cited by</h2><p class="rl-none">Nothing cites it yet.</p></section>'}`;
+  const shaken = (around?.shaken?.items ?? []).map((s): RailRow => ({ href: s.url, mark: `<span class="rl-ico">${ico('warn', 14)}</span>`, key: s.key, title: s.title }));
+  const hiddenWork = around?.shaken?.hidden ? ` ${around.shaken.hidden} more in places you cannot open.` : '';
+  const moves = shaken.length || hiddenWork ? railList('rl-shake', 'Approved work this moves', shaken, `<p class="rl-hidden">${escapeHtml(`Accepting it makes this work stale. Each owner then says it still holds, or sends it back to be shaped.${hiddenWork}`)}</p>`) : '';
+  const relations = `${moves}${railList('rl-on', 'Relations', buildsOn(d))}${railList('rl-gov', 'Used in', governs)}${railList('rl-by', 'Cited by', citedBy(d, cited), hidden) || '<section class="cs-card"><h2>Cited by</h2><p class="rl-none">Nothing cites it yet.</p></section>'}`;
   const day = d.status === 'proposed' ? `Updated ${shortDay(d.updatedOn)}` : d.decidedOn ? `Decided ${calendarDay(d.decidedOn)}` : '';
   const rulers = d.status === 'proposed' && d.waitsOn ? escapeHtml(`Approvers: ${d.waitsOn.rulers.length ? d.waitsOn.rulers.map(named).join(', ') : 'nobody yet'}, ${d.waitsOn.approvals.length} of ${d.waitsOn.needs}`) : '';
   const head = pageHeader({ tile: { form: 'record', seal: d.status }, title: d.title, sub: [keyChip(d.ref, recordUrl(d.workspace, d.ref)), statusLine(d, ruling), escapeHtml(d.categoryName), escapeHtml(day), rulers] });

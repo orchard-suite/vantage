@@ -12,6 +12,7 @@ import { editionOf, hasStandards } from '../standards/repo.ts';
 import { documentLink, itemLink, recordLink, standardLink } from '../text/links.ts';
 import type { Footing, Judged, Pin, Pinned } from './footing.ts';
 import { parentOf, type ItemState } from './state.ts';
+import { STALE } from './sql-rules.ts';
 
 /** The rels whose boxes an item rests on. */
 const BOX_RELS = ['adds', 'changes', 'retires'];
@@ -48,29 +49,6 @@ async function standardPin(db: Db, orgId: string, item: Pick<ItemState, 'workspa
   const scope = scopeKey(item.scope ?? scopeName(await bindingOf(db, orgId, item.workspaceId)));
   return { scope, v: (await editionOf(db, orgId, scope))?.version ?? 0 };
 }
-
-/** A pinned item whose body changed. */
-const ITEM_MOVED = "select 1 from jsonb_to_recordset(i.footing -> 'items') f(id text, v text) join item_rows u on u.id = f.id where u.body_id is distinct from f.v";
-/** A pinned record whose substance changed: a write not marked minor. */
-const RECORD_MOVED = "select 1 from jsonb_to_recordset(i.footing -> 'records') f(id text, v text) join decisions d on d.id = f.id where d.substance is distinct from f.v";
-/** A pinned box whose words changed, or that is gone. */
-const BOX_MOVED = "select 1 from jsonb_to_recordset(i.footing -> 'boxes') f(id text, v text) join things t on t.id = f.id where t.deleted_at is not null or t.hash is distinct from f.v";
-/** A later edition of the pinned standard that changed a line. */
-const STANDARD_MOVED = `select 1 from standard_editions e where e.org_id = i.org_id and e.scope = i.footing #>> '{standard,scope}' and e.state = 'published' and e.version > (i.footing #>> '{standard,v}')::int and e.changes @> '[{"what":"line"}]'::jsonb`;
-/** A record accepted since the pin, on a seam of a pinned record, that the pin and the item do not name. */
-const SEAM_MOVED = `select 1 from jsonb_to_recordset(i.footing -> 'records') f(id text, v text) join spine_seams a on a.decision_id = f.id join spine_seams b on b.workspace_id = a.workspace_id and b.n = a.n join decisions r on r.id = b.decision_id
-  where r.status = 'accepted' and r.accepted_at > (i.footing ->> 'at')::timestamptz and not (i.footing -> 'records') @> jsonb_build_array(jsonb_build_object('id', r.id))
-    and not exists (select 1 from item_links il where il.item_id = i.id and il.rel = 'decision' and il.target = r.id)`;
-
-/**
- * The item (aliased `i`, its kind `k`) is stale (VAN-3111): open, past the
- * approval that pinned its footing (no approval leaves the state it stands
- * in), and something in that footing moved. The stale fact, the agent
- * queue, and a claim read this one rule.
- */
-export const STALE = `(i.footing is not null and i.class not in ('done', 'parked')
-  and not exists (select 1 from jsonb_array_elements(k.definition -> 'moves') sm where sm ->> 'from' = i.state and coalesce((sm ->> 'approval')::boolean, false))
-  and (exists (${ITEM_MOVED}) or exists (${RECORD_MOVED}) or exists (${BOX_MOVED}) or exists (${STANDARD_MOVED}) or exists (${SEAM_MOVED})))`;
 
 /** Whether one item is stale now. */
 export async function isStale(db: Db, itemId: string): Promise<boolean> {

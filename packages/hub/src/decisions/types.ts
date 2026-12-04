@@ -6,6 +6,7 @@
 import { z } from 'zod';
 import { TopicName } from '../scopes/topics.ts';
 import { isRegistryPrefix } from '@vantage/model';
+import { MARKS } from '../tracking/footing.ts';
 
 /** A declined record is a proposal its decision makers turned down (VAN-3069): it keeps its body and number and sets no line. */
 export const STATUSES = ['proposed', 'accepted', 'declined', 'deprecated', 'superseded'] as const;
@@ -213,6 +214,8 @@ export const DecisionPatchSchema = z
     inherits: fields.inherits.optional(),
     retires: fields.retires.optional(),
     changes: fields.changes,
+    /** Write only, never kept: the writer's mark on each approved item the write would make stale, by key (VAN-3111). */
+    touches: z.record(z.string().trim().min(1).max(40), z.enum(MARKS)).optional(),
     /** The record in the same registry that replaced this one, for a record superseded with none named. */
     supersededBy: z.string().trim().min(1).max(40).optional(),
     /** The record this one replaced, when that record is superseded with no successor named. */

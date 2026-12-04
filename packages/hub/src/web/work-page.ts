@@ -11,19 +11,17 @@ import type { AccessibleWorkspace } from '../authz.ts';
 import { escapeHtml } from './html.ts';
 import { ico } from './icons.ts';
 import type { KindRow } from '../tracking/kinds.ts';
-import { itemUrl, WORK_VIEWS_CSS } from './work-views.ts';
+import { itemUrl } from './work-views.ts';
 import { type DueFilter } from '../tracking/due.ts';
 import { FACT_TEXT, type Fact } from '../tracking/facts.ts';
-import { bulkBar, filterForm, WORK_BULK_CSS, type FilterMenu, type WorkFilters } from './work-bulk.ts';
+import { bulkBar, filterForm, type FilterMenu, type WorkFilters } from './work-bulk.ts';
 import type { SavedQuery } from '../tracking/saved-query.ts';
 import { allOf } from '../tracking/query.ts';
 import { isRequest } from '../tracking/risk.ts';
-import { WORK_EVIDENCE_CSS } from './work-evidence.ts';
 import { peekSplit } from './grammar.ts';
 import { displayPopover, displayWords, drawList } from './list/engine.ts';
 import type { Display, Source, ViewId } from './list/display.ts';
 import type { ListSource } from './list/model.ts';
-import { LIST_CSS } from './list/look.ts';
 import { viewHref, workHead, workTabs } from './work-head.ts';
 import { whoMenus, type Who } from './work-who.ts';
 import { boardViewsBar, type BoardViews } from './work-board-views.ts';
@@ -81,7 +79,7 @@ export function tabHref(ws: Pick<AccessibleWorkspace, 'slug'>, kind: string | un
   return viewHref(ws, kind, view, { query, state, due, fact });
 }
 
-const FACT_TONE: Record<Fact, string> = { blocked: 'bad', stale: 'bad', unreported: 'warn', unproven: 'ok', quiet: 'warn', backlog: '' };
+const FACT_TONE: Record<Fact, string> = { blocked: 'bad', freed: 'ok', stale: 'bad', unreported: 'warn', unproven: 'ok', quiet: 'warn', backlog: '' };
 
 /** The facts the hub works out, each a chip that narrows the list to it, and the same in words for a phone. */
 function facts(ws: AccessibleWorkspace, m: WorkTabModel, view: ViewId | undefined): { html: string; words: string } {
@@ -160,23 +158,38 @@ export const WORK_SCRIPT = `
 (() => {
   const csrf = document.querySelector('meta[name=csrf]')?.content ?? '';
   const keys = new WeakMap();
-  const call = async (el, url, body) => {
+  const send = (el, method, url, body) => {
     if (!keys.has(el)) keys.set(el, crypto.randomUUID());
-    const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', 'x-csrf-token': csrf, 'idempotency-key': keys.get(el) }, body: JSON.stringify(body) });
-    if (res.ok) return location.reload();
+    return fetch(url, { method, headers: { 'content-type': 'application/json', 'x-csrf-token': csrf, 'idempotency-key': keys.get(el) }, body: JSON.stringify(body) });
+  };
+  const fail = async (el, res) => {
     keys.delete(el);
     const j = await res.json().catch(() => ({}));
     const err = (el.closest('.pane') ?? document).querySelector('.work-error[role=alert]');
     if (err) { err.textContent = j.details?.say || j.message || j.error || 'That did not land; try again.'; err.hidden = false; }
   };
+  const call = async (el, url, body) => {
+    const res = await send(el, 'POST', url, body);
+    return res.ok ? location.reload() : fail(el, res);
+  };
+  // An unknown is filed in the space's kind, then the item waits on it: two verbs, each safe to send twice.
+  const unknown = async (f) => {
+    const by = f.querySelector('[name=by]')?.value;
+    const res = await send(f, 'PUT', '/api/v1/items', { kind: f.dataset.kind, title: f.querySelector('[name=title]').value.trim(), ...(by ? { labels: { by } } : {}) });
+    if (!res.ok) return fail(f, res);
+    const made = await res.json();
+    return call(f.querySelector('button'), '/api/v1/items/' + encodeURIComponent(f.dataset.item) + '/links', { rel: 'waits-on', target: made.key });
+  };
   document.addEventListener('submit', (e) => {
-    const f = e.target.closest('form.work-move, form.work-accept, form.work-note[data-api], form.work-part, form.work-measure, form.work-attest');
+    const f = e.target.closest('form.work-move, form.work-accept, form.work-note[data-api], form.work-part, form.work-unknown, form.work-measure, form.work-attest, form.work-tick');
     if (!f) return;
     e.preventDefault();
     if (f.classList.contains('work-move')) { const note = f.querySelector('[name=note]')?.value; return call(f, f.dataset.api, { to: f.dataset.to, ...(note ? { note } : {}) }); }
     if (f.classList.contains('work-accept')) { const ids = [...f.querySelectorAll('[name=change]:checked')].map((x) => x.value); if (ids.length) call(f, f.dataset.api, { accept: ids.length === Number(f.dataset.total) ? true : ids }); return; }
     if (f.classList.contains('work-attest')) return call(f, f.dataset.api, { points: Number(f.querySelector('[name=points]').value), note: f.querySelector('[name=note]').value.trim() });
     if (f.classList.contains('work-measure')) { const note = f.querySelector('[name=note]').value.trim(); return call(f, f.dataset.api, { value: Number(f.querySelector('[name=value]').value), ...(note ? { note } : {}) }); }
+    if (f.classList.contains('work-unknown')) return unknown(f);
+    if (f.classList.contains('work-tick')) return call(f, f.dataset.api, { criterion: Number(f.dataset.n), [f.querySelector('[name=kind]').value]: f.querySelector('[name=value]').value.trim() });
     if (f.classList.contains('work-part')) { const part = f.querySelector('[name=part]').value.trim().toUpperCase(); return call(f, '/api/v1/items/' + encodeURIComponent(part) + '/links', { rel: 'part-of', target: f.dataset.parent }); }
     call(f, f.dataset.api, { text: f.querySelector('[name=text]').value });
   });
@@ -187,7 +200,7 @@ export const WORK_SCRIPT = `
 })();
 `;
 
-export const WORK_CSS = `${WORK_VIEWS_CSS}${WORK_BULK_CSS}${WORK_EVIDENCE_CSS}${LIST_CSS}
+export const WORK_CSS = `
 .work-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .work-move,.dec-ruling{display:flex;flex-wrap:wrap;gap:6px;align-items:center;max-width:100%}
 .work-move .field,.dec-ruling .field{height:30px;min-width:min(220px,100%)}
