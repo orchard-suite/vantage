@@ -2,7 +2,7 @@
  * A space's own pages (VAN-5017): its Room at /w/:workspace, its records at
  * /w/:workspace/records, the standard that binds it at
  * /w/:workspace/standard, and one exception to it at
- * /w/:workspace/standard/exceptions/:n. Each is a row of the space in the
+ * /w/:workspace/standard/exceptions/:n, and its jobs at /w/:workspace/jobs. Each is a row of the space in the
  * Spaces panel, and each reads through the same checks as the API.
  */
 import { Hono, type Context } from 'hono';
@@ -35,6 +35,8 @@ import type { Decision } from '../decisions/types.ts';
 import { standardModel, exceptionModel } from './standard-data.ts';
 import { standardHtml } from './standard-page.ts';
 import { exceptionHtml, EXCEPTION_SCRIPT } from './exception-page.ts';
+import { spaceJobsData } from './jobs-data.ts';
+import { SPACE_JOBS_SCRIPT, spaceJobsHtml } from './space-jobs.ts';
 
 type FrameUserOf = (p: Principal) => Promise<HomeUser & { readonly admin: boolean }>;
 
@@ -109,6 +111,16 @@ export function spacePages(ctx: AppContext, frameUser: FrameUserOf, agents: Agen
     const body = roomHtml({ ws, name, room: await roomModel(ctx, p, ws, work, registries, me), ...(goals ? { goals } : {}), docs, docsTotal: docs.length, ...(where ? { where } : {}), me, hasWork: work.length > 0, above: `${visit}${source ? lockLine(ws, source) : ''}`, badges: `${accessPills(ws)}${source ? mirrorHead(source) : ''}`, about: scopesHtml(scope, program), spaceNames: new Map(at.workspaces.map((w) => [w.slug, spaceName(w, p.userId)])) });
     return framed(c, p, at, { title: name, node: 'room', crumbs: [...(home ? [{ label: spaceName(home, p.userId), href: `/w/${encodeURIComponent(home.slug)}` }] : []), { label: name }], body, user });
   };
+
+  // The space's jobs (VAN-3112): what works here, its switches, and its last runs.
+  app.get('/w/:workspace/jobs', async (c) => {
+    const p = c.get('principal');
+    if (!p) throw unauthorized();
+    const at = await open(p, c.req.param('workspace'));
+    const name = spaceName(at.ws, p.userId);
+    const body = spaceJobsHtml({ ...(await spaceJobsData(ctx, p, at.ws)), name });
+    return framed(c, p, at, { title: `Jobs in ${name}`, node: 'jobs', crumbs: [{ label: name, href: `/w/${encodeURIComponent(at.ws.slug)}` }, { label: 'Jobs' }], body, script: SPACE_JOBS_SCRIPT });
+  });
 
   app.get('/w/:workspace/records', async (c) => {
     const p = c.get('principal');

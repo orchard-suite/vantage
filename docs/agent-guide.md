@@ -3836,8 +3836,12 @@ Read them as text:
   it spent this month. `installs/<id>` reads one with its settings, its
   people, its meter, and its history.
 - Install, change, switch, and remove through `/api/v1/installs` or the
-  pages: Settings, Your jobs (`/settings/jobs`) for each person, and
-  Admin, Jobs (`/admin/jobs`) for an admin. `POST /api/v1/installs`
+  pages. Every space has a Jobs line under Docs that opens its jobs
+  (`/w/<slug>/jobs`): each workspace job's switch, Run now, settings,
+  spend, and last run for its owner or an admin, and the personal jobs
+  there that serve the reader. Your jobs (`/settings/jobs`) rolls up
+  every switch a person holds across spaces, and Admin, Jobs
+  (`/admin/jobs`) is the admin's. `POST /api/v1/installs`
   takes `{workspace, template, people, trigger, acts, model, budget,
   guidance, request}`; naming a request item accepts it with a note.
 
@@ -3858,7 +3862,7 @@ Templates by kind of space (VAN-3112):
   they pick, each setting holds its first choice. A run carries the
   values in its event's `settings`.
 - A job that is on runs once by hand: `POST /api/v1/installs/<id>/run`,
-  or Run now on Your jobs. A personal job's person runs their own, and
+  or Run now on the space's Jobs page or Your jobs. A personal job's person runs their own, and
   an admin runs it for a person it serves with `{"person":
   "<address>"}`. `{"ask": "<words>"}` tells that one run what to do;
   the job reads it as data in its trigger. A budget still holds it back,

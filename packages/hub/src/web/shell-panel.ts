@@ -4,7 +4,7 @@
  * dragged to order them) with the starred documents under them; then every
  * space they may open, flat under one heading per scope (shell-groups.ts),
  * each heading the scope's team space; then what they hid. The open space
- * shows its lines: Room, its Boards (one per kind, folded), Goals, Records, Standard, Docs, and its other parts
+ * shows its lines: Room, its Boards (one per kind, folded), Goals, Records, Standard, Docs, Jobs, and its other parts
  * folded under More. At its foot, a new team workspace and how to connect
  * an agent.
  */
@@ -94,6 +94,8 @@ function spaceLines(c: Ctx, w: FrameWorkspace, s: ShellSpace | undefined, inner 
   if (s?.standard !== undefined) h += line(ico('standard', 14), 'Standard', `${base}/standard`, n === 'standard', `ed. ${s.standard}`);
   // Docs opens the space's documents in the Library; the ones the reader starred ride in Starred.
   h += line(ico('book', 14), 'Docs', `/library?space=${encodeURIComponent(w.slug)}`, n === 'docs', w.count || undefined);
+  // Every space shows its jobs where people work (VAN-3112), with how many are on.
+  h += line(ico('play', 14), 'Jobs', `${base}/jobs`, n === 'jobs', s?.jobs ? `${s.jobs.on} on` : undefined);
   h += inner;
   const parts: [string, string][] = [
     ...(kinds.length ? ([['runs', 'Runs'], ['analytics', 'Analytics']] as [string, string][]) : []),
