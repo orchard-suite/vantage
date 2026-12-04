@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.151.0](https://github.com/orchard-suite/vantage/compare/v4.150.3...v4.151.0) (2026-12-04)
+
+### Features
+
+* **vantage:** edit and retract a note on an item ([de49333](https://github.com/orchard-suite/vantage/commit/de49333d8db403cdfb1ea085283ca3102c0f4089))
+
 ## [4.150.3](https://github.com/orchard-suite/vantage/compare/v4.150.2...v4.150.3) (2026-12-04)
 
 ### Bug Fixes
