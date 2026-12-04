@@ -17,6 +17,7 @@ import type { FrameNode, FrameOptions, FrameWorkspace } from './frame.ts';
 import type { ShellSpace } from './shell-data.ts';
 import { panelGroups, type PanelGroup } from './shell-groups.ts';
 import { personFace } from './grammar.ts';
+import { AREA_NAME } from '../areas/area.ts';
 import type { DocumentForm } from '../documents/form.ts';
 import { ONE_PER_SPACE } from '../tracking/kinds.ts';
 import type { IconName } from './icons.ts';
@@ -158,7 +159,9 @@ export function spacesPanel(o: FrameOptions, open: string | undefined, node: Fra
   const c: Ctx = { o, ...(open ? { open } : {}), ...(node ? { node } : {}), spaces: nav?.spaces ?? {}, favs, hidden: new Set(state?.setting.hideable ? state.own.hidden : []) };
   const hand = nav?.prefs['spaces.hidden'] ?? { hide: [], show: [] };
   const p = panelGroups(o.workspaces, c.spaces, nav?.scopes ?? [], hand, open);
-  const you = p.yours ? spaceRow(c, p.yours, { cls: 'sp-you', lead: personFace(o.user.name, 'sm'), label: 'Your space' }) : '';
+  // The restricted area is a part of the reader's own space (VAN-2025): it rides under it, never under a heading.
+  const area = p.area ? `<div class="grp-rows">${spaceRow(c, p.area, { cls: 'sp-area', lead: ico('lock', 14), label: AREA_NAME })}</div>` : '';
+  const you = p.yours ? `${spaceRow(c, p.yours, { cls: 'sp-you', lead: personFace(o.user.name, 'sm'), label: 'Your space' })}${area}` : '';
   const out = p.hidden.length
     ? `<details class="tn spx-hidden"><summary class="nv">${ico('eye', 14)}<span class="t">Show hidden</span><span class="ct">${p.hidden.length}</span></summary><div class="grp-rows">${p.hidden.map((w) => spaceRow(c, w, { hidden: true })).join('')}</div></details>`
     : '';

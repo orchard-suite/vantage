@@ -21,6 +21,7 @@ import type { Member } from './workspace-data.ts';
 import type { Mine } from '../tracking/mine.ts';
 import type { WorkspaceScope } from '../scopes/outline.ts';
 import { accessPills, scopesHtml } from './workspace.ts';
+import { spaceName } from './library.ts';
 
 interface Frame {
   readonly nonce: string;
@@ -44,7 +45,7 @@ export function firstRun(workspaces: readonly AccessibleWorkspace[], documents: 
   const lists = [m.owned, m.running, m.stopped, m.waiting, m.waiting.records, m.waiting.conflicts, m.watched, m.due];
   // A hub that reads another system's approvals shows them on every Desk, so that Desk is never empty.
   const elsewhere = m.elsewhere !== undefined;
-  return !seen && workspaces.every((w) => w.kind === 'personal') && documents.length === 0 && lists.every((l) => l.total === 0) && !m.waiting.stale.length && !desk.told.length && !desk.mentions.length && !elsewhere;
+  return !seen && workspaces.every((w) => w.kind !== 'team') && documents.length === 0 && lists.every((l) => l.total === 0) && !m.waiting.stale.length && !desk.told.length && !desk.mentions.length && !elsewhere;
 }
 
 function move(icon: string, title: string, text: string, acts: string, note: string, lead = false): string {
@@ -88,16 +89,23 @@ export function emptySpaceHtml(f: Frame & { readonly workspace: AccessibleWorksp
   const registry = author
     ? `<form class="st-ctl" data-make-registry data-url="/api/v1/workspaces/${slug}/registries"><label class="sr-only" for="reg-prefix">Prefix</label><input class="field" id="reg-prefix" name="prefix" maxlength="12" placeholder="Prefix, like SHOP" required pattern="[A-Za-z][A-Za-z0-9]{1,11}" style="width:140px"><label class="sr-only" for="reg-name">Name</label><input class="field" id="reg-name" name="name" maxlength="120" placeholder="Name" required style="width:180px"><button class="btn" type="submit">Make a decision list</button><p class="st-note bad" role="alert" hidden></p></form>`
     : '';
-  const forms = [
+  // The restricted area is a part of its person's space (VAN-2025): it holds their docs and journal, with none of a team space's setup.
+  const area = ws.kind === 'area';
+  const docsForm = form(ico('book', 14), 'Docs', area ? 'Diagrams, pages, and decks only you and your own agents see.' : 'Diagrams, pages, and decks. Your agent can draw the first map from your code.', author ? `<a class="btn primary" href="/new?in=${slug}">New diagram</a><a class="btn" href="/import/${slug}">Import</a>` : '');
+  const forms = area ? docsForm : [
     form('<span class="seal" aria-hidden="true"></span>', 'Records', 'Decisions about how this space is built. Each one gets an ID, like SHOP-1.', registry),
-    form(ico('book', 14), 'Docs', 'Diagrams, pages, and decks. Your agent can draw the first map from your code.', author ? `<a class="btn primary" href="/new?in=${slug}">New diagram</a><a class="btn" href="/import/${slug}">Import</a>` : ''),
+    docsForm,
     form(ico('board', 14), 'Work', 'A work type gives the space a board with its own steps.', author ? `<a class="btn" href="/w/${slug}/flow/new">Add a work type</a>` : ''),
     form(ico('link', 14), 'Connectors', 'Connect your code or a catalog. Work then moves on its own when it ships.', `<a class="btn" href="${spaceSettingsHref(ws.slug)}#sp-connectors">Connectors</a>`),
   ].join('');
-  const people = (f.members ?? []).map((x) => `<div class="st-tr"><div class="st-td">${x.kind === 'user' ? personLine(x.name, 'md') : `<span class="who-line">${ico(x.kind === 'team' ? 'users' : 'org', 14)}<span>${escapeHtml(x.name)}</span></span>`}</div><div class="st-td end"><span class="pill">${x.role === 'author' ? 'Can edit' : 'Can view'}</span></div></div>`).join('');
+  const people = (area ? [] : (f.members ?? [])).map((x) => `<div class="st-tr"><div class="st-td">${x.kind === 'user' ? personLine(x.name, 'md') : `<span class="who-line">${ico(x.kind === 'team' ? 'users' : 'org', 14)}<span>${escapeHtml(x.name)}</span></span>`}</div><div class="st-td end"><span class="pill">${x.role === 'author' ? 'Can edit' : 'Can view'}</span></div></div>`).join('');
   const who = people ? `<h2 class="st-hsec">Who is here</h2><div class="st-tbl" style="--cols:minmax(0,1fr) auto;margin:0">${people}</div>` : '';
-  const body = `${pageHeader({ tile: { form: 'space', name: ws.name, slug: ws.slug }, title: ws.name, large: true, sub: [accessPills(ws), `${where ? `A space in ${escapeHtml(where.name)}. ` : ''}It holds nothing yet.`], actions: `<a class="btn" href="${spaceSettingsHref(ws.slug)}">${ico('gear', 14)}Space settings</a>` })}
+  const name = spaceName(ws, f.user.id);
+  const home = area ? f.workspaces.find((w) => w.id === ws.area_of) : undefined;
+  const lede = area ? 'Only you and your own agents see what is here, and nothing in it leaves you. It holds nothing yet.' : `${where ? `A space in ${escapeHtml(where.name)}. ` : ''}It holds nothing yet.`;
+  const body = `${pageHeader({ tile: { form: 'space', name, slug: ws.slug }, title: name, large: true, sub: [accessPills(ws), lede], actions: `<a class="btn" href="${spaceSettingsHref(ws.slug)}">${ico('gear', 14)}Space settings</a>` })}
 ${scopesHtml(f.scope, f.program)}<h2 class="st-hsec">What you can do here</h2><div class="st-forms">${forms}</div>${who}`;
   const { spaces, shared, starred } = frameWorkspaces(f.workspaces, f.documents, f.user.id);
-  return appPage({ title: ws.name, nonce: f.nonce, ...(f.csrf ? { csrf: f.csrf } : {}), user: f.user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'workspace', slug: ws.slug }, node: 'room', agents: f.agents, body: `<div class="st-wel">${body}</div>` }, EMPTY_SCRIPT);
+  const crumbs = home ? { crumbs: [{ label: spaceName(home, f.user.id), href: `/w/${encodeURIComponent(home.slug)}` }, { label: name }] } : {};
+  return appPage({ title: name, ...crumbs, nonce: f.nonce, ...(f.csrf ? { csrf: f.csrf } : {}), user: f.user, workspaces: spaces, sharedCount: shared, starredCount: starred, place: { kind: 'workspace', slug: ws.slug }, node: 'room', agents: f.agents, body: `<div class="st-wel">${body}</div>` }, EMPTY_SCRIPT);
 }

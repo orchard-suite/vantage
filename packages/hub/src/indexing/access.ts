@@ -13,6 +13,7 @@
  * kept at sign-in, or found by email in the index's identity provider
  * (`fillObjectIds`) when they have not signed in since.
  */
+import type { WorkspaceKind } from '../authz.ts';
 import type { AccessEntry, IndexTarget, MembersChange } from '@vantage/publish';
 import type { Db } from '../db/db.ts';
 import type { Logger } from '../log.ts';
@@ -22,7 +23,7 @@ export interface IndexWorkspace {
   readonly id: string;
   readonly org_id: string;
   readonly slug: string;
-  readonly kind: 'personal' | 'team';
+  readonly kind: WorkspaceKind;
   readonly owner_user_id: string | null;
   /** The owner's email, or empty. */
   readonly owner_email: string;

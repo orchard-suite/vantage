@@ -115,7 +115,7 @@ export async function templateOf(ctx: AppContext, p: Principal, name: string): P
 /** Whether a person opens a workspace: its owner, or a grant to them, a team of theirs, or the whole organization. */
 async function opens(ctx: AppContext, ws: WorkspaceRow, userId: string): Promise<boolean> {
   if (ws.owner_user_id === userId) return true;
-  if (ws.kind === 'personal') return false;
+  if (ws.kind !== 'team') return false;
   const teams = await memberTeams(ctx.db, userId);
   const r = await ctx.db.query(
     "select 1 from grants where workspace_id = $1 and ((subject_kind = 'org' and subject_id = $2) or (subject_kind = 'user' and subject_id = $3) or (subject_kind = 'team' and subject_id = any($4::text[]))) limit 1",

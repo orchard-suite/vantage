@@ -5,6 +5,7 @@
  * saveDocument, and a record through the decision service, so the strict
  * save, the citation index, and the audit entry hold for every door.
  */
+import { ownSpace } from '../areas/area.ts';
 import { commitStatus } from '../status/write.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -94,8 +95,8 @@ interface RecordWork {
 async function commitDocument(ctx: AppContext, p: Principal, w: DocumentWork, assets: Readonly<Record<string, Uint8Array>> | undefined, opts: ChangeOptions): Promise<ChangeResult> {
   const ws = await workspaceAt(ctx, p, w.workspace, 'author');
   const at = w.slug ? await documentAt(ctx, p, { workspace: ws.slug, document: w.slug }, 'author') : undefined;
-  // A page written to a pages document gets its doc view; in a personal workspace, or as ops, the first page makes the document (VAN-3083, JNL-3001).
-  const pagesDoc = w.slug !== undefined && w.yaml === undefined && w.pages.size > 0 && (at?.head ? isPagesDocument(at.head.yaml) : w.slug === OPS || ws.kind === 'personal');
+  // A page written to a pages document gets its doc view; in a person's own space, or as ops, the first page makes the document (VAN-3083, JNL-3001).
+  const pagesDoc = w.slug !== undefined && w.yaml === undefined && w.pages.size > 0 && (at?.head ? isPagesDocument(at.head.yaml) : w.slug === OPS || ownSpace(ws));
   const yaml = pagesDoc ? pagesYaml(w.slug!, at?.head?.yaml, w.pages.keys()) : (w.yaml ?? at?.head?.yaml);
   const named = w.slug ? `${ws.slug}/${w.slug}` : ws.slug;
   if (yaml === undefined) return { address: named, status: 'refused', message: `${named} is not saved yet; write its YAML at ${named} in the same call as its pages` };

@@ -4,6 +4,7 @@
  * delete), with the script that acts on them. The Library draws the cards
  * (library-page.ts).
  */
+import { AREA_NAME, ownSpace } from '../areas/area.ts';
 import type { AccessibleWorkspace } from '../authz.ts';
 import type { HomeDocument } from './home-data.ts';
 import { escapeHtml, updatedLabel } from './html.ts';
@@ -13,6 +14,9 @@ export type Sort = 'recent' | 'name';
 export type Layout = 'grid' | 'list';
 
 export const isMine = (w: AccessibleWorkspace, userId: string): boolean => w.kind === 'personal' && w.owner_user_id === userId;
+
+/** Whether a space is the reader's own: their personal space, or the restricted area inside it (VAN-2025). */
+export const isOwn = (w: AccessibleWorkspace, userId: string): boolean => ownSpace(w) && w.owner_user_id === userId;
 export const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 
 /** "3h ago" for a card; the exact time rides in the title. */
@@ -20,9 +24,10 @@ export function when(d: Date, now: number): string {
   return updatedLabel(d, now).replace(/^Updated /, '').replace(/^just now$/, 'Just now');
 }
 
-/** Your own space is "Your space"; everyone else's keeps its name. */
-export function spaceName(w: AccessibleWorkspace, userId: string): string {
-  return isMine(w, userId) ? 'Your space' : w.name;
+/** Your own space is "Your space" and the area inside it Restricted; everyone else's keeps its name. */
+export function spaceName(w: Pick<AccessibleWorkspace, 'kind' | 'owner_user_id' | 'name'>, userId: string): string {
+  if (w.owner_user_id === userId && w.kind === 'personal') return 'Your space';
+  return w.owner_user_id === userId && w.kind === 'area' ? AREA_NAME : w.name;
 }
 
 /** What a card says about its state: still drawing, out of step with its sources, or live from them. */

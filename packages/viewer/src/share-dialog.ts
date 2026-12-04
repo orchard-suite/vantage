@@ -169,7 +169,7 @@ export class ShareDialog {
     const ws = this.info!.workspace;
     const a = h('a', 'btn', 'See who has access');
     a.href = ws.url;
-    const lede = ws.kind === 'personal' ? `This lives in ${ws.name}, a personal workspace. Move it to a team workspace to edit it together.` : `Everyone with a role in ${ws.name} can open this. Authors there can change it.`;
+    const lede = ws.kind === 'area' ? 'This lives in your restricted area. Only you and your own agents see it, and it is never shared.' : ws.kind === 'personal' ? `This lives in ${ws.name}, a personal workspace. Move it to a team workspace to edit it together.` : `Everyone with a role in ${ws.name} can open this. Authors there can change it.`;
     const row = h('div', 'v-share-acts');
     row.appendChild(a);
     return [h('p', 'v-share-lede', lede), row];

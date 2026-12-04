@@ -50,6 +50,26 @@ describe('restricted areas', () => {
     expect(back.body['area']).toBe(slug);
   });
 
+  test('an area is a part of its person\'s space: its own kind, under no scope, never placed, relabeled, or archived, shown as Restricted under Your space', async () => {
+    const { t, bob, slug, area, home } = await world();
+    const row = (await t.ctx.db.query<{ kind: string; scope: string | null }>('select kind, scope from workspaces where id = $1', [area.id]))[0]!;
+    expect(row).toEqual({ kind: 'area', scope: null });
+    for (const place of [{ level: 'general' }, { scope: 'acme' }, { program: 'acme' }]) {
+      const put = await t.json(`/api/v1/workspaces/${slug}/scope`, { method: 'PUT', headers: bob.headers, body: JSON.stringify(place) });
+      expect(put.status).toBe(400);
+      expect(String(put.body['error'])).toContain('restricted area');
+    }
+    const archive = await t.json(`/api/v1/workspaces/${slug}/archive`, { method: 'POST', headers: bob.headers });
+    expect(archive.status).toBe(400);
+    const room = await (await t.app.request(`/w/${slug}`, { headers: bob.headers })).text();
+    expect(room).toContain('sp-area');
+    expect(room).toContain(`href="/w/${home}"`);
+    expect(room).not.toContain('(restricted)');
+    const settings = await (await t.app.request(`/settings/spaces/${slug}`, { headers: bob.headers })).text();
+    expect(settings).toContain('Only you and your own agents see this area');
+    for (const part of ['id="sp-members"', 'id="sp-connectors"', 'id="sp-pubs"', 'id="sp-notify"']) expect(settings).not.toContain(part);
+  });
+
   test('an area is never shared, handed over, linked for a guest, or published', async () => {
     const { t, bob, slug, area, docId } = await world();
     const cy = await t.bearer('cy');

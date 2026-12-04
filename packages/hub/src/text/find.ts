@@ -160,7 +160,7 @@ async function haystack(ctx: AppContext, p: Principal, given: Address, query: st
         const head = doc ? await headVersion(ctx.db, doc) : undefined;
         if (!doc || !head) continue;
         const link = documentLink(ctx, ws.slug, doc.slug);
-        const tier = ws.kind === 'personal' ? TIER.mine : TIER.document;
+        const tier = ws.kind !== 'team' ? TIER.mine : TIER.document;
         const into = tier === TIER.mine ? mine : hays;
         into.push(hay(`${ws.slug}/${doc.slug}`, head.yaml, { link, tier }));
         for (const path of pagePaths(head)) into.push(hay(`${ws.slug}/${doc.slug}/${path}`, (await readPage(ctx, head, path)) ?? '', { link, tier }));

@@ -7,6 +7,7 @@
  * kept apart. The person reads it on their personal workspace's goals
  * page, and their manager reads the same, read only, on the report's.
  */
+import type { WorkspaceKind } from '../authz.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { maybe } from '../db/db.ts';
@@ -82,7 +83,7 @@ export async function reportsOf(ctx: AppContext, orgId: string, managerId: strin
 /** One person's goals for a year, as `p` may read them; `readOnly` when `p` reads them as the person's manager. */
 export async function personGoals(ctx: AppContext, p: Principal, personId: string, year: number, readOnly: boolean): Promise<PersonGoals> {
   const vis = visibleWhere(await reachOf(ctx, p), 6);
-  const rows = await ctx.dbRead.query<{ id: string; kind_id: string; wkind: 'personal' | 'team'; wowner: string | null; workspace: string; seen: boolean }>(
+  const rows = await ctx.dbRead.query<{ id: string; kind_id: string; wkind: WorkspaceKind; wowner: string | null; workspace: string; seen: boolean }>(
     `select i.id, i.kind_id, w.kind as wkind, w.owner_user_id as wowner, w.slug as workspace, ${vis.sql} as seen
        from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id
       where i.org_id = $1 and i.owner_kind = 'user' and i.owner_id = $2 and ${GOAL_ROOT} and ${liveWorkspace('w')}

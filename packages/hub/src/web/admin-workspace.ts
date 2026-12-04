@@ -95,7 +95,7 @@ export function adminWorkspaceHtml(m: AdminWorkspaceModel): string {
   const { workspace: w } = m.detail;
   const api = `/api/v1/admin/workspaces/${encodeURIComponent(w.slug)}`;
   const share = m.deploymentBytes ? Math.round((w.bytes / m.deploymentBytes) * 100) : 0;
-  const owner = w.kind === 'personal' ? `Personal space of ${w.owner ?? 'someone no longer here'}` : w.owner ? `Team workspace, owned by ${w.owner}` : 'Team workspace with no owner';
+  const owner = w.kind === 'area' ? `Restricted area of ${w.owner ?? 'someone no longer here'}` : w.kind === 'personal' ? `Personal space of ${w.owner ?? 'someone no longer here'}` : w.owner ? `Team workspace, owned by ${w.owner}` : 'Team workspace with no owner';
   const tools = [
     w.disabledAt ? '' : `<a class="btn sm" href="/w/${encodeURIComponent(w.slug)}">Open</a><a class="btn sm" href="/settings/spaces/${encodeURIComponent(w.slug)}#sp-members">Members</a>`,
     w.disabledAt ? act('Restore', 'POST', `${api}/restore`, undefined, 'primary') : w.kind === 'team' ? act('Archive', 'POST', `/api/v1/workspaces/${encodeURIComponent(w.slug)}/archive`, undefined, 'ghost', `Archive ${w.name}? It is kept whole and read-only, and nobody sees it anywhere until an admin restores it here.`) : '',

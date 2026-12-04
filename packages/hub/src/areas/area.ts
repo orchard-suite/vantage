@@ -1,6 +1,7 @@
 /**
- * A person's restricted area (VAN-2023): a hidden workspace an org admin
- * turns on for one person, tied to their personal workspace. It sits at
+ * A person's restricted area (VAN-2023, VAN-2025): a hidden workspace an
+ * org admin turns on for one person, a part of their personal space. Its
+ * kind is `area`: never a team space, under no scope. It sits at
  * the restricted level, so estate reach never opens it (`authz.ts`). It
  * takes no grants, and nothing in it leaves the hub: no guest link, no
  * publication, no search index. Turning it off archives it whole; turning
@@ -16,8 +17,16 @@ import { holds, levelOf } from '../scopes/level.ts';
 import { RESTRICTED } from '../authz.ts';
 import { indexWorkspaceItems } from '../tracking/store.ts';
 
-/** Whether a workspace is one person's own: their personal space, or their area beside it. Each keeps its person's journal. */
-export const ownSpace = (ws: { readonly kind: string; readonly area_of: string | null }): boolean => ws.kind === 'personal' || ws.area_of !== null;
+/** The name a person's area goes by inside their own space. */
+export const AREA_NAME = 'Restricted';
+
+/** Whether a workspace is one person's own: their personal space, or the area inside it. Each keeps its person's journal. */
+export const ownSpace = (ws: { readonly kind: string }): boolean => ws.kind === 'personal' || ws.kind === 'area';
+
+/** The refusal for placing an area or changing its level: it sits inside its person's space, restricted, under no scope (VAN-2025). */
+export function unplaced(ws: { readonly kind: string; readonly slug: string }, what: string): void {
+  if (ws.kind === 'area') throw badRequest(`${ws.slug} is a restricted area, part of its person's own space: it takes no ${what}`);
+}
 
 /** What an exit reads of a workspace. */
 export interface Leveled {
@@ -66,7 +75,7 @@ export async function setArea(tx: Db, log: Logger, orgId: string, userId: string
   let slug = `${home.slug}-restricted`;
   for (let i = 2; await maybe(tx, 'select 1 as x from workspaces where org_id = $1 and slug = $2', [orgId, slug]); i++) slug = `${home.slug}-restricted-${i}`;
   const id = randomId();
-  await tx.query("insert into workspaces (id, org_id, kind, name, slug, owner_user_id, level, area_of) values ($1, $2, 'team', $3, $4, $5, $6, $7)", [id, orgId, `${home.name} (restricted)`, slug, userId, RESTRICTED, home.id]);
+  await tx.query("insert into workspaces (id, org_id, kind, name, slug, owner_user_id, level, area_of) values ($1, $2, 'area', $3, $4, $5, $6, $7)", [id, orgId, `${home.name} (restricted)`, slug, userId, RESTRICTED, home.id]);
   log.info('area.on', { userId, workspaceId: id, back: false });
   return slug;
 }

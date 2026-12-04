@@ -5,6 +5,7 @@
  * registries, so the Spaces panel draws the tree and the open space's
  * lines, and create offers every place the reader may file in.
  */
+import { spaceName } from './library.ts';
 import { railBadges, type RailBadges } from './rail-badges.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -70,6 +71,8 @@ export interface ShellSpace {
   readonly own: boolean;
   /** A person's own space, not a team's. */
   readonly personal: boolean;
+  /** The restricted area inside a person's space (VAN-2025): it shows only under its person's own space. */
+  readonly area: boolean;
   /** A live mirror of another tracker (VAN-3076). */
   readonly mirror: boolean;
   /** The reader owns, asked, or is named on an item here; read only for mirrors, which start hidden without it. */
@@ -128,6 +131,7 @@ function spaceOf(w: AccessibleWorkspace, userId: string, kinds: ShellSpace['kind
     journal: keepsJournal(w),
     own: w.owner_user_id === userId,
     personal: w.kind === 'personal',
+    area: w.kind === 'area',
     mirror: w.mirror_live,
     held,
   };
@@ -183,7 +187,7 @@ export const STARRED_IN_PANEL = 12;
 /** The documents the reader starred in spaces they may open, newest star first. */
 async function starredDocuments(ctx: AppContext, userId: string, workspaces: readonly AccessibleWorkspace[]): Promise<ShellStar[]> {
   if (!workspaces.length) return [];
-  const names = new Map(workspaces.map((w) => [w.id, w.kind === 'personal' && w.owner_user_id === userId ? 'Your space' : w.name]));
+  const names = new Map(workspaces.map((w) => [w.id, spaceName(w, userId)]));
   const rows = await ctx.dbRead.query<{ name: string; slug: string; wslug: string; wid: string; form: DocumentForm | null }>(
     `select d.name, d.slug, w.slug as wslug, w.id as wid, d.form from stars s join documents d on d.id = s.document_id join workspaces w on w.id = d.workspace_id
       where s.user_id = $1 and d.workspace_id = any($2::text[]) order by s.created_at desc, d.name limit $3`,

@@ -11,6 +11,7 @@
  * access list changed. Each collection's three counts are kept for the
  * metrics.
  */
+import type { WorkspaceKind } from '../authz.ts';
 import type { IndexCollection } from '@vantage/publish';
 import type { AppContext } from '../context.ts';
 import { documentById, headVersion } from '../documents/repo.ts';
@@ -70,7 +71,7 @@ export async function reconcileIndex(ctx: AppContext, orgId: string): Promise<Re
   log.info('index.reconcile.start', {});
   const found = await fillObjectIds(ctx.db, orgId, target, tctx, log);
   const access = accessCache(ctx.dbRead);
-  const live = await ctx.dbRead.query<{ id: string; org_id: string; kind: 'personal' | 'team'; owner_user_id: string | null }>('select id, org_id, kind, owner_user_id from workspaces where org_id = $1 and disabled_at is null', [orgId]);
+  const live = await ctx.dbRead.query<{ id: string; org_id: string; kind: WorkspaceKind; owner_user_id: string | null }>('select id, org_id, kind, owner_user_id from workspaces where org_id = $1 and disabled_at is null', [orgId]);
 
   // Every access list again, every members group sent whole; a list that changed pushes its workspace again.
   const known = await ctx.dbRead.query<{ workspace_id: string }>('select workspace_id from index_access where org_id = $1 union select workspace_id from index_members where org_id = $1', [orgId]);

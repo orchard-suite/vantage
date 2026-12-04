@@ -15,7 +15,7 @@ import { FORMS, partsLabel, type DocumentForm } from '../documents/form.ts';
 import { escapeHtml } from './html.ts';
 import { ico } from './icons.ts';
 import { displayPop, menuButton, pageHeader, personFace, segmented } from './grammar.ts';
-import { docUrl, isMine, moreMenu, plural, spaceName, starButton, statusPill, when, type Layout, type Sort } from './library.ts';
+import { docUrl, isMine, isOwn, moreMenu, plural, spaceName, starButton, statusPill, when, type Layout, type Sort } from './library.ts';
 import { FORM_ICON, spaceTile } from './shell-panel.ts';
 import { clockOf } from '../day.ts';
 
@@ -86,7 +86,7 @@ function narrowed(m: LibraryModel, byId: ReadonlyMap<string, AccessibleWorkspace
     if (q.folder && !(d.folderId !== null && (m.folders?.find((f) => f.id === q.folder)?.tree ?? [q.folder]).includes(d.folderId))) return false;
     if (q.owner && d.owner !== q.owner) return false;
     if (q.show === 'starred' && !d.starred) return false;
-    if (q.show === 'shared' && isMine(w, m.userId)) return false;
+    if (q.show === 'shared' && isOwn(w, m.userId)) return false;
     return true;
   });
 }
