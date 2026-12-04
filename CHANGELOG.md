@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.146.0](https://github.com/orchard-suite/vantage/compare/v4.145.0...v4.146.0) (2026-12-04)
+
+### Features
+
+* **vantage:** session hook names claimed work ([2cc2bf6](https://github.com/orchard-suite/vantage/commit/2cc2bf6a1510f2c52dc771051fde65067625f68c))
+* **vantage:** decide files personal decisions ([f933cb8](https://github.com/orchard-suite/vantage/commit/f933cb8f03cc3b2980e78d20cae46517dad093ff))
+* **vantage:** paged reads, placed edits, prose titles ([ea2dc6a](https://github.com/orchard-suite/vantage/commit/ea2dc6aa694f1c117b378dfe1aa3adca07723ecc))
+* **vantage:** job templates fit kinds of space ([f3e15a0](https://github.com/orchard-suite/vantage/commit/f3e15a02e36cc4b2a8625f0917ad75dee7e88ea0))
+* **vantage:** a restricted area for one person ([565c29c](https://github.com/orchard-suite/vantage/commit/565c29ca6cf91f93c9511d87f060ea54eb44dbf2))
+* **vantage:** the desk shows what jobs did ([b60e527](https://github.com/orchard-suite/vantage/commit/b60e527c335e60c36ce4d15c0613c43db63da197))
+* **vantage:** a fenced job moves into the area ([e000ba6](https://github.com/orchard-suite/vantage/commit/e000ba6ca7834715f4efe1726368d5eb8ce3afdd))
+* **vantage:** a job moves a passage over http ([1ba015d](https://github.com/orchard-suite/vantage/commit/1ba015d3f3cb83d57467e05ceb758f3a07d0f262))
+
 ## [4.145.0](https://github.com/orchard-suite/vantage/compare/v4.144.0...v4.145.0) (2026-12-04)
 
 ### Features
