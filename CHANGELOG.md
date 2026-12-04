@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.161.0](https://github.com/orchard-suite/vantage/compare/v4.160.0...v4.161.0) (2026-12-04)
+
+### Features
+
+* **vantage:** grant a workspace to a sign-in group ([94d9a3e](https://github.com/orchard-suite/vantage/commit/94d9a3e63977443fbe5fe13465e55155579c6ffe))
+
 ## [4.160.0](https://github.com/orchard-suite/vantage/compare/v4.159.1...v4.160.0) (2026-12-04)
 
 ### Features
