@@ -192,6 +192,8 @@ export async function itemOutline(ctx: AppContext, p: Principal, key: string): P
   const c = await cardOf(ctx, p, f);
   const body = await bodyOf(ctx, f.item);
   const hs = c.hasBody ? headingOutline(body) : [];
+  // An outcome being charted has a frontier before it has parts: the unknowns it waits on.
+  const frontier = c.related.partsTotal > 0 || f.item.links.some((l) => l.rel === 'waits-on');
   return [
     `${c.key}: ${c.title}  version ${c.version}  ${c.kind} ${c.kindName}`,
     `${c.state} (${c.stateText}) since ${c.since}; asked by ${c.asker ?? 'nobody'}; owner ${c.owner ?? 'none'}; held by ${c.holders.join(', ') || 'nobody'}`,
@@ -208,7 +210,7 @@ export async function itemOutline(ctx: AppContext, p: Principal, key: string): P
     ...(c.hasBody ? [`body: ${n(body.length)} chars${hs.length ? '' : ', no headings'}`, ...hs] : []),
     ...(c.related.chain.length ? [`parents: ${c.related.chain.map((x) => x.key).join(' > ')}`] : []),
     ...(c.related.partsTotal ? [`parts: ${c.related.partsTotal}, ${c.related.partsDone} done (${c.key}#parts)`] : []),
-    `reads: ${c.key}#parts ${c.related.partsTotal}${c.related.partsTotal ? ', #frontier' : ''}${c.criteria ? `, #criteria ${c.criteria.length}` : ''}, #notes ${c.counts.notes}, #history ${c.counts.events}, #links ${c.counts.links}, #files ${c.counts.files}${c.forecast ? ', #forecast' : ''}${c.goal ? `, #measure ${c.goal.measure.readings}, #toward ${c.goal.toward.total}` : ''}`,
+    `reads: ${c.key}#parts ${c.related.partsTotal}${frontier ? ', #frontier' : ''}${c.criteria ? `, #criteria ${c.criteria.length}` : ''}, #notes ${c.counts.notes}, #history ${c.counts.events}, #links ${c.counts.links}, #files ${c.counts.files}${c.forecast ? ', #forecast' : ''}${c.goal ? `, #measure ${c.goal.measure.readings}, #toward ${c.goal.toward.total}` : ''}`,
   ].join('\n');
 }
 

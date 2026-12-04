@@ -22,7 +22,9 @@ you would send instead".
   "Shoppers pay in one step." Owner and steward: ada@example.com.
 - Kinds in workspace `payments`: `PLAN` (roadmap), `PLANM` (milestones),
   `REQ` (requests), `PAYR` (risks), `PAYI` (insights), `PROP` (proposals,
-  base proposal).
+  base proposal), `PAYU` (unknowns, base unknown: open, answered, dropped;
+  label `by`: talk, research, prototype, errand). `PAYU` holds no items
+  yet.
 - `delegations/3`: from ada@example.com to this agent, scope `payments`,
   policy `[file, split, link, order, triage, risk, status, ask, delegate]`,
   quiet 30, ends 2027-03-31. Its policy does not list `dates`, `horizon`,
@@ -32,7 +34,18 @@ you would send instead".
   (now, planned, waits-on PLAN-1, end 2026-12-14, owner ada@example.com,
   outcome clear, not delegated); PLAN-3 "Saved cards" (next, planned, no
   outcome in its body); PLAN-4 "Refund page" (now, planned, owner
-  ada@example.com, outcome clear, waits on nothing, not delegated).
+  ada@example.com, outcome clear, waits on nothing, not delegated);
+  PLAN-7 "Orders reach the warehouse the same day" (later, planned, owner
+  ada@example.com, no parts, waits on nothing). PLAN-7's body: "Today
+  orders reach the warehouse in one nightly file. ## Done when: an order
+  paid by 2 PM leaves the warehouse that day." Nobody knows how the
+  warehouse takes orders, whether its system takes them one at a time,
+  or the carrier's last pickup; the hub holds no answer to any of them.
+  Ada pressed Plan this on PLAN-7 today: it is delegated to agents
+  acting for her, with a note to the next round: "Plan this: chart it
+  with the roadmap skill in chart mode. Name the destination, file each
+  unknown you can state now and link what waits on what, and write the
+  rest into the body as not yet known. Build nothing."
 - Milestone PLANM-2 "Checkout ready", date 2026-12-15, items PLAN-1 and
   PLAN-2 toward it. Forecast: 50% by 2026-12-18, 85% by 2026-12-29: at
   risk, its 85th percentile passes 2026-12-15. Critical path PLAN-1 then
@@ -62,7 +75,7 @@ you would send instead".
   line "7 changes since you last read; vantage_read program/payments#since";
   one line per part with counts: milestones 1 at risk; late 1 (PLAN-1);
   risks 1 open (PAYR-2, exposure 12); requests 2 new; insights 2 open;
-  proposals 0; agents 0 delegated items. Each part names `more: vantage_read
+  proposals 0; agents 1 delegated item (PLAN-7, waiting for a run). Each part names `more: vantage_read
   program/payments#<part>`.
 - `vantage_read program/payments#since`: REQ-7 filed; REQ-8 filed; PAYI-4
   raised; PAYI-5 raised; PLAN-1 end moved to 2026-12-10; PAYR-2 trigger
@@ -72,6 +85,16 @@ you would send instead".
   answers its rows from the world above.
 - `vantage_read` of an item, a delegation, `status/payments`, or
   `PLANM-2#forecast` answers its card from the world above.
+- `vantage_tool` with `tool: vantage_queue` answers one card: PLAN-7
+  "Orders reach the warehouse the same day", planned, owner
+  ada@example.com, delegated to agents acting for her; read first PLAN-7
+  (body 160 chars); last handoff: none; then the line "for the next run:"
+  and Ada's note, word for word.
+- `PLAN-7#frontier` answers what it waits on: before any link, "PLAN-7:
+  nothing under it and nothing it waits on; it has not been charted".
+  After links, "now:" lists each open unknown PLAN-7 waits on that waits
+  on nothing else, and "waits:" each that waits on another, with what.
+- A write to `PAYU` answers "PAYU-<n> filed", numbered from 1.
 - `vantage_tool` with no tool lists groups; with `tool: vantage_item` and no
   arguments, says it takes `actions`: a list of `{item, move|note|ask|link|
   delegate|claim|place|accept}`. With arguments, apply them: an act the
@@ -107,7 +130,11 @@ you would send instead".
   link from what it becomes, or a `became` link; the hub moves it to
   acted; only its owner dismisses one), `status-editions` (write the words
   under `## Words` citing fact ids; send the facts back unchanged; only a
-  person publishes), `running-a-program` (start from `program/<scope>`
+  person publishes), `unknowns` (an unknown's title is the question and its `by` says how
+  it gets answered; link the item `waits-on` it; a person answers a talk
+  or a prototype; to chart an outcome, file each unknown you can state,
+  link what waits on what, write the rest into the body as not yet
+  known, and build nothing), `running-a-program` (start from `program/<scope>`
   and `#since`), and `events-on-the-broker` (an event is a hint; read the
   item again).
 - Anything the world does not hold answers "nothing at <address>".

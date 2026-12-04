@@ -2192,7 +2192,15 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   `people: { by: [talk, prototype] }`: `people` may name a label's
   values that make the move a person's. Any item waits on one and reads
   blocked until it is answered or dropped, and a person names one from
-  an item's page. A forecast does not count it as work.
+  an item's page and answers one on its frontier. A forecast does not
+  count it as work.
+- **Charting.** An outcome too big for one session is charted before it
+  is built (VAN-0007): its destination named, the unknowns that can be
+  stated filed and waited on, the rest written into its body as not yet
+  known. An open outcome whose kind takes parts shows its owner Plan
+  this: one batch that delegates it to the owner's agents
+  and leaves a note to the next round. The queue card carries that note
+  (`for the next run`), and the roadmap skill's chart mode answers it.
 - **Follow-ups.** A person's promises are items (VAN-3116): the hub
   ships a base kind `follow-up`, which a space keeps one kind of: open,
   done (done), and dropped (parked), with `way` (owe, waiting), `who`,
@@ -2202,7 +2210,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   count a follow-up as work.
 - **The frontier.** Where a plan stands is read, never stored
   (VAN-0007). A parent's `#frontier` takes the open parts under it, at
-  any depth, and the open items they wait on, and splits them: now (not
+  any depth, and the open items they and it wait on, and splits them,
+  so an outcome being charted has one before it has a part: now (not
   blocked, not stale, unclaimed, shaped, and no open parts), the one
   that frees the most first; waits, each with what it waits on; and not
   shaped yet, the parts short of the approval their kind draws. Each

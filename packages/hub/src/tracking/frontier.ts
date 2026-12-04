@@ -2,7 +2,7 @@
  * Where a plan stands (VAN-0007), read from the links and states the hub
  * already has, and never stored. The frontier is what can be decided or
  * built now: the open parts under an item, at any depth, and the open
- * items they wait on (an unknown, most often), that are not blocked, not
+ * items it or they wait on (an unknown, most often), that are not blocked, not
  * stale, and that nobody holds. Each counts the items it frees, those it
  * is the last open blocker of. The rest of the tree either waits, on what
  * it names, or is fog: parts not shaped yet, in a state before the
@@ -28,10 +28,10 @@ const UNSHAPED = `(i.class = 'not-started'
 const OPEN_WAITS = `(select coalesce(array_agg(coalesce(w.key, l.target) order by coalesce(w.key, l.target)), '{}') from item_links l left join items w on w.id = l.target
   where l.item_id = i.id and l.rel = 'waits-on' and ((l.target like 'ticket:%' and ${TICKET_NOT_CLOSED}) or w.class not in ('done', 'parked')))`;
 
-/** Every open item under the top, and every open item outside it that one of them waits on. */
+/** Every open item under the top, and every open item outside it that the top or one of them waits on. */
 const CANDIDATES = `with recursive t(id) as (select $1::text union select c.id from items c join t on c.parent_id = t.id),
   tree as (select i.id from items i where i.id in (select id from t) and i.id <> $1 and i.class not in ('done', 'parked')),
-  beyond as (select w.id from item_links l join items w on w.id = l.target where l.item_id in (select id from tree) and l.rel = 'waits-on' and w.class not in ('done', 'parked') and w.id not in (select id from t))
+  beyond as (select w.id from item_links l join items w on w.id = l.target where (l.item_id in (select id from tree) or l.item_id = $1) and l.rel = 'waits-on' and w.class not in ('done', 'parked') and w.id not in (select id from t))
   select i.key, i.id in (select id from tree) as inside, ${UNCLAIMED} as unclaimed, ${STALE} as stale, ${WAITS} as blocked, ${UNSHAPED} as unshaped,
     exists (select 1 from items c where c.parent_id = i.id and c.class not in ('done', 'parked')) as parent, ${OPEN_WAITS} as waits
   from items i join item_kinds k on k.id = i.kind_id where i.id in (select id from tree union select id from beyond)`;

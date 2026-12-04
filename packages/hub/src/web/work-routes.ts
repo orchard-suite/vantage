@@ -75,7 +75,11 @@ import { scopeNamed, scopeText } from '../scopes/repo.ts';
 
 /** An item's scope as a person says it, from the tree; undefined for none, or one the tree does not hold. */
 /** The space's unknown kind as the item page offers it: its prefix, and the choices of its by label. */
-const unknownOffer = (k: KindRow | undefined): UnknownKind | undefined => (k ? { prefix: k.prefix, by: k.definition.labels.find((l) => l.name === 'by')?.choices ?? [] } : undefined);
+const unknownOffer = (k: KindRow | undefined): UnknownKind | undefined => {
+  if (!k) return undefined;
+  const answer = k.definition.moves.find((m) => m.from === k.definition.states[0]?.id && m.label === 'answer');
+  return { prefix: k.prefix, by: k.definition.labels.find((l) => l.name === 'by')?.choices ?? [], ...(answer ? { answer: { from: answer.from, to: answer.to } } : {}) };
+};
 
 const scopeWords = async (ctx: AppContext, orgId: string, id: string | null): Promise<string | undefined> => {
   const s = id ? await scopeNamed(ctx.db, orgId, id) : undefined;
@@ -276,7 +280,9 @@ export function workRoutes(ctx: AppContext, frameUser: (p: Principal) => Promise
       flowUrl: ws ? flowHref(ws.slug, f.kind.prefix) : undefined,
       // A goal takes a goal of any kind as a part (VAN-3085); its own kind is the one to offer.
       partKinds: card.goal ? [f.kind.prefix, ...f.kind.definition.parts] : f.kind.definition.parts,
-      frontier: card.related.partsTotal && !card.goal ? await frontierOf(ctx, p, f) : undefined,
+      // An outcome being charted waits on its unknowns before it has parts; its frontier starts with them.
+      frontier: (card.related.partsTotal || f.item.links.some((l) => l.rel === 'waits-on')) && !card.goal ? await frontierOf(ctx, p, f) : undefined,
+      chart: f.kind.definition.parts.length && !card.goal && f.item.class !== 'done' && f.item.class !== 'parked' && f.item.owner?.kind === 'user' && f.item.owner.id === p.userId && !f.locked ? f.item.events : undefined,
       unknownKind: f.caller.role === 'author' ? unknownOffer(await jobKindOf(ctx.db, p.orgId, { id: f.item.workspaceId }, 'unknown')) : undefined,
       stops: await stopsFor(ctx, p, f),
       scopeText: await scopeWords(ctx, p.orgId, f.item.scope),

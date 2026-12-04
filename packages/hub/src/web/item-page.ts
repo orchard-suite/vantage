@@ -26,7 +26,7 @@ import { goalSection, type GoalPage } from './goal-view.ts';
 import { standingSection, type Barred, type EvidenceRow } from './work-evidence.ts';
 import { dayText, whenText } from '../day.ts';
 import { named, ring } from './marks.ts';
-import { frontierSection, linksSection, partsSection, planHref, setsDateHtml, unknownForm, type UnknownKind } from './item-tree.ts';
+import { chartButton, frontierSection, linksSection, partsSection, planHref, setsDateHtml, unknownForm, type UnknownKind } from './item-tree.ts';
 import type { Frontier } from '../tracking/frontier.ts';
 import { criteriaSection } from './criteria-view.ts';
 import type { Related } from '../tracking/related.ts';
@@ -68,8 +68,10 @@ export interface ItemPageModel {
   readonly partKinds: readonly string[];
   /** For an item with parts: what under it can be worked now, what waits, and what is not shaped yet (VAN-0007). */
   readonly frontier?: Frontier | undefined;
-  /** The space's unknown kind, for a person who writes it: they name an unknown the item waits on (VAN-0007). */
+  /** The space's unknown kind, for a person who writes it: they name an unknown the item waits on, and answer one on the frontier (VAN-0007). */
   readonly unknownKind?: UnknownKind | undefined;
+  /** For its owner, an open item that takes parts: Plan this hands it to their agents to chart, stamped with its event count (VAN-0007). */
+  readonly chart?: number | undefined;
   /** Who an agent's live claim is for, when the reader may stop its run: `me`, or that person's address for an author (VAN-3080). */
   readonly stops?: string | undefined;
   /** Its scope as a person says it, from the scope tree: "Payments, a team". */
@@ -221,7 +223,7 @@ export function itemBody(ws: AccessibleWorkspace | undefined, m: ItemPageModel):
   const goal = c.goal ? goalSection(c.key, c.goal, { history: [], attestations: [], attests: false, ...m.goalPage, author: m.author }, c.related.workspace) : '';
   // A goal lists its children in its own section, with their weights; its Parts keep only the way to add one.
   const parts = c.goal ? { ...c.related, parts: [], partsTotal: 0, partsHidden: 0 } : c.related;
-  const tree = `${goal}${criteriaSection(api, c.criteria, !!m.author)}${partsSection(c.key, parts, m.author, m.partKinds)}${frontierSection(m.frontier)}${m.author ? unknownForm(c.key, m.unknownKind) : ''}${linksSection(c.related)}`;
+  const tree = `${goal}${criteriaSection(api, c.criteria, !!m.author)}${partsSection(c.key, parts, m.author, m.partKinds)}${m.chart !== undefined ? `<p class="item-quiet">${chartButton(c.key, m.chart)}</p>` : ''}${frontierSection(m.frontier, m.author ? m.unknownKind : undefined)}${m.author ? unknownForm(c.key, m.unknownKind) : ''}${linksSection(c.related)}`;
   // An insight's agent labels stay out of its timeline as they stay out of its properties.
   const entries = m.insight ? m.timeline.map((e) => ({ ...e, changes: e.changes.filter((x) => !AGENT_LABELS.has(x.field.toLowerCase())) })) : m.timeline;
   const timeline = timelineHtml(entries, m.older, m.keys, noteForm, api);

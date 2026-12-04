@@ -20,8 +20,11 @@ lifecycle moves it through, and the people and runs that hold it. Read
    back new work in a program at its cap; take the
    first card, and never reach past it to drain one program
    (`guide#steering-a-department`). Each card
-   names what to read first, with sizes, and the last run's handoff note.
-   Read the handoff before anything else. Past the item and its state's
+   names what to read first, with sizes, the last run's handoff note,
+   and a note its owner left for the next run (`for the next run:`).
+   Read both before anything else. A note that says to plan the item
+   asks you to chart it: follow the `roadmap` skill's Chart mode, and
+   build nothing. Past the item and its state's
    page, read-first climbs: the item's parent and each roadmap item
    above it, every decision the item and that chain link, and the
    standard edition for its scope (`standard/payments@4`). On a laptop
@@ -126,6 +129,11 @@ you; these are the ones that differ:
   shows the text approved beside the text now), then say it still holds
   with the `holds` action and a note that says why, or move it back to
   be shaped.
+- **An unknown is one session.** Claim it, find the answer (read, or
+  bring the question to the person who can answer it), then answer it
+  with a note or a `decision` link, and file the unknowns and parts the
+  answer made clear. A `talk` or `prototype` unknown is a person's to
+  answer: leave what you found in a note and name them.
 - **Say what your change shakes.** A change to a record's decision, a
   record's acceptance, or an item's body can make approved work stale.
   The hub then refuses it with the items it would shake. Read each one,

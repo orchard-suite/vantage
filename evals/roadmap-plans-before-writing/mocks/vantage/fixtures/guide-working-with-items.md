@@ -74,15 +74,19 @@
   Each note names its id, which edits or retracts it
   (guide#notes-on-an-item).
   A parent's `SW-12#frontier` is where its plan stands (VAN-0007): the
-  open parts under it, at any depth, and the open items they wait on (an
-  unknown, most often), split three ways. Now: what can be decided or
+  open parts under it, at any depth, and the open items they and it wait
+  on (an unknown, most often), split three ways. An outcome still being
+  charted has one before it has a part: the unknowns it waits on. Now: what can be decided or
   built now (not blocked, not stale, nobody holds it, and shaped), the
   one that frees the most first, each with how many it frees (the items
   it is the last open blocker of). Waits: what is blocked, with what it
   waits on. Not shaped yet: parts short of the approval their kind
   draws. Its head line counts each, and the work already held or stale.
   Nothing is stored: a link or a move changes it. The item's page shows
-  the same, under its parts.
+  the same, under its parts, and its owner answers an open unknown there
+  in one move. An open outcome whose kind takes parts has Plan this on
+  its owner's view of its page: it delegates the outcome to the owner's agents with a
+  note to the next round to chart it (guide#unknowns).
   A stale item's card says what moved, each with its link (`stale:`),
   and `SW-12#footing` lists what its approval rests on and what moved
   since. Its owner, or an agent that writes its workspace, reads what

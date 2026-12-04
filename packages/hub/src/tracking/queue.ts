@@ -1,13 +1,15 @@
 /**
  * The queue an agent asks (VAN-3010): what it may pick up, given
  * what it can do. It answers cards and addresses with their sizes, never
- * text, and the last handoff note, which is short enough to come along.
+ * text, and the last handoff note, which is short enough to come along,
+ * or a note a person left for the next run since, cut to that length.
  * What to read first climbs (VAN-3026): past the card and the state's
  * page, the roadmap items above it, their decisions, and its standard.
  */
 import type { AppContext } from '../context.ts';
 import { runOf, type Principal } from '../auth/principal.ts';
 import { maybe } from '../db/db.ts';
+import { NEXT_ROUND, RUN_TEXT_MAX } from './state.ts';
 import type { KindDef } from './kinds.ts';
 import { climb, climbReach } from './climb.ts';
 import { WAITS } from './facts.ts';
@@ -71,6 +73,8 @@ export interface QueueCard {
   readonly kind: string;
   readonly read: readonly string[];
   readonly handoff?: string;
+  /** A note a person left for the next run after the last run's handoff, cut to a handoff's length (VAN-3065). */
+  readonly next?: string;
   /** Held for this agent to resume after its run before ended unfinished (VAN-3080), until when. */
   readonly resume?: string;
 }
@@ -140,8 +144,10 @@ export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: reado
     }
     read.push(...(await climb(ctx, p, reach!, { id: r.id, parentId: r.parent_id, workspaceId: r.workspace_id, scope: r.scope })));
     if (r.files) read.push(`${r.key}#files (${r.files})`);
-    const last = await maybe<{ data: { run: { handoff?: string } } }>(ctx.db, "select data from item_events where item_id = $1 and type = 'ran' order by position desc limit 1", [r.id]);
-    cards.push({ key: r.key, title: r.title, state: r.state, kind: r.prefix, read, ...(last?.data.run.handoff ? { handoff: last.data.run.handoff } : {}), ...(r.resume_until ? { resume: clockOf(r.resume_until) } : {}) });
+    const last = await maybe<{ type: string; data: { run?: { handoff?: string }; text?: string } }>(ctx.db, `select type, data from item_events where item_id = $1 and (type = 'ran' or (type = 'noted' and data ->> 'to' = '${NEXT_ROUND}')) order by position desc limit 1`, [r.id]);
+    const handoff = last?.type === 'ran' ? last.data.run?.handoff : undefined;
+    const next = last?.type === 'noted' && last.data.text ? (last.data.text.length > RUN_TEXT_MAX ? `${last.data.text.slice(0, RUN_TEXT_MAX - 1)}… (${r.key}#notes)` : last.data.text) : undefined;
+    cards.push({ key: r.key, title: r.title, state: r.state, kind: r.prefix, read, ...(handoff ? { handoff } : {}), ...(next ? { next } : {}), ...(r.resume_until ? { resume: clockOf(r.resume_until) } : {}) });
   }
   return { cards, total: total - (steer?.held ?? 0), ...(steer ? { steered: true, held: steer.held } : {}), ...(waiting ? { limited: waiting } : {}) };
 }
@@ -157,6 +163,7 @@ export function queueText(q: QueueAnswer): string {
     lines.push('', `${c.key}  ${c.state}  ${c.title}`, `  read first: ${c.read.join('; ')}`);
     if (c.resume) lines.push(`  yours to resume first, until ${c.resume}: a run of yours stopped on it before it finished, and claiming it reads where it stood`);
     if (c.handoff) lines.push(`  last handoff: ${c.handoff}`);
+    if (c.next) lines.push(`  for the next run: ${c.next}`);
   }
   lines.push('', 'take one: vantage_item {"actions":[{"item":"<key>","claim":true}]}');
   return lines.join('\n');

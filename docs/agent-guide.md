@@ -2747,15 +2747,19 @@ the item that replaced it.
   Each note names its id, which edits or retracts it
   (guide#notes-on-an-item).
   A parent's `SW-12#frontier` is where its plan stands (VAN-0007): the
-  open parts under it, at any depth, and the open items they wait on (an
-  unknown, most often), split three ways. Now: what can be decided or
+  open parts under it, at any depth, and the open items they and it wait
+  on (an unknown, most often), split three ways. An outcome still being
+  charted has one before it has a part: the unknowns it waits on. Now: what can be decided or
   built now (not blocked, not stale, nobody holds it, and shaped), the
   one that frees the most first, each with how many it frees (the items
   it is the last open blocker of). Waits: what is blocked, with what it
   waits on. Not shaped yet: parts short of the approval their kind
   draws. Its head line counts each, and the work already held or stale.
   Nothing is stored: a link or a move changes it. The item's page shows
-  the same, under its parts.
+  the same, under its parts, and its owner answers an open unknown there
+  in one move. An open outcome whose kind takes parts has Plan this on
+  its owner's view of its page: it delegates the outcome to the owner's agents with a
+  note to the next round to chart it (guide#unknowns).
   A stale item's card says what moved, each with its link (`stale:`),
   and `SW-12#footing` lists what its approval rests on and what moved
   since. Its owner, or an agent that writes its workspace, reads what
@@ -3106,7 +3110,8 @@ note you may change has Edit or retract under it.
 ### Agents on items
 
 - `vantage_queue` (through `vantage_tool`) lists what you may pick up,
-  oldest first, each with what to read first and the last handoff note:
+  oldest first, each with what to read first, the last handoff note,
+  and a note its owner left for the next run (`for the next run:`):
   the items an owner delegated to agents acting for your person or to you
   by name, and the items a role you hold waits on. An item nobody
   delegated is never offered; you take work a person kept only when they
@@ -4126,8 +4131,18 @@ kind: { prefix: SHOPU, name: Shop unknowns, base: unknown }
   before you build on a guess: `{"item": "SW-12", "link": {"rel":
   "waits-on", "target": "SHOPU-3"}}` after you write it to the kind.
 - A person names one from an item's page (Add an unknown it waits on):
-  it files the unknown and links the item to it in one go. You write
-  one to the kind's prefix, with a title that is the question and `by`.
+  it files the unknown and links the item to it in one go, and answers
+  one there, on the item's frontier. You write one to the kind's
+  prefix, with a title that is the question and `by`.
+- Chart an outcome too big to plan in one session before anyone builds
+  it: name where it ends, file each unknown you can state now and link
+  the outcome to it (`waits-on`), link the unknowns that wait on one
+  another, and write what nobody can state yet into its body as not yet
+  known. Build nothing. Its `#frontier` then says what to find out
+  first. A card whose `for the next run:` says to plan it asks for this.
+- Work one unknown as one session: claim it, find the answer (or bring
+  it to the person who can), answer it with a note or a decision link,
+  and file the unknowns and parts the answer made clear.
 - A forecast neither measures nor forecasts an unknown.
 
 ### Follow-ups

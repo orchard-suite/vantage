@@ -1,7 +1,7 @@
 ---
 name: roadmap
 description: "Plan a roadmap in Vantage at your level and the ones above and below it: outcomes, sizes, order, parts. Use to plan, prioritise, or sequence work, or to check a roadmap's health (--review)."
-argument-hint: "[--review] [kind or program]"
+argument-hint: "[--review | --chart <item>] [kind or program]"
 ---
 
 # Roadmap
@@ -11,10 +11,13 @@ workspace. Read `guide#roadmaps` and `guide#working-with-items` once per
 session: they hold the text form, the labels, and the links. Vantage is
 the ledger. There is no local copy to sync and no tracker to write.
 
-Two modes, never mixed in one pass:
+Three modes, never mixed in one pass:
 
 - **Plan** (`/roadmap`, the default): shape what the roadmap should say,
   show it, and write it once the person says yes.
+- **Chart** (`/roadmap --chart <item>`): map an outcome too big for one
+  session before anyone plans its parts (step 9). It also answers a
+  card whose `for the next run:` note says to plan the item.
 - **Review** (`/roadmap --review`): read only. Report what is unhealthy and
   write nothing.
 
@@ -269,6 +272,35 @@ What changed, level by level: made, changed, linked, left alone, and what
 still needs the person. Give the board's link, the `board:` line of the
 kind's outline. Say plainly
 whether running the skill again would change anything.
+
+## 9. Chart a foggy outcome
+
+An outcome nobody can break into parts yet is charted first, never
+built on a guess (VAN-0007). Its owner may hand it to you with Plan this
+on its page; the card then says so for the next run.
+
+1. Read the outcome, its links, and `<ITEM>#frontier`. Find the space's
+   unknown kind (`vantage_outline` the workspace: a kind on `base:
+   unknown`). With none, say so and stop: making one is its owner's call.
+2. **Name the destination.** Make sure the body says what done looks
+   like, as a `## Done when` list. When it does not, write the draft
+   and say so.
+3. **File what you can state.** Each question the plan cannot answer yet
+   is one unknown: its title is the question, and its `by` says how it
+   gets answered (`talk`, `research`, `prototype`, `errand`). Search the
+   kind first, so a second run files nothing twice. Link the outcome
+   `waits-on` each one, and an unknown that cannot be answered before
+   another `waits-on` that one.
+4. **Write the rest down.** What nobody can state as a question yet goes
+   into the body under `## Not yet known`, in plain words.
+5. **Build nothing, and file no parts** the unknowns would change. A part
+   that is clear now, and stays clear whatever the answers, may be filed.
+6. **Answer what is yours.** A `research` or `errand` unknown you can
+   answer now in a few reads, answer with a note. Leave `talk` and
+   `prototype` to people.
+7. Read `<ITEM>#frontier` again and end with it: what to find out first,
+   and who holds each `talk` unknown. A delegated run ends with a handoff
+   that says the same.
 
 ## Gaps
 
