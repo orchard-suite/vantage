@@ -136,6 +136,9 @@ export const DESK_CSS = `
 .sg-changes{display:grid;gap:8px}
 .sg-change{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:1px dashed var(--accent);border-radius:var(--r-m);background:var(--accent-soft);cursor:pointer;min-width:0}
 .sg-change.ch-drop{border-color:var(--bad-line);background:var(--bad-bg)}
+.sg-change.ch-done{border-color:var(--ok-line);background:var(--ok-bg)}
+.sg-cn{color:var(--ink2);line-height:1.45;overflow-wrap:anywhere}
+.sg-cp{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:var(--fs-s);color:var(--muted);overflow-wrap:anywhere}
 .sg-change input{margin-top:3px;flex:none}
 .sg-ch{display:flex;flex-direction:column;gap:4px;min-width:0}
 .sg-cl{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:var(--fs-s);color:var(--muted)}

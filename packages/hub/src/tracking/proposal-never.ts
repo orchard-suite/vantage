@@ -25,6 +25,7 @@ export function proposedAct(r: Resolved): PolicyAct | undefined {
     case 'link':
       return c.rel === 'part-of' ? 'split' : 'link';
     case 'drop':
+    case 'report':
       return 'close';
   }
 }

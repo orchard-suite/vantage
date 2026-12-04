@@ -101,7 +101,9 @@ function changeCard(c: ChangeCard, tick: boolean): string {
   const what = c.kind === 'new' ? `<span class="sg-new">new</span>` : c.key ? `<span class="key">${escapeHtml(c.key)}</span>` : '';
   const diff = c.from !== undefined && c.to !== undefined ? `<span class="sg-diff"><span>${escapeHtml(c.field ?? '')}</span><del>${escapeHtml(c.from)}</del>${ico('right', 12)}<ins>${escapeHtml(c.to)}</ins></span>` : c.to || c.field ? `<span class="sg-diff"><span>${escapeHtml(c.field ?? '')}</span>${c.to ? `<ins>${escapeHtml(c.to)}</ins>` : ''}</span>` : '';
   const box = tick ? `<input type="checkbox" data-tick value="${escapeHtml(c.id)}" checked aria-label="Keep change ${escapeHtml(c.id)}">` : '';
-  return `<label class="sg-change ch-${c.kind}">${box}<span class="sg-ch"><span class="sg-cl">${what}<span class="sg-id">${escapeHtml(c.id)}</span></span><span class="sg-ct">${escapeHtml(c.title)}</span>${diff}</span></label>`;
+  const why = c.note ? `<span class="sg-cn">${escapeHtml(c.note)}</span>` : '';
+  const proof = c.proof?.length ? `<span class="sg-cp">${c.proof.map((l) => (/^https?:\/\//.test(l) ? `<a class="link" href="${escapeHtml(l)}" target="_blank" rel="noopener">${escapeHtml(l)}</a>` : `<span>${escapeHtml(l)}</span>`)).join('')}</span>` : '';
+  return `<label class="sg-change ch-${c.kind}">${box}<span class="sg-ch"><span class="sg-cl">${what}<span class="sg-id">${escapeHtml(c.id)}</span></span><span class="sg-ct">${escapeHtml(c.title)}</span>${diff}${why}${proof}</span></label>`;
 }
 
 function body(s: Stage): string {

@@ -10,6 +10,10 @@ const PLAN = `title: Platform roadmap
 kind: { prefix: PLAN, name: Platform roadmap, base: roadmap-item }
 views: []
 `;
+const WORK = `title: Shop work
+kind: { prefix: SHOPW, name: Shop work, base: work-item }
+views: []
+`;
 const REPO = 'github.com/acme/shop';
 const sha = (c: string): string => c.repeat(40);
 const commit = (c: string, at: string, work: string[], release?: { tag: string; at: string }) => ({ sha: sha(c), at, title: `change ${c}`, files: [{ path: `src/${c}.ts` }], work, ...(release ? { release } : {}) });
@@ -19,7 +23,7 @@ async function seeded() {
   const t = await testApp();
   const me = await t.bearer('author', { admin: true });
   const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
-  expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: PLAN }) })).status).toBe(201);
+  for (const yaml of [PLAN, WORK]) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
   const created = await t.json(`/api/v1/workspaces/${ws.slug}/connectors`, { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Shop code', slug: 'shop-code', connector: 'push', clientId: 'c-git' }) });
   const sourceId = created.body['id'] as string;
   const push = async (commits: { sha: string }[]): Promise<void> => {
@@ -29,7 +33,7 @@ async function seeded() {
   };
   const p = me.principal;
   const unreported = async (): Promise<string[]> => (await find(t.ctx, p, { kinds: ['PLAN'], fact: 'unreported' })).rows.map((r) => r.key).sort();
-  return { t, p, push, unreported };
+  return { t, p, push, unreported, headers: me.headers };
 }
 
 describe('released, not reported done', () => {
@@ -62,5 +66,17 @@ describe('released, not reported done', () => {
     await claim(t.ctx, p, 'PLAN-2', undefined, 'c2');
     const done = await finish(t.ctx, p, 'PLAN-2', { run: { summary: 'Payments retry', proof: [] }, move: 'reported' }, 'f2');
     expect(done.line).not.toContain('nobody reported it done');
+  });
+
+  test('its owner closes shipped work nobody holds, and says why (VAN-3117)', async () => {
+    const { t, p, push, headers } = await seeded();
+    await put(t.ctx, p, { kind: 'SHOPW', title: 'Alert on a price change', owner: 'me' }, 'w1');
+    await move(t.ctx, p, 'SHOPW-1', { to: 'doing' }, 'w2');
+    await push([commit('e', '2026-11-01T10:00:00Z', ['SHOPW-1'], V1)]);
+    expect((await find(t.ctx, p, { kinds: ['SHOPW'], fact: 'unreported' })).rows.map((r) => r.key)).toEqual(['SHOPW-1']);
+    const moves = (await t.json('/api/v1/items/SHOPW-1/moves', { headers })).body['moves'] as { to: string; needs: string[] }[];
+    expect(moves.find((m) => m.to === 'done')?.needs).toEqual(['note']);
+    expect((await move(t.ctx, p, 'SHOPW-1', { to: 'done' }, 'w3').then(() => 'moved', (e: Error) => e.message))).toContain('needs a note that says why it is done');
+    expect((await move(t.ctx, p, 'SHOPW-1', { to: 'done', note: 'The alert is live and fired once.' }, 'w4')).line).toContain('SHOPW-1 moved doing → done (finish), done, attested');
   });
 });

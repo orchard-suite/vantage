@@ -15,7 +15,8 @@ import { badRequest, forbidden, HttpError } from '../http.ts';
 import { randomId } from '../crypto.ts';
 import { requireAuthor, type Found } from './access.ts';
 import { classOf, startState, stateOf, type KindDef } from './kinds.ts';
-import { checkMove, membersOf, namedBy, type Members } from './gate.ts';
+import { attests, checkMove, membersOf, namedBy, passes, type Members } from './gate.ts';
+import { gradeOfMove } from './grade.ts';
 import { checkDates } from './dates.ts';
 import { placement } from './rank.ts';
 import { defaultsFor } from './owner.ts';
@@ -75,6 +76,15 @@ async function eventsOf(tx: Db, r: Resolved, s: ItemState, labels: Record<string
       const gate = checkMove(def, s, r.to!, f.caller, members, { note: c.note ?? 'dropped by a proposal' });
       if (!gate.ok) throw new HttpError(409, `change ${c.id}: ${s.key} cannot be dropped: ${gate.why}`, { open: gate.open, say: gate.say });
       return [e({ type: 'moved', from: s.state, to: r.to!, class: classOf(def, r.to!)!, note: c.note?.trim() || `dropped by a proposal` })];
+    }
+    case 'report': {
+      if (s.class === 'done') return [];
+      const linked = (r.proofs ?? []).filter((t) => !s.links.some((l) => l.rel === 'proof' && l.target === t)).map((target) => e({ type: 'linked', rel: 'proof', target }));
+      const open = r.open ?? [];
+      const gate = checkMove(def, s, r.to!, f.caller, members, { note: c.note, open });
+      if (!gate.ok) throw new HttpError(409, `change ${c.id}: ${s.key} cannot be reported done: ${gate.why}`, { open: gate.open, say: gate.say });
+      const into = classOf(def, r.to!)!;
+      return [...linked, e({ type: 'moved', from: s.state, to: r.to!, class: into, note: c.note.trim(), ...(attests(def, gate.move) ? { submits: { userId: f.caller.userId, agentId: null } } : {}), ...(into === 'done' ? { grade: gradeOfMove(gate.move) } : {}), ...(open.length && passes(def, gate.move) ? { open } : {}) })];
     }
     case 'create':
       return [];

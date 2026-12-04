@@ -65,12 +65,16 @@ export interface ItemFacts {
 /** One proposed change drawn on what it changes: the item, the field, old to new. */
 export interface ChangeCard {
   readonly id: string;
-  readonly kind: 'new' | 'field' | 'drop' | 'link' | 'order';
+  readonly kind: 'new' | 'field' | 'drop' | 'link' | 'order' | 'done';
   readonly key?: string;
   readonly title: string;
   readonly field?: string;
   readonly from?: string;
   readonly to?: string;
+  /** A report's reason the work is done (VAN-3118). */
+  readonly note?: string;
+  /** A report's proof, each as the hub keeps it. */
+  readonly proof?: readonly string[];
 }
 
 export type Stage =
@@ -176,6 +180,8 @@ export function changeCard(r: Resolved): ChangeCard {
       return { ...base, kind: 'link', field: c.rel, to: `${c.remove ? 'no longer ' : ''}${c.target}` };
     case 'drop':
       return { ...base, kind: 'drop', field: 'state', from: s.state, to: r.to ?? 'dropped' };
+    case 'report':
+      return { ...base, kind: 'done', field: 'state', from: s.state, to: r.to ?? 'done', note: c.note, proof: c.proof };
   }
 }
 
