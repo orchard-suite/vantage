@@ -1,4 +1,5 @@
 /** Helpers every API module uses: typed JSON bodies and the document lookup with a role check. */
+import { workspaceForDocument } from '../bundles/door.ts';
 import { shownDocumentById } from '../access/narrowing.ts';
 import { documentFollowing } from '../identity/documents.ts';
 import type { Context } from 'hono';
@@ -31,7 +32,7 @@ export interface DocumentScope {
 /** The document at /:workspace/:doc, with the caller holding at least `role` there. */
 export async function scopedDocument(ctx: AppContext, c: Context<HubEnv>, role: Role): Promise<DocumentScope> {
   const p = principal(c);
-  const here = await requireWorkspace(ctx.db, p, c.req.param('workspace') ?? '', role);
+  const here = await workspaceForDocument(ctx.db, p, c.req.param('workspace') ?? '', role);
   // An old address finds the document where it is now (VAN-3045).
   const { workspace, document } = await documentFollowing(ctx.db, p, here, c.req.param('doc') ?? '', role);
   return { p, workspace, document };

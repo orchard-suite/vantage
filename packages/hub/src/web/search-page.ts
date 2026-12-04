@@ -5,6 +5,7 @@
  * to one space when asked. Documents and records match by name and by
  * their text, with the passage that matched under the title.
  */
+import { bundleHref, libraryBundles } from './bundle-page.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { PALETTE_ICON, paletteSearch, type PaletteHit, type PaletteMark } from '../palette/search.ts';
@@ -23,12 +24,12 @@ import { familyFor, initials } from './people-faces.ts';
 /** How many of each kind the page holds. */
 export const SEARCH_EACH = 50;
 
-export const SEARCH_KINDS = ['items', 'records', 'docs', 'people', 'spaces'] as const;
+export const SEARCH_KINDS = ['items', 'records', 'docs', 'bundles', 'people', 'spaces'] as const;
 export type SearchKind = (typeof SEARCH_KINDS)[number];
-const KIND_WORD: Record<SearchKind, string> = { items: 'Items', records: 'Records', docs: 'Docs', people: 'People', spaces: 'Spaces' };
-const KIND_ICON: Record<SearchKind, IconName> = { items: 'check', records: 'record', docs: 'page', people: 'users', spaces: 'spaces' };
+const KIND_WORD: Record<SearchKind, string> = { items: 'Items', records: 'Records', docs: 'Docs', bundles: 'Bundles', people: 'People', spaces: 'Spaces' };
+const KIND_ICON: Record<SearchKind, IconName> = { items: 'check', records: 'record', docs: 'page', bundles: 'layers', people: 'users', spaces: 'spaces' };
 /** What a hit's kind is called on its own row. */
-const KIND_ONE: Record<SearchKind, string> = { items: 'Item', records: 'Record', docs: 'Document', people: 'Person', spaces: 'Space' };
+const KIND_ONE: Record<SearchKind, string> = { items: 'Item', records: 'Record', docs: 'Document', bundles: 'Bundle', people: 'Person', spaces: 'Space' };
 
 export interface SearchRow extends PaletteHit {
   readonly kind: SearchKind;
@@ -69,6 +70,9 @@ export async function searchRows(ctx: AppContext, p: Principal, q: string): Prom
   for (const h of found.docs) add('docs', h);
   // A kind's definition is setup, never a document a search lists (VAN-3068); a text match says where it matched.
   for (const d of docs) if (d.form !== 'kind') add('docs', { title: d.name, href: `/w/${encodeURIComponent(d.workspaceSlug)}/${encodeURIComponent(d.documentSlug)}`, where: names.get(d.workspaceSlug) ?? d.workspaceSlug, mark: { icon: PALETTE_ICON[d.form ?? 'diagram'] } }, prose(d.headline));
+  // The Library's bundles whose name or descriptions hold the words (VAN-3049).
+  const want = words.toLowerCase();
+  for (const b of await libraryBundles(ctx, p)) if (`${b.name} ${b.line}`.toLowerCase().includes(want)) add('bundles', { title: b.name, href: bundleHref(b.slug), where: 'Library', mark: { icon: 'layers' } }, b.line);
   for (const h of found.people) add('people', h);
   for (const h of found.spaces) add('spaces', h);
   const inUse = new Set(rows.map((r) => r.space).filter((s): s is string => s !== undefined));

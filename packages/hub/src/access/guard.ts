@@ -5,6 +5,7 @@
  * from bundle readers (VAN-3049), who keep the last version passed, until
  * a steward passes it. The steward reads what matched and where.
  */
+import { queueBundleNotices } from '../bundles/notify.ts';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -154,5 +155,8 @@ export async function passHeld(ctx: AppContext, p: Principal, doc: Pick<Document
   // A version held after it now falls back to this one.
   await ctx.db.query('update held_versions set passed_version_id = $2 where document_id = $1 and passed_at is null', [doc.id, versionId]);
   await audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what: 'access.pass', surface: p.surface, target: `document:${doc.id}`, details: { versionId, passed: rows.length } });
+  // Bundle readers now read the passed version, so those who follow it hear of it.
+  const ws = (await ctx.db.query<{ workspace_id: string }>('select workspace_id from documents where id = $1', [doc.id]))[0];
+  if (ws) await queueBundleNotices(ctx.db, { id: doc.id, org_id: doc.org_id, workspace_id: ws.workspace_id });
   return rows.length;
 }

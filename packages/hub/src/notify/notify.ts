@@ -36,7 +36,7 @@ export const TargetSchema = z.union([
 export type Target = z.output<typeof TargetSchema>;
 
 /** Every kind of notification: a workspace's own, then an item's. */
-export const NOTIFICATION_KINDS = ['drift', 'review', 'publication-failed', 'status', ...ITEM_NOTICE_KINDS] as const;
+export const NOTIFICATION_KINDS = ['drift', 'review', 'publication-failed', 'status', ...ITEM_NOTICE_KINDS, 'bundle', 'bundle-ask'] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
 /** Each kind in the words the Notifications settings show a person choosing what they hear. */
@@ -57,6 +57,8 @@ export const KIND_WORDS: Readonly<Record<NotificationKind, string>> = {
   refused: 'An agent tried something it needs your OK for',
   insight: 'Vantage noticed something in your area',
   proof: 'An item you follow shipped or reopened',
+  bundle: 'A bundle you follow changed',
+  'bundle-ask': 'Someone asks to read a bundle you steward',
 };
 
 /** Where a kind reaches a person: email (and the inbox), the inbox alone, or nowhere. */
@@ -88,6 +90,8 @@ export const DEFAULT_CHANNEL: Readonly<Record<NotificationKind, Channel>> = {
   refused: 'inbox',
   insight: 'inbox',
   proof: 'inbox',
+  bundle: 'inbox',
+  'bundle-ask': 'email',
 };
 
 /** A person's changes from the default channels, as stored on them; a kind they never changed is absent. */
@@ -112,13 +116,21 @@ export type NotificationSettings = z.output<typeof NotificationSettingsSchema>;
 
 export interface Notification {
   readonly orgId: string;
-  readonly workspaceId: string;
+  /** The workspace it is about; none for a bundle's notice, which spans workspaces (VAN-3049). */
+  readonly workspaceId: string | null;
   readonly kind: NotificationKind;
   readonly title: string;
   readonly body: string;
   readonly link?: string;
   /** The item a notice is about, by key, as a label Dispatch can route on. */
   readonly item?: string;
+  /** The bundle a notice is about, by slug, as a label Dispatch can route on. */
+  readonly bundle?: string;
+}
+
+/** A workspace's own notice, for its list: always about one workspace. */
+export interface WorkspaceNotification extends Notification {
+  readonly workspaceId: string;
 }
 
 export interface Delivery {
@@ -129,7 +141,7 @@ export interface Delivery {
 
 export interface NotificationRow {
   readonly id: string;
-  readonly workspace_id: string;
+  readonly workspace_id: string | null;
   /** The one person a notification is addressed to; null for the workspace's own list. */
   readonly user_id: string | null;
   readonly kind: NotificationKind;
@@ -144,7 +156,8 @@ interface WorkspaceNotifying {
   readonly settings: NotificationSettings;
 }
 
-async function workspaceNotifying(ctx: AppContext, workspaceId: string): Promise<WorkspaceNotifying> {
+async function workspaceNotifying(ctx: AppContext, workspaceId: string | null): Promise<WorkspaceNotifying> {
+  if (workspaceId === null) return { slug: '', settings: {} };
   const row = await maybe<{ slug: string; settings: Record<string, unknown> }>(ctx.db, 'select slug, settings from workspaces where id = $1', [workspaceId]);
   const parsed = NotificationSettingsSchema.safeParse(row?.settings['notifications'] ?? {});
   if (!parsed.success) ctx.log.warn('notify.settings.invalid', { workspaceId, issues: parsed.error.issues.length });
@@ -173,7 +186,7 @@ async function dispatch(ctx: AppContext, log: Logger, id: string, n: Notificatio
     text: said(n.body),
     severity: WARNING.includes(n.kind) ? 'warning' : 'info',
     ...(n.link ? { links: [{ title: 'Open in Vantage', url: n.link }] } : {}),
-    labels: { workspace, ...(n.item ? { item: n.item } : {}) },
+    labels: { ...(workspace ? { workspace } : {}), ...(n.item ? { item: n.item } : {}), ...(n.bundle ? { bundle: n.bundle } : {}) },
     ...(to.length > 0 ? { to } : {}),
   };
   try {
@@ -214,7 +227,7 @@ async function record(ctx: AppContext, id: string, delivered: Delivery): Promise
  * Stores the notification and, for a kind the workspace sends, sends it to Dispatch, addressed to the workspace's `to`; a failure is recorded, never thrown.
  * While the organization names who its notices reach (VAN-6004), only the people of `to` on that list are told, never a group or a chain, and a list that leaves no one sends nothing.
  */
-export async function notify(ctx: AppContext, n: Notification): Promise<NotificationRow> {
+export async function notify(ctx: AppContext, n: WorkspaceNotification): Promise<NotificationRow> {
   const log = ctx.log.child({ workspaceId: n.workspaceId, kind: n.kind });
   const ws = await workspaceNotifying(ctx, n.workspaceId);
   const wanted = workspaceSends(ws.settings, n.kind);

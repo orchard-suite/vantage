@@ -18,6 +18,7 @@ import { displayPop, menuButton, pageHeader, personFace, segmented } from './gra
 import { docUrl, isMine, isOwn, moreMenu, plural, spaceName, starButton, statusPill, when, type Layout, type Sort } from './library.ts';
 import { FORM_ICON, spaceTile } from './shell-panel.ts';
 import { clockOf } from '../day.ts';
+import { bundleStrip, type BundleCard } from './bundle-page.ts';
 
 /** The forms the Library lists; a kind's definition is setup, never a document here (VAN-3068). */
 export type LibraryForm = Exclude<DocumentForm, 'kind'>;
@@ -73,6 +74,8 @@ export interface LibraryModel {
   readonly starredSpaces: readonly string[];
   /** The narrowed space's folders. */
   readonly folders?: readonly WorkspaceFolder[];
+  /** The bundles the reader reads, stewards, or may ask for (VAN-3049). */
+  readonly bundles?: readonly BundleCard[];
   readonly now: number;
 }
 
@@ -215,7 +218,7 @@ export function libraryBody(m: LibraryModel): { title: string; body: string } {
     : `<div class="lempty"><b>${q.show === 'starred' ? 'No starred documents here.' : q.show === 'shared' ? 'Nothing shared with you here.' : 'Nothing matches these filters.'}</b><p>${q.show === 'starred' ? 'Star a document from its card and it stays here, and in Starred in the Spaces panel.' : 'Try another kind or space.'}</p><a class="btn sm" href="/library">Show everything</a></div>`;
   const folderRow = here ? folderBar(m, here, m.documents.filter((d) => d.workspaceId === here.id && d.form !== 'kind').length) : '';
   const title = q.show === 'starred' ? 'Starred' : q.show === 'shared' ? 'Shared with you' : here ? `${spaceName(here, m.userId)} documents` : 'Library';
-  const body = `<div class="libpage">${head}${filters(m, kept, byId)}${filtered ? '' : starredStrip(m, byId)}${folderRow}${groups.length ? groups.join('') : empty}</div><div class="toast toast-float" id="toast" role="status" hidden><span></span></div>`;
+  const body = `<div class="libpage">${head}${filters(m, kept, byId)}${filtered ? '' : starredStrip(m, byId)}${filtered ? '' : bundleStrip(m.bundles ?? [])}${folderRow}${groups.length ? groups.join('') : empty}</div><div class="toast toast-float" id="toast" role="status" hidden><span></span></div>`;
   return { title, body };
 }
 

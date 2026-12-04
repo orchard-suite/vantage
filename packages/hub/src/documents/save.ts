@@ -8,6 +8,7 @@
  */
 import { refuseHiddenChange } from '../access/narrowing.ts';
 import { holdIfSensitive } from '../access/guard.ts';
+import { queueBundleNotices } from '../bundles/notify.ts';
 import { JOURNAL } from '../journal/store.ts';
 import { slug as slugOf } from '@vantage/model';
 import type { Db } from '../db/db.ts';
@@ -199,6 +200,8 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
     await syncParts(tx, { id: doc.id, org_id: input.orgId, workspace_id: doc.workspace_id }, id, facts.things);
     // A line that matches the workspace's patterns holds this version from bundle readers (VAN-2012).
     await holdIfSensitive(ctx, tx, doc, { id, yaml, attachments }, head);
+    // Those who follow a bundle that holds it hear of the change, once a burst of saves settles (VAN-3049).
+    await queueBundleNotices(tx, { id: doc.id, org_id: input.orgId, workspace_id: doc.workspace_id });
     phases.lap('head');
     const moved = await indexDocument(tx, input.orgId, doc.id, id, facts.cites);
     // A spine's seams are what an approved item's records sit on (VAN-3111).

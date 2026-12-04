@@ -24,6 +24,7 @@ import { registerHubTools } from './tools.ts';
 import { registerLiveTools } from './live-tools.ts';
 import { registerReviewTools } from './review-tools.ts';
 import { registerAccessTools } from './access-tools.ts';
+import { registerBundleTools } from './bundle-tools.ts';
 import { registerDecisionTools } from './decision-tools.ts';
 import { registerTextTools } from './text-tools.ts';
 import { registerItemTools } from './item-tools.ts';
@@ -57,6 +58,7 @@ export function hubTools(ctx: AppContext, p: Principal): McpServer {
   registerLiveTools(tools, ctx, p);
   registerReviewTools(tools, ctx, p);
   registerAccessTools(tools, ctx, p);
+  registerBundleTools(tools, ctx, p);
   registerDecisionTools(tools, ctx, p);
   registerItemTools(tools, ctx, p);
   registerJournalTools(tools, ctx, p);

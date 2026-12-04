@@ -716,6 +716,34 @@ export interface IndexTarget {
   keep the version before it until a steward passes it. `vantage_access`
   and `GET`/`POST /api/v1/workspaces/:workspace/access` show, restrict,
   open, mark, unmark, set patterns, and pass.
+- Bundles (VAN-3049). A bundle shares chosen things with people outside
+  their workspaces. It is a thing (VAN-3045) with a slug, a name, a
+  description for people, a summary for agents, stewards, an audience
+  (people, teams, scopes, the organization, or the public), and members:
+  workspaces, folders, documents, pages, other bundles, and item queries
+  that name their kinds (VAN-3042). Only an author of a member's workspace
+  adds it; only a steward of another bundle nests it; a bundle never holds
+  itself. A reader the audience names reads each member live, through the
+  same verbs, links, and pages, by the bundle door
+  (`packages/hub/src/bundles/door.ts`): it opens a document's workspace to
+  read that document only, at its last passed version. A workspace's
+  lists, records, comments, and other items stay closed. A page member
+  keeps the document's other pages from its reader, a marked thing never
+  shows, and a marked section shows as withheld. An item a query member
+  matches, as the steward who added it sees it, reads read only. Taking a
+  reader out of the audience closes the door at once. A steward publishes
+  an edition, which freezes each document at the version its readers read
+  then; `GET /api/v1/bundles/:bundle/archive` (with `?edition=`) answers a
+  zip of every document as its caller reads it. The Library lists the
+  bundles a person reads or stewards, and those marked `listed` or open to
+  the organization, which anyone may browse and ask to read; the stewards
+  hear each ask. A person who joins finds the members in search; a
+  follower hears, once a burst of saves settles, that a member changed,
+  and of a new edition. The root outline names every bundle an agent
+  reads, with its summary. `vantage_bundle`, `GET /api/v1/bundles`, and
+  `GET`/`POST /api/v1/bundles/:bundle` list, show, save, add, remove,
+  delete, publish an edition, export, join, ask, follow, and leave; each
+  bundle has a page at `/bundles/:bundle`.
 - Scopes (VAN-3017): the organization's tree of owners. A scope has one
   parent, a kind in the estate's own word (organization, division,
   department, team, program), a steward, and facets. The hub never invents

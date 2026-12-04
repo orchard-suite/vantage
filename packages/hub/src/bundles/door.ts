@@ -1,0 +1,45 @@
+/**
+ * The bundle door (VAN-3049): a reader whom a workspace does not let in
+ * still reads the documents a bundle of theirs holds there. Only the
+ * document doors open it: one document by its address, in the text verbs,
+ * the API, and the viewer. A workspace's lists, records, items, and
+ * comments stay closed, and in the workspace a bundle reader sees each
+ * member as VAN-2012 allows: nothing restricted or marked sensitive, and a
+ * held version's last passed one.
+ */
+import type { Db } from '../db/db.ts';
+import type { Principal, Role } from '../auth/principal.ts';
+import { requireWorkspace, workspaceBySlug, type AccessibleWorkspace } from '../authz.ts';
+import { HttpError } from '../http.ts';
+import type { DocumentRow } from '../documents/repo.ts';
+import { passedVersion } from '../access/guard.ts';
+
+type Reader = Pick<Principal, 'userId' | 'teamIds'>;
+
+/** Whether a bundle the reader reads holds anything in a workspace. */
+export async function bundleReachesWorkspace(db: Db, p: Reader, workspaceId: string): Promise<boolean> {
+  const rows = await db.query<{ x: number }>('select 1 as x from bundle_members where workspace_id = $1 and bundle_id in (select id from bundles_of($2, $3::text[])) limit 1', [workspaceId, p.userId, [...p.teamIds]]);
+  return rows.length > 0;
+}
+
+/**
+ * The workspace a document address names, for reading that document: the
+ * caller's own way in, or, to read only, the bundle door.
+ */
+export async function workspaceForDocument(db: Db, p: Principal | undefined, slug: string, role: Role): Promise<AccessibleWorkspace> {
+  try {
+    return await requireWorkspace(db, p, slug, role);
+  } catch (err) {
+    if (role !== 'viewer' || !p || !(err instanceof HttpError) || (err.status !== 403 && err.status !== 404)) throw err;
+    const row = await workspaceBySlug(db, p.orgId, slug);
+    if (!row || !(await bundleReachesWorkspace(db, p, row.id))) throw err;
+    return { ...row, role: 'viewer', granted: 'viewer', mirror_live: false, through: 'bundle' };
+  }
+}
+
+/** A document as a bundle reader reads it: at its last passed version (VAN-2012). Anyone else reads its head. */
+export async function asReadThrough(db: Db, ws: Pick<AccessibleWorkspace, 'through'>, doc: DocumentRow): Promise<DocumentRow> {
+  if (ws.through !== 'bundle' || !doc.head_version_id) return doc;
+  const passed = await passedVersion(db, doc.id, doc.head_version_id);
+  return passed === doc.head_version_id ? doc : { ...doc, head_version_id: passed };
+}

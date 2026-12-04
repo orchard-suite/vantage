@@ -8,6 +8,7 @@
  * personal workspace; other people's personal workspaces are left out, and
  * naming one in "in" looks there (VAN-5008).
  */
+import { asReadThrough, workspaceForDocument } from '../bundles/door.ts';
 import { narrowPage, narrowYaml, shownPages } from '../access/narrow.ts';
 import { readerNarrowing } from '../access/narrowing.ts';
 import { shownDocument } from '../access/narrowing.ts';
@@ -159,8 +160,10 @@ async function haystack(ctx: AppContext, p: Principal, given: Address, query: st
       for (const r of records) hays.push(await thingHay(ctx, p, { kind: 'record', ref: r.ref }));
       const mine: Hay[] = [];
       for (const h of docs) {
-        const ws = await workspaceAt(ctx, p, h.workspaceSlug, 'viewer');
-        const doc = await shownDocument(ctx.db, p, ws.id, h.documentSlug);
+        // A hit in a bundle the reader joined comes in through the bundle door, at its last passed version.
+        const ws = await workspaceForDocument(ctx.db, p, h.workspaceSlug, 'viewer');
+        const shown = await shownDocument(ctx.db, p, ws.id, h.documentSlug);
+        const doc = shown ? await asReadThrough(ctx.db, ws, shown) : undefined;
         const head = doc ? await headVersion(ctx.db, doc) : undefined;
         if (!doc || !head) continue;
         const link = documentLink(ctx, ws.slug, doc.slug);

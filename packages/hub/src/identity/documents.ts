@@ -5,6 +5,7 @@
  * ever had is not found, and so is one restricted away from the reader
  * (VAN-2012).
  */
+import { asReadThrough, workspaceForDocument } from '../bundles/door.ts';
 import type { Db } from '../db/db.ts';
 import type { Principal, Role } from '../auth/principal.ts';
 import { requireWorkspace, type AccessibleWorkspace } from '../authz.ts';
@@ -19,15 +20,15 @@ export async function documentFollowing(db: Db, p: Principal, workspace: Accessi
   const here = await documentBySlug(db, workspace.id, slug);
   if (here) {
     if (await documentHidden(db, p, here.id)) throw notFound(`document ${workspace.slug}/${slug}`);
-    return { workspace, document: here };
+    return { workspace, document: await asReadThrough(db, workspace, here) };
   }
   const at = await thingAt(db, p.orgId, ['document'], workspace.id, slug);
   if (!at) throw notFound(`document ${workspace.slug}/${slug}`);
   if (at.thing.deleted_at) throw await goneAnswer(db, at.thing, `${workspace.slug}/${slug}`);
   const [ws, doc] = ((await addressOf(db, p.orgId, at.thing)) ?? '').split('/');
   if (!ws || !doc) throw notFound(`document ${workspace.slug}/${slug}`);
-  const there = ws === workspace.slug ? workspace : await requireWorkspace(db, p, ws, role);
+  const there = ws === workspace.slug ? workspace : await workspaceForDocument(db, p, ws, role);
   const document = await documentBySlug(db, there.id, doc);
   if (!document || (await documentHidden(db, p, document.id))) throw notFound(`document ${workspace.slug}/${slug}`);
-  return { workspace: there, document };
+  return { workspace: there, document: await asReadThrough(db, there, document) };
 }

@@ -8,6 +8,7 @@
  * by its key, and the condition a list puts in its own query, so a page of
  * twenty rows is twenty the caller may see.
  */
+import { bundledItem } from '../bundles/items.ts';
 import type { AppContext } from '../context.ts';
 import { isAgent, type Principal, type Role, type TokenScope } from '../auth/principal.ts';
 import { accessibleWorkspaces, installsReach, readsEstate, workspaceLock } from '../authz.ts';
@@ -100,6 +101,8 @@ export interface Found {
   readonly locked?: string;
   /** The caller reads it only as its owner's manager (VAN-3108): read only. */
   readonly managed?: true;
+  /** The caller reads it only through a bundle's query (VAN-3049): read only. */
+  readonly bundled?: true;
 }
 
 const missing = (ref: string): HttpError => new HttpError(404, `no item ${ref} that you may see; vantage_outline a kind's prefix lists its items`);
@@ -121,7 +124,9 @@ export async function findItem(ctx: AppContext, p: Principal, ref: string, r?: R
   if (reach.appKinds && !app) throw missing(ref);
   const named = !app && !role && (await isNamed(ctx, item, reach));
   const managed = !app && !role && !named && (await isManaged(ctx, item, reach));
-  if (!app && !role && !named && !managed) throw missing(ref);
+  // A bundle the reader reads may share it through a query, read only (VAN-3049).
+  const bundled = !app && !role && !named && !managed && !reach.within && (await bundledItem(ctx, p, item));
+  if (!app && !role && !named && !managed && !bundled) throw missing(ref);
   if (item.discarded && !discarded) throw new HttpError(410, await discardedLine(ctx.db, item.key, item.discarded));
   const kind = await kindById(ctx.db, item.kindId);
   if (!kind) throw missing(ref);
@@ -135,7 +140,7 @@ export async function findItem(ctx: AppContext, p: Principal, ref: string, r?: R
   const ws = await maybe<{ on: boolean | null; id: string; slug: string; read_only: boolean; disabled_at: Date | null; mirror_live: boolean }>(ctx.db, "select (settings->'approvals'->>'self_approve')::boolean as on, id, slug, read_only, disabled_at, exists (select 1 from workspace_mirrors m where m.workspace_id = w.id and m.live) as mirror_live from workspaces w where id = $1", [item.workspaceId]);
   const selfApprove = ws?.on === true;
   const locked = ws && workspaceLock(ws) !== undefined && p.mirror?.workspaceId !== ws.id ? await lockedItemText(ctx.db, ws, item) : undefined;
-  return { item, kind, caller: { userId: p.userId, teamIds: p.teamIds, ...(readsEstate(p) ? { estate: true as const } : {}), role: role ?? (managed ? 'viewer' : undefined), agent: isAgent(p), ...(p.agent ? { agentId: p.agent.id } : {}), ...(selfApprove ? { selfApprove } : {}), ...(standing ? { standing } : {}), ...(forOwner ? { forOwner } : {}), ...(installsReach(p) ? { job: true as const } : {}) }, ...(app ? { app: true as const } : {}), ...(locked ? { locked } : {}), ...(managed ? { managed: true as const } : {}) };
+  return { item, kind, caller: { userId: p.userId, teamIds: p.teamIds, ...(readsEstate(p) ? { estate: true as const } : {}), role: role ?? (managed || bundled ? 'viewer' : undefined), agent: isAgent(p), ...(p.agent ? { agentId: p.agent.id } : {}), ...(selfApprove ? { selfApprove } : {}), ...(standing ? { standing } : {}), ...(forOwner ? { forOwner } : {}), ...(installsReach(p) ? { job: true as const } : {}) }, ...(app ? { app: true as const } : {}), ...(locked ? { locked } : {}), ...(managed ? { managed: true as const } : {}), ...(bundled ? { bundled: true as const } : {}) };
 }
 
 /** Whether a delegation that gives the agent the item was granted by its owner: the person, or one in the owning team. */
@@ -173,8 +178,9 @@ export function requireWorker(f: Found, members: Members): void {
   throw forbidden(`${f.item.key} names you, which lets you make the moves its lifecycle gives you; claiming it and writing its runs are for its workspace's authors and the roles its next moves name`);
 }
 
-/** Throws 403 when the caller reads the item only as its owner's manager: they change nothing in it, a watch included (VAN-3108). */
-export function requireNotManaged(f: Pick<Found, 'item' | 'managed'>): void {
+/** Throws 403 when the caller reads the item only as its owner's manager (VAN-3108) or through a bundle (VAN-3049): they change nothing in it, a watch included. */
+export function requireNotManaged(f: Pick<Found, 'item' | 'managed' | 'bundled'>): void {
+  if (f.bundled) throw forbidden(`you read ${f.item.key} through a bundle, which changes nothing in it; only its workspace's writers change it`);
   if (f.managed) throw forbidden(`you read ${f.item.key} as its owner's manager, which changes nothing in it; only its owner and their workspace's writers change it`);
 }
 

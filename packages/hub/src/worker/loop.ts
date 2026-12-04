@@ -8,6 +8,7 @@
  * drawing's redraw (release-redraw.ts). Every few seconds it ends the
  * claims of runs gone quiet and claims past their end (VAN-3080).
  */
+import { runBundleNotices } from '../bundles/notify.ts';
 import { applyRules } from '../jobs/rules.ts';
 import { fireRoutines, fireScheduled } from '../tracking/routine-fire.ts';
 import { check, jobPass, scheduleDue as installDue } from '../jobs/fire.ts';
@@ -108,6 +109,7 @@ export function createWorker(ctx: AppContext): Worker {
     // What the runtime says of one person's grant, kept on the person (VAN-3114).
     if (job.kind === 'job-grant') return askGrant(ctx, job.org_id, String(job.payload['user']));
     if (job.kind === 'load-census') return runCensus(ctx);
+    if (job.kind === 'bundle-notices') return runBundleNotices(ctx, job);
     if (job.kind === 'exception-end') return endException(ctx, job.org_id, Number(job.payload['number']), String(job.payload['ends']));
     return Promise.reject(new Error(`unknown job kind ${String(job.kind)}`));
   };

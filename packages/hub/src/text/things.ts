@@ -3,6 +3,7 @@
  * as the caller may see it. The verbs, the REST text routes, and the
  * working copy all read through here, so every door answers the same text.
  */
+import { asReadThrough, workspaceForDocument } from '../bundles/door.ts';
 import { narrowPage, narrowYaml, shownPages } from '../access/narrow.ts';
 import { readerNarrowing } from '../access/narrowing.ts';
 import { shownDocument } from '../access/narrowing.ts';
@@ -24,7 +25,7 @@ import { HttpError, badRequest } from '../http.ts';
 import { HUB_VERSION } from '../version.ts';
 import { guideText, schemaText } from '@vantage/mcp';
 import { MINE, thingAddress, type Address } from './address.ts';
-import { workspaceAt } from './workspace-at.ts';
+import { PERSONAL, workspaceAt } from './workspace-at.ts';
 import { recordText } from './record-text.ts';
 import { itemThing, placeAddress } from './items.ts';
 import { documentLink, pageLink, recordLink } from './links.ts';
@@ -74,14 +75,16 @@ export interface DocumentAt {
 
 /** The document an address names, or undefined when the workspace has none by that slug. */
 export async function documentAt(ctx: AppContext, p: Principal, a: { workspace: string; document: string }, role: Role): Promise<DocumentAt | undefined> {
-  const ws = await workspaceAt(ctx, p, a.workspace, role);
-  const doc = await shownDocument(ctx.db, p, ws.id, a.document);
+  // A bundle reader comes in through the bundle door, to read only, at the last passed version (VAN-3049).
+  const ws = a.workspace === PERSONAL ? await workspaceAt(ctx, p, a.workspace, role) : await workspaceForDocument(ctx.db, p, a.workspace, role);
+  const shown = await shownDocument(ctx.db, p, ws.id, a.document);
+  const doc = shown ? await asReadThrough(ctx.db, ws, shown) : undefined;
   return doc ? { ws, doc, head: await headVersion(ctx.db, doc) } : undefined;
 }
 
 export async function requireDocumentAt(ctx: AppContext, p: Principal, a: { workspace: string; document: string }, role: Role): Promise<DocumentAt & { head: VersionRow }> {
   // Every address a document ever had finds it where it is now, and the answer names that place (VAN-3045).
-  const here = await workspaceAt(ctx, p, a.workspace, role);
+  const here = a.workspace === PERSONAL ? await workspaceAt(ctx, p, a.workspace, role) : await workspaceForDocument(ctx.db, p, a.workspace, role);
   const { workspace: ws, document: doc } = await documentFollowing(ctx.db, p, here, a.document, role).catch((err: unknown) => {
     throw err instanceof HttpError && err.status === 404 ? new HttpError(404, `no document ${a.workspace}/${a.document}; vantage_outline ${a.workspace} lists the documents there`) : err;
   });

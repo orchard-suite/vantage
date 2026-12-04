@@ -191,42 +191,62 @@ export interface Hidden {
   readonly documents: ReadonlySet<string>;
   readonly pages: ReadonlyMap<string, ReadonlySet<string>>;
   readonly sections: ReadonlyMap<string, ReadonlyMap<string, ReadonlySet<string>>>;
+  /** Sensitive sections a bundle reader sees withheld, by document and page. */
+  readonly withheld: ReadonlyMap<string, ReadonlyMap<string, ReadonlySet<string>>>;
 }
 
-export const NOTHING_HIDDEN: Hidden = { documents: new Set(), pages: new Map(), sections: new Map() };
+export const NOTHING_HIDDEN: Hidden = { documents: new Set(), pages: new Map(), sections: new Map(), withheld: new Map() };
 
 /** Whether a reader may see a document: false for one restricted away from them, or in a folder that is. */
 export async function documentHidden(db: Db, p: Pick<Principal, 'userId' | 'teamIds'>, documentId: string): Promise<boolean> {
   return (await db.query<{ h: boolean }>('select document_hidden($1, $2, $3::text[]) as h', [documentId, p.userId, [...p.teamIds]]))[0]?.h === true;
 }
 
-/** What one reader may not see in a workspace, read once a call. A workspace with no restriction hides nothing. */
+/** What one reader may not see in a workspace, read once a call: what restrictions keep from them, and, for a reader who comes in by a bundle, what no bundle of theirs holds or what is sensitive. A workspace with neither hides nothing. */
 export async function hiddenIn(db: Db, p: Pick<Principal, 'userId' | 'teamIds'>, workspaceId: string): Promise<Hidden> {
+  const who = [p.userId, [...p.teamIds]] as const;
   const rows = await db.query<{ kind: RestrictKind; id: string; readers: NamedReader[] }>('select target_kind as kind, target_id as id, readers from restrictions where workspace_id = $1', [workspaceId]);
-  if (!rows.length) return NOTHING_HIDDEN;
   const kept = rows.filter((r) => !r.readers.some((x) => (x.kind === 'user' && x.id === p.userId) || (x.kind === 'team' && p.teamIds.includes(x.id))));
-  if (!kept.length) return NOTHING_HIDDEN;
-  const documents = new Set((await db.query<{ id: string }>('select id from documents where workspace_id = $1 and document_hidden(id, $2, $3::text[])', [workspaceId, p.userId, [...p.teamIds]])).map((r) => r.id));
-  const pageIds = kept.filter((r) => r.kind === 'page').map((r) => r.id);
-  const sectionIds = kept.filter((r) => r.kind === 'section').map((r) => r.id);
+  const through = (await db.query<{ b: boolean }>('select exists (select 1 from bundle_members where workspace_id = $1) and not workspace_granted($1, $2, $3::text[]) as b', [workspaceId, ...who]))[0]?.b === true;
+  if (!kept.length && !through) return NOTHING_HIDDEN;
+  const documents = new Set((await db.query<{ id: string }>('select id from documents where workspace_id = $1 and document_hidden(id, $2, $3::text[])', [workspaceId, ...who])).map((r) => r.id));
   const pages = new Map<string, Set<string>>();
   const sections = new Map<string, Map<string, Set<string>>>();
-  if (pageIds.length) {
-    for (const r of await db.query<{ doc: string; name: string }>('select home_id as doc, name from things where id = any($1::text[]) and deleted_at is null', [pageIds])) pages.set(r.doc, (pages.get(r.doc) ?? new Set()).add(r.name));
-  }
-  if (sectionIds.length) {
-    const found = await db.query<{ doc: string; page: string; anchor: string }>(
-      `select pg.home_id as doc, pg.name as page, s.name as anchor from things s join things pg on pg.id = s.home_id
-        where s.id = any($1::text[]) and s.deleted_at is null and pg.kind = 'page'`,
-      [sectionIds],
+  const withheld = new Map<string, Map<string, Set<string>>>();
+  const addPage = (doc: string, name: string): void => void pages.set(doc, (pages.get(doc) ?? new Set()).add(name));
+  const addSection = (into: Map<string, Map<string, Set<string>>>, doc: string, page: string, anchor: string): void => {
+    const byPage = into.get(doc) ?? new Map<string, Set<string>>();
+    byPage.set(page, (byPage.get(page) ?? new Set()).add(anchor));
+    into.set(doc, byPage);
+  };
+  const pageIds = kept.filter((r) => r.kind === 'page').map((r) => r.id);
+  const sectionIds = kept.filter((r) => r.kind === 'section').map((r) => r.id);
+  if (pageIds.length) for (const r of await db.query<{ doc: string; name: string }>('select home_id as doc, name from things where id = any($1::text[]) and deleted_at is null', [pageIds])) addPage(r.doc, r.name);
+  if (sectionIds.length) for (const r of await sectionsOf(db, sectionIds)) addSection(sections, r.doc, r.page, r.anchor);
+  if (through) {
+    // A document a bundle holds only by some of its pages shows those pages alone (VAN-3049).
+    const partial = await db.query<{ doc: string; name: string }>(
+      `select t.home_id as doc, t.name from things t join documents d on d.id = t.home_id
+        where d.workspace_id = $1 and t.kind = 'page' and t.deleted_at is null
+          and not document_hidden(d.id, $2, $3::text[]) and not bundle_holds_whole(d.id, $2, $3::text[])
+          and not exists (select 1 from bundle_members m where m.kind = 'page' and m.target = t.id and m.bundle_id in (select id from bundles_of($2, $3::text[])))`,
+      [workspaceId, ...who],
     );
-    for (const r of found) {
-      const byPage = sections.get(r.doc) ?? new Map<string, Set<string>>();
-      byPage.set(r.page, (byPage.get(r.page) ?? new Set()).add(r.anchor));
-      sections.set(r.doc, byPage);
-    }
+    for (const r of partial) addPage(r.doc, r.name);
+    // A bundle never shows what is marked sensitive: a page goes, a section is withheld and says so (VAN-2012).
+    for (const r of await db.query<{ doc: string; name: string }>("select t.home_id as doc, t.name from sensitive_marks m join things t on t.id = m.target_id where m.workspace_id = $1 and m.target_kind = 'page' and t.deleted_at is null", [workspaceId])) addPage(r.doc, r.name);
+    const marked = (await db.query<{ id: string }>("select target_id as id from sensitive_marks where workspace_id = $1 and target_kind = 'section'", [workspaceId])).map((r) => r.id);
+    if (marked.length) for (const r of await sectionsOf(db, marked)) addSection(withheld, r.doc, r.page, r.anchor);
   }
-  return { documents, pages, sections };
+  return { documents, pages, sections, withheld };
+}
+
+async function sectionsOf(db: Db, ids: readonly string[]): Promise<{ doc: string; page: string; anchor: string }[]> {
+  return db.query(
+    `select pg.home_id as doc, pg.name as page, s.name as anchor from things s join things pg on pg.id = s.home_id
+      where s.id = any($1::text[]) and s.deleted_at is null and pg.kind = 'page'`,
+    [ids],
+  );
 }
 
 /** The restrictions and marks in a workspace, as lines its authors read. */
