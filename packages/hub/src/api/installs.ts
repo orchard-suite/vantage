@@ -16,11 +16,13 @@ import { requireAdmin, requireWorkspace } from '../authz.ts';
 import { installEvents, jobSettings } from '../jobs/install.ts';
 import { changeInstall, holdWorkspace, installJob, InstallSchema, JobSettingsSchema, putJobSettings, removeInstall, setValues, SettingsSchema, switchInstall } from '../jobs/install-write.ts';
 import { liveRules, makeRule, removeRule, RuleSchema } from '../jobs/rules.ts';
+import { runNow } from '../jobs/run-now.ts';
 import { jobTemplates } from '../jobs/templates.ts';
 import { addressesOf, metered, meterJson, readBack, visibleInstall, visibleInstalls, viewsOf } from '../jobs/view.ts';
 
 const ChangeBody = SettingsSchema.extend({ people: z.array(z.string().min(3)).max(500).optional() }).strict();
 const SwitchBody = z.object({ on: z.boolean(), person: z.string().min(3).optional() }).strict();
+const RunBody = z.object({ person: z.string().min(3).optional(), ask: z.string().min(1).max(1000).optional() }).strict();
 const HoldBody = z.object({ stopped: z.boolean() }).strict();
 const ValuesBody = z.object({ values: z.record(z.string(), z.array(z.string().min(1).max(60)).max(20)), person: z.string().min(3).optional() }).strict();
 
@@ -80,6 +82,9 @@ export function installRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     const r = await switchInstall(ctx, principal(c), c.req.param('id'), input.on, input.person);
     return c.json('consent' in r ? { consent: r.consent } : (await viewsOf(ctx, [r.install]))[0]);
   });
+
+  reg.add({ method: 'post', path: '/installs/{id}/run', summary: "Run a job once, now, by hand: a personal job's person for themselves, or an admin for a person it serves (person); a workspace job's owner or an admin. The job must be on, and a budget still holds it back (held). With ask, the run is told what to do this once", tag: 'jobs', body: { person: 'address (admin, personal)', ask: 'what to do this once, up to 1000 characters' } });
+  app.post('/installs/:id/run', async (c) => c.json(await runNow(ctx, principal(c), c.req.param('id'), await body(c, RunBody)), 202));
 
   reg.add({ method: 'put', path: '/installs/{id}/values', summary: "Pick values for the settings a job's template offers (VAN-3112), such as when a briefing runs: a personal job's person their own, or an admin for them (person); a workspace job's owner, or an admin, for the workspace", tag: 'jobs', body: { values: '{setting: [choice names]}', person: 'address (admin, personal)' } });
   app.put('/installs/:id/values', async (c) => {

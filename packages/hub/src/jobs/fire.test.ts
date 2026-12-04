@@ -5,6 +5,7 @@ import { seeded, RUNNER } from './fixture.ts';
 import { installJob, putJobSettings, switchInstall } from './install-write.ts';
 import { check, fireInstall, jobPass, journalSaved, JOB_FIRED, JOURNAL_QUIET_MINUTES, scheduleDue } from './fire.ts';
 import { sendFires } from './runner.ts';
+import { runNow } from './run-now.ts';
 import { forgetRuns } from './meter.ts';
 import type { Install } from './install.ts';
 import type { AppContext } from '../context.ts';
@@ -62,6 +63,28 @@ describe('firing jobs', () => {
     await t.ctx.db.query("delete from jobs where kind = 'job-check'");
     await journalSaved(t.ctx, org, bob.principal.userId, '2026-12-01');
     expect(await checks()).toHaveLength(0);
+  });
+
+  test('a run asked for by hand fires at once with no schedule and no check: its person for themselves or an admin for them, only while it is on, never from a background run', async () => {
+    const { t, ada, bob, fires } = await withWork();
+    const coach = await installJob(t.ctx, ada.principal, { workspace: 'shop-floor', template: 'goal-coach', people: ['bob@example.com'] });
+    const run = (headers: Record<string, string>, body: Record<string, unknown> = {}) => t.json(`/api/v1/installs/${coach.id}/run`, { method: 'POST', headers, body: JSON.stringify(body) });
+    const off = await run(bob.headers);
+    expect(off.status).toBe(409);
+    expect(JSON.stringify(off.body)).toContain('the job is off for its person');
+    await switchInstall(t.ctx, ada.principal, coach.id, true, 'bob@example.com');
+    const mine = await run(bob.headers, { ask: 'Only the week of the first.' });
+    expect(mine.status).toBe(202);
+    expect(mine.body).toMatchObject({ install: coach.id, person: bob.principal.userId });
+    const [kept] = await fires();
+    expect(kept!.event).toMatchObject({ cause: `hand:${bob.principal.userId}`, data: { person: 'bob@example.com', run: mine.body['run'], trigger: { on: 'hand', ask: 'Only the week of the first.' } } });
+    // An admin runs it for the person it serves; it serves nobody else, and a background run asks for none.
+    expect((await run(ada.headers, { person: 'bob@example.com' })).status).toBe(202);
+    expect((await run(ada.headers)).status).toBe(403);
+    await expect(runNow(t.ctx, { ...bob.principal, background: { kind: 'routine', ref: coach.id } }, coach.id, {})).rejects.toThrow('never by a background run');
+    expect(await fires()).toHaveLength(2);
+    // Its person's page offers the run only while the job is on.
+    expect(await (await t.app.request('/settings/jobs', { headers: bob.headers })).text()).toContain(`data-job-run="${coach.id}"`);
   });
 
   test('item events in the workspace check after a quiet spell, and the job never fires on history or on its own changes', async () => {

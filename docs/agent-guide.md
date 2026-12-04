@@ -3833,6 +3833,12 @@ Templates by kind of space (VAN-3112):
   ["morning", "end of day"]}}`, or with the pills on Your jobs; until
   they pick, each setting holds its first choice. A run carries the
   values in its event's `settings`.
+- A job that is on runs once by hand: `POST /api/v1/installs/<id>/run`,
+  or Run now on Your jobs. A personal job's person runs their own, and
+  an admin runs it for a person it serves with `{"person":
+  "<address>"}`. `{"ask": "<words>"}` tells that one run what to do;
+  the job reads it as data in its trigger. A budget still holds it back,
+  and a background run never asks for one.
 - A template with `fence: own` is fenced: its run writes only in its
   person's personal workspace and the workspaces that belong to it,
   whatever its person may write. A write anywhere else is refused.

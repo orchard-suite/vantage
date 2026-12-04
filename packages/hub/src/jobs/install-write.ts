@@ -324,7 +324,7 @@ export async function setValues(ctx: AppContext, p: Principal, id: string, value
   });
 }
 
-async function userByAddress(ctx: AppContext, orgId: string, address: string): Promise<string> {
+export async function userByAddress(ctx: AppContext, orgId: string, address: string): Promise<string> {
   const r = await ctx.db.query<{ id: string }>('select id from users where org_id = $1 and lower(email) = $2', [orgId, address.trim().toLowerCase()]);
   if (!r[0]) throw badRequest(`no one signs in here as ${address}`);
   return r[0].id;
