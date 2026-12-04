@@ -27,7 +27,8 @@ export function requestLog(ctx: AppContext): MiddlewareHandler<HubEnv> {
     const requestId = c.req.header('x-request-id') ?? randomId(8);
     c.set('requestId', requestId);
     c.set('nonce', randomId(12));
-    const started = Date.now();
+    // The monotonic clock, to the fraction of a millisecond: a request that ends in the millisecond it began still took time.
+    const started = performance.now();
     const log = ctx.log.child({ requestId });
     // A caller's traceparent (a browser span, another service) is continued, so one trace spans both.
     const parent = propagation.extract(context.active(), Object.fromEntries(c.req.raw.headers));
@@ -42,14 +43,15 @@ export function requestLog(ctx: AppContext): MiddlewareHandler<HubEnv> {
         span.updateName(`${c.req.method} ${route}`);
         span.setAttributes({ 'http.route': route, 'http.response.status_code': c.res.status });
         span.setStatus({ code: c.res.status >= 500 ? SpanStatusCode.ERROR : SpanStatusCode.OK });
-        ctx.metrics.requestDuration.record((Date.now() - started) / 1000, { 'http.route': route, 'http.request.method': c.req.method, 'http.response.status_code': c.res.status });
-        ctx.load.endRequest(work, { method: c.req.method, route, path: c.req.path, status: c.res.status, ms: Date.now() - started, bytes: Number(c.res.headers.get('content-length') ?? 0) || 0 });
+        const ms = performance.now() - started;
+        ctx.metrics.requestDuration.record(ms / 1000, { 'http.route': route, 'http.request.method': c.req.method, 'http.response.status_code': c.res.status });
+        ctx.load.endRequest(work, { method: c.req.method, route, path: c.req.path, status: c.res.status, ms, bytes: Number(c.res.headers.get('content-length') ?? 0) || 0 });
         c.res = ctx.load.sent(c.res, work, c.req.method, route);
         c.res.headers.set('x-request-id', requestId);
         const p = c.get('principal');
         // While an admin views as someone (VAN-2019), every line and span names the admin beside the person.
         if (p?.viewAs) span.setAttribute('vantage.view_as.by', p.viewAs.by);
-        const fields = { method: c.req.method, route, path: c.req.path, status: c.res.status, ms: Date.now() - started, user: p?.userId ?? null, ...callerFields(p), ...(p?.viewAs ? { viewAsBy: p.viewAs.by } : {}) };
+        const fields = { method: c.req.method, route, path: c.req.path, status: c.res.status, ms: Math.round(ms), user: p?.userId ?? null, ...callerFields(p), ...(p?.viewAs ? { viewAsBy: p.viewAs.by } : {}) };
         if (c.res.status >= 500) log.error('request.end', fields);
         // A viewer posts presence beats every few seconds, up to five a second while presenting; their outcome is logged as presence.*.
         else if (c.res.status < 400 && route.endsWith('/api/presence')) log.debug('request.end', fields);

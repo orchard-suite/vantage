@@ -3,7 +3,7 @@
  * and jobs are counted; budgets warn and refuse, never a person; the census
  * counts what the hub holds; the Load page and the `load` text read it.
  */
-import { beforeAll, describe, expect, test } from 'bun:test';
+import { beforeAll, describe, expect, spyOn, test } from 'bun:test';
 import { testApp, type TestApp } from '../testing.ts';
 import { agent } from '../mcp/testing.ts';
 import { createWorker } from '../worker/loop.ts';
@@ -48,6 +48,32 @@ describe('the load ledger', () => {
     expect(split?.parts.db).toBeGreaterThan(0);
     expect(split?.statements).toBeGreaterThan(0);
     expect(v.jobs.length).toBeGreaterThan(0);
+  });
+
+  test('a request that ends in the millisecond it began still counts its time', async () => {
+    const took: number[] = [];
+    const end = t.ctx.load.endRequest.bind(t.ctx.load);
+    const ends = spyOn(t.ctx.load, 'endRequest').mockImplementation((work, r) => (took.push(r.ms), end(work, r)));
+    const now = Date.now();
+    const still = spyOn(Date, 'now').mockReturnValue(now);
+    try {
+      expect((await t.json('/api/v1/workspaces', { headers: ada.headers })).status).toBe(200);
+    } finally {
+      still.mockRestore();
+      ends.mockRestore();
+    }
+    expect(took.length).toBe(1);
+    expect(took[0]).toBeGreaterThan(0);
+  });
+
+  test('time under half a millisecond an hour still shows in its area and its part', async () => {
+    const fresh = await testApp();
+    const org = (await fresh.bearer('root', { admin: true })).principal.orgId;
+    fresh.ctx.load.ledger.note('area', 'people', { calls: 1, ms: 0.3 });
+    fresh.ctx.load.ledger.note('part', 'GET /api/v1/workspaces\tdb', { calls: 1, ms: 0.3 });
+    const v = await loadView(fresh.ctx, org, 24);
+    expect(v.areas.people).toBeGreaterThan(0);
+    expect(v.split.find((s) => s.work === 'GET /api/v1/workspaces')?.parts.db).toBeGreaterThan(0);
   });
 
   test('a connector client past its limit is refused until the hour turns; a person never is', async () => {

@@ -113,6 +113,7 @@ export interface ProcessLine {
 export interface LoadView {
   readonly hours: Window;
   readonly since: string;
+  /** Milliseconds, unrounded, so time under one still adds up; whatever shows them rounds. */
   readonly hourly: readonly ({ readonly hour: string } & Record<AreaName, number>)[];
   readonly areas: Record<AreaName, number>;
   readonly peak: { readonly hour: string; readonly ms: number; readonly top: readonly { readonly kind: string; readonly name: string; readonly ms: number }[] } | null;
@@ -202,7 +203,7 @@ export async function loadView(ctx: AppContext, orgId: string, hours: Window): P
   }
   for (const r of byHour) {
     const line = at.get(new Date(r.hour).getTime());
-    if (line && (AREAS as readonly string[]).includes(r.name)) line[r.name as AreaName] += Math.round(Number(r.ms));
+    if (line && (AREAS as readonly string[]).includes(r.name)) line[r.name as AreaName] += Number(r.ms);
   }
   const areas = { people: 0, agents: 0, in: 0, jobs: 0 };
   for (const h of hourly) for (const a of AREAS) areas[a] += h[a];
@@ -229,7 +230,7 @@ export async function loadView(ctx: AppContext, orgId: string, hours: Window): P
     const work = r.name.slice(0, tab);
     const part = r.name.slice(tab + 1) as Part | 'own';
     const s = splits.get(work) ?? { count: 0, ms: 0, parts: { db: 0, files: 0, render: 0, search: 0, outbound: 0, own: 0 }, statements: 0, rows: 0 };
-    s.parts[part] = (s.parts[part] ?? 0) + Math.round(r.ms);
+    s.parts[part] = (s.parts[part] ?? 0) + r.ms;
     s.ms += r.ms;
     if (part === 'own') s.count += r.calls;
     if (part === 'db') {
@@ -238,7 +239,7 @@ export async function loadView(ctx: AppContext, orgId: string, hours: Window): P
     }
     splits.set(work, s);
   }
-  const split = [...splits].map(([work, s]) => ({ work, count: s.count, ms: Math.round(s.ms), parts: s.parts, statements: s.statements, rows: s.rows })).sort((x, y) => y.ms - x.ms);
+  const split = [...splits].map(([work, s]) => ({ work, count: s.count, ms: s.ms, parts: s.parts, statements: s.statements, rows: s.rows })).sort((x, y) => y.ms - x.ms);
 
   const leases = new Map<string, { lost: number; reclaimed: number }>();
   for (const r of of('lease')) {

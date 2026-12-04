@@ -37,6 +37,11 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4
+      # A fresh hosted runner reads a file slowly the first time, so the
+      # first browser start can outlast a slide draw's limit. One start
+      # here reads it in, and every draw in the tests starts warm.
+      - name: start the browser once
+        run: chromium --headless=new --no-sandbox --disable-gpu --user-data-dir="$RUNNER_TEMP/warm" --screenshot="$RUNNER_TEMP/warm.png" about:blank > /dev/null 2>&1
       # The full check: typecheck, tests (the hub's on PGlite, and its
       # real-Postgres proofs on the service), and the file-size gate.
       - run: make check

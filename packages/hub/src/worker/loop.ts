@@ -115,7 +115,10 @@ export function createWorker(ctx: AppContext): Worker {
   /** One job as a root span of its own, so every line it logs, start to end, carries its trace; and one piece of work in the load ledger (VAN-3107). */
   const runJob = async (job: JobRow): Promise<void> => {
     const jlog = new JobLog();
+    // When it was taken, for its wait; how long it ran, on the monotonic clock to the fraction of a millisecond.
     const started = Date.now();
+    const began = performance.now();
+    const took = (): number => performance.now() - began;
     leased.add(job.id);
     kinds.set(job.id, job.kind);
     const sourceId = job.payload['sourceId'];
@@ -130,9 +133,9 @@ export function createWorker(ctx: AppContext): Worker {
           ctx.load.lease('lost', job.kind);
         }
         ctx.metrics.jobs.add(1, { task: job.kind, outcome: 'done' });
-        ctx.metrics.jobDuration.record((Date.now() - started) / 1000, { task: job.kind });
+        ctx.metrics.jobDuration.record(took() / 1000, { task: job.kind });
         span.setStatus({ code: SpanStatusCode.OK });
-        log.info('job.end', { jobId: job.id, kind: job.kind, state: 'done', ms: Date.now() - started, outcome });
+        log.info('job.end', { jobId: job.id, kind: job.kind, state: 'done', ms: Math.round(took()), outcome });
       } catch (err) {
         const message = (err as Error).message;
         span.recordException(err as Error);
@@ -140,19 +143,19 @@ export function createWorker(ctx: AppContext): Worker {
         jlog.add('error', message);
         failed = true;
         ctx.metrics.jobs.add(1, { task: job.kind, outcome: 'failed' });
-        ctx.metrics.jobDuration.record((Date.now() - started) / 1000, { task: job.kind });
+        ctx.metrics.jobDuration.record(took() / 1000, { task: job.kind });
         try {
           const state = await fail(ctx.db, job, message, jlog.lines);
-          log.error('job.end', { jobId: job.id, kind: job.kind, state, ms: Date.now() - started, error: err as Error });
+          log.error('job.end', { jobId: job.id, kind: job.kind, state, ms: Math.round(took()), error: err as Error });
         } catch (recordErr) {
           // The database is gone too; the lease lapses and a worker takes the job back.
-          log.error('job.end', { jobId: job.id, kind: job.kind, state: 'unrecorded', ms: Date.now() - started, error: err as Error, recordError: recordErr as Error });
+          log.error('job.end', { jobId: job.id, kind: job.kind, state: 'unrecorded', ms: Math.round(took()), error: err as Error, recordError: recordErr as Error });
         }
       } finally {
         span.end();
         leased.delete(job.id);
         kinds.delete(job.id);
-        ctx.load.endJob(work, { kind: job.kind, ms: Date.now() - started, waitMs: Math.max(0, started - Math.max(job.run_at.getTime(), job.created_at.getTime())), failed, retry: job.attempts > 1 });
+        ctx.load.endJob(work, { kind: job.kind, ms: took(), waitMs: Math.max(0, started - Math.max(job.run_at.getTime(), job.created_at.getTime())), failed, retry: job.attempts > 1 });
       }
     }));
   };
