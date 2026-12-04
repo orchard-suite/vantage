@@ -158,6 +158,8 @@ export interface HubCounts {
   /** Why fires held back this month, by reason, most first. */
   readonly holds: readonly { readonly why: string; readonly n: number }[];
   readonly refused: number;
+  /** Why the runtime refused fires this month, by its answer, most first. */
+  readonly refusals: readonly { readonly why: string; readonly n: number }[];
   readonly changes: number;
   readonly undone: number;
   readonly accepted: number;
@@ -180,6 +182,7 @@ export async function hubCounts(ctx: AppContext, orgId: string, installs: readon
     [orgId, installs, since],
   );
   const holds = await ctx.db.query<{ install_id: string; held: string; n: number }>('select install_id, held, count(*)::int as n from job_fires where org_id = $1 and install_id = any($2::text[]) and at >= $3 and held is not null group by install_id, held order by n desc', [orgId, installs, since]);
+  const refusals = await ctx.db.query<{ install_id: string; refused: string; n: number }>('select install_id, refused, count(*)::int as n from job_fires where org_id = $1 and install_id = any($2::text[]) and at >= $3 and refused is not null group by install_id, refused order by n desc, max(at) desc', [orgId, installs, since]);
   const work = await ctx.db.query<{ install_id: string; changes: number; undone: number; accepted: number; declined: number; verdicts: number; overturned: number }>(
     `select f.install_id,
             (select count(*)::int from item_events e where e.org_id = $1 and e.run = any(array_agg(f.run))) as changes,
@@ -197,7 +200,7 @@ export async function hubCounts(ctx: AppContext, orgId: string, installs: readon
   for (const id of installs) {
     const f = fires.find((x) => x.install_id === id);
     const w = work.find((x) => x.install_id === id);
-    out.set(id, { fired: f?.fired ?? 0, held: f?.held ?? 0, refused: f?.refused ?? 0, holds: holds.filter((h) => h.install_id === id).map((h) => ({ why: h.held, n: h.n })), changes: w?.changes ?? 0, undone: w?.undone ?? 0, accepted: w?.accepted ?? 0, declined: w?.declined ?? 0, verdicts: w?.verdicts ?? 0, overturned: w?.overturned ?? 0 });
+    out.set(id, { fired: f?.fired ?? 0, held: f?.held ?? 0, refused: f?.refused ?? 0, refusals: refusals.filter((r) => r.install_id === id).map((r) => ({ why: r.refused, n: r.n })), holds: holds.filter((h) => h.install_id === id).map((h) => ({ why: h.held, n: h.n })), changes: w?.changes ?? 0, undone: w?.undone ?? 0, accepted: w?.accepted ?? 0, declined: w?.declined ?? 0, verdicts: w?.verdicts ?? 0, overturned: w?.overturned ?? 0 });
   }
   return out;
 }
