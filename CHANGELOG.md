@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.147.0](https://github.com/orchard-suite/vantage/compare/v4.146.0...v4.147.0) (2026-12-04)
+
+### Features
+
+* **vantage:** an approval pins what it rests on ([9a84996](https://github.com/orchard-suite/vantage/commit/9a8499606f27daaac8d5b0aba31a794b88cb1a22))
+
 ## [4.146.0](https://github.com/orchard-suite/vantage/compare/v4.145.0...v4.146.0) (2026-12-04)
 
 ### Features
