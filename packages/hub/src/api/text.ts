@@ -7,7 +7,7 @@
  */
 import { workspaceRole } from '../authz.ts';
 import { workspaceAt } from '../text/workspace-at.ts';
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from '../web/env.ts';
@@ -33,18 +33,23 @@ const WriteBody = z.object({
 
 export function textRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
-  const address = (value: string | undefined) => {
-    if (!value) throw badRequest('address is required');
+  /** The call's address. A call with none is told the call to make, and the names it sent in its place. */
+  const address = (c: Context<HubEnv>) => {
+    const value = c.req.query('address');
+    if (!value) {
+      const sent = Object.keys(c.req.query());
+      throw badRequest(`address is required: name the thing as ?address=, such as ${new URL(c.req.url).pathname}?address=sales/plan${sent.length ? `; this call sent ${sent.join(', ')}` : ''}`);
+    }
     return parseAddress(value);
   };
 
   reg.add({ method: 'get', path: '/text/list', summary: 'What sits under an address (a document, a registry, a record, or a workspace) as the files of a working copy: each with its address, version, and path', tag: 'text', query: ['address'], auth: 'viewer' });
-  app.get('/text/list', async (c) => c.json({ things: await listThings(ctx, principal(c), address(c.req.query('address'))) }));
+  app.get('/text/list', async (c) => c.json({ things: await listThings(ctx, principal(c), address(c)) }));
 
   reg.add({ method: 'get', path: '/text/read', summary: 'The whole text form of one thing, with the version to send back when writing it', tag: 'text', query: ['address'], auth: 'viewer', responses: { '200': '{ address, version, text }' } });
   app.get('/text/read', async (c) => {
     const p = principal(c);
-    const a = await placeAddress(ctx, p, address(c.req.query('address')));
+    const a = await placeAddress(ctx, p, address(c));
     const t = await readThing(ctx, p, a);
     await keepRead(ctx, p, a, t.version);
     return c.json({ address: t.address, version: t.version, text: t.text });
@@ -52,7 +57,7 @@ export function textRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
 
   reg.add({ method: 'get', path: '/text/file', summary: "One of a head version's files as bytes: a picture, a page, an artifact, or an imported file", tag: 'text', query: ['address'], auth: 'viewer' });
   app.get('/text/file', async (c) => {
-    const a = address(c.req.query('address'));
+    const a = address(c);
     if (a.kind !== 'page') throw badRequest('name a file of a document: workspace/document/path');
     const { doc, head } = await requireDocumentAt(ctx, principal(c), a, 'viewer');
     const imported = (head.imports ?? {})[a.page] ?? (head.imports ?? {})[`./${a.page}`];
