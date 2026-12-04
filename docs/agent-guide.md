@@ -1700,6 +1700,23 @@ edits:
   missing, or adds the keys of a map value to the map at the path.
 - `remove` deletes a key or a list item.
 
+Markdown (a page, a record, an item, a journal day) also takes new text
+with no old text, put by a part:
+
+```yaml
+edits:
+  - { address: platform/shop/pages/overview.md#checkout, op: after, new: "Gift cards are taken too." }
+  - { address: platform/shop/pages/overview.md#returns, op: before, new: "## Shipping\n\nTwo days." }
+  - { address: platform/shop/pages/overview.md, op: after, new: "Last checked in March." }
+```
+
+- `before` puts new above the part: above a heading, or above a run of
+  lines.
+- `after` puts new below the part, at the end of its section. With no part
+  it appends to the text.
+- New is its own block, a blank line from its neighbours, unless it
+  carries on the list or table it lands beside.
+
 A path is dot separated keys. In a list, a segment finds the item whose
 `id` it is, then a node by the slug of its name (its default id), then an
 index: `relations.0`. A node id also finds the node at any depth below, so
@@ -1726,8 +1743,10 @@ Many sessions on many machines edit one hub at once (VAN-3066).
   or a document that exists merges from the version you last read whole
   with `vantage_read` (or last wrote): only what you changed since lands,
   field by field and line by line, and where someone else changed the same
-  place nothing is saved and the conflict comes back. A rewrite of a thing
-  you never read whole is refused with the read that fixes it. A working
+  place nothing is saved and the conflict comes back. Reads in pages
+  (`#L1-400`, then `#L401-900`) at one version that cover every line are a
+  whole read. A rewrite of a thing you never read whole is refused with
+  the read that fixes it. A working
   copy sends the version it checked out. A patch needs no read: its old
   text is the guard. Over the API, a document save names
   `expectedVersion`.
@@ -1944,7 +1963,8 @@ and links to the boxes and views it governs. How a record stands against
 another standard is said in its Context.
 
 A record is text at its citation. Its text form is a header of fields,
-then its sections:
+then its sections. A `title` is the rest of its line, colons and `#`
+included, in a record and in an item alike; no quotes needed:
 
 ```markdown
 ---

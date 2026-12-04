@@ -70,6 +70,16 @@ describe('many writers at once', () => {
     }
   });
 
+  test('pages read at one version that cover every line count as a whole read', async () => {
+    const three = await agent(t, { ...(await t.bearer('ada')).headers, 'x-vantage-run': 'run-three' });
+    const first = await three.call('vantage_read', { addresses: ['SHOP-3001#L1-4'] });
+    const total = Number(/lines 1-4 of (\d+)/.exec(first)![1]);
+    const text = RECORD('Cache the prices, read in pages.');
+    expect((await three.attempt('vantage_write', { writes: [{ address: 'SHOP-3001', text }] })).text).toContain('read it whole first');
+    await three.call('vantage_read', { addresses: [`SHOP-3001#L3-${total}`] });
+    expect(await three.call('vantage_write', { writes: [{ address: 'SHOP-3001', text }] })).toContain('saved SHOP-3001');
+  });
+
   test('a rewrite from an older read merges only what the writer changed, and conflicts where both changed one place', async () => {
     // Run two reads, then run one changes another part, then run two writes its whole copy.
     const record = /=== SHOP-3001 {2}version/.test(await two.call('vantage_read', { addresses: ['SHOP-3001'] }));

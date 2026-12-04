@@ -18,6 +18,7 @@ import { createDecision, updateDecision, whoOf } from '../decisions/write.ts';
 import type { Decision } from '../decisions/types.ts';
 import { HttpError, badRequest } from '../http.ts';
 import { lineRange, markdownRange, type Edit, type Range } from '@vantage/mcp';
+import { isPlace, place } from './place.ts';
 import { parseAddress, partOf, thingAddress, type Address } from './address.ts';
 import { changedFields, createInput, parseRecordText, recordText } from './record-text.ts';
 import { documentAt, pagePaths, readThing, recordAt, type DocumentAt } from './things.ts';
@@ -343,6 +344,18 @@ function nearest(text: string, old: string): string {
   return scored.length ? ` Nearest lines: ${scored.map((x) => `L${x.i + 1}: ${x.l.trim().slice(0, 160)}`).join(' | ')}` : '';
 }
 
+/** A change to Markdown: placed by a part, or swapped for old. */
+function markdownEdit(text: string, e: Edit, range: Range | undefined, where: string, refusal: string): string {
+  if (isPlace(e.op)) return place(text, { ...e, op: e.op }, range);
+  if (e.op) throw badRequest(refusal);
+  return swap(text, e, range, where);
+}
+
+/** A change to YAML: by path, or swapped for old. */
+function yamlOp(e: Edit): asserts e is Edit & { op?: 'set' | 'add' | 'remove' } {
+  if (isPlace(e.op)) throw badRequest('before and after are for Markdown; YAML changes by set, add, or remove at a path, or by old and new');
+}
+
 function swap(text: string, e: Edit, range: Range | undefined, where: string): string {
   if (e.old === undefined || e.old === '') throw badRequest('an edit gives old, the text as it stands, and new');
   const hits = occurrences(text, e.old, offsets(text, range));
@@ -414,29 +427,28 @@ export async function patch(ctx: AppContext, p: Principal, edits: readonly Edit[
       const part = partOf(a);
       if (a.kind === 'scopes' || a.kind === 'standards' || a.kind === 'policies' || a.kind === 'steering' || a.kind === 'analytics-grants' || a.kind === 'favorites' || a.kind === 'time' || a.kind === 'timesheet' || a.kind === 'load-budgets') {
         const r = o.record!;
+        yamlOp(e);
         if (e.op) {
           const path = e.path ?? part;
           if (!path) throw badRequest('set, add, and remove take a path: workspaces.shop');
           r.text = applyEdits(r.text, [EditOperationSchema.parse({ op: e.op, path, ...(e.op === 'remove' ? {} : { value: e.value }) })]);
         } else r.text = swap(r.text, e, part ? lineRange(part, r.text.split('\n').length) ?? pathLines(r.text, part) ?? missing(o.key, part) : undefined, e.address);
       } else if (a.kind === 'journal-day') {
-        if (e.op) throw badRequest('a journal day changes by old and new');
         const r = o.record!;
-        r.text = swap(r.text, e, part ? markdownRange(r.text, part) ?? missing(o.key, part) : undefined, e.address);
+        r.text = markdownEdit(r.text, e, part ? markdownRange(r.text, part) ?? missing(o.key, part) : undefined, e.address, 'a journal day changes by old and new, or by before or after a part');
       } else if (a.kind === 'record' || a.kind === 'item' || a.kind === 'conflict' || a.kind === 'exception' || a.kind === 'delegation' || a.kind === 'routine' || a.kind === 'budgets' || a.kind === 'status' || a.kind === 'query') {
-        if (e.op) throw badRequest("a record, an item, a conflict, an exception, a delegation, or a status edition changes by old and new; its header's fields are text too (status: proposed)");
         const r = o.record!;
-        r.text = swap(r.text, e, part ? markdownRange(r.text, part) ?? missing(o.key, part) : undefined, e.address);
+        r.text = markdownEdit(r.text, e, part ? markdownRange(r.text, part) ?? missing(o.key, part) : undefined, e.address, "a record, an item, a conflict, an exception, a delegation, or a status edition changes by old and new, or by before or after a part; its header's fields are text too (status: proposed)");
       } else if (a.kind === 'page') {
-        if (e.op) throw badRequest('a page changes by old and new; set, add, and remove are for YAML');
         const d = o.doc!;
         const head = d.at.head!;
         const text = d.pages.get(a.page) ?? (await readPage(ctx, head, a.page));
         if (text === undefined) throw new HttpError(404, `no page ${a.page} in ${o.key}; its pages: ${pagePaths(head).join(', ') || 'none'}`);
-        d.pages.set(a.page, swap(text, e, part ? markdownRange(text, part) ?? missing(e.address, part) : undefined, e.address));
+        d.pages.set(a.page, markdownEdit(text, e, part ? markdownRange(text, part) ?? missing(e.address, part) : undefined, e.address, 'a page changes by old and new, or by before or after a part; set, add, and remove are for YAML'));
         d.touched.add(a.page);
       } else {
         const d = o.doc!;
+        yamlOp(e);
         if (e.op) {
           const path = e.path ?? part;
           if (!path) throw badRequest('set, add, and remove take a path: nodes.api.subtitle');

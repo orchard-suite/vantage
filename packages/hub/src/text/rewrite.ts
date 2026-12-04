@@ -26,7 +26,7 @@ export async function baseOf(ctx: AppContext, p: Principal, a: Address, given: s
   }
   const read = await versionRead(ctx.db, p, t);
   if (read !== undefined) return read;
-  throw badRequest(`${t.address} exists, and a rewrite names the version it read: read it whole first (vantage_read ${t.address}) and write from that text, or change only what you mean to with vantage_patch`);
+  throw badRequest(`${t.address} exists, and a rewrite names the version it read: read it whole first (vantage_read ${t.address}, or every page of it at one version) and write from that text, or change only what you mean to with vantage_patch`);
 }
 
 /** Keeps what a write saved as the version its run read: the writer holds that whole text. */
