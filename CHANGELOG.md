@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.147.3](https://github.com/orchard-suite/vantage/compare/v4.147.2...v4.147.3) (2026-12-04)
+
+### Bug Fixes
+
+* **vantage:** open the views list inside the frame ([310357a](https://github.com/orchard-suite/vantage/commit/310357a3cf68614f0b054dbc90da4dc7c35f1ab5))
+
 ## [4.147.2](https://github.com/orchard-suite/vantage/compare/v4.147.1...v4.147.2) (2026-12-04)
 
 ### Bug Fixes
